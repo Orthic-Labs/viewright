@@ -12,14 +12,17 @@
  */
 
 import type { Node as ProseMirrorNode, Schema } from "prosemirror-model";
+import type { Transaction } from "prosemirror-state";
 import { MarkdownDocumentCore } from "../core/MarkdownDocumentCore";
 import type { MarkdownCommitSummary, MarkdownCommand } from "../core/MarkdownDocumentTypes";
 import { projectMarkdownToPm } from "./MarkdownProjection";
 import {
   computePmSourcePatch,
+  computeCodeFenceTransactionPatches,
   readPmBlockRangeAttrs,
   serializeBlockToMarkdown,
 } from "./pmSourcePatch";
+import { MARKDOWN_INTENT_META } from "./markdownTransactionIntent";
 import type { MarkdownTextEdit } from "../core/types";
 
 /**
@@ -57,9 +60,38 @@ export function commitPmTransactionToCore(
     expectedRevision?: number;
     fallbackSource?: string | (() => string);
     isolateHistory?: boolean;
+    /** Original PM transaction, when available, for direct code-fence steps. */
+    transaction?: Transaction;
   },
 ): MarkdownCommitSummary {
-  let edits: readonly MarkdownTextEdit[] = collectEditsFromBlocks(before, after);
+  // Structural table commands mutate PM rows/cells while their source-range attrs
+  // still describe pre-command Markdown. A local table diff against those stale attrs
+  // can be applied at wrong offsets on second+ operation (row/column/alignment),
+  // producing mismatched GFM rows and delimiter widths. Resolve table intent from
+  // current PM serialization against core source in one bounded document diff.
+  const isTableStructural =
+    transactionMeta.transaction?.getMeta(MARKDOWN_INTENT_META) === "table-structural";
+  const hasChangedTable = hasChangedTopLevelTable(before, after);
+  if ((isTableStructural || hasChangedTable) && transactionMeta.fallbackSource !== undefined) {
+    pmFallbackCount++;
+    const fallbackSource =
+      typeof transactionMeta.fallbackSource === "function"
+        ? transactionMeta.fallbackSource()
+        : transactionMeta.fallbackSource;
+    return core.applyCommand({
+      edits: boundedDiff(core.snapshot().logicalSource, fallbackSource),
+      origin: transactionMeta.origin,
+      label: transactionMeta.label,
+      coalesceKey: transactionMeta.coalesceKey,
+      isolateHistory: transactionMeta.isolateHistory,
+      timestampMs: transactionMeta.timestampMs,
+      expectedRevision: transactionMeta.expectedRevision,
+    });
+  }
+  let edits: readonly MarkdownTextEdit[] = transactionMeta.transaction
+    ? (computeCodeFenceTransactionPatches(before, transactionMeta.transaction) ??
+      collectEditsFromBlocks(before, after))
+    : collectEditsFromBlocks(before, after);
   const currentSource = core.snapshot().logicalSource;
   // Validate local edits against fallback only when fallback is cheap
   // to compute. For typing hot path, fallback is not supplied.
@@ -149,6 +181,16 @@ function collectBlockCount(doc: ProseMirrorNode): number {
   let n = 0;
   doc.forEach(() => n++);
   return n;
+}
+
+function hasChangedTopLevelTable(before: ProseMirrorNode, after: ProseMirrorNode): boolean {
+  if (before.childCount !== after.childCount) return false;
+  for (let index = 0; index < before.childCount; index++) {
+    const prior = before.child(index);
+    const next = after.child(index);
+    if (prior.type.name === "table" && !prior.eq(next)) return true;
+  }
+  return false;
 }
 
 function applyLogicalEdits(source: string, edits: readonly MarkdownTextEdit[]): string | null {

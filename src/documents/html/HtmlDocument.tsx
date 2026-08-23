@@ -83,6 +83,7 @@ import {
 import {
   HtmlOperationError,
   deleteNodePlan,
+  imageInsertPlan,
   imageReplacePlan,
   planInlineTextReplace,
   planStructuralOp,
@@ -159,6 +160,8 @@ interface Props {
   /** Open a linked doc as its own ViewRight tab. `background` (new-tab gesture) adds it without
    *  switching away from the current document. */
   onOpenPath?: (path: string, opts?: { background?: boolean }) => void;
+  /** Switch Interactive edit requests into Safe before creating a rich-edit draft. */
+  onChangeView?: (view: ViewMode) => void;
   /** Inactive keep-alive panes stay mounted but must not own global shortcut events. */
   active?: boolean;
 
@@ -217,6 +220,7 @@ export function HtmlDocument({
   onRequestReplace,
   onCloseFind,
   onOpenPath,
+  onChangeView,
   active = true,
   pageBuffers,
   applyNonce = 0,
@@ -445,8 +449,13 @@ export function HtmlDocument({
   }, []);
 
   // Legacy persisted visual values degrade to Interactive; both rendered modes use scoped editing.
-  const mode = (view === "preview" ? "preview" : "interactive") as "interactive" | "preview";
+  const [fallbackView, setFallbackView] = useState<ViewMode | null>(null);
+  const effectiveView = onChangeView ? view : (fallbackView ?? view);
+  const mode = (effectiveView === "preview" ? "preview" : "interactive") as
+    | "interactive"
+    | "preview";
   const [safeTarget, setSafeTarget] = useState<HtmlSafeBlockTarget | null>(null);
+  const pendingSafeTargetRef = useRef<HtmlSafeBlockTarget | null>(null);
   const [richFormatting, setRichFormatting] = useState<HtmlEditorToolbarState>();
   // Narrow controls for the active rich-edit session; the top toolbar dereferences this at event
   // time (the editor mounts in the same render pass that first shows the toolbar).
@@ -621,8 +630,8 @@ export function HtmlDocument({
     },
     [entryPath],
   );
-  const handleSafeBlockTarget = useCallback(
-    (target: HtmlSafeBlockTarget, intent: "open" | "geometry" = "open") => {
+  const openSafeBlockTarget = useCallback(
+    (target: HtmlSafeBlockTarget) => {
       if (drawerOpen) {
         toast("Close Source before entering HTML rich edit.", "error");
         sourceEditorRef.current?.focus();
@@ -649,9 +658,6 @@ export function HtmlDocument({
         }
         return;
       }
-      // Resize/scroll observers may publish one last geometry update while Done/Cancel removes its
-      // draft. Geometry can reposition an existing editor, but must never open a fresh one.
-      if (intent === "geometry") return;
       const started = blockDrafts.begin({
         identity,
         blockKind: `html:${match.tagName}`,
@@ -659,6 +665,9 @@ export function HtmlDocument({
         sourceRange: match.range,
         sourceChecksum: match.checksum,
         originalText: activeBufferRef.current.slice(match.innerRange.start, match.innerRange.end),
+        selectionBookmark: target.textSelection
+          ? { kind: "html-text", ...target.textSelection }
+          : undefined,
         discard: () => {},
         commit: (snapshot) => {
           if (!mountedRef.current)
@@ -774,6 +783,28 @@ export function HtmlDocument({
       revisionForSource,
     ],
   );
+
+  // Interactive content is scripted & immutable. A double-click is an edit request only: switch
+  // to Safe first, then create the draft against Safe's in-frame DOM. This keeps no editor, draft,
+  // or parent overlay alive over a running page.
+  const handleSafeBlockTarget = useCallback(
+    (target: HtmlSafeBlockTarget) => {
+      if (mode === "interactive") {
+        pendingSafeTargetRef.current = target;
+        if (onChangeView) onChangeView("preview");
+        else setFallbackView("preview");
+        return;
+      }
+      openSafeBlockTarget(target);
+    },
+    [mode, onChangeView, openSafeBlockTarget],
+  );
+  useEffect(() => {
+    const target = pendingSafeTargetRef.current;
+    if (mode !== "preview" || !target) return;
+    pendingSafeTargetRef.current = null;
+    openSafeBlockTarget(target);
+  }, [mode, openSafeBlockTarget]);
 
   // Contextual structural operations from the block editor's properties surface (Stage 6). One
   // transaction per logical operation: the open draft text commits first if it was modified (the
@@ -965,6 +996,9 @@ export function HtmlDocument({
             plan = imageReplacePlan(current, anchor.element.range, op.src, revision);
             break;
           }
+          case "imageInsert":
+            plan = imageInsertPlan(current, reResolved.range, op.src, op.position, revision);
+            break;
         }
       } catch (error) {
         toast(errorMessage(error), "error");
@@ -1005,6 +1039,18 @@ export function HtmlDocument({
   );
 
   useEffect(() => {
+    // A navigation changes iframe generation. Resolve any draft belonging to the page being left
+    // before its target can be mistaken for a target in the new page. External source replacement
+    // is likewise terminal for this transient session: its source range/history no longer names
+    // the bytes the editor opened, so discard it instead of leaving a stale EditorView mounted.
+    const previousPath = draftPageRef.current;
+    draftPageRef.current = activePath;
+    if (previousPath !== activePath) {
+      const previousIdentity = { documentPath: entryPath, pagePath: previousPath };
+      void blockDrafts.resolve(previousIdentity, "view-change", "discard");
+      if (safeTarget?.pagePath === previousPath) setSafeTarget(null);
+      return;
+    }
     if (!safeTarget) return;
     const identity = { documentPath: entryPath, pagePath: activePath };
     const draft = blockDrafts.get(identity);
@@ -1013,14 +1059,11 @@ export function HtmlDocument({
       draft.status !== "committing" &&
       draft.originalRevision !== revisionForSource(activeBuffer)
     ) {
-      blockDrafts.markStale(identity, "Source changed while this block was open.");
-      // Source changed while block editor was open — prior inverse patches are no longer valid
-      if (blockHistoryRef.current.some((e) => e.pagePath === activePath)) {
-        blockHistoryRef.current = blockHistoryRef.current.filter((e) => e.pagePath !== activePath);
-      }
-      if (redoHistoryRef.current.some((e) => e.pagePath === activePath)) {
-        redoHistoryRef.current = redoHistoryRef.current.filter((e) => e.pagePath !== activePath);
-      }
+      void blockDrafts.resolve(identity, "external-change", "discard");
+      // Source changed while block editor was open — prior inverse patches are no longer valid.
+      blockHistoryRef.current = blockHistoryRef.current.filter((e) => e.pagePath !== activePath);
+      redoHistoryRef.current = redoHistoryRef.current.filter((e) => e.pagePath !== activePath);
+      setSafeTarget(null);
     }
   }, [activeBuffer, activePath, blockDrafts, entryPath, revisionForSource, safeTarget]);
 
@@ -1440,7 +1483,6 @@ export function HtmlDocument({
     setPreviewZoomHud,
     previewZoomTimer,
     onEnterVisual: handleSafeBlockTarget,
-    visualEditActive: Boolean(safeTarget),
     onLinkHover: setHoveredLink,
   });
 
@@ -1570,6 +1612,7 @@ export function HtmlDocument({
     () => ({ documentPath: entryPath, pagePath: activePath }),
     [activePath, entryPath],
   );
+  const draftPageRef = useRef(activePath);
   // Draft edits are intentionally kept outside canonical source, so registry updates must still
   // repaint this surface. In particular targetTag changes need to reach both the authoring row and
   // the transient ProseMirror DOM before Done, while the iframe/source buffer remains untouched.
@@ -1584,10 +1627,14 @@ export function HtmlDocument({
   // looked up from safeTarget.childPath inside safeIframeRef's contentDocument. Growth pushes
   // following sibling in normal flow — no geometry translation.
   const [inframeTarget, setInframeTarget] = useState<HTMLElement | null>(null);
+  const safeDocumentRef = useRef<Document | null>(null);
+  const [safeDocumentGeneration, setSafeDocumentGeneration] = useState(0);
   const iframeGeneration = useMemo(
-    () => `${activePath}:${sourceChecksum(applied)}`,
-    [activePath, applied],
+    () => `${activePath}:${sourceChecksum(applied)}:${safeDocumentGeneration}`,
+    [activePath, applied, safeDocumentGeneration],
   );
+  // iframeGeneration/applied intentionally re-resolve target after Safe iframe DOM replacement.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: iframe lifecycle keys trigger DOM re-resolution
   useEffect(() => {
     if (!safeTarget || mode !== "preview" || !blockSnapshot) {
       setInframeTarget(null);
@@ -1596,6 +1643,10 @@ export function HtmlDocument({
     const resolve = () => {
       const doc = safeIframeRef.current?.contentDocument;
       if (!doc) return null;
+      if (safeDocumentRef.current !== doc) {
+        safeDocumentRef.current = doc;
+        setSafeDocumentGeneration((generation) => generation + 1);
+      }
       let cur: Element | null = doc.body;
       const path = safeTarget.childPath;
       for (let i = 0; i < path.length; i++) {
@@ -1603,28 +1654,58 @@ export function HtmlDocument({
         const els: Element[] = Array.from(cur.children).filter((el: Element) => !!el.tagName);
         cur = els[path[i]] ?? null;
       }
-      // If path resolves to null, try fallback search for eligible ancestor by tag/fingerprint
-      if (!cur) return null;
-      return cur as HTMLElement | null;
+      if (cur) return cur as HTMLElement;
+      // Sanitization can remove nodes that existed in Interactive (scripts/comments are common),
+      // shifting child paths. Re-identify by stable authored tag/id/classes before giving up.
+      const tag = safeTarget.tagName?.toLowerCase();
+      const candidates = Array.from(doc.body.querySelectorAll<HTMLElement>(tag ? tag : "*"));
+      return (
+        candidates.find((candidate) => {
+          if (safeTarget.id && candidate.id !== safeTarget.id) return false;
+          if (
+            safeTarget.classNames?.length &&
+            !safeTarget.classNames.every((name) => candidate.classList.contains(name))
+          )
+            return false;
+          const text = (candidate.textContent ?? "").replace(/\s+/g, " ").trim();
+          return !safeTarget.text || text.includes(safeTarget.text.slice(0, 80));
+        }) ?? null
+      );
     };
-    // Initial attempt (doc may already be loaded)
-    setInframeTarget(resolve());
+    // Initial attempt (doc may already be loaded). The ref is populated by HtmlViewer after this
+    // effect's first render, so poll briefly across the srcdoc commit/load race.
+    let attempts = 0;
+    let resolveRaf = 0;
+    const resolveWhenReady = () => {
+      const next = resolve();
+      setInframeTarget(next);
+      if (!next && attempts++ < 120) resolveRaf = window.requestAnimationFrame(resolveWhenReady);
+    };
+    resolveWhenReady();
     const iframe = safeIframeRef.current;
     const onLoad = () => setInframeTarget(resolve());
     // Re-resolve when iframe reloads (generation change) or after next paint.
     iframe?.addEventListener("load", onLoad);
-    const raf = window.requestAnimationFrame(() => setInframeTarget(resolve()));
     return () => {
       iframe?.removeEventListener("load", onLoad);
-      window.cancelAnimationFrame(raf);
+      if (resolveRaf) window.cancelAnimationFrame(resolveRaf);
     };
   }, [safeTarget, mode, blockSnapshot, iframeGeneration, applied]);
   // When generation changes, stale EditorView is destroyed via iframeGeneration prop; clear target
   // if the document no longer contains it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: iframe generation invalidates target DOM
   useEffect(() => {
-    if (!inframeTarget?.isConnected) {
-      // Will be re-resolved on next effect tick; clear now to avoid dispatch into detached doc.
-      // Only clear if we think it should be detached; otherwise keep for focus.
+    if (!inframeTarget) return;
+    const currentDocument = safeIframeRef.current?.contentDocument;
+    const isInCurrentDocument = currentDocument
+      ? Boolean(currentDocument.documentElement?.contains(inframeTarget))
+      : true;
+    if (
+      !isInCurrentDocument ||
+      (currentDocument && inframeTarget.ownerDocument !== currentDocument)
+    ) {
+      // Clear stale detached targets immediately; EditorView must never dispatch into old iframe.
+      setInframeTarget(null);
     }
   }, [iframeGeneration, inframeTarget]);
   const editRichSource = useCallback(async () => {
@@ -1687,6 +1768,9 @@ export function HtmlDocument({
             imageReplacePlan(current, anchor.element.range, op.src, revision);
             return true;
           }
+          case "imageInsert":
+            imageInsertPlan(current, match.range, op.src, op.position, revision);
+            return true;
           // Properties validates its arbitrary name/value only at Apply time; no fabricated
           // placeholder attribute may stand in for a user command.
           case "setAttribute":
@@ -1829,39 +1913,23 @@ export function HtmlDocument({
             onSafeBlockTarget={handleSafeBlockTarget}
             onLinkHover={setHoveredLink}
             overlay={
-              safeTarget && blockSnapshot ? (
-                mode === "preview" ? (
-                  <HtmlSafeBlockEditor
-                    ref={richEditRef}
-                    identity={blockIdentity}
-                    snapshot={blockSnapshot}
-                    visualStyle={safeTarget.style}
-                    onClose={closeInlineEditor}
-                    onRichOp={(op) => void runBlockRichOp(op)}
-                    onToolbarStateChange={setRichFormatting}
-                    propertyTargetTag={safeTarget.src !== undefined ? "img" : undefined}
-                    propertyAttributes={propertyAttributes}
-                    onEditSource={editRichSource}
-                    iframeTarget={inframeTarget}
-                    mountMode="inframe"
-                    iframeGeneration={iframeGeneration}
-                  />
-                ) : (
-                  <HtmlSafeBlockEditor
-                    ref={richEditRef}
-                    identity={blockIdentity}
-                    snapshot={blockSnapshot}
-                    geometry={safeTarget.geometry}
-                    visualStyle={safeTarget.style}
-                    onClose={closeInlineEditor}
-                    onRichOp={(op) => void runBlockRichOp(op)}
-                    onToolbarStateChange={setRichFormatting}
-                    propertyTargetTag={safeTarget.src !== undefined ? "img" : undefined}
-                    propertyAttributes={propertyAttributes}
-                    onEditSource={editRichSource}
-                    mountMode="overlay"
-                  />
-                )
+              safeTarget && blockSnapshot && (inframeTarget || !onChangeView) ? (
+                <HtmlSafeBlockEditor
+                  ref={richEditRef}
+                  identity={blockIdentity}
+                  snapshot={blockSnapshot}
+                  visualStyle={safeTarget.style}
+                  onClose={closeInlineEditor}
+                  onRichOp={(op) => void runBlockRichOp(op)}
+                  onToolbarStateChange={setRichFormatting}
+                  propertyTargetTag={safeTarget.src !== undefined ? "img" : undefined}
+                  propertyAttributes={propertyAttributes}
+                  onEditSource={editRichSource}
+                  iframeTarget={inframeTarget}
+                  mountMode={inframeTarget ? "inframe" : undefined}
+                  iframeGeneration={iframeGeneration}
+                  onIframeTargetChange={setInframeTarget}
+                />
               ) : null
             }
             active={active}

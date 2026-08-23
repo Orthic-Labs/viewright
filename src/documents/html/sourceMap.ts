@@ -17,6 +17,12 @@ export interface HtmlInspectTarget {
   src?: string;
 }
 
+export interface HtmlTextSelection {
+  from: number;
+  to: number;
+  text: string;
+}
+
 export interface HtmlInlineStyle {
   fontFamily?: string;
   fontSize?: string;
@@ -37,6 +43,8 @@ export interface HtmlSafeBlockTarget extends HtmlInspectTarget {
   fingerprint: string;
   geometry: { left: number; top: number; width: number; height: number };
   style?: HtmlInlineStyle;
+  /** Text offsets captured from native Safe-preview selection before editor mount. */
+  textSelection?: Omit<HtmlTextSelection, "text">;
 }
 
 export interface HtmlSafeBlockMatch {
@@ -185,6 +193,7 @@ export function safeBlockTargetFromElement(
   element: Element,
   pagePath: string,
   _geometry: DOMRect,
+  capturedSelection?: HtmlTextSelection,
 ): HtmlSafeBlockTarget | null {
   const blocked = element.closest([...SOURCE_ONLY_TAGS].join(","));
   const target = blocked ?? element.closest(HTML_INLINE_EDITABLE_SELECTOR) ?? element.closest("*");
@@ -199,6 +208,26 @@ export function safeBlockTargetFromElement(
   const href = anchor?.getAttribute("href") || undefined;
   const src = image?.getAttribute("src") || undefined;
   const geometry = target.getBoundingClientRect();
+  const selection = target.ownerDocument.getSelection();
+  let textSelection: HtmlSafeBlockTarget["textSelection"] = capturedSelection
+    ? { from: capturedSelection.from, to: capturedSelection.to }
+    : undefined;
+  let selectedText: string | undefined = capturedSelection?.text;
+  if (!capturedSelection && selection && !selection.isCollapsed && selection.rangeCount > 0) {
+    const range = selection.getRangeAt(0);
+    if (target.contains(range.startContainer) && target.contains(range.endContainer)) {
+      const prefix = target.ownerDocument.createRange();
+      prefix.selectNodeContents(target);
+      prefix.setEnd(range.startContainer, range.startOffset);
+      const from = prefix.toString().length;
+      prefix.setEnd(range.endContainer, range.endOffset);
+      const to = prefix.toString().length;
+      if (from < to) {
+        textSelection = { from, to };
+        selectedText = range.toString();
+      }
+    }
+  }
   // Geometry must be finite; zero-area or off-screen runtime hits still produce a target
   // so the parent can show "Edit in Source" instead of silently ignoring.
   if (
@@ -218,6 +247,8 @@ export function safeBlockTargetFromElement(
       classNames: Array.from(target.classList),
       href,
       src,
+      selectedText,
+      textSelection,
       style: inlineStyleFromElement(target),
     };
   return {
@@ -236,8 +267,102 @@ export function safeBlockTargetFromElement(
     classNames: Array.from(target.classList),
     href,
     src,
+    selectedText,
+    textSelection,
     style: inlineStyleFromElement(target),
   };
+}
+
+/** Resolve one native double-click word before WebKit replaces Interactive with Safe DOM. */
+export function htmlTextOffsetFromPoint(
+  element: Element,
+  clientX: number,
+  clientY: number,
+): number | undefined {
+  const doc = element.ownerDocument as Document & {
+    caretRangeFromPoint?: (x: number, y: number) => Range | null;
+    caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+  };
+  let node: Node | null = null;
+  let offset = 0;
+  const range = doc.caretRangeFromPoint?.(clientX, clientY);
+  if (range) {
+    node = range.startContainer;
+    offset = range.startOffset;
+  } else {
+    const position = doc.caretPositionFromPoint?.(clientX, clientY);
+    node = position?.offsetNode ?? null;
+    offset = position?.offset ?? 0;
+  }
+
+  if (!node || node.nodeType !== 3 || !element.contains(node)) {
+    // WKWebView can paint native selection while exposing neither caret API. Map the hit against
+    // character client rects; this runs only for explicit edit-selection gestures.
+    const filter = doc.defaultView?.NodeFilter ?? NodeFilter;
+    const walker = doc.createTreeWalker(element, filter.SHOW_TEXT);
+    let best: { node: Node; offset: number; distance: number } | null = null;
+    let visited = 0;
+    for (
+      let textNode = walker.nextNode();
+      textNode && visited < 4096;
+      textNode = walker.nextNode()
+    ) {
+      const value = textNode.nodeValue ?? "";
+      for (let index = 0; index < value.length && visited < 4096; index++, visited++) {
+        const character = doc.createRange();
+        character.setStart(textNode, index);
+        character.setEnd(textNode, index + 1);
+        if (typeof character.getBoundingClientRect !== "function") continue;
+        const rect = character.getBoundingClientRect();
+        if (!rect.width && !rect.height) continue;
+        const dx =
+          clientX < rect.left
+            ? rect.left - clientX
+            : clientX > rect.right
+              ? clientX - rect.right
+              : 0;
+        const dy =
+          clientY < rect.top
+            ? rect.top - clientY
+            : clientY > rect.bottom
+              ? clientY - rect.bottom
+              : 0;
+        const distance = dx * dx + dy * dy;
+        if (!best || distance < best.distance)
+          best = {
+            node: textNode,
+            offset: clientX > rect.left + rect.width / 2 ? index + 1 : index,
+            distance,
+          };
+        if (distance === 0) break;
+      }
+      if (best?.distance === 0) break;
+    }
+    node = best?.node ?? null;
+    offset = best?.offset ?? 0;
+  }
+  if (!node || node.nodeType !== 3 || !element.contains(node)) return undefined;
+  const prefix = doc.createRange();
+  prefix.selectNodeContents(element);
+  prefix.setEnd(node, offset);
+  return prefix.toString().length;
+}
+
+export function htmlWordSelectionFromPoint(
+  element: Element,
+  clientX: number,
+  clientY: number,
+): HtmlTextSelection | undefined {
+  const value = element.textContent ?? "";
+  const offset = htmlTextOffsetFromPoint(element, clientX, clientY);
+  if (offset === undefined) return undefined;
+  let start = Math.max(0, Math.min(offset, value.length));
+  let end = start;
+  while (start > 0 && !/\s/.test(value[start - 1] ?? "")) start--;
+  while (end < value.length && !/\s/.test(value[end] ?? "")) end++;
+  const text = value.slice(start, end).trim();
+  if (!text) return undefined;
+  return { from: start, to: start + text.length, text };
 }
 
 /** Resolve a DOM child path through the source.  Any unsupported or non-locatable target is source-only. */

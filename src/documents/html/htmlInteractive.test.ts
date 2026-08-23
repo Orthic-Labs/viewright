@@ -286,6 +286,7 @@ describe("interactive find bridge", () => {
     );
     expect(html).toContain('const parentTarget = "*"');
     expect(html).toContain("parent.postMessage({ type: linkType, sessionId, href }, parentTarget)");
+    expect(html).toContain("event.composedPath ? event.composedPath() : []");
     expect(html).not.toContain("window.location.origin");
     expect(html).not.toContain("const parentOrigin");
   });
@@ -299,6 +300,8 @@ describe("interactive find bridge", () => {
     );
     expect(html).toContain(INTERACTIVE_HTML_EDIT_VISUAL);
     expect(html).toContain("dblclick");
+    expect(html).toContain("event.detail < 2");
+    expect(html).toContain("function publishVisualEdit(event)");
     expect(html).toContain("event.isTrusted");
     expect(html).toContain("fingerprint: currentBlockFingerprint(hit)");
     expect(html).toContain('.replace(/\\s+/g, " ")');
@@ -401,6 +404,12 @@ describe("isInteractiveEditVisual", () => {
       geometry: { left: 1, top: 2, width: 100, height: 20 },
     };
     expect(isInteractiveEditVisual(target, "a")).toBe(true);
+    expect(isInteractiveEditVisual({ ...target, textSelection: { from: 0, to: 4 } }, "a")).toBe(
+      true,
+    );
+    expect(isInteractiveEditVisual({ ...target, textSelection: { from: 4, to: 4 } }, "a")).toBe(
+      false,
+    );
     expect(isInteractiveEditVisual({ ...target, sessionId: "b" }, "a")).toBe(false);
     expect(isInteractiveEditVisual({ ...target, childPath: [] }, "a")).toBe(false);
   });

@@ -285,6 +285,10 @@ function mdastCodeToPm(
   // classifies it as a mermaid block. Same for any construct whose rendering is semantic.
   if (language === "mermaid" || language === "mmd") return null;
   const content = code.value ?? parsed.content;
+  // mdast's `code.value` removes indentation belonging to an indented fence,
+  // while `rawSource` keeps it. Derive that lossless mapping from parsed bytes
+  // and projected content; `prefix` is outside rawSource and is not content.
+  const contentIndent = inferCodeContentIndent(parsed.content, content, parsed.fenceIndent);
   return markdownHybridSchema.nodes.code_fence.create(
     {
       prefix,
@@ -295,6 +299,7 @@ function mdastCodeToPm(
       fenceChar: parsed.fenceChar,
       fenceLength: parsed.fenceLength,
       fenceIndent: parsed.fenceIndent,
+      contentIndent,
       openingSuffix: parsed.openingSuffix,
       trailingNewline: parsed.trailingNewline,
       infoFrom: parsed.infoFrom,
@@ -304,6 +309,33 @@ function mdastCodeToPm(
     },
     content ? [markdownHybridSchema.text(content)] : null,
   );
+}
+
+function inferCodeContentIndent(
+  rawContent: string,
+  projectedContent: string,
+  fenceIndent: string,
+): string {
+  const rawLines = rawContent.split("\n");
+  const projectedLines = projectedContent.split("\n");
+  if (rawLines.length !== projectedLines.length) return fenceIndent;
+
+  let inferred: string | null = fenceIndent || null;
+  for (let index = 0; index < rawLines.length; index++) {
+    const rawLine = rawLines[index] ?? "";
+    const projectedLine = projectedLines[index] ?? "";
+    if (!rawLine && !projectedLine) continue;
+    if (rawLine === projectedLine) {
+      if (inferred) return "";
+      continue;
+    }
+    if (!rawLine.endsWith(projectedLine)) return "";
+    const candidate = rawLine.slice(0, rawLine.length - projectedLine.length);
+    if (!candidate || !/^[ \t]+$/.test(candidate)) return "";
+    if (inferred === null) inferred = candidate;
+    if (inferred !== candidate) return "";
+  }
+  return inferred ?? "";
 }
 
 /** Serialize a `code_fence` PM node back to fenced Markdown. */
@@ -322,7 +354,7 @@ export function pmCodeFenceToMarkdown(node: ProseMirrorNode): string {
     const nodeMeta = String(node.attrs.meta ?? "").trim();
     if (
       parsed &&
-      parsed.content === content &&
+      normalizeFenceContent(parsed.content, String(node.attrs.contentIndent ?? "")) === content &&
       parsed.language === String(node.attrs.language ?? "") &&
       parsed.meta.trim() === nodeMeta &&
       parsed.fenceChar === String(node.attrs.fenceChar ?? "`") &&
@@ -343,10 +375,19 @@ export function pmCodeFenceToMarkdown(node: ProseMirrorNode): string {
     fenceChar: fenceChar[0] ?? "`",
     fenceLength: Number.isFinite(fenceLength) && fenceLength >= 3 ? fenceLength : 3,
     fenceIndent: String(node.attrs.fenceIndent ?? ""),
+    contentIndent: String(node.attrs.contentIndent ?? ""),
     openingSuffix: String(node.attrs.openingSuffix ?? "\n"),
     trailingNewline: Boolean(node.attrs.trailingNewline ?? true),
     content,
   });
+}
+
+function normalizeFenceContent(content: string, contentIndent: string): string {
+  if (!contentIndent) return content;
+  return content
+    .split("\n")
+    .map((line) => (line.startsWith(contentIndent) ? line.slice(contentIndent.length) : line))
+    .join("\n");
 }
 
 function isPlainHeadingSource(rawSource: string, depth: number, text: string) {

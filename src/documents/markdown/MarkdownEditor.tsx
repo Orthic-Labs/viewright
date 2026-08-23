@@ -9,6 +9,7 @@ import {
   EditorState,
   Selection,
   TextSelection,
+  type Transaction,
   type Selection as SelectionType,
 } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
@@ -115,11 +116,12 @@ interface Props {
 }
 
 export interface MarkdownToolbarState {
-  readonly headingLevel: 1 | 2 | 3 | null;
+  readonly headingLevel: 1 | 2 | 3 | 4 | 5 | 6 | null;
   readonly bold: boolean;
   readonly italic: boolean;
   readonly strike: boolean;
   readonly code: boolean;
+  readonly highlight: boolean;
 }
 
 const EMPTY_SEARCH: SearchResult = { count: 0, activeIndex: -1 };
@@ -221,6 +223,8 @@ export function MarkdownEditor({
   latestTextRef.current = text;
   const composingRef = useRef(false);
   const compositionBaseDocRef = useRef<ProseMirrorNode | null>(null);
+  const compositionBaseStateRef = useRef<EditorState | null>(null);
+  const compositionTransactionsRef = useRef<Transaction[]>([]);
   const projectionRevisionRef = useRef(core?.state.revision ?? 0);
   const committingHybridProjectionRef = useRef(false);
   const onChangeRef = useRef(onChange);
@@ -387,7 +391,8 @@ export function MarkdownEditor({
     const { state } = view;
     const parent = state.selection.$from.parent;
     const level = parent.type.name === "heading" ? Number(parent.attrs.level) : 0;
-    const headingLevel = level === 1 || level === 2 || level === 3 ? (level as 1 | 2 | 3) : null;
+    const headingLevel =
+      level >= 1 && level <= 6 ? (level as 1 | 2 | 3 | 4 | 5 | 6) : null;
     const marks = state.selection.empty
       ? (state.storedMarks ?? state.selection.$from.marks())
       : null;
@@ -405,6 +410,7 @@ export function MarkdownEditor({
       italic: has("em"),
       strike: has("delete"),
       code: has("code"),
+      highlight: has("mark"),
     });
   }, []);
 
@@ -815,7 +821,10 @@ export function MarkdownEditor({
         // falls through to PM's own word/cell selection; no duplicate grid editor opens.
         compositionstart: () => {
           composingRef.current = true;
-          compositionBaseDocRef.current = viewRef.current?.state.doc ?? null;
+          const composingView = viewRef.current;
+          compositionBaseDocRef.current = composingView?.state.doc ?? null;
+          compositionBaseStateRef.current = composingView?.state ?? null;
+          compositionTransactionsRef.current = [];
           return false;
         },
         compositionend: (nextView) => {
@@ -823,10 +832,27 @@ export function MarkdownEditor({
           queueMicrotask(() => {
             if (viewRef.current !== nextView) return;
             const before = compositionBaseDocRef.current;
+            const baseState = compositionBaseStateRef.current;
+            const compositionTransactions = compositionTransactionsRef.current;
             compositionBaseDocRef.current = null;
+            compositionBaseStateRef.current = null;
+            compositionTransactionsRef.current = [];
             if (!core || !before) {
               emitChange(nextView.state.doc);
               return;
+            }
+            let compositionTransaction: Transaction | undefined;
+            if (baseState && compositionTransactions.length > 0) {
+              try {
+                const aggregate = baseState.tr;
+                for (const transaction of compositionTransactions) {
+                  for (const step of transaction.steps) aggregate.step(step);
+                }
+                if (aggregate.doc.eq(nextView.state.doc)) compositionTransaction = aggregate;
+              } catch {
+                // A browser may expose composition steps against a transient
+                // DOM state; retain existing bounded source fallback then.
+              }
             }
             try {
               commitHybridProjection(before, nextView.state.doc, {
@@ -835,6 +861,7 @@ export function MarkdownEditor({
                 coalesceKey: "hybrid:ime",
                 expectedRevision: projectionRevisionRef.current,
                 fallbackSource: () => pmDocToMarkdown(nextView.state.doc),
+                transaction: compositionTransaction,
               });
             } catch {
               syncFromCore(nextView, core);
@@ -888,6 +915,9 @@ export function MarkdownEditor({
         const before = view.state.doc;
         const nextState = view.state.apply(transaction);
         view.updateState(nextState);
+        if (composingRef.current && transaction.docChanged) {
+          compositionTransactionsRef.current.push(transaction);
+        }
         emitTableContext(view);
         emitToolbarState(view);
         if (transaction.selectionSet) {
@@ -925,6 +955,7 @@ export function MarkdownEditor({
                 isolateHistory: findReplace ? true : options.isolateHistory,
                 expectedRevision: projectionRevisionRef.current,
                 fallbackSource: () => pmDocToMarkdown(nextState.doc),
+                transaction,
               });
             } catch {
               syncFromCore(view, core);
@@ -998,6 +1029,7 @@ export function MarkdownEditor({
         italic: false,
         strike: false,
         code: false,
+        highlight: false,
       });
       onEditorReadyRef.current?.(null);
       clearHighlights();

@@ -98,7 +98,7 @@ export function HtmlDocumentView({
   onResetPreviewZoom: () => void;
   swapping: boolean;
   onBackToTop: () => void;
-  onSafeBlockTarget?: (target: HtmlSafeBlockTarget, intent?: "open" | "geometry") => void;
+  onSafeBlockTarget?: (target: HtmlSafeBlockTarget) => void;
   onLinkHover?: (href: string | null) => void;
   overlay?: ReactNode;
   active: boolean;
@@ -124,7 +124,6 @@ export function HtmlDocumentView({
         }
         onSafeBlockTarget={onSafeBlockTarget}
         onLinkHover={onLinkHover}
-        safeBlockActive={Boolean(overlay)}
         active={active}
         externalIframeRef={safeIframeRef}
       />

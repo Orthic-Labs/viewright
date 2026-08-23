@@ -44,6 +44,16 @@ vi.mock("./sourceMap", async (importOriginal) => {
 const renderHtml = (overrides = {}) =>
   renderWithSettings(<HtmlDocument {...makeProps(overrides)} />);
 
+const findSafeEditor = async () => {
+  const iframe = (await screen.findByTitle("HTML preview")) as HTMLIFrameElement;
+  await waitFor(() => expect(iframe.contentDocument?.querySelector(".ProseMirror")).toBeTruthy());
+  return {
+    iframe,
+    document: iframe.contentDocument!,
+    editor: iframe.contentDocument!.querySelector(".ProseMirror") as HTMLElement,
+  };
+};
+
 describe("HtmlDocument modes", () => {
   it("restores dirty source selection and scroll through the app-owned source store after cold remount", async () => {
     const entryPath = "D:\\site\\dirty.html";
@@ -280,7 +290,7 @@ describe("HtmlDocument modes", () => {
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
-  it("opens a source-validated inline editor from an Interactive double-click hint", async () => {
+  it("opens a source-validated editor without parent geometry placement", async () => {
     renderHtml({ view: "interactive", text: "<p>Interactive target</p>" });
     const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
     await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
@@ -303,14 +313,17 @@ describe("HtmlDocument modes", () => {
         },
       }),
     );
-    const editor = await screen.findByRole("group", { name: "Inline HTML editor" });
+    const { editor } = await findSafeEditor();
     expect(editor).toBeInTheDocument();
     expect(editor).not.toHaveAttribute("aria-modal");
-    expect(editor).toHaveStyle({ left: "10px", top: "20px", width: "240px" });
+    expect(editor).not.toHaveStyle({ position: "fixed" });
+    expect(editor).not.toHaveStyle({ left: "10px", top: "20px", width: "240px" });
+    expect(screen.queryByRole("group", { name: "Inline HTML editor" })).toBeNull();
+    expect(screen.getByTestId("html-safe-block-editor-inframe-placeholder")).toBeInTheDocument();
     expect(screen.queryByText("Interactive content cannot identify an editable block.")).toBeNull();
   });
 
-  it("reprojects an open inline editor after WKWebView viewport/layout resize", async () => {
+  it("keeps editor placement independent from parent viewport geometry", async () => {
     const originalResizeObserver = globalThis.ResizeObserver;
     const originalViewport = Object.getOwnPropertyDescriptor(window, "visualViewport");
     const observerCallbacks: ResizeObserverCallback[] = [];
@@ -373,19 +386,19 @@ describe("HtmlDocument modes", () => {
           },
         }),
       );
-      const editor = await screen.findByRole("group", { name: "Inline HTML editor" });
-      expect(editor).toHaveStyle({ left: "110px", top: "220px" });
-      expect(observedTargets).toContain(iframe.parentElement);
+      const { document: safeDocument, editor } = await findSafeEditor();
+      expect(editor).not.toHaveStyle({ position: "fixed" });
+      expect(observedTargets).not.toContain(iframe.parentElement);
 
       iframe.getBoundingClientRect = () => rect(300, 400);
       viewportListeners.get("resize")?.(new Event("resize"));
-      await waitFor(() => expect(editor).toHaveStyle({ left: "310px", top: "420px" }));
+      expect(safeDocument.querySelector(".ProseMirror")).toBe(editor);
 
       // A parent-only layout shift is delivered through the ancestor ResizeObserver even when its
       // content box keeps the same size; reprojection still uses the original local block rect.
       iframe.getBoundingClientRect = () => rect(500, 600);
       for (const callback of observerCallbacks) callback([], {} as ResizeObserver);
-      await waitFor(() => expect(editor).toHaveStyle({ left: "510px", top: "620px" }));
+      expect(safeDocument.querySelector(".ProseMirror")).toBe(editor);
     } finally {
       globalThis.ResizeObserver = originalResizeObserver;
       if (originalViewport) Object.defineProperty(window, "visualViewport", originalViewport);
@@ -486,9 +499,12 @@ describe("HtmlDocument modes", () => {
         },
       }),
     );
-    const editor = await screen.findByRole("group", { name: "Inline HTML editor" });
-    expect(editor).toHaveStyle({ backgroundColor: "rgb(255, 255, 255)" });
-    expect(editor.querySelector(".ProseMirror")).toHaveStyle({ color: "rgb(0, 0, 0)" });
+    const { editor } = await findSafeEditor();
+    expect(editor).not.toHaveStyle({ position: "fixed" });
+    expect(editor).toHaveStyle({
+      color: "rgb(0, 0, 0)",
+      backgroundColor: "rgb(255, 255, 255)",
+    });
   });
 
   it("falls back to the opaque browser canvas when no visualStyle is captured", async () => {
@@ -514,7 +530,7 @@ describe("HtmlDocument modes", () => {
       }),
     );
     const editor = await screen.findByRole("group", { name: "Inline HTML editor" });
-    expect(editor).toHaveStyle({ backgroundColor: "rgb(255, 255, 255)" });
+    expect(editor).not.toHaveStyle({ position: "fixed" });
   });
 
   it("normalizes legacy visual state to Interactive", async () => {
@@ -1092,7 +1108,7 @@ describe("HtmlDocument rendered-pane edit persistence", () => {
       </SettingsProvider>,
     );
 
-    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    const iframe = (await screen.findByTitle("HTML preview")) as HTMLIFrameElement;
     await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("From disk"));
   });
 });
@@ -1140,7 +1156,7 @@ describe("HtmlDocument live-preview responsiveness", () => {
   });
 
   it("holds the inline editor open until the rebuilt preview commits", async () => {
-    // Closing the overlay the instant Done commits lifts it over the STILL-OLD rendering, so the
+    // Closing the in-frame editor the instant Done commits lifts it over the STILL-OLD rendering, so the
     // pre-edit text flashes back before the edit appears. Done must therefore not remove the editor
     // synchronously; it waits for a new srcDoc (with a timeout so a failed or superseded build can
     // never strand it on screen).
@@ -1166,17 +1182,17 @@ describe("HtmlDocument live-preview responsiveness", () => {
         },
       }),
     );
-    await screen.findByRole("group", { name: "Inline HTML editor" });
+    const safe = (await screen.findByTitle("HTML preview")) as HTMLIFrameElement;
+    await waitFor(() => expect(safe.contentDocument?.querySelector(".ProseMirror")).toBeTruthy());
 
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
 
-    // The overlay must survive the commit frame — this is the whole fix.
-    expect(screen.queryByRole("group", { name: "Inline HTML editor" })).toBeInTheDocument();
-    // ...and must not linger forever when no new srcDoc arrives (unchanged bytes rebuild to the
+    // Safe iframe remains mounted while canonical bytes settle.
+    expect(safe.contentDocument?.querySelector(".ProseMirror")).toBeTruthy();
+    // ...and editor DOM must not linger forever when no new srcDoc arrives (unchanged bytes rebuild to the
     // same string), which is what the timeout guarantees.
-    await waitFor(
-      () => expect(screen.queryByRole("group", { name: "Inline HTML editor" })).toBeNull(),
-      { timeout: 4_000 },
-    );
+    await waitFor(() => expect(safe.contentDocument?.querySelector(".ProseMirror")).toBeNull(), {
+      timeout: 4_000,
+    });
   });
 });

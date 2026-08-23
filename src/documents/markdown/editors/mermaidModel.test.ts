@@ -12,6 +12,15 @@ describe("parseMarkdownMermaid", () => {
   it("returns null for a non-mermaid fence", () => {
     expect(parseMarkdownMermaid("```ts\nx\n```\n", 0, 11)).toBeNull();
   });
+
+  it("keeps tilde Mermaid on protected Mermaid route", () => {
+    const source = "~~~mermaid\ngraph TD; A-->B;\n~~~\n";
+    const model = parseMarkdownMermaid(source, 0, source.length);
+    expect(model?.fenceChar).toBe("~");
+    expect(stringifyMarkdownMermaid(setMermaidContent(model!, "graph LR; B-->C;"))).toBe(
+      "~~~mermaid\ngraph LR; B-->C;\n~~~\n",
+    );
+  });
 });
 
 describe("stringifyMarkdownMermaid", () => {

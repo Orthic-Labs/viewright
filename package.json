@@ -33,6 +33,8 @@
     "verify:js": "pnpm exec tsc --noEmit && pnpm lint && pnpm test && pnpm verify:guards && pnpm verify:fonts && pnpm verify:docx-fidelity && pnpm exec vite build && pnpm verify:format-graph && pnpm verify:mac-assoc",
     "verify:guards": "node scripts/check-regression-guards.mjs",
     "verify:mac-assoc": "node scripts/check-mac-file-associations.mjs",
+    "qa:mac-assoc-matrix": "node scripts/run-mac-association-matrix.mjs",
+    "test:mac-assoc-matrix": "vitest run scripts/run-mac-association-matrix.test.mjs",
     "verify:format-graph": "node scripts/check-format-module-graph.mjs",
     "verify:fonts": "node scripts/check-fonts.mjs",
     "verify:docx-fidelity": "node scripts/check-docx-fidelity.mjs",

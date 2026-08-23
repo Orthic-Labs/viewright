@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   clearHtmlSourceMapCache,
   findSourceRange,
+  htmlTextOffsetFromPoint,
+  htmlWordSelectionFromPoint,
   parseAndMapSource,
   resolveSafeBlockTarget,
   safeBlockTargetFromElement,
@@ -91,6 +93,49 @@ describe("HTML source inspect map", () => {
 
     expect(target.style?.color).toBe("rgb(0, 0, 0)");
     expect(target.style?.backgroundColor).toBe("rgb(246, 243, 235)");
+  });
+
+  it("captures native selected-word offsets for editor handoff", () => {
+    document.body.innerHTML = "<p>Hello rich world</p>";
+    const paragraph = document.body.querySelector("p")!;
+    const text = paragraph.firstChild!;
+    const range = document.createRange();
+    range.setStart(text, 6);
+    range.setEnd(text, 10);
+    document.getSelection()?.removeAllRanges();
+    document.getSelection()?.addRange(range);
+    const target = safeBlockTargetFromElement(
+      paragraph,
+      "D:\\site\\index.html",
+      paragraph.getBoundingClientRect(),
+    )!;
+    expect(target.selectedText).toBe("rich");
+    expect(target.textSelection).toEqual({ from: 6, to: 10 });
+  });
+
+  it("maps native WebKit pointer coordinates when caret APIs are unavailable", () => {
+    document.body.innerHTML = "<p>Hello rich world</p>";
+    const paragraph = document.body.querySelector("p")!;
+    const original = Range.prototype.getBoundingClientRect;
+    Object.defineProperty(Range.prototype, "getBoundingClientRect", {
+      configurable: true,
+      value(this: Range) {
+        return new DOMRect(this.startOffset * 10, 0, 10, 10);
+      },
+    });
+    try {
+      expect(htmlTextOffsetFromPoint(paragraph, 79, 5)).toBe(8);
+      expect(htmlWordSelectionFromPoint(paragraph, 79, 5)).toEqual({
+        from: 6,
+        to: 10,
+        text: "rich",
+      });
+    } finally {
+      Object.defineProperty(Range.prototype, "getBoundingClientRect", {
+        configurable: true,
+        value: original,
+      });
+    }
   });
 
   it("refuses source-only Safe targets", () => {

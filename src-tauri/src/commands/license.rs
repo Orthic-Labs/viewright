@@ -1,10 +1,17 @@
 use std::{
-    collections::HashMap,
-    sync::{LazyLock, OnceLock},
+    sync::LazyLock,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+use std::collections::HashMap;
+#[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
+use std::sync::Mutex;
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+use std::sync::OnceLock;
+
 use base64::Engine;
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 use keyring_core::{Entry, Error as KeyringError};
 use rightkit_license::VerifyError;
 use rightkit_tauri::{DeviceService, NoopHook, SecureService, SecureStore, StorageError};
@@ -17,11 +24,17 @@ use crate::license_clock::{
 };
 use crate::native_license_adapter::get_or_create_device;
 
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 const SERVICE: &str = "cc.viewright.updates";
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 const USER: &str = "activation";
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 const DEVICE_SERVICE: &str = "cc.viewright.device";
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 const DEVICE_USER: &str = "device-id";
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 const CLOCK_SERVICE: &str = "cc.viewright.license-clock";
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 const CLOCK_USER: &str = "highest-seen-unix";
 const LICENSE_REFRESH_URL: &str = "https://viewright.cc/v1/licenses/refresh";
 const CLOCK_WRITE_INTERVAL_SECS: i64 = 60;
@@ -96,6 +109,7 @@ struct SignedLifecycleClaims {
     confirmation_due_at: Option<i64>,
 }
 
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 #[derive(Debug, Deserialize, Serialize)]
 struct StoredLicenseClock {
     v: u8,
@@ -105,6 +119,7 @@ struct StoredLicenseClock {
     last_server_iat: i64,
 }
 
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 impl From<StoredLicenseClock> for LicenseClockState {
     fn from(value: StoredLicenseClock) -> Self {
         Self {
@@ -115,6 +130,7 @@ impl From<StoredLicenseClock> for LicenseClockState {
     }
 }
 
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 impl From<&LicenseClockState> for StoredLicenseClock {
     fn from(value: &LicenseClockState) -> Self {
         Self {
@@ -148,14 +164,38 @@ struct LicenseRefreshResponse {
     message: Option<String>,
 }
 
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 struct LicenseKeyringStore;
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 struct DeviceKeyringStore;
 
+#[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
+struct EphemeralLicenseStore;
+#[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
+struct EphemeralDeviceStore;
+
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 static LICENSE_STORE: LicenseKeyringStore = LicenseKeyringStore;
+#[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
+static LICENSE_STORE: EphemeralLicenseStore = EphemeralLicenseStore;
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 static DEVICE_STORE: LazyLock<DeviceService<DeviceKeyringStore>> =
     LazyLock::new(|| DeviceService::new(DeviceKeyringStore));
+#[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
+static DEVICE_STORE: LazyLock<DeviceService<EphemeralDeviceStore>> =
+    LazyLock::new(|| DeviceService::new(EphemeralDeviceStore));
+#[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
+static EPHEMERAL_LICENSE: LazyLock<Mutex<Option<StoredUpdateLicense>>> =
+    LazyLock::new(|| Mutex::new(None));
+#[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
+static EPHEMERAL_DEVICE: LazyLock<Mutex<Option<String>>> = LazyLock::new(|| Mutex::new(None));
+#[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
+static EPHEMERAL_CLOCK: LazyLock<Mutex<Option<LicenseClockState>>> =
+    LazyLock::new(|| Mutex::new(None));
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 static SECURE_STORE_INITIALIZED: OnceLock<Result<(), String>> = OnceLock::new();
 
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 fn keyring_message(error: ViewRightError) -> String {
     match error {
         ViewRightError::Keyring(message) => message,
@@ -167,6 +207,7 @@ fn storage_error(error: StorageError) -> ViewRightError {
     ViewRightError::Keyring(error.message)
 }
 
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 pub fn init_secure_license_store() -> Result<(), String> {
     #[cfg(target_os = "windows")]
     {
@@ -204,6 +245,7 @@ pub fn init_secure_license_store() -> Result<(), String> {
     }
 }
 
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 fn ensure_secure_license_store() -> Result<(), ViewRightError> {
     SECURE_STORE_INITIALIZED
         .get_or_init(init_secure_license_store)
@@ -212,6 +254,7 @@ fn ensure_secure_license_store() -> Result<(), ViewRightError> {
         .copied()
 }
 
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 impl SecureStore<StoredUpdateLicense> for LicenseKeyringStore {
     fn get(&self) -> Result<Option<StoredUpdateLicense>, String> {
         match entry().map_err(keyring_message)?.get_password() {
@@ -244,6 +287,32 @@ impl SecureStore<StoredUpdateLicense> for LicenseKeyringStore {
     }
 }
 
+#[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
+impl SecureStore<StoredUpdateLicense> for EphemeralLicenseStore {
+    fn get(&self) -> Result<Option<StoredUpdateLicense>, String> {
+        EPHEMERAL_LICENSE
+            .lock()
+            .map_err(|_| "ephemeral license store lock poisoned".to_string())
+            .map(|value| value.clone())
+    }
+
+    fn set(&self, value: &StoredUpdateLicense) -> Result<(), String> {
+        *EPHEMERAL_LICENSE
+            .lock()
+            .map_err(|_| "ephemeral license store lock poisoned".to_string())? =
+            Some(value.clone());
+        Ok(())
+    }
+
+    fn delete(&self) -> Result<(), String> {
+        *EPHEMERAL_LICENSE
+            .lock()
+            .map_err(|_| "ephemeral license store lock poisoned".to_string())? = None;
+        Ok(())
+    }
+}
+
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 impl SecureStore<String> for DeviceKeyringStore {
     fn get(&self) -> Result<Option<String>, String> {
         match device_entry().map_err(keyring_message)?.get_password() {
@@ -273,6 +342,30 @@ impl SecureStore<String> for DeviceKeyringStore {
                 "could not remove device id from secure storage: {error}"
             )),
         }
+    }
+}
+
+#[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
+impl SecureStore<String> for EphemeralDeviceStore {
+    fn get(&self) -> Result<Option<String>, String> {
+        EPHEMERAL_DEVICE
+            .lock()
+            .map_err(|_| "ephemeral device store lock poisoned".to_string())
+            .map(|value| value.clone())
+    }
+
+    fn set(&self, id: &String) -> Result<(), String> {
+        *EPHEMERAL_DEVICE
+            .lock()
+            .map_err(|_| "ephemeral device store lock poisoned".to_string())? = Some(id.clone());
+        Ok(())
+    }
+
+    fn delete(&self) -> Result<(), String> {
+        *EPHEMERAL_DEVICE
+            .lock()
+            .map_err(|_| "ephemeral device store lock poisoned".to_string())? = None;
+        Ok(())
     }
 }
 
@@ -463,6 +556,15 @@ fn lifecycle_snapshot_inner(now_unix: i64) -> Result<LicenseLifecycleSnapshot, V
 }
 
 fn read_license_clock() -> Result<Option<LicenseClockState>, ViewRightError> {
+    #[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
+    {
+        EPHEMERAL_CLOCK
+            .lock()
+            .map_err(|_| ViewRightError::Keyring("ephemeral license clock lock poisoned".into()))
+            .map(|value| value.clone())
+    }
+
+    #[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
     match license_clock_entry()?.get_password() {
         Ok(raw) => {
             if let Ok(stored) = serde_json::from_str::<StoredLicenseClock>(&raw) {
@@ -506,12 +608,24 @@ fn persist_license_clock(
             }
         }
     }
-    let raw = serde_json::to_string(&StoredLicenseClock::from(next)).map_err(|error| {
-        ViewRightError::Keyring(format!("could not serialize license clock: {error}"))
-    })?;
-    license_clock_entry()?
-        .set_password(&raw)
-        .map_err(|error| ViewRightError::Keyring(format!("could not save license clock: {error}")))
+
+    #[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
+    {
+        *EPHEMERAL_CLOCK.lock().map_err(|_| {
+            ViewRightError::Keyring("ephemeral license clock lock poisoned".into())
+        })? = Some(next.clone());
+        Ok(())
+    }
+
+    #[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+    {
+        let raw = serde_json::to_string(&StoredLicenseClock::from(next)).map_err(|error| {
+            ViewRightError::Keyring(format!("could not serialize license clock: {error}"))
+        })?;
+        license_clock_entry()?.set_password(&raw).map_err(|error| {
+            ViewRightError::Keyring(format!("could not save license clock: {error}"))
+        })
+    }
 }
 
 fn monotonic_now_unix() -> i64 {
@@ -781,6 +895,7 @@ fn native_device_id() -> Result<String, ViewRightError> {
     get_or_create_device(&DEVICE_STORE).map_err(ViewRightError::Keyring)
 }
 
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 fn entry() -> Result<Entry, ViewRightError> {
     ensure_secure_license_store()?;
     Entry::new(SERVICE, USER).map_err(|error| {
@@ -788,6 +903,7 @@ fn entry() -> Result<Entry, ViewRightError> {
     })
 }
 
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 fn device_entry() -> Result<Entry, ViewRightError> {
     ensure_secure_license_store()?;
     Entry::new(DEVICE_SERVICE, DEVICE_USER).map_err(|error| {
@@ -795,6 +911,7 @@ fn device_entry() -> Result<Entry, ViewRightError> {
     })
 }
 
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 fn license_clock_entry() -> Result<Entry, ViewRightError> {
     ensure_secure_license_store()?;
     Entry::new(CLOCK_SERVICE, CLOCK_USER).map_err(|error| {
@@ -821,13 +938,59 @@ const LICENSE_PUBKEY: [u8; 32] = [
 #[cfg(test)]
 mod tests {
     use super::{
-        classify_signed_lifecycle, refresh_clock_from_server, secure_device_id_get_or_create,
-        SignedLifecycleClaims, StoredDeviceId, StoredUpdateLicense,
+        classify_signed_lifecycle, persist_license_clock, read_license_clock,
+        refresh_clock_from_server, secure_device_id_get_or_create, SignedLifecycleClaims,
+        StoredDeviceId, StoredUpdateLicense,
     };
     use crate::license_clock::LicenseClockState;
 
     const PAID_NATIVE_COMMANDS: &[&str] =
         &["license_lifecycle_snapshot", "license_refresh_and_reanchor"];
+
+    #[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
+    #[test]
+    fn non_production_build_uses_process_local_ephemeral_storage() {
+        use super::{SecureStore, EPHEMERAL_CLOCK, LICENSE_STORE};
+
+        LICENSE_STORE.delete().expect("clear ephemeral license");
+        EPHEMERAL_CLOCK.lock().expect("lock ephemeral clock").take();
+
+        let first_device = secure_device_id_get_or_create()
+            .expect("create ephemeral device")
+            .id;
+        let second_device = secure_device_id_get_or_create()
+            .expect("read ephemeral device")
+            .id;
+        assert_eq!(first_device, second_device);
+
+        let stored: StoredUpdateLicense = serde_json::from_value(serde_json::json!({
+            "deviceId": first_device,
+            "status": "active"
+        }))
+        .expect("build ephemeral license");
+        LICENSE_STORE.set(&stored).expect("write ephemeral license");
+        assert_eq!(
+            LICENSE_STORE
+                .get()
+                .expect("read ephemeral license")
+                .map(|value| value.status),
+            Some("active".to_string())
+        );
+
+        let clock = LicenseClockState {
+            highest_seen: 12_345,
+            trusted_process: "process-test".to_string(),
+            last_server_iat: 12_345,
+        };
+        persist_license_clock(&clock, None, true).expect("write ephemeral clock");
+        assert_eq!(
+            read_license_clock().expect("read ephemeral clock"),
+            Some(clock)
+        );
+
+        LICENSE_STORE.delete().expect("delete ephemeral license");
+        EPHEMERAL_CLOCK.lock().expect("lock ephemeral clock").take();
+    }
 
     fn claims(
         license_kind: &str,

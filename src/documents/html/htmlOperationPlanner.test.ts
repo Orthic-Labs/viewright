@@ -642,6 +642,48 @@ describe("planInlineTextReplace — VR-P0-7 narrow intra-block surgery", () => {
     expect(next).toContain(`<span class="brand"><strong>world</strong></span>`);
   });
 
+  it("patches supported style values while preserving unrelated declarations and quoting", () => {
+    const authored = `<p><span class='brand' style='color:blue; --custom:x'>world</span></p>`;
+    const fixture = SHELL(authored);
+    const fixtureInner = `<span class='brand' style='color:blue; --custom:x'>world</span>`;
+    const patches = planInlineTextReplace(
+      fixture,
+      at(fixture, fixtureInner),
+      `<span><span style="font-size:18pt;color:#E5484D">world</span></span>`,
+    );
+    expect(patches).not.toBeNull();
+    const next = commitPlan(fixture, {
+      operation: "replaceText",
+      expectedRevision: rev(fixture),
+      mutationBoundary: at(fixture, fixtureInner),
+      impactBoundary: at(fixture, authored),
+      patches: patches!,
+    });
+    expect(next).toContain(
+      `<span class='brand' style='color:blue; --custom:x'><span style="font-size:18pt;color:#E5484D">world</span></span>`,
+    );
+  });
+
+  it("updates a style-only authored span without rewriting its quote style", () => {
+    const authored = `<p><span style='color:blue; --custom:x'>world</span></p>`;
+    const fixture = SHELL(authored);
+    const fixtureInner = `<span style='color:blue; --custom:x'>world</span>`;
+    const patches = planInlineTextReplace(
+      fixture,
+      at(fixture, fixtureInner),
+      `<span style="font-size:18pt;color:#E5484D">world</span>`,
+    );
+    expect(patches).not.toBeNull();
+    const next = commitPlan(fixture, {
+      operation: "replaceText",
+      expectedRevision: rev(fixture),
+      mutationBoundary: at(fixture, fixtureInner),
+      impactBoundary: at(fixture, authored),
+      patches: patches!,
+    });
+    expect(next).toContain(`<span style='color:#E5484D; --custom:x;font-size:18pt'>world</span>`);
+  });
+
   it("keeps an authored link opening tag when visual output adds nested strong", () => {
     const authored = `<p><a data-origin="x" href='https://example.test/?q=a&amp;b'>world</a></p>`;
     const fixture = SHELL(authored);

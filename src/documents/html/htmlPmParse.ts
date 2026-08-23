@@ -1,6 +1,7 @@
 import { Schema, type Node as PmNode } from "prosemirror-model";
 import { projectHtmlForVisual, sanitizeHtmlForVisual } from "./htmlVisualSanitize";
 import { buildHtmlShellInfo } from "./sourceMap";
+import { hasHtmlTextStyle, htmlTextStyleCss, parseHtmlTextStyle } from "./htmlTextStyle";
 
 /**
  * ProseMirror schema for Safe block editing.
@@ -370,6 +371,26 @@ export const htmlVisualSchema = new Schema({
         return ["a", attrs, 0];
       },
     },
+    textStyle: {
+      attrs: {
+        fontFamily: { default: null },
+        fontSize: { default: null },
+        color: { default: null },
+        backgroundColor: { default: null },
+      },
+      parseDOM: [
+        {
+          tag: "span[style]",
+          getAttrs(dom: Element) {
+            const attrs = parseHtmlTextStyle(dom.getAttribute("style"));
+            return hasHtmlTextStyle(attrs) ? attrs : false;
+          },
+        },
+      ],
+      toDOM(mark) {
+        return ["span", { style: htmlTextStyleCss(mark.attrs) }, 0];
+      },
+    },
   },
 });
 
@@ -522,7 +543,21 @@ function domNodeToPm(dom: ChildNode): PmNode | PmNode[] | null {
     case "span": {
       const inlines = parseInlineChildren(el);
       if (inlines.length === 0) return null;
-      return htmlVisualSchema.nodes.html_span.create(null, inlines);
+      const attrs = parseHtmlTextStyle(el.getAttribute("style"));
+      const styleMark = hasHtmlTextStyle(attrs)
+        ? htmlVisualSchema.marks.textStyle.create(attrs)
+        : null;
+      const styled = styleMark
+        ? inlines.map((node) =>
+            node.isInline ? node.mark([...node.marks, styleMark]) : node,
+          )
+        : inlines;
+      const otherAttributes = Array.from(el.attributes).some(
+        (attribute) => attribute.name.toLowerCase() !== "style",
+      );
+      return hasHtmlTextStyle(attrs) && !otherAttributes
+        ? styled
+        : htmlVisualSchema.nodes.html_span.create(null, styled);
     }
     case "ul": {
       const items: PmNode[] = [];
@@ -701,9 +736,23 @@ function domInlineToPm(dom: ChildNode): PmNode | PmNode[] | null {
       return children.map((n) => (n.isText ? n.mark([...n.marks, mark]) : n));
     }
     case "span": {
-      // span inline container
       if (children.length === 0) return null;
-      return htmlVisualSchema.nodes.html_span.create(null, children);
+      const attrs = parseHtmlTextStyle(el.getAttribute("style"));
+      const styled = hasHtmlTextStyle(attrs)
+        ? children.map((n) =>
+            n.isInline
+              ? n.mark([...n.marks, htmlVisualSchema.marks.textStyle.create(attrs)])
+              : n,
+          )
+        : children;
+      // Style-only spans map directly to one mark. Attribute-bearing spans retain their wrapper;
+      // source surgery preserves those authored attributes on Done.
+      const otherAttributes = Array.from(el.attributes).some(
+        (attribute) => attribute.name.toLowerCase() !== "style",
+      );
+      return hasHtmlTextStyle(attrs) && !otherAttributes
+        ? styled
+        : htmlVisualSchema.nodes.html_span.create(null, styled);
     }
     case "img": {
       const src = el.getAttribute("src") ?? "";
@@ -862,8 +911,23 @@ function domInlineChildrenToPm(node: ChildNode): PmNode | PmNode[] | null {
       if (inner.length === 0) return htmlVisualSchema.text(href).mark([mark]);
       return inner.map((n) => (n.isText ? n.mark([...n.marks, mark]) : n));
     }
-    case "span":
-      return htmlVisualSchema.nodes.html_span.create(null, inner);
+    case "span": {
+      const attrs = parseHtmlTextStyle(el.getAttribute("style"));
+      const styleMark = hasHtmlTextStyle(attrs)
+        ? htmlVisualSchema.marks.textStyle.create(attrs)
+        : null;
+      const styled = styleMark
+        ? inner.map((child) =>
+            child.isInline ? child.mark([...child.marks, styleMark]) : child,
+          )
+        : inner;
+      const otherAttributes = Array.from(el.attributes).some(
+        (attribute) => attribute.name.toLowerCase() !== "style",
+      );
+      return hasHtmlTextStyle(attrs) && !otherAttributes
+        ? styled
+        : htmlVisualSchema.nodes.html_span.create(null, styled);
+    }
     case "img": {
       const src = el.getAttribute("src") ?? "";
       const alt = el.getAttribute("alt") ?? "";

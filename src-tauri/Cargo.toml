@@ -18,6 +18,9 @@ tauri-build = { version = "2", features = [] }
 # Benchmark builds keep devUrl hot reload but must own their process instead of handing fixture
 # arguments to an installed ViewRight instance through the single-instance plugin.
 bench-native = []
+# Dev-shell automation keeps Tauri's devUrl path active while exposing a deterministic local
+# WebDriver endpoint. It must not enable `tauri/custom-protocol`, which would embed `../dist`.
+dev-native = ["dep:tauri-plugin-wdio-webdriver"]
 # `tauri/custom-protocol` serves the built frontend from `../dist` instead of the vite dev URL, so a
 # native QA run drives the real bundle and never depends on someone having a dev server up.
 qa-native = ["dep:tauri-plugin-wdio-webdriver", "tauri/custom-protocol"]

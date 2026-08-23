@@ -1,6 +1,6 @@
 import { keymap } from "prosemirror-keymap";
 import { Plugin as ProseMirrorPlugin } from "prosemirror-state";
-import type { Command, EditorState, Plugin } from "prosemirror-state";
+import type { Command, EditorState, Plugin, Transaction } from "prosemirror-state";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import type { Node as ProseMirrorNode, Schema } from "prosemirror-model";
@@ -27,6 +27,12 @@ import {
   type MarkdownTableAlignment,
   normalizeTableAlignment,
 } from "./markdownTableSchema";
+import { setMarkdownTransactionIntent } from "../projection/markdownTransactionIntent";
+
+function dispatchTableTransaction(dispatch: (transaction: Transaction) => void) {
+  return (transaction: Transaction) =>
+    dispatch(setMarkdownTransactionIntent(transaction, "table-structural"));
+}
 
 export interface MarkdownTableInsertionTarget {
   readonly from: number;
@@ -121,7 +127,7 @@ export function insertMarkdownTable(rows: number, columns: number): Command {
     const tr = state.tr.replaceWith(target.from, target.to, table);
     const firstCellText = Math.min(target.from + 3, tr.doc.content.size);
     tr.setSelection(TextSelection.near(tr.doc.resolve(firstCellText), 1));
-    dispatch(tr.scrollIntoView());
+    dispatchTableTransaction(dispatch)(tr.scrollIntoView());
     return true;
   };
 }
@@ -201,7 +207,9 @@ function guardedTableCommand(
 ): Command {
   return (state, dispatch) => {
     const context = getMarkdownTableContext(state);
-    return context ? legal(context) && command(state, dispatch) : false;
+    return context
+      ? legal(context) && command(state, dispatch ? dispatchTableTransaction(dispatch) : undefined)
+      : false;
   };
 }
 
@@ -265,11 +273,12 @@ function guardedColumnCommand(
           align: adjust(priorAlign, rect.left, rect.right),
         });
       }
-      dispatch(tr);
+      dispatchTableTransaction(dispatch)(tr);
     });
   };
 }
-export const markdownTableDelete = pmDeleteTable;
+export const markdownTableDelete: Command = (state, dispatch) =>
+  pmDeleteTable(state, dispatch ? dispatchTableTransaction(dispatch) : undefined);
 
 export function setMarkdownTableAlignment(alignment: MarkdownTableAlignment): Command {
   return (state, dispatch) => {
@@ -298,7 +307,7 @@ export function setMarkdownTableAlignment(alignment: MarkdownTableAlignment): Co
         if (!cell) continue;
         tr.setNodeMarkup(position, undefined, { ...cell.attrs, align: alignment });
       }
-      dispatch(tr);
+      dispatchTableTransaction(dispatch)(tr);
     }
     return true;
   };
@@ -320,7 +329,7 @@ function tabCommand(direction: 1 | -1): Command {
     const map = TableMap.get(table);
     const firstCell = rect.tableStart + map.positionAt(rect.bottom, 0, table);
     tr.setSelection(TextSelection.near(tr.doc.resolve(firstCell + 1), 1));
-    dispatch(tr.scrollIntoView());
+    dispatchTableTransaction(dispatch)(tr.scrollIntoView());
     return true;
   };
 }

@@ -26,9 +26,11 @@ function makeHandle() {
     focus: vi.fn(),
     changeBlockType: vi.fn(),
     toggleMark: vi.fn(),
+    applyTextStyle: vi.fn(),
     requestAddLink: vi.fn(),
     requestEditLink: vi.fn(),
     requestReplaceImage: vi.fn(),
+    requestInsertImage: vi.fn(),
     requestProperties: vi.fn(),
     done: vi.fn(),
     cancel: vi.fn(),
@@ -76,6 +78,8 @@ describe("HtmlRichEditToolbar", () => {
       "Italic",
       "Inline code",
       "Strikethrough",
+      "Underline",
+      "Insert image",
       "Add link",
       "Cancel",
       "Done",
@@ -96,8 +100,26 @@ describe("HtmlRichEditToolbar", () => {
     expect(handle.toggleMark).toHaveBeenCalledWith("code");
     fireEvent.click(screen.getByRole("button", { name: "Strikethrough" }));
     expect(handle.toggleMark).toHaveBeenCalledWith("strike");
+    fireEvent.click(screen.getByRole("button", { name: "Underline" }));
+    expect(handle.toggleMark).toHaveBeenCalledWith("underline");
     fireEvent.click(screen.getByRole("button", { name: "Add link" }));
     expect(handle.requestAddLink).toHaveBeenCalledTimes(1);
+  });
+
+  it("routes font, size, text color, and highlight through the editor handle", () => {
+    const { handle } = setup();
+    fireEvent.click(screen.getByRole("button", { name: "Font family" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Arial" }));
+    expect(handle.applyTextStyle).toHaveBeenCalledWith("fontFamily", "Arial");
+    fireEvent.click(screen.getByRole("button", { name: "Font size" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "18" }));
+    expect(handle.applyTextStyle).toHaveBeenCalledWith("fontSize", "18pt");
+    fireEvent.click(screen.getByRole("button", { name: "Text color" }));
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Red" }));
+    expect(handle.applyTextStyle).toHaveBeenCalledWith("color", "#E5484D");
+    fireEvent.click(screen.getByRole("button", { name: "Highlight" }));
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Yellow" }));
+    expect(handle.applyTextStyle).toHaveBeenCalledWith("backgroundColor", "#FFFF00");
   });
 
   it("routes wrap/unwrap/delete through the rich-op callback and Properties through the handle", () => {
@@ -184,6 +206,12 @@ describe("HtmlRichEditToolbar", () => {
     const { handle } = setup({ anchorSrc: "old.png" });
     fireEvent.click(screen.getByRole("button", { name: "Replace image" }));
     expect(handle.requestReplaceImage).toHaveBeenCalledWith("old.png");
+  });
+
+  it("routes image insertion through the editor prompt", () => {
+    const { handle } = setup();
+    fireEvent.click(screen.getByRole("button", { name: "Insert image" }));
+    expect(handle.requestInsertImage).toHaveBeenCalledTimes(1);
   });
 
   it("routes Done and Cancel through the editor handle", () => {

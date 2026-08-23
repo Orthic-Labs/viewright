@@ -2,7 +2,7 @@
 import "@testing-library/jest-dom/vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { createRef } from "react";
+import { createRef, useEffect, useState } from "react";
 import { BlockDraftProvider } from "../../app/BlockDraftContext";
 import { createBlockDraftRegistry } from "../../app/blockDrafts";
 import {
@@ -17,11 +17,11 @@ import type { RichBlockOp } from "./htmlOperationPlanner";
 import { parseHtmlToPm } from "./htmlPmParse";
 import { afterEach } from "vitest";
 import { cleanup } from "@testing-library/react";
+import { getHtmlResourceCounters, resetHtmlResourceCounters } from "./htmlResourceLifecycle";
 
 afterEach(cleanup);
 
 const identity = { documentPath: "D:\\site\\index.html", pagePath: "D:\\site\\index.html" };
-const geometry = { left: 0, top: 0, width: 320, height: 120 };
 
 function setup(
   commit = vi.fn(() => ({ ok: true }) as const),
@@ -47,7 +47,6 @@ function setup(
         ref={handleRef}
         identity={identity}
         snapshot={started.snapshot}
-        geometry={geometry}
         onClose={onClose}
       />
     </BlockDraftProvider>,
@@ -141,7 +140,6 @@ describe("HtmlSafeBlockEditor", () => {
           ref={handleRef}
           identity={identity}
           snapshot={registry.get(identity)!}
-          geometry={geometry}
           onClose={() => {}}
         />
       </BlockDraftProvider>,
@@ -174,6 +172,201 @@ describe("HtmlSafeBlockEditor", () => {
     expect(commit).toHaveBeenCalledTimes(1);
     expect(commit.mock.calls[0]?.[0].currentText).not.toContain("script");
   });
+
+  it("edits authored target in-frame without same-tag descendants", async () => {
+    const registry = createBlockDraftRegistry();
+    registry.begin({
+      identity,
+      blockKind: "html:h1",
+      originalRevision: "r1",
+      sourceRange: { start: 0, end: 11 },
+      sourceChecksum: "c1",
+      originalText: "Hello",
+      commit: vi.fn(() => ({ ok: true }) as const),
+      discard: () => {},
+    });
+    const target = document.createElement("h1");
+    target.id = "hero";
+    target.className = "authored";
+    target.style.cssText = "color: red; margin: 12px 0";
+    target.textContent = "Hello";
+    document.body.appendChild(target);
+    const handleRef = createRef<HtmlSafeBlockEditorHandle>();
+    render(
+      <BlockDraftProvider registry={registry}>
+        <HtmlSafeBlockEditor
+          ref={handleRef}
+          identity={identity}
+          snapshot={registry.get(identity)!}
+          onClose={() => {}}
+          iframeTarget={target}
+          mountMode="inframe"
+          iframeGeneration="one"
+        />
+      </BlockDraftProvider>,
+    );
+
+    const proseMirror = target;
+    expect(proseMirror).toHaveClass("ProseMirror");
+    expect(target).toBe(proseMirror);
+    expect(target.querySelector("h1")).toBeNull();
+    expect(proseMirror.querySelector("h1")).toBeNull();
+    expect(target.tagName).toBe("H1");
+    expect(target).toHaveAttribute("id", "hero");
+    expect(target).toHaveClass("authored");
+    expect(target.style.cssText).toContain("color: red");
+    await act(async () => {
+      await handleRef.current?.cancel();
+    });
+  });
+
+  it("renames outer target while preserving flow, selection, and editor history", async () => {
+    const registry = createBlockDraftRegistry();
+    registry.begin({
+      identity,
+      blockKind: "html:h1",
+      originalRevision: "r1",
+      sourceRange: { start: 0, end: 11 },
+      sourceChecksum: "c1",
+      originalText: "Hello",
+      commit: vi.fn(() => ({ ok: true }) as const),
+      discard: () => {},
+    });
+    const initialTarget = document.createElement("h1");
+    initialTarget.setAttribute("data-flow", "keep");
+    initialTarget.style.cssText = "margin: 20px 0; color: blue";
+    initialTarget.textContent = "Hello";
+    document.body.appendChild(initialTarget);
+    const handleRef = createRef<HtmlSafeBlockEditorHandle>();
+    const initialSnapshot = registry.get(identity)!;
+    function InFrameHarness() {
+      const [target, setTarget] = useState(initialTarget);
+      const [snapshot, setSnapshot] = useState(initialSnapshot);
+      const [closed, setClosed] = useState(false);
+      const [, rerender] = useState(0);
+      useEffect(
+        () =>
+          registry.subscribe(() => {
+            const next = registry.get(identity);
+            if (next) setSnapshot(next);
+            rerender((value) => value + 1);
+          }),
+        [],
+      );
+      if (closed) return null;
+      return (
+        <HtmlSafeBlockEditor
+          ref={handleRef}
+          identity={identity}
+          snapshot={snapshot}
+          onClose={() => setClosed(true)}
+          iframeTarget={target}
+          mountMode="inframe"
+          iframeGeneration="one"
+          onIframeTargetChange={setTarget}
+        />
+      );
+    }
+    render(
+      <BlockDraftProvider registry={registry}>
+        <InFrameHarness />
+      </BlockDraftProvider>,
+    );
+    const before = initialTarget;
+    expect(before).toHaveClass("ProseMirror");
+    const textNode = before?.firstChild;
+    expect(textNode).toBeTruthy();
+    const range = document.createRange();
+    range.setStart(textNode as Node, 0);
+    range.setEnd(textNode as Node, 2);
+    document.getSelection()?.removeAllRanges();
+    document.getSelection()?.addRange(range);
+    fireEvent.focus(before!);
+    document.dispatchEvent(new Event("selectionchange"));
+
+    act(() => {
+      handleRef.current?.changeBlockType("h2");
+    });
+
+    const renamed = document.body.querySelector("h2");
+    expect(renamed).toBeInTheDocument();
+    expect(renamed).toHaveAttribute("data-flow", "keep");
+    expect(renamed).toHaveStyle({ margin: "20px 0", color: "rgb(0, 0, 255)" });
+    const after = renamed;
+    expect(after).toHaveClass("ProseMirror");
+    expect(after).not.toBe(before);
+    expect(renamed?.querySelector("h1, h2")).toBeNull();
+    expect(document.getSelection()?.anchorNode?.textContent).toContain("Hello");
+    act(() => {
+      handleRef.current?.toggleMark("strong");
+    });
+    expect(registry.get(identity)?.currentText).toContain("<strong>He</strong>");
+    fireEvent.keyDown(after!, { key: "z", ctrlKey: true });
+    expect(registry.get(identity)?.currentText).not.toContain("<strong>He</strong>");
+    await act(async () => {
+      await handleRef.current?.cancel();
+    });
+    const restored = document.body.querySelector('h1[data-flow="keep"]');
+    expect(restored).toBeInTheDocument();
+    expect(restored).toHaveAttribute("data-flow", "keep");
+    expect(restored?.textContent).toBe("Hello");
+    expect(document.body.querySelector("h2")).toBeNull();
+  });
+
+  it("destroys stale in-frame view on iframe generation replacement", async () => {
+    const registry = createBlockDraftRegistry();
+    registry.begin({
+      identity,
+      blockKind: "html:p",
+      originalRevision: "r1",
+      sourceRange: { start: 0, end: 10 },
+      sourceChecksum: "c1",
+      originalText: "Old",
+      commit: vi.fn(() => ({ ok: true }) as const),
+      discard: () => {},
+    });
+    const oldTarget = document.createElement("p");
+    oldTarget.textContent = "Old";
+    const newTarget = document.createElement("p");
+    newTarget.textContent = "Fresh";
+    document.body.append(oldTarget, newTarget);
+    const handleRef = createRef<HtmlSafeBlockEditorHandle>();
+    resetHtmlResourceCounters();
+    function ReplacementHarness() {
+      const [target, setTarget] = useState(oldTarget);
+      const [generation, setGeneration] = useState("old");
+      (globalThis as { replaceIframeTarget?: () => void }).replaceIframeTarget = () => {
+        setTarget(newTarget);
+        setGeneration("new");
+      };
+      return (
+        <HtmlSafeBlockEditor
+          ref={handleRef}
+          identity={identity}
+          snapshot={registry.get(identity)!}
+          onClose={() => {}}
+          iframeTarget={target}
+          mountMode="inframe"
+          iframeGeneration={generation}
+        />
+      );
+    }
+    render(
+      <BlockDraftProvider registry={registry}>
+        <ReplacementHarness />
+      </BlockDraftProvider>,
+    );
+    expect(oldTarget).toHaveClass("ProseMirror");
+    expect(getHtmlResourceCounters().liveProseMirrors).toBe(1);
+    act(() => (globalThis as { replaceIframeTarget: () => void }).replaceIframeTarget());
+    expect(oldTarget).not.toHaveClass("ProseMirror");
+    expect(newTarget).toHaveClass("ProseMirror");
+    expect(getHtmlResourceCounters().liveProseMirrors).toBe(1);
+    await act(async () => {
+      await handleRef.current?.cancel();
+    });
+    delete (globalThis as { replaceIframeTarget?: () => void }).replaceIframeTarget;
+  });
 });
 
 describe("HtmlSafeBlockEditor session handle", () => {
@@ -181,6 +374,8 @@ describe("HtmlSafeBlockEditor session handle", () => {
     originalText?: string;
     onRichOp?: (op: RichBlockOp) => void;
     propertyAttributes?: HtmlPropertyAttribute[];
+    selectionBookmark?: unknown;
+    onToolbarStateChange?: (state: import("./HtmlSafeBlockEditor").HtmlEditorToolbarState) => void;
   }) {
     const handleRef = createRef<HtmlSafeBlockEditorHandle>();
     const commit = vi.fn(() => ({ ok: true }) as const);
@@ -192,6 +387,7 @@ describe("HtmlSafeBlockEditor session handle", () => {
       sourceRange: { start: 0, end: 11 },
       sourceChecksum: "c1",
       originalText: options?.originalText ?? "Hello",
+      selectionBookmark: options?.selectionBookmark,
       commit,
       discard: () => {},
     });
@@ -202,10 +398,10 @@ describe("HtmlSafeBlockEditor session handle", () => {
           ref={handleRef}
           identity={identity}
           snapshot={registry.get(identity)!}
-          geometry={geometry}
           onClose={onClose}
           onRichOp={options?.onRichOp}
           propertyAttributes={options?.propertyAttributes}
+          onToolbarStateChange={options?.onToolbarStateChange}
         />
       </BlockDraftProvider>,
     );
@@ -301,6 +497,37 @@ describe("HtmlSafeBlockEditor session handle", () => {
     expect(registry.get(identity)?.currentText).toContain("<strong>Hello</strong>");
   });
 
+  it("toggleMark() exposes existing underline support through rich editing", async () => {
+    const { handle, registry } = setupWithHandle({ originalText: "Hello world" });
+    await act(async () => selectEditorText("Hello".length));
+    await act(async () => handle.toggleMark("underline"));
+    expect(registry.get(identity)?.currentText).toContain("<u>Hello</u>");
+  });
+
+  it("applies font, size, text color, and highlight to selected text", async () => {
+    const { handle, registry } = setupWithHandle({ originalText: "Hello world" });
+    await act(async () => selectEditorText("Hello".length));
+    await act(async () => handle.applyTextStyle("fontFamily", "Arial"));
+    await act(async () => handle.applyTextStyle("fontSize", "18pt"));
+    await act(async () => handle.applyTextStyle("color", "#E5484D"));
+    await act(async () => handle.applyTextStyle("backgroundColor", "#FFFF00"));
+    expect(registry.get(identity)?.currentText).toContain(
+      '<span style="font-family:Arial;font-size:18pt;color:#E5484D;background-color:#FFFF00">Hello</span>',
+    );
+  });
+
+  it("restores native selected-word offsets before enabling Add link", async () => {
+    const states: import("./HtmlSafeBlockEditor").HtmlEditorToolbarState[] = [];
+    const { handle } = setupWithHandle({
+      originalText: "Hello world",
+      selectionBookmark: { kind: "html-text", from: 0, to: 5 },
+      onToolbarStateChange: (state) => states.push(state),
+    });
+    expect(states.at(-1)?.canAddLink).toBe(true);
+    await act(async () => handle.requestAddLink());
+    expect(screen.getByRole("textbox", { name: "Link URL" })).toBeInTheDocument();
+  });
+
   it("requestAddLink() errors when the selection is empty", async () => {
     const { handle } = setupWithHandle();
     await act(async () => {
@@ -347,6 +574,23 @@ describe("HtmlSafeBlockEditor session handle", () => {
     fireEvent.change(input, { target: { value: "new.png" } });
     fireEvent.click(screen.getByRole("button", { name: "Apply prompt" }));
     expect(onRichOp).toHaveBeenCalledWith({ kind: "imageReplace", src: "new.png" });
+  });
+
+  it("requestInsertImage() opens an empty image prompt and routes imageInsert", async () => {
+    const onRichOp = vi.fn();
+    const { handle } = setupWithHandle({ onRichOp });
+    await act(async () => {
+      handle.requestInsertImage();
+    });
+    const input = screen.getByRole("textbox", { name: "Image URL" });
+    expect(input).toHaveValue("");
+    fireEvent.change(input, { target: { value: "assets/new.png" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply prompt" }));
+    expect(onRichOp).toHaveBeenCalledWith({
+      kind: "imageInsert",
+      src: "assets/new.png",
+      position: "end",
+    });
   });
 
   it("requestProperties() opens separate attribute fields and routes setAttribute", async () => {

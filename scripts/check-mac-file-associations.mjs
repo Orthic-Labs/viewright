@@ -20,6 +20,10 @@ import { join } from "node:path";
 
 const ROOT = process.cwd();
 const failures = [];
+const supportedExtensions = readFileSync(join(ROOT, "shared/document_formats.tsv"), "utf8")
+  .split(/\r?\n/)
+  .filter((line) => line && !line.startsWith("#"))
+  .map((line) => line.split("\t", 1)[0]);
 
 function read(path) {
   return readFileSync(path, "utf8");
@@ -34,12 +38,76 @@ function arrayValues(block, key) {
   return match ? [...match[1].matchAll(/<string>([^<]+)<\/string>/g)].map((m) => m[1]) : [];
 }
 
+function plistStringValue(plist, key) {
+  return plist.match(new RegExp(`<key>${key}</key>\\s*<string>([^<]*)</string>`))?.[1] ?? null;
+}
+
+function topLevelDictsInArray(plist, key) {
+  const keyOffset = plist.indexOf(`<key>${key}</key>`);
+  if (keyOffset === -1) return [];
+  const arrayOffset = plist.indexOf("<array>", keyOffset);
+  if (arrayOffset === -1) return [];
+
+  const records = [];
+  const tokenPattern = /<\/?(?:array|dict)>/g;
+  let arrayDepth = 0;
+  let dictDepth = 0;
+  let recordStart = -1;
+  for (const match of plist.slice(arrayOffset).matchAll(tokenPattern)) {
+    const token = match[0];
+    const offset = arrayOffset + match.index;
+    if (token === "<array>") arrayDepth += 1;
+    else if (token === "</array>") {
+      arrayDepth -= 1;
+      if (arrayDepth === 0) break;
+    } else if (token === "<dict>") {
+      if (arrayDepth === 1 && dictDepth === 0) recordStart = offset;
+      dictDepth += 1;
+    } else if (token === "</dict>") {
+      dictDepth -= 1;
+      if (arrayDepth === 1 && dictDepth === 0 && recordStart !== -1) {
+        records.push(plist.slice(recordStart, offset + token.length));
+        recordStart = -1;
+      }
+    }
+  }
+  return records;
+}
+
 function checkPlist(plist, label) {
+  for (const key of ["CFBundleDisplayName", "CFBundleName"]) {
+    const value = plistStringValue(plist, key);
+    if (value !== "ViewRight") {
+      failures.push(`${label}: ${key} must be exactly ViewRight (found ${value ?? "missing"})`);
+    }
+  }
+
+  const documentTypes = topLevelDictsInArray(plist, "CFBundleDocumentTypes");
+  if (!documentTypes.length) failures.push(`${label}: CFBundleDocumentTypes missing or empty`);
+  const declaredExtensions = new Set(
+    documentTypes.flatMap((record) => arrayValues(record, "CFBundleTypeExtensions")),
+  );
+  const missingExtensions = supportedExtensions.filter(
+    (extension) => !declaredExtensions.has(extension),
+  );
+  const unsupportedExtensions = [...declaredExtensions].filter(
+    (extension) => !supportedExtensions.includes(extension),
+  );
+  if (missingExtensions.length) {
+    failures.push(
+      `${label}: supported extensions missing from CFBundleDocumentTypes: ${missingExtensions.join(", ")}`,
+    );
+  }
+  if (unsupportedExtensions.length) {
+    failures.push(
+      `${label}: undeclared runtime extensions appear in CFBundleDocumentTypes: ${unsupportedExtensions.join(", ")}`,
+    );
+  }
+
   // Markdown UTI support record keeps both identifiers with Default rank.
-  const utiRecords = [
-    ...plist.matchAll(/<key>LSItemContentTypes<\/key>\s*<array>([\s\S]*?)<\/array>/g),
-  ].map((m) => m[0] + m[1]);
-  const markdownUtiRecord = utiRecords.find((r) => r.includes("net.daringfireball.markdown"));
+  const markdownUtiRecord = documentTypes.find((record) =>
+    arrayValues(record, "LSItemContentTypes").includes("net.daringfireball.markdown"),
+  );
   if (!markdownUtiRecord) {
     failures.push(`${label}: no LSItemContentTypes record declares net.daringfireball.markdown`);
   } else {
@@ -51,13 +119,27 @@ function checkPlist(plist, label) {
     }
   }
 
-  // Extension records must never use Owner rank.
-  const extBlocks = [
-    ...plist.matchAll(/<key>CFBundleTypeExtensions<\/key>\s*<array>([\s\S]*?)<\/array>/g),
-  ].map((m) => m[0] + m[1]);
-  for (const [index, block] of extBlocks.entries()) {
-    if (block.includes("Owner")) {
-      failures.push(`${label}: document-type record ${index} uses LSHandlerRank=Owner`);
+  // Every Markdown declaration must be an Editor with Default rank. Inspect whole document-type
+  // dictionaries: role/rank are siblings of extension/content-type arrays, not inside them.
+  const markdownRecords = documentTypes.filter((record) => {
+    const extensions = arrayValues(record, "CFBundleTypeExtensions");
+    const types = arrayValues(record, "LSItemContentTypes");
+    return (
+      extensions.includes("md") ||
+      extensions.includes("markdown") ||
+      types.includes("net.daringfireball.markdown") ||
+      types.includes("io.typora.markdown")
+    );
+  });
+  for (const [index, record] of markdownRecords.entries()) {
+    if (!/<key>CFBundleTypeRole<\/key>\s*<string>Editor<\/string>/.test(record)) {
+      failures.push(`${label}: Markdown document-type record ${index} role is not Editor`);
+    }
+    if (!/<key>LSHandlerRank<\/key>\s*<string>Default<\/string>/.test(record)) {
+      failures.push(`${label}: Markdown document-type record ${index} rank is not Default`);
+    }
+    if (/<key>LSHandlerRank<\/key>\s*<string>Owner<\/string>/.test(record)) {
+      failures.push(`${label}: Markdown document-type record ${index} uses LSHandlerRank=Owner`);
     }
   }
 
@@ -81,7 +163,9 @@ function checkPlist(plist, label) {
   }
 
   // MDX: separate extension record + owned exported type.
-  const mdxExtBlock = extBlocks.find((b) => b.includes("<string>mdx</string>"));
+  const mdxExtBlock = documentTypes.find((record) =>
+    arrayValues(record, "CFBundleTypeExtensions").includes("mdx"),
+  );
   if (!mdxExtBlock) {
     failures.push(`${label}: no CFBundleTypeExtensions record owns mdx`);
   } else if (
@@ -123,6 +207,25 @@ const mdx = associationByName(tauriConfig, "ViewRight MDX Document");
 if (!mdx) failures.push("tauri.conf.json: separate ViewRight MDX Document association missing");
 else if ((mdx.contentTypes ?? []).join() !== "app.viewright.mdx") {
   failures.push("tauri.conf.json: MDX association must resolve only to app.viewright.mdx");
+}
+const configuredExtensions = new Set(
+  (tauriConfig.bundle.fileAssociations ?? []).flatMap((association) => association.ext ?? []),
+);
+const configMissingExtensions = supportedExtensions.filter(
+  (extension) => !configuredExtensions.has(extension),
+);
+const configUnsupportedExtensions = [...configuredExtensions].filter(
+  (extension) => !supportedExtensions.includes(extension),
+);
+if (configMissingExtensions.length) {
+  failures.push(
+    `tauri.conf.json: supported extensions missing from fileAssociations: ${configMissingExtensions.join(", ")}`,
+  );
+}
+if (configUnsupportedExtensions.length) {
+  failures.push(
+    `tauri.conf.json: undeclared runtime extensions appear in fileAssociations: ${configUnsupportedExtensions.join(", ")}`,
+  );
 }
 
 checkPlist(sourcePlist, "source Info.plist");

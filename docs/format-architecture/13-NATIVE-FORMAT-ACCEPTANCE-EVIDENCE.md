@@ -121,3 +121,40 @@ SQLite WAL/SHM hashes differed from the initial snapshot.
 
 Mac native acceptance passes for requested format behaviors except explicit PDF outline/print-dialog
 gates above. Windows remains NOT RUN. `10` remains status authority; this file supplies evidence only.
+
+# 9. 2026-08-23 native-gate rerun
+
+Isolated fixtures plus pre-action LaunchServices state were captured under
+`.gstack/qa-reports/native-qa-2026-08-23/`. Built association declarations passed
+`VIEWRIGHT_BUILT_APP=/tmp/ViewRight-native-qa-20260823.app pnpm verify:mac-assoc`.
+
+Contract 14 Markdown CE-9 is **PASS** in macOS WKWebView. Physical native actions verified in-flow
+ordinary fenced-code editing, compact language changes with selection preservation, exact undo,
+native table editing/transactions without an overlay or duplicate grid, table-rail overflow, plus
+in-flow protected Mermaid Cancel/Done behavior. Receipt:
+
+```text
+.gstack/qa-reports/native-qa-2026-08-23/ce9-markdown-native.json
+```
+
+Contract 15 scenario C is **PASS**. An explicit ViewRight default action used public `NSWorkspace`
+APIs; post-action verification reported both `net.daringfireball.markdown` &
+`io.typora.markdown` resolving to `/Applications/ViewRight.app` (`app.viewright`). Finder
+double-click opened fresh `.md`, fresh `.markdown`, & existing `.md` fixtures in ViewRight. All
+fixtures resolved as canonical Markdown & had no per-file `OpenWith` override. Legacy role-specific
+`LSHandlers` records remain diagnostic; public NSWorkspace results plus observed opens are
+authoritative. Receipts:
+
+```text
+.gstack/qa-reports/native-qa-2026-08-23/contract15-scenario-c-native.json
+.gstack/qa-reports/native-qa-2026-08-23/contract15-current-md.json
+.gstack/qa-reports/native-qa-2026-08-23/contract15-current-markdown.json
+```
+
+Matrix disposition: A is **UNKNOWN** because its Typora-absent open sequence was not completed; B,
+D, & E are **NOT RUN** because exact install/update sequences were not performed. Registration-only
+unregister/reregister observations exist but are not mislabeled as installs or updates.
+
+An older ad-hoc QA process requested access to production Keychain item `cc.viewright.device`. No
+password was entered & no access was granted. Debug, `dev-native`, & `qa-native` builds now use
+isolated `cc.viewright.dev.*` services; production builds retain production service names.

@@ -100,6 +100,7 @@ export function MarkdownWorkspacePanel({
     italic: false,
     strike: false,
     code: false,
+    highlight: false,
   };
   const [surface, setSurface] = useState<WorkspaceSurface | null>(null);
   const activeSurface = chromeHidden ? null : surface;
@@ -298,7 +299,7 @@ export function MarkdownWorkspacePanel({
     });
     getEditorView?.()?.focus();
   };
-  const applyHeading = (level: 1 | 2 | 3) => {
+  const applyHeading = (level: 1 | 2 | 3 | 4 | 5 | 6) => {
     captureSelection?.();
     if (activeDraft) return;
     const view = getEditorView?.();
@@ -425,6 +426,30 @@ export function MarkdownWorkspacePanel({
                         disabled={!!headingReason}
                         onRun={() => applyHeading(3)}
                       />
+                      <TBtn
+                        label="H4"
+                        title={headingReason ?? "Heading 4"}
+                        ariaLabel="Heading 4"
+                        active={effectiveToolbarState.headingLevel === 4}
+                        disabled={!!headingReason}
+                        onRun={() => applyHeading(4)}
+                      />
+                      <TBtn
+                        label="H5"
+                        title={headingReason ?? "Heading 5"}
+                        ariaLabel="Heading 5"
+                        active={effectiveToolbarState.headingLevel === 5}
+                        disabled={!!headingReason}
+                        onRun={() => applyHeading(5)}
+                      />
+                      <TBtn
+                        label="H6"
+                        title={headingReason ?? "Heading 6"}
+                        ariaLabel="Heading 6"
+                        active={effectiveToolbarState.headingLevel === 6}
+                        disabled={!!headingReason}
+                        onRun={() => applyHeading(6)}
+                      />
                     </Group>
                     <Sep />
                     <Group>
@@ -462,6 +487,15 @@ export function MarkdownWorkspacePanel({
                         active={effectiveToolbarState.code}
                         disabled={!!inlineReason}
                         onRun={() => applyInlineWrap("`", "`", "code")}
+                      />
+                      <TBtn
+                        label="Highlight"
+                        title={inlineReason ?? "Highlight"}
+                        ariaLabel="Highlight"
+                        active={effectiveToolbarState.highlight}
+                        disabled={!!inlineReason}
+                        width={62}
+                        onRun={() => applyInlineWrap("==", "==")}
                       />
                     </Group>
                     <Sep />

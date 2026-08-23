@@ -120,15 +120,16 @@ export function parseCodeFenceSource(raw: string): CodeFenceModel | null {
 }
 
 /**
- * The longest run of `fenceChar` on any line of `content`, or 0 when the
- * content cannot close the fence. A closing fence must be longer than the
- * longest such run to stay unambiguous.
+ * The longest authored closing-fence line in `content`, or 0 when content
+ * cannot close the fence. Inline fence characters do not close a fence and
+ * must not force unnecessary fence widening.
  */
 export function longestFenceRun(content: string, fenceChar: string): number {
   let longest = 0;
   for (const line of content.split("\n")) {
-    const match = new RegExp(`${escapeFenceChar(fenceChar)}+`).exec(line.trim());
-    if (match) longest = Math.max(longest, match[0].length);
+    const trimmed = line.trim();
+    if (!trimmed || !new RegExp(`^${escapeFenceChar(fenceChar)}+$`).test(trimmed)) continue;
+    longest = Math.max(longest, trimmed.length);
   }
   return longest;
 }
@@ -140,6 +141,8 @@ export function serializeCodeFence(model: {
   fenceChar: string;
   fenceLength: number;
   fenceIndent: string;
+  /** Optional indentation applied to each authored content/closing line. */
+  contentIndent?: string;
   openingSuffix: string;
   trailingNewline?: boolean;
   content: string;
@@ -148,6 +151,12 @@ export function serializeCodeFence(model: {
   const length = Math.max(model.fenceLength, run + 1);
   const info = model.language + (model.meta ? ` ${model.meta}` : "");
   const closing = model.fenceChar.repeat(length);
+  const contentIndent = model.contentIndent ?? "";
+  const content = model.content
+    .split("\n")
+    .map((line) => (line ? `${contentIndent}${line}` : line))
+    .join("\n");
+  const closingIndent = contentIndent || model.fenceIndent;
   // The closing fence is always on its own line. content's own trailing newline
   // (an empty trailing line) is content, and the added "\n" separates it from
   // the closing fence — so a blank trailing line round-trips as a blank line.
@@ -155,7 +164,16 @@ export function serializeCodeFence(model: {
   // follows content without an extra line break (edge case for fidelity).
   const trailingNewline = model.trailingNewline ?? true;
   const newlineBeforeClose = trailingNewline ? "\n" : "";
-  return model.fenceIndent + closing + info + model.openingSuffix + model.content + newlineBeforeClose + closing;
+  return (
+    model.fenceIndent +
+    closing +
+    info +
+    model.openingSuffix +
+    content +
+    newlineBeforeClose +
+    closingIndent +
+    closing
+  );
 }
 
 /** The info string as authored (used to compute the exact info-string source range). */

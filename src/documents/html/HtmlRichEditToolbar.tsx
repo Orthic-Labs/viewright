@@ -1,9 +1,15 @@
 import type { RefObject } from "react";
-import { Dropdown, Group, Item, Sep, TBtn } from "../toolbarPrimitives";
+import { ColorGrid, Dropdown, Group, Item, Sep, TBtn } from "../toolbarPrimitives";
 import { DocumentToolbarShell } from "../DocumentToolbarShell";
 import type { BlockDraftSnapshot } from "../../app/blockDrafts";
 import type { RichBlockOp, StructuralAction, StructuralSurface } from "./htmlOperationPlanner";
 import type { HtmlEditorToolbarState, HtmlSafeBlockEditorHandle } from "./HtmlSafeBlockEditor";
+import {
+  HTML_HIGHLIGHT_COLORS,
+  HTML_RICH_FONTS,
+  HTML_RICH_SIZES,
+  HTML_TEXT_COLORS,
+} from "./htmlTextStyle";
 
 // Must stay identical to the renameable tag set the visual schema can round-trip.
 const BLOCK_TYPES = [
@@ -102,6 +108,83 @@ export function HtmlRichEditToolbar({
       )}
 
       <Sep />
+      <Dropdown
+        label={
+          formatting?.textStyle.fontFamily.mixed
+            ? "Mixed"
+            : (formatting?.textStyle.fontFamily.value ?? "Font")
+        }
+        title="Font family"
+        minWidth={104}
+        panelWidth={150}
+      >
+        {(close) => (
+          <>
+            {HTML_RICH_FONTS.map((name) => (
+              <Item
+                key={name}
+                active={formatting?.textStyle.fontFamily.value === name}
+                onRun={() =>
+                  closeAfter(close, () =>
+                    runHandle((handle) => handle.applyTextStyle("fontFamily", name)),
+                  )
+                }
+                style={{ fontFamily: name }}
+              >
+                {name}
+              </Item>
+            ))}
+            <Item
+              onRun={() =>
+                closeAfter(close, () =>
+                  runHandle((handle) => handle.applyTextStyle("fontFamily", null)),
+                )
+              }
+            >
+              Clear font
+            </Item>
+          </>
+        )}
+      </Dropdown>
+      <Dropdown
+        label={
+          formatting?.textStyle.fontSize.mixed
+            ? "Mixed"
+            : (formatting?.textStyle.fontSize.value?.replace(/pt$/i, "") ?? "Size")
+        }
+        title="Font size"
+        minWidth={56}
+        panelWidth={72}
+      >
+        {(close) => (
+          <>
+            {HTML_RICH_SIZES.map((size) => (
+              <Item
+                key={size}
+                active={formatting?.textStyle.fontSize.value === `${size}pt`}
+                onRun={() =>
+                  closeAfter(close, () =>
+                    runHandle((handle) => handle.applyTextStyle("fontSize", `${size}pt`)),
+                  )
+                }
+              >
+                {size}
+              </Item>
+            ))}
+            <Item
+              onRun={() =>
+                closeAfter(close, () =>
+                  runHandle((handle) => handle.applyTextStyle("fontSize", null)),
+                )
+              }
+            >
+              Clear size
+            </Item>
+          </>
+        )}
+      </Dropdown>
+
+      <Sep />
       <Group>
         <TBtn
           label="B"
@@ -139,10 +222,67 @@ export function HtmlRichEditToolbar({
           disabled={formatting ? !formatting.marks.strike.enabled : false}
           onRun={() => runHandle((handle) => handle.toggleMark("strike"))}
         />
+        <TBtn
+          label="U"
+          ariaLabel="Underline"
+          title="Underline"
+          underline
+          active={formatting?.marks.underline.active}
+          disabled={formatting ? !formatting.marks.underline.enabled : false}
+          onRun={() => runHandle((handle) => handle.toggleMark("underline"))}
+        />
       </Group>
 
       <Sep />
       <Group>
+        <Dropdown label="Text color" title="Text color" minWidth={76} panelWidth={188}>
+          {(close) => (
+            <ColorGrid
+              colors={[...HTML_TEXT_COLORS]}
+              onPick={(hex) =>
+                closeAfter(close, () =>
+                  runHandle((handle) => handle.applyTextStyle("color", `#${hex}`)),
+                )
+              }
+              onClear={() =>
+                closeAfter(close, () =>
+                  runHandle((handle) => handle.applyTextStyle("color", null)),
+                )
+              }
+              clearLabel="Automatic color"
+            />
+          )}
+        </Dropdown>
+        <Dropdown label="Highlight" title="Highlight" minWidth={70} panelWidth={188}>
+          {(close) => (
+            <ColorGrid
+              colors={[...HTML_HIGHLIGHT_COLORS]}
+              onPick={(hex) =>
+                closeAfter(close, () =>
+                  runHandle((handle) => handle.applyTextStyle("backgroundColor", `#${hex}`)),
+                )
+              }
+              onClear={() =>
+                closeAfter(close, () =>
+                  runHandle((handle) => handle.applyTextStyle("backgroundColor", null)),
+                )
+              }
+              clearLabel="No highlight"
+            />
+          )}
+        </Dropdown>
+      </Group>
+
+      <Sep />
+      <Group>
+        <TBtn
+          label="Insert image"
+          ariaLabel="Insert image"
+          title="Insert an image at the end of this block"
+          width={80}
+          disabled={!richEnabled({ kind: "imageInsert", src: "image.png", position: "end" })}
+          onRun={() => runHandle((handle) => handle.requestInsertImage())}
+        />
         <TBtn
           label="Add link"
           ariaLabel="Add link"

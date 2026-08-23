@@ -5,6 +5,7 @@ mod commands;
 mod context_menu;
 mod documents;
 mod error;
+mod external_navigation;
 mod license_clock;
 pub mod logs;
 mod native_license_adapter;
@@ -26,6 +27,8 @@ use watcher::WatcherState;
 
 #[cfg(all(not(debug_assertions), feature = "qa-native"))]
 compile_error!("qa-native must never be enabled in release builds");
+#[cfg(all(not(debug_assertions), feature = "dev-native"))]
+compile_error!("dev-native must never be enabled in release builds");
 #[cfg(all(not(debug_assertions), feature = "bench-native"))]
 compile_error!("bench-native must never be enabled in release builds");
 
@@ -125,8 +128,12 @@ pub fn run() {
 
     let pending_open_paths = commands::PendingOpenPaths::from_env();
     #[allow(unused_mut)]
-    let mut builder = tauri::Builder::default();
-    #[cfg(all(debug_assertions, feature = "qa-native"))]
+    let mut builder = tauri::Builder::default().plugin(external_navigation::plugin());
+    #[cfg(all(debug_assertions, feature = "dev-native"))]
+    {
+        builder = builder.plugin(tauri_plugin_wdio_webdriver::init_with_port(4445));
+    }
+    #[cfg(all(debug_assertions, feature = "qa-native", not(feature = "dev-native")))]
     if rightkit_native_qa_enabled() {
         builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
     }
@@ -160,7 +167,11 @@ pub fn run() {
 
     // A native-QA build has to own its process. With single-instance active it hands the launch to
     // an already-installed ViewRight and exits 0, so the embedded WebDriver never comes up.
-    #[cfg(not(any(feature = "qa-native", feature = "bench-native")))]
+    #[cfg(not(any(
+        feature = "qa-native",
+        feature = "bench-native",
+        feature = "dev-native"
+    )))]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
         app_lifecycle::on_second_instance(app, argv, cwd);
     }));
@@ -216,7 +227,11 @@ pub fn run() {
             }
             #[cfg(all(target_os = "macos", debug_assertions, feature = "bench-native"))]
             pdf_bench::activate_macos_foreground();
-            #[cfg(all(debug_assertions, feature = "qa-native"))]
+            #[cfg(all(debug_assertions, feature = "dev-native"))]
+            app.add_capability(
+                r#"{"identifier":"dev-native","windows":["main"],"permissions":["wdio-webdriver:default"]}"#,
+            )?;
+            #[cfg(all(debug_assertions, feature = "qa-native", not(feature = "dev-native")))]
             if rightkit_native_qa_enabled() {
                 app.add_capability(
                     r#"{"identifier":"qa-native","windows":["main"],"permissions":["wdio-webdriver:default"]}"#,
@@ -320,6 +335,8 @@ pub fn run() {
             commands::list_system_fonts,
             commands::markdown_association_status,
             commands::set_markdown_default_handler,
+            commands::file_association_status,
+            commands::set_file_association_defaults,
             commands::list_recent,
             commands::clear_recent,
             commands::is_pinned_path,
@@ -363,9 +380,22 @@ pub fn run() {
         .build(tauri::generate_context!())
         .map(|app| {
             app.run(|_app, _event| {
-            #[cfg(target_os = "macos")]
-                if let tauri::RunEvent::Opened { urls } = _event {
-                    app_lifecycle::on_opened_urls(_app, urls);
+                #[cfg(target_os = "macos")]
+                match _event {
+                    tauri::RunEvent::Opened { urls } => {
+                        app_lifecycle::on_opened_urls(_app, urls);
+                    }
+                    tauri::RunEvent::Reopen {
+                        has_visible_windows: false,
+                        ..
+                    } => {
+                        if let Some(window) = _app.get_webview_window("main") {
+                            let _ = window.unminimize();
+                            let _ = window.show();
+                            let _ = window.set_focus();
+                        }
+                    }
+                    _ => {}
                 }
             });
         })
@@ -480,6 +510,20 @@ mod tests {
                 < source.find("logs::record(\"app_started\"").unwrap()
         );
         assert!(source.contains(".setup(|app| {\n            logs::record(\"app_started\""));
+    }
+
+    #[test]
+    fn macos_reopen_restores_main_window_after_last_window_closes() {
+        let source = include_str!("lib.rs");
+        let reopen = source
+            .find("tauri::RunEvent::Reopen {")
+            .expect("macOS reopen event should be handled");
+        let restore = &source[reopen..];
+        assert!(restore.contains("if !has_visible_windows"));
+        assert!(restore.contains("get_webview_window(\"main\")"));
+        assert!(restore.contains("window.unminimize()"));
+        assert!(restore.contains("window.show()"));
+        assert!(restore.contains("window.set_focus()"));
     }
 
     #[test]

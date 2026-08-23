@@ -1,4 +1,19 @@
-import type { HtmlInspectTarget } from "./sourceMap";
+import { HTML_INLINE_EDITABLE_SELECTOR, type HtmlInspectTarget } from "./sourceMap";
+
+/**
+ * WKWebView suppresses callbacks registered inside a sandbox that intentionally omits
+ * `allow-scripts`. Native double-click still creates a same-origin word selection, so Safe mode
+ * can recognize that gesture from parent without weakening its scriptless sandbox.
+ */
+export function webKitSelectedWordTarget(selection: Selection | null): Element | null {
+  if (!selection || selection.isCollapsed || selection.anchorNode !== selection.focusNode)
+    return null;
+  const selectedText = selection.toString().trim();
+  if (!selectedText || /\s/.test(selectedText) || selectedText.length > 180) return null;
+  const node = selection.anchorNode;
+  const element = node instanceof Element ? node : node?.parentElement;
+  return element?.closest(HTML_INLINE_EDITABLE_SELECTOR) ?? null;
+}
 
 export function clampPreviewZoom(value: number): number {
   return Math.max(0.5, Math.min(3, Math.round(value * 100) / 100));

@@ -91,6 +91,7 @@ export const markdownHybridSchema = new Schema({
         fenceChar: { default: "`" },
         fenceLength: { default: 3 },
         fenceIndent: { default: "" },
+        contentIndent: { default: "" },
         openingSuffix: { default: "\n" },
         trailingNewline: { default: true },
         infoFrom: { default: -1 },

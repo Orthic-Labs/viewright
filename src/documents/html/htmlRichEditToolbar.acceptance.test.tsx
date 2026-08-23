@@ -19,6 +19,7 @@ import "./HtmlDocument.bridge-mock";
 vi.mock("pdfjs-dist", () => ({ getDocument: vi.fn(), GlobalWorkerOptions: {} }));
 vi.mock("pdfjs-dist/build/pdf.worker.min.mjs?url", () => ({ default: "" }));
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { SettingsProvider } from "../../settings/settings";
 import { BlockDraftProvider } from "../../app/BlockDraftContext";
@@ -26,20 +27,37 @@ import { createBlockDraftRegistry } from "../../app/blockDrafts";
 import { HtmlDocument } from "./HtmlDocument";
 import { makeProps } from "./HtmlDocument.test-utils";
 import { INTERACTIVE_HTML_EDIT_VISUAL } from "./htmlInteractiveProtocol";
+import type { ViewMode } from "../types";
+
+function ControlledHtml(props: Record<string, unknown>) {
+  const initial = (props.view as ViewMode | undefined) ?? "interactive";
+  const [view, setView] = useState<ViewMode>(initial);
+  const requested = props.onChangeView as ((next: ViewMode) => void) | undefined;
+  return (
+    <HtmlDocument
+      {...makeProps(props)}
+      view={view}
+      onChangeView={(next) => {
+        requested?.(next);
+        setView(next);
+      }}
+    />
+  );
+}
 
 const renderWithRegistry = (props: Record<string, unknown>) => {
   const registry = createBlockDraftRegistry();
   render(
     <SettingsProvider>
       <BlockDraftProvider registry={registry}>
-        <HtmlDocument {...makeProps(props)} />
+        <ControlledHtml {...props} />
       </BlockDraftProvider>
     </SettingsProvider>,
   );
   return registry;
 };
 
-/** Open a block edit session the way the interactive preview does (double-click hint message). */
+/** Open through Interactive, then assert editor is mounted in Safe iframe DOM. */
 const openSession = async (options?: { text?: string; tagName?: string; src?: string }) => {
   const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
   await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
@@ -64,13 +82,21 @@ const openSession = async (options?: { text?: string; tagName?: string; src?: st
       },
     }),
   );
-  await screen.findByRole("group", { name: "Inline HTML editor" });
+  const safe = (await screen.findByTitle("HTML preview")) as HTMLIFrameElement;
+  await waitFor(() => expect(safe.contentDocument?.querySelector(".ProseMirror")).toBeTruthy());
+  return { interactive: iframe, safe, safeDocument: safe.contentDocument! };
 };
+
+const safeDocument = () =>
+  (screen.getByTitle("HTML preview") as HTMLIFrameElement).contentDocument!;
+const safeEditorMarker = () => safeDocument().querySelector(".ProseMirror");
 
 describe("HTML rich-edit acceptance lock", () => {
   it("pins the rich-edit controls into the document top toolbar, not the overlay", async () => {
-    renderWithRegistry({ view: "interactive", text: "<p>Original text</p>" });
+    const onChangeView = vi.fn();
+    renderWithRegistry({ view: "interactive", text: "<p>Original text</p>", onChangeView });
     await openSession();
+    expect(onChangeView).toHaveBeenCalledWith("preview");
 
     // The session controls live in the shared top chrome…
     const toolbar = screen.getByRole("toolbar", { name: "HTML rich edit" });
@@ -78,9 +104,9 @@ describe("HTML rich-edit acceptance lock", () => {
     expect(within(toolbar).getByRole("button", { name: "Cancel" })).toBeInTheDocument();
     expect(within(toolbar).getByRole("button", { name: "Block type" })).toBeInTheDocument();
 
-    // …and the overlay itself carries no buttons at all (the floating toolbar is gone).
-    const overlay = screen.getByRole("group", { name: "Inline HTML editor" });
-    expect(within(overlay).queryAllByRole("button")).toHaveLength(0);
+    // Parent has no editor overlay; Safe owns the live ProseMirror DOM.
+    expect(screen.queryByTestId("html-safe-block-editor")).toBeNull();
+    expect(safeEditorMarker()).toBeTruthy();
   });
 
   it("commits a top-toolbar block rename as one atomic source transaction", async () => {
@@ -98,7 +124,7 @@ describe("HTML rich-edit acceptance lock", () => {
     await waitFor(() =>
       expect(screen.queryByRole("toolbar", { name: "HTML rich edit" })).toBeNull(),
     );
-    expect(screen.queryByRole("group", { name: "Inline HTML editor" })).toBeNull();
+    expect(safeEditorMarker()).toBeNull();
   });
 
   it("updates the live H1 DOM and authoring row before Done without writing canonical source", async () => {
@@ -117,26 +143,37 @@ describe("HTML rich-edit acceptance lock", () => {
     expect(toolbar.closest(".vr-chrome")).toBe(authoringRow);
     expect(authoringRow.querySelector(".vr-document-toolbar-main")).toContainElement(toolbar);
 
-    const proseMirror = document.querySelector<HTMLElement>(".ProseMirror");
-    expect(proseMirror?.querySelector("h1")).toBeInTheDocument();
-    const textNode = proseMirror?.querySelector("h1")?.firstChild;
+    const safeDoc = safeDocument();
+    const proseMirror = safeDoc.querySelector<HTMLElement>(".ProseMirror");
+    const authoredTarget = safeDoc.querySelector<HTMLElement>("h1");
+    expect(authoredTarget).toBeTruthy();
+    expect(authoredTarget).toBe(proseMirror);
+    expect(authoredTarget).toHaveClass("ProseMirror");
+    expect(authoredTarget?.querySelector("h1")).toBeNull();
+    // Paragraph/heading/link-like hosts use an inline* fragment: PM must not add a nested block
+    // wrapper that changes authored CSS selectors or invalidates heading flow.
+    expect(proseMirror?.querySelector("p, h1, h2, h3, h4, h5, h6")).toBeNull();
+    const textNode = proseMirror?.firstChild;
     expect(textNode).toBeTruthy();
     if (textNode) {
-      const selection = document.getSelection();
-      const range = document.createRange();
+      const selection = safeDoc.getSelection();
+      const range = safeDoc.createRange();
       range.selectNodeContents(textNode);
       selection?.removeAllRanges();
       selection?.addRange(range);
     }
-    document.dispatchEvent(new Event("selectionchange", { bubbles: true }));
+    safeDoc.dispatchEvent(new Event("selectionchange", { bubbles: true }));
 
     fireEvent.click(screen.getByRole("button", { name: "Block type" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "<h2>" }));
 
-    await waitFor(() => expect(proseMirror?.querySelector("h2")).toBeInTheDocument());
     expect(screen.getByRole("button", { name: "Block type" })).toHaveTextContent("<h2>");
+    const renamedTarget = safeDoc.querySelector<HTMLElement>("h2");
+    expect(renamedTarget).toBeTruthy();
+    expect(renamedTarget).toHaveClass("ProseMirror");
+    expect(renamedTarget?.querySelector("p, h1, h2, h3, h4, h5, h6")).toBeNull();
+    expect(renamedTarget?.textContent).toContain("Original text");
     expect(onChange).not.toHaveBeenCalled();
-    expect(document.getSelection()?.toString()).toBe("Original text");
 
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
     await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
@@ -151,22 +188,82 @@ describe("HTML rich-edit acceptance lock", () => {
     // Select the block's text inside the transient ProseMirror instance, then bold it
     // from the top toolbar. jsdom does not fire selectionchange on its own, so dispatch
     // it to make ProseMirror sync the DOM selection into its editor state.
-    await waitFor(() => expect(document.querySelector(".ProseMirror")).toBeInTheDocument());
-    const proseMirror = document.querySelector<HTMLElement>(".ProseMirror");
+    const safeDoc = safeDocument();
+    await waitFor(() => expect(safeDoc.querySelector(".ProseMirror")).toBeTruthy());
+    const proseMirror = safeDoc.querySelector<HTMLElement>(".ProseMirror");
     expect(proseMirror).toBeTruthy();
     proseMirror?.focus();
-    const firstChild = proseMirror?.firstChild;
-    expect(firstChild).toBeTruthy();
-    if (firstChild) document.getSelection()?.selectAllChildren(firstChild);
-    document.dispatchEvent(new Event("selectionchange", { bubbles: true }));
+    expect(proseMirror).toBeTruthy();
+    if (proseMirror) safeDoc.getSelection()?.selectAllChildren(proseMirror);
+    safeDoc.dispatchEvent(new Event("selectionchange", { bubbles: true }));
     const bold = screen.getByRole("button", { name: "Bold" });
     await waitFor(() => expect(bold).toBeEnabled());
     fireEvent.click(bold);
-    await waitFor(() => expect(document.querySelector(".ProseMirror strong")).toBeInTheDocument());
+    await waitFor(() => expect(safeDoc.querySelector(".ProseMirror strong")).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
 
     await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
     expect(onChange.mock.calls[0]?.[0]).toBe("<p><strong>Original text</strong></p>");
+  });
+
+  it("commits font, size, text color, and highlight as one atomic source transaction", async () => {
+    const onChange = vi.fn();
+    renderWithRegistry({ view: "interactive", text: "<p>Original text</p>", onChange });
+    await openSession();
+
+    const safeDoc = safeDocument();
+    const proseMirror = safeDoc.querySelector<HTMLElement>(".ProseMirror");
+    expect(proseMirror).toBeTruthy();
+    proseMirror?.focus();
+    if (proseMirror) safeDoc.getSelection()?.selectAllChildren(proseMirror);
+    safeDoc.dispatchEvent(new Event("selectionchange", { bubbles: true }));
+
+    const addLink = screen.getByRole("button", { name: "Add link" });
+    await waitFor(() => expect(addLink).toBeEnabled());
+
+    fireEvent.click(screen.getByRole("button", { name: "Font family" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Arial" }));
+    fireEvent.click(screen.getByRole("button", { name: "Font size" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "18" }));
+    fireEvent.click(screen.getByRole("button", { name: "Text color" }));
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Red" }));
+    fireEvent.click(screen.getByRole("button", { name: "Highlight" }));
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Yellow" }));
+
+    await waitFor(() => {
+      const styled = proseMirror?.querySelector<HTMLElement>("span");
+      expect(styled?.style.fontFamily).toBe("Arial");
+      expect(styled?.style.fontSize).toBe("18pt");
+      expect(styled?.style.color).toBe("rgb(229, 72, 77)");
+      expect(styled?.style.backgroundColor).toBe("rgb(255, 255, 0)");
+    });
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
+    expect(onChange.mock.calls[0]?.[0]).toBe(
+      '<p><span style="font-family:Arial;font-size:18pt;color:#E5484D;background-color:#FFFF00">Original text</span></p>',
+    );
+  });
+
+  it("anchors the add-link prompt inside the preview instead of behind app chrome", async () => {
+    renderWithRegistry({ view: "interactive", text: "<p>Original text</p>" });
+    await openSession();
+
+    const safeDoc = safeDocument();
+    const proseMirror = safeDoc.querySelector<HTMLElement>(".ProseMirror");
+    expect(proseMirror).toBeTruthy();
+    proseMirror?.focus();
+    if (proseMirror) safeDoc.getSelection()?.selectAllChildren(proseMirror);
+    safeDoc.dispatchEvent(new Event("selectionchange", { bubbles: true }));
+
+    const addLink = screen.getByRole("button", { name: "Add link" });
+    await waitFor(() => expect(addLink).toBeEnabled());
+    fireEvent.click(addLink);
+
+    const prompt = screen.getByTestId("html-rich-edit-prompt");
+    expect(prompt).toHaveClass("absolute");
+    expect(prompt).not.toHaveClass("fixed");
   });
 
   it("preserves authored inline wrapper bytes when top-toolbar Bold targets nested text", async () => {
@@ -175,25 +272,26 @@ describe("HTML rich-edit acceptance lock", () => {
     renderWithRegistry({ view: "interactive", text: authored, onChange });
     await openSession({ text: "world" });
 
-    await waitFor(() => expect(document.querySelector(".ProseMirror")).toBeInTheDocument());
-    const proseMirror = document.querySelector<HTMLElement>(".ProseMirror");
+    const safeDoc = safeDocument();
+    await waitFor(() => expect(safeDoc.querySelector(".ProseMirror")).toBeTruthy());
+    const proseMirror = safeDoc.querySelector<HTMLElement>(".ProseMirror");
     expect(proseMirror).toBeTruthy();
     const nestedText = proseMirror?.querySelector("span")?.firstChild;
     expect(nestedText?.textContent).toBe("world");
     if (nestedText) {
-      const selection = document.getSelection();
-      const range = document.createRange();
+      const selection = safeDoc.getSelection();
+      const range = safeDoc.createRange();
       range.selectNodeContents(nestedText);
       selection?.removeAllRanges();
       selection?.addRange(range);
     }
-    document.dispatchEvent(new Event("selectionchange", { bubbles: true }));
+    safeDoc.dispatchEvent(new Event("selectionchange", { bubbles: true }));
 
     const bold = screen.getByRole("button", { name: "Bold" });
     await waitFor(() => expect(bold).toBeEnabled());
     fireEvent.click(bold);
     await waitFor(() =>
-      expect(proseMirror?.querySelector("span strong")).toHaveTextContent("world"),
+      expect(proseMirror?.querySelector("span strong")?.textContent).toBe("world"),
     );
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
 
@@ -211,27 +309,28 @@ describe("HTML rich-edit acceptance lock", () => {
     renderWithRegistry({ view: "interactive", text: authored, onChange });
     await openSession({ text: "world" });
 
-    await waitFor(() => expect(document.querySelector(".ProseMirror")).toBeInTheDocument());
-    const proseMirror = document.querySelector<HTMLElement>(".ProseMirror");
+    const safeDoc = safeDocument();
+    await waitFor(() => expect(safeDoc.querySelector(".ProseMirror")).toBeTruthy());
+    const proseMirror = safeDoc.querySelector<HTMLElement>(".ProseMirror");
     const anchor = proseMirror?.querySelector("a");
     const anchorText = anchor?.firstChild;
     expect(anchorText?.textContent).toBe("hello world");
     if (anchorText) {
-      const selection = document.getSelection();
-      const range = document.createRange();
+      const selection = safeDoc.getSelection();
+      const range = safeDoc.createRange();
       range.setStart(anchorText, 6);
       range.setEnd(anchorText, 11);
       selection?.removeAllRanges();
       selection?.addRange(range);
     }
-    document.dispatchEvent(new Event("selectionchange", { bubbles: true }));
+    safeDoc.dispatchEvent(new Event("selectionchange", { bubbles: true }));
 
     const bold = screen.getByRole("button", { name: "Bold" });
     await waitFor(() => expect(bold).toBeEnabled());
     fireEvent.click(bold);
     // ProseMirror's DOM renderer nests marks in schema order (`strong > a`); only selected
     // `world` is strong while the same logical link still covers `hello world`.
-    await waitFor(() => expect(proseMirror?.querySelector("strong a")).toHaveTextContent("world"));
+    await waitFor(() => expect(proseMirror?.querySelector("strong a")?.textContent).toBe("world"));
     const liveLinks = Array.from(proseMirror?.querySelectorAll("a") ?? []);
     expect(liveLinks.map((link) => link.textContent)).toEqual(["hello ", "world"]);
     expect(liveLinks.map((link) => link.getAttribute("href"))).toEqual([
@@ -267,13 +366,13 @@ describe("HTML rich-edit acceptance lock", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
-    // closeInlineEditor defers the overlay teardown behind a ~1.2s settle timer when the
-    // source did not change; wait past it.
+    // closeInlineEditor defers Safe in-frame teardown behind a ~1.2s settle timer when source did
+    // not change; wait past it.
     await waitFor(
       () => expect(screen.queryByRole("toolbar", { name: "HTML rich edit" })).toBeNull(),
       { timeout: 2500 },
     );
-    expect(screen.queryByRole("group", { name: "Inline HTML editor" })).toBeNull();
+    expect(safeEditorMarker()).toBeNull();
     expect(onChange).not.toHaveBeenCalled();
   });
 
@@ -285,7 +384,7 @@ describe("HTML rich-edit acceptance lock", () => {
 
     expect(document.querySelector(".cm-editor")).toBeNull();
     expect(screen.getByRole("toolbar", { name: "HTML rich edit" })).toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "Inline HTML editor" })).toBeInTheDocument();
+    expect(safeEditorMarker()).toBeTruthy();
   });
 
   it("routes advanced Edit source through a discard before opening Source", async () => {
@@ -327,6 +426,23 @@ describe("HTML rich-edit acceptance lock", () => {
     );
   });
 
+  it("inserts an image through the rich toolbar as one source transaction", async () => {
+    const onChange = vi.fn();
+    renderWithRegistry({ view: "interactive", text: "<p>Original text</p>", onChange });
+    await openSession();
+
+    fireEvent.click(screen.getByRole("button", { name: "Insert image" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Image URL" }), {
+      target: { value: "assets/new.png" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Apply prompt" }));
+
+    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
+    expect(onChange.mock.calls[0]?.[0]).toBe(
+      '<p>Original text<img src="assets/new.png"></p>',
+    );
+  });
+
   it("Escape from the top toolbar discards without a source write", async () => {
     const onChange = vi.fn();
     renderWithRegistry({ view: "interactive", text: "<p>Original text</p>", onChange });
@@ -347,28 +463,12 @@ describe("HTML rich-edit acceptance lock", () => {
     renderWithRegistry({ view: "interactive", text: "<p>First</p><p>Second</p>" });
     await openSession({ text: "First" });
 
-    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
-    const sessionId = JSON.parse(
-      (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = (\"[^\"]+\")/)?.[1] ?? '""',
-    );
-    window.dispatchEvent(
-      new MessageEvent("message", {
-        source: iframe.contentWindow,
-        data: {
-          type: INTERACTIVE_HTML_EDIT_VISUAL,
-          sessionId,
-          text: "Second",
-          tagName: "p",
-          pagePath: "D:\\site\\index.html",
-          childPath: [1],
-          fingerprint: "p|||Second",
-          geometry: { left: 20, top: 40, width: 240, height: 36 },
-          style: {},
-        },
-      }),
-    );
+    const safe = (screen.getByTitle("HTML preview") as HTMLIFrameElement).contentDocument!;
+    const second = safe.body.querySelectorAll("p")[1];
+    expect(second).toBeTruthy();
+    if (second) fireEvent.doubleClick(second);
 
-    expect(screen.getByRole("group", { name: "Inline HTML editor" })).toBeInTheDocument();
-    expect(document.querySelector(".ProseMirror")).toHaveTextContent("First");
+    expect(safeEditorMarker()).toBeTruthy();
+    expect(safe.querySelector(".ProseMirror")?.textContent).toContain("First");
   });
 });

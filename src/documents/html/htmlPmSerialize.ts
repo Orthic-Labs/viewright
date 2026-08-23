@@ -1,5 +1,6 @@
 import type { Mark as PmMark, Node as PmNode } from "prosemirror-model";
 import { sanitizeHtmlForVisual } from "./htmlVisualSanitize";
+import { htmlTextStyleCss } from "./htmlTextStyle";
 
 /**
  * Serialize a ProseMirror Visual doc back to HTML fragment (body inner).
@@ -32,6 +33,7 @@ const markOrder: Record<string, number> = {
   em: 20,
   underline: 30,
   strike: 40,
+  textStyle: 50,
   link: 100,
 };
 
@@ -58,6 +60,10 @@ function openMark(mark: PmMark): string {
       return "<u>";
     case "strike":
       return "<s>";
+    case "textStyle": {
+      const style = escapeAttr(htmlTextStyleCss(mark.attrs));
+      return style ? `<span style="${style}">` : "";
+    }
     default:
       return "";
   }
@@ -77,6 +83,8 @@ function closeMark(mark: PmMark): string {
       return "</u>";
     case "strike":
       return "</s>";
+    case "textStyle":
+      return htmlTextStyleCss(mark.attrs) ? "</span>" : "";
     default:
       return "";
   }

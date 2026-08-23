@@ -3,6 +3,19 @@ import { toast } from "../state/toastBus";
 import { addRecentUrl } from "../state/recentUrls";
 import { watchFiles, onAppEvent } from "../state/tauriBridge";
 import { checkForBackgroundUpdate } from "../state/updateLicense";
+import type { Unlisten } from "../state/bridgeEvents";
+
+/** Tauri's unlisten callback is asynchronous. During window teardown its backend listener may
+ * already be gone, so contain either sync or async cleanup failures instead of leaking an
+ * unhandled rejection from React effect cleanup. */
+export function releaseAppEventListener(unlisten?: Unlisten): void {
+  if (!unlisten) return;
+  try {
+    void Promise.resolve(unlisten()).catch(() => {});
+  } catch {
+    // Backend already disappeared during native window teardown.
+  }
+}
 
 /**
  * Self-contained app-lifecycle effects, extracted from App.tsx: the file watcher re-arm on the open-tab/sub-page set, the one-shot
@@ -70,15 +83,15 @@ export function useAppLifecycle({
     };
     window.addEventListener("viewright:open-url-tab", onWindowOpen);
 
-    let un: (() => void) | undefined;
+    let un: Unlisten | undefined;
     let cancelled = false;
     void onAppEvent("viewright:open-url", openUrlInTab).then((u) => {
-      if (cancelled) u();
+      if (cancelled) releaseAppEventListener(u);
       else un = u;
     });
     return () => {
       cancelled = true;
-      un?.();
+      releaseAppEventListener(un);
       window.removeEventListener("viewright:open-url-tab", onWindowOpen);
     };
   }, [openLiveUrl]);

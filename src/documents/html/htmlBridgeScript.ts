@@ -209,21 +209,104 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
     ].join("|");
   }
 
-  // Only a real user double-click can request editing. Source identity was stamped before scripts
-  // ran; parent still treats every field as untrusted and resolves it against current source.
-  document.addEventListener("dblclick", (event) => {
+  // Only a real user double-click can request editing. Some WKWebView pointer paths emit the
+  // second click with detail=2 but omit dblclick, so both routes share one publisher. Source
+  // identity was stamped before scripts ran; parent still treats every field as untrusted.
+  let lastEditHit = null;
+  let lastEditAt = 0;
+  function textOffsetIn(element, node, offset) {
+    if (!node || node.nodeType !== Node.TEXT_NODE || !element.contains(node)) return null;
+    try {
+      const prefix = document.createRange();
+      prefix.selectNodeContents(element);
+      prefix.setEnd(node, offset);
+      return prefix.toString().length;
+    } catch (_) { return null; }
+  }
+  function textOffsetFromPoint(element, x, y) {
+    try {
+      const range = document.caretRangeFromPoint ? document.caretRangeFromPoint(x, y) : null;
+      const direct = range && textOffsetIn(element, range.startContainer, range.startOffset);
+      if (direct !== null && direct !== undefined) return direct;
+    } catch (_) {}
+    try {
+      const position = document.caretPositionFromPoint ? document.caretPositionFromPoint(x, y) : null;
+      const direct = position && textOffsetIn(element, position.offsetNode, position.offset);
+      if (direct !== null && direct !== undefined) return direct;
+    } catch (_) {}
+    try {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      let best = null;
+      let visited = 0;
+      for (let node = walker.nextNode(); node && visited < 4096; node = walker.nextNode()) {
+        const value = String(node.nodeValue || "");
+        for (let index = 0; index < value.length && visited < 4096; index += 1, visited += 1) {
+          const character = document.createRange();
+          character.setStart(node, index);
+          character.setEnd(node, index + 1);
+          if (typeof character.getBoundingClientRect !== "function") continue;
+          const rect = character.getBoundingClientRect();
+          if (!rect.width && !rect.height) continue;
+          const dx = x < rect.left ? rect.left - x : x > rect.right ? x - rect.right : 0;
+          const dy = y < rect.top ? rect.top - y : y > rect.bottom ? y - rect.bottom : 0;
+          const distance = dx * dx + dy * dy;
+          if (!best || distance < best.distance) {
+            best = {
+              node,
+              offset: x > rect.left + rect.width / 2 ? index + 1 : index,
+              distance,
+            };
+          }
+          if (distance === 0) break;
+        }
+        if (best && best.distance === 0) break;
+      }
+      if (best) return textOffsetIn(element, best.node, best.offset);
+    } catch (_) {}
+    return null;
+  }
+  function editTextSelection(element, event) {
+    const raw = String(element.textContent || "");
+    if (!raw) return undefined;
+    try {
+      const selection = window.getSelection && window.getSelection();
+      if (selection && !selection.isCollapsed && selection.rangeCount) {
+        const range = selection.getRangeAt(0);
+        const from = textOffsetIn(element, range.startContainer, range.startOffset);
+        const to = textOffsetIn(element, range.endContainer, range.endOffset);
+        if (from !== null && to !== null && from !== to)
+          return { from: Math.min(from, to), to: Math.max(from, to) };
+      }
+    } catch (_) {}
+    const point = textOffsetFromPoint(element, event.clientX, event.clientY);
+    if (point !== null) {
+      let from = Math.max(0, Math.min(point, raw.length));
+      let to = from;
+      while (from > 0 && !/\\s/.test(raw.charAt(from - 1))) from -= 1;
+      while (to < raw.length && !/\\s/.test(raw.charAt(to))) to += 1;
+      if (from < to) return { from, to };
+    }
+    // Native WebKit can withhold both Selection and caret APIs. Keep edit usable by selecting the
+    // exact source-backed element rather than opening with an unusable collapsed range.
+    const trimmed = raw.trim();
+    const from = raw.indexOf(trimmed);
+    return trimmed ? { from: Math.max(0, from), to: Math.max(0, from) + trimmed.length } : undefined;
+  }
+  function publishVisualEdit(event) {
     if (!event.isTrusted) return;
     const hit = event.target && event.target.closest ? event.target.closest("[data-vr-edit-path]") : null;
     const inspect = inspectTextFromPoint(event);
     if (!hit || !inspect) return;
+    const now = Date.now();
+    if (lastEditHit === hit && now - lastEditAt < 500) return;
     const childPath = String(hit.getAttribute("data-vr-edit-path") || "")
       .split(".")
       .filter(Boolean)
       .map(Number);
     if (!childPath.length || childPath.some((value) => !Number.isInteger(value) || value < 0)) return;
+    lastEditHit = hit;
+    lastEditAt = now;
     const rect = hit.getBoundingClientRect();
-    event.preventDefault();
-    event.stopPropagation();
     parent.postMessage(Object.assign({
       type: editVisualType,
       sessionId,
@@ -234,12 +317,33 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
       fingerprint: currentBlockFingerprint(hit),
       geometry: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
       style: inlineStyle(hit),
+      textSelection: editTextSelection(hit, event),
     }, inspect), parentTarget);
+  }
+  document.addEventListener("dblclick", (event) => {
+    if (!event.isTrusted) return;
+    event.preventDefault();
+    event.stopPropagation();
+    publishVisualEdit(event);
+  }, true);
+  document.addEventListener("click", (event) => {
+    if (event.detail < 2 || !event.isTrusted) return;
+    event.preventDefault();
+    event.stopPropagation();
+    publishVisualEdit(event);
   }, true);
 
   // Ctrl/Cmd+click or middle-click opens through the parent instead of navigating this preview.
   function anchorFrom(event) {
-    return event.target && event.target.closest ? event.target.closest("a[href]") : null;
+    const direct = event.target && event.target.closest ? event.target.closest("a[href]") : null;
+    if (direct) return direct;
+    const path = event.composedPath ? event.composedPath() : [];
+    for (let i = 0; i < path.length; i += 1) {
+      const item = path[i];
+      const anchor = item && item.closest ? item.closest("a[href]") : null;
+      if (anchor) return anchor;
+    }
+    return null;
   }
   function openInNewTab(event, anchor) {
     const href = (anchor.getAttribute("href") || "").trim();
@@ -307,7 +411,7 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
     parent.postMessage({ type: linkHoverType, sessionId, href }, parentTarget);
   }
   document.addEventListener("mouseover", (event) => {
-    const anchor = event.target && event.target.closest ? event.target.closest("a[href]") : null;
+    const anchor = anchorFrom(event);
     reportHover(anchor ? (anchor.getAttribute("href") || "").trim() || null : null);
   }, true);
   document.addEventListener("mouseout", (event) => {

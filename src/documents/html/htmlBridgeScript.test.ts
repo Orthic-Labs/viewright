@@ -10,6 +10,14 @@ describe("bridgeScript", () => {
     );
     expect(script).toContain("backgroundElement = backgroundElement.parentElement");
   });
+
+  it("carries Interactive double-click selection offsets into Safe editing", () => {
+    const script = bridgeScript("session");
+
+    expect(script).toContain("function editTextSelection(element, event)");
+    expect(script).toContain("textSelection: editTextSelection(hit, event)");
+    expect(script).toContain("document.caretRangeFromPoint");
+  });
 });
 
 describe("bridgeScript zoom reset", () => {

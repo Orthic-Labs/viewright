@@ -389,6 +389,7 @@ export function MarkdownSplitPane({
     italic: false,
     strike: false,
     code: false,
+    highlight: false,
   });
   const [imageDialogRequest, setImageDialogRequest] = useState(0);
   const hybridEditorRef = useRef<ProseMirrorEditorView | null>(null);
@@ -581,7 +582,8 @@ export function MarkdownSplitPane({
                   current.bold === next.bold &&
                   current.italic === next.italic &&
                   current.strike === next.strike &&
-                  current.code === next.code
+                  current.code === next.code &&
+                  current.highlight === next.highlight
                     ? current
                     : next,
                 )

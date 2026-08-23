@@ -24,9 +24,17 @@ struct RecoveryDocument {
     path: String,
 }
 
+fn recovery_namespace() -> &'static str {
+    if cfg!(debug_assertions) {
+        "ViewRightDev"
+    } else {
+        "ViewRight"
+    }
+}
+
 fn recovery_path() -> PathBuf {
     std::env::temp_dir()
-        .join("ViewRight")
+        .join(recovery_namespace())
         .join("setup-recovery-v1.json")
 }
 
@@ -166,6 +174,12 @@ mod tests {
     fn rejects_unknown_recovery_versions() {
         let error = validate_snapshot(r#"{"version":2,"documents":[]}"#).unwrap_err();
         assert_eq!(error, "unsupported setup recovery version");
+    }
+
+    #[test]
+    fn debug_recovery_uses_isolated_namespace() {
+        assert_eq!(recovery_namespace(), "ViewRightDev");
+        assert!(recovery_path().ends_with("ViewRightDev/setup-recovery-v1.json"));
     }
 
     #[test]

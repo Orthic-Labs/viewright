@@ -324,6 +324,7 @@ function DocumentRouterImpl({
             onRequestReplace={onRequestReplace}
             onCloseFind={onCloseFind}
             onOpenPath={onOpenPath}
+            onChangeView={onChangeView}
             active={active}
             pageBuffers={html.pageBuffers}
             applyNonce={html.applyNonce}
@@ -448,7 +449,15 @@ function htmlPropsEqual(prev: Props["html"], next: Props["html"]): boolean {
 
 type MemoProps = Pick<
   Props,
-  "doc" | "active" | "view" | "text" | "findBar" | "findMode" | "onRequestReplace" | "html"
+  | "doc"
+  | "active"
+  | "view"
+  | "text"
+  | "findBar"
+  | "findMode"
+  | "onRequestReplace"
+  | "onChangeView"
+  | "html"
 >;
 
 export function documentRouterPropsEqual(prev: MemoProps, next: MemoProps) {
@@ -466,6 +475,7 @@ export function documentRouterPropsEqual(prev: MemoProps, next: MemoProps) {
     prev.view === next.view &&
     prev.text === next.text &&
     prev.findMode === next.findMode &&
+    prev.onChangeView === next.onChangeView &&
     !!prev.onRequestReplace === !!next.onRequestReplace &&
     (!(formatUsesFindBar(prev.doc) || formatUsesFindBar(next.doc)) || prev.findBar === next.findBar)
   );

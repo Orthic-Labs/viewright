@@ -42,6 +42,9 @@ describe("MarkdownWorkspacePanel", () => {
     );
 
     expect(screen.getByRole("toolbar", { name: "Markdown tools" })).toBeInTheDocument();
+    for (const name of ["Heading 4", "Heading 5", "Heading 6", "Highlight"]) {
+      expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    }
     expect(screen.getByTestId("markdown-canvas")).toBeInTheDocument();
     expect(screen.getByTestId("markdown-canvas").parentElement).toHaveClass(
       "min-h-0",
@@ -220,6 +223,9 @@ describe("MarkdownWorkspacePanel", () => {
 
     fireEvent.mouseDown(screen.getByRole("button", { name: "Math block" }));
     expect(core.snapshot().logicalSource).toContain("$$");
+
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Highlight" }));
+    expect(core.snapshot().logicalSource).toContain("==text==");
   });
 
   it("surfaces the disabled reason as the control's title while keeping its accessible name stable, and blocks its command", () => {

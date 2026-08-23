@@ -7,8 +7,19 @@
  * calls the validator directly.
  */
 
+import { parseMarkdownCodeBlock } from "./codeBlockModel";
+
 export interface MarkdownMermaidModel {
   readonly content: string;
+  readonly language: string;
+  readonly fenceChar: "`" | "~";
+  readonly fenceLength: number;
+  readonly fenceIndent: string;
+  readonly lineEnding: "\n" | "\r\n";
+  readonly closingFence: string | null;
+  readonly trailingLineEnding: boolean;
+  readonly originalSource: string;
+  readonly originalContent: string;
 }
 
 /**
@@ -20,16 +31,34 @@ export function parseMarkdownMermaid(
   from: number,
   to: number,
 ): MarkdownMermaidModel | null {
-  const openMatch = /^(\s*)```mermaid\s*\n([\s\S]*?)\n?(\s*)```\s*$/m.exec(source.slice(from, to));
-  if (!openMatch) return null;
-  return { content: openMatch[2] ?? "" };
+  const parsed = parseMarkdownCodeBlock(source, from, to);
+  if (!parsed || parsed.style !== "fenced") return null;
+  if (parsed.language.toLowerCase() !== "mermaid" && parsed.language.toLowerCase() !== "mmd")
+    return null;
+  return {
+    content: parsed.content,
+    language: parsed.language,
+    fenceChar: parsed.fenceChar ?? "`",
+    fenceLength: parsed.fenceLength,
+    fenceIndent: parsed.fenceIndent,
+    lineEnding: parsed.lineEnding,
+    closingFence: parsed.closingFence,
+    trailingLineEnding: parsed.trailingLineEnding,
+    originalSource: parsed.originalSource,
+    originalContent: parsed.originalContent,
+  };
 }
 
 /**
  * Serialize the Mermaid block back to Markdown.
  */
 export function stringifyMarkdownMermaid(model: MarkdownMermaidModel): string {
-  return `\`\`\`mermaid\n${model.content}\n\`\`\`\n`;
+  if (model.content === model.originalContent) return model.originalSource;
+  const fence = model.fenceChar.repeat(Math.max(model.fenceLength, 3));
+  const opening = `${model.fenceIndent}${fence}${model.language || "mermaid"}${model.lineEnding}`;
+  const body = `${opening}${model.content}`;
+  if (!model.closingFence) return `${body}${model.trailingLineEnding ? model.lineEnding : ""}`;
+  return `${body}${model.lineEnding}${model.closingFence}${model.trailingLineEnding ? model.lineEnding : ""}`;
 }
 
 /**

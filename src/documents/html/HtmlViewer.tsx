@@ -21,13 +21,19 @@ import { grantRelativeFile, openExternal } from "../../state/tauriBridge";
 import { BackToTopButton } from "../BackToTopButton";
 import {
   safeBlockTargetFromElement,
+  htmlWordSelectionFromPoint,
   type HtmlInspectTarget,
   type HtmlSafeBlockTarget,
+  type HtmlTextSelection,
 } from "./sourceMap";
 import { sourceChecksum } from "./sourceMap";
 import { scrollBehaviorForMotion } from "../../state/motion";
 import { applyHtmlThemeStyle, htmlThemeStyleHtml } from "./htmlTheme";
-import { clampPreviewZoom, inspectTargetFromClick } from "./htmlViewerUtils";
+import {
+  clampPreviewZoom,
+  inspectTargetFromClick,
+  webKitSelectedWordTarget,
+} from "./htmlViewerUtils";
 import { publishHtmlSurface } from "./htmlBridgeScript";
 
 /**
@@ -57,7 +63,6 @@ export function HtmlViewer({
   onInspectMenu,
   onSafeBlockTarget,
   onLinkHover,
-  safeBlockActive = false,
   active = true,
   externalIframeRef,
 }: {
@@ -79,11 +84,9 @@ export function HtmlViewer({
   inspectActive?: boolean;
   onInspectTarget?: (target: HtmlInspectTarget) => void;
   onInspectMenu?: (target: HtmlInspectTarget, point: { x: number; y: number }) => void;
-  onSafeBlockTarget?: (target: HtmlSafeBlockTarget, intent?: "open" | "geometry") => void;
+  onSafeBlockTarget?: (target: HtmlSafeBlockTarget) => void;
   /** Report the URL of the link under the pointer (or null when none) for the status strip. */
   onLinkHover?: (href: string | null) => void;
-  /** Keeps geometry updates scoped to one currently-open app-owned block editor. */
-  safeBlockActive?: boolean;
   /** Inactive keep-alive panes retain rendered DOM but cancel pending asset/srcDoc work. */
   active?: boolean;
   /** When provided, the parent owns the iframe ref so it can resolve the live target element for in-frame mounting. */
@@ -91,11 +94,18 @@ export function HtmlViewer({
 }) {
   const internalIframeRef = useRef<HTMLIFrameElement>(null);
   const iframeRef = externalIframeRef ?? internalIframeRef;
+  const [iframeNode, setIframeNode] = useState<HTMLIFrameElement | null>(null);
+  const bindIframe = useCallback(
+    (node: HTMLIFrameElement | null) => {
+      internalIframeRef.current = node;
+      if (externalIframeRef) externalIframeRef.current = node;
+      setIframeNode((current) => (current === node ? current : node));
+    },
+    [externalIframeRef],
+  );
   const docRef = useRef<Document | null>(null);
   const winRef = useRef<Window | null>(null);
   const selectedElementRef = useRef<Element | null>(null);
-  const safeBlockActiveRef = useRef(safeBlockActive);
-  safeBlockActiveRef.current = safeBlockActive;
   const matchesRef = useRef<TextMatch[]>([]);
   const activeRef = useRef(-1);
   const queryRef = useRef("");
@@ -218,11 +228,12 @@ export function HtmlViewer({
         FORBID_TAGS: ["script", "iframe", "object", "embed", "form"],
         FORBID_ATTR: ["onerror", "onload", "onclick"],
       });
-      const hasViewport = /<meta\s+[^>]*name=["']viewport["'][^>]*>/i.test(clean);
+      const brokered = neutralizePreviewLinks(clean);
+      const hasViewport = /<meta\s+[^>]*name=["']viewport["'][^>]*>/i.test(brokered);
       const inject = `${csp}${hasViewport ? "" : viewport}${htmlThemeStyleHtml()}`;
-      const next = clean.includes("<head>")
-        ? clean.replace("<head>", `<head>${inject}`)
-        : inject + clean;
+      const next = brokered.includes("<head>")
+        ? brokered.replace("<head>", `<head>${inject}`)
+        : inject + brokered;
       htmlSrcDocCache.set(cacheKey, next);
       setSrcDoc(next);
     })();
@@ -236,7 +247,7 @@ export function HtmlViewer({
     const iframe = iframeRef.current;
     if (iframe) iframe.dataset.viewrightTheme = themeKey ?? "";
     applyHtmlThemeStyle(iframe?.contentDocument);
-  }, [themeKey]);
+  }, [themeKey, iframeRef.current]);
 
   // Build Ranges for the current matches in the iframe document and paint them; scroll the active
   // match into view. Highlights live in the iframe's own CSS.highlights registry.
@@ -304,17 +315,12 @@ export function HtmlViewer({
     };
   }, [registerSearchProvider, runFind, applyMatches]);
 
-  // A Safe block commit reloads this iframe. Do not let geometry observers republish its prior
-  // clicked element during that handoff & reopen an editor that Done just closed.
+  // A Safe block commit reloads this iframe. Clear its prior selection during that handoff.
   const contentRevision = sourceChecksum(content);
   useLayoutEffect(() => {
     void contentRevision;
     selectedElementRef.current = null;
   }, [contentRevision]);
-
-  useEffect(() => {
-    if (!safeBlockActive) selectedElementRef.current = null;
-  }, [safeBlockActive]);
 
   // Capture the iframe's document/window once its srcDoc has loaded, attach an in-iframe Ctrl/Cmd+F
   // interceptor (once the iframe is same-origin + focusable, that keystroke fires in the iframe's
@@ -325,32 +331,110 @@ export function HtmlViewer({
   // for `srcDoc` iframes the prop reliably MISSES the first-mount load event (the doc parses before
   // React attaches the handler), which is why find only worked after a source→render round-trip.
   useLayoutEffect(() => {
-    const iframe = iframeRef.current;
+    const iframe = iframeNode;
     if (!iframe) return;
     let attachedDoc: Document | null = null;
     let attachedWin: Window | null = null;
+    let attachedRoot: Element | null = null;
+    let lastPublishedDoubleClick: { element: Element; at: number } | null = null;
+    let selectionTimer = 0;
+    let lastWebKitSelection = "";
     let raf = 0;
     let attempts = 0;
-    const publishSelectedTarget = (fromDoubleClick?: boolean | Event) => {
-      if (fromDoubleClick !== true && !safeBlockActiveRef.current) return;
+    const isScriptlessWebKit =
+      /AppleWebKit/i.test(navigator.userAgent) &&
+      !/(Chrome|Chromium|Edg)/i.test(navigator.userAgent);
+    const isNativeScriptlessWebKit =
+      isScriptlessWebKit && typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+    const publishSelectedTarget = (capturedSelection?: HtmlTextSelection) => {
       const selectedElement = selectedElementRef.current;
       if (!selectedElement?.isConnected || !onSafeBlockTargetRef.current) return;
       const target = safeBlockTargetFromElement(
         selectedElement,
         docPathRef.current ?? "",
         selectedElement.getBoundingClientRect(),
+        capturedSelection,
       );
       if (!target) return;
-      const frameRect = iframe.getBoundingClientRect();
-      target.geometry.left += frameRect.left;
-      target.geometry.top += frameRect.top;
-      onSafeBlockTargetRef.current(target, fromDoubleClick === true ? "open" : "geometry");
+      onSafeBlockTargetRef.current(target);
     };
-    const resizeObserver =
-      typeof ResizeObserver === "undefined"
-        ? null
-        : new ResizeObserver(() => publishSelectedTarget());
-    if (resizeObserver) trackHtmlObserver(1);
+    const publishDoubleClickTarget = (e: MouseEvent): boolean => {
+      // WebKit can expose a text node (or a foreign-realm Element) as event.target. Resolve from
+      // composedPath so text hits inside an authored heading still reach its block target.
+      const eventPath = typeof e.composedPath === "function" ? e.composedPath() : [];
+      const element = [e.target, ...eventPath]
+        .find(
+          (candidate): candidate is Element =>
+            !!candidate && typeof (candidate as Element).closest === "function",
+        )
+        ?.closest("*");
+      if (!element || !onSafeBlockTargetRef.current) return false;
+      const now = Date.now();
+      if (
+        lastPublishedDoubleClick?.element === element &&
+        now - lastPublishedDoubleClick.at < 500
+      ) {
+        if (!isNativeScriptlessWebKit) e.preventDefault();
+        e.stopPropagation();
+        return true;
+      }
+      selectedElementRef.current = element;
+      lastPublishedDoubleClick = { element, at: now };
+      if (isNativeScriptlessWebKit) {
+        // WKWebView finalizes native word selection after dblclick dispatch. Keep Interactive DOM
+        // alive for one frame, then capture selection before switching to scriptless Safe.
+        const clientX = e.clientX;
+        const clientY = e.clientY;
+        e.stopPropagation();
+        const publish = () => {
+          const rawText = element.textContent ?? "";
+          const trimmedText = rawText.trim();
+          const trimmedFrom = rawText.indexOf(trimmedText);
+          const selection =
+            htmlWordSelectionFromPoint(element, clientX, clientY) ??
+            (trimmedText
+              ? {
+                  from: Math.max(0, trimmedFrom),
+                  to: Math.max(0, trimmedFrom) + trimmedText.length,
+                  text: trimmedText,
+                }
+              : undefined);
+          publishSelectedTarget(selection);
+        };
+        if (attachedWin) attachedWin.requestAnimationFrame(publish);
+        else window.requestAnimationFrame(publish);
+        return true;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      publishSelectedTarget(htmlWordSelectionFromPoint(element, e.clientX, e.clientY));
+      return true;
+    };
+    const watchWebKitSelection = () => {
+      // Scriptless sandbox callbacks run normally in Chromium, but WKWebView blocks them. Its
+      // parent and child focus APIs both remain false while native text selection is visibly active,
+      // so selection itself is the only reliable signal. A one-node word range is WebKit's native
+      // double-click result; broader drag/keyboard ranges are rejected by webKitSelectedWordTarget.
+      if (attachedWin) {
+        // WKWebView exposes its native iframe selection through Document.getSelection() while
+        // Window.getSelection() can remain empty for a scriptless sandbox.
+        const documentSelection = attachedDoc?.getSelection?.();
+        const selection =
+          documentSelection && !documentSelection.isCollapsed
+            ? documentSelection
+            : attachedWin.getSelection();
+        const element = webKitSelectedWordTarget(selection);
+        if (!element) lastWebKitSelection = "";
+        else {
+          const signature = `${selection?.anchorOffset}:${selection?.focusOffset}:${selection?.toString()}`;
+          if (signature !== lastWebKitSelection) {
+            lastWebKitSelection = signature;
+            selectedElementRef.current = element;
+            publishSelectedTarget();
+          }
+        }
+      } else lastWebKitSelection = "";
+    };
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
@@ -368,9 +452,9 @@ export function HtmlViewer({
     // natively; local relative links open as ViewRight file tabs; http(s) links open as ViewRight web
     // tabs. mailto/other supported external schemes still go through the OS allowlist.
     const routeAnchor = (e: MouseEvent): boolean => {
-      const anchor = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      const anchor = anchorFromEvent(e);
       if (!anchor) return false;
-      const href = anchor.getAttribute("href") || "";
+      const href = anchor.getAttribute("data-viewright-href") || anchor.getAttribute("href") || "";
       if (!href || href.startsWith("#")) return false; // in-page anchor → native scroll
       e.preventDefault();
       const newTab = e.button === 1 || e.metaKey || e.ctrlKey;
@@ -397,6 +481,10 @@ export function HtmlViewer({
     };
     const onClick = (e: MouseEvent) => {
       if (e.defaultPrevented || e.button !== 0) return;
+      // WKWebView's native pointer path can emit the second click with detail=2 while omitting
+      // dblclick entirely. Treat it as the same edit gesture; onDblClick remains the fallback for
+      // engines that do emit the dedicated event.
+      if (e.detail >= 2 && publishDoubleClickTarget(e)) return;
       if (inspectActiveRef.current) {
         const target = docRef.current
           ? inspectTargetFromClick(docRef.current, winRef.current, e)
@@ -418,6 +506,16 @@ export function HtmlViewer({
       if (e.defaultPrevented || e.button !== 1) return;
       routeAnchor(e);
     };
+    // WKWebView can miss document-level capture listeners during srcdoc swaps. Bind each rendered
+    // anchor too, so its own activation is always brokered before native iframe navigation.
+    const onAnchorClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0) return;
+      routeAnchor(e);
+    };
+    const onAnchorAuxClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 1) return;
+      routeAnchor(e);
+    };
     const onContextMenu = (e: MouseEvent) => {
       const target = docRef.current
         ? inspectTargetFromClick(docRef.current, winRef.current, e)
@@ -435,71 +533,105 @@ export function HtmlViewer({
       onLinkHoverRef.current?.(href);
     };
     const onMouseOver = (e: MouseEvent) => {
-      const anchor = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
-      reportHover(anchor ? (anchor.getAttribute("href") || "").trim() || null : null);
+      const anchor = anchorFromEvent(e);
+      reportHover(
+        anchor
+          ? (
+              anchor.getAttribute("data-viewright-href") ||
+              anchor.getAttribute("href") ||
+              ""
+            ).trim() || null
+          : null,
+      );
     };
     const onMouseOut = (e: MouseEvent) => {
-      const to = e.relatedTarget as Element | null;
-      if (!to?.closest?.("a[href]")) reportHover(null);
+      if (!closestAnchor(e.relatedTarget)) reportHover(null);
     };
     const onDblClick = (e: MouseEvent) => {
       const doc = docRef.current;
-      const element = (e.target as Element | null)?.closest?.("*");
-      if (!doc || !element || !onSafeBlockTargetRef.current) return;
-      selectedElementRef.current = element;
-      resizeObserver?.disconnect();
-      resizeObserver?.observe(element);
-      e.preventDefault();
-      e.stopPropagation();
-      publishSelectedTarget(true);
+      if (!doc) return;
+      publishDoubleClickTarget(e);
+    };
+    let attachedAnchors: HTMLAnchorElement[] = [];
+    const detachAnchors = () => {
+      for (const anchor of attachedAnchors) {
+        anchor.removeEventListener("click", onAnchorClick);
+        anchor.removeEventListener("auxclick", onAnchorAuxClick);
+      }
+      attachedAnchors = [];
+    };
+    const bindAnchors = (doc: Document) => {
+      detachAnchors();
+      attachedAnchors = Array.from(doc.querySelectorAll<HTMLAnchorElement>("a[href]"));
+      for (const anchor of attachedAnchors) {
+        anchor.addEventListener("click", onAnchorClick);
+        anchor.addEventListener("auxclick", onAnchorAuxClick);
+      }
     };
     const detach = () => {
+      detachAnchors();
       attachedDoc?.removeEventListener("keydown", onKey, true);
-      attachedDoc?.removeEventListener("click", onClick, true);
       attachedDoc?.removeEventListener("auxclick", onAuxClick, true);
       attachedDoc?.removeEventListener("contextmenu", onContextMenu, true);
+      attachedDoc?.removeEventListener("click", onClick, true);
       attachedDoc?.removeEventListener("dblclick", onDblClick, true);
       attachedDoc?.removeEventListener("mouseover", onMouseOver, true);
       attachedDoc?.removeEventListener("mouseout", onMouseOut, true);
       reportHover(null);
       attachedWin?.removeEventListener("keydown", onKey, true);
       attachedWin?.removeEventListener("wheel", onWheel, true);
-      attachedWin?.removeEventListener("scroll", publishSelectedTarget, true);
-      window.removeEventListener("resize", publishSelectedTarget);
-      resizeObserver?.disconnect();
       selectedElementRef.current = null;
       attachedDoc = null;
       attachedWin = null;
+      attachedRoot = null;
     };
-    const setup = () => {
+    const setup = (forceRebind = false) => {
       const doc = iframe.contentDocument;
       const win = iframe.contentWindow;
       if (!doc) return;
       docRef.current = doc;
       winRef.current = win;
-      if (attachedDoc !== doc || attachedWin !== win) {
+      // jsdom does not parse iframe srcDoc automatically. Hydrate its empty document for unit
+      // coverage; packaged WebView documents already contain authored nodes and skip this branch.
+      if (doc.body && !doc.body.children.length && content) {
+        const parsed = new DOMParser().parseFromString(content, "text/html");
+        doc.body.innerHTML = parsed.body.innerHTML;
+      }
+      // WKWebView can keep the same contentDocument wrapper across srcdoc navigation while
+      // replacing documentElement and dropping every listener attached to the old document.
+      if (
+        forceRebind ||
+        attachedDoc !== doc ||
+        attachedWin !== win ||
+        attachedRoot !== doc.documentElement
+      ) {
         detach();
         doc.addEventListener("keydown", onKey, true);
-        doc.addEventListener("click", onClick, true);
         doc.addEventListener("auxclick", onAuxClick, true);
         doc.addEventListener("contextmenu", onContextMenu, true);
+        // Own pointer activation at one stable boundary. Registering the same capture handler on
+        // window, document, html, and body lets WKWebView stop the event at an outer wrapper before
+        // it exposes the authored element target to the document listener.
+        doc.addEventListener("click", onClick, true);
         doc.addEventListener("dblclick", onDblClick, true);
         doc.addEventListener("mouseover", onMouseOver, true);
         doc.addEventListener("mouseout", onMouseOut, true);
         win?.addEventListener("keydown", onKey, true);
         win?.addEventListener("wheel", onWheel, { capture: true, passive: false });
-        win?.addEventListener("scroll", publishSelectedTarget, true);
-        window.addEventListener("resize", publishSelectedTarget);
         attachedDoc = doc;
         attachedWin = win;
+        attachedRoot = doc.documentElement;
       }
+      bindAnchors(doc);
       if (doc.documentElement)
         doc.documentElement.style.cursor = inspectActiveRef.current ? "crosshair" : "";
-      const bodyColor = win?.getComputedStyle(doc.body).backgroundColor ?? "";
+      const bodyColor = win && doc.body ? win.getComputedStyle(doc.body).backgroundColor : "";
       publishHtmlSurface(iframe, bodyColor) ||
         publishHtmlSurface(
           iframe,
-          win?.getComputedStyle(doc.documentElement).backgroundColor ?? "",
+          win && doc.documentElement
+            ? win.getComputedStyle(doc.documentElement).backgroundColor
+            : "",
         );
       applySafeZoom(doc);
       if (queryRef.current) runFind(queryRef.current, optionsRef.current);
@@ -511,23 +643,39 @@ export function HtmlViewer({
       // already committed. Keep watching briefly so first-paint Ctrl+F binds to the final document.
       if (attempts < 120) raf = window.requestAnimationFrame(watchDocumentSwap);
     };
-    iframe.addEventListener("load", setup);
+    const restartDocumentWatch = () => {
+      if (raf) window.cancelAnimationFrame(raf);
+      attempts = 0;
+      setup(true);
+      raf = window.requestAnimationFrame(watchDocumentSwap);
+    };
+    const onLoad = () => setup(true);
+    iframe.addEventListener("load", onLoad);
+    // WKWebView may not emit `load` when React replaces an iframe's async-built srcDoc. Restart
+    // document identity watching at the actual srcdoc attribute mutation so listeners attach to
+    // the final document rather than the short-lived preview boot document.
+    const srcDocObserver = new MutationObserver(restartDocumentWatch);
+    srcDocObserver.observe(iframe, { attributes: true, attributeFilter: ["srcdoc"] });
     const pane = iframe.closest("[data-vr-pane-state]");
-    const observer = pane ? new MutationObserver(setup) : null;
+    const observer = pane ? new MutationObserver(() => setup()) : null;
     if (observer) trackHtmlObserver(1);
     if (pane && observer)
       observer.observe(pane, { attributes: true, attributeFilter: ["data-vr-pane-state"] });
-    setup(); // first-mount race: srcDoc may already have loaded before any load listener exists.
-    raf = window.requestAnimationFrame(watchDocumentSwap);
+    restartDocumentWatch(); // first-mount race: srcDoc may already have loaded before listeners.
+    if (isScriptlessWebKit && active) {
+      watchWebKitSelection();
+      selectionTimer = window.setInterval(watchWebKitSelection, 100);
+    }
     return () => {
       if (raf) window.cancelAnimationFrame(raf);
-      iframe.removeEventListener("load", setup);
+      if (selectionTimer) window.clearInterval(selectionTimer);
+      iframe.removeEventListener("load", onLoad);
+      srcDocObserver.disconnect();
       observer?.disconnect();
       if (observer) trackHtmlObserver(-1);
-      if (resizeObserver) trackHtmlObserver(-1);
       detach();
     };
-  }, [runFind, applySafeZoom, adjustSafeZoom]);
+  }, [runFind, applySafeZoom, adjustSafeZoom, content, iframeNode, active]);
 
   useEffect(() => {
     trackHtmlIframe(1);
@@ -556,7 +704,7 @@ export function HtmlViewer({
         </div>
       ) : null}
       <iframe
-        ref={iframeRef}
+        ref={bindIframe}
         title="HTML preview"
         sandbox="allow-same-origin"
         srcDoc={srcDoc}
@@ -567,4 +715,37 @@ export function HtmlViewer({
       {showBackToTop && <BackToTopButton onClick={scrollSafePreviewToTop} />}
     </div>
   );
+}
+function closestAnchor(value: unknown): HTMLAnchorElement | null {
+  const node = value as { closest?: (selector: string) => Element | null } | null;
+  return (node?.closest?.("a[href]") as HTMLAnchorElement | null) ?? null;
+}
+
+function anchorFromEvent(event: MouseEvent): HTMLAnchorElement | null {
+  const direct = closestAnchor(event.target);
+  if (direct) return direct;
+  for (const item of event.composedPath?.() ?? []) {
+    const anchor = closestAnchor(item);
+    if (anchor) return anchor;
+  }
+  return null;
+}
+
+/** Keep preview links focusable while making self-navigation impossible if WebKit drops listeners. */
+function neutralizePreviewLinks(html: string): string {
+  const parsed = new DOMParser().parseFromString(html, "text/html");
+  for (const anchor of parsed.querySelectorAll<HTMLAnchorElement>("a[href]")) {
+    const href = anchor.getAttribute("href") || "";
+    if (!href || href.startsWith("#")) continue;
+    anchor.setAttribute("data-viewright-href", href);
+    if (isLocalRelative(href)) {
+      anchor.setAttribute("href", "#");
+    } else {
+      const broker = new URL("https://open.viewright.invalid/");
+      broker.searchParams.set("target", href);
+      anchor.setAttribute("href", broker.toString());
+    }
+  }
+  const doctype = parsed.doctype ? `<!doctype ${parsed.doctype.name}>` : "<!doctype html>";
+  return `${doctype}${parsed.documentElement.outerHTML}`;
 }

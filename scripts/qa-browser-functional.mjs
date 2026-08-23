@@ -839,17 +839,18 @@ try {
     }
     const tableFramePoint = await evaluateJson(
       cdp,
-      "whole-table frame target",
+      "native table cell target",
       `(() => {
         const frame = document.querySelector('#vr-main-content [data-vr-markdown-table="true"]');
         const owner = frame?.closest('[data-document-scroll]');
         frame?.scrollIntoView({ block: 'start' });
         if (owner) owner.scrollTop += 48;
-        const rect = frame?.getBoundingClientRect();
-        return rect ? { x: rect.left + 4, y: rect.top + 4 } : null;
+        const cell = frame?.querySelector('tbody td, thead th');
+        const rect = cell?.getBoundingClientRect();
+        return rect ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : null;
       })()`,
     );
-    if (!tableFramePoint) throw new Error("Markdown whole-table frame target missing");
+    if (!tableFramePoint) throw new Error("Markdown native table cell target missing");
     await mouseClick(cdp, tableFramePoint.x, tableFramePoint.y);
     await waitFor(
       cdp,
@@ -894,6 +895,110 @@ try {
       throw new Error(`Markdown native table continuity failed: ${JSON.stringify(continuity)}`);
     }
     await screenshot(cdp, OUT_DIR, "viewright-functional-md-table-native.png");
+    const runTableMenuAction = async (trigger, item, expectedLabel) => {
+      await evaluate(
+        cdp,
+        `open Markdown ${trigger} menu`,
+        `document.querySelector('#vr-main-content button[aria-label=${JSON.stringify(trigger)}]')?.click()`,
+      );
+      await waitFor(
+        cdp,
+        `Markdown ${item} action`,
+        `[...document.querySelectorAll('[role="menuitem"]')].some((entry) => entry.textContent?.trim() === ${JSON.stringify(item)})`,
+      );
+      await evaluate(
+        cdp,
+        `run Markdown ${item}`,
+        `([...document.querySelectorAll('[role="menuitem"]')].find((entry) => entry.textContent?.trim() === ${JSON.stringify(item)}))?.click()`,
+      );
+      if (expectedLabel) {
+        const expectedShape = expectedLabel.match(/^Table (\d+)×(\d+)$/);
+        await waitFor(
+          cdp,
+          `Markdown table reaches ${expectedLabel}`,
+          expectedShape
+            ? `(() => {
+                const table = document.querySelector('#vr-main-content [data-vr-markdown-table="true"] table');
+                const rows = [...(table?.querySelectorAll('tr') ?? [])];
+                return rows.length === ${Number(expectedShape[1])} && rows.every((row) => row.querySelectorAll('th, td').length === ${Number(expectedShape[2])});
+              })()`
+            : `[...document.querySelectorAll('#vr-main-content button')].some((button) => button.textContent?.trim() === ${JSON.stringify(expectedLabel)})`,
+        );
+      }
+    };
+    await runTableMenuAction("Row", "Insert below", "Table 3×8");
+    for (let columns = 9; columns <= 14; columns += 1) {
+      await runTableMenuAction("Column", "Insert after", `Table 3×${columns}`);
+    }
+    await runTableMenuAction("Align", "Right");
+    await waitFor(
+      cdp,
+      "Markdown table right alignment",
+      `(() => {
+        const table = document.querySelector('#vr-main-content [data-vr-markdown-table="true"] table');
+        const cells = [...(table?.querySelectorAll('th, td') ?? [])];
+        return cells.length === 42 && cells.some((cell) => cell.getAttribute('data-vr-table-align') === 'right');
+      })()`,
+    );
+    await runTableMenuAction("Table", "Open exact table source");
+    await waitFor(cdp, "Markdown exact table source", `!!document.querySelector('.cm-editor')`);
+    const tableSourceRoundTrip = await evaluateJson(
+      cdp,
+      "Markdown exact table source shape",
+      `(() => {
+        const source = [...document.querySelectorAll('.cm-content .cm-line')]
+          .map((line) => line.textContent ?? '')
+          .join('\\n');
+        const tableLines = source.split('\\n').filter((line) => line.startsWith('|'));
+        const widths = tableLines.map((line) => line.split('|').length - 2);
+        return {
+          tableLines: tableLines.length,
+          widths,
+          rightDelimiterCells: tableLines[1]?.split('|').filter((cell) => /---:\\s*$/.test(cell)).length ?? 0,
+          afterPreserved: source.includes('const oversizedCodeFixture'),
+        };
+      })()`,
+    );
+    if (
+      tableSourceRoundTrip.tableLines !== 4 ||
+      tableSourceRoundTrip.widths.some((width) => width !== 14) ||
+      tableSourceRoundTrip.rightDelimiterCells !== 1 ||
+      !tableSourceRoundTrip.afterPreserved
+    ) {
+      throw new Error(
+        `Markdown repeated table edits corrupted exact source: ${JSON.stringify(tableSourceRoundTrip)}`,
+      );
+    }
+    await evaluate(
+      cdp,
+      "return from exact Markdown table source",
+      `document.querySelector('button[aria-label="Return to live Markdown editor"]')?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "Markdown 3x14 table survives source return",
+      `(() => {
+        const tables = document.querySelectorAll('#vr-main-content [data-vr-markdown-table="true"] table');
+        const rows = [...(tables[0]?.querySelectorAll('tr') ?? [])];
+        return tables.length === 1 && rows.length === 3 && rows.every((row) => row.querySelectorAll('th, td').length === 14);
+      })()`,
+    );
+    await evaluate(
+      cdp,
+      "undo Markdown table alignment after source return",
+      `window.dispatchEvent(new Event('viewright:undo'))`,
+    );
+    await waitFor(
+      cdp,
+      "Markdown table remains valid after undo",
+      `(() => {
+        const tables = document.querySelectorAll('#vr-main-content [data-vr-markdown-table="true"] table');
+        const rows = [...(tables[0]?.querySelectorAll('tr') ?? [])];
+        const cells = [...(tables[0]?.querySelectorAll('th, td') ?? [])];
+        return tables.length === 1 && rows.length === 3 && rows.every((row) => row.querySelectorAll('th, td').length === 14) && cells.every((cell) => cell.getAttribute('data-vr-table-align') === 'left');
+      })()`,
+    );
+    await screenshot(cdp, OUT_DIR, "viewright-functional-md-table-roundtrip.png");
     const overflowOwner = await evaluateJson(
       cdp,
       "real markdown workspace overflow",

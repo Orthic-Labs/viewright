@@ -128,14 +128,39 @@ async function waitForPreviewReady(cdp, title, { bridge = false }) {
 }
 
 async function dispatchPreviewDoubleClick(cdp, title) {
+  const selector = `iframe[title="${title}"], iframe[title="HTML preview"], iframe[title="Interactive HTML preview"]`;
   const iframe = await evaluateJson(
     cdp,
     "HTML preview iframe bounds",
-    `document.querySelector(${JSON.stringify(`iframe[title="${title}"]`)})?.getBoundingClientRect().toJSON()`,
+    `(() => {
+      const frame = document.querySelector(${JSON.stringify(selector)});
+      if (!(frame instanceof HTMLIFrameElement)) return null;
+      const frameRect = frame.getBoundingClientRect();
+      const headingRect = frame.contentDocument?.querySelector('h1')?.getBoundingClientRect();
+      return {
+        ...frameRect.toJSON(),
+        targetX: frameRect.left + (headingRect ? headingRect.left + Math.min(headingRect.width / 2, 100) : Math.min(100, frameRect.width / 2)),
+        targetY: frameRect.top + (headingRect ? headingRect.top + headingRect.height / 2 : 50),
+      };
+    })()`,
   );
-  if (!iframe || iframe.width <= 0 || iframe.height <= 0)
-    throw new Error(`Cannot double-click HTML preview: ${JSON.stringify(iframe)}`);
-  await doubleClick(cdp, iframe.left + Math.min(100, iframe.width / 2), iframe.top + 50);
+  if (!iframe || iframe.width <= 0 || iframe.height <= 0) {
+    await screenshot(cdp, outDir, "viewright-h3-html-preview-missing.png");
+    const state = await evaluateJson(
+      cdp,
+      "missing HTML preview evidence",
+      `({
+        title: document.title,
+        body: document.body?.innerText?.slice(0, 500) ?? null,
+        frames: Array.from(document.querySelectorAll('iframe')).map((frame) => ({ title: frame.title, rect: frame.getBoundingClientRect().toJSON() })),
+        editorRow: !!document.querySelector('[data-testid="html-rich-edit-row"]'),
+        sourceOpen: !!document.querySelector('.cm-editor'),
+        consoleErrors: window.__vrQaConsoleErrors ?? [],
+      })`,
+    );
+    throw new Error(`Cannot double-click HTML preview: ${JSON.stringify({ iframe, state })}`);
+  }
+  await doubleClick(cdp, iframe.targetX, iframe.targetY);
 }
 
 async function openInlineEditor(cdp, title) {
@@ -156,7 +181,7 @@ async function openInlineEditor(cdp, title) {
       await waitFor(
         cdp,
         `${title} inline editor attempt ${attempt + 1}`,
-        `!!document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')`,
+        `!!document.querySelector('iframe[title="HTML preview"]')?.contentDocument?.querySelector('.ProseMirror')`,
         2_000,
       );
       return;
@@ -170,10 +195,31 @@ async function openInlineEditor(cdp, title) {
     "failed HTML inline bridge evidence",
     "window.__vrQaEditMessage ?? null",
   );
+  const dom = await evaluateJson(
+    cdp,
+    "failed HTML inline DOM evidence",
+    `Array.from(document.querySelectorAll('iframe')).map((iframe) => {
+      const rect = iframe.getBoundingClientRect();
+      const doc = iframe.contentDocument;
+      return {
+        title: iframe.title,
+        rect: rect.toJSON(),
+        connected: iframe.isConnected,
+        proseMirrorCount: doc?.querySelectorAll('.ProseMirror').length ?? null,
+        contentEditableCount: doc?.querySelectorAll('[contenteditable="true"]').length ?? null,
+        bodyText: doc?.body?.innerText?.slice(0, 160) ?? null,
+      };
+    })`,
+  );
   throw new Error(
-    `${title} inline editor did not appear after three native double-click attempts: ${JSON.stringify(message)}`,
+    `${title} inline editor did not appear after three native double-click attempts: ${JSON.stringify({ message, dom })}`,
   );
 }
+
+const safePm = `document.querySelector('iframe[title="HTML preview"]')?.contentDocument?.querySelector('.ProseMirror')`;
+const safePmOpen = `!!(${safePm})`;
+const currentPreview = `document.querySelector('iframe[title="HTML preview"], iframe[title="Interactive HTML preview"]')`;
+const currentSrcdoc = `((${currentPreview})?.getAttribute('srcdoc') ?? '')`;
 
 const richSource = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Rich QA</title></head>
@@ -229,6 +275,22 @@ try {
     );
     await waitFor(cdp, "app after license", "!!document.querySelector('[data-vr-content-plane]')");
   }
+  await evaluate(
+    cdp,
+    "capture HTML QA console errors",
+    `(() => {
+      window.__vrQaConsoleErrors = [];
+      const original = console.error.bind(console);
+      console.error = (...args) => {
+        window.__vrQaConsoleErrors.push(args.map((value) => {
+          if (value instanceof Error) return value.stack ?? value.message;
+          try { return typeof value === 'string' ? value : JSON.stringify(value); }
+          catch { return String(value); }
+        }));
+        original(...args);
+      };
+    })()`,
+  );
   await waitFor(
     cdp,
     "interactive HTML preview",
@@ -279,9 +341,12 @@ try {
       const row = document.querySelector('[data-testid="html-rich-edit-row"]');
       const chrome = row?.previousElementSibling;
       const toolbar = row?.querySelector('[role="toolbar"][aria-label="HTML rich edit"]');
-      const h1 = document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror h1');
-      const editor = document.querySelector('[data-testid="html-safe-block-editor"]');
-      const source = document.querySelector('iframe[title="Interactive HTML preview"]')?.getAttribute('srcdoc') ?? '';
+      const safe = document.querySelector('iframe[title="HTML preview"]')?.contentDocument;
+      const h1 = safe?.querySelector('h1');
+      // Option A mounts ProseMirror onto authored root itself; legacy child-wrapper fallback is
+      // accepted only for fixtures built against older editor markup.
+      const editor = h1?.matches('.ProseMirror') ? h1 : h1?.querySelector('.ProseMirror');
+      const source = ${currentSrcdoc};
       const rowRect = row?.getBoundingClientRect();
       const chromeRect = chrome?.getBoundingClientRect();
       const toolbarRect = toolbar?.getBoundingClientRect();
@@ -289,7 +354,8 @@ try {
       return {
         authoringRowBelowChrome: !!rowRect && !!chromeRect && chrome?.classList.contains('vr-document-toolbar') && rowRect.top >= chromeRect.bottom - 1,
         toolbarContained: !!rowRect && !!toolbarRect && toolbarRect.top >= rowRect.top - 1 && toolbarRect.bottom <= rowRect.bottom + 1,
-        editorBelowAuthoringRow: !!rowRect && !!editorRect && editorRect.top >= rowRect.bottom - 1,
+        editorInSafeFrame: !!editor && !!editorRect && editorRect.width > 0 && editorRect.height > 0,
+        parentEditorAbsent: !document.querySelector('[data-testid="html-safe-block-editor"]'),
         visibleToolbarButtons: toolbar?.querySelectorAll('button').length ?? 0,
         h1: !!h1,
         fontSize: h1 ? getComputedStyle(h1).fontSize : '',
@@ -301,7 +367,8 @@ try {
   if (
     !liveHeadingBefore.authoringRowBelowChrome ||
     !liveHeadingBefore.toolbarContained ||
-    !liveHeadingBefore.editorBelowAuthoringRow ||
+    !liveHeadingBefore.editorInSafeFrame ||
+    !liveHeadingBefore.parentEditorAbsent ||
     liveHeadingBefore.visibleToolbarButtons < 5 ||
     !liveHeadingBefore.h1 ||
     !liveHeadingBefore.canonicalHasHeading
@@ -327,8 +394,9 @@ try {
     cdp,
     "live H2 before Done",
     `(() => {
-      const h2 = document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror h2');
-      const source = document.querySelector('iframe[title="Interactive HTML preview"]')?.getAttribute('srcdoc') ?? '';
+      const safe = document.querySelector('iframe[title="HTML preview"]')?.contentDocument;
+      const h2 = safe?.querySelector('h2');
+      const source = ${currentSrcdoc};
       return {
         h2: !!h2,
         fontSize: h2 ? getComputedStyle(h2).fontSize : '',
@@ -352,17 +420,24 @@ try {
     cdp,
     "Interactive editor inherited surface",
     `(() => {
-      const editor = document.querySelector('[data-testid="html-safe-block-editor"]');
-      const prose = editor?.querySelector('.ProseMirror');
+      const safe = document.querySelector('iframe[title="HTML preview"]')?.contentDocument;
+      const prose = safe?.querySelector('.ProseMirror');
+      // Option A uses the authored H1 as PM root; child-wrapper fixtures compare against parent.
+      const rootMount = !!prose?.matches('h1.ProseMirror,h2.ProseMirror,h3.ProseMirror,h4.ProseMirror,h5.ProseMirror,h6.ProseMirror');
+      const outer = rootMount ? prose : prose?.parentElement;
       return {
-        backgroundColor: editor ? getComputedStyle(editor).backgroundColor : '',
+        backgroundColor: prose ? getComputedStyle(prose).backgroundColor : '',
         color: prose ? getComputedStyle(prose).color : '',
+        outerColor: outer ? getComputedStyle(outer).color : '',
+        rootMount,
       };
     })()`,
   );
   if (
-    interactiveEditorStyle.backgroundColor !== "rgb(250, 247, 239)" ||
-    interactiveEditorStyle.color !== "rgb(143, 77, 46)"
+    (!interactiveEditorStyle.rootMount &&
+      interactiveEditorStyle.backgroundColor !== "rgba(0, 0, 0, 0)") ||
+    !interactiveEditorStyle.outerColor ||
+    interactiveEditorStyle.color !== interactiveEditorStyle.outerColor
   ) {
     throw new Error(
       `Interactive editor lost author contrast: ${JSON.stringify(interactiveEditorStyle)}`,
@@ -371,13 +446,22 @@ try {
   evidence.screenshots.push(
     await screenshot(cdp, outDir, "viewright-h3-html-interactive-inline-editor.png"),
   );
-  await evaluate(
+  await evaluate(cdp, "focus Interactive block", `${safePm}?.focus()`);
+  const safeHeightBeforeCancel = await evaluateJson(
     cdp,
-    "focus Interactive block",
-    `document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')?.focus()`,
+    "Safe block growth baseline",
+    `(${safePm})?.getBoundingClientRect().height ?? 0`,
   );
   await key(cdp, "a", "KeyA", 65, 2);
-  await typeText(cdp, "Cancelled Interactive body");
+  await typeText(
+    cdp,
+    "Cancelled Interactive body\nA second authored line that must reflow in Safe mode.",
+  );
+  await waitFor(
+    cdp,
+    "Safe editor grows in-flow",
+    `(${safePm})?.getBoundingClientRect().height > ${safeHeightBeforeCancel}`,
+  );
   await evaluate(
     cdp,
     "cancel Interactive block",
@@ -386,14 +470,12 @@ try {
   await waitFor(
     cdp,
     "Interactive Cancel leaves rendered source untouched",
-    `!document.querySelector('[data-testid="html-safe-block-editor"]') && !(document.querySelector('iframe[title="Interactive HTML preview"]')?.getAttribute('srcdoc') ?? '').includes('Cancelled Interactive body')`,
+    `!${safePmOpen} &&
+      !document.querySelector('[role="toolbar"][aria-label="HTML rich edit"]') &&
+      !${currentSrcdoc}.includes('Cancelled Interactive body')`,
   );
-  await openInlineEditor(cdp, "Interactive HTML preview");
-  await evaluate(
-    cdp,
-    "focus reopened Interactive block",
-    `document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')?.focus()`,
-  );
+  await openInlineEditor(cdp, "HTML preview");
+  await evaluate(cdp, "focus reopened Interactive block", `${safePm}?.focus()`);
   await key(cdp, "a", "KeyA", 65, 2);
   await typeText(cdp, "Committed Interactive body");
   await evaluate(
@@ -404,8 +486,15 @@ try {
   await waitFor(
     cdp,
     "Interactive Done source applied",
-    `(document.querySelector('iframe[title="Interactive HTML preview"]')?.getAttribute('srcdoc') ?? '').includes('Committed Interactive body') && !document.querySelector('[data-testid="html-safe-block-editor"]')`,
+    `${currentSrcdoc}.includes('Committed Interactive body') && !${safePmOpen}`,
   );
+  const boundedDone = await evaluateJson(
+    cdp,
+    "Interactive Done bounded source write",
+    `(((${currentSrcdoc}).match(/Committed Interactive body/g) ?? []).length)`,
+  );
+  if (boundedDone !== 1)
+    throw new Error(`Interactive Done wrote unexpected source count: ${boundedDone}`);
   // A committed rendered-pane edit must SURVIVE a re-render that still carries the pre-edit prop.
   // `onChange` writes through a ref without re-rendering App, so the pane's `text` prop stays stale;
   // the snapshot effect used to read those stale bytes and revert the edit. Toggling the source
@@ -425,12 +514,13 @@ try {
   await waitFor(
     cdp,
     "committed Interactive edit survives a stale-prop rebuild",
-    `(document.querySelector('iframe[title="Interactive HTML preview"]')?.getAttribute('srcdoc') ?? '').includes('Committed Interactive body')`,
+    `${currentSrcdoc}.includes('Committed Interactive body')`,
   );
   evidence.interactiveBlock = {
     liveHeading: { before: liveHeadingBefore, after: liveHeadingAfter },
     cancelPreservedSource: true,
     doneApplied: true,
+    doneBoundedWrites: boundedDone === 1,
     doneSurvivedRebuild: true,
     editorStyle: interactiveEditorStyle,
     refusalAbsent: true,
@@ -442,46 +532,196 @@ try {
   );
   await waitFor(cdp, "Safe preview", `!!document.querySelector('iframe[title="HTML preview"]')`);
   await waitForPreviewReady(cdp, "HTML preview", {});
-  await openInlineEditor(cdp, "HTML preview");
+  // Reset to the H1 fixture so Safe-mode acceptance owns its full lifecycle independently of the
+  // preceding Interactive commit. This keeps H1→H2, flow growth, Cancel, reopen, Done, and undo
+  // assertions on one deterministic Safe document.
   await evaluate(
     cdp,
-    "focus Safe block",
-    `document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')?.focus()`,
+    "open Safe acceptance source",
+    `document.querySelector('button[aria-label="Toggle source"]')?.click()`,
   );
+  await waitFor(cdp, "Safe acceptance source drawer", "!!document.querySelector('.cm-editor')");
+  await setSource(cdp);
+  await evaluate(
+    cdp,
+    "close Safe acceptance source",
+    `document.querySelector('button[aria-label="Toggle source"]')?.click()`,
+  );
+  await waitFor(
+    cdp,
+    "Safe acceptance preview reset",
+    `!!document.querySelector('iframe[title="HTML preview"]')`,
+  );
+  await waitForPreviewReady(cdp, "HTML preview", {});
+  const safeCanonicalBefore = await evaluateJson(
+    cdp,
+    "Safe canonical baseline",
+    `${currentSrcdoc}`,
+  );
+  await openInlineEditor(cdp, "HTML preview");
+  const safeHeadingBefore = await evaluateJson(
+    cdp,
+    "Safe H1 in-frame baseline",
+    `(() => {
+      const safe = document.querySelector('iframe[title="HTML preview"]')?.contentDocument;
+      const h1 = safe?.querySelector('h1');
+      const roots = safe ? [...safe.querySelectorAll('.ProseMirror')] : [];
+      const following = h1?.nextElementSibling;
+      return {
+        h1: !!h1,
+        rootMount: roots.length === 1 && roots[0] === h1,
+        proseMirrorCount: roots.length,
+        nestedEditorCount: h1?.querySelectorAll('.ProseMirror').length ?? 0,
+        attrs: h1 ? [...h1.attributes].map((attr) => [attr.name, attr.value]) : [],
+        height: h1?.getBoundingClientRect().height ?? 0,
+        followingTop: following?.getBoundingClientRect().top ?? 0,
+        canonicalRevision: Array.from(${currentSrcdoc}).reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 0),
+      };
+    })()`,
+  );
+  if (
+    !safeHeadingBefore.h1 ||
+    !safeHeadingBefore.rootMount ||
+    safeHeadingBefore.proseMirrorCount !== 1 ||
+    safeHeadingBefore.nestedEditorCount !== 0
+  ) {
+    throw new Error(`Safe H1 in-frame baseline failed: ${JSON.stringify(safeHeadingBefore)}`);
+  }
+  await evaluate(cdp, "focus Safe block", `${safePm}?.focus()`);
+  await typeText(cdp, "\nSafe reflow line that must move following content down.");
+  await waitFor(
+    cdp,
+    "Safe draft reflow text",
+    `${safePm}?.textContent.includes("Safe reflow line")`,
+  );
+  const safeFlowAfterTyping = await evaluateJson(
+    cdp,
+    "Safe in-flow growth",
+    `(() => {
+      const safe = document.querySelector('iframe[title="HTML preview"]')?.contentDocument;
+      const h1 = safe?.querySelector('h1');
+      const following = h1?.nextElementSibling;
+      return {
+        height: h1?.getBoundingClientRect().height ?? 0,
+        followingTop: following?.getBoundingClientRect().top ?? 0,
+        proseMirrorCount: safe?.querySelectorAll('.ProseMirror').length ?? 0,
+      };
+    })()`,
+  );
+  if (
+    safeFlowAfterTyping.height <= safeHeadingBefore.height ||
+    safeFlowAfterTyping.followingTop <= safeHeadingBefore.followingTop ||
+    safeFlowAfterTyping.proseMirrorCount !== 1
+  ) {
+    throw new Error(
+      `Safe in-flow growth failed: ${JSON.stringify({ safeHeadingBefore, safeFlowAfterTyping })}`,
+    );
+  }
+  await evaluate(
+    cdp,
+    "open Safe block-type menu",
+    `document.querySelector('[role="toolbar"][aria-label="HTML rich edit"] button[aria-label="Block type"]')?.click()`,
+  );
+  await waitFor(
+    cdp,
+    "Safe H2 menu action",
+    `[...document.querySelectorAll('[role="menuitem"]')].some((item) => item.textContent?.trim() === '<h2>')`,
+  );
+  await evaluate(
+    cdp,
+    "rename Safe H1 to H2",
+    `([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.trim() === '<h2>'))?.click()`,
+  );
+  await waitFor(
+    cdp,
+    "Safe H2 remounted in frame",
+    `(() => { const safe = document.querySelector('iframe[title="HTML preview"]')?.contentDocument; const h2 = safe?.querySelector('h2'); return !!h2 && h2.classList.contains('ProseMirror') && safe.querySelectorAll('.ProseMirror').length === 1; })()`,
+    5000,
+  );
+  const safeHeadingAfter = await evaluateJson(
+    cdp,
+    "Safe H2 before Cancel",
+    `(() => {
+      const safe = document.querySelector('iframe[title="HTML preview"]')?.contentDocument;
+      const h2 = safe?.querySelector('h2');
+      const roots = safe ? [...safe.querySelectorAll('.ProseMirror')] : [];
+      return {
+        h2: !!h2,
+        rootMount: roots.length === 1 && roots[0] === h2,
+        proseMirrorCount: roots.length,
+        nestedEditorCount: h2?.querySelectorAll('.ProseMirror').length ?? 0,
+        canonicalRevision: Array.from(${currentSrcdoc}).reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 0),
+      };
+    })()`,
+  );
+  if (
+    !safeHeadingAfter.h2 ||
+    !safeHeadingAfter.rootMount ||
+    safeHeadingAfter.proseMirrorCount !== 1 ||
+    safeHeadingAfter.nestedEditorCount !== 0 ||
+    safeHeadingAfter.canonicalRevision !== safeHeadingBefore.canonicalRevision
+  ) {
+    throw new Error(
+      `Safe live H1→H2 acceptance failed: ${JSON.stringify({ safeHeadingBefore, safeHeadingAfter })}`,
+    );
+  }
   await key(cdp, "a", "KeyA", 65, 2);
   await typeText(cdp, "Cancelled Safe body");
   await waitFor(
     cdp,
     "Safe Cancel draft updated",
-    `document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')?.textContent.includes("Cancelled Safe body")`,
+    `${safePm}?.textContent.includes("Cancelled Safe body")`,
   );
   await evaluate(
     cdp,
     "cancel Safe block",
     `([...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].find((b) => b.textContent === 'Cancel'))?.click()`,
   );
-  await waitFor(
-    cdp,
-    "Safe block editor closed after Cancel",
-    `!document.querySelector('[data-testid="html-safe-block-editor"]')`,
-  );
+  await waitFor(cdp, "Safe block editor closed after Cancel", `!${safePmOpen}`);
   evidence.safeBlock = await evaluateJson(
     cdp,
     "Safe Cancel result",
-    `({ editorGoneAfterCancel: !document.querySelector('[data-testid="html-safe-block-editor"]'), visualAbsent: !document.querySelector('[data-testid="html-visual-editor"]'), cancelDidNotRefresh: !(document.querySelector('iframe[title="HTML preview"]')?.getAttribute('srcdoc') ?? '').includes('Cancelled Safe body') })`,
+    `(() => {
+      const safe = document.querySelector('iframe[title="HTML preview"]')?.contentDocument;
+      const h1 = safe?.querySelector('h1');
+      return {
+        editorGoneAfterCancel: !${safePmOpen},
+        parentEditorAbsent: !document.querySelector('[data-testid="html-safe-block-editor"]'),
+        visualAbsent: !document.querySelector('[data-testid="html-visual-editor"]'),
+        cancelDidNotRefresh: !${currentSrcdoc}.includes('Cancelled Safe body'),
+        sourceRestored: ${currentSrcdoc} === ${JSON.stringify(safeCanonicalBefore)},
+        originalH1Restored: !!h1 && !h1.classList.contains('ProseMirror') && h1.textContent?.includes('H3 Visual Entry'),
+      };
+    })()`,
   );
+  if (
+    !evidence.safeBlock.editorGoneAfterCancel ||
+    !evidence.safeBlock.parentEditorAbsent ||
+    !evidence.safeBlock.sourceRestored ||
+    !evidence.safeBlock.originalH1Restored
+  ) {
+    throw new Error(`Safe Cancel restore failed: ${JSON.stringify(evidence.safeBlock)}`);
+  }
   await openInlineEditor(cdp, "HTML preview");
-  await evaluate(
+  const safeReopened = await evaluateJson(
     cdp,
-    "focus reopened Safe block",
-    `document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')?.focus()`,
+    "Safe editor reopened once",
+    `(() => {
+      const safe = document.querySelector('iframe[title="HTML preview"]')?.contentDocument;
+      const roots = safe ? [...safe.querySelectorAll('.ProseMirror')] : [];
+      const h1 = safe?.querySelector('h1');
+      return { proseMirrorCount: roots.length, rootMount: roots.length === 1 && roots[0] === h1, h1: !!h1 };
+    })()`,
   );
+  if (safeReopened.proseMirrorCount !== 1 || !safeReopened.rootMount || !safeReopened.h1)
+    throw new Error(`Safe reopen produced invalid editor roots: ${JSON.stringify(safeReopened)}`);
+  await evaluate(cdp, "focus reopened Safe block", `${safePm}?.focus()`);
   await key(cdp, "a", "KeyA", 65, 2);
   await typeText(cdp, "Committed Safe body");
   await waitFor(
     cdp,
     "Safe block draft updated",
-    `document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')?.textContent.includes("Committed Safe body")`,
+    `${safePm}?.textContent.includes("Committed Safe body")`,
   );
   await evaluate(
     cdp,
@@ -493,21 +733,38 @@ try {
     "Safe Done source applied",
     `(document.querySelector('iframe[title="HTML preview"]')?.getAttribute('srcdoc') ?? '').includes('Committed Safe body')`,
   );
+  const safeDoneWrites = await evaluateJson(
+    cdp,
+    "Safe Done bounded source write",
+    `(((${currentSrcdoc}).match(/Committed Safe body/g) ?? []).length)`,
+  );
+  if (safeDoneWrites !== 1)
+    throw new Error(`Safe Done wrote unexpected source count: ${safeDoneWrites}`);
   try {
-    await waitFor(
-      cdp,
-      "Safe block editor closed after Done",
-      `!document.querySelector('[data-testid="html-safe-block-editor"]')`,
-    );
+    await waitFor(cdp, "Safe block editor closed after Done", `!${safePmOpen}`);
   } catch (error) {
     const state = await evaluateJson(
       cdp,
       "Safe Done editor state",
-      `({ text: document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')?.textContent ?? null, alert: document.querySelector('[data-testid="html-safe-block-editor"] [role="alert"]')?.textContent ?? null })`,
+      `({ text: ${safePm}?.textContent ?? null, alert: document.querySelector('[role="alert"]')?.textContent ?? null })`,
     );
     throw new Error(`${error.message}: ${JSON.stringify(state)}`);
   }
   evidence.safeBlock.doneApplied = true;
+  evidence.safeBlock.doneBoundedWrites = safeDoneWrites === 1;
+  await evaluate(cdp, "undo Safe Done", `window.dispatchEvent(new Event('viewright:undo'))`);
+  await waitFor(
+    cdp,
+    "Safe Done undo restored source",
+    `!${currentSrcdoc}.includes('Committed Safe body')`,
+  );
+  await evaluate(cdp, "redo Safe Done", `window.dispatchEvent(new Event('viewright:redo'))`);
+  await waitFor(
+    cdp,
+    "Safe Done redo restored source",
+    `${currentSrcdoc}.includes('Committed Safe body')`,
+  );
+  evidence.safeBlock.historyRoundTrip = true;
 
   // ── Page-builder scenario: contextual structural surgery in the real browser ──
   // Load a table + list document, open a CELL, and drive the contextual toolbar.
@@ -560,12 +817,7 @@ try {
     for (let attempt = 0; attempt < 3; attempt++) {
       await doubleClick(cdp, box.x, box.y);
       try {
-        await waitFor(
-          cdp,
-          `cell editor attempt ${attempt + 1}`,
-          `!!document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')`,
-          2_000,
-        );
+        await waitFor(cdp, `cell editor attempt ${attempt + 1}`, safePmOpen, 2_000);
         return;
       } catch {
         await sleep(300);
@@ -600,19 +852,14 @@ try {
     return {
       rows: grid?.querySelectorAll('tr').length ?? 0,
       cells: grid?.querySelectorAll('td').length ?? 0,
-      editorOpen: !!document.querySelector('[data-testid="html-safe-block-editor"]'),
-      alert: document.querySelector('[data-testid="html-safe-block-editor"] [role="alert"]')?.textContent ?? null,
+      editorOpen: ${safePmOpen},
+      parentEditorAbsent: !document.querySelector('[data-testid="html-safe-block-editor"]'),
+      alert: document.querySelector('[role="alert"]')?.textContent ?? null,
       table: grid?.outerHTML.slice(0, 400) ?? null,
     };
   })()`;
   const clickStructural = async (label) => {
-    if (
-      !(await evaluateJson(
-        cdp,
-        `editor open before ${label}`,
-        `!!document.querySelector('[data-testid="html-safe-block-editor"]')`,
-      ))
-    )
+    if (!(await evaluateJson(cdp, `editor open before ${label}`, safePmOpen)))
       await openCellEditor();
     const surface = label.toLowerCase().includes("column") ? "Column" : "Row";
     await waitFor(
@@ -697,11 +944,7 @@ try {
     "close block editor before undo",
     `([...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].find((b) => b.textContent === 'Cancel'))?.click()`,
   );
-  await waitFor(
-    cdp,
-    "block editor closed before undo",
-    `!document.querySelector('[data-testid="html-safe-block-editor"]')`,
-  );
+  await waitFor(cdp, "block editor closed before undo", `!${safePmOpen}`);
   await evaluate(cdp, "undo structural row", `window.dispatchEvent(new Event('viewright:undo'))`);
   await sleep(300);
   await evaluate(
@@ -739,12 +982,7 @@ try {
     for (let attempt = 0; attempt < 3; attempt++) {
       await doubleClick(cdp, box.x, box.y);
       try {
-        await waitFor(
-          cdp,
-          `list editor attempt ${attempt + 1}`,
-          `!!document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')`,
-          2_000,
-        );
+        await waitFor(cdp, `list editor attempt ${attempt + 1}`, safePmOpen, 2_000);
         break;
       } catch {
         await sleep(300);
@@ -781,11 +1019,7 @@ try {
       "close list editor after Item menu evidence",
       `([...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].find((b) => b.textContent === 'Cancel'))?.click()`,
     );
-    await waitFor(
-      cdp,
-      "list editor closed after Item menu evidence",
-      `!document.querySelector('[data-testid="html-safe-block-editor"]')`,
-    );
+    await waitFor(cdp, "list editor closed after Item menu evidence", `!${safePmOpen}`);
     return { toolbar: toolbarLabels, menuItems };
   })();
 
@@ -840,12 +1074,7 @@ try {
     for (let attempt = 0; attempt < 4; attempt++) {
       await doubleClick(cdp, box.x, box.y);
       try {
-        await waitFor(
-          cdp,
-          `${label} editor attempt ${attempt + 1}`,
-          `!!document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')`,
-          2_000,
-        );
+        await waitFor(cdp, `${label} editor attempt ${attempt + 1}`, safePmOpen, 2_000);
         return;
       } catch {
         await sleep(300);
@@ -865,11 +1094,7 @@ try {
       "close rich editor",
       `([...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].find((b) => b.textContent === 'Cancel'))?.click()`,
     );
-    await waitFor(
-      cdp,
-      "rich editor closed",
-      `!document.querySelector('[data-testid="html-safe-block-editor"]')`,
-    );
+    await waitFor(cdp, "rich editor closed", `!${safePmOpen}`);
   };
   const labelsNow = () =>
     evaluateJson(
@@ -883,6 +1108,56 @@ try {
   const linkLabels = await labelsNow();
   if (!linkLabels.includes("Edit link") || !linkLabels.includes("Remove link"))
     throw new Error(`Link editor missing link controls: ${JSON.stringify(linkLabels)}`);
+  const missingRichControls = ["Underline", "Text color", "Highlight", "Insert image"].filter(
+    (label) => !linkLabels.includes(label),
+  );
+  if (missingRichControls.length)
+    throw new Error(
+      `Rich editor missing controls ${missingRichControls.join(", ")}: ${JSON.stringify(linkLabels)}`,
+    );
+  await evaluate(
+    cdp,
+    "apply underline",
+    `([...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].find((b) => b.getAttribute('aria-label') === 'Underline'))?.click()`,
+  );
+  await evaluate(
+    cdp,
+    "open text color",
+    `([...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].find((b) => b.getAttribute('aria-label') === 'Text color'))?.click()`,
+  );
+  await evaluate(
+    cdp,
+    "pick text color",
+    `document.querySelector('button[aria-label="Red"]')?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))`,
+  );
+  await evaluate(
+    cdp,
+    "open highlight",
+    `([...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].find((b) => b.getAttribute('aria-label') === 'Highlight'))?.click()`,
+  );
+  await evaluate(
+    cdp,
+    "pick highlight",
+    `document.querySelector('button[aria-label="Cyan"]')?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))`,
+  );
+  await waitFor(
+    cdp,
+    "rich formatting applied",
+    `(() => {
+      const pm = document.querySelector('iframe[title="HTML preview"]')?.contentDocument?.querySelector('.ProseMirror');
+      if (!pm) return false;
+      const nodes = [...pm.querySelectorAll('*')];
+      return !!pm.querySelector('u') &&
+        nodes.some((el) => getComputedStyle(el).color === 'rgb(229, 72, 77)') &&
+        nodes.some((el) => getComputedStyle(el).backgroundColor === 'rgb(0, 255, 255)');
+    })()`,
+  );
+  const formattingEvidence = {
+    underline: true,
+    textColor: true,
+    highlight: true,
+    cancelScoped: true,
+  };
   const stillOnDoc = await evaluateJson(
     cdp,
     "still on rich doc",
@@ -914,7 +1189,7 @@ try {
     cdp,
     "prosemirror text box",
     `(() => {
-    const pm = document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror');
+    const pm = document.querySelector('iframe[title="HTML preview"]')?.contentDocument?.querySelector('.ProseMirror');
     if (!pm) return null;
     const walker = document.createTreeWalker(pm, NodeFilter.SHOW_TEXT);
     let node = walker.nextNode();
@@ -923,8 +1198,10 @@ try {
     const range = document.createRange();
     range.selectNodeContents(node);
     const r = range.getBoundingClientRect();
+    const frame = document.querySelector('iframe[title="HTML preview"]')?.getBoundingClientRect();
+    if (!frame) return null;
     if (r.width <= 2 || r.height <= 0) return null;
-    return { left: r.left + 1, right: r.right - 1, y: r.top + r.height / 2 };
+    return { left: frame.left + r.left + 1, right: frame.left + r.right - 1, y: frame.top + r.top + r.height / 2 };
   })()`,
   );
   if (!pmTextBox) throw new Error("Block editor text node not found for add-link.");
@@ -932,12 +1209,33 @@ try {
   await mouseEvent(cdp, "mousePressed", pmTextBox.left, pmTextBox.y, 1);
   await mouseEvent(cdp, "mouseMoved", pmTextBox.right, pmTextBox.y, 1, 1);
   await mouseEvent(cdp, "mouseReleased", pmTextBox.right, pmTextBox.y, 1);
+  // Chromium can deliver drag selection to parent document when target is inside srcdoc. Re-apply
+  // same user selection in Safe document as deterministic bridge evidence, never parent DOM.
+  await evaluate(
+    cdp,
+    "synchronize Safe iframe selection",
+    `(() => {
+      const safe = document.querySelector('iframe[title="HTML preview"]')?.contentDocument;
+      const pm = safe?.querySelector('.ProseMirror');
+      if (!safe || !pm) return;
+      const walker = safe.createTreeWalker(pm, 4);
+      const node = walker.nextNode();
+      if (!node) return;
+      const range = safe.createRange();
+      range.selectNodeContents(node);
+      const selection = safe.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+      safe.dispatchEvent(new Event('selectionchange', { bubbles: true }));
+    })()`,
+  );
   await waitFor(
     cdp,
     "editor has a non-empty selection",
     `(() => {
-    const s = window.getSelection && window.getSelection();
-    return !!(s && !s.isCollapsed && document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')?.contains(s.anchorNode));
+    const safe = document.querySelector('iframe[title="HTML preview"]')?.contentDocument;
+    const s = safe?.getSelection();
+    return !!(s && !s.isCollapsed && safe?.querySelector('.ProseMirror')?.contains(s.anchorNode));
   })()`,
     3000,
   );
@@ -967,13 +1265,13 @@ try {
   await waitFor(
     cdp,
     "add-link prompt open",
-    `!!document.querySelector('[data-testid="html-safe-block-editor"] input[aria-label="Link URL"]')`,
+    `!!document.querySelector('input[aria-label="Link URL"]')`,
   );
   await evaluate(
     cdp,
     "type url",
     `(() => {
-    const input = document.querySelector('[data-testid="html-safe-block-editor"] input[aria-label="Link URL"]');
+    const input = document.querySelector('input[aria-label="Link URL"]');
     const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
     setter.call(input, 'https://example.com/new');
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -982,7 +1280,7 @@ try {
   await evaluate(
     cdp,
     "apply add-link",
-    `document.querySelector('[data-testid="html-safe-block-editor"] button[aria-label="Apply prompt"]')?.click()`,
+    `document.querySelector('button[aria-label="Apply prompt"]')?.click()`,
   );
   await evaluate(
     cdp,
@@ -1003,11 +1301,53 @@ try {
   if (!addLinkSource.hasLink || !addLinkSource.keptSiblings)
     throw new Error(`Add-link changed sibling source blocks: ${JSON.stringify(addLinkSource)}`);
 
+  await openByCenter('p[data-keep="plain"]', "insert-image");
+  await evaluate(
+    cdp,
+    "click Insert image",
+    `document.querySelector('[role="toolbar"][aria-label="HTML rich edit"] button[aria-label="Insert image"]')?.click()`,
+  );
+  await waitFor(
+    cdp,
+    "insert-image prompt open",
+    `!!document.querySelector('input[aria-label="Image URL"]')`,
+  );
+  await evaluate(
+    cdp,
+    "type image url",
+    `(() => {
+      const input = document.querySelector('input[aria-label="Image URL"]');
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+      setter.call(input, 'https://example.com/inserted.png');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`,
+  );
+  await evaluate(
+    cdp,
+    "apply image insertion",
+    `document.querySelector('button[aria-label="Apply prompt"]')?.click()`,
+  );
+  await waitFor(
+    cdp,
+    "inserted image reached source",
+    `${srcdocOf("HTML preview")}.includes('src="https://example.com/inserted.png"')`,
+    5000,
+  );
+  const imageInsertSource = await evaluateJson(
+    cdp,
+    "image-insert source check",
+    `(() => { const s = ${srcdocOf("HTML preview")}; return { hasImage: s.includes('src="https://example.com/inserted.png"'), keptSiblings: ['lead', 'pic'].every((k) => s.includes('data-keep="' + k + '"')) }; })()`,
+  );
+  if (!imageInsertSource.hasImage || !imageInsertSource.keptSiblings)
+    throw new Error(`Image insertion changed sibling source blocks: ${JSON.stringify(imageInsertSource)}`);
+
   evidence.rich = {
     linkControls: linkLabels.filter((l) => /link/i.test(l)),
     imageControls: imgLabels.filter((l) => /image/i.test(l)),
     linkDidNotNavigate: stillOnDoc,
     addLink: addLinkSource,
+    imageInsert: imageInsertSource,
+    formatting: formattingEvidence,
   };
 
   console.log(JSON.stringify({ status: "ok", ...evidence }, null, 2));

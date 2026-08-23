@@ -8,13 +8,23 @@ import type { EditorView } from "prosemirror-view";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { MarkdownDocumentCore } from "./core/MarkdownDocumentCore";
 import { MarkdownSurfaceId } from "./core/MarkdownDocumentTypes";
+import { markdownToPmDoc } from "./markdownHybridMarkdown";
 import { setMarkdownTransactionIntent } from "./projection/markdownTransactionIntent";
 import {
   getMarkdownTableSourceRange,
+  insertMarkdownTable,
   markdownTableAddRowAfter,
+  markdownTableAddColumnAfter,
+  markdownTableNextCell,
   setMarkdownTableAlignment,
   type MarkdownTableContext,
 } from "./tables/markdownTableCommands";
+import { pmFallbackCount, resetPmProjectionCounters } from "./projection/pmProjectionSync";
+import {
+  pmDirectStepPatchCount,
+  resetPmSourcePatchCounters,
+  pmWholeFenceFallbackCount,
+} from "./projection/pmSourcePatch";
 import { BlockDraftProvider } from "../../app/BlockDraftContext";
 import { createBlockDraftRegistry } from "../../app/blockDrafts";
 import {
@@ -141,6 +151,36 @@ describe("MarkdownEditor Phase 1B proof", () => {
     fireEvent.compositionEnd(editor);
 
     await waitFor(() => expect(onChange).toHaveBeenLastCalledWith("Hello東京\n"));
+  });
+
+  it("uses direct PM steps for a core-backed IME composition commit", async () => {
+    const core = MarkdownDocumentCore.create({
+      documentId: "/tmp/markdown-ime-direct.md",
+      initialLogicalSource: "```ts\nHello\n```\n",
+    });
+    resetPmProjectionCounters();
+    resetPmSourcePatchCounters();
+    let view: EditorView | null = null;
+    render(
+      <MarkdownEditor
+        text={"```ts\nHello\n```\n"}
+        core={core}
+        onChange={vi.fn()}
+        onEditorReady={(next) => {
+          view = next;
+        }}
+      />,
+    );
+
+    const editor = await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    fireEvent.compositionStart(editor);
+    view?.dispatch(view.state.tr.insertText("東京", textEnd(view, "Hello")));
+    fireEvent.compositionEnd(editor);
+
+    await waitFor(() => expect(core.snapshot().logicalSource).toBe("```ts\nHello東京\n```\n"));
+    expect(pmDirectStepPatchCount).toBe(1);
+    expect(pmFallbackCount).toBe(0);
+    expect(pmWholeFenceFallbackCount).toBe(0);
   });
 
   it("keeps inline Markdown prose editable while preserving marks", async () => {
@@ -273,6 +313,59 @@ describe("MarkdownEditor Phase 1B proof", () => {
 
     view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(1))));
     expect(tableContexts.at(-1)).toBeNull(); // leaving the table clears the context
+  });
+
+  it("gives real table commands isolated core history groups", async () => {
+    const core = MarkdownDocumentCore.create({
+      documentId: "/notes/table-history.md",
+      initialLogicalSource: "Intro\n",
+    });
+    const commits: ReturnType<typeof core.applyCommand>[] = [];
+    const unsubscribe = core.subscribe(MarkdownSurfaceId.ProseMirror, (summary) => {
+      commits.push(summary);
+    });
+    let view: EditorView | null = null;
+    render(
+      <MarkdownEditor
+        text={"Intro\n"}
+        core={core}
+        onChange={vi.fn()}
+        onEditorReady={(next) => {
+          view = next;
+        }}
+      />,
+    );
+    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    if (!view) throw new Error("editor view missing");
+
+    expect(insertMarkdownTable(2, 2)(view.state, view.dispatch)).toBe(true);
+    expect(markdownTableAddRowAfter(view.state, view.dispatch)).toBe(true);
+    expect(markdownTableAddColumnAfter(view.state, view.dispatch)).toBe(true);
+    expect(setMarkdownTableAlignment("center")(view.state, view.dispatch)).toBe(true);
+    view.dispatch(
+      view.state.tr.setSelection(
+        TextSelection.near(view.state.doc.resolve(view.state.doc.content.size - 2), 1),
+      ),
+    );
+    expect(markdownTableNextCell(view.state, view.dispatch)).toBe(true);
+
+    expect(commits).toHaveLength(5);
+    expect(commits.map((summary) => summary.historyGroup.commands.at(-1)?.label)).toEqual([
+      "Table",
+      "Table",
+      "Table",
+      "Table",
+      "Table",
+    ]);
+    expect(
+      commits.every(
+        (summary) =>
+          summary.historyGroup.commands.length === 1 &&
+          summary.historyGroup.commands[0]?.isolateHistory === true,
+      ),
+    ).toBe(true);
+    expect(core.snapshot().logicalSource).toContain("| :---: | --- | --- |");
+    unsubscribe();
   });
 
   it("dedupes table context emissions across enter / unchanged / structural / leave transitions", async () => {
@@ -477,6 +570,54 @@ describe("MarkdownEditor Phase 1B proof", () => {
     expect(core.snapshot().logicalSource).toContain("|  |");
   });
 
+  it("keeps repeated table row/column/alignment edits valid across source return & undo", async () => {
+    const source = "Intro\n\n| A | B |\n| --- | --- |\n| one | two |\n\nAfter\n";
+    const core = MarkdownDocumentCore.create({
+      documentId: "/notes/table-roundtrip.md",
+      initialLogicalSource: source,
+    });
+    let view: EditorView | null = null;
+    render(
+      <MarkdownEditor
+        text={source}
+        core={core}
+        onChange={vi.fn()}
+        onEditorReady={(next) => {
+          view = next;
+        }}
+      />,
+    );
+    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    if (!view) throw new Error("editor view missing");
+
+    view.dispatch(
+      view.state.tr.setSelection(TextSelection.create(view.state.doc, tableTextStart(view))),
+    );
+    expect(markdownTableAddRowAfter(view.state, view.dispatch)).toBe(true);
+    for (let index = 0; index < 12; index++) {
+      expect(markdownTableAddColumnAfter(view.state, view.dispatch)).toBe(true);
+    }
+    expect(setMarkdownTableAlignment("right")(view.state, view.dispatch)).toBe(true);
+
+    const liveSource = core.snapshot().logicalSource;
+    const liveDoc = markdownToPmDoc(liveSource);
+    const liveTable = liveDoc.child(1);
+    expect(liveTable?.type.name).toBe("table");
+    expect(liveTable?.childCount).toBe(3);
+    expect(liveTable?.firstChild?.childCount).toBe(14);
+    expect(liveSource.split("\n").filter((line) => line.startsWith("|")).length).toBe(4);
+    expect(liveSource).not.toContain("| --- | --- |\n| ---");
+
+    expect(core.undo()).not.toBeNull();
+    const undoSource = core.snapshot().logicalSource;
+    const undoDoc = markdownToPmDoc(undoSource);
+    const undoTable = undoDoc.child(1);
+    expect(undoTable?.type.name).toBe("table");
+    expect(undoTable?.childCount).toBe(3);
+    expect(undoTable?.firstChild?.childCount).toBe(14);
+    expect(undoSource.split("\n").filter((line) => line.startsWith("|")).length).toBe(4);
+  });
+
   it("publishes selection-derived heading and mark state", async () => {
     const core = MarkdownDocumentCore.create({
       documentId: "/notes/toolbar-state.md",
@@ -562,6 +703,78 @@ describe("MarkdownEditor Phase 1B proof", () => {
     // Ordinary code is a native node now — the protected Source action is gone.
     await screen.findByText("protected block");
     expect(screen.queryByRole("button", { name: "Source" })).not.toBeInTheDocument();
+  });
+
+  it("keeps indented code editable through protected fallback without losing indentation", async () => {
+    const source = "    first\n      second\n";
+    const core = MarkdownDocumentCore.create({
+      documentId: "/tmp/indented-code.md",
+      initialLogicalSource: source,
+    });
+    render(
+      <BlockDraftProvider registry={createBlockDraftRegistry()}>
+        <MarkdownEditor text={source} core={core} onChange={vi.fn()} />
+      </BlockDraftProvider>,
+    );
+
+    const protectedFrame = document.querySelector<HTMLElement>(
+      '[data-vr-protected-preview="code-raw-fallback"]',
+    );
+    expect(protectedFrame).not.toBeNull();
+    fireEvent.doubleClick(protectedFrame!);
+    const editor = await screen.findByTestId("markdown-code-editor");
+    expect(editor).toBeInTheDocument();
+    expect(screen.getByTestId("md-code-content")).toHaveValue("first\n  second");
+    fireEvent.change(screen.getByTestId("md-code-content"), {
+      target: { value: "Xfirst\n  second" },
+    });
+    fireEvent.click(screen.getByTestId("md-code-done"));
+    await waitFor(() => expect(core.snapshot().logicalSource).toBe("    Xfirst\n      second\n"));
+  });
+
+  it("routes tilde Mermaid & unterminated fences through protected editors", async () => {
+    const mermaid = "~~~mermaid\ngraph TD; A-->B;\n~~~\n";
+    const core = MarkdownDocumentCore.create({
+      documentId: "/tmp/tilde-mermaid.md",
+      initialLogicalSource: mermaid,
+    });
+    render(
+      <BlockDraftProvider registry={createBlockDraftRegistry()}>
+        <MarkdownEditor text={mermaid} core={core} onChange={vi.fn()} />
+      </BlockDraftProvider>,
+    );
+    await waitFor(() =>
+      expect(document.querySelector('[data-vr-protected-preview="mermaid"]')).not.toBeNull(),
+    );
+    const mermaidFrame = document.querySelector<HTMLElement>(
+      '[data-vr-protected-preview="mermaid"]',
+    );
+    fireEvent.doubleClick(mermaidFrame!);
+    expect(await screen.findByTestId("markdown-mermaid-editor")).toBeInTheDocument();
+  });
+
+  it("opens an unterminated fence in editable protected fallback", async () => {
+    const source = "~~~ts\nconst x = 1;\n";
+    const core = MarkdownDocumentCore.create({
+      documentId: "/tmp/unterminated-code.md",
+      initialLogicalSource: source,
+    });
+    render(
+      <BlockDraftProvider registry={createBlockDraftRegistry()}>
+        <MarkdownEditor text={source} core={core} onChange={vi.fn()} />
+      </BlockDraftProvider>,
+    );
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-vr-protected-preview="code-raw-fallback"]'),
+      ).not.toBeNull(),
+    );
+    const frame = document.querySelector<HTMLElement>(
+      '[data-vr-protected-preview="code-raw-fallback"]',
+    );
+    fireEvent.doubleClick(frame!);
+    expect(await screen.findByTestId("markdown-code-editor")).toBeInTheDocument();
+    expect(screen.getByTestId("md-code-content")).toHaveValue("const x = 1;");
   });
 
   it("keeps raw HTML visible as source-owned text", async () => {
@@ -728,9 +941,7 @@ describe("MarkdownEditor Phase 1B proof", () => {
     });
     expect(fencePos).toBeGreaterThan(0);
     const contentStart = fencePos + 1;
-    viewNow.dispatch(
-      viewNow.state.tr.insertText("!", contentStart + text.length),
-    );
+    viewNow.dispatch(viewNow.state.tr.insertText("!", contentStart + text.length));
     await waitFor(() => expect(core.snapshot().logicalSource).toContain("const x = 1;!"));
     expect(core.snapshot().logicalSource).toContain("```ts\n");
     void text;

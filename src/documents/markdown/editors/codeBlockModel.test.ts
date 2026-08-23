@@ -24,6 +24,27 @@ describe("parseMarkdownCodeBlock", () => {
     const model = parseMarkdownCodeBlock(source, 0, source.length);
     expect(model?.meta).toBe("{1-2}");
   });
+
+  it("parses tilde fences, including malformed/unterminated ones", () => {
+    const source = "~~~ts\nconst x = 1;\n~~~\n";
+    const model = parseMarkdownCodeBlock(source, 0, source.length);
+    expect(model).toMatchObject({ style: "fenced", fenceChar: "~", fenceLength: 3 });
+    expect(stringifyMarkdownCodeBlock(setCodeBlockContent(model!, "const y = 2;"))).toBe(
+      "~~~ts\nconst y = 2;\n~~~\n",
+    );
+    const unterminated = parseMarkdownCodeBlock("~~~ts\nconst x = 1;\n", 0, 20);
+    expect(unterminated?.closingFence).toBeNull();
+    expect(unterminated?.content).toBe("const x = 1;");
+  });
+
+  it("keeps indented code byte-exact until edited, then preserves indentation", () => {
+    const source = "    first\n      second\n";
+    const model = parseMarkdownCodeBlock(source, 0, source.length)!;
+    expect(model.style).toBe("indented");
+    expect(stringifyMarkdownCodeBlock(model)).toBe(source);
+    const edited = setCodeBlockContent(model, "Xfirst\n  second");
+    expect(stringifyMarkdownCodeBlock(edited)).toBe("    Xfirst\n      second\n");
+  });
 });
 
 describe("stringifyMarkdownCodeBlock", () => {

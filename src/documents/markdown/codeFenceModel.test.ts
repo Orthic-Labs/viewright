@@ -118,6 +118,10 @@ describe("longestFenceRun", () => {
     expect(longestFenceRun("a`b\n```\n````", "`")).toBe(4);
     expect(longestFenceRun("no fences", "`")).toBe(0);
   });
+
+  it("ignores inline fence characters that cannot close a fenced block", () => {
+    expect(longestFenceRun("const value = ` ``` `;", "`")).toBe(0);
+  });
 });
 
 describe("codeFenceInfoString", () => {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type MutableRefObject, type RefObject } from "react";
+import { useEffect, type MutableRefObject, type RefObject } from "react";
 import {
   INTERACTIVE_HTML_SCROLL,
   isInteractiveFindOpen,
@@ -24,7 +24,6 @@ import { toast } from "../../state/toastBus";
 import type { HtmlInspectTarget, HtmlSafeBlockTarget } from "./sourceMap";
 import type { SearchResult } from "../types";
 import { HTML_SURFACE_MESSAGE, publishHtmlSurface } from "./htmlBridgeScript";
-import { trackHtmlObserver } from "./htmlResourceLifecycle";
 
 /**
  * The interactive-preview postMessage bridge + the three native-context-menu Tauri event listeners
@@ -48,7 +47,6 @@ export function useHtmlDocumentBridge({
   setPreviewZoomHud,
   previewZoomTimer,
   onEnterVisual,
-  visualEditActive,
   onLinkHover,
 }: {
   iframeRef: RefObject<HTMLIFrameElement | null>;
@@ -63,12 +61,9 @@ export function useHtmlDocumentBridge({
   scrollYRef: MutableRefObject<number>;
   setPreviewZoomHud: (value: string | null) => void;
   previewZoomTimer: MutableRefObject<number | null>;
-  onEnterVisual?: (target: HtmlSafeBlockTarget, intent?: "open" | "geometry") => void;
-  visualEditActive: boolean;
+  onEnterVisual?: (target: HtmlSafeBlockTarget) => void;
   onLinkHover?: (href: string | null) => void;
 }) {
-  const interactiveEditTargetRef = useRef<HtmlSafeBlockTarget | null>(null);
-
   // Bridge: trust only messages from THIS iframe (event.source) carrying THIS session id. Handles
   // link clicks (open/navigate) and scroll reports (to restore scroll across a live rebuild).
   useEffect(() => {
@@ -141,19 +136,9 @@ export function useHtmlDocumentBridge({
         return;
       }
       if (isInteractiveEditVisual(event.data, sessionId)) {
-        const rect = iframeRef.current?.getBoundingClientRect();
-        interactiveEditTargetRef.current = event.data;
-        onEnterVisual?.(
-          {
-            ...event.data,
-            geometry: {
-              ...event.data.geometry,
-              left: (rect?.left ?? 0) + event.data.geometry.left,
-              top: (rect?.top ?? 0) + event.data.geometry.top,
-            },
-          },
-          "open",
-        );
+        // Interactive mode stays read-only; HtmlDocument switches into Safe before creating
+        // any draft or editor.
+        onEnterVisual?.(event.data);
         return;
       }
       // The frame replied to postInteractivePrint with its own serialized document — print THAT in-flow
@@ -204,68 +189,6 @@ export function useHtmlDocumentBridge({
     setPreviewZoomHud,
     previewZoomTimer,
   ]);
-
-  // Opening document chrome changes iframe position & height. Interactive content cannot observe
-  // that parent-only layout shift, so reproject its last local block rect whenever frame geometry
-  // changes. This keeps fixed editor aligned below rich toolbar without mutating draft/source state.
-  useEffect(() => {
-    if (!visualEditActive) {
-      interactiveEditTargetRef.current = null;
-      return;
-    }
-    const iframe = iframeRef.current;
-    if (!iframe) return;
-    let frame = 0;
-    const publishGeometry = () => {
-      const target = interactiveEditTargetRef.current;
-      if (!target) return;
-      const rect = iframe.getBoundingClientRect();
-      onEnterVisual?.(
-        {
-          ...target,
-          geometry: {
-            ...target.geometry,
-            left: rect.left + target.geometry.left,
-            top: rect.top + target.geometry.top,
-          },
-        },
-        "geometry",
-      );
-    };
-    const scheduleGeometry = () => {
-      if (frame) cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(publishGeometry);
-    };
-    const observer =
-      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(scheduleGeometry);
-    if (observer) {
-      trackHtmlObserver(1);
-      // A ResizeObserver on the iframe alone misses an outer-window resize that only moves the
-      // frame (for example, macOS/WKWebView zoom changing the pane's origin without changing its
-      // content box). Observe its containing layout chain as well so authoring-row, split-pane, and
-      // window reflow all schedule a fresh projection from the exact local block geometry.
-      let ancestor: Element | null = iframe;
-      while (ancestor) {
-        observer.observe(ancestor);
-        ancestor = ancestor.parentElement;
-      }
-    }
-    window.addEventListener("resize", scheduleGeometry);
-    // WKWebView can resize its visual viewport without forwarding a window resize event to the
-    // document. This is the path used by native window zoom/fullscreen transitions.
-    const visualViewport = window.visualViewport;
-    visualViewport?.addEventListener("resize", scheduleGeometry);
-    visualViewport?.addEventListener("scroll", scheduleGeometry);
-    scheduleGeometry();
-    return () => {
-      if (frame) cancelAnimationFrame(frame);
-      window.removeEventListener("resize", scheduleGeometry);
-      visualViewport?.removeEventListener("resize", scheduleGeometry);
-      visualViewport?.removeEventListener("scroll", scheduleGeometry);
-      observer?.disconnect();
-      if (observer) trackHtmlObserver(-1);
-    };
-  }, [iframeRef, onEnterVisual, visualEditActive]);
 
   // The grafted native "View source" item (context_menu.rs) emits this Tauri event — reveal the element
   // the bridge recorded on the right-click that opened the menu.

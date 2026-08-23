@@ -12,6 +12,11 @@ fn temp_db_path(prefix: &str) -> std::path::PathBuf {
 }
 
 #[test]
+fn debug_build_uses_isolated_app_data_directory() {
+    assert_eq!(data_dir_name(), "ViewRightDev");
+}
+
+#[test]
 fn file_database_uses_wal_journal_mode() {
     let unique = SystemTime::now()
         .duration_since(UNIX_EPOCH)

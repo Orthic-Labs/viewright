@@ -71,7 +71,11 @@ let highlighterPromise: Promise<HighlighterLike> | null = null;
 function getHighlighter(): Promise<HighlighterLike> {
   if (!highlighterPromise) {
     highlighterPromise = import("shiki/bundle/web").then(
-      (s) => s.createHighlighter({ themes: ["github-dark", "github-light"], langs: [] }) as unknown as HighlighterLike,
+      (s) =>
+        s.createHighlighter({
+          themes: ["github-dark", "github-light"],
+          langs: [],
+        }) as unknown as HighlighterLike,
     );
   }
   return highlighterPromise;
@@ -79,7 +83,65 @@ function getHighlighter(): Promise<HighlighterLike> {
 
 // ── Bounded token cache (language + content hash → token spec list) ─────────
 const TOKEN_CACHE = new Map<string, readonly TokenSpec[]>();
-const TOKEN_CACHE_MAX = 96;
+export const CODE_FENCE_TOKEN_CACHE_MAX = 96;
+
+export interface CodeFenceHighlightMetrics {
+  readonly jobs: number;
+  readonly completedJobs: number;
+  readonly cancelledJobs: number;
+  readonly cacheHits: number;
+  readonly cacheMisses: number;
+  readonly offscreenBatches: number;
+  readonly cacheSize: number;
+  readonly firstVisibleHighlightMs: number | null;
+  readonly highlighterLoadMs: number | null;
+  readonly highlightLatencyMs: number | null;
+  readonly offscreenTimeMs: number | null;
+}
+
+let metrics: {
+  jobs: number;
+  completedJobs: number;
+  cancelledJobs: number;
+  cacheHits: number;
+  cacheMisses: number;
+  offscreenBatches: number;
+  firstVisibleHighlightMs: number | null;
+  highlighterLoadMs: number | null;
+  highlightLatencyMs: number | null;
+  offscreenTimeMs: number | null;
+} = {
+  jobs: 0,
+  completedJobs: 0,
+  cancelledJobs: 0,
+  cacheHits: 0,
+  cacheMisses: 0,
+  offscreenBatches: 0,
+  firstVisibleHighlightMs: null,
+  highlighterLoadMs: null,
+  highlightLatencyMs: null,
+  offscreenTimeMs: null,
+};
+
+export function resetCodeFenceHighlightMetrics(): void {
+  TOKEN_CACHE.clear();
+  metrics = {
+    jobs: 0,
+    completedJobs: 0,
+    cancelledJobs: 0,
+    cacheHits: 0,
+    cacheMisses: 0,
+    offscreenBatches: 0,
+    firstVisibleHighlightMs: null,
+    highlighterLoadMs: null,
+    highlightLatencyMs: null,
+    offscreenTimeMs: null,
+  };
+}
+
+export function codeFenceHighlightMetrics(): CodeFenceHighlightMetrics {
+  return { ...metrics, cacheSize: TOKEN_CACHE.size };
+}
 
 function tokenKey(lang: string, content: string): string {
   return `${lang}::${content.length}::${contentHash(content)}`;
@@ -96,15 +158,31 @@ function contentHash(content: string): string {
 }
 
 function rememberTokens(key: string, specs: readonly TokenSpec[]): void {
+  TOKEN_CACHE.delete(key);
   TOKEN_CACHE.set(key, specs);
-  if (TOKEN_CACHE.size > TOKEN_CACHE_MAX) {
+  if (TOKEN_CACHE.size > CODE_FENCE_TOKEN_CACHE_MAX) {
     const oldest = TOKEN_CACHE.keys().next().value;
     if (oldest !== undefined) TOKEN_CACHE.delete(oldest);
   }
 }
 
+function cachedTokens(key: string): readonly TokenSpec[] | undefined {
+  const value = TOKEN_CACHE.get(key);
+  if (value === undefined) {
+    metrics.cacheMisses++;
+    return undefined;
+  }
+  metrics.cacheHits++;
+  // Touch entry to make this a true bounded LRU, not insertion-order eviction.
+  TOKEN_CACHE.delete(key);
+  TOKEN_CACHE.set(key, value);
+  return value;
+}
+
 function tokensFromLines(
-  lines: ReadonlyArray<ReadonlyArray<{ content: string; offset: number; variants: Record<string, { color?: string }> }>>,
+  lines: ReadonlyArray<
+    ReadonlyArray<{ content: string; offset: number; variants: Record<string, { color?: string }> }>
+  >,
 ): readonly TokenSpec[] {
   const out: TokenSpec[] = [];
   for (const line of lines) {
@@ -161,19 +239,24 @@ function collectFenceSites(state: EditorState): FenceSite[] {
   });
   const activeSite = sites.find((s) => s.pos <= active && active < s.pos + s.node.nodeSize);
   if (activeSite && sites.length > 1) {
-    return [
-      activeSite,
-      ...sites.filter((s) => s !== activeSite),
-    ];
+    return [activeSite, ...sites.filter((s) => s !== activeSite)];
   }
   return sites;
 }
 
-function isFenceInViewport(view: { nodeDOM: (pos: number) => Node | null | undefined }, pos: number): boolean {
+function isFenceInViewport(
+  view: { nodeDOM: (pos: number) => Node | null | undefined },
+  pos: number,
+): boolean {
   try {
     const dom = view.nodeDOM(pos);
-    if (!(dom instanceof HTMLElement)) return true;
+    // A missing or detached node has no reliable viewport geometry. Treat it as
+    // deferred work; only the active fence is promoted by the caller. This
+    // prevents cold mount from treating every off-screen fence as visible while
+    // the PM DOM is still being laid out.
+    if (!(dom instanceof HTMLElement)) return false;
     const rect = dom.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) return false;
     const vh = typeof window !== "undefined" ? window.innerHeight : 800;
     // Visible plus 400px prefetch — near-viewport fences highlight next.
     return rect.bottom >= -400 && rect.top <= vh + 400;
@@ -186,7 +269,7 @@ function isFenceInViewport(view: { nodeDOM: (pos: number) => Node | null | undef
 function buildDecorations(state: EditorState): DecorationSet {
   const decos: Decoration[] = [];
   for (const site of collectFenceSites(state)) {
-    const cached = TOKEN_CACHE.get(site.key);
+    const cached = cachedTokens(site.key);
     if (cached) decos.push(...fenceDecorations(site.pos, cached));
   }
   return DecorationSet.create(state.doc, decos);
@@ -225,6 +308,8 @@ export function codeFenceHighlightPlugin(): Plugin<CodeFenceHighlightState> {
         cancelScheduled();
         const capturedState = view.state;
         const jobId = ++jobCounter;
+        const jobStartedAt = performance.now();
+        metrics.jobs++;
         cancelScheduled = scheduleAfterPaint(() => {
           void (async () => {
             // Contract 14 §5.2.2 — viewport-gated highlighting. The active
@@ -238,18 +323,26 @@ export function codeFenceHighlightPlugin(): Plugin<CodeFenceHighlightState> {
             const visibleSites: FenceSite[] = [];
             const offscreenSites: FenceSite[] = [];
             for (const site of sites) {
-              if (TOKEN_CACHE.has(site.key)) continue;
+              if (cachedTokens(site.key)) continue;
               const active = capturedState.selection.$from.pos;
               const isActive = site.pos <= active && active < site.pos + site.node.nodeSize;
               if (isActive || isFenceInViewport(view, site.pos)) visibleSites.push(site);
               else offscreenSites.push(site);
             }
-            if (visibleSites.length === 0 && offscreenSites.length === 0) return;
+            if (visibleSites.length === 0 && offscreenSites.length === 0) {
+              metrics.completedJobs++;
+              return;
+            }
+            const highlighterStartedAt = performance.now();
             const hl = await getHighlighter();
+            metrics.highlighterLoadMs ??= performance.now() - highlighterStartedAt;
             // Visible / active first — this is the first useful paint.
             for (const site of visibleSites) {
-              if (TOKEN_CACHE.has(site.key)) continue;
-              if (jobId !== jobCounter) return;
+              if (cachedTokens(site.key)) continue;
+              if (jobId !== jobCounter) {
+                metrics.cancelledJobs++;
+                return;
+              }
               try {
                 const lines = await hl.codeToTokensWithThemes(site.content, {
                   lang: site.language || "text",
@@ -258,7 +351,11 @@ export function codeFenceHighlightPlugin(): Plugin<CodeFenceHighlightState> {
                 });
                 const specs = tokensFromLines(
                   lines as unknown as Array<
-                    Array<{ content: string; offset: number; variants: Record<string, { color?: string }> }>
+                    Array<{
+                      content: string;
+                      offset: number;
+                      variants: Record<string, { color?: string }>;
+                    }>
                   >,
                 );
                 rememberTokens(site.key, specs);
@@ -267,7 +364,10 @@ export function codeFenceHighlightPlugin(): Plugin<CodeFenceHighlightState> {
               }
             }
             // Publish visible decorations before touching off-screen work.
-            if (jobId !== jobCounter) return;
+            if (jobId !== jobCounter) {
+              metrics.cancelledJobs++;
+              return;
+            }
             {
               const current = view.state;
               const decorations = buildDecorations(current);
@@ -276,50 +376,81 @@ export function codeFenceHighlightPlugin(): Plugin<CodeFenceHighlightState> {
                 decorations,
               });
               if (tr.docChanged === false) view.dispatch(tr);
+              metrics.firstVisibleHighlightMs ??= performance.now() - jobStartedAt;
             }
             // Off-screen fences only when spare scheduled work exists — they
             // must not delay the visible batch above.
-            if (offscreenSites.length === 0) return;
-            // Defer off-screen to next paint.
-            await new Promise<void>((resolve) => {
-              scheduleAfterPaint(() => resolve())();
-            });
-            for (const site of offscreenSites) {
-              if (TOKEN_CACHE.has(site.key)) continue;
-              if (jobId !== jobCounter) return;
-              try {
-                const lines = await hl.codeToTokensWithThemes(site.content, {
-                  lang: site.language || "text",
-                  themes: ["github-light", "github-dark"],
-                  defaultColor: false,
-                });
-                const specs = tokensFromLines(
-                  lines as unknown as Array<
-                    Array<{ content: string; offset: number; variants: Record<string, { color?: string }> }>
-                  >,
-                );
-                rememberTokens(site.key, specs);
-              } catch {
-                rememberTokens(site.key, []);
+            // Off-screen work is explicitly budgeted. A large document cannot
+            // turn one cold-mount job into an unbounded Shiki burst.
+            const OFFSCREEN_BATCH_SIZE = 2;
+            const offscreenStartedAt = offscreenSites.length > 0 ? performance.now() : null;
+            for (let offset = 0; offset < offscreenSites.length; offset += OFFSCREEN_BATCH_SIZE) {
+              await new Promise<void>((resolve) => {
+                scheduleAfterPaint(resolve);
+              });
+              if (jobId !== jobCounter) {
+                metrics.cancelledJobs++;
+                return;
               }
+              metrics.offscreenBatches++;
+              for (const site of offscreenSites.slice(offset, offset + OFFSCREEN_BATCH_SIZE)) {
+                if (cachedTokens(site.key)) continue;
+                if (jobId !== jobCounter) {
+                  metrics.cancelledJobs++;
+                  return;
+                }
+                try {
+                  const lines = await hl.codeToTokensWithThemes(site.content, {
+                    lang: site.language || "text",
+                    themes: ["github-light", "github-dark"],
+                    defaultColor: false,
+                  });
+                  const specs = tokensFromLines(
+                    lines as unknown as Array<
+                      Array<{
+                        content: string;
+                        offset: number;
+                        variants: Record<string, { color?: string }>;
+                      }>
+                    >,
+                  );
+                  rememberTokens(site.key, specs);
+                } catch {
+                  rememberTokens(site.key, []);
+                }
+              }
+              if (jobId !== jobCounter) {
+                metrics.cancelledJobs++;
+                return;
+              }
+              const current = view.state;
+              const decorations = buildDecorations(current);
+              const tr = current.tr.setMeta(HIGHLIGHT_META, {
+                docSignature: docSignature(current),
+                decorations,
+              });
+              if (tr.docChanged === false) view.dispatch(tr);
             }
-            if (jobId !== jobCounter) return;
-            const current = view.state;
-            const decorations = buildDecorations(current);
-            const tr = current.tr.setMeta(HIGHLIGHT_META, {
-              docSignature: docSignature(current),
-              decorations,
-            });
-            if (tr.docChanged === false) view.dispatch(tr);
+            if (offscreenStartedAt !== null) {
+              metrics.offscreenTimeMs = performance.now() - offscreenStartedAt;
+            }
+            metrics.highlightLatencyMs = performance.now() - jobStartedAt;
+            metrics.completedJobs++;
           })();
         });
       };
+      // Cold mount is deferred until after useful PM paint and follows the same
+      // active/viewport/near-viewport priority as subsequent edits.
+      schedule();
       return {
         update: (view, prevState) => {
           if (view.state.doc === prevState.doc) return;
           schedule();
         },
         destroy: () => {
+          // In-flight highlighter promises may resolve after the EditorView is
+          // gone; invalidate their job before cancelling the next paint.
+          jobCounter++;
           cancelScheduled();
         },
       };

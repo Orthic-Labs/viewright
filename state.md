@@ -2773,6 +2773,20 @@ URL/path references, not embeds); Alt+F,A letter mnemonics for menu items.
 
 ## Current Repo State
 
+## Native acceptance rerun — 2026-08-23
+
+- Contract 14 Markdown CE-9 is **PASS** in macOS WKWebView for in-flow ordinary code, native tables,
+  protected Mermaid Cancel/Done, selection-preserving language changes, exact undo, & stable flow
+  geometry. Receipt: `.gstack/qa-reports/native-qa-2026-08-23/ce9-markdown-native.json`.
+- Contract 15 scenario C is **PASS**: explicit public-API default selection made canonical & Typora
+  Markdown UTIs resolve to `/Applications/ViewRight.app`; Finder double-click opened fresh `.md`,
+  fresh `.markdown`, & existing `.md` fixtures in ViewRight with no per-file overrides. Receipts:
+  `.gstack/qa-reports/native-qa-2026-08-23/contract15-scenario-c-native.json` plus current md/markdown
+  harness receipts. A is **UNKNOWN**; exact B/D/E install/update sequences are **NOT RUN**.
+- Debug, `dev-native`, & `qa-native` secure storage now uses `cc.viewright.dev.*`. An older ad-hoc QA
+  process requested production `cc.viewright.device`; no password was entered & no access was
+  granted. Production builds retain production service names.
+
 - Working tree was clean immediately after commit `79a75ac`.
 - The interrupted Antigravity find/replace work was stabilized, verified, staged, and committed.
 - `vendor/docx-editor/` is now intentionally tracked as the reproducible DOCX editor vendor copy.

@@ -425,6 +425,36 @@ export async function setMarkdownDefaultHandler(): Promise<SetMarkdownDefaultHan
   return invoke<SetMarkdownDefaultHandlerResult>("set_markdown_default_handler");
 }
 
+// ── Supported-format file associations ─────────────────────────────────────
+// The Settings panel uses this generic contract so macOS association choices
+// stay aligned with canonical document-format metadata, rather than Markdown
+// being treated as a special case.
+export interface FileAssociationFormatStatus {
+  formatId: string;
+  extensions: string[];
+  handlers: MarkdownUtiHandlerStatus[];
+  allSet: boolean;
+}
+
+export interface FileAssociationStatus {
+  formats: FileAssociationFormatStatus[];
+}
+
+export interface SetFileAssociationDefaultsResult {
+  formats: FileAssociationFormatStatus[];
+  allSet: boolean;
+}
+
+export async function fileAssociationStatus(): Promise<FileAssociationStatus> {
+  return invoke<FileAssociationStatus>("file_association_status");
+}
+
+export async function setFileAssociationDefaults(
+  formatIds: string[],
+): Promise<SetFileAssociationDefaultsResult> {
+  return invoke<SetFileAssociationDefaultsResult>("set_file_association_defaults", { formatIds });
+}
+
 export async function saveSession(tabs: Array<[string, boolean]>): Promise<void> {
   if (!inTauri()) return;
   await invoke("save_session", { tabs });

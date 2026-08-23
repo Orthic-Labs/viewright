@@ -359,6 +359,14 @@ export function isInteractiveEditVisual(
       (isObject(data.style) &&
         Object.values(data.style).every(
           (value) => value === undefined || typeof value === "string",
-        )))
+        ))) &&
+    (data.textSelection === undefined ||
+      (isObject(data.textSelection) &&
+        typeof data.textSelection.from === "number" &&
+        Number.isInteger(data.textSelection.from) &&
+        data.textSelection.from >= 0 &&
+        typeof data.textSelection.to === "number" &&
+        Number.isInteger(data.textSelection.to) &&
+        data.textSelection.to > data.textSelection.from))
   );
 }

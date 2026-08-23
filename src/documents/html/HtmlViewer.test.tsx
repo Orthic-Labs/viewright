@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HtmlViewer } from "./HtmlViewer";
 import { getHtmlResourceCounters, resetHtmlResourceCounters } from "./htmlResourceLifecycle";
+import { webKitSelectedWordTarget } from "./htmlViewerUtils";
 
 const bridge = vi.hoisted(() => ({
   grantRelativeFile: vi.fn(async () => "D:/site/other.html"),
@@ -15,6 +16,23 @@ vi.mock("../../state/tauriBridge", () => bridge);
 afterEach(() => cleanup());
 
 describe("HtmlViewer find bridge", () => {
+  it("maps only one-node native word selections to a Safe edit target", () => {
+    document.body.innerHTML = "<section><h1>Original text</h1><p>Other</p></section>";
+    const headingText = document.querySelector("h1")!.firstChild!;
+    const paragraphText = document.querySelector("p")!.firstChild!;
+    const selection = (text: string, focusNode: Node = headingText) =>
+      ({
+        isCollapsed: false,
+        anchorNode: headingText,
+        focusNode,
+        toString: () => text,
+      }) as unknown as Selection;
+
+    expect(webKitSelectedWordTarget(selection("Original"))).toBe(document.querySelector("h1"));
+    expect(webKitSelectedWordTarget(selection("Original text"))).toBeNull();
+    expect(webKitSelectedWordTarget(selection("Original", paragraphText))).toBeNull();
+  });
+
   it("releases iframe resources on cold unmount", () => {
     resetHtmlResourceCounters();
     const mounted = render(<HtmlViewer content="<p>cold mount</p>" />);
@@ -79,6 +97,16 @@ describe("HtmlViewer find bridge", () => {
     expect(document.documentElement.style.getPropertyValue("--active-html-text")).toBe("#ffffff");
   });
 
+  it("survives the bodyless about:blank document during an iframe generation swap", () => {
+    const { container } = render(<HtmlViewer content="<p>Safe handoff</p>" />);
+    const iframe = container.querySelector("iframe")!;
+    const bodyless = document.implementation.createHTMLDocument();
+    bodyless.documentElement.remove();
+    Object.defineProperty(iframe, "contentDocument", { value: bodyless });
+
+    expect(() => iframe.dispatchEvent(new Event("load"))).not.toThrow();
+  });
+
   it("updates theme styles without rebuilding safe-mode srcdoc", async () => {
     const { rerender } = render(<HtmlViewer content="<p>Alpha</p>" themeKey="a" />);
     const iframe = screen.getByTitle("HTML preview") as HTMLIFrameElement;
@@ -91,6 +119,18 @@ describe("HtmlViewer find bridge", () => {
       expect(iframe.contentDocument?.querySelector("style[data-vr-theme-style]")).toBeTruthy(),
     );
     expect(iframe.getAttribute("srcdoc")).toBe(srcDoc);
+  });
+
+  it("brokers external Safe-preview links without losing their original target", async () => {
+    render(<HtmlViewer content='<p><a href="https://example.com/docs">Docs</a></p>' />);
+    const iframe = screen.getByTitle("HTML preview") as HTMLIFrameElement;
+
+    await waitFor(() =>
+      expect(iframe.getAttribute("srcdoc") ?? "").toContain("open.viewright.invalid"),
+    );
+    const srcDoc = iframe.getAttribute("srcdoc") ?? "";
+    expect(srcDoc).toContain('data-viewright-href="https://example.com/docs"');
+    expect(srcDoc).toContain("target=https%3A%2F%2Fexample.com%2Fdocs");
   });
 
   it("opens ViewRight find from inside the first rendered iframe document without waiting for load", async () => {
@@ -249,9 +289,64 @@ describe("HtmlViewer find bridge", () => {
         ?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
     });
 
-    await waitFor(() => expect(bridge.openExternal).toHaveBeenCalledWith("https://example.com/docs"));
+    await waitFor(() =>
+      expect(bridge.openExternal).toHaveBeenCalledWith("https://example.com/docs"),
+    );
     window.removeEventListener("viewright:open-url-tab", on);
     expect(opened).toEqual([]);
+  });
+
+  it("routes a WebKit text-node link target through the OS browser", async () => {
+    bridge.openExternal.mockClear();
+    render(
+      <HtmlViewer
+        content="<p><a href='https://example.com/native'>Native target</a></p>"
+        docPath="D:/site/current.html"
+      />,
+    );
+    const iframe = screen.getByTitle("HTML preview") as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.contentDocument?.body).toBeTruthy());
+    const doc = iframe.contentDocument!;
+    doc.body.innerHTML = `<p><a href="https://example.com/native">Native target</a></p>`;
+    const text = doc.querySelector("a")?.firstChild;
+    expect(text).toBeTruthy();
+
+    act(() => {
+      text?.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, cancelable: true, composed: true }),
+      );
+    });
+
+    await waitFor(() =>
+      expect(bridge.openExternal).toHaveBeenCalledWith("https://example.com/native"),
+    );
+  });
+
+  it("rebinds link routing after same-document iframe load without duplicate handlers", async () => {
+    bridge.openExternal.mockClear();
+    render(
+      <HtmlViewer
+        content="<a href='https://example.com/rebound'>Rebound</a>"
+        docPath="D:/site/current.html"
+      />,
+    );
+    const iframe = screen.getByTitle("HTML preview") as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.contentDocument?.body).toBeTruthy());
+    const doc = iframe.contentDocument!;
+    doc.body.innerHTML = `<a href="https://example.com/rebound">Rebound</a>`;
+    iframe.dispatchEvent(new Event("load"));
+    iframe.dispatchEvent(new Event("load"));
+
+    act(() => {
+      doc.querySelector("a")?.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, cancelable: true, composed: true }),
+      );
+    });
+
+    await waitFor(() =>
+      expect(bridge.openExternal).toHaveBeenCalledWith("https://example.com/rebound"),
+    );
+    expect(bridge.openExternal).toHaveBeenCalledTimes(1);
   });
 
   it("reports clicked text for safe-mode source inspect", async () => {
@@ -308,7 +403,7 @@ describe("HtmlViewer find bridge", () => {
     );
   });
 
-  it("labels user double-clicks as open intents so observer geometry cannot reopen editors", async () => {
+  it("publishes user double-click edit requests without geometry intents", async () => {
     const onSafeBlockTarget = vi.fn();
     render(
       <HtmlViewer
@@ -324,10 +419,125 @@ describe("HtmlViewer find bridge", () => {
     const paragraph = iframe.contentDocument!.querySelector("p")!;
     act(() => paragraph.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })));
 
-    expect(onSafeBlockTarget).toHaveBeenCalledWith(
-      expect.objectContaining({ tagName: "p" }),
-      "open",
+    expect(onSafeBlockTarget).toHaveBeenCalledWith(expect.objectContaining({ tagName: "p" }));
+  });
+
+  it("publishes one edit request when native WebKit emits click detail two without dblclick", async () => {
+    const onSafeBlockTarget = vi.fn();
+    render(
+      <HtmlViewer
+        content="<h1 class='hero'>Editable heading</h1>"
+        docPath="D:\\site\\index.html"
+        onSafeBlockTarget={onSafeBlockTarget}
+      />,
     );
+
+    const iframe = screen.getByTitle("HTML preview") as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.contentDocument?.body).toBeTruthy());
+    const heading = iframe.contentDocument!.querySelector("h1.hero")!;
+    act(() => {
+      heading.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 }));
+    });
+
+    expect(onSafeBlockTarget).toHaveBeenCalledTimes(1);
+    expect(onSafeBlockTarget).toHaveBeenCalledWith(
+      expect.objectContaining({ tagName: "h1", text: "Editable heading", classNames: ["hero"] }),
+    );
+  });
+
+  it("opens the authored block when WebKit reports a text-node double-click target", async () => {
+    const onSafeBlockTarget = vi.fn();
+    render(
+      <HtmlViewer
+        content="<h1 class='hero'>Editable heading</h1>"
+        docPath="D:\\site\\index.html"
+        onSafeBlockTarget={onSafeBlockTarget}
+      />,
+    );
+
+    const iframe = screen.getByTitle("HTML preview") as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.contentDocument?.body).toBeTruthy());
+    const text = iframe.contentDocument!.querySelector("h1.hero")?.firstChild;
+    expect(text).toBeTruthy();
+    act(() => {
+      text?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    });
+
+    await waitFor(() =>
+      expect(onSafeBlockTarget).toHaveBeenCalledWith(
+        expect.objectContaining({ tagName: "h1", text: "Editable heading" }),
+      ),
+    );
+    expect(onSafeBlockTarget).toHaveBeenCalledTimes(1);
+  });
+
+  it("rebinds double-click after same-wrapper srcdoc document replacement", async () => {
+    const onSafeBlockTarget = vi.fn();
+    render(
+      <HtmlViewer
+        content="<p>First block</p>"
+        docPath="D:\\site\\index.html"
+        onSafeBlockTarget={onSafeBlockTarget}
+      />,
+    );
+
+    const iframe = screen.getByTitle("HTML preview") as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.contentDocument?.documentElement).toBeTruthy());
+    const doc = iframe.contentDocument!;
+    const originalRoot = doc.documentElement;
+    doc.open();
+    doc.write("<html><head></head><body><p>Replacement block</p></body></html>");
+    doc.close();
+    expect(doc.documentElement).not.toBe(originalRoot);
+    iframe.setAttribute("srcdoc", "<p>Replacement block</p>");
+    await waitFor(() => expect(doc.querySelector("p")?.textContent).toBe("Replacement block"));
+
+    act(() => {
+      doc.querySelector("p")?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    });
+
+    await waitFor(() =>
+      expect(onSafeBlockTarget).toHaveBeenCalledWith(
+        expect.objectContaining({ tagName: "p", text: "Replacement block" }),
+      ),
+    );
+  });
+
+  it("captures H1 double-clicks from the replacement document root", async () => {
+    const onSafeBlockTarget = vi.fn();
+    render(
+      <HtmlViewer
+        content="<h1 class='hero'>First heading</h1>"
+        docPath="D:\\site\\index.html"
+        onSafeBlockTarget={onSafeBlockTarget}
+      />,
+    );
+
+    const iframe = screen.getByTitle("HTML preview") as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.contentDocument?.documentElement).toBeTruthy());
+    const doc = iframe.contentDocument!;
+    doc.open();
+    doc.write("<html><head></head><body><h1 class='hero'>Replacement heading</h1></body></html>");
+    doc.close();
+    iframe.setAttribute("srcdoc", "<h1 class='hero'>Replacement heading</h1>");
+    await waitFor(() =>
+      expect(doc.querySelector("h1.hero")?.textContent).toBe("Replacement heading"),
+    );
+
+    act(() => {
+      doc.querySelector("h1.hero")?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    });
+
+    await waitFor(() =>
+      expect(onSafeBlockTarget).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tagName: "h1",
+          text: "Replacement heading",
+          classNames: ["hero"],
+        }),
+      ),
+    );
+    expect(onSafeBlockTarget).toHaveBeenCalledTimes(1);
   });
 
   it("inspects the text under the pointer even when other rendered text is selected", async () => {

@@ -22,6 +22,7 @@ import type { BlockKind } from "./blockEditing/types";
 import { BlockDraftProvider } from "../../app/BlockDraftContext";
 import type { BlockDraftRegistry } from "../../app/blockDrafts";
 import "./ProtectedBlock.css";
+import { parseMarkdownCodeBlock } from "./editors/codeBlockModel";
 
 export interface ProtectedRenderContext {
   documentPath?: string;
@@ -349,10 +350,15 @@ export class RenderedRawBlockView implements NodeView {
 }
 
 function protectedKindForSource(source: string): BlockKind | null {
-  if (/^```mermaid(?:\s|$)/i.test(source)) return "mermaid";
+  const codeModel = parseMarkdownCodeBlock(source, 0, source.length);
+  if (
+    codeModel?.language.toLowerCase() === "mermaid" ||
+    codeModel?.language.toLowerCase() === "mmd"
+  )
+    return "mermaid";
   // Ordinary code → native code_fence (contract 14 CE-3). Only unsupported
   // fences (malformed/unterminated/indented) reach the protected raw fallback.
-  if (/^```/.test(source)) return "code-raw-fallback";
+  if (codeModel?.style === "fenced" || codeModel?.style === "indented") return "code-raw-fallback";
   if (/^\$\$[\s\S]*\$\$\s*$/.test(source)) return "math";
   if (isProbablyMarkdownTable(source)) return "table";
   return null;

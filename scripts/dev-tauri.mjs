@@ -11,20 +11,18 @@
 // all depend on the chosen port. Writing a per-launch config keeps tauri.conf.json committed
 // and predictable while letting each dev run pick a free port.
 
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 
-// Failsafe: reap orphaned builds, yield to a live foreign build, prune build cache.
-import "./build-guard.mjs";
-
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const cacheDir = join(repoRoot, ".cache", "tauri-dev");
+const activeConfigPath = join(cacheDir, "tauri.dev.active.json");
 const startPort = 1422;
 const portRange = 100;
-const appArgs = process.argv.slice(2);
+const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 function findFreePort() {
   return new Promise((resolvePort, reject) => {
@@ -48,63 +46,111 @@ function findFreePort() {
   });
 }
 
-const port = await findFreePort();
-const devUrl = `http://127.0.0.1:${port}`;
-const beforeDevCommand = `node ./node_modules/vite/bin/vite.js --host 127.0.0.1 --port ${port} --strictPort`;
-const devCsp = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' viewright-stream: http://viewright-stream.localhost data: blob:",
-  "font-src 'self' data:",
-  "media-src 'self' data: blob:",
-  `connect-src 'self' ipc: http://ipc.localhost viewright-stream: http://viewright-stream.localhost http://127.0.0.1:${port} ws://127.0.0.1:${port}`,
-  "worker-src 'self' blob:",
-  "frame-src 'self' viewright-stream: http://viewright-stream.localhost blob: http://localhost:* https://localhost:* http://127.0.0.1:* https://127.0.0.1:* http://[::1]:* https://[::1]:*",
-].join("; ");
+export function createDevConfigOverride(port, root = repoRoot) {
+  const devUrl = `http://127.0.0.1:${port}`;
+  const beforeDevCommand = `node ./node_modules/vite/bin/vite.js --host 127.0.0.1 --port ${port} --strictPort`;
+  const devCsp = [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' viewright-stream: http://viewright-stream.localhost data: blob:",
+    "font-src 'self' data:",
+    "media-src 'self' data: blob:",
+    `connect-src 'self' ipc: http://ipc.localhost viewright-stream: http://viewright-stream.localhost http://127.0.0.1:${port} ws://127.0.0.1:${port}`,
+    "worker-src 'self' blob:",
+    "frame-src 'self' viewright-stream: http://viewright-stream.localhost blob: http://localhost:* https://localhost:* http://127.0.0.1:* https://127.0.0.1:* http://[::1]:* https://[::1]:*",
+  ].join("; ");
 
-const configOverride = {
-  productName: "ViewRight Dev",
-  identifier: "app.viewright.dev",
-  build: {
-    devUrl,
-    beforeDevCommand,
-  },
-  app: {
-    security: {
-      devCsp,
+  return {
+    productName: "ViewRight Dev",
+    identifier: "app.viewright.dev",
+    build: {
+      devUrl,
+      // Tauri runs this hook from its application directory (src-tauri). Keep Vite rooted at the
+      // repository so its node_modules and frontend-relative paths resolve exactly as `pnpm dev`.
+      beforeDevCommand: { script: beforeDevCommand, cwd: root, wait: false },
     },
-    windows: [
-      {
-        label: "main",
-        title: "ViewRight Dev",
+    app: {
+      security: {
+        devCsp,
       },
-    ],
-  },
-};
-
-mkdirSync(cacheDir, { recursive: true });
-const configPath = join(cacheDir, `tauri.dev.${port}.json`);
-writeFileSync(configPath, JSON.stringify(configOverride, null, 2), "utf8");
-
-console.log(`ViewRight dev URL: ${devUrl}`);
-console.log(`Tauri config override: ${configPath}`);
-
-const tauriCli = join(repoRoot, "node_modules", "@tauri-apps", "cli", "tauri.js");
-if (!existsSync(tauriCli)) {
-  console.error(`Tauri CLI not found at ${tauriCli}. Run \`pnpm install\` first.`);
-  process.exit(1);
+      windows: [
+        {
+          label: "main",
+          title: "ViewRight Dev",
+        },
+      ],
+    },
+  };
 }
 
-const tauriArgs = [tauriCli, "dev", "--config", configPath];
-if (appArgs.length > 0) {
-  tauriArgs.push("--", "--", ...appArgs);
+export function createTauriArgs(
+  tauriCli,
+  configPath,
+  appArgs = [],
+  platform = process.platform,
+  runnerPath = join(repoRoot, "scripts", "tauri-dev-runner.mjs"),
+) {
+  const tauriArgs = [tauriCli, "dev"];
+  if (platform === "darwin") tauriArgs.push("--runner", runnerPath);
+  tauriArgs.push("--config", configPath, "--features", "dev-native");
+  if (appArgs.length > 0) {
+    tauriArgs.push("--", "--", ...appArgs);
+  }
+  return tauriArgs;
 }
 
-const child = spawn(process.execPath, tauriArgs, {
-  stdio: "inherit",
-  env: { ...process.env, VIEWRIGHT_TAURI_DEV_PORT: String(port) },
-});
-child.on("exit", (code) => process.exit(code ?? 0));
-process.on("SIGINT", () => child.kill("SIGINT"));
-process.on("SIGTERM", () => child.kill("SIGTERM"));
+export function resolveAppArgs(appArgs, root = repoRoot) {
+  return appArgs.map((arg) => {
+    if (arg.startsWith("-") || !existsSync(resolve(root, arg))) return arg;
+    return resolve(root, arg);
+  });
+}
+
+export function writeFileIfChanged(path, contents) {
+  if (existsSync(path) && readFileSync(path, "utf8") === contents) return false;
+  writeFileSync(path, contents, "utf8");
+  return true;
+}
+
+async function main() {
+  // Failsafe: reap orphaned builds, yield to a live foreign build, prune build cache.
+  await import("./build-guard.mjs");
+
+  const port = await findFreePort();
+  const devUrl = `http://127.0.0.1:${port}`;
+  const configOverride = createDevConfigOverride(port);
+
+  mkdirSync(cacheDir, { recursive: true });
+  const configPath = join(cacheDir, `tauri.dev.${port}.json`);
+  const serializedConfig = JSON.stringify(configOverride, null, 2);
+  writeFileIfChanged(configPath, serializedConfig);
+  // RightKit brokers Cargo outside this process tree, so Cargo cannot inherit Tauri CLI's
+  // TAURI_CONFIG environment variable. Keep a stable, watched copy for build.rs to merge.
+  writeFileIfChanged(activeConfigPath, serializedConfig);
+
+  console.log(`ViewRight dev URL: ${devUrl}`);
+  console.log(`Tauri config override: ${configPath}`);
+
+  const tauriCli = join(repoRoot, "node_modules", "@tauri-apps", "cli", "tauri.js");
+  if (!existsSync(tauriCli)) {
+    console.error(`Tauri CLI not found at ${tauriCli}. Run \`pnpm install\` first.`);
+    process.exit(1);
+  }
+
+  const appArgs = resolveAppArgs(process.argv.slice(2));
+  const tauriArgs = createTauriArgs(tauriCli, configPath, appArgs);
+
+  const child = spawn(process.execPath, tauriArgs, {
+    // Cargo must discover src-tauri/Cargo.toml without a root-level locate-project failure. The
+    // Vite hook above has its own repository cwd, so frontend paths stay rooted correctly.
+    cwd: join(repoRoot, "src-tauri"),
+    stdio: "inherit",
+    env: { ...process.env, VIEWRIGHT_TAURI_DEV_PORT: String(port) },
+  });
+  child.on("exit", (code) => process.exit(code ?? 0));
+  process.on("SIGINT", () => child.kill("SIGINT"));
+  process.on("SIGTERM", () => child.kill("SIGTERM"));
+}
+
+if (isMain) await main();

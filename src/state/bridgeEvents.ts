@@ -2,7 +2,7 @@ function inTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
-type Unlisten = () => void;
+export type Unlisten = () => void | Promise<void>;
 
 export async function onAppEvent(
   event: "open-file" | "file-changed" | "drop-debug" | "viewright:open-url" | "prepare-setup",

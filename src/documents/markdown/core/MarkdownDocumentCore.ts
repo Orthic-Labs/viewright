@@ -71,6 +71,13 @@ export class MarkdownDocumentCore {
   private buffer: MarkdownTextBuffer;
   private sourceMap: MarkdownSourceMap;
   private history: MarkdownHistory;
+  /** Source-map snapshots let history transitions restore prior topology without reparsing. */
+  private readonly historySourceMaps = new WeakMap<
+    MarkdownAppliedCommand,
+    { readonly before: MarkdownSourceMap; readonly after: MarkdownSourceMap }
+  >();
+  /** Small source-keyed cache avoids rebuilding identical maps during local probe undo/replay. */
+  private readonly sourceMapCache = new Map<string, MarkdownSourceMap>();
   private readonly subscriptions: Subscription[] = [];
   private selectionState: SelectionState | null = null;
   private diagnostics: readonly MarkdownDiagnostic[] = [];
@@ -256,13 +263,18 @@ export class MarkdownDocumentCore {
     const changeMap = new MarkdownChangeMap(applyResult.changeMap.codeMirror);
 
     const oldMap = this.sourceMap;
-    const newMap = reconcileMarkdownSourceMap({
-      oldMap,
-      newLogicalSource: newLogical,
-      newRevision: this.revisionNumber + 1,
-      changeMap,
-      ids: this.nodeIds,
-    });
+    const cachedMap = this.sourceMapCache.get(newLogical);
+    const newMap = cachedMap
+      ? { ...cachedMap, revision: this.revisionNumber + 1, logicalSource: newLogical }
+      : reconcileMarkdownSourceMap({
+          oldMap,
+          newLogicalSource: newLogical,
+          newRevision: this.revisionNumber + 1,
+          changeMap,
+          ids: this.nodeIds,
+        });
+    this.rememberSourceMap(oldMap.logicalSource, oldMap);
+    this.rememberSourceMap(newLogical, newMap);
     const preservedNodeIds = computePreservedNodeIds(oldMap, newMap);
     const oldLength = this.buffer.logicalSource.length;
     const inverseEdits = applyResult.inverse.map((edit) => ({
@@ -281,6 +293,7 @@ export class MarkdownDocumentCore {
       timestampMs,
       changedCodeUnits: computeChangedCodeUnits(applyResult.forward, applyResult.inverse),
     };
+    this.historySourceMaps.set(recorded, { before: oldMap, after: newMap });
     const selectionHint = this.consumeSelectionHint();
     const shouldRecord = this.recordAllCommands || command.origin !== "external";
     if (shouldRecord) {
@@ -418,6 +431,7 @@ export class MarkdownDocumentCore {
     this.sourceMap = newMap;
     this.revisionNumber = newMap.revision;
     this.history.clear();
+    this.sourceMapCache.clear();
     const summary = this.buildExternalSummary(oldLogical, newLogical, oldMap, newMap, false);
     this.notifySubscribers(summary, newMap);
     return summary;
@@ -432,13 +446,22 @@ export class MarkdownDocumentCore {
     const oldLogical = this.buffer.logicalSource;
     const nextLogical = nextBuffer.logicalSource;
     const oldMap = this.sourceMap;
-    const newMap = reconcileMarkdownSourceMap({
-      oldMap,
-      newLogicalSource: nextLogical,
-      newRevision: this.revisionNumber + 1,
-      changeMap,
-      ids: this.nodeIds,
-    });
+    const cachedMap =
+      origin === "undo"
+        ? this.historySourceMaps.get(group.commands[0] as MarkdownAppliedCommand)?.before
+        : this.historySourceMaps.get(
+            group.commands[group.commands.length - 1] as MarkdownAppliedCommand,
+          )?.after;
+    const newMap = cachedMap
+      ? { ...cachedMap, revision: this.revisionNumber + 1, logicalSource: nextLogical }
+      : reconcileMarkdownSourceMap({
+          oldMap,
+          newLogicalSource: nextLogical,
+          newRevision: this.revisionNumber + 1,
+          changeMap,
+          ids: this.nodeIds,
+        });
+    this.rememberSourceMap(nextLogical, newMap);
     incSourceWrites(1);
     this.buffer = nextBuffer;
     this.sourceMap = newMap;
@@ -525,6 +548,16 @@ export class MarkdownDocumentCore {
       this.publishRawSource(this.buffer.toRaw());
     } catch (error) {
       console.warn("MarkdownDocumentCore: publisher threw", error);
+    }
+  }
+
+  private rememberSourceMap(source: string, map: MarkdownSourceMap): void {
+    this.sourceMapCache.delete(source);
+    this.sourceMapCache.set(source, map);
+    while (this.sourceMapCache.size > 4) {
+      const oldest = this.sourceMapCache.keys().next().value;
+      if (oldest === undefined) break;
+      this.sourceMapCache.delete(oldest);
     }
   }
 

@@ -7,6 +7,12 @@ import type {
   HtmlRevision,
 } from "./htmlMutationEngine";
 import type { HtmlSafeBlockMatch } from "./sourceMap";
+import {
+  htmlTextStyleCss,
+  parseHtmlTextStyle,
+  type HtmlTextStyleAttrs,
+  type HtmlTextStyleProperty,
+} from "./htmlTextStyle";
 
 /**
  * Operation-aware source-surgery planners (HTML-EDITING-ARCHITECTURE-FINAL.md §14).
@@ -52,6 +58,7 @@ export type RichBlockOp =
   | { kind: "deleteNode" }
   | { kind: "setLink"; href: string }
   | { kind: "removeLink" }
+  | { kind: "imageInsert"; src: string; position: "start" | "end" }
   | { kind: "imageReplace"; src: string }
   | { kind: "setAttribute"; name: string; value: string }
   | { kind: "removeAttribute"; name: string };
@@ -741,6 +748,7 @@ interface InlineSegment {
   /** Content-only range for an authored non-void element. */
   innerRange: HtmlSourceRange | null;
   children: InlineSegment[];
+  element: HtmlElementLocation | null;
 }
 
 function plainTextOf(node: any): string {
@@ -757,13 +765,13 @@ function plainTextOf(node: any): string {
  * null when any top-level node lacks concrete source-code location (parser-implied
  * content) — narrow mapping is not safe there, so the caller must fall back.
  */
-function segmentsOf(nodes: readonly any[]): InlineSegment[] | null {
+function segmentsOf(nodes: readonly any[], html: string): InlineSegment[] | null {
   const segments: InlineSegment[] = [];
   for (const node of nodes) {
     const loc = node.sourceCodeLocation;
     if (!loc || typeof loc.startOffset !== "number" || typeof loc.endOffset !== "number")
       return null;
-    const children = segmentsOf(node.childNodes ?? []);
+    const children = segmentsOf(node.childNodes ?? [], html);
     if (!children) return null;
     segments.push({
       range: { start: loc.startOffset, end: loc.endOffset },
@@ -774,6 +782,7 @@ function segmentsOf(nodes: readonly any[]): InlineSegment[] | null {
           ? { start: loc.startTag.endOffset, end: loc.endTag.startOffset }
           : null,
       children,
+      element: node.tagName ? locationFromNode(html, node) : null,
     });
   }
   return segments;
@@ -786,7 +795,122 @@ function topLevelSegments(html: string): InlineSegment[] | null {
   } catch {
     return null;
   }
-  return segmentsOf(tree.childNodes ?? []);
+  return segmentsOf(tree.childNodes ?? [], html);
+}
+
+const STYLE_PROPERTIES: Array<[HtmlTextStyleProperty, string]> = [
+  ["fontFamily", "font-family"],
+  ["fontSize", "font-size"],
+  ["color", "color"],
+  ["backgroundColor", "background-color"],
+];
+
+function styleDeclarationRanges(style: string) {
+  const result = new Map<
+    string,
+    { whole: HtmlSourceRange; value: HtmlSourceRange; valueText: string }
+  >();
+  let start = 0;
+  while (start < style.length) {
+    const semicolon = style.indexOf(";", start);
+    const end = semicolon < 0 ? style.length : semicolon + 1;
+    const segmentEnd = semicolon < 0 ? style.length : semicolon;
+    const colon = style.indexOf(":", start);
+    if (colon >= start && colon < segmentEnd) {
+      const name = style.slice(start, colon).trim().toLowerCase();
+      let valueStart = colon + 1;
+      let valueEnd = segmentEnd;
+      while (valueStart < valueEnd && /\s/.test(style[valueStart] ?? "")) valueStart++;
+      while (valueEnd > valueStart && /\s/.test(style[valueEnd - 1] ?? "")) valueEnd--;
+      if (name)
+        result.set(name, {
+          whole: { start, end },
+          value: { start: valueStart, end: valueEnd },
+          valueText: style.slice(valueStart, valueEnd),
+        });
+    }
+    if (end <= start) break;
+    start = end;
+  }
+  return result;
+}
+
+function patchTextStyle(
+  source: string,
+  before: InlineSegment,
+  after: InlineSegment,
+  sourceOffset: number,
+  afterHtml: string,
+): HtmlSourcePatch[] {
+  const beforeElement = before.element;
+  const afterElement = after.element;
+  if (!beforeElement || !afterElement) return [];
+  const beforeStyleRange = beforeElement.attrValues.style;
+  const afterStyleRange = afterElement.attrValues.style;
+  // Attr-bearing spans stay as source-preserved wrappers in PM; generated text-style marks live
+  // beneath them. Missing style on that lossy wrapper is not a user request to clear authored CSS.
+  if (
+    beforeStyleRange &&
+    !afterStyleRange &&
+    beforeElement.attrs.some((attribute) => attribute.name !== "style")
+  )
+    return [];
+  const beforeStyle = beforeStyleRange
+    ? source.slice(sourceOffset + beforeStyleRange.start, sourceOffset + beforeStyleRange.end)
+    : "";
+  const afterStyle = afterStyleRange
+    ? afterHtml.slice(afterStyleRange.start, afterStyleRange.end)
+    : "";
+  const beforeAttrs = parseHtmlTextStyle(beforeStyle);
+  const afterAttrs = parseHtmlTextStyle(afterStyle);
+  if (STYLE_PROPERTIES.every(([property]) => beforeAttrs[property] === afterAttrs[property]))
+    return [];
+  const afterCss = htmlTextStyleCss(afterAttrs);
+  if (!beforeStyleRange) {
+    if (!afterCss) return [];
+    let insertion = sourceOffset + beforeElement.startTag.end - 1;
+    if (source[insertion - 1] === "/") insertion--;
+    return [patch({ start: insertion, end: insertion }, "", ` style="${afterCss}"`)];
+  }
+  const declarations = styleDeclarationRanges(beforeStyle);
+  const supportedNames = new Set(STYLE_PROPERTIES.map(([, css]) => css));
+  const unsupported = [...declarations.entries()].some(([name]) => !supportedNames.has(name));
+  if (!afterCss && !unsupported) {
+    const whole = beforeElement.attrs.find((attribute) => attribute.name === "style")?.range;
+    if (whole) {
+      const range = {
+        start: sourceOffset + whole.start,
+        end: sourceOffset + whole.end,
+      };
+      return [patch(range, source.slice(range.start, range.end), "")];
+    }
+  }
+  const patches: HtmlSourcePatch[] = [];
+  const additions: Partial<HtmlTextStyleAttrs> = {};
+  for (const [property, cssName] of STYLE_PROPERTIES) {
+    const declaration = declarations.get(cssName);
+    const nextValue = afterAttrs[property];
+    if (declaration && nextValue === null) {
+      const range = {
+        start: sourceOffset + beforeStyleRange.start + declaration.whole.start,
+        end: sourceOffset + beforeStyleRange.start + declaration.whole.end,
+      };
+      patches.push(patch(range, source.slice(range.start, range.end), ""));
+    } else if (declaration && nextValue !== null && declaration.valueText !== nextValue) {
+      const range = {
+        start: sourceOffset + beforeStyleRange.start + declaration.value.start,
+        end: sourceOffset + beforeStyleRange.start + declaration.value.end,
+      };
+      patches.push(patch(range, source.slice(range.start, range.end), nextValue));
+    } else if (!declaration && nextValue !== null) additions[property] = nextValue;
+  }
+  const additionCss = htmlTextStyleCss(additions);
+  if (additionCss) {
+    const insertion = sourceOffset + beforeStyleRange.end;
+    const prefix = beforeStyle.trim() && !beforeStyle.trimEnd().endsWith(";") ? ";" : "";
+    patches.push(patch({ start: insertion, end: insertion }, "", `${prefix}${additionCss}`));
+  }
+  return patches;
 }
 
 function sliceSegments(html: string, segments: readonly InlineSegment[]): string {
@@ -927,7 +1051,8 @@ function patchSegment(
   if (before.tagName && after.tagName && before.innerRange && after.innerRange) {
     // Reconcile content even if decoded text is equal: serialisers can add/remove marks without
     // changing characters. Source tags stay completely untouched.
-    return patchSegments(
+    const stylePatches = patchTextStyle(source, before, after, sourceOffset, afterHtml);
+    const innerPatches = patchSegments(
       source,
       before.children,
       after.children,
@@ -935,6 +1060,7 @@ function patchSegment(
       sourceOffset,
       afterHtml,
     );
+    return innerPatches ? [...stylePatches, ...innerPatches] : null;
   }
   if (before.text === after.text) return [];
   const range = { start: sourceOffset + before.range.start, end: sourceOffset + before.range.end };
