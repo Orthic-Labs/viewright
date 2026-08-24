@@ -1,11 +1,11 @@
 # ViewRight Third-Party Notices
 
 **Notice version 1.0 · Effective July 16, 2026**
-**Product:** ViewRight 0.1.97 for Windows and macOS
+**Product:** ViewRight 0.1.98 for Windows and macOS
 **Publisher:** Damned Ventures LLC
 
-Build provenance: ViewRight 0.1.97; supported targets `x86_64-pc-windows-msvc`, `aarch64-apple-darwin`, and `x86_64-apple-darwin`.
-inputs: `pnpm-lock.yaml` sha256=`8c49a1c89d12d72072ee555d5e981af79bebc438df816043a30f822e46cbcae4`; `src-tauri/Cargo.lock` sha256=`6758dd4c03b764af959763ee4e4a8dd5e542f925374b2c2e3ea46d318a4b4359`.
+Build provenance: ViewRight 0.1.98; supported targets `x86_64-pc-windows-msvc`, `aarch64-apple-darwin`, and `x86_64-apple-darwin`.
+inputs: `pnpm-lock.yaml` sha256=`9e1f34589f5e7cde17735248b0d001414d3dfda308ec0bafcec81ee9475ecc1d`; `src-tauri/Cargo.lock` sha256=`15e70b6746a4cb2952ddc16b9d8629d2e5b6018cbedf4a544ae5cf2b819b630a`.
 generated-by=`@rightkit/legal` notice contract 1 plus `cargo-about 0.9.1` and `pnpm licenses list --prod`.
 
 ViewRight includes or vendors third-party software, fonts, and packages. Those components are licensed under their own terms, not the Right Suite Desktop License. Nothing in the ViewRight EULA restricts rights granted by an applicable third-party license.
