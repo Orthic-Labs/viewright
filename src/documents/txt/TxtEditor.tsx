@@ -161,8 +161,14 @@ export function TextEditor({
   useEffect(() => {
     onSourceScrollLineRef.current = onSourceScrollLine;
   }, [onSourceScrollLine]);
-  const { dispatchSearchHighlights, replaceAndFind, runFind, searchRef, stepSearch } =
-    useSourceSearch({ viewRef, readOnlyRef });
+  const {
+    dispatchSearchHighlights,
+    refreshSearch,
+    replaceAndFind,
+    runFind,
+    searchRef,
+    stepSearch,
+  } = useSourceSearch({ viewRef, readOnlyRef });
 
   const {
     formatFromEditor,
@@ -214,6 +220,7 @@ export function TextEditor({
     registerSearchProvider,
     registerSearchProviderRef,
     registeredProviderRef,
+    refreshSearch,
     replaceAndFind,
     runFind,
     saveFromEditor,

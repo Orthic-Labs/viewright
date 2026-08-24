@@ -1,5 +1,5 @@
 // Tests for documents.rs (UTF-8 / legacy-encoding round-trip + format detection + atomic save).
-use super::{decode_text, encode_text};
+use super::{decode_text, encode_text, looks_like_binary_text};
 use base64::Engine;
 use std::path::PathBuf;
 
@@ -67,6 +67,97 @@ fn utf8_label_writes_bytes_directly() {
 #[test]
 fn unknown_encoding_is_rejected() {
     assert!(encode_text("x", "not-a-real-encoding").is_err());
+}
+
+#[test]
+fn nul_filled_payload_is_rejected_as_binary_text() {
+    let payload = vec![0; 8 * 1024 * 1024];
+    assert!(looks_like_binary_text(&payload));
+    let path = fixture("nul-filled.txt");
+    std::fs::write(&path, payload).unwrap();
+    let error = match super::read(path.to_str().unwrap()) {
+        Err(error) => error,
+        Ok(_) => panic!("NUL-filled text payload opened as editable text"),
+    };
+    assert_eq!(error, "file contains binary data rather than editable text");
+}
+
+#[test]
+fn utf16_text_is_not_rejected_as_binary() {
+    let utf16le = "ViewRight plain text"
+        .encode_utf16()
+        .flat_map(u16::to_le_bytes)
+        .collect::<Vec<_>>();
+    assert!(!looks_like_binary_text(&utf16le));
+    assert!(!looks_like_binary_text(&[0xff, 0xfe, b'V', 0, b'R', 0]));
+    let (content, encoding, lossy) = decode_text(&utf16le);
+    assert_eq!(content, "ViewRight plain text");
+    assert_eq!(encoding, "UTF-16LE");
+    assert!(!lossy);
+    let (roundtrip, written) = encode_text(&content, &encoding).unwrap();
+    assert_eq!(roundtrip, utf16le);
+    assert_eq!(written, "UTF-16LE");
+
+    let utf16be_bom = [0xfe, 0xff]
+        .into_iter()
+        .chain(
+            "ViewRight plain text"
+                .encode_utf16()
+                .flat_map(u16::to_be_bytes),
+        )
+        .collect::<Vec<_>>();
+    let (content, encoding, lossy) = decode_text(&utf16be_bom);
+    assert_eq!(content, "ViewRight plain text");
+    assert_eq!(encoding, "UTF-16BE BOM");
+    assert!(!lossy);
+    let (roundtrip, written) = encode_text(&content, &encoding).unwrap();
+    assert_eq!(roundtrip, utf16be_bom);
+    assert_eq!(written, "UTF-16BE BOM");
+
+    for (bytes, expected_content, expected_encoding) in [
+        (vec![b'X', 0], "X", "UTF-16LE"),
+        (vec![0, b'X'], "X", "UTF-16BE"),
+        (vec![b'O', 0, b'K', 0], "OK", "UTF-16LE"),
+        (vec![0, b'O', 0, b'K'], "OK", "UTF-16BE"),
+    ] {
+        assert!(!looks_like_binary_text(&bytes));
+        let (content, encoding, lossy) = decode_text(&bytes);
+        assert_eq!(content, expected_content);
+        assert_eq!(encoding, expected_encoding);
+        assert!(!lossy);
+        assert_eq!(encode_text(&content, &encoding).unwrap().0, bytes);
+    }
+
+    for (bytes, expected_encoding) in [
+        (
+            "A東京BéC"
+                .encode_utf16()
+                .flat_map(u16::to_le_bytes)
+                .collect::<Vec<_>>(),
+            "UTF-16LE",
+        ),
+        (
+            "A東京BéC"
+                .encode_utf16()
+                .flat_map(u16::to_be_bytes)
+                .collect::<Vec<_>>(),
+            "UTF-16BE",
+        ),
+    ] {
+        assert!(!looks_like_binary_text(&bytes));
+        let (content, encoding, lossy) = decode_text(&bytes);
+        assert_eq!(content, "A東京BéC");
+        assert_eq!(encoding, expected_encoding);
+        assert!(!lossy);
+        assert_eq!(encode_text(&content, &encoding).unwrap().0, bytes);
+    }
+
+    assert!(looks_like_binary_text(&[0, 0]));
+}
+
+#[test]
+fn ordinary_text_controls_remain_openable() {
+    assert!(!looks_like_binary_text(b"line one\nline two\tvalue\r\n"));
 }
 
 #[test]

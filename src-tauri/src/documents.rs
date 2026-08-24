@@ -9,6 +9,7 @@ const MAX_TEXT_BYTES: u64 = 20 * 1024 * 1024;
 const MAX_BINARY_BYTES: u64 = 150 * 1024 * 1024;
 const MAX_IMAGE_BYTES: u64 = 50 * 1024 * 1024;
 const MAX_BINARY_BASE64_CHARS: usize = (MAX_BINARY_BYTES as usize).div_ceil(3) * 4;
+const TEXT_BINARY_SNIFF_BYTES: usize = 64 * 1024;
 
 #[derive(Clone, Copy)]
 struct DocumentFormatEntry {
@@ -167,6 +168,32 @@ pub fn is_openable_format(path: &str) -> bool {
 /// being mangled into U+FFFD replacement characters by a lossy UTF-8 decode. `lossy` is true only
 /// if even the detected encoding hit undecodable bytes.
 fn decode_text(bytes: &[u8]) -> (String, String, bool) {
+    if let Some((little_endian, bom_len)) = utf16_byte_order(bytes) {
+        let body = &bytes[bom_len..];
+        let (pairs, remainder) = body.as_chunks::<2>();
+        let units = pairs
+            .iter()
+            .map(|pair| {
+                if little_endian {
+                    u16::from_le_bytes([pair[0], pair[1]])
+                } else {
+                    u16::from_be_bytes([pair[0], pair[1]])
+                }
+            })
+            .collect::<Vec<_>>();
+        let had_errors = !remainder.is_empty() || String::from_utf16(&units).is_err();
+        return (
+            String::from_utf16_lossy(&units),
+            match (little_endian, bom_len > 0) {
+                (true, true) => "UTF-16LE BOM",
+                (true, false) => "UTF-16LE",
+                (false, true) => "UTF-16BE BOM",
+                (false, false) => "UTF-16BE",
+            }
+            .to_string(),
+            had_errors,
+        );
+    }
     if let Ok(s) = std::str::from_utf8(bytes) {
         return (s.to_string(), "UTF-8".to_string(), false);
     }
@@ -175,6 +202,81 @@ fn decode_text(bytes: &[u8]) -> (String, String, bool) {
     let encoding = detector.guess(None, chardetng::Utf8Detection::Allow);
     let (content, used, had_errors) = encoding.decode(bytes);
     (content.into_owned(), used.name().to_string(), had_errors)
+}
+
+fn utf16_byte_order(bytes: &[u8]) -> Option<(bool, usize)> {
+    if bytes.starts_with(&[0xff, 0xfe]) {
+        return Some((true, 2));
+    }
+    if bytes.starts_with(&[0xfe, 0xff]) {
+        return Some((false, 2));
+    }
+    let sample = &bytes[..bytes.len().min(TEXT_BINARY_SNIFF_BYTES)];
+    let pairs = sample.len() / 2;
+    if pairs == 0 {
+        return None;
+    }
+    let even_nuls = sample.iter().step_by(2).filter(|&&byte| byte == 0).count();
+    let odd_nuls = sample
+        .iter()
+        .skip(1)
+        .step_by(2)
+        .filter(|&&byte| byte == 0)
+        .count();
+    if odd_nuls > even_nuls.saturating_mul(3) && utf16_sample_is_text(sample, true) {
+        return Some((true, 0));
+    }
+    if even_nuls > odd_nuls.saturating_mul(3) && utf16_sample_is_text(sample, false) {
+        return Some((false, 0));
+    }
+    None
+}
+
+fn utf16_sample_is_text(sample: &[u8], little_endian: bool) -> bool {
+    let (pairs, _) = sample.as_chunks::<2>();
+    let units = pairs
+        .iter()
+        .map(|pair| {
+            if little_endian {
+                u16::from_le_bytes([pair[0], pair[1]])
+            } else {
+                u16::from_be_bytes([pair[0], pair[1]])
+            }
+        })
+        .collect::<Vec<_>>();
+    let Ok(text) = String::from_utf16(&units) else {
+        return false;
+    };
+    let total = text.chars().count();
+    if total == 0 || text.chars().any(|character| character == '\0') {
+        return false;
+    }
+    let disallowed_controls = text
+        .chars()
+        .filter(|character| {
+            character.is_control() && !matches!(*character, '\t' | '\n' | '\r' | '\u{000c}')
+        })
+        .count();
+    disallowed_controls * 4 <= total
+}
+
+/// Reject binary payloads that merely carry a text-like extension before allocating a giant editor
+/// document. Preserve UTF-16 text (with or without a BOM); its alternating NUL bytes are encoding,
+/// not binary content.
+fn looks_like_binary_text(bytes: &[u8]) -> bool {
+    let sample = &bytes[..bytes.len().min(TEXT_BINARY_SNIFF_BYTES)];
+    if sample.is_empty() || utf16_byte_order(sample).is_some() {
+        return false;
+    }
+    let nul_count = sample.iter().filter(|&&byte| byte == 0).count();
+    if nul_count * 100 >= sample.len() {
+        return true;
+    }
+    let controls = sample
+        .iter()
+        .filter(|&&byte| byte < 0x20 && !matches!(byte, b'\t' | b'\n' | b'\r' | 0x0c))
+        .count();
+    controls * 3 > sample.len()
 }
 
 /// Encode text to bytes for a target encoding label, returning (bytes, encoding_written). UTF-8 (and
@@ -186,6 +288,33 @@ fn encode_text(content: &str, encoding_label: &str) -> Result<(Vec<u8>, String),
     let label = encoding_label.trim();
     if label.is_empty() || label.eq_ignore_ascii_case("UTF-8") {
         return Ok((content.as_bytes().to_vec(), "UTF-8".to_string()));
+    }
+    let utf16 = [
+        ("UTF-16LE", true, false),
+        ("UTF-16LE BOM", true, true),
+        ("UTF-16BE", false, false),
+        ("UTF-16BE BOM", false, true),
+    ]
+    .into_iter()
+    .find(|(name, _, _)| label.eq_ignore_ascii_case(name));
+    if let Some((name, little_endian, write_bom)) = utf16 {
+        let mut bytes = Vec::with_capacity(content.len() * 2 + usize::from(write_bom) * 2);
+        if write_bom {
+            bytes.extend_from_slice(if little_endian {
+                &[0xff, 0xfe]
+            } else {
+                &[0xfe, 0xff]
+            });
+        }
+        for unit in content.encode_utf16() {
+            let encoded = if little_endian {
+                unit.to_le_bytes()
+            } else {
+                unit.to_be_bytes()
+            };
+            bytes.extend_from_slice(&encoded);
+        }
+        return Ok((bytes, name.to_string()));
     }
     let Some(encoding) = encoding_rs::Encoding::for_label(label.as_bytes()) else {
         return Err(format!("unknown text encoding: {label}"));
@@ -338,6 +467,9 @@ pub fn read(path: &str) -> Result<RawDocument, String> {
         // encoding is preserved on save (see `write`), so a Windows-1252 file round-trips instead
         // of being silently rewritten as UTF-8.
         let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+        if looks_like_binary_text(&bytes) {
+            return Err("file contains binary data rather than editable text".into());
+        }
         let (content, encoding, lossy) = decode_text(&bytes);
         Ok(RawDocument {
             path: path.to_string(),

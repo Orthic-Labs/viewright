@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
+import { StrictMode } from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { undo } from "prosemirror-history";
@@ -73,6 +74,24 @@ function tableTextStart(view: EditorView) {
 }
 
 describe("MarkdownEditor Phase 1B proof", () => {
+  it("tears down nested React node-view roots without synchronous parent-render unmounts", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    render(
+      <StrictMode>
+        <MarkdownEditor
+          text={"```ts\nconst strictMode = true;\n```\n"}
+          onChange={vi.fn()}
+        />
+      </StrictMode>,
+    );
+    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    await Promise.resolve();
+    expect(consoleError.mock.calls.flat().join(" ")).not.toContain(
+      "Attempted to synchronously unmount a root",
+    );
+    consoleError.mockRestore();
+  });
+
   it("releases a cold-tab EditorView & restores its Markdown selection state on remount", async () => {
     resetMarkdownResourceLifecycleForTests();
     const source = "# Title\n\nBody\n";

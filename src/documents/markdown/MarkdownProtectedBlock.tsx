@@ -293,7 +293,8 @@ export class RenderedRawBlockView implements NodeView {
   }
 
   destroy() {
-    this.root.unmount();
+    const root = this.root;
+    queueMicrotask(() => root.unmount());
   }
 
   private render(node: ProseMirrorNode) {

@@ -170,7 +170,10 @@ export function getPdfBenchLoadMode(): PdfBenchLoadMode {
   // initial whole-file read on large PDFs. Windows/WebView2 keeps the prior full-buffer default
   // until a recorded Windows corpus confirms custom range there. Benchmark mode may still
   // override this per localStorage for either platform.
-  if (!benchEnabled()) return isWindowsPdfRuntime() ? "buffer" : "custom-range";
+  // Browser QA and web previews can use data/blob/http URLs that do not promise byte-range
+  // semantics. Custom range is a native macOS transport choice, so keep non-Tauri runtimes on
+  // the portable full-buffer path unless benchmark mode explicitly overrides it.
+  if (!benchEnabled()) return !isTauri() || isWindowsPdfRuntime() ? "buffer" : "custom-range";
   try {
     return normalizeMode(localStorage.getItem(MODE_KEY));
   } catch {

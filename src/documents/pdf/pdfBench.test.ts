@@ -92,6 +92,14 @@ describe("PDF benchmark lifecycle", () => {
     expect(bench.getPdfBenchLoadMode()).toBe("custom-range");
   });
 
+  it("uses the portable buffer path outside Tauri", async () => {
+    setNavigatorPlatform("MacIntel");
+    delete (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
+    const bench = await loadBench();
+
+    expect(bench.getPdfBenchLoadMode()).toBe("buffer");
+  });
+
   it("keeps prior full-buffer default on Windows until WebView2 corpus exists", async () => {
     setNavigatorPlatform("Win32");
     const bench = await loadBench();

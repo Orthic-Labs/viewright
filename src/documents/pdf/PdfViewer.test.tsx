@@ -57,11 +57,13 @@ describe("PdfViewer", () => {
 
   afterEach(() => {
     cleanup();
+    delete (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
     vi.clearAllMocks();
     vi.unstubAllGlobals();
   });
 
   it("loads brokered PDF ranges and provides bundled decoders for scanned-image pages", async () => {
+    Object.defineProperty(window, "__TAURI_INTERNALS__", { configurable: true, value: {} });
     const canonicalPath = String.raw`D:\docs\report.pdf`;
     const task = {
       promise: Promise.resolve(makePdfDoc()),

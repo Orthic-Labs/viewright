@@ -240,6 +240,8 @@ export interface SearchProvider {
   prev(): SearchResult | Promise<SearchResult>;
   replace?(replacement: string): SearchResult | Promise<SearchResult>;
   replaceAll?(replacement: string): SearchResult | Promise<SearchResult>;
+  /** Push provider-owned result changes caused outside FindBar controls, such as document undo. */
+  subscribe?(listener: (query: string, result: SearchResult) => void): () => void;
   seek?(matchIndex: number): void;
   close(): void;
 }

@@ -58,6 +58,7 @@ interface UseCodeMirrorSourceEditorArgs {
   registerSearchProvider: (provider: SearchProvider | null) => void;
   registerSearchProviderRef: MutableRefObject<(provider: SearchProvider | null) => void>;
   registeredProviderRef: MutableRefObject<SearchProvider | null>;
+  refreshSearch: () => { count: number; activeIndex: number };
   replaceAndFind: (replacement: string, all: boolean) => { count: number; activeIndex: number };
   runFind: SearchProvider["find"];
   saveFromEditor: () => void;
@@ -303,6 +304,8 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
           args.wrapInline,
           args.openLink,
           args.externalHistory,
+          () => args.markdownCore?.undo(),
+          () => args.markdownCore?.redo(),
         ),
       ),
       languageCompartment.of(languageExtension(args.language)),
@@ -329,6 +332,9 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
     });
     // MarkdownSurfaceId.CodeMirrorSource === 1 << 1 === 2. Avoid static import of markdown core enum to keep TXT isolated.
     const MARKDOWN_SURFACE_ID_CODEMIRROR = 2;
+    const searchResultListeners = new Set<
+      (query: string, result: { count: number; activeIndex: number }) => void
+    >();
     const unsubscribeCore = args.markdownCore?.subscribe(
       MARKDOWN_SURFACE_ID_CODEMIRROR as unknown as Parameters<
         NonNullable<typeof args.markdownCore>["subscribe"]
@@ -338,10 +344,37 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
         if (next !== undefined && view.state.doc.toString() !== next) {
           applyingFromCore = true;
           try {
-            view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next } });
+            const changes = summary.forwardEdits.map((edit) => ({
+              from: edit.from,
+              to: edit.to,
+              insert: edit.insert,
+            }));
+            const changeSet = view.state.changes(changes);
+            const transaction = view.state.update({
+              changes: changeSet,
+              selection: mapSelectionThroughChanges(view.state.selection.main, changeSet),
+            });
+            if (changes.length && transaction.newDoc.toString() === next) {
+              view.dispatch(transaction);
+            } else {
+              const { from, to, insert } = boundedSourceTransition(
+                view.state.doc.toString(),
+                next,
+              );
+              const fallbackChanges = view.state.changes({ from, to, insert });
+              view.dispatch({
+                changes: fallbackChanges,
+                selection: mapSelectionThroughChanges(view.state.selection.main, fallbackChanges),
+              });
+            }
             args.textRef.current = next;
           } finally {
             applyingFromCore = false;
+          }
+          if (args.searchRef.current.query) {
+            const result = args.refreshSearch();
+            const query = args.searchRef.current.query;
+            for (const listener of searchResultListeners) listener(query, result);
           }
         }
         const hint = summary.selectionHint;
@@ -396,6 +429,10 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
       prev: () => args.stepSearch(-1),
       replace: (replacement) => args.replaceAndFind(replacement, false),
       replaceAll: (replacement) => args.replaceAndFind(replacement, true),
+      subscribe: (listener) => {
+        searchResultListeners.add(listener);
+        return () => searchResultListeners.delete(listener);
+      },
       close: () => {
         args.searchRef.current = {
           query: "",
@@ -552,6 +589,8 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
           args.wrapInline,
           args.openLink,
           args.externalHistory,
+          () => args.markdownCore?.undo(),
+          () => args.markdownCore?.redo(),
         ),
       ),
     });
@@ -560,6 +599,7 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
     args.externalHistory,
     args.formatFromEditor,
     args.markdownToolbar,
+    args.markdownCore,
     args.openLink,
     args.saveFromEditor,
     args.viewRef,
@@ -578,6 +618,36 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
     if (args.searchRef.current.query)
       args.runFind(args.searchRef.current.query, args.searchRef.current.options);
   }, [args.runFind, args.searchRef, args.suppressChangeRef, args.text, args.textRef, args.viewRef]);
+}
+
+function mapSelectionThroughChanges(
+  selection: import("@codemirror/state").SelectionRange,
+  changes: import("@codemirror/state").ChangeSet,
+) {
+  const forward = selection.anchor <= selection.head;
+  const anchorAssoc = selection.empty ? 1 : forward ? -1 : 1;
+  const headAssoc = selection.empty ? 1 : forward ? 1 : -1;
+  return {
+    anchor: changes.mapPos(selection.anchor, anchorAssoc),
+    head: changes.mapPos(selection.head, headAssoc),
+  };
+}
+
+function boundedSourceTransition(previous: string, next: string) {
+  let from = 0;
+  const commonLimit = Math.min(previous.length, next.length);
+  while (from < commonLimit && previous.charCodeAt(from) === next.charCodeAt(from)) from++;
+  let previousEnd = previous.length;
+  let nextEnd = next.length;
+  while (
+    previousEnd > from &&
+    nextEnd > from &&
+    previous.charCodeAt(previousEnd - 1) === next.charCodeAt(nextEnd - 1)
+  ) {
+    previousEnd--;
+    nextEnd--;
+  }
+  return { from, to: previousEnd, insert: next.slice(from, nextEnd) };
 }
 
 function assetPayloadBase64(source: Uint8Array | string): string {

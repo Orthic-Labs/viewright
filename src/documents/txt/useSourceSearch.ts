@@ -74,6 +74,25 @@ export function useSourceSearch({
     [dispatchSearchHighlights, viewRef],
   );
 
+  const refreshSearch = useCallback(() => {
+    const view = viewRef.current;
+    const cur = searchRef.current;
+    if (!view || !cur.query) return { count: 0, activeIndex: -1 };
+    const matches = findLiteralMatches(view.state.doc.toString(), cur.query, cur.options);
+    const selection = view.state.selection.main;
+    const selectedIndex = matches.findIndex(
+      (match) => match.start === selection.from && match.end === selection.to,
+    );
+    const activeIndex = matches.length
+      ? selectedIndex >= 0
+        ? selectedIndex
+        : Math.min(Math.max(cur.activeIndex, 0), matches.length - 1)
+      : -1;
+    searchRef.current = { ...cur, matches, activeIndex };
+    dispatchSearchHighlights(matches, activeIndex);
+    return { count: matches.length, activeIndex };
+  }, [dispatchSearchHighlights, viewRef]);
+
   const stepSearch = useCallback(
     (delta: number) => {
       const cur = searchRef.current;
@@ -117,6 +136,7 @@ export function useSourceSearch({
     clearSearch,
     dispatchSearchHighlights,
     replaceAndFind,
+    refreshSearch,
     runFind,
     searchRef,
     stepSearch,

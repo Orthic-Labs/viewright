@@ -418,8 +418,35 @@ export function sourceKeymap(
   wrapInline: (before: string, after: string) => void,
   openLink: (prefix: "[" | "![") => void,
   externalHistory = false,
+  externalUndo?: () => void,
+  externalRedo?: () => void,
 ): Extension {
   return keymap.of([
+    ...(externalHistory
+      ? [
+          {
+            key: "Mod-z",
+            run: () => {
+              externalUndo?.();
+              return true;
+            },
+          },
+          {
+            key: "Mod-y",
+            run: () => {
+              externalRedo?.();
+              return true;
+            },
+          },
+          {
+            key: "Mod-Shift-z",
+            run: () => {
+              externalRedo?.();
+              return true;
+            },
+          },
+        ]
+      : []),
     {
       key: "Mod-s",
       run: () => {

@@ -155,8 +155,9 @@ export class CodeFenceNodeView implements NodeView {
   }
 
   destroy(): void {
-    this.headerRoot?.unmount();
+    const root = this.headerRoot;
     this.headerRoot = null;
+    if (root) queueMicrotask(() => root.unmount());
   }
 
   private renderHeader(): void {

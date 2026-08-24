@@ -117,12 +117,9 @@ export class MarkdownImageNodeView implements NodeView {
   }
 
   destroy() {
-    try {
-      this.root?.unmount();
-    } catch {
-      // ignore
-    }
+    const root = this.root;
     this.root = null;
+    if (root) queueMicrotask(() => root.unmount());
   }
 
   private editing = false;

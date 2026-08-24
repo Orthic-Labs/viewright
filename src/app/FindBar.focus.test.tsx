@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 afterEach(cleanup);
@@ -48,5 +48,26 @@ describe("FindBar focus-on-open", () => {
     );
 
     expect(container.querySelector("[data-vr-find-replace-row]")).not.toBeNull();
+  });
+
+  it("refreshes its count when a provider reports document-driven result changes", async () => {
+    let notify: ((query: string, result: SearchResult) => void) | null = null;
+    const provider = {
+      ...stubProvider(),
+      find: async () => ({ count: 2, activeIndex: 0 }),
+      subscribe: (listener: (query: string, result: SearchResult) => void) => {
+        notify = listener;
+        return () => {
+          notify = null;
+        };
+      },
+    } as SearchProvider;
+    render(<FindBar provider={provider} onClose={() => {}} />);
+
+    fireEvent.change(screen.getByLabelText("Find text"), { target: { value: "alpha" } });
+    await waitFor(() => expect(screen.queryByText("1 / 2")).not.toBeNull());
+    act(() => notify?.("alpha", { count: 1, activeIndex: 0 }));
+
+    expect(screen.queryByText("1 / 1")).not.toBeNull();
   });
 });

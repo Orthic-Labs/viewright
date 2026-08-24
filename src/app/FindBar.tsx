@@ -115,6 +115,15 @@ export function FindBar({
     };
   }, [query, provider, matchCase, wholeWord]);
 
+  // Providers can change their match set without a FindBar action (document undo/redo, external
+  // reconciliation). Keep displayed provider-owned count/index synchronized with those changes.
+  useEffect(() => {
+    if (!provider?.subscribe) return;
+    return provider.subscribe((providerQuery, next) => {
+      if (providerQuery === query) setResult(query ? next : EMPTY);
+    });
+  }, [provider, query]);
+
   const step = async (dir: "next" | "prev") => {
     if (!provider || result.count === 0) return;
     setResult(await (dir === "next" ? provider.next() : provider.prev()));

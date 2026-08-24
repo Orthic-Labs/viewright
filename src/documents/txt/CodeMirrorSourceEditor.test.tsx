@@ -1,17 +1,20 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { EditorSelection } from "@codemirror/state";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SettingsProvider } from "../../settings/settings";
 import { formatHtmlSource, sourceDiagnostics, TextEditor } from "./TxtEditor";
 import { visualSourceLineSelection } from "./sourceExtensions";
+import { MarkdownDocumentCore } from "../markdown/core/MarkdownDocumentCore";
+import type { EditorView } from "@codemirror/view";
 
 vi.mock("../../app/documentPrinting", () => ({ printDocumentContent: vi.fn() }));
 
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  vi.restoreAllMocks();
 });
 
 describe("CodeMirror source editor adapter", () => {
@@ -32,6 +35,85 @@ describe("CodeMirror source editor adapter", () => {
     expect(container.querySelector(".cm-gutters")).toBeInTheDocument();
     expect(container.querySelector(".cm-lineNumbers")).toBeInTheDocument();
     expect(container.querySelector(".cm-lineSelectGutter")).not.toBeInTheDocument();
+  });
+
+  it("routes Markdown source Mod-Z through document-core history without corrupting replacements", () => {
+    let now = 100;
+    const performanceNow = vi.spyOn(performance, "now").mockImplementation(() => now);
+    const initial = "# Architecture v2 Fixture\n";
+    const core = MarkdownDocumentCore.create({
+      documentId: "/tmp/architecture-v2.md",
+      initialLogicalSource: initial,
+    });
+    let editorView: EditorView | null = null;
+    let searchProvider: import("../types").SearchProvider | null = null;
+    const { container } = render(
+      <SettingsProvider>
+        <TextEditor
+          text={initial}
+          onChange={vi.fn()}
+          onSave={vi.fn()}
+          registerSearchProvider={(provider) => {
+            searchProvider = provider;
+          }}
+          language="markdown"
+          markdownToolbar
+          markdownCore={core}
+          onEditorReady={(view) => {
+            editorView = view;
+          }}
+        />
+      </SettingsProvider>,
+    );
+    const content = container.querySelector<HTMLElement>(".cm-content");
+    if (!content || !editorView) throw new Error("Markdown source editor did not mount");
+    const view = editorView;
+    const from = initial.indexOf("Architecture");
+    act(() => {
+      view.dispatch({
+        changes: { from, to: from + "Architecture".length, insert: "Architecture QA" },
+        selection: { anchor: from + "Architecture QA".length },
+      });
+    });
+    expect(core.snapshot().logicalSource).toBe("# Architecture QA v2 Fixture\n");
+
+    now = 1_000;
+    act(() => {
+      view.dispatch({
+        changes: { from, to: from + "Architecture QA".length, insert: "Architecture QAX" },
+        selection: { anchor: from + "Architecture QAX".length },
+      });
+    });
+    expect(core.snapshot().logicalSource).toBe("# Architecture QAX v2 Fixture\n");
+
+    fireEvent.keyDown(content, { key: "z", ctrlKey: true });
+    expect(core.snapshot().logicalSource).toBe("# Architecture QA v2 Fixture\n");
+    expect(view.state.doc.toString()).toBe("# Architecture QA v2 Fixture\n");
+    expect(view.state.selection.main.anchor).toBe(from + "Architecture QA".length);
+
+    fireEvent.keyDown(content, { key: "y", ctrlKey: true });
+    expect(core.snapshot().logicalSource).toBe("# Architecture QAX v2 Fixture\n");
+    expect(view.state.doc.toString()).toBe("# Architecture QAX v2 Fixture\n");
+    expect(view.state.selection.main.anchor).toBe(from + "Architecture QAX".length);
+
+    const provider = searchProvider;
+    if (!provider) throw new Error("Search provider did not register");
+    expect(provider.find("QAX", { matchCase: true, wholeWord: false })).toEqual({
+      count: 1,
+      activeIndex: 0,
+    });
+    const resultUpdates: Array<{ query: string; count: number; activeIndex: number }> = [];
+    const unsubscribeResults = provider.subscribe?.((query, result) => {
+      resultUpdates.push({ query, ...result });
+    });
+    fireEvent.keyDown(content, { key: "z", ctrlKey: true });
+    expect(provider.next()).toEqual({ count: 0, activeIndex: -1 });
+    expect(resultUpdates.at(-1)).toEqual({ query: "QAX", count: 0, activeIndex: -1 });
+    fireEvent.keyDown(content, { key: "y", ctrlKey: true });
+    expect(provider.next()).toEqual({ count: 1, activeIndex: 0 });
+    expect(resultUpdates.at(-1)).toEqual({ query: "QAX", count: 1, activeIndex: 0 });
+    unsubscribeResults?.();
+    performanceNow.mockRestore();
   });
 
   it("soft-wraps Markdown source by default", () => {
