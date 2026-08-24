@@ -199,4 +199,19 @@ Native association QA then exposed an unbounded consent sequence: unresolved
 completion block until callback, deduplicates targets, serializes prompts, & shares one 60-second
 deadline across each action. Physical native QA approved all required prompts & finished with all
 seven format groups / 86 supported extensions verified. This invalidates the superseded DMG above;
-its replacement must be rebuilt, signed, notarized, stapled, & revalidated from the corrected source.
+its replacement was rebuilt from `381f7f22` as ViewRight 0.1.99:
+
+```text
+/Volumes/D/claude/viewright/ViewRight_0.1.99_universal.dmg
+SHA-256 d084dd6e54bfe86a8338c669053ab5574b75498e5e71c1b73cc1f180d2a72492
+22,020,190 bytes
+RightKit seal viewright-0.1.99-381f7f22
+```
+
+Apple accepted app submission `ec94f638-3a41-47ea-bb13-d640d16baa77` and DMG submission
+`6b423fdc-4707-48aa-a5b8-82c5b01b162a`; both were stapled and validated. Gatekeeper reports
+`accepted`, `source=Notarized Developer ID`; hardening scan is clean. Signed installed-app QA then
+reverified external-link Safari routing, HTML font/size/text-color/highlight/link/image controls,
+Markdown H1-H6/marks/highlight/link/image/structure controls, its local/URL/alt/title image dialog,
+all seven association groups / 86 extensions, and clean process shutdown. No R2 or release upload
+was performed.

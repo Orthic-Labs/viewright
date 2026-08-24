@@ -1,11 +1,16 @@
 # Mac Release Handoff
 
-Updated: 2026-06-18
+Updated: 2026-08-24
 
 Purpose: give a Mac-specific agent the smallest complete packet for validating and maintaining the signed, notarized, user-testable macOS release path.
 
 ## Current State
 
+- Current local artifact is ViewRight 0.1.99 universal DMG at
+  `/Volumes/D/claude/viewright/ViewRight_0.1.99_universal.dmg`, SHA-256
+  `d084dd6e54bfe86a8338c669053ab5574b75498e5e71c1b73cc1f180d2a72492`. Apple accepted app & DMG
+  notarization; both staples validate, Gatekeeper accepts them as Notarized Developer ID, hardening
+  scan is clean, & RightKit seal is `viewright-0.1.99-381f7f22`. No upload was performed.
 - Local `pnpm build:mac` signs, notarizes, staples, and verifies the DMG using `Developer ID Application: Adrian D'souza (6KLGD3LLKF)` and the `apple-dev-notary` notarytool keychain profile.
 - The desktop installer workflow has Apple Silicon and Intel jobs. CI intentionally uses unsigned Mac smoke builds unless Developer ID certificates and notarization credentials are imported into the runner.
 - Remaining Mac work is release dogfood and publication hygiene, not Developer ID signing/notarization setup.

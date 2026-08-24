@@ -2,7 +2,7 @@
 
 Last updated: 2026-08-24
 
-## 0.1.98 mac installer — complete HTML/Markdown rich editing (2026-08-24)
+## 0.1.99 mac installer — complete HTML/Markdown rich editing (2026-08-24)
 
 - HTML rich editing now includes in-flow block editing, font family/size, bold/italic/code/strike/
   underline, text color, highlight color, add/edit/remove link, insert/replace image, structural
@@ -15,13 +15,21 @@ Last updated: 2026-08-24
 - Verification: 236 frontend files / 1,879 tests, typecheck, production build, format graph,
   regression guards, 24/24 DOCX fidelity corpus, 168 Rust unit tests plus two logging-contract tests,
   browser HTML acceptance, physical packaged WKWebView rich-edit acceptance, and clean runtime logs.
-- Initial `adbb45c8` installer is superseded: native QA found queued macOS association consent
+- Initial `adbb45c8` 0.1.98 installer is superseded: native QA found queued macOS association consent
   requests could leave `Applying…` visible while `CoreServicesUIAgent` held prompts. Corrected path
   runs each public `NSWorkspace` request on AppKit's main thread, retains callback ownership,
   serializes/deduplicates targets, & bounds each action with one shared deadline. Native QA then
   verified every selected group: seven format groups / 86 extensions, including canonical & Typora
-  Markdown UTIs. Replacement signed/notarized installer is the next release step.
-- Build only: no R2 upload, updater manifest, GitHub Release, or other publication.
+  Markdown UTIs.
+- Replacement installer: `/Volumes/D/claude/viewright/ViewRight_0.1.99_universal.dmg`, universal,
+  SHA-256 `d084dd6e54bfe86a8338c669053ab5574b75498e5e71c1b73cc1f180d2a72492`,
+  `22,020,190` bytes. App notarization `ec94f638-3a41-47ea-bb13-d640d16baa77` & DMG
+  notarization `6b423fdc-4707-48aa-a5b8-82c5b01b162a` were accepted; app & DMG stapling validated,
+  Gatekeeper reports Notarized Developer ID, hardening scan is clean, & RightKit seal is
+  `viewright-0.1.99-381f7f22`.
+- Signed installed-app QA reverified HTML rich controls, text/highlight/font-size palettes, external
+  Safari routing, Markdown tools/image dialog, all seven association groups / 86 extensions, & clean
+  shutdown. Build only: no R2 upload, updater manifest publication, GitHub Release, or other upload.
 
 ## 0.1.88 mac installer — six dogfooding fixes (2026-08-17)
 
