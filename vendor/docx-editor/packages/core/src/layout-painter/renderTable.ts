@@ -236,6 +236,7 @@ function renderNestedTable(
 ): HTMLElement {
   const tableEl = doc.createElement('div');
   tableEl.className = `${TABLE_CLASS_NAMES.table} layout-nested-table`;
+  tableEl.setAttribute('role', 'table');
 
   // Positioning (relative, not absolute)
   tableEl.style.position = 'relative';
@@ -349,10 +350,16 @@ function renderTableCell(
    * marker shares this id, the row visual already covers it — suppress
    * the per-cell border / background to avoid stacking 2-3 green visuals
    * on the same cell. */
-  parentRowRevisionId?: number
+  parentRowRevisionId?: number,
+  isHeader = false,
+  colSpan = 1,
+  rowSpan = 1
 ): HTMLElement {
   const cellEl = doc.createElement('div');
   cellEl.className = TABLE_CLASS_NAMES.cell;
+  cellEl.setAttribute('role', isHeader ? 'columnheader' : 'cell');
+  if (colSpan > 1) cellEl.setAttribute('aria-colspan', String(colSpan));
+  if (rowSpan > 1) cellEl.setAttribute('aria-rowspan', String(rowSpan));
 
   if (cell.trackedMarker && cell.trackedMarker.info.revisionId !== parentRowRevisionId) {
     applyRevisionAttrs(cellEl, 'cell', cell.trackedMarker.kind, cell.trackedMarker.info);
@@ -523,6 +530,7 @@ function renderTableRow(
 ): HTMLElement {
   const rowEl = doc.createElement('div');
   rowEl.className = TABLE_CLASS_NAMES.row;
+  rowEl.setAttribute('role', 'row');
 
   // Tracked-row marker (sidebar reads the same data attrs as cells).
   // Prefer `del` when both flags are present (rare; "ins of a row that
@@ -620,7 +628,10 @@ function renderTableRow(
       { isFirstRow, isLastRow, isFirstCol, isLastCol },
       context,
       doc,
-      row.trackedIns?.revisionId ?? row.trackedDel?.revisionId
+      row.trackedIns?.revisionId ?? row.trackedDel?.revisionId,
+      row.isHeader === true,
+      colSpan,
+      rowSpan
     );
     cellEl.dataset.cellIndex = String(cellIndex);
     cellEl.dataset.columnIndex = String(columnIndex);
@@ -685,6 +696,7 @@ export function renderTableFragment(
 
   const tableEl = doc.createElement('div');
   tableEl.className = TABLE_CLASS_NAMES.table;
+  tableEl.setAttribute('role', 'table');
 
   // Outer positioning: body's per-page layout uses `absolute` (caller sets
   // x/y via applyFragmentStyles); HF / textbox flow blocks vertically and
@@ -886,7 +898,11 @@ export function renderTableFragment(
       spanHeight,
       { isFirstRow: false, isLastRow, isFirstCol, isLastCol },
       context,
-      doc
+      doc,
+      undefined,
+      block.rows[g.rowIndex]?.isHeader === true,
+      g.colSpan,
+      g.rowSpan
     );
     cellEl.style.top = `${toBodyY(rowYPositions[g.rowIndex] ?? 0)}px`;
     cellEl.dataset.columnIndex = String(g.columnIndex);

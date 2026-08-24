@@ -38,10 +38,25 @@ import { publishMarkdownDocumentActivity } from "./markdownDocumentActivity";
 
 // Source editor (CodeMirror) is lazy so md OPEN stays light — only the preview loads. DocumentRouter
 // prefetches this chunk when a md doc opens, so by the time the drawer is opened it's already warm
-// (no skeleton). The preview never unmounts, so the Suspense fallback only ever covers the drawer.
+// (the drawer shows readable source while the chunk resolves). The preview never unmounts, so the
+// Suspense fallback only ever covers the drawer.
 const TextEditor = lazy(() => import("../txt/TxtEditor").then((m) => ({ default: m.TextEditor })));
 const noopSubscribeEdits = (_path: string, _cb: () => void) => () => {};
 const noopEditSnapshot = (_path: string) => undefined;
+
+export function MarkdownSourceFallback({ text }: { text: string }) {
+  return (
+    <div className="h-full overflow-auto bg-panel px-8 py-6">
+      <pre
+        data-vr-markdown-source-fallback=""
+        className="min-h-full whitespace-pre-wrap rounded-lg px-8 py-7 font-mono text-sm leading-relaxed"
+        style={{ background: "var(--reader-surface)", color: "var(--doc-fg)" }}
+      >
+        {text}
+      </pre>
+    </div>
+  );
+}
 
 export function selectAndScrollSourceLine(view: EditorView, lineNumber: number) {
   const line = view.state.doc.line(Math.max(1, Math.min(lineNumber, view.state.doc.lines)));
@@ -164,7 +179,7 @@ export function MarkdownSourceDrawer({
       style={sourceFullscreen ? undefined : { width: `${sourceWidth}%` }}
     >
       <div className="min-h-0 flex-1">
-        <Suspense fallback={<div className="h-full w-full bg-panel" />}>
+        <Suspense fallback={<MarkdownSourceFallback text={text} />}>
           <TextEditor
             documentPath={documentPath}
             mono

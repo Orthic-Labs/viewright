@@ -309,4 +309,51 @@ describe("MarkdownDocumentCore — replaceFromExternal", () => {
     expect(core.snapshot().logicalSource).toBe("ax\nb");
     expect(published).toEqual(["ax\r\nb", "a\r\nb", "ax\r\nb"]);
   });
+
+  it("reconciles source-map ranges & IDs through a coalesced native typing undo/redo", () => {
+    const initialSource = "# Architecture\n\nParagraph with **content**.\n";
+    const core = MarkdownDocumentCore.create({
+      documentId: "architecture-history",
+      initialLogicalSource: initialSource,
+    });
+    const initial = core.snapshot();
+    const architectureEnd = "# Architecture".length;
+
+    core.applyCommand(
+      command(
+        [{ from: architectureEnd, to: architectureEnd, insert: " QA", inheritMode: "preserve" }],
+        { label: "Typing", coalesceKey: "hybrid:typing", timestampMs: 100 },
+      ),
+    );
+    core.applyCommand(
+      command(
+        [
+          {
+            from: architectureEnd + 3,
+            to: architectureEnd + 3,
+            insert: "X",
+            inheritMode: "preserve",
+          },
+        ],
+        { label: "Typing", coalesceKey: "hybrid:typing", timestampMs: 200 },
+      ),
+    );
+    const final = core.snapshot();
+    expect(final.logicalSource).toBe("# Architecture QAX\n\nParagraph with **content**.\n");
+    expect(final.sourceMap.nodes).toHaveLength(initial.sourceMap.nodes.length);
+
+    expect(core.undo()).not.toBeNull();
+    const undone = core.snapshot();
+    expect(undone.logicalSource).toBe(initialSource);
+    expect(undone.sourceMap.nodes).toEqual(initial.sourceMap.nodes);
+    expect(undone.sourceMap.nodes.every((node) => node.range.to <= initialSource.length)).toBe(true);
+
+    expect(core.redo()).not.toBeNull();
+    const redone = core.snapshot();
+    expect(redone.logicalSource).toBe(final.logicalSource);
+    expect(redone.sourceMap.nodes).toEqual(final.sourceMap.nodes);
+    expect(redone.sourceMap.nodes.every((node) => node.range.to <= final.logicalSource.length)).toBe(
+      true,
+    );
+  });
 });

@@ -50,10 +50,8 @@ mod tests {
             Some("https://example.com/docs?x=1")
         );
 
-        let script = Url::parse(
-            "https://open.viewright.invalid/?target=javascript%3Aalert%281%29",
-        )
-        .unwrap();
+        let script =
+            Url::parse("https://open.viewright.invalid/?target=javascript%3Aalert%281%29").unwrap();
         assert_eq!(broker_target(&script), None);
 
         let unrelated = Url::parse("https://example.com/?target=https%3A%2F%2Fsafe.test").unwrap();

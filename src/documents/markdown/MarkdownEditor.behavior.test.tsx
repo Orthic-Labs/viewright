@@ -249,6 +249,57 @@ describe("MarkdownEditor behavior", () => {
     expect(view!.state.selection.head).toBe(textEnd(view!, "Body"));
   });
 
+  it("keeps ProseMirror content exact across coalesced Architecture QA undo/redo", async () => {
+    const initialSource = "# Architecture\n\nParagraph with **content**.\n";
+    const core = MarkdownDocumentCore.create({
+      documentId: "D:\\ViewRight QA\\architecture-history.md",
+      initialLogicalSource: initialSource,
+    });
+    let view: EditorView | null = null;
+    render(
+      <MarkdownEditor
+        text={initialSource}
+        core={core}
+        onChange={vi.fn()}
+        onEditorReady={(next) => {
+          view = next;
+        }}
+      />,
+    );
+
+    const editor = await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    const architectureEnd = "# Architecture".length;
+    core.applyCommand({
+      edits: [{ from: architectureEnd, to: architectureEnd, insert: " QA", inheritMode: "preserve" }],
+      origin: "hybrid",
+      label: "Typing",
+      coalesceKey: "hybrid:typing",
+      isolateHistory: false,
+      timestampMs: 100,
+    });
+    await waitFor(() =>
+      expect(core.snapshot().logicalSource).toBe("# Architecture QA\n\nParagraph with **content**.\n"),
+    );
+    expect(view!.state.doc.textContent).toBe("Architecture QAParagraph with content.");
+    core.applyCommand({
+      edits: [{ from: architectureEnd + 3, to: architectureEnd + 3, insert: "X", inheritMode: "preserve" }],
+      origin: "hybrid",
+      label: "Typing",
+      coalesceKey: "hybrid:typing",
+      isolateHistory: false,
+      timestampMs: 200,
+    });
+    expect(core.snapshot().logicalSource).toBe("# Architecture QAX\n\nParagraph with **content**.\n");
+
+    fireEvent.keyDown(editor, { key: "z", ctrlKey: true });
+    expect(core.snapshot().logicalSource).toBe(initialSource);
+    expect(view!.state.doc.textContent).toBe("ArchitectureParagraph with content.");
+
+    fireEvent.keyDown(editor, { key: "y", ctrlKey: true });
+    expect(core.snapshot().logicalSource).toBe("# Architecture QAX\n\nParagraph with **content**.\n");
+    expect(view!.state.doc.textContent).toBe("Architecture QAXParagraph with content.");
+  });
+
   it("restores deep list & blockquote selections after earlier siblings lengthen", async () => {
     const core = MarkdownDocumentCore.create({
       documentId: "D:\\ViewRight QA\\nested-selection.md",

@@ -21,6 +21,7 @@ import { createBlockDraftRegistry } from "../../app/blockDrafts";
 import type { MarkdownDocumentCore } from "./core/MarkdownDocumentCore";
 import {
   MarkdownSplitPane,
+  MarkdownSourceFallback,
   selectAndScrollSourceLine,
   selectAndScrollSourceRange,
   useMarkdownSourceDrawer,
@@ -43,6 +44,15 @@ afterEach(() => {
 });
 
 describe("MarkdownSplitPane", () => {
+  it("keeps exact Markdown source readable while the source editor chunk loads", () => {
+    const source = "# Visible immediately\n\n- source stays readable";
+    const { container } = render(<MarkdownSourceFallback text={source} />);
+    const fallback = container.querySelector("[data-vr-markdown-source-fallback]");
+
+    expect(fallback).toBeVisible();
+    expect(fallback?.textContent).toBe(source);
+  });
+
   it("registers canonical export only for its active core-backed pane", async () => {
     let api: MarkdownExportApi | null = null;
     const registerMarkdownExport = vi.fn((next: MarkdownExportApi | null) => {

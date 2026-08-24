@@ -2,6 +2,19 @@
 
 Last updated: 2026-08-24
 
+## 0.1.101 mac replacement candidate — dogfood repairs (2026-08-24)
+
+- Markdown source drawer now shows readable exact source while lazy CodeMirror chunk loads.
+- Markdown grouped undo/redo replays exact resolved edits, then reconciles through one O(n)
+  prefix/suffix span; find/edit/save/undo/redo corruption regression & M5 performance budgets pass.
+- Autosave setting now treats user mutation as authoritative when asynchronous SQLite hydration is
+  still pending, preventing toggle reversion.
+- DOCX painted tables expose table/row/cell/header roles plus row/column spans without visual changes.
+- Verification: 237 frontend files / 1,888 tests, typecheck, lint gate, production build, hidden
+  functional browser QA, 27 regression guards, 24/24 DOCX fidelity fixtures, 170 Rust tests, rustfmt,
+  check, & clippy `-D warnings`. Signed/notarized 0.1.101 build & installed dogfood remain next; no
+  upload authorized.
+
 ## 0.1.99 mac installer — complete HTML/Markdown rich editing (2026-08-24)
 
 - HTML rich editing now includes in-flow block editing, font family/size, bold/italic/code/strike/

@@ -45,6 +45,7 @@ const h = vi.hoisted(() => ({
   },
   savedSetupRecoveries: [] as unknown[],
   destroyedWindows: 0,
+  settingsMirrorGet: vi.fn(async () => null as string | null),
   // Captured app-event handlers (e.g. "file-changed") so a test can drive the watcher deterministically.
   appEvents: new Map<string, (arg: unknown) => void>(),
 }));
@@ -130,7 +131,7 @@ vi.mock("../state/tauriBridge", () => {
     clearSetupRecovery: vi.fn(async () => {
       h.setupRecovery = null;
     }),
-    getSettingsMirror: vi.fn(async () => null),
+    getSettingsMirror: h.settingsMirrorGet,
     isBrowserQaMode: vi.fn(() => false),
     setSettingsMirror: vi.fn(async () => {}),
   };
@@ -356,6 +357,7 @@ beforeEach(() => {
   h.setupRecovery = null;
   h.savedSetupRecoveries.length = 0;
   h.destroyedWindows = 0;
+  h.settingsMirrorGet.mockReset().mockResolvedValue(null);
   h.appEvents.clear();
   h.clipboard = { kind: "empty" };
   updater.check.mockResolvedValue(null);
@@ -867,6 +869,35 @@ describe("App shell workflows", () => {
       timeout: 3000,
     });
     expect(saveFileDialog).not.toHaveBeenCalled();
+  });
+
+  it("keeps autosave enabled when toggled before settings mirror hydration finishes", async () => {
+    let resolveMirror!: (value: string | null) => void;
+    h.settingsMirrorGet.mockReturnValue(
+      new Promise<string | null>((resolve) => {
+        resolveMirror = resolve;
+      }),
+    );
+    h.openPath = "/test/hydrated-autosave.md";
+    h.files.set(h.openPath, "original");
+    renderApp();
+    press("o");
+    const editor = await screen.findByTestId("editor");
+
+    fireEvent.click(screen.getByRole("switch", { name: "Autosave is off. Turn on." }));
+    resolveMirror(JSON.stringify({ autoSave: false }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("switch", { name: "Autosave is on. Turn off." })).toBeInTheDocument(),
+    );
+    fireEvent.change(editor, { target: { value: "edited before hydration" } });
+
+    await waitFor(() =>
+      expect(h.writes).toEqual([
+        { path: "/test/hydrated-autosave.md", content: "edited before hydration" },
+      ]),
+      { timeout: 3000 },
+    );
   });
 
   it("keeps untitled autosave as a local draft until the user chooses Save", async () => {

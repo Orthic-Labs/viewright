@@ -295,6 +295,9 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   // Only the very first save after a from-mirror hydration should skip re-writing the mirror with
   // the value it just gave us; every subsequent save mirrors normally.
   const hydratingRef = useRef(localOnLoad == null);
+  // A user can change settings while the SQLite mirror read is in flight. Keep that mutation ahead
+  // of any stale mirror payload that resolves later.
+  const hydrationMutationRef = useRef(0);
   // T2-2: debounce ONLY the SQLite mirror IPC write below — a burst of settings changes (zoom ticks,
   // a slider drag) can fire this effect many times a second; localStorage stays synchronous (cheap,
   // local) while the cross-process mirror write is coalesced to the trailing value.
@@ -306,9 +309,10 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (localOnLoad != null) return;
     let cancelled = false;
+    const mutationAtStart = hydrationMutationRef.current;
     (async () => {
       const mirrored = await getSettingsMirror(STORE_KEY);
-      if (cancelled || !mirrored) {
+      if (cancelled || !mirrored || hydrationMutationRef.current !== mutationAtStart) {
         hydratingRef.current = false;
         return;
       }
@@ -370,7 +374,14 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     return () => mq.removeEventListener("change", onChange);
   }, [settings]);
 
+  const markUserMutation = useCallback(() => {
+    hydrationMutationRef.current += 1;
+    // User-owned state is authoritative now; persist it even while the old mirror read is pending.
+    hydratingRef.current = false;
+  }, []);
+
   const update = useCallback((patch: Partial<Settings>) => {
+    markUserMutation();
     setSettings((current) => {
       if (!("themeId" in patch)) {
         return { ...current, ...patch };
@@ -386,8 +397,11 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         ...patch,
       };
     });
-  }, []);
-  const reset = useCallback(() => setSettings(DEFAULTS), []);
+  }, [markUserMutation]);
+  const reset = useCallback(() => {
+    markUserMutation();
+    setSettings(DEFAULTS);
+  }, [markUserMutation]);
 
   const value = useMemo<Ctx>(() => ({ settings, update, reset }), [settings, update, reset]);
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;

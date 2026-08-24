@@ -17,12 +17,15 @@ vi.mock("../state/tauriBridge", () => ({
 const STORE_KEY = "vr.settings.v1";
 
 function Probe() {
-  const { settings, update } = useSettings();
+  const { settings, update, reset } = useSettings();
   return (
     <div>
       <span data-testid="theme">{settings.themeId}</span>
       <button type="button" onClick={() => update({ themeId: "midnight" })}>
         change
+      </button>
+      <button type="button" onClick={reset}>
+        reset
       </button>
     </div>
   );
@@ -117,5 +120,61 @@ describe("settings durability mirror (V-I)", () => {
     await waitFor(() => expect(settingsMirror.get).toHaveBeenCalled());
     // Default theme from settings.tsx's DEFAULTS (light preset) — mirror had nothing to hydrate.
     expect(screen.getByTestId("theme").textContent).not.toBe("");
+  });
+
+  it("keeps a user update made during mirror hydration ahead of the stale mirror", async () => {
+    let resolveMirror!: (value: string | null) => void;
+    settingsMirror.get.mockReturnValue(
+      new Promise<string | null>((resolve) => {
+        resolveMirror = resolve;
+      }),
+    );
+
+    renderProbe();
+    await waitFor(() => expect(settingsMirror.get).toHaveBeenCalledWith(STORE_KEY));
+
+    await act(async () => {
+      screen.getByRole("button", { name: "change" }).click();
+    });
+    resolveMirror(
+      JSON.stringify({
+        themeId: "auto",
+        brandDefaultMigrated: true,
+        appFontDefaultMigrated: true,
+        fontFamily: "spline-sans-mono",
+      }),
+    );
+
+    await waitFor(() => expect(screen.getByTestId("theme")).toHaveTextContent("midnight"));
+    expect(JSON.parse(localStorage.getItem(STORE_KEY) ?? "{}").themeId).toBe("midnight");
+  });
+
+  it("keeps reset made during mirror hydration ahead of the stale mirror", async () => {
+    let resolveMirror!: (value: string | null) => void;
+    settingsMirror.get.mockReturnValue(
+      new Promise<string | null>((resolve) => {
+        resolveMirror = resolve;
+      }),
+    );
+
+    renderProbe();
+    await waitFor(() => expect(settingsMirror.get).toHaveBeenCalledWith(STORE_KEY));
+
+    await act(async () => {
+      screen.getByRole("button", { name: "reset" }).click();
+    });
+    resolveMirror(
+      JSON.stringify({
+        themeId: "midnight",
+        brandDefaultMigrated: true,
+        appFontDefaultMigrated: true,
+        fontFamily: "spline-sans-mono",
+      }),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId("theme")).toHaveTextContent("viewright-paper"),
+    );
+    expect(JSON.parse(localStorage.getItem(STORE_KEY) ?? "{}").themeId).toBe("viewright-paper");
   });
 });

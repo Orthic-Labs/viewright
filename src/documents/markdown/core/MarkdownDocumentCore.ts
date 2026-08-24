@@ -71,11 +71,6 @@ export class MarkdownDocumentCore {
   private buffer: MarkdownTextBuffer;
   private sourceMap: MarkdownSourceMap;
   private history: MarkdownHistory;
-  /** Source-map snapshots let history transitions restore prior topology without reparsing. */
-  private readonly historySourceMaps = new WeakMap<
-    MarkdownAppliedCommand,
-    { readonly before: MarkdownSourceMap; readonly after: MarkdownSourceMap }
-  >();
   /** Small source-keyed cache avoids rebuilding identical maps during local probe undo/replay. */
   private readonly sourceMapCache = new Map<string, MarkdownSourceMap>();
   private readonly subscriptions: Subscription[] = [];
@@ -293,7 +288,6 @@ export class MarkdownDocumentCore {
       timestampMs,
       changedCodeUnits: computeChangedCodeUnits(applyResult.forward, applyResult.inverse),
     };
-    this.historySourceMaps.set(recorded, { before: oldMap, after: newMap });
     const selectionHint = this.consumeSelectionHint();
     const shouldRecord = this.recordAllCommands || command.origin !== "external";
     if (shouldRecord) {
@@ -344,36 +338,26 @@ export class MarkdownDocumentCore {
     return this.history.canRedo;
   }
 
-  /**
-   * Replays resolved edits and returns the resulting buffer plus a
-   * composed change map. The composed map is built by composing the
-   * per-command ChangeSets in order, so node identities are preserved
-   * without invoking the LCS differ.
-   */
-  replayResolvedEdits(
-    batches: readonly (readonly import("./types").MarkdownResolvedTextEdit[])[],
-  ): { buffer: MarkdownTextBuffer; changeMap: MarkdownChangeMap } {
-    return this.buffer.replayResolvedGroups(batches);
-  }
-
   undo(): MarkdownCommitSummary | null {
     const group = this.history.takeUndoGroup();
     if (!group) return null;
-    const { buffer: nextBuffer, changeMap } = this.replayResolvedEdits(
-      [...group.commands].reverse().map((command) => command.inverse),
-    );
+    let nextBuffer = this.buffer;
+    for (const command of [...group.commands].reverse()) {
+      nextBuffer = nextBuffer.applyResolved(command.inverse);
+    }
     this.history.pushUndoneGroup(group);
-    return this.commitHistoryTransitionWithMap(nextBuffer, changeMap, group, "undo");
+    return this.commitHistoryTransition(nextBuffer, group, "undo");
   }
 
   redo(): MarkdownCommitSummary | null {
     const group = this.history.takeRedoGroup();
     if (!group) return null;
-    const { buffer: nextBuffer, changeMap } = this.replayResolvedEdits(
-      group.commands.map((command) => command.resolved),
-    );
+    let nextBuffer = this.buffer;
+    for (const command of group.commands) {
+      nextBuffer = nextBuffer.applyResolved(command.resolved);
+    }
     this.history.pushRedoneGroup(group);
-    return this.commitHistoryTransitionWithMap(nextBuffer, changeMap, group, "redo");
+    return this.commitHistoryTransition(nextBuffer, group, "redo");
   }
 
   /**
@@ -437,30 +421,27 @@ export class MarkdownDocumentCore {
     return summary;
   }
 
-  private commitHistoryTransitionWithMap(
+  private commitHistoryTransition(
     nextBuffer: MarkdownTextBuffer,
-    changeMap: MarkdownChangeMap,
     group: import("./types").MarkdownHistoryGroup,
     origin: "undo" | "redo",
   ): MarkdownCommitSummary {
     const oldLogical = this.buffer.logicalSource;
     const nextLogical = nextBuffer.logicalSource;
+    // History transitions already have an exact target buffer from resolved
+    // edits. Build one bounded linear span for reconciliation; the LCS differ
+    // is intentionally reserved for the public diff helper, never undo/redo.
+    const diff = diffMarkdownTransition(oldLogical, nextLogical);
+    const mapped = this.buffer.apply(diff);
+    const changeMap = new MarkdownChangeMap(mapped.changeMap.codeMirror);
     const oldMap = this.sourceMap;
-    const cachedMap =
-      origin === "undo"
-        ? this.historySourceMaps.get(group.commands[0] as MarkdownAppliedCommand)?.before
-        : this.historySourceMaps.get(
-            group.commands[group.commands.length - 1] as MarkdownAppliedCommand,
-          )?.after;
-    const newMap = cachedMap
-      ? { ...cachedMap, revision: this.revisionNumber + 1, logicalSource: nextLogical }
-      : reconcileMarkdownSourceMap({
-          oldMap,
-          newLogicalSource: nextLogical,
-          newRevision: this.revisionNumber + 1,
-          changeMap,
-          ids: this.nodeIds,
-        });
+    const newMap = reconcileMarkdownSourceMap({
+      oldMap,
+      newLogicalSource: nextLogical,
+      newRevision: this.revisionNumber + 1,
+      changeMap,
+      ids: this.nodeIds,
+    });
     this.rememberSourceMap(nextLogical, newMap);
     incSourceWrites(1);
     this.buffer = nextBuffer;
@@ -475,47 +456,8 @@ export class MarkdownDocumentCore {
       historyGroup: group,
       coalesced: false,
       inverseEdits: [],
-      forwardEdits: [],
-      selectionHint: this.consumeSelectionHint(),
-    };
-    this.notifySubscribers(summary, newMap);
-    this.publishCurrentRawSource();
-    void origin;
-    return summary;
-  }
-
-  // @ts-expect-error TS6133 - retained for external reconciliation regression guard
-  private commitHistoryTransition(
-    nextBuffer: MarkdownTextBuffer,
-    group: import("./types").MarkdownHistoryGroup,
-    origin: "undo" | "redo",
-  ): MarkdownCommitSummary {
-    const oldLogical = this.buffer.logicalSource;
-    const nextLogical = nextBuffer.logicalSource;
-    const diff = diffLogicalMarkdown(oldLogical, nextLogical);
-    const mapped = this.buffer.apply(diff);
-    const changeMap = new MarkdownChangeMap(mapped.changeMap.codeMirror);
-    const oldMap = this.sourceMap;
-    const newMap = reconcileMarkdownSourceMap({
-      oldMap,
-      newLogicalSource: nextLogical,
-      newRevision: this.revisionNumber + 1,
-      changeMap,
-      ids: this.nodeIds,
-    });
-    this.buffer = nextBuffer;
-    this.sourceMap = newMap;
-    this.revisionNumber = newMap.revision;
-    const summary: MarkdownCommitSummary = {
-      revision: newMap.revision,
-      oldToNew: changeMap.summary.changes,
-      oldLength: oldLogical.length,
-      newLength: nextLogical.length,
-      preservedNodeIds: computePreservedNodeIds(oldMap, newMap),
-      historyGroup: group,
-      coalesced: false,
-      inverseEdits: [],
       forwardEdits: diff,
+      selectionHint: this.consumeSelectionHint(),
     };
     this.notifySubscribers(summary, newMap);
     this.publishCurrentRawSource();
@@ -652,6 +594,40 @@ function countNewlines(text: string): number {
     if (text.charCodeAt(i) === 10) count++;
   }
   return count;
+}
+
+/**
+ * Returns one ordered edit spanning the changed middle of two sources.
+ * Prefix/suffix scans are O(n), avoid quadratic LCS work on large documents,
+ * and preserve exact target text for source-map reconciliation.
+ */
+function diffMarkdownTransition(oldSource: string, newSource: string): readonly MarkdownTextEdit[] {
+  if (oldSource === newSource) return [];
+  let prefix = 0;
+  const sharedPrefixLength = Math.min(oldSource.length, newSource.length);
+  while (prefix < sharedPrefixLength && oldSource.charCodeAt(prefix) === newSource.charCodeAt(prefix)) {
+    prefix++;
+  }
+
+  let oldEnd = oldSource.length;
+  let newEnd = newSource.length;
+  while (
+    oldEnd > prefix &&
+    newEnd > prefix &&
+    oldSource.charCodeAt(oldEnd - 1) === newSource.charCodeAt(newEnd - 1)
+  ) {
+    oldEnd--;
+    newEnd--;
+  }
+
+  return [
+    {
+      from: prefix,
+      to: oldEnd,
+      insert: newSource.slice(prefix, newEnd),
+      inheritMode: "preserve",
+    },
+  ];
 }
 
 function computePreservedNodeIds(

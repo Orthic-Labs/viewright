@@ -264,12 +264,13 @@ mod imp {
     use std::collections::HashSet;
     use std::path::{Path, PathBuf};
 
+    type AssociationCompletion = block2::RcBlock<dyn Fn(*mut objc2_foundation::NSError)>;
+
     thread_local! {
         /// AppKit may finish a default-application request after its initiating
         /// call returns. Keep completion alive on main thread until invocation.
-        static PENDING_ASSOCIATION_COMPLETION: std::cell::RefCell<
-            Option<block2::RcBlock<dyn Fn(*mut objc2_foundation::NSError)>>
-        > = const { std::cell::RefCell::new(None) };
+        static PENDING_ASSOCIATION_COMPLETION: std::cell::RefCell<Option<AssociationCompletion>> =
+            const { std::cell::RefCell::new(None) };
     }
 
     const KCF_STRING_ENCODING_UTF8: u32 = 0x0800_0100;
