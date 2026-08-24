@@ -26,6 +26,7 @@ import {
 import {
   EditorSelection,
   EditorState,
+  Prec,
   RangeSetBuilder,
   StateEffect,
   StateField,
@@ -53,6 +54,27 @@ export const searchHighlightField = StateField.define<DecorationSet>({
   },
   provide: (field) => EditorView.decorations.from(field),
 });
+
+export const searchHighlightClickExtension = Prec.highest(
+  EditorView.domEventHandlers({
+    mousedown(event, view) {
+      if (event.button !== 0) return false;
+      const eventTarget = event.target;
+      const target =
+        eventTarget instanceof Element
+          ? eventTarget
+          : eventTarget instanceof Node
+            ? eventTarget.parentElement
+            : null;
+      if (!target?.closest(".cm-vr-searchMatchActive")) return false;
+      // Find already owns the exact match selection. Run before CodeMirror's pointer handler so one
+      // click transfers focus without first collapsing or relocating that exact range.
+      event.preventDefault();
+      view.focus();
+      return true;
+    },
+  }),
+);
 
 class InvisibleCharWidget extends WidgetType {
   constructor(private readonly label: string) {

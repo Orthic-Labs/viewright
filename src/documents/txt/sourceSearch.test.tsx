@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { TextEditor } from "./TxtEditor";
 import { SettingsProvider } from "../../settings/settings";
 import type { SearchProvider, SearchResult } from "../types";
+import type { EditorView } from "@codemirror/view";
 
 vi.mock("../../app/documentPrinting", () => ({ printDocumentContent: vi.fn() }));
 
@@ -13,6 +14,7 @@ afterEach(cleanup);
 // Render the source editor and hand back its registered search provider.
 function renderEditor(text: string) {
   let provider: SearchProvider | null = null;
+  let editorView: EditorView | null = null;
   const register = vi.fn((p: SearchProvider | null) => {
     if (p) provider = p;
   });
@@ -23,10 +25,13 @@ function renderEditor(text: string) {
         onChange={() => {}}
         onSave={() => {}}
         registerSearchProvider={register}
+        onEditorReady={(view) => {
+          editorView = view;
+        }}
       />
     </SettingsProvider>,
   );
-  return { getProvider: () => provider };
+  return { getProvider: () => provider, getEditorView: () => editorView };
 }
 
 describe("source editor search — find must not steal focus from the FindBar", () => {
@@ -74,6 +79,28 @@ describe("source editor search — find must not steal focus from the FindBar", 
     expect(marks[0].textContent).toBe("alpha");
     expect(marks[0]).toHaveClass("cm-vr-searchMatchActive");
     expect(marks[1]).not.toHaveClass("cm-vr-searchMatchActive");
+  });
+
+  it("focuses the editor without collapsing the selected match when its active highlight is clicked", () => {
+    const { getProvider, getEditorView } = renderEditor("alpha beta alpha gamma");
+    const findInput = document.createElement("input");
+    document.body.appendChild(findInput);
+    findInput.focus();
+
+    act(() => {
+      getProvider()?.find("alpha", { matchCase: false, wholeWord: false });
+    });
+    expect(getEditorView()?.state.selection.main).toMatchObject({ from: 0, to: 5 });
+
+    const activeMatch = document.querySelector(".cm-vr-searchMatchActive");
+    expect(activeMatch).toBeInTheDocument();
+    act(() => {
+      activeMatch?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+    });
+
+    expect(getEditorView()?.hasFocus).toBe(true);
+    expect(getEditorView()?.state.selection.main).toMatchObject({ from: 0, to: 5 });
+    findInput.remove();
   });
 
   it("clears source search marks when the find query is emptied", () => {

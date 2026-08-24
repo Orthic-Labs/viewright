@@ -1,5 +1,8 @@
 import type { EditorView } from "@codemirror/view";
 
+const scrollRevision = new WeakMap<EditorView, number>();
+const MAX_SCROLL_MEASURES = 8;
+
 /**
  * Scroll a document position to vertical center, reliably.
  *
@@ -11,18 +14,42 @@ import type { EditorView } from "@codemirror/view";
  */
 export function scrollPosIntoView(view: EditorView, pos: number): void {
   const target = Math.max(0, Math.min(pos, view.state.doc.length));
-  let tries = 0;
-  const apply = () => {
-    const sc = view.scrollDOM;
-    const block = view.lineBlockAt(target);
-    const margin = Math.max(0, (sc.clientHeight - block.height) / 2);
-    const want = Math.max(0, Math.min(block.top - margin, sc.scrollHeight - sc.clientHeight));
-    if (Math.abs(sc.scrollTop - want) > 2 && tries++ < 5) {
-      sc.scrollTop = want;
-      // Re-measure: real heights replace estimates for the lines we just scrolled into, so the next
-      // pass lands precisely. Bounded so a degenerate layout can't loop forever.
-      view.requestMeasure({ read: () => undefined, write: apply });
-    }
+  const revision = (scrollRevision.get(view) ?? 0) + 1;
+  scrollRevision.set(view, revision);
+  let measures = 0;
+  let stablePaints = 0;
+
+  const isCurrent = () => view.dom.isConnected && scrollRevision.get(view) === revision;
+  const schedule = () => {
+    if (!isCurrent() || measures >= MAX_SCROLL_MEASURES) return;
+    measures += 1;
+    view.requestMeasure({
+      read: () => {
+        if (!isCurrent()) return null;
+        const sc = view.scrollDOM;
+        const block = view.lineBlockAt(target);
+        const margin = Math.max(0, (sc.clientHeight - block.height) / 2);
+        return Math.max(
+          0,
+          Math.min(block.top - margin, sc.scrollHeight - sc.clientHeight),
+        );
+      },
+      write: (want) => {
+        if (want === null || !isCurrent()) return;
+        const sc = view.scrollDOM;
+        if (Math.abs(sc.scrollTop - want) > 2) {
+          sc.scrollTop = want;
+          stablePaints = 0;
+        } else {
+          stablePaints += 1;
+        }
+
+        // CodeMirror replaces offscreen line-height estimates only after the newly reached viewport
+        // paints. Immediate requestMeasure recursion sees the same estimate and stops too early,
+        // leaving long wrapped-source matches outside the drawer. Wait for paint, then converge.
+        if (stablePaints < 2 && measures < MAX_SCROLL_MEASURES) requestAnimationFrame(schedule);
+      },
+    });
   };
-  view.requestMeasure({ read: () => undefined, write: apply });
+  schedule();
 }
