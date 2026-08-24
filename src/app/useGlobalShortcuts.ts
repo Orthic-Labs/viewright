@@ -162,23 +162,14 @@ export function useGlobalShortcuts({
         reloadActiveDoc();
         return;
       }
-      // F12: for an HTML doc, TOGGLE ViewRight's integrated source view (same as the "source" button)
-      // — not the detached WebView2 devtools window. A disk HTML file has a real source you can edit +
-      // save, so the source drawer is the right inspect surface. For everything else — including a
-      // localhost web preview, which has NO local source file (it's a remote dev server) — fall back to
-      // the raw WebView2 devtools, the only inspect available there.
+      // F12 always opens the WebView inspector. HTML source remains an explicit app control; replacing
+      // the platform-standard DevTools shortcut with that drawer broke browser parity.
       if (e.key === "F12" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
         e.preventDefault();
-        if (latest.active?.format === "html")
-          window.dispatchEvent(new Event("viewright:html-toggle-source"));
-        else void openDevtools();
+        void openDevtools();
         return;
       }
-      // Devtools chord — the ONLY inspect path that works on macOS. Bare F12 is unreachable there
-      // unless the user has flipped "Use F1, F2 as standard function keys" (macOS keeps F12 as
-      // volume-up by default), and even when it does arrive an HTML doc spends it on the source
-      // drawer above. WebView2 supplies its own F12/Ctrl+Shift+I on Windows; WKWebView supplies
-      // nothing, so without this chord the Mac build has no keyboard route to the inspector at all.
+      // Devtools chord — the reliable inspect path on macOS, where bare F12 is normally volume-up.
       // Accepts Cmd+Opt+I (mac convention) and Ctrl+Shift+I (Windows/Linux convention).
       // Matches e.code, NOT e.key: Option+I on a US layout emits a dead-key circumflex, so a
       // key-based comparison silently never fires.

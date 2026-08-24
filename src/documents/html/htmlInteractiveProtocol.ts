@@ -19,6 +19,7 @@ export const INTERACTIVE_HTML_ZOOM_RESET = "viewright:interactive-html-zoom-rese
 // the parent can't read its DOM — and only the query/step commands and the {count, activeIndex}
 // results travel across postMessage. FIND_OPEN is the in-frame Ctrl+F asking the app to show its FindBar.
 export const INTERACTIVE_HTML_FIND_OPEN = "viewright:interactive-html-find-open";
+export const INTERACTIVE_HTML_OPEN_DEVTOOLS = "viewright:interactive-html-open-devtools";
 export const INTERACTIVE_HTML_FIND = "viewright:interactive-html-find";
 export const INTERACTIVE_HTML_FIND_STEP = "viewright:interactive-html-find-step";
 export const INTERACTIVE_HTML_FIND_CLEAR = "viewright:interactive-html-find-clear";
@@ -207,6 +208,13 @@ export function isInteractiveFindOpen(data: unknown, sessionId: string): boolean
   if (!isObject(data)) return false;
   const msg = data as { type?: unknown; sessionId?: unknown };
   return msg.type === INTERACTIVE_HTML_FIND_OPEN && msg.sessionId === sessionId;
+}
+
+/** F12 / inspect chord pressed while focus is inside the opaque-origin frame. */
+export function isInteractiveOpenDevtools(data: unknown, sessionId: string): boolean {
+  if (!isObject(data)) return false;
+  const msg = data as { type?: unknown; sessionId?: unknown };
+  return msg.type === INTERACTIVE_HTML_OPEN_DEVTOOLS && msg.sessionId === sessionId;
 }
 
 /** The sandboxed preview applied its own Ctrl/Cmd+wheel zoom and reports the current percent. */

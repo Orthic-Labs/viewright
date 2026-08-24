@@ -18,6 +18,14 @@ describe("bridgeScript", () => {
     expect(script).toContain("textSelection: editTextSelection(hit, event)");
     expect(script).toContain("document.caretRangeFromPoint");
   });
+
+  it("forwards F12 and the inspect chord from the opaque Interactive frame", () => {
+    const script = bridgeScript("session");
+
+    expect(script).toContain('e.key === "F12"');
+    expect(script).toContain('e.code === "KeyI"');
+    expect(script).toContain("viewright:interactive-html-open-devtools");
+  });
 });
 
 describe("bridgeScript zoom reset", () => {

@@ -472,9 +472,11 @@ try {
     "Interactive Cancel leaves rendered source untouched",
     `!${safePmOpen} &&
       !document.querySelector('[role="toolbar"][aria-label="HTML rich edit"]') &&
+      !!document.querySelector('iframe[title="Interactive HTML preview"]') &&
       !${currentSrcdoc}.includes('Cancelled Interactive body')`,
   );
-  await openInlineEditor(cdp, "HTML preview");
+  await waitForPreviewReady(cdp, "Interactive HTML preview", { bridge: true });
+  await openInlineEditor(cdp, "Interactive HTML preview");
   await evaluate(cdp, "focus reopened Interactive block", `${safePm}?.focus()`);
   await key(cdp, "a", "KeyA", 65, 2);
   await typeText(cdp, "Committed Interactive body");
@@ -486,7 +488,8 @@ try {
   await waitFor(
     cdp,
     "Interactive Done source applied",
-    `${currentSrcdoc}.includes('Committed Interactive body') && !${safePmOpen}`,
+    `${currentSrcdoc}.includes('Committed Interactive body') && !${safePmOpen} &&
+      !!document.querySelector('iframe[title="Interactive HTML preview"]')`,
   );
   const boundedDone = await evaluateJson(
     cdp,
@@ -1339,7 +1342,9 @@ try {
     `(() => { const s = ${srcdocOf("HTML preview")}; return { hasImage: s.includes('src="https://example.com/inserted.png"'), keptSiblings: ['lead', 'pic'].every((k) => s.includes('data-keep="' + k + '"')) }; })()`,
   );
   if (!imageInsertSource.hasImage || !imageInsertSource.keptSiblings)
-    throw new Error(`Image insertion changed sibling source blocks: ${JSON.stringify(imageInsertSource)}`);
+    throw new Error(
+      `Image insertion changed sibling source blocks: ${JSON.stringify(imageInsertSource)}`,
+    );
 
   evidence.rich = {
     linkControls: linkLabels.filter((l) => /link/i.test(l)),

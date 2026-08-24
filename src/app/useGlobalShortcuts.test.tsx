@@ -124,7 +124,7 @@ describe("useGlobalShortcuts", () => {
     expect(handlers.reopenClosed).toHaveBeenCalled();
   });
 
-  it("opens devtools on Cmd+Opt+I / Ctrl+Shift+I, including for HTML where F12 is the source drawer", () => {
+  it("opens devtools on Cmd+Opt+I / Ctrl+Shift+I / F12, including for HTML", () => {
     const handlers = makeHandlers();
     render(<Harness handlers={handlers} />);
     openDevtoolsMock.mockClear();
@@ -137,9 +137,8 @@ describe("useGlobalShortcuts", () => {
     press({ key: "I", code: "KeyI", ctrlKey: true, shiftKey: true });
     expect(openDevtoolsMock).toHaveBeenCalledTimes(2);
 
-    // The active doc is HTML, so bare F12 must still go to the source drawer, not devtools.
     press({ key: "F12" });
-    expect(openDevtoolsMock).toHaveBeenCalledTimes(2);
+    expect(openDevtoolsMock).toHaveBeenCalledTimes(3);
   });
 
   it("toggles the sidebar (Ctrl+E) and resets zoom (Ctrl+0)", () => {

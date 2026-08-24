@@ -17,7 +17,7 @@ import {
   trackHtmlIframe,
   trackHtmlObserver,
 } from "./htmlResourceLifecycle";
-import { grantRelativeFile, openExternal } from "../../state/tauriBridge";
+import { grantRelativeFile, openDevtools, openExternal } from "../../state/tauriBridge";
 import { BackToTopButton } from "../BackToTopButton";
 import {
   safeBlockTargetFromElement,
@@ -437,6 +437,15 @@ export function HtmlViewer({
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
+      const openInspector =
+        (e.key === "F12" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) ||
+        ((e.ctrlKey || e.metaKey) && (e.altKey || e.shiftKey) && e.code === "KeyI");
+      if (openInspector) {
+        e.preventDefault();
+        e.stopPropagation();
+        void openDevtools();
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
         e.preventDefault();
         onRequestFindRef.current?.();

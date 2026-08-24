@@ -2,6 +2,7 @@ import { useEffect, type MutableRefObject, type RefObject } from "react";
 import {
   INTERACTIVE_HTML_SCROLL,
   isInteractiveFindOpen,
+  isInteractiveOpenDevtools,
   isInteractiveFindResult,
   isInteractiveHtmlLinkMessage,
   isInteractiveHtmlLinkHoverMessage,
@@ -17,6 +18,7 @@ import {
   onContextOpenLinkTab,
   onContextViewSource,
   openExternal,
+  openDevtools,
 } from "../../state/tauriBridge";
 import { printIsolatedHtmlMarkup } from "../../app/documentPrinting";
 import { logError } from "../../state/diagnostics";
@@ -108,6 +110,10 @@ export function useHtmlDocumentBridge({
       // The sandboxed frame's Ctrl+F asks the app to open its FindBar (the frame can't reach it directly).
       if (isInteractiveFindOpen(event.data, sessionId)) {
         onRequestFind?.();
+        return;
+      }
+      if (isInteractiveOpenDevtools(event.data, sessionId)) {
+        void openDevtools();
         return;
       }
       // A find result from the frame — hand it to the preview-find hook to settle its pending promise.

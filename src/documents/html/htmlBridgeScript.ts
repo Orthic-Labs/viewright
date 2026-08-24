@@ -8,6 +8,7 @@ import {
   INTERACTIVE_HTML_ZOOM,
   INTERACTIVE_HTML_ZOOM_RESET,
   INTERACTIVE_HTML_FIND_OPEN,
+  INTERACTIVE_HTML_OPEN_DEVTOOLS,
   INTERACTIVE_HTML_FIND,
   INTERACTIVE_HTML_FIND_STEP,
   INTERACTIVE_HTML_FIND_CLEAR,
@@ -66,6 +67,7 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
   const zoomType = ${JSON.stringify(INTERACTIVE_HTML_ZOOM)};
   const zoomResetType = ${JSON.stringify(INTERACTIVE_HTML_ZOOM_RESET)};
   const findOpenType = ${JSON.stringify(INTERACTIVE_HTML_FIND_OPEN)};
+  const openDevtoolsType = ${JSON.stringify(INTERACTIVE_HTML_OPEN_DEVTOOLS)};
   const findType = ${JSON.stringify(INTERACTIVE_HTML_FIND)};
   const stepType = ${JSON.stringify(INTERACTIVE_HTML_FIND_STEP)};
   const clearType = ${JSON.stringify(INTERACTIVE_HTML_FIND_CLEAR)};
@@ -422,6 +424,15 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
 
   // Find shortcuts fire inside this frame, so ask the parent to open the app FindBar.
   window.addEventListener("keydown", (e) => {
+    const openDevtools =
+      (e.key === "F12" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) ||
+      ((e.ctrlKey || e.metaKey) && (e.altKey || e.shiftKey) && e.code === "KeyI");
+    if (openDevtools) {
+      e.preventDefault();
+      e.stopPropagation();
+      parent.postMessage({ type: openDevtoolsType, sessionId }, parentTarget);
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && !e.altKey) {
       const k = (e.key || "").toLowerCase();
       if (k === "f" || k === "g") {

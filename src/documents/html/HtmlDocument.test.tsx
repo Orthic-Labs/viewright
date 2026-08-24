@@ -1108,7 +1108,7 @@ describe("HtmlDocument rendered-pane edit persistence", () => {
       </SettingsProvider>,
     );
 
-    const iframe = (await screen.findByTitle("HTML preview")) as HTMLIFrameElement;
+    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
     await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("From disk"));
   });
 });

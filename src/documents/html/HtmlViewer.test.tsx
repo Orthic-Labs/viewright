@@ -7,6 +7,7 @@ import { webKitSelectedWordTarget } from "./htmlViewerUtils";
 
 const bridge = vi.hoisted(() => ({
   grantRelativeFile: vi.fn(async () => "D:/site/other.html"),
+  openDevtools: vi.fn(async () => {}),
   openExternal: vi.fn(async () => {}),
   readRelativeAsset: vi.fn(async () => null),
 }));
@@ -152,6 +153,28 @@ describe("HtmlViewer find bridge", () => {
     });
 
     expect(onRequestFind).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens DevTools when its shortcut is pressed inside Safe preview", async () => {
+    bridge.openDevtools.mockClear();
+    render(<HtmlViewer content="<p>Inspect me</p>" />);
+    const iframe = screen.getByTitle("HTML preview") as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.contentDocument?.body).toBeTruthy());
+
+    act(() => {
+      iframe.contentDocument?.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "^",
+          code: "KeyI",
+          metaKey: true,
+          altKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+
+    expect(bridge.openDevtools).toHaveBeenCalledTimes(1);
   });
 
   it("also catches Ctrl+F at the iframe window boundary", async () => {
@@ -338,9 +361,11 @@ describe("HtmlViewer find bridge", () => {
     iframe.dispatchEvent(new Event("load"));
 
     act(() => {
-      doc.querySelector("a")?.dispatchEvent(
-        new MouseEvent("click", { bubbles: true, cancelable: true, composed: true }),
-      );
+      doc
+        .querySelector("a")
+        ?.dispatchEvent(
+          new MouseEvent("click", { bubbles: true, cancelable: true, composed: true }),
+        );
     });
 
     await waitFor(() =>

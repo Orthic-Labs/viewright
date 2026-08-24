@@ -14,6 +14,7 @@
  */
 import "@testing-library/jest-dom/vitest";
 import "./HtmlDocument.bridge-mock";
+import * as tauriBridge from "../../state/tauriBridge";
 // documentPrinting.ts statically imports pdfjs-dist; its canvas module touches DOMMatrix at eval
 // time, which jsdom lacks. This test never prints, so a bare mock is enough.
 vi.mock("pdfjs-dist", () => ({ getDocument: vi.fn(), GlobalWorkerOptions: {} }));
@@ -26,7 +27,10 @@ import { BlockDraftProvider } from "../../app/BlockDraftContext";
 import { createBlockDraftRegistry } from "../../app/blockDrafts";
 import { HtmlDocument } from "./HtmlDocument";
 import { makeProps } from "./HtmlDocument.test-utils";
-import { INTERACTIVE_HTML_EDIT_VISUAL } from "./htmlInteractiveProtocol";
+import {
+  INTERACTIVE_HTML_EDIT_VISUAL,
+  INTERACTIVE_HTML_OPEN_DEVTOOLS,
+} from "./htmlInteractiveProtocol";
 import type { ViewMode } from "../types";
 
 function ControlledHtml(props: Record<string, unknown>) {
@@ -92,6 +96,58 @@ const safeDocument = () =>
 const safeEditorMarker = () => safeDocument().querySelector(".ProseMirror");
 
 describe("HTML rich-edit acceptance lock", () => {
+  it("opens DevTools from a shortcut forwarded by Interactive preview", async () => {
+    const openDevtools = vi.mocked(tauriBridge.openDevtools);
+    openDevtools.mockClear();
+    renderWithRegistry({ view: "interactive", text: "<p>Original text</p>" });
+    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
+    const sessionId = JSON.parse(
+      (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = (\"[^\"]+\")/)?.[1] ?? '""',
+    );
+
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        source: iframe.contentWindow,
+        data: { type: INTERACTIVE_HTML_OPEN_DEVTOOLS, sessionId },
+      }),
+    );
+
+    await waitFor(() => expect(openDevtools).toHaveBeenCalledTimes(1));
+  });
+
+  it("restores Interactive when a transient Safe target cannot resolve against source", async () => {
+    const onChangeView = vi.fn();
+    renderWithRegistry({ view: "interactive", text: "<p>Original text</p>", onChangeView });
+    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
+    const sessionId = JSON.parse(
+      (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = (\"[^\"]+\")/)?.[1] ?? '""',
+    );
+
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        source: iframe.contentWindow,
+        data: {
+          type: INTERACTIVE_HTML_EDIT_VISUAL,
+          sessionId,
+          text: "Unmapped target",
+          tagName: "p",
+          pagePath: "D:\\site\\index.html",
+          childPath: [99],
+          fingerprint: "p|||Unmapped target",
+          geometry: { left: 10, top: 20, width: 240, height: 36 },
+          style: {},
+        },
+      }),
+    );
+
+    await waitFor(() => expect(onChangeView).toHaveBeenCalledWith("preview"));
+    await waitFor(() => expect(onChangeView).toHaveBeenCalledWith("interactive"));
+    expect(await screen.findByTitle("Interactive HTML preview")).toBeInTheDocument();
+    expect(screen.queryByRole("toolbar", { name: "HTML rich edit" })).toBeNull();
+  });
+
   it("pins the rich-edit controls into the document top toolbar, not the overlay", async () => {
     const onChangeView = vi.fn();
     renderWithRegistry({ view: "interactive", text: "<p>Original text</p>", onChangeView });
@@ -111,7 +167,13 @@ describe("HTML rich-edit acceptance lock", () => {
 
   it("commits a top-toolbar block rename as one atomic source transaction", async () => {
     const onChange = vi.fn();
-    renderWithRegistry({ view: "interactive", text: "<p>Original text</p>", onChange });
+    const onChangeView = vi.fn();
+    renderWithRegistry({
+      view: "interactive",
+      text: "<p>Original text</p>",
+      onChange,
+      onChangeView,
+    });
     await openSession();
 
     fireEvent.click(screen.getByRole("button", { name: "Block type" }));
@@ -124,7 +186,8 @@ describe("HTML rich-edit acceptance lock", () => {
     await waitFor(() =>
       expect(screen.queryByRole("toolbar", { name: "HTML rich edit" })).toBeNull(),
     );
-    expect(safeEditorMarker()).toBeNull();
+    await waitFor(() => expect(onChangeView).toHaveBeenCalledWith("interactive"));
+    expect(await screen.findByTitle("Interactive HTML preview")).toBeInTheDocument();
   });
 
   it("updates the live H1 DOM and authoring row before Done without writing canonical source", async () => {
@@ -350,10 +413,12 @@ describe("HTML rich-edit acceptance lock", () => {
 
   it("closes the session from the top-toolbar Cancel with zero source writes", async () => {
     const onChange = vi.fn();
+    const onChangeView = vi.fn();
     const registry = renderWithRegistry({
       view: "interactive",
       text: "<p>Original text</p>",
       onChange,
+      onChangeView,
     });
     await openSession();
 
@@ -372,7 +437,8 @@ describe("HTML rich-edit acceptance lock", () => {
       () => expect(screen.queryByRole("toolbar", { name: "HTML rich edit" })).toBeNull(),
       { timeout: 2500 },
     );
-    expect(safeEditorMarker()).toBeNull();
+    await waitFor(() => expect(onChangeView).toHaveBeenCalledWith("interactive"));
+    expect(await screen.findByTitle("Interactive HTML preview")).toBeInTheDocument();
     expect(onChange).not.toHaveBeenCalled();
   });
 
@@ -438,9 +504,7 @@ describe("HTML rich-edit acceptance lock", () => {
     fireEvent.click(screen.getByRole("button", { name: "Apply prompt" }));
 
     await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
-    expect(onChange.mock.calls[0]?.[0]).toBe(
-      '<p>Original text<img src="assets/new.png"></p>',
-    );
+    expect(onChange.mock.calls[0]?.[0]).toBe('<p>Original text<img src="assets/new.png"></p>');
   });
 
   it("Escape from the top toolbar discards without a source write", async () => {

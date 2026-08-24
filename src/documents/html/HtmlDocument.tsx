@@ -298,20 +298,6 @@ export function HtmlDocument({
   // or superseded build can never strand it on screen.
   const srcDocRef = useRef("");
   const pendingEditorCloseRef = useRef<{ srcDocAtCommit: string; timer: number } | null>(null);
-  const clearPendingEditorClose = useCallback(() => {
-    const pending = pendingEditorCloseRef.current;
-    if (!pending) return;
-    window.clearTimeout(pending.timer);
-    pendingEditorCloseRef.current = null;
-    setSafeTarget(null);
-  }, []);
-  const closeInlineEditor = useCallback(() => {
-    if (pendingEditorCloseRef.current) return;
-    pendingEditorCloseRef.current = {
-      srcDocAtCommit: srcDocRef.current,
-      timer: window.setTimeout(clearPendingEditorClose, 1_200),
-    };
-  }, [clearPendingEditorClose]);
 
   useCloseFindOnSurfaceChange(drawerOpen, !!findMode, onCloseFind);
   // The content the preview currently renders. Updated only on navigation,
@@ -456,10 +442,34 @@ export function HtmlDocument({
     | "preview";
   const [safeTarget, setSafeTarget] = useState<HtmlSafeBlockTarget | null>(null);
   const pendingSafeTargetRef = useRef<HtmlSafeBlockTarget | null>(null);
+  const restoreInteractiveAfterEditRef = useRef(false);
   const [richFormatting, setRichFormatting] = useState<HtmlEditorToolbarState>();
   // Narrow controls for the active rich-edit session; the top toolbar dereferences this at event
   // time (the editor mounts in the same render pass that first shows the toolbar).
   const richEditRef = useRef<HtmlSafeBlockEditorHandle | null>(null);
+
+  const restoreInteractiveAfterTransientEdit = useCallback(() => {
+    if (!restoreInteractiveAfterEditRef.current) return;
+    restoreInteractiveAfterEditRef.current = false;
+    pendingSafeTargetRef.current = null;
+    if (onChangeView) onChangeView("interactive");
+    else setFallbackView("interactive");
+  }, [onChangeView]);
+  const clearPendingEditorClose = useCallback(() => {
+    const pending = pendingEditorCloseRef.current;
+    if (!pending) return;
+    window.clearTimeout(pending.timer);
+    pendingEditorCloseRef.current = null;
+    setSafeTarget(null);
+    restoreInteractiveAfterTransientEdit();
+  }, [restoreInteractiveAfterTransientEdit]);
+  const closeInlineEditor = useCallback(() => {
+    if (pendingEditorCloseRef.current) return;
+    pendingEditorCloseRef.current = {
+      srcDocAtCommit: srcDocRef.current,
+      timer: window.setTimeout(clearPendingEditorClose, 1_200),
+    };
+  }, [clearPendingEditorClose]);
 
   useEffect(() => {
     if (!active || mode !== "interactive" || drawerOpen || error) return;
@@ -635,13 +645,13 @@ export function HtmlDocument({
       if (drawerOpen) {
         toast("Close Source before entering HTML rich edit.", "error");
         sourceEditorRef.current?.focus();
-        return;
+        return false;
       }
-      if (target.pagePath !== activePath) return;
+      if (target.pagePath !== activePath) return false;
       const match = resolveSafeBlockTarget(activeBufferRef.current, target);
       if (!match) {
         toast("This content can only be edited in Source", "error");
-        return;
+        return false;
       }
       const identity = { documentPath: entryPath, pagePath: activePath };
       const existingDraft = blockDrafts.get(identity);
@@ -656,7 +666,7 @@ export function HtmlDocument({
           toast("Finish the current HTML edit before selecting another block.", "error");
           richEditRef.current?.focus();
         }
-        return;
+        return sameTarget;
       }
       const started = blockDrafts.begin({
         identity,
@@ -772,6 +782,7 @@ export function HtmlDocument({
         },
       });
       if (started.ok) setSafeTarget(target);
+      return started.ok;
     },
     [
       activePath,
@@ -790,6 +801,7 @@ export function HtmlDocument({
   const handleSafeBlockTarget = useCallback(
     (target: HtmlSafeBlockTarget) => {
       if (mode === "interactive") {
+        restoreInteractiveAfterEditRef.current = true;
         pendingSafeTargetRef.current = target;
         if (onChangeView) onChangeView("preview");
         else setFallbackView("preview");
@@ -803,8 +815,8 @@ export function HtmlDocument({
     const target = pendingSafeTargetRef.current;
     if (mode !== "preview" || !target) return;
     pendingSafeTargetRef.current = null;
-    openSafeBlockTarget(target);
-  }, [mode, openSafeBlockTarget]);
+    if (!openSafeBlockTarget(target)) restoreInteractiveAfterTransientEdit();
+  }, [mode, openSafeBlockTarget, restoreInteractiveAfterTransientEdit]);
 
   // Contextual structural operations from the block editor's properties surface (Stage 6). One
   // transaction per logical operation: the open draft text commits first if it was modified (the
@@ -1048,7 +1060,10 @@ export function HtmlDocument({
     if (previousPath !== activePath) {
       const previousIdentity = { documentPath: entryPath, pagePath: previousPath };
       void blockDrafts.resolve(previousIdentity, "view-change", "discard");
-      if (safeTarget?.pagePath === previousPath) setSafeTarget(null);
+      if (safeTarget?.pagePath === previousPath) {
+        setSafeTarget(null);
+        restoreInteractiveAfterTransientEdit();
+      }
       return;
     }
     if (!safeTarget) return;
@@ -1064,8 +1079,17 @@ export function HtmlDocument({
       blockHistoryRef.current = blockHistoryRef.current.filter((e) => e.pagePath !== activePath);
       redoHistoryRef.current = redoHistoryRef.current.filter((e) => e.pagePath !== activePath);
       setSafeTarget(null);
+      restoreInteractiveAfterTransientEdit();
     }
-  }, [activeBuffer, activePath, blockDrafts, entryPath, revisionForSource, safeTarget]);
+  }, [
+    activeBuffer,
+    activePath,
+    blockDrafts,
+    entryPath,
+    restoreInteractiveAfterTransientEdit,
+    revisionForSource,
+    safeTarget,
+  ]);
 
   // History/undo handler for block Done — applies the exact inverse plan through the transaction
   // engine (same revision/exact-slice/containment machinery as forward edits). A stale inverse
@@ -1623,6 +1647,16 @@ export function HtmlDocument({
   );
   void blockDraftTick;
   const blockSnapshot = safeTarget ? blockDrafts.get(blockIdentity) : undefined;
+  useEffect(() => {
+    if (!safeTarget || blockSnapshot) return;
+    const pending = pendingEditorCloseRef.current;
+    if (pending) {
+      window.clearTimeout(pending.timer);
+      pendingEditorCloseRef.current = null;
+    }
+    setSafeTarget(null);
+    restoreInteractiveAfterTransientEdit();
+  }, [blockSnapshot, restoreInteractiveAfterTransientEdit, safeTarget]);
   // Resolve the live iframeTarget element for in-frame mounting (safe mode). The element is
   // looked up from safeTarget.childPath inside safeIframeRef's contentDocument. Growth pushes
   // following sibling in normal flow — no geometry translation.
@@ -1720,6 +1754,7 @@ export function HtmlDocument({
     );
     if (result.outcome === "discarded" || result.outcome === "missing") {
       setSafeTarget(null);
+      restoreInteractiveAfterTransientEdit();
       if (exactRange) pendingInspectRangeRef.current = exactRange;
       setDrawerOpen(true);
       if (exactRange && sourceEditorRef.current) {
@@ -1729,7 +1764,14 @@ export function HtmlDocument({
         });
       }
     }
-  }, [activePath, blockDrafts, entryPath, revealSourceRange, safeTarget]);
+  }, [
+    activePath,
+    blockDrafts,
+    entryPath,
+    restoreInteractiveAfterTransientEdit,
+    revealSourceRange,
+    safeTarget,
+  ]);
   // Keep applicability beside source resolution, not in toolbar React. A command is enabled only
   // when its existing pure planner can make an atomic proposal against this exact canonical target.
   const canRunRichOp = useCallback(
