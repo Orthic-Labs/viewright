@@ -151,9 +151,22 @@ authoritative. Receipts:
 .gstack/qa-reports/native-qa-2026-08-23/contract15-current-markdown.json
 ```
 
-Matrix disposition: A is **UNKNOWN** because its Typora-absent open sequence was not completed; B,
-D, & E are **NOT RUN** because exact install/update sequences were not performed. Registration-only
-unregister/reregister observations exist but are not mislabeled as installs or updates.
+That earlier partial matrix was superseded on 2026-08-24 by installed 0.1.99 acceptance. Scenarios
+A–E are **PASS** with real app lifecycle events & Finder opens: ViewRight-only install, Typora
+installed afterward, explicit ViewRight choice, same-version Typora reinstall, & ViewRight
+0.1.98→0.1.99 in-place update. Both Markdown UTIs stayed with ViewRight through Typora reinstall &
+ViewRight update. Finder Get Info then explicitly changed both to Typora; launching ViewRight did not
+silently reassert either handler. Final explicit product action restored both UTIs to
+`/Applications/ViewRight.app`, & Finder double-click opened fresh `.markdown` in ViewRight.
+
+```text
+.gstack/qa-reports/native-qa-2026-08-24/contract15-matrix-evidence-0.1.99.json
+.gstack/qa-reports/native-qa-2026-08-24/contract15-matrix-result-0.1.99.json
+```
+
+Harness validation reports A, B, C, D, & E `PASS`. ViewRight 0.1.99, Typora 1.14.9, production app
+data, & final default-handler state were restored; app-data file hashes match the pre-matrix snapshot
+exactly, fixtures retain no per-file override, & no ViewRight or Typora process remains.
 
 An older ad-hoc QA process requested access to production Keychain item `cc.viewright.device`. No
 password was entered & no access was granted. Debug, `dev-native`, & `qa-native` builds now use

@@ -30,6 +30,11 @@ Last updated: 2026-08-24
 - Signed installed-app QA reverified HTML rich controls, text/highlight/font-size palettes, external
   Safari routing, Markdown tools/image dialog, all seven association groups / 86 extensions, & clean
   shutdown. Build only: no R2 upload, updater manifest publication, GitHub Release, or other upload.
+- Contract 15 installed matrix A–E now passes with real ViewRight/Typora install, reinstall, update,
+  explicit-default, & Finder-open events. ViewRight 0.1.98→0.1.99 preserved explicit handlers;
+  ViewRight did not reassert after Finder explicitly chose Typora. Final state restores both Markdown
+  UTIs to `/Applications/ViewRight.app`, restores production app data hash-for-hash, & leaves both
+  apps closed. Receipts: `.gstack/qa-reports/native-qa-2026-08-24/contract15-matrix-{evidence,result}-0.1.99.json`.
 
 ## 0.1.88 mac installer — six dogfooding fixes (2026-08-17)
 
