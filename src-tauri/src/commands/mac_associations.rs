@@ -19,6 +19,10 @@ pub(crate) const TYPORA_MARKDOWN_UTI: &str = "io.typora.markdown";
 pub(crate) const VIEWRIGHT_MDX_UTI: &str = "app.viewright.mdx";
 pub(crate) const VIEWRIGHT_BUNDLE_ID: &str = "app.viewright";
 
+#[cfg(target_os = "macos")]
+static ASSOCIATION_REQUEST_PENDING: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
 /// The UTIs ViewRight declares support for. Order is stable so the Settings
 /// diagnostics list reads canonically (Markdown first, MDX last).
 pub(crate) fn markdown_handler_target_utis() -> [&'static str; 3] {
@@ -182,13 +186,16 @@ pub fn file_association_status() -> Result<FileAssociationStatus, String> {
 
 #[cfg(not(target_os = "macos"))]
 #[tauri::command]
-pub fn set_markdown_default_handler() -> Result<SetMarkdownDefaultHandlerResult, String> {
+pub fn set_markdown_default_handler(
+    _app: tauri::AppHandle,
+) -> Result<SetMarkdownDefaultHandlerResult, String> {
     Err("Markdown file associations are managed on macOS only.".to_string())
 }
 
 #[cfg(not(target_os = "macos"))]
 #[tauri::command]
 pub async fn set_file_association_defaults(
+    _app: tauri::AppHandle,
     _format_ids: Vec<String>,
 ) -> Result<SetFileAssociationDefaultsResult, String> {
     Err("File associations are managed on macOS only.".to_string())
@@ -256,6 +263,14 @@ mod imp {
     use super::*;
     use std::collections::HashSet;
     use std::path::{Path, PathBuf};
+
+    thread_local! {
+        /// AppKit may finish a default-application request after its initiating
+        /// call returns. Keep completion alive on main thread until invocation.
+        static PENDING_ASSOCIATION_COMPLETION: std::cell::RefCell<
+            Option<block2::RcBlock<dyn Fn(*mut objc2_foundation::NSError)>>
+        > = const { std::cell::RefCell::new(None) };
+    }
 
     const KCF_STRING_ENCODING_UTF8: u32 = 0x0800_0100;
 
@@ -378,15 +393,13 @@ mod imp {
         }
     }
 
-    /// Sets ViewRight as the handler for `uti`. Prefers the public
-    /// `NSWorkspace.setDefaultApplicationAtURL:toOpenContentType:completionHandler:`
-    /// API; falls back to `LSSetDefaultRoleHandlerForContentType` only when
-    /// that modern API is unavailable. A consent denial or other completion
-    /// error must not be bypassed by a legacy write.
-    pub fn set_handler_to_viewright(uti: &str) -> bool {
-        if let Some(result) = nsworkspace_set_handler(uti) {
-            return result;
-        }
+    pub fn handler_is_viewright(uti: &str) -> bool {
+        preferred_handler(uti).as_deref() == Some(VIEWRIGHT_BUNDLE_ID)
+    }
+
+    /// Legacy public CoreServices fallback. Call only when the modern
+    /// NSWorkspace selector is unavailable, never after denial or timeout.
+    pub fn set_handler_to_viewright_legacy(uti: &str) -> bool {
         let Some(uti_cf) = CfString::new(uti) else {
             return false;
         };
@@ -403,10 +416,14 @@ mod imp {
         status == 0
     }
 
-    /// `None` means the modern API is unavailable and the legacy fallback is
-    /// allowed. `Some(false)` means the request ran and failed (including a
-    /// user-declined consent sheet), so no fallback may circumvent that result.
-    fn nsworkspace_set_handler(uti: &str) -> Option<bool> {
+    /// Begin one public NSWorkspace request on AppKit's main thread.
+    /// `None` means the modern selector is unavailable & legacy fallback is
+    /// allowed. `Some(())` means completion (including denial) will arrive on
+    /// `sender`; callers must never bypass it with a legacy write.
+    pub fn start_nsworkspace_set_handler(
+        uti: &str,
+        sender: std::sync::mpsc::SyncSender<bool>,
+    ) -> Option<()> {
         // Contract 15 §4.2 — NSWorkspace is the preferred public API:
         // `NSWorkspace.sharedWorkspace.setDefaultApplicationAtURL:toOpenContentType:completionHandler:`
         // via `UTType.typeWithIdentifier:` and `NSBundle.mainBundle.bundleURL`.
@@ -431,7 +448,12 @@ mod imp {
             let ns_uti = NSString::from_str(uti);
             let ut_type = match UTType::typeWithIdentifier(&ns_uti) {
                 Some(t) => t,
-                None => return Some(false),
+                None => {
+                    super::ASSOCIATION_REQUEST_PENDING
+                        .store(false, std::sync::atomic::Ordering::Release);
+                    let _ = sender.send(false);
+                    return Some(());
+                }
             };
 
             // Resolve the running application dynamically. This is important
@@ -440,10 +462,16 @@ mod imp {
             // still the stable LaunchServices identity.
             let bundle = NSBundle::mainBundle();
             let Some(bundle_id) = bundle.bundleIdentifier() else {
-                return Some(false);
+                super::ASSOCIATION_REQUEST_PENDING
+                    .store(false, std::sync::atomic::Ordering::Release);
+                let _ = sender.send(false);
+                return Some(());
             };
             if bundle_id.to_string() != VIEWRIGHT_BUNDLE_ID {
-                return Some(false);
+                super::ASSOCIATION_REQUEST_PENDING
+                    .store(false, std::sync::atomic::Ordering::Release);
+                let _ = sender.send(false);
+                return Some(());
             }
             let bundle_url = bundle.bundleURL();
             let workspace = NSWorkspace::sharedWorkspace();
@@ -457,10 +485,18 @@ mod imp {
             // Honors consent sheet: use completionHandler so macOS can present
             // user consent UI. Completion errors are returned to the caller;
             // only unavailable API selectors use the legacy fallback.
-            let (tx, rx) = std::sync::mpsc::sync_channel::<bool>(1);
-            let block = RcBlock::new(move |error: *mut NSError| {
+            let block: RcBlock<dyn Fn(*mut NSError)> = RcBlock::new(move |error: *mut NSError| {
                 let success = error.is_null();
-                let _ = tx.send(success);
+                super::ASSOCIATION_REQUEST_PENDING
+                    .store(false, std::sync::atomic::Ordering::Release);
+                let _ = sender.send(success);
+                PENDING_ASSOCIATION_COMPLETION.with(|pending| {
+                    pending.borrow_mut().take();
+                });
+            });
+
+            PENDING_ASSOCIATION_COMPLETION.with(|pending| {
+                *pending.borrow_mut() = Some(block.clone());
             });
 
             workspace.setDefaultApplicationAtURL_toOpenContentType_completionHandler(
@@ -469,14 +505,7 @@ mod imp {
                 Some(&block),
             );
 
-            // Honor the system consent sheet for up to one minute. A timeout
-            // means completion is unknown, not success; returning false keeps
-            // the UI from claiming success before macOS has accepted it.
-            Some(match rx.recv_timeout(std::time::Duration::from_secs(60)) {
-                Ok(success) => success,
-                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => false,
-                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => false,
-            })
+            Some(())
         }
     }
 
@@ -922,29 +951,79 @@ pub fn markdown_association_status() -> Result<MarkdownAssociationStatus, String
 
 #[cfg(target_os = "macos")]
 #[tauri::command]
-pub async fn set_markdown_default_handler() -> Result<SetMarkdownDefaultHandlerResult, String> {
-    // NSWorkspace delivers its consent completion on macOS's UI run loop. Keep
-    // this synchronous FFI work off Tauri's main thread so the sheet can render
-    // and its completion handler can run while we wait for the verified result.
-    tauri::async_runtime::spawn_blocking(set_markdown_default_handler_blocking)
-        .await
-        .map_err(|error| format!("Markdown association task failed: {error}"))?
-}
-
-#[cfg(target_os = "macos")]
-fn set_markdown_default_handler_blocking() -> Result<SetMarkdownDefaultHandlerResult, String> {
-    // Markdown targets: canonical + Typora + dynamically resolved `.md` UTI (deduped).
+pub async fn set_markdown_default_handler(
+    app: tauri::AppHandle,
+) -> Result<SetMarkdownDefaultHandlerResult, String> {
     let markdown_targets = imp::markdown_targets_for_set();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
     for uti in &markdown_targets {
-        imp::set_handler_to_viewright(uti);
+        if !set_handler_to_viewright(&app, uti, deadline).await {
+            break;
+        }
     }
-    // MDX is a separate ViewRight-owned type — set it best-effort but do not
-    // let its outcome gate Markdown success.
-    let _ = imp::set_handler_to_viewright(VIEWRIGHT_MDX_UTI);
-    // Verify-not-assume: report what LaunchServices/NSWorkspace now believes.
+    // MDX is a separate ViewRight-owned type. Keep it best-effort & never let
+    // its outcome gate Markdown success.
+    if markdown_targets
+        .iter()
+        .all(|uti| imp::handler_is_viewright(uti))
+    {
+        let _ = set_handler_to_viewright(&app, VIEWRIGHT_MDX_UTI, deadline).await;
+    }
     let handlers = imp::handler_statuses(&markdown_targets);
     let all_set = all_markdown_targets_set(&markdown_targets, &handlers);
     Ok(SetMarkdownDefaultHandlerResult { handlers, all_set })
+}
+
+#[cfg(target_os = "macos")]
+async fn set_handler_to_viewright(
+    app: &tauri::AppHandle,
+    uti: &str,
+    deadline: std::time::Instant,
+) -> bool {
+    if imp::handler_is_viewright(uti) {
+        return true;
+    }
+
+    if ASSOCIATION_REQUEST_PENDING
+        .compare_exchange(
+            false,
+            true,
+            std::sync::atomic::Ordering::AcqRel,
+            std::sync::atomic::Ordering::Acquire,
+        )
+        .is_err()
+    {
+        return false;
+    }
+
+    let (sender, receiver) = std::sync::mpsc::sync_channel::<bool>(1);
+    let uti_for_main = uti.to_owned();
+    if app
+        .run_on_main_thread(move || {
+            let modern_sender = sender.clone();
+            if imp::start_nsworkspace_set_handler(&uti_for_main, modern_sender).is_none() {
+                let result = imp::set_handler_to_viewright_legacy(&uti_for_main);
+                ASSOCIATION_REQUEST_PENDING.store(false, std::sync::atomic::Ordering::Release);
+                let _ = sender.send(result);
+            }
+        })
+        .is_err()
+    {
+        ASSOCIATION_REQUEST_PENDING.store(false, std::sync::atomic::Ordering::Release);
+        return false;
+    }
+
+    let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+    if remaining.is_zero() {
+        return false;
+    }
+    // One unresolved consent request ends this action. Every call shares one
+    // deadline, so selected batches cannot multiply timeout by target count.
+    tauri::async_runtime::spawn_blocking(move || {
+        matches!(receiver.recv_timeout(remaining), Ok(true))
+    })
+    .await
+    .unwrap_or(false)
 }
 
 pub(crate) fn selected_file_association_groups(
@@ -1010,24 +1089,28 @@ pub fn file_association_status() -> Result<FileAssociationStatus, String> {
 #[cfg(target_os = "macos")]
 #[tauri::command]
 pub async fn set_file_association_defaults(
+    app: tauri::AppHandle,
     format_ids: Vec<String>,
 ) -> Result<SetFileAssociationDefaultsResult, String> {
     let groups = selected_file_association_groups(&format_ids)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        for group in &groups {
-            for uti in imp::format_target_utis(group) {
-                let _ = imp::set_handler_to_viewright(&uti);
-            }
+    let targets = dedupe_association_targets(
+        groups
+            .iter()
+            .flat_map(imp::format_target_utis)
+            .collect::<Vec<_>>(),
+    );
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    for uti in &targets {
+        if !set_handler_to_viewright(&app, uti, deadline).await {
+            break;
         }
-        let statuses = file_association_status_for_groups(&groups).formats;
-        let all_set = all_file_association_formats_set(&statuses);
-        Ok(SetFileAssociationDefaultsResult {
-            formats: statuses,
-            all_set,
-        })
+    }
+    let statuses = file_association_status_for_groups(&groups).formats;
+    let all_set = all_file_association_formats_set(&statuses);
+    Ok(SetFileAssociationDefaultsResult {
+        formats: statuses,
+        all_set,
     })
-    .await
-    .map_err(|error| format!("File association task failed: {error}"))?
 }
 
 #[cfg(test)]

@@ -1,6 +1,27 @@
 # ViewRight State
 
-Last updated: 2026-08-17
+Last updated: 2026-08-24
+
+## 0.1.98 mac installer — complete HTML/Markdown rich editing (2026-08-24)
+
+- HTML rich editing now includes in-flow block editing, font family/size, bold/italic/code/strike/
+  underline, text color, highlight color, add/edit/remove link, insert/replace image, structural
+  table/list actions, properties/source/wrap/unwrap/delete, and transactional Cancel/Done.
+- External HTML links now open through the system browser; packaged QA opened `https://example.com`
+  in Safari while ViewRight remained on `about:srcdoc`.
+- Markdown now exposes H1-H6, bold/italic/strike/code, semantic `==highlight==`, lists, quote, link,
+  image, fenced code, math, Mermaid, and insert tools. Arbitrary fonts/sizes/colors remain HTML-only
+  because CommonMark/GFM cannot serialize them losslessly. Both formats support image insertion.
+- Verification: 236 frontend files / 1,879 tests, typecheck, production build, format graph,
+  regression guards, 24/24 DOCX fidelity corpus, 168 Rust unit tests plus two logging-contract tests,
+  browser HTML acceptance, physical packaged WKWebView rich-edit acceptance, and clean runtime logs.
+- Initial `adbb45c8` installer is superseded: native QA found queued macOS association consent
+  requests could leave `Applying…` visible while `CoreServicesUIAgent` held prompts. Corrected path
+  runs each public `NSWorkspace` request on AppKit's main thread, retains callback ownership,
+  serializes/deduplicates targets, & bounds each action with one shared deadline. Native QA then
+  verified every selected group: seven format groups / 86 extensions, including canonical & Typora
+  Markdown UTIs. Replacement signed/notarized installer is the next release step.
+- Build only: no R2 upload, updater manifest, GitHub Release, or other publication.
 
 ## 0.1.88 mac installer — six dogfooding fixes (2026-08-17)
 

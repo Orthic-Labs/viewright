@@ -158,3 +158,45 @@ unregister/reregister observations exist but are not mislabeled as installs or u
 An older ad-hoc QA process requested access to production Keychain item `cc.viewright.device`. No
 password was entered & no access was granted. Debug, `dev-native`, & `qa-native` builds now use
 isolated `cc.viewright.dev.*` services; production builds retain production service names.
+
+# 10. 2026-08-24 rich-editing release acceptance
+
+Initial ViewRight 0.1.98 artifact was built from `adbb45c8` as a universal macOS DMG. Apple accepted app submission
+`af96ba40-5e15-4107-9638-ebe8d07ecf3f` and DMG submission
+`74aee0eb-f0c4-4acb-8de8-7a793538cacf`; both were stapled and validated. Gatekeeper reports
+`accepted`, `source=Notarized Developer ID`; RightKit hardening scan is clean. Artifact:
+
+```text
+/Volumes/D/claude/viewright/ViewRight_0.1.98_universal.dmg
+SHA-256 e91e6a2c3e9980d7880822ed59857dc43ee4a09d4f85fca879385178f16160cf
+22,011,493 bytes
+RightKit seal viewright-0.1.98-adbb45c8 (superseded)
+```
+
+Automated release-source acceptance passed 236 frontend files / 1,879 tests, typecheck, production
+build, format graph, regression guards, 24/24 DOCX fidelity corpus, 168 Rust unit tests, two Rust
+logging-contract tests, and static built-bundle association validation.
+
+Physical packaged WKWebView acceptance used internal cache fixtures and discarded every QA draft:
+
+- HTML exposed block, font family/size, bold/italic/code/strike/underline, text-color and highlight
+  palettes, add-link, image insertion, More, Cancel, and Done in its in-flow editor.
+- A selected HTML run was linked to `https://example.com`; Safari opened Example Domain while
+  ViewRight remained on `about:srcdoc`.
+- Markdown exposed H1-H6, bold/italic/strike/code, semantic highlight, lists/quote/link, image,
+  fenced code, math, Mermaid, and insert tools. Native highlight changed source length by four
+  characters, consistent with `==` delimiters; image insertion opened its local/URL/alt/title dialog.
+- Runtime log entries produced during this run were info/perf only; no warning or error was recorded.
+
+HTML supports arbitrary font family, size, foreground color, and background highlight because HTML
+can preserve those declarations. Markdown intentionally exposes semantic `==highlight==` but not
+arbitrary font family, size, or colors because CommonMark/GFM has no lossless representation for them.
+Both formats support image insertion, with format-appropriate serialization.
+
+Native association QA then exposed an unbounded consent sequence: unresolved
+`NSWorkspace` requests accumulated in `CoreServicesUIAgent`, while ViewRight appeared to remain on
+`Applying…`. The product path now dispatches each request on AppKit's main thread, retains its
+completion block until callback, deduplicates targets, serializes prompts, & shares one 60-second
+deadline across each action. Physical native QA approved all required prompts & finished with all
+seven format groups / 86 supported extensions verified. This invalidates the superseded DMG above;
+its replacement must be rebuilt, signed, notarized, stapled, & revalidated from the corrected source.

@@ -201,8 +201,7 @@ Run against the built `.app` or installed DMG, not only a dev server.
   - remote CDN scripts/fonts
   - local relative assets
   - loopback links
-  - external links opening in ViewRight by default
-  - right-click/context-menu path to open external links in the system browser
+  - external links opening in the system browser while ViewRight remains on the document
   - source drawer
 - Verify PDF decoder WASM loads from `/pdfjs/` inside the packaged app:
   - scanned/JBIG2

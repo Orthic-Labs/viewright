@@ -50,6 +50,8 @@ Built:
   source fallback for unsupported tables
 - image insertion from local picker, URL, pasted bitmap/copied file, and rendered-canvas drop;
   transactional local assets, alt/title editing, multi-image order, and non-image open-file fallback
+- rich toolbar: H1-H6, bold, italic, strikethrough, inline code, semantic `==highlight==`, bullet,
+  ordered, and task lists, quote, link, image, fenced code, math, Mermaid, and insert menu
 - GitHub-style tables, task lists, heading anchors, and slug de-dupe
 - YAML frontmatter
 - smart typography
@@ -64,7 +66,7 @@ Built:
   (rendered in the hybrid editor as protected blocks, so a GFM callout shows as an admonition
   rather than a blockquote containing a literal `[!NOTE]` marker)
 - Markdown toolbar
-- image paste as data URI markdown
+- image paste/drop through transactional local assets
 - sandboxed MDX preview with live component rendering; MDX editing remains source-owned for now
 - export commands for HTML and plain text
 - rendered-editor Enter/paste round-trips preserve Markdown paragraph breaks
@@ -99,7 +101,12 @@ Built:
 
 - interactive sandboxed preview with scripts allowed
 - safe scriptless preview
-- Safe scoped block editing for eligible HTML bodies, entered in place by Safe-mode double-click (exact source-range + checksum validation, geometry-anchored overlay); Interactive double-click offers Switch to Safe or Source only and never claims exact target
+- Safe scoped block editing for eligible HTML bodies, entered in flow by Safe-mode double-click
+  (exact source-range + checksum validation); Interactive double-click switches the exact source-backed
+  target into Safe editing or offers Source when exact mapping is unavailable
+- full rich toolbar: block type, font family, font size, bold, italic, inline code, strikethrough,
+  underline, text color, highlight color, add/edit/remove link, insert/replace image, table/list
+  structure, properties/source/wrap/unwrap/delete, Cancel, and Done
 - mixed Safe documents keep unsupported/unsafe content as inert raw islands; ambiguous or runtime-only content shows Edit in Source
 - Safe parse, paste, and attribute paths use explicit sanitization for elements, attributes, URL protocols, and dangerous content; scripts never execute in the block editor
 - Safe block Done patches exactly one source range, records one history entry, and advances one rendered revision (one preview + ≤1 iframe load); Cancel writes nothing; saving same rendered revision does not reload

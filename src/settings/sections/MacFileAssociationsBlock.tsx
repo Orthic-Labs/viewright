@@ -126,7 +126,13 @@ export function MacFileAssociationsBlock() {
     try {
       await setFileAssociationDefaults(selected);
       // Re-query source of truth rather than trusting write result.
-      setStatus(await fileAssociationStatus());
+      const next = await fileAssociationStatus();
+      setStatus(next);
+      if (!selectedFormatsVerified(next, selected)) {
+        setError(
+          "macOS did not approve every selected content type. Confirm each system prompt, then try remaining formats.",
+        );
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -141,7 +147,7 @@ export function MacFileAssociationsBlock() {
       <h3 className="font-sans text-sm font-semibold text-paper">macOS file associations</h3>
       <p className="text-xs text-muted-2">
         Choose which supported formats ViewRight should open by default. Nothing changes until you
-        press the button below.
+        press the button below. macOS may ask once for each changed content type.
       </p>
       <label className="flex items-center gap-2 font-mono text-xs text-paper">
         <input

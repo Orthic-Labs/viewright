@@ -124,4 +124,21 @@ describe("MacFileAssociationsBlock", () => {
       "Selected formats verified",
     );
   });
+
+  it("clears busy state and explains partial macOS consent", async () => {
+    bridge.fileAssociationStatus.mockResolvedValue(status(false));
+    bridge.setFileAssociationDefaults.mockResolvedValue({
+      formats: status(false).formats,
+      allSet: false,
+    });
+
+    render(<MacFileAssociationsBlock />);
+    await screen.findByTestId("mac-association-formats");
+    fireEvent.click(screen.getByTestId("mac-make-default-selected"));
+
+    expect(
+      await screen.findByText(/macOS did not approve every selected content type/i),
+    ).toBeVisible();
+    expect(screen.getByTestId("mac-make-default-selected")).toBeEnabled();
+  });
 });
