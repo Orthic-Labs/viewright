@@ -76,7 +76,6 @@ for (const input of [
   "src-tauri/dmg/**",
   "src-tauri/windows/hooks.nsi",
   "legal/**",
-  "scripts/build-guard.mjs",
   "scripts/build-windows-nsis.mjs",
   "scripts/patch-tauri-bundle-type.mjs",
   "scripts/build-mac-notarized.sh",

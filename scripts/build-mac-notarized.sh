@@ -4,17 +4,13 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-# Failsafe: reap orphaned builds, yield to a live foreign build, prune build cache.
-node "$(dirname "${BASH_SOURCE[0]}")/build-guard.mjs"
-
 APP_NAME="ViewRight"
 NOTARIZE=0
 if [[ "${1:-}" == "--notarize" ]]; then NOTARIZE=1; elif [[ -n "${1:-}" ]]; then echo "Unknown argument: $1" >&2; exit 2; fi
 DEFAULT_SIGNING_IDENTITY="Developer ID Application: Adrian D'souza (6KLGD3LLKF)"
 SIGNING_IDENTITY="${APPLE_SIGNING_IDENTITY:-$DEFAULT_SIGNING_IDENTITY}"
 NOTARY_PROFILE="${NOTARY_KEYCHAIN_PROFILE:-apple-dev-notary}"
-# A managed build owns the target root, so this is never a literal src-tauri/target
-# path: CARGO_TARGET_DIR when a managed build set it, else `cargo metadata`.
+# RightKit resolves whichever target root owns this invocation.
 CARGO_TARGET_ROOT="$(node "$(dirname "${BASH_SOURCE[0]}")/lib/target-root.mjs" "$ROOT")"
 APP_BUNDLE_DIR="$CARGO_TARGET_ROOT/universal-apple-darwin/release/bundle/macos"
 APP_PATH="$APP_BUNDLE_DIR/${APP_NAME}.app"
@@ -44,13 +40,7 @@ rm -rf "$APP_PATH" "$APP_ZIP" "$DMG_DIR"
 # Build the .app AND Tauri's branded DMG. The dmg bundle is what extracts
 # bundle_dmg.sh into $DMG_DIR, which we re-run below against the deep-signed app
 # so the branded background/layout survives re-signing.
-env -u CARGO_HOME \
-  -u CARGO_TARGET_DIR \
-  -u RUSTC_WRAPPER \
-  -u RUSTC_WORKSPACE_WRAPPER \
-  -u SCCACHE_DIR \
-  -u SCCACHE_BASEDIRS \
-  pnpm exec tauri build --target universal-apple-darwin --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":false}}'
+pnpm exec tauri build --target universal-apple-darwin --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":false}}'
 
 if [[ ! -d "$APP_PATH" ]]; then
   echo "Expected app bundle was not produced: $APP_PATH" >&2

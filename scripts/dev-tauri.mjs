@@ -114,9 +114,6 @@ export function writeFileIfChanged(path, contents) {
 }
 
 async function main() {
-  // Failsafe: reap orphaned builds, yield to a live foreign build, prune build cache.
-  await import("./build-guard.mjs");
-
   const port = await findFreePort();
   const devUrl = `http://127.0.0.1:${port}`;
   const configOverride = createDevConfigOverride(port);

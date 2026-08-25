@@ -47,20 +47,8 @@ describe("Windows signing wiring", () => {
     expect(wrapper).toContain("VIEWRIGHT_TAURI_POST_ARTIFACT_TIMEOUT_MS");
     expect(wrapper).toContain("TAURI_SIGNING_PRIVATE_KEY");
     expect(wrapper).toContain("TAURI_SIGNING_PRIVATE_KEY_PASSWORD");
-    for (const variable of [
-      "CARGO_HOME",
-      "CARGO_TARGET_DIR",
-      "RUSTC_WRAPPER",
-      "RUSTC_WORKSPACE_WRAPPER",
-      "SCCACHE_DIR",
-      "SCCACHE_BASEDIRS",
-    ]) {
-      expect(wrapper).toContain(`"${variable}"`);
-    }
-    expect(wrapper).toContain(
-      "for (const variable of rightkitBrokerVars) delete tauriEnv[variable]",
-    );
-    expect(wrapper).toContain("...tauriEnv");
+    expect(wrapper).not.toContain("rightkitBrokerVars");
+    expect(wrapper).toContain("...process.env");
     expect(wrapper).toMatch(/const tauriArgs = \[\s*"exec",\s*"tauri"/);
     expect(wrapper).toContain('process.platform === "win32" ? "pnpm.cmd" : "pnpm"');
     expect(wrapper).toContain("taskkill");

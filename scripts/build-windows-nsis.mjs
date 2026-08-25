@@ -4,8 +4,6 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn, spawnSync } from "node:child_process";
 
-// Failsafe: reap orphaned builds, yield to a live foreign build, prune build cache.
-import "./build-guard.mjs";
 import { cargoTargetRoot, materializeManagedArtifact, rustHostTriple } from "./lib/target-root.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -36,15 +34,6 @@ const postArtifactTimeoutMs = readDurationEnv(
 );
 const cacheDir = join(root, ".cache");
 const logPath = join(cacheDir, "build-windows-nsis.log");
-const rightkitBrokerVars = [
-  "CARGO_HOME",
-  "CARGO_TARGET_DIR",
-  "RUSTC_WRAPPER",
-  "RUSTC_WORKSPACE_WRAPPER",
-  "SCCACHE_DIR",
-  "SCCACHE_BASEDIRS",
-];
-
 mkdirSync(cacheDir, { recursive: true });
 mkdirSync(nsisDir, { recursive: true });
 removeStaleOutputs();
@@ -54,8 +43,6 @@ if (bundleOnly && !existsSync(updaterKeyPath)) {
 }
 
 const log = createWriteStream(logPath, { flags: "w" });
-const tauriEnv = { ...process.env };
-for (const variable of rightkitBrokerVars) delete tauriEnv[variable];
 const tauriArgs = [
   "exec",
   "tauri",
@@ -65,7 +52,7 @@ const tauriArgs = [
 const child = spawn(process.platform === "win32" ? "pnpm.cmd" : "pnpm", tauriArgs, {
   cwd: root,
   env: {
-    ...tauriEnv,
+    ...process.env,
     TAURI_SIGNING_PRIVATE_KEY: bundleOnly ? readFileSync(updaterKeyPath, "utf8") : "",
     TAURI_SIGNING_PRIVATE_KEY_PASSWORD: process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD ?? "",
   },

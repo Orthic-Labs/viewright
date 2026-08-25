@@ -4,9 +4,6 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-# Failsafe: reap orphaned builds, yield to a live foreign build, prune build cache.
-node "$(dirname "${BASH_SOURCE[0]}")/build-guard.mjs"
-
 if [[ "$(uname -s)" != "Darwin" ]]; then
   echo "macOS DMG builds must run on macOS." >&2
   exit 1

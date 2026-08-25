@@ -44,7 +44,6 @@ export default {
       "src-tauri/tauri.macos.conf.json",
       "src-tauri/tauri.windows.conf.json",
       "legal/**",
-      "scripts/build-guard.mjs",
       "scripts/build-windows-nsis.mjs",
       "scripts/lib/target-root.mjs",
       "scripts/patch-tauri-bundle-type.mjs",
