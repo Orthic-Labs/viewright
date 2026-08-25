@@ -596,7 +596,11 @@ describe("HtmlDocument source drawer", () => {
     await waitFor(() => expect(iframe.contentDocument?.body).toBeTruthy());
     const doc = iframe.contentDocument!;
     doc.body.innerHTML = html;
-    fireEvent.contextMenu(doc.querySelector("h1") ?? doc.body, { clientX: 24, clientY: 32 });
+    fireEvent.contextMenu(doc.querySelector("h1") ?? doc.body, {
+      clientX: 24,
+      clientY: 32,
+      shiftKey: true,
+    });
     expect(await screen.findByText("Open DevTools")).toBeInTheDocument();
     return { iframe };
   }

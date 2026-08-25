@@ -12,6 +12,13 @@ import {
 } from "../../app/resourceCensus";
 import { detectBlankDocxRender } from "./docxFallback";
 
+const { setGoogleFontsEnabledMock } = vi.hoisted(() => ({
+  setGoogleFontsEnabledMock: vi.fn(),
+}));
+vi.mock("@eigenpal/docx-editor-core", () => ({
+  setGoogleFontsEnabled: setGoogleFontsEnabledMock,
+}));
+
 // The resource assertion only needs the host lifecycle callbacks. Keep the vendor editor out of
 // this focused test so a vendor rendering/parser change cannot hide a census identity regression.
 vi.mock("./eigenpalReact", () => ({
@@ -26,6 +33,12 @@ vi.mock("./ViewRightDocxToolbar", () => ({
 }));
 
 import { DocxPane } from "./DocxPane";
+
+describe("DOCX font policy", () => {
+  it("disables implicit Google Fonts requests", () => {
+    expect(setGoogleFontsEnabledMock).toHaveBeenCalledWith(false);
+  });
+});
 
 describe("detectBlankDocxRender", () => {
   it("returns extracted text when rendered pages are blank", () => {

@@ -32,9 +32,18 @@ function Harness({ copyContents = null }: { copyContents?: (() => void) | null }
 }
 
 describe("document context menu wiring", () => {
-  it("opens on right-click over a read-only document region with Copy + Select all", () => {
+  it("leaves plain right-click to native Inspect Element", () => {
     render(<Harness copyContents={vi.fn()} />);
-    fireEvent.contextMenu(screen.getByTestId("preview"));
+    const target = screen.getByTestId("preview");
+    const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    target.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(screen.queryByRole("menu", { name: "Document actions" })).toBeNull();
+  });
+
+  it("opens on Shift+right-click over a read-only document region with Copy + Select all", () => {
+    render(<Harness copyContents={vi.fn()} />);
+    fireEvent.contextMenu(screen.getByTestId("preview"), { shiftKey: true });
     const menu = screen.getByRole("menu", { name: "Document actions" });
     expect(menu).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Copy" })).toBeInTheDocument();
@@ -47,27 +56,27 @@ describe("document context menu wiring", () => {
 
   it("offers Cut/Paste over an editable region", () => {
     render(<Harness copyContents={vi.fn()} />);
-    fireEvent.contextMenu(screen.getByTestId("editor"));
+    fireEvent.contextMenu(screen.getByTestId("editor"), { shiftKey: true });
     expect(screen.getByRole("menuitem", { name: "Cut" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Paste" })).toBeInTheDocument();
   });
 
   it("does NOT open when right-clicking the app chrome (outside the content plane)", () => {
     render(<Harness copyContents={vi.fn()} />);
-    fireEvent.contextMenu(screen.getByTestId("chrome"));
+    fireEvent.contextMenu(screen.getByTestId("chrome"), { shiftKey: true });
     expect(screen.queryByRole("menu", { name: "Document actions" })).toBeNull();
   });
 
   it("does NOT open over an HTML preview iframe (its native View source / Inspect menu stays authoritative)", () => {
     render(<Harness copyContents={vi.fn()} />);
-    fireEvent.contextMenu(screen.getByTestId("html-frame"));
+    fireEvent.contextMenu(screen.getByTestId("html-frame"), { shiftKey: true });
     expect(screen.queryByRole("menu", { name: "Document actions" })).toBeNull();
   });
 
   it("runs Copy contents and closes", () => {
     const copyContents = vi.fn();
     render(<Harness copyContents={copyContents} />);
-    fireEvent.contextMenu(screen.getByTestId("preview"));
+    fireEvent.contextMenu(screen.getByTestId("preview"), { shiftKey: true });
     fireEvent.click(screen.getByRole("menuitem", { name: "Copy contents" }));
     expect(copyContents).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("menu", { name: "Document actions" })).toBeNull();
@@ -75,7 +84,7 @@ describe("document context menu wiring", () => {
 
   it("omits Copy contents when the format can't supply whole-document text", () => {
     render(<Harness copyContents={null} />);
-    fireEvent.contextMenu(screen.getByTestId("preview"));
+    fireEvent.contextMenu(screen.getByTestId("preview"), { shiftKey: true });
     expect(screen.queryByRole("menuitem", { name: "Copy contents" })).toBeNull();
   });
 
@@ -84,7 +93,11 @@ describe("document context menu wiring", () => {
     Object.defineProperty(window, "innerHeight", { value: 140, configurable: true });
     render(<Harness copyContents={vi.fn()} />);
 
-    fireEvent.contextMenu(screen.getByTestId("editor"), { clientX: 176, clientY: 136 });
+    fireEvent.contextMenu(screen.getByTestId("editor"), {
+      clientX: 176,
+      clientY: 136,
+      shiftKey: true,
+    });
 
     const menu = screen.getByRole("menu", { name: "Document actions" });
     expect(menu).toHaveStyle({ left: "8px", top: "8px", maxWidth: "164px", maxHeight: "124px" });

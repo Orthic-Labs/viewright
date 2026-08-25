@@ -46,12 +46,13 @@ export function documentMenuItems(opts: {
   return items;
 }
 
-// Listens for right-clicks on the document content plane and captures the target context (editable?
-// selection?) so the menu can offer the right actions. Right-clicks on the app chrome return nothing.
+// Shift+right-click keeps ViewRight's whole-document actions available. Plain right-click belongs to
+// the engine so its native Inspect Element command can target the exact rendered node.
 export function useDocumentContextMenu() {
   const [menu, setMenu] = useState<DocContextMenu | null>(null);
   useEffect(() => {
     const onCtx = (e: MouseEvent) => {
+      if (!e.shiftKey) return;
       const target = e.target as HTMLElement | null;
       if (!target || typeof target.closest !== "function") return;
       const contentRoot = target.closest<HTMLElement>("[data-vr-content-plane]");
@@ -62,6 +63,7 @@ export function useDocumentContextMenu() {
       // "View source"/Inspect on the interactive (about:srcdoc) frame, and HtmlViewer's inspect menu on
       // the safe (allow-same-origin) frame — and must stay authoritative there.
       if (target.closest("iframe")) return;
+      e.preventDefault();
       const editableEl = target.closest<HTMLElement>(EDITABLE_SELECTOR);
       const editable = !!editableEl && !editableEl.closest('[contenteditable="false"]');
       const sel = typeof window.getSelection === "function" ? window.getSelection() : null;

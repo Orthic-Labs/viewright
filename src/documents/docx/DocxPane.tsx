@@ -8,6 +8,7 @@ import {
   type WheelEvent as ReactWheelEvent,
 } from "react";
 import { DocxEditor, type DocxEditorRef, type DocxHostToolbarContext } from "./eigenpalReact";
+import { setGoogleFontsEnabled } from "@eigenpal/docx-editor-core";
 import "@eigenpal/docx-editor-react/styles.css";
 import { resolveAccentColors, resolveTheme, useSettings } from "../../settings/settings";
 import { buildEigenpalThemeCss } from "./eigenpalTheme";
@@ -22,6 +23,10 @@ import { printHtmlMarkup } from "../../app/documentPrinting";
 import { logError } from "../../state/diagnostics";
 import { toast } from "../../state/toastBus";
 import { acquireResource, updateResource } from "../../app/resourceCensus";
+
+// ViewRight is local-first: DOCX uses embedded/system fonts plus local CSS fallbacks. Disabling
+// implicit Google lookup prevents invalid requests for Office-only families such as Calibri Light.
+setGoogleFontsEnabled(false);
 
 interface Props {
   /** Canonical tab/document identity used by resource census; never use the broker asset URL. */

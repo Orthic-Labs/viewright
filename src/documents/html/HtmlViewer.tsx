@@ -526,6 +526,9 @@ export function HtmlViewer({
       routeAnchor(e);
     };
     const onContextMenu = (e: MouseEvent) => {
+      // Plain right-click must reach WKWebView/WebView2 so native Inspect Element opens DevTools on
+      // the exact iframe node. Shift+right-click keeps ViewRight's source/link action menu available.
+      if (!e.shiftKey) return;
       const target = docRef.current
         ? inspectTargetFromClick(docRef.current, winRef.current, e)
         : null;

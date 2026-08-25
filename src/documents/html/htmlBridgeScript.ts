@@ -159,13 +159,12 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
   }
 
   document.addEventListener("contextmenu", (event) => {
-    // Windows/WebView2 uses the native menu plus a Rust-grafted "View source" item. macOS/WKWebView
-    // does not have that graft yet, so use ViewRight's in-app source/context menu there.
+    // Plain right-click stays native on every platform so Inspect Element opens DevTools on this
+    // exact opaque-frame node. Shift+right-click keeps ViewRight's source/link menu available.
     try { lastInspectEl = (document.elementFromPoint && document.elementFromPoint(event.clientX, event.clientY)) || event.target; } catch (_) { lastInspectEl = event.target; }
     const target = inspectTextFromPoint(event);
     if (target) parent.postMessage(Object.assign({ type: contextTargetType, sessionId }, target), parentTarget);
-    const isMac = /Mac|iPhone|iPad|iPod/.test(navigator.platform || "");
-    if (isMac && target) {
+    if (event.shiftKey && target) {
       event.preventDefault();
       parent.postMessage(Object.assign({ type: inspectMenuType, sessionId, x: event.clientX, y: event.clientY }, target), parentTarget);
     }

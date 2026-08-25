@@ -5,6 +5,11 @@ export function installNativeContextMenuBlocker(): () => void {
   if (uninstallContextMenuBlocker) return uninstallContextMenuBlocker;
 
   const blockNativeMenu = (event: MouseEvent) => {
+    const target = event.target as HTMLElement | null;
+    // Document surfaces keep the engine menu so release builds retain real browser-grade
+    // "Inspect Element" behavior. ViewRight's compact document menu remains available on
+    // Shift+right-click; chrome still suppresses generic WebView menu noise.
+    if (target?.closest?.("[data-vr-content-plane]")) return;
     event.preventDefault();
   };
 

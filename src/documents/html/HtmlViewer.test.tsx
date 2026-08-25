@@ -400,7 +400,7 @@ describe("HtmlViewer find bridge", () => {
     );
   });
 
-  it("opens a Chrome-style inspect menu on right-clicked rendered text", async () => {
+  it("opens ViewRight's source menu on Shift+right-clicked rendered text", async () => {
     const onInspectMenu = vi.fn();
     render(
       <HtmlViewer content="<main><h1 id='hero'>Driver</h1></main>" onInspectMenu={onInspectMenu} />,
@@ -418,6 +418,7 @@ describe("HtmlViewer find bridge", () => {
           cancelable: true,
           clientX: 20,
           clientY: 30,
+          shiftKey: true,
         }),
       );
     });
@@ -426,6 +427,20 @@ describe("HtmlViewer find bridge", () => {
       expect.objectContaining({ text: "Driver", tagName: "h1", id: "hero" }),
       expect.objectContaining({ x: expect.any(Number), y: expect.any(Number) }),
     );
+  });
+
+  it("leaves plain iframe right-click native for exact-node Inspect Element", async () => {
+    const onInspectMenu = vi.fn();
+    render(<HtmlViewer content="<h1>Driver</h1>" onInspectMenu={onInspectMenu} />);
+    const iframe = screen.getByTitle("HTML preview") as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.contentDocument?.body).toBeTruthy());
+    const target = iframe.contentDocument!.querySelector("h1")!;
+    const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+
+    act(() => target.dispatchEvent(event));
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(onInspectMenu).not.toHaveBeenCalled();
   });
 
   it("publishes user double-click edit requests without geometry intents", async () => {
@@ -594,6 +609,7 @@ describe("HtmlViewer find bridge", () => {
           cancelable: true,
           clientX: 20,
           clientY: 30,
+          shiftKey: true,
         }),
       );
     });

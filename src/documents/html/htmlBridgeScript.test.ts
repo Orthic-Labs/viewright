@@ -26,6 +26,13 @@ describe("bridgeScript", () => {
     expect(script).toContain('e.code === "KeyI"');
     expect(script).toContain("viewright:interactive-html-open-devtools");
   });
+
+  it("keeps plain right-click native for exact-node Inspect Element", () => {
+    const script = bridgeScript("session");
+
+    expect(script).toContain("if (event.shiftKey && target)");
+    expect(script).not.toContain("const isMac");
+  });
 });
 
 describe("bridgeScript zoom reset", () => {
