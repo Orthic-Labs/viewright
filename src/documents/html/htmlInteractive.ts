@@ -1,6 +1,6 @@
 ﻿import type { SiteRootGrant } from "./htmlInline";
 import { readRelativeScript } from "../../state/tauriBridge";
-import { buildPreviewHtml, isLocalRelative, joinRel } from "./htmlInline";
+import { buildPreviewHtml, isLocalRelative, joinRel, siteRootRelativeReadPath } from "./htmlInline";
 import { bridgeScript } from "./htmlBridgeScript";
 import { htmlThemeStyleHtml } from "./htmlTheme";
 import { HTML_INLINE_EDITABLE_SELECTOR, htmlElementPathFromBody } from "./sourceMap";
@@ -30,6 +30,33 @@ function blockedScriptPlaceholder(doc: Document, reason: string): HTMLScriptElem
   script.setAttribute("data-vr-blocked-script", reason);
   script.textContent = "";
   return script;
+}
+
+function isBrowserJavaScriptSource(src: string): boolean {
+  return /\.(?:js|mjs|cjs)(?:[?#].*)?$/i.test(src);
+}
+
+function isBuildTimeSource(src: string): boolean {
+  return /\.(?:ts|tsx|jsx|vue|svelte|astro)(?:[?#].*)?$/i.test(src);
+}
+
+function addPreviewIssueNotice(doc: Document, sources: string[]): void {
+  if (sources.length === 0) return;
+  doc.getElementById("vr-boot")?.remove();
+  const notice = doc.createElement("aside");
+  notice.setAttribute("data-vr-preview-issue", "development-server-required");
+  notice.setAttribute("role", "status");
+  notice.setAttribute(
+    "style",
+    "position:fixed;z-index:2147483647;top:50%;left:50%;transform:translate(-50%,-50%);max-width:min(620px,calc(100vw - 32px));box-sizing:border-box;padding:16px 18px;border:1px solid #b77a40;border-radius:9px;background:#fff8ea;color:#33251a;font:13px/1.45 system-ui,-apple-system,sans-serif;box-shadow:0 8px 28px #0003",
+  );
+  const title = doc.createElement("strong");
+  title.textContent = "Development server required";
+  const body = doc.createElement("div");
+  body.textContent = `This source page depends on build-time modules (${sources.join(", ")}). Start its dev server, then open its localhost URL in ViewRight.`;
+  body.setAttribute("style", "margin-top:3px");
+  notice.append(title, body);
+  doc.body.prepend(notice);
 }
 
 function ensureHead(doc: Document): HTMLHeadElement {
@@ -68,6 +95,7 @@ export async function buildInteractivePreviewHtml(
   const inlinedAssets = await buildPreviewHtml(rawHtml, docPath, rootPath, siteRoot);
   if (typeof DOMParser === "undefined") return inlinedAssets;
   const doc = new DOMParser().parseFromString(inlinedAssets, "text/html");
+  const developmentServerSources: string[] = [];
 
   // Preserve source-backed identity before page scripts run. Runtime DOM remains untrusted: these
   // hints only let parent resolve current source through parse5 + checksum before an editor opens.
@@ -85,15 +113,19 @@ export async function buildInteractivePreviewHtml(
   await Promise.all(
     Array.from(doc.querySelectorAll("script[src]")).map(async (script) => {
       const src = script.getAttribute("src") || "";
+      const localReadPath = isLocalRelative(src)
+        ? joinRel("", src)
+        : siteRoot
+          ? siteRootRelativeReadPath(src, docPath, siteRoot)
+          : null;
       // Same-folder classic scripts are INLINED (about:srcdoc has no base URL, so a relative src can't
       // resolve — we read it off disk via Rust and inline it; works with no network).
-      if (isLocalRelative(src) && isClassicScript(script.getAttribute("type"))) {
-        const text = await readRelativeScript(
-          docPath,
-          joinRel("", src),
-          rootPath,
-          siteRoot?.token,
-        );
+      if (
+        localReadPath &&
+        isClassicScript(script.getAttribute("type")) &&
+        isBrowserJavaScriptSource(src)
+      ) {
+        const text = await readRelativeScript(docPath, localReadPath, rootPath, siteRoot?.token);
         if (text == null) {
           script.replaceWith(blockedScriptPlaceholder(doc, "unreadable source"));
           return;
@@ -110,10 +142,25 @@ export async function buildInteractivePreviewHtml(
       // Remote http(s) scripts (CDN libraries like GSAP/three.js) are LEFT IN PLACE — the relaxed CSP
       // lets the browser load them, and the opaque-origin sandbox still blocks any reach into the app.
       if (isExternalHttp(src)) return;
+      if (
+        script.getAttribute("type")?.trim().toLowerCase() === "module" &&
+        localReadPath &&
+        siteRoot &&
+        isBrowserJavaScriptSource(src)
+      ) {
+        if (!isLocalRelative(src)) script.setAttribute("src", localReadPath);
+        return;
+      }
+      if ((localReadPath && !isBrowserJavaScriptSource(src)) || isBuildTimeSource(src)) {
+        developmentServerSources.push(src);
+        script.replaceWith(blockedScriptPlaceholder(doc, "development server required"));
+        return;
+      }
       // Anything else (file:, exotic schemes, local non-classic/module we can't safely inline) → blocked.
       script.replaceWith(blockedScriptPlaceholder(doc, "blocked source"));
     }),
   );
+  addPreviewIssueNotice(doc, developmentServerSources);
 
   const head = ensureHead(doc);
   ensureResponsiveViewport(doc);
@@ -121,7 +168,7 @@ export async function buildInteractivePreviewHtml(
   csp.setAttribute("http-equiv", "Content-Security-Policy");
   csp.setAttribute(
     "content",
-        // `viewright-site:` is granted for SUBRESOURCES only, and `base-uri` is narrowed to it so our
+    // `viewright-site:` is granted for SUBRESOURCES only, and `base-uri` is narrowed to it so our
     // injected <base> is allowed while a page-authored one still cannot point anywhere else.
     // `connect-src` deliberately omits it: a page may DISPLAY files from the granted root, but may
     // not read their bytes back via fetch/XHR and ship them somewhere. That is exactly what a

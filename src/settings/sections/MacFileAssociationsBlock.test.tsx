@@ -13,6 +13,7 @@ import {
   describeHandler,
   extensionsForFormat,
   formatExtensionPreview,
+  formatOwnership,
   MacFileAssociationsBlock,
   selectedFormatsVerified,
   SUPPORTED_ASSOCIATION_FORMATS,
@@ -22,8 +23,11 @@ import {
 const bridge = vi.hoisted(() => ({
   fileAssociationStatus: vi.fn(),
   inTauri: vi.fn(() => true),
+  isBrowserQaMode: vi.fn(() => false),
+  openFileAssociationSettings: vi.fn(),
   setFileAssociationDefaults: vi.fn(),
 }));
+const platform = vi.hoisted(() => ({ mac: true, windows: false }));
 
 vi.mock("../../state/tauriBridge", async () => {
   const actual =
@@ -32,10 +36,15 @@ vi.mock("../../state/tauriBridge", async () => {
     ...actual,
     fileAssociationStatus: bridge.fileAssociationStatus,
     inTauri: bridge.inTauri,
+    isBrowserQaMode: bridge.isBrowserQaMode,
+    openFileAssociationSettings: bridge.openFileAssociationSettings,
     setFileAssociationDefaults: bridge.setFileAssociationDefaults,
   };
 });
-vi.mock("../../platform", () => ({ isMac: () => true }));
+vi.mock("../../platform", () => ({
+  isMac: () => platform.mac,
+  isWindows: () => platform.windows,
+}));
 
 function handler(uti: string, preferred: string | null): MarkdownUtiHandlerStatus {
   return { uti, preferredHandler: preferred, viewrightIsPreferred: preferred === "app.viewright" };
@@ -57,6 +66,8 @@ function status(allSet: boolean): FileAssociationStatus {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  platform.mac = true;
+  platform.windows = false;
 });
 
 describe("macOS file-association helpers", () => {
@@ -99,9 +110,34 @@ describe("macOS file-association helpers", () => {
     );
     expect(allHandlersPreferred(null)).toBe(false);
   });
+
+  it("reports partial Windows ownership without collapsing it into another app", () => {
+    const partial: FileAssociationFormatStatus = {
+      formatId: "md",
+      extensions: ["md", "markdown"],
+      handlers: [
+        handler("extension:.md", "app.viewright"),
+        handler("extension:.markdown", "other.app"),
+      ],
+      allSet: false,
+    };
+    expect(formatOwnership(partial)).toBe("1/2 ViewRight");
+  });
 });
 
 describe("MacFileAssociationsBlock", () => {
+  it("keeps raw extensions and handler identifiers behind technical details", async () => {
+    bridge.fileAssociationStatus.mockResolvedValue(status(true));
+
+    render(<MacFileAssociationsBlock />);
+    await screen.findByTestId("file-association-formats");
+
+    expect(screen.getByText("86 file types")).toBeVisible();
+    expect(screen.getByText(".md, .markdown")).not.toBeVisible();
+    fireEvent.click(screen.getByText("Technical details"));
+    expect(screen.getByText(".md, .markdown")).toBeVisible();
+  });
+
   it("sends selected format IDs, then verifies with a fresh status query", async () => {
     bridge.fileAssociationStatus
       .mockResolvedValueOnce(status(false))
@@ -112,15 +148,15 @@ describe("MacFileAssociationsBlock", () => {
     });
 
     render(<MacFileAssociationsBlock />);
-    await screen.findByTestId("mac-association-formats");
+    await screen.findByTestId("file-association-formats");
 
-    fireEvent.click(screen.getByTestId("mac-association-select-all"));
-    fireEvent.click(screen.getByTestId("mac-association-format-md"));
-    fireEvent.click(screen.getByTestId("mac-make-default-selected"));
+    fireEvent.click(screen.getByTestId("file-association-select-all"));
+    fireEvent.click(screen.getByTestId("file-association-format-md"));
+    fireEvent.click(screen.getByTestId("file-association-apply"));
 
     await waitFor(() => expect(bridge.setFileAssociationDefaults).toHaveBeenCalledWith(["md"]));
     await waitFor(() => expect(bridge.fileAssociationStatus).toHaveBeenCalledTimes(2));
-    expect(await screen.findByTestId("mac-association-result")).toHaveTextContent(
+    expect(await screen.findByTestId("file-association-result")).toHaveTextContent(
       "Selected formats verified",
     );
   });
@@ -133,12 +169,34 @@ describe("MacFileAssociationsBlock", () => {
     });
 
     render(<MacFileAssociationsBlock />);
-    await screen.findByTestId("mac-association-formats");
-    fireEvent.click(screen.getByTestId("mac-make-default-selected"));
+    await screen.findByTestId("file-association-formats");
+    fireEvent.click(screen.getByTestId("file-association-apply"));
 
     expect(
       await screen.findByText(/macOS did not approve every selected content type/i),
     ).toBeVisible();
-    expect(screen.getByTestId("mac-make-default-selected")).toBeEnabled();
+    expect(screen.getByTestId("file-association-apply")).toBeEnabled();
+  });
+
+  it("routes Windows users to protected Default Apps settings without claiming a change", async () => {
+    platform.mac = false;
+    platform.windows = true;
+    bridge.fileAssociationStatus.mockResolvedValue(status(false));
+    bridge.openFileAssociationSettings.mockResolvedValue(undefined);
+
+    render(<MacFileAssociationsBlock />);
+    await screen.findByTestId("file-association-formats");
+
+    expect(screen.queryByTestId("file-association-select-all")).toBeNull();
+    expect(screen.getByText(/Windows protects default-app choices/i)).toBeVisible();
+    fireEvent.click(screen.getByTestId("file-association-open-windows"));
+
+    await waitFor(() =>
+      expect(bridge.openFileAssociationSettings).toHaveBeenCalledWith(
+        SUPPORTED_ASSOCIATION_FORMATS.map(({ id }) => id),
+      ),
+    );
+    expect(await screen.findByText(/Windows Settings opened/i)).toBeVisible();
+    expect(bridge.setFileAssociationDefaults).not.toHaveBeenCalled();
   });
 });

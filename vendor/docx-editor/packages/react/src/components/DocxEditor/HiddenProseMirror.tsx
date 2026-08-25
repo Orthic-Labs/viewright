@@ -285,7 +285,7 @@ const HiddenProseMirrorComponent = forwardRef<HiddenProseMirrorRef, HiddenProseM
         // dispatch transactions during EditorView construction (in their `view()`
         // callback), before the constructor returns and viewRef.current is set.
         dispatchTransaction(this: EditorView, transaction: Transaction) {
-          if (isDestroyingRef.current) return;
+          if (isDestroyingRef.current || this.isDestroyed) return;
 
           // Ensure viewRef is set — may be called during construction before
           // the `new EditorView()` assignment on the next line completes.
@@ -382,7 +382,7 @@ const HiddenProseMirrorComponent = forwardRef<HiddenProseMirrorRef, HiddenProseM
     // This should NOT run when the document prop changes due to internal edits
     // being passed back through the parent component's state
     useEffect(() => {
-      if (!viewRef.current || isDestroyingRef.current) return;
+      if (!viewRef.current || isDestroyingRef.current || viewRef.current.isDestroyed) return;
 
       const currentDocId = getDocumentId(document);
 

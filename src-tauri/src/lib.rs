@@ -337,6 +337,7 @@ pub fn run() {
             commands::set_markdown_default_handler,
             commands::file_association_status,
             commands::set_file_association_defaults,
+            commands::open_file_association_settings,
             commands::list_recent,
             commands::clear_recent,
             commands::is_pinned_path,

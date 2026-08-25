@@ -31,5 +31,6 @@ describe("vendored HiddenProseMirror lifecycle", () => {
 
     expect(onEditorViewDestroy).toHaveBeenCalledTimes(1);
     expect(editorView.isDestroyed).toBe(true);
+    expect(() => editorView.dispatch(editorView.state.tr.insertText("late"))).not.toThrow();
   });
 });

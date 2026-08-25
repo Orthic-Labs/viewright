@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { formatShortcut } from "./platform";
+import { formatShortcut, isMac, isWindows } from "./platform";
 
 const originalPlatform = window.navigator.platform;
 
@@ -8,7 +8,29 @@ function setPlatform(platform: string) {
   Object.defineProperty(window.navigator, "platform", { configurable: true, value: platform });
 }
 
-afterEach(() => setPlatform(originalPlatform));
+afterEach(() => {
+  setPlatform(originalPlatform);
+  window.history.replaceState({}, "", "/");
+});
+
+describe("platform detection", () => {
+  it("distinguishes native Mac and Windows platforms", () => {
+    setPlatform("MacIntel");
+    expect(isMac()).toBe(true);
+    expect(isWindows()).toBe(false);
+
+    setPlatform("Win32");
+    expect(isMac()).toBe(false);
+    expect(isWindows()).toBe(true);
+  });
+
+  it("supports deterministic cross-platform browser QA overrides", () => {
+    setPlatform("MacIntel");
+    window.history.replaceState({}, "", "/?qa=1&qaPlatform=windows");
+    expect(isMac()).toBe(false);
+    expect(isWindows()).toBe(true);
+  });
+});
 
 describe("formatShortcut", () => {
   it("keeps Windows modifier names on non-Mac platforms", () => {

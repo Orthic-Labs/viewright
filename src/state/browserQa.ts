@@ -97,6 +97,20 @@ The diagram above should scroll horizontally inside its card without clipping la
 </html>
 `,
   },
+  htmlSource: {
+    path: "D:\\ViewRight QA\\vite-source-shell.html",
+    lastView: "interactive",
+    content: `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8" /><title>Vite source shell</title></head>
+<body>
+  <div id="vr-boot">Loading…</div>
+  <script src="/boot.js"></script>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+</html>
+`,
+  },
   txt: {
     path: "D:\\ViewRight QA\\scratch.txt",
     lastView: "preview",

@@ -103,8 +103,12 @@ export function connect(wsUrl) {
   const ws = new WebSocket(wsUrl, { perMessageDeflate: false });
   let id = 0;
   const pending = new Map();
+  const listeners = new Map();
   ws.on("message", (data) => {
     const msg = JSON.parse(data.toString());
+    if (msg.method && listeners.has(msg.method)) {
+      for (const listener of listeners.get(msg.method)) listener(msg.params ?? {});
+    }
     if (!msg.id || !pending.has(msg.id)) return;
     const request = pending.get(msg.id);
     pending.delete(msg.id);
@@ -118,6 +122,12 @@ export function connect(wsUrl) {
           const callId = ++id;
           ws.send(JSON.stringify({ id: callId, method, params }));
           return new Promise((resolve, reject) => pending.set(callId, { resolve, reject, method }));
+        },
+        on(method, listener) {
+          const methodListeners = listeners.get(method) ?? new Set();
+          methodListeners.add(listener);
+          listeners.set(method, methodListeners);
+          return () => methodListeners.delete(listener);
         },
         close() {
           ws.terminate();

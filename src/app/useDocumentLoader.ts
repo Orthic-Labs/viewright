@@ -16,7 +16,7 @@ import { recordRecent, type FileEntry } from "../state/library";
 import type { DocumentTabs } from "./useDocumentTabs";
 import { readFileDraft, clearFileDraft } from "./documentDrafts";
 import { errorMessage } from "../state/errors";
-import { logEvent, logPerf } from "../state/diagnostics";
+import { logError, logEvent, logPerf } from "../state/diagnostics";
 
 interface DocumentLoaderDeps {
   openDocs: LoadedDocument[];
@@ -184,6 +184,7 @@ export function useDocumentLoader({
       } catch (e) {
         const message = errorMessage(e);
         setError(message);
+        logError("open:failed", `${path}: ${message}`);
         logPerf("open:error", startedAt, message);
       } finally {
         // Several paths may be opened concurrently (for example Ctrl+click). Only the request

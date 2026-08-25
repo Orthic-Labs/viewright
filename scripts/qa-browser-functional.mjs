@@ -196,8 +196,37 @@ try {
   const page = await waitForPage(debugPort);
   const cdp = await connect(page.webSocketDebuggerUrl);
   try {
+    const runtimeIssues = [];
+    cdp.on("Runtime.exceptionThrown", ({ exceptionDetails }) => {
+      runtimeIssues.push({
+        kind: "exception",
+        message: exceptionDetails?.exception?.description ?? exceptionDetails?.text ?? "Unknown",
+      });
+    });
+    cdp.on("Runtime.consoleAPICalled", ({ type, args }) => {
+      if (type !== "error" && type !== "assert") return;
+      runtimeIssues.push({
+        kind: `console.${type}`,
+        message: (args ?? []).map((arg) => arg.value ?? arg.description ?? "").join(" "),
+      });
+    });
+    cdp.on("Network.loadingFailed", ({ canceled, errorText, type }) => {
+      if (canceled || errorText === "net::ERR_ABORTED") return;
+      runtimeIssues.push({
+        kind: "network.failed",
+        message: `${type ?? "resource"}: ${errorText}`,
+      });
+    });
+    cdp.on("Network.responseReceived", ({ response, type }) => {
+      if ((response?.status ?? 0) < 400) return;
+      runtimeIssues.push({
+        kind: "network.http",
+        message: `${type ?? "resource"}: ${response.status} ${response.url}`,
+      });
+    });
     await cdp.send("Page.enable");
     await cdp.send("Runtime.enable");
+    await cdp.send("Network.enable");
 
     await navigateQa(cdp, appUrl);
     await waitFor(
@@ -236,6 +265,7 @@ try {
       ["md", "source-notes", "viewright-functional-md.png"],
       ["txt", "scratch", "viewright-functional-txt.png"],
       ["html", "local-preview", "viewright-functional-html.png"],
+      ["htmlSource", "vite-source-shell", "viewright-functional-html-source-shell.png"],
       ["image", "sample", "viewright-functional-image.png"],
     ];
     const routeResults = [];
@@ -259,6 +289,20 @@ try {
           `document.querySelector('button[role="switch"][aria-checked="true"]')?.click()`,
         );
         await waitForSafeHtmlPreviewContent(cdp);
+      } else if (doc === "htmlSource") {
+        await waitFor(
+          cdp,
+          "source-shell development-server notice",
+          `(() => {
+            const iframe = document.querySelector('iframe[title="Interactive HTML preview"]');
+            const srcdoc = iframe?.getAttribute('srcdoc') ?? '';
+            return srcdoc.includes('data-vr-preview-issue="development-server-required"')
+              && srcdoc.includes('Development server required')
+              && !srcdoc.includes('id="vr-boot"');
+          })()`,
+        );
+        await waitForAnimationFrames(cdp, "source-shell notice paint", 6);
+        await sleep(500);
       }
       const frame = await evaluateJson(
         cdp,
@@ -1544,6 +1588,139 @@ try {
     }
     await screenshot(cdp, OUT_DIR, "viewright-functional-close-x-active-after.png");
 
+    // Cross-platform Settings QA: exercise both native branches in this hidden browser through
+    // the production-disabled platform override.
+    await navigateQa(cdp, `http://127.0.0.1:${appPort}/?qa=1&qaPlatform=mac&doc=txt`);
+    await waitFor(
+      cdp,
+      "macOS association QA app mounted",
+      "!!document.querySelector('[data-vr-content-plane]')",
+    );
+    await evaluate(
+      cdp,
+      "open Settings for macOS association QA",
+      `document.querySelector('button[aria-label="Settings"]')?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "File associations nav visible on macOS",
+      `[...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'File associations')`,
+    );
+    await evaluate(
+      cdp,
+      "open macOS file associations section",
+      `[...document.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'File associations')?.click()`,
+    );
+    const macAssociations = await evaluateJson(
+      cdp,
+      "macOS file association layout",
+      `(() => ({
+        groups: document.querySelector('[data-testid="file-association-formats"]')?.children.length ?? 0,
+        hasMacCopy: document.body.innerText.includes('macOS may ask once'),
+        hasApplyButton: !!document.querySelector('[data-testid="file-association-apply"]'),
+        hasSelectAll: !!document.querySelector('[data-testid="file-association-select-all"]'),
+        hasWindowsButton: !!document.querySelector('[data-testid="file-association-open-windows"]'),
+        hasCount: document.body.innerText.includes('86 file types'),
+        technicalDetailsOpen: document.querySelector('details')?.open ?? false,
+      }))()`,
+    );
+    if (
+      macAssociations.groups !== 7 ||
+      !macAssociations.hasMacCopy ||
+      !macAssociations.hasApplyButton ||
+      !macAssociations.hasSelectAll ||
+      macAssociations.hasWindowsButton ||
+      !macAssociations.hasCount ||
+      macAssociations.technicalDetailsOpen
+    ) {
+      throw new Error(`macOS file association layout invalid: ${JSON.stringify(macAssociations)}`);
+    }
+    await evaluate(
+      cdp,
+      "apply macOS association selection",
+      `document.querySelector('[data-testid="file-association-apply"]')?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "macOS association verification",
+      `document.body.innerText.includes('Selected formats verified')`,
+    );
+    await screenshot(cdp, OUT_DIR, "viewright-functional-settings-file-associations-mac.png");
+
+    await navigateQa(cdp, `http://127.0.0.1:${appPort}/?qa=1&qaPlatform=windows&doc=txt`);
+    await waitFor(
+      cdp,
+      "Windows association QA app mounted",
+      "!!document.querySelector('[data-vr-content-plane]')",
+    );
+    await evaluate(
+      cdp,
+      "open Settings for Windows association QA",
+      `document.querySelector('button[aria-label="Settings"]')?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "File associations nav visible on Windows",
+      `[...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'File associations')`,
+    );
+    await evaluate(
+      cdp,
+      "open Windows file associations section",
+      `[...document.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'File associations')?.click()`,
+    );
+    const windowsAssociations = await evaluateJson(
+      cdp,
+      "Windows file association layout",
+      `(() => ({
+        groups: document.querySelector('[data-testid="file-association-formats"]')?.children.length ?? 0,
+        hasWindowsCopy: document.body.innerText.includes('Windows protects default-app choices'),
+        hasOpenButton: !!document.querySelector('[data-testid="file-association-open-windows"]'),
+        hasMacSelectAll: !!document.querySelector('[data-testid="file-association-select-all"]'),
+        hasCount: document.body.innerText.includes('86 file types'),
+        technicalDetailsOpen: document.querySelector('details')?.open ?? false,
+      }))()`,
+    );
+    if (
+      windowsAssociations.groups !== 7 ||
+      !windowsAssociations.hasWindowsCopy ||
+      !windowsAssociations.hasOpenButton ||
+      windowsAssociations.hasMacSelectAll ||
+      !windowsAssociations.hasCount ||
+      windowsAssociations.technicalDetailsOpen
+    ) {
+      throw new Error(
+        `Windows file association layout invalid: ${JSON.stringify(windowsAssociations)}`,
+      );
+    }
+    await evaluate(
+      cdp,
+      "expand Windows association technical details",
+      `document.querySelector('details > summary')?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "Windows association extensions visible",
+      `document.body.innerText.includes('.md, .markdown')`,
+    );
+    await evaluate(
+      cdp,
+      "activate Windows Default Apps handoff",
+      `document.querySelector('[data-testid="file-association-open-windows"]')?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "Windows handoff explanation",
+      `document.body.innerText.includes('Windows Settings opened')`,
+    );
+    await screenshot(cdp, OUT_DIR, "viewright-functional-settings-file-associations-windows.png");
+
+    writeFileSync(
+      join(LOG_DIR, "runtime-issues.json"),
+      `${JSON.stringify(runtimeIssues, null, 2)}\n`,
+    );
+    if (runtimeIssues.length > 0) {
+      throw new Error(`Browser QA found runtime issues: ${JSON.stringify(runtimeIssues)}`);
+    }
     console.log(
       JSON.stringify(
         {

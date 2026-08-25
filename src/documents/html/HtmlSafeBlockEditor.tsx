@@ -596,6 +596,7 @@ export function HtmlSafeBlockEditor({
       {
         state: nextState,
         dispatchTransaction(transaction) {
+          if (view.isDestroyed) return;
           const next = view.state.apply(transaction);
           view.updateState(next);
           toolbarStateChangeRef.current?.(toolbarStateFor(view));

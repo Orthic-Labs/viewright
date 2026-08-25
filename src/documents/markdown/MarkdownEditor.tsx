@@ -391,8 +391,7 @@ export function MarkdownEditor({
     const { state } = view;
     const parent = state.selection.$from.parent;
     const level = parent.type.name === "heading" ? Number(parent.attrs.level) : 0;
-    const headingLevel =
-      level >= 1 && level <= 6 ? (level as 1 | 2 | 3 | 4 | 5 | 6) : null;
+    const headingLevel = level >= 1 && level <= 6 ? (level as 1 | 2 | 3 | 4 | 5 | 6) : null;
     const marks = state.selection.empty
       ? (state.storedMarks ?? state.selection.$from.marks())
       : null;
@@ -420,6 +419,7 @@ export function MarkdownEditor({
       documentCore: MarkdownDocumentCore,
       selectionHint?: { anchor: number; head: number } | null,
     ) => {
+      if (view.isDestroyed) return;
       projectionRevisionRef.current = documentCore.state.revision;
       const preservedSelection = captureTopLevelSelection(view.state);
       const freshDoc = projectMarkdownToPm(documentCore, markdownHybridSchema);
@@ -912,6 +912,7 @@ export function MarkdownEditor({
         },
       },
       dispatchTransaction(transaction) {
+        if (view.isDestroyed) return;
         const before = view.state.doc;
         const nextState = view.state.apply(transaction);
         view.updateState(nextState);
@@ -1086,7 +1087,7 @@ export function MarkdownEditor({
   useEffect(() => {
     const view = viewRef.current;
     if (core) return;
-    if (!view || pmDocToMarkdown(view.state.doc) === text) return;
+    if (!view || view.isDestroyed || pmDocToMarkdown(view.state.doc) === text) return;
     view.updateState(createState(text));
     refreshFind();
   }, [core, createState, refreshFind, text]);

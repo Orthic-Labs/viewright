@@ -229,6 +229,7 @@ export const InlineHeaderFooterEditor = forwardRef<
     const view = new EditorView(editorContainerRef.current, {
       state,
       dispatchTransaction(tr) {
+        if (view.isDestroyed) return;
         const newState = view.state.apply(tr);
         view.updateState(newState);
         if (tr.docChanged) {

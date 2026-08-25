@@ -3,11 +3,14 @@ import { useFocusTrap } from "../app/useFocusTrap";
 import { AboutSection } from "./sections/AboutSection";
 import { DiagnosticsSection } from "./sections/DiagnosticsSection";
 import { EditorSection } from "./sections/EditorSection";
+import { FileAssociationsSection } from "./sections/FileAssociationsSection";
 import { PrivacySection } from "./sections/PrivacySection";
 import { ThemeSection } from "./sections/ThemeSection";
 import { TypographySection } from "./sections/TypographySection";
+import { isMac, isWindows } from "../platform";
+import { inTauri, isBrowserQaMode } from "../state/tauriBridge";
 
-type SectionId = "theme" | "typography" | "editor" | "privacy" | "diagnostics" | "about";
+type SectionId = "theme" | "typography" | "editor" | "privacy" | "files" | "diagnostics" | "about";
 
 const SECTION_TITLES: Record<SectionId, string> = {
   theme: "Theme",
@@ -15,12 +18,14 @@ const SECTION_TITLES: Record<SectionId, string> = {
   editor: "Editor",
   privacy: "Privacy",
   diagnostics: "Diagnostics",
+  files: "File associations",
   about: "About",
 };
 
 const SECTION_SUBTITLES: Record<SectionId, string> = {
   about: "Version, product information, and legal links.",
   diagnostics: "Local troubleshooting information and support tools.",
+  files: "Choose which document formats open in ViewRight by default.",
   theme: "Choose the surfaces and accents used across ViewRight.",
   typography: "Set interface and document reading type.",
   editor: "Control writing and source-editing behavior.",
@@ -30,6 +35,7 @@ const SECTION_SUBTITLES: Record<SectionId, string> = {
 export function SettingsPanel({ onClose }: { onClose: () => void }) {
   const [section, setSection] = useState<SectionId>("about");
   const dialogRef = useRef<HTMLDivElement>(null);
+  const showFileAssociations = (isMac() || isWindows()) && (inTauri() || isBrowserQaMode());
 
   useFocusTrap(dialogRef, true);
 
@@ -67,6 +73,11 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
             <NavItem id="about" active={section === "about"} onClick={() => setSection("about")}>
               About
             </NavItem>
+            {showFileAssociations && (
+              <NavItem id="files" active={section === "files"} onClick={() => setSection("files")}>
+                File associations
+              </NavItem>
+            )}
             <NavItem
               id="diagnostics"
               active={section === "diagnostics"}
@@ -122,6 +133,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           {section === "typography" && <TypographySection />}
           {section === "editor" && <EditorSection />}
           {section === "privacy" && <PrivacySection />}
+          {section === "files" && <FileAssociationsSection />}
           {section === "diagnostics" && <DiagnosticsSection />}
           {section === "about" && <AboutSection />}
         </div>
@@ -181,6 +193,12 @@ function NavIcon({ id }: { id: SectionId }) {
     diagnostics: (
       <>
         <path d="M4 18V6M8 18v-5M12 18V9M16 18v-8M20 18V4" />
+      </>
+    ),
+    files: (
+      <>
+        <path d="M5 4h10l4 4v12H5z" />
+        <path d="M15 4v4h4M8 13h8M8 16h6" />
       </>
     ),
     theme: (

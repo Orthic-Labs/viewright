@@ -445,14 +445,41 @@ export interface SetFileAssociationDefaultsResult {
   allSet: boolean;
 }
 
+const QA_FILE_ASSOCIATION_FORMATS = ["md", "mdx", "txt", "pdf", "html", "docx", "image"];
+let qaPreferredAssociationFormats = new Set(["md", "mdx"]);
+
+function qaFileAssociationStatus(): FileAssociationStatus {
+  return {
+    formats: QA_FILE_ASSOCIATION_FORMATS.map((formatId) => ({
+      formatId,
+      extensions: [],
+      handlers: [],
+      allSet: qaPreferredAssociationFormats.has(formatId),
+    })),
+  };
+}
+
 export async function fileAssociationStatus(): Promise<FileAssociationStatus> {
+  if (isBrowserQaMode()) return qaFileAssociationStatus();
   return invoke<FileAssociationStatus>("file_association_status");
 }
 
 export async function setFileAssociationDefaults(
   formatIds: string[],
 ): Promise<SetFileAssociationDefaultsResult> {
+  if (isBrowserQaMode()) {
+    qaPreferredAssociationFormats = new Set(formatIds);
+    const status = qaFileAssociationStatus();
+    return { formats: status.formats, allSet: formatIds.length > 0 };
+  }
   return invoke<SetFileAssociationDefaultsResult>("set_file_association_defaults", { formatIds });
+}
+
+/** Windows owns protected default-app choices. This opens its registered-app settings surface;
+ * it never writes UserChoice registry hashes or claims a default changed. */
+export async function openFileAssociationSettings(formatIds: string[]): Promise<void> {
+  if (isBrowserQaMode()) return;
+  await invoke("open_file_association_settings", { formatIds });
 }
 
 export async function saveSession(tabs: Array<[string, boolean]>): Promise<void> {

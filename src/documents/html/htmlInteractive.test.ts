@@ -159,6 +159,31 @@ describe("buildInteractivePreviewHtml", () => {
     expect(html).not.toContain("data-vr-blocked-script");
   });
 
+  it("replaces a Vite source-shell hang with an explicit development-server notice", async () => {
+    const html = await buildInteractivePreviewHtml(
+      `<div id="vr-boot">Loading…</div><script src="/boot.js"></script><script type="module" src="/src/main.tsx"></script>`,
+      "/Volumes/D/claude/viewright/index.html",
+      "session-source-shell",
+      "/Volumes/D/claude/viewright/index.html",
+      undefined,
+      undefined,
+      { token: "site-token", root: "/Volumes/D/claude/viewright" },
+    );
+
+    expect(bridge.readRelativeScript).toHaveBeenCalledWith(
+      "/Volumes/D/claude/viewright/index.html",
+      "boot.js",
+      "/Volumes/D/claude/viewright/index.html",
+      "site-token",
+    );
+    expect(html).not.toContain('id="vr-boot"');
+    expect(html).not.toContain('src="/boot.js"');
+    expect(html).not.toContain('src="/src/main.tsx"');
+    expect(html).toContain('data-vr-preview-issue="development-server-required"');
+    expect(html).toContain("Development server required");
+    expect(html).toContain("open its localhost URL in ViewRight");
+  });
+
   it("injects a responsive viewport meta tag so constrained device frames use mobile layout", async () => {
     const html = await buildInteractivePreviewHtml(
       "<h1>Mobile</h1>",

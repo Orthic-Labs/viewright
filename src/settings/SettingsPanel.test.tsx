@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { SettingsPanel } from "./SettingsPanel";
 import { SettingsProvider } from "./settings";
+import * as platform from "../platform";
 
 const openExternal = vi.fn(async () => {});
 const secureStore = vi.hoisted(() => ({
@@ -21,6 +22,9 @@ const updaterCheck = vi.hoisted(() => vi.fn(async () => null));
 const updaterRelaunch = vi.hoisted(() => vi.fn(async () => {}));
 const nativeLicense = vi.hoisted(() => ({
   inTauri: vi.fn(() => false),
+  fileAssociationStatus: vi.fn(async () => ({ formats: [] })),
+  openFileAssociationSettings: vi.fn(async () => {}),
+  setFileAssociationDefaults: vi.fn(async () => ({ formats: [], allSet: false })),
   lifecycle: vi.fn(async () => ({ kind: "active_lifetime", isPro: true })),
   refresh: vi.fn(async () => {}),
 }));
@@ -38,11 +42,14 @@ vi.mock("../state/tauriBridge", () => ({
   getOrCreateSecureDeviceId: vi.fn(async () => ({ id: "native-device" })),
   getSecureUpdateLicense: secureStore.get,
   getSettingsMirror: settingsMirror.get,
+  fileAssociationStatus: nativeLicense.fileAssociationStatus,
   inTauri: nativeLicense.inTauri,
   isBrowserQaMode: () => false,
+  openFileAssociationSettings: nativeLicense.openFileAssociationSettings,
   openExternal: (url: string) => openExternal(url),
   refreshAndReanchorLicense: nativeLicense.refresh,
   setSecureUpdateLicense: secureStore.set,
+  setFileAssociationDefaults: nativeLicense.setFileAssociationDefaults,
   setSettingsMirror: settingsMirror.set,
 }));
 
@@ -67,6 +74,11 @@ afterEach(() => {
   updaterCheck.mockReset().mockResolvedValue(null);
   updaterRelaunch.mockReset().mockResolvedValue(undefined);
   nativeLicense.inTauri.mockReset().mockReturnValue(false);
+  nativeLicense.fileAssociationStatus.mockReset().mockResolvedValue({ formats: [] });
+  nativeLicense.openFileAssociationSettings.mockReset().mockResolvedValue(undefined);
+  nativeLicense.setFileAssociationDefaults
+    .mockReset()
+    .mockResolvedValue({ formats: [], allSet: false });
   nativeLicense.lifecycle.mockReset().mockResolvedValue({ kind: "active_lifetime", isPro: true });
   nativeLicense.refresh.mockReset().mockResolvedValue(undefined);
 });
@@ -207,6 +219,7 @@ describe("SettingsPanel editor settings", () => {
     expect(screen.queryByRole("heading", { name: "About" })).not.toBeInTheDocument();
     expect(screen.getByText("App")).toBeInTheDocument();
     expect(screen.getByText("Preferences")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "File associations" })).not.toBeInTheDocument();
     expect(screen.queryByText(/Build /)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Appearance" })).not.toBeInTheDocument();
     expect(screen.queryByText("App font")).not.toBeInTheDocument();
@@ -231,6 +244,33 @@ describe("SettingsPanel editor settings", () => {
 
     fireEvent.keyDown(screen.getByRole("dialog", { name: "Settings" }), { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows compact file associations as its own native app section", async () => {
+    vi.spyOn(platform, "isMac").mockReturnValue(true);
+    nativeLicense.inTauri.mockReturnValue(true);
+    renderSettingsPanel();
+
+    fireEvent.click(screen.getByRole("button", { name: "File associations" }));
+
+    expect(screen.getByText("Open by default")).toBeInTheDocument();
+    expect(screen.getByText("Select all formats")).toBeInTheDocument();
+    expect(screen.queryByText("macOS file associations")).not.toBeInTheDocument();
+    expect(await screen.findByText("86 file types")).toBeVisible();
+  });
+
+  it("shows the same dedicated section on Windows without macOS-only controls", async () => {
+    vi.spyOn(platform, "isMac").mockReturnValue(false);
+    vi.spyOn(platform, "isWindows").mockReturnValue(true);
+    nativeLicense.inTauri.mockReturnValue(true);
+    renderSettingsPanel();
+
+    fireEvent.click(screen.getByRole("button", { name: "File associations" }));
+
+    expect(screen.getByText("Open by default")).toBeInTheDocument();
+    expect(screen.getByText(/Windows protects default-app choices/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open Windows Default Apps" })).toBeVisible();
+    expect(screen.queryByText("Select all formats")).not.toBeInTheDocument();
   });
 
   it("keeps keyboard focus inside the settings dialog", () => {

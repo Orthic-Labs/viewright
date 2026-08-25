@@ -3,6 +3,8 @@ import { documentFormatEntries } from "../../documents/documentFormats";
 import {
   fileAssociationStatus,
   inTauri,
+  isBrowserQaMode,
+  openFileAssociationSettings,
   setFileAssociationDefaults,
 } from "../../state/tauriBridge";
 import type {
@@ -11,7 +13,7 @@ import type {
   MarkdownAssociationStatus,
   MarkdownUtiHandlerStatus,
 } from "../../state/tauriBridge";
-import { isMac } from "../../platform";
+import { isMac, isWindows } from "../../platform";
 
 export const SUPPORTED_ASSOCIATION_FORMATS = [
   { id: "md", label: "Markdown" },
@@ -87,42 +89,65 @@ function formatStatus(
   return status?.formats.find((format) => format.formatId === formatId);
 }
 
-export function MacFileAssociationsBlock() {
+export function formatOwnership(status: FileAssociationFormatStatus): string {
+  if (status.allSet) return "ViewRight";
+  const preferred = status.handlers.filter((handler) => handler.viewrightIsPreferred).length;
+  if (preferred > 0) return `${preferred}/${status.handlers.length} ViewRight`;
+  return "Other app";
+}
+
+export function FileAssociationsBlock() {
   const [status, setStatus] = useState<FileAssociationStatus | null>(null);
   const [selected, setSelected] = useState<string[]>(() => [...supportedFormatIds]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const mac = isMac();
+  const windows = isWindows();
+  const available = (mac || windows) && (inTauri() || isBrowserQaMode());
   const allSelected = allFormatsSelected(selected);
-  const extensionCount = useMemo(
+  const extensionCounts = useMemo(
     () =>
-      SUPPORTED_ASSOCIATION_FORMATS.reduce(
-        (sum, format) => sum + extensionsForFormat(format.id).length,
-        0,
+      new Map(
+        SUPPORTED_ASSOCIATION_FORMATS.map((format) => [
+          format.id,
+          extensionsForFormat(format.id).length,
+        ]),
       ),
     [],
   );
+  const extensionCount = useMemo(
+    () => Array.from(extensionCounts.values()).reduce((sum, count) => sum + count, 0),
+    [extensionCounts],
+  );
 
   useEffect(() => {
-    if (!isMac() || !inTauri()) return;
+    if (!available) return;
     let cancelled = false;
-    fileAssociationStatus()
-      .then((next) => {
-        if (!cancelled) setStatus(next);
-      })
-      .catch(() => {
-        /* surfaced by explicit action */
-      });
+    const refresh = () => {
+      void fileAssociationStatus()
+        .then((next) => {
+          if (!cancelled) setStatus(next);
+        })
+        .catch(() => {
+          /* surfaced by explicit action */
+        });
+    };
+    refresh();
+    window.addEventListener("focus", refresh);
     return () => {
       cancelled = true;
+      window.removeEventListener("focus", refresh);
     };
-  }, []);
+  }, [available]);
 
-  if (!isMac() || !inTauri()) return null;
+  if (!available) return null;
 
   const apply = async () => {
     if (selected.length === 0) return;
     setBusy(true);
     setError("");
+    setNotice("");
     try {
       await setFileAssociationDefaults(selected);
       // Re-query source of truth rather than trusting write result.
@@ -140,88 +165,150 @@ export function MacFileAssociationsBlock() {
     }
   };
 
+  const openWindowsSettings = async () => {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await openFileAssociationSettings(supportedFormatIds);
+      setNotice(
+        "Windows Settings opened. Choose ViewRight for the file types you want it to open.",
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const verified = selectedFormatsVerified(status, selected);
 
   return (
-    <section className="space-y-3 border-b border-line pb-4">
-      <h3 className="font-sans text-sm font-semibold text-paper">macOS file associations</h3>
+    <section className="space-y-4">
+      <h3 className="font-sans text-sm font-semibold text-paper">Open by default</h3>
       <p className="text-xs text-muted-2">
-        Choose which supported formats ViewRight should open by default. Nothing changes until you
-        press the button below. macOS may ask once for each changed content type.
+        {mac
+          ? "Choose which supported formats ViewRight should open by default. Nothing changes until you apply your selection. macOS may ask once for each changed content type."
+          : "ViewRight is registered for every supported format. Windows protects default-app choices, so review current ownership here, then confirm changes in Windows Settings."}
       </p>
-      <label className="flex items-center gap-2 font-mono text-xs text-paper">
-        <input
-          type="checkbox"
-          checked={allSelected}
-          onChange={(event) => setSelected(event.target.checked ? [...supportedFormatIds] : [])}
-          data-testid="mac-association-select-all"
-        />
-        <span>All supported formats ({extensionCount} extensions)</span>
-      </label>
+      {mac ? (
+        <label className="flex items-center gap-2 text-sm text-paper">
+          <input
+            type="checkbox"
+            checked={allSelected}
+            onChange={(event) => setSelected(event.target.checked ? [...supportedFormatIds] : [])}
+            data-testid="file-association-select-all"
+          />
+          <span>Select all formats</span>
+          <span className="ml-auto text-xs text-muted-2">{extensionCount} file types</span>
+        </label>
+      ) : (
+        <div className="flex items-center justify-between rounded-md bg-panel/50 px-3 py-2 text-xs text-muted-2">
+          <span>Supported by ViewRight</span>
+          <span>{extensionCount} file types</span>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+        {mac ? (
+          <button
+            type="button"
+            onClick={() => void apply()}
+            disabled={busy || selected.length === 0}
+            className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30 disabled:opacity-50"
+            data-testid="file-association-apply"
+          >
+            {busy
+              ? "Applying..."
+              : allSelected
+                ? "Make ViewRight default"
+                : "Apply selected defaults"}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => void openWindowsSettings()}
+            disabled={busy}
+            className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30 disabled:opacity-50"
+            data-testid="file-association-open-windows"
+          >
+            {busy ? "Opening..." : "Open Windows Default Apps"}
+          </button>
+        )}
+        {mac && status && (
+          <span
+            className={verified ? "text-copper-hi" : "text-red-300"}
+            data-testid="file-association-result"
+          >
+            {verified ? "Selected formats verified" : "Selected formats are not all verified"}
+          </span>
+        )}
+      </div>
+      {notice && <p className="text-xs text-muted-2">{notice}</p>}
+      {error && <p className="font-mono text-xs text-red-300">{error}</p>}
       <div
-        className="space-y-1 rounded border border-line bg-ink/40 p-2"
-        data-testid="mac-association-formats"
+        className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-ink/30"
+        data-testid="file-association-formats"
       >
         {SUPPORTED_ASSOCIATION_FORMATS.map((format) => {
           const current = formatStatus(status, format.id);
           const checked = selected.includes(format.id);
           return (
-            <label
+            <div
               key={format.id}
-              className="block rounded px-1 py-1 font-mono text-[11px] text-muted-2 hover:bg-line/20"
+              className={`flex items-center gap-3 px-3 py-2.5 ${mac ? "hover:bg-line/15" : ""}`}
             >
-              <span className="flex items-center gap-2">
+              {mac ? (
                 <input
                   type="checkbox"
                   checked={checked}
                   onChange={(event) =>
                     setSelected(toggleFormatSelection(selected, format.id, event.target.checked))
                   }
-                  data-testid={`mac-association-format-${format.id}`}
+                  aria-label={`Set ${format.label} defaults`}
+                  data-testid={`file-association-format-${format.id}`}
                 />
-                <span className="font-semibold text-paper">{format.label}</span>
-                {current && (
-                  <span className={current.allSet ? "text-copper-hi" : "text-red-300"}>
-                    {current.allSet ? "verified" : "not ViewRight default"}
-                  </span>
-                )}
-              </span>
-              <span className="ml-6 break-words text-muted-2">
-                {formatExtensionPreview(format.id)}
-              </span>
-              {current?.handlers.map((handler) => (
-                <span key={handler.uti} className="ml-6 block text-[10px] text-muted-2">
-                  {describeHandler(handler)}
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className={`h-2 w-2 rounded-full ${current?.allSet ? "bg-copper-hi" : "bg-muted-2/50"}`}
+                />
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium text-paper">{format.label}</span>
+                <span className="block text-[11px] text-muted-2">
+                  {extensionCounts.get(format.id)} file{" "}
+                  {extensionCounts.get(format.id) === 1 ? "type" : "types"}
                 </span>
-              ))}
-            </label>
+              </span>
+              {current && (
+                <span className={`text-xs ${current.allSet ? "text-copper-hi" : "text-muted-2"}`}>
+                  {formatOwnership(current)}
+                </span>
+              )}
+            </div>
           );
         })}
       </div>
-      <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
-        <button
-          type="button"
-          onClick={() => void apply()}
-          disabled={busy || selected.length === 0}
-          className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30 disabled:opacity-50"
-          data-testid="mac-make-default-selected"
-        >
-          {busy
-            ? "Applying..."
-            : allSelected
-              ? "Make ViewRight Default for All Supported Formats"
-              : "Make ViewRight Default for Selected Formats"}
-        </button>
-        {status && (
-          <span
-            className={verified ? "text-copper-hi" : "text-red-300"}
-            data-testid="mac-association-result"
-          >
-            {verified ? "Selected formats verified" : "Selected formats are not all verified"}
-          </span>
-        )}
-      </div>
-      {error && <p className="font-mono text-xs text-red-300">{error}</p>}
+      <details className="rounded border border-line px-3 py-2 text-xs text-muted-2">
+        <summary className="cursor-pointer select-none text-paper">Technical details</summary>
+        <div className="mt-3 space-y-3 font-mono text-[10px] leading-relaxed">
+          {SUPPORTED_ASSOCIATION_FORMATS.map((format) => {
+            const current = formatStatus(status, format.id);
+            return (
+              <div key={format.id}>
+                <div className="font-semibold text-paper">{format.label}</div>
+                <div className="break-words">{formatExtensionPreview(format.id)}</div>
+                {current?.handlers.map((handler) => (
+                  <div key={handler.uti}>{describeHandler(handler)}</div>
+                ))}
+              </div>
+            );
+          })}
+        </div>
+      </details>
     </section>
   );
 }
+
+/** Compatibility export for downstream imports while the cross-platform name becomes canonical. */
+export const MacFileAssociationsBlock = FileAssociationsBlock;
