@@ -60,6 +60,7 @@ export type RichBlockOp =
   | { kind: "deleteNode" }
   | { kind: "moveUp" }
   | { kind: "moveDown" }
+  | { kind: "insertSibling"; tag: string; position: "before" | "after" }
   | { kind: "setLink"; href: string }
   | { kind: "removeLink" }
   | { kind: "imageInsert"; src: string; position: "start" | "end" }
@@ -742,7 +743,10 @@ export function insertSiblingPlan(
   if (!anchor)
     throw new HtmlOperationError("target-unresolved", "Anchor element does not resolve in source.");
   const t = tag.trim().toLowerCase();
-  if (!RENAMEABLE_TAGS.has(t) && !["ul", "ol"].includes(t))
+  // "table" mirrors wrapPlan's allowlist (structural table ops already exist once one is
+  // authored); "hr" is the one void element the block inserter offers (divider) and is
+  // self-closing — it has no end tag to pair, unlike every other insertable tag here.
+  if (!RENAMEABLE_TAGS.has(t) && !["ul", "ol", "table", "hr"].includes(t))
     throw new HtmlOperationError("unsupported", `Cannot insert a <${tag}> sibling.`);
   const insertion = position === "after" ? anchor.range.end : anchor.range.start;
   const parent = parentRangeOf(source, anchorRange);
@@ -760,7 +764,7 @@ export function insertSiblingPlan(
     expectedRevision,
     mutationBoundary: { ...anchorRange },
     impactBoundary: impact,
-    patches: [patch({ start: insertion, end: insertion }, "", `<${t}></${t}>`)],
+    patches: [patch({ start: insertion, end: insertion }, "", t === "hr" ? `<hr>` : `<${t}></${t}>`)],
   };
 }
 

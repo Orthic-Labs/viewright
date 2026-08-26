@@ -512,4 +512,106 @@ describe("MarkdownEditor behavior", () => {
     expect(handled).toBeFalsy();
     expect(screen.queryByTestId("markdown-insert-menu")).not.toBeInTheDocument();
   });
+
+  it("moves the caret's block down with Alt+ArrowDown and up with Alt+ArrowUp", async () => {
+    const core = MarkdownDocumentCore.create({
+      documentId: "D:\\ViewRight QA\\move-block.md",
+      initialLogicalSource: "Alpha\n\nBeta\n\nGamma\n",
+    });
+    let view: EditorView | null = null;
+    render(
+      <MarkdownEditor
+        text={core.snapshot().logicalSource}
+        core={core}
+        onChange={vi.fn()}
+        onEditorReady={(next) => {
+          view = next;
+        }}
+      />,
+    );
+
+    const editor = await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    view!.dispatch(
+      view!.state.tr.setSelection(TextSelection.create(view!.state.doc, textEnd(view!, "Beta"))),
+    );
+
+    fireEvent.keyDown(editor, { key: "ArrowDown", altKey: true });
+    expect(core.snapshot().logicalSource).toBe("Alpha\n\nGamma\n\nBeta\n");
+
+    fireEvent.keyDown(editor, { key: "ArrowUp", altKey: true });
+    expect(core.snapshot().logicalSource).toBe("Alpha\n\nBeta\n\nGamma\n");
+  });
+
+  it("does not move the first block up or the last block down", async () => {
+    const core = MarkdownDocumentCore.create({
+      documentId: "D:\\ViewRight QA\\move-block-edges.md",
+      initialLogicalSource: "Alpha\n\nBeta\n",
+    });
+    let view: EditorView | null = null;
+    render(
+      <MarkdownEditor
+        text={core.snapshot().logicalSource}
+        core={core}
+        onChange={vi.fn()}
+        onEditorReady={(next) => {
+          view = next;
+        }}
+      />,
+    );
+
+    const editor = await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    view!.dispatch(
+      view!.state.tr.setSelection(TextSelection.create(view!.state.doc, textEnd(view!, "Alpha"))),
+    );
+    fireEvent.keyDown(editor, { key: "ArrowUp", altKey: true });
+    expect(core.snapshot().logicalSource).toBe("Alpha\n\nBeta\n");
+
+    view!.dispatch(
+      view!.state.tr.setSelection(TextSelection.create(view!.state.doc, textEnd(view!, "Beta"))),
+    );
+    fireEvent.keyDown(editor, { key: "ArrowDown", altKey: true });
+    expect(core.snapshot().logicalSource).toBe("Alpha\n\nBeta\n");
+  });
+
+  it("shows block controls at the caret and moves/deletes the block via the toolbar buttons", async () => {
+    const core = MarkdownDocumentCore.create({
+      documentId: "D:\\ViewRight QA\\block-controls.md",
+      initialLogicalSource: "Alpha\n\nBeta\n\nGamma\n",
+    });
+    let view: EditorView | null = null;
+    render(
+      <MarkdownEditor
+        text={core.snapshot().logicalSource}
+        core={core}
+        onChange={vi.fn()}
+        onEditorReady={(next) => {
+          view = next;
+        }}
+      />,
+    );
+
+    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    Object.defineProperty(view!, "coordsAtPos", {
+      configurable: true,
+      value: () => ({ left: 100, right: 100, top: 40, bottom: 60 }),
+    });
+    view!.dispatch(
+      view!.state.tr.setSelection(TextSelection.create(view!.state.doc, textEnd(view!, "Beta"))),
+    );
+
+    const toolbar = await screen.findByTestId("markdown-block-controls");
+    expect(toolbar).toBeInTheDocument();
+    expect(screen.getByTestId("md-block-move-up")).not.toBeDisabled();
+    expect(screen.getByTestId("md-block-move-down")).not.toBeDisabled();
+
+    fireEvent.click(screen.getByTestId("md-block-move-up"));
+    expect(core.snapshot().logicalSource).toBe("Beta\n\nAlpha\n\nGamma\n");
+
+    view!.dispatch(
+      view!.state.tr.setSelection(TextSelection.create(view!.state.doc, textEnd(view!, "Gamma"))),
+    );
+    await waitFor(() => expect(screen.getByTestId("md-block-move-down")).toBeDisabled());
+    fireEvent.click(screen.getByTestId("md-block-delete"));
+    await waitFor(() => expect(core.snapshot().logicalSource).toBe("Beta\n\nAlpha\n"));
+  });
 });

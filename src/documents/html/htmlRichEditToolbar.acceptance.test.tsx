@@ -523,7 +523,10 @@ describe("HTML rich-edit acceptance lock", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("does not retarget an active session when another block is reported", async () => {
+  it("retargets an unmodified active session when another block is reported (persistent selection surface, §10 step 5)", async () => {
+    // Superseded 2026-08: the old "does not retarget" lock enforced the forced Cancel/Done modal
+    // feel §10 step 5 deliberately removes. The page stays mounted and any block opens the
+    // contextual editor directly — still one boundary (one open draft) at a time.
     renderWithRegistry({ view: "interactive", text: "<p>First</p><p>Second</p>" });
     await openSession({ text: "First" });
 
@@ -532,7 +535,7 @@ describe("HTML rich-edit acceptance lock", () => {
     expect(second).toBeTruthy();
     if (second) fireEvent.doubleClick(second);
 
+    await waitFor(() => expect(safeEditorMarker()?.textContent).toContain("Second"));
     expect(safeEditorMarker()).toBeTruthy();
-    expect(safe.querySelector(".ProseMirror")?.textContent).toContain("First");
   });
 });

@@ -141,6 +141,27 @@ describe("HtmlRichEditToolbar", () => {
     expect(onEditSource).toHaveBeenCalledTimes(1);
   });
 
+  it("routes the + Insert menu's block types through the rich-op callback", () => {
+    const { onRichOp } = setup();
+    fireEvent.click(screen.getByRole("button", { name: "+ Insert" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Quote" }));
+    expect(onRichOp).toHaveBeenCalledWith({
+      kind: "insertSibling",
+      tag: "blockquote",
+      position: "after",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "+ Insert" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Divider" }));
+    expect(onRichOp).toHaveBeenCalledWith({ kind: "insertSibling", tag: "hr", position: "after" });
+  });
+
+  it("routes the + Insert menu's Image entry through the existing per-block image handle", () => {
+    const { handle } = setup();
+    fireEvent.click(screen.getByRole("button", { name: "+ Insert" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Image" }));
+    expect(handle.requestInsertImage).toHaveBeenCalledTimes(1);
+  });
+
   it("renders planner-rejected operations as disabled rather than attempting a toast-only failure", () => {
     const canRichOp = vi.fn((op: { kind: string }) => op.kind !== "unwrap");
     render(

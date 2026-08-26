@@ -11,6 +11,20 @@ import {
   HTML_TEXT_COLORS,
 } from "./htmlTextStyle";
 
+// The "+" block inserter — each entry names the tag `insertSiblingPlan` inserts (Gutenberg's "+"
+// menu, sans drag-and-drop). "Heading" defaults to h2, matching the markdown block-insert
+// convention; "Image" delegates to the existing per-block image flow rather than duplicating it,
+// since a bare inserted <img> outside any container is not valid block content on its own.
+const INSERT_BLOCK_TYPES: ReadonlyArray<{ label: string; tag: string }> = [
+  { label: "Paragraph", tag: "p" },
+  { label: "Heading", tag: "h2" },
+  { label: "Bulleted list", tag: "ul" },
+  { label: "Quote", tag: "blockquote" },
+  { label: "Code block", tag: "pre" },
+  { label: "Divider", tag: "hr" },
+  { label: "Table", tag: "table" },
+];
+
 // Must stay identical to the renameable tag set the visual schema can round-trip.
 const BLOCK_TYPES = [
   "p",
@@ -84,6 +98,29 @@ export function HtmlRichEditToolbar({
       <span className="shrink-0 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-[10px] uppercase tracking-wide text-muted">
         HTML
       </span>
+
+      <Dropdown label="+ Insert" title="+ Insert" minWidth={72} panelWidth={168}>
+        {(close) => (
+          <>
+            {INSERT_BLOCK_TYPES.map(({ label, tag }) => (
+              <Item
+                key={tag}
+                disabled={!richEnabled({ kind: "insertSibling", tag, position: "after" })}
+                onRun={() =>
+                  closeAfter(close, () => runRich({ kind: "insertSibling", tag, position: "after" }))
+                }
+              >
+                {label}
+              </Item>
+            ))}
+            <Item onRun={() => closeAfter(close, () => runHandle((handle) => handle.requestInsertImage()))}>
+              Image
+            </Item>
+          </>
+        )}
+      </Dropdown>
+
+      <Sep />
 
       {renameable && (
         <Dropdown label={`<${tag}>`} title="Block type" minWidth={88} panelWidth={132}>

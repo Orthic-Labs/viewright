@@ -332,6 +332,28 @@ describe("HtmlDocument modes", () => {
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
+  it("switches directly from one block's editor to another's without a blocking Cancel step (persistent selection surface, §10 step 5)", async () => {
+    renderHtml({ view: "preview", text: "<p>First</p><h1>Second</h1>" });
+    const iframe = (await screen.findByTitle("HTML preview")) as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.contentDocument?.querySelector("p")).toBeTruthy());
+    const p = iframe.contentDocument!.querySelector("p")!;
+    fireEvent.dblClick(p);
+    await waitFor(() => expect(iframe.contentDocument?.querySelector(".ProseMirror")).toBeTruthy());
+    expect(iframe.contentDocument!.querySelector(".ProseMirror")?.closest("p")).toBeTruthy();
+
+    // An unmodified draft over <p> is open; double-clicking the DIFFERENT <h1> block must resolve
+    // (here: silently discard, since nothing changed) and open the new block directly — no forced
+    // Cancel/Done step and no "Finish the current HTML edit" block.
+    const h1 = iframe.contentDocument!.querySelector("h1")!;
+    fireEvent.dblClick(h1);
+    await waitFor(() =>
+      expect(iframe.contentDocument!.querySelector(".ProseMirror")?.closest("h1")).toBeTruthy(),
+    );
+    expect(
+      screen.queryByText("Finish the current HTML edit before selecting another block."),
+    ).toBeNull();
+  });
+
   it("opens a source-validated editor without parent geometry placement", async () => {
     renderHtml({ view: "interactive", text: "<p>Interactive target</p>" });
     const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;

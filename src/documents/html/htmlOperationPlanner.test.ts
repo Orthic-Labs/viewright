@@ -558,6 +558,20 @@ describe("insertSibling / imageInsert / rawReplace", () => {
     expect(next).toBe(SHELL(`<p>a</p><blockquote></blockquote><p>b</p>`));
   });
 
+  it("insertSibling adds an empty table (block inserter)", () => {
+    const source = SHELL(`<p>a</p>`);
+    const p = at(source, "<p>a</p>");
+    const next = commitPlan(source, insertSiblingPlan(source, p, "table", "after", rev(source)));
+    expect(next).toBe(SHELL(`<p>a</p><table></table>`));
+  });
+
+  it("insertSibling adds a divider as a self-closing hr, not a paired tag", () => {
+    const source = SHELL(`<p>a</p>`);
+    const p = at(source, "<p>a</p>");
+    const next = commitPlan(source, insertSiblingPlan(source, p, "hr", "after", rev(source)));
+    expect(next).toBe(SHELL(`<p>a</p><hr>`));
+  });
+
   it("imageInsert places an img at the start or end of the block inner content", () => {
     const source = SHELL(`<p>text</p>`);
     const p = at(source, "<p>text</p>");

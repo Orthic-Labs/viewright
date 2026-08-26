@@ -78,6 +78,12 @@ import {
 } from "./assets/markdownImage";
 import { MarkdownImageDialog } from "./commands/MarkdownImageDialog";
 import { MarkdownInsertMenu } from "./insert/MarkdownInsertMenu";
+import {
+  canMoveMarkdownBlock,
+  computeMoveMarkdownBlock,
+  topLevelMarkdownBlockIndexAt,
+  type MoveMarkdownBlockDirection,
+} from "./core/moveMarkdownBlock";
 import { registerMarkdownDropTarget, type NativeDropPayload } from "../../app/dropCoordination";
 import { useOptionalBlockDrafts } from "../../app/BlockDraftContext";
 import {
@@ -265,6 +271,17 @@ export function MarkdownEditor({
   } | null>(null);
   const slashMenuHostRef = useRef<HTMLDivElement>(null);
   const slashMenuOpenRef = useRef(false);
+  // Block-level contextual controls (move up/down, delete) — distinct from the
+  // inline format toolbar owned by MarkdownWorkspacePanel. Positioned at the
+  // left margin of the block containing the caret, recomputed on every
+  // transaction/core sync alongside the table/toolbar-state emitters below.
+  const [blockControls, setBlockControls] = useState<{
+    top: number;
+    left: number;
+    blockIndex: number;
+    canUp: boolean;
+    canDown: boolean;
+  } | null>(null);
 
   useEffect(() => {
     onChangeRef.current = onChange;
@@ -425,6 +442,80 @@ export function MarkdownEditor({
     });
   }, []);
 
+  const emitBlockControls = useCallback((view: EditorView | null) => {
+    if (!view || !core || view.isDestroyed) {
+      setBlockControls((prev) => (prev ? null : prev));
+      return;
+    }
+    const snapshot = core.snapshot();
+    const logical = pmSelectionToLogicalRange(view.state.doc, view.state.selection, snapshot);
+    const blockIndex = topLevelMarkdownBlockIndexAt(snapshot, logical.head);
+    if (blockIndex === null) {
+      setBlockControls((prev) => (prev ? null : prev));
+      return;
+    }
+    const topLevelIndex = view.state.selection.$from.index(0);
+    let coords: { top: number; left: number } | null = null;
+    try {
+      coords = view.coordsAtPos(blockStart(view.state.doc, topLevelIndex));
+    } catch {
+      coords = null;
+    }
+    if (!coords) {
+      setBlockControls((prev) => (prev ? null : prev));
+      return;
+    }
+    const next = {
+      top: coords.top,
+      left: coords.left,
+      blockIndex,
+      canUp: canMoveMarkdownBlock(snapshot, blockIndex, "up"),
+      canDown: canMoveMarkdownBlock(snapshot, blockIndex, "down"),
+    };
+    setBlockControls((prev) =>
+      prev &&
+      prev.top === next.top &&
+      prev.left === next.left &&
+      prev.blockIndex === next.blockIndex &&
+      prev.canUp === next.canUp &&
+      prev.canDown === next.canDown
+        ? prev
+        : next,
+    );
+  }, [core]);
+
+  const deleteMarkdownBlock = useCallback(
+    (blockIndex: number) => {
+      if (!core) return;
+      const snapshot = core.snapshot();
+      const nodeIndex = snapshot.sourceMap.topLevelStartIndex[blockIndex];
+      const node = nodeIndex === undefined ? undefined : snapshot.sourceMap.nodes[nodeIndex];
+      if (!node) return;
+      core.applyCommand({
+        edits: [
+          { from: node.prefixRange.from, to: node.range.to, insert: "", inheritMode: "preserve" },
+        ],
+        expectedRevision: snapshot.revision,
+        origin: "hybrid",
+        label: "Delete",
+        isolateHistory: true,
+        timestampMs: Math.round(performance.now()),
+      });
+      viewRef.current?.focus();
+    },
+    [core],
+  );
+
+  const runMoveBlock = useCallback(
+    (direction: MoveMarkdownBlockDirection) => {
+      const view = viewRef.current;
+      if (!view || !core) return;
+      createMoveMarkdownBlockCommand(core, direction)(view.state);
+      view.focus();
+    },
+    [core],
+  );
+
   const syncFromCore = useCallback(
     (
       view: EditorView,
@@ -441,9 +532,10 @@ export function MarkdownEditor({
       );
       emitTableContext(view);
       emitToolbarState(view);
+      emitBlockControls(view);
       queueMicrotask(refreshFind);
     },
-    [refreshFind, emitTableContext, emitToolbarState],
+    [refreshFind, emitTableContext, emitToolbarState, emitBlockControls],
   );
 
   const commitHybridProjection = useCallback(
@@ -996,6 +1088,7 @@ export function MarkdownEditor({
         }
         emitTableContext(view);
         emitToolbarState(view);
+        emitBlockControls(view);
         if (transaction.selectionSet) {
           if (core) {
             const mapped = pmSelectionToLogicalRange(nextState.doc, nextState.selection);
@@ -1055,6 +1148,7 @@ export function MarkdownEditor({
     }
     emitTableContext(view);
     emitToolbarState(view);
+    emitBlockControls(view);
     const unsubscribeCore = core?.subscribe(MarkdownSurfaceId.ProseMirror, (summary) => {
       projectionRevisionRef.current = summary.revision;
       const commands = summary.historyGroup.commands;
@@ -1099,6 +1193,7 @@ export function MarkdownEditor({
       unsubscribeCore?.();
       if (viewRef.current === view) viewRef.current = null;
       emitTableContext(null);
+      emitBlockControls(null);
       onToolbarStateChangeRef.current?.({
         headingLevel: null,
         bold: false,
@@ -1116,6 +1211,7 @@ export function MarkdownEditor({
     emitChange,
     emitTableContext,
     emitToolbarState,
+    emitBlockControls,
     refreshFind,
     documentPath,
     core,
@@ -1190,6 +1286,51 @@ export function MarkdownEditor({
             }}
             getEditorView={() => viewRef.current}
           />
+        </div>
+      )}
+      {blockControls && core && !slashMenu && (
+        <div
+          role="toolbar"
+          aria-label="Block controls"
+          data-testid="markdown-block-controls"
+          style={{ position: "fixed", left: blockControls.left - 36, top: blockControls.top }}
+          className="vr-chrome z-20 flex flex-col gap-0.5 rounded-md border border-line bg-panel/95 p-0.5 shadow-md backdrop-blur-sm"
+        >
+          <button
+            type="button"
+            data-testid="md-block-move-up"
+            aria-label="Move block up"
+            title="Move block up (⌥↑)"
+            disabled={!blockControls.canUp}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => runMoveBlock("up")}
+            className="vr-press vr-focus grid h-6 w-6 place-items-center rounded text-[10px] text-muted hover:bg-ink hover:text-paper disabled:opacity-30"
+          >
+            ▲
+          </button>
+          <button
+            type="button"
+            data-testid="md-block-move-down"
+            aria-label="Move block down"
+            title="Move block down (⌥↓)"
+            disabled={!blockControls.canDown}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => runMoveBlock("down")}
+            className="vr-press vr-focus grid h-6 w-6 place-items-center rounded text-[10px] text-muted hover:bg-ink hover:text-paper disabled:opacity-30"
+          >
+            ▼
+          </button>
+          <button
+            type="button"
+            data-testid="md-block-delete"
+            aria-label="Delete block"
+            title="Delete block"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => deleteMarkdownBlock(blockControls.blockIndex)}
+            className="vr-press vr-focus grid h-6 w-6 place-items-center rounded text-[10px] text-muted hover:bg-ink hover:text-paper"
+          >
+            ✕
+          </button>
         </div>
       )}
       {imageDialogOpen && core && (
@@ -1345,6 +1486,8 @@ function createStateFromMergedDoc(
         "Mod-z": () => core.undo() !== null,
         "Mod-y": () => core.redo() !== null,
         "Mod-Shift-z": () => core.redo() !== null,
+        "Alt-ArrowUp": createMoveMarkdownBlockCommand(core, "up"),
+        "Alt-ArrowDown": createMoveMarkdownBlockCommand(core, "down"),
       }),
       keymap(baseKeymap),
       ...markdownTablePlugins(),
@@ -1360,6 +1503,46 @@ function createStateFromCore(
 ): EditorState {
   const doc = projectMarkdownToPm(core, markdownHybridSchema);
   return createStateFromMergedDoc(doc, core, preservedSelection, selectionHint);
+}
+
+/**
+ * Builds a keymap command that moves the top-level block containing the
+ * selection up/down by one, via `moveMarkdownBlock`'s single-edit swap.
+ * Mirrors the `Mod-z`/`Mod-y` pattern above: it drives the core directly
+ * (not a PM transaction), and the core's own subscription re-syncs this
+ * view. Selection restore reuses the same `postSelectionHint` +
+ * `commitSummary.selectionHint` path every other core-driven edit uses,
+ * so the caret follows the moved block exactly like Undo/Redo restore it.
+ */
+function createMoveMarkdownBlockCommand(
+  core: MarkdownDocumentCore,
+  direction: MoveMarkdownBlockDirection,
+): (state: EditorState) => boolean {
+  return (state) => {
+    const snapshot = core.snapshot();
+    const logical = pmSelectionToLogicalRange(state.doc, state.selection, snapshot);
+    const blockIndex = topLevelMarkdownBlockIndexAt(snapshot, logical.head);
+    if (blockIndex === null || !canMoveMarkdownBlock(snapshot, blockIndex, direction)) return false;
+    const move = computeMoveMarkdownBlock(snapshot, blockIndex, direction);
+    if (!move) return false;
+    const newOffset = move.mapOffset(logical.head);
+    core.postSelectionHint({
+      surface: "prosemirror",
+      nodeId: null,
+      anchor: newOffset,
+      head: newOffset,
+      assoc: 1,
+    });
+    core.applyCommand({
+      edits: [move.edit],
+      expectedRevision: snapshot.revision,
+      origin: "hybrid",
+      label: "BlockEdit",
+      isolateHistory: true,
+      timestampMs: Math.round(performance.now()),
+    });
+    return true;
+  };
 }
 
 function getTableContext(view: EditorView | null): MarkdownTableContext | null {

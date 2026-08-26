@@ -83,6 +83,7 @@ import {
 import {
   HtmlOperationError,
   deleteNodePlan,
+  insertSiblingPlan,
   moveSiblingPlan,
   imageInsertPlan,
   imageReplacePlan,
@@ -643,40 +644,61 @@ export function HtmlDocument({
     [entryPath],
   );
   const openSafeBlockTarget = useCallback(
-    (target: HtmlSafeBlockTarget) => {
+    async (target: HtmlSafeBlockTarget): Promise<boolean> => {
       if (drawerOpen) {
         toast("Close Source before entering HTML rich edit.", "error");
         sourceEditorRef.current?.focus();
         return false;
       }
       if (target.pagePath !== activePath) return false;
-      const match = resolveSafeBlockTarget(activeBufferRef.current, target);
+      const identity = { documentPath: entryPath, pagePath: activePath };
+      const existingDraft = blockDrafts.get(identity);
+      if (existingDraft) {
+        const existingMatch = resolveSafeBlockTarget(activeBufferRef.current, target);
+        const existingRange = existingDraft.sourceRange;
+        const sameTarget =
+          !!existingMatch &&
+          !!existingRange &&
+          existingRange.start === existingMatch.range.start &&
+          existingRange.end === existingMatch.range.end;
+        if (sameTarget) {
+          setSafeTarget(target);
+          return true;
+        }
+        // Persistent selection surface (HTML-EDITING-ARCHITECTURE.md §10 step 5): the page
+        // stays mounted and clicking a DIFFERENT block auto-resolves the open session through
+        // the same commit path Done uses, instead of forcing an explicit Cancel/Done first.
+        // Still one boundary at a time through commitHtmlMutation — never two open drafts, and
+        // an unresolvable (stale/rejected) draft still blocks the switch rather than losing it.
+        lastBlockCommitSourceRef.current = null;
+        if (blockDrafts.hasModifiedDraft(identity)) {
+          const result = await blockDrafts.resolve(identity, "manual-save", "done");
+          if (result.outcome !== "done") {
+            toast("Could not save the current block; fix or cancel it before switching.", "error");
+            richEditRef.current?.focus();
+            return false;
+          }
+        } else {
+          blockDrafts.discard(identity);
+        }
+        closeInlineEditor();
+      }
+      // The just-committed switch-away parks fresh bytes here (same mechanism the structural-op
+      // paths use); read them so the new target resolves against current, not stale, source.
+      const current = lastBlockCommitSourceRef.current ?? activeBufferRef.current;
+      lastBlockCommitSourceRef.current = null;
+      const match = resolveSafeBlockTarget(current, target);
       if (!match) {
         toast("This content can only be edited in Source", "error");
         return false;
       }
-      const identity = { documentPath: entryPath, pagePath: activePath };
-      const existingDraft = blockDrafts.get(identity);
-      if (existingDraft) {
-        const existingRange = existingDraft.sourceRange;
-        const sameTarget =
-          !!existingRange &&
-          existingRange.start === match.range.start &&
-          existingRange.end === match.range.end;
-        if (sameTarget) setSafeTarget(target);
-        else {
-          toast("Finish the current HTML edit before selecting another block.", "error");
-          richEditRef.current?.focus();
-        }
-        return sameTarget;
-      }
       const started = blockDrafts.begin({
         identity,
         blockKind: `html:${match.tagName}`,
-        originalRevision: revisionForSource(activeBufferRef.current),
+        originalRevision: revisionForSource(current),
         sourceRange: match.range,
         sourceChecksum: match.checksum,
-        originalText: activeBufferRef.current.slice(match.innerRange.start, match.innerRange.end),
+        originalText: current.slice(match.innerRange.start, match.innerRange.end),
         selectionBookmark: target.textSelection
           ? { kind: "html-text", ...target.textSelection }
           : undefined,
@@ -789,6 +811,7 @@ export function HtmlDocument({
     [
       activePath,
       blockDrafts,
+      closeInlineEditor,
       commitPageMutation,
       commitSource,
       drawerOpen,
@@ -809,7 +832,7 @@ export function HtmlDocument({
         else setFallbackView("preview");
         return;
       }
-      openSafeBlockTarget(target);
+      void openSafeBlockTarget(target);
     },
     [mode, onChangeView, openSafeBlockTarget],
   );
@@ -817,7 +840,10 @@ export function HtmlDocument({
     const target = pendingSafeTargetRef.current;
     if (mode !== "preview" || !target) return;
     pendingSafeTargetRef.current = null;
-    if (!openSafeBlockTarget(target)) restoreInteractiveAfterTransientEdit();
+    void (async () => {
+      const ok = await openSafeBlockTarget(target);
+      if (!ok) restoreInteractiveAfterTransientEdit();
+    })();
   }, [mode, openSafeBlockTarget, restoreInteractiveAfterTransientEdit]);
 
   // Contextual structural operations from the block editor's properties surface (Stage 6). One
@@ -956,6 +982,9 @@ export function HtmlDocument({
             break;
           case "moveDown":
             plan = moveSiblingPlan(current, reResolved.range, "down", revision);
+            break;
+          case "insertSibling":
+            plan = insertSiblingPlan(current, reResolved.range, op.tag, op.position, revision);
             break;
           case "setAttribute":
             // An image click opens its containing safe block for transient editing, but Properties
@@ -1804,6 +1833,9 @@ export function HtmlDocument({
             return true;
           case "moveDown":
             moveSiblingPlan(current, match.range, "down", revision);
+            return true;
+          case "insertSibling":
+            insertSiblingPlan(current, match.range, op.tag, op.position, revision);
             return true;
           case "removeLink": {
             const anchor = resolveInlineAnchor(current, match.range, { href: safeTarget.href });
