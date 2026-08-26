@@ -138,6 +138,11 @@ export interface MarkdownToolbarState {
   readonly highlight: boolean;
 }
 
+/** Block controls panel geometry (see `emitBlockControls`'s clamping comment). */
+const BLOCK_CONTROLS_OFFSET = 36;
+const BLOCK_CONTROLS_PANEL_WIDTH = 28;
+const BLOCK_CONTROLS_GUTTER = 4;
+
 const TURN_INTO_LABELS: Record<MarkdownTurnIntoKind, string> = {
   paragraph: "Paragraph",
   "heading-1": "Heading 1",
@@ -245,6 +250,12 @@ export function MarkdownEditor({
     return collected.filter((heading) => heading.depth <= 3);
   }, [core, text, mappedHeadings]);
   const hostRef = useRef<HTMLDivElement>(null);
+  // Outer editor pane. Block controls are positioned relative to THIS element's box
+  // (not the raw viewport) so they can never render past its left edge — i.e. never
+  // over the app's sidebar/tab column, which sits outside this element entirely.
+  const editorWrapperRef = useRef<HTMLDivElement>(null);
+  const [contentHovered, setContentHovered] = useState(false);
+  const [controlsFocused, setControlsFocused] = useState(false);
   const viewRef = useRef<EditorView | null>(null);
   const latestTextRef = useRef(text);
   latestTextRef.current = text;
@@ -489,13 +500,28 @@ export function MarkdownEditor({
       setBlockControls((prev) => (prev ? null : prev));
       return;
     }
+    const wrapperRect = editorWrapperRef.current?.getBoundingClientRect();
+    if (!wrapperRect) {
+      setBlockControls((prev) => (prev ? null : prev));
+      return;
+    }
+    // Position relative to the editor pane's own box, not the viewport: `position:
+    // absolute` inside the pane's `position: relative` wrapper means the panel scrolls
+    // with content automatically, and clamping `left` to [BLOCK_CONTROLS_GUTTER,
+    // paneWidth - panelWidth] guarantees it can never render left of the pane's own
+    // left edge (i.e. never over the sidebar/tab column outside this component) or
+    // past its right edge.
+    const relativeLeft = coords.left - wrapperRect.left - BLOCK_CONTROLS_OFFSET;
+    const maxLeft = wrapperRect.width - BLOCK_CONTROLS_PANEL_WIDTH - BLOCK_CONTROLS_GUTTER;
+    const left = Math.max(BLOCK_CONTROLS_GUTTER, Math.min(relativeLeft, Math.max(maxLeft, BLOCK_CONTROLS_GUTTER)));
+    const top = coords.top - wrapperRect.top;
     const turnIntoCurrent = currentMarkdownTurnIntoKind(view.state);
     const turnIntoOptions = MARKDOWN_TURN_INTO_KINDS.filter((kind) =>
       markdownTurnIntoIsAvailable(view.state, kind),
     );
     const next = {
-      top: coords.top,
-      left: coords.left,
+      top,
+      left,
       blockIndex,
       canUp: canMoveMarkdownBlock(snapshot, blockIndex, "up"),
       canDown: canMoveMarkdownBlock(snapshot, blockIndex, "down"),
@@ -1332,7 +1358,13 @@ export function MarkdownEditor({
   }, [core, createState, refreshFind, text]);
 
   return (
-    <div className="relative h-full min-h-0 min-w-0 bg-ink">
+    <div
+      ref={editorWrapperRef}
+      data-testid="markdown-editor-pane"
+      className="relative h-full min-h-0 min-w-0 bg-ink"
+      onMouseEnter={() => setContentHovered(true)}
+      onMouseLeave={() => setContentHovered(false)}
+    >
       <div ref={hostRef} className="min-h-full px-8 py-6" onMouseDown={focusFromShell} />
       {slashMenu && core && (
         <div
@@ -1354,14 +1386,22 @@ export function MarkdownEditor({
           />
         </div>
       )}
-      {blockControls && core && !slashMenu && (
+      {blockControls &&
+        core &&
+        !slashMenu &&
+        (contentHovered || turnIntoOpen || controlsFocused) && (
         <div
           ref={turnIntoHostRef}
           role="toolbar"
           aria-label="Block controls"
           data-testid="markdown-block-controls"
-          style={{ position: "fixed", left: blockControls.left - 36, top: blockControls.top }}
+          style={{ position: "absolute", left: blockControls.left, top: blockControls.top }}
           className="vr-chrome relative z-20 flex flex-col gap-0.5 rounded-md border border-line bg-panel/95 p-0.5 shadow-md backdrop-blur-sm"
+          onFocus={() => setControlsFocused(true)}
+          onBlur={(event) => {
+            if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+            setControlsFocused(false);
+          }}
         >
           <button
             type="button"

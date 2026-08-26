@@ -535,8 +535,14 @@ describe("MarkdownEditor behavior", () => {
       view!.state.tr.setSelection(TextSelection.create(view!.state.doc, textEnd(view!, "Beta"))),
     );
 
+    // The block-controls panel is never hovered/opened in this test — ⌥↑/⌥↓ must still work
+    // with it hidden, since the keymap reads the core/view directly and does not depend on
+    // the panel's React visibility state.
+    expect(screen.queryByTestId("markdown-block-controls")).not.toBeInTheDocument();
+
     fireEvent.keyDown(editor, { key: "ArrowDown", altKey: true });
     expect(core.snapshot().logicalSource).toBe("Alpha\n\nGamma\n\nBeta\n");
+    expect(screen.queryByTestId("markdown-block-controls")).not.toBeInTheDocument();
 
     fireEvent.keyDown(editor, { key: "ArrowUp", altKey: true });
     expect(core.snapshot().logicalSource).toBe("Alpha\n\nBeta\n\nGamma\n");
@@ -598,6 +604,7 @@ describe("MarkdownEditor behavior", () => {
     view!.dispatch(
       view!.state.tr.setSelection(TextSelection.create(view!.state.doc, textEnd(view!, "Beta"))),
     );
+    fireEvent.mouseEnter(screen.getByTestId("markdown-editor-pane"));
 
     const toolbar = await screen.findByTestId("markdown-block-controls");
     expect(toolbar).toBeInTheDocument();
@@ -642,6 +649,7 @@ describe("MarkdownEditor behavior", () => {
         TextSelection.create(view!.state.doc, textEnd(view!, "Some paragraph text.")),
       ),
     );
+    fireEvent.mouseEnter(screen.getByTestId("markdown-editor-pane"));
 
     await screen.findByTestId("markdown-block-controls");
     fireEvent.click(screen.getByTestId("md-block-turn-into"));
@@ -683,6 +691,7 @@ describe("MarkdownEditor behavior", () => {
     view!.dispatch(
       view!.state.tr.setSelection(TextSelection.create(view!.state.doc, textEnd(view!, "First"))),
     );
+    fireEvent.mouseEnter(screen.getByTestId("markdown-editor-pane"));
 
     await screen.findByTestId("markdown-block-controls");
     // A multi-item list has no safe forward transform (paragraph would discard "Second"),
@@ -691,5 +700,135 @@ describe("MarkdownEditor behavior", () => {
     fireEvent.click(screen.getByTestId("md-block-turn-into"));
     expect(screen.queryByTestId("md-turn-into-paragraph")).not.toBeInTheDocument();
     expect(await screen.findByTestId("md-turn-into-numbered-list")).toBeInTheDocument();
+  });
+
+  it("keeps the block controls panel hidden until the editor pane is hovered, and hides it again on mouseleave", async () => {
+    const core = MarkdownDocumentCore.create({
+      documentId: "D:\\ViewRight QA\\block-controls-visibility.md",
+      initialLogicalSource: "Alpha\n\nBeta\n",
+    });
+    let view: EditorView | null = null;
+    render(
+      <MarkdownEditor
+        text={core.snapshot().logicalSource}
+        core={core}
+        onChange={vi.fn()}
+        onEditorReady={(next) => {
+          view = next;
+        }}
+      />,
+    );
+
+    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    Object.defineProperty(view!, "coordsAtPos", {
+      configurable: true,
+      value: () => ({ left: 100, right: 100, top: 40, bottom: 60 }),
+    });
+    view!.dispatch(
+      view!.state.tr.setSelection(TextSelection.create(view!.state.doc, textEnd(view!, "Beta"))),
+    );
+
+    // Caret is inside a block, but the pane has never been hovered: the panel must stay hidden
+    // (it was previously a persistent "mystery object" floating over the sidebar).
+    expect(screen.queryByTestId("markdown-block-controls")).not.toBeInTheDocument();
+
+    const pane = screen.getByTestId("markdown-editor-pane");
+    fireEvent.mouseEnter(pane);
+    expect(await screen.findByTestId("markdown-block-controls")).toBeInTheDocument();
+
+    fireEvent.mouseLeave(pane);
+    await waitFor(() =>
+      expect(screen.queryByTestId("markdown-block-controls")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("keeps the block controls panel visible while its Turn into menu is open, even after the pointer leaves the pane", async () => {
+    const core = MarkdownDocumentCore.create({
+      documentId: "D:\\ViewRight QA\\block-controls-open.md",
+      initialLogicalSource: "Some text.\n",
+    });
+    let view: EditorView | null = null;
+    render(
+      <MarkdownEditor
+        text={core.snapshot().logicalSource}
+        core={core}
+        onChange={vi.fn()}
+        onEditorReady={(next) => {
+          view = next;
+        }}
+      />,
+    );
+
+    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    Object.defineProperty(view!, "coordsAtPos", {
+      configurable: true,
+      value: () => ({ left: 100, right: 100, top: 40, bottom: 60 }),
+    });
+    view!.dispatch(
+      view!.state.tr.setSelection(TextSelection.create(view!.state.doc, textEnd(view!, "Some text."))),
+    );
+
+    const pane = screen.getByTestId("markdown-editor-pane");
+    fireEvent.mouseEnter(pane);
+    await screen.findByTestId("markdown-block-controls");
+    fireEvent.click(screen.getByTestId("md-block-turn-into"));
+    await screen.findByTestId("md-turn-into-menu");
+
+    // Simulate the mouse having moved off the pane while the "Turn into" submenu is open
+    // (e.g. dragging toward the menu items) — the panel must stay up.
+    fireEvent.mouseLeave(pane);
+    expect(screen.getByTestId("markdown-block-controls")).toBeInTheDocument();
+    expect(screen.getByTestId("md-turn-into-menu")).toBeInTheDocument();
+  });
+
+  it("clamps the block controls panel inside the editor pane instead of overlapping content to its left", async () => {
+    const core = MarkdownDocumentCore.create({
+      documentId: "D:\\ViewRight QA\\block-controls-clamp.md",
+      initialLogicalSource: "Alpha\n\nBeta\n",
+    });
+    let view: EditorView | null = null;
+    render(
+      <MarkdownEditor
+        text={core.snapshot().logicalSource}
+        core={core}
+        onChange={vi.fn()}
+        onEditorReady={(next) => {
+          view = next;
+        }}
+      />,
+    );
+
+    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    const pane = screen.getByTestId("markdown-editor-pane");
+    // Simulate the pane sitting right at the viewport's left edge (immediately beside a
+    // sidebar) and the caret's block also near that edge — the historical bug pushed the
+    // panel to `left - 36`, i.e. off the pane entirely and over whatever sits to its left.
+    Object.defineProperty(pane, "getBoundingClientRect", {
+      configurable: true,
+      value: () => ({
+        left: 0,
+        right: 800,
+        top: 0,
+        bottom: 600,
+        width: 800,
+        height: 600,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }),
+    });
+    Object.defineProperty(view!, "coordsAtPos", {
+      configurable: true,
+      value: () => ({ left: 10, right: 10, top: 40, bottom: 60 }),
+    });
+    view!.dispatch(
+      view!.state.tr.setSelection(TextSelection.create(view!.state.doc, textEnd(view!, "Beta"))),
+    );
+    fireEvent.mouseEnter(pane);
+
+    const toolbar = await screen.findByTestId("markdown-block-controls");
+    const left = Number.parseFloat(String((toolbar as HTMLElement).style.left));
+    expect(left).toBeGreaterThanOrEqual(0);
+    expect(toolbar.style.position).toBe("absolute");
   });
 });

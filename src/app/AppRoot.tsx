@@ -12,6 +12,7 @@ import {
 import { App } from "./App";
 import { useReadyShow } from "./useReadyShow";
 import { logError } from "../state/diagnostics";
+import { isBrowserQaMode } from "../state/tauriBridge";
 
 // Locked (Adrian, 2026-07-17): the gate is its own fixed 960x560 window, independent of whatever
 // size the user last left the main 1100x750 workspace at. See memory
@@ -84,7 +85,11 @@ async function destroyWindow(): Promise<void> {
  */
 export function AppRoot() {
   const { settings, update } = useSettings();
-  const needsGate = !legalAcceptanceCurrent(settings);
+  // Browser QA runs against a fresh profile every launch, so the legal gate would otherwise block
+  // every automated run behind a manual click. QA mode is a deterministic harness, never a shipped
+  // build (isBrowserQaMode is false in production), so skip the gate there — mirrors how dev-native
+  // bypasses the license gate. Real users always see the gate until they accept.
+  const needsGate = !isBrowserQaMode() && !legalAcceptanceCurrent(settings);
 
   // Resize-then-reveal for the gate path, so the very first frame the user ever sees is already
   // 960x560 — never a flash of the full 1100x750 workspace shrinking down. For the app path this is

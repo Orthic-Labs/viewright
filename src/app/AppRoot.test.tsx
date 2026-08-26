@@ -18,9 +18,12 @@ const settingsMirror = vi.hoisted(() => ({
   get: vi.fn(async () => null as string | null),
   set: vi.fn(async () => {}),
 }));
+const qaMode = vi.hoisted(() => ({ value: false }));
 vi.mock("../state/tauriBridge", () => ({
   getSettingsMirror: settingsMirror.get,
   setSettingsMirror: settingsMirror.set,
+  // Most gate tests exercise the real (non-QA) legal-gate path; the QA-bypass test flips this on.
+  isBrowserQaMode: () => qaMode.value,
 }));
 
 const win = vi.hoisted(() => ({
@@ -84,6 +87,17 @@ describe("AppRoot — legal gate routing", () => {
     expect(screen.queryByTestId("app-shell")).not.toBeInTheDocument();
     expect(win.setSize).toHaveBeenCalledWith(expect.objectContaining({ width: 960, height: 560 }));
     expect(win.center).toHaveBeenCalled();
+  });
+
+  it("skips the legal gate and renders the app shell in browser QA mode even when acceptance is missing", () => {
+    qaMode.value = true;
+    try {
+      renderRoot();
+      expect(screen.getByTestId("app-shell")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /agree/i })).not.toBeInTheDocument();
+    } finally {
+      qaMode.value = false;
+    }
   });
 
   it("renders the checkbox unticked and Agree disabled by default", () => {
