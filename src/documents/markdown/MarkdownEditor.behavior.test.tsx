@@ -270,7 +270,9 @@ describe("MarkdownEditor behavior", () => {
     const editor = await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
     const architectureEnd = "# Architecture".length;
     core.applyCommand({
-      edits: [{ from: architectureEnd, to: architectureEnd, insert: " QA", inheritMode: "preserve" }],
+      edits: [
+        { from: architectureEnd, to: architectureEnd, insert: " QA", inheritMode: "preserve" },
+      ],
       origin: "hybrid",
       label: "Typing",
       coalesceKey: "hybrid:typing",
@@ -278,25 +280,38 @@ describe("MarkdownEditor behavior", () => {
       timestampMs: 100,
     });
     await waitFor(() =>
-      expect(core.snapshot().logicalSource).toBe("# Architecture QA\n\nParagraph with **content**.\n"),
+      expect(core.snapshot().logicalSource).toBe(
+        "# Architecture QA\n\nParagraph with **content**.\n",
+      ),
     );
     expect(view!.state.doc.textContent).toBe("Architecture QAParagraph with content.");
     core.applyCommand({
-      edits: [{ from: architectureEnd + 3, to: architectureEnd + 3, insert: "X", inheritMode: "preserve" }],
+      edits: [
+        {
+          from: architectureEnd + 3,
+          to: architectureEnd + 3,
+          insert: "X",
+          inheritMode: "preserve",
+        },
+      ],
       origin: "hybrid",
       label: "Typing",
       coalesceKey: "hybrid:typing",
       isolateHistory: false,
       timestampMs: 200,
     });
-    expect(core.snapshot().logicalSource).toBe("# Architecture QAX\n\nParagraph with **content**.\n");
+    expect(core.snapshot().logicalSource).toBe(
+      "# Architecture QAX\n\nParagraph with **content**.\n",
+    );
 
     fireEvent.keyDown(editor, { key: "z", ctrlKey: true });
     expect(core.snapshot().logicalSource).toBe(initialSource);
     expect(view!.state.doc.textContent).toBe("ArchitectureParagraph with content.");
 
     fireEvent.keyDown(editor, { key: "y", ctrlKey: true });
-    expect(core.snapshot().logicalSource).toBe("# Architecture QAX\n\nParagraph with **content**.\n");
+    expect(core.snapshot().logicalSource).toBe(
+      "# Architecture QAX\n\nParagraph with **content**.\n",
+    );
     expect(view!.state.doc.textContent).toBe("Architecture QAXParagraph with content.");
   });
 

@@ -196,10 +196,7 @@ function codeFenceRawContentOffset(
   return rawContent.length;
 }
 
-function codeFenceIndentAt(
-  context: CodeFenceStepContext,
-  logicalOffset: number,
-): string {
+function codeFenceIndentAt(context: CodeFenceStepContext, logicalOffset: number): string {
   const rawText = String(context.node.attrs.rawText ?? "");
   const rawSource = String(context.node.attrs.rawSource ?? "");
   const contentFrom = Number(context.node.attrs.contentFrom ?? -1);
@@ -233,7 +230,11 @@ function indentInsertedCodeText(
   // A replacement ending at next line's start consumes that line's authored
   // prefix; restore it when inserted text leaves a following line in place.
   const oldText = String(context.node.attrs.rawText ?? "");
-  if (inserted.endsWith("\n") && logicalTo < oldText.length && !oldText.startsWith("\n", logicalTo)) {
+  if (
+    inserted.endsWith("\n") &&
+    logicalTo < oldText.length &&
+    !oldText.startsWith("\n", logicalTo)
+  ) {
     inserted += indent;
   }
   return inserted;

@@ -14,16 +14,26 @@ describe("useMarkdownBlockDraft", () => {
     const first = "```text\nfirst\n```\n";
     const second = "```text\nsecond\n```\n";
     const source = `${first}\n${second}`;
-    const core = MarkdownDocumentCore.create({ documentId: "two-ranges", initialLogicalSource: source });
+    const core = MarkdownDocumentCore.create({
+      documentId: "two-ranges",
+      initialLogicalSource: source,
+    });
     const registry = createBlockDraftRegistry();
     const wrapper = ({ children }: PropsWithChildren) => (
       <BlockDraftProvider registry={registry}>{children}</BlockDraftProvider>
     );
-    const firstDraft = renderHook(() => useMarkdownBlockDraft(core, "code-raw-fallback", { from: 0, to: first.length }), {
-      wrapper,
-    });
+    const firstDraft = renderHook(
+      () => useMarkdownBlockDraft(core, "code-raw-fallback", { from: 0, to: first.length }),
+      {
+        wrapper,
+      },
+    );
     const secondDraft = renderHook(
-      () => useMarkdownBlockDraft(core, "code-raw-fallback", { from: first.length + 1, to: source.length }),
+      () =>
+        useMarkdownBlockDraft(core, "code-raw-fallback", {
+          from: first.length + 1,
+          to: source.length,
+        }),
       { wrapper },
     );
 

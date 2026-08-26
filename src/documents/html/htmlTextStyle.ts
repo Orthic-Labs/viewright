@@ -1,8 +1,4 @@
-export type HtmlTextStyleProperty =
-  | "fontFamily"
-  | "fontSize"
-  | "color"
-  | "backgroundColor";
+export type HtmlTextStyleProperty = "fontFamily" | "fontSize" | "color" | "backgroundColor";
 
 export type HtmlTextStyleAttrs = Record<HtmlTextStyleProperty, string | null>;
 
@@ -83,9 +79,7 @@ export function safeHtmlTextStyleValue(
   if (property === "fontSize")
     return /^(?:\d+(?:\.\d+)?)(?:px|pt|em|rem|%)$/i.test(trimmed) ? trimmed : null;
   if (property === "color" || property === "backgroundColor")
-    return /^(?:#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|hsla?\([\d\s.,%]+\)|[a-z]+)$/i.test(
-      trimmed,
-    )
+    return /^(?:#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|hsla?\([\d\s.,%]+\)|[a-z]+)$/i.test(trimmed)
       ? trimmed
       : null;
   return /^[\w\s,'"-]+$/.test(trimmed) ? trimmed : null;

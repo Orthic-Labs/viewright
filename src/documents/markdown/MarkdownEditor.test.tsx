@@ -78,10 +78,7 @@ describe("MarkdownEditor Phase 1B proof", () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
     render(
       <StrictMode>
-        <MarkdownEditor
-          text={"```ts\nconst strictMode = true;\n```\n"}
-          onChange={vi.fn()}
-        />
+        <MarkdownEditor text={"```ts\nconst strictMode = true;\n```\n"} onChange={vi.fn()} />
       </StrictMode>,
     );
     await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });

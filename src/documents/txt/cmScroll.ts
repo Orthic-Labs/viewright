@@ -29,10 +29,7 @@ export function scrollPosIntoView(view: EditorView, pos: number): void {
         const sc = view.scrollDOM;
         const block = view.lineBlockAt(target);
         const margin = Math.max(0, (sc.clientHeight - block.height) / 2);
-        return Math.max(
-          0,
-          Math.min(block.top - margin, sc.scrollHeight - sc.clientHeight),
-        );
+        return Math.max(0, Math.min(block.top - margin, sc.scrollHeight - sc.clientHeight));
       },
       write: (want) => {
         if (want === null || !isCurrent()) return;

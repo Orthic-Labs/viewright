@@ -33,30 +33,32 @@ describe("Markdown M5 large-document interaction regressions", () => {
     expect(view?.state.selection.head).toBe(view?.state.doc.content.size);
   }, 30_000);
 
-  it.each([
-    10_000, 50_000, 250_000,
-  ])("typing at a stable source offset preserves large-document content (%s chars)", (size) => {
-    const source = createMarkdownPerformanceFixture(size);
-    const core = MarkdownDocumentCore.create({
-      documentId: `m5-typing-${size}`,
-      initialLogicalSource: source,
-    });
-    const from = source.indexOf("local-first");
-    const before = source.slice(0, from);
-    const after = source.slice(from);
+  it.each([10_000, 50_000, 250_000])(
+    "typing at a stable source offset preserves large-document content (%s chars)",
+    (size) => {
+      const source = createMarkdownPerformanceFixture(size);
+      const core = MarkdownDocumentCore.create({
+        documentId: `m5-typing-${size}`,
+        initialLogicalSource: source,
+      });
+      const from = source.indexOf("local-first");
+      const before = source.slice(0, from);
+      const after = source.slice(from);
 
-    core.applyCommand({
-      edits: [{ from, to: from, insert: "x", inheritMode: "preserve" }],
-      origin: "source",
-      label: "Typing",
-      coalesceKey: "m5-large-typing",
-      isolateHistory: true,
-      timestampMs: 0,
-    });
+      core.applyCommand({
+        edits: [{ from, to: from, insert: "x", inheritMode: "preserve" }],
+        origin: "source",
+        label: "Typing",
+        coalesceKey: "m5-large-typing",
+        isolateHistory: true,
+        timestampMs: 0,
+      });
 
-    expect(core.snapshot().logicalSource).toBe(`${before}x${after}`);
-    expect(core.snapshot().logicalSource.slice(from + 1)).toBe(after);
-    expect(core.undo()).not.toBeNull();
-    expect(core.snapshot().logicalSource).toBe(source);
-  }, 30_000);
+      expect(core.snapshot().logicalSource).toBe(`${before}x${after}`);
+      expect(core.snapshot().logicalSource.slice(from + 1)).toBe(after);
+      expect(core.undo()).not.toBeNull();
+      expect(core.snapshot().logicalSource).toBe(source);
+    },
+    30_000,
+  );
 });

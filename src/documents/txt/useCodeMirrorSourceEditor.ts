@@ -357,10 +357,7 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
             if (changes.length && transaction.newDoc.toString() === next) {
               view.dispatch(transaction);
             } else {
-              const { from, to, insert } = boundedSourceTransition(
-                view.state.doc.toString(),
-                next,
-              );
+              const { from, to, insert } = boundedSourceTransition(view.state.doc.toString(), next);
               const fallbackChanges = view.state.changes({ from, to, insert });
               view.dispatch({
                 changes: fallbackChanges,

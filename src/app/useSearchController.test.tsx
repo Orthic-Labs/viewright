@@ -58,7 +58,7 @@ describe("useSearchController", () => {
     act(() => result.current.registerSearchProvider(txtDoc.path, sourceProvider));
     act(() => result.current.openFind(false));
 
-    const { container } = render(<>{result.current.findBarEl}</>);
+    const { container } = render(result.current.findBarEl);
     expect(container.querySelector('[data-vr-find-placement="floating"]')).not.toBeNull();
     expect(container.querySelector('[data-vr-find-placement="toolbar"]')).toBeNull();
   });

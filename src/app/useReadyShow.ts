@@ -1,5 +1,5 @@
 import { useLayoutEffect } from "react";
-import type { Color } from "@tauri-apps/api/window";
+import { getCurrentWindow, type Color } from "@tauri-apps/api/window";
 import { logError, logPerf } from "../state/diagnostics";
 
 // Captured at module load (early in the import graph) so app:shown measures from near-boot.
@@ -48,15 +48,14 @@ function currentReaderBackground(): Color {
 }
 
 async function setNativeBackground(): Promise<void> {
-  const { getCurrentWindow } = await import("@tauri-apps/api/window");
   await getCurrentWindow().setBackgroundColor(currentReaderBackground());
 }
 
 function showWindow(beforeShow?: () => void | Promise<void>) {
   if (shown) return;
   shown = true;
-  void import("@tauri-apps/api/window")
-    .then(async ({ getCurrentWindow }) => {
+  void Promise.resolve()
+    .then(async () => {
       const win = getCurrentWindow();
       // Set the native surface to the theme color FIRST, then reveal — so even the single composite
       // between show() and the webview's first paint is themed, never white.
@@ -74,7 +73,9 @@ function showWindow(beforeShow?: () => void | Promise<void>) {
           resizeStartedAt ??= performance.now();
           window.clearTimeout(resizeTimer);
           resizeTimer = window.setTimeout(() => {
-            logPerf("window:resize", resizeStartedAt!, `${payload.width}x${payload.height}`);
+            const startedAt = resizeStartedAt;
+            if (startedAt === undefined) return;
+            logPerf("window:resize", startedAt, `${payload.width}x${payload.height}`);
             resizeStartedAt = undefined;
           }, 150);
         })

@@ -10,7 +10,7 @@ export const requiredFileSnippets = [
   {
     file: "package.json",
     snippets: [
-      '"test": "vitest run --no-file-parallelism --maxWorkers=1"',
+      '"test": "node scripts/run-vitest.mjs run --no-file-parallelism --maxWorkers=1"',
       '"verify": "pnpm verify:js && pnpm verify:rust && pnpm audit --prod"',
       '"verify:js": "pnpm exec tsc --noEmit && pnpm lint && pnpm test && pnpm verify:guards && pnpm verify:fonts && pnpm verify:docx-fidelity && pnpm exec vite build && pnpm verify:format-graph && pnpm verify:mac-assoc"',
       '"verify:guards": "node scripts/check-regression-guards.mjs"',
@@ -24,6 +24,14 @@ export const requiredFileSnippets = [
       '"qa:functional:browser": "node scripts/qa-browser-functional.mjs"',
       '"qa:shot": "node scripts/qa-shot.mjs"',
       '"qa:shot:win": "powershell -ExecutionPolicy Bypass -File scripts/qa-shot.ps1"',
+    ],
+  },
+  {
+    file: "scripts/run-vitest.mjs",
+    snippets: [
+      'const webStorageFlag = "--no-experimental-webstorage"',
+      "NODE_OPTIONS",
+      'new URL("../node_modules/vitest/vitest.mjs", import.meta.url)',
     ],
   },
   {

@@ -507,7 +507,7 @@ export function decodeHtmlEntities(value: string): string {
 
 // ── parse5-based core ────────────────────────────────────────────────────────
 
-interface Parse5Location {
+export interface Parse5Location {
   startOffset: number;
   endOffset: number;
   startLine: number;
@@ -519,6 +519,16 @@ interface Parse5Location {
   attrs?: Record<string, Parse5Location>;
 }
 
+/** Narrow structural view shared by parse5-backed HTML mapping modules. */
+export interface HtmlParseNode {
+  nodeName: string;
+  tagName?: string;
+  value?: string;
+  childNodes?: HtmlParseNode[];
+  attrs?: Array<{ name: string; value: string }>;
+  sourceCodeLocation?: Parse5Location | null;
+}
+
 function locToRange(loc: Parse5Location | undefined | null): SourceRange | null {
   if (!loc || typeof loc.startOffset !== "number" || typeof loc.endOffset !== "number") return null;
   return { start: loc.startOffset, end: loc.endOffset };
@@ -528,17 +538,17 @@ function locToRange(loc: Parse5Location | undefined | null): SourceRange | null 
  * Parse HTML with parse5 and return the document tree with locations.
  * This is the direct parse5 foundation for all source maps — never regex.
  */
-export function parseHtmlTree(source: string): any {
+export function parseHtmlTree(source: string): HtmlParseNode {
   const cached = getCachedTree(source);
-  if (cached) return cached;
+  if (cached) return cached as HtmlParseNode;
   incParseCount(1);
-  const tree = parse5.parse(source, { sourceCodeLocationInfo: true } as any);
+  const tree: HtmlParseNode = parse5.parse(source, { sourceCodeLocationInfo: true });
   setCachedTree(source, tree);
   return tree;
 }
 
-export function parseHtmlFragmentForBody(bodyInnerHtml: string): any {
-  return parse5.parseFragment(bodyInnerHtml, { sourceCodeLocationInfo: true } as any);
+export function parseHtmlFragmentForBody(bodyInnerHtml: string): HtmlParseNode {
+  return parse5.parseFragment(bodyInnerHtml, { sourceCodeLocationInfo: true });
 }
 
 // ── TaggedRange inspect map (parse5-backed, replaces regex) ─────────────────
@@ -553,7 +563,7 @@ export function parseAndMapSource(source: string): TaggedRange[] {
     return taggedRangeCache.ranges;
   // Use parse5's precise offsets instead of regex tokenization.
   // Falls back to empty on parse failure (malformed -> source-only fallback upstream).
-  let doc: any;
+  let doc: HtmlParseNode;
   try {
     doc = parseHtmlTree(source);
   } catch {
@@ -562,13 +572,13 @@ export function parseAndMapSource(source: string): TaggedRange[] {
   const ranges: TaggedRange[] = [];
   // Walk parse5 tree, maintaining element ancestor stack for tagName/id/class context.
   const walk = (
-    node: any,
+    node: HtmlParseNode,
     stack: Array<{ tagName: string; id?: string; classNames: string[] }>,
   ) => {
     if (!node) return;
     const name: string = node.nodeName;
     if (name === "#text") {
-      const loc: Parse5Location | undefined = node.sourceCodeLocation;
+      const loc = node.sourceCodeLocation;
       if (!loc) return;
       const start = loc.startOffset;
       const end = loc.endOffset;
@@ -593,7 +603,7 @@ export function parseAndMapSource(source: string): TaggedRange[] {
     }
     if (name === "#comment" || name === "#documentType") return;
     // Element or document: recurse into children
-    const children: any[] = node.childNodes ?? [];
+    const children = node.childNodes ?? [];
     // Push context for this element before visiting children.
     let pushed = false;
     const tag: string | null = node.tagName ? String(node.tagName).toLowerCase() : null;
@@ -694,13 +704,13 @@ export interface HtmlNodeLocation {
   attrs: Record<string, SourceRange>;
 }
 
-function findChildByTag(parent: any, tag: string): any | null {
-  const children: any[] = parent.childNodes ?? [];
+function findChildByTag(parent: HtmlParseNode, tag: string): HtmlParseNode | null {
+  const children = parent.childNodes ?? [];
   return children.find((c) => c.tagName && String(c.tagName).toLowerCase() === tag) ?? null;
 }
 
 export function buildHtmlShellInfo(source: string): HtmlShellInfo {
-  let doc: any;
+  let doc: HtmlParseNode;
   try {
     doc = parseHtmlTree(source);
   } catch {
@@ -717,10 +727,11 @@ export function buildHtmlShellInfo(source: string): HtmlShellInfo {
       bodyInner: { start: 0, end: source.length },
     };
   }
-  const locOf = (node: any): Parse5Location | null => node?.sourceCodeLocation ?? null;
+  const locOf = (node: HtmlParseNode | null | undefined): Parse5Location | null =>
+    node?.sourceCodeLocation ?? null;
   // Doctype: first child that is #documentType
-  const doctypeNode: any = (doc.childNodes ?? []).find((n: any) => n.nodeName === "#documentType");
-  const doctype = locToRange(locOf(doctypeNode) as any);
+  const doctypeNode = (doc.childNodes ?? []).find((node) => node.nodeName === "#documentType");
+  const doctype = locToRange(locOf(doctypeNode));
 
   const htmlEl = findChildByTag(doc, "html");
   const htmlLoc: Parse5Location | null = locOf(htmlEl);
@@ -795,7 +806,7 @@ export function getBodyInnerHtml(source: string): {
  * Used by htmlSourcePatch to serialize smallest supported enclosing node.
  */
 export function getBodyChildrenLocations(source: string): HtmlNodeLocation[] {
-  let doc: any;
+  let doc: HtmlParseNode;
   try {
     doc = parseHtmlTree(source);
   } catch {
@@ -804,7 +815,7 @@ export function getBodyChildrenLocations(source: string): HtmlNodeLocation[] {
   const htmlEl = findChildByTag(doc, "html");
   const bodyEl = htmlEl ? findChildByTag(htmlEl, "body") : null;
   if (!bodyEl) return [];
-  const children: any[] = bodyEl.childNodes ?? [];
+  const children = bodyEl.childNodes ?? [];
   const out: HtmlNodeLocation[] = [];
   for (const child of children) {
     if (!child.tagName) continue; // text/comment nodes not emitted here
@@ -817,7 +828,7 @@ export function getBodyChildrenLocations(source: string): HtmlNodeLocation[] {
     const attrs: Record<string, SourceRange> = {};
     if (loc.attrs) {
       for (const [k, v] of Object.entries(loc.attrs)) {
-        const r = locToRange(v as any);
+        const r = locToRange(v);
         if (r) attrs[k] = r;
       }
     }
@@ -836,16 +847,16 @@ export function getAttributeValueRange(
   attrName: string,
   occurrenceIndex = 0,
 ): SourceRange | null {
-  let doc: any;
+  let doc: HtmlParseNode;
   try {
     doc = parseHtmlTree(source);
   } catch {
     return null;
   }
-  const nodes: any[] = [];
-  const collect = (n: any) => {
-    if (n.tagName && String(n.tagName).toLowerCase() === tagName) nodes.push(n);
-    for (const c of n.childNodes ?? []) collect(c);
+  const nodes: HtmlParseNode[] = [];
+  const collect = (node: HtmlParseNode) => {
+    if (node.tagName && String(node.tagName).toLowerCase() === tagName) nodes.push(node);
+    for (const child of node.childNodes ?? []) collect(child);
   };
   collect(doc);
   const node = nodes[occurrenceIndex];
@@ -880,7 +891,7 @@ export function getAttributeValueRange(
  * Used to implement "plain-text edits patch exact text-node range".
  */
 export function getBodyTextNodeRanges(source: string): SourceRange[] {
-  let doc: any;
+  let doc: HtmlParseNode;
   try {
     doc = parseHtmlTree(source);
   } catch {
@@ -890,12 +901,12 @@ export function getBodyTextNodeRanges(source: string): SourceRange[] {
   const bodyEl = htmlEl ? findChildByTag(htmlEl, "body") : null;
   if (!bodyEl) return [];
   const out: SourceRange[] = [];
-  const walk = (node: any, insideSkip: boolean) => {
+  const walk = (node: HtmlParseNode, insideSkip: boolean) => {
     const tag: string | null = node.tagName ? String(node.tagName).toLowerCase() : null;
     const nowSkip = insideSkip || (tag != null && SKIP_TEXT_TAGS.has(tag));
     if (node.nodeName === "#text") {
       if (nowSkip) return;
-      const loc: Parse5Location | undefined = node.sourceCodeLocation;
+      const loc = node.sourceCodeLocation;
       if (!loc) return;
       const r = locToRange(loc);
       if (!r || r.end <= r.start) return;
@@ -919,7 +930,7 @@ export interface HtmlTextNodeLocation extends SourceRange {
 }
 
 export function getBodyTextNodeLocations(source: string): HtmlTextNodeLocation[] {
-  let doc: any;
+  let doc: HtmlParseNode;
   try {
     doc = parseHtmlTree(source);
   } catch {
@@ -929,7 +940,7 @@ export function getBodyTextNodeLocations(source: string): HtmlTextNodeLocation[]
   const bodyEl = htmlEl ? findChildByTag(htmlEl, "body") : null;
   if (!bodyEl) return [];
   const out: HtmlTextNodeLocation[] = [];
-  const walk = (node: any, insideSkip: boolean) => {
+  const walk = (node: HtmlParseNode, insideSkip: boolean) => {
     const tag: string | null = node.tagName ? String(node.tagName).toLowerCase() : null;
     const nowSkip = insideSkip || (tag != null && SKIP_TEXT_TAGS.has(tag));
     if (node.nodeName === "#text") {

@@ -6,11 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BlockDraftProvider } from "./BlockDraftContext";
 import { createBlockDraftRegistry } from "./blockDrafts";
 import { LIVE_TAB_LIMIT, liveDocumentPaths } from "./tabMountPolicy";
-import {
-  acquireResource,
-  getResourceCensus,
-  resetResourceCensusForTests,
-} from "./resourceCensus";
+import { acquireResource, getResourceCensus, resetResourceCensusForTests } from "./resourceCensus";
 import { SettingsProvider } from "../settings/settings";
 import { HtmlDocument } from "../documents/html/HtmlDocument";
 import {
@@ -210,7 +206,8 @@ describe("mounted tab real-resource stress", () => {
       // Evict shells the weighted policy dropped, so census stays a picture of what is actually
       // resident right now.
       for (const d of mixedDocs) if (!weightedLive.has(d.path)) releaseFor(d.path);
-      for (const d of mixedDocs) if (weightedLive.has(d.path) && !releases.has(d.path)) acquireFor(d);
+      for (const d of mixedDocs)
+        if (weightedLive.has(d.path) && !releases.has(d.path)) acquireFor(d);
 
       previous = doc.path;
     }

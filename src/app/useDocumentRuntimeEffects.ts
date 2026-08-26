@@ -1,4 +1,5 @@
 ﻿import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { docTitle, isUntitled, type LoadedDocument, type ViewMode } from "../documents/types";
 import {
   getInitialOpenPaths,
@@ -350,23 +351,21 @@ export function useDocumentRuntimeEffects({
     if (!inTauri()) return;
     let unlisten: (() => void) | undefined;
     let disposed = false;
-    import("@tauri-apps/api/window").then(({ getCurrentWindow }) => {
-      getCurrentWindow()
-        .onCloseRequested((event) => {
-          // txt (both untitled and file-backed) persists edits to localStorage and restores them on
-          // next launch (Notepad-style) — no data loss, so no prompt needed for any txt format.
-          const dirtyDocs = openDocs.some((d) => isDirty(d) && d.format !== "txt");
-          const openDrafts = blockDrafts ? blockDrafts.snapshotModified().length > 0 : false;
-          if (dirtyDocs || openDrafts) {
-            event.preventDefault();
-            setConfirmQuit(true);
-          }
-        })
-        .then((u) => {
-          if (disposed) safelyUnlisten(u);
-          else unlisten = u;
-        });
-    });
+    getCurrentWindow()
+      .onCloseRequested((event) => {
+        // txt (both untitled and file-backed) persists edits to localStorage and restores them on
+        // next launch (Notepad-style) — no data loss, so no prompt needed for any txt format.
+        const dirtyDocs = openDocs.some((d) => isDirty(d) && d.format !== "txt");
+        const openDrafts = blockDrafts ? blockDrafts.snapshotModified().length > 0 : false;
+        if (dirtyDocs || openDrafts) {
+          event.preventDefault();
+          setConfirmQuit(true);
+        }
+      })
+      .then((u) => {
+        if (disposed) safelyUnlisten(u);
+        else unlisten = u;
+      });
     return () => {
       disposed = true;
       if (unlisten) safelyUnlisten(unlisten);

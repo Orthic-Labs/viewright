@@ -6,7 +6,7 @@ import { parseHtmlToPm } from "./htmlPmParse";
 import { serializePmToHtmlFragment } from "./htmlPmSerialize";
 
 const lockableTarget = (
-  source: string,
+  _source: string,
   tag: string,
   className: string,
   text: string,
@@ -28,7 +28,10 @@ const lockableTarget = (
 describe("raw islands in mixed block containers (Stage 3)", () => {
   it("resolves a div containing a locked subtree instead of rejecting the container", () => {
     const source = `<div class="card"><script>window.__x = 1</script><p>Body</p></div>`;
-    const match = resolveSafeBlockTarget(source, lockableTarget(source, "div", "card", "Body", [0]));
+    const match = resolveSafeBlockTarget(
+      source,
+      lockableTarget(source, "div", "card", "Body", [0]),
+    );
     expect(match).not.toBeNull();
     expect(match?.tagName).toBe("div");
     expect(source.slice(match!.range.start, match!.range.end)).toContain("<script>");
@@ -36,7 +39,10 @@ describe("raw islands in mixed block containers (Stage 3)", () => {
 
   it("preserves locked subtree bytes exactly across a sibling text edit inside the container", () => {
     const source = `<div class="card"><script>window.__x = 1</script><p>Body</p></div>`;
-    const match = resolveSafeBlockTarget(source, lockableTarget(source, "div", "card", "Body", [0]));
+    const match = resolveSafeBlockTarget(
+      source,
+      lockableTarget(source, "div", "card", "Body", [0]),
+    );
     if (!match) throw new Error("target must resolve");
     // The block editor serializes the inner projection; the raw island's bytes round-trip
     // verbatim through htmlPmSerialize (#raw_html_island -> attrs.raw). The validator must
@@ -55,7 +61,9 @@ describe("raw islands in mixed block containers (Stage 3)", () => {
       ],
     };
     const commit = commitHtmlMutation(source, plan);
-    expect(commit.source).toBe(`<div class="card"><script>window.__x = 1</script><p>Edited</p></div>`);
+    expect(commit.source).toBe(
+      `<div class="card"><script>window.__x = 1</script><p>Edited</p></div>`,
+    );
     // Undo restores the exact pre-edit source, locked bytes included.
     expect(commitHtmlMutation(commit.source, commit.inversePlan).source).toBe(source);
   });

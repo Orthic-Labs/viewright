@@ -94,9 +94,7 @@ export function HtmlRichEditToolbar({
                   key={option}
                   active={option === tag}
                   onRun={() =>
-                    closeAfter(close, () =>
-                      runHandle((handle) => handle.changeBlockType(option)),
-                    )
+                    closeAfter(close, () => runHandle((handle) => handle.changeBlockType(option)))
                   }
                 >
                   {`<${option}>`}
@@ -245,9 +243,7 @@ export function HtmlRichEditToolbar({
                 )
               }
               onClear={() =>
-                closeAfter(close, () =>
-                  runHandle((handle) => handle.applyTextStyle("color", null)),
-                )
+                closeAfter(close, () => runHandle((handle) => handle.applyTextStyle("color", null)))
               }
               clearLabel="Automatic color"
             />
@@ -383,38 +379,40 @@ export function HtmlRichEditToolbar({
         </Dropdown>
       )}
       <Dropdown label="More" title="More" minWidth={64} panelWidth={156}>
-          {(close) => (
-            <>
-              <Item onRun={() => closeAfter(close, () => runHandle((handle) => handle.requestProperties()))}>
-                Properties
-              </Item>
-              <Item onRun={() => closeAfter(close, () => void onEditSource?.())}>
-                Edit source
-              </Item>
-              {!tableCell && !listItem && (
-                <>
-                  <Item
-                    disabled={!richEnabled({ kind: "wrap" })}
-                    onRun={() => closeAfter(close, () => runRich({ kind: "wrap" }))}
-                  >
-                    Wrap block
-                  </Item>
-                  <Item
-                    disabled={!richEnabled({ kind: "unwrap" })}
-                    onRun={() => closeAfter(close, () => runRich({ kind: "unwrap" }))}
-                  >
-                    Unwrap block
-                  </Item>
-                  <Item
-                    disabled={!richEnabled({ kind: "deleteNode" })}
-                    onRun={() => closeAfter(close, () => runRich({ kind: "deleteNode" }))}
-                  >
-                    Delete block
-                  </Item>
-                </>
-              )}
-            </>
-          )}
+        {(close) => (
+          <>
+            <Item
+              onRun={() =>
+                closeAfter(close, () => runHandle((handle) => handle.requestProperties()))
+              }
+            >
+              Properties
+            </Item>
+            <Item onRun={() => closeAfter(close, () => void onEditSource?.())}>Edit source</Item>
+            {!tableCell && !listItem && (
+              <>
+                <Item
+                  disabled={!richEnabled({ kind: "wrap" })}
+                  onRun={() => closeAfter(close, () => runRich({ kind: "wrap" }))}
+                >
+                  Wrap block
+                </Item>
+                <Item
+                  disabled={!richEnabled({ kind: "unwrap" })}
+                  onRun={() => closeAfter(close, () => runRich({ kind: "unwrap" }))}
+                >
+                  Unwrap block
+                </Item>
+                <Item
+                  disabled={!richEnabled({ kind: "deleteNode" })}
+                  onRun={() => closeAfter(close, () => runRich({ kind: "deleteNode" }))}
+                >
+                  Delete block
+                </Item>
+              </>
+            )}
+          </>
+        )}
       </Dropdown>
 
       <Sep />

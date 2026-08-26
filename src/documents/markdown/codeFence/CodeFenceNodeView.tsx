@@ -56,12 +56,7 @@ function CodeFenceLanguageChip({
   onChange: (language: string) => void;
 }) {
   return (
-    <Dropdown
-      label={language || "text"}
-      title="Code language"
-      minWidth={72}
-      panelWidth={180}
-    >
+    <Dropdown label={language || "text"} title="Code language" minWidth={72} panelWidth={180}>
       {(close) => (
         <>
           {languageOptions(language).map((lang) => (

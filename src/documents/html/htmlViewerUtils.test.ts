@@ -37,8 +37,7 @@ describe("inspectTargetFromClick", () => {
     // (targetElement) was the block, not that link. Because the parent resolves hrefs by
     // exactly-one-match, this reports a real, existing, but WRONG link — the one the user never
     // clicked — which the parent would then successfully (and wrongly) mutate.
-    document.body.innerHTML =
-      `<p id="p"><a id="a1" href="/one">First</a> and <a id="a2" href="/two">Second</a></p>`;
+    document.body.innerHTML = `<p id="p"><a id="a1" href="/one">First</a> and <a id="a2" href="/two">Second</a></p>`;
     const p = document.getElementById("p") as HTMLParagraphElement;
     (document as unknown as { elementFromPoint: () => Element }).elementFromPoint = () => p;
 
@@ -61,8 +60,7 @@ describe("inspectTargetFromClick", () => {
     // link in the same block. This exercises the exact simulation of "click on a paragraph with
     // two different links, geometric hit on the second <a>": elementFromPoint returns the second
     // anchor directly.
-    document.body.innerHTML =
-      `<p id="p"><a id="a1" href="/one">First</a> and <a id="a2" href="/two">Second</a></p>`;
+    document.body.innerHTML = `<p id="p"><a id="a1" href="/one">First</a> and <a id="a2" href="/two">Second</a></p>`;
     const a2 = document.getElementById("a2") as HTMLAnchorElement;
     (document as unknown as { elementFromPoint: () => Element }).elementFromPoint = () => a2;
 

@@ -6,7 +6,7 @@ import type {
   HtmlSourceRange,
   HtmlRevision,
 } from "./htmlMutationEngine";
-import type { HtmlSafeBlockMatch } from "./sourceMap";
+import type { HtmlParseNode, HtmlSafeBlockMatch } from "./sourceMap";
 import {
   htmlTextStyleCss,
   parseHtmlTextStyle,
@@ -133,7 +133,7 @@ function rangeKey(range: HtmlSourceRange): string {
 function allLocations(source: string): { nodes: LocatedNode[]; byRange: Map<string, LocatedNode> } {
   if (locationCache && locationCache.source === source)
     return { nodes: locationCache.nodes, byRange: locationCache.byRange };
-  let doc: any;
+  let doc: HtmlParseNode;
   try {
     doc = parseHtmlTree(source);
   } catch {
@@ -141,8 +141,7 @@ function allLocations(source: string): { nodes: LocatedNode[]; byRange: Map<stri
   }
   const nodes: LocatedNode[] = [];
   const byRange = new Map<string, LocatedNode>();
-  const walk = (node: any, ancestors: HtmlElementLocation[]): void => {
-    if (!node || typeof node !== "object") return;
+  const walk = (node: HtmlParseNode, ancestors: HtmlElementLocation[]): void => {
     const loc = node.sourceCodeLocation;
     let nextAncestors = ancestors;
     if (
@@ -177,8 +176,9 @@ export function locateElement(source: string, range: HtmlSourceRange): HtmlEleme
 }
 
 /** Build an `HtmlElementLocation` from one parse5 element node. */
-function locationFromNode(source: string, found: any): HtmlElementLocation | null {
+function locationFromNode(source: string, found: HtmlParseNode): HtmlElementLocation | null {
   const loc = found.sourceCodeLocation;
+  if (!loc) return null;
   const startTag = loc.startTag
     ? { start: loc.startTag.startOffset, end: loc.startTag.endOffset }
     : null;
@@ -751,7 +751,7 @@ interface InlineSegment {
   element: HtmlElementLocation | null;
 }
 
-function plainTextOf(node: any): string {
+function plainTextOf(node: HtmlParseNode): string {
   if (node.nodeName === "#text") return decodeHtmlEntities(String(node.value ?? ""));
   if (node.nodeName === "#comment") return "";
   let out = "";
@@ -765,7 +765,7 @@ function plainTextOf(node: any): string {
  * null when any top-level node lacks concrete source-code location (parser-implied
  * content) — narrow mapping is not safe there, so the caller must fall back.
  */
-function segmentsOf(nodes: readonly any[], html: string): InlineSegment[] | null {
+function segmentsOf(nodes: readonly HtmlParseNode[], html: string): InlineSegment[] | null {
   const segments: InlineSegment[] = [];
   for (const node of nodes) {
     const loc = node.sourceCodeLocation;
@@ -789,7 +789,7 @@ function segmentsOf(nodes: readonly any[], html: string): InlineSegment[] | null
 }
 
 function topLevelSegments(html: string): InlineSegment[] | null {
-  let tree: any;
+  let tree: HtmlParseNode;
   try {
     tree = parseHtmlFragmentForBody(html);
   } catch {

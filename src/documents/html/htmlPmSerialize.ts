@@ -112,7 +112,8 @@ function serializeInlineContent(node: PmNode): string {
     activeMarks = nextMarks;
   });
 
-  for (let index = activeMarks.length - 1; index >= 0; index--) out += closeMark(activeMarks[index]);
+  for (let index = activeMarks.length - 1; index >= 0; index--)
+    out += closeMark(activeMarks[index]);
   return out;
 }
 

@@ -134,20 +134,20 @@ describe("roundTripText (parse + serialize layer)", () => {
     expect(fidelityScore(truth, roundTrippedText)).toBeGreaterThanOrEqual(0.99);
   });
 
-  it.each([
-    "08-tables-nested",
-    "13-tracked-changes-insert",
-  ])("preserves %s content with model extraction", async (fixtureName) => {
-    const fixture = (await buildFixtureFiles()).find(({ name }) => name === fixtureName);
-    expect(fixture).toBeDefined();
+  it.each(["08-tables-nested", "13-tracked-changes-insert"])(
+    "preserves %s content with model extraction",
+    async (fixtureName) => {
+      const fixture = (await buildFixtureFiles()).find(({ name }) => name === fixtureName);
+      expect(fixture).toBeDefined();
 
-    const truth = await groundTruthText(fixture.buffer);
-    const { parsedText, roundTrippedText, error } = await roundTripText(fixture.buffer);
+      const truth = await groundTruthText(fixture.buffer);
+      const { parsedText, roundTrippedText, error } = await roundTripText(fixture.buffer);
 
-    expect(error).toBeUndefined();
-    expect(fidelityScore(truth, parsedText)).toBeGreaterThanOrEqual(0.99);
-    expect(fidelityScore(truth, roundTrippedText)).toBeGreaterThanOrEqual(0.99);
-  });
+      expect(error).toBeUndefined();
+      expect(fidelityScore(truth, parsedText)).toBeGreaterThanOrEqual(0.99);
+      expect(fidelityScore(truth, roundTrippedText)).toBeGreaterThanOrEqual(0.99);
+    },
+  );
 
   it("keeps move destinations while excluding move sources in truth and round-trip readings", async () => {
     const documentXml = `<w:p><w:r><w:t xml:space="preserve">before </w:t></w:r><w:moveFrom w:id="1"><w:r><w:t>moved away </w:t></w:r></w:moveFrom><w:moveTo w:id="1"><w:r><w:t>moved here </w:t></w:r></w:moveTo><w:r><w:t>after</w:t></w:r></w:p>`;

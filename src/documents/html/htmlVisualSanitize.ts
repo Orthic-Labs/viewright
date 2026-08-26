@@ -1,5 +1,6 @@
 import DOMPurify from "dompurify";
 import * as parse5 from "parse5";
+import type { HtmlParseNode } from "./sourceMap";
 
 /**
  * Strict sanitization for Safe block editing.
@@ -108,9 +109,9 @@ function isLockedTag(tag: string): boolean {
   return LOCKED_TAGS.has(tag) || !ALLOWED_TAGS_H1.includes(tag) || tag.includes("-");
 }
 
-function hasLockedDescendant(node: any): boolean {
+function hasLockedDescendant(node: HtmlParseNode): boolean {
   return (node.childNodes ?? []).some(
-    (child: any) =>
+    (child) =>
       child.tagName &&
       (isLockedTag(String(child.tagName).toLowerCase()) || hasLockedDescendant(child)),
   );
@@ -122,13 +123,13 @@ function hasLockedDescendant(node: any): boolean {
  * scripts, styles, forms, widgets, and custom elements never become editor DOM.
  */
 export function projectHtmlForVisual(html: string): string {
-  let fragment: any;
+  let fragment: HtmlParseNode;
   try {
-    fragment = parse5.parseFragment(html, { sourceCodeLocationInfo: true } as any);
+    fragment = parse5.parseFragment(html, { sourceCodeLocationInfo: true });
   } catch {
     return html;
   }
-  const render = (node: any): string => {
+  const render = (node: HtmlParseNode): string => {
     if (
       node.nodeName === "#text" ||
       node.nodeName === "#comment" ||

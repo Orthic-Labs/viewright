@@ -31,17 +31,16 @@ const win = vi.hoisted(() => ({
   show: vi.fn(async () => {}),
   destroy: vi.fn(async () => {}),
 }));
-class MockLogicalSize {
-  width: number;
-  height: number;
-  constructor(width: number, height: number) {
-    this.width = width;
-    this.height = height;
-  }
-}
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => win,
-  LogicalSize: MockLogicalSize,
+  LogicalSize: class MockLogicalSize {
+    width: number;
+    height: number;
+    constructor(width: number, height: number) {
+      this.width = width;
+      this.height = height;
+    }
+  },
 }));
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(async () => {

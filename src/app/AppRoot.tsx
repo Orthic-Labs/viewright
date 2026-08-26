@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import { LegalGate, type LegalGateEligibilityBasis, type LegalGateTheme } from "@rightkit/legal-ui";
+import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
 import tauriConf from "../../src-tauri/tauri.conf.json";
 import { useSettings } from "../settings/settings";
 import {
@@ -10,6 +11,7 @@ import {
 } from "../state/legal";
 import { App } from "./App";
 import { useReadyShow } from "./useReadyShow";
+import { logError } from "../state/diagnostics";
 
 // Locked (Adrian, 2026-07-17): the gate is its own fixed 960x560 window, independent of whatever
 // size the user last left the main 1100x750 workspace at. See memory
@@ -46,7 +48,6 @@ function inTauri(): boolean {
 async function resizeWindow(width: number, height: number): Promise<void> {
   if (!inTauri()) return;
   try {
-    const { getCurrentWindow, LogicalSize } = await import("@tauri-apps/api/window");
     const win = getCurrentWindow();
     await win.setSize(new LogicalSize(width, height));
     await win.center();
@@ -57,10 +58,7 @@ async function resizeWindow(width: number, height: number): Promise<void> {
     // size. That is exactly how this shipped wrong once (2026-07-17). The reveal must still proceed,
     // so log rather than throw. logError, NOT logEvent: an event reaches the exported diagnostics
     // bundle as an anonymous info-level `renderer_event`, which is its own kind of silence.
-    // Imported lazily and only on this path: diagnostics owns its own localStorage ring buffer at
-    // module load, which must not join AppRoot's import graph.
     try {
-      const { logError } = await import("../state/diagnostics");
       logError("legal-gate:resize-failed", String(error));
     } catch {
       console.error("legal-gate: window resize failed", error);
@@ -71,7 +69,6 @@ async function resizeWindow(width: number, height: number): Promise<void> {
 async function destroyWindow(): Promise<void> {
   if (!inTauri()) return;
   try {
-    const { getCurrentWindow } = await import("@tauri-apps/api/window");
     await getCurrentWindow().destroy();
   } catch {
     // Outside Tauri there is no window to destroy.

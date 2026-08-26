@@ -21,7 +21,9 @@ const applyLink = (inner: string, needle: string, href: string): string => {
   const from = idx + 1; // +1 for the paragraph open token
   const to = from + needle.length;
   const sel = TextSelection.create(doc, from, to);
-  const tr = state.tr.setSelection(sel).addMark(from, to, htmlVisualSchema.marks.link.create({ href }));
+  const tr = state.tr
+    .setSelection(sel)
+    .addMark(from, to, htmlVisualSchema.marks.link.create({ href }));
   return innerFromDoc("p", tr.doc);
 };
 
@@ -44,9 +46,11 @@ describe("add-link mark round-trip", () => {
     const from = 1;
     const to = from + "world".length;
     state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, from, to)));
-    expect(toggleMark(htmlVisualSchema.marks.strong)(state, (tr) => {
-      state = state.apply(tr);
-    })).toBe(true);
+    expect(
+      toggleMark(htmlVisualSchema.marks.strong)(state, (tr) => {
+        state = state.apply(tr);
+      }),
+    ).toBe(true);
     expect(innerFromDoc("p", state.doc)).toBe(
       `<a href="https://example.test"><strong>world</strong></a>`,
     );
@@ -58,9 +62,11 @@ describe("add-link mark round-trip", () => {
     const from = 1 + "hello ".length;
     const to = from + "world".length;
     state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, from, to)));
-    expect(toggleMark(htmlVisualSchema.marks.strong)(state, (tr) => {
-      state = state.apply(tr);
-    })).toBe(true);
+    expect(
+      toggleMark(htmlVisualSchema.marks.strong)(state, (tr) => {
+        state = state.apply(tr);
+      }),
+    ).toBe(true);
     expect(innerFromDoc("p", state.doc)).toBe(
       `<a href="https://example.test">hello <strong>world</strong></a>`,
     );
@@ -75,9 +81,11 @@ describe("add-link mark round-trip", () => {
     const from = 1 + "hello ".length;
     const to = from + "world".length;
     state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, from, to)));
-    expect(toggleMark(htmlVisualSchema.marks.strong)(state, (tr) => {
-      state = state.apply(tr);
-    })).toBe(true);
+    expect(
+      toggleMark(htmlVisualSchema.marks.strong)(state, (tr) => {
+        state = state.apply(tr);
+      }),
+    ).toBe(true);
     expect(innerFromDoc("p", state.doc)).toBe(
       `<a href="https://example.test"><strong>hello </strong>world</a>`,
     );

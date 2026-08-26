@@ -1,4 +1,4 @@
-import { type NodeSpec, Schema } from "prosemirror-model";
+import { type Node as PmNode, type NodeSpec, Schema } from "prosemirror-model";
 import { markdownTableNodeSpecs } from "./tables/markdownTableSchema";
 
 export const markdownHybridSchema = new Schema({
@@ -177,7 +177,7 @@ export const markdownHybridSchema = new Schema({
         prefixFrom: { default: -1 },
         prefixTo: { default: -1 },
       },
-      toDOM(node: any) {
+      toDOM(node: PmNode) {
         const attrs: Record<string, string> = {
           src: String(node.attrs.src ?? ""),
           alt: String(node.attrs.alt ?? ""),

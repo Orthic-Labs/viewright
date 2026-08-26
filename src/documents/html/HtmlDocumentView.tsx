@@ -1,5 +1,5 @@
 import type { SiteRootGrant } from "./htmlInline";
-import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { HtmlViewer } from "./HtmlViewer";
 import { BackToTopButton } from "../BackToTopButton";
 import { appColorScheme } from "./htmlInline";
@@ -23,12 +23,15 @@ function InteractiveHtmlFrame({
   const ownsDevtoolsScopeRef = useRef(false);
   const iframeFocusedRef = useRef(false);
   const iframeHoveredRef = useRef(false);
-  const syncDevtoolsScope = (nextActive = active) => {
-    const shouldOwn = nextActive && (iframeFocusedRef.current || iframeHoveredRef.current);
-    if (shouldOwn === ownsDevtoolsScopeRef.current) return;
-    ownsDevtoolsScopeRef.current = shouldOwn;
-    void setDevtoolsShortcutScope(shouldOwn);
-  };
+  const syncDevtoolsScope = useCallback(
+    (nextActive = active) => {
+      const shouldOwn = nextActive && (iframeFocusedRef.current || iframeHoveredRef.current);
+      if (shouldOwn === ownsDevtoolsScopeRef.current) return;
+      ownsDevtoolsScopeRef.current = shouldOwn;
+      void setDevtoolsShortcutScope(shouldOwn);
+    },
+    [active],
+  );
   useEffect(() => {
     trackHtmlIframe(1);
     return () => {
@@ -38,7 +41,7 @@ function InteractiveHtmlFrame({
   }, []);
   useEffect(() => {
     syncDevtoolsScope(active);
-  }, [active]);
+  }, [active, syncDevtoolsScope]);
   return (
     <iframe
       // Keyed by `nonce` so Reload (which bumps it) REMOUNTS the iframe — guarantees a real re-run

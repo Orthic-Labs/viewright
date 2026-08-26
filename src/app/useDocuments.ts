@@ -8,6 +8,7 @@ import {
   type MutableRefObject,
   type SetStateAction,
 } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   displayTitle,
   docTitle,
@@ -275,7 +276,6 @@ export function useDocuments(deps: {
         imageSaversRef,
       });
       await saveSetupRecoverySnapshot(snapshot);
-      const { getCurrentWindow } = await import("@tauri-apps/api/window");
       await getCurrentWindow().destroy();
     } catch (e) {
       setupPreparingRef.current = false;
@@ -935,7 +935,6 @@ export function useDocuments(deps: {
   });
 
   const quitNow = useCallback(async () => {
-    const { getCurrentWindow } = await import("@tauri-apps/api/window");
     await getCurrentWindow().destroy();
   }, []);
 

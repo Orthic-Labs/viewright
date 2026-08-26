@@ -31,13 +31,7 @@
         "docs/plans/dispatch/HTML-EDITING-ARCHITECTURE-FINAL.md",
         "src/documents/html/htmlMutationEngine.regression.test.ts"
       ],
-      "forbidden": [
-        ".git",
-        "src-tauri",
-        ".right-release",
-        "legal",
-        "package.json"
-      ],
+      "forbidden": [".git", "src-tauri", ".right-release", "legal", "package.json"],
       "checks": [
         "pnpm vitest run src/documents/html/htmlMutationEngine.test.ts",
         "pnpm vitest run src/documents/html",
@@ -84,19 +78,13 @@
         "src/documents/html/htmlMutationEngine.ts",
         "src/documents/html/htmlMutationEngine.regression.test.ts"
       ],
-      "forbidden": [
-        ".git",
-        "src-tauri",
-        ".right-release"
-      ],
+      "forbidden": [".git", "src-tauri", ".right-release"],
       "checks": [
         "pnpm vitest run src/documents/html/htmlOperationPlanner.test.ts",
         "pnpm vitest run src/documents/html",
         "pnpm verify:js"
       ],
-      "dependencies": [
-        "worker-1-parse-diagnostics"
-      ],
+      "dependencies": ["worker-1-parse-diagnostics"],
       "defects": [
         {
           "severity": "HIGH",
@@ -135,26 +123,16 @@
     {
       "id": "worker-3-history-symmetry",
       "executor": "deepseek",
-      "own": [
-        "src/documents/html/HtmlDocument.tsx",
-        "src/documents/html/HtmlDocument.test.tsx"
-      ],
-      "read": [
-        "docs/plans/dispatch/HTML-EDITING-ARCHITECTURE-FINAL.md"
-      ],
+      "own": ["src/documents/html/HtmlDocument.tsx", "src/documents/html/HtmlDocument.test.tsx"],
+      "read": ["docs/plans/dispatch/HTML-EDITING-ARCHITECTURE-FINAL.md"],
       "forbidden": [
         ".git",
         "src-tauri",
         ".right-release",
         "src/documents/html/htmlMutationEngine.ts"
       ],
-      "checks": [
-        "pnpm vitest run src/documents/html/HtmlDocument.test.tsx",
-        "pnpm verify:js"
-      ],
-      "dependencies": [
-        "worker-1-parse-diagnostics"
-      ],
+      "checks": ["pnpm vitest run src/documents/html/HtmlDocument.test.tsx", "pnpm verify:js"],
+      "dependencies": ["worker-1-parse-diagnostics"],
       "defects": [
         {
           "severity": "LOW",
@@ -192,10 +170,7 @@
         "pnpm verify:js",
         "node src/documents/html/htmlBrowserQa.mjs"
       ],
-      "dependencies": [
-        "worker-1-parse-diagnostics",
-        "worker-2-table-planners"
-      ],
+      "dependencies": ["worker-1-parse-diagnostics", "worker-2-table-planners"],
       "defects": [
         {
           "severity": "SCOPE-GAP",
@@ -236,12 +211,6 @@
       "a defect cannot be fixed without deciding one of the deferredPendingDesign items",
       "pnpm verify:js fails for a reason unrelated to the owned change"
     ],
-    "returnFields": [
-      "changedPaths",
-      "checks",
-      "blockers",
-      "baselineRevision",
-      "patchDigest"
-    ]
+    "returnFields": ["changedPaths", "checks", "blockers", "baselineRevision", "patchDigest"]
   }
 }

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { commitHtmlMutation } from "./htmlMutationEngine";
-import { renameBlockPlan, tableInsertColumnPlan, tableDeleteColumnPlan } from "./htmlOperationPlanner";
+import {
+  renameBlockPlan,
+  tableInsertColumnPlan,
+  tableDeleteColumnPlan,
+} from "./htmlOperationPlanner";
 import { sourceChecksum } from "./sourceMap";
 
 /**
@@ -12,7 +16,10 @@ describe("multi-patch inverse plans", () => {
 
   it("undo restores the exact pre-transaction source after a two-patch rename", () => {
     const target = { start: src.indexOf("<p"), end: src.indexOf("</p>") + 4 };
-    const committed = commitHtmlMutation(src, renameBlockPlan(src, target, "h2", sourceChecksum(src)));
+    const committed = commitHtmlMutation(
+      src,
+      renameBlockPlan(src, target, "h2", sourceChecksum(src)),
+    );
     expect(committed.source).toContain(`<h2 class="hero">Hello</h2>`);
     // The second patch sits AFTER the first one's +1 delta; an inverse built in
     // pre-edit coordinates points at drifted bytes and undo fails closed.
@@ -20,7 +27,9 @@ describe("multi-patch inverse plans", () => {
   });
 
   it("undo restores the exact source after a many-patch column insert", () => {
-    const rows = Array.from({ length: 25 }, (_, i) => `<tr><td>a${i}</td><td>b${i}</td></tr>`).join("");
+    const rows = Array.from({ length: 25 }, (_, i) => `<tr><td>a${i}</td><td>b${i}</td></tr>`).join(
+      "",
+    );
     const doc = `<html><body><table id="t">${rows}</table></body></html>`;
     const tableRange = { start: doc.indexOf("<table"), end: doc.indexOf("</table>") + 8 };
     const cellStart = doc.indexOf("<td>a0</td>");
@@ -65,7 +74,7 @@ describe("column surgery is row-anchored, not range-anchored", () => {
       src,
       tableDeleteColumnPlan(src, tableRange, anchorRange, sourceChecksum(src)),
     ).source;
-    expect(out).toContain("<td>A1</td><td><table id=\"i\"");
+    expect(out).toContain('<td>A1</td><td><table id="i"');
     expect(out).toContain("<td>B1</td><td>B2</td><td>B4</td>");
     expect(out).not.toContain("<td>A3</td>");
     expect(out).toContain(nested);
@@ -74,7 +83,10 @@ describe("column surgery is row-anchored, not range-anchored", () => {
 
 describe("structural planning stays linear", () => {
   it("plans a column insert on a 400-row table well under a UI frame budget", () => {
-    const rows = Array.from({ length: 400 }, (_, i) => `<tr><td>a${i}</td><td>b${i}</td><td>c${i}</td></tr>`).join("");
+    const rows = Array.from(
+      { length: 400 },
+      (_, i) => `<tr><td>a${i}</td><td>b${i}</td><td>c${i}</td></tr>`,
+    ).join("");
     const doc = `<html><body><table id="t">${rows}</table></body></html>`;
     const tableRange = { start: doc.indexOf("<table"), end: doc.indexOf("</table>") + 8 };
     const cellStart = doc.indexOf("<td>a0</td>");

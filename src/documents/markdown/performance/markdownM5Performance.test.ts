@@ -48,30 +48,31 @@ describe("Markdown M5 performance corpus", () => {
     );
   });
 
-  it.each(
-    MARKDOWN_PERFORMANCE_SIZES,
-  )("%s-character local typing stays within budget without LCS", (size) => {
-    const source = createMarkdownPerformanceFixture(size);
-    const core = MarkdownDocumentCore.create({
-      documentId: `m5-${size}`,
-      initialLogicalSource: source,
-    });
-    const from = source.indexOf("editable link") + "editable link".length;
-    expect(from).toBeGreaterThan(0);
-    if (size >= 50_000) {
-      expect(MarkdownDocumentCore.willDiffUseLcs(source, `${source}x`)).toBe(false);
-    }
+  it.each(MARKDOWN_PERFORMANCE_SIZES)(
+    "%s-character local typing stays within budget without LCS",
+    (size) => {
+      const source = createMarkdownPerformanceFixture(size);
+      const core = MarkdownDocumentCore.create({
+        documentId: `m5-${size}`,
+        initialLogicalSource: source,
+      });
+      const from = source.indexOf("editable link") + "editable link".length;
+      expect(from).toBeGreaterThan(0);
+      if (size >= 50_000) {
+        expect(MarkdownDocumentCore.willDiffUseLcs(source, `${source}x`)).toBe(false);
+      }
 
-    const result = runMarkdownPerformanceProbe(
-      "input-latency",
-      () => core.applyCommand(typingCommand(from, "x")),
-      { warmup: 1, samples: 5, afterSample: () => expect(core.undo()).not.toBeNull() },
-    );
+      const result = runMarkdownPerformanceProbe(
+        "input-latency",
+        () => core.applyCommand(typingCommand(from, "x")),
+        { warmup: 1, samples: 5, afterSample: () => expect(core.undo()).not.toBeNull() },
+      );
 
-    expect(core.snapshot().logicalSource).toBe(source);
-    expect(result.p95Ms).toBeLessThanOrEqual(M5_MARKDOWN_PERFORMANCE_BUDGETS["input-latency"]);
-    assertMarkdownPerformanceBudget(result);
-  });
+      expect(core.snapshot().logicalSource).toBe(source);
+      expect(result.p95Ms).toBeLessThanOrEqual(M5_MARKDOWN_PERFORMANCE_BUDGETS["input-latency"]);
+      assertMarkdownPerformanceBudget(result);
+    },
+  );
 
   it.each(MARKDOWN_PERFORMANCE_SIZES)("%s-character local source patch stays bounded", (size) => {
     const source = createMarkdownPerformanceFixture(size);
@@ -141,21 +142,22 @@ describe("Markdown M5 performance corpus", () => {
     assertMarkdownPerformanceBudget(result);
   });
 
-  it.each([
-    10_000, 50_000,
-  ])("%s-character source/render parse stays within switch budget", (size) => {
-    const source = createMarkdownPerformanceFixture(size);
-    const result = runMarkdownPerformanceProbe(
-      "source-render-switch",
-      () => {
-        expect(markdownToPmDoc(source).childCount).toBeGreaterThan(0);
-      },
-      { warmup: 1, samples: 3 },
-    );
+  it.each([10_000, 50_000])(
+    "%s-character source/render parse stays within switch budget",
+    (size) => {
+      const source = createMarkdownPerformanceFixture(size);
+      const result = runMarkdownPerformanceProbe(
+        "source-render-switch",
+        () => {
+          expect(markdownToPmDoc(source).childCount).toBeGreaterThan(0);
+        },
+        { warmup: 1, samples: 3 },
+      );
 
-    expect(result.p95Ms).toBeLessThanOrEqual(
-      M5_MARKDOWN_PERFORMANCE_BUDGETS["source-render-switch"],
-    );
-    assertMarkdownPerformanceBudget(result);
-  });
+      expect(result.p95Ms).toBeLessThanOrEqual(
+        M5_MARKDOWN_PERFORMANCE_BUDGETS["source-render-switch"],
+      );
+      assertMarkdownPerformanceBudget(result);
+    },
+  );
 });

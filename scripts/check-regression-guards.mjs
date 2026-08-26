@@ -170,7 +170,7 @@ let collectedTestCases = 0;
 try {
   const rawOutput = execFileSync(
     process.execPath,
-    [join(ROOT, "node_modules/vitest/vitest.mjs"), "list", "--json"],
+    [join(ROOT, "scripts/run-vitest.mjs"), "list", "--json"],
     {
       cwd: ROOT,
       encoding: "utf8",
@@ -178,7 +178,6 @@ try {
       maxBuffer: 10 * 1024 * 1024,
     },
   );
-  // Vitest may emit ExperimentalWarning lines to stdout in some Node configurations; strip non-JSON prefix
   const jsonStart = rawOutput.indexOf("[");
   const output = jsonStart >= 0 ? rawOutput.slice(jsonStart) : rawOutput;
   const listedTests = JSON.parse(output);

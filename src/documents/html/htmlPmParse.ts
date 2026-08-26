@@ -177,7 +177,8 @@ export const htmlVisualSchema = new Schema({
       parseDOM: [
         {
           tag: "img[src]",
-          getAttrs(dom: any) {
+          getAttrs(dom: HTMLElement | string) {
+            if (typeof dom === "string") return false;
             return {
               src: dom.getAttribute("src") ?? "",
               alt: dom.getAttribute("alt") ?? "",
@@ -321,7 +322,11 @@ export const htmlVisualSchema = new Schema({
     strong: {
       parseDOM: [
         { tag: "strong" },
-        { tag: "b", getAttrs: (n: any) => (n.style.fontWeight !== "normal" ? null : false) },
+        {
+          tag: "b",
+          getAttrs: (node: HTMLElement | string) =>
+            typeof node !== "string" && node.style.fontWeight !== "normal" ? null : false,
+        },
       ],
       toDOM() {
         return ["strong", 0];
@@ -360,7 +365,8 @@ export const htmlVisualSchema = new Schema({
       parseDOM: [
         {
           tag: "a[href]",
-          getAttrs(dom: any) {
+          getAttrs(dom: HTMLElement | string) {
+            if (typeof dom === "string") return false;
             return { href: dom.getAttribute("href") ?? "", title: dom.getAttribute("title") ?? "" };
           },
         },
@@ -548,9 +554,7 @@ function domNodeToPm(dom: ChildNode): PmNode | PmNode[] | null {
         ? htmlVisualSchema.marks.textStyle.create(attrs)
         : null;
       const styled = styleMark
-        ? inlines.map((node) =>
-            node.isInline ? node.mark([...node.marks, styleMark]) : node,
-          )
+        ? inlines.map((node) => (node.isInline ? node.mark([...node.marks, styleMark]) : node))
         : inlines;
       const otherAttributes = Array.from(el.attributes).some(
         (attribute) => attribute.name.toLowerCase() !== "style",
@@ -740,9 +744,7 @@ function domInlineToPm(dom: ChildNode): PmNode | PmNode[] | null {
       const attrs = parseHtmlTextStyle(el.getAttribute("style"));
       const styled = hasHtmlTextStyle(attrs)
         ? children.map((n) =>
-            n.isInline
-              ? n.mark([...n.marks, htmlVisualSchema.marks.textStyle.create(attrs)])
-              : n,
+            n.isInline ? n.mark([...n.marks, htmlVisualSchema.marks.textStyle.create(attrs)]) : n,
           )
         : children;
       // Style-only spans map directly to one mark. Attribute-bearing spans retain their wrapper;
@@ -917,9 +919,7 @@ function domInlineChildrenToPm(node: ChildNode): PmNode | PmNode[] | null {
         ? htmlVisualSchema.marks.textStyle.create(attrs)
         : null;
       const styled = styleMark
-        ? inner.map((child) =>
-            child.isInline ? child.mark([...child.marks, styleMark]) : child,
-          )
+        ? inner.map((child) => (child.isInline ? child.mark([...child.marks, styleMark]) : child))
         : inner;
       const otherAttributes = Array.from(el.attributes).some(
         (attribute) => attribute.name.toLowerCase() !== "style",

@@ -32,16 +32,13 @@ fn find_macos_inspector_frontend(
 ) -> Option<objc2::rc::Retained<objc2_web_kit::WKWebView>> {
     use objc2_web_kit::WKWebView;
 
-    match view.clone().downcast::<WKWebView>() {
-        Ok(webview) => {
-            let is_inspector = unsafe { webview.URL() }
-                .and_then(|url| url.absoluteString())
-                .is_some_and(|url| url.to_string().starts_with("inspector-resource:"));
-            if is_inspector {
-                return Some(webview);
-            }
+    if let Ok(webview) = view.clone().downcast::<WKWebView>() {
+        let is_inspector = unsafe { webview.URL() }
+            .and_then(|url| url.absoluteString())
+            .is_some_and(|url| url.to_string().starts_with("inspector-resource:"));
+        if is_inspector {
+            return Some(webview);
         }
-        Err(_) => {}
     }
 
     for child in view.subviews().to_vec() {

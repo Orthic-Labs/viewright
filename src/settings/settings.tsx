@@ -380,24 +380,27 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     hydratingRef.current = false;
   }, []);
 
-  const update = useCallback((patch: Partial<Settings>) => {
-    markUserMutation();
-    setSettings((current) => {
-      if (!("themeId" in patch)) {
-        return { ...current, ...patch };
-      }
-      return {
-        ...current,
-        shellThemeId: null,
-        bodyThemeId: null,
-        primaryAccentId: null,
-        secondaryAccentId: null,
-        customPrimary: null,
-        customSecondary: null,
-        ...patch,
-      };
-    });
-  }, [markUserMutation]);
+  const update = useCallback(
+    (patch: Partial<Settings>) => {
+      markUserMutation();
+      setSettings((current) => {
+        if (!("themeId" in patch)) {
+          return { ...current, ...patch };
+        }
+        return {
+          ...current,
+          shellThemeId: null,
+          bodyThemeId: null,
+          primaryAccentId: null,
+          secondaryAccentId: null,
+          customPrimary: null,
+          customSecondary: null,
+          ...patch,
+        };
+      });
+    },
+    [markUserMutation],
+  );
   const reset = useCallback(() => {
     markUserMutation();
     setSettings(DEFAULTS);

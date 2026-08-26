@@ -16,7 +16,8 @@ import { sourceChecksum } from "./sourceMap";
  */
 const block = (src: string) => ({ start: src.indexOf("<p"), end: src.indexOf("</p>") + 4 });
 const apply = (src: string, name: string, value: string) =>
-  commitHtmlMutation(src, setAttributePlan(src, block(src), name, value, sourceChecksum(src))).source;
+  commitHtmlMutation(src, setAttributePlan(src, block(src), name, value, sourceChecksum(src)))
+    .source;
 
 /** Attribute names parse5 actually sees on the edited block — the real injection test. */
 const attrNamesOf = (out: string): string[] => {
@@ -26,13 +27,21 @@ const attrNamesOf = (out: string): string[] => {
 
 describe("attribute value escaping", () => {
   it("cannot break out of a double-quoted value", () => {
-    const out = apply(`<html><body><p title="a">x</p></body></html>`, "title", `b" onload="alert(1)`);
+    const out = apply(
+      `<html><body><p title="a">x</p></body></html>`,
+      "title",
+      `b" onload="alert(1)`,
+    );
     expect(attrNamesOf(out)).toEqual(["title"]);
     expect(out).toContain(`title="b&quot; onload=&quot;alert(1)"`);
   });
 
   it("cannot break out of a single-quoted value, and keeps the quote style", () => {
-    const out = apply(`<html><body><p title='a'>x</p></body></html>`, "title", `it's onload='alert(1)`);
+    const out = apply(
+      `<html><body><p title='a'>x</p></body></html>`,
+      "title",
+      `it's onload='alert(1)`,
+    );
     expect(attrNamesOf(out)).toEqual(["title"]);
     expect(out).toContain(`title='it&#39;s onload=&#39;alert(1)'`);
   });
@@ -66,8 +75,7 @@ describe("attribute name validation", () => {
 
 describe("span attributes are clamped", () => {
   it("does not allocate an unbounded grid for a hostile colspan", () => {
-    const src =
-      `<html><body><table id="t"><tr><td colspan="999999999">A</td></tr><tr><td>B</td></tr></table></body></html>`;
+    const src = `<html><body><table id="t"><tr><td colspan="999999999">A</td></tr><tr><td>B</td></tr></table></body></html>`;
     const tableRange = { start: src.indexOf("<table"), end: src.indexOf("</table>") + 8 };
     const cell = src.indexOf("<td>B</td>");
     const started = performance.now();

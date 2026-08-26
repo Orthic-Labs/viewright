@@ -605,7 +605,10 @@ function diffMarkdownTransition(oldSource: string, newSource: string): readonly 
   if (oldSource === newSource) return [];
   let prefix = 0;
   const sharedPrefixLength = Math.min(oldSource.length, newSource.length);
-  while (prefix < sharedPrefixLength && oldSource.charCodeAt(prefix) === newSource.charCodeAt(prefix)) {
+  while (
+    prefix < sharedPrefixLength &&
+    oldSource.charCodeAt(prefix) === newSource.charCodeAt(prefix)
+  ) {
     prefix++;
   }
 

@@ -43,13 +43,14 @@ describe("Markdown Hybrid Phase 1A corpus", () => {
     expect(pm.source).toBe(source);
   });
 
-  it.each(
-    corpus,
-  )("keeps protected source slices for %s inside the original source", (_name, url) => {
-    const source = readFileSync(url, "utf8");
-    const pm = markdownToPmJson(source);
-    for (const node of collectProtected(pm.children)) {
-      expect(node.rawSource ? source.includes(node.rawSource) : true).toBe(true);
-    }
-  });
+  it.each(corpus)(
+    "keeps protected source slices for %s inside the original source",
+    (_name, url) => {
+      const source = readFileSync(url, "utf8");
+      const pm = markdownToPmJson(source);
+      for (const node of collectProtected(pm.children)) {
+        expect(node.rawSource ? source.includes(node.rawSource) : true).toBe(true);
+      }
+    },
+  );
 });

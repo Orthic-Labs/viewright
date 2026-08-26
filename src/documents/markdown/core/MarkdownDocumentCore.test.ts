@@ -346,14 +346,16 @@ describe("MarkdownDocumentCore — replaceFromExternal", () => {
     const undone = core.snapshot();
     expect(undone.logicalSource).toBe(initialSource);
     expect(undone.sourceMap.nodes).toEqual(initial.sourceMap.nodes);
-    expect(undone.sourceMap.nodes.every((node) => node.range.to <= initialSource.length)).toBe(true);
+    expect(undone.sourceMap.nodes.every((node) => node.range.to <= initialSource.length)).toBe(
+      true,
+    );
 
     expect(core.redo()).not.toBeNull();
     const redone = core.snapshot();
     expect(redone.logicalSource).toBe(final.logicalSource);
     expect(redone.sourceMap.nodes).toEqual(final.sourceMap.nodes);
-    expect(redone.sourceMap.nodes.every((node) => node.range.to <= final.logicalSource.length)).toBe(
-      true,
-    );
+    expect(
+      redone.sourceMap.nodes.every((node) => node.range.to <= final.logicalSource.length),
+    ).toBe(true);
   });
 });

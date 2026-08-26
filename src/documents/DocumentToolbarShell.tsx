@@ -91,9 +91,7 @@ export function DocumentToolbarShell({
         // Row geometry + spacing + compact responsive:
         "flex min-w-0 items-center gap-1 p-1",
         // Overflow behavior:
-        variant === "wrap"
-          ? "flex-row flex-wrap"
-          : "shrink overflow-x-auto",
+        variant === "wrap" ? "flex-row flex-wrap" : "shrink overflow-x-auto",
         // Sticky placement (opt-in):
         sticky ? "sticky top-0 z-20" : "",
         // Caller-owned chrome can extend:

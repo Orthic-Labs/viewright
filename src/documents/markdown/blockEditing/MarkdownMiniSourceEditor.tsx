@@ -56,9 +56,10 @@ export function MarkdownMiniSourceEditor(props: MarkdownMiniSourceEditorProps): 
       />
     );
   }
+  if (!props.draft) return null;
   return (
     <LegacyMiniSourceEditor
-      draft={props.draft!}
+      draft={props.draft}
       placeholder={props.placeholder}
       autoFocus={props.autoFocus}
       onDraftChange={props.onDraftChange}

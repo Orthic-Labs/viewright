@@ -1,5 +1,5 @@
 import * as parse5 from "parse5";
-import { buildHtmlShellInfo, sourceChecksum } from "./sourceMap";
+import { buildHtmlShellInfo, sourceChecksum, type HtmlParseNode } from "./sourceMap";
 
 /**
  * HTML source-range transaction engine (architecture: HTML-EDITING-ARCHITECTURE-FINAL.md).
@@ -110,7 +110,10 @@ function isFiniteOffset(value: number, sourceLength: number): boolean {
 
 /** Editable body = bytes strictly between <body> and </body> (whole doc when synthesized). */
 export function buildHtmlEditableBody(source: string): HtmlSourceRange {
-  return { start: buildHtmlShellInfo(source).bodyInner.start, end: buildHtmlShellInfo(source).bodyInner.end };
+  return {
+    start: buildHtmlShellInfo(source).bodyInner.start,
+    end: buildHtmlShellInfo(source).bodyInner.end,
+  };
 }
 
 function namedRange(range: HtmlSourceRange, name: string): string {
@@ -155,7 +158,10 @@ export function validateHtmlMutationPlan(
   for (const patch of sorted) {
     const { start, end } = patch.range;
     if (!isFiniteOffset(start, source.length) || !isFiniteOffset(end, source.length))
-      throw new HtmlMutationError("patch-out-of-bounds", `Patch ${JSON.stringify(patch.range)} exceeds source length.`);
+      throw new HtmlMutationError(
+        "patch-out-of-bounds",
+        `Patch ${JSON.stringify(patch.range)} exceeds source length.`,
+      );
     if (start > end) throw new HtmlMutationError("patch-out-of-bounds", "Patch range is inverted.");
     if (start < mutation.start || end > mutation.end)
       throw new HtmlMutationError(
@@ -231,14 +237,14 @@ interface ParseDiagnostic {
   offset: number;
 }
 
-function parseWithDiagnostics(source: string): { tree: unknown; errors: ParseDiagnostic[] } {
+function parseWithDiagnostics(source: string): { tree: HtmlParseNode; errors: ParseDiagnostic[] } {
   const errors: ParseDiagnostic[] = [];
-  const tree = parse5.parse(source, {
+  const tree: HtmlParseNode = parse5.parse(source, {
     sourceCodeLocationInfo: true,
-    onParseError(error: { code: unknown; startOffset: number }) {
+    onParseError(error) {
       errors.push({ code: String(error.code), offset: error.startOffset });
     },
-  } as any);
+  });
   return { tree, errors };
 }
 
@@ -325,11 +331,15 @@ function verifyParseDiagnostics(
  * identical — any node that moved to another parent (foster parenting), changed
  * implied ownership, or whose proximity to a sibling changed, is a rejection.
  */
-function collectStructuralSignatures(tree: any, impact: HtmlSourceRange, delta: number): Map<string, number> {
+function collectStructuralSignatures(
+  tree: HtmlParseNode,
+  impact: HtmlSourceRange,
+  delta: number,
+): Map<string, number> {
   const out = new Map<string, number>();
   const impactEnd = impact.end + delta;
 
-  const nodeName = (node: any): string =>
+  const nodeName = (node: HtmlParseNode): string =>
     node.tagName
       ? String(node.tagName).toLowerCase()
       : node.nodeName === "#text"
@@ -340,8 +350,7 @@ function collectStructuralSignatures(tree: any, impact: HtmlSourceRange, delta: 
             ? "#documentType"
             : "";
 
-  const walk = (node: any, parentTag: string, parentStart: string): void => {
-    if (!node || typeof node !== "object") return;
+  const walk = (node: HtmlParseNode, parentTag: string, parentStart: string): void => {
     const loc = node.sourceCodeLocation;
     if (!loc || typeof loc.startOffset !== "number" || typeof loc.endOffset !== "number") {
       // Parser-implied node: children inherit its identity (tag, no source start).
@@ -377,17 +386,13 @@ function collectStructuralSignatures(tree: any, impact: HtmlSourceRange, delta: 
       ? `${tag}|${signedStart}|${parentTag}|${parentStart}`
       : `${tag}|${signedStart}|${signedEnd}|${parentTag}|${parentStart}`;
     out.set(key, (out.get(key) ?? 0) + 1);
-    for (const child of node.childNodes ?? [])
-      walk(child, tag, String(signedStart));
+    for (const child of node.childNodes ?? []) walk(child, tag, String(signedStart));
   };
   for (const child of tree.childNodes ?? []) walk(child, "", "");
   return out;
 }
 
-function assertIdenticalSignatures(
-  before: Map<string, number>,
-  after: Map<string, number>,
-): void {
+function assertIdenticalSignatures(before: Map<string, number>, after: Map<string, number>): void {
   if (before.size !== after.size) {
     throw new HtmlMutationError(
       "structural-violation",
@@ -409,16 +414,26 @@ function assertIdenticalSignatures(
 export function verifyShellInvariants(original: string, candidate: string, delta: number): void {
   const pre = buildHtmlShellInfo(original);
   const post = buildHtmlShellInfo(candidate);
-  const same = (a: { start: number; end: number } | null, b: { start: number; end: number } | null): boolean =>
-    (a === null) === (b === null) && (a === null || (a.start === b!.start && a.end === b!.end));
+  const same = (
+    a: { start: number; end: number } | null,
+    b: { start: number; end: number } | null,
+  ): boolean => {
+    if (a === null || b === null) return a === b;
+    return a.start === b.start && a.end === b.end;
+  };
   // Everything before the mutation boundary is byte-identical, so shell open-side
   // ranges must match exactly; close-side ranges shift by the transaction delta.
   if (!same(pre.doctype, post.doctype)) throw shellViolation("doctype moved or changed.");
   if (!same(pre.htmlOpen, post.htmlOpen)) throw shellViolation("<html> open tag moved or changed.");
-  if (!same(pre.head, post.head) || !same(pre.headOpen, post.headOpen) || !same(pre.headClose, post.headClose))
+  if (
+    !same(pre.head, post.head) ||
+    !same(pre.headOpen, post.headOpen) ||
+    !same(pre.headClose, post.headClose)
+  )
     throw shellViolation("<head> structure changed.");
   if (pre.bodyOpen) {
-    if (!same(pre.bodyOpen, post.bodyOpen)) throw shellViolation("<body> open tag moved or changed.");
+    if (!same(pre.bodyOpen, post.bodyOpen))
+      throw shellViolation("<body> open tag moved or changed.");
   }
   if (pre.bodyClose) {
     const close = pre.bodyClose;
@@ -433,7 +448,11 @@ export function verifyShellInvariants(original: string, candidate: string, delta
   if (pre.htmlClose) {
     const close = pre.htmlClose;
     const postClose = post.htmlClose;
-    if (!postClose || postClose.start !== close.start + delta || postClose.end !== close.end + delta)
+    if (
+      !postClose ||
+      postClose.start !== close.start + delta ||
+      postClose.end !== close.end + delta
+    )
       throw shellViolation("<html> close range changed; source escaped the document shell.");
   }
 }
@@ -475,7 +494,10 @@ export function commitHtmlMutation(
   validateHtmlMutationPlan(source, plan, editableBody);
 
   const candidate = applyHtmlPatchSet(source, plan.patches);
-  const delta = plan.patches.reduce((sum, p) => sum + p.text.length - (p.range.end - p.range.start), 0);
+  const delta = plan.patches.reduce(
+    (sum, p) => sum + p.text.length - (p.range.end - p.range.start),
+    0,
+  );
 
   // Section 8 — textual containment, directly.
   verifyDirectContainment(source, candidate, plan.mutationBoundary, delta);
@@ -516,7 +538,11 @@ export function commitHtmlMutation(
   return { source: candidate, inversePlan: buildInversePlan(plan, delta, newRevision) };
 }
 
-function buildInversePlan(plan: HtmlMutationPlan, delta: number, newRevision: HtmlRevision): HtmlMutationPlan {
+function buildInversePlan(
+  plan: HtmlMutationPlan,
+  delta: number,
+  newRevision: HtmlRevision,
+): HtmlMutationPlan {
   // Post-edit coordinates: each patch's start is shifted by the cumulative delta of
   // every patch that precedes it in source order, not by zero. Sort ascending and
   // carry a running offset, otherwise every multi-patch inverse (rename, wrap,
@@ -535,7 +561,10 @@ function buildInversePlan(plan: HtmlMutationPlan, delta: number, newRevision: Ht
   return {
     operation: `inverse:${plan.operation}`,
     expectedRevision: newRevision,
-    mutationBoundary: { start: plan.mutationBoundary.start, end: plan.mutationBoundary.end + delta },
+    mutationBoundary: {
+      start: plan.mutationBoundary.start,
+      end: plan.mutationBoundary.end + delta,
+    },
     impactBoundary: { start: plan.impactBoundary.start, end: plan.impactBoundary.end + delta },
     patches: inversePatches,
   };

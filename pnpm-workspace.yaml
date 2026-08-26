@@ -5,6 +5,13 @@ allowBuilds:
   canvas: false
   esbuild: true
 
+# Latest upstream releases still declare these deprecated transitive versions.
+# Keep acceptance exact so pnpm resumes warnings as soon as dependency paths change.
+allowedDeprecatedVersions:
+  "@xmldom/xmldom": "0.9.10"
+  prebuild-install: "7.1.3"
+  whatwg-encoding: "3.1.1"
+
 # Supply-chain hardening (pnpm 10+ workspace-level keys; see docs/SECURITY.md).
 # - blockExoticSubdeps: refuse deps from non-registry sources (file:/git:/http: outside overrides).
 # - minimumReleaseAge: never install a package version published <N minutes ago (gives the

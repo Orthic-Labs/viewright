@@ -26,26 +26,29 @@ describe("CodeMirror source resource ownership", () => {
   it.each([
     ["plain", "/docs/notes.txt", "txt"],
     ["html", "/site/about.html", "html"],
-  ] as const)("attributes %s source to its exact document path", (language, documentPath, format) => {
-    const view = render(
-      <SettingsProvider>
-        <TextEditor
-          documentPath={documentPath}
-          language={language}
-          text="source"
-          onChange={vi.fn()}
-          onSave={vi.fn()}
-          registerSearchProvider={vi.fn()}
-        />
-      </SettingsProvider>,
-    );
+  ] as const)(
+    "attributes %s source to its exact document path",
+    (language, documentPath, format) => {
+      const view = render(
+        <SettingsProvider>
+          <TextEditor
+            documentPath={documentPath}
+            language={language}
+            text="source"
+            onChange={vi.fn()}
+            onSave={vi.fn()}
+            registerSearchProvider={vi.fn()}
+          />
+        </SettingsProvider>,
+      );
 
-    expect(acquireResource).toHaveBeenCalledWith({
-      kind: "codemirror-view",
-      documentPath,
-      format,
-    });
-    view.unmount();
-    expect(releaseResource).toHaveBeenCalledOnce();
-  });
+      expect(acquireResource).toHaveBeenCalledWith({
+        kind: "codemirror-view",
+        documentPath,
+        format,
+      });
+      view.unmount();
+      expect(releaseResource).toHaveBeenCalledOnce();
+    },
+  );
 });

@@ -2,11 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { commitHtmlMutation } from "./htmlMutationEngine";
 import { sourceChecksum } from "./sourceMap";
-import {
-  HtmlOperationError,
-  tableDeleteRowPlan,
-  tableInsertRowPlan,
-} from "./htmlOperationPlanner";
+import { HtmlOperationError, tableDeleteRowPlan, tableInsertRowPlan } from "./htmlOperationPlanner";
 
 const SHELL = (body: string): string =>
   `<!doctype html><html><head><meta charset="utf-8"><title>T</title></head><body>${body}</body></html>`;

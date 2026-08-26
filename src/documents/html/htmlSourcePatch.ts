@@ -70,10 +70,13 @@ function findPlainTextPatch(
     const index = locations.slice(cursor).findIndex((candidate) => candidate.text === leaf.text);
     if (index < 0) return null;
     const absoluteIndex = cursor + index;
-    mapped.push(locations[absoluteIndex]!);
+    const location = locations[absoluteIndex];
+    if (!location) return null;
+    mapped.push(location);
     cursor = absoluteIndex + 1;
   }
-  const target = changed[0]!;
+  const target = changed[0];
+  if (!target) return null;
   const location = mapped[target.index];
   const replacement = target.next?.text;
   if (!location || replacement == null || location.text !== target.node.text) return null;
@@ -98,8 +101,9 @@ function findAttributeChange(
   let diff: { tag: string; attr: string; newVal: string; occurrenceIndex: number } | null = null;
   let diffCount = 0;
   for (let index = 0; index < previous.length; index++) {
-    const oldNode = previous[index]!;
-    const newNode = next[index]!;
+    const oldNode = previous[index];
+    const newNode = next[index];
+    if (!oldNode || !newNode) return null;
     if (oldNode.type !== newNode.type) return null;
     for (const key of Object.keys({ ...oldNode.attrs, ...newNode.attrs })) {
       if (key === "sourceFrom" || key === "sourceTo" || key === "revision") continue;
@@ -126,7 +130,8 @@ function createStructuralPatch(
     if (!prevDoc.child(index).eq(nextDoc.child(index))) changed.push(index);
   }
   if (changed.length !== 1) return null;
-  const index = changed[0]!;
+  const index = changed[0];
+  if (index === undefined) return null;
   const location = getBodyChildrenLocations(prevSource)[index];
   if (!location) return null;
   return { range: location.range, text: serializePmNode(nextDoc.child(index)) };
@@ -176,8 +181,7 @@ export function tryApplyHtmlPatchWithRevision(
   if (!patch) return { newSource: prevSource, newRevision: prevRevision };
   const newSource = applyHtmlPatch(prevSource, patch);
   try {
-    if (!parse5.parse(newSource, { sourceCodeLocationInfo: true } as any))
-      throw new Error("parse failed");
+    if (!parse5.parse(newSource, { sourceCodeLocationInfo: true })) throw new Error("parse failed");
   } catch (error) {
     throw new Error(
       `Reparse failed after patch: ${error instanceof Error ? error.message : String(error)}`,

@@ -192,7 +192,10 @@ describe("Contract 14 CE-3A — code-fence performance admission", () => {
     resetPmProjectionCounters();
     resetPmSourcePatchCounters();
     const state = EditorState.create({ doc });
-    const transaction = state.tr.insertText("!", fencePosition + 1 + Math.floor(fenceTextLength / 2));
+    const transaction = state.tr.insertText(
+      "!",
+      fencePosition + 1 + Math.floor(fenceTextLength / 2),
+    );
     commitPmTransactionToCore(core, doc, transaction.doc, {
       origin: "hybrid",
       label: "Typing",

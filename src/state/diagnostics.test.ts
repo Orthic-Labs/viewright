@@ -163,9 +163,9 @@ describe("describeRejectionReason", () => {
   it("renders a Tauri {code,message} error instead of [object Object]", () => {
     // The real regression: an invoke rejection is a structured object, and String() flattened every
     // one of them to "[object Object]", losing the only clue to what failed.
-    expect(describeRejectionReason({ code: "BrokerDenied", message: "path is not authorized" })).toBe(
-      "BrokerDenied: path is not authorized",
-    );
+    expect(
+      describeRejectionReason({ code: "BrokerDenied", message: "path is not authorized" }),
+    ).toBe("BrokerDenied: path is not authorized");
   });
 
   it("renders Error name and message", () => {

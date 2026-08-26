@@ -326,9 +326,7 @@ export function diagnosticsExtension(
   _core: MarkdownDocumentCore | null = null,
 ): Extension[] {
   if (language === "plain") return [];
-  return [
-    linter((view) => sourceDiagnostics(language, view.state.doc.toString()), { delay: 350 }),
-  ];
+  return [linter((view) => sourceDiagnostics(language, view.state.doc.toString()), { delay: 350 })];
 }
 
 export async function loadDiagnosticsExtension(

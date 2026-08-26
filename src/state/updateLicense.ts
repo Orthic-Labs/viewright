@@ -23,6 +23,7 @@ import {
   type UpdateTier,
 } from "@rightkit/updates";
 import { isMac } from "../platform";
+import { logError } from "./diagnostics";
 
 export type UpdateState =
   | "idle"
@@ -650,7 +651,6 @@ export async function installPendingUpdate(
       : "The updater could not finish installing this release.";
   if (status.kind === "error" && tier === "patch") pendingExternalUpdateUrl = publicInstallerUrl();
   setInstallError?.(message);
-  const { logError } = await import("./diagnostics");
   logError("update:install-failed", message);
   setUpdateState("install-failed");
   return "install-failed";

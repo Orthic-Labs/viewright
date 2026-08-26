@@ -23,6 +23,39 @@ const PDFJS_WASM_FILES = [
   "openjpeg_nowasm_fallback.js",
 ];
 const BROWSER_STREAM_SHIM = fileURLToPath(new URL("./src/shims/nodeStream.ts", import.meta.url));
+const VENDORED_JSZIP_WRAPPER = "virtual:viewright-vendored-jszip";
+const RESOLVED_VENDORED_JSZIP_WRAPPER = `\0${VENDORED_JSZIP_WRAPPER}`;
+
+/**
+ * EigenPal's checked-in prebuilt bundles still contain a dynamic `import("jszip")` beside their
+ * static JSZip imports. Route only those stale imports through a tiny async wrapper so Rolldown can
+ * retain the boundary without reporting that the JSZip module itself cannot be split.
+ */
+function normalizeVendoredJsZipImports(): Plugin {
+  return {
+    name: "normalize-vendored-jszip-imports",
+    resolveId(id) {
+      return id === VENDORED_JSZIP_WRAPPER ? RESOLVED_VENDORED_JSZIP_WRAPPER : null;
+    },
+    load(id) {
+      return id === RESOLVED_VENDORED_JSZIP_WRAPPER ? 'export { default } from "jszip";' : null;
+    },
+    transform(code, id) {
+      const normalizedId = id.replace(/\\/g, "/");
+      if (
+        !normalizedId.includes("/@eigenpal/docx-editor-") &&
+        !normalizedId.includes("/vendor/docx-editor/")
+      ) {
+        return null;
+      }
+      const transformed = code.replace(
+        /import\((["'])jszip\1\)/g,
+        `import("${VENDORED_JSZIP_WRAPPER}")`,
+      );
+      return transformed === code ? null : { code: transformed, map: null };
+    },
+  };
+}
 
 function pdfjsWasmAssets(): Plugin {
   return {
@@ -80,101 +113,14 @@ const optimizeDepsInclude = [
   "sucrase",
 ];
 
-function packageChunk(id: string): string | undefined {
-  const normalizedId = id.replace(/\\/g, "/");
-  const isVendorDocxTemplate =
-    normalizedId.includes("/vendor/docx-editor/packages/core/src/utils/processTemplate") ||
-    normalizedId.includes("/vendor/docx-editor/packages/core/src/core-plugins/docxtemplater/") ||
-    normalizedId.includes("/vendor/docx-editor/packages/core/src/mcp/");
-  const isInstalledDocxTemplate =
-    normalizedId.includes("/@eigenpal/docx-editor-core/dist/processTemplate-") ||
-    normalizedId.includes("/@eigenpal/docx-editor-core/dist/core-plugins") ||
-    normalizedId.includes("/@eigenpal/docx-editor-core/dist/mcp");
-  const isVendorReact = normalizedId.includes("/vendor/docx-editor/packages/react/");
-  const isVendorCore = normalizedId.includes("/vendor/docx-editor/packages/core/");
-  const isVendorI18n = normalizedId.includes("/vendor/docx-editor/packages/i18n/");
-  const isVendorAgents = normalizedId.includes("/vendor/docx-editor/packages/agents/");
-
-  // `vite/preload-helper` is a virtual module that every statically-and-dynamically-imported
-  // island needs, but it was being assigned to the EigenPal DOCX core chunk. Any shell/first-party
-  // module importing it (the app shell, tauriBridge, image/txt/markdown viewers) then dragged the
-  // whole 956kB DOCX engine into its static closure. Give it a neutral chunk of its own so the
-  // format island stops being a dependency of everything that imports it.
-  if (normalizedId.includes("vite/preload-helper")) return "shared-runtime";
-  // react/react-dom/sonner are shared by the shell AND the EigenPal DOCX islands; without a
-  // dedicated chunk they get hosted inside the format islands and drag them into the entry.
-  // Match only the npm package paths, not arbitrary directories containing "/react/".
-  if (
-    /\/node_modules\/react\//.test(normalizedId) ||
-    /\/node_modules\/react-dom\//.test(normalizedId) ||
-    /\/node_modules\/scheduler\//.test(normalizedId)
-  )
-    return "shared-react";
-  if (normalizedId.includes("/sonner/")) return "shared-sonner";
-
-  if (isVendorDocxTemplate) return "format-docx-template";
-  if (isInstalledDocxTemplate) return "format-docx-template";
-  if (isVendorReact) return "format-docx-eigenpal-react";
-  if (isVendorCore) return "format-docx-eigenpal-core";
-  if (isVendorI18n) return "format-docx-eigenpal-i18n";
-  if (isVendorAgents) return "format-docx-eigenpal-agents";
-
-  if (!normalizedId.includes("node_modules")) return undefined;
-
-  // App shell essentials. Keep React and Tauri IPC separate from document-format payloads.
-  if (
-    normalizedId.includes("/react/") ||
-    normalizedId.includes("/react-dom/") ||
-    normalizedId.includes("/scheduler/")
-  )
-    return "vendor-react";
-  if (normalizedId.includes("/@tauri-apps/")) return "vendor-tauri";
-
-  // Format-specific islands. These are loaded only when their corresponding viewer opens.
-  if (normalizedId.includes("/@eigenpal/docx-editor-react/")) return "format-docx-eigenpal-react";
-  if (normalizedId.includes("/@eigenpal/docx-editor-core/")) return "format-docx-eigenpal-core";
-  if (normalizedId.includes("/@eigenpal/docx-editor-i18n/")) return "format-docx-eigenpal-i18n";
-  if (normalizedId.includes("/@eigenpal/docx-editor-agents/")) return "format-docx-eigenpal-agents";
-  if (normalizedId.includes("/docxtemplater/") || normalizedId.includes("/pizzip/"))
-    return "format-docx-template";
-  if (normalizedId.includes("/prosemirror-")) return "format-docx-prosemirror";
-  if (normalizedId.includes("/pdfjs-dist/")) return "format-pdf";
-  if (normalizedId.includes("/fabric/") || normalizedId.includes("/react-image-crop/"))
-    return "format-image";
-
-  // Markdown preview stack. Do not force Shiki/Mermaid into one manual chunk: both libraries use
-  // their own dynamic imports for languages/diagram modules, and grouping them regresses into giant
-  // payloads. Let Rollup preserve those internal splits.
-  if (normalizedId.includes("/katex/")) return "format-md-katex";
-  if (
-    normalizedId.includes("/unified/") ||
-    normalizedId.includes("/remark-") ||
-    normalizedId.includes("/mdast-util-") ||
-    normalizedId.includes("/micromark") ||
-    normalizedId.includes("/unist-util-") ||
-    normalizedId.includes("/github-slugger/")
-  ) {
-    return "format-md-parser";
-  }
-
-  if (normalizedId.includes("/dompurify/")) return "format-html-sanitize";
-
-  // MDX runtime — lazy so .md never pays for it. Keep the contained-module transpiler in the same
-  // island so opening .mdx fetches one coherent preview/compiler payload.
-  if (
-    normalizedId.includes("/@mdx-js/") ||
-    normalizedId.includes("/estree-util-") ||
-    normalizedId.includes("/micromark-extension-mdx/") ||
-    normalizedId.includes("/sucrase/")
-  ) {
-    return "format-mdx";
-  }
-
-  return undefined;
-}
-
 export default defineConfig({
-  plugins: [tailwindcss(), react(), pdfjsWasmAssets(), formatModuleGraph()],
+  plugins: [
+    tailwindcss(),
+    react(),
+    normalizeVendoredJsZipImports(),
+    pdfjsWasmAssets(),
+    formatModuleGraph(),
+  ],
   define: { __APP_VERSION__: JSON.stringify(packageJson.version) },
   clearScreen: false,
   server: {
@@ -239,13 +185,9 @@ export default defineConfig({
     // (the app entry is ~100kB). Keep the ceiling just above the known lazy format payloads so a new
     // multi-MB chunk still warns.
     chunkSizeWarningLimit: 1300,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks: packageChunk,
-        // Vite 8 / rolldown: manualChunks is not always consulted for certain module IDs
-        // (the eigenpal agents island hosts react despite the packageChunk rule above).
-        // advancedChunks is the native knob that actually fires for those IDs.
-        advancedChunks: {
+        codeSplitting: {
           groups: [
             {
               name: "shared-react",
