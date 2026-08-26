@@ -40,9 +40,31 @@ describe("usePdfTextEdit", () => {
     await act(async () => {
       await result.current.applyEdit("Hi");
     });
-    expect(editPdfText).toHaveBeenCalledWith(PATH, [{ target: "Hello", replacement: "Hi" }]);
+    expect(editPdfText).toHaveBeenCalledWith(PATH, [
+      { target: "Hello", replacement: "Hi", location: undefined },
+    ]);
     expect(result.current.status).toEqual({ kind: "applied", message: "Text updated." });
     expect(result.current.selection).toBeNull();
+  });
+
+  it("passes the selected span's page + occurrence index as the edit's exact location", async () => {
+    vi.mocked(editPdfText).mockResolvedValueOnce({
+      editsApplied: 1,
+      editsSkipped: [],
+      editsNotFound: [],
+    });
+    const { result } = renderHook(() => usePdfTextEdit({ documentPath: PATH }));
+    act(() => result.current.selectSpan({ page: 3, original: "Total", occurrenceIndex: 1 }));
+    await act(async () => {
+      await result.current.applyEdit("Sum");
+    });
+    expect(editPdfText).toHaveBeenCalledWith(PATH, [
+      {
+        target: "Total",
+        replacement: "Sum",
+        location: { page: 3, occurrenceIndex: 1 },
+      },
+    ]);
   });
 
   it("reports a glyph-coverage skip honestly instead of claiming success", async () => {

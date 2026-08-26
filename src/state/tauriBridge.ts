@@ -330,13 +330,29 @@ export async function editImageExternal(path: string): Promise<void> {
   await invoke("edit_image_external", { path });
 }
 
-/** One requested existing-text substitution: replace the first still-unsatisfied match of
- *  `target` in the PDF's content streams with `replacement`. Mirrors Rust `PdfTextEdit` exactly
+/** Pins a `PdfTextEdit` to one exact text-show run instead of "first match anywhere" — mirrors
+ *  Rust `PdfEditLocation` (src-tauri/src/commands/pdf_text_edit.rs). `page` is 1-based, matching
+ *  pdf.js's own page-number convention. `occurrenceIndex` is 0-based: the Nth run on that page (in
+ *  content-stream/DOM order) whose text matches `target` — the primary/robust key. `x`/`y` are a
+ *  secondary, position-based fallback the backend resolves when `occurrenceIndex` is omitted. */
+export interface PdfTextEditLocation {
+  page: number;
+  occurrenceIndex?: number;
+  x?: number;
+  y?: number;
+}
+
+/** One requested existing-text substitution: replace `target` with `replacement`. With `location`
+ *  omitted, the first still-unsatisfied match anywhere in the document is used (back-compat). With
+ *  `location` set, only that exact run is targeted. Mirrors Rust `PdfTextEdit`
  *  (src-tauri/src/commands/pdf_text_edit.rs) — field names are the serde defaults (camelCase stays
- *  camelCase; Tauri's invoke layer maps this object's keys to the command's snake_case params). */
+ *  camelCase; `location`'s nested fields are snake_case on the Rust side, so `editPdfText` converts
+ *  them at the IPC boundary below rather than relying on Tauri's invoke layer, which does not
+ *  recurse into nested object keys). */
 export interface PdfTextEdit {
   target: string;
   replacement: string;
+  location?: PdfTextEditLocation;
 }
 
 /** A requested edit that matched but was skipped because the active font's embedded glyph subset
@@ -371,9 +387,23 @@ interface RawPdfTextEditResult {
 }
 
 /** Apply existing-PDF-text substitutions and write the file back in place (broker-authorized,
- *  atomic write on the Rust side). Backend command: `edit_pdf_text`. */
+ *  atomic write on the Rust side). Backend command: `edit_pdf_text`. Converts each edit's optional
+ *  `location` to the Rust struct's snake_case field names before invoking — Tauri's invoke layer
+ *  only maps the top-level command-argument keys, not nested object fields. */
 export async function editPdfText(path: string, edits: PdfTextEdit[]): Promise<PdfTextEditResult> {
-  const raw = await invoke<RawPdfTextEditResult>("edit_pdf_text", { path, edits });
+  const rawEdits = edits.map((edit) => ({
+    target: edit.target,
+    replacement: edit.replacement,
+    ...(edit.location && {
+      location: {
+        page: edit.location.page,
+        occurrence_index: edit.location.occurrenceIndex,
+        x: edit.location.x,
+        y: edit.location.y,
+      },
+    }),
+  }));
+  const raw = await invoke<RawPdfTextEditResult>("edit_pdf_text", { path, edits: rawEdits });
   return {
     editsApplied: raw.edits_applied,
     editsSkipped: raw.edits_skipped.map((s) => ({

@@ -13,7 +13,7 @@ import { usePdfSearch } from "./usePdfSearch";
 import { usePdfViewControls } from "./usePdfViewControls";
 import { usePdfEditor } from "./usePdfEditor";
 import { usePdfTextEdit } from "./usePdfTextEdit";
-import { AMBIGUOUS_MATCH_NOTE, isEditableSpanText } from "./pdfTextEdit";
+import { AMBIGUOUS_MATCH_NOTE, computeOccurrenceIndex, isEditableSpanText } from "./pdfTextEdit";
 import { PdfTextEditBar } from "./PdfTextEditBar";
 // Worker-src setup lives in pdfPrinting.ts (module side effect), the one shared resolution point
 // for both the viewer and the print path — see its comment for why the worker URL must never be
@@ -215,9 +215,10 @@ export function PdfViewer({
       if (!isEditableSpanText(text)) return;
       const slot = span.closest<HTMLElement>("[data-page]");
       const page = slot ? Number(slot.dataset.page) : current;
+      const occurrenceIndex = slot ? computeOccurrenceIndex(slot, span, text) : undefined;
       e.preventDefault();
       e.stopPropagation();
-      pdfTextEdit.selectSpan({ page, original: text });
+      pdfTextEdit.selectSpan({ page, original: text, occurrenceIndex });
     };
     root.addEventListener("click", onClick, true);
     return () => root.removeEventListener("click", onClick, true);
@@ -757,15 +758,24 @@ export function PdfViewer({
       {pdfTextEdit.active && (
         <div className="no-print flex shrink-0 items-center gap-2 border-b border-line bg-panel-2 px-4 py-1.5 text-xs text-muted">
           {pdfTextEdit.selection ? (
-            <PdfTextEditBar
-              key={`${pdfTextEdit.selection.page}:${pdfTextEdit.selection.original}`}
-              original={pdfTextEdit.selection.original}
-              submitting={pdfTextEdit.submitting}
-              onCancel={pdfTextEdit.clearSelection}
-              onSubmit={pdfTextEdit.applyEdit}
-            />
+            <>
+              <PdfTextEditBar
+                key={`${pdfTextEdit.selection.page}:${pdfTextEdit.selection.original}`}
+                original={pdfTextEdit.selection.original}
+                submitting={pdfTextEdit.submitting}
+                onCancel={pdfTextEdit.clearSelection}
+                onSubmit={pdfTextEdit.applyEdit}
+              />
+              {/* Occurrence targeting normally removes the duplicate-string ambiguity entirely —
+                  this note only surfaces on the rare click that couldn't resolve an occurrence
+                  index (e.g. no [data-page] text layer found), where the edit falls back to
+                  first-match-anywhere and the user should know that up front. */}
+              {pdfTextEdit.selection.occurrenceIndex === undefined && (
+                <span className="text-muted-2">{AMBIGUOUS_MATCH_NOTE}</span>
+              )}
+            </>
           ) : (
-            <span>Click text in the page to edit it. {AMBIGUOUS_MATCH_NOTE}</span>
+            <span>Click text in the page to edit it.</span>
           )}
           {pdfTextEdit.status && (
             <span

@@ -60,7 +60,11 @@ export function usePdfTextEdit({ documentPath }: { documentPath: string }): PdfT
       }
       setSubmitting(true);
       try {
-        const result = await editPdfText(documentPath, [{ target, replacement }]);
+        const location =
+          selection && selection.occurrenceIndex !== undefined
+            ? { page: selection.page, occurrenceIndex: selection.occurrenceIndex }
+            : undefined;
+        const result = await editPdfText(documentPath, [{ target, replacement, location }]);
         if (result.editsApplied > 0) {
           setStatus({ kind: "applied", message: "Text updated." });
         } else if (result.editsSkipped.length > 0) {

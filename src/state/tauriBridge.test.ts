@@ -126,6 +126,33 @@ describe("readDocument binary stream URLs", () => {
     });
   });
 
+  it("converts a located PDF text edit's camelCase location to the backend's snake_case fields", async () => {
+    core.invoke.mockResolvedValueOnce({
+      edits_applied: 1,
+      edits_skipped: [],
+      edits_not_found: [],
+    });
+
+    await editPdfText("D:\\docs\\sample.pdf", [
+      {
+        target: "Total",
+        replacement: "Sum",
+        location: { page: 3, occurrenceIndex: 1, x: 100.5, y: 200.25 },
+      },
+    ]);
+
+    expect(core.invoke).toHaveBeenCalledWith("edit_pdf_text", {
+      path: "D:\\docs\\sample.pdf",
+      edits: [
+        {
+          target: "Total",
+          replacement: "Sum",
+          location: { page: 3, occurrence_index: 1, x: 100.5, y: 200.25 },
+        },
+      ],
+    });
+  });
+
   it("routes the ViewRight license contract through the shared Tauri adapter", async () => {
     const license = { status: "active", deviceId: "dev-1" };
     core.invoke
