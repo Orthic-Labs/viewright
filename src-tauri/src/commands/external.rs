@@ -5,6 +5,151 @@ use crate::error::{broker_error, ViewRightError};
 use crate::path_broker::PathBroker;
 
 #[cfg(target_os = "macos")]
+const MACOS_INSPECTOR_FRONTEND_SETUP: &str = r#"(() => {
+  const inspector = globalThis.WI;
+  if (!inspector) return false;
+  if (inspector.domManager?.inspectModeEnabled)
+    inspector.domManager.inspectModeEnabled = false;
+  if (inspector._inspectModeKeyboardShortcut)
+    inspector._inspectModeKeyboardShortcut.disabled = true;
+  if (inspector._inspectModeTabBarButton) {
+    inspector._inspectModeTabBarButton.activated = false;
+    inspector._inspectModeTabBarButton.enabled = false;
+    inspector._inspectModeTabBarButton.hidden = true;
+  }
+  inspector._updateTabBarDividers?.();
+  inspector.showElementsTab?.();
+  return true;
+})()"#;
+
+#[cfg(target_os = "macos")]
+static MACOS_CONFIGURED_INSPECTOR_FRONTEND: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
+
+#[cfg(target_os = "macos")]
+fn find_macos_inspector_frontend(
+    view: objc2::rc::Retained<objc2_app_kit::NSView>,
+) -> Option<objc2::rc::Retained<objc2_web_kit::WKWebView>> {
+    use objc2_web_kit::WKWebView;
+
+    match view.clone().downcast::<WKWebView>() {
+        Ok(webview) => {
+            let is_inspector = unsafe { webview.URL() }
+                .and_then(|url| url.absoluteString())
+                .is_some_and(|url| url.to_string().starts_with("inspector-resource:"));
+            if is_inspector {
+                return Some(webview);
+            }
+        }
+        Err(_) => {}
+    }
+
+    for child in view.subviews().to_vec() {
+        if let Some(frontend) = find_macos_inspector_frontend(child) {
+            return Some(frontend);
+        }
+    }
+    None
+}
+
+#[cfg(target_os = "macos")]
+fn macos_inspector_frontend() -> Option<objc2::rc::Retained<objc2_web_kit::WKWebView>> {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::NSApplication;
+
+    let mtm = MainThreadMarker::new().expect("inspector access must run on main thread");
+    let application = NSApplication::sharedApplication(mtm);
+    for window in application.windows().to_vec() {
+        if let Some(content_view) = window.contentView() {
+            if let Some(frontend) = find_macos_inspector_frontend(content_view) {
+                return Some(frontend);
+            }
+        }
+    }
+    None
+}
+
+#[cfg(target_os = "macos")]
+unsafe fn configure_macos_inspector(inspector: &objc2::runtime::AnyObject) {
+    use block2::RcBlock;
+    use objc2::rc::Retained;
+    use objc2::runtime::AnyObject;
+    use objc2_foundation::{NSError, NSString};
+    use std::sync::atomic::Ordering;
+
+    let selection_active: bool = objc2::msg_send![inspector, isElementSelectionActive];
+    if selection_active {
+        let (): () = objc2::msg_send![inspector, toggleElementSelection];
+    }
+
+    if MACOS_CONFIGURED_INSPECTOR_FRONTEND.load(Ordering::Relaxed) != 0 {
+        return;
+    }
+
+    if let Some(frontend) = macos_inspector_frontend() {
+        if frontend.isLoading() {
+            return;
+        }
+        let frontend_ptr = Retained::as_ptr(&frontend) as usize;
+        let script = NSString::from_str(MACOS_INSPECTOR_FRONTEND_SETUP);
+        let completion: RcBlock<dyn Fn(*mut AnyObject, *mut NSError)> =
+            RcBlock::new(move |value: *mut AnyObject, error: *mut NSError| {
+                if error.is_null() && !value.is_null() {
+                    let configured: bool = unsafe { objc2::msg_send![&*value, boolValue] };
+                    if configured {
+                        MACOS_CONFIGURED_INSPECTOR_FRONTEND.store(frontend_ptr, Ordering::Relaxed);
+                    }
+                }
+            });
+        frontend.evaluateJavaScript_completionHandler(&script, Some(&completion));
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn schedule_macos_inspector_guard(inspector_ptr: usize, delay: std::time::Duration) {
+    use dispatch2::{DispatchQueue, DispatchTime};
+    use objc2::rc::Retained;
+    use objc2::runtime::AnyObject;
+
+    let when = DispatchTime::try_from(delay).expect("inspector guard delay must fit dispatch time");
+    let _ = DispatchQueue::main().after(when, move || unsafe {
+        let inspector = Retained::from_raw(inspector_ptr as *mut AnyObject)
+            .expect("retained inspector pointer must stay non-null");
+        let visible: bool = objc2::msg_send![&inspector, isVisible];
+        if visible {
+            configure_macos_inspector(&inspector);
+        } else {
+            MACOS_CONFIGURED_INSPECTOR_FRONTEND.store(0, std::sync::atomic::Ordering::Relaxed);
+        }
+        let next_ptr = Retained::into_raw(inspector) as usize;
+        schedule_macos_inspector_guard(
+            next_ptr,
+            if visible
+                && MACOS_CONFIGURED_INSPECTOR_FRONTEND.load(std::sync::atomic::Ordering::Relaxed)
+                    == 0
+            {
+                std::time::Duration::from_millis(50)
+            } else {
+                std::time::Duration::from_millis(250)
+            },
+        );
+    });
+}
+
+#[cfg(target_os = "macos")]
+fn install_macos_inspector_guard(window: &tauri::WebviewWindow) {
+    let _ = window.with_webview(|platform| unsafe {
+        use objc2::rc::Retained;
+        use objc2::runtime::AnyObject;
+
+        let webview = &*(platform.inner() as *mut AnyObject);
+        let inspector: Retained<AnyObject> = objc2::msg_send![webview, _inspector];
+        let inspector_ptr = Retained::into_raw(inspector) as usize;
+        schedule_macos_inspector_guard(inspector_ptr, std::time::Duration::from_millis(50));
+    });
+}
+
+#[cfg(target_os = "macos")]
 fn set_macos_devtools_shortcuts(window: &tauri::WebviewWindow, enabled: bool) {
     let _ = window.with_webview(move |platform| unsafe {
         use objc2::rc::Retained;
@@ -29,6 +174,7 @@ fn set_macos_devtools_shortcuts(window: &tauri::WebviewWindow, enabled: bool) {
 #[cfg(target_os = "macos")]
 pub fn disable_automatic_devtools_shortcuts(window: &tauri::WebviewWindow) {
     set_macos_devtools_shortcuts(window, false);
+    install_macos_inspector_guard(window);
 }
 
 /// WKWebView owns Cmd+Option+I before JavaScript can cancel it. Enable that native accelerator only
@@ -52,41 +198,17 @@ pub fn set_devtools_shortcut_scope(window: tauri::WebviewWindow, enabled: bool) 
 pub fn open_devtools(window: tauri::WebviewWindow) {
     #[cfg(target_os = "macos")]
     {
-        // Wry's macOS implementation sends only `_WKInspector.show`, which restores whichever tab
-        // was last active. Once Inspector UI is ready, select Elements through its frontend while
-        // keeping whole-window element selection disarmed.
+        // WKInspector owns the whole Tauri WebView, so its native picker can select ViewRight's shell.
+        // A process-lifetime guard keeps that picker unavailable; iframe right-click Inspect Element
+        // remains frame-targeted and selects the exact preview node.
         let _ = window.with_webview(|platform| unsafe {
-            use dispatch2::{DispatchQueue, DispatchTime};
             use objc2::rc::Retained;
             use objc2::runtime::AnyObject;
-            use objc2_core_graphics::{CGEvent, CGEventFlags, CGEventSource, CGEventSourceStateID};
-            use std::time::Duration;
 
             let webview = &*(platform.inner() as *mut AnyObject);
             let inspector: Retained<AnyObject> = objc2::msg_send![webview, _inspector];
             let (): () = objc2::msg_send![&inspector, show];
-            let inspector_ptr = Retained::into_raw(inspector) as usize;
-            let when = DispatchTime::try_from(Duration::from_millis(500))
-                .expect("inspector delay must fit dispatch time");
-            let _ = DispatchQueue::main().after(when, move || {
-                let inspector = Retained::from_raw(inspector_ptr as *mut AnyObject)
-                    .expect("retained inspector pointer must stay non-null");
-                let source = CGEventSource::new(CGEventSourceStateID::CombinedSessionState)
-                    .expect("Web Inspector shortcut event source must be created");
-                let flags = CGEventFlags::MaskCommand | CGEventFlags::MaskAlternate;
-                let key_down = CGEvent::new_keyboard_event(Some(&source), 18, true)
-                    .expect("Web Inspector shortcut key-down must be created");
-                CGEvent::set_flags(Some(&key_down), flags);
-                CGEvent::post_to_pid(std::process::id() as i32, Some(&key_down));
-                let key_up = CGEvent::new_keyboard_event(Some(&source), 18, false)
-                    .expect("Web Inspector shortcut key-up must be created");
-                CGEvent::set_flags(Some(&key_up), flags);
-                CGEvent::post_to_pid(std::process::id() as i32, Some(&key_up));
-                let selection_active: bool = objc2::msg_send![&inspector, isElementSelectionActive];
-                if selection_active {
-                    let (): () = objc2::msg_send![&inspector, toggleElementSelection];
-                }
-            });
+            configure_macos_inspector(&inspector);
         });
     }
 
@@ -168,6 +290,16 @@ pub fn reveal_in_file_explorer(
 #[cfg(test)]
 mod tests {
     use super::external_scheme_allowed;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn macos_inspector_frontend_removes_whole_webview_picker() {
+        let script = super::MACOS_INSPECTOR_FRONTEND_SETUP;
+        assert!(script.contains("inspectModeEnabled = false"));
+        assert!(script.contains("_inspectModeKeyboardShortcut.disabled = true"));
+        assert!(script.contains("_inspectModeTabBarButton.hidden = true"));
+        assert!(script.contains("showElementsTab"));
+    }
 
     #[test]
     fn allows_web_and_mail_any_case() {
