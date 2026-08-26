@@ -494,28 +494,36 @@ export function PdfViewer({
         // otherwise cheap/idempotent to add — the IntersectionObserver re-invokes renderPage for
         // any page whose renderedRef entry was cleared, and a fresh document load always clears it).
         if (uiManager) {
-          const editorDiv = document.createElement("div");
-          editorDiv.className = "annotationEditorLayer";
-          slot.appendChild(editorDiv);
-          const drawLayer = new pdfjs.DrawLayer({ pageIndex: n - 1 });
-          drawLayer.setParent(slot);
-          // structTreeLayer is declared non-nullable in pdfjs-dist's generated types, but pdf.js's
-          // own AnnotationEditorLayerBuilder passes `null` through at runtime just the same (see
-          // node_modules/pdfjs-dist/web/pdf_viewer.mjs) — Stage 1 doesn't build a struct tree of
-          // its own, so cast this one boundary rather than fight the (viewer-internal-only) types.
-          editorLayer = new pdfjs.AnnotationEditorLayer({
-            uiManager,
-            pageIndex: n - 1,
-            div: editorDiv,
-            structTreeLayer: null,
-            accessibilityManager: undefined,
-            annotationLayer: annotationLayer ?? undefined,
-            drawLayer,
-            textLayer: textDiv,
-            viewport: layerViewport,
-            l10n: uiManager.l10n,
-          } as unknown as ConstructorParameters<typeof pdfjs.AnnotationEditorLayer>[0]);
-          await editorLayer.render({ viewport: layerViewport });
+          // The interactive editor layer is optional: it must never be able to blank the base page.
+          // If its (viewer-internal, environment-sensitive) construction/render throws, degrade to a
+          // page with no editor layer rather than failing the whole page render in the outer catch.
+          try {
+            const editorDiv = document.createElement("div");
+            editorDiv.className = "annotationEditorLayer";
+            slot.appendChild(editorDiv);
+            const drawLayer = new pdfjs.DrawLayer({ pageIndex: n - 1 });
+            drawLayer.setParent(slot);
+            // structTreeLayer is declared non-nullable in pdfjs-dist's generated types, but pdf.js's
+            // own AnnotationEditorLayerBuilder passes `null` through at runtime just the same (see
+            // node_modules/pdfjs-dist/web/pdf_viewer.mjs) — Stage 1 doesn't build a struct tree of
+            // its own, so cast this one boundary rather than fight the (viewer-internal-only) types.
+            editorLayer = new pdfjs.AnnotationEditorLayer({
+              uiManager,
+              pageIndex: n - 1,
+              div: editorDiv,
+              structTreeLayer: null,
+              accessibilityManager: undefined,
+              annotationLayer: annotationLayer ?? undefined,
+              drawLayer,
+              textLayer: textDiv,
+              viewport: layerViewport,
+              l10n: uiManager.l10n,
+            } as unknown as ConstructorParameters<typeof pdfjs.AnnotationEditorLayer>[0]);
+            await editorLayer.render({ viewport: layerViewport });
+          } catch (editorError) {
+            if (benchmarkEnabled) markPdfBenchError(documentPathRef.current, editorError);
+            editorLayer = null;
+          }
         }
       } catch (e) {
         if (!disposed) {
