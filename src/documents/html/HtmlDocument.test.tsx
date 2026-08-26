@@ -66,6 +66,17 @@ describe("HtmlDocument modes", () => {
     expect(bridge.setDevtoolsShortcutScope.mock.calls).toEqual([[true], [false]]);
   });
 
+  it("scopes macOS inspector shortcuts while pointer is inside Interactive iframe", async () => {
+    bridge.setDevtoolsShortcutScope.mockClear();
+    renderHtml({ view: "interactive" });
+    const iframe = await screen.findByTitle("Interactive HTML preview");
+
+    fireEvent.mouseEnter(iframe);
+    fireEvent.mouseLeave(iframe);
+
+    expect(bridge.setDevtoolsShortcutScope.mock.calls).toEqual([[true], [false]]);
+  });
+
   it("disables macOS inspector shortcuts when a focused Interactive pane becomes inactive", async () => {
     bridge.setDevtoolsShortcutScope.mockClear();
     const mounted = renderHtml({ view: "interactive", active: true });

@@ -53,18 +53,40 @@ pub fn open_devtools(window: tauri::WebviewWindow) {
     #[cfg(target_os = "macos")]
     {
         // Wry's macOS implementation sends only `_WKInspector.show`, which restores whichever tab
-        // was last active. Keep WebKit's picker off so opening never arms whole-window selection.
+        // was last active. Once Inspector UI is ready, select Elements through its frontend while
+        // keeping whole-window element selection disarmed.
         let _ = window.with_webview(|platform| unsafe {
+            use dispatch2::{DispatchQueue, DispatchTime};
             use objc2::rc::Retained;
             use objc2::runtime::AnyObject;
+            use objc2_core_graphics::{CGEvent, CGEventFlags, CGEventSource, CGEventSourceStateID};
+            use std::time::Duration;
 
             let webview = &*(platform.inner() as *mut AnyObject);
             let inspector: Retained<AnyObject> = objc2::msg_send![webview, _inspector];
             let (): () = objc2::msg_send![&inspector, show];
-            let selection_active: bool = objc2::msg_send![&inspector, isElementSelectionActive];
-            if selection_active {
-                let (): () = objc2::msg_send![&inspector, toggleElementSelection];
-            }
+            let inspector_ptr = Retained::into_raw(inspector) as usize;
+            let when = DispatchTime::try_from(Duration::from_millis(500))
+                .expect("inspector delay must fit dispatch time");
+            let _ = DispatchQueue::main().after(when, move || {
+                let inspector = Retained::from_raw(inspector_ptr as *mut AnyObject)
+                    .expect("retained inspector pointer must stay non-null");
+                let source = CGEventSource::new(CGEventSourceStateID::CombinedSessionState)
+                    .expect("Web Inspector shortcut event source must be created");
+                let flags = CGEventFlags::MaskCommand | CGEventFlags::MaskAlternate;
+                let key_down = CGEvent::new_keyboard_event(Some(&source), 18, true)
+                    .expect("Web Inspector shortcut key-down must be created");
+                CGEvent::set_flags(Some(&key_down), flags);
+                CGEvent::post_to_pid(std::process::id() as i32, Some(&key_down));
+                let key_up = CGEvent::new_keyboard_event(Some(&source), 18, false)
+                    .expect("Web Inspector shortcut key-up must be created");
+                CGEvent::set_flags(Some(&key_up), flags);
+                CGEvent::post_to_pid(std::process::id() as i32, Some(&key_up));
+                let selection_active: bool = objc2::msg_send![&inspector, isElementSelectionActive];
+                if selection_active {
+                    let (): () = objc2::msg_send![&inspector, toggleElementSelection];
+                }
+            });
         });
     }
 

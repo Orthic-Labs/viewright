@@ -29,6 +29,19 @@ describe("HtmlViewer find bridge", () => {
     expect(bridge.setDevtoolsShortcutScope.mock.calls).toEqual([[true], [false]]);
   });
 
+  it("keeps macOS inspector scope while Safe iframe remains focused or hovered", () => {
+    bridge.setDevtoolsShortcutScope.mockClear();
+    render(<HtmlViewer content="<p>Safe focus</p>" />);
+    const iframe = screen.getByTitle("HTML preview");
+
+    fireEvent.mouseEnter(iframe);
+    fireEvent.focus(iframe);
+    fireEvent.mouseLeave(iframe);
+    fireEvent.blur(iframe);
+
+    expect(bridge.setDevtoolsShortcutScope.mock.calls).toEqual([[true], [false]]);
+  });
+
   it("disables macOS inspector shortcuts when a focused Safe pane becomes inactive", async () => {
     bridge.setDevtoolsShortcutScope.mockClear();
     const mounted = render(<HtmlViewer active content="<p>Safe focus</p>" />);

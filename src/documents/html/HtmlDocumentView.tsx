@@ -21,6 +21,14 @@ function InteractiveHtmlFrame({
   active: boolean;
 }) {
   const ownsDevtoolsScopeRef = useRef(false);
+  const iframeFocusedRef = useRef(false);
+  const iframeHoveredRef = useRef(false);
+  const syncDevtoolsScope = (nextActive = active) => {
+    const shouldOwn = nextActive && (iframeFocusedRef.current || iframeHoveredRef.current);
+    if (shouldOwn === ownsDevtoolsScopeRef.current) return;
+    ownsDevtoolsScopeRef.current = shouldOwn;
+    void setDevtoolsShortcutScope(shouldOwn);
+  };
   useEffect(() => {
     trackHtmlIframe(1);
     return () => {
@@ -29,10 +37,7 @@ function InteractiveHtmlFrame({
     };
   }, []);
   useEffect(() => {
-    if (!active && ownsDevtoolsScopeRef.current) {
-      ownsDevtoolsScopeRef.current = false;
-      void setDevtoolsShortcutScope(false);
-    }
+    syncDevtoolsScope(active);
   }, [active]);
   return (
     <iframe
@@ -44,14 +49,20 @@ function InteractiveHtmlFrame({
       sandbox="allow-scripts"
       srcDoc={srcDoc}
       onFocus={() => {
-        if (!active) return;
-        ownsDevtoolsScopeRef.current = true;
-        void setDevtoolsShortcutScope(true);
+        iframeFocusedRef.current = true;
+        syncDevtoolsScope();
       }}
       onBlur={() => {
-        if (!ownsDevtoolsScopeRef.current) return;
-        ownsDevtoolsScopeRef.current = false;
-        void setDevtoolsShortcutScope(false);
+        iframeFocusedRef.current = false;
+        syncDevtoolsScope();
+      }}
+      onMouseEnter={() => {
+        iframeHoveredRef.current = true;
+        syncDevtoolsScope();
+      }}
+      onMouseLeave={() => {
+        iframeHoveredRef.current = false;
+        syncDevtoolsScope();
       }}
       className="h-full w-full border-0"
       style={{ colorScheme: appColorScheme(), background: "var(--ink)" }}

@@ -154,6 +154,8 @@ export function HtmlViewer({
   const siteRootRef = useRef(siteRoot);
   siteRootRef.current = siteRoot;
   const ownsDevtoolsScopeRef = useRef(false);
+  const iframeFocusedRef = useRef(false);
+  const iframeHoveredRef = useRef(false);
   const safeZoomRef = useRef(1);
   const zoomHudTimerRef = useRef<number | null>(null);
   const [zoomHud, setZoomHud] = useState<string | null>(null);
@@ -724,10 +726,10 @@ export function HtmlViewer({
   }, []);
 
   useEffect(() => {
-    if (!active && ownsDevtoolsScopeRef.current) {
-      ownsDevtoolsScopeRef.current = false;
-      void setDevtoolsShortcutScope(false);
-    }
+    const shouldOwn = active && (iframeFocusedRef.current || iframeHoveredRef.current);
+    if (shouldOwn === ownsDevtoolsScopeRef.current) return;
+    ownsDevtoolsScopeRef.current = shouldOwn;
+    void setDevtoolsShortcutScope(shouldOwn);
   }, [active]);
 
   useEffect(() => {
@@ -757,12 +759,26 @@ export function HtmlViewer({
         sandbox="allow-same-origin"
         srcDoc={srcDoc}
         onFocus={() => {
-          if (!active) return;
+          iframeFocusedRef.current = true;
+          if (!active || ownsDevtoolsScopeRef.current) return;
           ownsDevtoolsScopeRef.current = true;
           void setDevtoolsShortcutScope(true);
         }}
         onBlur={() => {
-          if (!ownsDevtoolsScopeRef.current) return;
+          iframeFocusedRef.current = false;
+          if (iframeHoveredRef.current || !ownsDevtoolsScopeRef.current) return;
+          ownsDevtoolsScopeRef.current = false;
+          void setDevtoolsShortcutScope(false);
+        }}
+        onMouseEnter={() => {
+          iframeHoveredRef.current = true;
+          if (!active || ownsDevtoolsScopeRef.current) return;
+          ownsDevtoolsScopeRef.current = true;
+          void setDevtoolsShortcutScope(true);
+        }}
+        onMouseLeave={() => {
+          iframeHoveredRef.current = false;
+          if (iframeFocusedRef.current || !ownsDevtoolsScopeRef.current) return;
           ownsDevtoolsScopeRef.current = false;
           void setDevtoolsShortcutScope(false);
         }}
