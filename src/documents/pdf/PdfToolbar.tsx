@@ -2,11 +2,13 @@ import { Minus } from "@phosphor-icons/react/dist/icons/Minus";
 import { Plus } from "@phosphor-icons/react/dist/icons/Plus";
 import { ArrowCounterClockwise } from "@phosphor-icons/react/dist/icons/ArrowCounterClockwise";
 import { ArrowClockwise } from "@phosphor-icons/react/dist/icons/ArrowClockwise";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { DocumentToolbarSearch, type DocumentSearchMode } from "../DocumentToolbarFind";
+import { PDF_EDITOR_TOOLS, type PdfEditorMode } from "./pdfEditor";
 
-// Presentational PDF toolbar: panel toggles (thumbnails/outline), page box, zoom, fit, rotate.
-// All state lives in PdfViewer; this is props-in / callbacks-out.
+// Presentational PDF toolbar: panel toggles (thumbnails/outline), page box, zoom, fit, rotate, and
+// (Stage 1) the annotation-editor tool switcher. All state lives in PdfViewer; this is
+// props-in / callbacks-out.
 export function PdfToolbar({
   panel,
   hasOutline,
@@ -28,6 +30,11 @@ export function PdfToolbar({
   findMode,
   onRequestFind,
   onRequestReplace,
+  editorMode,
+  editorReady,
+  editorDirty,
+  onSetEditorMode,
+  onAddImageStamp,
 }: {
   panel: null | "outline" | "thumbs";
   hasOutline: boolean;
@@ -49,7 +56,14 @@ export function PdfToolbar({
   findMode?: DocumentSearchMode;
   onRequestFind?: () => void;
   onRequestReplace?: () => void;
+  /** Stage 1 editor tool state — "none" is the pure-viewer default (view-first invariant). */
+  editorMode?: PdfEditorMode;
+  editorReady?: boolean;
+  editorDirty?: boolean;
+  onSetEditorMode?: (mode: PdfEditorMode) => void;
+  onAddImageStamp?: (file: File) => void | Promise<boolean>;
 }) {
+  const stampInputRef = useRef<HTMLInputElement>(null);
   return (
     <div className="no-print vr-chrome vr-document-toolbar vr-document-toolbar-search-layout shrink-0 border-b border-line bg-panel-2 text-xs text-muted">
       <div className="vr-document-toolbar-main flex min-w-0 items-center justify-between gap-2 overflow-x-auto py-1.5 pl-5 pr-4">
@@ -164,6 +178,50 @@ export function PdfToolbar({
           >
             <ArrowClockwise size={14} weight="regular" aria-hidden />
           </button>
+          {onSetEditorMode && (
+            <>
+              <span className="mx-1 text-muted-2">|</span>
+              {PDF_EDITOR_TOOLS.map((tool) => (
+                <button
+                  key={tool.mode}
+                  type="button"
+                  disabled={!editorReady}
+                  onClick={() => {
+                    if (tool.mode === "stamp") {
+                      stampInputRef.current?.click();
+                      return;
+                    }
+                    onSetEditorMode(editorMode === tool.mode ? "none" : tool.mode);
+                  }}
+                  aria-pressed={editorMode === tool.mode}
+                  title={tool.title}
+                  className={`vr-press vr-focus rounded-md px-2 py-0.5 disabled:opacity-30 ${editorMode === tool.mode ? "text-copper-hi" : "hover:text-paper"}`}
+                >
+                  {tool.label}
+                </button>
+              ))}
+              {editorDirty && (
+                <span
+                  className="ml-1 text-copper-hi"
+                  title="Unsaved annotation edits"
+                  aria-label="Unsaved annotation edits"
+                >
+                  ●
+                </span>
+              )}
+              <input
+                ref={stampInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (file) void onAddImageStamp?.(file);
+                }}
+              />
+            </>
+          )}
         </div>
       </div>
       <DocumentToolbarSearch

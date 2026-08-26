@@ -11,6 +11,7 @@ import { usePdfDocumentLoader } from "./usePdfDocumentLoader";
 import { createPdfLinkService, type PdfLinkActions, type PdfLinkService } from "./pdfLinkService";
 import { usePdfSearch } from "./usePdfSearch";
 import { usePdfViewControls } from "./usePdfViewControls";
+import { usePdfEditor } from "./usePdfEditor";
 // Worker-src setup lives in pdfPrinting.ts (module side effect), the one shared resolution point
 // for both the viewer and the print path — see its comment for why the worker URL must never be
 // resolved twice through different chunks.
@@ -73,6 +74,8 @@ export function PdfViewer({
   findMode,
   onRequestFind,
   onRequestReplace,
+  registerPdfSave,
+  onDirtyChange,
 }: {
   documentPath: string;
   url?: string;
@@ -88,6 +91,16 @@ export function PdfViewer({
   findMode?: "find" | "replace";
   onRequestFind?: () => void;
   onRequestReplace?: () => void;
+  /** Register this pane's editor-save function (pdf.js `saveDocument()` → PDF bytes) with the app,
+   *  mirroring `registerPrint`. Stage 1 stops here: PdfViewer has no file-write access of its own
+   *  (that lives in src/app/useDocumentSaver.ts + tauriBridge.ts, outside this format's lane) — the
+   *  app is expected to wire this the same way it wires `docxSaver` for DOCX (write the returned
+   *  bytes via `writeDocumentBytes`, mark dirty from `isPdfDirty`). See the Stage 1 report for the
+   *  exact seam. */
+  registerPdfSave?: (fn: (() => Promise<Uint8Array | null>) | null) => void;
+  /** Reflects whether unsaved annotation-editor edits exist (pdf.js annotation storage is dirty).
+   *  The app can use this the same way it uses `docxDirty` for the tab's dirty indicator. */
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const benchmarkEnabled = isPdfBenchEnabled();
@@ -164,6 +177,28 @@ export function PdfViewer({
     });
     return () => registerPrint(null);
   }, [registerPrint]);
+
+  // Stage 1 editing: FreeText / Ink / Highlight / Stamp via pdf.js's own AnnotationEditorLayer
+  // stack. `mode` defaults to "none" (view-first invariant) — see usePdfEditor.ts for the
+  // UIManager lifecycle and docs/ENGINEERING-FINDINGS-2026-08.md §4 for why this needs its own
+  // hook rather than a flag flip.
+  const pdfEditor = usePdfEditor({ pdfDoc, containerRef: scrollRef });
+
+  useEffect(() => {
+    onDirtyChange?.(pdfEditor.dirty);
+  }, [pdfEditor.dirty, onDirtyChange]);
+
+  useEffect(() => {
+    if (!registerPdfSave) return;
+    registerPdfSave(() => pdfEditor.saveBytes());
+    return () => registerPdfSave(null);
+  }, [registerPdfSave, pdfEditor.saveBytes]);
+
+  // Keep the UI manager's viewParameters (used to place/scale new + existing editors) in step
+  // with the viewer's own scale/rotation/page state.
+  useEffect(() => {
+    pdfEditor.syncViewState({ scale, rotation, page: current });
+  }, [scale, rotation, current, pdfEditor.syncViewState]);
 
   const goToPage = useCallback(
     (n: number) => {
@@ -269,10 +304,14 @@ export function PdfViewer({
       // Page rasters are the dominant PDF allocation, so the census tracks each live canvas
       // and its estimated bytes rather than only counting rendered slots.
       let releaseCanvasCensus: (() => void) | null = null;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      let editorLayer: any = null;
       const cleanup = () => {
         disposed = true;
         renderTask?.cancel();
         textLayer?.cancel();
+        editorLayer?.destroy();
+        editorLayer = null;
         releaseCanvasCensus?.();
         releaseCanvasCensus = null;
         slot.replaceChildren();
@@ -367,38 +406,77 @@ export function PdfViewer({
 
         // Annotation layer: interactive DOM (clickable links, note popups) on top of the canvas.
         // Visual appearances are already painted into the canvas by page.render; this layer only
-        // adds the hit targets, so renderForms stays off and editing managers stay null.
+        // adds the hit targets. `annotationEditorUIManager`/`annotationStorage` are wired (Stage 1)
+        // so existing annotations interoperate with the editor layer below; `renderForms` stays off
+        // — form-field editing is out of Stage 1's scope.
         const annotations = await page.getAnnotations({ intent: "display" });
-        if (disposed || annotations.length === 0) return;
-        const annotationDiv = document.createElement("div");
-        annotationDiv.className = "annotationLayer";
-        slot.appendChild(annotationDiv);
+        if (disposed) return;
         const layerViewport = viewport.clone({ dontFlip: true });
-        const annotationLayer = new pdfjs.AnnotationLayer({
-          div: annotationDiv,
-          accessibilityManager: null,
-          annotationCanvasMap: null,
-          annotationEditorUIManager: null,
-          page,
-          viewport: layerViewport,
-          structTreeLayer: null,
-          commentManager: null,
-          linkService: linkServiceRef.current,
-          annotationStorage: null,
-        });
-        await annotationLayer.render({
-          annotations,
-          div: annotationDiv,
-          page,
-          viewport: layerViewport,
-          // The declared param type is pdf.js's own web-viewer class; the layer only calls the
-          // IPDFLinkService surface our structural service implements (see pdfLinkService.ts).
-          linkService: linkServiceRef.current as unknown as Parameters<
-            pdfjs.AnnotationLayer["render"]
-          >[0]["linkService"],
-          renderForms: false,
-          imageResourcesPath: "",
-        });
+        const uiManager = pdfEditor.uiManagerRef.current;
+        let annotationLayer: pdfjs.AnnotationLayer | null = null;
+        if (annotations.length > 0) {
+          const annotationDiv = document.createElement("div");
+          annotationDiv.className = "annotationLayer";
+          slot.appendChild(annotationDiv);
+          annotationLayer = new pdfjs.AnnotationLayer({
+            div: annotationDiv,
+            accessibilityManager: null,
+            annotationCanvasMap: null,
+            annotationEditorUIManager: uiManager,
+            page,
+            viewport: layerViewport,
+            structTreeLayer: null,
+            commentManager: null,
+            linkService: linkServiceRef.current,
+            annotationStorage: pdf.annotationStorage,
+          });
+          await annotationLayer.render({
+            annotations,
+            div: annotationDiv,
+            page,
+            viewport: layerViewport,
+            // The declared param type is pdf.js's own web-viewer class; the layer only calls the
+            // IPDFLinkService surface our structural service implements (see pdfLinkService.ts).
+            linkService: linkServiceRef.current as unknown as Parameters<
+              pdfjs.AnnotationLayer["render"]
+            >[0]["linkService"],
+            renderForms: false,
+            imageResourcesPath: "",
+          });
+          if (disposed) return;
+        }
+
+        // Editor layer: the interactive surface for FreeText/Ink/Highlight/Stamp editors (Stage 1).
+        // Built even on pages with zero existing annotations — a new editor can be placed on any
+        // page. `uiManager` is null until usePdfEditor finishes constructing it for this document
+        // (one render tick after pdfDoc loads), so an early page render just skips it; it re-renders
+        // on the next scroll-driven visibility pass once the manager exists (editor layers are
+        // otherwise cheap/idempotent to add — the IntersectionObserver re-invokes renderPage for
+        // any page whose renderedRef entry was cleared, and a fresh document load always clears it).
+        if (uiManager) {
+          const editorDiv = document.createElement("div");
+          editorDiv.className = "annotationEditorLayer";
+          slot.appendChild(editorDiv);
+          const drawLayer = new pdfjs.DrawLayer({ pageIndex: n - 1 });
+          drawLayer.setParent(slot);
+          // structTreeLayer is declared non-nullable in pdfjs-dist's generated types, but pdf.js's
+          // own AnnotationEditorLayerBuilder passes `null` through at runtime just the same (see
+          // node_modules/pdfjs-dist/web/pdf_viewer.mjs) — Stage 1 doesn't build a struct tree of
+          // its own, so cast this one boundary rather than fight the (viewer-internal-only) types.
+          editorLayer = new pdfjs.AnnotationEditorLayer({
+            uiManager,
+            pageIndex: n - 1,
+            div: editorDiv,
+            structTreeLayer: null,
+            accessibilityManager: undefined,
+            annotationLayer: annotationLayer ?? undefined,
+            drawLayer,
+            textLayer: textDiv,
+            viewport: layerViewport,
+            l10n: uiManager.l10n,
+          } as unknown as ConstructorParameters<typeof pdfjs.AnnotationEditorLayer>[0]);
+          await editorLayer.render({ viewport: layerViewport });
+        }
       } catch (e) {
         if (!disposed) {
           if (benchmarkEnabled) markPdfBenchError(documentPathRef.current, e);
@@ -419,8 +497,22 @@ export function PdfViewer({
       setRenderErrors,
       queryRef.current,
       optionsRef.current,
+      pdfEditor.uiManagerRef,
     ],
   );
+
+  // The UIManager finishes constructing one tick after pdfDoc loads (see usePdfEditor.ts), which
+  // can land after the first visible pages already rendered without an editor layer. Re-render
+  // whatever is currently on-screen once it's ready so those pages pick one up — pure pages
+  // (already covered) are unaffected; this is a one-time catch-up per document load.
+  useEffect(() => {
+    if (!pdfEditor.ready) return;
+    for (const n of visibleRef.current) {
+      renderedRef.current.get(n)?.();
+      void renderPage(n);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pdfEditor.ready]);
 
   // Native transport measurements must not depend on WKWebView's occlusion-throttled observer.
   // Render page 1 explicitly; renderedRef keeps this idempotent with normal visible-page delivery.
@@ -614,6 +706,11 @@ export function PdfViewer({
         findMode={findMode}
         onRequestFind={onRequestFind}
         onRequestReplace={onRequestReplace}
+        editorMode={pdfEditor.mode}
+        editorReady={pdfEditor.ready}
+        editorDirty={pdfEditor.dirty}
+        onSetEditorMode={pdfEditor.setMode}
+        onAddImageStamp={pdfEditor.addImageStamp}
       />
 
       <PdfViewerBody

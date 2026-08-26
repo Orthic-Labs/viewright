@@ -13,22 +13,30 @@ const { getDocument } = vi.hoisted(() => ({ getDocument: vi.fn() }));
 
 type ObserverCallback = (entries: Array<{ target: Element; isIntersecting: boolean }>) => void;
 
-vi.mock("pdfjs-dist", () => ({
-  GlobalWorkerOptions: {},
-  version: "test",
-  getDocument,
-  PDFDataRangeTransport: class {
-    onDataRange = vi.fn();
-    constructor(
-      public length: number,
-      public initialData: Uint8Array | null,
-    ) {}
-  },
-  TextLayer: vi.fn(() => ({
-    render: vi.fn(async () => {}),
-    cancel: vi.fn(),
-  })),
-}));
+// Stage 1 editing (usePdfEditor.ts) side-effect-imports "pdfjs-dist/web/pdf_viewer.mjs" for
+// EventBus/GenericL10n, and that module's own top-level code destructures ~40 names off
+// `globalThis.pdfjsLib` (see pdfjsLibGlobal.ts) — so this mock must keep the real module's full
+// export surface (via importOriginal) rather than hand-listing only what PdfViewer.tsx itself uses.
+vi.mock("pdfjs-dist", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("pdfjs-dist")>();
+  return {
+    ...actual,
+    GlobalWorkerOptions: {},
+    version: "test",
+    getDocument,
+    PDFDataRangeTransport: class {
+      onDataRange = vi.fn();
+      constructor(
+        public length: number,
+        public initialData: Uint8Array | null,
+      ) {}
+    },
+    TextLayer: vi.fn(() => ({
+      render: vi.fn(async () => {}),
+      cancel: vi.fn(),
+    })),
+  };
+});
 
 function makePdfDoc() {
   return {

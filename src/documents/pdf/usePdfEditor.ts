@@ -1,0 +1,195 @@
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
+import * as pdfjs from "pdfjs-dist";
+import type { PDFDocumentProxy } from "pdfjs-dist";
+// Must precede the "pdfjs-dist/web/pdf_viewer.mjs" import below — see its comment.
+import "./pdfjsLibGlobal";
+// pdf.js does not expose AnnotationEditorUIManager's dependencies (EventBus, GenericL10n) from the
+// main `pdfjs-dist` entry — only from its bundled "web" viewer components. This is exactly the
+// coupling ENGINEERING-FINDINGS-2026-08.md §4 flagged: "Mozilla declined a generic third-party
+// embedding API." We take only the two viewer-component classes the UIManager constructor requires
+// and build everything else (container/viewer elements, per-page layers) ourselves.
+import { EventBus, GenericL10n } from "pdfjs-dist/web/pdf_viewer.mjs";
+import { modeToAnnotationEditorType, type PdfEditorMode } from "./pdfEditor";
+
+// pdfjs-dist's own type defs mark AnnotationEditorUIManager's constructor args as `any` (it's
+// treated as viewer-internal, not a public API) — so we keep this hook's construction call and the
+// per-page wiring in PdfViewer.tsx typed loosely at that one boundary.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyUIManager = any;
+
+export interface PdfEditorState {
+  /** Current tool. "none" = pure viewer, no AnnotationEditorLayer is interactive. */
+  mode: PdfEditorMode;
+  setMode: (mode: PdfEditorMode) => void;
+  /** True once any annotation-editor edit exists in the document's annotation storage. */
+  dirty: boolean;
+  /** Serialize current edits (editor annotations + form values) to PDF bytes via pdf.js
+   *  `saveDocument()`. Returns null if no document is loaded or serialization fails. */
+  saveBytes: () => Promise<Uint8Array | null>;
+  /** Add an image stamp editor on the current page from a picked file (drag-drop or file picker).
+   *  No-op if no editor layer is currently registered for the visible page (e.g. before first
+   *  render). Returns false when the add could not be performed. */
+  addImageStamp: (file: File) => Promise<boolean>;
+  /** True once the UI manager is constructed and at least one page's editor layer is ready — the
+   *  toolbar keeps editor controls disabled until this flips, matching the pure-viewer default. */
+  ready: boolean;
+  uiManagerRef: MutableRefObject<AnyUIManager | null>;
+  /** Forward the viewer's own scale/rotation/page state into the UI manager so newly-placed
+   *  editors and existing ones stay correctly positioned as the user zooms/rotates/scrolls. Cheap
+   *  no-op when no document/editor is loaded. */
+  syncViewState: (state: { scale: number; rotation: number; page: number }) => void;
+}
+
+/**
+ * Stage 1 PDF editing: owns the pdf.js `AnnotationEditorUIManager` + its `EventBus` for one open
+ * document, and exposes a small React-facing surface (mode, dirty, save, add-image) to PdfViewer.
+ * Per-page `AnnotationEditorLayer`s are built in PdfViewer's renderPage (they need the same
+ * per-page viewport/canvas/text-layer context renderPage already computes) and register themselves
+ * with `uiManagerRef.current` via their own constructor (`uiManager.addLayer(this)`).
+ *
+ * View-first invariant: `mode` defaults to "none" on every new document, so opening a PDF is
+ * unchanged — editing is an explicit opt-in via the toolbar.
+ */
+export function usePdfEditor({
+  pdfDoc,
+  containerRef,
+}: {
+  pdfDoc: PDFDocumentProxy | null;
+  /** The scrollable pages container — doubles as both the UI manager's focus-containment root and
+   *  its "viewer" element (only used for `--scale-factor` bookkeeping and `dir`, not for indexing
+   *  page children, so our virtualized/unloaded slots don't confuse it). */
+  containerRef: MutableRefObject<HTMLElement | null>;
+}): PdfEditorState {
+  const [mode, setModeState] = useState<PdfEditorMode>("none");
+  const [dirty, setDirty] = useState(false);
+  const [ready, setReady] = useState(false);
+  const uiManagerRef = useRef<AnyUIManager | null>(null);
+  const eventBusRef = useRef<InstanceType<typeof EventBus> | null>(null);
+  const pdfDocRef = useRef<PDFDocumentProxy | null>(null);
+  pdfDocRef.current = pdfDoc;
+
+  // Build/tear down one UIManager per loaded document. Constructed eagerly (mode stays "none")
+  // so per-page AnnotationEditorLayers have somewhere to register as they render — mirrors how
+  // pdf.js's own viewer constructs it alongside the document, not lazily on first tool pick.
+  useEffect(() => {
+    setModeState("none");
+    setDirty(false);
+    setReady(false);
+    uiManagerRef.current = null;
+    eventBusRef.current = null;
+    if (!pdfDoc) return;
+    const container = containerRef.current;
+    if (!container) return;
+
+    // pdf.js's AnnotationEditorUIManager is a viewer-internal class with no stability contract on
+    // its constructor signature (see docs/ENGINEERING-FINDINGS-2026-08.md §4 — Mozilla declined a
+    // generic embedding API). Guard construction so a pdfjs-dist upgrade that shifts this shape
+    // degrades to "editing controls stay disabled" rather than breaking the pure viewer.
+    let eventBus: InstanceType<typeof EventBus> | null = null;
+    let uiManager: AnyUIManager | null = null;
+    try {
+      eventBus = new EventBus();
+      const l10n = new GenericL10n(navigator.language || "en-US");
+      uiManager = new (
+        pdfjs as unknown as { AnnotationEditorUIManager: new (...a: unknown[]) => AnyUIManager }
+      ).AnnotationEditorUIManager(
+        container, // container: focus/keyboard scoping root
+        container, // viewer: only read for --scale-factor / dir bookkeeping here
+        null, // viewerAlert
+        null, // altTextManager
+        null, // commentManager
+        null, // signatureManager
+        eventBus,
+        pdfDoc,
+        null, // pageColors — no forced high-contrast palette
+        undefined, // highlightColors — pdf.js defaults
+        false, // enableHighlightFloatingButton
+        false, // enableUpdatedAddImage
+        false, // enableNewAltTextWhenAddingImage
+        null, // mlManager — no ML alt-text guesses
+        null, // editorUndoBar — toolbar has no undo-bar UI in Stage 1
+        false, // supportsPinchToZoom
+      );
+      uiManager.l10n = l10n;
+    } catch {
+      eventBus = null;
+      uiManager = null;
+    }
+    if (!eventBus || !uiManager) return;
+    eventBusRef.current = eventBus;
+    uiManagerRef.current = uiManager;
+    setReady(true);
+
+    // pdfjs-dist's generated types declare these callback slots as literal `null` (they're meant
+    // to be assigned a function at runtime, same as pdf.js's own viewer does) — cast the boundary.
+    // `annotationStorage` is a lazily-created getter on every real PDFDocumentProxy, but stays
+    // undefined on the minimal PDFDocumentProxy stand-ins other PdfViewer tests construct (they
+    // predate Stage 1 and only implement what the pure viewer touches) — guard rather than crash
+    // the whole component (and, with it, unrelated pure-viewer behavior) from an editor-only hook.
+    const storage = pdfDoc.annotationStorage as unknown as
+      | { onSetModified: (() => void) | null; onResetModified: (() => void) | null }
+      | undefined;
+    const onModified = () => setDirty(true);
+    const onReset = () => setDirty(false);
+    if (storage) {
+      storage.onSetModified = onModified;
+      storage.onResetModified = onReset;
+    }
+
+    return () => {
+      if (storage) {
+        storage.onSetModified = null;
+        storage.onResetModified = null;
+      }
+      uiManager.destroy();
+      uiManagerRef.current = null;
+      eventBusRef.current = null;
+      setReady(false);
+    };
+    // Only rebuild when the document identity changes — containerRef is a stable ref object.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pdfDoc]);
+
+  const setMode = useCallback((next: PdfEditorMode) => {
+    const uiManager = uiManagerRef.current;
+    setModeState(next);
+    if (!uiManager) return;
+    void uiManager.updateMode(modeToAnnotationEditorType(next));
+  }, []);
+
+  const saveBytes = useCallback(async (): Promise<Uint8Array | null> => {
+    const doc = pdfDocRef.current;
+    if (!doc) return null;
+    try {
+      return await doc.saveDocument();
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const addImageStamp = useCallback(async (file: File): Promise<boolean> => {
+    const uiManager = uiManagerRef.current;
+    if (!uiManager) return false;
+    const layer = uiManager.currentLayer ?? null;
+    if (!layer) return false;
+    await uiManager.updateMode(modeToAnnotationEditorType("stamp"));
+    await layer.pasteEditor({ mode: modeToAnnotationEditorType("stamp") }, { bitmapFile: file });
+    setModeState("stamp");
+    return true;
+  }, []);
+
+  const syncViewState = useCallback(
+    ({ scale, rotation, page }: { scale: number; rotation: number; page: number }) => {
+      const eventBus = eventBusRef.current;
+      if (!eventBus) return;
+      // pdf.js scales editor geometry off PDF_TO_CSS_UNITS-normalized viewport scale; our `scale`
+      // is already CSS-pixels-per-PDF-unit at 96dpi, matching PdfViewer's own viewport calls.
+      eventBus.dispatch("scalechanging", { source: eventBus, scale });
+      eventBus.dispatch("rotationchanging", { source: eventBus, pagesRotation: rotation });
+      eventBus.dispatch("pagechanging", { source: eventBus, pageNumber: page });
+    },
+    [],
+  );
+
+  return { mode, setMode, dirty, saveBytes, addImageStamp, ready, uiManagerRef, syncViewState };
+}
