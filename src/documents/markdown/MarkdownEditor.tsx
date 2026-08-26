@@ -77,6 +77,7 @@ import {
   type MarkdownLogicalBookmark,
 } from "./assets/markdownImage";
 import { MarkdownImageDialog } from "./commands/MarkdownImageDialog";
+import { MarkdownInsertMenu } from "./insert/MarkdownInsertMenu";
 import { registerMarkdownDropTarget, type NativeDropPayload } from "../../app/dropCoordination";
 import { useOptionalBlockDrafts } from "../../app/BlockDraftContext";
 import {
@@ -253,6 +254,17 @@ export function MarkdownEditor({
   const [imageDialogOpen, setImageDialogOpen] = useState(false);
   const imageSelectionRef = useRef<{ from: number; to: number } | undefined>(undefined);
   const seenImageDialogRequestRef = useRef(requestImageDialog ?? 0);
+  // "/"-while-typing inserter: opens the same MarkdownInsertMenu used by the toolbar's Insert
+  // surface, positioned at the caret. `pmPos` is the ProseMirror position the trigger "/" was
+  // typed at (never actually inserted); `insertAt` is that position's logical-source offset.
+  const [slashMenu, setSlashMenu] = useState<{
+    left: number;
+    top: number;
+    pmPos: number;
+    insertAt: number;
+  } | null>(null);
+  const slashMenuHostRef = useRef<HTMLDivElement>(null);
+  const slashMenuOpenRef = useRef(false);
 
   useEffect(() => {
     onChangeRef.current = onChange;
@@ -746,6 +758,51 @@ export function MarkdownEditor({
     openImageDialog();
   }, [openImageDialog, requestImageDialog]);
 
+  const closeSlashMenu = useCallback((refocus: boolean) => {
+    slashMenuOpenRef.current = false;
+    setSlashMenu(null);
+    if (refocus) viewRef.current?.focus();
+  }, []);
+
+  const openSlashMenu = useCallback(
+    (view: EditorView, pmPos: number) => {
+      if (!core) return false;
+      const coords = view.coordsAtPos(pmPos);
+      const logical = pmSelectionToLogicalRange(
+        view.state.doc,
+        TextSelection.create(view.state.doc, pmPos),
+        core.snapshot(),
+      );
+      slashMenuOpenRef.current = true;
+      setSlashMenu({
+        left: coords.left,
+        top: coords.bottom,
+        pmPos,
+        insertAt: logical.head,
+      });
+      return true;
+    },
+    [core],
+  );
+
+  useEffect(() => {
+    if (!slashMenu) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeSlashMenu(true);
+    };
+    const onMouseDown = (event: MouseEvent) => {
+      const host = slashMenuHostRef.current;
+      if (host && event.target instanceof Node && host.contains(event.target)) return;
+      closeSlashMenu(false);
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    document.addEventListener("mousedown", onMouseDown, true);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+      document.removeEventListener("mousedown", onMouseDown, true);
+    };
+  }, [slashMenu, closeSlashMenu]);
+
   const createState = useCallback(
     (source: string) =>
       EditorState.create({
@@ -813,6 +870,21 @@ export function MarkdownEditor({
         "aria-label": "Markdown Hybrid editor",
         "aria-multiline": "true",
         class: "vr-pm-markdown-doc vr-markdown-document-geometry",
+      },
+      handleTextInput: (nextView, from, to, text) => {
+        if (
+          text === "/" &&
+          from === to &&
+          core &&
+          !nextView.composing
+        ) {
+          const $from = nextView.state.doc.resolve(from);
+          const parent = $from.parent;
+          if (parent.type.name === "paragraph" && parent.textContent === "" && $from.parentOffset === 0) {
+            return openSlashMenu(nextView, from);
+          }
+        }
+        return false;
       },
       handleDOMEvents: {
         mousedown: (nextView, event) => selectBlockFromLeftEdge(nextView.dom, event as MouseEvent),
@@ -913,6 +985,9 @@ export function MarkdownEditor({
       },
       dispatchTransaction(transaction) {
         if (view.isDestroyed) return;
+        if (slashMenuOpenRef.current && (transaction.docChanged || transaction.selectionSet)) {
+          closeSlashMenu(false);
+        }
         const before = view.state.doc;
         const nextState = view.state.apply(transaction);
         view.updateState(nextState);
@@ -1050,6 +1125,8 @@ export function MarkdownEditor({
     handleImageDrop,
     handleImagePaste,
     insertImagesFromFiles,
+    openSlashMenu,
+    closeSlashMenu,
   ]);
 
   useEffect(() => {
@@ -1095,6 +1172,26 @@ export function MarkdownEditor({
   return (
     <div className="relative h-full min-h-0 min-w-0 bg-ink">
       <div ref={hostRef} className="min-h-full px-8 py-6" onMouseDown={focusFromShell} />
+      {slashMenu && core && (
+        <div
+          ref={slashMenuHostRef}
+          role="presentation"
+          style={{ position: "fixed", left: slashMenu.left, top: slashMenu.top }}
+          className="vr-chrome z-30 w-72 max-h-[70vh] overflow-y-auto rounded-xl border border-line bg-panel/95 shadow-xl backdrop-blur-sm"
+        >
+          <MarkdownInsertMenu
+            core={core}
+            insertAt={slashMenu.insertAt}
+            onAfterInsert={() => closeSlashMenu(true)}
+            onClose={() => closeSlashMenu(true)}
+            onInsertImage={() => {
+              closeSlashMenu(false);
+              openImageDialog();
+            }}
+            getEditorView={() => viewRef.current}
+          />
+        </div>
+      )}
       {imageDialogOpen && core && (
         <MarkdownImageDialog
           core={core}

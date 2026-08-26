@@ -11,6 +11,7 @@ import {
   listDeleteItemPlan,
   listInsertItemPlan,
   locateElement,
+  moveSiblingPlan,
   planInlineTextReplace,
   planStructuralOp,
   rawReplacePlan,
@@ -180,6 +181,55 @@ describe("wrap / unwrap / delete", () => {
     const source = SHELL(`\n  <p>a</p>\n  <p>b</p>\n  <p>c</p>\n`);
     const next = commitPlan(source, deleteNodePlan(source, at(source, "<p>b</p>"), rev(source)));
     expect(next).toBe(SHELL(`\n  <p>a</p>\n  \n  <p>c</p>\n`));
+  });
+});
+
+describe("moveSibling", () => {
+  it("moves a block up before its previous sibling", () => {
+    const source = SHELL(`<p>a</p><p>b</p><p>c</p>`);
+    const next = commitPlan(
+      source,
+      moveSiblingPlan(source, at(source, "<p>b</p>"), "up", rev(source)),
+    );
+    expect(next).toBe(SHELL(`<p>b</p><p>a</p><p>c</p>`));
+  });
+
+  it("moves a block down after its next sibling", () => {
+    const source = SHELL(`<p>a</p><p>b</p><p>c</p>`);
+    const next = commitPlan(
+      source,
+      moveSiblingPlan(source, at(source, "<p>b</p>"), "down", rev(source)),
+    );
+    expect(next).toBe(SHELL(`<p>a</p><p>c</p><p>b</p>`));
+  });
+
+  it("moves the first block up over whitespace, past the second", () => {
+    const source = SHELL(`\n  <p>a</p>\n  <p>b</p>\n  <p>c</p>\n`);
+    const next = commitPlan(
+      source,
+      moveSiblingPlan(source, at(source, "<p>b</p>"), "up", rev(source)),
+    );
+    expect(next).toBe(SHELL(`\n  <p>b</p>\n  <p>a</p>\n  <p>c</p>\n`));
+  });
+
+  it("rejects moving up with no preceding sibling", () => {
+    const source = SHELL(`<p>a</p><p>b</p>`);
+    expect(() =>
+      moveSiblingPlan(source, at(source, "<p>a</p>"), "up", rev(source)),
+    ).toThrow(HtmlOperationError);
+  });
+
+  it("rejects moving down with no following sibling", () => {
+    const source = SHELL(`<p>a</p><p>b</p>`);
+    expect(() =>
+      moveSiblingPlan(source, at(source, "<p>b</p>"), "down", rev(source)),
+    ).toThrow(HtmlOperationError);
+  });
+
+  it("rejects a stale revision", () => {
+    const source = SHELL(`<p>a</p><p>b</p>`);
+    const plan = moveSiblingPlan(source, at(source, "<p>a</p>"), "down", rev(source));
+    expect(() => commitHtmlMutation(source + " ", plan)).toThrow();
   });
 });
 

@@ -1223,6 +1223,12 @@ export function HtmlSafeBlockEditor({
           if (prompt) setPrompt(null);
           else if (propertiesOpen) setPropertiesOpen(false);
           else void discard();
+        } else if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+          // Sanctioned "minus drag-and-drop" reorder shortcut; the editor owns Alt+arrow
+          // while a block session is open. Delegates to the same onRichOp path the
+          // toolbar's Move up/down buttons use — no separate mutation authority.
+          event.preventDefault();
+          onRichOp?.({ kind: event.key === "ArrowUp" ? "moveUp" : "moveDown" });
         }
       }}
       onMouseDown={(event) => event.stopPropagation()}

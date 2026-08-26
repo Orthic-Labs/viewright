@@ -13,6 +13,7 @@ afterEach(() => {
   cleanup();
   window.getSelection()?.removeAllRanges();
   delete (document as Document & { caretRangeFromPoint?: unknown }).caretRangeFromPoint;
+  vi.restoreAllMocks();
 });
 
 function textEnd(view: EditorView, text: string) {
@@ -423,5 +424,92 @@ describe("MarkdownEditor behavior", () => {
       "data-vr-raw-block",
       "parse-error",
     );
+  });
+
+  it("opens the insert menu at the caret when '/' is typed at the start of an empty paragraph", async () => {
+    const core = MarkdownDocumentCore.create({
+      documentId: "D:\\ViewRight QA\\slash-menu.md",
+      initialLogicalSource: "# Top\n\nFirst paragraph\n\nSecond paragraph\n\nBottom line\n",
+    });
+    let view: EditorView | null = null;
+    render(
+      <MarkdownEditor
+        text={core.snapshot().logicalSource}
+        core={core}
+        onChange={vi.fn()}
+        onEditorReady={(next) => {
+          view = next;
+        }}
+      />,
+    );
+
+    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    // Empty the second paragraph so it becomes an empty, plain paragraph to trigger from.
+    let secondParagraphRange: { from: number; to: number } | null = null;
+    view!.state.doc.forEach((node, offset) => {
+      if (
+        !secondParagraphRange &&
+        node.type.name === "paragraph" &&
+        node.textContent.trim() === "Second paragraph"
+      ) {
+        secondParagraphRange = { from: offset + 1, to: offset + 1 + node.content.size };
+      }
+    });
+    if (!secondParagraphRange) {
+      throw new Error(
+        `No 'Second paragraph' node found in doc: ${JSON.stringify(view!.state.doc.toJSON())}`,
+      );
+    }
+    view!.dispatch(view!.state.tr.delete(secondParagraphRange!.from, secondParagraphRange!.to));
+
+    let emptyParagraphStart = -1;
+    view!.state.doc.forEach((node, offset) => {
+      if (emptyParagraphStart < 0 && node.type.name === "paragraph" && node.textContent === "") {
+        emptyParagraphStart = offset + 1;
+      }
+    });
+    expect(emptyParagraphStart).toBeGreaterThan(0);
+    Object.defineProperty(view!, "coordsAtPos", {
+      configurable: true,
+      value: () => ({ left: 10, right: 10, top: 20, bottom: 30 }),
+    });
+
+    const handled = view!.someProp("handleTextInput", (fn) =>
+      fn(view!, emptyParagraphStart, emptyParagraphStart, "/"),
+    );
+    expect(handled).toBe(true);
+    expect(core.snapshot().logicalSource).not.toContain("/");
+
+    const menu = await screen.findByTestId("markdown-insert-menu");
+    expect(menu).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("md-insert-heading"));
+    await waitFor(() => expect(core.snapshot().logicalSource).toContain("## "));
+    expect(screen.queryByTestId("markdown-insert-menu")).not.toBeInTheDocument();
+  });
+
+  it("does not trigger the insert menu for '/' typed mid-line", async () => {
+    const core = MarkdownDocumentCore.create({
+      documentId: "D:\\ViewRight QA\\slash-mid-line.md",
+      initialLogicalSource: "Hello world\n",
+    });
+    let view: EditorView | null = null;
+    render(
+      <MarkdownEditor
+        text={core.snapshot().logicalSource}
+        core={core}
+        onChange={vi.fn()}
+        onEditorReady={(next) => {
+          view = next;
+        }}
+      />,
+    );
+
+    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    const pos = textEnd(view!, "Hello world");
+
+    const handled = view!.someProp("handleTextInput", (fn) => fn(view!, pos, pos, "/"));
+    expect(handled).toBeFalsy();
+    expect(screen.queryByTestId("markdown-insert-menu")).not.toBeInTheDocument();
   });
 });

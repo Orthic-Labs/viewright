@@ -45,7 +45,9 @@ export type HtmlOperationName =
   | "imageInsert"
   | "imageReplace"
   | "rawReplace"
-  | "deleteNode";
+  | "deleteNode"
+  | "moveSiblingUp"
+  | "moveSiblingDown";
 
 /**
  * A block-editor structural/attribute operation the toolbar proposes. Link/image
@@ -56,6 +58,8 @@ export type RichBlockOp =
   | { kind: "wrap" }
   | { kind: "unwrap" }
   | { kind: "deleteNode" }
+  | { kind: "moveUp" }
+  | { kind: "moveDown" }
   | { kind: "setLink"; href: string }
   | { kind: "removeLink" }
   | { kind: "imageInsert"; src: string; position: "start" | "end" }
@@ -651,6 +655,79 @@ function parentRangeOf(source: string, range: HtmlSourceRange): HtmlSourceRange 
   const entry = allLocations(source).byRange.get(rangeKey(range));
   const parent = entry?.ancestors[entry.ancestors.length - 1];
   return parent ? { start: parent.range.start, end: parent.range.end } : null;
+}
+
+/** Direct authored element children of `parentRange`, in source order. */
+function siblingElements(source: string, parentRange: HtmlSourceRange): HtmlElementLocation[] {
+  return allLocations(source)
+    .nodes.filter((n) => {
+      const parent = n.ancestors[n.ancestors.length - 1];
+      return (
+        parent !== undefined &&
+        parent.range.start === parentRange.start &&
+        parent.range.end === parentRange.end
+      );
+    })
+    .map((n) => n.location);
+}
+
+/**
+ * Move an authored element one position earlier/later among its element siblings
+ * (Gutenberg-without-drag reorder). Each sibling owns a "unit" — its own source
+ * range PLUS the inter-block whitespace/indentation immediately preceding it (up
+ * to the previous sibling's end, or the parent's opening tag for the first
+ * child). Moving one slot swaps the two adjacent units' text wholesale, so each
+ * block keeps travelling with its own authored indentation instead of leaving it
+ * behind — a hand-formatted three-line body reorders cleanly, not just bare tags
+ * jammed together. Two non-overlapping patches, still a swap not a splice.
+ * Rejects when no sibling exists in that direction — never widens to reach one.
+ * Mirrors `insertSiblingPlan`'s parent-clamped impact.
+ */
+export function moveSiblingPlan(
+  source: string,
+  elementRange: HtmlSourceRange,
+  direction: "up" | "down",
+  expectedRevision: HtmlRevision,
+): HtmlMutationPlan {
+  const el = locateElement(source, elementRange);
+  if (!el)
+    throw new HtmlOperationError("target-unresolved", "Move target does not resolve in source.");
+  const entry = allLocations(source).byRange.get(rangeKey(elementRange));
+  const parentLoc = entry?.ancestors[entry.ancestors.length - 1];
+  if (!parentLoc)
+    throw new HtmlOperationError("target-unresolved", "Move target has no authored parent.");
+  const siblings = siblingElements(source, parentLoc.range);
+  const index = siblings.findIndex(
+    (s) => s.range.start === elementRange.start && s.range.end === elementRange.end,
+  );
+  if (index === -1)
+    throw new HtmlOperationError("target-unresolved", "Move target is not an authored child.");
+  const neighbourIndex = direction === "up" ? index - 1 : index + 1;
+  if (neighbourIndex < 0 || neighbourIndex >= siblings.length)
+    throw new HtmlOperationError(
+      "incompatible",
+      `No sibling element ${direction === "up" ? "before" : "after"} this one.`,
+    );
+  const lower = Math.min(index, neighbourIndex);
+  const upper = Math.max(index, neighbourIndex);
+  const gapStart = (i: number): number =>
+    i > 0 ? siblings[i - 1].range.end : parentLoc.startTag.end;
+  const unitLower: HtmlSourceRange = { start: gapStart(lower), end: siblings[lower].range.end };
+  const unitUpper: HtmlSourceRange = { start: gapStart(upper), end: siblings[upper].range.end };
+  const textLower = source.slice(unitLower.start, unitLower.end);
+  const textUpper = source.slice(unitUpper.start, unitUpper.end);
+  const editable = buildHtmlEditableBody(source);
+  const impact = {
+    start: Math.max(parentLoc.range.start, editable.start),
+    end: Math.min(parentLoc.range.end, editable.end),
+  };
+  return {
+    operation: direction === "up" ? "moveSiblingUp" : "moveSiblingDown",
+    expectedRevision,
+    mutationBoundary: { ...impact },
+    impactBoundary: { ...impact },
+    patches: [patch(unitLower, textLower, textUpper), patch(unitUpper, textUpper, textLower)],
+  };
 }
 
 /** Insert a new sibling element before/after the anchor (zero-width insertion). */

@@ -318,6 +318,26 @@ export function HtmlRichEditToolbar({
       </Group>
 
       <Sep />
+      <Group>
+        <TBtn
+          label="↑"
+          ariaLabel="Move block up"
+          title="Move this block before its previous sibling"
+          width={28}
+          disabled={!richEnabled({ kind: "moveUp" })}
+          onRun={() => runRich({ kind: "moveUp" })}
+        />
+        <TBtn
+          label="↓"
+          ariaLabel="Move block down"
+          title="Move this block after its next sibling"
+          width={28}
+          disabled={!richEnabled({ kind: "moveDown" })}
+          onRun={() => runRich({ kind: "moveDown" })}
+        />
+      </Group>
+
+      <Sep />
       {tableCell && (
         <>
           <Dropdown label="Row" title="Row" minWidth={58} panelWidth={164}>

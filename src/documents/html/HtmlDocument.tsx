@@ -83,6 +83,7 @@ import {
 import {
   HtmlOperationError,
   deleteNodePlan,
+  moveSiblingPlan,
   imageInsertPlan,
   imageReplacePlan,
   planInlineTextReplace,
@@ -950,6 +951,12 @@ export function HtmlDocument({
           case "deleteNode":
             plan = deleteNodePlan(current, reResolved.range, revision);
             break;
+          case "moveUp":
+            plan = moveSiblingPlan(current, reResolved.range, "up", revision);
+            break;
+          case "moveDown":
+            plan = moveSiblingPlan(current, reResolved.range, "down", revision);
+            break;
           case "setAttribute":
             // An image click opens its containing safe block for transient editing, but Properties
             // belongs to authored `<img>` itself. Resolve its reported source identity against
@@ -1791,6 +1798,12 @@ export function HtmlDocument({
             return true;
           case "deleteNode":
             deleteNodePlan(current, match.range, revision);
+            return true;
+          case "moveUp":
+            moveSiblingPlan(current, match.range, "up", revision);
+            return true;
+          case "moveDown":
+            moveSiblingPlan(current, match.range, "down", revision);
             return true;
           case "removeLink": {
             const anchor = resolveInlineAnchor(current, match.range, { href: safeTarget.href });
