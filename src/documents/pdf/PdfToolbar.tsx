@@ -35,6 +35,8 @@ export function PdfToolbar({
   editorDirty,
   onSetEditorMode,
   onAddImageStamp,
+  textEditActive,
+  onToggleTextEdit,
 }: {
   panel: null | "outline" | "thumbs";
   hasOutline: boolean;
@@ -62,6 +64,10 @@ export function PdfToolbar({
   editorDirty?: boolean;
   onSetEditorMode?: (mode: PdfEditorMode) => void;
   onAddImageStamp?: (file: File) => void | Promise<boolean>;
+  /** Existing-text edit mode — separate from the annotation-editor tools above (it edits source
+   *  text runs via the backend, not overlaid annotations). Off by default (view-first). */
+  textEditActive?: boolean;
+  onToggleTextEdit?: () => void;
 }) {
   const stampInputRef = useRef<HTMLInputElement>(null);
   return (
@@ -178,6 +184,20 @@ export function PdfToolbar({
           >
             <ArrowClockwise size={14} weight="regular" aria-hidden />
           </button>
+          {onToggleTextEdit && (
+            <>
+              <span className="mx-1 text-muted-2">|</span>
+              <button
+                type="button"
+                onClick={onToggleTextEdit}
+                aria-pressed={!!textEditActive}
+                title="Edit existing PDF text"
+                className={`vr-press vr-focus rounded-md px-2 py-0.5 ${textEditActive ? "text-copper-hi" : "hover:text-paper"}`}
+              >
+                edit text
+              </button>
+            </>
+          )}
           {onSetEditorMode && (
             <>
               <span className="mx-1 text-muted-2">|</span>

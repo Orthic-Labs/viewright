@@ -10,6 +10,7 @@ vi.mock("@tauri-apps/api/core", () => core);
 
 import {
   deleteSecureUpdateLicense,
+  editPdfText,
   getLicenseLifecycleSnapshot,
   getSecureUpdateLicense,
   getOrCreateSecureDeviceId,
@@ -81,6 +82,48 @@ describe("readDocument binary stream URLs", () => {
     core.invoke.mockRejectedValueOnce(new Error("unsupported"));
 
     await expect(printCurrentWebview()).resolves.toBe(false);
+  });
+
+  it("applies PDF text edits and maps the snake_case result to camelCase", async () => {
+    core.invoke.mockResolvedValueOnce({
+      edits_applied: 1,
+      edits_skipped: [
+        {
+          target: "Café",
+          replacement: "Cafe™",
+          font_name: "Subset+Helvetica",
+          missing_chars: ["™"],
+        },
+      ],
+      edits_not_found: ["Nonexistent"],
+    });
+
+    const result = await editPdfText("D:\\docs\\sample.pdf", [
+      { target: "Hello", replacement: "Hi" },
+      { target: "Café", replacement: "Cafe™" },
+      { target: "Nonexistent", replacement: "x" },
+    ]);
+
+    expect(core.invoke).toHaveBeenCalledWith("edit_pdf_text", {
+      path: "D:\\docs\\sample.pdf",
+      edits: [
+        { target: "Hello", replacement: "Hi" },
+        { target: "Café", replacement: "Cafe™" },
+        { target: "Nonexistent", replacement: "x" },
+      ],
+    });
+    expect(result).toEqual({
+      editsApplied: 1,
+      editsSkipped: [
+        {
+          target: "Café",
+          replacement: "Cafe™",
+          fontName: "Subset+Helvetica",
+          missingChars: ["™"],
+        },
+      ],
+      editsNotFound: ["Nonexistent"],
+    });
   });
 
   it("routes the ViewRight license contract through the shared Tauri adapter", async () => {

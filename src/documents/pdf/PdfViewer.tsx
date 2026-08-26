@@ -12,6 +12,9 @@ import { createPdfLinkService, type PdfLinkActions, type PdfLinkService } from "
 import { usePdfSearch } from "./usePdfSearch";
 import { usePdfViewControls } from "./usePdfViewControls";
 import { usePdfEditor } from "./usePdfEditor";
+import { usePdfTextEdit } from "./usePdfTextEdit";
+import { AMBIGUOUS_MATCH_NOTE, isEditableSpanText } from "./pdfTextEdit";
+import { PdfTextEditBar } from "./PdfTextEditBar";
 // Worker-src setup lives in pdfPrinting.ts (module side effect), the one shared resolution point
 // for both the viewer and the print path — see its comment for why the worker URL must never be
 // resolved twice through different chunks.
@@ -183,6 +186,42 @@ export function PdfViewer({
   // UIManager lifecycle and docs/ENGINEERING-FINDINGS-2026-08.md §4 for why this needs its own
   // hook rather than a flag flip.
   const pdfEditor = usePdfEditor({ pdfDoc, containerRef: scrollRef });
+
+  // Existing-PDF-text editing: click a text-layer span in "Edit text" mode, edit its string
+  // inline, apply via the `edit_pdf_text` backend command. Independent of the annotation-editor
+  // stack above (it edits source text runs, not overlaid annotations) — see usePdfTextEdit.ts.
+  const pdfTextEdit = usePdfTextEdit({ documentPath });
+
+  const setTextEditActive = useCallback(
+    (next: boolean) => {
+      pdfTextEdit.setActive(next);
+      // Mutually exclusive with the annotation-editor tools so a click unambiguously means
+      // "select text to edit" rather than also placing a FreeText/Ink/Highlight/Stamp editor.
+      if (next && pdfEditor.mode !== "none") pdfEditor.setMode("none");
+    },
+    [pdfTextEdit.setActive, pdfEditor.mode, pdfEditor.setMode],
+  );
+
+  // Delegated click handler over the whole scroll container (capture phase, so it runs before
+  // pdf.js's own annotation/editor-layer handlers) — only active while in "Edit text" mode, so the
+  // pure viewer and Stage 1 annotation editing are completely unaffected by default.
+  useEffect(() => {
+    const root = scrollRef.current;
+    if (!root || !pdfTextEdit.active) return;
+    const onClick = (e: MouseEvent) => {
+      const span = (e.target as HTMLElement | null)?.closest?.(".textLayer span");
+      if (!span) return;
+      const text = span.textContent ?? "";
+      if (!isEditableSpanText(text)) return;
+      const slot = span.closest<HTMLElement>("[data-page]");
+      const page = slot ? Number(slot.dataset.page) : current;
+      e.preventDefault();
+      e.stopPropagation();
+      pdfTextEdit.selectSpan({ page, original: text });
+    };
+    root.addEventListener("click", onClick, true);
+    return () => root.removeEventListener("click", onClick, true);
+  }, [pdfTextEdit.active, pdfTextEdit.selectSpan, current]);
 
   useEffect(() => {
     onDirtyChange?.(pdfEditor.dirty);
@@ -711,7 +750,42 @@ export function PdfViewer({
         editorDirty={pdfEditor.dirty}
         onSetEditorMode={pdfEditor.setMode}
         onAddImageStamp={pdfEditor.addImageStamp}
+        textEditActive={pdfTextEdit.active}
+        onToggleTextEdit={() => setTextEditActive(!pdfTextEdit.active)}
       />
+
+      {pdfTextEdit.active && (
+        <div className="no-print flex shrink-0 items-center gap-2 border-b border-line bg-panel-2 px-4 py-1.5 text-xs text-muted">
+          {pdfTextEdit.selection ? (
+            <PdfTextEditBar
+              key={`${pdfTextEdit.selection.page}:${pdfTextEdit.selection.original}`}
+              original={pdfTextEdit.selection.original}
+              submitting={pdfTextEdit.submitting}
+              onCancel={pdfTextEdit.clearSelection}
+              onSubmit={pdfTextEdit.applyEdit}
+            />
+          ) : (
+            <span>Click text in the page to edit it. {AMBIGUOUS_MATCH_NOTE}</span>
+          )}
+          {pdfTextEdit.status && (
+            <span
+              className={
+                pdfTextEdit.status.kind === "applied" ? "text-copper-hi" : "text-danger"
+              }
+              role="status"
+            >
+              {pdfTextEdit.status.message}
+              <button
+                type="button"
+                className="vr-press vr-focus ml-2 underline"
+                onClick={pdfTextEdit.clearStatus}
+              >
+                dismiss
+              </button>
+            </span>
+          )}
+        </div>
+      )}
 
       <PdfViewerBody
         panel={panel}

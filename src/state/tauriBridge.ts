@@ -330,6 +330,62 @@ export async function editImageExternal(path: string): Promise<void> {
   await invoke("edit_image_external", { path });
 }
 
+/** One requested existing-text substitution: replace the first still-unsatisfied match of
+ *  `target` in the PDF's content streams with `replacement`. Mirrors Rust `PdfTextEdit` exactly
+ *  (src-tauri/src/commands/pdf_text_edit.rs) — field names are the serde defaults (camelCase stays
+ *  camelCase; Tauri's invoke layer maps this object's keys to the command's snake_case params). */
+export interface PdfTextEdit {
+  target: string;
+  replacement: string;
+}
+
+/** A requested edit that matched but was skipped because the active font's embedded glyph subset
+ *  plausibly lacks a character the replacement needs. Mirrors Rust `PdfGlyphCoverageIssue`. */
+export interface PdfGlyphCoverageIssue {
+  target: string;
+  replacement: string;
+  fontName: string;
+  missingChars: string[];
+}
+
+/** Mirrors Rust `PdfTextEditResult`. */
+export interface PdfTextEditResult {
+  editsApplied: number;
+  editsSkipped: PdfGlyphCoverageIssue[];
+  editsNotFound: string[];
+}
+
+/** Raw (snake_case) shape the `edit_pdf_text` command actually serializes — `#[derive(Serialize)]`
+ *  on the Rust structs with no rename attribute, so field names cross the IPC boundary verbatim in
+ *  the struct's declared case (snake_case in Rust). Converted to the camelCase `PdfTextEditResult`
+ *  above at this bridge boundary, matching how `RawDocument` is handled elsewhere in this file. */
+interface RawPdfTextEditResult {
+  edits_applied: number;
+  edits_skipped: Array<{
+    target: string;
+    replacement: string;
+    font_name: string;
+    missing_chars: string[];
+  }>;
+  edits_not_found: string[];
+}
+
+/** Apply existing-PDF-text substitutions and write the file back in place (broker-authorized,
+ *  atomic write on the Rust side). Backend command: `edit_pdf_text`. */
+export async function editPdfText(path: string, edits: PdfTextEdit[]): Promise<PdfTextEditResult> {
+  const raw = await invoke<RawPdfTextEditResult>("edit_pdf_text", { path, edits });
+  return {
+    editsApplied: raw.edits_applied,
+    editsSkipped: raw.edits_skipped.map((s) => ({
+      target: s.target,
+      replacement: s.replacement,
+      fontName: s.font_name,
+      missingChars: s.missing_chars,
+    })),
+    editsNotFound: raw.edits_not_found,
+  };
+}
+
 /** Open native WebView devtools. Callers must enforce HTML-only product scope because native API
  *  inspects whole app WebView. No-op outside Tauri / on any rejection. */
 export async function openDevtools(): Promise<void> {
