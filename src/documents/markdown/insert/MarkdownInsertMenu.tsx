@@ -1,8 +1,7 @@
 /**
  * Markdown insertion menu.
  *
- * Accessible from the source toolbar and from `/` typed at the
- * start of an otherwise empty direct paragraph. Selecting a
+ * Accessible from the source toolbar's Insert surface. Selecting a
  * template inserts the snippet at the cursor and routes the edit
  * through `core.applyCommand`.
  */
@@ -14,9 +13,14 @@ import { FlowArrow } from "@phosphor-icons/react/dist/icons/FlowArrow";
 import { Function as FunctionIcon } from "@phosphor-icons/react/dist/icons/Function";
 import { Image } from "@phosphor-icons/react/dist/icons/Image";
 import { ListChecks } from "@phosphor-icons/react/dist/icons/ListChecks";
+import { ListBullets } from "@phosphor-icons/react/dist/icons/ListBullets";
+import { ListNumbers } from "@phosphor-icons/react/dist/icons/ListNumbers";
+import { Minus } from "@phosphor-icons/react/dist/icons/Minus";
 import { NotePencil } from "@phosphor-icons/react/dist/icons/NotePencil";
+import { Quotes } from "@phosphor-icons/react/dist/icons/Quotes";
 import { Sigma } from "@phosphor-icons/react/dist/icons/Sigma";
 import { Table } from "@phosphor-icons/react/dist/icons/Table";
+import { TextHOne } from "@phosphor-icons/react/dist/icons/TextHOne";
 import type { Icon } from "@phosphor-icons/react";
 import { MARKDOWN_INSERT_TEMPLATES, type MarkdownInsertTemplate } from "./markdownInsertTemplates";
 import type { MarkdownDocumentCore } from "../core/MarkdownDocumentCore";
@@ -24,12 +28,18 @@ import type { MarkdownTextEdit } from "../core/types";
 import { insertMarkdownTable } from "../tables/markdownTableCommands";
 
 const INSERT_GROUPS = [
+  { label: "Text", kinds: ["heading", "bulleted-list", "numbered-list", "quote", "divider"] },
   { label: "Content", kinds: ["table", "task-list", "image"] },
   { label: "Code & diagrams", kinds: ["code", "mermaid"] },
   { label: "Math & notes", kinds: ["math-block", "math-inline", "footnote"] },
 ] as const;
 
 const INSERT_META: Record<MarkdownInsertTemplate["kind"], { icon: Icon; description: string }> = {
+  heading: { icon: TextHOne, description: "Section heading" },
+  "bulleted-list": { icon: ListBullets, description: "Unordered list of items" },
+  "numbered-list": { icon: ListNumbers, description: "Ordered list of items" },
+  quote: { icon: Quotes, description: "Block quotation" },
+  divider: { icon: Minus, description: "Horizontal rule" },
   table: { icon: Table, description: "Columns with a header row" },
   "task-list": { icon: ListChecks, description: "Track checkable items" },
   image: { icon: Image, description: "Path, URL, or paste directly" },

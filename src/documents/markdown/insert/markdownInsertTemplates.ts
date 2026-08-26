@@ -7,6 +7,11 @@
  */
 
 export type MarkdownInsertKind =
+  | "heading"
+  | "bulleted-list"
+  | "numbered-list"
+  | "quote"
+  | "divider"
   | "table"
   | "image"
   | "code"
@@ -24,6 +29,11 @@ export interface MarkdownInsertTemplate {
   readonly cursorOffset: number;
 }
 
+const HEADING_SNIPPET = "## Heading\n";
+const BULLETED_LIST_SNIPPET = "- Item one\n- Item two\n- Item three\n";
+const NUMBERED_LIST_SNIPPET = "1. Item one\n2. Item two\n3. Item three\n";
+const QUOTE_SNIPPET = "> Quote\n";
+const DIVIDER_SNIPPET = "---\n";
 const TABLE_SNIPPET =
   "| Column A | Column B |\n| -------- | -------- |\n| A1       | B1       |\n| A2       | B2       |\n";
 const IMAGE_SNIPPET = "![alt text](image-path-or-url)";
@@ -35,6 +45,36 @@ const TASK_LIST_SNIPPET = "- [ ] task 1\n- [ ] task 2\n- [ ] task 3\n";
 const FOOTNOTE_SNIPPET = "Reference[^1].\n\n[^1]: Footnote body.\n";
 
 export const MARKDOWN_INSERT_TEMPLATES: readonly MarkdownInsertTemplate[] = [
+  {
+    kind: "heading",
+    label: "Heading",
+    snippet: HEADING_SNIPPET,
+    cursorOffset: HEADING_SNIPPET.indexOf("Heading"),
+  },
+  {
+    kind: "bulleted-list",
+    label: "Bulleted list",
+    snippet: BULLETED_LIST_SNIPPET,
+    cursorOffset: BULLETED_LIST_SNIPPET.indexOf("Item one"),
+  },
+  {
+    kind: "numbered-list",
+    label: "Numbered list",
+    snippet: NUMBERED_LIST_SNIPPET,
+    cursorOffset: NUMBERED_LIST_SNIPPET.indexOf("Item one"),
+  },
+  {
+    kind: "quote",
+    label: "Quote",
+    snippet: QUOTE_SNIPPET,
+    cursorOffset: QUOTE_SNIPPET.indexOf("Quote"),
+  },
+  {
+    kind: "divider",
+    label: "Divider",
+    snippet: DIVIDER_SNIPPET,
+    cursorOffset: DIVIDER_SNIPPET.length,
+  },
   {
     kind: "table",
     label: "Table",

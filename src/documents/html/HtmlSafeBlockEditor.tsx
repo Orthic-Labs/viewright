@@ -265,6 +265,56 @@ export function resolveOpaqueEditorBackground(captured: string | undefined): str
   return captured;
 }
 
+// Improvement #4 (markdown input rules): typing a markdown block-start marker followed by a
+// space transforms the block the same way the block-type dropdown does — a tag rename over the
+// same `changeBlockType` path, never a private mutation. Scope is deliberately limited to
+// transforms `changeBlockType` already supports (RENAMEABLE_TAGS): heading levels, blockquote,
+// and code. List markers are not included: turning a `<p>` into `<ul><li>` is a structural
+// reshape (new wrapper + list item), not a tag rename, and the single-block editor has no
+// planner op for that yet — forcing it here would mean a private splice outside
+// `commitHtmlMutation`, which the source-patch invariant forbids.
+const HTML_MARKDOWN_HEADING_RULE = /^(#{1,6})$/;
+const HTML_MARKDOWN_BLOCKQUOTE_RULE = /^>$/;
+const HTML_MARKDOWN_CODE_FENCE_RULE = /^```$/;
+
+/**
+ * Pure trigger-detection for the markdown input rules. `currentTag` gates eligibility (only a
+ * plain paragraph transforms; a block that already declares h1-h6/blockquote/pre does not
+ * re-trigger), and `textBeforeCaret` is the block-local text already typed before the
+ * just-pressed space. Exported standalone so the decision logic is unit-testable without
+ * driving a real contentEditable `beforeinput` event through jsdom.
+ */
+export function resolveMarkdownBlockRule(currentTag: string, textBeforeCaret: string): string | null {
+  if (currentTag !== "p") return null;
+  const heading = textBeforeCaret.match(HTML_MARKDOWN_HEADING_RULE);
+  if (heading) return `h${heading[1].length}`;
+  if (HTML_MARKDOWN_BLOCKQUOTE_RULE.test(textBeforeCaret)) return "blockquote";
+  if (HTML_MARKDOWN_CODE_FENCE_RULE.test(textBeforeCaret)) return "pre";
+  return null;
+}
+
+function markdownBlockRulesPlugin(
+  tagRef: { current: string },
+  applyBlockTypeRef: { current: (nextTag: string) => void },
+) {
+  return new Plugin({
+    key: new PluginKey("htmlSafeBlockMarkdownRules"),
+    props: {
+      handleTextInput(view, from, to, text) {
+        if (text !== " ") return false;
+        const $from = view.state.doc.resolve(from);
+        const before = $from.parent.textBetween(0, $from.parentOffset);
+        const nextTag = resolveMarkdownBlockRule(tagRef.current, before);
+        if (!nextTag) return false;
+        const markerStart = from - before.length;
+        view.dispatch(view.state.tr.delete(markerStart, to));
+        applyBlockTypeRef.current(nextTag);
+        return true;
+      },
+    },
+  });
+}
+
 function wrapped(tag: string, inner: string): string {
   const clean = sanitizeHtmlForVisual(inner);
   if (tag === "li") return `<ul><li>${clean}</li></ul>`;
@@ -448,6 +498,9 @@ export function HtmlSafeBlockEditor({
   const tag = (snapshot.targetTag ?? snapshot.blockKind).replace(/^html:/, "") || "p";
   const currentTagRef = useRef(tag);
   currentTagRef.current = tag;
+  // Improvement #4: latest changeBlockType closure, read by the markdown input-rules plugin
+  // (built once per mount effect run) so it always dispatches through the current render's path.
+  const changeBlockTypeRef = useRef<(nextTag: string) => void>(() => {});
   const mountedTagRef = useRef(tag);
   const mountedElementRef = useRef<HTMLElement | null>(null);
   const [mountVersion, setMountVersion] = useState(0);
@@ -562,6 +615,7 @@ export function HtmlSafeBlockEditor({
           wrapped(tag, snapshotCurrentTextRef.current),
           Number(snapshot.originalRevision) || 0,
         );
+    const markdownRules = markdownBlockRulesPlugin(currentTagRef, changeBlockTypeRef);
     const paste = new Plugin({
       key: new PluginKey("htmlSafeBlockPaste"),
       props: {
@@ -588,6 +642,7 @@ export function HtmlSafeBlockEditor({
               history(),
               keymap({ "Mod-z": undo, "Mod-y": redo, "Mod-Shift-z": redo }),
               keymap(baseKeymap),
+              markdownRules,
               paste,
             ],
           });
@@ -798,6 +853,7 @@ export function HtmlSafeBlockEditor({
     targetTagRef.current = nextTag;
     drafts.update({ identity, currentText: currentInner, targetTag: nextTag });
   };
+  changeBlockTypeRef.current = changeBlockType;
   const mark = (name: "strong" | "em" | "code" | "strike" | "underline") => {
     const view = viewRef.current;
     const type = view?.state.schema.marks[name];

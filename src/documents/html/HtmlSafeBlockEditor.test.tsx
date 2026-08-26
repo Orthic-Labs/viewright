@@ -10,6 +10,7 @@ import {
   editorTypographyForTag,
   type HtmlPropertyAttribute,
   innerFromDoc,
+  resolveMarkdownBlockRule,
   resolveOpaqueEditorBackground,
   type HtmlSafeBlockEditorHandle,
 } from "./HtmlSafeBlockEditor";
@@ -688,6 +689,35 @@ describe("HtmlSafeBlockEditor session handle", () => {
       handle.focus();
     });
     expect(document.activeElement).toBe(proseMirror);
+  });
+});
+
+describe("resolveMarkdownBlockRule (improvement #4: markdown input rules)", () => {
+  it("maps 1-6 leading #'s to the matching heading level", () => {
+    expect(resolveMarkdownBlockRule("p", "#")).toBe("h1");
+    expect(resolveMarkdownBlockRule("p", "##")).toBe("h2");
+    expect(resolveMarkdownBlockRule("p", "###")).toBe("h3");
+    expect(resolveMarkdownBlockRule("p", "######")).toBe("h6");
+  });
+
+  it("maps > to blockquote and ``` to a code block", () => {
+    expect(resolveMarkdownBlockRule("p", ">")).toBe("blockquote");
+    expect(resolveMarkdownBlockRule("p", "```")).toBe("pre");
+  });
+
+  it("only triggers on a plain paragraph, never re-triggering an already-typed block", () => {
+    expect(resolveMarkdownBlockRule("h1", "#")).toBeNull();
+    expect(resolveMarkdownBlockRule("blockquote", ">")).toBeNull();
+    expect(resolveMarkdownBlockRule("pre", "```")).toBeNull();
+    expect(resolveMarkdownBlockRule("div", "##")).toBeNull();
+  });
+
+  it("does not trigger on 7+ #'s, mid-text markers, or unmatched markers", () => {
+    expect(resolveMarkdownBlockRule("p", "#######")).toBeNull();
+    expect(resolveMarkdownBlockRule("p", "hello #")).toBeNull();
+    expect(resolveMarkdownBlockRule("p", "``")).toBeNull();
+    expect(resolveMarkdownBlockRule("p", "-")).toBeNull();
+    expect(resolveMarkdownBlockRule("p", "")).toBeNull();
   });
 });
 

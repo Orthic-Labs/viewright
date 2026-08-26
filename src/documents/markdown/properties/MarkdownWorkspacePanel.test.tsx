@@ -85,7 +85,7 @@ describe("MarkdownWorkspacePanel", () => {
     expect(screen.getByLabelText("title")).toHaveValue("Test");
 
     fireEvent.click(within(toolbar).getByRole("button", { name: "Insert" }));
-    expect(screen.getAllByRole("group")).toHaveLength(3);
+    expect(screen.getAllByRole("group")).toHaveLength(4);
 
     fireEvent.click(screen.getByRole("button", { name: "Close Markdown inspector" }));
     expect(
