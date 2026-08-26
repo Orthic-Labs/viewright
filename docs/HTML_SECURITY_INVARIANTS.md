@@ -78,6 +78,13 @@ Safe HTML is a different trust mode:
 - `HtmlViewer` must keep `sandbox="allow-same-origin"` and must not add `allow-scripts`.
 - Markup is DOMPurify-sanitized, scripts/forms/iframes/embeds are stripped, and a strict
   no-network CSP meta tag is injected into the preview document.
+- Safe `srcdoc` CSP must declare `script-src 'none'` explicitly. WebKit bug 218086 otherwise logs
+  each parent-owned event listener as blocked even though `default-src 'none'` already blocks scripts.
+- Strip speculative resource hints from Safe output; local assets are resolved before commit, so
+  preload/prefetch only creates CSP, grant-token, and unused-resource console noise.
+- DevTools shortcuts originate inside HTML preview frames. ViewRight's parent document consumes every
+  inspect accelerator without opening its whole-app inspector, and parent-document context menus never
+  expose native Inspect Element.
 - Because the iframe is same-origin and scriptless, the parent may read/operate on the iframe
   DOM for find, brokered link handling, and Ctrl/Cmd+wheel zoom. That does not make the page
   script-capable.

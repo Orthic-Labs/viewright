@@ -269,7 +269,9 @@ export function HtmlDocument({
   // One site-root grant per tab, inferred in Rust from `entryPath` (nearest enclosing project
   // directory). It is what lets the preview load assets that live above the document's own folder —
   // the way a browser does — and it is revoked when the tab unmounts so the grant never outlives it.
-  const [siteRoot, setSiteRoot] = useState<SiteRootGrant | null>(null);
+  // undefined = grant still resolving; null = resolved fallback without protocol grant. Never build
+  // user HTML against tauri:// while resolution is pending or root-relative assets leak into app CSP.
+  const [siteRoot, setSiteRoot] = useState<SiteRootGrant | null | undefined>(undefined);
   useEffect(() => {
     let cancelled = false;
     let granted: string | null = null;
@@ -284,7 +286,6 @@ export function HtmlDocument({
     });
     return () => {
       cancelled = true;
-      setSiteRoot(null);
       if (granted) void revokeSiteRoot(granted);
     };
   }, [entryPath]);
@@ -1382,7 +1383,7 @@ export function HtmlDocument({
   // Build the sandboxed interactive srcDoc from the APPLIED snapshot (not the live buffer).
   const prevActivePathRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!active || mode !== "interactive" || !initialAppliedReady) return;
+    if (!active || mode !== "interactive" || !initialAppliedReady || siteRoot === undefined) return;
     const prevActivePath = prevActivePathRef.current;
     prevActivePathRef.current = activePath;
     // Tab switches change activePath without changing what the iframe should display. Skip those
@@ -1548,8 +1549,7 @@ export function HtmlDocument({
     setDrawerOpen((open) => !open);
   }, [activePath, blockDrafts, entryPath]);
 
-  // F12 toggles the integrated source view for HTML (dispatched from the global shortcut handler), the
-  // same drawer the "source" button opens — instead of the detached WebView2 devtools window.
+  // Source drawer remains an explicit HTML control; F12 and inspect chords open HTML DevTools.
   useEffect(() => {
     if (!active) return;
     const onToggleSource = toggleSourceDrawer;
@@ -1937,7 +1937,8 @@ export function HtmlDocument({
             safeIframeRef={safeIframeRef}
             activePath={activePath}
             entryPath={entryPath}
-            siteRoot={siteRoot}
+            siteRoot={siteRoot ?? null}
+            resourcesReady={siteRoot !== undefined}
             applied={applied}
             themeKey={themeKey}
             drawerOpen={drawerOpen}

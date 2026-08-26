@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import "./HtmlDocument.bridge-mock";
+import { bridge } from "./HtmlDocument.bridge-mock";
 // documentPrinting.ts statically imports pdfjs-dist for the PDF print path; its canvas module
 // references DOMMatrix at eval time, which jsdom doesn't provide. This test never prints a PDF, so a
 // bare mock is enough.
@@ -55,6 +55,36 @@ const findSafeEditor = async () => {
 };
 
 describe("HtmlDocument modes", () => {
+  it("scopes macOS inspector shortcuts to Interactive iframe focus", async () => {
+    bridge.setDevtoolsShortcutScope.mockClear();
+    renderHtml({ view: "interactive" });
+    const iframe = await screen.findByTitle("Interactive HTML preview");
+
+    fireEvent.focus(iframe);
+    fireEvent.blur(iframe);
+
+    expect(bridge.setDevtoolsShortcutScope.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it("disables macOS inspector shortcuts when a focused Interactive pane becomes inactive", async () => {
+    bridge.setDevtoolsShortcutScope.mockClear();
+    const mounted = renderHtml({ view: "interactive", active: true });
+    const iframe = await screen.findByTitle("Interactive HTML preview");
+    fireEvent.focus(iframe);
+
+    mounted.rerender(
+      <SettingsProvider>
+        <BlockDraftProvider registry={createBlockDraftRegistry()}>
+          <HtmlDocument {...makeProps({ view: "interactive", active: false })} />
+        </BlockDraftProvider>
+      </SettingsProvider>,
+    );
+
+    await waitFor(() =>
+      expect(bridge.setDevtoolsShortcutScope.mock.calls).toEqual([[true], [false]]),
+    );
+  });
+
   it("restores dirty source selection and scroll through the app-owned source store after cold remount", async () => {
     const entryPath = "D:\\site\\dirty.html";
     const sourceViewStateRef = {
@@ -267,9 +297,10 @@ describe("HtmlDocument modes", () => {
     renderHtml({ view: "preview" });
     const iframe = (await screen.findByTitle("HTML preview")) as HTMLIFrameElement;
     await waitFor(() =>
-      expect(iframe.getAttribute("srcdoc") ?? "").toContain("Content-Security-Policy"),
+      expect(iframe.getAttribute("srcdoc") ?? "").toContain("img-src viewright-site: data: blob:"),
     );
     const srcDoc = iframe.getAttribute("srcdoc") ?? "";
+    expect(srcDoc).toContain("script-src 'none'");
     expect(srcDoc).toContain("img-src viewright-site: data: blob:");
     expect(srcDoc).toContain("media-src viewright-site: data: blob:");
     expect(srcDoc).toContain("style-src 'unsafe-inline' viewright-site:");
@@ -809,6 +840,7 @@ describe("HtmlDocument interactive preview zoom", () => {
   it("offers a persistent reset once the preview is zoomed away from 100%", async () => {
     renderHtml({ view: "interactive" });
     const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("sessionId = "));
 
     postZoom(iframe, 130);
 
@@ -819,6 +851,7 @@ describe("HtmlDocument interactive preview zoom", () => {
   it("drops back to a transient read-out at 100%", async () => {
     renderHtml({ view: "interactive" });
     const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("sessionId = "));
 
     postZoom(iframe, 130);
     await screen.findByRole("button", { name: "Reset zoom to 100%" });

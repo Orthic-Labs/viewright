@@ -180,6 +180,23 @@ describe("site-root base resolution (browser parity path)", () => {
     expect(html).toContain('href="https://example.com/"');
   });
 
+  it("rewrites every web-root resource URL so custom-protocol requests retain grant token", async () => {
+    vi.mocked(readRelativeAsset).mockResolvedValue(null);
+    const html = await buildPreviewHtml(
+      `<html><head><link rel="preload" href="/fonts/app.woff2" as="font"></head><body><img src="/hero.png" srcset="/hero.png 1x, /hero@2x.png 2x"><video src="/clip.mp4" poster="/poster.jpg"></video></body></html>`,
+      "/Volumes/D/claude/coderight/pages/about/index.html",
+      undefined,
+      grant,
+    );
+
+    expect(html).toContain('href="../../fonts/app.woff2"');
+    expect(html).toContain('src="../../hero.png"');
+    expect(html).toContain('srcset="../../hero.png 1x, ../../hero@2x.png 2x"');
+    expect(html).toContain('src="../../clip.mp4"');
+    expect(html).toContain('poster="../../poster.jpg"');
+    expect(html).not.toContain("viewright-site://localhost/fonts/app.woff2");
+  });
+
   it("injects the base and leaves refs the rewriter cannot reach for the WebView to resolve", async () => {
     vi.mocked(readRelativeAsset).mockClear();
     const html = await buildPreviewHtml(

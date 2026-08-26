@@ -1,5 +1,5 @@
 import type { SiteRootGrant } from "./htmlInline";
-import { useEffect, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { HtmlViewer } from "./HtmlViewer";
 import { BackToTopButton } from "../BackToTopButton";
 import { appColorScheme } from "./htmlInline";
@@ -7,20 +7,33 @@ import { PreviewMessage } from "../PreviewMessage";
 import { formatFromPath, type SearchProvider } from "../types";
 import type { HtmlInspectTarget, HtmlSafeBlockTarget } from "./sourceMap";
 import { trackHtmlIframe } from "./htmlResourceLifecycle";
+import { setDevtoolsShortcutScope } from "../../state/tauriBridge";
 
 function InteractiveHtmlFrame({
   nonce,
   iframeRef,
   srcDoc,
+  active,
 }: {
   nonce: number;
   iframeRef: RefObject<HTMLIFrameElement | null>;
   srcDoc: string;
+  active: boolean;
 }) {
+  const ownsDevtoolsScopeRef = useRef(false);
   useEffect(() => {
     trackHtmlIframe(1);
-    return () => trackHtmlIframe(-1);
+    return () => {
+      if (ownsDevtoolsScopeRef.current) void setDevtoolsShortcutScope(false);
+      trackHtmlIframe(-1);
+    };
   }, []);
+  useEffect(() => {
+    if (!active && ownsDevtoolsScopeRef.current) {
+      ownsDevtoolsScopeRef.current = false;
+      void setDevtoolsShortcutScope(false);
+    }
+  }, [active]);
   return (
     <iframe
       // Keyed by `nonce` so Reload (which bumps it) REMOUNTS the iframe — guarantees a real re-run
@@ -30,6 +43,16 @@ function InteractiveHtmlFrame({
       title="Interactive HTML preview"
       sandbox="allow-scripts"
       srcDoc={srcDoc}
+      onFocus={() => {
+        if (!active) return;
+        ownsDevtoolsScopeRef.current = true;
+        void setDevtoolsShortcutScope(true);
+      }}
+      onBlur={() => {
+        if (!ownsDevtoolsScopeRef.current) return;
+        ownsDevtoolsScopeRef.current = false;
+        void setDevtoolsShortcutScope(false);
+      }}
       className="h-full w-full border-0"
       style={{ colorScheme: appColorScheme(), background: "var(--ink)" }}
     />
@@ -53,6 +76,7 @@ export function HtmlDocumentView({
   activePath,
   entryPath,
   siteRoot,
+  resourcesReady,
   applied,
   themeKey,
   drawerOpen,
@@ -83,6 +107,8 @@ export function HtmlDocumentView({
   /** Granted site root for this tab; forwarded to Safe mode so it resolves subresources the same
    *  way Interactive mode does. */
   siteRoot?: SiteRootGrant | null;
+  /** False while native site-root grant resolves; prevents transient tauri:// subresource loads. */
+  resourcesReady: boolean;
   applied: string;
   themeKey: string;
   drawerOpen: boolean;
@@ -105,7 +131,7 @@ export function HtmlDocumentView({
 }) {
   const previewBody =
     mode === "interactive" ? (
-      <InteractiveHtmlFrame nonce={nonce} iframeRef={iframeRef} srcDoc={srcDoc} />
+      <InteractiveHtmlFrame nonce={nonce} iframeRef={iframeRef} srcDoc={srcDoc} active={active} />
     ) : (
       <HtmlViewer
         key={`${activePath}:${nonce}`}
@@ -124,7 +150,7 @@ export function HtmlDocumentView({
         }
         onSafeBlockTarget={onSafeBlockTarget}
         onLinkHover={onLinkHover}
-        active={active}
+        active={active && resourcesReady}
         externalIframeRef={safeIframeRef}
       />
     );

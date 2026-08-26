@@ -19,7 +19,7 @@ export function previewBootHtml(): string {
     typeof window === "undefined"
       ? "#f7f4ee"
       : getComputedStyle(document.documentElement).getPropertyValue("--ink").trim() || "#f7f4ee";
-  return `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0;min-height:100vh;background:${ink}"></body></html>`;
+  return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; style-src 'unsafe-inline'"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0;min-height:100vh;background:${ink}"></body></html>`;
 }
 
 /** A URL we can resolve to a local sibling file: relative, with no scheme (http:/data:/mailto:…),
@@ -79,6 +79,50 @@ export function siteRootRelativeReadPath(
   const parentDepth = docSegments.length - rootSegments.length - 1;
   const withinRoot = value.replace(/^\/+/, "");
   return `${"../".repeat(parentDepth)}${withinRoot || "."}`;
+}
+
+function rewriteWebRootAttribute(
+  element: Element,
+  attribute: string,
+  docPath: string,
+  grant: SiteRootGrant,
+): void {
+  const value = element.getAttribute(attribute);
+  const relative = value ? siteRootRelativeReadPath(value, docPath, grant) : null;
+  if (relative) element.setAttribute(attribute, relative);
+}
+
+function rewriteWebRootSrcset(value: string, docPath: string, grant: SiteRootGrant): string {
+  return value
+    .split(",")
+    .map((candidate) => {
+      const match = candidate.match(/^(\s*)(\S+)(.*)$/s);
+      if (!match) return candidate;
+      const relative = siteRootRelativeReadPath(match[2], docPath, grant);
+      return relative ? `${match[1]}${relative}${match[3]}` : candidate;
+    })
+    .join(",");
+}
+
+/** Keep web-root URLs inside opaque site-root grant. A custom-scheme `<base>` cannot preserve its
+ * path token for `/asset` URLs because browser URL resolution resets to host root. */
+export function rewriteWebRootResourceUrls(
+  doc: Document,
+  docPath: string,
+  grant: SiteRootGrant,
+): void {
+  for (const element of Array.from(doc.querySelectorAll("[href]"))) {
+    if (element.tagName.toLowerCase() === "base") continue;
+    rewriteWebRootAttribute(element, "href", docPath, grant);
+  }
+  for (const element of Array.from(doc.querySelectorAll("[src]")))
+    rewriteWebRootAttribute(element, "src", docPath, grant);
+  for (const element of Array.from(doc.querySelectorAll("[poster]")))
+    rewriteWebRootAttribute(element, "poster", docPath, grant);
+  for (const element of Array.from(doc.querySelectorAll("[srcset]"))) {
+    const srcset = element.getAttribute("srcset");
+    if (srcset) element.setAttribute("srcset", rewriteWebRootSrcset(srcset, docPath, grant));
+  }
 }
 
 /**
@@ -237,21 +281,11 @@ export async function buildPreviewHtml(
   // the protocol is unavailable, which matters because a preview whose every asset 404s is a far
   // worse failure than one that merely misses `srcset` variants.
   const baseHref = siteRoot ? siteBaseHref(docPath, siteRoot) : null;
-  if (baseHref) applySiteBase(doc, baseHref);
-  const siteToken = baseHref ? siteRoot?.token : undefined;
-
-  // HTTP-authored local sites commonly use root links (`/about.html`, `/blog/`). Against a custom
-  // protocol base those otherwise resolve to `viewright-site://localhost/about.html`, dropping the
-  // opaque grant token. Keep navigation brokered by rewriting only anchors to a document-relative
-  // path inside the inferred root; the click bridge then resolves & grants the target normally.
   if (baseHref && siteRoot) {
-    for (const anchor of Array.from(doc.querySelectorAll("a[href]"))) {
-      const href = anchor.getAttribute("href");
-      if (!href) continue;
-      const relative = siteRootRelativeReadPath(href, docPath, siteRoot);
-      if (relative) anchor.setAttribute("href", relative);
-    }
+    applySiteBase(doc, baseHref);
+    rewriteWebRootResourceUrls(doc, docPath, siteRoot);
   }
+  const siteToken = baseHref ? siteRoot?.token : undefined;
 
   // Each eligible <img> consumes its own budget unit (no dedupe — matches the original loop, which
   // never deduped by src). Phase 1 decides which elements are in-budget synchronously (document

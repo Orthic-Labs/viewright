@@ -330,14 +330,25 @@ export async function editImageExternal(path: string): Promise<void> {
   await invoke("edit_image_external", { path });
 }
 
-/** Open the WebView2 devtools (Chromium inspector) — bound to F12. Works on the whole webview, so it
- *  inspects both the disk-HTML and localhost previews. No-op outside Tauri / on any rejection. */
+/** Open native WebView devtools. Callers must enforce HTML-only product scope because native API
+ *  inspects whole app WebView. No-op outside Tauri / on any rejection. */
 export async function openDevtools(): Promise<void> {
   if (!inTauri()) return;
   try {
     await invoke("open_devtools");
   } catch {
     /* devtools unavailable (e.g. feature stripped) — non-fatal */
+  }
+}
+
+/** macOS WebKit handles Cmd+Option+I natively before shell JavaScript. Scope that accelerator to an
+ * HTML preview iframe's focus lifetime; other platforms already honor frontend routing. */
+export async function setDevtoolsShortcutScope(enabled: boolean): Promise<void> {
+  if (!inTauri()) return;
+  try {
+    await invoke("set_devtools_shortcut_scope", { enabled });
+  } catch {
+    /* native scope control is best-effort outside macOS */
   }
 }
 

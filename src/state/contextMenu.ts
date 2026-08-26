@@ -5,11 +5,9 @@ export function installNativeContextMenuBlocker(): () => void {
   if (uninstallContextMenuBlocker) return uninstallContextMenuBlocker;
 
   const blockNativeMenu = (event: MouseEvent) => {
-    const target = event.target as HTMLElement | null;
-    // Document surfaces keep the engine menu so release builds retain real browser-grade
-    // "Inspect Element" behavior. ViewRight's compact document menu remains available on
-    // Shift+right-click; chrome still suppresses generic WebView menu noise.
-    if (target?.closest?.("[data-vr-content-plane]")) return;
+    // This listener belongs to ViewRight's parent document. HTML preview iframe events live in their
+    // own documents & never reach it, so blocking here removes native Inspect Element from app chrome
+    // plus Markdown/DOCX/PDF/etc while preserving iframe-native HTML inspection.
     event.preventDefault();
   };
 

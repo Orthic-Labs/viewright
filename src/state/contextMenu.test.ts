@@ -24,7 +24,7 @@ describe("installNativeContextMenuBlocker", () => {
     expect(bubbled).toBe(true);
   });
 
-  it("keeps native Inspect Element available on document content planes", () => {
+  it("prevents native Inspect Element on non-HTML document content planes", () => {
     cleanup = installNativeContextMenuBlocker();
     const plane = document.createElement("div");
     plane.dataset.vrContentPlane = "";
@@ -35,7 +35,7 @@ describe("installNativeContextMenuBlocker", () => {
     const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
     target.dispatchEvent(event);
 
-    expect(event.defaultPrevented).toBe(false);
+    expect(event.defaultPrevented).toBe(true);
     plane.remove();
   });
 });

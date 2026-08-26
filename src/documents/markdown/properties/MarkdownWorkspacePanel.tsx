@@ -44,6 +44,7 @@ import { BackToTopButton } from "../../BackToTopButton";
 import { scrollBehaviorForMotion } from "../../../state/motion";
 
 type WorkspaceSurface = "issues" | "properties" | "outline" | "insert" | "links";
+type MarkdownSelectionRange = { anchor: number; head: number };
 
 export function MarkdownWorkspacePanel({
   core,
@@ -78,8 +79,8 @@ export function MarkdownWorkspacePanel({
    *  remounts on a preview/source toggle. `surface` survives, restoring the inspector on return. */
   chromeHidden?: boolean;
   children: ReactNode;
-  captureSelection?: () => void;
-  selection?: { anchor: number; head: number };
+  captureSelection?: () => MarkdownSelectionRange | undefined;
+  selection?: MarkdownSelectionRange;
   onInsertImage?: () => void;
   getEditorView?: () => import("prosemirror-view").EditorView | null;
   /** Current caret table context (null outside a table); drives the toolbar's contextual
@@ -203,12 +204,12 @@ export function MarkdownWorkspacePanel({
     const docId = documentPath ?? core.state.documentId;
     return { documentPath: docId, pagePath: docId } as const;
   };
-  const getInlineWrapDisabledReason = (): string | null => {
+  const getInlineWrapDisabledReason = (captured?: MarkdownSelectionRange): string | null => {
     if (!activeDraft) return null;
     if (activeDraft.status === "stale")
       return activeDraft.reason ?? "Block changed outside this editor.";
     if (activeDraft.status === "committing") return "Committing…";
-    const sel = selection ?? { anchor: getInsertAt(), head: getInsertAt() };
+    const sel = captured ?? selection ?? { anchor: getInsertAt(), head: getInsertAt() };
     const from = Math.min(sel.anchor, sel.head);
     const to = Math.max(sel.anchor, sel.head);
     const base = activeDraft.sourceRange?.start ?? 0;
@@ -239,11 +240,11 @@ export function MarkdownWorkspacePanel({
     return null;
   };
   const applyInlineWrap = (before: string, after: string, placeholder = "text") => {
-    captureSelection?.();
-    const disabled = getInlineWrapDisabledReason();
+    const captured = captureSelection?.();
+    const disabled = getInlineWrapDisabledReason(captured);
     if (disabled) return;
     if (activeDraft && blockDrafts) {
-      const sel = selection ?? { anchor: getInsertAt(), head: getInsertAt() };
+      const sel = captured ?? selection ?? { anchor: getInsertAt(), head: getInsertAt() };
       const from = Math.min(sel.anchor, sel.head);
       const to = Math.max(sel.anchor, sel.head);
       const base = activeDraft.sourceRange?.start ?? 0;
@@ -258,7 +259,7 @@ export function MarkdownWorkspacePanel({
       getEditorView?.()?.focus();
       return;
     }
-    const sel = selection ?? { anchor: getInsertAt(), head: getInsertAt() };
+    const sel = captured ?? selection ?? { anchor: getInsertAt(), head: getInsertAt() };
     const from = Math.min(sel.anchor, sel.head);
     const to = Math.max(sel.anchor, sel.head);
     const src = core.snapshot().logicalSource;
@@ -711,7 +712,7 @@ function ToolButton({
   active: boolean;
   onSelect: (item: WorkspaceSurface) => void;
   buttonRef: (el: HTMLButtonElement | null) => void;
-  captureSelection?: () => void;
+  captureSelection?: () => MarkdownSelectionRange | undefined;
 }): ReactNode {
   const label = item[0].toUpperCase() + item.slice(1);
   return (

@@ -1,5 +1,4 @@
 ﻿import { useEffect, useRef } from "react";
-import { openDevtools } from "../state/tauriBridge";
 import { capabilitiesFor } from "../documents/capabilities";
 import type { LoadedDocument, SearchProvider } from "../documents/types";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
@@ -162,20 +161,19 @@ export function useGlobalShortcuts({
         reloadActiveDoc();
         return;
       }
-      // F12 always opens the WebView inspector. HTML source remains an explicit app control; replacing
-      // the platform-standard DevTools shortcut with that drawer broke browser parity.
+      // Consume browser-native inspect accelerators in ViewRight's shell so WebView2/WKWebView never
+      // opens the whole-app inspector. HTML preview frames own these shortcuts & forward them through
+      // their scoped bridge; events originating inside an iframe do not bubble into this document.
       if (e.key === "F12" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
         e.preventDefault();
-        void openDevtools();
         return;
       }
-      // Devtools chord — the reliable inspect path on macOS, where bare F12 is normally volume-up.
-      // Accepts Cmd+Opt+I (mac convention) and Ctrl+Shift+I (Windows/Linux convention).
+      // Cmd+Opt+I is the reliable Mac path because bare F12 is normally volume-up. Accept the
+      // Windows/Linux Ctrl+Shift+I convention too, with the same HTML-only boundary.
       // Matches e.code, NOT e.key: Option+I on a US layout emits a dead-key circumflex, so a
       // key-based comparison silently never fires.
       if ((e.metaKey || e.ctrlKey) && (e.altKey || e.shiftKey) && e.code === "KeyI") {
         e.preventDefault();
-        void openDevtools();
         return;
       }
       // ── Bare-key shortcuts (no Ctrl/Cmd), suppressed while typing in an editor/input ──

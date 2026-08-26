@@ -115,9 +115,10 @@ Built:
 - linked local sub-page navigation under the entry folder
 - loopback links open as ViewRight web preview tabs
 - external links open in the system browser
-- DevTools via Cmd+Opt+I (macOS) or Ctrl+Shift+I / F12 (Windows). Bare F12 is a Windows-only
-  path: macOS holds F12 as volume-up unless the user enables standard function keys, and for an
-  HTML document F12 is bound to the source drawer instead.
+- HTML-preview DevTools via Cmd+Opt+I (macOS) or Ctrl+Shift+I / F12 (Windows). Shortcuts open only
+  while keyboard focus is inside an HTML preview; ViewRight chrome plus every non-HTML surface consume
+  them without opening. Non-HTML right-clicks use ViewRight's curated document menu, never native
+  Inspect Element.
 
 Security boundary: interactive HTML runs in an opaque-origin sandbox. The sandbox is the wall; the renderer does not get filesystem or IPC access from the page.
 

@@ -411,7 +411,7 @@ export function MarkdownSplitPane({
   const selectionRangeRef = useRef({ anchor: 0, head: 0 });
   const captureHybridSelection = useCallback(() => {
     const view = hybridEditorRef.current;
-    if (!view || !resolvedCore) return;
+    if (!view || !resolvedCore) return undefined;
     const snapshot = resolvedCore.snapshot();
     const hint = postPmSelectionToCore(
       resolvedCore,
@@ -419,7 +419,10 @@ export function MarkdownSplitPane({
       view.state.selection,
       snapshot,
     );
-    if (hint) selectionRangeRef.current = { anchor: hint.anchor, head: hint.head };
+    if (!hint) return undefined;
+    const range = { anchor: hint.anchor, head: hint.head };
+    selectionRangeRef.current = range;
+    return range;
   }, [resolvedCore]);
 
   useEffect(() => {

@@ -10,6 +10,7 @@ const bridge = vi.hoisted(() => ({
   openDevtools: vi.fn(async () => {}),
   openExternal: vi.fn(async () => {}),
   readRelativeAsset: vi.fn(async () => null),
+  setDevtoolsShortcutScope: vi.fn(async () => {}),
 }));
 
 vi.mock("../../state/tauriBridge", () => bridge);
@@ -17,6 +18,44 @@ vi.mock("../../state/tauriBridge", () => bridge);
 afterEach(() => cleanup());
 
 describe("HtmlViewer find bridge", () => {
+  it("scopes macOS inspector shortcuts to Safe iframe focus", () => {
+    bridge.setDevtoolsShortcutScope.mockClear();
+    render(<HtmlViewer content="<p>Safe focus</p>" />);
+    const iframe = screen.getByTitle("HTML preview");
+
+    fireEvent.focus(iframe);
+    fireEvent.blur(iframe);
+
+    expect(bridge.setDevtoolsShortcutScope.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it("disables macOS inspector shortcuts when a focused Safe pane becomes inactive", async () => {
+    bridge.setDevtoolsShortcutScope.mockClear();
+    const mounted = render(<HtmlViewer active content="<p>Safe focus</p>" />);
+    fireEvent.focus(screen.getByTitle("HTML preview"));
+
+    mounted.rerender(<HtmlViewer active={false} content="<p>Safe focus</p>" />);
+
+    await waitFor(() =>
+      expect(bridge.setDevtoolsShortcutScope.mock.calls).toEqual([[true], [false]]),
+    );
+  });
+
+  it("does not let a background Safe pane release focused pane shortcut scope", () => {
+    bridge.setDevtoolsShortcutScope.mockClear();
+    const mounted = render(
+      <>
+        <HtmlViewer active content="<p>Focused pane</p>" />
+        <HtmlViewer active={false} content="<p>Background pane</p>" />
+      </>,
+    );
+    fireEvent.focus(screen.getAllByTitle("HTML preview")[0]);
+
+    mounted.rerender(<HtmlViewer active content="<p>Focused pane</p>" />);
+
+    expect(bridge.setDevtoolsShortcutScope.mock.calls).toEqual([[true]]);
+  });
+
   it("maps only one-node native word selections to a Safe edit target", () => {
     document.body.innerHTML = "<section><h1>Original text</h1><p>Other</p></section>";
     const headingText = document.querySelector("h1")!.firstChild!;
@@ -120,6 +159,20 @@ describe("HtmlViewer find bridge", () => {
       expect(iframe.contentDocument?.querySelector("style[data-vr-theme-style]")).toBeTruthy(),
     );
     expect(iframe.getAttribute("srcdoc")).toBe(srcDoc);
+  });
+
+  it("keeps Safe srcdoc scriptless without WebKit sandbox spam or speculative font loads", async () => {
+    render(
+      <HtmlViewer content='<html><head><link rel="preload" href="/fonts/app.woff2" as="font"><script>alert(1)</script></head><body>Safe</body></html>' />,
+    );
+    const iframe = screen.getByTitle("HTML preview");
+    await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("Safe"));
+    const srcDoc = iframe.getAttribute("srcdoc") ?? "";
+
+    expect(srcDoc).toContain("script-src 'none'");
+    expect(srcDoc).not.toContain('rel="preload"');
+    expect(srcDoc).not.toContain("alert(1)");
+    expect(iframe.getAttribute("sandbox")).toBe("allow-same-origin");
   });
 
   it("brokers external Safe-preview links without losing their original target", async () => {

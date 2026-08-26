@@ -225,6 +225,10 @@ pub fn run() {
                 let _ = window.show();
                 let _ = window.set_focus();
             }
+            #[cfg(target_os = "macos")]
+            if let Some(window) = app.get_webview_window("main") {
+                commands::disable_automatic_devtools_shortcuts(&window);
+            }
             #[cfg(all(target_os = "macos", debug_assertions, feature = "bench-native"))]
             pdf_bench::activate_macos_foreground();
             #[cfg(all(debug_assertions, feature = "dev-native"))]
@@ -330,6 +334,7 @@ pub fn run() {
             commands::inspect_markdown_resources,
             commands::read_clipboard_content,
             commands::open_devtools,
+            commands::set_devtools_shortcut_scope,
             commands::edit_image_external,
             commands::reveal_in_file_explorer,
             commands::list_system_fonts,

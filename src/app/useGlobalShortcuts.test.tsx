@@ -55,8 +55,11 @@ function Harness({ handlers }: { handlers: Handlers }) {
   return null;
 }
 
-const press = (init: KeyboardEventInit) =>
-  act(() => window.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, ...init })));
+const press = (init: KeyboardEventInit) => {
+  const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+  act(() => window.dispatchEvent(event));
+  return event;
+};
 
 afterEach(() => cleanup());
 
@@ -124,21 +127,63 @@ describe("useGlobalShortcuts", () => {
     expect(handlers.reopenClosed).toHaveBeenCalled();
   });
 
-  it("opens devtools on Cmd+Opt+I / Ctrl+Shift+I / F12, including for HTML", () => {
+  it("consumes shell inspect shortcuts without opening whole-app devtools", () => {
     const handlers = makeHandlers();
     render(<Harness handlers={handlers} />);
     openDevtoolsMock.mockClear();
 
     // Option+I emits a dead-key circumflex on a US layout, so the handler has to match e.code.
     // Passing the real key value here is what makes this test meaningful.
-    press({ key: "^", code: "KeyI", metaKey: true, altKey: true });
-    expect(openDevtoolsMock).toHaveBeenCalledTimes(1);
+    const macInspectHtml = press({ key: "^", code: "KeyI", metaKey: true, altKey: true });
+    expect(openDevtoolsMock).not.toHaveBeenCalled();
+    expect(macInspectHtml.defaultPrevented).toBe(true);
 
-    press({ key: "I", code: "KeyI", ctrlKey: true, shiftKey: true });
-    expect(openDevtoolsMock).toHaveBeenCalledTimes(2);
+    const windowsInspectHtml = press({ key: "I", code: "KeyI", ctrlKey: true, shiftKey: true });
+    expect(openDevtoolsMock).not.toHaveBeenCalled();
+    expect(windowsInspectHtml.defaultPrevented).toBe(true);
 
-    press({ key: "F12" });
-    expect(openDevtoolsMock).toHaveBeenCalledTimes(3);
+    const f12Html = press({ key: "F12" });
+    expect(openDevtoolsMock).not.toHaveBeenCalled();
+    expect(f12Html.defaultPrevented).toBe(true);
+
+    cleanup();
+    const markdown: LoadedDocument = {
+      path: "/test/notes.md",
+      displayName: "notes.md",
+      format: "md",
+      content: "# Notes",
+    };
+    render(<Harness handlers={makeHandlers({ active: markdown })} />);
+
+    const macInspect = new KeyboardEvent("keydown", {
+      key: "^",
+      code: "KeyI",
+      metaKey: true,
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => window.dispatchEvent(macInspect));
+    const windowsInspect = new KeyboardEvent("keydown", {
+      key: "I",
+      code: "KeyI",
+      ctrlKey: true,
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => window.dispatchEvent(windowsInspect));
+    const f12 = new KeyboardEvent("keydown", {
+      key: "F12",
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => window.dispatchEvent(f12));
+
+    expect(openDevtoolsMock).not.toHaveBeenCalled();
+    expect(macInspect.defaultPrevented).toBe(true);
+    expect(windowsInspect.defaultPrevented).toBe(true);
+    expect(f12.defaultPrevented).toBe(true);
   });
 
   it("toggles the sidebar (Ctrl+E) and resets zoom (Ctrl+0)", () => {

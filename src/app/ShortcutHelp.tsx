@@ -65,14 +65,10 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
     title: "Inspect",
     items: [
       // Authored as Ctrl+Alt+I so it renders as ⌘ ⌥ I on macOS — the chord every Mac browser uses.
-      // The handler also accepts Ctrl+Shift+I (the Windows/Linux convention), so one documented
-      // chord covers both platforms rather than teaching two.
-      //
-      // F12 is listed second because it is the weaker binding: macOS keeps F12 as volume-up unless
-      // "Use F1, F2 as standard function keys" is on, and for an HTML doc F12 is spent on the
-      // source drawer instead.
-      ["Ctrl Alt I", "Open devtools"],
-      ["F12", "Devtools, or source drawer on HTML"],
+      // The handler also accepts Ctrl+Shift+I (the Windows/Linux convention). Preview frames own
+      // both inspect paths; ViewRight's surrounding shell always consumes them without opening.
+      ["Ctrl Alt I", "Open HTML devtools"],
+      ["F12", "Open HTML devtools"],
     ],
   },
 ];

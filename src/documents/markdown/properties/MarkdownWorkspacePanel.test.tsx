@@ -228,6 +228,30 @@ describe("MarkdownWorkspacePanel", () => {
     expect(core.snapshot().logicalSource).toContain("==text==");
   });
 
+  it("formats selection captured on toolbar press instead of stale render-time selection", () => {
+    const core = MarkdownDocumentCore.create({
+      documentId: "workspace-live-highlight-selection",
+      initialLogicalSource: "code highlight\n",
+    });
+    render(
+      <MarkdownWorkspacePanel
+        core={core}
+        caretOffset={4}
+        safeHtml={false}
+        onJumpToRange={vi.fn()}
+        getInsertAt={() => 4}
+        selection={{ anchor: 3, head: 4 }}
+        captureSelection={() => ({ anchor: 5, head: 14 })}
+      >
+        <div data-testid="markdown-canvas" />
+      </MarkdownWorkspacePanel>,
+    );
+
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Highlight" }));
+
+    expect(core.snapshot().logicalSource).toBe("code ==highlight==\n");
+  });
+
   it("surfaces the disabled reason as the control's title while keeping its accessible name stable, and blocks its command", () => {
     const registry = createBlockDraftRegistry();
     const documentId = "workspace-disabled-image";

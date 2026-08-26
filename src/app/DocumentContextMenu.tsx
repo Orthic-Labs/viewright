@@ -46,13 +46,12 @@ export function documentMenuItems(opts: {
   return items;
 }
 
-// Shift+right-click keeps ViewRight's whole-document actions available. Plain right-click belongs to
-// the engine so its native Inspect Element command can target the exact rendered node.
+// Non-HTML document surfaces use ViewRight's curated menu on plain or Shift+right-click. HTML iframe
+// events never reach this parent listener; those frames retain their own exact-node inspect menus.
 export function useDocumentContextMenu() {
   const [menu, setMenu] = useState<DocContextMenu | null>(null);
   useEffect(() => {
     const onCtx = (e: MouseEvent) => {
-      if (!e.shiftKey) return;
       const target = e.target as HTMLElement | null;
       if (!target || typeof target.closest !== "function") return;
       const contentRoot = target.closest<HTMLElement>("[data-vr-content-plane]");

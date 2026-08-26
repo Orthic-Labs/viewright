@@ -12,6 +12,7 @@ const bridge = vi.hoisted(() => ({
   grantSiteRoot: vi.fn(async () => null),
   revokeSiteRoot: vi.fn(async () => {}),
   openDevtools: vi.fn(async () => {}),
+  setDevtoolsShortcutScope: vi.fn(async () => {}),
   onContextViewSource: vi.fn(async () => () => {}),
   onContextOpenLinkTab: vi.fn(async () => () => {}),
   onContextOpenLinkExternal: vi.fn(async () => () => {}),
@@ -19,5 +20,7 @@ const bridge = vi.hoisted(() => ({
   isBrowserQaMode: vi.fn(() => false),
   setSettingsMirror: vi.fn(async () => {}),
 }));
+
+export { bridge };
 
 vi.mock("../../state/tauriBridge", () => bridge);

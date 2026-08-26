@@ -4,14 +4,71 @@ use super::common::authorize_existing_for_read;
 use crate::error::{broker_error, ViewRightError};
 use crate::path_broker::PathBroker;
 
-/// Open the WebView2 devtools (Chromium inspector) for this window — bound to F12 in the frontend.
-/// The inspector sees the whole webview, so it works on BOTH the disk-HTML and localhost iframe
-/// previews. `WebviewWindow::open_devtools` is gated by tauri's own `devtools` feature, which we
+#[cfg(target_os = "macos")]
+fn set_macos_devtools_shortcuts(window: &tauri::WebviewWindow, enabled: bool) {
+    let _ = window.with_webview(move |platform| unsafe {
+        use objc2::rc::Retained;
+        use objc2::runtime::AnyObject;
+        use objc2_foundation::{ns_string, NSNumber};
+
+        let webview = &*(platform.inner() as *mut AnyObject);
+        let configuration: Retained<AnyObject> = objc2::msg_send![webview, configuration];
+        let preferences: Retained<AnyObject> = objc2::msg_send![&configuration, preferences];
+        // Wry enables this private preference together with inspection support. On macOS it also
+        // installs WebKit's global Cmd+Option+I handler, bypassing ViewRight's iframe-only routing.
+        // Keep WKWebView inspectable, but require ViewRight's explicit HTML-frame bridge to open it.
+        let value = NSNumber::numberWithBool(enabled);
+        let (): () = objc2::msg_send![
+            &preferences,
+            setValue: Some(&*value),
+            forKey: ns_string!("developerExtrasEnabled")
+        ];
+    });
+}
+
+#[cfg(target_os = "macos")]
+pub fn disable_automatic_devtools_shortcuts(window: &tauri::WebviewWindow) {
+    set_macos_devtools_shortcuts(window, false);
+}
+
+/// WKWebView owns Cmd+Option+I before JavaScript can cancel it. Enable that native accelerator only
+/// while an HTML preview iframe owns focus; all other document surfaces keep it disabled.
+#[tauri::command]
+pub fn set_devtools_shortcut_scope(window: tauri::WebviewWindow, enabled: bool) {
+    #[cfg(target_os = "macos")]
+    set_macos_devtools_shortcuts(&window, enabled);
+
+    #[cfg(not(target_os = "macos"))]
+    let _ = (window, enabled);
+}
+
+/// Open native WebView devtools. Preview frames own invocation; ViewRight's parent document consumes
+/// inspect shortcuts without calling this command. `WebviewWindow::open_devtools` is gated by tauri's
+/// own `devtools` feature, which we
 /// enable in Cargo.toml — so it's available in ALL builds (debug AND release) and needs no cfg here.
 /// (The earlier `#[cfg(feature = "devtools")]` was wrong: it referenced viewright's crate features,
 /// not tauri's, so it was always false in release and silently compiled a no-op — F12 did nothing.)
 #[tauri::command]
 pub fn open_devtools(window: tauri::WebviewWindow) {
+    #[cfg(target_os = "macos")]
+    {
+        // Wry's macOS implementation sends only `_WKInspector.show`, which restores whichever tab
+        // was last active. Keep WebKit's picker off so opening never arms whole-window selection.
+        let _ = window.with_webview(|platform| unsafe {
+            use objc2::rc::Retained;
+            use objc2::runtime::AnyObject;
+
+            let webview = &*(platform.inner() as *mut AnyObject);
+            let inspector: Retained<AnyObject> = objc2::msg_send![webview, _inspector];
+            let (): () = objc2::msg_send![&inspector, show];
+            let selection_active: bool = objc2::msg_send![&inspector, isElementSelectionActive];
+            if selection_active {
+                let (): () = objc2::msg_send![&inspector, toggleElementSelection];
+            }
+        });
+    }
+
+    #[cfg(not(target_os = "macos"))]
     window.open_devtools();
 }
 

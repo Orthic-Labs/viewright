@@ -17,7 +17,12 @@ import {
   trackHtmlIframe,
   trackHtmlObserver,
 } from "./htmlResourceLifecycle";
-import { grantRelativeFile, openDevtools, openExternal } from "../../state/tauriBridge";
+import {
+  grantRelativeFile,
+  openDevtools,
+  openExternal,
+  setDevtoolsShortcutScope,
+} from "../../state/tauriBridge";
 import { BackToTopButton } from "../BackToTopButton";
 import {
   safeBlockTargetFromElement,
@@ -35,6 +40,22 @@ import {
   webKitSelectedWordTarget,
 } from "./htmlViewerUtils";
 import { publishHtmlSurface } from "./htmlBridgeScript";
+
+function stripSafeResourceHints(html: string): string {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const speculative = new Set([
+    "dns-prefetch",
+    "modulepreload",
+    "preconnect",
+    "prefetch",
+    "preload",
+  ]);
+  for (const link of Array.from(doc.querySelectorAll<HTMLLinkElement>("link[rel]"))) {
+    const rels = link.rel.toLowerCase().split(/\s+/).filter(Boolean);
+    if (rels.some((rel) => speculative.has(rel))) link.remove();
+  }
+  return `<!doctype html>${doc.documentElement.outerHTML}`;
+}
 
 /**
  * Renders opened .html in a sanitized, scriptless, **no-network** iframe.
@@ -132,6 +153,7 @@ export function HtmlViewer({
   rootPathRef.current = rootPath;
   const siteRootRef = useRef(siteRoot);
   siteRootRef.current = siteRoot;
+  const ownsDevtoolsScopeRef = useRef(false);
   const safeZoomRef = useRef(1);
   const zoomHudTimerRef = useRef<number | null>(null);
   const [zoomHud, setZoomHud] = useState<string | null>(null);
@@ -219,7 +241,9 @@ export function HtmlViewer({
       // Strict CSP: no network of any kind, inline styles + local/data assets only. Injected at the START
       // of <head> so it governs everything that follows.
       const viewport = `<meta name="viewport" content="width=device-width, initial-scale=1">`;
-      const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src viewright-site: data: blob:; media-src viewright-site: data: blob:; style-src 'unsafe-inline' viewright-site:; font-src viewright-site: data:; base-uri viewright-site:; form-action 'none'">`;
+      // Explicit script-src 'none' is redundant for policy but required to suppress WebKit 218086:
+      // Safari otherwise reports every parent-owned event listener on scriptless srcdoc as blocked.
+      const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; img-src viewright-site: data: blob:; media-src viewright-site: data: blob:; style-src 'unsafe-inline' viewright-site:; font-src viewright-site: data:; base-uri viewright-site:; form-action 'none'">`;
       const clean = DOMPurify.sanitize(inlined, {
         WHOLE_DOCUMENT: true,
         // <base> is ours (injected by buildPreviewHtml, and any page-authored one was removed
@@ -228,7 +252,9 @@ export function HtmlViewer({
         FORBID_TAGS: ["script", "iframe", "object", "embed", "form"],
         FORBID_ATTR: ["onerror", "onload", "onclick"],
       });
-      const brokered = neutralizePreviewLinks(clean);
+      // Safe mode already resolves local assets before commit. Speculative resource hints cannot
+      // improve this scriptless frame and otherwise produce CSP/403/unused-preload console noise.
+      const brokered = neutralizePreviewLinks(stripSafeResourceHints(clean));
       const hasViewport = /<meta\s+[^>]*name=["']viewport["'][^>]*>/i.test(brokered);
       const inject = `${csp}${hasViewport ? "" : viewport}${htmlThemeStyleHtml()}`;
       const next = brokered.includes("<head>")
@@ -691,8 +717,18 @@ export function HtmlViewer({
 
   useEffect(() => {
     trackHtmlIframe(1);
-    return () => trackHtmlIframe(-1);
+    return () => {
+      if (ownsDevtoolsScopeRef.current) void setDevtoolsShortcutScope(false);
+      trackHtmlIframe(-1);
+    };
   }, []);
+
+  useEffect(() => {
+    if (!active && ownsDevtoolsScopeRef.current) {
+      ownsDevtoolsScopeRef.current = false;
+      void setDevtoolsShortcutScope(false);
+    }
+  }, [active]);
 
   useEffect(() => {
     if (docRef.current?.documentElement)
@@ -720,6 +756,16 @@ export function HtmlViewer({
         title="HTML preview"
         sandbox="allow-same-origin"
         srcDoc={srcDoc}
+        onFocus={() => {
+          if (!active) return;
+          ownsDevtoolsScopeRef.current = true;
+          void setDevtoolsShortcutScope(true);
+        }}
+        onBlur={() => {
+          if (!ownsDevtoolsScopeRef.current) return;
+          ownsDevtoolsScopeRef.current = false;
+          void setDevtoolsShortcutScope(false);
+        }}
         className="h-full w-full border-0"
         // See HtmlDocument: match the app scheme + ink so a mode switch doesn't flash white.
         style={{ colorScheme: appColorScheme(), background: "var(--ink)" }}
