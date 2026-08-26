@@ -1,10 +1,10 @@
 # ViewRight Third-Party Notices
 
 **Notice version 1.0 · Effective July 16, 2026**
-**Product:** ViewRight 0.1.105 for Windows and macOS
+**Product:** ViewRight 0.1.106 for Windows and macOS
 **Publisher:** Damned Ventures LLC
 
-Build provenance: ViewRight 0.1.105; supported targets `x86_64-pc-windows-msvc`, `aarch64-apple-darwin`, and `x86_64-apple-darwin`.
+Build provenance: ViewRight 0.1.106; supported targets `x86_64-pc-windows-msvc`, `aarch64-apple-darwin`, and `x86_64-apple-darwin`.
 inputs: `pnpm-lock.yaml` sha256=`9e1f34589f5e7cde17735248b0d001414d3dfda308ec0bafcec81ee9475ecc1d`; `src-tauri/Cargo.lock` sha256=`4d9ddc9603e2b2667b78f10b27583c6e023ec5b2ca2a0a5d24d4232a2aac600f`.
 generated-by=`@rightkit/legal` notice contract 1 plus `cargo-about 0.9.1` and `pnpm licenses list --prod`.
 
