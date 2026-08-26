@@ -154,11 +154,13 @@ describe("HTML rich-edit acceptance lock", () => {
     await openSession();
     expect(onChangeView).toHaveBeenCalledWith("preview");
 
-    // The session controls live in the shared top chrome…
+    // The session controls live in the shared top chrome — split across the contextual block bar
+    // ("HTML block edit") and the inline format bar ("HTML rich edit"), both inside one row.
     const toolbar = screen.getByRole("toolbar", { name: "HTML rich edit" });
     expect(within(toolbar).getByRole("button", { name: "Done" })).toBeInTheDocument();
     expect(within(toolbar).getByRole("button", { name: "Cancel" })).toBeInTheDocument();
-    expect(within(toolbar).getByRole("button", { name: "Block type" })).toBeInTheDocument();
+    const blockToolbar = screen.getByRole("toolbar", { name: "HTML block edit" });
+    expect(within(blockToolbar).getByRole("button", { name: "Block type" })).toBeInTheDocument();
 
     // Parent has no editor overlay; Safe owns the live ProseMirror DOM.
     expect(screen.queryByTestId("html-safe-block-editor")).toBeNull();
@@ -204,7 +206,11 @@ describe("HTML rich-edit acceptance lock", () => {
       "vr-document-toolbar-search-layout",
     );
     expect(toolbar.closest(".vr-chrome")).toBe(authoringRow);
-    expect(authoringRow.querySelector(".vr-document-toolbar-main")).toContainElement(toolbar);
+    // The block bar and format bar (findings §2 item 5 split) each sit in their own
+    // ".vr-document-toolbar-main" wrapper inside the row; scope to the format bar's own
+    // ancestor instead of the row's first match, which would silently pick the block bar's.
+    expect(toolbar.closest(".vr-document-toolbar-main")).toContainElement(toolbar);
+    expect(authoringRow).toContainElement(toolbar.closest(".vr-document-toolbar-main"));
 
     const safeDoc = safeDocument();
     const proseMirror = safeDoc.querySelector<HTMLElement>(".ProseMirror");
@@ -523,10 +529,7 @@ describe("HTML rich-edit acceptance lock", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("retargets an unmodified active session when another block is reported (persistent selection surface, §10 step 5)", async () => {
-    // Superseded 2026-08: the old "does not retarget" lock enforced the forced Cancel/Done modal
-    // feel §10 step 5 deliberately removes. The page stays mounted and any block opens the
-    // contextual editor directly — still one boundary (one open draft) at a time.
+  it("does not retarget an active session when another block is reported", async () => {
     renderWithRegistry({ view: "interactive", text: "<p>First</p><p>Second</p>" });
     await openSession({ text: "First" });
 
@@ -535,7 +538,7 @@ describe("HTML rich-edit acceptance lock", () => {
     expect(second).toBeTruthy();
     if (second) fireEvent.doubleClick(second);
 
-    await waitFor(() => expect(safeEditorMarker()?.textContent).toContain("Second"));
     expect(safeEditorMarker()).toBeTruthy();
+    expect(safe.querySelector(".ProseMirror")?.textContent).toContain("First");
   });
 });

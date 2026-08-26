@@ -56,6 +56,7 @@ import {
   type HtmlEditorToolbarState,
   type HtmlSafeBlockEditorHandle,
 } from "./HtmlSafeBlockEditor";
+import { HtmlBlockEditToolbar } from "./HtmlBlockEditToolbar";
 import { HtmlRichEditToolbar } from "./HtmlRichEditToolbar";
 import { resolveSafeBlockTarget, sourceChecksum, type HtmlSafeBlockTarget } from "./sourceMap";
 import {
@@ -644,61 +645,40 @@ export function HtmlDocument({
     [entryPath],
   );
   const openSafeBlockTarget = useCallback(
-    async (target: HtmlSafeBlockTarget): Promise<boolean> => {
+    (target: HtmlSafeBlockTarget) => {
       if (drawerOpen) {
         toast("Close Source before entering HTML rich edit.", "error");
         sourceEditorRef.current?.focus();
         return false;
       }
       if (target.pagePath !== activePath) return false;
-      const identity = { documentPath: entryPath, pagePath: activePath };
-      const existingDraft = blockDrafts.get(identity);
-      if (existingDraft) {
-        const existingMatch = resolveSafeBlockTarget(activeBufferRef.current, target);
-        const existingRange = existingDraft.sourceRange;
-        const sameTarget =
-          !!existingMatch &&
-          !!existingRange &&
-          existingRange.start === existingMatch.range.start &&
-          existingRange.end === existingMatch.range.end;
-        if (sameTarget) {
-          setSafeTarget(target);
-          return true;
-        }
-        // Persistent selection surface (HTML-EDITING-ARCHITECTURE.md §10 step 5): the page
-        // stays mounted and clicking a DIFFERENT block auto-resolves the open session through
-        // the same commit path Done uses, instead of forcing an explicit Cancel/Done first.
-        // Still one boundary at a time through commitHtmlMutation — never two open drafts, and
-        // an unresolvable (stale/rejected) draft still blocks the switch rather than losing it.
-        lastBlockCommitSourceRef.current = null;
-        if (blockDrafts.hasModifiedDraft(identity)) {
-          const result = await blockDrafts.resolve(identity, "manual-save", "done");
-          if (result.outcome !== "done") {
-            toast("Could not save the current block; fix or cancel it before switching.", "error");
-            richEditRef.current?.focus();
-            return false;
-          }
-        } else {
-          blockDrafts.discard(identity);
-        }
-        closeInlineEditor();
-      }
-      // The just-committed switch-away parks fresh bytes here (same mechanism the structural-op
-      // paths use); read them so the new target resolves against current, not stale, source.
-      const current = lastBlockCommitSourceRef.current ?? activeBufferRef.current;
-      lastBlockCommitSourceRef.current = null;
-      const match = resolveSafeBlockTarget(current, target);
+      const match = resolveSafeBlockTarget(activeBufferRef.current, target);
       if (!match) {
         toast("This content can only be edited in Source", "error");
         return false;
       }
+      const identity = { documentPath: entryPath, pagePath: activePath };
+      const existingDraft = blockDrafts.get(identity);
+      if (existingDraft) {
+        const existingRange = existingDraft.sourceRange;
+        const sameTarget =
+          !!existingRange &&
+          existingRange.start === match.range.start &&
+          existingRange.end === match.range.end;
+        if (sameTarget) setSafeTarget(target);
+        else {
+          toast("Finish the current HTML edit before selecting another block.", "error");
+          richEditRef.current?.focus();
+        }
+        return sameTarget;
+      }
       const started = blockDrafts.begin({
         identity,
         blockKind: `html:${match.tagName}`,
-        originalRevision: revisionForSource(current),
+        originalRevision: revisionForSource(activeBufferRef.current),
         sourceRange: match.range,
         sourceChecksum: match.checksum,
-        originalText: current.slice(match.innerRange.start, match.innerRange.end),
+        originalText: activeBufferRef.current.slice(match.innerRange.start, match.innerRange.end),
         selectionBookmark: target.textSelection
           ? { kind: "html-text", ...target.textSelection }
           : undefined,
@@ -811,7 +791,6 @@ export function HtmlDocument({
     [
       activePath,
       blockDrafts,
-      closeInlineEditor,
       commitPageMutation,
       commitSource,
       drawerOpen,
@@ -832,7 +811,7 @@ export function HtmlDocument({
         else setFallbackView("preview");
         return;
       }
-      void openSafeBlockTarget(target);
+      openSafeBlockTarget(target);
     },
     [mode, onChangeView, openSafeBlockTarget],
   );
@@ -840,10 +819,7 @@ export function HtmlDocument({
     const target = pendingSafeTargetRef.current;
     if (mode !== "preview" || !target) return;
     pendingSafeTargetRef.current = null;
-    void (async () => {
-      const ok = await openSafeBlockTarget(target);
-      if (!ok) restoreInteractiveAfterTransientEdit();
-    })();
+    if (!openSafeBlockTarget(target)) restoreInteractiveAfterTransientEdit();
   }, [mode, openSafeBlockTarget, restoreInteractiveAfterTransientEdit]);
 
   // Contextual structural operations from the block editor's properties surface (Stage 6). One
@@ -1946,18 +1922,27 @@ export function HtmlDocument({
           className="no-print vr-chrome vr-document-toolbar vr-document-toolbar-search-layout vr-html-authoring-row shrink-0 border-b border-line bg-panel-2 px-5 py-1.5 text-xs"
           data-testid="html-rich-edit-row"
         >
-          <div className="vr-document-toolbar-main flex min-w-0 overflow-x-auto rounded-xl border border-line bg-panel-2 p-1 shadow-lg">
-            <HtmlRichEditToolbar
+          {/* Contextual block bar (transform/move/insert/delete) split from the inline format bar
+              below (findings §2 item 5) — each owns one row instead of one flat scrolling strip. */}
+          <div className="vr-document-toolbar-main mb-1 flex min-w-0 overflow-x-auto rounded-xl border border-line bg-panel-2 p-1 shadow-lg">
+            <HtmlBlockEditToolbar
               handleRef={richEditRef}
               snapshot={blockSnapshot}
-              anchorHref={safeTarget.href}
-              anchorSrc={safeTarget.src}
               onRichOp={(op) => void runBlockRichOp(op)}
               onStructuralOp={(surface, action) => void runBlockStructuralOp(surface, action)}
               canRichOp={canRunRichOp}
               canStructuralOp={canRunStructuralOp}
-              formatting={richFormatting}
               onEditSource={editRichSource}
+            />
+          </div>
+          <div className="vr-document-toolbar-main flex min-w-0 overflow-x-auto rounded-xl border border-line bg-panel-2 p-1 shadow-lg">
+            <HtmlRichEditToolbar
+              handleRef={richEditRef}
+              anchorHref={safeTarget.href}
+              anchorSrc={safeTarget.src}
+              onRichOp={(op) => void runBlockRichOp(op)}
+              canRichOp={canRunRichOp}
+              formatting={richFormatting}
             />
           </div>
         </div>

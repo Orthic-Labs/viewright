@@ -1,8 +1,7 @@
 import type { RefObject } from "react";
 import { ColorGrid, Dropdown, Group, Item, Sep, TBtn } from "../toolbarPrimitives";
 import { DocumentToolbarShell } from "../DocumentToolbarShell";
-import type { BlockDraftSnapshot } from "../../app/blockDrafts";
-import type { RichBlockOp, StructuralAction, StructuralSurface } from "./htmlOperationPlanner";
+import type { RichBlockOp } from "./htmlOperationPlanner";
 import type { HtmlEditorToolbarState, HtmlSafeBlockEditorHandle } from "./HtmlSafeBlockEditor";
 import {
   HTML_HIGHLIGHT_COLORS,
@@ -11,74 +10,31 @@ import {
   HTML_TEXT_COLORS,
 } from "./htmlTextStyle";
 
-// The "+" block inserter — each entry names the tag `insertSiblingPlan` inserts (Gutenberg's "+"
-// menu, sans drag-and-drop). "Heading" defaults to h2, matching the markdown block-insert
-// convention; "Image" delegates to the existing per-block image flow rather than duplicating it,
-// since a bare inserted <img> outside any container is not valid block content on its own.
-const INSERT_BLOCK_TYPES: ReadonlyArray<{ label: string; tag: string }> = [
-  { label: "Paragraph", tag: "p" },
-  { label: "Heading", tag: "h2" },
-  { label: "Bulleted list", tag: "ul" },
-  { label: "Quote", tag: "blockquote" },
-  { label: "Code block", tag: "pre" },
-  { label: "Divider", tag: "hr" },
-  { label: "Table", tag: "table" },
-];
-
-// Must stay identical to the renameable tag set the visual schema can round-trip.
-const BLOCK_TYPES = [
-  "p",
-  "h1",
-  "h2",
-  "h3",
-  "h4",
-  "h5",
-  "h6",
-  "div",
-  "section",
-  "article",
-  "blockquote",
-  "pre",
-] as const;
-
-/** Rich-edit controls for an active HTML block session in the document top toolbar. */
+/**
+ * Inline FORMAT bar for an active HTML block session — marks, font/color, links, image, and the
+ * session Cancel/Done controls. Block-shape commands (type, move, insert, wrap, delete) live in
+ * the separate `HtmlBlockEditToolbar` (findings §2 item 5: split contextual block bar from inline
+ * format bar instead of one flat scrolling strip).
+ */
 export function HtmlRichEditToolbar({
   handleRef,
-  snapshot,
   anchorHref,
   anchorSrc,
   onRichOp,
-  onStructuralOp,
   canRichOp,
-  canStructuralOp,
   formatting,
-  onEditSource,
 }: {
   handleRef: RefObject<HtmlSafeBlockEditorHandle | null>;
-  snapshot: BlockDraftSnapshot;
   anchorHref?: string;
   anchorSrc?: string;
   onRichOp?: (op: RichBlockOp) => void;
-  onStructuralOp?: (surface: StructuralSurface, action: StructuralAction) => void;
   /** Planner-backed applicability supplied by HtmlDocument; never duplicate HTML rules here. */
   canRichOp?: (op: RichBlockOp) => boolean;
-  /** Planner-backed structural applicability supplied by HtmlDocument. */
-  canStructuralOp?: (surface: StructuralSurface, action: StructuralAction) => boolean;
   /** Derived from current transient PM state, not copied into HTML source semantics. */
   formatting?: HtmlEditorToolbarState;
-  /** Discards this session before routing to existing HTML Source surface. */
-  onEditSource?: () => void | Promise<void>;
 }) {
-  const tag = (snapshot.targetTag ?? snapshot.blockKind).replace(/^html:/, "") || "p";
-  const renameable = tag !== "li" && tag !== "td" && tag !== "th" && tag !== "tr";
-  const tableCell = tag === "td" || tag === "th";
-  const listItem = tag === "li";
-  const structural = (surface: StructuralSurface, action: StructuralAction) =>
-    onStructuralOp?.(surface, action);
   const runRich = (op: RichBlockOp) => onRichOp?.(op);
   const richEnabled = (op: RichBlockOp) => canRichOp?.(op) ?? true;
-  const structuralEnabled = (surface: StructuralSurface, action: StructuralAction) =>
-    canStructuralOp?.(surface, action) ?? true;
   const runHandle = (fn: (handle: HtmlSafeBlockEditorHandle) => void) => {
     const handle = handleRef.current;
     if (handle) fn(handle);
@@ -99,50 +55,6 @@ export function HtmlRichEditToolbar({
         HTML
       </span>
 
-      <Dropdown label="+ Insert" title="+ Insert" minWidth={72} panelWidth={168}>
-        {(close) => (
-          <>
-            {INSERT_BLOCK_TYPES.map(({ label, tag }) => (
-              <Item
-                key={tag}
-                disabled={!richEnabled({ kind: "insertSibling", tag, position: "after" })}
-                onRun={() =>
-                  closeAfter(close, () => runRich({ kind: "insertSibling", tag, position: "after" }))
-                }
-              >
-                {label}
-              </Item>
-            ))}
-            <Item onRun={() => closeAfter(close, () => runHandle((handle) => handle.requestInsertImage()))}>
-              Image
-            </Item>
-          </>
-        )}
-      </Dropdown>
-
-      <Sep />
-
-      {renameable && (
-        <Dropdown label={`<${tag}>`} title="Block type" minWidth={88} panelWidth={132}>
-          {(close) => (
-            <>
-              {BLOCK_TYPES.map((option) => (
-                <Item
-                  key={option}
-                  active={option === tag}
-                  onRun={() =>
-                    closeAfter(close, () => runHandle((handle) => handle.changeBlockType(option)))
-                  }
-                >
-                  {`<${option}>`}
-                </Item>
-              ))}
-            </>
-          )}
-        </Dropdown>
-      )}
-
-      <Sep />
       <Dropdown
         label={
           formatting?.textStyle.fontFamily.mixed
@@ -353,124 +265,6 @@ export function HtmlRichEditToolbar({
           />
         )}
       </Group>
-
-      <Sep />
-      <Group>
-        <TBtn
-          label="↑"
-          ariaLabel="Move block up"
-          title="Move this block before its previous sibling"
-          width={28}
-          disabled={!richEnabled({ kind: "moveUp" })}
-          onRun={() => runRich({ kind: "moveUp" })}
-        />
-        <TBtn
-          label="↓"
-          ariaLabel="Move block down"
-          title="Move this block after its next sibling"
-          width={28}
-          disabled={!richEnabled({ kind: "moveDown" })}
-          onRun={() => runRich({ kind: "moveDown" })}
-        />
-      </Group>
-
-      <Sep />
-      {tableCell && (
-        <>
-          <Dropdown label="Row" title="Row" minWidth={58} panelWidth={164}>
-            {(close) => (
-              <>
-                <Item
-                  disabled={!structuralEnabled("table", "insertRow")}
-                  onRun={() => closeAfter(close, () => structural("table", "insertRow"))}
-                >
-                  Insert table row below
-                </Item>
-                <Item
-                  disabled={!structuralEnabled("table", "deleteRow")}
-                  onRun={() => closeAfter(close, () => structural("table", "deleteRow"))}
-                >
-                  Delete table row
-                </Item>
-              </>
-            )}
-          </Dropdown>
-          <Dropdown label="Column" title="Column" minWidth={70} panelWidth={164}>
-            {(close) => (
-              <>
-                <Item
-                  disabled={!structuralEnabled("table", "insertColumn")}
-                  onRun={() => closeAfter(close, () => structural("table", "insertColumn"))}
-                >
-                  Insert table column
-                </Item>
-                <Item
-                  disabled={!structuralEnabled("table", "deleteColumn")}
-                  onRun={() => closeAfter(close, () => structural("table", "deleteColumn"))}
-                >
-                  Delete table column
-                </Item>
-              </>
-            )}
-          </Dropdown>
-        </>
-      )}
-      {listItem && (
-        <Dropdown label="Item" title="Item" minWidth={58} panelWidth={148}>
-          {(close) => (
-            <>
-              <Item
-                disabled={!structuralEnabled("list", "insertItem")}
-                onRun={() => closeAfter(close, () => structural("list", "insertItem"))}
-              >
-                Insert list item
-              </Item>
-              <Item
-                disabled={!structuralEnabled("list", "deleteItem")}
-                onRun={() => closeAfter(close, () => structural("list", "deleteItem"))}
-              >
-                Delete list item
-              </Item>
-            </>
-          )}
-        </Dropdown>
-      )}
-      <Dropdown label="More" title="More" minWidth={64} panelWidth={156}>
-        {(close) => (
-          <>
-            <Item
-              onRun={() =>
-                closeAfter(close, () => runHandle((handle) => handle.requestProperties()))
-              }
-            >
-              Properties
-            </Item>
-            <Item onRun={() => closeAfter(close, () => void onEditSource?.())}>Edit source</Item>
-            {!tableCell && !listItem && (
-              <>
-                <Item
-                  disabled={!richEnabled({ kind: "wrap" })}
-                  onRun={() => closeAfter(close, () => runRich({ kind: "wrap" }))}
-                >
-                  Wrap block
-                </Item>
-                <Item
-                  disabled={!richEnabled({ kind: "unwrap" })}
-                  onRun={() => closeAfter(close, () => runRich({ kind: "unwrap" }))}
-                >
-                  Unwrap block
-                </Item>
-                <Item
-                  disabled={!richEnabled({ kind: "deleteNode" })}
-                  onRun={() => closeAfter(close, () => runRich({ kind: "deleteNode" }))}
-                >
-                  Delete block
-                </Item>
-              </>
-            )}
-          </>
-        )}
-      </Dropdown>
 
       <Sep />
       <Group>
