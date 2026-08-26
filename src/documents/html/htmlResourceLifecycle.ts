@@ -101,6 +101,8 @@ export class HtmlLruCache<T> {
 export interface HtmlSourceMapCacheEntry {
   source: string;
   tree: unknown;
+  /** Parse5 diagnostics captured alongside `tree`, when the parse collected them. */
+  errors?: Array<{ code: string; offset: number }>;
 }
 export const htmlSourceMapCache = new HtmlLruCache<HtmlSourceMapCacheEntry>(8);
 export const htmlSrcDocCache = new HtmlLruCache<string>(8);

@@ -1,5 +1,11 @@
 import * as parse5 from "parse5";
-import { buildHtmlShellInfo, sourceChecksum, type HtmlParseNode } from "./sourceMap";
+import {
+  buildHtmlShellInfo,
+  getCachedParseEntry,
+  setCachedParseEntry,
+  sourceChecksum,
+  type HtmlParseNode,
+} from "./sourceMap";
 
 /**
  * HTML source-range transaction engine (architecture: HTML-EDITING-ARCHITECTURE-FINAL.md).
@@ -246,6 +252,27 @@ function parseWithDiagnostics(source: string): { tree: HtmlParseNode; errors: Pa
     },
   });
   return { tree, errors };
+}
+
+/**
+ * Same contract as `parseWithDiagnostics`, but for the pre-edit `source` string only:
+ * reuse sourceMap's parse-tree cache (keyed by checksum + exact string match) when it
+ * already holds a tree parsed *with* diagnostics captured, instead of reparsing a
+ * string sourceMap has already parsed this revision. Only ever call this with the
+ * commit's pre-edit `source` — the post-edit `candidate` is a fresh string that
+ * legitimately can't be pre-cached and must go through `parseWithDiagnostics` directly.
+ */
+function parseSourceWithDiagnosticsCached(source: string): { tree: HtmlParseNode; errors: ParseDiagnostic[] } {
+  const cached = getCachedParseEntry(source);
+  if (cached && cached.errors) {
+    // Diagnostics contract only holds when the cached entry was itself produced
+    // with onParseError wired up (errors explicitly present, not just a bare tree
+    // cached by some other parseHtmlTree() call site).
+    return { tree: cached.tree, errors: cached.errors };
+  }
+  const result = parseWithDiagnostics(source);
+  setCachedParseEntry(source, result.tree, result.errors);
+  return result;
 }
 
 /**
@@ -507,7 +534,7 @@ export function commitHtmlMutation(
   const parseValidation = options.parseValidation !== false;
   const structuralValidation = options.structuralValidation !== false;
   if (parseValidation || structuralValidation) {
-    const before = parseWithDiagnostics(source);
+    const before = parseSourceWithDiagnosticsCached(source);
     const after = parseWithDiagnostics(candidate);
 
     // Section 10 — parser diagnostics.

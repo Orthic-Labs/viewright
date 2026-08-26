@@ -150,11 +150,22 @@ function inlineStyleFromElement(element: Element): HtmlInlineStyle | undefined {
   };
 }
 
+// Last-value memo: call sites cluster many checksum(source) calls per edit/commit
+// cycle against the same unchanged string identity — avoid rehashing the whole
+// string each time. Keyed by string identity, not content, so it's O(1) on repeat
+// calls with the same reference and falls back to a fresh hash otherwise.
+let lastChecksumInput: string | null = null;
+let lastChecksumOutput = "";
+
 export function sourceChecksum(value: string): string {
+  if (value === lastChecksumInput) return lastChecksumOutput;
   // Stable, non-cryptographic identity used only to detect a stale local source range.
   let hash = 2166136261;
   for (let i = 0; i < value.length; i++) hash = Math.imul(hash ^ value.charCodeAt(i), 16777619);
-  return (hash >>> 0).toString(36);
+  const result = (hash >>> 0).toString(36);
+  lastChecksumInput = value;
+  lastChecksumOutput = result;
+  return result;
 }
 
 // Cache parsed HTML trees by source checksum so pointer movement
@@ -169,6 +180,29 @@ function getCachedTree(source: string): unknown | null {
 
 function setCachedTree(source: string, tree: unknown): void {
   htmlSourceMapCache.set(sourceChecksum(source), { source, tree });
+}
+
+/**
+ * Full cache entry lookup (tree + diagnostics, when captured), for consumers that
+ * need parse diagnostics alongside the tree — e.g. the mutation engine's source-side
+ * parse — without re-parsing a string sourceMap already has cached.
+ */
+export function getCachedParseEntry(
+  source: string,
+): { tree: HtmlParseNode; errors?: Array<{ code: string; offset: number }> } | null {
+  const checksum = sourceChecksum(source);
+  const cached = htmlSourceMapCache.get(checksum);
+  if (!cached || cached.source !== source) return null;
+  return { tree: cached.tree as HtmlParseNode, errors: cached.errors };
+}
+
+/** Cache a tree together with the diagnostics collected while parsing it. */
+export function setCachedParseEntry(
+  source: string,
+  tree: HtmlParseNode,
+  errors: Array<{ code: string; offset: number }>,
+): void {
+  htmlSourceMapCache.set(sourceChecksum(source), { source, tree, errors });
 }
 
 export function clearHtmlSourceMapCache(): void {
