@@ -368,6 +368,7 @@ pub fn run() {
             commands::revoke_path,
             commands::list_sibling_images,
             commands::file_fingerprint,
+            commands::edit_pdf_text,
             commands::print_current_webview,
             commands::open_print_preview_window,
             commands::take_print_preview_payload,

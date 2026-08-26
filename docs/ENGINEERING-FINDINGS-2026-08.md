@@ -239,13 +239,25 @@ wiring job, not a missing capability.
    parsed pdf-lib document resident during ordinary viewing. Note pdf-lib **cannot edit
    or remove existing page text** — it complements pdf.js, it does not reach the
    deferred content-editing tier in #4. Pairs cleanly with #1 if adopted.
-4. **Defer true in-place text-content editing.** Acrobat-style reflow needs
-   content-stream rewriting + font subsetting (PDFium / MuPDF class). Rabbit hole; not
-   expected at launch.
+4. **In-place existing-text editing — DECISION (2026-08-27): build it natively, do not
+   defer.** Product direction is to genuinely edit the original text baked into a PDF,
+   not merely annotate over it. This is content-stream rewriting (find the `Tj`/`TJ`
+   text-show operators, replace the string, write back) plus the hard part: embedded
+   **font subsets** (retyping a glyph the subset lacks requires subsetting/embedding a
+   fallback font) and no reflow.
+   - **Engine choice: `lopdf` (pure Rust, MIT), in `src-tauri/`.** Lighter than PDFium
+     (no bundled native binary) and license-clean. PDFium (`pdfium-render`, BSD) is the
+     escalation path only if lopdf's manual glyph/width work proves too painful. **MuPDF
+     is rejected on licensing** (AGPL / paid commercial — a landmine for a paid product).
+   - **pdf.js stays** as the render + annotation layer (#1–#2); the native lopdf layer
+     only handles edit-and-write-back. They are complementary, not redundant.
+   - Sequenced as a **feasibility spike first** (`src-tauri/src/commands/pdf_text_edit.rs`):
+     prove one existing-text edit round-trips and measure the font-subset wall before
+     scoping the full click-to-edit-text feature (est. ~1–2 weeks, font edge-cases the
+     variable).
 
-This stays **view-first** (locked invariant), reuses the installed dependency, and adds
-at most one light dependency. One wiring spike should confirm the v6 editor API surface
-(`annotationEditorMode`, `saveDocument`) before committing.
+This stays **view-first** (locked invariant): the pure viewer and annotation layer must
+not regress when the native edit path lands.
 
 ---
 

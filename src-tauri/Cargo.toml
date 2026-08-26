@@ -58,6 +58,9 @@ rightkit-logs = "=0.1.0"
 rightkit-license = "=0.1.3"
 rightkit-tauri = "=0.1.1"
 ureq = "3.4.0"
+# Spike dependency for PDF existing-text editing (src-tauri/src/commands/pdf_text_edit.rs). Not yet
+# wired to a #[tauri::command]; low-level PDF object/content-stream access for a feasibility check.
+lopdf = "0.36.0"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56.0"
