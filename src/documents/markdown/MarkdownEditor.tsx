@@ -84,6 +84,13 @@ import {
   topLevelMarkdownBlockIndexAt,
   type MoveMarkdownBlockDirection,
 } from "./core/moveMarkdownBlock";
+import {
+  currentMarkdownTurnIntoKind,
+  markdownTurnIntoIsAvailable,
+  turnMarkdownBlockInto,
+  MARKDOWN_TURN_INTO_KINDS,
+  type MarkdownTurnIntoKind,
+} from "./blockEditing/transformMarkdownBlock";
 import { registerMarkdownDropTarget, type NativeDropPayload } from "../../app/dropCoordination";
 import { useOptionalBlockDrafts } from "../../app/BlockDraftContext";
 import {
@@ -130,6 +137,19 @@ export interface MarkdownToolbarState {
   readonly code: boolean;
   readonly highlight: boolean;
 }
+
+const TURN_INTO_LABELS: Record<MarkdownTurnIntoKind, string> = {
+  paragraph: "Paragraph",
+  "heading-1": "Heading 1",
+  "heading-2": "Heading 2",
+  "heading-3": "Heading 3",
+  "heading-4": "Heading 4",
+  "heading-5": "Heading 5",
+  "heading-6": "Heading 6",
+  blockquote: "Quote",
+  "bulleted-list": "Bulleted list",
+  "numbered-list": "Numbered list",
+};
 
 const EMPTY_SEARCH: SearchResult = { count: 0, activeIndex: -1 };
 const FIND_REPLACE_META = "viewright:markdown-find-replace";
@@ -281,7 +301,11 @@ export function MarkdownEditor({
     blockIndex: number;
     canUp: boolean;
     canDown: boolean;
+    turnIntoCurrent: MarkdownTurnIntoKind | null;
+    turnIntoOptions: readonly MarkdownTurnIntoKind[];
   } | null>(null);
+  const [turnIntoOpen, setTurnIntoOpen] = useState(false);
+  const turnIntoHostRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     onChangeRef.current = onChange;
@@ -465,12 +489,18 @@ export function MarkdownEditor({
       setBlockControls((prev) => (prev ? null : prev));
       return;
     }
+    const turnIntoCurrent = currentMarkdownTurnIntoKind(view.state);
+    const turnIntoOptions = MARKDOWN_TURN_INTO_KINDS.filter((kind) =>
+      markdownTurnIntoIsAvailable(view.state, kind),
+    );
     const next = {
       top: coords.top,
       left: coords.left,
       blockIndex,
       canUp: canMoveMarkdownBlock(snapshot, blockIndex, "up"),
       canDown: canMoveMarkdownBlock(snapshot, blockIndex, "down"),
+      turnIntoCurrent,
+      turnIntoOptions,
     };
     setBlockControls((prev) =>
       prev &&
@@ -478,11 +508,25 @@ export function MarkdownEditor({
       prev.left === next.left &&
       prev.blockIndex === next.blockIndex &&
       prev.canUp === next.canUp &&
-      prev.canDown === next.canDown
+      prev.canDown === next.canDown &&
+      prev.turnIntoCurrent === next.turnIntoCurrent &&
+      prev.turnIntoOptions.length === next.turnIntoOptions.length &&
+      prev.turnIntoOptions.every((kind, index) => kind === next.turnIntoOptions[index])
         ? prev
         : next,
     );
   }, [core]);
+
+  const runTurnInto = useCallback(
+    (kind: MarkdownTurnIntoKind) => {
+      const view = viewRef.current;
+      if (!view) return;
+      turnMarkdownBlockInto(kind)(view.state, view.dispatch);
+      setTurnIntoOpen(false);
+      view.focus();
+    },
+    [],
+  );
 
   const deleteMarkdownBlock = useCallback(
     (blockIndex: number) => {
@@ -895,6 +939,28 @@ export function MarkdownEditor({
     };
   }, [slashMenu, closeSlashMenu]);
 
+  useEffect(() => {
+    if (!turnIntoOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setTurnIntoOpen(false);
+    };
+    const onMouseDown = (event: MouseEvent) => {
+      const host = turnIntoHostRef.current;
+      if (host && event.target instanceof Node && host.contains(event.target)) return;
+      setTurnIntoOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    document.addEventListener("mousedown", onMouseDown, true);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+      document.removeEventListener("mousedown", onMouseDown, true);
+    };
+  }, [turnIntoOpen]);
+
+  useEffect(() => {
+    if (!blockControls) setTurnIntoOpen(false);
+  }, [blockControls]);
+
   const createState = useCallback(
     (source: string) =>
       EditorState.create({
@@ -1290,11 +1356,12 @@ export function MarkdownEditor({
       )}
       {blockControls && core && !slashMenu && (
         <div
+          ref={turnIntoHostRef}
           role="toolbar"
           aria-label="Block controls"
           data-testid="markdown-block-controls"
           style={{ position: "fixed", left: blockControls.left - 36, top: blockControls.top }}
-          className="vr-chrome z-20 flex flex-col gap-0.5 rounded-md border border-line bg-panel/95 p-0.5 shadow-md backdrop-blur-sm"
+          className="vr-chrome relative z-20 flex flex-col gap-0.5 rounded-md border border-line bg-panel/95 p-0.5 shadow-md backdrop-blur-sm"
         >
           <button
             type="button"
@@ -1331,6 +1398,43 @@ export function MarkdownEditor({
           >
             ✕
           </button>
+          {blockControls.turnIntoOptions.length > 0 && (
+            <button
+              type="button"
+              data-testid="md-block-turn-into"
+              aria-label="Turn into"
+              aria-expanded={turnIntoOpen}
+              title="Turn into…"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => setTurnIntoOpen((open) => !open)}
+              className="vr-press vr-focus grid h-6 w-6 place-items-center rounded text-[10px] text-muted hover:bg-ink hover:text-paper"
+            >
+              Aa
+            </button>
+          )}
+          {turnIntoOpen && blockControls.turnIntoOptions.length > 0 && (
+            <div
+              role="menu"
+              aria-label="Turn into"
+              data-testid="md-turn-into-menu"
+              style={{ position: "absolute", left: "100%", top: 0 }}
+              className="ml-1 w-40 rounded-md border border-line bg-panel/95 p-1 shadow-md backdrop-blur-sm"
+            >
+              {blockControls.turnIntoOptions.map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  role="menuitem"
+                  data-testid={`md-turn-into-${kind}`}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => runTurnInto(kind)}
+                  className="vr-press vr-focus block w-full rounded px-2 py-1 text-left text-[11px] text-muted hover:bg-ink hover:text-paper"
+                >
+                  {TURN_INTO_LABELS[kind]}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
       {imageDialogOpen && core && (

@@ -614,4 +614,82 @@ describe("MarkdownEditor behavior", () => {
     fireEvent.click(screen.getByTestId("md-block-delete"));
     await waitFor(() => expect(core.snapshot().logicalSource).toBe("Beta\n\nAlpha\n"));
   });
+
+  it("turns a paragraph into a heading via the block controls' Turn into menu", async () => {
+    const core = MarkdownDocumentCore.create({
+      documentId: "D:\\ViewRight QA\\turn-into.md",
+      initialLogicalSource: "Some paragraph text.\n",
+    });
+    let view: EditorView | null = null;
+    render(
+      <MarkdownEditor
+        text={core.snapshot().logicalSource}
+        core={core}
+        onChange={vi.fn()}
+        onEditorReady={(next) => {
+          view = next;
+        }}
+      />,
+    );
+
+    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    Object.defineProperty(view!, "coordsAtPos", {
+      configurable: true,
+      value: () => ({ left: 100, right: 100, top: 40, bottom: 60 }),
+    });
+    view!.dispatch(
+      view!.state.tr.setSelection(
+        TextSelection.create(view!.state.doc, textEnd(view!, "Some paragraph text.")),
+      ),
+    );
+
+    await screen.findByTestId("markdown-block-controls");
+    fireEvent.click(screen.getByTestId("md-block-turn-into"));
+    fireEvent.click(await screen.findByTestId("md-turn-into-heading-2"));
+
+    await waitFor(() =>
+      expect(core.snapshot().logicalSource).toBe("## Some paragraph text.\n"),
+    );
+    expect(screen.queryByTestId("md-turn-into-menu")).not.toBeInTheDocument();
+
+    // Undo is one step: back to the original paragraph in a single Ctrl+Z.
+    const editor = screen.getByRole("textbox", { name: "Markdown Hybrid editor" });
+    fireEvent.keyDown(editor, { key: "z", ctrlKey: true });
+    expect(core.snapshot().logicalSource).toBe("Some paragraph text.\n");
+  });
+
+  it("does not offer Turn into for a multi-item list (unsafe, would discard items)", async () => {
+    const core = MarkdownDocumentCore.create({
+      documentId: "D:\\ViewRight QA\\turn-into-unsafe.md",
+      initialLogicalSource: "- First\n- Second\n",
+    });
+    let view: EditorView | null = null;
+    render(
+      <MarkdownEditor
+        text={core.snapshot().logicalSource}
+        core={core}
+        onChange={vi.fn()}
+        onEditorReady={(next) => {
+          view = next;
+        }}
+      />,
+    );
+
+    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    Object.defineProperty(view!, "coordsAtPos", {
+      configurable: true,
+      value: () => ({ left: 100, right: 100, top: 40, bottom: 60 }),
+    });
+    view!.dispatch(
+      view!.state.tr.setSelection(TextSelection.create(view!.state.doc, textEnd(view!, "First"))),
+    );
+
+    await screen.findByTestId("markdown-block-controls");
+    // A multi-item list has no safe forward transform (paragraph would discard "Second"),
+    // and it's already a bulleted list, so numbered-list is its only safe target — the
+    // control must still exist but must never offer "Paragraph".
+    fireEvent.click(screen.getByTestId("md-block-turn-into"));
+    expect(screen.queryByTestId("md-turn-into-paragraph")).not.toBeInTheDocument();
+    expect(await screen.findByTestId("md-turn-into-numbered-list")).toBeInTheDocument();
+  });
 });
