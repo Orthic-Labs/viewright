@@ -434,34 +434,45 @@ fn apply_edits_to_operand(
             }
         }
 
-        // Resolved: this edit belongs to this run. Compute the actual replacement against the
-        // LIVE bytes (which may already carry an earlier, distinct edit's rewrite in this same
-        // operand — the whole point of chaining multiple edits through one operand). In the rare
-        // case a different edit's rewrite already ate this exact substring out from under us,
-        // there's nothing sane to apply; leave this edit unsatisfied so it surfaces honestly via
-        // `edits_not_found` rather than silently vanishing.
-        let Some(new_bytes) = try_replace_bytes(bytes, &edit.target, &edit.replacement) else {
-            continue;
-        };
-
+        // Resolved: this edit belongs to this run. The actual replacement bytes are computed
+        // below, against the LIVE bytes (which may already carry an earlier, distinct edit's
+        // rewrite in this same operand — the whole point of chaining multiple edits through one
+        // operand), using whichever encoding matches the font this run will actually render
+        // through (decided next). In the rare case a different edit's rewrite already ate this
+        // exact substring out from under us, there's nothing sane to apply; leave this edit
+        // unsatisfied so it surfaces honestly via `edits_not_found` rather than silently vanishing.
         let coverage = current_font.and_then(|name| font_map.get(name));
         let missing = coverage
             .map(|fc| coverage_missing_chars(fc, &edit.replacement))
             .unwrap_or_default();
 
         if missing.is_empty() {
+            // Normal path: still the original subset/base-14 font, so bytes are `replacement`'s
+            // raw UTF-8 bytes — matches this module's existing ASCII-byte-equals-char assumption
+            // for simple fonts (see `try_replace_bytes`'s doc comment).
+            let Some(new_bytes) = try_replace_bytes(bytes, &edit.target, &edit.replacement) else {
+                continue;
+            };
             *bytes = new_bytes;
             satisfied[i] = true;
             *edits_applied += 1;
             *page_changed = true;
         } else if fallback_font_name.is_some() && missing_chars_are_fallback_fixable(&missing) {
-            // FEATURE 2: every flagged char fits a base-14 standard font's built-in single-byte
-            // encoding — re-typeset this whole run in `fallback_font_name` instead of skipping.
-            // The caller brackets this run's operator with `Tf` swaps once it sees `used_fallback`;
-            // the byte-level replacement itself is identical to the normal-coverage path since
-            // base-14 WinAnsiEncoding shares this module's existing ASCII-byte-equals-char
-            // assumption (see `try_replace_bytes`'s doc comment). See FEATURE-2 FINDINGS at the
-            // module end for exactly what this can't cover (non-Latin1 chars, CID/Type0 fonts).
+            // FEATURE 2: every flagged char is representable by WinAnsiEncoding/CP1252 (ASCII,
+            // the direct 0xA0-0xFF Latin-1 range, or one of the 0x80-0x9F specials — smart quotes,
+            // en/em dash, œ/Œ, €, …, etc. — see `winansi_byte_for_char`). Re-typeset this whole run
+            // in `fallback_font_name` (a base-14 font whose resource dict is given an explicit
+            // `/Encoding /WinAnsiEncoding` by `ensure_base14_font_resource`) instead of skipping.
+            // The caller brackets this run's operator with `Tf` swaps once it sees `used_fallback`.
+            // CRITICAL: unlike the normal path, the replacement bytes here must be the actual
+            // single-byte WinAnsi CODES (`try_replace_bytes_winansi`), not `replacement`'s raw
+            // UTF-8 bytes — a curly quote's UTF-8 encoding is 3 bytes and would render as mojibake
+            // (or nothing) through a single-byte WinAnsiEncoding font. See FEATURE-2 FINDINGS at
+            // the module end for exactly what this still can't cover (real non-Latin1: Cyrillic,
+            // CJK, emoji, etc. — those have no WinAnsi byte at all — and CID/Type0 fonts).
+            let Some(new_bytes) = try_replace_bytes_winansi(bytes, &edit.target, &edit.replacement) else {
+                continue;
+            };
             *bytes = new_bytes;
             satisfied[i] = true;
             *edits_applied += 1;
@@ -483,14 +494,91 @@ fn apply_edits_to_operand(
     used_fallback
 }
 
-/// A base-14 standard font's built-in encoding (WinAnsiEncoding/StandardEncoding) only maps
-/// single-byte codes — the same Latin-1-ish scope this module's `try_replace_bytes` already
-/// assumes for every simple-font operand (see its doc comment). A missing-glyph set is
-/// fallback-fixable only if every flagged char fits that scope; anything beyond it (real
-/// non-Latin1 Unicode — Cyrillic, CJK, emoji, etc.) genuinely needs CID/Type0 font support this
-/// module doesn't have. See FEATURE-2 FINDINGS at the module end.
+/// A base-14 standard font, rendered through an explicit `/Encoding /WinAnsiEncoding` (see
+/// `ensure_base14_font_resource`), can represent exactly WinAnsiEncoding/CP1252's repertoire — NOT
+/// simply "codepoint <= 255". WinAnsi's `0x80..=0x9F` byte range departs from plain Latin-1: CP1252
+/// assigns those bytes to printable characters (curly quotes, en/em dash, œ/Œ, €, …, etc., all with
+/// Unicode codepoints in the `0x2000+` range, i.e. > 255) that Latin-1 leaves as C1 control codes.
+/// A missing-glyph set is fallback-fixable only if every flagged char has a WinAnsi byte at all —
+/// see `winansi_byte_for_char`. Real non-Latin1 text (Cyrillic, CJK, emoji, etc.) has none, and
+/// genuinely needs CID/Type0 font support this module doesn't have. See FEATURE-2 FINDINGS at the
+/// module end.
 fn missing_chars_are_fallback_fixable(missing: &[char]) -> bool {
-    !missing.is_empty() && missing.iter().all(|c| (*c as u32) <= 255)
+    !missing.is_empty() && missing.iter().all(|c| winansi_byte_for_char(*c).is_some())
+}
+
+/// Reverse (Unicode → single byte) map for exactly the `0x80..=0x9F` range of WinAnsiEncoding/
+/// CP1252, where it departs from plain Latin-1/ISO-8859-1 (which leaves those codes as unprintable
+/// C1 controls; CP1252 repurposes them for curly quotes, dashes, ligatures, and similar Western
+/// typography that Latin-1 has no room for). The six codes CP1252 leaves undefined in this range
+/// (`0x81`, `0x8D`, `0x8F`, `0x90`, `0x9D`) are intentionally absent — see `winansi_byte_for_char`.
+const WINANSI_HIGH_SPECIALS: &[(u8, char)] = &[
+    (0x80, '\u{20AC}'), // €
+    (0x82, '\u{201A}'), // ‚
+    (0x83, '\u{0192}'), // ƒ
+    (0x84, '\u{201E}'), // „
+    (0x85, '\u{2026}'), // …
+    (0x86, '\u{2020}'), // †
+    (0x87, '\u{2021}'), // ‡
+    (0x88, '\u{02C6}'), // ˆ
+    (0x89, '\u{2030}'), // ‰
+    (0x8A, '\u{0160}'), // Š
+    (0x8B, '\u{2039}'), // ‹
+    (0x8C, '\u{0152}'), // Œ
+    (0x8E, '\u{017D}'), // Ž
+    (0x91, '\u{2018}'), // '
+    (0x92, '\u{2019}'), // '
+    (0x93, '\u{201C}'), // "
+    (0x94, '\u{201D}'), // "
+    (0x95, '\u{2022}'), // •
+    (0x96, '\u{2013}'), // –
+    (0x97, '\u{2014}'), // —
+    (0x98, '\u{02DC}'), // ˜
+    (0x99, '\u{2122}'), // ™
+    (0x9A, '\u{0161}'), // š
+    (0x9B, '\u{203A}'), // ›
+    (0x9C, '\u{0153}'), // œ
+    (0x9E, '\u{017E}'), // ž
+    (0x9F, '\u{0178}'), // Ÿ
+];
+
+/// Encode `c` to its WinAnsiEncoding/CP1252 single byte, or `None` if `c` has no representation in
+/// that encoding at all (real non-Latin1 text, or one of the six codes CP1252 leaves undefined).
+/// `0x20..=0x7E` is plain ASCII; `0xA0..=0xFF` matches Latin-1/Unicode 1:1; `0x80..=0x9F` is the
+/// CP1252-specific special-character block in `WINANSI_HIGH_SPECIALS`.
+fn winansi_byte_for_char(c: char) -> Option<u8> {
+    let code = c as u32;
+    if (0x20..=0x7E).contains(&code) || (0xA0..=0xFF).contains(&code) {
+        return Some(code as u8);
+    }
+    WINANSI_HIGH_SPECIALS.iter().find(|(_, ch)| *ch == c).map(|(byte, _)| *byte)
+}
+
+/// Like `try_replace_bytes`, but encodes `replacement` via [`winansi_byte_for_char`] instead of
+/// taking its raw UTF-8 bytes. Used by the Feature 2 fallback path, once every replacement char has
+/// already been confirmed WinAnsi-representable via `missing_chars_are_fallback_fixable`, so a
+/// curly quote/dash/ligature/etc. lands as its correct single CP1252 byte instead of a multi-byte
+/// UTF-8 sequence a single-byte WinAnsiEncoding font would render as mojibake (or as nothing).
+/// `target` matching stays byte-literal (unchanged from `try_replace_bytes`) — this only changes
+/// how the REPLACEMENT is encoded. Returns `None` if `target` isn't found, or defensively if
+/// `replacement` turns out to contain a char `winansi_byte_for_char` can't encode (callers should
+/// have already verified this; this just avoids ever emitting a wrong/garbage byte instead).
+fn try_replace_bytes_winansi(bytes: &[u8], target: &str, replacement: &str) -> Option<Vec<u8>> {
+    let target_bytes = target.as_bytes();
+    let pos = bytes
+        .windows(target_bytes.len().max(1))
+        .position(|w| w == target_bytes)?;
+
+    let mut replacement_bytes = Vec::with_capacity(replacement.len());
+    for c in replacement.chars() {
+        replacement_bytes.push(winansi_byte_for_char(c)?);
+    }
+
+    let mut out = Vec::with_capacity(bytes.len() - target_bytes.len() + replacement_bytes.len());
+    out.extend_from_slice(&bytes[..pos]);
+    out.extend_from_slice(&replacement_bytes);
+    out.extend_from_slice(&bytes[pos + target_bytes.len()..]);
+    Some(out)
 }
 
 /// 2D affine transform in PDF text-space convention: row-vector composition, `(x' y' 1) = (x y 1)
@@ -864,10 +952,19 @@ fn insert_fallback_font_brackets(
 
 /// FEATURE 2 (pragmatic fallback): ensure the page has a `/Resources /Font` entry for a base-14
 /// standard font (`base_font_name` — e.g. `"Helvetica"`; no `FontFile*`, so it needs no embedding
-/// and every conformant PDF viewer already has it built in), returning the resource name to use in
-/// a `Tf` operator. Reuses an existing non-subset entry already pointing at that exact base font
-/// where one exists (checked via `font_map`, the page's already-resolved snapshot), so repeated
-/// fallback edits on one page don't keep adding duplicate font resources.
+/// and every conformant PDF viewer already has it built in), explicitly encoded
+/// `/Encoding /WinAnsiEncoding` (required for `try_replace_bytes_winansi`'s high-byte specials —
+/// curly quotes, dashes, œ, etc. — to actually render as those characters instead of whatever a
+/// base-14 font's default StandardEncoding maps those codes to), returning the resource name to
+/// use in a `Tf` operator.
+///
+/// Reuses an existing entry this function itself already created (its name starts with
+/// `"VRFallback"`, this function's own reserved prefix) where one exists on the page, so repeated
+/// fallback edits on one page don't keep adding duplicate font resources. Deliberately does NOT
+/// reuse an arbitrary pre-existing base-14 resource the source document itself declared (even one
+/// that already matches `base_font_name`) — `FontCoverage` doesn't track `/Encoding`, so this has
+/// no way to confirm a document-authored resource is WinAnsiEncoding rather than StandardEncoding
+/// or something else, and getting that wrong would silently mis-render every high-byte special.
 ///
 /// Returns `None` (leaving the caller to keep the old skip behavior for that edit) if the page's
 /// `/Resources`/`/Font` isn't in a shape this function knows how to mutate or extend — matches
@@ -879,10 +976,9 @@ fn ensure_base14_font_resource(
     font_map: &HashMap<Vec<u8>, FontCoverage>,
     base_font_name: &str,
 ) -> Option<Vec<u8>> {
-    if let Some((name, _)) = font_map
-        .iter()
-        .find(|(_, fc)| !fc.is_subset && fc.base_font == base_font_name)
-    {
+    if let Some((name, _)) = font_map.iter().find(|(name, fc)| {
+        !fc.is_subset && fc.base_font == base_font_name && name.starts_with(b"VRFallback")
+    }) {
         return Some(name.clone());
     }
 
@@ -890,6 +986,7 @@ fn ensure_base14_font_resource(
         "Type" => "Font",
         "Subtype" => "Type1",
         "BaseFont" => Object::Name(base_font_name.as_bytes().to_vec()),
+        "Encoding" => "WinAnsiEncoding",
     });
 
     let mut candidate = 0u32;
@@ -1073,6 +1170,30 @@ mod tests {
         let pages = doc.get_pages();
         let page_id = *pages.get(&1).expect("page 1 exists");
         String::from_utf8_lossy(&doc.get_page_content(page_id).unwrap()).into_owned()
+    }
+
+    /// Decode page 1's content stream and return the raw operand bytes of the first `Tj` whose
+    /// operand contains `needle`. Unlike `page_content_text` (which lossily replaces any byte
+    /// sequence that isn't valid UTF-8 — exactly what a single high WinAnsi byte like `0x92` is —
+    /// with U+FFFD), this exposes the actual bytes so a test can assert the precise WinAnsi
+    /// encoding landed, not just "some text changed".
+    fn find_tj_operand_bytes(doc: &mut Document, needle: &[u8]) -> Vec<u8> {
+        let pages = doc.get_pages();
+        let page_id = *pages.get(&1).expect("page 1 exists");
+        let content_data = doc.get_page_content(page_id).unwrap();
+        let content = Content::decode(&content_data).unwrap();
+        content
+            .operations
+            .iter()
+            .find_map(|op| match (op.operator.as_str(), op.operands.first()) {
+                ("Tj", Some(Object::String(b, _)))
+                    if b.windows(needle.len().max(1)).any(|w| w == needle) =>
+                {
+                    Some(b.clone())
+                }
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("no Tj operand containing {needle:02x?} found"))
     }
 
     /// Core round-trip proof: build a PDF with "Hello World" in a Tj operator, replace "World" with
@@ -1290,6 +1411,87 @@ mod tests {
         assert!(
             !fallback_dict.has(b"FontFile") && !fallback_dict.has(b"FontFile2") && !fallback_dict.has(b"FontFile3"),
             "fallback must be a base-14 standard font — no embedded program"
+        );
+        assert_eq!(
+            fallback_dict.get(b"Encoding").unwrap().as_name().unwrap().to_vec(),
+            b"WinAnsiEncoding".to_vec(),
+            "fallback must declare WinAnsiEncoding so high-byte specials (curly quotes, dashes, \
+             ligatures, etc.) render as intended rather than through default StandardEncoding"
+        );
+    }
+
+    /// FEATURE 2 / WinAnsi fix: a right single quotation mark (`'`, U+2019) has codepoint > 255
+    /// but IS representable by WinAnsiEncoding/CP1252 (byte `0x92`) — must apply via fallback, and
+    /// critically must land as that single WinAnsi byte, not `'`'s 3-byte UTF-8 encoding (which a
+    /// single-byte simple font would render as mojibake or nothing).
+    #[test]
+    fn winansi_smart_quote_applies_via_fallback_with_correct_byte() {
+        let mut doc = write_test_pdf_with_font("Hello World", true);
+        let result = apply_text_edits(
+            &mut doc,
+            &[PdfTextEdit {
+                target: "World".into(),
+                replacement: "\u{2019}".into(),
+                location: None,
+            }],
+        )
+        .unwrap();
+        assert_eq!(result.edits_applied, 1, "{:?}", result.edits_skipped);
+        assert!(result.edits_skipped.is_empty());
+
+        let operand = find_tj_operand_bytes(&mut doc, &[0x92]);
+        assert_eq!(
+            operand,
+            b"Hello \x92".to_vec(),
+            "U+2019 must encode as WinAnsi byte 0x92, not its 3-byte UTF-8 form"
+        );
+    }
+
+    /// FEATURE 2 / WinAnsi fix: an em dash (`—`, U+2014) — WinAnsi byte `0x97`.
+    #[test]
+    fn winansi_em_dash_applies_via_fallback_with_correct_byte() {
+        let mut doc = write_test_pdf_with_font("Hello World", true);
+        let result = apply_text_edits(
+            &mut doc,
+            &[PdfTextEdit {
+                target: "World".into(),
+                replacement: "\u{2014}".into(),
+                location: None,
+            }],
+        )
+        .unwrap();
+        assert_eq!(result.edits_applied, 1, "{:?}", result.edits_skipped);
+        assert!(result.edits_skipped.is_empty());
+
+        let operand = find_tj_operand_bytes(&mut doc, &[0x97]);
+        assert_eq!(
+            operand,
+            b"Hello \x97".to_vec(),
+            "U+2014 must encode as WinAnsi byte 0x97, not its 3-byte UTF-8 form"
+        );
+    }
+
+    /// FEATURE 2 / WinAnsi fix: the œ ligature (U+0153) — WinAnsi byte `0x9C`.
+    #[test]
+    fn winansi_oe_ligature_applies_via_fallback_with_correct_byte() {
+        let mut doc = write_test_pdf_with_font("Hello World", true);
+        let result = apply_text_edits(
+            &mut doc,
+            &[PdfTextEdit {
+                target: "World".into(),
+                replacement: "\u{0153}".into(),
+                location: None,
+            }],
+        )
+        .unwrap();
+        assert_eq!(result.edits_applied, 1, "{:?}", result.edits_skipped);
+        assert!(result.edits_skipped.is_empty());
+
+        let operand = find_tj_operand_bytes(&mut doc, &[0x9C]);
+        assert_eq!(
+            operand,
+            b"Hello \x9C".to_vec(),
+            "U+0153 must encode as WinAnsi byte 0x9C, not its 2-byte UTF-8 form"
         );
     }
 
@@ -1583,13 +1785,22 @@ mod tests {
 //    case — but it is not a substitute for true glyph-table coverage checking.
 //
 // 3. FEATURE 2 repair path — IMPLEMENTED, pragmatic fallback (re-typeset, not glyph splicing):
-//    `ensure_base14_font_resource` + `insert_fallback_font_brackets` re-typeset just the edited
-//    run in a base-14 standard font (Helvetica; no `FontFile*`, so every conformant PDF viewer
-//    already has it — zero embedding) instead of the original subset font, for exactly the codes a
-//    base-14 font's built-in WinAnsiEncoding/StandardEncoding can represent (`code <= 255` —
-//    `missing_chars_are_fallback_fixable`). A genuinely non-Latin1 missing char (`code > 255`;
-//    Cyrillic/CJK/emoji/etc.) still lands in `edits_skipped`, honestly, because no base-14 font can
-//    represent it either.
+//    `ensure_base14_font_resource` + `insert_fallback_font_brackets` re-typeset just the edited run
+//    in a base-14 standard font (Helvetica, given an explicit `/Encoding /WinAnsiEncoding` — no
+//    `FontFile*`, so every conformant PDF viewer already has it, zero embedding) instead of the
+//    original subset font, for exactly the repertoire WinAnsiEncoding/CP1252 can represent —
+//    `winansi_byte_for_char`/`missing_chars_are_fallback_fixable`. That is NOT simply "codepoint <=
+//    255": CP1252's `0x80..=0x9F` byte range departs from plain Latin-1 by assigning those bytes to
+//    printable Western-typography characters — smart/curly quotes ‘’“”, en/em dash –—, the œ/Œ
+//    ligature, €, …, †, ‡, ‰, Š/š, Ž/ž, Ÿ, ƒ, ˆ, ˜, •, ‹/› — whose Unicode codepoints are all > 255
+//    (`WINANSI_HIGH_SPECIALS` is the reverse map). Those bytes are genuinely representable by a
+//    WinAnsiEncoding-declared base-14 font despite the high codepoint, so they're now
+//    fallback-fixable too, encoded via `try_replace_bytes_winansi` (NOT `replacement`'s raw UTF-8
+//    bytes — critical, since e.g. œ's UTF-8 encoding is 2 bytes and would render as mojibake through
+//    a single-byte simple font; the correct single WinAnsi byte for œ is `0x9C`). A genuinely
+//    non-Latin1 missing char (real Cyrillic/CJK/emoji/etc., or one of the six codes CP1252 leaves
+//    undefined at `0x81`/`0x8D`/`0x8F`/`0x90`/`0x9D`) still lands in `edits_skipped`, honestly,
+//    because no base-14 font — under any encoding — can represent it at all.
 //
 //    Full glyph-table splicing (parse the embedded `FontFile2`/`FontFile3`, pull the missing
 //    outline from a fallback font, patch `glyf`/`loca`/`cmap`/`hmtx`/`/Widths` in place, re-embed)
