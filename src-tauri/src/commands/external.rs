@@ -54,7 +54,10 @@ fn macos_inspector_frontend() -> Option<objc2::rc::Retained<objc2_web_kit::WKWeb
     use objc2::MainThreadMarker;
     use objc2_app_kit::NSApplication;
 
-    let mtm = MainThreadMarker::new().expect("inspector access must run on main thread");
+    // This is reachable from `configure_macos_inspector`, which the recurring dispatch guard
+    // below invokes from inside a nounwind ObjC dispatch context — a panic there aborts the
+    // whole process. Degrade to `None` instead of `.expect()`-ing off-main-thread access.
+    let mtm = MainThreadMarker::new()?;
     let application = NSApplication::sharedApplication(mtm);
     for window in application.windows().to_vec() {
         if let Some(content_view) = window.contentView() {
@@ -108,10 +111,17 @@ fn schedule_macos_inspector_guard(inspector_ptr: usize, delay: std::time::Durati
     use objc2::rc::Retained;
     use objc2::runtime::AnyObject;
 
-    let when = DispatchTime::try_from(delay).expect("inspector guard delay must fit dispatch time");
+    // `try_from` only fails when `delay` is absurdly large (overflows the dispatch time's i64
+    // nanosecond delta); fall back to firing immediately rather than aborting.
+    let when = DispatchTime::try_from(delay).unwrap_or(DispatchTime::NOW);
+    // Everything inside this closure runs on `DispatchQueue::main()` in a nounwind ObjC dispatch
+    // context: a Rust panic there (from `.expect()`/`.unwrap()`) aborts the whole process instead
+    // of unwinding, so every fallible step below must degrade gracefully rather than panic.
     let _ = DispatchQueue::main().after(when, move || unsafe {
-        let inspector = Retained::from_raw(inspector_ptr as *mut AnyObject)
-            .expect("retained inspector pointer must stay non-null");
+        let Some(inspector) = Retained::from_raw(inspector_ptr as *mut AnyObject) else {
+            // Pointer is null/torn down: nothing left to guard, stop the reschedule chain.
+            return;
+        };
         let visible: bool = objc2::msg_send![&inspector, isVisible];
         if visible {
             configure_macos_inspector(&inspector);
