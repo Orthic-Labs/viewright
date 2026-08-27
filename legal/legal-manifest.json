@@ -79,13 +79,13 @@
       "id": "rust-licenses",
       "title": "Rust dependency licenses",
       "path": "THIRD_PARTY_RUST_LICENSES.html",
-      "sha256": "abc04397cac6be8a1faf9f89e72a0f8ca4751270115ec0532dc94f9f9ef586ae"
+      "sha256": "21d32fe9a4fa4aaaa887026a19d742ab38f54a248a40c99b48e650edadd5292d"
     },
     {
       "id": "npm-licenses",
       "title": "npm dependency licenses",
       "path": "THIRD_PARTY_NPM_LICENSES.html",
-      "sha256": "eb9f59c3521bc6ffdeabd76273a46438b268e35bf3c744107935b9beec83771e"
+      "sha256": "fa5df5d93419bb990fa457dd08c024449eca3ab7f8d685dd4a26cb368dbdc0ee"
     },
     {
       "id": "eigenpal-apache-2.0",
