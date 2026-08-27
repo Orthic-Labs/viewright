@@ -1,6 +1,23 @@
 # ViewRight State
 
-Last updated: 2026-08-24
+Last updated: 2026-08-28
+
+## 0.1.111 mac patch — PDF encoded-font editing (2026-08-28)
+
+- PDF editor layer now supplies pdf.js's required text-layer adapter; native editing now decodes &
+  re-encodes Type0/Identity-H subset fonts through lopdf, with style-compatible fallback when a
+  replacement glyph is absent. Supplied Car Sales deck edit passed extraction & rendered inspection.
+- Source commits `3ea66598` (fix/version/legal) & `cfa7677c` (release pnpm pin) are pushed to
+  `origin/main`. Verification passed: 61 PDF frontend tests, 15 native PDF tests, typecheck, legal
+  release gate, rustfmt, production build, release doctor, stapling, Gatekeeper, codesign, & universal
+  `arm64`/`x86_64` inspection.
+- Signed, notarized, stapled installer: `ViewRight_0.1.111_universal.dmg`, 23,069,852 bytes, SHA-256
+  `5a2e93bbcbb0a5c6e5929a16a265407be7cffe41a0107101fca449f963b5513b`. Updater: 22,345,556 bytes,
+  SHA-256 `685ea71752c1786a69827d23d1063b1dfebe7cb07b2e19a38926b8912f0a1e72`. RightKit seal:
+  `viewright-0.1.111-cfa7677c`.
+- Published as public `patch` to R2; RightApps registration
+  `b832d606-0ecb-4b8f-aae4-decb388d84a9`. Remote DMG & updater were re-downloaded byte-for-byte;
+  both live updater endpoints return `0.1.111` / `patch` for Apple Silicon & Intel.
 
 ## 0.1.101 mac replacement candidate — dogfood repairs (2026-08-24)
 
