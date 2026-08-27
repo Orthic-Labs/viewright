@@ -5,6 +5,7 @@
 
 import { existsSync, writeFileSync } from "node:fs";
 import { copyFile, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { fingerprint, runNativeAutopilot } from "./run-resource-native-first-open.mjs";
 
@@ -141,7 +142,13 @@ export function directedHeavyPairs(fixtures) {
 }
 
 async function makeStressPlan({ root, fixtures, count, runId }) {
-  const cacheRoot = join(root, ".cache");
+  // Stage disposable stress copies on the INTERNAL OS temp volume, never in the repo's own .cache:
+  // when the checkout lives on a removable/external volume, opening documents from there makes macOS
+  // prompt for removable-volume access on every run. These copies are deleted after the run, so a
+  // process-temp dir is the right home. Overridable via VIEWRIGHT_STRESS_DIR for unusual setups.
+  const cacheRoot = process.env.VIEWRIGHT_STRESS_DIR
+    ? resolve(process.env.VIEWRIGHT_STRESS_DIR)
+    : join(tmpdir(), "viewright-resource-stress");
   await mkdir(cacheRoot, { recursive: true });
   const copiedRoot = await mkdtemp(join(cacheRoot, "resource-matrix-stress-"));
   const copies = [];
