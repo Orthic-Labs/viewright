@@ -232,6 +232,66 @@ describe("MarkdownWorkspacePanel", () => {
     expect(core.snapshot().logicalSource).toContain("==text==");
   });
 
+  it("moves the caret's block up/down via the toolbar buttons, disabling at the document edges", () => {
+    const core = MarkdownDocumentCore.create({
+      documentId: "workspace-move-block",
+      initialLogicalSource: "Alpha\n\nBeta\n\nGamma\n",
+    });
+    const jump = vi.fn();
+    const { rerender } = render(
+      <MarkdownWorkspacePanel
+        core={core}
+        caretOffset={0}
+        safeHtml={false}
+        onJumpToRange={jump}
+        getInsertAt={() => 0}
+      >
+        <div data-testid="markdown-canvas" />
+      </MarkdownWorkspacePanel>,
+    );
+
+    // Caret in the first block ("Alpha"): can't move up, can move down.
+    expect(screen.getByRole("button", { name: "Move block up" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Move block down" })).not.toBeDisabled();
+
+    // Caret in the middle block ("Beta", offset 7): both directions available. Moving it up
+    // dispatches the same `moveMarkdownBlock` edit the ⌥↑ keymap uses — one core commit, one
+    // undo step.
+    rerender(
+      <MarkdownWorkspacePanel
+        core={core}
+        caretOffset={7}
+        safeHtml={false}
+        onJumpToRange={jump}
+        getInsertAt={() => 0}
+      >
+        <div data-testid="markdown-canvas" />
+      </MarkdownWorkspacePanel>,
+    );
+    expect(screen.getByRole("button", { name: "Move block up" })).not.toBeDisabled();
+    expect(screen.getByRole("button", { name: "Move block down" })).not.toBeDisabled();
+
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Move block up" }));
+    expect(core.snapshot().logicalSource).toBe("Beta\n\nAlpha\n\nGamma\n");
+    core.undo();
+    expect(core.snapshot().logicalSource).toBe("Alpha\n\nBeta\n\nGamma\n");
+
+    // Caret in the last block ("Gamma", offset 13): can move up, can't move down.
+    rerender(
+      <MarkdownWorkspacePanel
+        core={core}
+        caretOffset={13}
+        safeHtml={false}
+        onJumpToRange={jump}
+        getInsertAt={() => 0}
+      >
+        <div data-testid="markdown-canvas" />
+      </MarkdownWorkspacePanel>,
+    );
+    expect(screen.getByRole("button", { name: "Move block up" })).not.toBeDisabled();
+    expect(screen.getByRole("button", { name: "Move block down" })).toBeDisabled();
+  });
+
   it("formats selection captured on toolbar press instead of stale render-time selection", () => {
     const core = MarkdownDocumentCore.create({
       documentId: "workspace-live-highlight-selection",

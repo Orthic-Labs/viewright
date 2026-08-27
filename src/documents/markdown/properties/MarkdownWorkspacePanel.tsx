@@ -31,6 +31,12 @@ import { MarkdownIssuesPanel } from "../analysis/MarkdownIssuesPanel";
 import { useMarkdownAnalysis } from "../analysis/useMarkdownAnalysis";
 import { MarkdownInsertMenu } from "../insert/MarkdownInsertMenu";
 import type { MarkdownDocumentCore } from "../core/MarkdownDocumentCore";
+import {
+  canMoveMarkdownBlock,
+  computeMoveMarkdownBlock,
+  topLevelMarkdownBlockIndexAt,
+  type MoveMarkdownBlockDirection,
+} from "../core/moveMarkdownBlock";
 import { MarkdownPropertiesPanel } from "./MarkdownPropertiesPanel";
 import { useMarkdownOutline } from "./useMarkdownOutline";
 import type { OutlineNode } from "./markdownOutline";
@@ -331,6 +337,37 @@ export function MarkdownWorkspacePanel({
     };
     if (setBlockType(heading, attrs)(view.state, view.dispatch, view)) view.focus();
   };
+  // Move the top-level block containing the caret up/down. Self-contained: derives the
+  // block index from `core.snapshot()` + the `caretOffset` prop this panel already
+  // receives (the same inputs the deleted floating block-controls panel used), and
+  // dispatches the identical `moveMarkdownBlock` edit the ⌥↑/⌥↓ keymap in
+  // MarkdownEditor.tsx uses — same command, same one-step undo, same selection-hint
+  // restore, just triggered from the toolbar instead of a keybinding.
+  const moveBlock = (direction: MoveMarkdownBlockDirection) => {
+    captureSelection?.();
+    const snapshot = core.snapshot();
+    const blockIndex = topLevelMarkdownBlockIndexAt(snapshot, caretOffset);
+    if (blockIndex === null) return;
+    const move = computeMoveMarkdownBlock(snapshot, blockIndex, direction);
+    if (!move) return;
+    const newOffset = move.mapOffset(caretOffset);
+    core.postSelectionHint({
+      surface: "prosemirror",
+      nodeId: null,
+      anchor: newOffset,
+      head: newOffset,
+      assoc: 1,
+    });
+    core.applyCommand({
+      edits: [move.edit],
+      expectedRevision: snapshot.revision,
+      origin: "hybrid",
+      label: "BlockEdit",
+      isolateHistory: true,
+      timestampMs: Math.round(performance.now()),
+    });
+    getEditorView?.()?.focus();
+  };
   const applyBlockInsert = (insert: string) => {
     captureSelection?.();
     const disabled = getBlockInsertDisabledReason();
@@ -400,6 +437,17 @@ export function MarkdownWorkspacePanel({
                   : null;
                 const inlineReason = getInlineWrapDisabledReason();
                 const blockReason = getBlockInsertDisabledReason();
+                const moveReason = activeDraft ? "Finish block edit before moving blocks" : null;
+                const moveSnapshot = core.snapshot();
+                const moveBlockIndex = topLevelMarkdownBlockIndexAt(moveSnapshot, caretOffset);
+                const canMoveUp =
+                  !moveReason &&
+                  moveBlockIndex !== null &&
+                  canMoveMarkdownBlock(moveSnapshot, moveBlockIndex, "up");
+                const canMoveDown =
+                  !moveReason &&
+                  moveBlockIndex !== null &&
+                  canMoveMarkdownBlock(moveSnapshot, moveBlockIndex, "down");
                 return (
                   <>
                     <Group>
@@ -528,6 +576,23 @@ export function MarkdownWorkspacePanel({
                         ariaLabel="Quote"
                         disabled={!!lineReason}
                         onRun={() => applyLinePrefix("> ")}
+                      />
+                    </Group>
+                    <Sep />
+                    <Group>
+                      <TBtn
+                        label="▲"
+                        title={moveReason ?? "Move block up (⌥↑)"}
+                        ariaLabel="Move block up"
+                        disabled={!canMoveUp}
+                        onRun={() => moveBlock("up")}
+                      />
+                      <TBtn
+                        label="▼"
+                        title={moveReason ?? "Move block down (⌥↓)"}
+                        ariaLabel="Move block down"
+                        disabled={!canMoveDown}
+                        onRun={() => moveBlock("down")}
                       />
                     </Group>
                     <Sep />
