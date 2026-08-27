@@ -132,10 +132,11 @@ pub fn edit_pdf_text(
     let write_path = broker.require_write_target(&path).map_err(broker_error)?;
 
     let bytes = std::fs::read(&read_path).map_err(|e| ViewRightError::Io(e.to_string()))?;
-    let mut doc =
-        Document::load_mem(&bytes).map_err(|e| ViewRightError::Other(format!("failed to parse PDF: {e}")))?;
+    let mut doc = Document::load_mem(&bytes)
+        .map_err(|e| ViewRightError::Other(format!("failed to parse PDF: {e}")))?;
 
-    let result = apply_text_edits(&mut doc, &edits).map_err(|e| ViewRightError::Other(e.to_string()))?;
+    let result =
+        apply_text_edits(&mut doc, &edits).map_err(|e| ViewRightError::Other(e.to_string()))?;
 
     if result.edits_applied > 0 {
         doc.compress();
@@ -174,10 +175,11 @@ pub fn apply_text_edits(
             break;
         }
 
-        let content_data = match doc.get_page_content(page_id) {
-            Ok(d) => d,
-            Err(_) => continue,
-        };
+        // lopdf 0.44 made `get_page_content` infallible: a stream that fails to decode falls back
+        // to its raw bytes, and a page with no content streams yields an empty `Vec`. Either way
+        // `Content::decode` below still gets a chance to run (an empty page decodes to zero ops,
+        // matching the prior "skip on error" behavior for the case that used to `continue` here).
+        let content_data = doc.get_page_content(page_id);
         let mut content = match Content::decode(&content_data) {
             Ok(c) => c,
             Err(_) => continue,
@@ -313,11 +315,13 @@ pub fn apply_text_edits(
                                     text_state.advance(advance);
                                 }
                                 Object::Integer(n) => {
-                                    let adj = -(*n as f64 / 1000.0) * text_state.tfs * text_state.tz;
+                                    let adj =
+                                        -(*n as f64 / 1000.0) * text_state.tfs * text_state.tz;
                                     text_state.advance(adj);
                                 }
                                 Object::Real(n) => {
-                                    let adj = -(*n as f64 / 1000.0) * text_state.tfs * text_state.tz;
+                                    let adj =
+                                        -(*n as f64 / 1000.0) * text_state.tfs * text_state.tz;
                                     text_state.advance(adj);
                                 }
                                 _ => {}
@@ -344,11 +348,14 @@ pub fn apply_text_edits(
                 );
             };
             let original_ops = std::mem::take(&mut content.operations);
-            content.operations = insert_fallback_font_brackets(original_ops, &fallback_wraps, &fallback_name);
+            content.operations =
+                insert_fallback_font_brackets(original_ops, &fallback_wraps, &fallback_name);
         }
 
         if page_changed {
-            let encoded = content.encode().map_err(|e| PdfTextEditError::Save(e.to_string()))?;
+            let encoded = content
+                .encode()
+                .map_err(|e| PdfTextEditError::Save(e.to_string()))?;
             rewrite_page_content(doc, page_id, encoded);
         }
     }
@@ -470,7 +477,8 @@ fn apply_edits_to_operand(
             // (or nothing) through a single-byte WinAnsiEncoding font. See FEATURE-2 FINDINGS at
             // the module end for exactly what this still can't cover (real non-Latin1: Cyrillic,
             // CJK, emoji, etc. — those have no WinAnsi byte at all — and CID/Type0 fonts).
-            let Some(new_bytes) = try_replace_bytes_winansi(bytes, &edit.target, &edit.replacement) else {
+            let Some(new_bytes) = try_replace_bytes_winansi(bytes, &edit.target, &edit.replacement)
+            else {
                 continue;
             };
             *bytes = new_bytes;
@@ -551,7 +559,10 @@ fn winansi_byte_for_char(c: char) -> Option<u8> {
     if (0x20..=0x7E).contains(&code) || (0xA0..=0xFF).contains(&code) {
         return Some(code as u8);
     }
-    WINANSI_HIGH_SPECIALS.iter().find(|(_, ch)| *ch == c).map(|(byte, _)| *byte)
+    WINANSI_HIGH_SPECIALS
+        .iter()
+        .find(|(_, ch)| *ch == c)
+        .map(|(byte, _)| *byte)
 }
 
 /// Like `try_replace_bytes`, but encodes `replacement` via [`winansi_byte_for_char`] instead of
@@ -594,10 +605,24 @@ struct Matrix {
 }
 
 impl Matrix {
-    const IDENTITY: Matrix = Matrix { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 };
+    const IDENTITY: Matrix = Matrix {
+        a: 1.0,
+        b: 0.0,
+        c: 0.0,
+        d: 1.0,
+        e: 0.0,
+        f: 0.0,
+    };
 
     fn translation(tx: f64, ty: f64) -> Matrix {
-        Matrix { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: tx, f: ty }
+        Matrix {
+            a: 1.0,
+            b: 0.0,
+            c: 0.0,
+            d: 1.0,
+            e: tx,
+            f: ty,
+        }
     }
 
     /// `self` composed with (applied before) `other`: `self × other`.
@@ -701,7 +726,14 @@ fn operand_numbers(operands: &[Object]) -> Vec<f64> {
 fn matrix_from_operands(operands: &[Object]) -> Option<Matrix> {
     let nums = operand_numbers(operands);
     if let [a, b, c, d, e, f] = nums.as_slice() {
-        Some(Matrix { a: *a, b: *b, c: *c, d: *d, e: *e, f: *f })
+        Some(Matrix {
+            a: *a,
+            b: *b,
+            c: *c,
+            d: *d,
+            e: *e,
+            f: *f,
+        })
     } else {
         None
     }
@@ -823,15 +855,15 @@ fn build_font_coverage_map(doc: &Document, page_id: ObjectId) -> HashMap<Vec<u8>
             .unwrap_or_default();
         let has_subset_tag = base_font.len() > 7
             && base_font.as_bytes()[6] == b'+'
-            && base_font.as_bytes()[..6].iter().all(|b| b.is_ascii_uppercase());
+            && base_font.as_bytes()[..6]
+                .iter()
+                .all(|b| b.is_ascii_uppercase());
 
         let embedded = font_dict
             .get(b"FontDescriptor")
             .ok()
             .and_then(|o| deref_dict(doc, o))
-            .map(|desc| {
-                desc.has(b"FontFile") || desc.has(b"FontFile2") || desc.has(b"FontFile3")
-            })
+            .map(|desc| desc.has(b"FontFile") || desc.has(b"FontFile2") || desc.has(b"FontFile3"))
             .unwrap_or(false);
 
         let first_char = font_dict
@@ -933,12 +965,18 @@ fn insert_fallback_font_brackets(
             if *wrap_idx == idx {
                 out.push(Operation::new(
                     "Tf",
-                    vec![Object::Name(fallback_name.to_vec()), Object::Real(*orig_size as f32)],
+                    vec![
+                        Object::Name(fallback_name.to_vec()),
+                        Object::Real(*orig_size as f32),
+                    ],
                 ));
                 out.push(op);
                 out.push(Operation::new(
                     "Tf",
-                    vec![Object::Name(orig_font.clone()), Object::Real(*orig_size as f32)],
+                    vec![
+                        Object::Name(orig_font.clone()),
+                        Object::Real(*orig_size as f32),
+                    ],
                 ));
                 wrap_iter.next();
                 continue;
@@ -1075,7 +1113,11 @@ pub fn write_test_pdf_with_font(text: &str, subset: bool) -> Document {
     let mut doc = Document::with_version("1.5");
 
     let font_id = if subset {
-        let mut chars: Vec<u8> = text.bytes().collect::<std::collections::BTreeSet<_>>().into_iter().collect();
+        let mut chars: Vec<u8> = text
+            .bytes()
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect();
         chars.sort_unstable();
         let first_char = *chars.first().unwrap_or(&32) as i64;
         let last_char = *chars.last().unwrap_or(&32) as i64;
@@ -1169,7 +1211,7 @@ mod tests {
     fn page_content_text(doc: &mut Document) -> String {
         let pages = doc.get_pages();
         let page_id = *pages.get(&1).expect("page 1 exists");
-        String::from_utf8_lossy(&doc.get_page_content(page_id).unwrap()).into_owned()
+        String::from_utf8_lossy(&doc.get_page_content(page_id)).into_owned()
     }
 
     /// Decode page 1's content stream and return the raw operand bytes of the first `Tj` whose
@@ -1180,7 +1222,7 @@ mod tests {
     fn find_tj_operand_bytes(doc: &mut Document, needle: &[u8]) -> Vec<u8> {
         let pages = doc.get_pages();
         let page_id = *pages.get(&1).expect("page 1 exists");
-        let content_data = doc.get_page_content(page_id).unwrap();
+        let content_data = doc.get_page_content(page_id);
         let content = Content::decode(&content_data).unwrap();
         content
             .operations
@@ -1216,7 +1258,8 @@ mod tests {
         assert!(result.edits_not_found.is_empty());
 
         let mut buf: Vec<u8> = Vec::new();
-        doc.save_to(&mut buf).expect("save edited document to buffer");
+        doc.save_to(&mut buf)
+            .expect("save edited document to buffer");
         let mut reloaded =
             Document::load_from(Cursor::new(buf)).expect("reloaded PDF must still parse");
         let content_text = page_content_text(&mut reloaded);
@@ -1250,7 +1293,8 @@ mod tests {
         let font_id = doc.add_object(dictionary! {
             "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica",
         });
-        let resources_id = doc.add_object(dictionary! { "Font" => dictionary! { "F1" => font_id } });
+        let resources_id =
+            doc.add_object(dictionary! { "Font" => dictionary! { "F1" => font_id } });
 
         let mut content = Content { operations: vec![] };
         content.operations.push(Operation::new("BT", vec![]));
@@ -1274,9 +1318,10 @@ mod tests {
         content
             .operations
             .push(Operation::new("Td", vec![0.into(), (-30).into()]));
-        content
-            .operations
-            .push(Operation::new("Tj", vec![Object::string_literal("Second Line")]));
+        content.operations.push(Operation::new(
+            "Tj",
+            vec![Object::string_literal("Second Line")],
+        ));
         content.operations.push(Operation::new("ET", vec![]));
         let content_bytes = content.encode().unwrap();
         let content_id = doc.add_object(Stream::new(dictionary! {}, content_bytes));
@@ -1299,8 +1344,16 @@ mod tests {
         let result = apply_text_edits(
             &mut doc,
             &[
-                PdfTextEdit { target: "World".into(), replacement: "Ferris".into(), location: None },
-                PdfTextEdit { target: "Second".into(), replacement: "Third".into(), location: None },
+                PdfTextEdit {
+                    target: "World".into(),
+                    replacement: "Ferris".into(),
+                    location: None,
+                },
+                PdfTextEdit {
+                    target: "Second".into(),
+                    replacement: "Third".into(),
+                    location: None,
+                },
             ],
         )
         .unwrap();
@@ -1367,7 +1420,7 @@ mod tests {
         // before it, and back ON to "F1" immediately after, so only this run uses the fallback.
         let pages = doc.get_pages();
         let page_id = *pages.get(&1).expect("page 1 exists");
-        let content_data = doc.get_page_content(page_id).unwrap();
+        let content_data = doc.get_page_content(page_id);
         let content = Content::decode(&content_data).unwrap();
         let ops = &content.operations;
 
@@ -1382,38 +1435,72 @@ mod tests {
             })
             .expect("edited Tj operator present in rewritten content stream");
 
-        assert_eq!(ops[edited_idx - 1].operator, "Tf", "must swap font immediately before the run");
+        assert_eq!(
+            ops[edited_idx - 1].operator,
+            "Tf",
+            "must swap font immediately before the run"
+        );
         let before_name = match &ops[edited_idx - 1].operands[0] {
             Object::Name(n) => n.clone(),
             other => panic!("expected Tf's first operand to be a Name, got {other:?}"),
         };
-        assert_ne!(before_name, b"F1".to_vec(), "must swap OFF the original subset font");
+        assert_ne!(
+            before_name,
+            b"F1".to_vec(),
+            "must swap OFF the original subset font"
+        );
 
-        assert_eq!(ops[edited_idx + 1].operator, "Tf", "must restore font immediately after the run");
+        assert_eq!(
+            ops[edited_idx + 1].operator,
+            "Tf",
+            "must restore font immediately after the run"
+        );
         let after_name = match &ops[edited_idx + 1].operands[0] {
             Object::Name(n) => n.clone(),
             other => panic!("expected Tf's first operand to be a Name, got {other:?}"),
         };
-        assert_eq!(after_name, b"F1".to_vec(), "must restore the original font after the run");
+        assert_eq!(
+            after_name,
+            b"F1".to_vec(),
+            "must restore the original font after the run"
+        );
 
         // The fallback resource must resolve to a real base-14 Helvetica font dictionary — no
         // `FontFile*`, so every conformant PDF viewer already has it built in (no embedding, no
         // glyph-table surgery needed).
         let page_dict = doc.get_object(page_id).unwrap().as_dict().unwrap();
-        let resources = deref_dict(&doc, page_dict.get(b"Resources").unwrap()).unwrap().clone();
-        let font_res = deref_dict(&doc, resources.get(b"Font").unwrap()).unwrap().clone();
-        let fallback_ref = font_res.get(&before_name).expect("fallback font resource registered");
+        let resources = deref_dict(&doc, page_dict.get(b"Resources").unwrap())
+            .unwrap()
+            .clone();
+        let font_res = deref_dict(&doc, resources.get(b"Font").unwrap())
+            .unwrap()
+            .clone();
+        let fallback_ref = font_res
+            .get(&before_name)
+            .expect("fallback font resource registered");
         let fallback_dict = deref_dict(&doc, fallback_ref).unwrap();
         assert_eq!(
-            fallback_dict.get(b"BaseFont").unwrap().as_name().unwrap().to_vec(),
+            fallback_dict
+                .get(b"BaseFont")
+                .unwrap()
+                .as_name()
+                .unwrap()
+                .to_vec(),
             b"Helvetica".to_vec()
         );
         assert!(
-            !fallback_dict.has(b"FontFile") && !fallback_dict.has(b"FontFile2") && !fallback_dict.has(b"FontFile3"),
+            !fallback_dict.has(b"FontFile")
+                && !fallback_dict.has(b"FontFile2")
+                && !fallback_dict.has(b"FontFile3"),
             "fallback must be a base-14 standard font — no embedded program"
         );
         assert_eq!(
-            fallback_dict.get(b"Encoding").unwrap().as_name().unwrap().to_vec(),
+            fallback_dict
+                .get(b"Encoding")
+                .unwrap()
+                .as_name()
+                .unwrap()
+                .to_vec(),
             b"WinAnsiEncoding".to_vec(),
             "fallback must declare WinAnsiEncoding so high-byte specials (curly quotes, dashes, \
              ligatures, etc.) render as intended rather than through default StandardEncoding"
@@ -1512,11 +1599,18 @@ mod tests {
             }],
         )
         .unwrap();
-        assert_eq!(result.edits_applied, 0, "edit must not apply when no fallback can cover it");
+        assert_eq!(
+            result.edits_applied, 0,
+            "edit must not apply when no fallback can cover it"
+        );
         assert_eq!(result.edits_skipped.len(), 1);
         let issue = &result.edits_skipped[0];
         assert_eq!(issue.target, "World");
-        assert!(issue.missing_chars.contains(&'☃'), "{:?}", issue.missing_chars);
+        assert!(
+            issue.missing_chars.contains(&'☃'),
+            "{:?}",
+            issue.missing_chars
+        );
 
         let content_text = page_content_text(&mut doc);
         assert!(content_text.contains("World"));
@@ -1550,7 +1644,8 @@ mod tests {
         let font_id = doc.add_object(dictionary! {
             "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica",
         });
-        let resources_id = doc.add_object(dictionary! { "Font" => dictionary! { "F1" => font_id } });
+        let resources_id =
+            doc.add_object(dictionary! { "Font" => dictionary! { "F1" => font_id } });
 
         let mut content = Content { operations: vec![] };
         content.operations.push(Operation::new("BT", vec![]));
@@ -1599,7 +1694,8 @@ mod tests {
         let font_id = doc.add_object(dictionary! {
             "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica",
         });
-        let resources_id = doc.add_object(dictionary! { "Font" => dictionary! { "F1" => font_id } });
+        let resources_id =
+            doc.add_object(dictionary! { "Font" => dictionary! { "F1" => font_id } });
 
         let mut page_ids = Vec::new();
         for text in pages {
@@ -1644,7 +1740,7 @@ mod tests {
     fn page_text(doc: &mut Document, page_num: u32) -> String {
         let pages = doc.get_pages();
         let page_id = *pages.get(&page_num).expect("page exists");
-        String::from_utf8_lossy(&doc.get_page_content(page_id).unwrap()).into_owned()
+        String::from_utf8_lossy(&doc.get_page_content(page_id)).into_owned()
     }
 
     /// The core Feature 1 proof: three separate `Tj` runs share the literal substring "Target".
@@ -1652,8 +1748,7 @@ mod tests {
     /// replacement on its own run and leave the other two run's "Target" text untouched.
     #[test]
     fn occurrence_index_targets_exact_run_not_first_match() {
-        let mut doc =
-            write_multi_run_page(&["Target one", "Target two", "Target three"]);
+        let mut doc = write_multi_run_page(&["Target one", "Target two", "Target three"]);
 
         let result = apply_text_edits(
             &mut doc,
@@ -1661,17 +1756,32 @@ mod tests {
                 PdfTextEdit {
                     target: "Target".into(),
                     replacement: "FIRST".into(),
-                    location: Some(PdfEditLocation { page: 1, occurrence_index: Some(0), x: None, y: None }),
+                    location: Some(PdfEditLocation {
+                        page: 1,
+                        occurrence_index: Some(0),
+                        x: None,
+                        y: None,
+                    }),
                 },
                 PdfTextEdit {
                     target: "Target".into(),
                     replacement: "SECOND".into(),
-                    location: Some(PdfEditLocation { page: 1, occurrence_index: Some(1), x: None, y: None }),
+                    location: Some(PdfEditLocation {
+                        page: 1,
+                        occurrence_index: Some(1),
+                        x: None,
+                        y: None,
+                    }),
                 },
                 PdfTextEdit {
                     target: "Target".into(),
                     replacement: "THIRD".into(),
-                    location: Some(PdfEditLocation { page: 1, occurrence_index: Some(2), x: None, y: None }),
+                    location: Some(PdfEditLocation {
+                        page: 1,
+                        occurrence_index: Some(2),
+                        x: None,
+                        y: None,
+                    }),
                 },
             ],
         )
@@ -1692,15 +1802,19 @@ mod tests {
     /// leave the 1st/3rd runs' original text in place.
     #[test]
     fn occurrence_index_leaves_other_occurrences_untouched() {
-        let mut doc =
-            write_multi_run_page(&["Target one", "Target two", "Target three"]);
+        let mut doc = write_multi_run_page(&["Target one", "Target two", "Target three"]);
 
         let result = apply_text_edits(
             &mut doc,
             &[PdfTextEdit {
                 target: "Target".into(),
                 replacement: "SECOND".into(),
-                location: Some(PdfEditLocation { page: 1, occurrence_index: Some(1), x: None, y: None }),
+                location: Some(PdfEditLocation {
+                    page: 1,
+                    occurrence_index: Some(1),
+                    x: None,
+                    y: None,
+                }),
             }],
         )
         .unwrap();
@@ -1724,7 +1838,12 @@ mod tests {
             &[PdfTextEdit {
                 target: "Duplicate".into(),
                 replacement: "Found".into(),
-                location: Some(PdfEditLocation { page: 2, occurrence_index: Some(0), x: None, y: None }),
+                location: Some(PdfEditLocation {
+                    page: 2,
+                    occurrence_index: Some(0),
+                    x: None,
+                    y: None,
+                }),
             }],
         )
         .unwrap();
@@ -1735,7 +1854,10 @@ mod tests {
 
         let page1_text = page_text(&mut doc, 1);
         let page2_text = page_text(&mut doc, 2);
-        assert!(page1_text.contains("Duplicate"), "page 1 must be untouched: {page1_text}");
+        assert!(
+            page1_text.contains("Duplicate"),
+            "page 1 must be untouched: {page1_text}"
+        );
         assert!(page2_text.contains("Found"), "{page2_text}");
         assert!(!page2_text.contains("Duplicate"), "{page2_text}");
     }
@@ -1760,8 +1882,14 @@ mod tests {
         assert_eq!(result.edits_applied, 1);
         let page1_text = page_text(&mut doc, 1);
         let page2_text = page_text(&mut doc, 2);
-        assert!(page1_text.contains("Found"), "first match (page 1) should be edited: {page1_text}");
-        assert!(page2_text.contains("Duplicate"), "page 2 should be untouched: {page2_text}");
+        assert!(
+            page1_text.contains("Found"),
+            "first match (page 1) should be edited: {page1_text}"
+        );
+        assert!(
+            page2_text.contains("Duplicate"),
+            "page 2 should be untouched: {page2_text}"
+        );
     }
 }
 
