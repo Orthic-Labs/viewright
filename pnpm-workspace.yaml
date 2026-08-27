@@ -70,7 +70,7 @@ minimumReleaseAgeExclude:
   - '@rightkit/updates@0.2.1'
   - '@rightkit/updates@0.2.2'
   - '@rightkit/updates@0.2.3'
-  - 'mermaid@11.16.1'
+  - 'mermaid@11.17.0'
 trustPolicy: no-downgrade
 
 onlyBuiltDependencies:
