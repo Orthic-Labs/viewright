@@ -4,6 +4,14 @@ import { DocumentToolbarShell } from "../DocumentToolbarShell";
 import type { BlockDraftSnapshot } from "../../app/blockDrafts";
 import type { RichBlockOp, StructuralAction, StructuralSurface } from "./htmlOperationPlanner";
 import type { HtmlSafeBlockEditorHandle } from "./HtmlSafeBlockEditor";
+import {
+  IconDelete,
+  IconMore,
+  IconMoveDown,
+  IconMoveUp,
+  IconUnwrap,
+  IconWrap,
+} from "./htmlToolbarIcons";
 
 // The "+" block inserter — each entry names the tag `insertSiblingPlan` inserts (Gutenberg's "+"
 // menu, sans drag-and-drop). "Heading" defaults to h2, matching the markdown block-insert
@@ -134,18 +142,16 @@ export function HtmlBlockEditToolbar({
       <Sep />
       <Group>
         <TBtn
-          label="↑"
+          label={<IconMoveUp />}
           ariaLabel="Move block up"
           title="Move this block before its previous sibling"
-          width={28}
           disabled={!richEnabled({ kind: "moveUp" })}
           onRun={() => runRich({ kind: "moveUp" })}
         />
         <TBtn
-          label="↓"
+          label={<IconMoveDown />}
           ariaLabel="Move block down"
           title="Move this block after its next sibling"
-          width={28}
           disabled={!richEnabled({ kind: "moveDown" })}
           onRun={() => runRich({ kind: "moveDown" })}
         />
@@ -212,7 +218,7 @@ export function HtmlBlockEditToolbar({
           )}
         </Dropdown>
       )}
-      <Dropdown label="More" title="More" minWidth={64} panelWidth={156}>
+      <Dropdown label={<IconMore />} title="More" minWidth={32} panelWidth={156}>
         {(close) => (
           <>
             <Item
@@ -229,19 +235,28 @@ export function HtmlBlockEditToolbar({
                   disabled={!richEnabled({ kind: "wrap" })}
                   onRun={() => closeAfter(close, () => runRich({ kind: "wrap" }))}
                 >
-                  Wrap block
+                  <span className="inline-flex items-center gap-1.5">
+                    <IconWrap />
+                    Wrap block
+                  </span>
                 </Item>
                 <Item
                   disabled={!richEnabled({ kind: "unwrap" })}
                   onRun={() => closeAfter(close, () => runRich({ kind: "unwrap" }))}
                 >
-                  Unwrap block
+                  <span className="inline-flex items-center gap-1.5">
+                    <IconUnwrap />
+                    Unwrap block
+                  </span>
                 </Item>
                 <Item
                   disabled={!richEnabled({ kind: "deleteNode" })}
                   onRun={() => closeAfter(close, () => runRich({ kind: "deleteNode" }))}
                 >
-                  Delete block
+                  <span className="inline-flex items-center gap-1.5">
+                    <IconDelete />
+                    Delete block
+                  </span>
                 </Item>
               </>
             )}

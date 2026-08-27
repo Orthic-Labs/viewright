@@ -9,6 +9,16 @@ import {
   HTML_RICH_SIZES,
   HTML_TEXT_COLORS,
 } from "./htmlTextStyle";
+import {
+  IconAddLink,
+  IconCancel,
+  IconDone,
+  IconEditLink,
+  IconHighlight,
+  IconInsertImage,
+  IconRemoveLink,
+  IconReplaceImage,
+} from "./htmlToolbarIcons";
 
 /**
  * Inline FORMAT bar for an active HTML block session — marks, font/color, links, image, and the
@@ -182,7 +192,7 @@ export function HtmlRichEditToolbar({
 
       <Sep />
       <Group>
-        <Dropdown label="Text color" title="Text color" minWidth={76} panelWidth={188}>
+        <Dropdown label="A" title="Text color" minWidth={40} panelWidth={188}>
           {(close) => (
             <ColorGrid
               colors={[...HTML_TEXT_COLORS]}
@@ -198,7 +208,7 @@ export function HtmlRichEditToolbar({
             />
           )}
         </Dropdown>
-        <Dropdown label="Highlight" title="Highlight" minWidth={70} panelWidth={188}>
+        <Dropdown label={<IconHighlight />} title="Highlight" minWidth={40} panelWidth={188}>
           {(close) => (
             <ColorGrid
               colors={[...HTML_HIGHLIGHT_COLORS]}
@@ -221,46 +231,40 @@ export function HtmlRichEditToolbar({
       <Sep />
       <Group>
         <TBtn
-          label="Insert image"
+          label={<IconInsertImage />}
           ariaLabel="Insert image"
           title="Insert an image at the end of this block"
-          width={80}
           disabled={!richEnabled({ kind: "imageInsert", src: "image.png", position: "end" })}
           onRun={() => runHandle((handle) => handle.requestInsertImage())}
         />
         <TBtn
-          label="Add link"
+          label={<IconAddLink />}
           ariaLabel="Add link"
           title="Wrap the selected text in a link"
-          width={64}
-          underline
           disabled={formatting ? !formatting.canAddLink : false}
           onRun={() => runHandle((handle) => handle.requestAddLink())}
         />
         {anchorHref && (
           <>
             <TBtn
-              label="Edit link"
+              label={<IconEditLink />}
               ariaLabel="Edit link"
               title="Change the link URL"
-              width={64}
               onRun={() => runHandle((handle) => handle.requestEditLink(anchorHref))}
             />
             <TBtn
-              label="Remove link"
+              label={<IconRemoveLink />}
               ariaLabel="Remove link"
               title="Remove the link but keep its text"
-              width={76}
               onRun={() => runRich({ kind: "removeLink" })}
             />
           </>
         )}
         {anchorSrc && (
           <TBtn
-            label="Replace image"
+            label={<IconReplaceImage />}
             ariaLabel="Replace image"
             title="Replace the image src"
-            width={88}
             onRun={() => runHandle((handle) => handle.requestReplaceImage(anchorSrc))}
           />
         )}
@@ -269,17 +273,15 @@ export function HtmlRichEditToolbar({
       <Sep />
       <Group>
         <TBtn
-          label="Cancel"
+          label={<IconCancel />}
           ariaLabel="Cancel"
           title="Discard changes and close"
-          width={56}
           onRun={() => runHandle((handle) => void handle.cancel())}
         />
         <TBtn
-          label="Done"
+          label={<IconDone />}
           ariaLabel="Done"
           title="Commit changes and close"
-          width={48}
           onRun={() => runHandle((handle) => void handle.done())}
         />
       </Group>

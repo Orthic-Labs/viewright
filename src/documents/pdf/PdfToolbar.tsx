@@ -5,6 +5,26 @@ import { ArrowClockwise } from "@phosphor-icons/react/dist/icons/ArrowClockwise"
 import { useRef, type ReactNode } from "react";
 import { DocumentToolbarSearch, type DocumentSearchMode } from "../DocumentToolbarFind";
 import { PDF_EDITOR_TOOLS, type PdfEditorMode } from "./pdfEditor";
+import {
+  IconThumbnails,
+  IconOutline,
+  IconFitWidth,
+  IconFitPage,
+  IconEditText,
+  IconAnnotateText,
+  IconDraw,
+  IconHighlight,
+  IconImage,
+} from "./toolbarIcons";
+
+// Maps each Stage 1 annotation-editor tool (defined in pdfEditor.ts, kept dependency-free of
+// React) to its toolbar icon. "none" never appears in PDF_EDITOR_TOOLS so it has no icon.
+const EDITOR_TOOL_ICON: Partial<Record<PdfEditorMode, ReactNode>> = {
+  freeText: <IconAnnotateText />,
+  ink: <IconDraw />,
+  highlight: <IconHighlight />,
+  stamp: <IconImage />,
+};
 
 // Presentational PDF toolbar: panel toggles (thumbnails/outline), page box, zoom, fit, rotate, and
 // (Stage 1) the annotation-editor tool switcher. All state lives in PdfViewer; this is
@@ -79,10 +99,10 @@ export function PdfToolbar({
             onClick={() => onTogglePanel("thumbs")}
             aria-pressed={panel === "thumbs"}
             aria-label="Page thumbnails"
-            className={`vr-press vr-focus rounded-md px-2 py-0.5 ${panel === "thumbs" ? "text-copper-hi" : "hover:text-paper"}`}
+            className={`vr-press vr-focus grid place-items-center rounded-md px-2 py-0.5 ${panel === "thumbs" ? "text-copper-hi" : "hover:text-paper"}`}
             title="Page thumbnails"
           >
-            pages
+            <IconThumbnails />
           </button>
           <button
             type="button"
@@ -90,10 +110,10 @@ export function PdfToolbar({
             disabled={!hasOutline}
             aria-pressed={panel === "outline"}
             aria-label={hasOutline ? "Outline bookmarks" : "No outline in this PDF"}
-            className={`vr-press vr-focus rounded-md px-2 py-0.5 ${panel === "outline" ? "text-copper-hi" : "hover:text-paper"} disabled:opacity-30`}
+            className={`vr-press vr-focus grid place-items-center rounded-md px-2 py-0.5 ${panel === "outline" ? "text-copper-hi" : "hover:text-paper"} disabled:opacity-30`}
             title={hasOutline ? "Outline (bookmarks)" : "No outline in this PDF"}
           >
-            outline
+            <IconOutline />
           </button>
           <span className="mx-1 text-muted-2">|</span>
           <input
@@ -151,19 +171,21 @@ export function PdfToolbar({
             type="button"
             onClick={() => onSetFit("width")}
             aria-pressed={fitMode === "width"}
+            aria-label="Fit to width"
             title="Fit to width"
-            className={`vr-press vr-focus rounded-md px-2 py-0.5 ${fitMode === "width" ? "text-copper-hi" : "hover:text-paper"}`}
+            className={`vr-press vr-focus grid place-items-center rounded-md px-2 py-0.5 ${fitMode === "width" ? "text-copper-hi" : "hover:text-paper"}`}
           >
-            fit width
+            <IconFitWidth />
           </button>
           <button
             type="button"
             onClick={() => onSetFit("page")}
             aria-pressed={fitMode === "page"}
+            aria-label="Fit full page"
             title="Fit full page"
-            className={`vr-press vr-focus rounded-md px-2 py-0.5 ${fitMode === "page" ? "text-copper-hi" : "hover:text-paper"}`}
+            className={`vr-press vr-focus grid place-items-center rounded-md px-2 py-0.5 ${fitMode === "page" ? "text-copper-hi" : "hover:text-paper"}`}
           >
-            fit page
+            <IconFitPage />
           </button>
           <span className="mx-1 text-muted-2">|</span>
           <button
@@ -191,10 +213,11 @@ export function PdfToolbar({
                 type="button"
                 onClick={onToggleTextEdit}
                 aria-pressed={!!textEditActive}
+                aria-label="Edit existing PDF text"
                 title="Edit existing PDF text"
-                className={`vr-press vr-focus rounded-md px-2 py-0.5 ${textEditActive ? "text-copper-hi" : "hover:text-paper"}`}
+                className={`vr-press vr-focus grid place-items-center rounded-md px-2 py-0.5 ${textEditActive ? "text-copper-hi" : "hover:text-paper"}`}
               >
-                edit text
+                <IconEditText />
               </button>
             </>
           )}
@@ -214,10 +237,11 @@ export function PdfToolbar({
                     onSetEditorMode(editorMode === tool.mode ? "none" : tool.mode);
                   }}
                   aria-pressed={editorMode === tool.mode}
+                  aria-label={tool.title}
                   title={tool.title}
-                  className={`vr-press vr-focus rounded-md px-2 py-0.5 disabled:opacity-30 ${editorMode === tool.mode ? "text-copper-hi" : "hover:text-paper"}`}
+                  className={`vr-press vr-focus grid place-items-center rounded-md px-2 py-0.5 disabled:opacity-30 ${editorMode === tool.mode ? "text-copper-hi" : "hover:text-paper"}`}
                 >
-                  {tool.label}
+                  {EDITOR_TOOL_ICON[tool.mode]}
                 </button>
               ))}
               {editorDirty && (

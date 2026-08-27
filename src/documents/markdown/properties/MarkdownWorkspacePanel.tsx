@@ -26,6 +26,11 @@ import { SlidersHorizontal } from "@phosphor-icons/react/dist/icons/SlidersHoriz
 import { TreeStructure } from "@phosphor-icons/react/dist/icons/TreeStructure";
 import { WarningCircle } from "@phosphor-icons/react/dist/icons/WarningCircle";
 import { X } from "@phosphor-icons/react/dist/icons/X";
+import { Highlighter } from "@phosphor-icons/react/dist/icons/Highlighter";
+import { ImageSquare } from "@phosphor-icons/react/dist/icons/ImageSquare";
+import { Code as CodeBlockIcon } from "@phosphor-icons/react/dist/icons/Code";
+import { Sigma } from "@phosphor-icons/react/dist/icons/Sigma";
+import { FlowArrow } from "@phosphor-icons/react/dist/icons/FlowArrow";
 import type { Icon } from "@phosphor-icons/react";
 import { MarkdownIssuesPanel } from "../analysis/MarkdownIssuesPanel";
 import { useMarkdownAnalysis } from "../analysis/useMarkdownAnalysis";
@@ -538,12 +543,11 @@ export function MarkdownWorkspacePanel({
                         onRun={() => applyInlineWrap("`", "`", "code")}
                       />
                       <TBtn
-                        label="Highlight"
+                        label={<Highlighter size={15} weight="regular" />}
                         title={inlineReason ?? "Highlight"}
                         ariaLabel="Highlight"
                         active={effectiveToolbarState.highlight}
                         disabled={!!inlineReason}
-                        width={62}
                         onRun={() => applyInlineWrap("==", "==")}
                       />
                     </Group>
@@ -598,19 +602,17 @@ export function MarkdownWorkspacePanel({
                     <Sep />
                     <Group>
                       <TBtn
-                        label="Link"
+                        label={<LinkSimple size={15} weight="regular" />}
                         title={inlineReason ?? "Link"}
                         ariaLabel="Link"
                         disabled={!!inlineReason}
-                        width={40}
                         onRun={() => applyInlineWrap("[", "](https://)", "text")}
                       />
                       <TBtn
-                        label="Img"
+                        label={<ImageSquare size={15} weight="regular" />}
                         title={blockReason ?? "Image"}
                         ariaLabel="Image"
                         disabled={!!blockReason}
-                        width={36}
                         onRun={() => {
                           // Unlike the apply* helpers, image insertion has no internal
                           // capture/guard — keep both here so the bookmark and the
@@ -624,27 +626,24 @@ export function MarkdownWorkspacePanel({
                     <Sep />
                     <Group>
                       <TBtn
-                        label={<span className="font-mono">Code</span>}
+                        label={<CodeBlockIcon size={15} weight="regular" />}
                         title={blockReason ?? "Fenced code block"}
                         ariaLabel="Fenced code block"
                         disabled={!!blockReason}
-                        width={44}
                         onRun={() => applyBlockInsert("\n```\n\n```\n")}
                       />
                       <TBtn
-                        label={<span className="font-mono">Math</span>}
+                        label={<Sigma size={15} weight="regular" />}
                         title={blockReason ?? "Math block"}
                         ariaLabel="Math block"
                         disabled={!!blockReason}
-                        width={44}
                         onRun={() => applyBlockInsert("\n$$\n\n$$\n")}
                       />
                       <TBtn
-                        label={<span className="font-mono">Mermaid</span>}
+                        label={<FlowArrow size={15} weight="regular" />}
                         title={blockReason ?? "Mermaid diagram"}
                         ariaLabel="Mermaid diagram"
                         disabled={!!blockReason}
-                        width={62}
                         onRun={() => applyBlockInsert("\n```mermaid\ngraph TD\n  A --> B\n```\n")}
                       />
                     </Group>
