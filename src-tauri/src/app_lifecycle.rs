@@ -1,9 +1,23 @@
 use std::path::PathBuf;
 
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::AppHandle;
+#[cfg(not(any(
+    feature = "qa-native",
+    feature = "bench-native",
+    feature = "dev-native"
+)))]
+use tauri::{Emitter, Manager};
 
 use crate::commands;
 
+#[cfg(any(
+    test,
+    not(any(
+        feature = "qa-native",
+        feature = "bench-native",
+        feature = "dev-native"
+    ))
+))]
 fn requested_file_paths(argv: &[String]) -> Vec<&str> {
     argv.iter()
         .skip(1)
@@ -14,6 +28,11 @@ fn requested_file_paths(argv: &[String]) -> Vec<&str> {
 
 /// Single-instance handler: a second launch focuses the existing window and, if a file path
 /// was passed on the command line, asks the webview to open it.
+#[cfg(not(any(
+    feature = "qa-native",
+    feature = "bench-native",
+    feature = "dev-native"
+)))]
 pub fn on_second_instance(app: &AppHandle, argv: Vec<String>, _cwd: String) {
     let prepare_setup = argv.iter().skip(1).any(|arg| arg == "--prepare-setup");
     if prepare_setup {

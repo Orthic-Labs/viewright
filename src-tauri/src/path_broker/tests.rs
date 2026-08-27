@@ -183,16 +183,19 @@ fn stream_token_requires_a_live_broker_grant() {
 }
 
 #[test]
-fn stream_tokens_are_random_not_sequential() {
+fn repeated_stream_grant_reuses_live_random_token_until_revoke() {
     let path = fixture("stream-random-token.pdf");
     std::fs::write(&path, "%PDF-1.7\n").unwrap();
     let broker = PathBroker::default();
     let granted = broker.grant_existing_file_path(&path).unwrap();
     let first = broker.grant_stream_token(&granted).unwrap();
     let second = broker.grant_stream_token(&granted).unwrap();
-    assert_ne!(first, second);
+    assert_eq!(first, second);
     assert!(has_random_hex_suffix(&first, "stream-"));
-    assert!(has_random_hex_suffix(&second, "stream-"));
+    assert_eq!(
+        broker.resolve_stream_token(&first).unwrap().path,
+        std::fs::canonicalize(&path).unwrap()
+    );
 }
 
 #[test]
