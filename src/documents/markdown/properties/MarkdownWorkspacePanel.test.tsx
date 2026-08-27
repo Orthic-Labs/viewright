@@ -63,10 +63,14 @@ describe("MarkdownWorkspacePanel", () => {
     const toolbarShell = toolbar.parentElement!;
     const hero = toolbarShell.parentElement!;
     expect(toolbar).toHaveClass("flex-row", "flex-wrap");
-    expect(toolbarShell).toHaveClass("w-fit", "max-w-full", "bg-panel-2");
-    expect(toolbarShell).not.toHaveClass("backdrop-blur-sm");
+    // Docked full-width bar (not a floating fit-width pill): the toolbar fills the hero and the hero
+    // is a top-connected chrome frame with a bottom border, so it reads as chrome, not a distracting
+    // floating element.
+    expect(toolbarShell).toHaveClass("w-full", "max-w-full");
+    expect(toolbarShell).not.toHaveClass("rounded-xl", "shadow-lg");
     expect(hero).toHaveAttribute("data-vr-markdown-hero");
-    expect(hero).toHaveClass("shrink-0", "bg-ink", "px-8");
+    expect(hero).toHaveClass("shrink-0", "w-full", "border-b", "border-line", "bg-panel-2");
+    expect(hero).not.toHaveClass("bg-ink");
     expect(hero).not.toHaveClass("sticky", "top-0");
     expect(hero).not.toHaveClass("h-0");
     fireEvent.click(within(toolbar).getByRole("button", { name: "Issues" }));

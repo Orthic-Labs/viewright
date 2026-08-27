@@ -378,11 +378,11 @@ export function MarkdownWorkspacePanel({
       {!chromeHidden && (
         <div
           data-vr-markdown-hero
-          className="no-print relative z-20 w-full shrink-0 bg-ink px-8 pt-3"
+          className="no-print vr-document-toolbar-search-layout relative z-20 w-full shrink-0 border-b border-line bg-panel-2 px-5 py-1.5"
         >
           <div
             ref={toolbarRef}
-            className="vr-chrome vr-document-toolbar vr-document-toolbar-search-layout pointer-events-auto relative z-20 w-fit max-w-full overflow-visible rounded-xl border border-line bg-panel-2 text-muted shadow-lg"
+            className="vr-chrome vr-document-toolbar pointer-events-auto relative z-20 w-full max-w-full overflow-visible text-muted"
           >
             {/* MarkdownCommandAdapter owns Markdown controls via shared DocumentToolbarShell —
                 shell = row geometry/spacing/overflow/sticky/a11y/focus; adapter = commands.
