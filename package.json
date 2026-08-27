@@ -73,7 +73,7 @@
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.3",
-    "@codemirror/commands": "^6.10.4",
+    "@codemirror/commands": "^6.11.0",
     "@codemirror/lang-html": "^6.4.12",
     "@codemirror/lang-javascript": "^6.2.5",
     "@codemirror/lang-markdown": "^6.5.2",
@@ -81,7 +81,7 @@
     "@codemirror/lint": "^6.9.7",
     "@codemirror/search": "^6.7.1",
     "@codemirror/state": "^6.7.1",
-    "@codemirror/view": "^6.43.8",
+    "@codemirror/view": "^6.43.9",
     "@eigenpal/docx-editor-agents": "file:vendor\\docx-editor\\packages\\agents",
     "@eigenpal/docx-editor-core": "file:vendor\\docx-editor\\packages\\core",
     "@eigenpal/docx-editor-i18n": "file:vendor\\docx-editor\\packages\\i18n",
@@ -101,7 +101,7 @@
     "@tauri-apps/plugin-updater": "^2.10.1",
     "clsx": "2.1.1",
     "docxtemplater": "3.69.3",
-    "dompurify": "^3.4.13",
+    "dompurify": "^3.4.14",
     "fabric": "^7.4.0",
     "github-slugger": "^2.0.0",
     "jszip": "3.10.1",
@@ -137,7 +137,7 @@
     "yaml": "^2.9.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.8",
+    "@biomejs/biome": "^2.5.9",
     "@rightkit/legal": "0.3.0",
     "@rightkit/release": "0.2.67",
     "@tailwindcss/vite": "^4.3.3",
@@ -149,15 +149,15 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@types/ws": "^8.18.1",
-    "@vitejs/plugin-react": "^6.0.5",
-    "happy-dom": "^20.11.2",
-    "jscpd": "^5.0.15",
+    "@vitejs/plugin-react": "^6.1.0",
+    "happy-dom": "^20.11.6",
+    "jscpd": "^5.0.16",
     "jsdom": "^30.0.1",
     "knip": "^6.32.2",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2",
-    "vite": "^8.2.1",
-    "vitest": "^4.1.10",
+    "vite": "^8.2.2",
+    "vitest": "^4.1.11",
     "ws": "^8.21.3"
   }
 }
