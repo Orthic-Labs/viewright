@@ -12,6 +12,7 @@ import { createPdfLinkService, type PdfLinkActions, type PdfLinkService } from "
 import { usePdfSearch } from "./usePdfSearch";
 import { usePdfViewControls } from "./usePdfViewControls";
 import { usePdfEditor } from "./usePdfEditor";
+import { createPdfEditorTextLayerAdapter } from "./pdfEditor";
 import { usePdfTextEdit } from "./usePdfTextEdit";
 import { AMBIGUOUS_MATCH_NOTE, computeOccurrenceIndex, isEditableSpanText } from "./pdfTextEdit";
 import { PdfTextEditBar } from "./PdfTextEditBar";
@@ -515,7 +516,7 @@ export function PdfViewer({
               accessibilityManager: undefined,
               annotationLayer: annotationLayer ?? undefined,
               drawLayer,
-              textLayer: textDiv,
+              textLayer: createPdfEditorTextLayerAdapter(textDiv),
               viewport: layerViewport,
               l10n: uiManager.l10n,
             } as unknown as ConstructorParameters<typeof pdfjs.AnnotationEditorLayer>[0]);

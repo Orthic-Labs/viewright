@@ -8,19 +8,16 @@
 //! anywhere" — see that type's doc comment. Resolving a location requires tracking each page's
 //! text-object state (`BT`/`Tm`/`Td`/`TD`/`TL`/`Tc`/`Tw`/`Tz` and horizontal advance from
 //! `Tj`/`TJ` glyph widths) while scanning, implemented by `TextState`/`Matrix` below. Before
-//! applying a replacement it also checks whether the current font (tracked via `Tf`) is an
-//! embedded subset that plausibly lacks a glyph the replacement needs; when it does, the edit is
-//! skipped and reported instead of silently emitting a blank/missing glyph. See the module-end doc
-//! comment for the honest limitations of that detection.
-//!
-//! Not yet wired to the frontend (`src/documents/**`) — that is a separate lane. Callers must
-//! already know the target text (and, for exact targeting, its page/occurrence) to replace.
+//! applying a replacement it decodes through lopdf's resolved font encoding/ToUnicode map, then
+//! round-trips the replacement through that encoding. If an embedded subset lacks a needed Western
+//! glyph, the affected run uses a style-compatible base-14 WinAnsi fallback; unsupported scripts
+//! are skipped and reported instead of silently losing text. See module-end notes for limits.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use base64::Engine;
 use lopdf::content::{Content, Operation};
-use lopdf::{dictionary, Dictionary, Document, Object, ObjectId, Stream};
+use lopdf::{dictionary, Dictionary, Document, Encoding, Object, ObjectId, Stream};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
@@ -78,6 +75,8 @@ pub struct PdfEditLocation {
 /// instead of `occurrence_index`. Generous enough to absorb sub-pixel text-matrix rounding from a
 /// frontend hit-test without being so wide it risks picking a neighboring run.
 const POSITION_MATCH_TOLERANCE_PT: f64 = 3.0;
+/// Plenty for real ToUnicode CMaps while bounding malicious compressed font streams.
+const MAX_FONT_ENCODING_BYTES: usize = 16 * 1024 * 1024;
 
 /// A requested edit that was matched but skipped because the active font's embedded glyph subset
 /// plausibly lacks a character the replacement needs.
@@ -186,28 +185,47 @@ pub fn apply_text_edits(
         };
 
         // Resolve font coverage once per page, into owned data, before touching `doc` mutably.
-        let font_map = build_font_coverage_map(doc, page_id);
+        let mut font_map = build_font_coverage_map(doc, page_id);
         let mut current_font: Option<Vec<u8>> = None;
         let mut page_changed = false;
         let mut text_state = TextState::new();
 
-        // FEATURE 2: resolve (creating if needed) a base-14 fallback font resource up front, but
-        // only when this page actually has a subset font that could plausibly need it — avoids
-        // adding an unused font resource object to every page. `content`/`font_map` no longer
-        // borrow `doc` at this point (both are owned copies), so mutating `doc` here is safe.
-        // Trade-off: resolved eagerly per page rather than lazily on first actual use, so a page
-        // with a subset font but no missing-glyph edit still gains (at most) one small unused
-        // Font resource object — negligible bloat, avoids a much fussier lazy-closure threading
-        // of `doc` through the operator scan below.
-        let fallback_font_name: Option<Vec<u8>> = if font_map.values().any(|fc| fc.is_subset) {
-            ensure_base14_font_resource(doc, page_id, &font_map, "Helvetica")
-        } else {
-            None
-        };
+        // Resolve a style-compatible base-14 fallback only for a subset-font run that contains a
+        // requested target and cannot encode its replacement. This covers Type0/CID fonts without
+        // adding unused resources to untouched pages or unrelated fonts.
+        let initial_font_encodings = build_font_encoding_map(doc, page_id);
+        let fallback_font_names = font_names_requiring_fallback(
+            &content,
+            &font_map,
+            &initial_font_encodings,
+            page_num,
+            edits,
+            &satisfied,
+        );
+        drop(initial_font_encodings);
+        let fallback_specs: Vec<(Vec<u8>, &'static str)> = font_map
+            .iter()
+            .filter(|(name, fc)| fc.has_subset_tag && fallback_font_names.contains(*name))
+            .map(|(name, fc)| (name.clone(), base14_fallback_font(&fc.base_font)))
+            .collect();
+        let mut fallback_fonts: HashMap<Vec<u8>, Vec<u8>> = HashMap::new();
+        for (font_name, base14_name) in fallback_specs {
+            if let Some(resource_name) =
+                ensure_base14_font_resource(doc, page_id, &font_map, base14_name)
+            {
+                fallback_fonts.insert(font_name, resource_name);
+                // Keep subsequent fallback resource names unique and allow same-style reuse.
+                font_map = build_font_coverage_map(doc, page_id);
+            }
+        }
+
+        // lopdf resolves `/Encoding` + `/ToUnicode` through the active page font. Build this only
+        // after adding fallback resources, then drop it before mutating `doc` again below.
+        let font_encodings = build_font_encoding_map(doc, page_id);
         // Operator indices (in `content.operations`) whose `Tj`/`TJ` used the fallback font for at
-        // least one edit, plus the font name + size that was active going into that operator (to
-        // restore immediately after it) — consumed by the bracket-insertion pass below.
-        let mut fallback_wraps: Vec<(usize, Vec<u8>, f64)> = Vec::new();
+        // least one edit, plus fallback/original resource names and size — consumed by the
+        // bracket-insertion pass below.
+        let mut fallback_wraps: Vec<(usize, Vec<u8>, f64, Vec<u8>)> = Vec::new();
 
         for (op_idx, op) in content.operations.iter_mut().enumerate() {
             match op.operator.as_str() {
@@ -261,12 +279,16 @@ pub fn apply_text_edits(
                     if let Some(Object::String(bytes, _fmt)) = op.operands.get_mut(0) {
                         let origin = text_state.origin();
                         let coverage_font = current_font.as_deref().and_then(|n| font_map.get(n));
+                        let encoding = current_font.as_deref().and_then(|n| font_encodings.get(n));
+                        let fallback_font_name =
+                            current_font.as_deref().and_then(|n| fallback_fonts.get(n));
                         let advance = compute_bytes_advance(bytes, coverage_font, &text_state);
                         let used_fallback = apply_edits_to_operand(
                             bytes,
                             &font_map,
                             current_font.as_deref(),
-                            fallback_font_name.as_deref(),
+                            encoding,
+                            fallback_font_name.map(Vec::as_slice),
                             page_num,
                             origin,
                             edits,
@@ -281,6 +303,7 @@ pub fn apply_text_edits(
                                 op_idx,
                                 current_font.clone().unwrap_or_default(),
                                 text_state.tfs,
+                                fallback_font_name.cloned().unwrap_or_default(),
                             ));
                         }
                         text_state.advance(advance);
@@ -295,13 +318,18 @@ pub fn apply_text_edits(
                                     let origin = text_state.origin();
                                     let coverage_font =
                                         current_font.as_deref().and_then(|n| font_map.get(n));
+                                    let encoding =
+                                        current_font.as_deref().and_then(|n| font_encodings.get(n));
+                                    let fallback_font_name =
+                                        current_font.as_deref().and_then(|n| fallback_fonts.get(n));
                                     let advance =
                                         compute_bytes_advance(bytes, coverage_font, &text_state);
                                     let used_fallback = apply_edits_to_operand(
                                         bytes,
                                         &font_map,
                                         current_font.as_deref(),
-                                        fallback_font_name.as_deref(),
+                                        encoding,
+                                        fallback_font_name.map(Vec::as_slice),
                                         page_num,
                                         origin,
                                         edits,
@@ -333,6 +361,11 @@ pub fn apply_text_edits(
                             op_idx,
                             current_font.clone().unwrap_or_default(),
                             text_state.tfs,
+                            current_font
+                                .as_deref()
+                                .and_then(|n| fallback_fonts.get(n))
+                                .cloned()
+                                .unwrap_or_default(),
                         ));
                     }
                 }
@@ -341,17 +374,11 @@ pub fn apply_text_edits(
         }
 
         if !fallback_wraps.is_empty() {
-            let Some(fallback_name) = fallback_font_name.clone() else {
-                unreachable!(
-                    "fallback_wraps is only populated when apply_edits_to_operand was given \
-                     Some(fallback_font_name), so it can't be empty here"
-                );
-            };
             let original_ops = std::mem::take(&mut content.operations);
-            content.operations =
-                insert_fallback_font_brackets(original_ops, &fallback_wraps, &fallback_name);
+            content.operations = insert_fallback_font_brackets(original_ops, &fallback_wraps);
         }
 
+        drop(font_encodings);
         if page_changed {
             let encoded = content
                 .encode()
@@ -384,6 +411,7 @@ fn apply_edits_to_operand(
     bytes: &mut Vec<u8>,
     font_map: &HashMap<Vec<u8>, FontCoverage>,
     current_font: Option<&[u8]>,
+    encoding: Option<&Encoding<'_>>,
     fallback_font_name: Option<&[u8]>,
     page_num: u32,
     run_origin: (f64, f64),
@@ -416,7 +444,13 @@ fn apply_edits_to_operand(
             }
         }
 
-        if !bytes_contain(&original_bytes, edit.target.as_bytes()) {
+        let decoded_original =
+            encoding.and_then(|enc| Document::decode_text(enc, &original_bytes).ok());
+        let target_exists = decoded_original
+            .as_deref()
+            .map(|text| text_contains(text, &edit.target))
+            .unwrap_or_else(|| bytes_contain(&original_bytes, edit.target.as_bytes()));
+        if !target_exists {
             continue;
         }
 
@@ -449,6 +483,74 @@ fn apply_edits_to_operand(
         // exact substring out from under us, there's nothing sane to apply; leave this edit
         // unsatisfied so it surfaces honestly via `edits_not_found` rather than silently vanishing.
         let coverage = current_font.and_then(|name| font_map.get(name));
+
+        if let Some(enc) = encoding {
+            let Some(live_text) = Document::decode_text(enc, bytes).ok() else {
+                continue;
+            };
+            let Some(replaced_text) =
+                replace_first_text(&live_text, &edit.target, &edit.replacement)
+            else {
+                continue;
+            };
+            let missing = coverage
+                .map(|font| coverage_missing_chars(font, &edit.replacement))
+                .unwrap_or_default();
+            let encoded_in_original = if missing.is_empty() {
+                encode_text_round_trip(enc, &replaced_text)
+            } else {
+                None
+            };
+
+            if let Some(encoded) = encoded_in_original {
+                *bytes = encoded;
+                satisfied[i] = true;
+                *edits_applied += 1;
+                *page_changed = true;
+            } else if fallback_font_name.is_some()
+                && missing_chars_are_fallback_fixable(
+                    &missing
+                        .iter()
+                        .copied()
+                        .chain(encoding_missing_chars(enc, &replaced_text))
+                        .collect::<Vec<_>>(),
+                )
+            {
+                if let Some(encoded) = encode_winansi_text(&replaced_text) {
+                    *bytes = encoded;
+                    satisfied[i] = true;
+                    *edits_applied += 1;
+                    *page_changed = true;
+                    used_fallback = true;
+                } else {
+                    satisfied[i] = true;
+                    edits_skipped.push(PdfGlyphCoverageIssue {
+                        target: edit.target.clone(),
+                        replacement: edit.replacement.clone(),
+                        font_name: coverage.map(|fc| fc.base_font.clone()).unwrap_or_default(),
+                        missing_chars: edit
+                            .replacement
+                            .chars()
+                            .filter(|c| winansi_byte_for_char(*c).is_none())
+                            .collect(),
+                    });
+                }
+            } else {
+                satisfied[i] = true;
+                edits_skipped.push(PdfGlyphCoverageIssue {
+                    target: edit.target.clone(),
+                    replacement: edit.replacement.clone(),
+                    font_name: coverage.map(|fc| fc.base_font.clone()).unwrap_or_default(),
+                    missing_chars: if missing.is_empty() {
+                        encoding_missing_chars(enc, &edit.replacement)
+                    } else {
+                        missing
+                    },
+                });
+            }
+            continue;
+        }
+
         let missing = coverage
             .map(|fc| coverage_missing_chars(fc, &edit.replacement))
             .unwrap_or_default();
@@ -590,6 +692,166 @@ fn try_replace_bytes_winansi(bytes: &[u8], target: &str, replacement: &str) -> O
     out.extend_from_slice(&replacement_bytes);
     out.extend_from_slice(&bytes[pos + target_bytes.len()..]);
     Some(out)
+}
+
+fn text_contains(text: &str, target: &str) -> bool {
+    !target.is_empty() && text.contains(target)
+}
+
+fn replace_first_text(text: &str, target: &str, replacement: &str) -> Option<String> {
+    if target.is_empty() {
+        return None;
+    }
+    let pos = text.find(target)?;
+    let mut out = String::with_capacity(text.len() - target.len() + replacement.len());
+    out.push_str(&text[..pos]);
+    out.push_str(replacement);
+    out.push_str(&text[pos + target.len()..]);
+    Some(out)
+}
+
+/// Encode through the source font only when decoding the result produces exactly the requested
+/// Unicode text. lopdf intentionally drops unmappable characters; accepting that output would turn
+/// a successful edit into silent text loss.
+fn encode_text_round_trip(encoding: &Encoding<'_>, text: &str) -> Option<Vec<u8>> {
+    let encoded = Document::encode_text(encoding, text);
+    let decoded = Document::decode_text(encoding, &encoded).ok()?;
+    (decoded == text).then_some(encoded)
+}
+
+fn encoding_missing_chars(encoding: &Encoding<'_>, text: &str) -> Vec<char> {
+    text.chars()
+        .filter(|c| {
+            let value = c.to_string();
+            encode_text_round_trip(encoding, &value).is_none()
+        })
+        .collect()
+}
+
+fn encode_winansi_text(text: &str) -> Option<Vec<u8>> {
+    text.chars().map(winansi_byte_for_char).collect()
+}
+
+fn build_font_encoding_map<'a>(
+    doc: &'a Document,
+    page_id: ObjectId,
+) -> HashMap<Vec<u8>, Encoding<'a>> {
+    let Ok(fonts) = doc.get_page_fonts(page_id) else {
+        return HashMap::new();
+    };
+    fonts
+        .into_iter()
+        .filter_map(|(name, font)| {
+            font.get_font_encoding_with_limit(doc, MAX_FONT_ENCODING_BYTES)
+                .ok()
+                .map(|encoding| (name, encoding))
+        })
+        .collect()
+}
+
+fn font_names_requiring_fallback(
+    content: &Content,
+    font_map: &HashMap<Vec<u8>, FontCoverage>,
+    font_encodings: &HashMap<Vec<u8>, Encoding<'_>>,
+    page_num: u32,
+    edits: &[PdfTextEdit],
+    satisfied: &[bool],
+) -> HashSet<Vec<u8>> {
+    let mut current_font: Option<Vec<u8>> = None;
+    let mut names = HashSet::new();
+
+    let mut inspect = |bytes: &[u8], current_font: Option<&[u8]>| {
+        let Some(font_name) = current_font else {
+            return;
+        };
+        let coverage = font_map.get(font_name);
+        let encoding = font_encodings.get(font_name);
+        let needs_fallback = edits.iter().enumerate().any(|(index, edit)| {
+            if satisfied.get(index).copied().unwrap_or(false)
+                || edit
+                    .location
+                    .as_ref()
+                    .is_some_and(|location| location.page != page_num)
+            {
+                return false;
+            }
+
+            if let Some(enc) = encoding {
+                return Document::decode_text(enc, bytes).ok().is_some_and(|text| {
+                    replace_first_text(&text, &edit.target, &edit.replacement).is_some_and(
+                        |replaced| {
+                            encode_text_round_trip(enc, &replaced).is_none()
+                                || coverage
+                                    .map(|font| coverage_missing_chars(font, &edit.replacement))
+                                    .is_some_and(|missing| {
+                                        missing_chars_are_fallback_fixable(&missing)
+                                    })
+                        },
+                    )
+                });
+            }
+
+            bytes_contain(bytes, edit.target.as_bytes())
+                && coverage
+                    .map(|font| coverage_missing_chars(font, &edit.replacement))
+                    .is_some_and(|missing| missing_chars_are_fallback_fixable(&missing))
+        });
+
+        if needs_fallback {
+            names.insert(font_name.to_vec());
+        }
+    };
+
+    for op in &content.operations {
+        match op.operator.as_str() {
+            "Tf" => {
+                if let Some(Object::Name(name)) = op.operands.first() {
+                    current_font = Some(name.clone());
+                }
+            }
+            "Tj" => {
+                if let Some(Object::String(bytes, _)) = op.operands.first() {
+                    inspect(bytes, current_font.as_deref());
+                }
+            }
+            "TJ" => {
+                if let Some(Object::Array(items)) = op.operands.first() {
+                    for item in items {
+                        if let Object::String(bytes, _) = item {
+                            inspect(bytes, current_font.as_deref());
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    names
+}
+
+fn base14_fallback_font(base_font: &str) -> &'static str {
+    let family = base_font
+        .split_once('+')
+        .map(|(_, family)| family)
+        .unwrap_or(base_font)
+        .to_ascii_lowercase();
+    let bold = family.contains("bold");
+    let italic = family.contains("italic") || family.contains("oblique");
+    let serif = ["cambria", "georgia", "garamond", "times", "serif"]
+        .iter()
+        .any(|hint| family.contains(hint));
+
+    match (serif, bold, italic) {
+        (true, true, true) => "Times-BoldItalic",
+        (true, true, false) => "Times-Bold",
+        (true, false, true) => "Times-Italic",
+        (true, false, false) => "Times-Roman",
+        (false, true, true) => "Helvetica-BoldOblique",
+        (false, true, false) => "Helvetica-Bold",
+        (false, false, true) => "Helvetica-Oblique",
+        (false, false, false) => "Helvetica",
+    }
 }
 
 /// 2D affine transform in PDF text-space convention: row-vector composition, `(x' y' 1) = (x y 1)
@@ -794,6 +1056,9 @@ struct FontCoverage {
     /// subset tag (`ABCDEF+Name`) AND whose descriptor embeds a font program. Base-14 fonts (no
     /// descriptor, no embedded program) are never subsetted — anything else stays unchecked.
     is_subset: bool,
+    /// Any PDF-spec subset tag, including Type0/CID fonts. These fonts may decode through
+    /// `/ToUnicode` while still lacking glyphs required by a replacement.
+    has_subset_tag: bool,
     base_font: String,
     first_char: i64,
     last_char: i64,
@@ -896,6 +1161,7 @@ fn build_font_coverage_map(doc: &Document, page_id: ObjectId) -> HashMap<Vec<u8>
             name.to_vec(),
             FontCoverage {
                 is_subset: is_simple_font && has_subset_tag && embedded,
+                has_subset_tag,
                 base_font,
                 first_char,
                 last_char,
@@ -954,19 +1220,18 @@ fn rewrite_page_content(doc: &mut Document, page_id: ObjectId, encoded: Vec<u8>)
 /// ascending by operator index (true by construction — `apply_text_edits` appends in scan order).
 fn insert_fallback_font_brackets(
     operations: Vec<Operation>,
-    wraps: &[(usize, Vec<u8>, f64)],
-    fallback_name: &[u8],
+    wraps: &[(usize, Vec<u8>, f64, Vec<u8>)],
 ) -> Vec<Operation> {
     let mut out = Vec::with_capacity(operations.len() + wraps.len() * 2);
     let mut wrap_iter = wraps.iter().peekable();
 
     for (idx, op) in operations.into_iter().enumerate() {
-        if let Some((wrap_idx, orig_font, orig_size)) = wrap_iter.peek() {
+        if let Some((wrap_idx, orig_font, orig_size, fallback_name)) = wrap_iter.peek() {
             if *wrap_idx == idx {
                 out.push(Operation::new(
                     "Tf",
                     vec![
-                        Object::Name(fallback_name.to_vec()),
+                        Object::Name(fallback_name.clone()),
                         Object::Real(*orig_size as f32),
                     ],
                 ));
@@ -1208,6 +1473,117 @@ mod tests {
     use super::*;
     use std::io::Cursor;
 
+    fn write_identity_h_subset_test_pdf() -> Document {
+        let mut doc = Document::with_version("1.4");
+        let font_file_id = doc_add_empty_stream(&mut doc);
+        let descriptor_id = doc.add_object(dictionary! {
+            "Type" => "FontDescriptor",
+            "FontName" => "MUFUZY+Georgia-Bold",
+            "Flags" => 32,
+            "FontFile2" => font_file_id,
+        });
+        let descendant_id = doc.add_object(dictionary! {
+            "Type" => "Font",
+            "Subtype" => "CIDFontType2",
+            "BaseFont" => "MUFUZY+Georgia-Bold",
+            "CIDSystemInfo" => dictionary! {
+                "Registry" => Object::string_literal("Adobe"),
+                "Ordering" => Object::string_literal("Identity"),
+                "Supplement" => 0,
+            },
+            "FontDescriptor" => descriptor_id,
+        });
+        let cmap = br#"/CIDInit /ProcSet findresource begin
+12 dict begin
+begincmap
+/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def
+/CMapName /Adobe-Identity-UCS def
+/CMapType 2 def
+1 begincodespacerange
+<0000> <FFFF>
+endcodespacerange
+13 beginbfchar
+<0003> <0020>
+<000f> <002c>
+<0011> <002e>
+<0024> <0041>
+<0026> <0043>
+<002c> <0049>
+<002f> <004c>
+<0032> <004f>
+<0035> <0052>
+<0036> <0053>
+<0037> <0054>
+<0038> <0055>
+<003c> <0059>
+endbfchar
+6 beginbfchar
+<0048> <0065>
+<004f> <006c>
+<0052> <006f>
+<0056> <0073>
+<0058> <0075>
+<0059> <0076>
+endbfchar
+endcmap
+CMapName currentdict /CMap defineresource pop
+end
+end
+"#;
+        let to_unicode_id = doc.add_object(Stream::new(dictionary! {}, cmap.to_vec()));
+        let font_id = doc.add_object(dictionary! {
+            "Type" => "Font",
+            "Subtype" => "Type0",
+            "BaseFont" => "MUFUZY+Georgia-Bold",
+            "Encoding" => "Identity-H",
+            "DescendantFonts" => vec![Object::Reference(descendant_id)],
+            "ToUnicode" => Object::Reference(to_unicode_id),
+        });
+        let resources_id = doc.add_object(dictionary! {
+            "Font" => dictionary! { "F1" => font_id },
+        });
+        let source_bytes = vec![
+            0x00, 0x26, 0x00, 0x24, 0x00, 0x35, 0x00, 0x03, 0x00, 0x3c, 0x00, 0x32, 0x00, 0x38,
+            0x00, 0x03, 0x00, 0x2f, 0x00, 0x2c, 0x00, 0x36, 0x00, 0x37, 0x00, 0x11,
+        ];
+        let content = Content {
+            operations: vec![
+                Operation::new("BT", vec![]),
+                Operation::new(
+                    "Tf",
+                    vec![Object::Name(b"F1".to_vec()), Object::Integer(48)],
+                ),
+                Operation::new("Td", vec![Object::Integer(72), Object::Integer(400)]),
+                Operation::new(
+                    "Tj",
+                    vec![Object::String(
+                        source_bytes,
+                        lopdf::StringFormat::Hexadecimal,
+                    )],
+                ),
+                Operation::new("ET", vec![]),
+            ],
+        };
+        let content_id = doc.add_object(Stream::new(dictionary! {}, content.encode().unwrap()));
+        let page_id = doc.add_object(dictionary! {
+            "Type" => "Page",
+            "Contents" => content_id,
+            "Resources" => resources_id,
+            "MediaBox" => vec![0.into(), 0.into(), 960.into(), 540.into()],
+        });
+        let pages_id = doc.add_object(dictionary! {
+            "Type" => "Pages",
+            "Kids" => vec![Object::Reference(page_id)],
+            "Count" => 1,
+        });
+        if let Ok(Object::Dictionary(page)) = doc.get_object_mut(page_id) {
+            page.set("Parent", pages_id);
+        }
+        let catalog_id = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
+        doc.trailer.set("Root", catalog_id);
+        doc
+    }
+
     fn page_content_text(doc: &mut Document) -> String {
         let pages = doc.get_pages();
         let page_id = *pages.get(&1).expect("page 1 exists");
@@ -1283,6 +1659,42 @@ mod tests {
         .unwrap();
         assert_eq!(result.edits_applied, 0);
         assert_eq!(result.edits_not_found, vec!["Goodbye".to_string()]);
+    }
+
+    #[test]
+    fn edits_identity_h_text_and_falls_back_when_subset_lacks_replacement_glyph() {
+        let mut doc = write_identity_h_subset_test_pdf();
+        let result = apply_text_edits(
+            &mut doc,
+            &[PdfTextEdit {
+                target: "CAR YOU LIST.".into(),
+                replacement: "CAR YOU LIST, you lose".into(),
+                location: Some(PdfEditLocation {
+                    page: 1,
+                    occurrence_index: Some(0),
+                    x: None,
+                    y: None,
+                }),
+            }],
+        )
+        .unwrap();
+
+        assert_eq!(result.edits_applied, 1);
+        assert!(result.edits_not_found.is_empty());
+        assert!(result.edits_skipped.is_empty());
+
+        let page_id = doc.get_pages()[&1];
+        let content = Content::decode(&doc.get_page_content(page_id)).unwrap();
+        assert!(content.operations.iter().any(|op| {
+            op.operator == "Tj"
+                && matches!(op.operands.first(), Some(Object::String(bytes, _)) if bytes == b"CAR YOU LIST, you lose")
+        }));
+        assert!(content.operations.windows(3).any(|ops| {
+            ops[0].operator == "Tf"
+                && matches!(ops[0].operands.first(), Some(Object::Name(name)) if name.starts_with(b"VRFallback"))
+                && ops[1].operator == "Tj"
+                && ops[2].operator == "Tf"
+        }));
     }
 
     /// TJ arrays (kerned/positioned runs — what most real PDF generators emit instead of plain Tj)
@@ -1914,8 +2326,8 @@ mod tests {
 //
 // 3. FEATURE 2 repair path — IMPLEMENTED, pragmatic fallback (re-typeset, not glyph splicing):
 //    `ensure_base14_font_resource` + `insert_fallback_font_brackets` re-typeset just the edited run
-//    in a base-14 standard font (Helvetica, given an explicit `/Encoding /WinAnsiEncoding` — no
-//    `FontFile*`, so every conformant PDF viewer already has it, zero embedding) instead of the
+//    in a style-compatible base-14 standard font (Times or Helvetica variant, given an explicit
+//    `/Encoding /WinAnsiEncoding` — no `FontFile*`, so every conformant PDF viewer has it) instead of the
 //    original subset font, for exactly the repertoire WinAnsiEncoding/CP1252 can represent —
 //    `winansi_byte_for_char`/`missing_chars_are_fallback_fixable`. That is NOT simply "codepoint <=
 //    255": CP1252's `0x80..=0x9F` byte range departs from plain Latin-1 by assigning those bytes to
@@ -1946,12 +2358,11 @@ mod tests {
 //    fonts carry no program to patch, so there's no glyph table, no checksum, and no CID mapping to
 //    get wrong.
 //
-// 4. CID/Type0 fonts specifically: `FontCoverage::is_subset` (and therefore all of Feature 2) only
-//    ever fires for simple fonts (`Type1`/`TrueType`/`MMType1` — see `build_font_coverage_map`).
-//    `Type0`/CID fonts are never flagged as subset-risky at all today, so they're not a Feature-2
-//    regression surface, but they're also not covered — a Type0 font's own subset-glyph gaps pass
-//    through undetected, same as before this feature. Extending detection to Type0 (its own
-//    `/DescendantFonts`/`CIDToGIDMap`/`W` shape) is future work, not touched here.
+// 4. CID/Type0 matching: lopdf's `get_font_encoding` + `decode_text` resolves `/Encoding` and
+//    `/ToUnicode`, so multi-byte Identity-H operands are matched as Unicode instead of raw bytes.
+//    `encode_text` is accepted only after an exact decode round-trip because lopdf omits unmapped
+//    characters. A subset-tagged Type0 run that cannot round-trip uses the same Western base-14
+//    fallback as simple fonts. Full non-Western font embedding remains out of scope.
 //
 // 5. Width/positioning: `/Widths` in a simple font is a flat per-code advance-width table used by
 //    the renderer regardless of what we swap in, so a same-length, same-character-set replacement
@@ -1968,7 +2379,6 @@ mod tests {
 //    give every run a page-space origin), but the primary, robust, and only currently-tested
 //    resolution key is `{page, occurrence_index}` — a content-stream-order ordinal, not geometry.
 //    The `x`/`y` path does not apply a preceding `cm`/page-rotation CTM (a real limitation for a
-//    rotated or transformed page — documented on `PdfEditLocation`), and decoding the operand via
-//    the font's `/Encoding`/`ToUnicode` CMap to show real Unicode in a click-mapping UI is still not
-//    built (`try_replace_bytes` stays ASCII/byte-level, as before). CID/Type0 fonts are meaningfully
-//    harder for both position tracking (multi-byte codes) and glyph-coverage detection (finding 4).
+//    rotated or transformed page — documented on `PdfEditLocation`). Text matching now decodes
+//    `/Encoding`/`ToUnicode`; coordinate advance remains byte-based, so geometry targeting of
+//    multi-byte CID/Type0 runs is approximate. `{page, occurrence_index}` remains robust.

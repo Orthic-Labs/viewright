@@ -37,6 +37,17 @@ export function modeToAnnotationEditorType(mode: PdfEditorMode): number {
   }
 }
 
+/**
+ * pdf.js's low-level `TextLayer` renders into a caller-owned element, but
+ * `AnnotationEditorLayer` expects the viewer-level shape `{ div }`. Keep that runtime contract
+ * explicit so a raw `HTMLDivElement` or low-level `TextLayer` cannot be passed accidentally.
+ */
+export function createPdfEditorTextLayerAdapter(div: HTMLDivElement): {
+  readonly div: HTMLDivElement;
+} {
+  return { div };
+}
+
 export interface PdfEditorToolDef {
   mode: PdfEditorMode;
   label: string;
