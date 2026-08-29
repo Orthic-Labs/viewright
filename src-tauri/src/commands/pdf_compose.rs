@@ -98,7 +98,7 @@ use crate::path_broker::PathBroker;
 
 use super::common::authorize_existing_for_read;
 use super::pdf_font::{build_to_unicode_cmap, subset_for_pdf, FontCatalog};
-use super::pdf_inspect::walk_page_graph;
+use super::pdf_inspect::{simple_font_identity_bytes, walk_page_graph};
 use super::pdf_model::{
     document_sha256, ComposedCandidate, PdfEditCommand, PdfEditError, PdfFontResolver, PdfPoint,
     PdfRect, PdfSourceLocator, PdfSourceSpan, PdfTextAppearance, PdfTextEditState, ResolvedPdfFont,
@@ -262,15 +262,23 @@ fn apply_replace_source_text(
         return Err(PdfEditError::UnsupportedEncoding);
     }
     let stream_id: ObjectId = (stream_ref.0, stream_ref.1);
+    let page_id = pages_lookup(doc, locator.page)?;
 
     match select_replace_strategy(locator, before, after) {
         WriteStrategy::ExactOperandPatch => {
-            apply_exact_operand_patch(doc, stream_id, &locator.spans[0], after, available_bounds)?;
+            apply_exact_operand_patch(
+                doc,
+                page_id,
+                stream_id,
+                &locator.spans[0],
+                after,
+                available_bounds,
+            )?;
         }
         WriteStrategy::LocalTextObjectRewrite => {
             apply_local_text_object_rewrite(
                 doc,
-                pages_lookup(doc, locator.page)?,
+                page_id,
                 stream_id,
                 &locator.spans,
                 after,
@@ -296,6 +304,7 @@ fn pages_lookup(doc: &Document, page: u32) -> Result<ObjectId, PdfEditError> {
 
 fn apply_exact_operand_patch(
     doc: &mut Document,
+    page_id: ObjectId,
     stream_id: ObjectId,
     span: &PdfSourceSpan,
     after: &PdfTextEditState,
@@ -303,16 +312,47 @@ fn apply_exact_operand_patch(
 ) -> Result<(), PdfEditError> {
     validate_layout_conservative(&after.text, after.appearance.size_pt, available_bounds)?;
 
-    let mut content = decode_stream_content(doc, stream_id)?;
+    let content = decode_stream_content(doc, stream_id)?;
+    let resource_name = active_font_resource_name(&content, span.operator_index)
+        .ok_or(PdfEditError::UnsupportedEncoding)?;
+    // `after.text.is_ascii()` (§9's strategy selection) only says the Rust string is ASCII-shaped
+    // — it says nothing about whether this specific font's byte encoding maps those characters to
+    // the same byte values. Many embedded subset fonts remap codes via `/Differences`, where
+    // writing raw ASCII bytes directly silently produces wrong or blank glyphs instead of the
+    // requested text. Verify against the font's own encoding and fail closed (no fallback exists
+    // for a same-font edit whose font_id isn't a resolvable catalog font — see module doc) rather
+    // than ever writing an unverified byte sequence.
+    let replacement = simple_font_identity_bytes(doc, page_id, &resource_name, &after.text)
+        .ok_or(PdfEditError::UnsupportedEncoding)?;
+
+    let mut content = content;
     splice_operand_bytes(
         &mut content,
         span.operator_index,
         span.operand_index,
         span.glyph_start,
         span.glyph_end,
-        after.text.as_bytes(),
+        &replacement,
     )?;
     write_stream_content(doc, stream_id, &content)
+}
+
+/// Best-effort resolution of the `Tf` resource name governing `operator_index` — the most recent
+/// `Tf` operator at or before it in the stream's linear operator order. Matches this module's
+/// existing simplification (the walker's own `TextState.font` tracking is likewise a linear scan,
+/// not `q`/`Q`-scoped): good enough for the vast majority of real content streams, and a wrong
+/// guess here fails closed via [`simple_font_identity_bytes`]'s reverse-encoding check rather than
+/// producing wrong output.
+fn active_font_resource_name(content: &Content, operator_index: u32) -> Option<Vec<u8>> {
+    let mut name: Option<Vec<u8>> = None;
+    for op in content.operations.iter().take(operator_index as usize + 1) {
+        if op.operator == "Tf" {
+            if let Some(Object::Name(n)) = op.operands.first() {
+                name = Some(n.clone());
+            }
+        }
+    }
+    name
 }
 
 /// Conservative overflow check for the ASCII exact-patch path, where no real font metrics are

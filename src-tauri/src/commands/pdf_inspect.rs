@@ -323,6 +323,40 @@ impl TextStateFont for BuiltFont {
     }
 }
 
+/// Public seam for `pdf_compose.rs`'s `ExactOperandPatch` safety check (§9.1). Whether `text` can
+/// be written verbatim into the *simple* (Type1/TrueType/MMType1) font resource `resource_name`'s
+/// existing byte encoding, reusing this module's own `BuiltFont.unicode` decode table (the same
+/// table [`walk_page_graph`] decodes `Tj`/`TJ` operands through) rather than assuming ASCII text
+/// happens to equal the font's own byte codes — many embedded subset fonts remap codes via
+/// `/Differences`, where that assumption silently produces wrong or blank glyphs instead of the
+/// requested text (this is the reverse of what `BuiltFont::decode_show_operand` does forward).
+/// Returns `None` for a 2-byte Identity-H CID resource (`ExactOperandPatch` never touches that
+/// codespace — ambiguous byte-width splicing there is a `LocalTextObjectRewrite`-only concern) or
+/// when any character of `text` has no byte in this font's encoding that decodes back to it.
+pub(super) fn simple_font_identity_bytes(
+    doc: &Document,
+    page_id: ObjectId,
+    resource_name: &[u8],
+    text: &str,
+) -> Option<Vec<u8>> {
+    let fonts = resolve_page_fonts(doc, page_id);
+    let font = fonts.get(resource_name)?;
+    if font.code_width != 1 {
+        return None;
+    }
+    let mut reverse: HashMap<char, u8> = HashMap::new();
+    for (&code, decoded) in &font.unicode {
+        if code > 0xFF {
+            continue;
+        }
+        let mut chars = decoded.chars();
+        if let (Some(only), None) = (chars.next(), chars.next()) {
+            reverse.entry(only).or_insert(code as u8);
+        }
+    }
+    text.chars().map(|ch| reverse.get(&ch).copied()).collect()
+}
+
 fn resolve_page_fonts(doc: &Document, page_id: ObjectId) -> HashMap<Vec<u8>, Rc<BuiltFont>> {
     let mut out = HashMap::new();
     let Ok(fonts) = doc.get_page_fonts(page_id) else {

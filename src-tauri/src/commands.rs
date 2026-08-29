@@ -13,6 +13,8 @@ mod markdown_resources;
 // Shared PDF-editor wire/model types (Dispatch A, lane A1) — see docs/PDF-EDITOR-NOW.md §5.1/§5.2/
 // §7.2/§11 and docs/PDF-EDITOR-DISPATCH.md. No #[tauri::command]s live here; later dispatches
 // (pdf_inspect, pdf_font, pdf_compose, pdf_save) build on these types.
+#[cfg(test)]
+mod corpus_qa;
 mod pdf_compose;
 mod pdf_font;
 mod pdf_inspect;
