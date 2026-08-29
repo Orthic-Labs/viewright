@@ -13,6 +13,8 @@ mod markdown_resources;
 // Shared PDF-editor wire/model types (Dispatch A, lane A1) — see docs/PDF-EDITOR-NOW.md §5.1/§5.2/
 // §7.2/§11 and docs/PDF-EDITOR-DISPATCH.md. No #[tauri::command]s live here; later dispatches
 // (pdf_inspect, pdf_font, pdf_compose, pdf_save) build on these types.
+mod pdf_font;
+mod pdf_inspect;
 mod pdf_model;
 // Existing-text PDF editing (`edit_pdf_text`): locates and rewrites Tj/TJ text-show operators via
 // `lopdf`. Not yet wired to the frontend (src/documents/**) — that is a separate lane.

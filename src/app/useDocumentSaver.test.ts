@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { LoadedDocument, ViewMode } from "../documents/types";
 import type { ImageSaveFunction } from "../documents/image/imageSave";
 import { useDocumentSaver } from "./useDocumentSaver";
-import { saveFileDialog, writeDocument } from "../state/tauriBridge";
+import { saveFileDialog, writeDocument, writeDocumentBytes } from "../state/tauriBridge";
 
 const FILE = "D:\\docs\\note.txt";
 
@@ -36,6 +36,8 @@ function useHarness() {
   const writeEdits = vi.fn();
   const [, setDocxDirtyState] = useState<Set<string>>(new Set());
   const setDocxDirty = vi.fn((updater: unknown) => setDocxDirtyState(updater as never));
+  const [, setPdfDirtyState] = useState<Set<string>>(new Set());
+  const setPdfDirty = vi.fn((updater: unknown) => setPdfDirtyState(updater as never));
   const [openDocs, setOpenDocs] = useState<LoadedDocument[]>([
     { path: FILE, displayName: "note.txt", format: "txt", content: "hello", encoding: "UTF-8" },
   ]);
@@ -50,6 +52,7 @@ function useHarness() {
   const imageSaversRef = useRef<Map<string, ImageSaveFunction>>(new Map());
   const docxSaver = useRef<(() => Promise<ArrayBuffer | null>) | null>(null);
   const docxSaversRef = useRef<Map<string, () => Promise<ArrayBuffer | null>>>(new Map());
+  const pdfSaversRef = useRef<Map<string, () => Promise<Uint8Array | null>>>(new Map());
   const clearImageDirty = vi.fn();
   const writeImagePayload = vi.fn(async () => {});
   const releaseReplacedBackingPath = vi.fn();
@@ -62,6 +65,7 @@ function useHarness() {
     editsRef,
     writeEdits,
     setDocxDirty,
+    setPdfDirty,
     setOpenDocs,
     setActivePath,
     setViews,
@@ -72,13 +76,14 @@ function useHarness() {
     imageSaversRef,
     docxSaver,
     docxSaversRef,
+    pdfSaversRef,
     clearImageDirty,
     writeImagePayload,
     releaseReplacedBackingPath,
     withTabKey,
   });
 
-  return { saver, openDocs, activePath, views, error, imageSaversRef, docxSaversRef };
+  return { saver, openDocs, activePath, views, error, imageSaversRef, docxSaversRef, pdfSaversRef };
 }
 
 describe("useDocumentSaver", () => {
@@ -151,5 +156,28 @@ describe("useDocumentSaver", () => {
 
     expect(exportImage).toHaveBeenCalledWith("png");
     expect(saved).toBe(image.path);
+  });
+
+  it("serializes PDF annotations & writes them to original path", async () => {
+    vi.mocked(writeDocumentBytes).mockClear();
+    const { result } = renderHook(() => useHarness());
+    const pdf = {
+      path: "D:\\docs\\report.pdf",
+      displayName: "report.pdf",
+      format: "pdf" as const,
+      content: "",
+    };
+    result.current.pdfSaversRef.current.set(pdf.path, async () => new Uint8Array([37, 80, 68, 70]));
+
+    let saved: string | null = null;
+    await act(async () => {
+      saved = await result.current.saver.onSave(pdf);
+    });
+
+    expect(saved).toBe(pdf.path);
+    expect(writeDocumentBytes).toHaveBeenCalledWith(pdf.path, expect.any(ArrayBuffer));
+    expect(new Uint8Array(vi.mocked(writeDocumentBytes).mock.calls[0][1])).toEqual(
+      new Uint8Array([37, 80, 68, 70]),
+    );
   });
 });

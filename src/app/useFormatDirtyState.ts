@@ -2,10 +2,12 @@
 import { writeDocumentBytes } from "../state/tauriBridge";
 import { errorMessage } from "../state/errors";
 import type { ImageSaveFunction, ImageSavePayload } from "../documents/image/imageSave";
+import type { PdfSaveFunction } from "../documents/pdf/pdfEditor";
 
 interface FormatDirtyStateDeps {
   setError: Dispatch<SetStateAction<string | null>>;
   setDocxDirty: Dispatch<SetStateAction<Set<string>>>;
+  setPdfDirty: Dispatch<SetStateAction<Set<string>>>;
   setImageDirty: Dispatch<SetStateAction<Set<string>>>;
   markSelfSaved: (path: string) => void;
   refreshFingerprint: (path: string) => void;
@@ -15,12 +17,14 @@ interface FormatDirtyStateDeps {
 export function useFormatDirtyState({
   setError,
   setDocxDirty,
+  setPdfDirty,
   setImageDirty,
   markSelfSaved,
   refreshFingerprint,
   onDirty,
 }: FormatDirtyStateDeps) {
   const docxSaver = useRef<(() => Promise<ArrayBuffer | null>) | null>(null);
+  const pdfSaversRef = useRef<Map<string, PdfSaveFunction>>(new Map());
   const imageSaver = useRef<ImageSaveFunction | null>(null);
   const docxSaversRef = useRef<Map<string, () => Promise<ArrayBuffer | null>>>(new Map());
   const imageSaversRef = useRef<Map<string, ImageSaveFunction>>(new Map());
@@ -51,6 +55,20 @@ export function useFormatDirtyState({
       onDirty?.(path);
     },
     [onDirty, setDocxDirty],
+  );
+
+  const onPdfDirtyChange = useCallback(
+    (path: string, dirty: boolean) => {
+      setPdfDirty((paths) => {
+        if (dirty === paths.has(path)) return paths;
+        const next = new Set(paths);
+        if (dirty) next.add(path);
+        else next.delete(path);
+        return next;
+      });
+      if (dirty) onDirty?.(path);
+    },
+    [onDirty, setPdfDirty],
   );
 
   const onImageChange = useCallback(
@@ -94,9 +112,11 @@ export function useFormatDirtyState({
     docxSaver,
     imageSaver,
     docxSaversRef,
+    pdfSaversRef,
     imageSaversRef,
     onDocxSave,
     onDocxChange,
+    onPdfDirtyChange,
     onImageChange,
     clearImageDirty,
     restoreImageDirty,

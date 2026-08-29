@@ -9,6 +9,8 @@ import "./pdfjsLibGlobal";
 // embedding API." We take only the two viewer-component classes the UIManager constructor requires
 // and build everything else (container/viewer elements, per-page layers) ourselves.
 import { EventBus, GenericL10n } from "pdfjs-dist/web/pdf_viewer.mjs";
+import { logError } from "../../state/diagnostics";
+import { errorMessage } from "../../state/errors";
 import { modeToAnnotationEditorType, type PdfEditorMode } from "./pdfEditor";
 
 // pdfjs-dist's own type defs mark AnnotationEditorUIManager's constructor args as `any` (it's
@@ -21,6 +23,8 @@ export interface PdfEditorState {
   /** Current tool. "none" = pure viewer, no AnnotationEditorLayer is interactive. */
   mode: PdfEditorMode;
   setMode: (mode: PdfEditorMode) => void;
+  freeTextSize: number;
+  setFreeTextSize: (size: number) => void;
   /** True once any annotation-editor edit exists in the document's annotation storage. */
   dirty: boolean;
   /** Serialize current edits (editor annotations + form values) to PDF bytes via pdf.js
@@ -62,6 +66,7 @@ export function usePdfEditor({
 }): PdfEditorState {
   const [mode, setModeState] = useState<PdfEditorMode>("none");
   const [dirty, setDirty] = useState(false);
+  const [freeTextSize, setFreeTextSizeState] = useState(10);
   const [ready, setReady] = useState(false);
   const uiManagerRef = useRef<AnyUIManager | null>(null);
   const eventBusRef = useRef<InstanceType<typeof EventBus> | null>(null);
@@ -111,7 +116,8 @@ export function usePdfEditor({
         false, // supportsPinchToZoom
       );
       uiManager.l10n = l10n;
-    } catch {
+    } catch (error) {
+      logError("pdf-editor:init", errorMessage(error));
       eventBus = null;
       uiManager = null;
     }
@@ -157,12 +163,20 @@ export function usePdfEditor({
     void uiManager.updateMode(modeToAnnotationEditorType(next));
   }, []);
 
+  const setFreeTextSize = useCallback((size: number) => {
+    if (!Number.isFinite(size)) return;
+    const normalized = Math.max(6, Math.min(144, Math.round(size)));
+    setFreeTextSizeState(normalized);
+    uiManagerRef.current?.updateParams(pdfjs.AnnotationEditorParamsType.FREETEXT_SIZE, normalized);
+  }, []);
+
   const saveBytes = useCallback(async (): Promise<Uint8Array | null> => {
     const doc = pdfDocRef.current;
     if (!doc) return null;
     try {
       return await doc.saveDocument();
-    } catch {
+    } catch (error) {
+      logError("pdf-editor:serialize", errorMessage(error));
       return null;
     }
   }, []);
@@ -191,5 +205,16 @@ export function usePdfEditor({
     [],
   );
 
-  return { mode, setMode, dirty, saveBytes, addImageStamp, ready, uiManagerRef, syncViewState };
+  return {
+    mode,
+    setMode,
+    freeTextSize,
+    setFreeTextSize,
+    dirty,
+    saveBytes,
+    addImageStamp,
+    ready,
+    uiManagerRef,
+    syncViewState,
+  };
 }

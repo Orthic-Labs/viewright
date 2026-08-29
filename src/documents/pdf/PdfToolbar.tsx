@@ -54,6 +54,8 @@ export function PdfToolbar({
   editorReady,
   editorDirty,
   onSetEditorMode,
+  freeTextSize,
+  onFreeTextSizeChange,
   onAddImageStamp,
   textEditActive,
   onToggleTextEdit,
@@ -83,6 +85,8 @@ export function PdfToolbar({
   editorReady?: boolean;
   editorDirty?: boolean;
   onSetEditorMode?: (mode: PdfEditorMode) => void;
+  freeTextSize?: number;
+  onFreeTextSizeChange?: (size: number) => void;
   onAddImageStamp?: (file: File) => void | Promise<boolean>;
   /** Existing-text edit mode — separate from the annotation-editor tools above (it edits source
    *  text runs via the backend, not overlaid annotations). Off by default (view-first). */
@@ -244,6 +248,21 @@ export function PdfToolbar({
                   {EDITOR_TOOL_ICON[tool.mode]}
                 </button>
               ))}
+              {editorMode === "freeText" && onFreeTextSizeChange && (
+                <label className="ml-1 flex items-center gap-1 text-muted-2">
+                  <span>Size</span>
+                  <input
+                    type="number"
+                    min={6}
+                    max={144}
+                    step={1}
+                    value={freeTextSize ?? 10}
+                    aria-label="Added text size"
+                    onChange={(event) => onFreeTextSizeChange(Number(event.target.value))}
+                    className="w-12 rounded-md border border-line bg-ink px-1 py-0.5 text-center font-mono text-paper outline-none focus:border-copper"
+                  />
+                </label>
+              )}
               {editorDirty && (
                 <span
                   className="ml-1 text-copper-hi"

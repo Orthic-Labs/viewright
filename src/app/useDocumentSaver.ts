@@ -35,6 +35,7 @@ import { incDiskWrites } from "../documents/perfEventCounters";
 import type { ImageSaveFunction, ImageSavePayload } from "../documents/image/imageSave";
 import { resolveDocumentDrafts } from "./draftResolution";
 import type { BlockDraftRegistry } from "./blockDrafts";
+import type { PdfSaveFunction } from "../documents/pdf/pdfEditor";
 
 // Save-As default name for an untitled buffer: seed the dialog with the same first-line title shown in
 // the tab/titlebar (filesystem-sanitized), or "untitled.<ext>" when the buffer is empty/unusable.
@@ -47,6 +48,7 @@ interface DocumentSaverDeps {
   editsRef: DocumentTabs["editsRef"];
   writeEdits: DocumentTabs["writeEdits"];
   setDocxDirty: DocumentTabs["setDocxDirty"];
+  setPdfDirty: DocumentTabs["setPdfDirty"];
   setOpenDocs: DocumentTabs["setOpenDocs"];
   setActivePath: DocumentTabs["setActivePath"];
   setViews: Dispatch<SetStateAction<Record<string, ViewMode>>>;
@@ -57,6 +59,7 @@ interface DocumentSaverDeps {
   imageSaversRef: MutableRefObject<Map<string, ImageSaveFunction>>;
   docxSaver: MutableRefObject<(() => Promise<ArrayBuffer | null>) | null>;
   docxSaversRef: MutableRefObject<Map<string, () => Promise<ArrayBuffer | null>>>;
+  pdfSaversRef: MutableRefObject<Map<string, PdfSaveFunction>>;
   clearImageDirty: (path: string) => void;
   writeImagePayload: (path: string, payload: ImageSavePayload) => Promise<void>;
   releaseReplacedBackingPath: (oldPath: string, newPath: string) => void;
@@ -76,6 +79,7 @@ export function useDocumentSaver({
   editsRef,
   writeEdits,
   setDocxDirty,
+  setPdfDirty,
   setOpenDocs,
   setActivePath,
   setViews,
@@ -86,6 +90,7 @@ export function useDocumentSaver({
   imageSaversRef,
   docxSaver,
   docxSaversRef,
+  pdfSaversRef,
   clearImageDirty,
   writeImagePayload,
   releaseReplacedBackingPath,
@@ -228,6 +233,35 @@ export function useDocumentSaver({
           return null;
         }
       }
+      if (doc.format === "pdf") {
+        const bytes = await pdfSaversRef.current.get(doc.path)?.();
+        if (!bytes) {
+          setPdfDirty((paths) => (paths.has(doc.path) ? paths : new Set(paths).add(doc.path)));
+          setError("PDF edits could not be serialized.");
+          return null;
+        }
+        try {
+          await writeDocumentBytes(doc.path, bytes.slice().buffer);
+          incDiskWrites(1);
+          markSelfSaved(doc.path);
+          refreshFingerprint(doc.path);
+          setPdfDirty((paths) => {
+            if (!paths.has(doc.path)) return paths;
+            const next = new Set(paths);
+            next.delete(doc.path);
+            return next;
+          });
+          logPerf("save:pdf", startedAt, doc.displayName);
+          if (!options.silent) toast(`Saved ${baseName(doc.path)}`, "success");
+          return doc.path;
+        } catch (e) {
+          setPdfDirty((paths) => (paths.has(doc.path) ? paths : new Set(paths).add(doc.path)));
+          const message = errorMessage(e);
+          setError(message);
+          logPerf("save:error", startedAt, message);
+          return null;
+        }
+      }
       const text = editsRef.current[doc.path] ?? doc.content;
       if (isUntitled(doc.path)) return onSaveAsRef.current?.(doc) ?? null;
       try {
@@ -260,7 +294,10 @@ export function useDocumentSaver({
       onImageSaveAs,
       imageSaver,
       imageSaversRef,
+      pdfSaversRef,
       refreshFingerprint,
+      markSelfSaved,
+      setPdfDirty,
       setError,
       blockDrafts,
     ],
@@ -343,6 +380,44 @@ export function useDocumentSaver({
       if (isWebDocument(doc)) return null;
       if (doc.format === "docx") return onDocxSaveAs(doc);
       if (doc.format === "image") return onImageSaveAs(doc);
+      if (doc.format === "pdf") {
+        const target = await saveFileDialog(baseName(doc.path), "pdf");
+        if (!target) return null;
+        const bytes = await pdfSaversRef.current.get(doc.path)?.();
+        if (!bytes) {
+          setPdfDirty((paths) => (paths.has(doc.path) ? paths : new Set(paths).add(doc.path)));
+          setError("PDF edits could not be serialized.");
+          return null;
+        }
+        try {
+          await writeDocumentBytes(target, bytes.slice().buffer);
+          incDiskWrites(1);
+          const readableTarget = (await regrantSavedTarget(target)) ?? target;
+          markSelfSaved(readableTarget);
+          const loaded = await readDocument(readableTarget);
+          if (loaded.fingerprint) fingerprints.current.set(target, loaded.fingerprint);
+          releaseReplacedBackingPath(doc.path, target);
+          setOpenDocs((prev) =>
+            prev.map((d) => (d.path === doc.path ? withTabKey(loaded, d.tabKey) : d)),
+          );
+          setViews((views) => ({ ...views, [target]: views[doc.path] ?? "preview" }));
+          setPdfDirty((paths) => {
+            if (!paths.has(doc.path)) return paths;
+            const next = new Set(paths);
+            next.delete(doc.path);
+            return next;
+          });
+          setActivePath(target);
+          await recordRecent(loaded);
+          await refreshLibrary();
+          toast(`Saved ${baseName(target)}`, "success");
+          return target;
+        } catch (e) {
+          setPdfDirty((paths) => (paths.has(doc.path) ? paths : new Set(paths).add(doc.path)));
+          setError(errorMessage(e));
+          return null;
+        }
+      }
       const text = editsRef.current[doc.path] ?? doc.content;
       const target = await saveFileDialog(
         isUntitled(doc.path)
@@ -396,6 +471,8 @@ export function useDocumentSaver({
       writeEdits,
       onDocxSaveAs,
       onImageSaveAs,
+      pdfSaversRef,
+      setPdfDirty,
       editsRef,
       setOpenDocs,
       setViews,
