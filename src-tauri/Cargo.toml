@@ -61,6 +61,17 @@ ureq = "3.4.0"
 # Spike dependency for PDF existing-text editing (src-tauri/src/commands/pdf_text_edit.rs). Not yet
 # wired to a #[tauri::command]; low-level PDF object/content-stream access for a feasibility check.
 lopdf = "0.44.0"
+# PDF editor (docs/PDF-EDITOR-NOW.md §7.1): typed rejection reasons for pdf_model::PdfEditError.
+thiserror = "2.0.20"
+# PDF editor §7.1/§7.2: system/bundled font catalog for list_pdf_fonts (pdf_font.rs).
+fontdb = "0.24.0"
+# PDF editor §7.1/§7.4: font metrics, names, glyph tables, & embedding/subsetting permission checks
+# (Face::permissions/is_outline_embedding_allowed/is_subsetting_allowed — verified against 0.25.1
+# docs, names match §7.4 verbatim).
+ttf-parser = "0.25.1"
+# PDF editor §7.1/§7.4: PDF-oriented TrueType glyph subsetting (subsetter::subset + GlyphRemapper)
+# for embedded Type0/CID font subsets.
+subsetter = "0.2.6"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56.0"
