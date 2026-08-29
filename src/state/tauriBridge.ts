@@ -90,7 +90,7 @@ interface RawDocument {
 export async function readDocument(path: string): Promise<LoadedDocument> {
   const format = formatFromPath(path);
   if (isBrowserQaMode()) {
-    const doc = qaDocumentForPath(path);
+    const doc = await qaDocumentForPath(path);
     if (doc) return doc;
     return { path, displayName: baseName(path), format, content: "" };
   }
@@ -371,17 +371,34 @@ function toUint8Array(body: unknown): Uint8Array {
   throw new Error("Expected a raw byte response from the PDF bridge.");
 }
 
+/** Every other bridge function in this file short-circuits outside a real Tauri webview
+ *  (`readDocument`, `fileFingerprint`, `getInitialOpenPaths`, …) rather than letting `invoke()`'s
+ *  dynamic `@tauri-apps/api/core` import reach into `window.__TAURI_INTERNALS__`, which is
+ *  `undefined` there and throws a raw, unclassified "Cannot read properties of undefined (reading
+ *  'invoke')" instead of a `ClassifiedError` a caller's existing catch/`errorMessage` handling can
+ *  show meaningfully. These five PDF-editor commands have no browser-QA fixture to fall back to
+ *  (unlike `readDocument`'s `qaDocumentForPath`) — a real Rust backend is unavoidable for source
+ *  inspection/composition/save — so the correct graceful behavior is a clean, classified rejection
+ *  rather than either a raw crash or a fabricated result. */
+function requireTauriForPdfEdit(command: string): void {
+  if (!inTauri()) {
+    throw { code: "unsupported_outside_tauri", message: `${command} requires the native app` };
+  }
+}
+
 /** §5.2 `inspect_pdf_page`. Walks one page's content stream and returns its authoritative source
  *  graph (islands, locators, digests). `path` must already be a broker-granted read target. */
 export const inspectPdfPage: InspectPdfPage = async (
   path: string,
   page: number,
 ): Promise<PdfPageGraph> => {
+  requireTauriForPdfEdit("inspect_pdf_page");
   return invoke<PdfPageGraph>("inspect_pdf_page", { path, page });
 };
 
 /** §7.2 `list_pdf_fonts`. Returns the bundled + system font catalog available for embedding. */
 export const listPdfFonts: ListPdfFonts = async (): Promise<PdfFontCatalogEntry[]> => {
+  requireTauriForPdfEdit("list_pdf_fonts");
   return invoke<PdfFontCatalogEntry[]>("list_pdf_fonts");
 };
 
@@ -396,6 +413,7 @@ export const listPdfFonts: ListPdfFonts = async (): Promise<PdfFontCatalogEntry[
 export const composePdfPreview: ComposePdfPreview = async (
   request: ComposePdfPreviewRequest,
 ): Promise<ComposedPdfPreview> => {
+  requireTauriForPdfEdit("compose_pdf_preview");
   const body = await invoke<ArrayBuffer>("compose_pdf_preview", {
     request: {
       sourcePath: request.sourcePath,
@@ -442,6 +460,7 @@ interface RawPreparedPdfSaveMeta {
 export const preparePdfSave: PreparePdfSave = async (
   request: PreparePdfSaveRequest,
 ): Promise<PreparedPdfSave> => {
+  requireTauriForPdfEdit("prepare_pdf_save");
   const { invoke: tauriInvoke } = await import("@tauri-apps/api/core");
   const meta = await tauriInvoke<RawPreparedPdfSaveMeta>("prepare_pdf_save", request.annotationPdfBytes, {
     headers: {
@@ -486,6 +505,7 @@ export const commitPdfSave: CommitPdfSave = async (
   token: string,
   targetPath?: string,
 ): Promise<PdfCommitResult> => {
+  requireTauriForPdfEdit("commit_pdf_save");
   const result = await invoke<{ targetPath: string; documentSha256: string }>("commit_pdf_save", {
     token,
     targetPath: targetPath ?? null,

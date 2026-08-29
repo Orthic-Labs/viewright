@@ -136,16 +136,64 @@ function qaDocKey(): keyof typeof qaDocs | null {
   return raw in qaDocs ? (raw as keyof typeof qaDocs) : null;
 }
 
+/// Manual-QA-only escape hatch (not used by the automated `qa:functional:browser` suite): loads a
+/// real file straight off disk through Vite dev server's `/@fs/` route, keyed by `?doc=corpus&file=
+/// <name>` against `VR_CORPUS_DIR` (default `.qa-corpus/`, same env var the Rust corpus harness in
+/// `commands/corpus_qa.rs` uses). Lets a real-world PDF corpus be opened and observed (lazy-render,
+/// network panel, memory) via the ordinary QA-mode app shell without any native file dialog.
+function qaCorpusFileName(): string | null {
+  if (typeof window === "undefined") return null;
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("doc") !== "corpus") return null;
+  return params.get("file");
+}
+
+function qaCorpusPath(file: string): string {
+  return `D:\\ViewRight QA\\corpus\\${file}`;
+}
+
 export function qaDialogPath(): string {
+  const corpusFile = qaCorpusFileName();
+  if (corpusFile) return qaCorpusPath(corpusFile);
   return qaDocKey() === "md" ? qaDocs.mdMermaid.path : qaDocs[qaDocKey() ?? "md"].path;
 }
 
 export function qaInitialOpenPath(): string | null {
+  const corpusFile = qaCorpusFileName();
+  if (corpusFile) return qaCorpusPath(corpusFile);
   const key = qaDocKey();
   return key ? qaDocs[key].path : null;
 }
 
-export function qaDocumentForPath(path: string): LoadedDocument | null {
+async function bytesToBase64PdfUrl(bytes: ArrayBuffer): Promise<string> {
+  const blob = new Blob([bytes], { type: "application/pdf" });
+  const reader = new FileReader();
+  return new Promise((resolvePromise, reject) => {
+    reader.onload = () => resolvePromise(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+export async function qaDocumentForPath(path: string): Promise<LoadedDocument | null> {
+  const corpusPrefix = "D:\\ViewRight QA\\corpus\\";
+  if (path.startsWith(corpusPrefix)) {
+    const file = path.slice(corpusPrefix.length);
+    const dir = import.meta.env.VITE_VR_CORPUS_DIR ?? "/Volumes/D/claude/viewright/.qa-corpus";
+    const res = await fetch(`/@fs/${dir}/${encodeURIComponent(file)}`);
+    if (!res.ok) return null;
+    const bytes = await res.arrayBuffer();
+    const assetUrl = await bytesToBase64PdfUrl(bytes);
+    return {
+      path,
+      displayName: baseName(path),
+      format: formatFromPath(path),
+      content: "",
+      assetUrl,
+      encoding: "UTF-8",
+      fingerprint: { mtimeMs: 1, size: bytes.byteLength },
+    };
+  }
   const doc = Object.values(qaDocs).find((entry) => entry.path === path);
   if (!doc) return null;
   return {
