@@ -16,6 +16,7 @@ import type { DocxMenuApi } from "../documents/docx/menuApi";
 import type { ImageSaveFunction } from "../documents/image/imageSave";
 import type { MarkdownExportApi } from "../documents/markdown/export/markdownExportTypes";
 import type { SourceEditorViewState } from "../documents/txt/TxtEditor";
+import type { PdfSaveFunction } from "../documents/pdf/pdfEditor";
 
 // Inactive DOCX/PDF panes must not publish toolbar or view-state updates, but their callbacks also
 // must not change identity on every App render (their effects depend on these props).
@@ -69,11 +70,13 @@ function DocumentRouterTableImpl({
   docxSaver,
   imageSaver,
   docxSaversRef,
+  pdfSaversRef,
   imageSaversRef,
   setDocxMenu,
   setPdfPrint,
   setMarkdownExport,
   onImageChange,
+  onPdfDirtyChange,
   openImageSibling,
   registerSearchProviderFor,
   onPdfViewState,
@@ -108,11 +111,13 @@ function DocumentRouterTableImpl({
   docxSaver: RefObject<(() => Promise<ArrayBuffer | null>) | null>;
   imageSaver: RefObject<ImageSaveFunction | null>;
   docxSaversRef: RefObject<Map<string, () => Promise<ArrayBuffer | null>>>;
+  pdfSaversRef: RefObject<Map<string, PdfSaveFunction>>;
   imageSaversRef: RefObject<Map<string, ImageSaveFunction>>;
   setDocxMenu: (api: DocxMenuApi | null) => void;
   setPdfPrint: (fn: (() => Promise<boolean>) | null) => void;
   setMarkdownExport: (api: MarkdownExportApi | null) => void;
   onImageChange: (path: string) => void;
+  onPdfDirtyChange: (path: string, dirty: boolean) => void;
   openImageSibling: (currentPath: string, targetPath: string) => void;
   registerSearchProviderFor: (path: string) => (provider: SearchProvider | null) => void;
   onPdfViewState: (m: ViewMeta) => void;
@@ -275,6 +280,11 @@ function DocumentRouterTableImpl({
                   }}
                   onDocxToolbar={isActive ? setDocxMenu : inactiveDocxToolbar}
                   registerPdfPrint={isActive ? setPdfPrint : inactivePdfPrint}
+                  registerPdfSave={(fn) => {
+                    if (fn) pdfSaversRef.current?.set(doc.path, fn);
+                    else pdfSaversRef.current?.delete(doc.path);
+                  }}
+                  onPdfDirtyChange={(dirty) => onPdfDirtyChange(doc.path, dirty)}
                   registerMarkdownExport={isActive ? setMarkdownExport : inactiveMarkdownExport}
                   markdownScrollRef={isActive && markdownOwnsScroll ? contentScrollRef : undefined}
                   onMarkdownScroll={isActive && markdownOwnsScroll ? onContentScroll : undefined}

@@ -16,7 +16,7 @@ export interface DocumentCapabilities {
   canReplace: boolean;
 }
 
-const EDITABLE = new Set<DocFormat>(["txt", "md", "mdx", "html", "docx", "image"]);
+const EDITABLE = new Set<DocFormat>(["txt", "md", "mdx", "html", "docx", "pdf", "image"]);
 // md/mdx (preview/source), html (interactive/safe + source drawer). Images edit inside the viewer shell.
 const VIEW_SWITCH = new Set<DocFormat>(["md", "mdx", "html"]);
 const TEXT_REPLACE = new Set<DocFormat>(["txt", "md", "mdx", "html"]);

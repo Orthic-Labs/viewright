@@ -14,6 +14,7 @@ import type { ImageSaveFunction } from "./image/imageSave";
 import type { HtmlPageBuffer } from "./html/sessionTypes";
 import type { MarkdownExportApi } from "./markdown/export/markdownExportTypes";
 import type { SourceEditorViewState } from "./txt/TxtEditor";
+import type { PdfSaveFunction } from "./pdf/pdfEditor";
 import { logEvent } from "../state/diagnostics";
 
 // Heavy viewers — load only when their format is actually opened (keeps cold launch fast).
@@ -116,6 +117,10 @@ interface Props {
   /** Register the active PDF pane's print function (uses its own already-loaded document — see
    *  documentPrinting.ts printPdfDocument for why re-fetching the stream URL is unreliable). */
   registerPdfPrint?: (fn: (() => Promise<boolean>) | null) => void;
+  /** Register PDF annotation serialization for app-level Save / Save As / Ctrl+S. */
+  registerPdfSave?: (fn: PdfSaveFunction | null) => void;
+  /** Publish PDF annotation dirtiness to app-level close, quit, & autosave handling. */
+  onPdfDirtyChange?: (dirty: boolean) => void;
   /** Register canonical rendered Markdown export for app-level print, export, & clipboard commands. */
   registerMarkdownExport?: (api: MarkdownExportApi | null) => void;
   /** Markdown live view owns its scroll below fixed authoring chrome. */
@@ -176,6 +181,8 @@ function DocumentRouterImpl({
   pdfInitialView,
   onPdfViewState,
   registerPdfPrint,
+  registerPdfSave,
+  onPdfDirtyChange,
   registerMarkdownExport,
   markdownScrollRef,
   onMarkdownScroll,
@@ -240,6 +247,8 @@ function DocumentRouterImpl({
             initialView={pdfInitialView}
             onViewState={onPdfViewState}
             registerPrint={registerPdfPrint}
+            registerPdfSave={registerPdfSave}
+            onDirtyChange={onPdfDirtyChange}
             registerSearchProvider={registerSearchProvider}
             findBar={findBar}
             findMode={findMode}

@@ -25,6 +25,13 @@ describe("document capabilities", () => {
     expect(caps.canReplace).toBe(false);
   });
 
+  it("exposes PDF Save and Save As for annotation edits", () => {
+    const caps = capabilitiesFor("pdf");
+    expect(caps.canEdit).toBe(true);
+    expect(caps.canSaveAs).toBe(true);
+    expect(caps.canPrintInApp).toBe(true);
+  });
+
   it("keeps unknown formats read-only and out of shell actions", () => {
     const caps = capabilitiesFor("unknown");
     expect(caps.canEdit).toBe(false);

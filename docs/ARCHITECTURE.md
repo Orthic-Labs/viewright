@@ -101,9 +101,15 @@ The command palette, menus, sidebar, and settings are shell features. Format pan
 | Markdown/MDX | rendered hybrid editor plus source | `MarkdownDocumentCore`, ProseMirror projection, unified/remark, CodeMirror |
 | HTML | interactive preview, safe preview, Safe scoped block editor, source drawer | sandboxed iframe, sanitized ProseMirror projection, DOMPurify, CodeMirror |
 | loopback URL | dev preview | sandboxed iframe plus device-width chrome |
-| PDF | read-only viewer | pdf.js plus decoder WASM served at `/pdfjs/` |
+| PDF | viewer plus inline text/annotation editing | pdf.js display/editor layers, decoder WASM served at `/pdfjs/`, & Rust/lopdf sparse text mutation |
 | DOCX | editable document surface | vendored Eigenpal DOCX editor and ProseMirror |
 | images | viewer/editor | browser decoding plus Fabric-based editing |
+
+PDF editing follows [current PDF editor architecture](PDF-EDITOR-NOW.md): explicit Edit PDF mode,
+page-inline text entry, toolbar-owned tools/properties, in-memory commands/history, & atomic explicit
+Save/Save As. Click-away, tool changes, Done, & undo never write file. Deferred capabilities
+live in [PDF Editor — Later](pending/PDF-EDITOR-LATER.md); full-page reconstruction is never silent
+default.
 
 ## Search Architecture
 
@@ -185,7 +191,9 @@ Platform adapters:
 
 ## Known Gaps
 
-- PDF is read-only; annotation and form editing are not built.
+- PDF existing-text edit, add text, & font embedding on a source-graph editor with two-phase
+  verified Save are built, plus FreeText, Ink, Highlight, & Stamp annotations. Local reflow,
+  base-object formatting, forms, & page operations remain staged.
 - DOCX editing is functional but still needs broad real-Word fidelity testing.
 - macOS signed/notarized local builds are working, but broader native release validation is still pending.
 - Regex find and filesystem-wide search are not built.

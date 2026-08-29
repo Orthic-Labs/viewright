@@ -410,9 +410,9 @@ export async function beginPdfBench(
   mode = getPdfBenchLoadMode(),
 ): Promise<void> {
   const enabled = benchEnabled();
-  logEvent("pdf-bench-invoked", JSON.stringify({ enabled, url, mode }));
   if (!enabled) return;
 
+  logEvent("pdf-bench-invoked", JSON.stringify({ enabled, url, mode }));
   logEvent("pdf-bench-begin", JSON.stringify({ url, mode }));
 
   const generation = ++beginGeneration;

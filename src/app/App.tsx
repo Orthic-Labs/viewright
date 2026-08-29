@@ -133,7 +133,9 @@ export function App() {
     onDocxChange,
     docxSaver,
     docxSaversRef,
+    pdfSaversRef,
     onImageChange,
+    onPdfDirtyChange,
     imageSaver,
     imageSaversRef,
     onEditImageExternal,
@@ -1123,11 +1125,13 @@ export function App() {
               docxSaver={docxSaver}
               imageSaver={imageSaver}
               docxSaversRef={docxSaversRef}
+              pdfSaversRef={pdfSaversRef}
               imageSaversRef={imageSaversRef}
               setDocxMenu={setDocxMenu}
               setPdfPrint={registerPdfPrint}
               setMarkdownExport={registerMarkdownExport}
               onImageChange={onImageChange}
+              onPdfDirtyChange={onPdfDirtyChange}
               openImageSibling={openImageSibling}
               registerSearchProviderFor={registerSearchProviderFor}
               onPdfViewState={onPdfViewState}

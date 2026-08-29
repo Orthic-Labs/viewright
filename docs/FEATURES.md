@@ -1,6 +1,6 @@
 # ViewRight Features
 
-Updated: 2026-08-14
+Updated: 2026-08-28
 
 ViewRight is a local-first cross-platform (Windows, macOS, and Linux) document app for opening, reading, editing, and searching across the document formats that usually force people into several separate apps.
 
@@ -13,7 +13,7 @@ One app for:
 - HTML
 - DOCX
 - images
-- PDF viewing
+- PDF viewing and editing
 
 No account. No cloud upload. No remote analytics. No remote telemetry.
 
@@ -28,7 +28,7 @@ No account. No cloud upload. No remote analytics. No remote telemetry.
 | HTML | yes | yes | interactive preview, safe preview, Safe scoped block editing, source drawer |
 | DOCX | yes | yes | experimental real-world fidelity; save writes DOCX bytes |
 | Images | yes | yes | crop, rotate, flip, adjust, resize, text overlay, export |
-| PDF | yes | no | read-only; annotations and form editing are not built |
+| PDF | yes | yes | existing-text edit & add text via a source-graph editor with font embedding, plus FreeText, Ink, Highlight, & Stamp; broader fixed-layout editing remains staged |
 | Loopback web URLs | yes | no | local dev preview for `localhost` and loopback URLs |
 
 ## Markdown
@@ -126,7 +126,7 @@ Security boundary: interactive HTML runs in an opaque-origin sandbox. The sandbo
 
 Built:
 
-- read-only pdf.js viewer
+- pdf.js viewer plus annotation editor layer
 - virtualized page rendering
 - positioned text layer
 - thumbnails
@@ -139,13 +139,30 @@ Built:
 - print
 - restore last page/zoom/view state
 - native rendering for scanned/image PDFs through stable `/pdfjs/` decoder WASM assets
+- explicit Edit PDF mode over an authoritative Rust source graph: stable stream/operator/glyph
+  locators & digests identify exact editable text islands, including repeated/split-run text
+- click-to-edit existing text & click-to-add text, inline page-positioned, with exact-instance
+  targeting (no occurrence-index/first-match fallback)
+- font catalog with bundled & system fonts; embedding/subsetting permission checks, Type0/CID
+  subset embedding, & generated ToUnicode; original-font reuse only when its encoding provably
+  round-trips the edit, else a typed rejection — no silent Base14 substitution
+- sparse content-stream mutation (exact-operand patch, local text-object rewrite, appended text
+  stream) instead of full-page clear/rebuild
+- unified undo: source-text edits & annotations share one pdf.js command history
+- committed-but-unsaved edits recompose & re-render in memory on every commit/undo/redo
+- two-phase Save/Save As: candidate composition, structural + expected-text verification, then
+  atomic commit; failure before commit writes nothing
+- FreeText, Ink, Highlight, & Stamp annotations
+- FreeText size control
 
 Not built:
 
-- annotation
+- existing-text paragraph reflow & neighbor-aware layout beyond verified same-baseline bounds
+- base-page image/vector object editing
 - form filling
-- PDF content editing
-- OCR
+- page insert/delete/reorder
+- OCR & replace-all
+- right-to-left, vertical, & complex-script text shaping
 
 ## DOCX
 

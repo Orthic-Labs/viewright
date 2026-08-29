@@ -98,6 +98,8 @@ export function useDocuments(deps: {
     writeEditsLive,
     docxDirtyRef,
     setDocxDirty,
+    pdfDirtyRef,
+    setPdfDirty,
     imageDirtyRef,
     setImageDirty,
     htmlPagesRef,
@@ -202,9 +204,11 @@ export function useDocuments(deps: {
     docxSaver,
     imageSaver,
     docxSaversRef,
+    pdfSaversRef,
     imageSaversRef,
     onDocxSave: persistDocx,
     onDocxChange,
+    onPdfDirtyChange,
     onImageChange,
     clearImageDirty,
     restoreImageDirty,
@@ -212,6 +216,7 @@ export function useDocuments(deps: {
   } = useFormatDirtyState({
     setError,
     setDocxDirty,
+    setPdfDirty,
     setImageDirty,
     markSelfSaved: markSelfSavedForward,
     refreshFingerprint: refreshFingerprintForward,
@@ -231,7 +236,7 @@ export function useDocuments(deps: {
   const isDirty = useCallback(
     (doc: LoadedDocument) => {
       if (isWebDocument(doc)) return false;
-      if (doc.format === "pdf") return false;
+      if (doc.format === "pdf") return pdfDirtyRef.current.has(doc.path);
       // An open block draft counts as unsaved work (close/quit must resolve it).
       if (hasModifiedDraft(doc.path)) return true;
       if (doc.format === "docx") return docxDirtyRef.current.has(doc.path);
@@ -249,7 +254,7 @@ export function useDocuments(deps: {
       }
       return entryDirty;
     },
-    [hasModifiedDraft, docxDirtyRef, editsRef, imageDirtyRef, htmlPagesRef],
+    [hasModifiedDraft, docxDirtyRef, pdfDirtyRef, editsRef, imageDirtyRef, htmlPagesRef],
   );
 
   const setupPreparingRef = useRef(false);
@@ -401,6 +406,8 @@ export function useDocuments(deps: {
     imageSaversRef,
     docxSaver,
     docxSaversRef,
+    pdfSaversRef,
+    setPdfDirty,
     clearImageDirty,
     writeImagePayload,
     releaseReplacedBackingPath,
@@ -1062,8 +1069,10 @@ export function useDocuments(deps: {
     onPrint,
     onDocxSave,
     onDocxChange,
+    onPdfDirtyChange,
     docxSaver,
     docxSaversRef,
+    pdfSaversRef,
     onImageChange,
     imageSaver,
     imageSaversRef,

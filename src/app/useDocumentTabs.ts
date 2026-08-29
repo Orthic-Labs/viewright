@@ -103,6 +103,16 @@ export function useDocumentTabs() {
     docxDirtyRef.current = value;
     setDocxDirtyState(value);
   }, []);
+  const [pdfDirty, setPdfDirtyState] = useState<Set<string>>(new Set());
+  const pdfDirtyRef = useRef<Set<string>>(new Set());
+  const setPdfDirty = useCallback((next: SetStateAction<Set<string>>) => {
+    const value =
+      typeof next === "function"
+        ? (next as (prev: Set<string>) => Set<string>)(pdfDirtyRef.current)
+        : next;
+    pdfDirtyRef.current = value;
+    setPdfDirtyState(value);
+  }, []);
   // Text/HTML keep their buffers here; binary editors contribute path markers to the same tab store.
   const [imageDirty, setImageDirtyState] = useState<Set<string>>(new Set());
   const imageDirtyRef = useRef<Set<string>>(new Set());
@@ -197,6 +207,9 @@ export function useDocumentTabs() {
     docxDirty,
     docxDirtyRef,
     setDocxDirty,
+    pdfDirty,
+    pdfDirtyRef,
+    setPdfDirty,
     imageDirty,
     imageDirtyRef,
     setImageDirty,
