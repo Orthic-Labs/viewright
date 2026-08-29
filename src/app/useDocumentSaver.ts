@@ -480,6 +480,7 @@ export function useDocumentSaver({
       refreshFingerprint,
       withTabKey,
       setError,
+      fingerprints.current.set,
     ],
   );
   const onSaveAs = useCallback(

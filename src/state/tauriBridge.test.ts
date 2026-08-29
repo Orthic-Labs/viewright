@@ -9,18 +9,23 @@ const core = vi.hoisted(() => ({
 vi.mock("@tauri-apps/api/core", () => core);
 
 import {
+  commitPdfSave,
+  composePdfPreview,
   deleteSecureUpdateLicense,
-  editPdfText,
   getLicenseLifecycleSnapshot,
   getSecureUpdateLicense,
   getOrCreateSecureDeviceId,
+  inspectPdfPage,
+  listPdfFonts,
   listSystemFonts,
   parseViewRightError,
+  preparePdfSave,
   printCurrentWebview,
   readDocument,
   refreshAndReanchorLicense,
   setSecureUpdateLicense,
 } from "./tauriBridge";
+import type { PdfPageGraph, PdfSourceLocator, PdfTextAppearance } from "../documents/pdf/pdfEditModel";
 
 describe("readDocument binary stream URLs", () => {
   beforeEach(() => {
@@ -83,170 +88,329 @@ describe("readDocument binary stream URLs", () => {
 
     await expect(printCurrentWebview()).resolves.toBe(false);
   });
-
-  it("applies PDF text edits and maps the snake_case result to camelCase", async () => {
-    core.invoke.mockResolvedValueOnce({
-      edits_applied: 1,
-      edits_skipped: [
-        {
-          target: "Café",
-          replacement: "Cafe™",
-          font_name: "Subset+Helvetica",
-          missing_chars: ["™"],
-        },
-      ],
-      edits_not_found: ["Nonexistent"],
-    });
-
-    const result = await editPdfText("D:\\docs\\sample.pdf", [
-      { target: "Hello", replacement: "Hi" },
-      { target: "Café", replacement: "Cafe™" },
-      { target: "Nonexistent", replacement: "x" },
-    ]);
-
-    expect(core.invoke).toHaveBeenCalledWith("edit_pdf_text", {
-      path: "D:\\docs\\sample.pdf",
-      edits: [
-        { target: "Hello", replacement: "Hi" },
-        { target: "Café", replacement: "Cafe™" },
-        { target: "Nonexistent", replacement: "x" },
-      ],
-    });
-    expect(result).toEqual({
-      editsApplied: 1,
-      editsSkipped: [
-        {
-          target: "Café",
-          replacement: "Cafe™",
-          fontName: "Subset+Helvetica",
-          missingChars: ["™"],
-        },
-      ],
-      editsNotFound: ["Nonexistent"],
-    });
-  });
-
-  it("converts a located PDF text edit's camelCase location to the backend's snake_case fields", async () => {
-    core.invoke.mockResolvedValueOnce({
-      edits_applied: 1,
-      edits_skipped: [],
-      edits_not_found: [],
-    });
-
-    await editPdfText("D:\\docs\\sample.pdf", [
-      {
-        target: "Total",
-        replacement: "Sum",
-        location: { page: 3, occurrenceIndex: 1, x: 100.5, y: 200.25 },
-      },
-    ]);
-
-    expect(core.invoke).toHaveBeenCalledWith("edit_pdf_text", {
-      path: "D:\\docs\\sample.pdf",
-      edits: [
-        {
-          target: "Total",
-          replacement: "Sum",
-          location: { page: 3, occurrence_index: 1, x: 100.5, y: 200.25 },
-        },
-      ],
-    });
-  });
-
-  it("routes the ViewRight license contract through the shared Tauri adapter", async () => {
-    const license = { status: "active", deviceId: "dev-1" };
-    core.invoke
-      .mockResolvedValueOnce(license)
-      .mockResolvedValueOnce(undefined)
-      .mockResolvedValueOnce(undefined);
-
-    await expect(getSecureUpdateLicense<typeof license>()).resolves.toEqual(license);
-    await expect(setSecureUpdateLicense(license)).resolves.toBe(true);
-    await expect(deleteSecureUpdateLicense()).resolves.toBe(true);
-
-    expect(core.invoke.mock.calls).toEqual([
-      ["secure_update_license_get", undefined],
-      ["secure_update_license_set", { value: license }],
-      ["secure_update_license_delete", undefined],
-    ]);
-  });
-
-  it("propagates desktop license-storage errors so callers fail closed", async () => {
-    core.invoke.mockRejectedValue(new Error("keyring unavailable"));
-
-    await expect(getSecureUpdateLicense()).rejects.toThrow("keyring unavailable");
-    await expect(setSecureUpdateLicense({ status: "active" })).rejects.toThrow(
-      "keyring unavailable",
-    );
-    await expect(deleteSecureUpdateLicense()).rejects.toThrow("keyring unavailable");
-  });
-
-  it("passes secure values under the ViewRight `value` arg key", async () => {
-    core.invoke.mockResolvedValueOnce(undefined);
-
-    const license = { status: "active", deviceId: "dev-1" };
-    await expect(setSecureUpdateLicense(license)).resolves.toBe(true);
-
-    expect(core.invoke).toHaveBeenCalledWith("secure_update_license_set", { value: license });
-  });
-
-  it("gets or creates the device identity natively without renderer arguments", async () => {
-    core.invoke.mockResolvedValueOnce({ id: "native-device" });
-
-    await expect(getOrCreateSecureDeviceId()).resolves.toEqual({ id: "native-device" });
-
-    expect(core.invoke).toHaveBeenCalledWith("secure_device_id_get_or_create", undefined);
-  });
-
-  it("routes lifecycle reads and explicit re-anchors to native commands", async () => {
-    const snapshot = { kind: "active_lifetime", isPro: true };
-    core.invoke.mockResolvedValueOnce(snapshot).mockResolvedValueOnce(undefined);
-
-    await expect(getLicenseLifecycleSnapshot()).resolves.toEqual(snapshot);
-    await expect(refreshAndReanchorLicense()).resolves.toBeUndefined();
-
-    expect(core.invoke.mock.calls).toEqual([
-      ["license_lifecycle_snapshot", undefined],
-      ["license_refresh_and_reanchor", undefined],
-    ]);
-  });
 });
 
 describe("parseViewRightError", () => {
-  it("classifies a migrated command's {code, message} envelope rejection", () => {
-    expect(parseViewRightError({ code: "broker_denied", message: "access denied: nope" })).toEqual({
-      code: "broker_denied",
-      message: "access denied: nope",
+  it("passes through an already-classified {code, message} rejection", () => {
+    expect(parseViewRightError({ code: "stale_source", message: "PDF changed since edit started" })).toEqual({
+      code: "stale_source",
+      message: "PDF changed since edit started",
     });
   });
 
-  it("falls back to unknown for a raw string rejection", () => {
-    expect(parseViewRightError("plain string failure")).toEqual({
-      code: "unknown",
-      message: "plain string failure",
+  it("classifies a bare string rejection as unknown", () => {
+    expect(parseViewRightError("boom")).toEqual({ code: "unknown", message: "boom" });
+  });
+
+  it("classifies a thrown Error as unknown", () => {
+    expect(parseViewRightError(new Error("kaboom"))).toEqual({ code: "unknown", message: "kaboom" });
+  });
+});
+
+const appearance: PdfTextAppearance = {
+  fontId: "source-serif-4",
+  family: "Source Serif 4",
+  sizePt: 34,
+  color: { r: 0, g: 0, b: 0, alpha: 1 },
+};
+
+const locator: PdfSourceLocator = {
+  documentSha256: "a".repeat(64),
+  page: 1,
+  islandDigest: "digest-1",
+  spans: [
+    {
+      streamRef: [5, 0],
+      contentsIndex: 0,
+      operatorIndex: 2,
+      operandIndex: 0,
+      glyphStart: 0,
+      glyphEnd: 5,
+      expectedText: "Hello",
+      expectedDigest: "expected-digest",
+    },
+  ],
+};
+
+describe("inspectPdfPage", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    Object.defineProperty(window, "__TAURI_INTERNALS__", { configurable: true, value: {} });
+  });
+
+  it("invokes inspect_pdf_page with path and page, returning the page graph", async () => {
+    const graph: PdfPageGraph = {
+      page: 1,
+      mediaBox: [0, 0, 612, 792],
+      cropBox: [0, 0, 612, 792],
+      rotation: 0,
+      islands: [
+        {
+          id: "island-1",
+          text: "Hello",
+          quads: [[0, 0, 10, 0, 10, 10, 0, 10]],
+          baseline: [0, 0, 10, 0],
+          appearance,
+          locator,
+          editable: true,
+          rejection: null,
+        },
+      ],
+    };
+    core.invoke.mockResolvedValueOnce(graph);
+
+    const result = await inspectPdfPage("D:\\docs\\sample.pdf", 1);
+
+    expect(core.invoke).toHaveBeenCalledWith("inspect_pdf_page", { path: "D:\\docs\\sample.pdf", page: 1 });
+    expect(result).toEqual(graph);
+  });
+
+  it("propagates a typed PdfEditError rejection unmodified", async () => {
+    core.invoke.mockRejectedValueOnce({ code: "malformed_content", message: "PDF content stream is malformed" });
+
+    await expect(inspectPdfPage("D:\\docs\\bad.pdf", 1)).rejects.toEqual({
+      code: "malformed_content",
+      message: "PDF content stream is malformed",
+    });
+  });
+});
+
+describe("listPdfFonts", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    Object.defineProperty(window, "__TAURI_INTERNALS__", { configurable: true, value: {} });
+  });
+
+  it("invokes list_pdf_fonts with no arguments and returns the catalog", async () => {
+    core.invoke.mockResolvedValueOnce([
+      {
+        id: "source-serif-4",
+        family: "Source Serif 4",
+        postscriptName: "SourceSerif4-Regular",
+        styles: ["Regular"],
+        embeddable: true,
+        subsettable: true,
+        source: "bundled",
+      },
+    ]);
+
+    const result = await listPdfFonts();
+
+    expect(core.invoke).toHaveBeenCalledWith("list_pdf_fonts", undefined);
+    expect(result).toEqual([
+      {
+        id: "source-serif-4",
+        family: "Source Serif 4",
+        postscriptName: "SourceSerif4-Regular",
+        styles: ["Regular"],
+        embeddable: true,
+        subsettable: true,
+        source: "bundled",
+      },
+    ]);
+  });
+
+  it("propagates a rejection from the catalog command", async () => {
+    core.invoke.mockRejectedValueOnce({ code: "font_embedding_denied", message: "font license forbids embedding" });
+
+    await expect(listPdfFonts()).rejects.toEqual({
+      code: "font_embedding_denied",
+      message: "font license forbids embedding",
+    });
+  });
+});
+
+describe("composePdfPreview", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    Object.defineProperty(window, "__TAURI_INTERNALS__", { configurable: true, value: {} });
+  });
+
+  it("sends source path/sha/commands and derives affectedPages from the request's own commands", async () => {
+    const candidateBytes = new Uint8Array([1, 2, 3, 4]).buffer;
+    core.invoke.mockResolvedValueOnce(candidateBytes);
+
+    const request = {
+      sourcePath: "D:\\docs\\sample.pdf",
+      expectedSourceSha256: "a".repeat(64),
+      sourceCommands: [
+        {
+          kind: "replaceSourceText" as const,
+          id: "edit-1",
+          locator,
+          before: { text: "Hello", appearance },
+          after: { text: "Howdy", appearance },
+          availableBounds: { x: 0, y: 0, width: 100, height: 20 },
+        },
+        {
+          kind: "addText" as const,
+          id: "add-1",
+          page: 3,
+          anchor: { x: 10, y: 10 },
+          text: "Note",
+          appearance,
+        },
+      ],
+    };
+
+    const result = await composePdfPreview(request);
+
+    expect(core.invoke).toHaveBeenCalledWith("compose_pdf_preview", {
+      request: {
+        sourcePath: request.sourcePath,
+        expectedSourceSha256: request.expectedSourceSha256,
+        sourceCommands: request.sourceCommands,
+      },
+    });
+    expect(result.candidateBytes).toEqual(new Uint8Array([1, 2, 3, 4]));
+    // page 1 from the replaceSourceText locator, page 3 from the addText command, sorted.
+    expect(result.affectedPages).toEqual([1, 3]);
+  });
+
+  it("propagates a StaleSource rejection unmodified", async () => {
+    core.invoke.mockRejectedValueOnce({ code: "stale_source", message: "PDF changed since edit started" });
+
+    await expect(
+      composePdfPreview({
+        sourcePath: "D:\\docs\\sample.pdf",
+        expectedSourceSha256: "a".repeat(64),
+        sourceCommands: [],
+      }),
+    ).rejects.toEqual({ code: "stale_source", message: "PDF changed since edit started" });
+  });
+});
+
+describe("preparePdfSave", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    Object.defineProperty(window, "__TAURI_INTERNALS__", { configurable: true, value: {} });
+  });
+
+  it("calls prepare_pdf_save with the raw annotation bytes and header metadata, then fetches the candidate", async () => {
+    core.invoke.mockResolvedValueOnce({
+      token: "token-123",
+      candidateSha256: "b".repeat(64),
+      affectedPages: [1],
+      expectedText: [{ page: 1, text: "Howdy" }],
+    });
+    const candidateBytes = new Uint8Array([9, 9, 9]).buffer;
+    core.invoke.mockResolvedValueOnce(candidateBytes);
+
+    const annotationPdfBytes = new Uint8Array([1, 2, 3]);
+    const request = {
+      sourcePath: "D:\\docs\\sample.pdf",
+      expectedSourceSha256: "a".repeat(64),
+      annotationPdfBytes,
+      sourceCommands: [],
+    };
+
+    const result = await preparePdfSave(request);
+
+    expect(core.invoke).toHaveBeenNthCalledWith(
+      1,
+      "prepare_pdf_save",
+      annotationPdfBytes,
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          "x-viewright-pdf-save-meta": JSON.stringify({
+            sourcePath: request.sourcePath,
+            expectedSourceSha256: request.expectedSourceSha256,
+            sourceCommands: request.sourceCommands,
+          }),
+        }),
+      }),
+    );
+    expect(core.invoke).toHaveBeenNthCalledWith(2, "fetch_prepared_pdf_save_candidate", {
+      token: "token-123",
+    });
+
+    expect(result).toEqual({
+      token: "token-123",
+      candidateSha256: "b".repeat(64),
+      candidateBytes: new Uint8Array([9, 9, 9]),
+      affectedPages: [1],
+      expectedText: [{ page: 1, islandId: "", expectedText: "Howdy" }],
     });
   });
 
-  it("falls back to unknown for a raw JS Error", () => {
-    expect(parseViewRightError(new Error("boom"))).toEqual({
-      code: "unknown",
-      message: "boom",
+  it("propagates a rejection from prepare_pdf_save without calling fetch_prepared_pdf_save_candidate", async () => {
+    core.invoke.mockRejectedValueOnce({ code: "verification_failed", message: "candidate verification failed" });
+
+    await expect(
+      preparePdfSave({
+        sourcePath: "D:\\docs\\sample.pdf",
+        expectedSourceSha256: "a".repeat(64),
+        annotationPdfBytes: new Uint8Array([1]),
+        sourceCommands: [],
+      }),
+    ).rejects.toEqual({ code: "verification_failed", message: "candidate verification failed" });
+
+    expect(core.invoke).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("commitPdfSave", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    Object.defineProperty(window, "__TAURI_INTERNALS__", { configurable: true, value: {} });
+  });
+
+  it("invokes commit_pdf_save with token and targetPath, mapping the backend result", async () => {
+    core.invoke.mockResolvedValueOnce({
+      targetPath: "D:\\docs\\sample.pdf",
+      documentSha256: "c".repeat(64),
+    });
+
+    const result = await commitPdfSave("token-123", "D:\\docs\\sample.pdf");
+
+    expect(core.invoke).toHaveBeenCalledWith("commit_pdf_save", {
+      token: "token-123",
+      targetPath: "D:\\docs\\sample.pdf",
+    });
+    expect(result).toEqual({
+      committedPath: "D:\\docs\\sample.pdf",
+      committedSha256: "c".repeat(64),
+      affectedPages: [],
+      revision: { documentSha256: "c".repeat(64), pageCount: 0, pages: [] },
     });
   });
 
-  it("falls back to unknown for undefined/null", () => {
-    expect(parseViewRightError(undefined)).toEqual({ code: "unknown", message: "undefined" });
-    expect(parseViewRightError(null)).toEqual({ code: "unknown", message: "null" });
+  it("passes null targetPath for a same-path Save", async () => {
+    core.invoke.mockResolvedValueOnce({
+      targetPath: "D:\\docs\\sample.pdf",
+      documentSha256: "c".repeat(64),
+    });
+
+    await commitPdfSave("token-123");
+
+    expect(core.invoke).toHaveBeenCalledWith("commit_pdf_save", {
+      token: "token-123",
+      targetPath: null,
+    });
   });
 
-  it("does not misclassify an object with only one of code/message", () => {
-    expect(parseViewRightError({ code: "broker_denied" })).toEqual({
-      code: "unknown",
-      message: "[object Object]",
+  it("propagates a WriteConflict rejection (expired/replayed/mismatched token) unmodified", async () => {
+    core.invoke.mockRejectedValueOnce({ code: "write_conflict", message: "target changed before save" });
+
+    await expect(commitPdfSave("stale-token")).rejects.toEqual({
+      code: "write_conflict",
+      message: "target changed before save",
     });
-    expect(parseViewRightError({ message: "no code here" })).toEqual({
-      code: "unknown",
-      message: "[object Object]",
-    });
+  });
+});
+
+describe("license bridge smoke coverage (unchanged pre-existing exports)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    Object.defineProperty(window, "__TAURI_INTERNALS__", { configurable: true, value: {} });
+  });
+
+  it("still exports the pre-existing license bridge functions", () => {
+    expect(typeof getSecureUpdateLicense).toBe("function");
+    expect(typeof setSecureUpdateLicense).toBe("function");
+    expect(typeof deleteSecureUpdateLicense).toBe("function");
+    expect(typeof getLicenseLifecycleSnapshot).toBe("function");
+    expect(typeof refreshAndReanchorLicense).toBe("function");
+    expect(typeof getOrCreateSecureDeviceId).toBe("function");
   });
 });

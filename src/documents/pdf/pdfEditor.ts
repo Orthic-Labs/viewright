@@ -32,7 +32,6 @@ export function modeToAnnotationEditorType(mode: PdfEditorMode): number {
       return ANNOTATION_EDITOR_TYPE.HIGHLIGHT;
     case "stamp":
       return ANNOTATION_EDITOR_TYPE.STAMP;
-    case "none":
     default:
       return ANNOTATION_EDITOR_TYPE.NONE;
   }

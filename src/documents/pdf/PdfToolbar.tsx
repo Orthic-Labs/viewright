@@ -87,7 +87,7 @@ export function PdfToolbar({
   onSetEditorMode?: (mode: PdfEditorMode) => void;
   freeTextSize?: number;
   onFreeTextSizeChange?: (size: number) => void;
-  onAddImageStamp?: (file: File) => void | Promise<boolean>;
+  onAddImageStamp?: (file: File) => undefined | Promise<boolean>;
   /** Existing-text edit mode — separate from the annotation-editor tools above (it edits source
    *  text runs via the backend, not overlaid annotations). Off by default (view-first). */
   textEditActive?: boolean;
@@ -265,6 +265,7 @@ export function PdfToolbar({
               )}
               {editorDirty && (
                 <span
+                  role="img"
                   className="ml-1 text-copper-hi"
                   title="Unsaved annotation edits"
                   aria-label="Unsaved annotation edits"

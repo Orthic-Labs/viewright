@@ -16,7 +16,7 @@ import { modeToAnnotationEditorType, type PdfEditorMode } from "./pdfEditor";
 // pdfjs-dist's own type defs mark AnnotationEditorUIManager's constructor args as `any` (it's
 // treated as viewer-internal, not a public API) — so we keep this hook's construction call and the
 // per-page wiring in PdfViewer.tsx typed loosely at that one boundary.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: pdfjs-dist's AnnotationEditorUIManager ctor args are untyped viewer-internals.
 type AnyUIManager = any;
 
 export interface PdfEditorState {
@@ -75,7 +75,10 @@ export function usePdfEditor({
 
   // Build/tear down one UIManager per loaded document. Constructed eagerly (mode stays "none")
   // so per-page AnnotationEditorLayers have somewhere to register as they render — mirrors how
-  // pdf.js's own viewer constructs it alongside the document, not lazily on first tool pick.
+  // pdf.js's own viewer constructs it alongside the document, not lazily on first tool pick. Only
+  // rebuild when the document identity changes — containerRef is a stable ref object, and its
+  // `.current` DOM node is read fresh inside the effect regardless.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see comment above.
   useEffect(() => {
     setModeState("none");
     setDirty(false);
@@ -152,8 +155,6 @@ export function usePdfEditor({
       eventBusRef.current = null;
       setReady(false);
     };
-    // Only rebuild when the document identity changes — containerRef is a stable ref object.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pdfDoc]);
 
   const setMode = useCallback((next: PdfEditorMode) => {

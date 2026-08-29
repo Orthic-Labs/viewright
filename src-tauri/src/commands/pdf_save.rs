@@ -183,7 +183,11 @@ impl PdfSaveTokenStore {
         for oldest in evicted {
             inner.tokens.remove(&oldest);
         }
-        inner.by_source.entry(source_path.to_string()).or_default().push_back(token.clone());
+        inner
+            .by_source
+            .entry(source_path.to_string())
+            .or_default()
+            .push_back(token.clone());
         inner.tokens.insert(
             token.clone(),
             SaveTokenRecord {
@@ -240,7 +244,11 @@ impl PdfSaveTokenStore {
     #[cfg(test)]
     fn live_token_count(&self, source_path: &str) -> usize {
         let inner = self.inner.lock().expect("token store mutex poisoned");
-        inner.by_source.get(source_path).map(|q| q.len()).unwrap_or(0)
+        inner
+            .by_source
+            .get(source_path)
+            .map(|q| q.len())
+            .unwrap_or(0)
     }
 }
 
@@ -288,7 +296,12 @@ pub fn stage_prepared_save(
     let candidate_sha256 = sha256_hex(&candidate_bytes);
     let token = store.insert(source_path, actual_source_sha256, candidate_bytes);
 
-    Ok(PreparedPdfSaveMeta { token, candidate_sha256, affected_pages, expected_text })
+    Ok(PreparedPdfSaveMeta {
+        token,
+        candidate_sha256,
+        affected_pages,
+        expected_text,
+    })
 }
 
 /// §10.1 step 7: reopen the candidate independently of whatever composed it, and refuse to hand
@@ -307,19 +320,24 @@ fn structurally_verify_candidate(
     }
 
     for page_id in pages.values() {
-        let page_obj = doc.get_object(*page_id).map_err(|_| PdfEditError::VerificationFailed)?;
-        let page_dict = page_obj.as_dict().map_err(|_| PdfEditError::VerificationFailed)?;
-        if let Ok(resources) = page_dict.get(b"Resources") {
-            if let lopdf::Object::Reference(id) = resources {
-                doc.get_object(*id).map_err(|_| PdfEditError::VerificationFailed)?;
-            }
+        let page_obj = doc
+            .get_object(*page_id)
+            .map_err(|_| PdfEditError::VerificationFailed)?;
+        let page_dict = page_obj
+            .as_dict()
+            .map_err(|_| PdfEditError::VerificationFailed)?;
+        if let Ok(lopdf::Object::Reference(id)) = page_dict.get(b"Resources") {
+            doc.get_object(*id)
+                .map_err(|_| PdfEditError::VerificationFailed)?;
         }
         if let Ok(contents) = page_dict.get(b"Contents") {
             match contents {
                 lopdf::Object::Reference(id) => {
-                    let obj =
-                        doc.get_object(*id).map_err(|_| PdfEditError::VerificationFailed)?;
-                    obj.as_stream().map_err(|_| PdfEditError::VerificationFailed)?;
+                    let obj = doc
+                        .get_object(*id)
+                        .map_err(|_| PdfEditError::VerificationFailed)?;
+                    obj.as_stream()
+                        .map_err(|_| PdfEditError::VerificationFailed)?;
                 }
                 lopdf::Object::Array(items) => {
                     for item in items {
@@ -327,7 +345,8 @@ fn structurally_verify_candidate(
                             let obj = doc
                                 .get_object(*id)
                                 .map_err(|_| PdfEditError::VerificationFailed)?;
-                            obj.as_stream().map_err(|_| PdfEditError::VerificationFailed)?;
+                            obj.as_stream()
+                                .map_err(|_| PdfEditError::VerificationFailed)?;
                         }
                     }
                 }
@@ -340,7 +359,10 @@ fn structurally_verify_candidate(
     for check in expected_text {
         let graph = walk_page_graph(&doc, &candidate_sha256, check.page)
             .map_err(|_| PdfEditError::VerificationFailed)?;
-        let found = graph.islands.iter().any(|island| island.text.contains(&check.text));
+        let found = graph
+            .islands
+            .iter()
+            .any(|island| island.text.contains(&check.text));
         if !found {
             return Err(PdfEditError::VerificationFailed);
         }
@@ -356,12 +378,14 @@ fn expected_text_checks(commands: &[PdfEditCommand]) -> Vec<ExpectedTextCheck> {
     commands
         .iter()
         .map(|command| match command {
-            PdfEditCommand::ReplaceSourceText { locator, after, .. } => {
-                ExpectedTextCheck { page: locator.page, text: after.text.clone() }
-            }
-            PdfEditCommand::AddText { page, text, .. } => {
-                ExpectedTextCheck { page: *page, text: text.clone() }
-            }
+            PdfEditCommand::ReplaceSourceText { locator, after, .. } => ExpectedTextCheck {
+                page: locator.page,
+                text: after.text.clone(),
+            },
+            PdfEditCommand::AddText { page, text, .. } => ExpectedTextCheck {
+                page: *page,
+                text: text.clone(),
+            },
         })
         .collect()
 }
@@ -398,7 +422,10 @@ where
     }
 
     let document_sha256_value = document_sha256(&record.candidate_bytes);
-    let result = PdfCommitResult { target_path: target.clone(), document_sha256: document_sha256_value };
+    let result = PdfCommitResult {
+        target_path: target.clone(),
+        document_sha256: document_sha256_value,
+    };
     Ok((record.source_path, record.candidate_bytes, result))
 }
 
@@ -484,11 +511,12 @@ pub fn commit_pdf_save(
     broker: State<'_, PathBroker>,
     tokens: State<'_, PdfSaveTokenStore>,
 ) -> Result<PdfCommitResult, PdfEditError> {
-    let (source_path, candidate_bytes, result) = resolve_commit(&tokens, &token, target_path, |source_path| {
-        let read_path = authorize_existing_for_read(source_path, &broker)
-            .map_err(|_| PdfEditError::MalformedContent)?;
-        std::fs::read(&read_path).map_err(|_| PdfEditError::MalformedContent)
-    })?;
+    let (source_path, candidate_bytes, result) =
+        resolve_commit(&tokens, &token, target_path, |source_path| {
+            let read_path = authorize_existing_for_read(source_path, &broker)
+                .map_err(|_| PdfEditError::MalformedContent)?;
+            std::fs::read(&read_path).map_err(|_| PdfEditError::MalformedContent)
+        })?;
 
     let write_path = broker
         .require_write_target(&result.target_path)
@@ -525,7 +553,8 @@ mod tests {
             "BaseFont" => "Helvetica",
             "Encoding" => "WinAnsiEncoding",
         });
-        let resources_id = doc.add_object(dictionary! { "Font" => dictionary! { "F1" => font_id } });
+        let resources_id =
+            doc.add_object(dictionary! { "Font" => dictionary! { "F1" => font_id } });
         let content_id = doc.add_object(Stream::new(dictionary! {}, content_ops.to_vec()));
         let media_box = Object::Array(vec![
             Object::Integer(0),
@@ -560,14 +589,20 @@ mod tests {
     #[test]
     fn structural_recheck_accepts_wellformed_candidate_with_matching_text() {
         let bytes = hello_pdf();
-        let checks = vec![ExpectedTextCheck { page: 1, text: "Hello".to_string() }];
+        let checks = vec![ExpectedTextCheck {
+            page: 1,
+            text: "Hello".to_string(),
+        }];
         assert!(structurally_verify_candidate(&bytes, &checks).is_ok());
     }
 
     #[test]
     fn structural_recheck_rejects_missing_expected_text() {
         let bytes = hello_pdf();
-        let checks = vec![ExpectedTextCheck { page: 1, text: "Goodbye".to_string() }];
+        let checks = vec![ExpectedTextCheck {
+            page: 1,
+            text: "Goodbye".to_string(),
+        }];
         let err = structurally_verify_candidate(&bytes, &checks).unwrap_err();
         assert!(matches!(err, PdfEditError::VerificationFailed));
     }
@@ -601,9 +636,13 @@ mod tests {
     fn stage_prepared_save_issues_token_for_valid_candidate() {
         let store = PdfSaveTokenStore::default();
         let bytes = hello_pdf();
-        let checks = vec![ExpectedTextCheck { page: 1, text: "Hello".to_string() }];
-        let meta = stage_prepared_save(&store, "/doc.pdf", "sha-x", "sha-x", bytes, vec![1], checks)
-            .expect("valid candidate stages");
+        let checks = vec![ExpectedTextCheck {
+            page: 1,
+            text: "Hello".to_string(),
+        }];
+        let meta =
+            stage_prepared_save(&store, "/doc.pdf", "sha-x", "sha-x", bytes, vec![1], checks)
+                .expect("valid candidate stages");
         assert_eq!(meta.token.len(), 32);
         assert_eq!(meta.affected_pages, vec![1]);
         assert_eq!(store.live_token_count("/doc.pdf"), 1);
@@ -613,7 +652,10 @@ mod tests {
     fn stage_prepared_save_rejects_verification_failure_without_issuing_token() {
         let store = PdfSaveTokenStore::default();
         let bytes = hello_pdf();
-        let checks = vec![ExpectedTextCheck { page: 1, text: "Not Present".to_string() }];
+        let checks = vec![ExpectedTextCheck {
+            page: 1,
+            text: "Not Present".to_string(),
+        }];
         let err = stage_prepared_save(&store, "/doc.pdf", "sha-x", "sha-x", bytes, vec![1], checks)
             .unwrap_err();
         assert!(matches!(err, PdfEditError::VerificationFailed));
@@ -660,7 +702,11 @@ mod tests {
         let token = random_save_token();
         {
             let mut inner = store.inner.lock().unwrap();
-            inner.by_source.entry("/doc.pdf".to_string()).or_default().push_back(token.clone());
+            inner
+                .by_source
+                .entry("/doc.pdf".to_string())
+                .or_default()
+                .push_back(token.clone());
             inner.tokens.insert(
                 token.clone(),
                 SaveTokenRecord {
@@ -719,13 +765,11 @@ mod tests {
         let sha = document_sha256(&hello_pdf());
         let token = store.insert("/doc.pdf", &sha, hello_pdf());
 
-        let (source_path, _bytes, result) = resolve_commit(
-            &store,
-            &token,
-            Some("/doc-copy.pdf".to_string()),
-            |_| panic!("same-path recheck must not run for Save As"),
-        )
-        .expect("Save As commits without a same-path recheck");
+        let (source_path, _bytes, result) =
+            resolve_commit(&store, &token, Some("/doc-copy.pdf".to_string()), |_| {
+                panic!("same-path recheck must not run for Save As")
+            })
+            .expect("Save As commits without a same-path recheck");
         assert_eq!(source_path, "/doc.pdf");
         assert_eq!(result.target_path, "/doc-copy.pdf");
     }
@@ -753,7 +797,12 @@ mod tests {
             font_id: "f".to_string(),
             family: "F".to_string(),
             size_pt: 12.0,
-            color: PdfColor { r: 0.0, g: 0.0, b: 0.0, alpha: 1.0 },
+            color: PdfColor {
+                r: 0.0,
+                g: 0.0,
+                b: 0.0,
+                alpha: 1.0,
+            },
         };
         let commands = vec![
             PdfEditCommand::ReplaceSourceText {
@@ -764,9 +813,20 @@ mod tests {
                     spans: vec![],
                     island_digest: "digest".to_string(),
                 },
-                before: PdfTextEditState { text: "old".to_string(), appearance: appearance.clone() },
-                after: PdfTextEditState { text: "new text".to_string(), appearance: appearance.clone() },
-                available_bounds: PdfRect { x: 0.0, y: 0.0, width: 10.0, height: 10.0 },
+                before: PdfTextEditState {
+                    text: "old".to_string(),
+                    appearance: appearance.clone(),
+                },
+                after: PdfTextEditState {
+                    text: "new text".to_string(),
+                    appearance: appearance.clone(),
+                },
+                available_bounds: PdfRect {
+                    x: 0.0,
+                    y: 0.0,
+                    width: 10.0,
+                    height: 10.0,
+                },
             },
             PdfEditCommand::AddText {
                 id: "a1".to_string(),
@@ -779,7 +839,19 @@ mod tests {
 
         let checks = expected_text_checks(&commands);
         assert_eq!(checks.len(), 2);
-        assert_eq!(checks[0], ExpectedTextCheck { page: 2, text: "new text".to_string() });
-        assert_eq!(checks[1], ExpectedTextCheck { page: 3, text: "added text".to_string() });
+        assert_eq!(
+            checks[0],
+            ExpectedTextCheck {
+                page: 2,
+                text: "new text".to_string()
+            }
+        );
+        assert_eq!(
+            checks[1],
+            ExpectedTextCheck {
+                page: 3,
+                text: "added text".to_string()
+            }
+        );
     }
 }

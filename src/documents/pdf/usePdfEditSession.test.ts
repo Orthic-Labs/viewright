@@ -3,6 +3,7 @@ import { renderHook, act } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { computeSourceDigest } from "./pdfEditModel";
 import type {
+  PdfEditCommand,
   PdfFontCatalogEntry,
   PdfPageGraph,
   PdfSelection,
@@ -218,7 +219,7 @@ describe("usePdfEditSession — selection / draft lifecycle (source edit)", () =
     );
     act(() => result.current.updateDraftText("tested"));
 
-    let committed;
+    let committed: PdfEditCommand | null;
     act(() => {
       committed = result.current.commitDraft();
     });
@@ -245,7 +246,7 @@ describe("usePdfEditSession — selection / draft lifecycle (source edit)", () =
       }),
     );
 
-    let committed;
+    let committed: PdfEditCommand | null;
     act(() => {
       committed = result.current.commitDraft();
     });
@@ -258,7 +259,7 @@ describe("usePdfEditSession — selection / draft lifecycle (source edit)", () =
 
   it("commitDraft with no active draft is a no-op", () => {
     const { result } = setup();
-    let committed;
+    let committed: PdfEditCommand | null;
     act(() => {
       committed = result.current.commitDraft();
     });
@@ -335,7 +336,7 @@ describe("usePdfEditSession — Add Text draft", () => {
         appearance: APPEARANCE,
       }),
     );
-    let committed;
+    let committed: PdfEditCommand | null;
     act(() => {
       committed = result.current.commitDraft();
     });
@@ -356,7 +357,7 @@ describe("usePdfEditSession — Add Text draft", () => {
     );
     act(() => result.current.updateDraftText("new line"));
 
-    let committed;
+    let committed: PdfEditCommand | null;
     act(() => {
       committed = result.current.commitDraft();
     });

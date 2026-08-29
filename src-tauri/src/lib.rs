@@ -216,6 +216,7 @@ pub fn run() {
         .manage(pending_open_paths)
         .manage(WatcherState::default())
         .manage(traffic_lights::TrafficLightState::default())
+        .manage(commands::PdfSaveTokenStore::default())
         .setup(|app| {
             logs::record("app_started", rightkit_logs::Level::Info);
             // Dev launches must be inspectable even when hot reload interrupts the renderer-owned
@@ -368,7 +369,12 @@ pub fn run() {
             commands::revoke_path,
             commands::list_sibling_images,
             commands::file_fingerprint,
-            commands::edit_pdf_text,
+            commands::inspect_pdf_page,
+            commands::list_pdf_fonts,
+            commands::compose_pdf_preview,
+            commands::prepare_pdf_save,
+            commands::fetch_prepared_pdf_save_candidate,
+            commands::commit_pdf_save,
             commands::print_current_webview,
             commands::open_print_preview_window,
             commands::take_print_preview_payload,

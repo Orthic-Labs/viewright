@@ -41,10 +41,10 @@ use crate::path_broker::PathBroker;
 
 use super::common::authorize_existing_for_read;
 use super::pdf_model::{
-    compute_island_digest, document_sha256, expected_text_digest, sha256_hex, DecodedGlyph,
-    Matrix, PaintState, PdfColor, PdfEditError, PdfPageGraph, PdfRect, PdfSourceLocator,
-    PdfSourceSpan, PdfTextAppearance, PdfTextIsland, PositionedGlyph, SourceAddress, TextRenderMode,
-    TextState, TextStateFont, WritingDirection,
+    compute_island_digest, document_sha256, expected_text_digest, sha256_hex, DecodedGlyph, Matrix,
+    PaintState, PdfColor, PdfEditError, PdfPageGraph, PdfRect, PdfSourceLocator, PdfSourceSpan,
+    PdfTextAppearance, PdfTextIsland, PositionedGlyph, SourceAddress, TextRenderMode, TextState,
+    TextStateFont, WritingDirection,
 };
 
 /// Mirrors `pdf_text_edit.rs`'s own bound: plenty for real ToUnicode CMaps / simple-font
@@ -66,8 +66,8 @@ pub async fn inspect_pdf_page(
     page: u32,
     broker: State<'_, PathBroker>,
 ) -> Result<PdfPageGraph, PdfEditError> {
-    let read_path = authorize_existing_for_read(&path, &broker)
-        .map_err(|_| PdfEditError::MalformedContent)?;
+    let read_path =
+        authorize_existing_for_read(&path, &broker).map_err(|_| PdfEditError::MalformedContent)?;
     let bytes = std::fs::read(&read_path).map_err(|_| PdfEditError::MalformedContent)?;
     let doc = Document::load_mem(&bytes).map_err(|_| PdfEditError::MalformedContent)?;
     let doc_sha256 = document_sha256(&bytes);
@@ -93,11 +93,14 @@ pub fn walk_page_graph(
 
     let pages = doc.get_pages();
     let page_id = *pages.get(&page).ok_or(PdfEditError::MalformedContent)?;
-    let page_obj = doc.get_object(page_id).map_err(|_| PdfEditError::MalformedContent)?;
-    let page_dict = page_obj.as_dict().map_err(|_| PdfEditError::MalformedContent)?;
+    let page_obj = doc
+        .get_object(page_id)
+        .map_err(|_| PdfEditError::MalformedContent)?;
+    let page_dict = page_obj
+        .as_dict()
+        .map_err(|_| PdfEditError::MalformedContent)?;
 
-    let media_box =
-        resolve_rect(doc, page_dict, b"MediaBox").unwrap_or([0.0, 0.0, 612.0, 792.0]);
+    let media_box = resolve_rect(doc, page_dict, b"MediaBox").unwrap_or([0.0, 0.0, 612.0, 792.0]);
     let crop_box = resolve_rect(doc, page_dict, b"CropBox").unwrap_or(media_box);
     let rotation = resolve_rotation(doc, page_dict);
 
@@ -109,8 +112,7 @@ pub fn walk_page_graph(
     let mut rejections: Vec<PdfTextIsland> = Vec::new();
 
     for stream in &streams {
-        let content =
-            Content::decode(&stream.bytes).map_err(|_| PdfEditError::MalformedContent)?;
+        let content = Content::decode(&stream.bytes).map_err(|_| PdfEditError::MalformedContent)?;
         walk_stream(
             stream,
             &content,
@@ -126,7 +128,13 @@ pub fn walk_page_graph(
     let mut islands = group_islands(page, document_sha256, glyphs, &painted_bounds);
     islands.extend(rejections);
 
-    Ok(PdfPageGraph { page, media_box, crop_box, rotation, islands })
+    Ok(PdfPageGraph {
+        page,
+        media_box,
+        crop_box,
+        rotation,
+        islands,
+    })
 }
 
 /// One page `/Contents` entry, kept separate rather than concatenated (per §5.2: "Do not use
@@ -138,10 +146,19 @@ struct PageStream {
     bytes: Vec<u8>,
 }
 
-fn page_content_streams(doc: &Document, page_id: ObjectId) -> Result<Vec<PageStream>, PdfEditError> {
-    let page_obj = doc.get_object(page_id).map_err(|_| PdfEditError::MalformedContent)?;
-    let page_dict = page_obj.as_dict().map_err(|_| PdfEditError::MalformedContent)?;
-    let contents = page_dict.get(b"Contents").map_err(|_| PdfEditError::MalformedContent)?;
+fn page_content_streams(
+    doc: &Document,
+    page_id: ObjectId,
+) -> Result<Vec<PageStream>, PdfEditError> {
+    let page_obj = doc
+        .get_object(page_id)
+        .map_err(|_| PdfEditError::MalformedContent)?;
+    let page_dict = page_obj
+        .as_dict()
+        .map_err(|_| PdfEditError::MalformedContent)?;
+    let contents = page_dict
+        .get(b"Contents")
+        .map_err(|_| PdfEditError::MalformedContent)?;
 
     let ids: Vec<ObjectId> = match contents {
         Object::Reference(id) => vec![*id],
@@ -157,12 +174,20 @@ fn page_content_streams(doc: &Document, page_id: ObjectId) -> Result<Vec<PageStr
 
     let mut streams = Vec::with_capacity(ids.len());
     for (idx, id) in ids.into_iter().enumerate() {
-        let obj = doc.get_object(id).map_err(|_| PdfEditError::MalformedContent)?;
-        let stream = obj.as_stream().map_err(|_| PdfEditError::MalformedContent)?;
+        let obj = doc
+            .get_object(id)
+            .map_err(|_| PdfEditError::MalformedContent)?;
+        let stream = obj
+            .as_stream()
+            .map_err(|_| PdfEditError::MalformedContent)?;
         let bytes = stream
             .decompressed_content()
             .map_err(|_| PdfEditError::MalformedContent)?;
-        streams.push(PageStream { contents_index: idx as u32, stream_ref: (id.0, id.1), bytes });
+        streams.push(PageStream {
+            contents_index: idx as u32,
+            stream_ref: (id.0, id.1),
+            bytes,
+        });
     }
     Ok(streams)
 }
@@ -171,7 +196,11 @@ fn page_content_streams(doc: &Document, page_id: ObjectId) -> Result<Vec<PageStr
 // §5.2 — Page/crop box + rotation, with inheritance
 // -------------------------------------------------------------------------------------------
 
-fn resolve_inherited<'a>(doc: &'a Document, mut dict: &'a Dictionary, key: &[u8]) -> Option<&'a Object> {
+fn resolve_inherited<'a>(
+    doc: &'a Document,
+    mut dict: &'a Dictionary,
+    key: &[u8],
+) -> Option<&'a Object> {
     loop {
         if let Ok(v) = dict.get(key) {
             return Some(v);
@@ -245,7 +274,10 @@ struct BuiltFont {
 
 impl std::fmt::Debug for BuiltFont {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("BuiltFont").field("id", &self.id).field("code_width", &self.code_width).finish()
+        f.debug_struct("BuiltFont")
+            .field("id", &self.id)
+            .field("code_width", &self.code_width)
+            .finish()
     }
 }
 
@@ -282,7 +314,11 @@ impl TextStateFont for BuiltFont {
     }
 
     fn advance(&self, cid: u32, font_size: f64) -> f64 {
-        let w0 = self.widths_1000.get(&cid).copied().unwrap_or(self.default_width_1000);
+        let w0 = self
+            .widths_1000
+            .get(&cid)
+            .copied()
+            .unwrap_or(self.default_width_1000);
         w0 / 1000.0 * font_size
     }
 }
@@ -301,7 +337,11 @@ fn resolve_page_fonts(doc: &Document, page_id: ObjectId) -> HashMap<Vec<u8>, Rc<
             .unwrap_or(b"");
 
         let code_width: Option<u8> = if subtype == b"Type0" {
-            match font_dict.get(b"Encoding").ok().and_then(|o| o.as_name().ok()) {
+            match font_dict
+                .get(b"Encoding")
+                .ok()
+                .and_then(|o| o.as_name().ok())
+            {
                 Some(b"Identity-H") => Some(2),
                 _ => None, // Identity-V / named CMaps / non-CID Type0: unsupported (§7.3).
             }
@@ -340,11 +380,23 @@ fn resolve_page_fonts(doc: &Document, page_id: ObjectId) -> HashMap<Vec<u8>, Rc<
                     }
                 }
             }
-            BuiltFont { id: font_id, code_width: 1, default_width_1000, widths_1000, unicode }
+            BuiltFont {
+                id: font_id,
+                code_width: 1,
+                default_width_1000,
+                widths_1000,
+                unicode,
+            }
         } else {
             let unicode = parse_to_unicode(doc, font_dict);
             let (default_width_1000, widths_1000) = parse_cid_widths(doc, font_dict);
-            BuiltFont { id: font_id, code_width: 2, default_width_1000, widths_1000, unicode }
+            BuiltFont {
+                id: font_id,
+                code_width: 2,
+                default_width_1000,
+                widths_1000,
+                unicode,
+            }
         };
 
         out.insert(name, Rc::new(built));
@@ -354,8 +406,16 @@ fn resolve_page_fonts(doc: &Document, page_id: ObjectId) -> HashMap<Vec<u8>, Rc<
 }
 
 fn parse_simple_widths(doc: &Document, font_dict: &Dictionary) -> (f64, i64, i64, Vec<f64>) {
-    let first_char = font_dict.get(b"FirstChar").ok().and_then(|o| o.as_i64().ok()).unwrap_or(0);
-    let last_char = font_dict.get(b"LastChar").ok().and_then(|o| o.as_i64().ok()).unwrap_or(-1);
+    let first_char = font_dict
+        .get(b"FirstChar")
+        .ok()
+        .and_then(|o| o.as_i64().ok())
+        .unwrap_or(0);
+    let last_char = font_dict
+        .get(b"LastChar")
+        .ok()
+        .and_then(|o| o.as_i64().ok())
+        .unwrap_or(-1);
     let widths: Vec<f64> = font_dict
         .get(b"Widths")
         .ok()
@@ -402,7 +462,9 @@ fn parse_cid_widths(doc: &Document, font_dict: &Dictionary) -> (f64, HashMap<u32
         if let Some(Object::Array(items)) = deref_obj(doc, w_obj) {
             let mut i = 0usize;
             while i < items.len() {
-                let Some(c_first) = object_number(&items[i]) else { break };
+                let Some(c_first) = object_number(&items[i]) else {
+                    break;
+                };
                 if i + 1 >= items.len() {
                     break;
                 }
@@ -419,8 +481,12 @@ fn parse_cid_widths(doc: &Document, font_dict: &Dictionary) -> (f64, HashMap<u32
                         if i + 2 >= items.len() {
                             break;
                         }
-                        let Some(c_last) = object_number(&items[i + 1]) else { break };
-                        let Some(wv) = object_number(&items[i + 2]) else { break };
+                        let Some(c_last) = object_number(&items[i + 1]) else {
+                            break;
+                        };
+                        let Some(wv) = object_number(&items[i + 2]) else {
+                            break;
+                        };
                         let mut c = c_first as u32;
                         let last = c_last as u32;
                         while c <= last {
@@ -452,11 +518,14 @@ fn parse_to_unicode(doc: &Document, font_dict: &Dictionary) -> HashMap<u32, Stri
     let Ok(stream) = obj.as_stream() else {
         return map;
     };
-    let bytes = stream.decompressed_content().unwrap_or_else(|_| stream.content.clone());
+    let bytes = stream
+        .decompressed_content()
+        .unwrap_or_else(|_| stream.content.clone());
     let text = String::from_utf8_lossy(&bytes);
 
     for block in extract_blocks(&text, "beginbfchar", "endbfchar") {
         let tokens = hex_tokens(block);
+        #[allow(clippy::chunks_exact_to_as_chunks)] // `as_chunks` availability not pinned here.
         for pair in tokens.chunks_exact(2) {
             if let [src, dst] = pair {
                 if let Some(code) = hex_to_u32(src) {
@@ -468,6 +537,7 @@ fn parse_to_unicode(doc: &Document, font_dict: &Dictionary) -> HashMap<u32, Stri
 
     for block in extract_blocks(&text, "beginbfrange", "endbfrange") {
         let tokens = hex_tokens(block);
+        #[allow(clippy::chunks_exact_to_as_chunks)] // `as_chunks` availability not pinned here.
         for triple in tokens.chunks_exact(3) {
             if let [lo, hi, dst] = triple {
                 if let (Some(lo_code), Some(hi_code), Some(base)) =
@@ -490,7 +560,9 @@ fn extract_blocks<'a>(text: &'a str, begin: &str, end: &str) -> Vec<&'a str> {
     let mut rest = text;
     while let Some(start) = rest.find(begin) {
         let after_begin = &rest[start + begin.len()..];
-        let Some(end_idx) = after_begin.find(end) else { break };
+        let Some(end_idx) = after_begin.find(end) else {
+            break;
+        };
         out.push(&after_begin[..end_idx]);
         rest = &after_begin[end_idx + end.len()..];
     }
@@ -525,9 +597,16 @@ fn hex_to_u32(tok: &str) -> Option<u32> {
 fn hex_to_unicode_string(tok: &str) -> String {
     let bytes: Vec<u8> = (0..tok.len())
         .step_by(2)
-        .filter_map(|i| tok.get(i..i + 2).and_then(|b| u8::from_str_radix(b, 16).ok()))
+        .filter_map(|i| {
+            tok.get(i..i + 2)
+                .and_then(|b| u8::from_str_radix(b, 16).ok())
+        })
         .collect();
-    let units: Vec<u16> = bytes.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
+    #[allow(clippy::chunks_exact_to_as_chunks)] // `as_chunks` availability not pinned here.
+    let units: Vec<u16> = bytes
+        .chunks_exact(2)
+        .map(|c| u16::from_be_bytes([c[0], c[1]]))
+        .collect();
     String::from_utf16_lossy(&units)
 }
 
@@ -562,7 +641,11 @@ fn walk_stream(
 ) {
     let mut gs_stack: Vec<(Matrix, PaintState)> = Vec::new();
     let mut ctm = Matrix::IDENTITY;
-    let mut paint = PaintState { render_mode: TextRenderMode::Fill, fill_color: None, stroke_color: None };
+    let mut paint = PaintState {
+        render_mode: TextRenderMode::Fill,
+        fill_color: None,
+        stroke_color: None,
+    };
     let mut text_state = TextState::new();
     let mut path_points: Vec<(f64, f64)> = Vec::new();
 
@@ -643,7 +726,9 @@ fn walk_stream(
             }
             "Tf" => {
                 if let Some(Object::Name(name)) = op.operands.first() {
-                    text_state.font = fonts.get(name).map(|f| Rc::clone(f) as Rc<dyn TextStateFont>);
+                    text_state.font = fonts
+                        .get(name)
+                        .map(|f| Rc::clone(f) as Rc<dyn TextStateFont>);
                 }
                 if let Some(size) = op.operands.get(1).and_then(object_number) {
                     text_state.font_size = size;
@@ -663,8 +748,12 @@ fn walk_stream(
             "k" => {
                 let n = operand_numbers(&op.operands);
                 if let [c, m, y, kk] = n.as_slice() {
-                    paint.fill_color =
-                        Some([(1.0 - c) * (1.0 - kk), (1.0 - m) * (1.0 - kk), (1.0 - y) * (1.0 - kk), 1.0]);
+                    paint.fill_color = Some([
+                        (1.0 - c) * (1.0 - kk),
+                        (1.0 - m) * (1.0 - kk),
+                        (1.0 - y) * (1.0 - kk),
+                        1.0,
+                    ]);
                 }
             }
             "Tj" => {
@@ -741,11 +830,15 @@ fn walk_stream(
                                 );
                             }
                             Object::Integer(n) => {
-                                let adj = -(*n as f64 / 1000.0) * text_state.font_size * text_state.horizontal_scale;
+                                let adj = -(*n as f64 / 1000.0)
+                                    * text_state.font_size
+                                    * text_state.horizontal_scale;
                                 text_state.text_matrix.translate_text(adj, 0.0);
                             }
                             Object::Real(n) => {
-                                let adj = -(*n as f64 / 1000.0) * text_state.font_size * text_state.horizontal_scale;
+                                let adj = -(*n as f64 / 1000.0)
+                                    * text_state.font_size
+                                    * text_state.horizontal_scale;
                                 text_state.text_matrix.translate_text(adj, 0.0);
                             }
                             _ => {}
@@ -791,7 +884,8 @@ fn walk_stream(
             }
             "n" => path_points.clear(),
             "Do" => {
-                let corners = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)].map(|p| ctm.transform(p));
+                let corners =
+                    [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)].map(|p| ctm.transform(p));
                 if let Some(bounds) = bounds_from_points(&corners) {
                     painted_bounds.push(PaintedBoundsEntry { page, bounds });
                 }
@@ -820,18 +914,33 @@ fn show_operand(
     source_op.operand_index = operand_index;
 
     if text_state.font.is_none() {
-        rejections.push(rejected_island(document_sha256, page, rejections.len(), PdfEditError::UnsupportedEncoding));
+        rejections.push(rejected_island(
+            document_sha256,
+            page,
+            rejections.len(),
+            PdfEditError::UnsupportedEncoding,
+        ));
         return;
     }
     if is_singular(text_state.ctm) || is_singular(text_state.text_matrix) {
-        rejections.push(rejected_island(document_sha256, page, rejections.len(), PdfEditError::UnsupportedTransform));
+        rejections.push(rejected_island(
+            document_sha256,
+            page,
+            rejections.len(),
+            PdfEditError::UnsupportedTransform,
+        ));
         return;
     }
 
     let before = glyphs.len();
     if visit_text_show(text_state, &source_op, operand, page, paint, glyphs).is_err() {
         glyphs.truncate(before);
-        rejections.push(rejected_island(document_sha256, page, rejections.len(), PdfEditError::UnsupportedEncoding));
+        rejections.push(rejected_island(
+            document_sha256,
+            page,
+            rejections.len(),
+            PdfEditError::UnsupportedEncoding,
+        ));
     }
 }
 
@@ -858,7 +967,11 @@ fn visit_text_show(
         let origin = state.ctm.transform(text_matrix.origin());
         let advance = font.advance(glyph.cid, state.font_size)
             + state.char_spacing
-            + if glyph.unicode == " " { state.word_spacing } else { 0.0 };
+            + if glyph.unicode == " " {
+                state.word_spacing
+            } else {
+                0.0
+            };
 
         out.push(PositionedGlyph {
             page,
@@ -875,12 +988,19 @@ fn visit_text_show(
             paint: paint.clone(),
         });
 
-        state.text_matrix.translate_text(advance * state.horizontal_scale, 0.0);
+        state
+            .text_matrix
+            .translate_text(advance * state.horizontal_scale, 0.0);
     }
     Ok(())
 }
 
-fn rejected_island(document_sha256: &str, page: u32, index: usize, reason: PdfEditError) -> PdfTextIsland {
+fn rejected_island(
+    document_sha256: &str,
+    page: u32,
+    index: usize,
+    reason: PdfEditError,
+) -> PdfTextIsland {
     PdfTextIsland {
         id: format!("rejected-{page}-{index}"),
         text: String::new(),
@@ -890,7 +1010,12 @@ fn rejected_island(document_sha256: &str, page: u32, index: usize, reason: PdfEd
             font_id: "unknown".to_string(),
             family: "unknown".to_string(),
             size_pt: 0.0,
-            color: PdfColor { r: 0.0, g: 0.0, b: 0.0, alpha: 1.0 },
+            color: PdfColor {
+                r: 0.0,
+                g: 0.0,
+                b: 0.0,
+                alpha: 1.0,
+            },
         },
         locator: PdfSourceLocator {
             document_sha256: document_sha256.to_string(),
@@ -906,7 +1031,14 @@ fn rejected_island(document_sha256: &str, page: u32, index: usize, reason: PdfEd
 fn matrix_from_operands(operands: &[Object]) -> Option<Matrix> {
     let nums = operand_numbers(operands);
     if let [a, b, c, d, e, f] = nums.as_slice() {
-        Some(Matrix { a: *a, b: *b, c: *c, d: *d, e: *e, f: *f })
+        Some(Matrix {
+            a: *a,
+            b: *b,
+            c: *c,
+            d: *d,
+            e: *e,
+            f: *f,
+        })
     } else {
         None
     }
@@ -930,7 +1062,12 @@ fn bounds_from_points(points: &[(f64, f64)]) -> Option<PdfRect> {
         max_x = max_x.max(x);
         max_y = max_y.max(y);
     }
-    Some(PdfRect { x: min_x, y: min_y, width: max_x - min_x, height: max_y - min_y })
+    Some(PdfRect {
+        x: min_x,
+        y: min_y,
+        width: max_x - min_x,
+        height: max_y - min_y,
+    })
 }
 
 // -------------------------------------------------------------------------------------------
@@ -940,7 +1077,10 @@ fn bounds_from_points(points: &[(f64, f64)]) -> Option<PdfRect> {
 fn quad_x_extent(quad: &[f64; 8]) -> (f64, f64) {
     // Corners are stored as (x,y) pairs, so every even index is an x component.
     let xs = [quad[0], quad[2], quad[4], quad[6]];
-    (xs.iter().cloned().fold(f64::INFINITY, f64::min), xs.iter().cloned().fold(f64::NEG_INFINITY, f64::max))
+    (
+        xs.iter().cloned().fold(f64::INFINITY, f64::min),
+        xs.iter().cloned().fold(f64::NEG_INFINITY, f64::max),
+    )
 }
 
 fn projected_gap(left: &PositionedGlyph, right: &PositionedGlyph) -> f64 {
@@ -966,12 +1106,23 @@ fn has_intervening_painted_content(
     let em = left.font_size.max(right.font_size).max(1.0);
     let y_min = left.origin.1.min(right.origin.1) - em * 0.5;
     let y_max = left.origin.1.max(right.origin.1) + em * 0.5;
-    let gap_rect = PdfRect { x: left_end, y: y_min, width: right_start - left_end, height: (y_max - y_min).max(0.01) };
-    painted_bounds.iter().any(|pb| pb.page == left.page && pb.bounds.intersects(gap_rect))
+    let gap_rect = PdfRect {
+        x: left_end,
+        y: y_min,
+        width: right_start - left_end,
+        height: (y_max - y_min).max(0.01),
+    };
+    painted_bounds
+        .iter()
+        .any(|pb| pb.page == left.page && pb.bounds.intersects(gap_rect))
 }
 
 /// §5.3's `may_join`, adapted to concrete [`PositionedGlyph`] fields.
-fn may_join(left: &PositionedGlyph, right: &PositionedGlyph, painted_bounds: &[PaintedBoundsEntry]) -> bool {
+fn may_join(
+    left: &PositionedGlyph,
+    right: &PositionedGlyph,
+    painted_bounds: &[PaintedBoundsEntry],
+) -> bool {
     let em = left.font_size.max(right.font_size).max(1.0);
     let baseline_tolerance = 0.5_f64.max(0.20 * em);
     let gap = projected_gap(left, right);
@@ -1043,7 +1194,12 @@ fn build_spans(run: &[PositionedGlyph]) -> Vec<PdfSourceSpan> {
     spans
 }
 
-fn build_island(page: u32, document_sha256: &str, index: usize, run: Vec<PositionedGlyph>) -> PdfTextIsland {
+fn build_island(
+    page: u32,
+    document_sha256: &str,
+    index: usize,
+    run: Vec<PositionedGlyph>,
+) -> PdfTextIsland {
     let text: String = run.iter().map(|g| g.unicode.as_str()).collect();
     let quads: Vec<[f64; 8]> = run.iter().map(|g| g.quad).collect();
     let first = &run[0];
@@ -1069,7 +1225,12 @@ fn build_island(page: u32, document_sha256: &str, index: usize, run: Vec<Positio
             .paint
             .fill_color
             .map(|[r, g, b, a]| PdfColor { r, g, b, alpha: a })
-            .unwrap_or(PdfColor { r: 0.0, g: 0.0, b: 0.0, alpha: 1.0 }),
+            .unwrap_or(PdfColor {
+                r: 0.0,
+                g: 0.0,
+                b: 0.0,
+                alpha: 1.0,
+            }),
     };
 
     PdfTextIsland {
@@ -1182,7 +1343,10 @@ mod tests {
         assert_eq!(graph.islands.len(), 2);
         assert_eq!(graph.islands[0].text, "Repeat");
         assert_eq!(graph.islands[1].text, "Repeat");
-        assert_ne!(graph.islands[0].locator.island_digest, graph.islands[1].locator.island_digest);
+        assert_ne!(
+            graph.islands[0].locator.island_digest,
+            graph.islands[1].locator.island_digest
+        );
     }
 
     #[test]
@@ -1212,7 +1376,10 @@ mod tests {
         let graph = inspect(&doc);
         assert_eq!(graph.islands.len(), 1);
         assert!(!graph.islands[0].editable);
-        assert!(matches!(&graph.islands[0].rejection, Some(PdfEditError::UnsupportedTransform)));
+        assert!(matches!(
+            &graph.islands[0].rejection,
+            Some(PdfEditError::UnsupportedTransform)
+        ));
     }
 
     #[test]
@@ -1221,7 +1388,10 @@ mod tests {
         let graph = inspect(&doc);
         assert_eq!(graph.islands.len(), 1);
         assert!(!graph.islands[0].editable);
-        assert!(matches!(&graph.islands[0].rejection, Some(PdfEditError::UnsupportedEncoding)));
+        assert!(matches!(
+            &graph.islands[0].rejection,
+            Some(PdfEditError::UnsupportedEncoding)
+        ));
     }
 
     #[test]
@@ -1282,9 +1452,12 @@ mod tests {
             "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica",
             "Encoding" => "WinAnsiEncoding",
         });
-        let resources_id = doc.add_object(dictionary! { "Font" => dictionary! { "F1" => font_id } });
-        let content_id =
-            doc.add_object(Stream::new(dictionary! {}, b"BT /F1 12 Tf 10 10 Td (Hi) Tj ET".to_vec()));
+        let resources_id =
+            doc.add_object(dictionary! { "Font" => dictionary! { "F1" => font_id } });
+        let content_id = doc.add_object(Stream::new(
+            dictionary! {},
+            b"BT /F1 12 Tf 10 10 Td (Hi) Tj ET".to_vec(),
+        ));
         // No MediaBox on the page itself: must inherit from Parent.
         let page_id = doc.add_object(dictionary! {
             "Type" => "Page",
@@ -1372,9 +1545,17 @@ mod tests {
             text_matrix: Matrix::IDENTITY,
             ctm: Matrix::IDENTITY,
             writing_direction: WritingDirection::LeftToRight,
-            paint: PaintState { render_mode: TextRenderMode::Fill, fill_color: None, stroke_color: None },
+            paint: PaintState {
+                render_mode: TextRenderMode::Fill,
+                fill_color: None,
+                stroke_color: None,
+            },
         };
-        let run = vec![make_glyph("A", 0, 1), make_glyph("B", 1, 2), make_glyph("C", 5, 6)];
+        let run = vec![
+            make_glyph("A", 0, 1),
+            make_glyph("B", 1, 2),
+            make_glyph("C", 5, 6),
+        ];
         let spans = build_spans(&run);
         assert_eq!(spans.len(), 2);
         assert_eq!(spans[0].expected_text, "AB");

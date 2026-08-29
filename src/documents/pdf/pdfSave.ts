@@ -27,7 +27,7 @@
  */
 
 import * as pdfjs from "pdfjs-dist";
-import type { PDFDocumentProxy } from "pdfjs-dist";
+import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import type {
   CommitPdfSave,
   ComposePdfPreview,
@@ -133,7 +133,7 @@ export async function verifyPdfCandidate({
     }
 
     for (const pageNumber of pages) {
-      let page;
+      let page: PDFPageProxy;
       try {
         page = await withTimeout(
           doc.getPage(pageNumber),
@@ -200,7 +200,10 @@ export async function verifyPdfCandidate({
       }
     }
   } finally {
-    await doc.destroy();
+    // `PDFDocumentProxy` has no `destroy()` of its own in this pdfjs-dist version — disposal goes
+    // through the `PDFDocumentLoadingTask` that produced it (same pattern as `pdfPrinting.ts`/
+    // `pdfBenchTransport.ts`).
+    await loadingTask.destroy();
   }
 }
 

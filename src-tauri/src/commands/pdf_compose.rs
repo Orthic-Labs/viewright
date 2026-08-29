@@ -115,7 +115,11 @@ enum WriteStrategy {
     LocalTextObjectRewrite,
 }
 
-fn select_replace_strategy(locator: &PdfSourceLocator, before: &PdfTextEditState, after: &PdfTextEditState) -> WriteStrategy {
+fn select_replace_strategy(
+    locator: &PdfSourceLocator,
+    before: &PdfTextEditState,
+    after: &PdfTextEditState,
+) -> WriteStrategy {
     let same_font_encoding = before.appearance == after.appearance;
     let one_operand = locator.spans.len() == 1;
     let ascii_only = after.text.is_ascii();
@@ -140,7 +144,10 @@ pub fn compose_candidate(
     fonts: &dyn PdfFontResolver,
 ) -> Result<ComposedCandidate, PdfEditError> {
     if commands.is_empty() {
-        return Ok(ComposedCandidate { bytes: source.to_vec(), affected_pages: Vec::new() });
+        return Ok(ComposedCandidate {
+            bytes: source.to_vec(),
+            affected_pages: Vec::new(),
+        });
     }
 
     let mut doc = Document::load_mem(source).map_err(|_| PdfEditError::MalformedContent)?;
@@ -153,15 +160,33 @@ pub fn compose_candidate(
 
     for command in commands {
         let page = match command {
-            PdfEditCommand::ReplaceSourceText { locator, before, after, available_bounds, .. } => {
+            PdfEditCommand::ReplaceSourceText {
+                locator,
+                before,
+                after,
+                available_bounds,
+                ..
+            } => {
                 if locator.document_sha256 != current_sha {
                     return Err(PdfEditError::StaleSource);
                 }
-                apply_replace_source_text(&mut doc, &current_sha, locator, before, after, *available_bounds, fonts)?
+                apply_replace_source_text(
+                    &mut doc,
+                    &current_sha,
+                    locator,
+                    before,
+                    after,
+                    *available_bounds,
+                    fonts,
+                )?
             }
-            PdfEditCommand::AddText { page, anchor, text, appearance, .. } => {
-                apply_add_text(&mut doc, *page, *anchor, text, appearance, fonts)?
-            }
+            PdfEditCommand::AddText {
+                page,
+                anchor,
+                text,
+                appearance,
+                ..
+            } => apply_add_text(&mut doc, *page, *anchor, text, appearance, fonts)?,
         };
         if !affected_pages.contains(&page) {
             affected_pages.push(page);
@@ -170,10 +195,14 @@ pub fn compose_candidate(
 
     doc.compress();
     let mut bytes = Vec::new();
-    doc.save_to(&mut bytes).map_err(|_| PdfEditError::MalformedContent)?;
+    doc.save_to(&mut bytes)
+        .map_err(|_| PdfEditError::MalformedContent)?;
 
     affected_pages.sort_unstable();
-    Ok(ComposedCandidate { bytes, affected_pages })
+    Ok(ComposedCandidate {
+        bytes,
+        affected_pages,
+    })
 }
 
 // -------------------------------------------------------------------------------------------
@@ -255,7 +284,10 @@ fn apply_replace_source_text(
 }
 
 fn pages_lookup(doc: &Document, page: u32) -> Result<ObjectId, PdfEditError> {
-    doc.get_pages().get(&page).copied().ok_or(PdfEditError::MalformedContent)
+    doc.get_pages()
+        .get(&page)
+        .copied()
+        .ok_or(PdfEditError::MalformedContent)
 }
 
 // -------------------------------------------------------------------------------------------
@@ -285,9 +317,18 @@ fn apply_exact_operand_patch(
 
 /// Conservative overflow check for the ASCII exact-patch path, where no real font metrics are
 /// reachable (see module doc's "Layout measurement" note): average glyph width ≈ `0.5 * size_pt`.
-fn validate_layout_conservative(text: &str, size_pt: f64, available: PdfRect) -> Result<(), PdfEditError> {
+fn validate_layout_conservative(
+    text: &str,
+    size_pt: f64,
+    available: PdfRect,
+) -> Result<(), PdfEditError> {
     let width = text.chars().count() as f64 * size_pt * 0.5;
-    let run_bounds = PdfRect { x: available.x, y: available.y, width, height: available.height };
+    let run_bounds = PdfRect {
+        x: available.x,
+        y: available.y,
+        width,
+        height: available.height,
+    };
     if !available.contains(run_bounds) {
         return Err(PdfEditError::TextOverflow);
     }
@@ -312,9 +353,17 @@ fn apply_local_text_object_rewrite(
     // Validates full glyph coverage up front (§7.3 rule 3: "fail before candidate creation").
     fonts.glyphs_for_text(&resolved, &after.text)?;
 
-    let anchor = PdfPoint { x: available_bounds.x, y: available_bounds.y };
+    let anchor = PdfPoint {
+        x: available_bounds.x,
+        y: available_bounds.y,
+    };
     let advance_1000 = measure_advance_1000(&resolved, &after.text);
-    validate_layout_measured(advance_1000, after.appearance.size_pt, anchor, available_bounds)?;
+    validate_layout_measured(
+        advance_1000,
+        after.appearance.size_pt,
+        anchor,
+        available_bounds,
+    )?;
 
     let (font_obj_id, cid_codes) = embed_type0_font(doc, &resolved, &after.text)?;
     let resource_name = add_font_resource(doc, page_id, font_obj_id)?;
@@ -331,14 +380,24 @@ fn apply_local_text_object_rewrite(
             .then(b.glyph_start.cmp(&a.glyph_start))
     });
     for span in ordered {
-        splice_operand_bytes(&mut content, span.operator_index, span.operand_index, span.glyph_start, span.glyph_end, &[])?;
+        splice_operand_bytes(
+            &mut content,
+            span.operator_index,
+            span.operand_index,
+            span.glyph_start,
+            span.glyph_end,
+            &[],
+        )?;
     }
 
     // §9.2 step 4/5: append the new run at a deterministic boundary (this module's own choice:
     // the end of the stream's operator list — see module doc) rather than in the middle.
-    content
-        .operations
-        .extend(build_text_object_operations(&resource_name, &after.appearance, anchor, &cid_codes));
+    content.operations.extend(build_text_object_operations(
+        &resource_name,
+        &after.appearance,
+        anchor,
+        &cid_codes,
+    ));
 
     write_stream_content(doc, stream_id, &content)
 }
@@ -356,7 +415,12 @@ fn validate_layout_measured(
     // previously pushed `run_bounds` below `available`'s own bottom edge and produced a false
     // `TextOverflow` even for text that fits comfortably.
     let width = (advance_1000 / 1000.0 * size_pt).max(0.0);
-    let run_bounds = PdfRect { x: anchor.x, y: available.y, width, height: available.height };
+    let run_bounds = PdfRect {
+        x: anchor.x,
+        y: available.y,
+        width,
+        height: available.height,
+    };
     if !available.contains(run_bounds) {
         return Err(PdfEditError::TextOverflow);
     }
@@ -401,8 +465,11 @@ fn apply_add_text(
     let resource_name = add_font_resource(doc, page_id, font_obj_id)?;
 
     let mut content = Content::decode(&[]).map_err(|_| PdfEditError::MalformedContent)?;
-    content.operations = build_text_object_operations(&resource_name, appearance, anchor, &cid_codes);
-    let encoded = content.encode().map_err(|_| PdfEditError::MalformedContent)?;
+    content.operations =
+        build_text_object_operations(&resource_name, appearance, anchor, &cid_codes);
+    let encoded = content
+        .encode()
+        .map_err(|_| PdfEditError::MalformedContent)?;
     let new_stream_id = doc.add_object(Stream::new(dictionary! {}, encoded));
 
     append_content_stream(doc, page_id, new_stream_id)?;
@@ -412,9 +479,17 @@ fn apply_add_text(
 
 /// Appends `new_stream_id` to the page's `/Contents` array without touching any existing stream
 /// object — §9.3: "Do not mutate existing content operators," and §5.2's stream-boundary rule.
-fn append_content_stream(doc: &mut Document, page_id: ObjectId, new_stream_id: ObjectId) -> Result<(), PdfEditError> {
-    let page_obj = doc.get_object(page_id).map_err(|_| PdfEditError::MalformedContent)?;
-    let page_dict = page_obj.as_dict().map_err(|_| PdfEditError::MalformedContent)?;
+fn append_content_stream(
+    doc: &mut Document,
+    page_id: ObjectId,
+    new_stream_id: ObjectId,
+) -> Result<(), PdfEditError> {
+    let page_obj = doc
+        .get_object(page_id)
+        .map_err(|_| PdfEditError::MalformedContent)?;
+    let page_dict = page_obj
+        .as_dict()
+        .map_err(|_| PdfEditError::MalformedContent)?;
 
     let mut ids: Vec<ObjectId> = match page_dict.get(b"Contents") {
         Ok(Object::Reference(id)) => vec![*id],
@@ -484,7 +559,9 @@ fn embed_type0_font(
     let mut w_array: Vec<Object> = Vec::with_capacity(widths_sorted.len() * 2);
     for w in &widths_sorted {
         w_array.push(Object::Integer(w.cid as i64));
-        w_array.push(Object::Array(vec![Object::Integer(w.width_1000.round() as i64)]));
+        w_array.push(Object::Array(vec![Object::Integer(
+            w.width_1000.round() as i64
+        )]));
     }
 
     let base_name: Vec<u8> = resolved.family.replace(' ', "").into_bytes();
@@ -537,9 +614,17 @@ fn embed_type0_font(
 /// page-owned copy of `/Resources` (and of `/Resources/Font`) rather than mutating whatever
 /// dictionary object the page's `/Resources` currently points to, so a `/Resources` dictionary
 /// shared with another page is never silently changed for both.
-fn add_font_resource(doc: &mut Document, page_id: ObjectId, font_obj_id: ObjectId) -> Result<Vec<u8>, PdfEditError> {
-    let page_obj = doc.get_object(page_id).map_err(|_| PdfEditError::MalformedContent)?;
-    let page_dict = page_obj.as_dict().map_err(|_| PdfEditError::MalformedContent)?;
+fn add_font_resource(
+    doc: &mut Document,
+    page_id: ObjectId,
+    font_obj_id: ObjectId,
+) -> Result<Vec<u8>, PdfEditError> {
+    let page_obj = doc
+        .get_object(page_id)
+        .map_err(|_| PdfEditError::MalformedContent)?;
+    let page_dict = page_obj
+        .as_dict()
+        .map_err(|_| PdfEditError::MalformedContent)?;
 
     let existing_resources: Dictionary = match page_dict.get(b"Resources") {
         Ok(Object::Reference(id)) => doc
@@ -600,7 +685,10 @@ fn build_text_object_operations(
         Operation::new("BT", vec![]),
         Operation::new(
             "Tf",
-            vec![Object::Name(resource_name.to_vec()), Object::Real(appearance.size_pt as f32)],
+            vec![
+                Object::Name(resource_name.to_vec()),
+                Object::Real(appearance.size_pt as f32),
+            ],
         ),
         Operation::new(
             "rg",
@@ -621,7 +709,10 @@ fn build_text_object_operations(
                 Object::Real(anchor.y as f32),
             ],
         ),
-        Operation::new("Tj", vec![Object::String(hex_bytes, StringFormat::Hexadecimal)]),
+        Operation::new(
+            "Tj",
+            vec![Object::String(hex_bytes, StringFormat::Hexadecimal)],
+        ),
         Operation::new("ET", vec![]),
         Operation::new("Q", vec![]),
     ]
@@ -632,17 +723,30 @@ fn build_text_object_operations(
 // -------------------------------------------------------------------------------------------
 
 fn decode_stream_content(doc: &Document, id: ObjectId) -> Result<Content, PdfEditError> {
-    let obj = doc.get_object(id).map_err(|_| PdfEditError::MalformedContent)?;
-    let stream = obj.as_stream().map_err(|_| PdfEditError::MalformedContent)?;
-    let bytes = stream.decompressed_content().map_err(|_| PdfEditError::MalformedContent)?;
+    let obj = doc
+        .get_object(id)
+        .map_err(|_| PdfEditError::MalformedContent)?;
+    let stream = obj
+        .as_stream()
+        .map_err(|_| PdfEditError::MalformedContent)?;
+    let bytes = stream
+        .decompressed_content()
+        .map_err(|_| PdfEditError::MalformedContent)?;
     Content::decode(&bytes).map_err(|_| PdfEditError::MalformedContent)
 }
 
 /// Replaces the stream object at `id` in place (same object number/generation, so every other
 /// span's `stream_ref` in this batch stays valid) with freshly encoded, uncompressed content.
-fn write_stream_content(doc: &mut Document, id: ObjectId, content: &Content) -> Result<(), PdfEditError> {
-    let encoded = content.encode().map_err(|_| PdfEditError::MalformedContent)?;
-    doc.objects.insert(id, Stream::new(dictionary! {}, encoded).into());
+fn write_stream_content(
+    doc: &mut Document,
+    id: ObjectId,
+    content: &Content,
+) -> Result<(), PdfEditError> {
+    let encoded = content
+        .encode()
+        .map_err(|_| PdfEditError::MalformedContent)?;
+    doc.objects
+        .insert(id, Stream::new(dictionary! {}, encoded).into());
     Ok(())
 }
 
@@ -666,25 +770,38 @@ fn splice_operand_bytes(
 
     match op.operator.as_str() {
         "Tj" | "'" => {
-            let operand = op.operands.get_mut(0).ok_or(PdfEditError::SourceDigestMismatch)?;
+            let operand = op
+                .operands
+                .get_mut(0)
+                .ok_or(PdfEditError::SourceDigestMismatch)?;
             splice_string_object(operand, glyph_start, glyph_end, replacement)
         }
         "\"" => {
-            let operand = op.operands.get_mut(2).ok_or(PdfEditError::SourceDigestMismatch)?;
+            let operand = op
+                .operands
+                .get_mut(2)
+                .ok_or(PdfEditError::SourceDigestMismatch)?;
             splice_string_object(operand, glyph_start, glyph_end, replacement)
         }
         "TJ" => {
             let Some(Object::Array(items)) = op.operands.get_mut(0) else {
                 return Err(PdfEditError::SourceDigestMismatch);
             };
-            let item = items.get_mut(operand_index as usize).ok_or(PdfEditError::SourceDigestMismatch)?;
+            let item = items
+                .get_mut(operand_index as usize)
+                .ok_or(PdfEditError::SourceDigestMismatch)?;
             splice_string_object(item, glyph_start, glyph_end, replacement)
         }
         _ => Err(PdfEditError::SourceDigestMismatch),
     }
 }
 
-fn splice_string_object(obj: &mut Object, start: u32, end: u32, replacement: &[u8]) -> Result<(), PdfEditError> {
+fn splice_string_object(
+    obj: &mut Object,
+    start: u32,
+    end: u32,
+    replacement: &[u8],
+) -> Result<(), PdfEditError> {
     let Object::String(bytes, _fmt) = obj else {
         return Err(PdfEditError::SourceDigestMismatch);
     };
@@ -799,7 +916,8 @@ mod tests {
             "Kids" => LObject::Array(vec![LObject::Reference(page_id)]),
             "Count" => 1,
         };
-        doc.objects.insert(pages_id, LObject::Dictionary(pages_dict));
+        doc.objects
+            .insert(pages_id, LObject::Dictionary(pages_dict));
         let catalog_id = doc.add_object(dictionary! {
             "Type" => "Catalog",
             "Pages" => pages_id,
@@ -815,7 +933,12 @@ mod tests {
         out
     }
 
-    fn locate_island(doc: &Document, sha: &str, page: u32, text: &str) -> super::super::pdf_model::PdfTextIsland {
+    fn locate_island(
+        doc: &Document,
+        sha: &str,
+        page: u32,
+        text: &str,
+    ) -> super::super::pdf_model::PdfTextIsland {
         let graph = walk_page_graph(doc, sha, page).expect("inspect fixture page");
         graph
             .islands
@@ -829,7 +952,11 @@ mod tests {
         fn resolve(&self, _id: &str) -> Result<ResolvedPdfFont, PdfEditError> {
             Err(PdfEditError::UnsupportedEncoding)
         }
-        fn glyphs_for_text(&self, _font: &ResolvedPdfFont, _text: &str) -> Result<Vec<GlyphId>, PdfEditError> {
+        fn glyphs_for_text(
+            &self,
+            _font: &ResolvedPdfFont,
+            _text: &str,
+        ) -> Result<Vec<GlyphId>, PdfEditError> {
             Err(PdfEditError::UnsupportedEncoding)
         }
     }
@@ -1095,11 +1222,19 @@ mod tests {
             })
         }
 
-        fn glyphs_for_text(&self, font: &ResolvedPdfFont, text: &str) -> Result<Vec<GlyphId>, PdfEditError> {
+        fn glyphs_for_text(
+            &self,
+            font: &ResolvedPdfFont,
+            text: &str,
+        ) -> Result<Vec<GlyphId>, PdfEditError> {
             let face = ttf_parser::Face::parse(&font.bytes, font.face_index)
                 .map_err(|_| PdfEditError::UnsupportedEncoding)?;
             text.chars()
-                .map(|c| face.glyph_index(c).map(|g| GlyphId(g.0)).ok_or(PdfEditError::MissingGlyph))
+                .map(|c| {
+                    face.glyph_index(c)
+                        .map(|g| GlyphId(g.0))
+                        .ok_or(PdfEditError::MissingGlyph)
+                })
                 .collect()
         }
     }
@@ -1109,7 +1244,12 @@ mod tests {
             font_id: font_id.to_string(),
             family: font_id.to_string(),
             size_pt,
-            color: PdfColor { r: 0.0, g: 0.0, b: 0.0, alpha: 1.0 },
+            color: PdfColor {
+                r: 0.0,
+                g: 0.0,
+                b: 0.0,
+                alpha: 1.0,
+            },
         }
     }
 
@@ -1127,17 +1267,29 @@ mod tests {
         let command = PdfEditCommand::ReplaceSourceText {
             id: "edit-1".to_string(),
             locator: island.locator.clone(),
-            before: PdfTextEditState { text: "Hello".to_string(), appearance: island.appearance.clone() },
-            after: PdfTextEditState { text: "Howdy".to_string(), appearance: island.appearance.clone() },
-            available_bounds: PdfRect { x: 72.0, y: 695.0, width: 400.0, height: 20.0 },
+            before: PdfTextEditState {
+                text: "Hello".to_string(),
+                appearance: island.appearance.clone(),
+            },
+            after: PdfTextEditState {
+                text: "Howdy".to_string(),
+                appearance: island.appearance.clone(),
+            },
+            available_bounds: PdfRect {
+                x: 72.0,
+                y: 695.0,
+                width: 400.0,
+                height: 20.0,
+            },
         };
 
-        let candidate =
-            compose_candidate(&source, &[command], &FailingFontResolver).expect("exact patch composes");
+        let candidate = compose_candidate(&source, &[command], &FailingFontResolver)
+            .expect("exact patch composes");
         assert_eq!(candidate.affected_pages, vec![1]);
 
         let out = Document::load_mem(&candidate.bytes).expect("reopen candidate");
-        let graph = walk_page_graph(&out, &document_sha256(&candidate.bytes), 1).expect("reinspect");
+        let graph =
+            walk_page_graph(&out, &document_sha256(&candidate.bytes), 1).expect("reinspect");
         assert!(graph.islands.iter().any(|isl| isl.text == "Howdy"));
         assert!(!graph.islands.iter().any(|isl| isl.text == "Hello"));
     }
@@ -1152,13 +1304,21 @@ mod tests {
         let command = PdfEditCommand::ReplaceSourceText {
             id: "edit-overflow".to_string(),
             locator: island.locator.clone(),
-            before: PdfTextEditState { text: "Hi".to_string(), appearance: island.appearance.clone() },
+            before: PdfTextEditState {
+                text: "Hi".to_string(),
+                appearance: island.appearance.clone(),
+            },
             after: PdfTextEditState {
                 text: "This replacement text is far too long".to_string(),
                 appearance: island.appearance.clone(),
             },
             // Tiny available rect: the long replacement cannot fit.
-            available_bounds: PdfRect { x: 72.0, y: 695.0, width: 10.0, height: 10.0 },
+            available_bounds: PdfRect {
+                x: 72.0,
+                y: 695.0,
+                width: 10.0,
+                height: 10.0,
+            },
         };
 
         let err = compose_candidate(&source, &[command], &FailingFontResolver)
@@ -1178,18 +1338,30 @@ mod tests {
         let island = locate_island(&doc, &sha, 1, "Hello");
 
         let mut locator = island.locator.clone();
-        locator.document_sha256 = "0000000000000000000000000000000000000000000000000000000000000000".to_string();
+        locator.document_sha256 =
+            "0000000000000000000000000000000000000000000000000000000000000000".to_string();
 
         let command = PdfEditCommand::ReplaceSourceText {
             id: "edit-stale".to_string(),
             locator,
-            before: PdfTextEditState { text: "Hello".to_string(), appearance: island.appearance.clone() },
-            after: PdfTextEditState { text: "Howdy".to_string(), appearance: island.appearance.clone() },
-            available_bounds: PdfRect { x: 72.0, y: 695.0, width: 400.0, height: 20.0 },
+            before: PdfTextEditState {
+                text: "Hello".to_string(),
+                appearance: island.appearance.clone(),
+            },
+            after: PdfTextEditState {
+                text: "Howdy".to_string(),
+                appearance: island.appearance.clone(),
+            },
+            available_bounds: PdfRect {
+                x: 72.0,
+                y: 695.0,
+                width: 400.0,
+                height: 20.0,
+            },
         };
 
-        let err =
-            compose_candidate(&source, &[command], &FailingFontResolver).expect_err("stale source must reject");
+        let err = compose_candidate(&source, &[command], &FailingFontResolver)
+            .expect_err("stale source must reject");
         assert!(matches!(err, PdfEditError::StaleSource));
     }
 
@@ -1209,9 +1381,20 @@ mod tests {
         let command = PdfEditCommand::ReplaceSourceText {
             id: "edit-tampered".to_string(),
             locator,
-            before: PdfTextEditState { text: "Hello".to_string(), appearance: island.appearance.clone() },
-            after: PdfTextEditState { text: "Howdy".to_string(), appearance: island.appearance.clone() },
-            available_bounds: PdfRect { x: 72.0, y: 695.0, width: 400.0, height: 20.0 },
+            before: PdfTextEditState {
+                text: "Hello".to_string(),
+                appearance: island.appearance.clone(),
+            },
+            after: PdfTextEditState {
+                text: "Howdy".to_string(),
+                appearance: island.appearance.clone(),
+            },
+            available_bounds: PdfRect {
+                x: 72.0,
+                y: 695.0,
+                width: 400.0,
+                height: 20.0,
+            },
         };
 
         let err = compose_candidate(&source, &[command], &FailingFontResolver)
@@ -1233,19 +1416,31 @@ mod tests {
         // `one_operand` gate cannot apply regardless of appearance — always local rewrite.
         assert!(island.locator.spans.len() > 1);
 
-        let resolver = TestFontResolver { id: "test-font", bytes: installable_font() };
+        let resolver = TestFontResolver {
+            id: "test-font",
+            bytes: installable_font(),
+        };
         let command = PdfEditCommand::ReplaceSourceText {
             id: "edit-split".to_string(),
             locator: island.locator.clone(),
-            before: PdfTextEditState { text: "CAR YOU LIST.".to_string(), appearance: island.appearance.clone() },
+            before: PdfTextEditState {
+                text: "CAR YOU LIST.".to_string(),
+                appearance: island.appearance.clone(),
+            },
             after: PdfTextEditState {
                 text: "Hi".to_string(),
                 appearance: appearance("test-font", 20.0),
             },
-            available_bounds: PdfRect { x: 72.0, y: 690.0, width: 400.0, height: 40.0 },
+            available_bounds: PdfRect {
+                x: 72.0,
+                y: 690.0,
+                width: 400.0,
+                height: 40.0,
+            },
         };
 
-        let candidate = compose_candidate(&source, &[command], &resolver).expect("local rewrite composes");
+        let candidate =
+            compose_candidate(&source, &[command], &resolver).expect("local rewrite composes");
         let out = Document::load_mem(&candidate.bytes).expect("reopen candidate");
         let out_sha = document_sha256(&candidate.bytes);
         let graph = walk_page_graph(&out, &out_sha, 1).expect("reinspect");
@@ -1253,7 +1448,10 @@ mod tests {
         // The old run's text is gone (bytes blanked in place) and the new run round-trips through
         // the freshly embedded Type0/CIDFontType2/ToUnicode subset exactly as "Hi".
         assert!(!graph.islands.iter().any(|isl| isl.text == "CAR YOU LIST."));
-        assert!(graph.islands.iter().any(|isl| isl.text == "Hi" && isl.editable));
+        assert!(graph
+            .islands
+            .iter()
+            .any(|isl| isl.text == "Hi" && isl.editable));
     }
 
     #[test]
@@ -1264,18 +1462,33 @@ mod tests {
         let island = locate_island(&doc, &sha, 1, "Hello");
         assert_eq!(island.locator.spans.len(), 1);
 
-        let resolver = TestFontResolver { id: "test-font", bytes: installable_font() };
+        let resolver = TestFontResolver {
+            id: "test-font",
+            bytes: installable_font(),
+        };
         let command = PdfEditCommand::ReplaceSourceText {
             id: "edit-appearance".to_string(),
             locator: island.locator.clone(),
-            before: PdfTextEditState { text: "Hello".to_string(), appearance: island.appearance.clone() },
+            before: PdfTextEditState {
+                text: "Hello".to_string(),
+                appearance: island.appearance.clone(),
+            },
             // Different font_id/size than `before` — same_font_encoding is false, so this must
             // route to LocalTextObjectRewrite despite a single-span locator.
-            after: PdfTextEditState { text: "Hi".to_string(), appearance: appearance("test-font", 24.0) },
-            available_bounds: PdfRect { x: 72.0, y: 690.0, width: 400.0, height: 40.0 },
+            after: PdfTextEditState {
+                text: "Hi".to_string(),
+                appearance: appearance("test-font", 24.0),
+            },
+            available_bounds: PdfRect {
+                x: 72.0,
+                y: 690.0,
+                width: 400.0,
+                height: 40.0,
+            },
         };
 
-        let candidate = compose_candidate(&source, &[command], &resolver).expect("compose succeeds");
+        let candidate =
+            compose_candidate(&source, &[command], &resolver).expect("compose succeeds");
         let out = Document::load_mem(&candidate.bytes).expect("reopen candidate");
         let out_sha = document_sha256(&candidate.bytes);
         let graph = walk_page_graph(&out, &out_sha, 1).expect("reinspect");
@@ -1291,7 +1504,10 @@ mod tests {
         let doc = build_pdf(b"BT /F1 12 Tf 72 700 Td (Existing) Tj ET");
         let source = doc_bytes(&doc);
 
-        let resolver = TestFontResolver { id: "test-font", bytes: installable_font() };
+        let resolver = TestFontResolver {
+            id: "test-font",
+            bytes: installable_font(),
+        };
         let command = PdfEditCommand::AddText {
             id: "add-1".to_string(),
             page: 1,
@@ -1300,7 +1516,8 @@ mod tests {
             appearance: appearance("test-font", 18.0),
         };
 
-        let candidate = compose_candidate(&source, &[command], &resolver).expect("add text composes");
+        let candidate =
+            compose_candidate(&source, &[command], &resolver).expect("add text composes");
         assert_eq!(candidate.affected_pages, vec![1]);
 
         let out = Document::load_mem(&candidate.bytes).expect("reopen candidate");
@@ -1316,7 +1533,10 @@ mod tests {
         let doc = build_pdf(b"BT /F1 12 Tf 72 700 Td (Existing) Tj ET");
         let source = doc_bytes(&doc);
         // `installable_font` only maps A, B, C, H, i.
-        let resolver = TestFontResolver { id: "test-font", bytes: installable_font() };
+        let resolver = TestFontResolver {
+            id: "test-font",
+            bytes: installable_font(),
+        };
         let command = PdfEditCommand::AddText {
             id: "add-missing".to_string(),
             page: 1,
@@ -1325,7 +1545,8 @@ mod tests {
             appearance: appearance("test-font", 18.0),
         };
 
-        let err = compose_candidate(&source, &[command], &resolver).expect_err("missing glyph must reject");
+        let err = compose_candidate(&source, &[command], &resolver)
+            .expect_err("missing glyph must reject");
         assert!(matches!(err, PdfEditError::MissingGlyph));
     }
 
@@ -1350,8 +1571,8 @@ mod tests {
     fn empty_command_list_returns_source_bytes_unchanged() {
         let doc = build_pdf(b"BT /F1 12 Tf 72 700 Td (Hello) Tj ET");
         let source = doc_bytes(&doc);
-        let candidate =
-            compose_candidate(&source, &[], &FailingFontResolver).expect("empty batch always succeeds");
+        let candidate = compose_candidate(&source, &[], &FailingFontResolver)
+            .expect("empty batch always succeeds");
         assert_eq!(candidate.bytes, source);
         assert!(candidate.affected_pages.is_empty());
     }

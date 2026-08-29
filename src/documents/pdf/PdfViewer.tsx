@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import * as pdfjs from "pdfjs-dist";
-import type { PDFDocumentProxy } from "pdfjs-dist";
+import type { PDFDocumentProxy, PageViewport } from "pdfjs-dist";
 import "pdfjs-dist/web/pdf_viewer.css"; // .textLayer positioning + annotation styles
 import type { SearchProvider, ViewMeta } from "../types";
 import { ZOOM_MIN, ZOOM_MAX, boundedCanvasDpr, highlightSpan, viewportRotation } from "./pdfShared";
@@ -12,16 +13,38 @@ import { createPdfLinkService, type PdfLinkActions, type PdfLinkService } from "
 import { usePdfSearch } from "./usePdfSearch";
 import { usePdfViewControls } from "./usePdfViewControls";
 import { usePdfEditor } from "./usePdfEditor";
-import { createPdfEditorTextLayerAdapter } from "./pdfEditor";
-import { usePdfTextEdit } from "./usePdfTextEdit";
-import { AMBIGUOUS_MATCH_NOTE, computeOccurrenceIndex, isEditableSpanText } from "./pdfTextEdit";
-import { PdfTextEditBar } from "./PdfTextEditBar";
+import { createPdfEditorTextLayerAdapter, SOURCE_TEXT_COMMAND } from "./pdfEditor";
+import { usePdfEditSession, type PdfEditSessionBridge } from "./usePdfEditSession";
+import { PdfInlineTextEditor } from "./PdfInlineTextEditor";
+import { recomposePdfPreview, prepareAndVerifyPdfSave } from "./pdfSave";
+import type {
+  PdfCommitResult,
+  PdfEditCommand,
+  PdfPageGraph,
+  PdfQuad8,
+  PdfRect,
+  PdfSavePlan,
+  PdfTextAppearance,
+  PdfTextIsland,
+} from "./pdfEditModel";
+// New PDF-edit backend commands (docs/PDF-EDITOR-NOW.md §5.2/§7.2/§9.4/§10.1/§10.3). These land in
+// tauriBridge.ts at Dispatch D2 — this lane imports them by name against the frozen type contract
+// in pdfEditModel.ts, per the dispatch brief ("D2 is responsible for making those exports real").
+import {
+  inspectPdfPage,
+  listPdfFonts,
+  composePdfPreview,
+  preparePdfSave,
+  commitPdfSave,
+} from "../../state/tauriBridge";
 // Worker-src setup lives in pdfPrinting.ts (module side effect), the one shared resolution point
 // for both the viewer and the print path — see its comment for why the worker URL must never be
 // resolved twice through different chunks.
 import "./pdfPrinting";
 import { printPdfDocument } from "./pdfPrinting";
 import { acquireResource } from "../../app/resourceCensus";
+import { logError } from "../../state/diagnostics";
+import { errorMessage } from "../../state/errors";
 import {
   isPdfBenchEnabled,
   markPdfBenchError,
@@ -39,6 +62,87 @@ const COSTLY_RENDER_MS = 250;
 // first). A kept page holds one display-resolution canvas (~15 MB at 150 dpi),
 // so the worst-case extra memory is bounded at ~4 canvases.
 const MAX_KEPT_COSTLY = 4;
+
+// ---------------------------------------------------------------------------------------------
+// §4/§5.3 source-graph <-> viewport correlation helpers
+// ---------------------------------------------------------------------------------------------
+//
+// The Rust inspector reports islands/quads in PDF user-space (pre-viewport-transform, per
+// pdfEditModel.ts's PdfRect doc comment). pdf.js's DOM never identifies persistent source content
+// (§4), so every hit-test and every on-screen placement goes through pdf.js's own PageViewport
+// transform, computed once per page in renderPage below and cached in viewportsRef.
+
+/** Point-in-polygon (ray casting) test against one glyph-run quad's 4 corner pairs. Quads may be
+ *  non-axis-aligned (rotated pages, skewed text matrices), so a plain bounding-box test would
+ *  over-select; this matches the exact painted quad instead. */
+function quadContainsPoint(quad: PdfQuad8, x: number, y: number): boolean {
+  const pts: Array<[number, number]> = [
+    [quad[0], quad[1]],
+    [quad[2], quad[3]],
+    [quad[4], quad[5]],
+    [quad[6], quad[7]],
+  ];
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i];
+    const [xj, yj] = pts[j];
+    const intersects = yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi;
+    if (intersects) inside = !inside;
+  }
+  return inside;
+}
+
+/** Axis-aligned PDF-space bounding box over every quad in an island — used both as the hit target's
+ *  selection rect and (conservatively, see judgment-call note on startSourceEditDraft below) as the
+ *  draft's available-bounds until the backend's own layout validation runs at Save time (§8). */
+function islandPdfBounds(island: PdfTextIsland): PdfRect {
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  for (const quad of island.quads) {
+    for (let i = 0; i < 8; i += 2) {
+      minX = Math.min(minX, quad[i]);
+      maxX = Math.max(maxX, quad[i]);
+      minY = Math.min(minY, quad[i + 1]);
+      maxY = Math.max(maxY, quad[i + 1]);
+    }
+  }
+  if (!Number.isFinite(minX)) return { x: 0, y: 0, width: 0, height: 0 };
+  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+}
+
+/** Converts a PDF-space rect to a screen-space (CSS px) rect via the page's current pdf.js
+ *  viewport, per §6.1's `pdfRectToViewport(session.draft.rect, viewport)`. Converts all four
+ *  corners (not just two) and takes the bounding box, so rotation is handled correctly. */
+function pdfRectToViewport(rect: PdfRect, viewport: PageViewport): PdfRect {
+  const corners: Array<[number, number]> = [
+    [rect.x, rect.y],
+    [rect.x + rect.width, rect.y],
+    [rect.x, rect.y + rect.height],
+    [rect.x + rect.width, rect.y + rect.height],
+  ];
+  const converted = corners.map(
+    ([x, y]) => viewport.convertToViewportPoint(x, y) as [number, number],
+  );
+  const xs = converted.map((c) => c[0]);
+  const ys = converted.map((c) => c[1]);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+}
+
+/** Default appearance for a fresh Add Text draft. The contract's font/size/color toolbar (§3.2) is
+ *  owned by the frozen PdfToolbar.tsx (Dispatch B), which does not yet expose those controls in
+ *  this dispatch — see the file-level judgment-call note near `handlePageClick` below. */
+const DEFAULT_TEXT_APPEARANCE: PdfTextAppearance = {
+  fontId: "source-serif-4",
+  family: "Source Serif 4",
+  sizePt: 12,
+  color: { r: 0, g: 0, b: 0, alpha: 1 },
+};
 
 export function nearestVisiblePdfPage(
   root: HTMLElement,
@@ -79,6 +183,7 @@ export function PdfViewer({
   onRequestFind,
   onRequestReplace,
   registerPdfSave,
+  registerPdfSavePlan,
   onDirtyChange,
 }: {
   documentPath: string;
@@ -95,13 +200,18 @@ export function PdfViewer({
   findMode?: "find" | "replace";
   onRequestFind?: () => void;
   onRequestReplace?: () => void;
-  /** Register this pane's editor-save function (pdf.js `saveDocument()` → PDF bytes) with the app,
-   *  mirroring `registerPrint`. Stage 1 stops here: PdfViewer has no file-write access of its own
-   *  (that lives in src/app/useDocumentSaver.ts + tauriBridge.ts, outside this format's lane) — the
-   *  app is expected to wire this the same way it wires `docxSaver` for DOCX (write the returned
-   *  bytes via `writeDocumentBytes`, mark dirty from `isPdfDirty`). See the Stage 1 report for the
-   *  exact seam. */
+  /** Register this pane's ANNOTATION-ONLY save function (pdf.js `saveDocument()` → PDF bytes),
+   *  unchanged from Stage 1. `src/app/useDocumentSaver.ts` (a sibling lane, Dispatch B8) still calls
+   *  this exact shape today, so it stays wired to `pdfEditor.saveBytes()` verbatim — changing its
+   *  contract here would silently break the current Save/Save As/Ctrl+S path for annotation edits. */
   registerPdfSave?: (fn: (() => Promise<Uint8Array | null>) | null) => void;
+  /** Register this pane's FULL two-phase source-edit save plan (§10.1-§10.3). Additive and optional:
+   *  no current caller passes it yet (`DocumentRouter.tsx`/`useDocumentSaver.ts`'s PdfSavePlan
+   *  support is Dispatch B8's job, landing separately), so wiring it here is forward-compatible
+   *  rather than a live save path today. Until B8 forwards this prop, source-text edits still
+   *  recompose an in-memory preview (§9.4, always active) and commit only once a caller invokes the
+   *  returned plan — see the header comment on `buildSavePlan` below for the full reasoning. */
+  registerPdfSavePlan?: (fn: (() => Promise<PdfSavePlan>) | null) => void;
   /** Reflects whether unsaved annotation-editor edits exist (pdf.js annotation storage is dirty).
    *  The app can use this the same way it uses `docxDirty` for the tab's dirty indicator. */
   onDirtyChange?: (dirty: boolean) => void;
@@ -119,9 +229,29 @@ export function PdfViewer({
   // timestamp. Used to exempt them from scroll-out unload (see the observer).
   const costlyRef = useRef<Map<number, number>>(new Map());
   const pdfRef = useRef<PDFDocumentProxy | null>(null);
+  // Tracks the loading task behind a post-commit reload's fresh `pdfRef.current` (§10.3) so the
+  // stale document can be disposed correctly: `PDFDocumentProxy` itself has no `destroy()` in this
+  // pdfjs-dist version — disposal goes through the `PDFDocumentLoadingTask` that produced it (same
+  // pattern as `pdfPrinting.ts`/`pdfBenchTransport.ts`). The document's original load (via
+  // `usePdfDocumentLoader`) owns and disposes its own task independently of this ref.
+  const pdfLoadingTaskRef = useRef<ReturnType<typeof pdfjs.getDocument> | null>(null);
   // Census attribution only; renderPage must not re-create itself when the URL changes.
   const documentPathRef = useRef(documentPath);
   documentPathRef.current = documentPath;
+
+  // §4/§9.4: per-page pdf.js viewport (for hit-testing + on-screen placement), the Rust source
+  // graph (cached per page so repeated clicks on an already-inspected page skip the round trip),
+  // and the in-memory candidate document/pages committed-but-unsaved edits render from.
+  const viewportsRef = useRef<Map<number, PageViewport>>(new Map());
+  const pageGraphsRef = useRef<Map<number, PdfPageGraph>>(new Map());
+  const previewDocRef = useRef<PDFDocumentProxy | null>(null);
+  // See `pdfLoadingTaskRef` above — the preview document is also created ad hoc via
+  // `pdfjs.getDocument()`, so its disposal likewise goes through the task, not the proxy.
+  const previewLoadingTaskRef = useRef<ReturnType<typeof pdfjs.getDocument> | null>(null);
+  const previewPagesRef = useRef<Set<number>>(new Set());
+  // Best-known document_sha256 (§5.1) — populated from any inspected island's locator, refreshed to
+  // the committed revision's sha after Save. compose_pdf_preview/prepare_pdf_save both key off this.
+  const sourceShaRef = useRef<string | null>(null);
 
   const [scale, setScale] = useState(1);
   const [rotation, setRotation] = useState(0); // 0 | 90 | 180 | 270, applied to every page
@@ -188,42 +318,341 @@ export function PdfViewer({
   // hook rather than a flag flip.
   const pdfEditor = usePdfEditor({ pdfDoc, containerRef: scrollRef });
 
-  // Existing-PDF-text editing: click a text-layer span in "Edit text" mode, edit its string
-  // inline, apply via the `edit_pdf_text` backend command. Independent of the annotation-editor
-  // stack above (it edits source text runs, not overlaid annotations) — see usePdfTextEdit.ts.
-  const pdfTextEdit = usePdfTextEdit({ documentPath });
+  // §5-§10: source-text edit session (mode/tool/selection/draft/history, checkpointing). Bridge
+  // functions are the §5.2/§7.2 backend commands, imported by name from tauriBridge.ts per the
+  // dispatch brief (D2 lands the real implementations there). The bridge object is memoized with an
+  // empty dep array — `inspectPdfPage`/`listPdfFonts` are stable module-level imports, and
+  // usePdfEditSession recreates its own callbacks whenever this reference changes.
+  const editBridgeRef = useRef<PdfEditSessionBridge>({ inspectPdfPage, listPdfFonts });
+  const editSession = usePdfEditSession({
+    bridge: editBridgeRef.current,
+    sourcePath: documentPath,
+  });
 
-  const setTextEditActive = useCallback(
-    (next: boolean) => {
-      pdfTextEdit.setActive(next);
-      // Mutually exclusive with the annotation-editor tools so a click unambiguously means
-      // "select text to edit" rather than also placing a FreeText/Ink/Highlight/Stamp editor.
-      if (next && pdfEditor.mode !== "none") pdfEditor.setMode("none");
+  // Reset every per-document cache when the document identity changes (new tab/path). Intentionally
+  // keyed on `documentPath` only — this must reset once per document switch, not whenever
+  // `editSession.resetForDocument`'s identity happens to change; `editSession`'s own identity is
+  // stable across renders (its setters are useCallback-memoized) so it is safely omitted.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see comment above.
+  useEffect(() => {
+    viewportsRef.current = new Map();
+    pageGraphsRef.current = new Map();
+    void previewLoadingTaskRef.current?.destroy();
+    previewLoadingTaskRef.current = null;
+    previewDocRef.current = null;
+    previewPagesRef.current = new Set();
+    sourceShaRef.current = null;
+    editSession.resetForDocument();
+  }, [documentPath]);
+
+  // ---------------------------------------------------------------------------------------------
+  // §6.2 unified pdf.js command history for source-text commits
+  // ---------------------------------------------------------------------------------------------
+  //
+  // `usePdfEditSession.commitDraft()` already applies the resulting command to `sourceCommands`
+  // and calls `publish()` itself (so §9.4's preview recompose and dirty-state tracking work with
+  // zero extra wiring here) — see its doc comment. That means the "commit" has already happened by
+  // the time we get the command back; `pushSourceCommand`'s helper (pdfEditor.ts) assumes the
+  // opposite order (apply happens lazily, driven by `addCommands({ mustExec: true })`), so using it
+  // verbatim here would double-apply. Instead we register a *retroactive* history entry directly:
+  // `mustExec: false` skips the immediate `cmd()` call (state is already correct), and only
+  // undo/redo from here on route through `editSession.revert`/`editSession.apply` so source edits
+  // and annotation edits undo/redo in one chronological pdf.js stack (§6.2).
+  const registerCommittedSourceCommand = useCallback(
+    (command: PdfEditCommand) => {
+      const uiManager = pdfEditor.uiManagerRef.current;
+      if (!uiManager) return; // degrade to sourceDigest-only undo if the UI manager never built
+      uiManager.addCommands({
+        cmd: () => editSession.apply(command),
+        undo: () => editSession.revert(command),
+        post: () => editSession.publish(),
+        mustExec: false,
+        type: SOURCE_TEXT_COMMAND,
+        overwriteIfSameType: false,
+        keepUndo: false,
+      });
     },
-    [pdfTextEdit.setActive, pdfEditor.mode, pdfEditor.setMode],
+    [pdfEditor.uiManagerRef, editSession],
   );
 
-  // Delegated click handler over the whole scroll container (capture phase, so it runs before
-  // pdf.js's own annotation/editor-layer handlers) — only active while in "Edit text" mode, so the
-  // pure viewer and Stage 1 annotation editing are completely unaffected by default.
+  // Every explicit "commit the active draft" call site (blur/Enter from the inline editor, click
+  // another target, Done) routes through this single function so the history registration above
+  // and the no-op-on-overflow/no-op-on-empty behavior stay in one place. Selecting a new island or
+  // exiting edit mode both call this FIRST (before usePdfEditSession's own selectIsland/
+  // exitEditMode, which also commit internally) so that by the time those run, the draft is already
+  // null and their internal commit is a no-op — avoiding a double-commit of the same draft id.
+  const handleCommitDraft = useCallback((): PdfEditCommand | null => {
+    const command = editSession.commitDraft();
+    if (command) registerCommittedSourceCommand(command);
+    return command;
+  }, [editSession, registerCommittedSourceCommand]);
+
+  // ---------------------------------------------------------------------------------------------
+  // §9.4 in-memory candidate preview: recompose + re-render affected pages on every source-history
+  // mutation (commit, undo, redo — anything that calls `editSession.publish()`).
+  // ---------------------------------------------------------------------------------------------
+
+  const renderPageRef = useRef<(n: number) => Promise<void>>(async () => {});
+  // Mirrors editSession.session.sourceCommands on every render. `publish()` (from commitDraft, or
+  // from the addCommands `post` above on undo/redo) fires SYNCHRONOUSLY inside the same call that
+  // just invoked `setSession`, i.e. before React has re-rendered — so a listener reading
+  // `editSession.session` directly would see the state from BEFORE this mutation. Deferring the
+  // read to a microtask (below) lets React's synchronous end-of-event-handler flush happen first,
+  // by which point this ref (updated every render, during the render itself) is current.
+  const sourceCommandsRef = useRef(editSession.session.sourceCommands);
+  sourceCommandsRef.current = editSession.session.sourceCommands;
+
+  const handleRecomposePreview = useCallback(async () => {
+    const sha = sourceShaRef.current;
+    if (!sha) return; // nothing inspected yet — no possible edits either
+    try {
+      const composed = await recomposePdfPreview(
+        { composePdfPreview },
+        documentPath,
+        sha,
+        sourceCommandsRef.current,
+      );
+      void previewLoadingTaskRef.current?.destroy();
+      const task = pdfjs.getDocument({ data: composed.candidateBytes.slice() });
+      const doc = await task.promise;
+      previewLoadingTaskRef.current = task;
+      previewDocRef.current = doc;
+      previewPagesRef.current = new Set(composed.affectedPages);
+      for (const n of composed.affectedPages) {
+        renderedRef.current.get(n)?.();
+        void renderPageRef.current(n);
+      }
+    } catch (e) {
+      logError("pdf-editor:preview", errorMessage(e));
+    }
+  }, [documentPath]);
+
+  useEffect(() => {
+    return editSession.onPublish(() => {
+      queueMicrotask(() => void handleRecomposePreview());
+    });
+  }, [editSession, handleRecomposePreview]);
+
+  // ---------------------------------------------------------------------------------------------
+  // §10 save orchestration — additive PdfSavePlan registration (see registerPdfSavePlan doc above)
+  // ---------------------------------------------------------------------------------------------
+
+  const buildSavePlan = useCallback(async (): Promise<PdfSavePlan> => {
+    handleCommitDraft(); // §10.1 step 1: commit any active valid draft first
+    const annotationPdfBytes = (await pdfEditor.saveBytes()) ?? new Uint8Array();
+    const plan = await prepareAndVerifyPdfSave(
+      { preparePdfSave, commitPdfSave },
+      {
+        sourcePath: documentPath,
+        expectedSourceSha256: sourceShaRef.current ?? "",
+        annotationPdfBytes,
+        sourceCommands: editSession.session.sourceCommands,
+      },
+    );
+    return {
+      commit: async (targetPath?: string): Promise<PdfCommitResult> => {
+        const result = await plan.commit(targetPath);
+        await plan.didCommit(result);
+        // §10.3: successful commit reloads the active pdf.js document from committed bytes,
+        // refreshes graph/revision, clears annotation dirty state, & checkpoints sourceDigest.
+        void previewLoadingTaskRef.current?.destroy();
+        previewLoadingTaskRef.current = null;
+        previewDocRef.current = null;
+        previewPagesRef.current = new Set();
+        pageGraphsRef.current = new Map();
+        sourceShaRef.current = result.revision.documentSha256;
+        editSession.resetForDocument();
+        editSession.checkpoint();
+        if (url) {
+          try {
+            // The backend stream `url` is a revocable token that re-resolves to the same
+            // (now-committed) file (see tauriBridge's stream-token comment) — re-fetching it gives
+            // a fresh PDFDocumentProxy reflecting disk truth without needing useDocumentSaver.ts
+            // (a sibling lane) to push bytes back into this component.
+            const freshTask = pdfjs.getDocument({ url });
+            const fresh = await freshTask.promise;
+            const staleTask = pdfLoadingTaskRef.current;
+            pdfRef.current = fresh;
+            pdfLoadingTaskRef.current = freshTask;
+            void staleTask?.destroy();
+          } catch (e) {
+            logError("pdf-editor:reload", errorMessage(e));
+          }
+        }
+        for (const n of result.affectedPages) {
+          renderedRef.current.get(n)?.();
+          void renderPageRef.current(n);
+        }
+        return result;
+      },
+      didCommit: async () => {
+        /* no-op seam — see pdfSave.ts doc comment; app-level bookkeeping owns this. */
+      },
+    };
+  }, [documentPath, editSession, handleCommitDraft, pdfEditor, url]);
+
+  useEffect(() => {
+    if (!registerPdfSavePlan) return;
+    registerPdfSavePlan(buildSavePlan);
+    return () => registerPdfSavePlan(null);
+  }, [registerPdfSavePlan, buildSavePlan]);
+
+  // ---------------------------------------------------------------------------------------------
+  // §3.2/§4 Edit-text mode: click-to-select-or-add over the whole scroll container. The frozen
+  // PdfToolbar.tsx (Dispatch B) exposes one "Edit existing PDF text" toggle (`textEditActive` /
+  // `onToggleTextEdit`) and no separate "Add text" tool button, so — judgment call — this single
+  // mode handles both: clicking an editable island opens a `sourceEdit` draft on it; clicking empty
+  // page space opens an `addText` draft anchored at the click (§1's "add text at a clicked page
+  // position"); clicking an uneditable island is a no-op (viewer stays usable, §15).
+  // ---------------------------------------------------------------------------------------------
+
+  const handlePageClick = useCallback(
+    async (page: number, pdfX: number, pdfY: number) => {
+      handleCommitDraft(); // §3.2 "Clicking another page target commits active valid draft"
+      let graph = pageGraphsRef.current.get(page);
+      if (!graph) {
+        try {
+          graph = await editSession.inspectPage(page);
+        } catch (e) {
+          logError("pdf-editor:inspect", errorMessage(e));
+          return;
+        }
+        pageGraphsRef.current.set(page, graph);
+        for (const island of graph.islands) {
+          if (island.locator?.documentSha256) sourceShaRef.current = island.locator.documentSha256;
+        }
+      }
+      const hitEditable = graph.islands.find(
+        (island) => island.editable && island.quads.some((q) => quadContainsPoint(q, pdfX, pdfY)),
+      );
+      if (hitEditable) {
+        const bounds = islandPdfBounds(hitEditable);
+        editSession.selectIsland({
+          page,
+          islandId: hitEditable.id,
+          locator: hitEditable.locator,
+          rect: bounds,
+        });
+        editSession.startSourceEditDraft({
+          id: crypto.randomUUID(),
+          rect: bounds,
+          text: hitEditable.text,
+          appearance: hitEditable.appearance,
+          // Conservative default: no expansion beyond the island's own painted box. True available
+          // space (including verified empty neighboring page area, §8) is backend-validated at
+          // Save time regardless — this only affects the live overflow hint, not correctness.
+          availableBounds: bounds,
+        });
+        return;
+      }
+      const hitUneditable = graph.islands.some(
+        (island) => !island.editable && island.quads.some((q) => quadContainsPoint(q, pdfX, pdfY)),
+      );
+      if (hitUneditable) return; // "Unsupported content remains viewable & unchanged" (§3.2)
+      editSession.startAddTextDraft({
+        id: crypto.randomUUID(),
+        page,
+        anchor: { x: pdfX, y: pdfY },
+        rect: {
+          x: pdfX,
+          y: pdfY,
+          width: 160,
+          height: DEFAULT_TEXT_APPEARANCE.sizePt * 1.4,
+        },
+        appearance: DEFAULT_TEXT_APPEARANCE,
+      });
+    },
+    [editSession, handleCommitDraft],
+  );
+
   useEffect(() => {
     const root = scrollRef.current;
-    if (!root || !pdfTextEdit.active) return;
+    if (!root || editSession.session.mode !== "edit" || editSession.session.tool !== "selectText") {
+      return;
+    }
     const onClick = (e: MouseEvent) => {
-      const span = (e.target as HTMLElement | null)?.closest?.(".textLayer span");
-      if (!span) return;
-      const text = span.textContent ?? "";
-      if (!isEditableSpanText(text)) return;
-      const slot = span.closest<HTMLElement>("[data-page]");
-      const page = slot ? Number(slot.dataset.page) : current;
-      const occurrenceIndex = slot ? computeOccurrenceIndex(slot, span, text) : undefined;
+      const slot = (e.target as HTMLElement | null)?.closest<HTMLElement>("[data-page]");
+      if (!slot) return;
+      // The inline editor and toolbar controls sit "inside edit interaction scope" (§3.2) — a click
+      // on the editor's own contenteditable must not be reinterpreted as a page hit-test.
+      if ((e.target as HTMLElement | null)?.closest("[data-pdf-inline-text-editor]")) return;
+      const page = Number(slot.dataset.page);
+      const viewport = viewportsRef.current.get(page);
+      if (!viewport) return;
+      const rect = slot.getBoundingClientRect();
+      const [pdfX, pdfY] = viewport.convertToPdfPoint(e.clientX - rect.left, e.clientY - rect.top);
       e.preventDefault();
       e.stopPropagation();
-      pdfTextEdit.selectSpan({ page, original: text, occurrenceIndex });
+      void handlePageClick(page, pdfX, pdfY);
     };
     root.addEventListener("click", onClick, true);
     return () => root.removeEventListener("click", onClick, true);
-  }, [pdfTextEdit.active, pdfTextEdit.selectSpan, current]);
+  }, [editSession.session.mode, editSession.session.tool, handlePageClick]);
+
+  const setTextEditActive = useCallback(
+    (next: boolean) => {
+      if (next) {
+        editSession.enterEditMode();
+        editSession.setTool("selectText");
+        // Mutually exclusive with the annotation-editor tools so a click unambiguously means
+        // "select/add text" rather than also placing a FreeText/Ink/Highlight/Stamp editor.
+        if (pdfEditor.mode !== "none") pdfEditor.setMode("none");
+      } else {
+        handleCommitDraft(); // §3.2 "Done": commit active valid draft, then return to view mode.
+        editSession.exitEditMode();
+      }
+    },
+    [editSession, handleCommitDraft, pdfEditor],
+  );
+
+  // Leaving edit-text mode is the reverse exclusion: picking an annotation tool while mid source
+  // edit commits & exits, matching the old pdfTextEdit <-> pdfEditor mutual-exclusion contract.
+  const handleSetAnnotationMode = useCallback(
+    (mode: Parameters<typeof pdfEditor.setMode>[0]) => {
+      if (mode !== "none" && editSession.session.mode === "edit") {
+        handleCommitDraft();
+        editSession.exitEditMode();
+      }
+      pdfEditor.setMode(mode);
+    },
+    [editSession, handleCommitDraft, pdfEditor],
+  );
+
+  // §6.2: Cmd/Ctrl+Z outside text composition drives pdf.js's unified command history (annotations
+  // + source edits together); Cmd/Ctrl+Z while a native text input/contenteditable is focused keeps
+  // that element's own native undo (we simply don't intercept the key in that case).
+  useEffect(() => {
+    if (!active) return;
+    const undo = () => pdfEditor.uiManagerRef.current?.undo();
+    const redo = () => pdfEditor.uiManagerRef.current?.redo();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, [contenteditable='true']")) return;
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "z") return;
+      event.preventDefault();
+      if (event.shiftKey) redo();
+      else undo();
+    };
+    window.addEventListener("viewright:undo", undo);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("viewright:undo", undo);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [active, pdfEditor.uiManagerRef]);
+
+  // A viewport transform rebuilds text-layer DOM & invalidates cached geometry. Discard (not
+  // commit — matches the prior pdfTextEdit behavior) any transient draft instead of leaving a
+  // detached inline editor over stale coordinates.
+  const textEditViewportRef = useRef({ scale, rotation });
+  useEffect(() => {
+    const previous = textEditViewportRef.current;
+    textEditViewportRef.current = { scale, rotation };
+    if (previous.scale !== scale || previous.rotation !== rotation) {
+      editSession.cancelDraft();
+    }
+  }, [scale, rotation, editSession]);
 
   useEffect(() => {
     onDirtyChange?.(pdfEditor.dirty);
@@ -333,7 +762,10 @@ export function PdfViewer({
   // --- Render a single page (canvas @ DPR + positioned text layer) ----------------
   const renderPage = useCallback(
     async (n: number) => {
-      const pdf = pdfRef.current;
+      // §9.4: pages in the committed-but-unsaved candidate set render from the in-memory preview
+      // document instead of the on-disk one, so unsaved source edits show as edited truth rather
+      // than a DOM overlay (§3.2's "Committed, unsaved source edits display as edited").
+      const pdf = (previewPagesRef.current.has(n) ? previewDocRef.current : null) ?? pdfRef.current;
       const slot = slotRefs.current.get(n);
       if (!pdf || !slot || renderedRef.current.has(n)) return;
 
@@ -345,8 +777,7 @@ export function PdfViewer({
       // Page rasters are the dominant PDF allocation, so the census tracks each live canvas
       // and its estimated bytes rather than only counting rendered slots.
       let releaseCanvasCensus: (() => void) | null = null;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      let editorLayer: any = null;
+      let editorLayer: pdfjs.AnnotationEditorLayer | null = null;
       const cleanup = () => {
         disposed = true;
         renderTask?.cancel();
@@ -365,6 +796,7 @@ export function PdfViewer({
         if (disposed) return;
         const pageRotation = viewportRotation(page.rotate, rotation);
         const viewport = page.getViewport({ scale, rotation: pageRotation });
+        viewportsRef.current.set(n, viewport);
         slot.style.width = `${viewport.width}px`;
         slot.style.height = `${viewport.height}px`;
         slot.style.setProperty("--scale-factor", String(scale));
@@ -549,11 +981,13 @@ export function PdfViewer({
       pdfEditor.uiManagerRef,
     ],
   );
+  renderPageRef.current = renderPage;
 
   // The UIManager finishes constructing one tick after pdfDoc loads (see usePdfEditor.ts), which
   // can land after the first visible pages already rendered without an editor layer. Re-render
   // whatever is currently on-screen once it's ready so those pages pick one up — pure pages
   // (already covered) are unaffected; this is a one-time catch-up per document load.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: catch-up runs only when manager becomes ready; renderPage changes with ordinary view state.
   useEffect(() => {
     if (!pdfEditor.ready) return;
     for (const n of visibleRef.current) {
@@ -732,8 +1166,14 @@ export function PdfViewer({
   }
   if (error) return <div className="m-4 text-sm text-copper-hi">PDF error: {error}</div>;
 
+  const draft = editSession.session.draft;
+  const draftSlot = draft ? slotRefs.current.get(draft.page) : null;
+  const draftViewport = draft ? viewportsRef.current.get(draft.page) : null;
+  const draftScreenRect =
+    draft && draftViewport ? pdfRectToViewport(draft.rect, draftViewport) : null;
+
   return (
-    <div className="flex h-full flex-col">
+    <div className="relative flex h-full flex-col">
       <PdfToolbar
         panel={panel}
         hasOutline={!!outline && outline.length > 0}
@@ -758,53 +1198,13 @@ export function PdfViewer({
         editorMode={pdfEditor.mode}
         editorReady={pdfEditor.ready}
         editorDirty={pdfEditor.dirty}
-        onSetEditorMode={pdfEditor.setMode}
+        onSetEditorMode={handleSetAnnotationMode}
+        freeTextSize={pdfEditor.freeTextSize}
+        onFreeTextSizeChange={pdfEditor.setFreeTextSize}
         onAddImageStamp={pdfEditor.addImageStamp}
-        textEditActive={pdfTextEdit.active}
-        onToggleTextEdit={() => setTextEditActive(!pdfTextEdit.active)}
+        textEditActive={editSession.session.mode === "edit"}
+        onToggleTextEdit={() => setTextEditActive(editSession.session.mode !== "edit")}
       />
-
-      {pdfTextEdit.active && (
-        <div className="no-print flex shrink-0 items-center gap-2 border-b border-line bg-panel-2 px-4 py-1.5 text-xs text-muted">
-          {pdfTextEdit.selection ? (
-            <>
-              <PdfTextEditBar
-                key={`${pdfTextEdit.selection.page}:${pdfTextEdit.selection.original}`}
-                original={pdfTextEdit.selection.original}
-                submitting={pdfTextEdit.submitting}
-                onCancel={pdfTextEdit.clearSelection}
-                onSubmit={pdfTextEdit.applyEdit}
-              />
-              {/* Occurrence targeting normally removes the duplicate-string ambiguity entirely —
-                  this note only surfaces on the rare click that couldn't resolve an occurrence
-                  index (e.g. no [data-page] text layer found), where the edit falls back to
-                  first-match-anywhere and the user should know that up front. */}
-              {pdfTextEdit.selection.occurrenceIndex === undefined && (
-                <span className="text-muted-2">{AMBIGUOUS_MATCH_NOTE}</span>
-              )}
-            </>
-          ) : (
-            <span>Click text in the page to edit it.</span>
-          )}
-          {pdfTextEdit.status && (
-            <span
-              className={
-                pdfTextEdit.status.kind === "applied" ? "text-copper-hi" : "text-danger"
-              }
-              role="status"
-            >
-              {pdfTextEdit.status.message}
-              <button
-                type="button"
-                className="vr-press vr-focus ml-2 underline"
-                onClick={pdfTextEdit.clearStatus}
-              >
-                dismiss
-              </button>
-            </span>
-          )}
-        </div>
-      )}
 
       <PdfViewerBody
         panel={panel}
@@ -823,6 +1223,45 @@ export function PdfViewer({
         onSelectPage={goToPage}
         onWheel={onWheelZoom}
       />
+
+      {editSession.session.mode === "edit" && !draft && (
+        <div className="no-print pointer-events-none absolute bottom-4 left-1/2 z-30 -translate-x-1/2 rounded-full border border-line bg-panel/95 px-3 py-1.5 text-xs text-paper shadow-lg">
+          Click text to edit it, or click empty space to add text.
+        </div>
+      )}
+
+      {/* §6.1: the inline editor is portaled into the same page slot pdf.js's own canvas/text/
+          annotation layers live in, so it follows zoom/rotation/scroll (PDF coordinates stay
+          authoritative — see pdfRectToViewport above) exactly like the contract's PdfPageSlot
+          sketch, without restructuring PdfViewerBody's imperative slot-management model. */}
+      {draft &&
+        draftSlot &&
+        draftScreenRect &&
+        createPortal(
+          <>
+            <PdfInlineTextEditor
+              key={draft.id}
+              draft={draft}
+              rect={draftScreenRect}
+              onTextChange={editSession.updateDraftText}
+              onCommit={handleCommitDraft}
+              onCancel={editSession.cancelDraft}
+              onOverflowChange={editSession.setDraftOverflow}
+            />
+            {draft.overflow && (
+              <div
+                className="no-print pointer-events-none absolute rounded bg-panel/95 px-1.5 py-0.5 text-[10px] text-danger shadow"
+                style={{
+                  left: draftScreenRect.x,
+                  top: draftScreenRect.y + draftScreenRect.height + 2,
+                }}
+              >
+                Text exceeds available space — Save is disabled for this edit
+              </div>
+            )}
+          </>,
+          draftSlot,
+        )}
 
       {pwPrompt && (
         <PdfPasswordPrompt

@@ -129,7 +129,11 @@ impl FontCatalog {
             };
             let style = format_style(face.style, face.weight, face.stretch);
             let entry = by_family.entry(family.clone()).or_insert_with(|| {
-                (family.clone(), Some(face.post_script_name.clone()), Vec::new())
+                (
+                    family.clone(),
+                    Some(face.post_script_name.clone()),
+                    Vec::new(),
+                )
             });
             if !entry.2.contains(&style) {
                 entry.2.push(style);
@@ -242,7 +246,10 @@ impl PdfFontResolver for FontCatalog {
 /// out so both catalog listing (§7.2's `embeddable`/`subsettable` columns) and [`subset_for_pdf`]
 /// (§7.4's hard reject) agree on exactly one definition. Returns `(embeddable, subsettable)`.
 fn face_embedding_permissions(face: &ttf_parser::Face) -> (bool, bool) {
-    let restricted = matches!(face.permissions(), Some(ttf_parser::Permissions::Restricted));
+    let restricted = matches!(
+        face.permissions(),
+        Some(ttf_parser::Permissions::Restricted)
+    );
     let embeddable = !restricted && face.is_outline_embedding_allowed();
     let subsettable = !restricted && face.is_subsetting_allowed();
     (embeddable, subsettable)
@@ -393,7 +400,9 @@ pub struct EmbeddedPdfFontSubset {
     /// `(cid, unicode)` pairs for the generated `ToUnicode` CMap — see [`build_to_unicode_cmap`].
     pub to_unicode: Vec<(u32, String)>,
     /// Number of glyphs in `font_program` (subset `maxp.numGlyphs`), for callers that want to
-    /// sanity-check `/CIDToGIDMap /Identity` bounds before composing.
+    /// sanity-check `/CIDToGIDMap /Identity` bounds before composing. Not yet read by any caller
+    /// in this crate — part of the struct's documented API surface for a future consumer.
+    #[allow(dead_code)]
     pub glyph_count: u16,
 }
 
@@ -406,8 +415,8 @@ pub fn subset_for_pdf(
     face_index: u32,
     text: &str,
 ) -> Result<EmbeddedPdfFontSubset, PdfEditError> {
-    let face =
-        ttf_parser::Face::parse(bytes, face_index).map_err(|_| PdfEditError::UnsupportedEncoding)?;
+    let face = ttf_parser::Face::parse(bytes, face_index)
+        .map_err(|_| PdfEditError::UnsupportedEncoding)?;
 
     let (embeddable, subsettable) = face_embedding_permissions(&face);
     if !embeddable || !subsettable {
@@ -426,10 +435,7 @@ pub fn subset_for_pdf(
     let mut seen_glyphs: Vec<u16> = Vec::new();
     let mut char_glyphs: Vec<(char, u16)> = Vec::new();
     for c in text.chars() {
-        let gid = face
-            .glyph_index(c)
-            .ok_or(PdfEditError::MissingGlyph)?
-            .0;
+        let gid = face.glyph_index(c).ok_or(PdfEditError::MissingGlyph)?.0;
         if !seen_glyphs.contains(&gid) {
             seen_glyphs.push(gid);
         }
@@ -643,8 +649,7 @@ mod tests {
         let glyf: Vec<u8> = Vec::new();
 
         // --- cmap: one format-4 subtable, Windows/Unicode BMP, mapping `chars` ---
-        let mut mappings: Vec<(u16, u16)> =
-            chars.iter().map(|(c, g)| (*c as u16, *g)).collect();
+        let mut mappings: Vec<(u16, u16)> = chars.iter().map(|(c, g)| (*c as u16, *g)).collect();
         mappings.sort_by_key(|(code, _)| *code);
         let seg_count = mappings.len() + 1; // +1 terminator segment
         let seg_count_x2 = (seg_count * 2) as u16;
@@ -819,11 +824,7 @@ mod tests {
     const FS_TYPE_NO_SUBSETTING: u16 = 0x0100; // bit8: No subsetting
 
     fn installable_font() -> Vec<u8> {
-        build_test_ttf(
-            FS_TYPE_INSTALLABLE,
-            &[('A', 1), ('B', 2), ('C', 3)],
-            600,
-        )
+        build_test_ttf(FS_TYPE_INSTALLABLE, &[('A', 1), ('B', 2), ('C', 3)], 600)
     }
 
     #[test]
@@ -984,7 +985,9 @@ mod tests {
             face_index: 0,
         };
         let catalog = FontCatalog::from_parts(fontdb::Database::new(), vec![bundled]);
-        let resolved = catalog.resolve("test-serif").expect("bundled font resolves");
+        let resolved = catalog
+            .resolve("test-serif")
+            .expect("bundled font resolves");
         assert_eq!(resolved.bytes, bytes);
         assert!(resolved.embeddable);
     }

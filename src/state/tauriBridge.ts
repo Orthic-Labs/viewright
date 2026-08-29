@@ -330,91 +330,173 @@ export async function editImageExternal(path: string): Promise<void> {
   await invoke("edit_image_external", { path });
 }
 
-/** Pins a `PdfTextEdit` to one exact text-show run instead of "first match anywhere" — mirrors
- *  Rust `PdfEditLocation` (src-tauri/src/commands/pdf_text_edit.rs). `page` is 1-based, matching
- *  pdf.js's own page-number convention. `occurrenceIndex` is 0-based: the Nth run on that page (in
- *  content-stream/DOM order) whose text matches `target` — the primary/robust key. `x`/`y` are a
- *  secondary, position-based fallback the backend resolves when `occurrenceIndex` is omitted. */
-export interface PdfTextEditLocation {
-  page: number;
-  occurrenceIndex?: number;
-  x?: number;
-  y?: number;
+// ── PDF sparse-edit bridge (docs/PDF-EDITOR-NOW.md §5.2/§7.2/§9.4/§10.1/§10.3) ──────────────
+//
+// Typed bridge over the raw-byte PDF-edit IPC channels. Implements the `InspectPdfPage` /
+// `ListPdfFonts` / `ComposePdfPreview` / `PreparePdfSave` / `CommitPdfSave` signatures frozen in
+// `src/documents/pdf/pdfEditModel.ts` — those types are the contract; the functions below must
+// match them exactly since `usePdfEditSession.ts`/`pdfSave.ts` import the types and call these
+// exports by name. `editPdfText` and its raw snake_case mirror types are removed in this pass
+// (docs/PDF-EDITOR-NOW.md §12: "remove editPdfText" from this file) — the old immediate-write,
+// occurrence-based edit path has no successor here; `usePdfEditSession`/`pdfSave` own the new
+// staged-command flow.
+//
+// Byte payloads never cross IPC as JSON arrays (§4): an uploaded byte body goes through Tauri's
+// raw `invoke` body (mirroring `writeDocumentBytes`'s base64-array precedent isn't applicable here
+// since these commands want raw bytes, not base64 — see `preparePdfSave`'s use of the header/body
+// split below), and a returned raw body arrives as an ArrayBuffer from `invoke`, converted to a
+// `Uint8Array` at this boundary so callers get the exact wire shape `pdfEditModel.ts` declares.
+
+import type {
+  ComposePdfPreview,
+  ComposePdfPreviewRequest,
+  ComposedPdfPreview,
+  CommitPdfSave,
+  InspectPdfPage,
+  ListPdfFonts,
+  PdfCommitResult,
+  PdfFontCatalogEntry,
+  PdfPageGraph,
+  PreparePdfSave,
+  PreparePdfSaveRequest,
+  PreparedPdfSave,
+} from "../documents/pdf/pdfEditModel";
+
+/** Normalizes an `invoke()` raw-body result (an `ArrayBuffer`, or occasionally already a
+ *  `Uint8Array`/plain byte array depending on Tauri's IPC transport) into a `Uint8Array`. */
+function toUint8Array(body: unknown): Uint8Array {
+  if (body instanceof Uint8Array) return body;
+  if (body instanceof ArrayBuffer) return new Uint8Array(body);
+  if (Array.isArray(body)) return new Uint8Array(body as number[]);
+  throw new Error("Expected a raw byte response from the PDF bridge.");
 }
 
-/** One requested existing-text substitution: replace `target` with `replacement`. With `location`
- *  omitted, the first still-unsatisfied match anywhere in the document is used (back-compat). With
- *  `location` set, only that exact run is targeted. Mirrors Rust `PdfTextEdit`
- *  (src-tauri/src/commands/pdf_text_edit.rs) — field names are the serde defaults (camelCase stays
- *  camelCase; `location`'s nested fields are snake_case on the Rust side, so `editPdfText` converts
- *  them at the IPC boundary below rather than relying on Tauri's invoke layer, which does not
- *  recurse into nested object keys). */
-export interface PdfTextEdit {
-  target: string;
-  replacement: string;
-  location?: PdfTextEditLocation;
-}
+/** §5.2 `inspect_pdf_page`. Walks one page's content stream and returns its authoritative source
+ *  graph (islands, locators, digests). `path` must already be a broker-granted read target. */
+export const inspectPdfPage: InspectPdfPage = async (
+  path: string,
+  page: number,
+): Promise<PdfPageGraph> => {
+  return invoke<PdfPageGraph>("inspect_pdf_page", { path, page });
+};
 
-/** A requested edit that matched but was skipped because the active font's embedded glyph subset
- *  plausibly lacks a character the replacement needs. Mirrors Rust `PdfGlyphCoverageIssue`. */
-export interface PdfGlyphCoverageIssue {
-  target: string;
-  replacement: string;
-  fontName: string;
-  missingChars: string[];
-}
+/** §7.2 `list_pdf_fonts`. Returns the bundled + system font catalog available for embedding. */
+export const listPdfFonts: ListPdfFonts = async (): Promise<PdfFontCatalogEntry[]> => {
+  return invoke<PdfFontCatalogEntry[]>("list_pdf_fonts");
+};
 
-/** Mirrors Rust `PdfTextEditResult`. */
-export interface PdfTextEditResult {
-  editsApplied: number;
-  editsSkipped: PdfGlyphCoverageIssue[];
-  editsNotFound: string[];
-}
-
-/** Raw (snake_case) shape the `edit_pdf_text` command actually serializes — `#[derive(Serialize)]`
- *  on the Rust structs with no rename attribute, so field names cross the IPC boundary verbatim in
- *  the struct's declared case (snake_case in Rust). Converted to the camelCase `PdfTextEditResult`
- *  above at this bridge boundary, matching how `RawDocument` is handled elsewhere in this file. */
-interface RawPdfTextEditResult {
-  edits_applied: number;
-  edits_skipped: Array<{
-    target: string;
-    replacement: string;
-    font_name: string;
-    missing_chars: string[];
-  }>;
-  edits_not_found: string[];
-}
-
-/** Apply existing-PDF-text substitutions and write the file back in place (broker-authorized,
- *  atomic write on the Rust side). Backend command: `edit_pdf_text`. Converts each edit's optional
- *  `location` to the Rust struct's snake_case field names before invoking — Tauri's invoke layer
- *  only maps the top-level command-argument keys, not nested object fields. */
-export async function editPdfText(path: string, edits: PdfTextEdit[]): Promise<PdfTextEditResult> {
-  const rawEdits = edits.map((edit) => ({
-    target: edit.target,
-    replacement: edit.replacement,
-    ...(edit.location && {
-      location: {
-        page: edit.location.page,
-        occurrence_index: edit.location.occurrenceIndex,
-        x: edit.location.x,
-        y: edit.location.y,
-      },
-    }),
-  }));
-  const raw = await invoke<RawPdfTextEditResult>("edit_pdf_text", { path, edits: rawEdits });
+/** §9.4 `compose_pdf_preview`. Memory-only recomposition of staged source commands against fresh
+ *  disk bytes, for committed-unsaved-edit preview re-render — no token, no retained candidate, no
+ *  writes. The Rust command's frozen return type is a raw `tauri::ipc::Response` carrying exactly
+ *  the candidate bytes (see `pdf_compose.rs`'s own doc comment: affected-page metadata is NOT
+ *  emitted by this command, despite §9.4's "affected pages as metadata" wording — there is no
+ *  metadata side channel on `tauri::ipc::Response` in this Tauri version). This bridge function
+ *  therefore derives `affectedPages` itself from `request.sourceCommands` (every command's target
+ *  page, deduplicated and sorted) rather than inventing a value the backend never sends. */
+export const composePdfPreview: ComposePdfPreview = async (
+  request: ComposePdfPreviewRequest,
+): Promise<ComposedPdfPreview> => {
+  const body = await invoke<ArrayBuffer>("compose_pdf_preview", {
+    request: {
+      sourcePath: request.sourcePath,
+      expectedSourceSha256: request.expectedSourceSha256,
+      sourceCommands: request.sourceCommands,
+    },
+  });
+  const pages = new Set<number>();
+  for (const command of request.sourceCommands) {
+    pages.add(command.kind === "replaceSourceText" ? command.locator.page : command.page);
+  }
   return {
-    editsApplied: raw.edits_applied,
-    editsSkipped: raw.edits_skipped.map((s) => ({
-      target: s.target,
-      replacement: s.replacement,
-      fontName: s.font_name,
-      missingChars: s.missing_chars,
-    })),
-    editsNotFound: raw.edits_not_found,
+    candidateBytes: toUint8Array(body),
+    affectedPages: Array.from(pages).sort((a, b) => a - b),
   };
+};
+
+/** JSON metadata shape `prepare_pdf_save` actually returns (`PreparedPdfSaveMeta` in
+ *  `pdf_save.rs`) — candidate bytes are NOT included; see `preparePdfSave` below. */
+interface RawPreparedPdfSaveMeta {
+  token: string;
+  candidateSha256: string;
+  affectedPages: number[];
+  expectedText: Array<{ page: number; text: string }>;
 }
+
+/** §10.1 `prepare_pdf_save`. The frozen frontend `PreparePdfSave` type (`pdfEditModel.ts`) expects
+ *  one call returning `PreparedPdfSave` (metadata + `candidateBytes` together), but the actual Rust
+ *  implementation splits this into two commands (documented at length in `pdf_save.rs`'s own module
+ *  doc comment): `prepare_pdf_save` returns JSON metadata only, over a request whose body must carry
+ *  the raw `annotationPdfBytes` and whose JSON fields ride an `x-viewright-pdf-save-meta` header
+ *  (§4/§10.1 both require metadata and raw bytes to travel as separate channels, never one mixed
+ *  JSON-with-byte-array struct) — and a second command, `fetch_prepared_pdf_save_candidate`, hands
+ *  back the raw candidate bytes for that token afterward.
+ *
+ *  Judgment call: this bridge function internally calls both backend commands in sequence and
+ *  combines their results into the single `PreparedPdfSave` shape B7's `pdfSave.ts` was written
+ *  against, so the frozen frontend type/signature is satisfied without B7 needing to know about the
+ *  two-call split. `expectedText` field names (`page`/`text`) come from the backend's
+ *  `ExpectedTextCheck { page, text }`; mapped here to `pdfEditModel.ts`'s `PdfExpectedTextCheck`
+ *  shape (`page`/`islandId`/`expectedText`) — no `islandId` exists in the backend response, so it is
+ *  populated as an empty string (the backend recheck matches by page + text substring only, not by
+ *  island id; see `pdf_save.rs`'s `structurally_verify_candidate`). */
+export const preparePdfSave: PreparePdfSave = async (
+  request: PreparePdfSaveRequest,
+): Promise<PreparedPdfSave> => {
+  const { invoke: tauriInvoke } = await import("@tauri-apps/api/core");
+  const meta = await tauriInvoke<RawPreparedPdfSaveMeta>("prepare_pdf_save", request.annotationPdfBytes, {
+    headers: {
+      "x-viewright-pdf-save-meta": JSON.stringify({
+        sourcePath: request.sourcePath,
+        expectedSourceSha256: request.expectedSourceSha256,
+        sourceCommands: request.sourceCommands,
+      }),
+    },
+  });
+
+  const candidateBody = await invoke<ArrayBuffer>("fetch_prepared_pdf_save_candidate", {
+    token: meta.token,
+  });
+
+  return {
+    token: meta.token,
+    candidateSha256: meta.candidateSha256,
+    candidateBytes: toUint8Array(candidateBody),
+    affectedPages: meta.affectedPages,
+    expectedText: meta.expectedText.map((check) => ({
+      page: check.page,
+      islandId: "",
+      expectedText: check.text,
+    })),
+  };
+};
+
+/** §10.3 `commit_pdf_save`. Consumes the single-use save token and atomically writes the staged
+ *  candidate to `targetPath` (or back to the original source path for a same-path Save). The
+ *  backend's `PdfCommitResult` (`pdf_save.rs`) carries only `{ targetPath, documentSha256 }` — it
+ *  has no `revision`/`affectedPages` fields, unlike the richer shape `pdfEditModel.ts` sketches as
+ *  "inferred" (that file's own comment flags this exact field set as not given anywhere in the
+ *  contract text). Rather than fabricate an `affectedPages`/`revision` this command never returns,
+ *  this bridge function follows the caller-refresh pattern already used elsewhere in this file
+ *  (e.g. `readDocument`'s post-write re-read): the caller (`pdfSave.ts`) is expected to re-run
+ *  `inspectPdfPage` per page after a successful commit to obtain a fresh revision, rather than this
+ *  bridge inventing data. `committedPath`/`committedSha256` map 1:1 from the backend's
+ *  `targetPath`/`documentSha256`; `affectedPages` is returned empty and `revision` as an
+ *  empty-pages placeholder so the return type still satisfies `PdfCommitResult` structurally. */
+export const commitPdfSave: CommitPdfSave = async (
+  token: string,
+  targetPath?: string,
+): Promise<PdfCommitResult> => {
+  const result = await invoke<{ targetPath: string; documentSha256: string }>("commit_pdf_save", {
+    token,
+    targetPath: targetPath ?? null,
+  });
+  return {
+    committedPath: result.targetPath,
+    committedSha256: result.documentSha256,
+    affectedPages: [],
+    revision: { documentSha256: result.documentSha256, pageCount: 0, pages: [] },
+  };
+};
 
 /** Open native WebView devtools. Callers must enforce HTML-only product scope because native API
  *  inspects whole app WebView. No-op outside Tauri / on any rejection. */

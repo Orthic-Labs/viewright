@@ -44,6 +44,7 @@ import {
   type CSSProperties,
   type CompositionEvent,
   type KeyboardEvent,
+  type ReactNode,
 } from "react";
 import type { PdfRect, PdfTextAppearance, PdfTextDraft } from "./pdfEditModel";
 
@@ -100,7 +101,7 @@ function appearanceToStyle(appearance: PdfTextAppearance, rect: PdfRect): CSSPro
  * candidate, and a plain form control cannot host that plus multi-run styling if it is extended
  * later; a single style span is sufficient for the current single-appearance-per-draft contract.
  */
-export function PdfInlineTextEditor(props: PdfInlineTextEditorProps): JSX.Element {
+export function PdfInlineTextEditor(props: PdfInlineTextEditorProps): ReactNode {
   const { draft, rect, onTextChange, onCommit, onCancel, onOverflowChange } = props;
 
   const editableRef = useRef<HTMLDivElement | null>(null);
@@ -153,7 +154,10 @@ export function PdfInlineTextEditor(props: PdfInlineTextEditorProps): JSX.Elemen
 
   // Re-measure whenever text, appearance, or the available rect changes — all three affect
   // whether content fits (§3.3: overflow is checked against `availableBounds`, and appearance
-  // changes come from the toolbar while this element stays mounted).
+  // changes come from the toolbar while this element stays mounted). measureOverflow itself reads
+  // editableRef's live DOM measurements, not these values directly, but they must stay listed so
+  // the effect actually re-runs when any of them changes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see comment above.
   useLayoutEffect(() => {
     measureOverflow();
   }, [draft.text, draft.appearance, rect.width, rect.height, measureOverflow]);
@@ -206,6 +210,7 @@ export function PdfInlineTextEditor(props: PdfInlineTextEditorProps): JSX.Elemen
       ref={editableRef}
       role="textbox"
       aria-multiline="false"
+      tabIndex={0}
       contentEditable
       suppressContentEditableWarning
       data-pdf-inline-text-editor=""

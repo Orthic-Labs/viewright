@@ -22,9 +22,16 @@ const { mockPage, mockDoc, getDocument } = vi.hoisted(() => {
   };
   const mockDoc = {
     getPage: vi.fn(async () => mockPage),
+    // Kept on the doc too (rather than only on the loading task) so every existing
+    // `mockDoc.destroy` assertion keeps working — production code disposes via the loading
+    // task's own `destroy()` (`PDFDocumentProxy` has none in this pdfjs-dist version), and this
+    // mock's task-level `destroy` below delegates to this same spy.
     destroy: vi.fn(async () => undefined),
   };
-  const getDocument = vi.fn(() => ({ promise: Promise.resolve(mockDoc) }));
+  const getDocument = vi.fn(() => ({
+    promise: Promise.resolve(mockDoc),
+    destroy: mockDoc.destroy,
+  }));
   return { mockPage, mockDoc, getDocument };
 });
 vi.mock("pdfjs-dist", () => ({ getDocument, GlobalWorkerOptions: {} }));

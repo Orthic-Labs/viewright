@@ -57,6 +57,7 @@ pub enum PdfEditError {
     #[error("source operand changed")]
     SourceDigestMismatch,
     #[error("visible text has no unique editable source")]
+    #[allow(dead_code)] // part of §11's complete error taxonomy; not yet raised by any lane.
     NoUniqueMatch,
     #[error("text transform is unsupported")]
     UnsupportedTransform,
@@ -181,6 +182,7 @@ pub struct PdfTextAppearance {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+#[allow(dead_code)] // §6 wire shape; not yet constructed by any lane in this crate.
 pub struct PdfDocumentRevision {
     pub document_sha256: String,
     pub page_count: u32,
@@ -386,7 +388,10 @@ pub struct PaintState {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WritingDirection {
     LeftToRight,
+    #[allow(dead_code)]
+    // classification-only per the doc comment above; §7.3 rejects, never builds, one.
     RightToLeft,
+    #[allow(dead_code)]
     Vertical,
 }
 
@@ -437,6 +442,7 @@ pub struct GlyphSourceAddress {
 pub struct PositionedGlyph {
     pub page: u32,
     pub unicode: String,
+    #[allow(dead_code)] // populated by the walker for a future CID-aware consumer; not yet read.
     pub cid: u32,
     /// Device-space origin: `ctm.transform(text_matrix.origin())`.
     pub origin: (f64, f64),
@@ -516,6 +522,7 @@ impl TextState {
     }
 
     /// Device-space origin a `Tj`/`TJ` at the current text matrix would render at.
+    #[allow(dead_code)] // API surface for callers computing glyph placement; not yet called.
     pub fn origin(&self) -> (f64, f64) {
         self.ctm.transform(self.text_matrix.origin())
     }
@@ -574,6 +581,11 @@ impl Default for TextState {
 /// island/run currently being evaluated, matching §8's `validate_layout` collision check
 /// (`item.unrelated && item.bounds.intersects(run.bounds)`).
 #[derive(Clone, Debug)]
+// pdf_inspect.rs (B1) ended up defining its own equivalent local `PaintedBoundsEntry` for its
+// walker's internal §8 collision bookkeeping rather than this frozen type — a lane deviation noted
+// for follow-up, not corrected here to avoid a late cross-module rework. Kept for its documented
+// §5.3/§8 role.
+#[allow(dead_code)]
 pub struct PaintedBounds {
     pub page: u32,
     pub bounds: PdfRect,
@@ -600,7 +612,15 @@ pub struct PdfTextEditState {
 /// parameter of the frozen `compose_candidate` signature (`PDF-EDITOR-DISPATCH.md`) and the
 /// `source_commands` field of `prepare_pdf_save`/`compose_pdf_preview` requests (§9.4/§10.1).
 #[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+// Boxing the larger variant's fields would change this frozen wire type's construction/matching
+// ergonomics for every consumer across dispatches — not worth it for a lint on a command list
+// that is never long-lived or copied in bulk.
+#[allow(clippy::large_enum_variant)]
 pub enum PdfEditCommand {
     ReplaceSourceText {
         id: String,
@@ -659,13 +679,16 @@ pub struct PdfFontCatalogEntry {
 /// family label, is what crosses the Save boundary (§7.2).
 #[derive(Clone, Debug)]
 pub struct ResolvedPdfFont {
+    #[allow(dead_code)] // documented identity per §7.2; current callers key off `family` instead.
     pub id: String,
     pub family: String,
     /// Raw font-program bytes (TrueType/OpenType), suitable for `ttf_parser::Face::parse`.
     pub bytes: Vec<u8>,
     /// Face index within `bytes`, for font collections (`.ttc`); `0` for a single-face file.
     pub face_index: u32,
+    #[allow(dead_code)] // callers re-derive this via `face_embedding_permissions` before use.
     pub embeddable: bool,
+    #[allow(dead_code)]
     pub subsettable: bool,
 }
 
@@ -802,7 +825,10 @@ mod tests {
 
     #[test]
     fn sha256_hex_differs_for_different_input() {
-        assert_ne!(sha256_hex(b"CAR YOU LIST."), sha256_hex(b"CAR YOU LIST, YOU WIN."));
+        assert_ne!(
+            sha256_hex(b"CAR YOU LIST."),
+            sha256_hex(b"CAR YOU LIST, YOU WIN.")
+        );
     }
 
     #[test]
@@ -896,15 +922,7 @@ mod tests {
         let ctm = Matrix::IDENTITY;
         let quads = vec![[0.0; 8]];
 
-        let a = compute_island_digest(
-            &spans,
-            "CAR",
-            "F1",
-            &Matrix::IDENTITY,
-            &ctm,
-            &paint,
-            &quads,
-        );
+        let a = compute_island_digest(&spans, "CAR", "F1", &Matrix::IDENTITY, &ctm, &paint, &quads);
         let b = compute_island_digest(
             &spans,
             "CAR",
@@ -948,9 +966,24 @@ mod tests {
 
     #[test]
     fn pdf_rect_contains_and_intersects() {
-        let outer = PdfRect { x: 0.0, y: 0.0, width: 100.0, height: 50.0 };
-        let inner = PdfRect { x: 10.0, y: 10.0, width: 20.0, height: 10.0 };
-        let outside = PdfRect { x: 200.0, y: 200.0, width: 10.0, height: 10.0 };
+        let outer = PdfRect {
+            x: 0.0,
+            y: 0.0,
+            width: 100.0,
+            height: 50.0,
+        };
+        let inner = PdfRect {
+            x: 10.0,
+            y: 10.0,
+            width: 20.0,
+            height: 10.0,
+        };
+        let outside = PdfRect {
+            x: 200.0,
+            y: 200.0,
+            width: 10.0,
+            height: 10.0,
+        };
         assert!(outer.contains(inner));
         assert!(!outer.contains(outside));
         assert!(outer.intersects(inner));
@@ -988,7 +1021,12 @@ mod tests {
             font_id: "source-serif-4".to_string(),
             family: "Source Serif 4".to_string(),
             size_pt: 34.0,
-            color: PdfColor { r: 0.0, g: 0.0, b: 0.0, alpha: 1.0 },
+            color: PdfColor {
+                r: 0.0,
+                g: 0.0,
+                b: 0.0,
+                alpha: 1.0,
+            },
         }
     }
 
@@ -1010,7 +1048,12 @@ mod tests {
                 text: "CAR YOU LIST, YOU WIN.".to_string(),
                 appearance: sample_appearance(),
             },
-            available_bounds: PdfRect { x: 0.0, y: 0.0, width: 200.0, height: 40.0 },
+            available_bounds: PdfRect {
+                x: 0.0,
+                y: 0.0,
+                width: 200.0,
+                height: 40.0,
+            },
         };
 
         let json = serde_json::to_string(&command).expect("serialize");
@@ -1079,7 +1122,10 @@ mod tests {
         // Matches `ViewRightError`'s existing `{ code, message }` wire convention (error.rs) and
         // `pdfEditModel.ts`'s `PdfEditErrorCode` union (A2) — not a bare variant-name string.
         let json = serde_json::to_string(&PdfEditError::StaleSource).expect("serialize");
-        assert_eq!(json, r#"{"code":"stale_source","message":"PDF changed since edit started"}"#);
+        assert_eq!(
+            json,
+            r#"{"code":"stale_source","message":"PDF changed since edit started"}"#
+        );
         assert_eq!(
             PdfEditError::TextOverflow.to_string(),
             "text exceeds safe bounds"
