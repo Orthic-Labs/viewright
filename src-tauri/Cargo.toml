@@ -115,4 +115,6 @@ opt-level = "s"
 panic = "abort"
 
 [profile.dev]
+# line-tables-only: full debuginfo dominates large-crate dev codegen; backtraces keep file:line
+debug = "line-tables-only"
 incremental = true
