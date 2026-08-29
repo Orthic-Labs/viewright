@@ -91,7 +91,7 @@ Report `produced → verified → completion-validated → committed → pushed 
 - Run matching thread guard before substantial work; at CRITICAL, start a fresh task unless Adrian directs continuation after seeing its result.
 
 ## Access
-- Read `docs/rules/README.md` plus matching runbook before remote, credentialed, or paid work.
+- Read matching `docs/rules/README.md` runbook; Xcode/iOS uses `xcode-ios-access.md`.
 - Reach Hetzner as an agent with `ssh -F ~/.ssh/config.dd dd` from Windows & `ssh vendure-auto` from Mac.
 - Use `win "<command>"` from Mac & `ssh mac "<command>"` from Windows.
 - Read `docs/rules/github-access.md` before GitHub writes or pushes.
