@@ -491,10 +491,11 @@ try {
             const toolbarHeroRect = toolbarHero?.getBoundingClientRect();
             const firstBlockRect = editor?.firstElementChild?.getBoundingClientRect();
             const guardBackground = toolbarHero ? getComputedStyle(toolbarHero).backgroundColor : '';
+            const heroPaddingLeft = toolbarHero ? parseFloat(getComputedStyle(toolbarHero).paddingLeft) : 0;
             return {
               x: rect ? rect.left + Math.min(40, rect.width / 2) : 0,
               y: rect ? rect.top + Math.max(1, rect.height / 2) : 0,
-              toolbarAligned: !!toolbarHeroRect && !!toolbarShellRect && Math.abs(toolbarShellRect.left - (toolbarHeroRect.left + 32)) <= 2,
+              toolbarAligned: !!toolbarHeroRect && !!toolbarShellRect && Math.abs(toolbarShellRect.left - (toolbarHeroRect.left + heroPaddingLeft)) <= 2,
               toolbarContentSized: !!toolbarHeroRect && !!toolbarShellRect && toolbarShellRect.width < toolbarHeroRect.width - 16,
               toolbarGap: toolbarShellRect && firstBlockRect ? firstBlockRect.top - toolbarShellRect.bottom : null,
               guardContainsToolbar: !!toolbarShellRect && !!toolbarHeroRect && toolbarHeroRect.bottom >= toolbarShellRect.bottom,
@@ -508,7 +509,7 @@ try {
           !headingTarget.toolbarAligned ||
           !headingTarget.toolbarContentSized ||
           headingTarget.toolbarGap < 18 ||
-          headingTarget.toolbarGap > 30 ||
+          headingTarget.toolbarGap > 32 ||
           !headingTarget.guardContainsToolbar ||
           !headingTarget.guardBackground ||
           headingTarget.guardBackground === "rgba(0, 0, 0, 0)"

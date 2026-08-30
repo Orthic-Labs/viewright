@@ -159,7 +159,10 @@ export async function evaluateJson(cdp, label, expression) {
 export async function waitFor(cdp, label, expression, timeoutMs = 45_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    if (await evaluate(cdp, label, expression)) return;
+    // A readiness probe may naturally return a DOM node (for example, querySelector(...) ||
+    // fallback). CDP cannot serialize complex DOM reference chains with returnByValue enabled, so
+    // reduce every probe to the boolean that waitFor actually needs inside the page.
+    if (await evaluate(cdp, label, `Boolean(${expression})`)) return;
     await sleep(250);
   }
   throw new Error(`Timed out waiting for ${label}`);
