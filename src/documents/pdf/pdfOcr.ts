@@ -52,8 +52,19 @@ export async function isProbablyScannedPage(page: PDFPageProxy): Promise<boolean
  * recognition on scanned documents; pdf.js's default page space is 72 DPI, so the scale converts
  * directly from points to the requested pixel density.
  */
-export async function renderPageToPng(page: PDFPageProxy, dpi = 300): Promise<Blob> {
-  const viewport = page.getViewport({ scale: dpi / 72 });
+export async function renderPageToPng(
+  page: PDFPageProxy,
+  dpi = 300,
+  rotation?: number,
+): Promise<Blob> {
+  // `rotation` is the ABSOLUTE total rotation (page rotation + the viewer's), because pdf.js
+  // treats getViewport's rotation as absolute rather than additive. It is threaded in here rather
+  // than by wrapping the page: a derived or proxied page object breaks page.render(), which writes
+  // private class fields on `this` and throws "Cannot write private member #pendingCleanup to an
+  // object whose class did not declare it".
+  const viewport = page.getViewport(
+    rotation === undefined ? { scale: dpi / 72 } : { scale: dpi / 72, rotation },
+  );
   const canvas = document.createElement("canvas");
   canvas.width = Math.ceil(viewport.width);
   canvas.height = Math.ceil(viewport.height);

@@ -701,7 +701,7 @@ export function PdfViewer({
 
   // Find lives in its own hook (owns the match model + committed query). It returns the committed
   // query (highlight re-render dependency) and a ref the per-page render reads to apply <mark>s.
-  const { queryRef, optionsRef, setPageText, invalidatePageText } = usePdfSearch({
+  const { queryRef, optionsRef, setPageText, invalidatePageText, rehighlight } = usePdfSearch({
     url,
     pdfRef,
     slotRefs,
@@ -718,6 +718,7 @@ export function PdfViewer({
     rotation,
     setPageText,
     invalidatePageText,
+    rehighlight,
   });
   const ocrErrorMessage = pdfOcr.currentError
     ? pdfOcr.currentErrorIsBackendUnavailable

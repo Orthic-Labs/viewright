@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
+import type { PDFDocumentProxy } from "pdfjs-dist";
 import {
   isBackendUnavailable,
   isProbablyScannedPage,
@@ -22,23 +22,6 @@ function errorMessage(error: unknown): string {
   return typeof error === "string" ? error : String(error);
 }
 
-/**
- * The OCR backend receives a raster in the same orientation as the viewer. pdfOcr's rasterizer is
- * deliberately a small, already-shipped primitive that accepts a PDF page, so wrap only
- * getViewport here to inject the current page + user rotation without changing that contract.
- */
-function pageForRotation(page: PDFPageProxy, rotation: number): PDFPageProxy {
-  const rotated = Object.create(page) as PDFPageProxy;
-  Object.defineProperty(rotated, "getViewport", {
-    configurable: true,
-    value: (parameters: Parameters<PDFPageProxy["getViewport"]>[0]) => {
-      const { scale = 1, ...rest } = parameters ?? {};
-      return page.getViewport({ ...rest, scale, rotation });
-    },
-  });
-  return rotated;
-}
-
 export function usePdfOcr({
   documentId,
   pdfDoc,
@@ -47,6 +30,7 @@ export function usePdfOcr({
   rotation,
   setPageText,
   invalidatePageText,
+  rehighlight,
 }: {
   documentId: string;
   pdfDoc: PDFDocumentProxy | null;
@@ -55,6 +39,7 @@ export function usePdfOcr({
   rotation: number;
   setPageText: (page: number, text: string) => void;
   invalidatePageText: (page: number) => void;
+  rehighlight: () => void;
 }) {
   const [availability, setAvailability] = useState<boolean | null>(null);
   const [scannedPages, setScannedPages] = useState<Map<number, boolean>>(new Map());
@@ -184,22 +169,37 @@ export function usePdfOcr({
     setState(pageNumber, { status: "running" });
     try {
       const page = await pdf.getPage(pageNumber);
-      const rotatedPage = pageForRotation(
-        page,
-        viewportRotation(page.rotate, rotation),
-      );
-      const png = await renderPageToPng(rotatedPage);
+      // Rasterize in the viewer's current orientation so a normalized rect maps 1:1 onto the
+      // already-rotated page slot with no coordinate math.
+      const png = await renderPageToPng(page, 300, viewportRotation(page.rotate, rotation));
       const lines = await ocrPage(new Uint8Array(await png.arrayBuffer()));
       if (generation !== generationRef.current || pdfRef.current !== pdf) return;
       setLinesByPage((previous) => new Map(previous).set(pageNumber, lines));
       setState(pageNumber, { status: "done" });
       setPageText(pageNumber, lines.map((line) => line.text).join(" "));
+      rehighlight();
     } catch (error) {
       if (generation !== generationRef.current) return;
       const message = errorMessage(error);
       setState(pageNumber, { status: "error", error: message });
     }
-  }, [availability, current, currentPageScanned, pdfDoc, pdfRef, rotation, setPageText, setState]);
+  }, [
+    availability,
+    current,
+    currentPageScanned,
+    pdfDoc,
+    pdfRef,
+    rehighlight,
+    rotation,
+    setPageText,
+    setState,
+  ]);
+
+  // State updates commit the OCR layer after recognition returns. Re-run once the lines are
+  // mounted so a query that was already committed can mark the newly-rendered spans.
+  useEffect(() => {
+    if (linesByPage.size > 0) rehighlight();
+  }, [linesByPage, rehighlight]);
 
   const currentPageState = pageStates.get(current) ?? { status: "idle" as const };
   const currentError = currentPageState.status === "error" ? currentPageState.error : undefined;

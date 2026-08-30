@@ -36,6 +36,7 @@ function setup({ scanned = true, rotation = 0 } = {}) {
   const pdfRef = { current: pdf } as never;
   const setPageText = vi.fn();
   const invalidatePageText = vi.fn();
+  const rehighlight = vi.fn();
   isProbablyScannedPageMock.mockResolvedValue(scanned);
   ocrAvailableMock.mockResolvedValue(true);
   renderPageToPngMock.mockImplementation(async (rasterPage: { getViewport: (options: unknown) => unknown }) => {
@@ -47,6 +48,7 @@ function setup({ scanned = true, rotation = 0 } = {}) {
     pdf,
     setPageText,
     invalidatePageText,
+    rehighlight,
     ...renderHook(
       ({ currentRotation }: { currentRotation: number }) =>
         usePdfOcr({
@@ -57,6 +59,7 @@ function setup({ scanned = true, rotation = 0 } = {}) {
           rotation: currentRotation,
           setPageText,
           invalidatePageText,
+          rehighlight,
         }),
       { initialProps: { currentRotation: rotation } },
     ),
@@ -92,10 +95,14 @@ describe("usePdfOcr recognition", () => {
     await act(async () => state.result.current.recognizeCurrentPage());
 
     expect(state.setPageText).toHaveBeenCalledWith(1, "Invoice 42 Total");
+    expect(state.rehighlight).toHaveBeenCalled();
     expect(state.result.current.linesByPage.get(1)).toEqual(lines);
     expect(state.result.current.currentPageState.status).toBe("done");
     expect(renderPageToPngMock).toHaveBeenCalledOnce();
-    expect(state.page.getViewport).toHaveBeenCalledWith({ scale: 1, rotation: 90 });
+    // Rotation is threaded into the rasterizer as an ABSOLUTE total rotation, not injected by
+    // wrapping the page: a derived/proxied page breaks page.render(), which writes private class
+    // fields on `this` (caught in browser QA as "Cannot write private member #pendingCleanup").
+    expect(renderPageToPngMock).toHaveBeenCalledWith(state.page, 300, 90);
   });
 
   it("reports a machine-unavailable backend error without swallowing it", async () => {

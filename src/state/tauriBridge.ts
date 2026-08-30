@@ -7,7 +7,7 @@ import {
   type ViewMeta,
 } from "../documents/types";
 import { createViewRightTauriClient } from "@rightkit/tauri";
-import { qaDialogPath, qaDocumentForPath, qaInitialOpenPath } from "./browserQa";
+import { qaDialogPath, qaDocumentForPath, qaInitialOpenPath, qaOcrLines } from "./browserQa";
 
 /** True when running inside the Tauri webview (vs. plain `vite dev` in a browser). */
 function inTauri(): boolean {
@@ -389,6 +389,9 @@ function requireTauriForPdfEdit(command: string): void {
 
 /** OCR one rasterized PDF page. The PNG is the raw request body, not JSON metadata. */
 export const ocrPage = async (png: ArrayBuffer | Uint8Array): Promise<OcrLine[]> => {
+  // Browser QA has no Rust OCR backend, so the IPC-boundary fixture keeps the scanned-page UI
+  // exercisable without moving a mock into the document components.
+  if (isBrowserQaMode()) return qaOcrLines();
   requireTauriForPdfEdit("ocr_page");
   const { invoke: tauriInvoke } = await import("@tauri-apps/api/core");
   return tauriInvoke<OcrLine[]>("ocr_page", png);
@@ -397,6 +400,9 @@ export const ocrPage = async (png: ArrayBuffer | Uint8Array): Promise<OcrLine[]>
 /** Probe whether native OCR can be offered. This deliberately returns false outside Tauri instead
  *  of using requireTauriForPdfEdit: callers use it to decide whether to offer recognition at all. */
 export const ocrAvailable = async (): Promise<boolean> => {
+  // Browser QA has no Rust OCR backend, so the IPC-boundary fixture keeps the scanned-page UI
+  // exercisable without moving a mock into the document components.
+  if (isBrowserQaMode()) return true;
   if (!inTauri()) return false;
   return invoke<boolean>("ocr_available");
 };

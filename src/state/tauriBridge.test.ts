@@ -28,6 +28,7 @@ import {
   setSecureUpdateLicense,
 } from "./tauriBridge";
 import type { PdfPageGraph, PdfSourceLocator, PdfTextAppearance } from "../documents/pdf/pdfEditModel";
+import { qaOcrLines } from "./browserQa";
 
 describe("readDocument binary stream URLs", () => {
   beforeEach(() => {
@@ -225,7 +226,36 @@ describe("listPdfFonts", () => {
 describe("OCR bridge", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.history.replaceState({}, "", "/");
     Object.defineProperty(window, "__TAURI_INTERNALS__", { configurable: true, value: {} });
+  });
+
+  it("returns the deterministic fixture in browser QA without invoking IPC", async () => {
+    window.history.replaceState({}, "", "/?qa");
+    delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
+
+    await expect(ocrAvailable()).resolves.toBe(true);
+    await expect(ocrPage(new Uint8Array([1, 2, 3]))).resolves.toEqual(qaOcrLines());
+
+    const lines = qaOcrLines();
+    expect(lines.some((line) => line.text.includes("Requerimento"))).toBe(true);
+    expect(lines.some((line) => line.confidence === null)).toBe(true);
+    for (const line of lines) {
+      expect(line.rect.x).toBeGreaterThanOrEqual(0);
+      expect(line.rect.y).toBeGreaterThanOrEqual(0);
+      expect(line.rect.x + line.rect.width).toBeLessThanOrEqual(1);
+      expect(line.rect.y + line.rect.height).toBeLessThanOrEqual(1);
+    }
+    for (let i = 0; i < lines.length; i++) {
+      for (let j = i + 1; j < lines.length; j++) {
+        const a = lines[i].rect;
+        const b = lines[j].rect;
+        expect(
+          a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y,
+        ).toBe(false);
+      }
+    }
+    expect(core.invoke).not.toHaveBeenCalled();
   });
 
   it("invokes ocr_page with PNG bytes as the raw second argument", async () => {

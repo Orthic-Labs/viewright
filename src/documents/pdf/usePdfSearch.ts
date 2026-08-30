@@ -63,10 +63,15 @@ export function usePdfSearch({
   const activeMarkRef = useRef<HTMLElement | null>(null);
   const searchSeqRef = useRef(0); // bumped per search; guards stale overlapping runSearch results
   const matchesLenRef = useRef(0); // live match count for stable next()/prev() provider methods
+  const activeIdxRef = useRef(0);
+  const searchResultListenersRef = useRef<
+    Set<(query: string, result: SearchResult) => void>
+  >(new Set());
 
   queryRef.current = committedQuery;
   optionsRef.current = opts;
   matchesLenRef.current = matches.length;
+  activeIdxRef.current = activeIdx;
 
   // --- Find: extract text, count matches, navigate -------------------------------
   // NOTE (approximate by design): the match COUNT comes from each page's getTextContent() items
@@ -74,7 +79,11 @@ export function usePdfSearch({
   // query that straddles a text-item/span boundary can be counted but not visibly highlighted (and
   // vice versa). Accepted as approximate PDF search; the page-nav fallback always lands right.
   const runSearch = useCallback(
-    async (raw: string, options: SearchOptions): Promise<Match[]> => {
+    async (
+      raw: string,
+      options: SearchOptions,
+      notifyListeners = false,
+    ): Promise<Match[]> => {
       const pdf = pdfRef.current;
       const q = raw.trim();
       const seq = ++searchSeqRef.current; // supersede any in-flight search (rapid typing on big docs)
@@ -129,8 +138,25 @@ export function usePdfSearch({
         if (i + CHUNK < pending.length) setMatches(flatten());
       }
       const found = flatten();
+      const nextResult: SearchResult = {
+        count: found.length,
+        activeIndex: found.length ? 0 : -1,
+      };
+      const previousCount = matchesLenRef.current;
+      const previousResult: SearchResult = {
+        count: previousCount,
+        activeIndex: previousCount ? activeIdxRef.current : -1,
+      };
       setMatches(found);
       setActiveIdx(0);
+      if (
+        notifyListeners &&
+        queryRef.current === q &&
+        (previousResult.count !== nextResult.count ||
+          previousResult.activeIndex !== nextResult.activeIndex)
+      ) {
+        for (const listener of searchResultListenersRef.current) listener(q, nextResult);
+      }
       return found;
     },
     [pdfRef],
@@ -142,7 +168,7 @@ export function usePdfSearch({
   const setPageText = useCallback(
     (page: number, text: string): void => {
       pageTextRef.current.set(page, text);
-      if (queryRef.current) void runSearch(queryRef.current, optionsRef.current);
+      if (queryRef.current) void runSearch(queryRef.current, optionsRef.current, true);
     },
     [runSearch],
   );
@@ -157,7 +183,9 @@ export function usePdfSearch({
     async (raw: string, options: SearchOptions): Promise<SearchResult> => {
       setCommittedQuery(raw.trim());
       setOpts(options);
-      const found = await runSearch(raw, options);
+      // FindBar-initiated searches return their result directly; pushing it too would duplicate
+      // the update and can create a render loop.
+      const found = await runSearch(raw, options, false);
       return { count: found.length, activeIndex: found.length ? 0 : -1 };
     },
     [runSearch],
@@ -182,7 +210,12 @@ export function usePdfSearch({
     });
     return { count: n, activeIndex: idx };
   }, []);
+  const providerSubscribe = useCallback((listener: (query: string, result: SearchResult) => void) => {
+    searchResultListenersRef.current.add(listener);
+    return () => searchResultListenersRef.current.delete(listener);
+  }, []);
   const providerClose = useCallback(() => {
+    searchResultListenersRef.current.clear();
     pageTextRef.current.clear();
     searchSeqRef.current++;
     setCommittedQuery("");
@@ -199,9 +232,10 @@ export function usePdfSearch({
       find: providerFind,
       next: providerNext,
       prev: providerPrev,
+      subscribe: providerSubscribe,
       close: providerClose,
     }),
-    [providerFind, providerNext, providerPrev, providerClose],
+    [providerFind, providerNext, providerPrev, providerSubscribe, providerClose],
   );
   // Register on mount, unregister on unmount. DocumentRouter keys the viewer by doc.path, so a
   // document switch remounts this hook — registration rides the normal lifecycle.
@@ -226,18 +260,26 @@ export function usePdfSearch({
   // Re-apply highlights to all *currently-rendered* text layers when the query OR options change —
   // in place, without tearing pages down (that teardown was the typing jitter). Pages that scroll in
   // afterward are highlighted by renderPage via queryRef/optionsRef. Empty query flattens marks away.
-  useEffect(() => {
-    const q = committedQuery;
+  // The callback is also used after OCR mounts a recognized-text layer without changing the query.
+  const rehighlight = useCallback(() => {
+    const q = queryRef.current;
+    const options = optionsRef.current;
     slotRefs.current.forEach((slot) => {
-      const layer = slot.querySelector<HTMLElement>(".textLayer");
-      if (!layer) return;
-      layer.querySelectorAll<HTMLElement>("span").forEach((span) => {
-        if (q) highlightSpan(span, q, opts);
-        else if (span.childElementCount > 0)
-          span.replaceChildren(document.createTextNode(span.textContent ?? ""));
-      });
+      for (const selector of [".textLayer", ".pdfOcrLayer"]) {
+        const layer = slot.querySelector<HTMLElement>(selector);
+        if (!layer) continue;
+        layer.querySelectorAll<HTMLElement>("span").forEach((span) => {
+          if (q) highlightSpan(span, q, options);
+          else if (span.childElementCount > 0)
+            span.replaceChildren(document.createTextNode(span.textContent ?? ""));
+        });
+      }
     });
-  }, [committedQuery, opts, slotRefs]);
+  }, []);
+
+  useEffect(() => {
+    rehighlight();
+  }, [committedQuery, opts, rehighlight]);
 
   // Emphasize the active match and bring it into view. Only scrolls when the match isn't already
   // visible. `goToPage` is the fallback when the match's page hasn't rendered yet.
@@ -284,5 +326,6 @@ export function usePdfSearch({
     optionsRef,
     setPageText,
     invalidatePageText,
+    rehighlight,
   };
 }

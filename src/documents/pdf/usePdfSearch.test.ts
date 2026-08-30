@@ -20,11 +20,12 @@ function mockPage(text: string) {
 
 function setup(pdf: unknown) {
   let provider: SearchProvider | null = null;
+  const slotRefs = { current: new Map<number, HTMLDivElement>() };
   const hook = renderHook(() =>
     usePdfSearch({
       url: "file:///test.pdf",
       pdfRef: { current: pdf } as never,
-      slotRefs: { current: new Map() } as never,
+      slotRefs,
       scrollRef: { current: null } as never,
       goToPage: vi.fn(),
       registerSearchProvider: (next) => {
@@ -32,7 +33,20 @@ function setup(pdf: unknown) {
       },
     }),
   );
-  return { ...hook, provider: () => provider as SearchProvider };
+  return { ...hook, slotRefs, provider: () => provider as SearchProvider };
+}
+
+function ocrSlot(text?: string): HTMLDivElement {
+  const slot = document.createElement("div");
+  const layer = document.createElement("div");
+  layer.className = "pdfOcrLayer";
+  if (text !== undefined) {
+    const span = document.createElement("span");
+    span.textContent = text;
+    layer.appendChild(span);
+  }
+  slot.appendChild(layer);
+  return slot;
 }
 
 async function find(provider: SearchProvider, query: string): Promise<SearchResult> {
@@ -81,6 +95,101 @@ describe("usePdfSearch page text cache", () => {
 
     await waitFor(() => expect(provider().next().count).toBe(1));
     expect(getPage).toHaveBeenCalledTimes(1);
+  });
+
+  it("notifies subscribers when OCR injection changes a committed result, but not FindBar actions", async () => {
+    const getPage = vi.fn(async () => mockPage(""));
+    const state = setup({ numPages: 1, getPage });
+    const updates: Array<{ query: string; result: SearchResult }> = [];
+    state.provider().subscribe?.((query, result) => updates.push({ query, result }));
+
+    await expect(find(state.provider(), "invoice")).resolves.toMatchObject({ count: 0 });
+    expect(updates).toHaveLength(0);
+
+    act(() => state.result.current.setPageText(1, "OCR Invoice Number"));
+    await waitFor(() => expect(updates).toEqual([{ query: "invoice", result: { count: 1, activeIndex: 0 } }]));
+
+    await expect(find(state.provider(), "invoice")).resolves.toMatchObject({ count: 1 });
+    expect(state.provider().next()).toEqual({ count: 1, activeIndex: 0 });
+    expect(state.provider().prev()).toEqual({ count: 1, activeIndex: 0 });
+    expect(updates).toHaveLength(1);
+  });
+
+  it("stops notifying an unsubscribed listener", async () => {
+    const getPage = vi.fn(async () => mockPage(""));
+    const state = setup({ numPages: 1, getPage });
+    await find(state.provider(), "invoice");
+    const updates: SearchResult[] = [];
+    const unsubscribe = state.provider().subscribe?.((_query, result) => updates.push(result));
+
+    act(() => state.result.current.setPageText(1, "OCR Invoice Number"));
+    await waitFor(() => expect(updates).toEqual([{ count: 1, activeIndex: 0 }]));
+    unsubscribe?.();
+
+    act(() => state.result.current.setPageText(1, "No matching text"));
+    await waitFor(() => expect(state.provider().next().count).toBe(0));
+    expect(updates).toHaveLength(1);
+  });
+
+  it("drops search result listeners when the provider closes", async () => {
+    const getPage = vi.fn(async () => mockPage(""));
+    const state = setup({ numPages: 1, getPage });
+    await find(state.provider(), "invoice");
+    const updates: SearchResult[] = [];
+    state.provider().subscribe?.((_query, result) => updates.push(result));
+
+    act(() => state.provider().close());
+    await find(state.provider(), "invoice");
+    act(() => state.result.current.setPageText(1, "OCR Invoice Number"));
+    await waitFor(() => expect(state.provider().next().count).toBe(1));
+    expect(updates).toHaveLength(0);
+  });
+
+  it("highlights OCR text when recognition lands before search", async () => {
+    const getPage = vi.fn(async () => mockPage(""));
+    const state = setup({ numPages: 1, getPage });
+    const slot = ocrSlot("OCR Invoice Number");
+    state.slotRefs.current.set(1, slot);
+
+    act(() => state.result.current.setPageText(1, "OCR Invoice Number"));
+    await expect(find(state.provider(), "invoice")).resolves.toMatchObject({ count: 1 });
+
+    expect(slot.querySelectorAll(".pdfOcrLayer mark")).toHaveLength(1);
+    expect(slot.querySelector(".pdfOcrLayer mark")?.textContent).toBe("Invoice");
+  });
+
+  it("re-highlights OCR text that mounts after search without retyping", async () => {
+    const getPage = vi.fn(async () => mockPage(""));
+    const state = setup({ numPages: 1, getPage });
+    const slot = ocrSlot();
+    state.slotRefs.current.set(1, slot);
+
+    await expect(find(state.provider(), "invoice")).resolves.toMatchObject({ count: 0 });
+    const span = document.createElement("span");
+    span.textContent = "OCR Invoice Number";
+    slot.querySelector(".pdfOcrLayer")?.appendChild(span);
+
+    act(() => {
+      state.result.current.setPageText(1, "OCR Invoice Number");
+      state.result.current.rehighlight();
+    });
+    await waitFor(() => expect(state.provider().next().count).toBe(1));
+
+    expect(slot.querySelectorAll(".pdfOcrLayer mark")).toHaveLength(1);
+  });
+
+  it("flattens stale marks in the OCR layer", async () => {
+    const getPage = vi.fn(async () => mockPage("OCR Invoice Number"));
+    const state = setup({ numPages: 1, getPage });
+    const slot = ocrSlot("OCR Invoice Number");
+    state.slotRefs.current.set(1, slot);
+
+    await expect(find(state.provider(), "invoice")).resolves.toMatchObject({ count: 1 });
+    expect(slot.querySelectorAll(".pdfOcrLayer mark")).toHaveLength(1);
+
+    await expect(find(state.provider(), "missing")).resolves.toMatchObject({ count: 0 });
+    expect(slot.querySelectorAll(".pdfOcrLayer mark")).toHaveLength(0);
+    expect(slot.querySelector(".pdfOcrLayer span")?.textContent).toBe("OCR Invoice Number");
   });
 
   it("re-extracts invalidated page text on the next search", async () => {
