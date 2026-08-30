@@ -1,0 +1,80 @@
+import * as pdfjs from "pdfjs-dist";
+import type { PDFPageProxy } from "pdfjs-dist";
+import { readPdfPageText } from "./usePdfSearch";
+
+export type OcrRect = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
+export type OcrLine = {
+  text: string;
+  rect: OcrRect;
+  // Windows exposes no confidence on OcrLine/OcrWord; null means unavailable, not low confidence.
+  confidence: number | null;
+};
+
+// These names are present in older pdf.js operator lists; current pdf.js folds JPEG painting into
+// paintImageXObject, so keep the compatibility check without adding undefined to the operator set.
+const paintJpegXObject = (
+  pdfjs.OPS as typeof pdfjs.OPS & { paintJpegXObject?: number }
+).paintJpegXObject;
+const IMAGE_OPERATOR_CODES = new Set<number>([
+  pdfjs.OPS.paintImageXObject,
+  ...(paintJpegXObject === undefined ? [] : [paintJpegXObject]),
+  pdfjs.OPS.paintInlineImageXObject,
+  pdfjs.OPS.paintImageMaskXObject,
+]);
+
+/** These prefixes are a cross-language contract with src-tauri/crates/ocr/src/lib.rs; they must not drift. */
+export const WINDOWS_OCR_UNAVAILABLE_PREFIX = "windows-ocr-unavailable:";
+export const MACOS_VISION_UNAVAILABLE_PREFIX = "macos-vision-unavailable:";
+export const OCR_UNSUPPORTED_PLATFORM_PREFIX = "ocr-unsupported-platform:";
+
+/**
+ * Scanned-page recognition is offered only when there is no usable text and the page paints an
+ * image: streamed text is authoritative because WKWebView's pdf.js worker can leave a parallel
+ * getTextContent() request empty even while the visible streamed text layer has content, and the
+ * image check prevents genuinely blank pages from being sent to OCR.
+ */
+export async function isProbablyScannedPage(page: PDFPageProxy): Promise<boolean> {
+  const text = await readPdfPageText(page);
+  if (text.trim() !== "") return false;
+
+  const operatorList = await page.getOperatorList();
+  return operatorList.fnArray.some((operator) => IMAGE_OPERATOR_CODES.has(operator));
+}
+
+/**
+ * Rasterizes one PDF page at 300 DPI by default. 300 DPI is the standard floor for reliable text
+ * recognition on scanned documents; pdf.js's default page space is 72 DPI, so the scale converts
+ * directly from points to the requested pixel density.
+ */
+export async function renderPageToPng(page: PDFPageProxy, dpi = 300): Promise<Blob> {
+  const viewport = page.getViewport({ scale: dpi / 72 });
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.ceil(viewport.width);
+  canvas.height = Math.ceil(viewport.height);
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Cannot rasterize PDF page: canvas 2D context unavailable.");
+
+  await page.render({ canvas, canvasContext: context, viewport }).promise;
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error("Cannot rasterize PDF page: PNG encoding unavailable."));
+    }, "image/png");
+  });
+}
+
+export { ocrPage, ocrAvailable } from "../../state/tauriBridge";
+
+export function isBackendUnavailable(message: string): boolean {
+  return (
+    message.startsWith(WINDOWS_OCR_UNAVAILABLE_PREFIX) ||
+    message.startsWith(MACOS_VISION_UNAVAILABLE_PREFIX) ||
+    message.startsWith(OCR_UNSUPPORTED_PLATFORM_PREFIX)
+  );
+}

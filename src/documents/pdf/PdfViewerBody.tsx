@@ -3,6 +3,8 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { OutlineNode, Size } from "./pdfShared";
 import { PdfOutline } from "./PdfOutline";
 import { PdfThumbnails } from "./PdfThumbnails";
+import { PdfOcrLayer } from "./PdfOcrLayer";
+import type { OcrLine } from "./pdfOcr";
 
 export function PdfViewerBody({
   panel,
@@ -15,6 +17,7 @@ export function PdfViewerBody({
   pageSizes,
   scale,
   renderErrors,
+  ocrLinesByPage,
   scrollRef,
   slotRefs,
   onSelectDestination,
@@ -31,6 +34,7 @@ export function PdfViewerBody({
   pageSizes: Map<number, Size>;
   scale: number;
   renderErrors: Map<number, string>;
+  ocrLinesByPage: ReadonlyMap<number, OcrLine[]>;
   scrollRef: RefObject<HTMLDivElement | null>;
   slotRefs: MutableRefObject<Map<number, HTMLDivElement>>;
   onSelectDestination: (dest: string | unknown[] | null) => void;
@@ -107,6 +111,7 @@ export function PdfViewerBody({
                     containIntrinsicSize: `${sz.w * scale}px ${sz.h * scale}px`,
                   }}
                 >
+                  {ocrLinesByPage.has(n) && <PdfOcrLayer lines={ocrLinesByPage.get(n) ?? []} />}
                   {renderErrors.has(n) && (
                     <div className="absolute inset-0 flex items-center justify-center bg-white p-4 text-center text-xs text-red-700">
                       Page {n} render error: {renderErrors.get(n)}

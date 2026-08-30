@@ -361,6 +361,7 @@ import type {
   PreparePdfSaveRequest,
   PreparedPdfSave,
 } from "../documents/pdf/pdfEditModel";
+import type { OcrLine } from "../documents/pdf/pdfOcr";
 
 /** Normalizes an `invoke()` raw-body result (an `ArrayBuffer`, or occasionally already a
  *  `Uint8Array`/plain byte array depending on Tauri's IPC transport) into a `Uint8Array`. */
@@ -376,7 +377,7 @@ function toUint8Array(body: unknown): Uint8Array {
  *  dynamic `@tauri-apps/api/core` import reach into `window.__TAURI_INTERNALS__`, which is
  *  `undefined` there and throws a raw, unclassified "Cannot read properties of undefined (reading
  *  'invoke')" instead of a `ClassifiedError` a caller's existing catch/`errorMessage` handling can
- *  show meaningfully. These five PDF-editor commands have no browser-QA fixture to fall back to
+ *  show meaningfully. These six PDF-editor commands have no browser-QA fixture to fall back to
  *  (unlike `readDocument`'s `qaDocumentForPath`) — a real Rust backend is unavoidable for source
  *  inspection/composition/save — so the correct graceful behavior is a clean, classified rejection
  *  rather than either a raw crash or a fabricated result. */
@@ -385,6 +386,20 @@ function requireTauriForPdfEdit(command: string): void {
     throw { code: "unsupported_outside_tauri", message: `${command} requires the native app` };
   }
 }
+
+/** OCR one rasterized PDF page. The PNG is the raw request body, not JSON metadata. */
+export const ocrPage = async (png: ArrayBuffer | Uint8Array): Promise<OcrLine[]> => {
+  requireTauriForPdfEdit("ocr_page");
+  const { invoke: tauriInvoke } = await import("@tauri-apps/api/core");
+  return tauriInvoke<OcrLine[]>("ocr_page", png);
+};
+
+/** Probe whether native OCR can be offered. This deliberately returns false outside Tauri instead
+ *  of using requireTauriForPdfEdit: callers use it to decide whether to offer recognition at all. */
+export const ocrAvailable = async (): Promise<boolean> => {
+  if (!inTauri()) return false;
+  return invoke<boolean>("ocr_available");
+};
 
 /** §5.2 `inspect_pdf_page`. Walks one page's content stream and returns its authoritative source
  *  graph (islands, locators, digests). `path` must already be a broker-granted read target. */

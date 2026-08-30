@@ -10,6 +10,7 @@ mod license;
 mod mac_associations;
 mod markdown_index;
 mod markdown_resources;
+mod ocr;
 // Shared PDF-editor wire/model types (Dispatch A, lane A1) — see docs/PDF-EDITOR-NOW.md §5.1/§5.2/
 // §7.2/§11 and docs/PDF-EDITOR-DISPATCH.md. No #[tauri::command]s live here; later dispatches
 // (pdf_inspect, pdf_font, pdf_compose, pdf_save) build on these types.
@@ -35,6 +36,7 @@ pub use license::*;
 pub use mac_associations::*;
 pub use markdown_index::*;
 pub use markdown_resources::*;
+pub use ocr::*;
 pub use pdf_compose::*;
 pub use pdf_font::*;
 pub use pdf_inspect::*;

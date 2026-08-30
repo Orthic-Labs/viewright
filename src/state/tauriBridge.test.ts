@@ -17,6 +17,8 @@ import {
   getOrCreateSecureDeviceId,
   inspectPdfPage,
   listPdfFonts,
+  ocrAvailable,
+  ocrPage,
   listSystemFonts,
   parseViewRightError,
   preparePdfSave,
@@ -217,6 +219,47 @@ describe("listPdfFonts", () => {
       code: "font_embedding_denied",
       message: "font license forbids embedding",
     });
+  });
+});
+
+describe("OCR bridge", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    Object.defineProperty(window, "__TAURI_INTERNALS__", { configurable: true, value: {} });
+  });
+
+  it("invokes ocr_page with PNG bytes as the raw second argument", async () => {
+    const png = new Uint8Array([1, 2, 3]);
+    const lines = [{ text: "scan", rect: { x: 0, y: 0, width: 1, height: 1 }, confidence: null }];
+    core.invoke.mockResolvedValueOnce(lines);
+
+    await expect(ocrPage(png)).resolves.toEqual(lines);
+
+    expect(core.invoke).toHaveBeenCalledWith("ocr_page", png);
+  });
+
+  it("rejects ocr_page outside Tauri with a classified error", async () => {
+    delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
+
+    await expect(ocrPage(new Uint8Array([1]))).rejects.toEqual({
+      code: "unsupported_outside_tauri",
+      message: "ocr_page requires the native app",
+    });
+    expect(core.invoke).not.toHaveBeenCalled();
+  });
+
+  it("reports OCR unavailable outside Tauri without invoking", async () => {
+    delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
+
+    await expect(ocrAvailable()).resolves.toBe(false);
+    expect(core.invoke).not.toHaveBeenCalled();
+  });
+
+  it("forwards the native OCR availability value in Tauri", async () => {
+    core.invoke.mockResolvedValueOnce(true);
+
+    await expect(ocrAvailable()).resolves.toBe(true);
+    expect(core.invoke).toHaveBeenCalledWith("ocr_available", undefined);
   });
 });
 

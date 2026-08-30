@@ -136,6 +136,20 @@ export function usePdfSearch({
     [pdfRef],
   );
 
+  // A scanned page's empty text layer caches "" forever, leaving later OCR text invisible to find.
+  // Keep the cache private while letting recognition inject authoritative original-case text and
+  // recount an already-committed query through the same guarded search path.
+  const setPageText = useCallback(
+    (page: number, text: string): void => {
+      pageTextRef.current.set(page, text);
+      if (queryRef.current) void runSearch(queryRef.current, optionsRef.current);
+    },
+    [runSearch],
+  );
+  const invalidatePageText = useCallback((page: number): void => {
+    pageTextRef.current.delete(page);
+  }, []);
+
   // SearchProvider for the shared FindBar. find() commits the query + options (drives the <mark>
   // highlight render) and runs the search; next/prev step the active match (live count via a ref so
   // the methods stay referentially stable). Returns the provider-owned {count, activeIndex}.
@@ -264,5 +278,11 @@ export function usePdfSearch({
 
   // committedQuery drives the viewer's highlight re-render dependency; queryRef/optionsRef are read
   // by its per-page render to apply <mark>s as pages render in.
-  return { committedQuery, queryRef, optionsRef };
+  return {
+    committedQuery,
+    queryRef,
+    optionsRef,
+    setPageText,
+    invalidatePageText,
+  };
 }

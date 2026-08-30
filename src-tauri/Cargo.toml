@@ -72,6 +72,9 @@ ttf-parser = "0.25.1"
 # PDF editor §7.1/§7.4: PDF-oriented TrueType glyph subsetting (subsetter::subset + GlyphRemapper)
 # for embedded Type0/CID font subsets.
 subsetter = "0.2.6"
+# OS-native OCR for scanned PDFs (Apple Vision / Windows.Media.Ocr). Local path crate: it wraps
+# platform frameworks, ships no models, and keeps the objc2-*/windows OCR deps out of this manifest.
+viewright-ocr = { path = "crates/ocr" }
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56.0"

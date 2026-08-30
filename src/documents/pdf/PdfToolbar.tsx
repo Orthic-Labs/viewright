@@ -5,6 +5,7 @@ import { ArrowClockwise } from "@phosphor-icons/react/dist/icons/ArrowClockwise"
 import { useRef, type ReactNode } from "react";
 import { DocumentToolbarSearch, type DocumentSearchMode } from "../DocumentToolbarFind";
 import { PDF_EDITOR_TOOLS, type PdfEditorMode } from "./pdfEditor";
+import type { PdfOcrStatus } from "./usePdfOcr";
 import {
   IconThumbnails,
   IconOutline,
@@ -46,6 +47,11 @@ export function PdfToolbar({
   onCommitScaleDraft,
   onSetFit,
   onRotate,
+  ocrAvailable,
+  currentPageScanned,
+  ocrState = "idle",
+  ocrErrorMessage,
+  onRecognize,
   findBar,
   findMode,
   onRequestFind,
@@ -76,6 +82,11 @@ export function PdfToolbar({
   onCommitScaleDraft: () => void;
   onSetFit: (mode: "width" | "page") => void;
   onRotate: (delta: number) => void;
+  ocrAvailable?: boolean;
+  currentPageScanned?: boolean;
+  ocrState?: PdfOcrStatus;
+  ocrErrorMessage?: string;
+  onRecognize?: () => void;
   findBar?: ReactNode;
   findMode?: DocumentSearchMode;
   onRequestFind?: () => void;
@@ -210,6 +221,25 @@ export function PdfToolbar({
           >
             <ArrowClockwise size={14} weight="regular" aria-hidden />
           </button>
+          {ocrAvailable && currentPageScanned && onRecognize && (
+            <>
+              <span className="mx-1 text-muted-2">|</span>
+              <button
+                type="button"
+                onClick={onRecognize}
+                disabled={ocrState === "running" || ocrState === "done"}
+                aria-label={ocrState === "running" ? "Recognizing text" : "Recognize text"}
+                title={ocrState === "done" ? "Text recognized" : "Recognize text"}
+                className="vr-press vr-focus rounded-md px-2 py-0.5 hover:text-paper disabled:cursor-default disabled:opacity-70"
+              >
+                {ocrState === "running"
+                  ? "Recognizing…"
+                  : ocrState === "done"
+                    ? "Text recognized"
+                    : "Recognize text"}
+              </button>
+            </>
+          )}
           {onToggleTextEdit && (
             <>
               <span className="mx-1 text-muted-2">|</span>
@@ -288,6 +318,11 @@ export function PdfToolbar({
           )}
         </div>
       </div>
+      {ocrErrorMessage && (
+        <div role="alert" className="px-5 pb-1 text-xs text-danger">
+          {ocrErrorMessage}
+        </div>
+      )}
       <DocumentToolbarSearch
         findBar={findBar}
         activeMode={findMode}

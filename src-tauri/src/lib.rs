@@ -370,6 +370,8 @@ pub fn run() {
             commands::list_sibling_images,
             commands::file_fingerprint,
             commands::inspect_pdf_page,
+            commands::ocr_page,
+            commands::ocr_available,
             commands::list_pdf_fonts,
             commands::compose_pdf_preview,
             commands::prepare_pdf_save,

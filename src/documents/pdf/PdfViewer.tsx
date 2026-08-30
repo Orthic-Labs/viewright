@@ -11,6 +11,7 @@ import { PdfPasswordPrompt } from "./PdfPasswordPrompt";
 import { usePdfDocumentLoader } from "./usePdfDocumentLoader";
 import { createPdfLinkService, type PdfLinkActions, type PdfLinkService } from "./pdfLinkService";
 import { usePdfSearch } from "./usePdfSearch";
+import { usePdfOcr } from "./usePdfOcr";
 import { usePdfViewControls } from "./usePdfViewControls";
 import { usePdfEditor } from "./usePdfEditor";
 import { createPdfEditorTextLayerAdapter, SOURCE_TEXT_COMMAND } from "./pdfEditor";
@@ -700,7 +701,7 @@ export function PdfViewer({
 
   // Find lives in its own hook (owns the match model + committed query). It returns the committed
   // query (highlight re-render dependency) and a ref the per-page render reads to apply <mark>s.
-  const { queryRef, optionsRef } = usePdfSearch({
+  const { queryRef, optionsRef, setPageText, invalidatePageText } = usePdfSearch({
     url,
     pdfRef,
     slotRefs,
@@ -708,6 +709,21 @@ export function PdfViewer({
     goToPage,
     registerSearchProvider,
   });
+
+  const pdfOcr = usePdfOcr({
+    documentId: documentPath,
+    pdfDoc,
+    pdfRef,
+    current,
+    rotation,
+    setPageText,
+    invalidatePageText,
+  });
+  const ocrErrorMessage = pdfOcr.currentError
+    ? pdfOcr.currentErrorIsBackendUnavailable
+      ? "This machine cannot recognize text in PDFs."
+      : `Text recognition failed: ${pdfOcr.currentError}`
+    : undefined;
 
   // --- Fit-to-width: compute scale from the container width ----------------------
   const applyFit = useCallback(
@@ -786,7 +802,12 @@ export function PdfViewer({
         editorLayer = null;
         releaseCanvasCensus?.();
         releaseCanvasCensus = null;
+        // React owns the OCR text layer while pdf.js owns the canvas/layers. Preserve the former
+        // across imperative page cleanup; replacing all children would otherwise silently remove
+        // selectable OCR text until some unrelated React update happened.
+        const ocrLayer = slot.querySelector(".pdfOcrLayer");
         slot.replaceChildren();
+        if (ocrLayer) slot.appendChild(ocrLayer);
         renderedRef.current.delete(n);
       };
       renderedRef.current.set(n, cleanup);
@@ -1191,6 +1212,11 @@ export function PdfViewer({
         onCommitScaleDraft={commitScaleDraft}
         onSetFit={setFitMode}
         onRotate={rotate}
+        ocrAvailable={pdfOcr.ocrAvailable}
+        currentPageScanned={pdfOcr.currentPageScanned}
+        ocrState={pdfOcr.currentPageState.status}
+        ocrErrorMessage={ocrErrorMessage}
+        onRecognize={() => void pdfOcr.recognizeCurrentPage()}
         findBar={findBar}
         findMode={findMode}
         onRequestFind={onRequestFind}
@@ -1217,6 +1243,7 @@ export function PdfViewer({
         pageSizes={pageSizes}
         scale={scale}
         renderErrors={renderErrors}
+        ocrLinesByPage={pdfOcr.linesByPage}
         scrollRef={scrollRef}
         slotRefs={slotRefs}
         onSelectDestination={goToDest}
