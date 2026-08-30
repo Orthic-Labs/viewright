@@ -71,7 +71,17 @@ export async function renderPageToPng(
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Cannot rasterize PDF page: canvas 2D context unavailable.");
 
-  await page.render({ canvas, canvasContext: context, viewport }).promise;
+  // OCR needs a flat page raster, never interactive annotations. Print intent avoids pdf.js's
+  // display-only requestAnimationFrame scheduler, which WKWebView pauses for minimized windows.
+  // Disabling annotations also gives OCR a distinct pdf.js intent-state key from thumbnail renders,
+  // which use print intent with annotations enabled on the same cached PDFPageProxy.
+  await page.render({
+    canvas,
+    canvasContext: context,
+    viewport,
+    intent: "print",
+    annotationMode: pdfjs.AnnotationMode.DISABLE,
+  }).promise;
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (blob) resolve(blob);

@@ -4,6 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const invokeMock = vi.hoisted(() => vi.fn());
 const readTextMock = vi.hoisted(() => vi.fn());
 const pdfjsMock = vi.hoisted(() => ({
+  AnnotationMode: {
+    DISABLE: 0,
+  },
   OPS: {
     paintImageXObject: 1,
     paintJpegXObject: 2,
@@ -89,6 +92,8 @@ describe("PDF OCR rasterization", () => {
       canvas,
       canvasContext: context,
       viewport: { width: 1224, height: 1584 },
+      intent: "print",
+      annotationMode: pdfjsMock.AnnotationMode.DISABLE,
     });
     expect(canvas.toBlob).toHaveBeenCalledWith(expect.any(Function), "image/png");
   });

@@ -26,6 +26,7 @@ test("Tauri dev override leaves frontend distribution relative to src-tauri base
 
   expect(config.build.frontendDist).toBeUndefined();
   expect(config.build.devUrl).toBe("http://127.0.0.1:1437");
+  expect(config.app.windows[0].backgroundThrottling).toBe("throttle");
 });
 
 test("Tauri dev uses devUrl-compatible native Cargo feature before runner arguments", () => {

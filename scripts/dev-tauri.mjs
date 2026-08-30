@@ -78,6 +78,7 @@ export function createDevConfigOverride(port, root = repoRoot) {
         {
           label: "main",
           title: "ViewRight Dev",
+          backgroundThrottling: "throttle",
         },
       ],
     },
