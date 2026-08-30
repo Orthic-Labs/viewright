@@ -696,6 +696,25 @@ describe("App shell workflows", () => {
     );
   });
 
+  it("session restore: rehydrates prior warm tabs before their first click", async () => {
+    const active = "/test/active.md";
+    const warm = "/test/warm.docx";
+    h.files.set(active, "Active");
+    h.files.set(warm, "Warm");
+    localStorage.setItem("vr.session.tab-warm-order", JSON.stringify([warm, active]));
+    vi.mocked(loadSession).mockResolvedValueOnce([
+      [active, true],
+      [warm, false],
+    ]);
+
+    renderApp();
+
+    await waitFor(() => expect(screen.getByTestId("live-router-text")).toHaveTextContent("Active"));
+    await waitFor(() => expect(h.mounts.get(warm)).toBe(1), { timeout: 2_000 });
+    const warmPane = document.querySelector<HTMLElement>(`[data-vr-document-path="${warm}"]`);
+    expect(warmPane).toHaveAttribute("data-vr-router-state", "live");
+  });
+
   // Companion to the test above: when the previous session's active tab was an UNTITLED
   // buffer, localStorage DOES carry `vr.session.active` and the restore must land back on it
   // (no file activate overrides it). Verifies the fix didn't break that path.

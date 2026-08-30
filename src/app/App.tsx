@@ -55,6 +55,8 @@ import { dirtyPaneMayShell, liveDocumentPaths } from "./tabMountPolicy";
 import type { DocumentFormat } from "./resourceCensus";
 import { clearImageEditSnapshot } from "../documents/image/imageEditStore";
 import type { SourceEditorViewState } from "../documents/txt/TxtEditor";
+import { loadTabWarmOrder, restoredTabWarmOrder, saveTabWarmOrder } from "./tabWarmOrder";
+import { nativeAutomationOwnsSession } from "./useDocumentRuntimeEffects";
 
 // Shared stable "no sub-pages yet" reference for htmlPropsFor's per-path cache below — a fresh `{}`
 // literal on every miss would defeat the cache's identity check for a session with no sub-pages.
@@ -397,9 +399,11 @@ export function App() {
   // memoizes on it: a ref would mutate without re-running the memo, so a revisited tab would never
   // re-enter the live set. Updated only when the active tab actually changes, so its identity is
   // stable across unrelated renders and the after-paint reconciliation below cannot loop.
-  const [recentPaths, setRecentPaths] = useState<readonly string[]>(() =>
-    activePath ? [activePath] : [],
-  );
+  const automationOwnsSession = nativeAutomationOwnsSession();
+  const savedWarmOrder = useRef<readonly string[]>(automationOwnsSession ? [] : loadTabWarmOrder());
+  const restoreStarted = useRef(false);
+  const [warmOrderReady, setWarmOrderReady] = useState(false);
+  const [recentPaths, setRecentPaths] = useState<readonly string[]>(() => []);
   useEffect(() => {
     if (!activePath) return;
     setRecentPaths((prev) => {
@@ -407,6 +411,46 @@ export function App() {
       return [activePath, ...prev.filter((path) => path !== activePath)];
     });
   }, [activePath]);
+  // Session restore loads file bytes & chunks in the background, but a restored router still used
+  // to cold-mount on first click because its in-memory MRU vanished at quit. Rebuild that bounded
+  // warm set after restore, one pane per quiet interval: prior activation order first, then tabs
+  // nearest the active one. User activity cancels remaining speculative work.
+  useEffect(() => {
+    if (restoringSession) {
+      restoreStarted.current = true;
+      return;
+    }
+    if (!restoreStarted.current) return;
+    restoreStarted.current = false;
+    if (automationOwnsSession) return;
+    setWarmOrderReady(true);
+    const queue = restoredTabWarmOrder(
+      openDocs.map((doc) => doc.path),
+      activePath,
+      savedWarmOrder.current,
+    );
+    let index = 0;
+    let timer = 0;
+    const warmNext = () => {
+      const path = queue[index++];
+      if (!path) return;
+      setRecentPaths((prev) => (prev.includes(path) ? prev : [...prev, path]));
+      timer = window.setTimeout(warmNext, 250);
+    };
+    timer = window.setTimeout(warmNext, 250);
+    return () => window.clearTimeout(timer);
+  }, [activePath, automationOwnsSession, openDocs, restoringSession]);
+  useEffect(() => {
+    if (!warmOrderReady || automationOwnsSession) return;
+    saveTabWarmOrder(recentPaths);
+  }, [automationOwnsSession, recentPaths, warmOrderReady]);
+  useEffect(() => {
+    const openPaths = new Set(openDocs.map((doc) => doc.path));
+    setRecentPaths((prev) => {
+      const next = prev.filter((path) => openPaths.has(path));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [openDocs]);
   // Format per open path, so a SHELLED heavyweight document's mount-policy cost doesn't decay to
   // ordinary weight merely because its census resources were released on eviction — see
   // `candidateWeight` in tabMountPolicy.ts.
@@ -433,7 +477,7 @@ export function App() {
         activePath,
         previousActivePath,
         protectedPaths,
-        recentPaths,
+        recentPaths: recentPaths.filter((path) => formatByPath.has(path)),
         formatByPath,
       }),
     [activePath, previousActivePath, protectedPaths, recentPaths, formatByPath],

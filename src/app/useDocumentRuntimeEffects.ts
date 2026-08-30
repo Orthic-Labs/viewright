@@ -29,7 +29,7 @@ function safelyUnlisten(listener: () => void): void {
   }
 }
 
-function nativeAutomationOwnsSession(): boolean {
+export function nativeAutomationOwnsSession(): boolean {
   return (
     import.meta.env.VITE_PDF_BENCH_AUTOPILOT === "1" ||
     import.meta.env.VITE_RESOURCE_MATRIX_AUTOPILOT === "1"
