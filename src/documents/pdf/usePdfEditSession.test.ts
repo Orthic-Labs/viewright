@@ -19,6 +19,7 @@ const APPEARANCE: PdfTextAppearance = {
 };
 
 const PAGE_GRAPH: PdfPageGraph = {
+  documentSha256: "deadbeef",
   page: 1,
   mediaBox: [0, 0, 612, 792],
   cropBox: [0, 0, 612, 792],
@@ -364,6 +365,62 @@ describe("usePdfEditSession — Add Text draft", () => {
 
     expect(committed).toMatchObject({ kind: "addText", page: 1, text: "new line" });
     expect(result.current.session.sourceCommands).toHaveLength(1);
+  });
+});
+
+describe("usePdfEditSession — OCR correction draft", () => {
+  it("seeds recognized text and commits a persisted correction command", () => {
+    const { result } = setup();
+    act(() =>
+      result.current.startOcrEditDraft({
+        id: "ocr-1",
+        page: 1,
+        lineId: "1:0:abc",
+        rect: { x: 20, y: 30, width: 100, height: 14 },
+        text: "Wrong total",
+        appearance: APPEARANCE,
+        coverColor: { r: 0.98, g: 0.98, b: 0.98, alpha: 1 },
+      }),
+    );
+    expect(result.current.session.draft).toMatchObject({
+      kind: "ocrEdit",
+      text: "Wrong total",
+      lineId: "1:0:abc",
+    });
+
+    act(() => result.current.updateDraftText("Correct total"));
+    let committed: PdfEditCommand | null = null;
+    act(() => {
+      committed = result.current.commitDraft();
+    });
+
+    expect(committed).toMatchObject({
+      kind: "correctOcrText",
+      page: 1,
+      lineId: "1:0:abc",
+      text: "Correct total",
+      backgroundProof: "nearUniform",
+    });
+  });
+
+  it("does not commit an unchanged OCR correction", () => {
+    const { result } = setup();
+    act(() =>
+      result.current.startOcrEditDraft({
+        id: "ocr-1",
+        page: 1,
+        lineId: "1:0:abc",
+        rect: { x: 20, y: 30, width: 100, height: 14 },
+        text: "Same text",
+        appearance: APPEARANCE,
+        coverColor: { r: 1, g: 1, b: 1, alpha: 1 },
+      }),
+    );
+    let committed: PdfEditCommand | null = null;
+    act(() => {
+      committed = result.current.commitDraft();
+    });
+    expect(committed).toBeNull();
   });
 });
 

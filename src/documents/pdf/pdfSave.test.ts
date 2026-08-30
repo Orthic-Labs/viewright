@@ -12,13 +12,26 @@ import type {
 
 // Isolated pdf.js render-verify (§10.2) must load a FRESH document from candidate bytes, never the
 // active on-screen PDFDocumentProxy — mock pdf.js entirely so the render-verify tests exercise
-// pdfSave.ts's own orchestration (open -> getPage -> render -> getTextContent -> destroy) without
+// pdfSave.ts's own orchestration (open -> getPage -> render -> stream text -> destroy) without
 // depending on a real worker/canvas backend.
 const { mockPage, mockDoc, getDocument } = vi.hoisted(() => {
+  const textStream = (text: string) => {
+    let emitted = false;
+    return {
+      getReader: () => ({
+        read: vi.fn(async () => {
+          if (emitted) return { done: true as const, value: undefined };
+          emitted = true;
+          return { done: false as const, value: { items: [{ str: text }] } };
+        }),
+        releaseLock: vi.fn(),
+      }),
+    };
+  };
   const mockPage = {
     getViewport: vi.fn(() => ({ width: 10, height: 10 })),
     render: vi.fn(() => ({ promise: Promise.resolve() })),
-    getTextContent: vi.fn(async () => ({ items: [{ str: "Hello world" }] })),
+    streamTextContent: vi.fn(() => textStream("Hello world")),
   };
   const mockDoc = {
     getPage: vi.fn(async () => mockPage),
@@ -224,7 +237,10 @@ describe("prepareAndVerifyPdfSave", () => {
 
     // A fresh document was opened from the candidate bytes (isolated pdf.js, §10.2) and disposed —
     // never the active on-screen PDFDocumentProxy, which this module never imports or references.
-    expect(getDocument).toHaveBeenCalledWith({ data: expect.any(Uint8Array) });
+    expect(getDocument).toHaveBeenCalledWith({
+      data: expect.any(Uint8Array),
+      wasmUrl: "/pdfjs/",
+    });
     expect(mockDoc.getPage).toHaveBeenCalledWith(1);
     expect(mockDoc.destroy).toHaveBeenCalledTimes(1);
 
@@ -240,7 +256,19 @@ describe("prepareAndVerifyPdfSave", () => {
 describe("verifyPdfCandidate", () => {
   it("resolves when every expected-text check is found in the extracted page text, and disposes the isolated document", async () => {
     mockDoc.destroy.mockClear();
-    mockPage.getTextContent.mockResolvedValueOnce({ items: [{ str: "Hello world" }] });
+    mockPage.streamTextContent.mockReturnValueOnce({
+      getReader: () => {
+        let emitted = false;
+        return {
+          read: vi.fn(async () => {
+            if (emitted) return { done: true as const, value: undefined };
+            emitted = true;
+            return { done: false as const, value: { items: [{ str: "Hello world" }] } };
+          }),
+          releaseLock: vi.fn(),
+        };
+      },
+    });
 
     await expect(
       verifyPdfCandidate({
@@ -254,7 +282,22 @@ describe("verifyPdfCandidate", () => {
 
   it("rejects with PdfCandidateVerificationError (page-scoped) when expected text is missing after render, and still disposes the document", async () => {
     mockDoc.destroy.mockClear();
-    mockPage.getTextContent.mockResolvedValueOnce({ items: [{ str: "Something else entirely" }] });
+    mockPage.streamTextContent.mockReturnValueOnce({
+      getReader: () => {
+        let emitted = false;
+        return {
+          read: vi.fn(async () => {
+            if (emitted) return { done: true as const, value: undefined };
+            emitted = true;
+            return {
+              done: false as const,
+              value: { items: [{ str: "Something else entirely" }] },
+            };
+          }),
+          releaseLock: vi.fn(),
+        };
+      },
+    });
 
     const failure = verifyPdfCandidate({
       bytes: new Uint8Array([1]),

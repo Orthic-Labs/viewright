@@ -5,9 +5,12 @@
 import { createHash } from "node:crypto";
 import {
   createReadStream,
+  copyFileSync,
   existsSync,
+  mkdtempSync,
   readFileSync,
   readdirSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -15,6 +18,7 @@ import { mkdir } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawn, spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const MODES = new Set(["buffer", "url-native", "custom-range"]);
@@ -24,6 +28,7 @@ const DEFAULT_LATE_PAGE = 90;
 const DEFAULT_TIMEOUT_MS = 120_000;
 const POLL_MS = 200;
 const STOP_GRACE_MS = 5_000;
+export const INTERNAL_TEST_TEMP = process.platform === "darwin" ? "/private/tmp" : tmpdir();
 
 function usage() {
   return `Usage:
@@ -153,6 +158,24 @@ export async function fingerprintFixture(spec) {
     input.on("end", () => resolveHash(hash.digest("hex")));
   });
   return { ...spec, bytes: stat.size, sha256, sourceFilename: basename(spec.path) };
+}
+
+export function stageFixturesToInternal(
+  fixtures,
+  stageRoot = mkdtempSync(join(INTERNAL_TEST_TEMP, "viewright-pdf-bench-fixtures-")),
+) {
+  const staged = fixtures.map((fixture, index) => {
+    const destination = join(
+      stageRoot,
+      `${String(index + 1).padStart(2, "0")}-${fixture.sourceFilename}`,
+    );
+    copyFileSync(fixture.path, destination);
+    if (statSync(destination).size !== fixture.bytes) {
+      throw new Error(`Internal benchmark fixture copy changed size: ${fixture.sourceFilename}`);
+    }
+    return { ...fixture, path: destination };
+  });
+  return { stageRoot, fixtures: staged };
 }
 
 function runIdPart(value) {
@@ -650,38 +673,45 @@ export async function main(argv = process.argv.slice(2), dependencies = {}) {
     throw new Error(`Refusing to overwrite existing aggregate evidence: ${output}`);
   await mkdir(dirname(output), { recursive: true });
   const artifactRoot = nativeArtifactRoot();
-  const fixtures = [];
-  for (const fixture of options.fixtures) fixtures.push(await fingerprintFixture(fixture));
-
-  const runPrefix = `${new Date().toISOString().replace(/[:.]/g, "-")}-${process.pid}`;
-  const executions = buildPlan({
-    fixtures,
-    modes: options.modes,
-    repeats: options.repeats,
-    latePage: options.latePage,
-    password: options.password,
-    launch: options.launch,
-    artifactRoot,
-    runPrefix,
-  });
-  const complete = [];
-  for (const execution of executions) {
-    console.log(
-      `PDF bench ${execution.kind}: ${execution.fixture.label} ${execution.modes.join(",")} x${execution.repeats}`,
-    );
-    complete.push(
-      await runExecution({
-        execution,
-        launcher: options.launcher,
-        timeoutMs: options.timeoutMs,
-        ...dependencies,
-      }),
-    );
+  const sourceFixtures = [];
+  for (const fixture of options.fixtures) sourceFixtures.push(await fingerprintFixture(fixture));
+  const staged = stageFixturesToInternal(sourceFixtures);
+  try {
+    const runPrefix = `${new Date().toISOString().replace(/[:.]/g, "-")}-${process.pid}`;
+    const executions = buildPlan({
+      fixtures: staged.fixtures,
+      modes: options.modes,
+      repeats: options.repeats,
+      latePage: options.latePage,
+      password: options.password,
+      launch: options.launch,
+      artifactRoot,
+      runPrefix,
+    });
+    const complete = [];
+    for (const execution of executions) {
+      console.log(
+        `PDF bench ${execution.kind}: ${execution.fixture.label} ${execution.modes.join(",")} x${execution.repeats}`,
+      );
+      complete.push(
+        await runExecution({
+          execution,
+          launcher: options.launcher,
+          timeoutMs: options.timeoutMs,
+          ...dependencies,
+        }),
+      );
+    }
+    const result = aggregate(complete, options);
+    writeFileSync(output, `${JSON.stringify(result, null, 2)}\n`, {
+      encoding: "utf8",
+      flag: "wx",
+    });
+    console.log(`PDF benchmark aggregate: ${output}`);
+    return { output, result };
+  } finally {
+    rmSync(staged.stageRoot, { recursive: true, force: true });
   }
-  const result = aggregate(complete, options);
-  writeFileSync(output, `${JSON.stringify(result, null, 2)}\n`, { encoding: "utf8", flag: "wx" });
-  console.log(`PDF benchmark aggregate: ${output}`);
-  return { output, result };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

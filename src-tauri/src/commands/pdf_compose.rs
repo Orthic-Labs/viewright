@@ -73,15 +73,9 @@
 //!   uses a conservative `chars * size_pt * 0.5` em-width estimate — the standard rough average
 //!   glyph width — before falling back to a real check on save/render (`verifyPdfCandidate`, §10.2,
 //!   is the actual ground truth downstream).
-//! - **`compose_pdf_preview`'s "affected pages as metadata."** §9.4's frozen signature returns
-//!   exactly `Result<tauri::ipc::Response, PdfEditError>` with a comment that affected pages travel
-//!   "as metadata," but `tauri::ipc::Response` carries only a raw byte body — there is no documented
-//!   side channel for structured metadata on this type in this codebase (no other command in this
-//!   crate returns `ipc::Response` to check against). This implementation honors the frozen return
-//!   type literally: the response body is exactly the candidate bytes, and affected-page metadata is
-//!   NOT emitted by this command. Whichever lane wires the frontend recompose call (§9.4's consumer)
-//!   will need a second, explicit way to learn affected pages (a companion command, or deriving them
-//!   from the request's own `source_commands`) — flagged here rather than silently invented.
+//! - **`compose_pdf_preview`'s "affected pages as metadata."** Candidate bytes return as a JSON
+//!   byte array because WKWebView fails while decoding Tauri's raw-response stream. Frontend derives
+//!   affected pages from request commands, so no second metadata channel is required.
 //! - **`FontCatalog` construction for this command.** `pdf_font.rs`'s process-wide cached
 //!   `FontCatalog::shared()` is a private associated function (not `pub`), so it cannot be called
 //!   from this module. This file keeps its own `OnceLock`-cached catalog built via the public
@@ -100,8 +94,9 @@ use super::common::authorize_existing_for_read;
 use super::pdf_font::{build_to_unicode_cmap, subset_for_pdf, FontCatalog};
 use super::pdf_inspect::{simple_font_identity_bytes, walk_page_graph};
 use super::pdf_model::{
-    document_sha256, ComposedCandidate, PdfEditCommand, PdfEditError, PdfFontResolver, PdfPoint,
-    PdfRect, PdfSourceLocator, PdfSourceSpan, PdfTextAppearance, PdfTextEditState, ResolvedPdfFont,
+    document_sha256, effective_pdf_edit_commands, ComposedCandidate, PdfColor, PdfEditCommand,
+    PdfEditError, PdfFontResolver, PdfOcrBackgroundProof, PdfPoint, PdfRect, PdfSourceLocator,
+    PdfSourceSpan, PdfTextAppearance, PdfTextEditState, ResolvedPdfFont,
 };
 
 // -------------------------------------------------------------------------------------------
@@ -158,7 +153,7 @@ pub fn compose_candidate(
 
     let mut affected_pages: Vec<u32> = Vec::new();
 
-    for command in commands {
+    for command in effective_pdf_edit_commands(commands) {
         let page = match command {
             PdfEditCommand::ReplaceSourceText {
                 locator,
@@ -187,6 +182,24 @@ pub fn compose_candidate(
                 appearance,
                 ..
             } => apply_add_text(&mut doc, *page, *anchor, text, appearance, fonts)?,
+            PdfEditCommand::CorrectOcrLine {
+                page,
+                rect,
+                text,
+                appearance,
+                cover_color,
+                background_proof,
+                ..
+            } => apply_correct_ocr_text(
+                &mut doc,
+                *page,
+                *rect,
+                text,
+                appearance,
+                *cover_color,
+                *background_proof,
+                fonts,
+            )?,
         };
         if !affected_pages.contains(&page) {
             affected_pages.push(page);
@@ -517,6 +530,166 @@ fn apply_add_text(
     Ok(page)
 }
 
+/// Covers one OCR line's proven near-uniform background, then appends a fresh Type0 text object.
+/// Existing page content streams and source operators remain untouched.
+#[allow(clippy::too_many_arguments)]
+fn apply_correct_ocr_text(
+    doc: &mut Document,
+    page: u32,
+    rect: PdfRect,
+    text: &str,
+    appearance: &PdfTextAppearance,
+    cover_color: PdfColor,
+    background_proof: PdfOcrBackgroundProof,
+    fonts: &dyn PdfFontResolver,
+) -> Result<u32, PdfEditError> {
+    let page_id = pages_lookup(doc, page)?;
+    let page_bounds = page_bounds(doc, page_id)?;
+    validate_ocr_correction(
+        page_bounds,
+        rect,
+        text,
+        appearance,
+        cover_color,
+        background_proof,
+        page_rotation(doc, page_id)?,
+    )?;
+
+    let resolved = fonts.resolve(&appearance.font_id)?;
+    fonts.glyphs_for_text(&resolved, text)?;
+    let width = measure_advance_1000(&resolved, text) / 1000.0 * appearance.size_pt;
+    if width > rect.width || appearance.size_pt > rect.height {
+        return Err(PdfEditError::TextOverflow);
+    }
+    let (font_obj_id, cid_codes) = embed_type0_font(doc, &resolved, text)?;
+    let resource_name = add_font_resource(doc, page_id, font_obj_id)?;
+
+    let mut content = Content::decode(&[]).map_err(|_| PdfEditError::MalformedContent)?;
+    content.operations =
+        build_ocr_correction_operations(&resource_name, appearance, rect, cover_color, &cid_codes);
+    let encoded = content
+        .encode()
+        .map_err(|_| PdfEditError::MalformedContent)?;
+    let new_stream_id = doc.add_object(Stream::new(dictionary! {}, encoded));
+    append_content_stream(doc, page_id, new_stream_id)?;
+    Ok(page)
+}
+
+fn validate_ocr_correction(
+    page_bounds: PdfRect,
+    rect: PdfRect,
+    text: &str,
+    appearance: &PdfTextAppearance,
+    cover_color: PdfColor,
+    background_proof: PdfOcrBackgroundProof,
+    rotation: i64,
+) -> Result<(), PdfEditError> {
+    if rotation != 0 {
+        return Err(PdfEditError::UnsupportedTransform);
+    }
+    if !matches!(background_proof, PdfOcrBackgroundProof::NearUniform)
+        || !is_finite_color(cover_color)
+        || cover_color.alpha < 1.0
+        || !is_finite_color(appearance.color)
+        || !appearance.size_pt.is_finite()
+        || appearance.size_pt <= 0.0
+        || text.is_empty()
+        || !is_finite_rect(page_bounds)
+        || page_bounds.width <= 0.0
+        || page_bounds.height <= 0.0
+        || !is_finite_rect(rect)
+        || rect.width <= 0.0
+        || rect.height <= 0.0
+        || !page_bounds.contains(rect)
+    {
+        return Err(PdfEditError::TextOverflow);
+    }
+    Ok(())
+}
+
+fn is_finite_rect(rect: PdfRect) -> bool {
+    rect.x.is_finite() && rect.y.is_finite() && rect.width.is_finite() && rect.height.is_finite()
+}
+
+fn is_finite_color(color: PdfColor) -> bool {
+    color.r.is_finite()
+        && color.g.is_finite()
+        && color.b.is_finite()
+        && color.alpha.is_finite()
+        && (0.0..=1.0).contains(&color.r)
+        && (0.0..=1.0).contains(&color.g)
+        && (0.0..=1.0).contains(&color.b)
+        && (0.0..=1.0).contains(&color.alpha)
+}
+
+fn page_bounds(doc: &Document, page_id: ObjectId) -> Result<PdfRect, PdfEditError> {
+    let values = inherited_page_array(doc, page_id, b"CropBox")
+        .or_else(|| inherited_page_array(doc, page_id, b"MediaBox"))
+        .ok_or(PdfEditError::MalformedContent)?;
+    if values.len() != 4 {
+        return Err(PdfEditError::MalformedContent);
+    }
+    let x0 = values[0];
+    let y0 = values[1];
+    let width = values[2] - x0;
+    let height = values[3] - y0;
+    Ok(PdfRect {
+        x: x0,
+        y: y0,
+        width,
+        height,
+    })
+}
+
+fn page_rotation(doc: &Document, page_id: ObjectId) -> Result<i64, PdfEditError> {
+    Ok(inherited_page_number(doc, page_id, b"Rotate").unwrap_or(0))
+}
+
+fn inherited_page_array(doc: &Document, mut page_id: ObjectId, key: &[u8]) -> Option<Vec<f64>> {
+    for _ in 0..64 {
+        let dict = doc.get_object(page_id).ok()?.as_dict().ok()?;
+        if let Ok(value) = dict.get(key) {
+            let value = match value {
+                Object::Reference(id) => doc.get_object(*id).ok()?,
+                value => value,
+            };
+            let array = value.as_array().ok()?;
+            return array.iter().map(object_number).collect();
+        }
+        page_id = match dict.get(b"Parent").ok()? {
+            Object::Reference(id) => *id,
+            _ => return None,
+        };
+    }
+    None
+}
+
+fn object_number(value: &Object) -> Option<f64> {
+    match value {
+        Object::Integer(value) => Some(*value as f64),
+        Object::Real(value) => Some(*value as f64),
+        _ => None,
+    }
+}
+
+fn inherited_page_number(doc: &Document, mut page_id: ObjectId, key: &[u8]) -> Option<i64> {
+    for _ in 0..64 {
+        let dict = doc.get_object(page_id).ok()?.as_dict().ok()?;
+        if let Ok(value) = dict.get(key) {
+            let value = match value {
+                Object::Reference(id) => doc.get_object(*id).ok()?,
+                value => value,
+            };
+            return value.as_i64().ok();
+        }
+        page_id = match dict.get(b"Parent").ok()? {
+            Object::Reference(id) => *id,
+            _ => return None,
+        };
+    }
+    None
+}
+
 /// Appends `new_stream_id` to the page's `/Contents` array without touching any existing stream
 /// object — §9.3: "Do not mutate existing content operators," and §5.2's stream-boundary rule.
 fn append_content_stream(
@@ -758,6 +931,49 @@ fn build_text_object_operations(
     ]
 }
 
+/// Isolated correction stream: opaque cover first, then embedded text with the same Type0 font
+/// and ToUnicode mapping used by ordinary AddText/local rewrites.
+fn build_ocr_correction_operations(
+    resource_name: &[u8],
+    appearance: &PdfTextAppearance,
+    rect: PdfRect,
+    cover_color: PdfColor,
+    cid_codes: &[u16],
+) -> Vec<Operation> {
+    let mut operations = vec![
+        Operation::new("q", vec![]),
+        Operation::new(
+            "rg",
+            vec![
+                Object::Real(cover_color.r as f32),
+                Object::Real(cover_color.g as f32),
+                Object::Real(cover_color.b as f32),
+            ],
+        ),
+        Operation::new(
+            "re",
+            vec![
+                Object::Real(rect.x as f32),
+                Object::Real(rect.y as f32),
+                Object::Real(rect.width as f32),
+                Object::Real(rect.height as f32),
+            ],
+        ),
+        Operation::new("f", vec![]),
+        Operation::new("Q", vec![]),
+    ];
+    operations.extend(build_text_object_operations(
+        resource_name,
+        appearance,
+        PdfPoint {
+            x: rect.x,
+            y: rect.y + rect.height * 0.18,
+        },
+        cid_codes,
+    ));
+    operations
+}
+
 // -------------------------------------------------------------------------------------------
 // Content-stream mutation helpers shared by §9.1/§9.2
 // -------------------------------------------------------------------------------------------
@@ -880,14 +1096,12 @@ pub struct ComposePdfPreviewRequest {
 /// (`inspect_pdf_page`): `source_path` must already be a broker-granted read target, checked
 /// in-body via [`authorize_existing_for_read`].
 ///
-/// See this module's top doc comment for the "affected pages as metadata" judgment call: this
-/// implementation returns candidate bytes only, honoring the frozen `Result<tauri::ipc::Response,
-/// PdfEditError>` return type literally.
+/// See this module's top doc comment for the "affected pages as metadata" judgment call.
 #[tauri::command]
 pub async fn compose_pdf_preview(
     request: ComposePdfPreviewRequest,
     broker: State<'_, PathBroker>,
-) -> Result<tauri::ipc::Response, PdfEditError> {
+) -> Result<Vec<u8>, PdfEditError> {
     let read_path = authorize_existing_for_read(&request.source_path, &broker)
         .map_err(|_| PdfEditError::MalformedContent)?;
     let bytes = std::fs::read(&read_path).map_err(|_| PdfEditError::MalformedContent)?;
@@ -896,7 +1110,7 @@ pub async fn compose_pdf_preview(
     }
 
     let candidate = compose_candidate(&bytes, &request.source_commands, shared_font_catalog())?;
-    Ok(tauri::ipc::Response::new(candidate.bytes))
+    Ok(candidate.bytes)
 }
 
 /// This module's own process-wide cached [`FontCatalog`] — see module doc's `FontCatalog`
@@ -915,7 +1129,7 @@ mod tests {
     use super::*;
     use lopdf::{dictionary, Object as LObject, Stream as LStream};
 
-    use super::super::pdf_model::{GlyphId, PdfColor, PdfEditCommand};
+    use super::super::pdf_model::{GlyphId, PdfColor, PdfEditCommand, PdfOcrBackgroundProof};
 
     // -----------------------------------------------------------------------------------
     // Fixture builders
@@ -1605,6 +1819,160 @@ mod tests {
         let err = compose_candidate(&source, &[command], &FailingFontResolver)
             .expect_err("unknown font id must reject");
         assert!(matches!(err, PdfEditError::UnsupportedEncoding));
+    }
+
+    fn ocr_command(id: &str, line_id: &str, text: &str, rect: PdfRect) -> PdfEditCommand {
+        PdfEditCommand::CorrectOcrLine {
+            id: id.to_string(),
+            page: 1,
+            line_id: line_id.to_string(),
+            rect,
+            text: text.to_string(),
+            appearance: appearance("test-font", 18.0),
+            cover_color: PdfColor {
+                r: 1.0,
+                g: 1.0,
+                b: 1.0,
+                alpha: 1.0,
+            },
+            background_proof: PdfOcrBackgroundProof::NearUniform,
+        }
+    }
+
+    #[test]
+    fn correct_ocr_text_appends_cover_and_type0_text_stream() {
+        let doc = build_pdf(b"BT /F1 12 Tf 72 700 Td (Existing) Tj ET");
+        let source = doc_bytes(&doc);
+        let resolver = TestFontResolver {
+            id: "test-font",
+            bytes: installable_font(),
+        };
+        let command = ocr_command(
+            "ocr-1",
+            "line-1",
+            "Hi",
+            PdfRect {
+                x: 100.0,
+                y: 100.0,
+                width: 100.0,
+                height: 30.0,
+            },
+        );
+        let candidate = compose_candidate(&source, &[command], &resolver).expect("compose OCR");
+        let out = Document::load_mem(&candidate.bytes).expect("reopen candidate");
+        let page_id = out.get_pages()[&1];
+        let page = out
+            .get_object(page_id)
+            .expect("page")
+            .as_dict()
+            .expect("dict");
+        let contents = page
+            .get(b"Contents")
+            .expect("contents")
+            .as_array()
+            .expect("array");
+        let stream_id = contents
+            .last()
+            .expect("new stream")
+            .as_reference()
+            .expect("ref");
+        let stream = out
+            .get_object(stream_id)
+            .expect("stream")
+            .as_stream()
+            .expect("stream");
+        let content = Content::decode(&stream.decompressed_content().expect("decode stream"))
+            .expect("content operations");
+        let operators: Vec<&str> = content
+            .operations
+            .iter()
+            .map(|operation| operation.operator.as_str())
+            .collect();
+        assert_eq!(&operators[..5], &["q", "rg", "re", "f", "Q"]);
+        assert!(operators.windows(2).any(|window| window == ["BT", "Tf"]));
+
+        let out_sha = document_sha256(&candidate.bytes);
+        let graph = walk_page_graph(&out, &out_sha, 1).expect("reinspect");
+        assert!(graph.islands.iter().any(|island| island.text == "Hi"));
+    }
+
+    #[test]
+    fn correct_ocr_text_duplicate_line_id_last_wins() {
+        let doc = build_pdf(b"BT /F1 12 Tf 72 700 Td (Existing) Tj ET");
+        let source = doc_bytes(&doc);
+        let resolver = TestFontResolver {
+            id: "test-font",
+            bytes: installable_font(),
+        };
+        let rect = PdfRect {
+            x: 100.0,
+            y: 100.0,
+            width: 100.0,
+            height: 30.0,
+        };
+        let commands = vec![
+            ocr_command("ocr-old", "line-1", "Hi", rect),
+            ocr_command("ocr-new", "line-1", "Hi", rect),
+        ];
+        let candidate = compose_candidate(&source, &commands, &resolver).expect("compose OCR");
+        let out = Document::load_mem(&candidate.bytes).expect("reopen candidate");
+        let out_sha = document_sha256(&candidate.bytes);
+        let graph = walk_page_graph(&out, &out_sha, 1).expect("reinspect");
+        assert_eq!(
+            graph
+                .islands
+                .iter()
+                .filter(|island| island.text == "Hi")
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn correct_ocr_text_rejects_rotation_and_out_of_bounds_rect() {
+        let mut rotated = build_pdf(b"BT /F1 12 Tf 72 700 Td (Existing) Tj ET");
+        let page_id = rotated.get_pages()[&1];
+        rotated
+            .get_object_mut(page_id)
+            .expect("page")
+            .as_dict_mut()
+            .expect("dict")
+            .set("Rotate", 90);
+        let rotated_source = doc_bytes(&rotated);
+        let resolver = TestFontResolver {
+            id: "test-font",
+            bytes: installable_font(),
+        };
+        let rect = PdfRect {
+            x: 100.0,
+            y: 100.0,
+            width: 100.0,
+            height: 30.0,
+        };
+        assert!(matches!(
+            compose_candidate(
+                &rotated_source,
+                &[ocr_command("r", "line", "Hi", rect)],
+                &resolver
+            ),
+            Err(PdfEditError::UnsupportedTransform)
+        ));
+
+        let source = doc_bytes(&build_pdf(b"BT /F1 12 Tf 72 700 Td (Existing) Tj ET"));
+        let bad_rect = PdfRect {
+            x: 600.0,
+            y: 100.0,
+            width: 100.0,
+            height: 30.0,
+        };
+        assert!(matches!(
+            compose_candidate(
+                &source,
+                &[ocr_command("b", "line", "Hi", bad_rect)],
+                &resolver
+            ),
+            Err(PdfEditError::TextOverflow)
+        ));
     }
 
     #[test]

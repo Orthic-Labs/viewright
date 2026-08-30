@@ -4,6 +4,7 @@ import type { OcrLine } from "./pdfOcr";
 export function PdfOcrLayer({ lines }: { lines: OcrLine[] }) {
   return (
     <div
+      role="group"
       aria-label="Recognized text"
       className="pdfOcrLayer"
       style={{

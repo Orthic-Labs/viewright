@@ -141,7 +141,7 @@ export function directedHeavyPairs(fixtures) {
   return heavy.flatMap((a) => heavy.filter((b) => b !== a).map((b) => ({ a, b })));
 }
 
-async function makeStressPlan({ root, fixtures, count, runId }) {
+async function makeStressPlan({ fixtures, count, runId }) {
   // Stage disposable stress copies on the INTERNAL OS temp volume, never in the repo's own .cache:
   // when the checkout lives on a removable/external volume, opening documents from there makes macOS
   // prompt for removable-volume access on every run. These copies are deleted after the run, so a
@@ -209,7 +209,7 @@ export async function main(argv = process.argv.slice(2)) {
   }
 
   for (const count of args.stress) {
-    const stress = await makeStressPlan({ root, fixtures, count, runId: prefix });
+    const stress = await makeStressPlan({ fixtures, count, runId: prefix });
     try {
       records.push(
         await runPlan({

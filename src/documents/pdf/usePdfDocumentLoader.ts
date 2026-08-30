@@ -17,6 +17,7 @@ import {
   markPdfBenchError,
 } from "./pdfBench";
 import { preparePdfLoading, type PreparedPdfLoading } from "./pdfBenchTransport";
+import { PDF_JS_WASM_URL } from "./pdfJsAssets";
 
 /** Benchmark-only password injection; production & manual unlocks always use the prompt. */
 export function getPdfBenchPassword(): string | null {
@@ -24,10 +25,6 @@ export function getPdfBenchPassword(): string | null {
   const password = import.meta.env.VITE_PDF_BENCH_PASSWORD as string | undefined;
   return password ? password : null;
 }
-
-// pdf.js fetches its image decoders (jbig2/openjpeg/qcms) by exact filename from this directory.
-// The `pdfjsWasmAssets` Vite plugin serves them verbatim at /pdfjs/ in both dev and build.
-const pdfJsWasmUrl = "/pdfjs/";
 
 interface UsePdfDocumentLoaderArgs {
   documentPath: string;
@@ -113,7 +110,7 @@ export function usePdfDocumentLoader({
         url,
         mode,
         signal: controller.signal,
-        wasmUrl: pdfJsWasmUrl,
+        wasmUrl: PDF_JS_WASM_URL,
       });
       task = preparedLoad.task;
       releaseWorkerCensus = acquireResource({

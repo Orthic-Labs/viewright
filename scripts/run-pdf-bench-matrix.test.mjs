@@ -1,14 +1,45 @@
 import { EventEmitter } from "node:events";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, test } from "vitest";
 import {
   aggregate,
   artifactCandidates,
   buildPlan,
+  INTERNAL_TEST_TEMP,
   parseArgs,
   runExecution,
+  stageFixturesToInternal,
   validateExecutionResults,
   waitForResults,
 } from "./run-pdf-bench-matrix.mjs";
+
+test("matrix stages opened PDF fixtures on internal system temp", () => {
+  const sourceRoot = mkdtempSync(join(tmpdir(), "viewright-bench-fixture-source-"));
+  const source = join(sourceRoot, "ordinary.pdf");
+  writeFileSync(source, "pdf fixture");
+  const staged = stageFixturesToInternal([
+    {
+      path: source,
+      sourceFilename: "ordinary.pdf",
+      bytes: 11,
+      sha256: "a".repeat(64),
+      label: "ordinary",
+    },
+  ]);
+  try {
+    expect(staged.fixtures[0].path.startsWith(INTERNAL_TEST_TEMP)).toBe(true);
+    if (process.platform === "darwin") {
+      expect(staged.fixtures[0].path.startsWith("/private/tmp/")).toBe(true);
+    }
+    expect(staged.fixtures[0].path.startsWith(process.cwd())).toBe(false);
+    expect(readFileSync(staged.fixtures[0].path, "utf8")).toBe("pdf fixture");
+  } finally {
+    rmSync(staged.stageRoot, { recursive: true, force: true });
+    rmSync(sourceRoot, { recursive: true, force: true });
+  }
+});
 
 function validResult(execution, mode) {
   const snapshot = {

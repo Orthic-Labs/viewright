@@ -139,11 +139,15 @@ Built:
 - print
 - restore last page/zoom/view state
 - native rendering for scanned/image PDFs through stable `/pdfjs/` decoder WASM assets
+- manual per-page OCR & sequential whole-document OCR for scanned pages, with progress, searchable
+  recognized-text overlays, & page/document performance/error diagnostics
+- click-to-correct recognized text on upright, near-uniform scan backgrounds; Save appends a local
+  opaque cover plus embedded searchable replacement text without reconstructing source page content
 - explicit Edit PDF mode over an authoritative Rust source graph: stable stream/operator/glyph
   locators & digests identify exact editable text islands, including repeated/split-run text
 - click-to-edit existing text & click-to-add text, inline page-positioned, with exact-instance
   targeting (no occurrence-index/first-match fallback)
-- font catalog with bundled & system fonts; embedding/subsetting permission checks, Type0/CID
+- font catalog with bundled WOFF2 fonts decoded to SFNT plus system fonts; embedding/subsetting permission checks, Type0/CID
   subset embedding, & generated ToUnicode; original-font reuse only when its encoding provably
   round-trips the edit, else a typed rejection — no silent Base14 substitution
 - sparse content-stream mutation (exact-operand patch, local text-object rewrite, appended text
@@ -161,7 +165,7 @@ Not built:
 - base-page image/vector object editing
 - form filling
 - page insert/delete/reorder
-- OCR & replace-all
+- automatic persistent OCR layers for untouched recognized text & replace-all
 - right-to-left, vertical, & complex-script text shaping
 
 ## DOCX

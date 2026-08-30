@@ -40,4 +40,51 @@ describe("PdfToolbar", () => {
     fireEvent.change(size, { target: { value: "24" } });
     expect(input.onFreeTextSizeChange).toHaveBeenCalledWith(24);
   });
+
+  it("offers whole-document OCR with live completed/total progress", () => {
+    const input = {
+      ...props(),
+      numPages: 3,
+      ocrAvailable: true,
+      documentOcrState: {
+        status: "running" as const,
+        completed: 1,
+        total: 3,
+        scanned: 1,
+        skipped: 0,
+        failed: 0,
+      },
+      onRecognizeDocument: vi.fn(),
+    };
+    render(<PdfToolbar {...input} />);
+    expect(screen.getByRole("button", { name: "Recognizing all scanned pages" })).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent("1/3");
+  });
+
+  it("dispatches whole-document OCR for a single-page document", () => {
+    const input = {
+      ...props(),
+      ocrAvailable: true,
+      documentOcrState: {
+        status: "idle" as const,
+        completed: 0,
+        total: 0,
+        scanned: 0,
+        skipped: 0,
+        failed: 0,
+      },
+      onRecognizeDocument: vi.fn(),
+    };
+    render(<PdfToolbar {...input} />);
+    fireEvent.click(screen.getByRole("button", { name: "Recognize all scanned pages" }));
+    expect(input.onRecognizeDocument).toHaveBeenCalledOnce();
+  });
+
+  it("labels text editing to include recognized PDF text", () => {
+    render(<PdfToolbar {...props()} onToggleTextEdit={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Edit PDF text" })).toHaveAttribute(
+      "title",
+      "Edit PDF text, including recognized text",
+    );
+  });
 });

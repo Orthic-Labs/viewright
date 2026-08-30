@@ -193,6 +193,8 @@ pub struct PdfDocumentRevision {
 #[serde(rename_all = "camelCase")]
 pub struct PdfPageGraph {
     pub page: u32,
+    /// Revision identity for this page, including scanned pages that have no source text islands.
+    pub document_sha256: String,
     pub media_box: [f64; 4],
     pub crop_box: [f64; 4],
     pub rotation: i32,
@@ -605,6 +607,14 @@ pub struct PdfTextEditState {
     pub appearance: PdfTextAppearance,
 }
 
+/// Proof supplied by OCR/UI inspection that a line's background is safe to cover with an opaque
+/// rectangle. Only near-uniform backgrounds are accepted by the sparse OCR correction composer.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum PdfOcrBackgroundProof {
+    NearUniform,
+}
+
 /// Rust mirror of frontend `PdfEditCommand` (§6: `PdfSourceEdit | PdfAddText`). `#[serde(tag =
 /// "kind", rename_all = "camelCase")]` on a `PascalCase` variant name serializes/deserializes to
 /// exactly the same `"replaceSourceText"`/`"addText"` discriminant the frontend sends, so the two
@@ -636,6 +646,43 @@ pub enum PdfEditCommand {
         text: String,
         appearance: PdfTextAppearance,
     },
+    #[serde(rename = "correctOcrText")]
+    CorrectOcrLine {
+        id: String,
+        page: u32,
+        line_id: String,
+        rect: PdfRect,
+        text: String,
+        appearance: PdfTextAppearance,
+        cover_color: PdfColor,
+        background_proof: PdfOcrBackgroundProof,
+    },
+}
+
+/// Returns commands that remain active after collapsing OCR corrections by line identity. The
+/// last correction for a line wins; all existing command kinds retain their original order.
+pub(crate) fn effective_pdf_edit_commands(commands: &[PdfEditCommand]) -> Vec<&PdfEditCommand> {
+    use std::collections::HashMap;
+
+    let mut last_correction: HashMap<&str, usize> = HashMap::new();
+    for (index, command) in commands.iter().enumerate() {
+        if let PdfEditCommand::CorrectOcrLine { line_id, .. } = command {
+            last_correction.insert(line_id.as_str(), index);
+        }
+    }
+
+    commands
+        .iter()
+        .enumerate()
+        .filter_map(|(index, command)| match command {
+            PdfEditCommand::CorrectOcrLine { line_id, .. }
+                if last_correction.get(line_id.as_str()) != Some(&index) =>
+            {
+                None
+            }
+            _ => Some(command),
+        })
+        .collect()
 }
 
 /// Result of composing a source-command batch against fresh source bytes — the frozen
@@ -1067,6 +1114,7 @@ mod tests {
                 assert_eq!(after.text, "CAR YOU LIST, YOU WIN.");
             }
             PdfEditCommand::AddText { .. } => panic!("expected ReplaceSourceText"),
+            PdfEditCommand::CorrectOcrLine { .. } => panic!("expected ReplaceSourceText"),
         }
     }
 
@@ -1091,7 +1139,75 @@ mod tests {
                 assert_eq!(text, "New line");
             }
             PdfEditCommand::ReplaceSourceText { .. } => panic!("expected AddText"),
+            PdfEditCommand::CorrectOcrLine { .. } => panic!("expected AddText"),
         }
+    }
+
+    #[test]
+    fn pdf_edit_command_correct_ocr_text_round_trips() {
+        let command = PdfEditCommand::CorrectOcrLine {
+            id: "ocr-1".to_string(),
+            page: 1,
+            line_id: "line-7".to_string(),
+            rect: PdfRect {
+                x: 72.0,
+                y: 700.0,
+                width: 120.0,
+                height: 18.0,
+            },
+            text: "Corrected".to_string(),
+            appearance: sample_appearance(),
+            cover_color: PdfColor {
+                r: 1.0,
+                g: 1.0,
+                b: 1.0,
+                alpha: 1.0,
+            },
+            background_proof: PdfOcrBackgroundProof::NearUniform,
+        };
+        let json = serde_json::to_string(&command).expect("serialize");
+        assert!(json.contains("\"kind\":\"correctOcrText\""));
+        assert!(json.contains("\"lineId\":\"line-7\""));
+        assert!(json.contains("\"backgroundProof\":\"nearUniform\""));
+        let round_tripped: PdfEditCommand = serde_json::from_str(&json).expect("deserialize");
+        assert!(matches!(
+            round_tripped,
+            PdfEditCommand::CorrectOcrLine {
+                background_proof: PdfOcrBackgroundProof::NearUniform,
+                ..
+            }
+        ));
+        let invalid = json.replace("nearUniform", "gradient");
+        assert!(serde_json::from_str::<PdfEditCommand>(&invalid).is_err());
+    }
+
+    #[test]
+    fn effective_commands_last_ocr_correction_wins() {
+        let appearance = sample_appearance();
+        let correction = |id: &str, text: &str| PdfEditCommand::CorrectOcrLine {
+            id: id.to_string(),
+            page: 1,
+            line_id: "line-1".to_string(),
+            rect: PdfRect {
+                x: 0.0,
+                y: 0.0,
+                width: 100.0,
+                height: 20.0,
+            },
+            text: text.to_string(),
+            appearance: appearance.clone(),
+            cover_color: PdfColor {
+                r: 1.0,
+                g: 1.0,
+                b: 1.0,
+                alpha: 1.0,
+            },
+            background_proof: PdfOcrBackgroundProof::NearUniform,
+        };
+        let commands = vec![correction("old", "old"), correction("new", "new")];
+        let active = effective_pdf_edit_commands(&commands);
+        assert_eq!(active.len(), 1);
+        assert!(matches!(active[0], PdfEditCommand::CorrectOcrLine { text, .. } if text == "new"));
     }
 
     #[test]

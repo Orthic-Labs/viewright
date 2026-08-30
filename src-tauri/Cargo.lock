@@ -6037,7 +6037,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "viewright"
-version = "0.1.113"
+version = "0.1.114"
 dependencies = [
  "apple-native-keyring-store",
  "base64 0.23.1",
@@ -6082,6 +6082,7 @@ dependencies = [
  "windows 0.61.3",
  "windows-native-keyring-store",
  "winreg 0.56.0",
+ "wuff",
  "zbus-secret-service-keyring-store",
 ]
 
@@ -6977,6 +6978,17 @@ dependencies = [
  "windows-core 0.61.2",
  "windows-version",
  "x11-dl",
+]
+
+[[package]]
+name = "wuff"
+version = "0.2.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f625c6894838ab68e8c1c6e0f728e67363c9d4391cfa82333e58e6e30bc3a627"
+dependencies = [
+ "brotli-decompressor",
+ "bytes",
+ "flate2",
 ]
 
 [[package]]

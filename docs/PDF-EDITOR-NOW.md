@@ -17,14 +17,15 @@ ViewRight provides one explicit **Edit PDF** mode over its existing viewer. User
 4. undo document edits in memory;
 5. leave Edit PDF mode without writing;
 6. persist complete state only through Save, Save As, or Cmd/Ctrl+S; &
-7. reopen saved result in ViewRight & another conforming PDF reader with expected appearance/text.
+7. correct recognized text on safe, near-uniform scan backgrounds; &
+8. reopen saved result in ViewRight & another conforming PDF reader with expected appearance/text.
 
 Current scope also preserves Highlight, Ink, FreeText, image Stamp, links, viewing, printing, search,
 zoom, rotation, & navigation.
 
-Deferred: objects, images as editable document objects, page operations, forms, OCR, replace-all,
-advanced typography, paragraph reflow, complex-script shaping, exports, collaboration, & broad
-ONLYOFFICE parity.
+Deferred: objects, images as editable document objects, page operations, forms, automatic persistent
+OCR layers for untouched text, replace-all, advanced typography, paragraph reflow, complex-script
+shaping, exports, collaboration, & broad ONLYOFFICE parity.
 
 ## 2. Evidence & design derivation
 
@@ -122,6 +123,11 @@ Edit infrastructure may inspect lazily, but it cannot intercept ordinary viewing
   only through Save/Save As.
 - Unsupported content remains viewable & unchanged.
 - “Couldn’t find text” is prohibited. UI maps a typed reason to actionable copy.
+- Clicking recognized text seeds its current text & page geometry. Upright lines over a proven
+  near-uniform background become `correctOcrText` commands in shared history.
+- Saving recognized-text correction appends a bounded opaque cover plus embedded Type0 searchable
+  text. Original scan/image objects remain untouched. Rotated, textured, out-of-page, unsupported
+  glyph, & overflowing corrections reject before commit.
 
 ### 3.3 Overflow
 
@@ -471,8 +477,8 @@ pub trait PdfFontResolver {
 }
 ~~~
 
-Font ID, not family label, crosses Save boundary. Catalog includes bundled fonts such as
-Source Serif 4 plus eligible system fonts.
+Font ID, not family label, crosses Save boundary. Catalog decodes bundled WOFF2 fonts such as
+Source Serif 4 to SFNT before parsing/subsetting, & includes eligible system fonts.
 
 ### 7.3 Font choice rules
 

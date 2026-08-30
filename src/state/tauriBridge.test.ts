@@ -300,11 +300,11 @@ describe("composePdfPreview", () => {
   });
 
   it("sends source path/sha/commands and derives affectedPages from the request's own commands", async () => {
-    const candidateBytes = new Uint8Array([1, 2, 3, 4]).buffer;
+    const candidateBytes = [1, 2, 3, 4];
     core.invoke.mockResolvedValueOnce(candidateBytes);
 
     const request = {
-      sourcePath: "D:\\docs\\sample.pdf",
+      sourcePath: "D:\\docs\\ação.pdf",
       expectedSourceSha256: "a".repeat(64),
       sourceCommands: [
         {
@@ -359,16 +359,14 @@ describe("preparePdfSave", () => {
     Object.defineProperty(window, "__TAURI_INTERNALS__", { configurable: true, value: {} });
   });
 
-  it("calls prepare_pdf_save with the raw annotation bytes and header metadata, then fetches the candidate", async () => {
+  it("sends base64 annotation bytes and returns JSON candidate bytes", async () => {
     core.invoke.mockResolvedValueOnce({
       token: "token-123",
       candidateSha256: "b".repeat(64),
+      candidateBytes: [9, 9, 9],
       affectedPages: [1],
       expectedText: [{ page: 1, text: "Howdy" }],
     });
-    const candidateBytes = new Uint8Array([9, 9, 9]).buffer;
-    core.invoke.mockResolvedValueOnce(candidateBytes);
-
     const annotationPdfBytes = new Uint8Array([1, 2, 3]);
     const request = {
       sourcePath: "D:\\docs\\sample.pdf",
@@ -379,23 +377,15 @@ describe("preparePdfSave", () => {
 
     const result = await preparePdfSave(request);
 
-    expect(core.invoke).toHaveBeenNthCalledWith(
-      1,
-      "prepare_pdf_save",
-      annotationPdfBytes,
-      expect.objectContaining({
-        headers: expect.objectContaining({
-          "x-viewright-pdf-save-meta": JSON.stringify({
-            sourcePath: request.sourcePath,
-            expectedSourceSha256: request.expectedSourceSha256,
-            sourceCommands: request.sourceCommands,
-          }),
-        }),
-      }),
-    );
-    expect(core.invoke).toHaveBeenNthCalledWith(2, "fetch_prepared_pdf_save_candidate", {
-      token: "token-123",
+    expect(core.invoke).toHaveBeenNthCalledWith(1, "prepare_pdf_save", {
+      request: {
+        sourcePath: request.sourcePath,
+        expectedSourceSha256: request.expectedSourceSha256,
+        annotationPdfBase64: "AQID",
+        sourceCommands: request.sourceCommands,
+      },
     });
+    expect(core.invoke).toHaveBeenCalledTimes(1);
 
     expect(result).toEqual({
       token: "token-123",

@@ -287,7 +287,10 @@ export async function writeDocument(
 // exactly the call-stack-pressure risk the loop below was already written to avoid. Not a clear
 // improvement, so kept unchanged per the audit's own guidance.
 function arrayBufferToBase64(ab: ArrayBuffer): string {
-  const bytes = new Uint8Array(ab);
+  return byteArrayToBase64(new Uint8Array(ab));
+}
+
+function byteArrayToBase64(bytes: Uint8Array): string {
   let bin = "";
   const chunk = 0x8000;
   for (let i = 0; i < bytes.length; i += chunk) {
@@ -341,11 +344,8 @@ export async function editImageExternal(path: string): Promise<void> {
 // occurrence-based edit path has no successor here; `usePdfEditSession`/`pdfSave` own the new
 // staged-command flow.
 //
-// Byte payloads never cross IPC as JSON arrays (§4): an uploaded byte body goes through Tauri's
-// raw `invoke` body (mirroring `writeDocumentBytes`'s base64-array precedent isn't applicable here
-// since these commands want raw bytes, not base64 — see `preparePdfSave`'s use of the header/body
-// split below), and a returned raw body arrives as an ArrayBuffer from `invoke`, converted to a
-// `Uint8Array` at this boundary so callers get the exact wire shape `pdfEditModel.ts` declares.
+// PDF preview/save candidate bytes cross this boundary as ordinary JSON byte arrays. WKWebView's
+// Tauri raw-response stream fails on these commands, so reliability is preferred over wire size.
 
 import type {
   ComposePdfPreview,
@@ -425,17 +425,12 @@ export const listPdfFonts: ListPdfFonts = async (): Promise<PdfFontCatalogEntry[
 
 /** §9.4 `compose_pdf_preview`. Memory-only recomposition of staged source commands against fresh
  *  disk bytes, for committed-unsaved-edit preview re-render — no token, no retained candidate, no
- *  writes. The Rust command's frozen return type is a raw `tauri::ipc::Response` carrying exactly
- *  the candidate bytes (see `pdf_compose.rs`'s own doc comment: affected-page metadata is NOT
- *  emitted by this command, despite §9.4's "affected pages as metadata" wording — there is no
- *  metadata side channel on `tauri::ipc::Response` in this Tauri version). This bridge function
- *  therefore derives `affectedPages` itself from `request.sourceCommands` (every command's target
- *  page, deduplicated and sorted) rather than inventing a value the backend never sends. */
+ *  writes. Candidate bytes use JSON; affected pages derive from request commands. */
 export const composePdfPreview: ComposePdfPreview = async (
   request: ComposePdfPreviewRequest,
 ): Promise<ComposedPdfPreview> => {
   requireTauriForPdfEdit("compose_pdf_preview");
-  const body = await invoke<ArrayBuffer>("compose_pdf_preview", {
+  const body = await invoke<number[]>("compose_pdf_preview", {
     request: {
       sourcePath: request.sourcePath,
       expectedSourceSha256: request.expectedSourceSha256,
@@ -452,23 +447,19 @@ export const composePdfPreview: ComposePdfPreview = async (
   };
 };
 
-/** JSON metadata shape `prepare_pdf_save` actually returns (`PreparedPdfSaveMeta` in
- *  `pdf_save.rs`) — candidate bytes are NOT included; see `preparePdfSave` below. */
+/** JSON shape `prepare_pdf_save` returns (`PreparedPdfSaveMeta` in `pdf_save.rs`). */
 interface RawPreparedPdfSaveMeta {
   token: string;
   candidateSha256: string;
+  candidateBytes: number[];
   affectedPages: number[];
   expectedText: Array<{ page: number; text: string }>;
 }
 
 /** §10.1 `prepare_pdf_save`. The frozen frontend `PreparePdfSave` type (`pdfEditModel.ts`) expects
  *  one call returning `PreparedPdfSave` (metadata + `candidateBytes` together), but the actual Rust
- *  implementation splits this into two commands (documented at length in `pdf_save.rs`'s own module
- *  doc comment): `prepare_pdf_save` returns JSON metadata only, over a request whose body must carry
- *  the raw `annotationPdfBytes` and whose JSON fields ride an `x-viewright-pdf-save-meta` header
- *  (§4/§10.1 both require metadata and raw bytes to travel as separate channels, never one mixed
- *  JSON-with-byte-array struct) — and a second command, `fetch_prepared_pdf_save_candidate`, hands
- *  back the raw candidate bytes for that token afterward.
+ *  implementation returns candidate bytes as a numeric JSON array because WKWebView cannot
+ *  reliably consume this staged candidate through Tauri's raw-response or large-base64 paths.
  *
  *  Judgment call: this bridge function internally calls both backend commands in sequence and
  *  combines their results into the single `PreparedPdfSave` shape B7's `pdfSave.ts` was written
@@ -482,25 +473,18 @@ export const preparePdfSave: PreparePdfSave = async (
   request: PreparePdfSaveRequest,
 ): Promise<PreparedPdfSave> => {
   requireTauriForPdfEdit("prepare_pdf_save");
-  const { invoke: tauriInvoke } = await import("@tauri-apps/api/core");
-  const meta = await tauriInvoke<RawPreparedPdfSaveMeta>("prepare_pdf_save", request.annotationPdfBytes, {
-    headers: {
-      "x-viewright-pdf-save-meta": JSON.stringify({
-        sourcePath: request.sourcePath,
-        expectedSourceSha256: request.expectedSourceSha256,
-        sourceCommands: request.sourceCommands,
-      }),
+  const meta = await invoke<RawPreparedPdfSaveMeta>("prepare_pdf_save", {
+    request: {
+      sourcePath: request.sourcePath,
+      expectedSourceSha256: request.expectedSourceSha256,
+      annotationPdfBase64: byteArrayToBase64(request.annotationPdfBytes),
+      sourceCommands: request.sourceCommands,
     },
   });
-
-  const candidateBody = await invoke<ArrayBuffer>("fetch_prepared_pdf_save_candidate", {
-    token: meta.token,
-  });
-
   return {
     token: meta.token,
     candidateSha256: meta.candidateSha256,
-    candidateBytes: toUint8Array(candidateBody),
+    candidateBytes: Uint8Array.from(meta.candidateBytes),
     affectedPages: meta.affectedPages,
     expectedText: meta.expectedText.map((check) => ({
       page: check.page,

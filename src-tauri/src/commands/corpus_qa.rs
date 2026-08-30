@@ -212,7 +212,11 @@ fn run_one(path: &PathBuf, catalog: &FontCatalog) -> FileReport {
                     match walk_page_graph(&reopened, &new_sha, 1) {
                         Err(e) => format!("typed reject on rewalk: {e}"),
                         Ok(graph) => {
-                            if graph.islands.iter().any(|i| i.text.contains("ViewRight QA")) {
+                            if graph
+                                .islands
+                                .iter()
+                                .any(|i| i.text.contains("ViewRight QA"))
+                            {
                                 "ok".into()
                             } else {
                                 "FATAL: added text missing after reopen".into()
@@ -284,10 +288,15 @@ fn corpus_qa_diagnose_one() {
             let new_graph = walk_page_graph(&reopened, &new_sha, page).expect("rewalk");
             println!("post-reopen islands on page {page}:");
             for i in &new_graph.islands {
-                if i.text.to_lowercase().contains(&after_text.to_lowercase()[..after_text.len().min(6)])
+                if i.text
+                    .to_lowercase()
+                    .contains(&after_text.to_lowercase()[..after_text.len().min(6)])
                     || i.id == island.id
                 {
-                    println!("  id={} text={:?} editable={} rejection={:?}", i.id, i.text, i.editable, i.rejection);
+                    println!(
+                        "  id={} text={:?} editable={} rejection={:?}",
+                        i.id, i.text, i.editable, i.rejection
+                    );
                 }
             }
             println!("total islands post-reopen: {}", new_graph.islands.len());
@@ -349,5 +358,8 @@ fn corpus_qa_matrix() {
             println!("    walk: {e}");
         }
     }
-    assert_eq!(fatal_count, 0, "{fatal_count} file(s) hit panics or fatal round-trip failures");
+    assert_eq!(
+        fatal_count, 0,
+        "{fatal_count} file(s) hit panics or fatal round-trip failures"
+    );
 }

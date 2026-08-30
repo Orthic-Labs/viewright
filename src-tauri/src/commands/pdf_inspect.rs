@@ -129,6 +129,7 @@ pub fn walk_page_graph(
     islands.extend(rejections);
 
     Ok(PdfPageGraph {
+        document_sha256: document_sha256.to_string(),
         page,
         media_box,
         crop_box,

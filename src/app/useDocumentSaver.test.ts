@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { LoadedDocument, ViewMode } from "../documents/types";
 import type { ImageSaveFunction } from "../documents/image/imageSave";
+import type { PdfSavePlan } from "../documents/pdf/pdfEditModel";
 import { useDocumentSaver } from "./useDocumentSaver";
 import { saveFileDialog, writeDocument, writeDocumentBytes } from "../state/tauriBridge";
 
@@ -53,6 +54,7 @@ function useHarness() {
   const docxSaver = useRef<(() => Promise<ArrayBuffer | null>) | null>(null);
   const docxSaversRef = useRef<Map<string, () => Promise<ArrayBuffer | null>>>(new Map());
   const pdfSaversRef = useRef<Map<string, () => Promise<Uint8Array | null>>>(new Map());
+  const pdfSavePlansRef = useRef<Map<string, () => Promise<PdfSavePlan>>>(new Map());
   const clearImageDirty = vi.fn();
   const writeImagePayload = vi.fn(async () => {});
   const releaseReplacedBackingPath = vi.fn();
@@ -77,13 +79,24 @@ function useHarness() {
     docxSaver,
     docxSaversRef,
     pdfSaversRef,
+    pdfSavePlansRef,
     clearImageDirty,
     writeImagePayload,
     releaseReplacedBackingPath,
     withTabKey,
   });
 
-  return { saver, openDocs, activePath, views, error, imageSaversRef, docxSaversRef, pdfSaversRef };
+  return {
+    saver,
+    openDocs,
+    activePath,
+    views,
+    error,
+    imageSaversRef,
+    docxSaversRef,
+    pdfSaversRef,
+    pdfSavePlansRef,
+  };
 }
 
 describe("useDocumentSaver", () => {
@@ -179,5 +192,36 @@ describe("useDocumentSaver", () => {
     expect(new Uint8Array(vi.mocked(writeDocumentBytes).mock.calls[0][1])).toEqual(
       new Uint8Array([37, 80, 68, 70]),
     );
+  });
+
+  it("prefers atomic PDF save plan for source or OCR edits", async () => {
+    vi.mocked(writeDocumentBytes).mockClear();
+    const { result } = renderHook(() => useHarness());
+    const pdf = {
+      path: "D:\\docs\\report.pdf",
+      displayName: "report.pdf",
+      format: "pdf" as const,
+      content: "",
+    };
+    const didCommit = vi.fn(async () => {});
+    const commit = vi.fn(async () => ({
+      committedPath: pdf.path,
+      committedSha256: "saved-sha",
+      affectedPages: [1],
+      revision: { documentSha256: "saved-sha", pageCount: 1, pages: [] },
+    }));
+    result.current.pdfSavePlansRef.current.set(pdf.path, async () => ({ commit, didCommit }));
+
+    let saved: string | null = null;
+    await act(async () => {
+      saved = await result.current.saver.onSave(pdf);
+    });
+
+    expect(saved).toBe(pdf.path);
+    expect(commit).toHaveBeenCalledWith();
+    expect(didCommit).toHaveBeenCalledWith(
+      expect.objectContaining({ committedSha256: "saved-sha" }),
+    );
+    expect(writeDocumentBytes).not.toHaveBeenCalled();
   });
 });

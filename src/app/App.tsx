@@ -134,6 +134,7 @@ export function App() {
     docxSaver,
     docxSaversRef,
     pdfSaversRef,
+    pdfSavePlansRef,
     onImageChange,
     onPdfDirtyChange,
     imageSaver,
@@ -1126,6 +1127,7 @@ export function App() {
               imageSaver={imageSaver}
               docxSaversRef={docxSaversRef}
               pdfSaversRef={pdfSaversRef}
+              pdfSavePlansRef={pdfSavePlansRef}
               imageSaversRef={imageSaversRef}
               setDocxMenu={setDocxMenu}
               setPdfPrint={registerPdfPrint}

@@ -26,6 +26,7 @@ describe("PdfOcrLayer", () => {
     });
     expect(text.style.userSelect).toBe("text");
     expect(text.parentElement).toHaveAttribute("aria-label", "Recognized text");
+    expect(text.parentElement).toHaveAttribute("role", "group");
   });
 
   it("mounts the OCR layer inside the explicit relative page slot", () => {
@@ -53,5 +54,31 @@ describe("PdfOcrLayer", () => {
     const layer = screen.getByLabelText("Recognized text");
     expect(layer.parentElement).toHaveClass("relative");
     expect(layer.parentElement).toHaveAttribute("data-page", "1");
+  });
+
+  it("keeps an oversized page's left edge inside horizontal scroll range", () => {
+    render(
+      <PdfViewerBody
+        panel={null}
+        outline={null}
+        pdfDoc={null}
+        numPages={1}
+        current={1}
+        rotation={0}
+        base={{ w: 100, h: 200 }}
+        pageSizes={new Map()}
+        scale={2}
+        renderErrors={new Map()}
+        ocrLinesByPage={new Map()}
+        scrollRef={{ current: null }}
+        slotRefs={{ current: new Map() }}
+        onSelectDestination={vi.fn()}
+        onSelectPage={vi.fn()}
+      />,
+    );
+
+    const scroller = screen.getByRole("region", { name: "PDF pages" });
+    expect(scroller.firstElementChild).toHaveClass("min-w-full", "items-start");
+    expect(scroller.querySelector("[data-page='1']")).toHaveClass("mx-auto");
   });
 });

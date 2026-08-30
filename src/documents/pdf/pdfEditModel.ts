@@ -62,6 +62,7 @@ export interface PdfDocumentRevision {
 }
 
 export interface PdfPageGraph {
+  documentSha256: string;
   page: number;
   mediaBox: PdfQuad4;
   cropBox: PdfQuad4;
@@ -127,11 +128,13 @@ export interface PdfFontCatalogEntry {
 // Frontend session & commands (§6)
 // ---------------------------------------------------------------------------------------------
 
+export type PdfColor = { r: number; g: number; b: number; alpha: number };
+
 export type PdfTextAppearance = {
   fontId: string;
   family: string;
   sizePt: number;
-  color: { r: number; g: number; b: number; alpha: number };
+  color: PdfColor;
 };
 
 export type PdfSourceEdit = {
@@ -152,7 +155,19 @@ export type PdfAddText = {
   appearance: PdfTextAppearance;
 };
 
-export type PdfEditCommand = PdfSourceEdit | PdfAddText;
+export type PdfOcrCorrection = {
+  kind: "correctOcrText";
+  id: string;
+  page: number;
+  lineId: string;
+  rect: PdfRect;
+  text: string;
+  appearance: PdfTextAppearance;
+  coverColor: PdfColor;
+  backgroundProof: "nearUniform";
+};
+
+export type PdfEditCommand = PdfSourceEdit | PdfAddText | PdfOcrCorrection;
 
 /** Narrows `command` to `PdfSourceEdit`. Trivial given the `kind` discriminant, but kept as a named
  *  helper so call sites read intent rather than re-deriving the literal each time. */
@@ -163,6 +178,10 @@ export function isPdfSourceEdit(command: PdfEditCommand): command is PdfSourceEd
 /** Narrows `command` to `PdfAddText`. */
 export function isPdfAddText(command: PdfEditCommand): command is PdfAddText {
   return command.kind === "addText";
+}
+
+export function isPdfOcrCorrection(command: PdfEditCommand): command is PdfOcrCorrection {
+  return command.kind === "correctOcrText";
 }
 
 export type PdfEditSession = {
@@ -193,7 +212,7 @@ export interface PdfSelection {
  *  ("editor shows overflow on page & Save is disabled for that command"). Commit-time logic builds
  *  a `PdfSourceEdit` or `PdfAddText` from these fields. */
 export type PdfTextDraft = {
-  kind: "sourceEdit" | "addText";
+  kind: "sourceEdit" | "addText" | "ocrEdit";
   id: string;
   page: number;
   rect: PdfRect;
@@ -209,6 +228,10 @@ export type PdfTextDraft = {
   availableBounds: PdfRect | null;
   /** `addText` only: the clicked PDF-space anchor point. */
   anchor: PdfPoint | null;
+  /** `ocrEdit` only: stable recognized-line identity & locally sampled cover color. */
+  lineId?: string;
+  coverColor?: PdfColor;
+  backgroundProof?: "nearUniform";
   /** True once the current draft geometry has been measured to exceed `availableBounds` (§3.3).
    *  UI disables Save for this command while true; it never auto-shrinks/clips/wraps. */
   overflow: boolean;

@@ -107,7 +107,9 @@ describe("usePdfSearch page text cache", () => {
     expect(updates).toHaveLength(0);
 
     act(() => state.result.current.setPageText(1, "OCR Invoice Number"));
-    await waitFor(() => expect(updates).toEqual([{ query: "invoice", result: { count: 1, activeIndex: 0 } }]));
+    await waitFor(() =>
+      expect(updates).toEqual([{ query: "invoice", result: { count: 1, activeIndex: 0 } }]),
+    );
 
     await expect(find(state.provider(), "invoice")).resolves.toMatchObject({ count: 1 });
     expect(state.provider().next()).toEqual({ count: 1, activeIndex: 0 });
@@ -143,6 +145,19 @@ describe("usePdfSearch page text cache", () => {
     act(() => state.result.current.setPageText(1, "OCR Invoice Number"));
     await waitFor(() => expect(state.provider().next().count).toBe(1));
     expect(updates).toHaveLength(0);
+  });
+
+  it("preserves injected OCR text when Find closes and reopens", async () => {
+    const getPage = vi.fn(async () => mockPage(""));
+    const state = setup({ numPages: 1, getPage });
+
+    act(() => state.result.current.setPageText(1, "OCR Invoice Number"));
+    await expect(find(state.provider(), "invoice")).resolves.toEqual({ count: 1, activeIndex: 0 });
+
+    act(() => state.provider().close());
+
+    await expect(find(state.provider(), "invoice")).resolves.toEqual({ count: 1, activeIndex: 0 });
+    expect(getPage).not.toHaveBeenCalled();
   });
 
   it("highlights OCR text when recognition lands before search", async () => {

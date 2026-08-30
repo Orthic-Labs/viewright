@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy, PageViewport } from "pdfjs-dist";
@@ -9,9 +9,17 @@ import { PdfToolbar } from "./PdfToolbar";
 import { PdfViewerBody } from "./PdfViewerBody";
 import { PdfPasswordPrompt } from "./PdfPasswordPrompt";
 import { usePdfDocumentLoader } from "./usePdfDocumentLoader";
+import { PDF_JS_WASM_URL } from "./pdfJsAssets";
 import { createPdfLinkService, type PdfLinkActions, type PdfLinkService } from "./pdfLinkService";
 import { usePdfSearch } from "./usePdfSearch";
 import { usePdfOcr } from "./usePdfOcr";
+import type { OcrLine } from "./pdfOcr";
+import {
+  applyOcrCorrections,
+  findOcrLineAt,
+  ocrLineCorrectionGeometry,
+  sampleOcrBackground,
+} from "./pdfOcrEdit";
 import { usePdfViewControls } from "./usePdfViewControls";
 import { usePdfEditor } from "./usePdfEditor";
 import { createPdfEditorTextLayerAdapter, SOURCE_TEXT_COMMAND } from "./pdfEditor";
@@ -206,12 +214,7 @@ export function PdfViewer({
    *  this exact shape today, so it stays wired to `pdfEditor.saveBytes()` verbatim — changing its
    *  contract here would silently break the current Save/Save As/Ctrl+S path for annotation edits. */
   registerPdfSave?: (fn: (() => Promise<Uint8Array | null>) | null) => void;
-  /** Register this pane's FULL two-phase source-edit save plan (§10.1-§10.3). Additive and optional:
-   *  no current caller passes it yet (`DocumentRouter.tsx`/`useDocumentSaver.ts`'s PdfSavePlan
-   *  support is Dispatch B8's job, landing separately), so wiring it here is forward-compatible
-   *  rather than a live save path today. Until B8 forwards this prop, source-text edits still
-   *  recompose an in-memory preview (§9.4, always active) and commit only once a caller invokes the
-   *  returned plan — see the header comment on `buildSavePlan` below for the full reasoning. */
+  /** Register this pane's full two-phase source/OCR edit save plan (§10.1-§10.3). */
   registerPdfSavePlan?: (fn: (() => Promise<PdfSavePlan>) | null) => void;
   /** Reflects whether unsaved annotation-editor edits exist (pdf.js annotation storage is dirty).
    *  The app can use this the same way it uses `docxDirty` for the tab's dirty indicator. */
@@ -250,8 +253,10 @@ export function PdfViewer({
   // `pdfjs.getDocument()`, so its disposal likewise goes through the task, not the proxy.
   const previewLoadingTaskRef = useRef<ReturnType<typeof pdfjs.getDocument> | null>(null);
   const previewPagesRef = useRef<Set<number>>(new Set());
-  // Best-known document_sha256 (§5.1) — populated from any inspected island's locator, refreshed to
-  // the committed revision's sha after Save. compose_pdf_preview/prepare_pdf_save both key off this.
+  const ocrSourceLinesRef = useRef<ReadonlyMap<number, OcrLine[]>>(new Map());
+  const ocrCommandsRef = useRef<readonly PdfEditCommand[]>([]);
+  // Best-known document_sha256 (§5.1) — populated from every inspected page graph, including an
+  // empty scanned page, then refreshed to the committed revision's sha after Save.
   const sourceShaRef = useRef<string | null>(null);
 
   const [scale, setScale] = useState(1);
@@ -261,6 +266,7 @@ export function PdfViewer({
   const [pageShake, setPageShake] = useState(false); // brief shake on an invalid page-box entry
   const [fitMode, setFitMode] = useState<"width" | "page" | null>("width");
   const [scaleDraft, setScaleDraft] = useState(() => String(Math.round(100 * 100)));
+  const [ocrCorrectionError, setOcrCorrectionError] = useState<string | null>(null);
   const currentRaf = useRef<number | null>(null);
 
   const [panel, setPanel] = useState<null | "outline" | "thumbs">(() => {
@@ -414,7 +420,10 @@ export function PdfViewer({
         sourceCommandsRef.current,
       );
       void previewLoadingTaskRef.current?.destroy();
-      const task = pdfjs.getDocument({ data: composed.candidateBytes.slice() });
+      const task = pdfjs.getDocument({
+        data: composed.candidateBytes.slice(),
+        wasmUrl: PDF_JS_WASM_URL,
+      });
       const doc = await task.promise;
       previewLoadingTaskRef.current = task;
       previewDocRef.current = doc;
@@ -439,15 +448,24 @@ export function PdfViewer({
   // ---------------------------------------------------------------------------------------------
 
   const buildSavePlan = useCallback(async (): Promise<PdfSavePlan> => {
-    handleCommitDraft(); // §10.1 step 1: commit any active valid draft first
-    const annotationPdfBytes = (await pdfEditor.saveBytes()) ?? new Uint8Array();
+    const committed = handleCommitDraft(); // §10.1 step 1: commit active valid draft first
+    const sourceCommands = committed
+      ? [...editSession.session.sourceCommands, committed]
+      : editSession.session.sourceCommands;
+    // pdf.js warns when saveDocument() is called with empty annotation storage. Native
+    // source-command composition does not consume this byte channel, but Tauri still requires a
+    // non-empty raw body on WKWebView's successful response path, so source-only saves send one
+    // sentinel byte while real annotation saves serialize their actual PDF bytes.
+    const annotationPdfBytes = pdfEditor.dirty
+      ? ((await pdfEditor.saveBytes()) ?? new Uint8Array())
+      : new Uint8Array([0]);
     const plan = await prepareAndVerifyPdfSave(
       { preparePdfSave, commitPdfSave },
       {
         sourcePath: documentPath,
         expectedSourceSha256: sourceShaRef.current ?? "",
         annotationPdfBytes,
-        sourceCommands: editSession.session.sourceCommands,
+        sourceCommands,
       },
     );
     return {
@@ -470,7 +488,7 @@ export function PdfViewer({
             // (now-committed) file (see tauriBridge's stream-token comment) — re-fetching it gives
             // a fresh PDFDocumentProxy reflecting disk truth without needing useDocumentSaver.ts
             // (a sibling lane) to push bytes back into this component.
-            const freshTask = pdfjs.getDocument({ url });
+            const freshTask = pdfjs.getDocument({ url, wasmUrl: PDF_JS_WASM_URL });
             const fresh = await freshTask.promise;
             const staleTask = pdfLoadingTaskRef.current;
             pdfRef.current = fresh;
@@ -509,6 +527,7 @@ export function PdfViewer({
 
   const handlePageClick = useCallback(
     async (page: number, pdfX: number, pdfY: number) => {
+      setOcrCorrectionError(null);
       handleCommitDraft(); // §3.2 "Clicking another page target commits active valid draft"
       let graph = pageGraphsRef.current.get(page);
       if (!graph) {
@@ -519,8 +538,43 @@ export function PdfViewer({
           return;
         }
         pageGraphsRef.current.set(page, graph);
-        for (const island of graph.islands) {
-          if (island.locator?.documentSha256) sourceShaRef.current = island.locator.documentSha256;
+        sourceShaRef.current = graph.documentSha256;
+      }
+      const viewport = viewportsRef.current.get(page);
+      const ocrLines = ocrSourceLinesRef.current.get(page);
+      if (viewport && ocrLines && ocrLines.length > 0) {
+        const [viewX, viewY] = viewport.convertToViewportPoint(pdfX, pdfY);
+        const hit = findOcrLineAt(ocrLines, viewX / viewport.width, viewY / viewport.height);
+        if (hit) {
+          if ((viewport.rotation ?? 0) % 360 !== 0) {
+            setOcrCorrectionError("Rotate this page upright before correcting recognized text.");
+            return;
+          }
+          const slot = slotRefs.current.get(page);
+          const canvas = slot?.querySelector("canvas");
+          const coverColor = canvas ? sampleOcrBackground(canvas, hit.line) : null;
+          if (!coverColor) {
+            setOcrCorrectionError(
+              "Recognized text can only be corrected where the scanned background is uniform.",
+            );
+            return;
+          }
+          const geometry = ocrLineCorrectionGeometry(page, hit.index, hit.line, viewport);
+          const latest = [...ocrCommandsRef.current]
+            .reverse()
+            .find(
+              (command) => command.kind === "correctOcrText" && command.lineId === geometry.lineId,
+            );
+          editSession.startOcrEditDraft({
+            id: crypto.randomUUID(),
+            page,
+            lineId: geometry.lineId,
+            rect: geometry.rect,
+            text: latest?.kind === "correctOcrText" ? latest.text : hit.line.text,
+            appearance: geometry.appearance,
+            coverColor,
+          });
+          return;
         }
       }
       const hitEditable = graph.islands.find(
@@ -656,8 +710,8 @@ export function PdfViewer({
   }, [scale, rotation, editSession]);
 
   useEffect(() => {
-    onDirtyChange?.(pdfEditor.dirty);
-  }, [pdfEditor.dirty, onDirtyChange]);
+    onDirtyChange?.(pdfEditor.dirty || editSession.dirty);
+  }, [editSession.dirty, pdfEditor.dirty, onDirtyChange]);
 
   useEffect(() => {
     if (!registerPdfSave) return;
@@ -720,11 +774,25 @@ export function PdfViewer({
     invalidatePageText,
     rehighlight,
   });
-  const ocrErrorMessage = pdfOcr.currentError
-    ? pdfOcr.currentErrorIsBackendUnavailable
-      ? "This machine cannot recognize text in PDFs."
-      : `Text recognition failed: ${pdfOcr.currentError}`
-    : undefined;
+  const effectiveOcrLinesByPage = useMemo(
+    () => applyOcrCorrections(pdfOcr.linesByPage, editSession.session.sourceCommands),
+    [pdfOcr.linesByPage, editSession.session.sourceCommands],
+  );
+  ocrSourceLinesRef.current = pdfOcr.linesByPage;
+  ocrCommandsRef.current = editSession.session.sourceCommands;
+  useEffect(() => {
+    for (const [page, lines] of effectiveOcrLinesByPage) {
+      setPageText(page, lines.map((line) => line.text).join(" "));
+    }
+  }, [effectiveOcrLinesByPage, setPageText]);
+
+  const ocrErrorMessage =
+    ocrCorrectionError ??
+    (pdfOcr.currentError
+      ? pdfOcr.currentErrorIsBackendUnavailable
+        ? "This machine cannot recognize text in PDFs."
+        : `Text recognition failed: ${pdfOcr.currentError}`
+      : undefined);
 
   // --- Fit-to-width: compute scale from the container width ----------------------
   const applyFit = useCallback(
@@ -1218,6 +1286,8 @@ export function PdfViewer({
         ocrState={pdfOcr.currentPageState.status}
         ocrErrorMessage={ocrErrorMessage}
         onRecognize={() => void pdfOcr.recognizeCurrentPage()}
+        documentOcrState={pdfOcr.documentOcrState}
+        onRecognizeDocument={() => void pdfOcr.recognizeDocument()}
         findBar={findBar}
         findMode={findMode}
         onRequestFind={onRequestFind}
@@ -1244,7 +1314,7 @@ export function PdfViewer({
         pageSizes={pageSizes}
         scale={scale}
         renderErrors={renderErrors}
-        ocrLinesByPage={pdfOcr.linesByPage}
+        ocrLinesByPage={effectiveOcrLinesByPage}
         scrollRef={scrollRef}
         slotRefs={slotRefs}
         onSelectDestination={goToDest}

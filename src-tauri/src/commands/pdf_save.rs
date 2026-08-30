@@ -10,24 +10,10 @@
 //!
 //! ## Judgment calls this file had to make (§10/§4/§14.1 leave these open)
 //!
-//! - **Byte channel shape for `prepare_pdf_save` (§4).** §10.1's `PreparePdfSaveRequest`/
-//!   `PreparedPdfSave` bundle both JSON metadata and raw bytes into one Rust struct each way, but
-//!   §4 is explicit that "Wire structs in this document define logical shape, not JSON encoding"
-//!   and that byte payloads must travel as `tauri::ipc::Request`/`tauri::ipc::Response`, "with
-//!   JSON metadata beside them" — i.e. metadata and bytes are logically separate channels, not one
-//!   mixed struct. Verified against the actual `tauri` 2.11.5 source
-//!   (`tauri::ipc::Request::headers()`/`body()`, `tauri::ipc::Response::new(impl
-//!   Into<InvokeResponseBody>)`): `Request` exposes both a header map and a body, so incoming
-//!   metadata travels as a JSON header (see [`PREPARE_META_HEADER`]) alongside the raw
-//!   `annotation_pdf_bytes` body; but `Response` in this Tauri version has no header/metadata
-//!   slot of its own, only a body. Rather than smuggle a length-prefixed JSON envelope inside the
-//!   candidate byte stream, `prepare_pdf_save` returns its JSON metadata
-//!   ([`PreparedPdfSaveMeta`] — token, candidate SHA, affected pages, expected-text checks) as an
-//!   ordinary JSON command result, and a second command, [`fetch_prepared_pdf_save_candidate`],
-//!   hands back the raw candidate bytes for that token as a `tauri::ipc::Response`. Two IPC round
-//!   trips, each obeying §4's "no byte arrays in JSON" rule in its own direction, rather than one
-//!   call straining the API to do both at once. `pdfSave.ts`/`tauriBridge.ts` (a separate lane)
-//!   must call both in sequence before `verifyPdfCandidate`.
+//! - **Byte channel shape for `prepare_pdf_save` (§4).** Incoming annotation bytes use base64 in
+//!   normal JSON because WKWebView cannot complete this command with Tauri's raw request body.
+//!   Candidate bytes return as a JSON byte array in the same response. This is larger than a raw
+//!   response but reliable in WKWebView, while the raw response path fails during stream decoding.
 //! - **No `AppState` exists in this codebase** (confirmed absent by `pdf_font.rs`'s and
 //!   `pdf_inspect.rs`'s own notes) — this module introduces [`PdfSaveTokenStore`] as the Tauri
 //!   `.manage()`-registered state for in-flight save tokens; wiring that `.manage()` call belongs
@@ -65,7 +51,7 @@ use std::time::{Duration, Instant};
 
 use base64::Engine;
 use serde::{Deserialize, Serialize};
-use tauri::ipc::{Request, Response};
+use tauri::ipc::Response;
 use tauri::State;
 
 use crate::path_broker::PathBroker;
@@ -74,12 +60,9 @@ use super::common::authorize_existing_for_read;
 use super::pdf_compose::compose_candidate;
 use super::pdf_font::FontCatalog;
 use super::pdf_inspect::walk_page_graph;
-use super::pdf_model::{document_sha256, sha256_hex, PdfEditCommand, PdfEditError};
-
-/// Header carrying [`PreparePdfSaveRequestMeta`] as JSON on the incoming `prepare_pdf_save`
-/// request. Metadata rides a header (not the body) so the body stays exactly the raw annotation
-/// PDF bytes pdf.js's `saveDocument()` produced — see this module's doc comment.
-const PREPARE_META_HEADER: &str = "x-viewright-pdf-save-meta";
+use super::pdf_model::{
+    document_sha256, effective_pdf_edit_commands, sha256_hex, PdfEditCommand, PdfEditError,
+};
 
 /// A save token is valid for this long after `prepare_pdf_save` issues it (§10.3).
 const TOKEN_TTL: Duration = Duration::from_secs(5 * 60);
@@ -102,13 +85,14 @@ pub struct ExpectedTextCheck {
     pub text: String,
 }
 
-/// JSON metadata `prepare_pdf_save` returns as its ordinary command result. Candidate bytes are
-/// fetched separately via [`fetch_prepared_pdf_save_candidate`] — see module doc comment.
+/// JSON result returned by `prepare_pdf_save`. Candidate bytes use a numeric array because
+/// WKWebView's raw-response and large-base64 decoding paths are unreliable here.
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PreparedPdfSaveMeta {
     pub token: String,
     pub candidate_sha256: String,
+    pub candidate_bytes: Vec<u8>,
     pub affected_pages: Vec<u32>,
     pub expected_text: Vec<ExpectedTextCheck>,
 }
@@ -121,13 +105,13 @@ pub struct PdfCommitResult {
     pub document_sha256: String,
 }
 
-/// JSON metadata accompanying the raw `annotation_pdf_bytes` body on a `prepare_pdf_save`
-/// request, carried via [`PREPARE_META_HEADER`].
+/// JSON request for `prepare_pdf_save`; byte content is base64 rather than a numeric JSON array.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct PreparePdfSaveRequestMeta {
+pub struct PreparePdfSaveRequestMeta {
     source_path: String,
     expected_source_sha256: String,
+    annotation_pdf_base64: String,
     source_commands: Vec<PdfEditCommand>,
 }
 
@@ -294,11 +278,13 @@ pub fn stage_prepared_save(
     structurally_verify_candidate(&candidate_bytes, &expected_text)?;
 
     let candidate_sha256 = sha256_hex(&candidate_bytes);
+    let returned_candidate_bytes = candidate_bytes.clone();
     let token = store.insert(source_path, actual_source_sha256, candidate_bytes);
 
     Ok(PreparedPdfSaveMeta {
         token,
         candidate_sha256,
+        candidate_bytes: returned_candidate_bytes,
         affected_pages,
         expected_text,
     })
@@ -375,14 +361,18 @@ fn structurally_verify_candidate(
 /// text — the substring `structurally_verify_candidate` (and the frontend's `verifyPdfCandidate`,
 /// §10.2) must find on that page post-composition.
 fn expected_text_checks(commands: &[PdfEditCommand]) -> Vec<ExpectedTextCheck> {
-    commands
-        .iter()
+    effective_pdf_edit_commands(commands)
+        .into_iter()
         .map(|command| match command {
             PdfEditCommand::ReplaceSourceText { locator, after, .. } => ExpectedTextCheck {
                 page: locator.page,
                 text: after.text.clone(),
             },
             PdfEditCommand::AddText { page, text, .. } => ExpectedTextCheck {
+                page: *page,
+                text: text.clone(),
+            },
+            PdfEditCommand::CorrectOcrLine { page, text, .. } => ExpectedTextCheck {
                 page: *page,
                 text: text.clone(),
             },
@@ -434,53 +424,41 @@ where
 // -------------------------------------------------------------------------------------------
 
 /// §10.1: composes `source_commands` against fresh source bytes, structurally rechecks the
-/// candidate, and stages it under a token. Returns JSON metadata only — call
-/// [`fetch_prepared_pdf_save_candidate`] for the candidate bytes themselves (see module doc
-/// comment on the two-call split).
+/// candidate, and stages it under a token. Returns metadata plus candidate bytes as one JSON value.
 ///
-/// `request.headers()` must carry [`PREPARE_META_HEADER`] as JSON-encoded
-/// [`PreparePdfSaveRequestMeta`]; `request.body()` must be [`tauri::ipc::InvokeBody::Raw`]
-/// annotation PDF bytes (pdf.js's `saveDocument()` output, per §10.2 — currently unused by
-/// composition itself, since §9.4/§10.1 exclude annotations from source-command composition, but
-/// still validated as present so a caller can't silently skip serializing them).
+/// `request.annotation_pdf_base64` carries pdf.js's `saveDocument()` output. Composition does not
+/// consume annotation bytes yet (§9.4/§10.1 exclude them from source-command composition), but
+/// decoding validates that the caller serialized the annotation channel rather than skipping it.
 #[tauri::command]
 pub async fn prepare_pdf_save(
-    request: Request<'_>,
+    request: PreparePdfSaveRequestMeta,
     broker: State<'_, PathBroker>,
     tokens: State<'_, PdfSaveTokenStore>,
 ) -> Result<PreparedPdfSaveMeta, PdfEditError> {
-    let meta_header = request
-        .headers()
-        .get(PREPARE_META_HEADER)
-        .and_then(|value| value.to_str().ok())
-        .ok_or(PdfEditError::MalformedContent)?;
-    let meta: PreparePdfSaveRequestMeta =
-        serde_json::from_str(meta_header).map_err(|_| PdfEditError::MalformedContent)?;
-
-    // Annotation bytes must be present as raw IPC bytes (§4) — not consumed by composition (see
-    // doc comment above), but a missing/JSON body means the frontend didn't serialize annotations
-    // at all, which should fail loudly rather than silently proceed.
-    if !matches!(request.body(), tauri::ipc::InvokeBody::Raw(_)) {
+    let annotation_bytes = base64::engine::general_purpose::STANDARD
+        .decode(&request.annotation_pdf_base64)
+        .map_err(|_| PdfEditError::AnnotationSerializationFailed)?;
+    if annotation_bytes.is_empty() {
         return Err(PdfEditError::AnnotationSerializationFailed);
     }
 
-    let read_path = authorize_existing_for_read(&meta.source_path, &broker)
+    let read_path = authorize_existing_for_read(&request.source_path, &broker)
         .map_err(|_| PdfEditError::MalformedContent)?;
     let source_bytes = std::fs::read(&read_path).map_err(|_| PdfEditError::MalformedContent)?;
     let actual_source_sha256 = document_sha256(&source_bytes);
 
-    if meta.expected_source_sha256 != actual_source_sha256 {
+    if request.expected_source_sha256 != actual_source_sha256 {
         return Err(PdfEditError::StaleSource);
     }
 
     let fonts = FontCatalog::discover();
-    let composed = compose_candidate(&source_bytes, &meta.source_commands, &fonts)?;
-    let expected_text = expected_text_checks(&meta.source_commands);
+    let composed = compose_candidate(&source_bytes, &request.source_commands, &fonts)?;
+    let expected_text = expected_text_checks(&request.source_commands);
 
     stage_prepared_save(
         &tokens,
-        &meta.source_path,
-        &meta.expected_source_sha256,
+        &request.source_path,
+        &request.expected_source_sha256,
         &actual_source_sha256,
         composed.bytes,
         composed.affected_pages,
@@ -852,6 +830,52 @@ mod tests {
                 page: 3,
                 text: "added text".to_string()
             }
+        );
+    }
+
+    #[test]
+    fn expected_text_checks_last_ocr_correction_wins_by_line_id() {
+        use super::super::pdf_model::{
+            PdfColor, PdfOcrBackgroundProof, PdfRect, PdfTextAppearance,
+        };
+        let appearance = PdfTextAppearance {
+            font_id: "f".to_string(),
+            family: "F".to_string(),
+            size_pt: 12.0,
+            color: PdfColor {
+                r: 0.0,
+                g: 0.0,
+                b: 0.0,
+                alpha: 1.0,
+            },
+        };
+        let correction = |id: &str, text: &str| PdfEditCommand::CorrectOcrLine {
+            id: id.to_string(),
+            page: 4,
+            line_id: "line-1".to_string(),
+            rect: PdfRect {
+                x: 1.0,
+                y: 1.0,
+                width: 100.0,
+                height: 20.0,
+            },
+            text: text.to_string(),
+            appearance: appearance.clone(),
+            cover_color: PdfColor {
+                r: 1.0,
+                g: 1.0,
+                b: 1.0,
+                alpha: 1.0,
+            },
+            background_proof: PdfOcrBackgroundProof::NearUniform,
+        };
+        let checks = expected_text_checks(&[correction("old", "old"), correction("new", "new")]);
+        assert_eq!(
+            checks,
+            vec![ExpectedTextCheck {
+                page: 4,
+                text: "new".to_string()
+            }]
         );
     }
 }

@@ -71,7 +71,7 @@ export function PdfViewerBody({
         onWheel={onWheel}
         className="min-h-0 flex-1 overflow-auto bg-ink/40 outline-none"
       >
-        <div className="flex flex-col items-center gap-4 py-6">
+        <div className="flex min-w-full flex-col items-start gap-4 py-6">
           {base &&
             Array.from({ length: numPages }, (_, i) => i + 1).map((n) => {
               const fallback = rotation % 180 !== 0 ? { w: base.h, h: base.w } : base;
@@ -84,7 +84,7 @@ export function PdfViewerBody({
                     if (el) slotRefs.current.set(n, el);
                     else slotRefs.current.delete(n);
                   }}
-                  className="relative bg-white shadow"
+                  className="relative mx-auto bg-white shadow"
                   // T4-5 (conservative fix — see docs/PERF-AUDIT-2026-07-15.md): rather than
                   // mounting/unmounting slot DOM nodes as the user scrolls (true windowing), keep
                   // every slot mounted but tell the engine off-screen ones don't need layout/paint

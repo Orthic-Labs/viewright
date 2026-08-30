@@ -17,6 +17,7 @@ import type { ImageSaveFunction } from "../documents/image/imageSave";
 import type { MarkdownExportApi } from "../documents/markdown/export/markdownExportTypes";
 import type { SourceEditorViewState } from "../documents/txt/TxtEditor";
 import type { PdfSaveFunction } from "../documents/pdf/pdfEditor";
+import type { PdfSavePlan } from "../documents/pdf/pdfEditModel";
 
 // Inactive DOCX/PDF panes must not publish toolbar or view-state updates, but their callbacks also
 // must not change identity on every App render (their effects depend on these props).
@@ -71,6 +72,7 @@ function DocumentRouterTableImpl({
   imageSaver,
   docxSaversRef,
   pdfSaversRef,
+  pdfSavePlansRef,
   imageSaversRef,
   setDocxMenu,
   setPdfPrint,
@@ -112,6 +114,7 @@ function DocumentRouterTableImpl({
   imageSaver: RefObject<ImageSaveFunction | null>;
   docxSaversRef: RefObject<Map<string, () => Promise<ArrayBuffer | null>>>;
   pdfSaversRef: RefObject<Map<string, PdfSaveFunction>>;
+  pdfSavePlansRef: RefObject<Map<string, () => Promise<PdfSavePlan>>>;
   imageSaversRef: RefObject<Map<string, ImageSaveFunction>>;
   setDocxMenu: (api: DocxMenuApi | null) => void;
   setPdfPrint: (fn: (() => Promise<boolean>) | null) => void;
@@ -283,6 +286,10 @@ function DocumentRouterTableImpl({
                   registerPdfSave={(fn) => {
                     if (fn) pdfSaversRef.current?.set(doc.path, fn);
                     else pdfSaversRef.current?.delete(doc.path);
+                  }}
+                  registerPdfSavePlan={(fn) => {
+                    if (fn) pdfSavePlansRef.current?.set(doc.path, fn);
+                    else pdfSavePlansRef.current?.delete(doc.path);
                   }}
                   onPdfDirtyChange={(dirty) => onPdfDirtyChange(doc.path, dirty)}
                   registerMarkdownExport={isActive ? setMarkdownExport : inactiveMarkdownExport}

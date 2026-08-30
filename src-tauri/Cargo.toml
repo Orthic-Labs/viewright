@@ -1,6 +1,6 @@
 [package]
 name = "viewright"
-version = "0.1.113"
+version = "0.1.114"
 edition = "2021"
 
 [lib]
@@ -72,6 +72,8 @@ ttf-parser = "0.25.1"
 # PDF editor §7.1/§7.4: PDF-oriented TrueType glyph subsetting (subsetter::subset + GlyphRemapper)
 # for embedded Type0/CID font subsets.
 subsetter = "0.2.6"
+# Pure-Rust WOFF2 decoder for bundled fonts; default `brotli` feature reconstructs SFNT bytes.
+wuff = "0.2.8"
 # OS-native OCR for scanned PDFs (Apple Vision / Windows.Media.Ocr). Local path crate: it wraps
 # platform frameworks, ships no models, and keeps the objc2-*/windows OCR deps out of this manifest.
 viewright-ocr = { path = "crates/ocr" }

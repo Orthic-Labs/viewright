@@ -64,9 +64,9 @@ export function usePdfSearch({
   const searchSeqRef = useRef(0); // bumped per search; guards stale overlapping runSearch results
   const matchesLenRef = useRef(0); // live match count for stable next()/prev() provider methods
   const activeIdxRef = useRef(0);
-  const searchResultListenersRef = useRef<
-    Set<(query: string, result: SearchResult) => void>
-  >(new Set());
+  const searchResultListenersRef = useRef<Set<(query: string, result: SearchResult) => void>>(
+    new Set(),
+  );
 
   queryRef.current = committedQuery;
   optionsRef.current = opts;
@@ -79,11 +79,7 @@ export function usePdfSearch({
   // query that straddles a text-item/span boundary can be counted but not visibly highlighted (and
   // vice versa). Accepted as approximate PDF search; the page-nav fallback always lands right.
   const runSearch = useCallback(
-    async (
-      raw: string,
-      options: SearchOptions,
-      notifyListeners = false,
-    ): Promise<Match[]> => {
+    async (raw: string, options: SearchOptions, notifyListeners = false): Promise<Match[]> => {
       const pdf = pdfRef.current;
       const q = raw.trim();
       const seq = ++searchSeqRef.current; // supersede any in-flight search (rapid typing on big docs)
@@ -210,13 +206,15 @@ export function usePdfSearch({
     });
     return { count: n, activeIndex: idx };
   }, []);
-  const providerSubscribe = useCallback((listener: (query: string, result: SearchResult) => void) => {
-    searchResultListenersRef.current.add(listener);
-    return () => searchResultListenersRef.current.delete(listener);
-  }, []);
+  const providerSubscribe = useCallback(
+    (listener: (query: string, result: SearchResult) => void) => {
+      searchResultListenersRef.current.add(listener);
+      return () => searchResultListenersRef.current.delete(listener);
+    },
+    [],
+  );
   const providerClose = useCallback(() => {
     searchResultListenersRef.current.clear();
-    pageTextRef.current.clear();
     searchSeqRef.current++;
     setCommittedQuery("");
     setMatches([]);
@@ -261,6 +259,7 @@ export function usePdfSearch({
   // in place, without tearing pages down (that teardown was the typing jitter). Pages that scroll in
   // afterward are highlighted by renderPage via queryRef/optionsRef. Empty query flattens marks away.
   // The callback is also used after OCR mounts a recognized-text layer without changing the query.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: slotRefs is a stable mutable render registry.
   const rehighlight = useCallback(() => {
     const q = queryRef.current;
     const options = optionsRef.current;
@@ -277,6 +276,7 @@ export function usePdfSearch({
     });
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: query/options intentionally trigger ref-driven DOM repaint.
   useEffect(() => {
     rehighlight();
   }, [committedQuery, opts, rehighlight]);

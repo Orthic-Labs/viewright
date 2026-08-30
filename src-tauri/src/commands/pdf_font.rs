@@ -21,15 +21,11 @@
 //! - `subsetter` (`subsetter::subset` + `GlyphRemapper`) produces the actual PDF-oriented TrueType
 //!   glyph subset embedded as `FontFile2`.
 //!
-//! ## Bundled fonts — known gap (see `Font system` section of this crate's task report)
+//! ## Bundled fonts
 //! §7.2 says the catalog "includes bundled fonts such as Source Serif 4 plus eligible system
-//! fonts." This repository's only Source Serif 4 assets are `public/fonts/*.woff2`
-//! (brotli-compressed WOFF2) — `ttf-parser` does not decode WOFF2, and no raw `.ttf`/`.otf`/`.ttc`
-//! sfnt asset exists yet. [`discover_bundled_fonts`] therefore scans a documented set of candidate
-//! directories for raw sfnt files and simply finds none in this repository today; the mechanism
-//! is real and will pick up a bundled font the moment one lands as `.ttf`/`.otf`/`.ttc`, but the
-//! catalog's `source: Bundled` list is empty until then. This is a deliberate "fail honest, not
-//! silently substitute" choice consistent with §7.3 rule 4.
+//! fonts." Bundled `.ttf`/`.otf`/`.ttc` files are passed through unchanged; `.woff2` files are
+//! decoded in memory with `wuff` into SFNT bytes before `ttf-parser`/`subsetter` inspect them.
+//! This keeps the web asset compressed while giving PDF embedding the raw font program it needs.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -294,9 +290,7 @@ fn system_font_id(family: &str) -> String {
     format!("system-{slug}")
 }
 
-/// Candidate directories (relative to this crate's manifest dir) that might hold raw sfnt bundled
-/// fonts. See this module's top doc comment: today none contain `.ttf`/`.otf`/`.ttc` files, only
-/// `.woff2`, which this scan deliberately does not attempt to decode.
+/// Candidate directories (relative to this crate's manifest dir) that might hold bundled fonts.
 fn bundled_font_candidate_dirs() -> Vec<PathBuf> {
     let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
     vec![
@@ -305,6 +299,36 @@ fn bundled_font_candidate_dirs() -> Vec<PathBuf> {
         manifest_dir.join("..").join("public").join("fonts"),
         manifest_dir.join("..").join("dist").join("fonts"),
     ]
+}
+
+/// Decode one bundled font to bytes suitable for `ttf-parser` and `subsetter`.
+///
+/// WOFF2 is only a transport/container format. `wuff` reconstructs its SFNT table directory and
+/// tables, so callers can retain one representation for permission checks, glyph lookup, and
+/// PDF `FontFile2` embedding. Raw sfnt files are returned unchanged.
+fn decode_bundled_font(path: &Path, bytes: Vec<u8>) -> Option<Vec<u8>> {
+    match path
+        .extension()
+        .and_then(|e| e.to_str())?
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "ttf" | "otf" | "ttc" => Some(bytes),
+        "woff2" => wuff::decompress_woff2(&bytes).ok(),
+        _ => None,
+    }
+}
+
+fn bundled_font_id(family: &str, postscript_name: Option<&str>) -> String {
+    // Frontend PDF edit state persists this exact id. Source Serif 4's variable WOFF2 metadata
+    // uses a PostScript name that varies between upstream releases, so key it by stable family.
+    if family.eq_ignore_ascii_case("Source Serif 4") {
+        return "source-serif-4".to_string();
+    }
+    postscript_name
+        .unwrap_or(family)
+        .to_ascii_lowercase()
+        .replace(' ', "-")
 }
 
 fn discover_bundled_fonts() -> Vec<BundledFontEntry> {
@@ -318,10 +342,16 @@ fn discover_bundled_fonts() -> Vec<BundledFontEntry> {
             let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
                 continue;
             };
-            if !matches!(ext.to_ascii_lowercase().as_str(), "ttf" | "otf" | "ttc") {
+            if !matches!(
+                ext.to_ascii_lowercase().as_str(),
+                "ttf" | "otf" | "ttc" | "woff2"
+            ) {
                 continue;
             }
-            let Ok(bytes) = std::fs::read(&path) else {
+            let Ok(raw_bytes) = std::fs::read(&path) else {
+                continue;
+            };
+            let Some(bytes) = decode_bundled_font(&path, raw_bytes) else {
                 continue;
             };
             let Ok(face) = ttf_parser::Face::parse(&bytes, 0) else {
@@ -353,11 +383,7 @@ fn discover_bundled_fonts() -> Vec<BundledFontEntry> {
                 "Regular"
             }
             .to_string();
-            let id = postscript_name
-                .clone()
-                .unwrap_or_else(|| family.clone())
-                .to_ascii_lowercase()
-                .replace(' ', "-");
+            let id = bundled_font_id(&family, postscript_name.as_deref());
             out.push(BundledFontEntry {
                 id,
                 family,
@@ -1003,10 +1029,59 @@ mod tests {
 
     #[test]
     fn discover_bundled_fonts_does_not_panic_on_missing_directories() {
-        // This repository currently ships only `.woff2` bundled fonts (see module doc comment), so
-        // this is expected to return an empty list — the assertion here is only that scanning
-        // absent/irrelevant directories is safe, not that any bundled font is found.
+        // Candidate directories can be absent in packaged/test environments; scanning remains safe.
         let _ = discover_bundled_fonts();
+    }
+
+    #[test]
+    fn source_serif_4_woff2_is_discovered_resolved_parseable_and_subsettable() {
+        let bundled = discover_bundled_fonts()
+            .into_iter()
+            .find(|font| font.id == "source-serif-4")
+            .expect("repository Source Serif 4 WOFF2 is discovered");
+        let face = ttf_parser::Face::parse(&bundled.bytes, bundled.face_index)
+            .expect("decoded Source Serif 4 is parseable SFNT");
+        assert!(face.glyph_index('ç').is_some());
+        assert!(face.glyph_index('ã').is_some());
+
+        let catalog = FontCatalog::from_parts(fontdb::Database::new(), vec![bundled.clone()]);
+        let entry = catalog
+            .list_entries()
+            .into_iter()
+            .find(|entry| entry.id == "source-serif-4")
+            .expect("Source Serif 4 catalog entry");
+        assert_eq!(entry.source, PdfFontSource::Bundled);
+        assert!(entry.embeddable);
+        assert!(entry.subsettable);
+
+        let resolved = catalog
+            .resolve("source-serif-4")
+            .expect("stable frontend font id resolves");
+        assert_eq!(resolved.bytes, bundled.bytes);
+
+        let correction = "A correção mantém ação, informação e português.";
+        catalog
+            .glyphs_for_text(&resolved, correction)
+            .expect("Portuguese correction text has complete glyph coverage");
+        let subset = subset_for_pdf(&resolved.bytes, resolved.face_index, correction)
+            .expect("Source Serif 4 subset is embeddable");
+        ttf_parser::Face::parse(&subset.font_program, 0)
+            .expect("Source Serif 4 subset output is parseable SFNT");
+        assert!(subset.widths.len() > 10);
+        assert!(subset.to_unicode.iter().any(|(_, unicode)| unicode == "ç"));
+        assert!(subset.to_unicode.iter().any(|(_, unicode)| unicode == "ã"));
+    }
+
+    #[test]
+    fn bundled_font_id_stabilizes_source_serif_metadata() {
+        assert_eq!(
+            bundled_font_id("Source Serif 4", Some("SourceSerif4-Roman")),
+            "source-serif-4"
+        );
+        assert_eq!(
+            bundled_font_id("Test Serif", Some("TestSerif-Regular")),
+            "testserif-regular"
+        );
     }
 
     #[test]

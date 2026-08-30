@@ -5,7 +5,7 @@ import { ArrowClockwise } from "@phosphor-icons/react/dist/icons/ArrowClockwise"
 import { useRef, type ReactNode } from "react";
 import { DocumentToolbarSearch, type DocumentSearchMode } from "../DocumentToolbarFind";
 import { PDF_EDITOR_TOOLS, type PdfEditorMode } from "./pdfEditor";
-import type { PdfOcrStatus } from "./usePdfOcr";
+import type { PdfOcrDocumentState, PdfOcrStatus } from "./usePdfOcr";
 import {
   IconThumbnails,
   IconOutline,
@@ -52,6 +52,8 @@ export function PdfToolbar({
   ocrState = "idle",
   ocrErrorMessage,
   onRecognize,
+  documentOcrState,
+  onRecognizeDocument,
   findBar,
   findMode,
   onRequestFind,
@@ -87,6 +89,8 @@ export function PdfToolbar({
   ocrState?: PdfOcrStatus;
   ocrErrorMessage?: string;
   onRecognize?: () => void;
+  documentOcrState?: PdfOcrDocumentState;
+  onRecognizeDocument?: () => void;
   findBar?: ReactNode;
   findMode?: DocumentSearchMode;
   onRequestFind?: () => void;
@@ -240,6 +244,42 @@ export function PdfToolbar({
               </button>
             </>
           )}
+          {ocrAvailable && onRecognizeDocument && (
+            <>
+              <span className="mx-1 text-muted-2">|</span>
+              <button
+                type="button"
+                onClick={onRecognizeDocument}
+                disabled={
+                  documentOcrState?.status === "running" || documentOcrState?.status === "done"
+                }
+                aria-label={
+                  documentOcrState?.status === "running"
+                    ? "Recognizing all scanned pages"
+                    : "Recognize all scanned pages"
+                }
+                title="Recognize all scanned pages"
+                className="vr-press vr-focus rounded-md px-2 py-0.5 hover:text-paper disabled:cursor-default disabled:opacity-70"
+              >
+                {documentOcrState?.status === "running"
+                  ? "Recognizing all…"
+                  : documentOcrState?.status === "done"
+                    ? "All text recognized"
+                    : documentOcrState?.status === "error"
+                      ? "Retry all OCR"
+                      : "Recognize all scanned pages"}
+              </button>
+              {documentOcrState && documentOcrState.status === "running" && (
+                <span
+                  role="status"
+                  aria-live="polite"
+                  className="whitespace-nowrap font-mono text-muted-2"
+                >
+                  {documentOcrState.completed}/{documentOcrState.total}
+                </span>
+              )}
+            </>
+          )}
           {onToggleTextEdit && (
             <>
               <span className="mx-1 text-muted-2">|</span>
@@ -247,8 +287,8 @@ export function PdfToolbar({
                 type="button"
                 onClick={onToggleTextEdit}
                 aria-pressed={!!textEditActive}
-                aria-label="Edit existing PDF text"
-                title="Edit existing PDF text"
+                aria-label="Edit PDF text"
+                title="Edit PDF text, including recognized text"
                 className={`vr-press vr-focus grid place-items-center rounded-md px-2 py-0.5 ${textEditActive ? "text-copper-hi" : "hover:text-paper"}`}
               >
                 <IconEditText />

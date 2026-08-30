@@ -3,6 +3,7 @@ import { writeDocumentBytes } from "../state/tauriBridge";
 import { errorMessage } from "../state/errors";
 import type { ImageSaveFunction, ImageSavePayload } from "../documents/image/imageSave";
 import type { PdfSaveFunction } from "../documents/pdf/pdfEditor";
+import type { PdfSavePlan } from "../documents/pdf/pdfEditModel";
 
 interface FormatDirtyStateDeps {
   setError: Dispatch<SetStateAction<string | null>>;
@@ -25,6 +26,7 @@ export function useFormatDirtyState({
 }: FormatDirtyStateDeps) {
   const docxSaver = useRef<(() => Promise<ArrayBuffer | null>) | null>(null);
   const pdfSaversRef = useRef<Map<string, PdfSaveFunction>>(new Map());
+  const pdfSavePlansRef = useRef<Map<string, () => Promise<PdfSavePlan>>>(new Map());
   const imageSaver = useRef<ImageSaveFunction | null>(null);
   const docxSaversRef = useRef<Map<string, () => Promise<ArrayBuffer | null>>>(new Map());
   const imageSaversRef = useRef<Map<string, ImageSaveFunction>>(new Map());
@@ -113,6 +115,7 @@ export function useFormatDirtyState({
     imageSaver,
     docxSaversRef,
     pdfSaversRef,
+    pdfSavePlansRef,
     imageSaversRef,
     onDocxSave,
     onDocxChange,

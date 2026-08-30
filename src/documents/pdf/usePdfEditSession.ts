@@ -23,6 +23,7 @@ import {
   type PdfFontCatalogEntry,
   type PdfPageGraph,
   type PdfPoint,
+  type PdfColor,
   type PdfRect,
   type PdfSelection,
   type PdfSourceEdit,
@@ -76,6 +77,16 @@ export interface PdfEditSessionController {
     anchor: PdfPoint;
     rect: PdfRect;
     appearance: PdfTextAppearance;
+  }) => void;
+  /** Seeds a persisted OCR correction overlay from recognized line geometry. */
+  startOcrEditDraft: (params: {
+    id: string;
+    page: number;
+    lineId: string;
+    rect: PdfRect;
+    text: string;
+    appearance: PdfTextAppearance;
+    coverColor: PdfColor;
   }) => void;
   updateDraftText: (text: string) => void;
   updateDraftAppearance: (appearance: PdfTextAppearance) => void;
@@ -134,7 +145,7 @@ function initialSession(): PdfEditSession {
 }
 
 function draftIsNoOp(draft: PdfTextDraft): boolean {
-  if (draft.kind !== "sourceEdit") return draft.text.trim().length === 0;
+  if (draft.kind === "addText") return draft.text.trim().length === 0;
   const sameText = draft.text === draft.originalText;
   const sameAppearance =
     !!draft.originalAppearance &&
@@ -149,7 +160,12 @@ function draftIsNoOp(draft: PdfTextDraft): boolean {
 
 function draftToCommand(draft: PdfTextDraft): PdfEditCommand | null {
   if (draft.kind === "sourceEdit") {
-    if (!draft.locator || !draft.originalText || !draft.originalAppearance || !draft.availableBounds) {
+    if (
+      !draft.locator ||
+      !draft.originalText ||
+      !draft.originalAppearance ||
+      !draft.availableBounds
+    ) {
       return null;
     }
     const command: PdfSourceEdit = {
@@ -161,6 +177,20 @@ function draftToCommand(draft: PdfTextDraft): PdfEditCommand | null {
       availableBounds: draft.availableBounds,
     };
     return command;
+  }
+  if (draft.kind === "ocrEdit") {
+    if (!draft.lineId || !draft.coverColor) return null;
+    return {
+      kind: "correctOcrText",
+      id: draft.id,
+      page: draft.page,
+      lineId: draft.lineId,
+      rect: draft.rect,
+      text: draft.text,
+      appearance: draft.appearance,
+      coverColor: draft.coverColor,
+      backgroundProof: "nearUniform",
+    };
   }
   if (!draft.anchor) return null;
   const command: PdfAddText = {
@@ -303,7 +333,13 @@ export function usePdfEditSession(options: UsePdfEditSessionOptions): PdfEditSes
   );
 
   const startAddTextDraft = useCallback(
-    (params: { id: string; page: number; anchor: PdfPoint; rect: PdfRect; appearance: PdfTextAppearance }) => {
+    (params: {
+      id: string;
+      page: number;
+      anchor: PdfPoint;
+      rect: PdfRect;
+      appearance: PdfTextAppearance;
+    }) => {
       const draft: PdfTextDraft = {
         kind: "addText",
         id: params.id,
@@ -316,6 +352,38 @@ export function usePdfEditSession(options: UsePdfEditSessionOptions): PdfEditSes
         originalAppearance: null,
         availableBounds: null,
         anchor: params.anchor,
+        overflow: false,
+      };
+      setSession((prev) => ({ ...prev, draft }));
+    },
+    [],
+  );
+
+  const startOcrEditDraft = useCallback(
+    (params: {
+      id: string;
+      page: number;
+      lineId: string;
+      rect: PdfRect;
+      text: string;
+      appearance: PdfTextAppearance;
+      coverColor: PdfColor;
+    }) => {
+      const draft: PdfTextDraft = {
+        kind: "ocrEdit",
+        id: params.id,
+        page: params.page,
+        rect: params.rect,
+        text: params.text,
+        appearance: params.appearance,
+        locator: null,
+        originalText: params.text,
+        originalAppearance: params.appearance,
+        availableBounds: params.rect,
+        anchor: null,
+        lineId: params.lineId,
+        coverColor: params.coverColor,
+        backgroundProof: "nearUniform",
         overflow: false,
       };
       setSession((prev) => ({ ...prev, draft }));
@@ -340,11 +408,17 @@ export function usePdfEditSession(options: UsePdfEditSessionOptions): PdfEditSes
   }, []);
 
   const checkpoint = useCallback(() => {
-    setSession((prev) => ({ ...prev, savedSourceDigest: prev.sourceDigest, annotationDirty: false }));
+    setSession((prev) => ({
+      ...prev,
+      savedSourceDigest: prev.sourceDigest,
+      annotationDirty: false,
+    }));
   }, []);
 
   const setAnnotationDirty = useCallback((next: boolean) => {
-    setSession((prev) => (prev.annotationDirty === next ? prev : { ...prev, annotationDirty: next }));
+    setSession((prev) =>
+      prev.annotationDirty === next ? prev : { ...prev, annotationDirty: next },
+    );
   }, []);
 
   const inspectPage = useCallback(
@@ -377,6 +451,7 @@ export function usePdfEditSession(options: UsePdfEditSessionOptions): PdfEditSes
     clearSelection,
     startSourceEditDraft,
     startAddTextDraft,
+    startOcrEditDraft,
     updateDraftText,
     updateDraftAppearance,
     setDraftOverflow,

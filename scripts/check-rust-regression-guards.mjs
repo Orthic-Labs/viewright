@@ -9,7 +9,13 @@ import { extname, join, relative } from "node:path";
 // Guardrail: 51 platform-independent tests run on macOS; 6 more run on Windows (#[cfg(windows)]).
 const MIN_RUST_TESTS = 51;
 const RUST_SRC = join(process.cwd(), "src-tauri", "src");
-const IGNORED_TEST_RE = /#\s*\[\s*ignore\s*(?:\([^)]*\))?\s*\]/;
+const IGNORED_TEST_RE = /^[ \t]*#\s*\[\s*ignore\s*(?:\([^)]*\))?\s*\]/gm;
+const MANUAL_IGNORED_TESTS = new Map([
+  [
+    "src-tauri/src/commands/corpus_qa.rs",
+    ["corpus_qa_diagnose_one", "corpus_qa_matrix"],
+  ],
+]);
 
 const failures = [];
 
@@ -42,10 +48,17 @@ if (collectedTests.length < MIN_RUST_TESTS) {
 
 for (const file of walkRust(RUST_SRC)) {
   const text = readFileSync(file, "utf8");
-  const match = text.match(IGNORED_TEST_RE);
-  if (match) {
+  const path = relative(process.cwd(), file);
+  const matches = [...text.matchAll(IGNORED_TEST_RE)];
+  const allowed = MANUAL_IGNORED_TESTS.get(path) ?? [];
+  const hasExactManualTests = allowed.every((name) =>
+    new RegExp(`#\\s*\\[\\s*test\\s*\\]\\s*#\\s*\\[\\s*ignore\\s*\\]\\s*fn\\s+${name}\\b`).test(
+      text,
+    ),
+  );
+  if (matches.length !== allowed.length || !hasExactManualTests) {
     failures.push(
-      `${relative(process.cwd(), file)} contains disabled Rust test marker: ${match[0]}`,
+      `${path} contains ${matches.length} disabled Rust test marker(s); expected ${allowed.length} explicitly manual corpus marker(s)`,
     );
   }
 }
@@ -80,5 +93,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  `rust regression guard passed (${collectedTests.length} collected Rust tests, no #[ignore] markers).`,
+  `rust regression guard passed (${collectedTests.length} collected Rust tests, only 2 explicitly manual corpus #[ignore] markers).`,
 );

@@ -36,6 +36,7 @@ import type { ImageSaveFunction, ImageSavePayload } from "../documents/image/ima
 import { resolveDocumentDrafts } from "./draftResolution";
 import type { BlockDraftRegistry } from "./blockDrafts";
 import type { PdfSaveFunction } from "../documents/pdf/pdfEditor";
+import type { PdfSavePlan } from "../documents/pdf/pdfEditModel";
 
 // Save-As default name for an untitled buffer: seed the dialog with the same first-line title shown in
 // the tab/titlebar (filesystem-sanitized), or "untitled.<ext>" when the buffer is empty/unusable.
@@ -60,6 +61,7 @@ interface DocumentSaverDeps {
   docxSaver: MutableRefObject<(() => Promise<ArrayBuffer | null>) | null>;
   docxSaversRef: MutableRefObject<Map<string, () => Promise<ArrayBuffer | null>>>;
   pdfSaversRef: MutableRefObject<Map<string, PdfSaveFunction>>;
+  pdfSavePlansRef: MutableRefObject<Map<string, () => Promise<PdfSavePlan>>>;
   clearImageDirty: (path: string) => void;
   writeImagePayload: (path: string, payload: ImageSavePayload) => Promise<void>;
   releaseReplacedBackingPath: (oldPath: string, newPath: string) => void;
@@ -91,6 +93,7 @@ export function useDocumentSaver({
   docxSaver,
   docxSaversRef,
   pdfSaversRef,
+  pdfSavePlansRef,
   clearImageDirty,
   writeImagePayload,
   releaseReplacedBackingPath,
@@ -234,6 +237,32 @@ export function useDocumentSaver({
         }
       }
       if (doc.format === "pdf") {
+        const buildPlan = pdfSavePlansRef.current.get(doc.path);
+        if (buildPlan) {
+          try {
+            const plan = await buildPlan();
+            const result = await plan.commit();
+            await plan.didCommit(result);
+            incDiskWrites(1);
+            markSelfSaved(result.committedPath);
+            refreshFingerprint(result.committedPath);
+            setPdfDirty((paths) => {
+              if (!paths.has(doc.path)) return paths;
+              const next = new Set(paths);
+              next.delete(doc.path);
+              return next;
+            });
+            logPerf("save:pdf", startedAt, doc.displayName);
+            if (!options.silent) toast(`Saved ${baseName(result.committedPath)}`, "success");
+            return result.committedPath;
+          } catch (e) {
+            setPdfDirty((paths) => (paths.has(doc.path) ? paths : new Set(paths).add(doc.path)));
+            const message = errorMessage(e);
+            setError(message);
+            logPerf("save:error", startedAt, message);
+            return null;
+          }
+        }
         const bytes = await pdfSaversRef.current.get(doc.path)?.();
         if (!bytes) {
           setPdfDirty((paths) => (paths.has(doc.path) ? paths : new Set(paths).add(doc.path)));
@@ -295,6 +324,7 @@ export function useDocumentSaver({
       imageSaver,
       imageSaversRef,
       pdfSaversRef,
+      pdfSavePlansRef,
       refreshFingerprint,
       markSelfSaved,
       setPdfDirty,
@@ -383,6 +413,39 @@ export function useDocumentSaver({
       if (doc.format === "pdf") {
         const target = await saveFileDialog(baseName(doc.path), "pdf");
         if (!target) return null;
+        const buildPlan = pdfSavePlansRef.current.get(doc.path);
+        if (buildPlan) {
+          try {
+            const plan = await buildPlan();
+            const result = await plan.commit(target);
+            await plan.didCommit(result);
+            incDiskWrites(1);
+            const readableTarget = (await regrantSavedTarget(result.committedPath)) ?? target;
+            markSelfSaved(readableTarget);
+            const loaded = await readDocument(readableTarget);
+            if (loaded.fingerprint) fingerprints.current.set(target, loaded.fingerprint);
+            releaseReplacedBackingPath(doc.path, target);
+            setOpenDocs((prev) =>
+              prev.map((d) => (d.path === doc.path ? withTabKey(loaded, d.tabKey) : d)),
+            );
+            setViews((views) => ({ ...views, [target]: views[doc.path] ?? "preview" }));
+            setPdfDirty((paths) => {
+              if (!paths.has(doc.path)) return paths;
+              const next = new Set(paths);
+              next.delete(doc.path);
+              return next;
+            });
+            setActivePath(target);
+            await recordRecent(loaded);
+            await refreshLibrary();
+            toast(`Saved ${baseName(target)}`, "success");
+            return target;
+          } catch (e) {
+            setPdfDirty((paths) => (paths.has(doc.path) ? paths : new Set(paths).add(doc.path)));
+            setError(errorMessage(e));
+            return null;
+          }
+        }
         const bytes = await pdfSaversRef.current.get(doc.path)?.();
         if (!bytes) {
           setPdfDirty((paths) => (paths.has(doc.path) ? paths : new Set(paths).add(doc.path)));
@@ -472,6 +535,7 @@ export function useDocumentSaver({
       onDocxSaveAs,
       onImageSaveAs,
       pdfSaversRef,
+      pdfSavePlansRef,
       setPdfDirty,
       editsRef,
       setOpenDocs,

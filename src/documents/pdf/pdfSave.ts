@@ -41,6 +41,9 @@ import type {
   PreparePdfSaveRequest,
   PreparedPdfSave,
 } from "./pdfEditModel";
+import { PDF_JS_WASM_URL } from "./pdfJsAssets";
+import { logEvent } from "../../state/diagnostics";
+import { errorMessage } from "../../state/errors";
 
 // ---------------------------------------------------------------------------------------------
 // §9.4 in-memory preview composition
@@ -103,6 +106,27 @@ export interface VerifyPdfCandidateArgs {
 
 const RENDER_TIMEOUT_MS = 20_000;
 
+/** WKWebView's ReadableStream lacks async iteration, which makes pdf.js `getTextContent()` throw.
+ * Read its public stream with a reader instead; this works in WKWebView & standards browsers. */
+async function extractPageText(page: PDFPageProxy): Promise<string> {
+  const reader = page.streamTextContent().getReader();
+  let extracted = "";
+  try {
+    while (true) {
+      const chunk = await withTimeout(
+        reader.read(),
+        RENDER_TIMEOUT_MS,
+        "pdf.js text stream timed out",
+      );
+      if (chunk.done) break;
+      extracted += chunk.value.items.map((item: { str?: string }) => item.str ?? "").join("");
+    }
+    return extracted;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 /** Render every page in `pages` from a FRESH, isolated pdf.js document built from `bytes` (never the
  *  active on-screen document — see module doc), waiting for each render to fully settle, then check
  *  that every `expectedText` entry's text is present somewhere in that page's extracted text.
@@ -115,7 +139,7 @@ export async function verifyPdfCandidate({
   expectedText,
 }: VerifyPdfCandidateArgs): Promise<void> {
   const data = bytes.slice();
-  const loadingTask = pdfjs.getDocument({ data });
+  const loadingTask = pdfjs.getDocument({ data, wasmUrl: PDF_JS_WASM_URL });
   let doc: PDFDocumentProxy;
   try {
     doc = await withTimeout(loadingTask.promise, RENDER_TIMEOUT_MS, "pdf.js getDocument timed out");
@@ -153,10 +177,7 @@ export async function verifyPdfCandidate({
       canvas.height = Math.max(1, Math.ceil(viewport.height));
       const ctx = canvas.getContext("2d");
       if (!ctx) {
-        throw new PdfCandidateVerificationError(
-          "candidate render context unavailable",
-          pageNumber,
-        );
+        throw new PdfCandidateVerificationError("candidate render context unavailable", pageNumber);
       }
       try {
         await withTimeout(
@@ -175,14 +196,7 @@ export async function verifyPdfCandidate({
       if (checks && checks.length > 0) {
         let extracted: string;
         try {
-          const textContent = await withTimeout(
-            page.getTextContent(),
-            RENDER_TIMEOUT_MS,
-            `pdf.js getTextContent(page ${pageNumber}) timed out`,
-          );
-          extracted = textContent.items
-            .map((item) => ("str" in item ? item.str : ""))
-            .join("");
+          extracted = await extractPageText(page);
         } catch (e) {
           throw new PdfCandidateVerificationError(
             e instanceof Error ? e.message : "candidate text could not be extracted",
@@ -257,14 +271,27 @@ export async function prepareAndVerifyPdfSave(
   deps: PdfSaveDeps,
   input: PdfSaveInput,
 ): Promise<PdfSavePlan> {
-  const prepared: PreparedPdfSave = await deps.preparePdfSave(toPrepareRequest(input));
+  let prepared: PreparedPdfSave;
+  try {
+    prepared = await deps.preparePdfSave(toPrepareRequest(input));
+    logEvent("pdf-save:prepare:done");
+  } catch (error) {
+    logEvent("pdf-save:prepare:error", errorMessage(error));
+    throw error;
+  }
 
   const verify = deps.verifyCandidate ?? verifyPdfCandidate;
-  await verify({
-    bytes: prepared.candidateBytes,
-    pages: prepared.affectedPages,
-    expectedText: prepared.expectedText,
-  });
+  try {
+    await verify({
+      bytes: prepared.candidateBytes,
+      pages: prepared.affectedPages,
+      expectedText: prepared.expectedText,
+    });
+    logEvent("pdf-save:verify:done");
+  } catch (error) {
+    logEvent("pdf-save:verify:error", errorMessage(error));
+    throw error;
+  }
 
   let committed = false;
   return {

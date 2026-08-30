@@ -4,6 +4,7 @@ import {
   isAddTextDraft,
   isPdfAddText,
   isPdfEditErrorCode,
+  isPdfOcrCorrection,
   isPdfSourceEdit,
   isSessionDirty,
   isSourceEditDraft,
@@ -11,6 +12,7 @@ import {
   type PdfAddText,
   type PdfEditCommand,
   type PdfEditError,
+  type PdfOcrCorrection,
   type PdfSourceEdit,
   type PdfSourceLocator,
   type PdfTextAppearance,
@@ -62,6 +64,21 @@ function addText(overrides: Partial<PdfAddText> = {}): PdfAddText {
     anchor: { x: 10, y: 10 },
     text: "new text",
     appearance,
+    ...overrides,
+  };
+}
+
+function ocrCorrection(overrides: Partial<PdfOcrCorrection> = {}): PdfOcrCorrection {
+  return {
+    kind: "correctOcrText",
+    id: "cmd-ocr",
+    page: 1,
+    lineId: "1:0:abc",
+    rect: { x: 10, y: 10, width: 80, height: 14 },
+    text: "correct text",
+    appearance,
+    coverColor: { r: 1, g: 1, b: 1, alpha: 1 },
+    backgroundProof: "nearUniform",
     ...overrides,
   };
 }
@@ -202,6 +219,12 @@ describe("PdfEditCommand discriminated union narrowing", () => {
     }
   });
 
+  it("narrows to OCR correction via isPdfOcrCorrection", () => {
+    const command: PdfEditCommand = ocrCorrection();
+    expect(isPdfOcrCorrection(command)).toBe(true);
+    if (isPdfOcrCorrection(command)) expect(command.lineId).toBe("1:0:abc");
+  });
+
   it("switches over kind exhaustively without a default branch", () => {
     function describeCommand(command: PdfEditCommand): string {
       switch (command.kind) {
@@ -209,10 +232,13 @@ describe("PdfEditCommand discriminated union narrowing", () => {
           return `replace:${command.id}`;
         case "addText":
           return `add:${command.id}`;
+        case "correctOcrText":
+          return `ocr:${command.id}`;
       }
     }
     expect(describeCommand(sourceEdit())).toBe("replace:cmd-1");
     expect(describeCommand(addText())).toBe("add:cmd-2");
+    expect(describeCommand(ocrCorrection())).toBe("ocr:cmd-ocr");
   });
 });
 

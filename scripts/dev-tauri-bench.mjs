@@ -9,14 +9,17 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { tmpdir } from "node:os";
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const DEV_PORT = 1422;
 export const DEV_URL = `http://127.0.0.1:${DEV_PORT}`;
+export const INTERNAL_TEST_TEMP = process.platform === "darwin" ? "/private/tmp" : tmpdir();
 
 export function parseCargoExecutable(output, packageName = "viewright") {
   for (const line of output.split(/\r?\n/)) {
@@ -176,17 +179,16 @@ function buildNativeBinary(env) {
   });
 }
 
-export function prepareMacAppBundle(binary, processId = process.pid) {
-  if (process.platform !== "darwin") return { bundle: null, executable: binary };
-  const contents = join(
-    ROOT,
-    ".cache",
-    "pdf-bench",
-    "apps",
-    String(processId),
-    "ViewRight Bench.app",
-    "Contents",
-  );
+export function prepareMacAppBundle(
+  binary,
+  processId = process.pid,
+  internalRoot = join(INTERNAL_TEST_TEMP, "viewright-pdf-bench-apps"),
+) {
+  if (process.platform !== "darwin") {
+    return { bundle: null, executable: binary, cleanupRoot: null };
+  }
+  const cleanupRoot = join(internalRoot, String(processId));
+  const contents = join(cleanupRoot, "ViewRight Bench.app", "Contents");
   const macos = join(contents, "MacOS");
   mkdirSync(macos, { recursive: true });
   const executable = join(macos, "viewright-bench");
@@ -210,7 +212,7 @@ export function prepareMacAppBundle(binary, processId = process.pid) {
 `,
     "utf8",
   );
-  return { bundle: dirname(contents), executable };
+  return { bundle: dirname(contents), executable, cleanupRoot };
 }
 
 function macBundleAppPids(executable) {
@@ -269,12 +271,17 @@ export async function runBenchLauncher({
   let vite;
   let app;
   let macExecutable = null;
+  let cleanupRoot = null;
   let stopping = false;
   const stopAll = async () => {
     if (stopping) return;
     stopping = true;
     if (macExecutable) await stopMacBundleApp(macExecutable);
     await Promise.all([stopOwned(app), stopOwned(vite)]);
+    if (cleanupRoot) {
+      rmSync(cleanupRoot, { recursive: true, force: true });
+      cleanupRoot = null;
+    }
   };
   const forwardSignal = async (signal) => {
     await stopAll();
@@ -315,6 +322,7 @@ export async function runBenchLauncher({
       throw new Error(`Built ViewRight executable does not exist: ${binary}`);
     const prepared = prepareMacAppBundle(binary);
     macExecutable = prepared.bundle ? prepared.executable : null;
+    cleanupRoot = prepared.cleanupRoot;
     console.log(`ViewRight benchmark executable: ${prepared.executable}`);
     app = prepared.bundle
       ? spawnImpl("/usr/bin/open", ["-n", "-W", prepared.bundle, "--args", ...fixtureArgs], {

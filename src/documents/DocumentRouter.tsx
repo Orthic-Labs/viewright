@@ -15,6 +15,7 @@ import type { HtmlPageBuffer } from "./html/sessionTypes";
 import type { MarkdownExportApi } from "./markdown/export/markdownExportTypes";
 import type { SourceEditorViewState } from "./txt/TxtEditor";
 import type { PdfSaveFunction } from "./pdf/pdfEditor";
+import type { PdfSavePlan } from "./pdf/pdfEditModel";
 import { logEvent } from "../state/diagnostics";
 
 // Heavy viewers — load only when their format is actually opened (keeps cold launch fast).
@@ -119,6 +120,8 @@ interface Props {
   registerPdfPrint?: (fn: (() => Promise<boolean>) | null) => void;
   /** Register PDF annotation serialization for app-level Save / Save As / Ctrl+S. */
   registerPdfSave?: (fn: PdfSaveFunction | null) => void;
+  /** Register PDF two-phase save plan for source/OCR edits plus annotations. */
+  registerPdfSavePlan?: (fn: (() => Promise<PdfSavePlan>) | null) => void;
   /** Publish PDF annotation dirtiness to app-level close, quit, & autosave handling. */
   onPdfDirtyChange?: (dirty: boolean) => void;
   /** Register canonical rendered Markdown export for app-level print, export, & clipboard commands. */
@@ -182,6 +185,7 @@ function DocumentRouterImpl({
   onPdfViewState,
   registerPdfPrint,
   registerPdfSave,
+  registerPdfSavePlan,
   onPdfDirtyChange,
   registerMarkdownExport,
   markdownScrollRef,
@@ -248,6 +252,7 @@ function DocumentRouterImpl({
             onViewState={onPdfViewState}
             registerPrint={registerPdfPrint}
             registerPdfSave={registerPdfSave}
+            registerPdfSavePlan={registerPdfSavePlan}
             onDirtyChange={onPdfDirtyChange}
             registerSearchProvider={registerSearchProvider}
             findBar={findBar}

@@ -9,12 +9,23 @@ import {
   type OcrLine,
 } from "./pdfOcr";
 import { viewportRotation } from "./pdfShared";
+import { logError, logPerf } from "../../state/diagnostics";
 
 export type PdfOcrStatus = "idle" | "running" | "done" | "error";
 
 export interface PdfOcrPageState {
   status: PdfOcrStatus;
   error?: string;
+}
+
+export interface PdfOcrDocumentState {
+  status: PdfOcrStatus;
+  completed: number;
+  total: number;
+  scanned: number;
+  skipped: number;
+  failed: number;
+  currentPage?: number;
 }
 
 function errorMessage(error: unknown): string {
@@ -46,6 +57,14 @@ export function usePdfOcr({
   const [pageStates, setPageStates] = useState<Map<number, PdfOcrPageState>>(new Map());
   const [linesByPage, setLinesByPage] = useState<Map<number, OcrLine[]>>(new Map());
   const [currentPageScanned, setCurrentPageScanned] = useState(false);
+  const [documentState, setDocumentState] = useState<PdfOcrDocumentState>({
+    status: "idle",
+    completed: 0,
+    total: 0,
+    scanned: 0,
+    skipped: 0,
+    failed: 0,
+  });
 
   const generationRef = useRef(0);
   const scanRequestRef = useRef(0);
@@ -53,19 +72,30 @@ export function usePdfOcr({
   const linesByPageRef = useRef(linesByPage);
   const scannedPagesRef = useRef(scannedPages);
   const pageStatesRef = useRef(pageStates);
+  const documentStateRef = useRef(documentState);
   linesByPageRef.current = linesByPage;
   scannedPagesRef.current = scannedPages;
   pageStatesRef.current = pageStates;
+  documentStateRef.current = documentState;
 
+  // documentId is the lifecycle boundary; reset OCR state when it changes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: documentId intentionally marks document lifecycle.
   useEffect(() => {
     generationRef.current += 1;
     scanRequestRef.current += 1;
-    previousRotationRef.current = rotation;
     setAvailability(null);
     setScannedPages(new Map());
     setPageStates(new Map());
     setLinesByPage(new Map());
     setCurrentPageScanned(false);
+    setDocumentState({
+      status: "idle",
+      completed: 0,
+      total: 0,
+      scanned: 0,
+      skipped: 0,
+      failed: 0,
+    });
 
     let cancelled = false;
     void ocrAvailable()
@@ -80,8 +110,6 @@ export function usePdfOcr({
     return () => {
       cancelled = true;
     };
-    // documentId is the lifecycle boundary; the current rotation is only used to seed the ref.
-    // biome-ignore lint/correctness/useExhaustiveDependencies: reset OCR state per document.
   }, [documentId]);
 
   // Geometry from a previous rotation is no longer valid. Do not transform it: the backend's
@@ -109,6 +137,7 @@ export function usePdfOcr({
       }
       return next;
     });
+    setDocumentState({ status: "idle", completed: 0, total: 0, scanned: 0, skipped: 0, failed: 0 });
   }, [invalidatePageText, rotation]);
 
   // Detection is cheap and is not recognition: it only determines whether the current page has an
@@ -153,6 +182,42 @@ export function usePdfOcr({
     });
   }, []);
 
+  const isCurrentGeneration = useCallback(
+    (generation: number, pdf: PDFDocumentProxy) =>
+      generation === generationRef.current && pdfRef.current === pdf,
+    [pdfRef],
+  );
+
+  const recognizePage = useCallback(
+    async (
+      pageNumber: number,
+      pdf: PDFDocumentProxy,
+      generation: number,
+      pageOverride?: Awaited<ReturnType<PDFDocumentProxy["getPage"]>>,
+    ): Promise<"done" | "failed" | "cancelled"> => {
+      const startedAt = performance.now();
+      setState(pageNumber, { status: "running" });
+      try {
+        const page = pageOverride ?? (await pdf.getPage(pageNumber));
+        const png = await renderPageToPng(page, 300, viewportRotation(page.rotate, rotation));
+        const lines = await ocrPage(new Uint8Array(await png.arrayBuffer()));
+        if (!isCurrentGeneration(generation, pdf)) return "cancelled";
+        setLinesByPage((previous) => new Map(previous).set(pageNumber, lines));
+        setState(pageNumber, { status: "done" });
+        setPageText(pageNumber, lines.map((line) => line.text).join(" "));
+        logPerf("pdf:ocr-page", startedAt, "success");
+        rehighlight();
+        return "done";
+      } catch (error) {
+        if (!isCurrentGeneration(generation, pdf)) return "cancelled";
+        setState(pageNumber, { status: "error", error: errorMessage(error) });
+        logError("pdf:ocr-page-failed");
+        return "failed";
+      }
+    },
+    [isCurrentGeneration, rehighlight, rotation, setPageText, setState],
+  );
+
   const recognizeCurrentPage = useCallback(async () => {
     const pageNumber = current;
     const pdf = pdfRef.current ?? pdfDoc;
@@ -160,40 +225,87 @@ export function usePdfOcr({
       availability !== true ||
       !pdf ||
       !currentPageScanned ||
-      (pageStatesRef.current.get(pageNumber)?.status === "running")
+      pageStatesRef.current.get(pageNumber)?.status === "running"
     ) {
       return;
     }
 
     const generation = generationRef.current;
-    setState(pageNumber, { status: "running" });
-    try {
-      const page = await pdf.getPage(pageNumber);
-      // Rasterize in the viewer's current orientation so a normalized rect maps 1:1 onto the
-      // already-rotated page slot with no coordinate math.
-      const png = await renderPageToPng(page, 300, viewportRotation(page.rotate, rotation));
-      const lines = await ocrPage(new Uint8Array(await png.arrayBuffer()));
-      if (generation !== generationRef.current || pdfRef.current !== pdf) return;
-      setLinesByPage((previous) => new Map(previous).set(pageNumber, lines));
-      setState(pageNumber, { status: "done" });
-      setPageText(pageNumber, lines.map((line) => line.text).join(" "));
-      rehighlight();
-    } catch (error) {
-      if (generation !== generationRef.current) return;
-      const message = errorMessage(error);
-      setState(pageNumber, { status: "error", error: message });
+    await recognizePage(pageNumber, pdf, generation);
+  }, [availability, current, currentPageScanned, pdfDoc, pdfRef, recognizePage]);
+
+  const recognizeDocument = useCallback(async () => {
+    const pdf = pdfRef.current ?? pdfDoc;
+    if (availability !== true || !pdf || documentStateRef.current.status === "running") {
+      return;
     }
-  }, [
-    availability,
-    current,
-    currentPageScanned,
-    pdfDoc,
-    pdfRef,
-    rehighlight,
-    rotation,
-    setPageText,
-    setState,
-  ]);
+
+    const generation = generationRef.current;
+    const total = pdf.numPages;
+    setDocumentState({
+      status: "running",
+      completed: 0,
+      total,
+      scanned: 0,
+      skipped: 0,
+      failed: 0,
+      currentPage: 1,
+    });
+
+    const startedAt = performance.now();
+    let failedCount = 0;
+    for (let pageNumber = 1; pageNumber <= total; pageNumber += 1) {
+      if (!isCurrentGeneration(generation, pdf)) return;
+      const previous = pageStatesRef.current.get(pageNumber);
+      try {
+        const page = await pdf.getPage(pageNumber);
+        const scanned = await isProbablyScannedPage(page);
+        if (!isCurrentGeneration(generation, pdf)) return;
+        setScannedPages((pages) => new Map(pages).set(pageNumber, scanned));
+
+        if (scanned) {
+          setDocumentState((state) => ({
+            ...state,
+            scanned: state.scanned + 1,
+            currentPage: pageNumber,
+          }));
+        }
+        if (!scanned || previous?.status === "done") {
+          setDocumentState((state) => ({
+            ...state,
+            completed: state.completed + 1,
+            skipped: state.skipped + 1,
+            currentPage: pageNumber,
+          }));
+          continue;
+        }
+
+        const outcome = await recognizePage(pageNumber, pdf, generation, page);
+        if (outcome === "cancelled") return;
+        if (outcome === "failed") failedCount += 1;
+        setDocumentState((state) => ({
+          ...state,
+          completed: state.completed + 1,
+          failed: state.failed + (outcome === "failed" ? 1 : 0),
+          currentPage: pageNumber,
+        }));
+      } catch {
+        if (!isCurrentGeneration(generation, pdf)) return;
+        failedCount += 1;
+        setState(pageNumber, { status: "error", error: "Unable to inspect page for OCR." });
+        logError("pdf:ocr-page-failed");
+        setDocumentState((state) => ({
+          ...state,
+          completed: state.completed + 1,
+          failed: state.failed + 1,
+          currentPage: pageNumber,
+        }));
+      }
+    }
+    if (!isCurrentGeneration(generation, pdf)) return;
+    setDocumentState((state) => ({ ...state, status: failedCount > 0 ? "error" : "done" }));
+    logPerf("pdf:ocr-document", startedAt, failedCount > 0 ? "partial-failure" : "success");
+  }, [availability, isCurrentGeneration, pdfDoc, pdfRef, recognizePage, setState]);
 
   // State updates commit the OCR layer after recognition returns. Re-run once the lines are
   // mounted so a query that was already committed can mark the newly-rendered spans.
@@ -213,5 +325,7 @@ export function usePdfOcr({
     linesByPage,
     pageStates,
     recognizeCurrentPage,
+    documentOcrState: documentState,
+    recognizeDocument,
   };
 }
