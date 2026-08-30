@@ -35,7 +35,7 @@ import { useDocumentTabs } from "./useDocumentTabs";
 import { useDocuments } from "./useDocuments";
 import { useSearchController } from "./useSearchController";
 import { useCommandPalette } from "./useCommandPalette";
-import { scheduleAfterPaint } from "./deferredMount";
+import { scheduleAfterPaint, scheduleAfterPaintOrDelay } from "./deferredMount";
 import { syncActiveFormatSavers } from "./activeFormatSavers";
 import {
   saveFileDialog,
@@ -487,7 +487,7 @@ export function App() {
   // cannot compete with activation work on the click frame.
   useEffect(() => {
     const target = desiredLivePaths;
-    return scheduleAfterPaint(() => {
+    return scheduleAfterPaintOrDelay(() => {
       setRenderedPaths((prev) => {
         const next = new Set(prev);
         for (const path of target) next.add(path);
