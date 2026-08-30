@@ -10,7 +10,7 @@ import {
 import { clearSession, loadSession, saveSession } from "../state/tauriBridge";
 import { toast } from "../state/toastBus";
 import { readDraft } from "./documentDrafts";
-import { scheduleAfterPaint } from "./deferredMount";
+import { scheduleAfterPaintOrDelay } from "./deferredMount";
 import { listenForNativeDrops } from "./dropCoordination";
 import type { BlockDraftRegistry } from "./blockDrafts";
 
@@ -221,7 +221,7 @@ export function useDocumentRuntimeEffects({
                 sessionActivePath = activeResult.restored;
                 firstRestored = activeResult.restored;
                 await activate(activeResult.restored);
-                await new Promise<void>((resolve) => scheduleAfterPaint(resolve));
+                await new Promise<void>((resolve) => scheduleAfterPaintOrDelay(resolve));
               } else {
                 fileMissing++;
               }
