@@ -137,7 +137,7 @@
     "yaml": "^2.9.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.9",
+    "@biomejs/biome": "^2.5.10",
     "@rightkit/legal": "0.3.0",
     "@rightkit/release": "0.2.92",
     "@tailwindcss/vite": "^4.3.3",
