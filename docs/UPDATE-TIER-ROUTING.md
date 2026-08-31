@@ -13,6 +13,8 @@ https://api.spoares.com/v1/apps/viewright/releases/latest.json?platform={{target
 - `patch`: public/free repair; artifact download needs no license credential.
 - `update`: Pro-gated feature release; artifact installation requires a current signed Pro entitlement.
 
-Publication is owned only by the exact installed `@rightkit/release` package. Build with `release:build:<os>` and upload the sealed result with `release:upload:patch|update:<os>`; never call Wrangler, RightApps registration, a legacy `publish-r2` script, or a sibling source file directly.
+Publication is owned only by exact installed `@rightkit/release` package. `right-release.config.mjs` must declare `distribution.provider: "r2-rightapps"`, making GitHub upload fail closed. Build with `release:build:<os>`, then publish through configured `right-release publish-update` target with explicit `RIGHT_RELEASE_TIER=patch|update`. Never use `right-release upload`: that command targets GitHub Releases and is not a ViewRight publisher. Never infer destination from Git origin, call Wrangler/RightApps directly, use legacy `publish-r2`, or call sibling RightKit source.
+
+Before mutation, run `publish-update --dry-run`; it must show stable R2 `current` keys plus correct RightApps endpoint. Hash configured installer/updater paths and require exact match with requested seal. After mutation, re-download stable R2 objects and verify SHA-256 plus live RightApps version, tier, platforms, URLs, and updater signatures. Filename or path existence is insufficient.
 
 The R2 current-object limit is maximum-one, not mandatory-one. Installer-only is valid. A patch updater payload is optional; when present it remains public and free. A paid update does not move the public installer.

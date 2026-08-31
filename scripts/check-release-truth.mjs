@@ -111,6 +111,37 @@ if (!JSON.stringify(releaseConfig.targets.win.sign.files).includes(expectedWindo
 if (!JSON.stringify(releaseConfig.targets.mac.artifacts).includes(expectedMac)) {
   failures.push(`right-release Mac artifact target must resolve to ${expectedMac}`);
 }
+if (releaseConfig.distribution?.provider !== "r2-rightapps") {
+  failures.push("ViewRight distribution.provider must remain r2-rightapps");
+}
+for (const platform of ["mac", "win"]) {
+  const target = releaseConfig.targets?.[platform];
+  const publishArgs = target?.publish?.args?.join(" ");
+  if (
+    target?.publish?.cmd !== "right-release" ||
+    publishArgs !== `publish-update --config right-release.config.mjs --platform ${platform}`
+  ) {
+    failures.push(`${platform} publication must use configured RightApps/R2 publish-update target`);
+  }
+  for (const artifact of target?.installer?.artifacts ?? []) {
+    if (!artifact.key?.includes("/installers/") || !artifact.key?.includes("/current/")) {
+      failures.push(`${platform} installer must use stable R2 current key`);
+    }
+  }
+  for (const artifact of target?.updater?.artifacts ?? []) {
+    if (!artifact.key?.includes("/updates/") || !artifact.key?.includes("/current/")) {
+      failures.push(`${platform} updater must use stable R2 current key`);
+    }
+  }
+}
+for (const [name, command] of Object.entries(packageJson.scripts ?? {})) {
+  if (/^release:upload:/.test(name) || /\bright-release\s+upload\b/.test(command)) {
+    failures.push(`${name} must not expose GitHub release upload in ViewRight`);
+  }
+}
+if (!releaseConfig.checks?.includes("release:truth")) {
+  failures.push("right-release checks must run release:truth before every build");
+}
 forbidIncludes("right-release.config.mjs", "ViewRight_0.1.3");
 forbidIncludes("scripts/check-live-commerce-routes.mjs", "ViewRight_0.1.3");
 requireIncludes("scripts/check-live-commerce-routes.mjs", "const version = packageJson.version");

@@ -9,9 +9,10 @@ export default {
   schema: 1,
   app: "viewright",
   version,
+  distribution: { provider: "r2-rightapps" },
   packageManager: "pnpm",
   deps: { workdirs: [".", "workers/waitlist"] },
-  checks: ["typecheck"],
+  checks: ["release:truth", "typecheck"],
   buildInputs: {
     include: [
       "right-release.config.mjs",

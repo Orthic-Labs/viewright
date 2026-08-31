@@ -26,6 +26,8 @@ Keep product scope, release state, and open fidelity gaps explicit.
 - Keep Source Serif 4 as a user-selectable font even when it is not default.
 - Keep the production marketing site in RightSites rather than this repository.
 - Keep standalone Cloudflare functions thin and grant them no new licensing authority.
+- Keep `distribution.provider: "r2-rightapps"`; publish ViewRight only to stable R2 objects plus RightApps through configured `right-release publish-update`; never use `right-release upload`, GitHub Releases, or Git-origin destination inference.
+- Before ViewRight publication, require configured publisher input hashes to match requested seal, then verify live R2 bytes and RightApps version/tier after publication.
 - Use hidden browser QA for routine UI checks.
 - Separate source verification from installed native and document-fidelity acceptance.
 

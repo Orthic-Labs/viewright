@@ -10,18 +10,24 @@ The studio source of truth is `D:/Claude/docs/RIGHT-SUITE-RELEASE-PIPELINE.md`. 
 - Per app there are at most four current R2 objects: zero or one installer and zero or one updater payload per OS. Stable keys replace in place; versioned accumulation and separate `.sig` uploads are forbidden.
 - macOS R2 artifacts are Developer-ID signed, notarized, and stapled. Windows R2 artifacts are Authenticode signed. Local test artifacts never upload.
 
-## Only supported commands
+## Only supported publication route
 
 ```text
 pnpm release:doctor
 pnpm release:build:win
-pnpm release:upload:patch:win
-pnpm release:upload:update:win
 pnpm release:build:mac
-pnpm release:upload:patch:mac
-pnpm release:upload:update:mac
+
+macOS:
+RIGHT_RELEASE_TIER=patch pnpm exec right-release publish-update --config right-release.config.mjs --platform mac
+RIGHT_RELEASE_TIER=update pnpm exec right-release publish-update --config right-release.config.mjs --platform mac
+
+Windows PowerShell:
+$env:RIGHT_RELEASE_TIER='patch' # use 'update' for a Pro-gated feature release
+pnpm exec right-release publish-update --config right-release.config.mjs --platform win
 ```
 
-All commands resolve the exact published `@rightkit/release` dependency. Direct `publish:r2`, app-local upload scripts, sibling RightKit paths, tierless release commands, hosted CI, direct S3 credentials, and `RIGHTAPPS_ADMIN_TOKEN` are forbidden.
+Config must declare `distribution.provider: "r2-rightapps"`, making GitHub upload fail closed. Commands resolve exact published `@rightkit/release` dependency. `right-release upload`, GitHub Releases, Git-origin inference, direct `publish:r2`, app-local upload scripts, sibling RightKit paths, tierless release commands, hosted CI, direct S3 credentials, and `RIGHTAPPS_ADMIN_TOKEN` are forbidden.
+
+Dry-run output must name stable R2 `current` objects and RightApps patch/release endpoint. Before real publication, configured file hashes must match requested seal. After publication, live R2 bytes and RightApps manifest must match version/tier; otherwise nothing shipped.
 
 Wrangler uses `CLOUDFLARE_API_TOKEN`. RightApps registration uses the durable `RIGHTAPPS_RELEASE_TOKEN` loaded by RightKit from secure machine storage.

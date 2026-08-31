@@ -89,7 +89,7 @@ Do not run the broad launch until:
 | r/SideProject | indie story and free/lifetime-update model | transparent build-in-public framing |
 | X / LinkedIn | footprint graphic, mixed-format demo | one claim per post |
 | SEO blog | exact pain queries | "open DOCX without Word", "Markdown editor with PDF viewer", "local document app no cloud" |
-| GitHub Releases | trust and distribution | release notes, hashes, known caveats |
+| R2 + RightApps | trusted distribution | release notes, hashes, known caveats |
 
 ## Message Map
 

@@ -81,11 +81,12 @@ Build and publish only through the exact pinned `@rightkit/release` package:
 ```powershell
 pnpm release:doctor
 pnpm release:build:win
-pnpm release:upload:patch:win
-pnpm release:upload:update:win
+$env:RIGHT_RELEASE_TIER='patch'
+pnpm exec right-release publish-update --config right-release.config.mjs --platform win
 ```
 
-Use the matching `:mac` command on macOS. `patch` is the public/free repair lane: it replaces the
+Use `RIGHT_RELEASE_TIER=update` for a Pro-gated feature release. On macOS, set the same variable for
+`--platform mac`. `patch` is the public/free repair lane: it replaces the
 current public installer and may register one free public in-app patch payload. `update` is the
 Pro feature lane: it replaces only the private current updater payload and never moves the public
 installer. Each app/OS has at most one installer object and one updater payload; replace only.
@@ -99,7 +100,8 @@ for release publication. Mac R2 artifacts must be Developer-ID signed, notarized
 
 1. Run `pnpm release:doctor`.
 2. Build/sign/harden/seal without upload through `pnpm release:build:<os>`.
-3. Run `pnpm release:upload:update:<os>` for R2 replacement and registration of that sealed build.
+3. Set `RIGHT_RELEASE_TIER=update`, verify configured inputs match seal, then run configured
+   `right-release publish-update` command for R2 replacement and RightApps registration.
 4. Smoke `https://viewright.cc/releases/latest.json`:
    - no auth should return `204` or the public/free behavior expected for that release
    - an invalid bearer should return `401`
