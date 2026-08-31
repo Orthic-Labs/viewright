@@ -2,6 +2,7 @@
 name = "viewright-ocr"
 version = "0.1.0"
 edition = "2021"
+publish = false
 description = "OS-native OCR for ViewRight — Apple Vision on macOS, Windows.Media.Ocr on Windows. No bundled models."
 license = "LicenseRef-Proprietary"
 

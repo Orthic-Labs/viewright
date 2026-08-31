@@ -1,19 +1,19 @@
 # ViewRight Third-Party Notices
 
 **Notice version 1.0 · Effective July 16, 2026**
-**Product:** ViewRight 0.1.108 for Windows and macOS
+**Product:** ViewRight 0.1.119 for Windows and macOS
 **Publisher:** Damned Ventures LLC
 
-Build provenance: ViewRight 0.1.108; supported targets `x86_64-pc-windows-msvc`, `aarch64-apple-darwin`, and `x86_64-apple-darwin`.
-inputs: `pnpm-lock.yaml` sha256=`9e1f34589f5e7cde17735248b0d001414d3dfda308ec0bafcec81ee9475ecc1d`; `src-tauri/Cargo.lock` sha256=`604808f33279786d991675f2b461cd937e34561243e2d3bf40e27221740c9541`.
+Build provenance: ViewRight 0.1.119; supported targets `x86_64-pc-windows-msvc`, `aarch64-apple-darwin`, and `x86_64-apple-darwin`.
+inputs: `pnpm-lock.yaml` sha256=`593b72cab850d134fd86858160ee56dcace6ef6a1a98c34a5dd1a6712fbccd13`; `src-tauri/Cargo.lock` sha256=`edc7d6da69fecc1900a92a074f742c806bb1feb45a4a112ab60893c903905af6`.
 generated-by=`@rightkit/legal` notice contract 1 plus `cargo-about 0.9.1` and `pnpm licenses list --prod`.
 
 ViewRight includes or vendors third-party software, fonts, and packages. Those components are licensed under their own terms, not the Right Suite Desktop License. Nothing in the ViewRight EULA restricts rights granted by an applicable third-party license.
 
 ## Machine-generated dependency appendices
 
-- `THIRD_PARTY_RUST_LICENSES.html` — target-filtered Rust dependency names, versions, license selections, and full license texts; sha256=`abc04397cac6be8a1faf9f89e72a0f8ca4751270115ec0532dc94f9f9ef586ae`.
-- `THIRD_PARTY_NPM_LICENSES.html` — production npm package names, versions, declared licenses, and packaged license/notice files (a small number of long-standing utility packages that ship no license file of their own are covered by the standard published text for their declared SPDX license, clearly labeled as such in that entry); sha256=`eb9f59c3521bc6ffdeabd76273a46438b268e35bf3c744107935b9beec83771e`.
+- `THIRD_PARTY_RUST_LICENSES.html` — target-filtered Rust dependency names, versions, license selections, and full license texts; sha256=`3ae77997ca78a64daf0d6a989b3c6e23061b0ad652e6322727226150877245e0`.
+- `THIRD_PARTY_NPM_LICENSES.html` — production npm package names, versions, declared licenses, and packaged license/notice files (a small number of long-standing utility packages that ship no license file of their own are covered by the standard published text for their declared SPDX license, clearly labeled as such in that entry); sha256=`1f5d4432638509c8453c6c1ad42c43cecc97bd4fbaf944eb7e8a6a888935c85b`.
 
 Internal `@rightkit/*` packages are Damned Ventures LLC / RightKit proprietary and open-tooling components tracked separately and are intentionally excluded from the third-party appendices.
 

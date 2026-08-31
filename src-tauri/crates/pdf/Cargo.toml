@@ -5,6 +5,7 @@ name = "viewright-pdf"
 # ~6,700 lines stay cached instead of recompiling.
 version = "0.1.0"
 edition = "2021"
+publish = false
 description = "ViewRight's PDF editor core: inspect, compose, font subsetting, and save staging. Pure logic, no Tauri."
 license = "LicenseRef-Proprietary"
 
