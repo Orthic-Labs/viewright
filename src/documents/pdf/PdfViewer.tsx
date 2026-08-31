@@ -60,6 +60,7 @@ import {
   markPdfBenchFirstCanvasPaint,
   registerPdfBenchLatePageNavigator,
 } from "./pdfBench";
+import { acquirePdfRenderKeepalive } from "./pdfRenderKeepalive";
 
 // Pages whose canvas render exceeds this are exempt from scroll-out unload. The
 // unload-on-scroll-out strategy assumes re-rendering is ~20 ms; a page with a
@@ -927,17 +928,24 @@ export function PdfViewer({
         const ctx = canvas.getContext("2d");
         if (!ctx) return;
         const renderStart = performance.now();
-        renderTask = page.render({
-          canvas,
-          canvasContext: ctx,
-          viewport,
-          transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined,
-          // pdf.js display intent schedules operator-list work through requestAnimationFrame, which
-          // macOS pauses for background benchmark windows. Print intent uses the same canvas path
-          // without rAF; every transport receives this identical benchmark-only render treatment.
-          intent: isPdfBenchEnabled() ? "print" : "display",
-        });
-        await renderTask.promise;
+        const renderIntent = isPdfBenchEnabled() ? "print" : "display";
+        const releaseKeepalive =
+          renderIntent === "display" ? acquirePdfRenderKeepalive() : null;
+        try {
+          renderTask = page.render({
+            canvas,
+            canvasContext: ctx,
+            viewport,
+            transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined,
+            // Bench renders use print intent for deterministic headless timing. Installed display
+            // renders keep display semantics; scoped keepalive advances pdf.js only when WKWebView
+            // pauses animation frames behind another app.
+            intent: renderIntent,
+          });
+          await renderTask.promise;
+        } finally {
+          releaseKeepalive?.();
+        }
         if (disposed) return;
         markPdfBenchFirstCanvasPaint(documentPathRef.current, n);
         // An expensive render marks the page for scroll-out keep-alive; a page
