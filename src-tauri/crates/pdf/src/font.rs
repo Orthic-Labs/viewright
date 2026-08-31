@@ -23,15 +23,14 @@
 //!
 //! ## Bundled fonts
 //! §7.2 says the catalog "includes bundled fonts such as Source Serif 4 plus eligible system
-//! fonts." Bundled `.ttf`/`.otf`/`.ttc` files are passed through unchanged; `.woff2` files are
-//! decoded in memory with `wuff` into SFNT bytes before `ttf-parser`/`subsetter` inspect them.
-//! This keeps the web asset compressed while giving PDF embedding the raw font program it needs.
+//! fonts." Source Serif 4's WOFF2 bytes are compiled into this crate and decoded in memory with
+//! `wuff` before `ttf-parser`/`subsetter` inspect them. Installed apps therefore never depend on
+//! repository paths or separately packaged native resources.
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use super::pdf_model::{
+use crate::model::{
     GlyphId, PdfEditError, PdfFontCatalogEntry, PdfFontResolver, PdfFontSource, ResolvedPdfFont,
 };
 
@@ -39,7 +38,7 @@ use super::pdf_model::{
 // §7.2 — Catalog
 // -------------------------------------------------------------------------------------------
 
-/// One bundled font discovered on disk (or injected directly for tests via
+/// One bundled font compiled into this crate (or injected directly for tests via
 /// [`FontCatalog::from_parts`]).
 #[derive(Clone, Debug)]
 struct BundledFontEntry {
@@ -60,9 +59,8 @@ pub struct FontCatalog {
 }
 
 impl FontCatalog {
-    /// Builds a catalog by scanning the host's installed fonts plus this repository's bundled-font
-    /// candidate directories. Real IO/host-dependent; prefer [`FontCatalog::from_parts`] in tests
-    /// that need deterministic content.
+    /// Builds a catalog from embedded bundled fonts plus installed system fonts. System-font
+    /// discovery is host-dependent; prefer [`FontCatalog::from_parts`] in deterministic tests.
     pub fn discover() -> FontCatalog {
         let mut db = fontdb::Database::new();
         db.load_system_fonts();
@@ -70,10 +68,10 @@ impl FontCatalog {
         FontCatalog { db, bundled }
     }
 
-    /// Process-wide cached catalog for [`list_pdf_fonts`] — `fontdb::Database::load_system_fonts`
+    /// Process-wide cached catalog for `list_pdf_fonts` — `fontdb::Database::load_system_fonts`
     /// walks the host font directories, so this only pays that cost once per process, matching the
     /// warm-cache convention `system_fonts.rs` already uses for `list_system_fonts`.
-    fn shared() -> &'static FontCatalog {
+    pub fn shared() -> &'static FontCatalog {
         static CATALOG: OnceLock<FontCatalog> = OnceLock::new();
         CATALOG.get_or_init(FontCatalog::discover)
     }
@@ -290,34 +288,11 @@ fn system_font_id(family: &str) -> String {
     format!("system-{slug}")
 }
 
-/// Candidate directories (relative to this crate's manifest dir) that might hold bundled fonts.
-fn bundled_font_candidate_dirs() -> Vec<PathBuf> {
-    let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
-    vec![
-        manifest_dir.join("assets").join("fonts"),
-        manifest_dir.join("fonts"),
-        manifest_dir.join("..").join("public").join("fonts"),
-        manifest_dir.join("..").join("dist").join("fonts"),
-    ]
-}
-
-/// Decode one bundled font to bytes suitable for `ttf-parser` and `subsetter`.
-///
-/// WOFF2 is only a transport/container format. `wuff` reconstructs its SFNT table directory and
-/// tables, so callers can retain one representation for permission checks, glyph lookup, and
-/// PDF `FontFile2` embedding. Raw sfnt files are returned unchanged.
-fn decode_bundled_font(path: &Path, bytes: Vec<u8>) -> Option<Vec<u8>> {
-    match path
-        .extension()
-        .and_then(|e| e.to_str())?
-        .to_ascii_lowercase()
-        .as_str()
-    {
-        "ttf" | "otf" | "ttc" => Some(bytes),
-        "woff2" => wuff::decompress_woff2(&bytes).ok(),
-        _ => None,
-    }
-}
+/// Compressed web-font bytes become part of `viewright-pdf` itself. `include_bytes!` also makes
+/// Cargo track the font as an input, while `wuff` reconstructs SFNT bytes once per process when
+/// [`FontCatalog::shared`] initializes.
+const SOURCE_SERIF_4_WOFF2: &[u8] =
+    include_bytes!("../../../../public/fonts/SourceSerif4-Variable.woff2");
 
 fn bundled_font_id(family: &str, postscript_name: Option<&str>) -> String {
     // Frontend PDF edit state persists this exact id. Source Serif 4's variable WOFF2 metadata
@@ -332,69 +307,42 @@ fn bundled_font_id(family: &str, postscript_name: Option<&str>) -> String {
 }
 
 fn discover_bundled_fonts() -> Vec<BundledFontEntry> {
-    let mut out = Vec::new();
-    for dir in bundled_font_candidate_dirs() {
-        let Ok(read_dir) = std::fs::read_dir(&dir) else {
-            continue;
-        };
-        for entry in read_dir.flatten() {
-            let path = entry.path();
-            let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
-                continue;
-            };
-            if !matches!(
-                ext.to_ascii_lowercase().as_str(),
-                "ttf" | "otf" | "ttc" | "woff2"
-            ) {
-                continue;
-            }
-            let Ok(raw_bytes) = std::fs::read(&path) else {
-                continue;
-            };
-            let Some(bytes) = decode_bundled_font(&path, raw_bytes) else {
-                continue;
-            };
-            let Ok(face) = ttf_parser::Face::parse(&bytes, 0) else {
-                continue;
-            };
-            let family = face
-                .names()
-                .into_iter()
-                .find(|n| n.name_id == ttf_parser::name_id::FAMILY && n.is_unicode())
-                .and_then(|n| n.to_string())
-                .unwrap_or_else(|| {
-                    path.file_stem()
-                        .and_then(|s| s.to_str())
-                        .unwrap_or("Bundled Font")
-                        .to_string()
-                });
-            let postscript_name = face
-                .names()
-                .into_iter()
-                .find(|n| n.name_id == ttf_parser::name_id::POST_SCRIPT_NAME && n.is_unicode())
-                .and_then(|n| n.to_string());
-            let style = if face.is_bold() && face.is_italic() {
-                "Bold Italic"
-            } else if face.is_bold() {
-                "Bold"
-            } else if face.is_italic() {
-                "Italic"
-            } else {
-                "Regular"
-            }
-            .to_string();
-            let id = bundled_font_id(&family, postscript_name.as_deref());
-            out.push(BundledFontEntry {
-                id,
-                family,
-                postscript_name,
-                style,
-                bytes,
-                face_index: 0,
-            });
-        }
+    let Some(bytes) = wuff::decompress_woff2(SOURCE_SERIF_4_WOFF2).ok() else {
+        return Vec::new();
+    };
+    let Ok(face) = ttf_parser::Face::parse(&bytes, 0) else {
+        return Vec::new();
+    };
+    let family = face
+        .names()
+        .into_iter()
+        .find(|name| name.name_id == ttf_parser::name_id::FAMILY && name.is_unicode())
+        .and_then(|name| name.to_string())
+        .unwrap_or_else(|| "Source Serif 4".to_string());
+    let postscript_name = face
+        .names()
+        .into_iter()
+        .find(|name| name.name_id == ttf_parser::name_id::POST_SCRIPT_NAME && name.is_unicode())
+        .and_then(|name| name.to_string());
+    let style = if face.is_bold() && face.is_italic() {
+        "Bold Italic"
+    } else if face.is_bold() {
+        "Bold"
+    } else if face.is_italic() {
+        "Italic"
+    } else {
+        "Regular"
     }
-    out
+    .to_string();
+
+    vec![BundledFontEntry {
+        id: bundled_font_id(&family, postscript_name.as_deref()),
+        family,
+        postscript_name,
+        style,
+        bytes,
+        face_index: 0,
+    }]
 }
 
 // -------------------------------------------------------------------------------------------
@@ -546,22 +494,6 @@ fn unicode_to_utf16be_hex(text: &str) -> String {
         hex.push_str(&format!("{unit:04X}"));
     }
     hex
-}
-
-// -------------------------------------------------------------------------------------------
-// Tauri command
-// -------------------------------------------------------------------------------------------
-
-/// `docs/PDF-EDITOR-NOW.md` §7.2's `list_pdf_fonts` command body. The contract's signature takes
-/// `state: State<'_, AppState>`, but no `AppState` type exists yet anywhere in this crate (checked
-/// against every other `#[tauri::command]` in `src-tauri/src/commands/*`, none of which take a
-/// combined app-state handle — see this file's task report for the exact ambiguity). The catalog
-/// needs no per-app state of its own (unlike, say, `PathBroker`-gated file commands), so this
-/// takes no Tauri state parameter; whichever lane introduces `AppState` (or decides one isn't
-/// needed) can thread it through at that point without changing this function's body.
-#[tauri::command]
-pub fn list_pdf_fonts() -> Result<Vec<PdfFontCatalogEntry>, PdfEditError> {
-    Ok(FontCatalog::shared().list_entries())
 }
 
 // -------------------------------------------------------------------------------------------
@@ -1028,9 +960,8 @@ mod tests {
     }
 
     #[test]
-    fn discover_bundled_fonts_does_not_panic_on_missing_directories() {
-        // Candidate directories can be absent in packaged/test environments; scanning remains safe.
-        let _ = discover_bundled_fonts();
+    fn bundled_fonts_are_available_without_runtime_files() {
+        assert_eq!(discover_bundled_fonts().len(), 1);
     }
 
     #[test]
@@ -1038,7 +969,7 @@ mod tests {
         let bundled = discover_bundled_fonts()
             .into_iter()
             .find(|font| font.id == "source-serif-4")
-            .expect("repository Source Serif 4 WOFF2 is discovered");
+            .expect("embedded Source Serif 4 WOFF2 is available");
         let face = ttf_parser::Face::parse(&bundled.bytes, bundled.face_index)
             .expect("decoded Source Serif 4 is parseable SFNT");
         assert!(face.glyph_index('ç').is_some());

@@ -49,18 +49,10 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use base64::Engine;
 use serde::{Deserialize, Serialize};
-use tauri::ipc::Response;
-use tauri::State;
 
-use crate::path_broker::PathBroker;
-
-use super::common::authorize_existing_for_read;
-use super::pdf_compose::compose_candidate;
-use super::pdf_font::FontCatalog;
-use super::pdf_inspect::walk_page_graph;
-use super::pdf_model::{
+use crate::inspect::walk_page_graph;
+use crate::model::{
     document_sha256, effective_pdf_edit_commands, sha256_hex, PdfEditCommand, PdfEditError,
 };
 
@@ -109,10 +101,10 @@ pub struct PdfCommitResult {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PreparePdfSaveRequestMeta {
-    source_path: String,
-    expected_source_sha256: String,
-    annotation_pdf_base64: String,
-    source_commands: Vec<PdfEditCommand>,
+    pub source_path: String,
+    pub expected_source_sha256: String,
+    pub annotation_pdf_base64: String,
+    pub source_commands: Vec<PdfEditCommand>,
 }
 
 // -------------------------------------------------------------------------------------------
@@ -186,7 +178,7 @@ impl PdfSaveTokenStore {
 
     /// Non-consuming lookup for [`fetch_prepared_pdf_save_candidate`]: returns a clone of the
     /// candidate bytes if `token` exists and has not expired.
-    fn peek(&self, token: &str) -> Result<Vec<u8>, PdfEditError> {
+    pub fn peek(&self, token: &str) -> Result<Vec<u8>, PdfEditError> {
         let inner = self.inner.lock().expect("token store mutex poisoned");
         let record = inner.tokens.get(token).ok_or(PdfEditError::WriteConflict)?;
         if record.created_at.elapsed() > TOKEN_TTL {
@@ -216,7 +208,7 @@ impl PdfSaveTokenStore {
     /// §10.3 "invalidated after any source revision" (scoped to `source_path` — see module doc
     /// comment): drops every remaining token for `source_path`, e.g. after a successful commit
     /// changes that path's on-disk bytes out from under any other outstanding token.
-    fn invalidate_source(&self, source_path: &str) {
+    pub fn invalidate_source(&self, source_path: &str) {
         let mut inner = self.inner.lock().expect("token store mutex poisoned");
         if let Some(queue) = inner.by_source.remove(source_path) {
             for token in queue {
@@ -360,7 +352,7 @@ fn structurally_verify_candidate(
 /// Derives one [`ExpectedTextCheck`] per page touched by `commands`, from each command's "after"
 /// text — the substring `structurally_verify_candidate` (and the frontend's `verifyPdfCandidate`,
 /// §10.2) must find on that page post-composition.
-fn expected_text_checks(commands: &[PdfEditCommand]) -> Vec<ExpectedTextCheck> {
+pub fn expected_text_checks(commands: &[PdfEditCommand]) -> Vec<ExpectedTextCheck> {
     effective_pdf_edit_commands(commands)
         .into_iter()
         .map(|command| match command {
@@ -391,7 +383,7 @@ fn expected_text_checks(commands: &[PdfEditCommand]) -> Vec<ExpectedTextCheck> {
 /// on-disk bytes at `source_path`, compared against the SHA-256 recorded when the token's
 /// candidate was staged ([`SaveTokenRecord::source_sha256`]). Kept filesystem-free otherwise so
 /// token lifecycle (expiry/replay/conflict) is directly unit-testable.
-fn resolve_commit<F>(
+pub fn resolve_commit<F>(
     store: &PdfSaveTokenStore,
     token: &str,
     target_path: Option<String>,
@@ -417,96 +409,6 @@ where
         document_sha256: document_sha256_value,
     };
     Ok((record.source_path, record.candidate_bytes, result))
-}
-
-// -------------------------------------------------------------------------------------------
-// Tauri commands
-// -------------------------------------------------------------------------------------------
-
-/// §10.1: composes `source_commands` against fresh source bytes, structurally rechecks the
-/// candidate, and stages it under a token. Returns metadata plus candidate bytes as one JSON value.
-///
-/// `request.annotation_pdf_base64` carries pdf.js's `saveDocument()` output. Composition does not
-/// consume annotation bytes yet (§9.4/§10.1 exclude them from source-command composition), but
-/// decoding validates that the caller serialized the annotation channel rather than skipping it.
-#[tauri::command]
-pub async fn prepare_pdf_save(
-    request: PreparePdfSaveRequestMeta,
-    broker: State<'_, PathBroker>,
-    tokens: State<'_, PdfSaveTokenStore>,
-) -> Result<PreparedPdfSaveMeta, PdfEditError> {
-    let annotation_bytes = base64::engine::general_purpose::STANDARD
-        .decode(&request.annotation_pdf_base64)
-        .map_err(|_| PdfEditError::AnnotationSerializationFailed)?;
-    if annotation_bytes.is_empty() {
-        return Err(PdfEditError::AnnotationSerializationFailed);
-    }
-
-    let read_path = authorize_existing_for_read(&request.source_path, &broker)
-        .map_err(|_| PdfEditError::MalformedContent)?;
-    let source_bytes = std::fs::read(&read_path).map_err(|_| PdfEditError::MalformedContent)?;
-    let actual_source_sha256 = document_sha256(&source_bytes);
-
-    if request.expected_source_sha256 != actual_source_sha256 {
-        return Err(PdfEditError::StaleSource);
-    }
-
-    let fonts = FontCatalog::discover();
-    let composed = compose_candidate(&source_bytes, &request.source_commands, &fonts)?;
-    let expected_text = expected_text_checks(&request.source_commands);
-
-    stage_prepared_save(
-        &tokens,
-        &request.source_path,
-        &request.expected_source_sha256,
-        &actual_source_sha256,
-        composed.bytes,
-        composed.affected_pages,
-        expected_text,
-    )
-}
-
-/// Second half of the prepare split (see module doc comment): hands back the raw candidate bytes
-/// for an outstanding, unexpired `token` without consuming it — `commit_pdf_save` is what actually
-/// consumes the token.
-#[tauri::command]
-pub fn fetch_prepared_pdf_save_candidate(
-    token: String,
-    tokens: State<'_, PdfSaveTokenStore>,
-) -> Result<Response, PdfEditError> {
-    let bytes = tokens.peek(&token)?;
-    Ok(Response::new(bytes))
-}
-
-/// §10.3: consumes `token` and atomically writes its staged candidate to `target_path` (or back to
-/// the original source path for a same-path Save), reusing this codebase's existing atomic
-/// temp-file/backup/rename writer (`documents::write_bytes`, the same path `edit_pdf_text.rs`
-/// already uses for PDF saves) rather than a bespoke writer.
-#[tauri::command]
-pub fn commit_pdf_save(
-    token: String,
-    target_path: Option<String>,
-    broker: State<'_, PathBroker>,
-    tokens: State<'_, PdfSaveTokenStore>,
-) -> Result<PdfCommitResult, PdfEditError> {
-    let (source_path, candidate_bytes, result) =
-        resolve_commit(&tokens, &token, target_path, |source_path| {
-            let read_path = authorize_existing_for_read(source_path, &broker)
-                .map_err(|_| PdfEditError::MalformedContent)?;
-            std::fs::read(&read_path).map_err(|_| PdfEditError::MalformedContent)
-        })?;
-
-    let write_path = broker
-        .require_write_target(&result.target_path)
-        .map_err(|_| PdfEditError::WriteConflict)?;
-    let encoded = base64::engine::general_purpose::STANDARD.encode(&candidate_bytes);
-    crate::documents::write_bytes(&write_path, &encoded)
-        .map_err(|_| PdfEditError::VerificationFailed)?;
-    let _ = broker.record_write_target(std::path::Path::new(&write_path));
-
-    tokens.invalidate_source(&source_path);
-
-    Ok(result)
 }
 
 // -------------------------------------------------------------------------------------------
@@ -767,7 +669,7 @@ mod tests {
 
     #[test]
     fn expected_text_checks_derives_one_entry_per_command() {
-        use super::super::pdf_model::{
+        use crate::model::{
             PdfColor, PdfPoint, PdfRect, PdfSourceLocator, PdfTextAppearance, PdfTextEditState,
         };
 
@@ -835,9 +737,7 @@ mod tests {
 
     #[test]
     fn expected_text_checks_last_ocr_correction_wins_by_line_id() {
-        use super::super::pdf_model::{
-            PdfColor, PdfOcrBackgroundProof, PdfRect, PdfTextAppearance,
-        };
+        use crate::model::{PdfColor, PdfOcrBackgroundProof, PdfRect, PdfTextAppearance};
         let appearance = PdfTextAppearance {
             font_id: "f".to_string(),
             family: "F".to_string(),

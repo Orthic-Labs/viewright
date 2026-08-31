@@ -1,0 +1,30 @@
+[package]
+name = "viewright-pdf"
+# Deliberately NOT the app's version. This crate is versioned independently so a ViewRight release
+# bump (`src-tauri/Cargo.toml`'s `version`) leaves this package's fingerprint untouched and its
+# ~6,700 lines stay cached instead of recompiling.
+version = "0.1.0"
+edition = "2021"
+description = "ViewRight's PDF editor core: inspect, compose, font subsetting, and save staging. Pure logic, no Tauri."
+license = "LicenseRef-Proprietary"
+
+[dependencies]
+# Low-level PDF object/content-stream access — the substrate for inspect/compose/save.
+lopdf = "0.44.0"
+# Typed rejection reasons for model::PdfEditError.
+thiserror = "2.0.20"
+# System/bundled font catalog (font::FontCatalog).
+fontdb = "0.24.0"
+# Font metrics, names, glyph tables, and embedding/subsetting permission checks.
+ttf-parser = "0.25.1"
+# PDF-oriented TrueType glyph subsetting for embedded Type0/CID font subsets.
+subsetter = "0.2.6"
+# Pure-Rust WOFF2 decoder for bundled fonts; default `brotli` feature reconstructs SFNT bytes.
+wuff = "0.2.8"
+serde = { version = "1.0.229", features = ["derive"] }
+sha2 = "0.11.0"
+getrandom = "0.4.3"
+
+[dev-dependencies]
+# Wire-shape round-trip assertions in model.rs's test module.
+serde_json = "1.0.151"

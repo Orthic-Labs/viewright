@@ -4,7 +4,7 @@
 //! rightkit cargo test corpus_qa_matrix -- --ignored --nocapture
 //! ```
 //!
-//! Iterates every `*.pdf` under `VR_CORPUS_DIR` (default `../.qa-corpus`) and exercises the real
+//! Iterates every `*.pdf` under `VR_CORPUS_DIR` (default `../../../.qa-corpus`, i.e. the repo root) and exercises the real
 //! backend pipeline end to end per file: lopdf load → `walk_page_graph` on up to the first 12
 //! pages → one `ReplaceSourceText` compose on the first editable island → one `AddText` compose
 //! through the discovered `FontCatalog` → reopen each candidate and re-walk the affected page.
@@ -13,17 +13,15 @@
 //! transform, …) are recorded as acceptable degradation, not failures — matching §3.2's
 //! "unsupported content remains viewable & unchanged".
 
-#![cfg(test)]
-
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::PathBuf;
 
 use lopdf::Document;
 
-use super::pdf_compose::compose_candidate;
-use super::pdf_font::FontCatalog;
-use super::pdf_inspect::walk_page_graph;
-use super::pdf_model::{
+use viewright_pdf::compose::compose_candidate;
+use viewright_pdf::font::FontCatalog;
+use viewright_pdf::inspect::walk_page_graph;
+use viewright_pdf::model::{
     document_sha256, PdfEditCommand, PdfPoint, PdfRect, PdfTextEditState, PdfTextIsland,
 };
 
@@ -191,11 +189,11 @@ fn run_one(path: &PathBuf, catalog: &FontCatalog) -> FileReport {
                 y: media[1] + (media[3] - media[1]) * 0.5,
             },
             text: "ViewRight QA 123".into(),
-            appearance: super::pdf_model::PdfTextAppearance {
+            appearance: viewright_pdf::model::PdfTextAppearance {
                 font_id: entry.id.clone(),
                 family: entry.family.clone(),
                 size_pt: 12.0,
-                color: super::pdf_model::PdfColor {
+                color: viewright_pdf::model::PdfColor {
                     r: 0.1,
                     g: 0.1,
                     b: 0.1,
@@ -236,7 +234,7 @@ fn run_one(path: &PathBuf, catalog: &FontCatalog) -> FileReport {
 #[test]
 #[ignore]
 fn corpus_qa_diagnose_one() {
-    let dir = std::env::var("VR_CORPUS_DIR").unwrap_or_else(|_| "../.qa-corpus".into());
+    let dir = std::env::var("VR_CORPUS_DIR").unwrap_or_else(|_| "../../../.qa-corpus".into());
     let name = std::env::var("VR_CORPUS_FILE").unwrap_or_else(|_| "irs-p17.pdf".into());
     let path = PathBuf::from(&dir).join(&name);
     let bytes = std::fs::read(&path).expect("read");
@@ -309,7 +307,7 @@ fn corpus_qa_diagnose_one() {
 #[test]
 #[ignore]
 fn corpus_qa_matrix() {
-    let dir = std::env::var("VR_CORPUS_DIR").unwrap_or_else(|_| "../.qa-corpus".into());
+    let dir = std::env::var("VR_CORPUS_DIR").unwrap_or_else(|_| "../../../.qa-corpus".into());
     let mut files: Vec<PathBuf> = std::fs::read_dir(&dir)
         .expect("corpus dir must exist")
         .filter_map(|e| e.ok().map(|e| e.path()))

@@ -9,10 +9,13 @@ import { extname, join, relative } from "node:path";
 // Guardrail: 51 platform-independent tests run on macOS; 6 more run on Windows (#[cfg(windows)]).
 const MIN_RUST_TESTS = 51;
 const RUST_SRC = join(process.cwd(), "src-tauri", "src");
+// The PDF editor core lives in the `viewright-pdf` workspace member, not in the app crate.
+// Walk it too, or its disabled-test markers escape this guard entirely.
+const RUST_CRATES = join(process.cwd(), "src-tauri", "crates");
 const IGNORED_TEST_RE = /^[ \t]*#\s*\[\s*ignore\s*(?:\([^)]*\))?\s*\]/gm;
 const MANUAL_IGNORED_TESTS = new Map([
   [
-    "src-tauri/src/commands/corpus_qa.rs",
+    "src-tauri/crates/pdf/tests/corpus_qa.rs",
     ["corpus_qa_diagnose_one", "corpus_qa_matrix"],
   ],
 ]);
@@ -34,7 +37,7 @@ function walkRust(dir, out = []) {
 
 const output = execFileSync(
   "cargo",
-  ["test", "--manifest-path", "src-tauri/Cargo.toml", "--", "--list"],
+  ["test", "--manifest-path", "src-tauri/Cargo.toml", "--workspace", "--", "--list"],
   { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
 );
 
@@ -46,7 +49,7 @@ if (collectedTests.length < MIN_RUST_TESTS) {
   );
 }
 
-for (const file of walkRust(RUST_SRC)) {
+for (const file of [...walkRust(RUST_SRC), ...walkRust(RUST_CRATES)]) {
   const text = readFileSync(file, "utf8");
   const path = relative(process.cwd(), file);
   const matches = [...text.matchAll(IGNORED_TEST_RE)];

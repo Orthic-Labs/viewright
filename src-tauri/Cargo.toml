@@ -1,3 +1,7 @@
+[workspace]
+members = ["crates/ocr", "crates/pdf"]
+resolver = "2"
+
 [package]
 name = "viewright"
 version = "0.1.118"
@@ -58,25 +62,12 @@ rightkit-logs = "=0.1.0"
 rightkit-license = "=0.1.3"
 rightkit-tauri = "=0.1.1"
 ureq = "3.4.0"
-# Spike dependency for PDF existing-text editing (src-tauri/src/commands/pdf_text_edit.rs). Not yet
-# wired to a #[tauri::command]; low-level PDF object/content-stream access for a feasibility check.
-lopdf = "0.44.0"
-# PDF editor (docs/PDF-EDITOR-NOW.md §7.1): typed rejection reasons for pdf_model::PdfEditError.
-thiserror = "2.0.20"
-# PDF editor §7.1/§7.2: system/bundled font catalog for list_pdf_fonts (pdf_font.rs).
-fontdb = "0.24.0"
-# PDF editor §7.1/§7.4: font metrics, names, glyph tables, & embedding/subsetting permission checks
-# (Face::permissions/is_outline_embedding_allowed/is_subsetting_allowed — verified against 0.25.1
-# docs, names match §7.4 verbatim).
-ttf-parser = "0.25.1"
-# PDF editor §7.1/§7.4: PDF-oriented TrueType glyph subsetting (subsetter::subset + GlyphRemapper)
-# for embedded Type0/CID font subsets.
-subsetter = "0.2.6"
-# Pure-Rust WOFF2 decoder for bundled fonts; default `brotli` feature reconstructs SFNT bytes.
-wuff = "0.2.8"
 # OS-native OCR for scanned PDFs (Apple Vision / Windows.Media.Ocr). Local path crate: it wraps
 # platform frameworks, ships no models, and keeps the objc2-*/windows OCR deps out of this manifest.
 viewright-ocr = { path = "crates/ocr" }
+# PDF editor core: inspect/compose/font-subset/save-staging, extracted so a version bump or an
+# app-wiring change does not recompile ~6,700 lines plus lopdf/fontdb/ttf-parser/subsetter/wuff.
+viewright-pdf = { path = "crates/pdf" }
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56.0"

@@ -17,7 +17,7 @@ export const requiredFileSnippets = [
       '"verify:mac-assoc": "node scripts/check-mac-file-associations.mjs"',
       '"verify:installer-evidence": "node scripts/check-installer-evidence.mjs"',
       '"release:truth": "node scripts/check-release-truth.mjs"',
-      '"verify:rust": "rightkit cargo fmt --manifest-path src-tauri/Cargo.toml --all --check && rightkit cargo check --manifest-path src-tauri/Cargo.toml && node scripts/check-rust-regression-guards.mjs && rightkit cargo test --manifest-path src-tauri/Cargo.toml && rightkit cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings"',
+      '"verify:rust": "rightkit cargo fmt --manifest-path src-tauri/Cargo.toml --all --check && rightkit cargo check --manifest-path src-tauri/Cargo.toml --workspace && node scripts/check-rust-regression-guards.mjs && rightkit cargo test --manifest-path src-tauri/Cargo.toml --workspace && rightkit cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings"',
       '"package:win": "right-release build --platform win"',
       '"rightkit:package:win": "pnpm run release:truth && node scripts/build-windows-nsis.mjs"',
       '"qa:functional": "node scripts/qa-functional.mjs"',

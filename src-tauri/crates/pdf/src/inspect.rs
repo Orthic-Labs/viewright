@@ -35,12 +35,8 @@ use std::rc::Rc;
 
 use lopdf::content::Content;
 use lopdf::{Dictionary, Document, Object, ObjectId};
-use tauri::State;
 
-use crate::path_broker::PathBroker;
-
-use super::common::authorize_existing_for_read;
-use super::pdf_model::{
+use crate::model::{
     compute_island_digest, document_sha256, expected_text_digest, sha256_hex, DecodedGlyph, Matrix,
     PaintState, PdfColor, PdfEditError, PdfPageGraph, PdfRect, PdfSourceLocator, PdfSourceSpan,
     PdfTextAppearance, PdfTextIsland, PositionedGlyph, SourceAddress, TextRenderMode, TextState,
@@ -52,26 +48,16 @@ use super::pdf_model::{
 const MAX_FONT_ENCODING_BYTES: usize = 16 * 1024 * 1024;
 
 // -------------------------------------------------------------------------------------------
-// Tauri command
+// Byte entry point
 // -------------------------------------------------------------------------------------------
 
-/// Inspects one page of the PDF at `path`, producing its authoritative source graph (§5).
+/// Loads `bytes` as a PDF and walks page `page`, deriving the document digest itself.
 ///
-/// Authorization mirrors every other read-oriented PDF command in this codebase
-/// (`edit_pdf_text`): `path` must already be a broker-granted read target, checked in-body via
-/// [`authorize_existing_for_read`] rather than through a custom Tauri extractor.
-#[tauri::command]
-pub async fn inspect_pdf_page(
-    path: String,
-    page: u32,
-    broker: State<'_, PathBroker>,
-) -> Result<PdfPageGraph, PdfEditError> {
-    let read_path =
-        authorize_existing_for_read(&path, &broker).map_err(|_| PdfEditError::MalformedContent)?;
-    let bytes = std::fs::read(&read_path).map_err(|_| PdfEditError::MalformedContent)?;
-    let doc = Document::load_mem(&bytes).map_err(|_| PdfEditError::MalformedContent)?;
-    let doc_sha256 = document_sha256(&bytes);
-
+/// This is the seam the app crate's `inspect_pdf_page` command calls, so the Tauri adapter never
+/// needs `lopdf` in scope — it authorizes a path, reads it, and hands the bytes here.
+pub fn page_graph_from_bytes(bytes: &[u8], page: u32) -> Result<PdfPageGraph, PdfEditError> {
+    let doc = Document::load_mem(bytes).map_err(|_| PdfEditError::MalformedContent)?;
+    let doc_sha256 = document_sha256(bytes);
     walk_page_graph(&doc, &doc_sha256, page)
 }
 
@@ -334,7 +320,7 @@ impl TextStateFont for BuiltFont {
 /// Returns `None` for a 2-byte Identity-H CID resource (`ExactOperandPatch` never touches that
 /// codespace — ambiguous byte-width splicing there is a `LocalTextObjectRewrite`-only concern) or
 /// when any character of `text` has no byte in this font's encoding that decodes back to it.
-pub(super) fn simple_font_identity_bytes(
+pub(crate) fn simple_font_identity_bytes(
     doc: &Document,
     page_id: ObjectId,
     resource_name: &[u8],
@@ -654,7 +640,7 @@ fn char_from_u32(code: u32) -> String {
 // -------------------------------------------------------------------------------------------
 
 /// One coarse axis-aligned painted-content entry from §5.3's painted-bounds inventory. Kept
-/// local to this module (not [`super::pdf_model::PaintedBounds`]'s exact shape, which is
+/// local to this module (not [`crate::model::PaintedBounds`]'s exact shape, which is
 /// `pub(crate)`-visible but not part of the wire graph) since only [`may_join`]'s
 /// `has_intervening_painted_content` consumes it here; §8's layout-collision reuse of the same
 /// inventory belongs to `pdf_compose.rs`, which will build its own from the same walker inputs.

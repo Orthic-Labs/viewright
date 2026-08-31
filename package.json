@@ -40,7 +40,7 @@
     "verify:docx-fidelity": "node scripts/check-docx-fidelity.mjs",
     "verify:installer-evidence": "node scripts/check-installer-evidence.mjs",
     "verify:live-commerce": "node scripts/check-live-commerce-routes.mjs",
-    "verify:rust": "rightkit cargo fmt --manifest-path src-tauri/Cargo.toml --all --check && rightkit cargo check --manifest-path src-tauri/Cargo.toml && node scripts/check-rust-regression-guards.mjs && rightkit cargo test --manifest-path src-tauri/Cargo.toml && rightkit cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings",
+    "verify:rust": "rightkit cargo fmt --manifest-path src-tauri/Cargo.toml --all --check && rightkit cargo check --manifest-path src-tauri/Cargo.toml --workspace && node scripts/check-rust-regression-guards.mjs && rightkit cargo test --manifest-path src-tauri/Cargo.toml --workspace && rightkit cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings",
     "release:truth": "node scripts/check-release-truth.mjs",
     "build:exe": "right-release build --platform win",
     "package:win": "right-release build --platform win",

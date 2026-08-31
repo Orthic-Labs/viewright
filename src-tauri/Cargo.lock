@@ -6046,10 +6046,8 @@ dependencies = [
  "dirs",
  "dispatch2",
  "encoding_rs",
- "fontdb",
  "getrandom 0.4.3",
  "keyring-core",
- "lopdf",
  "notify",
  "objc2",
  "objc2-app-kit",
@@ -6064,7 +6062,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.0",
- "subsetter",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
@@ -6073,16 +6070,14 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "tauri-plugin-wdio-webdriver",
- "thiserror 2.0.20",
- "ttf-parser",
  "ureq",
  "viewright-ocr",
+ "viewright-pdf",
  "walkdir",
  "webview2-com",
  "windows 0.61.3",
  "windows-native-keyring-store",
  "winreg 0.56.0",
- "wuff",
  "zbus-secret-service-keyring-store",
 ]
 
@@ -6098,6 +6093,22 @@ dependencies = [
  "objc2-vision",
  "serde",
  "windows 0.62.2",
+]
+
+[[package]]
+name = "viewright-pdf"
+version = "0.1.0"
+dependencies = [
+ "fontdb",
+ "getrandom 0.4.3",
+ "lopdf",
+ "serde",
+ "serde_json",
+ "sha2 0.11.0",
+ "subsetter",
+ "thiserror 2.0.20",
+ "ttf-parser",
+ "wuff",
 ]
 
 [[package]]

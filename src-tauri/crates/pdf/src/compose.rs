@@ -76,24 +76,13 @@
 //! - **`compose_pdf_preview`'s "affected pages as metadata."** Candidate bytes return as a JSON
 //!   byte array because WKWebView fails while decoding Tauri's raw-response stream. Frontend derives
 //!   affected pages from request commands, so no second metadata channel is required.
-//! - **`FontCatalog` construction for this command.** `pdf_font.rs`'s process-wide cached
-//!   `FontCatalog::shared()` is a private associated function (not `pub`), so it cannot be called
-//!   from this module. This file keeps its own `OnceLock`-cached catalog built via the public
-//!   `FontCatalog::discover()` instead — duplicate caching, but zero changes to `pdf_font.rs`.
-
-use std::sync::OnceLock;
-
 use lopdf::content::{Content, Operation};
 use lopdf::{dictionary, Dictionary, Document, Object, ObjectId, Stream, StringFormat};
 use serde::Deserialize;
-use tauri::State;
 
-use crate::path_broker::PathBroker;
-
-use super::common::authorize_existing_for_read;
-use super::pdf_font::{build_to_unicode_cmap, subset_for_pdf, FontCatalog};
-use super::pdf_inspect::{simple_font_identity_bytes, walk_page_graph};
-use super::pdf_model::{
+use crate::font::{build_to_unicode_cmap, subset_for_pdf};
+use crate::inspect::{simple_font_identity_bytes, walk_page_graph};
+use crate::model::{
     document_sha256, effective_pdf_edit_commands, ComposedCandidate, PdfColor, PdfEditCommand,
     PdfEditError, PdfFontResolver, PdfOcrBackgroundProof, PdfPoint, PdfRect, PdfSourceLocator,
     PdfSourceSpan, PdfTextAppearance, PdfTextEditState, ResolvedPdfFont,
@@ -1074,10 +1063,11 @@ fn splice_string_object(
 }
 
 // -------------------------------------------------------------------------------------------
-// §9.4 — Tauri command: compose_pdf_preview
+// §9.4 — preview wire types (the Tauri command itself lives in the app crate)
 // -------------------------------------------------------------------------------------------
 
-/// Wire request for [`compose_pdf_preview`] (§9.4). Field names/shape match the frontend's
+/// Wire request for the app crate's `compose_pdf_preview` command (§9.4). Field
+/// names/shape match the frontend's
 /// `ComposePdfPreviewRequest` comment on the frozen signature: `source_path`,
 /// `expected_source_sha256`, `source_commands`.
 #[derive(Debug, Deserialize)]
@@ -1086,38 +1076,6 @@ pub struct ComposePdfPreviewRequest {
     pub source_path: String,
     pub expected_source_sha256: String,
     pub source_commands: Vec<PdfEditCommand>,
-}
-
-/// §9.4's `compose_pdf_preview`: recomposes `request.source_commands` against fresh disk bytes for
-/// in-memory, unsaved-edit preview re-render. Memory only — no token, no retained candidate, no
-/// writes (this command never touches `request.source_path` except to read it).
-///
-/// Authorization mirrors every other read-oriented PDF command in this codebase
-/// (`inspect_pdf_page`): `source_path` must already be a broker-granted read target, checked
-/// in-body via [`authorize_existing_for_read`].
-///
-/// See this module's top doc comment for the "affected pages as metadata" judgment call.
-#[tauri::command]
-pub async fn compose_pdf_preview(
-    request: ComposePdfPreviewRequest,
-    broker: State<'_, PathBroker>,
-) -> Result<Vec<u8>, PdfEditError> {
-    let read_path = authorize_existing_for_read(&request.source_path, &broker)
-        .map_err(|_| PdfEditError::MalformedContent)?;
-    let bytes = std::fs::read(&read_path).map_err(|_| PdfEditError::MalformedContent)?;
-    if document_sha256(&bytes) != request.expected_source_sha256 {
-        return Err(PdfEditError::StaleSource);
-    }
-
-    let candidate = compose_candidate(&bytes, &request.source_commands, shared_font_catalog())?;
-    Ok(candidate.bytes)
-}
-
-/// This module's own process-wide cached [`FontCatalog`] — see module doc's `FontCatalog`
-/// construction note for why this doesn't call `pdf_font.rs`'s private `FontCatalog::shared()`.
-fn shared_font_catalog() -> &'static FontCatalog {
-    static CATALOG: OnceLock<FontCatalog> = OnceLock::new();
-    CATALOG.get_or_init(FontCatalog::discover)
 }
 
 // -------------------------------------------------------------------------------------------
@@ -1129,7 +1087,7 @@ mod tests {
     use super::*;
     use lopdf::{dictionary, Object as LObject, Stream as LStream};
 
-    use super::super::pdf_model::{GlyphId, PdfColor, PdfEditCommand, PdfOcrBackgroundProof};
+    use crate::model::{GlyphId, PdfColor, PdfEditCommand, PdfOcrBackgroundProof};
 
     // -----------------------------------------------------------------------------------
     // Fixture builders
@@ -1192,7 +1150,7 @@ mod tests {
         sha: &str,
         page: u32,
         text: &str,
-    ) -> super::super::pdf_model::PdfTextIsland {
+    ) -> crate::model::PdfTextIsland {
         let graph = walk_page_graph(doc, sha, page).expect("inspect fixture page");
         graph
             .islands
