@@ -91,7 +91,7 @@ Report `produced → verified → completion-validated → committed → pushed 
 - Run matching thread guard before substantial work; at CRITICAL, start a fresh task unless Adrian directs continuation after seeing its result.
 
 ## Access
-- Read matching `docs/rules/README.md` runbook; Xcode/iOS uses `xcode-ios-access.md`.
+- Read `docs/rules/README.md` plus matching runbook before remote, credentialed, or paid work.
 - Reach Hetzner as an agent with `ssh -F ~/.ssh/config.dd dd` from Windows & `ssh vendure-auto` from Mac.
 - Use `win "<command>"` from Mac & `ssh mac "<command>"` from Windows.
 - Read `docs/rules/github-access.md` before GitHub writes or pushes.
@@ -101,9 +101,9 @@ Report `produced → verified → completion-validated → committed → pushed 
 ## Releases, signing & distribution — every product
 - Treat signing, notarization, & release publication as solved workspace capabilities; Apple & Azure are provisioned, so never gate a plan on setting them up.
 - Read `docs/rules/release-signing.md` before any release, signing, installer, updater, or publication work in any repository.
-- Build & sign each target only on its native host; for both targets use `win` from Mac or `ssh mac` from Windows, never initiate browser/Azure authentication, cross-compile, or move signing into CI; publish finished signed artifacts through GitHub Releases; follow `docs/rules/release-signing.md`.
+- Build & sign each target only on its native host; for both targets use `win` from Mac or `ssh mac` from Windows, never initiate browser/Azure authentication or cross-compile; route publication only through product-declared destination in `docs/rules/release-signing.md`.
 - Use RightKit `right-release` from primary checkout with manifest-pinned pnpm; never build signing or installer machinery inside a product repository.
-- Select explicit `patch` or `update`; keep build or seal separate from upload; publish only an exact build named by Adrian's current request to GitHub Releases, & upload no test artifact.
+- Select explicit `patch` or `update` where product policy requires it; keep build or seal separate from publication; publish only exact named build to product-declared destination, & publish no test artifact.
 
 ## Plans authored outside this workspace
 - Check external repo plans against workspace capabilities; replace packets that rebuild owned capabilities with integration, & delete gates for provisioned capabilities.
@@ -117,6 +117,7 @@ Report `produced → verified → completion-validated → committed → pushed 
 - Add rules only after repeated failure; use one imperative plus one pointer, one stable term per concept, & active voice.
 - Run focused checks first, then verification proportional to blast radius.
 - Require concrete behavior or artifact evidence before completion.
+- Emit a structured lifecycle event log with any long-running service, queue, scheduler, or process supervisor; instrumentation is delivery, not separate proof, & a service whose failures cannot be diagnosed from its own output is incomplete.
 
 # ViewRight Rules
 
@@ -146,6 +147,8 @@ Keep product scope, release state, and open fidelity gaps explicit.
 - Keep Source Serif 4 as a user-selectable font even when it is not default.
 - Keep the production marketing site in RightSites rather than this repository.
 - Keep standalone Cloudflare functions thin and grant them no new licensing authority.
+- Keep `distribution.provider: "r2-rightapps"`; publish ViewRight only to stable R2 objects plus RightApps through configured `right-release publish-update`; never use `right-release upload`, GitHub Releases, or Git-origin destination inference.
+- Before ViewRight publication, require configured publisher input hashes to match requested seal, then verify live R2 bytes and RightApps version/tier after publication.
 - Use hidden browser QA for routine UI checks.
 - Separate source verification from installed native and document-fidelity acceptance.
 

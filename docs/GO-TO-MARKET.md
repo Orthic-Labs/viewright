@@ -107,7 +107,7 @@ Do not run the broad launch until:
 2. Run verification and installed-app smoke.
 3. Capture screenshots/video from the verified build.
 4. Deploy the Qwik SSR site on Hetzner and smoke the RightApps checkout path.
-5. Cut GitHub release with installer, hash, and caveats.
+5. Publish verified installer to stable R2 + register RightApps; publish release notes, hash, and caveats.
 6. Soft launch to one small channel.
 7. Fix any first-hour breakage.
 8. Publish Show HN.
@@ -122,8 +122,8 @@ Track:
 - site visits to pricing and checkout
 - reservation/payment starts
 - completed purchases
-- GitHub release downloads
-- GitHub stars and issues
+- R2 installer downloads
+- support issues
 - waitlist email opens/clicks
 - HN/Product Hunt engagement
 - format-specific bug reports
