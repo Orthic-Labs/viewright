@@ -6,7 +6,7 @@
   "engines": {
     "pnpm": ">=11.0.0"
   },
-  "packageManager": "pnpm@11.18.0",
+  "packageManager": "pnpm@11.24.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
@@ -59,6 +59,10 @@
     "release:doctor": "right-release doctor",
     "release:build:mac": "right-release build --platform mac",
     "release:build:win": "right-release build --platform win",
+    "release:upload:patch:mac": "right-release publish-update --config right-release.config.mjs --platform mac --tier patch",
+    "release:upload:patch:win": "right-release publish-update --config right-release.config.mjs --platform win --tier patch",
+    "release:upload:update:mac": "right-release publish-update --config right-release.config.mjs --platform mac --tier update",
+    "release:upload:update:win": "right-release publish-update --config right-release.config.mjs --platform win --tier update",
     "deps:check": "right-release deps --check",
     "deps:audit": "right-release deps --audit",
     "deps:update": "right-release deps --update",
@@ -135,7 +139,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.5.9",
     "@rightkit/legal": "0.3.0",
-    "@rightkit/release": "0.2.67",
+    "@rightkit/release": "0.2.92",
     "@tailwindcss/vite": "^4.3.3",
     "@tauri-apps/cli": "^2.11.4",
     "@testing-library/dom": "^10.4.1",
