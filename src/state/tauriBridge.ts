@@ -362,6 +362,17 @@ import type {
   PreparedPdfSave,
 } from "../documents/pdf/pdfEditModel";
 import type { OcrLine } from "../documents/pdf/pdfOcr";
+import {
+  qaCommitPdfSave,
+  qaComposePdfPreview,
+  qaCurrentPdfBytes,
+  qaInspectPdfPage,
+  qaListPdfFonts,
+  qaPreparePdfSave,
+  registerViewrightQaGlobal,
+} from "./browserQaPdf";
+
+if (isBrowserQaMode()) registerViewrightQaGlobal();
 
 /** Normalizes an `invoke()` raw-body result (an `ArrayBuffer`, or occasionally already a
  *  `Uint8Array`/plain byte array depending on Tauri's IPC transport) into a `Uint8Array`. */
@@ -413,12 +424,16 @@ export const inspectPdfPage: InspectPdfPage = async (
   path: string,
   page: number,
 ): Promise<PdfPageGraph> => {
+  // Browser QA has no Rust content-stream walker, so the IPC-boundary fixture keeps Edit-text mode
+  // reachable/non-crashing (islands always empty — source-text editing stays native-only).
+  if (isBrowserQaMode()) return qaInspectPdfPage(path, page);
   requireTauriForPdfEdit("inspect_pdf_page");
   return invoke<PdfPageGraph>("inspect_pdf_page", { path, page });
 };
 
 /** §7.2 `list_pdf_fonts`. Returns the bundled + system font catalog available for embedding. */
 export const listPdfFonts: ListPdfFonts = async (): Promise<PdfFontCatalogEntry[]> => {
+  if (isBrowserQaMode()) return qaListPdfFonts();
   requireTauriForPdfEdit("list_pdf_fonts");
   return invoke<PdfFontCatalogEntry[]>("list_pdf_fonts");
 };
@@ -429,6 +444,7 @@ export const listPdfFonts: ListPdfFonts = async (): Promise<PdfFontCatalogEntry[
 export const composePdfPreview: ComposePdfPreview = async (
   request: ComposePdfPreviewRequest,
 ): Promise<ComposedPdfPreview> => {
+  if (isBrowserQaMode()) return qaComposePdfPreview(request);
   requireTauriForPdfEdit("compose_pdf_preview");
   const body = await invoke<number[]>("compose_pdf_preview", {
     request: {
@@ -472,6 +488,7 @@ interface RawPreparedPdfSaveMeta {
 export const preparePdfSave: PreparePdfSave = async (
   request: PreparePdfSaveRequest,
 ): Promise<PreparedPdfSave> => {
+  if (isBrowserQaMode()) return qaPreparePdfSave(request);
   requireTauriForPdfEdit("prepare_pdf_save");
   const meta = await invoke<RawPreparedPdfSaveMeta>("prepare_pdf_save", {
     request: {
@@ -510,6 +527,7 @@ export const commitPdfSave: CommitPdfSave = async (
   token: string,
   targetPath?: string,
 ): Promise<PdfCommitResult> => {
+  if (isBrowserQaMode()) return qaCommitPdfSave(token, targetPath);
   requireTauriForPdfEdit("commit_pdf_save");
   const result = await invoke<{ targetPath: string; documentSha256: string }>("commit_pdf_save", {
     token,
@@ -522,6 +540,16 @@ export const commitPdfSave: CommitPdfSave = async (
     revision: { documentSha256: result.documentSha256, pageCount: 0, pages: [] },
   };
 };
+
+/** Browser-QA-only: current bytes of the in-memory QA PDF "disk" at `path`, or `null` outside QA
+ *  mode / for an untouched path. PdfViewer.tsx's post-commit reload uses this instead of
+ *  re-fetching its `url` prop — a real Tauri stream token is a revocable token that re-resolves to
+ *  the same (now-committed) file on every fetch, but browser QA's `url` is a static `data:` URL
+ *  captured once at document-open time, which can never reflect a later commit on its own. */
+export async function qaReloadPdfBytes(path: string): Promise<Uint8Array | null> {
+  if (!isBrowserQaMode()) return null;
+  return qaCurrentPdfBytes(path);
+}
 
 /** Open native WebView devtools. Callers must enforce HTML-only product scope because native API
  *  inspects whole app WebView. No-op outside Tauri / on any rejection. */

@@ -158,6 +158,11 @@ Built:
   atomic commit; failure before commit writes nothing
 - FreeText, Ink, Highlight, & Stamp annotations
 - FreeText size control
+- browser QA coverage (no native app needed): annotation editing + two-phase Save/Save As is
+  exercised end to end in the headless `qa:functional:browser` harness against a deterministic
+  in-memory PDF "disk" (`src/state/browserQaPdf.ts`) mirroring the Rust save protocol's rules
+  (stale-source/incremental-update/single-use-token checks); existing-text/add-text editing stays
+  native-only in that harness (no Rust content-stream walker outside Tauri)
 
 Not built:
 

@@ -1,3 +1,19 @@
+/**
+ * Fixture documents + IPC-boundary fallbacks for browser QA mode (`VITE_VIEWRIGHT_BROWSER_QA=1`,
+ * `?qa=1&doc=<key>`) — the headless-Chrome harness `scripts/qa-browser-functional.mjs` drives, and
+ * the manual escape hatch for poking the app in a plain browser tab outside Tauri. `qaOcrLines`
+ * lives here; the PDF-edit-command mocks (`inspect_pdf_page`/`compose_pdf_preview`/
+ * `prepare_pdf_save`/`commit_pdf_save`/`list_pdf_fonts`, plus the in-memory PDF "disk" and the
+ * `window.__viewrightQa` assertion surface) live in the sibling `browserQaPdf.ts` instead, since
+ * they need their own save-token/sha bookkeeping this file has no reason to carry.
+ *
+ * PDF coverage split: annotation editing (FreeText/Ink/Highlight/Stamp, via pdf.js's own
+ * `AnnotationEditorLayer`/`saveDocument()`) + two-phase Save/Save As is fully exercised in browser
+ * QA against `browserQaPdf.ts`'s mocks. Existing-text/add-text editing (`inspect_pdf_page`'s
+ * `islands`) stays native-only — browser QA has no Rust content-stream walker, so that path is only
+ * reachable/non-crashing here, never a real edit round trip.
+ */
+
 import { baseName, formatFromPath, type LoadedDocument, type ViewMeta } from "../documents/types";
 import type { OcrLine } from "../documents/pdf/pdfOcr";
 

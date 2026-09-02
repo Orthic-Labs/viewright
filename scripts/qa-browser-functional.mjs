@@ -15,6 +15,7 @@ import {
   key,
   mouseClick,
   mouseDoubleClick,
+  mouseDrag,
   mouseMove,
   screenshot,
   stopProcessTreeByProfile,
@@ -799,6 +800,235 @@ try {
         screenshot: await screenshot(cdp, OUT_DIR, shotName),
       });
     }
+
+    // -----------------------------------------------------------------------------------------
+    // PDF annotation editing + save (browserQaPdf.ts mocks prepare_pdf_save/commit_pdf_save/etc.
+    // at the IPC boundary). Source-text editing is NOT exercised here — it stays native-only (no
+    // Rust content-stream walker in browser QA). This section is the regression coverage for every
+    // PDF save bug found by hand in the native app this week: annotations discarded on save
+    // (Stamp/Ink invisible or missing after Save), the viewer crashing on save/tool-switch
+    // (`slot.replaceChildren()` vs. React-owned children), and the second-save-after-reload
+    // destroyed-worker bug. A renderer console error anywhere below (e.g. `pdf-editor:serialize`)
+    // already fails the whole run via the generic `runtimeIssues` collection above — no separate
+    // check needed here.
+    // -----------------------------------------------------------------------------------------
+    const pdfPath = "D:\\ViewRight QA\\linked.pdf";
+    await navigateQa(cdp, `http://127.0.0.1:${appPort}/?qa=1&doc=pdf`);
+    await waitFor(
+      cdp,
+      "pdf annotation editor layer + canvas mounted",
+      `document.querySelectorAll('.annotationEditorLayer').length >= 1 && document.querySelectorAll('[data-page="1"] canvas').length >= 1`,
+    );
+
+    // --- Stamp: inject a PNG into the hidden file input (works headless; a real native file
+    // dialog cannot be driven this way) ------------------------------------------------------
+    await evaluate(
+      cdp,
+      "inject stamp PNG into hidden file input",
+      `(async () => {
+        const c=document.createElement('canvas');c.width=120;c.height=60;const g=c.getContext('2d');g.fillStyle='#c33';g.fillRect(0,0,120,60);
+        const blob=await new Promise((r)=>c.toBlob(r,'image/png'));const file=new File([blob],'stamp.png',{type:'image/png'});
+        const input=document.querySelector('input[type=file][accept^="image"]');const dt=new DataTransfer();dt.items.add(file);input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));
+        return true;
+      })()`,
+    );
+    await waitFor(
+      cdp,
+      "stamp editor placed and document dirtied",
+      `document.querySelectorAll('.stampEditor').length === 1 && document.body.innerText.includes('unsaved')`,
+    );
+
+    await evaluate(
+      cdp,
+      "click footer save button (stamp)",
+      `([...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'save'))?.click()`,
+    );
+    // Requires "unsaved" to actually be gone, not just the toast text present — the toast alone
+    // can spuriously match a still-fading toast from an earlier save (irrelevant for this, the
+    // FIRST save, but kept consistent with the second save's wait below, where it matters).
+    await waitFor(
+      cdp,
+      "stamp save toast",
+      `document.body.innerText.includes('Saved linked.pdf') && !document.body.innerText.includes('unsaved')`,
+    );
+    const stampCheck = await evaluate(
+      cdp,
+      "qa disk reflects an incremental stamp save",
+      `(async () => {
+        const original = (await window.__viewrightQa.originalPdfDiskLatin1(${JSON.stringify(pdfPath)})) ?? '';
+        const current = window.__viewrightQa.pdfDiskLatin1(${JSON.stringify(pdfPath)}) ?? '';
+        return {
+          hasStamp: current.includes('/Subtype /Stamp'),
+          hasAnnots: current.includes('/Annots'),
+          isIncrementalUpdate: current.length > original.length && current.startsWith(original),
+          stillUnsaved: document.body.innerText.includes('unsaved'),
+          crashed: document.body.innerText.includes('viewer crashed'),
+        };
+      })()`,
+    );
+    if (!stampCheck.hasStamp || !stampCheck.hasAnnots || !stampCheck.isIncrementalUpdate) {
+      throw new Error(
+        `PDF stamp save did not produce a real incremental update with a Stamp annotation: ${JSON.stringify(stampCheck)}`,
+      );
+    }
+    if (stampCheck.stillUnsaved) throw new Error("PDF still shows 'unsaved' after a successful stamp save.");
+    if (stampCheck.crashed) throw new Error("PDF viewer crashed after the stamp save.");
+    // The post-save reload (usePdfDocumentLoader.ts's `replaceDocument`) swaps in a fresh
+    // pdf.js document; usePdfEditor.ts then tears down and rebuilds a NEW AnnotationEditorUIManager
+    // for it (`ready` flips false → true) and PdfViewer.tsx re-renders the affected pages onto a
+    // fresh `.annotationEditorLayer`. Waiting only for `.annotationEditorLayer` to exist is not
+    // enough — a still-attached STALE layer from before the swap would also satisfy that count, so
+    // wait for the editor toolbar to report ready (not `disabled`) before trusting the layer.
+    await waitFor(
+      cdp,
+      "editor toolbar ready again after the post-save reload",
+      `!document.querySelector('[aria-label="Draw (ink)"]')?.disabled`,
+    );
+    await waitForAnimationFrames(cdp, "post-save reload paint settle", 4);
+    await sleep(300);
+
+    // --- Ink: drag across the page-1 editor layer with several intermediate mouse moves, then
+    // exit the tool (same button, toggled off) so the stroke commits -------------------------
+    await evaluate(
+      cdp,
+      "enter Draw (ink) mode",
+      `document.querySelector('[aria-label="Draw (ink)"]')?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "ink tool active",
+      `document.querySelector('[aria-label="Draw (ink)"]')?.getAttribute('aria-pressed') === 'true'`,
+    );
+    // The layer's own rect can still be mid-layout right after the mode switch (or, on a
+    // still-transitioning reload, briefly degenerate/zero-sized) — poll until it reports real size
+    // rather than trusting the very first read.
+    let inkLayerRect = null;
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      inkLayerRect = await evaluateJson(
+        cdp,
+        "page 1 annotation editor layer rect",
+        `(() => {
+          const el = document.querySelector('[data-page="1"] .annotationEditorLayer');
+          const r = el ? el.getBoundingClientRect() : null;
+          return r ? { left: r.left, top: r.top, width: r.width, height: r.height } : null;
+        })()`,
+      );
+      if (inkLayerRect && inkLayerRect.width > 40 && inkLayerRect.height > 40) break;
+      await sleep(150);
+    }
+    if (!inkLayerRect || inkLayerRect.width <= 40 || inkLayerRect.height <= 40) {
+      await screenshot(cdp, OUT_DIR, "viewright-functional-pdf-ink-layer-not-ready.png");
+      throw new Error(
+        `page 1 annotation editor layer never reported a usable size: ${JSON.stringify(inkLayerRect)}`,
+      );
+    }
+    const inkOrigin = { x: inkLayerRect.left + 30, y: inkLayerRect.top + 30 };
+    await mouseDrag(cdp, [
+      inkOrigin,
+      { x: inkOrigin.x + 20, y: inkOrigin.y + 45 },
+      { x: inkOrigin.x + 55, y: inkOrigin.y + 15 },
+      { x: inkOrigin.x + 90, y: inkOrigin.y + 60 },
+    ]);
+    await sleep(150); // let the pointerup's editor-commit microtask/state update settle
+    await evaluate(
+      cdp,
+      "exit Draw (ink) mode to commit the stroke",
+      `document.querySelector('[aria-label="Draw (ink)"]')?.click()`,
+    );
+    try {
+      await waitFor(
+        cdp,
+        "ink editor committed and document dirtied",
+        `document.querySelectorAll('.inkEditor').length === 1 && document.body.innerText.includes('unsaved')`,
+      );
+    } catch (e) {
+      await screenshot(cdp, OUT_DIR, "viewright-functional-pdf-ink-not-committed.png");
+      throw e;
+    }
+
+    // --- Second save (the destroyed-worker/stale-pdf.js-document regression surface) --------
+    await evaluate(
+      cdp,
+      "click footer save button (ink, second save)",
+      `([...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'save'))?.click()`,
+    );
+    // Requires "unsaved" to actually be gone (not just the toast text): the toast text alone can
+    // spuriously match the FIRST save's toast still fading on screen, letting this check run before
+    // the real second save has even started — which is exactly what happened diagnosing this step.
+    await waitFor(
+      cdp,
+      "second save toast",
+      `document.body.innerText.includes('Saved linked.pdf') && !document.body.innerText.includes('unsaved')`,
+    );
+    const inkCheck = await evaluate(
+      cdp,
+      "qa disk reflects the second save (ink AND the earlier stamp both present)",
+      `(async () => {
+        const current = window.__viewrightQa.pdfDiskLatin1(${JSON.stringify(pdfPath)}) ?? '';
+        return {
+          hasInk: current.includes('/Ink'),
+          hasStamp: current.includes('/Subtype /Stamp'),
+          stillUnsaved: document.body.innerText.includes('unsaved'),
+          crashed: document.body.innerText.includes('viewer crashed'),
+        };
+      })()`,
+    );
+    if (!inkCheck.hasInk) {
+      throw new Error(`Second PDF save did not persist the Ink annotation: ${JSON.stringify(inkCheck)}`);
+    }
+    if (!inkCheck.hasStamp) {
+      throw new Error(
+        `Second PDF save lost the earlier Stamp annotation (stale reload / destroyed-worker regression): ${JSON.stringify(inkCheck)}`,
+      );
+    }
+    if (inkCheck.stillUnsaved) throw new Error("PDF still shows 'unsaved' after the second save.");
+    if (inkCheck.crashed) throw new Error("PDF viewer crashed after the second save.");
+
+    // --- Tool switch (the slot.replaceChildren() crash regression surface) -----------------
+    await evaluate(
+      cdp,
+      "switch to Highlight tool",
+      `document.querySelector('[aria-label="Highlight"]')?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "highlight tool active",
+      `document.querySelector('[aria-label="Highlight"]')?.getAttribute('aria-pressed') === 'true'`,
+    );
+    await sleep(300); // let any editor-layer catch-up re-render (the regression surface) settle
+    if (
+      await evaluateJson(
+        cdp,
+        "no crash after switching to Highlight",
+        `document.body.innerText.includes('viewer crashed')`,
+      )
+    ) {
+      throw new Error("PDF viewer crashed after switching to the Highlight tool.");
+    }
+    await evaluate(
+      cdp,
+      "switch back off Highlight tool",
+      `document.querySelector('[aria-label="Highlight"]')?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "highlight tool inactive",
+      `document.querySelector('[aria-label="Highlight"]')?.getAttribute('aria-pressed') === 'false'`,
+    );
+    await sleep(300);
+    if (
+      await evaluateJson(
+        cdp,
+        "no crash after switching off Highlight",
+        `document.body.innerText.includes('viewer crashed')`,
+      )
+    ) {
+      throw new Error("PDF viewer crashed after switching off the Highlight tool.");
+    }
+
+    const pdfScreenshot = await screenshot(cdp, OUT_DIR, "viewright-functional-pdf-annotations.png");
+    const pdfAnnotations = { stampCheck, inkCheck, screenshot: pdfScreenshot };
+    routeResults.push({ doc: "pdf", expectedTitle: "linked", screenshot: pdfScreenshot });
 
     await navigateQa(cdp, appUrl);
     await waitFor(
@@ -1727,6 +1957,7 @@ try {
         {
           status: "ok",
           routes: routeResults,
+          pdfAnnotations,
           panePerformance: { tabPerf, resizePerf, overflowGeometry, overflowScreenshot },
           collapsedClose: {
             beforeClose,

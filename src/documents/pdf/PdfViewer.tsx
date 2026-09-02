@@ -45,6 +45,7 @@ import {
   composePdfPreview,
   preparePdfSave,
   commitPdfSave,
+  qaReloadPdfBytes,
 } from "../../state/tauriBridge";
 // Worker-src setup lives in pdfPrinting.ts (module side effect), the one shared resolution point
 // for both the viewer and the print path — see its comment for why the worker URL must never be
@@ -61,6 +62,31 @@ import {
   registerPdfBenchLatePageNavigator,
 } from "./pdfBench";
 import { acquirePdfRenderKeepalive } from "./pdfRenderKeepalive";
+
+// pdf.js's own bundled code (build/pdf.mjs) has at least one call site — converting an existing
+// Stamp annotation into an editable `StampEditor` object, which `AnnotationEditorLayer`'s
+// `#enableAll()`/`updateMode()` does for every existing annotation on entering an editor mode —
+// that dereferences `structTreeLayer` (`parent._structTree.getAriaAttributes(id)`) with NO
+// null-guard, unlike its sibling call sites (which correctly use `?.`). This app deliberately has
+// no struct-tree implementation (Stage 1 doesn't build one — see the comment at its use below), so
+// `null` — the value pdf.js's own `AnnotationEditorLayerBuilder` itself passes through at runtime,
+// despite its generated types (wrongly) declaring the field non-nullable — throws
+// `TypeError: Cannot read properties of null (reading 'getAriaAttributes')` from inside
+// `AnnotationEditorUIManager.updateMode()`'s promise chain the instant a page whose annotations
+// include a Stamp tries to enter ANY editor mode. Since `updateMode()` is invoked fire-and-forget
+// (`void uiManager.updateMode(...)`, matching pdf.js's own viewer), that rejection was entirely
+// invisible: the editor mode's own state (aria-pressed, etc.) still flipped, but every registered
+// page's `AnnotationEditorLayer.updateMode()` — the call that un-hides its div — was never reached,
+// leaving the layer permanently inert (a real DOM node, 0×0, `hidden`) with no visible error. This
+// is why it only reproduces once a document HAS a Stamp annotation already on disk — i.e. after the
+// very first save that includes one, never on a document's first, pre-save edit session. This
+// minimal stub satisfies the one method pdf.js actually calls on it without depending on any deeper
+// pdf.js internals or a real accessibility struct tree.
+const NULL_STRUCT_TREE_LAYER = {
+  async getAriaAttributes(): Promise<Map<string, string> | undefined> {
+    return undefined;
+  },
+};
 
 // Pages whose canvas render exceeds this are exempt from scroll-out unload. The
 // unload-on-scroll-out strategy assumes re-rendering is ~20 ms; a page with a
@@ -260,6 +286,12 @@ export function PdfViewer({
   // Best-known document_sha256 (§5.1) — populated from every inspected page graph, including an
   // empty scanned page, then refreshed to the committed revision's sha after Save.
   const sourceShaRef = useRef<string | null>(null);
+  // Pages a post-commit reload still needs re-rendered, drained by the `[pdfEditor.ready, pdfDoc]`
+  // catch-up effect below rather than rendered synchronously right after `replaceDocument` — see
+  // that effect's doc comment for why: rendering synchronously there races React's own processing
+  // of the `pdfDoc` swap (which is what tears down the OLD AnnotationEditorUIManager and builds the
+  // new one), and can leave a page's editor layer registered against a soon-destroyed manager.
+  const pendingReloadRerenderPagesRef = useRef<Set<number> | null>(null);
 
   const [scale, setScale] = useState(1);
   const [rotation, setRotation] = useState(0); // 0 | 90 | 180 | 270, applied to every page
@@ -527,7 +559,22 @@ export function PdfViewer({
             // (a sibling lane) to push bytes back into this component. `replaceDocument` defers
             // disposing the stale task until React has committed this fresh `pdfDoc`, so pages
             // still rendering off the old document mid-swap can't crash against a destroyed worker.
-            const freshTask = pdfjs.getDocument({ url, wasmUrl: PDF_JS_WASM_URL });
+            //
+            // Browser QA has no such revocable token: `url` there is a static `data:` URL captured
+            // once at document-open time, so re-fetching it would always reload the ORIGINAL
+            // pre-edit bytes — silently discarding every annotation just committed, and (worse)
+            // breaking a second save's incremental-update prefix check against the QA disk's
+            // now-updated bytes. `qaReloadPdfBytes` resolves to `null` outside QA mode, so this is a
+            // no-op fallback to the ordinary `url` reload for the real Tauri app.
+            const qaBytes = await qaReloadPdfBytes(documentPath);
+            // `.slice()`: pdf.js's worker transport can transfer (detach) the backing ArrayBuffer
+            // of `data` — `qaBytes` is a live reference into the QA disk's stored bytes (never
+            // copied on read, so later saves keep seeing the same array), so handing it over
+            // directly would corrupt that entry the moment this load transfers it. Same convention
+            // `handleRecomposePreview` above already uses for its own `data:` load.
+            const freshTask = qaBytes
+              ? pdfjs.getDocument({ data: qaBytes.slice(), wasmUrl: PDF_JS_WASM_URL })
+              : pdfjs.getDocument({ url, wasmUrl: PDF_JS_WASM_URL });
             const fresh = await freshTask.promise;
             replaceDocument(fresh, freshTask);
             reloaded = true;
@@ -544,9 +591,16 @@ export function PdfViewer({
           previewDocRef.current = null;
           previewPagesRef.current = new Set();
         }
-        for (const n of affectedPages) {
-          renderedRef.current.get(n)?.();
-          void renderPageRef.current(n);
+        if (reloaded) {
+          // Defer to the `[pdfEditor.ready, pdfDoc]` catch-up effect (below) instead of rendering
+          // here: rendering synchronously, right after `replaceDocument`, races React's own
+          // processing of the `pdfDoc` swap — see that effect's doc comment.
+          pendingReloadRerenderPagesRef.current = new Set(affectedPages);
+        } else {
+          for (const n of affectedPages) {
+            renderedRef.current.get(n)?.();
+            void renderPageRef.current(n);
+          }
         }
         return result;
       },
@@ -1073,7 +1127,7 @@ export function PdfViewer({
             annotationEditorUIManager: uiManager,
             page,
             viewport: layerViewport,
-            structTreeLayer: null,
+            structTreeLayer: NULL_STRUCT_TREE_LAYER,
             commentManager: null,
             linkService: linkServiceRef.current,
             annotationStorage: pdf.annotationStorage,
@@ -1114,15 +1168,16 @@ export function PdfViewer({
             // returns) must land inside `layerRoot` too, not directly in `slot` — see `layerRoot`'s
             // doc comment above.
             drawLayer.setParent(layerRoot);
-            // structTreeLayer is declared non-nullable in pdfjs-dist's generated types, but pdf.js's
-            // own AnnotationEditorLayerBuilder passes `null` through at runtime just the same (see
-            // node_modules/pdfjs-dist/web/pdf_viewer.mjs) — Stage 1 doesn't build a struct tree of
-            // its own, so cast this one boundary rather than fight the (viewer-internal-only) types.
+            // `NULL_STRUCT_TREE_LAYER`, not `null` — see its own doc comment (top of file) for the
+            // exact crash a bare `null` here causes the instant a page's annotations include a
+            // Stamp. structTreeLayer is declared non-nullable in pdfjs-dist's generated types
+            // regardless, so cast this one boundary rather than fight the (viewer-internal-only)
+            // types.
             editorLayer = new pdfjs.AnnotationEditorLayer({
               uiManager,
               pageIndex: n - 1,
               div: editorDiv,
-              structTreeLayer: null,
+              structTreeLayer: NULL_STRUCT_TREE_LAYER,
               accessibilityManager: undefined,
               annotationLayer: annotationLayer ?? undefined,
               drawLayer,
@@ -1133,6 +1188,11 @@ export function PdfViewer({
             await editorLayer.render({ viewport: layerViewport });
           } catch (editorError) {
             if (benchmarkEnabled) markPdfBenchError(documentPathRef.current, editorError);
+            // Previously silent (no console/diagnostics trail at all) — degrading to "no editor
+            // layer" is the right recovery, but a page silently losing its editor layer (ink/
+            // highlight/stamp become uninteractable, with no visible error) still needs to be
+            // diagnosable after the fact.
+            logError("pdf-editor:layer-init", errorMessage(editorError));
             editorLayer = null;
           }
         }
@@ -1155,16 +1215,47 @@ export function PdfViewer({
   // The UIManager finishes constructing one tick after pdfDoc loads (see usePdfEditor.ts), which
   // can land after the first visible pages already rendered without an editor layer. Re-render
   // whatever is currently on-screen once it's ready so those pages pick one up — pure pages
-  // (already covered) are unaffected; this is a one-time catch-up per document load.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: catch-up runs only when manager becomes ready; renderPage changes with ordinary view state.
+  // (already covered) are unaffected; this is a one-time catch-up per document load. Also drains
+  // `pendingReloadRerenderPagesRef` (set by `buildSavePlan`'s `commit`, see its own comment) — a
+  // post-commit reload's affected pages, deliberately NOT rendered synchronously right after
+  // `replaceDocument`, precisely so their `AnnotationEditorLayer`s are only ever built here, after
+  // `usePdfEditor.ts` has already rebuilt the UIManager for the fresh `pdfDoc`.
+  //
+  // Also keyed on `pdfDoc` itself (not just `pdfEditor.ready`): a post-commit reload
+  // (`replaceDocument`) can swap `pdfDoc` while `ready` stays `true` the whole time (usePdfEditor.ts
+  // batches `setReady(false)` then `setReady(true)` within its OWN single `[pdfDoc]` effect, so
+  // `ready`'s rendered value never observably changes across the swap, and a boolean-only dependency
+  // never re-fires this effect). This matters even with the synchronous render removed from
+  // `commit`: without re-firing here too, a reload would leave affected pages permanently
+  // unrendered whenever `ready` happens to already be `true` across the swap.
+  //
+  // History: an earlier version of this fix still called `renderPageRef.current(n)` synchronously
+  // from `commit` right after `replaceDocument`, racing THIS effect. Both executions could complete
+  // their own async `AnnotationEditorLayer` construction in either order, and whichever called the
+  // UIManager's `addLayer()` LAST won that page's slot in the UIManager's registry — even when it
+  // was the earlier (by-then-detached) attempt. The result: a real, correctly-styled `.disabled`/
+  // `.nonEditing` class removal (from `AnnotationEditorLayer.enable()`, called by `addLayer()`
+  // itself) with NO further update ever reaching the DOM-attached layer — a plausible-looking but
+  // permanently `hidden` (0×0) editor layer, with no console error at all. `commit` no longer
+  // renders synchronously (see its own comment), which removes this race by construction.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: catch-up runs only when manager becomes ready or the document identity changes; renderPage changes with ordinary view state.
   useEffect(() => {
     if (!pdfEditor.ready) return;
+    const pendingReloadPages = pendingReloadRerenderPagesRef.current;
+    pendingReloadRerenderPagesRef.current = null;
+    if (pendingReloadPages) {
+      for (const n of pendingReloadPages) {
+        if (visibleRef.current.has(n)) continue; // covered by the loop below already
+        renderedRef.current.get(n)?.();
+        void renderPage(n);
+      }
+    }
     for (const n of visibleRef.current) {
       renderedRef.current.get(n)?.();
       void renderPage(n);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pdfEditor.ready]);
+  }, [pdfEditor.ready, pdfDoc]);
 
   // Native transport measurements must not depend on WKWebView's occlusion-throttled observer.
   // Render page 1 explicitly; renderedRef keeps this idempotent with normal visible-page delivery.

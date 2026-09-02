@@ -100,7 +100,12 @@ describe("PdfViewer", () => {
         disableStream: true,
         wasmUrl: expect.stringContaining("/"),
         useWorkerFetch: false,
-        isOffscreenCanvasSupported: false,
+        // pdf.js's save path requires OffscreenCanvas to encode Stamp (image) annotations
+        // (pdfBenchTransport.ts), so this reflects whatever the test environment actually
+        // provides rather than asserting a fixed value that drifts whenever jsdom/happy-dom adds
+        // (or drops) OffscreenCanvas support — what this test verifies is that PdfViewer forwards
+        // it through to pdf.js unchanged, not what any particular environment happens to support.
+        isOffscreenCanvasSupported: typeof OffscreenCanvas !== "undefined",
         isImageDecoderSupported: false,
       }),
     );

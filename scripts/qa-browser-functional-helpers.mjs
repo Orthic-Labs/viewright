@@ -224,6 +224,42 @@ export async function mouseClick(cdp, x, y) {
   });
 }
 
+// A pdf.js AnnotationEditorLayer drawing gesture (Ink) needs several intermediate `mouseMoved`
+// events between press and release to accumulate a real multi-point path — a single move (or a
+// plain click) never produces a stroke. `buttons: 1` marks the left button as held on every move,
+// matching what a real held-down drag reports.
+export async function mouseDrag(cdp, points, { moveDelayMs = 20 } = {}) {
+  if (points.length < 2) throw new Error("mouseDrag needs at least a start and end point.");
+  const [start, ...rest] = points;
+  await cdp.send("Input.dispatchMouseEvent", {
+    type: "mousePressed",
+    x: start.x,
+    y: start.y,
+    button: "left",
+    buttons: 1,
+    clickCount: 1,
+  });
+  for (const point of rest) {
+    await sleep(moveDelayMs);
+    await cdp.send("Input.dispatchMouseEvent", {
+      type: "mouseMoved",
+      x: point.x,
+      y: point.y,
+      button: "left",
+      buttons: 1,
+    });
+  }
+  const last = rest.at(-1);
+  await cdp.send("Input.dispatchMouseEvent", {
+    type: "mouseReleased",
+    x: last.x,
+    y: last.y,
+    button: "left",
+    buttons: 0,
+    clickCount: 1,
+  });
+}
+
 export async function mouseDoubleClick(cdp, x, y) {
   await mouseClick(cdp, x, y);
   await cdp.send("Input.dispatchMouseEvent", {

@@ -172,7 +172,17 @@ export function usePdfEditor({
     const uiManager = uiManagerRef.current;
     setModeState(next);
     if (!uiManager) return;
-    void uiManager.updateMode(modeToAnnotationEditorType(next));
+    // A rejection here previously vanished completely: pdf.js's own viewer also calls
+    // `updateMode()` fire-and-forget, and every registered page's `AnnotationEditorLayer.
+    // updateMode()` — the call that un-hides its div — only runs once THIS promise resolves. A
+    // page whose annotations include a Stamp used to reject this unconditionally (see
+    // `NULL_STRUCT_TREE_LAYER`'s doc comment in PdfViewer.tsx) with zero visible error: the mode
+    // still LOOKED like it switched (this hook's own `mode` state flips regardless), but every
+    // editor layer stayed permanently inert. Logging a rejection here keeps any future regression
+    // in this class diagnosable instead of silently inert again.
+    void uiManager
+      .updateMode(modeToAnnotationEditorType(next))
+      .catch((error: unknown) => logError("pdf-editor:mode-switch", errorMessage(error)));
   }, []);
 
   const setFreeTextSize = useCallback((size: number) => {
