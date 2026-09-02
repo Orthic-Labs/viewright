@@ -199,7 +199,9 @@ export function usePdfOcr({
       setState(pageNumber, { status: "running" });
       try {
         const page = pageOverride ?? (await pdf.getPage(pageNumber));
+        if (!isCurrentGeneration(generation, pdf)) return "cancelled";
         const png = await renderPageToPng(page, 300, viewportRotation(page.rotate, rotation));
+        if (!isCurrentGeneration(generation, pdf)) return "cancelled";
         const lines = await ocrPage(new Uint8Array(await png.arrayBuffer()));
         if (!isCurrentGeneration(generation, pdf)) return "cancelled";
         setLinesByPage((previous) => new Map(previous).set(pageNumber, lines));

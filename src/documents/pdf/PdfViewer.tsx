@@ -234,12 +234,6 @@ export function PdfViewer({
   // timestamp. Used to exempt them from scroll-out unload (see the observer).
   const costlyRef = useRef<Map<number, number>>(new Map());
   const pdfRef = useRef<PDFDocumentProxy | null>(null);
-  // Tracks the loading task behind a post-commit reload's fresh `pdfRef.current` (§10.3) so the
-  // stale document can be disposed correctly: `PDFDocumentProxy` itself has no `destroy()` in this
-  // pdfjs-dist version — disposal goes through the `PDFDocumentLoadingTask` that produced it (same
-  // pattern as `pdfPrinting.ts`/`pdfBenchTransport.ts`). The document's original load (via
-  // `usePdfDocumentLoader`) owns and disposes its own task independently of this ref.
-  const pdfLoadingTaskRef = useRef<ReturnType<typeof pdfjs.getDocument> | null>(null);
   // Census attribution only; renderPage must not re-create itself when the URL changes.
   const documentPathRef = useRef(documentPath);
   documentPathRef.current = documentPath;
@@ -250,10 +244,17 @@ export function PdfViewer({
   const viewportsRef = useRef<Map<number, PageViewport>>(new Map());
   const pageGraphsRef = useRef<Map<number, PdfPageGraph>>(new Map());
   const previewDocRef = useRef<PDFDocumentProxy | null>(null);
-  // See `pdfLoadingTaskRef` above — the preview document is also created ad hoc via
-  // `pdfjs.getDocument()`, so its disposal likewise goes through the task, not the proxy.
+  // `PDFDocumentProxy` itself has no `destroy()` in this pdfjs-dist version — disposal goes through
+  // the `PDFDocumentLoadingTask` that produced it, same as `usePdfDocumentLoader`'s own task
+  // ownership (`replaceDocument`) and `pdfPrinting.ts`/`pdfBenchTransport.ts`. The preview document
+  // is created ad hoc via `pdfjs.getDocument()`, so its disposal likewise goes through this task.
   const previewLoadingTaskRef = useRef<ReturnType<typeof pdfjs.getDocument> | null>(null);
   const previewPagesRef = useRef<Set<number>>(new Set());
+  // Bumped on every `handleRecomposePreview` call (same pattern as usePdfSearch.ts's
+  // `searchSeqRef`) — guards against concurrent publishes (rapid undo/redo) racing: whichever call
+  // is no longer the latest by the time its own compose/load finishes discards its own task instead
+  // of leaking it or overwriting the refs above with a stale candidate.
+  const previewSeqRef = useRef(0);
   const ocrSourceLinesRef = useRef<ReadonlyMap<number, OcrLine[]>>(new Map());
   const ocrCommandsRef = useRef<readonly PdfEditCommand[]>([]);
   // Best-known document_sha256 (§5.1) — populated from every inspected page graph, including an
@@ -294,6 +295,7 @@ export function PdfViewer({
     setRenderErrors,
     pwPrompt,
     outline,
+    replaceDocument,
   } = usePdfDocumentLoader({
     documentPath,
     url,
@@ -349,7 +351,12 @@ export function PdfViewer({
     previewLoadingTaskRef.current = null;
     previewDocRef.current = null;
     previewPagesRef.current = new Set();
+    // Invalidate any still-in-flight `handleRecomposePreview` call from the previous document —
+    // its `seq` capture can no longer match, so it discards its own task instead of writing a
+    // stale preview into the refs just reset above once it resolves after this switch.
+    previewSeqRef.current++;
     sourceShaRef.current = null;
+    costlyRef.current = new Map();
     editSession.resetForDocument();
   }, [documentPath]);
 
@@ -413,6 +420,7 @@ export function PdfViewer({
   const handleRecomposePreview = useCallback(async () => {
     const sha = sourceShaRef.current;
     if (!sha) return; // nothing inspected yet — no possible edits either
+    const seq = ++previewSeqRef.current;
     try {
       const composed = await recomposePdfPreview(
         { composePdfPreview },
@@ -420,12 +428,17 @@ export function PdfViewer({
         sha,
         sourceCommandsRef.current,
       );
-      void previewLoadingTaskRef.current?.destroy();
+      if (previewSeqRef.current !== seq) return; // superseded while composing
       const task = pdfjs.getDocument({
         data: composed.candidateBytes.slice(),
         wasmUrl: PDF_JS_WASM_URL,
       });
       const doc = await task.promise;
+      if (previewSeqRef.current !== seq) {
+        void task.destroy(); // superseded while loading — this call's own task, not the shared ref
+        return;
+      }
+      void previewLoadingTaskRef.current?.destroy();
       previewLoadingTaskRef.current = task;
       previewDocRef.current = doc;
       previewPagesRef.current = new Set(composed.affectedPages);
@@ -434,7 +447,7 @@ export function PdfViewer({
         void renderPageRef.current(n);
       }
     } catch (e) {
-      logError("pdf-editor:preview", errorMessage(e));
+      if (previewSeqRef.current === seq) logError("pdf-editor:preview", errorMessage(e));
     }
   }, [documentPath]);
 
@@ -453,13 +466,38 @@ export function PdfViewer({
     const sourceCommands = committed
       ? [...editSession.session.sourceCommands, committed]
       : editSession.session.sourceCommands;
+    // An annotation-only save (or a save right after Save As, before any page was ever clicked for
+    // source editing) never populated sourceShaRef via handlePageClick's inspectPage call — inspect
+    // page 1 now so `expectedSourceSha256` isn't sent empty, which the backend rejects as StaleSource.
+    if (!sourceShaRef.current) {
+      try {
+        const graph = await editSession.inspectPage(1);
+        pageGraphsRef.current.set(1, graph);
+        sourceShaRef.current = graph.documentSha256;
+      } catch (e) {
+        logError("pdf-editor:inspect", errorMessage(e));
+      }
+    }
     // pdf.js warns when saveDocument() is called with empty annotation storage. Native
     // source-command composition does not consume this byte channel, but Tauri still requires a
     // non-empty raw body on WKWebView's successful response path, so source-only saves send one
     // sentinel byte while real annotation saves serialize their actual PDF bytes.
-    const annotationPdfBytes = pdfEditor.dirty
+    const hasAnnotationEdits = pdfEditor.dirty;
+    const annotationPdfBytes = hasAnnotationEdits
       ? ((await pdfEditor.saveBytes()) ?? new Uint8Array())
       : new Uint8Array([0]);
+    // `commit_pdf_save` never returns affected pages (tauriBridge.ts's `commitPdfSave` always
+    // returns `[]` — the backend result type carries no such field). Derive them locally instead,
+    // same rule tauriBridge's own preview path uses, plus every currently visible page when real
+    // annotation edits were serialized (those can touch any visible page, not just source-edited
+    // ones).
+    const affectedPages = new Set<number>();
+    for (const command of sourceCommands) {
+      affectedPages.add(command.kind === "replaceSourceText" ? command.locator.page : command.page);
+    }
+    if (hasAnnotationEdits) {
+      for (const page of visibleRef.current) affectedPages.add(page);
+    }
     const plan = await prepareAndVerifyPdfSave(
       { preparePdfSave, commitPdfSave },
       {
@@ -473,33 +511,40 @@ export function PdfViewer({
       commit: async (targetPath?: string): Promise<PdfCommitResult> => {
         const result = await plan.commit(targetPath);
         await plan.didCommit(result);
-        // §10.3: successful commit reloads the active pdf.js document from committed bytes,
-        // refreshes graph/revision, clears annotation dirty state, & checkpoints sourceDigest.
-        void previewLoadingTaskRef.current?.destroy();
-        previewLoadingTaskRef.current = null;
-        previewDocRef.current = null;
-        previewPagesRef.current = new Set();
+        // §10.3: successful commit refreshes graph/revision, clears annotation dirty state, &
+        // checkpoints sourceDigest regardless of whether the pdf.js reload below succeeds — the
+        // disk write itself already happened.
         pageGraphsRef.current = new Map();
         sourceShaRef.current = result.revision.documentSha256;
         editSession.resetForDocument();
         editSession.checkpoint();
+        let reloaded = false;
         if (url) {
           try {
             // The backend stream `url` is a revocable token that re-resolves to the same
             // (now-committed) file (see tauriBridge's stream-token comment) — re-fetching it gives
             // a fresh PDFDocumentProxy reflecting disk truth without needing useDocumentSaver.ts
-            // (a sibling lane) to push bytes back into this component.
+            // (a sibling lane) to push bytes back into this component. `replaceDocument` defers
+            // disposing the stale task until React has committed this fresh `pdfDoc`, so pages
+            // still rendering off the old document mid-swap can't crash against a destroyed worker.
             const freshTask = pdfjs.getDocument({ url, wasmUrl: PDF_JS_WASM_URL });
             const fresh = await freshTask.promise;
-            const staleTask = pdfLoadingTaskRef.current;
-            pdfRef.current = fresh;
-            pdfLoadingTaskRef.current = freshTask;
-            void staleTask?.destroy();
+            replaceDocument(fresh, freshTask);
+            reloaded = true;
           } catch (e) {
             logError("pdf-editor:reload", errorMessage(e));
           }
         }
-        for (const n of result.affectedPages) {
+        // Only drop the in-memory candidate preview once the fresh on-disk document is actually
+        // showing — if the reload above failed, keep it so previously-edited pages keep rendering
+        // from the (still-valid) candidate instead of silently reverting to stale pre-edit content.
+        if (reloaded) {
+          void previewLoadingTaskRef.current?.destroy();
+          previewLoadingTaskRef.current = null;
+          previewDocRef.current = null;
+          previewPagesRef.current = new Set();
+        }
+        for (const n of affectedPages) {
           renderedRef.current.get(n)?.();
           void renderPageRef.current(n);
         }
@@ -509,7 +554,7 @@ export function PdfViewer({
         /* no-op seam — see pdfSave.ts doc comment; app-level bookkeeping owns this. */
       },
     };
-  }, [documentPath, editSession, handleCommitDraft, pdfEditor, url]);
+  }, [documentPath, editSession, handleCommitDraft, pdfEditor, url, replaceDocument]);
 
   useEffect(() => {
     if (!registerPdfSavePlan) return;
@@ -536,6 +581,7 @@ export function PdfViewer({
           graph = await editSession.inspectPage(page);
         } catch (e) {
           logError("pdf-editor:inspect", errorMessage(e));
+          setOcrCorrectionError(`Couldn't read this page for editing: ${errorMessage(e)}`);
           return;
         }
         pageGraphsRef.current.set(page, graph);
@@ -846,6 +892,11 @@ export function PdfViewer({
   }, [setPageSizes]);
 
   // --- Render a single page (canvas @ DPR + positioned text layer) ----------------
+  // `queryRef.current` / `optionsRef.current` are read fresh at call time and are deliberately NOT
+  // dependencies: listing them gave renderPage a new identity on every committed find query, which
+  // made the IntersectionObserver effect below tear down and re-rasterize every visible page
+  // (visible flicker + CPU spike on each search). usePdfSearch applies highlights in place instead.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see comment above.
   const renderPage = useCallback(
     async (n: number) => {
       // §9.4: pages in the committed-but-unsaved candidate set render from the in-memory preview
@@ -864,6 +915,37 @@ export function PdfViewer({
       // and its estimated bytes rather than only counting rendered slots.
       let releaseCanvasCensus: (() => void) | null = null;
       let editorLayer: pdfjs.AnnotationEditorLayer | null = null;
+      // `slot` (PdfViewerBody.tsx's `<div data-page>`) can also hold React-owned children —
+      // `<PdfOcrLayer>` and the render-error `<div>`. EVERY node this render appends imperatively
+      // (canvas, text/annotation/editor layers, and any `DrawLayer` SVG pdf.js appends later during
+      // an active ink-drawing gesture, via `drawLayer.setParent` below) goes inside this one wrapper
+      // instead of directly into `slot`, and cleanup removes only the wrapper itself. Previously,
+      // cleanup called `slot.replaceChildren()` (wiping React's children too, then re-appending the
+      // OCR layer node by hand) — mutating a React-owned child's parent behind React's back, which
+      // made React's next reconciliation of that child throw `NotFoundError` from `removeChild`
+      // (crashing to ErrorBoundary; reproduced live on scanned PDFs, whose slots have an OCR layer).
+      // Appended once, up front (before any `await`), so cleanup can always safely remove it even if
+      // a page is scrolled out mid-render, before any pdf.js layer exists yet.
+      //
+      // Stacking is unaffected by this extra nesting level: `layerRoot` itself is `position: static`
+      // (no position/z-index/opacity/transform), so it establishes no stacking context of its own —
+      // its absolutely-positioned children (canvas/text/annotation/editor layers, all z-index:auto/0
+      // per pdf_viewer.css) paint exactly as if they were still direct children of `slot`. `.pdfOcrLayer`
+      // (PdfOcrLayer.tsx) sets `zIndex: 2` specifically so it paints above all of those regardless of
+      // DOM order/nesting, so no `insertBefore` is needed to keep it visually on top.
+      //
+      // `canvasWrapper`: pdf.js's Ink/Highlight `DrawLayer` only paints its `<svg class="draw">`/
+      // `<svg class="highlight">` strokes when styled by pdf_viewer.css's `.canvasWrapper svg{...}`
+      // rules (position:absolute + mix-blend-mode; unstyled, an svg defaults to `position: static`
+      // and paints nothing visible at the stroke's coordinates). That block is entirely
+      // `.canvasWrapper svg{...}` descendant rules — no box-model properties on `.canvasWrapper`
+      // itself here — so this class is safe to add with zero effect on this wrapper's own layout.
+      // (A second, `.pdfViewer .canvasWrapper{ overflow/width/height:100% }` rule exists in
+      // pdf_viewer.css, but only under a `.pdfViewer` ancestor class this app's DOM never uses, so
+      // it never applies here.)
+      const layerRoot = document.createElement("div");
+      layerRoot.className = "canvasWrapper";
+      slot.appendChild(layerRoot);
       const cleanup = () => {
         disposed = true;
         renderTask?.cancel();
@@ -872,12 +954,7 @@ export function PdfViewer({
         editorLayer = null;
         releaseCanvasCensus?.();
         releaseCanvasCensus = null;
-        // React owns the OCR text layer while pdf.js owns the canvas/layers. Preserve the former
-        // across imperative page cleanup; replacing all children would otherwise silently remove
-        // selectable OCR text until some unrelated React update happened.
-        const ocrLayer = slot.querySelector(".pdfOcrLayer");
-        slot.replaceChildren();
-        if (ocrLayer) slot.appendChild(ocrLayer);
+        layerRoot.remove();
         renderedRef.current.delete(n);
       };
       renderedRef.current.set(n, cleanup);
@@ -917,7 +994,7 @@ export function PdfViewer({
         canvas.style.width = `${viewport.width}px`;
         canvas.style.height = `${viewport.height}px`;
         canvas.className = "absolute left-0 top-0";
-        slot.appendChild(canvas);
+        layerRoot.appendChild(canvas);
         releaseCanvasCensus = acquireResource({
           kind: "pdf-page-canvas",
           documentPath: documentPathRef.current,
@@ -959,7 +1036,7 @@ export function PdfViewer({
 
         const textDiv = document.createElement("div");
         textDiv.className = "textLayer";
-        slot.appendChild(textDiv);
+        layerRoot.appendChild(textDiv);
         textLayer = new pdfjs.TextLayer({
           textContentSource: page.streamTextContent(),
           container: textDiv,
@@ -988,7 +1065,7 @@ export function PdfViewer({
         if (annotations.length > 0) {
           const annotationDiv = document.createElement("div");
           annotationDiv.className = "annotationLayer";
-          slot.appendChild(annotationDiv);
+          layerRoot.appendChild(annotationDiv);
           annotationLayer = new pdfjs.AnnotationLayer({
             div: annotationDiv,
             accessibilityManager: null,
@@ -1031,9 +1108,12 @@ export function PdfViewer({
           try {
             const editorDiv = document.createElement("div");
             editorDiv.className = "annotationEditorLayer";
-            slot.appendChild(editorDiv);
+            layerRoot.appendChild(editorDiv);
             const drawLayer = new pdfjs.DrawLayer({ pageIndex: n - 1 });
-            drawLayer.setParent(slot);
+            // Ink-drawing SVGs pdf.js appends later (mid-gesture, well after this render call
+            // returns) must land inside `layerRoot` too, not directly in `slot` — see `layerRoot`'s
+            // doc comment above.
+            drawLayer.setParent(layerRoot);
             // structTreeLayer is declared non-nullable in pdfjs-dist's generated types, but pdf.js's
             // own AnnotationEditorLayerBuilder passes `null` through at runtime just the same (see
             // node_modules/pdfjs-dist/web/pdf_viewer.mjs) — Stage 1 doesn't build a struct tree of
@@ -1068,16 +1148,7 @@ export function PdfViewer({
         }
       }
     },
-    [
-      benchmarkEnabled,
-      scale,
-      rotation,
-      setPageSizes,
-      setRenderErrors,
-      queryRef.current,
-      optionsRef.current,
-      pdfEditor.uiManagerRef,
-    ],
+    [benchmarkEnabled, scale, rotation, setPageSizes, setRenderErrors, pdfEditor.uiManagerRef],
   );
   renderPageRef.current = renderPage;
 

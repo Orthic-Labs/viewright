@@ -209,6 +209,16 @@ export function usePdfEditSession(options: UsePdfEditSessionOptions): PdfEditSes
   const [session, setSession] = useState<PdfEditSession>(initialSession);
   const listenersRef = useRef<Set<() => void>>(new Set());
   const fontsCacheRef = useRef<Promise<PdfFontCatalogEntry[]> | null>(null);
+  // Mirrors `session.draft`, refreshed every render, but ALSO nulled synchronously inside
+  // `commitDraftInternal`/`cancelDraft` themselves (not only via their `setSession` updaters). A
+  // caller (PdfViewer.tsx) can call `handleCommitDraft()` and then `selectIsland`/`exitEditMode`/an
+  // annotation-mode switch in the same synchronous event handler — each of which also commits
+  // internally — and React does not guarantee `session` (the render-closure value) reflects the
+  // first commit's `draft: null` before the second one reads it. Reading/nulling this ref instead
+  // means the second call sees the draft already cleared, instead of re-deriving and re-appending
+  // the same command a second time before React ever re-renders.
+  const draftRef = useRef<PdfTextDraft | null>(session.draft);
+  draftRef.current = session.draft;
 
   const dirty = useMemo(() => isSessionDirty(session), [session]);
 
@@ -244,13 +254,16 @@ export function usePdfEditSession(options: UsePdfEditSessionOptions): PdfEditSes
     setSession((prev) => (prev.mode === "edit" ? prev : { ...prev, mode: "edit" }));
   }, []);
 
-  // Reads `session.draft` from the render-time closure (not from inside the `setSession` updater)
-  // so the command this returns is computed synchronously: React does not guarantee a functional
-  // `setSession` updater runs before this function returns, so a side effect set inside one cannot
-  // be relied on as this function's return value.
+  // Reads `draftRef.current` (not `session.draft` from the render-time closure, and not from
+  // inside the `setSession` updater) so the command this returns is computed synchronously: React
+  // does not guarantee a functional `setSession` updater runs before this function returns, so a
+  // side effect set inside one cannot be relied on as this function's return value — and reading
+  // `session.draft` directly would go stale across two synchronous calls in the same handler (see
+  // `draftRef`'s doc comment above).
   const commitDraftInternal = useCallback((): PdfEditCommand | null => {
-    const draft = session.draft;
+    const draft = draftRef.current;
     if (!draft) return null;
+    draftRef.current = null;
     if (draftIsNoOp(draft)) {
       setSession((prev) => (prev.draft ? { ...prev, draft: null } : prev));
       return null;
@@ -270,7 +283,7 @@ export function usePdfEditSession(options: UsePdfEditSessionOptions): PdfEditSes
       };
     });
     return command;
-  }, [session]);
+  }, []);
 
   const commitDraft = useCallback((): PdfEditCommand | null => {
     const command = commitDraftInternal();
@@ -279,6 +292,7 @@ export function usePdfEditSession(options: UsePdfEditSessionOptions): PdfEditSes
   }, [commitDraftInternal, publish]);
 
   const cancelDraft = useCallback(() => {
+    draftRef.current = null;
     setSession((prev) => (prev.draft ? { ...prev, draft: null } : prev));
   }, []);
 

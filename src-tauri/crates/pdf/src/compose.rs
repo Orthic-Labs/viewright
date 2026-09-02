@@ -127,18 +127,33 @@ pub fn compose_candidate(
     commands: &[PdfEditCommand],
     fonts: &dyn PdfFontResolver,
 ) -> Result<ComposedCandidate, PdfEditError> {
+    let current_sha = document_sha256(source);
+    compose_candidate_on_base(&current_sha, source, commands, fonts)
+}
+
+/// Same as [`compose_candidate`] but loads the lopdf document from `base` bytes while treating
+/// `source_sha` as the "current" source digest for every locator/staleness check — used by
+/// `prepare_pdf_save` (lane C2) to compose sparse-write commands on top of pdf.js's
+/// `saveDocument()` incremental-update annotation bytes (verbatim original source bytes plus
+/// appended annotation objects, per pdf.js's own incremental-save format) while still validating
+/// locators against the *original* source's digest rather than the annotated bytes' digest.
+pub fn compose_candidate_on_base(
+    source_sha: &str,
+    base: &[u8],
+    commands: &[PdfEditCommand],
+    fonts: &dyn PdfFontResolver,
+) -> Result<ComposedCandidate, PdfEditError> {
     if commands.is_empty() {
         return Ok(ComposedCandidate {
-            bytes: source.to_vec(),
+            bytes: base.to_vec(),
             affected_pages: Vec::new(),
         });
     }
 
-    let mut doc = Document::load_mem(source).map_err(|_| PdfEditError::MalformedContent)?;
+    let mut doc = Document::load_mem(base).map_err(|_| PdfEditError::MalformedContent)?;
     if doc.is_encrypted() {
         return Err(PdfEditError::EncryptedDocument);
     }
-    let current_sha = document_sha256(source);
 
     let mut affected_pages: Vec<u32> = Vec::new();
 
@@ -151,12 +166,12 @@ pub fn compose_candidate(
                 available_bounds,
                 ..
             } => {
-                if locator.document_sha256 != current_sha {
+                if locator.document_sha256 != source_sha {
                     return Err(PdfEditError::StaleSource);
                 }
                 apply_replace_source_text(
                     &mut doc,
-                    &current_sha,
+                    source_sha,
                     locator,
                     before,
                     after,
@@ -1536,6 +1551,90 @@ mod tests {
         let err = compose_candidate(&source, &[command], &FailingFontResolver)
             .expect_err("overflow must reject");
         assert!(matches!(err, PdfEditError::TextOverflow));
+    }
+
+    // -----------------------------------------------------------------------------------
+    // compose_candidate_on_base — composing on top of pdf.js's annotation incremental update
+    // -----------------------------------------------------------------------------------
+
+    #[test]
+    fn compose_candidate_on_base_preserves_annotations_while_editing_text() {
+        let doc = build_pdf(b"BT /F1 12 Tf 72 700 Td (Hello) Tj ET");
+        let source = doc_bytes(&doc);
+        let sha = document_sha256(&source);
+        let island = locate_island(&doc, &sha, 1, "Hello");
+
+        // Simulate pdf.js's `saveDocument()` incremental update landing on the frontend: same
+        // document, but with a FreeText annotation now present on page 1's /Annots. This is the
+        // `base` prepare_pdf_save composes on top of; `sha`/`island.locator` are still captured
+        // against the original, unannotated `source` bytes, exactly as the real edit session does.
+        let mut annotated = doc.clone();
+        let page_id = *annotated.get_pages().get(&1).expect("page 1 exists");
+        let annot_id = annotated.add_object(dictionary! {
+            "Type" => "Annot",
+            "Subtype" => "FreeText",
+            "Rect" => LObject::Array(vec![
+                LObject::Real(10.0),
+                LObject::Real(10.0),
+                LObject::Real(100.0),
+                LObject::Real(30.0),
+            ]),
+            "Contents" => LObject::String(b"note".to_vec(), lopdf::StringFormat::Literal),
+        });
+        if let Ok(LObject::Dictionary(page_dict)) = annotated.get_object_mut(page_id) {
+            page_dict.set("Annots", LObject::Array(vec![LObject::Reference(annot_id)]));
+        }
+        let base = doc_bytes(&annotated);
+
+        let command = PdfEditCommand::ReplaceSourceText {
+            id: "edit-1".to_string(),
+            locator: island.locator.clone(),
+            before: PdfTextEditState {
+                text: "Hello".to_string(),
+                appearance: island.appearance.clone(),
+            },
+            after: PdfTextEditState {
+                text: "Howdy".to_string(),
+                appearance: island.appearance.clone(),
+            },
+            available_bounds: PdfRect {
+                x: 72.0,
+                y: 695.0,
+                width: 400.0,
+                height: 20.0,
+            },
+        };
+
+        let candidate = compose_candidate_on_base(&sha, &base, &[command], &FailingFontResolver)
+            .expect("compose on annotated base");
+
+        let out = Document::load_mem(&candidate.bytes).expect("reopen candidate");
+        let out_page_id = *out.get_pages().get(&1).expect("page 1 exists in candidate");
+        let out_page_dict = out
+            .get_object(out_page_id)
+            .expect("page object")
+            .as_dict()
+            .expect("page dict");
+        assert!(
+            out_page_dict.has(b"Annots"),
+            "FreeText annotation must survive text composition"
+        );
+
+        let graph =
+            walk_page_graph(&out, &document_sha256(&candidate.bytes), 1).expect("reinspect");
+        assert!(graph.islands.iter().any(|isl| isl.text == "Howdy"));
+        assert!(!graph.islands.iter().any(|isl| isl.text == "Hello"));
+    }
+
+    #[test]
+    fn compose_candidate_on_base_with_no_commands_returns_base_verbatim() {
+        let doc = build_pdf(b"BT /F1 12 Tf 72 700 Td (Hello) Tj ET");
+        let base = doc_bytes(&doc);
+        let sha = document_sha256(&base);
+        let candidate = compose_candidate_on_base(&sha, &base, &[], &FailingFontResolver)
+            .expect("empty commands compose trivially");
+        assert_eq!(candidate.bytes, base);
+        assert!(candidate.affected_pages.is_empty());
     }
 
     // -----------------------------------------------------------------------------------

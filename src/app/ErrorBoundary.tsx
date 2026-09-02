@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { logError } from "../state/diagnostics";
 
 interface Props {
   children: ReactNode;
@@ -19,6 +20,11 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("ViewRight render error", { label: this.props.label, error, info });
+    const label = this.props.label ?? "ViewRight";
+    // Message only — no stack, no paths — so a crash actually reaches the local diagnostics log
+    // instead of vanishing (this boundary previously only reached `console.error`, invisible to
+    // anyone not watching devtools at the moment it happened).
+    logError("react:boundary", `${label}: ${error.name}: ${error.message}`);
   }
 
   componentDidUpdate(prevProps: Props) {

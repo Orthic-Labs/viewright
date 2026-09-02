@@ -672,7 +672,11 @@ Preparation:
 3. pdf.js saveDocument serializes annotation storage;
 4. frontend sends those bytes plus staged source commands;
 5. Rust rejects unexpected source-content divergence while allowing expected annotation additions;
-6. Rust verifies every locator/digest, resolves fonts, validates layout, & composes all commands;
+6. Rust composes `source_commands` on top of `annotation_pdf_bytes` when it is a real pdf.js
+   incremental update (verbatim source bytes plus appended annotation objects/xref), or on plain
+   source bytes when it is the no-annotation-edits sentinel — so annotation edits and source-text
+   edits both land in the same candidate — verifying every locator/digest, resolving fonts, &
+   validating layout per command along the way;
 7. lopdf reopens candidate, checks page count/resources/content streams, & re-inspects expected text;
 8. Rust returns candidate plus short-lived token; no file write occurs.
 

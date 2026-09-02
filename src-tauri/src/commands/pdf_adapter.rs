@@ -15,11 +15,13 @@ use crate::path_broker::PathBroker;
 
 use super::common::authorize_existing_for_read;
 
-use viewright_pdf::compose::compose_candidate;
+use viewright_pdf::compose::{compose_candidate, compose_candidate_on_base};
 use viewright_pdf::font::FontCatalog;
 use viewright_pdf::inspect::page_graph_from_bytes;
 use viewright_pdf::model::{document_sha256, PdfFontCatalogEntry};
-use viewright_pdf::save::{expected_text_checks, resolve_commit, stage_prepared_save};
+use viewright_pdf::save::{
+    expected_text_checks, resolve_commit, select_compose_base, stage_prepared_save,
+};
 
 // Re-exported so `commands::*` keeps exposing the same names it did before the extraction —
 // notably `lib.rs`'s `.manage(commands::PdfSaveTokenStore::default())`.
@@ -76,9 +78,11 @@ pub async fn compose_pdf_preview(
 /// §10.1: composes `source_commands` against fresh source bytes, structurally rechecks the
 /// candidate, and stages it under a token. Returns metadata plus candidate bytes as one JSON value.
 ///
-/// `request.annotation_pdf_base64` carries pdf.js's `saveDocument()` output. Composition does not
-/// consume annotation bytes yet (§9.4/§10.1 exclude them from source-command composition), but
-/// decoding validates that the caller serialized the annotation channel rather than skipping it.
+/// `request.annotation_pdf_base64` carries pdf.js's `saveDocument()` output: a one-byte sentinel
+/// `[0]` when there are no annotation edits, or the original file bytes verbatim followed by
+/// appended annotation objects/xref when there are (pdf.js's own incremental-save format).
+/// `source_commands` compose on top of whichever of those `select_compose_base` picks, so
+/// annotation edits and text edits both land in the saved candidate.
 #[tauri::command]
 pub async fn prepare_pdf_save(
     request: PreparePdfSaveRequestMeta,
@@ -101,8 +105,13 @@ pub async fn prepare_pdf_save(
         return Err(PdfEditError::StaleSource);
     }
 
-    let fonts = FontCatalog::discover();
-    let composed = compose_candidate(&source_bytes, &request.source_commands, &fonts)?;
+    let base = select_compose_base(&source_bytes, &annotation_bytes)?;
+    let composed = compose_candidate_on_base(
+        &actual_source_sha256,
+        base,
+        &request.source_commands,
+        FontCatalog::shared(),
+    )?;
     let expected_text = expected_text_checks(&request.source_commands);
 
     stage_prepared_save(

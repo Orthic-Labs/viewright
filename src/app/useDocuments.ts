@@ -410,6 +410,7 @@ export function useDocuments(deps: {
     pdfSaversRef,
     pdfSavePlansRef,
     setPdfDirty,
+    pdfDirtyRef,
     clearImageDirty,
     writeImagePayload,
     releaseReplacedBackingPath,

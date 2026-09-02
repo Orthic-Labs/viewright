@@ -1,5 +1,7 @@
 import {
+  useCallback,
   useEffect,
+  useRef,
   useState,
   type Dispatch,
   type MutableRefObject,
@@ -69,6 +71,39 @@ export function usePdfDocumentLoader({
     onCancel: () => void;
   } | null>(null);
   const [outline, setOutline] = useState<OutlineNode[] | null>(null);
+
+  // The pdf.js loading task currently backing `pdfDoc`/`pdfRef.current` — either this effect's own
+  // initial-load task, or a post-commit `replaceDocument` task (§10.3 reload after Save). Whichever
+  // task is here must only be destroyed once React has committed the DIFFERENT `pdfDoc` that
+  // superseded it (the promote effect below) — destroying a task while page layers still hold the
+  // document it produced is what previously crashed the viewer to its ErrorBoundary.
+  const activeTaskRef = useRef<ReturnType<typeof pdfjs.getDocument> | null>(null);
+  // Set by `replaceDocument`, consumed by the promote effect once `pdfDoc` actually changes.
+  const pendingReplacementTaskRef = useRef<ReturnType<typeof pdfjs.getDocument> | null>(null);
+
+  const replaceDocument = useCallback(
+    (doc: PDFDocumentProxy, task: ReturnType<typeof pdfjs.getDocument>) => {
+      pdfRef.current = doc;
+      pendingReplacementTaskRef.current = task;
+      setPdfDoc(doc);
+    },
+    [pdfRef],
+  );
+
+  // Promotes a pending replacement to "active" — and disposes whatever it superseded — only after
+  // React has committed `pdfDoc` to the new document. Also runs (as a no-op) after the ordinary
+  // initial load's `setPdfDoc`, since `pendingReplacementTaskRef` is still null at that point.
+  // `pdfDoc` is the intentional trigger (the effect must run after React commits the new document),
+  // not a value read inside the effect body.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see comment above.
+  useEffect(() => {
+    const pending = pendingReplacementTaskRef.current;
+    if (!pending || pending === activeTaskRef.current) return;
+    const stale = activeTaskRef.current;
+    activeTaskRef.current = pending;
+    pendingReplacementTaskRef.current = null;
+    if (stale) void stale.destroy();
+  }, [pdfDoc]);
 
   useEffect(() => {
     if (!url) return;
@@ -148,6 +183,7 @@ export function usePdfDocumentLoader({
         markPdfBenchDocumentReady(documentPath);
         setPwPrompt(null);
         pdfRef.current = doc;
+        activeTaskRef.current = task;
         releaseDocumentCensus = acquireResource({
           kind: "pdf-document",
           documentPath,
@@ -189,6 +225,20 @@ export function usePdfDocumentLoader({
       renderedRef.current.clear();
       if (preparedLoad) preparedLoad.dispose();
       else void task?.destroy();
+      // A post-commit `replaceDocument` call may have swapped in a newer task after the initial
+      // load above finished; dispose it too (and any not-yet-promoted pending one) so a document
+      // switch/unmount can't leak its pdf.js worker.
+      if (activeTaskRef.current && activeTaskRef.current !== task) {
+        void activeTaskRef.current.destroy();
+      }
+      if (
+        pendingReplacementTaskRef.current &&
+        pendingReplacementTaskRef.current !== activeTaskRef.current
+      ) {
+        void pendingReplacementTaskRef.current.destroy();
+      }
+      activeTaskRef.current = null;
+      pendingReplacementTaskRef.current = null;
       releaseDocumentCensus?.();
       releaseDocumentCensus = null;
       releaseWorkerCensus?.();
@@ -225,5 +275,6 @@ export function usePdfDocumentLoader({
     setRenderErrors,
     pwPrompt,
     outline,
+    replaceDocument,
   };
 }

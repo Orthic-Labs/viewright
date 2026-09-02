@@ -50,6 +50,7 @@ interface DocumentSaverDeps {
   writeEdits: DocumentTabs["writeEdits"];
   setDocxDirty: DocumentTabs["setDocxDirty"];
   setPdfDirty: DocumentTabs["setPdfDirty"];
+  pdfDirtyRef: DocumentTabs["pdfDirtyRef"];
   setOpenDocs: DocumentTabs["setOpenDocs"];
   setActivePath: DocumentTabs["setActivePath"];
   setViews: Dispatch<SetStateAction<Record<string, ViewMode>>>;
@@ -82,6 +83,7 @@ export function useDocumentSaver({
   writeEdits,
   setDocxDirty,
   setPdfDirty,
+  pdfDirtyRef,
   setOpenDocs,
   setActivePath,
   setViews,
@@ -237,6 +239,11 @@ export function useDocumentSaver({
         }
       }
       if (doc.format === "pdf") {
+        // A failed save must not fabricate a dirty state: only re-add `doc.path` to `pdfDirty` on
+        // failure if it was ALREADY dirty before this attempt started (there are real unsaved
+        // edits to preserve). Pressing Save on an already-clean PDF that fails for unrelated
+        // reasons (e.g. a disk/permission error) must not flip its tab to "unsaved".
+        const wasDirty = pdfDirtyRef.current.has(doc.path);
         const buildPlan = pdfSavePlansRef.current.get(doc.path);
         if (buildPlan) {
           try {
@@ -256,7 +263,9 @@ export function useDocumentSaver({
             if (!options.silent) toast(`Saved ${baseName(result.committedPath)}`, "success");
             return result.committedPath;
           } catch (e) {
-            setPdfDirty((paths) => (paths.has(doc.path) ? paths : new Set(paths).add(doc.path)));
+            if (wasDirty) {
+              setPdfDirty((paths) => (paths.has(doc.path) ? paths : new Set(paths).add(doc.path)));
+            }
             const message = errorMessage(e);
             setError(message);
             logPerf("save:error", startedAt, message);
@@ -265,7 +274,9 @@ export function useDocumentSaver({
         }
         const bytes = await pdfSaversRef.current.get(doc.path)?.();
         if (!bytes) {
-          setPdfDirty((paths) => (paths.has(doc.path) ? paths : new Set(paths).add(doc.path)));
+          if (wasDirty) {
+            setPdfDirty((paths) => (paths.has(doc.path) ? paths : new Set(paths).add(doc.path)));
+          }
           setError("PDF edits could not be serialized.");
           return null;
         }
@@ -284,7 +295,9 @@ export function useDocumentSaver({
           if (!options.silent) toast(`Saved ${baseName(doc.path)}`, "success");
           return doc.path;
         } catch (e) {
-          setPdfDirty((paths) => (paths.has(doc.path) ? paths : new Set(paths).add(doc.path)));
+          if (wasDirty) {
+            setPdfDirty((paths) => (paths.has(doc.path) ? paths : new Set(paths).add(doc.path)));
+          }
           const message = errorMessage(e);
           setError(message);
           logPerf("save:error", startedAt, message);
@@ -325,6 +338,7 @@ export function useDocumentSaver({
       imageSaversRef,
       pdfSaversRef,
       pdfSavePlansRef,
+      pdfDirtyRef,
       refreshFingerprint,
       markSelfSaved,
       setPdfDirty,
@@ -413,6 +427,8 @@ export function useDocumentSaver({
       if (doc.format === "pdf") {
         const target = await saveFileDialog(baseName(doc.path), "pdf");
         if (!target) return null;
+        // Same "don't fabricate dirty on failure" rule as performSave above.
+        const wasDirty = pdfDirtyRef.current.has(doc.path);
         const buildPlan = pdfSavePlansRef.current.get(doc.path);
         if (buildPlan) {
           try {
@@ -441,14 +457,18 @@ export function useDocumentSaver({
             toast(`Saved ${baseName(target)}`, "success");
             return target;
           } catch (e) {
-            setPdfDirty((paths) => (paths.has(doc.path) ? paths : new Set(paths).add(doc.path)));
+            if (wasDirty) {
+              setPdfDirty((paths) => (paths.has(doc.path) ? paths : new Set(paths).add(doc.path)));
+            }
             setError(errorMessage(e));
             return null;
           }
         }
         const bytes = await pdfSaversRef.current.get(doc.path)?.();
         if (!bytes) {
-          setPdfDirty((paths) => (paths.has(doc.path) ? paths : new Set(paths).add(doc.path)));
+          if (wasDirty) {
+            setPdfDirty((paths) => (paths.has(doc.path) ? paths : new Set(paths).add(doc.path)));
+          }
           setError("PDF edits could not be serialized.");
           return null;
         }
@@ -476,7 +496,9 @@ export function useDocumentSaver({
           toast(`Saved ${baseName(target)}`, "success");
           return target;
         } catch (e) {
-          setPdfDirty((paths) => (paths.has(doc.path) ? paths : new Set(paths).add(doc.path)));
+          if (wasDirty) {
+            setPdfDirty((paths) => (paths.has(doc.path) ? paths : new Set(paths).add(doc.path)));
+          }
           setError(errorMessage(e));
           return null;
         }
@@ -536,6 +558,7 @@ export function useDocumentSaver({
       onImageSaveAs,
       pdfSaversRef,
       pdfSavePlansRef,
+      pdfDirtyRef,
       setPdfDirty,
       editsRef,
       setOpenDocs,

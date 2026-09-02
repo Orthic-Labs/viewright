@@ -234,6 +234,36 @@ describe("usePdfEditSession — selection / draft lifecycle (source edit)", () =
     expect(result.current.dirty).toBe(true);
   });
 
+  it("two synchronous commitDraft calls in the same handler commit the draft only once", () => {
+    // Mirrors PdfViewer.tsx's `handleCommitDraft()` followed by `selectIsland`/`exitEditMode`/an
+    // annotation-mode switch in the same synchronous event handler — each of those also commits
+    // internally. Before the fix, the second call re-read a stale `session.draft` from the render
+    // closure (React had not re-rendered between the two calls) and re-appended the same command.
+    const { result } = setup();
+    act(() => result.current.selectIsland(makeSelection()));
+    act(() =>
+      result.current.startSourceEditDraft({
+        id: "cmd-1",
+        rect: { x: 0, y: 0, width: 50, height: 12 },
+        text: "test",
+        appearance: APPEARANCE,
+        availableBounds: { x: 0, y: 0, width: 100, height: 20 },
+      }),
+    );
+    act(() => result.current.updateDraftText("tested"));
+
+    let first: PdfEditCommand | null = null;
+    let second: PdfEditCommand | null = null;
+    act(() => {
+      first = result.current.commitDraft();
+      second = result.current.commitDraft();
+    });
+
+    expect(first).toMatchObject({ kind: "replaceSourceText", after: { text: "tested" } });
+    expect(second).toBeNull();
+    expect(result.current.session.sourceCommands).toHaveLength(1);
+  });
+
   it("commitDraft with an unchanged (no-op) draft commits nothing", () => {
     const { result } = setup();
     act(() => result.current.selectIsland(makeSelection()));

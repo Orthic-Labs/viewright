@@ -349,6 +349,24 @@ fn structurally_verify_candidate(
     Ok(())
 }
 
+/// Picks which bytes `prepare_pdf_save` should compose `source_commands` on top of. The frontend
+/// sends pdf.js's `saveDocument()` output as `annotation_pdf`: a one-byte sentinel `[0]` when there
+/// are no annotation edits, or (per pdf.js's own incremental-save format) the original file bytes
+/// verbatim followed by appended annotation objects/xref when there are. Composing on top of the
+/// annotation bytes (rather than discarding them) is what makes annotation edits survive Save.
+pub fn select_compose_base<'a>(
+    source: &'a [u8],
+    annotation_pdf: &'a [u8],
+) -> Result<&'a [u8], PdfEditError> {
+    if annotation_pdf.len() <= 1 {
+        return Ok(source);
+    }
+    if annotation_pdf.len() > source.len() && annotation_pdf.starts_with(source) {
+        return Ok(annotation_pdf);
+    }
+    Err(PdfEditError::AnnotationSerializationFailed)
+}
+
 /// Derives one [`ExpectedTextCheck`] per page touched by `commands`, from each command's "after"
 /// text — the substring `structurally_verify_candidate` (and the frontend's `verifyPdfCandidate`,
 /// §10.2) must find on that page post-composition.
@@ -665,6 +683,32 @@ mod tests {
 
         assert!(store.peek(&t1).is_err());
         assert_eq!(store.live_token_count("/doc.pdf"), 0);
+    }
+
+    #[test]
+    fn select_compose_base_uses_source_for_sentinel_annotation_bytes() {
+        let source = hello_pdf();
+        let sentinel = vec![0u8];
+        let base = select_compose_base(&source, &sentinel).expect("sentinel selects source");
+        assert_eq!(base, source.as_slice());
+    }
+
+    #[test]
+    fn select_compose_base_uses_annotation_bytes_when_incremental_update() {
+        let source = hello_pdf();
+        let mut annotation_pdf = source.clone();
+        annotation_pdf.extend_from_slice(b"\n% appended annotation objects + new xref\n");
+        let base =
+            select_compose_base(&source, &annotation_pdf).expect("incremental update selects it");
+        assert_eq!(base, annotation_pdf.as_slice());
+    }
+
+    #[test]
+    fn select_compose_base_rejects_annotation_bytes_not_extending_source() {
+        let source = hello_pdf();
+        let unrelated = build_pdf(b"BT /F1 12 Tf 72 700 Td (Different) Tj ET");
+        let err = select_compose_base(&source, &unrelated).unwrap_err();
+        assert!(matches!(err, PdfEditError::AnnotationSerializationFailed));
     }
 
     #[test]
