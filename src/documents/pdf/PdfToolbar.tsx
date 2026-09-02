@@ -347,14 +347,7 @@ export function PdfToolbar({
                 ref={stampInputRef}
                 type="file"
                 accept="image/*"
-                // Not `hidden`/`className="hidden"` (display:none): WKWebView is known to silently
-                // ignore a programmatic `.click()` on a display:none (or visibility:hidden) file
-                // input — the native picker just never opens, with no error. `sr-only` keeps the
-                // element visually hidden but still rendered (position:absolute, real 1px box, no
-                // display:none), which WKWebView accepts.
-                className="sr-only"
-                tabIndex={-1}
-                aria-hidden="true"
+                className="hidden"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   e.target.value = "";
