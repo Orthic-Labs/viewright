@@ -72,6 +72,8 @@ export function usePdfEditor({
   const eventBusRef = useRef<InstanceType<typeof EventBus> | null>(null);
   const pdfDocRef = useRef<PDFDocumentProxy | null>(null);
   pdfDocRef.current = pdfDoc;
+  // True while `saveBytes` is inside pdf.js `saveDocument()` — see `onReset` below.
+  const serializingRef = useRef(false);
 
   // Build/tear down one UIManager per loaded document. Constructed eagerly (mode stays "none")
   // so per-page AnnotationEditorLayers have somewhere to register as they render — mirrors how
@@ -139,7 +141,16 @@ export function usePdfEditor({
       | { onSetModified: (() => void) | null; onResetModified: (() => void) | null }
       | undefined;
     const onModified = () => setDirty(true);
-    const onReset = () => setDirty(false);
+    // pdf.js calls `annotationStorage.resetModified()` inside `saveDocument()` itself, i.e. the
+    // moment bytes are SERIALIZED — long before the app has written anything to disk. Honouring
+    // that reset here flipped the tab to "clean" during every save attempt, and a save that then
+    // failed (prepare/commit rejected) left real unsaved annotations showing as saved. Dirty state
+    // is cleared by the post-commit document reload instead (new `pdfDoc` re-runs this effect), so
+    // resets raised while `saveBytes` is serializing are ignored.
+    const onReset = () => {
+      if (serializingRef.current) return;
+      setDirty(false);
+    };
     if (storage) {
       storage.onSetModified = onModified;
       storage.onResetModified = onReset;
@@ -174,11 +185,14 @@ export function usePdfEditor({
   const saveBytes = useCallback(async (): Promise<Uint8Array | null> => {
     const doc = pdfDocRef.current;
     if (!doc) return null;
+    serializingRef.current = true;
     try {
       return await doc.saveDocument();
     } catch (error) {
       logError("pdf-editor:serialize", errorMessage(error));
       return null;
+    } finally {
+      serializingRef.current = false;
     }
   }, []);
 
