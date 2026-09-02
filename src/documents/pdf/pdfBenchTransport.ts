@@ -1,6 +1,6 @@
 import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import type { PdfBenchLoadMode } from "./pdfBench";
+import { isPdfBenchEnabled, type PdfBenchLoadMode } from "./pdfBench";
 
 const RANGE_CHUNK_SIZE = 64 * 1024;
 
@@ -181,7 +181,12 @@ function commonOptions(wasmUrl: string) {
   return {
     wasmUrl,
     useWorkerFetch: false,
-    isOffscreenCanvasSupported: false,
+    // Only the deterministic benchmark pins OffscreenCanvas off. This transport also serves every
+    // ordinary PDF load, and pdf.js's save path REQUIRES OffscreenCanvas to encode Stamp (image)
+    // annotations: with it forced off, `saveDocument()` hands the stamp writer a null image and
+    // throws ("Cannot destructure property 'imageRef'"), so every image-stamp save failed with
+    // "annotations could not be serialized". Let pdf.js detect support in the real app.
+    isOffscreenCanvasSupported: isPdfBenchEnabled() ? false : typeof OffscreenCanvas !== "undefined",
     isImageDecoderSupported: false,
   } as const;
 }
