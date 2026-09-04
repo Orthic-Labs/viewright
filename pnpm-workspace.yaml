@@ -8,7 +8,6 @@ allowBuilds:
 # Latest upstream releases still declare these deprecated transitive versions.
 # Keep acceptance exact so pnpm resumes warnings as soon as dependency paths change.
 allowedDeprecatedVersions:
-  "@xmldom/xmldom": "0.9.10"
   prebuild-install: "7.1.3"
   whatwg-encoding: "3.1.1"
 
@@ -89,3 +88,5 @@ overrides:
   undici: 7.29.0
   prosemirror-model: 1.25.11
   prosemirror-view: 1.42.2
+  # GHSA-6gmq-8vp8-gcm6: docxtemplater still pins the vulnerable 0.9.x line.
+  "@xmldom/xmldom": ">=0.9.12"
