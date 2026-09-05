@@ -87,7 +87,6 @@ export default {
   targets: {
     mac: {
       signed: true,
-      signingContract: "macos-developer-id-notarized-portable-v1",
       package: { cmd: "pnpm", args: ["run", "rightkit:package:mac"] },
       publish: {
         cmd: "right-release",
