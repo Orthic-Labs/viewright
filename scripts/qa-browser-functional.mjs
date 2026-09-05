@@ -1026,8 +1026,110 @@ try {
       throw new Error("PDF viewer crashed after switching off the Highlight tool.");
     }
 
+    // --- Click-to-edit existing text (inline editor UX) ----------------------------------------
+    // The QA inspect mock reports one editable island on page 1 (the title "Page 1: external link
+    // below", Helvetica 24pt at PDF (72, 700) — the title, not the linked runs below it, so no
+    // Link annotation intercepts the click); clicking inside it must open the inline editor
+    // rendered at the page's zoom, in a matching face, over a background mask, with no false
+    // overflow warning.
+    await evaluate(
+      cdp,
+      "enter Edit PDF text mode",
+      `document.querySelector('[aria-label="Edit PDF text"]')?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "edit text mode active",
+      `document.querySelector('[aria-label="Edit PDF text"]')?.getAttribute('aria-pressed') === 'true'`,
+    );
+    // The page slot briefly exists at a fallback size with no canvas (before the base page size
+    // arrives, and again right after a post-save reload re-renders it); island coordinates derived
+    // from that transient box miss the glyphs entirely.
+    await waitFor(
+      cdp,
+      "page 1 slot laid out at full size with its canvas",
+      `(() => {
+        const slot = document.querySelector('[data-page="1"]');
+        return !!slot && !!slot.querySelector('canvas') && slot.clientWidth > 400;
+      })()`,
+    );
+    const islandPoint = await evaluateJson(
+      cdp,
+      "locate the fixture island on screen",
+      `(() => {
+        const slot = document.querySelector('[data-page="1"]');
+        const r = slot.getBoundingClientRect();
+        const s = slot.clientWidth / 612;
+        // Title baseline y=700 in PDF space (origin bottom-left) → (792 - 700) from the top, nudged
+        // up ~8pt into the glyph body; x nudged 40pt in from the run's left edge at x=72.
+        return { x: r.x + (72 + 40) * s, y: r.y + (792 - 700 - 8) * s, scale: s };
+      })()`,
+    );
+    // A single click must open the editor: startSourceEditDraft reads the selection selectIsland
+    // just set in the same synchronous handler, so a first click can no longer no-op.
+    await mouseClick(cdp, islandPoint.x, islandPoint.y);
+    await waitFor(
+      cdp,
+      "inline source-text editor opened on the island in one click",
+      `document.querySelector('[data-pdf-inline-text-editor][data-draft-kind="sourceEdit"]') !== null`,
+    );
+    await sleep(200);
+    const editCheck = await evaluateJson(
+      cdp,
+      "inline editor rendering",
+      `(() => {
+        const e = document.querySelector('[data-pdf-inline-text-editor]');
+        const cs = getComputedStyle(e);
+        const slot = document.querySelector('[data-page="1"]');
+        return {
+          text: e.textContent,
+          fontSizePx: parseFloat(cs.fontSize),
+          expectedFontSizePx: 24 * (slot.clientWidth / 612),
+          fontFamily: cs.fontFamily,
+          masked: cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent',
+          overflowWarning: document.body.innerText.includes('Text exceeds available space'),
+        };
+      })()`,
+    );
+    if (editCheck.text !== "Page 1: external link below") {
+      throw new Error(`Inline editor did not open on the clicked run: ${JSON.stringify(editCheck)}`);
+    }
+    if (Math.abs(editCheck.fontSizePx - editCheck.expectedFontSizePx) > 0.5) {
+      throw new Error(`Inline editor font size ignores the page zoom: ${JSON.stringify(editCheck)}`);
+    }
+    if (!/Helvetica/.test(editCheck.fontFamily) || !/sans-serif/.test(editCheck.fontFamily)) {
+      throw new Error(`Inline editor font face does not follow the PDF font: ${JSON.stringify(editCheck)}`);
+    }
+    if (!editCheck.masked) {
+      throw new Error(`Inline editor leaves the original glyphs visible underneath: ${JSON.stringify(editCheck)}`);
+    }
+    if (editCheck.overflowWarning) {
+      throw new Error(`Inline editor shows a false overflow warning on unchanged text: ${JSON.stringify(editCheck)}`);
+    }
+    const editScreenshot = await screenshot(cdp, OUT_DIR, "viewright-functional-pdf-edit-text.png");
+    await evaluate(
+      cdp,
+      "cancel the inline edit with Escape",
+      `document.querySelector('[data-pdf-inline-text-editor]')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`,
+    );
+    await waitFor(
+      cdp,
+      "inline editor closed after Escape",
+      `document.querySelector('[data-pdf-inline-text-editor]') === null`,
+    );
+    await evaluate(
+      cdp,
+      "leave Edit PDF text mode",
+      `document.querySelector('[aria-label="Edit PDF text"]')?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "edit text mode inactive",
+      `document.querySelector('[aria-label="Edit PDF text"]')?.getAttribute('aria-pressed') === 'false'`,
+    );
+
     const pdfScreenshot = await screenshot(cdp, OUT_DIR, "viewright-functional-pdf-annotations.png");
-    const pdfAnnotations = { stampCheck, inkCheck, screenshot: pdfScreenshot };
+    const pdfAnnotations = { stampCheck, inkCheck, editCheck, editScreenshot, screenshot: pdfScreenshot };
     routeResults.push({ doc: "pdf", expectedTitle: "linked", screenshot: pdfScreenshot });
 
     await navigateQa(cdp, appUrl);

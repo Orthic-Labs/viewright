@@ -169,12 +169,24 @@ describe("browserQaPdf — commit_pdf_save mock", () => {
 });
 
 describe("browserQaPdf — inspect_pdf_page / compose_pdf_preview mocks", () => {
-  it("inspect reports the current disk sha and always zero islands (source-text editing is native-only)", async () => {
+  it("inspect reports the current disk sha and one hand-built editable island on page 1 only", async () => {
     const { sha } = await sourceBytesAndSha();
     const graph = await qaInspectPdfPage(PDF_PATH, 1);
     expect(graph.documentSha256).toBe(sha);
     expect(graph.page).toBe(1);
-    expect(graph.islands).toEqual([]);
+    expect(graph.islands).toHaveLength(1);
+    const island = graph.islands[0];
+    expect(island.text).toBe("Page 1: external link below");
+    expect(island.editable).toBe(true);
+    expect(island.appearance).toMatchObject({ family: "Helvetica", sizePt: 24 });
+    // Locator follows the current revision so a stale-sha check on prepare still holds.
+    expect(island.locator.documentSha256).toBe(sha);
+    // Baseline sits inside the glyph box (PDF y grows upward).
+    const [, bottom, , , , top] = island.quads[0];
+    expect(island.baseline[1]).toBeGreaterThan(bottom);
+    expect(island.baseline[1]).toBeLessThan(top);
+    // Page 2 has no fixture island: source-text editing stays native-only beyond this one run.
+    expect((await qaInspectPdfPage(PDF_PATH, 2)).islands).toEqual([]);
   });
 
   it("compose_pdf_preview rejects a stale expected sha", async () => {

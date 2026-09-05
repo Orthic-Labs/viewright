@@ -46,11 +46,24 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import type { PdfRect, PdfTextAppearance, PdfTextDraft } from "./pdfEditModel";
+import type { PdfColor, PdfRect, PdfTextAppearance, PdfTextDraft } from "./pdfEditModel";
+
+/** Default CSS px per PDF user-space unit when the caller does not supply the live viewport scale:
+ *  96dpi CSS px over 72dpi PDF points, i.e. a viewer at 100% with pdf.js's PDF_TO_CSS_UNITS. */
+export const DEFAULT_CSS_PER_PDF_UNIT = 96 / 72;
 
 export interface PdfInlineTextEditorProps {
   /** The in-progress draft being edited (existing-island `sourceEdit` or fresh `addText`). */
   draft: PdfTextDraft;
+  /** Live CSS px per PDF user-space unit for the draft's page — `PageViewport.scale` from the same
+   *  viewport `rect` was converted with. Without it the editor's glyphs render at a fixed 100% size
+   *  while the page underneath is zoomed, which is exactly the size mismatch users saw. */
+  cssPerPdfUnit?: number;
+  /** Background painted behind the editable so the ORIGINAL glyphs (still on the canvas underneath
+   *  for a `sourceEdit` draft) don't show through the text being typed over them. The caller
+   *  samples this from the page canvas (see `sampleCanvasRectBackground`); `null`/undefined leaves
+   *  the editor transparent (right for `addText` over empty page space). */
+  coverColor?: PdfColor | null;
   /** Screen-space (CSS pixel) rect for this draft, already converted from PDF-space via
    *  `pdfRectToViewport` by the caller — see judgment call 1 above. Reuses the frozen `PdfRect`
    *  field shape; unit is CSS px here, not PDF user-space units. */
@@ -71,22 +84,75 @@ export interface PdfInlineTextEditorProps {
   onOverflowChange?: (overflow: boolean) => void;
 }
 
-function appearanceToStyle(appearance: PdfTextAppearance, rect: PdfRect): CSSProperties {
+/**
+ * Maps a PDF font resource name to CSS font properties. PDF names are not CSS families: embedded
+ * subsets arrive as `ABCDEF+SourceSerif4-Bold`, base-14 fonts as `Helvetica-BoldOblique`, and
+ * TrueType names as `Arial,BoldItalic`. Handing those to `font-family` verbatim falls back to the
+ * browser default (a serif), which is the wrong-face rendering users saw over sans-serif source
+ * text. The style suffix is peeled into weight/style, and the family gets a generic fallback
+ * chosen from the base name so an unknown embedded face at least lands in the right class.
+ */
+export function pdfFontToCss(family: string): Pick<
+  CSSProperties,
+  "fontFamily" | "fontWeight" | "fontStyle"
+> {
+  const trimmed = family.trim().replace(/^[A-Z]{6}\+/, "");
+  const [rawBase, ...suffixParts] = trimmed.split(/[-,]/);
+  const styleText = `${suffixParts.join(" ")} ${rawBase}`.toLowerCase();
+  const bold = /bold|black|heavy|semibold|demibold/.test(styleText);
+  const italic = /italic|oblique/.test(styleText);
+  // Split CamelCase / digits so "SourceSerif4" becomes a name a CSS lookup can match ("Source
+  // Serif 4") when that font is installed or bundled.
+  const base = rawBase
+    .replace(/([a-z])([A-Z0-9])/g, "$1 $2")
+    .replace(/([A-Za-z])(\d)/g, "$1 $2")
+    .replace(/\s+/g, " ")
+    .trim();
+  const lower = base.toLowerCase();
+  let generic = "sans-serif";
+  if (/courier|mono|consol|menlo|monaco/.test(lower)) generic = "monospace";
+  else if (
+    /times|serif|georgia|garamond|book|roman|cambria|palatino|minion|baskerville|caslon/.test(
+      lower,
+    ) &&
+    !/sans/.test(lower)
+  ) {
+    generic = "serif";
+  }
+  const fontFamily = base ? `"${base}", ${generic}` : generic;
+  return {
+    fontFamily,
+    fontWeight: bold ? 700 : 400,
+    fontStyle: italic ? "italic" : "normal",
+  };
+}
+
+function appearanceToStyle(
+  appearance: PdfTextAppearance,
+  rect: PdfRect,
+  cssPerPdfUnit: number,
+  coverColor: PdfColor | null | undefined,
+): CSSProperties {
   const { r, g, b, alpha } = appearance.color;
+  const cover = coverColor
+    ? `rgba(${Math.round(coverColor.r * 255)}, ${Math.round(coverColor.g * 255)}, ${Math.round(coverColor.b * 255)}, ${coverColor.alpha})`
+    : "transparent";
   return {
     position: "absolute",
     left: rect.x,
     top: rect.y,
     width: rect.width,
     height: rect.height,
-    fontFamily: appearance.family,
-    fontSize: `${appearance.sizePt * (96 / 72)}px`,
+    ...pdfFontToCss(appearance.family),
+    fontSize: `${appearance.sizePt * cssPerPdfUnit}px`,
     color: `rgba(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)}, ${alpha})`,
-    lineHeight: 1,
+    // The rect is the island's glyph box (ascender to descender), so centering one line in it
+    // lands the glyphs where the source run sits far better than lineHeight:1 at the box top did.
+    lineHeight: `${rect.height}px`,
     whiteSpace: "pre",
     overflow: "visible",
     outline: "none",
-    background: "transparent",
+    background: cover,
     border: "none",
     padding: 0,
     margin: 0,
@@ -142,10 +208,21 @@ export function PdfInlineTextEditor(props: PdfInlineTextEditorProps): ReactNode 
     }
   }, [draft.id, draft.text]);
 
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+
   const measureOverflow = useCallback(() => {
     const el = editableRef.current;
     if (!el) return;
-    const overflow = el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight;
+    const current = draftRef.current;
+    // Unchanged text can't overflow the run it came from: the CSS fallback face is never a
+    // metric-exact match for the embedded PDF font, so measuring the untouched original against
+    // the source glyph box produced a false "Text exceeds available space" the moment the editor
+    // opened. Only text the user actually changed is measured, with a 1px rounding allowance.
+    const unchanged = current.originalText !== null && current.text === current.originalText;
+    const overflow =
+      !unchanged &&
+      (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1);
     if (overflow !== overflowRef.current) {
       overflowRef.current = overflow;
       onOverflowChangeRef.current?.(overflow);
@@ -216,7 +293,12 @@ export function PdfInlineTextEditor(props: PdfInlineTextEditorProps): ReactNode 
       data-pdf-inline-text-editor=""
       data-draft-kind={draft.kind}
       data-draft-id={draft.id}
-      style={appearanceToStyle(draft.appearance, rect)}
+      style={appearanceToStyle(
+        draft.appearance,
+        rect,
+        props.cssPerPdfUnit ?? DEFAULT_CSS_PER_PDF_UNIT,
+        props.coverColor,
+      )}
       onInput={handleInput}
       onCompositionStart={handleCompositionStart}
       onCompositionEnd={handleCompositionEnd}

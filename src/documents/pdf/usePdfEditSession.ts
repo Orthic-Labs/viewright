@@ -219,6 +219,15 @@ export function usePdfEditSession(options: UsePdfEditSessionOptions): PdfEditSes
   // the same command a second time before React ever re-renders.
   const draftRef = useRef<PdfTextDraft | null>(session.draft);
   draftRef.current = session.draft;
+  // Mirrors `session.selection`, but is ALSO updated synchronously inside `selectIsland`/
+  // `clearSelection` (not only via their `setSession` updaters). `startSourceEditDraft` reads it
+  // instead of `session.selection`: PdfViewer calls `selectIsland(...)` and then
+  // `startSourceEditDraft(...)` in the same synchronous click handler, and React has not
+  // re-rendered between them, so the render-closure `session.selection` is still the pre-click
+  // value (null on a first click) — which made `startSourceEditDraft` bail and no editor open on
+  // the first click of an existing text run.
+  const selectionRef = useRef<PdfSelection | null>(session.selection);
+  selectionRef.current = session.selection;
 
   const dirty = useMemo(() => isSessionDirty(session), [session]);
 
@@ -308,12 +317,14 @@ export function usePdfEditSession(options: UsePdfEditSessionOptions): PdfEditSes
   const selectIsland = useCallback(
     (selection: PdfSelection) => {
       commitDraftInternal();
+      selectionRef.current = selection;
       setSession((prev) => ({ ...prev, selection }));
     },
     [commitDraftInternal],
   );
 
   const clearSelection = useCallback(() => {
+    selectionRef.current = null;
     setSession((prev) => (prev.selection ? { ...prev, selection: null } : prev));
   }, []);
 
@@ -325,7 +336,7 @@ export function usePdfEditSession(options: UsePdfEditSessionOptions): PdfEditSes
       appearance: PdfTextAppearance;
       availableBounds: PdfRect;
     }) => {
-      const selection = session.selection;
+      const selection = selectionRef.current;
       if (!selection) return;
       const draft: PdfTextDraft = {
         kind: "sourceEdit",
@@ -343,7 +354,9 @@ export function usePdfEditSession(options: UsePdfEditSessionOptions): PdfEditSes
       };
       setSession((prev) => ({ ...prev, draft }));
     },
-    [session.selection],
+    // Reads `selectionRef.current` (see its doc comment), not `session.selection`, so this callback
+    // needs no reactive dependency and stays stable across selection changes.
+    [],
   );
 
   const startAddTextDraft = useCallback(
@@ -452,6 +465,8 @@ export function usePdfEditSession(options: UsePdfEditSessionOptions): PdfEditSes
 
   const resetForDocument = useCallback(() => {
     fontsCacheRef.current = null;
+    draftRef.current = null;
+    selectionRef.current = null;
     setSession(initialSession());
   }, []);
 

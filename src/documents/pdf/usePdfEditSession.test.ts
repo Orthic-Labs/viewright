@@ -192,6 +192,25 @@ describe("usePdfEditSession — selection / draft lifecycle (source edit)", () =
     });
   });
 
+  it("opens a draft when selectIsland and startSourceEditDraft run in one synchronous handler (first-click)", () => {
+    // PdfViewer's click handler calls both in the same tick with no re-render between them, the way
+    // a real click on an existing text run does. startSourceEditDraft must see the selection
+    // selectIsland just set (via a ref), not the stale render-closure value — otherwise the first
+    // click on a run silently opens no editor.
+    const { result } = setup();
+    act(() => {
+      result.current.selectIsland(makeSelection());
+      result.current.startSourceEditDraft({
+        id: "cmd-1",
+        rect: { x: 0, y: 0, width: 50, height: 12 },
+        text: "original",
+        appearance: APPEARANCE,
+        availableBounds: { x: 0, y: 0, width: 100, height: 20 },
+      });
+    });
+    expect(result.current.session.draft).toMatchObject({ kind: "sourceEdit", text: "original" });
+  });
+
   it("startSourceEditDraft is a no-op without an active selection", () => {
     const { result } = setup();
     act(() =>

@@ -25,6 +25,7 @@ import type {
   PdfEditCommand,
   PdfFontCatalogEntry,
   PdfPageGraph,
+  PdfTextIsland,
   PreparePdfSaveRequest,
   PreparedPdfSave,
 } from "../documents/pdf/pdfEditModel";
@@ -138,8 +139,9 @@ export function resetQaPdfStateForTests(): void {
 export async function qaInspectPdfPage(path: string, page: number): Promise<PdfPageGraph> {
   const bytes = await currentDiskBytes(path);
   if (!bytes) throw { code: "malformed_content", message: `qa disk has no PDF at ${path}` };
+  const documentSha256 = await sha256Hex(bytes);
   return {
-    documentSha256: await sha256Hex(bytes),
+    documentSha256,
     page,
     // Matches the QA fixture's own `/MediaBox [0 0 612 792]` (both pages, US Letter) — a corpus
     // PDF's real box would differ, but source-text editing (the only consumer of these bounds)
@@ -147,7 +149,44 @@ export async function qaInspectPdfPage(path: string, page: number): Promise<PdfP
     mediaBox: [0, 0, 612, 792],
     cropBox: [0, 0, 612, 792],
     rotation: 0,
-    islands: [],
+    islands: page === 1 ? [qaFixtureIsland(documentSha256)] : [],
+  };
+}
+
+/**
+ * One hand-built editable island for the QA fixture's page 1 title run `BT /F1 24 Tf 72 700 Td
+ * (Page 1: external link below) Tj ET` (Helvetica 24pt, baseline at y=700). The title run is
+ * deliberately chosen over the "Visit example.com" / "Go to page 2" runs below it because those
+ * two carry Link annotations whose `<a>` overlays would intercept the click before it reaches the
+ * page hit-test; the title has no annotation over it. Geometry uses Helvetica's nominal metrics
+ * (ascender 0.718em, descender 0.207em, ~0.5em average advance) so the inline editor's on-screen
+ * box lines up with the painted glyphs closely enough to dogfood click-to-edit UX (font face,
+ * size at zoom, glyph masking). The locator carries no spans: browser QA has no content-stream
+ * walker or composer, so a committed edit is staged but never composed into the bytes — the round
+ * trip that IS covered natively.
+ */
+function qaFixtureIsland(documentSha256: string): PdfTextIsland {
+  const x0 = 72;
+  const baseline = 700;
+  const sizePt = 24;
+  const text = "Page 1: external link below";
+  const width = text.length * sizePt * 0.5;
+  const top = baseline + sizePt * 0.718;
+  const bottom = baseline - sizePt * 0.207;
+  return {
+    id: "qa-island-visit-example",
+    text,
+    quads: [[x0, bottom, x0 + width, bottom, x0 + width, top, x0, top]],
+    baseline: [x0, baseline, x0 + width, baseline],
+    appearance: {
+      fontId: "base14:helvetica",
+      family: "Helvetica",
+      sizePt,
+      color: { r: 0, g: 0, b: 0, alpha: 1 },
+    },
+    locator: { documentSha256, page: 1, spans: [], islandDigest: "qa-fixture" },
+    editable: true,
+    rejection: null,
   };
 }
 

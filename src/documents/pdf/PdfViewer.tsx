@@ -18,6 +18,7 @@ import {
   applyOcrCorrections,
   findOcrLineAt,
   ocrLineCorrectionGeometry,
+  sampleCanvasRectBackground,
   sampleOcrBackground,
 } from "./pdfOcrEdit";
 import { usePdfViewControls } from "./usePdfViewControls";
@@ -27,6 +28,7 @@ import { usePdfEditSession, type PdfEditSessionBridge } from "./usePdfEditSessio
 import { PdfInlineTextEditor } from "./PdfInlineTextEditor";
 import { recomposePdfPreview, prepareAndVerifyPdfSave } from "./pdfSave";
 import type {
+  PdfColor,
   PdfCommitResult,
   PdfEditCommand,
   PdfPageGraph,
@@ -98,6 +100,8 @@ const COSTLY_RENDER_MS = 250;
 // first). A kept page holds one display-resolution canvas (~15 MB at 150 dpi),
 // so the worst-case extra memory is bounded at ~4 canvases.
 const MAX_KEPT_COSTLY = 4;
+/** Fallback mask behind the inline source-text editor when the canvas under it isn't uniform. */
+const WHITE_COVER: PdfColor = { r: 1, g: 1, b: 1, alpha: 1 };
 
 // ---------------------------------------------------------------------------------------------
 // §4/§5.3 source-graph <-> viewport correlation helpers
@@ -1431,6 +1435,16 @@ export function PdfViewer({
   const draftViewport = draft ? viewportsRef.current.get(draft.page) : null;
   const draftScreenRect =
     draft && draftViewport ? pdfRectToViewport(draft.rect, draftViewport) : null;
+  // Existing-text edits type over glyphs that are still painted on the canvas underneath, so the
+  // editor paints a background sampled from that canvas (white when the area isn't uniform) to hide
+  // them; fresh add-text drafts sit on empty page space and stay transparent.
+  let draftCoverColor: PdfColor | null = null;
+  if (draft?.kind === "sourceEdit" && draftSlot && draftScreenRect) {
+    const canvas = draftSlot.querySelector("canvas");
+    draftCoverColor =
+      (canvas && sampleCanvasRectBackground(canvas, draftScreenRect, draftSlot.clientWidth)) ??
+      WHITE_COVER;
+  }
 
   return (
     <div className="relative flex h-full flex-col">
@@ -1511,6 +1525,8 @@ export function PdfViewer({
               key={draft.id}
               draft={draft}
               rect={draftScreenRect}
+              cssPerPdfUnit={draftViewport?.scale}
+              coverColor={draftCoverColor}
               onTextChange={editSession.updateDraftText}
               onCommit={handleCommitDraft}
               onCancel={editSession.cancelDraft}

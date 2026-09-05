@@ -11,8 +11,66 @@
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PdfInlineTextEditor } from "./PdfInlineTextEditor";
+import { PdfInlineTextEditor, pdfFontToCss } from "./PdfInlineTextEditor";
 import type { PdfRect, PdfTextAppearance, PdfTextDraft } from "./pdfEditModel";
+
+describe("pdfFontToCss", () => {
+  it("strips subset prefixes, splits CamelCase names, and picks weight/style from the suffix", () => {
+    expect(pdfFontToCss("ABCDEF+SourceSerif4-Bold")).toEqual({
+      fontFamily: '"Source Serif 4", serif',
+      fontWeight: 700,
+      fontStyle: "normal",
+    });
+    expect(pdfFontToCss("Helvetica-BoldOblique")).toEqual({
+      fontFamily: '"Helvetica", sans-serif',
+      fontWeight: 700,
+      fontStyle: "italic",
+    });
+    expect(pdfFontToCss("Arial,Italic").fontStyle).toBe("italic");
+    expect(pdfFontToCss("Courier").fontFamily).toBe('"Courier", monospace');
+    expect(pdfFontToCss("TimesNewRomanPSMT").fontFamily).toBe('"Times New Roman PSMT", serif');
+    expect(pdfFontToCss("OpenSans-Regular").fontFamily).toBe('"Open Sans", sans-serif');
+  });
+});
+
+describe("PdfInlineTextEditor appearance", () => {
+  afterEach(cleanup);
+
+  it("scales the font with the live viewport, masks the original glyphs, and centers on the box", () => {
+    render(
+      <PdfInlineTextEditor
+        draft={createDraft()}
+        rect={SCREEN_RECT}
+        cssPerPdfUnit={2}
+        coverColor={{ r: 1, g: 1, b: 0.5, alpha: 1 }}
+        onTextChange={() => {}}
+        onCommit={() => {}}
+        onCancel={() => {}}
+      />,
+    );
+    const el = getEditor();
+    // 12pt at 2 CSS px per PDF unit → 24px, not the fixed 96/72 default.
+    expect(el.style.fontSize).toBe("24px");
+    expect(el.style.lineHeight).toBe(`${SCREEN_RECT.height}px`);
+    expect(el.style.fontFamily).toBe('"Source Serif 4", serif');
+    expect(el.style.background).toBe("rgb(255, 255, 128)");
+  });
+
+  it("stays transparent and uses the 100% default scale when the caller passes neither", () => {
+    render(
+      <PdfInlineTextEditor
+        draft={createDraft({ kind: "addText" })}
+        rect={SCREEN_RECT}
+        onTextChange={() => {}}
+        onCommit={() => {}}
+        onCancel={() => {}}
+      />,
+    );
+    const el = getEditor();
+    expect(el.style.fontSize).toBe(`${12 * (96 / 72)}px`);
+    expect(el.style.background).toBe("transparent");
+  });
+});
 
 afterEach(cleanup);
 

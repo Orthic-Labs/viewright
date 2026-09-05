@@ -110,6 +110,32 @@ export function detectNearUniformBackground(data: Uint8ClampedArray): PdfColor |
   };
 }
 
+/**
+ * Dominant background color under a CSS-pixel rect of a page slot, read from that slot's render
+ * canvas (which is rasterized at devicePixelRatio, so CSS px are scaled by canvas/slot width).
+ * Used to mask the original glyphs under the inline source-text editor; `null` when the area is
+ * not near-uniform (e.g. text over an image), in which case the caller falls back to white.
+ */
+export function sampleCanvasRectBackground(
+  canvas: HTMLCanvasElement,
+  rectCss: PdfRect,
+  slotWidthCss: number,
+): PdfColor | null {
+  if (slotWidthCss <= 0 || canvas.width <= 0) return null;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) return null;
+  const ratio = canvas.width / slotWidthCss;
+  const x = Math.max(0, Math.floor(rectCss.x * ratio));
+  const y = Math.max(0, Math.floor(rectCss.y * ratio));
+  const width = Math.max(1, Math.min(canvas.width - x, Math.ceil(rectCss.width * ratio)));
+  const height = Math.max(1, Math.min(canvas.height - y, Math.ceil(rectCss.height * ratio)));
+  try {
+    return detectNearUniformBackground(context.getImageData(x, y, width, height).data);
+  } catch {
+    return null;
+  }
+}
+
 export function sampleOcrBackground(canvas: HTMLCanvasElement, line: OcrLine): PdfColor | null {
   const context = canvas.getContext("2d", { willReadFrequently: true });
   if (!context) return null;
