@@ -4,7 +4,7 @@ resolver = "2"
 
 [package]
 name = "viewright"
-version = "0.1.121"
+version = "0.1.122"
 edition = "2021"
 publish = false
 
@@ -106,9 +106,9 @@ dispatch2 = "=0.3.1"
 zbus-secret-service-keyring-store = "1.0.1"
 
 [profile.release]
-codegen-units = 1
-lto = true
-opt-level = "s"
+codegen-units = 8
+lto = "thin"
+opt-level = 3
 panic = "abort"
 
 [profile.dev]
