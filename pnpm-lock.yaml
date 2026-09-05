@@ -212,8 +212,8 @@ importers:
         specifier: ^2.5.9
         version: 2.5.9
       '@rightkit/legal':
-        specifier: 0.3.0
-        version: 0.3.0
+        specifier: 0.3.1
+        version: 0.3.1
       '@rightkit/release':
         specifier: 0.2.92
         version: 0.2.92
@@ -1348,8 +1348,8 @@ packages:
     peerDependencies:
       react: '>=18 <20'
 
-  '@rightkit/legal@0.3.0':
-    resolution: {integrity: sha512-WSGZkQjf5Kf+jBmQDj+HK7ZiQke8QQ1cQQEK8dF8kLgHzE3Wnz+uMcAsWFJ2oAcT2kdby8hvdVAklzUpdQ+jHg==}
+  '@rightkit/legal@0.3.1':
+    resolution: {integrity: sha512-Vt/WkAza2cIPQkv1S9CNNkjnPt+IS199nd+BFUZ+9iQ8As/M8dfqYKdDYLQ0Xdsf069MJti8QeOeh/IKoEBkBw==}
 
   '@rightkit/license@0.1.6':
     resolution: {integrity: sha512-BYUZRPRsbWpvddEVBL39UnPC7b56QeMw5fxQ80qRGrUYKqFSGjKb2OW2mcFacPaePuHBY/7uDWJlE6AH33+REA==}
@@ -4777,7 +4777,7 @@ snapshots:
     dependencies:
       react: 19.2.8
 
-  '@rightkit/legal@0.3.0': {}
+  '@rightkit/legal@0.3.1': {}
 
   '@rightkit/license@0.1.6(@tauri-apps/plugin-http@2.5.9)':
     optionalDependencies:
