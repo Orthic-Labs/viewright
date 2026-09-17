@@ -1,0 +1,149 @@
+# ViewRight Performance & Code-Health Audit — 2026-09-17
+
+Scope: `src/` + `src-tauri/` at `bb038f52` (branch `main`, dirty tree: this file untracked). Performance-only lens: hotspots, dead code, duplication, AI-slop, over-bloated components. Read-only — no code changed.
+
+**Coverage caveat:** the Legion frozen audit machinery degraded — Blueprint projection unavailable (`membrane-blueprint-output-outside-audit-boundary`), so only `core.repo` ran and every source-analysis lens was excluded (`incomplete: true`). This report is a manual audit backed by `knip` (dead code), `jscpd` (duplication), and direct source verification of every claim. Findings are verified-by-inspection, not provider-certified.
+
+**Baseline:** the 2026-07-15 audit's fixes are confirmed landed (lazy `exportMarkdown`, debounced draft writes, rAF-coalesced PDF resize, parallel `htmlInline`, batched watcher key, async stream protocol, `spawn_blocking` on heavy commands, CSS-var diff cache). Duplication 1.65% (jscpd). Near-zero TODOs. Findings below are what *remains*.
+
+---
+
+## P0 — Proven main-thread blocker
+
+### 1. `ocr_available` runs a live Vision pipeline synchronously on the UI thread
+
+`src-tauri/src/commands/ocr.rs:57` — `pub fn` (not async), so Tauri executes `viewright_ocr::is_available()` inline on the main thread. `is_available()` isn't a flag check: it runs `recognize()` on a generated 16×16 probe, then cascades into a **second** `performRequests` on the embedded canary when the probe returns empty (`src-tauri/crates/ocr/src/lib.rs:147-158`).
+
+Proven 2026-09-17: two app hangs (~54s, ~18s) traced to sync XPC → `aned` → `ANECompilerService` on a cold ANE model cache; identical standalone probe reproduced 33s + 31s, then 0.24s/0.10s warm.
+
+Compounding: `src/documents/pdf/usePdfOcr.ts:101` fires `ocrAvailable()` on **every PdfViewer mount, uncached, no dedupe** — a session restore mounting N warm PDF tabs issues N sequential probes. Registered at `src-tauri/src/lib.rs:374`.
+
+Fix: async/`spawn_blocking` (matching `ocr_page` at `ocr.rs:44`), process-wide result cache, and/or make `is_available()` not issue live Vision requests; bound + dedupe.
+
+## P1 — Heavy work still on the UI thread
+
+### 2. `commit_pdf_save`: whole-file read + base64 round-trip + atomic write, all synchronous
+
+`src-tauri/src/commands/pdf_adapter.rs:143-160` (registered `lib.rs:379`): sync command → `fs::read` whole source PDF → `base64::encode(candidate)` (~1.33× size `String`) → `documents::write_bytes` → `write_binary_with_backup` (`src-tauri/src/documents.rs:363-392`): `fs::copy` full backup + `write_all` + `fsync` + rename. For a 50 MB PDF that's ~4 blocking passes over 50–67 MB on the UI thread.
+
+Slop inside the same finding: the base64 encode exists only because `write_bytes` takes base64 — which immediately decodes it. A `write_raw_bytes` path removes the encode and ~117 MB of transient allocations for a 50 MB file. Two fixes in one edit.
+
+### 3. Dead-but-duplicated close-all implementation in `useDocumentWatcher`
+
+`src/app/useDocumentWatcher.ts:288-413` owns a complete close-all subsystem — `confirmCloseAll` state, `closeAll`, `confirmCloseAllSaveAll`/`DontSave`/`Cancel`, `closeAllInProgress` — exported in its return object at `:573-577`. **Nothing consumes it**: `useDocuments.ts:722` destructures only `{doClose, reopenLastClosed, requestClose, confirmSave, confirmDontSave, applyReload, reload, teardownDoc}` and implements its own parallel copy (`useDocuments.ts:733-887`), which is the live path (`App.tsx:127,155,1055,1255`).
+
+~130 lines of dead code that also duplicates live semantics — the copies have already drifted (the dead copy reads `openDocs` directly; the live copy reads `openDocsRef.current` and adds block-draft resolution). Extraction leftover. Delete the watcher copy.
+
+## P2 — Sync commands doing I/O on the UI thread
+
+| Command | File:line | Work on main thread |
+|---|---|---|
+| `index_markdown_folder` | `commands/markdown_index.rs:60` | recursive dir walk + canonicalize + metadata per file (consent-gated, capped) |
+| `inspect_markdown_resources` | `commands/markdown_resources.rs:74` | canonicalize + per-request fs stat |
+| `save/commit/rollback_markdown_asset` | `commands/markdown_resources.rs:263/384/436` | file write/move per asset |
+| `secure_device_id_get_or_create` | `commands/license.rs:929` | keychain access (first call ~100 ms) |
+| `file_association_status` / `markdown_association_status` | `commands/mac_associations.rs:1092/948` | LaunchServices queries (usually fast, occasionally stalls) |
+
+Each is small-bounded; the pattern is what matters — "sync command that can touch the filesystem or an OS service" deserves a default `spawn_blocking` policy.
+
+### Async-but-blocking (wrong tier, not a UI freeze)
+
+`prepare_pdf_save` (`pdf_adapter.rs:87`) and `compose_pdf_preview` (`:63`) are `async fn` but do `fs::read` + `sha256` + full PDF recompose inside the async body with no `spawn_blocking` — they block a tokio worker, starving other async commands during heavy PDF ops.
+
+## Dead code — confirmed (knip + manual verification)
+
+**Unused files (5):**
+- `src/documents/html/HtmlVisualRawIsland.tsx` — zero importers
+- `src/documents/html/htmlSourcePatch.ts` — zero importers; live files still document it (see slop)
+- `src/documents/html/htmlPerfCounters.ts`, `src/documents/html/perfCounters.ts`, `src/documents/markdown/performance/performanceCounters.ts` — three superseded perf-counter modules (live one is `src/documents/perfEventCounters.ts`)
+- `src/documents/markdown/blockEditing/code/MarkdownCodeBlockEditor.tsx` — entire file is a `@deprecated` re-export alias; `MarkdownCodeBlockEditor` has no importers
+
+**Unused exports (43, notable subset):** `printPdfBytes` (`app/documentPrinting.ts:274`), `draftDirtyPaths`, `resolvePlanForSafeMatch`, 4 helpers in `htmlPmSerialize.ts`, 5 in `sourceMap.ts`, the `MarkdownSourceAdapter` bind/verify/fallback trio, `markdownChangeMapFromEdits`, `createMarkdownPerformanceFixtures`, `setFrontmatterProperty`, `findLinkAtOffset`, `findNearestOutlineNode`, `hasUtf8Bom`, `nodesById`, `kindForExtension`, `MermaidBlockHost`, plus the 7 `perfEventCounters` legacy aliases.
+
+**Unused types (24):** including the whole `markdown/citations/types.ts` surface (`CslDatePart`, `BibliographyEntry`, `CitationMatch`) — citations scaffolded but never wired.
+
+**Speculative Rust surface:** `pdf/model.rs` carries ~10 `#[allow(dead_code)]` items ("not yet called", "future CID-aware consumer", "current callers key off `family` instead"); `src-tauri/src/error.rs:8` holds variants "adopted incrementally".
+
+**Unused enum members:** `MarkdownSurfaceId::{None, Diagnostics}` (`markdown/core/MarkdownDocumentTypes.ts:23,27`).
+
+## Duplication — concrete clones (jscpd, verified)
+
+| Clone | Size | Assessment |
+|---|---|---|
+| `app/documentPrinting.ts:101-172` ↔ `documents/pdf/pdfPrinting.ts:32-116` | 72 lines / 337 tok | print orchestration duplicated app-generic vs PDF — largest clone; consolidate into one printer with a PDF lane |
+| `useDocumentWatcher` ↔ `useDocuments` | ~7 clusters, ~130 lines | the dead close-all copy — duplication *and* deadness in one |
+| `MarkdownSplitPane.tsx:334-349` ↔ `mdx/MdxSplitPane.tsx:65-87` | ~15 lines each | same `liveText ?? text` → mirrored local state + prop ref + sync effect, twice; extract `useMirroredEditText` |
+| `app/useDocumentSaver.ts` intra-file | 46-line + five ~10-line clones | docx/html/md save branches repeat teardown+conflict+draft scaffolding; extract shared prologue/epilogue |
+| `sidebar/SidebarCollapsedRail` ↔ `SidebarExpandedPanel` | 3 clones (~30 lines) | row/menu JSX repeated across sidebar variants |
+| `app/useGlobalShortcuts.ts` | 27-line intra clone | two handlers, identical body shape |
+| `CommandPalette`/`ModalShell`/`SidebarDocumentMenu` | ~15 lines ×3 | modal keydown/dismiss boilerplate — extract `useModalDismiss` |
+| `html/HtmlSafeBlockEditor.tsx` intra-file | 4 clones, 10-20 lines | repeated toolbar/selection blocks |
+
+## "AI slop" — evidence-backed instances
+
+1. **Ghost-module comments.** `htmlPmSerialize.ts:11`, `:276`, `sourceMap.ts:840` describe the serialization contract in terms of `htmlSourcePatch` — a module that no longer exists.
+2. **Stated-but-false justification.** `perfEventCounters.ts:87-94` exports 7 "legacy aliases used by some test imports" — knip scans test files (entry points) and reports every alias unused.
+3. **Defensive-without-load-bearing.** `usePdfOcr.ts:106` calls `ocrAvailable` "a non-throwing capability check" — understates that it performs live Vision work.
+4. **Extraction residue.** The watcher/`useDocuments` close-all pair — extraction done by copy, both kept.
+5. **Mirrored derived state.** `liveText ?? text → useState → ref-tracked useEffect sync` in both split panes — canonical "state that should be derived"; also keeps 2–3 full-string copies of the document per pane.
+
+## Over-bloated — decomposition flags (by responsibility, not size)
+
+| File | Lines | Distinct responsibilities inside one unit |
+|---|---|---|
+| `documents/html/HtmlDocument.tsx` | 2063 | **32 useEffects** coordinating ≥5 subsystems: dual-mode iframe lifecycle (safe/interactive), live CSS hot-apply bridge, sub-page session buffers, PM block-editor DOM resolution, find/undo/redo/keep-alive. Seams: `useHtmlPreviewLifecycle` (iframe gen + srcDoc rebuild + hot-CSS), `useHtmlSubPages`, `HtmlSourceDrawer` |
+| `documents/pdf/PdfViewer.tsx` | 1559 | 23 effects: fit/scale math, search, OCR, thumbnails, print, save flow → `usePdfFit`, `usePdfSaveFlow`, toolbar split |
+| `documents/markdown/MarkdownEditor.tsx` | 1494 | PM editor + projection + protected-block routing |
+| `documents/html/HtmlSafeBlockEditor.tsx` | 1433 | PM schema + plugins + DOM sync + toolbar inline; zero useMemo/useCallback — schema/plugins/toolbar are separable modules |
+| `app/useDocuments.ts` | 1126 | tabs + drafts + watcher orchestration + 4 confirm dialogs + conflict + fingerprints + HTML session; the 30-prop deps tunnel into `useDocumentWatcher` shows the seam exists but isn't finished |
+| `app/App.tsx` | 1343 | shell + restore orchestration + warm-MRU rebuild + clipboard/dnd/keyboard wiring |
+| `documents/html/htmlOperationPlanner.ts` | 1687 | planner — verify separable passes before splitting |
+| `src-tauri/src/commands/mac_associations.rs` | 1618 | three `cfg` platform families in one file → `macos.rs`/`windows.rs`/`stub.rs` |
+| `pdf/compose.rs` / `inspect.rs` / `model.rs` | 2044/1585/1327 | domain-heavy; moderate priority |
+
+## Dependency freshness (`pnpm outdated` + `cargo outdated`, 2026-09-17)
+
+**npm — 31 outdated packages** (all currently-resolved versions vs latest published):
+
+*Major bumps (need changelog review):*
+- `mermaid` 11.17.0 → 12.0.0 — major; check breaking changes against `MermaidBlock` usage
+- `vitest` 4.1.11 → 5.0.0 (dev) — major; test-infra only
+
+*Minor:*
+- `pdfjs-dist` 6.2.108 → 6.3.289 — largest gap among runtime deps; pdf.js minor releases are usually safe but this is a full minor
+- `react` + `react-dom` 19.2.8 → 19.3.0
+- `@tauri-apps/plugin-http` 2.5.9 → 2.6.0, `@tauri-apps/plugin-updater` 2.10.1 → 2.11.0
+- `vite` 8.2.2 → 8.3.0 (dev), `happy-dom` 20.11.6 → 20.14.3 (dev)
+- `@types/react`/`@types/react-dom` 19.2.x → 19.3.0 (dev)
+- `jscpd` 5.0.16 → 5.2.0, `knip` 6.32.2 → 6.35.1 (dev)
+- `@rightkit/*`: legal 0.3.0→0.3.1, legal-ui 0.1.0→0.1.1, license 0.1.6→0.1.7, logs 0.1.3→0.1.4, release 0.2.92→0.2.104, tauri 0.1.0→0.1.1, updates 0.2.3→0.2.4 — internal packages, batch-bump together
+
+*Patch:* `@biomejs/biome` 2.5.9→2.5.13, `@codemirror/search` 6.7.1→6.7.2, `@codemirror/state` 6.7.1→6.7.4, `@codemirror/view` 6.43.9→6.43.11, `@testing-library/react` 16.3.2→16.3.3, `@vitejs/plugin-react` 6.1.0→6.1.1, `dompurify` 3.4.14→3.4.15 (**security-adjacent — prioritize**), `jszip` 3.10.1→3.10.2, `katex` 0.18.4→0.18.7, `prosemirror-transform` 1.12.0→1.12.1, `prosemirror-view` 1.42.2→1.42.3.
+
+**Cargo — workspace `viewright` + `crates/pdf` + `crates/ocr`:**
+
+*Direct/manifest-level outdated:*
+- `dirs` 6.0.0 → 7.0.0 (major)
+- `encoding_rs` 0.8.35 → 0.8.41
+- `tauri-plugin-dialog` 2.7.2 → 2.7.3, `tauri-plugin-fs` 2.5.1 → 2.5.2, `tauri-plugin-http` 2.5.9 → 2.6.1, `tauri-plugin-single-instance` 2.4.3 → 2.4.4, `tauri-plugin-updater` 2.10.1 → 2.11.0, `tauri-plugin-wdio-webdriver` 1.3.0 → 1.4.0
+- `ureq` 3.4.0 → 3.4.2
+- `webview2-com` 0.38.2 → 0.39.1, `windows` 0.61.3 → 0.62.2 + the whole `windows-*` family (0.60–0.61 → 0.62-line) — Windows-only, batch as one bump
+- `schemars` 0.9.0 → compat 1.2.2, `hashbrown`/`indexmap` show older *compat* pins alongside newer resolved versions — worth a `cargo update -p` pass
+- `crates/ocr`: no outdated deps
+
+*Removed/renamed transitives* (informational — upstream dropped them, nothing to do): `proc-macro2`, `quote`, `syn`, `unicode-ident`, `equivalent`, `foldhash`, `serde_derive`, `serde_core`, `windows-implement`, `windows-interface` — these appear because latest versions of their parents no longer depend on them.
+
+**Priority:** `dompurify` patch first (sanitizer on the HTML path), then the tauri-plugin patch cluster + `pdfjs-dist` minor, then `dirs`/`mermaid`/`vitest` majors as a deliberate pass, then the `windows-*` family before the next Windows release.
+
+## Already-tracked debt (not re-reported)
+
+Roadmap §2 covers: PDF range streaming, markdown preview virtualization + byte-bounded parse cache, HTML asset byte budgets, PM doc projection cache, DOCX encode off-thread, settings-context split, image memory ceiling, keep-alive eviction. Still open.
+
+## Suggested order
+
+1. `ocr_available` → async + cached + non-live capability check (proven user-facing hang).
+2. Delete the dead close-all block in `useDocumentWatcher` + the 5 dead files + alias exports (~400 lines, zero-risk, removes a diverging duplicate).
+3. `commit_pdf_save` → `spawn_blocking` + kill the base64 round-trip.
+4. Sweep remaining sync file-IO commands onto `spawn_blocking`; fix the two async-but-blocking PDF commands.
+5. Dedupe: `useMirroredEditText` hook, print pipeline, `useDocumentSaver` prologue/epilogue, `useModalDismiss`.
+6. Decompose `HtmlDocument` along the iframe/sub-page/editor seams.
