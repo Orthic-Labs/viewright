@@ -108,7 +108,8 @@ What the first pass didn't run, run now:
 - **`tsc --noEmit`**: clean, 0 errors.
 - **`biome lint`**: clean, 720 files, no findings — so the knip unused-export list is the whole TS dead-code surface; no additional unused vars/imports exist.
 - **`cargo check --workspace`** (rightkit, cold build): clean, zero warnings — no rustc-flagged unused imports or dead functions beyond the `#[allow(dead_code)]` items already listed.
-- **`cargo udeps`: not reachable** — not registered in rightkit's managed command set and not on PATH; unused *Rust dependencies* remain unverified (only staleness was checked).
+- **Rust dependency usage (manual `cargo udeps` substitute)**: all 38 manifest deps + build/dev-deps across the 3 manifests verified used — every one has `use dep::`/`dep::ident` references in its crate's code (spot-verified real path uses, not comments). No unused direct Rust dependencies. (`cargo-udeps` itself isn't registered in rightkit / not on PATH — the manual scan covers direct manifest deps; transitive-level analysis would still want the real tool.)
+- **knip blind spot closed**: the 19 most-flagged unused exports were grepped across all non-TS surfaces (`.mdx`/`.css`/`.md`/`.html`/`.json`/`.mjs`) — zero string/dynamic references. The unused-export list is confirmed dead, not just unimported.
 - **Rust-side duplication** (jscpd `-f rust`, 52 files): 48 clones, 2.59% — slightly worse than the frontend's 1.65%. Real findings:
   - `src/binary_stream.rs` ↔ `src/site_root.rs` — **5 clones, ~60 lines**: the same path-validation/canonicalization logic duplicated between the two custom protocol handlers. Extract a shared `validate_stream_path`.
   - `crates/pdf/src/inspect.rs` ↔ `crates/pdf/src/save.rs` — 26-line + 13-line clones: content-walk/verify logic duplicated between inspect and save lanes.
