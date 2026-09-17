@@ -101,6 +101,23 @@ Each is small-bounded; the pattern is what matters — "sync command that can to
 | `src-tauri/src/commands/mac_associations.rs` | 1618 | three `cfg` platform families in one file → `macos.rs`/`windows.rs`/`stub.rs` |
 | `pdf/compose.rs` / `inspect.rs` / `model.rs` | 2044/1585/1327 | domain-heavy; moderate priority |
 
+## Supplemental verification (added post-report)
+
+What the first pass didn't run, run now:
+
+- **`tsc --noEmit`**: clean, 0 errors.
+- **`biome lint`**: clean, 720 files, no findings — so the knip unused-export list is the whole TS dead-code surface; no additional unused vars/imports exist.
+- **`cargo check --workspace`** (rightkit, cold build): clean, zero warnings — no rustc-flagged unused imports or dead functions beyond the `#[allow(dead_code)]` items already listed.
+- **`cargo udeps`: not reachable** — not registered in rightkit's managed command set and not on PATH; unused *Rust dependencies* remain unverified (only staleness was checked).
+- **Rust-side duplication** (jscpd `-f rust`, 52 files): 48 clones, 2.59% — slightly worse than the frontend's 1.65%. Real findings:
+  - `src/binary_stream.rs` ↔ `src/site_root.rs` — **5 clones, ~60 lines**: the same path-validation/canonicalization logic duplicated between the two custom protocol handlers. Extract a shared `validate_stream_path`.
+  - `crates/pdf/src/inspect.rs` ↔ `crates/pdf/src/save.rs` — 26-line + 13-line clones: content-walk/verify logic duplicated between inspect and save lanes.
+  - `inspect.rs` intra-file — 23/16/14-line clones (the file is also 1585 lines — feeds the decomposition table).
+  - `model.rs` ↔ `save.rs` — 15-line clone.
+  - `commands/clipboard.rs` intra-file — 3 clones (platform-variant boilerplate).
+- **Bundle measurement** (`vite build`): 19 MB dist, 381 chunks, entry `index-*.js` 384 kB (110 kB gzip) — the lazy-island design holds. Largest lazy islands: `DocxPane` 1.13 MB (vendored EigenPal editor — known), `cpp` grammar 785 kB, `wasm` 622 kB, `cytoscape` 435 kB, `pdfPrinting` 430 kB.
+  - **New finding — KaTeX is bundled twice**: `katex-CiJ_n4H9.js` (258.63 kB) and `katex-CXMH3UgJ.js` (258.69 kB) — two near-identical chunks because `Math.tsx:14` and `analysis/validateMarkdown.ts:21` each `import("katex")` from different manual-chunk islands, and Rollup duplicated rather than hoisted. ~258 kB redundant; fix via a shared `katex` manualChunk or one lazy entry point.
+
 ## Dependency freshness (`pnpm outdated` + `cargo outdated`, 2026-09-17)
 
 **npm — 31 outdated packages** (all currently-resolved versions vs latest published):
