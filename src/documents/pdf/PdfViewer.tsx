@@ -4,12 +4,14 @@ import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy, PageViewport } from "pdfjs-dist";
 import "pdfjs-dist/web/pdf_viewer.css"; // .textLayer positioning + annotation styles
 import type { SearchProvider, ViewMeta } from "../types";
-import { ZOOM_MIN, ZOOM_MAX, boundedCanvasDpr, highlightSpan, viewportRotation } from "./pdfShared";
+import { boundedCanvasDpr, highlightSpan, viewportRotation } from "./pdfShared";
 import { PdfToolbar } from "./PdfToolbar";
 import { PdfViewerBody } from "./PdfViewerBody";
 import { PdfPasswordPrompt } from "./PdfPasswordPrompt";
 import { usePdfDocumentLoader } from "./usePdfDocumentLoader";
-import { PDF_JS_WASM_URL } from "./pdfJsAssets";
+import { usePdfPreviewRecompose } from "./usePdfPreviewRecompose";
+import { usePdfSavePlan } from "./usePdfSavePlan";
+import { usePdfFit } from "./usePdfFit";
 import { createPdfLinkService, type PdfLinkActions, type PdfLinkService } from "./pdfLinkService";
 import { usePdfSearch } from "./usePdfSearch";
 import { usePdfOcr } from "./usePdfOcr";
@@ -26,10 +28,8 @@ import { usePdfEditor } from "./usePdfEditor";
 import { createPdfEditorTextLayerAdapter, SOURCE_TEXT_COMMAND } from "./pdfEditor";
 import { usePdfEditSession, type PdfEditSessionBridge } from "./usePdfEditSession";
 import { PdfInlineTextEditor } from "./PdfInlineTextEditor";
-import { recomposePdfPreview, prepareAndVerifyPdfSave } from "./pdfSave";
 import type {
   PdfColor,
-  PdfCommitResult,
   PdfEditCommand,
   PdfPageGraph,
   PdfQuad8,
@@ -41,14 +41,7 @@ import type {
 // New PDF-edit backend commands (docs/PDF-EDITOR-NOW.md §5.2/§7.2/§9.4/§10.1/§10.3). These land in
 // tauriBridge.ts at Dispatch D2 — this lane imports them by name against the frozen type contract
 // in pdfEditModel.ts, per the dispatch brief ("D2 is responsible for making those exports real").
-import {
-  inspectPdfPage,
-  listPdfFonts,
-  composePdfPreview,
-  preparePdfSave,
-  commitPdfSave,
-  qaReloadPdfBytes,
-} from "../../state/tauriBridge";
+import { inspectPdfPage, listPdfFonts } from "../../state/tauriBridge";
 // Worker-src setup lives in pdfPrinting.ts (module side effect), the one shared resolution point
 // for both the viewer and the print path — see its comment for why the worker URL must never be
 // resolved twice through different chunks.
@@ -444,181 +437,40 @@ export function PdfViewer({
   // ---------------------------------------------------------------------------------------------
 
   const renderPageRef = useRef<(n: number) => Promise<void>>(async () => {});
-  // Mirrors editSession.session.sourceCommands on every render. `publish()` (from commitDraft, or
-  // from the addCommands `post` above on undo/redo) fires SYNCHRONOUSLY inside the same call that
-  // just invoked `setSession`, i.e. before React has re-rendered — so a listener reading
-  // `editSession.session` directly would see the state from BEFORE this mutation. Deferring the
-  // read to a microtask (below) lets React's synchronous end-of-event-handler flush happen first,
-  // by which point this ref (updated every render, during the render itself) is current.
-  const sourceCommandsRef = useRef(editSession.session.sourceCommands);
-  sourceCommandsRef.current = editSession.session.sourceCommands;
-
-  const handleRecomposePreview = useCallback(async () => {
-    const sha = sourceShaRef.current;
-    if (!sha) return; // nothing inspected yet — no possible edits either
-    const seq = ++previewSeqRef.current;
-    try {
-      const composed = await recomposePdfPreview(
-        { composePdfPreview },
-        documentPath,
-        sha,
-        sourceCommandsRef.current,
-      );
-      if (previewSeqRef.current !== seq) return; // superseded while composing
-      const task = pdfjs.getDocument({
-        data: composed.candidateBytes.slice(),
-        wasmUrl: PDF_JS_WASM_URL,
-      });
-      const doc = await task.promise;
-      if (previewSeqRef.current !== seq) {
-        void task.destroy(); // superseded while loading — this call's own task, not the shared ref
-        return;
-      }
-      void previewLoadingTaskRef.current?.destroy();
-      previewLoadingTaskRef.current = task;
-      previewDocRef.current = doc;
-      previewPagesRef.current = new Set(composed.affectedPages);
-      for (const n of composed.affectedPages) {
-        renderedRef.current.get(n)?.();
-        void renderPageRef.current(n);
-      }
-    } catch (e) {
-      if (previewSeqRef.current === seq) logError("pdf-editor:preview", errorMessage(e));
-    }
-  }, [documentPath]);
-
-  useEffect(() => {
-    return editSession.onPublish(() => {
-      queueMicrotask(() => void handleRecomposePreview());
-    });
-  }, [editSession, handleRecomposePreview]);
+  usePdfPreviewRecompose({
+    documentPath,
+    editSession,
+    sourceShaRef,
+    previewSeqRef,
+    previewLoadingTaskRef,
+    previewDocRef,
+    previewPagesRef,
+    renderedRef,
+    renderPageRef,
+  });
 
   // ---------------------------------------------------------------------------------------------
   // §10 save orchestration — additive PdfSavePlan registration (see registerPdfSavePlan doc above)
   // ---------------------------------------------------------------------------------------------
 
-  const buildSavePlan = useCallback(async (): Promise<PdfSavePlan> => {
-    const committed = handleCommitDraft(); // §10.1 step 1: commit active valid draft first
-    const sourceCommands = committed
-      ? [...editSession.session.sourceCommands, committed]
-      : editSession.session.sourceCommands;
-    // An annotation-only save (or a save right after Save As, before any page was ever clicked for
-    // source editing) never populated sourceShaRef via handlePageClick's inspectPage call — inspect
-    // page 1 now so `expectedSourceSha256` isn't sent empty, which the backend rejects as StaleSource.
-    if (!sourceShaRef.current) {
-      try {
-        const graph = await editSession.inspectPage(1);
-        pageGraphsRef.current.set(1, graph);
-        sourceShaRef.current = graph.documentSha256;
-      } catch (e) {
-        logError("pdf-editor:inspect", errorMessage(e));
-      }
-    }
-    // pdf.js warns when saveDocument() is called with empty annotation storage. Native
-    // source-command composition does not consume this byte channel, but Tauri still requires a
-    // non-empty raw body on WKWebView's successful response path, so source-only saves send one
-    // sentinel byte while real annotation saves serialize their actual PDF bytes.
-    const hasAnnotationEdits = pdfEditor.dirty;
-    const annotationPdfBytes = hasAnnotationEdits
-      ? ((await pdfEditor.saveBytes()) ?? new Uint8Array())
-      : new Uint8Array([0]);
-    // `commit_pdf_save` never returns affected pages (tauriBridge.ts's `commitPdfSave` always
-    // returns `[]` — the backend result type carries no such field). Derive them locally instead,
-    // same rule tauriBridge's own preview path uses, plus every currently visible page when real
-    // annotation edits were serialized (those can touch any visible page, not just source-edited
-    // ones).
-    const affectedPages = new Set<number>();
-    for (const command of sourceCommands) {
-      affectedPages.add(command.kind === "replaceSourceText" ? command.locator.page : command.page);
-    }
-    if (hasAnnotationEdits) {
-      for (const page of visibleRef.current) affectedPages.add(page);
-    }
-    const plan = await prepareAndVerifyPdfSave(
-      { preparePdfSave, commitPdfSave },
-      {
-        sourcePath: documentPath,
-        expectedSourceSha256: sourceShaRef.current ?? "",
-        annotationPdfBytes,
-        sourceCommands,
-      },
-    );
-    return {
-      commit: async (targetPath?: string): Promise<PdfCommitResult> => {
-        const result = await plan.commit(targetPath);
-        await plan.didCommit(result);
-        // §10.3: successful commit refreshes graph/revision, clears annotation dirty state, &
-        // checkpoints sourceDigest regardless of whether the pdf.js reload below succeeds — the
-        // disk write itself already happened.
-        pageGraphsRef.current = new Map();
-        sourceShaRef.current = result.revision.documentSha256;
-        editSession.resetForDocument();
-        editSession.checkpoint();
-        let reloaded = false;
-        if (url) {
-          try {
-            // The backend stream `url` is a revocable token that re-resolves to the same
-            // (now-committed) file (see tauriBridge's stream-token comment) — re-fetching it gives
-            // a fresh PDFDocumentProxy reflecting disk truth without needing useDocumentSaver.ts
-            // (a sibling lane) to push bytes back into this component. `replaceDocument` defers
-            // disposing the stale task until React has committed this fresh `pdfDoc`, so pages
-            // still rendering off the old document mid-swap can't crash against a destroyed worker.
-            //
-            // Browser QA has no such revocable token: `url` there is a static `data:` URL captured
-            // once at document-open time, so re-fetching it would always reload the ORIGINAL
-            // pre-edit bytes — silently discarding every annotation just committed, and (worse)
-            // breaking a second save's incremental-update prefix check against the QA disk's
-            // now-updated bytes. `qaReloadPdfBytes` resolves to `null` outside QA mode, so this is a
-            // no-op fallback to the ordinary `url` reload for the real Tauri app.
-            const qaBytes = await qaReloadPdfBytes(documentPath);
-            // `.slice()`: pdf.js's worker transport can transfer (detach) the backing ArrayBuffer
-            // of `data` — `qaBytes` is a live reference into the QA disk's stored bytes (never
-            // copied on read, so later saves keep seeing the same array), so handing it over
-            // directly would corrupt that entry the moment this load transfers it. Same convention
-            // `handleRecomposePreview` above already uses for its own `data:` load.
-            const freshTask = qaBytes
-              ? pdfjs.getDocument({ data: qaBytes.slice(), wasmUrl: PDF_JS_WASM_URL })
-              : pdfjs.getDocument({ url, wasmUrl: PDF_JS_WASM_URL });
-            const fresh = await freshTask.promise;
-            replaceDocument(fresh, freshTask);
-            reloaded = true;
-          } catch (e) {
-            logError("pdf-editor:reload", errorMessage(e));
-          }
-        }
-        // Only drop the in-memory candidate preview once the fresh on-disk document is actually
-        // showing — if the reload above failed, keep it so previously-edited pages keep rendering
-        // from the (still-valid) candidate instead of silently reverting to stale pre-edit content.
-        if (reloaded) {
-          void previewLoadingTaskRef.current?.destroy();
-          previewLoadingTaskRef.current = null;
-          previewDocRef.current = null;
-          previewPagesRef.current = new Set();
-        }
-        if (reloaded) {
-          // Defer to the `[pdfEditor.ready, pdfDoc]` catch-up effect (below) instead of rendering
-          // here: rendering synchronously, right after `replaceDocument`, races React's own
-          // processing of the `pdfDoc` swap — see that effect's doc comment.
-          pendingReloadRerenderPagesRef.current = new Set(affectedPages);
-        } else {
-          for (const n of affectedPages) {
-            renderedRef.current.get(n)?.();
-            void renderPageRef.current(n);
-          }
-        }
-        return result;
-      },
-      didCommit: async () => {
-        /* no-op seam — see pdfSave.ts doc comment; app-level bookkeeping owns this. */
-      },
-    };
-  }, [documentPath, editSession, handleCommitDraft, pdfEditor, url, replaceDocument]);
-
-  useEffect(() => {
-    if (!registerPdfSavePlan) return;
-    registerPdfSavePlan(buildSavePlan);
-    return () => registerPdfSavePlan(null);
-  }, [registerPdfSavePlan, buildSavePlan]);
+  usePdfSavePlan({
+    documentPath,
+    url,
+    editSession,
+    pdfEditor,
+    handleCommitDraft,
+    pageGraphsRef,
+    sourceShaRef,
+    visibleRef,
+    renderedRef,
+    renderPageRef,
+    previewLoadingTaskRef,
+    previewDocRef,
+    previewPagesRef,
+    pendingReloadRerenderPagesRef,
+    replaceDocument,
+    registerPdfSavePlan,
+  });
 
   // ---------------------------------------------------------------------------------------------
   // §3.2/§4 Edit-text mode: click-to-select-or-add over the whole scroll container. The frozen
@@ -899,48 +751,8 @@ export function PdfViewer({
         : `Text recognition failed: ${pdfOcr.currentError}`
       : undefined);
 
-  // --- Fit-to-width: compute scale from the container width ----------------------
-  const applyFit = useCallback(
-    (mode: "width" | "page") => {
-      const el = scrollRef.current;
-      if (!el || !base) return;
-      // On 90°/270° rotation the page's effective footprint has width/height swapped.
-      const swap = rotation % 180 !== 0;
-      const bw = swap ? base.h : base.w;
-      const bh = swap ? base.w : base.h;
-      const availW = el.clientWidth - 48; // page horizontal margin
-      const availH = el.clientHeight - 48;
-      const next = mode === "width" ? availW / bw : Math.min(availW / bw, availH / bh);
-      setScale(Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, next)));
-    },
-    [base, rotation],
-  );
-
-  useEffect(() => {
-    if (base && fitMode) applyFit(fitMode);
-  }, [base, fitMode, applyFit]);
-
-  // Recompute fit on container resize. rAF-coalesced: ResizeObserver can fire many times per frame
-  // during an interactive window drag, and each call previously re-rasterized every visible page —
-  // collapse to at most one applyFit per animation frame.
-  useEffect(() => {
-    if (!fitMode) return;
-    const el = scrollRef.current;
-    if (!el) return;
-    let raf: number | null = null;
-    const ro = new ResizeObserver(() => {
-      if (raf != null) return;
-      raf = requestAnimationFrame(() => {
-        raf = null;
-        applyFit(fitMode);
-      });
-    });
-    ro.observe(el);
-    return () => {
-      ro.disconnect();
-      if (raf != null) cancelAnimationFrame(raf);
-    };
-  }, [fitMode, applyFit]);
+  // Fit-to-width/page scale math + container-resize re-fit (rAF-coalesced).
+  usePdfFit({ scrollRef, base, rotation, fitMode, setScale });
 
   // Measured page sizes are recorded at render time for the *current* rotation. When rotation
   // changes, those are stale — drop them so every slot falls back to the rotation-aware base
@@ -1064,8 +876,7 @@ export function PdfViewer({
         if (!ctx) return;
         const renderStart = performance.now();
         const renderIntent = isPdfBenchEnabled() ? "print" : "display";
-        const releaseKeepalive =
-          renderIntent === "display" ? acquirePdfRenderKeepalive() : null;
+        const releaseKeepalive = renderIntent === "display" ? acquirePdfRenderKeepalive() : null;
         try {
           renderTask = page.render({
             canvas,

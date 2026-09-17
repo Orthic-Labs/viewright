@@ -408,14 +408,24 @@ export const ocrPage = async (png: ArrayBuffer | Uint8Array): Promise<OcrLine[]>
   return tauriInvoke<OcrLine[]>("ocr_page", png);
 };
 
+// Cached OCR-capability probe. OCR capability cannot change mid-session, so N concurrent
+// PdfViewer mounts share ONE `ocr_available` invoke instead of one IPC each. A failed probe is
+// NOT cached (reset below) — the next caller retries instead of pinning a transient IPC error.
+let ocrAvailableProbe: Promise<boolean> | null = null;
+
 /** Probe whether native OCR can be offered. This deliberately returns false outside Tauri instead
- *  of using requireTauriForPdfEdit: callers use it to decide whether to offer recognition at all. */
-export const ocrAvailable = async (): Promise<boolean> => {
+ *  of using requireTauriForPdfEdit: callers use it to decide whether to offer recognition at all.
+ *  Non-throwing contract: a backend/IPC failure resolves false. */
+export const ocrAvailable = (): Promise<boolean> => {
   // Browser QA has no Rust OCR backend, so the IPC-boundary fixture keeps the scanned-page UI
   // exercisable without moving a mock into the document components.
-  if (isBrowserQaMode()) return true;
-  if (!inTauri()) return false;
-  return invoke<boolean>("ocr_available");
+  if (isBrowserQaMode()) return Promise.resolve(true);
+  if (!inTauri()) return Promise.resolve(false);
+  ocrAvailableProbe ??= invoke<boolean>("ocr_available").catch(() => {
+    ocrAvailableProbe = null;
+    return false;
+  });
+  return ocrAvailableProbe;
 };
 
 /** §5.2 `inspect_pdf_page`. Walks one page's content stream and returns its authoritative source

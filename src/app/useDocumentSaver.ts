@@ -36,13 +36,73 @@ import type { ImageSaveFunction, ImageSavePayload } from "../documents/image/ima
 import { resolveDocumentDrafts } from "./draftResolution";
 import type { BlockDraftRegistry } from "./blockDrafts";
 import type { PdfSaveFunction } from "../documents/pdf/pdfEditor";
-import type { PdfSavePlan } from "../documents/pdf/pdfEditModel";
+import type { PdfCommitResult, PdfSavePlan } from "../documents/pdf/pdfEditModel";
 
 // Save-As default name for an untitled buffer: seed the dialog with the same first-line title shown in
 // the tab/titlebar (filesystem-sanitized), or "untitled.<ext>" when the buffer is empty/unusable.
 function untitledSaveName(text: string, ext: string): string {
   const stem = safeFileStem(untitledTitle(text));
   return stem && stem !== "Untitled" ? `${stem}.${ext}` : `untitled.${ext}`;
+}
+
+/** Drop `path` from a dirty-flag set only when present (identity-preserving for React). */
+function dropPathFromSet(setter: Dispatch<SetStateAction<Set<string>>>, path: string): void {
+  setter((current) => {
+    if (!current.has(path)) return current;
+    const next = new Set(current);
+    next.delete(path);
+    return next;
+  });
+}
+
+/** Re-add `path` to a dirty-flag set after a failed save — but only when it was already dirty
+ *  before the attempt, so a failed save on a clean document doesn't fabricate dirty state. */
+function restorePathToSet(
+  setter: Dispatch<SetStateAction<Set<string>>>,
+  path: string,
+  wasDirty: boolean,
+): void {
+  if (!wasDirty) return;
+  setter((current) => (current.has(path) ? current : new Set(current).add(path)));
+}
+
+/** Shared performSave success tail: perf log + success toast (unless silent), returning the
+ *  saved path. */
+function saveSucceeded(
+  perfLabel: string,
+  startedAt: number,
+  doc: LoadedDocument,
+  savedPath: string,
+  silent: boolean | undefined,
+): string {
+  logPerf(perfLabel, startedAt, doc.displayName);
+  if (!silent) toast(`Saved ${baseName(savedPath)}`, "success");
+  return savedPath;
+}
+
+/** Shared performSave failure tail: surface the error and log it, returning null. */
+function saveFailed(
+  setError: Dispatch<SetStateAction<string | null>>,
+  startedAt: number,
+  error: unknown,
+): null {
+  const message = errorMessage(error);
+  setError(message);
+  logPerf("save:error", startedAt, message);
+  return null;
+}
+
+/** Shared "build → commit → didCommit" sequence for the PDF save-plan path (Save and Save As). */
+async function runPdfSavePlan(
+  buildPlan: () => Promise<PdfSavePlan>,
+  target?: string,
+): Promise<PdfCommitResult> {
+  const plan = await buildPlan();
+  // Preserve the exact call shape: Save commits with no argument, Save As with a target.
+  const result = target === undefined ? await plan.commit() : await plan.commit(target);
+  await plan.didCommit(result);
+  incDiskWrites(1);
+  return result;
 }
 
 interface DocumentSaverDeps {
@@ -151,6 +211,61 @@ export function useDocumentSaver({
     [fingerprints],
   );
 
+  // Post-write bookkeeping for an in-place save: suppress the watcher echo and refresh the stored
+  // fingerprint so a later activation doesn't mistake our write for an external change.
+  const markSavedInPlace = useCallback(
+    (path: string) => {
+      markSelfSaved(path);
+      refreshFingerprint(path);
+    },
+    [markSelfSaved, refreshFingerprint],
+  );
+
+  // Shared Save-As epilogue for the byte/payload writes (image, docx, pdf): re-grant the target so
+  // its stream stays readable, re-read it (fresh revocable token + fingerprint), swap the tab to
+  // the saved copy, clear the format's dirty flag, activate it, then update recents + library.
+  // Per-format differences come in through `opts`: whether the echo suppression marks the target,
+  // which dirty flag to clear, and whether to toast. `regrantPath` overrides the path re-granted
+  // when the writer reports a committed path that differs from `target` (PDF save plans).
+  const finishSaveAsSwap = useCallback(
+    async (
+      doc: LoadedDocument,
+      target: string,
+      opts: {
+        regrantPath?: string;
+        markSaved?: boolean;
+        clearDirty?: () => void;
+        toastSaved?: boolean;
+      } = {},
+    ): Promise<string | null> => {
+      const readableTarget = (await regrantSavedTarget(opts.regrantPath ?? target)) ?? target;
+      if (opts.markSaved) markSelfSaved(readableTarget);
+      const loaded = await readDocument(readableTarget);
+      if (loaded.fingerprint) fingerprints.current.set(target, loaded.fingerprint);
+      releaseReplacedBackingPath(doc.path, target);
+      setOpenDocs((prev) =>
+        prev.map((d) => (d.path === doc.path ? withTabKey(loaded, d.tabKey) : d)),
+      );
+      setViews((v) => ({ ...v, [target]: v[doc.path] ?? "preview" }));
+      opts.clearDirty?.();
+      setActivePath(target);
+      await recordRecent(loaded);
+      await refreshLibrary();
+      if (opts.toastSaved) toast(`Saved ${baseName(target)}`, "success");
+      return target;
+    },
+    [
+      fingerprints,
+      markSelfSaved,
+      refreshLibrary,
+      releaseReplacedBackingPath,
+      setActivePath,
+      setOpenDocs,
+      setViews,
+      withTabKey,
+    ],
+  );
+
   const onImageSaveAs = useCallback(
     async (doc: LoadedDocument): Promise<string | null> => {
       const requested = await saveFileDialog(defaultImageSaveName(doc.path), "image");
@@ -166,37 +281,15 @@ export function useDocumentSaver({
       try {
         await writeImagePayload(target, payload);
         incDiskWrites(1);
-        const readableTarget = (await regrantSavedTarget(target)) ?? target;
-        const loaded = await readDocument(readableTarget);
-        if (loaded.fingerprint) fingerprints.current.set(target, loaded.fingerprint);
-        releaseReplacedBackingPath(doc.path, target);
-        setOpenDocs((prev) =>
-          prev.map((d) => (d.path === doc.path ? withTabKey(loaded, d.tabKey) : d)),
-        );
-        setViews((v) => ({ ...v, [target]: v[doc.path] ?? "preview" }));
-        clearImageDirty(doc.path);
-        setActivePath(target);
-        await recordRecent(loaded);
-        await refreshLibrary();
-        return target;
+        return await finishSaveAsSwap(doc, target, {
+          clearDirty: () => clearImageDirty(doc.path),
+        });
       } catch (e) {
         setError(errorMessage(e));
         return null;
       }
     },
-    [
-      clearImageDirty,
-      refreshLibrary,
-      releaseReplacedBackingPath,
-      setActivePath,
-      setOpenDocs,
-      setViews,
-      writeImagePayload,
-      withTabKey,
-      imageSaver,
-      fingerprints,
-      setError,
-    ],
+    [clearImageDirty, finishSaveAsSwap, imageSaver, setError, writeImagePayload],
   );
 
   const onSaveAsRef = useRef<((doc: LoadedDocument) => Promise<string | null>) | null>(null);
@@ -228,14 +321,9 @@ export function useDocumentSaver({
         try {
           await writeImagePayload(doc.path, payload);
           incDiskWrites(1);
-          logPerf("save:image", startedAt, doc.displayName);
-          if (!options.silent) toast(`Saved ${baseName(doc.path)}`, "success");
-          return doc.path;
+          return saveSucceeded("save:image", startedAt, doc, doc.path, options.silent);
         } catch (e) {
-          const message = errorMessage(e);
-          setError(message);
-          logPerf("save:error", startedAt, message);
-          return null;
+          return saveFailed(setError, startedAt, e);
         }
       }
       if (doc.format === "pdf") {
@@ -247,61 +335,30 @@ export function useDocumentSaver({
         const buildPlan = pdfSavePlansRef.current.get(doc.path);
         if (buildPlan) {
           try {
-            const plan = await buildPlan();
-            const result = await plan.commit();
-            await plan.didCommit(result);
-            incDiskWrites(1);
-            markSelfSaved(result.committedPath);
-            refreshFingerprint(result.committedPath);
-            setPdfDirty((paths) => {
-              if (!paths.has(doc.path)) return paths;
-              const next = new Set(paths);
-              next.delete(doc.path);
-              return next;
-            });
-            logPerf("save:pdf", startedAt, doc.displayName);
-            if (!options.silent) toast(`Saved ${baseName(result.committedPath)}`, "success");
-            return result.committedPath;
+            const result = await runPdfSavePlan(buildPlan);
+            markSavedInPlace(result.committedPath);
+            dropPathFromSet(setPdfDirty, doc.path);
+            return saveSucceeded("save:pdf", startedAt, doc, result.committedPath, options.silent);
           } catch (e) {
-            if (wasDirty) {
-              setPdfDirty((paths) => (paths.has(doc.path) ? paths : new Set(paths).add(doc.path)));
-            }
-            const message = errorMessage(e);
-            setError(message);
-            logPerf("save:error", startedAt, message);
-            return null;
+            restorePathToSet(setPdfDirty, doc.path, wasDirty);
+            return saveFailed(setError, startedAt, e);
           }
         }
         const bytes = await pdfSaversRef.current.get(doc.path)?.();
         if (!bytes) {
-          if (wasDirty) {
-            setPdfDirty((paths) => (paths.has(doc.path) ? paths : new Set(paths).add(doc.path)));
-          }
+          restorePathToSet(setPdfDirty, doc.path, wasDirty);
           setError("PDF edits could not be serialized.");
           return null;
         }
         try {
           await writeDocumentBytes(doc.path, bytes.slice().buffer);
           incDiskWrites(1);
-          markSelfSaved(doc.path);
-          refreshFingerprint(doc.path);
-          setPdfDirty((paths) => {
-            if (!paths.has(doc.path)) return paths;
-            const next = new Set(paths);
-            next.delete(doc.path);
-            return next;
-          });
-          logPerf("save:pdf", startedAt, doc.displayName);
-          if (!options.silent) toast(`Saved ${baseName(doc.path)}`, "success");
-          return doc.path;
+          markSavedInPlace(doc.path);
+          dropPathFromSet(setPdfDirty, doc.path);
+          return saveSucceeded("save:pdf", startedAt, doc, doc.path, options.silent);
         } catch (e) {
-          if (wasDirty) {
-            setPdfDirty((paths) => (paths.has(doc.path) ? paths : new Set(paths).add(doc.path)));
-          }
-          const message = errorMessage(e);
-          setError(message);
-          logPerf("save:error", startedAt, message);
-          return null;
+          restorePathToSet(setPdfDirty, doc.path, wasDirty);
+          return saveFailed(setError, startedAt, e);
         }
       }
       const text = editsRef.current[doc.path] ?? doc.content;
@@ -309,23 +366,16 @@ export function useDocumentSaver({
       try {
         const written = await writeDocument(doc.path, text, doc.encoding);
         incDiskWrites(1);
-        selfSaved.current.add(doc.path);
-        setTimeout(() => selfSaved.current.delete(doc.path), 500);
-        refreshFingerprint(doc.path);
+        markSavedInPlace(doc.path);
         clearDraft(doc.path);
         clearFileDraft(doc.path);
         setOpenDocs((prev) =>
           prev.map((d) => (d.path === doc.path ? { ...d, content: text, encoding: written } : d)),
         );
         writeEdits((e) => ({ ...e, [doc.path]: text }));
-        logPerf("save:text", startedAt, doc.displayName);
-        if (!options.silent) toast(`Saved ${baseName(doc.path)}`, "success");
-        return doc.path;
+        return saveSucceeded("save:text", startedAt, doc, doc.path, options.silent);
       } catch (e) {
-        const message = errorMessage(e);
-        setError(message);
-        logPerf("save:error", startedAt, message);
-        return null;
+        return saveFailed(setError, startedAt, e);
       }
     },
     [
@@ -339,8 +389,7 @@ export function useDocumentSaver({
       pdfSaversRef,
       pdfSavePlansRef,
       pdfDirtyRef,
-      refreshFingerprint,
-      markSelfSaved,
+      markSavedInPlace,
       setPdfDirty,
       setError,
       blockDrafts,
@@ -372,45 +421,16 @@ export function useDocumentSaver({
       try {
         await writeDocumentBytes(target, ab);
         incDiskWrites(1);
-        const readableTarget = (await regrantSavedTarget(target)) ?? target;
-        markSelfSaved(readableTarget);
-        const loaded = await readDocument(readableTarget);
-        if (loaded.fingerprint) fingerprints.current.set(target, loaded.fingerprint);
-        releaseReplacedBackingPath(doc.path, target);
-        setOpenDocs((prev) =>
-          prev.map((d) => (d.path === doc.path ? withTabKey(loaded, d.tabKey) : d)),
-        );
-        setViews((v) => ({ ...v, [target]: v[doc.path] ?? "preview" }));
-        setDocxDirty((s) => {
-          if (!s.has(doc.path)) return s;
-          const n = new Set(s);
-          n.delete(doc.path);
-          return n;
+        return await finishSaveAsSwap(doc, target, {
+          markSaved: true,
+          clearDirty: () => dropPathFromSet(setDocxDirty, doc.path),
         });
-        setActivePath(target);
-        await recordRecent(loaded);
-        await refreshLibrary();
-        return target;
       } catch (e) {
         setError(errorMessage(e));
         return null;
       }
     },
-    [
-      markSelfSaved,
-      refreshLibrary,
-      releaseReplacedBackingPath,
-      setOpenDocs,
-      setViews,
-      setDocxDirty,
-      setActivePath,
-      withTabKey,
-      docxSaver,
-      docxSaversRef,
-      editsRef,
-      fingerprints,
-      setError,
-    ],
+    [finishSaveAsSwap, setDocxDirty, docxSaver, docxSaversRef, editsRef, setError],
   );
 
   const onDocxSaveAs = useCallback(
@@ -432,73 +452,35 @@ export function useDocumentSaver({
         const buildPlan = pdfSavePlansRef.current.get(doc.path);
         if (buildPlan) {
           try {
-            const plan = await buildPlan();
-            const result = await plan.commit(target);
-            await plan.didCommit(result);
-            incDiskWrites(1);
-            const readableTarget = (await regrantSavedTarget(result.committedPath)) ?? target;
-            markSelfSaved(readableTarget);
-            const loaded = await readDocument(readableTarget);
-            if (loaded.fingerprint) fingerprints.current.set(target, loaded.fingerprint);
-            releaseReplacedBackingPath(doc.path, target);
-            setOpenDocs((prev) =>
-              prev.map((d) => (d.path === doc.path ? withTabKey(loaded, d.tabKey) : d)),
-            );
-            setViews((views) => ({ ...views, [target]: views[doc.path] ?? "preview" }));
-            setPdfDirty((paths) => {
-              if (!paths.has(doc.path)) return paths;
-              const next = new Set(paths);
-              next.delete(doc.path);
-              return next;
+            const result = await runPdfSavePlan(buildPlan, target);
+            return await finishSaveAsSwap(doc, target, {
+              regrantPath: result.committedPath,
+              markSaved: true,
+              clearDirty: () => dropPathFromSet(setPdfDirty, doc.path),
+              toastSaved: true,
             });
-            setActivePath(target);
-            await recordRecent(loaded);
-            await refreshLibrary();
-            toast(`Saved ${baseName(target)}`, "success");
-            return target;
           } catch (e) {
-            if (wasDirty) {
-              setPdfDirty((paths) => (paths.has(doc.path) ? paths : new Set(paths).add(doc.path)));
-            }
+            restorePathToSet(setPdfDirty, doc.path, wasDirty);
             setError(errorMessage(e));
             return null;
           }
         }
         const bytes = await pdfSaversRef.current.get(doc.path)?.();
         if (!bytes) {
-          if (wasDirty) {
-            setPdfDirty((paths) => (paths.has(doc.path) ? paths : new Set(paths).add(doc.path)));
-          }
+          restorePathToSet(setPdfDirty, doc.path, wasDirty);
           setError("PDF edits could not be serialized.");
           return null;
         }
         try {
           await writeDocumentBytes(target, bytes.slice().buffer);
           incDiskWrites(1);
-          const readableTarget = (await regrantSavedTarget(target)) ?? target;
-          markSelfSaved(readableTarget);
-          const loaded = await readDocument(readableTarget);
-          if (loaded.fingerprint) fingerprints.current.set(target, loaded.fingerprint);
-          releaseReplacedBackingPath(doc.path, target);
-          setOpenDocs((prev) =>
-            prev.map((d) => (d.path === doc.path ? withTabKey(loaded, d.tabKey) : d)),
-          );
-          setViews((views) => ({ ...views, [target]: views[doc.path] ?? "preview" }));
-          setPdfDirty((paths) => {
-            if (!paths.has(doc.path)) return paths;
-            const next = new Set(paths);
-            next.delete(doc.path);
-            return next;
+          return await finishSaveAsSwap(doc, target, {
+            markSaved: true,
+            clearDirty: () => dropPathFromSet(setPdfDirty, doc.path),
+            toastSaved: true,
           });
-          setActivePath(target);
-          await recordRecent(loaded);
-          await refreshLibrary();
-          toast(`Saved ${baseName(target)}`, "success");
-          return target;
         } catch (e) {
-          if (wasDirty) {
-            setPdfDirty((paths) => (paths.has(doc.path) ? paths : new Set(paths).add(doc.path)));
-          }
+          restorePathToSet(setPdfDirty, doc.path, wasDirty);
           setError(errorMessage(e));
           return null;
         }
@@ -567,7 +549,7 @@ export function useDocumentSaver({
       refreshFingerprint,
       withTabKey,
       setError,
-      fingerprints.current.set,
+      finishSaveAsSwap,
     ],
   );
   const onSaveAs = useCallback(

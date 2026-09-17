@@ -492,13 +492,3 @@ export function kindForMime(mime: string): MarkdownAssetMimeKind | null {
   if (lower === "image/svg+xml") return "svg";
   return null;
 }
-
-export function kindForExtension(ext: string): MarkdownAssetMimeKind | null {
-  const lower = ext.toLowerCase();
-  if (lower === "png") return "png";
-  if (lower === "jpg" || lower === "jpeg") return "jpeg";
-  if (lower === "webp") return "webp";
-  if (lower === "gif") return "gif";
-  if (lower === "svg") return "svg";
-  return null;
-}

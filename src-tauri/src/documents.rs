@@ -360,6 +360,18 @@ pub fn write_bytes(path: &str, content_base64: &str) -> Result<(), String> {
     write_binary_with_backup(path, &bytes)
 }
 
+/// Write already-decoded binary bytes back to a path with the same MAX_BINARY_BYTES cap and the
+/// same atomic backup-copy + temp-file + fsync + rename semantics as [`write_bytes`]. Used by
+/// `commit_pdf_save`, which already holds raw candidate bytes in-process — routing them through
+/// the base64 entry point would add a full-document encode+decode round-trip for no benefit.
+/// `MAX_BINARY_BASE64_CHARS` is irrelevant here: it only bounds the encoded IPC payload.
+pub(crate) fn write_raw_bytes(path: &str, bytes: &[u8]) -> Result<(), String> {
+    if bytes.len() as u64 > MAX_BINARY_BYTES {
+        return Err("binary document is too large to save through this build".into());
+    }
+    write_binary_with_backup(path, bytes)
+}
+
 fn write_binary_with_backup(path: &str, bytes: &[u8]) -> Result<(), String> {
     let path = Path::new(path);
     let parent = path

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { useFocusTrap } from "./useFocusTrap";
+import { useModalDismiss } from "./useModalDismiss";
 
 /**
  * Shared modal surface for every confirm/prompt dialog. A fixed overlay that closes on backdrop click
@@ -27,33 +28,8 @@ export function ModalShell({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [closing, setClosing] = useState(false);
-  const closeTimer = useRef<number | null>(null);
+  const { closing, close } = useModalDismiss(onClose, { escape: true });
   useFocusTrap(ref, true, { autoFocus });
-
-  const close = useCallback(() => {
-    if (closing) return;
-    setClosing(true);
-    closeTimer.current = window.setTimeout(onClose, 80);
-  }, [closing, onClose]);
-
-  useEffect(
-    () => () => {
-      if (closeTimer.current != null) window.clearTimeout(closeTimer.current);
-    },
-    [],
-  );
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        close();
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [close]);
 
   return (
     <div

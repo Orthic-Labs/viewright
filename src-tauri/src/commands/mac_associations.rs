@@ -176,13 +176,13 @@ pub(crate) fn all_markdown_targets_set(
 
 #[cfg(all(not(target_os = "macos"), not(windows)))]
 #[tauri::command]
-pub fn markdown_association_status() -> Result<MarkdownAssociationStatus, String> {
+pub async fn markdown_association_status() -> Result<MarkdownAssociationStatus, String> {
     Err("Markdown file associations are managed on macOS only.".to_string())
 }
 
 #[cfg(all(not(target_os = "macos"), not(windows)))]
 #[tauri::command]
-pub fn file_association_status() -> Result<FileAssociationStatus, String> {
+pub async fn file_association_status() -> Result<FileAssociationStatus, String> {
     Err("File associations are managed on macOS only.".to_string())
 }
 
@@ -943,19 +943,25 @@ mod imp {
     }
 }
 
+/// LaunchServices/NSWorkspace queries and the Typora `Info.plist` scan are OS-service/filesystem
+/// work, so the whole status read runs on a blocking-pool thread.
 #[cfg(target_os = "macos")]
 #[tauri::command]
-pub fn markdown_association_status() -> Result<MarkdownAssociationStatus, String> {
-    let markdown_targets = imp::markdown_targets_for_set();
-    let status = imp::handler_statuses(&markdown_targets);
-    let (typora_support, typora_exports) = imp::typora_declarations();
-    Ok(MarkdownAssociationStatus {
-        md_resolved_uti: imp::preferred_uti_for_extension("md"),
-        handlers: status,
-        view_right_supports: imp::view_right_supports(),
-        typora_support,
-        typora_exports,
+pub async fn markdown_association_status() -> Result<MarkdownAssociationStatus, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let markdown_targets = imp::markdown_targets_for_set();
+        let status = imp::handler_statuses(&markdown_targets);
+        let (typora_support, typora_exports) = imp::typora_declarations();
+        Ok(MarkdownAssociationStatus {
+            md_resolved_uti: imp::preferred_uti_for_extension("md"),
+            handlers: status,
+            view_right_supports: imp::view_right_supports(),
+            typora_support,
+            typora_exports,
+        })
     })
+    .await
+    .map_err(|error| format!("association status worker failed: {error}"))?
 }
 
 #[cfg(target_os = "macos")]
@@ -1087,12 +1093,17 @@ fn file_association_status_for_groups(
     }
 }
 
+/// Per-format LaunchServices/NSWorkspace reads run on a blocking-pool thread.
 #[cfg(target_os = "macos")]
 #[tauri::command]
-pub fn file_association_status() -> Result<FileAssociationStatus, String> {
-    Ok(file_association_status_for_groups(
-        &file_association_format_groups(),
-    ))
+pub async fn file_association_status() -> Result<FileAssociationStatus, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        Ok(file_association_status_for_groups(
+            &file_association_format_groups(),
+        ))
+    })
+    .await
+    .map_err(|error| format!("association status worker failed: {error}"))?
 }
 
 #[cfg(target_os = "macos")]
@@ -1232,9 +1243,19 @@ mod windows_impl {
     }
 }
 
+/// Registry reads (HKCU/HKCR per extension) run on a blocking-pool thread.
+/// `markdown_association_status_impl` stays sync so the sync `set_markdown_default_handler`
+/// command below can reuse it.
 #[cfg(windows)]
 #[tauri::command]
-pub fn markdown_association_status() -> Result<MarkdownAssociationStatus, String> {
+pub async fn markdown_association_status() -> Result<MarkdownAssociationStatus, String> {
+    tauri::async_runtime::spawn_blocking(markdown_association_status_impl)
+        .await
+        .map_err(|error| format!("association status worker failed: {error}"))?
+}
+
+#[cfg(windows)]
+fn markdown_association_status_impl() -> Result<MarkdownAssociationStatus, String> {
     let markdown = file_association_format_groups()
         .into_iter()
         .find(|group| group.format_id == "md")
@@ -1258,7 +1279,7 @@ pub fn markdown_association_status() -> Result<MarkdownAssociationStatus, String
 pub fn set_markdown_default_handler(
     _app: tauri::AppHandle,
 ) -> Result<SetMarkdownDefaultHandlerResult, String> {
-    let status = markdown_association_status()?;
+    let status = markdown_association_status_impl()?;
     windows_impl::open_default_apps()?;
     let all_set = status
         .handlers
@@ -1272,12 +1293,16 @@ pub fn set_markdown_default_handler(
 
 #[cfg(windows)]
 #[tauri::command]
-pub fn file_association_status() -> Result<FileAssociationStatus, String> {
-    let formats = file_association_format_groups()
-        .iter()
-        .map(windows_impl::file_association_format_status)
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok(FileAssociationStatus { formats })
+pub async fn file_association_status() -> Result<FileAssociationStatus, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let formats = file_association_format_groups()
+            .iter()
+            .map(windows_impl::file_association_format_status)
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(FileAssociationStatus { formats })
+    })
+    .await
+    .map_err(|error| format!("association status worker failed: {error}"))?
 }
 
 #[cfg(windows)]

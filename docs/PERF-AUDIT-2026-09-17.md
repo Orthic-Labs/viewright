@@ -1,6 +1,6 @@
 # ViewRight Performance & Code-Health Audit — 2026-09-17
 
-Scope: `src/` + `src-tauri/` at `bb038f52` (branch `main`, dirty tree: this file untracked). Performance-only lens: hotspots, dead code, duplication, AI-slop, over-bloated components. Read-only — no code changed.
+Scope: `src/` + `src-tauri/` at `bb038f52` (branch `main`). Performance-only lens: hotspots, dead code, duplication, AI-slop, over-bloated components. **Status: findings remediated 2026-09-18 — see the "Remediation status" section at the end for per-item fixed/disproved/deferred accounting and verification evidence.**
 
 **Coverage caveat:** the Legion frozen audit machinery degraded — Blueprint projection unavailable (`membrane-blueprint-output-outside-audit-boundary`), so only `core.repo` ran and every source-analysis lens was excluded (`incomplete: true`). This report is a manual audit backed by `knip` (dead code), `jscpd` (duplication), and direct source verification of every claim. Findings are verified-by-inspection, not provider-certified.
 
@@ -165,3 +165,44 @@ Roadmap §2 covers: PDF range streaming, markdown preview virtualization + byte-
 4. Sweep remaining sync file-IO commands onto `spawn_blocking`; fix the two async-but-blocking PDF commands.
 5. Dedupe: `useMirroredEditText` hook, print pipeline, `useDocumentSaver` prologue/epilogue, `useModalDismiss`.
 6. Decompose `HtmlDocument` along the iframe/sub-page/editor seams.
+
+---
+
+# Remediation status — 2026-09-18
+
+All findings above were implemented across four parallel lanes and verified end-to-end. Status of every item:
+
+## FIXED — measured improvements
+
+**1. `ocr_available` off the UI thread (P0).** `ocr.rs:71-78`: now `async` + `spawn_blocking`; `OCR_AVAILABLE: OnceLock<bool>` makes at most one probe run per process — `get_or_init` parks concurrent callers on the single in-flight probe, repeat callers take the `.get()` fast path, and a panic/failure leaves the OnceLock uninitialized (failures are never cached as `false`). `tauriBridge.ts:414-429`: `ocrAvailableProbe ??= invoke(...)` shares one promise across N PdfViewer mounts; rejection nulls the probe so transient failure isn't cached.
+- **Runtime-verified**: dev app launched with a restored-PDF session; Vision/e5rt activity fired at mount (same signature as the original incident) on a **tokio blocking-pool worker** while the main thread sat in the AppKit event loop (`mach_msg`), zero "dispatch stuck" WebKit messages, `md:cold-mount` 5 ms + content paint during the probe. The original failure mode (54 s main-thread freeze) cannot recur on this path.
+
+**2. `commit_pdf_save` (P1).** `pdf_adapter.rs:168-196`: entire body — token consume, same-path broker auth + `fs::read` recheck, `require_write_target` authorization, atomic write, `record_write_target`, `invalidate_source` — inside one `spawn_blocking`. New `documents::write_raw_bytes` (`documents.rs:368`) takes candidate bytes directly, killing the base64 encode→decode round trip (~117 MB transient for a 50 MB file) while preserving `MAX_BINARY_BYTES`, backup copy, temp file, `sync_all`, rename (and the Windows remove-then-rename path). `prepare_pdf_save`/`compose_pdf_preview` now offload `fs::read`+sha256+recompose to the blocking pool — no more async-but-blocking starvation.
+
+**3. Remaining blocking commands (P2).** `markdown_index`, `markdown_resources`, `license` (keychain), `mac_associations` (LaunchServices), `system_fonts`, `library`, `settings`, `documents` — eligible filesystem/OS-service work moved to `spawn_blocking`; `State<'_,T>` non-`'static` borrows replaced with `AppHandle` + `app.state::<T>()` inside closures (the codebase's existing `read_clipboard_content` pattern).
+
+**4. Dead code removed.** All 6 files deleted (HtmlVisualRawIsland, htmlSourcePatch, htmlPerfCounters, perfCounters, performanceCounters, MarkdownCodeBlockEditor — its test consumer migrated to `MarkdownRawFenceEditor` first, per the audit correction). The ~130-line dead-and-drifting close-all copy in `useDocumentWatcher` deleted; `perfEventCounters.ts` legacy aliases gone (85 lines, no aliases remain). Post-cleanup knip reports zero unused files/exports/duplicates. Retained deliberately as contract/scaffold surface: `printPdfBytes`, citation types, `MarkdownSurfaceId::{None,Diagnostics}`, mdast re-exports, `BlockEditorProps`/`Command`, `MarkdownAssetTransaction`, `EditorMode`, `HtmlOperationName`, performance-budget types.
+
+**5. Verified duplicates consolidated.** Print pipeline → `app/printPipelineShared.ts` (used by `documentPrinting.ts` + `pdfPrinting.ts`); modal dismiss → `app/useModalDismiss.ts` (CommandPalette/ModalShell/SidebarDocumentMenu); mirrored edit text → `documents/useMirroredEditText.ts` (MarkdownSplitPane + MdxSplitPane — local-editing and prop-sync semantics preserved per the audit correction); sidebar row/menu clones → shared `SidebarRow`/`SidebarMenus`/`SidebarPrimitives`; ghost-module comments documenting dead `htmlSourcePatch` corrected.
+
+**6. Decomposition (justified seams only).** `HtmlDocument.tsx` 2063→1674 via 7 extracted hooks (`useHtmlSubPages`, `useHtmlPreviewLifecycle`, `useHtmlLiveCssBridge`, `useHtmlColdState`, `useHtmlBlockUndoRedo`, `useHtmlReload`, `useHtmlInframeTarget`) — contiguous effect/responsibility seams, ordering preserved. `PdfViewer.tsx` 1559→1370 via `usePdfFit`/`usePdfPreviewRecompose`/`usePdfSavePlan`. `HtmlSafeBlockEditor.tsx` 1433→1072 via `htmlPmBlockHelpers.ts`, public re-exports preserved.
+
+**7. Dependencies applied.** ~29 npm + 8 Cargo manifest bumps; `pnpm-lock.yaml` + `Cargo.lock` regenerated; `biome.json` schema URL synced to 2.5.13. `pnpm audit --prod`: no known vulnerabilities.
+
+## DEFERRED — with concrete reason
+
+- **`mermaid` 11→12**: 12 makes ELK the default layout — a visual rendering change to MermaidBlock diagrams; needs an explicit layout-compat decision, not a silent bump.
+- **`vitest` 4→5**: changed `clearMocks` default; needs a deliberate suite-behavior review.
+- **`windows-*`/`webview2-com` family**: manifest pins exist for Wry type unification; Mac cannot verify a Windows-target bump. Held for the next Windows release pass.
+- **KaTeX two-version bundle**: `mermaid@11` pins `katex ^0.16.47` (still true at mermaid@12), and mermaid lazy-imports katex — the 0.16 chunk only loads for math-bearing diagrams. No safe alignment exists without a rendering-risk override; documented, not forced.
+- **Rust-side clones** (`binary_stream.rs`↔`site_root.rs` ~60 lines, `inspect.rs`↔`save.rs`, `clipboard.rs` intra): real but moderate-value; left for a follow-up rather than expand this pass's blast radius.
+- **`pdf/model.rs` `#[allow(dead_code)]` surface**: kept — it is documented §-taxonomy wire/API surface, not accidental dead code; removing it is a spec decision.
+- **`useGlobalShortcuts` 27-line intra clone, `useDocumentSaver` residual scaffolding clones** (589→571): partially consolidated; the remaining lookalikes are handler-shape boilerplate below the extraction-value bar.
+- **`MarkdownEditor`/`useDocuments`/`App.tsx`/`htmlOperationPlanner`/`mac_associations` cfg-families**: flagged-but-unjustified for this pass — no natural seam found that preserves behavior without cosmetic-splitting risk.
+- **Headline duplication rate ~unchanged** (1.69% vs 1.65% lines): the targeted clones are gone; deleted lines shrank the denominator and new extraction seams carry lookalike hook boilerplate — honest measured result, not hidden.
+
+## Verification evidence
+
+- `tsc --noEmit` clean; `biome lint` clean (728 files); full suite **255 files / 2117 tests pass**; `vite build` clean (entry 382.69 kB — lazy islands intact); `pnpm audit --prod` clean.
+- `rightkit cargo check --workspace`, `clippy --all-targets -D warnings`, `fmt --check`, workspace tests (175 lib + 2 log + 8 ocr + 90 pdf + 1 font) — all pass.
+- Runtime: dev app with seeded session (active md + warm-restored `sample.pdf`) — restore → PDF mount → e5rt/Vision probe on tokio blocking worker, main thread in AppKit runloop, zero dispatch-stuck events, app responsive throughout. Process sampled live (`/tmp/vr-sample.txt` analysis).

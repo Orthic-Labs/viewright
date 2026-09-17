@@ -12,9 +12,9 @@ import {
   allHandlersPreferred,
   describeHandler,
   extensionsForFormat,
+  FileAssociationsBlock,
   formatExtensionPreview,
   formatOwnership,
-  MacFileAssociationsBlock,
   selectedFormatsVerified,
   SUPPORTED_ASSOCIATION_FORMATS,
   toggleFormatSelection,
@@ -125,11 +125,11 @@ describe("macOS file-association helpers", () => {
   });
 });
 
-describe("MacFileAssociationsBlock", () => {
+describe("FileAssociationsBlock", () => {
   it("keeps raw extensions and handler identifiers behind technical details", async () => {
     bridge.fileAssociationStatus.mockResolvedValue(status(true));
 
-    render(<MacFileAssociationsBlock />);
+    render(<FileAssociationsBlock />);
     await screen.findByTestId("file-association-formats");
 
     expect(screen.getByText("86 file types")).toBeVisible();
@@ -147,7 +147,7 @@ describe("MacFileAssociationsBlock", () => {
       allSet: true,
     });
 
-    render(<MacFileAssociationsBlock />);
+    render(<FileAssociationsBlock />);
     await screen.findByTestId("file-association-formats");
 
     fireEvent.click(screen.getByTestId("file-association-select-all"));
@@ -168,7 +168,7 @@ describe("MacFileAssociationsBlock", () => {
       allSet: false,
     });
 
-    render(<MacFileAssociationsBlock />);
+    render(<FileAssociationsBlock />);
     await screen.findByTestId("file-association-formats");
     fireEvent.click(screen.getByTestId("file-association-apply"));
 
@@ -184,7 +184,7 @@ describe("MacFileAssociationsBlock", () => {
     bridge.fileAssociationStatus.mockResolvedValue(status(false));
     bridge.openFileAssociationSettings.mockResolvedValue(undefined);
 
-    render(<MacFileAssociationsBlock />);
+    render(<FileAssociationsBlock />);
     await screen.findByTestId("file-association-formats");
 
     expect(screen.queryByTestId("file-association-select-all")).toBeNull();

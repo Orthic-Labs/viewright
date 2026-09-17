@@ -16,8 +16,7 @@
  * - universal table model
  * - universal editor engine
  *
- * Format-local adapters/components (MarkdownCommandAdapter / HtmlCommandAdapter
- * and their existing toolbar compositions) provide actual controls via this shell
+ * Format-local toolbar compositions provide actual controls via this shell
  * using the shared primitives in `toolbarPrimitives.tsx` (TBtn/Sep/Group/Dropdown/Item).
  *
  * Markdown toolbar state comes from the persistent Markdown EditorView.

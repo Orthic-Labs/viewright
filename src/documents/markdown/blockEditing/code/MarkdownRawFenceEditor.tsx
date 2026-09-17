@@ -148,8 +148,3 @@ export function MarkdownRawFenceEditor({
     </div>
   );
 }
-
-// Backward-compat alias — ordinary fences no longer route here, but keep the
-// old name as a re-export so existing imports do not break (contract 14 §5.6).
-export const MarkdownCodeBlockEditor = MarkdownRawFenceEditor;
-export type MarkdownCodeBlockEditorProps = MarkdownRawFenceEditorProps;

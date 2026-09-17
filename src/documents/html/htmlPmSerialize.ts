@@ -1,14 +1,13 @@
 import type { Mark as PmMark, Node as PmNode } from "prosemirror-model";
-import { sanitizeHtmlForVisual } from "./htmlVisualSanitize";
 import { htmlTextStyleCss } from "./htmlTextStyle";
 
 /**
  * Serialize a ProseMirror Visual doc back to HTML fragment (body inner).
- * For H1, this is the smallest supported enclosing node strategy: for a full body
- * patch we serialize doc.content; for single-node structural edits the caller may
- * pass a sub-node.
- * Canonical output is valid HTML, not byte-identical to input; untouched source
- * outside the patch range is preserved by htmlSourcePatch, not here.
+ * For a full body patch we serialize doc.content; for single-node structural
+ * edits the caller may pass a sub-node.
+ * Canonical output is valid HTML, not byte-identical to input. Source outside
+ * the serialized range belongs to the caller: `raw_html_island` nodes emit
+ * their preserved raw source verbatim instead of being re-serialized.
  */
 
 function escapeHtml(text: string): string {
@@ -273,8 +272,8 @@ function serializeNode(node: PmNode, includeOwnMarks = true): string {
       return `<th${colspan}${rowspan}${align}>${serializeInlineContent(node)}</th>`;
     }
     case "raw_html_island": {
-      // Raw island is not serialized via Visual; it preserves its raw source in htmlSourcePatch.
-      // If we are serializing a doc that contains a raw island (H2), we emit its raw directly.
+      // Raw islands are not re-serialized from the Visual tree; emit the
+      // preserved raw source verbatim.
       return String(node.attrs.raw ?? "");
     }
     default: {
@@ -293,46 +292,4 @@ export function serializePmToHtmlFragment(doc: PmNode): string {
   if (doc.type.name === "doc") return serializeNode(doc);
   // If caller passes a single block node, serialize it
   return serializeNode(doc);
-}
-
-export function serializePmDocToBodyInner(doc: PmNode): string {
-  if (doc.type.name !== "doc") return serializePmToHtmlFragment(doc);
-  return serializeNode(doc);
-}
-
-// For one-block structural edits: serialize smallest enclosing node
-export function serializePmNode(node: PmNode): string {
-  return serializeNode(node);
-}
-
-// Helper to detect no-op: compare serialized canonical fragment to original sanitized?
-export function isNoOpSerialize(originalBodyInner: string, doc: PmNode): boolean {
-  // We consider no-op if doc's textContent plus structure hasn't changed beyond whitespace.
-  // For safety, we compare canonical serializations: if new canonical equals sanitized original canonical, it's no-op.
-  try {
-    const canonOriginal = sanitizeHtmlForVisual(originalBodyInner);
-    const canonNew = serializePmToHtmlFragment(doc);
-    // Also sanitize new again to normalize
-    const canonNewSan = sanitizeHtmlForVisual(canonNew);
-    return canonOriginal === canonNewSan;
-  } catch {
-    return false;
-  }
-}
-
-// Standalone helper used by HtmlSourcePatch to produce smallest enclosing HTML
-export function serializeSmallestEnclosing(doc: PmNode, pos: number): string | null {
-  try {
-    const resolved = doc.resolve(pos);
-    // Find the nearest block ancestor that is fully within allowed body container
-    for (let d = resolved.depth; d >= 0; d--) {
-      const node = resolved.node(d);
-      if (node.type.spec.group === "block") {
-        return serializeNode(node);
-      }
-    }
-    return serializeNode(doc);
-  } catch {
-    return null;
-  }
 }

@@ -925,9 +925,14 @@ pub struct StoredDeviceId {
     pub id: String,
 }
 
+/// Reads/creates the device id in the OS secure store (Keychain / Credential Manager). Keychain
+/// calls block on a system service, so the work runs on a blocking-pool thread like the other
+/// license commands above.
 #[tauri::command]
-pub fn secure_device_id_get_or_create() -> Result<StoredDeviceId, ViewRightError> {
-    native_device_id().map(|id| StoredDeviceId { id })
+pub async fn secure_device_id_get_or_create() -> Result<StoredDeviceId, ViewRightError> {
+    tauri::async_runtime::spawn_blocking(|| native_device_id().map(|id| StoredDeviceId { id }))
+        .await
+        .map_err(|error| ViewRightError::Other(format!("join secure device id: {error}")))?
 }
 
 const LICENSE_PUBKEY: [u8; 32] = [
@@ -955,10 +960,10 @@ mod tests {
         LICENSE_STORE.delete().expect("clear ephemeral license");
         EPHEMERAL_CLOCK.lock().expect("lock ephemeral clock").take();
 
-        let first_device = secure_device_id_get_or_create()
+        let first_device = tauri::async_runtime::block_on(secure_device_id_get_or_create())
             .expect("create ephemeral device")
             .id;
-        let second_device = secure_device_id_get_or_create()
+        let second_device = tauri::async_runtime::block_on(secure_device_id_get_or_create())
             .expect("read ephemeral device")
             .id;
         assert_eq!(first_device, second_device);
@@ -1089,9 +1094,15 @@ mod tests {
 
     #[test]
     fn atomic_device_id_command_accepts_no_renderer_identity_argument() {
-        let command: fn() -> Result<StoredDeviceId, crate::error::ViewRightError> =
-            secure_device_id_get_or_create;
-        let _ = command;
+        // The command takes zero arguments — the device id can only come from the OS secure
+        // store, never from a renderer-supplied value. (Async since the keychain read moved off
+        // the IPC thread; the assertion now checks the future's output type.)
+        fn assert_command<Fut>(_: fn() -> Fut)
+        where
+            Fut: std::future::Future<Output = Result<StoredDeviceId, crate::error::ViewRightError>>,
+        {
+        }
+        assert_command(secure_device_id_get_or_create);
     }
 
     #[test]

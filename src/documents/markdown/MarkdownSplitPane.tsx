@@ -12,6 +12,7 @@ import {
   type UIEventHandler,
 } from "react";
 import { useEditText } from "../../app/useEditText";
+import { useMirroredEditText } from "../useMirroredEditText";
 import { FullscreenIcon } from "../FullscreenIcon";
 import type { EditorView } from "@codemirror/view";
 import type { EditorView as ProseMirrorEditorView } from "prosemirror-view";
@@ -336,17 +337,19 @@ export function MarkdownSplitPane({
     getEditSnapshot ?? noopEditSnapshot,
     documentPath ?? "",
   );
-  const [legacyText, setLegacyText] = useState(() => liveText ?? text);
-  const previousPropTextRef = useRef(text);
-  useEffect(() => {
-    const next = liveText ?? text;
-    if (resolvedCore) {
-      resolvedCore.replaceFromExternal(next);
-      return;
-    }
-    if (liveText !== undefined || previousPropTextRef.current !== text) setLegacyText(next);
-    previousPropTextRef.current = text;
-  }, [liveText, resolvedCore, text]);
+  // In core mode the mirrored text routes into the core via replaceFromExternal
+  // instead of local state — the core is the source of truth.
+  const replaceExternal = useCallback(
+    (next: string) => {
+      resolvedCore?.replaceFromExternal(next);
+    },
+    [resolvedCore],
+  );
+  const [legacyText, setLegacyText] = useMirroredEditText(
+    liveText,
+    text,
+    resolvedCore ? replaceExternal : undefined,
+  );
   // Legacy fallback for non-core mode. In core mode the hot path is
   // direct: CodeMirror feeds update.changes and ProseMirror feeds
   // local block patches without whole-string LCS. This callback is
@@ -378,7 +381,7 @@ export function MarkdownSplitPane({
         coalesceKey: `${origin}:typing`,
       });
     },
-    [onChange, resolvedCore],
+    [onChange, resolvedCore, setLegacyText],
   );
   const handleHybridChange = useCallback(
     (next: string) => commitSurfaceChange(next, "hybrid"),

@@ -83,18 +83,3 @@ export function ProtectedBlockHost({
     </section>
   );
 }
-
-/**
- * Render the mermaid editor shell. Exported separately so callers
- * that already know the source range is a mermaid block can skip
- * the `kind` switch.
- */
-export function MermaidBlockHost({
-  core,
-  range,
-}: {
-  core: MarkdownDocumentCore;
-  range: { from: number; to: number };
-}): ReactNode {
-  return <ProtectedBlockHost core={core} kind="mermaid" range={range} />;
-}

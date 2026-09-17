@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useModalDismiss } from "./useModalDismiss";
 
 export interface PaletteItem {
   id: string;
@@ -34,27 +35,14 @@ function score(query: string, label: string): number | null {
 export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClose: () => void }) {
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
-  const [closing, setClosing] = useState(false);
+  // Intercept close: play exit animation (80ms), then call onClose. Escape is handled on the
+  // input's keydown (below), not a window listener.
+  const { closing, close } = useModalDismiss(onClose);
   const inputRef = useRef<HTMLInputElement>(null);
-  const closeTimer = useRef<number | null>(null);
 
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
-
-  // Intercept close: play exit animation (80ms), then call onClose
-  const close = useCallback(() => {
-    if (closing) return;
-    setClosing(true);
-    closeTimer.current = window.setTimeout(onClose, 80);
-  }, [closing, onClose]);
-
-  useEffect(
-    () => () => {
-      if (closeTimer.current != null) window.clearTimeout(closeTimer.current);
-    },
-    [],
-  );
 
   const filtered = useMemo(() => {
     const scored: { it: PaletteItem; s: number }[] = [];

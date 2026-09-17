@@ -384,8 +384,3 @@ export function sanitizeHtmlPasteFragment(html: string): string {
   if (bodyMatch) fragment = bodyMatch[1] ?? fragment;
   return sanitizeHtmlForVisual(fragment);
 }
-
-export function isVisualClipboardHtmlSafe(_html: string): boolean {
-  // Always run through sanitize; predicate not needed separately
-  return true;
-}

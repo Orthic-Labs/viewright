@@ -10,7 +10,6 @@
  */
 
 import type { MarkdownSourceNode } from "../core/MarkdownSourceMap";
-import { nearestNodeAt } from "../core/markdownSourceMapIndexes";
 
 export type OutlineNodeKind = "frontmatter" | "heading";
 
@@ -99,15 +98,4 @@ export function nearestOutlineNode(
   };
   for (const node of nodes) visit(node);
   return best;
-}
-
-/**
- * Convenience: get the outline node nearest to `offset` using the
- * supplied source-map. Pure helper used by the UI hook.
- */
-export function findNearestOutlineNode(
-  sourceMap: Parameters<typeof nearestNodeAt>[0],
-  offset: number,
-): MarkdownSourceNode | null {
-  return nearestNodeAt(sourceMap, offset);
 }

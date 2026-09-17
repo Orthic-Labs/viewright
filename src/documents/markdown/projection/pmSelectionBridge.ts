@@ -355,16 +355,6 @@ export function logicalSourceToPmPosition(
 // Multi-block and selection helpers
 // ---------------------------------------------------------------------------
 
-export interface PmVisualSelection {
-  readonly anchor: number;
-  readonly head: number;
-  readonly assoc: -1 | 1;
-  readonly nodeId: string | null;
-  readonly direction: "forward" | "backward";
-  readonly isMultiBlock: boolean;
-  readonly isAtom: boolean;
-}
-
 /**
  * Map a PM Selection (anchor/head) to logical-source offsets preserving
  * direction, multi-block, and atom semantics.
@@ -526,17 +516,4 @@ export function postPmSelectionToCore(
   };
   core.postSelectionHint(hint);
   return hint;
-}
-
-/**
- * Legacy single-point caller — kept for compatibility. Delegates to
- * pmSelectionToLogicalRange for head only.
- */
-export function pmSelectionToLogicalSource(
-  doc: ProseMirrorNode,
-  selection: Selection,
-  snapshot?: { logicalSource: string } | null,
-): { anchor: number; head: number; nodeId: string | null } {
-  const r = pmSelectionToLogicalRange(doc, selection, snapshot);
-  return { anchor: r.anchor, head: r.head, nodeId: r.nodeId };
 }

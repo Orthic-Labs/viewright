@@ -2,8 +2,8 @@
 // Path variants, Reveal in Finder/File Explorer). Rendered from both the collapsed rail and the
 // expanded tab list in Sidebar.tsx.
 // Extracted verbatim from Sidebar.tsx as part of the 2026-07-02 decomposition plan (V-K).
-import { useCallback, useEffect, useRef, useState } from "react";
 import type { LoadedDocument } from "../../documents/types";
+import { useModalDismiss } from "../useModalDismiss";
 import { revealInFileExplorer } from "../../state/tauriBridge";
 import { isMac } from "../../platform";
 import { MenuItem, MenuSeparator } from "./SidebarPrimitives";
@@ -41,19 +41,7 @@ export function DocumentMenu({
   const { doc, x, y } = menu;
   const local = isLocalFileDoc(doc);
   const pathText = doc.web?.url ?? doc.path;
-  const [closing, setClosing] = useState(false);
-  const closeTimer = useRef<number | null>(null);
-  const close = useCallback(() => {
-    if (closing) return;
-    setClosing(true);
-    closeTimer.current = window.setTimeout(onClose, 80);
-  }, [closing, onClose]);
-  useEffect(
-    () => () => {
-      if (closeTimer.current != null) window.clearTimeout(closeTimer.current);
-    },
-    [],
-  );
+  const { closing, close } = useModalDismiss(onClose);
   const run = (fn: () => void | Promise<void>) => () => {
     void Promise.resolve(fn()).finally(close);
   };

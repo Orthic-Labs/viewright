@@ -9,7 +9,7 @@
 
 use base64::Engine;
 use tauri::ipc::Response;
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 
 use crate::path_broker::PathBroker;
 
@@ -50,10 +50,13 @@ pub async fn inspect_pdf_page(
 }
 
 /// `docs/PDF-EDITOR-NOW.md` §7.2's `list_pdf_fonts`. Takes no Tauri state: the catalog is a
-/// process-wide `OnceLock` inside `viewright-pdf`, not per-app state.
+/// process-wide `OnceLock` inside `viewright-pdf`, not per-app state. Its first-call font
+/// enumeration can be slow, so the lookup runs off the async runtime's core workers.
 #[tauri::command]
-pub fn list_pdf_fonts() -> Result<Vec<PdfFontCatalogEntry>, PdfEditError> {
-    Ok(FontCatalog::shared().list_entries())
+pub async fn list_pdf_fonts() -> Result<Vec<PdfFontCatalogEntry>, PdfEditError> {
+    tauri::async_runtime::spawn_blocking(|| Ok(FontCatalog::shared().list_entries()))
+        .await
+        .map_err(|_| PdfEditError::VerificationFailed)?
 }
 
 /// §9.4's `compose_pdf_preview`: recomposes `request.source_commands` against fresh disk bytes for
@@ -64,15 +67,21 @@ pub async fn compose_pdf_preview(
     request: ComposePdfPreviewRequest,
     broker: State<'_, PathBroker>,
 ) -> Result<Vec<u8>, PdfEditError> {
+    // Authorization stays ahead of the heavy work; the disk read + SHA-256 + full recompose run on
+    // a blocking-pool thread so a large document can't starve the async runtime's core workers.
     let read_path = authorize_existing_for_read(&request.source_path, &broker)
         .map_err(|_| PdfEditError::MalformedContent)?;
-    let bytes = std::fs::read(&read_path).map_err(|_| PdfEditError::MalformedContent)?;
-    if document_sha256(&bytes) != request.expected_source_sha256 {
-        return Err(PdfEditError::StaleSource);
-    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let bytes = std::fs::read(&read_path).map_err(|_| PdfEditError::MalformedContent)?;
+        if document_sha256(&bytes) != request.expected_source_sha256 {
+            return Err(PdfEditError::StaleSource);
+        }
 
-    let candidate = compose_candidate(&bytes, &request.source_commands, FontCatalog::shared())?;
-    Ok(candidate.bytes)
+        let candidate = compose_candidate(&bytes, &request.source_commands, FontCatalog::shared())?;
+        Ok(candidate.bytes)
+    })
+    .await
+    .map_err(|_| PdfEditError::VerificationFailed)?
 }
 
 /// §10.1: composes `source_commands` against fresh source bytes, structurally rechecks the
@@ -87,7 +96,7 @@ pub async fn compose_pdf_preview(
 pub async fn prepare_pdf_save(
     request: PreparePdfSaveRequestMeta,
     broker: State<'_, PathBroker>,
-    tokens: State<'_, PdfSaveTokenStore>,
+    app: AppHandle,
 ) -> Result<PreparedPdfSaveMeta, PdfEditError> {
     let annotation_bytes = base64::engine::general_purpose::STANDARD
         .decode(&request.annotation_pdf_base64)
@@ -96,33 +105,42 @@ pub async fn prepare_pdf_save(
         return Err(PdfEditError::AnnotationSerializationFailed);
     }
 
+    // Authorization stays ahead of the heavy work; the disk read + SHA-256 + compose + structural
+    // recheck + token staging run on a blocking-pool thread so a large document can't starve the
+    // async runtime's core workers. `State<'_, T>` is a non-'static borrow, so the token store is
+    // re-resolved from the `AppHandle` inside the closure (same pattern as `read_clipboard_content`).
     let read_path = authorize_existing_for_read(&request.source_path, &broker)
         .map_err(|_| PdfEditError::MalformedContent)?;
-    let source_bytes = std::fs::read(&read_path).map_err(|_| PdfEditError::MalformedContent)?;
-    let actual_source_sha256 = document_sha256(&source_bytes);
+    tauri::async_runtime::spawn_blocking(move || {
+        let tokens = app.state::<PdfSaveTokenStore>();
+        let source_bytes = std::fs::read(&read_path).map_err(|_| PdfEditError::MalformedContent)?;
+        let actual_source_sha256 = document_sha256(&source_bytes);
 
-    if request.expected_source_sha256 != actual_source_sha256 {
-        return Err(PdfEditError::StaleSource);
-    }
+        if request.expected_source_sha256 != actual_source_sha256 {
+            return Err(PdfEditError::StaleSource);
+        }
 
-    let base = select_compose_base(&source_bytes, &annotation_bytes)?;
-    let composed = compose_candidate_on_base(
-        &actual_source_sha256,
-        base,
-        &request.source_commands,
-        FontCatalog::shared(),
-    )?;
-    let expected_text = expected_text_checks(&request.source_commands);
+        let base = select_compose_base(&source_bytes, &annotation_bytes)?;
+        let composed = compose_candidate_on_base(
+            &actual_source_sha256,
+            base,
+            &request.source_commands,
+            FontCatalog::shared(),
+        )?;
+        let expected_text = expected_text_checks(&request.source_commands);
 
-    stage_prepared_save(
-        &tokens,
-        &request.source_path,
-        &request.expected_source_sha256,
-        &actual_source_sha256,
-        composed.bytes,
-        composed.affected_pages,
-        expected_text,
-    )
+        stage_prepared_save(
+            &tokens,
+            &request.source_path,
+            &request.expected_source_sha256,
+            &actual_source_sha256,
+            composed.bytes,
+            composed.affected_pages,
+            expected_text,
+        )
+    })
+    .await
+    .map_err(|_| PdfEditError::VerificationFailed)?
 }
 
 /// Second half of the prepare split: hands back the raw candidate bytes for an outstanding,
@@ -138,30 +156,41 @@ pub fn fetch_prepared_pdf_save_candidate(
 
 /// §10.3: consumes `token` and atomically writes its staged candidate to `target_path` (or back to
 /// the original source path for a same-path Save), reusing this codebase's existing atomic
-/// temp-file/backup/rename writer (`documents::write_bytes`) rather than a bespoke writer.
+/// temp-file/backup/rename writer (`documents::write_raw_bytes`, which takes the candidate bytes
+/// directly rather than paying a base64 encode/decode round-trip).
+///
+/// The whole body — token consume, same-path source recheck (broker auth + `fs::read`), write-target
+/// authorization, and the atomic write — runs inside one `spawn_blocking` closure so none of it can
+/// stall the IPC thread or a core runtime worker. `State<'_, T>` is a non-'static borrow, so the
+/// broker and token store are re-resolved from the `AppHandle` inside the closure (same pattern as
+/// `read_clipboard_content`).
 #[tauri::command]
-pub fn commit_pdf_save(
+pub async fn commit_pdf_save(
     token: String,
     target_path: Option<String>,
-    broker: State<'_, PathBroker>,
-    tokens: State<'_, PdfSaveTokenStore>,
+    app: AppHandle,
 ) -> Result<PdfCommitResult, PdfEditError> {
-    let (source_path, candidate_bytes, result) =
-        resolve_commit(&tokens, &token, target_path, |source_path| {
-            let read_path = authorize_existing_for_read(source_path, &broker)
-                .map_err(|_| PdfEditError::MalformedContent)?;
-            std::fs::read(&read_path).map_err(|_| PdfEditError::MalformedContent)
-        })?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let tokens = app.state::<PdfSaveTokenStore>();
+        let broker = app.state::<PathBroker>();
+        let (source_path, candidate_bytes, result) =
+            resolve_commit(&tokens, &token, target_path, |source_path| {
+                let read_path = authorize_existing_for_read(source_path, &broker)
+                    .map_err(|_| PdfEditError::MalformedContent)?;
+                std::fs::read(&read_path).map_err(|_| PdfEditError::MalformedContent)
+            })?;
 
-    let write_path = broker
-        .require_write_target(&result.target_path)
-        .map_err(|_| PdfEditError::WriteConflict)?;
-    let encoded = base64::engine::general_purpose::STANDARD.encode(&candidate_bytes);
-    crate::documents::write_bytes(&write_path, &encoded)
-        .map_err(|_| PdfEditError::VerificationFailed)?;
-    let _ = broker.record_write_target(std::path::Path::new(&write_path));
+        let write_path = broker
+            .require_write_target(&result.target_path)
+            .map_err(|_| PdfEditError::WriteConflict)?;
+        crate::documents::write_raw_bytes(&write_path, &candidate_bytes)
+            .map_err(|_| PdfEditError::VerificationFailed)?;
+        let _ = broker.record_write_target(std::path::Path::new(&write_path));
 
-    tokens.invalidate_source(&source_path);
+        tokens.invalidate_source(&source_path);
 
-    Ok(result)
+        Ok(result)
+    })
+    .await
+    .map_err(|_| PdfEditError::VerificationFailed)?
 }

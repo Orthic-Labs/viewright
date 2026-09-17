@@ -1,8 +1,14 @@
 use crate::error::ViewRightError;
 
+/// The first call walks the OS font catalog (AppKit via osascript on macOS, a two-hive registry
+/// scan on Windows) — subprocess/registry work that must not run on the IPC/UI thread. Later calls
+/// hit the warm `OnceLock` cache and return quickly, but still run on the blocking pool for
+/// symmetry.
 #[tauri::command]
-pub fn list_system_fonts() -> Result<Vec<String>, ViewRightError> {
-    Ok(system_font_families())
+pub async fn list_system_fonts() -> Result<Vec<String>, ViewRightError> {
+    tauri::async_runtime::spawn_blocking(|| Ok(system_font_families()))
+        .await
+        .map_err(|e| ViewRightError::Other(e.to_string()))?
 }
 
 #[cfg(windows)]

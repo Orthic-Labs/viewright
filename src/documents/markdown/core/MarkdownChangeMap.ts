@@ -36,26 +36,6 @@ interface RangeChange {
  */
 export type MarkdownMapAssoc = -1 | 1;
 
-/**
- * Convenience constructor. Builds a {@link MarkdownChangeMap} from a
- * sorted, non-overlapping list of resolved edits and the old length.
- */
-export function markdownChangeMapFromEdits(
-  oldLength: number,
-  resolved: readonly {
-    from: number;
-    to: number;
-    insert: string;
-  }[],
-): MarkdownChangeMap {
-  const cmChanges = resolved.map((edit) => ({
-    from: edit.from,
-    to: edit.to,
-    insert: edit.insert,
-  }));
-  return new MarkdownChangeMap(ChangeSet.of(cmChanges, oldLength));
-}
-
 export class MarkdownChangeMap implements MarkdownChangeMapSummary {
   private readonly inner: ChangeSet;
   readonly oldLength: number;

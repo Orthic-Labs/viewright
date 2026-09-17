@@ -4,9 +4,17 @@
 //! cost. This layer owns the encoded-payload boundary; `viewright-ocr` owns image decoding and
 //! its pixel-count guard.
 
+use std::sync::OnceLock;
+
 /// Keep an encoded page bounded before it enters the decoder. This limits IPC memory pressure;
 /// the decoder separately enforces `viewright_ocr::MAX_PIXELS` after inspecting the image header.
 const MAX_OCR_PAGE_BYTES: usize = 32 * 1024 * 1024;
+
+/// Process-wide OCR availability result. A first-call Apple Vision probe can stall for tens of
+/// seconds on a cold ANE cache, so at most one probe ever runs per process: `get_or_init` makes
+/// concurrent callers wait on the single in-flight probe instead of queueing their own, and every
+/// later call returns the cached result.
+static OCR_AVAILABLE: OnceLock<bool> = OnceLock::new();
 
 fn copy_ocr_body(body: &tauri::ipc::InvokeBody) -> Result<Vec<u8>, String> {
     match body {
@@ -53,9 +61,20 @@ pub async fn ocr_page(
 }
 
 /// Report whether this machine has a usable native OCR backend before the frontend offers OCR.
+///
+/// `is_available()` performs a live backend probe (a real Vision `performRequests` call on macOS),
+/// which can block for tens of seconds on a cold ANE cache — so it must never run on the IPC/UI
+/// thread. The probe runs inside `spawn_blocking`, and `OCR_AVAILABLE` deduplicates it: only one
+/// probe ever runs per process; concurrent callers park on the `OnceLock` until it resolves, and
+/// repeat callers take the fast path above without touching the blocking pool.
 #[tauri::command]
-pub fn ocr_available() -> bool {
-    viewright_ocr::is_available()
+pub async fn ocr_available() -> bool {
+    if let Some(&available) = OCR_AVAILABLE.get() {
+        return available;
+    }
+    tauri::async_runtime::spawn_blocking(|| *OCR_AVAILABLE.get_or_init(viewright_ocr::is_available))
+        .await
+        .unwrap_or(false)
 }
 
 #[cfg(test)]

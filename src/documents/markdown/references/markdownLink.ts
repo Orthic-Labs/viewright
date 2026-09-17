@@ -344,15 +344,6 @@ export function headingFragment(headingId: string | undefined): string | null {
   return headingId ? `#${headingId}` : null;
 }
 
-/** Find the smallest source-map link range containing a caret or selection. */
-export function findLinkAtOffset(
-  logicalSource: string,
-  offset: number,
-  nodes: readonly { kind: string; range: { from: number; to: number }; parentId: string | null }[],
-): MarkdownLinkRange | null {
-  return findLinkRange(logicalSource, offset, offset, nodes);
-}
-
 function findLinkRange(
   source: string,
   from: number,

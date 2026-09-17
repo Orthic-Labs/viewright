@@ -3,13 +3,13 @@ import { describe, expect, it } from "vitest";
 import { render, fireEvent, cleanup, waitFor } from "@testing-library/react";
 import { afterEach } from "vitest";
 import { MarkdownDocumentCore } from "../../core/MarkdownDocumentCore";
-import { MarkdownCodeBlockEditor } from "./MarkdownCodeBlockEditor";
+import { MarkdownRawFenceEditor } from "./MarkdownRawFenceEditor";
 import { BlockDraftProvider } from "../../../../app/BlockDraftContext";
 import { createBlockDraftRegistry } from "../../../../app/blockDrafts";
 
 const editor = (core: MarkdownDocumentCore, source = SOURCE) => (
   <BlockDraftProvider registry={createBlockDraftRegistry()}>
-    <MarkdownCodeBlockEditor core={core} range={{ from: 0, to: source.length }} />
+    <MarkdownRawFenceEditor core={core} range={{ from: 0, to: source.length }} />
   </BlockDraftProvider>
 );
 
@@ -17,7 +17,7 @@ afterEach(() => cleanup());
 
 const SOURCE = "```ts\nconst x = 1;\n```\n";
 
-describe("MarkdownCodeBlockEditor", () => {
+describe("MarkdownRawFenceEditor", () => {
   it("renders language + content fields", () => {
     const core = MarkdownDocumentCore.create({
       documentId: "t",
@@ -80,11 +80,8 @@ describe("MarkdownCodeBlockEditor", () => {
     const registry = createBlockDraftRegistry();
     const { container } = render(
       <BlockDraftProvider registry={registry}>
-        <MarkdownCodeBlockEditor core={core} range={{ from: 0, to: first.length }} />
-        <MarkdownCodeBlockEditor
-          core={core}
-          range={{ from: first.length + 1, to: source.length }}
-        />
+        <MarkdownRawFenceEditor core={core} range={{ from: 0, to: first.length }} />
+        <MarkdownRawFenceEditor core={core} range={{ from: first.length + 1, to: source.length }} />
       </BlockDraftProvider>,
     );
 

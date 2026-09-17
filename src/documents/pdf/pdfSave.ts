@@ -42,6 +42,7 @@ import type {
   PreparedPdfSave,
 } from "./pdfEditModel";
 import { PDF_JS_WASM_URL } from "./pdfJsAssets";
+import { withTimeout } from "./pdfShared";
 import { logEvent } from "../../state/diagnostics";
 import { errorMessage } from "../../state/errors";
 
@@ -72,18 +73,6 @@ export async function recomposePdfPreview(
 // ---------------------------------------------------------------------------------------------
 // §10.2 isolated pdf.js render-verify
 // ---------------------------------------------------------------------------------------------
-
-async function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(message)), ms);
-  });
-  try {
-    return await Promise.race([promise, timeout]);
-  } finally {
-    if (timer !== undefined) clearTimeout(timer);
-  }
-}
 
 /** Thrown by `verifyPdfCandidate` on any renderability/content failure. Callers map this to
  *  `PdfEditError` code `"verification_failed"` (§11) rather than letting a raw pdf.js error surface,

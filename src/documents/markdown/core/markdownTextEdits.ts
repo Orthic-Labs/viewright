@@ -291,10 +291,3 @@ export function resolveInsertionEndings(
   }
   return out;
 }
-
-/**
- * Returns true if `text` begins with a UTF-8 BOM (U+FEFF).
- */
-export function hasUtf8Bom(text: string): boolean {
-  return text.startsWith("\uFEFF");
-}

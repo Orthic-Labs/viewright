@@ -35,9 +35,9 @@ qa-native = ["dep:tauri-plugin-wdio-webdriver", "tauri/custom-protocol"]
 # real CDP-backed inspect/live-edit on both the disk-HTML and localhost previews. Note: on macOS this
 # uses a private API, so a macOS App Store build must drop it (ViewRight ships direct-download, so OK).
 tauri = { version = "2.11.5", features = ["devtools"] }
-tauri-plugin-wdio-webdriver = { version = "1.3.0", optional = true }
-tauri-plugin-dialog = "2.7.2"
-tauri-plugin-single-instance = "2.4.3"
+tauri-plugin-wdio-webdriver = { version = "1.4.0", optional = true }
+tauri-plugin-dialog = "2.7.3"
+tauri-plugin-single-instance = "2.4.4"
 # Bundled SQLite (no SQLCipher → no Strawberry Perl needed). Synchronous, fits command handlers.
 rusqlite = { version = "0.40.2", features = ["bundled"] }
 notify = "8.2.0"
@@ -45,24 +45,24 @@ notify = "8.2.0"
 # Pure Rust, no system deps — keeps the Defender/SmartScreen posture clean. Used to decode
 # Windows-1252/Latin-1/etc. text correctly instead of lossy UTF-8 replacement, and to preserve the
 # original encoding on save.
-encoding_rs = "0.8.35"
+encoding_rs = "0.8.41"
 chardetng = "1.0.0"
 base64 = "0.23.1"
 sha2 = "0.11.0"
 walkdir = "2.5.0"
 getrandom = "0.4.3"
-dirs = "6.0.0"
+dirs = "7.0.0"
 opener = "0.8.5"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
-tauri-plugin-updater = "2.10.1"
+tauri-plugin-updater = "2.11.0"
 tauri-plugin-process = "2.3.1"
-tauri-plugin-http = "2.5.9"
+tauri-plugin-http = "2.6.1"
 keyring-core = "1.0.0"
 rightkit-logs = "=0.1.0"
 rightkit-license = "=0.1.3"
 rightkit-tauri = "=0.1.1"
-ureq = "3.4.0"
+ureq = "3.4.2"
 # OS-native OCR for scanned PDFs (Apple Vision / Windows.Media.Ocr). Local path crate: it wraps
 # platform frameworks, ships no models, and keeps the objc2-*/windows OCR deps out of this manifest.
 viewright-ocr = { path = "crates/ocr" }

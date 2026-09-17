@@ -426,7 +426,7 @@ export function MarkdownWorkspacePanel({
             ref={toolbarRef}
             className="vr-chrome vr-document-toolbar pointer-events-auto relative z-20 w-full max-w-full overflow-visible text-muted"
           >
-            {/* MarkdownCommandAdapter owns Markdown controls via shared DocumentToolbarShell —
+            {/* This panel acts as the Markdown command adapter via shared DocumentToolbarShell —
                 shell = row geometry/spacing/overflow/sticky/a11y/focus; adapter = commands.
                 Proves consistency without merging correctness models. */}
             <DocumentToolbarShell
@@ -875,10 +875,3 @@ function OutlineItem({
     </div>
   );
 }
-
-// MarkdownCommandAdapter — thin adapter that owns Markdown toolbar controls via the
-// shared DocumentToolbarShell (shell = geometry/a11y/overflow/sticky;
-// adapter = format-local commands). Proves consistency without merging
-// correctness models. The existing MarkdownWorkspacePanel composes controls
-// through the shell; this alias satisfies §7 adapter wiring.
-export const MarkdownCommandAdapter = MarkdownWorkspacePanel;

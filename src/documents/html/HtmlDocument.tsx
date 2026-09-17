@@ -10,11 +10,8 @@ import {
 } from "react";
 import type { EditorView } from "@codemirror/view";
 import type { SearchProvider, ViewMode } from "../types";
-import { buildInteractivePreviewHtml, extractInlineStyleCss } from "./htmlInteractive";
 import {
   postInteractivePrint,
-  postLiveCss,
-  postInteractiveThemeCss,
   postInteractiveScrollTop,
   postInteractiveSelectAll,
   postInteractiveZoomReset,
@@ -36,6 +33,13 @@ import { PreviewChrome } from "../PreviewChrome";
 import { type Viewport, viewportForPreviewWidth, viewportWidthPx } from "../previewViewport";
 import { useHtmlNavigation } from "./useHtmlNavigation";
 import { useHtmlPreviewFind } from "./useHtmlPreviewFind";
+import { useHtmlSubPages } from "./useHtmlSubPages";
+import { useHtmlPreviewLifecycle, type HtmlBlockHistoryEntry } from "./useHtmlPreviewLifecycle";
+import { useHtmlLiveCssBridge } from "./useHtmlLiveCssBridge";
+import { useHtmlColdState } from "./useHtmlColdState";
+import { useHtmlBlockUndoRedo } from "./useHtmlBlockUndoRedo";
+import { useHtmlReload } from "./useHtmlReload";
+import { useHtmlInframeTarget } from "./useHtmlInframeTarget";
 import {
   findSourceRange,
   parseAndMapSource,
@@ -44,7 +48,6 @@ import {
   type SourceRange,
 } from "./sourceMap";
 import { rightDrawerWidth } from "../splitResizeMath";
-import { htmlThemeStyleCss } from "./htmlTheme";
 import { useHtmlDocumentBridge } from "./HtmlDocumentBridge";
 import { HtmlDocumentView } from "./HtmlDocumentView";
 import { HtmlDocumentSource } from "./HtmlDocumentSource";
@@ -60,9 +63,6 @@ import { HtmlBlockEditToolbar } from "./HtmlBlockEditToolbar";
 import { HtmlRichEditToolbar } from "./HtmlRichEditToolbar";
 import { resolveSafeBlockTarget, sourceChecksum, type HtmlSafeBlockTarget } from "./sourceMap";
 import {
-  htmlColdStateCache,
-  htmlSrcDocCache,
-  trackCancelledHtmlBuild,
   trackHtmlDocumentMount,
   trackHtmlObserver,
   trackHtmlUnmount,
@@ -103,24 +103,6 @@ import {
   type StructuralAction,
   type StructuralSurface,
 } from "./htmlOperationPlanner";
-
-/** Page-scoped history entry: the exact committed plan plus its exact inverse. */
-interface HtmlBlockHistoryEntry {
-  pagePath: string;
-  /** Forward plan, valid at its committed revision (redo). */
-  plan: HtmlMutationPlan;
-  /** Exact inverse plan, valid at the committed revision (undo). */
-  inversePlan: HtmlMutationPlan;
-}
-
-function planTextStillAtRange(source: string, plan: HtmlMutationPlan): boolean {
-  // Live-typing heuristic: a committed plan's replacement text is still present at its
-  // recorded ranges, so the buffer change is a continuation, not an external replacement.
-  return plan.patches.every((patch) => {
-    const start = patch.range.start;
-    return source.slice(start, start + patch.text.length) === patch.text;
-  });
-}
 
 // Compare two HTML strings ignoring inline <style> contents: a CSS-only edit yields equal results,
 // so the live preview can hot-apply that CSS instead of doing a (script-restarting) full rebuild.
@@ -265,9 +247,6 @@ export function HtmlDocument({
   // The element under the last right-click in the interactive iframe (recorded by the bridge without
   // suppressing the native menu). Used when the user picks the grafted native "View source" item.
   const lastContextTargetRef = useRef<HtmlInspectTarget | null>(null);
-  // True briefly after a Reload so that when the disk re-read lands (changing the buffer), we snapshot
-  // the fresh content into `applied`. Bounded by a timeout so a later keystroke isn't mistaken for it.
-  const reloadPendingRef = useRef(false);
   const [srcDoc, setSrcDoc] = useState(() => previewBootHtml());
   // One site-root grant per tab, inferred in Rust from `entryPath` (nearest enclosing project
   // directory). It is what lets the preview load assets that live above the document's own folder —
@@ -618,32 +597,16 @@ export function HtmlDocument({
     },
     [onEntry, revisionForSource],
   );
-  // Cold tabs destroy their iframe/editor work. Preserve only coherent rendered bytes + revision so
-  // remount can avoid a boot blank; source/page/scroll/drafts remain owned by existing app stores.
-  const coldRestoredRef = useRef(false);
-  const coldStateRef = useRef({ activePath, applied });
-  coldStateRef.current = { activePath, applied };
-  useEffect(() => {
-    if (coldRestoredRef.current) return;
-    coldRestoredRef.current = true;
-    const cached = htmlColdStateCache.get(`${entryPath}\u0000${activePath}`);
-    if (!cached || cached.renderedRevision !== sourceChecksum(activeBuffer)) return;
-    renderedRevisionRef.current = cached.renderedRevision;
-    setApplied(cached.applied);
-    setInitialAppliedReady(true);
-  }, [activeBuffer, activePath, entryPath]);
-  useEffect(
-    () => () => {
-      const { activePath: currentPath, applied: currentApplied } = coldStateRef.current;
-      const revision = renderedRevisionRef.current;
-      if (revision && currentApplied)
-        htmlColdStateCache.set(`${entryPath}\u0000${currentPath}`, {
-          applied: currentApplied,
-          renderedRevision: revision,
-        });
-    },
-    [entryPath],
-  );
+  // Cold-tab handoff: restore/park coherent rendered bytes + revision on remount/unmount.
+  useHtmlColdState({
+    entryPath,
+    activePath,
+    activeBuffer,
+    applied,
+    renderedRevisionRef,
+    setApplied,
+    setInitialAppliedReady,
+  });
   const openSafeBlockTarget = useCallback(
     (target: HtmlSafeBlockTarget) => {
       if (drawerOpen) {
@@ -1104,148 +1067,22 @@ export function HtmlDocument({
     safeTarget,
   ]);
 
-  // History/undo handler for block Done — applies the exact inverse plan through the transaction
-  // engine (same revision/exact-slice/containment machinery as forward edits). A stale inverse
-  // fails closed and drops the entry instead of guessing.
-  const undoLastBlock = useCallback((): boolean => {
-    const history = blockHistoryRef.current;
-    let idx = -1;
-    for (let i = history.length - 1; i >= 0; i--)
-      if (history[i].pagePath === activePath) {
-        idx = i;
-        break;
-      }
-    if (idx === -1) return false;
-    const entry = history[idx];
-    const current = activeBufferRef.current;
-    let undone: { source: string; inversePlan: HtmlMutationPlan };
-    try {
-      undone = commitPageMutation(current, entry.inversePlan);
-    } catch {
-      // Stale — the inverse no longer applies to current source.
-      blockHistoryRef.current = history.filter((_, i) => i !== idx);
-      return false;
-    }
-    const nextHistory = [...history];
-    nextHistory.splice(idx, 1);
-    blockHistoryRef.current = nextHistory;
-    redoHistoryRef.current.push({
-      pagePath: activePath,
-      plan: undone.inversePlan, // inverse-of-inverse = the forward plan
-      inversePlan: entry.inversePlan,
-    });
-    if (redoHistoryRef.current.length > 50) redoHistoryRef.current.shift();
-    commitSource(undone.source);
-    renderedRevisionRef.current = sourceChecksum(undone.source);
-    setApplied(undone.source);
-    incSourceWrites(1);
-    incPreviewGenerations(1);
-    incIframeLoads(1);
-    setSafeTarget(null);
-    return true;
-  }, [activePath, commitPageMutation, commitSource]);
+  // Page-scoped block undo/redo + its global event/shortcut wiring.
+  useHtmlBlockUndoRedo({
+    active,
+    blockDrafts,
+    entryPath,
+    activePath,
+    blockHistoryRef,
+    redoHistoryRef,
+    activeBufferRef,
+    commitSource,
+    commitPageMutation,
+    renderedRevisionRef,
+    setApplied,
+    setSafeTarget,
+  });
 
-  const redoLastBlock = useCallback((): boolean => {
-    const history = redoHistoryRef.current;
-    let idx = -1;
-    for (let i = history.length - 1; i >= 0; i--)
-      if (history[i].pagePath === activePath) {
-        idx = i;
-        break;
-      }
-    if (idx === -1) return false;
-    const entry = history[idx];
-    const current = activeBufferRef.current;
-    let redone: { source: string; inversePlan: HtmlMutationPlan };
-    try {
-      redone = commitPageMutation(current, entry.plan);
-    } catch {
-      redoHistoryRef.current = history.filter((_, i) => i !== idx);
-      return false;
-    }
-    const nextRedo = [...history];
-    nextRedo.splice(idx, 1);
-    redoHistoryRef.current = nextRedo;
-    blockHistoryRef.current.push({
-      pagePath: activePath,
-      plan: entry.plan,
-      inversePlan: redone.inversePlan,
-    });
-    if (blockHistoryRef.current.length > 50) blockHistoryRef.current.shift();
-    commitSource(redone.source);
-    renderedRevisionRef.current = sourceChecksum(redone.source);
-    setApplied(redone.source);
-    incSourceWrites(1);
-    incPreviewGenerations(1);
-    incIframeLoads(1);
-    // Mirror undo: a redo must not leave a stale block target selected either.
-    setSafeTarget(null);
-    return true;
-  }, [activePath, commitPageMutation, commitSource]);
-
-  // Wire undo/redo to global viewright:undo/redo events and Ctrl/Cmd+Z/Y when this doc is active
-  useEffect(() => {
-    if (!active) return;
-    const onUndoEvent = (e: Event) => {
-      // If a block draft is open, let its local ProseMirror history handle Mod+z
-      if (blockDrafts.get({ documentPath: entryPath, pagePath: activePath })) return;
-      if (undoLastBlock()) {
-        // Mark as handled so other listeners don't double-handle
-        (e as Event & { defaultPrevented?: boolean }).preventDefault?.();
-      }
-    };
-    const onRedoEvent = (e: Event) => {
-      if (blockDrafts.get({ documentPath: entryPath, pagePath: activePath })) return;
-      if (redoLastBlock()) {
-        (e as Event & { defaultPrevented?: boolean }).preventDefault?.();
-      }
-    };
-    window.addEventListener("viewright:undo", onUndoEvent);
-    window.addEventListener("viewright:redo", onRedoEvent);
-    return () => {
-      window.removeEventListener("viewright:undo", onUndoEvent);
-      window.removeEventListener("viewright:redo", onRedoEvent);
-    };
-  }, [active, blockDrafts, entryPath, activePath, undoLastBlock, redoLastBlock]);
-
-  useEffect(() => {
-    if (!active) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.altKey) return;
-      const isMod = event.ctrlKey || event.metaKey;
-      if (!isMod) return;
-      const key = event.key.toLowerCase();
-      // Ctrl/Cmd+Z — undo, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y — redo
-      if (key === "z" && !event.shiftKey) {
-        // If a block draft is open, its ProseMirror history owns undo
-        if (blockDrafts.get({ documentPath: entryPath, pagePath: activePath })) return;
-        // Don't hijack when focus is inside an input/textarea/contenteditable that's not our preview
-        const target = event.target as HTMLElement | null;
-        if (target?.closest?.("input, textarea, [contenteditable='true']")) {
-          // Still allow undo when target is inside our Safe block editor? That's handled above (draft exists)
-          // For other editors (source drawer), let CodeMirror handle
-          return;
-        }
-        if (undoLastBlock()) {
-          event.preventDefault();
-          event.stopPropagation();
-        }
-      } else if ((key === "z" && event.shiftKey) || key === "y") {
-        if (blockDrafts.get({ documentPath: entryPath, pagePath: activePath })) return;
-        const target = event.target as HTMLElement | null;
-        if (target?.closest?.("input, textarea, [contenteditable='true']")) return;
-        if (redoLastBlock()) {
-          event.preventDefault();
-          event.stopPropagation();
-        }
-      }
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [active, blockDrafts, entryPath, activePath, undoLastBlock, redoLastBlock]);
-
-  const pageBuffersRef = useRef(pageBuffers);
-  pageBuffersRef.current = pageBuffers;
   const activeDirty = dirtyPagePaths.includes(activePath);
   const subLoaded = onEntry || !!pageBuffers[activePath];
   // Key that flips when the preview SHOULD reload: navigation, a sub-page finishing its disk load,
@@ -1315,170 +1152,46 @@ export function HtmlDocument({
   }, []);
 
   // Seed the sub-page buffer on navigation, and report the active page up to App.
-  useEffect(() => {
-    if (!onEntry) onEnsurePage(entryPath, activePath);
-    onSetActivePage(entryPath, activePath);
-  }, [activePath, onEntry, entryPath, onEnsurePage, onSetActivePage]);
+  useHtmlSubPages({ entryPath, activePath, onEntry, onEnsurePage, onSetActivePage });
 
-  // Snapshot the active page's current buffer into `applied` when (and only when) the preview should
-  // reload. Ownership is renderedRevision (sourceChecksum): preview reloads only when checksum
-  // differs from renderedRevisionRef. applyNonce is deprecated and ignored. Navigation, sub-page
-  // load, external replacement, and explicit full-source changes are detected via activePath/
-  // subLoaded/activeBuffer changes. Live typing while drawerOpen is handled by the debounced
-  // live-preview effect; this effect is gated to avoid double counting.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: applyNonce deprecated, intentionally not depended on
-  useEffect(() => {
-    const next = activeBufferRef.current;
-    const checksum = sourceChecksum(next);
-    // External full-source replacement invalidates prior inverse patches — clear even while
-    // drawer is open (stale draft handling also clears, but this covers the no-draft case).
-    // Do not clear on every live keystroke: only when the new checksum diverges from the
-    // last rendered revision AND the buffer change is not just debounced live typing.
-    // Live typing while drawerOpen is handled by the debounced effect; we gate preview
-    // update below but still clear history if this is a genuine external replacement.
-    // Heuristic: if drawerOpen and checksum differs, treat as external only if history exists
-    // and the new source does not contain the last committed text at its recorded range.
-    if (checksum !== renderedRevisionRef.current) {
-      const hasHistory = blockHistoryRef.current.some((e) => e.pagePath === activePath);
-      const hasRedo = redoHistoryRef.current.some((e) => e.pagePath === activePath);
-      if (hasHistory || hasRedo) {
-        // If drawer is open, only clear if the change looks external (not live typing that
-        // still contains the last edits). Check if last history entry's text is still present.
-        let shouldClear = true;
-        if (drawerOpen && hasHistory) {
-          const last = [...blockHistoryRef.current]
-            .reverse()
-            .find((e) => e.pagePath === activePath);
-          if (last && planTextStillAtRange(next, last.plan)) {
-            // If current buffer still contains the last committed replacement text at its recorded
-            // ranges, this is likely just live typing after a Done, not an external replacement.
-            shouldClear = false;
-          }
-        }
-        if (shouldClear) {
-          if (hasHistory) {
-            blockHistoryRef.current = blockHistoryRef.current.filter(
-              (e) => e.pagePath !== activePath,
-            );
-          }
-          if (hasRedo) {
-            redoHistoryRef.current = redoHistoryRef.current.filter(
-              (e) => e.pagePath !== activePath,
-            );
-          }
-        }
-      }
-    }
-    // Live editing while drawer is open is handled by the debounced live-preview effect;
-    // do not snapshot here while drawer is open.
-    if (drawerOpen) return;
-    if (checksum === renderedRevisionRef.current) return;
-    renderedRevisionRef.current = checksum;
-    setApplied(next);
-    // Only count a preview generation when the applied snapshot actually
-    // advances to a new rendered revision (not on initial mount where
-    // the boot html is still empty). The block-commit path already
-    // counted its generation explicitly via incPreviewGenerations above,
-    // so skip double-counting when that path just set the same checksum.
-    if (next !== "") {
-      // This path is for navigation / external / discard. Block commit already bumped for its
-      // revision and set renderedRevisionRef synchronously, so this effect's early-return above
-      // prevents double counting. Any checksum advance reaching here is a legitimate generation.
-      incPreviewGenerations(1);
-      incIframeLoads(1);
-    }
-    setInitialAppliedReady(true);
-    // Keep applyNonce referenced to avoid unused-variable lint while deprecated
-    void applyNonce;
-  }, [activePath, onEntry, subLoaded, activeBuffer, drawerOpen]);
-
-  // Build the sandboxed interactive srcDoc from the APPLIED snapshot (not the live buffer).
-  const prevActivePathRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!active || mode !== "interactive" || !initialAppliedReady || siteRoot === undefined) return;
-    const prevActivePath = prevActivePathRef.current;
-    prevActivePathRef.current = activePath;
-    // Tab switches change activePath without changing what the iframe should display. Skip those
-    // so the iframe's keep-alive visibility:hidden actually keeps the iframe alive. Without this
-    // guard, every click on a different tab fires buildInteractivePreviewHtml (DOMParser, script
-    // inlining with per-script Rust IPC, DOM construction) and then setSrcDoc — reloading scripts
-    // and resetting scroll on every switch. Within-doc navigation (prev and new both in this
-    // entry or its sub-pages) is a real rebuild and still fires.
-    // "In this doc" = activePath is the entry, OR a known sub-page (in pageBuffers).
-    const inThisDoc = (p: string | null) =>
-      p !== null && (p === entryPath || p in pageBuffersRef.current);
-    const wasInThisDoc = inThisDoc(prevActivePath);
-    const isNowInThisDoc = inThisDoc(activePath);
-    if (prevActivePath !== null && wasInThisDoc !== isNowInThisDoc) return;
-    let cancelled = false;
-    const appliedAtBuild = applied;
-    // Interactive srcDoc embeds this instance's session id, so never reuse its bytes across mounts.
-    const cacheKey = `${entryPath}\u0000${activePath}\u0000${sessionId}\u0000${nonce}\u0000${siteRoot?.token ?? ""}\u0000${sourceChecksum(applied)}`;
-    const cached = htmlSrcDocCache.get(cacheKey);
-    if (cached) {
-      setSrcDoc(cached);
-      return;
-    }
-    // Diagnostic: an iframe (re)build = scripts re-run + scroll reset (the "reload"). Logged so a tab
-    // switch that triggers one is visible in Settings → Diagnostics (it should NOT fire on switch).
-    logEvent("html:build", `${activePath} nonce=${nonce}`);
-    setError(null);
-    void buildInteractivePreviewHtml(
-      applied,
-      activePath,
-      sessionId,
-      entryPath,
-      pendingFragment ?? undefined,
-      scrollYRef.current,
-      siteRoot,
-    )
-      .then((built) => {
-        if (cancelled || !mountedRef.current) {
-          trackCancelledHtmlBuild();
-          return;
-        }
-        // Stale async renders cannot replace newer revision: if applied changed while this
-        // async build was in flight, discard the result.
-        if (appliedAtBuild !== applied) return;
-        htmlSrcDocCache.set(cacheKey, built);
-        setSrcDoc(built);
-      })
-      .catch((e) => {
-        if (!cancelled && mountedRef.current && appliedAtBuild === applied)
-          setError(errorMessage(e));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    mode,
+  // Preview lifecycle: applied-snapshot gating + interactive srcDoc rebuild.
+  useHtmlPreviewLifecycle({
     active,
-    initialAppliedReady,
-    applied,
-    activePath,
-    sessionId,
+    mode,
     entryPath,
-    siteRoot,
+    activePath,
+    onEntry,
+    subLoaded,
+    drawerOpen,
+    applied,
+    activeBuffer,
+    applyNonce,
     nonce,
+    sessionId,
+    siteRoot,
+    initialAppliedReady,
     pendingFragment,
-  ]);
+    pageBuffers,
+    activeBufferRef,
+    blockHistoryRef,
+    redoHistoryRef,
+    renderedRevisionRef,
+    scrollYRef,
+    mountedRef,
+    setApplied,
+    setSrcDoc,
+    setError,
+    setInitialAppliedReady,
+  });
 
-  useEffect(() => {
-    if (mode !== "interactive") return;
-    postInteractiveThemeCss(iframeRef.current, sessionId, htmlThemeStyleCss());
-  }, [mode, sessionId]);
-
-  // Live CSS hot-apply (Interactive only): debounce the live buffer, extract its inline <style> CSS,
-  // and push it into the running iframe via postMessage — no reload, so scripts/state survive. HTML
-  // structure and JS changes still wait for Save (the rebuild above). Mirrors DevTools' live CSS.
-  useEffect(() => {
-    if (mode !== "interactive" || !drawerOpen) return;
-    const id = window.setTimeout(() => {
-      const css = extractInlineStyleCss(activeBuffer);
-      postLiveCss(iframeRef.current, sessionId, css);
-    }, 200);
-    return () => window.clearTimeout(id);
-  }, [activeBuffer, drawerOpen, mode, sessionId]);
+  // Live CSS/theme hot-apply bridge while the drawer is open.
+  useHtmlLiveCssBridge({
+    mode,
+    sessionId,
+    drawerOpen,
+    activeBuffer,
+    iframeRef,
+  });
 
   // Live preview: rebuild from the live buffer shortly after typing stops, so HTML/structure edits
   // appear WITHOUT pressing Save (Save still persists to disk). In Interactive a CSS-only edit is
@@ -1569,43 +1282,17 @@ export function HtmlDocument({
     return () => window.removeEventListener("viewright:html-toggle-source", onToggleSource);
   }, [active, toggleSourceDrawer]);
 
-  // Browser-style refresh: re-read the CURRENT page from disk (prompts if it has unsaved edits) AND
-  // force a preview rebuild so scripts re-run even when the bytes are unchanged. Used by the Reload
-  // button and by Ctrl+R / F5 (dispatched from the global shortcut handler as "viewright:html-reload").
-  const doReload = useCallback(() => {
-    reloadPendingRef.current = true;
-    // The watcher may already have loaded newer disk bytes into the active buffer without rebuilding
-    // this long-lived preview. Snapshot those bytes now, then force a fresh disk read as the authority.
-    renderedRevisionRef.current = sourceChecksum(activeBufferRef.current);
-    setApplied(activeBufferRef.current);
-    incPreviewGenerations(1);
-    incIframeLoads(1);
-    onReloadFromDisk(activePath, { force: true }); // re-read disk (async; prompts if the page has unsaved edits)
-    setNonce((n) => n + 1); // immediate re-run of the CURRENT content (covers the unchanged-bytes case)
-    // Clear the flag if the disk read didn't change anything, so a later edit isn't treated as a reload.
-    window.setTimeout(() => {
-      reloadPendingRef.current = false;
-    }, 1500);
-  }, [onReloadFromDisk, activePath]);
-
-  useEffect(() => {
-    if (!active) return;
-    window.addEventListener("viewright:html-reload", doReload);
-    return () => window.removeEventListener("viewright:html-reload", doReload);
-  }, [active, doReload]);
-
-  // When a reload's disk re-read lands (the active buffer changes to the new on-disk content), snapshot
-  // it into `applied` and bump `nonce` so the keyed iframe remounts with the fresh data. Guarded by
-  // reloadPendingRef so ordinary keystrokes (which also change the buffer) never rebuild the preview.
-  useEffect(() => {
-    if (!reloadPendingRef.current) return;
-    reloadPendingRef.current = false;
-    renderedRevisionRef.current = sourceChecksum(activeBuffer);
-    setApplied(activeBuffer);
-    incPreviewGenerations(1);
-    incIframeLoads(1);
-    setNonce((n) => n + 1);
-  }, [activeBuffer]);
+  // Browser-style reload (viewright:html-reload) + the reload-pending buffer snapshot.
+  const { doReload } = useHtmlReload({
+    active,
+    activePath,
+    activeBuffer,
+    activeBufferRef,
+    renderedRevisionRef,
+    setApplied,
+    setNonce,
+    onReloadFromDisk,
+  });
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -1669,91 +1356,15 @@ export function HtmlDocument({
     setSafeTarget(null);
     restoreInteractiveAfterTransientEdit();
   }, [blockSnapshot, restoreInteractiveAfterTransientEdit, safeTarget]);
-  // Resolve the live iframeTarget element for in-frame mounting (safe mode). The element is
-  // looked up from safeTarget.childPath inside safeIframeRef's contentDocument. Growth pushes
-  // following sibling in normal flow — no geometry translation.
-  const [inframeTarget, setInframeTarget] = useState<HTMLElement | null>(null);
-  const safeDocumentRef = useRef<Document | null>(null);
-  const [safeDocumentGeneration, setSafeDocumentGeneration] = useState(0);
-  const iframeGeneration = useMemo(
-    () => `${activePath}:${sourceChecksum(applied)}:${safeDocumentGeneration}`,
-    [activePath, applied, safeDocumentGeneration],
-  );
-  // iframeGeneration/applied intentionally re-resolve target after Safe iframe DOM replacement.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: iframe lifecycle keys trigger DOM re-resolution
-  useEffect(() => {
-    if (!safeTarget || mode !== "preview" || !blockSnapshot) {
-      setInframeTarget(null);
-      return;
-    }
-    const resolve = () => {
-      const doc = safeIframeRef.current?.contentDocument;
-      if (!doc) return null;
-      if (safeDocumentRef.current !== doc) {
-        safeDocumentRef.current = doc;
-        setSafeDocumentGeneration((generation) => generation + 1);
-      }
-      let cur: Element | null = doc.body;
-      const path = safeTarget.childPath;
-      for (let i = 0; i < path.length; i++) {
-        if (!cur) return null;
-        const els: Element[] = Array.from(cur.children).filter((el: Element) => !!el.tagName);
-        cur = els[path[i]] ?? null;
-      }
-      if (cur) return cur as HTMLElement;
-      // Sanitization can remove nodes that existed in Interactive (scripts/comments are common),
-      // shifting child paths. Re-identify by stable authored tag/id/classes before giving up.
-      const tag = safeTarget.tagName?.toLowerCase();
-      const candidates = Array.from(doc.body.querySelectorAll<HTMLElement>(tag ? tag : "*"));
-      return (
-        candidates.find((candidate) => {
-          if (safeTarget.id && candidate.id !== safeTarget.id) return false;
-          if (
-            safeTarget.classNames?.length &&
-            !safeTarget.classNames.every((name) => candidate.classList.contains(name))
-          )
-            return false;
-          const text = (candidate.textContent ?? "").replace(/\s+/g, " ").trim();
-          return !safeTarget.text || text.includes(safeTarget.text.slice(0, 80));
-        }) ?? null
-      );
-    };
-    // Initial attempt (doc may already be loaded). The ref is populated by HtmlViewer after this
-    // effect's first render, so poll briefly across the srcdoc commit/load race.
-    let attempts = 0;
-    let resolveRaf = 0;
-    const resolveWhenReady = () => {
-      const next = resolve();
-      setInframeTarget(next);
-      if (!next && attempts++ < 120) resolveRaf = window.requestAnimationFrame(resolveWhenReady);
-    };
-    resolveWhenReady();
-    const iframe = safeIframeRef.current;
-    const onLoad = () => setInframeTarget(resolve());
-    // Re-resolve when iframe reloads (generation change) or after next paint.
-    iframe?.addEventListener("load", onLoad);
-    return () => {
-      iframe?.removeEventListener("load", onLoad);
-      if (resolveRaf) window.cancelAnimationFrame(resolveRaf);
-    };
-  }, [safeTarget, mode, blockSnapshot, iframeGeneration, applied]);
-  // When generation changes, stale EditorView is destroyed via iframeGeneration prop; clear target
-  // if the document no longer contains it.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: iframe generation invalidates target DOM
-  useEffect(() => {
-    if (!inframeTarget) return;
-    const currentDocument = safeIframeRef.current?.contentDocument;
-    const isInCurrentDocument = currentDocument
-      ? Boolean(currentDocument.documentElement?.contains(inframeTarget))
-      : true;
-    if (
-      !isInCurrentDocument ||
-      (currentDocument && inframeTarget.ownerDocument !== currentDocument)
-    ) {
-      // Clear stale detached targets immediately; EditorView must never dispatch into old iframe.
-      setInframeTarget(null);
-    }
-  }, [iframeGeneration, inframeTarget]);
+  // In-frame ProseMirror mount target: resolve safeTarget.childPath inside the Safe iframe's DOM.
+  const { inframeTarget, setInframeTarget, iframeGeneration } = useHtmlInframeTarget({
+    safeIframeRef,
+    safeTarget,
+    mode,
+    blockSnapshot,
+    activePath,
+    applied,
+  });
   const editRichSource = useCallback(async () => {
     const current = activeBufferRef.current;
     const exactRange = safeTarget

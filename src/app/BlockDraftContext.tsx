@@ -22,5 +22,3 @@ export function useBlockDrafts(): BlockDraftRegistry {
 export function useOptionalBlockDrafts(): BlockDraftRegistry | null {
   return useContext(BlockDraftContext);
 }
-
-export const useBlockDraftRegistry = useBlockDrafts;

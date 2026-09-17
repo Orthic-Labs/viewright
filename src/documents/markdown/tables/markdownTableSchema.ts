@@ -1,5 +1,4 @@
 import { tableNodes, type TableNodes } from "prosemirror-tables";
-import type { NodeSpec } from "prosemirror-model";
 
 export const MARKDOWN_TABLE_MAX_ROWS = 200;
 export const MARKDOWN_TABLE_MAX_COLUMNS = 50;
@@ -88,11 +87,6 @@ function tableCellDom(tag: "td" | "th", node: TableCellDomNode) {
   if (node.attrs.rowspan && node.attrs.rowspan > 1) attrs.rowspan = node.attrs.rowspan;
   if (node.attrs.colwidth?.length) attrs["data-colwidth"] = node.attrs.colwidth.join(",");
   return [tag, attrs, 0] as const;
-}
-
-/** Narrow type guard used by adapters before invoking table commands. */
-export function isMarkdownTableNodeSpec(spec: NodeSpec | undefined): boolean {
-  return spec?.tableRole === "table";
 }
 
 export function normalizeTableAlignment(

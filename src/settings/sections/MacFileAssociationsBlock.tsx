@@ -309,6 +309,3 @@ export function FileAssociationsBlock() {
     </section>
   );
 }
-
-/** Compatibility export for downstream imports while the cross-platform name becomes canonical. */
-export const MacFileAssociationsBlock = FileAssociationsBlock;

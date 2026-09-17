@@ -46,19 +46,6 @@ export interface MarkdownBlockV2Attrs {
 }
 
 /**
- * Default attributes applied when no source-map node is available.
- * The default blockId is `""` to match the v1 schema default.
- */
-export const EMPTY_BLOCK_V2_ATTRS: MarkdownBlockV2Attrs = {
-  blockId: "",
-  sourceFrom: -1,
-  sourceTo: -1,
-  prefixFrom: -1,
-  prefixTo: -1,
-  rawSignature: "",
-};
-
-/**
  * Build the v2 attribute set for a top-level block at `range` with
  * `prefixRange` and `rawSource`. The `blockId` is taken from the
  * source-map node that matches the block; when no node matches, the

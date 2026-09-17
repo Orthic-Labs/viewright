@@ -86,14 +86,3 @@ export function nearestNodeAt(
   }
   return best;
 }
-
-/**
- * Returns every node whose ID is in the supplied set. Convenience
- * for diagnostics and tests.
- */
-export function nodesById(
-  map: MarkdownSourceMap,
-  ids: ReadonlySet<MarkdownNodeId>,
-): readonly MarkdownSourceNode[] {
-  return map.nodes.filter((n) => ids.has(n.id));
-}

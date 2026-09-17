@@ -362,12 +362,6 @@ export function completionExtension(language: SourceLanguage): Extension {
   });
 }
 
-/** Core-backed Markdown completion. Folder traversal is deliberately absent: only current-document
- * headings are offered until a visible picker obtains explicit folder-index consent. */
-export function markdownCoreCompletionExtension(_core: MarkdownDocumentCore | null): Extension[] {
-  return [];
-}
-
 export async function loadMarkdownCoreCompletionExtension(
   core: MarkdownDocumentCore | null,
 ): Promise<Extension[]> {

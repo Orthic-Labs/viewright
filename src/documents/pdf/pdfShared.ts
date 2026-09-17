@@ -35,6 +35,20 @@ export function viewportRotation(pageRotation: number | undefined, userRotation:
   return (((page + user) % 360) + 360) % 360;
 }
 
+/** Race `promise` against a hard timeout so a silently-stuck pdf.js call surfaces as a rejected
+ *  promise with `message` instead of hanging forever. */
+export async function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms);
+  });
+  try {
+    return await Promise.race([promise, timeout]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 export interface Match {
   page: number;
   occ: number; // 0-based occurrence index within that page (text order)

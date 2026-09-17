@@ -1,6 +1,6 @@
 import { Schema, type Node as PmNode } from "prosemirror-model";
 import { projectHtmlForVisual, sanitizeHtmlForVisual } from "./htmlVisualSanitize";
-import { buildHtmlShellInfo } from "./sourceMap";
+
 import { hasHtmlTextStyle, htmlTextStyleCss, parseHtmlTextStyle } from "./htmlTextStyle";
 
 /**
@@ -939,9 +939,4 @@ function domInlineChildrenToPm(node: ChildNode): PmNode | PmNode[] | null {
     default:
       return inner;
   }
-}
-
-export function bodyHtmlFromSource(source: string): string {
-  const info = buildHtmlShellInfo(source);
-  return source.slice(info.bodyInner.start, info.bodyInner.end);
 }

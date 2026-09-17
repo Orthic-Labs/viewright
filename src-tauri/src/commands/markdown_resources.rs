@@ -8,7 +8,7 @@ use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
-use tauri::State;
+use tauri::{AppHandle, Manager};
 
 const MAX_ASSET_BYTES: usize = 20 * 1024 * 1024;
 const MAX_MARKDOWN_TARGET_BYTES: u64 = 2 * 1024 * 1024;
@@ -70,27 +70,36 @@ pub struct MarkdownResourceResult {
 
 /// Inspect explicitly referenced local resources only. This never enumerates a
 /// directory; each target remains contained within the opened document folder.
+///
+/// The canonicalize + per-resource stat/read work runs on a blocking-pool thread.
+/// `State<'_, PathBroker>` is a non-'static borrow, so the closure re-resolves the broker from the
+/// `AppHandle` (same pattern as `read_clipboard_content`).
 #[tauri::command]
-pub fn inspect_markdown_resources(
+pub async fn inspect_markdown_resources(
     document_path: String,
     requests: Vec<MarkdownResourceRequest>,
-    broker: State<'_, PathBroker>,
+    app: AppHandle,
 ) -> Result<Vec<MarkdownResourceResult>, ViewRightError> {
     check_inspection_request_count(requests.len())?;
-    let authorized = broker
-        .require_existing_file(&document_path)
-        .map_err(broker_error)?;
-    let document = PathBuf::from(authorized);
-    let root = std::fs::canonicalize(
-        document
-            .parent()
-            .ok_or_else(|| ViewRightError::Other("no-document-parent".to_string()))?,
-    )
-    .map_err(|e| ViewRightError::Io(format!("canonicalize markdown root: {e}")))?;
-    Ok(requests
-        .into_iter()
-        .map(|request| inspect_resource(&root, request, &broker))
-        .collect())
+    tauri::async_runtime::spawn_blocking(move || {
+        let broker = app.state::<PathBroker>();
+        let authorized = broker
+            .require_existing_file(&document_path)
+            .map_err(broker_error)?;
+        let document = PathBuf::from(authorized);
+        let root = std::fs::canonicalize(
+            document
+                .parent()
+                .ok_or_else(|| ViewRightError::Other("no-document-parent".to_string()))?,
+        )
+        .map_err(|e| ViewRightError::Io(format!("canonicalize markdown root: {e}")))?;
+        Ok(requests
+            .into_iter()
+            .map(|request| inspect_resource(&root, request, &broker))
+            .collect())
+    })
+    .await
+    .map_err(|e| ViewRightError::Other(e.to_string()))?
 }
 
 fn check_inspection_request_count(count: usize) -> Result<(), ViewRightError> {
@@ -259,13 +268,21 @@ pub struct MarkdownAssetTransactions {
     pending: Mutex<HashMap<String, PendingAsset>>,
 }
 
+/// Runs on a blocking-pool thread: the body canonicalizes directories, reads candidate assets for
+/// dedupe, and writes the file. `State<'_, T>` is a non-'static borrow, so broker + transactions are
+/// re-resolved from the `AppHandle` inside the closure (same pattern as `read_clipboard_content`).
 #[tauri::command]
-pub fn save_markdown_asset(
+pub async fn save_markdown_asset(
     req: SaveMarkdownAssetRequest,
-    broker: State<'_, PathBroker>,
-    transactions: State<'_, MarkdownAssetTransactions>,
+    app: AppHandle,
 ) -> Result<SavedMarkdownAsset, ViewRightError> {
-    save_markdown_asset_impl(req, &broker, &transactions)
+    tauri::async_runtime::spawn_blocking(move || {
+        let broker = app.state::<PathBroker>();
+        let transactions = app.state::<MarkdownAssetTransactions>();
+        save_markdown_asset_impl(req, &broker, &transactions)
+    })
+    .await
+    .map_err(|e| ViewRightError::Other(e.to_string()))?
 }
 
 fn save_markdown_asset_impl(
@@ -380,12 +397,20 @@ fn save_markdown_asset_impl(
     })
 }
 
+/// Runs on a blocking-pool thread: rollback re-stats, re-reads, and deletes the staged file.
+/// `State<'_, T>` is a non-'static borrow, so the transaction store is re-resolved from the
+/// `AppHandle` inside the closure.
 #[tauri::command]
-pub fn rollback_markdown_asset(
+pub async fn rollback_markdown_asset(
     req: RollbackMarkdownAssetRequest,
-    transactions: State<'_, MarkdownAssetTransactions>,
+    app: AppHandle,
 ) -> Result<bool, ViewRightError> {
-    rollback_markdown_asset_impl(&transactions, &req.rollback_token)
+    tauri::async_runtime::spawn_blocking(move || {
+        let transactions = app.state::<MarkdownAssetTransactions>();
+        rollback_markdown_asset_impl(&transactions, &req.rollback_token)
+    })
+    .await
+    .map_err(|e| ViewRightError::Other(e.to_string()))?
 }
 
 fn rollback_markdown_asset_impl(
@@ -432,12 +457,19 @@ fn rollback_markdown_asset_impl(
     Ok(true)
 }
 
+/// `State<'_, T>` is a non-'static borrow, so the transaction store is re-resolved from the
+/// `AppHandle` inside a blocking-pool closure for symmetry with `save`/`rollback`.
 #[tauri::command]
-pub fn commit_markdown_asset(
+pub async fn commit_markdown_asset(
     req: CommitMarkdownAssetRequest,
-    transactions: State<'_, MarkdownAssetTransactions>,
+    app: AppHandle,
 ) -> Result<bool, ViewRightError> {
-    commit_markdown_asset_impl(&transactions, &req.rollback_token)
+    tauri::async_runtime::spawn_blocking(move || {
+        let transactions = app.state::<MarkdownAssetTransactions>();
+        commit_markdown_asset_impl(&transactions, &req.rollback_token)
+    })
+    .await
+    .map_err(|e| ViewRightError::Other(e.to_string()))?
 }
 
 fn commit_markdown_asset_impl(

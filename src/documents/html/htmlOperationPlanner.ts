@@ -6,7 +6,7 @@ import type {
   HtmlSourceRange,
   HtmlRevision,
 } from "./htmlMutationEngine";
-import type { HtmlParseNode, HtmlSafeBlockMatch } from "./sourceMap";
+import type { HtmlParseNode } from "./sourceMap";
 import {
   htmlTextStyleCss,
   parseHtmlTextStyle,
@@ -764,7 +764,9 @@ export function insertSiblingPlan(
     expectedRevision,
     mutationBoundary: { ...anchorRange },
     impactBoundary: impact,
-    patches: [patch({ start: insertion, end: insertion }, "", t === "hr" ? `<hr>` : `<${t}></${t}>`)],
+    patches: [
+      patch({ start: insertion, end: insertion }, "", t === "hr" ? `<hr>` : `<${t}></${t}>`),
+    ],
   };
 }
 
@@ -1658,30 +1660,5 @@ export function planStructuralOp(
         "incompatible",
         `Action ${action} does not apply to a list surface.`,
       );
-  }
-}
-
-// ── Safe-block target resolver (Stage 2 entry point) ─────────────────────────
-
-export type SafeBlockOperation = "renameBlock";
-
-/**
- * Resolve an operation against the current Safe block match (the rendered-pane
- * locator, re-resolved by `resolveSafeBlockTarget`). Rendered events stay hints;
- * the plan is always computed from current canonical source.
- */
-export function resolvePlanForSafeMatch(
-  source: string,
-  match: HtmlSafeBlockMatch,
-  operation: SafeBlockOperation,
-  args: { newTag?: string; expectedRevision: HtmlRevision },
-): HtmlMutationPlan {
-  switch (operation) {
-    case "renameBlock":
-      if (!args.newTag)
-        throw new HtmlOperationError("incompatible", "renameBlock needs a target tag.");
-      return renameBlockPlan(source, match.range, args.newTag, args.expectedRevision);
-    default:
-      throw new HtmlOperationError("unsupported", `Unsupported operation ${operation}.`);
   }
 }

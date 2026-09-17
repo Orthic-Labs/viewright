@@ -108,12 +108,3 @@ export function writeFrontmatterDocument(source: string, yamlText: string): stri
   }
   return `${source.slice(0, existing.range.from)}${block}${source.slice(existing.range.to)}`;
 }
-
-/**
- * Set a single property. Returns the updated YAML text. Throws
- * when the frontmatter is missing.
- */
-export function setFrontmatterProperty(doc: Document.Parsed, key: string, value: unknown): string {
-  doc.set(key, value as never);
-  return doc.toString();
-}

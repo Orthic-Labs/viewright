@@ -10,8 +10,9 @@
 // lives in the markdown/ folder; this file reuses them by import.
 
 import { useCloseFindOnSurfaceChange } from "../../app/useCloseFindOnSurfaceChange";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import { useEditText } from "../../app/useEditText";
+import { useMirroredEditText } from "../useMirroredEditText";
 import { useSplitResize } from "../useSplitResize";
 import type { SearchProvider } from "../types";
 import { MarkdownSourceDrawer, useMarkdownSourceDrawer } from "../markdown/MarkdownSplitPane";
@@ -67,22 +68,13 @@ export function MdxSplitPane({
     getEditSnapshot ?? noopEditSnapshot,
     documentPath ?? "",
   );
-  const [localText, setLocalText] = useState(() => liveText ?? text);
-  const propTextRef = useRef(text);
-  useEffect(() => {
-    if (propTextRef.current === text) return;
-    propTextRef.current = text;
-    setLocalText(text);
-  }, [text]);
-  useEffect(() => {
-    if (liveText !== undefined && liveText !== localText) setLocalText(liveText);
-  }, [liveText, localText]);
+  const [localText, setLocalText] = useMirroredEditText(liveText, text);
   const handleChange = useCallback(
     (next: string) => {
       setLocalText(next);
       onChange(next);
     },
-    [onChange],
+    [onChange, setLocalText],
   );
   const renderedText = localText;
   const containerRef = useRef<HTMLDivElement>(null);

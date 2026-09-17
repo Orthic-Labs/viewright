@@ -9,11 +9,6 @@ export const MARKDOWN_PERFORMANCE_SIZES = [10_000, 50_000, 250_000] as const;
 
 export type MarkdownPerformanceSize = (typeof MARKDOWN_PERFORMANCE_SIZES)[number];
 
-export interface MarkdownPerformanceFixture {
-  readonly size: MarkdownPerformanceSize;
-  readonly source: string;
-}
-
 const FRONTMATTER = `---
 title: Markdown performance fixture
 status: stable
@@ -65,11 +60,4 @@ export function createMarkdownPerformanceFixture(size: MarkdownPerformanceSize):
     index += 1;
   }
   return source.slice(0, size);
-}
-
-export function createMarkdownPerformanceFixtures(): readonly MarkdownPerformanceFixture[] {
-  return MARKDOWN_PERFORMANCE_SIZES.map((size) => ({
-    size,
-    source: createMarkdownPerformanceFixture(size),
-  }));
 }

@@ -37,5 +37,3 @@ ${args.fragment}
 </html>
 `;
 }
-
-export { escapeHtml as escapeMarkdownExportMetadata };

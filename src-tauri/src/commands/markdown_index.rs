@@ -15,7 +15,7 @@ use crate::error::{broker_error, ViewRightError};
 use crate::path_broker::PathBroker;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use tauri::State;
+use tauri::{AppHandle, Manager};
 use walkdir::WalkDir;
 
 const MAX_FILES: usize = 1_000;
@@ -56,17 +56,26 @@ pub struct IndexedMarkdownFolderResult {
 
 /// Walk the document's parent directory and return metadata for every
 /// Markdown file under it (subject to the documented caps).
+///
+/// The directory walk (walkdir + per-file `metadata` + `read_to_string` title extraction) runs on a
+/// blocking-pool thread. `State<'_, PathBroker>` is a non-'static borrow, so the closure re-resolves
+/// the broker from the `AppHandle` (same pattern as `read_clipboard_content`).
 #[tauri::command]
-pub fn index_markdown_folder(
+pub async fn index_markdown_folder(
     req: IndexMarkdownFolderRequest,
-    broker: State<'_, PathBroker>,
+    app: AppHandle,
 ) -> Result<IndexedMarkdownFolderResult, ViewRightError> {
     if !req.explicit_consent {
         return Err(ViewRightError::BrokerDenied(
             "folder index requires explicit user consent".to_string(),
         ));
     }
-    index_markdown_folder_impl(req, &broker)
+    tauri::async_runtime::spawn_blocking(move || {
+        let broker = app.state::<PathBroker>();
+        index_markdown_folder_impl(req, &broker)
+    })
+    .await
+    .map_err(|e| ViewRightError::Other(e.to_string()))?
 }
 
 fn index_markdown_folder_impl(

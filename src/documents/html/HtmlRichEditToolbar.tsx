@@ -288,9 +288,3 @@ export function HtmlRichEditToolbar({
     </DocumentToolbarShell>
   );
 }
-
-// HtmlCommandAdapter — thin adapter that owns HTML toolbar controls via the
-// shared DocumentToolbarShell (shell = geometry/a11y/overflow/sticky;
-// adapter = format-local commands). Proves consistency without merging
-// correctness models. Re-exported for §7 adapter wiring.
-export const HtmlCommandAdapter = HtmlRichEditToolbar;

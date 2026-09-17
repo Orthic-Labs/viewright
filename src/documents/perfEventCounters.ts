@@ -83,12 +83,3 @@ export function incIframeLoads(delta = 1): void {
 export function incDiskWrites(delta = 1): void {
   counters.diskWrites += delta;
 }
-
-// Legacy aliases used by some test imports
-export const perfCounters = counters;
-export const markdownPerfCounters = counters;
-export const htmlPerfCounters = counters;
-export const resetMarkdownPerfCounters = resetPerfCounters;
-export const resetHtmlPerfCounters = resetPerfCounters;
-export const getMarkdownPerfCounters = getPerfCounters;
-export const getHtmlPerfCounters = getPerfCounters;

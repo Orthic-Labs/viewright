@@ -1,7 +1,6 @@
 import {
   useCallback,
   useRef,
-  useState,
   type Dispatch,
   type MutableRefObject,
   type SetStateAction,
@@ -83,7 +82,7 @@ interface DocumentWatcherDeps {
 }
 
 /**
- * Tab lifecycle (close/teardown/reopen/close-all) and external-change detection (fingerprint-checked
+ * Tab lifecycle (close/teardown/reopen) and external-change detection (fingerprint-checked
  * reload). Extracted verbatim from useDocuments — bodies, fingerprint suppression, and the reopen
  * stack's bounded-eviction grant revocation are unchanged. Owns `closedTabs` (the Ctrl+Shift+T stack);
  * `fingerprints` and `selfSaved` are owned by sibling hooks and threaded in so all three read/write the
@@ -124,7 +123,6 @@ export function useDocumentWatcher({
   onDocxSaveAs,
   withTabKey,
   blockDrafts,
-  saveHtmlAll,
   dropViewState,
 }: DocumentWatcherDeps) {
   // Recently-closed file/web tabs for Ctrl+Shift+T reopen (most-recent last). Bounded; evicting an
@@ -277,139 +275,6 @@ export function useDocumentWatcher({
     },
     [openDocs, isDirty, doClose, activePath, setActivePath, setHtmlConfirm, setConfirmClose],
   );
-
-  // Close All: one operation per spec. Snapshot ordered affected paths. If any dirty
-  // (isDirty includes modified block drafts via blockDrafts.snapshotModified), open
-  // the bulk chooser instead of auto-saving. Dialog state lives here so a direct
-  // consumer of this hook gets the same pending.md contract; useDocuments owns a
-  // richer variant that also handles docx/image Save As. The generic variant here
-  // covers the watcher-level Save (=Done then persist) / Don't Save (=discard) /
-  // Cancel (=stay) contract and processes the queue sequentially.
-  const [confirmCloseAll, setConfirmCloseAll] = useState<{
-    orderedPaths: string[];
-    affectedPaths: string[];
-  } | null>(null);
-  const closeAllInProgress = useRef(false);
-  const closeAll = useCallback(() => {
-    if (closeAllInProgress.current) return;
-    if (confirmCloseAll) return;
-    const ordered = [...openDocs].sort((a, b) => a.path.localeCompare(b.path));
-    if (ordered.length === 0) return;
-    const affected = ordered.filter((d) => isDirty(d));
-    if (affected.length === 0) {
-      for (const doc of ordered) teardownDoc(doc.path, doc);
-      const orderedSet = new Set(ordered.map((d) => d.path));
-      setOpenDocs((prev) => prev.filter((d) => !orderedSet.has(d.path)));
-      setActivePath(null);
-      return;
-    }
-    setConfirmCloseAll({
-      orderedPaths: ordered.map((d) => d.path),
-      affectedPaths: affected.map((d) => d.path),
-    });
-  }, [openDocs, isDirty, teardownDoc, setOpenDocs, setActivePath, confirmCloseAll]);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: openDocsRef is stable ref, isDirty is derived check needed for closure
-  const confirmCloseAllSaveAll = useCallback(async () => {
-    const snapshot = confirmCloseAll;
-    if (!snapshot) return;
-    if (closeAllInProgress.current) return;
-    closeAllInProgress.current = true;
-    setConfirmCloseAll(null);
-    try {
-      const { orderedPaths, affectedPaths } = snapshot;
-      for (const path of affectedPaths) {
-        const doc =
-          openDocsRef.current.find((d) => d.path === path) ?? openDocs.find((d) => d.path === path);
-        if (!doc) continue;
-        if (blockDrafts) {
-          const outcome = await resolveDocumentDrafts(blockDrafts, path, "close-all", "done");
-          if (outcome !== "resolved") {
-            toast(`Close All cancelled — could not save ${doc.displayName}`, "error");
-            return;
-          }
-        }
-        if (doc.format === "html" && saveHtmlAll) {
-          const ok = await saveHtmlAll(doc.path);
-          if (!ok) {
-            toast(`Close All cancelled — could not save ${doc.displayName}`, "error");
-            return;
-          }
-        } else {
-          const saved = await onSave(doc);
-          if (!saved) {
-            toast(`Close All cancelled — could not save ${doc.displayName}`, "error");
-            return;
-          }
-        }
-        teardownDoc(path, doc);
-        setOpenDocs((prev) => prev.filter((d) => d.path !== path));
-      }
-      const cleanPaths = orderedPaths.filter((p) => !affectedPaths.includes(p));
-      for (const p of cleanPaths) {
-        const doc =
-          openDocsRef.current.find((d) => d.path === p) ?? openDocs.find((d) => d.path === p);
-        if (doc) teardownDoc(p, doc);
-      }
-      if (cleanPaths.length > 0) {
-        const cleanSet = new Set(cleanPaths);
-        setOpenDocs((prev) => prev.filter((d) => !cleanSet.has(d.path)));
-      }
-      setActivePath(null);
-    } finally {
-      closeAllInProgress.current = false;
-    }
-  }, [
-    confirmCloseAll,
-    openDocs,
-    isDirty,
-    teardownDoc,
-    setOpenDocs,
-    setActivePath,
-    blockDrafts,
-    onSave,
-    saveHtmlAll,
-  ]);
-
-  const confirmCloseAllDontSave = useCallback(async () => {
-    const snapshot = confirmCloseAll;
-    if (!snapshot) return;
-    if (closeAllInProgress.current) return;
-    closeAllInProgress.current = true;
-    setConfirmCloseAll(null);
-    try {
-      const { orderedPaths, affectedPaths } = snapshot;
-      if (blockDrafts) {
-        for (const path of affectedPaths) {
-          if (blockDrafts.snapshotModified(path).length > 0) {
-            await resolveDocumentDrafts(blockDrafts, path, "close-all", "discard");
-          }
-        }
-      }
-      for (const p of orderedPaths) {
-        const doc =
-          openDocsRef.current.find((d) => d.path === p) ?? openDocs.find((d) => d.path === p);
-        if (doc) teardownDoc(p, doc);
-      }
-      const orderedSet = new Set(orderedPaths);
-      setOpenDocs((prev) => prev.filter((d) => !orderedSet.has(d.path)));
-      setActivePath(null);
-    } finally {
-      closeAllInProgress.current = false;
-    }
-  }, [
-    confirmCloseAll,
-    blockDrafts,
-    openDocs,
-    openDocsRef,
-    teardownDoc,
-    setOpenDocs,
-    setActivePath,
-  ]);
-
-  const confirmCloseAllCancel = useCallback(() => {
-    setConfirmCloseAll(null);
-  }, []);
 
   // Close dialog: Save → persist then close; Don't Save → discard + close; Cancel → keep open.
   const confirmSave = useCallback(async () => {
@@ -570,12 +435,6 @@ export function useDocumentWatcher({
     doClose,
     reopenLastClosed,
     requestClose,
-    closeAll,
-    confirmCloseAll,
-    setConfirmCloseAll,
-    confirmCloseAllSaveAll,
-    confirmCloseAllDontSave,
-    confirmCloseAllCancel,
     confirmSave,
     confirmDontSave,
     applyReload,

@@ -31,8 +31,3 @@ export async function resolveAllDrafts(
   }
   return "resolved";
 }
-
-/** Page paths holding a modified draft for one document. */
-export function draftDirtyPaths(registry: BlockDraftRegistry, documentPath: string): string[] {
-  return registry.snapshotModified(documentPath).map((d) => d.identity.pagePath);
-}
