@@ -50,13 +50,13 @@ Each is small-bounded; the pattern is what matters — "sync command that can to
 
 `prepare_pdf_save` (`pdf_adapter.rs:87`) and `compose_pdf_preview` (`:63`) are `async fn` but do `fs::read` + `sha256` + full PDF recompose inside the async body with no `spawn_blocking` — they block a tokio worker, starving other async commands during heavy PDF ops.
 
-## Dead code — confirmed (knip + manual verification)
+## Dead code — knip-flagged, manually spot-verified (knip has at least one known under-count: see `MarkdownCodeBlockEditor` correction)
 
 **Unused files (5):**
 - `src/documents/html/HtmlVisualRawIsland.tsx` — zero importers
 - `src/documents/html/htmlSourcePatch.ts` — zero importers; live files still document it (see slop)
 - `src/documents/html/htmlPerfCounters.ts`, `src/documents/html/perfCounters.ts`, `src/documents/markdown/performance/performanceCounters.ts` — three superseded perf-counter modules (live one is `src/documents/perfEventCounters.ts`)
-- `src/documents/markdown/blockEditing/code/MarkdownCodeBlockEditor.tsx` — entire file is a `@deprecated` re-export alias; `MarkdownCodeBlockEditor` has no importers
+- `src/documents/markdown/blockEditing/code/MarkdownCodeBlockEditor.tsx` — entire file is a `@deprecated` re-export alias. **Correction:** it is *not* import-free — `MarkdownCodeBlockEditor.test.tsx` imports the aliased name. Migrate the test (and any other consumers) to `MarkdownRawFenceEditor`, then delete the alias file and the `MarkdownCodeBlockEditor`/`MarkdownCodeBlockEditorProps` re-exports in `MarkdownRawFenceEditor.tsx:154-155`.
 
 **Unused exports (43, notable subset):** `printPdfBytes` (`app/documentPrinting.ts:274`), `draftDirtyPaths`, `resolvePlanForSafeMatch`, 4 helpers in `htmlPmSerialize.ts`, 5 in `sourceMap.ts`, the `MarkdownSourceAdapter` bind/verify/fallback trio, `markdownChangeMapFromEdits`, `createMarkdownPerformanceFixtures`, `setFrontmatterProperty`, `findLinkAtOffset`, `findNearestOutlineNode`, `hasUtf8Bom`, `nodesById`, `kindForExtension`, `MermaidBlockHost`, plus the 7 `perfEventCounters` legacy aliases.
 
@@ -85,7 +85,7 @@ Each is small-bounded; the pattern is what matters — "sync command that can to
 2. **Stated-but-false justification.** `perfEventCounters.ts:87-94` exports 7 "legacy aliases used by some test imports" — knip scans test files (entry points) and reports every alias unused.
 3. **Defensive-without-load-bearing.** `usePdfOcr.ts:106` calls `ocrAvailable` "a non-throwing capability check" — understates that it performs live Vision work.
 4. **Extraction residue.** The watcher/`useDocuments` close-all pair — extraction done by copy, both kept.
-5. **Mirrored derived state.** `liveText ?? text → useState → ref-tracked useEffect sync` in both split panes — canonical "state that should be derived"; also keeps 2–3 full-string copies of the document per pane.
+5. **Mirrored derived state.** `liveText ?? text → useState → ref-tracked useEffect sync` in both split panes — the same synchronization pattern duplicated twice (extract a shared hook, preserving local-editing + sync semantics). Note: this does *not* imply extra document copies — JS strings are shared by reference; the issue is sync complexity, not memory.
 
 ## Over-bloated — decomposition flags (by responsibility, not size)
 
@@ -108,8 +108,8 @@ What the first pass didn't run, run now:
 - **`tsc --noEmit`**: clean, 0 errors.
 - **`biome lint`**: clean, 720 files, no findings — so the knip unused-export list is the whole TS dead-code surface; no additional unused vars/imports exist.
 - **`cargo check --workspace`** (rightkit, cold build): clean, zero warnings — no rustc-flagged unused imports or dead functions beyond the `#[allow(dead_code)]` items already listed.
-- **Rust dependency usage (manual `cargo udeps` substitute)**: all 38 manifest deps + build/dev-deps across the 3 manifests verified used — every one has `use dep::`/`dep::ident` references in its crate's code (spot-verified real path uses, not comments). No unused direct Rust dependencies. (`cargo-udeps` itself isn't registered in rightkit / not on PATH — the manual scan covers direct manifest deps; transitive-level analysis would still want the real tool.)
-- **knip blind spot closed**: the 19 most-flagged unused exports were grepped across all non-TS surfaces (`.mdx`/`.css`/`.md`/`.html`/`.json`/`.mjs`) — zero string/dynamic references. The unused-export list is confirmed dead, not just unimported.
+- **Rust dependency usage (manual `cargo udeps` substitute)**: all **58 dependency declarations / 50 distinct names** across the 3 manifests (including `target.'cfg()'` sections) verified used — each has `use dep::`/`dep::ident` references in its crate's code (spot-verified real path uses, not comments). No unused direct Rust dependencies found by this scan. (`cargo-udeps` itself isn't registered in rightkit / not on PATH — this manual scan covers direct manifest deps; transitive-level analysis would still want the real tool.)
+- **knip blind spot partially closed**: the 19 most-flagged unused exports were grepped across all non-TS surfaces (`.mdx`/`.css`/`.md`/`.html`/`.json`/`.mjs`) — zero string/dynamic references found. Caveat: knip under-counted at least one case (`MarkdownCodeBlockEditor`, which has a test importer — see correction below), so treat the list as high-confidence-but-reviewable, not absolute.
 - **Rust-side duplication** (jscpd `-f rust`, 52 files): 48 clones, 2.59% — slightly worse than the frontend's 1.65%. Real findings:
   - `src/binary_stream.rs` ↔ `src/site_root.rs` — **5 clones, ~60 lines**: the same path-validation/canonicalization logic duplicated between the two custom protocol handlers. Extract a shared `validate_stream_path`.
   - `crates/pdf/src/inspect.rs` ↔ `crates/pdf/src/save.rs` — 26-line + 13-line clones: content-walk/verify logic duplicated between inspect and save lanes.
@@ -117,7 +117,7 @@ What the first pass didn't run, run now:
   - `model.rs` ↔ `save.rs` — 15-line clone.
   - `commands/clipboard.rs` intra-file — 3 clones (platform-variant boilerplate).
 - **Bundle measurement** (`vite build`): 19 MB dist, 381 chunks, entry `index-*.js` 384 kB (110 kB gzip) — the lazy-island design holds. Largest lazy islands: `DocxPane` 1.13 MB (vendored EigenPal editor — known), `cpp` grammar 785 kB, `wasm` 622 kB, `cytoscape` 435 kB, `pdfPrinting` 430 kB.
-  - **New finding — KaTeX is bundled twice**: `katex-CiJ_n4H9.js` (258.63 kB) and `katex-CXMH3UgJ.js` (258.69 kB) — two near-identical chunks because `Math.tsx:14` and `analysis/validateMarkdown.ts:21` each `import("katex")` from different manual-chunk islands, and Rollup duplicated rather than hoisted. ~258 kB redundant; fix via a shared `katex` manualChunk or one lazy entry point.
+  - **KaTeX ships as two versions, not a bundler dup**: `katex-CiJ_n4H9.js` (258.63 kB) is the app's `katex@0.18.4`; `katex-CXMH3UgJ.js` (258.69 kB) is `katex@0.16.47` required by `mermaid@11.17.0` (`katex: ^0.16.47`). Manual chunking cannot deduplicate different versions — resolution requires a compatible version alignment (e.g. a mermaid release that accepts `^0.18`) or an explicit override reviewed for rendering-compat risk.
 
 ## Dependency freshness (`pnpm outdated` + `cargo outdated`, 2026-09-17)
 
@@ -160,7 +160,7 @@ Roadmap §2 covers: PDF range streaming, markdown preview virtualization + byte-
 ## Suggested order
 
 1. `ocr_available` → async + cached + non-live capability check (proven user-facing hang).
-2. Delete the dead close-all block in `useDocumentWatcher` + the 5 dead files + alias exports (~400 lines, zero-risk, removes a diverging duplicate).
+2. Delete the dead close-all block in `useDocumentWatcher` + the 5 dead files + alias exports (~400 lines; removes a diverging duplicate — low-risk once the `MarkdownCodeBlockEditor` test importer is migrated).
 3. `commit_pdf_save` → `spawn_blocking` + kill the base64 round-trip.
 4. Sweep remaining sync file-IO commands onto `spawn_blocking`; fix the two async-but-blocking PDF commands.
 5. Dedupe: `useMirroredEditText` hook, print pipeline, `useDocumentSaver` prologue/epilogue, `useModalDismiss`.
