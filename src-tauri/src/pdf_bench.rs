@@ -8,6 +8,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
+use crate::app_paths::app_data_namespace;
+
 static ENABLED: AtomicBool = AtomicBool::new(false);
 static RESOURCE_BYTES: AtomicU64 = AtomicU64::new(0);
 static HEAD_REQUESTS: AtomicU64 = AtomicU64::new(0);
@@ -47,11 +49,7 @@ const ARTIFACT_DIR: &str = "pdf-bench";
 fn artifact_root() -> PathBuf {
     dirs::data_local_dir()
         .unwrap_or_else(|| PathBuf::from("."))
-        .join(if cfg!(debug_assertions) {
-            "ViewRightDev"
-        } else {
-            "ViewRight"
-        })
+        .join(app_data_namespace())
         .join(ARTIFACT_DIR)
 }
 
@@ -199,12 +197,12 @@ pub(crate) fn activate_macos_foreground() {
 }
 
 #[tauri::command]
-pub fn pdf_bench_activate_foreground(app: tauri::AppHandle) -> Result<(), String> {
+pub fn pdf_bench_activate_foreground(_app: tauri::AppHandle) -> Result<(), String> {
     if !cfg!(all(debug_assertions, feature = "bench-native")) {
         return Ok(());
     }
     #[cfg(target_os = "macos")]
-    app.run_on_main_thread(activate_macos_foreground)
+    _app.run_on_main_thread(activate_macos_foreground)
         .map_err(|error| format!("activate PDF benchmark window: {error}"))?;
     Ok(())
 }

@@ -5,8 +5,6 @@
   useLayoutEffect,
   useRef,
   useState,
-  type ComponentProps,
-  type WheelEvent as ReactWheelEvent,
 } from "react";
 import { Sidebar } from "./Sidebar";
 import { Toolbar } from "./Toolbar";
@@ -28,14 +26,16 @@ import { normalizeLivePreviewUrl } from "../documents/web/webUrl";
 import { addRecentUrl } from "../state/recentUrls";
 import { logEvent, logError } from "../state/diagnostics";
 import { canReplace, capabilitiesFor } from "../documents/capabilities";
-import { documentHasPinnedState } from "./resourceCensus";
 import { useLibrary } from "./useLibrary";
 import { useViewState } from "./useViewState";
 import { useDocumentTabs } from "./useDocumentTabs";
 import { useDocuments } from "./useDocuments";
 import { useSearchController } from "./useSearchController";
 import { useCommandPalette } from "./useCommandPalette";
-import { scheduleAfterPaint, scheduleAfterPaintOrDelay } from "./deferredMount";
+import { usePaneLiveness } from "./usePaneLiveness";
+import { useDocumentZoom } from "./useDocumentZoom";
+import { useHtmlSessionProps } from "./useHtmlSessionProps";
+import { scheduleAfterPaint } from "./deferredMount";
 import { syncActiveFormatSavers } from "./activeFormatSavers";
 import {
   saveFileDialog,
@@ -44,23 +44,13 @@ import {
   openLinkedDocument,
 } from "../state/tauriBridge";
 import { errorMessage } from "../state/errors";
-import type { DocumentRouter } from "../documents/DocumentRouter";
-import type { HtmlSessionPages } from "../documents/html/sessionTypes";
 import type { MarkdownExportApi } from "../documents/markdown/export/markdownExportTypes";
 import { formatShortcut } from "../platform";
 import { printHtmlMarkup } from "./documentPrinting";
 import { BlockDraftProvider } from "./BlockDraftContext";
 import { createBlockDraftRegistry } from "./blockDrafts";
-import { dirtyPaneMayShell, liveDocumentPaths } from "./tabMountPolicy";
-import type { DocumentFormat } from "./resourceCensus";
 import { clearImageEditSnapshot } from "../documents/image/imageEditStore";
 import type { SourceEditorViewState } from "../documents/txt/TxtEditor";
-import { loadTabWarmOrder, restoredTabWarmOrder, saveTabWarmOrder } from "./tabWarmOrder";
-import { nativeAutomationOwnsSession } from "./useDocumentRuntimeEffects";
-
-// Shared stable "no sub-pages yet" reference for htmlPropsFor's per-path cache below — a fresh `{}`
-// literal on every miss would defeat the cache's identity check for a session with no sub-pages.
-const EMPTY_HTML_SESSION_PAGE: HtmlSessionPages[string] = {};
 
 function localPathFromClipboardText(text: string): string | null {
   const trimmed = text.trim();
@@ -244,8 +234,6 @@ export function App() {
     [markdownExport, pdfPrint, onPrint],
   );
   const { menu: docContextMenu, close: closeDocContextMenu } = useDocumentContextMenu();
-  const [zoomHud, setZoomHud] = useState<string | null>(null);
-  const zoomHudTimer = useRef<number | null>(null);
   const autoUpdateCheckRan = useRef(false);
   // Durable interactive-HTML preview scroll, keyed by the html tab's entry path. Lives here (not in
   // HtmlDocument) so it survives the unmount on tab switch and is restored when you return. (Phase 1.)
@@ -255,13 +243,17 @@ export function App() {
   const sourceViewStateRef = useRef<Record<string, SourceEditorViewState>>({});
 
   const active = openDocs.find((d) => d.path === activePath) ?? null;
-  const previousActiveRef = useRef(activePath);
-  const [previousActivePath, setPreviousActivePath] = useState<string | null>(null);
-  useLayoutEffect(() => {
-    if (previousActiveRef.current === activePath) return;
-    setPreviousActivePath(previousActiveRef.current);
-    previousActiveRef.current = activePath;
-  }, [activePath]);
+  // Warm-MRU pane liveness: previous-active tracker, protected/MRU live sets, warm-order
+  // persistence + post-restore warm-up, and the deferred rendered/live reconciliation — extracted
+  // to usePaneLiveness. `pruneClosedPaths` drops a closed tab's rendered/live/recent markers from
+  // the shared closed-tab eviction effect below.
+  const { livePaths, renderedPaths, pruneClosedPaths } = usePaneLiveness({
+    openDocs,
+    activePath,
+    isDirty,
+    pendingSavePaths,
+    restoringSession,
+  });
   const quitDirtyDocs = openDocs.filter((doc) => isDirty(doc));
   const view = active ? (views[active.path] ?? "preview") : "preview";
   const {
@@ -297,6 +289,19 @@ export function App() {
     },
     [registerSearchProvider],
   );
+  // HTML site-session props for the router — extracted to useHtmlSessionProps. dropHtmlProps is
+  // what the shared closed-tab eviction effect below calls per closed path.
+  const { htmlPropsFor, dropHtmlProps } = useHtmlSessionProps({
+    htmlPages: tabs.htmlPages,
+    previewScrollStore,
+    ensureHtmlPage: docs.ensureHtmlPage,
+    setHtmlPageEdited: docs.setHtmlPageEdited,
+    setHtmlActive: docs.setHtmlActive,
+    saveHtmlPage: docs.saveHtmlPage,
+    discardHtmlPage: docs.discardHtmlPage,
+    htmlDirtyPages: docs.htmlDirtyPages,
+    reload: docs.reload,
+  });
   // Auto-evict when tabs close: compare previous openDocs to current and evict removed paths.
   const prevOpenDocsRef = useRef(openDocs);
   useEffect(() => {
@@ -307,38 +312,20 @@ export function App() {
       for (const doc of prev) {
         if (!current.has(doc.path)) {
           boundRegisterRef.current.delete(doc.path);
-          htmlPropsCacheRef.current.delete(doc.path);
+          dropHtmlProps(doc.path);
           clearImageEditSnapshot(doc.path);
           delete sourceViewStateRef.current[doc.path];
           closedPaths.push(doc.path);
         }
       }
-      // T5-2: drop closed tabs' keep-alive "has rendered once" marker too — otherwise renderedPaths
-      // grows for the life of the app instead of tracking only the currently-open tabs.
+      // T5-2: drop closed tabs' rendered/live/recent keep-alive markers too — owned by
+      // usePaneLiveness (see the hook for why each set must be pruned).
       if (closedPaths.length) {
-        setRenderedPaths((prevRendered) => {
-          if (!closedPaths.some((p) => prevRendered.has(p))) return prevRendered;
-          const next = new Set(prevRendered);
-          for (const p of closedPaths) next.delete(p);
-          return next;
-        });
-        setLivePaths((prevLive) => {
-          if (!closedPaths.some((p) => prevLive.has(p))) return prevLive;
-          const next = new Set(prevLive);
-          for (const p of closedPaths) next.delete(p);
-          return next;
-        });
-        // Same reasoning as renderedPaths above: without this the MRU window fills with closed
-        // paths, which both starves live slots from the tabs actually open and lets a reopened
-        // path inherit stale recency it did not earn.
-        setRecentPaths((prevRecent) => {
-          if (!closedPaths.some((p) => prevRecent.includes(p))) return prevRecent;
-          return prevRecent.filter((p) => !closedPaths.includes(p));
-        });
+        pruneClosedPaths(closedPaths);
       }
       prevOpenDocsRef.current = openDocs;
     }
-  }, [openDocs]);
+  }, [openDocs, pruneClosedPaths, dropHtmlProps]);
   // Title bar carries the extension (e.g. "notes.md"); sidebar tabs stay stripped (the badge shows extension).
   // As a function so the Toolbar's LiveTitle can recompute it live while typing an untitled doc.
   const titleBarTitleFor = useCallback(
@@ -365,141 +352,6 @@ export function App() {
   // Every open tab keeps a lightweight shell. Only active + most-recent ordinary panes stay live;
   // writes or dirty state without an app-owned source/draft snapshot add a path until safe to evict.
   const mountedDocs = openDocs;
-  const protectedPaths = useMemo(
-    () =>
-      new Set(
-        openDocs
-          .filter((doc) => {
-            // Switching tabs is the re-render boundary for ref-backed text edits. Read the just-
-            // departed active document here before after-paint reconciliation can evict its router.
-            const dirty = isDirty(doc);
-            if (doc.path === activePath && dirty) return true;
-            // TXT/Markdown sources are synchronously authoritative in editsRef; HTML entry and
-            // sub-page sources are synchronously authoritative in htmlPagesRef. Modified rich
-            // blocks use the app-owned registry. Those formats may therefore shell while dirty,
-            // but only through this narrow, explicit allow-list. DOCX/PDF fail closed; image
-            // remains governed by its recipe census.
-            const hasExternalSourceOrDraftOwner =
-              doc.format === "txt" || doc.format === "md" || doc.format === "html";
-            const dirtyProtection =
-              doc.format === "image"
-                ? documentHasPinnedState(doc.path)
-                : dirty && !dirtyPaneMayShell(doc.format, hasExternalSourceOrDraftOwner);
-            return dirtyProtection || pendingSavePaths.has(doc.path);
-          })
-          .map((doc) => doc.path),
-      ),
-    [activePath, isDirty, openDocs, pendingSavePaths],
-  );
-  // Background tabs keep lightweight shells. Active mounts synchronously in DocumentRouterTable;
-  // these sets only record visited paths & reconcile active/MRU/protected ownership after paint.
-  const [renderedPaths, setRenderedPaths] = useState<Set<string>>(() => new Set());
-  const [livePaths, setLivePaths] = useState<Set<string>>(() => new Set());
-  // Most-recently-active paths, newest first. Held as state (not a ref) because `desiredLivePaths`
-  // memoizes on it: a ref would mutate without re-running the memo, so a revisited tab would never
-  // re-enter the live set. Updated only when the active tab actually changes, so its identity is
-  // stable across unrelated renders and the after-paint reconciliation below cannot loop.
-  const automationOwnsSession = nativeAutomationOwnsSession();
-  const savedWarmOrder = useRef<readonly string[]>(automationOwnsSession ? [] : loadTabWarmOrder());
-  const restoreStarted = useRef(false);
-  const [warmOrderReady, setWarmOrderReady] = useState(false);
-  const [recentPaths, setRecentPaths] = useState<readonly string[]>(() => []);
-  useEffect(() => {
-    if (!activePath) return;
-    setRecentPaths((prev) => {
-      if (prev[0] === activePath) return prev;
-      return [activePath, ...prev.filter((path) => path !== activePath)];
-    });
-  }, [activePath]);
-  // Session restore loads file bytes & chunks in the background, but a restored router still used
-  // to cold-mount on first click because its in-memory MRU vanished at quit. Rebuild that bounded
-  // warm set after restore, one pane per quiet interval: prior activation order first, then tabs
-  // nearest the active one. User activity cancels remaining speculative work.
-  useEffect(() => {
-    if (restoringSession) {
-      restoreStarted.current = true;
-      return;
-    }
-    if (!restoreStarted.current) return;
-    restoreStarted.current = false;
-    if (automationOwnsSession) return;
-    setWarmOrderReady(true);
-    const queue = restoredTabWarmOrder(
-      openDocs.map((doc) => doc.path),
-      activePath,
-      savedWarmOrder.current,
-    );
-    let index = 0;
-    let timer = 0;
-    const warmNext = () => {
-      const path = queue[index++];
-      if (!path) return;
-      setRecentPaths((prev) => (prev.includes(path) ? prev : [...prev, path]));
-      timer = window.setTimeout(warmNext, 250);
-    };
-    timer = window.setTimeout(warmNext, 250);
-    return () => window.clearTimeout(timer);
-  }, [activePath, automationOwnsSession, openDocs, restoringSession]);
-  useEffect(() => {
-    if (!warmOrderReady || automationOwnsSession) return;
-    saveTabWarmOrder(recentPaths);
-  }, [automationOwnsSession, recentPaths, warmOrderReady]);
-  useEffect(() => {
-    const openPaths = new Set(openDocs.map((doc) => doc.path));
-    setRecentPaths((prev) => {
-      const next = prev.filter((path) => openPaths.has(path));
-      return next.length === prev.length ? prev : next;
-    });
-  }, [openDocs]);
-  // Format per open path, so a SHELLED heavyweight document's mount-policy cost doesn't decay to
-  // ordinary weight merely because its census resources were released on eviction — see
-  // `candidateWeight` in tabMountPolicy.ts.
-  const formatByPath = useMemo(() => {
-    const map = new Map<string, DocumentFormat>();
-    for (const doc of openDocs) {
-      if (
-        doc.format === "txt" ||
-        doc.format === "md" ||
-        doc.format === "mdx" ||
-        doc.format === "html" ||
-        doc.format === "web" ||
-        doc.format === "docx" ||
-        doc.format === "pdf" ||
-        doc.format === "image"
-      )
-        map.set(doc.path, doc.format);
-    }
-    return map;
-  }, [openDocs]);
-  const desiredLivePaths = useMemo(
-    () =>
-      liveDocumentPaths({
-        activePath,
-        previousActivePath,
-        protectedPaths,
-        recentPaths: recentPaths.filter((path) => formatByPath.has(path)),
-        formatByPath,
-      }),
-    [activePath, previousActivePath, protectedPaths, recentPaths, formatByPath],
-  );
-  // Active routers bypass this deferred state below, so a tab click mounts its viewer in the same
-  // commit and never paints an empty shell. Reconciliation remains deferred so eviction/cleanup
-  // cannot compete with activation work on the click frame.
-  useEffect(() => {
-    const target = desiredLivePaths;
-    return scheduleAfterPaintOrDelay(() => {
-      setRenderedPaths((prev) => {
-        const next = new Set(prev);
-        for (const path of target) next.add(path);
-        if (next.size === prev.size && [...next].every((path) => prev.has(path))) return prev;
-        return next;
-      });
-      setLivePaths((prev) => {
-        if (prev.size === target.size && [...prev].every((path) => target.has(path))) return prev;
-        return new Set(target);
-      });
-    });
-  }, [desiredLivePaths]);
   // Post-paint marker — independent of resource reconciliation above. The marker effect's
   // deps are [activePath] only so the cleanup-then-rerun pattern in the deferred-mount effect
   // (which cancels its own rAFs when renderedPaths updates) does not also cancel this log.
@@ -544,168 +396,12 @@ export function App() {
     [tabs],
   );
 
-  // T2-2: Ctrl+wheel zoom used to call settings' update() on every wheel tick — a fast trackpad/mouse
-  // burst fires many ticks per animation frame, each one a full settings-context re-render. Refs mirror
-  // the latest active/view/settings so this handler can stay IDENTITY-STABLE (useCallback with no
-  // per-render deps besides `update`/`flushZoom`) — needed so DocumentRouterTable's memo (T2-3) isn't
-  // defeated by a fresh onDocumentWheel every render. Wheel events accumulate a step count; a single
-  // rAF flush applies at most one settings update per frame. Zoom math/keys/HUD behavior unchanged.
-  const activeRef = useRef(active);
-  activeRef.current = active;
-  const viewRef = useRef(view);
-  viewRef.current = view;
-  const settingsRef = useRef(settings);
-  settingsRef.current = settings;
-  const zoomStepsRef = useRef(0);
-  const zoomCtxRef = useRef<{
-    key: "fontSizePx" | "sourceFontSizePx";
-    base: number;
-    min: number;
-    max: number;
-  } | null>(null);
-  const zoomRafRef = useRef<number | null>(null);
+  // Ctrl/Cmd+wheel document zoom + the zoom HUD/reset pill — extracted to useDocumentZoom. The hook
+  // keeps onDocumentWheel identity-stable (refs mirror active/view/settings) so DocumentRouterTable's
+  // memo isn't defeated.
+  const { zoomHud, zoomedAwayFromDefault, zoomPercentLabel, resetDocumentZoom, onDocumentWheel } =
+    useDocumentZoom({ active, view, settings, update });
 
-  useEffect(
-    () => () => {
-      if (zoomHudTimer.current != null) window.clearTimeout(zoomHudTimer.current);
-      if (zoomRafRef.current != null) window.cancelAnimationFrame(zoomRafRef.current);
-    },
-    [],
-  );
-
-  const flushZoom = useCallback(() => {
-    zoomRafRef.current = null;
-    const ctx = zoomCtxRef.current;
-    const steps = zoomStepsRef.current;
-    zoomStepsRef.current = 0;
-    zoomCtxRef.current = null;
-    if (!ctx || steps === 0) return;
-    const { key, base, min, max } = ctx;
-    const current = settingsRef.current[key];
-    const next = Math.max(min, Math.min(max, current + steps));
-    if (next === current) return;
-    update({ [key]: next });
-    setZoomHud(`${Math.round((next / base) * 100)}%`);
-    if (zoomHudTimer.current != null) window.clearTimeout(zoomHudTimer.current);
-    zoomHudTimer.current = window.setTimeout(() => setZoomHud(null), 900);
-  }, [update]);
-
-  // Which zoom setting the visible surface is actually using, mirroring the source-vs-reading split
-  // in onDocumentWheel below. The pill must report and reset the SAME setting the wheel changes, or
-  // it would offer to reset a value the user never touched.
-  const zoomSurface = useMemo(() => {
-    const format = active?.format;
-    // Only the formats whose ON-SCREEN size this setting actually governs. PDF owns its own zoom
-    // toolbar; DOCX and images are not font-scaled; and HTML previews zoom via their own iframe
-    // `style.zoom` (HtmlViewer's safe-preview handler and the interactive bridge's pageZoom), which
-    // this setting does not touch. Including any of them would render a pill that reports a number
-    // the user is not looking at and a Reset that visibly does nothing.
-    const zoomable = format === "txt" || format === "md" || format === "mdx";
-    const sourceZoomable = (format === "md" || format === "mdx") && view === "source";
-    return {
-      zoomable,
-      ...(sourceZoomable
-        ? { key: "sourceFontSizePx" as const, base: 12 }
-        : { key: "fontSizePx" as const, base: 16 }),
-    };
-  }, [active?.format, view]);
-  const zoomPercent = Math.round((settings[zoomSurface.key] / zoomSurface.base) * 100);
-  const zoomedAwayFromDefault =
-    zoomSurface.zoomable && settings[zoomSurface.key] !== zoomSurface.base;
-  const zoomPercentLabel = `${zoomPercent}%`;
-  const resetDocumentZoom = useCallback(
-    () => update({ [zoomSurface.key]: zoomSurface.base }),
-    [update, zoomSurface],
-  );
-
-  const onDocumentWheel = useCallback(
-    (e: ReactWheelEvent<HTMLDivElement>) => {
-      const activeDoc = activeRef.current;
-      if (!(e.ctrlKey || e.metaKey) || !activeDoc) return;
-      const currentView = viewRef.current;
-      const target = e.target as HTMLElement | null;
-      const sourceZoomable =
-        (activeDoc.format === "md" || activeDoc.format === "mdx") && currentView === "source"
-          ? true
-          : activeDoc.format === "html" && !!target?.closest?.(".cm-editor");
-      const readingZoomable =
-        activeDoc.format === "txt" ||
-        ((activeDoc.format === "md" || activeDoc.format === "mdx") && currentView !== "source");
-      if (!sourceZoomable && !readingZoomable) return;
-      e.preventDefault();
-      e.stopPropagation();
-      const key: "fontSizePx" | "sourceFontSizePx" = sourceZoomable
-        ? "sourceFontSizePx"
-        : "fontSizePx";
-      const base = sourceZoomable ? 12 : 16;
-      const min = sourceZoomable ? 10 : 12;
-      const max = sourceZoomable ? 24 : 28;
-      zoomCtxRef.current = { key, base, min, max };
-      zoomStepsRef.current += e.deltaY < 0 ? 1 : -1;
-      if (zoomRafRef.current == null) {
-        zoomRafRef.current = window.requestAnimationFrame(flushZoom);
-      }
-    },
-    [flushZoom],
-  );
-
-  // HTML site-session props for the router. Sub-page buffers come from tabs; renderedRevision
-  // (checksum) is sole owner of preview reload, so applyNonce is deprecated and ignored (kept for
-  // compat only). Per-html-tab session props (keyed by entry path), so each warm pane is wired to
-  // its OWN session. Cache a props object per entryPath and only replace it when THAT path's own
-  // pageBuffers/dirty slice actually changed (writeHtmlPages only replaces touched entryPath's
-  // sub-object, so unrelated tabs keep old reference — cache hits and same object returned).
-  // applyNonce no longer participates in cache key to prevent save-same-revision bumps from
-  // forcing re-renders/reloads.
-  const htmlPropsCacheRef = useRef<
-    Map<
-      string,
-      {
-        pageBuffers: HtmlSessionPages[string];
-        dirtyKey: string;
-        props: NonNullable<ComponentProps<typeof DocumentRouter>["html"]>;
-      }
-    >
-  >(new Map());
-  const htmlPropsFor = useCallback(
-    (entryPath: string): NonNullable<ComponentProps<typeof DocumentRouter>["html"]> => {
-      const pageBuffers: HtmlSessionPages[string] =
-        tabs.htmlPages[entryPath] ?? EMPTY_HTML_SESSION_PAGE;
-      const dirty = docs.htmlDirtyPages(entryPath).map((d) => d.path);
-      const dirtyKey = dirty.join(" ");
-      const cache = htmlPropsCacheRef.current;
-      const cached = cache.get(entryPath);
-      if (cached && cached.pageBuffers === pageBuffers && cached.dirtyKey === dirtyKey) {
-        return cached.props;
-      }
-      const props = {
-        pageBuffers,
-        applyNonce: 0,
-        dirtyPagePaths: dirty,
-        onEnsurePage: docs.ensureHtmlPage,
-        onPageChange: docs.setHtmlPageEdited,
-        onSetActivePage: docs.setHtmlActive,
-        onSavePage: docs.saveHtmlPage,
-        onDiscardPage: docs.discardHtmlPage,
-        onReloadFromDisk: docs.reload,
-        initialPreviewScrollY: previewScrollStore.current.get(entryPath) ?? 0,
-        onPreviewScroll: (y: number) => previewScrollStore.current.set(entryPath, y),
-      };
-      // applyNonce deprecated — not in cache key; pass 0 for compat
-      cache.set(entryPath, { pageBuffers, dirtyKey, props });
-      return props;
-    },
-    [
-      docs.discardHtmlPage,
-      docs.ensureHtmlPage,
-      docs.htmlDirtyPages,
-      docs.reload,
-      docs.saveHtmlPage,
-      docs.setHtmlActive,
-      docs.setHtmlPageEdited,
-      tabs.htmlPages,
-    ],
-  );
   // Watch EVERY open file-backed tab plus each HTML session's visited sub-pages, in the one watcher.
   // An external edit to ANY of them (active or background) arrives via the `file-changed` event and
   // reloads that tab when it happens — so tab activation is a pure state change (no re-stat /

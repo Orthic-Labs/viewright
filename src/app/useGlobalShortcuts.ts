@@ -84,34 +84,7 @@ export function useGlobalShortcuts({
   findOpen,
   toggleDistractionFree,
 }: Options) {
-  const latestRef = useRef({
-    active,
-    activeEditable,
-    searchProvider,
-    canOpenFind,
-    docxMenu,
-    newDocument,
-    onOpenDialog,
-    onPrint,
-    onSave,
-    onSaveAs,
-    requestClose,
-    openFind,
-    onHtmlSaveShortcut,
-    reloadActiveFromDisk,
-    openFromClipboard,
-    cycleTab,
-    jumpToTab,
-    reopenClosed,
-    resetZoom,
-    toggleWordWrap,
-    toggleSidebar,
-    showHelp,
-    findOpen,
-    togglePalette,
-    toggleDistractionFree,
-  });
-  latestRef.current = {
+  const latest = {
     active,
     activeEditable,
     searchProvider,
@@ -138,6 +111,8 @@ export function useGlobalShortcuts({
     togglePalette,
     toggleDistractionFree,
   };
+  const latestRef = useRef(latest);
+  latestRef.current = latest;
 
   useEffect(() => {
     // Browser-style refresh: HTML re-reads its current page + rebuilds the preview (via the window

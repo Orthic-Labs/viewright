@@ -4,6 +4,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use tauri::State;
 
+use crate::app_paths::app_data_namespace;
 use crate::path_broker::PathBroker;
 
 const MAX_RECOVERY_BYTES: usize = 256 * 1024 * 1024;
@@ -24,17 +25,9 @@ struct RecoveryDocument {
     path: String,
 }
 
-fn recovery_namespace() -> &'static str {
-    if cfg!(debug_assertions) {
-        "ViewRightDev"
-    } else {
-        "ViewRight"
-    }
-}
-
 fn recovery_path() -> PathBuf {
     std::env::temp_dir()
-        .join(recovery_namespace())
+        .join(app_data_namespace())
         .join("setup-recovery-v1.json")
 }
 
@@ -178,7 +171,7 @@ mod tests {
 
     #[test]
     fn debug_recovery_uses_isolated_namespace() {
-        assert_eq!(recovery_namespace(), "ViewRightDev");
+        assert_eq!(app_data_namespace(), "ViewRightDev");
         assert!(recovery_path().ends_with("ViewRightDev/setup-recovery-v1.json"));
     }
 

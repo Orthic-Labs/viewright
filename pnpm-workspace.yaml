@@ -70,7 +70,6 @@ minimumReleaseAgeExclude:
   - '@rightkit/updates@0.2.1'
   - '@rightkit/updates@0.2.2'
   - '@rightkit/updates@0.2.3'
-  - 'mermaid@11.17.0'
 trustPolicy: no-downgrade
 
 onlyBuiltDependencies:
@@ -87,6 +86,6 @@ overrides:
   "@eigenpal/docx-editor-agents": "file:./vendor/docx-editor/packages/agents"
   undici: 7.29.0
   prosemirror-model: 1.25.11
-  prosemirror-view: 1.42.2
+  prosemirror-view: 1.42.3
   # GHSA-6gmq-8vp8-gcm6: docxtemplater still pins the vulnerable 0.9.x line.
   "@xmldom/xmldom": ">=0.9.12"

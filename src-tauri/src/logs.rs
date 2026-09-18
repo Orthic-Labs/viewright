@@ -6,20 +6,14 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const MAX_LOG_BYTES: u64 = 4 * 1024 * 1024;
+use crate::app_paths::app_data_namespace;
 
-fn data_dir_name() -> &'static str {
-    if cfg!(debug_assertions) {
-        "ViewRightDev"
-    } else {
-        "ViewRight"
-    }
-}
+const MAX_LOG_BYTES: u64 = 4 * 1024 * 1024;
 
 pub fn log_path() -> PathBuf {
     dirs::data_local_dir()
         .unwrap_or_else(|| PathBuf::from("."))
-        .join(data_dir_name())
+        .join(app_data_namespace())
         .join("logs")
         .join("events.jsonl")
 }

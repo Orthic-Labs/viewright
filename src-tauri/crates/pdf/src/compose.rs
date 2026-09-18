@@ -843,27 +843,8 @@ fn add_font_resource(
         .as_dict()
         .map_err(|_| PdfEditError::MalformedContent)?;
 
-    let existing_resources: Dictionary = match page_dict.get(b"Resources") {
-        Ok(Object::Reference(id)) => doc
-            .get_object(*id)
-            .ok()
-            .and_then(|o| o.as_dict().ok())
-            .cloned()
-            .unwrap_or_else(|| dictionary! {}),
-        Ok(Object::Dictionary(d)) => d.clone(),
-        _ => dictionary! {},
-    };
-
-    let mut fonts_dict: Dictionary = match existing_resources.get(b"Font") {
-        Ok(Object::Reference(id)) => doc
-            .get_object(*id)
-            .ok()
-            .and_then(|o| o.as_dict().ok())
-            .cloned()
-            .unwrap_or_else(|| dictionary! {}),
-        Ok(Object::Dictionary(d)) => d.clone(),
-        _ => dictionary! {},
-    };
+    let existing_resources = dict_entry_clone(doc, page_dict, b"Resources");
+    let mut fonts_dict = dict_entry_clone(doc, &existing_resources, b"Font");
 
     let mut counter = 1u32;
     let mut name = format!("VREdit{counter}");
@@ -881,6 +862,23 @@ fn add_font_resource(
     }
 
     Ok(name.into_bytes())
+}
+
+/// Clones the dictionary `dict[key]` resolves to — following one `/Reference` hop — or an empty
+/// dictionary when the key is absent, not a dictionary, or points at a broken/non-dictionary
+/// object. `add_font_resource` uses it so `/Resources` and `/Resources/Font` are always copied out
+/// before mutation (a dictionary shared with another page must never be mutated in place).
+fn dict_entry_clone(doc: &Document, dict: &Dictionary, key: &[u8]) -> Dictionary {
+    match dict.get(key) {
+        Ok(Object::Reference(id)) => doc
+            .get_object(*id)
+            .ok()
+            .and_then(|o| o.as_dict().ok())
+            .cloned()
+            .unwrap_or_else(|| dictionary! {}),
+        Ok(Object::Dictionary(d)) => d.clone(),
+        _ => dictionary! {},
+    }
 }
 
 /// One isolated `q / BT / Tf / rg / Tm / Tj / ET / Q` block showing `cid_codes` (Identity-H,
@@ -1102,7 +1100,7 @@ mod tests {
     use super::*;
     use lopdf::{dictionary, Object as LObject};
 
-    use crate::model::{GlyphId, PdfColor, PdfEditCommand, PdfOcrBackgroundProof};
+    use crate::model::{GlyphId, PdfColor, PdfEditCommand, PdfOcrBackgroundProof, PdfPageGraph};
 
     // -----------------------------------------------------------------------------------
     // Fixture builders — shared with the rest of the crate via `crate::test_fixtures`.
@@ -1172,15 +1170,9 @@ mod tests {
             font: &ResolvedPdfFont,
             text: &str,
         ) -> Result<Vec<GlyphId>, PdfEditError> {
-            let face = ttf_parser::Face::parse(&font.bytes, font.face_index)
-                .map_err(|_| PdfEditError::UnsupportedEncoding)?;
-            text.chars()
-                .map(|c| {
-                    face.glyph_index(c)
-                        .map(|g| GlyphId(g.0))
-                        .ok_or(PdfEditError::MissingGlyph)
-                })
-                .collect()
+            // The mock shares `pdf_font.rs`'s real mapping so tests exercise the same
+            // MissingGlyph/UnsupportedEncoding behavior the production resolver has.
+            crate::font::glyph_ids_for_text(&font.bytes, font.face_index, text)
         }
     }
 
@@ -1198,6 +1190,51 @@ mod tests {
         }
     }
 
+    /// The resolver every successful-embed test uses: catalog id `"test-font"` backed by the
+    /// installable five-glyph fixture font.
+    fn test_resolver() -> TestFontResolver {
+        TestFontResolver {
+            id: "test-font",
+            bytes: installable_font(),
+        }
+    }
+
+    /// A `ReplaceSourceText` command whose `before` mirrors `island` exactly (its text and
+    /// appearance — what a real edit session captures) and whose `after` carries the new
+    /// text/appearance. Mutate `island.locator` in place before calling to model a stale or
+    /// tampered locator.
+    fn replace_cmd(
+        id: &str,
+        island: &crate::model::PdfTextIsland,
+        after_text: &str,
+        after_appearance: PdfTextAppearance,
+        available_bounds: PdfRect,
+    ) -> PdfEditCommand {
+        PdfEditCommand::ReplaceSourceText {
+            id: id.to_string(),
+            locator: island.locator.clone(),
+            before: PdfTextEditState {
+                text: island.text.clone(),
+                appearance: island.appearance.clone(),
+            },
+            after: PdfTextEditState {
+                text: after_text.to_string(),
+                appearance: after_appearance,
+            },
+            available_bounds,
+        }
+    }
+
+    /// Reopen a composed candidate's bytes and re-walk `page`'s island graph — the shared tail of
+    /// every compose-then-verify test. Also returns the reopened `Document` for tests that inspect
+    /// raw page objects (annotations, appended content streams).
+    fn reinspect(candidate: &ComposedCandidate, page: u32) -> (Document, PdfPageGraph) {
+        let out = Document::load_mem(&candidate.bytes).expect("reopen candidate");
+        let graph =
+            walk_page_graph(&out, &document_sha256(&candidate.bytes), page).expect("reinspect");
+        (out, graph)
+    }
+
     // -----------------------------------------------------------------------------------
     // §9.1 Exact operand patch
     // -----------------------------------------------------------------------------------
@@ -1209,32 +1246,24 @@ mod tests {
         let sha = document_sha256(&source);
         let island = locate_island(&doc, &sha, 1, "Hello");
 
-        let command = PdfEditCommand::ReplaceSourceText {
-            id: "edit-1".to_string(),
-            locator: island.locator.clone(),
-            before: PdfTextEditState {
-                text: "Hello".to_string(),
-                appearance: island.appearance.clone(),
-            },
-            after: PdfTextEditState {
-                text: "Howdy".to_string(),
-                appearance: island.appearance.clone(),
-            },
-            available_bounds: PdfRect {
+        let command = replace_cmd(
+            "edit-1",
+            &island,
+            "Howdy",
+            island.appearance.clone(),
+            PdfRect {
                 x: 72.0,
                 y: 695.0,
                 width: 400.0,
                 height: 20.0,
             },
-        };
+        );
 
         let candidate = compose_candidate(&source, &[command], &FailingFontResolver)
             .expect("exact patch composes");
         assert_eq!(candidate.affected_pages, vec![1]);
 
-        let out = Document::load_mem(&candidate.bytes).expect("reopen candidate");
-        let graph =
-            walk_page_graph(&out, &document_sha256(&candidate.bytes), 1).expect("reinspect");
+        let (_, graph) = reinspect(&candidate, 1);
         assert!(graph.islands.iter().any(|isl| isl.text == "Howdy"));
         assert!(!graph.islands.iter().any(|isl| isl.text == "Hello"));
     }
@@ -1246,25 +1275,19 @@ mod tests {
         let sha = document_sha256(&source);
         let island = locate_island(&doc, &sha, 1, "Hi");
 
-        let command = PdfEditCommand::ReplaceSourceText {
-            id: "edit-overflow".to_string(),
-            locator: island.locator.clone(),
-            before: PdfTextEditState {
-                text: "Hi".to_string(),
-                appearance: island.appearance.clone(),
-            },
-            after: PdfTextEditState {
-                text: "This replacement text is far too long".to_string(),
-                appearance: island.appearance.clone(),
-            },
-            // Tiny available rect: the long replacement cannot fit.
-            available_bounds: PdfRect {
+        // Tiny available rect: the long replacement cannot fit.
+        let command = replace_cmd(
+            "edit-overflow",
+            &island,
+            "This replacement text is far too long",
+            island.appearance.clone(),
+            PdfRect {
                 x: 72.0,
                 y: 695.0,
                 width: 10.0,
                 height: 10.0,
             },
-        };
+        );
 
         let err = compose_candidate(&source, &[command], &FailingFontResolver)
             .expect_err("overflow must reject");
@@ -1304,29 +1327,23 @@ mod tests {
         }
         let base = doc_bytes(&annotated);
 
-        let command = PdfEditCommand::ReplaceSourceText {
-            id: "edit-1".to_string(),
-            locator: island.locator.clone(),
-            before: PdfTextEditState {
-                text: "Hello".to_string(),
-                appearance: island.appearance.clone(),
-            },
-            after: PdfTextEditState {
-                text: "Howdy".to_string(),
-                appearance: island.appearance.clone(),
-            },
-            available_bounds: PdfRect {
+        let command = replace_cmd(
+            "edit-1",
+            &island,
+            "Howdy",
+            island.appearance.clone(),
+            PdfRect {
                 x: 72.0,
                 y: 695.0,
                 width: 400.0,
                 height: 20.0,
             },
-        };
+        );
 
         let candidate = compose_candidate_on_base(&sha, &base, &[command], &FailingFontResolver)
             .expect("compose on annotated base");
 
-        let out = Document::load_mem(&candidate.bytes).expect("reopen candidate");
+        let (out, graph) = reinspect(&candidate, 1);
         let out_page_id = *out.get_pages().get(&1).expect("page 1 exists in candidate");
         let out_page_dict = out
             .get_object(out_page_id)
@@ -1338,8 +1355,6 @@ mod tests {
             "FreeText annotation must survive text composition"
         );
 
-        let graph =
-            walk_page_graph(&out, &document_sha256(&candidate.bytes), 1).expect("reinspect");
         assert!(graph.islands.iter().any(|isl| isl.text == "Howdy"));
         assert!(!graph.islands.iter().any(|isl| isl.text == "Hello"));
     }
@@ -1364,30 +1379,22 @@ mod tests {
         let doc = build_pdf(b"BT /F1 12 Tf 72 700 Td (Hello) Tj ET");
         let source = doc_bytes(&doc);
         let sha = document_sha256(&source);
-        let island = locate_island(&doc, &sha, 1, "Hello");
-
-        let mut locator = island.locator.clone();
-        locator.document_sha256 =
+        let mut island = locate_island(&doc, &sha, 1, "Hello");
+        island.locator.document_sha256 =
             "0000000000000000000000000000000000000000000000000000000000000000".to_string();
 
-        let command = PdfEditCommand::ReplaceSourceText {
-            id: "edit-stale".to_string(),
-            locator,
-            before: PdfTextEditState {
-                text: "Hello".to_string(),
-                appearance: island.appearance.clone(),
-            },
-            after: PdfTextEditState {
-                text: "Howdy".to_string(),
-                appearance: island.appearance.clone(),
-            },
-            available_bounds: PdfRect {
+        let command = replace_cmd(
+            "edit-stale",
+            &island,
+            "Howdy",
+            island.appearance.clone(),
+            PdfRect {
                 x: 72.0,
                 y: 695.0,
                 width: 400.0,
                 height: 20.0,
             },
-        };
+        );
 
         let err = compose_candidate(&source, &[command], &FailingFontResolver)
             .expect_err("stale source must reject");
@@ -1399,32 +1406,25 @@ mod tests {
         let doc = build_pdf(b"BT /F1 12 Tf 72 700 Td (Hello) Tj ET");
         let source = doc_bytes(&doc);
         let sha = document_sha256(&source);
-        let island = locate_island(&doc, &sha, 1, "Hello");
+        let mut island = locate_island(&doc, &sha, 1, "Hello");
 
         // `document_sha256` still matches (nothing about the document actually changed), but the
         // specific island_digest given doesn't correspond to any island the fresh walk produces —
         // models "same visible text but changed operand digest" (§14.1).
-        let mut locator = island.locator.clone();
-        locator.island_digest = format!("{}-tampered", locator.island_digest);
+        island.locator.island_digest = format!("{}-tampered", island.locator.island_digest);
 
-        let command = PdfEditCommand::ReplaceSourceText {
-            id: "edit-tampered".to_string(),
-            locator,
-            before: PdfTextEditState {
-                text: "Hello".to_string(),
-                appearance: island.appearance.clone(),
-            },
-            after: PdfTextEditState {
-                text: "Howdy".to_string(),
-                appearance: island.appearance.clone(),
-            },
-            available_bounds: PdfRect {
+        let command = replace_cmd(
+            "edit-tampered",
+            &island,
+            "Howdy",
+            island.appearance.clone(),
+            PdfRect {
                 x: 72.0,
                 y: 695.0,
                 width: 400.0,
                 height: 20.0,
             },
-        };
+        );
 
         let err = compose_candidate(&source, &[command], &FailingFontResolver)
             .expect_err("tampered digest must reject");
@@ -1445,34 +1445,23 @@ mod tests {
         // `one_operand` gate cannot apply regardless of appearance — always local rewrite.
         assert!(island.locator.spans.len() > 1);
 
-        let resolver = TestFontResolver {
-            id: "test-font",
-            bytes: installable_font(),
-        };
-        let command = PdfEditCommand::ReplaceSourceText {
-            id: "edit-split".to_string(),
-            locator: island.locator.clone(),
-            before: PdfTextEditState {
-                text: "CAR YOU LIST.".to_string(),
-                appearance: island.appearance.clone(),
-            },
-            after: PdfTextEditState {
-                text: "Hi".to_string(),
-                appearance: appearance("test-font", 20.0),
-            },
-            available_bounds: PdfRect {
+        let resolver = test_resolver();
+        let command = replace_cmd(
+            "edit-split",
+            &island,
+            "Hi",
+            appearance("test-font", 20.0),
+            PdfRect {
                 x: 72.0,
                 y: 690.0,
                 width: 400.0,
                 height: 40.0,
             },
-        };
+        );
 
         let candidate =
             compose_candidate(&source, &[command], &resolver).expect("local rewrite composes");
-        let out = Document::load_mem(&candidate.bytes).expect("reopen candidate");
-        let out_sha = document_sha256(&candidate.bytes);
-        let graph = walk_page_graph(&out, &out_sha, 1).expect("reinspect");
+        let (_, graph) = reinspect(&candidate, 1);
 
         // The old run's text is gone (bytes blanked in place) and the new run round-trips through
         // the freshly embedded Type0/CIDFontType2/ToUnicode subset exactly as "Hi".
@@ -1491,36 +1480,25 @@ mod tests {
         let island = locate_island(&doc, &sha, 1, "Hello");
         assert_eq!(island.locator.spans.len(), 1);
 
-        let resolver = TestFontResolver {
-            id: "test-font",
-            bytes: installable_font(),
-        };
-        let command = PdfEditCommand::ReplaceSourceText {
-            id: "edit-appearance".to_string(),
-            locator: island.locator.clone(),
-            before: PdfTextEditState {
-                text: "Hello".to_string(),
-                appearance: island.appearance.clone(),
-            },
-            // Different font_id/size than `before` — same_font_encoding is false, so this must
-            // route to LocalTextObjectRewrite despite a single-span locator.
-            after: PdfTextEditState {
-                text: "Hi".to_string(),
-                appearance: appearance("test-font", 24.0),
-            },
-            available_bounds: PdfRect {
+        let resolver = test_resolver();
+        // Different font_id/size than `before` — same_font_encoding is false, so this must
+        // route to LocalTextObjectRewrite despite a single-span locator.
+        let command = replace_cmd(
+            "edit-appearance",
+            &island,
+            "Hi",
+            appearance("test-font", 24.0),
+            PdfRect {
                 x: 72.0,
                 y: 690.0,
                 width: 400.0,
                 height: 40.0,
             },
-        };
+        );
 
         let candidate =
             compose_candidate(&source, &[command], &resolver).expect("compose succeeds");
-        let out = Document::load_mem(&candidate.bytes).expect("reopen candidate");
-        let out_sha = document_sha256(&candidate.bytes);
-        let graph = walk_page_graph(&out, &out_sha, 1).expect("reinspect");
+        let (_, graph) = reinspect(&candidate, 1);
         assert!(graph.islands.iter().any(|isl| isl.text == "Hi"));
     }
 
@@ -1533,10 +1511,7 @@ mod tests {
         let doc = build_pdf(b"BT /F1 12 Tf 72 700 Td (Existing) Tj ET");
         let source = doc_bytes(&doc);
 
-        let resolver = TestFontResolver {
-            id: "test-font",
-            bytes: installable_font(),
-        };
+        let resolver = test_resolver();
         let command = PdfEditCommand::AddText {
             id: "add-1".to_string(),
             page: 1,
@@ -1549,9 +1524,7 @@ mod tests {
             compose_candidate(&source, &[command], &resolver).expect("add text composes");
         assert_eq!(candidate.affected_pages, vec![1]);
 
-        let out = Document::load_mem(&candidate.bytes).expect("reopen candidate");
-        let out_sha = document_sha256(&candidate.bytes);
-        let graph = walk_page_graph(&out, &out_sha, 1).expect("reinspect");
+        let (_, graph) = reinspect(&candidate, 1);
 
         assert!(graph.islands.iter().any(|isl| isl.text == "Existing"));
         assert!(graph.islands.iter().any(|isl| isl.text == "Hi"));
@@ -1562,10 +1535,7 @@ mod tests {
         let doc = build_pdf(b"BT /F1 12 Tf 72 700 Td (Existing) Tj ET");
         let source = doc_bytes(&doc);
         // `installable_font` only maps A, B, C, H, i.
-        let resolver = TestFontResolver {
-            id: "test-font",
-            bytes: installable_font(),
-        };
+        let resolver = test_resolver();
         let command = PdfEditCommand::AddText {
             id: "add-missing".to_string(),
             page: 1,
@@ -1618,10 +1588,7 @@ mod tests {
     fn correct_ocr_text_appends_cover_and_type0_text_stream() {
         let doc = build_pdf(b"BT /F1 12 Tf 72 700 Td (Existing) Tj ET");
         let source = doc_bytes(&doc);
-        let resolver = TestFontResolver {
-            id: "test-font",
-            bytes: installable_font(),
-        };
+        let resolver = test_resolver();
         let command = ocr_command(
             "ocr-1",
             "line-1",
@@ -1634,7 +1601,7 @@ mod tests {
             },
         );
         let candidate = compose_candidate(&source, &[command], &resolver).expect("compose OCR");
-        let out = Document::load_mem(&candidate.bytes).expect("reopen candidate");
+        let (out, graph) = reinspect(&candidate, 1);
         let page_id = out.get_pages()[&1];
         let page = out
             .get_object(page_id)
@@ -1666,8 +1633,6 @@ mod tests {
         assert_eq!(&operators[..5], &["q", "rg", "re", "f", "Q"]);
         assert!(operators.windows(2).any(|window| window == ["BT", "Tf"]));
 
-        let out_sha = document_sha256(&candidate.bytes);
-        let graph = walk_page_graph(&out, &out_sha, 1).expect("reinspect");
         assert!(graph.islands.iter().any(|island| island.text == "Hi"));
     }
 
@@ -1675,10 +1640,7 @@ mod tests {
     fn correct_ocr_text_duplicate_line_id_last_wins() {
         let doc = build_pdf(b"BT /F1 12 Tf 72 700 Td (Existing) Tj ET");
         let source = doc_bytes(&doc);
-        let resolver = TestFontResolver {
-            id: "test-font",
-            bytes: installable_font(),
-        };
+        let resolver = test_resolver();
         let rect = PdfRect {
             x: 100.0,
             y: 100.0,
@@ -1690,9 +1652,7 @@ mod tests {
             ocr_command("ocr-new", "line-1", "Hi", rect),
         ];
         let candidate = compose_candidate(&source, &commands, &resolver).expect("compose OCR");
-        let out = Document::load_mem(&candidate.bytes).expect("reopen candidate");
-        let out_sha = document_sha256(&candidate.bytes);
-        let graph = walk_page_graph(&out, &out_sha, 1).expect("reinspect");
+        let (_, graph) = reinspect(&candidate, 1);
         assert_eq!(
             graph
                 .islands
@@ -1714,10 +1674,7 @@ mod tests {
             .expect("dict")
             .set("Rotate", 90);
         let rotated_source = doc_bytes(&rotated);
-        let resolver = TestFontResolver {
-            id: "test-font",
-            bytes: installable_font(),
-        };
+        let resolver = test_resolver();
         let rect = PdfRect {
             x: 100.0,
             y: 100.0,

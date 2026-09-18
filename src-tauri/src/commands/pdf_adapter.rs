@@ -31,6 +31,16 @@ pub use viewright_pdf::save::{
     PdfCommitResult, PdfSaveTokenStore, PreparePdfSaveRequestMeta, PreparedPdfSaveMeta,
 };
 
+/// `authorize_existing_for_read` + `fs::read` as one unit for the commit path, where the
+/// broker is re-resolved inside the blocking closure and auth+read already sit together.
+/// Commands that must keep the disk read on the blocking pool split these two calls instead:
+/// authorize before `spawn_blocking`, `fs::read` inside it.
+fn read_authorized_pdf_bytes(broker: &PathBroker, path: &str) -> Result<Vec<u8>, PdfEditError> {
+    let read_path =
+        authorize_existing_for_read(path, broker).map_err(|_| PdfEditError::MalformedContent)?;
+    std::fs::read(&read_path).map_err(|_| PdfEditError::MalformedContent)
+}
+
 /// Inspects one page of the PDF at `path`, producing its authoritative source graph (§5).
 ///
 /// Authorization mirrors every other read-oriented PDF command in this codebase: `path` must
@@ -110,9 +120,10 @@ pub async fn prepare_pdf_save(
     }
 
     // Authorization stays ahead of the heavy work; the disk read + SHA-256 + compose + structural
-    // recheck + token staging run on a blocking-pool thread so a large document can't starve the
-    // async runtime's core workers. `State<'_, T>` is a non-'static borrow, so the token store is
-    // re-resolved from the `AppHandle` inside the closure (same pattern as `read_clipboard_content`).
+    // recheck + token staging run on a blocking-pool thread so a large document can't
+    // starve the async runtime's core workers. `State<'_, T>` is a non-'static borrow, so the
+    // token store is re-resolved from the `AppHandle` inside the closure (same pattern as
+    // `read_clipboard_content`).
     let read_path = authorize_existing_for_read(&request.source_path, &broker)
         .map_err(|_| PdfEditError::MalformedContent)?;
     tauri::async_runtime::spawn_blocking(move || {
@@ -179,9 +190,7 @@ pub async fn commit_pdf_save(
         let broker = app.state::<PathBroker>();
         let (source_path, candidate_bytes, result) =
             resolve_commit(&tokens, &token, target_path, |source_path| {
-                let read_path = authorize_existing_for_read(source_path, &broker)
-                    .map_err(|_| PdfEditError::MalformedContent)?;
-                std::fs::read(&read_path).map_err(|_| PdfEditError::MalformedContent)
+                read_authorized_pdf_bytes(&broker, source_path)
             })?;
 
         let write_path = broker

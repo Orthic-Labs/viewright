@@ -4,36 +4,20 @@ import { baseKeymap } from "prosemirror-commands";
 import { history, redo, undo } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
 import type { Node as ProseMirrorNode } from "prosemirror-model";
-import {
-  AllSelection,
-  EditorState,
-  Selection,
-  TextSelection,
-  type Transaction,
-  type Selection as SelectionType,
-} from "prosemirror-state";
+import { EditorState, TextSelection, type Transaction } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
-import type { SearchOptions, SearchProvider, SearchResult } from "../types";
-import type { TextMatch, TextNodeMapping } from "../searchUtils";
-import {
-  applyHighlights,
-  clearHighlights,
-  findLiteralMatches,
-  mapOffsetToDOM,
-} from "../searchUtils";
+import type { SearchProvider } from "../types";
+import { clearHighlights } from "../searchUtils";
 import { logEvent, logPerf } from "../../state/diagnostics";
 import { scheduleAfterPaint } from "../../app/deferredMount";
 import "./markdownLiveEditor.css";
 import "./markdownCodeFence.css";
 import {
   markdownToPmDoc,
-  normalizeSoftWraps,
   outlineHeadingsFor,
   pmDocToMarkdown,
   shouldParseMarkdownPaste,
 } from "./markdownHybridMarkdown";
-import { readRelativeAsset } from "../../state/tauriBridge";
-import { bytesToBase64 } from "../base64";
 import { collectSourceMapHeadings, type MappedMarkdownHeading } from "./markdownTools";
 import {
   RenderedRawBlockView,
@@ -47,56 +31,38 @@ import {
   classifyMarkdownTransaction,
   commitOptionsForIntent,
 } from "./projection/markdownTransactionIntent";
-import {
-  blockStart,
-  logicalSourceToPmPosition,
-  pmSelectionToLogicalRange,
-  positionedRawTextLeaves,
-} from "./projection/pmSelectionBridge";
+import { pmSelectionToLogicalRange } from "./projection/pmSelectionBridge";
 import { projectMarkdownToPm } from "./projection/MarkdownProjection";
-import { markdownHybridSchema } from "./markdownHybridSchema";
-import { getMarkdownTableContext, markdownTablePlugins } from "./tables/markdownTableCommands";
-import type { MarkdownTableContext } from "./tables/markdownTableCommands";
 import {
-  decodeBase64Bytes,
-  NativeMarkdownAssetClient,
-  validateMarkdownAsset,
-} from "./assets/markdownAsset";
-import { DEFAULT_MARKDOWN_ASSET_SETTINGS } from "./assets/markdownAssetSettings";
-import { smartPaste } from "./assets/smartPaste";
+  captureTopLevelSelection,
+  createStateFromCore,
+  createStateFromMergedDoc,
+  getTableContext,
+  isBlankDoc,
+  markdownOffsetForSelection,
+  mergeDocsPreservingIdentities,
+  sameTableContext,
+  selectAllMarkdown,
+} from "./projection/pmEditorState";
+import { markdownHybridSchema } from "./markdownHybridSchema";
+import { markdownTablePlugins } from "./tables/markdownTableCommands";
+import type { MarkdownTableContext } from "./tables/markdownTableCommands";
 import { MarkdownImageNodeView } from "./inlineEditing/MarkdownImageNodeView";
 import { CodeFenceNodeView } from "./codeFence/CodeFenceNodeView";
 import { codeFenceHighlightPlugin } from "./codeFence/codeFenceHighlight";
-import {
-  insertLocalMarkdownImage,
-  insertImageUrl as _insertImageUrl,
-  kindForMime,
-  mimeFromFileName,
-  altPrefillFromFileName,
-  isImageMime,
-  type MarkdownLogicalBookmark,
-} from "./assets/markdownImage";
+import { isImageMime, mimeFromFileName } from "./assets/markdownImage";
 import { MarkdownImageDialog } from "./commands/MarkdownImageDialog";
 import { MarkdownInsertMenu } from "./insert/MarkdownInsertMenu";
-import {
-  canMoveMarkdownBlock,
-  computeMoveMarkdownBlock,
-  topLevelMarkdownBlockIndexAt,
-  type MoveMarkdownBlockDirection,
-} from "./core/moveMarkdownBlock";
-import { registerMarkdownDropTarget, type NativeDropPayload } from "../../app/dropCoordination";
 import { useOptionalBlockDrafts } from "../../app/BlockDraftContext";
-import {
-  replaceWholeDocumentWithMarkdown,
-  searchMappingsFor,
-  selectBlockFromLeftEdge,
-} from "./markdownHybridDom";
+import { replaceWholeDocumentWithMarkdown, selectBlockFromLeftEdge } from "./markdownHybridDom";
 import {
   acquireMarkdownResource,
   createMarkdownWork,
   getMarkdownColdTabState,
   rememberMarkdownColdTabState,
 } from "./markdownResourceLifecycle";
+import { FIND_REPLACE_META, useMarkdownSearchProvider } from "./useMarkdownSearchProvider";
+import { useMarkdownImageIngest } from "./assets/useMarkdownImageIngest";
 
 interface Props {
   text: string;
@@ -131,70 +97,6 @@ export interface MarkdownToolbarState {
   readonly highlight: boolean;
 }
 
-const EMPTY_SEARCH: SearchResult = { count: 0, activeIndex: -1 };
-const FIND_REPLACE_META = "viewright:markdown-find-replace";
-
-function editablePmRangeForMatch(
-  view: EditorView,
-  mappings: TextNodeMapping[],
-  match: TextMatch,
-): { from: number; to: number } | null {
-  try {
-    const start = mapOffsetToDOM(mappings, match.start);
-    const end = mapOffsetToDOM(mappings, match.end);
-    const from = view.posAtDOM(start.node, start.offset, -1);
-    const to = view.posAtDOM(end.node, end.offset, 1);
-    if (from >= to) return null;
-    const $from = view.state.doc.resolve(from);
-    const $to = view.state.doc.resolve(to);
-    if (!$from.sameParent($to) || !$from.parent.isTextblock) return null;
-    return { from, to };
-  } catch {
-    return null;
-  }
-}
-
-function isBlankDoc(doc: ProseMirrorNode) {
-  return (
-    doc.childCount === 1 && doc.firstChild?.type.name === "paragraph" && doc.textContent === ""
-  );
-}
-
-function captureLogicalBookmark(
-  core: MarkdownDocumentCore,
-  view: EditorView,
-  position?: { x: number; y: number },
-): { bookmark: MarkdownLogicalBookmark; release: () => void } {
-  const snapshot = core.snapshot();
-  let selection: SelectionType = view.state.selection;
-  if (position) {
-    const point = view.posAtCoords({ left: position.x, top: position.y });
-    if (point) {
-      try {
-        selection = Selection.near(view.state.doc.resolve(point.pos), 1);
-      } catch {
-        // Keep current selection when native coordinates resolve outside valid PM content.
-      }
-    }
-  }
-  const mapped = pmSelectionToLogicalRange(view.state.doc, selection, snapshot);
-  const summaries: MarkdownLogicalBookmark["summaries"] = [];
-  const unsubscribe = core.subscribe(0, (summary) => {
-    if (summary.revision > snapshot.revision) summaries.push(summary);
-  });
-  return {
-    bookmark: {
-      from: Math.min(mapped.anchor, mapped.head),
-      to: Math.max(mapped.anchor, mapped.head),
-      revision: snapshot.revision,
-      summaries,
-    },
-    release: unsubscribe,
-  };
-}
-
-const _keepImageFns = [insertLocalMarkdownImage, _insertImageUrl] as const;
-void _keepImageFns;
 export function MarkdownEditor({
   text,
   onChange,
@@ -252,11 +154,6 @@ export function MarkdownEditor({
     sourceHeadings,
     registry: blockDrafts ?? undefined,
   });
-  const searchStateRef = useRef<{ query: string; options: SearchOptions; activeIndex: number }>({
-    query: "",
-    options: { matchCase: false, wholeWord: false },
-    activeIndex: -1,
-  });
   const [imageDialogOpen, setImageDialogOpen] = useState(false);
   const imageSelectionRef = useRef<{ from: number; to: number } | undefined>(undefined);
   const seenImageDialogRequestRef = useRef(requestImageDialog ?? 0);
@@ -306,93 +203,7 @@ export function MarkdownEditor({
     onChangeRef.current(pmDocToMarkdown(doc));
   }, []);
 
-  const runFind = useCallback(
-    (query: string, options: SearchOptions, requestedIndex = 0): SearchResult => {
-      const view = viewRef.current;
-      if (!view || !query) {
-        clearHighlights();
-        searchStateRef.current = { query, options, activeIndex: -1 };
-        return EMPTY_SEARCH;
-      }
-
-      const { text: flatText, mappings } = searchMappingsFor(view.dom);
-      const matches = findLiteralMatches(flatText, query, options);
-      if (!matches.length) {
-        clearHighlights();
-        searchStateRef.current = { query, options, activeIndex: -1 };
-        return EMPTY_SEARCH;
-      }
-
-      const activeIndex = ((requestedIndex % matches.length) + matches.length) % matches.length;
-      const ranges = matches.map((match) => {
-        const start = mapOffsetToDOM(mappings, match.start);
-        const end = mapOffsetToDOM(mappings, match.end);
-        const range = document.createRange();
-        range.setStart(start.node, start.offset);
-        range.setEnd(end.node, end.offset);
-        return range;
-      });
-      applyHighlights(ranges, activeIndex);
-      ranges[activeIndex]?.startContainer.parentElement?.scrollIntoView?.({ block: "center" });
-      searchStateRef.current = { query, options, activeIndex };
-      return { count: matches.length, activeIndex };
-    },
-    [],
-  );
-
-  const stepFind = useCallback(
-    (direction: 1 | -1): SearchResult => {
-      const state = searchStateRef.current;
-      if (!state.query || state.activeIndex < 0) return EMPTY_SEARCH;
-      return runFind(state.query, state.options, state.activeIndex + direction);
-    },
-    [runFind],
-  );
-
-  const replaceFindMatch = useCallback(
-    (replacement: string): SearchResult => {
-      const view = viewRef.current;
-      const state = searchStateRef.current;
-      if (!view || !state.query || state.activeIndex < 0) return EMPTY_SEARCH;
-      const { text: flatText, mappings } = searchMappingsFor(view.dom);
-      const matches = findLiteralMatches(flatText, state.query, state.options);
-      const match = matches[state.activeIndex];
-      const range = match ? editablePmRangeForMatch(view, mappings, match) : null;
-      if (!range) return runFind(state.query, state.options, state.activeIndex + 1);
-      view.dispatch(
-        view.state.tr
-          .insertText(replacement, range.from, range.to)
-          .setMeta(FIND_REPLACE_META, { label: "Replace" }),
-      );
-      return runFind(state.query, state.options, state.activeIndex);
-    },
-    [runFind],
-  );
-
-  const replaceAllFindMatches = useCallback(
-    (replacement: string): SearchResult => {
-      const view = viewRef.current;
-      const state = searchStateRef.current;
-      if (!view || !state.query) return EMPTY_SEARCH;
-      const { text: flatText, mappings } = searchMappingsFor(view.dom);
-      const ranges = findLiteralMatches(flatText, state.query, state.options)
-        .map((match) => editablePmRangeForMatch(view, mappings, match))
-        .filter((range): range is { from: number; to: number } => range !== null)
-        .sort((left, right) => right.from - left.from);
-      if (!ranges.length) return runFind(state.query, state.options, 0);
-      let transaction = view.state.tr;
-      for (const range of ranges)
-        transaction = transaction.insertText(replacement, range.from, range.to);
-      view.dispatch(transaction.setMeta(FIND_REPLACE_META, { label: "Replace" }));
-      return runFind(state.query, state.options, 0);
-    },
-    [runFind],
-  );
-
-  const refreshFind = useCallback(() => {
-    const state = searchStateRef.current;
-    if (state.query) runFind(state.query, state.options, state.activeIndex);
-  }, [runFind]);
+  const { refreshFind } = useMarkdownSearchProvider({ viewRef, registerSearchProvider });
 
   // Reports the current table context upward, but only when it is semantically different from
   // the last reported value. This keeps equivalent contexts (same rows/columns/applicability,
@@ -469,265 +280,15 @@ export function MarkdownEditor({
     [core],
   );
 
-  const pasteThroughCore = useCallback(
-    (view: EditorView, event: ClipboardEvent): boolean => {
-      if (!core) return false;
-      const html = event.clipboardData?.getData("text/html") ?? "";
-      const text = event.clipboardData?.getData("text/plain") ?? "";
-      if (!html) return false;
-      event.preventDefault();
-      const snapshot = core.snapshot();
-      const logicalSelection = pmSelectionToLogicalRange(
-        view.state.doc,
-        view.state.selection,
-        snapshot,
-      );
-      const client = new NativeMarkdownAssetClient();
-      const saved: string[] = [];
-      void (async () => {
-        try {
-          const result = await smartPaste({
-            html,
-            text,
-            documentBasename: core.state.documentId.split(/[\\/]/).pop() ?? "document",
-            settings: DEFAULT_MARKDOWN_ASSET_SETTINGS,
-            insertAt: logicalSelection.head,
-            resolveAssetPath: async (payload) => {
-              const error = validateMarkdownAsset(payload);
-              if (error) throw error;
-              const asset = await client.save({
-                payloadBase64: assetPayloadBase64(payload.source),
-                hintName: payload.hintName,
-                mimeKind: payload.mimeKind,
-                documentPath: core.state.documentId,
-              });
-              if (asset.rollbackToken) saved.push(asset.rollbackToken);
-              return asset.relativePath;
-            },
-          });
-          const pasted = markdownToPmDoc(result.edits[0]?.insert ?? "");
-          const after = view.state.apply(
-            view.state.tr.replaceSelection(pasted.slice(0, pasted.content.size)),
-          ).doc;
-          commitPmTransactionToCore(core, view.state.doc, after, {
-            origin: "hybrid",
-            label: "Paste",
-            isolateHistory: true,
-            expectedRevision: snapshot.revision,
-            fallbackSource: () => pmDocToMarkdown(after),
-          });
-          await Promise.all(saved.map((token) => client.commit(token)));
-        } catch {
-          await Promise.all(saved.map((token) => client.rollback(token)));
-        }
-      })();
-      return true;
-    },
-    [core],
-  );
-
   // --- Image: Paste / Drop / Toolbar pipeline (M3) ---
-  const insertImagesFromFiles = useCallback(
-    async (
-      files: File[],
-      view: EditorView,
-      bookmarkAndRelease?: { bookmark: MarkdownLogicalBookmark; release: () => void },
-    ) => {
-      if (!core || !files.length) return;
-      const images = files.filter((f) => isImageMime(f.type) || !!mimeFromFileName(f.name));
-      if (!images.length) return;
-      const captured = bookmarkAndRelease ?? captureLogicalBookmark(core, view);
-      let currentDocumentPath = documentPath;
-      const client = new NativeMarkdownAssetClient();
-      try {
-        for (const file of images) {
-          const kind = kindForMime(file.type) ?? mimeFromFileName(file.name);
-          if (!kind) continue;
-          const bytes = new Uint8Array(await file.arrayBuffer());
-          const result = await insertLocalMarkdownImage({
-            core,
-            documentPath: currentDocumentPath,
-            bookmark: captured.bookmark,
-            file: { bytes, name: file.name, mime: kind },
-            hintName: file.name,
-            mimeKind: kind,
-            alt: altPrefillFromFileName(file.name),
-            assetClient: client,
-            getDocumentText: () => core.snapshot().logicalSource,
-            onSaveAsSuccess: (newPath) => {
-              currentDocumentPath = newPath;
-              onSaveAsSuccessRef.current?.(newPath);
-            },
-          });
-          if (!result.ok) throw new Error(result.error ?? "Image insertion failed");
-        }
-      } catch (e) {
-        console.error("[MarkdownEditor] image drop/paste failed:", e);
-      } finally {
-        captured.release();
-      }
-    },
-    [core, documentPath],
-  );
-
-  const handleImagePaste = useCallback(
-    (view: EditorView, event: ClipboardEvent): boolean => {
-      if (!core) return false;
-      const dt = event.clipboardData;
-      if (!dt) return false;
-      // 1) Check DataTransfer items for image/* kind=file
-      const items = dt.items;
-      if (items) {
-        const imageFiles: File[] = [];
-        for (let i = 0; i < items.length; i++) {
-          const it = items[i];
-          if (!it) continue;
-          if (it.kind === "file" && it.type.startsWith("image/")) {
-            const f = it.getAsFile();
-            if (f) imageFiles.push(f);
-          }
-        }
-        if (imageFiles.length) {
-          event.preventDefault();
-          void insertImagesFromFiles(imageFiles, view);
-          return true;
-        }
-      }
-      // 2) Check DataTransfer files (copied-file may appear here on some platforms)
-      const files = dt.files;
-      if (files && files.length) {
-        const imgs = Array.from(files).filter(
-          (f) => isImageMime(f.type) || !!mimeFromFileName(f.name),
-        );
-        if (imgs.length) {
-          event.preventDefault();
-          void insertImagesFromFiles(imgs, view);
-          return true;
-        }
-      }
-      // 3) Raw bitmap fallback via Tauri clipboard (async) – only if no html/text paste would otherwise handle
-      // If html is empty, try async Tauri readClipboardContent
-      const html = dt.getData("text/html");
-      const plain = dt.getData("text/plain");
-      if (!html && !plain) {
-        // Tauri returns broker-granted paths for copied files/bitmaps. Suppress native open-file
-        // handling when clipboard carries no text, then insert decoded bytes through normal asset flow.
-        event.preventDefault();
-        void (async () => {
-          try {
-            const { readClipboardContent } = await import("../../state/tauriBridge");
-            const clip = await readClipboardContent();
-            const paths =
-              clip.kind === "image" && clip.path
-                ? [clip.path]
-                : clip.kind === "files"
-                  ? clip.paths
-                  : [];
-            if (!paths.length) return;
-            const { readRelativeAsset } = await import("../../state/tauriBridge");
-            const files: File[] = [];
-            for (const path of paths) {
-              const name = path.split(/[\\/]/).pop() || "clipboard-image";
-              const asset = await readRelativeAsset(path, name);
-              if (!asset) continue;
-              const kind = kindForMime(asset.mime) ?? mimeFromFileName(name);
-              const bytes = decodeBase64Bytes(asset.base64);
-              if (!kind || !bytes) continue;
-              const fileBytes = new Uint8Array(new ArrayBuffer(bytes.byteLength));
-              fileBytes.set(bytes);
-              files.push(new File([fileBytes.buffer], name, { type: asset.mime }));
-            }
-            if (files.length) {
-              await insertImagesFromFiles(files, view);
-            }
-          } catch {
-            // ignore
-          }
-        })();
-      }
-      return false;
-    },
-    [core, insertImagesFromFiles],
-  );
-
-  const handleImageDrop = useCallback(
-    (view: EditorView, event: DragEvent): boolean => {
-      const dt = (event as unknown as { dataTransfer?: DataTransfer }).dataTransfer;
-      if (!dt) return false;
-      const files = Array.from(dt.files ?? []);
-      const images = files.filter((f) => isImageMime(f.type) || !!mimeFromFileName(f.name));
-      if (!images.length) return false;
-      if (!core) return false;
-      // Non-image drops retain existing app behavior (open-file).
-      event.preventDefault();
-      event.stopPropagation();
-      const coords = { left: (event as MouseEvent).clientX, top: (event as MouseEvent).clientY };
-      const pos = view.posAtCoords(coords);
-      const captured = captureLogicalBookmark(core, view, {
-        x: (event as MouseEvent).clientX,
-        y: (event as MouseEvent).clientY,
-      });
-      if (pos && pos.pos !== undefined) {
-        const tr = view.state.tr.setSelection(TextSelection.create(view.state.doc, pos.pos));
-        view.dispatch(tr);
-      }
-      void insertImagesFromFiles(images, view, captured);
-      return true;
-    },
-    [core, insertImagesFromFiles],
-  );
-
-  const consumeNativeImageDrop = useCallback(
-    async (
-      payload: NativeDropPayload,
-      context: { isCancelled: () => boolean },
-    ): Promise<readonly string[]> => {
-      if (!core) return [];
-      const view = viewRef.current;
-      if (!view) return [];
-      const captured = captureLogicalBookmark(core, view, payload.position);
-      let currentDocumentPath = documentPath;
-      const consumed: string[] = [];
-      try {
-        for (const path of payload.paths) {
-          if (context.isCancelled()) break;
-          const name = path.split(/[\\/]/).pop() || "dropped-image";
-          const asset = await readRelativeAsset(path, name);
-          if (context.isCancelled() || !asset) break;
-          const bytes = decodeBase64Bytes(asset.base64);
-          const mimeKind = kindForMime(asset.mime) ?? mimeFromFileName(name);
-          if (context.isCancelled() || !bytes || !mimeKind) break;
-          const result = await insertLocalMarkdownImage({
-            core,
-            documentPath: currentDocumentPath,
-            bookmark: captured.bookmark,
-            file: { bytes, name, mime: mimeKind },
-            hintName: name,
-            mimeKind,
-            alt: altPrefillFromFileName(name),
-            getDocumentText: () => core.snapshot().logicalSource,
-            isCancelled: context.isCancelled,
-            onSaveAsSuccess: async (newPath) => {
-              currentDocumentPath = newPath;
-              await onSaveAsSuccessRef.current?.(newPath);
-            },
-          });
-          if (context.isCancelled() || !result.ok) break;
-          consumed.push(path);
-        }
-      } finally {
-        captured.release();
-      }
-      return consumed;
-    },
-    [core, documentPath],
-  );
-
-  useEffect(() => {
-    const host = hostRef.current;
-    if (!host || !core) return;
-    return registerMarkdownDropTarget(host, consumeNativeImageDrop);
-  }, [core, consumeNativeImageDrop]);
+  const { pasteThroughCore, insertImagesFromFiles, handleImagePaste, handleImageDrop } =
+    useMarkdownImageIngest({
+      core,
+      documentPath,
+      hostRef,
+      viewRef,
+      onSaveAsSuccessRef,
+    });
 
   const focusFromShell = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
     const view = viewRef.current;
@@ -1136,38 +697,6 @@ export function MarkdownEditor({
   ]);
 
   useEffect(() => {
-    if (!registerSearchProvider) return;
-    const provider: SearchProvider = {
-      kind: "markdown-preview",
-      canReplace: true,
-      supportsMatchCase: true,
-      supportsWholeWord: true,
-      find: runFind,
-      next: () => stepFind(1),
-      prev: () => stepFind(-1),
-      replace: replaceFindMatch,
-      replaceAll: replaceAllFindMatches,
-      seek: (matchIndex) => {
-        const state = searchStateRef.current;
-        if (state.query) runFind(state.query, state.options, matchIndex);
-      },
-      close: () => {
-        searchStateRef.current = {
-          query: "",
-          options: searchStateRef.current.options,
-          activeIndex: -1,
-        };
-        clearHighlights();
-      },
-    };
-    registerSearchProvider(provider);
-    return () => {
-      provider.close();
-      registerSearchProvider(null);
-    };
-  }, [registerSearchProvider, replaceAllFindMatches, replaceFindMatch, runFind, stepFind]);
-
-  useEffect(() => {
     const view = viewRef.current;
     if (core) return;
     if (!view || view.isDestroyed || pmDocToMarkdown(view.state.doc) === text) return;
@@ -1211,284 +740,4 @@ export function MarkdownEditor({
       )}
     </div>
   );
-}
-
-interface TextblockSelection {
-  readonly kind: "textblock";
-  readonly childPath: readonly number[];
-  readonly offset: number;
-}
-
-interface TopLevelSelection {
-  readonly kind: "top-level";
-  readonly index: number;
-  readonly relativeHead: number;
-}
-
-function captureTopLevelSelection(state: EditorState): TextblockSelection | TopLevelSelection {
-  for (let depth = state.selection.$head.depth; depth > 0; depth--) {
-    if (!state.selection.$head.node(depth).isTextblock) continue;
-    return {
-      kind: "textblock",
-      childPath: Array.from({ length: depth }, (_, current) =>
-        state.selection.$head.index(current),
-      ),
-      offset: state.selection.$head.parentOffset,
-    };
-  }
-  const index = state.selection.$head.index(0);
-  let blockStart = 0;
-  for (let current = 0; current < index; current++) blockStart += state.doc.child(current).nodeSize;
-  return { kind: "top-level", index, relativeHead: state.selection.head - blockStart };
-}
-
-/**
- * Merge a freshly projected doc with the previous view doc, reusing
- * node identities where the v2 source-map attests the block is unchanged.
- * This guarantees at most one projection rebuild per Done while preserving
- * ProseMirror node objects for unaffected blocks, so decorations and
- * NodeViews survive. The projection cache already limits rebuilds to
- * revision changes; the merge limits churn to the affected block(s).
- */
-function mergeDocsPreservingIdentities(
-  oldDoc: ProseMirrorNode,
-  freshDoc: ProseMirrorNode,
-): ProseMirrorNode {
-  if (oldDoc.eq(freshDoc)) return oldDoc;
-  const oldById = new Map<string, ProseMirrorNode>();
-  oldDoc.forEach((node) => {
-    const id = String(node.attrs.blockId ?? "");
-    if (id) oldById.set(id, node);
-  });
-  const newChildren: ProseMirrorNode[] = [];
-  let allReused = true;
-  freshDoc.forEach((node) => {
-    const id = String(node.attrs.blockId ?? "");
-    const sig = String(node.attrs.rawSignature ?? "");
-    const old = id ? oldById.get(id) : null;
-    if (
-      old &&
-      String(old.attrs.rawSignature ?? "") === sig &&
-      old.type === node.type &&
-      old.eq(node)
-    ) {
-      newChildren.push(old);
-    } else {
-      newChildren.push(node);
-      allReused = false;
-    }
-  });
-  if (
-    allReused &&
-    newChildren.length === oldDoc.childCount &&
-    newChildren.every((c, i) => c === oldDoc.child(i)) &&
-    String(oldDoc.attrs.trailing ?? "") === String(freshDoc.attrs.trailing ?? "")
-  ) {
-    return oldDoc;
-  }
-  return freshDoc.type.create(freshDoc.attrs, newChildren, freshDoc.marks);
-}
-
-function selectionForDoc(
-  doc: ProseMirrorNode,
-  core: MarkdownDocumentCore,
-  preservedSelection?: TextblockSelection | TopLevelSelection,
-  selectionHint?: { anchor: number; head: number } | null,
-): Selection | undefined {
-  if (selectionHint) {
-    const snap = core.snapshot();
-    const anchor = logicalSourceToPmPosition(doc, selectionHint.anchor, snap);
-    const head = logicalSourceToPmPosition(doc, selectionHint.head, snap);
-    return anchor === 0 && head >= doc.content.size
-      ? new AllSelection(doc)
-      : TextSelection.between(
-          doc.resolve(Math.max(0, Math.min(anchor, doc.content.size))),
-          doc.resolve(Math.max(0, Math.min(head, doc.content.size))),
-        );
-  }
-  if (preservedSelection?.kind === "textblock") {
-    let node: ProseMirrorNode = doc;
-    let contentStart = 0;
-    for (const requestedIndex of preservedSelection.childPath) {
-      if (!node.childCount) break;
-      const index = Math.min(requestedIndex, node.childCount - 1);
-      for (let current = 0; current < index; current++)
-        contentStart += node.child(current).nodeSize;
-      node = node.child(index);
-      contentStart += 1;
-    }
-    return TextSelection.near(
-      doc.resolve(contentStart + Math.min(preservedSelection.offset, node.content.size)),
-      -1,
-    );
-  }
-  if (preservedSelection && doc.childCount > 0) {
-    const index = Math.min(preservedSelection.index, doc.childCount - 1);
-    let blockStart = 0;
-    for (let current = 0; current < index; current++) blockStart += doc.child(current).nodeSize;
-    const block = doc.child(index);
-    const head =
-      blockStart +
-      Math.min(Math.max(preservedSelection.relativeHead, 1), Math.max(block.nodeSize - 1, 1));
-    return TextSelection.near(doc.resolve(head), -1);
-  }
-  return undefined;
-}
-
-function createStateFromMergedDoc(
-  doc: ProseMirrorNode,
-  core: MarkdownDocumentCore,
-  preservedSelection?: TextblockSelection | TopLevelSelection,
-  selectionHint?: { anchor: number; head: number } | null,
-): EditorState {
-  const selection = selectionForDoc(doc, core, preservedSelection, selectionHint);
-  return EditorState.create({
-    doc,
-    selection,
-    plugins: [
-      keymap({
-        "Mod-a": selectAllMarkdown,
-        "Mod-z": () => core.undo() !== null,
-        "Mod-y": () => core.redo() !== null,
-        "Mod-Shift-z": () => core.redo() !== null,
-        "Alt-ArrowUp": createMoveMarkdownBlockCommand(core, "up"),
-        "Alt-ArrowDown": createMoveMarkdownBlockCommand(core, "down"),
-      }),
-      keymap(baseKeymap),
-      ...markdownTablePlugins(),
-      codeFenceHighlightPlugin(),
-    ],
-  });
-}
-
-function createStateFromCore(
-  core: MarkdownDocumentCore,
-  preservedSelection?: TextblockSelection | TopLevelSelection,
-  selectionHint?: { anchor: number; head: number } | null,
-): EditorState {
-  const doc = projectMarkdownToPm(core, markdownHybridSchema);
-  return createStateFromMergedDoc(doc, core, preservedSelection, selectionHint);
-}
-
-/**
- * Builds a keymap command that moves the top-level block containing the
- * selection up/down by one, via `moveMarkdownBlock`'s single-edit swap.
- * Mirrors the `Mod-z`/`Mod-y` pattern above: it drives the core directly
- * (not a PM transaction), and the core's own subscription re-syncs this
- * view. Selection restore reuses the same `postSelectionHint` +
- * `commitSummary.selectionHint` path every other core-driven edit uses,
- * so the caret follows the moved block exactly like Undo/Redo restore it.
- */
-function createMoveMarkdownBlockCommand(
-  core: MarkdownDocumentCore,
-  direction: MoveMarkdownBlockDirection,
-): (state: EditorState) => boolean {
-  return (state) => {
-    const snapshot = core.snapshot();
-    const logical = pmSelectionToLogicalRange(state.doc, state.selection, snapshot);
-    const blockIndex = topLevelMarkdownBlockIndexAt(snapshot, logical.head);
-    if (blockIndex === null || !canMoveMarkdownBlock(snapshot, blockIndex, direction)) return false;
-    const move = computeMoveMarkdownBlock(snapshot, blockIndex, direction);
-    if (!move) return false;
-    const newOffset = move.mapOffset(logical.head);
-    core.postSelectionHint({
-      surface: "prosemirror",
-      nodeId: null,
-      anchor: newOffset,
-      head: newOffset,
-      assoc: 1,
-    });
-    core.applyCommand({
-      edits: [move.edit],
-      expectedRevision: snapshot.revision,
-      origin: "hybrid",
-      label: "BlockEdit",
-      isolateHistory: true,
-      timestampMs: Math.round(performance.now()),
-    });
-    return true;
-  };
-}
-
-function getTableContext(view: EditorView | null): MarkdownTableContext | null {
-  if (!view) return null;
-  return getMarkdownTableContext(view.state);
-}
-
-// Structural equality over the semantic table-context fields only. Freshly-created context
-// objects with the same rows/columns/applicability are considered equal so they can be deduped.
-function sameTableContext(
-  a: MarkdownTableContext | null | undefined,
-  b: MarkdownTableContext | null | undefined,
-): boolean {
-  if (a === b) return true;
-  if (!a || !b) return false;
-  return (
-    a.rows === b.rows &&
-    a.columns === b.columns &&
-    a.canAddRow === b.canAddRow &&
-    a.canDeleteRow === b.canDeleteRow &&
-    a.canAddColumn === b.canAddColumn &&
-    a.canDeleteColumn === b.canDeleteColumn &&
-    a.sourceRange?.from === b.sourceRange?.from &&
-    a.sourceRange?.to === b.sourceRange?.to
-  );
-}
-
-function assetPayloadBase64(source: Uint8Array | string): string {
-  if (typeof source !== "string") return bytesToBase64(source);
-  const comma = source.indexOf(",");
-  return source.startsWith("data:") && comma >= 0 ? source.slice(comma + 1) : source;
-}
-
-function markdownOffsetForSelection(state: EditorState): number {
-  const topLevelIndex = state.selection.$head.index(0);
-  let offset = 0;
-  for (let index = 0; index < topLevelIndex; index++) {
-    const block = state.doc.child(index);
-    offset += String(block.attrs.prefix ?? "").length + String(block.attrs.rawSource ?? "").length;
-  }
-  const block = state.doc.child(Math.min(topLevelIndex, state.doc.childCount - 1));
-  if (!block) return offset;
-  const sourceFrom = Number(block.attrs.sourceFrom ?? -1);
-  const sourceTo = Number(block.attrs.sourceTo ?? -1);
-  const mapped = sourceOffsetForRenderedLeaf(state, block, topLevelIndex, sourceFrom);
-  if (mapped !== null) return mapped;
-  return sourceTo >= 0 ? sourceTo : offset + String(block.attrs.prefix ?? "").length;
-}
-
-function selectAllMarkdown(
-  state: EditorState,
-  dispatch?: (tr: import("prosemirror-state").Transaction) => void,
-): boolean {
-  dispatch?.(state.tr.setSelection(new AllSelection(state.doc)));
-  return true;
-}
-
-function sourceOffsetForRenderedLeaf(
-  state: EditorState,
-  block: ProseMirrorNode,
-  topLevelIndex: number,
-  sourceFrom: number,
-): number | null {
-  if (sourceFrom < 0) return null;
-  const renderedLeaves: { text: string; start: number }[] = [];
-  block.descendants((node, position) => {
-    if (node.isText) renderedLeaves.push({ text: node.text ?? "", start: position });
-  });
-  const renderedBlockStart = blockStart(state.doc, topLevelIndex);
-  const relativeHead = state.selection.head - renderedBlockStart - 1;
-  const ordinal = renderedLeaves.findIndex(
-    (leaf) =>
-      relativeHead >= leaf.start &&
-      (relativeHead < leaf.start + leaf.text.length ||
-        (leaf === renderedLeaves[renderedLeaves.length - 1] &&
-          relativeHead === leaf.start + leaf.text.length)),
-  );
-  if (ordinal < 0) return null;
-  const rawLeaves = positionedRawTextLeaves(String(block.attrs.rawSource ?? ""));
-  const rendered = renderedLeaves[ordinal];
-  const raw = rawLeaves[ordinal];
-  if (!raw || normalizeSoftWraps(raw.text) !== rendered.text) return null;
-  return sourceFrom + raw.from + Math.min(relativeHead - rendered.start, rendered.text.length);
 }

@@ -6,16 +6,21 @@
 //! right-clicks in ViewRight's own React UI.
 
 #[cfg(target_os = "windows")]
-pub fn install_view_source_context_item(window: &tauri::WebviewWindow, app: tauri::AppHandle) {
-    use webview2_com::Microsoft::Web::WebView2::Win32::{
-        ICoreWebView2Environment9, ICoreWebView2_11, ICoreWebView2_2,
-        COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND, COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND,
-        COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_SUBMENU,
-    };
-    use webview2_com::{ContextMenuRequestedEventHandler, CustomItemSelectedEventHandler};
-    use windows::core::{Interface, HSTRING, PWSTR};
-    use windows::Win32::System::Com::IStream;
+use webview2_com::Microsoft::Web::WebView2::Win32::{
+    ICoreWebView2ContextMenuItem, ICoreWebView2ContextMenuItemCollection,
+    ICoreWebView2Environment9, ICoreWebView2_11, ICoreWebView2_2,
+    COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND, COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND,
+    COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_SUBMENU,
+};
+#[cfg(target_os = "windows")]
+use webview2_com::{ContextMenuRequestedEventHandler, CustomItemSelectedEventHandler};
+#[cfg(target_os = "windows")]
+use windows::core::{IUnknown, Interface, HSTRING, PWSTR};
+#[cfg(target_os = "windows")]
+use windows::Win32::System::Com::IStream;
 
+#[cfg(target_os = "windows")]
+pub fn install_view_source_context_item(window: &tauri::WebviewWindow, app: tauri::AppHandle) {
     let _ = window.with_webview(move |webview| unsafe {
         let core = match webview.controller().CoreWebView2() {
             Ok(c) => c,
@@ -49,27 +54,19 @@ pub fn install_view_source_context_item(window: &tauri::WebviewWindow, app: taur
 
             let items = args.MenuItems()?;
             // Tidy: drop empty submenus (e.g. the empty "More tools" submenu) from BOTH preview kinds.
-            // Iterate from the end so removals don't shift unscanned indices.
-            let mut count: u32 = 0;
-            items.Count(&mut count)?;
-            let mut i = count;
-            while i > 0 {
-                i -= 1;
-                let Ok(existing) = items.GetValueAtIndex(i) else {
-                    continue;
-                };
+            remove_menu_items_where(&items, |existing: &ICoreWebView2ContextMenuItem| {
                 let mut kind = COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND(0);
-                if existing.Kind(&mut kind).is_ok()
-                    && kind == COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_SUBMENU
+                if !(existing.Kind(&mut kind).is_ok()
+                    && kind == COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_SUBMENU)
                 {
-                    if let Ok(children) = existing.Children() {
-                        let mut child_count: u32 = 0;
-                        if children.Count(&mut child_count).is_ok() && child_count == 0 {
-                            let _ = items.RemoveValueAtIndex(i);
-                        }
-                    }
+                    return false;
                 }
-            }
+                let Ok(children) = existing.Children() else {
+                    return false;
+                };
+                let mut child_count: u32 = 0;
+                children.Count(&mut child_count).is_ok() && child_count == 0
+            })?;
 
             // Is the right-click on a link? LinkUri is empty otherwise. (For srcdoc it resolves a
             // relative href against `about:srcdoc` and is unreliable — we only use it as a yes/no link
@@ -85,30 +82,18 @@ pub fn install_view_source_context_item(window: &tauri::WebviewWindow, app: taur
 
             // Drop the engine's link "new window"/"new tab" items — a detached WebView2 window has no
             // place in ViewRight's tab model, and a built-in "new tab" would duplicate ours. We graft
-            // one working "Open link in new tab" below. Iterate from the end so removals don't shift.
-            {
-                let mut c: u32 = 0;
-                items.Count(&mut c)?;
-                let mut j = c;
-                while j > 0 {
-                    j -= 1;
-                    let Ok(it) = items.GetValueAtIndex(j) else {
-                        continue;
-                    };
-                    let mut name_pwstr = PWSTR::null();
-                    if it.Name(&mut name_pwstr).is_ok() && !name_pwstr.is_null() {
-                        let name = name_pwstr.to_string().unwrap_or_default();
-                        if matches!(
-                            name.as_str(),
-                            "openLinkInNewWindow"
-                                | "openLinkInNewTab"
-                                | "openLinkInNewBackgroundTab"
-                        ) {
-                            let _ = items.RemoveValueAtIndex(j);
-                        }
-                    }
+            // one working "Open link in new tab" below.
+            remove_menu_items_where(&items, |it: &ICoreWebView2ContextMenuItem| {
+                let mut name_pwstr = PWSTR::null();
+                if !(it.Name(&mut name_pwstr).is_ok() && !name_pwstr.is_null()) {
+                    return false;
                 }
-            }
+                let name = name_pwstr.to_string().unwrap_or_default();
+                matches!(
+                    name.as_str(),
+                    "openLinkInNewWindow" | "openLinkInNewTab" | "openLinkInNewBackgroundTab"
+                )
+            })?;
 
             // Graft link actions when right-clicking a link. "Open link in new tab" keeps the user in
             // ViewRight (srcdoc uses the bridge-captured raw href; http(s) URLs route directly here).
@@ -116,18 +101,14 @@ pub fn install_view_source_context_item(window: &tauri::WebviewWindow, app: taur
             if on_link {
                 let env: ICoreWebView2Environment9 =
                     core2.cast::<ICoreWebView2_2>()?.Environment()?.cast()?;
-                let label = HSTRING::from("Open link in ViewRight tab");
-                let item = env.CreateContextMenuItem(
-                    &label,
-                    None::<&IStream>,
-                    COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND,
-                )?;
                 let app_for_link = app.clone();
                 let link_for = link_uri.clone();
                 let from_srcdoc = is_srcdoc;
-                let mut link_token: i64 = 0;
-                item.add_CustomItemSelected(
-                    &CustomItemSelectedEventHandler::create(Box::new(move |_sender, _args| {
+                append_command_item(
+                    &env,
+                    &items,
+                    "Open link in ViewRight tab",
+                    move |_sender, _args| {
                         use tauri::Emitter;
                         if from_srcdoc {
                             // Relative LinkUri is unreliable here → frontend opens the bridge-captured href.
@@ -136,25 +117,17 @@ pub fn install_view_source_context_item(window: &tauri::WebviewWindow, app: taur
                             let _ = app_for_link.emit("viewright:open-url", link_for.clone());
                         }
                         Ok(())
-                    })),
-                    &mut link_token,
+                    },
                 )?;
-                let mut lc: u32 = 0;
-                items.Count(&mut lc)?;
-                items.InsertValueAtIndex(lc, &item)?;
 
-                let external_label = HSTRING::from("Open link in browser");
-                let external_item = env.CreateContextMenuItem(
-                    &external_label,
-                    None::<&IStream>,
-                    COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND,
-                )?;
                 let app_for_external = app.clone();
                 let external_link = link_uri.clone();
                 let external_from_srcdoc = is_srcdoc;
-                let mut external_token: i64 = 0;
-                external_item.add_CustomItemSelected(
-                    &CustomItemSelectedEventHandler::create(Box::new(move |_sender, _args| {
+                append_command_item(
+                    &env,
+                    &items,
+                    "Open link in browser",
+                    move |_sender, _args| {
                         use tauri::Emitter;
                         if external_from_srcdoc {
                             let _ =
@@ -163,37 +136,20 @@ pub fn install_view_source_context_item(window: &tauri::WebviewWindow, app: taur
                             let _ = opener::open(&external_link);
                         }
                         Ok(())
-                    })),
-                    &mut external_token,
+                    },
                 )?;
-                let mut external_count: u32 = 0;
-                items.Count(&mut external_count)?;
-                items.InsertValueAtIndex(external_count, &external_item)?;
             }
 
             // Graft "View source" only onto the editable disk (srcdoc) preview.
             if is_srcdoc {
                 let env: ICoreWebView2Environment9 =
                     core2.cast::<ICoreWebView2_2>()?.Environment()?.cast()?;
-                let label = HSTRING::from("View source");
-                let item = env.CreateContextMenuItem(
-                    &label,
-                    None::<&IStream>,
-                    COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND,
-                )?;
                 let app_for_item = app.clone();
-                let mut sel_token: i64 = 0;
-                item.add_CustomItemSelected(
-                    &CustomItemSelectedEventHandler::create(Box::new(move |_sender, _args| {
-                        use tauri::Emitter;
-                        let _ = app_for_item.emit("viewright:context-view-source", ());
-                        Ok(())
-                    })),
-                    &mut sel_token,
-                )?;
-                let mut new_count: u32 = 0;
-                items.Count(&mut new_count)?;
-                items.InsertValueAtIndex(new_count, &item)?;
+                append_command_item(&env, &items, "View source", move |_sender, _args| {
+                    use tauri::Emitter;
+                    let _ = app_for_item.emit("viewright:context-view-source", ());
+                    Ok(())
+                })?;
             }
             Ok(())
         }));
@@ -208,6 +164,58 @@ pub fn install_view_source_context_item(window: &tauri::WebviewWindow, app: taur
 
 #[cfg(not(target_os = "windows"))]
 pub fn install_view_source_context_item(_window: &tauri::WebviewWindow, _app: tauri::AppHandle) {}
+
+/// Append a COMMAND item to WebView2's native context-menu list: create it under `env`, hook
+/// `on_select` through CustomItemSelected, then insert it at the end of `items`. The registration
+/// token is dropped like the ContextMenuRequested one — WebView2's COM reference keeps the handler
+/// alive for the window's lifetime.
+#[cfg(target_os = "windows")]
+unsafe fn append_command_item(
+    env: &ICoreWebView2Environment9,
+    items: &ICoreWebView2ContextMenuItemCollection,
+    label: &str,
+    on_select: impl FnMut(Option<ICoreWebView2ContextMenuItem>, Option<IUnknown>) -> windows::core::Result<()>
+        + 'static,
+) -> windows::core::Result<()> {
+    let label = HSTRING::from(label);
+    let item = env.CreateContextMenuItem(
+        &label,
+        None::<&IStream>,
+        COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND,
+    )?;
+    let mut token: i64 = 0;
+    item.add_CustomItemSelected(
+        &CustomItemSelectedEventHandler::create(Box::new(on_select)),
+        &mut token,
+    )?;
+    let mut count: u32 = 0;
+    items.Count(&mut count)?;
+    items.InsertValueAtIndex(count, &item)?;
+    Ok(())
+}
+
+/// Remove every menu item `pred` accepts. Iterates from the end so removals don't shift unscanned
+/// indices; entries that fail GetValueAtIndex are skipped and Remove failures are ignored — this is
+/// best-effort menu tidying, never a reason to drop the whole handler.
+#[cfg(target_os = "windows")]
+unsafe fn remove_menu_items_where(
+    items: &ICoreWebView2ContextMenuItemCollection,
+    pred: impl Fn(&ICoreWebView2ContextMenuItem) -> bool,
+) -> windows::core::Result<()> {
+    let mut count: u32 = 0;
+    items.Count(&mut count)?;
+    let mut i = count;
+    while i > 0 {
+        i -= 1;
+        let Ok(existing) = items.GetValueAtIndex(i) else {
+            continue;
+        };
+        if pred(&existing) {
+            let _ = items.RemoveValueAtIndex(i);
+        }
+    }
+    Ok(())
+}
 
 /// Disable WebView2's built-in browser accelerator keys (Ctrl+R / F5 reload, Ctrl+P, Ctrl+F, F7, …).
 /// ViewRight is an app, not a browser — it owns these shortcuts in JS. The engine handles these

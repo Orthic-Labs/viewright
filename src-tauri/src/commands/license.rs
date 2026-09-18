@@ -255,6 +255,28 @@ fn ensure_secure_license_store() -> Result<(), ViewRightError> {
 }
 
 #[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+fn keyring_set_json(
+    entry_result: Result<Entry, ViewRightError>,
+    raw: &str,
+    what: &str,
+) -> Result<(), String> {
+    entry_result
+        .map_err(keyring_message)?
+        .set_password(raw)
+        .map_err(|error| format!("could not save {what} to secure storage: {error}"))
+}
+
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+fn keyring_delete(entry_result: Result<Entry, ViewRightError>, what: &str) -> Result<(), String> {
+    match entry_result.map_err(keyring_message)?.delete_credential() {
+        Ok(()) | Err(KeyringError::NoEntry) => Ok(()),
+        Err(error) => Err(format!(
+            "could not remove {what} from secure storage: {error}"
+        )),
+    }
+}
+
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 impl SecureStore<StoredUpdateLicense> for LicenseKeyringStore {
     fn get(&self) -> Result<Option<StoredUpdateLicense>, String> {
         match entry().map_err(keyring_message)?.get_password() {
@@ -271,19 +293,11 @@ impl SecureStore<StoredUpdateLicense> for LicenseKeyringStore {
     fn set(&self, value: &StoredUpdateLicense) -> Result<(), String> {
         let raw = serde_json::to_string(value)
             .map_err(|error| format!("could not serialize update license: {error}"))?;
-        entry()
-            .map_err(keyring_message)?
-            .set_password(&raw)
-            .map_err(|error| format!("could not save update license to secure storage: {error}"))
+        keyring_set_json(entry(), &raw, "update license")
     }
 
     fn delete(&self) -> Result<(), String> {
-        match entry().map_err(keyring_message)?.delete_credential() {
-            Ok(()) | Err(KeyringError::NoEntry) => Ok(()),
-            Err(error) => Err(format!(
-                "could not remove update license from secure storage: {error}"
-            )),
-        }
+        keyring_delete(entry(), "update license")
     }
 }
 
@@ -329,19 +343,11 @@ impl SecureStore<String> for DeviceKeyringStore {
     fn set(&self, id: &String) -> Result<(), String> {
         let raw = serde_json::to_string(&StoredDeviceId { id: id.clone() })
             .map_err(|error| format!("could not serialize device id: {error}"))?;
-        device_entry()
-            .map_err(keyring_message)?
-            .set_password(&raw)
-            .map_err(|error| format!("could not save device id to secure storage: {error}"))
+        keyring_set_json(device_entry(), &raw, "device id")
     }
 
     fn delete(&self) -> Result<(), String> {
-        match device_entry().map_err(keyring_message)?.delete_credential() {
-            Ok(()) | Err(KeyringError::NoEntry) => Ok(()),
-            Err(error) => Err(format!(
-                "could not remove device id from secure storage: {error}"
-            )),
-        }
+        keyring_delete(device_entry(), "device id")
     }
 }
 
@@ -896,27 +902,25 @@ fn native_device_id() -> Result<String, ViewRightError> {
 }
 
 #[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
-fn entry() -> Result<Entry, ViewRightError> {
+fn secure_entry(service: &str, user: &str, what: &str) -> Result<Entry, ViewRightError> {
     ensure_secure_license_store()?;
-    Entry::new(SERVICE, USER).map_err(|error| {
-        ViewRightError::Keyring(format!("could not open secure update license: {error}"))
-    })
+    Entry::new(service, user)
+        .map_err(|error| ViewRightError::Keyring(format!("could not open secure {what}: {error}")))
+}
+
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+fn entry() -> Result<Entry, ViewRightError> {
+    secure_entry(SERVICE, USER, "update license")
 }
 
 #[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 fn device_entry() -> Result<Entry, ViewRightError> {
-    ensure_secure_license_store()?;
-    Entry::new(DEVICE_SERVICE, DEVICE_USER).map_err(|error| {
-        ViewRightError::Keyring(format!("could not open secure device id: {error}"))
-    })
+    secure_entry(DEVICE_SERVICE, DEVICE_USER, "device id")
 }
 
 #[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 fn license_clock_entry() -> Result<Entry, ViewRightError> {
-    ensure_secure_license_store()?;
-    Entry::new(CLOCK_SERVICE, CLOCK_USER).map_err(|error| {
-        ViewRightError::Keyring(format!("could not open secure license clock: {error}"))
-    })
+    secure_entry(CLOCK_SERVICE, CLOCK_USER, "license clock")
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

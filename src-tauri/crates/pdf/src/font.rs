@@ -224,16 +224,29 @@ impl PdfFontResolver for FontCatalog {
         font: &ResolvedPdfFont,
         text: &str,
     ) -> Result<Vec<GlyphId>, PdfEditError> {
-        let face = ttf_parser::Face::parse(&font.bytes, font.face_index)
-            .map_err(|_| PdfEditError::UnsupportedEncoding)?;
-        text.chars()
-            .map(|c| {
-                face.glyph_index(c)
-                    .map(|g| GlyphId(g.0))
-                    .ok_or(PdfEditError::MissingGlyph)
-            })
-            .collect()
+        glyph_ids_for_text(&font.bytes, font.face_index, text)
     }
+}
+
+/// The one implementation of `text` → glyph ids through a font program's cmap: parse `bytes` at
+/// `face_index`, then map every char, failing with [`PdfEditError::MissingGlyph`] on the first char
+/// the font has no glyph for (the all-or-nothing contract §7.3 rule 3 relies on). `pub(crate)` so
+/// `pdf_compose.rs`'s test-only `PdfFontResolver` mocks share the real algorithm instead of
+/// reimplementing — and silently drifting from — it.
+pub(crate) fn glyph_ids_for_text(
+    bytes: &[u8],
+    face_index: u32,
+    text: &str,
+) -> Result<Vec<GlyphId>, PdfEditError> {
+    let face = ttf_parser::Face::parse(bytes, face_index)
+        .map_err(|_| PdfEditError::UnsupportedEncoding)?;
+    text.chars()
+        .map(|c| {
+            face.glyph_index(c)
+                .map(|g| GlyphId(g.0))
+                .ok_or(PdfEditError::MissingGlyph)
+        })
+        .collect()
 }
 
 /// §7.4's `is_outline_embedding_allowed`/`is_subsetting_allowed` + `permissions()` gate, factored

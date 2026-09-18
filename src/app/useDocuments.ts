@@ -1,14 +1,12 @@
 import {
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
   type Dispatch,
   type MutableRefObject,
   type SetStateAction,
 } from "react";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   displayTitle,
   docTitle,
@@ -26,7 +24,6 @@ import {
   clearDraft,
   clearFileDraft,
   flushDraft,
-  flushDrafts,
   writeDraftDebounced,
   writeFileDraftDebounced,
 } from "./documentDrafts";
@@ -41,18 +38,13 @@ import { useDocumentWatcher, pickNextActive } from "./useDocumentWatcher";
 import { useSettings } from "../settings/settings";
 import { toast } from "../state/toastBus";
 import { logError, logEvent } from "../state/diagnostics";
-import { editableImageOutputForPath } from "../documents/image/imageSave";
-import {
-  captureSetupRecovery,
-  clearSetupRecoverySnapshot,
-  loadSetupRecoverySnapshot,
-  saveSetupRecoverySnapshot,
-} from "./setupRecovery";
 import { createBlockDraftRegistry } from "./blockDrafts";
-import type { BlockDraftIntent } from "./blockDrafts";
-import { resolveAllDrafts, resolveDocumentDrafts } from "./draftResolution";
+import { useAutoSave } from "./useAutoSave";
+import { useCloseAll } from "./useCloseAll";
+import { useDraftConfirmGate } from "./useDraftConfirmGate";
+import { usePendingSavePaths } from "./usePendingSavePaths";
+import { useSetupRecovery } from "./useSetupRecovery";
 
-const AUTO_SAVE_DELAY_MS = 1000;
 const EMPTY_PENDING_SAVE_PATHS: ReadonlySet<string> = new Set();
 
 // Re-exported so the existing unit test (useDocuments.pickNextActive.test.ts) keeps importing this
@@ -124,14 +116,7 @@ export function useDocuments(deps: {
   const untitledSeq = useRef(1);
   const hydrated = useRef(false); // becomes true once the launch restore has read the saved session
   const [confirmClose, setConfirmClose] = useState<string | null>(null);
-  const [confirmQuit, setConfirmQuit] = useState(false);
   const [conflict, setConflict] = useState<string | null>(null); // file changed on disk while dirty
-  // Close All bulk chooser: snapshots ordered affected paths (sorted dirty tabs) plus full ordered
-  // snapshot so Save All/Don't Save can close clean tabs only after the dirty queue succeeds.
-  const [confirmCloseAll, setConfirmCloseAll] = useState<{
-    orderedPaths: string[];
-    affectedPaths: string[];
-  } | null>(null);
   // HTML session dialogs: the page-aware close/save chooser, and a sub-page on-disk conflict. State
   // lives here (not in useHtmlSession) because requestClose opens the chooser before that hook runs.
   const [htmlConfirm, setHtmlConfirm] = useState<HtmlConfirmState>(null);
@@ -142,7 +127,8 @@ export function useDocuments(deps: {
   const tabSeq = useRef(1);
   const openDocsRef = useRef(openDocs);
   const activePathRef = useRef(activePath);
-  const autoSaveTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  // queueAutoSave must exist before useAutoSave's deps (docxSaver/onSave/htmlSession) do — stable
+  // forwarder into the scheduler slot useAutoSave populates each render.
   const autoSaveSchedulerRef = useRef<(path: string) => void>(() => {});
   const queueAutoSave = useCallback((path: string) => autoSaveSchedulerRef.current(path), []);
 
@@ -258,121 +244,28 @@ export function useDocuments(deps: {
     [hasModifiedDraft, docxDirtyRef, pdfDirtyRef, editsRef, imageDirtyRef, htmlPagesRef],
   );
 
-  const setupPreparingRef = useRef(false);
-  const prepareSetupRecovery = useCallback(async () => {
-    if (setupPreparingRef.current) return;
-    setupPreparingRef.current = true;
-    try {
-      // Setup replacement resolves every open block draft before snapshotting, so the recovery
-      // snapshot carries committed source — never a half-typed draft.
-      const outcome = await resolveAllDrafts(blockDrafts, "setup-replacement", "done");
-      if (outcome !== "resolved") {
-        setupPreparingRef.current = false;
-        setError("Setup could not preserve an open block edit.");
-        return;
-      }
-      const snapshot = await captureSetupRecovery({
-        openDocs: openDocsRef.current,
-        activePath: activePathRef.current,
-        views: viewsRef.current,
-        isDirty,
-        editsRef,
-        htmlPagesRef,
-        docxSaversRef,
-        imageSaversRef,
-      });
-      await saveSetupRecoverySnapshot(snapshot);
-      await getCurrentWindow().destroy();
-    } catch (e) {
-      setupPreparingRef.current = false;
-      setError(`Setup could not preserve unsaved changes: ${errorMessage(e)}`);
-    }
-  }, [docxSaversRef, editsRef, htmlPagesRef, imageSaversRef, isDirty, viewsRef, blockDrafts]);
-
-  const restoreSetupRecovery = useCallback(async (): Promise<string | null> => {
-    const snapshot = await loadSetupRecoverySnapshot();
-    if (!snapshot) return null;
-    try {
-      const restored = snapshot.documents.map((entry) => {
-        const document = { ...entry.document } as LoadedDocument;
-        if (entry.document.format === "docx") {
-          if (!entry.binary?.base64)
-            throw new Error(`Recovery data is missing for ${entry.document.displayName}.`);
-          document.content = entry.binary.base64;
-        } else if (entry.document.format === "image") {
-          if (!entry.binary?.base64 || !entry.binary.mime)
-            throw new Error(`Recovery data is missing for ${entry.document.displayName}.`);
-          document.content = `data:${entry.binary.mime};base64,${entry.binary.base64}`;
-        }
-        return { entry, document };
-      });
-
-      setOpenDocs((prev) => {
-        let next = prev;
-        for (const { document } of restored) {
-          const existing = next.find((candidate) => candidate.path === document.path);
-          const recovered = withTabKey(document, existing?.tabKey);
-          next = existing
-            ? next.map((candidate) => (candidate.path === document.path ? recovered : candidate))
-            : [...next, recovered];
-        }
-        return next;
-      });
-      writeEdits((prev) => {
-        const next = { ...prev };
-        for (const { entry, document } of restored) {
-          if (entry.editedText !== undefined) next[document.path] = entry.editedText;
-        }
-        return next;
-      });
-      writeHtmlPages((prev) => {
-        const next = { ...prev };
-        for (const { entry, document } of restored) {
-          if (entry.htmlPages) next[document.path] = entry.htmlPages;
-        }
-        return next;
-      });
-      setViews((prev) => {
-        const next = { ...prev };
-        for (const { entry, document } of restored) {
-          if (entry.view) next[document.path] = entry.view;
-        }
-        viewsRef.current = next;
-        return next;
-      });
-      setDocxDirty((prev) => {
-        const next = new Set(prev);
-        for (const { document } of restored)
-          if (document.format === "docx") next.add(document.path);
-        return next;
-      });
-      for (const { document } of restored) {
-        if (document.format === "image") restoreImageDirty(document.path);
-        if (document.fingerprint) fingerprints.current.set(document.path, document.fingerprint);
-      }
-      const restoredPaths = new Set(restored.map(({ document }) => document.path));
-      const active =
-        snapshot.activePath && restoredPaths.has(snapshot.activePath)
-          ? snapshot.activePath
-          : activePathRef.current
-            ? null
-            : (restored[0]?.document.path ?? null);
-      await clearSetupRecoverySnapshot();
-      return active;
-    } catch (e) {
-      setError(`Setup recovery could not be restored: ${errorMessage(e)}`);
-      return null;
-    }
-  }, [
-    restoreImageDirty,
-    setDocxDirty,
-    setOpenDocs,
-    setViews,
+  // Setup-replacement recovery (snapshot before window destroy + rehydrate on next launch) —
+  // extracted to useSetupRecovery; the pure (de)serialization stays in setupRecovery.ts.
+  const { prepareSetupRecovery, restoreSetupRecovery } = useSetupRecovery({
+    blockDrafts,
+    setError,
+    openDocsRef,
+    activePathRef,
     viewsRef,
-    withTabKey,
+    isDirty,
+    editsRef,
+    htmlPagesRef,
+    docxSaversRef,
+    imageSaversRef,
+    setOpenDocs,
     writeEdits,
     writeHtmlPages,
-  ]);
+    setViews,
+    setDocxDirty,
+    restoreImageDirty,
+    fingerprints,
+    withTabKey,
+  });
 
   const loader = useDocumentLoader({
     openDocs,
@@ -426,48 +319,12 @@ export function useDocuments(deps: {
     selfSaved,
     pendingSavePaths: saverPendingSavePaths = EMPTY_PENDING_SAVE_PATHS,
   } = saver;
-  const pendingDocxSaveCounts = useRef<Map<string, number>>(new Map());
-  const [pendingDocxSavePaths, setPendingDocxSavePaths] = useState<Set<string>>(() => new Set());
-  const pendingHtmlSaveCounts = useRef<Map<string, number>>(new Map());
-  const [pendingHtmlSavePaths, setPendingHtmlSavePaths] = useState<Set<string>>(() => new Set());
-  const onHtmlSaveActivity = useCallback((entryPath: string, delta: 1 | -1) => {
-    const nextCount = Math.max(0, (pendingHtmlSaveCounts.current.get(entryPath) ?? 0) + delta);
-    if (nextCount > 0) pendingHtmlSaveCounts.current.set(entryPath, nextCount);
-    else pendingHtmlSaveCounts.current.delete(entryPath);
-    setPendingHtmlSavePaths((prev) => {
-      if (nextCount > 0 === prev.has(entryPath)) return prev;
-      const next = new Set(prev);
-      if (nextCount > 0) next.add(entryPath);
-      else next.delete(entryPath);
-      return next;
-    });
-  }, []);
-  const onDocxSave = useCallback(
-    async (path: string, buffer: ArrayBuffer) => {
-      pendingDocxSaveCounts.current.set(path, (pendingDocxSaveCounts.current.get(path) ?? 0) + 1);
-      setPendingDocxSavePaths((prev) => (prev.has(path) ? prev : new Set(prev).add(path)));
-      try {
-        await persistDocx(path, buffer);
-      } finally {
-        const remaining = (pendingDocxSaveCounts.current.get(path) ?? 1) - 1;
-        if (remaining > 0) pendingDocxSaveCounts.current.set(path, remaining);
-        else {
-          pendingDocxSaveCounts.current.delete(path);
-          setPendingDocxSavePaths((prev) => {
-            if (!prev.has(path)) return prev;
-            const next = new Set(prev);
-            next.delete(path);
-            return next;
-          });
-        }
-      }
-    },
-    [persistDocx],
-  );
-  const pendingSavePaths = useMemo(
-    () => new Set([...saverPendingSavePaths, ...pendingDocxSavePaths, ...pendingHtmlSavePaths]),
-    [saverPendingSavePaths, pendingDocxSavePaths, pendingHtmlSavePaths],
-  );
+  // In-flight save paths across all three save surfaces (saver's own set + tracked docx writes +
+  // per-page HTML session writes) — extracted to usePendingSavePaths.
+  const { onDocxSave, onHtmlSaveActivity, pendingSavePaths } = usePendingSavePaths({
+    persistDocx,
+    saverPendingSavePaths,
+  });
   saverHandlesRef.current.markSelfSaved = markSelfSaved;
   saverHandlesRef.current.refreshFingerprint = refreshFingerprint;
 
@@ -586,94 +443,22 @@ export function useDocuments(deps: {
   });
   const { reloadHtmlSubpage } = htmlSession;
 
-  const scheduleAutoSave = useCallback(
-    (path: string) => {
-      const prior = autoSaveTimers.current.get(path);
-      if (prior) clearTimeout(prior);
-      autoSaveTimers.current.delete(path);
-      if (!settings.autoSave || isUntitled(path)) return;
-      const timer = setTimeout(() => {
-        autoSaveTimers.current.delete(path);
-        const doc = openDocsRef.current.find((candidate) => candidate.path === path);
-        if (!doc || !isDirty(doc)) return;
-        if (doc.format === "docx") {
-          // The imperative DOCX saver belongs to the active mounted bridge. Never risk using another
-          // tab's bridge if the user switched tabs during the idle delay.
-          if (activePathRef.current !== path) return;
-          void docxSaver.current?.().then((buffer) => {
-            if (buffer) void onDocxSave(path, buffer);
-          });
-          return;
-        }
-        if (doc.format === "image") {
-          if (activePathRef.current !== path || !editableImageOutputForPath(path)) return;
-          void onSave(doc, { silent: true, resolveDrafts: false });
-          return;
-        }
-        if (doc.format === "html") {
-          void htmlSession.saveAllHtmlPages(path, { silent: true });
-          return;
-        }
-        void onSave(doc, { silent: true, resolveDrafts: false });
-      }, AUTO_SAVE_DELAY_MS);
-      autoSaveTimers.current.set(path, timer);
-    },
-    [docxSaver, htmlSession.saveAllHtmlPages, isDirty, onDocxSave, onSave, settings.autoSave],
-  );
-  autoSaveSchedulerRef.current = scheduleAutoSave;
-
-  useEffect(() => {
-    if (settings.autoSave) {
-      for (const doc of openDocs) if (isDirty(doc)) scheduleAutoSave(doc.path);
-      return;
-    }
-    for (const timer of autoSaveTimers.current.values()) clearTimeout(timer);
-    autoSaveTimers.current.clear();
-  }, [isDirty, openDocs, scheduleAutoSave, settings.autoSave]);
-
-  // DOCX and image exporters are registered by their active viewer. If a user switches tabs during
-  // the idle delay, their timer intentionally skips that unsafe save; retry when the tab becomes
-  // active again so autosave does not remain stranded behind the active-viewer guard.
-  useEffect(() => {
-    if (!settings.autoSave || !activePath) return;
-    const active = openDocs.find((doc) => doc.path === activePath);
-    if (active && isDirty(active)) scheduleAutoSave(active.path);
-  }, [activePath, isDirty, openDocs, scheduleAutoSave, settings.autoSave]);
-
-  useEffect(
-    () => () => {
-      for (const timer of autoSaveTimers.current.values()) clearTimeout(timer);
-      autoSaveTimers.current.clear();
-    },
-    [],
-  );
-
-  // T2-1 data-loss guard: onTxtChange's draft writes are debounced (~400ms). If the window/process goes
-  // away before a pending write's timer fires, that in-flight edit would be lost from the recovery
-  // draft (the live in-memory editsRef is what save/close actually use, so this only protects the
-  // startup-restore draft, not save correctness). Flush synchronously on both signals — beforeunload
-  // covers window close/reload, visibilitychange-hidden also covers OS-level app switch/minimize/quit
-  // paths that don't reliably fire beforeunload in a Tauri webview.
-  useEffect(() => {
-    const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      flushDrafts();
-      // Browser close guard: block navigation if any file-backed dirty doc or modified block draft exists.
-      const hasUnsavedWork = openDocsRef.current.some((doc) => isDirty(doc));
-      if (hasUnsavedWork) {
-        event.preventDefault();
-        event.returnValue = "";
-      }
-    };
-    const onVisibilityChange = () => {
-      if (document.visibilityState === "hidden") flushDrafts();
-    };
-    window.addEventListener("beforeunload", onBeforeUnload);
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    return () => {
-      window.removeEventListener("beforeunload", onBeforeUnload);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-    };
-  }, [isDirty]);
+  // Idle-delay autosave for file-backed tabs + the T2-1 draft-flush guards on unload/hide —
+  // extracted to useAutoSave. `autoSaveSchedulerRef` stays here: `queueAutoSave` (above, consumed by
+  // useFormatDirtyState/useHtmlSession/onTxtChange) must exist before this hook's deps do.
+  useAutoSave({
+    autoSave: settings.autoSave,
+    openDocs,
+    openDocsRef,
+    activePath,
+    activePathRef,
+    isDirty,
+    docxSaver,
+    onDocxSave,
+    onSave,
+    saveAllHtmlPages: htmlSession.saveAllHtmlPages,
+    autoSaveSchedulerRef,
+  });
 
   const watcher = useDocumentWatcher({
     openDocs,
@@ -722,132 +507,27 @@ export function useDocuments(deps: {
   } = watcher;
   doCloseRef.current = doClose;
 
-  // Close All: one operation per spec. Snapshot ordered affected paths. If any dirty
-  // (isDirty includes modified block drafts), open the bulk Save/Don't Save/Cancel
-  // chooser instead of auto-saving. The dialog lists ordered dirty docs; Save All
-  // resolves each draft with Done then persists sequentially, stopping on first
-  // failure/cancel (no teardown for remaining). Don't Save discards drafts then
-  // closes all. Cancel stays. Clean tabs close only via the chooser's Save/Don't
-  // Save path — they are not torn down before the user decides.
-  const closeAllInProgress = useRef(false);
-  const closeAll = useCallback(() => {
-    if (closeAllInProgress.current) return;
-    if (confirmCloseAll) return; // dialog already open
-    const ordered = [...openDocsRef.current].sort((a, b) => a.path.localeCompare(b.path));
-    if (ordered.length === 0) return;
-    const affected = ordered.filter((doc) => isDirty(doc));
-    if (affected.length === 0) {
-      for (const doc of ordered) teardownDoc(doc.path, doc);
-      const orderedSet = new Set(ordered.map((d) => d.path));
-      setOpenDocs((prev) => prev.filter((d) => !orderedSet.has(d.path)));
-      setActivePath(null);
-      return;
-    }
-    setConfirmCloseAll({
-      orderedPaths: ordered.map((d) => d.path),
-      affectedPaths: affected.map((d) => d.path),
-    });
-  }, [isDirty, teardownDoc, setOpenDocs, setActivePath, confirmCloseAll]);
-
-  const confirmCloseAllSaveAll = useCallback(async () => {
-    const snapshot = confirmCloseAll;
-    if (!snapshot) return;
-    if (closeAllInProgress.current) return;
-    closeAllInProgress.current = true;
-    setConfirmCloseAll(null);
-    try {
-      const { orderedPaths, affectedPaths } = snapshot;
-      // Save each affected doc in snapshot order (already sorted)
-      for (const path of affectedPaths) {
-        const doc = openDocsRef.current.find((d) => d.path === path);
-        if (!doc) continue;
-        // Save = Done then persist. Resolve draft first; a stale/failed Done blocks the write.
-        if (blockDrafts.snapshotModified(path).length > 0) {
-          const outcome = await resolveDocumentDrafts(blockDrafts, path, "close-all", "done");
-          if (outcome !== "resolved") {
-            toast(`Close All cancelled — could not save ${doc.displayName}`, "error");
-            return;
-          }
-        }
-        if (doc.format === "html") {
-          const ok = await htmlSession.saveAllHtmlPages(path);
-          if (!ok) {
-            toast(`Close All cancelled — could not save ${doc.displayName}`, "error");
-            return;
-          }
-        } else if (doc.format === "docx") {
-          if (isUntitled(doc.path)) {
-            const savedPath = await onDocxSaveAs(doc);
-            if (!savedPath) {
-              toast(`Close All cancelled — could not save ${doc.displayName}`, "error");
-              return;
-            }
-            const newDoc = openDocsRef.current.find((d) => d.path === savedPath) ?? {
-              ...doc,
-              path: savedPath,
-            };
-            teardownDoc(savedPath, newDoc as typeof doc);
-            // Remove both old untitled path (if still present) and new saved path in one update
-            setOpenDocs((prev) => prev.filter((d) => d.path !== path && d.path !== savedPath));
-            continue;
-          }
-          const ab = await (docxSaversRef.current.get(path) ?? docxSaver.current)?.();
-          if (ab) {
-            await onDocxSave(path, ab);
-          } else {
-            toast(`Close All cancelled — could not save ${doc.displayName}`, "error");
-            return;
-          }
-        } else if (doc.format === "image") {
-          const saved = await onSaveFlushed(doc);
-          if (!saved) {
-            toast(`Close All cancelled — could not save ${doc.displayName}`, "error");
-            return;
-          }
-          if (isUntitled(doc.path) && typeof saved === "string" && saved !== path) {
-            const newDoc = openDocsRef.current.find((d) => d.path === saved) ?? {
-              ...doc,
-              path: saved,
-            };
-            teardownDoc(saved, newDoc as typeof doc);
-            setOpenDocs((prev) => prev.filter((d) => d.path !== path && d.path !== saved));
-            continue;
-          }
-        } else {
-          const saved = await onSaveFlushed(doc);
-          if (!saved) {
-            toast(`Close All cancelled — could not save ${doc.displayName}`, "error");
-            return;
-          }
-          if (isUntitled(doc.path) && typeof saved === "string" && saved !== path) {
-            const newDoc = openDocsRef.current.find((d) => d.path === saved) ?? {
-              ...doc,
-              path: saved,
-            };
-            teardownDoc(saved, newDoc as typeof doc);
-            setOpenDocs((prev) => prev.filter((d) => d.path !== path && d.path !== saved));
-            continue;
-          }
-        }
-        teardownDoc(path, doc);
-        setOpenDocs((prev) => prev.filter((d) => d.path !== path));
-      }
-      // All affected saved; now close clean tabs in one batch
-      const cleanPaths = orderedPaths.filter((p) => !affectedPaths.includes(p));
-      for (const p of cleanPaths) {
-        const doc = openDocsRef.current.find((d) => d.path === p);
-        if (doc) teardownDoc(p, doc);
-      }
-      if (cleanPaths.length > 0) {
-        const cleanSet = new Set(cleanPaths);
-        setOpenDocs((prev) => prev.filter((d) => !cleanSet.has(d.path)));
-      }
-      setActivePath(null);
-    } finally {
-      closeAllInProgress.current = false;
-    }
-  }, [
+  // Bulk Close All + the Save-All/Discard-All quit flow — extracted to useCloseAll. The hook also
+  // owns the confirmQuit/confirmCloseAll dialog state (only consumed after requestClose exists, so
+  // unlike the other dialog state it doesn't need to stay at the top of this hook).
+  const {
+    confirmQuit,
+    setConfirmQuit,
     confirmCloseAll,
+    setConfirmCloseAll,
+    closeAll,
+    confirmCloseAllSaveAll,
+    confirmCloseAllDontSave,
+    confirmCloseAllCancel,
+    quitNow,
+    quitSaveAll,
+    quitDiscardAll,
+  } = useCloseAll({
+    openDocsRef,
+    isDirty,
+    setOpenDocs,
+    setActivePath,
+    teardownDoc,
     blockDrafts,
     htmlSession,
     onSaveFlushed,
@@ -855,39 +535,7 @@ export function useDocuments(deps: {
     docxSaversRef,
     onDocxSave,
     onDocxSaveAs,
-    teardownDoc,
-    setOpenDocs,
-    setActivePath,
-  ]);
-
-  const confirmCloseAllDontSave = useCallback(async () => {
-    const snapshot = confirmCloseAll;
-    if (!snapshot) return;
-    if (closeAllInProgress.current) return;
-    closeAllInProgress.current = true;
-    setConfirmCloseAll(null);
-    try {
-      const { orderedPaths, affectedPaths } = snapshot;
-      for (const path of affectedPaths) {
-        if (blockDrafts.snapshotModified(path).length > 0) {
-          await resolveDocumentDrafts(blockDrafts, path, "close-all", "discard");
-        }
-      }
-      for (const p of orderedPaths) {
-        const doc = openDocsRef.current.find((d) => d.path === p);
-        if (doc) teardownDoc(p, doc);
-      }
-      const orderedSet = new Set(orderedPaths);
-      setOpenDocs((prev) => prev.filter((d) => !orderedSet.has(d.path)));
-      setActivePath(null);
-    } finally {
-      closeAllInProgress.current = false;
-    }
-  }, [confirmCloseAll, blockDrafts, teardownDoc, setOpenDocs, setActivePath]);
-
-  const confirmCloseAllCancel = useCallback(() => {
-    setConfirmCloseAll(null);
-  }, []);
+  });
 
   const onEditImageExternal = useCallback((doc: LoadedDocument | null) => {
     if (doc?.format !== "image") return;
@@ -943,100 +591,16 @@ export function useDocuments(deps: {
     blockDrafts,
   });
 
-  const quitNow = useCallback(async () => {
-    await getCurrentWindow().destroy();
-  }, []);
-
-  // Save All before quit: snapshot ordered affected paths, resolve/save every affected
-  // document+page in sequence; quit only after every Done + disk write succeeds. Any failure
-  // cancels the quit with the tab still open. Single sequential operation per spec.
-  const quitSaveAll = useCallback(async () => {
-    const ordered = [...openDocsRef.current]
-      .filter((doc) => isDirty(doc))
-      .sort((a, b) => a.path.localeCompare(b.path));
-    // Ensure block-draft ordering is respected: snapshotModified is already sorted by identity key,
-    // but ordering the doc list by path matches that deterministic order for the document-level loop.
-    for (const doc of ordered) {
-      if (doc.format === "html") {
-        const ok = await htmlSession.saveAllHtmlPages(doc.path);
-        if (!ok) {
-          toast(`Quit cancelled — could not save ${doc.displayName}`, "error");
-          return;
-        }
-      } else if (doc.format === "docx") {
-        const buffer = await (docxSaversRef.current.get(doc.path) ?? docxSaver.current)?.();
-        let saved: string | null = null;
-        if (isUntitled(doc.path)) saved = await onDocxSaveAs(doc, buffer ?? undefined);
-        else if (buffer) {
-          await onDocxSave(doc.path, buffer);
-          saved = doc.path;
-        }
-        if (!saved) {
-          toast(`Quit cancelled — could not save ${doc.displayName}`, "error");
-          return;
-        }
-      } else {
-        const saved = await onSaveFlushed(doc);
-        if (!saved) {
-          toast(`Quit cancelled — could not save ${doc.displayName}`, "error");
-          return;
-        }
-      }
-    }
-    await quitNow();
-  }, [
-    htmlSession.saveAllHtmlPages,
-    isDirty,
-    onSaveFlushed,
-    quitNow,
-    docxSaversRef,
-    docxSaver,
-    onDocxSaveAs,
-    onDocxSave,
-  ]);
-
-  // Quit without saving: discard every open block draft, then quit (whole-document edits are
-  // dropped by the existing dirty-state semantics).
-  const quitDiscardAll = useCallback(async () => {
-    for (const draft of blockDrafts.snapshotModified())
-      await blockDrafts.resolve(draft.identity, "quit", "discard");
-    await quitNow();
-  }, [blockDrafts, quitNow]);
-
   // Draft-confirm dialog (view changes with a modified draft): Done commits, Discard drops,
-  // Cancel stays on the current view with the editor open.
-  const [draftConfirm, setDraftConfirm] = useState<{
-    documentPath: string;
-    intent: BlockDraftIntent;
-    onResolved: () => void;
-  } | null>(null);
-  const confirmDraftDone = useCallback(async () => {
-    const c = draftConfirm;
-    if (!c) return;
-    setDraftConfirm(null);
-    const outcome = await resolveDocumentDrafts(blockDrafts, c.documentPath, c.intent, "done");
-    if (outcome === "resolved") c.onResolved();
-  }, [draftConfirm, blockDrafts]);
-  const confirmDraftDiscard = useCallback(async () => {
-    const c = draftConfirm;
-    if (!c) return;
-    setDraftConfirm(null);
-    const outcome = await resolveDocumentDrafts(blockDrafts, c.documentPath, c.intent, "discard");
-    if (outcome === "resolved") c.onResolved();
-  }, [draftConfirm, blockDrafts]);
-  const confirmDraftCancel = useCallback(() => setDraftConfirm(null), []);
-  // Gate a view change on the active document's modified drafts: open the Done/Discard/Cancel
-  // chooser when a draft exists, else proceed immediately.
-  const requestDraftAwareViewChange = useCallback(
-    (path: string, proceed: () => void) => {
-      if (blockDrafts.snapshotModified(path).length > 0) {
-        setDraftConfirm({ documentPath: path, intent: "view-change", onResolved: proceed });
-        return;
-      }
-      proceed();
-    },
-    [blockDrafts],
-  );
+  // Cancel stays on the current view with the editor open — extracted to useDraftConfirmGate.
+  const {
+    draftConfirm,
+    setDraftConfirm,
+    confirmDraftDone,
+    confirmDraftDiscard,
+    confirmDraftCancel,
+    requestDraftAwareViewChange,
+  } = useDraftConfirmGate({ blockDrafts });
 
   // Reads editsRef.current (a live ref). Keystrokes never re-render App; the expanded-sidebar rows +
   // the titlebar get LIVE untitled titles by subscribing to this doc's edit slice (LiveTitle/useEditText),

@@ -523,8 +523,8 @@ impl TextState {
         self.move_line(0.0, -self.leading);
     }
 
-    /// Device-space origin a `Tj`/`TJ` at the current text matrix would render at.
-    #[allow(dead_code)] // API surface for callers computing glyph placement; not yet called.
+    /// Device-space origin a `Tj`/`TJ` at the current text matrix would render at — where
+    /// `pdf_inspect.rs`'s `visit_text_show` records each glyph's `origin`.
     pub fn origin(&self) -> (f64, f64) {
         self.ctm.transform(self.text_matrix.origin())
     }

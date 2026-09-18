@@ -1,5 +1,6 @@
 // Single-instance launches and macOS native open-document events share this lifecycle router.
 mod app_lifecycle;
+mod app_paths;
 mod binary_stream;
 mod commands;
 mod context_menu;
@@ -98,12 +99,7 @@ pub fn run() {
 
     #[cfg(target_os = "windows")]
     {
-        let profile = if cfg!(debug_assertions) {
-            "ViewRightDev"
-        } else {
-            "ViewRight"
-        };
-        configure_webview2_profile(profile);
+        configure_webview2_profile(app_paths::app_data_namespace());
     }
 
     match startup_cache::ensure_http_cache_dir("app.viewright") {

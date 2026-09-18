@@ -5,6 +5,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use rusqlite::Connection;
 use serde::Serialize;
 
+use crate::app_paths::app_data_namespace;
+
 #[derive(Debug, Serialize, Clone)]
 pub struct FileEntry {
     pub path: String,
@@ -22,14 +24,6 @@ pub struct ViewState {
 
 pub struct Db(pub Mutex<Connection>);
 
-fn data_dir_name() -> &'static str {
-    if cfg!(debug_assertions) {
-        "ViewRightDev"
-    } else {
-        "ViewRight"
-    }
-}
-
 fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -39,7 +33,7 @@ fn now() -> i64 {
 
 pub fn db_path() -> PathBuf {
     let mut dir = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
-    dir.push(data_dir_name());
+    dir.push(app_data_namespace());
     // Non-fatal by design: `Connection::open` reports the resulting failure and `Db::open`'s caller
     // falls back to an in-memory database. Logged so that a permissions problem on the data directory
     // is diagnosable from the "unable to open database file" that follows it.

@@ -5,14 +5,11 @@ use serde::Serialize;
 /// handling instead of a plain message.
 #[derive(Debug, Serialize, Clone, PartialEq, Eq)]
 #[serde(tag = "code", content = "message", rename_all = "snake_case")]
-#[allow(dead_code)] // variants are API surface adopted incrementally by commands
 pub enum ViewRightError {
     /// The broker denied access to the requested path.
     BrokerDenied(String),
     /// The file was not found on disk.
     FileNotFound(String),
-    /// The file is locked or otherwise inaccessible.
-    FileLocked(String),
     /// The file type is not supported by ViewRight.
     UnsupportedFormat(String),
     /// The document is too large to open/save safely.
@@ -40,7 +37,6 @@ impl std::fmt::Display for ViewRightError {
         match self {
             Self::BrokerDenied(m) => write!(f, "access denied: {m}"),
             Self::FileNotFound(m) => write!(f, "file not found: {m}"),
-            Self::FileLocked(m) => write!(f, "file locked: {m}"),
             Self::UnsupportedFormat(m) => write!(f, "unsupported format: {m}"),
             Self::DocumentTooLarge(m) => write!(f, "document too large: {m}"),
             Self::Io(m) => write!(f, "I/O error: {m}"),
@@ -110,7 +106,6 @@ mod tests {
         let cases = [
             ViewRightError::BrokerDenied("access denied".into()),
             ViewRightError::FileNotFound("missing.txt".into()),
-            ViewRightError::FileLocked("locked.txt".into()),
             ViewRightError::UnsupportedFormat("weird".into()),
             ViewRightError::DocumentTooLarge("huge.pdf".into()),
             ViewRightError::Io("disk full".into()),
@@ -132,7 +127,6 @@ mod tests {
             let expected_message = match &case {
                 ViewRightError::BrokerDenied(m)
                 | ViewRightError::FileNotFound(m)
-                | ViewRightError::FileLocked(m)
                 | ViewRightError::UnsupportedFormat(m)
                 | ViewRightError::DocumentTooLarge(m)
                 | ViewRightError::Io(m)

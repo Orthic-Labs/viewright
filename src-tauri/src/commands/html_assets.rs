@@ -220,6 +220,43 @@ pub fn grant_relative_file(
     broker.grant_normalized(target).map_err(broker_error)
 }
 
+/// Shared resolve for the two sized inline reads (`read_relative_asset` / `read_relative_script`):
+/// containment under the site root, the per-kind extension gate, then a stat enforcing the
+/// caller's byte cap. `noun` keeps each site's error wording; only the final read stays with the
+/// caller. Returns the canonical target plus its extension for the caller's own per-kind use.
+fn resolve_sized_asset(
+    base_dir: &std::path::Path,
+    rel: &str,
+    root_dir: &std::path::Path,
+    max_bytes: u64,
+    noun: &str,
+    check_ext: impl Fn(&str) -> bool,
+) -> Result<(std::path::PathBuf, String), ViewRightError> {
+    let target = resolve_contained_asset(base_dir, rel, root_dir).map_err(broker_error)?;
+    let ext = target
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_string();
+    if !check_ext(&ext) {
+        return Err(ViewRightError::UnsupportedFormat(format!(
+            "{noun} type is not allowed"
+        )));
+    }
+    let meta = std::fs::metadata(&target)?;
+    if !meta.is_file() {
+        return Err(ViewRightError::FileNotFound(format!(
+            "{noun} is not a file"
+        )));
+    }
+    if meta.len() > max_bytes {
+        return Err(ViewRightError::DocumentTooLarge(format!(
+            "{noun} exceeds the inline size limit"
+        )));
+    }
+    Ok((target, ext))
+}
+
 #[tauri::command]
 pub async fn read_relative_asset(
     doc_path: String,
@@ -237,19 +274,15 @@ pub async fn read_relative_asset(
     // Authorization above is a cheap broker/path check; the resolve (canonicalize) + stat + fs::read
     // + base64 encode (up to MAX_ASSET_BYTES) is the heavy part and runs off the IPC thread.
     tauri::async_runtime::spawn_blocking(move || {
-        let target = resolve_contained_asset(&base_dir, &rel, &root_dir).map_err(broker_error)?;
-        let ext = target.extension().and_then(|e| e.to_str()).unwrap_or("");
-        let mime = asset_mime(ext)
-            .ok_or_else(|| ViewRightError::UnsupportedFormat("asset type is not allowed".into()))?;
-        let meta = std::fs::metadata(&target)?;
-        if !meta.is_file() {
-            return Err(ViewRightError::FileNotFound("asset is not a file".into()));
-        }
-        if meta.len() > MAX_ASSET_BYTES {
-            return Err(ViewRightError::DocumentTooLarge(
-                "asset exceeds the inline size limit".into(),
-            ));
-        }
+        let (target, ext) = resolve_sized_asset(
+            &base_dir,
+            &rel,
+            &root_dir,
+            MAX_ASSET_BYTES,
+            "asset",
+            |ext| asset_mime(ext).is_some(),
+        )?;
+        let mime = asset_mime(&ext).unwrap_or("");
         let bytes = std::fs::read(&target)?;
         Ok(AssetData {
             mime: mime.to_string(),
@@ -277,22 +310,14 @@ pub async fn read_relative_script(
     // Same split as read_relative_asset: authorization stays on the caller, resolve + stat + read
     // moves off the IPC thread.
     tauri::async_runtime::spawn_blocking(move || {
-        let target = resolve_contained_asset(&base_dir, &rel, &root_dir).map_err(broker_error)?;
-        let ext = target.extension().and_then(|e| e.to_str()).unwrap_or("");
-        if !script_ext_allowed(ext) {
-            return Err(ViewRightError::UnsupportedFormat(
-                "script type is not allowed".into(),
-            ));
-        }
-        let meta = std::fs::metadata(&target)?;
-        if !meta.is_file() {
-            return Err(ViewRightError::FileNotFound("script is not a file".into()));
-        }
-        if meta.len() > MAX_SCRIPT_BYTES {
-            return Err(ViewRightError::DocumentTooLarge(
-                "script exceeds the inline size limit".into(),
-            ));
-        }
+        let (target, _) = resolve_sized_asset(
+            &base_dir,
+            &rel,
+            &root_dir,
+            MAX_SCRIPT_BYTES,
+            "script",
+            script_ext_allowed,
+        )?;
         std::fs::read_to_string(&target).map_err(ViewRightError::from)
     })
     .await

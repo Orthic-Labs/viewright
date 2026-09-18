@@ -985,7 +985,7 @@ fn visit_text_show(
     for glyph in decoded {
         let text_matrix = state.text_matrix;
         let quad = state.glyph_quad(&glyph, text_matrix)?;
-        let origin = state.ctm.transform(text_matrix.origin());
+        let origin = state.origin();
         let advance = font.advance(glyph.cid, state.font_size)
             + state.char_spacing
             + if glyph.unicode == " " {

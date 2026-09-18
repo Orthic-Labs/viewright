@@ -108,6 +108,17 @@ fn random_token(prefix: &str) -> Result<String, String> {
     Ok(token)
 }
 
+/// Mint a random `prefix`-ed token that is not already a key in `map`, retrying on the
+/// (astronomically unlikely) collision.
+fn mint_unique_token<V>(map: &HashMap<String, V>, prefix: &str) -> Result<String, String> {
+    loop {
+        let token = random_token(prefix)?;
+        if !map.contains_key(&token) {
+            return Ok(token);
+        }
+    }
+}
+
 /// Strip the macOS quarantine attribute so Gatekeeper doesn't block subsequent
 /// opens of a file the user explicitly chose to open in ViewRight. Best-effort:
 /// the attribute may not exist, and failure is harmless.
@@ -212,12 +223,7 @@ impl PathBroker {
             .known_tokens
             .lock()
             .map_err(|_| "path broker lock poisoned".to_string())?;
-        let token = loop {
-            let token = random_token("known:")?;
-            if !tokens.map.contains_key(&token) {
-                break token;
-            }
-        };
+        let token = mint_unique_token(&tokens.map, "known:")?;
         tokens.map.insert(token.clone(), normalized);
         tokens.order.push_back(token.clone());
         // Evict the oldest tokens past the cap so the map can't grow unbounded over a long session.
@@ -292,12 +298,7 @@ impl PathBroker {
         if let Some((token, _)) = tokens.iter().find(|(_, path)| *path == &normalized) {
             return Ok(token.clone());
         }
-        let token = loop {
-            let token = random_token("stream-")?;
-            if !tokens.contains_key(&token) {
-                break token;
-            }
-        };
+        let token = mint_unique_token(&tokens, "stream-")?;
         tokens.insert(token.clone(), normalized);
         Ok(token)
     }
@@ -321,12 +322,7 @@ impl PathBroker {
         // on files under the same project would otherwise share one token, and the first tab to
         // close would revoke the second tab's live preview out from under it. The map stays bounded
         // because exactly one grant is minted per open HTML tab.
-        let token = loop {
-            let token = random_token("site-")?;
-            if !roots.contains_key(&token) {
-                break token;
-            }
-        };
+        let token = mint_unique_token(&roots, "site-")?;
         roots.insert(token.clone(), dir);
         Ok(token)
     }

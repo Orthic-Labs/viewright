@@ -35,7 +35,12 @@ vi.mock("./ViewRightDocxToolbar", () => ({
 import { DocxPane } from "./DocxPane";
 
 describe("DOCX font policy", () => {
-  it("disables implicit Google Fonts requests", () => {
+  it("disables implicit Google Fonts requests", async () => {
+    // The policy is a module-scope side effect (DocxPane.tsx calls
+    // setGoogleFontsEnabled at import). clearMocks erases the import-time
+    // call before this test runs, so re-evaluate the module to observe it.
+    vi.resetModules();
+    await import("./DocxPane");
     expect(setGoogleFontsEnabledMock).toHaveBeenCalledWith(false);
   });
 });

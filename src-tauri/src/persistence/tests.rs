@@ -11,19 +11,67 @@ fn temp_db_path(prefix: &str) -> std::path::PathBuf {
     std::env::temp_dir().join(format!("{prefix}-{unique}.db"))
 }
 
+/// A `Db` on a unique temp file whose `.db`/`-wal`/`-shm` files are removed on drop — including
+/// when the test panics, which the old inline `remove_file` tails could not do. Field order
+/// matters: `db` is declared before `_path` so the connection closes before [`TempDbPath`]'s
+/// `Drop` unlinks the files (Windows refuses to delete an open file).
+struct TempDb {
+    db: Db,
+    _path: TempDbPath,
+}
+
+/// The file-removal half of [`TempDb`]: unlinks the SQLite file plus its `-wal`/`-shm` sidecars.
+/// Standalone-usable for tests whose file is never a live database (e.g. corrupt-file fixtures).
+struct TempDbPath {
+    path: std::path::PathBuf,
+}
+
+impl TempDbPath {
+    fn new(path: std::path::PathBuf) -> TempDbPath {
+        TempDbPath { path }
+    }
+}
+
+impl Drop for TempDbPath {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.path);
+        let _ = std::fs::remove_file(self.path.with_extension("db-wal"));
+        let _ = std::fs::remove_file(self.path.with_extension("db-shm"));
+    }
+}
+
+/// Deref so tests keep writing `db.save_session(...)`/`db.0.lock()` exactly as they did against a
+/// bare `Db`.
+impl std::ops::Deref for TempDb {
+    type Target = Db;
+    fn deref(&self) -> &Db {
+        &self.db
+    }
+}
+
+/// `Db::init` on a fresh unique temp path (see [`temp_db_path`]).
+fn temp_db(prefix: &str) -> TempDb {
+    temp_db_at(temp_db_path(prefix))
+}
+
+/// `Db::init` on an already-chosen temp path — for tests that must write fixture bytes (e.g. a
+/// v3-schema database) at `path` before `Db::init` runs migrations over them.
+fn temp_db_at(path: std::path::PathBuf) -> TempDb {
+    let db = Db::init(Connection::open(&path).unwrap()).unwrap();
+    TempDb {
+        db,
+        _path: TempDbPath::new(path),
+    }
+}
+
 #[test]
 fn debug_build_uses_isolated_app_data_directory() {
-    assert_eq!(data_dir_name(), "ViewRightDev");
+    assert_eq!(app_data_namespace(), "ViewRightDev");
 }
 
 #[test]
 fn file_database_uses_wal_journal_mode() {
-    let unique = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    let path = std::env::temp_dir().join(format!("viewright-wal-test-{unique}.db"));
-    let db = Db::init(Connection::open(&path).unwrap()).unwrap();
+    let db = temp_db("viewright-wal-test");
 
     let mode: String =
         db.0.lock()
@@ -50,21 +98,11 @@ fn file_database_uses_wal_journal_mode() {
     assert_eq!(journal_limit, 67_108_864);
     assert_eq!(temp_store, 2);
     drop(conn);
-
-    drop(db);
-    let _ = std::fs::remove_file(&path);
-    let _ = std::fs::remove_file(path.with_extension("db-wal"));
-    let _ = std::fs::remove_file(path.with_extension("db-shm"));
 }
 
 #[test]
 fn session_save_load_round_trip() {
-    let unique = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    let path = std::env::temp_dir().join(format!("viewright-session-test-{unique}.db"));
-    let db = Db::init(Connection::open(&path).unwrap()).unwrap();
+    let db = temp_db("viewright-session-test");
 
     // Save a session with 3 tabs, middle one active.
     db.save_session(&[("/a.txt", false), ("/b.txt", true), ("/c.txt", false)])
@@ -75,21 +113,11 @@ fn session_save_load_round_trip() {
     assert_eq!(loaded[0], ("/a.txt".to_string(), false));
     assert_eq!(loaded[1], ("/b.txt".to_string(), true));
     assert_eq!(loaded[2], ("/c.txt".to_string(), false));
-
-    drop(db);
-    let _ = std::fs::remove_file(&path);
-    let _ = std::fs::remove_file(path.with_extension("db-wal"));
-    let _ = std::fs::remove_file(path.with_extension("db-shm"));
 }
 
 #[test]
 fn session_save_replaces_previous() {
-    let unique = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    let path = std::env::temp_dir().join(format!("viewright-session-replace-{unique}.db"));
-    let db = Db::init(Connection::open(&path).unwrap()).unwrap();
+    let db = temp_db("viewright-session-replace");
 
     db.save_session(&[("/old.txt", true)]).unwrap();
     db.save_session(&[("/new1.txt", false), ("/new2.txt", true)])
@@ -99,59 +127,29 @@ fn session_save_replaces_previous() {
     assert_eq!(loaded.len(), 2);
     assert_eq!(loaded[0].0, "/new1.txt");
     assert_eq!(loaded[1].0, "/new2.txt");
-
-    drop(db);
-    let _ = std::fs::remove_file(&path);
-    let _ = std::fs::remove_file(path.with_extension("db-wal"));
-    let _ = std::fs::remove_file(path.with_extension("db-shm"));
 }
 
 #[test]
 fn session_clear_empties_table() {
-    let unique = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    let path = std::env::temp_dir().join(format!("viewright-session-clear-{unique}.db"));
-    let db = Db::init(Connection::open(&path).unwrap()).unwrap();
+    let db = temp_db("viewright-session-clear");
 
     db.save_session(&[("/a.txt", true)]).unwrap();
     assert_eq!(db.load_session().unwrap().len(), 1);
 
     db.clear_session().unwrap();
     assert_eq!(db.load_session().unwrap().len(), 0);
-
-    drop(db);
-    let _ = std::fs::remove_file(&path);
-    let _ = std::fs::remove_file(path.with_extension("db-wal"));
-    let _ = std::fs::remove_file(path.with_extension("db-shm"));
 }
 
 #[test]
 fn session_load_empty_db_returns_empty() {
-    let unique = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    let path = std::env::temp_dir().join(format!("viewright-session-empty-{unique}.db"));
-    let db = Db::init(Connection::open(&path).unwrap()).unwrap();
+    let db = temp_db("viewright-session-empty");
 
     assert_eq!(db.load_session().unwrap().len(), 0);
-
-    drop(db);
-    let _ = std::fs::remove_file(&path);
-    let _ = std::fs::remove_file(path.with_extension("db-wal"));
-    let _ = std::fs::remove_file(path.with_extension("db-shm"));
 }
 
 #[test]
 fn recent_files_prune_to_200() {
-    let unique = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    let path = std::env::temp_dir().join(format!("viewright-prune-test-{unique}.db"));
-    let db = Db::init(Connection::open(&path).unwrap()).unwrap();
+    let db = temp_db("viewright-prune-test");
 
     // Insert 210 recent files.
     for i in 0..210 {
@@ -161,11 +159,6 @@ fn recent_files_prune_to_200() {
 
     let all = db.list_recent(300).unwrap();
     assert_eq!(all.len(), 200, "should be pruned to 200 rows");
-
-    drop(db);
-    let _ = std::fs::remove_file(&path);
-    let _ = std::fs::remove_file(path.with_extension("db-wal"));
-    let _ = std::fs::remove_file(path.with_extension("db-shm"));
 }
 
 #[test]
@@ -185,12 +178,7 @@ fn clear_recent_preserves_pins_and_session() {
 
 #[test]
 fn settings_kv_round_trips() {
-    let unique = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    let path = std::env::temp_dir().join(format!("viewright-settings-kv-{unique}.db"));
-    let db = Db::init(Connection::open(&path).unwrap()).unwrap();
+    let db = temp_db("viewright-settings-kv");
 
     assert_eq!(db.settings_get("vr.settings.v1").unwrap(), None);
 
@@ -208,20 +196,11 @@ fn settings_kv_round_trips() {
         db.settings_get("vr.settings.v1").unwrap().as_deref(),
         Some("{\"themeId\":\"auto\"}")
     );
-
-    drop(db);
-    let _ = std::fs::remove_file(&path);
-    let _ = std::fs::remove_file(path.with_extension("db-wal"));
-    let _ = std::fs::remove_file(path.with_extension("db-shm"));
 }
 
 #[test]
 fn migration_4_applies_cleanly_on_a_v3_database() {
-    let unique = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    let path = std::env::temp_dir().join(format!("viewright-migrate-v3-{unique}.db"));
+    let path = temp_db_path("viewright-migrate-v3");
 
     // Build a DB fixture that has migrations 1-3 applied but NOT 4, mirroring an existing install
     // upgrading into this lane.
@@ -250,7 +229,7 @@ fn migration_4_applies_cleanly_on_a_v3_database() {
 
     // Reopening through Db::init must apply migration 4 without touching 1-3, and settings_kv must
     // be usable immediately.
-    let db = Db::init(Connection::open(&path).unwrap()).unwrap();
+    let db = temp_db_at(path);
     db.settings_set("vr.settings.v1", "{}").unwrap();
     assert_eq!(
         db.settings_get("vr.settings.v1").unwrap().as_deref(),
@@ -268,21 +247,11 @@ fn migration_4_applies_cleanly_on_a_v3_database() {
             .unwrap()
     };
     assert_eq!(migrated_versions, vec![1, 2, 3, 4]);
-
-    drop(db);
-    let _ = std::fs::remove_file(&path);
-    let _ = std::fs::remove_file(path.with_extension("db-wal"));
-    let _ = std::fs::remove_file(path.with_extension("db-shm"));
 }
 
 #[test]
 fn save_view_state_upserts_for_new_paths() {
-    let unique = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    let path = std::env::temp_dir().join(format!("viewright-upsert-test-{unique}.db"));
-    let db = Db::init(Connection::open(&path).unwrap()).unwrap();
+    let db = temp_db("viewright-upsert-test");
 
     // Save view state for a path NOT in recent_files - should INSERT, not silently no-op.
     db.save_view_state(
@@ -303,17 +272,13 @@ fn save_view_state_upserts_for_new_paths() {
         .unwrap();
     let st2 = db.view_state("/cli-opened.txt").unwrap();
     assert_eq!(st2.last_view.as_deref(), Some("source"));
-
-    drop(db);
-    let _ = std::fs::remove_file(&path);
-    let _ = std::fs::remove_file(path.with_extension("db-wal"));
-    let _ = std::fs::remove_file(path.with_extension("db-shm"));
 }
 
 /// A file whose bytes are not a database must be detected by `quick_check`/open rather than served.
 #[test]
 fn corrupt_database_file_is_rejected_by_init() {
     let path = temp_db_path("viewright-corrupt-init");
+    let _cleanup = TempDbPath::new(path.clone());
     std::fs::write(&path, b"this is definitely not a sqlite database").unwrap();
 
     let err = Connection::open(&path)
@@ -327,8 +292,6 @@ fn corrupt_database_file_is_rejected_by_init() {
             || err.to_lowercase().contains("malformed"),
         "unexpected error for a corrupt file: {err}"
     );
-
-    let _ = std::fs::remove_file(&path);
 }
 
 /// The classifier must distinguish "this file is garbage" from transient locking, so that recovery
@@ -386,13 +349,10 @@ fn quarantine_moves_the_file_aside_and_clears_sidecars() {
     assert!(!wal.exists(), "the stale WAL sidecar must be removed");
 
     // The replacement opens cleanly on the now-free path.
-    let db = Db::init(Connection::open(&path).unwrap()).expect("a fresh database should open");
+    let db = temp_db_at(path);
     assert_eq!(db.load_session().unwrap().len(), 0);
 
-    drop(db);
     let _ = std::fs::remove_file(&aside);
-    let _ = std::fs::remove_file(&path);
-    let _ = std::fs::remove_file(&wal);
 }
 
 /// A failing insert must roll the whole replacement back, leaving the previously saved session

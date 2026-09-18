@@ -294,6 +294,72 @@ export function useDocumentSaver({
 
   const onSaveAsRef = useRef<((doc: LoadedDocument) => Promise<string | null>) | null>(null);
 
+  // Shared PDF save skeleton for Save (in-place) and Save As (target): resolve the save plan or
+  // the live bytes, write them, then run the matching epilogue. `options.target` selects it —
+  // undefined = in-place (markSavedInPlace + saveSucceeded), defined = tab swap (finishSaveAsSwap).
+  // Any failure restores the pre-attempt dirty flag and logs the perf-tagged error.
+  const performPdfSave = useCallback(
+    async (
+      doc: LoadedDocument,
+      startedAt: number,
+      options: { target?: string; silent?: boolean } = {},
+    ): Promise<string | null> => {
+      const { target, silent } = options;
+      // A failed save must not fabricate a dirty state: only re-add `doc.path` to `pdfDirty` on
+      // failure if it was ALREADY dirty before this attempt started (there are real unsaved
+      // edits to preserve). Pressing Save on an already-clean PDF that fails for unrelated
+      // reasons (e.g. a disk/permission error) must not flip its tab to "unsaved".
+      const wasDirty = pdfDirtyRef.current.has(doc.path);
+      const succeed = async (savedPath: string, regrantPath?: string): Promise<string | null> => {
+        if (target === undefined) {
+          markSavedInPlace(savedPath);
+          dropPathFromSet(setPdfDirty, doc.path);
+          return saveSucceeded("save:pdf", startedAt, doc, savedPath, silent);
+        }
+        return await finishSaveAsSwap(doc, target, {
+          regrantPath,
+          markSaved: true,
+          clearDirty: () => dropPathFromSet(setPdfDirty, doc.path),
+          toastSaved: true,
+        });
+      };
+      const buildPlan = pdfSavePlansRef.current.get(doc.path);
+      if (buildPlan) {
+        try {
+          const result = await runPdfSavePlan(buildPlan, target);
+          return await succeed(result.committedPath, result.committedPath);
+        } catch (e) {
+          restorePathToSet(setPdfDirty, doc.path, wasDirty);
+          return saveFailed(setError, startedAt, e);
+        }
+      }
+      const bytes = await pdfSaversRef.current.get(doc.path)?.();
+      if (!bytes) {
+        restorePathToSet(setPdfDirty, doc.path, wasDirty);
+        setError("PDF edits could not be serialized.");
+        return null;
+      }
+      try {
+        const savedPath = target ?? doc.path;
+        await writeDocumentBytes(savedPath, bytes.slice().buffer);
+        incDiskWrites(1);
+        return await succeed(savedPath);
+      } catch (e) {
+        restorePathToSet(setPdfDirty, doc.path, wasDirty);
+        return saveFailed(setError, startedAt, e);
+      }
+    },
+    [
+      finishSaveAsSwap,
+      markSavedInPlace,
+      pdfDirtyRef,
+      pdfSaversRef,
+      pdfSavePlansRef,
+      setError,
+      setPdfDirty,
+    ],
+  );
+
   const performSave = useCallback(
     async (
       doc: LoadedDocument,
@@ -327,39 +393,7 @@ export function useDocumentSaver({
         }
       }
       if (doc.format === "pdf") {
-        // A failed save must not fabricate a dirty state: only re-add `doc.path` to `pdfDirty` on
-        // failure if it was ALREADY dirty before this attempt started (there are real unsaved
-        // edits to preserve). Pressing Save on an already-clean PDF that fails for unrelated
-        // reasons (e.g. a disk/permission error) must not flip its tab to "unsaved".
-        const wasDirty = pdfDirtyRef.current.has(doc.path);
-        const buildPlan = pdfSavePlansRef.current.get(doc.path);
-        if (buildPlan) {
-          try {
-            const result = await runPdfSavePlan(buildPlan);
-            markSavedInPlace(result.committedPath);
-            dropPathFromSet(setPdfDirty, doc.path);
-            return saveSucceeded("save:pdf", startedAt, doc, result.committedPath, options.silent);
-          } catch (e) {
-            restorePathToSet(setPdfDirty, doc.path, wasDirty);
-            return saveFailed(setError, startedAt, e);
-          }
-        }
-        const bytes = await pdfSaversRef.current.get(doc.path)?.();
-        if (!bytes) {
-          restorePathToSet(setPdfDirty, doc.path, wasDirty);
-          setError("PDF edits could not be serialized.");
-          return null;
-        }
-        try {
-          await writeDocumentBytes(doc.path, bytes.slice().buffer);
-          incDiskWrites(1);
-          markSavedInPlace(doc.path);
-          dropPathFromSet(setPdfDirty, doc.path);
-          return saveSucceeded("save:pdf", startedAt, doc, doc.path, options.silent);
-        } catch (e) {
-          restorePathToSet(setPdfDirty, doc.path, wasDirty);
-          return saveFailed(setError, startedAt, e);
-        }
+        return performPdfSave(doc, startedAt, { silent: options.silent });
       }
       const text = editsRef.current[doc.path] ?? doc.content;
       if (isUntitled(doc.path)) return onSaveAsRef.current?.(doc) ?? null;
@@ -386,13 +420,10 @@ export function useDocumentSaver({
       onImageSaveAs,
       imageSaver,
       imageSaversRef,
-      pdfSaversRef,
-      pdfSavePlansRef,
-      pdfDirtyRef,
       markSavedInPlace,
-      setPdfDirty,
       setError,
       blockDrafts,
+      performPdfSave,
     ],
   );
 
@@ -447,43 +478,7 @@ export function useDocumentSaver({
       if (doc.format === "pdf") {
         const target = await saveFileDialog(baseName(doc.path), "pdf");
         if (!target) return null;
-        // Same "don't fabricate dirty on failure" rule as performSave above.
-        const wasDirty = pdfDirtyRef.current.has(doc.path);
-        const buildPlan = pdfSavePlansRef.current.get(doc.path);
-        if (buildPlan) {
-          try {
-            const result = await runPdfSavePlan(buildPlan, target);
-            return await finishSaveAsSwap(doc, target, {
-              regrantPath: result.committedPath,
-              markSaved: true,
-              clearDirty: () => dropPathFromSet(setPdfDirty, doc.path),
-              toastSaved: true,
-            });
-          } catch (e) {
-            restorePathToSet(setPdfDirty, doc.path, wasDirty);
-            setError(errorMessage(e));
-            return null;
-          }
-        }
-        const bytes = await pdfSaversRef.current.get(doc.path)?.();
-        if (!bytes) {
-          restorePathToSet(setPdfDirty, doc.path, wasDirty);
-          setError("PDF edits could not be serialized.");
-          return null;
-        }
-        try {
-          await writeDocumentBytes(target, bytes.slice().buffer);
-          incDiskWrites(1);
-          return await finishSaveAsSwap(doc, target, {
-            markSaved: true,
-            clearDirty: () => dropPathFromSet(setPdfDirty, doc.path),
-            toastSaved: true,
-          });
-        } catch (e) {
-          restorePathToSet(setPdfDirty, doc.path, wasDirty);
-          setError(errorMessage(e));
-          return null;
-        }
+        return performPdfSave(doc, performance.now(), { target });
       }
       const text = editsRef.current[doc.path] ?? doc.content;
       const target = await saveFileDialog(
@@ -538,10 +533,6 @@ export function useDocumentSaver({
       writeEdits,
       onDocxSaveAs,
       onImageSaveAs,
-      pdfSaversRef,
-      pdfSavePlansRef,
-      pdfDirtyRef,
-      setPdfDirty,
       editsRef,
       setOpenDocs,
       setViews,
@@ -549,7 +540,7 @@ export function useDocumentSaver({
       refreshFingerprint,
       withTabKey,
       setError,
-      finishSaveAsSwap,
+      performPdfSave,
     ],
   );
   const onSaveAs = useCallback(
