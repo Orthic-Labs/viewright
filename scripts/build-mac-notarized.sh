@@ -66,7 +66,8 @@ if [[ ! -d "$APP_PATH" ]]; then
   exit 1
 fi
 
-if ! lipo "$BINARY_PATH" -verify_arch x86_64 arm64; then
+# Xcode 27 rejects multiple -verify_arch arguments; check each required slice.
+if ! lipo "$BINARY_PATH" -verify_arch x86_64 || ! lipo "$BINARY_PATH" -verify_arch arm64; then
   echo "Expected universal macOS binary with x86_64 and arm64 slices:" >&2
   lipo -info "$BINARY_PATH" >&2
   exit 1
