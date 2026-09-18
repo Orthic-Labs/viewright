@@ -6,7 +6,15 @@ cd "$ROOT"
 
 APP_NAME="ViewRight"
 NOTARIZE=0
-if [[ "${1:-}" == "--notarize" ]]; then NOTARIZE=1; elif [[ -n "${1:-}" ]]; then echo "Unknown argument: $1" >&2; exit 2; fi
+PREPARE=0
+FINALIZE=0
+case "${1:-}" in
+  --prepare-right-release) NOTARIZE=1; PREPARE=1 ;;
+  --finalize-right-release) FINALIZE=1 ;;
+  --notarize) NOTARIZE=1 ;;
+  "") ;;
+  *) echo "Unknown argument: $1" >&2; exit 2 ;;
+esac
 DEFAULT_SIGNING_IDENTITY="Developer ID Application: Adrian D'souza (6KLGD3LLKF)"
 SIGNING_IDENTITY="${APPLE_SIGNING_IDENTITY:-$DEFAULT_SIGNING_IDENTITY}"
 NOTARY_PROFILE="${NOTARY_KEYCHAIN_PROFILE:-apple-dev-notary}"
@@ -33,6 +41,17 @@ if [[ "$NOTARIZE" -eq 1 ]] && ! xcrun notarytool history --keychain-profile "$NO
   echo "Missing or invalid notarytool keychain profile: $NOTARY_PROFILE" >&2
   echo "Create it with: xcrun notarytool store-credentials \"$NOTARY_PROFILE\" ..." >&2
   exit 1
+fi
+
+if [[ "$FINALIZE" -eq 1 ]]; then
+  VERSION="$(node -p "require('./package.json').version")"
+  DMG_PATH="$ROOT/${APP_NAME}_${VERSION}_universal.dmg"
+  codesign --verify --strict --verbose=2 "$DMG_PATH"
+  xcrun notarytool submit "$DMG_PATH" --keychain-profile "$NOTARY_PROFILE" --wait
+  xcrun stapler staple "$DMG_PATH"
+  xcrun stapler validate "$DMG_PATH"
+  hdiutil verify "$DMG_PATH"
+  exit 0
 fi
 
 rm -rf "$APP_PATH" "$APP_ZIP" "$DMG_DIR"
@@ -111,9 +130,11 @@ bash "$BUNDLE_DMG" \
   --hdiutil-quiet \
   "$DMG_PATH" \
   "$STAGE"
-codesign --force --timestamp --sign "$SIGNING_IDENTITY" "$DMG_PATH"
+if [[ "$PREPARE" -eq 0 ]]; then
+  codesign --force --timestamp --sign "$SIGNING_IDENTITY" "$DMG_PATH"
+fi
 
-if [[ "$NOTARIZE" -eq 1 ]]; then
+if [[ "$NOTARIZE" -eq 1 && "$PREPARE" -eq 0 ]]; then
   echo "Submitting DMG for notarization: $DMG_PATH"
   xcrun notarytool submit "$DMG_PATH" --keychain-profile "$NOTARY_PROFILE" --wait
   xcrun stapler staple "$DMG_PATH"
@@ -127,4 +148,4 @@ rm -rf "$APP_PATH" \
   "$CARGO_TARGET_ROOT/release/bundle/macos/${APP_NAME}.app"
 pnpm exec right-release lsclean "${APP_NAME}.app"
 
-echo "Signed$([[ "$NOTARIZE" -eq 1 ]] && printf ' and notarized') DMG ready: $DMG_PATH"
+echo "DMG prepared: $DMG_PATH"

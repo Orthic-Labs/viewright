@@ -51,7 +51,7 @@
     "mac:dmg": "pnpm run build:mac",
     "mac:dmg:signed": "pnpm run build:mac",
     "mac:dmg:notarized": "pnpm run build:mac",
-    "rightkit:package:mac": "bash scripts/build-mac-notarized.sh --notarize",
+    "rightkit:package:mac": "bash scripts/build-mac-notarized.sh --finalize-right-release",
     "legal:notices:rust": "rightkit cargo about generate --manifest-path src-tauri/Cargo.toml -c ../about.toml --locked -o ../legal/THIRD_PARTY_RUST_LICENSES.html ../legal/rust-licenses.hbs",
     "legal:notices:npm": "node ./scripts/generate-npm-license-appendix.mjs",
     "legal:acceptance:sync": "node ./scripts/sync-legal-acceptance-contract.mjs",

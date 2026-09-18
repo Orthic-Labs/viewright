@@ -87,6 +87,10 @@ export default {
   targets: {
     mac: {
       signed: true,
+      signingContract: "macos-developer-id-notarized-portable-v1",
+      prePackage: { cmd: "bash", args: ["scripts/build-mac-notarized.sh", "--prepare-right-release"] },
+      sign: { prePackageFiles: [macDmg] },
+      notarize: { file: macDmg, profile: "apple-dev-notary" },
       package: { cmd: "pnpm", args: ["run", "rightkit:package:mac"] },
       publish: {
         cmd: "right-release",

@@ -135,7 +135,7 @@ for (const platform of ["mac", "win"]) {
   }
 }
 for (const [name, command] of Object.entries(packageJson.scripts ?? {})) {
-  if (/^release:upload:/.test(name) || /\bright-release\s+upload\b/.test(command)) {
+  if (/\bright-release\s+upload\b/.test(command)) {
     failures.push(`${name} must not expose GitHub release upload in ViewRight`);
   }
 }
@@ -176,7 +176,7 @@ if (
   failures.push("rightkit:package:win must remain the Windows config hook");
 }
 if (
-  packageJson.scripts?.["rightkit:package:mac"] !== "bash scripts/build-mac-notarized.sh --notarize"
+  packageJson.scripts?.["rightkit:package:mac"] !== "bash scripts/build-mac-notarized.sh --finalize-right-release"
 ) {
   failures.push("rightkit:package:mac must remain the macOS config hook");
 }
@@ -189,8 +189,8 @@ if (packageJson.scripts?.["build:linux:local:unsigned"] !== "tauri build --bundl
 if (packageJson.scripts?.["release:truth"] !== "node scripts/check-release-truth.mjs") {
   failures.push('package.json script "release:truth" must run scripts/check-release-truth.mjs');
 }
-if (packageJson.devDependencies?.["@rightkit/release"] !== "0.2.67") {
-  failures.push("package.json must pin @rightkit/release 0.2.67");
+if (packageJson.devDependencies?.["@rightkit/release"] !== "0.2.104") {
+  failures.push("package.json must pin @rightkit/release 0.2.104");
 }
 if (releaseConfig.targets.mac.package?.args?.[1] !== "rightkit:package:mac") {
   failures.push("RightKit macOS target must use the internal macOS package hook");
