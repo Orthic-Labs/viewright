@@ -153,8 +153,22 @@ pub fn recognize_encoded(bytes: &[u8]) -> Result<Vec<OcrLine>, String> {
 /// The probe is 16x16, not 1x1: Vision rejects anything <= 2 px on either
 /// dimension, so a 1x1 probe reports "unavailable" on a healthy machine.
 pub fn is_available() -> bool {
+    probe_available().unwrap_or(false)
+}
+
+/// Probe the backend once and classify the outcome three ways:
+/// `Ok(true)` recognized the probe image; `Ok(false)` the backend reported
+/// itself unavailable — a stable verdict (no Windows language pack, broken
+/// Vision install, unsupported platform) safe to cache for the process;
+/// `Err` means the probe itself failed operationally, which is transient —
+/// callers must retry rather than cache it as `false`.
+pub fn probe_available() -> Result<bool, String> {
     let img = RgbImage::from_pixel(16, 16, image::Rgb([255, 255, 255]));
-    recognize(&img).is_ok()
+    match recognize(&img) {
+        Ok(_) => Ok(true),
+        Err(err) if is_backend_unavailable(&err) => Ok(false),
+        Err(err) => Err(err),
+    }
 }
 
 #[cfg(test)]

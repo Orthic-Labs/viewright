@@ -71,9 +71,6 @@ interface DocumentWatcherDeps {
   /** Block-draft registry for draft-aware close/save/reload. Optional so this hook's signature stays
    *  backward-compatible with callers that haven't threaded it through yet. */
   blockDrafts?: BlockDraftRegistry;
-  /** HTML Save All for close-all sequential handling. When provided, html tabs use this instead of
-   *  the generic text save path so sub-page buffers are persisted as well. */
-  saveHtmlAll?: (entryPath: string) => Promise<boolean>;
   /** useViewState's teardown (see useViewState.ts) — deletes a closed path's views/viewsRef/
    *  viewMetaRef entries. Optional so this hook's signature stays backward-compatible with callers
    *  that haven't threaded it through yet; when absent, view-state pruning on close is simply

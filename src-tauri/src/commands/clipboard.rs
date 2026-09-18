@@ -21,6 +21,22 @@ pub enum ClipboardContent {
     Empty,
 }
 
+/// Grant every readable clipboard file path; `Some(Files)` when at least one grant lands.
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+fn grant_clipboard_paths<P: AsRef<std::path::Path>>(
+    broker: &PathBroker,
+    paths: &[P],
+) -> Option<ClipboardContent> {
+    if paths.is_empty() {
+        return None;
+    }
+    let granted: Vec<String> = paths
+        .iter()
+        .filter_map(|p| broker.grant_existing_file_path(p).ok())
+        .collect();
+    (!granted.is_empty()).then_some(ClipboardContent::Files { paths: granted })
+}
+
 /// "Open from clipboard" / paste: inspect the platform clipboard and return the richest thing we can
 /// open - files, then a bitmap/image, then text.
 ///
@@ -30,6 +46,7 @@ pub enum ClipboardContent {
 /// from the cloned `AppHandle` instead of capturing the `State<'_, PathBroker>` extractor. Each
 /// platform's Open/Close (or process-spawn) sequence still runs start-to-finish on the single
 /// blocking-pool thread the closure is scheduled on, so no OS resource crosses threads mid-sequence.
+
 #[tauri::command]
 pub async fn read_clipboard_content(app: AppHandle) -> Result<ClipboardContent, ViewRightError> {
     tauri::async_runtime::spawn_blocking(move || -> Result<ClipboardContent, ViewRightError> {
@@ -38,14 +55,8 @@ pub async fn read_clipboard_content(app: AppHandle) -> Result<ClipboardContent, 
         #[cfg(target_os = "windows")]
         {
             let paths = clipboard_file_paths().map_err(ViewRightError::Clipboard)?;
-            if !paths.is_empty() {
-                let granted: Vec<String> = paths
-                    .iter()
-                    .filter_map(|p| broker.grant_existing_file_path(p).ok())
-                    .collect();
-                if !granted.is_empty() {
-                    return Ok(ClipboardContent::Files { paths: granted });
-                }
+            if let Some(files) = grant_clipboard_paths(broker, &paths) {
+                return Ok(files);
             }
             if let Some(path) =
                 clipboard_image_to_temp_bmp(broker).map_err(ViewRightError::Clipboard)?
@@ -62,14 +73,8 @@ pub async fn read_clipboard_content(app: AppHandle) -> Result<ClipboardContent, 
         #[cfg(target_os = "macos")]
         {
             let paths = macos_clipboard_file_paths();
-            if !paths.is_empty() {
-                let granted: Vec<String> = paths
-                    .iter()
-                    .filter_map(|p| broker.grant_existing_file_path(p).ok())
-                    .collect();
-                if !granted.is_empty() {
-                    return Ok(ClipboardContent::Files { paths: granted });
-                }
+            if let Some(files) = grant_clipboard_paths(broker, &paths) {
+                return Ok(files);
             }
             if let Some(path) =
                 macos_clipboard_image_to_temp_png(broker).map_err(ViewRightError::Clipboard)?
@@ -132,69 +137,69 @@ fn clipboard_file_paths() -> Result<Vec<std::path::PathBuf>, String> {
 /// Read the raw CF_DIB blob (a BITMAPINFO + pixels - a BMP file minus its 14-byte file header).
 #[cfg(target_os = "windows")]
 fn clipboard_dib_bytes() -> Result<Option<Vec<u8>>, String> {
-    use windows::Win32::Foundation::HGLOBAL;
-    use windows::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, OpenClipboard};
-    use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
     use windows::Win32::System::Ole::CF_DIB;
 
     unsafe {
-        OpenClipboard(None).map_err(|e| e.to_string())?;
-        let read = (|| -> Result<Option<Vec<u8>>, String> {
-            let handle = match GetClipboardData(CF_DIB.0 as u32) {
-                Ok(h) if !h.0.is_null() => h,
-                _ => return Ok(None),
-            };
-            let hglobal = HGLOBAL(handle.0);
-            let size = GlobalSize(hglobal);
-            if size == 0 {
-                return Ok(None);
-            }
-            let ptr = GlobalLock(hglobal);
-            if ptr.is_null() {
-                return Err("GlobalLock failed for clipboard bitmap".into());
-            }
-            let bytes = std::slice::from_raw_parts(ptr as *const u8, size).to_vec();
-            let _ = GlobalUnlock(hglobal);
-            Ok(Some(bytes))
-        })();
-        let _ = CloseClipboard();
-        read
+        read_clipboard_global(CF_DIB.0 as u32, |ptr, size| {
+            Some(std::slice::from_raw_parts(ptr, size).to_vec())
+        })
     }
+}
+
+/// Open the clipboard, copy the `format` global-memory blob out, and hand `decode` the raw
+/// pointer/size. Owns the Open/Lock/Unlock/Close sequence both readers share; `decode` decides
+/// how the bytes become a value.
+///
+/// # Safety
+/// `decode` runs while `ptr` is a live `GlobalLock`ed clipboard buffer of `size` bytes; it must
+/// copy out anything it keeps — the pointer is unlocked and the clipboard closed after it returns.
+#[cfg(target_os = "windows")]
+unsafe fn read_clipboard_global<T>(
+    format: u32,
+    decode: impl FnOnce(*const u8, usize) -> Option<T>,
+) -> Result<Option<T>, String> {
+    use windows::Win32::Foundation::HGLOBAL;
+    use windows::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, OpenClipboard};
+    use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
+
+    OpenClipboard(None).map_err(|e| e.to_string())?;
+    let read = (|| {
+        let handle = match GetClipboardData(format) {
+            Ok(h) if !h.0.is_null() => h,
+            _ => return Ok(None),
+        };
+        let hglobal = HGLOBAL(handle.0);
+        let size = GlobalSize(hglobal);
+        if size == 0 {
+            return Ok(None);
+        }
+        let ptr = GlobalLock(hglobal);
+        if ptr.is_null() {
+            return Err("GlobalLock failed for clipboard data".to_string());
+        }
+        let decoded = decode(ptr as *const u8, size);
+        let _ = GlobalUnlock(hglobal);
+        Ok(decoded)
+    })();
+    let _ = CloseClipboard();
+    read
 }
 
 /// Read CF_UNICODETEXT as a Rust string (trimmed at the first NUL).
 #[cfg(target_os = "windows")]
 fn clipboard_unicode_text() -> Result<Option<String>, String> {
-    use windows::Win32::Foundation::HGLOBAL;
-    use windows::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, OpenClipboard};
-    use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
     use windows::Win32::System::Ole::CF_UNICODETEXT;
 
     unsafe {
-        OpenClipboard(None).map_err(|e| e.to_string())?;
-        let read = (|| -> Result<Option<String>, String> {
-            let handle = match GetClipboardData(CF_UNICODETEXT.0 as u32) {
-                Ok(h) if !h.0.is_null() => h,
-                _ => return Ok(None),
-            };
-            let hglobal = HGLOBAL(handle.0);
-            let size = GlobalSize(hglobal);
+        read_clipboard_global(CF_UNICODETEXT.0 as u32, |ptr, size| {
             if size < 2 {
-                return Ok(None);
-            }
-            let ptr = GlobalLock(hglobal);
-            if ptr.is_null() {
-                return Err("GlobalLock failed for clipboard text".into());
+                return None;
             }
             let count = size / 2;
             let wide = std::slice::from_raw_parts(ptr as *const u16, count);
             let end = wide.iter().position(|&c| c == 0).unwrap_or(count);
-            let text = String::from_utf16_lossy(&wide[..end]);
-            let _ = GlobalUnlock(hglobal);
-            Ok(Some(text))
-        })();
-        let _ = CloseClipboard();
-        read
+            Some(String::from_utf16_lossy(&wide[..end]))
+        })
     }
 }
 
@@ -207,6 +212,15 @@ fn clipboard_image_to_temp_bmp(broker: &PathBroker) -> Result<Option<String>, St
     let Some(bmp) = dib_to_bmp(&dib) else {
         return Ok(None);
     };
+    let path = clipboard_temp_target("bmp")?;
+    std::fs::write(&path, &bmp).map_err(|e| e.to_string())?;
+    Ok(broker.grant_existing_file_path(&path).ok())
+}
+
+/// Shared prologue for the platform image-to-temp helpers: create the clipboard temp dir, purge
+/// stale files, and return a nanosecond-stamped target path with the given extension.
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+fn clipboard_temp_target(ext: &str) -> Result<std::path::PathBuf, String> {
     let dir = std::env::temp_dir().join("viewright-clipboard");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     purge_stale_clipboard_files(&dir);
@@ -214,9 +228,7 @@ fn clipboard_image_to_temp_bmp(broker: &PathBroker) -> Result<Option<String>, St
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    let path = dir.join(format!("clipboard-{stamp}.bmp"));
-    std::fs::write(&path, &bmp).map_err(|e| e.to_string())?;
-    Ok(broker.grant_existing_file_path(&path).ok())
+    Ok(dir.join(format!("clipboard-{stamp}.{ext}")))
 }
 
 fn purge_stale_clipboard_files(dir: &std::path::Path) {
@@ -317,14 +329,7 @@ fn macos_clipboard_text() -> Option<String> {
 
 #[cfg(target_os = "macos")]
 fn macos_clipboard_image_to_temp_png(broker: &PathBroker) -> Result<Option<String>, String> {
-    let dir = std::env::temp_dir().join("viewright-clipboard");
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    purge_stale_clipboard_files(&dir);
-    let stamp = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    let path = dir.join(format!("clipboard-{stamp}.png"));
+    let path = clipboard_temp_target("png")?;
     let path_string = path.to_string_lossy().into_owned();
     let script = vec![
         "try".to_string(),

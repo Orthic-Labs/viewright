@@ -1278,51 +1278,9 @@ fn build_island(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lopdf::{dictionary, Object, Stream};
+    use lopdf::{dictionary, Stream};
 
-    /// Builds a minimal one-page PDF with one base-14 Helvetica `/F1` font
-    /// (`/Encoding /WinAnsiEncoding`, no embedded program — matches this module's ASCII/Latin-1
-    /// simple-font decode path) and the given raw content-stream bytes.
-    fn build_pdf(content_ops: &[u8]) -> Document {
-        let mut doc = Document::with_version("1.7");
-        let pages_id = doc.new_object_id();
-
-        let font_id = doc.add_object(dictionary! {
-            "Type" => "Font",
-            "Subtype" => "Type1",
-            "BaseFont" => "Helvetica",
-            "Encoding" => "WinAnsiEncoding",
-        });
-        let resources_id = doc.add_object(dictionary! {
-            "Font" => dictionary! { "F1" => font_id },
-        });
-        let content_id = doc.add_object(Stream::new(dictionary! {}, content_ops.to_vec()));
-        let media_box = Object::Array(vec![
-            Object::Integer(0),
-            Object::Integer(0),
-            Object::Integer(612),
-            Object::Integer(792),
-        ]);
-        let page_id = doc.add_object(dictionary! {
-            "Type" => "Page",
-            "Parent" => pages_id,
-            "Contents" => content_id,
-            "MediaBox" => media_box,
-            "Resources" => resources_id,
-        });
-        let pages_dict = dictionary! {
-            "Type" => "Pages",
-            "Kids" => Object::Array(vec![Object::Reference(page_id)]),
-            "Count" => 1,
-        };
-        doc.objects.insert(pages_id, Object::Dictionary(pages_dict));
-        let catalog_id = doc.add_object(dictionary! {
-            "Type" => "Catalog",
-            "Pages" => pages_id,
-        });
-        doc.trailer.set("Root", catalog_id);
-        doc
-    }
+    use crate::test_fixtures::{build_one_page_pdf as build_pdf, one_page_pdf, PageFixture};
 
     fn inspect(doc: &Document) -> PdfPageGraph {
         walk_page_graph(doc, "test-sha", 1).expect("inspection should succeed")
@@ -1417,8 +1375,6 @@ mod tests {
 
     #[test]
     fn malformed_content_stream_is_rejected() {
-        let mut doc = Document::with_version("1.7");
-        let pages_id = doc.new_object_id();
         // lopdf's content-stream tokenizer is lenient about unbalanced/unterminated string
         // operands (it does not error on `b"BT (unterminated"`), so that no longer reaches this
         // rejection path. `decompress_zlib` is also lenient by design (source-verified: on a bad
@@ -1427,32 +1383,14 @@ mod tests {
         // either. lopdf's `decode_filters` DOES return a real `Err` for a filter name it has no
         // decoder for at all (`_ => Err(Error::Unimplemented("decompression algorithms"))`), so an
         // unimplemented filter is what deterministically fails here.
-        let content_id = doc.add_object(Stream::new(
-            dictionary! { "Filter" => "RunLengthDecode" },
-            b"irrelevant: RunLengthDecode has no decoder in lopdf".to_vec(),
-        ));
-        let resources_id = doc.add_object(dictionary! { "Font" => dictionary! {} });
-        let media_box = Object::Array(vec![
-            Object::Integer(0),
-            Object::Integer(0),
-            Object::Integer(612),
-            Object::Integer(792),
-        ]);
-        let page_id = doc.add_object(dictionary! {
-            "Type" => "Page",
-            "Parent" => pages_id,
-            "Contents" => content_id,
-            "MediaBox" => media_box,
-            "Resources" => resources_id,
+        let doc = one_page_pdf(PageFixture {
+            content: Stream::new(
+                dictionary! { "Filter" => "RunLengthDecode" },
+                b"irrelevant: RunLengthDecode has no decoder in lopdf".to_vec(),
+            ),
+            helvetica_f1: false,
+            ..PageFixture::for_content(b"")
         });
-        let pages_dict = dictionary! {
-            "Type" => "Pages",
-            "Kids" => Object::Array(vec![Object::Reference(page_id)]),
-            "Count" => 1,
-        };
-        doc.objects.insert(pages_id, Object::Dictionary(pages_dict));
-        let catalog_id = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
-        doc.trailer.set("Root", catalog_id);
 
         let result = walk_page_graph(&doc, "test-sha", 1);
         assert!(matches!(result, Err(PdfEditError::MalformedContent)));
@@ -1467,40 +1405,12 @@ mod tests {
 
     #[test]
     fn inherited_media_box_from_parent_pages_node_is_used() {
-        let mut doc = Document::with_version("1.7");
-        let pages_id = doc.new_object_id();
-        let font_id = doc.add_object(dictionary! {
-            "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica",
-            "Encoding" => "WinAnsiEncoding",
-        });
-        let resources_id =
-            doc.add_object(dictionary! { "Font" => dictionary! { "F1" => font_id } });
-        let content_id = doc.add_object(Stream::new(
-            dictionary! {},
-            b"BT /F1 12 Tf 10 10 Td (Hi) Tj ET".to_vec(),
-        ));
         // No MediaBox on the page itself: must inherit from Parent.
-        let page_id = doc.add_object(dictionary! {
-            "Type" => "Page",
-            "Parent" => pages_id,
-            "Contents" => content_id,
-            "Resources" => resources_id,
+        let doc = one_page_pdf(PageFixture {
+            media_box: None,
+            pages_media_box: Some([0, 0, 300, 400]),
+            ..PageFixture::for_content(b"BT /F1 12 Tf 10 10 Td (Hi) Tj ET")
         });
-        let inherited_box = Object::Array(vec![
-            Object::Integer(0),
-            Object::Integer(0),
-            Object::Integer(300),
-            Object::Integer(400),
-        ]);
-        let pages_dict = dictionary! {
-            "Type" => "Pages",
-            "Kids" => Object::Array(vec![Object::Reference(page_id)]),
-            "Count" => 1,
-            "MediaBox" => inherited_box,
-        };
-        doc.objects.insert(pages_id, Object::Dictionary(pages_dict));
-        let catalog_id = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
-        doc.trailer.set("Root", catalog_id);
 
         let graph = inspect(&doc);
         assert_eq!(graph.media_box, [0.0, 0.0, 300.0, 400.0]);
@@ -1508,32 +1418,11 @@ mod tests {
 
     #[test]
     fn page_rotation_is_read_and_normalized() {
-        let mut doc = Document::with_version("1.7");
-        let pages_id = doc.new_object_id();
-        let content_id = doc.add_object(Stream::new(dictionary! {}, b"".to_vec()));
-        let resources_id = doc.add_object(dictionary! { "Font" => dictionary! {} });
-        let media_box = Object::Array(vec![
-            Object::Integer(0),
-            Object::Integer(0),
-            Object::Integer(612),
-            Object::Integer(792),
-        ]);
-        let page_id = doc.add_object(dictionary! {
-            "Type" => "Page",
-            "Parent" => pages_id,
-            "Contents" => content_id,
-            "MediaBox" => media_box,
-            "Resources" => resources_id,
-            "Rotate" => 450, // normalizes to 90
+        let doc = one_page_pdf(PageFixture {
+            helvetica_f1: false,
+            page_extras: vec![("Rotate", 450.into())], // normalizes to 90
+            ..PageFixture::for_content(b"")
         });
-        let pages_dict = dictionary! {
-            "Type" => "Pages",
-            "Kids" => Object::Array(vec![Object::Reference(page_id)]),
-            "Count" => 1,
-        };
-        doc.objects.insert(pages_id, Object::Dictionary(pages_dict));
-        let catalog_id = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
-        doc.trailer.set("Root", catalog_id);
 
         let graph = inspect(&doc);
         assert_eq!(graph.rotation, 90);

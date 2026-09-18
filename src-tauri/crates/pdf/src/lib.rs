@@ -24,3 +24,5 @@ pub mod font;
 pub mod inspect;
 pub mod model;
 pub mod save;
+#[cfg(test)]
+mod test_fixtures;

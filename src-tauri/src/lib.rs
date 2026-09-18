@@ -15,6 +15,7 @@ mod persistence;
 mod setup_recovery;
 mod site_root;
 mod startup_cache;
+mod stream_http;
 mod traffic_lights;
 mod watcher;
 

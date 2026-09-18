@@ -35,6 +35,9 @@ use std::path::{Component, Path, PathBuf};
 use tauri::http::{header, Method, Request, Response, StatusCode};
 
 use crate::path_broker::PathBroker;
+use crate::stream_http::{
+    cors_builder, finish, method_gate_status, parse_range, ranged_builder, read_range,
+};
 
 /// Directory names that mark a plausible project root when walking up from a document.
 const ROOT_MARKERS: [&str; 3] = [".git", ".hg", ".svn"];
@@ -221,79 +224,14 @@ pub fn resolve_in_root(root: &Path, rel: &str) -> Result<PathBuf, String> {
     Ok(target)
 }
 
-fn internal_error_response() -> Response<Vec<u8>> {
-    let mut response = Response::new(Vec::new());
-    *response.status_mut() = StatusCode::INTERNAL_SERVER_ERROR;
-    response
-}
-
-fn finish(builder: tauri::http::response::Builder, body: Vec<u8>) -> Response<Vec<u8>> {
-    builder
-        .body(body)
-        .unwrap_or_else(|_| internal_error_response())
-}
-
 fn empty_response(status: StatusCode) -> Response<Vec<u8>> {
-    finish(
-        Response::builder()
-            .status(status)
-            .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
-            .header(header::ACCESS_CONTROL_ALLOW_METHODS, "GET, HEAD, OPTIONS")
-            .header(header::ACCESS_CONTROL_ALLOW_HEADERS, "Range"),
-        Vec::new(),
-    )
+    finish(cors_builder(status), Vec::new())
 }
 
+// A site subresource is never a document; refuse MIME sniffing so a mislabelled file cannot be
+// reinterpreted as HTML inside the preview.
 fn base_builder(status: StatusCode, mime: &str, len: u64) -> tauri::http::response::Builder {
-    Response::builder()
-        .status(status)
-        .header(header::CONTENT_TYPE, mime)
-        .header(header::ACCEPT_RANGES, "bytes")
-        .header(header::CONTENT_LENGTH, len.to_string())
-        .header(header::CACHE_CONTROL, "no-store")
-        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
-        .header(
-            header::ACCESS_CONTROL_EXPOSE_HEADERS,
-            "Accept-Ranges, Content-Length, Content-Range",
-        )
-        // A site subresource is never a document; refuse MIME sniffing so a mislabelled file
-        // cannot be reinterpreted as HTML inside the preview.
-        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
-}
-
-fn parse_range(header_value: &str, len: u64) -> Option<(u64, u64)> {
-    let spec = header_value.strip_prefix("bytes=")?;
-    if spec.contains(',') || len == 0 {
-        return None;
-    }
-    let (start_raw, end_raw) = spec.split_once('-')?;
-    if start_raw.is_empty() {
-        let suffix = end_raw.parse::<u64>().ok()?;
-        if suffix == 0 {
-            return None;
-        }
-        return Some((len.saturating_sub(suffix), len - 1));
-    }
-    let start = start_raw.parse::<u64>().ok()?;
-    if start >= len {
-        return None;
-    }
-    let end = if end_raw.is_empty() {
-        len - 1
-    } else {
-        end_raw.parse::<u64>().ok()?.min(len - 1)
-    };
-    (start <= end).then_some((start, end))
-}
-
-fn read_range(path: &Path, start: u64, end: u64) -> Result<Vec<u8>, String> {
-    use std::io::{Read, Seek, SeekFrom};
-    let mut file = std::fs::File::open(path).map_err(|e| e.to_string())?;
-    file.seek(SeekFrom::Start(start))
-        .map_err(|e| e.to_string())?;
-    let mut buf = vec![0; (end - start + 1) as usize];
-    file.read_exact(&mut buf).map_err(|e| e.to_string())?;
-    Ok(buf)
+    ranged_builder(status, mime, len).header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
 }
 
 /// Serve a `viewright-site://localhost/<token>/<relative path>` request.
@@ -306,11 +244,8 @@ pub fn serve_site_request<F>(broker: &PathBroker, request: &Request<Vec<u8>>, re
 where
     F: FnOnce(Response<Vec<u8>>) + Send + 'static,
 {
-    if request.method() == Method::OPTIONS {
-        return respond(empty_response(StatusCode::NO_CONTENT));
-    }
-    if request.method() != Method::GET && request.method() != Method::HEAD {
-        return respond(empty_response(StatusCode::METHOD_NOT_ALLOWED));
+    if let Some(status) = method_gate_status(request.method()) {
+        return respond(empty_response(status));
     }
     let Some((token, rel)) = split_site_request(request.uri().path()) else {
         return respond(empty_response(StatusCode::BAD_REQUEST));

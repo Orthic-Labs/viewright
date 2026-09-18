@@ -291,6 +291,38 @@ describe("OCR bridge", () => {
     await expect(ocrAvailable()).resolves.toBe(true);
     expect(core.invoke).toHaveBeenCalledWith("ocr_available", undefined);
   });
+
+  it("shares one in-flight probe across concurrent callers", async () => {
+    vi.resetModules();
+    const bridge = await import("./tauriBridge");
+    let release!: (value: boolean) => void;
+    core.invoke.mockImplementationOnce(
+      () => new Promise<boolean>((resolve) => (release = resolve)),
+    );
+
+    const first = bridge.ocrAvailable();
+    const second = bridge.ocrAvailable();
+    // `invoke()` resolves `@tauri-apps/api/core` via dynamic import, so the mocked call lands a
+    // macrotask after `ocrAvailable()` returns — flush it before asserting the count.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(core.invoke).toHaveBeenCalledTimes(1);
+
+    release(true);
+    await expect(first).resolves.toBe(true);
+    await expect(second).resolves.toBe(true);
+  });
+
+  it("treats a rejected probe as transient: the next call retries instead of caching false", async () => {
+    vi.resetModules();
+    const bridge = await import("./tauriBridge");
+    core.invoke.mockRejectedValueOnce(new Error("OCR availability probe exceeded the 90s bound"));
+
+    await expect(bridge.ocrAvailable()).resolves.toBe(false);
+
+    core.invoke.mockResolvedValueOnce(true);
+    await expect(bridge.ocrAvailable()).resolves.toBe(true);
+    expect(core.invoke).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("composePdfPreview", () => {

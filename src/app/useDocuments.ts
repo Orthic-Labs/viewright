@@ -708,7 +708,6 @@ export function useDocuments(deps: {
     onDocxSaveAs,
     withTabKey,
     blockDrafts,
-    saveHtmlAll: htmlSession.saveAllHtmlPages,
     dropViewState: deps.viewState.dropViewState,
   });
   const {

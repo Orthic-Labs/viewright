@@ -35,7 +35,8 @@ pub use viewright_pdf::save::{
 ///
 /// Authorization mirrors every other read-oriented PDF command in this codebase: `path` must
 /// already be a broker-granted read target, checked in-body via [`authorize_existing_for_read`]
-/// rather than through a custom Tauri extractor.
+/// rather than through a custom Tauri extractor. The `fs::read` + content-stream walk run on a
+/// blocking-pool thread so a large document can't starve the async runtime's core workers.
 #[tauri::command]
 pub async fn inspect_pdf_page(
     path: String,
@@ -44,9 +45,12 @@ pub async fn inspect_pdf_page(
 ) -> Result<PdfPageGraph, PdfEditError> {
     let read_path =
         authorize_existing_for_read(&path, &broker).map_err(|_| PdfEditError::MalformedContent)?;
-    let bytes = std::fs::read(&read_path).map_err(|_| PdfEditError::MalformedContent)?;
-
-    page_graph_from_bytes(&bytes, page)
+    tauri::async_runtime::spawn_blocking(move || {
+        let bytes = std::fs::read(&read_path).map_err(|_| PdfEditError::MalformedContent)?;
+        page_graph_from_bytes(&bytes, page)
+    })
+    .await
+    .map_err(|_| PdfEditError::VerificationFailed)?
 }
 
 /// `docs/PDF-EDITOR-NOW.md` §7.2's `list_pdf_fonts`. Takes no Tauri state: the catalog is a

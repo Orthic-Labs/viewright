@@ -69,6 +69,7 @@ viewright-ocr = { path = "crates/ocr" }
 # PDF editor core: inspect/compose/font-subset/save-staging, extracted so a version bump or an
 # app-wiring change does not recompile ~6,700 lines plus lopdf/fontdb/ttf-parser/subsetter/wuff.
 viewright-pdf = { path = "crates/pdf" }
+tokio = { version = "1.53.1", features = ["sync", "time"] }
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56.0"

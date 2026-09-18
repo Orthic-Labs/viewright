@@ -6118,6 +6118,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "tauri-plugin-wdio-webdriver",
+ "tokio",
  "ureq",
  "viewright-ocr",
  "viewright-pdf",

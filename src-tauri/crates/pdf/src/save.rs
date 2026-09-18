@@ -436,49 +436,12 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lopdf::{dictionary, Object, Stream};
 
-    /// Builds a minimal one-page PDF whose single `(Hello)` `Tj` run is exactly the text
-    /// `structurally_verify_candidate`'s expected-text recheck looks for — mirrors
-    /// `pdf_inspect.rs`'s own `build_pdf` fixture helper (same base-14 Helvetica/WinAnsiEncoding
-    /// font, verified against real lopdf/PDF-spec structure, not guessed).
-    fn build_pdf(content_ops: &[u8]) -> Vec<u8> {
-        let mut doc = lopdf::Document::with_version("1.7");
-        let pages_id = doc.new_object_id();
-        let font_id = doc.add_object(dictionary! {
-            "Type" => "Font",
-            "Subtype" => "Type1",
-            "BaseFont" => "Helvetica",
-            "Encoding" => "WinAnsiEncoding",
-        });
-        let resources_id =
-            doc.add_object(dictionary! { "Font" => dictionary! { "F1" => font_id } });
-        let content_id = doc.add_object(Stream::new(dictionary! {}, content_ops.to_vec()));
-        let media_box = Object::Array(vec![
-            Object::Integer(0),
-            Object::Integer(0),
-            Object::Integer(612),
-            Object::Integer(792),
-        ]);
-        let page_id = doc.add_object(dictionary! {
-            "Type" => "Page",
-            "Parent" => pages_id,
-            "Contents" => content_id,
-            "MediaBox" => media_box,
-            "Resources" => resources_id,
-        });
-        let pages_dict = dictionary! {
-            "Type" => "Pages",
-            "Kids" => Object::Array(vec![Object::Reference(page_id)]),
-            "Count" => 1,
-        };
-        doc.objects.insert(pages_id, Object::Dictionary(pages_dict));
-        let catalog_id = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
-        doc.trailer.set("Root", catalog_id);
-        let mut bytes = Vec::new();
-        doc.save_to(&mut bytes).expect("fixture PDF must save");
-        bytes
-    }
+    /// One-page PDF whose single `Tj` run is exactly the text
+    /// `structurally_verify_candidate`'s expected-text recheck looks for — the crate's shared
+    /// `build_one_page_pdf_bytes` fixture (base-14 Helvetica/WinAnsiEncoding, verified against real
+    /// lopdf/PDF-spec structure).
+    use crate::test_fixtures::build_one_page_pdf_bytes as build_pdf;
 
     fn hello_pdf() -> Vec<u8> {
         build_pdf(b"BT /F1 12 Tf 72 700 Td (Hello) Tj ET")

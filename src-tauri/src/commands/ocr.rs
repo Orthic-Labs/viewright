@@ -4,17 +4,37 @@
 //! cost. This layer owns the encoded-payload boundary; `viewright-ocr` owns image decoding and
 //! its pixel-count guard.
 
-use std::sync::OnceLock;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 /// Keep an encoded page bounded before it enters the decoder. This limits IPC memory pressure;
 /// the decoder separately enforces `viewright_ocr::MAX_PIXELS` after inspecting the image header.
 const MAX_OCR_PAGE_BYTES: usize = 32 * 1024 * 1024;
 
-/// Process-wide OCR availability result. A first-call Apple Vision probe can stall for tens of
-/// seconds on a cold ANE cache, so at most one probe ever runs per process: `get_or_init` makes
-/// concurrent callers wait on the single in-flight probe instead of queueing their own, and every
-/// later call returns the cached result.
-static OCR_AVAILABLE: OnceLock<bool> = OnceLock::new();
+/// Upper bound on how long one `ocr_available` call waits for the backend probe. A first-call
+/// Apple Vision request can compile ANE models for tens of seconds on a cold cache (~64s observed
+/// for the probe's two sequential `performRequests` on macOS 27), so the bound sits above that
+/// worst case; a caller that exceeds it gets an error rather than waiting forever.
+const OCR_PROBE_WAIT: Duration = Duration::from_secs(90);
+
+/// The probe's three outcomes: `Ok` is a completed verdict (available or genuinely unavailable)
+/// safe to cache; `Err` is transient — a probe that failed operationally must be retried, never
+/// remembered as `false`.
+type ProbeResult = Result<bool, String>;
+
+/// Shared handle for the single in-flight/completed probe. The channel's latest value starts
+/// `None` (running) and the worker `send_replace`s exactly one `Some(result)` when it finishes —
+/// `send_replace` (not `send`) because the verdict must persist even when every caller has already
+/// timed out and dropped its receiver.
+type ProbeSlot = Mutex<Option<Arc<tokio::sync::watch::Sender<Option<ProbeResult>>>>>;
+
+/// Process-wide OCR probe slot. A first-call Apple Vision probe can stall for tens of seconds on
+/// a cold ANE cache, so the probe is shared rather than per-call: concurrent callers and callers
+/// retrying after a timeout all subscribe to the same worker — **at most one blocking-pool worker
+/// exists at a time**, so a stalled backend can never accumulate workers. The slot is cleared only
+/// after an observed transient `Err`, which retires that probe so the next call launches a fresh
+/// one. A completed `Ok` verdict stays in the slot forever and answers later calls instantly.
+static OCR_AVAILABLE: ProbeSlot = Mutex::new(None);
 
 fn copy_ocr_body(body: &tauri::ipc::InvokeBody) -> Result<Vec<u8>, String> {
     match body {
@@ -60,21 +80,86 @@ pub async fn ocr_page(
     .map_err(|error| format!("OCR recognition worker failed: {error}"))?
 }
 
+/// Subscribe to the single shared probe, bounding this caller's wait to `wait`. Split from
+/// `ocr_available` so the contract — bounded wait, one worker total, transient failure uncached —
+/// is unit-testable without a live Vision backend.
+///
+/// `slot` is `&'static` because the spawned worker captures it; the real slot is a process-wide
+/// static and each test supplies its own. Caller-side timeout does NOT abandon the probe: the
+/// worker keeps running and stores its verdict in the channel, so a retry attaches to the same
+/// in-flight probe (never spawning a second worker) and picks up the real result when it lands.
+/// Only an observed transient `Err` clears the slot — the probe finished, so nothing is left
+/// running, and the next call starts a fresh one.
+async fn bounded_probe(
+    slot: &'static ProbeSlot,
+    wait: Duration,
+    probe: fn() -> Result<bool, String>,
+) -> Result<bool, String> {
+    let tx = {
+        // Short synchronous critical section: read or create the probe. No `.await` while held.
+        let mut guard = slot.lock().unwrap_or_else(|e| e.into_inner());
+        match guard.as_ref() {
+            Some(tx) => tx.clone(),
+            None => {
+                let (tx, _rx) = tokio::sync::watch::channel(None);
+                let tx = Arc::new(tx);
+                *guard = Some(tx.clone());
+                let worker_tx = tx.clone();
+                tauri::async_runtime::spawn_blocking(move || {
+                    // `catch_unwind` so a panicking backend still resolves the channel —
+                    // every subscriber must see a value, or retries would hang on a dead probe.
+                    let verdict = std::panic::catch_unwind(std::panic::AssertUnwindSafe(probe))
+                        .unwrap_or_else(|_| Err("OCR availability probe panicked".to_string()));
+                    worker_tx.send_replace(Some(verdict));
+                });
+                tx
+            }
+        }
+    };
+    let mut rx = tx.subscribe();
+    let observed = match tokio::time::timeout(wait, rx.wait_for(|v| v.is_some())).await {
+        Ok(Ok(guard)) => guard.clone().expect("wait_for only passes on Some"),
+        Ok(Err(_)) => Err("OCR availability probe channel closed".to_string()),
+        Err(_) => {
+            return Err(format!(
+                "OCR availability probe exceeded the {}s bound",
+                wait.as_secs()
+            ))
+        }
+    };
+    match observed {
+        Ok(verdict) => Ok(verdict),
+        Err(error) => {
+            // Transient failure: retire this probe (it has finished) so the next call launches a
+            // fresh one. `ptr_eq` guards against clearing a newer probe another caller created.
+            let mut guard = slot.lock().unwrap_or_else(|e| e.into_inner());
+            if guard.as_ref().is_some_and(|cur| Arc::ptr_eq(cur, &tx)) {
+                *guard = None;
+            }
+            Err(format!("OCR availability probe failed: {error}"))
+        }
+    }
+}
+
 /// Report whether this machine has a usable native OCR backend before the frontend offers OCR.
 ///
-/// `is_available()` performs a live backend probe (a real Vision `performRequests` call on macOS),
-/// which can block for tens of seconds on a cold ANE cache — so it must never run on the IPC/UI
-/// thread. The probe runs inside `spawn_blocking`, and `OCR_AVAILABLE` deduplicates it: only one
-/// probe ever runs per process; concurrent callers park on the `OnceLock` until it resolves, and
-/// repeat callers take the fast path above without touching the blocking pool.
+/// `probe_available()` performs a live backend probe (a real Vision `performRequests` call on
+/// macOS), which can block for tens of seconds on a cold ANE cache — so it must never run on the
+/// IPC/UI thread. The probe runs inside `spawn_blocking` behind [`bounded_probe`]: at most one
+/// worker exists per process, concurrent callers subscribe to the same in-flight probe, and a
+/// completed verdict answers later calls without touching the blocking pool.
+///
+/// Returns `Err` on timeout or probe failure instead of `false` so the bridge treats it as
+/// transient (its rejected-promise path clears the dedup slot and retries on the next call); only
+/// a probe that ran to completion caches its verdict.
 #[tauri::command]
-pub async fn ocr_available() -> bool {
-    if let Some(&available) = OCR_AVAILABLE.get() {
-        return available;
-    }
-    tauri::async_runtime::spawn_blocking(|| *OCR_AVAILABLE.get_or_init(viewright_ocr::is_available))
-        .await
-        .unwrap_or(false)
+pub async fn ocr_available() -> Result<bool, String> {
+    bounded_probe(
+        &OCR_AVAILABLE,
+        OCR_PROBE_WAIT,
+        viewright_ocr::probe_available,
+    )
+    .await
 }
 
 #[cfg(test)]
@@ -105,5 +190,142 @@ mod tests {
             viewright_ocr::WINDOWS_OCR_UNAVAILABLE
         );
         assert_eq!(format_ocr_error(error.clone()), error);
+    }
+
+    /// Read the slot's latest probe value, if any. `Some(Ok(_))` = cached verdict;
+    /// `Some(Err(_))` = finished-but-failed (only visible until a caller retires it);
+    /// `None` = probe still running or slot empty.
+    fn slot_value(slot: &ProbeSlot) -> Option<ProbeResult> {
+        slot.lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .and_then(|tx| tx.borrow().clone())
+    }
+
+    /// Fast probes resolve and cache. Uses `block_on` — the codebase's existing pattern for
+    /// driving async commands in unit tests (`license.rs` does the same).
+    #[test]
+    fn bounded_probe_resolves_and_caches_a_fast_probe() {
+        static SLOT: ProbeSlot = Mutex::new(None);
+        let first =
+            tauri::async_runtime::block_on(bounded_probe(&SLOT, Duration::from_secs(1), || {
+                Ok(true)
+            }));
+        let second =
+            tauri::async_runtime::block_on(bounded_probe(&SLOT, Duration::from_secs(1), || {
+                Ok(false)
+            }));
+        assert_eq!(first, Ok(true));
+        assert_eq!(second, Ok(true), "cached verdict must win over a new probe");
+    }
+
+    /// A probe that outlives `wait` surfaces `Err` and keeps running — no second worker spawns,
+    /// and a retry after the worker finishes picks up its real verdict from the channel.
+    #[test]
+    fn timed_out_probe_is_not_cached_and_later_retry_succeeds() {
+        static SLOT: ProbeSlot = Mutex::new(None);
+        static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let timed_out =
+            tauri::async_runtime::block_on(bounded_probe(&SLOT, Duration::from_millis(20), || {
+                CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                std::thread::sleep(Duration::from_millis(300));
+                Ok(true)
+            }));
+        assert!(
+            timed_out.is_err(),
+            "expected timeout error, got {timed_out:?}"
+        );
+        assert!(
+            slot_value(&SLOT).is_none(),
+            "the still-running probe has no verdict yet"
+        );
+        std::thread::sleep(Duration::from_millis(500));
+        // A retry attaches to the SAME finished probe: the verdict surfaces with no new worker.
+        let retried =
+            tauri::async_runtime::block_on(bounded_probe(&SLOT, Duration::from_secs(1), || {
+                panic!("must never run — the shared probe owns the verdict")
+            }));
+        assert_eq!(
+            retried,
+            Ok(true),
+            "the abandoned worker's real verdict must surface"
+        );
+        assert_eq!(
+            CALLS.load(std::sync::atomic::Ordering::SeqCst),
+            1,
+            "retry after timeout must not spawn a second worker"
+        );
+    }
+
+    /// Concurrent callers share the single in-flight probe rather than queueing their own.
+    #[test]
+    fn concurrent_callers_share_one_probe() {
+        static SLOT: ProbeSlot = Mutex::new(None);
+        static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        fn counting_probe() -> Result<bool, String> {
+            CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            std::thread::sleep(Duration::from_millis(150));
+            Ok(true)
+        }
+        tauri::async_runtime::block_on(async {
+            let (a, b) = tokio::join!(
+                bounded_probe(&SLOT, Duration::from_secs(2), counting_probe),
+                bounded_probe(&SLOT, Duration::from_secs(2), counting_probe),
+            );
+            assert_eq!(a, Ok(true));
+            assert_eq!(b, Ok(true));
+        });
+        assert_eq!(CALLS.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    /// A panicking probe surfaces `Err` (never `false`) and retires the slot so a retry works.
+    #[test]
+    fn panicking_probe_is_transient_not_cached() {
+        static SLOT: ProbeSlot = Mutex::new(None);
+        let failed =
+            tauri::async_runtime::block_on(bounded_probe(&SLOT, Duration::from_secs(1), || {
+                panic!("simulated backend fault");
+            }));
+        assert!(failed.is_err());
+        let retried =
+            tauri::async_runtime::block_on(bounded_probe(&SLOT, Duration::from_secs(1), || {
+                Ok(true)
+            }));
+        assert_eq!(retried, Ok(true));
+    }
+
+    /// A transient probe `Err` retires the slot: the same call returns `Err` and the next call
+    /// launches a fresh probe that can succeed. A completed `false` verdict then stays cached.
+    /// This is the regression guard against caching a flaky `false`.
+    #[test]
+    fn transient_probe_error_is_not_cached_and_recovers() {
+        static SLOT: ProbeSlot = Mutex::new(None);
+        let failed =
+            tauri::async_runtime::block_on(bounded_probe(&SLOT, Duration::from_secs(1), || {
+                Err("vision XPC hiccup".to_string())
+            }));
+        assert!(failed.is_err());
+        assert!(
+            slot_value(&SLOT).is_none(),
+            "transient error retires the probe slot"
+        );
+        let retried =
+            tauri::async_runtime::block_on(bounded_probe(&SLOT, Duration::from_secs(1), || {
+                Ok(false)
+            }));
+        assert_eq!(
+            retried,
+            Ok(false),
+            "retry runs a fresh probe with its own verdict"
+        );
+        let third =
+            tauri::async_runtime::block_on(bounded_probe(&SLOT, Duration::from_secs(1), || {
+                Ok(true)
+            }));
+        assert_eq!(
+            third,
+            Ok(false),
+            "a completed false verdict is stable and cached"
+        );
     }
 }
