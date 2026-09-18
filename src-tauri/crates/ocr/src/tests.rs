@@ -131,7 +131,7 @@ mod macos {
     }
 
     /// The canary asset must decode AND be readable by Vision. This is the
-    /// health check's own ground truth: if this fails, `vision_is_healthy` can no
+    /// health check's own ground truth: if this fails, `vision_health` can no
     /// longer tell a broken Vision from a blank page.
     #[test]
     fn canary_asset_is_recognized() {
@@ -162,6 +162,147 @@ mod macos {
     #[test]
     fn native_backend_is_available() {
         assert!(is_available(), "Vision must be usable on a supported macOS");
+    }
+
+    // ---- performRequests error classification -------------------------------
+    //
+    // The adapter contract: only a VNErrorDomain capability code may carry the
+    // `macos-vision-unavailable:` prefix (a cacheable "no OCR" verdict). Every
+    // other error — transient Vision faults, request/input complaints, foreign
+    // domains like XPC — must stay retryable or a one-off failure would be
+    // remembered as "this machine has no OCR".
+
+    use objc2_vision::{VNErrorCode, VNErrorDomain};
+
+    fn vision_domain() -> String {
+        // SAFETY: VNErrorDomain is a framework-provided immutable string constant.
+        unsafe { VNErrorDomain }
+            .expect("VNErrorDomain constant")
+            .to_string()
+    }
+
+    fn class_of(code: VNErrorCode) -> vision::RequestErrorClass {
+        vision::classify_request_error(&vision_domain(), code)
+    }
+
+    #[test]
+    fn capability_errors_classify_as_unavailable() {
+        for code in [
+            VNErrorCode::NotImplemented,
+            VNErrorCode::InvalidModel,
+            VNErrorCode::UnsupportedRevision,
+            VNErrorCode::DataUnavailable,
+            VNErrorCode::UnsupportedRequest,
+            VNErrorCode::UnsupportedComputeStage,
+            VNErrorCode::UnsupportedComputeDevice,
+        ] {
+            assert_eq!(
+                class_of(code),
+                vision::RequestErrorClass::Unavailable,
+                "capability code {code:?} must classify as Unavailable"
+            );
+        }
+    }
+
+    #[test]
+    fn transient_vision_errors_stay_retryable() {
+        for code in [
+            VNErrorCode::RequestCancelled,
+            VNErrorCode::OperationFailed,
+            VNErrorCode::IOError,
+            VNErrorCode::InternalError,
+            VNErrorCode::OutOfMemory,
+            VNErrorCode::UnknownError,
+            VNErrorCode::InvalidOperation,
+            VNErrorCode::InvalidImage,
+            VNErrorCode::InvalidArgument,
+            VNErrorCode::Timeout,
+            VNErrorCode::TuriCoreErrorCode,
+        ] {
+            assert_eq!(
+                class_of(code),
+                vision::RequestErrorClass::Transient,
+                "transient code {code:?} must NOT be remembered as unavailable"
+            );
+        }
+    }
+
+    #[test]
+    fn foreign_error_domains_stay_retryable() {
+        // XPC/Cocoa errors are how a sandboxed or restarting Vision service
+        // presents — possibly persistent, possibly not, so unknown means retry.
+        for domain in [
+            "NSXPCConnectionErrorDomain",
+            "NSCocoaErrorDomain",
+            "com.apple.something.unknown",
+        ] {
+            assert_eq!(
+                vision::classify_request_error(domain, VNErrorCode::UnsupportedRevision),
+                vision::RequestErrorClass::Transient,
+                "even a capability CODE in a foreign domain {domain} must not be \
+                 treated as a Vision capability verdict"
+            );
+        }
+    }
+
+    // ---- health-check tri-state + failure-is-never-cached -------------------
+
+    fn one_line(_: &image::RgbImage) -> Result<Vec<OcrLine>, String> {
+        Ok(vec![OcrLine {
+            text: "canary".to_string(),
+            rect: OcrRect {
+                x: 0.1,
+                y: 0.1,
+                width: 0.5,
+                height: 0.1,
+            },
+            confidence: Some(0.99),
+        }])
+    }
+
+    #[test]
+    fn health_check_classifies_canary_outcomes() {
+        use vision::HealthCheck;
+        assert_eq!(vision::check_health(one_line), HealthCheck::Healthy);
+        // Empty canary output: Vision ran but observed nothing — ambiguous, not
+        // a definitive "no OCR" verdict.
+        assert_eq!(vision::check_health(|_| Ok(vec![])), HealthCheck::Transient);
+        // Capability-class failure: definitive, cacheable.
+        assert_eq!(
+            vision::check_health(|_| Err(format!(
+                "{MACOS_VISION_UNAVAILABLE} revision unsupported"
+            ))),
+            HealthCheck::Unavailable
+        );
+        // Transient failure: recoverable — must not classify as unavailable.
+        assert_eq!(
+            vision::check_health(|_| Err("Vision performRequests failed: XPC hiccup".into())),
+            HealthCheck::Transient
+        );
+    }
+
+    #[test]
+    fn failed_health_check_is_never_cached() {
+        use std::sync::OnceLock;
+        use vision::HealthCheck;
+        static SLOT: OnceLock<()> = OnceLock::new();
+        // A transient failure returns Transient AND leaves the slot empty, so
+        // the very next check re-probes rather than remembering the failure.
+        assert_eq!(
+            vision::cached_health(&SLOT, |_| Ok(vec![])),
+            HealthCheck::Transient
+        );
+        assert_eq!(
+            vision::cached_health(&SLOT, one_line),
+            HealthCheck::Healthy,
+            "a failed check must not poison the next probe"
+        );
+        // Once healthy, the verdict IS cached — a blank page must not re-probe.
+        assert_eq!(
+            vision::cached_health(&SLOT, |_| Ok(vec![])),
+            HealthCheck::Healthy,
+            "proven-healthy stays cached so blank pages amortize the check"
+        );
     }
 }
 
@@ -202,5 +343,19 @@ mod windows_tests {
     #[test]
     fn line_without_word_rects_has_no_rect() {
         assert!(win_native::union_normalized([], 100.0, 100.0).is_none());
+    }
+
+    /// Live-backend acceptance for the probe's tri-state contract: a supported
+    /// host with an OCR language pack must probe `Ok(true)`. A missing pack
+    /// would surface as `Ok(false)` — a stable verdict — while any operational
+    /// failure surfaces as `Err` and stays retryable. The macOS counterpart is
+    /// `native_backend_is_available`.
+    #[test]
+    fn native_backend_probes_available() {
+        assert_eq!(
+            probe_available(),
+            Ok(true),
+            "Windows.Media.Ocr must be usable on a supported Windows host"
+        );
     }
 }

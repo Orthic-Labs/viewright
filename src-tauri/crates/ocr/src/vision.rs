@@ -31,16 +31,64 @@ use objc2_core_graphics::{
 };
 use objc2_foundation::{NSArray, NSDictionary, NSString};
 use objc2_vision::{
-    VNImageRequestHandler, VNRecognizeTextRequest, VNRecognizeTextRequestRevision3, VNRequest,
-    VNRequestTextRecognitionLevel,
+    VNErrorCode, VNErrorDomain, VNImageRequestHandler, VNRecognizeTextRequest,
+    VNRecognizeTextRequestRevision3, VNRequest, VNRequestTextRecognitionLevel,
 };
 
 use crate::{OcrLine, OcrRect};
 
+/// How a failed `performRequests` classifies for availability purposes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RequestErrorClass {
+    /// Vision cannot run on this machine — a capability verdict callers may cache.
+    Unavailable,
+    /// Everything else: transient service failures, request/input complaints, and
+    /// errors from foreign domains (XPC, Cocoa) whose persistence is unknown.
+    /// Callers must retry rather than remember `false`.
+    Transient,
+}
+
+/// Classify a `performRequests` failure by NSError domain + code.
+///
+/// Only a `VNErrorDomain` capability code is definitive proof the backend cannot
+/// run here; every other error — including XPC/service failures that may clear on
+/// their own — stays retryable so a one-off fault can never be remembered as
+/// "this machine has no OCR".
+pub(crate) fn classify_request_error(domain: &str, code: VNErrorCode) -> RequestErrorClass {
+    // SAFETY: VNErrorDomain is a framework-provided immutable string constant.
+    if unsafe { VNErrorDomain }.is_none_or(|d| domain != d.to_string()) {
+        return RequestErrorClass::Transient;
+    }
+    match code {
+        VNErrorCode::NotImplemented
+        | VNErrorCode::InvalidModel
+        | VNErrorCode::UnsupportedRevision
+        | VNErrorCode::DataUnavailable
+        | VNErrorCode::UnsupportedRequest
+        | VNErrorCode::UnsupportedComputeStage
+        | VNErrorCode::UnsupportedComputeDevice => RequestErrorClass::Unavailable,
+        _ => RequestErrorClass::Transient,
+    }
+}
+
+/// The health check's three outcomes, mirroring `probe_available`'s contract:
+/// only a definitive capability failure may be remembered as "no OCR".
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum HealthCheck {
+    /// Vision recognized the canary — proven working.
+    Healthy,
+    /// The canary failed with a capability-class error (unsupported revision,
+    /// missing model assets, unsupported compute) — a stable "no OCR" verdict.
+    Unavailable,
+    /// The canary failed transiently or returned nothing — a starved Vision can
+    /// recover, so the verdict must not be cached as `false`.
+    Transient,
+}
+
 /// Recognize text in an RGB image via Apple Vision.
 ///
 /// An empty result is disambiguated before it is returned as success — see
-/// [`vision_is_healthy`]. Vision reports "I could not run" and "this image has
+/// [`vision_health`]. Vision reports "I could not run" and "this image has
 /// no text" identically (measured 2026-07-20 in ScrapeRight: a service-starved
 /// Vision and a blank white page BOTH yield `Some(results)` with `count == 0`,
 /// and `performRequests` does not error), so without the self-check a broken
@@ -48,17 +96,25 @@ use crate::{OcrLine, OcrRect};
 /// perfectly good scan contains no text.
 pub fn recognize(img: &RgbImage) -> Result<Vec<OcrLine>, String> {
     let lines = recognize_lines(img)?;
-    if lines.is_empty() && !vision_is_healthy() {
-        return Err(format!(
+    if !lines.is_empty() {
+        return Ok(lines);
+    }
+    match vision_health() {
+        HealthCheck::Healthy => Ok(lines),
+        HealthCheck::Unavailable => Err(format!(
             "{} Vision returned no observations and then failed its built-in \
              self-check, so text recognition is not working on this machine \
              (this is not a blank page). Common causes: the process is \
              sandboxed away from Vision's XPC service, or the OCR model \
              assets are unavailable.",
             crate::MACOS_VISION_UNAVAILABLE
-        ));
+        )),
+        HealthCheck::Transient => Err(
+            "Vision returned no observations and its self-check could not confirm \
+             the backend either — a transient failure, retry recognition"
+                .to_string(),
+        ),
     }
-    Ok(lines)
 }
 
 /// Is Vision actually able to recognize text on this machine?
@@ -68,19 +124,54 @@ pub fn recognize(img: &RgbImage) -> Result<Vec<OcrLine>, String> {
 /// Vision that cannot run returns none, which is exactly the ambiguity this
 /// resolves.
 ///
-/// Cached for the process lifetime and only consulted when a real result came
-/// back empty, so a genuinely blank page pays the check once and is still
-/// correctly reported as empty.
+/// Only a proven-healthy verdict is cached for the process lifetime — a failed
+/// check is never remembered, because a starved or hiccupping Vision can
+/// recover on the very next call. The cache is consulted only when a real
+/// result came back empty, so a genuinely blank page pays the check once and is
+/// still correctly reported as empty.
 ///
-/// A canary that cannot be decoded returns `true` (assume healthy): failing to
-/// read our own embedded asset is a build defect and must not masquerade as
-/// "the user's Vision is broken".
-fn vision_is_healthy() -> bool {
-    static HEALTHY: OnceLock<bool> = OnceLock::new();
-    *HEALTHY.get_or_init(|| match decode_canary() {
-        Some(canary) => matches!(recognize_lines(&canary), Ok(lines) if !lines.is_empty()),
-        None => true,
-    })
+/// A canary that cannot be decoded is [`HealthCheck::Healthy`] (assume working):
+/// failing to read our own embedded asset is a build defect and must not
+/// masquerade as "the user's Vision is broken".
+fn vision_health() -> HealthCheck {
+    static HEALTHY: OnceLock<()> = OnceLock::new();
+    cached_health(&HEALTHY, recognize_lines)
+}
+
+/// Cache wrapper around [`check_health`]: only `Healthy` is written to `slot`,
+/// so a transiently failed check re-probes on the next call instead of
+/// poisoning the process lifetime.
+pub(crate) fn cached_health(
+    slot: &'static OnceLock<()>,
+    recognize: fn(&RgbImage) -> Result<Vec<OcrLine>, String>,
+) -> HealthCheck {
+    if slot.get().is_some() {
+        return HealthCheck::Healthy;
+    }
+    match check_health(recognize) {
+        HealthCheck::Healthy => {
+            let _ = slot.set(());
+            HealthCheck::Healthy
+        }
+        other => other,
+    }
+}
+
+/// Run the canary through `recognize` (injected for tests) and classify the
+/// outcome. An `Ok` with observations proves health; an `Err` classified as
+/// backend-unavailable is a definitive capability verdict; anything else —
+/// empty results or transient errors — is recoverable.
+pub(crate) fn check_health(
+    recognize: fn(&RgbImage) -> Result<Vec<OcrLine>, String>,
+) -> HealthCheck {
+    match decode_canary() {
+        Some(canary) => match recognize(&canary) {
+            Ok(lines) if !lines.is_empty() => HealthCheck::Healthy,
+            Err(e) if crate::is_backend_unavailable(&e) => HealthCheck::Unavailable,
+            _ => HealthCheck::Transient,
+        },
+        None => HealthCheck::Healthy,
+    }
 }
 
 /// Decode the embedded canary PNG, or `None` if the asset is unusable.
@@ -138,14 +229,22 @@ fn recognize_lines(img: &RgbImage) -> Result<Vec<OcrLine>, String> {
         // Upcast VNRecognizeTextRequest -> VNRequest (safe class-hierarchy cast).
         let requests =
             NSArray::from_retained_slice(&[Retained::cast_unchecked::<VNRequest>(request.clone())]);
-        // Vision has no engine-construction step to fail at, so a failed
-        // performRequests is the closest analogue to the Windows "no language pack"
-        // case: the backend could not recognize at all.
+        // Vision has no engine-construction step to fail at. A failed
+        // performRequests classifies by its NSError: only a VNErrorDomain
+        // capability code earns the unavailable prefix (a cacheable "no OCR"
+        // verdict); everything else — XPC hiccups, timeouts, internal errors —
+        // stays a retryable error so a transient failure is never remembered
+        // as "this machine cannot recognize text".
         handler.performRequests_error(&requests).map_err(|e| {
-            format!(
-                "{} Vision performRequests failed: {e}",
-                crate::MACOS_VISION_UNAVAILABLE
-            )
+            match classify_request_error(&e.domain().to_string(), VNErrorCode(e.code())) {
+                RequestErrorClass::Unavailable => format!(
+                    "{} Vision performRequests failed: {e}",
+                    crate::MACOS_VISION_UNAVAILABLE
+                ),
+                RequestErrorClass::Transient => {
+                    format!("Vision performRequests failed: {e}")
+                }
+            }
         })?;
 
         let Some(results) = request.results() else {
