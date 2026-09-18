@@ -106,16 +106,16 @@ export default {
       updater: {
         artifacts: [
           {
-            file: "src-tauri/target/universal-apple-darwin/release/bundle/macos/ViewRight.app.tar.gz",
+            file: "ViewRight.app.tar.gz",
             signature:
-              "src-tauri/target/universal-apple-darwin/release/bundle/macos/ViewRight.app.tar.gz.sig",
+              "ViewRight.app.tar.gz.sig",
             platform: "darwin-aarch64",
             key: "viewright/updates/mac/current/ViewRight.app.tar.gz",
           },
           {
-            file: "src-tauri/target/universal-apple-darwin/release/bundle/macos/ViewRight.app.tar.gz",
+            file: "ViewRight.app.tar.gz",
             signature:
-              "src-tauri/target/universal-apple-darwin/release/bundle/macos/ViewRight.app.tar.gz.sig",
+              "ViewRight.app.tar.gz.sig",
             platform: "darwin-x86_64",
             key: "viewright/updates/mac/current/ViewRight.app.tar.gz",
           },

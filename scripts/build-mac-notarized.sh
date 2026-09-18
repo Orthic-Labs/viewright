@@ -143,6 +143,10 @@ if [[ "$NOTARIZE" -eq 1 && "$PREPARE" -eq 0 ]]; then
 fi
 
 pnpm exec right-release mirror-root-artifact --file "$DMG_PATH" --package-root "$ROOT"
+if [[ "$NOTARIZE" -eq 1 ]]; then
+  pnpm exec right-release mirror-root-artifact --file "$APP_BUNDLE_DIR/${APP_NAME}.app.tar.gz" --package-root "$ROOT"
+  pnpm exec right-release mirror-root-artifact --file "$APP_BUNDLE_DIR/${APP_NAME}.app.tar.gz.sig" --package-root "$ROOT"
+fi
 rm -rf "$APP_PATH" \
   "$CARGO_TARGET_ROOT/aarch64-apple-darwin/release/bundle/macos/${APP_NAME}.app" \
   "$CARGO_TARGET_ROOT/x86_64-apple-darwin/release/bundle/macos/${APP_NAME}.app" \

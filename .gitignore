@@ -59,3 +59,7 @@ tsconfig.tsbuildinfo
 # A wrangler `r2 object get` writes its download into the repo under the object key, which is how a
 # 19.7 MB updater tarball once reached a commit. Verification downloads are never source.
 /viewright/
+
+# Mac updater payload mirrored for configured R2 publisher.
+/ViewRight.app.tar.gz
+/ViewRight.app.tar.gz.sig
