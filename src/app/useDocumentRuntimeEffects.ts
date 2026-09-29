@@ -1,4 +1,11 @@
-﻿import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+﻿import {
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type MutableRefObject,
+  type SetStateAction,
+} from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { docTitle, isUntitled, type LoadedDocument, type ViewMode } from "../documents/types";
 import {
@@ -13,6 +20,7 @@ import { readDraft } from "./documentDrafts";
 import { scheduleAfterPaintOrDelay } from "./deferredMount";
 import { listenForNativeDrops } from "./dropCoordination";
 import type { BlockDraftRegistry } from "./blockDrafts";
+import type { OpenDocumentOptions } from "./useDocumentLoader";
 
 /** Route native open-file events after the Markdown canvas has had a chance to consume image drops. */
 export function handleOpenFileEvent(path: string, open: (path: string) => Promise<unknown>): void {
@@ -52,10 +60,7 @@ interface RuntimeEffectsDeps {
   writeEdits: (updater: (prev: Record<string, string>) => Record<string, string>) => void;
   setViews: Dispatch<SetStateAction<Record<string, ViewMode>>>;
   activate: (path: string) => Promise<void>;
-  open: (
-    path: string,
-    opts?: { background?: boolean; deferLibraryRefresh?: boolean },
-  ) => Promise<void>;
+  open: (path: string, opts?: OpenDocumentOptions) => Promise<void>;
   reload: (path: string) => void;
   isDirty: (doc: LoadedDocument) => boolean;
   setConfirmQuit: Dispatch<SetStateAction<boolean>>;
@@ -89,9 +94,19 @@ export function useDocumentRuntimeEffects({
   blockDrafts,
   setRestoringSession,
 }: RuntimeEffectsDeps) {
+  // Latest committed active tab, for the async launch flow: a launched file (or the user) that has
+  // already taken activation must not be displaced by the background session restore.
+  const activePathRef = useRef(activePath);
+  activePathRef.current = activePath;
+  // Bumped once when a file-launch finishes hydrating. The launched tabs open BEFORE hydration (so
+  // they show first), which means their openDocs/activePath changes were skipped by the guard
+  // below; this re-runs the persist effect once so the launched file is saved like it used to be.
+  const [launchPersistTick, setLaunchPersistTick] = useState(0);
+
   // Persist the open-tab session (all tabs incl. untitled, + active) so it restores on next launch.
   // Guarded until after restore — otherwise the empty initial state would wipe the saved session.
   useEffect(() => {
+    void launchPersistTick;
     if (!hydrated.current) return;
     // Native benchmark launchers own their exact fixture set. Restoring or persisting normal user
     // tabs would contaminate transport/resource measurements & overwrite the user's saved session.
@@ -112,7 +127,7 @@ export function useDocumentRuntimeEffects({
       .filter((d) => !isUntitled(d.path))
       .map((d) => [d.path, d.path === activePath]);
     void saveSession(fileTabs);
-  }, [hydrated, openDocs, activePath, restoreSession]);
+  }, [hydrated, openDocs, activePath, restoreSession, launchPersistTick]);
 
   // Launch: restore only never-saved buffers. Real files must re-enter through an OS-level
   // grant (dialog, drag/drop, file association, or confirmed recent).
@@ -123,6 +138,12 @@ export function useDocumentRuntimeEffects({
     setRestoringSession(true);
     (async () => {
       try {
+        const restoreFiles = restoreSession && !nativeAutomationOwnsSession();
+        // The SQLite session read is independent of the listener / initial-path handshake below;
+        // start it now so it overlaps those round-trips instead of queueing behind them. The no-op
+        // catch only marks the rejection handled until it is awaited in the restore try/catch.
+        const sessionLoad = restoreFiles ? loadSession() : null;
+        sessionLoad?.catch(() => {});
         // Register BEFORE `initial_open_paths`: that native command atomically marks the renderer
         // ready and drains paths queued by argv/macOS RunEvent::Opened. Once it returns, Rust may
         // emit future paths immediately, so installing this listener afterward would leave a small
@@ -138,12 +159,11 @@ export function useDocumentRuntimeEffects({
         }
         unOpenFile = un;
         unNativeDrop = unNative;
-        // Independent IPC round-trips — fan them out instead of paying two sequential awaits.
-        const [nativeInitialOpenPaths] = await Promise.all([
-          getInitialOpenPaths(),
-          refreshLibrary(),
-        ]);
-        const initialOpenPaths = benchmarkInitialOpenPaths(nativeInitialOpenPaths);
+        // Independent IPC round-trips — fan them out instead of paying two sequential awaits. The
+        // recents refresh only feeds the sidebar, so a launched file does not wait for it.
+        const libraryRefresh = refreshLibrary();
+        libraryRefresh.catch(() => {});
+        const initialOpenPaths = benchmarkInitialOpenPaths(await getInitialOpenPaths());
 
         for (let i = localStorage.length - 1; i >= 0; i--) {
           const key = localStorage.key(i);
@@ -151,6 +171,11 @@ export function useDocumentRuntimeEffects({
             localStorage.removeItem(key);
           }
         }
+
+        // File launch (double-click, "Open with", argv): the launched file is what the user asked
+        // to see, so it opens before the saved file-backed session and owns activation.
+        const launchedPaths = new Set(initialOpenPaths);
+        const launchOwnsActive = launchedPaths.size > 0;
 
         let sessionPaths: string[] = [];
         try {
@@ -191,26 +216,100 @@ export function useDocumentRuntimeEffects({
             ? savedActive
             : null;
         const fallbackUntitled = savedUntitledActive ? null : paths[0];
-        if (savedUntitledActive) await activate(savedUntitledActive);
+        if (savedUntitledActive && !launchOwnsActive) await activate(savedUntitledActive);
 
-        if (restoreSession && !nativeAutomationOwnsSession()) {
+        // Session file path → its saved session position.
+        const restoredOrder = new Map<string, number>();
+        // Known-file tokens are one-shot: grant each at most once, whether the launch pre-grant
+        // below or the restore loop gets to it first.
+        const grants = new Map<string, Promise<string | null>>();
+        const grantOnce = (token: string) => {
+          let grant = grants.get(token);
+          if (!grant) {
+            grant = grantKnownFileToken(token);
+            grants.set(token, grant);
+          }
+          return grant;
+        };
+        // Every tab this flow adds lands at its FINAL position in the same state update that adds
+        // it, so nothing visible is re-ordered afterwards: other tabs (untitled buffers, …) keep
+        // their order, then session files in saved order, then launched files that were not in
+        // the session (where they used to land when they opened after the restore). Returns the
+        // same array when nothing moves.
+        const tabGroup = (path: string) =>
+          restoredOrder.has(path) ? 1 : launchedPaths.has(path) ? 2 : 0;
+        const arrange = (docs: LoadedDocument[]) => {
+          const next = docs
+            .map((doc, index) => ({ doc, index, group: tabGroup(doc.path) }))
+            .sort(
+              (a, b) =>
+                a.group - b.group ||
+                (a.group === 1
+                  ? (restoredOrder.get(a.doc.path) ?? 0) - (restoredOrder.get(b.doc.path) ?? 0)
+                  : 0) ||
+                a.index - b.index,
+            )
+            .map(({ doc }) => doc);
+          return next.every((doc, i) => doc === docs[i]) ? docs : next;
+        };
+
+        if (launchOwnsActive) {
+          // Resolve the session's paths before the launched tab appears, so a launched file that
+          // was already in the session takes its saved slot and one that wasn't goes after the
+          // session tabs — never somewhere it would later have to move from. loadSession() has been
+          // in flight since the top of this flow; the grants are cheap in-memory broker lookups.
+          if (sessionLoad) {
+            try {
+              const session = await sessionLoad;
+              const granted = await Promise.allSettled(session.map(([token]) => grantOnce(token)));
+              granted.forEach((result, index) => {
+                if (
+                  result.status === "fulfilled" &&
+                  result.value &&
+                  !restoredOrder.has(result.value)
+                )
+                  restoredOrder.set(result.value, index);
+              });
+            } catch {
+              /* session load failed — the restore below treats it as non-fatal */
+            }
+          }
+          // The first launched path is active, any others open as background tabs. Library
+          // refresh is deferred to one pass after the restore.
+          for (const [index, path] of initialOpenPaths.entries()) {
+            await open(path, { background: index > 0, deferLibraryRefresh: true, arrange });
+          }
+        }
+        await libraryRefresh;
+
+        let fileMissing = 0;
+        let sessionActivePath: string | null = null;
+        let firstRestored: string | null = null;
+        let libraryRefreshed = false;
+        if (sessionLoad) {
           // Restore file-backed tabs from the SQLite session. Open them in the BACKGROUND (no activation)
           // so each tab is a lazy placeholder, then activate exactly ONE at the end — otherwise every tab
           // would flash active as it opens and render up front, defeating the lazy first-render.
-          let fileMissing = 0;
-          let sessionActivePath: string | null = null;
-          let firstRestored: string | null = null;
           try {
-            const session = await loadSession();
+            const session = await sessionLoad;
             // Restore saved-active first so the user sees their document before background work starts.
             // Yield one committed frame before the remaining opens compete for startup resources.
             const sessionOrder = new Map(session.map(([token], index) => [token, index]));
-            const restoredOrder = new Map<string, number>();
             const restoreEntry = async ([token, active]: [string, boolean]) => {
-              const restored = await grantKnownFileToken(token);
+              const restored = await grantOnce(token);
               if (!restored) return { active, restored: null };
               restoredOrder.set(restored, sessionOrder.get(token) ?? session.length);
-              await open(restored, { background: true, deferLibraryRefresh: true });
+              // A launched file that was also in the session is already open and fresh.
+              if (!launchedPaths.has(restored)) {
+                // keepError: a restore open must not clear an error it didn't set (e.g. the
+                // launched file failing to open); its own failure still reports.
+                await open(restored, {
+                  background: true,
+                  deferLibraryRefresh: true,
+                  keepError: true,
+                  arrange,
+                });
+              }
               return { active, restored };
             };
             const activeEntry = session.find(([, active]) => active);
@@ -220,8 +319,10 @@ export function useDocumentRuntimeEffects({
               if (activeResult.restored) {
                 sessionActivePath = activeResult.restored;
                 firstRestored = activeResult.restored;
-                await activate(activeResult.restored);
-                await new Promise<void>((resolve) => scheduleAfterPaintOrDelay(resolve));
+                if (!launchOwnsActive) {
+                  await activate(activeResult.restored);
+                  await new Promise<void>((resolve) => scheduleAfterPaintOrDelay(resolve));
+                }
               } else {
                 fileMissing++;
               }
@@ -256,51 +357,52 @@ export function useDocumentRuntimeEffects({
               firstRestored ??= restored;
               if (active) sessionActivePath = restored;
             }
-            if (firstRestored) await refreshLibrary();
-            setOpenDocs((prev) => {
-              const restored = prev.filter((doc) => restoredOrder.has(doc.path));
-              const other = prev.filter((doc) => !restoredOrder.has(doc.path));
-              return [
-                ...other,
-                ...restored.sort(
-                  (a, b) =>
-                    (restoredOrder.get(a.path) ?? session.length) -
-                    (restoredOrder.get(b.path) ?? session.length),
-                ),
-              ];
-            });
+            if (firstRestored || launchedPaths.size > 0) {
+              await refreshLibrary();
+              libraryRefreshed = true;
+            }
+            // Each restored tab was inserted in place already, so this is normally a no-op (same
+            // array back); it still settles anything added outside this flow meanwhile, as before.
+            setOpenDocs(arrange);
           } catch {
             /* session load failed — non-fatal */
           }
+        }
+        if (launchedPaths.size > 0 && !libraryRefreshed) await refreshLibrary();
+
+        // A file launch keeps activation unless its open failed and nothing else became active
+        // (then fall through to the normal restore choice below). Wait one committed frame first
+        // so the ref reflects the launched open's activation rather than a pending render.
+        let keepLaunchActive = false;
+        if (launchOwnsActive) {
+          await new Promise<void>((resolve) => scheduleAfterPaintOrDelay(resolve));
+          keepLaunchActive = activePathRef.current !== null;
+        }
+        if (!keepLaunchActive) {
           // Activate one tab so only it renders now. Prefer the saved-active file (covers the
           // case where savedUntitledActive was null and we deferred), then the deferred
           // fallbackUntitled (covers the case where the file-backed loop found no active file
-          // either), then the first restored file (never land on the empty state while tabs
-          // are open). The `!savedUntitledActive` guard prevents the post-loop fallback chain
-          // from overriding a saved-active untitled that we already activated up front —
-          // `firstRestored` is just a "first file we happened to open in the loop", not the
-          // user's actual previous active. activate() calls are idempotent (React skips the
-          // re-render if the path didn't change).
+          // either, and restoreSession off, where no file-backed tabs load at all), then the
+          // first restored file (never land on the empty state while tabs are open). A
+          // saved-active untitled was already activated up front — except on a failed file
+          // launch, which skipped that — and the chain never overrides it with `firstRestored`,
+          // which is just a "first file we happened to open in the loop", not the user's actual
+          // previous active. activate() calls are idempotent (React skips the re-render if the
+          // path didn't change).
           if (sessionActivePath) await activate(sessionActivePath);
-          else if (!savedUntitledActive && fallbackUntitled) await activate(fallbackUntitled);
-          else if (!savedUntitledActive && firstRestored) await activate(firstRestored);
-          if (fileMissing > 0) toast(`${fileMissing} session file(s) not found`, "info");
-        } else if (fallbackUntitled) {
-          // restoreSession off: no file-backed tabs to load, so activate the fallback now
-          // (savedUntitledActive was already activated above when applicable). The user always
-          // lands on a real tab — never the empty state.
-          await activate(fallbackUntitled);
+          else if (savedUntitledActive) {
+            if (launchOwnsActive) await activate(savedUntitledActive);
+          } else if (fallbackUntitled) await activate(fallbackUntitled);
+          else if (firstRestored) await activate(firstRestored);
         }
-        // restoreSession off AND savedUntitledActive set: savedUntitledActive was already
-        // activated above (the up-front `await activate(savedUntitledActive)` branch). No
-        // further activate is needed — `firstRestored` doesn't apply because no file-backed
-        // tabs were restored.
+        if (fileMissing > 0) toast(`${fileMissing} session file(s) not found`, "info");
 
         const recoveredActive = await restoreSetupRecovery();
-        if (recoveredActive) await activate(recoveredActive);
+        if (recoveredActive && !keepLaunchActive) await activate(recoveredActive);
 
         hydrated.current = true;
-        for (const path of initialOpenPaths) await open(path);
+        // The launched tabs opened before hydration; persist the session they now belong to.
+        if (launchOwnsActive && !disposed) setLaunchPersistTick((tick) => tick + 1);
       } finally {
         // Always clear the restore indicator — even if restore throws, so the user never sees
         // a stuck "Restoring session…" pane. The state setter is safe to call repeatedly.

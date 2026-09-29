@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { saveViewState } from "../state/library";
 import { isUntitled, type LoadedDocument, type ViewMeta, type ViewMode } from "../documents/types";
 import { resolveDocumentDrafts } from "./draftResolution";
@@ -51,22 +51,29 @@ export function useViewState(
     drafts: ReturnType<BlockDraftRegistry["snapshotModified"]>;
   } | null>(null);
 
-  const applyView = useCallback(
-    async (next: ViewMode) => {
-      if (!activePath) return;
-      setViews((v) => ({ ...v, [activePath]: next }));
-      viewsRef.current[activePath] = next;
-      if (!isUntitled(activePath))
-        await saveViewState(activePath, next, viewMetaRef.current[activePath]);
-    },
-    [activePath],
-  );
+  const applyViewFor = useCallback(async (path: string, next: ViewMode) => {
+    setViews((v) => ({ ...v, [path]: next }));
+    viewsRef.current[path] = next;
+    if (!isUntitled(path)) await saveViewState(path, next, viewMetaRef.current[path]);
+  }, []);
+
+  // requestViewChange is handed to every live DocumentRouter, whose memo comparator checks it by
+  // identity. Read the active path + draft registry through refs so the callback stays stable across
+  // tab switches; otherwise every warm pane (up to the live cap) re-renders on each switch.
+  const activePathRef = useRef(activePath);
+  const blockDraftsRef = useRef(blockDrafts);
+  useLayoutEffect(() => {
+    activePathRef.current = activePath;
+    blockDraftsRef.current = blockDrafts;
+  }, [activePath, blockDrafts]);
 
   const requestViewChange = useCallback(
     async (next: ViewMode): Promise<void> => {
-      if (!activePath) return;
-      if (blockDrafts) {
-        const modified = blockDrafts.snapshotModified(activePath);
+      const path = activePathRef.current;
+      if (!path) return;
+      const drafts = blockDraftsRef.current;
+      if (drafts) {
+        const modified = drafts.snapshotModified(path);
         if (modified.length > 0) {
           // Modified draft: offer Done / Discard / Stay instead of silently discarding.
           setPendingViewChange({ next, drafts: modified });
@@ -75,18 +82,15 @@ export function useViewState(
         // Clean draft (not in snapshotModified but exists): close silently per contract.
         // snapshotAll returns all drafts for this document (clean only at this point, since
         // modified/stale/committing are already handled above).
-        const allForDoc = blockDrafts.snapshotAll(activePath);
+        const allForDoc = drafts.snapshotAll(path);
         if (allForDoc.length > 0) {
-          for (const d of allForDoc) blockDrafts.discard(d.identity);
+          for (const d of allForDoc) drafts.discard(d.identity);
         }
       }
-      await applyView(next);
+      await applyViewFor(path, next);
     },
-    [activePath, applyView, blockDrafts],
+    [applyViewFor],
   );
-
-  // Back-compat alias: existing callers use onChangeView; new code should use requestViewChange.
-  const onChangeView: (next: ViewMode) => Promise<void> = requestViewChange;
 
   const confirmViewChange = useCallback(
     async (decision: "done" | "discard" | "stay") => {
@@ -111,9 +115,9 @@ export function useViewState(
       }
       const next = pendingViewChange.next;
       setPendingViewChange(null);
-      await applyView(next);
+      await applyViewFor(activePath, next);
     },
-    [activePath, applyView, blockDrafts, pendingViewChange],
+    [activePath, applyViewFor, blockDrafts, pendingViewChange],
   );
 
   const cancelViewChange = useCallback(() => setPendingViewChange(null), []);
@@ -164,7 +168,6 @@ export function useViewState(
     viewMetaRef,
     persistViewMeta,
     contentScrollRef,
-    onChangeView,
     requestViewChange,
     confirmViewChange,
     cancelViewChange,

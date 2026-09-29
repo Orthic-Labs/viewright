@@ -24,7 +24,7 @@ import { baseName, formatFromPath, isUntitled } from "../documents/types";
 import type { LoadedDocument, SearchProvider } from "../documents/types";
 import { normalizeLivePreviewUrl } from "../documents/web/webUrl";
 import { addRecentUrl } from "../state/recentUrls";
-import { logEvent, logError } from "../state/diagnostics";
+import { logEvent, logError, setDiagnosticsEnabled } from "../state/diagnostics";
 import { canReplace, capabilitiesFor } from "../documents/capabilities";
 import { useLibrary } from "./useLibrary";
 import { useViewState } from "./useViewState";
@@ -97,7 +97,7 @@ export function App() {
   const {
     views,
     contentScrollRef,
-    onChangeView,
+    requestViewChange: onChangeView,
     confirmViewChange,
     pendingViewChange,
     onContentScroll,
@@ -167,6 +167,10 @@ export function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(initialSidebarCollapsed);
   const dragCounter = useRef(0);
   const { settings, update } = useSettings();
+  // diagnostics.ts caches the privacy toggle instead of re-parsing settings per event; keep it current.
+  useEffect(() => {
+    setDiagnosticsEnabled(settings.diagnostics !== false);
+  }, [settings.diagnostics]);
   const [docxMenu, setDocxMenu] = useState<DocxMenuApi | null>(null);
   // The active PDF pane's own print function, using the PDFDocumentProxy it already has loaded/
   // rendering on screen — NOT a fresh fetch of the same viewright-stream:// URL, which hung

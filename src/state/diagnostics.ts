@@ -8,6 +8,10 @@ import { invoke } from "@tauri-apps/api/core";
 const KEY = "vr.diagnostics";
 const LEGACY_KEYS = ["vr.telemetry", "rr.telemetry"];
 const MAX = 80;
+// Idle flush: bounded so a busy UI still persists the trail within ~2 s; the fallback covers WebViews
+// without requestIdleCallback (WKWebView).
+const FLUSH_TIMEOUT_MS = 2000;
+const FLUSH_FALLBACK_DELAY_MS = 1000;
 // Consecutive-event dedup: the same kind+msg firing within this window is collapsed
 // into one entry. Kills hover-spam (sidebar:collapsed-close:show fires on every
 // pointerenter) without losing the first occurrence or genuinely repeated events.
@@ -15,7 +19,8 @@ const DEDUP_WINDOW_MS = 1000;
 let lastEventKey = "";
 let lastEventAt = 0;
 // Mirrors settings.tsx STORE_KEY. diagnostics runs before the React settings context, so it reads
-// the persisted settings directly to honor the diagnostics toggle. Default ON (absent settings = on).
+// the persisted settings directly (once, then cached) to honor the diagnostics toggle. Default ON
+// (absent settings = on).
 const SETTINGS_KEY = "vr.settings.v1";
 let installed = false;
 const TAURI_LISTENER_TEARDOWN_RACE = "listeners[eventId].handlerId";
@@ -45,29 +50,137 @@ function loadStoredEntries(): Entry[] {
       localStorage.getItem(KEY) ??
       LEGACY_KEYS.map((legacy) => localStorage.getItem(legacy)).find(Boolean) ??
       "[]";
-    return JSON.parse(raw);
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as Entry[]).slice(-MAX) : [];
   } catch {
     return [];
   }
 }
 
-/** Whether the local diagnostic log should be persisted. Errors are always console-logged regardless;
- *  this gates only the localStorage ring buffer (the persisted-renderer-data the privacy toggle owns). */
-function diagnosticsEnabled(): boolean {
+// In-memory ring. Loaded from localStorage once (lazily; the persisted format — a JSON array of
+// entries under KEY, with the legacy keys as a read fallback — is unchanged) and written back on
+// idle / pagehide / hidden instead of a synchronous read-parse-stringify-write per event. Tab
+// switches and view changes log events, so the old per-event round trip sat on the interaction path.
+let ring: Entry[] | null = null;
+let dirty = false;
+let legacyKeysRemoved = false;
+let cancelScheduledFlush: (() => void) | null = null;
+let lifecycleListenersInstalled = false;
+// Cached privacy toggle. `undefined` = not read yet: read from the persisted settings once, then
+// kept current by `setDiagnosticsEnabled` (App mirrors the settings context into it) and by
+// `storage` events from other windows.
+let enabledCache: boolean | undefined;
+
+function ensureRing(): Entry[] {
+  if (ring === null) ring = loadStoredEntries();
+  return ring;
+}
+
+function enabledFromSettingsJson(raw: string | null): boolean {
+  if (!raw) return true;
   try {
-    const raw = localStorage.getItem(SETTINGS_KEY);
-    if (!raw) return true;
     return (JSON.parse(raw) as { diagnostics?: boolean }).diagnostics !== false;
   } catch {
     return true;
   }
 }
 
+/** Whether the local diagnostic log should be persisted. Errors are always console-logged regardless;
+ *  this gates only the localStorage ring buffer (the persisted-renderer-data the privacy toggle owns). */
+function diagnosticsEnabled(): boolean {
+  if (enabledCache === undefined) {
+    try {
+      enabledCache = enabledFromSettingsJson(localStorage.getItem(SETTINGS_KEY));
+    } catch {
+      enabledCache = true;
+    }
+    installLifecycleListeners();
+  }
+  return enabledCache;
+}
+
+/**
+ * Keep the cached privacy toggle in step with the settings context. The settings provider persists
+ * to localStorage in its own effect; App calls this whenever `settings.diagnostics` changes so the
+ * hot `logEvent` path never re-reads and re-parses the settings blob.
+ */
+export function setDiagnosticsEnabled(enabled: boolean) {
+  const was = enabledCache;
+  enabledCache = enabled;
+  installLifecycleListeners();
+  // Entries captured while enabled were already accepted for persistence (the old code wrote them
+  // synchronously); write them now rather than leaving them to a later idle flush.
+  if (was !== false && !enabled) flushDiagnostics();
+}
+
+/** Write the in-memory ring to localStorage now. Runs on idle, pagehide and hidden visibility. */
+export function flushDiagnostics() {
+  cancelScheduledFlush?.();
+  cancelScheduledFlush = null;
+  if (!dirty || ring === null) return;
+  dirty = false;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(ring));
+    // The current key now holds the migrated legacy trail; drop the old keys once per session.
+    if (!legacyKeysRemoved) {
+      for (const legacy of LEGACY_KEYS) localStorage.removeItem(legacy);
+      legacyKeysRemoved = true;
+    }
+  } catch {
+    /* storage full / unavailable — non-fatal */
+  }
+}
+
+type IdleWindow = Window & {
+  requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+  cancelIdleCallback?: (id: number) => void;
+};
+
+function scheduleFlush() {
+  if (cancelScheduledFlush) return;
+  if (typeof window === "undefined") {
+    flushDiagnostics();
+    return;
+  }
+  const w = window as IdleWindow;
+  const run = () => {
+    cancelScheduledFlush = null;
+    flushDiagnostics();
+  };
+  if (typeof w.requestIdleCallback === "function") {
+    const id = w.requestIdleCallback(run, { timeout: FLUSH_TIMEOUT_MS });
+    cancelScheduledFlush = () => w.cancelIdleCallback?.(id);
+  } else {
+    const id = window.setTimeout(run, FLUSH_FALLBACK_DELAY_MS);
+    cancelScheduledFlush = () => window.clearTimeout(id);
+  }
+}
+
+function installLifecycleListeners() {
+  if (lifecycleListenersInstalled || typeof window === "undefined") return;
+  lifecycleListenersInstalled = true;
+  window.addEventListener("pagehide", flushDiagnostics);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flushDiagnostics();
+  });
+  // Settings changed in another window (same-window writes don't fire `storage`; App covers those).
+  window.addEventListener("storage", (e) => {
+    if (e.key === SETTINGS_KEY || e.key === null) {
+      enabledCache = enabledFromSettingsJson(e.key === null ? null : e.newValue);
+    }
+  });
+}
+
 /** Erase the persisted diagnostic log. Exposed in Settings → Privacy and on `window.vrClearDiagnostics`. */
 export function clearDiagnostics() {
+  cancelScheduledFlush?.();
+  cancelScheduledFlush = null;
+  ring = [];
+  dirty = false;
   try {
     localStorage.removeItem(KEY);
     for (const legacy of LEGACY_KEYS) localStorage.removeItem(legacy);
+    legacyKeysRemoved = true;
   } catch {
     /* unavailable — non-fatal */
   }
@@ -96,15 +209,13 @@ function push(entry: Entry) {
         sharedLogs.info(`renderer_${entry.kind}`, fields);
       }
     }
-    try {
-      const log = loadStoredEntries();
-      log.push(entry);
-      while (log.length > MAX) log.shift();
-      localStorage.setItem(KEY, JSON.stringify(log));
-      for (const legacy of LEGACY_KEYS) localStorage.removeItem(legacy);
-    } catch {
-      /* storage full / unavailable — non-fatal */
-    }
+    const log = ensureRing();
+    log.push(entry);
+    if (log.length > MAX) log.splice(0, log.length - MAX);
+    dirty = true;
+    // Errors are rare and are exactly what a crash trail must keep: persist those immediately.
+    if (entry.kind === "error" || entry.kind === "rejection") flushDiagnostics();
+    else scheduleFlush();
   }
   if (entry.kind === "error" || entry.kind === "rejection") {
     console.error("[vr]", entry.kind, entry.msg, entry.detail ?? "");
@@ -145,7 +256,7 @@ export function logPerf(msg: string, startedAt: number, detail?: string) {
 }
 
 export function getDiagnostics(): Entry[] {
-  return loadStoredEntries();
+  return ensureRing().slice();
 }
 
 export function diagnosticsText(): string {
