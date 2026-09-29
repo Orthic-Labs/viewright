@@ -101,6 +101,7 @@ fn undecodable_bytes_are_a_page_error_not_a_backend_error() {
 #[cfg(target_os = "macos")]
 mod macos {
     use super::*;
+    use image::RgbImage;
     use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 
     fn rect(x: f64, y: f64, w: f64, h: f64) -> CGRect {
@@ -128,6 +129,22 @@ mod macos {
     fn vision_full_page_rect_is_identity() {
         let r = vision::to_top_left(rect(0.0, 0.0, 1.0, 1.0));
         assert_eq!((r.x, r.y, r.width, r.height), (0.0, 0.0, 1.0, 1.0));
+    }
+
+    #[test]
+    fn large_page_is_downscaled_before_vision() {
+        let page = RgbImage::new(2480, 3506);
+        let prepared = vision::prepare_for_vision(&page);
+        assert_eq!(prepared.dimensions(), (1273, 1800));
+        assert!(prepared.width() <= vision::MAX_VISION_DIMENSION);
+        assert!(prepared.height() <= vision::MAX_VISION_DIMENSION);
+    }
+
+    #[test]
+    fn document_sized_page_keeps_native_pixels() {
+        let page = RgbImage::new(1240, 1753);
+        let prepared = vision::prepare_for_vision(&page);
+        assert!(std::ptr::eq(prepared.as_ref(), &page));
     }
 
     /// The canary asset must decode AND be readable by Vision. This is the

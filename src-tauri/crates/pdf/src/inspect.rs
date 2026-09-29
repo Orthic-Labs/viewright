@@ -256,6 +256,9 @@ struct BuiltFont {
     code_width: u8,
     default_width_1000: f64,
     widths_1000: HashMap<u32, f64>,
+    /// Reject codes absent from an explicit or authoritative fallback table instead of emitting
+    /// a guessed or zero-width editable quad.
+    reject_missing_metrics: bool,
     unicode: HashMap<u32, String>,
 }
 
@@ -289,6 +292,9 @@ impl TextStateFont for BuiltFont {
             } else {
                 u16::from_be_bytes([chunk[0], chunk[1]]) as u32
             };
+            if self.reject_missing_metrics && !self.widths_1000.contains_key(&code) {
+                return Err(PdfEditError::UnsupportedEncoding);
+            }
             let start = (i * width) as u32;
             out.push(DecodedGlyph {
                 cid: code,
@@ -401,11 +407,48 @@ fn resolve_page_fonts(doc: &Document, page_id: ObjectId) -> HashMap<Vec<u8>, Rc<
                     }
                 }
             }
+            let mut reject_missing_metrics = default_width_1000 <= 0.0;
+            if widths_1000.is_empty() {
+                if let Some(base_font) = font_dict
+                    .get(b"BaseFont")
+                    .ok()
+                    .and_then(|o| o.as_name().ok())
+                {
+                    for code in 0..=255 {
+                        // AFM entries are keyed by canonical StandardEncoding codes. If
+                        // `/Differences` remaps a code to another glyph, raw-code lookup would
+                        // place its quad at the wrong width; leave that code uneditable instead.
+                        let Some(decoded) = unicode.get(&code) else {
+                            continue;
+                        };
+                        let mut chars = decoded.chars();
+                        if chars.next() != char::from_u32(code) || chars.next().is_some() {
+                            continue;
+                        }
+                        // StandardEncoding uses quoteright/quoteleft at these raw codes,
+                        // while WinAnsi uses quotesingle/grave. Unicode identity cannot
+                        // distinguish those glyph names, so avoid a wrong quad width.
+                        if matches!(code, 39 | 96) {
+                            continue;
+                        }
+                        if let Some(width) = standard14_width(base_font, code) {
+                            widths_1000.insert(code, width);
+                        }
+                    }
+                    // A named Standard-14 font has authoritative AFM metrics even if a
+                    // producer also supplied an arbitrary /MissingWidth fallback.
+                    if !widths_1000.is_empty() {
+                        reject_missing_metrics = true;
+                    }
+                }
+                reject_missing_metrics |= widths_1000.is_empty() && default_width_1000 <= 0.0;
+            }
             BuiltFont {
                 id: font_id,
                 code_width: 1,
                 default_width_1000,
                 widths_1000,
+                reject_missing_metrics,
                 unicode,
             }
         } else {
@@ -416,6 +459,7 @@ fn resolve_page_fonts(doc: &Document, page_id: ObjectId) -> HashMap<Vec<u8>, Rc<
                 code_width: 2,
                 default_width_1000,
                 widths_1000,
+                reject_missing_metrics: default_width_1000 <= 0.0,
                 unicode,
             }
         };
@@ -424,6 +468,150 @@ fn resolve_page_fonts(doc: &Document, page_id: ObjectId) -> HashMap<Vec<u8>, Rc<
     }
 
     out
+}
+
+/// Adobe Standard 14 widths for the printable ASCII subset. PDF simple-font files may omit
+/// `/Widths` for these built-in fonts; zero-width quads would make visible text impossible to
+/// select. Unknown fonts remain fail-closed instead of receiving guessed metrics.
+const STANDARD14_NAMES: [&str; 14] = [
+    "Helvetica",
+    "Helvetica-Bold",
+    "Helvetica-Oblique",
+    "Helvetica-BoldOblique",
+    "Times-Roman",
+    "Times-Bold",
+    "Times-Italic",
+    "Times-BoldItalic",
+    "Courier",
+    "Courier-Bold",
+    "Courier-Oblique",
+    "Courier-BoldOblique",
+    "Symbol",
+    "ZapfDingbats",
+];
+
+const STANDARD14_WIDTHS: [[u16; 95]; 14] = [
+    [
+        278, 278, 355, 556, 556, 889, 667, 222, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556,
+        556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722,
+        722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722,
+        667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 222, 556, 556, 500, 556, 556, 278, 556,
+        556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500,
+        500, 334, 260, 334, 584,
+    ], // Helvetica
+    [
+        278, 333, 474, 556, 556, 889, 722, 278, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556,
+        556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722,
+        722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722,
+        667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 278, 556, 611, 556, 611, 556, 333, 611,
+        611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556,
+        500, 389, 280, 389, 584,
+    ], // Helvetica-Bold
+    [
+        278, 278, 355, 556, 556, 889, 667, 222, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556,
+        556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722,
+        722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722,
+        667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 222, 556, 556, 500, 556, 556, 278, 556,
+        556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500,
+        500, 334, 260, 334, 584,
+    ], // Helvetica-Oblique
+    [
+        278, 333, 474, 556, 556, 889, 722, 278, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556,
+        556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722,
+        722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722,
+        667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 278, 556, 611, 556, 611, 556, 333, 611,
+        611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556,
+        500, 389, 280, 389, 584,
+    ], // Helvetica-BoldOblique
+    [
+        250, 333, 408, 500, 500, 833, 778, 333, 333, 333, 500, 564, 250, 333, 250, 278, 500, 500,
+        500, 500, 500, 500, 500, 500, 500, 500, 278, 278, 564, 564, 564, 444, 921, 722, 667, 667,
+        722, 611, 556, 722, 722, 333, 389, 722, 611, 889, 722, 722, 556, 722, 667, 556, 611, 722,
+        722, 944, 722, 722, 611, 333, 278, 333, 469, 500, 333, 444, 500, 444, 500, 444, 333, 500,
+        500, 278, 278, 500, 278, 778, 500, 500, 500, 500, 333, 389, 278, 500, 500, 722, 500, 500,
+        444, 480, 200, 480, 541,
+    ], // Times-Roman
+    [
+        250, 333, 555, 500, 500, 1000, 833, 333, 333, 333, 500, 570, 250, 333, 250, 278, 500, 500,
+        500, 500, 500, 500, 500, 500, 500, 500, 333, 333, 570, 570, 570, 500, 930, 722, 667, 722,
+        722, 667, 611, 778, 778, 389, 500, 778, 667, 944, 722, 778, 611, 778, 722, 556, 667, 722,
+        722, 1000, 722, 722, 667, 333, 278, 333, 581, 500, 333, 500, 556, 444, 556, 444, 333, 500,
+        556, 278, 333, 556, 278, 833, 556, 500, 556, 556, 444, 389, 333, 556, 500, 722, 500, 500,
+        444, 394, 220, 394, 520,
+    ], // Times-Bold
+    [
+        250, 333, 420, 500, 500, 833, 778, 333, 333, 333, 500, 675, 250, 333, 250, 278, 500, 500,
+        500, 500, 500, 500, 500, 500, 500, 500, 333, 333, 675, 675, 675, 500, 920, 611, 611, 667,
+        722, 611, 611, 722, 722, 333, 444, 667, 556, 833, 667, 722, 611, 722, 611, 500, 556, 722,
+        611, 833, 611, 556, 556, 389, 278, 389, 422, 500, 333, 500, 500, 444, 500, 444, 278, 500,
+        500, 278, 278, 444, 278, 722, 500, 500, 500, 500, 389, 389, 278, 500, 444, 667, 444, 444,
+        389, 400, 275, 400, 541,
+    ], // Times-Italic
+    [
+        250, 389, 555, 500, 500, 833, 778, 333, 333, 333, 500, 570, 250, 333, 250, 278, 500, 500,
+        500, 500, 500, 500, 500, 500, 500, 500, 333, 333, 570, 570, 570, 500, 832, 667, 667, 667,
+        722, 667, 667, 722, 778, 389, 500, 667, 611, 889, 722, 722, 611, 722, 667, 556, 611, 722,
+        667, 889, 667, 611, 611, 333, 278, 333, 570, 500, 333, 500, 500, 444, 500, 444, 333, 500,
+        556, 278, 278, 500, 278, 778, 556, 500, 500, 500, 389, 389, 278, 556, 444, 667, 500, 444,
+        389, 348, 220, 348, 570,
+    ], // Times-BoldItalic
+    [
+        600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600,
+        600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600,
+        600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600,
+        600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600,
+        600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600,
+        600, 600, 600, 600, 600,
+    ], // Courier
+    [
+        600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600,
+        600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600,
+        600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600,
+        600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600,
+        600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600,
+        600, 600, 600, 600, 600,
+    ], // Courier-Bold
+    [
+        600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600,
+        600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600,
+        600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600,
+        600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600,
+        600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600,
+        600, 600, 600, 600, 600,
+    ], // Courier-Oblique
+    [
+        600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600,
+        600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600,
+        600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600,
+        600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600,
+        600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600, 600,
+        600, 600, 600, 600, 600,
+    ], // Courier-BoldOblique
+    [
+        250, 333, 713, 500, 549, 833, 778, 439, 333, 333, 500, 549, 250, 549, 250, 278, 500, 500,
+        500, 500, 500, 500, 500, 500, 500, 500, 278, 278, 549, 549, 549, 444, 549, 722, 667, 722,
+        612, 611, 763, 603, 722, 333, 631, 722, 686, 889, 722, 722, 768, 741, 556, 592, 611, 690,
+        439, 768, 645, 795, 611, 333, 863, 333, 658, 500, 500, 631, 549, 549, 494, 439, 521, 411,
+        603, 329, 603, 549, 549, 576, 521, 549, 549, 521, 549, 603, 439, 576, 713, 686, 493, 686,
+        494, 480, 200, 480, 549,
+    ], // Symbol
+    [
+        278, 974, 961, 974, 980, 719, 789, 790, 791, 690, 960, 939, 549, 855, 911, 933, 911, 945,
+        974, 755, 846, 762, 761, 571, 677, 763, 760, 759, 754, 494, 552, 537, 577, 692, 786, 788,
+        788, 790, 793, 794, 816, 823, 789, 841, 823, 833, 816, 831, 923, 744, 723, 749, 790, 792,
+        695, 776, 768, 792, 759, 707, 708, 682, 701, 826, 815, 789, 789, 707, 687, 696, 689, 786,
+        787, 713, 791, 785, 791, 873, 761, 762, 762, 759, 759, 892, 892, 788, 784, 438, 138, 277,
+        415, 392, 392, 668, 668,
+    ], // ZapfDingbats
+];
+
+fn standard14_width(base_font: &[u8], code: u32) -> Option<f64> {
+    let name = std::str::from_utf8(base_font).ok()?;
+    let row = STANDARD14_NAMES.iter().position(|known| *known == name)?;
+    let index = code.checked_sub(32)? as usize;
+    STANDARD14_WIDTHS[row]
+        .get(index)
+        .map(|width| f64::from(*width))
 }
 
 fn parse_simple_widths(doc: &Document, font_dict: &Dictionary) -> (f64, i64, i64, Vec<f64>) {
@@ -1278,7 +1466,7 @@ fn build_island(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lopdf::{dictionary, Stream};
+    use lopdf::{dictionary, Stream, StringFormat};
 
     use crate::test_fixtures::{build_one_page_pdf as build_pdf, one_page_pdf, PageFixture};
 
@@ -1298,6 +1486,174 @@ mod tests {
     }
 
     #[test]
+    fn standard14_without_widths_uses_builtin_glyph_metrics() {
+        // This is the ordinary Base-14 shape emitted by many producers: Helvetica omits
+        // /Encoding, /FirstChar, /LastChar, /Widths, and /FontDescriptor.
+        let mut doc = build_pdf(b"BT /F1 24 Tf 72 700 Td (PA) Tj ET");
+        let page_id = *doc.get_pages().get(&1).expect("fixture page");
+        let resources_id = doc
+            .get_object(page_id)
+            .expect("fixture page object")
+            .as_dict()
+            .expect("page dictionary")
+            .get(b"Resources")
+            .expect("resources")
+            .as_reference()
+            .expect("resources reference");
+        let font_id = doc
+            .get_object(resources_id)
+            .expect("resources object")
+            .as_dict()
+            .expect("resources dictionary")
+            .get(b"Font")
+            .expect("font dictionary")
+            .as_dict()
+            .expect("font resources")
+            .get(b"F1")
+            .expect("F1")
+            .as_reference()
+            .expect("F1 reference");
+        doc.get_object_mut(font_id)
+            .expect("font object")
+            .as_dict_mut()
+            .expect("font dictionary")
+            .remove(b"Encoding");
+
+        let graph = inspect(&doc);
+        let island = &graph.islands[0];
+        assert!(island.editable);
+        assert_eq!(island.text, "PA");
+        assert_eq!(island.quads.len(), 2);
+        assert!(island.quads[0][2] > island.quads[0][0] + 10.0);
+        assert!(island.quads[1][0] > island.quads[0][0]);
+    }
+
+    #[test]
+    fn standard14_fallback_rejects_ambiguous_quote_codes_without_metrics() {
+        for content in [
+            b"BT /F1 12 Tf 72 700 Td (') Tj ET".as_slice(),
+            b"BT /F1 12 Tf 72 700 Td (`) Tj ET".as_slice(),
+        ] {
+            let graph = inspect(&build_pdf(content));
+            let island = &graph.islands[0];
+            assert!(!island.editable);
+            assert!(island.quads.is_empty());
+            assert!(matches!(
+                island.rejection,
+                Some(PdfEditError::UnsupportedEncoding)
+            ));
+        }
+    }
+
+    #[test]
+    fn standard14_fallback_rejects_encoding_difference_without_metrics() {
+        let mut doc = build_pdf(b"BT /F1 12 Tf 72 700 Td (A) Tj ET");
+        let page_id = *doc.get_pages().get(&1).expect("fixture page");
+        let resources_id = doc
+            .get_object(page_id)
+            .expect("fixture page object")
+            .as_dict()
+            .expect("page dictionary")
+            .get(b"Resources")
+            .expect("resources")
+            .as_reference()
+            .expect("resources reference");
+        let font_id = doc
+            .get_object(resources_id)
+            .expect("resources object")
+            .as_dict()
+            .expect("resources dictionary")
+            .get(b"Font")
+            .expect("font dictionary")
+            .as_dict()
+            .expect("font resources")
+            .get(b"F1")
+            .expect("F1")
+            .as_reference()
+            .expect("F1 reference");
+        doc.get_object_mut(font_id)
+            .expect("font object")
+            .as_dict_mut()
+            .expect("font dictionary")
+            .set(
+                "Encoding",
+                dictionary! {
+                    "Type" => "Encoding",
+                    "BaseEncoding" => "WinAnsiEncoding",
+                    "Differences" => Object::Array(vec![
+                        Object::Integer(65),
+                        Object::Name(b"i".to_vec()),
+                    ]),
+                },
+            );
+
+        let graph = inspect(&doc);
+        let island = &graph.islands[0];
+        assert!(!island.editable);
+        assert!(island.quads.is_empty());
+        assert!(matches!(
+            island.rejection,
+            Some(PdfEditError::UnsupportedEncoding)
+        ));
+    }
+
+    #[test]
+    fn unknown_font_without_metrics_is_uneditable_in_page_graph() {
+        let mut doc = build_pdf(b"BT /F1 12 Tf 72 700 Td (A) Tj ET");
+        let page_id = *doc.get_pages().get(&1).expect("fixture page");
+        let resources_id = doc
+            .get_object(page_id)
+            .expect("fixture page object")
+            .as_dict()
+            .expect("page dictionary")
+            .get(b"Resources")
+            .expect("resources")
+            .as_reference()
+            .expect("resources reference");
+        let font_id = doc
+            .get_object(resources_id)
+            .expect("resources object")
+            .as_dict()
+            .expect("resources dictionary")
+            .get(b"Font")
+            .expect("font dictionary")
+            .as_dict()
+            .expect("font resources")
+            .get(b"F1")
+            .expect("F1")
+            .as_reference()
+            .expect("F1 reference");
+        doc.get_object_mut(font_id)
+            .expect("font object")
+            .as_dict_mut()
+            .expect("font dictionary")
+            .set("BaseFont", "Unknown");
+
+        let graph = inspect(&doc);
+        let island = &graph.islands[0];
+        assert!(!island.editable);
+        assert!(island.quads.is_empty());
+        assert!(matches!(
+            island.rejection,
+            Some(PdfEditError::UnsupportedEncoding)
+        ));
+    }
+
+    #[test]
+    fn unknown_font_without_metrics_rejects_glyphs() {
+        let font = BuiltFont {
+            id: "Unknown".to_string(),
+            code_width: 1,
+            default_width_1000: 0.0,
+            widths_1000: HashMap::new(),
+            reject_missing_metrics: true,
+            unicode: HashMap::new(),
+        };
+        let result = font.decode_show_operand(&Object::String(vec![b'A'], StringFormat::Literal));
+        assert!(matches!(result, Err(PdfEditError::UnsupportedEncoding)));
+    }
+
+    #[test]
     fn split_tj_array_with_numeric_adjustment_joins_into_one_island() {
         let doc = build_pdf(b"BT /F1 12 Tf 72 700 Td [(CAR YOU) -50 ( LIST.)] TJ ET");
         let graph = inspect(&doc);
@@ -1307,7 +1663,8 @@ mod tests {
 
     #[test]
     fn adjacent_tj_operators_on_same_baseline_join_into_one_island() {
-        let doc = build_pdf(b"BT /F1 12 Tf 72 700 Td (CAR YOU) Tj 0 0 Td ( LIST.) Tj ET");
+        // Reposition by the preceding run's Standard-14 advance so runs are truly adjacent.
+        let doc = build_pdf(b"BT /F1 12 Tf 72 700 Td (CAR YOU) Tj 55 0 Td ( LIST.) Tj ET");
         let graph = inspect(&doc);
         assert_eq!(graph.islands.len(), 1);
         assert_eq!(graph.islands[0].text, "CAR YOU LIST.");

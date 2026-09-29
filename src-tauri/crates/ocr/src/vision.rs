@@ -17,11 +17,12 @@
 //! a **lower-left** origin; [`to_top_left`] flips it into ViewRight's top-left
 //! convention.
 
+use std::borrow::Cow;
 use std::ffi::c_void;
 use std::ptr::NonNull;
 use std::sync::OnceLock;
 
-use image::RgbImage;
+use image::{imageops, RgbImage};
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::AllocAnyThread;
@@ -198,7 +199,13 @@ pub(crate) fn to_top_left(b: CGRect) -> OcrRect {
 /// order. Split out from [`recognize`] so the health check can use it without
 /// recursing back into the health check.
 fn recognize_lines(img: &RgbImage) -> Result<Vec<OcrLine>, String> {
-    let cg = cg_image_from_rgb(img)?;
+    // Vision's accurate recognizer can spend tens of seconds and then return
+    // CRImageReaderError for full 300-dpi pages. A normalized rect is invariant
+    // under this downscale, so keep accurate recognition while bounding its
+    // input to a document-sized raster. This is macOS-only; Windows owns its
+    // own platform dimension guard in win_native.rs.
+    let prepared = prepare_for_vision(img);
+    let cg = cg_image_from_rgb(&prepared)?;
 
     unsafe {
         // Empty options dictionary; the image is already device-RGB with no EXIF
@@ -265,6 +272,30 @@ fn recognize_lines(img: &RgbImage) -> Result<Vec<OcrLine>, String> {
         }
         Ok(lines)
     }
+}
+
+/// Keep Vision accurate without handing its image reader an oversized page.
+///
+/// ViewRight receives normalized rectangles, so resizing here does not require
+/// a caller-side coordinate transform. The 1800px bound preserves the native
+/// 150-dpi A4 raster (~1753px high) while making 300-dpi A4 pages safe.
+pub(crate) const MAX_VISION_DIMENSION: u32 = 1_800;
+
+pub(crate) fn prepare_for_vision(img: &RgbImage) -> Cow<'_, RgbImage> {
+    let longest = img.width().max(img.height());
+    if longest <= MAX_VISION_DIMENSION {
+        return Cow::Borrowed(img);
+    }
+
+    let scale = f64::from(MAX_VISION_DIMENSION) / f64::from(longest);
+    let width = (f64::from(img.width()) * scale).round().max(1.0) as u32;
+    let height = (f64::from(img.height()) * scale).round().max(1.0) as u32;
+    Cow::Owned(imageops::resize(
+        img,
+        width,
+        height,
+        imageops::FilterType::Lanczos3,
+    ))
 }
 
 /// Build a device-RGB `CGImage` from an 8-bit RGB image.

@@ -1,6 +1,35 @@
 # ViewRight State
 
-Last updated: 2026-08-28
+Last updated: 2026-09-30
+
+## 0.1.127 Mac candidate — PDF resource & editing repairs (2026-09-30)
+
+- Reading now serializes page raster work, releases decoded images after paint, zeros discarded
+  canvases, bounds expensive offscreen pages, & releases inactive pure-view panes. Editor managers
+  & native OCR capability probing remain lazy until explicitly requested.
+- Source text editing & annotations remain available; scanned-image text rewriting is deferred.
+  Explicit OCR still supports search/copy. macOS Vision receives an aspect-preserving raster capped
+  at 1800px on its longest edge, retaining accurate recognition & normalized coordinates.
+- Repaired Standard-14 missing-width hit regions, annotation placement at current zoom including
+  after save reload, redo event routing, & stale rendered previews after undoing the final source edit.
+- Controlled installed 0.1.125 → 0.1.126 comparison on the same two-page scan at 176%: peak app
+  coalition footprint 881.85 → 731.91 MiB; last-10-second median 531.77 → 353.76 MiB. Those figures
+  predate 0.1.127's inactive-pane cleanup. Multi-document testing still reached ~1 GiB transiently;
+  no claim that every graphics peak is eliminated. OCR was not the cause of that graphics peak.
+- 0.1.126 was signed, notarized, installed, & native-tested; follow-up tests exposed the repairs
+  above. 0.1.127 browser acceptance uses hidden Chrome; native foreground testing stopped at Adrian's
+  request. Remaining installer verification is performed without opening ViewRight windows.
+- Native OCR recognition of the copied scan passed through the actual Rust backend, but took
+  73.49s; a separate canary passed in 88.63s & a later canary stalled. This does not prove cold-start
+  or per-page latency fixed. A matching Swift Vision canary also stalled beyond 180s, isolating
+  this delay to native recognition rather than Rust decode/resize. The dimension bound is not
+  evidence of universally fast OCR.
+- Source verification: 264 frontend files / 2,310 tests, typecheck, lint, production build,
+  format/regression guards, DOCX fidelity 24/24, native PDF 95/95, & bundled font test pass. The full Rust workspace passes 294 tests with
+  the two live Vision checks excluded after the timing diagnosis; rustfmt & clippy pass.
+  Hidden browser workflows cover stamp/ink/FreeText save, click placement, & source edit activation.
+- Evidence: `.cache/pdf-fix-validation/` (native component diagnostics, memory samples, focused tests,
+  hidden functional browser results). Mac build only; Windows & R2 publication remain separate.
 
 ## 0.1.111 mac patch — PDF encoded-font editing (2026-08-28)
 

@@ -820,7 +820,13 @@ try {
       `document.querySelectorAll('[data-page="1"] canvas').length >= 1`,
     );
 
-    if (await evaluateJson(cdp, "no eager PDF editor layer", `!!document.querySelector('.annotationEditorLayer')`)) {
+    if (
+      await evaluateJson(
+        cdp,
+        "no eager PDF editor layer",
+        `!!document.querySelector('.annotationEditorLayer')`,
+      )
+    ) {
       throw new Error("PDF editor initialized before an explicit edit request.");
     }
 
@@ -842,7 +848,11 @@ try {
       `document.querySelectorAll('.stampEditor').length === 1 && document.body.innerText.includes('unsaved')`,
     );
 
-    await evaluate(cdp, "remember pre-save editor layer", `window.__qaPreSavePdfLayer = document.querySelector('[data-page="1"] .annotationEditorLayer'); true`);
+    await evaluate(
+      cdp,
+      "remember pre-save editor layer",
+      `window.__qaPreSavePdfLayer = document.querySelector('[data-page="1"] .annotationEditorLayer'); true`,
+    );
 
     await evaluate(
       cdp,
@@ -877,7 +887,8 @@ try {
         `PDF stamp save did not produce a real incremental update with a Stamp annotation: ${JSON.stringify(stampCheck)}`,
       );
     }
-    if (stampCheck.stillUnsaved) throw new Error("PDF still shows 'unsaved' after a successful stamp save.");
+    if (stampCheck.stillUnsaved)
+      throw new Error("PDF still shows 'unsaved' after a successful stamp save.");
     if (stampCheck.crashed) throw new Error("PDF viewer crashed after the stamp save.");
     // The post-save reload (usePdfDocumentLoader.ts's `replaceDocument`) swaps in a fresh
     // pdf.js document; usePdfEditor.ts then tears down and rebuilds a NEW AnnotationEditorUIManager
@@ -980,7 +991,9 @@ try {
       })()`,
     );
     if (!inkCheck.hasInk) {
-      throw new Error(`Second PDF save did not persist the Ink annotation: ${JSON.stringify(inkCheck)}`);
+      throw new Error(
+        `Second PDF save did not persist the Ink annotation: ${JSON.stringify(inkCheck)}`,
+      );
     }
     if (!inkCheck.hasStamp) {
       throw new Error(
@@ -989,6 +1002,70 @@ try {
     }
     if (inkCheck.stillUnsaved) throw new Error("PDF still shows 'unsaved' after the second save.");
     if (inkCheck.crashed) throw new Error("PDF viewer crashed after the second save.");
+
+    // FreeText placement must match the pointer at the current viewport scale.
+    await evaluate(
+      cdp,
+      "activate Add text",
+      `document.querySelector('[aria-label="Add text"]')?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "FreeText layer ready",
+      `document.querySelector('[aria-label="Add text"]')?.getAttribute('aria-pressed') === 'true' && document.querySelector('[data-page="1"] .annotationEditorLayer')?.getBoundingClientRect().width > 40`,
+    );
+    const textPoint = await evaluateJson(
+      cdp,
+      "choose FreeText position",
+      `(() => {
+      const r = document.querySelector('[data-page="1"] .annotationEditorLayer').getBoundingClientRect();
+      return { x: r.left + 220, y: r.top + 320 };
+    })()`,
+    );
+    await mouseClick(cdp, textPoint.x, textPoint.y);
+    await waitFor(
+      cdp,
+      "FreeText editor created",
+      `document.querySelector('.freeTextEditor [contenteditable="true"]') !== null`,
+    );
+    await cdp.send("Input.insertText", { text: "Placement regression" });
+    const freeTextCheck = await evaluateJson(
+      cdp,
+      "FreeText matches pointer",
+      `(() => {
+      const r = document.querySelector('.freeTextEditor').getBoundingClientRect();
+      return { left: r.left, top: r.top, expectedX: ${textPoint.x}, expectedY: ${textPoint.y} };
+    })()`,
+    );
+    if (Math.abs(freeTextCheck.left - freeTextCheck.expectedX) > 12) {
+      throw new Error(`FreeText misplaced at current zoom: ${JSON.stringify(freeTextCheck)}`);
+    }
+    await evaluate(
+      cdp,
+      "commit FreeText",
+      `document.querySelector('[aria-label="Add text"]')?.click()`,
+    );
+    await waitFor(cdp, "FreeText dirtied document", `document.body.innerText.includes('unsaved')`);
+    await evaluate(
+      cdp,
+      "save FreeText",
+      `([...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'save'))?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "FreeText saved",
+      `!document.body.innerText.includes('unsaved') && (window.__viewrightQa.pdfDiskLatin1(${JSON.stringify(pdfPath)}) ?? '').includes('/FreeText')`,
+    );
+
+    const retainedAnnotations = await evaluateJson(
+      cdp,
+      "prior annotations survive FreeText save",
+      `(() => {
+      const bytes = window.__viewrightQa.pdfDiskLatin1(${JSON.stringify(pdfPath)}) ?? '';
+      return bytes.includes('/Ink') && bytes.includes('/Subtype /Stamp');
+    })()`,
+    );
+    if (!retainedAnnotations) throw new Error("FreeText save lost an earlier annotation.");
 
     // --- Tool switch (the slot.replaceChildren() crash regression surface) -----------------
     await evaluate(
@@ -1098,19 +1175,29 @@ try {
       })()`,
     );
     if (editCheck.text !== "Page 1: external link below") {
-      throw new Error(`Inline editor did not open on the clicked run: ${JSON.stringify(editCheck)}`);
+      throw new Error(
+        `Inline editor did not open on the clicked run: ${JSON.stringify(editCheck)}`,
+      );
     }
     if (Math.abs(editCheck.fontSizePx - editCheck.expectedFontSizePx) > 0.5) {
-      throw new Error(`Inline editor font size ignores the page zoom: ${JSON.stringify(editCheck)}`);
+      throw new Error(
+        `Inline editor font size ignores the page zoom: ${JSON.stringify(editCheck)}`,
+      );
     }
     if (!/Helvetica/.test(editCheck.fontFamily) || !/sans-serif/.test(editCheck.fontFamily)) {
-      throw new Error(`Inline editor font face does not follow the PDF font: ${JSON.stringify(editCheck)}`);
+      throw new Error(
+        `Inline editor font face does not follow the PDF font: ${JSON.stringify(editCheck)}`,
+      );
     }
     if (!editCheck.masked) {
-      throw new Error(`Inline editor leaves the original glyphs visible underneath: ${JSON.stringify(editCheck)}`);
+      throw new Error(
+        `Inline editor leaves the original glyphs visible underneath: ${JSON.stringify(editCheck)}`,
+      );
     }
     if (editCheck.overflowWarning) {
-      throw new Error(`Inline editor shows a false overflow warning on unchanged text: ${JSON.stringify(editCheck)}`);
+      throw new Error(
+        `Inline editor shows a false overflow warning on unchanged text: ${JSON.stringify(editCheck)}`,
+      );
     }
     const editScreenshot = await screenshot(cdp, OUT_DIR, "viewright-functional-pdf-edit-text.png");
     await evaluate(
@@ -1134,8 +1221,19 @@ try {
       `document.querySelector('[aria-label="Edit PDF text"]')?.getAttribute('aria-pressed') === 'false'`,
     );
 
-    const pdfScreenshot = await screenshot(cdp, OUT_DIR, "viewright-functional-pdf-annotations.png");
-    const pdfAnnotations = { stampCheck, inkCheck, editCheck, editScreenshot, screenshot: pdfScreenshot };
+    const pdfScreenshot = await screenshot(
+      cdp,
+      OUT_DIR,
+      "viewright-functional-pdf-annotations.png",
+    );
+    const pdfAnnotations = {
+      stampCheck,
+      inkCheck,
+      freeTextCheck,
+      editCheck,
+      editScreenshot,
+      screenshot: pdfScreenshot,
+    };
     routeResults.push({ doc: "pdf", expectedTitle: "linked", screenshot: pdfScreenshot });
 
     await navigateQa(cdp, appUrl);

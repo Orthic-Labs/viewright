@@ -250,6 +250,11 @@ export function PdfViewer({
   // timestamp. Used to exempt them from scroll-out unload (see the observer).
   const costlyRef = useRef<Map<number, number>>(new Map());
   const pdfRef = useRef<PDFDocumentProxy | null>(null);
+  // Pane activation is intentionally separate from PDF document lifetime. Pure-view panes may
+  // release page rasters while hidden, but an initialized editor keeps its layers/history alive.
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const previousActiveRef = useRef(active);
   // Census attribution only; renderPage must not re-create itself when the URL changes.
   const documentPathRef = useRef(documentPath);
   documentPathRef.current = documentPath;
@@ -289,6 +294,8 @@ export function PdfViewer({
   const [scale, setScale] = useState(1);
   const [rotation, setRotation] = useState(0); // 0 | 90 | 180 | 270, applied to every page
   const [current, setCurrent] = useState(1);
+  const currentRef = useRef(current);
+  currentRef.current = current;
   const [pageDraft, setPageDraft] = useState<string | null>(null); // in-progress page-box edit
   const [pageShake, setPageShake] = useState(false); // brief shake on an invalid page-box entry
   const [fitMode, setFitMode] = useState<"width" | "page" | null>("width");
@@ -619,9 +626,11 @@ export function PdfViewer({
       else undo();
     };
     window.addEventListener("viewright:undo", undo);
+    window.addEventListener("viewright:redo", redo);
     window.addEventListener("keydown", onKeyDown);
     return () => {
       window.removeEventListener("viewright:undo", undo);
+      window.removeEventListener("viewright:redo", redo);
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [active, pdfEditor.uiManagerRef]);
@@ -651,9 +660,8 @@ export function PdfViewer({
   // Keep the UI manager's viewParameters (used to place/scale new + existing editors) in step
   // with the viewer's own scale/rotation/page state.
   useEffect(() => {
-    if (!pdfEditor.ready) return;
     pdfEditor.syncViewState({ scale, rotation, page: current });
-  }, [scale, rotation, current, pdfEditor.syncViewState, pdfEditor.ready]);
+  }, [scale, rotation, current, pdfEditor.syncViewState]);
 
   const goToPage = useCallback(
     (n: number) => {
@@ -741,6 +749,8 @@ export function PdfViewer({
   // biome-ignore lint/correctness/useExhaustiveDependencies: see comment above.
   const renderPage = useCallback(
     async (n: number) => {
+      const editorInitialized = () => pdfEditor.uiManagerRef.current !== null;
+      if (!activeRef.current && !editorInitialized()) return;
       // §9.4: pages in the committed-but-unsaved candidate set render from the in-memory preview
       // document instead of the on-disk one, so unsaved source edits show as edited truth rather
       // than a DOM overlay (§3.2's "Committed, unsaved source edits display as edited").
@@ -816,10 +826,19 @@ export function PdfViewer({
       try {
         await previousRender;
         if (disposed) return;
+        if (!activeRef.current && !editorInitialized()) {
+          cleanup();
+          return;
+        }
         const page = await pdf.getPage(n);
         renderedPage = page;
         if (disposed) {
           page.cleanup();
+          return;
+        }
+        if (!activeRef.current && !editorInitialized()) {
+          page.cleanup();
+          cleanup();
           return;
         }
         const pageRotation = viewportRotation(page.rotate, rotation);
@@ -1025,6 +1044,17 @@ export function PdfViewer({
   );
   renderPageRef.current = renderPage;
 
+  // Hidden pure-view panes keep their PDFDocumentProxy/worker/search/OCR state, but their page
+  // rasters are disposable. Existing cleanup cancels queued/in-flight renders, zeroes detached
+  // canvases, releases census bytes & calls page.cleanup(). Annotation editor panes are excluded:
+  // their layers own pending edits/history and must survive tab switches.
+  useEffect(() => {
+    if (active || pdfEditor.uiManagerRef.current) return;
+    visibleRef.current.clear();
+    costlyRef.current.clear();
+    renderedRef.current.forEach((cleanup) => cleanup());
+  }, [active, pdfEditor.uiManagerRef]);
+
   // The UIManager finishes constructing one tick after pdfDoc loads (see usePdfEditor.ts), which
   // can land after the first visible pages already rendered without an editor layer. Re-render
   // whatever is currently on-screen once it's ready so those pages pick one up — pure pages
@@ -1103,9 +1133,16 @@ export function PdfViewer({
   // rendered page on each query change caused a visible page jitter while typing in find. Highlights
   // are now applied in place by usePdfSearch (and by renderPage for pages that scroll in fresh).
   useEffect(() => {
+    const reactivated = active && !previousActiveRef.current;
+    previousActiveRef.current = active;
     const root = scrollRef.current;
     if (!root || !base) return;
-    renderedRef.current.forEach((cleanup) => cleanup());
+    if (!active) return;
+    // Activation must not tear down initialized editor layers: their DOM owns live annotation
+    // interaction while UIManager owns pending edits/history. Pure-view panes were already cleaned
+    // by the inactive effect above, so only those need a fresh raster pass here.
+    const preserveEditorLayers = reactivated && pdfEditor.ready;
+    if (!preserveEditorLayers) renderedRef.current.forEach((cleanup) => cleanup());
 
     const obs = new IntersectionObserver(
       (entries) => {
@@ -1147,8 +1184,9 @@ export function PdfViewer({
       { root, rootMargin: "50% 0px" },
     );
     slotRefs.current.forEach((el) => obs.observe(el));
+    if (reactivated) void renderPage(currentRef.current);
     return () => obs.disconnect();
-  }, [base, renderPage]);
+  }, [active, base, pdfEditor.ready, renderPage]);
 
   const updateCurrentPage = useCallback(() => {
     const root = scrollRef.current;

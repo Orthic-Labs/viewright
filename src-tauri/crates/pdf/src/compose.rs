@@ -1437,7 +1437,8 @@ mod tests {
 
     #[test]
     fn local_rewrite_replaces_adjacent_tj_operators_via_embedded_font_round_trip() {
-        let doc = build_pdf(b"BT /F1 12 Tf 72 700 Td (CAR YOU) Tj 0 0 Td ( LIST.) Tj ET");
+        // Standard-14 metrics place the second run after the first; Td 0 0 would overlap it.
+        let doc = build_pdf(b"BT /F1 12 Tf 72 700 Td (CAR YOU) Tj 55 0 Td ( LIST.) Tj ET");
         let source = doc_bytes(&doc);
         let sha = document_sha256(&source);
         let island = locate_island(&doc, &sha, 1, "CAR YOU LIST.");

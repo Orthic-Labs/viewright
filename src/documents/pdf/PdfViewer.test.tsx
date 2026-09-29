@@ -9,7 +9,11 @@ import {
   resetResourceCensusForTests,
 } from "../../app/resourceCensus";
 
-const { getDocument } = vi.hoisted(() => ({ getDocument: vi.fn() }));
+const { getDocument, undo, redo } = vi.hoisted(() => ({
+  getDocument: vi.fn(),
+  undo: vi.fn(),
+  redo: vi.fn(),
+}));
 
 type ObserverCallback = (entries: Array<{ target: Element; isIntersecting: boolean }>) => void;
 
@@ -35,6 +39,18 @@ vi.mock("pdfjs-dist", async (importOriginal) => {
       render: vi.fn(async () => {}),
       cancel: vi.fn(),
     })),
+    AnnotationEditorUIManager: class {
+      l10n = {};
+      addLayer() {}
+      removeLayer() {}
+      destroy() {}
+      updateMode() {
+        return Promise.resolve();
+      }
+      addCommands() {}
+      undo = undo;
+      redo = redo;
+    },
   };
 });
 
@@ -279,5 +295,129 @@ describe("PdfViewer", () => {
     expect(container.querySelector(".annotationEditorLayer")).toBeNull();
     unmount();
     expect(canvases.every((canvas) => canvas.width === 0 && canvas.height === 0)).toBe(true);
+  });
+
+  it("suspends inactive pure-view rasters & restores the current page on activation", async () => {
+    const viewport = { width: 612, height: 792, clone: () => viewport };
+    const renderPage = vi.fn(() => ({ promise: Promise.resolve(), cancel: vi.fn() }));
+    const page = {
+      rotate: 0,
+      getViewport: vi.fn(() => viewport),
+      render: renderPage,
+      streamTextContent: vi.fn(() => ({})),
+      getAnnotations: vi.fn(async () => []),
+      cleanup: vi.fn(),
+    };
+    const task = {
+      promise: Promise.resolve({
+        numPages: 1,
+        getOutline: vi.fn(async () => null),
+        getPage: vi.fn(async () => page),
+      }),
+      destroy: vi.fn(),
+    };
+    getDocument.mockReturnValue(task);
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+      {} as CanvasRenderingContext2D,
+    );
+    vi.stubGlobal(
+      "IntersectionObserver",
+      vi.fn(function (cb: ObserverCallback) {
+        return {
+          observe: (target: Element) => cb([{ target, isIntersecting: true }]),
+          disconnect: vi.fn(),
+        };
+      }),
+    );
+
+    const { container, rerender } = render(
+      <PdfViewer documentPath="inactive.pdf" url="inactive.pdf" active={false} />,
+    );
+    await waitFor(() => expect(container.querySelector('[data-page="1"]')).not.toBeNull());
+    expect(renderPage).not.toHaveBeenCalled();
+
+    rerender(<PdfViewer documentPath="inactive.pdf" url="inactive.pdf" active />);
+    await waitFor(() => expect(renderPage).toHaveBeenCalledOnce());
+    const canvas = container.querySelector("canvas");
+    expect(canvas).not.toBeNull();
+    expect(canvas?.width).toBeGreaterThan(0);
+
+    rerender(<PdfViewer documentPath="inactive.pdf" url="inactive.pdf" active={false} />);
+    await waitFor(() => expect(canvas?.width).toBe(0));
+    expect(renderPage).toHaveBeenCalledOnce();
+
+    rerender(<PdfViewer documentPath="inactive.pdf" url="inactive.pdf" active />);
+    await waitFor(() => expect(renderPage).toHaveBeenCalledTimes(2));
+    const restoredCanvas = container.querySelector("canvas");
+    expect(restoredCanvas?.width).toBeGreaterThan(0);
+  });
+
+  it("keeps initialized editor layers across inactive switches", async () => {
+    const viewport = { width: 612, height: 792, clone: () => viewport };
+    const renderPage = vi.fn(() => ({ promise: Promise.resolve(), cancel: vi.fn() }));
+    const page = {
+      rotate: 0,
+      getViewport: vi.fn(() => viewport),
+      render: renderPage,
+      streamTextContent: vi.fn(() => ({})),
+      getAnnotations: vi.fn(async () => []),
+      cleanup: vi.fn(),
+    };
+    getDocument.mockReturnValue({
+      promise: Promise.resolve({
+        numPages: 1,
+        getOutline: vi.fn(async () => null),
+        getPage: vi.fn(async () => page),
+      }),
+      destroy: vi.fn(),
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+      {} as CanvasRenderingContext2D,
+    );
+    vi.stubGlobal(
+      "IntersectionObserver",
+      vi.fn(function (cb: ObserverCallback) {
+        return {
+          observe: (target: Element) => cb([{ target, isIntersecting: true }]),
+          disconnect: vi.fn(),
+        };
+      }),
+    );
+
+    const { container, rerender } = render(
+      <PdfViewer documentPath="editor.pdf" url="editor.pdf" active />,
+    );
+    await waitFor(() => expect(renderPage).toHaveBeenCalledOnce());
+    const canvas = container.querySelector("canvas");
+    expect(canvas?.width).toBeGreaterThan(0);
+
+    container.querySelector<HTMLButtonElement>('[aria-label="Add text"]')?.click();
+    await waitFor(() =>
+      expect(container.querySelector<HTMLButtonElement>('[aria-label="Add text"]')?.disabled).toBe(
+        false,
+      ),
+    );
+    await waitFor(() =>
+      expect(
+        container
+          .querySelector<HTMLButtonElement>('[aria-label="Add text"]')
+          ?.getAttribute("aria-pressed"),
+      ).toBe("true"),
+    );
+    window.dispatchEvent(new Event("viewright:undo"));
+    window.dispatchEvent(new Event("viewright:redo"));
+    expect(undo).toHaveBeenCalledOnce();
+    expect(redo).toHaveBeenCalledOnce();
+    const renderCountAfterEditorInit = renderPage.mock.calls.length;
+
+    rerender(<PdfViewer documentPath="editor.pdf" url="editor.pdf" active={false} />);
+    window.dispatchEvent(new Event("viewright:redo"));
+    expect(redo).toHaveBeenCalledOnce();
+    await waitFor(() => expect(container.querySelector("canvas")?.width).toBeGreaterThan(0));
+    expect(renderPage).toHaveBeenCalledTimes(renderCountAfterEditorInit);
+
+    rerender(<PdfViewer documentPath="editor.pdf" url="editor.pdf" active />);
+    await waitFor(() => expect(container.querySelector("canvas")?.width).toBeGreaterThan(0));
+    expect(renderPage).toHaveBeenCalledTimes(renderCountAfterEditorInit);
   });
 });

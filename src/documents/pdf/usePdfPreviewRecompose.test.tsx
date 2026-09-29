@@ -168,6 +168,34 @@ describe("usePdfPreviewRecompose lifecycle", () => {
     expect(harness.refs.previewLoadingTaskRef.current).toBe(second);
   });
 
+  it("re-renders prior preview pages when undo removes final command", async () => {
+    const first = taskFor(Promise.resolve({} as PDFDocumentProxy));
+    const second = taskFor(Promise.resolve({} as PDFDocumentProxy));
+    mocks.getDocument.mockReturnValueOnce(first).mockReturnValueOnce(second);
+    mocks.recomposePdfPreview
+      .mockResolvedValueOnce({ candidateBytes: new Uint8Array([1]), affectedPages: [2] })
+      .mockResolvedValueOnce({ candidateBytes: new Uint8Array([2]), affectedPages: [] });
+    const harness = setup();
+    const cancelRender = vi.fn();
+    harness.refs.renderedRef.current.set(2, cancelRender);
+
+    await act(async () => {
+      harness.publish();
+      await flushMicrotasks();
+    });
+    cancelRender.mockClear();
+    harness.refs.renderPageRef.current.mockClear();
+
+    await act(async () => {
+      harness.publish();
+      await flushMicrotasks();
+    });
+
+    expect(harness.refs.previewPagesRef.current).toEqual(new Set());
+    expect(cancelRender).toHaveBeenCalledTimes(1);
+    expect(harness.refs.renderPageRef.current).toHaveBeenCalledWith(2);
+  });
+
   it("keeps published preview across new session object rerenders", async () => {
     const task = taskFor(Promise.resolve({} as PDFDocumentProxy));
     mocks.getDocument.mockReturnValue(task);

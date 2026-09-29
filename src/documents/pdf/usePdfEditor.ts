@@ -84,6 +84,25 @@ export function usePdfEditor({
   // True while `saveBytes` is inside pdf.js `saveDocument()` — see `onReset` below.
   const serializingRef = useRef(false);
 
+  const viewStateRef = useRef<{ scale: number; rotation: number; page: number } | null>(null);
+
+  const syncViewState = useCallback(
+    ({ scale, rotation, page }: { scale: number; rotation: number; page: number }) => {
+      viewStateRef.current = { scale, rotation, page };
+      const eventBus = eventBusRef.current;
+      if (!eventBus) return;
+      // UIManager multiplies viewer scale by PDF_TO_CSS_UNITS. Our scale already measures CSS
+      // pixels per PDF unit, so normalize it first to keep annotation placement at the pointer.
+      eventBus.dispatch("scalechanging", {
+        source: eventBus,
+        scale: scale / pdfjs.PixelsPerInch.PDF_TO_CSS_UNITS,
+      });
+      eventBus.dispatch("rotationchanging", { source: eventBus, pagesRotation: rotation });
+      eventBus.dispatch("pagechanging", { source: eventBus, pageNumber: page });
+    },
+    [],
+  );
+
   const destroyManager = useCallback(() => {
     const storage = storageRef.current;
     if (storage) {
@@ -142,6 +161,9 @@ export function usePdfEditor({
     if (!eventBus || !uiManager) return false;
     eventBusRef.current = eventBus;
     uiManagerRef.current = uiManager;
+    // A save reload can replace the manager without ready ever rendering false.
+    // Seed its scale immediately, before any annotation layer can accept input.
+    if (viewStateRef.current) syncViewState(viewStateRef.current);
 
     // pdfjs-dist's generated types declare these callback slots as literal `null` (they're meant
     // to be assigned a function at runtime, same as pdf.js's own viewer does) — cast the boundary.
@@ -170,7 +192,7 @@ export function usePdfEditor({
     storageRef.current = storage ?? null;
     setReady(true);
     return true;
-  }, [containerRef]);
+  }, [containerRef, syncViewState]);
 
   // Build/tear down one UIManager per loaded document. The manager stays absent while a PDF is
   // merely being viewed, then survives mode="none" so pdf.js's unified undo history remains intact.
@@ -246,19 +268,6 @@ export function usePdfEditor({
       return true;
     },
     [ensureReady],
-  );
-
-  const syncViewState = useCallback(
-    ({ scale, rotation, page }: { scale: number; rotation: number; page: number }) => {
-      const eventBus = eventBusRef.current;
-      if (!eventBus) return;
-      // pdf.js scales editor geometry off PDF_TO_CSS_UNITS-normalized viewport scale; our `scale`
-      // is already CSS-pixels-per-PDF-unit at 96dpi, matching PdfViewer's own viewport calls.
-      eventBus.dispatch("scalechanging", { source: eventBus, scale });
-      eventBus.dispatch("rotationchanging", { source: eventBus, pagesRotation: rotation });
-      eventBus.dispatch("pagechanging", { source: eventBus, pageNumber: page });
-    },
-    [],
   );
 
   return {

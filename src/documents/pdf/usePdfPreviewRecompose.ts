@@ -115,11 +115,15 @@ export function usePdfPreviewRecompose({
         }
         if (pendingLoadingTaskRef.current === task) pendingLoadingTaskRef.current = null;
         const previousPublished = previewLoadingTaskRef.current;
+        // An undo can remove the last command, making the new candidate's affected-pages list
+        // empty. Re-render pages from the previous candidate too, so those slots switch back to
+        // the on-disk document instead of retaining stale edited pixels.
+        const pagesToRender = new Set([...previewPagesRef.current, ...composed.affectedPages]);
         previewLoadingTaskRef.current = task;
         previewDocRef.current = doc;
         previewPagesRef.current = new Set(composed.affectedPages);
         destroyLoadingTask(previousPublished);
-        for (const n of composed.affectedPages) {
+        for (const n of pagesToRender) {
           renderedRef.current.get(n)?.();
           void renderPageRef.current(n);
         }
