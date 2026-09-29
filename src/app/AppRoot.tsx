@@ -1,7 +1,6 @@
 import { useCallback } from "react";
 import { LegalGate, type LegalGateEligibilityBasis, type LegalGateTheme } from "@rightkit/legal-ui";
 import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
-import tauriConf from "../../src-tauri/tauri.conf.json";
 import { useSettings } from "../settings/settings";
 import {
   LEGAL_GATE_DOCUMENTS,
@@ -19,8 +18,6 @@ import { isBrowserQaMode } from "../state/tauriBridge";
 // "legal-gate-fixed-960x560-own-window".
 const GATE_WIDTH = 960;
 const GATE_HEIGHT = 560;
-const DEFAULT_WINDOW_WIDTH = tauriConf.app.windows[0].width;
-const DEFAULT_WINDOW_HEIGHT = tauriConf.app.windows[0].height;
 
 const TRUST_LINE =
   "ViewRight works on the documents already on your disk. Nothing is uploaded to open or edit them.";
@@ -67,6 +64,40 @@ async function resizeWindow(width: number, height: number): Promise<void> {
   }
 }
 
+async function tryWindowAction(label: string, action: () => Promise<void>): Promise<void> {
+  try {
+    await action();
+  } catch (error) {
+    try {
+      logError(label, String(error));
+    } catch {
+      console.error(`${label}: ${String(error)}`);
+    }
+  }
+}
+
+/** Put the first-run gate into its exact, fixed-size state before revealing the hidden window. */
+async function prepareLegalGateWindow(): Promise<void> {
+  if (!inTauri()) return;
+  const win = getCurrentWindow();
+  // A prior native state (including macOS fullscreen) must not survive into the legal gate.
+  await tryWindowAction("legal-gate:fullscreen-exit-failed", () => win.setFullscreen(false));
+  await tryWindowAction("legal-gate:unmaximize-failed", () => win.unmaximize());
+  await tryWindowAction("legal-gate:resizable-failed", () => win.setResizable(false));
+  await tryWindowAction("legal-gate:maximizable-failed", () => win.setMaximizable(false));
+  await resizeWindow(GATE_WIDTH, GATE_HEIGHT);
+}
+
+/** Restore normal controls & maximize workspace before the accepted app shell mounts. */
+async function prepareWorkspaceWindow(): Promise<void> {
+  if (!inTauri()) return;
+  const win = getCurrentWindow();
+  await tryWindowAction("workspace:fullscreen-exit-failed", () => win.setFullscreen(false));
+  await tryWindowAction("workspace:resizable-failed", () => win.setResizable(true));
+  await tryWindowAction("workspace:maximizable-failed", () => win.setMaximizable(true));
+  await tryWindowAction("workspace:maximize-failed", () => win.maximize());
+}
+
 async function destroyWindow(): Promise<void> {
   if (!inTauri()) return;
   try {
@@ -91,13 +122,10 @@ export function AppRoot() {
   // bypasses the license gate. Real users always see the gate until they accept.
   const needsGate = !isBrowserQaMode() && !legalAcceptanceCurrent(settings);
 
-  // Resize-then-reveal for the gate path, so the very first frame the user ever sees is already
-  // 960x560 — never a flash of the full 1100x750 workspace shrinking down. For the app path this is
-  // `undefined`, and useReadyShow reveals at whatever size the window already has (unchanged
-  // behavior). Stable per gate/app decision — see useReadyShow's own note on why a changing
-  // `beforeShow` identity is safe.
+  // Configure native state before reveal. The gate is exact 960x560 and fixed; accepted/current
+  // workspace launches with normal controls and maximized geometry.
   const beforeShow = useCallback(
-    () => (needsGate ? resizeWindow(GATE_WIDTH, GATE_HEIGHT) : undefined),
+    () => (needsGate ? prepareLegalGateWindow() : prepareWorkspaceWindow()),
     [needsGate],
   );
   useReadyShow(beforeShow);
@@ -111,9 +139,9 @@ export function AppRoot() {
   }: {
     eligibilityBasis: LegalGateEligibilityBasis;
   }): Promise<void> => {
-    // Grow the window back to the workspace default BEFORE the settings update swaps in <App/>, so
-    // the app never mounts inside the small gate window even for a single frame.
-    await resizeWindow(DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT);
+    // Restore native controls & maximize BEFORE settings swaps in <App/>, so app never mounts in
+    // fixed legal-gate state even for a single frame.
+    await prepareWorkspaceWindow();
     update({
       legalAcceptanceVersion: REQUIRED_LEGAL_ACCEPTANCE_VERSION,
       legalAcceptedAt: new Date().toISOString(),

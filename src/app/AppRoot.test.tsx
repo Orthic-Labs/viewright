@@ -29,6 +29,11 @@ vi.mock("../state/tauriBridge", () => ({
 const win = vi.hoisted(() => ({
   setSize: vi.fn(async () => {}),
   center: vi.fn(async () => {}),
+  setFullscreen: vi.fn(async () => {}),
+  unmaximize: vi.fn(async () => {}),
+  setResizable: vi.fn(async () => {}),
+  setMaximizable: vi.fn(async () => {}),
+  maximize: vi.fn(async () => {}),
   setBackgroundColor: vi.fn(async () => {}),
   onResized: vi.fn(async () => () => {}),
   show: vi.fn(async () => {}),
@@ -73,6 +78,11 @@ afterEach(() => {
   settingsMirror.set.mockReset().mockResolvedValue(undefined);
   win.setSize.mockClear();
   win.center.mockClear();
+  win.setFullscreen.mockClear();
+  win.unmaximize.mockClear();
+  win.setResizable.mockClear();
+  win.setMaximizable.mockClear();
+  win.maximize.mockClear();
   win.setBackgroundColor.mockClear();
   win.onResized.mockClear();
   win.show.mockClear();
@@ -85,8 +95,15 @@ describe("AppRoot — legal gate routing", () => {
     await waitFor(() => expect(win.show).toHaveBeenCalled());
     expect(screen.getByRole("button", { name: /agree/i })).toBeInTheDocument();
     expect(screen.queryByTestId("app-shell")).not.toBeInTheDocument();
+    expect(win.setFullscreen).toHaveBeenCalledWith(false);
+    expect(win.unmaximize).toHaveBeenCalled();
+    expect(win.setResizable).toHaveBeenCalledWith(false);
+    expect(win.setMaximizable).toHaveBeenCalledWith(false);
     expect(win.setSize).toHaveBeenCalledWith(expect.objectContaining({ width: 960, height: 560 }));
     expect(win.center).toHaveBeenCalled();
+    expect(win.unmaximize).toHaveBeenCalledBefore(win.setSize);
+    expect(win.setResizable).toHaveBeenCalledBefore(win.setSize);
+    expect(win.setSize).toHaveBeenCalledBefore(win.show);
   });
 
   it("skips the legal gate and renders the app shell in browser QA mode even when acceptance is missing", () => {
@@ -150,7 +167,7 @@ describe("AppRoot — legal gate routing", () => {
     expect(screen.queryByRole("button", { name: /agree/i })).not.toBeInTheDocument();
   });
 
-  it("persists the acceptance receipt, grows the window back to the app default, and swaps to the app shell after Agree", async () => {
+  it("restores workspace controls, maximizes, persists receipt, and swaps to app after Agree", async () => {
     renderRoot();
 
     fireEvent.click(screen.getByRole("radio", { name: /for myself/i }));
@@ -159,8 +176,12 @@ describe("AppRoot — legal gate routing", () => {
 
     await waitFor(() => expect(screen.getByTestId("app-shell")).toBeInTheDocument());
 
-    // tauri.conf.json's real default window size (1100x750) — not a re-typed literal.
-    expect(win.setSize).toHaveBeenCalledWith(expect.objectContaining({ width: 1100, height: 750 }));
+    expect(win.setFullscreen).toHaveBeenCalledWith(false);
+    expect(win.setResizable).toHaveBeenCalledWith(true);
+    expect(win.setMaximizable).toHaveBeenCalledWith(true);
+    expect(win.maximize).toHaveBeenCalled();
+    expect(win.setResizable).toHaveBeenCalledBefore(win.maximize);
+    expect(win.setMaximizable).toHaveBeenCalledBefore(win.maximize);
 
     const stored = JSON.parse(localStorage.getItem(STORE_KEY) ?? "{}");
     expect(stored.legalAcceptanceVersion).toBe(REQUIRED_LEGAL_ACCEPTANCE_VERSION);
@@ -190,5 +211,33 @@ describe("AppRoot — legal gate routing", () => {
     await waitFor(() => expect(win.destroy).toHaveBeenCalledTimes(1));
     const stored = JSON.parse(localStorage.getItem(STORE_KEY) ?? "{}");
     expect(stored.legalAcceptanceVersion ?? "").toBe("");
+  });
+
+  it("prepares a current-receipt launch as a maximized workspace before reveal", async () => {
+    vi.resetModules();
+    localStorage.setItem(
+      STORE_KEY,
+      JSON.stringify({
+        legalAcceptanceVersion: REQUIRED_LEGAL_ACCEPTANCE_VERSION,
+        legalAcceptedAt: "2026-07-17T09:00:00.000Z",
+        legalEligibilityBasis: "individual",
+        legalMaterialSha256: LEGAL_MATERIAL_SHA256,
+      }),
+    );
+    const [{ AppRoot: FreshAppRoot }, { SettingsProvider: FreshSettingsProvider }] =
+      await Promise.all([import("./AppRoot"), import("../settings/settings")]);
+
+    render(
+      <FreshSettingsProvider>
+        <FreshAppRoot />
+      </FreshSettingsProvider>,
+    );
+
+    await waitFor(() => expect(win.show).toHaveBeenCalled());
+    expect(screen.getByTestId("app-shell")).toBeInTheDocument();
+    expect(win.setFullscreen).toHaveBeenCalledWith(false);
+    expect(win.setResizable).toHaveBeenCalledWith(true);
+    expect(win.setMaximizable).toHaveBeenCalledWith(true);
+    expect(win.maximize).toHaveBeenCalledBefore(win.show);
   });
 });
