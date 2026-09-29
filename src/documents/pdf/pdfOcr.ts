@@ -91,7 +91,7 @@ export async function renderPageToPng(
       intent: "print",
       annotationMode: pdfjs.AnnotationMode.DISABLE,
     }).promise;
-    return new Promise<Blob>((resolve, reject) => {
+    return await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob((blob) => {
         if (blob) resolve(blob);
         else reject(new Error("Cannot rasterize PDF page: PNG encoding unavailable."));

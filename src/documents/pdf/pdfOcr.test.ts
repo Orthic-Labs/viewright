@@ -107,6 +107,32 @@ describe("PDF OCR rasterization", () => {
     expect(canvas.toBlob).toHaveBeenCalledWith(expect.any(Function), "image/png");
   });
 
+  it("retains the raster until asynchronous PNG encoding finishes", async () => {
+    let encode!: BlobCallback;
+    const canvas = {
+      width: 0,
+      height: 0,
+      getContext: vi.fn(() => ({})),
+      toBlob: vi.fn((callback: BlobCallback) => {
+        encode = callback;
+      }),
+    } as unknown as HTMLCanvasElement;
+    vi.spyOn(document, "createElement").mockReturnValue(canvas);
+    const page = {
+      getViewport: vi.fn(() => ({ width: 100, height: 200 })),
+      render: vi.fn(() => ({ promise: Promise.resolve() })),
+    } as never;
+    const result = renderPageToPng(page);
+    await Promise.resolve();
+    expect(canvas.toBlob).toHaveBeenCalled();
+    expect(canvas.width).toBe(100);
+    const blob = new Blob(["encoded"]);
+    encode(blob);
+    await expect(result).resolves.toBe(blob);
+    expect(canvas.width).toBe(0);
+    expect(canvas.height).toBe(0);
+  });
+
   it("fails clearly when the canvas has no 2D context", async () => {
     const canvas = { getContext: vi.fn().mockReturnValue(null) } as unknown as HTMLCanvasElement;
     vi.spyOn(document, "createElement").mockReturnValue(canvas);
