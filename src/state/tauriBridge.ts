@@ -14,6 +14,14 @@ function inTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
+/**
+ * Build-time switch for the browser-QA fixtures: `true` in `vite dev` and in the
+ * `VITE_VIEWRIGHT_BROWSER_QA=1` build, a literal `false` in production builds. Every QA branch in
+ * this module is guarded with it, so the minifier drops those branches and nothing references the
+ * `browserQa*` fixture modules in a production bundle.
+ */
+const BROWSER_QA_BUILD = import.meta.env.DEV || import.meta.env.VITE_VIEWRIGHT_BROWSER_QA === "1";
+
 export function isBrowserQaMode(): boolean {
   const qaBuild = import.meta.env.VITE_VIEWRIGHT_BROWSER_QA === "1";
   if (!import.meta.env.DEV && !qaBuild) return false;
@@ -65,7 +73,7 @@ export function parseViewRightError(e: unknown): ClassifiedError {
 }
 
 export async function openFileDialog(): Promise<string | null> {
-  if (isBrowserQaMode()) {
+  if (BROWSER_QA_BUILD && isBrowserQaMode()) {
     return qaDialogPath();
   }
   if (!inTauri()) {
@@ -89,7 +97,7 @@ interface RawDocument {
 
 export async function readDocument(path: string): Promise<LoadedDocument> {
   const format = formatFromPath(path);
-  if (isBrowserQaMode()) {
+  if (BROWSER_QA_BUILD && isBrowserQaMode()) {
     const doc = await qaDocumentForPath(path);
     if (doc) return doc;
     return { path, displayName: baseName(path), format, content: "" };
@@ -142,7 +150,7 @@ export async function fileFingerprint(path: string): Promise<FileFingerprint | n
 }
 
 export async function getInitialOpenPaths(): Promise<string[]> {
-  if (isBrowserQaMode()) {
+  if (BROWSER_QA_BUILD && isBrowserQaMode()) {
     const path = qaInitialOpenPath();
     return path ? [path] : [];
   }
@@ -274,7 +282,7 @@ export async function writeDocument(
   content: string,
   encoding?: string,
 ): Promise<string> {
-  if (isBrowserQaMode()) return encoding ?? "UTF-8";
+  if (BROWSER_QA_BUILD && isBrowserQaMode()) return encoding ?? "UTF-8";
   if (!inTauri()) throw new Error("Saving requires the desktop app.");
   return invoke<string>("write_document", { path, content, encoding });
 }
@@ -306,7 +314,7 @@ function byteArrayToBase64(bytes: Uint8Array): string {
 }
 
 export async function writeDocumentBytes(path: string, data: ArrayBuffer): Promise<void> {
-  if (isBrowserQaMode()) return;
+  if (BROWSER_QA_BUILD && isBrowserQaMode()) return;
   if (!inTauri()) throw new Error("Saving requires the desktop app.");
   await invoke("write_document_base64", { path, contentBase64: arrayBufferToBase64(data) });
 }
@@ -364,7 +372,7 @@ import type {
 import type { OcrLine } from "../documents/pdf/pdfOcr";
 import {
   qaCommitPdfSave,
-  qaComposePdfPreview,
+  qaComposePdfPreview as browserQaComposePdfPreview,
   qaCurrentPdfBytes,
   qaInspectPdfPage,
   qaListPdfFonts,
@@ -372,7 +380,13 @@ import {
   registerViewrightQaGlobal,
 } from "./browserQaPdf";
 
-if (isBrowserQaMode()) registerViewrightQaGlobal();
+// `composePdfPreview` checks `isBrowserQaMode()` without the build-time guard, so resolve its
+// fixture here: production builds keep only the stub and drop the browser-QA PDF fixture.
+const qaComposePdfPreview: typeof browserQaComposePdfPreview = BROWSER_QA_BUILD
+  ? browserQaComposePdfPreview
+  : () => Promise.reject(new Error("Browser QA fixtures are not in this build."));
+
+if (BROWSER_QA_BUILD && isBrowserQaMode()) registerViewrightQaGlobal();
 
 /** Normalizes an `invoke()` raw-body result (an `ArrayBuffer`, or occasionally already a
  *  `Uint8Array`/plain byte array depending on Tauri's IPC transport) into a `Uint8Array`. */
@@ -402,7 +416,7 @@ function requireTauriForPdfEdit(command: string): void {
 export const ocrPage = async (png: ArrayBuffer | Uint8Array): Promise<OcrLine[]> => {
   // Browser QA has no Rust OCR backend, so the IPC-boundary fixture keeps the scanned-page UI
   // exercisable without moving a mock into the document components.
-  if (isBrowserQaMode()) return qaOcrLines();
+  if (BROWSER_QA_BUILD && isBrowserQaMode()) return qaOcrLines();
   requireTauriForPdfEdit("ocr_page");
   const { invoke: tauriInvoke } = await import("@tauri-apps/api/core");
   return tauriInvoke<OcrLine[]>("ocr_page", png);
@@ -419,7 +433,7 @@ let ocrAvailableProbe: Promise<boolean> | null = null;
 export const ocrAvailable = (): Promise<boolean> => {
   // Browser QA has no Rust OCR backend, so the IPC-boundary fixture keeps the scanned-page UI
   // exercisable without moving a mock into the document components.
-  if (isBrowserQaMode()) return Promise.resolve(true);
+  if (BROWSER_QA_BUILD && isBrowserQaMode()) return Promise.resolve(true);
   if (!inTauri()) return Promise.resolve(false);
   ocrAvailableProbe ??= invoke<boolean>("ocr_available").catch(() => {
     ocrAvailableProbe = null;
@@ -436,14 +450,14 @@ export const inspectPdfPage: InspectPdfPage = async (
 ): Promise<PdfPageGraph> => {
   // Browser QA has no Rust content-stream walker, so the IPC-boundary fixture keeps Edit-text mode
   // reachable/non-crashing (islands always empty — source-text editing stays native-only).
-  if (isBrowserQaMode()) return qaInspectPdfPage(path, page);
+  if (BROWSER_QA_BUILD && isBrowserQaMode()) return qaInspectPdfPage(path, page);
   requireTauriForPdfEdit("inspect_pdf_page");
   return invoke<PdfPageGraph>("inspect_pdf_page", { path, page });
 };
 
 /** §7.2 `list_pdf_fonts`. Returns the bundled + system font catalog available for embedding. */
 export const listPdfFonts: ListPdfFonts = async (): Promise<PdfFontCatalogEntry[]> => {
-  if (isBrowserQaMode()) return qaListPdfFonts();
+  if (BROWSER_QA_BUILD && isBrowserQaMode()) return qaListPdfFonts();
   requireTauriForPdfEdit("list_pdf_fonts");
   return invoke<PdfFontCatalogEntry[]>("list_pdf_fonts");
 };
@@ -498,7 +512,7 @@ interface RawPreparedPdfSaveMeta {
 export const preparePdfSave: PreparePdfSave = async (
   request: PreparePdfSaveRequest,
 ): Promise<PreparedPdfSave> => {
-  if (isBrowserQaMode()) return qaPreparePdfSave(request);
+  if (BROWSER_QA_BUILD && isBrowserQaMode()) return qaPreparePdfSave(request);
   requireTauriForPdfEdit("prepare_pdf_save");
   const meta = await invoke<RawPreparedPdfSaveMeta>("prepare_pdf_save", {
     request: {
@@ -537,7 +551,7 @@ export const commitPdfSave: CommitPdfSave = async (
   token: string,
   targetPath?: string,
 ): Promise<PdfCommitResult> => {
-  if (isBrowserQaMode()) return qaCommitPdfSave(token, targetPath);
+  if (BROWSER_QA_BUILD && isBrowserQaMode()) return qaCommitPdfSave(token, targetPath);
   requireTauriForPdfEdit("commit_pdf_save");
   const result = await invoke<{ targetPath: string; documentSha256: string }>("commit_pdf_save", {
     token,
@@ -557,7 +571,7 @@ export const commitPdfSave: CommitPdfSave = async (
  *  the same (now-committed) file on every fetch, but browser QA's `url` is a static `data:` URL
  *  captured once at document-open time, which can never reflect a later commit on its own. */
 export async function qaReloadPdfBytes(path: string): Promise<Uint8Array | null> {
-  if (!isBrowserQaMode()) return null;
+  if (!BROWSER_QA_BUILD || !isBrowserQaMode()) return null;
   return qaCurrentPdfBytes(path);
 }
 
@@ -584,7 +598,7 @@ export async function setDevtoolsShortcutScope(enabled: boolean): Promise<void> 
 }
 
 export async function revealInFileExplorer(path: string): Promise<void> {
-  if (isBrowserQaMode() || !inTauri()) return;
+  if ((BROWSER_QA_BUILD && isBrowserQaMode()) || !inTauri()) return;
   await invoke("reveal_in_file_explorer", { path });
 }
 
@@ -630,7 +644,7 @@ export async function setWindowCollapsed(collapsed: boolean): Promise<void> {
 }
 
 export async function listSystemFonts(): Promise<string[]> {
-  if (isBrowserQaMode())
+  if (BROWSER_QA_BUILD && isBrowserQaMode())
     return ["Inter", "Source Serif 4", "JetBrains Mono", "Geist", "Newsreader"];
   if (!inTauri()) return [];
   return invoke<string[]>("list_system_fonts");
@@ -702,14 +716,14 @@ function qaFileAssociationStatus(): FileAssociationStatus {
 }
 
 export async function fileAssociationStatus(): Promise<FileAssociationStatus> {
-  if (isBrowserQaMode()) return qaFileAssociationStatus();
+  if (BROWSER_QA_BUILD && isBrowserQaMode()) return qaFileAssociationStatus();
   return invoke<FileAssociationStatus>("file_association_status");
 }
 
 export async function setFileAssociationDefaults(
   formatIds: string[],
 ): Promise<SetFileAssociationDefaultsResult> {
-  if (isBrowserQaMode()) {
+  if (BROWSER_QA_BUILD && isBrowserQaMode()) {
     qaPreferredAssociationFormats = new Set(formatIds);
     const status = qaFileAssociationStatus();
     return { formats: status.formats, allSet: formatIds.length > 0 };
@@ -720,7 +734,7 @@ export async function setFileAssociationDefaults(
 /** Windows owns protected default-app choices. This opens its registered-app settings surface;
  * it never writes UserChoice registry hashes or claims a default changed. */
 export async function openFileAssociationSettings(formatIds: string[]): Promise<void> {
-  if (isBrowserQaMode()) return;
+  if (BROWSER_QA_BUILD && isBrowserQaMode()) return;
   await invoke("open_file_association_settings", { formatIds });
 }
 
@@ -833,13 +847,14 @@ export async function saveFileDialog(
   defaultName?: string,
   format?: string,
 ): Promise<string | null> {
-  if (isBrowserQaMode()) return `D:\\ViewRight QA\\${defaultName ?? `untitled.${format ?? "txt"}`}`;
+  if (BROWSER_QA_BUILD && isBrowserQaMode())
+    return `D:\\ViewRight QA\\${defaultName ?? `untitled.${format ?? "txt"}`}`;
   if (!inTauri()) return null;
   return invoke<string | null>("save_file_dialog", { defaultName, format });
 }
 
 export async function grantKnownFileToken(token: string): Promise<string | null> {
-  if (isBrowserQaMode()) return token;
+  if (BROWSER_QA_BUILD && isBrowserQaMode()) return token;
   if (!inTauri()) return null;
   return invoke<string | null>("grant_known_file_token", { token });
 }
@@ -856,13 +871,13 @@ export async function openLinkedDocument(
   target: string,
   from?: string | null,
 ): Promise<string | null> {
-  if (isBrowserQaMode()) return target;
+  if (BROWSER_QA_BUILD && isBrowserQaMode()) return target;
   if (!inTauri()) return null;
   return invoke<string | null>("open_linked_document", { target, from: from ?? null });
 }
 
 export async function regrantSavedTarget(path: string): Promise<string | null> {
-  if (isBrowserQaMode()) return path;
+  if (BROWSER_QA_BUILD && isBrowserQaMode()) return path;
   if (!inTauri()) return null;
   return invoke<string | null>("regrant_saved_target", { path });
 }

@@ -57,6 +57,31 @@ function normalizeVendoredJsZipImports(): Plugin {
   };
 }
 
+/**
+ * KaTeX's stylesheet lists `.woff2`, `.woff` and `.ttf` for every face. WKWebView and WebView2 both
+ * take the first (`woff2`) source, so the fallbacks were never fetched but still shipped (~880 KB).
+ * Drop them before `vite:css` resolves the `url()`s, so only the woff2 files are emitted.
+ */
+function katexWoff2Only(): Plugin {
+  return {
+    name: "katex-woff2-only",
+    enforce: "pre",
+    transform(code, id) {
+      if (!/[\\/]katex[\\/]dist[\\/]katex(?:\.min)?\.css(?:\?|$)/.test(id)) return null;
+      const transformed = code.replace(
+        /,\s*url\([^)]*\.(?:woff|ttf)\)\s*format\((["'])(?:woff|truetype)\1\)/g,
+        "",
+      );
+      if (/\.(?:woff|ttf)\)/.test(transformed)) {
+        this.error(
+          "KaTeX CSS still references .woff/.ttf fonts after stripping; update the pattern.",
+        );
+      }
+      return transformed === code ? null : { code: transformed, map: null };
+    },
+  };
+}
+
 function pdfjsWasmAssets(): Plugin {
   return {
     name: "pdfjs-wasm-assets",
@@ -91,7 +116,8 @@ const optimizeDepsInclude = [
   "pdfjs-dist",
   "mermaid",
   "katex",
-  "shiki/bundle/web",
+  "shiki/core",
+  "shiki/engine/oniguruma",
   "dompurify",
   "unified",
   "remark-parse",
@@ -118,6 +144,7 @@ export default defineConfig({
     tailwindcss(),
     react(),
     normalizeVendoredJsZipImports(),
+    katexWoff2Only(),
     pdfjsWasmAssets(),
     formatModuleGraph(),
   ],

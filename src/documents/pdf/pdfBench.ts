@@ -11,6 +11,11 @@ import {
 
 export type PdfBenchLoadMode = "buffer" | "url-native" | "custom-range";
 
+// The harness is dev-only. Every export starts with a literal `import.meta.env.DEV` check (not a
+// helper call) so production builds fold each one to its no-op and the minifier drops the harness,
+// its storage keys and the autopilot. Env values are read by explicit key for the same reason: a
+// computed `import.meta.env[key]` makes Vite inline the whole env object.
+
 const ENABLED_KEY = "vr.pdf.bench.enabled";
 const MODE_KEY = "vr.pdf.bench.mode";
 const HISTORY_KEY = "vr.pdf.bench.history.v1";
@@ -23,9 +28,6 @@ const FIXTURE_LABEL_KEY = "vr.pdf.bench.fixture.label";
 const SOURCE_FILENAME_KEY = "vr.pdf.bench.fixture.filename";
 const FIXTURE_BYTES_KEY = "vr.pdf.bench.fixture.bytes";
 const FIXTURE_SHA256_KEY = "vr.pdf.bench.fixture.sha256";
-const RUN_ID_ENV = "VITE_PDF_BENCH_RUN_ID";
-const LAUNCH_KIND_ENV = "VITE_PDF_BENCH_LAUNCH_KIND";
-const LATE_PAGE_ENV = "VITE_PDF_BENCH_LATE_PAGE";
 
 export interface PdfBenchStreamStats {
   readonly enabled: boolean;
@@ -148,7 +150,7 @@ function benchEnabled(): boolean {
 }
 
 export function isPdfBenchEnabled(): boolean {
-  return benchEnabled();
+  return import.meta.env.DEV && benchEnabled();
 }
 
 function normalizeMode(value: string | null): PdfBenchLoadMode {
@@ -173,7 +175,9 @@ export function getPdfBenchLoadMode(): PdfBenchLoadMode {
   // Browser QA and web previews can use data/blob/http URLs that do not promise byte-range
   // semantics. Custom range is a native macOS transport choice, so keep non-Tauri runtimes on
   // the portable full-buffer path unless benchmark mode explicitly overrides it.
-  if (!benchEnabled()) return !isTauri() || isWindowsPdfRuntime() ? "buffer" : "custom-range";
+  if (!import.meta.env.DEV || !benchEnabled()) {
+    return !isTauri() || isWindowsPdfRuntime() ? "buffer" : "custom-range";
+  }
   try {
     return normalizeMode(localStorage.getItem(MODE_KEY));
   } catch {
@@ -184,11 +188,12 @@ export function getPdfBenchLoadMode(): PdfBenchLoadMode {
 export function registerPdfBenchLatePageNavigator(
   navigator: ((requested: number) => number | null) | null,
 ): void {
+  if (!import.meta.env.DEV) return;
   latePageNavigator = navigator;
 }
 
 function latePageTarget(): number | null {
-  const raw = import.meta.env[LATE_PAGE_ENV] as string | undefined;
+  const raw = import.meta.env.VITE_PDF_BENCH_LATE_PAGE as string | undefined;
   if (!raw || !/^\d+$/.test(raw)) return null;
   const value = Number(raw);
   return Number.isSafeInteger(value) && value > 0 ? value : null;
@@ -233,8 +238,7 @@ async function activateMacBenchWindow(): Promise<void> {
   } while (performance.now() < deadline);
 }
 
-function envOrStored(key: string, envKey: string): string | null {
-  const env = import.meta.env[envKey] as string | undefined;
+function envOrStored(key: string, env: string | undefined): string | null {
   if (env) return env;
   try {
     return localStorage.getItem(key) || null;
@@ -244,12 +248,15 @@ function envOrStored(key: string, envKey: string): string | null {
 }
 
 function fixtureIdentity() {
-  const bytesRaw = envOrStored(FIXTURE_BYTES_KEY, "VITE_PDF_BENCH_FIXTURE_BYTES");
+  const bytesRaw = envOrStored(FIXTURE_BYTES_KEY, import.meta.env.VITE_PDF_BENCH_FIXTURE_BYTES);
   const bytes = bytesRaw && /^\d+$/.test(bytesRaw) ? Number(bytesRaw) : null;
-  const sha = envOrStored(FIXTURE_SHA256_KEY, "VITE_PDF_BENCH_FIXTURE_SHA256");
+  const sha = envOrStored(FIXTURE_SHA256_KEY, import.meta.env.VITE_PDF_BENCH_FIXTURE_SHA256);
   return {
-    label: envOrStored(FIXTURE_LABEL_KEY, "VITE_PDF_BENCH_FIXTURE_LABEL"),
-    sourceFilename: envOrStored(SOURCE_FILENAME_KEY, "VITE_PDF_BENCH_SOURCE_FILENAME"),
+    label: envOrStored(FIXTURE_LABEL_KEY, import.meta.env.VITE_PDF_BENCH_FIXTURE_LABEL),
+    sourceFilename: envOrStored(
+      SOURCE_FILENAME_KEY,
+      import.meta.env.VITE_PDF_BENCH_SOURCE_FILENAME,
+    ),
     bytes: bytes !== null && Number.isSafeInteger(bytes) && bytes > 0 ? bytes : null,
     sha256: sha && /^[0-9a-f]{64}$/i.test(sha) ? sha.toLowerCase() : null,
   };
@@ -409,6 +416,7 @@ export async function beginPdfBench(
   pdfjsVersion: string,
   mode = getPdfBenchLoadMode(),
 ): Promise<void> {
+  if (!import.meta.env.DEV) return;
   const enabled = benchEnabled();
   if (!enabled) return;
 
@@ -434,8 +442,8 @@ export async function beginPdfBench(
   const session: MutableSession = {
     url,
     mode,
-    run_id: String(import.meta.env[RUN_ID_ENV] ?? `run-${Date.now()}`),
-    launch_kind: (import.meta.env[LAUNCH_KIND_ENV] as string | undefined) ?? null,
+    run_id: String(import.meta.env.VITE_PDF_BENCH_RUN_ID ?? `run-${Date.now()}`),
+    launch_kind: (import.meta.env.VITE_PDF_BENCH_LAUNCH_KIND as string | undefined) ?? null,
     startedAt: performance.now(),
     startedIso: new Date().toISOString(),
     platform: navigator.platform,
@@ -505,6 +513,7 @@ export async function beginPdfBench(
 }
 
 export function markPdfBenchDocumentReady(url: string): void {
+  if (!import.meta.env.DEV) return;
   const session = active;
   if (!session || session.url !== url || session.documentReadyMs !== null) return;
   session.documentReadyMs = elapsed(session);
@@ -512,6 +521,7 @@ export function markPdfBenchDocumentReady(url: string): void {
 }
 
 export function markPdfBenchFirstCanvasPaint(url: string | undefined, page: number): void {
+  if (!import.meta.env.DEV) return;
   const session = active;
   if (!url || !session || session.url !== url) return;
   if (session.firstCanvasMs !== null) {
@@ -580,6 +590,7 @@ function markLatePagePaint(session: MutableSession, page: number): void {
 }
 
 export function markPdfBenchError(url: string, error: unknown): void {
+  if (!import.meta.env.DEV) return;
   const session = active;
   if (!session || session.url !== url || session.error) return;
   session.error = String((error as { message?: unknown })?.message ?? error);

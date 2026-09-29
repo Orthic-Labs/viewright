@@ -2,6 +2,12 @@ import { Plugin, PluginKey, type EditorState } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import type { Node as ProseMirrorNode } from "prosemirror-model";
 import { scheduleAfterPaint } from "../../../app/deferredMount";
+import {
+  SHIKI_DARK_THEME,
+  SHIKI_LIGHT_THEME,
+  ensureShikiLanguage,
+  getShikiHighlighter,
+} from "../shikiHighlighter";
 
 /**
  * Contract 14 §5.2.2 — native `code_fence` syntax highlighting.
@@ -46,39 +52,24 @@ export const codeFenceHighlightPluginKey = new PluginKey<CodeFenceHighlightState
   "viewright-code-fence-highlight",
 );
 
-interface HighlighterLike {
-  codeToTokensWithThemes(
-    code: string,
-    options: {
-      lang: string;
-      themes: readonly string[];
-      defaultColor?: boolean;
-    },
-  ): Promise<
-    Array<
-      Array<{
-        content: string;
-        offset: number;
-        variants: Record<string, { color?: string }>;
-      }>
-    >
-  >;
-}
+type ThemedLines = ReadonlyArray<
+  ReadonlyArray<{ content: string; offset: number; variants: Record<string, { color?: string }> }>
+>;
 
-let highlighterPromise: Promise<HighlighterLike> | null = null;
+// Off until the mapping/rebuild/cache fixes ship together: docs/PERF-AUDIT-2026-09-29.md item 0.6.
+const FENCE_SYNTAX_TOKENS_ENABLED = false;
 
-/** Lazy singleton — Shiki + grammars load only when a fence needs highlighting. */
-function getHighlighter(): Promise<HighlighterLike> {
-  if (!highlighterPromise) {
-    highlighterPromise = import("shiki/bundle/web").then(
-      (s) =>
-        s.createHighlighter({
-          themes: ["github-dark", "github-light"],
-          langs: [],
-        }) as unknown as HighlighterLike,
-    );
-  }
-  return highlighterPromise;
+/** Tokenizes one fence with the shared lazy Shiki highlighter; unknown languages stay plain text. */
+async function tokenizeFence(site: FenceSite): Promise<readonly TokenSpec[]> {
+  if (!FENCE_SYNTAX_TOKENS_ENABLED) return [];
+  const hl = await getShikiHighlighter();
+  const lang = (await ensureShikiLanguage(hl, site.language || "text")) ?? "text";
+  const lines = hl.codeToTokensWithThemes(site.content, {
+    lang,
+    // Keyed by theme name: Shiki names each token's `variants` entry after these keys.
+    themes: { [SHIKI_LIGHT_THEME]: SHIKI_LIGHT_THEME, [SHIKI_DARK_THEME]: SHIKI_DARK_THEME },
+  });
+  return tokensFromLines(lines);
 }
 
 // ── Bounded token cache (language + content hash → token spec list) ─────────
@@ -179,16 +170,12 @@ function cachedTokens(key: string): readonly TokenSpec[] | undefined {
   return value;
 }
 
-function tokensFromLines(
-  lines: ReadonlyArray<
-    ReadonlyArray<{ content: string; offset: number; variants: Record<string, { color?: string }> }>
-  >,
-): readonly TokenSpec[] {
+function tokensFromLines(lines: ThemedLines): readonly TokenSpec[] {
   const out: TokenSpec[] = [];
   for (const line of lines) {
     for (const token of line) {
-      const light = token.variants["github-light"]?.color;
-      const dark = token.variants["github-dark"]?.color;
+      const light = token.variants[SHIKI_LIGHT_THEME]?.color;
+      const dark = token.variants[SHIKI_DARK_THEME]?.color;
       if (!light && !dark) continue;
       out.push({
         content: token.content,
@@ -334,7 +321,13 @@ export function codeFenceHighlightPlugin(): Plugin<CodeFenceHighlightState> {
               return;
             }
             const highlighterStartedAt = performance.now();
-            const hl = await getHighlighter();
+            if (FENCE_SYNTAX_TOKENS_ENABLED) {
+              try {
+                await getShikiHighlighter();
+              } catch {
+                // Each fence retries through tokenizeFence and falls back to plain text.
+              }
+            }
             metrics.highlighterLoadMs ??= performance.now() - highlighterStartedAt;
             // Visible / active first — this is the first useful paint.
             for (const site of visibleSites) {
@@ -344,21 +337,7 @@ export function codeFenceHighlightPlugin(): Plugin<CodeFenceHighlightState> {
                 return;
               }
               try {
-                const lines = await hl.codeToTokensWithThemes(site.content, {
-                  lang: site.language || "text",
-                  themes: ["github-light", "github-dark"],
-                  defaultColor: false,
-                });
-                const specs = tokensFromLines(
-                  lines as unknown as Array<
-                    Array<{
-                      content: string;
-                      offset: number;
-                      variants: Record<string, { color?: string }>;
-                    }>
-                  >,
-                );
-                rememberTokens(site.key, specs);
+                rememberTokens(site.key, await tokenizeFence(site));
               } catch {
                 rememberTokens(site.key, []);
               }
@@ -400,21 +379,7 @@ export function codeFenceHighlightPlugin(): Plugin<CodeFenceHighlightState> {
                   return;
                 }
                 try {
-                  const lines = await hl.codeToTokensWithThemes(site.content, {
-                    lang: site.language || "text",
-                    themes: ["github-light", "github-dark"],
-                    defaultColor: false,
-                  });
-                  const specs = tokensFromLines(
-                    lines as unknown as Array<
-                      Array<{
-                        content: string;
-                        offset: number;
-                        variants: Record<string, { color?: string }>;
-                      }>
-                    >,
-                  );
-                  rememberTokens(site.key, specs);
+                  rememberTokens(site.key, await tokenizeFence(site));
                 } catch {
                   rememberTokens(site.key, []);
                 }

@@ -4,9 +4,9 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CodeBlock } from "./CodeBlock";
 
-vi.mock("shiki/bundle/web", () => ({
-  createHighlighter: async () => ({
-    getLoadedLanguages: () => [],
+vi.mock("./shikiHighlighter", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./shikiHighlighter")>()),
+  getShikiHighlighter: async () => ({
     loadLanguage: async () => {
       throw new Error("unsupported language");
     },

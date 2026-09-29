@@ -7,6 +7,8 @@
  * message string.
  */
 
+import { resolveShikiLanguage } from "../shikiHighlighter";
+
 /**
  * KaTeX validator. Returns `null` when the value parses; otherwise
  * returns the parse error message.
@@ -43,20 +45,11 @@ export async function validateMermaid(code: string): Promise<string | null> {
 
 /**
  * Shiki language availability check. Returns `null` when the
- * language or one of its aliases is bundled; otherwise returns
- * a short error.
+ * language or one of its aliases is in the shared highlighter's
+ * curated grammar set; otherwise returns a short error.
  */
 export async function validateCodeLanguage(language: string): Promise<string | null> {
-  const normalized = language.trim().toLowerCase();
-  if (normalized.length === 0) return null;
-  try {
-    const { bundledLanguagesInfo } = await import("shiki/bundle/web");
-    const isBundled = bundledLanguagesInfo.some(
-      ({ id, aliases = [] }) => id === normalized || aliases.includes(normalized),
-    );
-    if (isBundled) return null;
-    return `Unknown language: ${language}.`;
-  } catch (err) {
-    return err instanceof Error ? err.message : String(err);
-  }
+  if (language.trim().length === 0) return null;
+  if (resolveShikiLanguage(language) !== null) return null;
+  return `Unknown language: ${language}.`;
 }

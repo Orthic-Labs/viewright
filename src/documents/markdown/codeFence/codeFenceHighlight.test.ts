@@ -17,28 +17,16 @@ import {
   resetCodeFenceHighlightMetrics,
 } from "./codeFenceHighlight";
 
-const highlighterState = vi.hoisted(() => ({ delayMs: 0 }));
+// Editor fence tokens are off (PERF-AUDIT-2026-09-29 item 0.6): the plugin must not touch Shiki.
+const shiki = vi.hoisted(() => ({
+  getShikiHighlighter: vi.fn(),
+  ensureShikiLanguage: vi.fn(),
+}));
 
-vi.mock("shiki/bundle/web", () => ({
-  createHighlighter: () => ({
-    codeToTokensWithThemes: async (code: string) => {
-      if (highlighterState.delayMs > 0) {
-        await new Promise((resolve) => setTimeout(resolve, highlighterState.delayMs));
-      }
-      return [
-        [
-          {
-            content: code,
-            offset: 0,
-            variants: {
-              "github-light": { color: "#111111" },
-              "github-dark": { color: "#eeeeee" },
-            },
-          },
-        ],
-      ];
-    },
-  }),
+vi.mock("../shikiHighlighter", () => ({
+  SHIKI_LIGHT_THEME: "github-light",
+  SHIKI_DARK_THEME: "github-dark",
+  ...shiki,
 }));
 
 function sourceWithFences(count: number): string {
@@ -103,7 +91,6 @@ describe("Contract 14 §5.2.2 — code-fence highlight lifecycle", () => {
   afterEach(() => {
     view?.destroy();
     view = null;
-    highlighterState.delayMs = 0;
     resetCodeFenceHighlightMetrics();
   });
 
@@ -158,19 +145,36 @@ describe("Contract 14 §5.2.2 — code-fence highlight lifecycle", () => {
     host.remove();
   });
 
-  it("drops stale highlight jobs after active typing supersedes them", async () => {
+  it("applies no token decorations and never loads Shiki while fence tokens are off", async () => {
     resetCodeFenceHighlightMetrics();
-    highlighterState.delayMs = 100;
     const host = document.createElement("div");
     document.body.appendChild(host);
     view = new EditorView(host, {
       state: EditorState.create({
-        doc: markdownToPmDoc(sourceWithFences(4)),
+        doc: markdownToPmDoc(sourceWithFences(3)),
         plugins: [codeFenceHighlightPlugin()],
       }),
     });
-    // Allow the first post-paint job to enter the delayed highlighter, then
-    // dispatch a newer text transaction while it is still in flight.
+    await waitForPaints(300);
+    expect(codeFenceHighlightMetrics().completedJobs).toBeGreaterThan(0);
+    expect(host.querySelector(".vr-code-token")).toBeNull();
+    expect(shiki.getShikiHighlighter).not.toHaveBeenCalled();
+    expect(shiki.ensureShikiLanguage).not.toHaveBeenCalled();
+    host.remove();
+  });
+
+  it("drops stale highlight jobs after active typing supersedes them", async () => {
+    resetCodeFenceHighlightMetrics();
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    view = new EditorView(host, {
+      state: EditorState.create({
+        // Enough off-screen fences that the job is still working through its paint-spaced
+        // batches when the newer text transaction lands.
+        doc: markdownToPmDoc(sourceWithFences(40)),
+        plugins: [codeFenceHighlightPlugin()],
+      }),
+    });
     await waitForPaints(100);
     view.dispatch(view.state.tr.insertText("!"));
     await waitForPaints(250);
