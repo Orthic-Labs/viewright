@@ -84,8 +84,9 @@ beforeEach(() => {
 describe("usePdfOcr gating", () => {
   it("only marks an image-only page as eligible", async () => {
     const scanned = setup({ scanned: false });
-    await waitFor(() => expect(scanned.result.current.availabilityResolved).toBe(true));
     await waitFor(() => expect(isTextlessPageMock).toHaveBeenCalledOnce());
+    expect(scanned.result.current.availabilityResolved).toBe(false);
+    expect(scanned.result.current.ocrAvailable).toBe(true);
     expect(isProbablyScannedPageMock).not.toHaveBeenCalled();
     expect(scanned.result.current.currentPageScanned).toBe(false);
     await act(async () => scanned.result.current.recognizeCurrentPage());
@@ -102,6 +103,7 @@ describe("usePdfOcr gating", () => {
     state.rerender({ currentPage: 2, currentRotation: 0 });
     await waitFor(() => expect(isTextlessPageMock).toHaveBeenCalledTimes(2));
     expect(isProbablyScannedPageMock).not.toHaveBeenCalled();
+    expect(ocrAvailableMock).not.toHaveBeenCalled();
     expect(renderPageToPngMock).not.toHaveBeenCalled();
   });
 });
@@ -120,6 +122,7 @@ describe("usePdfOcr recognition", () => {
     expect(state.result.current.linesByPage.get(1)).toEqual(lines);
     expect(state.result.current.currentPageState.status).toBe("done");
     expect(isProbablyScannedPageMock).toHaveBeenCalledOnce();
+    expect(ocrAvailableMock).toHaveBeenCalledOnce();
     expect(renderPageToPngMock).toHaveBeenCalledOnce();
     // Rotation is threaded into the rasterizer as an ABSOLUTE total rotation, not injected by
     // wrapping the page: a derived/proxied page breaks page.render(), which writes private class
@@ -140,6 +143,91 @@ describe("usePdfOcr recognition", () => {
       error: "unavailable: Vision is not installed",
     });
     expect(state.result.current.currentErrorIsBackendUnavailable).toBe(true);
+  });
+
+  it("does not cache a failed availability probe, so a later explicit retry can recover", async () => {
+    const state = setup();
+    ocrAvailableMock.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    ocrPageMock.mockResolvedValue(lines);
+
+    await waitFor(() => expect(state.result.current.currentPageScanned).toBe(true));
+    await act(async () => state.result.current.recognizeCurrentPage());
+    expect(state.result.current.currentError).toBe("Text recognition is unavailable. Try again.");
+    expect(ocrAvailableMock).toHaveBeenCalledOnce();
+
+    await act(async () => state.result.current.recognizeCurrentPage());
+    expect(ocrAvailableMock).toHaveBeenCalledTimes(2);
+    expect(state.result.current.currentPageState.status).toBe("done");
+  });
+
+  it("coalesces page OCR requests while native availability is pending", async () => {
+    const state = setup();
+    let releaseProbe!: (available: boolean) => void;
+    ocrAvailableMock.mockReturnValueOnce(
+      new Promise<boolean>((resolve) => {
+        releaseProbe = resolve;
+      }),
+    );
+    ocrPageMock.mockResolvedValue(lines);
+
+    await waitFor(() => expect(state.result.current.currentPageScanned).toBe(true));
+    let first!: Promise<void>;
+    let second!: Promise<void>;
+    await act(async () => {
+      first = state.result.current.recognizeCurrentPage();
+      second = state.result.current.recognizeCurrentPage();
+      await Promise.resolve();
+    });
+    expect(ocrAvailableMock).toHaveBeenCalledOnce();
+    expect(state.result.current.currentPageState.status).toBe("running");
+
+    releaseProbe(true);
+    await act(async () => {
+      await first;
+      await second;
+    });
+    expect(renderPageToPngMock).toHaveBeenCalledOnce();
+  });
+
+  it("blocks OCR from another page until the active page finishes", async () => {
+    const state = setup({ numPages: 2 });
+    let releaseFirst!: (value: OcrLine[]) => void;
+    ocrPageMock
+      .mockReturnValueOnce(
+        new Promise<OcrLine[]>((resolve) => {
+          releaseFirst = resolve;
+        }),
+      )
+      .mockResolvedValue(lines);
+
+    await waitFor(() => expect(state.result.current.currentPageScanned).toBe(true));
+    const first = state.result.current.recognizeCurrentPage();
+    await waitFor(() => expect(ocrPageMock).toHaveBeenCalledOnce());
+
+    state.rerender({ currentPage: 2, currentRotation: 0 });
+    await waitFor(() => expect(state.result.current.currentPageScanned).toBe(true));
+    await act(async () => {
+      await state.result.current.recognizeCurrentPage();
+      await state.result.current.recognizeDocument();
+    });
+    expect(ocrPageMock).toHaveBeenCalledOnce();
+
+    releaseFirst(lines);
+    await act(async () => first);
+    await act(async () => state.result.current.recognizeCurrentPage());
+    expect(ocrPageMock).toHaveBeenCalledTimes(2);
+    expect(state.result.current.currentPageState.status).toBe("done");
+  });
+
+  it("returns a changed scan candidate to idle when explicit image inspection disagrees", async () => {
+    const state = setup();
+    isProbablyScannedPageMock.mockResolvedValue(false);
+
+    await waitFor(() => expect(state.result.current.currentPageScanned).toBe(true));
+    await act(async () => state.result.current.recognizeCurrentPage());
+
+    expect(state.result.current.currentPageState.status).toBe("idle");
+    expect(renderPageToPngMock).not.toHaveBeenCalled();
   });
 
   it("reports an ordinary recognition error", async () => {
@@ -210,7 +298,7 @@ describe("usePdfOcr recognition", () => {
     isProbablyScannedPageMock.mockResolvedValue(true);
     ocrPageMock.mockRejectedValueOnce(new Error("bad page")).mockResolvedValue(lines);
 
-    await waitFor(() => expect(state.result.current.ocrAvailable).toBe(true));
+    await waitFor(() => expect(state.result.current.currentPageScanned).toBe(true));
     await act(async () => state.result.current.recognizeDocument());
 
     expect(renderPageToPngMock).toHaveBeenCalledTimes(3);

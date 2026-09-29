@@ -69,6 +69,14 @@ export function usePdfOcr({
 
   const generationRef = useRef(0);
   const scanRequestRef = useRef(0);
+  const availabilityRef = useRef<boolean | null>(null);
+  const availabilityProbeRef = useRef<{
+    generation: number;
+    token: symbol;
+    promise: Promise<boolean>;
+  } | null>(null);
+  const pageRunRef = useRef<Map<number, number>>(new Map());
+  const documentRunRef = useRef<number | null>(null);
   const previousRotationRef = useRef(rotation);
   const linesByPageRef = useRef(linesByPage);
   const scannedPagesRef = useRef(scannedPages);
@@ -84,6 +92,10 @@ export function usePdfOcr({
   useEffect(() => {
     generationRef.current += 1;
     scanRequestRef.current += 1;
+    availabilityRef.current = null;
+    availabilityProbeRef.current = null;
+    pageRunRef.current.clear();
+    documentRunRef.current = null;
     setAvailability(null);
     setScannedPages(new Map());
     setPageStates(new Map());
@@ -98,18 +110,12 @@ export function usePdfOcr({
       failed: 0,
     });
 
-    let cancelled = false;
-    void ocrAvailable()
-      .then((available) => {
-        if (!cancelled) setAvailability(available);
-      })
-      .catch(() => {
-        // ocrAvailable is a non-throwing capability check, but retain the safe fallback if a
-        // future bridge implementation violates that contract.
-        if (!cancelled) setAvailability(false);
-      });
     return () => {
-      cancelled = true;
+      generationRef.current += 1;
+      scanRequestRef.current += 1;
+      availabilityProbeRef.current = null;
+      pageRunRef.current.clear();
+      documentRunRef.current = null;
     };
   }, [documentId]);
 
@@ -120,6 +126,9 @@ export function usePdfOcr({
     previousRotationRef.current = rotation;
     generationRef.current += 1;
     scanRequestRef.current += 1;
+    availabilityProbeRef.current = null;
+    pageRunRef.current.clear();
+    documentRunRef.current = null;
     const recognizedPages = [...linesByPageRef.current.keys()];
     for (const page of recognizedPages) invalidatePageText(page);
     if (recognizedPages.length > 0) {
@@ -144,7 +153,7 @@ export function usePdfOcr({
   // Browsing detection reads only streamed text. Image/operator inspection is deferred until an
   // explicit OCR request, so opening/changing pages never decodes a page just to show a button.
   useEffect(() => {
-    if (availability !== true || !pdfDoc || current < 1 || current > pdfDoc.numPages) {
+    if (!pdfDoc || current < 1 || current > pdfDoc.numPages) {
       setCurrentPageScanned(false);
       return;
     }
@@ -173,7 +182,40 @@ export function usePdfOcr({
     return () => {
       cancelled = true;
     };
-  }, [availability, current, pdfDoc]);
+  }, [current, pdfDoc]);
+
+  const probeAvailability = useCallback(async (): Promise<boolean> => {
+    if (availabilityRef.current === true) return true;
+    if (availabilityProbeRef.current) return availabilityProbeRef.current.promise;
+
+    const generation = generationRef.current;
+    const token = Symbol("ocr-availability-probe");
+    const probe = ocrAvailable()
+      .then((available) => {
+        // tauriBridge intentionally maps transient probe failures to false. Keep only a positive
+        // stable verdict here; a false result remains retryable on the next explicit OCR action.
+        if (
+          available &&
+          generation === generationRef.current &&
+          availabilityProbeRef.current?.token === token
+        ) {
+          availabilityRef.current = true;
+          setAvailability(true);
+        }
+        if (generation === generationRef.current && availabilityProbeRef.current?.token === token) {
+          availabilityProbeRef.current = null;
+        }
+        return available;
+      })
+      .catch((error) => {
+        if (generation === generationRef.current && availabilityProbeRef.current?.token === token) {
+          availabilityProbeRef.current = null;
+        }
+        throw error;
+      });
+    availabilityProbeRef.current = { generation, token, promise: probe };
+    return probe;
+  }, []);
 
   const setState = useCallback((page: number, state: PdfOcrPageState) => {
     setPageStates((previous) => {
@@ -225,48 +267,70 @@ export function usePdfOcr({
     const pageNumber = current;
     const pdf = pdfRef.current ?? pdfDoc;
     if (
-      availability !== true ||
       !pdf ||
       !currentPageScanned ||
-      pageStatesRef.current.get(pageNumber)?.status === "running"
+      pageStatesRef.current.get(pageNumber)?.status === "running" ||
+      pageRunRef.current.size > 0 ||
+      documentRunRef.current !== null
     ) {
       return;
     }
 
     const generation = generationRef.current;
+    pageRunRef.current.set(pageNumber, generation);
+    setState(pageNumber, { status: "running" });
     try {
+      if (!(await probeAvailability())) {
+        if (!isCurrentGeneration(generation, pdf)) return;
+        setState(pageNumber, {
+          status: "error",
+          error: "Text recognition is unavailable. Try again.",
+        });
+        return;
+      }
       const page = await pdf.getPage(pageNumber);
       if (!isCurrentGeneration(generation, pdf)) return;
       const scanned = await isProbablyScannedPage(page);
       if (!isCurrentGeneration(generation, pdf)) return;
       setScannedPages((previous) => new Map(previous).set(pageNumber, scanned));
       setCurrentPageScanned(scanned);
-      if (!scanned) return;
+      if (!scanned) {
+        setState(pageNumber, { status: "idle" });
+        return;
+      }
       await recognizePage(pageNumber, pdf, generation, page);
     } catch {
       if (!isCurrentGeneration(generation, pdf)) return;
       setState(pageNumber, { status: "error", error: "Unable to inspect page for OCR." });
       logError("pdf:ocr-page-failed");
+    } finally {
+      if (pageRunRef.current.get(pageNumber) === generation) pageRunRef.current.delete(pageNumber);
     }
   }, [
-    availability,
     current,
     currentPageScanned,
     isCurrentGeneration,
     pdfDoc,
     pdfRef,
+    probeAvailability,
     recognizePage,
     setState,
   ]);
 
   const recognizeDocument = useCallback(async () => {
     const pdf = pdfRef.current ?? pdfDoc;
-    if (availability !== true || !pdf || documentStateRef.current.status === "running") {
+    if (
+      !pdf ||
+      documentStateRef.current.status === "running" ||
+      documentRunRef.current !== null ||
+      pageRunRef.current.size > 0
+    ) {
       return;
     }
 
     const generation = generationRef.current;
     const total = pdf.numPages;
+    documentRunRef.current = generation;
     setDocumentState({
       status: "running",
       completed: 0,
@@ -279,58 +343,80 @@ export function usePdfOcr({
 
     const startedAt = performance.now();
     let failedCount = 0;
-    for (let pageNumber = 1; pageNumber <= total; pageNumber += 1) {
-      if (!isCurrentGeneration(generation, pdf)) return;
-      const previous = pageStatesRef.current.get(pageNumber);
-      try {
-        const page = await pdf.getPage(pageNumber);
-        const scanned = await isProbablyScannedPage(page);
-        if (!isCurrentGeneration(generation, pdf)) return;
-        setScannedPages((pages) => new Map(pages).set(pageNumber, scanned));
-
-        if (scanned) {
-          setDocumentState((state) => ({
-            ...state,
-            scanned: state.scanned + 1,
-            currentPage: pageNumber,
-          }));
+    try {
+      if (!(await probeAvailability())) {
+        if (isCurrentGeneration(generation, pdf)) {
+          setDocumentState((state) => ({ ...state, status: "error" }));
+          setState(current, {
+            status: "error",
+            error: "Text recognition is unavailable. Try again.",
+          });
         }
-        if (!scanned || previous?.status === "done") {
+        return;
+      }
+      for (let pageNumber = 1; pageNumber <= total; pageNumber += 1) {
+        if (!isCurrentGeneration(generation, pdf)) return;
+        const previous = pageStatesRef.current.get(pageNumber);
+        try {
+          const page = await pdf.getPage(pageNumber);
+          const scanned = await isProbablyScannedPage(page);
+          if (!isCurrentGeneration(generation, pdf)) return;
+          setScannedPages((pages) => new Map(pages).set(pageNumber, scanned));
+
+          if (scanned) {
+            setDocumentState((state) => ({
+              ...state,
+              scanned: state.scanned + 1,
+              currentPage: pageNumber,
+            }));
+          }
+          if (!scanned || previous?.status === "done") {
+            setDocumentState((state) => ({
+              ...state,
+              completed: state.completed + 1,
+              skipped: state.skipped + 1,
+              currentPage: pageNumber,
+            }));
+            continue;
+          }
+
+          const outcome = await recognizePage(pageNumber, pdf, generation, page);
+          if (outcome === "cancelled") return;
+          if (outcome === "failed") failedCount += 1;
           setDocumentState((state) => ({
             ...state,
             completed: state.completed + 1,
-            skipped: state.skipped + 1,
+            failed: state.failed + (outcome === "failed" ? 1 : 0),
             currentPage: pageNumber,
           }));
-          continue;
+        } catch {
+          if (!isCurrentGeneration(generation, pdf)) return;
+          failedCount += 1;
+          setState(pageNumber, { status: "error", error: "Unable to inspect page for OCR." });
+          logError("pdf:ocr-page-failed");
+          setDocumentState((state) => ({
+            ...state,
+            completed: state.completed + 1,
+            failed: state.failed + 1,
+            currentPage: pageNumber,
+          }));
         }
-
-        const outcome = await recognizePage(pageNumber, pdf, generation, page);
-        if (outcome === "cancelled") return;
-        if (outcome === "failed") failedCount += 1;
-        setDocumentState((state) => ({
-          ...state,
-          completed: state.completed + 1,
-          failed: state.failed + (outcome === "failed" ? 1 : 0),
-          currentPage: pageNumber,
-        }));
-      } catch {
-        if (!isCurrentGeneration(generation, pdf)) return;
-        failedCount += 1;
-        setState(pageNumber, { status: "error", error: "Unable to inspect page for OCR." });
-        logError("pdf:ocr-page-failed");
-        setDocumentState((state) => ({
-          ...state,
-          completed: state.completed + 1,
-          failed: state.failed + 1,
-          currentPage: pageNumber,
-        }));
       }
+      if (!isCurrentGeneration(generation, pdf)) return;
+      setDocumentState((state) => ({ ...state, status: failedCount > 0 ? "error" : "done" }));
+      logPerf("pdf:ocr-document", startedAt, failedCount > 0 ? "partial-failure" : "success");
+    } catch {
+      if (isCurrentGeneration(generation, pdf)) {
+        setDocumentState((state) => ({ ...state, status: "error" }));
+        setState(current, {
+          status: "error",
+          error: "Text recognition is unavailable. Try again.",
+        });
+      }
+    } finally {
+      if (documentRunRef.current === generation) documentRunRef.current = null;
     }
-    if (!isCurrentGeneration(generation, pdf)) return;
-    setDocumentState((state) => ({ ...state, status: failedCount > 0 ? "error" : "done" }));
-    logPerf("pdf:ocr-document", startedAt, failedCount > 0 ? "partial-failure" : "success");
-  }, [availability, isCurrentGeneration, pdfDoc, pdfRef, recognizePage, setState]);
+  }, [current, isCurrentGeneration, pdfDoc, pdfRef, probeAvailability, recognizePage, setState]);
 
   // State updates commit the OCR layer after recognition returns. Re-run once the lines are
   // mounted so a query that was already committed can mark the newly-rendered spans.
@@ -341,7 +427,9 @@ export function usePdfOcr({
   const currentPageState = pageStates.get(current) ?? { status: "idle" as const };
   const currentError = currentPageState.status === "error" ? currentPageState.error : undefined;
   return {
-    ocrAvailable: availability === true,
+    // Keep controls visible until a stable positive probe or an explicit failure message. The
+    // bridge maps transient false probes to false, so hiding controls here would prevent retry.
+    ocrAvailable: availability !== false,
     availabilityResolved: availability !== null,
     currentPageScanned,
     currentPageState,

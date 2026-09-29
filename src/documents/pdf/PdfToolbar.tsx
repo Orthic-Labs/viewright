@@ -231,7 +231,11 @@ export function PdfToolbar({
               <button
                 type="button"
                 onClick={onRecognize}
-                disabled={ocrState === "running" || ocrState === "done"}
+                disabled={
+                  ocrState === "running" ||
+                  ocrState === "done" ||
+                  documentOcrState?.status === "running"
+                }
                 aria-label={ocrState === "running" ? "Recognizing text" : "Recognize text"}
                 title={ocrState === "done" ? "Text recognized" : "Recognize text"}
                 className="vr-press vr-focus rounded-md px-2 py-0.5 hover:text-paper disabled:cursor-default disabled:opacity-70"
@@ -251,7 +255,9 @@ export function PdfToolbar({
                 type="button"
                 onClick={onRecognizeDocument}
                 disabled={
-                  documentOcrState?.status === "running" || documentOcrState?.status === "done"
+                  documentOcrState?.status === "running" ||
+                  documentOcrState?.status === "done" ||
+                  ocrState === "running"
                 }
                 aria-label={
                   documentOcrState?.status === "running"
