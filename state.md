@@ -18,7 +18,9 @@ Last updated: 2026-09-30
   no claim that every graphics peak is eliminated. OCR was not the cause of that graphics peak.
 - 0.1.126 was signed, notarized, installed, & native-tested; follow-up tests exposed the repairs
   above. 0.1.127 browser acceptance uses hidden Chrome; native foreground testing stopped at Adrian's
-  request. Remaining installer verification is performed without opening ViewRight windows.
+  request. Installed 0.1.127 without relaunch: codesign, stapling, Gatekeeper, universal slices,
+  & installed binary equality to the mounted DMG all pass. Foreground acceptance of this build
+  remains intentionally unrun; the app is left closed.
 - Native OCR recognition of the copied scan passed through the actual Rust backend, but took
   73.49s; a separate canary passed in 88.63s & a later canary stalled. This does not prove cold-start
   or per-page latency fixed. A matching Swift Vision canary also stalled beyond 180s, isolating
@@ -28,6 +30,12 @@ Last updated: 2026-09-30
   format/regression guards, DOCX fidelity 24/24, native PDF 95/95, & bundled font test pass. The full Rust workspace passes 294 tests with
   the two live Vision checks excluded after the timing diagnosis; rustfmt & clippy pass.
   Hidden browser workflows cover stamp/ink/FreeText save, click placement, & source edit activation.
+- Source `d3020cace41d5b83b3ea0c42add2afd0ae3c47d3` is pushed; RightKit seal:
+  `viewright-0.1.127-d3020cac`. Signed/notarized/stapled `ViewRight_0.1.127_universal.dmg`:
+  25,996,121 bytes, SHA-256 `c7e910d3516c513643b3f403e77ce9be8e37cd40064717e4eb9d8af3fe5f0962`.
+  App notary `13e2f923-4ae5-4e86-b1b1-439469ad6cf7`; installer notary
+  `9b7e1189-3889-4d5d-bcb6-37d0081ccaf5`. Hardening clean. Prior 0.1.126 app is preserved at
+  `/Applications/.ViewRight-0.1.126-backup.app`.
 - Evidence: `.cache/pdf-fix-validation/` (native component diagnostics, memory samples, focused tests,
   hidden functional browser results). Mac build only; Windows & R2 publication remain separate.
 
