@@ -63,6 +63,25 @@ describe("MarkdownTextBuffer — raw/logical decomposition", () => {
     expect(buffer.toRaw()).toHaveLength(180_000);
     expect(performance.now() - started).toBeLessThan(100);
   });
+
+  it("returns the logical source itself for an all-LF document and memoizes the result", () => {
+    const buffer = doc("﻿# a\n\nb\n");
+    expect(buffer.toRaw()).toBe(buffer.logicalSource);
+    expect(buffer.toRaw()).toBe(buffer.toRaw());
+    const mixed = doc("a\nb\r\nc\rd");
+    expect(mixed.toRaw()).toBe("a\nb\r\nc\rd");
+    expect(mixed.toRaw()).toBe(mixed.toRaw());
+  });
+
+  it("still rejects a line-ending vector that does not match the logical newlines", () => {
+    const buffer = MarkdownTextBuffer.fromParts({
+      logicalSource: "a\nb\n",
+      lineEndings: ["\n"],
+      preferredLineEnding: "\n",
+      hasBom: false,
+    });
+    expect(() => buffer.toRaw()).toThrow(/newline count mismatch/);
+  });
 });
 
 describe("MarkdownTextBuffer — apply", () => {

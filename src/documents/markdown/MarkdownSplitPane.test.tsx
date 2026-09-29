@@ -162,7 +162,7 @@ describe("MarkdownSplitPane", () => {
       core = useMarkdownCoreContext();
       return null;
     };
-    const { container } = render(
+    const ui = (showSource: boolean) => (
       <SettingsProvider>
         <BlockDraftProvider registry={createBlockDraftRegistry()}>
           <MarkdownCoreProvider
@@ -173,7 +173,7 @@ describe("MarkdownSplitPane", () => {
             <CoreProbe />
             <MarkdownSplitPane
               text={"# Before\r\n"}
-              showSource
+              showSource={showSource}
               active
               onChange={onChange}
               onSave={vi.fn()}
@@ -181,10 +181,16 @@ describe("MarkdownSplitPane", () => {
             />
           </MarkdownCoreProvider>
         </BlockDraftProvider>
-      </SettingsProvider>,
+      </SettingsProvider>
     );
+    const { container, rerender } = render(ui(true));
+    const hybridHeading = () => container.querySelector(".vr-pm-markdown-doc h1")?.textContent;
+    const liveCore = () => {
+      if (!core) throw new Error("core missing");
+      return core as MarkdownDocumentCore;
+    };
 
-    expect(core?.snapshot().lineEndings).toEqual(["\r\n"]);
+    expect(liveCore().snapshot().lineEndings).toEqual(["\r\n"]);
     expect(screen.queryByRole("toolbar", { name: "Markdown tools" })).not.toBeInTheDocument();
 
     await waitFor(() => expect(container.querySelector(".cm-editor")).toBeInTheDocument(), {
@@ -195,17 +201,31 @@ describe("MarkdownSplitPane", () => {
       editor?.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: "# After\n" } });
     });
 
-    await waitFor(() =>
-      expect(container.querySelector(".vr-pm-markdown-doc h1")?.textContent).toBe("After"),
-    );
+    expect(liveCore().snapshot().logicalSource).toBe("# After\n");
     expect(onChange.mock.calls).toEqual([["# After\r\n"]]);
+    // The hybrid surface is hidden behind the drawer: it is not re-projected per Source edit.
+    expect(hybridHeading()).toBe("Before");
 
     act(() => {
       window.dispatchEvent(new Event("viewright:undo"));
     });
-    await waitFor(() =>
-      expect(container.querySelector(".vr-pm-markdown-doc h1")?.textContent).toBe("Before"),
-    );
+    expect(liveCore().snapshot().logicalSource).toBe("# Before\n");
+    expect(onChange).toHaveBeenLastCalledWith("# Before\r\n");
+    act(() => {
+      window.dispatchEvent(new Event("viewright:redo"));
+    });
+    expect(liveCore().snapshot().logicalSource).toBe("# After\n");
+    expect(onChange).toHaveBeenLastCalledWith("# After\r\n");
+
+    // Closing the drawer reveals the hybrid surface, which catches up with the core once.
+    rerender(ui(false));
+    expect(hybridHeading()).toBe("After");
+
+    // While visible, core history transitions project live.
+    act(() => {
+      window.dispatchEvent(new Event("viewright:undo"));
+    });
+    await waitFor(() => expect(hybridHeading()).toBe("Before"));
     expect(onChange).toHaveBeenLastCalledWith("# Before\r\n");
   }, 10_000);
 

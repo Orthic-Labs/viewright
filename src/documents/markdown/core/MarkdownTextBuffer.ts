@@ -55,6 +55,8 @@ export class MarkdownTextBuffer {
   readonly lineEndings: readonly MarkdownLineEnding[];
   readonly preferredLineEnding: MarkdownLineEnding;
   readonly hasBom: boolean;
+  /** Memoized {@link toRaw} result; buffers are immutable, so it never goes stale. */
+  private rawSource: string | undefined;
 
   private constructor(parts: MarkdownTextParts) {
     this.logicalSource = parts.logicalSource;
@@ -84,7 +86,17 @@ export class MarkdownTextBuffer {
    * from the line-ending vector. Always round-trips from `fromRaw`.
    */
   toRaw(): string {
-    return materializeMarkdownSource(this.logicalSource, this.lineEndings);
+    if (this.rawSource !== undefined) return this.rawSource;
+    // All-LF documents materialize to the logical source itself; skip the
+    // per-newline regex replace. The newline-count check keeps the
+    // mismatch assertion of `materializeMarkdownSource`.
+    const raw =
+      this.lineEndings.every((ending) => ending === "\n") &&
+      countLogicalNewlines(this.logicalSource) === this.lineEndings.length
+        ? this.logicalSource
+        : materializeMarkdownSource(this.logicalSource, this.lineEndings);
+    this.rawSource = raw;
+    return raw;
   }
 
   /**

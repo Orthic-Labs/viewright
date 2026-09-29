@@ -17,6 +17,7 @@
  * lazy; the core is usable as soon as `state.lifecycle === "ready"`.
  */
 
+import { ChangeSet } from "@codemirror/state";
 import { MarkdownChangeMap } from "./MarkdownChangeMap";
 import { MarkdownHistory } from "./MarkdownHistory";
 import { MarkdownNodeIdFactory } from "./MarkdownNodeIdFactory";
@@ -28,7 +29,12 @@ import { splitRawMarkdownSource } from "./markdownTextEdits";
 import { incHistoryEntries, incSourceWrites } from "../../perfEventCounters";
 import type { MarkdownSourceMap } from "./MarkdownSourceMap";
 import type { MarkdownNodeId } from "./MarkdownNodeIdFactory";
-import type { MarkdownAppliedCommand, MarkdownTextEdit } from "./types";
+import type {
+  MarkdownAppliedCommand,
+  MarkdownHistoryGroup,
+  MarkdownResolvedTextEdit,
+  MarkdownTextEdit,
+} from "./types";
 import type {
   MarkdownCommand,
   MarkdownCommitSummary,
@@ -342,22 +348,26 @@ export class MarkdownDocumentCore {
     const group = this.history.takeUndoGroup();
     if (!group) return null;
     let nextBuffer = this.buffer;
+    const applied: (readonly MarkdownResolvedTextEdit[])[] = [];
     for (const command of [...group.commands].reverse()) {
       nextBuffer = nextBuffer.applyResolved(command.inverse);
+      applied.push(command.inverse);
     }
     this.history.pushUndoneGroup(group);
-    return this.commitHistoryTransition(nextBuffer, group, "undo");
+    return this.commitHistoryTransition(nextBuffer, group, applied, "undo");
   }
 
   redo(): MarkdownCommitSummary | null {
     const group = this.history.takeRedoGroup();
     if (!group) return null;
     let nextBuffer = this.buffer;
+    const applied: (readonly MarkdownResolvedTextEdit[])[] = [];
     for (const command of group.commands) {
       nextBuffer = nextBuffer.applyResolved(command.resolved);
+      applied.push(command.resolved);
     }
     this.history.pushRedoneGroup(group);
-    return this.commitHistoryTransition(nextBuffer, group, "redo");
+    return this.commitHistoryTransition(nextBuffer, group, applied, "redo");
   }
 
   /**
@@ -374,17 +384,15 @@ export class MarkdownDocumentCore {
         `MarkdownDocumentCore: cannot replaceFromExternal() in lifecycle '${this.lifecycle}'`,
       );
     }
-    const oldLogical = this.buffer.logicalSource;
-    const oldRaw = this.buffer.toRaw();
-    if (oldRaw === newLogicalSource) {
-      return this.buildExternalSummary(
-        oldLogical,
-        oldLogical,
-        this.sourceMap,
-        this.sourceMap,
-        true,
-      );
+    // No-op fast path: the 90 ms edit-text mirror feeds the core's own
+    // published raw source straight back here after every typing pause.
+    // `toRaw()` is memoized per buffer and is the exact string the core
+    // published, so the common case is a reference-equal O(1) check and
+    // nothing below (normalization, reconcile, id intersection) runs.
+    if (newLogicalSource === this.buffer.toRaw()) {
+      return this.buildExternalNoopSummary();
     }
+    const oldLogical = this.buffer.logicalSource;
     // Normalize the incoming raw source through the buffer so CRLF
     // line endings are handled exactly like initial construction.
     const newParts = splitRawMarkdownSource(newLogicalSource);
@@ -416,14 +424,15 @@ export class MarkdownDocumentCore {
     this.revisionNumber = newMap.revision;
     this.history.clear();
     this.sourceMapCache.clear();
-    const summary = this.buildExternalSummary(oldLogical, newLogical, oldMap, newMap, false);
+    const summary = this.buildExternalSummary(oldLogical, newLogical, oldMap, newMap);
     this.notifySubscribers(summary, newMap);
     return summary;
   }
 
   private commitHistoryTransition(
     nextBuffer: MarkdownTextBuffer,
-    group: import("./types").MarkdownHistoryGroup,
+    group: MarkdownHistoryGroup,
+    appliedEdits: readonly (readonly MarkdownResolvedTextEdit[])[],
     origin: "undo" | "redo",
   ): MarkdownCommitSummary {
     const oldLogical = this.buffer.logicalSource;
@@ -431,17 +440,37 @@ export class MarkdownDocumentCore {
     // History transitions already have an exact target buffer from resolved
     // edits. Build one bounded linear span for reconciliation; the LCS differ
     // is intentionally reserved for the public diff helper, never undo/redo.
-    const diff = diffMarkdownTransition(oldLogical, nextLogical);
-    const mapped = this.buffer.apply(diff);
-    const changeMap = new MarkdownChangeMap(mapped.changeMap.codeMirror);
+    // The applied edits bound where the two sources can differ, so the
+    // prefix/suffix scan resumes from the known-unchanged boundaries instead
+    // of walking the whole document; the resulting span is identical.
+    const bounds = unchangedBoundsForAppliedEdits(
+      appliedEdits,
+      oldLogical.length,
+      nextLogical.length,
+    );
+    const diff = diffMarkdownTransition(oldLogical, nextLogical, bounds.prefix, bounds.suffix);
+    // Same change map `this.buffer.apply(diff)` would build, without
+    // re-applying the edit to the old buffer.
+    const changeMap = new MarkdownChangeMap(
+      ChangeSet.of(
+        diff.map((edit) => ({ from: edit.from, to: edit.to, insert: edit.insert })),
+        oldLogical.length,
+      ),
+    );
     const oldMap = this.sourceMap;
-    const newMap = reconcileMarkdownSourceMap({
-      oldMap,
-      newLogicalSource: nextLogical,
-      newRevision: this.revisionNumber + 1,
-      changeMap,
-      ids: this.nodeIds,
-    });
+    // Undo right after an edit, and undo/redo ping-pong, land on a source
+    // whose map is already cached; reuse it exactly as `applyCommand` does.
+    const cachedMap = this.sourceMapCache.get(nextLogical);
+    const newMap = cachedMap
+      ? { ...cachedMap, revision: this.revisionNumber + 1, logicalSource: nextLogical }
+      : reconcileMarkdownSourceMap({
+          oldMap,
+          newLogicalSource: nextLogical,
+          newRevision: this.revisionNumber + 1,
+          changeMap,
+          ids: this.nodeIds,
+        });
+    this.rememberSourceMap(oldLogical, oldMap);
     this.rememberSourceMap(nextLogical, newMap);
     incSourceWrites(1);
     this.buffer = nextBuffer;
@@ -503,20 +532,26 @@ export class MarkdownDocumentCore {
     }
   }
 
+  /**
+   * Summary for a `replaceFromExternal` call whose raw source already
+   * matches the buffer: same revision, every node preserved.
+   */
+  private buildExternalNoopSummary(): MarkdownCommitSummary {
+    const logical = this.buffer.logicalSource;
+    return this.buildExternalSummary(logical, logical, this.sourceMap, this.sourceMap);
+  }
+
   private buildExternalSummary(
     oldLogical: string,
     newLogical: string,
     oldMap: MarkdownSourceMap,
     newMap: MarkdownSourceMap,
-    noop: boolean,
   ): MarkdownCommitSummary {
-    void noop;
     // External replacement must preserve PM's structural selection mapping;
     // any pending local hint belongs to prior surface activity.
     this.consumeSelectionHint();
-    const preserved = newMap.nodes
-      .filter((n) => oldMap.nodes.some((o) => o.id === n.id))
-      .map((n) => n.id);
+    const preserved =
+      oldMap === newMap ? newMap.nodes.map((n) => n.id) : computePreservedNodeIds(oldMap, newMap);
     return {
       revision: newMap.revision,
       oldToNew: [],
@@ -600,20 +635,35 @@ function countNewlines(text: string): number {
  * Returns one ordered edit spanning the changed middle of two sources.
  * Prefix/suffix scans are O(n), avoid quadratic LCS work on large documents,
  * and preserve exact target text for source-map reconciliation.
+ *
+ * `knownPrefix` / `knownSuffix` are lengths the caller already knows to be a
+ * common prefix / common suffix of both sources. The scans resume from those
+ * boundaries, so the result is identical to scanning from the ends while the
+ * work stays bounded by the changed region.
  */
-function diffMarkdownTransition(oldSource: string, newSource: string): readonly MarkdownTextEdit[] {
-  if (oldSource === newSource) return [];
-  let prefix = 0;
+function diffMarkdownTransition(
+  oldSource: string,
+  newSource: string,
+  knownPrefix = 0,
+  knownSuffix = 0,
+): readonly MarkdownTextEdit[] {
   const sharedPrefixLength = Math.min(oldSource.length, newSource.length);
+  let prefix = Math.min(knownPrefix, sharedPrefixLength);
   while (
     prefix < sharedPrefixLength &&
     oldSource.charCodeAt(prefix) === newSource.charCodeAt(prefix)
   ) {
     prefix++;
   }
+  // A full-length common prefix of equal-length sources means no change.
+  if (prefix === oldSource.length && prefix === newSource.length) return [];
 
-  let oldEnd = oldSource.length;
-  let newEnd = newSource.length;
+  // The suffix scan never crosses `prefix`; resuming from the known common
+  // suffix (clamped to that limit) reaches exactly the state a scan from the
+  // ends would reach.
+  const skip = Math.min(knownSuffix, oldSource.length - prefix, newSource.length - prefix);
+  let oldEnd = oldSource.length - skip;
+  let newEnd = newSource.length - skip;
   while (
     oldEnd > prefix &&
     newEnd > prefix &&
@@ -631,6 +681,46 @@ function diffMarkdownTransition(oldSource: string, newSource: string): readonly 
       inheritMode: "preserve",
     },
   ];
+}
+
+/**
+ * Composes the per-command edit lists a history transition applied (each
+ * expressed against the document the previous list produced) and returns how
+ * much of the two sources is provably untouched: the common prefix before the
+ * first change and the common suffix after the last one. Returns `{0, 0}` (a
+ * full scan) whenever the composed lengths do not describe the two sources,
+ * so the bounds are only used when they are exact.
+ */
+function unchangedBoundsForAppliedEdits(
+  appliedEdits: readonly (readonly MarkdownResolvedTextEdit[])[],
+  oldLength: number,
+  newLength: number,
+): { prefix: number; suffix: number } {
+  const unknown = { prefix: 0, suffix: 0 };
+  try {
+    let composed: ChangeSet | null = null;
+    for (const edits of appliedEdits) {
+      if (edits.length === 0) continue;
+      const step = ChangeSet.of(
+        edits.map((edit) => ({ from: edit.from, to: edit.to, insert: edit.insert })),
+        composed ? composed.newLength : oldLength,
+      );
+      composed = composed ? composed.compose(step) : step;
+    }
+    if (!composed || composed.length !== oldLength || composed.newLength !== newLength) {
+      return unknown;
+    }
+    let firstFromA = -1;
+    let lastToA = oldLength;
+    composed.iterChangedRanges((fromA, toA) => {
+      if (firstFromA < 0) firstFromA = fromA;
+      lastToA = toA;
+    });
+    if (firstFromA < 0) return unknown;
+    return { prefix: firstFromA, suffix: oldLength - lastToA };
+  } catch {
+    return unknown;
+  }
 }
 
 function computePreservedNodeIds(
