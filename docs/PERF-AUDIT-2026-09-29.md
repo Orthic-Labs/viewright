@@ -335,3 +335,53 @@ requires Safari 16.4 — set it to the real floor.
 
 Each step: focused tests first, `pnpm verify`, then installed-app acceptance on Mac and Windows for
 anything touching native, startup, PDF, DOCX or file handling (`docs/agent-rules.md`).
+
+---
+
+## Status — batch 1 landed (2026-09-29)
+
+Merged to `main` via `claude/wonderful-shannon-mh2vpu`. Source verification on Linux: `pnpm verify:js`
+green (262 files / 2,284 tests, guards, fonts, 24/24 DOCX fidelity, build, format graph, mac-assoc);
+Rust fmt/check/regression guards/274 tests green; clippy shows only the 6 pre-existing Linux-only
+dead-code errors; `pnpm audit --prod` clean.
+
+| Item | Result (Node, 250k chars unless noted) |
+|---|---|
+| 0.1 Newline edits (windowed reconcile + indexed global match) | Enter 2.0–3.7 s → ~18 ms; 50k ~300 ms → ~10 ms |
+| 0.2 Hidden hybrid skips projection while Source drawer is open | 0 projections while hidden, 1 on reveal |
+| 0.3 Undo/redo reuses cached maps + composed change maps | 27–41 ms → ~8 ms |
+| 0.5 `replaceFromExternal` no-op early return | 60–107 ms → ~0.2 ms |
+| Tier 1.1/1.4 Launch file opens first; `loadSession` in parallel | tabs placed in final order, no jump |
+| Tier 1.8/1.9 Font preload (Inter + Sentient), favicon 404 removed | — |
+| Tier 2.1 Stable `requestViewChange` | uninvolved panes no longer re-render on tab switch |
+| Tier 2.3 Diagnostics ring in memory, idle/pagehide flush | no localStorage I/O per event |
+| Tier 2.4 Bounded `untitledTitle` | — |
+| Tier 3.1 `xattr` subprocess → `libc::removexattr` | — |
+| Tier 3.3 Dead `fetch_prepared_pdf_save_candidate` removed | — |
+| Tier 4.1–4.4, 4.7, 4.8, 4.11 Shiki curated (2 themes, curated langs, one instance, binary WASM + JS-engine fallback), KaTeX woff2-only + deduped, module graph out of dist, QA fixtures + pdfBench out of prod | dist 19.1 MB → 16.0 MB |
+| Tier 4.12 (part) `strip = "symbols"`, lopdf without chrono/jiff/time (rayon kept: 2× faster `load_mem`) | — |
+
+Deliberately **not** shipped:
+- `compose_pdf_preview` raw `Response` — `crates/pdf/src/save.rs:12-16` records that the raw response
+  path fails in WKWebView. Planned instead: serve the candidate through `viewright-stream`.
+- Editor code-fence syntax colouring — it never worked before; enabling it waits for item 0.6's
+  decoration-mapping/cache fixes (`FENCE_SYNTAX_TOKENS_ENABLED` in `codeFenceHighlight.ts`).
+
+### Native validation required before release (not possible from Linux)
+
+**macOS (installed, notarized build):**
+1. `cargo check`/`clippy` for `aarch64-apple-darwin` (new `libc::removexattr` path in `path_broker.rs`).
+2. Download a file (so it carries `com.apple.quarantine`), open it via drag-drop and via Finder "Open
+   With"; `xattr -l <file>` before/after shows the attribute removed; no Gatekeeper prompt.
+3. Markdown Preview code blocks are syntax-coloured (Shiki loads `assets/onig-*.wasm` over the app
+   protocol); try js, ts, python, rust, go, swift, and an unknown language (plain text).
+4. Math renders (KaTeX woff2 only); a Mermaid diagram with math labels renders.
+5. Double-click a `.md` in Finder while ViewRight is closed with a saved multi-tab session: the clicked
+   file is active first, tabs never jump, other tabs restore in the background.
+6. Large Markdown (≥50k chars): Enter, paste, undo/redo feel instant; typing in the Source drawer, then
+   closing it, shows the updated rendered view with the caret in place.
+7. PDF edit mode: edit text, undo, redo, save (preview path unchanged, but lopdf features changed).
+8. Settings → Diagnostics on/off still honoured; logs still recorded after a quit/relaunch.
+
+**Windows (installed, signed build):** items 3–8, plus confirm no regression in clipboard paste and
+file associations.
