@@ -119,11 +119,33 @@ export function displayTitle(path: string): string {
 }
 
 /** Notepad-style: name an unsaved doc by its first 1-2 words. */
+// Called per edit notify by live titles, sidebar rows and the palette, so it must not touch the whole
+// buffer (the old `trim().split(/\s+/)` allocated an array of every word in a multi-MB paste). Sticky
+// scans read only leading whitespace, the gap between the two words and ≤29 chars of each word —
+// enough to decide the 28-char truncation — so the output is identical to the split version.
+const UNTITLED_TITLE_MAX = 28;
+const TITLE_WS = /\s*/y;
+const TITLE_WORD = /\S{1,29}/y;
+
 export function untitledTitle(text: string): string {
-  const t = text.trim();
-  if (!t) return "Untitled";
-  const words = t.split(/\s+/).slice(0, 2).join(" ");
-  return (words.length > 28 ? `${words.slice(0, 28)}…` : words) || "Untitled";
+  TITLE_WS.lastIndex = 0;
+  TITLE_WS.exec(text);
+  TITLE_WORD.lastIndex = TITLE_WS.lastIndex;
+  const first = TITLE_WORD.exec(text);
+  if (!first) return "Untitled";
+  let title = first[0];
+  // A ≤28-char match means the first word ended here; a longer one is truncated regardless.
+  if (title.length <= UNTITLED_TITLE_MAX) {
+    const wordEnd = TITLE_WORD.lastIndex;
+    TITLE_WS.lastIndex = wordEnd;
+    TITLE_WS.exec(text);
+    if (TITLE_WS.lastIndex > wordEnd) {
+      TITLE_WORD.lastIndex = TITLE_WS.lastIndex;
+      const second = TITLE_WORD.exec(text);
+      if (second) title += ` ${second[0]}`;
+    }
+  }
+  return title.length > UNTITLED_TITLE_MAX ? `${title.slice(0, UNTITLED_TITLE_MAX)}…` : title;
 }
 
 // Windows reserved device names — illegal as a base file name (with or without an extension).
