@@ -129,6 +129,9 @@ export function resolveShikiLanguage(language: string | null | undefined): strin
 async function createRegexEngine() {
   try {
     const { createOnigurumaEngine } = await import("shiki/engine/oniguruma");
+    // Hand Shiki bytes, never the Response: for a Response it calls `instantiateStreaming`, which
+    // rejects unless the asset protocol serves `application/wasm`. Any fetch or instantiate failure
+    // lands in the catch below and falls back to the JavaScript regex engine.
     return await createOnigurumaEngine(() =>
       fetch(onigWasmUrl).then((response) => {
         if (!response.ok) throw new Error(`Shiki WASM failed to load (${response.status})`);

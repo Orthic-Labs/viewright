@@ -56,8 +56,12 @@ type ThemedLines = ReadonlyArray<
   ReadonlyArray<{ content: string; offset: number; variants: Record<string, { color?: string }> }>
 >;
 
+// Off until the mapping/rebuild/cache fixes ship together: docs/PERF-AUDIT-2026-09-29.md item 0.6.
+const FENCE_SYNTAX_TOKENS_ENABLED = false;
+
 /** Tokenizes one fence with the shared lazy Shiki highlighter; unknown languages stay plain text. */
 async function tokenizeFence(site: FenceSite): Promise<readonly TokenSpec[]> {
+  if (!FENCE_SYNTAX_TOKENS_ENABLED) return [];
   const hl = await getShikiHighlighter();
   const lang = (await ensureShikiLanguage(hl, site.language || "text")) ?? "text";
   const lines = hl.codeToTokensWithThemes(site.content, {
@@ -317,10 +321,12 @@ export function codeFenceHighlightPlugin(): Plugin<CodeFenceHighlightState> {
               return;
             }
             const highlighterStartedAt = performance.now();
-            try {
-              await getShikiHighlighter();
-            } catch {
-              // Each fence retries through tokenizeFence and falls back to plain text.
+            if (FENCE_SYNTAX_TOKENS_ENABLED) {
+              try {
+                await getShikiHighlighter();
+              } catch {
+                // Each fence retries through tokenizeFence and falls back to plain text.
+              }
             }
             metrics.highlighterLoadMs ??= performance.now() - highlighterStartedAt;
             // Visible / active first — this is the first useful paint.

@@ -17,43 +17,17 @@ import {
   resetCodeFenceHighlightMetrics,
 } from "./codeFenceHighlight";
 
-const highlighterState = vi.hoisted(() => ({ delayMs: 0 }));
+// Editor fence tokens are off (PERF-AUDIT-2026-09-29 item 0.6): the plugin must not touch Shiki.
+const shiki = vi.hoisted(() => ({
+  getShikiHighlighter: vi.fn(),
+  ensureShikiLanguage: vi.fn(),
+}));
 
-vi.mock("../shikiHighlighter", () => {
-  const themeColors: Record<string, string> = {
-    "github-light": "#111111",
-    "github-dark": "#eeeeee",
-  };
-  const highlighter = {
-    // Like Shiki, each token's `variants` is keyed by the keys of `options.themes`.
-    codeToTokensWithThemes: (code: string, options: { themes: Record<string, string> }) => [
-      [
-        {
-          content: code,
-          offset: 0,
-          variants: Object.fromEntries(
-            Object.entries(options.themes).map(([key, theme]) => [
-              key,
-              { color: themeColors[theme] },
-            ]),
-          ),
-        },
-      ],
-    ],
-  };
-  return {
-    SHIKI_LIGHT_THEME: "github-light",
-    SHIKI_DARK_THEME: "github-dark",
-    getShikiHighlighter: async () => highlighter,
-    // The grammar load is the async step a real job waits on while typing supersedes it.
-    ensureShikiLanguage: async (_highlighter: unknown, language: string) => {
-      if (highlighterState.delayMs > 0) {
-        await new Promise((resolve) => setTimeout(resolve, highlighterState.delayMs));
-      }
-      return language === "unsupported-language" ? null : language;
-    },
-  };
-});
+vi.mock("../shikiHighlighter", () => ({
+  SHIKI_LIGHT_THEME: "github-light",
+  SHIKI_DARK_THEME: "github-dark",
+  ...shiki,
+}));
 
 function sourceWithFences(count: number): string {
   const fence = "```";
@@ -117,7 +91,6 @@ describe("Contract 14 §5.2.2 — code-fence highlight lifecycle", () => {
   afterEach(() => {
     view?.destroy();
     view = null;
-    highlighterState.delayMs = 0;
     resetCodeFenceHighlightMetrics();
   });
 
@@ -172,37 +145,36 @@ describe("Contract 14 §5.2.2 — code-fence highlight lifecycle", () => {
     host.remove();
   });
 
-  it("decorates fence text with light and dark token colours", async () => {
+  it("applies no token decorations and never loads Shiki while fence tokens are off", async () => {
     resetCodeFenceHighlightMetrics();
     const host = document.createElement("div");
     document.body.appendChild(host);
     view = new EditorView(host, {
       state: EditorState.create({
-        doc: markdownToPmDoc(sourceWithFences(1)),
+        doc: markdownToPmDoc(sourceWithFences(3)),
         plugins: [codeFenceHighlightPlugin()],
       }),
     });
     await waitForPaints(300);
-    const token = host.querySelector<HTMLElement>(".vr-code-token");
-    expect(token?.textContent).toBe("const value0 = 0;");
-    expect(token?.style.getPropertyValue("--shiki-light")).toBe("#111111");
-    expect(token?.style.getPropertyValue("--shiki-dark")).toBe("#eeeeee");
+    expect(codeFenceHighlightMetrics().completedJobs).toBeGreaterThan(0);
+    expect(host.querySelector(".vr-code-token")).toBeNull();
+    expect(shiki.getShikiHighlighter).not.toHaveBeenCalled();
+    expect(shiki.ensureShikiLanguage).not.toHaveBeenCalled();
     host.remove();
   });
 
   it("drops stale highlight jobs after active typing supersedes them", async () => {
     resetCodeFenceHighlightMetrics();
-    highlighterState.delayMs = 100;
     const host = document.createElement("div");
     document.body.appendChild(host);
     view = new EditorView(host, {
       state: EditorState.create({
-        doc: markdownToPmDoc(sourceWithFences(4)),
+        // Enough off-screen fences that the job is still working through its paint-spaced
+        // batches when the newer text transaction lands.
+        doc: markdownToPmDoc(sourceWithFences(40)),
         plugins: [codeFenceHighlightPlugin()],
       }),
     });
-    // Allow the first post-paint job to enter the delayed highlighter, then
-    // dispatch a newer text transaction while it is still in flight.
     await waitForPaints(100);
     view.dispatch(view.state.tr.insertText("!"));
     await waitForPaints(250);
