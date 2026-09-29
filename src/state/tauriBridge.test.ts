@@ -332,8 +332,7 @@ describe("composePdfPreview", () => {
   });
 
   it("sends source path/sha/commands and derives affectedPages from the request's own commands", async () => {
-    // `compose_pdf_preview` returns a raw `tauri::ipc::Response`, which reaches JS as an ArrayBuffer.
-    const candidateBytes = new Uint8Array([1, 2, 3, 4]).buffer;
+    const candidateBytes = [1, 2, 3, 4];
     core.invoke.mockResolvedValueOnce(candidateBytes);
 
     const request = {

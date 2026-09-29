@@ -6,11 +6,9 @@
 //!
 //! These five commands are the frozen IPC surface (`lib.rs`'s `generate_handler!`). The
 //! caller-less `fetch_prepared_pdf_save_candidate` was removed (`prepare_pdf_save` already returns
-//! the candidate bytes), and `compose_pdf_preview` returns its candidate as a raw
-//! `tauri::ipc::Response` body instead of a JSON number array.
+//! the candidate bytes).
 
 use base64::Engine;
-use tauri::ipc::Response;
 use tauri::{AppHandle, Manager, State};
 
 use crate::path_broker::PathBroker;
@@ -79,15 +77,15 @@ pub async fn list_pdf_fonts() -> Result<Vec<PdfFontCatalogEntry>, PdfEditError> 
 /// in-memory, unsaved-edit preview re-render. Memory only — no token, no retained candidate, no
 /// writes (this command never touches `request.source_path` except to read it).
 ///
-/// The candidate goes back as a raw [`Response`] body (an `ArrayBuffer` on the JS side), not a
-/// serde `Vec<u8>` — that would serialize as a JSON number array (~3.6 bytes per PDF byte) and
-/// materialize a same-length JS number array on every edit/undo/redo. Errors still serialize as
-/// the usual JSON `PdfEditError`.
+/// Deliberately `Vec<u8>` (a JSON byte array), NOT a raw `tauri::ipc::Response`: the raw response
+/// path fails during stream decoding on WKWebView (see `viewright-pdf`'s `save.rs` module doc,
+/// lines 12-16). To cut the JSON cost, serve the candidate through the existing ranged
+/// `viewright-stream` protocol, which already works on WKWebView — don't switch to `Response`.
 #[tauri::command]
 pub async fn compose_pdf_preview(
     request: ComposePdfPreviewRequest,
     broker: State<'_, PathBroker>,
-) -> Result<Response, PdfEditError> {
+) -> Result<Vec<u8>, PdfEditError> {
     // Authorization stays ahead of the heavy work; the disk read + SHA-256 + full recompose run on
     // a blocking-pool thread so a large document can't starve the async runtime's core workers.
     let read_path = authorize_existing_for_read(&request.source_path, &broker)
@@ -99,7 +97,7 @@ pub async fn compose_pdf_preview(
         }
 
         let candidate = compose_candidate(&bytes, &request.source_commands, FontCatalog::shared())?;
-        Ok(Response::new(candidate.bytes))
+        Ok(candidate.bytes)
     })
     .await
     .map_err(|_| PdfEditError::VerificationFailed)?
