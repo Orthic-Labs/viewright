@@ -1,5 +1,6 @@
 export type MarkdownPerformanceOperation =
   | "input-latency"
+  | "newline-edit"
   | "local-source-patch"
   | "undo-redo"
   | "paste"
@@ -28,6 +29,8 @@ export const M5_MARKDOWN_PERFORMANCE_BUDGETS: Readonly<
   Record<MarkdownPerformanceOperation, number>
 > = {
   "input-latency": 32,
+  /** Enter, soft break and paragraph join: same interactive budget as typing. */
+  "newline-edit": 32,
   "local-source-patch": 32,
   "undo-redo": 50,
   paste: 100,
