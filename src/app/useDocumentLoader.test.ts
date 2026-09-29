@@ -161,4 +161,41 @@ describe("useDocumentLoader", () => {
     expect(result.current.openDocs).toHaveLength(1);
     expect(result.current.openDocs[0].path).toBe("D:\\granted\\abc");
   });
+
+  it("open({ keepError: true }) leaves an existing error alone; a plain open clears it", async () => {
+    const { result } = renderHook(() => useHarness());
+    await act(async () => {
+      await result.current.loader.open("D:\\docs\\legacy.doc");
+    });
+    const unsupported = result.current.error;
+    expect(unsupported).toContain("DOC");
+
+    await act(async () => {
+      await result.current.loader.open(FILE, { background: true, keepError: true });
+    });
+    expect(result.current.openDocs).toHaveLength(1);
+    expect(result.current.error).toBe(unsupported);
+
+    await act(async () => {
+      await result.current.loader.open(FILE);
+    });
+    expect(result.current.error).toBeNull();
+  });
+
+  it("open({ arrange }) places the new tab in the same update that adds it", async () => {
+    const { result } = renderHook(() => useHarness());
+    await act(async () => {
+      await result.current.loader.open("D:\\docs\\b.md", { background: true });
+    });
+    await act(async () => {
+      await result.current.loader.open("D:\\docs\\a.md", {
+        background: true,
+        arrange: (docs) => [...docs].sort((x, y) => x.path.localeCompare(y.path)),
+      });
+    });
+    expect(result.current.openDocs.map((d) => d.path)).toEqual([
+      "D:\\docs\\a.md",
+      "D:\\docs\\b.md",
+    ]);
+  });
 });

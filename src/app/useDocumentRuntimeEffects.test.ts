@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LoadedDocument, ViewMode } from "../documents/types";
 import { handleOpenFileEvent, useDocumentRuntimeEffects } from "./useDocumentRuntimeEffects";
+import type { OpenDocumentOptions } from "./useDocumentLoader";
 
 const bridge = vi.hoisted(() => ({
   getInitialOpenPaths: vi.fn<() => Promise<string[]>>(),
@@ -46,17 +47,24 @@ const doc = (path: string): LoadedDocument => ({
   content: path,
 });
 
-const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+const wait = (ms = 0) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** Minimal tab state around the hook: open() reads (async), appends, and activates unless background. */
+/**
+ * Minimal tab state around the hook: open() reads (async, optional per-path delay), inserts via the
+ * caller's `arrange` like the real loader, and activates unless background. Every distinct committed
+ * tab order is recorded in `orders`.
+ */
 function renderLaunch({
   failingPaths = new Set<string>(),
   restoreSession = true,
+  readDelayMs = {},
 }: {
   failingPaths?: Set<string>;
   restoreSession?: boolean;
+  readDelayMs?: Record<string, number>;
 } = {}) {
   const calls: string[] = [];
+  const orders: string[][] = [];
   const setRestoringSession = vi.fn();
   const refreshLibrary = vi.fn(async () => {});
   const restoreSetupRecovery = vi.fn(async () => null);
@@ -77,15 +85,20 @@ function renderLaunch({
       setActivePath(path);
     }, []);
     const open = useCallback(
-      async (path: string, opts: { background?: boolean; deferLibraryRefresh?: boolean } = {}) => {
+      async (path: string, opts: OpenDocumentOptions = {}) => {
         calls.push(`open:${path}${opts.background ? ":bg" : ""}`);
-        await tick();
+        await wait(readDelayMs[path] ?? 0);
         if (failingPaths.has(path)) return;
-        setOpenDocs((prev) => (prev.some((d) => d.path === path) ? prev : [...prev, doc(path)]));
+        setOpenDocs((prev) => {
+          const docs = prev.some((d) => d.path === path) ? prev : [...prev, doc(path)];
+          return opts.arrange ? opts.arrange(docs) : docs;
+        });
         if (!opts.background) await activate(path);
       },
       [activate],
     );
+    const order = openDocs.map((d) => d.path);
+    if (order.join("|") !== orders.at(-1)?.join("|")) orders.push(order);
     useDocumentRuntimeEffects({
       openDocs,
       activePath,
@@ -111,7 +124,18 @@ function renderLaunch({
   });
   const settled = () =>
     waitFor(() => expect(setRestoringSession).toHaveBeenLastCalledWith(false), { timeout: 2000 });
-  return { ...hook, calls, settled, refreshLibrary };
+  return { ...hook, calls, orders, settled, refreshLibrary };
+}
+
+/** Each committed order only ever ADDS tabs: tabs already shown keep their relative order. */
+function expectNoReorder(orders: string[][]) {
+  for (let i = 1; i < orders.length; i++) {
+    const shown = new Set(orders[i - 1]);
+    expect(
+      orders[i].filter((path) => shown.has(path)),
+      `order ${i}: ${orders[i].join(", ")}`,
+    ).toEqual(orders[i - 1]);
+  }
 }
 
 describe("launch restore ordering", () => {
@@ -190,6 +214,75 @@ describe("launch restore ordering", () => {
     expect(result.current.activePath).toBe("/s/b.md");
     // It keeps its session slot.
     expect(result.current.openDocs.map((d) => d.path)).toEqual(["/s/a.md", "/s/b.md"]);
+  });
+
+  it("inserts every tab at its final position so the launched tab never moves", async () => {
+    localStorage.setItem("vr.session.open", JSON.stringify(["untitled:1"]));
+    bridge.getInitialOpenPaths.mockResolvedValue(["/launch/new.md"]);
+    bridge.loadSession.mockResolvedValue([
+      ["/s/a.md", false],
+      ["/s/b.md", true],
+      ["/s/c.md", false],
+      ["/s/d.md", false],
+      ["/s/e.md", false],
+    ]);
+    // Reads finish out of session order so the restore's concurrent opens land shuffled.
+    const { result, orders, settled } = renderLaunch({
+      readDelayMs: { "/s/a.md": 30, "/s/c.md": 5, "/s/d.md": 20, "/s/e.md": 0 },
+    });
+    await settled();
+
+    const final = ["untitled:1", "/s/a.md", "/s/b.md", "/s/c.md", "/s/d.md", "/s/e.md"];
+    expect(result.current.openDocs.map((d) => d.path)).toEqual([...final, "/launch/new.md"]);
+    // The launched tab first appears last, and every later commit only inserts session tabs
+    // before it without re-ordering anything already shown.
+    const firstWithLaunch = orders.find((order) => order.includes("/launch/new.md"));
+    expect(firstWithLaunch?.at(-1)).toBe("/launch/new.md");
+    expectNoReorder(orders);
+  });
+
+  it("puts a launched file that was in the session straight into its saved slot", async () => {
+    bridge.getInitialOpenPaths.mockResolvedValue(["/s/c.md"]);
+    bridge.loadSession.mockResolvedValue([
+      ["/s/a.md", true],
+      ["/s/b.md", false],
+      ["/s/c.md", false],
+      ["/s/d.md", false],
+    ]);
+    const { result, orders, settled } = renderLaunch({
+      readDelayMs: { "/s/a.md": 20, "/s/d.md": 0, "/s/b.md": 10 },
+    });
+    await settled();
+
+    expect(result.current.activePath).toBe("/s/c.md");
+    expect(result.current.openDocs.map((d) => d.path)).toEqual([
+      "/s/a.md",
+      "/s/b.md",
+      "/s/c.md",
+      "/s/d.md",
+    ]);
+    expectNoReorder(orders);
+  });
+
+  it("keeps restored tabs in session order as they arrive when nothing was launched", async () => {
+    bridge.loadSession.mockResolvedValue([
+      ["/s/a.md", true],
+      ["/s/b.md", false],
+      ["/s/c.md", false],
+      ["/s/d.md", false],
+    ]);
+    const { result, orders, settled } = renderLaunch({
+      readDelayMs: { "/s/b.md": 25, "/s/c.md": 10, "/s/d.md": 0 },
+    });
+    await settled();
+
+    expect(result.current.openDocs.map((d) => d.path)).toEqual([
+      "/s/a.md",
+      "/s/b.md",
+      "/s/c.md",
+      "/s/d.md",
+    ]);
+    expectNoReorder(orders);
   });
 
   it("falls back to the session's active tab when the launched file fails to open", async () => {

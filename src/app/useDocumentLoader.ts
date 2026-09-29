@@ -18,6 +18,20 @@ import { readFileDraft, clearFileDraft } from "./documentDrafts";
 import { errorMessage } from "../state/errors";
 import { logError, logEvent, logPerf } from "../state/diagnostics";
 
+export interface OpenDocumentOptions {
+  /** Add the tab without activating it. */
+  background?: boolean;
+  /** Skip the per-open recents refresh; the caller refreshes once after a batch. */
+  deferLibraryRefresh?: boolean;
+  /** Leave the current error banner alone. Session-restore opens use this so they cannot clear an
+   *  error they didn't set (e.g. a launched file that failed to open). Their own failures still
+   *  report. */
+  keepError?: boolean;
+  /** Place the new tab within the open-tab list (applied in the same state update that adds it), so
+   *  a batch opener can insert tabs at their final position instead of re-ordering them later. */
+  arrange?: (docs: LoadedDocument[]) => LoadedDocument[];
+}
+
 interface DocumentLoaderDeps {
   openDocs: LoadedDocument[];
   setOpenDocs: DocumentTabs["setOpenDocs"];
@@ -72,9 +86,9 @@ export function useDocumentLoader({
   );
 
   const open = useCallback(
-    async (path: string, opts: { background?: boolean; deferLibraryRefresh?: boolean } = {}) => {
+    async (path: string, opts: OpenDocumentOptions = {}) => {
       const startedAt = performance.now();
-      setError(null);
+      if (!opts.keepError) setError(null);
       logEvent("open:start", path);
       if (isUnsupportedBinary(path)) {
         setError(
@@ -91,7 +105,8 @@ export function useDocumentLoader({
         setOpenDocs((prev) => {
           const existing = prev.find((d) => d.path === path);
           const next = withTabKey(loaded, existing?.tabKey);
-          return existing ? prev.map((d) => (d.path === path ? next : d)) : [...prev, next];
+          const docs = existing ? prev.map((d) => (d.path === path ? next : d)) : [...prev, next];
+          return opts.arrange ? opts.arrange(docs) : docs;
         });
         // Notepad-style restore for file-backed txt: if the user left unsaved edits last session and
         // the file hasn't changed on disk since, silently restore the in-progress text. If the file
