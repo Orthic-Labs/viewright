@@ -332,7 +332,8 @@ describe("composePdfPreview", () => {
   });
 
   it("sends source path/sha/commands and derives affectedPages from the request's own commands", async () => {
-    const candidateBytes = [1, 2, 3, 4];
+    // `compose_pdf_preview` returns a raw `tauri::ipc::Response`, which reaches JS as an ArrayBuffer.
+    const candidateBytes = new Uint8Array([1, 2, 3, 4]).buffer;
     core.invoke.mockResolvedValueOnce(candidateBytes);
 
     const request = {
@@ -428,7 +429,7 @@ describe("preparePdfSave", () => {
     });
   });
 
-  it("propagates a rejection from prepare_pdf_save without calling fetch_prepared_pdf_save_candidate", async () => {
+  it("propagates a rejection from prepare_pdf_save without a follow-up invoke", async () => {
     core.invoke.mockRejectedValueOnce({ code: "verification_failed", message: "candidate verification failed" });
 
     await expect(

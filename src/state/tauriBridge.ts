@@ -450,13 +450,14 @@ export const listPdfFonts: ListPdfFonts = async (): Promise<PdfFontCatalogEntry[
 
 /** §9.4 `compose_pdf_preview`. Memory-only recomposition of staged source commands against fresh
  *  disk bytes, for committed-unsaved-edit preview re-render — no token, no retained candidate, no
- *  writes. Candidate bytes use JSON; affected pages derive from request commands. */
+ *  writes. Candidate bytes arrive as a raw `ipc::Response` body (an `ArrayBuffer`), not a JSON
+ *  number array; affected pages derive from request commands. */
 export const composePdfPreview: ComposePdfPreview = async (
   request: ComposePdfPreviewRequest,
 ): Promise<ComposedPdfPreview> => {
   if (isBrowserQaMode()) return qaComposePdfPreview(request);
   requireTauriForPdfEdit("compose_pdf_preview");
-  const body = await invoke<number[]>("compose_pdf_preview", {
+  const body = await invoke<ArrayBuffer>("compose_pdf_preview", {
     request: {
       sourcePath: request.sourcePath,
       expectedSourceSha256: request.expectedSourceSha256,

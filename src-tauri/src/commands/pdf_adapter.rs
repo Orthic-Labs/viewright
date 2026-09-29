@@ -4,8 +4,10 @@
 //! extraction, and the atomic disk write. All PDF logic lives in the `viewright-pdf` crate
 //! (`src-tauri/crates/pdf`), which has no `tauri` dependency.
 //!
-//! These six commands are the frozen IPC surface (`lib.rs`'s `generate_handler!`); their bodies
-//! are unchanged from when they lived in `commands/pdf_{inspect,font,compose,save}.rs`.
+//! These five commands are the frozen IPC surface (`lib.rs`'s `generate_handler!`). The
+//! caller-less `fetch_prepared_pdf_save_candidate` was removed (`prepare_pdf_save` already returns
+//! the candidate bytes), and `compose_pdf_preview` returns its candidate as a raw
+//! `tauri::ipc::Response` body instead of a JSON number array.
 
 use base64::Engine;
 use tauri::ipc::Response;
@@ -76,11 +78,16 @@ pub async fn list_pdf_fonts() -> Result<Vec<PdfFontCatalogEntry>, PdfEditError> 
 /// §9.4's `compose_pdf_preview`: recomposes `request.source_commands` against fresh disk bytes for
 /// in-memory, unsaved-edit preview re-render. Memory only — no token, no retained candidate, no
 /// writes (this command never touches `request.source_path` except to read it).
+///
+/// The candidate goes back as a raw [`Response`] body (an `ArrayBuffer` on the JS side), not a
+/// serde `Vec<u8>` — that would serialize as a JSON number array (~3.6 bytes per PDF byte) and
+/// materialize a same-length JS number array on every edit/undo/redo. Errors still serialize as
+/// the usual JSON `PdfEditError`.
 #[tauri::command]
 pub async fn compose_pdf_preview(
     request: ComposePdfPreviewRequest,
     broker: State<'_, PathBroker>,
-) -> Result<Vec<u8>, PdfEditError> {
+) -> Result<Response, PdfEditError> {
     // Authorization stays ahead of the heavy work; the disk read + SHA-256 + full recompose run on
     // a blocking-pool thread so a large document can't starve the async runtime's core workers.
     let read_path = authorize_existing_for_read(&request.source_path, &broker)
@@ -92,7 +99,7 @@ pub async fn compose_pdf_preview(
         }
 
         let candidate = compose_candidate(&bytes, &request.source_commands, FontCatalog::shared())?;
-        Ok(candidate.bytes)
+        Ok(Response::new(candidate.bytes))
     })
     .await
     .map_err(|_| PdfEditError::VerificationFailed)?
@@ -156,17 +163,6 @@ pub async fn prepare_pdf_save(
     })
     .await
     .map_err(|_| PdfEditError::VerificationFailed)?
-}
-
-/// Second half of the prepare split: hands back the raw candidate bytes for an outstanding,
-/// unexpired `token` without consuming it — `commit_pdf_save` is what actually consumes it.
-#[tauri::command]
-pub fn fetch_prepared_pdf_save_candidate(
-    token: String,
-    tokens: State<'_, PdfSaveTokenStore>,
-) -> Result<Response, PdfEditError> {
-    let bytes = tokens.peek(&token)?;
-    Ok(Response::new(bytes))
 }
 
 /// §10.3: consumes `token` and atomically writes its staged candidate to `target_path` (or back to

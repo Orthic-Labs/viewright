@@ -122,12 +122,28 @@ fn mint_unique_token<V>(map: &HashMap<String, V>, prefix: &str) -> Result<String
 /// Strip the macOS quarantine attribute so Gatekeeper doesn't block subsequent
 /// opens of a file the user explicitly chose to open in ViewRight. Best-effort:
 /// the attribute may not exist, and failure is harmless.
+///
+/// In-process `removexattr(2)` rather than spawning `xattr -d` — a fork/exec per grant cost
+/// ~3–10 ms, paid once per image by `list_sibling_images` and on the main thread for drag-drop.
+/// `XATTR_NOFOLLOW` acts on the path itself; grants are already canonicalized, so that is the
+/// resolved file, and a symlink is never followed to an unexpected target.
 #[cfg(target_os = "macos")]
 fn clear_quarantine(path: &Path) {
-    let _ = std::process::Command::new("xattr")
-        .args(["-d", "com.apple.quarantine"])
-        .arg(path)
-        .output();
+    use std::os::unix::ffi::OsStrExt;
+
+    // A path with an interior NUL cannot name a file; nothing to clear.
+    let Ok(path_c) = std::ffi::CString::new(path.as_os_str().as_bytes()) else {
+        return;
+    };
+    // SAFETY: both pointers are valid NUL-terminated C strings that outlive the call; the return
+    // value (e.g. -1/ENOATTR when the file was never quarantined) is intentionally ignored.
+    unsafe {
+        libc::removexattr(
+            path_c.as_ptr(),
+            c"com.apple.quarantine".as_ptr(),
+            libc::XATTR_NOFOLLOW,
+        );
+    }
 }
 
 impl PathBroker {
