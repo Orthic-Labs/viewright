@@ -428,7 +428,7 @@ describe("preparePdfSave", () => {
     });
   });
 
-  it("propagates a rejection from prepare_pdf_save without calling fetch_prepared_pdf_save_candidate", async () => {
+  it("propagates a rejection from prepare_pdf_save without a follow-up invoke", async () => {
     core.invoke.mockRejectedValueOnce({ code: "verification_failed", message: "candidate verification failed" });
 
     await expect(

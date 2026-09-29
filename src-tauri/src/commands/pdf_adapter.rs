@@ -4,11 +4,11 @@
 //! extraction, and the atomic disk write. All PDF logic lives in the `viewright-pdf` crate
 //! (`src-tauri/crates/pdf`), which has no `tauri` dependency.
 //!
-//! These six commands are the frozen IPC surface (`lib.rs`'s `generate_handler!`); their bodies
-//! are unchanged from when they lived in `commands/pdf_{inspect,font,compose,save}.rs`.
+//! These five commands are the frozen IPC surface (`lib.rs`'s `generate_handler!`). The
+//! caller-less `fetch_prepared_pdf_save_candidate` was removed (`prepare_pdf_save` already returns
+//! the candidate bytes).
 
 use base64::Engine;
-use tauri::ipc::Response;
 use tauri::{AppHandle, Manager, State};
 
 use crate::path_broker::PathBroker;
@@ -76,6 +76,11 @@ pub async fn list_pdf_fonts() -> Result<Vec<PdfFontCatalogEntry>, PdfEditError> 
 /// §9.4's `compose_pdf_preview`: recomposes `request.source_commands` against fresh disk bytes for
 /// in-memory, unsaved-edit preview re-render. Memory only — no token, no retained candidate, no
 /// writes (this command never touches `request.source_path` except to read it).
+///
+/// Deliberately `Vec<u8>` (a JSON byte array), NOT a raw `tauri::ipc::Response`: the raw response
+/// path fails during stream decoding on WKWebView (see `viewright-pdf`'s `save.rs` module doc,
+/// lines 12-16). To cut the JSON cost, serve the candidate through the existing ranged
+/// `viewright-stream` protocol, which already works on WKWebView — don't switch to `Response`.
 #[tauri::command]
 pub async fn compose_pdf_preview(
     request: ComposePdfPreviewRequest,
@@ -156,17 +161,6 @@ pub async fn prepare_pdf_save(
     })
     .await
     .map_err(|_| PdfEditError::VerificationFailed)?
-}
-
-/// Second half of the prepare split: hands back the raw candidate bytes for an outstanding,
-/// unexpired `token` without consuming it — `commit_pdf_save` is what actually consumes it.
-#[tauri::command]
-pub fn fetch_prepared_pdf_save_candidate(
-    token: String,
-    tokens: State<'_, PdfSaveTokenStore>,
-) -> Result<Response, PdfEditError> {
-    let bytes = tokens.peek(&token)?;
-    Ok(Response::new(bytes))
 }
 
 /// §10.3: consumes `token` and atomically writes its staged candidate to `target_path` (or back to

@@ -132,8 +132,7 @@ struct TokenStoreInner {
 
 /// In-memory save-token registry for the prepare/commit handshake (§10.3). One instance is
 /// managed as Tauri state (`app.manage(PdfSaveTokenStore::default())`, wired by whichever lane
-/// owns `lib.rs`) and shared across `prepare_pdf_save`, `fetch_prepared_pdf_save_candidate`, and
-/// `commit_pdf_save`.
+/// owns `lib.rs`) and shared across `prepare_pdf_save` and `commit_pdf_save`.
 #[derive(Default)]
 pub struct PdfSaveTokenStore {
     inner: Mutex<TokenStoreInner>,
@@ -176,15 +175,17 @@ impl PdfSaveTokenStore {
         token
     }
 
-    /// Non-consuming lookup for [`fetch_prepared_pdf_save_candidate`]: returns a clone of the
-    /// candidate bytes if `token` exists and has not expired.
-    pub fn peek(&self, token: &str) -> Result<Vec<u8>, PdfEditError> {
+    /// Test-only, non-consuming liveness check: `Ok(())` if `token` exists and has not expired.
+    /// (The caller-less `fetch_prepared_pdf_save_candidate` command that cloned the whole
+    /// candidate out through this lookup was removed; `prepare_pdf_save` already returns the bytes.)
+    #[cfg(test)]
+    fn peek(&self, token: &str) -> Result<(), PdfEditError> {
         let inner = self.inner.lock().expect("token store mutex poisoned");
         let record = inner.tokens.get(token).ok_or(PdfEditError::WriteConflict)?;
         if record.created_at.elapsed() > TOKEN_TTL {
             return Err(PdfEditError::WriteConflict);
         }
-        Ok(record.candidate_bytes.clone())
+        Ok(())
     }
 
     /// Single-use consume for [`commit_pdf_save`]: removes and returns the record regardless of

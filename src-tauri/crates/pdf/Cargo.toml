@@ -11,7 +11,11 @@ license = "LicenseRef-Proprietary"
 
 [dependencies]
 # Low-level PDF object/content-stream access — the substrate for inspect/compose/save.
-lopdf = "0.44.0"
+# Default features minus the date backends (`chrono`/`jiff`/`time`): this crate never converts PDF
+# dates, so they were dead weight. Flate compress/decompress and parsing are unconditional in lopdf.
+# `rayon` stays on — it parallelizes object parsing in `load_mem`, which runs on every inspect,
+# preview recompose, and save (~2x faster load of a 3.7 MB / 30k-object PDF on 4 cores).
+lopdf = { version = "0.44.0", default-features = false, features = ["rayon"] }
 # Typed rejection reasons for model::PdfEditError.
 thiserror = "2.0.20"
 # System/bundled font catalog (font::FontCatalog).

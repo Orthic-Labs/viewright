@@ -372,7 +372,6 @@ pub fn run() {
             commands::list_pdf_fonts,
             commands::compose_pdf_preview,
             commands::prepare_pdf_save,
-            commands::fetch_prepared_pdf_save_candidate,
             commands::commit_pdf_save,
             commands::print_current_webview,
             commands::open_print_preview_window,
