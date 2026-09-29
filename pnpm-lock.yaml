@@ -13,6 +13,7 @@ overrides:
   prosemirror-model: 1.25.11
   prosemirror-view: 1.42.3
   '@xmldom/xmldom': '>=0.9.12'
+  mermaid>katex: ^0.18.7
 
 importers:
 
@@ -6426,7 +6427,7 @@ snapshots:
       dompurify: 3.4.15
       es-toolkit: 1.50.0
       fastdom: 1.0.12
-      katex: 0.16.47
+      katex: 0.18.7
       khroma: 2.1.0
       marked: 16.4.2
       roughjs: 4.6.6

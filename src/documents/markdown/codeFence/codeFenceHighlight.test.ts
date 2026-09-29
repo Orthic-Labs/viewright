@@ -19,27 +19,41 @@ import {
 
 const highlighterState = vi.hoisted(() => ({ delayMs: 0 }));
 
-vi.mock("shiki/bundle/web", () => ({
-  createHighlighter: () => ({
-    codeToTokensWithThemes: async (code: string) => {
+vi.mock("../shikiHighlighter", () => {
+  const themeColors: Record<string, string> = {
+    "github-light": "#111111",
+    "github-dark": "#eeeeee",
+  };
+  const highlighter = {
+    // Like Shiki, each token's `variants` is keyed by the keys of `options.themes`.
+    codeToTokensWithThemes: (code: string, options: { themes: Record<string, string> }) => [
+      [
+        {
+          content: code,
+          offset: 0,
+          variants: Object.fromEntries(
+            Object.entries(options.themes).map(([key, theme]) => [
+              key,
+              { color: themeColors[theme] },
+            ]),
+          ),
+        },
+      ],
+    ],
+  };
+  return {
+    SHIKI_LIGHT_THEME: "github-light",
+    SHIKI_DARK_THEME: "github-dark",
+    getShikiHighlighter: async () => highlighter,
+    // The grammar load is the async step a real job waits on while typing supersedes it.
+    ensureShikiLanguage: async (_highlighter: unknown, language: string) => {
       if (highlighterState.delayMs > 0) {
         await new Promise((resolve) => setTimeout(resolve, highlighterState.delayMs));
       }
-      return [
-        [
-          {
-            content: code,
-            offset: 0,
-            variants: {
-              "github-light": { color: "#111111" },
-              "github-dark": { color: "#eeeeee" },
-            },
-          },
-        ],
-      ];
+      return language === "unsupported-language" ? null : language;
     },
-  }),
-}));
+  };
+});
 
 function sourceWithFences(count: number): string {
   const fence = "```";
@@ -155,6 +169,24 @@ describe("Contract 14 §5.2.2 — code-fence highlight lifecycle", () => {
     expect(metrics.highlighterLoadMs).not.toBeNull();
     expect(metrics.highlightLatencyMs).not.toBeNull();
     expect(metrics.offscreenTimeMs).not.toBeNull();
+    host.remove();
+  });
+
+  it("decorates fence text with light and dark token colours", async () => {
+    resetCodeFenceHighlightMetrics();
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    view = new EditorView(host, {
+      state: EditorState.create({
+        doc: markdownToPmDoc(sourceWithFences(1)),
+        plugins: [codeFenceHighlightPlugin()],
+      }),
+    });
+    await waitForPaints(300);
+    const token = host.querySelector<HTMLElement>(".vr-code-token");
+    expect(token?.textContent).toBe("const value0 = 0;");
+    expect(token?.style.getPropertyValue("--shiki-light")).toBe("#111111");
+    expect(token?.style.getPropertyValue("--shiki-dark")).toBe("#eeeeee");
     host.remove();
   });
 

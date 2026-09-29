@@ -1,6 +1,14 @@
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+/** Where `vite build` writes the graph: gitignored and outside `dist/`, so it never ships. */
+export const FORMAT_MODULE_GRAPH_PATH = join(".cache", "viewright", "format-module-graph.json");
+
 /**
- * Emits `dist/format-module-graph.json`: for every output chunk, the first-party modules it
- * contains plus its static and dynamic import edges.
+ * Writes `.cache/viewright/format-module-graph.json`: for every output chunk, the first-party
+ * modules it contains plus its static and dynamic import edges. Only
+ * scripts/check-format-module-graph.mjs reads it, so it is written beside the build rather than
+ * emitted into `dist/` (which is what the app ships).
  *
  * This exists because a chunk-NAME guard cannot prove format isolation. `packageChunk()` in
  * vite.config.ts returns undefined for ordinary first-party modules, and Rollup then splits them
@@ -8,10 +16,18 @@
  * no `format-*` check would ever look at. Reachability over the real graph is the only guard that
  * holds. See docs/format-architecture/01-PERFORMANCE-AND-RESOURCE-CONTRACT.md R2.
  */
-export function formatModuleGraph({ fileName = "format-module-graph.json" } = {}) {
+export function formatModuleGraph({ filePath = FORMAT_MODULE_GRAPH_PATH } = {}) {
+  let outputPath = filePath;
   return {
     name: "viewright-format-module-graph",
     apply: "build",
+    configResolved(config) {
+      outputPath = join(config.root, filePath);
+    },
+    buildStart() {
+      // A failed build must not leave the previous build's graph for the checker to pass on.
+      rmSync(outputPath, { force: true });
+    },
     generateBundle(_options, bundle) {
       const chunks = {};
       for (const [chunkFileName, output] of Object.entries(bundle)) {
@@ -36,7 +52,8 @@ export function formatModuleGraph({ fileName = "format-module-graph.json" } = {}
           dynamicImports: [...output.dynamicImports].sort(),
         };
       }
-      this.emitFile({ type: "asset", fileName, source: JSON.stringify({ chunks }, null, 2) });
+      mkdirSync(dirname(outputPath), { recursive: true });
+      writeFileSync(outputPath, JSON.stringify({ chunks }, null, 2));
     },
   };
 }

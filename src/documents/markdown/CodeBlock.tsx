@@ -1,32 +1,13 @@
 import { useContext, useEffect, useState } from "react";
 import DOMPurify from "dompurify";
-import type { BundledLanguage, HighlighterGeneric } from "shiki/bundle/web";
 import { MarkdownRenderTrackerContext } from "./export/MarkdownRenderTracker";
+import {
+  SHIKI_DARK_THEME,
+  SHIKI_LIGHT_THEME,
+  ensureShikiLanguage,
+  getShikiHighlighter,
+} from "./shikiHighlighter";
 import "./ProtectedBlock.css";
-
-type WebHighlighter = HighlighterGeneric<BundledLanguage, "github-dark" | "github-light">;
-
-// Lazy singleton highlighter — Shiki + grammars load only when the first code block renders.
-let highlighterPromise: Promise<WebHighlighter> | null = null;
-function getHighlighter(): Promise<WebHighlighter> {
-  if (!highlighterPromise) {
-    highlighterPromise = import("shiki/bundle/web").then((s) =>
-      s.createHighlighter({ themes: ["github-dark", "github-light"], langs: [] }),
-    );
-  }
-  return highlighterPromise;
-}
-
-async function ensureLang(hl: WebHighlighter, lang: string): Promise<boolean> {
-  const bundledLang = lang as BundledLanguage;
-  if (hl.getLoadedLanguages().includes(bundledLang)) return true;
-  try {
-    await hl.loadLanguage(bundledLang);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 // Cache the sanitized highlighted HTML by (lang, code). Highlighting is async, so without this a
 // remounted preview (e.g. toggling Markdown Preview <-> Source) re-renders every code block plain
@@ -72,12 +53,12 @@ export function CodeBlock({ code, lang }: { code: string; lang: string | null })
     setHighlightNotice(null);
     (async () => {
       try {
-        const hl = await getHighlighter();
-        const languageAvailable = Boolean(lang && (await ensureLang(hl, lang)));
-        const language = languageAvailable && lang ? lang : "text";
+        const hl = await getShikiHighlighter();
+        const resolvedLanguage = lang ? await ensureShikiLanguage(hl, lang) : null;
+        const languageAvailable = resolvedLanguage !== null;
         const out = hl.codeToHtml(code, {
-          lang: language,
-          themes: { light: "github-light", dark: "github-dark" },
+          lang: resolvedLanguage ?? "text",
+          themes: { light: SHIKI_LIGHT_THEME, dark: SHIKI_DARK_THEME },
           defaultColor: false, // emits CSS vars for both themes; we switch via [data-theme]
         });
         // Defense-in-depth: the main webview runs script-src 'unsafe-inline', so any HTML injected

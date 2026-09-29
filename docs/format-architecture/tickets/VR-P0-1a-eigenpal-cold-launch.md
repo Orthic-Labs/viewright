@@ -28,7 +28,7 @@ Reproduce:
 
 ```bash
 pnpm exec vite build
-node -e "const g=require('./dist/format-module-graph.json').chunks;
+node -e "const g=require('./.cache/viewright/format-module-graph.json').chunks;
 const core=Object.entries(g).find(([,c])=>c.name==='format-docx-eigenpal-core')[0];
 console.log(Object.values(g).filter(c=>c.imports.includes(core)).map(c=>c.name));"
 ```

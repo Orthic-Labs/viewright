@@ -7,10 +7,10 @@
  * undefined for ordinary first-party modules, Rollup auto-names their chunks, and a leak lands
  * somewhere no name-based rule inspects.
  *
- * Reads dist/format-module-graph.json (emitted by scripts/lib/formatModuleGraphPlugin.mjs during
- * `vite build`), walks each rule's entry chunk through STATIC imports only — dynamic imports are
- * the lazy boundary and are deliberately not followed — and fails on any forbidden module in the
- * closure.
+ * Reads .cache/viewright/format-module-graph.json (written by
+ * scripts/lib/formatModuleGraphPlugin.mjs during `vite build`, outside the shipped dist/), walks
+ * each rule's entry chunk through STATIC imports only — dynamic imports are the lazy boundary and
+ * are deliberately not followed — and fails on any forbidden module in the closure.
  *
  * Contract: docs/format-architecture/01-PERFORMANCE-AND-RESOURCE-CONTRACT.md R2.
  *
@@ -19,9 +19,10 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { FORMAT_MODULE_GRAPH_PATH } from "./lib/formatModuleGraphPlugin.mjs";
 
 const ROOT = process.cwd();
-const GRAPH_PATH = join(ROOT, "dist", "format-module-graph.json");
+const GRAPH_PATH = join(ROOT, FORMAT_MODULE_GRAPH_PATH);
 const asJson = process.argv.includes("--json");
 
 /**
@@ -131,7 +132,7 @@ const RULES = [
 function loadGraph() {
   if (!existsSync(GRAPH_PATH)) {
     console.error(
-      `Module graph not found at dist/format-module-graph.json.\nRun \`pnpm exec vite build\` first — the graph is emitted during the production build.`,
+      `Module graph not found at ${FORMAT_MODULE_GRAPH_PATH}.\nRun \`pnpm exec vite build\` first — the graph is written during the production build.`,
     );
     process.exit(2);
   }
