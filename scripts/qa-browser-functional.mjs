@@ -816,9 +816,13 @@ try {
     await navigateQa(cdp, `http://127.0.0.1:${appPort}/?qa=1&doc=pdf`);
     await waitFor(
       cdp,
-      "pdf annotation editor layer + canvas mounted",
-      `document.querySelectorAll('.annotationEditorLayer').length >= 1 && document.querySelectorAll('[data-page="1"] canvas').length >= 1`,
+      "PDF viewer canvas mounted before editing",
+      `document.querySelectorAll('[data-page="1"] canvas').length >= 1`,
     );
+
+    if (await evaluateJson(cdp, "no eager PDF editor layer", `!!document.querySelector('.annotationEditorLayer')`)) {
+      throw new Error("PDF editor initialized before an explicit edit request.");
+    }
 
     // --- Stamp: inject a PNG into the hidden file input (works headless; a real native file
     // dialog cannot be driven this way) ------------------------------------------------------
@@ -837,6 +841,8 @@ try {
       "stamp editor placed and document dirtied",
       `document.querySelectorAll('.stampEditor').length === 1 && document.body.innerText.includes('unsaved')`,
     );
+
+    await evaluate(cdp, "remember pre-save editor layer", `window.__qaPreSavePdfLayer = document.querySelector('[data-page="1"] .annotationEditorLayer'); true`);
 
     await evaluate(
       cdp,
@@ -881,8 +887,8 @@ try {
     // wait for the editor toolbar to report ready (not `disabled`) before trusting the layer.
     await waitFor(
       cdp,
-      "editor toolbar ready again after the post-save reload",
-      `!document.querySelector('[aria-label="Draw (ink)"]')?.disabled`,
+      "fresh editor layer ready after save without toggling a tool",
+      `!!document.querySelector('[data-page="1"] .annotationEditorLayer') && document.querySelector('[data-page="1"] .annotationEditorLayer') !== window.__qaPreSavePdfLayer && !document.querySelector('[aria-label="Draw (ink)"]')?.disabled`,
     );
     await waitForAnimationFrames(cdp, "post-save reload paint settle", 4);
     await sleep(300);

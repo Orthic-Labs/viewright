@@ -80,11 +80,11 @@ describe("PdfToolbar", () => {
     expect(input.onRecognizeDocument).toHaveBeenCalledOnce();
   });
 
-  it("labels text editing to include recognized PDF text", () => {
+  it("labels text editing without offering scanned-text rewriting", () => {
     render(<PdfToolbar {...props()} onToggleTextEdit={vi.fn()} />);
     expect(screen.getByRole("button", { name: "Edit PDF text" })).toHaveAttribute(
       "title",
-      "Edit PDF text, including recognized text",
+      "Edit existing PDF text",
     );
   });
 });

@@ -23,6 +23,7 @@ vi.mock("./usePdfSearch", () => ({ readPdfPageText: readTextMock }));
 import {
   isBackendUnavailable,
   isProbablyScannedPage,
+  isTextlessPage,
   MACOS_VISION_UNAVAILABLE_PREFIX,
   ocrAvailable,
   ocrPage,
@@ -45,6 +46,14 @@ function pageWithOperators(fnArray: number[]) {
 }
 
 describe("PDF scanned-page detection", () => {
+  it("checks only text while browsing for OCR eligibility", async () => {
+    readTextMock.mockResolvedValue("");
+    const page = pageWithOperators([pdfjsMock.OPS.paintImageXObject]);
+
+    await expect(isTextlessPage(page)).resolves.toBe(true);
+    expect(page.getOperatorList).not.toHaveBeenCalled();
+  });
+
   it("does not classify a page with usable text as scanned", async () => {
     readTextMock.mockResolvedValue("  text from the streamed layer  ");
     const page = pageWithOperators([pdfjsMock.OPS.paintImageXObject]);
@@ -86,8 +95,8 @@ describe("PDF OCR rasterization", () => {
 
     await expect(renderPageToPng(page, 144)).resolves.toBe(blob);
     expect(page.getViewport).toHaveBeenCalledWith({ scale: 2 });
-    expect(canvas.width).toBe(1224);
-    expect(canvas.height).toBe(1584);
+    expect(canvas.width).toBe(0);
+    expect(canvas.height).toBe(0);
     expect(page.render).toHaveBeenCalledWith({
       canvas,
       canvasContext: context,

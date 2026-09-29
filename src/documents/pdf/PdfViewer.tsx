@@ -16,13 +16,7 @@ import { createPdfLinkService, type PdfLinkActions, type PdfLinkService } from "
 import { usePdfSearch } from "./usePdfSearch";
 import { usePdfOcr } from "./usePdfOcr";
 import type { OcrLine } from "./pdfOcr";
-import {
-  applyOcrCorrections,
-  findOcrLineAt,
-  ocrLineCorrectionGeometry,
-  sampleCanvasRectBackground,
-  sampleOcrBackground,
-} from "./pdfOcrEdit";
+import { applyOcrCorrections, findOcrLineAt, sampleCanvasRectBackground } from "./pdfOcrEdit";
 import { usePdfViewControls } from "./usePdfViewControls";
 import { usePdfEditor } from "./usePdfEditor";
 import { createPdfEditorTextLayerAdapter, SOURCE_TEXT_COMMAND } from "./pdfEditor";
@@ -48,7 +42,7 @@ import { inspectPdfPage, listPdfFonts } from "../../state/tauriBridge";
 import "./pdfPrinting";
 import { printPdfDocument } from "./pdfPrinting";
 import { acquireResource } from "../../app/resourceCensus";
-import { logError } from "../../state/diagnostics";
+import { logError, logPerf } from "../../state/diagnostics";
 import { errorMessage } from "../../state/errors";
 import {
   isPdfBenchEnabled,
@@ -89,10 +83,9 @@ const NULL_STRUCT_TREE_LAYER = {
 // re-paid on EVERY re-entry because it exceeds pdf.js's decoded-image cache cap)
 // breaks that assumption, so those keep their canvas alive across scroll-out.
 const COSTLY_RENDER_MS = 250;
-// At most this many costly pages stay rendered while off-screen (stalest evicted
-// first). A kept page holds one display-resolution canvas (~15 MB at 150 dpi),
-// so the worst-case extra memory is bounded at ~4 canvases.
-const MAX_KEPT_COSTLY = 4;
+// Keep a small, byte-bounded cache of expensive off-screen page canvases, stalest first.
+const MAX_KEPT_COSTLY = 2;
+const MAX_KEPT_CANVAS_BYTES = 32 * 1024 * 1024;
 /** Fallback mask behind the inline source-text editor when the canvas under it isn't uniform. */
 const WHITE_COVER: PdfColor = { r: 1, g: 1, b: 1, alpha: 1 };
 
@@ -278,8 +271,11 @@ export function PdfViewer({
   // is no longer the latest by the time its own compose/load finishes discards its own task instead
   // of leaking it or overwriting the refs above with a stale candidate.
   const previewSeqRef = useRef(0);
+  // Serialize page decoding within this pane so adjacent scanned pages do not allocate their
+  // full mask/image working sets simultaneously. Cancelled queue entries never start decoding.
+  const renderTailRef = useRef<Promise<void>>(Promise.resolve());
+  const canvasBytesRef = useRef(new Map<number, number>());
   const ocrSourceLinesRef = useRef<ReadonlyMap<number, OcrLine[]>>(new Map());
-  const ocrCommandsRef = useRef<readonly PdfEditCommand[]>([]);
   // Best-known document_sha256 (§5.1) — populated from every inspected page graph, including an
   // empty scanned page, then refreshed to the committed revision's sha after Save.
   const sourceShaRef = useRef<string | null>(null);
@@ -503,34 +499,9 @@ export function PdfViewer({
         const [viewX, viewY] = viewport.convertToViewportPoint(pdfX, pdfY);
         const hit = findOcrLineAt(ocrLines, viewX / viewport.width, viewY / viewport.height);
         if (hit) {
-          if ((viewport.rotation ?? 0) % 360 !== 0) {
-            setOcrCorrectionError("Rotate this page upright before correcting recognized text.");
-            return;
-          }
-          const slot = slotRefs.current.get(page);
-          const canvas = slot?.querySelector("canvas");
-          const coverColor = canvas ? sampleOcrBackground(canvas, hit.line) : null;
-          if (!coverColor) {
-            setOcrCorrectionError(
-              "Recognized text can only be corrected where the scanned background is uniform.",
-            );
-            return;
-          }
-          const geometry = ocrLineCorrectionGeometry(page, hit.index, hit.line, viewport);
-          const latest = [...ocrCommandsRef.current]
-            .reverse()
-            .find(
-              (command) => command.kind === "correctOcrText" && command.lineId === geometry.lineId,
-            );
-          editSession.startOcrEditDraft({
-            id: crypto.randomUUID(),
-            page,
-            lineId: geometry.lineId,
-            rect: geometry.rect,
-            text: latest?.kind === "correctOcrText" ? latest.text : hit.line.text,
-            appearance: geometry.appearance,
-            coverColor,
-          });
+          setOcrCorrectionError(
+            "Recognized text is available for search & copy. Editing scanned text is not supported.",
+          );
           return;
         }
       }
@@ -604,6 +575,7 @@ export function PdfViewer({
   const setTextEditActive = useCallback(
     (next: boolean) => {
       if (next) {
+        if (!pdfEditor.ensureReady()) return;
         editSession.enterEditMode();
         editSession.setTool("selectText");
         // Mutually exclusive with the annotation-editor tools so a click unambiguously means
@@ -679,8 +651,9 @@ export function PdfViewer({
   // Keep the UI manager's viewParameters (used to place/scale new + existing editors) in step
   // with the viewer's own scale/rotation/page state.
   useEffect(() => {
+    if (!pdfEditor.ready) return;
     pdfEditor.syncViewState({ scale, rotation, page: current });
-  }, [scale, rotation, current, pdfEditor.syncViewState]);
+  }, [scale, rotation, current, pdfEditor.syncViewState, pdfEditor.ready]);
 
   const goToPage = useCallback(
     (n: number) => {
@@ -736,7 +709,6 @@ export function PdfViewer({
     [pdfOcr.linesByPage, editSession.session.sourceCommands],
   );
   ocrSourceLinesRef.current = pdfOcr.linesByPage;
-  ocrCommandsRef.current = editSession.session.sourceCommands;
   useEffect(() => {
     for (const [page, lines] of effectiveOcrLinesByPage) {
       setPageText(page, lines.map((line) => line.text).join(" "));
@@ -777,6 +749,8 @@ export function PdfViewer({
       if (!pdf || !slot || renderedRef.current.has(n)) return;
 
       let disposed = false;
+      let renderedPage: Awaited<ReturnType<PDFDocumentProxy["getPage"]>> | null = null;
+      let pageCanvas: HTMLCanvasElement | null = null;
       let renderTask: ReturnType<
         Awaited<ReturnType<PDFDocumentProxy["getPage"]>>["render"]
       > | null = null;
@@ -817,6 +791,7 @@ export function PdfViewer({
       layerRoot.className = "canvasWrapper";
       slot.appendChild(layerRoot);
       const cleanup = () => {
+        if (disposed) return;
         disposed = true;
         renderTask?.cancel();
         textLayer?.cancel();
@@ -824,14 +799,29 @@ export function PdfViewer({
         editorLayer = null;
         releaseCanvasCensus?.();
         releaseCanvasCensus = null;
+        // Detaching a canvas alone leaves its GPU backing alive until WebKit collects it.
+        if (pageCanvas) pageCanvas.width = pageCanvas.height = 0;
+        renderedPage?.cleanup(); // pdf.js defers release while a render is still active.
+        canvasBytesRef.current.delete(n);
         layerRoot.remove();
-        renderedRef.current.delete(n);
+        if (renderedRef.current.get(n) === cleanup) renderedRef.current.delete(n);
       };
       renderedRef.current.set(n, cleanup);
 
+      const previousRender = renderTailRef.current;
+      let releaseRender!: () => void;
+      renderTailRef.current = new Promise<void>((resolve) => {
+        releaseRender = resolve;
+      });
       try {
-        const page = await pdf.getPage(n);
+        await previousRender;
         if (disposed) return;
+        const page = await pdf.getPage(n);
+        renderedPage = page;
+        if (disposed) {
+          page.cleanup();
+          return;
+        }
         const pageRotation = viewportRotation(page.rotate, rotation);
         const viewport = page.getViewport({ scale, rotation: pageRotation });
         viewportsRef.current.set(n, viewport);
@@ -859,12 +849,14 @@ export function PdfViewer({
 
         const dpr = boundedCanvasDpr(viewport, window.devicePixelRatio || 1);
         const canvas = document.createElement("canvas");
+        pageCanvas = canvas;
         canvas.width = Math.floor(viewport.width * dpr);
         canvas.height = Math.floor(viewport.height * dpr);
         canvas.style.width = `${viewport.width}px`;
         canvas.style.height = `${viewport.height}px`;
         canvas.className = "absolute left-0 top-0";
         layerRoot.appendChild(canvas);
+        canvasBytesRef.current.set(n, canvas.width * canvas.height * 4);
         releaseCanvasCensus = acquireResource({
           kind: "pdf-page-canvas",
           documentPath: documentPathRef.current,
@@ -894,6 +886,7 @@ export function PdfViewer({
         }
         if (disposed) return;
         markPdfBenchFirstCanvasPaint(documentPathRef.current, n);
+        logPerf("pdf:page-render", renderStart, "success");
         // An expensive render marks the page for scroll-out keep-alive; a page
         // that later renders fast again (e.g. after a zoom-out shrank the raster
         // work) demotes itself so the slot goes back to normal unloading.
@@ -1021,6 +1014,11 @@ export function PdfViewer({
             return next;
           });
         }
+      } finally {
+        // Once viewing has painted, the canvas is sufficient. Drop decoded image/mask bitmaps;
+        // retain editor-owned resources once editing has been explicitly activated.
+        if (!pdfEditor.uiManagerRef.current || disposed) renderedPage?.cleanup();
+        releaseRender();
       }
     },
     [benchmarkEnabled, scale, rotation, setPageSizes, setRenderErrors, pdfEditor.uiManagerRef],
@@ -1055,8 +1053,11 @@ export function PdfViewer({
   // renders synchronously (see its own comment), which removes this race by construction.
   // biome-ignore lint/correctness/useExhaustiveDependencies: catch-up runs only when manager becomes ready or the document identity changes; renderPage changes with ordinary view state.
   useEffect(() => {
-    if (!pdfEditor.ready) return;
     const pendingReloadPages = pendingReloadRerenderPagesRef.current;
+    // React's ready value can still describe the old manager during a save reload. Check the
+    // live ref, and initialize the replacement before consuming its pending pages.
+    if (pendingReloadPages && !pdfEditor.ensureReady()) return;
+    if (!pdfEditor.uiManagerRef.current) return;
     pendingReloadRerenderPagesRef.current = null;
     if (pendingReloadPages) {
       for (const n of pendingReloadPages) {
@@ -1122,13 +1123,20 @@ export function PdfViewer({
               // Bound memory by evicting the stalest kept page beyond the cap.
               costlyRef.current.set(n, performance.now());
               const kept = [...costlyRef.current.keys()].filter(
-                (p) => p !== n && renderedRef.current.has(p) && !visibleRef.current.has(p),
+                (p) => renderedRef.current.has(p) && !visibleRef.current.has(p),
               );
-              if (kept.length >= MAX_KEPT_COSTLY) {
-                kept.sort(
-                  (a, b) => (costlyRef.current.get(a) ?? 0) - (costlyRef.current.get(b) ?? 0),
-                );
-                renderedRef.current.get(kept[0])?.();
+              kept.sort(
+                (a, b) => (costlyRef.current.get(a) ?? 0) - (costlyRef.current.get(b) ?? 0),
+              );
+              let bytes = kept.reduce(
+                (total, p) => total + (canvasBytesRef.current.get(p) ?? 0),
+                0,
+              );
+              while (kept.length > MAX_KEPT_COSTLY || bytes > MAX_KEPT_CANVAS_BYTES) {
+                const oldest = kept.shift();
+                if (oldest === undefined) break;
+                bytes -= canvasBytesRef.current.get(oldest) ?? 0;
+                renderedRef.current.get(oldest)?.();
               }
             } else {
               renderedRef.current.get(n)?.(); // unload off-screen page
@@ -1136,7 +1144,7 @@ export function PdfViewer({
           }
         }
       },
-      { root, rootMargin: "150% 0px" },
+      { root, rootMargin: "50% 0px" },
     );
     slotRefs.current.forEach((el) => obs.observe(el));
     return () => obs.disconnect();
@@ -1288,7 +1296,7 @@ export function PdfViewer({
         onRequestFind={onRequestFind}
         onRequestReplace={onRequestReplace}
         editorMode={pdfEditor.mode}
-        editorReady={pdfEditor.ready}
+        editorReady={!!pdfDoc}
         editorDirty={pdfEditor.dirty}
         onSetEditorMode={handleSetAnnotationMode}
         freeTextSize={pdfEditor.freeTextSize}

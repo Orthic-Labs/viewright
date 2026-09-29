@@ -1,5 +1,10 @@
 # PDF Editor — Current Implementation Contract
 
+> 2026-09-30 release scope: scanned-image text rewriting is deferred from the UI. Manual OCR
+> remains available for search/copy; existing PDF text editing & annotations remain enabled.
+> Historical OCR-correction implementation details below describe retained code, not released UI.
+
+
 Updated: 2026-08-28  
 Status: canonical for current Setapp PDF-editing work
 

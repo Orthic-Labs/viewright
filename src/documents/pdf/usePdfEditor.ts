@@ -18,11 +18,17 @@ import { modeToAnnotationEditorType, type PdfEditorMode } from "./pdfEditor";
 // per-page wiring in PdfViewer.tsx typed loosely at that one boundary.
 // biome-ignore lint/suspicious/noExplicitAny: pdfjs-dist's AnnotationEditorUIManager ctor args are untyped viewer-internals.
 type AnyUIManager = any;
+const IMAGE_STAMP_LAYER_WAIT_MS = 2000;
+const IMAGE_STAMP_LAYER_POLL_MS = 16;
 
 export interface PdfEditorState {
   /** Current tool. "none" = pure viewer, no AnnotationEditorLayer is interactive. */
   mode: PdfEditorMode;
   setMode: (mode: PdfEditorMode) => void;
+  /** Construct the editor manager for an explicit edit request. Returns false when no PDF or
+   *  container is available yet. Construction is synchronous so callers can immediately render
+   *  editor layers against the returned manager. */
+  ensureReady: () => boolean;
   freeTextSize: number;
   setFreeTextSize: (size: number) => void;
   /** True once any annotation-editor edit exists in the document's annotation storage. */
@@ -34,8 +40,7 @@ export interface PdfEditorState {
    *  No-op if no editor layer is currently registered for the visible page (e.g. before first
    *  render). Returns false when the add could not be performed. */
   addImageStamp: (file: File) => Promise<boolean>;
-  /** True once the UI manager is constructed and at least one page's editor layer is ready — the
-   *  toolbar keeps editor controls disabled until this flips, matching the pure-viewer default. */
+  /** True once the UI manager is constructed for this document. */
   ready: boolean;
   uiManagerRef: MutableRefObject<AnyUIManager | null>;
   /** Forward the viewer's own scale/rotation/page state into the UI manager so newly-placed
@@ -70,31 +75,39 @@ export function usePdfEditor({
   const [ready, setReady] = useState(false);
   const uiManagerRef = useRef<AnyUIManager | null>(null);
   const eventBusRef = useRef<InstanceType<typeof EventBus> | null>(null);
+  const storageRef = useRef<{
+    onSetModified: (() => void) | null;
+    onResetModified: (() => void) | null;
+  } | null>(null);
   const pdfDocRef = useRef<PDFDocumentProxy | null>(null);
   pdfDocRef.current = pdfDoc;
   // True while `saveBytes` is inside pdf.js `saveDocument()` — see `onReset` below.
   const serializingRef = useRef(false);
 
-  // Build/tear down one UIManager per loaded document. Constructed eagerly (mode stays "none")
-  // so per-page AnnotationEditorLayers have somewhere to register as they render — mirrors how
-  // pdf.js's own viewer constructs it alongside the document, not lazily on first tool pick. Only
-  // rebuild when the document identity changes — containerRef is a stable ref object, and its
-  // `.current` DOM node is read fresh inside the effect regardless.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: see comment above.
-  useEffect(() => {
-    setModeState("none");
-    setDirty(false);
-    setReady(false);
+  const destroyManager = useCallback(() => {
+    const storage = storageRef.current;
+    if (storage) {
+      storage.onSetModified = null;
+      storage.onResetModified = null;
+    }
+    storageRef.current = null;
+    const uiManager = uiManagerRef.current;
     uiManagerRef.current = null;
     eventBusRef.current = null;
-    if (!pdfDoc) return;
-    const container = containerRef.current;
-    if (!container) return;
+    if (uiManager) uiManager.destroy();
+    setReady(false);
+  }, []);
 
-    // pdf.js's AnnotationEditorUIManager is a viewer-internal class with no stability contract on
-    // its constructor signature (see docs/ENGINEERING-FINDINGS-2026-08.md §4 — Mozilla declined a
-    // generic embedding API). Guard construction so a pdfjs-dist upgrade that shifts this shape
-    // degrades to "editing controls stay disabled" rather than breaking the pure viewer.
+  // pdf.js's AnnotationEditorUIManager is a viewer-internal class with no stability contract on
+  // its constructor signature (see docs/ENGINEERING-FINDINGS-2026-08.md §4 — Mozilla declined a
+  // generic embedding API). Guard construction so a pdfjs-dist upgrade that shifts this shape
+  // degrades to "editing controls stay disabled" rather than breaking the pure viewer.
+  const ensureReady = useCallback((): boolean => {
+    if (uiManagerRef.current) return true;
+    const doc = pdfDocRef.current;
+    const container = containerRef.current;
+    if (!doc || !container) return false;
+
     let eventBus: InstanceType<typeof EventBus> | null = null;
     let uiManager: AnyUIManager | null = null;
     try {
@@ -110,7 +123,7 @@ export function usePdfEditor({
         null, // commentManager
         null, // signatureManager
         eventBus,
-        pdfDoc,
+        doc,
         null, // pageColors — no forced high-contrast palette
         undefined, // highlightColors — pdf.js defaults
         false, // enableHighlightFloatingButton
@@ -126,10 +139,9 @@ export function usePdfEditor({
       eventBus = null;
       uiManager = null;
     }
-    if (!eventBus || !uiManager) return;
+    if (!eventBus || !uiManager) return false;
     eventBusRef.current = eventBus;
     uiManagerRef.current = uiManager;
-    setReady(true);
 
     // pdfjs-dist's generated types declare these callback slots as literal `null` (they're meant
     // to be assigned a function at runtime, same as pdf.js's own viewer does) — cast the boundary.
@@ -137,7 +149,7 @@ export function usePdfEditor({
     // undefined on the minimal PDFDocumentProxy stand-ins other PdfViewer tests construct (they
     // predate Stage 1 and only implement what the pure viewer touches) — guard rather than crash
     // the whole component (and, with it, unrelated pure-viewer behavior) from an editor-only hook.
-    const storage = pdfDoc.annotationStorage as unknown as
+    const storage = doc.annotationStorage as unknown as
       | { onSetModified: (() => void) | null; onResetModified: (() => void) | null }
       | undefined;
     const onModified = () => setDirty(true);
@@ -155,35 +167,45 @@ export function usePdfEditor({
       storage.onSetModified = onModified;
       storage.onResetModified = onReset;
     }
+    storageRef.current = storage ?? null;
+    setReady(true);
+    return true;
+  }, [containerRef]);
+
+  // Build/tear down one UIManager per loaded document. The manager stays absent while a PDF is
+  // merely being viewed, then survives mode="none" so pdf.js's unified undo history remains intact.
+  // A document identity change always destroys it and resets mode/dirty state.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: pdfDoc identity defines the manager lifetime.
+  useEffect(() => {
+    setModeState("none");
+    setDirty(false);
+    setReady(false);
 
     return () => {
-      if (storage) {
-        storage.onSetModified = null;
-        storage.onResetModified = null;
-      }
-      uiManager.destroy();
-      uiManagerRef.current = null;
-      eventBusRef.current = null;
-      setReady(false);
+      destroyManager();
     };
-  }, [pdfDoc]);
+  }, [destroyManager, pdfDoc]);
 
-  const setMode = useCallback((next: PdfEditorMode) => {
-    const uiManager = uiManagerRef.current;
-    setModeState(next);
-    if (!uiManager) return;
-    // A rejection here previously vanished completely: pdf.js's own viewer also calls
-    // `updateMode()` fire-and-forget, and every registered page's `AnnotationEditorLayer.
-    // updateMode()` — the call that un-hides its div — only runs once THIS promise resolves. A
-    // page whose annotations include a Stamp used to reject this unconditionally (see
-    // `NULL_STRUCT_TREE_LAYER`'s doc comment in PdfViewer.tsx) with zero visible error: the mode
-    // still LOOKED like it switched (this hook's own `mode` state flips regardless), but every
-    // editor layer stayed permanently inert. Logging a rejection here keeps any future regression
-    // in this class diagnosable instead of silently inert again.
-    void uiManager
-      .updateMode(modeToAnnotationEditorType(next))
-      .catch((error: unknown) => logError("pdf-editor:mode-switch", errorMessage(error)));
-  }, []);
+  const setMode = useCallback(
+    (next: PdfEditorMode) => {
+      const uiManager =
+        next === "none" ? uiManagerRef.current : ensureReady() ? uiManagerRef.current : null;
+      setModeState(next);
+      if (!uiManager) return;
+      // A rejection here previously vanished completely: pdf.js's own viewer also calls
+      // `updateMode()` fire-and-forget, and every registered page's `AnnotationEditorLayer.
+      // updateMode()` — the call that un-hides its div — only runs once THIS promise resolves. A
+      // page whose annotations include a Stamp used to reject this unconditionally (see
+      // `NULL_STRUCT_TREE_LAYER`'s doc comment in PdfViewer.tsx) with zero visible error: the mode
+      // still LOOKED like it switched (this hook's own `mode` state flips regardless), but every
+      // editor layer stayed permanently inert. Logging a rejection here keeps any future regression
+      // in this class diagnosable instead of silently inert again.
+      void uiManager
+        .updateMode(modeToAnnotationEditorType(next))
+        .catch((error: unknown) => logError("pdf-editor:mode-switch", errorMessage(error)));
+    },
+    [ensureReady],
+  );
 
   const setFreeTextSize = useCallback((size: number) => {
     if (!Number.isFinite(size)) return;
@@ -206,16 +228,25 @@ export function usePdfEditor({
     }
   }, []);
 
-  const addImageStamp = useCallback(async (file: File): Promise<boolean> => {
-    const uiManager = uiManagerRef.current;
-    if (!uiManager) return false;
-    const layer = uiManager.currentLayer ?? null;
-    if (!layer) return false;
-    await uiManager.updateMode(modeToAnnotationEditorType("stamp"));
-    await layer.pasteEditor({ mode: modeToAnnotationEditorType("stamp") }, { bitmapFile: file });
-    setModeState("stamp");
-    return true;
-  }, []);
+  const addImageStamp = useCallback(
+    async (file: File): Promise<boolean> => {
+      if (!ensureReady()) return false;
+      const uiManager = uiManagerRef.current;
+      if (!uiManager) return false;
+      const deadline = Date.now() + IMAGE_STAMP_LAYER_WAIT_MS;
+      while (!uiManager.currentLayer && Date.now() < deadline) {
+        await new Promise<void>((resolve) => setTimeout(resolve, IMAGE_STAMP_LAYER_POLL_MS));
+        if (uiManagerRef.current !== uiManager) return false;
+      }
+      const layer = uiManager.currentLayer ?? null;
+      if (!layer) return false;
+      await uiManager.updateMode(modeToAnnotationEditorType("stamp"));
+      await layer.pasteEditor({ mode: modeToAnnotationEditorType("stamp") }, { bitmapFile: file });
+      setModeState("stamp");
+      return true;
+    },
+    [ensureReady],
+  );
 
   const syncViewState = useCallback(
     ({ scale, rotation, page }: { scale: number; rotation: number; page: number }) => {
@@ -233,6 +264,7 @@ export function usePdfEditor({
   return {
     mode,
     setMode,
+    ensureReady,
     freeTextSize,
     setFreeTextSize,
     dirty,

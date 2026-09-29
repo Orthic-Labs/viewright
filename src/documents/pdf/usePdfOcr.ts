@@ -3,6 +3,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import {
   isBackendUnavailable,
   isProbablyScannedPage,
+  isTextlessPage,
   ocrAvailable,
   ocrPage,
   renderPageToPng,
@@ -140,8 +141,8 @@ export function usePdfOcr({
     setDocumentState({ status: "idle", completed: 0, total: 0, scanned: 0, skipped: 0, failed: 0 });
   }, [invalidatePageText, rotation]);
 
-  // Detection is cheap and is not recognition: it only determines whether the current page has an
-  // image with no usable text. It runs for the current page only, and never starts OCR itself.
+  // Browsing detection reads only streamed text. Image/operator inspection is deferred until an
+  // explicit OCR request, so opening/changing pages never decodes a page just to show a button.
   useEffect(() => {
     if (availability !== true || !pdfDoc || current < 1 || current > pdfDoc.numPages) {
       setCurrentPageScanned(false);
@@ -156,15 +157,15 @@ export function usePdfOcr({
     let cancelled = false;
     void pdfDoc
       .getPage(current)
-      .then((page) => isProbablyScannedPage(page))
-      .then((scanned) => {
+      .then((page) => isTextlessPage(page))
+      .then((textless) => {
         if (cancelled || request !== scanRequestRef.current) return;
         setScannedPages((previous) => {
           const next = new Map(previous);
-          next.set(current, scanned);
+          next.set(current, textless);
           return next;
         });
-        setCurrentPageScanned(scanned);
+        setCurrentPageScanned(textless);
       })
       .catch(() => {
         if (!cancelled && request === scanRequestRef.current) setCurrentPageScanned(false);
@@ -233,8 +234,30 @@ export function usePdfOcr({
     }
 
     const generation = generationRef.current;
-    await recognizePage(pageNumber, pdf, generation);
-  }, [availability, current, currentPageScanned, pdfDoc, pdfRef, recognizePage]);
+    try {
+      const page = await pdf.getPage(pageNumber);
+      if (!isCurrentGeneration(generation, pdf)) return;
+      const scanned = await isProbablyScannedPage(page);
+      if (!isCurrentGeneration(generation, pdf)) return;
+      setScannedPages((previous) => new Map(previous).set(pageNumber, scanned));
+      setCurrentPageScanned(scanned);
+      if (!scanned) return;
+      await recognizePage(pageNumber, pdf, generation, page);
+    } catch {
+      if (!isCurrentGeneration(generation, pdf)) return;
+      setState(pageNumber, { status: "error", error: "Unable to inspect page for OCR." });
+      logError("pdf:ocr-page-failed");
+    }
+  }, [
+    availability,
+    current,
+    currentPageScanned,
+    isCurrentGeneration,
+    pdfDoc,
+    pdfRef,
+    recognizePage,
+    setState,
+  ]);
 
   const recognizeDocument = useCallback(async () => {
     const pdf = pdfRef.current ?? pdfDoc;

@@ -141,8 +141,8 @@ Built:
 - native rendering for scanned/image PDFs through stable `/pdfjs/` decoder WASM assets
 - manual per-page OCR & sequential whole-document OCR for scanned pages, with progress, searchable
   recognized-text overlays, & page/document performance/error diagnostics
-- click-to-correct recognized text on upright, near-uniform scan backgrounds; Save appends a local
-  opaque cover plus embedded searchable replacement text without reconstructing source page content
+- recognized text remains selectable/searchable; scanned-image text rewriting is deferred from
+  the release UI (existing PDF text editing & added-text annotations remain available)
 - explicit Edit PDF mode over an authoritative Rust source graph: stable stream/operator/glyph
   locators & digests identify exact editable text islands, including repeated/split-run text
 - click-to-edit existing text & click-to-add text, inline page-positioned, with exact-instance

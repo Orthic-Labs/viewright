@@ -5,6 +5,7 @@ import type { OcrLine } from "./pdfOcr";
 
 const ocrAvailableMock = vi.hoisted(() => vi.fn());
 const isProbablyScannedPageMock = vi.hoisted(() => vi.fn());
+const isTextlessPageMock = vi.hoisted(() => vi.fn());
 const renderPageToPngMock = vi.hoisted(() => vi.fn());
 const ocrPageMock = vi.hoisted(() => vi.fn());
 const isBackendUnavailableMock = vi.hoisted(() => vi.fn());
@@ -14,6 +15,7 @@ const logErrorMock = vi.hoisted(() => vi.fn());
 vi.mock("./pdfOcr", () => ({
   ocrAvailable: ocrAvailableMock,
   isProbablyScannedPage: isProbablyScannedPageMock,
+  isTextlessPage: isTextlessPageMock,
   renderPageToPng: renderPageToPngMock,
   ocrPage: ocrPageMock,
   isBackendUnavailable: isBackendUnavailableMock,
@@ -40,6 +42,7 @@ function setup({ scanned = true, rotation = 0, numPages = 1 } = {}) {
   const setPageText = vi.fn();
   const invalidatePageText = vi.fn();
   const rehighlight = vi.fn();
+  isTextlessPageMock.mockResolvedValue(scanned);
   isProbablyScannedPageMock.mockResolvedValue(scanned);
   ocrAvailableMock.mockResolvedValue(true);
   renderPageToPngMock.mockImplementation(
@@ -55,18 +58,18 @@ function setup({ scanned = true, rotation = 0, numPages = 1 } = {}) {
     invalidatePageText,
     rehighlight,
     ...renderHook(
-      ({ currentRotation }: { currentRotation: number }) =>
+      ({ currentPage = 1, currentRotation }: { currentPage?: number; currentRotation: number }) =>
         usePdfOcr({
           documentId: "test.pdf",
           pdfDoc: pdf,
           pdfRef,
-          current: 1,
+          current: currentPage,
           rotation: currentRotation,
           setPageText,
           invalidatePageText,
           rehighlight,
         }),
-      { initialProps: { currentRotation: rotation } },
+      { initialProps: { currentPage: 1, currentRotation: rotation } },
     ),
   };
 }
@@ -82,7 +85,8 @@ describe("usePdfOcr gating", () => {
   it("only marks an image-only page as eligible", async () => {
     const scanned = setup({ scanned: false });
     await waitFor(() => expect(scanned.result.current.availabilityResolved).toBe(true));
-    await waitFor(() => expect(isProbablyScannedPageMock).toHaveBeenCalledOnce());
+    await waitFor(() => expect(isTextlessPageMock).toHaveBeenCalledOnce());
+    expect(isProbablyScannedPageMock).not.toHaveBeenCalled();
     expect(scanned.result.current.currentPageScanned).toBe(false);
     await act(async () => scanned.result.current.recognizeCurrentPage());
     expect(renderPageToPngMock).not.toHaveBeenCalled();
@@ -91,12 +95,22 @@ describe("usePdfOcr gating", () => {
     await waitFor(() => expect(textless.result.current.currentPageScanned).toBe(true));
     expect(textless.result.current.ocrAvailable).toBe(true);
   });
+
+  it("keeps page changes text-only until OCR is explicitly requested", async () => {
+    const state = setup({ scanned: true, numPages: 2 });
+    await waitFor(() => expect(state.result.current.currentPageScanned).toBe(true));
+    state.rerender({ currentPage: 2, currentRotation: 0 });
+    await waitFor(() => expect(isTextlessPageMock).toHaveBeenCalledTimes(2));
+    expect(isProbablyScannedPageMock).not.toHaveBeenCalled();
+    expect(renderPageToPngMock).not.toHaveBeenCalled();
+  });
 });
 
 describe("usePdfOcr recognition", () => {
   it("stores backend lines and injects their reading-order text into PDF find", async () => {
     const state = setup({ rotation: 90 });
     ocrPageMock.mockResolvedValue(lines);
+    isProbablyScannedPageMock.mockResolvedValue(true);
 
     await waitFor(() => expect(state.result.current.currentPageScanned).toBe(true));
     await act(async () => state.result.current.recognizeCurrentPage());
@@ -105,6 +119,7 @@ describe("usePdfOcr recognition", () => {
     expect(state.rehighlight).toHaveBeenCalled();
     expect(state.result.current.linesByPage.get(1)).toEqual(lines);
     expect(state.result.current.currentPageState.status).toBe("done");
+    expect(isProbablyScannedPageMock).toHaveBeenCalledOnce();
     expect(renderPageToPngMock).toHaveBeenCalledOnce();
     // Rotation is threaded into the rasterizer as an ABSOLUTE total rotation, not injected by
     // wrapping the page: a derived/proxied page breaks page.render(), which writes private class
@@ -115,6 +130,7 @@ describe("usePdfOcr recognition", () => {
   it("reports a machine-unavailable backend error without swallowing it", async () => {
     const state = setup();
     ocrPageMock.mockRejectedValue(new Error("unavailable: Vision is not installed"));
+    isProbablyScannedPageMock.mockResolvedValue(true);
 
     await waitFor(() => expect(state.result.current.currentPageScanned).toBe(true));
     await act(async () => state.result.current.recognizeCurrentPage());
@@ -129,6 +145,7 @@ describe("usePdfOcr recognition", () => {
   it("reports an ordinary recognition error", async () => {
     const state = setup();
     ocrPageMock.mockRejectedValue(new Error("malformed PNG"));
+    isProbablyScannedPageMock.mockResolvedValue(true);
 
     await waitFor(() => expect(state.result.current.currentPageScanned).toBe(true));
     await act(async () => state.result.current.recognizeCurrentPage());
@@ -240,6 +257,7 @@ describe("usePdfOcr recognition", () => {
   it("invalidates recognized text when the viewer rotation changes", async () => {
     const state = setup();
     ocrPageMock.mockResolvedValue(lines);
+    isProbablyScannedPageMock.mockResolvedValue(true);
 
     await waitFor(() => expect(state.result.current.currentPageScanned).toBe(true));
     await act(async () => state.result.current.recognizeCurrentPage());

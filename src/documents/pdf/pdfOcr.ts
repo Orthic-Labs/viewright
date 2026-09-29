@@ -34,14 +34,22 @@ export const MACOS_VISION_UNAVAILABLE_PREFIX = "macos-vision-unavailable:";
 export const OCR_UNSUPPORTED_PLATFORM_PREFIX = "ocr-unsupported-platform:";
 
 /**
+ * Fast eligibility check used while browsing. It reads only the streamed text layer, so opening
+ * a document or changing pages never asks pdf.js to decode every page's operator list.
+ */
+export async function isTextlessPage(page: PDFPageProxy): Promise<boolean> {
+  const text = await readPdfPageText(page);
+  return text.trim() === "";
+}
+
+/**
  * Scanned-page recognition is offered only when there is no usable text and the page paints an
  * image: streamed text is authoritative because WKWebView's pdf.js worker can leave a parallel
  * getTextContent() request empty even while the visible streamed text layer has content, and the
  * image check prevents genuinely blank pages from being sent to OCR.
  */
 export async function isProbablyScannedPage(page: PDFPageProxy): Promise<boolean> {
-  const text = await readPdfPageText(page);
-  if (text.trim() !== "") return false;
+  if (!(await isTextlessPage(page))) return false;
 
   const operatorList = await page.getOperatorList();
   return operatorList.fnArray.some((operator) => IMAGE_OPERATOR_CODES.has(operator));
@@ -68,26 +76,33 @@ export async function renderPageToPng(
   const canvas = document.createElement("canvas");
   canvas.width = Math.ceil(viewport.width);
   canvas.height = Math.ceil(viewport.height);
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("Cannot rasterize PDF page: canvas 2D context unavailable.");
+  try {
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Cannot rasterize PDF page: canvas 2D context unavailable.");
 
-  // OCR needs a flat page raster, never interactive annotations. Print intent avoids pdf.js's
-  // display-only requestAnimationFrame scheduler, which WKWebView pauses for minimized windows.
-  // Disabling annotations also gives OCR a distinct pdf.js intent-state key from thumbnail renders,
-  // which use print intent with annotations enabled on the same cached PDFPageProxy.
-  await page.render({
-    canvas,
-    canvasContext: context,
-    viewport,
-    intent: "print",
-    annotationMode: pdfjs.AnnotationMode.DISABLE,
-  }).promise;
-  return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (blob) resolve(blob);
-      else reject(new Error("Cannot rasterize PDF page: PNG encoding unavailable."));
-    }, "image/png");
-  });
+    // OCR needs a flat page raster, never interactive annotations. Print intent avoids pdf.js's
+    // display-only requestAnimationFrame scheduler, which WKWebView pauses for minimized windows.
+    // Disabling annotations also gives OCR a distinct pdf.js intent-state key from thumbnail renders,
+    // which use print intent with annotations enabled on the same cached PDFPageProxy.
+    await page.render({
+      canvas,
+      canvasContext: context,
+      viewport,
+      intent: "print",
+      annotationMode: pdfjs.AnnotationMode.DISABLE,
+    }).promise;
+    return new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error("Cannot rasterize PDF page: PNG encoding unavailable."));
+      }, "image/png");
+    });
+  } finally {
+    // Drop backing storage promptly: OCR can process long documents, so retaining one 300 DPI
+    // canvas per in-flight page is enough to create a large avoidable native allocation.
+    canvas.width = 0;
+    canvas.height = 0;
+  }
 }
 
 export { ocrPage, ocrAvailable } from "../../state/tauriBridge";

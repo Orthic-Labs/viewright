@@ -58,9 +58,23 @@ fn requested_file_paths_from_urls(urls: Vec<tauri::Url>) -> Vec<PathBuf> {
         .collect()
 }
 
+#[cfg(target_os = "macos")]
+fn restore_main_window(app: &AppHandle) {
+    // Open-document events arrive through AppKit while ViewRight may be hidden or minimized.
+    // Activate the process before focusing its window; set_focus alone does not reliably make a
+    // background macOS application frontmost.
+    crate::pdf_bench::activate_macos_foreground();
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.show();
+        let _ = win.unminimize();
+        let _ = win.set_focus();
+    }
+}
+
 /// Finder, `open -a`, and macOS document handoff use an Apple open-document event, not argv.
 #[cfg(target_os = "macos")]
 pub fn on_opened_urls(app: &AppHandle, urls: Vec<tauri::Url>) {
+    restore_main_window(app);
     commands::route_open_paths(app, requested_file_paths_from_urls(urls));
 }
 
@@ -102,5 +116,22 @@ mod tests {
             requested_file_paths_from_urls(urls),
             vec![PathBuf::from("/tmp/one.md"), PathBuf::from("/tmp/two.pdf")]
         );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn opened_urls_restore_foreground_before_routing_paths() {
+        let source = include_str!("app_lifecycle.rs");
+        let opened = source
+            .find("pub fn on_opened_urls")
+            .expect("macOS open-document handler should exist");
+        let body = &source[opened..];
+        let restore = body
+            .find("restore_main_window(app);")
+            .expect("open-document handler should restore the main window");
+        let route = body
+            .find("commands::route_open_paths")
+            .expect("open-document handler should route paths");
+        assert!(restore < route);
     }
 }

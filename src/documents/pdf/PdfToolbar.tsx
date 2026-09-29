@@ -288,7 +288,7 @@ export function PdfToolbar({
                 onClick={onToggleTextEdit}
                 aria-pressed={!!textEditActive}
                 aria-label="Edit PDF text"
-                title="Edit PDF text, including recognized text"
+                title="Edit existing PDF text"
                 className={`vr-press vr-focus grid place-items-center rounded-md px-2 py-0.5 ${textEditActive ? "text-copper-hi" : "hover:text-paper"}`}
               >
                 <IconEditText />
@@ -305,6 +305,7 @@ export function PdfToolbar({
                   disabled={!editorReady}
                   onClick={() => {
                     if (tool.mode === "stamp") {
+                      onSetEditorMode("stamp");
                       stampInputRef.current?.click();
                       return;
                     }

@@ -44,6 +44,7 @@ function makePdfDoc() {
     getOutline: vi.fn().mockResolvedValue(null),
     getPage: vi.fn().mockResolvedValue({
       getViewport: vi.fn().mockReturnValue({ width: 612, height: 792 }),
+      cleanup: vi.fn(),
     }),
   };
 }
@@ -147,6 +148,7 @@ describe("PdfViewer", () => {
       rotate: 180,
       getViewport,
       render: renderPage,
+      cleanup: vi.fn(),
       streamTextContent: vi.fn(() => ({})),
     };
     getDocument.mockReturnValue({
@@ -196,6 +198,7 @@ describe("PdfViewer", () => {
       rotate: 0,
       getViewport,
       render: renderPage,
+      cleanup: vi.fn(),
       streamTextContent: vi.fn(() => ({})),
     };
     getDocument.mockReturnValue({
@@ -228,5 +231,53 @@ describe("PdfViewer", () => {
       const slot = container.querySelector('[data-page="1"]');
       expect(slot?.querySelector(".canvasWrapper")).not.toBeNull();
     });
+  });
+  it("serializes page rasters, releases decoded images after viewing & zeroes detached canvases", async () => {
+    let finishFirst!: () => void;
+    const firstPaint = new Promise<void>((resolve) => {
+      finishFirst = resolve;
+    });
+    const viewport = { width: 612, height: 792, clone: () => viewport };
+    const pages = [firstPaint, Promise.resolve()].map((promise) => ({
+      rotate: 0,
+      getViewport: vi.fn(() => viewport),
+      render: vi.fn(() => ({ promise, cancel: vi.fn() })),
+      streamTextContent: vi.fn(() => ({})),
+      getAnnotations: vi.fn(async () => []),
+      cleanup: vi.fn(),
+    }));
+    getDocument.mockReturnValue({
+      promise: Promise.resolve({
+        numPages: 2,
+        getOutline: vi.fn(async () => null),
+        getPage: vi.fn(async (n: number) => pages[n - 1]),
+      }),
+      destroy: vi.fn(),
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+      {} as CanvasRenderingContext2D,
+    );
+    vi.stubGlobal(
+      "IntersectionObserver",
+      vi.fn(function (_cb: ObserverCallback) {
+        return {
+          observe: (target: Element) => _cb([{ target, isIntersecting: true }]),
+          disconnect: vi.fn(),
+        };
+      }),
+    );
+    const { container, unmount } = render(<PdfViewer documentPath="memory.pdf" url="memory.pdf" />);
+    await waitFor(() => expect(pages[0].render).toHaveBeenCalled());
+    expect(pages[1].render).not.toHaveBeenCalled();
+    expect(pages[0].cleanup).not.toHaveBeenCalled();
+    finishFirst();
+    await waitFor(() => expect(pages[1].cleanup).toHaveBeenCalled());
+    expect(pages[0].cleanup).toHaveBeenCalled();
+    const canvases = [...container.querySelectorAll("canvas")];
+    expect(canvases.length).toBe(2);
+    expect(canvases.every((canvas) => canvas.width > 0)).toBe(true);
+    expect(container.querySelector(".annotationEditorLayer")).toBeNull();
+    unmount();
+    expect(canvases.every((canvas) => canvas.width === 0 && canvas.height === 0)).toBe(true);
   });
 });

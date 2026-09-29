@@ -40,6 +40,7 @@ export function usePdfPreviewRecompose({
   renderedRef,
   renderPageRef,
 }: PdfPreviewRecomposeDeps) {
+  const onPublish = editSession.onPublish;
   // Mirrors editSession.session.sourceCommands on every render. `publish()` (from commitDraft, or
   // from the addCommands `post` above on undo/redo) fires SYNCHRONOUSLY inside the same call that
   // just invoked `setSession`, i.e. before React has re-rendered — so a listener reading
@@ -49,44 +50,105 @@ export function usePdfPreviewRecompose({
   const sourceCommandsRef = useRef(editSession.session.sourceCommands);
   sourceCommandsRef.current = editSession.session.sourceCommands;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: refs arrive as stable hook params
-  const handleRecomposePreview = useCallback(async () => {
-    const sha = sourceShaRef.current;
-    if (!sha) return; // nothing inspected yet — no possible edits either
-    const seq = ++previewSeqRef.current;
+  // A publish can leave work queued behind React's render, while pdf.js can keep a loading task
+  // alive long after its caller has gone away. Keep hook lifetime separate from the shared preview
+  // sequence so document switches & unmounts invalidate both queued work & in-flight loads.
+  const mountedRef = useRef(false);
+  const lifecycleRef = useRef(0);
+  const pendingLoadingTaskRef = useRef<ReturnType<typeof pdfjs.getDocument> | null>(null);
+  const destroyedLoadingTasksRef = useRef<WeakSet<object>>(new WeakSet());
+
+  const destroyLoadingTask = useCallback((task: ReturnType<typeof pdfjs.getDocument> | null) => {
+    if (!task || destroyedLoadingTasksRef.current.has(task)) return;
+    destroyedLoadingTasksRef.current.add(task);
+    if (task.destroyed) return;
     try {
-      const composed = await recomposePdfPreview(
-        { composePdfPreview },
-        documentPath,
-        sha,
-        sourceCommandsRef.current,
-      );
-      if (previewSeqRef.current !== seq) return; // superseded while composing
-      const task = pdfjs.getDocument({
-        data: composed.candidateBytes.slice(),
-        wasmUrl: PDF_JS_WASM_URL,
-      });
-      const doc = await task.promise;
-      if (previewSeqRef.current !== seq) {
-        void task.destroy(); // superseded while loading — this call's own task, not the shared ref
-        return;
-      }
-      void previewLoadingTaskRef.current?.destroy();
-      previewLoadingTaskRef.current = task;
-      previewDocRef.current = doc;
-      previewPagesRef.current = new Set(composed.affectedPages);
-      for (const n of composed.affectedPages) {
-        renderedRef.current.get(n)?.();
-        void renderPageRef.current(n);
-      }
-    } catch (e) {
-      if (previewSeqRef.current === seq) logError("pdf-editor:preview", errorMessage(e));
+      void task.destroy().catch(() => undefined);
+    } catch {
+      // Destruction is best-effort during unmount/path replacement.
     }
-  }, [documentPath]);
+  }, []);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refs arrive as stable hook params
+  const clearPreview = useCallback(() => {
+    previewSeqRef.current += 1;
+    const pending = pendingLoadingTaskRef.current;
+    pendingLoadingTaskRef.current = null;
+    const published = previewLoadingTaskRef.current;
+    previewLoadingTaskRef.current = null;
+    previewDocRef.current = null;
+    previewPagesRef.current = new Set();
+    destroyLoadingTask(pending);
+    if (published !== pending) destroyLoadingTask(published);
+  }, [destroyLoadingTask]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refs arrive as stable hook params
+  const handleRecomposePreview = useCallback(
+    async (lifecycle: number) => {
+      const isCurrent = () => mountedRef.current && lifecycleRef.current === lifecycle;
+      if (!isCurrent()) return;
+      const sha = sourceShaRef.current;
+      if (!sha) return; // nothing inspected yet — no possible edits either
+      const seq = ++previewSeqRef.current;
+      const previousPending = pendingLoadingTaskRef.current;
+      pendingLoadingTaskRef.current = null;
+      destroyLoadingTask(previousPending);
+      let task: ReturnType<typeof pdfjs.getDocument> | null = null;
+      try {
+        const composed = await recomposePdfPreview(
+          { composePdfPreview },
+          documentPath,
+          sha,
+          sourceCommandsRef.current,
+        );
+        if (!isCurrent() || previewSeqRef.current !== seq) return; // superseded while composing
+        task = pdfjs.getDocument({
+          data: composed.candidateBytes.slice(),
+          wasmUrl: PDF_JS_WASM_URL,
+        });
+        pendingLoadingTaskRef.current = task;
+        const doc = await task.promise;
+        if (!isCurrent() || previewSeqRef.current !== seq) {
+          if (pendingLoadingTaskRef.current === task) pendingLoadingTaskRef.current = null;
+          destroyLoadingTask(task); // superseded while loading — this call's own task
+          return;
+        }
+        if (pendingLoadingTaskRef.current === task) pendingLoadingTaskRef.current = null;
+        const previousPublished = previewLoadingTaskRef.current;
+        previewLoadingTaskRef.current = task;
+        previewDocRef.current = doc;
+        previewPagesRef.current = new Set(composed.affectedPages);
+        destroyLoadingTask(previousPublished);
+        for (const n of composed.affectedPages) {
+          renderedRef.current.get(n)?.();
+          void renderPageRef.current(n);
+        }
+      } catch (e) {
+        if (pendingLoadingTaskRef.current === task) pendingLoadingTaskRef.current = null;
+        destroyLoadingTask(task);
+        if (isCurrent() && previewSeqRef.current === seq) {
+          logError("pdf-editor:preview", errorMessage(e));
+        }
+      }
+    },
+    [destroyLoadingTask, documentPath],
+  );
 
   useEffect(() => {
-    return editSession.onPublish(() => {
-      queueMicrotask(() => void handleRecomposePreview());
+    mountedRef.current = true;
+    const lifecycle = ++lifecycleRef.current;
+    const unsubscribe = onPublish(() => {
+      queueMicrotask(() => {
+        if (mountedRef.current && lifecycleRef.current === lifecycle) {
+          void handleRecomposePreview(lifecycle);
+        }
+      });
     });
-  }, [editSession, handleRecomposePreview]);
+    return () => {
+      unsubscribe();
+      mountedRef.current = false;
+      lifecycleRef.current += 1;
+      clearPreview();
+    };
+  }, [clearPreview, handleRecomposePreview, onPublish]);
 }
