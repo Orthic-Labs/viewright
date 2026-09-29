@@ -9,7 +9,10 @@ import type { EditorView } from "prosemirror-view";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { MarkdownDocumentCore } from "./core/MarkdownDocumentCore";
 import { MarkdownSurfaceId } from "./core/MarkdownDocumentTypes";
-import { markdownToPmDoc } from "./markdownHybridMarkdown";
+import { markdownToPmDoc, pmDocToMarkdown } from "./markdownHybridMarkdown";
+import { markdownHybridSchema } from "./markdownHybridSchema";
+import { projectMarkdownToPm } from "./projection/MarkdownProjection";
+import { getPerfCounters, resetPerfCounters } from "../perfEventCounters";
 import { setMarkdownTransactionIntent } from "./projection/markdownTransactionIntent";
 import {
   getMarkdownTableSourceRange,
@@ -1035,5 +1038,115 @@ describe("MarkdownEditor Phase 1B proof", () => {
     fireEvent.mouseDown(shell as HTMLElement);
 
     expect(document.activeElement).toBe(editor);
+  });
+});
+
+describe("MarkdownEditor hidden-surface projection", () => {
+  const source = "# Title\n\nFirst paragraph\n\nSecond paragraph\n";
+
+  function typeInSource(core: MarkdownDocumentCore, at: number, insert: string) {
+    const caret = at + insert.length;
+    core.postSelectionHint({
+      surface: "source",
+      nodeId: null,
+      anchor: caret,
+      head: caret,
+      assoc: -1,
+    });
+    core.applyCommand({
+      edits: [{ from: at, to: at, insert, inheritMode: "preserve" }],
+      origin: "source",
+      label: "Typing",
+      coalesceKey: "source:typing",
+    });
+  }
+
+  async function mountHidden(documentId: string) {
+    const core = MarkdownDocumentCore.create({ documentId, initialLogicalSource: source });
+    let view: EditorView | null = null;
+    const ui = (hidden: boolean) => (
+      <MarkdownEditor
+        text={source}
+        onChange={vi.fn()}
+        core={core}
+        surfaceHidden={hidden}
+        onEditorReady={(next) => {
+          view = next;
+        }}
+      />
+    );
+    const rendered = render(ui(false));
+    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    rendered.rerender(ui(true));
+    return {
+      core,
+      getView: () => {
+        if (!view) throw new Error("editor view missing");
+        return view;
+      },
+      setHidden: (hidden: boolean) => rendered.rerender(ui(hidden)),
+    };
+  }
+
+  it("skips projection for every Source-drawer commit & re-projects exactly once on reveal", async () => {
+    const { core, getView, setHidden } = await mountHidden("hidden-surface");
+    const mountedDoc = getView().state.doc;
+    resetPerfCounters();
+
+    const typedAt = source.indexOf("First paragraph") + "First paragraph".length;
+    for (let index = 0; index < 5; index++) typeInSource(core, typedAt + index, "!");
+    expect(core.snapshot().logicalSource).toContain("First paragraph!!!!!");
+    expect(getPerfCounters().projectionRebuilds).toBe(0);
+    expect(getView().state.doc).toBe(mountedDoc);
+
+    // Re-rendering while still hidden must not project either.
+    setHidden(true);
+    expect(getPerfCounters().projectionRebuilds).toBe(0);
+
+    setHidden(false);
+    expect(getPerfCounters().projectionRebuilds).toBe(1);
+    const view = getView();
+    expect(view.state.doc.eq(projectMarkdownToPm(core, markdownHybridSchema))).toBe(true);
+    expect(pmDocToMarkdown(view.state.doc)).toBe(core.snapshot().logicalSource);
+    expect(view.state.doc).not.toBe(mountedDoc);
+    // The Source caret (last hint) carries over to the revealed surface.
+    const { $head } = view.state.selection;
+    expect($head.parent.textContent).toBe("First paragraph!!!!!");
+    expect($head.parentOffset).toBe("First paragraph!!!!!".length);
+
+    // Staying visible adds no further projection; visible commits project as before.
+    setHidden(false);
+    expect(getPerfCounters().projectionRebuilds).toBe(1);
+    typeInSource(core, typedAt + 5, "?");
+    expect(getPerfCounters().projectionRebuilds).toBe(2);
+    expect(pmDocToMarkdown(getView().state.doc)).toBe(core.snapshot().logicalSource);
+  });
+
+  it("maps a pending caret through hint-less commits while hidden", async () => {
+    const { core, getView, setHidden } = await mountHidden("hidden-surface-mapped");
+    const secondAt = source.indexOf("Second paragraph");
+    typeInSource(core, secondAt, "The ");
+    // Hint-less commits before the caret (a toolbar edit, then its undo and redo) shift the
+    // pending caret with them instead of dropping it.
+    core.applyCommand({
+      edits: [{ from: 2, to: 2, insert: "My ", inheritMode: "preserve" }],
+      origin: "hybrid",
+      label: "Edit",
+      isolateHistory: true,
+    });
+    expect(core.undo()).not.toBeNull();
+    expect(core.redo()).not.toBeNull();
+    expect(core.snapshot().logicalSource).toBe(
+      "# My Title\n\nFirst paragraph\n\nThe Second paragraph\n",
+    );
+    resetPerfCounters();
+
+    setHidden(false);
+    expect(getPerfCounters().projectionRebuilds).toBe(1);
+    const view = getView();
+    expect(pmDocToMarkdown(view.state.doc)).toBe(core.snapshot().logicalSource);
+    const { $head } = view.state.selection;
+    expect($head.parent.textContent).toBe("The Second paragraph");
+    expect($head.parentOffset).toBe("The ".length);
   });
 });

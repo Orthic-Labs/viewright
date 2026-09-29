@@ -25,7 +25,7 @@ import {
   type ProtectedRenderContext,
 } from "./MarkdownProtectedBlock";
 import type { MarkdownDocumentCore } from "./core/MarkdownDocumentCore";
-import { MarkdownSurfaceId } from "./core/MarkdownDocumentTypes";
+import { MarkdownSurfaceId, type MarkdownCommitSummary } from "./core/MarkdownDocumentTypes";
 import { commitPmTransactionToCore } from "./projection/pmProjectionSync";
 import {
   classifyMarkdownTransaction,
@@ -86,6 +86,10 @@ interface Props {
   /** Source-map headings already collected by the owning split pane. Supplying them keeps the scan
    *  to ONE pass per revision — both surfaces need the same list, and it is recomputed per keystroke. */
   mappedHeadings?: readonly MappedMarkdownHeading[];
+  /** True while this rendered surface is hidden (e.g. behind the Source drawer). Core commits then
+   *  only mark the projection stale; the view re-projects once when it becomes visible again,
+   *  instead of re-parsing the whole document on every Source keystroke. */
+  surfaceHidden?: boolean;
 }
 
 export interface MarkdownToolbarState {
@@ -95,6 +99,40 @@ export interface MarkdownToolbarState {
   readonly strike: boolean;
   readonly code: boolean;
   readonly highlight: boolean;
+}
+
+/**
+ * Carries the selection a hidden surface should restore on reveal across one core commit: the
+ * commit's own selection hint wins; an external replacement (no history commands) drops it so the
+ * structural selection is preserved as before; otherwise the pending hint is mapped through the
+ * commit's `oldToNew` changes.
+ */
+function deferredSelectionAfter(
+  pending: { anchor: number; head: number } | null,
+  summary: MarkdownCommitSummary,
+): { anchor: number; head: number } | null {
+  if (summary.selectionHint) {
+    return { anchor: summary.selectionHint.anchor, head: summary.selectionHint.head };
+  }
+  if (!pending || summary.historyGroup.commands.length === 0) return null;
+  return {
+    anchor: mapOffsetThroughChanges(pending.anchor, summary.oldToNew),
+    head: mapOffsetThroughChanges(pending.head, summary.oldToNew),
+  };
+}
+
+function mapOffsetThroughChanges(
+  offset: number,
+  changes: MarkdownCommitSummary["oldToNew"],
+): number {
+  // Changes are sorted and their B-side offsets already include every earlier change.
+  let mapped = offset;
+  for (const change of changes) {
+    if (change.toA <= offset) mapped = offset + (change.toB - change.toA);
+    else if (change.fromA < offset) return change.toB;
+    else break;
+  }
+  return mapped;
 }
 
 export function MarkdownEditor({
@@ -113,6 +151,7 @@ export function MarkdownEditor({
   requestImageDialog,
   core,
   mappedHeadings,
+  surfaceHidden = false,
 }: Props) {
   // Core-backed Markdown is always mounted under App's canonical provider.
   const blockDrafts = useOptionalBlockDrafts();
@@ -136,6 +175,12 @@ export function MarkdownEditor({
   const compositionTransactionsRef = useRef<Transaction[]>([]);
   const projectionRevisionRef = useRef(core?.state.revision ?? 0);
   const committingHybridProjectionRef = useRef(false);
+  // Hidden-surface projection deferral. `surfaceHiddenRef` is read by the core subscriber;
+  // `staleProjectionRef` records that core commits arrived while hidden; `deferredSelectionRef`
+  // carries the latest surface selection hint (mapped through later commits) to the reveal.
+  const surfaceHiddenRef = useRef(surfaceHidden);
+  const staleProjectionRef = useRef(false);
+  const deferredSelectionRef = useRef<{ anchor: number; head: number } | null>(null);
   const onChangeRef = useRef(onChange);
   const onCaretOffsetChangeRef = useRef(onCaretOffsetChange);
   const onSelectionRangeChangeRef = useRef(onSelectionRangeChange);
@@ -249,6 +294,8 @@ export function MarkdownEditor({
       selectionHint?: { anchor: number; head: number } | null,
     ) => {
       if (view.isDestroyed) return;
+      staleProjectionRef.current = false;
+      deferredSelectionRef.current = null;
       projectionRevisionRef.current = documentCore.state.revision;
       const preservedSelection = captureTopLevelSelection(view.state);
       const freshDoc = projectMarkdownToPm(documentCore, markdownHybridSchema);
@@ -609,6 +656,9 @@ export function MarkdownEditor({
       },
     });
     viewRef.current = view;
+    // The new view was projected from the core's current revision.
+    staleProjectionRef.current = false;
+    deferredSelectionRef.current = null;
     const scrollHost = host.closest<HTMLElement>("[data-document-scroll]");
     if (scrollHost && priorState) {
       restoreWork = createMarkdownWork();
@@ -623,11 +673,30 @@ export function MarkdownEditor({
     emitTableContext(view);
     emitToolbarState(view);
     const unsubscribeCore = core?.subscribe(MarkdownSurfaceId.ProseMirror, (summary) => {
-      projectionRevisionRef.current = summary.revision;
       const commands = summary.historyGroup.commands;
       const origin = commands[commands.length - 1]?.origin;
-      if (committingHybridProjectionRef.current && origin === "hybrid") return;
-      if (viewRef.current === view) syncFromCore(view, core, summary.selectionHint);
+      // This view's own commit: its doc already reflects the change.
+      if (committingHybridProjectionRef.current && origin === "hybrid") {
+        projectionRevisionRef.current = summary.revision;
+        return;
+      }
+      if (viewRef.current !== view) {
+        projectionRevisionRef.current = summary.revision;
+        return;
+      }
+      if (surfaceHiddenRef.current) {
+        // Hidden behind the Source drawer: a full re-projection per keystroke is pure waste.
+        // Mark the view stale and re-project exactly once on reveal. `projectionRevisionRef`
+        // stays at the projected revision, so a commit built from the stale doc is rejected
+        // by the core as stale and falls back to `syncFromCore`.
+        staleProjectionRef.current = true;
+        deferredSelectionRef.current = deferredSelectionAfter(
+          deferredSelectionRef.current,
+          summary,
+        );
+        return;
+      }
+      syncFromCore(view, core, summary.selectionHint);
     });
     onEditorReadyRef.current?.(view);
     performance.mark("md:editorView:end");
@@ -650,9 +719,13 @@ export function MarkdownEditor({
       } catch {
         // Parent teardown can dispose the core before this mounted surface cleans up.
       }
+      // A stale (hidden, not yet re-projected) doc cannot map its selection against the
+      // current snapshot; use the deferred surface hint instead.
       const selection =
         core && snapshot && viewRef.current === view
-          ? pmSelectionToLogicalRange(view.state.doc, view.state.selection, snapshot)
+          ? staleProjectionRef.current
+            ? deferredSelectionRef.current
+            : pmSelectionToLogicalRange(view.state.doc, view.state.selection, snapshot)
           : null;
       rememberMarkdownColdTabState(resourceKey, {
         scrollTop: scrollHost?.scrollTop ?? 0,
@@ -695,6 +768,16 @@ export function MarkdownEditor({
     openSlashMenu,
     closeSlashMenu,
   ]);
+
+  // Reveal: re-project a view that went stale while hidden, exactly once and before paint.
+  // Declared after the view-creating layout effect so a fresh mount never double-projects.
+  useLayoutEffect(() => {
+    surfaceHiddenRef.current = surfaceHidden;
+    if (surfaceHidden || !core || !staleProjectionRef.current) return;
+    const view = viewRef.current;
+    if (!view || view.isDestroyed) return;
+    syncFromCore(view, core, deferredSelectionRef.current);
+  }, [surfaceHidden, core, syncFromCore]);
 
   useEffect(() => {
     const view = viewRef.current;

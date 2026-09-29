@@ -613,6 +613,7 @@ export function MarkdownSplitPane({
               core={resolvedCore}
               mappedHeadings={mappedHeadings}
               requestImageDialog={imageDialogRequest}
+              surfaceHidden={drawer}
             />
           </MarkdownWorkspacePanel>
         ) : (
