@@ -29,8 +29,9 @@ Every word on screen is a public claim. `GO-TO-MARKET.md` says every claim needs
 | "Mac and Windows" — only if both current installers are published | Competitor prices — re-verify first (`COMPETITORS.md`) |
 
 Stale sources to ignore while writing ad copy:
-- `README.md` and `PRODUCT.md §10` still say "PDF is read-only". `FEATURES.md` (2026-08-28) supersedes
-  that: PDF text edit, add text, FreeText/Ink/Highlight/Stamp, and OCR are built.
+- Any older draft or post that says "PDF is read-only". `FEATURES.md` (2026-08-28) supersedes it:
+  PDF text edit, add text, FreeText/Ink/Highlight/Stamp, and OCR are built. (`README.md` and
+  `PRODUCT.md` were corrected on 2026-09-29.)
 - `docs/launch/assets/viewright-hero.png` shows an old build (callout renders as literal `[!note]`).
   Re-shoot all stills from the build you record.
 

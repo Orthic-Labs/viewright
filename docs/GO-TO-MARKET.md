@@ -144,7 +144,8 @@ Allowed:
 - "local-first"
 - "no account"
 - "no remote telemetry"
-- "PDF viewing is read-only"
+- "edit existing PDF text, add text, and annotate"
+- "OCR for scanned PDFs"
 - "DOCX editing is experimental"
 - "free app, all features, forever"
 - "paid lifetime update access"
@@ -156,7 +157,7 @@ Not allowed:
 - "fastest"
 - "lower RAM than Typora"
 - "Mac runtime fully dogfooded"
-- "PDF annotations"
+- "full PDF editor" / "PDF form filling"
 - "perfect DOCX fidelity"
 - "AI document assistant"
 

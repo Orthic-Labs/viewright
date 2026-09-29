@@ -81,7 +81,7 @@ Bet 1: The local file workflow is underserved because incumbents are chasing clo
 
 Bet 2: A single calm app can be more valuable than six best-in-class apps for the common 80 percent workflow.
 
-Bet 3: Honest constraints increase trust. "PDF is read-only" is better than overclaiming.
+Bet 3: Honest constraints increase trust. "PDF editing covers text fixes and annotations, not forms or reflow" is better than overclaiming.
 
 Bet 4: Tauri's footprint is a marketing wedge, but not the full product. The product is the mixed-format workflow.
 

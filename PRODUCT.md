@@ -1,6 +1,6 @@
 # ViewRight — Product, Moat & Marketing
 
-Last updated: 2026-07-08.
+Last updated: 2026-07-08. PDF claims refreshed 2026-09-29 against `docs/FEATURES.md` (2026-08-28) and the PDF/OCR source.
 
 This revision grounds every claim in code. Each section tags its claims:
 
@@ -37,7 +37,8 @@ privacy, and document state.
 ### product purpose [doc]
 
 ViewRight is a local-first desktop document app for opening, viewing, editing, and
-searching Markdown, TXT, HTML, DOCX, image files, and read-only PDFs.
+searching Markdown, TXT, HTML, DOCX, image files, and PDFs (view, scoped text editing,
+annotations, and OCR).
 
 ### brand personality [policy]
 
@@ -88,7 +89,7 @@ without uploading files to the cloud, and without an account.
 | HTML       |  ✓   |  ✓   | `src/documents/html/HtmlDocument*.tsx`, `HtmlViewer.tsx`, `htmlInteractive.ts`, `htmlBridgeScript.ts`, `useHtmlNavigation.ts` |
 | DOCX       |  ✓   |  ✓   | `src/documents/docx/DocxPane.tsx`, `docxFallback.ts`, `eigenpalReact.ts` + vendored `vendor/docx-editor/` |
 | Images     |  ✓   |  ✓   | `src/documents/image/{ImageViewer,ImageViewerShell,ImageViewerStage,ImageViewerToolbar,ImageViewerToolbarPanels,ImageCropTool,FabricTextOverlay}.tsx`, `nativeImageEdit.ts`, `imageViewerState.ts`, `useImageSiblingPaging.ts` |
-| PDF        |  ✓   |  —   | `src/documents/pdf/{PdfViewer,PdfToolbar,PdfOutline,PdfThumbnails,PdfPasswordPrompt}.tsx`, `usePdfDocumentLoader.ts`, `usePdfSearch.ts`, `usePdfViewControls.ts`; `vite.config.ts:35-54` serves pdf.js WASM at `/pdfjs/` |
+| PDF        |  ✓   |  ✓ (scoped) | `src/documents/pdf/{PdfViewer,PdfToolbar,PdfOutline,PdfThumbnails,PdfPasswordPrompt,PdfInlineTextEditor,PdfOcrLayer}.tsx`, `usePdfDocumentLoader.ts`, `usePdfSearch.ts`, `usePdfViewControls.ts`, `usePdfEditSession.ts`, `pdfEditor.ts`, `pdfSave.ts`, `usePdfOcr.ts`; native `src-tauri/crates/pdf/` (lopdf source graph, fonts, sparse compose, two-phase save) and `src-tauri/crates/ocr/`; `vite.config.ts:35-54` serves pdf.js WASM at `/pdfjs/` |
 
 ### Per-surface receipts
 
@@ -184,9 +185,23 @@ without uploading files to the cloud, and without an account.
   (`jbig2-CNFLgX9F.wasm`), so pdf.js's request for `/assets/jbig2.wasm` 404s and
   scanned pages paint blank. Serve them verbatim at a stable `/pdfjs/` path in both
   dev and build instead."
-- Read-only: there is no annotation or form-filling code in `src/documents/pdf/`
-  (verified by reading the directory listing — only viewer/thumbnails/outline/
-  password/loader/search/controls).
+- Edit PDF mode (`usePdfEditSession.ts`, `PdfInlineTextEditor.tsx`): click existing
+  text to change it or click to add text, inline on the page. The native editor core
+  (`src-tauri/crates/pdf/src/`) owns the lopdf source graph (`model.rs`), font
+  catalog + embedding/subsetting permission checks + Type0/CID/ToUnicode assembly
+  (`font.rs`), sparse content-stream composition (`compose.rs`), and the two-phase
+  save: candidate composed and structurally verified, then atomic commit (`save.rs`,
+  orchestrated by `pdfSave.ts`). A failure before commit writes nothing.
+- Annotations: pdf.js editor types FreeText, Highlight, Stamp, and Ink
+  (`pdfEditor.ts:19-22`), sharing one command history with source-text edits.
+- OCR (`pdfOcr.ts`, `usePdfOcr.ts`, `PdfOcrLayer.tsx`): per-page and whole-document
+  recognition of scanned pages into a searchable, selectable text layer. The native
+  backends are Apple Vision on macOS (`crates/ocr/src/vision.rs`) and
+  Windows.Media.Ocr on Windows (`crates/ocr/src/win_native.rs`). Click-to-correct on
+  near-uniform scan backgrounds is in `pdfOcrEdit.ts`.
+- Not built: paragraph reflow and neighbor-aware layout, base-page image/vector
+  editing, form filling, page insert/delete/reorder, RTL/vertical/complex-script
+  shaping (`docs/FEATURES.md` → PDF → Not built).
 
 ---
 
@@ -327,16 +342,17 @@ flows through `PathBroker`. [code]
 Allowed in public copy [doc — `docs/GO-TO-MARKET.md:148-160`]:
 - "Windows and Mac"
 - "Local-first / no account / no remote telemetry"
-- "PDF viewing is read-only"
+- "Edit existing PDF text, add text, and annotate (FreeText, highlight, ink, stamp)"
+- "OCR for scanned PDFs"
 - "DOCX editing is experimental"
 - "Free app, all features, forever"
 - "Paid lifetime update access"
 
 Not allowed today [doc + code-verified gap]:
-- "Acrobat replacement" (PDF is read-only — verified by directory listing)
+- "Acrobat replacement" / "full PDF editor" (no reflow, forms, or page operations — `docs/FEATURES.md` → PDF → Not built)
 - "Word replacement" / "perfect DOCX fidelity" (DOCX is experimental — fallback exists for a reason)
 - "Mac runtime fully dogfooded" (signed/notarized local builds work; broad native release validation still pending — `docs/ARCHITECTURE.md:170-172`)
-- "PDF annotations" / "form filling" (not built)
+- "PDF form filling" / "reorder PDF pages" / "reflow PDF paragraphs" (not built)
 - "Regex / filesystem-wide search" (not built)
 - "Fastest" / "lower RAM than Typora" (unproven)
 - "AI document assistant" (not built; not positioning)
@@ -397,7 +413,8 @@ ViewRight wins against the **app zoo** (Notepad + browser + Typora + Word + Acro
 This is the cumulative list of things ViewRight explicitly does NOT claim today.
 Treat this as the marketing copy firewall:
 
-- Not Acrobat. PDF is read-only (no annotations, no forms, no editing).
+- Not Acrobat. PDF editing is scoped to existing-text edits, added text, annotations,
+  and OCR; no reflow, forms, page operations, or image/vector object editing.
 - Not Word. DOCX is experimental; a real-Word round-trip corpus is not built.
 - Not Obsidian. No graph, no plugin ecosystem.
 - Not VS Code. No LSP, no terminal, no project tooling.
@@ -432,7 +449,7 @@ publishing.
 
 | One app, six formats           | Local-first by design                 | Honest about what it doesn't do |
 |--------------------------------|---------------------------------------|----------------------------------|
-| md / txt / HTML / DOCX / images / PDF | PathBroker, no telemetry, no upload | PDF is read-only. DOCX is experimental. |
+| md / txt / HTML / DOCX / images / PDF | PathBroker, no telemetry, no upload | PDF editing is scoped (no forms or reflow). DOCX is experimental. |
 
 ### Carousel 1 — "The app zoo problem" (8 slides)
 
@@ -471,9 +488,11 @@ publishing.
    source drawer for disk HTML, raw WebView2 devtools otherwise.
 4. **DOCX that opens.** Editable surface via vendored Eigenpal. Read-only extracted-
    text fallback for the blank-render edge cases (incl. CJK).
-5. **PDF that reads.** pdf.js with stable WASM decoders (`/pdfjs/`): jbig2 for B&W
-   scans, openjpeg for JPEG2000, qcms for color management. Thumbnails, outline,
-   page navigation, zoom, fit, rotate, password, Find.
+5. **PDF that reads — and takes quick fixes.** pdf.js with stable WASM decoders
+   (`/pdfjs/`): jbig2 for B&W scans, openjpeg for JPEG2000, qcms for color
+   management. Thumbnails, outline, page navigation, zoom, fit, rotate, password,
+   Find. Edit PDF mode: fix existing text, add text, FreeText/highlight/ink/stamp,
+   with a verified two-phase save. OCR makes scanned pages searchable.
 6. **Images that edit.** Crop, rotate, flip, brightness/contrast/saturation/hue/
    grayscale/sepia/blur, resize on export, text overlay via Fabric, undo/redo,
    folder paging like Photos.
@@ -488,7 +507,7 @@ publishing.
 
 1. **Free.** Every feature in the free app. No upsell banners. No "Pro" lockout.
 2. **Lifetime.** One payment, every future update. No monthly.
-3. **Honest.** PDF is read-only. DOCX is experimental. We tell you in the app and the docs.
+3. **Honest.** PDF editing covers text fixes and annotations, not forms or reflow. DOCX is experimental. We tell you in the app and the docs.
 4. **Small.** Tauri + OS WebView. Installer size [X MB] — measure before publishing.
 5. **CTA.** "ViewRight on Windows and Mac."
 
@@ -513,7 +532,7 @@ publishing.
 7. "Sandbox trade-off worth knowing: interactive HTML in ViewRight runs in an opaque-origin iframe with allow-scripts, never allow-same-origin. Scripts can run; they can't reach the app or your disk."
 8. "We removed Chromium. The installer is [X MB]. Cold start is [Y ms]. (Placeholders until we remeasure before launch.)"
 9. "The hidden cost of subscriptions for things you do every day. ViewRight is $39 one-time, lifetime updates, free if you don't want updates at all."
-10. "What's not built yet (so you know before you install): PDF annotations, regex find, filesystem-wide search. Listed in the app and the docs."
+10. "What's not built yet (so you know before you install): PDF form filling and page reordering, regex find, filesystem-wide search. Listed in the app and the docs."
 
 ---
 
@@ -529,7 +548,7 @@ publishing.
 
 - "I built a local-first document app that opens md/txt/HTML/DOCX/images/PDF in one window. Tauri, no Chromium, no cloud, free with $39 lifetime updates. AMA on the architecture."
 - "Stop bouncing between five apps to work on local files. ViewRight does it all and doesn't ship Chromium."
-- "Honest constraints: PDF is read-only. DOCX is experimental. We tell you in the app and the docs. Free app forever."
+- "Honest constraints: PDF editing covers text fixes and annotations, not forms or reflow. DOCX is experimental. We tell you in the app and the docs. Free app forever."
 
 ---
 
@@ -559,7 +578,7 @@ publishing.
 - "Free forever; $39 one-time for lifetime updates."
 - "Tauri + OS WebView, not Electron. Small installer."
 - "PathBroker gates every file access. No cloud upload. No account."
-- "Honest: PDF is read-only, DOCX is experimental, macOS needs more native dogfood."
+- "Honest: PDF editing is scoped (text fixes, annotations, OCR; no forms or reflow), DOCX is experimental, macOS needs more native dogfood."
 
 **When someone asks "why not just use Word + Acrobat + VS Code?":**
 

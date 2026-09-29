@@ -18,7 +18,7 @@ ViewRight is not trying to beat each competitor on its home turf. The wedge is b
 
 | Product | Best at | ViewRight does better | ViewRight does worse |
 |---|---|---|---|
-| Adobe Acrobat | deep PDF workflows, PDF editing, signing, forms | smaller install, free app, local multi-format workspace, Markdown/TXT/HTML/DOCX/image editing | no PDF annotations/forms/editing; not an Acrobat replacement |
+| Adobe Acrobat | deep PDF workflows, PDF editing, signing, forms | smaller install, free app, local multi-format workspace, Markdown/TXT/HTML/DOCX/image editing | PDF editing is scoped to text fixes, added text, annotations, and OCR — no forms, reflow, page operations, or signing; not an Acrobat replacement |
 | Microsoft Word / Microsoft 365 | DOCX fidelity, collaboration, Office workflows | no subscription needed for the app, local multi-format workspace, Markdown/PDF/HTML/images in one window | not Word-level DOCX fidelity; no collaboration suite |
 | Google Docs | browser collaboration and sharing | local files stay on-device, no cloud upload requirement, multiple local formats | no real-time collaboration, comments, sharing, or cloud history |
 | Typora | focused Markdown writing | adds PDF viewing, DOCX, HTML, TXT/code files, images, tabs, cross-document search | Typora is purer and more mature as a Markdown writing environment |
@@ -107,7 +107,7 @@ Positioning:
 
 ## Claim Rules
 
-- Never say "Acrobat replacement" until PDF annotation/form workflows exist.
+- Never say "Acrobat replacement" until PDF form, page-operation, and signing workflows exist.
 - Never claim lower Markdown RAM than Typora. Existing measurement showed ViewRight and Typora in the same range.
 - Never overstate Mac readiness: signed/notarized local builds are ready, but broad release claims need current native dogfood and release validation.
 - Never publish competitor pricing without checking it in the same launch session.

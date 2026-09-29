@@ -4,6 +4,8 @@ One app for Markdown, DOCX, HTML, images, and PDF — local-first, Windows and M
 
 ![ViewRight](docs/launch/assets/viewright-hero.png)
 
+*Screenshot from an earlier build; a current capture is pending. Callouts now render as admonitions, not literal `[!note]` text.*
+
 ---
 
 ## What it is
@@ -17,10 +19,10 @@ ViewRight is a native desktop document editor and viewer for Windows and Mac. It
 | HTML | ✓ | ✓ |
 | DOCX | ✓ (experimental) | ✓ |
 | Images (PNG, JPG, WebP, GIF, BMP, SVG, AVIF, ICO) | Crop · rotate · text overlay · export | ✓ |
-| PDF | — | ✓ (read-only; annotations not yet built) |
+| PDF | Edit existing text · add text · highlight · FreeText · ink · stamp · OCR | ✓ |
 | Text / code files (JSON, YAML, TS, SQL, Python, …) | ✓ (plain source) | ✓ |
 
-PDF viewing is read-only. No annotation layer yet. DOCX editing is functional but real-world fidelity is still being tested on complex tables, images, and tracked changes.
+PDF editing is scoped: you can change existing text, add text, and annotate, but paragraph reflow, form filling, page insert/delete/reorder, and image/vector object editing are not built. DOCX editing is functional but real-world fidelity is still being tested on complex tables, images, and tracked changes. See [docs/FEATURES.md](docs/FEATURES.md) for the exact per-format capabilities.
 
 ---
 
@@ -28,7 +30,7 @@ PDF viewing is read-only. No annotation layer yet. DOCX editing is functional bu
 
 ViewRight uses [Tauri](https://tauri.app), which means the installer ships only the app, not a bundled copy of Chromium. On Windows, it uses the **WebView2 runtime already installed on your machine** (ships with Windows 10/11 and updates silently via Windows Update). On macOS, it uses the system WebKit runtime.
 
-The result:
+The result (historical measurement from 0.1.3; current builds are larger — re-measure before quoting):
 
 | | Download / installer | Installed footprint | RAM — one doc open |
 |---|---|---|---|
@@ -39,7 +41,7 @@ The result:
 
 **RAM is comparable to other modern editors.** All three — ViewRight, Typora, and Obsidian — run on a Chromium-based engine. ViewRight is not lighter on memory than they are; the genuine wins are the download size, the installed footprint, and the format breadth.
 
-*Measured: Windows 11, same machine, one document open, full process-tree working set. 2026-06-13.*
+*Measured: ViewRight 0.1.3, Windows 11, same machine, one document open, full process-tree working set. 2026-06-13. Historical — not re-measured for current releases.*
 
 ---
 
@@ -65,10 +67,14 @@ The result:
 - Folder paging: open an image and use the arrow keys or the ← / → chevrons to step through every image in the same folder.
 - Crop, rotate, add text overlay, and export.
 
-**PDF viewer**
+**PDF**
 - Scanned pages (JBIG2, JPEG2000, color-managed) render natively.
-- Thumbnails, outline / bookmarks, text layer, page rotation, zoom, and password support.
+- Thumbnails, outline / bookmarks, text layer, page rotation, zoom, print, and password support.
 - Restores your last scroll position when you reopen a file.
+- Edit PDF mode: click existing text to change it, or click to add new text, with font embedding. Edits are saved only after the result is verified; a failed save writes nothing.
+- Annotations: FreeText, ink, highlight, and stamp, sharing one undo history with text edits.
+- OCR for scanned pages (per page or whole document), making recognized text searchable.
+- Not built: paragraph reflow, form filling, page insert/delete/reorder, image/vector object editing, right-to-left and complex-script text shaping.
 
 **Command palette**  Ctrl+Shift+P
 
@@ -130,7 +136,7 @@ For comparison: Adobe Acrobat runs $156–240/yr. Typora is $15 one-time (15-day
 The following are under active consideration. Nothing here is a commitment.
 
 - **macOS** — signed, notarized local DMG builds are wired through `pnpm build:mac`; remaining work is release dogfood and publication hygiene, not Developer ID setup.
-- **PDF annotations** — highlights, comments. Not yet built.
+- **Broader PDF editing** — paragraph reflow, form filling, and page insert/delete/reorder. Not yet built.
 - **Windows reputation warm-up** — keep release evidence current while SmartScreen reputation builds on the signed publisher identity.
 - **Regex find and filesystem-wide search** — not yet built.
 
