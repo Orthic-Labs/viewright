@@ -367,6 +367,16 @@ Deliberately **not** shipped:
 - Editor code-fence syntax colouring — it never worked before; enabling it waits for item 0.6's
   decoration-mapping/cache fixes (`FENCE_SYNTAX_TOKENS_ENABLED` in `codeFenceHighlight.ts`).
 
+### Mac follow-up — startup corrections (0.1.124)
+
+- Launch files open without awaiting saved-session metadata or token grants.
+- First successful launch becomes active even when an earlier launch path fails; errors remain visible.
+- Launch tabs stay after already-restored untitled buffers & before saved file tabs. Background restore
+  cannot shift their sidebar positions; a launched file already in the saved session keeps its launch
+  position instead of moving back into its old slot.
+- Regression checks cover delayed session loading, failed-first multi-file launch, absolute sidebar
+  positions during out-of-order restore, & real `useDocuments`/loader composition.
+
 ### Native validation required before release (not possible from Linux)
 
 **macOS (installed, notarized build):**

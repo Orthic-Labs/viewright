@@ -220,31 +220,17 @@ export function useDocumentRuntimeEffects({
 
         // Session file path → its saved session position.
         const restoredOrder = new Map<string, number>();
-        // Known-file tokens are one-shot: grant each at most once, whether the launch pre-grant
-        // below or the restore loop gets to it first.
-        const grants = new Map<string, Promise<string | null>>();
-        const grantOnce = (token: string) => {
-          let grant = grants.get(token);
-          if (!grant) {
-            grant = grantKnownFileToken(token);
-            grants.set(token, grant);
-          }
-          return grant;
-        };
-        // Every tab this flow adds lands at its FINAL position in the same state update that adds
-        // it, so nothing visible is re-ordered afterwards: other tabs (untitled buffers, …) keep
-        // their order, then session files in saved order, then launched files that were not in
-        // the session (where they used to land when they opened after the restore). Returns the
-        // same array when nothing moves.
+        // Untitled buffers are already visible. Launch files stay immediately after them;
+        // restored files follow in saved order, so background restore cannot move a launch row.
         const tabGroup = (path: string) =>
-          restoredOrder.has(path) ? 1 : launchedPaths.has(path) ? 2 : 0;
+          launchedPaths.has(path) ? 1 : restoredOrder.has(path) ? 2 : 0;
         const arrange = (docs: LoadedDocument[]) => {
           const next = docs
             .map((doc, index) => ({ doc, index, group: tabGroup(doc.path) }))
             .sort(
               (a, b) =>
                 a.group - b.group ||
-                (a.group === 1
+                (a.group === 2
                   ? (restoredOrder.get(a.doc.path) ?? 0) - (restoredOrder.get(b.doc.path) ?? 0)
                   : 0) ||
                 a.index - b.index,
@@ -254,30 +240,23 @@ export function useDocumentRuntimeEffects({
         };
 
         if (launchOwnsActive) {
-          // Resolve the session's paths before the launched tab appears, so a launched file that
-          // was already in the session takes its saved slot and one that wasn't goes after the
-          // session tabs — never somewhere it would later have to move from. loadSession() has been
-          // in flight since the top of this flow; the grants are cheap in-memory broker lookups.
-          if (sessionLoad) {
-            try {
-              const session = await sessionLoad;
-              const granted = await Promise.allSettled(session.map(([token]) => grantOnce(token)));
-              granted.forEach((result, index) => {
-                if (
-                  result.status === "fulfilled" &&
-                  result.value &&
-                  !restoredOrder.has(result.value)
-                )
-                  restoredOrder.set(result.value, index);
-              });
-            } catch {
-              /* session load failed — the restore below treats it as non-fatal */
-            }
-          }
-          // The first launched path is active, any others open as background tabs. Library
-          // refresh is deferred to one pass after the restore.
+          // Never await session metadata or grants before showing the requested file. The first
+          // successful foreground open owns activation; a failed earlier path must not leave
+          // later successes hidden behind the empty state.
+          let launchActivated = false;
           for (const [index, path] of initialOpenPaths.entries()) {
-            await open(path, { background: index > 0, deferLibraryRefresh: true, arrange });
+            await open(path, {
+              background: launchActivated,
+              deferLibraryRefresh: true,
+              keepError: index > 0,
+              arrange,
+            });
+            if (!launchActivated) {
+              // open() reports failures through the error banner, not its return value. Wait for
+              // its state to commit before deciding whether the next file should be background.
+              await new Promise<void>((resolve) => scheduleAfterPaintOrDelay(resolve));
+              launchActivated = activePathRef.current !== null;
+            }
           }
         }
         await libraryRefresh;
@@ -296,7 +275,7 @@ export function useDocumentRuntimeEffects({
             // Yield one committed frame before the remaining opens compete for startup resources.
             const sessionOrder = new Map(session.map(([token], index) => [token, index]));
             const restoreEntry = async ([token, active]: [string, boolean]) => {
-              const restored = await grantOnce(token);
+              const restored = await grantKnownFileToken(token);
               if (!restored) return { active, restored: null };
               restoredOrder.set(restored, sessionOrder.get(token) ?? session.length);
               // A launched file that was also in the session is already open and fresh.

@@ -180,11 +180,11 @@ describe("launch restore ordering", () => {
     expect(calls).toContain("open:/s/a.md:bg");
     expect(calls).toContain("open:/s/b.md:bg");
     expect(result.current.activePath).toBe("/launch/new.md");
-    // Final tab order matches the old "session, then launched file" order.
+    // Launch stays ahead of the background session so its row never shifts.
     expect(result.current.openDocs.map((d) => d.path)).toEqual([
+      "/launch/new.md",
       "/s/a.md",
       "/s/b.md",
-      "/launch/new.md",
     ]);
   });
 
@@ -201,6 +201,35 @@ describe("launch restore ordering", () => {
     expect(result.current.activePath).toBe("/launch/one.md");
   });
 
+  it("activates the first successful launch when the first path fails", async () => {
+    bridge.getInitialOpenPaths.mockResolvedValue(["/launch/broken.md", "/launch/good.md"]);
+    const { result, settled } = renderLaunch({
+      failingPaths: new Set(["/launch/broken.md"]),
+    });
+    await settled();
+
+    expect(result.current.openDocs.map((d) => d.path)).toEqual(["/launch/good.md"]);
+    expect(result.current.activePath).toBe("/launch/good.md");
+  });
+
+  it("opens the launch file while the saved session is still loading", async () => {
+    let resolveSession!: (session: Array<[string, boolean]>) => void;
+    bridge.loadSession.mockReturnValue(
+      new Promise((resolve) => {
+        resolveSession = resolve;
+      }),
+    );
+    bridge.getInitialOpenPaths.mockResolvedValue(["/launch/new.md"]);
+    const { result, settled } = renderLaunch();
+    try {
+      await waitFor(() => expect(result.current.activePath).toBe("/launch/new.md"));
+      expect(bridge.grantKnownFileToken).not.toHaveBeenCalled();
+    } finally {
+      await act(async () => resolveSession([["/s/a.md", true]]));
+      await settled();
+    }
+  });
+
   it("does not re-open a launched file that was also in the saved session", async () => {
     bridge.getInitialOpenPaths.mockResolvedValue(["/s/b.md"]);
     bridge.loadSession.mockResolvedValue([
@@ -212,8 +241,8 @@ describe("launch restore ordering", () => {
 
     expect(calls.filter((c) => c.startsWith("open:/s/b.md"))).toEqual(["open:/s/b.md"]);
     expect(result.current.activePath).toBe("/s/b.md");
-    // It keeps its session slot.
-    expect(result.current.openDocs.map((d) => d.path)).toEqual(["/s/a.md", "/s/b.md"]);
+    // It stays ahead of the restored session even if it previously occupied a later slot.
+    expect(result.current.openDocs.map((d) => d.path)).toEqual(["/s/b.md", "/s/a.md"]);
   });
 
   it("inserts every tab at its final position so the launched tab never moves", async () => {
@@ -232,16 +261,23 @@ describe("launch restore ordering", () => {
     });
     await settled();
 
-    const final = ["untitled:1", "/s/a.md", "/s/b.md", "/s/c.md", "/s/d.md", "/s/e.md"];
-    expect(result.current.openDocs.map((d) => d.path)).toEqual([...final, "/launch/new.md"]);
-    // The launched tab first appears last, and every later commit only inserts session tabs
-    // before it without re-ordering anything already shown.
-    const firstWithLaunch = orders.find((order) => order.includes("/launch/new.md"));
-    expect(firstWithLaunch?.at(-1)).toBe("/launch/new.md");
+    expect(result.current.openDocs.map((d) => d.path)).toEqual([
+      "untitled:1",
+      "/launch/new.md",
+      "/s/a.md",
+      "/s/b.md",
+      "/s/c.md",
+      "/s/d.md",
+      "/s/e.md",
+    ]);
+    // Check absolute position, not merely relative ordering of already-open tabs.
+    for (const order of orders.filter((order) => order.includes("/launch/new.md"))) {
+      expect(order.indexOf("/launch/new.md")).toBe(1);
+    }
     expectNoReorder(orders);
   });
 
-  it("puts a launched file that was in the session straight into its saved slot", async () => {
+  it("keeps an already-saved launch file ahead of the remaining session", async () => {
     bridge.getInitialOpenPaths.mockResolvedValue(["/s/c.md"]);
     bridge.loadSession.mockResolvedValue([
       ["/s/a.md", true],
@@ -256,11 +292,14 @@ describe("launch restore ordering", () => {
 
     expect(result.current.activePath).toBe("/s/c.md");
     expect(result.current.openDocs.map((d) => d.path)).toEqual([
+      "/s/c.md",
       "/s/a.md",
       "/s/b.md",
-      "/s/c.md",
       "/s/d.md",
     ]);
+    for (const order of orders.filter((order) => order.includes("/s/c.md"))) {
+      expect(order.indexOf("/s/c.md")).toBe(0);
+    }
     expectNoReorder(orders);
   });
 
@@ -322,8 +361,8 @@ describe("launch restore ordering", () => {
     expect(result.current.hydrated.current).toBe(true);
     await waitFor(() =>
       expect(bridge.saveSession).toHaveBeenLastCalledWith([
-        ["/s/a.md", false],
         ["/launch/new.md", true],
+        ["/s/a.md", false],
       ]),
     );
   });

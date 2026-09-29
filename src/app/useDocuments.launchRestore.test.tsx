@@ -7,6 +7,7 @@ import { useViewState } from "./useViewState";
 import { useLibrary } from "./useLibrary";
 import { useDocuments } from "./useDocuments";
 import { SettingsProvider } from "../settings/settings";
+import { getInitialOpenPaths, loadSession } from "../state/tauriBridge";
 
 // End-to-end launch flow through the real useDocuments composition (loader + runtime effects):
 // a file launched via the OS that fails to open must keep its error visible while the saved
@@ -94,6 +95,17 @@ function wrapper({ children }: { children: React.ReactNode }) {
 }
 
 describe("file launch with a saved session", () => {
+  it("shows a later successful launch when the first file fails and no session exists", async () => {
+    vi.mocked(getInitialOpenPaths).mockResolvedValueOnce([LAUNCHED, "D:\\inbox\\good.md"]);
+    vi.mocked(loadSession).mockResolvedValueOnce([]);
+    const { result } = renderHook(() => useHarness(), { wrapper });
+
+    await waitFor(() => expect(result.current.tabs.activePath).toBe("D:\\inbox\\good.md"));
+    await waitFor(() => expect(result.current.docs.restoringSession).toBe(false));
+    expect(result.current.tabs.openDocs.map((d) => d.path)).toEqual(["D:\\inbox\\good.md"]);
+    expect(result.current.docs.error).toContain("Access is denied.");
+  });
+
   it("keeps a failed launched file's error visible after the background restore completes", async () => {
     const { result } = renderHook(() => useHarness(), { wrapper });
 
