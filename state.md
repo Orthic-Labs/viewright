@@ -18,8 +18,9 @@ Last updated: 2026-09-30
   PID stayed 656 through installed tests; ViewRight never activated. Screenshots show real native
   scan/text PDF pixels & explicit editor pixels, rather than a blank host.
 - Functional testing exposed null/empty page-field blur resetting page 1 & stale native updates
-  racing editor handoff. Both corrected in source; ten focused tests & typecheck pass. Fixes are
-  absent from installed 0.1.129; editor graphics diagnosis continues before another candidate.
+  racing editor handoff. Both corrected in source; ten focused tests, all 2,333 frontend tests, typecheck & build pass.
+  Independent read-only review found no new guard blocker & confirms R2 HOLD. Fixes are absent
+  from installed 0.1.129; editor graphics diagnosis continues before another candidate.
 - Evidence: `.cache/pdf-installed-proof-129/summary.json`, raw coalition samples, installed/cold logs
   & focused test output. DMG SHA256 `5df1e5b587c051abd859b374e8fc36b2664ccd8148ce2fff86feb2ce8913fff9`.
 
@@ -32,7 +33,7 @@ Last updated: 2026-09-30
 - Native owners & monitors release on tab/window cleanup. Widgets remain visible & read-only;
   link handling preserves internal page navigation, routes HTTP(S)/mailto through existing opener,
   & blocks other document actions. Editing-close failure retains requested action with visible retry.
-- Source validation: 187 app Rust tests, two exact-byte/failure copy tests, all 2,331 frontend tests,
+- Initial 0.1.129 source validation: 187 app Rust tests, two exact-byte/failure copy tests, 2,331 frontend tests,
   TypeScript, build graph & warning-free Mac Clippy pass. Independent read-only source review found
   no remaining blocker. Source verification does not establish installed memory reduction.
 - Accurate Vision revision 2 & explicit CPU revision 3 probes failed to establish repeated OCR health.
