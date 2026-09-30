@@ -121,6 +121,83 @@ describe("MarkdownEditor Phase 1B proof", () => {
     await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
     expect(getMarkdownResourceCounters()).toMatchObject({ mountedProseMirror: 1, remounts: 1 });
   });
+
+  it("suspends a core projection while inactive & restores caret plus core history", async () => {
+    resetMarkdownResourceLifecycleForTests();
+    const source = "# Title\n\nBody\n";
+    const core = MarkdownDocumentCore.create({
+      documentId: "/notes/suspend.md",
+      initialLogicalSource: source,
+    });
+    let view: EditorView | null = null;
+    const onEditorReady = (next: EditorView | null) => {
+      view = next;
+    };
+    const renderEditor = (active: boolean) => (
+      <MarkdownEditor
+        text={core.snapshot().logicalSource}
+        core={core}
+        active={active}
+        documentPath="/notes/suspend.md"
+        onChange={vi.fn()}
+        onEditorReady={onEditorReady}
+      />
+    );
+    const ui = render(renderEditor(true));
+    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    const firstView = view;
+    expect(firstView).not.toBeNull();
+    const insertion = textEnd(firstView!, "Body");
+    firstView!.dispatch(firstView!.state.tr.insertText(" edited", insertion));
+    const edited = "# Title\n\nBody edited\n";
+    expect(core.snapshot().logicalSource).toBe(edited);
+    const caret = firstView!.state.selection.head;
+
+    ui.rerender(renderEditor(false));
+    await waitFor(() => expect(view).toBeNull());
+    expect(getMarkdownResourceCounters().mountedProseMirror).toBe(0);
+    expect(core.snapshot().logicalSource).toBe(edited);
+    expect(screen.getByRole("textbox", { name: "Markdown Hybrid editor" })).not.toHaveTextContent(
+      "Body edited",
+    );
+
+    ui.rerender(renderEditor(true));
+    await waitFor(() => expect(view).not.toBeNull());
+    expect(getMarkdownResourceCounters().mountedProseMirror).toBe(1);
+    expect(screen.getByText("Body edited")).toBeInTheDocument();
+    expect(view!.state.selection.head).toBe(caret);
+
+    core.undo();
+    await waitFor(() => expect(core.snapshot().logicalSource).toBe(source));
+    expect(screen.getByText("Body")).toBeInTheDocument();
+    expect(screen.queryByText("Body edited")).not.toBeInTheDocument();
+    core.redo();
+    await waitFor(() => expect(core.snapshot().logicalSource).toBe(edited));
+    expect(screen.getByText("Body edited")).toBeInTheDocument();
+
+    ui.rerender(renderEditor(false));
+    await waitFor(() => expect(view).toBeNull());
+    const external = "# Title\n\nExternal refresh\n";
+    core.applyCommand({
+      edits: [
+        {
+          from: 0,
+          to: core.snapshot().logicalSource.length,
+          insert: external,
+          inheritMode: "preserve",
+        },
+      ],
+      expectedRevision: core.snapshot().revision,
+      origin: "external",
+      label: "External refresh",
+    });
+    expect(screen.getByRole("textbox", { name: "Markdown Hybrid editor" })).not.toHaveTextContent(
+      "External refresh",
+    );
+    ui.rerender(renderEditor(true));
+    await waitFor(() => expect(view).not.toBeNull());
+    expect(screen.getByText("External refresh")).toBeInTheDocument();
+  });
   it("mounts a real ProseMirror editor and emits edited Markdown text", async () => {
     const onChange = vi.fn();
     let view: EditorView | null = null;

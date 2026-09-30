@@ -171,30 +171,55 @@ export function useDocumentSaver({
   const selfSaved = useRef<Set<string>>(new Set());
   const inFlightSaves = useRef<Map<string, Promise<string | null>>>(new Map());
   const pendingSaveCounts = useRef<Map<string, number>>(new Map());
+  // Synchronous mirror used by the file watcher before React can render the pending-path state.
+  // Update this before invoking any awaited writer, then clear it only after the operation settles.
+  const pendingSavePathsRef = useRef<ReadonlySet<string>>(new Set());
+  const pendingFingerprintRefreshes = useRef<Map<string, Promise<void>>>(new Map());
   const [pendingSavePaths, setPendingSavePaths] = useState<Set<string>>(() => new Set());
+
+  const waitForFingerprint = useCallback(async (path: string) => {
+    await pendingFingerprintRefreshes.current.get(path);
+  }, []);
 
   const runSaveOnce = useCallback(
     (path: string, key: string, operation: () => Promise<string | null>) => {
       const existing = inFlightSaves.current.get(key);
       if (existing) return existing;
       pendingSaveCounts.current.set(path, (pendingSaveCounts.current.get(path) ?? 0) + 1);
+      const pendingNow = new Set(pendingSavePathsRef.current);
+      pendingNow.add(path);
+      pendingSavePathsRef.current = pendingNow;
       setPendingSavePaths((prev) => (prev.has(path) ? prev : new Set(prev).add(path)));
-      const pending = operation().finally(() => {
-        if (inFlightSaves.current.get(key) === pending) inFlightSaves.current.delete(key);
-        const remaining = (pendingSaveCounts.current.get(path) ?? 1) - 1;
-        if (remaining > 0) return pendingSaveCounts.current.set(path, remaining);
-        pendingSaveCounts.current.delete(path);
-        setPendingSavePaths((prev) => {
-          if (!prev.has(path)) return prev;
-          const next = new Set(prev);
-          next.delete(path);
-          return next;
+      const pending = operation()
+        .then(
+          async (value) => {
+            await waitForFingerprint(path);
+            return value;
+          },
+          async (error) => {
+            await waitForFingerprint(path);
+            throw error;
+          },
+        )
+        .finally(() => {
+          if (inFlightSaves.current.get(key) === pending) inFlightSaves.current.delete(key);
+          const remaining = (pendingSaveCounts.current.get(path) ?? 1) - 1;
+          if (remaining > 0) return pendingSaveCounts.current.set(path, remaining);
+          pendingSaveCounts.current.delete(path);
+          const pendingNow = new Set(pendingSavePathsRef.current);
+          pendingNow.delete(path);
+          pendingSavePathsRef.current = pendingNow;
+          setPendingSavePaths((prev) => {
+            if (!prev.has(path)) return prev;
+            const next = new Set(prev);
+            next.delete(path);
+            return next;
+          });
         });
-      });
       inFlightSaves.current.set(key, pending);
       return pending;
     },
-    [],
+    [waitForFingerprint],
   );
 
   const markSelfSaved = useCallback((path: string) => {
@@ -206,13 +231,18 @@ export function useDocumentSaver({
   // our save for an external change. A miss just means the next activation reloads.
   const refreshFingerprint = useCallback(
     (path: string) => {
-      void fileFingerprint(path)
+      const refresh = fileFingerprint(path)
         .then((fp) => {
           if (fp) fingerprints.current.set(path, fp);
         })
         .catch((e) => {
           logEvent("fingerprint:error", errorMessage(e));
         });
+      pendingFingerprintRefreshes.current.set(path, refresh);
+      void refresh.finally(() => {
+        if (pendingFingerprintRefreshes.current.get(path) === refresh)
+          pendingFingerprintRefreshes.current.delete(path);
+      });
     },
     [fingerprints],
   );
@@ -599,5 +629,6 @@ export function useDocumentSaver({
     refreshFingerprint,
     selfSaved,
     pendingSavePaths,
+    pendingSavePathsRef,
   };
 }

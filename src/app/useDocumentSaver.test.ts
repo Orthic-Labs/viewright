@@ -131,6 +131,42 @@ describe("useDocumentSaver", () => {
     expect(saved).toBe(FILE);
   });
 
+  it("publishes pending path synchronously across a deferred write", async () => {
+    let releaseWrite!: () => void;
+    let releaseFingerprint!: () => void;
+    const writeBlocked = new Promise<void>((resolve) => {
+      releaseWrite = resolve;
+    });
+    const fingerprintBlocked = new Promise<void>((resolve) => {
+      releaseFingerprint = resolve;
+    });
+    vi.mocked(writeDocument).mockImplementationOnce(async () => {
+      await writeBlocked;
+      return "UTF-8";
+    });
+    vi.mocked(fileFingerprint).mockImplementationOnce(async () => {
+      await fingerprintBlocked;
+      return { mtimeMs: 2, size: 5 };
+    });
+    const { result } = renderHook(() => useHarness());
+    const doc = result.current.openDocs[0];
+    let savePromise: Promise<string | null> | undefined;
+    act(() => {
+      savePromise = result.current.saver.onSave(doc);
+    });
+    expect(result.current.saver.pendingSavePathsRef.current.has(FILE)).toBe(true);
+    releaseWrite();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(result.current.saver.pendingSavePathsRef.current.has(FILE)).toBe(true);
+    releaseFingerprint();
+    await act(async () => {
+      await savePromise;
+    });
+    expect(result.current.saver.pendingSavePathsRef.current.has(FILE)).toBe(false);
+  });
+
   it("onSaveAs() writes to the chosen target and activates it", async () => {
     const { result } = renderHook(() => useHarness());
     const doc = result.current.openDocs[0];

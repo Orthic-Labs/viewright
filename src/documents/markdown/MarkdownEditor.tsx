@@ -37,6 +37,7 @@ import {
   captureTopLevelSelection,
   createStateFromCore,
   createStateFromMergedDoc,
+  createSuspendedState,
   getTableContext,
   isBlankDoc,
   markdownOffsetForSelection,
@@ -90,6 +91,8 @@ interface Props {
    *  only mark the projection stale; the view re-projects once when it becomes visible again,
    *  instead of re-parsing the whole document on every Source keystroke. */
   surfaceHidden?: boolean;
+  /** Active tab ownership. Core-backed inactive surfaces suspend their PM projection. */
+  active?: boolean;
 }
 
 export interface MarkdownToolbarState {
@@ -152,6 +155,7 @@ export function MarkdownEditor({
   core,
   mappedHeadings,
   surfaceHidden = false,
+  active = true,
 }: Props) {
   // Core-backed Markdown is always mounted under App's canonical provider.
   const blockDrafts = useOptionalBlockDrafts();
@@ -167,6 +171,8 @@ export function MarkdownEditor({
   }, [core, text, mappedHeadings]);
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
+  const suspendedRef = useRef(false);
+  const resourceReleaseRef = useRef<(() => void) | null>(null);
   const latestTextRef = useRef(text);
   latestTextRef.current = text;
   const composingRef = useRef(false);
@@ -446,10 +452,12 @@ export function MarkdownEditor({
   useLayoutEffect(() => {
     const host = hostRef.current;
     if (!host) return;
+    suspendedRef.current = false;
     const resourceKey = documentPath ?? core?.state.documentId;
     const priorState = getMarkdownColdTabState(resourceKey);
     let restoreWork: ReturnType<typeof createMarkdownWork> | null = null;
     const releaseView = acquireMarkdownResource("prosemirror", resourceKey);
+    resourceReleaseRef.current = releaseView;
     // Cold-mount instrumentation. Naming follows the cold-mount-cost plan
     // (docs/plans/2026-07-10-viewright-cold-mount-architecture.md): parse vs EditorView split.
     const mountStart = performance.now();
@@ -486,15 +494,14 @@ export function MarkdownEditor({
         class: "vr-pm-markdown-doc vr-markdown-document-geometry",
       },
       handleTextInput: (nextView, from, to, text) => {
-        if (
-          text === "/" &&
-          from === to &&
-          core &&
-          !nextView.composing
-        ) {
+        if (text === "/" && from === to && core && !nextView.composing) {
           const $from = nextView.state.doc.resolve(from);
           const parent = $from.parent;
-          if (parent.type.name === "paragraph" && parent.textContent === "" && $from.parentOffset === 0) {
+          if (
+            parent.type.name === "paragraph" &&
+            parent.textContent === "" &&
+            $from.parentOffset === 0
+          ) {
             return openSlashMenu(nextView, from);
           }
         }
@@ -734,7 +741,8 @@ export function MarkdownEditor({
         renderedRevision: snapshot?.revision,
       });
       restoreWork?.cancel();
-      releaseView();
+      resourceReleaseRef.current?.();
+      resourceReleaseRef.current = null;
       cancelContentPaint();
       unsubscribeCore?.();
       if (viewRef.current === view) viewRef.current = null;
@@ -772,12 +780,49 @@ export function MarkdownEditor({
   // Reveal: re-project a view that went stale while hidden, exactly once and before paint.
   // Declared after the view-creating layout effect so a fresh mount never double-projects.
   useLayoutEffect(() => {
-    surfaceHiddenRef.current = surfaceHidden;
-    if (surfaceHidden || !core || !staleProjectionRef.current) return;
+    const hidden = surfaceHidden || !active;
+    surfaceHiddenRef.current = hidden;
+    if (hidden || !core || !staleProjectionRef.current) return;
     const view = viewRef.current;
     if (!view || view.isDestroyed) return;
     syncFromCore(view, core, deferredSelectionRef.current);
-  }, [surfaceHidden, core, syncFromCore]);
+  }, [active, surfaceHidden, core, syncFromCore]);
+
+  // Core-backed inactive surfaces keep their authoritative core mounted but replace their projected
+  // document with one empty PM paragraph. This releases large DOM/node-view trees while preserving
+  // source, history, and logical caret for reveal projection.
+  useLayoutEffect(() => {
+    const view = viewRef.current;
+    if (!core || !view || view.isDestroyed) return;
+    if (active && suspendedRef.current) {
+      suspendedRef.current = false;
+      resourceReleaseRef.current = acquireMarkdownResource(
+        "prosemirror",
+        documentPath ?? core.state.documentId,
+      );
+      onEditorReadyRef.current?.(view);
+      return;
+    }
+    if (active) return;
+    if (suspendedRef.current) return;
+    let selectionHint: { anchor: number; head: number } | null = null;
+    try {
+      const snapshot = core.snapshot();
+      const logical = pmSelectionToLogicalRange(view.state.doc, view.state.selection, snapshot);
+      selectionHint = { anchor: logical.anchor, head: logical.head };
+    } catch {
+      // Core teardown owns final cleanup; retain any previously deferred selection.
+    }
+    if (selectionHint) deferredSelectionRef.current = selectionHint;
+    staleProjectionRef.current = true;
+    view.updateState(createSuspendedState(core));
+    suspendedRef.current = true;
+    resourceReleaseRef.current?.();
+    resourceReleaseRef.current = null;
+    emitTableContext(view);
+    emitToolbarState(view);
+    onEditorReadyRef.current?.(null);
+  }, [active, core, documentPath, emitTableContext, emitToolbarState]);
 
   useEffect(() => {
     const view = viewRef.current;

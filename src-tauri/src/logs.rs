@@ -78,16 +78,19 @@ fn diagnostics_enabled() -> bool {
 /// Update native logging gate after renderer settings mirror writes. Startup reads the same
 /// persisted mirror before first native event, so off survives relaunch.
 pub fn set_enabled(enabled: bool) {
+    let _guard = LOG_WRITE_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     DIAGNOSTICS_ENABLED.store(if enabled { 1 } else { 0 }, Ordering::Release);
 }
 
 pub fn record(event: impl Into<String>, level: Level) {
-    if !diagnostics_enabled() {
-        return;
-    }
     let _guard = LOG_WRITE_LOCK
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if !diagnostics_enabled() {
+        return;
+    }
     JsonlStore::new(log_path(), MAX_LOG_BYTES).append_best_effort(&EventRecord::new(
         now_ms(),
         level,
@@ -99,12 +102,12 @@ pub fn record(event: impl Into<String>, level: Level) {
 /// panic hooks where the message carries diagnostic context (error text, panic
 /// location) that a bare event name can't convey.
 pub fn record_detail(event: impl Into<String>, level: Level, detail: impl Into<String>) {
-    if !diagnostics_enabled() {
-        return;
-    }
     let _guard = LOG_WRITE_LOCK
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if !diagnostics_enabled() {
+        return;
+    }
     JsonlStore::new(log_path(), MAX_LOG_BYTES).append_best_effort(
         &EventRecord::new(now_ms(), level, event).with_field("detail", json!(detail.into())),
     );
@@ -147,12 +150,12 @@ pub fn clear_path(path: &Path) -> std::io::Result<()> {
 }
 
 pub fn write_for_path(path: &Path, events: Vec<Value>) -> Result<(), String> {
-    if !diagnostics_enabled() {
-        return Ok(());
-    }
     let _guard = LOG_WRITE_LOCK
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if !diagnostics_enabled() {
+        return Ok(());
+    }
     const MAX_BATCH_EVENTS: usize = 500;
     let store = JsonlStore::new(path, MAX_LOG_BYTES);
     let dropped = events.len().saturating_sub(MAX_BATCH_EVENTS);
@@ -197,6 +200,15 @@ mod tests {
     use super::{enabled_from_settings, set_enabled, write_for_path};
     use std::fs;
     use std::path::PathBuf;
+    use std::sync::atomic::Ordering;
+
+    struct GateRestore(i8);
+
+    impl Drop for GateRestore {
+        fn drop(&mut self) {
+            super::DIAGNOSTICS_ENABLED.store(self.0, Ordering::Release);
+        }
+    }
 
     #[test]
     fn persisted_settings_gate_native_diagnostics() {
@@ -208,6 +220,7 @@ mod tests {
 
     #[test]
     fn disabled_native_gate_skips_jsonl_write() {
+        let _restore = GateRestore(super::DIAGNOSTICS_ENABLED.load(Ordering::Acquire));
         let path = PathBuf::from(format!(
             "{}/viewright-diagnostics-gate-{}-{}.jsonl",
             std::env::temp_dir().display(),

@@ -2,7 +2,7 @@
 
 Status: measured observations, **not a completed matched benchmark or release approval**.
 Peak & settled memory values below were recalculated from saved raw samples & matched
-`summary.json` on 2026-09-30. No new app run, build or publication accompanied this report.
+`summary.json` on 2026-09-30. Original comparison runs are retained below; isolated ViewRight continuation is recorded separately.
 
 ## Metric & workload
 
@@ -89,3 +89,39 @@ memory peak demonstrated in pre-editing builds.
 
 Raw evidence is local ignored `.cache` content; committing this report does not archive those
 files. No commit or push was performed for this report.
+
+## Isolated ViewRight continuation — background control restored
+
+Resumed chat exposed plain Node REPL without CUA initialization. Existing supplied CUA library
+responded after initialization; no reconnect, permission change or app restart was required.
+Control receipt: `.cache/pdf-reactivation-20260930/control-recovery.json`.
+
+Installed 0.1.131 used PDFKit reading at 960×560 logical pixels, DPR 2. This differs from earlier
+competitor window dimensions, so these measurements do not establish a competitor ranking.
+Frozen fixtures retained their original hashes; no OCR was requested. All four titles, actual
+page pixels, zoom changes & revisit screenshots were checked in same PID 86260.
+
+| Phase | Peak owned MB | Final 30-second median MB | CPU, one core |
+|---|---:|---:|---:|
+| Cold restored: one active, three never visited | 321.9 | 233.9 | 35.75% |
+| All four visited, zoomed & revisited; one active idle | 446.7 | 202.0 | 1.59% |
+| Four tabs confirmed closed, same process | 418.8 | 295.9 | 6.43% |
+
+Revisit observation times were 714, 514, 755 & 518 ms, including AX/screenshot observation.
+Unconfirmed sidebar-close phase is excluded. Higher final closed-tab footprint remains recorded;
+it is not evidence of complete reclamation. Cold idle CPU remains unexplained in this bounded run.
+Inactive offloading remains an intentional performance advantage, measured separately from visits.
+
+Editing workload peaked at 633.5 MB. Source replacement undo/redo passed inline. An overflowing
+replacement failed safely without changing disk; correcting it to shorter text still failed
+because both original & corrected commands were sent to composer. Native metadata confirms
+both replacement lengths, targeting identical source bounds. Source patch now sends latest
+replacement per exact source locator to preview & prepare while retaining full undo history.
+
+FreeText passed zoom, undo, redo, ordinary save & close/reopen. Saved PDF contains `/FreeText`,
+`ANNOTATION 930` & appearance stream; reopened screenshot shows annotation. Native reader AX
+omits annotation text, so pixel inspection supplies reopen evidence.
+
+All native monitored phases recorded zero foreground violations. ViewRight was quit, disposable
+runtime archived & original app data/WebKit/cache/preferences restored with matching hashes.
+Raw samples, screenshots, regression & restoration receipts: `.cache/pdf-reactivation-20260930/`.

@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useRef,
   type Dispatch,
   type MutableRefObject,
@@ -15,6 +16,17 @@ import { resolveDocumentDrafts } from "./draftResolution";
 import type { BlockDraftRegistry } from "./blockDrafts";
 
 const CLOSED_STACK_MAX = 10;
+const EMPTY_PENDING_SAVE_PATHS: ReadonlySet<string> = new Set();
+
+function hasSynchronousPendingPath(
+  path: string,
+  primary: MutableRefObject<ReadonlySet<string>> | undefined,
+  mirrors: ReadonlyArray<MutableRefObject<ReadonlySet<string>>> | undefined,
+): boolean {
+  if (primary?.current.has(path)) return true;
+  for (const ref of mirrors ?? []) if (ref.current.has(path)) return true;
+  return false;
+}
 
 // After closing the active tab, which tab gets focus. Prefer the most-recently-used still-open tab
 // (MRU — matches VS Code's `focusRecentEditorAfterClose`); if there's no usable history, fall back to
@@ -57,6 +69,12 @@ interface DocumentWatcherDeps {
   open: (path: string) => Promise<void>;
   fingerprints: MutableRefObject<Map<string, { mtimeMs: number; size: number }>>;
   selfSaved: MutableRefObject<Set<string>>;
+  /** Save paths whose writes are still in flight; watcher events are replayed after completion. */
+  pendingSavePaths?: ReadonlySet<string>;
+  /** Synchronous saver mirror; covers the gap before pendingSavePaths state renders. */
+  synchronousPendingSavePathsRef?: MutableRefObject<ReadonlySet<string>>;
+  /** Synchronous mirrors for DOCX/HTML save wrappers. */
+  synchronousPendingSavePathsRefs?: ReadonlyArray<MutableRefObject<ReadonlySet<string>>>;
   reloadHtmlSubpage: (path: string) => void;
   setHtmlConfirm: Dispatch<SetStateAction<{ entryPath: string; mode: "save" | "close" } | null>>;
   setConfirmClose: Dispatch<SetStateAction<string | null>>;
@@ -108,6 +126,9 @@ export function useDocumentWatcher({
   open,
   fingerprints,
   selfSaved,
+  pendingSavePaths = EMPTY_PENDING_SAVE_PATHS,
+  synchronousPendingSavePathsRef,
+  synchronousPendingSavePathsRefs,
   reloadHtmlSubpage,
   setHtmlConfirm,
   setConfirmClose,
@@ -125,6 +146,9 @@ export function useDocumentWatcher({
   // Recently-closed file/web tabs for Ctrl+Shift+T reopen (most-recent last). Bounded; evicting an
   // entry revokes its retained broker grant (see doClose).
   const closedTabs = useRef<Array<{ path: string; url?: string }>>([]);
+  const pendingSavePathsStateRef = useRef(pendingSavePaths);
+  pendingSavePathsStateRef.current = pendingSavePaths;
+  const deferredReloadsRef = useRef<Set<string>>(new Set());
 
   // Per-doc teardown shared by single close (doClose) and bulk close (closeAll): drop drafts, retain
   // the reopen-stack grant, revoke HTML sub-page grants, and clear docx/image/html session state. It
@@ -132,6 +156,7 @@ export function useDocumentWatcher({
   // close can drop many tabs in one functional setState (a doClose loop would stale-close only one).
   const teardownDoc = useCallback(
     (path: string, closingDoc: LoadedDocument | undefined) => {
+      deferredReloadsRef.current.delete(path);
       // Closing an untitled buffer discards it (no backing file) — drop its cached draft.
       if (isUntitled(path)) {
         clearDraft(path);
@@ -367,9 +392,23 @@ export function useDocumentWatcher({
   );
 
   const reload = useCallback(
-    (path: string, options: { force?: boolean } = {}) => {
+    (path: string, options: { force?: boolean; replayDeferred?: boolean } = {}) => {
       if (isWebTabKey(path)) return;
-      if (!options.force && selfSaved.current.has(path)) return; // watcher fast path: ignore our own write
+      if (
+        !options.force &&
+        (pendingSavePathsStateRef.current.has(path) ||
+          hasSynchronousPendingPath(
+            path,
+            synchronousPendingSavePathsRef,
+            synchronousPendingSavePathsRefs,
+          ))
+      ) {
+        // Preserve a real external event that races an in-flight own write; replay after save
+        // completion, when selfSaved/fingerprint can distinguish own bytes from external bytes.
+        deferredReloadsRef.current.add(path);
+        return;
+      }
+      const selfSavedAtStart = selfSaved.current.has(path);
 
       const applyReloadForPath = (p: string) => {
         const doc = openDocs.find((d) => d.path === p);
@@ -409,11 +448,13 @@ export function useDocumentWatcher({
         void fileFingerprint(path)
           .then((cur) => {
             if (cur && cur.mtimeMs === prev.mtimeMs && cur.size === prev.size) return;
+            if (selfSavedAtStart && !options.replayDeferred) return;
             applyReloadForPath(path);
           })
           .catch(() => applyReloadForPath(path));
         return;
       }
+      if (!options.force && selfSavedAtStart) return; // watcher fast path: ignore our own write
       applyReloadForPath(path);
     },
     [
@@ -425,8 +466,25 @@ export function useDocumentWatcher({
       fingerprints,
       setConflict,
       blockDrafts,
+      synchronousPendingSavePathsRef,
+      synchronousPendingSavePathsRefs,
     ],
   );
+  useEffect(() => {
+    for (const path of deferredReloadsRef.current) {
+      if (
+        pendingSavePaths.has(path) ||
+        hasSynchronousPendingPath(
+          path,
+          synchronousPendingSavePathsRef,
+          synchronousPendingSavePathsRefs,
+        )
+      )
+        continue;
+      deferredReloadsRef.current.delete(path);
+      reload(path, { replayDeferred: true });
+    }
+  }, [pendingSavePaths, reload, synchronousPendingSavePathsRef, synchronousPendingSavePathsRefs]);
   return {
     teardownDoc,
     doClose,

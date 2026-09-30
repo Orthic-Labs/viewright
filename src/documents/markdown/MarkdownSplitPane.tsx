@@ -317,7 +317,7 @@ export function MarkdownSplitPane({
   getEditSnapshot,
   onOpenPath,
   onChangeView,
-  active = false,
+  active = true,
   registerMarkdownExport,
   sourceViewStateRef,
   scrollContainerRef,
@@ -613,7 +613,8 @@ export function MarkdownSplitPane({
               core={resolvedCore}
               mappedHeadings={mappedHeadings}
               requestImageDialog={imageDialogRequest}
-              surfaceHidden={drawer}
+              surfaceHidden={drawer || !active}
+              active={active}
             />
           </MarkdownWorkspacePanel>
         ) : (
@@ -633,6 +634,8 @@ export function MarkdownSplitPane({
             }}
             registerSearchProvider={registerHybridProvider}
             core={resolvedCore}
+            surfaceHidden={!active}
+            active={active}
           />
         )}
       </section>

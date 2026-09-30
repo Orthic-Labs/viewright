@@ -267,6 +267,17 @@ export function createStateFromCore(
 }
 
 /**
+ * Builds the small PM state used while a core-backed surface is suspended.
+ * MarkdownDocumentCore remains authoritative for source, selection, and history;
+ * replacing the projected document lets EditorView release its heavy DOM/node views.
+ */
+export function createSuspendedState(core: MarkdownDocumentCore): EditorState {
+  const doc = markdownHybridSchema.topNodeType.createAndFill();
+  if (!doc) throw new Error("Markdown hybrid schema could not create suspended document");
+  return createStateFromMergedDoc(doc, core);
+}
+
+/**
  * Builds a keymap command that moves the top-level block containing the
  * selection up/down by one, via `moveMarkdownBlock`'s single-edit swap.
  * Mirrors the `Mod-z`/`Mod-y` pattern above: it drives the core directly

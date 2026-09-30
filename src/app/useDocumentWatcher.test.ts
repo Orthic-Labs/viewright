@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { LoadedDocument } from "../documents/types";
 import { useDocumentTabs } from "./useDocumentTabs";
 import { useDocumentWatcher, pickNextActive } from "./useDocumentWatcher";
+import { fileFingerprint } from "../state/tauriBridge";
 
 const FILE_A = "D:\\docs\\a.txt";
 const FILE_B = "D:\\docs\\b.txt";
@@ -22,7 +23,10 @@ vi.mock("../state/tauriBridge", () => ({
   revokePath: vi.fn(async () => {}),
 }));
 
-function useHarness() {
+function useHarness(
+  pendingSavePaths: ReadonlySet<string> = new Set(),
+  synchronousPendingSavePaths: ReadonlySet<string> = new Set(),
+) {
   const tabs = useDocumentTabs();
   const [openDocs, setOpenDocsState] = useState<LoadedDocument[]>([]);
   const setOpenDocs: typeof tabs.setOpenDocs = (updater) => {
@@ -37,14 +41,16 @@ function useHarness() {
   const activationOrderRef = useRef<string[]>([]);
   const [activePath, setActivePath] = useState<string | null>(null);
   const [confirmClose, setConfirmClose] = useState<string | null>(null);
-  const [, setConflict] = useState<string | null>(null);
+  const [conflict, setConflict] = useState<string | null>(null);
   const [, setHtmlConfirm] = useState<{ entryPath: string; mode: "save" | "close" } | null>(null);
-  const isDirty = vi.fn(() => false);
+  const dirtyRef = useRef(false);
+  const isDirty = vi.fn(() => dirtyRef.current);
   const openLiveUrl = vi.fn(async () => {});
   const activate = vi.fn(async () => {});
   const open = vi.fn(async () => {});
   const fingerprints = useRef<Map<string, { mtimeMs: number; size: number }>>(new Map());
   const selfSaved = useRef<Set<string>>(new Set());
+  const synchronousPendingSavePathsRef = useRef<ReadonlySet<string>>(synchronousPendingSavePaths);
   const reloadHtmlSubpage = vi.fn();
   const onSave = vi.fn(async () => null);
   const onDocxSave = vi.fn(async () => {});
@@ -77,6 +83,8 @@ function useHarness() {
     open,
     fingerprints,
     selfSaved,
+    pendingSavePaths,
+    synchronousPendingSavePathsRef,
     reloadHtmlSubpage,
     setHtmlConfirm,
     setConfirmClose,
@@ -90,7 +98,19 @@ function useHarness() {
     withTabKey,
   });
 
-  return { watcher, openDocs, activePath, isDirty, fingerprints, selfSaved, reloadHtmlSubpage };
+  return {
+    watcher,
+    openDocs,
+    activePath,
+    isDirty,
+    dirtyRef,
+    fingerprints,
+    selfSaved,
+    synchronousPendingSavePathsRef,
+    reloadHtmlSubpage,
+    conflict,
+    setOpenDocs: setOpenDocsState,
+  };
 }
 
 describe("pickNextActive (re-exported unchanged from useDocuments)", () => {
@@ -100,6 +120,133 @@ describe("pickNextActive (re-exported unchanged from useDocuments)", () => {
 });
 
 describe("useDocumentWatcher", () => {
+  it("defers own watcher event until pending save completes", async () => {
+    const pending = new Set([FILE_A]);
+    const { result, rerender } = renderHook(
+      ({ pendingSavePaths }) => useHarness(pendingSavePaths),
+      { initialProps: { pendingSavePaths: pending } },
+    );
+    act(() => {
+      result.current.setOpenDocs([
+        {
+          path: FILE_A,
+          displayName: "a.txt",
+          format: "txt",
+          content: "edited",
+        },
+      ]);
+    });
+    result.current.dirtyRef.current = true;
+    result.current.selfSaved.current.add(FILE_A);
+    act(() => result.current.watcher.reload(FILE_A));
+    expect(result.current.conflict).toBeNull();
+
+    await act(async () => {
+      rerender({ pendingSavePaths: new Set() });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(result.current.conflict).toBeNull();
+  });
+
+  it("replays deferred event as conflict when save did not mark path self-saved", async () => {
+    const { result, rerender } = renderHook(
+      ({ pendingSavePaths }) => useHarness(pendingSavePaths),
+      { initialProps: { pendingSavePaths: new Set([FILE_A]) } },
+    );
+    act(() => {
+      result.current.setOpenDocs([
+        {
+          path: FILE_A,
+          displayName: "a.txt",
+          format: "txt",
+          content: "edited",
+        },
+      ]);
+    });
+    result.current.dirtyRef.current = true;
+    act(() => result.current.watcher.reload(FILE_A));
+
+    await act(async () => {
+      rerender({ pendingSavePaths: new Set() });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(result.current.conflict).toBe(FILE_A);
+  });
+
+  it("defers an event seen before pending-save React state renders", async () => {
+    const syncPending = new Set([FILE_A]);
+    const { result, rerender } = renderHook(
+      ({ pendingSavePaths, synchronousPendingSavePaths }) =>
+        useHarness(pendingSavePaths, synchronousPendingSavePaths),
+      {
+        initialProps: {
+          pendingSavePaths: new Set<string>(),
+          synchronousPendingSavePaths: syncPending,
+        },
+      },
+    );
+    act(() => {
+      result.current.setOpenDocs([
+        { path: FILE_A, displayName: "a.txt", format: "txt", content: "edited" },
+      ]);
+      result.current.dirtyRef.current = true;
+      result.current.watcher.reload(FILE_A);
+    });
+    expect(result.current.conflict).toBeNull();
+
+    await act(async () => {
+      result.current.synchronousPendingSavePathsRef.current = new Set();
+      rerender({ pendingSavePaths: new Set(), synchronousPendingSavePaths: new Set() });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(result.current.conflict).toBe(FILE_A);
+  });
+
+  it("rechecks fingerprint for deferred events even when self-saved is set", async () => {
+    vi.mocked(fileFingerprint).mockResolvedValueOnce({ mtimeMs: 12, size: 99 });
+    const { result, rerender } = renderHook(
+      ({ pendingSavePaths }) => useHarness(pendingSavePaths),
+      { initialProps: { pendingSavePaths: new Set([FILE_A]) } },
+    );
+    act(() => {
+      result.current.setOpenDocs([
+        { path: FILE_A, displayName: "a.txt", format: "txt", content: "edited" },
+      ]);
+      result.current.dirtyRef.current = true;
+      result.current.selfSaved.current.add(FILE_A);
+      result.current.fingerprints.current.set(FILE_A, { mtimeMs: 2, size: 5 });
+      result.current.watcher.reload(FILE_A);
+    });
+    await act(async () => {
+      rerender({ pendingSavePaths: new Set() });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(result.current.conflict).toBe(FILE_A);
+  });
+
+  it("drops deferred events when a document closes", async () => {
+    const { result, rerender } = renderHook(
+      ({ pendingSavePaths }) => useHarness(pendingSavePaths),
+      { initialProps: { pendingSavePaths: new Set([FILE_A]) } },
+    );
+    act(() => {
+      result.current.setOpenDocs([
+        { path: FILE_A, displayName: "a.txt", format: "txt", content: "edited" },
+      ]);
+      result.current.watcher.reload(FILE_A);
+    });
+    act(() => result.current.watcher.doClose(FILE_A));
+    await act(async () => {
+      rerender({ pendingSavePaths: new Set() });
+      await Promise.resolve();
+    });
+    expect(result.current.conflict).toBeNull();
+  });
+
   it("doClose() removes the tab and clears its cached edits", () => {
     const { result, rerender } = renderHook(() => useHarness());
     act(() => {

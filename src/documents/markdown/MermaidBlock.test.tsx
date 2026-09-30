@@ -55,10 +55,45 @@ describe("MermaidBlock", () => {
     expect(screen.getByText("ok")).toBeInTheDocument();
     expect(mermaid.initialize).toHaveBeenCalledWith(
       expect.objectContaining({
-        htmlLabels: false,
+        htmlLabels: true,
         securityLevel: "strict",
-        flowchart: expect.objectContaining({ htmlLabels: false, padding: 18, useMaxWidth: false }),
+        flowchart: expect.objectContaining({ htmlLabels: true, padding: 18, useMaxWidth: false }),
       }),
+    );
+  });
+
+  it("keeps Mermaid MathML labels while removing active label content and external styles", async () => {
+    vi.mocked(mermaid.render).mockResolvedValue({
+      svg: `<svg viewBox="0 0 100 40"><style>@import "https://evil.test/s.css";</style>
+        <image href="https://evil.test/image"/><path fill="url(https://evil.test/fill)"/><path id="local" fill="url(#safe)"/>
+        <foreignObject x="1" y="2" width="80" height="20">
+        <div xmlns="http://www.w3.org/1999/xhtml" style="display: table-cell; background: url(https://evil.test/x); color: red;" onclick="alert(1)">
+          <span class="nodeLabel"><math><semantics><mstyle displaystyle="true"><mrow><mfrac><mi>a</mi><mi>b</mi></mfrac><mspace width="1em"/><mpadded width="+1em" lspace="1em"><mmultiscripts><mi>x</mi><mi>1</mi><mi>2</mi><mprescripts/><none/></mmultiscripts></mpadded></mrow></mstyle><annotation encoding="application/x-tex">\\frac{a}{b}</annotation></semantics></math></span>
+          <script>alert(1)</script><img src="https://evil.test/x" />
+        </div>
+      </foreignObject></svg>`,
+    });
+
+    const { container } = render(<MermaidBlock code={'flowchart LR\nA["$$x$$"] --> B'} />);
+    const svg = await waitFor(() => {
+      const node = container.querySelector("svg");
+      expect(node).toBeInTheDocument();
+      return node as SVGSVGElement;
+    });
+
+    expect(svg.querySelector("foreignObject math mfrac mi")?.textContent).toBe("a");
+    expect(svg.querySelector("foreignObject mstyle")).toBeTruthy();
+    expect(svg.querySelector("foreignObject mspace[width='1em']")).toBeTruthy();
+    expect(svg.querySelector("foreignObject mpadded[width='+1em']")).toBeTruthy();
+    expect(svg.querySelector("foreignObject mmultiscripts mprescripts")).toBeTruthy();
+    expect(svg.querySelector("foreignObject mmultiscripts none")).toBeTruthy();
+    expect(svg.querySelector("script")).toBeNull();
+    expect(svg.querySelector("img")).toBeNull();
+    expect(svg.querySelector("[onclick]")).toBeNull();
+    expect(svg.innerHTML).not.toContain("evil.test");
+    expect(svg.querySelector("#local")?.getAttribute("fill")).toBe("url(#safe)");
+    expect(svg.querySelector("foreignObject div")?.getAttribute("style")).toBe(
+      "display: table-cell",
     );
   });
 

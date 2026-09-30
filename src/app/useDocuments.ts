@@ -318,10 +318,16 @@ export function useDocuments(deps: {
     refreshFingerprint,
     selfSaved,
     pendingSavePaths: saverPendingSavePaths = EMPTY_PENDING_SAVE_PATHS,
+    pendingSavePathsRef: saverPendingSavePathsRef,
   } = saver;
   // In-flight save paths across all three save surfaces (saver's own set + tracked docx writes +
   // per-page HTML session writes) — extracted to usePendingSavePaths.
-  const { onDocxSave, onHtmlSaveActivity, pendingSavePaths } = usePendingSavePaths({
+  const {
+    onDocxSave,
+    onHtmlSaveActivity,
+    pendingSavePaths,
+    pendingSavePathsRef: formatPendingSavePathsRef,
+  } = usePendingSavePaths({
     persistDocx,
     saverPendingSavePaths,
   });
@@ -481,6 +487,7 @@ export function useDocuments(deps: {
     open,
     fingerprints,
     selfSaved,
+    pendingSavePaths,
     reloadHtmlSubpage,
     setHtmlConfirm,
     setConfirmClose,
@@ -494,6 +501,8 @@ export function useDocuments(deps: {
     withTabKey,
     blockDrafts,
     dropViewState: deps.viewState.dropViewState,
+    synchronousPendingSavePathsRef: saverPendingSavePathsRef,
+    synchronousPendingSavePathsRefs: [saverPendingSavePathsRef, formatPendingSavePathsRef],
   });
   const {
     doClose,

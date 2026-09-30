@@ -50,6 +50,38 @@ import { errorMessage } from "../../state/errors";
 // §9.4 in-memory preview composition
 // ---------------------------------------------------------------------------------------------
 
+/** Compose final replacements against original bytes without deleting undo history. A failed
+ * preview leaves its original locator visible; correcting it supersedes earlier replacements
+ * of exactly those bytes, rather than retrying an invalid intermediate edit first. */
+function effectiveSourceCommands(commands: readonly PdfEditCommand[]): readonly PdfEditCommand[] {
+  const seen = new Set<string>();
+  const effective: PdfEditCommand[] = [];
+  for (const command of [...commands].reverse()) {
+    if (command.kind === "replaceSourceText") {
+      const { documentSha256, page, islandDigest, spans } = command.locator;
+      const key = JSON.stringify([
+        documentSha256,
+        page,
+        islandDigest,
+        spans.map((span) => [
+          span.streamRef,
+          span.contentsIndex,
+          span.operatorIndex,
+          span.operandIndex,
+          span.glyphStart,
+          span.glyphEnd,
+          span.expectedText,
+          span.expectedDigest,
+        ]),
+      ]);
+      if (seen.has(key)) continue;
+      seen.add(key);
+    }
+    effective.push(command);
+  }
+  return effective.reverse();
+}
+
 /** Deps for `recomposePdfPreview` — just the injected bridge call, kept as an object so call sites
  *  read as named fields rather than positional args (matches this module's other `*Deps` shapes). */
 export interface RecomposePdfPreviewDeps {
@@ -66,7 +98,11 @@ export async function recomposePdfPreview(
   expectedSourceSha256: string,
   sourceCommands: readonly PdfEditCommand[],
 ): Promise<ComposedPdfPreview> {
-  const request: ComposePdfPreviewRequest = { sourcePath, expectedSourceSha256, sourceCommands };
+  const request: ComposePdfPreviewRequest = {
+    sourcePath,
+    expectedSourceSha256,
+    sourceCommands: effectiveSourceCommands(sourceCommands),
+  };
   return deps.composePdfPreview(request);
 }
 
@@ -237,7 +273,7 @@ function toPrepareRequest(input: PdfSaveInput): PreparePdfSaveRequest {
     sourcePath: input.sourcePath,
     expectedSourceSha256: input.expectedSourceSha256,
     annotationPdfBytes: input.annotationPdfBytes,
-    sourceCommands: input.sourceCommands,
+    sourceCommands: effectiveSourceCommands(input.sourceCommands),
   };
 }
 

@@ -4,6 +4,14 @@ Last updated: 2026-09-30
 
 ## 0.1.132 source / 0.1.131 installed — qualification in progress
 
+- Isolated background continuation: four frozen PDFs visited, zoomed & revisited in same installed
+  process; peak 446.7 MB, visited idle 202.0 MB & 1.59% CPU. Editing peaks at 633.5 MB. Viewport
+  960×560 logical differs from earlier comparator runs. Zero foreground violations; original
+  runtime restored with matching hashes. Evidence: `.cache/pdf-reactivation-20260930/`.
+- Overflowing source replacement leaves invalid prior command queued when corrected. Disk stays
+  unchanged. Source patch collapses repeated exact-locator replacements only at preview/save
+  boundary, preserving undo history. FreeText zoom/undo/redo/save & reopen pixels pass installed.
+
 - Signed/notarized universal seal `viewright-0.1.131-4ed83e77` installed; strict codesign &
   Gatekeeper checks pass. DMG SHA256 `12850b4173ae2ba15a93f0360d193df49a1e78350b310ff57ab53a0a30ab1346`.
 - Fresh installed run asserts active PDF titles & zoom changes across 78 reading actions plus
@@ -11,6 +19,14 @@ Last updated: 2026-09-30
   (844.49 MiB), below literal 1 GB. Quiet 45.21 seconds settles at 517,740,376 bytes (493.76 MiB)
   & averages 6.59% CPU of one core. Foreground violations: zero. Earlier attempt 146 had stale
   AX snapshots & is retained as diagnostic evidence, not matched-workload acceptance.
+- Longer QA session with additional syntax/287k Markdown & annotation fixtures peaks at
+  1,196,482,576 bytes (WebContent 952,337,848 bytes) during PDF tab/zoom transitions before
+  history errors/save. Its later 528.5 MB idle sample follows relaunch with a different PID;
+  it does not prove same-process reclamation. Broader memory qualification remains open.
+- Subsequent same-process run peaks at 1,220,844,672 bytes after large Markdown & PDF editor
+  transitions, then settles at 629,611,720 bytes over 29.86 seconds with 0.182% CPU & zero
+  foreground violations. Source now suspends inactive core Markdown projections while retaining
+  source, caret & history; installed memory acceptance remains pending.
 - Three normal same-path source saves pass, including third replacement after relaunch;
   disk extraction confirms successive text replacement, sibling text & both pages preserved.
   Three successive FreeText saves also pass through relaunch. Ink & Stamp survive tab hide,
@@ -20,6 +36,8 @@ Last updated: 2026-09-30
   Mermaid diagrams. Mermaid labels remain SVG text; mathematical typesetting inside labels
   is not qualified. Large Markdown Enter/paste/native Undo/Redo/save preserves all original
   287,460 bytes plus exact prefix; closing Source updates Preview.
+- Source enables strictly sanitized Mermaid HTML/MathML labels & defers own-write watcher events
+  until save completion. Final source checks cover inactive projection/caret/history & label safety.
 - Installed testing exposes PDF editor native Undo/Redo null-history errors after tab/zoom
   changes. Source detaches manager listeners before destroy, owns noneditable history & blocks
   PDF.js window history after editable native target handling. Diagnostics off stops renderer

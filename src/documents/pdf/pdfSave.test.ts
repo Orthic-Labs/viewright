@@ -138,6 +138,48 @@ describe("recomposePdfPreview", () => {
   });
 });
 
+it("sends only latest replacement for unchanged source to preview & save, retaining undo history", async () => {
+  const original: Extract<PdfEditCommand, { kind: "replaceSourceText" }> = {
+    kind: "replaceSourceText",
+    id: "overflow",
+    locator: { documentSha256: "sha", page: 1, islandDigest: "island", spans: [] },
+    before: {
+      text: "ORIGINAL",
+      appearance: { fontId: "f", family: "F", sizePt: 12, color: { r: 0, g: 0, b: 0, alpha: 1 } },
+    },
+    after: {
+      text: "OVERFLOWING REPLACEMENT",
+      appearance: { fontId: "f", family: "F", sizePt: 12, color: { r: 0, g: 0, b: 0, alpha: 1 } },
+    },
+    availableBounds: { x: 0, y: 0, width: 50, height: 12 },
+  };
+  const corrected = { ...original, id: "corrected", after: { ...original.after, text: "SHORT" } };
+  const sibling = {
+    ...original,
+    id: "sibling",
+    locator: { ...original.locator, islandDigest: "sibling" },
+  };
+  const history = [original, sibling, corrected];
+  const composePdfPreview = vi
+    .fn()
+    .mockResolvedValue({ candidateBytes: new Uint8Array([1]), affectedPages: [1] });
+  const preparePdfSave = vi.fn().mockResolvedValue(makePrepared());
+  await recomposePdfPreview({ composePdfPreview }, "/doc.pdf", "sha", history);
+  await prepareAndVerifyPdfSave(
+    { preparePdfSave, commitPdfSave: vi.fn(), verifyCandidate: vi.fn() },
+    makeInput({ sourceCommands: history }),
+  );
+  expect(composePdfPreview.mock.calls[0]?.[0].sourceCommands).toEqual([sibling, corrected]);
+  expect(preparePdfSave.mock.calls[0]?.[0].sourceCommands).toEqual([sibling, corrected]);
+  expect(history).toEqual([original, sibling, corrected]);
+  // Undo removes correction, exposing prior command again; distinct revisions stay distinct.
+  await recomposePdfPreview({ composePdfPreview }, "/doc.pdf", "sha", history.slice(0, -1));
+  expect(composePdfPreview.mock.calls[1]?.[0].sourceCommands).toEqual([original, sibling]);
+  const revised = { ...corrected, locator: { ...corrected.locator, documentSha256: "next-sha" } };
+  await recomposePdfPreview({ composePdfPreview }, "/doc.pdf", "sha", [original, revised]);
+  expect(composePdfPreview.mock.calls[2]?.[0].sourceCommands).toEqual([original, revised]);
+});
+
 // ---------------------------------------------------------------------------------------------
 // §10 prepareAndVerifyPdfSave — success, verification-failure, stale-token paths
 // ---------------------------------------------------------------------------------------------
