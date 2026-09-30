@@ -9,7 +9,7 @@ import "./pdfjsLibGlobal";
 // embedding API." We take only the two viewer-component classes the UIManager constructor requires
 // and build everything else (container/viewer elements, per-page layers) ourselves.
 import { EventBus, GenericL10n } from "pdfjs-dist/web/pdf_viewer.mjs";
-import { logError } from "../../state/diagnostics";
+import { logError, logEvent } from "../../state/diagnostics";
 import { errorMessage } from "../../state/errors";
 import { modeToAnnotationEditorType, type PdfEditorMode } from "./pdfEditor";
 
@@ -36,6 +36,10 @@ export interface PdfEditorState {
   /** Serialize current edits (editor annotations + form values) to PDF bytes via pdf.js
    *  `saveDocument()`. Returns null if no document is loaded or serialization fails. */
   saveBytes: () => Promise<Uint8Array | null>;
+  /** Checkpoint serialized annotation bytes after successful disk commit, retaining newer edits. */
+  checkpointAnnotationSave: () => boolean;
+  /** Stable token for detecting annotation mutations across async save/reload work. */
+  annotationStateToken: () => string;
   /** Add an image stamp editor on the current page from a picked file (drag-drop or file picker).
    *  No-op if no editor layer is currently registered for the visible page (e.g. before first
    *  render). Returns false when the add could not be performed. */
@@ -83,6 +87,11 @@ export function usePdfEditor({
   pdfDocRef.current = pdfDoc;
   // True while `saveBytes` is inside pdf.js `saveDocument()` — see `onReset` below.
   const serializingRef = useRef(false);
+  const annotationEpochRef = useRef(0);
+  const serializedEpochRef = useRef<number | null>(null);
+  const serializedAnnotationHashRef = useRef<string | null>(null);
+  const committedAnnotationHashRef = useRef<string | null>(null);
+  const annotationCheckpointSafeRef = useRef(true);
 
   const viewStateRef = useRef<{ scale: number; rotation: number; page: number } | null>(null);
 
@@ -174,7 +183,11 @@ export function usePdfEditor({
     const storage = doc.annotationStorage as unknown as
       | { onSetModified: (() => void) | null; onResetModified: (() => void) | null }
       | undefined;
-    const onModified = () => setDirty(true);
+    const onModified = () => {
+      annotationEpochRef.current += 1;
+      annotationCheckpointSafeRef.current = false;
+      setDirty(true);
+    };
     // pdf.js calls `annotationStorage.resetModified()` inside `saveDocument()` itself, i.e. the
     // moment bytes are SERIALIZED — long before the app has written anything to disk. Honouring
     // that reset here flipped the tab to "clean" during every save attempt, and a save that then
@@ -183,6 +196,7 @@ export function usePdfEditor({
     // resets raised while `saveBytes` is serializing are ignored.
     const onReset = () => {
       if (serializingRef.current) return;
+      annotationCheckpointSafeRef.current = true;
       setDirty(false);
     };
     if (storage) {
@@ -201,6 +215,11 @@ export function usePdfEditor({
   useEffect(() => {
     setModeState("none");
     setDirty(false);
+    annotationEpochRef.current = 0;
+    serializedEpochRef.current = null;
+    serializedAnnotationHashRef.current = null;
+    committedAnnotationHashRef.current = null;
+    annotationCheckpointSafeRef.current = true;
     setReady(false);
 
     return () => {
@@ -239,15 +258,54 @@ export function usePdfEditor({
   const saveBytes = useCallback(async (): Promise<Uint8Array | null> => {
     const doc = pdfDocRef.current;
     if (!doc) return null;
+    const serializedEpoch = annotationEpochRef.current;
+    serializedEpochRef.current = serializedEpoch;
+    serializedAnnotationHashRef.current = doc.annotationStorage?.serializable?.hash ?? null;
+    annotationCheckpointSafeRef.current = true;
     serializingRef.current = true;
+    logEvent("pdf-editor:serialize:start", JSON.stringify({ dirty: true, epoch: serializedEpoch }));
     try {
-      return await doc.saveDocument();
+      const bytes = await doc.saveDocument();
+      logEvent(
+        "pdf-editor:serialize:done",
+        JSON.stringify({ bytes: bytes.length, epoch: serializedEpoch }),
+      );
+      return bytes;
     } catch (error) {
       logError("pdf-editor:serialize", errorMessage(error));
       return null;
     } finally {
       serializingRef.current = false;
     }
+  }, []);
+
+  const annotationStateToken = useCallback((): string => {
+    const hash = pdfDocRef.current?.annotationStorage?.serializable?.hash ?? "";
+    return `${annotationEpochRef.current}:${hash}`;
+  }, []);
+
+  const checkpointAnnotationSave = useCallback((): boolean => {
+    const serializedEpoch = serializedEpochRef.current;
+    const serializedHash = serializedAnnotationHashRef.current;
+    const storage = pdfDocRef.current?.annotationStorage;
+    if (!storage || !annotationCheckpointSafeRef.current) return false;
+    const currentHash = storage.serializable.hash;
+    if (serializedEpoch === null || serializedHash === null) {
+      return (
+        committedAnnotationHashRef.current === null ||
+        currentHash === committedAnnotationHashRef.current
+      );
+    }
+    if (serializedEpoch !== annotationEpochRef.current || currentHash !== serializedHash) {
+      return false;
+    }
+    storage.resetModified();
+    setDirty(false);
+    committedAnnotationHashRef.current = serializedHash;
+    serializedEpochRef.current = null;
+    serializedAnnotationHashRef.current = null;
+    annotationCheckpointSafeRef.current = true;
+    return true;
   }, []);
 
   const addImageStamp = useCallback(
@@ -278,6 +336,8 @@ export function usePdfEditor({
     setFreeTextSize,
     dirty,
     saveBytes,
+    checkpointAnnotationSave,
+    annotationStateToken,
     addImageStamp,
     ready,
     uiManagerRef,

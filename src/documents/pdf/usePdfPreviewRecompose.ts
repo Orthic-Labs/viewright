@@ -55,6 +55,7 @@ export function usePdfPreviewRecompose({
   // sequence so document switches & unmounts invalidate both queued work & in-flight loads.
   const mountedRef = useRef(false);
   const lifecycleRef = useRef(0);
+  const queueEpochRef = useRef(0);
   const pendingLoadingTaskRef = useRef<ReturnType<typeof pdfjs.getDocument> | null>(null);
   const destroyedLoadingTasksRef = useRef<WeakSet<object>>(new WeakSet());
 
@@ -142,8 +143,13 @@ export function usePdfPreviewRecompose({
     mountedRef.current = true;
     const lifecycle = ++lifecycleRef.current;
     const unsubscribe = onPublish(() => {
+      const queueEpoch = queueEpochRef.current;
       queueMicrotask(() => {
-        if (mountedRef.current && lifecycleRef.current === lifecycle) {
+        if (
+          mountedRef.current &&
+          lifecycleRef.current === lifecycle &&
+          queueEpochRef.current === queueEpoch
+        ) {
           void handleRecomposePreview(lifecycle);
         }
       });
@@ -155,4 +161,18 @@ export function usePdfPreviewRecompose({
       clearPreview();
     };
   }, [clearPreview, handleRecomposePreview, onPublish]);
+
+  // Save commits invalidate queued/in-flight candidate work without destroying the currently
+  // published preview. If reload fails, that preview remains visible as last-known-good evidence;
+  // a successful reload clears it after the fresh document is installed. Later source publishes
+  // remain valid because lifecycleRef is deliberately left untouched.
+  const invalidatePreview = useCallback(() => {
+    queueEpochRef.current += 1;
+    previewSeqRef.current += 1;
+    const pending = pendingLoadingTaskRef.current;
+    pendingLoadingTaskRef.current = null;
+    destroyLoadingTask(pending);
+  }, [destroyLoadingTask, previewSeqRef]);
+
+  return { invalidatePreview };
 }

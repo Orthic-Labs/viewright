@@ -9,11 +9,38 @@ import {
   resetResourceCensusForTests,
 } from "../../app/resourceCensus";
 
-const { getDocument, undo, redo, updateMode } = vi.hoisted(() => ({
+const {
+  getDocument,
+  undo,
+  redo,
+  updateMode,
+  invalidatePreview,
+  previewRecompose,
+  savePlan,
+  retryReload,
+  reloadRequired,
+} = vi.hoisted(() => ({
   getDocument: vi.fn(),
   undo: vi.fn(),
   redo: vi.fn(),
   updateMode: vi.fn(async () => {}),
+  invalidatePreview: vi.fn(),
+  previewRecompose: vi.fn(() => ({ invalidatePreview })),
+  savePlan: vi.fn(() => ({
+    retryReload,
+    isReloadRequired: reloadRequired,
+    hasPreservedEdits: () => false,
+  })),
+  retryReload: vi.fn(async () => false),
+  reloadRequired: vi.fn(() => false),
+}));
+
+vi.mock("./usePdfPreviewRecompose", () => ({
+  usePdfPreviewRecompose: previewRecompose,
+}));
+vi.mock("./usePdfSavePlan", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./usePdfSavePlan")>()),
+  usePdfSavePlan: savePlan,
 }));
 
 type ObserverCallback = (entries: Array<{ target: Element; isIntersecting: boolean }>) => void;
@@ -444,11 +471,172 @@ describe("PdfViewer", () => {
     rerender(<PdfViewer documentPath="editor.pdf" url="editor.pdf" active={false} />);
     window.dispatchEvent(new Event("viewright:redo"));
     expect(redo).toHaveBeenCalledOnce();
-    await waitFor(() => expect(container.querySelector("canvas")?.width).toBeGreaterThan(0));
+    await waitFor(() => expect(canvas?.width).toBe(0));
+    expect(container.querySelector(".canvasWrapper")).not.toBeNull();
     expect(renderPage).toHaveBeenCalledTimes(renderCountAfterEditorInit);
 
     rerender(<PdfViewer documentPath="editor.pdf" url="editor.pdf" active />);
     await waitFor(() => expect(container.querySelector("canvas")?.width).toBeGreaterThan(0));
-    expect(renderPage).toHaveBeenCalledTimes(renderCountAfterEditorInit);
+    expect(renderPage).toHaveBeenCalledTimes(renderCountAfterEditorInit + 1);
+  });
+
+  it("passes preview invalidation state into the save-plan hook", () => {
+    getDocument.mockReturnValue({ promise: Promise.resolve(makePdfDoc()), destroy: vi.fn() });
+    const { unmount } = render(<PdfViewer documentPath="wire.pdf" url="wire.pdf" active={false} />);
+
+    const previewArgs = previewRecompose.mock.calls.at(-1)?.[0];
+    const saveArgs = savePlan.mock.calls.at(-1)?.[0];
+    expect(previewArgs).toBeDefined();
+    expect(saveArgs).toBeDefined();
+    expect(saveArgs.invalidatePreview).toBe(invalidatePreview);
+    expect(saveArgs.previewSeqRef).toBe(previewArgs.previewSeqRef);
+    unmount();
+  });
+
+  it("blocks PDF history while save plan locks editor interaction", async () => {
+    const viewport = { width: 612, height: 792, clone: () => viewport };
+    const page = {
+      rotate: 0,
+      getViewport: vi.fn(() => viewport),
+      render: vi.fn(() => ({ promise: Promise.resolve(), cancel: vi.fn() })),
+      streamTextContent: vi.fn(() => ({})),
+      getAnnotations: vi.fn(async () => []),
+      cleanup: vi.fn(),
+    };
+    getDocument.mockReturnValue({
+      promise: Promise.resolve({
+        numPages: 1,
+        getOutline: vi.fn(async () => null),
+        getPage: vi.fn(async () => page),
+      }),
+      destroy: vi.fn(),
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+      {} as CanvasRenderingContext2D,
+    );
+    vi.stubGlobal(
+      "IntersectionObserver",
+      vi.fn(function (cb: ObserverCallback) {
+        return {
+          observe: (target: Element) => cb([{ target, isIntersecting: true }]),
+          disconnect: vi.fn(),
+        };
+      }),
+    );
+
+    const { container } = render(<PdfViewer documentPath="locked.pdf" url="locked.pdf" active />);
+    await waitFor(() =>
+      expect(container.querySelector<HTMLButtonElement>('[aria-label="Add text"]')?.disabled).toBe(
+        false,
+      ),
+    );
+    container.querySelector<HTMLButtonElement>('[aria-label="Add text"]')?.click();
+    await waitFor(() =>
+      expect(
+        container
+          .querySelector<HTMLButtonElement>('[aria-label="Add text"]')
+          ?.getAttribute("aria-pressed"),
+      ).toBe("true"),
+    );
+    const setSaveLocked = savePlan.mock.calls.at(-1)?.[0]?.setSaveLocked;
+    expect(setSaveLocked).toEqual(expect.any(Function));
+    setSaveLocked(true);
+    await waitFor(() =>
+      expect(container.querySelector(".contents")?.hasAttribute("inert")).toBe(true),
+    );
+    expect(container.querySelector('[role="status"]')?.textContent).toContain("Saving PDF");
+
+    window.dispatchEvent(new Event("viewright:undo"));
+    window.dispatchEvent(new Event("viewright:redo"));
+    expect(undo).not.toHaveBeenCalled();
+    expect(redo).not.toHaveBeenCalled();
+    const modelEditor = document.createElement("div");
+    modelEditor.setAttribute("contenteditable", "true");
+    container.querySelector(".contents")?.append(modelEditor);
+    const modelKeymap = vi.fn();
+    modelEditor.addEventListener("keydown", modelKeymap);
+    modelEditor.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "z",
+        metaKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    expect(modelKeymap).not.toHaveBeenCalled();
+
+    setSaveLocked(false);
+    await waitFor(() =>
+      expect(container.querySelector(".contents")?.hasAttribute("inert")).toBe(false),
+    );
+    window.dispatchEvent(new Event("viewright:undo"));
+    window.dispatchEvent(new Event("viewright:redo"));
+    expect(undo).toHaveBeenCalledOnce();
+    expect(redo).toHaveBeenCalledOnce();
+    modelEditor.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "z",
+        metaKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    expect(modelKeymap).toHaveBeenCalledOnce();
+  });
+
+  it("releases failed initial rasters before retrying without census leaks", async () => {
+    let rejectFirst!: (error: Error) => void;
+    const firstPaint = new Promise<void>((_resolve, reject) => {
+      rejectFirst = reject;
+    });
+    const viewport = { width: 612, height: 792, clone: () => viewport };
+    const renderPage = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        return { promise: firstPaint, cancel: vi.fn() };
+      })
+      .mockImplementation(() => {
+        return { promise: Promise.resolve(), cancel: vi.fn() };
+      });
+    const page = {
+      rotate: 0,
+      getViewport: vi.fn(() => viewport),
+      render: renderPage,
+      streamTextContent: vi.fn(() => ({})),
+      getAnnotations: vi.fn(async () => []),
+      cleanup: vi.fn(),
+    };
+    getDocument.mockReturnValue({
+      promise: Promise.resolve({
+        numPages: 1,
+        getOutline: vi.fn(async () => null),
+        getPage: vi.fn(async () => page),
+      }),
+      destroy: vi.fn(),
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+      {} as CanvasRenderingContext2D,
+    );
+    vi.stubGlobal(
+      "IntersectionObserver",
+      vi.fn(function (this: unknown, cb: ObserverCallback) {
+        return {
+          observe: (target: Element) => cb([{ target, isIntersecting: true }]),
+          disconnect: vi.fn(),
+        };
+      }),
+    );
+
+    const { container, rerender, unmount } = render(
+      <PdfViewer documentPath="retry.pdf" url="retry.pdf" active={false} />,
+    );
+    rerender(<PdfViewer documentPath="retry.pdf" url="retry.pdf" active />);
+    await waitFor(() => expect(renderPage).toHaveBeenCalledOnce());
+    rejectFirst(new Error("synthetic render failure"));
+    await waitFor(() => expect(renderPage.mock.calls.length).toBeGreaterThanOrEqual(2));
+    await waitFor(() => expect(getResourceCensus().byKind["pdf-page-canvas"] ?? 0).toBe(1));
+    expect(container.querySelector("canvas")?.width).toBeGreaterThan(0);
+    unmount();
+    expect(getResourceCensus().byKind["pdf-page-canvas"] ?? 0).toBe(0);
   });
 });

@@ -408,6 +408,8 @@ export interface PdfCommitResult {
   committedSha256: string;
   affectedPages: readonly number[];
   revision: PdfDocumentRevision;
+  /** Disk commit succeeded while newer in-memory edits remain unsaved in active document. */
+  preservedUnsavedEdits?: boolean;
 }
 
 /** Exact shape from §10.3. Generic document saver (`useDocumentSaver.ts`, B8) updates

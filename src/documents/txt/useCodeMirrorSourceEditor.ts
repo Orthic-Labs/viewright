@@ -37,6 +37,7 @@ import { sourceHighlightStyle } from "./sourceTheme";
 import { acquireResource } from "../../app/resourceCensus";
 
 interface UseCodeMirrorSourceEditorArgs {
+  activeRef: MutableRefObject<boolean>;
   allowNextTabFocusRef: MutableRefObject<boolean>;
   autoFocus: boolean;
   dispatchSearchHighlights: (matches: TextMatch[], activeIndex: number) => void;
@@ -394,8 +395,12 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
     };
     view.scrollDOM.addEventListener("scroll", onSourceScroll, { passive: true });
 
-    const onUndo = () => undo(view);
-    const onRedo = () => redo(view);
+    const onUndo = () => {
+      if (args.activeRef.current) undo(view);
+    };
+    const onRedo = () => {
+      if (args.activeRef.current) redo(view);
+    };
     if (!args.externalHistory) {
       window.addEventListener("viewright:undo", onUndo);
       window.addEventListener("viewright:redo", onRedo);

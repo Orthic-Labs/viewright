@@ -8,6 +8,7 @@ import type { PdfSavePlan } from "../documents/pdf/pdfEditModel";
 import { useDocumentSaver } from "./useDocumentSaver";
 import {
   copyDocument,
+  fileFingerprint,
   saveFileDialog,
   writeDocument,
   writeDocumentBytes,
@@ -309,6 +310,76 @@ describe("useDocumentSaver", () => {
     );
     expect(writeDocumentBytes).not.toHaveBeenCalled();
   });
+
+  it("keeps newer PDF edits dirty & avoids Save As tab replacement", async () => {
+    vi.mocked(saveFileDialog).mockResolvedValueOnce("D:\\docs\\report-copy.pdf");
+    const { result } = renderHook(() => useHarness());
+    const pdf = {
+      path: "D:\\docs\\report.pdf",
+      displayName: "report.pdf",
+      format: "pdf" as const,
+      content: "",
+    };
+    const commit = vi.fn(async () => ({
+      committedPath: "D:\\docs\\report-copy.pdf",
+      committedSha256: "saved-sha",
+      affectedPages: [1],
+      revision: { documentSha256: "saved-sha", pageCount: 1, pages: [] },
+      preservedUnsavedEdits: true,
+    }));
+    result.current.pdfSavePlansRef.current.set(pdf.path, async () => ({
+      commit,
+      didCommit: vi.fn(async () => {}),
+    }));
+
+    let saved: string | null = null;
+    await act(async () => {
+      saved = await result.current.saver.onSaveAs(pdf);
+    });
+
+    expect(saved).toBeNull();
+    expect(result.current.pdfDirtyRef.current.has(pdf.path)).toBe(true);
+    expect(result.current.activePath).toBeNull();
+    expect(result.current.openDocs.some((doc) => doc.path === "D:\\docs\\report-copy.pdf")).toBe(
+      false,
+    );
+  });
+
+  it.each(["save", "same-path-save-as"])(
+    "suppresses watcher echo for preserved %s PDF commits",
+    async (mode) => {
+      vi.mocked(fileFingerprint).mockClear();
+      const { result } = renderHook(() => useHarness());
+      const pdf = {
+        path: "D:\\docs\\report.pdf",
+        displayName: "report.pdf",
+        format: "pdf" as const,
+        content: "",
+      };
+      result.current.pdfSavePlansRef.current.set(pdf.path, async () => ({
+        commit: vi.fn(async () => ({
+          committedPath: pdf.path,
+          committedSha256: "saved-sha",
+          affectedPages: [1],
+          revision: { documentSha256: "saved-sha", pageCount: 1, pages: [] },
+          preservedUnsavedEdits: true,
+        })),
+        didCommit: vi.fn(async () => {}),
+      }));
+
+      await act(async () => {
+        if (mode === "same-path-save-as") {
+          vi.mocked(saveFileDialog).mockResolvedValueOnce(pdf.path);
+          await result.current.saver.onSaveAs(pdf);
+        } else {
+          await result.current.saver.onSave(pdf);
+        }
+      });
+
+      expect(fileFingerprint).toHaveBeenCalledWith(pdf.path);
+      expect(result.current.pdfDirtyRef.current.has(pdf.path)).toBe(true);
+    },
+  );
 
   it("a failed save on an already-clean PDF does not mark it dirty", async () => {
     const { result } = renderHook(() => useHarness());

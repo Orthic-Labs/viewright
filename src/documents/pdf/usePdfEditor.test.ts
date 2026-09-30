@@ -139,3 +139,57 @@ describe("usePdfEditor", () => {
     await waitFor(() => expect(result.current.mode).toBe("stamp"));
   });
 });
+
+it("checkpoints serialized annotations after commit", async () => {
+  const resetModified = vi.fn();
+  const storage = {
+    onSetModified: null as (() => void) | null,
+    onResetModified: null as (() => void) | null,
+    resetModified,
+    serializable: { hash: "saved" },
+  };
+  const pdfDoc = { annotationStorage: storage, saveDocument: vi.fn(async () => new Uint8Array([1])) } as unknown as PDFDocumentProxy;
+  const { result } = renderHook(() => usePdfEditor({ pdfDoc, containerRef: makeContainerRef() }));
+  act(() => result.current.ensureReady());
+  act(() => storage.onSetModified?.());
+  await result.current.saveBytes();
+  let checkpointed = false;
+  act(() => {
+    checkpointed = result.current.checkpointAnnotationSave();
+  });
+  expect(checkpointed).toBe(true);
+  expect(resetModified).toHaveBeenCalledOnce();
+  expect(result.current.dirty).toBe(false);
+});
+
+it("keeps newer annotation changes made while save is in flight", async () => {
+  const resetModified = vi.fn();
+  let hash = "saved";
+  const storage = {
+    onSetModified: null as (() => void) | null,
+    onResetModified: null as (() => void) | null,
+    resetModified,
+    get serializable() {
+      return { hash };
+    },
+  };
+  const pdfDoc = {
+    annotationStorage: storage,
+    saveDocument: vi.fn(async () => {
+      hash = "newer";
+      storage.onSetModified?.();
+      return new Uint8Array([1]);
+    }),
+  } as unknown as PDFDocumentProxy;
+  const { result } = renderHook(() => usePdfEditor({ pdfDoc, containerRef: makeContainerRef() }));
+  act(() => result.current.ensureReady());
+  act(() => storage.onSetModified?.());
+  await result.current.saveBytes();
+  let checkpointed = true;
+  act(() => {
+    checkpointed = result.current.checkpointAnnotationSave();
+  });
+  expect(checkpointed).toBe(false);
+  expect(resetModified).not.toHaveBeenCalled();
+  expect(result.current.dirty).toBe(true);
+});

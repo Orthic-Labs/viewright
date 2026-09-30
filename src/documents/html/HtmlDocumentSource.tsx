@@ -11,6 +11,7 @@ import type { SourceRange } from "./sourceMap";
  * from HtmlDocument — no behavior change.
  */
 export function HtmlDocumentSource({
+  active,
   subLoaded,
   activePath,
   activeBuffer,
@@ -33,6 +34,7 @@ export function HtmlDocumentSource({
   pendingInspectRangeRef,
   revealSourceRange,
 }: {
+  active: boolean;
   subLoaded: boolean;
   activePath: string;
   activeBuffer: string;
@@ -76,6 +78,7 @@ export function HtmlDocumentSource({
         <div className="min-h-0 flex-1">
           {subLoaded ? (
             <TextEditor
+              active={active}
               key={activePath}
               documentPath={activePath}
               mono

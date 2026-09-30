@@ -9,6 +9,7 @@
 //! the candidate bytes).
 
 use base64::Engine;
+use serde_json::json;
 use tauri::{AppHandle, Manager, State};
 
 use crate::path_broker::PathBroker;
@@ -30,6 +31,64 @@ pub use viewright_pdf::model::{PdfEditError, PdfPageGraph};
 pub use viewright_pdf::save::{
     PdfCommitResult, PdfSaveTokenStore, PreparePdfSaveRequestMeta, PreparedPdfSaveMeta,
 };
+
+/// Save diagnostics intentionally carry only command shape, byte counts, geometry, and digest
+/// comparisons. They never record source/after text or document paths, so a native repro can
+/// distinguish stale IPC payloads, annotation-base selection, composition, and structural verify
+/// failures without leaking document content.
+fn edit_command_diagnostics(
+    commands: &[viewright_pdf::model::PdfEditCommand],
+    actual_source_sha256: Option<&str>,
+) -> Vec<serde_json::Value> {
+    commands
+        .iter()
+        .map(|command| match command {
+            viewright_pdf::model::PdfEditCommand::ReplaceSourceText {
+                locator,
+                before,
+                after,
+                available_bounds,
+                ..
+            } => json!({
+                "kind": "replaceSourceText",
+                "page": locator.page,
+                "spanCount": locator.spans.len(),
+                "locatorShaMatches": actual_source_sha256
+                    .map(|sha| locator.document_sha256 == sha)
+                    .unwrap_or(false),
+                "beforeBytes": before.text.len(),
+                "afterBytes": after.text.len(),
+                "appearanceUnchanged": before.appearance == after.appearance,
+                "availableBounds": [
+                    available_bounds.x,
+                    available_bounds.y,
+                    available_bounds.width,
+                    available_bounds.height
+                ]
+            }),
+            viewright_pdf::model::PdfEditCommand::AddText {
+                page, text, anchor, ..
+            } => json!({
+                "kind": "addText",
+                "page": page,
+                "textBytes": text.len(),
+                "anchor": [anchor.x, anchor.y]
+            }),
+            viewright_pdf::model::PdfEditCommand::CorrectOcrLine {
+                page, text, rect, ..
+            } => json!({
+                "kind": "correctOcrText",
+                "page": page,
+                "textBytes": text.len(),
+                "rect": [rect.x, rect.y, rect.width, rect.height]
+            }),
+        })
+        .collect()
+}
+
+fn record_pdf_save_detail(event: &str, detail: serde_json::Value) {
+    crate::logs::record_detail(event, rightkit_logs::Level::Info, detail.to_string());
+}
 
 /// `authorize_existing_for_read` + `fs::read` as one unit for the commit path, where the
 /// broker is re-resolved inside the blocking closure and auth+read already sit together.
@@ -92,11 +151,41 @@ pub async fn compose_pdf_preview(
         .map_err(|_| PdfEditError::MalformedContent)?;
     tauri::async_runtime::spawn_blocking(move || {
         let bytes = std::fs::read(&read_path).map_err(|_| PdfEditError::MalformedContent)?;
-        if document_sha256(&bytes) != request.expected_source_sha256 {
+        let actual_sha256 = document_sha256(&bytes);
+        record_pdf_save_detail(
+            "pdf:save:preview-input",
+            json!({
+                "sourceBytes": bytes.len(),
+                "expectedShaMatches": actual_sha256 == request.expected_source_sha256,
+                "commands": edit_command_diagnostics(&request.source_commands, Some(&actual_sha256))
+            }),
+        );
+        if actual_sha256 != request.expected_source_sha256 {
+            record_pdf_save_detail(
+                "pdf:save:preview-stale",
+                json!({"sourceBytes": bytes.len()}),
+            );
             return Err(PdfEditError::StaleSource);
         }
 
-        let candidate = compose_candidate(&bytes, &request.source_commands, FontCatalog::shared())?;
+        let candidate =
+            match compose_candidate(&bytes, &request.source_commands, FontCatalog::shared()) {
+                Ok(candidate) => candidate,
+                Err(error) => {
+                    record_pdf_save_detail(
+                        "pdf:save:preview-compose-error",
+                        json!({"errorCode": error.code(), "error": format!("{error:?}")}),
+                    );
+                    return Err(error);
+                }
+            };
+        record_pdf_save_detail(
+            "pdf:save:preview-composed",
+            json!({
+                "candidateBytes": candidate.bytes.len(),
+                "affectedPages": candidate.affected_pages
+            }),
+        );
         Ok(candidate.bytes)
     })
     .await
@@ -124,6 +213,14 @@ pub async fn prepare_pdf_save(
         return Err(PdfEditError::AnnotationSerializationFailed);
     }
 
+    record_pdf_save_detail(
+        "pdf:save:prepare-wire-input",
+        json!({
+            "annotationBytes": annotation_bytes.len(),
+            "commands": edit_command_diagnostics(&request.source_commands, None)
+        }),
+    );
+
     // Authorization stays ahead of the heavy work; the disk read + SHA-256 + compose + structural
     // recheck + token staging run on a blocking-pool thread so a large document can't
     // starve the async runtime's core workers. `State<'_, T>` is a non-'static borrow, so the
@@ -136,20 +233,74 @@ pub async fn prepare_pdf_save(
         let source_bytes = std::fs::read(&read_path).map_err(|_| PdfEditError::MalformedContent)?;
         let actual_source_sha256 = document_sha256(&source_bytes);
 
+        record_pdf_save_detail(
+            "pdf:save:prepare-input",
+            json!({
+                "sourceBytes": source_bytes.len(),
+                "annotationBytes": annotation_bytes.len(),
+                "expectedShaMatches": request.expected_source_sha256 == actual_source_sha256,
+                "commands": edit_command_diagnostics(&request.source_commands, Some(&actual_source_sha256))
+            }),
+        );
+
         if request.expected_source_sha256 != actual_source_sha256 {
             return Err(PdfEditError::StaleSource);
         }
 
-        let base = select_compose_base(&source_bytes, &annotation_bytes)?;
-        let composed = compose_candidate_on_base(
+        let base_kind = if annotation_bytes.len() <= 1 {
+            "source"
+        } else if annotation_bytes.len() > source_bytes.len()
+            && annotation_bytes.starts_with(&source_bytes)
+        {
+            "incremental-annotation"
+        } else {
+            "invalid-annotation"
+        };
+        let base = match select_compose_base(&source_bytes, &annotation_bytes) {
+            Ok(base) => base,
+            Err(error) => {
+                record_pdf_save_detail(
+                    "pdf:save:prepare-base-error",
+                    json!({"baseKind": base_kind, "errorCode": error.code()}),
+                );
+                return Err(error);
+            }
+        };
+        record_pdf_save_detail(
+            "pdf:save:prepare-base",
+            json!({"baseKind": base_kind, "baseBytes": base.len()}),
+        );
+        let composed = match compose_candidate_on_base(
             &actual_source_sha256,
             base,
             &request.source_commands,
             FontCatalog::shared(),
-        )?;
+        ) {
+            Ok(composed) => composed,
+            Err(error) => {
+                record_pdf_save_detail(
+                    "pdf:save:prepare-compose-error",
+                    json!({"errorCode": error.code(), "error": format!("{error:?}")}),
+                );
+                return Err(error);
+            }
+        };
         let expected_text = expected_text_checks(&request.source_commands);
 
-        stage_prepared_save(
+        record_pdf_save_detail(
+            "pdf:save:prepare-composed",
+            json!({
+                "candidateBytes": composed.bytes.len(),
+                "candidateSha256": document_sha256(&composed.bytes),
+                "affectedPages": composed.affected_pages,
+                "expectedChecks": expected_text
+                    .iter()
+                    .map(|check| json!({"page": check.page, "textBytes": check.text.len()}))
+                    .collect::<Vec<_>>()
+            }),
+        );
+
+        let staged = stage_prepared_save(
             &tokens,
             &request.source_path,
             &request.expected_source_sha256,
@@ -157,7 +308,16 @@ pub async fn prepare_pdf_save(
             composed.bytes,
             composed.affected_pages,
             expected_text,
-        )
+        );
+        if let Err(error) = &staged {
+            record_pdf_save_detail(
+                "pdf:save:prepare-stage-error",
+                json!({"errorCode": error.code(), "error": format!("{error:?}")}),
+            );
+        } else {
+            record_pdf_save_detail("pdf:save:prepare-staged", json!({"ok": true}));
+        }
+        staged
     })
     .await
     .map_err(|_| PdfEditError::VerificationFailed)?

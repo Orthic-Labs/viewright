@@ -253,11 +253,21 @@ pub fn run() {
             // and the Edit menu shortcuts (Cmd+Z undo, Cmd+C copy, etc.) work natively.
             #[cfg(target_os = "macos")]
             {
-                use tauri::menu::{MenuBuilder, SubmenuBuilder};
+                use tauri::menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder};
                 let handle = app.handle();
+                let app_menu = SubmenuBuilder::new(handle, "ViewRight")
+                    .hide()
+                    .hide_others()
+                    .show_all()
+                    .separator()
+                    .item(&MenuItemBuilder::with_id("application-quit", "Quit ViewRight")
+                        .accelerator("CmdOrCtrl+Q").build(handle)?)
+                    .build()?;
                 let edit_menu = SubmenuBuilder::new(handle, "Edit")
-                    .undo()
-                    .redo()
+                    .item(&MenuItemBuilder::with_id("editor-undo", "Undo")
+                        .accelerator("CmdOrCtrl+Z").build(handle)?)
+                    .item(&MenuItemBuilder::with_id("editor-redo", "Redo")
+                        .accelerator("CmdOrCtrl+Shift+Z").build(handle)?)
                     .cut()
                     .copy()
                     .paste()
@@ -266,6 +276,7 @@ pub fn run() {
                 let file_menu = SubmenuBuilder::new(handle, "File").close_window().build()?;
                 let window_menu = SubmenuBuilder::new(handle, "Window").minimize().build()?;
                 let menu = MenuBuilder::new(handle)
+                    .item(&app_menu)
                     .item(&file_menu)
                     .item(&edit_menu)
                     .item(&window_menu)
@@ -283,6 +294,26 @@ pub fn run() {
             // Pre-warm the macOS font cache on a background thread.
             commands::warm_font_cache();
             Ok(())
+        })
+        .on_menu_event(|app, event| {
+            if event.id().as_ref() == "application-quit" {
+                // Closing uses the same Save/Discard/Cancel gate as the titlebar close button.
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.close();
+                }
+                return;
+            }
+            let command = match event.id().as_ref() {
+                "editor-undo" => "undo",
+                "editor-redo" => "redo",
+                _ => return,
+            };
+            if let Some(window) = app.get_webview_window("main") {
+                let script = format!(
+                    "(() => {{ let el = document.activeElement; try {{ while (el?.tagName === 'IFRAME' && el.contentDocument?.activeElement) el = el.contentDocument.activeElement; }} catch {{}} const modelEditor = el?.closest('.cm-editor, .ProseMirror'); if (modelEditor) el.dispatchEvent(new KeyboardEvent('keydown', {{ key: 'z', metaKey: true, shiftKey: '{command}' === 'redo', bubbles: true, cancelable: true }})); else if (el?.closest('input, textarea, [contenteditable=\"true\"]')) el.ownerDocument.execCommand('{command}'); else window.dispatchEvent(new Event('viewright:{command}', {{ cancelable: true }})); }})()"
+                );
+                let _ = window.eval(&script);
+            }
         })
         // Tauri v2 delivers OS file drops for a config-created WebviewWindow as a WindowEvent (NOT a
         // WebviewEvent) — registering only on_webview_event meant drops never reached the handler.

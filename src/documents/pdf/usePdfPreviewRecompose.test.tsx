@@ -245,3 +245,53 @@ describe("usePdfPreviewRecompose lifecycle", () => {
     expect(harness.refs.previewLoadingTaskRef.current).toBeNull();
   });
 });
+
+it("invalidates queued publish before it can recompose", async () => {
+  const harness = setup();
+  harness.publish();
+  act(() => harness.result.current.invalidatePreview());
+
+  await act(flushMicrotasks);
+
+  expect(mocks.recomposePdfPreview).not.toHaveBeenCalled();
+  expect(harness.refs.previewSeqRef.current).toBe(1);
+});
+
+it("retires pending load on invalidate and ignores late resolution", async () => {
+  const loading = deferred<PDFDocumentProxy>();
+  const task = taskFor(loading.promise);
+  mocks.getDocument.mockReturnValue(task);
+  const harness = setup();
+
+  await act(async () => {
+    harness.publish();
+    await flushMicrotasks();
+  });
+  expect(mocks.getDocument).toHaveBeenCalledTimes(1);
+
+  act(() => harness.result.current.invalidatePreview());
+  expect(task.destroy).toHaveBeenCalledTimes(1);
+  expect(harness.refs.previewLoadingTaskRef.current).toBeNull();
+  expect(harness.refs.previewDocRef.current).toBeNull();
+
+  loading.resolve({} as PDFDocumentProxy);
+  await act(flushMicrotasks);
+  expect(harness.refs.renderPageRef.current).not.toHaveBeenCalled();
+});
+
+it("keeps published preview across save invalidation", async () => {
+  const task = taskFor(Promise.resolve({} as PDFDocumentProxy));
+  mocks.getDocument.mockReturnValue(task);
+  const harness = setup();
+
+  await act(async () => {
+    harness.publish();
+    await flushMicrotasks();
+  });
+  act(() => harness.result.current.invalidatePreview());
+
+  expect(task.destroy).not.toHaveBeenCalled();
+  expect(harness.refs.previewLoadingTaskRef.current).toBe(task);
+  expect(harness.refs.previewDocRef.current).not.toBeNull();
+  expect(harness.refs.previewSeqRef.current).toBe(2);
+});

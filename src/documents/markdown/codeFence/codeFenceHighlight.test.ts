@@ -14,13 +14,28 @@ import {
   CODE_FENCE_TOKEN_CACHE_MAX,
   codeFenceHighlightMetrics,
   codeFenceHighlightPlugin,
+  codeFenceHighlightPluginKey,
   resetCodeFenceHighlightMetrics,
 } from "./codeFenceHighlight";
 
-// Editor fence tokens are off (PERF-AUDIT-2026-09-29 item 0.6): the plugin must not touch Shiki.
 const shiki = vi.hoisted(() => ({
-  getShikiHighlighter: vi.fn(),
-  ensureShikiLanguage: vi.fn(),
+  getShikiHighlighter: vi.fn(async () => ({
+    codeToTokensWithThemes: vi.fn((content: string) => [
+      [
+        {
+          content,
+          offset: 0,
+          variants: {
+            "github-light": { color: "#005cc5" },
+            "github-dark": { color: "#79b8ff" },
+          },
+        },
+      ],
+    ]),
+  })),
+  ensureShikiLanguage: vi.fn(async (_highlighter: unknown, language: string) =>
+    language === "unsupported-language" ? null : language,
+  ),
 }));
 
 vi.mock("../shikiHighlighter", () => ({
@@ -145,21 +160,58 @@ describe("Contract 14 §5.2.2 — code-fence highlight lifecycle", () => {
     host.remove();
   });
 
-  it("applies no token decorations and never loads Shiki while fence tokens are off", async () => {
+  it("highlights known languages lazily and leaves unknown languages plain", async () => {
     resetCodeFenceHighlightMetrics();
     const host = document.createElement("div");
     document.body.appendChild(host);
     view = new EditorView(host, {
       state: EditorState.create({
-        doc: markdownToPmDoc(sourceWithFences(3)),
+        doc: markdownToPmDoc(
+          "```ts\nconst value = 1;\n```\n\n```unsupported-language\nplain value\n```",
+        ),
         plugins: [codeFenceHighlightPlugin()],
       }),
     });
     await waitForPaints(300);
     expect(codeFenceHighlightMetrics().completedJobs).toBeGreaterThan(0);
-    expect(host.querySelector(".vr-code-token")).toBeNull();
-    expect(shiki.getShikiHighlighter).not.toHaveBeenCalled();
-    expect(shiki.ensureShikiLanguage).not.toHaveBeenCalled();
+    expect(shiki.getShikiHighlighter).toHaveBeenCalled();
+    expect(shiki.ensureShikiLanguage).toHaveBeenCalledWith(
+      expect.anything(),
+      "unsupported-language",
+    );
+    expect(host.querySelectorAll(".vr-code-token")).toHaveLength(1);
+    expect(host.querySelector(".vr-code-token")?.textContent).toContain("const value");
+    host.remove();
+  });
+
+  it("maps unaffected decorations and clears edited-fence tokens before retokenizing", async () => {
+    resetCodeFenceHighlightMetrics();
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    view = new EditorView(host, {
+      state: EditorState.create({
+        doc: markdownToPmDoc(sourceWithFences(2)),
+        plugins: [codeFenceHighlightPlugin()],
+      }),
+    });
+    await waitForPaints(300);
+    const highlighted = codeFenceHighlightPluginKey.getState(view.state)?.decorations.find() ?? [];
+    expect(highlighted.length).toBeGreaterThan(0);
+    const firstFence = view.state.doc.content.content.findIndex(
+      (node) => node.type.name === "code_fence",
+    );
+    expect(firstFence).toBeGreaterThanOrEqual(0);
+    const fencePos = view.state.doc.content.content
+      .slice(0, firstFence)
+      .reduce((position, node) => position + node.nodeSize, 0);
+    view.dispatch(view.state.tr.insertText("!", fencePos + 2));
+    const immediatelyAfterEdit =
+      codeFenceHighlightPluginKey.getState(view.state)?.decorations.find() ?? [];
+    expect(immediatelyAfterEdit).toHaveLength(1);
+    await waitForPaints(300);
+    expect(
+      codeFenceHighlightPluginKey.getState(view.state)?.decorations.find().length ?? 0,
+    ).toBeGreaterThan(0);
     host.remove();
   });
 

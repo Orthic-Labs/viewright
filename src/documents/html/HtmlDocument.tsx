@@ -1622,6 +1622,7 @@ export function HtmlDocument({
 
         {drawerOpen && (
           <HtmlDocumentSource
+            active={active}
             subLoaded={subLoaded}
             activePath={activePath}
             activeBuffer={activeBuffer}

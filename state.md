@@ -2,27 +2,36 @@
 
 Last updated: 2026-09-30
 
-## 0.1.130 candidate — source verified, installed qualification pending
+## 0.1.130 candidate — installed qualification in progress
 
-- Mac OCR now runs one accurate Vision request per bounded helper process; blank pages require a
-  separate fresh canary within the same 90-second page budget. Parent kills/reaps failed helpers;
-  child self-deadline also bounds recognition if parent quits. Lifecycle logs exclude recognized text.
-- Vision rectangles clip to image bounds. Real scanned-page helper proof returned 99 lines with
-  normalized geometry/confidence in 71.44 seconds. Corrected strict repeat proof passed cold blank,
-  first repeat & timeout recovery, but second repeat hit 90 seconds; reliable installed OCR remains
-  unproven. Servicing main runloop did not improve latency. Worker peak 35.34 MiB excludes shared
-  Apple compiler-service costs; this is not a low-CPU claim.
-- PDF.js settled editor renders now release disposable page caches while preserving editor DOM/history.
-  Display-intent diagnostic peak changed 641.97 → 612.71 MiB; hidden editor annotation/save/undo/redo
-  comparison passed. These comparisons do not establish installed memory or native save fidelity.
-- Broad frontend verification passes: 2,333 tests, typecheck, lint, guards, fonts, 24 DOCX fidelity cases,
-  build & format graph. Full Rust verification passes, including fresh-process live canary/availability
-  checks in 61.39/60.40 seconds, regression guards & warning-free Clippy. Explicit repeated-worker
-  acceptance remains a separate failed gate. Production dependency audit reports no known vulnerabilities.
-- Evidence: `.cache/ocr-isolation-validation-134/`, `.cache/ocr-actual-page-proof-140/`,
-  `.cache/ocr-main-runloop-proof-140/`, `.cache/pdf-editor-cleanup-proof-132/` &
-  `.cache/pdf-editor-fidelity-133/`. Provisional signed Mac build requires source commit first.
-  Installed 0.1.129 remains unchanged; no R2 publication is authorized or performed.
+- Signed/notarized universal candidate installed; strict installed-helper OCR acceptance passes
+  cold blank, two repeats, forced timeout/reaping & recovery in 328.99 seconds. Successful cases
+  take 77–87 seconds; worker-only peak 34.91 MiB excludes shared Apple compiler-service costs.
+  This does not qualify actual UI OCR latency or whole-system CPU.
+- Original four-PDF workload / six cycles / 78 actions peaked at 868.22 MiB in reading;
+  explicit editor entry plus two extra cycles peaked at 967.32 MiB (1.014 GB decimal).
+  Settled coalition measured 513.29 MiB. ViewRight remained backgrounded throughout.
+  Literal 1 GB/minimal-memory goal remains open; source now separates inactive base rasters
+  from retained editor DOM/history, with cancellation/retry/census regression coverage.
+- Native 287,458-character Markdown keyboard insertion, Enter, web-menu undo/redo & disk save
+  preserve all 720 sections; saved bytes equal original plus exact insertion. Native hybrid KaTeX
+  & Mermaid diagrams render. Shiki preview is outside current native Markdown route; hybrid
+  fences remain plain text. No syntax-colour or Mermaid math-label acceptance claim is made.
+- Fresh-path native PDF source replacement saves genuine text while preserving sibling/page-two
+  text. Installed baseline rejects ordinary second edit/save; source now binds reload URLs to
+  committed revisions, checkpoints annotations, cancels stale previews & locks editing through
+  save/reload. Preserved newer edits retain dirty state & watcher suppression; failed reload has
+  explicit retry. Repeat-save acceptance still requires the next installed candidate.
+- Source adds proper Mac application menu, dirty-gated Quit & model-owned native history routing;
+  inactive text editors ignore shared history commands. These changes require installed proof.
+- Source enables lazy hybrid Preview syntax tokens with mapped edit decorations, touched-fence
+  invalidation & a bounded 1,024-entry cache. Unknown languages remain plain; installed colouring
+  & large-file editing acceptance are pending. Mermaid still uses SVG-only labels.
+- Broad source verification passes 2,356 frontend tests, DOCX fidelity, format/association guards
+  & build; final same-path Save As watcher/history checks pass 26 focused tests. Full Rust/live
+  OCR checks pass on the unchanged native patch. Evidence: `.cache/mac-readiness-140/`,
+  `.cache/pdf-installed-proof-140/` & `.cache/ocr-isolation-validation-134/`.
+- No R2 publication is authorized or performed; installed candidate remains under qualification.
 
 ## Installed 0.1.129 proof — reading improved, editor still exceeds 1 GiB
 

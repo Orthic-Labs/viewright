@@ -48,6 +48,8 @@ export interface UsePdfEditSessionOptions {
 
 export interface PdfEditSessionController {
   session: PdfEditSession;
+  /** Mutable latest session snapshot for async save callbacks; avoids stale render closures. */
+  sessionRef: { current: PdfEditSession };
   dirty: boolean;
 
   // Mode / tool -----------------------------------------------------------------------------
@@ -207,6 +209,8 @@ function draftToCommand(draft: PdfTextDraft): PdfEditCommand | null {
 export function usePdfEditSession(options: UsePdfEditSessionOptions): PdfEditSessionController {
   const { bridge, sourcePath } = options;
   const [session, setSession] = useState<PdfEditSession>(initialSession);
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
   const listenersRef = useRef<Set<() => void>>(new Set());
   const fontsCacheRef = useRef<Promise<PdfFontCatalogEntry[]> | null>(null);
   // Mirrors `session.draft`, refreshed every render, but ALSO nulled synchronously inside
@@ -274,14 +278,26 @@ export function usePdfEditSession(options: UsePdfEditSessionOptions): PdfEditSes
     if (!draft) return null;
     draftRef.current = null;
     if (draftIsNoOp(draft)) {
+      const current = sessionRef.current;
+      if (current.draft) sessionRef.current = { ...current, draft: null };
       setSession((prev) => (prev.draft ? { ...prev, draft: null } : prev));
       return null;
     }
     const command = draftToCommand(draft);
     if (!command) {
+      const current = sessionRef.current;
+      if (current.draft) sessionRef.current = { ...current, draft: null };
       setSession((prev) => (prev.draft ? { ...prev, draft: null } : prev));
       return null;
     }
+    const current = sessionRef.current;
+    const sourceCommands = [...current.sourceCommands, command];
+    sessionRef.current = {
+      ...current,
+      draft: null,
+      sourceCommands,
+      sourceDigest: computeSourceDigest(sourceCommands),
+    };
     setSession((prev) => {
       const sourceCommands = [...prev.sourceCommands, command];
       return {
@@ -302,6 +318,8 @@ export function usePdfEditSession(options: UsePdfEditSessionOptions): PdfEditSes
 
   const cancelDraft = useCallback(() => {
     draftRef.current = null;
+    const current = sessionRef.current;
+    if (current.draft) sessionRef.current = { ...current, draft: null };
     setSession((prev) => (prev.draft ? { ...prev, draft: null } : prev));
   }, []);
 
@@ -472,6 +490,7 @@ export function usePdfEditSession(options: UsePdfEditSessionOptions): PdfEditSes
 
   return {
     session,
+    sessionRef,
     dirty,
     enterEditMode,
     exitEditMode,

@@ -67,6 +67,11 @@ function restorePathToSet(
   setter((current) => (current.has(path) ? current : new Set(current).add(path)));
 }
 
+/** Keep a PDF dirty when disk commit succeeded but active memory still has newer edits. */
+function retainPathAsDirty(setter: Dispatch<SetStateAction<Set<string>>>, path: string): void {
+  setter((current) => (current.has(path) ? current : new Set(current).add(path)));
+}
+
 /** Shared performSave success tail: perf log + success toast (unless silent), returning the
  *  saved path. */
 function saveSucceeded(
@@ -328,6 +333,15 @@ export function useDocumentSaver({
       if (buildPlan) {
         try {
           const result = await runPdfSavePlan(buildPlan, target);
+          if (result.preservedUnsavedEdits) {
+            if (target === undefined || result.committedPath === doc.path)
+              markSavedInPlace(result.committedPath);
+            retainPathAsDirty(setPdfDirty, doc.path);
+            logPerf("save:pdf", startedAt, doc.displayName);
+            if (!silent)
+              toast(`Saved ${baseName(result.committedPath)}; newer edits remain`, "success");
+            return null;
+          }
           return await succeed(result.committedPath, result.committedPath);
         } catch (e) {
           restorePathToSet(setPdfDirty, doc.path, wasDirty);

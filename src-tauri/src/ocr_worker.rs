@@ -295,6 +295,10 @@ pub(crate) fn run_isolated_with_deadline(
             return Err(error);
         }
     };
+    if worker_self_deadline(status.code()) {
+        parent_event("timeout", pid, "self-deadline");
+        return Err("OCR worker exceeded its deadline".to_string());
+    }
     if let Err(error) = stdin_result {
         parent_event("failure", pid, "stdin");
         return Err(error);
@@ -312,6 +316,10 @@ pub(crate) fn run_isolated_with_deadline(
     result
 }
 
+fn worker_self_deadline(exit_code: Option<i32>) -> bool {
+    exit_code == Some(124)
+}
+
 #[cfg(test)]
 pub(crate) fn native_test_path(key: &str) -> Option<std::path::PathBuf> {
     // Managed builds filter arbitrary environment variables. Bind live acceptance inputs to
@@ -325,6 +333,14 @@ pub(crate) fn native_test_path(key: &str) -> Option<std::path::PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn self_deadline_status_is_classified_before_response_parsing() {
+        assert!(worker_self_deadline(Some(124)));
+        assert!(!worker_self_deadline(Some(0)));
+        assert!(!worker_self_deadline(Some(1)));
+        assert!(!worker_self_deadline(None));
+    }
 
     #[test]
     fn protocol_rejects_malformed_json() {

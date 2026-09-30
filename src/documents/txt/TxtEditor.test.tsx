@@ -32,6 +32,34 @@ function renderTextEditor(overrides: Partial<Parameters<typeof TextEditor>[0]> =
 }
 
 describe("TextEditor spellcheck", () => {
+  it("routes shared undo and redo only to the active mounted editor", async () => {
+    let activeView: EditorView | null = null;
+    let inactiveView: EditorView | null = null;
+    renderTextEditor({
+      active: true,
+      onEditorReady: (view) => {
+        activeView = view;
+      },
+    });
+    renderTextEditor({
+      active: false,
+      onEditorReady: (view) => {
+        inactiveView = view;
+      },
+    });
+    await waitFor(() => expect(activeView && inactiveView).toBeTruthy());
+    act(() => {
+      activeView!.dispatch({ changes: { from: 0, insert: "active " } });
+      inactiveView!.dispatch({ changes: { from: 0, insert: "hidden " } });
+      window.dispatchEvent(new Event("viewright:undo"));
+    });
+    expect(activeView!.state.doc.toString()).toBe("alpha\nbeta");
+    expect(inactiveView!.state.doc.toString()).toBe("hidden alpha\nbeta");
+    act(() => window.dispatchEvent(new Event("viewright:redo")));
+    expect(activeView!.state.doc.toString()).toBe("active alpha\nbeta");
+    expect(inactiveView!.state.doc.toString()).toBe("hidden alpha\nbeta");
+  });
+
   it("enables platform spellcheck by default on the CodeMirror source surface", () => {
     renderTextEditor();
 

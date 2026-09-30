@@ -56,14 +56,16 @@ type ThemedLines = ReadonlyArray<
   ReadonlyArray<{ content: string; offset: number; variants: Record<string, { color?: string }> }>
 >;
 
-// Off until the mapping/rebuild/cache fixes ship together: docs/PERF-AUDIT-2026-09-29.md item 0.6.
-const FENCE_SYNTAX_TOKENS_ENABLED = false;
+// Token passes stay lazy & viewport-gated; doc changes map existing decorations before
+// touched fences are cleared so enabling this cannot expose stale token positions.
+const FENCE_SYNTAX_TOKENS_ENABLED = true;
 
 /** Tokenizes one fence with the shared lazy Shiki highlighter; unknown languages stay plain text. */
 async function tokenizeFence(site: FenceSite): Promise<readonly TokenSpec[]> {
   if (!FENCE_SYNTAX_TOKENS_ENABLED) return [];
   const hl = await getShikiHighlighter();
-  const lang = (await ensureShikiLanguage(hl, site.language || "text")) ?? "text";
+  const lang = await ensureShikiLanguage(hl, site.language || "text");
+  if (lang === null) return [];
   const lines = hl.codeToTokensWithThemes(site.content, {
     lang,
     // Keyed by theme name: Shiki names each token's `variants` entry after these keys.
@@ -74,7 +76,7 @@ async function tokenizeFence(site: FenceSite): Promise<readonly TokenSpec[]> {
 
 // ── Bounded token cache (language + content hash → token spec list) ─────────
 const TOKEN_CACHE = new Map<string, readonly TokenSpec[]>();
-export const CODE_FENCE_TOKEN_CACHE_MAX = 96;
+export const CODE_FENCE_TOKEN_CACHE_MAX = 1_024;
 
 export interface CodeFenceHighlightMetrics {
   readonly jobs: number;
@@ -278,7 +280,36 @@ export function codeFenceHighlightPlugin(): Plugin<CodeFenceHighlightState> {
         if (meta && meta.docSignature === docSignature(newState)) {
           return { docSignature: meta.docSignature, decorations: meta.decorations };
         }
-        if (tr.docChanged) return { ...value, docSignature: docSignature(newState) };
+        if (tr.docChanged) {
+          // Keep unaffected token spans aligned through inserts/deletes. Decorations in a
+          // changed fence are removed until its lazy pass retokenizes current content; retaining
+          // them for one frame is what caused the original colour/character misalignment.
+          const mapped = value.decorations.map(tr.mapping, tr.doc);
+          const oldSitesByMappedPos = new Map<number, FenceSite>();
+          for (const site of collectFenceSites(_oldState)) {
+            const mappedPos = tr.mapping.mapResult(site.pos, 1);
+            if (!mappedPos.deleted) oldSitesByMappedPos.set(mappedPos.pos, site);
+          }
+          const changedRanges: Array<{ from: number; to: number }> = [];
+          for (const site of collectFenceSites(newState)) {
+            const oldSite = oldSitesByMappedPos.get(site.pos);
+            if (!oldSite || oldSite.key !== site.key) {
+              changedRanges.push({ from: site.pos + 1, to: site.pos + site.node.nodeSize - 1 });
+            }
+          }
+          if (changedRanges.length > 0) {
+            const stale = mapped
+              .find()
+              .filter((deco) =>
+                changedRanges.some((range) => deco.from < range.to && range.from < deco.to),
+              );
+            return {
+              docSignature: docSignature(newState),
+              decorations: stale.length > 0 ? mapped.remove(stale) : mapped,
+            };
+          }
+          return { docSignature: docSignature(newState), decorations: mapped };
+        }
         return value;
       },
     },

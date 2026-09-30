@@ -1,4 +1,4 @@
-import { useCallback, useEffect, type MutableRefObject } from "react";
+import { useCallback, useEffect, useRef, type MutableRefObject } from "react";
 import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { PDF_JS_WASM_URL } from "./pdfJsAssets";
@@ -7,10 +7,55 @@ import type { PdfCommitResult, PdfEditCommand, PdfPageGraph, PdfSavePlan } from 
 // New PDF-edit backend commands (docs/PDF-EDITOR-NOW.md §10.1-§10.3), imported by name from
 // tauriBridge.ts against the frozen type contract in pdfEditModel.ts.
 import { preparePdfSave, commitPdfSave, qaReloadPdfBytes } from "../../state/tauriBridge";
-import { logError } from "../../state/diagnostics";
+import { logError, logEvent } from "../../state/diagnostics";
 import { errorMessage } from "../../state/errors";
 import type { usePdfEditSession } from "./usePdfEditSession";
 import type { usePdfEditor } from "./usePdfEditor";
+
+/**
+ * Forces a fresh native stream fetch after a successful same-path commit. Tauri's stream URL can
+ * remain byte-cacheable inside WKWebView even when its handler reads current disk bytes; binding
+ * URL identity to committed revision prevents a second edit from inspecting stale pre-commit PDF
+ * bytes. Browser QA reloads from its byte store instead and must keep its static URL unchanged.
+ */
+export function withPdfRevisionCacheBust(url: string, revision: string): string {
+  const hashIndex = url.indexOf("#");
+  const base = hashIndex >= 0 ? url.slice(0, hashIndex) : url;
+  const hash = hashIndex >= 0 ? url.slice(hashIndex) : "";
+  const separator = base.includes("?") ? "&" : "?";
+  return `${base}${separator}vr_revision=${encodeURIComponent(revision)}${hash}`;
+}
+
+/** Invalidates published candidate preview state after disk commit, allowing any in-flight
+ * recompose to retire itself by sequence before it can publish against the old source revision. */
+export function invalidatePdfPreview(
+  previewSeqRef: MutableRefObject<number>,
+  previewLoadingTaskRef: MutableRefObject<ReturnType<typeof pdfjs.getDocument> | null>,
+  previewDocRef: MutableRefObject<PDFDocumentProxy | null>,
+  previewPagesRef: MutableRefObject<Set<number>>,
+): void {
+  previewSeqRef.current += 1;
+  const stalePreview = previewLoadingTaskRef.current;
+  previewLoadingTaskRef.current = null;
+  previewDocRef.current = null;
+  previewPagesRef.current = new Set();
+  if (stalePreview && !stalePreview.destroyed) void stalePreview.destroy();
+}
+
+function sourceCommandSignature(commands: readonly PdfEditCommand[]): string {
+  return JSON.stringify(commands);
+}
+
+function latestSourceCommands(
+  editSession: ReturnType<typeof usePdfEditSession>,
+): readonly PdfEditCommand[] {
+  return editSession.sessionRef?.current.sourceCommands ?? editSession.session.sourceCommands;
+}
+
+function latestEditSignature(editSession: ReturnType<typeof usePdfEditSession>): string {
+  const session = editSession.sessionRef?.current ?? editSession.session;
+  return `${sourceCommandSignature(session.sourceCommands)}|draft:${JSON.stringify(session.draft)}`;
+}
 
 interface PdfSavePlanDeps {
   documentPath: string;
@@ -27,6 +72,10 @@ interface PdfSavePlanDeps {
   renderedRef: MutableRefObject<Map<number, () => void>>;
   /** Indirection to the per-page renderer so this path never grows renderPage's dep list. */
   renderPageRef: MutableRefObject<(n: number) => Promise<void>>;
+  /** Shared preview sequence used by fallback invalidation before caller wires hook callback. */
+  previewSeqRef?: MutableRefObject<number>;
+  /** Invalidation callback from usePdfPreviewRecompose; handles queued and pending work. */
+  invalidatePreview?: () => void;
   previewLoadingTaskRef: MutableRefObject<ReturnType<typeof pdfjs.getDocument> | null>;
   previewDocRef: MutableRefObject<PDFDocumentProxy | null>;
   previewPagesRef: MutableRefObject<Set<number>>;
@@ -36,6 +85,8 @@ interface PdfSavePlanDeps {
   replaceDocument: (doc: PDFDocumentProxy, task: ReturnType<typeof pdfjs.getDocument>) => void;
   /** Register this pane's full two-phase source/OCR edit save plan (§10.1-§10.3). */
   registerPdfSavePlan?: (fn: (() => Promise<PdfSavePlan>) | null) => void;
+  /** Optional outer lock: blocks edit/history mutations during prepare/commit/reload. */
+  setSaveLocked?: (locked: boolean) => void;
 }
 
 /**
@@ -55,19 +106,39 @@ export function usePdfSavePlan({
   visibleRef,
   renderedRef,
   renderPageRef,
+  previewSeqRef,
+  invalidatePreview,
   previewLoadingTaskRef,
   previewDocRef,
   previewPagesRef,
   pendingReloadRerenderPagesRef,
   replaceDocument,
   registerPdfSavePlan,
+  setSaveLocked,
 }: PdfSavePlanDeps) {
+  const reloadRequiredRef = useRef(false);
+  const reloadPendingNewerEditsRef = useRef(false);
+  const preservedUnsavedEditsRef = useRef(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: refs arrive as stable hook params
   const buildSavePlan = useCallback(async (): Promise<PdfSavePlan> => {
+    if (reloadRequiredRef.current) {
+      throw new Error(
+        reloadPendingNewerEditsRef.current
+          ? "PDF was saved while newer edits were active; reopen document before another save"
+          : "PDF was saved, but document reload is required before another save",
+      );
+    }
+    // Lock synchronously before any inspect/serialize await so initial save snapshot is stable.
+    setSaveLocked?.(true);
+    const initialAnnotationState = pdfEditor.annotationStateToken();
     const committed = handleCommitDraft(); // §10.1 step 1: commit active valid draft first
-    const sourceCommands = committed
-      ? [...editSession.session.sourceCommands, committed]
-      : editSession.session.sourceCommands;
+    const latestCommands = latestSourceCommands(editSession);
+    const sourceCommands =
+      committed && !latestCommands.some((command) => command.id === committed.id)
+        ? [...latestCommands, committed]
+        : latestCommands;
+    const savedSourceSignature = sourceCommandSignature(sourceCommands);
+    const savedEditSignature = latestEditSignature(editSession);
     // An annotation-only save (or a save right after Save As, before any page was ever clicked for
     // source editing) never populated sourceShaRef via handlePageClick's inspectPage call — inspect
     // page 1 now so `expectedSourceSha256` isn't sent empty, which the backend rejects as StaleSource.
@@ -88,6 +159,32 @@ export function usePdfSavePlan({
     const annotationPdfBytes = hasAnnotationEdits
       ? ((await pdfEditor.saveBytes()) ?? new Uint8Array())
       : new Uint8Array([0]);
+    // Keep native save diagnosis bounded to wire shape: command kinds/pages/byte lengths and
+    // annotation serialization size. Never include source text or document paths.
+    logEvent(
+      "pdf-save:plan-input",
+      JSON.stringify({
+        annotationDirty: hasAnnotationEdits,
+        annotationBytes: annotationPdfBytes.length,
+        commands: sourceCommands.map((command) =>
+          command.kind === "replaceSourceText"
+            ? {
+                kind: command.kind,
+                page: command.locator.page,
+                spanCount: command.locator.spans.length,
+                locatorSha: command.locator.documentSha256.slice(0, 12),
+                beforeBytes: command.before.text.length,
+                afterBytes: command.after.text.length,
+                availableBounds: command.availableBounds,
+              }
+            : {
+                kind: command.kind,
+                page: command.page,
+                textBytes: command.text.length,
+              },
+        ),
+      }),
+    );
     // `commit_pdf_save` never returns affected pages (tauriBridge.ts's `commitPdfSave` always
     // returns `[]` — the backend result type carries no such field). Derive them locally instead,
     // same rule tauriBridge's own preview path uses, plus every currently visible page when real
@@ -100,24 +197,81 @@ export function usePdfSavePlan({
     if (hasAnnotationEdits) {
       for (const page of visibleRef.current) affectedPages.add(page);
     }
-    const plan = await prepareAndVerifyPdfSave(
-      { preparePdfSave, commitPdfSave },
-      {
-        sourcePath: documentPath,
-        expectedSourceSha256: sourceShaRef.current ?? "",
-        annotationPdfBytes,
-        sourceCommands,
-      },
-    );
+    let plan: PdfSavePlan;
+    try {
+      plan = await prepareAndVerifyPdfSave(
+        { preparePdfSave, commitPdfSave },
+        {
+          sourcePath: documentPath,
+          expectedSourceSha256: sourceShaRef.current ?? "",
+          annotationPdfBytes,
+          sourceCommands,
+        },
+      );
+    } catch (error) {
+      setSaveLocked?.(false);
+      throw error;
+    }
     return {
       commit: async (targetPath?: string): Promise<PdfCommitResult> => {
-        const result = await plan.commit(targetPath);
+        setSaveLocked?.(true);
+        // Prepare may have awaited inspection/serialization while callers still held a live
+        // draft. Refuse to commit a stale plan before it reaches disk; preserving newer edits is
+        // safer than committing an older snapshot then forcing a re-open.
+        const editsChangedBeforeCommit =
+          pdfEditor.annotationStateToken() !== initialAnnotationState ||
+          latestEditSignature(editSession) !== savedEditSignature;
+        if (editsChangedBeforeCommit) {
+          setSaveLocked?.(false);
+          throw new Error("PDF edits changed while save was preparing; save again");
+        }
+        let result: PdfCommitResult;
+        try {
+          result = await plan.commit(targetPath);
+        } catch (error) {
+          setSaveLocked?.(false);
+          throw error;
+        }
+        const annotationChangedDuringSave =
+          pdfEditor.annotationStateToken() !== initialAnnotationState;
+        // A successful commit is the annotation checkpoint even when PDF reload fails. The hook
+        // keeps an epoch/hash captured at serialization, so edits made while prepare/commit was in
+        // flight remain dirty instead of being destroyed by reload.
+        const annotationsCheckpointed =
+          !annotationChangedDuringSave &&
+          (hasAnnotationEdits ? pdfEditor.checkpointAnnotationSave() : true);
+        const newerSourceEdits =
+          sourceCommandSignature(latestSourceCommands(editSession)) !== savedSourceSignature;
+        // Invalidate any old in-memory candidate before loading disk truth. In-flight recomposes
+        // observe the sequence change and retire their own tasks when they settle.
+        if (invalidatePreview) {
+          invalidatePreview();
+        } else if (previewSeqRef) {
+          invalidatePdfPreview(
+            previewSeqRef,
+            previewLoadingTaskRef,
+            previewDocRef,
+            previewPagesRef,
+          );
+        }
         await plan.didCommit(result);
-        // §10.3: successful commit refreshes graph/revision, clears annotation dirty state, &
-        // checkpoints sourceDigest regardless of whether the pdf.js reload below succeeds — the
-        // disk write itself already happened.
+        // §10.3: successful commit refreshes graph/revision. If the user changed source or
+        // annotations while the async save was running, keep those edits in memory and fail closed
+        // until a fresh document base is available; replacing pdfDoc here would silently destroy
+        // them and leave the next annotation save serializing an obsolete base.
         pageGraphsRef.current = new Map();
         sourceShaRef.current = result.revision.documentSha256;
+        if (newerSourceEdits || !annotationsCheckpointed) {
+          reloadRequiredRef.current = true;
+          reloadPendingNewerEditsRef.current = true;
+          preservedUnsavedEditsRef.current = true;
+          logError(
+            "pdf-editor:reload-required",
+            "Saved revision kept newer in-memory edits; reopen document before another save",
+          );
+          setSaveLocked?.(false);
+          return { ...result, preservedUnsavedEdits: true };
+        }
         editSession.resetForDocument();
         editSession.checkpoint();
         let reloaded = false;
@@ -135,7 +289,8 @@ export function usePdfSavePlan({
             // pre-edit bytes — silently discarding every annotation just committed, and (worse)
             // breaking a second save's incremental-update prefix check against the QA disk's
             // now-updated bytes. `qaReloadPdfBytes` resolves to `null` outside QA mode, so this is a
-            // no-op fallback to the ordinary `url` reload for the real Tauri app.
+            // Native reloads bind URL identity to committed revision below so WKWebView cannot
+            // hand the next edit session cached pre-commit bytes.
             const qaBytes = await qaReloadPdfBytes(documentPath);
             // `.slice()`: pdf.js's worker transport can transfer (detach) the backing ArrayBuffer
             // of `data` — `qaBytes` is a live reference into the QA disk's stored bytes (never
@@ -144,13 +299,45 @@ export function usePdfSavePlan({
             // `handleRecomposePreview` above already uses for its own `data:` load.
             const freshTask = qaBytes
               ? pdfjs.getDocument({ data: qaBytes.slice(), wasmUrl: PDF_JS_WASM_URL })
-              : pdfjs.getDocument({ url, wasmUrl: PDF_JS_WASM_URL });
+              : pdfjs.getDocument({
+                  url: withPdfRevisionCacheBust(url, result.revision.documentSha256),
+                  wasmUrl: PDF_JS_WASM_URL,
+                });
             const fresh = await freshTask.promise;
+            // A user can mutate annotation storage while fresh bytes are loading. Check again
+            // immediately before swapping pdfDoc so reload cannot erase that newer state.
+            if (
+              pdfEditor.annotationStateToken() !== initialAnnotationState ||
+              (hasAnnotationEdits && !pdfEditor.checkpointAnnotationSave())
+            ) {
+              if (!freshTask.destroyed) void freshTask.destroy();
+              reloadRequiredRef.current = true;
+              reloadPendingNewerEditsRef.current = true;
+              preservedUnsavedEditsRef.current = true;
+              logError(
+                "pdf-editor:reload-required",
+                "Saved revision kept newer annotation edits; reopen document before another save",
+              );
+              setSaveLocked?.(false);
+              return { ...result, preservedUnsavedEdits: true };
+            }
             replaceDocument(fresh, freshTask);
             reloaded = true;
           } catch (e) {
             logError("pdf-editor:reload", errorMessage(e));
           }
+        }
+        if (!reloaded) {
+          reloadRequiredRef.current = true;
+          reloadPendingNewerEditsRef.current = false;
+          logError(
+            "pdf-editor:reload-required",
+            "Saved revision could not reload; reopen document before another save",
+          );
+        } else {
+          reloadRequiredRef.current = false;
+          reloadPendingNewerEditsRef.current = false;
+          preservedUnsavedEditsRef.current = false;
         }
         // Only drop the in-memory candidate preview once the fresh on-disk document is actually
         // showing — if the reload above failed, keep it so previously-edited pages keep rendering
@@ -172,6 +359,7 @@ export function usePdfSavePlan({
             void renderPageRef.current(n);
           }
         }
+        setSaveLocked?.(false);
         return result;
       },
       didCommit: async () => {
@@ -180,9 +368,41 @@ export function usePdfSavePlan({
     };
   }, [documentPath, editSession, handleCommitDraft, pdfEditor, url, replaceDocument]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refs arrive as stable hook params
+  const retryReload = useCallback(async (): Promise<boolean> => {
+    if (!reloadRequiredRef.current || reloadPendingNewerEditsRef.current || !url) return false;
+    setSaveLocked?.(true);
+    try {
+      const qaBytes = await qaReloadPdfBytes(documentPath);
+      const freshTask = qaBytes
+        ? pdfjs.getDocument({ data: qaBytes.slice(), wasmUrl: PDF_JS_WASM_URL })
+        : pdfjs.getDocument({
+            url: withPdfRevisionCacheBust(url, sourceShaRef.current ?? "retry"),
+            wasmUrl: PDF_JS_WASM_URL,
+          });
+      const fresh = await freshTask.promise;
+      replaceDocument(fresh, freshTask);
+      reloadRequiredRef.current = false;
+      reloadPendingNewerEditsRef.current = false;
+      preservedUnsavedEditsRef.current = false;
+      return true;
+    } catch (error) {
+      logError("pdf-editor:reload-retry", errorMessage(error));
+      return false;
+    } finally {
+      setSaveLocked?.(false);
+    }
+  }, [documentPath, replaceDocument, setSaveLocked, url]);
+
   useEffect(() => {
     if (!registerPdfSavePlan) return;
     registerPdfSavePlan(buildSavePlan);
     return () => registerPdfSavePlan(null);
   }, [registerPdfSavePlan, buildSavePlan]);
+
+  return {
+    retryReload,
+    isReloadRequired: () => reloadRequiredRef.current,
+    hasPreservedEdits: () => preservedUnsavedEditsRef.current,
+  };
 }

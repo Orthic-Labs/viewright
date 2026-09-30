@@ -90,6 +90,8 @@ export function TextEditor({
   const { settings } = useSettings();
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
+  const activeRef = useRef(active);
+  activeRef.current = active;
 
   useEffect(() => {
     if (!active || language !== "plain") return;
@@ -200,6 +202,7 @@ export function TextEditor({
   };
 
   useCodeMirrorSourceEditor({
+    activeRef,
     allowNextTabFocusRef,
     autoFocus,
     dispatchSearchHighlights,
