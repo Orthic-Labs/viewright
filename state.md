@@ -2,6 +2,28 @@
 
 Last updated: 2026-09-30
 
+## Further background differentials — no release acceptance
+
+- Twelve full-frontend native WKWebView comparisons completed three cycles each with mocked IPC,
+  no reported workload errors & unchanged foreground PID. Baseline peaked at 881.36 MiB. Scratch
+  pools peaked at 903.32 / 958.36 MiB; disabling pane promotion or content visibility did not help.
+  Opaque canvases, cropped rasters, synchronous mask readback, CPU canvas hints & document cleanup
+  also failed to establish resolution (867.16 / 828.58 / 867.10 / 877.85 / 913.75 MiB respectively).
+- Replacing both scanned/image test PDFs with precomputed native PNG rasters lowered this diagnostic
+  peak to 746.08 MiB. That excludes native rasterization cost & does not prove fidelity at every zoom;
+  it is not an accepted renderer replacement. A hidden PDFKit view probe lacked verified view-driven
+  paint, so its lower resource figures cannot support a native-view advantage claim.
+- Accurate Vision still fails the second same-process canary with `e5rtError` 13, including when
+  retaining one recognition request or explicitly selecting GPU execution. First recognition took
+  65.09 / 61.88 seconds. These disconfirm request lifetime & GPU selection as sufficient fixes;
+  they do not establish an operating-system root cause. PDF reading invoked no OCR.
+- Fresh installed 0.1.128 idle measurement: 25 samples over 12.17 seconds, 425.68 MiB app coalition,
+  including 365.88 MiB owned WebContent; combined CPU 0.00175%. Supplied 0.1.127 logs contain 79 info
+  events, zero warnings/errors, malformed records or dropped records. Clean logs do not resolve
+  the installed 1,009.71 MiB stress peak. No candidate from these comparisons entered production.
+- Evidence: `.cache/pdf-graphics-diagnosis-130/summary.json`, `installed-idle-summary.json`,
+  `.cache/ocr-proof-130/` & `.cache/pdf-native-raster-130/`. R2 remains on hold.
+
 ## Background proof follow-up — release hold remains
 
 - Installed 0.1.128 still fails the resource criterion: six cycles / 78 tab & zoom actions peaked
