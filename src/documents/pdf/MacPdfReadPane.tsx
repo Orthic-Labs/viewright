@@ -252,12 +252,15 @@ export function MacPdfReadPane({
 
   const sendUpdate = useCallback(
     async (args: Parameters<typeof nativePdfUpdate>[0]) => {
-      if (!activeRef.current || args.owner !== ownerRef.current) return;
+      if (!activeRef.current || editingPendingRef.current || args.owner !== ownerRef.current)
+        return;
       const sequence = ++updateSequenceRef.current;
       try {
         const next = await nativePdfUpdate(args);
         if (
           activeRef.current &&
+          loadedRef.current &&
+          !editingPendingRef.current &&
           args.owner === ownerRef.current &&
           sequence === updateSequenceRef.current
         ) {
@@ -266,6 +269,8 @@ export function MacPdfReadPane({
       } catch (cause) {
         if (
           activeRef.current &&
+          loadedRef.current &&
+          !editingPendingRef.current &&
           args.owner === ownerRef.current &&
           sequence === updateSequenceRef.current
         ) {
@@ -356,6 +361,7 @@ export function MacPdfReadPane({
 
     return () => {
       canceled = true;
+      updateSequenceRef.current += 1;
       setLoaded(false);
       loadedRef.current = false;
       void nativePdfClose(owner).catch(() => undefined);
@@ -420,6 +426,10 @@ export function MacPdfReadPane({
   );
 
   const commitPage = useCallback(() => {
+    if (pageDraft === null || pageDraft.trim() === "") {
+      setPageDraft(null);
+      return;
+    }
     const raw = Number(pageDraft);
     const next = stateRef.current;
     if (!next || !Number.isFinite(raw)) {
@@ -491,12 +501,16 @@ export function MacPdfReadPane({
       const view = editingView();
       if (editingPendingRef.current) return;
       editingPendingRef.current = true;
+      updateSequenceRef.current += 1;
       setEditingFailure(null);
       // React must not mount PDF.js's editor/OCR surface while PDFKit still owns a window child.
       // The bridge queue also makes this safe when a document switch is already closing the view.
       void nativePdfClose(owner)
         .then(() => {
-          if (activeRef.current && owner === ownerRef.current) onEditingRef.current(action, view);
+          if (activeRef.current && owner === ownerRef.current) {
+            loadedRef.current = false;
+            onEditingRef.current(action, view);
+          }
         })
         .catch((cause) => {
           if (activeRef.current && owner === ownerRef.current) {

@@ -2,7 +2,28 @@
 
 Last updated: 2026-09-30
 
-## 0.1.129 native Mac PDF reader — installed acceptance pending
+## Installed 0.1.129 proof — reading improved, editor still exceeds 1 GiB
+
+- Signed/notarized universal seal `viewright-0.1.129-afe2f133` installed & binary hash matched.
+  Same four PDFs / six cycles / 78 tab & zoom actions used native PDFKit for all 24 PDF opens;
+  full owned coalition peaked at 755.08 MiB versus previous 1,009.71 MiB.
+- Explicit text/ink editor entry plus two extra tab/zoom cycles reached 1,092.43 MiB:
+  ViewRight-owned WebContent 795.45 MiB, main 211.74 MiB & remaining owned helpers 85.24 MiB.
+  Reading & editing invoked zero OCR. This fails “1 GB gone for good”; R2 remains HOLD.
+- Cold restart restored session; reopening scanned & six-page image PDFs peaked at 544.76 MiB.
+  Final 29.94-second native-reader sample measured 289.02 MiB & 1.69% combined CPU of one core.
+  CPU counters use Mach timebase 125/3; earlier unconverted idle percentages below are superseded.
+- First session logged 304 info events & one `pdf:native-reading-failed` renderer error during edit
+  handoff, with no panic events; cold session logged 43 info events & no warnings/errors. Foreground
+  PID stayed 656 through installed tests; ViewRight never activated. Screenshots show real native
+  scan/text PDF pixels & explicit editor pixels, rather than a blank host.
+- Functional testing exposed null/empty page-field blur resetting page 1 & stale native updates
+  racing editor handoff. Both corrected in source; ten focused tests & typecheck pass. Fixes are
+  absent from installed 0.1.129; editor graphics diagnosis continues before another candidate.
+- Evidence: `.cache/pdf-installed-proof-129/summary.json`, raw coalition samples, installed/cold logs
+  & focused test output. DMG SHA256 `5df1e5b587c051abd859b374e8fc36b2664ccd8148ce2fff86feb2ce8913fff9`.
+
+## 0.1.129 native Mac PDF reader — source validation
 
 - Mac pure reading now hosts PDFKit inside Tauri; PDF.js & OCR stay outside its static import graph.
   Explicit annotation, text-edit, stamp & OCR actions close native view before loading existing editor.
@@ -15,8 +36,8 @@ Last updated: 2026-09-30
   TypeScript, build graph & warning-free Mac Clippy pass. Independent read-only source review found
   no remaining blocker. Source verification does not establish installed memory reduction.
 - Accurate Vision revision 2 & explicit CPU revision 3 probes failed to establish repeated OCR health.
-  Reading invokes no OCR. Previous installed 0.1.128 1,009.71 MiB peak remains current installed proof;
-  R2 remains on hold until new installed stress & native acceptance finish.
+  Reading invokes no OCR. Installed 0.1.129 proof above supersedes previous reader measurements;
+  R2 remains on hold for editor graphics peaks & repeated accurate Vision failures.
 
 ## Further background differentials — no release acceptance
 

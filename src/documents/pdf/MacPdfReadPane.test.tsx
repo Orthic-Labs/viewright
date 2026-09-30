@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MacPdfReadPane } from "./MacPdfReadPane";
@@ -92,6 +92,35 @@ describe("MacPdfReadPane", () => {
     );
   });
 
+  it("keeps current page when an unchanged or cleared page field loses focus", async () => {
+    const { getByRole } = render(
+      <MacPdfReadPane
+        documentPath="/tmp/page.pdf"
+        onRequestEditing={vi.fn()}
+        onRequestFallback={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith("native_pdf_open", expect.anything()));
+    const input = getByRole("spinbutton", { name: "Page number" });
+    fireEvent.blur(input);
+    fireEvent.change(input, { target: { value: "" } });
+    fireEvent.blur(input);
+    await waitFor(() => expect(input).toHaveProperty("value", "1"));
+    expect(
+      invoke.mock.calls.filter(
+        ([command, args]) => command === "native_pdf_update" && "page" in args,
+      ),
+    ).toEqual([]);
+    fireEvent.change(input, { target: { value: "2" } });
+    fireEvent.blur(input);
+    await waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith(
+        "native_pdf_update",
+        expect.objectContaining({ page: 2 }),
+      ),
+    );
+  });
+
   it("does not dispatch native key events for inactive panes", async () => {
     const dispatch = vi.spyOn(window, "dispatchEvent");
     render(
@@ -132,6 +161,15 @@ describe("MacPdfReadPane", () => {
         expect.anything(),
       ),
     );
+    cleanup();
+    render(
+      <MacPdfReadPane
+        documentPath="/tmp/ocr-action.pdf"
+        onRequestEditing={onRequestEditing}
+        onRequestFallback={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(getByRole("button", { name: "Recognize text" })).toBeTruthy());
     getByRole("button", { name: "Recognize text" }).click();
     await waitFor(() =>
       expect(onRequestEditing).toHaveBeenCalledWith(
@@ -139,6 +177,35 @@ describe("MacPdfReadPane", () => {
         expect.anything(),
       ),
     );
+  });
+  it("ignores a native update failure arriving after editing closes its host", async () => {
+    let rejectUpdate: ((error: Error) => void) | undefined;
+    invoke.mockImplementation(async (command: string, args: { owner?: string; scale?: number }) => {
+      if (command === "native_pdf_update" && args.scale !== undefined) {
+        return new Promise((_resolve, reject) => {
+          rejectUpdate = reject;
+        });
+      }
+      if (command === "native_pdf_close") return undefined;
+      return { ...state(), owner: args.owner ?? "owner" };
+    });
+    const onRequestEditing = vi.fn();
+    const onRequestFallback = vi.fn();
+    const { getByRole } = render(
+      <MacPdfReadPane
+        documentPath="/tmp/handoff.pdf"
+        onRequestEditing={onRequestEditing}
+        onRequestFallback={onRequestFallback}
+      />,
+    );
+    await waitFor(() => expect(getByRole("button", { name: "Recognize text" })).toBeTruthy());
+    fireEvent.click(getByRole("button", { name: "Zoom in" }));
+    await waitFor(() => expect(rejectUpdate).toBeTruthy());
+    fireEvent.click(getByRole("button", { name: "Edit PDF text" }));
+    rejectUpdate?.(new Error("native PDF host is not open"));
+    await waitFor(() => expect(onRequestEditing).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(onRequestFallback).not.toHaveBeenCalled();
   });
   it("preserves requested editing action after a failed close & explicit retry", async () => {
     let failClose = true;
