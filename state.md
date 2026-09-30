@@ -2,9 +2,9 @@
 
 Last updated: 2026-09-30
 
-## 0.1.130 candidate — installed qualification in progress
+## 0.1.131 candidate — installed qualification in progress
 
-- Signed/notarized universal candidate installed; strict installed-helper OCR acceptance passes
+- Signed/notarized universal 0.1.130 baseline installed; strict installed-helper OCR acceptance passes
   cold blank, two repeats, forced timeout/reaping & recovery in 328.99 seconds. Successful cases
   take 77–87 seconds; worker-only peak 34.91 MiB excludes shared Apple compiler-service costs.
   This does not qualify actual UI OCR latency or whole-system CPU.
