@@ -59,10 +59,21 @@ type ThemedLines = ReadonlyArray<
 // Token passes stay lazy & viewport-gated; doc changes map existing decorations before
 // touched fences are cleared so enabling this cannot expose stale token positions.
 const FENCE_SYNTAX_TOKENS_ENABLED = true;
+export const CODE_FENCE_HIGHLIGHT_MAX_CHARS = 32_000;
+export const CODE_FENCE_HIGHLIGHT_MAX_LINES = 1_000;
+
+function isFenceWithinHighlightBudget(site: FenceSite): boolean {
+  if (site.content.length > CODE_FENCE_HIGHLIGHT_MAX_CHARS) return false;
+  let lines = site.content.length > 0 ? 1 : 0;
+  for (const character of site.content) {
+    if (character === "\n" && ++lines > CODE_FENCE_HIGHLIGHT_MAX_LINES) return false;
+  }
+  return true;
+}
 
 /** Tokenizes one fence with the shared lazy Shiki highlighter; unknown languages stay plain text. */
 async function tokenizeFence(site: FenceSite): Promise<readonly TokenSpec[]> {
-  if (!FENCE_SYNTAX_TOKENS_ENABLED) return [];
+  if (!FENCE_SYNTAX_TOKENS_ENABLED || !isFenceWithinHighlightBudget(site)) return [];
   const hl = await getShikiHighlighter();
   const lang = await ensureShikiLanguage(hl, site.language || "text");
   if (lang === null) return [];
@@ -342,6 +353,7 @@ export function codeFenceHighlightPlugin(): Plugin<CodeFenceHighlightState> {
             const offscreenSites: FenceSite[] = [];
             for (const site of sites) {
               if (cachedTokens(site.key)) continue;
+              if (!isFenceWithinHighlightBudget(site)) continue;
               const active = capturedState.selection.$from.pos;
               const isActive = site.pos <= active && active < site.pos + site.node.nodeSize;
               if (isActive || isFenceInViewport(view, site.pos)) visibleSites.push(site);

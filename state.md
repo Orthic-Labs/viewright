@@ -25,7 +25,8 @@ Last updated: 2026-09-30
 - Source adds proper Mac application menu, dirty-gated Quit & model-owned native history routing;
   inactive text editors ignore shared history commands. These changes require installed proof.
 - Source enables lazy hybrid Preview syntax tokens with mapped edit decorations, touched-fence
-  invalidation & a bounded 1,024-entry cache. Unknown languages remain plain; installed colouring
+  invalidation, a bounded 1,024-entry cache & a 32,000-character/1,000-line fence limit.
+  Unknown or oversized fences remain plain; installed colouring
   & large-file editing acceptance are pending. Mermaid still uses SVG-only labels.
 - Broad source verification passes 2,356 frontend tests, DOCX fidelity, format/association guards
   & build; final same-path Save As watcher/history checks pass 26 focused tests. Full Rust/live

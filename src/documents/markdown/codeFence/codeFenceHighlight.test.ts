@@ -11,6 +11,8 @@ import {
   resetPmSourcePatchCounters,
 } from "../projection/pmSourcePatch";
 import {
+  CODE_FENCE_HIGHLIGHT_MAX_CHARS,
+  CODE_FENCE_HIGHLIGHT_MAX_LINES,
   CODE_FENCE_TOKEN_CACHE_MAX,
   codeFenceHighlightMetrics,
   codeFenceHighlightPlugin,
@@ -181,6 +183,31 @@ describe("Contract 14 §5.2.2 — code-fence highlight lifecycle", () => {
     );
     expect(host.querySelectorAll(".vr-code-token")).toHaveLength(1);
     expect(host.querySelector(".vr-code-token")?.textContent).toContain("const value");
+    host.remove();
+  });
+
+  it("skips oversized fences without initializing Shiki", async () => {
+    shiki.getShikiHighlighter.mockClear();
+    shiki.ensureShikiLanguage.mockClear();
+    resetCodeFenceHighlightMetrics();
+    const body = Array.from(
+      { length: CODE_FENCE_HIGHLIGHT_MAX_LINES + 1 },
+      (_, index) => `const value${index} = ${"x".repeat(32)};`,
+    ).join("\n");
+    expect(body.length).toBeGreaterThan(CODE_FENCE_HIGHLIGHT_MAX_CHARS);
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    view = new EditorView(host, {
+      state: EditorState.create({
+        doc: markdownToPmDoc(`\`\`\`ts\n${body}\n\`\`\``),
+        plugins: [codeFenceHighlightPlugin()],
+      }),
+    });
+    await waitForPaints(300);
+    expect(codeFenceHighlightMetrics().completedJobs).toBeGreaterThan(0);
+    expect(shiki.getShikiHighlighter).not.toHaveBeenCalled();
+    expect(shiki.ensureShikiLanguage).not.toHaveBeenCalled();
+    expect(host.querySelector(".vr-code-token")).toBeNull();
     host.remove();
   });
 
