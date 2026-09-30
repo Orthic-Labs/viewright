@@ -1269,6 +1269,61 @@ mod tests {
     }
 
     #[test]
+    fn corrected_source_text_survives_native_staging_verification() {
+        let source = include_bytes!("../tests/fixtures/source-correction-2page.pdf");
+        let doc = Document::load_mem(source).expect("fixture");
+        let sha = document_sha256(source);
+        let island = locate_island(&doc, &sha, 1, "ORIGINAL SOURCE TEXT");
+        let command = replace_cmd(
+            "correction",
+            &island,
+            "SOURCE TEST 930",
+            island.appearance.clone(),
+            PdfRect {
+                x: 72.0,
+                y: 717.0,
+                width: 146.028,
+                height: 12.0,
+            },
+        );
+        // Fresh font HashMaps previously chose WinAnsi's unmeasured 0xA0 space alias randomly.
+        for _ in 0..32 {
+            assert_eq!(
+                simple_font_identity_bytes(
+                    &doc,
+                    *doc.get_pages().get(&1).expect("page"),
+                    b"F1",
+                    "SOURCE TEST 930"
+                ),
+                Some(b"SOURCE TEST 930".to_vec())
+            );
+            let candidate =
+                compose_candidate(source, std::slice::from_ref(&command), &FailingFontResolver)
+                    .expect("compose");
+            let (_, graph) = reinspect(&candidate, 1);
+            assert!(graph
+                .islands
+                .iter()
+                .any(|island| island.text.contains("SOURCE TEST 930")));
+            assert!(graph
+                .islands
+                .iter()
+                .any(|island| island.text == "SIBLING SOURCE TEXT"));
+            let store = crate::save::PdfSaveTokenStore::default();
+            crate::save::stage_prepared_save(
+                &store,
+                "/fixture.pdf",
+                &sha,
+                &sha,
+                candidate.bytes,
+                candidate.affected_pages,
+                crate::save::expected_text_checks(std::slice::from_ref(&command)),
+            )
+            .expect("verified stage");
+        }
+    }
+
+    #[test]
     fn exact_operand_patch_rejects_overflow_before_mutating() {
         let doc = build_pdf(b"BT /F1 12 Tf 72 700 Td (Hi) Tj ET");
         let source = doc_bytes(&doc);

@@ -4,6 +4,13 @@ Last updated: 2026-09-30
 
 ## 0.1.132 source / 0.1.131 installed — qualification in progress
 
+- Signed/notarized seal `viewright-0.1.132-0cded1c0` built & tested in background. Queued correction
+  now composes successfully, but native staging rejects candidate intermittently. Root cause:
+  reverse font mapping randomly selects WinAnsi space alias without supported glyph metrics.
+  Source filters invalid aliases & chooses deterministic encoding; real two-page fixture checks
+  composition, sibling preservation & native staging 32 times. Installed 0.1.131 restored after
+  failed acceptance; user runtime restored with matching hashes. No publication.
+
 - Isolated background continuation: four frozen PDFs visited, zoomed & revisited in same installed
   process; peak 446.7 MB, visited idle 202.0 MB & 1.59% CPU. Editing peaks at 633.5 MB. Viewport
   960×560 logical differs from earlier comparator runs. Zero foreground violations; original

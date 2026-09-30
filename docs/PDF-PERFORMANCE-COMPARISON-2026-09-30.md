@@ -125,3 +125,17 @@ omits annotation text, so pixel inspection supplies reopen evidence.
 All native monitored phases recorded zero foreground violations. ViewRight was quit, disposable
 runtime archived & original app data/WebKit/cache/preferences restored with matching hashes.
 Raw samples, screenshots, regression & restoration receipts: `.cache/pdf-reactivation-20260930/`.
+
+### 0.1.132 installed correction regression
+
+Seal `viewright-0.1.132-0cded1c0` passed signing/notarization & was tested in isolated background
+runtime. Its native wire carries only corrected 15-byte command; preview & prepare composition
+succeed. Save still fails native structural verification, leaving disk unchanged. Owned coalition
+peaks at 415.1 MB; zero foreground violations. Original 0.1.131 & user runtime were restored.
+
+Native fixture reproduction isolates randomized reverse font mapping: WinAnsi space aliases
+include unmeasured 0xA0, but fresh graph requires supported glyph metrics. Source now filters
+invalid aliases, prefers identity bytes & chooses deterministic remaining codes. Regression
+checks exact encoding, corrected text, preserved sibling & successful staging across 32 fresh
+compositions. Raw evidence: `.cache/pdf-reactivation-20260930/native-correction-regression.log`
+& `native-pdf-final.log`; installed evidence under `installed-132/`.

@@ -339,12 +339,22 @@ pub(crate) fn simple_font_identity_bytes(
     }
     let mut reverse: HashMap<char, u8> = HashMap::new();
     for (&code, decoded) in &font.unicode {
-        if code > 0xFF {
+        if code > 0xFF || (font.reject_missing_metrics && !font.widths_1000.contains_key(&code)) {
             continue;
         }
         let mut chars = decoded.chars();
         if let (Some(only), None) = (chars.next(), chars.next()) {
-            reverse.entry(only).or_insert(code as u8);
+            // Encoding aliases (notably WinAnsi space at 0x20 & 0xA0) must not depend
+            // on randomized HashMap order. Prefer identity bytes, then lowest valid code.
+            let byte = code as u8;
+            reverse
+                .entry(only)
+                .and_modify(|current| {
+                    if byte as char == only || (*current as char != only && byte < *current) {
+                        *current = byte;
+                    }
+                })
+                .or_insert(byte);
         }
     }
     text.chars().map(|ch| reverse.get(&ch).copied()).collect()
