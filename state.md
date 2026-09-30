@@ -2,7 +2,7 @@
 
 Last updated: 2026-09-30
 
-## 0.1.132 source / 0.1.131 installed — qualification in progress
+## 0.1.133 source / 0.1.131 installed — qualification in progress
 
 - Signed/notarized seal `viewright-0.1.132-0cded1c0` built & tested in background. Queued correction
   now composes successfully, but native staging rejects candidate intermittently. Root cause:
