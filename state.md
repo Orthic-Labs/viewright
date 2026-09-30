@@ -12,8 +12,9 @@ Last updated: 2026-09-30
 - Replacing both scanned/image test PDFs with precomputed native PNG rasters lowered this diagnostic
   peak to 746.08 MiB. That excludes native rasterization cost & does not prove fidelity at every zoom;
   it is not an accepted renderer replacement. Corrected hidden PDFKit view instrumentation verified
-  415 view-driven PDFPage draw callbacks across 24 states / three cycles, with zero manual draws,
-  no errors & unchanged foreground. Standalone PDFKit peaked at 312.09 MiB & ended at 235.64 MiB;
+  414 synchronized view-driven PDFPage draw callbacks across 24 states / three cycles, all on
+  background threads, with zero manual draws, no errors & unchanged foreground. Standalone PDFKit
+  peaked at 306.63 MiB & ended at 222.02 MiB;
   this supports further native-view integration work, not an installed ViewRight acceptance claim.
   Earlier probes without verified delegate attachment or actual paint are superseded.
 - Accurate Vision still fails the second same-process canary with `e5rtError` 13, including when
@@ -22,7 +23,8 @@ Last updated: 2026-09-30
   they do not establish an operating-system root cause. PDF reading invoked no OCR.
 - Fresh installed 0.1.128 idle measurement: 25 samples over 12.17 seconds, 425.68 MiB app coalition,
   including 365.88 MiB owned WebContent; combined CPU 0.00175%. Supplied 0.1.127 logs contain 79 info
-  events, zero warnings/errors, malformed records or dropped records. Clean logs do not resolve
+  events, zero warnings/errors, malformed records or dropped records. Current installed session
+  likewise contains 171 info events with no warning/error/panic or malformed records. Clean logs do not resolve
   the installed 1,009.71 MiB stress peak. No candidate from these comparisons entered production.
 - Evidence: `.cache/pdf-graphics-diagnosis-130/summary.json`, `installed-idle-summary.json`,
   `.cache/ocr-proof-130/` & `.cache/pdf-native-raster-130/`. R2 remains on hold.
