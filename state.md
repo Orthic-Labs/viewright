@@ -11,8 +11,11 @@ Last updated: 2026-09-30
   also failed to establish resolution (867.16 / 828.58 / 867.10 / 877.85 / 913.75 MiB respectively).
 - Replacing both scanned/image test PDFs with precomputed native PNG rasters lowered this diagnostic
   peak to 746.08 MiB. That excludes native rasterization cost & does not prove fidelity at every zoom;
-  it is not an accepted renderer replacement. A hidden PDFKit view probe lacked verified view-driven
-  paint, so its lower resource figures cannot support a native-view advantage claim.
+  it is not an accepted renderer replacement. Corrected hidden PDFKit view instrumentation verified
+  415 view-driven PDFPage draw callbacks across 24 states / three cycles, with zero manual draws,
+  no errors & unchanged foreground. Standalone PDFKit peaked at 312.09 MiB & ended at 235.64 MiB;
+  this supports further native-view integration work, not an installed ViewRight acceptance claim.
+  Earlier probes without verified delegate attachment or actual paint are superseded.
 - Accurate Vision still fails the second same-process canary with `e5rtError` 13, including when
   retaining one recognition request or explicitly selecting GPU execution. First recognition took
   65.09 / 61.88 seconds. These disconfirm request lifetime & GPU selection as sufficient fixes;
