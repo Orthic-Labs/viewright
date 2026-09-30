@@ -25,7 +25,16 @@ Last updated: 2026-09-30
   Hidden browser stamp/ink/FreeText saves pass. Independent component review passes for both fixes.
 - Evidence: `.cache/pdf-memory-proof-127/full-app-attributed-summary-128.json`,
   `static-ab-summary-128.json`, `runs/fidelity-production-128.jsonl`, `functional-browser-128.log`.
-  Installer build & installed acceptance remain pending; R2 publication remains on hold.
+- Mac build `viewright-0.1.128-82cc5fcb` is signed, notarized & sealed. Installed universal binary
+  matches DMG; Gatekeeper accepts it. Audit draft was restored byte-for-byte after the build.
+- Installed background acceptance completed 78 tab/zoom actions over six cycles: peak 1,009.71 MiB
+  total, including 895.09 MiB in ViewRight's own renderer; settled 448.94 MiB. Foreground stayed
+  unchanged. All actions passed; 171 new info events, no warnings/errors; 32 PDF renders took
+  16–305 ms (median 33 ms). Peak remains approximately 1 GB, so this is a reduction, not resolution.
+  Evidence: `.cache/pdf-installed-proof-128/summary.json`, raw samples, AX actions & renderer vmmap.
+- R2 remains on hold for remaining graphics peaks & stalled accurate Vision recognition. Source
+  review also found dirty PDF edits are not serialized by setup recovery; do not use `--prepare-setup`
+  with dirty PDFs until repaired. Native test restart used normal guarded close instead.
 
 ## 0.1.127 release hold — background native stress
 
