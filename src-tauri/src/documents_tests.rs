@@ -3,6 +3,53 @@ use super::{decode_text, encode_text, looks_like_binary_text};
 use base64::Engine;
 use std::path::PathBuf;
 
+struct CopyFixture(PathBuf);
+impl CopyFixture {
+    fn new(name: &str) -> Self {
+        let path =
+            std::env::temp_dir().join(format!("viewright-copy-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&path).unwrap();
+        Self(path)
+    }
+    fn path(&self) -> &std::path::Path {
+        &self.0
+    }
+}
+impl Drop for CopyFixture {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+fn clean_document_copy_preserves_exact_bytes_and_existing_target() {
+    let dir = CopyFixture::new("exact");
+    let source = dir.path().join("signed.pdf");
+    let target = dir.path().join("copy.pdf");
+    let bytes = b"%PDF\x00\xff encrypted signed bytes\r\n%%EOF";
+    std::fs::write(&source, bytes).unwrap();
+    std::fs::write(&target, b"previous target").unwrap();
+    super::copy_document(source.to_str().unwrap(), target.to_str().unwrap()).unwrap();
+    assert_eq!(std::fs::read(&target).unwrap(), bytes);
+    assert_eq!(std::fs::read(&source).unwrap(), bytes);
+    assert!(!super::backup_path_for(&target).exists());
+    super::copy_document(source.to_str().unwrap(), source.to_str().unwrap()).unwrap();
+    assert_eq!(std::fs::read(&source).unwrap(), bytes);
+}
+
+#[test]
+fn failed_document_copy_leaves_target_intact() {
+    let dir = CopyFixture::new("failure");
+    let target = dir.path().join("copy.pdf");
+    std::fs::write(&target, b"original").unwrap();
+    assert!(super::copy_document(
+        dir.path().join("missing.pdf").to_str().unwrap(),
+        target.to_str().unwrap()
+    )
+    .is_err());
+    assert_eq!(std::fs::read(target).unwrap(), b"original");
+}
+
 fn fixture(name: &str) -> PathBuf {
     let dir = std::env::current_dir()
         .unwrap()

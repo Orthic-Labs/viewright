@@ -39,7 +39,7 @@ export interface PdfEditorState {
   /** Add an image stamp editor on the current page from a picked file (drag-drop or file picker).
    *  No-op if no editor layer is currently registered for the visible page (e.g. before first
    *  render). Returns false when the add could not be performed. */
-  addImageStamp: (file: File) => Promise<boolean>;
+  addImageStamp: (file: File, layerWaitMs?: number) => Promise<boolean>;
   /** True once the UI manager is constructed for this document. */
   ready: boolean;
   uiManagerRef: MutableRefObject<AnyUIManager | null>;
@@ -251,11 +251,11 @@ export function usePdfEditor({
   }, []);
 
   const addImageStamp = useCallback(
-    async (file: File): Promise<boolean> => {
+    async (file: File, layerWaitMs = IMAGE_STAMP_LAYER_WAIT_MS): Promise<boolean> => {
       if (!ensureReady()) return false;
       const uiManager = uiManagerRef.current;
       if (!uiManager) return false;
-      const deadline = Date.now() + IMAGE_STAMP_LAYER_WAIT_MS;
+      const deadline = Date.now() + Math.min(15000, Math.max(0, layerWaitMs));
       while (!uiManager.currentLayer && Date.now() < deadline) {
         await new Promise<void>((resolve) => setTimeout(resolve, IMAGE_STAMP_LAYER_POLL_MS));
         if (uiManagerRef.current !== uiManager) return false;

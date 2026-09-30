@@ -1,6 +1,6 @@
 # ViewRight Features
 
-Updated: 2026-08-28
+Updated: 2026-09-30
 
 ViewRight is a local-first cross-platform (Windows, macOS, and Linux) document app for opening, reading, editing, and searching across the document formats that usually force people into several separate apps.
 
@@ -30,6 +30,10 @@ No account. No cloud upload. No remote analytics. No remote telemetry.
 | Images | yes | yes | crop, rotate, flip, adjust, resize, text overlay, export |
 | PDF | yes | yes | existing-text edit & add text via a source-graph editor with font embedding, plus FreeText, Ink, Highlight, & Stamp; broader fixed-layout editing remains staged |
 | Loopback web URLs | yes | no | local dev preview for `localhost` and loopback URLs |
+
+Installed Mac PDF reading uses PDFKit; explicit editing switches to existing PDF.js editing layer.
+Windows reading remains PDF.js. Native read mode keeps forms visible & read-only; clean Save As
+preserves original PDF bytes. Native installed performance acceptance is tracked in `state.md`.
 
 ## Markdown
 

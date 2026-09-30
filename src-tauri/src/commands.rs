@@ -1,6 +1,6 @@
 mod apple_script;
 mod clipboard;
-mod common;
+pub(crate) mod common;
 mod dialogs;
 mod document_io;
 mod external;

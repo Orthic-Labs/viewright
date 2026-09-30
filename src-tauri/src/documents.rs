@@ -373,6 +373,34 @@ pub(crate) fn write_raw_bytes(path: &str, bytes: &[u8]) -> Result<(), String> {
 }
 
 fn write_binary_with_backup(path: &str, bytes: &[u8]) -> Result<(), String> {
+    write_atomic_with_backup(path, |file| file.write_all(bytes))
+}
+
+/// Preserve the original binary without decoding it or allocating a document-sized IPC buffer.
+pub(crate) fn copy_document(source: &str, target: &str) -> Result<(), String> {
+    if source == target {
+        return Ok(());
+    }
+    let mut source_file = std::fs::File::open(source).map_err(|e| e.to_string())?;
+    let metadata = source_file.metadata().map_err(|e| e.to_string())?;
+    if !metadata.is_file() {
+        return Err("source document is not a regular file".into());
+    }
+    write_atomic_with_backup(target, |target_file| {
+        let copied = std::io::copy(&mut source_file, target_file)?;
+        if copied != metadata.len() || source_file.metadata()?.modified()? != metadata.modified()? {
+            return Err(std::io::Error::other(
+                "source document changed while copying",
+            ));
+        }
+        Ok(())
+    })
+}
+
+fn write_atomic_with_backup(
+    path: &str,
+    write: impl FnOnce(&mut std::fs::File) -> std::io::Result<()>,
+) -> Result<(), String> {
     let path = Path::new(path);
     let parent = path
         .parent()
@@ -391,8 +419,11 @@ fn write_binary_with_backup(path: &str, bytes: &[u8]) -> Result<(), String> {
 
     {
         let mut file = std::fs::File::create(&tmp).map_err(|e| e.to_string())?;
-        file.write_all(bytes).map_err(|e| e.to_string())?;
-        file.sync_all().map_err(|e| e.to_string())?;
+        if let Err(error) = write(&mut file).and_then(|()| file.sync_all()) {
+            drop(file);
+            let _ = std::fs::remove_file(&tmp);
+            return Err(error.to_string());
+        }
     }
 
     #[cfg(windows)]

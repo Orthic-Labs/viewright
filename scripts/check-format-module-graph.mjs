@@ -35,6 +35,19 @@ const asJson = process.argv.includes("--json");
  */
 const RULES = [
   {
+    id: "mac-pdf-reading-no-pdfjs",
+    entryContains: "src/documents/pdf/MacPdfReadPane.tsx",
+    forbidden: [
+      { pattern: /node_modules\/pdfjs-dist\//, label: "pdf.js" },
+      {
+        pattern:
+          /^src\/documents\/pdf\/(?:PdfViewer|usePdfEditor|usePdfOcr|usePdfDocumentLoader)(?:\.|$)/,
+        label: "PDF.js viewer/editor/OCR runtime",
+      },
+    ],
+    baseline: [],
+  },
+  {
     id: "txt-no-markdown-engine",
     entryContains: "src/documents/txt/TxtEditor.tsx",
     forbidden: [

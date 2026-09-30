@@ -105,6 +105,17 @@ describe("usePdfOcr eligibility", () => {
 });
 
 describe("usePdfOcr recognition", () => {
+  it("inspects an explicit native-reader request before eligibility has resolved", async () => {
+    const state = setup({ scanned: false });
+    isProbablyScannedPageMock.mockResolvedValue(true);
+    ocrPageMock.mockResolvedValue(lines);
+    expect(state.result.current.currentPageScanned).toBe(false);
+    await act(async () => state.result.current.recognizeCurrentPage(true));
+    expect(isProbablyScannedPageMock).toHaveBeenCalledOnce();
+    expect(ocrPageMock).toHaveBeenCalledOnce();
+    expect(state.result.current.linesByPage.get(1)).toEqual(lines);
+  });
+
   it("stores backend lines and injects their reading-order text into PDF find", async () => {
     const state = setup({ rotation: 90 });
     ocrPageMock.mockResolvedValue(lines);

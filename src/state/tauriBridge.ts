@@ -319,6 +319,15 @@ export async function writeDocumentBytes(path: string, data: ArrayBuffer): Promi
   await invoke("write_document_base64", { path, contentBase64: arrayBufferToBase64(data) });
 }
 
+/** Copy an already-authorized document to a user-selected write target without decoding or
+ * reserializing its bytes. The desktop command owns both broker checks and the filesystem copy so
+ * PDF Save As preserves signatures, encryption, widgets, and any bytes pdf.js cannot round-trip. */
+export async function copyDocument(sourcePath: string, targetPath: string): Promise<void> {
+  if (BROWSER_QA_BUILD && isBrowserQaMode()) return;
+  if (!inTauri()) throw new Error("Saving requires the desktop app.");
+  await invoke("copy_document", { sourcePath, targetPath });
+}
+
 // Stored link text is left exactly as the user typed it; only at OPEN time do we assume https:// for
 // a schemeless address (like a browser does for "www.x.com"). Anything with an explicit scheme
 // (https:, mailto:, and also javascript:/file: which the Rust allowlist then blocks) is untouched.

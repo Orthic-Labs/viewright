@@ -11,6 +11,7 @@ vi.mock("@tauri-apps/api/core", () => core);
 import {
   commitPdfSave,
   composePdfPreview,
+  copyDocument,
   deleteSecureUpdateLicense,
   getLicenseLifecycleSnapshot,
   getSecureUpdateLicense,
@@ -27,7 +28,11 @@ import {
   refreshAndReanchorLicense,
   setSecureUpdateLicense,
 } from "./tauriBridge";
-import type { PdfPageGraph, PdfSourceLocator, PdfTextAppearance } from "../documents/pdf/pdfEditModel";
+import type {
+  PdfPageGraph,
+  PdfSourceLocator,
+  PdfTextAppearance,
+} from "../documents/pdf/pdfEditModel";
 import { qaOcrLines } from "./browserQa";
 
 describe("readDocument binary stream URLs", () => {
@@ -93,9 +98,32 @@ describe("readDocument binary stream URLs", () => {
   });
 });
 
+describe("copyDocument", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    Object.defineProperty(window, "__TAURI_INTERNALS__", {
+      configurable: true,
+      value: {},
+    });
+  });
+
+  it("delegates exact-copy authorization to the desktop broker", async () => {
+    core.invoke.mockResolvedValueOnce(undefined);
+
+    await copyDocument("D:\\docs\\signed.pdf", "D:\\exports\\signed-copy.pdf");
+
+    expect(core.invoke).toHaveBeenCalledWith("copy_document", {
+      sourcePath: "D:\\docs\\signed.pdf",
+      targetPath: "D:\\exports\\signed-copy.pdf",
+    });
+  });
+});
+
 describe("parseViewRightError", () => {
   it("passes through an already-classified {code, message} rejection", () => {
-    expect(parseViewRightError({ code: "stale_source", message: "PDF changed since edit started" })).toEqual({
+    expect(
+      parseViewRightError({ code: "stale_source", message: "PDF changed since edit started" }),
+    ).toEqual({
       code: "stale_source",
       message: "PDF changed since edit started",
     });
@@ -106,7 +134,10 @@ describe("parseViewRightError", () => {
   });
 
   it("classifies a thrown Error as unknown", () => {
-    expect(parseViewRightError(new Error("kaboom"))).toEqual({ code: "unknown", message: "kaboom" });
+    expect(parseViewRightError(new Error("kaboom"))).toEqual({
+      code: "unknown",
+      message: "kaboom",
+    });
   });
 });
 
@@ -164,12 +195,18 @@ describe("inspectPdfPage", () => {
 
     const result = await inspectPdfPage("D:\\docs\\sample.pdf", 1);
 
-    expect(core.invoke).toHaveBeenCalledWith("inspect_pdf_page", { path: "D:\\docs\\sample.pdf", page: 1 });
+    expect(core.invoke).toHaveBeenCalledWith("inspect_pdf_page", {
+      path: "D:\\docs\\sample.pdf",
+      page: 1,
+    });
     expect(result).toEqual(graph);
   });
 
   it("propagates a typed PdfEditError rejection unmodified", async () => {
-    core.invoke.mockRejectedValueOnce({ code: "malformed_content", message: "PDF content stream is malformed" });
+    core.invoke.mockRejectedValueOnce({
+      code: "malformed_content",
+      message: "PDF content stream is malformed",
+    });
 
     await expect(inspectPdfPage("D:\\docs\\bad.pdf", 1)).rejects.toEqual({
       code: "malformed_content",
@@ -214,7 +251,10 @@ describe("listPdfFonts", () => {
   });
 
   it("propagates a rejection from the catalog command", async () => {
-    core.invoke.mockRejectedValueOnce({ code: "font_embedding_denied", message: "font license forbids embedding" });
+    core.invoke.mockRejectedValueOnce({
+      code: "font_embedding_denied",
+      message: "font license forbids embedding",
+    });
 
     await expect(listPdfFonts()).rejects.toEqual({
       code: "font_embedding_denied",
@@ -251,7 +291,10 @@ describe("OCR bridge", () => {
         const a = lines[i].rect;
         const b = lines[j].rect;
         expect(
-          a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y,
+          a.x < b.x + b.width &&
+            a.x + a.width > b.x &&
+            a.y < b.y + b.height &&
+            a.y + a.height > b.y,
         ).toBe(false);
       }
     }
@@ -373,7 +416,10 @@ describe("composePdfPreview", () => {
   });
 
   it("propagates a StaleSource rejection unmodified", async () => {
-    core.invoke.mockRejectedValueOnce({ code: "stale_source", message: "PDF changed since edit started" });
+    core.invoke.mockRejectedValueOnce({
+      code: "stale_source",
+      message: "PDF changed since edit started",
+    });
 
     await expect(
       composePdfPreview({
@@ -429,7 +475,10 @@ describe("preparePdfSave", () => {
   });
 
   it("propagates a rejection from prepare_pdf_save without a follow-up invoke", async () => {
-    core.invoke.mockRejectedValueOnce({ code: "verification_failed", message: "candidate verification failed" });
+    core.invoke.mockRejectedValueOnce({
+      code: "verification_failed",
+      message: "candidate verification failed",
+    });
 
     await expect(
       preparePdfSave({
@@ -485,7 +534,10 @@ describe("commitPdfSave", () => {
   });
 
   it("propagates a WriteConflict rejection (expired/replayed/mismatched token) unmodified", async () => {
-    core.invoke.mockRejectedValueOnce({ code: "write_conflict", message: "target changed before save" });
+    core.invoke.mockRejectedValueOnce({
+      code: "write_conflict",
+      message: "target changed before save",
+    });
 
     await expect(commitPdfSave("stale-token")).rejects.toEqual({
       code: "write_conflict",

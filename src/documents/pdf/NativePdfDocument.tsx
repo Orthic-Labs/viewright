@@ -1,0 +1,81 @@
+import { lazy, Suspense, useCallback, useRef, useState, type ComponentProps } from "react";
+import { isMac } from "../../platform";
+import { errorMessage } from "../../state/errors";
+import { logError } from "../../state/diagnostics";
+import type { ViewMeta } from "../types";
+import type { PdfViewer as LegacyPdfViewer } from "./PdfViewer";
+import type { NativePdfEditingAction } from "./macPdfNativeBridge";
+
+const MacPdfReadPane = lazy(() =>
+  import("./MacPdfReadPane").then((module) => ({ default: module.MacPdfReadPane })),
+);
+const PdfViewer = lazy(() =>
+  import("./PdfViewer").then((module) => ({ default: module.PdfViewer })),
+);
+
+export function supportsNativePdfReading(): boolean {
+  return isMac() && typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+type Props = ComponentProps<typeof LegacyPdfViewer>;
+
+/** Native reading & PDF.js editing have separate document lifetimes. Once editing starts, keep
+ * its renderer mounted so annotations, source commands & undo history retain their existing owner.
+ */
+export function NativePdfDocument(props: Props) {
+  const [legacy, setLegacy] = useState(() => !supportsNativePdfReading());
+  const [editingAction, setEditingAction] = useState<NativePdfEditingAction>();
+  const viewRef = useRef<ViewMeta | undefined>(props.initialView);
+  const onViewState = useCallback(
+    (view: ViewMeta) => {
+      viewRef.current = view;
+      props.onViewState?.(view);
+    },
+    [props.onViewState],
+  );
+  const requestEditing = useCallback((action: NativePdfEditingAction, view: ViewMeta) => {
+    viewRef.current = view;
+    setEditingAction(action);
+    setLegacy(true);
+  }, []);
+  const fallback = useCallback((error: Error) => {
+    logError("pdf:native-reading-failed", errorMessage(error));
+    setLegacy(true);
+  }, []);
+
+  return (
+    <Suspense
+      fallback={
+        <div className="flex h-full items-center justify-center text-sm text-muted">
+          Loading PDF…
+        </div>
+      }
+    >
+      {legacy ? (
+        <PdfViewer
+          {...props}
+          initialView={viewRef.current}
+          initialEditingAction={editingAction}
+          onViewState={onViewState}
+        />
+      ) : (
+        <MacPdfReadPane
+          key={props.url ?? props.documentPath}
+          documentPath={props.documentPath}
+          url={props.url}
+          active={props.active}
+          initialView={viewRef.current}
+          onViewState={onViewState}
+          registerPrint={props.registerPrint}
+          registerSearchProvider={props.registerSearchProvider}
+          findBar={props.findBar}
+          findMode={props.findMode}
+          onRequestFind={props.onRequestFind}
+          onRequestReplace={props.onRequestReplace}
+          onRequestEditing={requestEditing}
+          onRequestFallback={fallback}
+        />
+      )}
+    </Suspense>
+  );
+}

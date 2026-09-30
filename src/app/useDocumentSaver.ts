@@ -20,6 +20,7 @@ import {
   readDocument,
   writeDocument,
   writeDocumentBytes,
+  copyDocument,
   saveFileDialog,
   regrantSavedTarget,
   fileFingerprint,
@@ -333,7 +334,33 @@ export function useDocumentSaver({
           return saveFailed(setError, startedAt, e);
         }
       }
-      const bytes = await pdfSaversRef.current.get(doc.path)?.();
+      const pdfSaver = pdfSaversRef.current.get(doc.path);
+      // Native PDFKit reading deliberately does not mount pdf.js, so a clean native PDF has no
+      // save plan or byte serializer. Save is still a successful no-op; only a dirty document needs
+      // a serializer. Save As uses the brokered byte-for-byte copy command so signatures,
+      // encryption, widgets, and other PDF features survive untouched.
+      if (!pdfSaver && !wasDirty) {
+        if (target === undefined) {
+          return saveSucceeded("save:pdf", startedAt, doc, doc.path, silent);
+        }
+        try {
+          if (target === doc.path) {
+            return saveSucceeded("save:pdf", startedAt, doc, target, undefined);
+          }
+          await copyDocument(doc.path, target);
+          incDiskWrites(1);
+          return await succeed(target);
+        } catch (e) {
+          return saveFailed(setError, startedAt, e);
+        }
+      }
+      let bytes: Uint8Array | null | undefined;
+      try {
+        bytes = await pdfSaver?.();
+      } catch (e) {
+        restorePathToSet(setPdfDirty, doc.path, wasDirty);
+        return saveFailed(setError, startedAt, e);
+      }
       if (!bytes) {
         restorePathToSet(setPdfDirty, doc.path, wasDirty);
         setError("PDF edits could not be serialized.");

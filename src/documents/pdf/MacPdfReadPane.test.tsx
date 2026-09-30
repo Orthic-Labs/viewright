@@ -1,0 +1,172 @@
+// @vitest-environment happy-dom
+import { cleanup, render, waitFor } from "@testing-library/react";
+import { StrictMode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MacPdfReadPane } from "./MacPdfReadPane";
+import type { SearchProvider } from "../types";
+
+const { invoke, listen } = vi.hoisted(() => ({ invoke: vi.fn(), listen: vi.fn() }));
+let keyListener: ((event: unknown) => void) | undefined;
+
+vi.mock("@tauri-apps/api/core", () => ({ invoke }));
+vi.mock("@tauri-apps/api/event", () => ({ listen }));
+
+const state = () => ({
+  owner: "ignored-by-test",
+  page: 1,
+  numPages: 3,
+  scale: 1,
+  fit: null,
+  rotation: 0,
+  locked: false,
+  hasOutline: false,
+  outline: [],
+});
+
+describe("MacPdfReadPane", () => {
+  beforeEach(() => {
+    keyListener = undefined;
+    invoke.mockImplementation(async (command: string, args: { owner?: string }) => {
+      if (command === "native_pdf_print") return true;
+      if (command === "native_pdf_close") return undefined;
+      return { ...state(), owner: args.owner ?? "owner" };
+    });
+    listen.mockImplementation(async (name: string, handler: unknown) => {
+      if (name === "viewright:native-pdf-key") keyListener = handler as (event: unknown) => void;
+      return vi.fn();
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it("opens, closes on StrictMode cleanup, and registers native print/search only after load", async () => {
+    const registerPrint = vi.fn();
+    const registerSearchProvider = vi.fn();
+    render(
+      <StrictMode>
+        <MacPdfReadPane
+          documentPath="/tmp/read.pdf"
+          registerPrint={registerPrint}
+          registerSearchProvider={registerSearchProvider}
+          onRequestEditing={vi.fn()}
+          onRequestFallback={vi.fn()}
+        />
+      </StrictMode>,
+    );
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith("native_pdf_open", expect.anything()));
+    await waitFor(() => expect(registerPrint).toHaveBeenLastCalledWith(expect.any(Function)));
+    expect(registerSearchProvider).toHaveBeenLastCalledWith(expect.any(Object));
+    cleanup();
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith("native_pdf_close", expect.anything()));
+  });
+
+  it("forwards search flags and ignores stale search responses", async () => {
+    let provider: SearchProvider | null = null;
+    const registerSearchProvider = vi.fn((next: SearchProvider | null) => {
+      provider = next;
+    });
+    invoke.mockImplementation(async (command: string, args: { owner?: string; query?: string }) => {
+      if (command === "native_pdf_find") {
+        return { count: args.query === "first" ? 1 : 2, activeIndex: 0 };
+      }
+      if (command === "native_pdf_close") return undefined;
+      return { ...state(), owner: args.owner ?? "owner" };
+    });
+    render(
+      <MacPdfReadPane
+        documentPath="/tmp/search.pdf"
+        registerSearchProvider={registerSearchProvider}
+        onRequestEditing={vi.fn()}
+        onRequestFallback={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(provider).toBeTruthy());
+    const result = await provider?.find("first", { matchCase: true, wholeWord: true });
+    expect(result).toEqual({ count: 1, activeIndex: 0 });
+    expect(invoke).toHaveBeenCalledWith(
+      "native_pdf_find",
+      expect.objectContaining({ query: "first", matchCase: true, wholeWord: true }),
+    );
+  });
+
+  it("does not dispatch native key events for inactive panes", async () => {
+    const dispatch = vi.spyOn(window, "dispatchEvent");
+    render(
+      <MacPdfReadPane
+        documentPath="/tmp/inactive.pdf"
+        active={false}
+        onRequestEditing={vi.fn()}
+        onRequestFallback={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(keyListener).toBeTypeOf("function"));
+    keyListener?.({
+      key: "n",
+      code: "KeyN",
+      metaKey: true,
+      ctrlKey: false,
+      altKey: false,
+      shiftKey: false,
+    });
+    expect(dispatch).not.toHaveBeenCalled();
+    dispatch.mockRestore();
+  });
+
+  it("exposes explicit editing and OCR actions from native reading toolbar", async () => {
+    const onRequestEditing = vi.fn();
+    const { getByRole } = render(
+      <MacPdfReadPane
+        documentPath="/tmp/actions.pdf"
+        onRequestEditing={onRequestEditing}
+        onRequestFallback={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(getByRole("button", { name: "Recognize text" })).toBeTruthy());
+    getByRole("button", { name: "Edit PDF text" }).click();
+    await waitFor(() =>
+      expect(onRequestEditing).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: "text" }),
+        expect.anything(),
+      ),
+    );
+    getByRole("button", { name: "Recognize text" }).click();
+    await waitFor(() =>
+      expect(onRequestEditing).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: "ocr" }),
+        expect.anything(),
+      ),
+    );
+  });
+  it("preserves requested editing action after a failed close & explicit retry", async () => {
+    let failClose = true;
+    invoke.mockImplementation(async (command: string, args: { owner?: string }) => {
+      if (command === "native_pdf_close") {
+        if (failClose) throw new Error("close interrupted");
+        return undefined;
+      }
+      return { ...state(), owner: args.owner ?? "owner" };
+    });
+    const onRequestEditing = vi.fn();
+    const onRequestFallback = vi.fn();
+    const { getByRole, findByRole } = render(
+      <MacPdfReadPane
+        documentPath="/tmp/retry.pdf"
+        onRequestEditing={onRequestEditing}
+        onRequestFallback={onRequestFallback}
+      />,
+    );
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith("native_pdf_open", expect.anything()));
+    getByRole("button", { name: "Edit PDF text" }).click();
+    expect((await findByRole("alert")).textContent).toContain("Couldn’t open PDF editing.");
+    expect(onRequestFallback).not.toHaveBeenCalled();
+    expect(onRequestEditing).not.toHaveBeenCalled();
+    failClose = false;
+    getByRole("button", { name: "Retry editing" }).click();
+    await waitFor(() =>
+      expect(onRequestEditing).toHaveBeenCalledWith({ kind: "text" }, expect.anything()),
+    );
+  });
+});

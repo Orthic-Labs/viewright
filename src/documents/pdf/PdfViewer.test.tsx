@@ -9,10 +9,11 @@ import {
   resetResourceCensusForTests,
 } from "../../app/resourceCensus";
 
-const { getDocument, undo, redo } = vi.hoisted(() => ({
+const { getDocument, undo, redo, updateMode } = vi.hoisted(() => ({
   getDocument: vi.fn(),
   undo: vi.fn(),
   redo: vi.fn(),
+  updateMode: vi.fn(async () => {}),
 }));
 
 type ObserverCallback = (entries: Array<{ target: Element; isIntersecting: boolean }>) => void;
@@ -44,9 +45,7 @@ vi.mock("pdfjs-dist", async (importOriginal) => {
       addLayer() {}
       removeLayer() {}
       destroy() {}
-      updateMode() {
-        return Promise.resolve();
-      }
+      updateMode = updateMode;
       addCommands() {}
       undo = undo;
       redo = redo;
@@ -85,6 +84,38 @@ describe("PdfViewer", () => {
     delete (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
     vi.clearAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  it("restores native page before applying the requested editor tool once", async () => {
+    const pdf = { ...makePdfDoc(), numPages: 2 };
+    getDocument.mockReturnValue({ promise: Promise.resolve(pdf), destroy: vi.fn() });
+    const initialView = { page: 2, scale: 1.75, rotation: 90 };
+    const onViewState = vi.fn();
+    const action = { kind: "annotation", mode: "ink" } as const;
+    const { getByRole, rerender } = render(
+      <PdfViewer
+        documentPath="edit.pdf"
+        url="edit.pdf"
+        initialView={initialView}
+        initialEditingAction={action}
+        onViewState={onViewState}
+      />,
+    );
+    await waitFor(() =>
+      expect(getByRole("button", { name: "Draw (ink)" }).getAttribute("aria-pressed")).toBe("true"),
+    );
+    expect(updateMode).toHaveBeenCalledOnce();
+    expect(onViewState).toHaveBeenCalledWith(expect.objectContaining({ page: 2 }));
+    rerender(
+      <PdfViewer
+        documentPath="edit.pdf"
+        url="edit.pdf"
+        initialView={initialView}
+        initialEditingAction={action}
+        active={false}
+      />,
+    );
+    expect(updateMode).toHaveBeenCalledOnce();
   });
 
   it("loads brokered PDF ranges and provides bundled decoders for scanned-image pages", async () => {

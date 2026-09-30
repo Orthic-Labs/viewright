@@ -34,7 +34,9 @@ const HtmlDocument = lazy(() =>
   import("./html/HtmlDocument").then((m) => ({ default: m.HtmlDocument })),
 );
 const DocxPane = lazy(() => import("./docx/DocxPane").then((m) => ({ default: m.DocxPane })));
-const PdfViewer = lazy(() => import("./pdf/PdfViewer").then((m) => ({ default: m.PdfViewer })));
+const PdfViewer = lazy(() =>
+  import("./pdf/NativePdfDocument").then((m) => ({ default: m.NativePdfDocument })),
+);
 const LivePreviewPane = lazy(() =>
   import("./web/LivePreviewPane").then((m) => ({ default: m.LivePreviewPane })),
 );

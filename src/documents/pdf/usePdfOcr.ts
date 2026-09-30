@@ -217,50 +217,46 @@ export function usePdfOcr({
     [isCurrentGeneration, rehighlight, rotation, setPageText, setState],
   );
 
-  const recognizeCurrentPage = useCallback(async () => {
-    const pageNumber = current;
-    const pdf = pdfRef.current ?? pdfDoc;
-    if (
-      !pdf ||
-      !currentPageScanned ||
-      pageStatesRef.current.get(pageNumber)?.status === "running" ||
-      pageRunRef.current.size > 0 ||
-      documentRunRef.current !== null
-    ) {
-      return;
-    }
-
-    const generation = generationRef.current;
-    pageRunRef.current.set(pageNumber, generation);
-    setState(pageNumber, { status: "running" });
-    try {
-      const page = await pdf.getPage(pageNumber);
-      if (!isCurrentGeneration(generation, pdf)) return;
-      const scanned = await isProbablyScannedPage(page);
-      if (!isCurrentGeneration(generation, pdf)) return;
-      setScannedPages((previous) => new Map(previous).set(pageNumber, scanned));
-      setCurrentPageScanned(scanned);
-      if (!scanned) {
-        setState(pageNumber, { status: "idle" });
+  const recognizeCurrentPage = useCallback(
+    async (inspectEligibility = false) => {
+      const pageNumber = current;
+      const pdf = pdfRef.current ?? pdfDoc;
+      if (
+        !pdf ||
+        (!currentPageScanned && !inspectEligibility) ||
+        pageStatesRef.current.get(pageNumber)?.status === "running" ||
+        pageRunRef.current.size > 0 ||
+        documentRunRef.current !== null
+      ) {
         return;
       }
-      await recognizePage(pageNumber, pdf, generation, page);
-    } catch {
-      if (!isCurrentGeneration(generation, pdf)) return;
-      setState(pageNumber, { status: "error", error: "Unable to inspect page for OCR." });
-      logError("pdf:ocr-page-failed");
-    } finally {
-      if (pageRunRef.current.get(pageNumber) === generation) pageRunRef.current.delete(pageNumber);
-    }
-  }, [
-    current,
-    currentPageScanned,
-    isCurrentGeneration,
-    pdfDoc,
-    pdfRef,
-    recognizePage,
-    setState,
-  ]);
+
+      const generation = generationRef.current;
+      pageRunRef.current.set(pageNumber, generation);
+      setState(pageNumber, { status: "running" });
+      try {
+        const page = await pdf.getPage(pageNumber);
+        if (!isCurrentGeneration(generation, pdf)) return;
+        const scanned = await isProbablyScannedPage(page);
+        if (!isCurrentGeneration(generation, pdf)) return;
+        setScannedPages((previous) => new Map(previous).set(pageNumber, scanned));
+        setCurrentPageScanned(scanned);
+        if (!scanned) {
+          setState(pageNumber, { status: "idle" });
+          return;
+        }
+        await recognizePage(pageNumber, pdf, generation, page);
+      } catch {
+        if (!isCurrentGeneration(generation, pdf)) return;
+        setState(pageNumber, { status: "error", error: "Unable to inspect page for OCR." });
+        logError("pdf:ocr-page-failed");
+      } finally {
+        if (pageRunRef.current.get(pageNumber) === generation)
+          pageRunRef.current.delete(pageNumber);
+      }
+    },
+    [current, currentPageScanned, isCurrentGeneration, pdfDoc, pdfRef, recognizePage, setState],
+  );
 
   const recognizeDocument = useCallback(async () => {
     const pdf = pdfRef.current ?? pdfDoc;

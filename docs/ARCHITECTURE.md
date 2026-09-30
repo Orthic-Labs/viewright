@@ -49,6 +49,15 @@ Major layers:
 | Format panes | `src/documents/*` | Markdown, TXT/source, HTML, PDF, DOCX, image, web preview |
 | Site/server | RightApps, R2, Hetzner (site source NOT in this repo) | Qwik SSR marketing site on Hetzner (PM2, `~/sites/viewright/qwik` — lives on the box, not this repo); checkout redirects; license/update authority via RightApps API; installer/update artifacts on R2; Cloudflare = DNS/proxy/CDN in front of Hetzner |
 
+## Mac PDF reading
+
+`NativePdfDocument` selects PDFKit for installed Mac pure reading through window-owned
+`mac_pdf_view` commands. Native frame, visibility, search, print & read state follow web chrome;
+macOS objects stay on AppKit main thread & window/tab cleanup releases their owners. PDF.js loads
+only after an explicit editing action or a logged native-reader failure. Editing retains existing
+PDF.js managers & undo history. Windows keeps PDF.js. Clean native PDF Save is a no-op; Save As
+uses brokered streaming atomic copy, preserving original bytes. OCR is explicit & separate.
+
 ## File Authority
 
 The renderer should not manufacture file access.

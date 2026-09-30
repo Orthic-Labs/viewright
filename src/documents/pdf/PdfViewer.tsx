@@ -15,6 +15,7 @@ import { usePdfFit } from "./usePdfFit";
 import { createPdfLinkService, type PdfLinkActions, type PdfLinkService } from "./pdfLinkService";
 import { usePdfSearch } from "./usePdfSearch";
 import { usePdfOcr } from "./usePdfOcr";
+import type { NativePdfEditingAction } from "./macPdfNativeBridge";
 import type { OcrLine } from "./pdfOcr";
 import { applyOcrCorrections, findOcrLineAt, sampleCanvasRectBackground } from "./pdfOcrEdit";
 import { usePdfViewControls } from "./usePdfViewControls";
@@ -201,6 +202,7 @@ export function PdfViewer({
   url,
   active = true,
   initialView,
+  initialEditingAction,
   onViewState,
   registerPrint,
   registerSearchProvider,
@@ -216,6 +218,8 @@ export function PdfViewer({
   url?: string;
   active?: boolean;
   initialView?: ViewMeta;
+  /** Explicit action carried across the native-reader → editor transition. */
+  initialEditingAction?: NativePdfEditingAction;
   onViewState?: (m: ViewMeta) => void;
   /** Register a print function that uses THIS pane's already-loaded PDFDocumentProxy — see
    *  documentPrinting.ts printPdfDocument. */
@@ -712,6 +716,67 @@ export function PdfViewer({
     invalidatePageText,
     rehighlight,
   });
+  const appliedInitialActionRef = useRef(false);
+  const [initialActionError, setInitialActionError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!initialEditingAction || appliedInitialActionRef.current || !active || !pdfDoc || !base) {
+      return;
+    }
+    // Restore the native reader's page before tools/OCR use the editor's current page.
+    const target = Math.max(1, Math.min(numPages, effectiveInitialView?.page ?? 1));
+    if (current !== target) return;
+    if (
+      initialEditingAction.kind !== "ocr" &&
+      initialEditingAction.kind !== "ocr-document" &&
+      !pdfEditor.ensureReady()
+    )
+      return;
+    appliedInitialActionRef.current = true;
+    switch (initialEditingAction.kind) {
+      case "annotation":
+        handleSetAnnotationMode(initialEditingAction.mode);
+        break;
+      case "text":
+        setTextEditActive(true);
+        break;
+      case "stamp":
+        // A cold editor may still be rendering this page when its image picker completes.
+        void pdfEditor
+          .addImageStamp(initialEditingAction.file, 15000)
+          .then((added) => {
+            if (!added) {
+              const message =
+                "Couldn't add this image. Wait for the page to load & select the image again.";
+              logError("pdf-editor:initial-stamp", message);
+              setInitialActionError(message);
+            }
+          })
+          .catch((error: unknown) => {
+            logError("pdf-editor:initial-stamp", errorMessage(error));
+            setInitialActionError(`Couldn't add this image: ${errorMessage(error)}`);
+          });
+        break;
+      case "ocr":
+        // Explicit native request precedes the editor's text-only eligibility check.
+        void pdfOcr.recognizeCurrentPage(true);
+        break;
+      case "ocr-document":
+        void pdfOcr.recognizeDocument();
+        break;
+    }
+  }, [
+    active,
+    base,
+    current,
+    effectiveInitialView?.page,
+    handleSetAnnotationMode,
+    initialEditingAction,
+    numPages,
+    pdfDoc,
+    pdfEditor,
+    pdfOcr,
+    setTextEditActive,
+  ]);
   const effectiveOcrLinesByPage = useMemo(
     () => applyOcrCorrections(pdfOcr.linesByPage, editSession.session.sourceCommands),
     [pdfOcr.linesByPage, editSession.session.sourceCommands],
@@ -1305,6 +1370,11 @@ export function PdfViewer({
 
   return (
     <div className="relative flex h-full flex-col">
+      {initialActionError && (
+        <div role="alert" className="px-3 py-2 text-sm text-copper-hi">
+          {initialActionError}
+        </div>
+      )}
       <PdfToolbar
         panel={panel}
         hasOutline={!!outline && outline.length > 0}

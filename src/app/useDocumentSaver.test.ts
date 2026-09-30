@@ -6,7 +6,12 @@ import type { LoadedDocument, ViewMode } from "../documents/types";
 import type { ImageSaveFunction } from "../documents/image/imageSave";
 import type { PdfSavePlan } from "../documents/pdf/pdfEditModel";
 import { useDocumentSaver } from "./useDocumentSaver";
-import { saveFileDialog, writeDocument, writeDocumentBytes } from "../state/tauriBridge";
+import {
+  copyDocument,
+  saveFileDialog,
+  writeDocument,
+  writeDocumentBytes,
+} from "../state/tauriBridge";
 
 const FILE = "D:\\docs\\note.txt";
 
@@ -21,6 +26,7 @@ vi.mock("../state/tauriBridge", () => ({
   })),
   writeDocument: vi.fn(async () => "UTF-8"),
   writeDocumentBytes: vi.fn(async () => {}),
+  copyDocument: vi.fn(async () => {}),
   saveFileDialog: vi.fn(async () => "D:\\docs\\note-saved.txt"),
   regrantSavedTarget: vi.fn(async (target: string) => target),
   // refreshFingerprint() (called inside onSave/onSaveAs) invokes this; without it the mock returns
@@ -206,6 +212,71 @@ describe("useDocumentSaver", () => {
     expect(new Uint8Array(vi.mocked(writeDocumentBytes).mock.calls[0][1])).toEqual(
       new Uint8Array([37, 80, 68, 70]),
     );
+  });
+
+  it("treats clean PDF Save without a plan or serializer as a successful no-op", async () => {
+    vi.mocked(writeDocumentBytes).mockClear();
+    vi.mocked(copyDocument).mockClear();
+    const { result } = renderHook(() => useHarness());
+    const pdf = {
+      path: "D:\\docs\\report.pdf",
+      displayName: "report.pdf",
+      format: "pdf" as const,
+      content: "",
+    };
+
+    let saved: string | null = null;
+    await act(async () => {
+      saved = await result.current.saver.onSave(pdf);
+    });
+
+    expect(saved).toBe(pdf.path);
+    expect(copyDocument).not.toHaveBeenCalled();
+    expect(writeDocumentBytes).not.toHaveBeenCalled();
+    expect(result.current.error).toBeNull();
+  });
+
+  it("copies a clean PDF byte-for-byte on Save As without invoking a serializer", async () => {
+    vi.mocked(copyDocument).mockClear();
+    vi.mocked(writeDocumentBytes).mockClear();
+    vi.mocked(saveFileDialog).mockResolvedValueOnce("D:\\docs\\report-copy.pdf");
+    const { result } = renderHook(() => useHarness());
+    const pdf = {
+      path: "D:\\docs\\report.pdf",
+      displayName: "report.pdf",
+      format: "pdf" as const,
+      content: "",
+    };
+
+    let saved: string | null = null;
+    await act(async () => {
+      saved = await result.current.saver.onSaveAs(pdf);
+    });
+
+    expect(saved).toBe("D:\\docs\\report-copy.pdf");
+    expect(copyDocument).toHaveBeenCalledWith(pdf.path, "D:\\docs\\report-copy.pdf");
+    expect(writeDocumentBytes).not.toHaveBeenCalled();
+    expect(result.current.activePath).toBe("D:\\docs\\report-copy.pdf");
+  });
+
+  it("keeps dirty PDF edits when no serializer is registered", async () => {
+    const { result } = renderHook(() => useHarness());
+    const pdf = {
+      path: "D:\\docs\\report.pdf",
+      displayName: "report.pdf",
+      format: "pdf" as const,
+      content: "",
+    };
+    result.current.pdfDirtyRef.current = new Set([pdf.path]);
+
+    let saved: string | null = null;
+    await act(async () => {
+      saved = await result.current.saver.onSave(pdf);
+    });
+
+    expect(saved).toBeNull();
+    expect(result.current.pdfDirtyRef.current.has(pdf.path)).toBe(true);
+    expect(result.current.error).toBe("PDF edits could not be serialized.");
   });
 
   it("prefers atomic PDF save plan for source or OCR edits", async () => {

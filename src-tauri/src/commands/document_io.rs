@@ -87,6 +87,27 @@ pub async fn write_document_base64(
 }
 
 #[tauri::command]
+pub async fn copy_document(
+    source_path: String,
+    target_path: String,
+    broker: State<'_, PathBroker>,
+) -> Result<(), ViewRightError> {
+    let source = authorize_existing_for_read(&source_path, &broker).map_err(broker_error)?;
+    let target = broker
+        .require_write_target(&target_path)
+        .map_err(broker_error)?;
+    let write_target = target.clone();
+    tauri::async_runtime::spawn_blocking(move || documents::copy_document(&source, &write_target))
+        .await
+        .map_err(|e| ViewRightError::Other(e.to_string()))?
+        .map_err(ViewRightError::Io)?;
+    broker
+        .record_write_target(std::path::Path::new(&target))
+        .map_err(broker_error)?;
+    Ok(())
+}
+
+#[tauri::command]
 pub fn revoke_path(path: String, broker: State<PathBroker>) -> Result<(), ViewRightError> {
     broker.revoke_path(&path).map_err(broker_error)
 }

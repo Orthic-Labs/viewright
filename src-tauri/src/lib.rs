@@ -9,6 +9,7 @@ mod error;
 mod external_navigation;
 mod license_clock;
 pub mod logs;
+mod mac_pdf_view;
 mod native_license_adapter;
 mod path_broker;
 mod pdf_bench;
@@ -280,6 +281,7 @@ pub fn run() {
         .on_window_event(|window, event| {
             match event {
                 WindowEvent::DragDrop(drag) => handle_drag_drop(window.app_handle(), window, drag),
+                WindowEvent::Destroyed => mac_pdf_view::cleanup_window(window.app_handle(), window.label()),
                 WindowEvent::Resized(_) => {
                     #[cfg(target_os = "macos")]
                     {
@@ -319,6 +321,7 @@ pub fn run() {
             commands::read_document,
             commands::write_document,
             commands::write_document_base64,
+            commands::copy_document,
             commands::read_relative_asset,
             commands::read_relative_script,
             commands::grant_relative_file,
@@ -373,6 +376,12 @@ pub fn run() {
             commands::compose_pdf_preview,
             commands::prepare_pdf_save,
             commands::commit_pdf_save,
+            mac_pdf_view::native_pdf_open,
+            mac_pdf_view::native_pdf_update,
+            mac_pdf_view::native_pdf_state,
+            mac_pdf_view::native_pdf_close,
+            mac_pdf_view::native_pdf_find,
+            mac_pdf_view::native_pdf_print,
             commands::print_current_webview,
             commands::open_print_preview_window,
             commands::take_print_preview_payload,

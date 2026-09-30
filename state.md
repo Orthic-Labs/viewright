@@ -2,6 +2,22 @@
 
 Last updated: 2026-09-30
 
+## 0.1.129 native Mac PDF reader — installed acceptance pending
+
+- Mac pure reading now hosts PDFKit inside Tauri; PDF.js & OCR stay outside its static import graph.
+  Explicit annotation, text-edit, stamp & OCR actions close native view before loading existing editor.
+  Windows keeps its PDF.js reader. Native state preserves page, zoom, fit & rotation; clean Save As
+  streams original PDF bytes through brokered atomic IO rather than reserializing them.
+- Native owners & monitors release on tab/window cleanup. Widgets remain visible & read-only;
+  link handling preserves internal page navigation, routes HTTP(S)/mailto through existing opener,
+  & blocks other document actions. Editing-close failure retains requested action with visible retry.
+- Source validation: 187 app Rust tests, two exact-byte/failure copy tests, all 2,331 frontend tests,
+  TypeScript, build graph & warning-free Mac Clippy pass. Independent read-only source review found
+  no remaining blocker. Source verification does not establish installed memory reduction.
+- Accurate Vision revision 2 & explicit CPU revision 3 probes failed to establish repeated OCR health.
+  Reading invokes no OCR. Previous installed 0.1.128 1,009.71 MiB peak remains current installed proof;
+  R2 remains on hold until new installed stress & native acceptance finish.
+
 ## Further background differentials — no release acceptance
 
 - Twelve full-frontend native WKWebView comparisons completed three cycles each with mocked IPC,
