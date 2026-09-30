@@ -132,6 +132,13 @@ mod macos {
     }
 
     #[test]
+    fn vision_overscanned_rect_clips_without_shifting_visible_edges() {
+        let r = vision::to_top_left(rect(-0.000605933, -0.02, 0.5928785, 1.04));
+        assert_eq!((r.x, r.y, r.height), (0.0, 0.0, 1.0));
+        assert!((r.width - 0.5922726).abs() < 1e-6);
+    }
+
+    #[test]
     fn large_page_is_downscaled_before_vision() {
         let page = RgbImage::new(2480, 3506);
         let prepared = vision::prepare_for_vision(&page);
@@ -152,6 +159,9 @@ mod macos {
     /// longer tell a broken Vision from a blank page.
     #[test]
     fn canary_asset_is_recognized() {
+        if run_native_test_in_fresh_process("tests::macos::canary_asset_is_recognized") {
+            return;
+        }
         let bytes = include_bytes!("assets/vision_canary.png");
         let img = image::load_from_memory(bytes)
             .expect("canary PNG must decode")
@@ -178,7 +188,43 @@ mod macos {
 
     #[test]
     fn native_backend_is_available() {
+        if run_native_test_in_fresh_process("tests::macos::native_backend_is_available") {
+            return;
+        }
         assert!(is_available(), "Vision must be usable on a supported macOS");
+    }
+
+    // Keep real Vision calls in fresh processes, matching Mac app ownership. Running
+    // both in libtest's shared process recreates its retained-compute-operation fault.
+    fn run_native_test_in_fresh_process(name: &str) -> bool {
+        const CHILD: &str = "VIEWRIGHT_NATIVE_OCR_TEST_CHILD";
+        if std::env::var(CHILD).as_deref() == Ok(name) {
+            return false;
+        }
+        static NATIVE_TEST: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _permit = NATIVE_TEST
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let mut child =
+            std::process::Command::new(std::env::current_exe().expect("test executable"))
+                .args([name, "--exact", "--nocapture", "--test-threads=1"])
+                .env(CHILD, name)
+                .spawn()
+                .expect("start isolated native test");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(90);
+        let status = loop {
+            if let Some(status) = child.try_wait().expect("poll isolated native test") {
+                break status;
+            }
+            if std::time::Instant::now() >= deadline {
+                let _ = child.kill();
+                let _ = child.wait();
+                panic!("isolated native test exceeded 90s: {name}");
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        };
+        assert!(status.success(), "isolated native test failed: {name}");
+        true
     }
 
     // ---- performRequests error classification -------------------------------

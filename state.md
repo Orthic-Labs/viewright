@@ -2,6 +2,28 @@
 
 Last updated: 2026-09-30
 
+## 0.1.130 candidate — source verified, installed qualification pending
+
+- Mac OCR now runs one accurate Vision request per bounded helper process; blank pages require a
+  separate fresh canary within the same 90-second page budget. Parent kills/reaps failed helpers;
+  child self-deadline also bounds recognition if parent quits. Lifecycle logs exclude recognized text.
+- Vision rectangles clip to image bounds. Real scanned-page helper proof returned 99 lines with
+  normalized geometry/confidence in 71.44 seconds. Corrected strict repeat proof passed cold blank,
+  first repeat & timeout recovery, but second repeat hit 90 seconds; reliable installed OCR remains
+  unproven. Servicing main runloop did not improve latency. Worker peak 35.34 MiB excludes shared
+  Apple compiler-service costs; this is not a low-CPU claim.
+- PDF.js settled editor renders now release disposable page caches while preserving editor DOM/history.
+  Display-intent diagnostic peak changed 641.97 → 612.71 MiB; hidden editor annotation/save/undo/redo
+  comparison passed. These comparisons do not establish installed memory or native save fidelity.
+- Broad frontend verification passes: 2,333 tests, typecheck, lint, guards, fonts, 24 DOCX fidelity cases,
+  build & format graph. Full Rust verification passes, including fresh-process live canary/availability
+  checks in 61.39/60.40 seconds, regression guards & warning-free Clippy. Explicit repeated-worker
+  acceptance remains a separate failed gate. Production dependency audit reports no known vulnerabilities.
+- Evidence: `.cache/ocr-isolation-validation-134/`, `.cache/ocr-actual-page-proof-140/`,
+  `.cache/ocr-main-runloop-proof-140/`, `.cache/pdf-editor-cleanup-proof-132/` &
+  `.cache/pdf-editor-fidelity-133/`. Provisional signed Mac build requires source commit first.
+  Installed 0.1.129 remains unchanged; no R2 publication is authorized or performed.
+
 ## Installed 0.1.129 proof — reading improved, editor still exceeds 1 GiB
 
 - Signed/notarized universal seal `viewright-0.1.129-afe2f133` installed & binary hash matched.

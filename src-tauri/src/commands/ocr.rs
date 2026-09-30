@@ -9,6 +9,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+#[cfg(target_os = "macos")]
+use crate::ocr_worker;
+
 /// Keep an encoded page bounded before it enters the decoder. This limits IPC memory pressure;
 /// the decoder separately enforces `viewright_ocr::MAX_PIXELS` after inspecting the image header.
 const MAX_OCR_PAGE_BYTES: usize = 32 * 1024 * 1024;
@@ -24,6 +27,8 @@ const OCR_PROBE_WAIT: Duration = Duration::from_secs(90);
 /// workers. The permit moves into the blocking closure and is released only when it actually exits.
 const OCR_PAGE_WAIT: Duration = Duration::from_secs(90);
 static OCR_PAGE_BUSY: AtomicBool = AtomicBool::new(false);
+#[cfg(target_os = "macos")]
+static OCR_HEALTHY: AtomicBool = AtomicBool::new(false);
 
 struct OcrPagePermit(&'static AtomicBool);
 
@@ -94,6 +99,74 @@ fn format_ocr_error(error: String) -> String {
     }
 }
 
+#[cfg(target_os = "macos")]
+fn finish_macos_isolated_page(
+    lines: Vec<viewright_ocr::OcrLine>,
+    canary: Result<Vec<viewright_ocr::OcrLine>, String>,
+) -> Result<Vec<viewright_ocr::OcrLine>, String> {
+    if !lines.is_empty() {
+        return Ok(lines);
+    }
+    match canary {
+        Ok(canary) if !canary.is_empty() => Ok(lines),
+        Ok(_) => Err(
+            "Vision returned no observations and its isolated canary returned no observations"
+                .to_string(),
+        ),
+        Err(error) if viewright_ocr::is_backend_unavailable(&error) => Err(error),
+        Err(error) => Err(format!("Vision canary worker failed: {error}")),
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn mark_macos_healthy() {
+    OCR_HEALTHY.store(true, Ordering::Release);
+}
+
+#[cfg(target_os = "macos")]
+fn recognize_macos_isolated(bytes: &[u8]) -> Result<Vec<viewright_ocr::OcrLine>, String> {
+    let started = std::time::Instant::now();
+    let lines = ocr_worker::run_isolated_with_deadline(bytes, ocr_worker::WORKER_DEADLINE)?;
+    if !lines.is_empty() {
+        mark_macos_healthy();
+        return Ok(lines);
+    }
+    // A blank page is valid only after a separate fresh process recognizes the embedded canary.
+    // Calling `recognize_encoded` here would make Vision perform its health request in the same
+    // poisoned process and recreate the failure this worker boundary removes.
+    let remaining = ocr_worker::WORKER_DEADLINE.saturating_sub(started.elapsed());
+    if remaining.is_zero() {
+        return Err("OCR worker exceeded its deadline before canary health check".to_string());
+    }
+    let result = finish_macos_isolated_page(
+        lines,
+        ocr_worker::run_isolated_with_deadline(viewright_ocr::canary_encoded(), remaining),
+    );
+    if result.is_ok() {
+        mark_macos_healthy();
+    }
+    result
+}
+
+#[cfg(target_os = "macos")]
+fn probe_macos_isolated() -> Result<bool, String> {
+    if OCR_HEALTHY.load(Ordering::Acquire) {
+        return Ok(true);
+    }
+    let _permit = OcrPagePermit::try_acquire(&OCR_PAGE_BUSY).ok_or_else(|| {
+        "OCR is already processing a page. Wait for it to finish before retrying.".to_string()
+    })?;
+    match ocr_worker::run_isolated(viewright_ocr::canary_encoded()) {
+        Ok(lines) if !lines.is_empty() => {
+            mark_macos_healthy();
+            Ok(true)
+        }
+        Ok(_) => Err("Vision canary returned no observations".to_string()),
+        Err(error) if viewright_ocr::is_backend_unavailable(&error) => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
 /// Recognize a rendered PDF page PNG without blocking the IPC/UI thread: Vision and
 /// Windows.Media.Ocr are synchronous native calls that can take hundreds of milliseconds.
 ///
@@ -109,7 +182,11 @@ pub async fn ocr_page(
     let bytes = copy_ocr_body(request.body())?;
     let worker = tauri::async_runtime::spawn_blocking(move || {
         let _permit = permit;
-        viewright_ocr::recognize_encoded(&bytes).map_err(format_ocr_error)
+        #[cfg(target_os = "macos")]
+        let result = recognize_macos_isolated(&bytes);
+        #[cfg(not(target_os = "macos"))]
+        let result = viewright_ocr::recognize_encoded(&bytes);
+        result.map_err(format_ocr_error)
     });
     match wait_for_ocr_worker(worker, OCR_PAGE_WAIT).await {
         Ok(Ok(result)) => result,
@@ -184,17 +261,26 @@ async fn bounded_probe(
 
 /// Report whether this machine has a usable native OCR backend before the frontend offers OCR.
 ///
-/// `probe_available()` performs a live backend probe (a real Vision `performRequests` call on
-/// macOS), which can block for tens of seconds on a cold ANE cache — so it must never run on the
-/// IPC/UI thread. The probe runs inside `spawn_blocking` behind [`bounded_probe`]: at most one
-/// worker exists per process, concurrent callers subscribe to the same in-flight probe, and a
-/// completed verdict answers later calls without touching the blocking pool.
+/// The macOS probe runs one canary request in an isolated child because Vision can retain a failed
+/// compute operation inside the app process. It can block for tens of seconds on a cold ANE cache,
+/// so it must never run on the IPC/UI thread. The probe runs inside `spawn_blocking` behind
+/// [`bounded_probe`]: at most one worker exists per process, concurrent callers subscribe to the
+/// same in-flight probe, and a completed verdict answers later calls without touching the blocking
+/// pool. Windows keeps [`viewright_ocr::probe_available`].
 ///
 /// Returns `Err` on timeout or probe failure instead of `false` so the bridge treats it as
 /// transient (its rejected-promise path clears the dedup slot and retries on the next call); only
 /// a probe that ran to completion caches its verdict.
 #[tauri::command]
 pub async fn ocr_available() -> Result<bool, String> {
+    #[cfg(target_os = "macos")]
+    {
+        if OCR_HEALTHY.load(Ordering::Acquire) {
+            return Ok(true);
+        }
+        bounded_probe(&OCR_AVAILABLE, OCR_PROBE_WAIT, probe_macos_isolated).await
+    }
+    #[cfg(not(target_os = "macos"))]
     bounded_probe(
         &OCR_AVAILABLE,
         OCR_PROBE_WAIT,
@@ -206,6 +292,68 @@ pub async fn ocr_available() -> Result<bool, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    #[ignore = "Live Mac acceptance: requires managed helper & blank PNG fixture"]
+    fn native_isolated_blank_repeat_timeout_recovery() {
+        let blank = std::fs::read(
+            ocr_worker::native_test_path("blank").expect("blank fixture path required"),
+        )
+        .expect("blank fixture must be readable");
+        OCR_HEALTHY.store(false, Ordering::Release);
+        let mut failures = Vec::new();
+        let started = std::time::Instant::now();
+        let result = recognize_macos_isolated(&blank);
+        eprintln!(
+            "native_ocr stage=cold_blank elapsed_ms={} success={}",
+            started.elapsed().as_millis(),
+            result.as_ref().is_ok_and(Vec::is_empty)
+        );
+        if !result.as_ref().is_ok_and(Vec::is_empty) {
+            failures.push(format!("cold blank: {result:?}"));
+        }
+        for stage in ["repeat_1", "repeat_2", "recovery"] {
+            if stage == "recovery" {
+                let started = std::time::Instant::now();
+                let timeout = ocr_worker::run_isolated_with_deadline(
+                    viewright_ocr::canary_encoded(),
+                    Duration::from_millis(50),
+                );
+                let killed = timeout.as_ref().is_err_and(|e| e.contains("deadline"));
+                eprintln!(
+                    "native_ocr stage=forced_timeout elapsed_ms={} success={killed}",
+                    started.elapsed().as_millis()
+                );
+                if !killed || started.elapsed() > Duration::from_secs(2) {
+                    failures.push(format!("timeout cleanup: {timeout:?}"));
+                }
+            }
+            let started = std::time::Instant::now();
+            let result = recognize_macos_isolated(viewright_ocr::canary_encoded());
+            let valid = result.as_ref().is_ok_and(|lines| {
+                lines
+                    .iter()
+                    .map(|line| line.text.as_str())
+                    .collect::<Vec<_>>()
+                    .join(" ")
+                    == "OCR 42"
+                    && lines.iter().all(|line| {
+                        [line.rect.x, line.rect.y, line.rect.width, line.rect.height]
+                            .into_iter()
+                            .all(|value| value.is_finite() && (0.0..=1.0).contains(&value))
+                    })
+            });
+            eprintln!(
+                "native_ocr stage={stage} elapsed_ms={} success={valid}",
+                started.elapsed().as_millis()
+            );
+            if !valid {
+                failures.push(format!("{stage}: {result:?}"));
+            }
+        }
+        assert!(failures.is_empty(), "{}", failures.join("; "));
+    }
 
     #[test]
     fn rejects_encoded_pages_over_the_ipc_byte_cap() {
@@ -386,6 +534,48 @@ mod tests {
                 Ok(true)
             }));
         assert_eq!(retried, Ok(true));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn blank_page_is_healthy_only_after_nonempty_fresh_canary() {
+        let blank = finish_macos_isolated_page(Vec::new(), Ok(vec![test_line()]));
+        assert!(blank.is_ok());
+
+        let unavailable = finish_macos_isolated_page(
+            Vec::new(),
+            Err(format!(
+                "{} model unavailable",
+                viewright_ocr::MACOS_VISION_UNAVAILABLE
+            )),
+        );
+        assert!(unavailable
+            .unwrap_err()
+            .starts_with(viewright_ocr::MACOS_VISION_UNAVAILABLE));
+
+        let transient = finish_macos_isolated_page(Vec::new(), Err("XPC hiccup".to_string()));
+        assert!(transient.unwrap_err().contains("canary worker failed"));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn nonempty_page_does_not_need_canary_result() {
+        let page = finish_macos_isolated_page(vec![test_line()], Err("must not be used".into()));
+        assert_eq!(page.unwrap().len(), 1);
+    }
+
+    #[cfg(target_os = "macos")]
+    fn test_line() -> viewright_ocr::OcrLine {
+        viewright_ocr::OcrLine {
+            text: "canary".to_string(),
+            rect: viewright_ocr::OcrRect {
+                x: 0.1,
+                y: 0.1,
+                width: 0.5,
+                height: 0.1,
+            },
+            confidence: Some(0.99),
+        }
     }
 
     /// A transient probe `Err` retires the slot: the same call returns `Err` and the next call

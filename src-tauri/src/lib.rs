@@ -11,6 +11,8 @@ mod license_clock;
 pub mod logs;
 mod mac_pdf_view;
 mod native_license_adapter;
+#[cfg(target_os = "macos")]
+mod ocr_worker;
 mod path_broker;
 mod pdf_bench;
 mod persistence;
@@ -27,6 +29,13 @@ use serde::Serialize;
 use std::path::PathBuf;
 use tauri::{DragDropEvent, Emitter, Manager, PhysicalPosition, Window, WindowEvent};
 use watcher::WatcherState;
+
+/// Run the one-shot OCR worker before Tauri initializes any UI or single-instance machinery.
+/// The worker is intentionally a private CLI protocol used by the macOS command bridge.
+#[cfg(target_os = "macos")]
+pub fn run_ocr_worker_if_requested() -> bool {
+    ocr_worker::run_if_requested()
+}
 
 #[cfg(all(not(debug_assertions), feature = "qa-native"))]
 compile_error!("qa-native must never be enabled in release builds");

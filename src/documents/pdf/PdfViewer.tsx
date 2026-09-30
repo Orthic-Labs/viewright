@@ -1099,9 +1099,10 @@ export function PdfViewer({
           });
         }
       } finally {
-        // Once viewing has painted, the canvas is sufficient. Drop decoded image/mask bitmaps;
-        // retain editor-owned resources once editing has been explicitly activated.
-        if (!pdfEditor.uiManagerRef.current || disposed) renderedPage?.cleanup();
+        // Settled page rasters & editor DOM/history have separate ownership from pdf.js's
+        // operator lists/decoded image objects. Release those caches after editing renders too;
+        // cleanup defers until pending render tasks finish & leaves editor layers intact.
+        renderedPage?.cleanup();
         releaseRender();
       }
     },

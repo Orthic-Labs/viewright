@@ -96,7 +96,7 @@ pub(crate) enum HealthCheck {
 /// Vision is indistinguishable from a blank page and the user is told a
 /// perfectly good scan contains no text.
 pub fn recognize(img: &RgbImage) -> Result<Vec<OcrLine>, String> {
-    let lines = recognize_lines(img)?;
+    let lines = recognize_once(img)?;
     if !lines.is_empty() {
         return Ok(lines);
     }
@@ -116,6 +116,13 @@ pub fn recognize(img: &RgbImage) -> Result<Vec<OcrLine>, String> {
                 .to_string(),
         ),
     }
+}
+
+/// Perform exactly one Vision request. The app's isolated worker uses this narrow entrypoint so
+/// an empty page does not trigger the canary in the same poisoned process; health classification
+/// belongs to a separate fresh worker invocation.
+pub(crate) fn recognize_once(img: &RgbImage) -> Result<Vec<OcrLine>, String> {
+    recognize_lines(img)
 }
 
 /// Is Vision actually able to recognize text on this machine?
@@ -187,11 +194,18 @@ fn decode_canary() -> Option<RgbImage> {
 /// top edge of a box is `1 - (origin.y + height)`. Split out and `pub(crate)`
 /// so the geometry can be unit-tested without a live Vision call.
 pub(crate) fn to_top_left(b: CGRect) -> OcrRect {
+    // Vision may return slightly overscanned boxes (observed x=-0.000606). Clip the
+    // bounds together so normalized overlays remain inside image space without shifting
+    // their visible right/bottom edges.
+    let x = b.origin.x.clamp(0.0, 1.0);
+    let y = (1.0 - (b.origin.y + b.size.height)).clamp(0.0, 1.0);
+    let right = (b.origin.x + b.size.width).clamp(0.0, 1.0);
+    let bottom = (1.0 - b.origin.y).clamp(0.0, 1.0);
     OcrRect {
-        x: b.origin.x as f32,
-        y: 1.0 - (b.origin.y + b.size.height) as f32,
-        width: b.size.width as f32,
-        height: b.size.height as f32,
+        x: x as f32,
+        y: y as f32,
+        width: (right - x).max(0.0) as f32,
+        height: (bottom - y).max(0.0) as f32,
     }
 }
 
@@ -218,7 +232,7 @@ fn recognize_lines(img: &RgbImage) -> Result<Vec<OcrLine>, String> {
         );
 
         let request = VNRecognizeTextRequest::init(VNRecognizeTextRequest::alloc());
-        // Accurate over fast: the whole point is quality, and Vision is fast enough.
+        // Preserve accurate recognition; native latency does not justify silently reducing quality.
         request.setRecognitionLevel(VNRequestTextRecognitionLevel::Accurate);
         request.setUsesLanguageCorrection(true);
         // Pin revision 3 so an OS update cannot silently change the engine under a

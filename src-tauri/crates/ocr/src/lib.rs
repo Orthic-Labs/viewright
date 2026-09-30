@@ -19,7 +19,7 @@
 //! normalized rect is scale-invariant).
 
 use image::RgbImage;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 #[cfg(target_os = "macos")]
 pub mod vision;
@@ -58,7 +58,7 @@ pub fn is_backend_unavailable(err: &str) -> bool {
 // ---------------------------------------------------------------------------
 
 /// A normalized rectangle: 0..1 of the source image, **origin top-left**.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OcrRect {
     pub x: f32,
@@ -68,7 +68,7 @@ pub struct OcrRect {
 }
 
 /// One recognized line of text with its position on the page.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OcrLine {
     pub text: String,
@@ -125,6 +125,19 @@ pub const MAX_PIXELS: u64 = 40_000_000;
 /// own copy of the `image` dependency just to read a header it is about to hand
 /// straight back.
 pub fn recognize_encoded(bytes: &[u8]) -> Result<Vec<OcrLine>, String> {
+    let img = decode_encoded(bytes)?;
+    recognize(&img)
+}
+
+/// Decode an encoded image with the shared pixel guard, then make exactly one native recognition
+/// call. macOS callers that need blank-page health classification must run a separate canary in a
+/// fresh worker process; calling [`recognize_encoded`] here would perform that canary in-process.
+pub fn recognize_encoded_once(bytes: &[u8]) -> Result<Vec<OcrLine>, String> {
+    let img = decode_encoded(bytes)?;
+    recognize_once(&img)
+}
+
+fn decode_encoded(bytes: &[u8]) -> Result<RgbImage, String> {
     let reader = image::ImageReader::new(std::io::Cursor::new(bytes))
         .with_guessed_format()
         .map_err(|e| format!("Cannot read image header: {e}"))?;
@@ -138,10 +151,31 @@ pub fn recognize_encoded(bytes: &[u8]) -> Result<Vec<OcrLine>, String> {
         ));
     }
 
-    let img = image::load_from_memory(bytes)
-        .map_err(|e| format!("Cannot decode image: {e}"))?
-        .into_rgb8();
-    recognize(&img)
+    let image = image::load_from_memory(bytes).map_err(|e| format!("Cannot decode image: {e}"))?;
+    Ok(image.into_rgb8())
+}
+
+fn recognize_once(img: &RgbImage) -> Result<Vec<OcrLine>, String> {
+    #[cfg(target_os = "macos")]
+    {
+        vision::recognize_once(img)
+    }
+    #[cfg(windows)]
+    {
+        win_native::recognize(img)
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    {
+        let _ = img;
+        Err(format!(
+            "{OCR_UNSUPPORTED_PLATFORM} no native OCR backend on this platform"
+        ))
+    }
+}
+
+/// Embedded text canary sent to an isolated worker for a separate health check.
+pub fn canary_encoded() -> &'static [u8] {
+    include_bytes!("assets/vision_canary.png")
 }
 
 /// Is the native OCR backend usable in this process?
@@ -150,8 +184,8 @@ pub fn recognize_encoded(bytes: &[u8]) -> Result<Vec<OcrLine>, String> {
 /// capability. Windows: false when no OCR language pack is installed. macOS:
 /// false only on a framework-level problem.
 ///
-/// The probe is 16x16, not 1x1: Vision rejects anything <= 2 px on either
-/// dimension, so a 1x1 probe reports "unavailable" on a healthy machine.
+/// Mac uses one canary request per process; app callers supervise fresh workers.
+/// Windows uses a 16x16 blank image rather than an invalid 1x1 image.
 pub fn is_available() -> bool {
     probe_available().unwrap_or(false)
 }
@@ -163,11 +197,23 @@ pub fn is_available() -> bool {
 /// `Err` means the probe itself failed operationally, which is transient —
 /// callers must retry rather than cache it as `false`.
 pub fn probe_available() -> Result<bool, String> {
-    let img = RgbImage::from_pixel(16, 16, image::Rgb([255, 255, 255]));
-    match recognize(&img) {
-        Ok(_) => Ok(true),
-        Err(err) if is_backend_unavailable(&err) => Ok(false),
-        Err(err) => Err(err),
+    #[cfg(target_os = "macos")]
+    {
+        match recognize_encoded_once(canary_encoded()) {
+            Ok(lines) if !lines.is_empty() => Ok(true),
+            Ok(_) => Err("Vision canary returned no observations".to_string()),
+            Err(err) if is_backend_unavailable(&err) => Ok(false),
+            Err(err) => Err(err),
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let img = RgbImage::from_pixel(16, 16, image::Rgb([255, 255, 255]));
+        match recognize(&img) {
+            Ok(_) => Ok(true),
+            Err(err) if is_backend_unavailable(&err) => Ok(false),
+            Err(err) => Err(err),
+        }
     }
 }
 
