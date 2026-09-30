@@ -4,6 +4,8 @@
 //! cost. This layer owns the encoded-payload boundary; `viewright-ocr` owns image decoding and
 //! its pixel-count guard.
 
+use std::future::Future;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -16,6 +18,35 @@ const MAX_OCR_PAGE_BYTES: usize = 32 * 1024 * 1024;
 /// for the probe's two sequential `performRequests` on macOS 27), so the bound sits above that
 /// worst case; a caller that exceeds it gets an error rather than waiting forever.
 const OCR_PROBE_WAIT: Duration = Duration::from_secs(90);
+
+/// Vision/Windows OCR calls are synchronous and cannot be cancelled once entered. Keep at most
+/// one page recognizer in flight process-wide so timed-out IPC callers cannot pile up native
+/// workers. The permit moves into the blocking closure and is released only when it actually exits.
+const OCR_PAGE_WAIT: Duration = Duration::from_secs(90);
+static OCR_PAGE_BUSY: AtomicBool = AtomicBool::new(false);
+
+struct OcrPagePermit(&'static AtomicBool);
+
+impl OcrPagePermit {
+    fn try_acquire(slot: &'static AtomicBool) -> Option<Self> {
+        slot.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .ok()
+            .map(|_| Self(slot))
+    }
+}
+
+impl Drop for OcrPagePermit {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
+async fn wait_for_ocr_worker<T, E>(
+    worker: impl Future<Output = Result<T, E>>,
+    wait: Duration,
+) -> Result<Result<T, E>, tokio::time::error::Elapsed> {
+    tokio::time::timeout(wait, worker).await
+}
 
 /// The probe's three outcomes: `Ok` is a completed verdict (available or genuinely unavailable)
 /// safe to cache; `Err` is transient — a probe that failed operationally must be retried, never
@@ -72,12 +103,22 @@ fn format_ocr_error(error: String) -> String {
 pub async fn ocr_page(
     request: tauri::ipc::Request<'_>,
 ) -> Result<Vec<viewright_ocr::OcrLine>, String> {
+    let permit = OcrPagePermit::try_acquire(&OCR_PAGE_BUSY).ok_or_else(|| {
+        "OCR is already processing a page. Wait for it to finish before retrying.".to_string()
+    })?;
     let bytes = copy_ocr_body(request.body())?;
-    tauri::async_runtime::spawn_blocking(move || {
+    let worker = tauri::async_runtime::spawn_blocking(move || {
+        let _permit = permit;
         viewright_ocr::recognize_encoded(&bytes).map_err(format_ocr_error)
-    })
-    .await
-    .map_err(|error| format!("OCR recognition worker failed: {error}"))?
+    });
+    match wait_for_ocr_worker(worker, OCR_PAGE_WAIT).await {
+        Ok(Ok(result)) => result,
+        Ok(Err(error)) => Err(format!("OCR recognition worker failed: {error}")),
+        Err(_) => Err(format!(
+            "OCR recognition exceeded the {}s wait limit. Native recognition may still be running; wait before retrying.",
+            OCR_PAGE_WAIT.as_secs()
+        )),
+    }
 }
 
 /// Subscribe to the single shared probe, bounding this caller's wait to `wait`. Split from
@@ -190,6 +231,59 @@ mod tests {
             viewright_ocr::WINDOWS_OCR_UNAVAILABLE
         );
         assert_eq!(format_ocr_error(error.clone()), error);
+    }
+
+    #[test]
+    fn page_worker_permit_rejects_reentry_until_native_worker_exits() {
+        static SLOT: AtomicBool = AtomicBool::new(false);
+        let first = OcrPagePermit::try_acquire(&SLOT).expect("first page should acquire OCR slot");
+        assert!(
+            OcrPagePermit::try_acquire(&SLOT).is_none(),
+            "a concurrent page must not start a second native worker"
+        );
+        drop(first);
+        assert!(
+            OcrPagePermit::try_acquire(&SLOT).is_some(),
+            "slot becomes available after the worker releases its permit"
+        );
+    }
+
+    #[test]
+    fn page_wait_timeout_returns_without_starting_a_retry_worker() {
+        static SLOT: AtomicBool = AtomicBool::new(false);
+        tauri::async_runtime::block_on(async {
+            let permit = OcrPagePermit::try_acquire(&SLOT).expect("test owns OCR slot");
+            let (release_tx, release_rx) = std::sync::mpsc::channel();
+            let (started_tx, started_rx) = std::sync::mpsc::channel();
+            let (finished_tx, finished_rx) = std::sync::mpsc::channel();
+            let worker = tauri::async_runtime::spawn_blocking(move || {
+                let _permit = permit;
+                started_tx.send(()).expect("test still waiting");
+                release_rx.recv().expect("test releases worker");
+                drop(_permit);
+                finished_tx.send(()).expect("test observes worker exit");
+            });
+            started_rx
+                .recv_timeout(Duration::from_secs(1))
+                .expect("blocking worker started");
+            let result = wait_for_ocr_worker(worker, Duration::from_millis(1)).await;
+            assert!(
+                result.is_err(),
+                "pending native work must time out promptly"
+            );
+            assert!(
+                OcrPagePermit::try_acquire(&SLOT).is_none(),
+                "timeout must not release a permit owned by still-running native work"
+            );
+            release_tx.send(()).expect("worker still waiting");
+            finished_rx
+                .recv_timeout(Duration::from_secs(1))
+                .expect("timed-out worker exits after release");
+            assert!(
+                OcrPagePermit::try_acquire(&SLOT).is_some(),
+                "the slot becomes available when timed-out work exits"
+            );
+        });
     }
 
     /// Read the slot's latest probe value, if any. `Some(Ok(_))` = cached verdict;

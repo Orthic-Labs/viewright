@@ -19,6 +19,7 @@ export default {
       "package.json",
       "pnpm-lock.yaml",
       "pnpm-workspace.yaml",
+      "patches/**",
       "index.html",
       "tsconfig.json",
       "vite.config.ts",

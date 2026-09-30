@@ -67,6 +67,7 @@ for (const input of [
   "package.json",
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",
+  "patches/**",
   "src/**",
   "public/**",
   "shared/document_formats.tsv",

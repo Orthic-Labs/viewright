@@ -15,6 +15,9 @@ overrides:
   '@xmldom/xmldom': '>=0.9.12'
   mermaid>katex: ^0.18.7
 
+patchedDependencies:
+  pdfjs-dist@6.3.289: 6fc56dff466237aed01c62b1a361e6b69a4e9ab5a2979a45027788907edc1e17
+
 importers:
 
   .:
@@ -129,7 +132,7 @@ importers:
         version: 8.0.1
       pdfjs-dist:
         specifier: ^6.3.289
-        version: 6.3.289
+        version: 6.3.289(patch_hash=6fc56dff466237aed01c62b1a361e6b69a4e9ab5a2979a45027788907edc1e17)
       pizzip:
         specifier: 3.2.0
         version: 3.2.0
@@ -6856,7 +6859,7 @@ snapshots:
 
   path-data-parser@0.1.0: {}
 
-  pdfjs-dist@6.3.289:
+  pdfjs-dist@6.3.289(patch_hash=6fc56dff466237aed01c62b1a361e6b69a4e9ab5a2979a45027788907edc1e17):
     optionalDependencies:
       '@napi-rs/canvas': 1.0.3
 

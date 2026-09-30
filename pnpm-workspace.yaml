@@ -92,3 +92,6 @@ overrides:
   # One KaTeX in the bundle: mermaid's math labels use the app's KaTeX, not its own 0.16.x copy.
   # Keep in step with the `katex` range in package.json (pnpm 11 deprecates the "$katex" form).
   "mermaid>katex": "^0.18.7"
+
+patchedDependencies:
+  pdfjs-dist@6.3.289: patches/pdfjs-dist@6.3.289.patch

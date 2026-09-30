@@ -4,7 +4,6 @@ import {
   isBackendUnavailable,
   isProbablyScannedPage,
   isTextlessPage,
-  ocrAvailable,
   ocrPage,
   renderPageToPng,
   type OcrLine,
@@ -53,7 +52,6 @@ export function usePdfOcr({
   invalidatePageText: (page: number) => void;
   rehighlight: () => void;
 }) {
-  const [availability, setAvailability] = useState<boolean | null>(null);
   const [scannedPages, setScannedPages] = useState<Map<number, boolean>>(new Map());
   const [pageStates, setPageStates] = useState<Map<number, PdfOcrPageState>>(new Map());
   const [linesByPage, setLinesByPage] = useState<Map<number, OcrLine[]>>(new Map());
@@ -69,12 +67,6 @@ export function usePdfOcr({
 
   const generationRef = useRef(0);
   const scanRequestRef = useRef(0);
-  const availabilityRef = useRef<boolean | null>(null);
-  const availabilityProbeRef = useRef<{
-    generation: number;
-    token: symbol;
-    promise: Promise<boolean>;
-  } | null>(null);
   const pageRunRef = useRef<Map<number, number>>(new Map());
   const documentRunRef = useRef<number | null>(null);
   const previousRotationRef = useRef(rotation);
@@ -92,11 +84,8 @@ export function usePdfOcr({
   useEffect(() => {
     generationRef.current += 1;
     scanRequestRef.current += 1;
-    availabilityRef.current = null;
-    availabilityProbeRef.current = null;
     pageRunRef.current.clear();
     documentRunRef.current = null;
-    setAvailability(null);
     setScannedPages(new Map());
     setPageStates(new Map());
     setLinesByPage(new Map());
@@ -113,7 +102,6 @@ export function usePdfOcr({
     return () => {
       generationRef.current += 1;
       scanRequestRef.current += 1;
-      availabilityProbeRef.current = null;
       pageRunRef.current.clear();
       documentRunRef.current = null;
     };
@@ -126,7 +114,6 @@ export function usePdfOcr({
     previousRotationRef.current = rotation;
     generationRef.current += 1;
     scanRequestRef.current += 1;
-    availabilityProbeRef.current = null;
     pageRunRef.current.clear();
     documentRunRef.current = null;
     const recognizedPages = [...linesByPageRef.current.keys()];
@@ -183,39 +170,6 @@ export function usePdfOcr({
       cancelled = true;
     };
   }, [current, pdfDoc]);
-
-  const probeAvailability = useCallback(async (): Promise<boolean> => {
-    if (availabilityRef.current === true) return true;
-    if (availabilityProbeRef.current) return availabilityProbeRef.current.promise;
-
-    const generation = generationRef.current;
-    const token = Symbol("ocr-availability-probe");
-    const probe = ocrAvailable()
-      .then((available) => {
-        // tauriBridge intentionally maps transient probe failures to false. Keep only a positive
-        // stable verdict here; a false result remains retryable on the next explicit OCR action.
-        if (
-          available &&
-          generation === generationRef.current &&
-          availabilityProbeRef.current?.token === token
-        ) {
-          availabilityRef.current = true;
-          setAvailability(true);
-        }
-        if (generation === generationRef.current && availabilityProbeRef.current?.token === token) {
-          availabilityProbeRef.current = null;
-        }
-        return available;
-      })
-      .catch((error) => {
-        if (generation === generationRef.current && availabilityProbeRef.current?.token === token) {
-          availabilityProbeRef.current = null;
-        }
-        throw error;
-      });
-    availabilityProbeRef.current = { generation, token, promise: probe };
-    return probe;
-  }, []);
 
   const setState = useCallback((page: number, state: PdfOcrPageState) => {
     setPageStates((previous) => {
@@ -280,14 +234,6 @@ export function usePdfOcr({
     pageRunRef.current.set(pageNumber, generation);
     setState(pageNumber, { status: "running" });
     try {
-      if (!(await probeAvailability())) {
-        if (!isCurrentGeneration(generation, pdf)) return;
-        setState(pageNumber, {
-          status: "error",
-          error: "Text recognition is unavailable. Try again.",
-        });
-        return;
-      }
       const page = await pdf.getPage(pageNumber);
       if (!isCurrentGeneration(generation, pdf)) return;
       const scanned = await isProbablyScannedPage(page);
@@ -312,7 +258,6 @@ export function usePdfOcr({
     isCurrentGeneration,
     pdfDoc,
     pdfRef,
-    probeAvailability,
     recognizePage,
     setState,
   ]);
@@ -344,16 +289,6 @@ export function usePdfOcr({
     const startedAt = performance.now();
     let failedCount = 0;
     try {
-      if (!(await probeAvailability())) {
-        if (isCurrentGeneration(generation, pdf)) {
-          setDocumentState((state) => ({ ...state, status: "error" }));
-          setState(current, {
-            status: "error",
-            error: "Text recognition is unavailable. Try again.",
-          });
-        }
-        return;
-      }
       for (let pageNumber = 1; pageNumber <= total; pageNumber += 1) {
         if (!isCurrentGeneration(generation, pdf)) return;
         const previous = pageStatesRef.current.get(pageNumber);
@@ -416,7 +351,7 @@ export function usePdfOcr({
     } finally {
       if (documentRunRef.current === generation) documentRunRef.current = null;
     }
-  }, [current, isCurrentGeneration, pdfDoc, pdfRef, probeAvailability, recognizePage, setState]);
+  }, [current, isCurrentGeneration, pdfDoc, pdfRef, recognizePage, setState]);
 
   // State updates commit the OCR layer after recognition returns. Re-run once the lines are
   // mounted so a query that was already committed can mark the newly-rendered spans.
@@ -427,10 +362,11 @@ export function usePdfOcr({
   const currentPageState = pageStates.get(current) ?? { status: "idle" as const };
   const currentError = currentPageState.status === "error" ? currentPageState.error : undefined;
   return {
-    // Keep controls visible until a stable positive probe or an explicit failure message. The
-    // bridge maps transient false probes to false, so hiding controls here would prevent retry.
-    ocrAvailable: availability !== false,
-    availabilityResolved: availability !== null,
+    // Offer explicit OCR and report capability failures from the requested page itself. A live
+    // availability probe invokes the same synchronous recognizer (and can stall during ANE model
+    // compilation), then recognition invokes it again; avoid paying that work twice.
+    ocrAvailable: true,
+    availabilityResolved: true,
     currentPageScanned,
     currentPageState,
     currentError,

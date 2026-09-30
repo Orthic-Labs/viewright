@@ -2,6 +2,47 @@
 
 Last updated: 2026-09-30
 
+## 0.1.128 Mac candidate — packed masks & bounded OCR
+
+- Mac PDF reading now retains compact 1-bit image masks instead of expanding them into worker
+  RGBA bitmaps. Normal image decoding & stamp encoding retain OffscreenCanvas support. Both
+  production minified & readable PDF.js workers are patched through the pinned pnpm dependency;
+  release input hashes include `patches/**`. Windows mask decoding is unchanged.
+- Native WebKit scan comparison completed 18 renders per case: baseline 632.14 MiB versus packed
+  masks 372.55 MiB. These isolated figures cover wrapper, renderer & GPU; timing varied with host
+  load. Production-worker pixel comparisons pass 18/18, including inverse masks & partial rows.
+- Full real-frontend/native-WebKit stress with mocked file IPC passes three cycles, page-50
+  navigation, zoom, switching & close: 861.2 MiB conservative peak, 60/60 resources released,
+  foreground app unchanged. Corrected sampler enumerates the full PID list before launch; earlier
+  incomplete-baseline wrapper totals are superseded. This is not installed Tauri acceptance.
+- Explicit OCR no longer runs a redundant live availability probe first. One native page worker
+  runs at a time; a 90s caller timeout restores UI responsiveness while the worker retains its
+  permit until native recognition exits. Accurate Vision compilation still stalls on this host;
+  no silent fast-mode fallback or OCR health claim is made.
+- Verification: frontend suite's 263 unaffected files passed; repaired transport tests & new worker
+  guard pass 11/11. Typecheck, lint, guards, fonts, DOCX 24/24, build, module graph, associations,
+  native workspace tests excluding two known live Vision failures, clippy & dependency audit pass.
+  Hidden browser stamp/ink/FreeText saves pass. Independent component review passes for both fixes.
+- Evidence: `.cache/pdf-memory-proof-127/full-app-attributed-summary-128.json`,
+  `static-ab-summary-128.json`, `runs/fidelity-production-128.jsonl`, `functional-browser-128.log`.
+  Installer build & installed acceptance remain pending; R2 publication remains on hold.
+
+## 0.1.127 release hold — background native stress
+
+- Installed Mac app completed 39 background tab/zoom actions across three PDF cycles without
+  foreground changes or logged errors. Simultaneous app-owned physical footprint nevertheless
+  peaked at 1,239.36 MiB, including 1,128.67 MiB in its WebKit renderer; subsequent settling reached
+  482.74 MiB. The 1 GiB regression is not eliminated. R2 readiness remains on hold.
+- The 32 observed page renders took 11–433 ms (median 73.5 ms). Clean logs do not establish bounded
+  resource use. Evidence: `.cache/pdf-installed-proof-127/summary.json` plus raw samples & AX actions.
+- Controlled native WebKit scan rendering reduced peak footprint from 668.3 to 347.0 MiB when
+  OffscreenCanvas decoding was disabled, but median rendering became 2.8× slower. That option also
+  conflicts with stamp-save support, so this experiment is not a shipped fix. Document cleanup
+  between cycles did not materially reduce the peak. Evidence: `.cache/pdf-memory-proof-127/`.
+- Accurate Apple Vision recognition stalls in native model compilation on this host; fast mode
+  succeeds but supports fewer languages. Neither successful reading nor a fast-mode canary proves
+  accurate OCR healthy. Evidence: `.cache/ocr-proof-127/`. Windows acceptance remains separate.
+
 ## 0.1.127 Mac candidate — PDF resource & editing repairs (2026-09-30)
 
 - Reading now serializes page raster work, releases decoded images after paint, zeros discarded

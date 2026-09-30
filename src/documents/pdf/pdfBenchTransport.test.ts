@@ -51,6 +51,7 @@ function taskFixture() {
 }
 
 beforeEach(() => {
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
   pdfjsMock.getDocument.mockReset();
 });
@@ -113,6 +114,26 @@ describe("PDF benchmark range helpers", () => {
         rangeChunkSize: 65_536,
       }),
     );
+    loading.dispose();
+    expect(task.destroy).toHaveBeenCalledOnce();
+    await expect(loading.promise).rejects.toThrow("destroyed");
+  });
+
+  it("keeps PDF.js OffscreenCanvas support available for image-stamp saves", async () => {
+    const task = taskFixture();
+    vi.stubGlobal("OffscreenCanvas", class OffscreenCanvasStub {});
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(response(200, new Uint8Array([1, 2, 3])));
+
+    const loading = await preparePdfLoading({
+      url: "file:///stamp.pdf",
+      mode: "buffer",
+      signal: new AbortController().signal,
+      wasmUrl: "wasm.js",
+    });
+
+    expect(pdfjsMock.getDocument.mock.calls[0][0]).toMatchObject({
+      isOffscreenCanvasSupported: true,
+    });
     loading.dispose();
     expect(task.destroy).toHaveBeenCalledOnce();
     await expect(loading.promise).rejects.toThrow("destroyed");
