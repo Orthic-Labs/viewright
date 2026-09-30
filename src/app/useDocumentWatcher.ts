@@ -57,6 +57,7 @@ interface DocumentWatcherDeps {
   activePath: string | null;
   writeEdits: DocumentTabs["writeEdits"];
   setDocxDirty: DocumentTabs["setDocxDirty"];
+  setPdfDirty: DocumentTabs["setPdfDirty"];
   htmlPagesRef: DocumentTabs["htmlPagesRef"];
   writeHtmlPages: DocumentTabs["writeHtmlPages"];
   setHtmlActivePage: DocumentTabs["setHtmlActivePage"];
@@ -114,6 +115,7 @@ export function useDocumentWatcher({
   activePath,
   writeEdits,
   setDocxDirty,
+  setPdfDirty,
   htmlPagesRef,
   writeHtmlPages,
   setHtmlActivePage,
@@ -198,6 +200,12 @@ export function useDocumentWatcher({
         n.delete(path);
         return n;
       });
+      setPdfDirty((paths) => {
+        if (!paths.has(path)) return paths;
+        const next = new Set(paths);
+        next.delete(path);
+        return next;
+      });
       clearImageDirty(path);
       // Tear down any HTML site session this tab owned: revoke every sub-page grant minted during
       // in-tab navigation (shrinks the authorized set), drop the buffers, and clear its view state.
@@ -239,6 +247,7 @@ export function useDocumentWatcher({
     [
       writeEdits,
       setDocxDirty,
+      setPdfDirty,
       clearImageDirty,
       htmlPagesRef,
       writeHtmlPages,

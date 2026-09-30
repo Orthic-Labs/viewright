@@ -475,6 +475,7 @@ export function useDocuments(deps: {
     activePath,
     writeEdits,
     setDocxDirty,
+    setPdfDirty,
     htmlPagesRef,
     writeHtmlPages,
     setHtmlActivePage,

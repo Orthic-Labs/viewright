@@ -2,7 +2,17 @@
 
 Last updated: 2026-09-30
 
-## 0.1.133 source / 0.1.131 installed — qualification in progress
+## 0.1.133 source / 0.1.133 installed — qualification in progress
+
+- Installed signed/notarized seal `viewright-0.1.133-63acaa1d`: overflow rejection, corrected
+  source save, repeated save, inline undo/redo & reopened source pixels pass. Sibling text & second
+  page survive disk extraction. Background one-PDF workload peak 505.7 MB; separate cleanup/reopen
+  peak 597.2 MB, same process, zero foreground violations. Original runtime restored byte-for-byte;
+  app quit. Annotation reactivation & matched comparator qualification remain open.
+- Native quit exposed stale PDF dirty marker after annotation discard/close/reopen. Close teardown
+  cleared DOCX/image markers but omitted PDF. Source now clears closed PDF path synchronously;
+  all 2371 frontend tests, typecheck & frontend build pass. This follow-up is not part of installed sealed build.
+  Evidence: `.cache/pdf-reactivation-20260930/installed-133/`.
 
 - Signed/notarized seal `viewright-0.1.132-0cded1c0` built & tested in background. Queued correction
   now composes successfully, but native staging rejects candidate intermittently. Root cause:

@@ -139,3 +139,29 @@ invalid aliases, prefers identity bytes & chooses deterministic remaining codes.
 checks exact encoding, corrected text, preserved sibling & successful staging across 32 fresh
 compositions. Raw evidence: `.cache/pdf-reactivation-20260930/native-correction-regression.log`
 & `native-pdf-final.log`; installed evidence under `installed-132/`.
+
+
+### 0.1.133 installed source acceptance
+
+Signed/notarized seal `viewright-0.1.133-63acaa1d` installed locally without publication. In isolated
+background runtime, overflowing replacement was rejected; corrected replacement saved successfully,
+then inline undo/redo & second save passed. Disk extraction preserves sibling text & second page;
+reopen screenshot shows `SOURCE TEST 931`. One-PDF editing workload peak 505.7 MB; separate
+cleanup/reopen monitor peak 597.2 MB, same PID, zero foreground violations. These are not four-PDF
+benchmark results. Ten-minute workload ended before annotation reactivation; large Markdown never
+opened. Earlier 0.1.131 annotation save/reopen evidence remains separate.
+
+Quit exposed unexpected unsaved marker after annotation discard/close/reopen. Close teardown omitted
+PDF dirty cleanup while clearing DOCX/image state. Follow-up source clears closed PDF path via
+synchronous setter; watcher regression verifies closed path removal & preservation of another path.
+Installed 0.1.133 does not include this follow-up. Original app data, WebKit, cache & preferences were
+restored with matching hashes; ViewRight quit. Raw result: `installed-133/result.json` under evidence
+root `.cache/pdf-reactivation-20260930/`.
+
+
+Validation before final dirty-marker follow-up: 56 focused PDF tests & 97 native PDF checks passed;
+Clippy, typecheck & frontend build passed. Earlier full frontend run had 2369 passes & one Markdown
+undo/redo timing failure (51.449 ms against 50 ms); isolated performance corpus rerun passed all 27.
+
+Final follow-up validation: all 2371 frontend tests across 271 files pass; typecheck, frontend build,
+changed-file Biome & whitespace checks pass. Focused watcher suite passes all 12 tests.

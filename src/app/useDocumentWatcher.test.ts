@@ -71,6 +71,7 @@ function useHarness(
     activePath,
     writeEdits: tabs.writeEdits,
     setDocxDirty: tabs.setDocxDirty,
+    setPdfDirty: tabs.setPdfDirty,
     htmlPagesRef: tabs.htmlPagesRef,
     writeHtmlPages: tabs.writeHtmlPages,
     setHtmlActivePage: tabs.setHtmlActivePage,
@@ -100,6 +101,7 @@ function useHarness(
 
   return {
     watcher,
+    tabs,
     openDocs,
     activePath,
     isDirty,
@@ -120,6 +122,17 @@ describe("pickNextActive (re-exported unchanged from useDocuments)", () => {
 });
 
 describe("useDocumentWatcher", () => {
+  it("clears discarded PDF dirty state on close while preserving other paths", () => {
+    const { result } = renderHook(() => useHarness(new Set()));
+    act(() => {
+      result.current.tabs.setPdfDirty(new Set([FILE_A, "/other.pdf"]));
+    });
+    act(() => result.current.watcher.doClose(FILE_A));
+    expect(result.current.tabs.pdfDirtyRef.current.has(FILE_A)).toBe(false);
+    expect(result.current.tabs.pdfDirtyRef.current.has("/other.pdf")).toBe(true);
+    expect(result.current.tabs.pdfDirty).toEqual(new Set(["/other.pdf"]));
+  });
+
   it("defers own watcher event until pending save completes", async () => {
     const pending = new Set([FILE_A]);
     const { result, rerender } = renderHook(
