@@ -85,7 +85,7 @@
       "id": "npm-licenses",
       "title": "npm dependency licenses",
       "path": "THIRD_PARTY_NPM_LICENSES.html",
-      "sha256": "c5f167e74181a203d2a7fee8f587de0b57045b338ac4f631e5551a4b6ab4abac"
+      "sha256": "c3639e29a5ec36508bb56fbb8ccb29a2bc1b696cb14ac097a7da00be6f19c56f"
     },
     {
       "id": "eigenpal-apache-2.0",
