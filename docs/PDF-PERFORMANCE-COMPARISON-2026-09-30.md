@@ -1,0 +1,91 @@
+# Mac PDF resource comparison — 2026-09-30
+
+Status: measured observations, **not a completed matched benchmark or release approval**.
+Peak & settled memory values below were recalculated from saved raw samples & matched
+`summary.json` on 2026-09-30. No new app run, build or publication accompanied this report.
+
+## Metric & workload
+
+- Memory: sum of app-owned coalition physical footprints, including owned helpers;
+  decimal MB (1 MB = 1,000,000 bytes). This is neither host-only RSS nor all WebKit processes.
+- Peak: maximum sampled footprint in specified phases; 0.25-second requested sampling,
+  with collection overhead. Shorter spikes can be missed.
+- Settled: median footprint in final 30 seconds of idle phase, except Preview's four-PDF
+  idle phase, which lasted 26.87 seconds.
+- CPU: percentage of one core over final idle window; Mach timebase conversion was
+  independently calibrated against process CPU time. Chrome's four-PDF CPU remained elevated.
+- Same frozen PDFs: `scan-2page.pdf`, `sample.pdf`, `text-50page.pdf`, `image-6page.pdf`.
+  File sizes & SHA256 hashes are in fixture manifest below.
+- Apps used different navigation sequences & foreground states. Preview, Safari & Chrome
+  visited four documents & exercised zoom; ViewRight's latest four-PDF run activated only
+  first PDF. It also restored two untitled drafts. **Do not rank ViewRight from that row.**
+- These runs do not establish repeatability, opening latency, scroll latency, edit fidelity,
+  or Windows performance. Whole-app footprint includes each app's own shell overhead.
+
+## Observations
+
+| App/version | One PDF peak MB | One PDF settled MB | Four PDFs peak MB | Four PDFs settled MB | Four-PDF idle CPU, one core |
+|---|---:|---:|---:|---:|---:|
+| Preview 11.0 | 353.0 | 297.1 | 628.1 | 459.4 | 2.21% |
+| Safari 27.0, cold session | 537.5 | 411.8 | 858.9 | 575.8 | 1.34% |
+| Chrome 154.0.8037.92, isolated profile | 870.7 | 594.1 | 1,334.1 | 1,033.8 | 14.57% |
+| ViewRight 0.1.131, **different workload** | 399.3 | 257.7 | 663.1 | 234.1 | 3.92% |
+| Adobe Reader / Acrobat | Not measured | Not measured | Not measured | Not measured | Not measured |
+
+One-PDF idle CPU: Preview 2.75%, Safari 1.05%, Chrome 1.09%, ViewRight 1.81%.
+ViewRight's one-PDF run also contained two restored untitled drafts.
+Four-PDF peak takes maximum across open, activity & idle phases; ViewRight uses latest
+`clean-four-open` / `clean-four-idle` phases despite restored drafts.
+
+Adobe Reader was not installed for measurement. Official signed/notarized installer was
+downloaded & reached macOS administrator authentication; no Reader/Acrobat measurement exists.
+Reader installation would establish Reader performance, not paid Acrobat Pro performance.
+
+## Exclusions & separate evidence
+
+- Safari warm-session results included prior user browsing & are excluded; cold phases used above.
+- Initial Preview monitor identity failure is excluded.
+- Fresh historical ViewRight 0.1.108 launch did not paint PDF; that attempt is excluded.
+- Separate earlier **completed pre-editing 0.1.108** test: four PDFs, six cycles, 78 asserted
+  actions; peak 1,167.6 MB, settled 645.8 MB. This proves a large peak existed before PDF
+  editing was introduced. Its workload differs from table above.
+- Current installed 0.1.131 longer mixed Markdown/PDF editing workload reached 1,220.8 MB,
+  then settled in same process at 629.6 MB. This is separate from competitor runs.
+- Earlier demo charts mixed host-only ViewRight RSS with broader browser process totals;
+  those figures cannot support comparative product claims.
+- Original ViewRight state was restored & byte-checked. Safari original window archive was
+  preserved, but automated reopening failed; user restoration remained required when summary
+  was written. This report does not claim restoration completed.
+
+## Renderer handoff & release recommendation
+
+Installed Mac reading uses PDFKit. Explicit text-edit, annotation, stamp or OCR action first
+closes native view, preserves page/zoom/fit/rotation, then lazy-loads PDF.js editor. Native
+reading failure also falls back to PDF.js. Saving does not return to PDFKit: editor remains
+owner until pane unmount/close, retaining edit & undo state. Windows uses PDF.js throughout.
+
+Keep implementation rather than deleting PDF editing. Temporarily withhold editing from
+release qualification until installed Undo/Redo, save/reopen & resource acceptance pass.
+Annotations use same PDF.js editing path, so they also need those checks. Scanned-image text
+rewriting is already deferred from release UI; manual OCR is a separate explicit action.
+Form filling is currently documented as not built. Removing OCR alone cannot resolve a
+memory peak demonstrated in pre-editing builds.
+
+## Evidence
+
+- [Raw summary](../.cache/mac-pdf-comparison-20260930/summary.json)
+- [Fixture hashes](../.cache/mac-pdf-comparison-20260930/fixture-manifest.json)
+- [CPU calibration](../.cache/mac-pdf-comparison-20260930/cpu-calibration.json)
+- [Preview samples](../.cache/mac-pdf-comparison-20260930/preview/samples.jsonl)
+- [Chrome samples](../.cache/mac-pdf-comparison-20260930/chrome/samples.jsonl)
+- [Safari first stages](../.cache/mac-pdf-comparison-20260930/safari/stage1-samples.jsonl)
+  & [final idle](../.cache/mac-pdf-comparison-20260930/safari/samples.jsonl)
+- [ViewRight samples](../.cache/mac-pdf-comparison-20260930/vr131/samples.jsonl)
+- [Historical completed run](../.cache/historical-pdf-108/summary.json)
+- [Installed qualification & failures](../state.md)
+- [Mac handoff](../src/documents/pdf/MacPdfReadPane.tsx)
+  & [renderer lifetime](../src/documents/pdf/NativePdfDocument.tsx)
+- [Current feature scope](FEATURES.md)
+
+Raw evidence is local ignored `.cache` content; committing this report does not archive those
+files. No commit or push was performed for this report.
