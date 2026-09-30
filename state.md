@@ -2,6 +2,28 @@
 
 Last updated: 2026-09-30
 
+## Background proof follow-up — release hold remains
+
+- Installed 0.1.128 still fails the resource criterion: six cycles / 78 tab & zoom actions peaked
+  at 1,009.71 MiB, including 895.09 MiB in ViewRight's renderer. A fresh 12-second idle sample
+  measured 461.93 MiB total with combined CPU below 0.01%. Pasted 0.1.127 diagnostics contain
+  79 info events, zero warnings/errors, no malformed records & no panic events.
+- Canvas tracing found a 97.97 MB synchronous logical high-water & 3.81 GB cumulative dimension
+  allocation, while native graphics accounting remains much larger. Full-frontend native WK
+  comparisons for document cleanup, flattened page images, canvas reuse, a 4M pixel cap, print
+  rendering & offscreen scratch canvases all completed three cycles without resolving the peak.
+  These mocked-IPC comparisons are diagnostic evidence, not installed acceptance.
+- Accurate Vision's production request options recognized the canary after 60.82 seconds. A second
+  request in the same diagnostic process failed with native `e5rtError` 13. This does not establish
+  OCR release health; diagnostic Swift termination is separate from ViewRight's clean logs.
+- Full PDF setup-recovery prototype was rejected after review found mixed-edit preview fidelity
+  & missing secure URL failures. Source now refuses setup preparation with dirty PDFs, leaving
+  the window & edits intact and requesting Save or Close first. Six focused setup tests,
+  all 265 frontend files / 2,314 tests, typecheck & frontend build pass. This guard is not yet
+  in the installed 0.1.128 binary.
+- Evidence: `.cache/pdf-graphics-diagnosis-129/summary.json`, native traces, idle samples & focused
+  test output. Failed prototypes remain outside shipped source. R2 remains on hold.
+
 ## 0.1.128 Mac candidate — packed masks & bounded OCR
 
 - Mac PDF reading now retains compact 1-bit image masks instead of expanding them into worker

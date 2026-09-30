@@ -49,8 +49,15 @@ export async function captureSetupRecovery({
   docxSaversRef,
   imageSaversRef,
 }: CaptureSetupRecoveryDeps): Promise<SetupRecoverySnapshot> {
+  const dirtyDocs = openDocs.filter(isDirty);
+  const dirtyPdf = dirtyDocs.find((doc) => doc.format === "pdf");
+  if (dirtyPdf) {
+    // PDF source commands & annotations are not represented by the text snapshot channel.
+    // Keep the running window and edits intact instead of replacing it with incomplete recovery.
+    throw new Error(`Save or close ${dirtyPdf.displayName} before installing the update.`);
+  }
   const documents = await Promise.all(
-    openDocs.filter(isDirty).map(async (doc): Promise<SetupRecoveryEntry> => {
+    dirtyDocs.map(async (doc): Promise<SetupRecoveryEntry> => {
       const entry: SetupRecoveryEntry = {
         document: storableDocument(doc),
         view: views[doc.path],

@@ -173,6 +173,7 @@ type MockRouterProps = {
   onDocxSave: (buffer: ArrayBuffer) => void;
   onDocxChange: () => void;
   onPdfViewState?: (state: { page: number; scale: number; fit: string }) => void;
+  onPdfDirtyChange?: (dirty: boolean) => void;
   onImageChange: () => void;
   registerImageSave: (
     save:
@@ -208,6 +209,7 @@ vi.mock("../documents/DocumentRouter", async () => {
         onDocxSave,
         onDocxChange,
         onPdfViewState,
+        onPdfDirtyChange,
         onImageChange,
         registerImageSave,
         registerDocxSave,
@@ -269,6 +271,11 @@ vi.mock("../documents/DocumentRouter", async () => {
             {doc.format === "image" && (
               <button type="button" data-testid="image-edit" onClick={onImageChange}>
                 edit image
+              </button>
+            )}
+            {doc.format === "pdf" && (
+              <button type="button" data-testid="pdf-edit" onClick={() => onPdfDirtyChange?.(true)}>
+                edit PDF
               </button>
             )}
             {doc.format === "pdf" && (
@@ -553,6 +560,36 @@ describe("App shell workflows", () => {
     });
     await waitFor(() => expect(h.destroyedWindows).toBe(1));
     expect(screen.queryByText("Installation paused")).not.toBeInTheDocument();
+  });
+
+  it("keeps dirty PDFs open when setup cannot preserve their edits", async () => {
+    h.openPath = "/test/edited.pdf";
+    renderApp();
+    press("o");
+    fireEvent.click(await screen.findByTestId("pdf-edit"));
+    await waitFor(() => expect(h.appEvents.has("prepare-setup")).toBe(true));
+
+    act(() => h.appEvents.get("prepare-setup")?.(null));
+
+    expect(await screen.findByText(/Save or close edited.pdf before installing the update/))
+      .toBeInTheDocument();
+    expect(h.savedSetupRecoveries).toHaveLength(0);
+    expect(h.destroyedWindows).toBe(0);
+    expect(h.byteWrites).toHaveLength(0);
+    expect(screen.getByTestId("pdf-edit")).toBeInTheDocument();
+  });
+
+  it("allows setup replacement with a clean PDF open", async () => {
+    h.openPath = "/test/clean.pdf";
+    renderApp();
+    press("o");
+    await screen.findByTestId("pdf-edit");
+    await waitFor(() => expect(h.appEvents.has("prepare-setup")).toBe(true));
+
+    act(() => h.appEvents.get("prepare-setup")?.(null));
+
+    await waitFor(() => expect(h.destroyedWindows).toBe(1));
+    expect(JSON.parse(h.savedSetupRecoveries[0] as string).documents).toEqual([]);
   });
 
   it("serializes dirty DOCX bytes before setup closes the app", async () => {
