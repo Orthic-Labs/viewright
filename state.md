@@ -2,37 +2,42 @@
 
 Last updated: 2026-09-30
 
-## 0.1.131 candidate — installed qualification in progress
+## 0.1.132 source / 0.1.131 installed — qualification in progress
 
-- Signed/notarized universal 0.1.130 baseline installed; strict installed-helper OCR acceptance passes
-  cold blank, two repeats, forced timeout/reaping & recovery in 328.99 seconds. Successful cases
-  take 77–87 seconds; worker-only peak 34.91 MiB excludes shared Apple compiler-service costs.
-  This does not qualify actual UI OCR latency or whole-system CPU.
-- Original four-PDF workload / six cycles / 78 actions peaked at 868.22 MiB in reading;
-  explicit editor entry plus two extra cycles peaked at 967.32 MiB (1.014 GB decimal).
-  Settled coalition measured 513.29 MiB. ViewRight remained backgrounded throughout.
-  Literal 1 GB/minimal-memory goal remains open; source now separates inactive base rasters
-  from retained editor DOM/history, with cancellation/retry/census regression coverage.
-- Native 287,458-character Markdown keyboard insertion, Enter, web-menu undo/redo & disk save
-  preserve all 720 sections; saved bytes equal original plus exact insertion. Native hybrid KaTeX
-  & Mermaid diagrams render. Shiki preview is outside current native Markdown route; hybrid
-  fences remain plain text. No syntax-colour or Mermaid math-label acceptance claim is made.
-- Fresh-path native PDF source replacement saves genuine text while preserving sibling/page-two
-  text. Installed baseline rejects ordinary second edit/save; source now binds reload URLs to
-  committed revisions, checkpoints annotations, cancels stale previews & locks editing through
-  save/reload. Preserved newer edits retain dirty state & watcher suppression; failed reload has
-  explicit retry. Repeat-save acceptance still requires the next installed candidate.
-- Source adds proper Mac application menu, dirty-gated Quit & model-owned native history routing;
-  inactive text editors ignore shared history commands. These changes require installed proof.
-- Source enables lazy hybrid Preview syntax tokens with mapped edit decorations, touched-fence
-  invalidation, a bounded 1,024-entry cache & a 32,000-character/1,000-line fence limit.
-  Unknown or oversized fences remain plain; installed colouring
-  & large-file editing acceptance are pending. Mermaid still uses SVG-only labels.
-- Broad source verification passes 2,356 frontend tests, DOCX fidelity, format/association guards
-  & build; final same-path Save As watcher/history checks pass 26 focused tests. Full Rust/live
-  OCR checks pass on the unchanged native patch. Evidence: `.cache/mac-readiness-140/`,
-  `.cache/pdf-installed-proof-140/` & `.cache/ocr-isolation-validation-134/`.
-- No R2 publication is authorized or performed; installed candidate remains under qualification.
+- Signed/notarized universal seal `viewright-0.1.131-4ed83e77` installed; strict codesign &
+  Gatekeeper checks pass. DMG SHA256 `12850b4173ae2ba15a93f0360d193df49a1e78350b310ff57ab53a0a30ab1346`.
+- Fresh installed run asserts active PDF titles & zoom changes across 78 reading actions plus
+  explicit text/ink entry & 26 further actions. Full owned coalition peaks at 885,512,144 bytes
+  (844.49 MiB), below literal 1 GB. Quiet 45.21 seconds settles at 517,740,376 bytes (493.76 MiB)
+  & averages 6.59% CPU of one core. Foreground violations: zero. Earlier attempt 146 had stale
+  AX snapshots & is retained as diagnostic evidence, not matched-workload acceptance.
+- Three normal same-path source saves pass, including third replacement after relaunch;
+  disk extraction confirms successive text replacement, sibling text & both pages preserved.
+  Three successive FreeText saves also pass through relaunch. Ink & Stamp survive tab hide,
+  reactivation, zoom & save with appearance streams; native CUA drag yields one ink point,
+  so continuous native stroke fidelity is not qualified.
+- Native hybrid Preview shows syntax colours, unknown-language plain text, KaTeX math &
+  Mermaid diagrams. Mermaid labels remain SVG text; mathematical typesetting inside labels
+  is not qualified. Large Markdown Enter/paste/native Undo/Redo/save preserves all original
+  287,460 bytes plus exact prefix; closing Source updates Preview.
+- Installed testing exposes PDF editor native Undo/Redo null-history errors after tab/zoom
+  changes. Source detaches manager listeners before destroy, owns noneditable history & blocks
+  PDF.js window history after editable native target handling. Diagnostics off stops renderer
+  events but native startup/PDF events still append after relaunch; source now honors persisted
+  off-state & serializes JSONL writes. These repairs require installed 0.1.132 acceptance.
+- Broad source verification passes 2,356 frontend tests, DOCX fidelity, guards & build; latest
+  watcher/fence checks pass 33 focused tests. New history tests pass 18 cases; 2,357 broad tests
+  pass, while two timing failures pass unchanged in isolated 27-case rerun. OCR canary exceeded
+  90 seconds during broad concurrent verification, then passed isolated in 77.52 seconds.
+  Typecheck, lint, guards, fonts, DOCX fidelity & build pass. Rust/live OCR source
+  checks pass on unchanged native patch. Installed-helper OCR baseline proves bounded timeout,
+  reaping & recovery, with successful cases taking 77–87 seconds. Installed scanned-page UI OCR
+  succeeds in 71.847 seconds; tab switching remains responsive during recognition (2.877 seconds
+  including two AX captures). Final stable 29.87-second idle sample averages 0.131% CPU of one
+  core at 528,486,936 bytes, with no foreground violations.
+- Evidence: `.cache/mac-readiness-146/`, `.cache/pdf-installed-proof-147/`,
+  `.cache/pdf-installed-proof-148/` & prior OCR baseline under `.cache/mac-readiness-140/`.
+- No R2 publication is authorized or performed.
 
 ## Installed 0.1.129 proof — reading improved, editor still exceeds 1 GiB
 

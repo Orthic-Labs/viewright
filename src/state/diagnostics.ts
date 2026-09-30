@@ -85,8 +85,8 @@ function enabledFromSettingsJson(raw: string | null): boolean {
   }
 }
 
-/** Whether the local diagnostic log should be persisted. Errors are always console-logged regardless;
- *  this gates only the localStorage ring buffer (the persisted-renderer-data the privacy toggle owns). */
+/** Whether diagnostic events should be persisted. Errors are always console-logged regardless; this
+ *  gates renderer storage & the native durable log through the shared settings mirror. */
 function diagnosticsEnabled(): boolean {
   if (enabledCache === undefined) {
     try {
@@ -100,9 +100,9 @@ function diagnosticsEnabled(): boolean {
 }
 
 /**
- * Keep the cached privacy toggle in step with the settings context. The settings provider persists
- * to localStorage in its own effect; App calls this whenever `settings.diagnostics` changes so the
- * hot `logEvent` path never re-reads and re-parses the settings blob.
+ * Keep cached privacy toggle in step with settings context. Settings provider persists localStorage
+ * & SQLite mirror; App calls this whenever `settings.diagnostics` changes so hot logEvent path never
+ * re-reads & re-parses settings blob.
  */
 export function setDiagnosticsEnabled(enabled: boolean) {
   const was = enabledCache;

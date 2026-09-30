@@ -122,7 +122,13 @@ export function usePdfEditor({
     const uiManager = uiManagerRef.current;
     uiManagerRef.current = null;
     eventBusRef.current = null;
-    if (uiManager) uiManager.destroy();
+    if (uiManager) {
+      // pdf.js owns a window keydown listener for editor history. Detach it before destroying
+      // CommandManager: its destroy() intentionally nulls command storage, so a queued Cmd-Z or
+      // Cmd-Shift-Z must not enter undo/redo after this document's manager has gone away.
+      uiManager.removeEditListeners?.();
+      uiManager.destroy();
+    }
     setReady(false);
   }, []);
 

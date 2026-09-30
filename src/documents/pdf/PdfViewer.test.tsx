@@ -524,6 +524,8 @@ describe("PdfViewer", () => {
       }),
     );
 
+    const stalePdfHistory = vi.fn();
+    window.addEventListener("keydown", stalePdfHistory);
     const { container } = render(<PdfViewer documentPath="locked.pdf" url="locked.pdf" active />);
     await waitFor(() =>
       expect(container.querySelector<HTMLButtonElement>('[aria-label="Add text"]')?.disabled).toBe(
@@ -573,15 +575,26 @@ describe("PdfViewer", () => {
     window.dispatchEvent(new Event("viewright:redo"));
     expect(undo).toHaveBeenCalledOnce();
     expect(redo).toHaveBeenCalledOnce();
-    modelEditor.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: "z",
-        metaKey: true,
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
+    const ctrlRedo = new KeyboardEvent("keydown", {
+      key: "y",
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(ctrlRedo);
+    expect(ctrlRedo.defaultPrevented).toBe(true);
+    expect(redo).toHaveBeenCalledTimes(2);
+    const editableUndo = new KeyboardEvent("keydown", {
+      key: "z",
+      metaKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    modelEditor.dispatchEvent(editableUndo);
     expect(modelKeymap).toHaveBeenCalledOnce();
+    expect(editableUndo.defaultPrevented).toBe(false);
+    expect(stalePdfHistory).not.toHaveBeenCalled();
+    window.removeEventListener("keydown", stalePdfHistory);
   });
 
   it("releases failed initial rasters before retrying without census leaks", async () => {

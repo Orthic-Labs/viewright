@@ -48,8 +48,8 @@ export interface Settings {
   /** Restore file-backed tabs from the last desktop session. Untitled scratch buffers are always
    *  locally draft-backed so Notepad-style notes survive relaunch. */
   restoreSession: boolean;
-  /** Persist the local diagnostic log (loads/errors) to localStorage. Never leaves the device; this
-   *  toggle only controls whether it's written at all. Read by diagnostics.ts at event time. */
+  /** Persist local renderer & native diagnostic logs (loads/errors) on device; this toggle controls
+   *  whether diagnostics are written at all. Read by diagnostics.ts & native log gate. */
   diagnostics: boolean;
   /** Check for updates automatically while the app is running. Installs still require user action. */
   autoCheckUpdates: boolean;

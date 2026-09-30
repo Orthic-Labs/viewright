@@ -9,6 +9,7 @@ type FakeManager = {
   updateMode: ReturnType<typeof vi.fn>;
   updateParams: ReturnType<typeof vi.fn>;
   destroy: ReturnType<typeof vi.fn>;
+  removeEditListeners: ReturnType<typeof vi.fn>;
   addCommands: ReturnType<typeof vi.fn>;
   undo: ReturnType<typeof vi.fn>;
   redo: ReturnType<typeof vi.fn>;
@@ -22,6 +23,7 @@ const managerState = vi.hoisted(() => {
     readonly updateMode = vi.fn(async () => {});
     readonly updateParams = vi.fn();
     readonly destroy = vi.fn();
+    readonly removeEditListeners = vi.fn();
     readonly addCommands = vi.fn();
     readonly undo = vi.fn();
     readonly redo = vi.fn();
@@ -111,6 +113,19 @@ describe("usePdfEditor", () => {
     expect(Array.from(bytes ?? [])).toEqual([2]);
     expect(firstSave).not.toHaveBeenCalled();
     expect(secondSave).toHaveBeenCalledOnce();
+  });
+
+  it("detaches pdf.js history listeners before destroying a document manager", () => {
+    const pdfDoc = makePdfDoc();
+    const { result, unmount } = renderHook(() =>
+      usePdfEditor({ pdfDoc, containerRef: makeContainerRef() }),
+    );
+    act(() => result.current.ensureReady());
+    const manager = managerState.instances[0];
+    expect(manager).toBeDefined();
+    unmount();
+    expect(manager.removeEditListeners).toHaveBeenCalledOnce();
+    expect(manager.destroy).toHaveBeenCalledOnce();
   });
 
   it("waits briefly for the first visible page layer before adding an image stamp", async () => {

@@ -631,6 +631,20 @@ export function PdfViewer({
   // that element's own native undo (we simply don't intercept the key in that case).
   useEffect(() => {
     if (!active) return;
+    const isHistoryShortcut = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase();
+      return (event.metaKey || event.ctrlKey) && (key === "z" || (event.ctrlKey && key === "y"));
+    };
+    // This listener runs after the editable target has handled its native undo, but before any
+    // window-bubble listener (including pdf.js's). Keep default action untouched while suppressing
+    // pdf.js's second history command for contenteditable/input targets.
+    const onEditableHistoryKeyDown = (event: KeyboardEvent) => {
+      if (!isHistoryShortcut(event)) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest?.("input, textarea, [contenteditable='true']")) {
+        event.stopImmediatePropagation();
+      }
+    };
     const undo = () => {
       if (!saveLockedRef.current && !savePlan.isReloadRequired())
         pdfEditor.uiManagerRef.current?.undo();
@@ -647,19 +661,25 @@ export function PdfViewer({
         return;
       }
       const target = event.target as HTMLElement | null;
-      if (target?.closest("input, textarea, [contenteditable='true']")) return;
-      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "z") return;
+      if (target?.closest?.("input, textarea, [contenteditable='true']")) return;
+      if (!isHistoryShortcut(event)) return;
       event.preventDefault();
-      if (event.shiftKey) redo();
+      // pdf.js's AnnotationEditorUIManager also installs a window keydown listener. This pane
+      // owns history routing, so stop its listener after handling the shortcut; otherwise one
+      // keystroke can enter a stale/destroyed CommandManager during tab/document transitions.
+      event.stopImmediatePropagation();
+      if (event.shiftKey || (event.ctrlKey && event.key.toLowerCase() === "y")) redo();
       else undo();
     };
     window.addEventListener("viewright:undo", undo);
     window.addEventListener("viewright:redo", redo);
     window.addEventListener("keydown", onKeyDown, true);
+    document.addEventListener("keydown", onEditableHistoryKeyDown);
     return () => {
       window.removeEventListener("viewright:undo", undo);
       window.removeEventListener("viewright:redo", redo);
       window.removeEventListener("keydown", onKeyDown, true);
+      document.removeEventListener("keydown", onEditableHistoryKeyDown);
     };
   }, [active, pdfEditor.uiManagerRef, savePlan]);
 

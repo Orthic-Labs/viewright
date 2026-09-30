@@ -2,13 +2,19 @@ use rightkit_logs::{
     collect_diagnostics as collect_shared, BundleMetadata, CollectionPolicy, DiagnosticsBundle,
     EventRecord, JsonlStore, Level, LogSource, RedactionPolicy,
 };
+use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicI8, Ordering};
+use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::app_paths::app_data_namespace;
 
 const MAX_LOG_BYTES: u64 = 4 * 1024 * 1024;
+const SETTINGS_KEY: &str = "vr.settings.v1";
+static DIAGNOSTICS_ENABLED: AtomicI8 = AtomicI8::new(-1);
+static LOG_WRITE_LOCK: Mutex<()> = Mutex::new(());
 
 pub fn log_path() -> PathBuf {
     dirs::data_local_dir()
@@ -25,7 +31,63 @@ fn now_ms() -> i64 {
         .unwrap_or(0)
 }
 
+fn enabled_from_settings(raw: Option<&str>) -> bool {
+    raw.and_then(|value| serde_json::from_str::<Value>(value).ok())
+        .and_then(|value| value.get("diagnostics").and_then(Value::as_bool))
+        .unwrap_or(true)
+}
+
+fn load_persisted_enabled() -> bool {
+    let Ok(connection) = Connection::open_with_flags(
+        crate::persistence::db_path(),
+        OpenFlags::SQLITE_OPEN_READ_ONLY,
+    ) else {
+        return true;
+    };
+    let raw = connection
+        .query_row(
+            "SELECT value FROM settings_kv WHERE key = ?1",
+            [SETTINGS_KEY],
+            |row| row.get::<_, String>(0),
+        )
+        .optional()
+        .ok()
+        .flatten();
+    enabled_from_settings(raw.as_deref())
+}
+
+fn diagnostics_enabled() -> bool {
+    match DIAGNOSTICS_ENABLED.load(Ordering::Acquire) {
+        0 => false,
+        1 => true,
+        _ => {
+            let enabled = load_persisted_enabled();
+            match DIAGNOSTICS_ENABLED.compare_exchange(
+                -1,
+                if enabled { 1 } else { 0 },
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            ) {
+                Ok(_) => enabled,
+                Err(current) => current == 1,
+            }
+        }
+    }
+}
+
+/// Update native logging gate after renderer settings mirror writes. Startup reads the same
+/// persisted mirror before first native event, so off survives relaunch.
+pub fn set_enabled(enabled: bool) {
+    DIAGNOSTICS_ENABLED.store(if enabled { 1 } else { 0 }, Ordering::Release);
+}
+
 pub fn record(event: impl Into<String>, level: Level) {
+    if !diagnostics_enabled() {
+        return;
+    }
+    let _guard = LOG_WRITE_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     JsonlStore::new(log_path(), MAX_LOG_BYTES).append_best_effort(&EventRecord::new(
         now_ms(),
         level,
@@ -37,12 +99,21 @@ pub fn record(event: impl Into<String>, level: Level) {
 /// panic hooks where the message carries diagnostic context (error text, panic
 /// location) that a bare event name can't convey.
 pub fn record_detail(event: impl Into<String>, level: Level, detail: impl Into<String>) {
+    if !diagnostics_enabled() {
+        return;
+    }
+    let _guard = LOG_WRITE_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     JsonlStore::new(log_path(), MAX_LOG_BYTES).append_best_effort(
         &EventRecord::new(now_ms(), level, event).with_field("detail", json!(detail.into())),
     );
 }
 
 pub fn collect_for_path(path: &Path) -> DiagnosticsBundle {
+    let _guard = LOG_WRITE_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let mut policy = CollectionPolicy::default();
     for fragment in ["path", "url", "html", "query", "text"] {
         policy
@@ -69,10 +140,19 @@ pub fn collect_for_path(path: &Path) -> DiagnosticsBundle {
 }
 
 pub fn clear_path(path: &Path) -> std::io::Result<()> {
+    let _guard = LOG_WRITE_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     JsonlStore::new(path, MAX_LOG_BYTES).clear()
 }
 
 pub fn write_for_path(path: &Path, events: Vec<Value>) -> Result<(), String> {
+    if !diagnostics_enabled() {
+        return Ok(());
+    }
+    let _guard = LOG_WRITE_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     const MAX_BATCH_EVENTS: usize = 500;
     let store = JsonlStore::new(path, MAX_LOG_BYTES);
     let dropped = events.len().saturating_sub(MAX_BATCH_EVENTS);
@@ -110,4 +190,34 @@ pub fn rightkit_logs_collect() -> DiagnosticsBundle {
 #[tauri::command]
 pub fn rightkit_logs_clear() -> Result<(), String> {
     clear_path(&log_path()).map_err(|error| format!("clear diagnostic logs: {error}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{enabled_from_settings, set_enabled, write_for_path};
+    use std::fs;
+    use std::path::PathBuf;
+
+    #[test]
+    fn persisted_settings_gate_native_diagnostics() {
+        assert!(!enabled_from_settings(Some(r#"{"diagnostics":false}"#)));
+        assert!(enabled_from_settings(Some(r#"{"diagnostics":true}"#)));
+        assert!(enabled_from_settings(None));
+        assert!(enabled_from_settings(Some("not-json")));
+    }
+
+    #[test]
+    fn disabled_native_gate_skips_jsonl_write() {
+        let path = PathBuf::from(format!(
+            "{}/viewright-diagnostics-gate-{}-{}.jsonl",
+            std::env::temp_dir().display(),
+            std::process::id(),
+            super::now_ms()
+        ));
+        let _ = fs::remove_file(&path);
+        set_enabled(false);
+        write_for_path(&path, vec![serde_json::json!({"event": "off"})]).unwrap();
+        assert!(!path.exists());
+        set_enabled(true);
+    }
 }

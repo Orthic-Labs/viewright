@@ -28,11 +28,25 @@ pub async fn settings_set(
     value: String,
     app: AppHandle,
 ) -> Result<(), ViewRightError> {
+    let mirror_key = key.clone();
+    let mirror_value = value.clone();
     tauri::async_runtime::spawn_blocking(move || {
         app.state::<Db>()
-            .settings_set(&key, &value)
+            .settings_set(&mirror_key, &mirror_value)
             .map_err(ViewRightError::from)
     })
     .await
-    .map_err(|e| ViewRightError::Other(e.to_string()))?
+    .map_err(|e| ViewRightError::Other(e.to_string()))??;
+    if key == "vr.settings.v1" {
+        let enabled = serde_json::from_str::<serde_json::Value>(&value)
+            .ok()
+            .and_then(|settings| {
+                settings
+                    .get("diagnostics")
+                    .and_then(|value| value.as_bool())
+            })
+            .unwrap_or(true);
+        crate::logs::set_enabled(enabled);
+    }
+    Ok(())
 }
