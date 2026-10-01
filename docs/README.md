@@ -15,6 +15,7 @@ Read in this order:
 
 Operational appendices:
 
+- [PDF Resource Issue & Investigation](PDF-RESOURCE-ISSUE-AND-INVESTIGATION-2026-10-01.md) - peak-memory issue, reader comparisons including Adobe, attempted repairs, failed probes & current acceptance.
 - [License Server](LICENSE-SERVER.md) - RightApps license/update authority, R2 artifact lanes, checkout contract.
 - [Signing](SIGNING.md) - Windows code signing and macOS Developer ID/notarization setup.
 - [Mac Release Handoff](MAC-RELEASE-HANDOFF.md) - Mac-specific build, signing, notarization, and runtime verification packet.
