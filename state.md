@@ -13,6 +13,11 @@ Last updated: 2026-10-01
 - New isolated 0.1.133 probes peak at 665.6 MB through seven mixed cycles; differing phase order
   means they do not supersede earlier matched workload's 1243.1 MB peak. Runtime restored exactly.
   Allocation maps & heap snapshots: `.cache/pdf-root-cause-20261001/`.
+- Repair committed & pushed as `6b7d7579`; installed app remains 0.1.133. Managed Mac release
+  build stops before compilation because configured Developer ID identity is unavailable.
+  Exact public certificate recovered from verified installed app & restored to login keychain;
+  it expires in 2031, but no matching private-key identity is present. Existing signer backup
+  or provisioned keychain location is required. Build/recovery evidence remains under same cache root.
 
 ## 0.1.134 source / 0.1.133 installed — qualification in progress
 
@@ -31,7 +36,9 @@ Last updated: 2026-10-01
   app quit. Annotation reactivation & matched comparator qualification remain open.
 - Native quit exposed stale PDF dirty marker after annotation discard/close/reopen. Close teardown
   cleared DOCX/image markers but omitted PDF. Source now clears closed PDF path synchronously;
-  all 2371 frontend tests, typecheck & frontend build pass. This follow-up is not part of installed sealed build.
+  focused dirty-close regression, typecheck & frontend build pass. Later full-suite rerun exposed
+  missing PDF setters in three test harnesses; 0.1.134 repairs harnesses & passes all 2372 tests.
+  This follow-up is not part of installed sealed build.
   Evidence: `.cache/pdf-reactivation-20260930/installed-133/`.
 
 - Signed/notarized seal `viewright-0.1.132-0cded1c0` built & tested in background. Queued correction

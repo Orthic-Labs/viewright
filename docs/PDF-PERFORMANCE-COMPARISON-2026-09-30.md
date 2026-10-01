@@ -163,8 +163,9 @@ Validation before final dirty-marker follow-up: 56 focused PDF tests & 97 native
 Clippy, typecheck & frontend build passed. Earlier full frontend run had 2369 passes & one Markdown
 undo/redo timing failure (51.449 ms against 50 ms); isolated performance corpus rerun passed all 27.
 
-Final follow-up validation: all 2371 frontend tests across 271 files pass; typecheck, frontend build,
-changed-file Biome & whitespace checks pass. Focused watcher suite passes all 12 tests.
+Follow-up validation: focused watcher suite passes all 12 tests; typecheck, frontend build,
+changed-file Biome & whitespace checks pass. Later 0.1.134 full-suite run exposed missing PDF setters
+in three test harnesses. Harnesses are repaired & all 2372 frontend tests across 271 files pass.
 
 
 ## Matched larger ViewRight workload — 2026-10-01
@@ -208,3 +209,20 @@ installed 0.1.133 retained & quit. Strict codesign & Gatekeeper checks pass. No 
 Raw evidence: `.cache/pdf-mixed-comparison-20261001/summary.json`, versioned samples/action logs,
 fixture manifest, screenshots & restoration receipt. REPL evidence-routing correction is recorded
 in adjacent note; baseline cycle/final captures & all resource samples remained intact.
+
+## Inactive rendering repair — 2026-10-01
+
+Source commit `6b7d7579` prevents queued PDF.js page rendering after tab deactivation. Regression
+fails on prior viewer source & passes after repair; focused PDF checks pass 22 tests, all 2372
+frontend tests pass, & typecheck/lint/build pass. Version 0.1.134 is source only; no installed peak
+reduction has been established. Different-order isolated 0.1.133 probe peaks at 665.6 MB through
+seven cycles & does not replace matched 1,243.1 MB result above.
+
+Managed Mac release build stops before compilation: configured Developer ID Application identity
+is unavailable. Public certificate extracted from strictly verified installed 0.1.133 app matches
+team `6KLGD3LLKF`, remains valid through 2031, & was restored to login keychain. Matching private-key
+identity remains absent; login lists only unrelated Apple Development identity, System lists none.
+Existing signer backup/provisioned keychain location is required for signed installed qualification.
+Installed 0.1.133 remains quit, original runtime restored exactly, & no publication occurred.
+Evidence: `.cache/pdf-root-cause-20261001/`, including `build-134-final.log`, regression logs,
+full-suite/build logs, allocation maps & runtime-restoration receipt.
