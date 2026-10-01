@@ -1,8 +1,16 @@
 # ViewRight State
 
-Last updated: 2026-09-30
+Last updated: 2026-10-01
 
 ## 0.1.133 source / 0.1.133 installed — qualification in progress
+
+- Matched larger resource test on 2026-10-01 fails reduction acceptance: same seven files & 337
+  actions, twelve mixed Markdown/PDF cycles, all-five PDF.js handoffs. 0.1.131 peaks at 887.3 MB;
+  installed 0.1.133 peaks at 1,243.1 MB (+40.1% in this pair). Final idle 504.3/1,030.5 MB;
+  closed-tab same-process idle 513.5/965.1 MB. Extra peak contribution is mainly WebContent.
+  Original >1-GB issue is reproduced; root cause remains unresolved. Both runs stayed backgrounded.
+  Original runtime restored exactly, 0.1.133 retained & quit, signatures verified, no publication.
+  Evidence: `.cache/pdf-mixed-comparison-20261001/`; details in PDF comparison report.
 
 - Installed signed/notarized seal `viewright-0.1.133-63acaa1d`: overflow rejection, corrected
   source save, repeated save, inline undo/redo & reopened source pixels pass. Sibling text & second

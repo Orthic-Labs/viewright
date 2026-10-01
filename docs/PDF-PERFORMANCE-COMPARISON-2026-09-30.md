@@ -1,6 +1,6 @@
 # Mac PDF resource comparison — 2026-09-30
 
-Status: measured observations, **not a completed matched benchmark or release approval**.
+Status: matched ViewRight before/after workload completed on 2026-10-01; cross-app benchmark & release qualification remain unfinished.
 Peak & settled memory values below were recalculated from saved raw samples & matched
 `summary.json` on 2026-09-30. Original comparison runs are retained below; isolated ViewRight continuation is recorded separately.
 
@@ -88,7 +88,7 @@ memory peak demonstrated in pre-editing builds.
 - [Current feature scope](FEATURES.md)
 
 Raw evidence is local ignored `.cache` content; committing this report does not archive those
-files. No commit or push was performed for this report.
+files. Report is committed; raw cache evidence remains local.
 
 ## Isolated ViewRight continuation — background control restored
 
@@ -165,3 +165,46 @@ undo/redo timing failure (51.449 ms against 50 ms); isolated performance corpus 
 
 Final follow-up validation: all 2371 frontend tests across 271 files pass; typecheck, frontend build,
 changed-file Biome & whitespace checks pass. Focused watcher suite passes all 12 tests.
+
+
+## Matched larger ViewRight workload — 2026-10-01
+
+**No peak reduction. Installed 0.1.133 reproduces greater-than-1-GB footprint.** One matched pair
+peaked at 887.3 MB on 0.1.131 & 1,243.1 MB on 0.1.133 (+355.9 MB, +40.1%). This is measured pair
+outcome, not an estimate from different workloads or proof of repeatability across launches.
+
+Both signed builds ran from `/Applications/ViewRight.app`, backgrounded, with identical initial
+app-data/settings, fresh isolated WebKit/cache, 960×560 captures & same seven hash-verified files:
+four frozen reading PDFs, two-page source-edit PDF, 287,479-byte Markdown & syntax Markdown.
+Baseline came from canonical sealed updater archive `viewright-0.1.131-4ed83e77`; candidate was
+installed seal `viewright-0.1.133-63acaa1d`. Earlier backup app failed signature validation & was not
+used. Candidate root Finder metadata was archived & removed for strict signature validation;
+executable/resource bytes were unchanged.
+
+Each run performed same 337 recorded semantic actions: seven visits, large Markdown Source/Hybrid
+transitions plus typing/undo/redo, source replacement & FreeText entry, twelve cycles across all
+seven tabs with PDF page/zoom changes, explicit PDFKit→PDF.js handoff for all five PDFs, then
+closing all seven tabs. Action logs compare equal after removing timestamps/observation metadata.
+FreeText entry was observed; these measurements do not qualify annotation reactivation fidelity.
+No OCR or disk save was requested. All fixture hashes remained unchanged.
+
+| Metric, owned physical footprint | 0.1.131 | 0.1.133 |
+|---|---:|---:|
+| Whole workload peak | 887.3 MB | 1,243.1 MB |
+| Idle after first six cycles | 625.7 MB | 907.3 MB |
+| Idle after all editors & twelve cycles | 504.3 MB | 1,030.5 MB |
+| Idle after all tabs closed, same process | 513.5 MB | 965.1 MB |
+| Closed-tab idle CPU, one core | 0.33% | 0.33% |
+
+Idle values are final-30-second medians within phases lasting at least 45 seconds. Each version kept
+one PID throughout: 10841 & 18330 respectively. Zero foreground violations. At respective peaks,
+native host footprint was 475.8/463.2 MB & WebContent 268.3/657.4 MB; extra footprint is mainly
+WebContent. These observations identify contribution, not its allocation/root cause. Fixed order
+was baseline then candidate; no OS-wide cache purge or statistical replicate was performed.
+Original historical 1,220.8 MB result remains separate; latest run independently reproduces issue.
+
+Original app data, WebKit, cache presence/absence & preferences restored with exact hashes;
+installed 0.1.133 retained & quit. Strict codesign & Gatekeeper checks pass. No build or publication.
+Raw evidence: `.cache/pdf-mixed-comparison-20261001/summary.json`, versioned samples/action logs,
+fixture manifest, screenshots & restoration receipt. REPL evidence-routing correction is recorded
+in adjacent note; baseline cycle/final captures & all resource samples remained intact.
