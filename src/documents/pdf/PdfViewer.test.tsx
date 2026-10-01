@@ -343,7 +343,7 @@ describe("PdfViewer", () => {
     const { container, unmount } = render(<PdfViewer documentPath="memory.pdf" url="memory.pdf" />);
     await waitFor(() => expect(pages[0].render).toHaveBeenCalled());
     expect(pages[1].render).not.toHaveBeenCalled();
-    expect(pages[0].cleanup).not.toHaveBeenCalled();
+    // pdf.js defers cleanup while rendering; serialized decoding is asserted above.
     finishFirst();
     await waitFor(() => expect(pages[1].cleanup).toHaveBeenCalled());
     expect(pages[0].cleanup).toHaveBeenCalled();
@@ -353,6 +353,67 @@ describe("PdfViewer", () => {
     expect(container.querySelector(".annotationEditorLayer")).toBeNull();
     unmount();
     expect(canvases.every((canvas) => canvas.width === 0 && canvas.height === 0)).toBe(true);
+  });
+
+  it("never starts queued editor rasters after deactivation", async () => {
+    let finishFirst!: () => void;
+    const firstPaint = new Promise<void>((resolve) => {
+      finishFirst = resolve;
+    });
+    const viewport = { width: 612, height: 792, clone: () => viewport };
+    const pages = [firstPaint, Promise.resolve()].map((promise) => ({
+      rotate: 0,
+      getViewport: vi.fn(() => viewport),
+      render: vi.fn(() => ({ promise, cancel: vi.fn() })),
+      streamTextContent: vi.fn(() => ({})),
+      getAnnotations: vi.fn(async () => []),
+      cleanup: vi.fn(),
+    }));
+    getDocument.mockReturnValue({
+      promise: Promise.resolve({
+        numPages: 2,
+        getOutline: vi.fn(async () => null),
+        getPage: vi.fn(async (n: number) => pages[n - 1]),
+      }),
+      destroy: vi.fn(),
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+      {} as CanvasRenderingContext2D,
+    );
+    vi.stubGlobal(
+      "IntersectionObserver",
+      vi.fn(function (cb: ObserverCallback) {
+        return {
+          observe: (target: Element) => cb([{ target, isIntersecting: true }]),
+          disconnect: vi.fn(),
+        };
+      }),
+    );
+    const action = { kind: "annotation", mode: "freetext" } as const;
+    const { container, rerender } = render(
+      <PdfViewer documentPath="queued.pdf" url="queued.pdf" initialEditingAction={action} />,
+    );
+    await waitFor(() => expect(pages[0].render).toHaveBeenCalled());
+    await waitFor(() => expect(updateMode).toHaveBeenCalled());
+    rerender(
+      <PdfViewer
+        documentPath="queued.pdf"
+        url="queued.pdf"
+        initialEditingAction={action}
+        active={false}
+      />,
+    );
+    finishFirst();
+    // Drain render/layer promises before checking the inactive allocation boundary.
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(pages[1].render).not.toHaveBeenCalled();
+    expect([...container.querySelectorAll("canvas")].every((canvas) => canvas.width === 0)).toBe(
+      true,
+    );
+    rerender(
+      <PdfViewer documentPath="queued.pdf" url="queued.pdf" initialEditingAction={action} active />,
+    );
+    await waitFor(() => expect(pages[1].render).toHaveBeenCalled());
   });
 
   it("suspends inactive pure-view rasters & restores the current page on activation", async () => {

@@ -858,8 +858,7 @@ export function PdfViewer({
   // biome-ignore lint/correctness/useExhaustiveDependencies: see comment above.
   const renderPage = useCallback(
     async (n: number) => {
-      const editorInitialized = () => pdfEditor.uiManagerRef.current !== null;
-      if (!activeRef.current && !editorInitialized()) return;
+      if (!activeRef.current) return;
       // §9.4: pages in the committed-but-unsaved candidate set render from the in-memory preview
       // document instead of the on-disk one, so unsaved source edits show as edited truth rather
       // than a DOM overlay (§3.2's "Committed, unsaved source edits display as edited").
@@ -955,7 +954,7 @@ export function PdfViewer({
       renderedRef.current.set(n, cleanup);
       rasterPendingRef.current.add(n);
       const requestRaster = async (): Promise<void> => {
-        if (disposed || rasterPainted || !initialRenderSettled) return;
+        if (disposed || !activeRef.current || rasterPainted || !initialRenderSettled) return;
         if (rasterRepaint) {
           const pending = rasterRepaint;
           await pending;
@@ -984,9 +983,9 @@ export function PdfViewer({
           let keepaliveRelease: (() => void) | null = null;
           try {
             await previousRender;
-            if (disposed || generation !== rasterGeneration) return;
+            if (disposed || !activeRef.current || generation !== rasterGeneration) return;
             page = await currentPdf.getPage(n);
-            if (disposed || generation !== rasterGeneration) return;
+            if (disposed || !activeRef.current || generation !== rasterGeneration) return;
             const dpr = boundedCanvasDpr(viewport, window.devicePixelRatio || 1);
             const canvas = document.createElement("canvas");
             pageCanvas = canvas;
@@ -1015,7 +1014,7 @@ export function PdfViewer({
               intent: renderIntent,
             });
             await renderTask.promise;
-            if (disposed || generation !== rasterGeneration) return;
+            if (disposed || !activeRef.current || generation !== rasterGeneration) return;
             rasterPainted = true;
             rasterPresentRef.current.add(n);
             logPerf("pdf:page-render", startedAt, "success");
@@ -1045,7 +1044,12 @@ export function PdfViewer({
         }
       };
       rasterRenderRef.current.set(n, requestRaster);
-      rasterDropRef.current.set(n, dropRaster);
+      rasterDropRef.current.set(n, () => {
+        // A partially built page has no complete editor layer to preserve. Remove its queued
+        // work/DOM so activation builds every layer again; only settled pages keep editor state.
+        if (!initialRenderSettled) cleanup();
+        else dropRaster();
+      });
 
       const previousRender = renderTailRef.current;
       let releaseRender!: () => void;
@@ -1055,7 +1059,7 @@ export function PdfViewer({
       try {
         await previousRender;
         if (disposed) return;
-        if (!activeRef.current && !editorInitialized()) {
+        if (!activeRef.current) {
           cleanup();
           return;
         }
@@ -1066,7 +1070,7 @@ export function PdfViewer({
           page.cleanup();
           return;
         }
-        if (!activeRef.current && !editorInitialized()) {
+        if (!activeRef.current) {
           page.cleanup();
           cleanup();
           return;

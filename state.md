@@ -2,7 +2,19 @@
 
 Last updated: 2026-10-01
 
-## 0.1.133 source / 0.1.133 installed — qualification in progress
+## 0.1.134 PDF inactive-render repair — qualification pending
+
+- Reproduced queued editor page rasterizing after tab deactivation; initialized editor manager
+  incorrectly bypassed activity checks. Source now rejects inactive render starts & queued
+  repaints; incomplete page layers are discarded so activation rebuilds complete surfaces.
+- Regression fails before repair & passes afterward; focused PDF viewer/editor/native handoff
+  checks pass 22 tests; all 2372 frontend tests, typecheck, lint & build pass.
+  Larger installed memory reduction remains to be measured.
+- New isolated 0.1.133 probes peak at 665.6 MB through seven mixed cycles; differing phase order
+  means they do not supersede earlier matched workload's 1243.1 MB peak. Runtime restored exactly.
+  Allocation maps & heap snapshots: `.cache/pdf-root-cause-20261001/`.
+
+## 0.1.134 source / 0.1.133 installed — qualification in progress
 
 - Matched larger resource test on 2026-10-01 fails reduction acceptance: same seven files & 337
   actions, twelve mixed Markdown/PDF cycles, all-five PDF.js handoffs. 0.1.131 peaks at 887.3 MB;
