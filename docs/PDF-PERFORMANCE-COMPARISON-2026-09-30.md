@@ -226,3 +226,44 @@ Existing signer backup/provisioned keychain location is required for signed inst
 Installed 0.1.133 remains quit, original runtime restored exactly, & no publication occurred.
 Evidence: `.cache/pdf-root-cause-20261001/`, including `build-134-final.log`, regression logs,
 full-suite/build logs, allocation maps & runtime-restoration receipt.
+
+## Devin SWE 2 probes — 2026-10-01
+
+Official Devin CLI 3000.11.3 ran `swe-2-high`, session `seemly-fine`. Root reviewed scripts,
+raw samples, model/session identity, transcript, reconnect & completed final control.
+One investigation turn reached its 20-minute limit; resumed control completed & cleanup passed.
+Production source stayed unchanged. Earlier installed matched peak remains **1,243.1 MB**.
+
+| Diagnostic workload | Observed outcome |
+|---|---|
+| Initialized single PDF, four switches, old/fixed viewer modules | Both release inactive page canvases; closed census 18/18 |
+| Old viewer module, twelve rapid switches | Zero observed inactive canvas pixels |
+| Four initialized PDFs, two rounds & scroll/deactivate, old/fixed viewer modules | Zero observed inactive canvas pixels in both; four documents remain open at final sample |
+| Intended 1.15 MB Markdown via bulk `Input.insertText` | Largest observed renderer RSS 5.35 GB; insertion roughly 180 seconds; exact raw-state proof missing |
+| 1.15 MB Markdown via direct CodeMirror transaction | Raw state/hash verified; largest observed renderer RSS 700.2 MB; data-read/dispatch/hash 1.465 seconds |
+
+Module controls replace only `PdfViewer.tsx` with pre-repair source using cache-only Vite plugin;
+remaining app source is current 0.1.134. These are hidden Chromium development workloads,
+not complete installed-build comparisons. RSS samples retain per-process PID/parent/type; they
+are neither WebKit physical footprint nor renderer-family sums presented as page memory.
+Observed peak is sampled maximum, not guarantee of every transient allocation being captured.
+
+Transaction control verifies 1,149,916 UTF-8 bytes / 1,149,908 UTF-16 units against four copies of
+original Markdown fixture, SHA256 `cd273207f9b140184609de74d1e18e952335d672e15f3c759df350798df5feac`.
+It reaches same projected text length as bulk-input case while avoiding multi-GB cost in this run.
+That makes bulk-input ingestion worth isolating; it does not prove app reconciliation costs nothing,
+qualify ordinary paste, or establish cause of installed mixed-workload growth. After GC, transaction
+heap is 81.1 MB; closing tabs balances acquired/released resources 7/7 with zero live resources.
+
+Separate offscreen WebKit diagnostic reached about 380 MB WebContent physical footprint & about
+102 MB after closing tabs. Scroll evaluation failed, process ownership relied on PID appearance,
+& fixed-module comparison was incomplete; this is partial engine evidence only. Original claims
+attributing WebKit Malloc bytes to canvases, ruling Markdown out, or declaring installed peak fixed
+were rejected. Existing queued-render regression proves source defect independently.
+
+Installed reader-only versus early-editor-handoff comparison remains explicit next discriminator.
+Root native automation reported locked Mac & failed automatic unlock; no ViewRight launch occurred.
+No new product patch, build, install or publication. All owned diagnostic processes & ports stopped;
+original app-data, WebKit, cache, preferences, unrelated audit & seven fixture hashes preserved.
+Evidence: `.cache/pdf-devin-probes-20261001/worker/`, final `control-monitor-receipt.json`,
+`root-review.json`, raw module/Markdown sample files & recorded failures.

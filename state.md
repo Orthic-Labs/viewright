@@ -2,6 +2,20 @@
 
 Last updated: 2026-10-01
 
+## Devin SWE 2 resource probes — 2026-10-01
+
+- Official Devin CLI ran `swe-2-high` with supervised transcript, reconnect & completion receipts.
+  Single-PDF, rapid-switch & four-PDF scroll controls show no old/fixed viewer-module difference
+  in hidden Chromium; inactive canvas pixels stay zero. This does not establish installed reduction.
+- Larger Markdown probes exposed bulk `Input.insertText` cost: largest observed renderer RSS
+  peaks at 5.35 GB over roughly 180 seconds. Direct CodeMirror transaction verifies identical
+  intended 1,149,916-byte fixture content by SHA256, completes data-read/dispatch/hash in 1.465
+  seconds & peaks at 700.2 MB; closed-tab census balances 7/7. Input case lacks exact raw-state
+  proof, so this is diagnostic input-method evidence, not product or version qualification.
+- Installed matched peak remains 1,243.1 MB; no new causal product repair is justified.
+  Native follow-up could not launch because Mac is locked. All diagnostic processes stopped,
+  original runtime hashes & seven fixture hashes preserved. Evidence: `.cache/pdf-devin-probes-20261001/`.
+
 ## 0.1.134 PDF inactive-render repair — qualification pending
 
 - Reproduced queued editor page rasterizing after tab deactivation; initialized editor manager
