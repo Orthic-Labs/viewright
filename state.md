@@ -2,26 +2,42 @@
 
 Last updated: 2026-10-03
 
-## 0.1.134 audit remediation — Windows verification pending
+## 0.1.134 audit remediation — Mac installed
 
 - Implemented 19 accepted source findings: native PDF identity/lifetime/panel repair, thumbnail
   cancellation, preview retirement, bounded Find cache, truthful resource census, print cleanup,
   font wire contract, text-save conflict protection, concurrent DOCX atomic writes, accessibility
   & documentation/release-entrypoint reconciliation. DOMPurify updated to 3.4.16; production
   dependency audit reports zero vulnerabilities.
-- Native macOS development replay confirms five-PDF reuse across router eviction with thumbnail
-  restoration, same-size/same-timestamp content replacement, 30-second parked-reader expiry &
-  zero native owners after terminal close & editor handoff. Installed Mac 0.1.133 remains unchanged; these checks
-  do not establish lower whole-app peak or settled memory.
+- Signed/notarized universal seal `viewright-0.1.134-04c5411d` built from
+  `04c5411d9468cd66b3f910c88067f0b32eb25094` & installed at `/Applications/ViewRight.app`.
+  Installed executable matches sealed bytes; strict codesign, Gatekeeper, stapler & universal
+  slices pass. DMG SHA256: `a00e5707499948d40b0d89b43973ed3b0aa2e7ed566a64a1ed75e9bf6e3630c6`.
+  Previous 0.1.133 bundle is retained for recovery. Windows follow-up paused per user instruction.
+- Installed replay passes five-PDF switching/zoom, thumbnail restoration, page-50 navigation,
+  native/editor handoff, terminal close & 30-second expiry. Observed 18 reader reuses across 36
+  native opens, zero native owners after cleanup & zero new runtime errors. Source correction
+  & FreeText saves clear dirty state, survive native reopen & preserve siblings, both pages &
+  annotation appearance bytes. Opaque six-page images render in native reader, editor & print
+  preview; preview cancelled. Historical image fixture was fully transparent & excluded from
+  visible-image acceptance; fresh opaque fixture is recorded in installed evidence.
+- Bounded installed regression peaks at 713.3 MB owned-coalition physical footprint, settles at
+  435.4 MB & averages 0.057% CPU of one core over final 30 seconds, with zero foreground
+  activations. This workload is distinct from prior 337-action comparator & does not establish
+  matched installed memory reduction. Native development evidence separately verifies
+  same-size/same-timestamp content replacement.
 - Final JS verification passes 2,410 tests; Rust format/check/guards/tests/Clippy pass with 316
   distinct tests. Two fresh browser runs pass PDF source/annotation saves. FreeText save plans
   accept synchronous PDF.js normalization while preserving concurrent edits. Independent Oracle
-  review found no remaining source outcome/safety blockers. Windows validation remains pending.
-- Owned native test processes stopped; all 9 development-data files restored with matching hashes.
+  review found no remaining source or Mac delivery outcome/safety blockers.
+- Test processes stopped; 9 original development-data files & all 48 original installed-runtime
+  files restored with matching hashes before relaunch. Original session reopened in 0.1.134.
+  Unrelated browserQa.ts & LENS audit edits restored exactly. No R2 publication performed.
 - Original Audit remains incomplete (5/78 native providers, missing authentic plan/sandbox
-  evidence); source remediation does not certify whole-repository clearance. Raw Audit evidence
+  evidence); remediation does not certify whole-repository clearance. Frozen Audit evidence
   remains unchanged in `.audit/2026-10-03-full-pdf-resources/`; remediation ledger is
-  `remediation.md`, runtime/check logs are `.cache/audit-fixes-20261003/`.
+  `remediation.md`. Build/install receipts & installed regression evidence:
+  `.cache/audit-fixes-20261003/`, including `installed-134-proof/`.
 
 ## Devin SWE 2 resource probes — 2026-10-01
 
