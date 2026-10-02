@@ -5,6 +5,7 @@ import { render, screen, fireEvent, waitFor, act, cleanup } from "@testing-libra
 import { afterEach } from "vitest";
 import { SettingsProvider } from "../settings/settings";
 import { LIVE_TAB_LIMIT } from "./tabMountPolicy";
+import * as platform from "../platform";
 
 // Shell-level workflow tests: real App orchestration (open/save/dirty/close/routing) over a mocked
 // Tauri bridge + library and a lightweight DocumentRouter stub. jsdom is the right harness here —
@@ -45,6 +46,9 @@ const h = vi.hoisted(() => ({
   },
   savedSetupRecoveries: [] as unknown[],
   destroyedWindows: 0,
+  nativePdfPrint: vi.fn(async () => true),
+  nativePdfClosePath: vi.fn(async () => {}),
+  nativeRuntime: false,
   settingsMirrorGet: vi.fn(async () => null as string | null),
   // Captured app-event handlers (e.g. "file-changed") so a test can drive the watcher deterministically.
   appEvents: new Map<string, (arg: unknown) => void>(),
@@ -71,7 +75,7 @@ vi.mock("../state/tauriBridge", () => {
                 : "txt";
   };
   return {
-    inTauri: () => false, // skip the Tauri window-close listener (no @tauri-apps/api in jsdom)
+    inTauri: () => h.nativeRuntime,
     installExternalLinkGuard: vi.fn(),
     openFileDialog: vi.fn(async () => h.openPath),
     saveFileDialog: vi.fn(async () => h.savePath),
@@ -80,6 +84,7 @@ vi.mock("../state/tauriBridge", () => {
       displayName: path.split(/[\\/]/).pop(),
       format: fmt(path),
       content: h.files.get(path) ?? "",
+      sourceSha256: "fixture-hash",
       assetUrl: path.toLowerCase().endsWith(".pdf")
         ? "viewright-stream://pdf/test"
         : fmt(path) === "image"
@@ -150,6 +155,10 @@ vi.mock("./documentPrinting", () => ({
   printHtmlMarkup: vi.fn(async () => true),
 }));
 
+vi.mock("../documents/pdf/macPdfNativeBridge", () => ({
+  nativePdfClosePath: h.nativePdfClosePath,
+}));
+
 vi.mock("@tauri-apps/plugin-updater", () => ({
   check: updater.check,
 }));
@@ -174,6 +183,7 @@ type MockRouterProps = {
   onDocxChange: () => void;
   onPdfViewState?: (state: { page: number; scale: number; fit: string }) => void;
   onPdfDirtyChange?: (dirty: boolean) => void;
+  registerPdfPrint?: (print: (() => Promise<boolean>) | null) => void;
   onImageChange: () => void;
   registerImageSave: (
     save:
@@ -210,6 +220,7 @@ vi.mock("../documents/DocumentRouter", async () => {
         onDocxChange,
         onPdfViewState,
         onPdfDirtyChange,
+        registerPdfPrint,
         onImageChange,
         registerImageSave,
         registerDocxSave,
@@ -238,6 +249,11 @@ vi.mock("../documents/DocumentRouter", async () => {
           });
           return () => registerDocxSave(null);
         }, [doc.format, registerDocxSave]);
+        useLayoutEffect(() => {
+          if (doc.format !== "pdf" || !registerPdfPrint) return;
+          registerPdfPrint(h.nativePdfPrint);
+          return () => registerPdfPrint(null);
+        }, [doc.format, registerPdfPrint]);
         useLayoutEffect(() => {
           if (doc.format !== "md" || !registerMarkdownExport) return;
           registerMarkdownExport({
@@ -328,6 +344,7 @@ import {
   saveFileDialog,
   watchFile,
   watchFiles,
+  writeDocument,
 } from "../state/tauriBridge";
 import { recordRecent } from "../state/library";
 
@@ -358,6 +375,10 @@ beforeEach(() => {
   h.files.clear();
   h.writes.length = 0;
   h.byteWrites.length = 0;
+  h.nativePdfPrint.mockReset();
+  h.nativePdfPrint.mockResolvedValue(true);
+  h.nativePdfClosePath.mockReset().mockResolvedValue(undefined);
+  h.nativeRuntime = false;
   h.mounts.clear();
   h.routerRenders.clear();
   h.docxSaverCalls = 0;
@@ -571,8 +592,9 @@ describe("App shell workflows", () => {
 
     act(() => h.appEvents.get("prepare-setup")?.(null));
 
-    expect(await screen.findByText(/Save or close edited.pdf before installing the update/))
-      .toBeInTheDocument();
+    expect(
+      await screen.findByText(/Save or close edited.pdf before installing the update/),
+    ).toBeInTheDocument();
     expect(h.savedSetupRecoveries).toHaveLength(0);
     expect(h.destroyedWindows).toBe(0);
     expect(h.byteWrites).toHaveLength(0);
@@ -865,6 +887,30 @@ describe("App shell workflows", () => {
     expect(screen.queryByText("unsaved")).not.toBeInTheDocument();
   });
 
+  it("refreshes source identity before keeping local edits after an external change", async () => {
+    h.openPath = "/test/a.md";
+    h.files.set("/test/a.md", "v1");
+    renderApp();
+    press("o");
+    const editor = await screen.findByTestId("editor");
+    await waitFor(() => expect(editor).toHaveValue("v1"));
+    fireEvent.change(editor, { target: { value: "typed" } });
+    await waitFor(() => expect(screen.getByText("unsaved")).toBeInTheDocument());
+
+    h.files.set("/test/a.md", "v2 from disk");
+    act(() => h.appEvents.get("file-changed")?.("/test/a.md"));
+    await waitFor(() => expect(screen.getByText("File changed on disk")).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: "Keep my changes" }));
+    await waitFor(() => expect(screen.queryByText("File changed on disk")).toBeNull());
+    expect(editor).toHaveValue("typed");
+
+    fireEvent.click(screen.getByTestId("router-save"));
+    await waitFor(() =>
+      expect(writeDocument).toHaveBeenCalledWith("/test/a.md", "typed", undefined, "fixture-hash"),
+    );
+  });
+
   it("creates a new untitled text document", async () => {
     renderApp();
     press("n"); // Ctrl+N
@@ -1077,6 +1123,37 @@ describe("App shell workflows", () => {
     // A was kept warm the whole time → exactly one mount each, no reload-on-switch.
     expect(h.mounts.get("/test/a.md")).toBe(1);
     expect(h.mounts.get("/test/b.md")).toBe(1);
+  });
+
+  it("releases a cold native PDF only when its document tab closes", async () => {
+    const firstPath = "/test/native-0.pdf";
+    renderApp();
+    for (let index = 0; index < 5; index++) {
+      h.openPath = `/test/native-${index}.pdf`;
+      h.files.set(h.openPath, `pdf-${index}`);
+      press("o");
+      await waitFor(() =>
+        expect(screen.getByTestId("live-router-text")).toHaveTextContent(`pdf-${index}`),
+      );
+    }
+    await waitFor(() =>
+      expect(document.querySelector(`[data-vr-document-path="${firstPath}"]`)).not.toHaveAttribute(
+        "data-vr-router-state",
+        "live",
+      ),
+    );
+    expect(h.mounts.get(firstPath)).toBe(1);
+    expect(h.nativePdfClosePath).not.toHaveBeenCalled();
+    const mac = vi.spyOn(platform, "isMac").mockReturnValue(true);
+    h.nativeRuntime = true;
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Close native-0" }));
+      await waitFor(() => expect(h.nativePdfClosePath).toHaveBeenCalledExactlyOnceWith(firstPath));
+      expect(screen.getByTestId("live-router-text")).toHaveTextContent("pdf-4");
+    } finally {
+      mac.mockRestore();
+      h.nativeRuntime = false;
+    }
   });
 
   it.each(["txt", "md", "html"])(
@@ -1541,9 +1618,30 @@ describe("App shell workflows", () => {
     // Generous timeout: the print flow (press → resolve the PDF stream URL → printPdf) is async and
     // can exceed testing-library's 1000ms waitFor default under heavy parallel-suite load — this test
     // passed in isolation but intermittently timed out at ~1042ms in the full suite.
-    await waitFor(() => expect(printPdf).toHaveBeenCalledWith("viewright-stream://pdf/test"), {
+    await waitFor(() => expect(h.nativePdfPrint).toHaveBeenCalledTimes(1), {
       timeout: 5000,
     });
+    expect(printPdf).not.toHaveBeenCalled();
+    expect(printCurrentWebview).not.toHaveBeenCalled();
+  }, 10_000);
+
+  it("reports native PDF print failure without silently falling back to stream printing", async () => {
+    h.openPath = "/test/form.pdf";
+    h.nativePdfPrint.mockRejectedValueOnce(new Error("native printer unavailable"));
+    renderApp();
+    press("o");
+    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("pdf"));
+
+    press("p");
+
+    await waitFor(
+      () => expect(screen.getByText("Couldn't open print dialog")).toBeInTheDocument(),
+      {
+        timeout: 5000,
+      },
+    );
+    expect(h.nativePdfPrint).toHaveBeenCalledTimes(1);
+    expect(printPdf).not.toHaveBeenCalled();
     expect(printCurrentWebview).not.toHaveBeenCalled();
   }, 10_000);
 

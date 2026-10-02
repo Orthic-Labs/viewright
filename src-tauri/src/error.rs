@@ -18,6 +18,8 @@ pub enum ViewRightError {
     Io(String),
     /// The encoding could not be determined or applied.
     Encoding(String),
+    /// The source changed after it was opened and before an in-place save committed.
+    WriteConflict(String),
     /// The clipboard operation failed.
     Clipboard(String),
     /// A dialog operation was cancelled or failed.
@@ -41,6 +43,7 @@ impl std::fmt::Display for ViewRightError {
             Self::DocumentTooLarge(m) => write!(f, "document too large: {m}"),
             Self::Io(m) => write!(f, "I/O error: {m}"),
             Self::Encoding(m) => write!(f, "encoding error: {m}"),
+            Self::WriteConflict(m) => write!(f, "write conflict: {m}"),
             Self::Clipboard(m) => write!(f, "clipboard error: {m}"),
             Self::Dialog(m) => write!(f, "dialog error: {m}"),
             Self::Watch(m) => write!(f, "watch error: {m}"),
@@ -110,6 +113,7 @@ mod tests {
             ViewRightError::DocumentTooLarge("huge.pdf".into()),
             ViewRightError::Io("disk full".into()),
             ViewRightError::Encoding("bad bytes".into()),
+            ViewRightError::WriteConflict("changed".into()),
             ViewRightError::Clipboard("no clipboard".into()),
             ViewRightError::Dialog("cancelled".into()),
             ViewRightError::Watch("watch failed".into()),
@@ -131,6 +135,7 @@ mod tests {
                 | ViewRightError::DocumentTooLarge(m)
                 | ViewRightError::Io(m)
                 | ViewRightError::Encoding(m)
+                | ViewRightError::WriteConflict(m)
                 | ViewRightError::Clipboard(m)
                 | ViewRightError::Dialog(m)
                 | ViewRightError::Watch(m)

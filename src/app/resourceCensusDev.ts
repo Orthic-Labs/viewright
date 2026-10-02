@@ -158,9 +158,13 @@ function resourceMatrixTransfer() {
   };
 }
 
-function resourceMatrixReady(format: ResourceMatrixFormat, census: ResourceCensus): boolean {
+export function resourceMatrixReady(format: ResourceMatrixFormat, census: ResourceCensus): boolean {
   if (format === "shell") return census.heavy === 0;
-  if (format === "pdf") return (census.byKind["pdf-page-canvas"] ?? 0) > 0;
+  if (format === "pdf") {
+    return (
+      (census.byKind["pdf-page-canvas"] ?? 0) > 0 || (census.byKind["pdf-native-reader"] ?? 0) > 0
+    );
+  }
   return (census.byFormat[format]?.live ?? 0) > 0;
 }
 

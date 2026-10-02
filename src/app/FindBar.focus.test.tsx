@@ -70,4 +70,17 @@ describe("FindBar focus-on-open", () => {
 
     expect(screen.queryByText("1 / 1")).not.toBeNull();
   });
+
+  it("announces current match status through a polite live region", async () => {
+    const provider = {
+      ...stubProvider(),
+      find: async () => ({ count: 2, activeIndex: 0 }),
+    } as SearchProvider;
+    render(<FindBar provider={provider} onClose={() => {}} />);
+
+    fireEvent.change(screen.getByLabelText("Find text"), { target: { value: "alpha" } });
+
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Match 1 of 2"));
+    expect(screen.getByRole("status").getAttribute("aria-live")).toBe("polite");
+  });
 });

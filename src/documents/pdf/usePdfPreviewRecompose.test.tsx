@@ -123,6 +123,110 @@ describe("usePdfPreviewRecompose lifecycle", () => {
     expect(harness.refs.renderPageRef.current).not.toHaveBeenCalled();
   });
 
+  it("waits for superseded task teardown before starting latest preview load", async () => {
+    const firstLoading = deferred<PDFDocumentProxy>();
+    let finishDestroy!: () => void;
+    const destroyDone = new Promise<void>((resolve) => {
+      finishDestroy = resolve;
+    });
+    const first = {
+      promise: firstLoading.promise,
+      destroyed: false,
+      destroy: vi.fn(async () => {
+        await destroyDone;
+        first.destroyed = true;
+      }),
+    } as unknown as PreviewTask;
+    const second = taskFor(Promise.resolve({} as PDFDocumentProxy));
+    mocks.getDocument.mockReturnValueOnce(first).mockReturnValueOnce(second);
+    const harness = setup();
+
+    await act(async () => {
+      harness.publish();
+      await flushMicrotasks();
+    });
+    expect(mocks.getDocument).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      harness.publish();
+      await flushMicrotasks();
+    });
+    expect(mocks.getDocument).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      harness.publish();
+      await flushMicrotasks();
+    });
+
+    await act(async () => {
+      finishDestroy();
+      await flushMicrotasks();
+    });
+    expect(mocks.getDocument).toHaveBeenCalledTimes(2);
+  });
+
+  it("defers replacement when pending teardown exceeds its bound", async () => {
+    const loading = deferred<PDFDocumentProxy>();
+    const destroyNever = new Promise<void>(() => undefined);
+    const first = {
+      promise: loading.promise,
+      destroyed: false,
+      destroy: vi.fn(async () => destroyNever),
+    } as unknown as PreviewTask;
+    mocks.getDocument.mockReturnValue(first);
+    const harness = setup();
+
+    await act(async () => {
+      harness.publish();
+      await flushMicrotasks();
+    });
+    await act(async () => {
+      harness.publish();
+      await new Promise((resolve) => setTimeout(resolve, 550));
+    });
+
+    expect(mocks.getDocument).toHaveBeenCalledTimes(1);
+  });
+
+  it("admits only one newer candidate while published teardown is pending", async () => {
+    const destroyDone = deferred<void>();
+    const first = taskFor(Promise.resolve({} as PDFDocumentProxy));
+    first.destroy = vi.fn(async () => {
+      await destroyDone.promise;
+      first.destroyed = true;
+    });
+    const second = taskFor(Promise.resolve({} as PDFDocumentProxy));
+    const third = taskFor(Promise.resolve({} as PDFDocumentProxy));
+    mocks.getDocument
+      .mockReturnValueOnce(first)
+      .mockReturnValueOnce(second)
+      .mockReturnValueOnce(third);
+    const harness = setup();
+
+    await act(async () => {
+      harness.publish();
+      await flushMicrotasks();
+    });
+    await act(async () => {
+      harness.publish();
+      await flushMicrotasks();
+    });
+    expect(mocks.getDocument).toHaveBeenCalledTimes(2);
+    expect(first.destroy).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      harness.publish();
+      await flushMicrotasks();
+    });
+    expect(mocks.getDocument).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      destroyDone.resolve();
+      await flushMicrotasks();
+    });
+    expect(mocks.getDocument).toHaveBeenCalledTimes(3);
+  });
+
   it("invalidates pending loads on path change", async () => {
     const loading = deferred<PDFDocumentProxy>();
     const task = taskFor(loading.promise);

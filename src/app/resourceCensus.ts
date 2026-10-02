@@ -33,6 +33,10 @@ export type ResourceKind =
   | "docx-editor"
   | "pdf-document"
   | "pdf-worker"
+  | "pdf-preview-worker"
+  | "pdf-preview-document"
+  | "pdf-native-reader"
+  | "pdf-native-parked-reader"
   | "pdf-page-canvas"
   | "image-viewer"
   | "image-decoded"
@@ -59,6 +63,10 @@ const RUNTIME_CLASS: Record<ResourceKind, RuntimeClass> = {
   "docx-editor": "heavy",
   "pdf-document": "heavy",
   "pdf-worker": "heavy",
+  "pdf-preview-worker": "heavy",
+  "pdf-preview-document": "heavy",
+  "pdf-native-reader": "heavy",
+  "pdf-native-parked-reader": "heavy",
   "pdf-page-canvas": "heavy",
   "image-viewer": "heavy",
   "image-decoded": "heavy",
@@ -153,7 +161,9 @@ export function acquireResource(acquisition: ResourceAcquisition): () => void {
  */
 export function updateResource(
   release: () => void,
-  patch: Pick<ResourceAcquisition, "dirty" | "stateExternalized" | "estimatedBytes">,
+  patch: Partial<
+    Pick<ResourceAcquisition, "kind" | "dirty" | "stateExternalized" | "estimatedBytes">
+  >,
 ): boolean {
   const entry = findEntry(release);
   if (!entry) return false;

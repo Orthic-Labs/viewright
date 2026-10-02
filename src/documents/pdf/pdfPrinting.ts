@@ -34,51 +34,67 @@ pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 export async function printPdfBytes(bytes: ArrayBuffer | Uint8Array): Promise<boolean> {
   const data = bytes instanceof Uint8Array ? bytes.slice() : new Uint8Array(bytes.slice(0));
   const loadingTask = pdfjs.getDocument({ data });
-  const doc = await withTimeout(loadingTask.promise, 20_000, "pdf.js getDocument timed out");
   try {
-    const pageImages: Array<{ src: string; width: number; height: number }> = [];
-    for (let i = 1; i <= doc.numPages; i++) {
-      const page = await withTimeout(doc.getPage(i), 20_000, `pdf.js getPage(${i}) timed out`);
-      const viewport = page.getViewport({ scale: 2 });
-      const canvas = document.createElement("canvas");
-      canvas.width = viewport.width;
-      canvas.height = viewport.height;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) continue;
-      await withTimeout(
-        page.render({ canvas, canvasContext: ctx, viewport }).promise,
-        30_000,
-        `pdf.js render(page ${i}) timed out`,
-      );
-      pageImages.push({
-        src: canvas.toDataURL("image/png"),
-        width: viewport.width / 2,
-        height: viewport.height / 2,
-      });
-      page.cleanup();
-    }
-    if (pageImages.length === 0) return false;
+    const doc = await withTimeout(loadingTask.promise, 20_000, "pdf.js getDocument timed out");
+    let mountedPages = 0;
     return await printHost(async (host) => {
-      const firstPage = pageImages[0];
-      const pageSize = document.createElement("style");
-      // PDF.js viewport units at scale 1 are PDF points. Matching @page to those dimensions makes
-      // each raster image exactly one printer sheet; width-only fitting spilled an A4 PDF onto
-      // Letter's next sheet, which looked like alternating blank pages.
-      pageSize.textContent = `@page { size: ${firstPage.width}pt ${firstPage.height}pt; margin: 0; }`;
-      host.appendChild(pageSize);
-      for (const { src } of pageImages) {
-        // WKWebView rounds a full-sheet replaced element just beyond its fragment boundary, even
-        // when its PDF aspect ratio exactly matches @page. A half-percent inset leaves enough
-        // physical headroom to keep every raster page in its printable fragment.
-        await mountPrintImage(
-          host,
-          src,
-          "box-sizing:border-box;display:block;width:99.5%;height:auto;margin:0 auto;break-inside:avoid;page-break-inside:avoid;",
-        );
+      for (let i = 1; i <= doc.numPages; i++) {
+        const page = await withTimeout(doc.getPage(i), 20_000, `pdf.js getPage(${i}) timed out`);
+        try {
+          const viewport = page.getViewport({ scale: 2 });
+          const canvas = document.createElement("canvas");
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+          try {
+            const ctx = canvas.getContext("2d");
+            if (!ctx) throw new Error(`PDF print page ${i} has no 2D canvas context`);
+            const renderTask = page.render({ canvas, canvasContext: ctx, viewport });
+            try {
+              await withTimeout(renderTask.promise, 30_000, `pdf.js render(page ${i}) timed out`);
+            } catch (error) {
+              // A timeout only races the promise; cancel the underlying render before cleanup and
+              // backing-store release so a late worker completion cannot paint a detached canvas.
+              renderTask.cancel?.();
+              throw error;
+            }
+
+            if (mountedPages === 0) {
+              const pageSize = document.createElement("style");
+              // PDF.js viewport units at scale 1 are PDF points. Matching @page to those dimensions
+              // makes each raster image exactly one printer sheet; width-only fitting spilled an A4
+              // PDF onto Letter's next sheet, which looked like alternating blank pages.
+              pageSize.textContent = `@page { size: ${viewport.width / 2}pt ${viewport.height / 2}pt; margin: 0; }`;
+              host.appendChild(pageSize);
+            }
+
+            // Prepare one page at a time. The host must retain every decoded image for native print,
+            // but no second all-pages `pageImages` array or canvas backing stores are retained while
+            // later pages render. Data URLs remain the portable representation required by the
+            // Windows preview webview and by WKWebView's raster print path.
+            const src = canvas.toDataURL("image/png");
+            await mountPrintImage(
+              host,
+              src,
+              "box-sizing:border-box;display:block;width:99.5%;height:auto;margin:0 auto;break-inside:avoid;page-break-inside:avoid;",
+            );
+            mountedPages += 1;
+          } finally {
+            // Explicitly release temporary raster backing store before preparing next page.
+            canvas.width = 0;
+            canvas.height = 0;
+          }
+        } finally {
+          page.cleanup();
+        }
       }
+      return mountedPages > 0;
     });
   } finally {
-    void loadingTask.destroy();
+    try {
+      await withTimeout(loadingTask.destroy(), 5_000, "pdf.js print cleanup timed out");
+    } catch {
+      // Cleanup failure must not become an unhandled rejection or replace the print error.
+    }
   }
 }
 

@@ -6,6 +6,7 @@ const printCurrentWebview = vi.hoisted(() => vi.fn(async () => true));
 vi.mock("../state/tauriBridge", () => ({ printCurrentWebview }));
 const openPrintPreviewWindow = vi.hoisted(() => vi.fn(async () => false));
 vi.mock("./nativePrintPreview", () => ({ openPrintPreviewWindow }));
+vi.mock("../platform", () => ({ isWindows: () => true }));
 
 const getDocument = vi.hoisted(() => vi.fn());
 const GlobalWorkerOptions = vi.hoisted(() => ({ workerSrc: "" }));
@@ -218,6 +219,42 @@ describe("documentPrinting", () => {
       const printed = await printPromise;
       expect(printed).toBe(true);
       decodeSpy.mockRestore();
+    });
+
+    it("bounds image decode/load fallback when both never settle", async () => {
+      vi.useFakeTimers();
+      try {
+        vi.spyOn(HTMLImageElement.prototype, "decode").mockRejectedValue(
+          new Error("decode failed"),
+        );
+        const pending = printImageDataUrl("data:image/png;base64,AAAA");
+        const rejection = expect(pending).rejects.toThrow("Print image load timed out");
+        await vi.advanceTimersByTimeAsync(30_000);
+        await rejection;
+        expect(document.body.querySelector("[data-vr-print-host]")).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("rejects failed image loading before opening print & releases its timer", async () => {
+      vi.useFakeTimers();
+      try {
+        vi.spyOn(HTMLImageElement.prototype, "decode").mockRejectedValue(
+          new Error("decode failed"),
+        );
+        const pending = printImageDataUrl("data:image/png;base64,BROKEN");
+        const rejection = expect(pending).rejects.toThrow("Print image failed to load");
+        await vi.advanceTimersByTimeAsync(0);
+        const img = document.body.querySelector("[data-vr-print-host] img") as HTMLImageElement;
+        img.onerror?.(new Event("error"));
+        await rejection;
+        expect(printCurrentWebview).not.toHaveBeenCalled();
+        expect(document.body.querySelector("[data-vr-print-host]")).toBeNull();
+        expect(vi.getTimerCount()).toBe(0);
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 

@@ -5,6 +5,13 @@ import { findLiteralMatches } from "../searchUtils";
 import { MARK_ACTIVE_BG, MARK_BG, highlightSpan, type Match } from "./pdfShared";
 
 const NO_RESULT: SearchResult = { count: 0, activeIndex: -1 };
+export const PDF_SEARCH_CACHE_MAX_BYTES = 8 * 1024 * 1024;
+
+function textBytes(text: string): number {
+  // UTF-16 storage is a safe upper bound for this in-memory cache and avoids allocating a second
+  // encoded copy merely to account for it.
+  return text.length * 2;
+}
 
 /**
  * Read page text through same streaming API used by rendered text layers. WKWebView's PDF.js worker
@@ -13,11 +20,20 @@ const NO_RESULT: SearchResult = { count: 0, activeIndex: -1 };
  */
 export async function readPdfPageText(
   page: Awaited<ReturnType<PDFDocumentProxy["getPage"]>>,
+  signal?: AbortSignal,
 ): Promise<string> {
   const reader = page.streamTextContent().getReader();
   const items: string[] = [];
+  let canceled = false;
+  const cancelRead = () => {
+    if (canceled) return;
+    canceled = true;
+    void reader.cancel().catch(() => undefined);
+  };
+  signal?.addEventListener("abort", cancelRead, { once: true });
   try {
     while (true) {
+      if (signal?.aborted) throw new DOMException("Search canceled", "AbortError");
       const { done, value } = await reader.read();
       if (done) break;
       for (const item of value.items) {
@@ -25,6 +41,8 @@ export async function readPdfPageText(
       }
     }
   } finally {
+    signal?.removeEventListener("abort", cancelRead);
+    if (signal?.aborted) cancelRead();
     reader.releaseLock();
   }
   return items.join(" ");
@@ -58,6 +76,8 @@ export function usePdfSearch({
   const [activeIdx, setActiveIdx] = useState(0);
 
   const pageTextRef = useRef<Map<number, string>>(new Map()); // page → original-case text (find cache)
+  const pageTextBytesRef = useRef(0);
+  const searchAbortRef = useRef<AbortController | null>(null);
   const queryRef = useRef(""); // committed query, read by the viewer's renderPage to highlight
   const optionsRef = useRef<SearchOptions>(opts); // current options, read by renderPage's highlight
   const activeMarkRef = useRef<HTMLElement | null>(null);
@@ -73,6 +93,24 @@ export function usePdfSearch({
   matchesLenRef.current = matches.length;
   activeIdxRef.current = activeIdx;
 
+  const cachePageText = useCallback((page: number, text: string) => {
+    const previous = pageTextRef.current.get(page);
+    if (previous !== undefined) pageTextBytesRef.current -= textBytes(previous);
+    pageTextRef.current.delete(page);
+    const bytes = textBytes(text);
+    if (bytes <= PDF_SEARCH_CACHE_MAX_BYTES) {
+      pageTextRef.current.set(page, text);
+      pageTextBytesRef.current += bytes;
+    }
+    while (pageTextBytesRef.current > PDF_SEARCH_CACHE_MAX_BYTES) {
+      const oldest = pageTextRef.current.keys().next().value as number | undefined;
+      if (oldest === undefined) break;
+      const oldText = pageTextRef.current.get(oldest) ?? "";
+      pageTextRef.current.delete(oldest);
+      pageTextBytesRef.current -= textBytes(oldText);
+    }
+  }, []);
+
   // --- Find: extract text, count matches, navigate -------------------------------
   // NOTE (approximate by design): the match COUNT comes from each page's getTextContent() items
   // joined with a space, while the highlight <mark>s are applied per rendered text-layer span. A
@@ -82,6 +120,9 @@ export function usePdfSearch({
     async (raw: string, options: SearchOptions, notifyListeners = false): Promise<Match[]> => {
       const pdf = pdfRef.current;
       const q = raw.trim();
+      searchAbortRef.current?.abort();
+      const controller = new AbortController();
+      searchAbortRef.current = controller;
       const seq = ++searchSeqRef.current; // supersede any in-flight search (rapid typing on big docs)
       if (!pdf || !q) {
         setMatches([]);
@@ -100,8 +141,8 @@ export function usePdfSearch({
       // publishes just flatten the counts in page order. Rescanning every page's text on every
       // chunk publish was quadratic on big PDFs (125 chunks × 1000 pages of regex work).
       const counts = new Map<number, number>();
-      const scanPage = (n: number) => {
-        counts.set(n, findLiteralMatches(pageTextRef.current.get(n) ?? "", q, options).length);
+      const scanPage = (n: number, text = pageTextRef.current.get(n) ?? "") => {
+        counts.set(n, findLiteralMatches(text, q, options).length);
       };
       for (let n = 1; n <= pdf.numPages; n++) {
         if (pageTextRef.current.has(n)) scanPage(n);
@@ -115,24 +156,30 @@ export function usePdfSearch({
         return found;
       };
       for (let i = 0; i < pending.length; i += CHUNK) {
-        if (searchSeqRef.current !== seq) return []; // a newer query started — abandon this one
+        if (searchSeqRef.current !== seq || controller.signal.aborted) return [];
         const chunk = pending.slice(i, i + CHUNK);
         await Promise.all(
           chunk.map(async (n) => {
             try {
               const page = await pdf.getPage(n);
-              pageTextRef.current.set(n, await readPdfPageText(page));
+              const text = await readPdfPageText(page, controller.signal);
+              if (controller.signal.aborted) return;
+              cachePageText(n, text);
+              scanPage(n, text);
             } catch {
-              pageTextRef.current.set(n, "");
+              if (!controller.signal.aborted) {
+                cachePageText(n, "");
+                scanPage(n, "");
+              }
             }
           }),
         );
-        if (searchSeqRef.current !== seq) return []; // superseded during extraction — don't clobber newer matches
-        for (const n of chunk) scanPage(n);
+        if (searchSeqRef.current !== seq || controller.signal.aborted) return [];
         // Publish a growing count as each chunk lands instead of staying blank until the whole
         // document is scanned; the active index is only committed once, after the final chunk.
         if (i + CHUNK < pending.length) setMatches(flatten());
       }
+      if (searchSeqRef.current !== seq || controller.signal.aborted) return [];
       const found = flatten();
       const nextResult: SearchResult = {
         count: found.length,
@@ -155,7 +202,7 @@ export function usePdfSearch({
       }
       return found;
     },
-    [pdfRef],
+    [cachePageText, pdfRef],
   );
 
   // A scanned page's empty text layer caches "" forever, leaving later OCR text invisible to find.
@@ -163,12 +210,14 @@ export function usePdfSearch({
   // recount an already-committed query through the same guarded search path.
   const setPageText = useCallback(
     (page: number, text: string): void => {
-      pageTextRef.current.set(page, text);
+      cachePageText(page, text);
       if (queryRef.current) void runSearch(queryRef.current, optionsRef.current, true);
     },
-    [runSearch],
+    [cachePageText, runSearch],
   );
   const invalidatePageText = useCallback((page: number): void => {
+    const previous = pageTextRef.current.get(page);
+    if (previous !== undefined) pageTextBytesRef.current -= textBytes(previous);
     pageTextRef.current.delete(page);
   }, []);
 
@@ -216,6 +265,8 @@ export function usePdfSearch({
   const providerClose = useCallback(() => {
     searchResultListenersRef.current.clear();
     searchSeqRef.current++;
+    searchAbortRef.current?.abort();
+    searchAbortRef.current = null;
     setCommittedQuery("");
     setMatches([]);
     setActiveIdx(0);
@@ -248,11 +299,21 @@ export function usePdfSearch({
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset state when the document URL changes.
   useEffect(() => {
     pageTextRef.current.clear();
+    pageTextBytesRef.current = 0;
+    searchAbortRef.current?.abort();
+    searchAbortRef.current = null;
     searchSeqRef.current++;
     activeMarkRef.current = null;
     setCommittedQuery("");
     setMatches([]);
     setActiveIdx(0);
+    return () => {
+      searchSeqRef.current++;
+      searchAbortRef.current?.abort();
+      searchAbortRef.current = null;
+      pageTextRef.current.clear();
+      pageTextBytesRef.current = 0;
+    };
   }, [url]);
 
   // Re-apply highlights to all *currently-rendered* text layers when the query OR options change —

@@ -27,6 +27,9 @@ export function PdfThumbnails({
   const slotRefs = useRef<Map<number, HTMLDivElement>>(new Map());
   const renderedRef = useRef<Set<number>>(new Set());
   const visibleRef = useRef<Set<number>>(new Set());
+  const generationRef = useRef(0);
+  const renderTasksRef = useRef<Map<number, { cancel?: () => void }>>(new Map());
+  const renderAttemptsRef = useRef<Map<number, object>>(new Map());
   const [viewportHeight, setViewportHeight] = useState(600);
   const [scrollTop, setScrollTop] = useState(0);
   const windowed = thumbnailWindow({
@@ -45,6 +48,18 @@ export function PdfThumbnails({
     [windowed.end, windowed.start],
   );
 
+  const cancelThumb = useCallback((n: number) => {
+    const task = renderTasksRef.current.get(n);
+    renderTasksRef.current.delete(n);
+    renderAttemptsRef.current.delete(n);
+    try {
+      task?.cancel?.();
+    } catch {
+      // pdf.js cancellation is best-effort during slot reuse and unmount.
+    }
+    renderedRef.current.delete(n);
+  }, []);
+
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
@@ -58,14 +73,29 @@ export function PdfThumbnails({
   const renderThumb = useCallback(
     async (n: number) => {
       if (renderedRef.current.has(n)) return;
+      const generation = generationRef.current;
+      const attempt = {};
+      renderAttemptsRef.current.set(n, attempt);
       renderedRef.current.add(n);
       const slot = slotRefs.current.get(n);
       if (!slot) {
+        renderAttemptsRef.current.delete(n);
         renderedRef.current.delete(n);
         return;
       }
       try {
         const page = await pdf.getPage(n);
+        if (
+          renderAttemptsRef.current.get(n) !== attempt ||
+          generationRef.current !== generation ||
+          slotRefs.current.get(n) !== slot
+        ) {
+          if (renderAttemptsRef.current.get(n) === attempt) {
+            renderAttemptsRef.current.delete(n);
+            renderedRef.current.delete(n);
+          }
+          return;
+        }
         const pageRotation = viewportRotation(page.rotate, rotation);
         const unit = page.getViewport({ scale: 1, rotation: pageRotation });
         const scale = THUMB_W / unit.width;
@@ -77,7 +107,11 @@ export function PdfThumbnails({
         canvas.style.width = `${vp.width}px`;
         canvas.style.height = `${vp.height}px`;
         const ctx = canvas.getContext("2d");
-        if (!ctx) return;
+        if (!ctx) {
+          renderAttemptsRef.current.delete(n);
+          renderedRef.current.delete(n);
+          return;
+        }
         // intent: "print" is NOT about printing — it's the cheapest way to give this render its own
         // pdf.js-internal render slot. PdfViewer's main pane calls page.render() on the SAME cached
         // PDFPageProxy (pdf.js caches proxies per document) for the same page, under the default
@@ -87,13 +121,19 @@ export function PdfThumbnails({
         // silently produces a blank canvas. A distinct intent gets its own intentState entry instead
         // of a second parsed document, which the print path uses for the same underlying collision
         // (documentPrinting.ts printPdfBytes).
-        await page.render({
+        const renderTask = page.render({
           canvas,
           canvasContext: ctx,
           viewport: vp,
           intent: "print",
           transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined,
-        }).promise;
+        });
+        renderTasksRef.current.set(n, renderTask);
+        try {
+          await renderTask.promise;
+        } finally {
+          if (renderTasksRef.current.get(n) === renderTask) renderTasksRef.current.delete(n);
+        }
         // Only discard on a genuine slot swap (this numbered DOM slot got reused for a different
         // page — real virtualization reuse), NOT on `!visibleRef.current.has(n)`. That extra check
         // used to race: `rotation` settles one commit after `pdf` (usePdfDocumentLoader sets them in
@@ -104,14 +144,24 @@ export function PdfThumbnails({
         // correctly-rasterized canvas got thrown away every time. If the page truly scrolled out of
         // view in the meantime, the intersection observer's own "not intersecting" branch already
         // removes the canvas — that's the correct place for that decision, not a second check here.
-        if (slotRefs.current.get(n) !== slot) {
-          renderedRef.current.delete(n);
+        if (
+          renderAttemptsRef.current.get(n) !== attempt ||
+          generationRef.current !== generation ||
+          slotRefs.current.get(n) !== slot
+        ) {
+          if (renderAttemptsRef.current.get(n) === attempt) {
+            renderAttemptsRef.current.delete(n);
+            renderedRef.current.delete(n);
+          }
           return;
         }
         slot.querySelector("canvas")?.remove();
         slot.appendChild(canvas);
       } catch {
-        renderedRef.current.delete(n); // allow a retry on the next intersection
+        if (renderAttemptsRef.current.get(n) === attempt) {
+          renderAttemptsRef.current.delete(n);
+          renderedRef.current.delete(n); // allow a retry on the next intersection
+        }
       }
     },
     [pdf, rotation],
@@ -120,6 +170,8 @@ export function PdfThumbnails({
   // (Re)render visible thumbnails. Re-runs when rotation changes: clear the cache + existing
   // canvases so each page re-rasterizes at the new orientation.
   useEffect(() => {
+    generationRef.current += 1;
+    renderTasksRef.current.forEach((_, n) => cancelThumb(n));
     renderedRef.current.clear();
     visibleRef.current.clear();
     slotRefs.current.forEach((el) => el.querySelector("canvas")?.remove());
@@ -134,7 +186,7 @@ export function PdfThumbnails({
             void renderThumb(n);
           } else {
             visibleRef.current.delete(n);
-            renderedRef.current.delete(n);
+            cancelThumb(n);
             e.target.querySelector("canvas")?.remove();
           }
         }
@@ -145,10 +197,11 @@ export function PdfThumbnails({
     observerRef.current = obs;
     return () => {
       visibleRef.current.clear();
+      renderTasksRef.current.forEach((_, n) => cancelThumb(n));
       observerRef.current = null;
       obs.disconnect();
     };
-  }, [renderThumb]);
+  }, [cancelThumb, renderThumb]);
 
   // Keep the current page's thumbnail visible as the main view scrolls.
   useEffect(() => {
@@ -184,9 +237,9 @@ export function PdfThumbnails({
                 slotRefs.current.set(n, el);
                 observerRef.current?.observe(el);
               } else {
+                cancelThumb(n);
                 slotRefs.current.delete(n);
                 visibleRef.current.delete(n);
-                renderedRef.current.delete(n);
               }
             }}
             className={`flex items-center justify-center overflow-hidden border bg-white ${n === current ? "border-copper" : "border-line"}`}

@@ -32,7 +32,17 @@ fn clean_document_copy_preserves_exact_bytes_and_existing_target() {
     super::copy_document(source.to_str().unwrap(), target.to_str().unwrap()).unwrap();
     assert_eq!(std::fs::read(&target).unwrap(), bytes);
     assert_eq!(std::fs::read(&source).unwrap(), bytes);
-    assert!(!super::backup_path_for(&target).exists());
+    let artifact_prefix = format!(".{}.vr-", target.file_name().unwrap().to_string_lossy());
+    let has_artifact = std::fs::read_dir(dir.path())
+        .unwrap()
+        .filter_map(|entry| entry.ok())
+        .any(|entry| {
+            entry
+                .file_name()
+                .to_string_lossy()
+                .starts_with(&artifact_prefix)
+        });
+    assert!(!has_artifact, "temporary save artifacts should not persist");
     super::copy_document(source.to_str().unwrap(), source.to_str().unwrap()).unwrap();
     assert_eq!(std::fs::read(&source).unwrap(), bytes);
 }
@@ -272,4 +282,73 @@ fn write_bytes_overwrites_atomically_without_persistent_backup() {
         .filter_map(|e| e.ok())
         .any(|e| e.file_name().to_string_lossy().starts_with(&temp_prefix));
     assert!(!has_temp, "temp file should be cleaned up");
+}
+
+#[test]
+fn stale_text_source_is_rejected_before_atomic_write() {
+    let path = fixture("stale-text-save.txt");
+    std::fs::write(&path, b"original").unwrap();
+    let expected = super::source_sha256(path.to_str().unwrap()).unwrap();
+    std::fs::write(&path, b"outside!").unwrap();
+
+    let error =
+        super::write(path.to_str().unwrap(), "edited", "UTF-8", Some(&expected)).unwrap_err();
+    assert!(error.starts_with("write conflict:"));
+    assert_eq!(std::fs::read(&path).unwrap(), b"outside!");
+}
+
+#[test]
+fn matching_text_source_returns_new_identity() {
+    let path = fixture("matching-text-save.txt");
+    std::fs::write(&path, b"original").unwrap();
+    let expected = super::source_sha256(path.to_str().unwrap()).unwrap();
+    let result = super::write(path.to_str().unwrap(), "edited", "UTF-8", Some(&expected)).unwrap();
+    assert_eq!(result.encoding, "UTF-8");
+    assert_eq!(
+        result.source_sha256,
+        super::source_sha256(path.to_str().unwrap()).unwrap()
+    );
+    assert_eq!(std::fs::read(&path).unwrap(), b"edited");
+}
+
+#[test]
+fn concurrent_same_target_writes_are_serialized_and_complete() {
+    let path = fixture("concurrent-docx-save.docx");
+    std::fs::write(&path, b"initial").unwrap();
+    let path = path.to_str().unwrap().to_string();
+    let values: Vec<Vec<u8>> = (0..8)
+        .map(|index| format!("complete-write-{index:02}").into_bytes())
+        .collect();
+    let barrier = std::sync::Arc::new(std::sync::Barrier::new(values.len()));
+    let handles = values
+        .iter()
+        .cloned()
+        .map(|value| {
+            let path = path.clone();
+            let barrier = std::sync::Arc::clone(&barrier);
+            std::thread::spawn(move || {
+                barrier.wait();
+                super::write_raw_bytes(&path, &value).unwrap();
+            })
+        })
+        .collect::<Vec<_>>();
+    for handle in handles {
+        handle.join().unwrap();
+    }
+    let result = std::fs::read(&path).unwrap();
+    assert!(
+        values.iter().any(|value| value == &result),
+        "partial or unknown final bytes"
+    );
+    let temp_prefix = ".concurrent-docx-save.docx.vr-tmp-";
+    let backup_prefix = ".concurrent-docx-save.docx.vr-bak-";
+    assert!(
+        !std::fs::read_dir(std::path::Path::new(&path).parent().unwrap())
+            .unwrap()
+            .filter_map(|entry| entry.ok())
+            .any(|entry| {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                name.starts_with(temp_prefix) || name.starts_with(backup_prefix)
+            })
+    );
 }

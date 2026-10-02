@@ -33,6 +33,10 @@ vi.mock("../state/tauriBridge", () => ({
   // refreshFingerprint() (called inside onSave/onSaveAs) invokes this; without it the mock returns
   // undefined and the save catch-block swallows the TypeError into a null result.
   fileFingerprint: vi.fn(async () => ({ mtimeMs: 2, size: 5 })),
+  parseViewRightError: (error: unknown) =>
+    error && typeof error === "object" && "code" in error
+      ? { code: String((error as { code: unknown }).code), message: String(error) }
+      : { code: "unknown", message: String(error) },
 }));
 
 vi.mock("../state/library", () => ({
@@ -64,6 +68,7 @@ function useHarness() {
   const [activePath, setActivePath] = useState<string | null>(null);
   const [views, setViews] = useState<Record<string, ViewMode>>({});
   const [error, setError] = useState<string | null>(null);
+  const [conflict, setConflict] = useState<string | null>(null);
   const fingerprints = useRef<Map<string, { mtimeMs: number; size: number }>>(new Map());
   const refreshLibrary = vi.fn(async () => {});
   const imageSaver = useRef<((output: never) => Promise<{ buffer: ArrayBuffer } | null>) | null>(
@@ -92,6 +97,7 @@ function useHarness() {
     setActivePath,
     setViews,
     setError,
+    setConflict,
     fingerprints,
     refreshLibrary,
     imageSaver,
@@ -112,6 +118,7 @@ function useHarness() {
     activePath,
     views,
     error,
+    conflict,
     imageSaversRef,
     docxSaversRef,
     pdfSaversRef,
@@ -129,6 +136,24 @@ describe("useDocumentSaver", () => {
       saved = await result.current.saver.onSave(doc);
     });
     expect(saved).toBe(FILE);
+  });
+
+  it("routes a backend write conflict to the existing conflict state", async () => {
+    vi.mocked(writeDocument).mockRejectedValueOnce({
+      code: "write_conflict",
+      message: "write conflict: file changed on disk before save",
+    });
+    const { result } = renderHook(() => useHarness());
+    await act(async () => {
+      await result.current.saver.onSave({
+        ...result.current.openDocs[0],
+        sourceSha256: "before",
+      });
+    });
+    expect(result.current.conflict).toBe(FILE);
+    expect(result.current.error).toBeNull();
+    expect(result.current.saver.selfSaved.current.has(FILE)).toBe(false);
+    expect(vi.mocked(writeDocument)).toHaveBeenLastCalledWith(FILE, "hello", "UTF-8", "before");
   });
 
   it("publishes pending path synchronously across a deferred write", async () => {
@@ -168,6 +193,7 @@ describe("useDocumentSaver", () => {
   });
 
   it("onSaveAs() writes to the chosen target and activates it", async () => {
+    vi.mocked(writeDocument).mockClear();
     const { result } = renderHook(() => useHarness());
     const doc = result.current.openDocs[0];
     let saved: string | null = null;
@@ -176,6 +202,11 @@ describe("useDocumentSaver", () => {
     });
     expect(saved).toBe("D:\\docs\\note-saved.txt");
     expect(result.current.activePath).toBe("D:\\docs\\note-saved.txt");
+    expect(vi.mocked(writeDocument)).toHaveBeenLastCalledWith(
+      "D:\\docs\\note-saved.txt",
+      "hello",
+      "UTF-8",
+    );
   });
 
   it("coalesces concurrent Save As requests for the same document", async () => {

@@ -1040,10 +1040,28 @@ try {
     if (Math.abs(freeTextCheck.left - freeTextCheck.expectedX) > 12) {
       throw new Error(`FreeText misplaced at current zoom: ${JSON.stringify(freeTextCheck)}`);
     }
-    await evaluate(
+    const commitTextButton = await evaluateJson(
       cdp,
-      "commit FreeText",
-      `document.querySelector('[aria-label="Add text"]')?.click()`,
+      "locate Add text commit button",
+      `(() => {
+      const button = document.querySelector('[aria-label="Add text"]');
+      const rect = button?.getBoundingClientRect();
+      const left = Math.max(0, rect?.left ?? 0);
+      const right = Math.min(innerWidth, rect?.right ?? 0);
+      return rect && rect.width > 0 && rect.height > 0 && right > left
+        ? { x: left + (right - left) / 2, y: rect.top + rect.height / 2 }
+        : null;
+    })()`,
+    );
+    if (!commitTextButton) throw new Error("Add text commit button is not clickable.");
+    // A DOM .click() skips the browser's pointer-down blur, leaving pdf.js FreeText in its
+    // contenteditable phase while Save snapshots annotation state. Use the same CDP pointer path
+    // as a user click so editor commit settles before the stale-plan guard is evaluated.
+    await mouseClick(cdp, commitTextButton.x, commitTextButton.y);
+    await waitFor(
+      cdp,
+      "FreeText editor commit settled",
+      `document.querySelector('[aria-label="Add text"]')?.getAttribute('aria-pressed') === 'false' && document.querySelector('.freeTextEditor [contenteditable]')?.getAttribute('contenteditable') === 'false' && document.querySelector('[data-page="1"] .annotationEditorLayer')?.classList.contains('disabled')`,
     );
     await waitFor(cdp, "FreeText dirtied document", `document.body.innerText.includes('unsaved')`);
     await evaluate(
@@ -1051,11 +1069,47 @@ try {
       "save FreeText",
       `([...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'save'))?.click()`,
     );
-    await waitFor(
-      cdp,
-      "FreeText saved",
-      `!document.body.innerText.includes('unsaved') && (window.__viewrightQa.pdfDiskLatin1(${JSON.stringify(pdfPath)}) ?? '').includes('/FreeText')`,
-    );
+    try {
+      await waitFor(
+        cdp,
+        "FreeText saved",
+        `!document.body.innerText.includes('unsaved') && (window.__viewrightQa.pdfDiskLatin1(${JSON.stringify(pdfPath)}) ?? '').includes('/FreeText')`,
+      );
+    } catch (error) {
+      const diagnostic = await evaluateJson(
+        cdp,
+        "FreeText failure diagnostic",
+        `(() => {
+          const editor = document.querySelector('.freeTextEditor');
+          const content = editor?.querySelector('[contenteditable]');
+          const bytes = window.__viewrightQa.pdfDiskLatin1(${JSON.stringify(pdfPath)}) ?? '';
+          const text = document.body.innerText;
+          return {
+            unsaved: text.includes('unsaved'),
+            savedToast: text.includes('Saved linked.pdf'),
+            crashed: text.includes('viewer crashed'),
+            hasFreeText: bytes.includes('/FreeText'),
+            hasInk: bytes.includes('/Ink'),
+            hasStamp: bytes.includes('/Subtype /Stamp'),
+            diskLength: bytes.length,
+            editorClass: editor?.className ?? null,
+            editorContentEditable: content?.getAttribute('contenteditable') ?? null,
+            editorText: content?.textContent ?? null,
+            activeElement: document.activeElement?.outerHTML?.slice(0, 500) ?? null,
+            addTextPressed: document.querySelector('[aria-label="Add text"]')?.getAttribute('aria-pressed'),
+            annotationLayerChildren: [...document.querySelectorAll('[data-page="1"] .annotationEditorLayer > *')].map((node) => ({className: node.className, hidden: node.hidden})),
+            diagnostics: window.vrDiagnostics?.() ?? [],
+            bodyTail: text.slice(-1000),
+          };
+        })()`,
+      );
+      writeFileSync(
+        join(LOG_DIR, "freetext-failure.json"),
+        `${JSON.stringify({ diagnostic, runtimeIssues }, null, 2)}\n`,
+      );
+      await screenshot(cdp, OUT_DIR, "viewright-functional-pdf-freetext-failure.png");
+      throw error;
+    }
 
     const retainedAnnotations = await evaluateJson(
       cdp,

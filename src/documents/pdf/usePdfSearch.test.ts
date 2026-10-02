@@ -2,7 +2,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { SearchOptions, SearchProvider, SearchResult } from "../types";
-import { readPdfPageText, usePdfSearch } from "./usePdfSearch";
+import { PDF_SEARCH_CACHE_MAX_BYTES, readPdfPageText, usePdfSearch } from "./usePdfSearch";
 
 const OPTIONS: SearchOptions = { matchCase: false, wholeWord: false };
 
@@ -227,5 +227,45 @@ describe("usePdfSearch page text cache", () => {
 
     await expect(find(provider(), "needle")).resolves.toMatchObject({ count: 2, activeIndex: 0 });
     expect(getPage).toHaveBeenCalledTimes(1);
+  });
+
+  it("evicts oldest extracted pages once text cache reaches its byte bound", async () => {
+    const pageText = "needle " + "x".repeat(Math.ceil(PDF_SEARCH_CACHE_MAX_BYTES / 2));
+    const getPage = vi.fn(async (page: number) => mockPage(`${pageText} ${page}`));
+    const { provider } = setup({ numPages: 3, getPage });
+
+    await expect(find(provider(), "needle")).resolves.toMatchObject({ count: 3 });
+    await expect(find(provider(), "needle")).resolves.toMatchObject({ count: 3 });
+
+    // These page strings exceed bound individually, so they are not retained and are extracted again.
+    expect(getPage.mock.calls.length).toBeGreaterThan(3);
+    expect(getPage.mock.calls.length).toBeLessThanOrEqual(6);
+  });
+
+  it("cancels a pending text stream when Find closes", async () => {
+    let finishRead!: (result: { done: boolean; value?: { items: unknown[] } }) => void;
+    const readPromise = new Promise<{ done: boolean; value?: { items: unknown[] } }>((resolve) => {
+      finishRead = resolve;
+    });
+    const cancel = vi.fn(() => {
+      finishRead({ done: true });
+      return Promise.resolve();
+    });
+    const page = {
+      streamTextContent: () => ({
+        getReader: () => ({
+          read: () => readPromise,
+          cancel,
+          releaseLock: vi.fn(),
+        }),
+      }),
+    } as never;
+    const getPage = vi.fn(async () => page);
+    const state = setup({ numPages: 1, getPage });
+    const pending = find(state.provider(), "needle");
+    await waitFor(() => expect(getPage).toHaveBeenCalled());
+    act(() => state.provider().close());
+    await pending;
+    expect(cancel).toHaveBeenCalledTimes(1);
   });
 });

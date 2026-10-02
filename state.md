@@ -1,6 +1,27 @@
 # ViewRight State
 
-Last updated: 2026-10-01
+Last updated: 2026-10-03
+
+## 0.1.134 audit remediation — Windows verification pending
+
+- Implemented 19 accepted source findings: native PDF identity/lifetime/panel repair, thumbnail
+  cancellation, preview retirement, bounded Find cache, truthful resource census, print cleanup,
+  font wire contract, text-save conflict protection, concurrent DOCX atomic writes, accessibility
+  & documentation/release-entrypoint reconciliation. DOMPurify updated to 3.4.16; production
+  dependency audit reports zero vulnerabilities.
+- Native macOS development replay confirms five-PDF reuse across router eviction with thumbnail
+  restoration, same-size/same-timestamp content replacement, 30-second parked-reader expiry &
+  zero native owners after terminal close & editor handoff. Installed Mac 0.1.133 remains unchanged; these checks
+  do not establish lower whole-app peak or settled memory.
+- Final JS verification passes 2,410 tests; Rust format/check/guards/tests/Clippy pass with 316
+  distinct tests. Two fresh browser runs pass PDF source/annotation saves. FreeText save plans
+  accept synchronous PDF.js normalization while preserving concurrent edits. Independent Oracle
+  review found no remaining source outcome/safety blockers. Windows validation remains pending.
+- Owned native test processes stopped; all 9 development-data files restored with matching hashes.
+- Original Audit remains incomplete (5/78 native providers, missing authentic plan/sandbox
+  evidence); source remediation does not certify whole-repository clearance. Raw Audit evidence
+  remains unchanged in `.audit/2026-10-03-full-pdf-resources/`; remediation ledger is
+  `remediation.md`, runtime/check logs are `.cache/audit-fixes-20261003/`.
 
 ## Devin SWE 2 resource probes — 2026-10-01
 

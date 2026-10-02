@@ -12,6 +12,7 @@ import {
   nativePdfOpen,
   nativePdfPrint,
   nativePdfState,
+  nativePdfSuspend,
   nativePdfUpdate,
   type NativePdfFrame,
   type NativePdfEditingAction,
@@ -66,12 +67,16 @@ function frameFor(element: HTMLElement | null): NativePdfFrame {
   };
 }
 
-function stateView(state: NativePdfState): ViewMeta {
+function stateView(
+  state: NativePdfState,
+  panel: "outline" | "thumbs" | null,
+): ViewMeta {
   return {
     page: state.page,
     scale: state.scale,
     fit: state.fit,
     rotation: state.rotation,
+    pdfPanel: panel,
   };
 }
 
@@ -196,12 +201,19 @@ export function MacPdfReadPane({
   const stateRef = useRef<NativePdfState | null>(null);
   const [loaded, setLoaded] = useState(false);
   const loadedRef = useRef(false);
-  const [panel, setPanel] = useState<null | "outline" | "thumbs">(null);
+  const initialPanel = initialView?.pdfPanel ?? null;
+  const [panel, setPanel] = useState<null | "outline" | "thumbs">(initialPanel);
+  const panelRef = useRef<null | "outline" | "thumbs">(initialPanel);
+  panelRef.current = panel;
+  const pathRef = useRef(documentPath);
+  pathRef.current = documentPath;
   const [pageDraft, setPageDraft] = useState<string | null>(null);
   const [scaleDraft, setScaleDraft] = useState("100");
   const [passwordRetry, setPasswordRetry] = useState<boolean | null>(null);
   const [passwordCanceled, setPasswordCanceled] = useState(false);
   const [openNonce, setOpenNonce] = useState(0);
+  const openNonceRef = useRef(openNonce);
+  openNonceRef.current = openNonce;
   const [error, setError] = useState<Error | null>(null);
   const [editingFailure, setEditingFailure] = useState<NativePdfEditingAction | null>(null);
   const generationRef = useRef(0);
@@ -220,13 +232,24 @@ export function MacPdfReadPane({
     if (fromEvent) lastStateEventAtRef.current = Date.now();
     stateRef.current = next;
     setState(next);
+    // Native state can report null after a parked reader expires. Keep selected panel from
+    // lightweight persisted/local view state; explicit hide updates panelRef before IPC, so null
+    // remains authoritative when user closed panel deliberately.
+    const restoredPanel =
+      next.panel === "thumbs" || next.panel === "outline"
+        ? next.panel
+        : next.panel === null || next.panel === undefined
+          ? panelRef.current
+          : null;
+    panelRef.current = restoredPanel;
+    setPanel(restoredPanel);
     setScaleDraft(String(Math.round(next.scale * 100)));
     setPageDraft(null);
     setLoaded(!next.locked);
     loadedRef.current = !next.locked;
     if (next.locked) setPasswordRetry((retry) => retry ?? false);
     else setPasswordRetry(null);
-    onViewStateRef.current?.(stateView(next));
+    onViewStateRef.current?.(stateView(next, restoredPanel));
   }, []);
 
   const reportFallback = useCallback((cause: unknown) => {
@@ -235,7 +258,7 @@ export function MacPdfReadPane({
       fallbackSentRef.current = true;
       const owner = ownerRef.current;
       const generation = generationRef.current;
-      void nativePdfClose(owner)
+      void nativePdfClose(owner, pathRef.current, "fallback")
         .catch(() => undefined)
         .finally(() => {
           if (
@@ -289,24 +312,41 @@ export function MacPdfReadPane({
     let canceled = false;
     let unlistenState: (() => void) | undefined;
     let unlistenKey: (() => void) | undefined;
+    const dispose = (off: (() => void) | undefined) => {
+      if (!off) return;
+      try {
+        const result = (off as unknown as () => unknown)();
+        if (result && typeof (result as { then?: unknown }).then === "function") {
+          void Promise.resolve(result).catch(() => undefined);
+        }
+      } catch {
+        // Listener teardown is best-effort during StrictMode/HMR and window shutdown.
+      }
+    };
     void listenNativePdfState((next) => {
       if (!canceled) acceptState(next, true);
-    }).then((off) => {
-      if (canceled) off();
-      else unlistenState = off;
-    });
+    }).then(
+      (off) => {
+        if (canceled) dispose(off);
+        else unlistenState = off;
+      },
+      () => undefined,
+    );
     void listenNativePdfKey((event) => {
       if (!canceled && activeRef.current && (!event.owner || event.owner === ownerRef.current)) {
         nativeKeyHandlerRef.current(event);
       }
-    }).then((off) => {
-      if (canceled) off();
-      else unlistenKey = off;
-    });
+    }).then(
+      (off) => {
+        if (canceled) dispose(off);
+        else unlistenKey = off;
+      },
+      () => undefined,
+    );
     return () => {
       canceled = true;
-      unlistenState?.();
-      unlistenKey?.();
+      dispose(unlistenState);
+      dispose(unlistenKey);
     };
   }, [acceptState]);
 
@@ -345,10 +385,23 @@ export function MacPdfReadPane({
           ...(password === undefined ? {} : { password }),
         });
         if (canceled || generation !== generationRef.current || owner !== ownerRef.current) {
-          await nativePdfClose(owner);
+          await nativePdfClose(owner, documentPath, "reload");
           return;
         }
         acceptState(next);
+        const selectedPanel = panelRef.current;
+        if (selectedPanel) {
+          try {
+            const restored = await nativePdfUpdate({ owner, panel: selectedPanel });
+            if (!canceled && generation === generationRef.current && owner === ownerRef.current) {
+              acceptState(restored);
+            }
+          } catch (restoreCause) {
+            if (!canceled && generation === generationRef.current && owner === ownerRef.current) {
+              reportFallback(restoreCause);
+            }
+          }
+        }
       } catch (cause) {
         if (!canceled && generation === generationRef.current && owner === ownerRef.current) {
           reportFallback(cause);
@@ -357,16 +410,24 @@ export function MacPdfReadPane({
     };
 
     if (active) void open();
-    else void nativePdfClose(owner).catch(() => undefined);
 
     return () => {
       canceled = true;
       updateSequenceRef.current += 1;
       setLoaded(false);
       loadedRef.current = false;
-      void nativePdfClose(owner).catch(() => undefined);
+      const reloading = pathRef.current !== documentPath || openNonceRef.current !== openNonce;
+      if (reloading) {
+        void nativePdfClose(owner, documentPath, "reload").catch(() => undefined);
+      } else if (active) {
+        void nativePdfSuspend(owner, documentPath).catch(() => undefined);
+      }
     };
   }, [acceptState, currentFrame, documentPath, active, openNonce, reportFallback]);
+
+  // Pane unmount can mean LRU shell eviction while its document tab remains open. The lifecycle
+  // cleanup above suspends active ownership; app-level tab-close code must call nativePdfClosePath
+  // when document is genuinely removed so parked readers survive cold remount without leaking.
 
   const handlePasswordSubmit = useCallback(
     (password: string) => {
@@ -385,15 +446,26 @@ export function MacPdfReadPane({
         },
         password,
       })
-        .then((next) => {
+        .then(async (next) => {
           if (
             activeRef.current &&
             generation === generationRef.current &&
             owner === ownerRef.current
           ) {
             acceptState(next);
+            const selectedPanel = panelRef.current;
+            if (selectedPanel) {
+              const restored = await nativePdfUpdate({ owner, panel: selectedPanel });
+              if (
+                activeRef.current &&
+                generation === generationRef.current &&
+                owner === ownerRef.current
+              ) {
+                acceptState(restored);
+              }
+            }
           } else {
-            void nativePdfClose(owner);
+            void nativePdfClose(owner, documentPath, "terminal-close");
           }
         })
         .catch(() => {
@@ -414,8 +486,8 @@ export function MacPdfReadPane({
     setPasswordCanceled(true);
     setLoaded(false);
     loadedRef.current = false;
-    void nativePdfClose(ownerRef.current).catch(() => undefined);
-  }, []);
+    void nativePdfClose(ownerRef.current, documentPath, "terminal-close").catch(() => undefined);
+  }, [documentPath]);
 
   type NativePdfChange = Omit<Parameters<typeof nativePdfUpdate>[0], "owner">;
   const updateView = useCallback(
@@ -461,6 +533,7 @@ export function MacPdfReadPane({
   const changePanel = useCallback(
     (next: "outline" | "thumbs") => {
       const value = panel === next ? null : next;
+      panelRef.current = value;
       setPanel(value);
       updateView({ panel: value ?? "" });
     },
@@ -485,7 +558,7 @@ export function MacPdfReadPane({
   const editingView = useCallback(() => {
     const next = stateRef.current;
     return (
-      (next ? stateView(next) : initialViewRef.current) ?? {
+      (next ? stateView(next, panelRef.current) : initialViewRef.current) ?? {
         page: 1,
         scale: 1,
         fit: null,
@@ -505,7 +578,7 @@ export function MacPdfReadPane({
       setEditingFailure(null);
       // React must not mount PDF.js's editor/OCR surface while PDFKit still owns a window child.
       // The bridge queue also makes this safe when a document switch is already closing the view.
-      void nativePdfClose(owner)
+      void nativePdfClose(owner, documentPath, "edit-handoff")
         .then(() => {
           if (activeRef.current && owner === ownerRef.current) {
             loadedRef.current = false;
@@ -522,7 +595,7 @@ export function MacPdfReadPane({
           editingPendingRef.current = false;
         });
     },
-    [editingView],
+    [editingView, documentPath],
   );
 
   const handleNativeKey = useCallback(

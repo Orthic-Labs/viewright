@@ -25,6 +25,7 @@ import {
   preparePdfSave,
   printCurrentWebview,
   readDocument,
+  writeDocument,
   refreshAndReanchorLicense,
   setSecureUpdateLicense,
 } from "./tauriBridge";
@@ -115,6 +116,31 @@ describe("copyDocument", () => {
     expect(core.invoke).toHaveBeenCalledWith("copy_document", {
       sourcePath: "D:\\docs\\signed.pdf",
       targetPath: "D:\\exports\\signed-copy.pdf",
+    });
+  });
+});
+
+describe("writeDocument source identity", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    Object.defineProperty(window, "__TAURI_INTERNALS__", {
+      configurable: true,
+      value: {},
+    });
+  });
+
+  it("forwards expected source SHA for guarded in-place saves", async () => {
+    core.invoke.mockResolvedValueOnce({ encoding: "UTF-8", source_sha256: "next" });
+
+    await expect(writeDocument("D:\\docs\\note.txt", "edited", "UTF-8", "before")).resolves.toEqual({
+      encoding: "UTF-8",
+      sourceSha256: "next",
+    });
+    expect(core.invoke).toHaveBeenCalledWith("write_document", {
+      path: "D:\\docs\\note.txt",
+      content: "edited",
+      encoding: "UTF-8",
+      expectedSourceSha256: "before",
     });
   });
 });

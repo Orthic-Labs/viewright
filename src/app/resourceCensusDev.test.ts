@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseResourceMatrixPlan } from "./resourceCensusDev";
+import { acquireResource, getResourceCensus, resetResourceCensusForTests } from "./resourceCensus";
+import { parseResourceMatrixPlan, resourceMatrixReady } from "./resourceCensusDev";
 
 const fixture = {
   source_filename: "sample.docx",
@@ -8,6 +9,23 @@ const fixture = {
 };
 
 describe("resource matrix native plans", () => {
+  it("requires an active native reader or rendered canvas for PDF readiness", () => {
+    resetResourceCensusForTests();
+    const parked = acquireResource({ kind: "pdf-native-parked-reader", format: "pdf" });
+    const preview = acquireResource({ kind: "pdf-preview-document", format: "pdf" });
+    expect(resourceMatrixReady("pdf", getResourceCensus())).toBe(false);
+    const native = acquireResource({ kind: "pdf-native-reader", format: "pdf" });
+    expect(resourceMatrixReady("pdf", getResourceCensus())).toBe(true);
+    native();
+    expect(resourceMatrixReady("pdf", getResourceCensus())).toBe(false);
+    const canvas = acquireResource({ kind: "pdf-page-canvas", format: "pdf" });
+    expect(resourceMatrixReady("pdf", getResourceCensus())).toBe(true);
+    parked();
+    preview();
+    canvas();
+    expect(resourceMatrixReady("shell", getResourceCensus())).toBe(true);
+  });
+
   it("accepts a distinct heavy A→B→A plan", () => {
     expect(
       parseResourceMatrixPlan(

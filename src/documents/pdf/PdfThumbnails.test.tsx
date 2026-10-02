@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { fireEvent, render, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PdfThumbnails } from "./PdfThumbnails";
 
@@ -114,4 +114,143 @@ describe("PdfThumbnails", () => {
       expect(renderCalls[0]?.intent).toBe("print");
     },
   );
+
+  it("drops a late raster from a superseded rotation generation", async () => {
+    vi.stubGlobal(
+      "IntersectionObserver",
+      vi.fn(function (this: unknown, callback: ObserverCallback) {
+        return {
+          observe: (target: Element) =>
+            callback([{ target, isIntersecting: true } as IntersectionObserverEntry]),
+          disconnect: vi.fn(),
+          unobserve: vi.fn(),
+          takeRecords: vi.fn(() => []),
+          root: null,
+          rootMargin: "",
+          thresholds: [],
+        };
+      }),
+    );
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+      {} as CanvasRenderingContext2D,
+    );
+    const renders: Array<{ resolve: () => void; cancel: ReturnType<typeof vi.fn> }> = [];
+    const page = {
+      rotate: 0,
+      getViewport: ({ rotation }: { rotation: number }) => ({ width: 100, height: 200, rotation }),
+      render: vi.fn(
+        ({ canvas, viewport }: { canvas: HTMLCanvasElement; viewport: { rotation: number } }) => {
+          canvas.dataset.rotation = String(viewport.rotation);
+          let resolve!: () => void;
+          const promise = new Promise<void>((done) => {
+            resolve = done;
+          });
+          const cancel = vi.fn();
+          renders.push({ resolve, cancel });
+          return { promise, cancel };
+        },
+      ),
+    };
+    const pdf = { getPage: vi.fn(async () => page) };
+    const view = render(
+      <PdfThumbnails pdf={pdf as never} numPages={1} current={1} rotation={0} onSelect={vi.fn()} />,
+    );
+    await waitFor(() => expect(renders).toHaveLength(1));
+
+    view.rerender(
+      <PdfThumbnails
+        pdf={pdf as never}
+        numPages={1}
+        current={1}
+        rotation={90}
+        onSelect={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(renders).toHaveLength(2));
+    await act(async () => {
+      renders[1].resolve();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      renders[0].resolve();
+      await Promise.resolve();
+    });
+    expect(view.container.querySelector("canvas")?.dataset.rotation).toBe("90");
+    expect(renders[0].cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a replacement retry marker when an old render fails late", async () => {
+    const observerCallbacks: ObserverCallback[] = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      vi.fn(function (this: unknown, callback: ObserverCallback) {
+        observerCallbacks.push(callback);
+        return {
+          observe: (target: Element) =>
+            callback([{ target, isIntersecting: true } as IntersectionObserverEntry]),
+          disconnect: vi.fn(),
+          unobserve: vi.fn(),
+          takeRecords: vi.fn(() => []),
+          root: null,
+          rootMargin: "",
+          thresholds: [],
+        };
+      }),
+    );
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+      {} as CanvasRenderingContext2D,
+    );
+    const renders: Array<{
+      reject: (reason?: unknown) => void;
+      resolve: () => void;
+      cancel: ReturnType<typeof vi.fn>;
+    }> = [];
+    const page = {
+      rotate: 0,
+      getViewport: ({ rotation }: { rotation: number }) => ({ width: 100, height: 200, rotation }),
+      render: vi.fn(({ canvas }: { canvas: HTMLCanvasElement }) => {
+        let resolve!: () => void;
+        let reject!: (reason?: unknown) => void;
+        const promise = new Promise<void>((done, fail) => {
+          resolve = done;
+          reject = fail;
+        });
+        const cancel = vi.fn();
+        renders.push({ reject, resolve, cancel });
+        canvas.dataset.render = String(renders.length);
+        return { promise, cancel };
+      }),
+    };
+    const pdf = { getPage: vi.fn(async () => page) };
+    const view = render(
+      <PdfThumbnails pdf={pdf as never} numPages={1} current={1} rotation={0} onSelect={vi.fn()} />,
+    );
+    await waitFor(() => expect(renders).toHaveLength(1));
+
+    view.rerender(
+      <PdfThumbnails
+        pdf={pdf as never}
+        numPages={1}
+        current={1}
+        rotation={90}
+        onSelect={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(renders).toHaveLength(2));
+    await act(async () => {
+      renders[0].reject(new Error("superseded"));
+      await Promise.resolve();
+    });
+    await act(async () => {
+      renders[1].resolve();
+      await Promise.resolve();
+    });
+
+    const slot = view.container.querySelector('[data-page="1"]') as HTMLElement;
+    await act(async () => {
+      observerCallbacks[1]?.([{ target: slot, isIntersecting: true } as IntersectionObserverEntry]);
+      await Promise.resolve();
+    });
+    expect(renders).toHaveLength(2);
+  });
 });

@@ -6,6 +6,7 @@ import { recomposePdfPreview } from "./pdfSave";
 import { composePdfPreview } from "../../state/tauriBridge";
 import { logError } from "../../state/diagnostics";
 import { errorMessage } from "../../state/errors";
+import { acquireResource } from "../../app/resourceCensus";
 import type { usePdfEditSession } from "./usePdfEditSession";
 
 interface PdfPreviewRecomposeDeps {
@@ -56,19 +57,101 @@ export function usePdfPreviewRecompose({
   const mountedRef = useRef(false);
   const lifecycleRef = useRef(0);
   const queueEpochRef = useRef(0);
+  const publishEpochRef = useRef(0);
   const pendingLoadingTaskRef = useRef<ReturnType<typeof pdfjs.getDocument> | null>(null);
+  const retirementBarrierRef = useRef<{
+    task: ReturnType<typeof pdfjs.getDocument>;
+    promise: Promise<void>;
+  } | null>(null);
+  const deferredResumeRef = useRef<{
+    lifecycle: number;
+    publishEpoch: number;
+    queueEpoch: number;
+  } | null>(null);
+  const resumeWatcherRef = useRef<Promise<void> | null>(null);
+  const handleRecomposePreviewRef = useRef<
+    ((lifecycle: number, publishEpoch: number) => Promise<void>) | null
+  >(null);
   const destroyedLoadingTasksRef = useRef<WeakSet<object>>(new WeakSet());
+  const taskDestroyPromisesRef = useRef<WeakMap<object, Promise<void>>>(new WeakMap());
+  const taskOwnershipRef = useRef<
+    WeakMap<object, { worker: () => void; document: (() => void) | null }>
+  >(new WeakMap());
 
-  const destroyLoadingTask = useCallback((task: ReturnType<typeof pdfjs.getDocument> | null) => {
-    if (!task || destroyedLoadingTasksRef.current.has(task)) return;
-    destroyedLoadingTasksRef.current.add(task);
-    if (task.destroyed) return;
-    try {
-      void task.destroy().catch(() => undefined);
-    } catch {
-      // Destruction is best-effort during unmount/path replacement.
-    }
-  }, []);
+  const ensureDestroyLoadingTask = useCallback(
+    (task: ReturnType<typeof pdfjs.getDocument>): Promise<void> => {
+      const existing = taskDestroyPromisesRef.current.get(task);
+      if (existing) return existing;
+      const ownership = taskOwnershipRef.current.get(task);
+      const destroyPromise = (async () => {
+        try {
+          if (!task.destroyed) await task.destroy();
+        } catch {
+          // Destruction is best-effort during unmount/path replacement.
+        } finally {
+          ownership?.document?.();
+          ownership?.worker();
+          destroyedLoadingTasksRef.current.add(task);
+        }
+      })();
+      taskDestroyPromisesRef.current.set(task, destroyPromise);
+      return destroyPromise;
+    },
+    [],
+  );
+
+  const waitForDestroy = useCallback(
+    async (task: ReturnType<typeof pdfjs.getDocument> | null): Promise<boolean> => {
+      if (!task) return true;
+      const destroyPromise = ensureDestroyLoadingTask(task);
+      let timeout: number | undefined;
+      const completed = await Promise.race([
+        destroyPromise.then(() => true),
+        new Promise<boolean>((resolve) => {
+          timeout = window.setTimeout(() => resolve(false), 500);
+        }),
+      ]);
+      if (timeout !== undefined) window.clearTimeout(timeout);
+      return completed;
+    },
+    [ensureDestroyLoadingTask],
+  );
+
+  const beginRetirement = useCallback(
+    (task: ReturnType<typeof pdfjs.getDocument>): Promise<void> => {
+      const promise = ensureDestroyLoadingTask(task);
+      retirementBarrierRef.current = { task, promise };
+      void promise.then(() => {
+        if (retirementBarrierRef.current?.task === task) retirementBarrierRef.current = null;
+      });
+      return promise;
+    },
+    [ensureDestroyLoadingTask],
+  );
+
+  const deferUntilRetirement = useCallback(
+    (lifecycle: number, publishEpoch: number, queueEpoch: number) => {
+      const barrier = retirementBarrierRef.current;
+      if (!barrier) return;
+      deferredResumeRef.current = { lifecycle, publishEpoch, queueEpoch };
+      if (resumeWatcherRef.current === barrier.promise) return;
+      const watcher = barrier.promise.then(() => {
+        if (resumeWatcherRef.current === watcher) resumeWatcherRef.current = null;
+        const deferred = deferredResumeRef.current;
+        deferredResumeRef.current = null;
+        if (
+          deferred &&
+          mountedRef.current &&
+          lifecycleRef.current === deferred.lifecycle &&
+          publishEpochRef.current === deferred.publishEpoch &&
+          queueEpochRef.current === deferred.queueEpoch
+        )
+          void handleRecomposePreviewRef.current?.(deferred.lifecycle, deferred.publishEpoch);
+      });
+      resumeWatcherRef.current = watcher;
+    },
+    [],
+  );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: refs arrive as stable hook params
   const clearPreview = useCallback(() => {
@@ -79,21 +162,45 @@ export function usePdfPreviewRecompose({
     previewLoadingTaskRef.current = null;
     previewDocRef.current = null;
     previewPagesRef.current = new Set();
-    destroyLoadingTask(pending);
-    if (published !== pending) destroyLoadingTask(published);
-  }, [destroyLoadingTask]);
+    if (pending) {
+      const pendingRetirement = beginRetirement(pending);
+      if (published && published !== pending)
+        void pendingRetirement.then(() => beginRetirement(published));
+    } else if (published) beginRetirement(published);
+  }, [beginRetirement]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: refs arrive as stable hook params
   const handleRecomposePreview = useCallback(
-    async (lifecycle: number) => {
-      const isCurrent = () => mountedRef.current && lifecycleRef.current === lifecycle;
+    async (lifecycle: number, publishEpoch = publishEpochRef.current) => {
+      const isCurrent = () =>
+        mountedRef.current &&
+        lifecycleRef.current === lifecycle &&
+        publishEpochRef.current === publishEpoch;
       if (!isCurrent()) return;
       const sha = sourceShaRef.current;
       if (!sha) return; // nothing inspected yet — no possible edits either
       const seq = ++previewSeqRef.current;
+      const queueEpoch = queueEpochRef.current;
+      const barrier = retirementBarrierRef.current;
+      if (barrier) {
+        const reaped = await waitForDestroy(barrier.task);
+        if (!reaped) {
+          deferUntilRetirement(lifecycle, publishEpoch, queueEpoch);
+          return;
+        }
+      }
       const previousPending = pendingLoadingTaskRef.current;
       pendingLoadingTaskRef.current = null;
-      destroyLoadingTask(previousPending);
+      if (previousPending) {
+        beginRetirement(previousPending);
+        const reaped = await waitForDestroy(previousPending);
+        if (!reaped) {
+          deferUntilRetirement(lifecycle, publishEpoch, queueEpoch);
+          return;
+        }
+        retirementBarrierRef.current = null;
+        if (!isCurrent() || previewSeqRef.current !== seq) return;
+      }
       let task: ReturnType<typeof pdfjs.getDocument> | null = null;
       try {
         const composed = await recomposePdfPreview(
@@ -107,50 +214,76 @@ export function usePdfPreviewRecompose({
           data: composed.candidateBytes.slice(),
           wasmUrl: PDF_JS_WASM_URL,
         });
+        taskOwnershipRef.current.set(task, {
+          worker: acquireResource({
+            kind: "pdf-preview-worker",
+            documentPath,
+            format: "pdf",
+          }),
+          document: null,
+        });
         pendingLoadingTaskRef.current = task;
         const doc = await task.promise;
         if (!isCurrent() || previewSeqRef.current !== seq) {
           if (pendingLoadingTaskRef.current === task) pendingLoadingTaskRef.current = null;
-          destroyLoadingTask(task); // superseded while loading — this call's own task
+          beginRetirement(task);
+          const reaped = await waitForDestroy(task); // superseded while loading — this call's own task
+          if (!reaped) deferUntilRetirement(lifecycle, publishEpoch, queueEpoch);
           return;
         }
         if (pendingLoadingTaskRef.current === task) pendingLoadingTaskRef.current = null;
+        const ownership = taskOwnershipRef.current.get(task);
+        if (ownership && !ownership.document) {
+          ownership.document = acquireResource({
+            kind: "pdf-preview-document",
+            documentPath,
+            format: "pdf",
+          });
+        }
         const previousPublished = previewLoadingTaskRef.current;
         // An undo can remove the last command, making the new candidate's affected-pages list
         // empty. Re-render pages from the previous candidate too, so those slots switch back to
         // the on-disk document instead of retaining stale edited pixels.
         const pagesToRender = new Set([...previewPagesRef.current, ...composed.affectedPages]);
+        if (!isCurrent() || previewSeqRef.current !== seq) {
+          beginRetirement(task);
+          return;
+        }
         previewLoadingTaskRef.current = task;
         previewDocRef.current = doc;
         previewPagesRef.current = new Set(composed.affectedPages);
-        destroyLoadingTask(previousPublished);
+        if (previousPublished && previousPublished !== task) beginRetirement(previousPublished);
         for (const n of pagesToRender) {
           renderedRef.current.get(n)?.();
           void renderPageRef.current(n);
         }
       } catch (e) {
         if (pendingLoadingTaskRef.current === task) pendingLoadingTaskRef.current = null;
-        destroyLoadingTask(task);
+        if (task) beginRetirement(task);
         if (isCurrent() && previewSeqRef.current === seq) {
           logError("pdf-editor:preview", errorMessage(e));
         }
       }
     },
-    [destroyLoadingTask, documentPath],
+    [beginRetirement, deferUntilRetirement, documentPath, waitForDestroy],
   );
+
+  handleRecomposePreviewRef.current = handleRecomposePreview;
 
   useEffect(() => {
     mountedRef.current = true;
     const lifecycle = ++lifecycleRef.current;
     const unsubscribe = onPublish(() => {
       const queueEpoch = queueEpochRef.current;
+      const publishEpoch = ++publishEpochRef.current;
       queueMicrotask(() => {
         if (
           mountedRef.current &&
           lifecycleRef.current === lifecycle &&
-          queueEpochRef.current === queueEpoch
+          queueEpochRef.current === queueEpoch &&
+          publishEpochRef.current === publishEpoch
         ) {
-          void handleRecomposePreview(lifecycle);
+          void handleRecomposePreview(lifecycle, publishEpoch);
         }
       });
     });
@@ -171,8 +304,8 @@ export function usePdfPreviewRecompose({
     previewSeqRef.current += 1;
     const pending = pendingLoadingTaskRef.current;
     pendingLoadingTaskRef.current = null;
-    destroyLoadingTask(pending);
-  }, [destroyLoadingTask, previewSeqRef]);
+    if (pending) beginRetirement(pending);
+  }, [beginRetirement, previewSeqRef]);
 
   return { invalidatePreview };
 }

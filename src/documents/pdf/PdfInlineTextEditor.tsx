@@ -41,6 +41,7 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useState,
   type CSSProperties,
   type CompositionEvent,
   type KeyboardEvent,
@@ -92,10 +93,9 @@ export interface PdfInlineTextEditorProps {
  * text. The style suffix is peeled into weight/style, and the family gets a generic fallback
  * chosen from the base name so an unknown embedded face at least lands in the right class.
  */
-export function pdfFontToCss(family: string): Pick<
-  CSSProperties,
-  "fontFamily" | "fontWeight" | "fontStyle"
-> {
+export function pdfFontToCss(
+  family: string,
+): Pick<CSSProperties, "fontFamily" | "fontWeight" | "fontStyle"> {
   const trimmed = family.trim().replace(/^[A-Z]{6}\+/, "");
   const [rawBase, ...suffixParts] = trimmed.split(/[-,]/);
   const styleText = `${suffixParts.join(" ")} ${rawBase}`.toLowerCase();
@@ -173,6 +173,7 @@ export function PdfInlineTextEditor(props: PdfInlineTextEditorProps): ReactNode 
   const editableRef = useRef<HTMLDivElement | null>(null);
   const composingRef = useRef(false);
   const overflowRef = useRef(false);
+  const [overflowed, setOverflowed] = useState(draft.overflow);
   // Reading the latest callbacks from refs (rather than depending on them in effects/handlers)
   // avoids re-binding DOM listeners or re-running layout measurement solely because the caller
   // passed a new function identity, and, for onCommit/onCancel specifically, guarantees the
@@ -195,6 +196,8 @@ export function PdfInlineTextEditor(props: PdfInlineTextEditorProps): ReactNode 
     if (!el) return;
     if (draftIdRef.current === draft.id) return;
     draftIdRef.current = draft.id;
+    overflowRef.current = draft.overflow;
+    setOverflowed(draft.overflow);
     el.textContent = draft.text;
     el.focus();
     // Place caret at end of content.
@@ -206,7 +209,7 @@ export function PdfInlineTextEditor(props: PdfInlineTextEditorProps): ReactNode 
       selection.removeAllRanges();
       selection.addRange(range);
     }
-  }, [draft.id, draft.text]);
+  }, [draft.id, draft.text, draft.overflow]);
 
   const draftRef = useRef(draft);
   draftRef.current = draft;
@@ -221,10 +224,10 @@ export function PdfInlineTextEditor(props: PdfInlineTextEditorProps): ReactNode 
     // opened. Only text the user actually changed is measured, with a 1px rounding allowance.
     const unchanged = current.originalText !== null && current.text === current.originalText;
     const overflow =
-      !unchanged &&
-      (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1);
+      !unchanged && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1);
     if (overflow !== overflowRef.current) {
       overflowRef.current = overflow;
+      setOverflowed(overflow);
       onOverflowChangeRef.current?.(overflow);
     }
   }, []);
@@ -283,27 +286,37 @@ export function PdfInlineTextEditor(props: PdfInlineTextEditorProps): ReactNode 
   }, []);
 
   return (
-    <div
-      ref={editableRef}
-      role="textbox"
-      aria-multiline="false"
-      tabIndex={0}
-      contentEditable
-      suppressContentEditableWarning
-      data-pdf-inline-text-editor=""
-      data-draft-kind={draft.kind}
-      data-draft-id={draft.id}
-      style={appearanceToStyle(
-        draft.appearance,
-        rect,
-        props.cssPerPdfUnit ?? DEFAULT_CSS_PER_PDF_UNIT,
-        props.coverColor,
+    <>
+      <div
+        ref={editableRef}
+        role="textbox"
+        aria-label={`Edit PDF text on page ${draft.page}`}
+        aria-multiline="false"
+        aria-invalid={overflowed || undefined}
+        aria-describedby={overflowed ? `pdf-inline-text-editor-feedback-${draft.id}` : undefined}
+        tabIndex={0}
+        contentEditable
+        suppressContentEditableWarning
+        data-pdf-inline-text-editor=""
+        data-draft-kind={draft.kind}
+        data-draft-id={draft.id}
+        style={appearanceToStyle(
+          draft.appearance,
+          rect,
+          props.cssPerPdfUnit ?? DEFAULT_CSS_PER_PDF_UNIT,
+          props.coverColor,
+        )}
+        onInput={handleInput}
+        onCompositionStart={handleCompositionStart}
+        onCompositionEnd={handleCompositionEnd}
+        onKeyDown={handleKeyDown}
+        onBlur={handleBlur}
+      />
+      {overflowed && (
+        <span id={`pdf-inline-text-editor-feedback-${draft.id}`} className="sr-only">
+          Text exceeds available space.
+        </span>
       )}
-      onInput={handleInput}
-      onCompositionStart={handleCompositionStart}
-      onCompositionEnd={handleCompositionEnd}
-      onKeyDown={handleKeyDown}
-      onBlur={handleBlur}
-    />
+    </>
   );
 }

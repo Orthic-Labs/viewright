@@ -29,8 +29,10 @@ expects them, but the backend authority is RightApps:
 - `viewright.cc/releases/latest.json` serves the updater manifest contract expected by Tauri.
 - `store.viewright.cc/checkout` owns cart, payment and delivery.
 - `scripts/mint-license.mjs` uses the RightApps admin API for manual support keys.
-- `scripts/publish-r2-release.mjs` uploads artifacts directly to R2 and can register releases in
-  RightApps with `--register`.
+- `right-release publish-update --config right-release.config.mjs --platform mac|win --tier patch|update`
+  publishes through configured `r2-rightapps` provider. Use exact sealed build, verify configured
+  publisher input hashes before publishing, then verify live R2 bytes & RightApps version/tier.
+  Legacy direct-upload script was removed; package scripts `release:upload:*` call this shared route.
 
 The `functions/` directory contains remaining legacy compatibility Workers (not Pages site hosting).
 `functions/api/licenses/` (per-app license Workers) has been removed — all license authority is now on

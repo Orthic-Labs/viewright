@@ -48,9 +48,24 @@ pub struct NativePdfState {
     pub scale: f64,
     pub fit: Option<String>,
     pub rotation: i32,
+    pub panel: Option<String>,
     pub locked: bool,
     pub has_outline: bool,
     pub outline: Vec<NativePdfOutlineItem>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NativePdfResourceEvent {
+    pub owner: String,
+    pub path: String,
+    pub identity: Option<String>,
+    pub generation: u64,
+    pub phase: String,
+    pub reason: String,
+    pub active_count: usize,
+    pub parked_count: usize,
+    pub released_count: u64,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -166,13 +181,43 @@ pub fn native_pdf_state(_window: WebviewWindow, _owner: String) -> Result<Native
 
 #[tauri::command]
 #[cfg(target_os = "macos")]
-pub fn native_pdf_close(window: WebviewWindow, owner: String) -> Result<(), String> {
-    macos::close(window, owner)
+pub fn native_pdf_close(
+    window: WebviewWindow,
+    owner: String,
+    path: Option<String>,
+    reason: Option<String>,
+) -> Result<(), String> {
+    macos::close(window, owner, path, reason)
 }
 
 #[tauri::command]
 #[cfg(not(target_os = "macos"))]
-pub fn native_pdf_close(_window: WebviewWindow, _owner: String) -> Result<(), String> {
+pub fn native_pdf_close(
+    _window: WebviewWindow,
+    _owner: String,
+    _path: Option<String>,
+    _reason: Option<String>,
+) -> Result<(), String> {
+    Err("native PDFKit reader is only available on macOS".into())
+}
+
+#[tauri::command]
+#[cfg(target_os = "macos")]
+pub fn native_pdf_suspend(
+    window: WebviewWindow,
+    owner: String,
+    path: String,
+) -> Result<(), String> {
+    macos::suspend(window, owner, path)
+}
+
+#[tauri::command]
+#[cfg(not(target_os = "macos"))]
+pub fn native_pdf_suspend(
+    _window: WebviewWindow,
+    _owner: String,
+    _path: String,
+) -> Result<(), String> {
     Err("native PDFKit reader is only available on macOS".into())
 }
 
@@ -226,6 +271,7 @@ pub fn native_pdf_print(_window: WebviewWindow, _owner: String) -> Result<bool, 
 mod macos {
     use super::*;
     use block2::RcBlock;
+    use dispatch2::{DispatchQueue, DispatchTime};
     use objc2::{
         define_class, msg_send, rc::Retained, AnyThread, MainThreadMarker, MainThreadOnly, Message,
     };
@@ -238,9 +284,13 @@ mod macos {
         PDFActionNamed, PDFActionNamedName, PDFDisplayBox, PDFDisplayDirection, PDFDisplayMode,
         PDFDocument, PDFOutline, PDFSelection, PDFThumbnailView, PDFView, PDFViewDelegate,
     };
+    use sha2::{Digest, Sha256};
     use std::collections::HashMap;
+    use std::io::{BufReader, Read};
     use std::ptr::NonNull;
+    use std::sync::atomic::{AtomicU64, Ordering};
     use std::sync::{mpsc, Mutex, OnceLock};
+    use std::time::{Duration, Instant};
     use tauri::{Emitter, Manager};
 
     define_class!(
@@ -264,6 +314,9 @@ mod macos {
     #[derive(Debug)]
     struct Host {
         owner: String,
+        path: String,
+        identity: Option<String>,
+        generation: u64,
         view: usize,
         document: usize,
         thumbnail: usize,
@@ -310,6 +363,340 @@ mod macos {
         hosts()
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Suspended reader views are retained briefly for tab reactivation. Reuse is allowed only
+    /// when a streaming SHA-256 captured at open still matches disk; count + 30-second age bounds
+    /// prevent unbounded retention. Native process memory remains an external measurement.
+    struct Parked {
+        label: String,
+        owner: String,
+        path: String,
+        identity: Option<String>,
+        generation: u64,
+        panel: Option<String>,
+        parked_at: Instant,
+        view: usize,
+        document: usize,
+        delegate: usize,
+        webview: usize,
+        base_rotations: Option<Vec<i32>>,
+    }
+
+    // Count + age are observable policy bounds. No byte estimate is invented for PDFKit's
+    // decoded pages; native process memory remains a separate acceptance measurement.
+    const PARKED_READER_LIMIT: usize = 8;
+    const PARKED_READER_MAX_AGE: Duration = Duration::from_secs(30);
+
+    static PARKED: OnceLock<Mutex<Vec<Parked>>> = OnceLock::new();
+    static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
+    static RELEASED_COUNT: AtomicU64 = AtomicU64::new(0);
+
+    fn lock_parked() -> std::sync::MutexGuard<'static, Vec<Parked>> {
+        PARKED
+            .get_or_init(|| Mutex::new(Vec::new()))
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn content_identity(path: &str) -> Option<String> {
+        let file = std::fs::File::open(path).ok()?;
+        let mut reader = BufReader::with_capacity(64 * 1024, file);
+        let mut hasher = Sha256::new();
+        let mut buffer = [0u8; 64 * 1024];
+        loop {
+            let read = reader.read(&mut buffer).ok()?;
+            if read == 0 {
+                break;
+            }
+            hasher.update(&buffer[..read]);
+        }
+        let digest = hasher.finalize();
+        let hex = digest
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>();
+        Some(format!("sha256:{hex}"))
+    }
+
+    fn resource_counts() -> (usize, usize, u64) {
+        (
+            lock_hosts().len(),
+            lock_parked().len(),
+            RELEASED_COUNT.load(Ordering::Relaxed),
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)] // Flat lifecycle fields shared by active & parked owners.
+    fn emit_resource(
+        app: &tauri::AppHandle,
+        label: &str,
+        owner: String,
+        path: String,
+        identity: Option<String>,
+        generation: u64,
+        phase: &str,
+        reason: &str,
+    ) {
+        let (active_count, parked_count, released_count) = resource_counts();
+        let event = NativePdfResourceEvent {
+            owner,
+            path,
+            identity,
+            generation,
+            phase: phase.to_string(),
+            reason: reason.to_string(),
+            active_count,
+            parked_count,
+            released_count,
+        };
+        // `open` runs inside Tauri's `with_webview` callback. Defer emission until callback
+        // returns because emit_to may need the same webview/runtime lock.
+        let app = app.clone();
+        let target = label.to_string();
+        let _ = DispatchQueue::main().after(DispatchTime::NOW, move || {
+            crate::logs::record_detail(
+                "pdf:native-resource",
+                rightkit_logs::Level::Info,
+                format!(
+                    "owner={} path={} identity={} generation={} phase={} reason={} active_count={} parked_count={} released_count={}",
+                    event.owner,
+                    event.path,
+                    event.identity.as_deref().unwrap_or("unknown"),
+                    event.generation,
+                    event.phase,
+                    event.reason,
+                    event.active_count,
+                    event.parked_count,
+                    event.released_count,
+                ),
+            );
+            let _ = app.emit_to(&target, "viewright:native-pdf-resource", event);
+        });
+    }
+
+    fn schedule_parked_expiry(app: tauri::AppHandle) {
+        let when = DispatchTime::try_from(PARKED_READER_MAX_AGE).unwrap_or(DispatchTime::NOW);
+        let _ = DispatchQueue::main().after(when, move || {
+            let expired = {
+                let mut parked = lock_parked();
+                let (expired, kept): (Vec<_>, Vec<_>) = parked
+                    .drain(..)
+                    .partition(|entry| entry.parked_at.elapsed() > PARKED_READER_MAX_AGE);
+                *parked = kept;
+                expired
+            };
+            for entry in expired {
+                let label = entry.label.clone();
+                let owner = entry.owner.clone();
+                let path = entry.path.clone();
+                let identity = entry.identity.clone();
+                let generation = entry.generation;
+                unsafe { release_parked(entry) };
+                emit_resource(
+                    &app,
+                    &label,
+                    owner,
+                    path,
+                    identity,
+                    generation,
+                    "released",
+                    "age-expired",
+                );
+            }
+        });
+    }
+
+    unsafe fn release_parked(parked: Parked) {
+        if let Some(view) = take::<PDFView>(parked.view) {
+            view.setDelegate(None);
+            view.setDocument(None);
+            view.removeFromSuperview();
+        }
+        let _ = take::<PDFDocument>(parked.document);
+        let _ = take::<ReaderDelegate>(parked.delegate);
+        let _ = take::<NSView>(parked.webview);
+        RELEASED_COUNT.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// Hide a suspended reader and keep it briefly for reuse. Encrypted documents are always
+    /// released so a reopen never bypasses the password prompt.
+    unsafe fn park_host(app: &tauri::AppHandle, label: String, host: Host, reason: &str) {
+        let event_label = label.clone();
+        let event_owner = host.owner.clone();
+        let event_path = host.path.clone();
+        let event_identity = host.identity.clone();
+        let event_generation = host.generation;
+        let encrypted = borrow::<PDFDocument>(host.document)
+            .map(|document| document.isEncrypted())
+            .unwrap_or(true);
+        if encrypted || host.identity.is_none() {
+            release_host(host, true);
+            emit_resource(
+                app,
+                &event_label,
+                event_owner,
+                event_path,
+                event_identity,
+                event_generation,
+                "released",
+                if encrypted {
+                    "encrypted"
+                } else {
+                    "identity-unavailable"
+                },
+            );
+            return;
+        }
+        if host.monitor != 0 {
+            if let Some(monitor) = take::<objc2::runtime::AnyObject>(host.monitor) {
+                NSEvent::removeMonitor(&monitor);
+            }
+        }
+        if host.thumbnail != 0 {
+            if let Some(thumbnail) = take::<PDFThumbnailView>(host.thumbnail) {
+                thumbnail.setPDFView(None);
+                thumbnail.removeFromSuperview();
+            }
+        }
+        if let Some(view) = borrow::<PDFView>(host.view) {
+            if let Some(window) = view.window() {
+                let focused = window
+                    .firstResponder()
+                    .and_then(|responder| {
+                        responder
+                            .downcast_ref::<NSView>()
+                            .map(|view| view as *const NSView)
+                    })
+                    .is_some_and(|responder| (&*responder).isDescendantOf(&view));
+                if focused {
+                    if let Some(webview) = borrow::<NSView>(host.webview) {
+                        window.makeFirstResponder(Some(&webview));
+                    }
+                }
+            }
+            view.clearSelection();
+            view.setHidden(true);
+        }
+        let evicted = {
+            let mut parked = lock_parked();
+            let mut evicted = Vec::new();
+            let (expired, kept): (Vec<_>, Vec<_>) = parked
+                .drain(..)
+                .partition(|entry| entry.parked_at.elapsed() > PARKED_READER_MAX_AGE);
+            *parked = kept;
+            evicted.extend(expired);
+            if let Some(index) = parked
+                .iter()
+                .position(|entry| entry.label == label && entry.path == host.path)
+            {
+                evicted.push(parked.remove(index));
+            }
+            parked.push(Parked {
+                label,
+                owner: host.owner,
+                path: host.path,
+                identity: host.identity,
+                generation: host.generation,
+                panel: host.panel,
+                parked_at: Instant::now(),
+                view: host.view,
+                document: host.document,
+                delegate: host.delegate,
+                webview: host.webview,
+                base_rotations: host.base_rotations,
+            });
+            let overflow = parked.len().saturating_sub(PARKED_READER_LIMIT);
+            evicted.extend(parked.drain(..overflow));
+            evicted
+        };
+        for entry in evicted {
+            let label = entry.label.clone();
+            let owner = entry.owner.clone();
+            let path = entry.path.clone();
+            let identity = entry.identity.clone();
+            let generation = entry.generation;
+            release_parked(entry);
+            emit_resource(
+                app,
+                &label,
+                owner,
+                path,
+                identity,
+                generation,
+                "released",
+                "cache-evicted",
+            );
+        }
+        emit_resource(
+            app,
+            &event_label,
+            event_owner,
+            event_path,
+            event_identity,
+            event_generation,
+            "parked",
+            reason,
+        );
+        schedule_parked_expiry(app.clone());
+    }
+
+    /// Remove a parked reader for this window/path only when captured content identity is exact.
+    unsafe fn take_parked(
+        app: &tauri::AppHandle,
+        label: &str,
+        path: &str,
+        current_identity: &Option<String>,
+    ) -> Option<Parked> {
+        let entry = {
+            let mut parked = lock_parked();
+            let index = parked
+                .iter()
+                .position(|entry| entry.label == label && entry.path == path)?;
+            parked.remove(index)
+        };
+        if entry.parked_at.elapsed() <= PARKED_READER_MAX_AGE
+            && entry.identity.is_some()
+            && entry.identity.as_ref() == current_identity.as_ref()
+        {
+            Some(entry)
+        } else {
+            let owner = entry.owner.clone();
+            let path = entry.path.clone();
+            let identity = entry.identity.clone();
+            let generation = entry.generation;
+            let reason = if entry.parked_at.elapsed() > PARKED_READER_MAX_AGE {
+                "age-expired"
+            } else {
+                "identity-mismatch"
+            };
+            release_parked(entry);
+            emit_resource(
+                app, label, owner, path, identity, generation, "released", reason,
+            );
+            None
+        }
+    }
+
+    fn take_parked_path(label: &str, path: Option<&str>, owner: &str) -> Vec<Parked> {
+        let mut parked = lock_parked();
+        let (removed, kept): (Vec<_>, Vec<_>) = parked.drain(..).partition(|entry| {
+            entry.label == label
+                && match path {
+                    Some(path) => entry.path == path,
+                    None => entry.owner == owner,
+                }
+        });
+        *parked = kept;
+        removed
+    }
+
+    fn take_all_parked(label: &str) -> Vec<Parked> {
+        let mut parked = lock_parked();
+        let (removed, kept): (Vec<_>, Vec<_>) =
+            parked.drain(..).partition(|entry| entry.label == label);
+        *parked = kept;
+        removed
     }
 
     fn main_call<T: Send + 'static>(
@@ -416,21 +803,54 @@ mod macos {
         let _ = take::<PDFDocument>(host.document);
         let _ = take::<ReaderDelegate>(host.delegate);
         let _ = take::<NSView>(host.webview);
+        RELEASED_COUNT.fetch_add(1, Ordering::Relaxed);
     }
 
-    fn release_label(label: &str) {
+    fn release_label(app: &tauri::AppHandle, label: &str) {
         let removed = lock_hosts().remove(label);
         if let Some(host) = removed {
+            let owner = host.owner.clone();
+            let path = host.path.clone();
+            let identity = host.identity.clone();
+            let generation = host.generation;
             unsafe { release_host(host, false) };
+            emit_resource(
+                app,
+                label,
+                owner,
+                path,
+                identity,
+                generation,
+                "released",
+                "window-destroyed",
+            );
+        }
+        for parked in take_all_parked(label) {
+            let owner = parked.owner.clone();
+            let path = parked.path.clone();
+            let identity = parked.identity.clone();
+            let generation = parked.generation;
+            unsafe { release_parked(parked) };
+            emit_resource(
+                app,
+                label,
+                owner,
+                path,
+                identity,
+                generation,
+                "released",
+                "window-destroyed",
+            );
         }
     }
 
     pub fn cleanup_window(app: tauri::AppHandle, label: String) {
         if MainThreadMarker::new().is_some() {
-            release_label(&label);
+            release_label(&app, &label);
             return;
         }
-        if let Err(error) = app.run_on_main_thread(move || release_label(&label)) {
+        let event_app = app.clone();
+        if let Err(error) = app.run_on_main_thread(move || release_label(&event_app, &label)) {
             crate::logs::record_detail(
                 "pdf:native-cleanup-failed",
                 rightkit_logs::Level::Error,
@@ -638,6 +1058,7 @@ mod macos {
             },
             fit: host.fit.clone(),
             rotation: host.rotation,
+            panel: host.panel.clone(),
             locked: unsafe { document.isLocked() },
             has_outline: !host.outline.is_empty(),
             outline: host.outline.clone(),
@@ -816,32 +1237,58 @@ mod macos {
     ) -> Result<NativePdfState, String> {
         let label = window.label().to_string();
         let app = window.app_handle().clone();
+        let identity = content_identity(&path);
         with_native_webview(&window.clone(), move |mtm, geometry| {
             let webview = unsafe { borrow::<NSView>(geometry.webview) }
                 .ok_or_else(|| "WKWebView was released".to_string())?;
             let started = std::time::Instant::now();
-            let url = NSURL::fileURLWithPath(&NSString::from_str(&path));
-            let document = unsafe { PDFDocument::initWithURL(PDFDocument::alloc(), &url) }
-                .ok_or_else(|| format!("PDFKit could not load {path}"))?;
-            if unsafe { document.isLocked() } {
-                if let Some(password) = password.as_deref() {
-                    let password = NSString::from_str(password);
-                    unsafe { document.unlockWithPassword(&password) };
+            let reused = unsafe { take_parked(&app, &label, &path, &identity) };
+            let reused_reader = reused.is_some();
+            let mut parked_rotations = None;
+            let mut parked_panel = None;
+            let mut generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
+            let (document, view, delegate) = if let Some(parked) = reused {
+                parked_rotations = parked.base_rotations;
+                parked_panel = parked.panel;
+                generation = parked.generation;
+                let _ = unsafe { take::<NSView>(parked.webview) };
+                let (Some(document), Some(view), Some(delegate)) = (unsafe {
+                    (
+                        take::<PDFDocument>(parked.document),
+                        take::<PDFView>(parked.view),
+                        take::<ReaderDelegate>(parked.delegate),
+                    )
+                }) else {
+                    return Err("parked native PDF reader was incomplete".into());
+                };
+                (document, view, delegate)
+            } else {
+                let url = NSURL::fileURLWithPath(&NSString::from_str(&path));
+                let document = unsafe { PDFDocument::initWithURL(PDFDocument::alloc(), &url) }
+                    .ok_or_else(|| format!("PDFKit could not load {path}"))?;
+                if unsafe { document.isLocked() } {
+                    if let Some(password) = password.as_deref() {
+                        let password = NSString::from_str(password);
+                        unsafe { document.unlockWithPassword(&password) };
+                    }
                 }
-            }
-            let view = unsafe { PDFView::new(mtm) };
-            let delegate: Retained<ReaderDelegate> =
-                unsafe { msg_send![ReaderDelegate::alloc(mtm), init] };
-            unsafe { view.setDelegate(Some(objc2::runtime::ProtocolObject::from_ref(&*delegate))) };
-            unsafe {
-                view.setDocument(Some(&document));
-                view.setDisplayMode(PDFDisplayMode::SinglePageContinuous);
-                view.setDisplayDirection(PDFDisplayDirection::Vertical);
-                view.setAutoScales(true);
-                view.enablePageShadows(false);
-                view.setDisplaysPageBreaks(true);
-            }
-            configure_read_only_annotations(&document);
+                let view = unsafe { PDFView::new(mtm) };
+                let delegate: Retained<ReaderDelegate> =
+                    unsafe { msg_send![ReaderDelegate::alloc(mtm), init] };
+                unsafe {
+                    view.setDelegate(Some(objc2::runtime::ProtocolObject::from_ref(&*delegate)))
+                };
+                unsafe {
+                    view.setDocument(Some(&document));
+                    view.setDisplayMode(PDFDisplayMode::SinglePageContinuous);
+                    view.setDisplayDirection(PDFDisplayDirection::Vertical);
+                    view.setAutoScales(true);
+                    view.enablePageShadows(false);
+                    view.setDisplaysPageBreaks(true);
+                }
+                configure_read_only_annotations(&document);
+                (document, view, delegate)
+            };
 
             let webview_frame = geometry.frame();
             let parent = unsafe { borrow::<NSView>(geometry.parent) }
@@ -853,7 +1300,7 @@ mod macos {
 
             let mut fit = None;
             let mut rotation = 0;
-            let mut base_rotations = None;
+            let mut base_rotations = parked_rotations;
             if let Some(meta) = initial_view {
                 if let Some(page) = meta.page {
                     let count = unsafe { document.pageCount() as u32 };
@@ -877,7 +1324,8 @@ mod macos {
                 }
                 rotation = normalized_rotation(meta.rotation.unwrap_or(0));
             }
-            if rotation != 0 {
+            // A reused reader may carry an earlier rotation; base rotations restore it to 0 too.
+            if rotation != 0 || base_rotations.is_some() {
                 apply_user_rotation(&document, rotation, &mut base_rotations);
             }
             if let Some(fit) = fit.as_deref() {
@@ -895,16 +1343,20 @@ mod macos {
             let (_, outline) = outline_for(&document);
             let view_ptr = put(view);
             let document_ptr = put(document);
-            let monitor = install_key_monitor(app, label.clone(), owner.clone(), window_number);
+            let monitor =
+                install_key_monitor(app.clone(), label.clone(), owner.clone(), window_number);
             let host = Host {
                 owner: owner.clone(),
+                path: path.clone(),
+                identity: identity.clone(),
+                generation,
                 view: view_ptr,
                 document: document_ptr,
                 thumbnail: 0,
                 monitor,
                 fit,
                 rotation,
-                panel: None,
+                panel: parked_panel,
                 find_query: None,
                 find_match_case: false,
                 find_whole_word: false,
@@ -919,17 +1371,46 @@ mod macos {
                 table.insert(label.clone(), host)
             };
             if let Some(previous) = previous {
+                let previous_owner = previous.owner.clone();
+                let previous_path = previous.path.clone();
+                let previous_identity = previous.identity.clone();
+                let previous_generation = previous.generation;
                 unsafe { release_host(previous, true) };
+                emit_resource(
+                    &app,
+                    &label,
+                    previous_owner,
+                    previous_path,
+                    previous_identity,
+                    previous_generation,
+                    "released",
+                    "open-replaced",
+                );
             }
-            let host = lock_hosts();
-            let host = host
+            let table = lock_hosts();
+            let host = table
                 .get(&label)
                 .ok_or_else(|| "native PDF host was not retained".to_string())?;
             let state = state_for(host)?;
+            drop(table);
             crate::logs::record_detail(
                 "pdf:native-open",
                 rightkit_logs::Level::Info,
-                format!("open_ms={:.2}", started.elapsed().as_secs_f64() * 1000.0),
+                format!(
+                    "open_ms={:.2} reused={reused_reader} owner={owner} path={path} identity={} generation={generation}",
+                    started.elapsed().as_secs_f64() * 1000.0,
+                    identity.as_deref().unwrap_or("unknown"),
+                ),
+            );
+            emit_resource(
+                &app,
+                &label,
+                owner,
+                path,
+                identity,
+                generation,
+                "active",
+                if reused_reader { "resume" } else { "open" },
             );
             Ok(state)
         })
@@ -1000,10 +1481,11 @@ mod macos {
             }
             let previous_panel = host.panel.clone();
             if let Some(panel) = panel {
-                host.panel = if panel.is_empty() || panel == "none" || panel == "outline" {
+                host.panel = if panel.is_empty() || panel == "none" {
                     None
-                } else if panel == "thumbs" {
-                    Some("thumbs".into())
+                } else if panel == "outline" || panel == "thumbs" {
+                    // Outline is rendered by React; thumbs is the only native side panel.
+                    Some(panel)
                 } else {
                     return Err("unknown native PDF panel".into());
                 };
@@ -1064,22 +1546,100 @@ mod macos {
         })
     }
 
-    pub fn close(window: WebviewWindow, owner: String) -> Result<(), String> {
+    pub fn suspend(window: WebviewWindow, owner: String, path: String) -> Result<(), String> {
         let label = window.label().to_string();
+        let app = window.app_handle().clone();
         main_call(window, move |_mtm| {
             let removed = {
                 let mut table = lock_hosts();
                 let host = table
                     .get(&label)
                     .ok_or_else(|| "native PDF host is not open".to_string())?;
-                if host.owner != owner {
+                if host.owner != owner || host.path != path {
                     return Err("stale native PDF owner".into());
                 }
                 table.remove(&label)
             };
             if let Some(host) = removed {
-                unsafe { release_host(host, true) };
+                unsafe { park_host(&app, label, host, "suspend") };
             }
+            Ok(())
+        })
+    }
+
+    pub fn close(
+        window: WebviewWindow,
+        owner: String,
+        path: Option<String>,
+        reason: Option<String>,
+    ) -> Result<(), String> {
+        let label = window.label().to_string();
+        let app = window.app_handle().clone();
+        let reason = reason.unwrap_or_else(|| "terminal-close".to_string());
+        main_call(window, move |_mtm| {
+            let (removed, active_owner_mismatch) = {
+                let mut table = lock_hosts();
+                // Empty owner is an app-level path close used after a tab is removed. It may
+                // release a matching active host without knowing pane-local React ownership;
+                // non-empty owners retain stale-owner protection for handoff/reload races.
+                let mismatch =
+                    !owner.is_empty() && table.get(&label).is_some_and(|host| host.owner != owner);
+                let path_mismatch = path
+                    .as_deref()
+                    .is_some_and(|path| table.get(&label).is_some_and(|host| host.path != path));
+                let removed = if mismatch || path_mismatch {
+                    None
+                } else {
+                    table.remove(&label)
+                };
+                (removed, mismatch)
+            };
+            let removed_parked = take_parked_path(&label, path.as_deref(), &owner);
+            if active_owner_mismatch && !owner.is_empty() && removed_parked.is_empty() {
+                return Err("stale native PDF owner".into());
+            }
+            if let Some(host) = removed {
+                let event_owner = host.owner.clone();
+                let event_path = host.path.clone();
+                let event_identity = host.identity.clone();
+                let event_generation = host.generation;
+                unsafe { release_host(host, true) };
+                emit_resource(
+                    &app,
+                    &label,
+                    event_owner,
+                    event_path,
+                    event_identity,
+                    event_generation,
+                    "released",
+                    &reason,
+                );
+            }
+            for parked in removed_parked {
+                let event_owner = parked.owner.clone();
+                let event_path = parked.path.clone();
+                let event_identity = parked.identity.clone();
+                let event_generation = parked.generation;
+                unsafe { release_parked(parked) };
+                emit_resource(
+                    &app,
+                    &label,
+                    event_owner,
+                    event_path,
+                    event_identity,
+                    event_generation,
+                    "released",
+                    &reason,
+                );
+            }
+            crate::logs::record_detail(
+                "pdf:native-close",
+                rightkit_logs::Level::Info,
+                format!(
+                    "owner={owner} path={} reason={reason}",
+                    path.as_deref().unwrap_or("")
+                ),
+            );
             Ok(())
         })
     }

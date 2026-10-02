@@ -1,5 +1,10 @@
 ﻿import { useCallback, type Dispatch, type SetStateAction } from "react";
-import { fileFingerprint, readDocument, writeDocument } from "../state/tauriBridge";
+import {
+  fileFingerprint,
+  parseViewRightError,
+  readDocument,
+  writeDocument,
+} from "../state/tauriBridge";
 import { errorMessage } from "../state/errors";
 import { baseName, type LoadedDocument } from "../documents/types";
 import type { DocumentTabs } from "./useDocumentTabs";
@@ -123,6 +128,7 @@ export function useHtmlSession({
               revision: 0,
               encoding: d.encoding ?? "UTF-8",
               fingerprint: d.fingerprint,
+              sourceSha256: d.sourceSha256,
             },
           },
         }));
@@ -238,7 +244,10 @@ export function useHtmlSession({
           setHtmlConflict({ entryPath, pagePath });
           return false;
         }
-        const written = await writeDocument(pagePath, buf.edited, buf.encoding);
+        const result = await writeDocument(pagePath, buf.edited, buf.encoding, buf.sourceSha256);
+        const written = typeof result === "string" ? result : result.encoding;
+        const sourceSha256 =
+          typeof result === "string" ? buf.sourceSha256 : result.sourceSha256 || buf.sourceSha256;
         incDiskWrites(1);
         markSelfSaved(pagePath);
         const fp = await fileFingerprint(pagePath);
@@ -254,6 +263,7 @@ export function useHtmlSession({
                 original: cur2.edited,
                 encoding: written,
                 fingerprint: fp ?? cur2.fingerprint,
+                sourceSha256,
               },
             },
           };
@@ -261,7 +271,9 @@ export function useHtmlSession({
         if (!options.silent) bumpHtmlApply(entryPath);
         return true;
       } catch (e) {
-        setError(errorMessage(e));
+        if (parseViewRightError(e).code === "write_conflict")
+          setHtmlConflict({ entryPath, pagePath });
+        else setError(errorMessage(e));
         return false;
       } finally {
         onSaveActivity?.(entryPath, -1);
@@ -421,6 +433,7 @@ export function useHtmlSession({
             revision: (p[c.entryPath]?.[c.pagePath]?.revision ?? 0) + 1,
             encoding: d.encoding ?? "UTF-8",
             fingerprint: d.fingerprint,
+            sourceSha256: d.sourceSha256,
           },
         },
       }));
@@ -430,7 +443,36 @@ export function useHtmlSession({
     }
   }, [htmlConflict, writeHtmlPages, bumpHtmlApply, setHtmlConflict, setError]);
 
-  const htmlConflictKeep = useCallback(() => setHtmlConflict(null), [setHtmlConflict]);
+  const htmlConflictKeep = useCallback(async () => {
+    const c = htmlConflict;
+    if (!c) return;
+    try {
+      const d = await readDocument(c.pagePath);
+      if (!d.sourceSha256) {
+        setError("Couldn't refresh file identity before overwrite.");
+        return;
+      }
+      writeHtmlPages((p) => {
+        const session = p[c.entryPath];
+        const current = session?.[c.pagePath];
+        if (!session || !current) return p;
+        return {
+          ...p,
+          [c.entryPath]: {
+            ...session,
+            [c.pagePath]: {
+              ...current,
+              fingerprint: d.fingerprint ?? current.fingerprint,
+              sourceSha256: d.sourceSha256,
+            },
+          },
+        };
+      });
+      setHtmlConflict(null);
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }, [htmlConflict, setError, setHtmlConflict, writeHtmlPages]);
 
   // A reloaded path that isn't an open tab may be a navigated sub-page of an open HTML site session.
   // A dirty buffer raises the conflict chooser; a clean one silently refreshes from disk and rebuilds.
@@ -458,6 +500,7 @@ export function useHtmlSession({
                       revision: (p[entryPath]?.[path]?.revision ?? 0) + 1,
                       encoding: d.encoding ?? "UTF-8",
                       fingerprint: d.fingerprint,
+                      sourceSha256: d.sourceSha256,
                     },
                   },
                 };

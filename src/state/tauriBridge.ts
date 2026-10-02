@@ -92,7 +92,18 @@ interface RawDocument {
   encoding?: string;
   mtime_ms?: number;
   size?: number;
+  source_sha256?: string;
   stream_token?: string;
+}
+
+export interface WriteDocumentResult {
+  encoding: string;
+  sourceSha256: string;
+}
+
+interface RawWriteDocumentResult {
+  encoding: string;
+  source_sha256: string;
 }
 
 export async function readDocument(path: string): Promise<LoadedDocument> {
@@ -134,6 +145,7 @@ export async function readDocument(path: string): Promise<LoadedDocument> {
     viewMeta,
     lossy: raw.lossy ?? false,
     encoding: raw.encoding ?? "UTF-8",
+    sourceSha256: raw.source_sha256,
     fingerprint: { mtimeMs: raw.mtime_ms ?? 0, size: raw.size ?? 0 },
   };
 }
@@ -275,16 +287,24 @@ export async function revokePath(path: string): Promise<void> {
   }
 }
 
-/** Write text, preserving the file's `encoding` (default UTF-8). Returns the encoding actually
- *  written — UTF-8 if the edited content couldn't be represented in the requested legacy encoding. */
+/** Write text, preserving the file's `encoding` (default UTF-8). Returns actual encoding plus the
+ *  committed source SHA-256; in-place callers send the prior SHA for stale-source protection. */
 export async function writeDocument(
   path: string,
   content: string,
   encoding?: string,
-): Promise<string> {
-  if (BROWSER_QA_BUILD && isBrowserQaMode()) return encoding ?? "UTF-8";
+  expectedSourceSha256?: string,
+): Promise<WriteDocumentResult> {
+  if (BROWSER_QA_BUILD && isBrowserQaMode())
+    return { encoding: encoding ?? "UTF-8", sourceSha256: "" };
   if (!inTauri()) throw new Error("Saving requires the desktop app.");
-  return invoke<string>("write_document", { path, content, encoding });
+  const result = await invoke<RawWriteDocumentResult>("write_document", {
+    path,
+    content,
+    encoding,
+    expectedSourceSha256,
+  });
+  return { encoding: result.encoding, sourceSha256: result.source_sha256 };
 }
 
 // PERF-AUDIT T1-3 (2026-07-15): re-checked whether `String.fromCharCode(...slice)` (spread, batched

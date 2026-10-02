@@ -40,6 +40,8 @@ export interface PdfEditorState {
   checkpointAnnotationSave: () => boolean;
   /** Stable token for detecting annotation mutations across async save/reload work. */
   annotationStateToken: () => string;
+  /** Token captured immediately after pdf.js synchronously serializes current annotations. */
+  serializedAnnotationStateToken: () => string | null;
   /** Add an image stamp editor on the current page from a picked file (drag-drop or file picker).
    *  No-op if no editor layer is currently registered for the visible page (e.g. before first
    *  render). Returns false when the add could not be performed. */
@@ -90,6 +92,7 @@ export function usePdfEditor({
   const annotationEpochRef = useRef(0);
   const serializedEpochRef = useRef<number | null>(null);
   const serializedAnnotationHashRef = useRef<string | null>(null);
+  const serializedStateTokenRef = useRef<string | null>(null);
   const committedAnnotationHashRef = useRef<string | null>(null);
   const annotationCheckpointSafeRef = useRef(true);
 
@@ -224,6 +227,7 @@ export function usePdfEditor({
     annotationEpochRef.current = 0;
     serializedEpochRef.current = null;
     serializedAnnotationHashRef.current = null;
+    serializedStateTokenRef.current = null;
     committedAnnotationHashRef.current = null;
     annotationCheckpointSafeRef.current = true;
     setReady(false);
@@ -261,17 +265,43 @@ export function usePdfEditor({
     uiManagerRef.current?.updateParams(pdfjs.AnnotationEditorParamsType.FREETEXT_SIZE, normalized);
   }, []);
 
+  const annotationStateToken = useCallback((): string => {
+    const hash = pdfDocRef.current?.annotationStorage?.serializable?.hash ?? "";
+    return `${annotationEpochRef.current}:${hash}`;
+  }, []);
+
   const saveBytes = useCallback(async (): Promise<Uint8Array | null> => {
     const doc = pdfDocRef.current;
     if (!doc) return null;
     const serializedEpoch = annotationEpochRef.current;
     serializedEpochRef.current = serializedEpoch;
     serializedAnnotationHashRef.current = doc.annotationStorage?.serializable?.hash ?? null;
+    serializedStateTokenRef.current = null;
     annotationCheckpointSafeRef.current = true;
     serializingRef.current = true;
     logEvent("pdf-editor:serialize:start", JSON.stringify({ dirty: true, epoch: serializedEpoch }));
     try {
-      const bytes = await doc.saveDocument();
+      // saveDocument() invokes annotationStorage.serializable synchronously before returning its
+      // worker promise. Capture token immediately after that call: FreeText serialization can
+      // normalize editor state/hash without a real edit, while any later mutation must remain
+      // visible to save-plan stale checks.
+      const savePromise = doc.saveDocument();
+      const serializedStateToken = annotationStateToken();
+      const serializedEpochAfterCall = annotationEpochRef.current;
+      if (serializedEpochAfterCall === serializedEpoch) {
+        // Checkpoint against normalized serialization state. Keep the pre-call hash when an
+        // epoch changed during save so newer edits remain visible to checkpointAnnotationSave.
+        serializedAnnotationHashRef.current =
+          doc.annotationStorage?.serializable?.hash ?? serializedAnnotationHashRef.current;
+      }
+      const bytes = await savePromise;
+      const settledStateToken = annotationStateToken();
+      if (
+        serializedEpochAfterCall === serializedEpoch &&
+        settledStateToken === serializedStateToken
+      ) {
+        serializedStateTokenRef.current = serializedStateToken;
+      }
       logEvent(
         "pdf-editor:serialize:done",
         JSON.stringify({ bytes: bytes.length, epoch: serializedEpoch }),
@@ -283,12 +313,12 @@ export function usePdfEditor({
     } finally {
       serializingRef.current = false;
     }
-  }, []);
+  }, [annotationStateToken]);
 
-  const annotationStateToken = useCallback((): string => {
-    const hash = pdfDocRef.current?.annotationStorage?.serializable?.hash ?? "";
-    return `${annotationEpochRef.current}:${hash}`;
-  }, []);
+  const serializedAnnotationStateToken = useCallback(
+    (): string | null => serializedStateTokenRef.current,
+    [],
+  );
 
   const checkpointAnnotationSave = useCallback((): boolean => {
     const serializedEpoch = serializedEpochRef.current;
@@ -344,6 +374,7 @@ export function usePdfEditor({
     saveBytes,
     checkpointAnnotationSave,
     annotationStateToken,
+    serializedAnnotationStateToken,
     addImageStamp,
     ready,
     uiManagerRef,

@@ -6,7 +6,16 @@ use tauri::AppHandle;
     feature = "bench-native",
     feature = "dev-native"
 )))]
-use tauri::{Emitter, Manager};
+use tauri::Emitter;
+#[cfg(any(
+    target_os = "macos",
+    not(any(
+        feature = "qa-native",
+        feature = "bench-native",
+        feature = "dev-native"
+    ))
+))]
+use tauri::Manager;
 
 use crate::commands;
 

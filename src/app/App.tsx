@@ -1,11 +1,4 @@
-﻿import {
-  useCallback,
-  useMemo,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+﻿import { useCallback, useMemo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Sidebar } from "./Sidebar";
 import { Toolbar } from "./Toolbar";
 import { DocumentBottomBar, DocumentMenus, DocumentModeControls } from "./DocActionBar";
@@ -42,10 +35,11 @@ import {
   writeDocument,
   readClipboardContent,
   openLinkedDocument,
+  inTauri,
 } from "../state/tauriBridge";
 import { errorMessage } from "../state/errors";
 import type { MarkdownExportApi } from "../documents/markdown/export/markdownExportTypes";
-import { formatShortcut } from "../platform";
+import { formatShortcut, isMac } from "../platform";
 import { printHtmlMarkup } from "./documentPrinting";
 import { BlockDraftProvider } from "./BlockDraftContext";
 import { createBlockDraftRegistry } from "./blockDrafts";
@@ -149,6 +143,7 @@ export function App() {
     setConfirmQuit,
     conflict,
     setConflict,
+    keepConflict,
     confirmSave,
     confirmDontSave,
     applyReload,
@@ -318,6 +313,13 @@ export function App() {
           boundRegisterRef.current.delete(doc.path);
           dropHtmlProps(doc.path);
           clearImageEditSnapshot(doc.path);
+          // A PDF pane can unmount merely because its router leaves the live-tab budget.
+          // Only removal from openDocs is terminal for its parked native reader.
+          if (doc.format === "pdf" && inTauri() && isMac()) {
+            void import("../documents/pdf/macPdfNativeBridge")
+              .then(({ nativePdfClosePath }) => nativePdfClosePath(doc.path))
+              .catch(() => undefined);
+          }
           delete sourceViewStateRef.current[doc.path];
           closedPaths.push(doc.path);
         }
@@ -970,7 +972,9 @@ export function App() {
           applyReload(path);
           setConflict(null);
         }}
-        onKeepConflict={() => setConflict(null)}
+        onKeepConflict={() => {
+          if (conflict) void keepConflict(conflict);
+        }}
         htmlConfirm={docs.htmlConfirm}
         htmlActivePage={tabs.htmlActivePage}
         htmlDirtyPages={docs.htmlDirtyPages}

@@ -152,6 +152,13 @@ export function FindBar({
     setResult(await provider.replaceAll(replaceText));
   };
 
+  const resultStatus =
+    result.count > 0
+      ? `Match ${result.activeIndex + 1} of ${result.count}`
+      : query.trim()
+        ? "No matches"
+        : "No search results";
+
   const handleQueryKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter") {
       e.preventDefault();
@@ -241,6 +248,9 @@ export function FindBar({
         )}
         <span className="shrink-0 whitespace-nowrap px-1.5 text-center text-muted tabular-nums">
           {result.count > 0 ? `${result.activeIndex + 1} / ${result.count}` : "0 / 0"}
+        </span>
+        <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+          {resultStatus}
         </span>
         <button
           type="button"

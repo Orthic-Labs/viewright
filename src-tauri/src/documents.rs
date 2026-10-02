@@ -1,9 +1,11 @@
-use std::io::Write;
+use std::collections::HashMap;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use base64::Engine;
 use serde::Serialize;
+use sha2::{Digest, Sha256};
 
 const MAX_TEXT_BYTES: u64 = 20 * 1024 * 1024;
 const MAX_BINARY_BYTES: u64 = 150 * 1024 * 1024;
@@ -88,6 +90,9 @@ pub struct RawDocument {
     /// Byte size at read time. Together with mtime_ms this is the cheap on-disk fingerprint used to
     /// detect background-tab changes on activation without re-reading the file.
     pub size: i64,
+    /// SHA-256 of text bytes at read time. Save uses it to reject stale in-place writes even when
+    /// mtime and size collide. Binary viewers do not need this identity in the renderer.
+    pub source_sha256: Option<String>,
     /// Opaque token for binary viewer URLs. The renderer turns this into a custom-protocol URL; it
     /// never receives the filesystem path in that URL.
     pub stream_token: Option<String>,
@@ -99,6 +104,80 @@ pub struct RawDocument {
 pub struct FileFingerprint {
     pub mtime_ms: i64,
     pub size: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct WriteDocumentResult {
+    pub encoding: String,
+    pub source_sha256: String,
+}
+
+const WRITE_CONFLICT: &str = "write conflict: file changed on disk before save";
+
+static WRITE_LOCKS: OnceLock<Mutex<HashMap<PathBuf, Weak<Mutex<()>>>>> = OnceLock::new();
+static NEXT_WRITE_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+fn canonical_destination(path: &Path) -> PathBuf {
+    if let Ok(canonical) = std::fs::canonicalize(path) {
+        return canonical;
+    }
+    let parent = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    std::fs::canonicalize(parent)
+        .map(|parent| parent.join(path.file_name().map(PathBuf::from).unwrap_or_default()))
+        .unwrap_or_else(|_| path.to_path_buf())
+}
+
+fn destination_write_lock(path: &Path) -> Result<Arc<Mutex<()>>, String> {
+    let key = canonical_destination(path);
+    let locks = WRITE_LOCKS.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut locks = locks
+        .lock()
+        .map_err(|_| "document write lock poisoned".to_string())?;
+    if let Some(lock) = locks.get(&key).and_then(Weak::upgrade) {
+        return Ok(lock);
+    }
+    locks.retain(|_, lock| lock.strong_count() > 0);
+    let lock = Arc::new(Mutex::new(()));
+    locks.insert(key, Arc::downgrade(&lock));
+    Ok(lock)
+}
+
+fn source_sha256_bytes(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+fn source_sha256_path(path: &Path) -> Result<String, String> {
+    let mut file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    let mut hasher = Sha256::new();
+    let mut buffer = [0u8; 64 * 1024];
+    let mut total = 0u64;
+    loop {
+        let read = file.read(&mut buffer).map_err(|e| e.to_string())?;
+        if read == 0 {
+            break;
+        }
+        total += read as u64;
+        if total > MAX_TEXT_BYTES {
+            return Err("text document is too large to save safely".into());
+        }
+        hasher.update(&buffer[..read]);
+    }
+    Ok(hasher
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect())
+}
+
+#[cfg(test)]
+pub(crate) fn source_sha256(path: &str) -> Result<String, String> {
+    source_sha256_path(Path::new(path))
 }
 
 /// Convert a file's metadata into the (mtime_ms, size) pair. A missing/unsupported mtime maps to 0
@@ -329,15 +408,23 @@ fn encode_text(content: &str, encoding_label: &str) -> Result<(Vec<u8>, String),
 /// Write text back to a path (txt editing), re-encoding to `encoding` to preserve the file's
 /// original byte format. Returns the encoding actually written (UTF-8 if the content couldn't be
 /// represented in the requested legacy encoding). Used by the editable TXT pane.
-pub fn write(path: &str, content: &str, encoding: &str) -> Result<String, String> {
+pub fn write(
+    path: &str,
+    content: &str,
+    encoding: &str,
+    expected_source_sha256: Option<&str>,
+) -> Result<WriteDocumentResult, String> {
     let (bytes, written) = encode_text(content, encoding)?;
     if bytes.len() as u64 > MAX_TEXT_BYTES {
         return Err("text document is too large to save safely".into());
     }
     // Atomic temp→fsync→rename (with .bak recovery), same as binary saves — a crash mid-write must
     // never leave a half-written / truncated source file. (Was a bare fs::write = non-atomic.)
-    write_binary_with_backup(path, &bytes)?;
-    Ok(written)
+    write_binary_with_backup(path, &bytes, expected_source_sha256)?;
+    Ok(WriteDocumentResult {
+        encoding: written,
+        source_sha256: source_sha256_bytes(&bytes),
+    })
 }
 
 /// Write base64-encoded bytes back to a path (docx editing — binary round-trip).
@@ -357,7 +444,7 @@ pub fn write_bytes(path: &str, content_base64: &str) -> Result<(), String> {
     if bytes.len() as u64 > MAX_BINARY_BYTES {
         return Err("binary document is too large to save through this build".into());
     }
-    write_binary_with_backup(path, &bytes)
+    write_binary_with_backup(path, &bytes, None)
 }
 
 /// Write already-decoded binary bytes back to a path with the same MAX_BINARY_BYTES cap and the
@@ -369,11 +456,15 @@ pub(crate) fn write_raw_bytes(path: &str, bytes: &[u8]) -> Result<(), String> {
     if bytes.len() as u64 > MAX_BINARY_BYTES {
         return Err("binary document is too large to save through this build".into());
     }
-    write_binary_with_backup(path, bytes)
+    write_binary_with_backup(path, bytes, None)
 }
 
-fn write_binary_with_backup(path: &str, bytes: &[u8]) -> Result<(), String> {
-    write_atomic_with_backup(path, |file| file.write_all(bytes))
+fn write_binary_with_backup(
+    path: &str,
+    bytes: &[u8],
+    expected_source_sha256: Option<&str>,
+) -> Result<(), String> {
+    write_atomic_with_backup(path, expected_source_sha256, |file| file.write_all(bytes))
 }
 
 /// Preserve the original binary without decoding it or allocating a document-sized IPC buffer.
@@ -386,7 +477,7 @@ pub(crate) fn copy_document(source: &str, target: &str) -> Result<(), String> {
     if !metadata.is_file() {
         return Err("source document is not a regular file".into());
     }
-    write_atomic_with_backup(target, |target_file| {
+    write_atomic_with_backup(target, None, |target_file| {
         let copied = std::io::copy(&mut source_file, target_file)?;
         if copied != metadata.len() || source_file.metadata()?.modified()? != metadata.modified()? {
             return Err(std::io::Error::other(
@@ -399,6 +490,7 @@ pub(crate) fn copy_document(source: &str, target: &str) -> Result<(), String> {
 
 fn write_atomic_with_backup(
     path: &str,
+    expected_source_sha256: Option<&str>,
     write: impl FnOnce(&mut std::fs::File) -> std::io::Result<()>,
 ) -> Result<(), String> {
     let path = Path::new(path);
@@ -410,50 +502,112 @@ fn write_atomic_with_backup(
         .file_name()
         .and_then(|name| name.to_str())
         .ok_or_else(|| "path has no file name".to_string())?;
-    let backup = backup_path_for(path);
-    let tmp = parent.join(format!(".{file_name}.vr-tmp-{}", std::process::id()));
+    let lock = destination_write_lock(path)?;
+    let _guard = lock
+        .lock()
+        .map_err(|_| "document write lock poisoned".to_string())?;
+    if let Some(expected) = expected_source_sha256 {
+        let current = source_sha256_path(path).map_err(|_| WRITE_CONFLICT.to_string())?;
+        if current != expected {
+            return Err(WRITE_CONFLICT.to_string());
+        }
+    }
+    let operation_id = NEXT_WRITE_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let timestamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_nanos())
+        .unwrap_or_default();
+    let suffix = format!("{}-{timestamp}-{operation_id}", std::process::id());
+    let backup = parent.join(format!(".{file_name}.vr-bak-{suffix}"));
+    let tmp = parent.join(format!(".{file_name}.vr-tmp-{suffix}"));
 
     if path.exists() {
-        std::fs::copy(path, &backup).map_err(|e| e.to_string())?;
+        let mut source_file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+        let mut backup_file = match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&backup)
+        {
+            Ok(file) => file,
+            Err(error) => return Err(error.to_string()),
+        };
+        if let Err(error) =
+            std::io::copy(&mut source_file, &mut backup_file).and_then(|_| backup_file.sync_all())
+        {
+            drop(backup_file);
+            let _ = std::fs::remove_file(&backup);
+            return Err(error.to_string());
+        }
     }
 
     {
-        let mut file = std::fs::File::create(&tmp).map_err(|e| e.to_string())?;
+        let mut file = match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)
+        {
+            Ok(file) => file,
+            Err(error) => {
+                let _ = std::fs::remove_file(&backup);
+                return Err(error.to_string());
+            }
+        };
         if let Err(error) = write(&mut file).and_then(|()| file.sync_all()) {
             drop(file);
             let _ = std::fs::remove_file(&tmp);
+            let _ = std::fs::remove_file(&backup);
             return Err(error.to_string());
+        }
+    }
+
+    // Recheck after staging the complete candidate so the identity comparison is immediately
+    // before the atomic replacement. An external writer during backup or encoding must leave its
+    // bytes untouched rather than being overwritten by this save.
+    if let Some(expected) = expected_source_sha256 {
+        let current = match source_sha256_path(path) {
+            Ok(current) => current,
+            Err(_) => {
+                let _ = std::fs::remove_file(&tmp);
+                let _ = std::fs::remove_file(&backup);
+                return Err(WRITE_CONFLICT.to_string());
+            }
+        };
+        if current != expected {
+            let _ = std::fs::remove_file(&tmp);
+            let _ = std::fs::remove_file(&backup);
+            return Err(WRITE_CONFLICT.to_string());
         }
     }
 
     #[cfg(windows)]
     let removed_target = if path.exists() {
-        std::fs::remove_file(path).map_err(|e| e.to_string())?;
-        true
+        match std::fs::remove_file(path) {
+            Ok(()) => true,
+            Err(error) => {
+                let _ = std::fs::remove_file(&tmp);
+                let _ = std::fs::remove_file(&backup);
+                return Err(error.to_string());
+            }
+        }
     } else {
         false
     };
     std::fs::rename(&tmp, path).map_err(|e| {
         #[cfg(windows)]
         if removed_target && backup.exists() {
-            let _ = std::fs::copy(&backup, path);
+            if let Err(restore_error) = std::fs::copy(&backup, path) {
+                let _ = std::fs::remove_file(&tmp);
+                return format!("{}; failed to restore original: {}", e, restore_error);
+            }
         }
         let _ = std::fs::remove_file(&tmp);
+        let _ = std::fs::remove_file(&backup);
         e.to_string()
     })?;
     if backup.exists() {
         let _ = std::fs::remove_file(&backup);
     }
     Ok(())
-}
-
-fn backup_path_for(path: &Path) -> PathBuf {
-    let file_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("doc");
-    let parent = path
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    parent.join(format!(".{file_name}.vr-bak-{}", std::process::id()))
 }
 
 /// Read a document off disk. PDF/DOCX return metadata only; the webview streams bytes through a
@@ -481,6 +635,7 @@ pub fn read(path: &str) -> Result<RawDocument, String> {
             encoding: "UTF-8".to_string(),
             mtime_ms,
             size,
+            source_sha256: None,
             stream_token: None,
         })
     } else if format == "image" {
@@ -500,6 +655,7 @@ pub fn read(path: &str) -> Result<RawDocument, String> {
             encoding: "binary".to_string(),
             mtime_ms,
             size,
+            source_sha256: None,
             stream_token: None,
         })
     } else {
@@ -523,6 +679,7 @@ pub fn read(path: &str) -> Result<RawDocument, String> {
             encoding,
             mtime_ms,
             size,
+            source_sha256: Some(source_sha256_bytes(&bytes)),
             stream_token: None,
         })
     }

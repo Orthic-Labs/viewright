@@ -12,6 +12,8 @@ export interface HtmlPageBuffer {
   encoding: string;
   /** On-disk identity captured at read/save time for conflict detection. */
   fingerprint?: FileFingerprint;
+  /** SHA-256 source identity checked by backend immediately before save. */
+  sourceSha256?: string;
 }
 
 /** entryPath -> pagePath -> editable buffer for one local-site session. */

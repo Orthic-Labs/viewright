@@ -129,10 +129,26 @@ export function usePdfDocumentLoader({
     const controller = new AbortController();
     let task: ReturnType<typeof pdfjs.getDocument> | null = null;
     let preparedLoad: PreparedPdfLoading | null = null;
+    let loadedDoc: PDFDocumentProxy | null = null;
     // One document proxy + its worker per open PDF. Released in the effect cleanup below so a
     // cold-unmounted PDF pane provably stops counting against resident cost.
     let releaseDocumentCensus: (() => void) | null = null;
     let releaseWorkerCensus: (() => void) | null = null;
+    let finalized = false;
+    const finalize = () => {
+      if (finalized) return;
+      finalized = true;
+      controller.abort();
+      if (preparedLoad) preparedLoad.dispose();
+      else if (task) void task.destroy();
+      if (activeTaskRef.current === task) activeTaskRef.current = null;
+      if (pendingReplacementTaskRef.current === task) pendingReplacementTaskRef.current = null;
+      releaseDocumentCensus?.();
+      releaseDocumentCensus = null;
+      releaseWorkerCensus?.();
+      releaseWorkerCensus = null;
+      if (pdfRef.current && pdfRef.current === loadedDoc) pdfRef.current = null;
+    };
     const load = async () => {
       const mode = getPdfBenchLoadMode();
       await beginPdfBench(documentPath, pdfjs.version, mode);
@@ -169,8 +185,7 @@ export function usePdfDocumentLoader({
             passwordCancelled = true;
             setPwPrompt(null);
             setError("Password required to open this PDF.");
-            if (preparedLoad) preparedLoad.dispose();
-            else void task?.destroy();
+            finalize();
           },
         });
       };
@@ -179,9 +194,10 @@ export function usePdfDocumentLoader({
 
     load()
       .then(async (doc) => {
-        if (cancelled) return;
+        if (cancelled || finalized) return;
         markPdfBenchDocumentReady(documentPath);
         setPwPrompt(null);
+        loadedDoc = doc;
         pdfRef.current = doc;
         activeTaskRef.current = task;
         releaseDocumentCensus = acquireResource({
@@ -194,14 +210,14 @@ export function usePdfDocumentLoader({
         doc
           .getOutline()
           .then((o) => {
-            if (!cancelled) setOutline((o as OutlineNode[] | null) ?? []);
+            if (!cancelled && !finalized) setOutline((o as OutlineNode[] | null) ?? []);
           })
           .catch(() => {
-            if (!cancelled) setOutline([]);
+            if (!cancelled && !finalized) setOutline([]);
           });
         const first = await doc.getPage(1);
         const v = first.getViewport({ scale: 1 });
-        if (!cancelled) {
+        if (!cancelled && !finalized) {
           setBase({ w: v.width, h: v.height });
           setRotation((((initialView?.rotation ?? 0) % 360) + 360) % 360);
           if (initialView?.fit) setFitMode(initialView.fit);
@@ -213,6 +229,12 @@ export function usePdfDocumentLoader({
       })
       .catch((e) => {
         if (!cancelled && !passwordCancelled && (e as { name?: string })?.name !== "AbortError") {
+          finalize();
+          if (loadedDoc) {
+            pdfRef.current = null;
+            setPdfDoc(null);
+            setNumPages(0);
+          }
           markPdfBenchError(documentPath, e);
           setError(String((e as { message?: unknown })?.message ?? e));
         }
@@ -220,11 +242,9 @@ export function usePdfDocumentLoader({
 
     return () => {
       cancelled = true;
-      controller.abort();
       renderedRef.current.forEach((cleanup) => cleanup());
       renderedRef.current.clear();
-      if (preparedLoad) preparedLoad.dispose();
-      else void task?.destroy();
+      finalize();
       // A post-commit `replaceDocument` call may have swapped in a newer task after the initial
       // load above finished; dispose it too (and any not-yet-promoted pending one) so a document
       // switch/unmount can't leak its pdf.js worker.
@@ -237,12 +257,6 @@ export function usePdfDocumentLoader({
       ) {
         void pendingReplacementTaskRef.current.destroy();
       }
-      activeTaskRef.current = null;
-      pendingReplacementTaskRef.current = null;
-      releaseDocumentCensus?.();
-      releaseDocumentCensus = null;
-      releaseWorkerCensus?.();
-      releaseWorkerCensus = null;
       pdfRef.current = null;
     };
   }, [

@@ -125,6 +125,27 @@ describe("PdfInlineTextEditor", () => {
     expect(getEditor().textContent).toBe("CAR YOU LIST.");
   });
 
+  it("exposes an editing name and describes overflow validation", () => {
+    const draft = createDraft({ overflow: true });
+    render(
+      <PdfInlineTextEditor
+        draft={draft}
+        rect={SCREEN_RECT}
+        onTextChange={vi.fn()}
+        onCommit={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    const editor = getEditor();
+    expect(editor.getAttribute("aria-label")).toBe("Edit PDF text on page 1");
+    expect(editor.getAttribute("aria-invalid")).toBe("true");
+    expect(editor.getAttribute("aria-describedby")).toBe("pdf-inline-text-editor-feedback-draft-1");
+    expect(document.getElementById("pdf-inline-text-editor-feedback-draft-1")?.textContent).toBe(
+      "Text exceeds available space.",
+    );
+  });
+
   it("reports live edits via onTextChange without committing", () => {
     const onTextChange = vi.fn();
     const onCommit = vi.fn();

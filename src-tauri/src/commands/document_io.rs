@@ -42,15 +42,21 @@ pub async fn write_document(
     path: String,
     content: String,
     encoding: Option<String>,
+    expected_source_sha256: Option<String>,
     broker: State<'_, PathBroker>,
-) -> Result<String, ViewRightError> {
+) -> Result<documents::WriteDocumentResult, ViewRightError> {
     let path = broker.require_write_target(&path).map_err(broker_error)?;
     let encoding = encoding.unwrap_or_else(|| "UTF-8".to_string());
     // Heavy body (encode + atomic copy-backup/write/fsync/rename in write_binary_with_backup) runs
     // off the IPC thread; the broker write-target record only needs the path, resolved afterward.
     let write_path = path.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        documents::write(&write_path, &content, &encoding)
+        documents::write(
+            &write_path,
+            &content,
+            &encoding,
+            expected_source_sha256.as_deref(),
+        )
     })
     .await
     .map_err(|e| ViewRightError::Other(e.to_string()))?;
@@ -58,7 +64,9 @@ pub async fn write_document(
         let _ = broker.record_write_target(std::path::Path::new(&path));
     }
     result.map_err(|e| {
-        if e.to_ascii_lowercase().contains("encod") {
+        if e.starts_with("write conflict:") {
+            ViewRightError::WriteConflict(e)
+        } else if e.to_ascii_lowercase().contains("encod") {
             ViewRightError::Encoding(e)
         } else {
             ViewRightError::Io(e)

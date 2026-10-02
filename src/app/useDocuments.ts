@@ -17,7 +17,12 @@ import {
   type ViewMode,
 } from "../documents/types";
 import { isWebDocument, isWebTabKey } from "../documents/web/webUrl";
-import { editImageExternal, printCurrentWebview, revokePath } from "../state/tauriBridge";
+import {
+  editImageExternal,
+  printCurrentWebview,
+  readDocument,
+  revokePath,
+} from "../state/tauriBridge";
 import type { DocumentTabs } from "./useDocumentTabs";
 import { bufferToBase64, createBlankDocxBuffer } from "../documents/docx/blankDocx";
 import {
@@ -294,6 +299,7 @@ export function useDocuments(deps: {
     setActivePath,
     setViews,
     setError,
+    setConflict,
     fingerprints,
     refreshLibrary,
     imageSaver,
@@ -517,6 +523,43 @@ export function useDocuments(deps: {
   } = watcher;
   doCloseRef.current = doClose;
 
+  // Keeping local edits after an external change must refresh the backend's expected source hash.
+  // The next save then overwrites only the exact bytes just acknowledged, while the backend guard
+  // still catches a second external write that races that save.
+  const keepConflict = useCallback(
+    async (path: string) => {
+      const doc = openDocs.find((candidate) => candidate.path === path);
+      if (doc && !["txt", "md", "mdx", "html"].includes(doc.format)) {
+        // Binary/PDF saves have no source hash guard; preserve their existing Keep behavior.
+        setConflict(null);
+        return;
+      }
+      try {
+        const loaded = await readDocument(path);
+        if (!loaded.sourceSha256) {
+          setError("Couldn't refresh file identity before overwrite.");
+          return;
+        }
+        if (loaded.fingerprint) fingerprints.current.set(path, loaded.fingerprint);
+        setOpenDocs((prev) =>
+          prev.map((doc) =>
+            doc.path === path
+              ? {
+                  ...doc,
+                  sourceSha256: loaded.sourceSha256,
+                  fingerprint: loaded.fingerprint ?? doc.fingerprint,
+                }
+              : doc,
+          ),
+        );
+        setConflict(null);
+      } catch (error) {
+        setError(errorMessage(error));
+      }
+    },
+    [openDocs, setOpenDocs],
+  );
+
   // Bulk Close All + the Save-All/Discard-All quit flow — extracted to useCloseAll. The hook also
   // owns the confirmQuit/confirmCloseAll dialog state (only consumed after requestClose exists, so
   // unlike the other dialog state it doesn't need to stay at the top of this hook).
@@ -675,6 +718,7 @@ export function useDocuments(deps: {
     setConfirmQuit,
     conflict,
     setConflict,
+    keepConflict,
     reload,
     confirmSave,
     confirmDontSave,

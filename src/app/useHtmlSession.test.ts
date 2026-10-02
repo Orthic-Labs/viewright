@@ -11,7 +11,12 @@ import { useHtmlSession, type HtmlConfirmState, type HtmlConflictState } from ".
 // useDocumentTabs refs, with I/O deps stubbed (no save path here).
 vi.mock("../state/tauriBridge", () => ({
   fileFingerprint: vi.fn(async () => null),
-  readDocument: vi.fn(async () => ({ content: "", encoding: "UTF-8", fingerprint: null })),
+  readDocument: vi.fn(async () => ({
+    content: "",
+    encoding: "UTF-8",
+    fingerprint: null,
+    sourceSha256: "fresh-source",
+  })),
   writeDocument: vi.fn(async () => "UTF-8"),
 }));
 
@@ -42,7 +47,7 @@ function useHarness(onSaveActivity?: (entryPath: string, delta: 1 | -1) => void)
     setError,
     onSaveActivity,
   });
-  return { tabs, session };
+  return { tabs, session, setHtmlConflict };
 }
 
 describe("useHtmlSession — sub-page dirty tracking + discard", () => {
@@ -65,6 +70,7 @@ describe("useHtmlSession — sub-page dirty tracking + discard", () => {
             edited: "<h1>page2</h1>",
             encoding: "UTF-8",
             fingerprint: null,
+            sourceSha256: "old-source",
           },
         },
       }));
@@ -130,5 +136,19 @@ describe("useHtmlSession — sub-page dirty tracking + discard", () => {
       [ENTRY, 1],
       [ENTRY, -1],
     ]);
+  });
+
+  it("refreshes sub-page source identity while keeping edited HTML", async () => {
+    const { result } = renderHook(() => useHarness());
+    seed(result);
+    act(() => result.current.session.setHtmlPageEdited(ENTRY, SUB, "<h1>local edit</h1>"));
+    act(() => result.current.setHtmlConflict({ entryPath: ENTRY, pagePath: SUB }));
+
+    await act(async () => result.current.session.htmlConflictKeep());
+
+    const page = result.current.tabs.htmlPagesRef.current[ENTRY][SUB];
+    expect(page.edited).toBe("<h1>local edit</h1>");
+    expect(page.original).toBe("<h1>page2</h1>");
+    expect(page.sourceSha256).toBe("fresh-source");
   });
 });

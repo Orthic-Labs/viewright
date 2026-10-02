@@ -41,7 +41,8 @@ export function normalizeViewMode(raw: string | null | undefined): ViewMode | un
 export type WebDocument = { kind: "url"; url: string };
 
 /** Per-format restored view state. scroll = text/markdown/html outer-container scrollTop;
- *  page/scale/fit/rotation = PDF position + zoom + rotation. Persisted as JSON in the DB per recent file. */
+ *  page/scale/fit/rotation/pdfPanel = PDF position + zoom + rotation + side panel. Persisted as
+ *  JSON in the DB per recent file. */
 export interface ViewMeta {
   scroll?: number;
   page?: number;
@@ -49,6 +50,8 @@ export interface ViewMeta {
   fit?: "width" | "page" | null;
   /** PDF page rotation in degrees, normalized to 0 | 90 | 180 | 270. */
   rotation?: number;
+  /** PDF side panel; null explicitly records a hidden panel. */
+  pdfPanel?: "outline" | "thumbs" | null;
 }
 
 export interface LoadedDocument {
@@ -70,6 +73,9 @@ export interface LoadedDocument {
   lossy?: boolean;
   /** Encoding the content was decoded from (e.g. "UTF-8", "windows-1252"). Preserved on save. */
   encoding?: string;
+  /** SHA-256 of source bytes captured at read/save time. In-place text saves send it to the backend
+   * so a same-size, same-mtime replacement cannot be overwritten. */
+  sourceSha256?: string;
   /** Cheap on-disk identity (modified-time + size) captured at read/save time. Compared on tab
    *  activation to detect a background-tab file that changed on disk while it wasn't being watched
    *  (the watcher is active-file-only). Undefined for untitled/web/binary-without-metadata. */

@@ -420,6 +420,7 @@ pub fn run() {
             mac_pdf_view::native_pdf_update,
             mac_pdf_view::native_pdf_state,
             mac_pdf_view::native_pdf_close,
+            mac_pdf_view::native_pdf_suspend,
             mac_pdf_view::native_pdf_find,
             mac_pdf_view::native_pdf_print,
             commands::print_current_webview,

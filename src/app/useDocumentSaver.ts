@@ -24,6 +24,8 @@ import {
   saveFileDialog,
   regrantSavedTarget,
   fileFingerprint,
+  parseViewRightError,
+  type WriteDocumentResult,
 } from "../state/tauriBridge";
 import { recordRecent } from "../state/library";
 import type { DocumentTabs } from "./useDocumentTabs";
@@ -98,6 +100,14 @@ function saveFailed(
   return null;
 }
 
+function writeResult(result: WriteDocumentResult | string): {
+  encoding: string;
+  sourceSha256?: string;
+} {
+  if (typeof result === "string") return { encoding: result };
+  return result;
+}
+
 /** Shared "build → commit → didCommit" sequence for the PDF save-plan path (Save and Save As). */
 async function runPdfSavePlan(
   buildPlan: () => Promise<PdfSavePlan>,
@@ -121,6 +131,7 @@ interface DocumentSaverDeps {
   setActivePath: DocumentTabs["setActivePath"];
   setViews: Dispatch<SetStateAction<Record<string, ViewMode>>>;
   setError: Dispatch<SetStateAction<string | null>>;
+  setConflict?: Dispatch<SetStateAction<string | null>>;
   fingerprints: MutableRefObject<Map<string, { mtimeMs: number; size: number }>>;
   refreshLibrary: () => Promise<void>;
   imageSaver: MutableRefObject<ImageSaveFunction | null>;
@@ -154,6 +165,7 @@ export function useDocumentSaver({
   setActivePath,
   setViews,
   setError,
+  setConflict,
   fingerprints,
   refreshLibrary,
   imageSaver,
@@ -469,17 +481,34 @@ export function useDocumentSaver({
       const text = editsRef.current[doc.path] ?? doc.content;
       if (isUntitled(doc.path)) return onSaveAsRef.current?.(doc) ?? null;
       try {
-        const written = await writeDocument(doc.path, text, doc.encoding);
+        const result = writeResult(
+          await writeDocument(doc.path, text, doc.encoding, doc.sourceSha256),
+        );
+        const written = result.encoding;
         incDiskWrites(1);
         markSavedInPlace(doc.path);
         clearDraft(doc.path);
         clearFileDraft(doc.path);
         setOpenDocs((prev) =>
-          prev.map((d) => (d.path === doc.path ? { ...d, content: text, encoding: written } : d)),
+          prev.map((d) =>
+            d.path === doc.path
+              ? {
+                  ...d,
+                  content: text,
+                  encoding: written,
+                  sourceSha256: result.sourceSha256 ?? d.sourceSha256,
+                }
+              : d,
+          ),
         );
         writeEdits((e) => ({ ...e, [doc.path]: text }));
         return saveSucceeded("save:text", startedAt, doc, doc.path, options.silent);
       } catch (e) {
+        if (parseViewRightError(e).code === "write_conflict") {
+          setConflict?.(doc.path);
+          logPerf("save:conflict", startedAt, doc.displayName);
+          return null;
+        }
         return saveFailed(setError, startedAt, e);
       }
     },
@@ -493,6 +522,7 @@ export function useDocumentSaver({
       imageSaversRef,
       markSavedInPlace,
       setError,
+      setConflict,
       blockDrafts,
       performPdfSave,
     ],
@@ -563,7 +593,8 @@ export function useDocumentSaver({
       );
       if (!target) return null;
       try {
-        const written = await writeDocument(target, text, doc.encoding);
+        const result = writeResult(await writeDocument(target, text, doc.encoding));
+        const written = result.encoding;
         incDiskWrites(1);
         markSelfSaved(target); // suppress the watcher echo from our own write on the newly-watched target
         refreshFingerprint(target);
@@ -574,6 +605,7 @@ export function useDocumentSaver({
           format: formatFromPath(target),
           content: text,
           encoding: written,
+          sourceSha256: result.sourceSha256,
         };
         setOpenDocs((prev) =>
           prev.map((d) => (d.path === doc.path ? withTabKey(newDoc, d.tabKey) : d)),

@@ -55,6 +55,7 @@ function setup({ dirty = false, checkpointed = true, setSaveLocked = vi.fn() } =
     saveBytes: vi.fn(async () => new Uint8Array([1, 2])),
     checkpointAnnotationSave: vi.fn(() => checkpointed),
     annotationStateToken: vi.fn(() => "annotation-token"),
+    serializedAnnotationStateToken: vi.fn(() => "annotation-token"),
   };
   const refs = {
     pageGraphsRef: { current: new Map() },
@@ -143,6 +144,7 @@ describe("usePdfSavePlan commit lifecycle", () => {
       saveBytes: vi.fn(async () => new Uint8Array([0])),
       checkpointAnnotationSave: vi.fn(() => true),
       annotationStateToken: vi.fn(() => "annotation-token"),
+      serializedAnnotationStateToken: vi.fn(() => "annotation-token"),
     };
     const refs = {
       pageGraphsRef: { current: new Map() },
@@ -199,6 +201,59 @@ describe("usePdfSavePlan commit lifecycle", () => {
     expect(state.editSession.resetForDocument).toHaveBeenCalledOnce();
     expect(state.replaceDocument).toHaveBeenCalledWith({ fresh: true }, fresh);
     expect(state.refs.sourceShaRef.current).toBe("new-sha");
+  });
+
+  it("uses pdf.js serialization token after expected editor normalization", async () => {
+    mocks.prepareAndVerify.mockResolvedValueOnce({
+      commit: vi.fn(async () => ({ revision: { documentSha256: "new-sha" } })),
+      didCommit: vi.fn(async () => undefined),
+    });
+    mocks.qaReloadPdfBytes.mockResolvedValueOnce(null);
+    mocks.getDocument.mockReturnValueOnce(taskFor(Promise.resolve({ fresh: true })));
+    const state = setup({ dirty: true });
+    let token = "before-serialization";
+    state.pdfEditor.annotationStateToken.mockImplementation(() => token);
+    state.pdfEditor.saveBytes.mockImplementation(async () => {
+      token = "after-serialization";
+      return new Uint8Array([1, 2]);
+    });
+    state.pdfEditor.serializedAnnotationStateToken.mockReturnValue("after-serialization");
+
+    const plan = await state.getPlan();
+    await act(async () => {
+      await plan.commit();
+    });
+
+    expect(state.replaceDocument).toHaveBeenCalledOnce();
+    expect(state.pdfEditor.checkpointAnnotationSave).toHaveBeenCalled();
+  });
+
+  it("rejects an annotation mutation that lands while serialization is pending", async () => {
+    const commit = vi.fn(async () => ({ revision: { documentSha256: "new-sha" } }));
+    mocks.prepareAndVerify.mockResolvedValueOnce({
+      commit,
+      didCommit: vi.fn(async () => undefined),
+    });
+    const state = setup({ dirty: true });
+    let token = "before-serialization";
+    let finishSerialization!: () => void;
+    state.pdfEditor.annotationStateToken.mockImplementation(() => token);
+    state.pdfEditor.saveBytes.mockImplementation(
+      () =>
+        new Promise<Uint8Array>((resolve) => {
+          token = "newer-edit";
+          finishSerialization = () => resolve(new Uint8Array([1, 2]));
+        }),
+    );
+    state.pdfEditor.serializedAnnotationStateToken.mockReturnValue("serialized-snapshot");
+
+    const planPromise = state.getPlan();
+    await Promise.resolve();
+    finishSerialization();
+    const plan = await planPromise;
+
+    await expect(plan.commit()).rejects.toThrow(/changed while save was preparing/);
+    expect(commit).not.toHaveBeenCalled();
   });
 
   it("fails closed after committed disk bytes cannot reload", async () => {

@@ -159,6 +159,13 @@ export function usePdfSavePlan({
     const annotationPdfBytes = hasAnnotationEdits
       ? ((await pdfEditor.saveBytes()) ?? new Uint8Array())
       : new Uint8Array([0]);
+    // pdf.js may normalize an editor while synchronously building save bytes (FreeText updates
+    // its serialized hash without representing a user edit). Use that exact post-serialization
+    // token as the save baseline when available. A null token means saveBytes observed a mutation
+    // during/after serialization, so initialAnnotationState remains the fail-closed baseline.
+    const annotationSaveState =
+      (hasAnnotationEdits ? pdfEditor.serializedAnnotationStateToken() : null) ||
+      initialAnnotationState;
     // Keep native save diagnosis bounded to wire shape: command kinds/pages/byte lengths and
     // annotation serialization size. Never include source text or document paths.
     logEvent(
@@ -219,7 +226,7 @@ export function usePdfSavePlan({
         // draft. Refuse to commit a stale plan before it reaches disk; preserving newer edits is
         // safer than committing an older snapshot then forcing a re-open.
         const editsChangedBeforeCommit =
-          pdfEditor.annotationStateToken() !== initialAnnotationState ||
+          pdfEditor.annotationStateToken() !== annotationSaveState ||
           latestEditSignature(editSession) !== savedEditSignature;
         if (editsChangedBeforeCommit) {
           setSaveLocked?.(false);
@@ -233,7 +240,7 @@ export function usePdfSavePlan({
           throw error;
         }
         const annotationChangedDuringSave =
-          pdfEditor.annotationStateToken() !== initialAnnotationState;
+          pdfEditor.annotationStateToken() !== annotationSaveState;
         // A successful commit is the annotation checkpoint even when PDF reload fails. The hook
         // keeps an epoch/hash captured at serialization, so edits made while prepare/commit was in
         // flight remain dirty instead of being destroyed by reload.
@@ -307,7 +314,7 @@ export function usePdfSavePlan({
             // A user can mutate annotation storage while fresh bytes are loading. Check again
             // immediately before swapping pdfDoc so reload cannot erase that newer state.
             if (
-              pdfEditor.annotationStateToken() !== initialAnnotationState ||
+              pdfEditor.annotationStateToken() !== annotationSaveState ||
               (hasAnnotationEdits && !pdfEditor.checkpointAnnotationSave())
             ) {
               if (!freshTask.destroyed) void freshTask.destroy();

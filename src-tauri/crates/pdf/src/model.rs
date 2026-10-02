@@ -703,7 +703,7 @@ pub struct ComposedCandidate {
 /// Where a catalog font's data comes from — bundled with ViewRight (e.g. Source Serif 4) or
 /// discovered on the host system via `fontdb` (§7.1).
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase", tag = "kind")]
+#[serde(rename_all = "camelCase")]
 pub enum PdfFontSource {
     Bundled,
     System,
@@ -1212,9 +1212,15 @@ mod tests {
 
     #[test]
     fn pdf_font_source_round_trips() {
-        let json = serde_json::to_string(&PdfFontSource::Bundled).expect("serialize");
-        let round_tripped: PdfFontSource = serde_json::from_str(&json).expect("deserialize");
-        assert_eq!(round_tripped, PdfFontSource::Bundled);
+        for (source, wire) in [
+            (PdfFontSource::Bundled, "\"bundled\""),
+            (PdfFontSource::System, "\"system\""),
+        ] {
+            let json = serde_json::to_string(&source).expect("serialize");
+            assert_eq!(json, wire, "frontend expects a string source discriminator");
+            let round_tripped: PdfFontSource = serde_json::from_str(&json).expect("deserialize");
+            assert_eq!(round_tripped, source);
+        }
     }
 
     #[test]
@@ -1231,6 +1237,10 @@ mod tests {
         let json = serde_json::to_string(&entry).expect("serialize");
         assert!(json.contains("\"postscriptName\""));
         assert!(json.contains("\"subsettable\""));
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&json).unwrap()["source"],
+            "bundled"
+        );
     }
 
     #[test]

@@ -17,8 +17,8 @@ Stack: Tauri 2, Rust, React 19, TypeScript, Vite 8, SQLite, Qwik 2 SSR, RightApp
 > | 5 | Cold-mount plan (`docs/plans/2026-07-10-viewright-cold-mount-architecture.md:66`) names `markdownSchema.ts`, `markdownParseWorker.ts`, `markdownParseClient.ts` | None exist. 2026-07-16 perf release (commit 40cde11e) did different work (Rust async + `spawn_blocking`, per-keystroke debouncing, PDF search chunked + scan-once, DOCX find caching, lazy `fabric/react-image-crop`) | **SUPERSEDED-BY** (perf release commit 40cde11e did different work; plan should reflect actual deliverable) | Append STATUS header naming what shipped in 40cde11e vs deferred; archive if no instrumentation work planned | ☐ |
 > | 6 | Polish plan `docs/plans/2026-06-24-app-website-design-polish-layer.md:88` promises root `DESIGN.md` + `pnpm preflight:site` script | Neither exists. Plan itself self-flags the gap (line 13) | **CODE-FELL-SHORT** | Append STATUS header; ship or archive | ☐ |
 > | 7 | Edits render-isolation plan (`docs/plans/2026-06-19-edits-render-isolation.md:41`) promises `LIVE_EDITS`, `writeEditsLive`, `subscribeEdits`, `getEditSnapshot` API | 0 grep hits across `src/`. Actual edits system uses `writeEdits` handler inside `useDocuments` with no live-pub/sub API | **CODE-FELL-SHORT** | Append STATUS header; ship the API or archive | ☐ |
-> | 8 | `docs/HTML_SECURITY_INVARIANTS.md` invariant: "release has no dev backdoor — F12 inspector not reachable in shipped binaries" | `src-tauri/Cargo.toml` ships `devtools` feature unconditionally (not behind `#[cfg(debug_assertions)]`); frontend F12 binding wired to `open_devtools`; release exposes WebView inspector (Sources/Console/Network/Application) | **CODE-FELL-SHORT** (security invariant violation; release-reachable) | Gate `devtools` behind `#[cfg(debug_assertions)]`; remove F12 binding in release builds | ☐ |
-> | 9 | CSP rule: main renderer should run tight CSP; only the interactive-HTML iframe's view origin gets the relaxed policy | `src-tauri/tauri.conf.json:18` prod csp = `'unsafe-inline' + 'unsafe-eval' + 'wasm-unsafe-eval' + http: + https:` in `script-src` app-wide; `dangerousDisableAssetCspModification: [script-src, style-src]` | **CODE-FELL-SHORT** (CSP not split per-surface; main renderer inherits viewer permissive policy) | Split CSP per-surface: main renderer keeps `'self'` only; viewer frame keeps relaxed policy with explicit origin | ☐ |
+> | 8 | Historical audit assumed release DevTools were forbidden | HTML inspector is supported browser parity; opaque-origin sandbox blocks parent DOM/IPC | **REFUTED; CANONICAL INVARIANT** | Preserve HTML inspector scope & sandbox; follow `HTML_SECURITY_INVARIANTS.md` | ✅ |
+> | 9 | Historical audit proposed tight parent CSP with relaxed srcdoc CSP | Opaque srcdoc inherits parent CSP; tightening parent blocks supported interactive HTML | **REFUTED; CANONICAL INVARIANT** | Preserve documented browser-parity CSP & isolation regression tests | ✅ |
 
 ViewRight is a local-first desktop document app. The product principle is simple:
 the user opens a file, the Rust backend grants exactly that file, and the React
@@ -92,7 +92,7 @@ The shell is tab-first:
 
 - open tabs remain mounted for fast switching
 - inactive panes are hidden with `visibility:hidden` so WebView2 iframes do not reload
-- on Windows, a minimized/hidden window schedules WebView2 `TrySuspend()` after an idle delay; restore/focus cancels the timer and calls `Resume()`. Rust-side file watching, session state, single-instance handoff, and other native services continue independently.
+- Windows currently relies on WebView2/OS background scheduling; ViewRight does not implement `TrySuspend()`/`Resume()`. Explicit idle suspension remains deferred until installed minimize/restore, autosave & unsaved-state acceptance is proven. Rust file watching, session state & other native services have independent lifecycles.
 - save, print, find, and global key handlers are active-pane scoped
 - session restore brings back file-backed tabs across relaunches
 - unsaved drafts and close prompts protect local edits
@@ -232,21 +232,21 @@ Blueprint Phase 1 + Phase 2 ran against commit `23369db4`. 21/22 deterministic c
 
 | # | ID | Tier | Headline | File |
 |---|---|---|---|---|
-| 1 | vr-sec-001 | GUIDED | Tauri devtools enabled in release (F12 → inspector reachable) | src-tauri/Cargo.toml + src-tauri/commands/external.rs:14 |
-| 2 | vr-sec-002 | GUIDED | Prod CSP `unsafe-inline`/`unsafe-eval`/`http(s)` app-wide | src-tauri/tauri.conf.json:18 |
-| 3 | FIND-1 | GUIDED | Same CSP wildcards flagged from release-readiness lens | src-tauri/tauri.conf.json:18 |
+| 1 | vr-sec-001 | REFUTED | HTML inspector is supported; opaque-origin sandbox remains security boundary | docs/HTML_SECURITY_INVARIANTS.md |
+| 2 | vr-sec-002 | REFUTED | Interactive srcdoc requires inherited browser-parity CSP | docs/HTML_SECURITY_INVARIANTS.md |
+| 3 | FIND-1 | REFUTED | Duplicate CSP claim; canonical isolation tests govern behavior | docs/HTML_SECURITY_INVARIANTS.md |
 | 4 | vr-correctness-001 | GUIDED | Blocking file dialog stalls tokio worker | src-tauri/src/commands/dialogs.rs:63 |
 | 5 | vr-correctness-002 | GUIDED | TOCTOU race in macOS traffic-light default-origin | src-tauri/src/traffic_lights.rs:76 |
 | 6 | PERF-001 | GUIDED | findBarEl rebuilt every App render → defeats active-pane memo | src/app/useSearchController.tsx:78 |
 | 7 | PERF-002 | AUTO | openFind/openFindAll unstable callbacks break memo(Sidebar) | src/app/useSearchController.tsx:55 |
 | 8 | vr-arch-decomp-updateLicense | MANUAL | Decompose updateLicense.ts into 4 files | src/state/updateLicense.ts |
 | 9 | vr-min-001 | AUTO | Delete `functions/releases/latest.json.ts` (dead thin-proxy) | functions/releases/latest.json.ts |
-| 10 | vr-min-002 | AUTO | Delete `scripts/publish-r2-release.mjs` (forbidden release contract) | scripts/publish-r2-release.mjs |
+| 10 | vr-min-002 | RESOLVED | Removed legacy direct publisher; configured `right-release publish-update` owns publication | right-release.config.mjs |
 | 11 | DD-001 | RESOLVED | VR active tokens now use locked `#0C6AA5/#3FA3DE`; the brand contract rejects retired values and validates app/file-type icon pixels | scripts/check-brand-contract.mjs, src/styles/index.css, src/settings/themes.ts |
 | 12 | DD-002 | GUIDED | EIGENPAL_UPGRADE.md promises GH Actions workflow that doesn't exist | docs/EIGENPAL_UPGRADE.md:33 |
 | 13 | DD-003 | GUIDED | Three 2026-07-02 decomp plans drifted (named files never shipped) | docs/plans/2026-07-02-{app,sidebar,useDocuments}-decomposition.md |
 | 14 | DD-004 | GUIDED | ProseMirror three-phase plan: only Phase 1A shipped | docs/plans/2026-06-26-prosemirror-three-phase-editor.md |
-| 15 | FIND-2 | GUIDED | Patch-tier RightApps registration is unimplemented (no-op on `tier='patch'`) | scripts/publish-r2-release.mjs:144 |
+| 15 | FIND-2 | SUPERSEDED | Removed obsolete publisher; patch/update registration belongs to configured shared publisher | right-release.config.mjs |
 
 ### Coverage Gaps (material; hand off to /architect)
 
@@ -255,8 +255,8 @@ Blueprint Phase 1 + Phase 2 ran against commit `23369db4`. 21/22 deterministic c
 | PDF annotations + form filling | missing | high | read-only PdfViewer; ViewMeta rotation persistence |
 | Rust test skew (34 src-tauri files vs 1 test file, zero fns) | missing | high | mockall for OS boundaries; cargo test infrastructure |
 | Schema migrations / PII purge for session_tabs + recent_files + diagnostics | missing | high | SQLite via rusqlite; vrClearDiagnostics manual path |
-| Tauri devtools shipped in release builds | covered-wrongly | high | #[cfg(debug_assertions)] gate pattern in Tauri 2 docs |
-| Production CSP not split per-surface | partial | high | Tauri CSP plugin supports per-surface CSP |
+| HTML inspector in release builds | intentional | none from this claim | Opaque-origin isolation & scoped inspector behavior; `HTML_SECURITY_INVARIANTS.md` |
+| Interactive HTML inherited CSP | intentional | none from this claim | Canonical browser-parity policy plus opaque-origin sandbox |
 | DB corruption falls back to in-memory silently (vr-sec-004) | partial | high | integrity_check + Db::open_in_memory; rename-to-corrupt + banner not present |
 | Regex find + filesystem-wide search | missing | med | open-tab FindBar; literal matcher |
 | Markdown hybrid (ProseMirror) editor UI + default flip | missing | med | Phase 1A0 serializer shipped |
@@ -283,7 +283,7 @@ Blueprint Phase 1 + Phase 2 ran against commit `23369db4`. 21/22 deterministic c
 ### Security posture (synthesis: tier=C)
 
 - **Positives:** Ed25519 license pubkey pinned + keyring storage; tier-locked contract (patch|update); token-gated path-broker streaming; opaque-origin interactive HTML sandbox asserted by test (HtmlDocument.test.tsx:84-89); Shiki + KaTeX + Mermaid + HtmlViewer all DOMPurify.sanitize-wrapped; HTML postMessage bridge uses origin check; license-gate Worker enforces appKey prefix + Ed25519 signature; one shared Right Suite minisign updater key id 29395F9FF466261D; atomic rollback + watcher + keyring + conflict dialog cover crash + external edit + license loss.
-- **Negatives:** vr-sec-001 HIGH (devtools-in-release), vr-sec-002 MEDIUM (CSP not split), vr-sec-003 MEDIUM (3 unsafe clipboard blocks untested), vr-sec-004 MEDIUM (silent DB corruption fallback), vr-sec-005 LOW (CORS * on viewright-stream://). 34 src-tauri files vs 1 test file with 0 fns — entire Rust surface effectively untested at integration level.
+- **Historical negatives:** vr-sec-001 (release DevTools) & vr-sec-002 (CSP splitting) are refuted by current HTML invariants. Remaining July findings about clipboard tests, database fallback, stream CORS & Rust coverage are historical observations requiring current evidence; they are not current security clearance.
 - **Open inventory (NOT-SCANNED):** NSIS installer hooks; DOCX zip-bomb handling; macOS hardened-runtime entitlements.
 
 ### OKF bundle (mandatory Phase-2 close)
