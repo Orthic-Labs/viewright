@@ -2,6 +2,19 @@
 
 Last updated: 2026-10-03
 
+## 0.1.138 shell redesign & four solid themes — source verified
+
+- Fused sidebar/title bar, 24px content corner & fused active row kept; title, toolbar pills,
+  stats pill (status bar removed), floating Find, Spotlight palette, file tiles & toasts restyled.
+- Documents open in Read; Edit/Markup shows one floating format bar; PDF Live Text stays in Read.
+  Info inspector, Aa popover (theme + text size) & new Start page added.
+- macOS: document commands move into the native menu bar (enabled per document); in-window
+  menus hidden on Mac, kept on Windows.
+- Themes consolidated to Paper, Black & Grey, Copper & Obsidian with migration & one picker.
+- Typecheck, 2,423 frontend tests, production build, Clippy (warnings denied), rustfmt & Rust
+  regression guard pass. Hidden browser verified Mac & Windows modes and all four themes;
+  native dev build verified menu bar routing & per-document enablement.
+
 ## 0.1.137 sidebar repaint & native PDF canvas repair — Mac installed
 
 - Reproduced stale collapsed-tab corner fragments in installed WKWebView: switching left
