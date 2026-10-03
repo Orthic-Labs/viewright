@@ -105,38 +105,23 @@ describe("safeFileStem", () => {
 });
 
 describe("untitledTitle", () => {
-  // The previous whole-buffer implementation, kept as the behavioural reference.
-  const reference = (text: string) => {
-    const t = text.trim();
-    if (!t) return "Untitled";
-    const words = t.split(/\s+/).slice(0, 2).join(" ");
-    return (words.length > 28 ? `${words.slice(0, 28)}…` : words) || "Untitled";
-  };
-
-  it("names by the first two words", () => {
-    expect(untitledTitle("Meeting notes for Tuesday")).toBe("Meeting notes");
-    expect(untitledTitle("hello\n\n\tworld again")).toBe("hello world");
+  it("names an unsaved doc by its first line", () => {
+    expect(untitledTitle("Meeting notes for Tuesday\nagenda")).toBe("Meeting notes for Tuesday");
+    expect(untitledTitle("We are shipping the redesign today\n\nmore")).toBe(
+      "We are shipping the redesign today",
+    );
   });
 
-  it("skips leading whitespace, including Unicode spaces", () => {
+  it("skips leading blank lines and Unicode spaces, and collapses inner whitespace", () => {
     expect(untitledTitle("   \n\t Grocery list\nmilk")).toBe("Grocery list");
-    expect(untitledTitle("　 ﻿Report draft")).toBe("Report draft");
+    expect(untitledTitle("　 ﻿Report draft")).toBe("Report draft");
+    expect(untitledTitle("tab\tseparated\tvalues\r\nnext")).toBe("tab separated values");
   });
 
-  it("returns a single word as-is", () => {
-    expect(untitledTitle("Solo")).toBe("Solo");
-    expect(untitledTitle("  Solo  \n")).toBe("Solo");
-  });
-
-  it("truncates titles longer than 28 characters with an ellipsis", () => {
-    expect(untitledTitle("Supercalifragilisticexpialidocious rest")).toBe(
-      "Supercalifragilisticexpialid…",
-    );
-    expect(untitledTitle("Twelve-chars twenty-chars-exactly!! x")).toBe(
-      "Twelve-chars twenty-chars-ex…",
-    );
-    expect(untitledTitle("a".repeat(28))).toBe("a".repeat(28));
-    expect(untitledTitle("a".repeat(29))).toBe(`${"a".repeat(28)}…`);
+  it("caps long first lines at 60 characters", () => {
+    const long = "x".repeat(80);
+    expect(untitledTitle(long)).toBe(`${"x".repeat(60)}…`);
+    expect(untitledTitle(`${"a".repeat(59)}\nb`)).toBe("a".repeat(59));
   });
 
   it("falls back to Untitled for empty or whitespace-only text", () => {
@@ -144,28 +129,8 @@ describe("untitledTitle", () => {
     expect(untitledTitle(" \n\t　 ")).toBe("Untitled");
   });
 
-  it("matches the whole-buffer reference on edge cases", () => {
-    const cases = [
-      "a b",
-      "a",
-      "ab cd ef",
-      `x${" ".repeat(2000)}y`,
-      `${" ".repeat(5000)}late start here`,
-      `${"w".repeat(27)} ${"z".repeat(40)}`,
-      `${"w".repeat(28)} z`,
-      `${"w".repeat(10)}\r\n${"z".repeat(17)}`,
-      `${"w".repeat(10)}\r\n${"z".repeat(18)}`,
-      "😀😀 emoji words",
-      "one two three",
-      "tab\tseparated\tvalues",
-    ];
-    for (const text of cases) {
-      expect(untitledTitle(text), JSON.stringify(text)).toBe(reference(text));
-    }
-  });
-
   it("reads only the head of a very large buffer", () => {
-    const big = `Pasted log ${"line of text ".repeat(400_000)}`;
+    const big = `Pasted log\n${"line of text ".repeat(400_000)}`;
     expect(untitledTitle(big)).toBe("Pasted log");
   });
 });
