@@ -1,11 +1,13 @@
 import type { ImageAdjustments, ExportResize, TextLayer } from "./nativeImageEdit";
 import { AdjustPanel, CropPanel, ResizePanel, TextPanel } from "./ImageViewerToolbarPanels";
-import { Group, Sep, TBtn } from "../toolbarPrimitives";
+import { Sep, TBtn } from "../toolbarPrimitives";
 
 export type ImageTool = "view" | "crop" | "adjust" | "text" | "resize";
 
 export interface ImageViewerToolbarProps {
   tool: ImageTool;
+  /** Wave 2 Read mode — hides the edit capsule and tool panels; zoom/fit stay in the hero. */
+  readOnly?: boolean;
   zoomLabel: string;
   fitActive: boolean;
   actualActive: boolean;
@@ -45,6 +47,7 @@ export interface ImageViewerToolbarProps {
 
 export function ImageViewerToolbar({
   tool,
+  readOnly = false,
   zoomLabel,
   fitActive,
   actualActive,
@@ -82,11 +85,12 @@ export function ImageViewerToolbar({
   onResize,
 }: ImageViewerToolbarProps) {
   return (
-    <div className="no-print vr-chrome vr-document-toolbar flex flex-shrink-0 flex-col border-b border-line bg-panel-2 text-[11px] text-muted">
-      <div className="flex min-h-11 items-center justify-center overflow-x-auto py-1 pl-5 pr-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <div className="flex items-center gap-1">
-          <Group>
+    <div className="no-print vr-chrome vr-document-toolbar relative flex flex-shrink-0 flex-col border-b border-line bg-panel-2 text-[11px] text-muted">
+      <div className="vr-document-toolbar-main flex min-h-11 items-center overflow-x-auto py-1 pl-5 pr-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="flex min-w-0 flex-1 items-center justify-center">
+          <div className="vr-capsule h-[38px] gap-0.5 px-1">
             <TBtn
+              round
               active={fitActive}
               disabled={disabled}
               onRun={onFit}
@@ -95,6 +99,7 @@ export function ImageViewerToolbar({
               width={36}
             />
             <TBtn
+              round
               active={actualActive}
               disabled={disabled}
               onRun={onActual}
@@ -102,97 +107,16 @@ export function ImageViewerToolbar({
               label="100%"
               width={44}
             />
-          </Group>
-          <Sep />
-          <Group>
-            <TBtn disabled={disabled} onRun={onZoomOut} title="Zoom out" label="-" />
+            <Sep />
+            <TBtn round disabled={disabled} onRun={onZoomOut} title="Zoom out" label="-" />
             <ZoomSelect disabled={disabled} zoomLabel={zoomLabel} onZoomPreset={onZoomPreset} />
-            <TBtn disabled={disabled} onRun={onZoomIn} title="Zoom in" label="+" />
-          </Group>
-          <Sep />
-          <Group>
-            <TBtn
-              active={tool === "crop"}
-              disabled={disabled}
-              onRun={() => onTool(tool === "crop" ? "view" : "crop")}
-              title="Crop"
-              label="crop"
-              width={44}
-            />
-            <TBtn
-              active={tool === "adjust"}
-              disabled={disabled}
-              onRun={() => onTool(tool === "adjust" ? "view" : "adjust")}
-              title="Adjust"
-              label="adjust"
-              width={54}
-            />
-            <TBtn
-              active={tool === "text"}
-              disabled={disabled}
-              onRun={() => onTool(tool === "text" ? "view" : "text")}
-              title="Add text"
-              label="text"
-              width={42}
-            />
-            <TBtn
-              active={tool === "resize"}
-              disabled={disabled}
-              onRun={() => onTool(tool === "resize" ? "view" : "resize")}
-              title="Export size"
-              label="size"
-              width={42}
-            />
-          </Group>
-          <Sep />
-          <Group>
-            <TBtn disabled={disabled} onRun={onRotateLeft} title="Rotate left" label="↺" />
-            <TBtn disabled={disabled} onRun={onRotateRight} title="Rotate right" label="↻" />
-            <TBtn
-              active={flippedX}
-              disabled={disabled}
-              onRun={onFlipX}
-              title="Flip horizontal"
-              label="H↔"
-              width={34}
-            />
-            <TBtn
-              active={flippedY}
-              disabled={disabled}
-              onRun={onFlipY}
-              title="Flip vertical"
-              label="V↕"
-              width={34}
-            />
-          </Group>
-          <Sep />
-          <Group>
-            <TBtn
-              disabled={disabled || !canUndo}
-              onRun={onUndo}
-              title="Undo last edit"
-              label="undo"
-              width={46}
-            />
-            <TBtn
-              disabled={disabled || !canRedo}
-              onRun={onRedo}
-              title="Redo edit"
-              label="redo"
-              width={42}
-            />
-            <TBtn
-              active={edited}
-              disabled={disabled}
-              onRun={onReset}
-              title="Reset edits and view"
-              label="reset"
-              width={48}
-            />
-          </Group>
+            <TBtn round disabled={disabled} onRun={onZoomIn} title="Zoom in" label="+" />
+          </div>
         </div>
       </div>
-      {tool === "crop" && (
+      {/* Tool panels stay in-flow under the hero row — they're contextual panels, not the
+          format bar. Read mode hides them with the rest of the editing surface. */}
+      {!readOnly && tool === "crop" && (
         <CropPanel
           ratio={cropRatio}
           onRatio={onCropRatio}
@@ -201,8 +125,10 @@ export function ImageViewerToolbar({
           onClear={onCropClear}
         />
       )}
-      {tool === "adjust" && <AdjustPanel adjustments={adjustments} onChange={onAdjustment} />}
-      {tool === "text" && (
+      {!readOnly && tool === "adjust" && (
+        <AdjustPanel adjustments={adjustments} onChange={onAdjustment} />
+      )}
+      {!readOnly && tool === "text" && (
         <TextPanel
           selected={selectedText}
           onAdd={onAddText}
@@ -210,7 +136,114 @@ export function ImageViewerToolbar({
           onDelete={onTextDelete}
         />
       )}
-      {tool === "resize" && <ResizePanel resize={resize} onChange={onResize} />}
+      {!readOnly && tool === "resize" && <ResizePanel resize={resize} onChange={onResize} />}
+
+      {/* Floating Edit capsule centred under the toolbar, over the image stage. */}
+      {!readOnly && (
+        <div className="relative z-30 h-0">
+          <div data-vr-floating-bar="">
+            <div className="vr-capsule h-[42px] px-1">
+              <div className="vr-capsule-scroll flex items-center gap-0.5">
+                <TBtn
+                  round
+                  active={tool === "crop"}
+                  disabled={disabled}
+                  onRun={() => onTool(tool === "crop" ? "view" : "crop")}
+                  title="Crop"
+                  label="crop"
+                  width={44}
+                />
+                <TBtn
+                  round
+                  active={tool === "adjust"}
+                  disabled={disabled}
+                  onRun={() => onTool(tool === "adjust" ? "view" : "adjust")}
+                  title="Adjust"
+                  label="adjust"
+                  width={54}
+                />
+                <TBtn
+                  round
+                  active={tool === "text"}
+                  disabled={disabled}
+                  onRun={() => onTool(tool === "text" ? "view" : "text")}
+                  title="Add text"
+                  label="text"
+                  width={42}
+                />
+                <TBtn
+                  round
+                  active={tool === "resize"}
+                  disabled={disabled}
+                  onRun={() => onTool(tool === "resize" ? "view" : "resize")}
+                  title="Export size"
+                  label="size"
+                  width={42}
+                />
+                <Sep />
+                <TBtn
+                  round
+                  disabled={disabled}
+                  onRun={onRotateLeft}
+                  title="Rotate left"
+                  label="↺"
+                />
+                <TBtn
+                  round
+                  disabled={disabled}
+                  onRun={onRotateRight}
+                  title="Rotate right"
+                  label="↻"
+                />
+                <TBtn
+                  round
+                  active={flippedX}
+                  disabled={disabled}
+                  onRun={onFlipX}
+                  title="Flip horizontal"
+                  label="H↔"
+                  width={34}
+                />
+                <TBtn
+                  round
+                  active={flippedY}
+                  disabled={disabled}
+                  onRun={onFlipY}
+                  title="Flip vertical"
+                  label="V↕"
+                  width={34}
+                />
+                <Sep />
+                <TBtn
+                  round
+                  disabled={disabled || !canUndo}
+                  onRun={onUndo}
+                  title="Undo last edit"
+                  label="undo"
+                  width={46}
+                />
+                <TBtn
+                  round
+                  disabled={disabled || !canRedo}
+                  onRun={onRedo}
+                  title="Redo edit"
+                  label="redo"
+                  width={42}
+                />
+                <TBtn
+                  round
+                  active={edited}
+                  disabled={disabled}
+                  onRun={onReset}
+                  title="Reset edits and view"
+                  label="reset"
+                  width={48}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -16,6 +16,7 @@ import { useMirroredEditText } from "../useMirroredEditText";
 import { FullscreenIcon } from "../FullscreenIcon";
 import type { EditorView } from "@codemirror/view";
 import type { EditorView as ProseMirrorEditorView } from "prosemirror-view";
+import { TextSelection } from "prosemirror-state";
 import type { SearchProvider, ViewMode } from "../types";
 import type { SourceEditorViewState } from "../txt/TxtEditor";
 import { scrollPosIntoView } from "../txt/cmScroll";
@@ -34,7 +35,7 @@ import { MarkdownWorkspacePanel } from "./properties/MarkdownWorkspacePanel";
 import { renderMarkdownExport } from "./export/renderMarkdownExport";
 import type { MarkdownExportApi } from "./export/markdownExportTypes";
 import { useSettings } from "../../settings/settings";
-import { postPmSelectionToCore } from "./projection/pmSelectionBridge";
+import { logicalSourceToPmPosition, postPmSelectionToCore } from "./projection/pmSelectionBridge";
 import { publishMarkdownDocumentActivity } from "./markdownDocumentActivity";
 
 // Source editor (CodeMirror) is lazy so md OPEN stays light — only the preview loads. DocumentRouter
@@ -91,6 +92,9 @@ interface Props {
   /** Source drawer open. The preview stays MOUNTED across this toggle (drawer-style, like HTML) — no
    *  remount, so opening source no longer flashes a loading skeleton / re-renders / resets scroll. */
   showSource: boolean;
+  /** Wave 2 Read mode: hybrid view becomes non-editable and the source drawer stays closed —
+   *  editing is only ever reachable in Edit. */
+  readOnly?: boolean;
   /** Close the shared find bar when the rendered/source surface switches. */
   onCloseFind?: () => void;
   onChange: (text: string) => void;
@@ -304,6 +308,7 @@ export function useMarkdownSourceDrawer(
 export function MarkdownSplitPane({
   text,
   showSource,
+  readOnly = false,
   onCloseFind,
   onChange,
   onSave,
@@ -469,9 +474,12 @@ export function MarkdownSplitPane({
   // The active surface owns find: Hybrid when rendered, Source while the drawer is open.
   const hybridProviderRef = useRef<SearchProvider | null>(null);
   const sourceProviderRef = useRef<SearchProvider | null>(null);
-  useCloseFindOnSurfaceChange(showSource, !!findMode, onCloseFind);
-  const showSourceRef = useRef(showSource);
-  showSourceRef.current = showSource;
+  // Read mode keeps the drawer closed even if a persisted view asks for "source" — the drawer is
+  // the editing surface, and Read never exposes one.
+  const drawer = showSource && !readOnly;
+  useCloseFindOnSurfaceChange(drawer, !!findMode, onCloseFind);
+  const showSourceRef = useRef(drawer);
+  showSourceRef.current = drawer;
   const publish = useCallback(() => {
     registerSearchProvider(
       showSourceRef.current ? sourceProviderRef.current : hybridProviderRef.current,
@@ -496,35 +504,6 @@ export function MarkdownSplitPane({
   }, [publish]); // re-expose the active surface when the drawer toggles
   useEffect(() => () => registerSearchProvider(null), [registerSearchProvider]);
 
-  const drawer = showSource;
-
-  useEffect(() => {
-    publishMarkdownDocumentActivity(documentPath, active ?? true);
-    return () => publishMarkdownDocumentActivity(documentPath, false);
-  }, [active, documentPath]);
-
-  useEffect(() => {
-    if (!active || !resolvedCore) return;
-    const onUndo = () => resolvedCore.undo();
-    const onRedo = () => resolvedCore.redo();
-    window.addEventListener("viewright:undo", onUndo);
-    window.addEventListener("viewright:redo", onRedo);
-    return () => {
-      window.removeEventListener("viewright:undo", onUndo);
-      window.removeEventListener("viewright:redo", onRedo);
-    };
-  }, [active, resolvedCore]);
-
-  useEffect(() => {
-    if (!drawer || !sourceEditorRef.current) return;
-    if (pendingSourceRangeRef.current) {
-      const range = pendingSourceRangeRef.current;
-      pendingSourceRangeRef.current = null;
-      jumpSourceToRange(range);
-      return;
-    }
-  }, [drawer, jumpSourceToRange, sourceEditorRef.current]);
-
   const openSourceAtRange = useCallback(
     (range: { from: number; to: number }) => {
       const from = Math.max(0, Math.min(range.from, renderedText.length));
@@ -539,6 +518,54 @@ export function MarkdownSplitPane({
     },
     [jumpSourceToRange, onChangeView, renderedText],
   );
+
+  // Read-mode outline/issue jump: the source drawer is unavailable, so select the range inside the
+  // hybrid view instead — same "jump to the thing" intent, never an edit surface.
+  const revealInHybrid = useCallback(
+    (range: { from: number; to: number }) => {
+      const view = hybridEditorRef.current;
+      if (!view || view.isDestroyed || !resolvedCore) return;
+      const pos = logicalSourceToPmPosition(view.state.doc, range.from, resolvedCore.snapshot());
+      const clamped = Math.max(0, Math.min(pos, view.state.doc.content.size));
+      try {
+        const sel = TextSelection.near(view.state.doc.resolve(clamped));
+        view.dispatch(view.state.tr.setSelection(sel).scrollIntoView());
+        view.focus();
+      } catch {
+        // Positions inside protected/atom blocks have no text cursor — leave the doc as-is.
+      }
+    },
+    [resolvedCore],
+  );
+
+  useEffect(() => {
+    publishMarkdownDocumentActivity(documentPath, active ?? true);
+    return () => publishMarkdownDocumentActivity(documentPath, false);
+  }, [active, documentPath]);
+
+  // Read mode: undo/redo mutate the doc — the listeners stay off entirely (the Edit menu that
+  // fires these events is hidden too, so nothing is lost).
+  useEffect(() => {
+    if (!active || !resolvedCore || readOnly) return;
+    const onUndo = () => resolvedCore.undo();
+    const onRedo = () => resolvedCore.redo();
+    window.addEventListener("viewright:undo", onUndo);
+    window.addEventListener("viewright:redo", onRedo);
+    return () => {
+      window.removeEventListener("viewright:undo", onUndo);
+      window.removeEventListener("viewright:redo", onRedo);
+    };
+  }, [active, resolvedCore, readOnly]);
+
+  useEffect(() => {
+    if (!drawer || !sourceEditorRef.current) return;
+    if (pendingSourceRangeRef.current) {
+      const range = pendingSourceRangeRef.current;
+      pendingSourceRangeRef.current = null;
+      jumpSourceToRange(range);
+      return;
+    }
+  }, [drawer, jumpSourceToRange, sourceEditorRef.current]);
 
   const getInsertAt = useCallback(() => {
     return (
@@ -566,7 +593,7 @@ export function MarkdownSplitPane({
             caretOffset={caretOffset}
             documentPath={documentPath}
             safeHtml={settings.markdownSafeHtml}
-            onJumpToRange={openSourceAtRange}
+            onJumpToRange={readOnly ? revealInHybrid : openSourceAtRange}
             getInsertAt={getInsertAt}
             selection={selectionRangeRef.current}
             getEditorView={() => hybridEditorRef.current}
@@ -574,6 +601,8 @@ export function MarkdownSplitPane({
             toolbarState={toolbarState}
             onInsertImage={() => setImageDialogRequest((request) => request + 1)}
             chromeHidden={drawer}
+            readOnly={readOnly}
+            onToggleSource={() => onChangeView?.("source")}
             captureSelection={captureHybridSelection}
             scrollContainerRef={scrollContainerRef}
             onScroll={onScroll}
@@ -588,7 +617,7 @@ export function MarkdownSplitPane({
               onSave={onSave}
               documentPath={documentPath}
               onOpenPath={onOpenPath}
-              onSourceJump={openSourceAtRange}
+              onSourceJump={readOnly ? revealInHybrid : openSourceAtRange}
               onCaretOffsetChange={setCaretOffset}
               onSelectionRangeChange={(selection) => {
                 selectionRangeRef.current = selection;
@@ -615,6 +644,7 @@ export function MarkdownSplitPane({
               requestImageDialog={imageDialogRequest}
               surfaceHidden={drawer || !active}
               active={active}
+              readOnly={readOnly}
             />
           </MarkdownWorkspacePanel>
         ) : (
@@ -624,7 +654,7 @@ export function MarkdownSplitPane({
             onSave={onSave}
             documentPath={documentPath}
             onOpenPath={onOpenPath}
-            onSourceJump={openSourceAtRange}
+            onSourceJump={readOnly ? revealInHybrid : openSourceAtRange}
             onCaretOffsetChange={setCaretOffset}
             onSelectionRangeChange={(selection) => {
               selectionRangeRef.current = selection;
@@ -636,6 +666,7 @@ export function MarkdownSplitPane({
             core={resolvedCore}
             surfaceHidden={!active}
             active={active}
+            readOnly={readOnly}
           />
         )}
       </section>

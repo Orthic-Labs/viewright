@@ -18,8 +18,9 @@ import {
 import { setBlockType } from "prosemirror-commands";
 import { TextSelection } from "prosemirror-state";
 import { useOptionalBlockDrafts } from "../../../app/BlockDraftContext";
-import { Group, Sep, TBtn } from "../../toolbarPrimitives";
+import { Dropdown, Group, Item, Sep, TBtn } from "../../toolbarPrimitives";
 import { DocumentToolbarShell } from "../../DocumentToolbarShell";
+import { insertTableTemplate } from "../markdownTools";
 import { ListBullets } from "@phosphor-icons/react/dist/icons/ListBullets";
 import { LinkSimple } from "@phosphor-icons/react/dist/icons/LinkSimple";
 import { SlidersHorizontal } from "@phosphor-icons/react/dist/icons/SlidersHorizontal";
@@ -28,9 +29,7 @@ import { WarningCircle } from "@phosphor-icons/react/dist/icons/WarningCircle";
 import { X } from "@phosphor-icons/react/dist/icons/X";
 import { Highlighter } from "@phosphor-icons/react/dist/icons/Highlighter";
 import { ImageSquare } from "@phosphor-icons/react/dist/icons/ImageSquare";
-import { Code as CodeBlockIcon } from "@phosphor-icons/react/dist/icons/Code";
-import { Sigma } from "@phosphor-icons/react/dist/icons/Sigma";
-import { FlowArrow } from "@phosphor-icons/react/dist/icons/FlowArrow";
+import { Plus } from "@phosphor-icons/react/dist/icons/Plus";
 import type { Icon } from "@phosphor-icons/react";
 import { MarkdownIssuesPanel } from "../analysis/MarkdownIssuesPanel";
 import { useMarkdownAnalysis } from "../analysis/useMarkdownAnalysis";
@@ -57,6 +56,8 @@ import { formatShortcut } from "../../../platform";
 
 type WorkspaceSurface = "issues" | "properties" | "outline" | "insert" | "links";
 type MarkdownSelectionRange = { anchor: number; head: number };
+// Read mode keeps only the viewing surfaces; insert/links/properties mutate the document.
+const READ_SURFACES: readonly WorkspaceSurface[] = ["issues", "outline"];
 
 export function MarkdownWorkspacePanel({
   core,
@@ -66,6 +67,8 @@ export function MarkdownWorkspacePanel({
   documentPath,
   safeHtml,
   chromeHidden = false,
+  readOnly = false,
+  onToggleSource,
   children,
   captureSelection,
   selection,
@@ -90,6 +93,12 @@ export function MarkdownWorkspacePanel({
    *  the source drawer sets this instead of unmounting the panel, so the hybrid editor never
    *  remounts on a preview/source toggle. `surface` survives, restoring the inspector on return. */
   chromeHidden?: boolean;
+  /** Wave 2 Read mode: the floating format bar disappears, the source drawer stays closed, and
+   *  only the viewing surfaces (issues/outline) remain reachable. */
+  readOnly?: boolean;
+  /** Wave 2: "Source" toggle at the end of the Edit format bar — opens the source drawer
+   *  (a ViewMode transition, not a Read/Edit one). */
+  onToggleSource?: () => void;
   children: ReactNode;
   captureSelection?: () => MarkdownSelectionRange | undefined;
   selection?: MarkdownSelectionRange;
@@ -116,7 +125,10 @@ export function MarkdownWorkspacePanel({
     highlight: false,
   };
   const [surface, setSurface] = useState<WorkspaceSurface | null>(null);
-  const activeSurface = chromeHidden ? null : surface;
+  const activeSurface =
+    chromeHidden || (readOnly && surface !== null && !READ_SURFACES.includes(surface))
+      ? null
+      : surface;
   const toolbarRef = useRef<HTMLDivElement | null>(null);
   const [toolbarHeight, setToolbarHeight] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: activeSurface triggers re-measure when surface changes while chrome visible
@@ -151,6 +163,7 @@ export function MarkdownWorkspacePanel({
   });
   const toolButtonRefs = useRef<Partial<Record<WorkspaceSurface, HTMLButtonElement | null>>>({});
   const selectSurface = (next: WorkspaceSurface): void => {
+    if (readOnly && !READ_SURFACES.includes(next)) return;
     setSurface((current) => (current === next ? null : next));
   };
   const closeSurface = (): void => {
@@ -185,7 +198,7 @@ export function MarkdownWorkspacePanel({
         !(event.metaKey || event.ctrlKey)
       )
         return;
-      if (event.altKey || event.shiftKey || activeSurface === "links") return;
+      if (event.altKey || event.shiftKey || activeSurface === "links" || readOnly) return;
       const target = event.target as HTMLElement | null;
       if (target instanceof HTMLElement && target.matches("input,textarea,select")) return;
       event.preventDefault();
@@ -194,9 +207,12 @@ export function MarkdownWorkspacePanel({
     };
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
-  }, [activeSurface, captureSelection]);
+  }, [activeSurface, captureSelection, readOnly]);
 
-  const inspectorTop = chromeHidden || toolbarHeight === 0 ? 64 : toolbarHeight + 24;
+  // Edit adds the floating format bar under the toolbar (8px gap + 42px capsule): push the
+  // inspector below it so the capsule never covers the panel header.
+  const inspectorTop =
+    chromeHidden || toolbarHeight === 0 ? 64 : toolbarHeight + (readOnly ? 24 : 62);
   const blockDrafts = useOptionalBlockDrafts();
   const [draftTick, setDraftTick] = useState(0);
   useEffect(() => {
@@ -312,12 +328,15 @@ export function MarkdownWorkspacePanel({
     });
     getEditorView?.()?.focus();
   };
-  const applyHeading = (level: 1 | 2 | 3 | 4 | 5 | 6) => {
+  // Paragraph-style command: 0 = body paragraph, 1–6 = heading levels. Shared DOM-selection
+  // reconcile before changing block type (toolbar mousedown preserves the DOM range).
+  const applyBlockStyle = (level: 0 | 1 | 2 | 3 | 4 | 5 | 6) => {
     captureSelection?.();
     if (activeDraft) return;
     const view = getEditorView?.();
-    const heading = view?.state.schema.nodes.heading;
-    if (!view || !heading) return;
+    const nodeType =
+      level === 0 ? view?.state.schema.nodes.paragraph : view?.state.schema.nodes.heading;
+    if (!view || !nodeType) return;
     // Browser DOM selection can advance one pointer task before ProseMirror's selection state.
     // Toolbar mousedown preserves that DOM range, so reconcile it before changing block type.
     const domSelection = window.getSelection();
@@ -337,11 +356,11 @@ export function MarkdownWorkspacePanel({
     const current = view.state.selection.$from.parent;
     const attrs = {
       ...current.attrs,
-      level,
+      ...(level === 0 ? {} : { level }),
       rawSource: "",
       rawText: current.textContent,
     };
-    if (setBlockType(heading, attrs)(view.state, view.dispatch, view)) view.focus();
+    if (setBlockType(nodeType, attrs)(view.state, view.dispatch, view)) view.focus();
   };
   // Move the top-level block containing the caret up/down. Self-contained: derives the
   // block index from `core.snapshot()` + the `caretOffset` prop this panel already
@@ -427,271 +446,40 @@ export function MarkdownWorkspacePanel({
             ref={toolbarRef}
             className="vr-document-toolbar pointer-events-auto relative z-20 w-full max-w-full overflow-visible text-muted"
           >
-            {/* This panel acts as the Markdown command adapter via shared DocumentToolbarShell —
-                shell = row geometry/spacing/overflow/sticky/a11y/focus; adapter = commands.
-                Proves consistency without merging correctness models. */}
-            <DocumentToolbarShell
-              ariaLabel="Markdown tools"
-              variant="wrap"
-              className="vr-document-toolbar-main text-muted"
+            {/* Inspector pills — viewing surfaces (issues/outline) stay in Read; editing surfaces
+                (insert/links/properties) join in Edit. The format tools themselves float below. */}
+            <div
+              role="toolbar"
+              aria-label="Markdown tools"
+              className="vr-capsule h-[38px] w-fit gap-0.5 px-1"
             >
-              {/* Global formatting toolbar — single owner per pending.md; survives focus via captureSelection */}
-              {(() => {
-                const lineReason = getLinePrefixDisabledReason();
-                const headingReason = activeDraft
-                  ? "Finish block edit before changing block type"
-                  : null;
-                const inlineReason = getInlineWrapDisabledReason();
-                const blockReason = getBlockInsertDisabledReason();
-                const moveReason = activeDraft ? "Finish block edit before moving blocks" : null;
-                const moveSnapshot = core.snapshot();
-                const moveBlockIndex = topLevelMarkdownBlockIndexAt(moveSnapshot, caretOffset);
-                const canMoveUp =
-                  !moveReason &&
-                  moveBlockIndex !== null &&
-                  canMoveMarkdownBlock(moveSnapshot, moveBlockIndex, "up");
-                const canMoveDown =
-                  !moveReason &&
-                  moveBlockIndex !== null &&
-                  canMoveMarkdownBlock(moveSnapshot, moveBlockIndex, "down");
-                return (
-                  <>
-                    <Group>
-                      <TBtn
-                        label="H1"
-                        title={headingReason ?? "Heading 1"}
-                        ariaLabel="Heading 1"
-                        active={effectiveToolbarState.headingLevel === 1}
-                        disabled={!!headingReason}
-                        onRun={() => applyHeading(1)}
-                      />
-                      <TBtn
-                        label="H2"
-                        title={headingReason ?? "Heading 2"}
-                        ariaLabel="Heading 2"
-                        active={effectiveToolbarState.headingLevel === 2}
-                        disabled={!!headingReason}
-                        onRun={() => applyHeading(2)}
-                      />
-                      <TBtn
-                        label="H3"
-                        title={headingReason ?? "Heading 3"}
-                        ariaLabel="Heading 3"
-                        active={effectiveToolbarState.headingLevel === 3}
-                        disabled={!!headingReason}
-                        onRun={() => applyHeading(3)}
-                      />
-                      <TBtn
-                        label="H4"
-                        title={headingReason ?? "Heading 4"}
-                        ariaLabel="Heading 4"
-                        active={effectiveToolbarState.headingLevel === 4}
-                        disabled={!!headingReason}
-                        onRun={() => applyHeading(4)}
-                      />
-                      <TBtn
-                        label="H5"
-                        title={headingReason ?? "Heading 5"}
-                        ariaLabel="Heading 5"
-                        active={effectiveToolbarState.headingLevel === 5}
-                        disabled={!!headingReason}
-                        onRun={() => applyHeading(5)}
-                      />
-                      <TBtn
-                        label="H6"
-                        title={headingReason ?? "Heading 6"}
-                        ariaLabel="Heading 6"
-                        active={effectiveToolbarState.headingLevel === 6}
-                        disabled={!!headingReason}
-                        onRun={() => applyHeading(6)}
-                      />
-                    </Group>
-                    <Sep />
-                    <Group>
-                      <TBtn
-                        label="B"
-                        title={inlineReason ?? `Bold (${formatShortcut("Ctrl+B")})`}
-                        ariaLabel={`Bold (${formatShortcut("Ctrl+B")})`}
-                        active={effectiveToolbarState.bold}
-                        disabled={!!inlineReason}
-                        bold
-                        onRun={() => applyInlineWrap("**", "**")}
-                      />
-                      <TBtn
-                        label="I"
-                        title={inlineReason ?? `Italic (${formatShortcut("Ctrl+I")})`}
-                        ariaLabel={`Italic (${formatShortcut("Ctrl+I")})`}
-                        active={effectiveToolbarState.italic}
-                        disabled={!!inlineReason}
-                        italic
-                        onRun={() => applyInlineWrap("*", "*")}
-                      />
-                      <TBtn
-                        label="S"
-                        title={inlineReason ?? "Strikethrough"}
-                        ariaLabel="Strikethrough"
-                        active={effectiveToolbarState.strike}
-                        disabled={!!inlineReason}
-                        strike
-                        onRun={() => applyInlineWrap("~~", "~~")}
-                      />
-                      <TBtn
-                        label={<span className="font-mono">`</span>}
-                        title={inlineReason ?? "Inline code"}
-                        ariaLabel="Inline code"
-                        active={effectiveToolbarState.code}
-                        disabled={!!inlineReason}
-                        onRun={() => applyInlineWrap("`", "`", "code")}
-                      />
-                      <TBtn
-                        label={<Highlighter size={15} weight="regular" />}
-                        title={inlineReason ?? "Highlight"}
-                        ariaLabel="Highlight"
-                        active={effectiveToolbarState.highlight}
-                        disabled={!!inlineReason}
-                        onRun={() => applyInlineWrap("==", "==")}
-                      />
-                    </Group>
-                    <Sep />
-                    <Group>
-                      <TBtn
-                        label="•"
-                        title={lineReason ?? "Bullet list"}
-                        ariaLabel="Bullet list"
-                        disabled={!!lineReason}
-                        onRun={() => applyLinePrefix("- ")}
-                      />
-                      <TBtn
-                        label="1."
-                        title={lineReason ?? "Ordered list"}
-                        ariaLabel="Ordered list"
-                        disabled={!!lineReason}
-                        onRun={() => applyLinePrefix("1. ")}
-                      />
-                      <TBtn
-                        label="☐"
-                        title={lineReason ?? "Task list"}
-                        ariaLabel="Task list"
-                        disabled={!!lineReason}
-                        onRun={() => applyLinePrefix("- [ ] ")}
-                      />
-                      <TBtn
-                        label="❝"
-                        title={lineReason ?? "Quote"}
-                        ariaLabel="Quote"
-                        disabled={!!lineReason}
-                        onRun={() => applyLinePrefix("> ")}
-                      />
-                    </Group>
-                    <Sep />
-                    <Group>
-                      <TBtn
-                        label="▲"
-                        title={moveReason ?? "Move block up (⌥↑)"}
-                        ariaLabel="Move block up"
-                        disabled={!canMoveUp}
-                        onRun={() => moveBlock("up")}
-                      />
-                      <TBtn
-                        label="▼"
-                        title={moveReason ?? "Move block down (⌥↓)"}
-                        ariaLabel="Move block down"
-                        disabled={!canMoveDown}
-                        onRun={() => moveBlock("down")}
-                      />
-                    </Group>
-                    <Sep />
-                    <Group>
-                      <TBtn
-                        label={<LinkSimple size={15} weight="regular" />}
-                        title={inlineReason ?? "Link"}
-                        ariaLabel="Link"
-                        disabled={!!inlineReason}
-                        onRun={() => applyInlineWrap("[", "](https://)", "text")}
-                      />
-                      <TBtn
-                        label={<ImageSquare size={15} weight="regular" />}
-                        title={blockReason ?? "Image"}
-                        ariaLabel="Image"
-                        disabled={!!blockReason}
-                        onRun={() => {
-                          // Unlike the apply* helpers, image insertion has no internal
-                          // capture/guard — keep both here so the bookmark and the
-                          // block-draft restriction behave exactly as before.
-                          captureSelection?.();
-                          if (blockReason) return;
-                          onInsertImage?.();
-                        }}
-                      />
-                    </Group>
-                    <Sep />
-                    <Group>
-                      <TBtn
-                        label={<CodeBlockIcon size={15} weight="regular" />}
-                        title={blockReason ?? "Fenced code block"}
-                        ariaLabel="Fenced code block"
-                        disabled={!!blockReason}
-                        onRun={() => applyBlockInsert("\n```\n\n```\n")}
-                      />
-                      <TBtn
-                        label={<Sigma size={15} weight="regular" />}
-                        title={blockReason ?? "Math block"}
-                        ariaLabel="Math block"
-                        disabled={!!blockReason}
-                        onRun={() => applyBlockInsert("\n$$\n\n$$\n")}
-                      />
-                      <TBtn
-                        label={<FlowArrow size={15} weight="regular" />}
-                        title={blockReason ?? "Mermaid diagram"}
-                        ariaLabel="Mermaid diagram"
-                        disabled={!!blockReason}
-                        onRun={() => applyBlockInsert("\n```mermaid\ngraph TD\n  A --> B\n```\n")}
-                      />
-                    </Group>
-                    <Sep />
-                  </>
-                );
-              })()}
-              {tableContext && (
-                <MarkdownTableToolbarGroup
-                  context={tableContext}
-                  getEditorView={() => getEditorView?.() ?? null}
-                  onRevealSource={onJumpToRange}
-                />
-              )}
-              <ToolButton
-                item="insert"
-                active={surface === "insert"}
-                onSelect={selectSurface}
-                buttonRef={(el) => {
-                  toolButtonRefs.current.insert = el;
-                }}
-                captureSelection={captureSelection}
-              />
-              {(["issues", "outline", "properties", "links"] as const).map((item) => (
+              {!readOnly && (
                 <ToolButton
-                  key={item}
-                  item={item}
-                  active={surface === item}
+                  item="insert"
+                  active={surface === "insert"}
                   onSelect={selectSurface}
                   buttonRef={(el) => {
-                    toolButtonRefs.current[item] = el;
+                    toolButtonRefs.current.insert = el;
                   }}
                   captureSelection={captureSelection}
                 />
-              ))}
-            </DocumentToolbarShell>
+              )}
+              {(["issues", "outline", "properties", "links"] as const)
+                .filter((item) => !readOnly || READ_SURFACES.includes(item))
+                .map((item) => (
+                  <ToolButton
+                    key={item}
+                    item={item}
+                    active={surface === item}
+                    onSelect={selectSurface}
+                    buttonRef={(el) => {
+                      toolButtonRefs.current[item] = el;
+                    }}
+                    captureSelection={captureSelection}
+                  />
+                ))}
+            </div>
           </div>
-          {/* `beside`, not the default `below`: this overlay's positioned ancestor is the hero, so
-              `top-full` would drop it under the entire toolbar cluster — and further each time the
-              cluster wraps. Adding another toolbar row must never move find. */}
-          <DocumentToolbarSearch
-            findBar={findBar}
-            align="beside"
-            activeMode={findMode}
-            onRequestFind={onRequestFind}
-            onRequestReplace={onRequestReplace}
-          />
           {activeSurface && (
             <aside
               aria-label="Markdown inspector"
@@ -753,10 +541,360 @@ export function MarkdownWorkspacePanel({
         </div>
       )}
 
+      {/* Floating format bar (Edit) + find stack. The h-0 anchor keeps this out of flow so the
+          bar overlays the scroll area's top; find mounts inside the column so it stacks 8px
+          under the capsule. In Read the column collapses and find floats at the same spot. */}
+      {!chromeHidden && (
+        <div className="relative z-30 h-0">
+          <div data-vr-floating-bar="">
+            {!readOnly && (
+              <div className="vr-capsule h-[42px] px-1">
+                {/* This panel acts as the Markdown command adapter via shared DocumentToolbarShell —
+                    shell = row geometry/spacing/overflow/sticky/a11y/focus; adapter = commands.
+                    Proves consistency without merging correctness models. */}
+                <DocumentToolbarShell
+                  ariaLabel="Markdown format tools"
+                  variant="scroll"
+                  className="vr-capsule-scroll text-muted"
+                >
+                  {/* Global formatting toolbar — single owner per pending.md; survives focus via captureSelection */}
+                  {(() => {
+                    const lineReason = getLinePrefixDisabledReason();
+                    const headingReason = activeDraft
+                      ? "Finish block edit before changing block type"
+                      : null;
+                    const inlineReason = getInlineWrapDisabledReason();
+                    const blockReason = getBlockInsertDisabledReason();
+                    const moveReason = activeDraft
+                      ? "Finish block edit before moving blocks"
+                      : null;
+                    const moveSnapshot = core.snapshot();
+                    const moveBlockIndex = topLevelMarkdownBlockIndexAt(moveSnapshot, caretOffset);
+                    const canMoveUp =
+                      !moveReason &&
+                      moveBlockIndex !== null &&
+                      canMoveMarkdownBlock(moveSnapshot, moveBlockIndex, "up");
+                    const canMoveDown =
+                      !moveReason &&
+                      moveBlockIndex !== null &&
+                      canMoveMarkdownBlock(moveSnapshot, moveBlockIndex, "down");
+                    const styleLabel = effectiveToolbarState.headingLevel
+                      ? `H${effectiveToolbarState.headingLevel}`
+                      : "Body";
+                    return (
+                      <>
+                        {/* Wave 2: H1–H6 collapse into one paragraph-style dropdown. */}
+                        <Dropdown
+                          label={styleLabel}
+                          title={headingReason ?? "Paragraph style"}
+                          minWidth={60}
+                          panelWidth={160}
+                          disabled={!!headingReason}
+                        >
+                          {(close) => (
+                            <>
+                              <Item
+                                active={effectiveToolbarState.headingLevel === 1}
+                                onRun={() => {
+                                  applyBlockStyle(1);
+                                  close();
+                                }}
+                              >
+                                Title
+                              </Item>
+                              <Item
+                                active={effectiveToolbarState.headingLevel === 2}
+                                onRun={() => {
+                                  applyBlockStyle(2);
+                                  close();
+                                }}
+                              >
+                                Heading
+                              </Item>
+                              <Item
+                                active={effectiveToolbarState.headingLevel === 3}
+                                onRun={() => {
+                                  applyBlockStyle(3);
+                                  close();
+                                }}
+                              >
+                                Subheading
+                              </Item>
+                              <Item
+                                active={effectiveToolbarState.headingLevel === null}
+                                onRun={() => {
+                                  applyBlockStyle(0);
+                                  close();
+                                }}
+                              >
+                                Body
+                              </Item>
+                              <Item
+                                disabled={!!lineReason}
+                                onRun={() => {
+                                  applyLinePrefix("> ");
+                                  close();
+                                }}
+                              >
+                                Quote
+                              </Item>
+                              <Item
+                                active={effectiveToolbarState.headingLevel === 4}
+                                onRun={() => {
+                                  applyBlockStyle(4);
+                                  close();
+                                }}
+                              >
+                                Heading 4
+                              </Item>
+                              <Item
+                                active={effectiveToolbarState.headingLevel === 5}
+                                onRun={() => {
+                                  applyBlockStyle(5);
+                                  close();
+                                }}
+                              >
+                                Heading 5
+                              </Item>
+                              <Item
+                                active={effectiveToolbarState.headingLevel === 6}
+                                onRun={() => {
+                                  applyBlockStyle(6);
+                                  close();
+                                }}
+                              >
+                                Heading 6
+                              </Item>
+                            </>
+                          )}
+                        </Dropdown>
+                        <Sep />
+                        <Group>
+                          <TBtn
+                            label="B"
+                            title={inlineReason ?? `Bold (${formatShortcut("Ctrl+B")})`}
+                            ariaLabel={`Bold (${formatShortcut("Ctrl+B")})`}
+                            active={effectiveToolbarState.bold}
+                            disabled={!!inlineReason}
+                            bold
+                            round
+                            onRun={() => applyInlineWrap("**", "**")}
+                          />
+                          <TBtn
+                            label="I"
+                            title={inlineReason ?? `Italic (${formatShortcut("Ctrl+I")})`}
+                            ariaLabel={`Italic (${formatShortcut("Ctrl+I")})`}
+                            active={effectiveToolbarState.italic}
+                            disabled={!!inlineReason}
+                            italic
+                            round
+                            onRun={() => applyInlineWrap("*", "*")}
+                          />
+                          <TBtn
+                            label="S"
+                            title={inlineReason ?? "Strikethrough"}
+                            ariaLabel="Strikethrough"
+                            active={effectiveToolbarState.strike}
+                            disabled={!!inlineReason}
+                            strike
+                            round
+                            onRun={() => applyInlineWrap("~~", "~~")}
+                          />
+                          <TBtn
+                            label={<span className="font-mono">`</span>}
+                            title={inlineReason ?? "Inline code"}
+                            ariaLabel="Inline code"
+                            active={effectiveToolbarState.code}
+                            disabled={!!inlineReason}
+                            round
+                            onRun={() => applyInlineWrap("`", "`", "code")}
+                          />
+                          <TBtn
+                            label={<Highlighter size={15} weight="regular" />}
+                            title={inlineReason ?? "Highlight"}
+                            ariaLabel="Highlight"
+                            active={effectiveToolbarState.highlight}
+                            disabled={!!inlineReason}
+                            round
+                            onRun={() => applyInlineWrap("==", "==")}
+                          />
+                        </Group>
+                        <Sep />
+                        <Group>
+                          <TBtn
+                            label="•"
+                            title={lineReason ?? "Bullet list"}
+                            ariaLabel="Bullet list"
+                            disabled={!!lineReason}
+                            round
+                            onRun={() => applyLinePrefix("- ")}
+                          />
+                          <TBtn
+                            label="1."
+                            title={lineReason ?? "Ordered list"}
+                            ariaLabel="Ordered list"
+                            disabled={!!lineReason}
+                            round
+                            onRun={() => applyLinePrefix("1. ")}
+                          />
+                          <TBtn
+                            label="☐"
+                            title={lineReason ?? "Task list"}
+                            ariaLabel="Task list"
+                            disabled={!!lineReason}
+                            round
+                            onRun={() => applyLinePrefix("- [ ] ")}
+                          />
+                          <TBtn
+                            label="❝"
+                            title={lineReason ?? "Quote"}
+                            ariaLabel="Quote"
+                            disabled={!!lineReason}
+                            round
+                            onRun={() => applyLinePrefix("> ")}
+                          />
+                        </Group>
+                        <Sep />
+                        <Group>
+                          <TBtn
+                            label="▲"
+                            title={moveReason ?? "Move block up (⌥↑)"}
+                            ariaLabel="Move block up"
+                            disabled={!canMoveUp}
+                            round
+                            onRun={() => moveBlock("up")}
+                          />
+                          <TBtn
+                            label="▼"
+                            title={moveReason ?? "Move block down (⌥↓)"}
+                            ariaLabel="Move block down"
+                            disabled={!canMoveDown}
+                            round
+                            onRun={() => moveBlock("down")}
+                          />
+                        </Group>
+                        <Sep />
+                        <Group>
+                          <TBtn
+                            label={<LinkSimple size={15} weight="regular" />}
+                            title={inlineReason ?? "Link"}
+                            ariaLabel="Link"
+                            disabled={!!inlineReason}
+                            round
+                            onRun={() => applyInlineWrap("[", "](https://)", "text")}
+                          />
+                          <TBtn
+                            label={<ImageSquare size={15} weight="regular" />}
+                            title={blockReason ?? "Image"}
+                            ariaLabel="Image"
+                            disabled={!!blockReason}
+                            round
+                            onRun={() => {
+                              // Unlike the apply* helpers, image insertion has no internal
+                              // capture/guard — keep both here so the bookmark and the
+                              // block-draft restriction behave exactly as before.
+                              captureSelection?.();
+                              if (blockReason) return;
+                              onInsertImage?.();
+                            }}
+                          />
+                        </Group>
+                        {tableContext && (
+                          <>
+                            <Sep />
+                            <MarkdownTableToolbarGroup
+                              context={tableContext}
+                              getEditorView={() => getEditorView?.() ?? null}
+                              onRevealSource={onJumpToRange}
+                            />
+                          </>
+                        )}
+                        <Sep />
+                        {/* Wave 2: rarely-used block inserts collapse into one "+" menu. */}
+                        <Dropdown
+                          label={<Plus size={15} weight="regular" />}
+                          title={blockReason ?? "Insert block"}
+                          minWidth={30}
+                          panelWidth={170}
+                          disabled={!!blockReason}
+                        >
+                          {(close) => (
+                            <>
+                              <Item
+                                onRun={() => {
+                                  applyBlockInsert("\n```\n\n```\n");
+                                  close();
+                                }}
+                              >
+                                Code block
+                              </Item>
+                              <Item
+                                onRun={() => {
+                                  applyBlockInsert("\n$$\n\n$$\n");
+                                  close();
+                                }}
+                              >
+                                Math block
+                              </Item>
+                              <Item
+                                onRun={() => {
+                                  applyBlockInsert("\n```mermaid\ngraph TD\n  A --> B\n```\n");
+                                  close();
+                                }}
+                              >
+                                Mermaid diagram
+                              </Item>
+                              <Item
+                                onRun={() => {
+                                  applyBlockInsert(`\n${insertTableTemplate(3, 3)}`);
+                                  close();
+                                }}
+                              >
+                                Table
+                              </Item>
+                              <Item
+                                onRun={() => {
+                                  applyBlockInsert("\n---\n");
+                                  close();
+                                }}
+                              >
+                                Divider
+                              </Item>
+                            </>
+                          )}
+                        </Dropdown>
+                        <Sep />
+                        <TBtn
+                          label="Source"
+                          title="Open raw Markdown source"
+                          ariaLabel="Open raw Markdown source"
+                          disabled={!onToggleSource}
+                          width={62}
+                          onRun={() => onToggleSource?.()}
+                        />
+                      </>
+                    );
+                  })()}
+                </DocumentToolbarShell>
+              </div>
+            )}
+            <DocumentToolbarSearch
+              findBar={findBar}
+              activeMode={findMode}
+              onRequestFind={onRequestFind}
+              onRequestReplace={onRequestReplace}
+            />
+          </div>
+        </div>
+      )}
+
       <div
         ref={scrollContainerRef}
         data-document-scroll=""
         onScroll={handleScroll}
+        // The floating bar overlays the scroll top; pad content by bar height + 12px so nothing
+        // is hidden on load. Content still scrolls under the bar afterwards.
+        style={!readOnly && !chromeHidden ? { paddingTop: 54 } : undefined}
         className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden"
       >
         {children}

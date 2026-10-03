@@ -3,6 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { FileTypeIcon } from "./FileTypeIcon";
+import { THEMES } from "../settings/themes";
 import type { DocFormat } from "./types";
 
 afterEach(cleanup);
@@ -35,14 +36,33 @@ function contrast(a: string, b: string): number {
 }
 
 describe("FileTypeIcon", () => {
+  // Tiles are `color-mix(in srgb, <format> N%, var(--panel))` with a label mixed toward var(--paper).
+  // Badges sit on window chrome (`.vr-chrome` maps --panel/--paper to chrome/chromePaper), so check
+  // the resolved mix against every shipped theme's chrome pair.
+  function mix(color: string, pct: number, base: string): string {
+    const a = rgb(color);
+    const b = rgb(base);
+    const c = a.map((v, i) => Math.round(v * (pct / 100) + b[i] * (1 - pct / 100)));
+    return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
+  }
+  function mixParts(value: string): [string, number] {
+    const m = /color-mix\(in srgb, (#[0-9a-f]{6}) (\d+)%/i.exec(value);
+    if (!m) throw new Error(`Unexpected tile colour: ${value}`);
+    return [m[1], Number(m[2])];
+  }
+
   it.each(["pdf", "md", "mdx", "html", "docx", "image", "web", "txt", "unknown"] as DocFormat[])(
-    "keeps the %s badge text at AA contrast",
+    "keeps the %s badge label at AA contrast on every theme's chrome",
     (format) => {
       render(<FileTypeIcon format={format} />);
-
       const badge = screen.getByRole("img");
-      const background = badge.style.backgroundColor;
-      expect(contrast("#FFFFFF", background)).toBeGreaterThanOrEqual(4.5);
+      const [fg, fgPct] = mixParts(badge.style.color);
+      const [bg, bgPct] = mixParts(badge.style.background);
+      for (const theme of THEMES) {
+        const shell = theme.tokens;
+        const ratio = contrast(mix(fg, fgPct, shell.chromePaper), mix(bg, bgPct, shell.chrome));
+        expect(ratio, `${format} on ${theme.id}`).toBeGreaterThanOrEqual(4.5);
+      }
     },
   );
 

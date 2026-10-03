@@ -1,11 +1,16 @@
 ﻿import { useCallback, useMemo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Sidebar } from "./Sidebar";
 import { Toolbar } from "./Toolbar";
-import { DocumentBottomBar, DocumentMenus, DocumentModeControls } from "./DocActionBar";
+import { DocumentMenus, DocumentModeControls } from "./DocActionBar";
+import { DocStatsPill } from "./shell/DocStatsPill";
+import { ReadEditControl } from "./shell/ReadEditControl";
+import { DocumentTools } from "./shell/DocumentTools";
+import { InfoInspector } from "./shell/InfoInspector";
+import { StartPage } from "./shell/StartPage";
 import { DocumentContextMenu, useDocumentContextMenu } from "./DocumentContextMenu";
 import { ToastViewport } from "./ToastViewport";
 import { toast } from "../state/toastBus";
-import { BlockDraftViewConfirm, EmptyState } from "./chrome";
+import { BlockDraftViewConfirm } from "./chrome";
 import { AppDialogs } from "./AppDialogs";
 import { resolveDocumentDrafts } from "./draftResolution";
 import { DocumentRouterTable } from "./DocumentRouterTable";
@@ -14,7 +19,7 @@ import { useGlobalShortcuts } from "./useGlobalShortcuts";
 import { useSettings } from "../settings/settings";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
 import { baseName, formatFromPath, isUntitled } from "../documents/types";
-import type { LoadedDocument, SearchProvider } from "../documents/types";
+import type { LoadedDocument, ReadEditMode, SearchProvider } from "../documents/types";
 import { normalizeLivePreviewUrl } from "../documents/web/webUrl";
 import { addRecentUrl } from "../state/recentUrls";
 import { logEvent, logError, setDiagnosticsEnabled } from "../state/diagnostics";
@@ -184,6 +189,22 @@ export function App() {
   const [openUrlDialog, setOpenUrlDialog] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(initialSidebarCollapsed);
+  // Wave 3 Info inspector — one global open flag (per-document persistence is not required). The
+  // toggle lives in the right toolbar capsule (DocumentTools); Escape inside the panel routes here,
+  // and closeInspector returns focus to that toggle button.
+  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const closeInspector = useCallback(() => {
+    setInspectorOpen(false);
+    document.getElementById("vr-inspector-toggle")?.focus();
+  }, []);
+  const toggleInspector = useCallback(() => setInspectorOpen((o) => !o), []);
+  // Wave 2: per-open-document Read/Edit (PDF: Markup) mode. Ephemeral — keyed by doc.path, absent =
+  // "read" (the view-first default), pruned with closed tabs, never persisted. Separate from the
+  // persisted ViewMode (preview|source|interactive) that lives in useViewState.
+  const [readEditModes, setReadEditModes] = useState<Record<string, ReadEditMode>>({});
+  const setReadEdit = useCallback((path: string, mode: ReadEditMode) => {
+    setReadEditModes((prev) => (prev[path] === mode ? prev : { ...prev, [path]: mode }));
+  }, []);
   const dragCounter = useRef(0);
   const { settings, update } = useSettings();
   // diagnostics.ts caches the privacy toggle instead of re-parsing settings per event; keep it current.
@@ -352,6 +373,17 @@ export function App() {
       // usePaneLiveness (see the hook for why each set must be pruned).
       if (closedPaths.length) {
         pruneClosedPaths(closedPaths);
+        setReadEditModes((prev) => {
+          const next = { ...prev };
+          let changed = false;
+          for (const p of closedPaths) {
+            if (p in next) {
+              delete next[p];
+              changed = true;
+            }
+          }
+          return changed ? next : prev;
+        });
       }
       prevOpenDocsRef.current = openDocs;
     }
@@ -368,6 +400,12 @@ export function App() {
   // text actions see the latest keystroke without App re-rendering on every keystroke.
   const activeText = active ? (editsRef.current[active.path] ?? active.content) : "";
   const activeEditable = active ? capabilitiesFor(active.format).canEdit : false;
+  const activeReadEdit: ReadEditMode =
+    active && activeEditable ? (readEditModes[active.path] ?? "read") : "read";
+  const toggleReadEdit = useCallback(() => {
+    if (!active || !capabilitiesFor(active.format).canEdit) return;
+    setReadEdit(active.path, (readEditModes[active.path] ?? "read") === "read" ? "edit" : "read");
+  }, [active, readEditModes, setReadEdit]);
   const activeTextLike = active ? canReplace(active.format) : false;
   // Whole-document copy — shared by the command palette, the bottom-bar button, and the document
   // context menu's "Copy contents". Null for non-text formats (pdf/image/docx binary surfaces).
@@ -641,6 +679,7 @@ export function App() {
     resetZoom: () => update({ fontSizePx: 16, sourceFontSizePx: 12 }),
     toggleWordWrap: () => update({ wordWrap: !settings.wordWrap }),
     toggleSidebar: () => window.dispatchEvent(new CustomEvent("viewright:toggle-sidebar")),
+    toggleReadEdit,
     showHelp: () => setHelpOpen(true),
     findOpen,
     toggleDistractionFree: () => {
@@ -678,21 +717,21 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [distractionFree, settingsOpen, paletteOpen, helpOpen, openUrlDialog]);
 
-  // Stabilized chrome props so the memoized Sidebar/Toolbar/DocumentBottomBar skip the per-keystroke
+  // Stabilized chrome props so the memoized Sidebar/Toolbar/DocStatsPill skip the per-keystroke
   // App re-render — a keystroke goes through writeEditsLive (editsRef + a per-path notify), so App does
-  // NOT re-render at all; the bottom bar self-updates via its own subscribeEdits subscription. Slots are
+  // NOT re-render at all; the stats pill self-updates via its own subscribeEdits subscription. Slots are
   // memoized on the data they actually read.
   const handleOpenUrl = useCallback(() => setOpenUrlDialog(true), []);
   const handleOpenSettings = useCallback(() => setSettingsOpen(true), []);
-  const bottomBarSave = useCallback(() => {
-    if (!active) return;
-    if (active.format === "html") void docs.onHtmlSaveShortcut(active.path);
-    else void onSave(active);
-  }, [active, docs, onSave]);
-  const bottomBarClose = useCallback(() => {
+  // macOS app menu: ViewRight › Settings… (⌘,) fires this from the native menu bridge.
+  useEffect(() => {
+    window.addEventListener("viewright:open-settings", handleOpenSettings);
+    return () => window.removeEventListener("viewright:open-settings", handleOpenSettings);
+  }, [handleOpenSettings]);
+  const closeActive = useCallback(() => {
     if (active) requestClose(active.path);
   }, [active, requestClose]);
-  const bottomBarEditExternal = useCallback(() => {
+  const editActiveImageExternal = useCallback(() => {
     if (active) onEditImageExternal(active);
   }, [active, onEditImageExternal]);
   // T2-3: stable identity (was an inline arrow at the DocumentRouterTable call site) so the now-memoized
@@ -714,16 +753,59 @@ export function App() {
           }
           onSaveAs={() => onSaveAs(active)}
           onPrint={() => handlePrint(active)}
+          onClose={closeActive}
+          onEditImageExternal={editActiveImageExternal}
           onChangeView={onChangeView}
           docxMenu={active.format === "docx" ? docxMenu : null}
+          readOnly={activeReadEdit === "read"}
         />
       ) : null,
-    [active, view, docxMenu, onChangeView, onSave, onSaveAs, handlePrint, docs],
+    [
+      active,
+      view,
+      docxMenu,
+      onChangeView,
+      onSave,
+      onSaveAs,
+      handlePrint,
+      docs,
+      closeActive,
+      editActiveImageExternal,
+      activeReadEdit,
+    ],
   );
   const modeSlot = useMemo(
     () =>
-      active ? <DocumentModeControls doc={active} view={view} onChangeView={onChangeView} /> : null,
-    [active, view, onChangeView],
+      active ? (
+        <>
+          <DocumentModeControls
+            doc={active}
+            view={view}
+            onChangeView={onChangeView}
+            readOnly={activeReadEdit === "read"}
+          />
+          <DocumentTools
+            doc={active}
+            view={view}
+            inspectorOpen={inspectorOpen}
+            onToggleInspector={toggleInspector}
+          />
+        </>
+      ) : null,
+    [active, view, onChangeView, activeReadEdit, inspectorOpen, toggleInspector],
+  );
+  // Toolbar-centre Read | Edit (Markup for PDF) segmented control — only when the open format can
+  // actually edit (capabilities.ts is the truth; web/loopback stay view-only with no control).
+  const centerSlot = useMemo(
+    () =>
+      active && activeEditable ? (
+        <ReadEditControl
+          mode={activeReadEdit}
+          format={active.format}
+          onChange={(m) => setReadEdit(active.path, m)}
+        />
+      ) : null,
+    [active, activeEditable, activeReadEdit, setReadEdit],
   );
 
   return (
@@ -807,143 +889,152 @@ export function App() {
             sidebarCollapsed={sidebarCollapsed}
             menuSlot={menuSlot}
             modeSlot={modeSlot}
+            centerSlot={centerSlot}
+            isDirty={isDirty}
+            dirtyPaths={dirtyPaths}
+            subscribeDirty={subscribeDirty}
           />
         )}
-        {/* Search-capable viewers place one shared FindBar in their toolbar. */}
-        <div
-          data-vr-content-plane
-          className="relative min-h-0 flex-1 overflow-hidden bg-[var(--reader-surface)]"
-        >
-          <svg data-vr-content-corner viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path d="M0 24V0H24A24 24 0 0 0 0 24Z" />
-          </svg>
-          {/* While zoom is off 100% the pill STAYS and becomes the reset control. Cmd/Ctrl+0 has
+        {/* The Info inspector is a flex SIBLING of the content plane — the plane shrinks so the
+            panel never overlaps the floating format bar or find bar inside it. */}
+        <div className="flex min-h-0 min-w-0 flex-1">
+          {/* Search-capable viewers place one shared FindBar in their toolbar. */}
+          <div
+            data-vr-content-plane
+            className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-[var(--reader-surface)]"
+          >
+            <svg data-vr-content-corner viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M0 24V0H24A24 24 0 0 0 0 24Z" />
+            </svg>
+            {/* While zoom is off 100% the pill STAYS and becomes the reset control. Cmd/Ctrl+0 has
               always reset zoom, but nothing advertised it, so a mis-scrolled document looked stuck.
               At 100% it reverts to the old transient read-out and stops taking pointer events. */}
-          {zoomedAwayFromDefault ? (
-            <button
-              type="button"
-              onClick={resetDocumentZoom}
-              aria-label="Reset zoom to 100%"
-              className="no-print absolute right-4 top-4 z-50 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-xs text-muted shadow-xl hover:text-fg"
-            >
-              {zoomPercentLabel} · Reset
-            </button>
-          ) : (
-            zoomHud && (
-              <div className="no-print pointer-events-none absolute right-4 top-4 z-50 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-xs text-muted shadow-xl">
-                {zoomHud}
-              </div>
-            )
-          )}
-          {openingPath && (
-            <div
-              role="status"
-              aria-live="polite"
-              className="pointer-events-none absolute inset-x-0 top-0 z-50 flex items-center gap-2 border-b border-line bg-panel/95 px-4 py-2 font-mono text-xs text-muted shadow-sm"
-            >
-              <span className="h-2 w-2 animate-pulse rounded-full bg-copper" aria-hidden />
-              Opening {openingPath.split(/[\\/]/).pop() || "document"}…
-            </div>
-          )}
-          {/* Restore indicator: only show once the launch effect has populated tabs (openDocs
-              non-empty) but no tab is active yet. Before that (initial mount, no saved session)
-              the EmptyState is the right thing — the launch effect flips restoringSession true
-              on entry and false in `finally`. Gating on openDocs.length > 0 keeps the existing
-              "fresh launch with nothing to restore" path showing EmptyState immediately, so
-              empty-state interactions (New text, Open URL, From clipboard) keep working. */}
-          {!active && restoringSession && openDocs.length > 0 && (
-            <div
-              role="status"
-              aria-live="polite"
-              data-testid="restoring-session"
-              className="absolute inset-0 flex items-center justify-center bg-[var(--reader-surface)] outline-none"
-            >
-              <div className="flex items-center gap-3 font-sans text-sm text-muted">
+            {zoomedAwayFromDefault ? (
+              <button
+                type="button"
+                onClick={resetDocumentZoom}
+                aria-label="Reset zoom to 100%"
+                className="no-print absolute right-4 top-4 z-50 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-xs text-muted shadow-xl hover:text-fg"
+              >
+                {zoomPercentLabel} · Reset
+              </button>
+            ) : (
+              zoomHud && (
+                <div className="no-print pointer-events-none absolute right-4 top-4 z-50 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-xs text-muted shadow-xl">
+                  {zoomHud}
+                </div>
+              )
+            )}
+            {openingPath && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="pointer-events-none absolute inset-x-0 top-0 z-50 flex items-center gap-2 border-b border-line bg-panel/95 px-4 py-2 font-mono text-xs text-muted shadow-sm"
+              >
                 <span className="h-2 w-2 animate-pulse rounded-full bg-copper" aria-hidden />
-                Restoring session…
+                Opening {openingPath.split(/[\\/]/).pop() || "document"}…
               </div>
-            </div>
-          )}
-          {!active && (!restoringSession || openDocs.length === 0) && (
-            <div className="absolute inset-0 overflow-auto bg-[var(--reader-surface)] outline-none">
-              <EmptyState
-                onNew={newDocument}
-                onOpenDialog={onOpenDialog}
-                onOpenUrl={() => setOpenUrlDialog(true)}
-                onOpenClipboard={openFromClipboard}
-                recents={recents}
-                onOpenRecent={openRecent}
-              />
-            </div>
-          )}
-          {/* One scroll pane per MOUNTED tab. Inactive panes stay in layout with visibility:hidden —
+            )}
+            {/* Restore indicator: only show once the launch effect has populated tabs (openDocs
+              non-empty) but no tab is active yet. Before that (initial mount, no saved session)
+              the StartPage is the right thing — the launch effect flips restoringSession true
+              on entry and false in `finally`. Gating on openDocs.length > 0 keeps the existing
+              "fresh launch with nothing to restore" path showing StartPage immediately, so
+              its interactions (New document, Open URL, Paste) keep working. */}
+            {!active && restoringSession && openDocs.length > 0 && (
+              <div
+                role="status"
+                aria-live="polite"
+                data-testid="restoring-session"
+                className="absolute inset-0 flex items-center justify-center bg-[var(--reader-surface)] outline-none"
+              >
+                <div className="flex items-center gap-3 font-sans text-sm text-muted">
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-copper" aria-hidden />
+                  Restoring session…
+                </div>
+              </div>
+            )}
+            {!active && (!restoringSession || openDocs.length === 0) && (
+              <div className="absolute inset-0 overflow-auto bg-[var(--reader-surface)] outline-none">
+                <StartPage
+                  onNew={newDocument}
+                  onOpenDialog={onOpenDialog}
+                  onOpenUrl={() => setOpenUrlDialog(true)}
+                  onOpenClipboard={openFromClipboard}
+                  recents={recents}
+                  onOpenRecent={openRecent}
+                />
+              </div>
+            )}
+            {/* One scroll pane per MOUNTED tab. Inactive panes stay in layout with visibility:hidden —
               React keeps their state (DOM, iframe, scroll), and WebView2 doesn't discard srcdoc
               iframes the way it can on display:none transitions. Only the active pane owns the
               shared scroll ref + wheel/scroll handlers. */}
-          <BlockDraftProvider registry={blockDrafts}>
-            <DocumentRouterTable
-              mountedDocs={mountedDocs}
-              activePath={activePath}
-              livePaths={livePaths}
-              renderedPaths={renderedPaths}
-              views={views}
-              contentScrollRef={contentScrollRef}
-              onContentScroll={onContentScroll}
-              onDocumentWheel={onDocumentWheel}
+            <BlockDraftProvider registry={blockDrafts}>
+              <DocumentRouterTable
+                mountedDocs={mountedDocs}
+                activePath={activePath}
+                livePaths={livePaths}
+                renderedPaths={renderedPaths}
+                views={views}
+                readEditModes={readEditModes}
+                contentScrollRef={contentScrollRef}
+                onContentScroll={onContentScroll}
+                onDocumentWheel={onDocumentWheel}
+                subscribeEdits={subscribeEdits}
+                getEditSnapshot={getEditSnapshot}
+                sourceViewStateRef={sourceViewStateRef}
+                onTxtChange={onTxtChange}
+                onSave={onSave}
+                onDocxSaveAs={onDocxSaveAs}
+                onDocxSave={onDocxSave}
+                onDocxChange={onDocxChange}
+                docxSaver={docxSaver}
+                imageSaver={imageSaver}
+                docxSaversRef={docxSaversRef}
+                pdfSaversRef={pdfSaversRef}
+                pdfSavePlansRef={pdfSavePlansRef}
+                imageSaversRef={imageSaversRef}
+                setDocxMenu={setDocxMenu}
+                setPdfPrint={registerPdfPrint}
+                setMarkdownExport={registerMarkdownExport}
+                onImageChange={onImageChange}
+                onPdfDirtyChange={onPdfDirtyChange}
+                openImageSibling={openImageSibling}
+                registerSearchProviderFor={registerSearchProviderFor}
+                onPdfViewState={onPdfViewState}
+                findBarEl={findBarEl}
+                findMode={findMode}
+                canReplaceSearch={!!searchProvider?.canReplace}
+                onChangeView={onChangeView}
+                toggleFind={toggleFind}
+                closeFind={closeFind}
+                onOpenPath={onOpenPathForRouter}
+                trackMdxGrant={docs.trackMdxGrant}
+                htmlPropsFor={htmlPropsFor}
+              />
+            </BlockDraftProvider>
+            {/* Wave 1: the old bottom status bar is gone — its counts now float over the bottom of the
+              content plane (click cycles words → chars → read time); unsaved state lives in the
+              toolbar subtitle + sidebar dirty dots; save/print/close/autosave live in the document
+              menus + Settings. Renders nothing for formats without counts. */}
+            {active && !distractionFree && (
+              <DocStatsPill
+                doc={active}
+                subscribeEdits={subscribeEdits}
+                getEditSnapshot={getEditSnapshot}
+              />
+            )}
+          </div>
+          {inspectorOpen && active && !distractionFree && (
+            <InfoInspector
+              doc={active}
+              onClose={closeInspector}
               subscribeEdits={subscribeEdits}
               getEditSnapshot={getEditSnapshot}
-              sourceViewStateRef={sourceViewStateRef}
-              onTxtChange={onTxtChange}
-              onSave={onSave}
-              onDocxSaveAs={onDocxSaveAs}
-              onDocxSave={onDocxSave}
-              onDocxChange={onDocxChange}
-              docxSaver={docxSaver}
-              imageSaver={imageSaver}
-              docxSaversRef={docxSaversRef}
-              pdfSaversRef={pdfSaversRef}
-              pdfSavePlansRef={pdfSavePlansRef}
-              imageSaversRef={imageSaversRef}
-              setDocxMenu={setDocxMenu}
-              setPdfPrint={registerPdfPrint}
-              setMarkdownExport={registerMarkdownExport}
-              onImageChange={onImageChange}
-              onPdfDirtyChange={onPdfDirtyChange}
-              openImageSibling={openImageSibling}
-              registerSearchProviderFor={registerSearchProviderFor}
-              onPdfViewState={onPdfViewState}
-              findBarEl={findBarEl}
-              findMode={findMode}
-              canReplaceSearch={!!searchProvider?.canReplace}
-              onChangeView={onChangeView}
-              toggleFind={toggleFind}
-              closeFind={closeFind}
-              onOpenPath={onOpenPathForRouter}
-              trackMdxGrant={docs.trackMdxGrant}
-              htmlPropsFor={htmlPropsFor}
             />
-          </BlockDraftProvider>
+          )}
         </div>
-        {active && !distractionFree && (
-          <DocumentBottomBar
-            doc={active}
-            isDirty={isDirty}
-            subscribeEdits={subscribeEdits}
-            getEditSnapshot={getEditSnapshot}
-            // docx/image dirty isn't in editsRef; pass it as a primitive (App re-renders on those state
-            // changes). Text dirty is derived live inside the bar from its subscription.
-            nonTextDirty={
-              active.format === "docx" || active.format === "image" ? isDirty(active) : false
-            }
-            onSave={bottomBarSave}
-            autoSave={settings.autoSave}
-            onToggleAutoSave={() => update({ autoSave: !settings.autoSave })}
-            onClose={bottomBarClose}
-            onEditImageExternal={bottomBarEditExternal}
-            docxMenu={active.format === "docx" ? docxMenu : null}
-          />
-        )}
       </main>
       {docContextMenu && (
         <DocumentContextMenu

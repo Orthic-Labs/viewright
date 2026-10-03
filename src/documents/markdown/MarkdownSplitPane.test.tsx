@@ -112,7 +112,7 @@ describe("MarkdownSplitPane", () => {
       </SettingsProvider>,
     );
     await screen.findByRole("table");
-    const toolbar = screen.getByRole("toolbar", { name: "Markdown tools" });
+    const toolbar = screen.getByRole("toolbar", { name: "Markdown format tools" });
     // A table-only document places the default ProseMirror selection inside the table itself,
     // so the contextual group renders without any further interaction.
     await waitFor(() => expect(screen.queryByRole("button", { name: "Row" })).toBeInTheDocument());
@@ -535,7 +535,9 @@ describe("MarkdownSplitPane", () => {
     );
 
     await screen.findByText("Plain title");
-    fireEvent.mouseDown(screen.getByRole("button", { name: "Heading 1" }));
+    // H1 is "Title" in the paragraph-style menu.
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Paragraph style" }));
+    fireEvent.mouseDown(await screen.findByRole("menuitem", { name: "Title" }));
 
     expect(
       await screen.findByRole("heading", { level: 1, name: "Plain title" }),
@@ -574,7 +576,9 @@ describe("MarkdownSplitPane", () => {
     range.collapse(true);
     window.getSelection()?.removeAllRanges();
     window.getSelection()?.addRange(range);
-    fireEvent.mouseDown(screen.getByRole("button", { name: "Heading 1" }));
+    // H1 is "Title" in the paragraph-style menu.
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Paragraph style" }));
+    fireEvent.mouseDown(await screen.findByRole("menuitem", { name: "Title" }));
 
     expect(
       await screen.findByRole("heading", { level: 1, name: "Second paragraph" }),

@@ -2,6 +2,7 @@ import { Minus } from "@phosphor-icons/react/dist/icons/Minus";
 import { Plus } from "@phosphor-icons/react/dist/icons/Plus";
 import { ArrowCounterClockwise } from "@phosphor-icons/react/dist/icons/ArrowCounterClockwise";
 import { ArrowClockwise } from "@phosphor-icons/react/dist/icons/ArrowClockwise";
+import { Scan } from "@phosphor-icons/react/dist/icons/Scan";
 import { useRef, type ReactNode } from "react";
 import { DocumentToolbarSearch, type DocumentSearchMode } from "../DocumentToolbarFind";
 import { PDF_EDITOR_TOOLS, type PdfEditorMode } from "./pdfEditor";
@@ -67,6 +68,7 @@ export function PdfToolbar({
   onAddImageStamp,
   textEditActive,
   onToggleTextEdit,
+  readOnly = false,
 }: {
   panel: null | "outline" | "thumbs";
   hasOutline: boolean;
@@ -107,18 +109,28 @@ export function PdfToolbar({
    *  text runs via the backend, not overlaid annotations). Off by default (view-first). */
   textEditActive?: boolean;
   onToggleTextEdit?: () => void;
+  /** Wave 2 Read mode — every markup/edit affordance hides; only the viewing pills remain. */
+  readOnly?: boolean;
 }) {
   const stampInputRef = useRef<HTMLInputElement>(null);
+  // Floating-bar icon button (34px round) — matches TBtn round chrome without a wrapper component.
+  const capsuleBtn = (active: boolean) =>
+    `vr-press vr-focus grid h-[34px] w-[34px] flex-shrink-0 place-items-center rounded-full border transition-colors disabled:opacity-30 ${
+      active
+        ? "border-copper bg-copper/15 text-copper-hi"
+        : "border-transparent text-muted hover:border-line hover:text-paper"
+    }`;
   return (
-    <div className="no-print vr-chrome vr-document-toolbar vr-document-toolbar-search-layout shrink-0 border-b border-line bg-panel-2 text-xs text-muted">
-      <div className="vr-document-toolbar-main flex min-w-0 items-center justify-between gap-2 overflow-x-auto py-1.5 pl-5 pr-4">
-        <div className="flex items-center gap-1">
+    <div className="no-print vr-chrome vr-document-toolbar relative shrink-0 border-b border-line bg-panel-2 text-xs text-muted">
+      <div className="vr-document-toolbar-main flex min-w-0 items-center gap-2 overflow-x-auto py-1.5 pl-5 pr-4">
+        {/* Viewing pills — panels + page nav stay in Read (view-first). */}
+        <div className="vr-capsule h-[38px] gap-0.5 px-1">
           <button
             type="button"
             onClick={() => onTogglePanel("thumbs")}
             aria-pressed={panel === "thumbs"}
             aria-label="Page thumbnails"
-            className={`vr-press vr-focus grid place-items-center rounded-md px-2 py-0.5 ${panel === "thumbs" ? "text-copper-hi" : "hover:text-paper"}`}
+            className={capsuleBtn(panel === "thumbs")}
             title="Page thumbnails"
           >
             <IconThumbnails />
@@ -129,12 +141,12 @@ export function PdfToolbar({
             disabled={!hasOutline}
             aria-pressed={panel === "outline"}
             aria-label={hasOutline ? "Outline bookmarks" : "No outline in this PDF"}
-            className={`vr-press vr-focus grid place-items-center rounded-md px-2 py-0.5 ${panel === "outline" ? "text-copper-hi" : "hover:text-paper"} disabled:opacity-30`}
+            className={capsuleBtn(panel === "outline")}
             title={hasOutline ? "Outline (bookmarks)" : "No outline in this PDF"}
           >
             <IconOutline />
           </button>
-          <span className="mx-1 text-muted-2">|</span>
+          <span className="mx-1 h-5 w-px flex-shrink-0 bg-line" />
           <input
             type="number"
             value={pageDraft ?? current}
@@ -151,13 +163,13 @@ export function PdfToolbar({
           />
           <span className="font-mono text-muted-2">/ {numPages || "…"}</span>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="vr-capsule ml-auto h-[38px] gap-0.5 px-1">
           <button
             type="button"
             onClick={() => onZoom(-0.15)}
             aria-label="Zoom out"
             title="Zoom out"
-            className="vr-press vr-focus grid place-items-center rounded-md px-2 py-0.5 hover:text-paper"
+            className={capsuleBtn(false)}
           >
             <Minus size={14} weight="regular" aria-hidden />
           </button>
@@ -181,18 +193,18 @@ export function PdfToolbar({
             onClick={() => onZoom(0.15)}
             aria-label="Zoom in"
             title="Zoom in"
-            className="vr-press vr-focus grid place-items-center rounded-md px-2 py-0.5 hover:text-paper"
+            className={capsuleBtn(false)}
           >
             <Plus size={14} weight="regular" aria-hidden />
           </button>
-          <span className="mx-1 text-muted-2">|</span>
+          <span className="mx-1 h-5 w-px flex-shrink-0 bg-line" />
           <button
             type="button"
             onClick={() => onSetFit("width")}
             aria-pressed={fitMode === "width"}
             aria-label="Fit to width"
             title="Fit to width"
-            className={`vr-press vr-focus grid place-items-center rounded-md px-2 py-0.5 ${fitMode === "width" ? "text-copper-hi" : "hover:text-paper"}`}
+            className={capsuleBtn(fitMode === "width")}
           >
             <IconFitWidth />
           </button>
@@ -202,16 +214,16 @@ export function PdfToolbar({
             aria-pressed={fitMode === "page"}
             aria-label="Fit full page"
             title="Fit full page"
-            className={`vr-press vr-focus grid place-items-center rounded-md px-2 py-0.5 ${fitMode === "page" ? "text-copper-hi" : "hover:text-paper"}`}
+            className={capsuleBtn(fitMode === "page")}
           >
             <IconFitPage />
           </button>
-          <span className="mx-1 text-muted-2">|</span>
+          <span className="mx-1 h-5 w-px flex-shrink-0 bg-line" />
           <button
             type="button"
             onClick={() => onRotate(-90)}
             aria-label="Rotate left"
-            className="vr-press vr-focus grid place-items-center rounded-md px-2 py-0.5 hover:text-paper"
+            className={capsuleBtn(false)}
             title="Rotate left"
           >
             <ArrowCounterClockwise size={14} weight="regular" aria-hidden />
@@ -220,37 +232,39 @@ export function PdfToolbar({
             type="button"
             onClick={() => onRotate(90)}
             aria-label="Rotate right"
-            className="vr-press vr-focus grid place-items-center rounded-md px-2 py-0.5 hover:text-paper"
+            className={capsuleBtn(false)}
             title="Rotate right"
           >
             <ArrowClockwise size={14} weight="regular" aria-hidden />
           </button>
+          {/* Live Text (OCR) is a reading action: recognised text becomes selectable and searchable,
+              so it stays available in Read rather than hiding behind Markup. */}
+          {((ocrAvailable && currentPageScanned && onRecognize) ||
+            (ocrAvailable && onRecognizeDocument)) && (
+            <span className="mx-1 h-5 w-px flex-shrink-0 bg-line" />
+          )}
           {ocrAvailable && currentPageScanned && onRecognize && (
-            <>
-              <span className="mx-1 text-muted-2">|</span>
-              <button
-                type="button"
-                onClick={onRecognize}
-                disabled={
-                  ocrState === "running" ||
-                  ocrState === "done" ||
-                  documentOcrState?.status === "running"
-                }
-                aria-label={ocrState === "running" ? "Recognizing text" : "Recognize text"}
-                title={ocrState === "done" ? "Text recognized" : "Recognize text"}
-                className="vr-press vr-focus rounded-md px-2 py-0.5 hover:text-paper disabled:cursor-default disabled:opacity-70"
-              >
-                {ocrState === "running"
-                  ? "Recognizing…"
-                  : ocrState === "done"
-                    ? "Text recognized"
-                    : "Recognize text"}
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={onRecognize}
+              disabled={
+                ocrState === "running" ||
+                ocrState === "done" ||
+                documentOcrState?.status === "running"
+              }
+              aria-label={
+                ocrState === "running" ? "Recognizing text" : "Recognize text on this page"
+              }
+              title={
+                ocrState === "done" ? "Text recognized" : "Recognize text on this scanned page"
+              }
+              className={capsuleBtn(false)}
+            >
+              <Scan size={15} weight="regular" aria-hidden />
+            </button>
           )}
           {ocrAvailable && onRecognizeDocument && (
             <>
-              <span className="mx-1 text-muted-2">|</span>
               <button
                 type="button"
                 onClick={onRecognizeDocument}
@@ -261,19 +275,19 @@ export function PdfToolbar({
                 }
                 aria-label={
                   documentOcrState?.status === "running"
-                    ? "Recognizing all scanned pages"
-                    : "Recognize all scanned pages"
+                    ? "Live Text — recognizing scanned pages"
+                    : "Live Text"
                 }
-                title="Recognize all scanned pages"
-                className="vr-press vr-focus rounded-md px-2 py-0.5 hover:text-paper disabled:cursor-default disabled:opacity-70"
-              >
-                {documentOcrState?.status === "running"
-                  ? "Recognizing all…"
-                  : documentOcrState?.status === "done"
-                    ? "All text recognized"
+                title={
+                  documentOcrState?.status === "done"
+                    ? "Live Text — all scanned pages recognized"
                     : documentOcrState?.status === "error"
-                      ? "Retry all OCR"
-                      : "Recognize all scanned pages"}
+                      ? "Live Text — retry recognising scanned pages"
+                      : "Live Text — recognise text on all scanned pages"
+                }
+                className={capsuleBtn(false)}
+              >
+                <Scan size={15} weight="regular" aria-hidden />
               </button>
               {documentOcrState && documentOcrState.status === "running" && (
                 <span
@@ -284,83 +298,9 @@ export function PdfToolbar({
                   {documentOcrState.completed}/{documentOcrState.total}
                 </span>
               )}
-            </>
-          )}
-          {onToggleTextEdit && (
-            <>
-              <span className="mx-1 text-muted-2">|</span>
-              <button
-                type="button"
-                onClick={onToggleTextEdit}
-                aria-pressed={!!textEditActive}
-                aria-label="Edit PDF text"
-                title="Edit existing PDF text"
-                className={`vr-press vr-focus grid place-items-center rounded-md px-2 py-0.5 ${textEditActive ? "text-copper-hi" : "hover:text-paper"}`}
-              >
-                <IconEditText />
-              </button>
-            </>
-          )}
-          {onSetEditorMode && (
-            <>
-              <span className="mx-1 text-muted-2">|</span>
-              {PDF_EDITOR_TOOLS.map((tool) => (
-                <button
-                  key={tool.mode}
-                  type="button"
-                  disabled={!editorReady}
-                  onClick={() => {
-                    if (tool.mode === "stamp") {
-                      onSetEditorMode("stamp");
-                      stampInputRef.current?.click();
-                      return;
-                    }
-                    onSetEditorMode(editorMode === tool.mode ? "none" : tool.mode);
-                  }}
-                  aria-pressed={editorMode === tool.mode}
-                  aria-label={tool.title}
-                  title={tool.title}
-                  className={`vr-press vr-focus grid place-items-center rounded-md px-2 py-0.5 disabled:opacity-30 ${editorMode === tool.mode ? "text-copper-hi" : "hover:text-paper"}`}
-                >
-                  {EDITOR_TOOL_ICON[tool.mode]}
-                </button>
-              ))}
-              {editorMode === "freeText" && onFreeTextSizeChange && (
-                <label className="ml-1 flex items-center gap-1 text-muted-2">
-                  <span>Size</span>
-                  <input
-                    type="number"
-                    min={6}
-                    max={144}
-                    step={1}
-                    value={freeTextSize ?? 10}
-                    aria-label="Added text size"
-                    onChange={(event) => onFreeTextSizeChange(Number(event.target.value))}
-                    className="w-12 rounded-md border border-line bg-ink px-1 py-0.5 text-center font-mono text-paper outline-none focus:border-copper"
-                  />
-                </label>
+              {documentOcrState && documentOcrState.status === "error" && (
+                <span className="whitespace-nowrap font-mono text-danger">OCR failed</span>
               )}
-              {editorDirty && (
-                <span
-                  role="img"
-                  className="ml-1 text-copper-hi"
-                  title="Unsaved annotation edits"
-                  aria-label="Unsaved annotation edits"
-                >
-                  ●
-                </span>
-              )}
-              <input
-                ref={stampInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = "";
-                  if (file) void onAddImageStamp?.(file);
-                }}
-              />
             </>
           )}
         </div>
@@ -370,12 +310,98 @@ export function PdfToolbar({
           {ocrErrorMessage}
         </div>
       )}
-      <DocumentToolbarSearch
-        findBar={findBar}
-        activeMode={findMode}
-        onRequestFind={onRequestFind}
-        onRequestReplace={onRequestReplace}
-      />
+
+      {/* Floating Markup bar (Edit) + find stack — same h-0 anchor pattern as the other formats:
+          the capsule drops 8px under the toolbar, find stacks 8px under the capsule. */}
+      <div className="relative z-30 h-0">
+        <div data-vr-floating-bar="">
+          {!readOnly && (
+            <div className="vr-capsule h-[42px] px-1">
+              <div className="vr-capsule-scroll flex items-center gap-0.5">
+                {onToggleTextEdit && (
+                  <button
+                    type="button"
+                    onClick={onToggleTextEdit}
+                    aria-pressed={!!textEditActive}
+                    aria-label="Edit PDF text"
+                    title="Edit existing PDF text"
+                    className={capsuleBtn(!!textEditActive)}
+                  >
+                    <IconEditText />
+                  </button>
+                )}
+                {onSetEditorMode && (
+                  <>
+                    {PDF_EDITOR_TOOLS.map((tool) => (
+                      <button
+                        key={tool.mode}
+                        type="button"
+                        disabled={!editorReady}
+                        onClick={() => {
+                          if (tool.mode === "stamp") {
+                            onSetEditorMode("stamp");
+                            stampInputRef.current?.click();
+                            return;
+                          }
+                          onSetEditorMode(editorMode === tool.mode ? "none" : tool.mode);
+                        }}
+                        aria-pressed={editorMode === tool.mode}
+                        aria-label={tool.title}
+                        title={tool.title}
+                        className={capsuleBtn(editorMode === tool.mode)}
+                      >
+                        {EDITOR_TOOL_ICON[tool.mode]}
+                      </button>
+                    ))}
+                    {editorMode === "freeText" && onFreeTextSizeChange && (
+                      <label className="ml-1 flex items-center gap-1 text-muted-2">
+                        <span>Size</span>
+                        <input
+                          type="number"
+                          min={6}
+                          max={144}
+                          step={1}
+                          value={freeTextSize ?? 10}
+                          aria-label="Added text size"
+                          onChange={(event) => onFreeTextSizeChange(Number(event.target.value))}
+                          className="w-12 rounded-md border border-line bg-ink px-1 py-0.5 text-center font-mono text-paper outline-none focus:border-copper"
+                        />
+                      </label>
+                    )}
+                  </>
+                )}
+                {editorDirty && (
+                  <span
+                    role="img"
+                    className="ml-1 text-copper-hi"
+                    title="Unsaved annotation edits"
+                    aria-label="Unsaved annotation edits"
+                  >
+                    ●
+                  </span>
+                )}
+                <input
+                  ref={stampInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file) void onAddImageStamp?.(file);
+                  }}
+                />
+              </div>
+            </div>
+          )}
+          <DocumentToolbarSearch
+            findBar={findBar}
+            activeMode={findMode}
+            onRequestFind={onRequestFind}
+            onRequestReplace={onRequestReplace}
+          />
+        </div>
+      </div>
     </div>
   );
 }

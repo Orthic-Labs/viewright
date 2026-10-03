@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { MagnifyingGlass } from "@phosphor-icons/react/dist/icons/MagnifyingGlass";
 import { useModalDismiss } from "./useModalDismiss";
 
 export interface PaletteItem {
@@ -54,6 +55,17 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
     return scored.map((x) => x.it).slice(0, 50);
   }, [q, items]);
 
+  // Spotlight-style sections: documents (open tabs + recents) first, commands second. Score order
+  // is preserved within each group; `ordered` is the flat display order `sel` indexes into.
+  const groups = useMemo(() => {
+    const isDoc = (it: PaletteItem) => it.id.startsWith("tab:") || it.id.startsWith("recent:");
+    return [
+      { name: "Documents", items: filtered.filter(isDoc) },
+      { name: "Commands", items: filtered.filter((it) => !isDoc(it)) },
+    ].filter((g) => g.items.length > 0);
+  }, [filtered]);
+  const ordered = useMemo(() => groups.flatMap((g) => g.items), [groups]);
+
   useEffect(() => {
     setSel(0);
   }, []);
@@ -71,63 +83,89 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
       onClick={close}
     >
       <div
-        className={`vr-pop vr-pop-modal w-[560px] max-w-[90vw] overflow-hidden rounded-xl border border-line bg-panel-2 shadow-2xl ${closing ? "vr-pop-exit" : ""}`}
+        role="dialog"
+        aria-label="Command palette"
+        className={`vr-pop vr-pop-modal w-[680px] max-w-[92vw] overflow-hidden rounded-[28px] border border-line bg-panel-2 shadow-[0_24px_70px_rgb(0_0_0/0.4)] ${closing ? "vr-pop-exit" : ""}`}
         onClick={(e) => e.stopPropagation()}
       >
-        <input
-          ref={inputRef}
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowDown") {
-              e.preventDefault();
-              setSel((s) => Math.min(s + 1, filtered.length - 1));
-            } else if (e.key === "ArrowUp") {
-              e.preventDefault();
-              setSel((s) => Math.max(s - 1, 0));
-            } else if (e.key === "Enter") {
-              e.preventDefault();
-              run(filtered[sel]);
-            } else if (e.key === "Escape") {
-              e.preventDefault();
-              close();
-            }
-          }}
-          placeholder="Go to a file or run a command…"
-          className="vr-focus w-full border-b border-line bg-ink px-4 py-3 font-sans text-sm text-paper placeholder:text-muted-2"
-        />
-        <div className="max-h-[50vh] overflow-auto py-1">
-          {filtered.length === 0 ? (
+        <div className="flex h-[62px] items-center gap-3 border-b border-line px-5">
+          <MagnifyingGlass
+            size={20}
+            weight="regular"
+            aria-hidden="true"
+            className="shrink-0 text-muted"
+          />
+          <input
+            ref={inputRef}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                setSel((s) => Math.min(s + 1, ordered.length - 1));
+              } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                setSel((s) => Math.max(s - 1, 0));
+              } else if (e.key === "Enter") {
+                e.preventDefault();
+                run(ordered[sel]);
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                close();
+              }
+            }}
+            placeholder="Go to a file or run a command…"
+            className="vr-focus min-w-0 flex-1 bg-transparent font-sans text-[22px] text-paper placeholder:text-muted-2"
+          />
+        </div>
+        <div className="max-h-[min(56vh,520px)] overflow-auto px-2.5 pb-2.5 pt-1.5">
+          {ordered.length === 0 ? (
             <div className="px-4 py-3 font-sans text-xs text-muted-2">No matches.</div>
           ) : (
-            filtered.map((it, i) => (
-              <button
-                type="button"
-                key={it.id}
-                onClick={() => run(it)}
-                onMouseMove={() => setSel(i)}
-                className={`vr-focus flex w-full items-center justify-between px-4 py-1.5 text-left font-sans text-sm ${
-                  i === sel ? "bg-ink/60 text-copper-hi" : "text-paper/85 hover:bg-ink/30"
-                }`}
-              >
-                <span className="flex min-w-0 items-center gap-2.5">
-                  {it.icon && (
-                    <span
-                      aria-hidden="true"
-                      className={`flex size-4 shrink-0 items-center justify-center ${i === sel ? "text-copper-hi" : "text-muted-2"}`}
-                    >
-                      {it.icon}
-                    </span>
-                  )}
-                  <span className="truncate">{it.label}</span>
-                </span>
-                {it.hint && (
-                  <span className="ml-3 shrink-0 font-mono text-[10px] text-muted-2">
-                    {it.hint}
-                  </span>
-                )}
-              </button>
-            ))
+            (() => {
+              let rowIndex = 0;
+              return groups.map((g) => (
+                <div key={g.name}>
+                  <div className="px-3 pb-1 pt-2.5 font-sans text-[11px] font-semibold text-muted-2">
+                    {g.name}
+                  </div>
+                  {g.items.map((it) => {
+                    const i = rowIndex++;
+                    const selected = i === sel;
+                    return (
+                      <button
+                        type="button"
+                        key={it.id}
+                        onClick={() => run(it)}
+                        onMouseMove={() => setSel(i)}
+                        className={`vr-focus flex h-[42px] w-full items-center gap-3 rounded-xl px-3 text-left font-sans ${
+                          selected ? "bg-copper/[0.16] text-paper" : "text-paper/85 hover:bg-ink/30"
+                        }`}
+                      >
+                        {it.icon && (
+                          <span
+                            aria-hidden="true"
+                            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+                              selected ? "bg-copper/20 text-copper-hi" : "bg-ink/40 text-muted"
+                            }`}
+                          >
+                            {it.icon}
+                          </span>
+                        )}
+                        <span className="min-w-0 flex-1 truncate text-[14px]">{it.label}</span>
+                        {it.hint && (
+                          <span
+                            className={`ml-3 shrink-0 font-mono text-[11px] ${selected ? "text-muted" : "text-muted-2"}`}
+                          >
+                            {it.hint}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              ));
+            })()
           )}
         </div>
       </div>

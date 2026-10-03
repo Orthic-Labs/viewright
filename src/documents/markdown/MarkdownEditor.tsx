@@ -93,6 +93,9 @@ interface Props {
   surfaceHidden?: boolean;
   /** Active tab ownership. Core-backed inactive surfaces suspend their PM projection. */
   active?: boolean;
+  /** Wave 2 Read mode: the PM view is non-editable and doc-changing transactions are dropped.
+   *  Selection, scrolling, and find still work; the Source drawer owns the editable fallback. */
+  readOnly?: boolean;
 }
 
 export interface MarkdownToolbarState {
@@ -156,6 +159,7 @@ export function MarkdownEditor({
   mappedHeadings,
   surfaceHidden = false,
   active = true,
+  readOnly = false,
 }: Props) {
   // Core-backed Markdown is always mounted under App's canonical provider.
   const blockDrafts = useOptionalBlockDrafts();
@@ -198,6 +202,10 @@ export function MarkdownEditor({
   const lastTableContextRef = useRef<MarkdownTableContext | null | undefined>(undefined);
   const onEditorReadyRef = useRef(onEditorReady);
   const onSaveAsSuccessRef = useRef(onSaveAsSuccess);
+  // Read-mode flag read by PM's `editable` prop + the dispatchTransaction guard, so both stay
+  // live without rebuilding the EditorView.
+  const readOnlyRef = useRef(readOnly);
+  readOnlyRef.current = readOnly;
   const renderContextRef = useRef<ProtectedRenderContext>({
     documentPath,
     onOpenPath,
@@ -254,7 +262,11 @@ export function MarkdownEditor({
     onChangeRef.current(pmDocToMarkdown(doc));
   }, []);
 
-  const { refreshFind } = useMarkdownSearchProvider({ viewRef, registerSearchProvider });
+  const { refreshFind } = useMarkdownSearchProvider({
+    viewRef,
+    registerSearchProvider,
+    readOnly,
+  });
 
   // Reports the current table context upward, but only when it is semantically different from
   // the last reported value. This keeps equivalent contexts (same rows/columns/applicability,
@@ -353,6 +365,7 @@ export function MarkdownEditor({
   }, []);
 
   const openImageDialog = useCallback(() => {
+    if (readOnlyRef.current) return;
     const view = viewRef.current;
     if (core && view) {
       const selection = pmSelectionToLogicalRange(
@@ -468,6 +481,7 @@ export function MarkdownEditor({
     performance.mark("md:editorView:start");
     const view = new EditorView(host, {
       state: viewState,
+      editable: () => !readOnlyRef.current,
       nodeViews: {
         code_fence: (node, view, getPos) =>
           new CodeFenceNodeView(node, view, getPos as () => number | undefined, {
@@ -579,10 +593,12 @@ export function MarkdownEditor({
           return false;
         },
         drop: (nextView, event) => {
+          if (readOnlyRef.current) return false;
           if (handleImageDrop(nextView, event as unknown as DragEvent)) return true;
           return false;
         },
         paste: (nextView, event) => {
+          if (readOnlyRef.current) return false;
           const clipboardEvent = event as ClipboardEvent;
           if (handleImagePaste(nextView, clipboardEvent)) return true;
           const pastedText = clipboardEvent.clipboardData?.getData("text/plain") ?? "";
@@ -606,6 +622,10 @@ export function MarkdownEditor({
       },
       dispatchTransaction(transaction) {
         if (view.isDestroyed) return;
+        // Read mode: drop every doc-changing transaction (node-view chips, image dialogs, table
+        // plugins, drag handles — anything that slipped past editable=false). Selection-only
+        // transactions still flow so find/scroll/selection hints keep working.
+        if (readOnlyRef.current && transaction.docChanged) return;
         if (slashMenuOpenRef.current && (transaction.docChanged || transaction.selectionSet)) {
           closeSlashMenu(false);
         }
@@ -777,6 +797,15 @@ export function MarkdownEditor({
     closeSlashMenu,
   ]);
 
+  // Read/Edit flips re-evaluate the `editable` prop: an empty setProps forces PM to recompute
+  // view.editable and rewrite contenteditable on the DOM without touching state or the doc.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: readOnly is the trigger; editable reads readOnlyRef.
+  useLayoutEffect(() => {
+    const view = viewRef.current;
+    if (!view || view.isDestroyed) return;
+    view.setProps({});
+  }, [readOnly]);
+
   // Reveal: re-project a view that went stale while hidden, exactly once and before paint.
   // Declared after the view-creating layout effect so a fresh mount never double-projects.
   useLayoutEffect(() => {
@@ -833,7 +862,10 @@ export function MarkdownEditor({
   }, [core, createState, refreshFind, text]);
 
   return (
-    <div className="relative h-full min-h-0 min-w-0 bg-ink">
+    <div
+      className="relative h-full min-h-0 min-w-0 bg-ink"
+      {...(readOnly ? { "data-vr-md-readonly": "" } : {})}
+    >
       <div ref={hostRef} className="min-h-full px-8 py-6" onMouseDown={focusFromShell} />
       {slashMenu && core && (
         <div

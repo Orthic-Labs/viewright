@@ -295,7 +295,7 @@ describe("Sidebar", () => {
 
     const titlebar = container.querySelector("[data-vr-sidebar-titlebar]")!;
     const documentsHeader = container.querySelector("[data-vr-sidebar-documents-header]")!;
-    expect(titlebar).toHaveClass("h-9");
+    expect(titlebar).toHaveClass("h-[52px]"); // matches the 52px redesigned toolbar
     expect(titlebar).toContainElement(screen.getByRole("button", { name: "Collapse sidebar" }));
     expect(titlebar).not.toContainElement(
       screen.getByRole("button", { name: "New or open document" }),

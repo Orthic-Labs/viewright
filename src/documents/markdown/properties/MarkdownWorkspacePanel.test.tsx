@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 describe("MarkdownWorkspacePanel", () => {
-  it("keeps a bounded toolbar in a fixed hero above document scrolling", () => {
+  it("keeps a bounded toolbar in a fixed hero above document scrolling", async () => {
     const analyze = vi.spyOn(markdownAnalysis, "analyzeMarkdown");
     const core = MarkdownDocumentCore.create({
       documentId: "workspace",
@@ -42,8 +42,11 @@ describe("MarkdownWorkspacePanel", () => {
     );
 
     expect(screen.getByRole("toolbar", { name: "Markdown tools" })).toBeInTheDocument();
-    for (const name of ["Heading 4", "Heading 5", "Heading 6", "Highlight"]) {
-      expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Highlight" })).toBeInTheDocument();
+    // H1–H6 now live in one paragraph-style menu; H4–H6 stay reachable inside it.
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Paragraph style" }));
+    for (const name of ["Heading 4", "Heading 5", "Heading 6"]) {
+      expect(await screen.findByRole("menuitem", { name })).toBeInTheDocument();
     }
     expect(screen.getByTestId("markdown-canvas")).toBeInTheDocument();
     expect(screen.getByTestId("markdown-canvas").parentElement).toHaveClass(
@@ -62,10 +65,9 @@ describe("MarkdownWorkspacePanel", () => {
     const toolbar = screen.getByRole("toolbar", { name: "Markdown tools" });
     const toolbarShell = toolbar.parentElement!;
     const hero = toolbarShell.parentElement!;
-    expect(toolbar).toHaveClass("flex-row", "flex-wrap");
-    // Docked full-width bar (not a floating fit-width pill): the toolbar fills the hero and the hero
-    // is a top-connected chrome frame with a bottom border, so it reads as chrome, not a distracting
-    // floating element.
+    // The inspector pills are a capsule inside the docked full-width hero; the hero stays a
+    // top-connected chrome frame with a bottom border. Format tools float separately in Edit.
+    expect(toolbar).toHaveClass("vr-capsule");
     expect(toolbarShell).toHaveClass("w-full", "max-w-full");
     expect(toolbarShell).not.toHaveClass("rounded-xl", "shadow-lg");
     expect(hero).toHaveAttribute("data-vr-markdown-hero");
@@ -199,21 +201,27 @@ describe("MarkdownWorkspacePanel", () => {
     return { core, ...utils };
   };
 
-  it("formatting controls do not steal the editor selection on mousedown", () => {
+  it("formatting controls do not steal the editor selection on mousedown", async () => {
     const captureSelection = vi.fn();
     renderPanel({ captureSelection });
 
-    for (const name of ["Bold (Ctrl+B)", "Italic (Ctrl+I)", "Bullet list", "Fenced code block"]) {
+    for (const name of ["Bold (Ctrl+B)", "Italic (Ctrl+I)", "Bullet list"]) {
       const btn = screen.getByRole("button", { name });
       // focusSafe() calls preventDefault(), so focus/DOM selection never moves to the
       // button — fireEvent returns false when preventDefault() was called.
       expect(fireEvent.mouseDown(btn), `${name} must preventDefault on mousedown`).toBe(false);
     }
+    // Block inserts moved into the "+" menu; its items must not steal selection either.
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Insert block" }));
+    const codeBlock = await screen.findByRole("menuitem", { name: "Code block" });
+    expect(fireEvent.mouseDown(codeBlock), "Code block must preventDefault on mousedown").toBe(
+      false,
+    );
     // Every apply* command captures the ProseMirror selection bookmark before mutating.
     expect(captureSelection).toHaveBeenCalled();
   });
 
-  it("dispatches the same command payloads as before the primitive migration", () => {
+  it("dispatches the same command payloads as before the primitive migration", async () => {
     const { core } = renderPanel();
 
     fireEvent.mouseDown(screen.getByRole("button", { name: "Bullet list" }));
@@ -222,10 +230,13 @@ describe("MarkdownWorkspacePanel", () => {
     fireEvent.mouseDown(screen.getByRole("button", { name: "Quote" }));
     expect(core.snapshot().logicalSource).toContain("> ");
 
-    fireEvent.mouseDown(screen.getByRole("button", { name: "Fenced code block" }));
+    // Block inserts moved into the "+" Insert block menu.
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Insert block" }));
+    fireEvent.mouseDown(await screen.findByRole("menuitem", { name: "Code block" }));
     expect(core.snapshot().logicalSource).toContain("```");
 
-    fireEvent.mouseDown(screen.getByRole("button", { name: "Math block" }));
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Insert block" }));
+    fireEvent.mouseDown(await screen.findByRole("menuitem", { name: "Math block" }));
     expect(core.snapshot().logicalSource).toContain("$$");
 
     fireEvent.mouseDown(screen.getByRole("button", { name: "Highlight" }));
@@ -382,7 +393,7 @@ describe("MarkdownWorkspacePanel", () => {
 
     it("has no table controls outside table context", () => {
       renderPanel();
-      const toolbar = screen.getByRole("toolbar", { name: "Markdown tools" });
+      const toolbar = screen.getByRole("toolbar", { name: "Markdown format tools" });
       expect(within(toolbar).queryByRole("button", { name: "Row" })).not.toBeInTheDocument();
       expect(within(toolbar).queryByRole("button", { name: "Column" })).not.toBeInTheDocument();
       expect(within(toolbar).queryByRole("button", { name: "Align" })).not.toBeInTheDocument();
@@ -397,7 +408,7 @@ describe("MarkdownWorkspacePanel", () => {
         tableContext: getMarkdownTableContext(view.state),
         getEditorView: () => view,
       });
-      const toolbar = screen.getByRole("toolbar", { name: "Markdown tools" });
+      const toolbar = screen.getByRole("toolbar", { name: "Markdown format tools" });
       for (const name of ["Table", "Row", "Column", "Align"]) {
         expect(within(toolbar).getByRole("button", { name })).toBeInTheDocument();
       }
@@ -413,8 +424,12 @@ describe("MarkdownWorkspacePanel", () => {
       });
       expect(screen.queryByRole("toolbar", { name: "Table controls" })).not.toBeInTheDocument();
       expect(screen.queryByTestId("markdown-table-controls")).not.toBeInTheDocument();
-      // Exactly one toolbar landmark exists — the converged top toolbar.
-      expect(screen.getAllByRole("toolbar")).toHaveLength(1);
+      // Two toolbar landmarks: the inspector pills and the floating format bar. Table controls
+      // live inside the format bar rather than a third landmark.
+      expect(screen.getAllByRole("toolbar").map((t) => t.getAttribute("aria-label"))).toEqual([
+        "Markdown tools",
+        "Markdown format tools",
+      ]);
       view.destroy();
     });
 

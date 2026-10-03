@@ -13,6 +13,7 @@ import {
   DEFAULT_DARK,
   DEFAULT_LIGHT,
   shade,
+  THEMES,
   themeById,
   type ThemePreset,
 } from "./themes";
@@ -21,10 +22,11 @@ import { fontStackFor } from "./fonts";
 export interface Settings {
   /** A preset id, or "auto" to follow the system. */
   themeId: string;
-  /** Optional independent surface choices. Null follows the selected base preset. */
+  /** Legacy split-surface ids. Kept in the schema so old payloads parse; migrate() clears them —
+   *  there is one theme choice and it applies to shell and body together. */
   shellThemeId: string | null;
   bodyThemeId: string | null;
-  /** Finite palette choices. Null follows a legacy custom color or the selected body preset. */
+  /** Finite palette choices. Null follows a legacy custom color or the selected theme preset. */
   primaryAccentId: string | null;
   secondaryAccentId: string | null;
   customPrimary: string | null;
@@ -106,11 +108,16 @@ const STORE_KEY = "vr.settings.v1";
  *  fast path) or the SQLite mirror (the restore-on-empty path) — both are the same JSON shape. */
 function migrate(raw: string): Settings {
   const parsed = JSON.parse(raw) as Partial<Settings>;
+  // Only rewrites the pre-marker default: a payload carrying per-surface ids came from a
+  // split-era (post-marker) build where ink-copper was a deliberate pick, and any choice saved
+  // after the marker shipped already carries brandDefaultMigrated — neither is the old default.
   if (
     parsed.themeId === "ink-copper" &&
     parsed.brandDefaultMigrated !== true &&
     parsed.customPrimary == null &&
-    parsed.customSecondary == null
+    parsed.customSecondary == null &&
+    parsed.shellThemeId == null &&
+    parsed.bodyThemeId == null
   ) {
     parsed.themeId = DEFAULT_LIGHT;
     parsed.brandDefaultMigrated = true;
@@ -139,6 +146,15 @@ function migrate(raw: string): Settings {
     if (!parsed.fontFamily || parsed.fontFamily === "spline-sans-mono") parsed.fontFamily = "inter";
     parsed.appFontInterMigrated = true;
   }
+  // Four-theme consolidation (2026-10): the shell/body split is gone — the single surviving choice
+  // is the body theme (it owned the reading surface). Removed ids remap to the two defaults and
+  // unknown ids land on the default for the mode rather than resolving to a missing preset.
+  const bodyTheme = knownThemeId(parsed.bodyThemeId);
+  const baseTheme =
+    parsed.themeId === "auto" ? "auto" : (knownThemeId(parsed.themeId) ?? DEFAULT_LIGHT);
+  parsed.themeId = bodyTheme ?? baseTheme;
+  parsed.shellThemeId = null;
+  parsed.bodyThemeId = null;
   return { ...DEFAULTS, ...parsed };
 }
 
@@ -154,6 +170,22 @@ function load(): Settings | null {
   return null;
 }
 
+/** Removed preset ids → their replacement in the four-theme set. */
+const REMOVED_THEME_IDS: Record<string, string> = {
+  "paper-ink": "viewright-paper",
+  "daylight-slate": "viewright-paper",
+  "parchment-sienna": "viewright-paper",
+  "viewright-night": "black-grey",
+  "slate-amber": "black-grey",
+};
+
+/** Resolve a persisted id to a shipped theme id, following the removed-id remaps. Null if unknown. */
+function knownThemeId(id: unknown): string | null {
+  if (typeof id !== "string") return null;
+  const mapped = REMOVED_THEME_IDS[id] ?? id;
+  return THEMES.some((t) => t.id === mapped) ? mapped : null;
+}
+
 function prefersDark(): boolean {
   return (
     typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches
@@ -161,15 +193,13 @@ function prefersDark(): boolean {
 }
 
 export function resolveTheme(settings: Settings): ThemePreset {
-  if (settings.bodyThemeId) return themeById(settings.bodyThemeId);
   if (settings.themeId === "auto") return themeById(prefersDark() ? DEFAULT_DARK : DEFAULT_LIGHT);
   return themeById(settings.themeId);
 }
 
+/** One theme choice applies to shell and body together; kept as a separate export for call sites. */
 export function resolveShellTheme(settings: Settings): ThemePreset {
-  if (settings.shellThemeId) return themeById(settings.shellThemeId);
-  if (settings.themeId === "auto") return themeById(prefersDark() ? DEFAULT_DARK : DEFAULT_LIGHT);
-  return themeById(settings.themeId);
+  return resolveTheme(settings);
 }
 
 export function resolveAccentColors(settings: Settings): { primary: string; secondary: string } {
@@ -206,9 +236,7 @@ let lastAppliedVars: Record<string, string> | null = null;
 
 function applySettings(settings: Settings) {
   const theme = resolveTheme(settings);
-  const shellTheme = resolveShellTheme(settings);
   const t = theme.tokens;
-  const shell = shellTheme.tokens;
   const root = document.documentElement;
 
   const { primary, secondary } = resolveAccentColors(settings);
@@ -246,19 +274,19 @@ function applySettings(settings: Settings) {
     "--danger-rgb": rgbChannels(t.danger),
     "--danger-hi": t.dangerHi,
     "--danger-hi-rgb": rgbChannels(t.dangerHi),
-    "--chrome": shell.chrome,
-    "--chrome-rgb": rgbChannels(shell.chrome),
-    "--chrome-2": shell.chrome2,
-    "--chrome-2-rgb": rgbChannels(shell.chrome2),
-    "--chrome-paper": shell.chromePaper,
-    "--chrome-paper-rgb": rgbChannels(shell.chromePaper),
-    "--chrome-muted": shell.chromeMuted,
-    "--chrome-muted-rgb": rgbChannels(shell.chromeMuted),
-    "--chrome-muted-2": shell.chromeMuted2,
-    "--chrome-muted-2-rgb": rgbChannels(shell.chromeMuted2),
-    "--chrome-line": shell.chromeLine,
-    "--chrome-hover": shell.chromeHover,
-    "--chrome-hover-rgb": rgbChannels(shell.chromeHover),
+    "--chrome": t.chrome,
+    "--chrome-rgb": rgbChannels(t.chrome),
+    "--chrome-2": t.chrome2,
+    "--chrome-2-rgb": rgbChannels(t.chrome2),
+    "--chrome-paper": t.chromePaper,
+    "--chrome-paper-rgb": rgbChannels(t.chromePaper),
+    "--chrome-muted": t.chromeMuted,
+    "--chrome-muted-rgb": rgbChannels(t.chromeMuted),
+    "--chrome-muted-2": t.chromeMuted2,
+    "--chrome-muted-2-rgb": rgbChannels(t.chromeMuted2),
+    "--chrome-line": t.chromeLine,
+    "--chrome-hover": t.chromeHover,
+    "--chrome-hover-rgb": rgbChannels(t.chromeHover),
     "--app-font": fontStackFor(settings.fontFamily),
     "--doc-font": `"Sentient", Georgia, serif`,
     "--doc-size": `${settings.fontSizePx}px`,

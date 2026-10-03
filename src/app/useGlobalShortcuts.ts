@@ -37,6 +37,8 @@ interface Options {
   toggleWordWrap: () => void;
   /** Toggle the sidebar (Ctrl+E). */
   toggleSidebar: () => void;
+  /** Toggle the active document's Read/Edit (PDF: Markup) mode (Ctrl+Shift+E). */
+  toggleReadEdit?: () => void;
   /** Show the keyboard-shortcut help overlay (?). */
   showHelp: () => void;
   /** Whether the find bar is currently open (drives F3 step-vs-open). */
@@ -80,6 +82,7 @@ export function useGlobalShortcuts({
   resetZoom,
   toggleWordWrap,
   toggleSidebar,
+  toggleReadEdit,
   showHelp,
   findOpen,
   toggleDistractionFree,
@@ -106,6 +109,7 @@ export function useGlobalShortcuts({
     resetZoom,
     toggleWordWrap,
     toggleSidebar,
+    toggleReadEdit,
     showHelp,
     findOpen,
     togglePalette,
@@ -209,6 +213,12 @@ export function useGlobalShortcuts({
       if (k === "e" && !e.shiftKey && !e.altKey) {
         e.preventDefault();
         latest.toggleSidebar();
+        return;
+      }
+      if (k === "e" && e.shiftKey && !e.altKey) {
+        // Read ⇄ Edit (PDF: Markup) — a no-op for formats without editing.
+        e.preventDefault();
+        latest.toggleReadEdit?.();
         return;
       }
 

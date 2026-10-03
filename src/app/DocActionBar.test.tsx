@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup } from "@testing-library/react";
-import { DocumentBottomBar, DocumentModeControls } from "./DocActionBar";
+import { DocumentModeControls, documentMenuCommands } from "./DocActionBar";
+import type { DocxMenuApi } from "../documents/docx/menuApi";
+import { DocStatsPill } from "./shell/DocStatsPill";
 import type { LoadedDocument } from "../documents/types";
 
 // The authoritative behavior test for render isolation: the bar recomputes word-count + dirty from its
@@ -71,7 +73,9 @@ describe("DocumentModeControls Markdown source fallback", () => {
   });
 });
 
-describe("DocumentBottomBar live edit subscription", () => {
+// The status bar was replaced by a floating stats pill; it keeps the render-isolation guarantee:
+// counts come from the pill's OWN live-edit subscription, not from a prop App re-renders.
+describe("DocStatsPill live edit subscription", () => {
   const doc = {
     path: "/t/a.md",
     displayName: "a",
@@ -79,158 +83,89 @@ describe("DocumentBottomBar live edit subscription", () => {
     content: "one two",
   } as LoadedDocument;
 
-  it("recomputes word count + dirty from the live store value, not a prop", () => {
+  it("recomputes the word count from the live store value, not a prop", () => {
     const store = makeStore({ "/t/a.md": "one two" });
     render(
-      <DocumentBottomBar
+      <DocStatsPill
         doc={doc}
-        isDirty={(d) => (store.getEditSnapshot(d.path) ?? d.content) !== d.content}
         subscribeEdits={store.subscribeEdits}
         getEditSnapshot={store.getEditSnapshot}
-        nonTextDirty={false}
-        onSave={vi.fn()}
-        onClose={vi.fn()}
-        docxMenu={null}
       />,
     );
-    expect(screen.getByText(/2 words/)).toBeInTheDocument();
-    expect(screen.queryByText("unsaved")).toBeNull();
+    expect(screen.getByText("2 words")).toBeInTheDocument();
 
     act(() => store.set("/t/a.md", "one two three")); // simulate a keystroke flush
-    expect(screen.getByText(/3 words/)).toBeInTheDocument();
-    expect(screen.getByText("unsaved")).toBeInTheDocument();
-  });
-});
-
-// Regression: the bar is a 3-track grid whose groups had no clipping, so at narrow widths the
-// centre reading-stats spilled out of their track and painted over "unsaved"/the autosave switch —
-// visibly garbled text at ~700px of bar width, which a half-screen window hits. Fixed by clipping
-// each group and dropping the decorative stats first, via CONTAINER queries (the bar's width
-// depends on the sidebar's collapsed state, not just the window's). jsdom applies no stylesheet, so
-// this asserts the mechanism is wired rather than the computed layout; the rendered result is
-// covered by the browser QA screenshots.
-describe("DocumentBottomBar narrow-width layout", () => {
-  it("clips each group and sheds the decorative stats before the actions", () => {
-    const doc = {
-      path: "/n.md",
-      displayName: "n.md",
-      format: "md",
-      content: "hi there",
-    } as LoadedDocument;
-    const store = makeStore({ [doc.path]: "hi there" });
-    const { container } = render(
-      <DocumentBottomBar
-        doc={doc}
-        isDirty={() => true}
-        subscribeEdits={store.subscribeEdits}
-        getEditSnapshot={store.getEditSnapshot}
-        nonTextDirty={false}
-        onSave={vi.fn()}
-        onClose={vi.fn()}
-        docxMenu={null}
-      />,
-    );
-
-    const bar = container.firstElementChild as HTMLElement;
-    // Responds to its OWN width, not the viewport.
-    expect(bar.className).toContain("@container");
-    // Every grid track clips instead of spilling into its neighbour.
-    for (const group of Array.from(bar.children)) {
-      expect(group.className).toContain("min-w-0");
-      expect(group.className).toContain("overflow-hidden");
-    }
-    // The stats group is hidden until the bar is wide enough to hold it alongside the actions.
-    const stats = screen.getByText("8 chars").parentElement as HTMLElement;
-    expect(stats.className).toContain("hidden");
-    expect(stats.className).toContain("@2xl:flex");
-    // Actions are never width-gated — they must survive at any size.
-    expect(screen.getByRole("button", { name: "close" }).className).not.toContain("hidden");
-  });
-});
-
-describe("DocumentBottomBar copy-contents button", () => {
-  const bar = (doc: LoadedDocument, text: string) => {
-    const store = makeStore({ [doc.path]: text });
-    return render(
-      <DocumentBottomBar
-        doc={doc}
-        isDirty={() => false}
-        subscribeEdits={store.subscribeEdits}
-        getEditSnapshot={store.getEditSnapshot}
-        nonTextDirty={false}
-        onSave={vi.fn()}
-        onClose={vi.fn()}
-        docxMenu={null}
-      />,
-    );
-  };
-
-  it("shows a copy button on markdown that writes the live document text", async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal("navigator", { clipboard: { writeText } });
-    const doc = {
-      path: "/t/a.md",
-      displayName: "a",
-      format: "md",
-      content: "# Hi\n\nbody",
-    } as LoadedDocument;
-
-    bar(doc, "# Hi\n\nbody");
-    const btn = screen.getByTitle("Copy the whole document to the clipboard");
-    await act(async () => {
-      btn.click();
-    });
-    expect(writeText).toHaveBeenCalledWith("# Hi\n\nbody");
-    vi.unstubAllGlobals();
+    expect(screen.getByText("3 words")).toBeInTheDocument();
   });
 
-  it("does not show the copy button on non-markdown formats", () => {
-    const doc = {
-      path: "/t/a.txt",
-      displayName: "a",
-      format: "txt",
-      content: "plain",
-    } as LoadedDocument;
-    bar(doc, "plain");
-    expect(screen.queryByTitle("Copy the whole document to the clipboard")).toBeNull();
-  });
-});
-
-describe("DocumentBottomBar autosave control", () => {
-  it("places a conventional autosave switch immediately before save", () => {
-    const doc = {
-      path: "/t/a.txt",
-      displayName: "a",
-      format: "txt",
-      content: "plain",
-    } as LoadedDocument;
-    const store = makeStore({ [doc.path]: doc.content });
-    const onToggleAutoSave = vi.fn();
+  it("cycles words, characters and reading time on click", () => {
+    const store = makeStore({ "/t/a.md": "one two" });
     render(
-      <DocumentBottomBar
+      <DocStatsPill
         doc={doc}
-        isDirty={() => false}
         subscribeEdits={store.subscribeEdits}
         getEditSnapshot={store.getEditSnapshot}
-        nonTextDirty={false}
-        onSave={vi.fn()}
-        autoSave
-        onToggleAutoSave={onToggleAutoSave}
-        onClose={vi.fn()}
-        docxMenu={null}
       />,
     );
+    fireEvent.click(screen.getByText("2 words"));
+    expect(screen.getByText("7 chars")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("7 chars"));
+    expect(screen.getByText("~1 min read")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("~1 min read"));
+    expect(screen.getByText("2 words")).toBeInTheDocument();
+  });
 
-    expect(screen.getByText("autosave", { exact: true })).toBeInTheDocument();
-    const autoSave = screen.getByRole("switch", { name: "Autosave is on. Turn off." });
-    const save = screen.getByRole("button", { name: "save" });
-    expect(autoSave).toHaveAttribute("aria-checked", "true");
-    expect(screen.queryByText("on", { exact: true })).toBeNull();
-    expect(screen.queryByText("off", { exact: true })).toBeNull();
-    expect(screen.queryByRole("button", { name: "on" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "off" })).toBeNull();
-    expect(autoSave.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    autoSave.click();
-    expect(onToggleAutoSave).toHaveBeenCalledOnce();
+  it("renders nothing for formats without text statistics", () => {
+    const store = makeStore({});
+    const { container } = render(
+      <DocStatsPill
+        doc={{ ...doc, path: "/t/a.pdf", format: "pdf" } as LoadedDocument}
+        subscribeEdits={store.subscribeEdits}
+        getEditSnapshot={store.getEditSnapshot}
+      />,
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
+});
+
+// macOS moves the in-window document menus into the system menu bar; these are the commands it
+// enables for each document (everything else stays greyed out).
+describe("documentMenuCommands (macOS menu bar)", () => {
+  const base = {
+    view: "preview" as const,
+    onChangeView: vi.fn(),
+    spellcheck: true,
+    wordWrap: false,
+    toggleSpellcheck: vi.fn(),
+    toggleWordWrap: vi.fn(),
+  };
+  const ids = (doc: Partial<LoadedDocument>, extra: Record<string, unknown> = {}) =>
+    documentMenuCommands({
+      ...base,
+      doc: { path: "/t/x", displayName: "x", content: "", ...doc } as LoadedDocument,
+      ...extra,
+    }).map((c) => (c.checked ? `${c.id}*` : c.id));
+
+  it("offers Word formatting and inserts only while editing", () => {
+    const docxMenu = {} as DocxMenuApi;
+    expect(ids({ format: "docx" }, { docxMenu, readOnly: true })).toEqual(["page-setup"]);
+    expect(ids({ format: "docx" }, { docxMenu })).toEqual(
+      expect.arrayContaining(["bold", "clear-formatting", "insert-table", "insert-toc"]),
+    );
+  });
+
+  it("offers view options with their current state for text formats", () => {
+    expect(ids({ format: "md" })).toEqual(["view-raw-source", "spellcheck*", "word-wrap"]);
+    expect(ids({ format: "md" }, { readOnly: true })).toEqual(["spellcheck*", "word-wrap"]);
+    expect(ids({ format: "html" }, { view: "interactive" })).toEqual(
+      expect.arrayContaining(["view-interactive*", "view-safe"]),
+    );
+  });
+
+  it("offers external image editing for images and nothing for web previews", () => {
+    expect(ids({ format: "image" }, { onEditImageExternal: vi.fn() })).toEqual([
+      "edit-image-external",
+    ]);
+    expect(ids({ format: "web" })).toEqual([]);
   });
 });

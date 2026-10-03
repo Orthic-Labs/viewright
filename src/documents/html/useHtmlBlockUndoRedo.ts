@@ -15,6 +15,8 @@ import type { HtmlBlockHistoryEntry } from "./useHtmlPreviewLifecycle";
 interface HtmlBlockUndoRedoDeps {
   /** Inactive keep-alive panes stay mounted but must not own global shortcut events. */
   active: boolean;
+  /** Wave 2 Read mode: undo/redo mutate page source, so both listeners stay off entirely. */
+  readOnly?: boolean;
   blockDrafts: BlockDraftRegistry;
   entryPath: string;
   activePath: string;
@@ -41,6 +43,7 @@ interface HtmlBlockUndoRedoDeps {
  */
 export function useHtmlBlockUndoRedo({
   active,
+  readOnly = false,
   blockDrafts,
   entryPath,
   activePath,
@@ -136,7 +139,7 @@ export function useHtmlBlockUndoRedo({
 
   // Wire undo/redo to global viewright:undo/redo events and Ctrl/Cmd+Z/Y when this doc is active
   useEffect(() => {
-    if (!active) return;
+    if (!active || readOnly) return;
     const onUndoEvent = (e: Event) => {
       // If a block draft is open, let its local ProseMirror history handle Mod+z
       if (blockDrafts.get({ documentPath: entryPath, pagePath: activePath })) return;
@@ -157,10 +160,10 @@ export function useHtmlBlockUndoRedo({
       window.removeEventListener("viewright:undo", onUndoEvent);
       window.removeEventListener("viewright:redo", onRedoEvent);
     };
-  }, [active, blockDrafts, entryPath, activePath, undoLastBlock, redoLastBlock]);
+  }, [active, readOnly, blockDrafts, entryPath, activePath, undoLastBlock, redoLastBlock]);
 
   useEffect(() => {
-    if (!active) return;
+    if (!active || readOnly) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey) return;
       const isMod = event.ctrlKey || event.metaKey;
@@ -193,5 +196,5 @@ export function useHtmlBlockUndoRedo({
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [active, blockDrafts, entryPath, activePath, undoLastBlock, redoLastBlock]);
+  }, [active, readOnly, blockDrafts, entryPath, activePath, undoLastBlock, redoLastBlock]);
 }

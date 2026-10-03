@@ -31,6 +31,8 @@ export const FIND_REPLACE_META = "viewright:markdown-find-replace";
 export interface UseMarkdownSearchProviderOptions {
   readonly viewRef: MutableRefObject<EditorView | null>;
   readonly registerSearchProvider?: (provider: SearchProvider | null) => void;
+  /** Read mode: find stays live but replace is hidden and guarded (Wave 2). */
+  readonly readOnly?: boolean;
 }
 
 /**
@@ -44,7 +46,12 @@ export interface UseMarkdownSearchProviderResult {
 export function useMarkdownSearchProvider({
   viewRef,
   registerSearchProvider,
+  readOnly = false,
 }: UseMarkdownSearchProviderOptions): UseMarkdownSearchProviderResult {
+  const readOnlyRef = useRef(readOnly);
+  useEffect(() => {
+    readOnlyRef.current = readOnly;
+  }, [readOnly]);
   const searchStateRef = useRef<{ query: string; options: SearchOptions; activeIndex: number }>({
     query: "",
     options: { matchCase: false, wholeWord: false },
@@ -98,7 +105,8 @@ export function useMarkdownSearchProvider({
     (replacement: string): SearchResult => {
       const view = viewRef.current;
       const state = searchStateRef.current;
-      if (!view || !state.query || state.activeIndex < 0) return EMPTY_SEARCH;
+      if (readOnlyRef.current || !view || !state.query || state.activeIndex < 0)
+        return EMPTY_SEARCH;
       const { text: flatText, mappings } = searchMappingsFor(view.dom);
       const matches = findLiteralMatches(flatText, state.query, state.options);
       const match = matches[state.activeIndex];
@@ -118,7 +126,7 @@ export function useMarkdownSearchProvider({
     (replacement: string): SearchResult => {
       const view = viewRef.current;
       const state = searchStateRef.current;
-      if (!view || !state.query) return EMPTY_SEARCH;
+      if (readOnlyRef.current || !view || !state.query) return EMPTY_SEARCH;
       const { text: flatText, mappings } = searchMappingsFor(view.dom);
       const ranges = findLiteralMatches(flatText, state.query, state.options)
         .map((match) => editablePmRangeForMatch(view, mappings, match))
@@ -143,7 +151,7 @@ export function useMarkdownSearchProvider({
     if (!registerSearchProvider) return;
     const provider: SearchProvider = {
       kind: "markdown-preview",
-      canReplace: true,
+      canReplace: !readOnly,
       supportsMatchCase: true,
       supportsWholeWord: true,
       find: runFind,
@@ -169,7 +177,14 @@ export function useMarkdownSearchProvider({
       provider.close();
       registerSearchProvider(null);
     };
-  }, [registerSearchProvider, replaceAllFindMatches, replaceFindMatch, runFind, stepFind]);
+  }, [
+    registerSearchProvider,
+    replaceAllFindMatches,
+    replaceFindMatch,
+    runFind,
+    stepFind,
+    readOnly,
+  ]);
 
   return { refreshFind };
 }

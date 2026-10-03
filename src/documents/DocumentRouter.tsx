@@ -8,7 +8,7 @@ import {
   type UIEventHandler,
 } from "react";
 import { ErrorBoundary } from "../app/ErrorBoundary";
-import type { LoadedDocument, ViewMode, ViewMeta, SearchProvider } from "./types";
+import type { LoadedDocument, ReadEditMode, ViewMode, ViewMeta, SearchProvider } from "./types";
 import type { DocxMenuApi } from "./docx/menuApi";
 import type { ImageSaveFunction } from "./image/imageSave";
 import type { HtmlPageBuffer } from "./html/sessionTypes";
@@ -87,6 +87,9 @@ function ViewerShell({ doc, children }: { doc: LoadedDocument; children: ReactNo
 interface Props {
   doc: LoadedDocument;
   view: ViewMode;
+  /** Wave 2 per-document Read/Edit (PDF: Markup) mode — "read" keeps viewers view-first,
+   *  "edit" exposes the format's existing editing surface as the floating format bar. */
+  readEdit?: ReadEditMode;
   devMode?: boolean;
   /** Live editable text (edits ?? content) + handlers, owned by App. */
   text: string;
@@ -167,6 +170,7 @@ interface Props {
 function DocumentRouterImpl({
   doc,
   view,
+  readEdit = "read",
   devMode,
   text,
   subscribeEdits,
@@ -250,6 +254,7 @@ function DocumentRouterImpl({
             documentPath={doc.path}
             url={doc.assetUrl}
             active={active}
+            readOnly={readEdit !== "edit"}
             initialView={pdfInitialView}
             onViewState={onPdfViewState}
             registerPrint={registerPdfPrint}
@@ -271,6 +276,7 @@ function DocumentRouterImpl({
             key={doc.path}
             documentPath={doc.path}
             url={doc.assetUrl}
+            readOnly={readEdit !== "edit"}
             initialBase64={doc.assetUrl ? undefined : doc.content}
             onSave={onDocxSave}
             onChange={onDocxChange}
@@ -294,6 +300,7 @@ function DocumentRouterImpl({
             key={imageInstanceKey(doc.path)}
             doc={doc}
             active={active}
+            readOnly={readEdit !== "edit"}
             onChange={onImageChange}
             registerSave={registerImageSave}
             onOpenSibling={onOpenImageSibling}
@@ -316,6 +323,7 @@ function DocumentRouterImpl({
             onRequestFind={onRequestFind}
             onRequestReplace={onRequestReplace}
             active={active}
+            readOnly={readEdit !== "edit"}
             initialViewState={sourceViewStateRef?.current[doc.path] ?? null}
             onViewStateChange={(state) => {
               if (sourceViewStateRef) sourceViewStateRef.current[doc.path] = state;
@@ -342,6 +350,7 @@ function DocumentRouterImpl({
             onOpenPath={onOpenPath}
             onChangeView={onChangeView}
             active={active}
+            readOnly={readEdit !== "edit"}
             pageBuffers={html.pageBuffers}
             applyNonce={html.applyNonce}
             dirtyPagePaths={html.dirtyPagePaths}
@@ -373,6 +382,7 @@ function DocumentRouterImpl({
             showSource={view === "source"}
             onCloseFind={onCloseFind}
             devMode={devMode}
+            readOnly={readEdit !== "edit"}
             onChange={onChange}
             onSave={onSave}
             registerSearchProvider={registerSearchProvider}
@@ -402,6 +412,7 @@ function DocumentRouterImpl({
                 showSource={view === "source"}
                 onCloseFind={onCloseFind}
                 devMode={devMode}
+                readOnly={readEdit !== "edit"}
                 onChange={onChange}
                 onSave={onSave}
                 registerSearchProvider={registerSearchProvider}
@@ -468,6 +479,7 @@ type MemoProps = Pick<
   | "doc"
   | "active"
   | "view"
+  | "readEdit"
   | "text"
   | "findBar"
   | "findMode"
@@ -489,6 +501,7 @@ export function documentRouterPropsEqual(prev: MemoProps, next: MemoProps) {
   return (
     prev.doc === next.doc &&
     prev.view === next.view &&
+    prev.readEdit === next.readEdit &&
     prev.text === next.text &&
     prev.findMode === next.findMode &&
     prev.onChangeView === next.onChangeView &&

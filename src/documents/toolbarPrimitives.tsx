@@ -29,11 +29,12 @@ export function TBtn({
   onRun,
   active,
   disabled,
-  width = 28,
+  width,
   bold,
   italic,
   underline,
   strike,
+  round,
 }: {
   label: ReactNode;
   title: string;
@@ -47,6 +48,8 @@ export function TBtn({
   italic?: boolean;
   underline?: boolean;
   strike?: boolean;
+  /** Floating-bar icon button — 34px circle (Wave 2 capsule chrome). Square 28px stays the default. */
+  round?: boolean;
 }) {
   return (
     <button
@@ -78,9 +81,11 @@ export function TBtn({
               void onRun();
             }
       }
-      style={{ width }}
+      style={{ width: width ?? (round ? 34 : 28) }}
       className={[
-        "grid h-7 flex-shrink-0 place-items-center rounded-md border text-center text-[12px] leading-none transition-colors",
+        `grid flex-shrink-0 place-items-center border text-center text-[12px] leading-none transition-colors ${
+          round ? "h-[34px] rounded-full" : "h-7 rounded-md"
+        }`,
         active
           ? "border-copper bg-copper/15 text-copper-hi"
           : "border-transparent text-muted hover:border-line hover:text-paper",

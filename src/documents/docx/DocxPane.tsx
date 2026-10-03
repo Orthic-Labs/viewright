@@ -50,6 +50,9 @@ interface Props {
   findMode?: "find" | "replace";
   onRequestFind?: () => void;
   onRequestReplace?: () => void;
+  /** Wave 2 Read mode — drives the vendor's "viewing" editing mode: the document becomes truly
+   *  read-only while the ViewRight toolbar bridge stays mounted for viewing controls. */
+  readOnly?: boolean;
 }
 
 /** Editable DOCX pane (round-trip via Eigenpal's Apache-2.0 engine, client-side).
@@ -67,6 +70,7 @@ export function DocxPane({
   findMode,
   onRequestFind,
   onRequestReplace,
+  readOnly = false,
 }: Props) {
   const ref = useRef<DocxEditorRef>(null);
   const paneRef = useRef<HTMLDivElement | null>(null);
@@ -166,6 +170,19 @@ export function DocxPane({
     if (next !== ctx.zoom) ctx.setZoom(next);
   }, []);
 
+  // Read mode must not advertise replace: the registered provider is re-published with
+  // `canReplace` flipped whenever the mode changes (same pattern as the source editor).
+  const readOnlyRef = useRef(readOnly);
+  const providerRef = useRef<SearchProvider | null>(null);
+  useEffect(() => {
+    readOnlyRef.current = readOnly;
+    const current = providerRef.current;
+    if (!current) return;
+    const next = { ...current, canReplace: !readOnly };
+    providerRef.current = next;
+    registerSearchProvider?.(next);
+  }, [readOnly, registerSearchProvider]);
+
   // When the editor's ProseMirror view is ready, build a ViewRight-owned Find controller over it
   // and register a "docx" SearchProvider — so DOCX find/replace runs through the shared FindBar.
   // The vendor's own Ctrl+F dialog is disabled (disableFindReplaceShortcuts) so there's one surface.
@@ -179,9 +196,9 @@ export function DocxPane({
         ref.current?.scrollToPosition(pos),
       );
       findControllerRef.current = controller;
-      registerSearchProvider?.({
+      const provider: SearchProvider = {
         kind: "docx",
-        canReplace: true,
+        canReplace: !readOnlyRef.current,
         supportsMatchCase: true,
         supportsWholeWord: true,
         find: (q, o) => controller.find(q, o),
@@ -190,7 +207,9 @@ export function DocxPane({
         replace: (r) => controller.replace(r),
         replaceAll: (r) => controller.replaceAll(r),
         close: () => controller.clear(),
-      });
+      };
+      providerRef.current = provider;
+      registerSearchProvider?.(provider);
       const sourceText = view.state.doc.textContent;
       if (fallbackTimerRef.current != null) window.clearTimeout(fallbackTimerRef.current);
       const checkFallback = (attempt: number) => {
@@ -211,6 +230,7 @@ export function DocxPane({
     () => () => {
       if (fallbackTimerRef.current != null) window.clearTimeout(fallbackTimerRef.current);
       findControllerRef.current?.clear();
+      providerRef.current = null;
       registerSearchProvider?.(null);
     },
     [registerSearchProvider],
@@ -302,12 +322,19 @@ export function DocxPane({
 
   return (
     <div className="relative h-full w-full">
-      <div className="vr-docx h-full w-full overflow-auto" onWheel={onWheelZoom}>
+      {/* data-vr-edit pads the paged viewport so the floating format bar never covers the first
+          page on load (see index.css). */}
+      <div
+        className="vr-docx h-full w-full overflow-auto"
+        data-vr-edit={readOnly ? undefined : ""}
+        onWheel={onWheelZoom}
+      >
         <style>{epThemeCss}</style>
         <div ref={paneRef} className="h-full w-full">
           <DocxEditor
             ref={ref}
             documentBuffer={buffer}
+            mode={readOnly ? "viewing" : "editing"}
             onSave={onSave}
             onChange={() => {
               if (censusRef.current)
@@ -323,6 +350,7 @@ export function DocxPane({
               return (
                 <ViewRightDocxToolbar
                   context={context}
+                  readOnly={readOnly}
                   outlineOpen={outlineOpen}
                   onToggleOutline={() => setOutlineOpen((o) => !o)}
                   findBar={findBar}

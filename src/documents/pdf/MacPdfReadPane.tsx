@@ -36,6 +36,8 @@ export interface MacPdfReadPaneProps {
   onRequestReplace?: () => void;
   onRequestEditing: (action: NativePdfEditingAction, view: ViewMeta) => void;
   onRequestFallback: (error: Error) => void;
+  /** Wave 2 Read mode — hides every markup affordance in the shared PdfToolbar. */
+  readOnly?: boolean;
 }
 
 let ownerSequence = 0;
@@ -74,16 +76,16 @@ function readerRgbFor(element: HTMLElement | null): ReaderRgb | undefined {
   const host = element ?? document.documentElement;
   const raw =
     window.getComputedStyle(host).getPropertyValue("--reader-surface-rgb").trim() ||
-    window.getComputedStyle(document.documentElement).getPropertyValue("--reader-surface-rgb").trim();
+    window
+      .getComputedStyle(document.documentElement)
+      .getPropertyValue("--reader-surface-rgb")
+      .trim();
   const values = raw.split(/\s+/).map(Number);
   if (values.length !== 3 || values.some((value) => !Number.isFinite(value))) return undefined;
   return values.map((value) => Math.max(0, Math.min(255, Math.round(value)))) as ReaderRgb;
 }
 
-function stateView(
-  state: NativePdfState,
-  panel: "outline" | "thumbs" | null,
-): ViewMeta {
+function stateView(state: NativePdfState, panel: "outline" | "thumbs" | null): ViewMeta {
   return {
     page: state.page,
     scale: state.scale,
@@ -197,6 +199,7 @@ export function MacPdfReadPane({
   onRequestReplace,
   onRequestEditing,
   onRequestFallback,
+  readOnly = false,
 }: MacPdfReadPaneProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const ownerRef = useRef<string>(nextOwner());
@@ -862,6 +865,7 @@ export function MacPdfReadPane({
           findMode={findMode}
           onRequestFind={onRequestFind}
           onRequestReplace={onRequestReplace}
+          readOnly={readOnly}
           editorMode="none"
           editorReady={loaded}
           onSetEditorMode={(mode) => {

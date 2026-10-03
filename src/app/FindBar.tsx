@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { CaretLeft } from "@phosphor-icons/react/dist/icons/CaretLeft";
-import { CaretRight } from "@phosphor-icons/react/dist/icons/CaretRight";
+import { CaretDown } from "@phosphor-icons/react/dist/icons/CaretDown";
+import { CaretUp } from "@phosphor-icons/react/dist/icons/CaretUp";
+import { MagnifyingGlass } from "@phosphor-icons/react/dist/icons/MagnifyingGlass";
+import { Swap } from "@phosphor-icons/react/dist/icons/Swap";
 import type { SearchOptions, SearchProvider, SearchResult } from "../documents/types";
 
 interface FindBarProps {
@@ -27,11 +29,11 @@ function rememberQuery(query: string) {
 }
 
 function PrevIcon() {
-  return <CaretLeft size={14} weight="regular" aria-hidden="true" />;
+  return <CaretUp size={14} weight="regular" aria-hidden="true" />;
 }
 
 function NextIcon() {
-  return <CaretRight size={14} weight="regular" aria-hidden="true" />;
+  return <CaretDown size={14} weight="regular" aria-hidden="true" />;
 }
 
 export function FindBar({
@@ -173,44 +175,65 @@ export function FindBar({
     }
   };
 
-  const toggleCls = (on: boolean) =>
-    `vr-press vr-focus flex h-6 w-6 shrink-0 items-center justify-center rounded border text-[10px] ${
+  // Shared inner field: rounded capsule on the recessed ink surface, copper hairline while any
+  // control inside is focused (the inputs themselves stay outline-free).
+  const fieldCls =
+    "flex h-8 min-w-0 flex-1 items-center gap-2 rounded-full border border-transparent bg-ink/40 pl-3 pr-2 transition-colors focus-within:border-copper/60";
+  const inputCls =
+    "min-w-0 flex-1 bg-transparent text-[13px] text-paper outline-none placeholder:text-muted-2";
+  const iconBtnCls = (on: boolean, disabled = false) =>
+    `vr-press vr-focus flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] ${
       on
-        ? "border-copper/40 bg-copper/20 text-copper-hi"
-        : "border-line text-muted hover:bg-panel-2 hover:text-paper"
+        ? "bg-copper/[0.14] text-copper-hi"
+        : disabled
+          ? "text-muted opacity-40"
+          : "text-muted hover:bg-ink/40 hover:text-paper"
     }`;
+  const pillBtnCls =
+    "vr-press vr-focus flex h-8 shrink-0 items-center justify-center rounded-full px-3 text-[12px] font-medium";
 
   return (
     <div
       data-vr-find-placement={placement}
-      className="no-print relative flex w-fit max-w-full flex-col gap-1 rounded-lg border border-line bg-panel p-1 font-sans text-[11px] shadow-xl select-none"
+      className="no-print relative flex w-full max-w-full flex-col gap-2 font-sans text-[13px] select-none"
     >
-      <div className="flex max-w-full items-center gap-1 overflow-x-auto">
-        <input
-          ref={queryInputRef}
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={handleQueryKeyDown}
-          aria-label="Find text"
-          placeholder="Find..."
-          list="vr-find-history"
-          className="vr-focus h-6 w-40 shrink-0 rounded border border-line bg-panel-2 px-2 text-paper placeholder:text-muted-2 focus:border-copper/60 sm:w-48"
-        />
-        <datalist id="vr-find-history">
-          {findHistory.map((q) => (
-            <option key={q} value={q} />
-          ))}
-        </datalist>
+      <div className="vr-capsule h-11 gap-1 px-1.5">
+        <div className={fieldCls}>
+          <MagnifyingGlass
+            size={14}
+            weight="regular"
+            aria-hidden="true"
+            className="shrink-0 text-muted-2"
+          />
+          <input
+            ref={queryInputRef}
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={handleQueryKeyDown}
+            aria-label="Find text"
+            placeholder="Find..."
+            list="vr-find-history"
+            className={inputCls}
+          />
+          <datalist id="vr-find-history">
+            {findHistory.map((q) => (
+              <option key={q} value={q} />
+            ))}
+          </datalist>
+          <span className="shrink-0 whitespace-nowrap pl-1 text-[11px] text-muted tabular-nums">
+            {result.count > 0 ? `${result.activeIndex + 1} / ${result.count}` : "0 / 0"}
+          </span>
+        </div>
         {(showCaseToggle || showWordToggle) && (
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-0.5">
             {showCaseToggle && (
               <button
                 type="button"
                 onClick={() => setMatchCase((v) => !v)}
                 aria-label="Match case"
                 aria-pressed={matchCase}
-                className={toggleCls(matchCase)}
+                className={iconBtnCls(matchCase)}
                 title="Match case"
               >
                 Aa
@@ -222,7 +245,7 @@ export function FindBar({
                 onClick={() => setWholeWord((v) => !v)}
                 aria-label="Whole word"
                 aria-pressed={wholeWord}
-                className={toggleCls(wholeWord)}
+                className={iconBtnCls(wholeWord)}
                 title="Whole word"
               >
                 W
@@ -236,7 +259,7 @@ export function FindBar({
             onClick={() => onScopeChange(scope === "current" ? "all" : "current")}
             aria-label={scope === "all" ? "Searching all tabs" : "Search this tab only"}
             aria-pressed={scope === "all"}
-            className={`${toggleCls(scope === "all")} w-auto px-1.5`}
+            className={`${iconBtnCls(scope === "all")} w-auto px-2 text-[11px]`}
             title={
               scope === "all"
                 ? "Searching all tabs — click to limit to this tab"
@@ -246,19 +269,13 @@ export function FindBar({
             {scope === "all" ? "all" : "1"}
           </button>
         )}
-        <span className="shrink-0 whitespace-nowrap px-1.5 text-center text-muted tabular-nums">
-          {result.count > 0 ? `${result.activeIndex + 1} / ${result.count}` : "0 / 0"}
-        </span>
-        <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-          {resultStatus}
-        </span>
         <button
           type="button"
           onClick={() => void step("prev")}
           disabled={result.count === 0}
           aria-label="Previous match"
           title="Previous match"
-          className="vr-press vr-focus flex h-6 w-6 shrink-0 items-center justify-center rounded border border-line text-muted hover:bg-panel-2 hover:text-paper disabled:opacity-40 disabled:hover:bg-transparent"
+          className={iconBtnCls(false, result.count === 0)}
         >
           <PrevIcon />
         </button>
@@ -268,41 +285,52 @@ export function FindBar({
           disabled={result.count === 0}
           aria-label="Next match"
           title="Next match"
-          className="vr-press vr-focus flex h-6 w-6 shrink-0 items-center justify-center rounded border border-line text-muted hover:bg-panel-2 hover:text-paper disabled:opacity-40 disabled:hover:bg-transparent"
+          className={iconBtnCls(false, result.count === 0)}
         >
           <NextIcon />
         </button>
+        {canReplace && (
+          <button
+            type="button"
+            onClick={() => setShowReplace((v) => !v)}
+            aria-pressed={showReplace}
+            aria-expanded={showReplace}
+            title={showReplace ? "Hide replace field" : "Show replace field"}
+            className={`${pillBtnCls} ${showReplace ? "bg-copper/[0.14] text-copper-hi" : "text-muted hover:bg-ink/40 hover:text-paper"}`}
+          >
+            Replace
+          </button>
+        )}
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close find"
           title="Close find"
-          className="vr-press vr-focus flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted hover:bg-panel-2 hover:text-paper"
+          className={`${pillBtnCls} text-paper/85 hover:bg-ink/40 hover:text-paper`}
         >
-          ✕
+          Done
         </button>
       </div>
       {showReplace && canReplace && (
-        <div
-          data-vr-find-replace-row=""
-          className="flex max-w-full items-center gap-1 overflow-x-auto"
-        >
-          <input
-            ref={replaceInputRef}
-            type="text"
-            value={replaceText}
-            onChange={(e) => setReplaceText(e.target.value)}
-            onKeyDown={handleReplaceKeyDown}
-            aria-label="Replace with"
-            placeholder="Replace with..."
-            className="vr-focus h-6 w-40 shrink-0 rounded border border-line bg-panel-2 px-2 text-paper placeholder:text-muted-2 focus:border-copper/60 sm:w-48"
-          />
+        <div data-vr-find-replace-row="" className="vr-capsule h-11 gap-1 px-1.5">
+          <div className={fieldCls}>
+            <Swap size={14} weight="regular" aria-hidden="true" className="shrink-0 text-muted-2" />
+            <input
+              ref={replaceInputRef}
+              type="text"
+              value={replaceText}
+              onChange={(e) => setReplaceText(e.target.value)}
+              onKeyDown={handleReplaceKeyDown}
+              aria-label="Replace with"
+              placeholder="Replace with..."
+              className={inputCls}
+            />
+          </div>
           <button
             type="button"
             onClick={() => void doReplace()}
             disabled={result.count === 0}
             title="Replace current match"
-            className="vr-press vr-focus flex h-6 shrink-0 items-center justify-center rounded border border-line px-2 text-muted hover:bg-panel-2 hover:text-paper disabled:opacity-40 disabled:hover:bg-transparent"
+            className={`${pillBtnCls} text-muted hover:bg-ink/40 hover:text-paper disabled:opacity-40 disabled:hover:bg-transparent`}
           >
             Replace
           </button>
@@ -311,12 +339,15 @@ export function FindBar({
             onClick={() => void doReplaceAll()}
             disabled={result.count === 0}
             title="Replace all matches"
-            className="vr-press vr-focus flex h-6 shrink-0 items-center justify-center rounded border border-line px-2 text-muted hover:bg-panel-2 hover:text-paper disabled:opacity-40 disabled:hover:bg-transparent"
+            className={`${pillBtnCls} bg-copper text-white hover:bg-copper/90 disabled:opacity-40`}
           >
-            Replace All
+            All
           </button>
         </div>
       )}
+      <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {resultStatus}
+      </span>
     </div>
   );
 }

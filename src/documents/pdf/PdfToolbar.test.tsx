@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { PdfToolbar } from "./PdfToolbar";
+
+afterEach(cleanup);
 
 function props() {
   return {
@@ -57,7 +59,9 @@ describe("PdfToolbar", () => {
       onRecognizeDocument: vi.fn(),
     };
     render(<PdfToolbar {...input} />);
-    expect(screen.getByRole("button", { name: "Recognizing all scanned pages" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Live Text — recognizing scanned pages" }),
+    ).toBeDisabled();
     expect(screen.getByRole("status")).toHaveTextContent("1/3");
   });
 
@@ -76,7 +80,29 @@ describe("PdfToolbar", () => {
       onRecognizeDocument: vi.fn(),
     };
     render(<PdfToolbar {...input} />);
-    fireEvent.click(screen.getByRole("button", { name: "Recognize all scanned pages" }));
+    fireEvent.click(screen.getByRole("button", { name: "Live Text" }));
+    expect(input.onRecognizeDocument).toHaveBeenCalledOnce();
+  });
+
+  it("keeps Live Text available in Read mode, where Markup tools are hidden", () => {
+    const input = {
+      ...props(),
+      readOnly: true,
+      ocrAvailable: true,
+      documentOcrState: {
+        status: "idle" as const,
+        completed: 0,
+        total: 0,
+        scanned: 0,
+        skipped: 0,
+        failed: 0,
+      },
+      onRecognizeDocument: vi.fn(),
+      onToggleTextEdit: vi.fn(),
+    };
+    render(<PdfToolbar {...input} />);
+    expect(screen.queryByRole("button", { name: "Edit PDF text" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Live Text" }));
     expect(input.onRecognizeDocument).toHaveBeenCalledOnce();
   });
 

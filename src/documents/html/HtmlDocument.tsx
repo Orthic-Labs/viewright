@@ -149,6 +149,9 @@ interface Props {
   onChangeView?: (view: ViewMode) => void;
   /** Inactive keep-alive panes stay mounted but must not own global shortcut events. */
   active?: boolean;
+  /** Wave 2 Read mode: the source drawer, block editing, and inspect-to-source all stay closed —
+   *  Interactive/Safe `view` and every viewing control are unaffected. */
+  readOnly?: boolean;
 
   // ── HTML site session (sub-page buffers live at App level; see useDocumentTabs) ──
   /** Editable buffers for navigated (non-entry) pages in this session, keyed by absolute path. */
@@ -206,6 +209,7 @@ export function HtmlDocument({
   onCloseFind,
   onOpenPath,
   onChangeView,
+  readOnly = false,
   active = true,
   pageBuffers,
   applyNonce = 0,
@@ -274,6 +278,8 @@ export function HtmlDocument({
   const [nonce, setNonce] = useState(0); // bumped by Reload to force a rebuild
   const [error, setError] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(initialSourceDrawerOpen);
+  // Read mode keeps the source drawer (the editing surface) closed even if its state says open.
+  const drawer = drawerOpen && !readOnly;
   // Done used to lift the inline editor the instant it committed, but rebuilding the preview is
   // async — it reparses the document and re-inlines scripts before the new srcDoc commits. So the
   // overlay disappeared over the STILL-OLD rendering, the pre-edit text flashed back, and only then
@@ -282,7 +288,7 @@ export function HtmlDocument({
   const srcDocRef = useRef("");
   const pendingEditorCloseRef = useRef<{ srcDocAtCommit: string; timer: number } | null>(null);
 
-  useCloseFindOnSurfaceChange(drawerOpen, !!findMode, onCloseFind);
+  useCloseFindOnSurfaceChange(drawer, !!findMode, onCloseFind);
   // The content the preview currently renders. Updated only on navigation,
   // a sub-page's disk load completing, and Reload — NOT on every keystroke, so the running page keeps
   // its state while you edit. Ownership is renderedRevision (sourceChecksum): preview reloads only when
@@ -455,7 +461,7 @@ export function HtmlDocument({
   }, [clearPendingEditorClose]);
 
   useEffect(() => {
-    if (!active || mode !== "interactive" || drawerOpen || error) return;
+    if (!active || mode !== "interactive" || drawer || error) return;
     const onPrint = (event: Event) => {
       event.preventDefault();
       if (mode === "interactive") {
@@ -477,7 +483,7 @@ export function HtmlDocument({
     };
     window.addEventListener("viewright:print", onPrint);
     return () => window.removeEventListener("viewright:print", onPrint);
-  }, [active, drawerOpen, error, mode, sessionId]);
+  }, [active, drawer, error, mode, sessionId]);
 
   // WebView2 paints a freshly-mounted iframe's compositor surface WHITE before its document commits
   // (ignoring the element's CSS background/color-scheme), so swapping the two preview subtrees flashes
@@ -499,7 +505,7 @@ export function HtmlDocument({
     iframeRef,
     sessionId,
     mode,
-    drawerOpen,
+    drawerOpen: drawer,
     error,
     registerSearchProvider,
   });
@@ -513,11 +519,11 @@ export function HtmlDocument({
   );
 
   const selectInteractivePreview = useCallback((): boolean => {
-    if (mode !== "interactive" || drawerOpen || error) return false;
+    if (mode !== "interactive" || drawer || error) return false;
     postInteractiveSelectAll(iframeRef.current, sessionId);
     window.getSelection()?.removeAllRanges();
     return true;
-  }, [drawerOpen, error, mode, sessionId]);
+  }, [drawer, error, mode, sessionId]);
 
   const scrollInteractivePreviewToTop = useCallback(() => {
     postInteractiveScrollTop(iframeRef.current, sessionId);
@@ -609,7 +615,7 @@ export function HtmlDocument({
   });
   const openSafeBlockTarget = useCallback(
     (target: HtmlSafeBlockTarget) => {
-      if (drawerOpen) {
+      if (drawer) {
         toast("Close Source before entering HTML rich edit.", "error");
         sourceEditorRef.current?.focus();
         return false;
@@ -756,7 +762,7 @@ export function HtmlDocument({
       blockDrafts,
       commitPageMutation,
       commitSource,
-      drawerOpen,
+      drawer,
       entryPath,
       revisionForSource,
     ],
@@ -767,6 +773,8 @@ export function HtmlDocument({
   // or parent overlay alive over a running page.
   const handleSafeBlockTarget = useCallback(
     (target: HtmlSafeBlockTarget) => {
+      // Read mode: block editing is an authoring surface — ignore the double-click entirely.
+      if (readOnly) return;
       if (mode === "interactive") {
         restoreInteractiveAfterEditRef.current = true;
         pendingSafeTargetRef.current = target;
@@ -776,7 +784,7 @@ export function HtmlDocument({
       }
       openSafeBlockTarget(target);
     },
-    [mode, onChangeView, openSafeBlockTarget],
+    [mode, onChangeView, openSafeBlockTarget, readOnly],
   );
   useEffect(() => {
     const target = pendingSafeTargetRef.current;
@@ -1070,6 +1078,7 @@ export function HtmlDocument({
   // Page-scoped block undo/redo + its global event/shortcut wiring.
   useHtmlBlockUndoRedo({
     active,
+    readOnly,
     blockDrafts,
     entryPath,
     activePath,
@@ -1089,6 +1098,8 @@ export function HtmlDocument({
   // and any save/apply/discard (applyNonce). Edits to the buffer do not change it.
   const handleInspectTarget = useCallback(
     (target: HtmlInspectTarget) => {
+      // Read mode: "View source" opens the editing drawer — keep it closed.
+      if (readOnly) return;
       const range = findSourceRange(parseAndMapSource(activeBuffer), target);
       // Editor already mounted (drawer open) → reveal now. Drawer CLOSED → the editor is (re)mounting,
       // so we ONLY stash the range and let onEditorReady reveal it AFTER the editor measures. Firing our
@@ -1124,7 +1135,7 @@ export function HtmlDocument({
         });
       }
     },
-    [activeBuffer, revealSourceRange, mode, sessionId],
+    [activeBuffer, revealSourceRange, mode, sessionId, readOnly],
   );
 
   const openInspectMenu = useCallback(
@@ -1162,7 +1173,7 @@ export function HtmlDocument({
     activePath,
     onEntry,
     subLoaded,
-    drawerOpen,
+    drawerOpen: drawer,
     applied,
     activeBuffer,
     applyNonce,
@@ -1188,7 +1199,7 @@ export function HtmlDocument({
   useHtmlLiveCssBridge({
     mode,
     sessionId,
-    drawerOpen,
+    drawerOpen: drawer,
     activeBuffer,
     iframeRef,
   });
@@ -1197,11 +1208,11 @@ export function HtmlDocument({
   // appear WITHOUT pressing Save (Save still persists to disk). In Interactive a CSS-only edit is
   // skipped here — the bridge hot-applies it with no reload. Scroll is preserved via scrollYRef.
   useEffect(() => {
-    if (!drawerOpen || activeBuffer === applied) return;
+    if (!drawer || activeBuffer === applied) return;
     if (mode === "interactive" && structuralPart(activeBuffer) === structuralPart(applied)) return;
     const id = window.setTimeout(() => setApplied(activeBuffer), LIVE_PREVIEW_DEBOUNCE_MS);
     return () => window.clearTimeout(id);
-  }, [activeBuffer, applied, drawerOpen, mode]);
+  }, [activeBuffer, applied, drawer, mode]);
 
   useEffect(() => {
     srcDocRef.current = srcDoc;
@@ -1251,8 +1262,34 @@ export function HtmlDocument({
   }, [inspectMenu]);
 
   useEffect(() => {
-    if (!drawerOpen) setSourceFullscreen(false);
-  }, [drawerOpen]);
+    if (!drawer) setSourceFullscreen(false);
+  }, [drawer]);
+
+  // Entering Read mid-edit: the authoring row and overlay unmount, so discard the transient
+  // draft, release the safe target, drop any pending interactive→safe handoff, and close the
+  // drawer state so it can't spring back open on return to Edit via a stale pending range.
+  useEffect(() => {
+    if (!readOnly) return;
+    pendingSafeTargetRef.current = null;
+    if (drawerOpen) setDrawerOpen(false);
+    if (safeTarget) {
+      void blockDrafts.resolve(
+        { documentPath: entryPath, pagePath: activePath },
+        "view-change",
+        "discard",
+      );
+      setSafeTarget(null);
+      restoreInteractiveAfterTransientEdit();
+    }
+  }, [
+    readOnly,
+    drawerOpen,
+    safeTarget,
+    activePath,
+    entryPath,
+    blockDrafts,
+    restoreInteractiveAfterTransientEdit,
+  ]);
 
   useEffect(() => {
     if (!active) return;
@@ -1265,6 +1302,9 @@ export function HtmlDocument({
   }, [active, selectInteractivePreview]);
 
   const toggleSourceDrawer = useCallback(() => {
+    // Read mode: the source drawer is the editing surface — the toggle is hidden in chrome and
+    // any programmatic call (viewright:html-toggle-source) must also be a no-op.
+    if (readOnly) return;
     const identity = { documentPath: entryPath, pagePath: activePath };
     if (blockDrafts.get(identity)) {
       toast("Finish the current HTML edit before opening Source.", "error");
@@ -1272,7 +1312,7 @@ export function HtmlDocument({
       return;
     }
     setDrawerOpen((open) => !open);
-  }, [activePath, blockDrafts, entryPath]);
+  }, [activePath, blockDrafts, entryPath, readOnly]);
 
   // Source drawer remains an explicit HTML control; F12 and inspect chords open HTML DevTools.
   useEffect(() => {
@@ -1516,19 +1556,23 @@ export function HtmlDocument({
         onForward={() => goHistory(1)}
         onViewport={(next) => setViewportMode(next === "desktop" ? "auto" : next)}
         onReload={doReload}
-        findBar={drawerOpen ? undefined : findBar}
-        findMode={drawerOpen ? undefined : findMode}
+        findBar={drawer ? undefined : findBar}
+        findMode={drawer ? undefined : findMode}
         onRequestFind={onRequestFind}
-        onRequestReplace={drawerOpen ? undefined : onRequestReplace}
-        trailing={{
-          label: "source",
-          ariaLabel: "Toggle source",
-          active: drawerOpen,
-          onClick: toggleSourceDrawer,
-        }}
+        onRequestReplace={drawer ? undefined : onRequestReplace}
+        trailing={
+          readOnly
+            ? undefined
+            : {
+                label: "source",
+                ariaLabel: "Toggle source",
+                active: drawer,
+                onClick: toggleSourceDrawer,
+              }
+        }
       />
 
-      {safeTarget && blockSnapshot && (
+      {!readOnly && safeTarget && blockSnapshot && (
         <div
           className="no-print vr-chrome vr-document-toolbar vr-document-toolbar-search-layout vr-html-authoring-row shrink-0 border-b border-line bg-panel-2 px-5 py-1.5 text-xs"
           data-testid="html-rich-edit-row"
@@ -1582,7 +1626,7 @@ export function HtmlDocument({
             resourcesReady={siteRoot !== undefined}
             applied={applied}
             themeKey={themeKey}
-            drawerOpen={drawerOpen}
+            drawerOpen={drawer}
             registerSearchProvider={registerSearchProvider}
             onInspectTarget={handleInspectTarget}
             onInspectMenu={openInspectMenu}
@@ -1597,7 +1641,7 @@ export function HtmlDocument({
             onSafeBlockTarget={handleSafeBlockTarget}
             onLinkHover={setHoveredLink}
             overlay={
-              safeTarget && blockSnapshot && (inframeTarget || !onChangeView) ? (
+              !readOnly && safeTarget && blockSnapshot && (inframeTarget || !onChangeView) ? (
                 <HtmlSafeBlockEditor
                   ref={richEditRef}
                   identity={blockIdentity}
@@ -1620,7 +1664,7 @@ export function HtmlDocument({
           />
         )}
 
-        {drawerOpen && (
+        {drawer && (
           <HtmlDocumentSource
             active={active}
             subLoaded={subLoaded}

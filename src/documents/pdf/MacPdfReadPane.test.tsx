@@ -272,18 +272,16 @@ describe("MacPdfReadPane", () => {
   });
 
   it("preserves outline panel through native state updates", async () => {
-    invoke.mockImplementation(
-      async (command: string, args: { owner?: string; panel?: string }) => {
-        if (command === "native_pdf_close" || command === "native_pdf_suspend") return undefined;
-        return {
-          ...state(),
-          owner: args.owner ?? "owner",
-          panel: args.panel === "outline" ? "outline" : null,
-          hasOutline: true,
-          outline: [{ title: "Chapter", page: 1, children: [] }],
-        };
-      },
-    );
+    invoke.mockImplementation(async (command: string, args: { owner?: string; panel?: string }) => {
+      if (command === "native_pdf_close" || command === "native_pdf_suspend") return undefined;
+      return {
+        ...state(),
+        owner: args.owner ?? "owner",
+        panel: args.panel === "outline" ? "outline" : null,
+        hasOutline: true,
+        outline: [{ title: "Chapter", page: 1, children: [] }],
+      };
+    });
     const onViewState = vi.fn();
     const view = render(
       <MacPdfReadPane
@@ -293,7 +291,9 @@ describe("MacPdfReadPane", () => {
         onRequestFallback={vi.fn()}
       />,
     );
-    await waitFor(() => expect(view.getByRole("button", { name: "Outline bookmarks" })).toBeTruthy());
+    await waitFor(() =>
+      expect(view.getByRole("button", { name: "Outline bookmarks" })).toBeTruthy(),
+    );
     fireEvent.click(view.getByRole("button", { name: "Outline bookmarks" }));
     await waitFor(() =>
       expect(invoke).toHaveBeenCalledWith(
@@ -302,9 +302,9 @@ describe("MacPdfReadPane", () => {
       ),
     );
     expect(onViewState).toHaveBeenLastCalledWith(expect.objectContaining({ pdfPanel: "outline" }));
-    expect(view.getByRole("button", { name: "Outline bookmarks" }).getAttribute("aria-pressed")).toBe(
-      "true",
-    );
+    expect(
+      view.getByRole("button", { name: "Outline bookmarks" }).getAttribute("aria-pressed"),
+    ).toBe("true");
   });
 
   it("releases old native ownership on document reload", async () => {
@@ -336,7 +336,9 @@ describe("MacPdfReadPane", () => {
         onRequestFallback={vi.fn()}
       />,
     );
-    await waitFor(() => expect(getByRole("button", { name: "Recognize text" })).toBeTruthy());
+    await waitFor(() =>
+      expect(getByRole("button", { name: "Recognize text on this page" })).toBeTruthy(),
+    );
     getByRole("button", { name: "Edit PDF text" }).click();
     await waitFor(() =>
       expect(onRequestEditing).toHaveBeenCalledWith(
@@ -352,8 +354,10 @@ describe("MacPdfReadPane", () => {
         onRequestFallback={vi.fn()}
       />,
     );
-    await waitFor(() => expect(getByRole("button", { name: "Recognize text" })).toBeTruthy());
-    getByRole("button", { name: "Recognize text" }).click();
+    await waitFor(() =>
+      expect(getByRole("button", { name: "Recognize text on this page" })).toBeTruthy(),
+    );
+    getByRole("button", { name: "Recognize text on this page" }).click();
     await waitFor(() =>
       expect(onRequestEditing).toHaveBeenCalledWith(
         expect.objectContaining({ kind: "ocr" }),
@@ -381,7 +385,9 @@ describe("MacPdfReadPane", () => {
         onRequestFallback={onRequestFallback}
       />,
     );
-    await waitFor(() => expect(getByRole("button", { name: "Recognize text" })).toBeTruthy());
+    await waitFor(() =>
+      expect(getByRole("button", { name: "Recognize text on this page" })).toBeTruthy(),
+    );
     fireEvent.click(getByRole("button", { name: "Zoom in" }));
     await waitFor(() => expect(rejectUpdate).toBeTruthy());
     fireEvent.click(getByRole("button", { name: "Edit PDF text" }));

@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { CheckCircle } from "@phosphor-icons/react/dist/icons/CheckCircle";
+import { Info } from "@phosphor-icons/react/dist/icons/Info";
+import { WarningCircle } from "@phosphor-icons/react/dist/icons/WarningCircle";
 import { subscribeToasts, type Toast } from "../state/toastBus";
 
 const TTL: Record<Toast["kind"], number> = { info: 3000, success: 3000, error: 6000 };
+
+const KIND_ICON = { info: Info, success: CheckCircle, error: WarningCircle } as const;
 
 function ToastRow({
   toast,
@@ -12,27 +17,19 @@ function ToastRow({
   dismissing: boolean;
   onDismiss: () => void;
 }) {
-  const tone =
-    toast.kind === "error"
-      ? "border-[color:color-mix(in_srgb,#b3402a_55%,var(--line))] text-paper"
-      : toast.kind === "success"
-        ? "border-[color:color-mix(in_srgb,var(--accent-2)_50%,var(--line))] text-paper"
-        : "border-line text-paper/90";
+  const KindIcon = KIND_ICON[toast.kind];
   return (
     <div
       role={toast.kind === "error" ? "alert" : undefined}
-      className={`vr-toast-row${dismissing ? " vr-toast-exit" : ""} pointer-events-auto flex items-start gap-2 rounded-lg border ${tone} bg-panel px-2.5 py-1.5 font-sans text-xs shadow-2xl`}
+      className={`vr-toast-row${dismissing ? " vr-toast-exit" : ""} vr-capsule pointer-events-auto h-10 w-fit max-w-full gap-2.5 pl-4 pr-2 font-sans text-[13px] font-medium text-paper`}
     >
-      <span
-        aria-hidden="true"
-        className={`mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full ${toast.kind === "error" ? "bg-[#b3402a]" : toast.kind === "success" ? "bg-accent2" : "bg-copper"}`}
-      />
-      <span className="min-w-0 flex-1 break-words">{toast.message}</span>
+      <KindIcon size={16} weight="regular" aria-hidden="true" className="shrink-0 text-copper" />
+      <span className="min-w-0 flex-1 truncate">{toast.message}</span>
       <button
         type="button"
         onClick={onDismiss}
         aria-label="Dismiss notification"
-        className="vr-press vr-focus -mr-1 -mt-0.5 shrink-0 rounded px-1 text-muted-2 hover:bg-panel-2 hover:text-paper"
+        className="vr-press vr-focus flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-2 hover:bg-ink/40 hover:text-paper"
       >
         ✕
       </button>
@@ -40,8 +37,8 @@ function ToastRow({
   );
 }
 
-// Single mount point for the toast bus. Bottom-right stack; the live region announces new toasts to
-// assistive tech (polite for info/success, the error rows carry role="alert").
+// Single mount point for the toast bus. Centred bottom capsules; the live region announces new
+// toasts to assistive tech (polite for info/success, the error rows carry role="alert").
 export function ToastViewport() {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [dismissing, setDismissing] = useState<Set<number>>(() => new Set());
@@ -84,7 +81,7 @@ export function ToastViewport() {
 
   return (
     <div
-      className="no-print pointer-events-none fixed bottom-2 right-2 z-[95] flex max-h-[calc(100vh-1rem)] w-[min(20rem,calc(100vw-1rem))] flex-col gap-1.5 overflow-y-auto"
+      className="no-print pointer-events-none fixed bottom-4 left-1/2 z-[95] flex max-h-[calc(100vh-2rem)] w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 flex-col items-center gap-2 overflow-y-auto"
       aria-live="polite"
       aria-atomic="false"
     >

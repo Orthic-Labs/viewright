@@ -503,11 +503,11 @@ describe("App shell workflows", () => {
     press("o");
     const editor = await screen.findByTestId("editor");
     fireEvent.change(editor, { target: { value: "edited" } });
-    await waitFor(() => expect(screen.getByText("unsaved")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/ — Edited$/)).toBeInTheDocument());
     fireEvent.click(screen.getByTestId("router-save"));
     await waitFor(() => expect(h.writes).toEqual([{ path: h.openPath, content: "edited" }]));
     // Dirty indicator clears after a successful save.
-    await waitFor(() => expect(screen.queryByText("unsaved")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText(/ — Edited$/)).not.toBeInTheDocument());
   });
 
   it("keeps saved content through the full open, edit, save, close, and reopen lifecycle", async () => {
@@ -518,7 +518,7 @@ describe("App shell workflows", () => {
     press("o");
     const editor = await screen.findByTestId("editor");
     fireEvent.change(editor, { target: { value: "saved edit" } });
-    await waitFor(() => expect(screen.getByText("unsaved")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/ — Edited$/)).toBeInTheDocument());
 
     fireEvent.click(screen.getByTestId("router-save"));
     await waitFor(() => expect(h.files.get(h.openPath)).toBe("saved edit"));
@@ -527,7 +527,7 @@ describe("App shell workflows", () => {
 
     press("t", { shiftKey: true });
     await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue("saved edit"));
-    expect(screen.queryByText("unsaved")).not.toBeInTheDocument();
+    expect(screen.queryByText(/ — Edited$/)).not.toBeInTheDocument();
   });
 
   it("prompts before closing a dirty document and saves on confirm", async () => {
@@ -536,7 +536,7 @@ describe("App shell workflows", () => {
     press("o");
     const editor = await screen.findByTestId("editor");
     fireEvent.change(editor, { target: { value: "dirty" } });
-    await waitFor(() => expect(screen.getByText("unsaved")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/ — Edited$/)).toBeInTheDocument());
     press("w"); // Ctrl+W close
     await waitFor(() => expect(screen.getByText("Save changes?")).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -563,7 +563,7 @@ describe("App shell workflows", () => {
     press("o");
     const editor = await screen.findByTestId("editor");
     fireEvent.change(editor, { target: { value: "unsaved setup edit" } });
-    await waitFor(() => expect(screen.getByText("unsaved")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/ — Edited$/)).toBeInTheDocument());
     await waitFor(() => expect(h.appEvents.has("prepare-setup")).toBe(true));
 
     act(() => h.appEvents.get("prepare-setup")?.(null));
@@ -681,7 +681,7 @@ describe("App shell workflows", () => {
     renderApp();
 
     expect(await screen.findByTestId("editor")).toHaveValue("unsaved setup edit");
-    expect(await screen.findByText("unsaved")).toBeInTheDocument();
+    expect(await screen.findByText(/ — Edited$/)).toBeInTheDocument();
     expect(screen.getByTestId("active-view")).toHaveTextContent("source");
     await waitFor(() => expect(h.setupRecovery).toBeNull());
   });
@@ -834,7 +834,7 @@ describe("App shell workflows", () => {
     await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("txt"));
     await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue(draftText));
     // The restored buffer is dirty — the user typed something, so the tab still shows unsaved.
-    expect(screen.getByText("unsaved")).toBeInTheDocument();
+    expect(screen.getByText(/ — Edited$/)).toBeInTheDocument();
   });
 
   // Restore-only-file-backed session (no untitled buffers at all): when there is no tab to
@@ -874,7 +874,7 @@ describe("App shell workflows", () => {
 
     // Type — keystroke routes through writeEditsLive; editsRef holds the edit, App does not re-render.
     fireEvent.change(editor, { target: { value: "typed" } });
-    await waitFor(() => expect(screen.getByText("unsaved")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/ — Edited$/)).toBeInTheDocument());
 
     // The file changes on disk and the watcher fires; a dirty tab prompts the conflict dialog.
     h.files.set("/test/a.md", "v2 from disk");
@@ -884,7 +884,7 @@ describe("App shell workflows", () => {
     // Reload from disk = external writeEdits (drops the cached edit) + setOpenDocs → editor re-syncs.
     fireEvent.click(screen.getByRole("button", { name: "Reload from disk" }));
     await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue("v2 from disk"));
-    expect(screen.queryByText("unsaved")).not.toBeInTheDocument();
+    expect(screen.queryByText(/ — Edited$/)).not.toBeInTheDocument();
   });
 
   it("refreshes source identity before keeping local edits after an external change", async () => {
@@ -895,7 +895,7 @@ describe("App shell workflows", () => {
     const editor = await screen.findByTestId("editor");
     await waitFor(() => expect(editor).toHaveValue("v1"));
     fireEvent.change(editor, { target: { value: "typed" } });
-    await waitFor(() => expect(screen.getByText("unsaved")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/ — Edited$/)).toBeInTheDocument());
 
     h.files.set("/test/a.md", "v2 from disk");
     act(() => h.appEvents.get("file-changed")?.("/test/a.md"));
@@ -970,7 +970,7 @@ describe("App shell workflows", () => {
     await waitFor(() => expect(editor).toHaveValue("disk"));
 
     fireEvent.change(editor, { target: { value: "discarded edit" } });
-    await waitFor(() => expect(screen.getByText("unsaved")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/ — Edited$/)).toBeInTheDocument());
 
     press("w");
     fireEvent.click(await screen.findByRole("button", { name: /don't save/i }));
@@ -978,7 +978,7 @@ describe("App shell workflows", () => {
 
     press("t", { shiftKey: true }); // Ctrl+Shift+T reopen
     await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue("disk"));
-    expect(screen.queryByText("unsaved")).not.toBeInTheDocument();
+    expect(screen.queryByText(/ — Edited$/)).not.toBeInTheDocument();
   });
 
   it("debounces autosave for file-backed text without showing a Save As dialog", async () => {
@@ -1011,12 +1011,11 @@ describe("App shell workflows", () => {
     press("o");
     const editor = await screen.findByTestId("editor");
 
-    fireEvent.click(screen.getByRole("switch", { name: "Autosave is off. Turn on." }));
+    // Autosave lives in Settings → Editor now that the status bar is gone.
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Editor" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Auto save on" }));
     resolveMirror(JSON.stringify({ autoSave: false }));
-
-    await waitFor(() =>
-      expect(screen.getByRole("switch", { name: "Autosave is on. Turn off." })).toBeInTheDocument(),
-    );
     fireEvent.change(editor, { target: { value: "edited before hydration" } });
 
     await waitFor(
@@ -1094,10 +1093,16 @@ describe("App shell workflows", () => {
     );
   });
 
+  it("opens Settings from the native macOS menu bridge event", async () => {
+    renderApp();
+    act(() => void window.dispatchEvent(new Event("viewright:open-settings")));
+    expect(await screen.findByRole("button", { name: "Close settings" })).toBeInTheDocument();
+  });
+
   it("creates empty-state New text as a txt draft instead of passing the click event as the format", async () => {
     renderApp();
 
-    fireEvent.click(screen.getByRole("button", { name: "New text" }));
+    fireEvent.click(screen.getByRole("button", { name: /^New document/ }));
 
     await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("txt"));
     expect(screen.getByTestId("editor")).toHaveValue("");
@@ -1169,7 +1174,7 @@ describe("App shell workflows", () => {
       press("o");
       const editor = await screen.findByTestId("editor");
       fireEvent.change(editor, { target: { value: "unsaved external source" } });
-      await waitFor(() => expect(screen.getByText("unsaved")).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText(/ — Edited$/)).toBeInTheDocument());
 
       for (let index = 0; index < LIVE_TAB_LIMIT + 3; index++) {
         const path = `/test/background-${index}.${extension}`;
@@ -1318,7 +1323,10 @@ describe("App shell workflows", () => {
     fireEvent.contextMenu(screen.getAllByText("Untitled")[0]);
     fireEvent.click(await screen.findByText("Close all"));
     // Regression: the old loop stale-closed only one tab. All must go → empty state returns.
-    await waitFor(() => expect(screen.getByText("Open a document to read.")).toBeInTheDocument());
+    // All tabs closed → the Start page returns.
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { level: 1, name: "ViewRight" })).toBeInTheDocument(),
+    );
     expect(screen.queryByText("Untitled")).not.toBeInTheDocument();
   });
 
@@ -1443,14 +1451,14 @@ describe("App shell workflows", () => {
     press("o");
     await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("image"));
     fireEvent.click(screen.getByTestId("image-edit"));
-    await waitFor(() => expect(screen.getByText("unsaved")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/ — Edited$/)).toBeInTheDocument());
 
     press("s");
 
     await waitFor(() =>
       expect(h.byteWrites.at(-1)).toEqual({ path: "/test/photo.png", bytes: [1, 2, 3] }),
     );
-    await waitFor(() => expect(screen.queryByText("unsaved")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText(/ — Edited$/)).not.toBeInTheDocument());
   });
 
   it("image paint action routes through the brokered external image command", async () => {
@@ -1459,7 +1467,9 @@ describe("App shell workflows", () => {
     press("o");
     await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("image"));
 
-    fireEvent.click(screen.getByRole("button", { name: "paint" }));
+    // The status-bar paint button moved into the File menu with the redesign.
+    fireEvent.click(screen.getByRole("button", { name: /^File/ }));
+    fireEvent.click(screen.getByText("Edit image externally…"));
 
     expect(editImageExternal).toHaveBeenCalledWith("/test/photo.png");
   });
@@ -1601,8 +1611,8 @@ describe("App shell workflows", () => {
 
     fireEvent.click(screen.getByTestId("pdf-view-state"));
 
-    expect(screen.queryByText("unsaved")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByTitle("Close this document"));
+    expect(screen.queryByText(/ — Edited$/)).not.toBeInTheDocument();
+    press("w");
     await waitFor(() => expect(screen.queryByTestId("active-format")).not.toBeInTheDocument());
     expect(screen.queryByText("Save changes?")).not.toBeInTheDocument();
   });

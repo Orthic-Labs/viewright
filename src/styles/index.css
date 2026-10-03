@@ -87,17 +87,17 @@
 
 /* Fallback tokens (ViewRight Paper — locked spec). The theme engine overrides these on <html> at runtime. */
 :root {
-  --ink: #f7f3ec;
-  --ink-rgb: 247 243 236;
-  --reader-surface: #f7f3ec;
-  --reader-surface-rgb: 247 243 236;
+  --ink: #fffdf8;
+  --ink-rgb: 255 253 248;
+  --reader-surface: #fffdf8;
+  --reader-surface-rgb: 255 253 248;
   --reader-text: #211c18;
   --reader-text-rgb: 33 28 24;
   --reader-line: #e2dad1;
-  --panel: #fffdf8;
-  --panel-rgb: 255 253 248;
-  --panel-2: #ede8df;
-  --panel-2-rgb: 237 232 223;
+  --panel: #ffffff;
+  --panel-rgb: 255 255 255;
+  --panel-2: #f3eee6;
+  --panel-2-rgb: 243 238 230;
   --paper: #211c18;
   --paper-rgb: 33 28 24;
   --muted: #6e665f;
@@ -115,19 +115,19 @@
   --danger-rgb: 179 64 42;
   --danger-hi: #d4503a;
   --danger-hi-rgb: 212 80 58;
-  --chrome: #1b2540;
-  --chrome-rgb: 27 37 64;
-  --chrome-2: #243050;
-  --chrome-2-rgb: 36 48 80;
-  --chrome-paper: #f7f3ec;
-  --chrome-paper-rgb: 247 243 236;
-  --chrome-muted: #bfc9d4;
-  --chrome-muted-rgb: 191 201 212;
-  --chrome-muted-2: #a0abb8;
-  --chrome-muted-2-rgb: 160 171 184;
-  --chrome-line: rgba(247, 243, 236, 0.16);
-  --chrome-hover: #253558;
-  --chrome-hover-rgb: 37 53 88;
+  --chrome: #eae4d9;
+  --chrome-rgb: 234 228 217;
+  --chrome-2: #e0d8cb;
+  --chrome-2-rgb: 224 216 203;
+  --chrome-paper: #211c18;
+  --chrome-paper-rgb: 33 28 24;
+  --chrome-muted: #5e574f;
+  --chrome-muted-rgb: 94 87 79;
+  --chrome-muted-2: #655d56;
+  --chrome-muted-2-rgb: 101 93 86;
+  --chrome-line: #cbc1b2;
+  --chrome-hover: #d8cfc0;
+  --chrome-hover-rgb: 216 207 192;
 
   --font-sans: "Inter", system-ui, sans-serif;
   --font-serif: "Sentient", Georgia, serif;
@@ -167,7 +167,7 @@ body {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--copper) 42%, transparent);
 }
 
-/* App chrome is a darker frame around the lighter document surface. This keeps the sidebar,
+/* App chrome is a distinct frame around the document surface. This keeps the sidebar,
    titlebar, document action bar, and status bar visually unified without forcing document text to
    use chrome colors. */
 /* Register the shell's colour tokens so they can INTERPOLATE on a theme flip. Transitioning the
@@ -179,17 +179,17 @@ body {
 @property --panel {
   syntax: "<color>";
   inherits: true;
-  initial-value: #fffdf8;
+  initial-value: #ffffff;
 }
 @property --panel-2 {
   syntax: "<color>";
   inherits: true;
-  initial-value: #ede8df;
+  initial-value: #f3eee6;
 }
 @property --ink {
   syntax: "<color>";
   inherits: true;
-  initial-value: #f7f3ec;
+  initial-value: #fffdf8;
 }
 @property --paper {
   syntax: "<color>";
@@ -245,7 +245,7 @@ body {
 }
 
 /* Text selection uses the semantic accent token (never a hardcoded blue), tinted so it reads on
-   both the light reading surface and dark chrome. */
+   both the reading surface and the theme's chrome. */
 ::selection {
   background: color-mix(in srgb, var(--copper) 26%, transparent);
 }
@@ -268,9 +268,9 @@ body {
   animation-delay: var(--rise-delay, 0ms);
 }
 
-/* Chrome surfaces are often dark even when the document theme is light. Accent text tokens can be
-   dark in light themes, so inside app chrome the accent should decorate borders/backgrounds, not
-   become the readable foreground. */
+/* Chrome colour does not track document mode — accent text tokens tuned for the document surface
+   may not read on chrome. Inside app chrome the accent decorates borders/backgrounds; the readable
+   foreground stays on the chrome paper token. */
 .vr-chrome :where(.text-copper, .text-copper-hi),
 .vr-chrome :where(.hover\:text-copper:hover, .hover\:text-copper-hi:hover),
 .vr-chrome :where(.focus-visible\:text-copper:focus-visible, .focus-visible\:text-copper-hi:focus-visible) {
@@ -935,6 +935,81 @@ body {
 
 .vr-focus:focus-visible {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--copper) 42%, transparent);
+}
+
+/* Floating capsule — the Wave 1 chrome idiom. Solid panel-2 token, hairline line border, soft
+   shadow. No translucency, no backdrop-filter, no gradient (locked). Shared by toolbar pill
+   groups, the find capsule, the bottom stats pill and toasts; each consumer sets its own height. */
+.vr-capsule {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel-2);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.10),
+    0 6px 18px rgb(0 0 0 / 0.16);
+}
+
+/* The shared FindBar mounts inside per-format wrappers in src/documents/** (locked), which anchor
+   it top-right. Wave 1 re-centres those wrappers horizontally and fixes the capsule width, so the
+   bar floats centred under the toolbar over the top of the content plane in every format. */
+*:has(> [data-vr-find-placement]) {
+  right: auto;
+  left: 50%;
+  width: min(600px, calc(100% - 1.5rem));
+  transform: translateX(-50%);
+}
+
+/* Wave 2 floating format bar — Edit/Markup mode shows the format's editing tools as one (or two)
+   .vr-capsule rows centred over the top of the content plane. Each format mounts this container
+   inside its own positioned anchor so it sits just below that format's top chrome. The find
+   wrapper (data-vr-toolbar-find, absolute top-full) stacks 8px under the column bottom, so bar
+   first → find below it — and the :has rule above keeps it centred. pointer-events pass through
+   the column gaps to the document; children opt back in. */
+[data-vr-floating-bar] {
+  position: absolute;
+  inset-inline: 0;
+  top: 0.5rem;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+[data-vr-floating-bar] > * {
+  pointer-events: auto;
+}
+/* A capsule whose controls overflow the content plane scrolls horizontally — never clips. */
+[data-vr-floating-bar] .vr-capsule {
+  max-width: calc(100% - 1.5rem);
+  overflow: hidden;
+}
+/* Inner row of a floating-bar capsule: fills the pill, scrolls its controls horizontally. */
+.vr-capsule-scroll {
+  min-width: 0;
+  border-radius: inherit;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.vr-capsule-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Read-mode Markdown — the editor is non-editable, so hide its inline edit affordances (block
+   action clusters, the code-fence language chip, the image "Edit" trigger). */
+[data-vr-md-readonly] .vr-protected-block-actions,
+[data-vr-md-readonly] .vr-pm-code-fence__header,
+[data-vr-md-readonly] .vr-image-edit-trigger {
+  display: none;
+}
+
+/* Wave 2 DOCX: the Edit floating bar overlays the paged viewport. The vendor sets paddingTop: 24
+   inline (vendor docx-editor internals/styles.ts viewportStyles), so the override needs
+   !important — 78px = bar (42) + gap (12) + the vendor's own 24 padding. */
+.vr-docx[data-vr-edit] div:has(> .paged-editor__pages) {
+  padding-top: 78px !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

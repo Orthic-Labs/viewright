@@ -4,9 +4,12 @@ import type { LoadedDocument, ViewMode } from "../documents/types";
 import { canReplace, capabilitiesFor } from "../documents/capabilities";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
 import { Dropdown, Item } from "../documents/toolbarPrimitives";
-import { useEditText } from "./useEditText";
-import { toast } from "../state/toastBus";
 import { formatShortcut, isMac } from "../platform";
+import {
+  type NativeMenuCommand,
+  nativeMenuActive,
+  useNativeDocumentMenu,
+} from "./shell/nativeMenu";
 
 interface Props {
   doc: LoadedDocument;
@@ -19,6 +22,8 @@ interface Props {
   onEditImageExternal?: () => void;
   /** Present once a DOCX editor is mounted — drives docx's menus + save/print. */
   docxMenu?: DocxMenuApi | null;
+  /** Wave 2 Read mode — menu/view-switch editing affordances hide; file + viewing actions stay. */
+  readOnly?: boolean;
 }
 
 export const DocumentMenus = memo(DocumentMenusImpl);
@@ -34,10 +39,42 @@ function DocumentMenusImpl({
   onSave,
   onSaveAs,
   onPrint,
+  onClose,
   onChangeView,
+  onEditImageExternal,
   docxMenu,
-}: Pick<Props, "doc" | "view" | "onSave" | "onSaveAs" | "onPrint" | "onChangeView" | "docxMenu">) {
-  if (doc.format === "docx" && docxMenu) return <DocxMenus api={docxMenu} onSaveAs={onSaveAs} />;
+  readOnly = false,
+}: Pick<
+  Props,
+  | "doc"
+  | "view"
+  | "onSave"
+  | "onSaveAs"
+  | "onPrint"
+  | "onClose"
+  | "onChangeView"
+  | "onEditImageExternal"
+  | "docxMenu"
+  | "readOnly"
+>) {
+  // macOS: these commands live in the system menu bar, not in the window.
+  if (nativeMenuActive())
+    return (
+      <NativeDocumentMenus
+        doc={doc}
+        view={view}
+        onSave={onSave}
+        onSaveAs={onSaveAs}
+        onPrint={onPrint}
+        onClose={onClose}
+        onChangeView={onChangeView}
+        onEditImageExternal={onEditImageExternal}
+        docxMenu={docxMenu}
+        readOnly={readOnly}
+      />
+    );
+  if (doc.format === "docx" && docxMenu)
+    return <DocxMenus api={docxMenu} onSaveAs={onSaveAs} onClose={onClose} readOnly={readOnly} />;
   if (doc.format === "web") return null;
   return (
     <TextMenus
@@ -46,137 +83,173 @@ function DocumentMenusImpl({
       onSave={onSave}
       onSaveAs={onSaveAs}
       onPrint={onPrint}
+      onClose={onClose}
       onChangeView={onChangeView}
+      onEditImageExternal={onEditImageExternal}
+      readOnly={readOnly}
     />
   );
 }
 
-export const DocumentBottomBar = memo(DocumentBottomBarImpl);
-
-function DocumentBottomBarImpl({
+/** Commands the in-window menus offer for this document, for the macOS menu bar. Mirrors the
+ *  visibility rules of DocxMenus/TextMenus below so both platforms expose the same actions. */
+export function documentMenuCommands({
   doc,
-  isDirty,
-  subscribeEdits,
-  getEditSnapshot,
-  nonTextDirty,
-  onSave,
-  autoSave = false,
-  onToggleAutoSave = () => {},
-  onClose,
+  view,
+  onChangeView,
   onEditImageExternal,
   docxMenu,
+  readOnly = false,
+  spellcheck,
+  wordWrap,
+  toggleSpellcheck,
+  toggleWordWrap,
 }: {
   doc: LoadedDocument;
-  isDirty: (doc: LoadedDocument) => boolean;
-  subscribeEdits: (path: string, cb: () => void) => () => void;
-  getEditSnapshot: (path: string) => string | undefined;
-  nonTextDirty: boolean;
-  onSave: () => void;
-  autoSave?: boolean;
-  onToggleAutoSave?: () => void;
-  onClose: () => void;
+  view: ViewMode;
+  onChangeView: (v: ViewMode) => void;
   onEditImageExternal?: () => void;
-  docxMenu: DocxMenuApi | null;
-}) {
-  // Subscribe to this doc's live edit buffer so a keystroke updates the word-count + dirty here WITHOUT
-  // re-rendering App. docx/image edits aren't in editsRef, so their dirty comes in as `nonTextDirty`.
-  const liveText = useEditText(subscribeEdits, getEditSnapshot, doc.path) ?? doc.content;
-  const isDocx = doc.format === "docx";
-  const isImage = doc.format === "image";
+  docxMenu?: DocxMenuApi | null;
+  readOnly?: boolean;
+  spellcheck: boolean;
+  wordWrap: boolean;
+  toggleSpellcheck: () => void;
+  toggleWordWrap: () => void;
+}): NativeMenuCommand[] {
+  if (doc.format === "web") return [];
+  if (doc.format === "docx" && docxMenu) {
+    const api = docxMenu;
+    const commands: NativeMenuCommand[] = [{ id: "page-setup", run: () => api.pageSetup() }];
+    if (readOnly) return commands;
+    const fmt = (id: string, action: Parameters<DocxMenuApi["format"]>[0]) => ({
+      id,
+      run: () => api.format(action),
+    });
+    return [
+      ...commands,
+      fmt("bold", "bold"),
+      fmt("italic", "italic"),
+      fmt("underline", "underline"),
+      fmt("strikethrough", "strikethrough"),
+      fmt("superscript", "superscript"),
+      fmt("subscript", "subscript"),
+      fmt("clear-formatting", "clearFormatting"),
+      { id: "insert-table", run: () => api.insertTable(3, 3) },
+      { id: "insert-image", run: () => api.insertImage() },
+      fmt("insert-link", "insertLink"),
+      { id: "insert-page-break", run: () => api.insertPageBreak() },
+      { id: "insert-toc", run: () => api.insertTOC() },
+    ];
+  }
   const cap = capabilitiesFor(doc.format);
-  const dirty = isDocx || isImage ? nonTextDirty : isDirty(doc);
-  const showSave = isDocx ? !!docxMenu : isImage ? dirty : cap.canEdit;
-  const save = isDocx ? docxMenu?.save : onSave;
-  const stats = documentStats(doc, liveText);
-  const isMarkdown = doc.format === "md" || doc.format === "mdx";
-  const copyAll = () => {
-    void navigator.clipboard
-      ?.writeText(liveText)
-      .then(() => toast("Document contents copied", "success"))
-      .catch(() => toast("Couldn't copy to clipboard", "error"));
-  };
+  const editable = canReplace(doc.format);
+  const commands: NativeMenuCommand[] = [];
+  if (doc.format === "image" && onEditImageExternal)
+    commands.push({ id: "edit-image-external", run: onEditImageExternal });
+  if (cap.canSwitchView && doc.format === "html") {
+    commands.push({
+      id: "view-interactive",
+      run: () => onChangeView("interactive"),
+      checked: view === "interactive",
+    });
+    commands.push({
+      id: "view-safe",
+      run: () => onChangeView("preview"),
+      checked: view === "preview",
+    });
+  }
+  if (cap.canSwitchView && doc.format === "md" && !readOnly)
+    commands.push({
+      id: "view-raw-source",
+      run: () => onChangeView(view === "source" ? "preview" : "source"),
+      checked: view === "source",
+    });
+  if (cap.canSwitchView && doc.format === "mdx" && !readOnly) {
+    commands.push({
+      id: "view-preview",
+      run: () => onChangeView("preview"),
+      checked: view === "preview",
+    });
+    commands.push({
+      id: "view-source",
+      run: () => onChangeView("source"),
+      checked: view === "source",
+    });
+  }
+  if (editable) {
+    commands.push({ id: "spellcheck", run: toggleSpellcheck, checked: spellcheck });
+    commands.push({ id: "word-wrap", run: toggleWordWrap, checked: wordWrap });
+  }
+  return commands;
+}
 
-  return (
-    // Container query, not a viewport breakpoint: the bar's own width depends on the sidebar's
-    // collapsed/expanded state as well as the window, so it has to respond to itself. Groups clip
-    // rather than spill — three grid tracks with unshrinkable text used to paint over each other
-    // (garbled "unsaved"/"autosave" at ~700px of bar width, which a half-screen window hits).
-    <div className="@container no-print vr-chrome relative grid h-8 shrink-0 grid-cols-[1fr_auto_1fr] items-center border-t border-line bg-panel px-4 font-sans text-[11px] text-muted-2">
-      <div className="flex min-w-0 items-center gap-3 overflow-hidden text-muted">
-        {isMarkdown && (
-          <Action onClick={copyAll} title="Copy the whole document to the clipboard">
-            copy
-          </Action>
-        )}
-      </div>
-      {/* Reading stats are decorative (pointer-events-none) and the first thing to go: below ~40rem
-          of bar width they'd collide with the actions, which are what the user actually clicks.
-          Within the stats, "min read" drops before "chars" drops before "words". */}
-      <div className="pointer-events-none hidden min-w-0 items-center justify-center gap-3 overflow-hidden text-center tabular-nums @2xl:flex">
-        {stats.map((stat, index) => (
-          <span
-            key={stat}
-            className={`whitespace-nowrap ${index === 2 ? "hidden @4xl:inline" : index === 1 ? "hidden @3xl:inline" : ""}`}
-          >
-            {stat}
-          </span>
-        ))}
-      </div>
-      <div className="flex min-w-0 items-center justify-end gap-3 overflow-hidden text-muted">
-        {dirty && <span className="whitespace-nowrap text-copper-hi">unsaved</span>}
-        {showSave && <AutoSaveSwitch enabled={autoSave} onToggle={onToggleAutoSave} />}
-        {showSave && (
-          <Action onClick={() => save?.()} accent={dirty}>
-            save
-          </Action>
-        )}
-        {isImage && onEditImageExternal && <Action onClick={onEditImageExternal}>paint</Action>}
-        <Action onClick={onClose} title="Close this document">
-          close
-        </Action>
-      </div>
-    </div>
+function NativeDocumentMenus(
+  props: Pick<
+    Props,
+    | "doc"
+    | "view"
+    | "onSave"
+    | "onSaveAs"
+    | "onPrint"
+    | "onClose"
+    | "onChangeView"
+    | "onEditImageExternal"
+    | "docxMenu"
+    | "readOnly"
+  >,
+) {
+  const { settings, update } = useSettings();
+  useNativeDocumentMenu(
+    documentMenuCommands({
+      ...props,
+      spellcheck: settings.spellcheck,
+      wordWrap: settings.wordWrap,
+      toggleSpellcheck: () => update({ spellcheck: !settings.spellcheck }),
+      toggleWordWrap: () => update({ wordWrap: !settings.wordWrap }),
+    }),
   );
+  return null;
 }
 
 export const DocumentModeControls = memo(DocumentModeControlsImpl);
 
+// Right-side toolbar controls group into 38px capsules (.vr-capsule): solid panel token, hairline
+// border, soft shadow. The switch inside is a 32px round pill; its active state is the primary
+// token at ~14% fill with the accent foreground (text-copper-hi resolves to paper inside chrome).
 function DocumentModeControlsImpl({
   doc,
   view,
   onChangeView,
-}: Pick<Props, "doc" | "view" | "onChangeView">) {
+  readOnly = false,
+}: Pick<Props, "doc" | "view" | "onChangeView" | "readOnly">) {
+  // Read mode: the md "source" button and the mdx preview/source switch only reach editing
+  // surfaces — hide them. HTML's scripts ON/OFF knob is a viewing control and stays.
+  const hideViewSwitch = readOnly && (doc.format === "md" || doc.format === "mdx");
   return (
-    <div className="flex min-w-0 items-center gap-3 font-sans text-[11px] text-muted-2">
-      <ViewSwitch format={doc.format} view={view} onChangeView={onChangeView} />
+    <div className="flex min-w-0 items-center gap-2 font-sans text-[12px] text-muted-2">
+      {!hideViewSwitch && (
+        <ViewSwitch format={doc.format} view={view} onChangeView={onChangeView} />
+      )}
       <ScriptsSwitch format={doc.format} view={view} onChangeView={onChangeView} />
     </div>
   );
-}
-
-function documentStats(doc: LoadedDocument, text: string): string[] {
-  if (
-    doc.format === "pdf" ||
-    doc.format === "docx" ||
-    doc.format === "web" ||
-    doc.format === "image"
-  )
-    return [];
-  const trimmed = text.trim();
-  const words = trimmed ? trimmed.split(/\s+/).length : 0;
-  const mins = words ? Math.max(1, Math.round(words / 230)) : 0;
-  return [
-    `${words.toLocaleString()} words`,
-    `${text.length.toLocaleString()} chars`,
-    `~${mins} min read`,
-  ];
 }
 
 /** ViewRight's own DOCX menu bar (File/Format/Insert) — drives the lifted bridge API, no Eigenpal UI.
  *  No "Open…" here: opening is the app-level brokered Open (DocActionBar/sidebar/Ctrl+O). The vendor's
  *  in-editor picker is intentionally never surfaced — it swapped the editor buffer without changing
  *  the active doc.path, so a later Save would write the new content over the original file. */
-function DocxMenus({ api, onSaveAs }: { api: DocxMenuApi; onSaveAs: () => void }) {
+function DocxMenus({
+  api,
+  onSaveAs,
+  onClose,
+  readOnly = false,
+}: {
+  api: DocxMenuApi;
+  onSaveAs: () => void;
+  onClose: () => void;
+  readOnly?: boolean;
+}) {
   const fmt = (a: Parameters<DocxMenuApi["format"]>[0]) => () => api.format(a);
   return (
     <div className="-ml-2 flex items-center font-sans text-[12px]">
@@ -224,132 +297,146 @@ function DocxMenus({ api, onSaveAs }: { api: DocxMenuApi; onSaveAs: () => void }
             >
               Print
             </Item>
-          </>
-        )}
-      </Dropdown>
-      <Dropdown
-        variant="menu"
-        label="Format"
-        title={menuTitle("Format", "O")}
-        panelWidth={158}
-        accelerator="o"
-      >
-        {(close) => (
-          <>
             <Item
-              hint={formatShortcut("Ctrl+B")}
+              hint={formatShortcut("Ctrl+W")}
               onRun={() => {
-                fmt("bold")();
+                onClose();
                 close();
               }}
             >
-              Bold
-            </Item>
-            <Item
-              hint={formatShortcut("Ctrl+I")}
-              onRun={() => {
-                fmt("italic")();
-                close();
-              }}
-            >
-              Italic
-            </Item>
-            <Item
-              hint={formatShortcut("Ctrl+U")}
-              onRun={() => {
-                fmt("underline")();
-                close();
-              }}
-            >
-              Underline
-            </Item>
-            <Item
-              onRun={() => {
-                fmt("strikethrough")();
-                close();
-              }}
-            >
-              Strikethrough
-            </Item>
-            <Item
-              onRun={() => {
-                fmt("superscript")();
-                close();
-              }}
-            >
-              Superscript
-            </Item>
-            <Item
-              onRun={() => {
-                fmt("subscript")();
-                close();
-              }}
-            >
-              Subscript
-            </Item>
-            <Item
-              onRun={() => {
-                fmt("clearFormatting")();
-                close();
-              }}
-            >
-              Clear formatting
+              Close
             </Item>
           </>
         )}
       </Dropdown>
-      <Dropdown
-        variant="menu"
-        label="Insert"
-        title={menuTitle("Insert", "N")}
-        panelWidth={170}
-        accelerator="n"
-      >
-        {(close) => (
-          <>
-            <Item
-              onRun={() => {
-                api.insertTable(3, 3);
-                close();
-              }}
-            >
-              Table (3 × 3)
-            </Item>
-            <Item
-              onRun={() => {
-                api.insertImage();
-                close();
-              }}
-            >
-              Image…
-            </Item>
-            <Item
-              onRun={() => {
-                fmt("insertLink")();
-                close();
-              }}
-            >
-              Link…
-            </Item>
-            <Item
-              onRun={() => {
-                api.insertPageBreak();
-                close();
-              }}
-            >
-              Page break
-            </Item>
-            <Item
-              onRun={() => {
-                api.insertTOC();
-                close();
-              }}
-            >
-              Table of contents
-            </Item>
-          </>
-        )}
-      </Dropdown>
+      {/* Format + Insert are pure editing menus — hidden in Read; File (save/print/close) stays. */}
+      {!readOnly && (
+        <>
+          <Dropdown
+            variant="menu"
+            label="Format"
+            title={menuTitle("Format", "O")}
+            panelWidth={158}
+            accelerator="o"
+          >
+            {(close) => (
+              <>
+                <Item
+                  hint={formatShortcut("Ctrl+B")}
+                  onRun={() => {
+                    fmt("bold")();
+                    close();
+                  }}
+                >
+                  Bold
+                </Item>
+                <Item
+                  hint={formatShortcut("Ctrl+I")}
+                  onRun={() => {
+                    fmt("italic")();
+                    close();
+                  }}
+                >
+                  Italic
+                </Item>
+                <Item
+                  hint={formatShortcut("Ctrl+U")}
+                  onRun={() => {
+                    fmt("underline")();
+                    close();
+                  }}
+                >
+                  Underline
+                </Item>
+                <Item
+                  onRun={() => {
+                    fmt("strikethrough")();
+                    close();
+                  }}
+                >
+                  Strikethrough
+                </Item>
+                <Item
+                  onRun={() => {
+                    fmt("superscript")();
+                    close();
+                  }}
+                >
+                  Superscript
+                </Item>
+                <Item
+                  onRun={() => {
+                    fmt("subscript")();
+                    close();
+                  }}
+                >
+                  Subscript
+                </Item>
+                <Item
+                  onRun={() => {
+                    fmt("clearFormatting")();
+                    close();
+                  }}
+                >
+                  Clear formatting
+                </Item>
+              </>
+            )}
+          </Dropdown>
+          <Dropdown
+            variant="menu"
+            label="Insert"
+            title={menuTitle("Insert", "N")}
+            panelWidth={170}
+            accelerator="n"
+          >
+            {(close) => (
+              <>
+                <Item
+                  onRun={() => {
+                    api.insertTable(3, 3);
+                    close();
+                  }}
+                >
+                  Table (3 × 3)
+                </Item>
+                <Item
+                  onRun={() => {
+                    api.insertImage();
+                    close();
+                  }}
+                >
+                  Image…
+                </Item>
+                <Item
+                  onRun={() => {
+                    fmt("insertLink")();
+                    close();
+                  }}
+                >
+                  Link…
+                </Item>
+                <Item
+                  onRun={() => {
+                    api.insertPageBreak();
+                    close();
+                  }}
+                >
+                  Page break
+                </Item>
+                <Item
+                  onRun={() => {
+                    api.insertTOC();
+                    close();
+                  }}
+                >
+                  Table of contents
+                </Item>
+              </>
+            )}
+          </Dropdown>
+        </>
+      )}
     </div>
   );
 }
@@ -361,14 +448,20 @@ function TextMenus({
   onSave,
   onSaveAs,
   onPrint,
+  onClose,
   onChangeView,
+  onEditImageExternal,
+  readOnly = false,
 }: {
   doc: LoadedDocument;
   view: ViewMode;
   onSave: () => void;
   onSaveAs: () => void;
   onPrint: () => void;
+  onClose: () => void;
   onChangeView: (v: ViewMode) => void;
+  onEditImageExternal?: () => void;
+  readOnly?: boolean;
 }) {
   const { settings, update } = useSettings();
   const cap = capabilitiesFor(doc.format);
@@ -426,6 +519,16 @@ function TextMenus({
                 Save As…
               </Item>
             )}
+            {doc.format === "image" && onEditImageExternal && (
+              <Item
+                onRun={() => {
+                  onEditImageExternal();
+                  close();
+                }}
+              >
+                Edit image externally…
+              </Item>
+            )}
             <Item
               hint={formatShortcut("Ctrl+P")}
               onRun={() => {
@@ -435,10 +538,20 @@ function TextMenus({
             >
               Print
             </Item>
+            <Item
+              hint={formatShortcut("Ctrl+W")}
+              onRun={() => {
+                onClose();
+                close();
+              }}
+            >
+              Close
+            </Item>
           </>
         )}
       </Dropdown>
-      {editable && (
+      {/* The whole Edit menu (undo/cut/paste) is an editing surface — hidden in Read. */}
+      {editable && !readOnly && (
         <Dropdown
           variant="menu"
           label="Edit"
@@ -542,7 +655,9 @@ function TextMenus({
                   </Item>
                 </>
               )}
-              {viewSwitch && doc.format === "md" && (
+              {/* Raw-source items reach the editing drawer — hidden in Read. HTML's
+                  Interactive/Safe pair is a viewing control and stays. */}
+              {viewSwitch && doc.format === "md" && !readOnly && (
                 <Item
                   active={view === "source"}
                   onRun={() => {
@@ -553,7 +668,7 @@ function TextMenus({
                   {view === "source" ? "Return to live editor" : "Raw source"}
                 </Item>
               )}
-              {viewSwitch && doc.format === "mdx" && (
+              {viewSwitch && doc.format === "mdx" && !readOnly && (
                 <>
                   <Item
                     active={view === "preview"}
@@ -619,16 +734,22 @@ function ViewSwitch({
   if (format === "md") {
     const sourceOpen = view === "source";
     return (
-      <button
-        type="button"
-        aria-pressed={sourceOpen}
-        aria-label={sourceOpen ? "Return to live Markdown editor" : "Open raw Markdown source"}
-        title={sourceOpen ? "Return to live editor" : "Open raw Markdown source"}
-        onClick={() => onChangeView(sourceOpen ? "preview" : "source")}
-        className={`vr-press vr-focus rounded px-1 ${sourceOpen ? "text-copper-hi" : "text-muted-2 hover:text-paper"}`}
-      >
-        {sourceOpen ? "editor" : "source"}
-      </button>
+      <div className="vr-capsule h-[38px] px-1">
+        <button
+          type="button"
+          aria-pressed={sourceOpen}
+          aria-label={sourceOpen ? "Return to live Markdown editor" : "Open raw Markdown source"}
+          title={sourceOpen ? "Return to live editor" : "Open raw Markdown source"}
+          onClick={() => onChangeView(sourceOpen ? "preview" : "source")}
+          className={`vr-press vr-focus h-8 rounded-full px-3 ${
+            sourceOpen
+              ? "bg-copper/[0.14] text-copper-hi"
+              : "text-muted-2 hover:bg-ink/40 hover:text-paper"
+          }`}
+        >
+          {sourceOpen ? "editor" : "source"}
+        </button>
+      </div>
     );
   }
 
@@ -641,11 +762,11 @@ function ViewSwitch({
   const [a, b] = switches;
   const activeIsA = view === a.mode;
   return (
-    <div className="flex items-center gap-2 select-none">
+    <div className="vr-capsule h-[38px] gap-1 px-1.5 select-none">
       <button
         type="button"
         onClick={() => onChangeView(a.mode)}
-        className={`vr-press vr-focus rounded px-1 ${activeIsA ? "text-copper-hi" : "text-muted-2 hover:text-paper"}`}
+        className={`vr-press vr-focus h-7 rounded-full px-2.5 ${activeIsA ? "bg-copper/[0.14] text-copper-hi" : "text-muted-2 hover:bg-ink/40 hover:text-paper"}`}
       >
         {a.label}
       </button>
@@ -657,14 +778,14 @@ function ViewSwitch({
         aria-label={`View — currently ${activeIsA ? a.label : b.label}. Switch to ${activeIsA ? b.label : a.label}.`}
         title={`Switch to ${activeIsA ? b.label : a.label}`}
         onClick={() => onChangeView(activeIsA ? b.mode : a.mode)}
-        className={`vr-focus flex h-4 w-8 shrink-0 items-center rounded-full border border-line bg-panel-2 px-0.5 ${activeIsA ? "justify-start" : "justify-end"}`}
+        className={`vr-focus flex h-4 w-8 shrink-0 items-center rounded-full border border-line bg-ink/40 px-0.5 ${activeIsA ? "justify-start" : "justify-end"}`}
       >
         <span className="h-2.5 w-2.5 rounded-full bg-copper transition-all duration-150" />
       </button>
       <button
         type="button"
         onClick={() => onChangeView(b.mode)}
-        className={`vr-press vr-focus rounded px-1 ${!activeIsA ? "text-copper-hi" : "text-muted-2 hover:text-paper"}`}
+        className={`vr-press vr-focus h-7 rounded-full px-2.5 ${!activeIsA ? "bg-copper/[0.14] text-copper-hi" : "text-muted-2 hover:bg-ink/40 hover:text-paper"}`}
       >
         {b.label}
       </button>
@@ -693,7 +814,7 @@ function ScriptsSwitch({
   const interactive = view !== "preview";
   return (
     <div
-      className="flex select-none items-center gap-2"
+      className="vr-capsule h-[38px] gap-2 px-3 select-none"
       title={
         interactive
           ? "Scripts ON — the page runs like a browser tab (remote scripts, fonts, network), but in an origin-isolated sandbox that can't touch ViewRight or your files. Click for Safe (scriptless render)."
@@ -722,51 +843,5 @@ function ScriptsSwitch({
         />
       </button>
     </div>
-  );
-}
-
-/** Autosave uses compact actionable controls rather than passive status text. */
-function AutoSaveSwitch({ enabled, onToggle }: { enabled: boolean; onToggle: () => void }) {
-  return (
-    <div
-      className="flex select-none items-center gap-2"
-      title={enabled ? "Autosave is on" : "Autosave is off"}
-    >
-      <span className="text-muted-2">autosave</span>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={enabled}
-        aria-label={enabled ? "Autosave is on. Turn off." : "Autosave is off. Turn on."}
-        title={enabled ? "Turn autosave off" : "Turn autosave on"}
-        onClick={onToggle}
-        className={`vr-focus flex h-4 w-8 shrink-0 items-center rounded-full border border-line bg-panel-2 px-0.5 ${enabled ? "justify-end" : "justify-start"}`}
-      >
-        <span className="h-2.5 w-2.5 rounded-full bg-copper transition-all duration-150" />
-      </button>
-    </div>
-  );
-}
-
-function Action({
-  onClick,
-  accent,
-  title,
-  children,
-}: {
-  onClick: () => void;
-  accent?: boolean;
-  title?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={title}
-      className={`vr-press vr-focus rounded px-2 py-0.5 ${accent ? "text-copper-hi" : "hover:text-paper"}`}
-    >
-      {children}
-    </button>
   );
 }

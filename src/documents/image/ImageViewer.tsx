@@ -55,9 +55,18 @@ interface Props {
   registerSave: (fn: ImageSaveFunction | null) => void;
   /** Page to the previous/next image in the same folder, replacing this tab in place. */
   onOpenSibling?: (currentPath: string, targetPath: string) => void;
+  /** Wave 2 Read mode: no edit tools — zoom/fit/paging stay, the stage is pure view. */
+  readOnly?: boolean;
 }
 
-export function ImageViewer({ doc, active = true, onChange, registerSave, onOpenSibling }: Props) {
+export function ImageViewer({
+  doc,
+  active = true,
+  onChange,
+  registerSave,
+  onOpenSibling,
+  readOnly = false,
+}: Props) {
   const displaySrc = doc.assetUrl || doc.content;
   const exportSrc = doc.content || displaySrc;
   const [shownSrc, setShownSrc] = useState(displaySrc);
@@ -78,6 +87,9 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
     () => initialSnapshot?.edit ?? initialNativeImageEdit(),
   );
   const [tool, setTool] = useState<ImageTool>("view");
+  // Wave 2 Read mode forces the stage back to the plain view tool — crop drafts, text-layer
+  // selection and tool panels all key off `activeTool`, so they can never engage in Read.
+  const activeTool = readOnly ? "view" : tool;
   const [cropRatio, setCropRatio] = useState<number | null>(null);
   const [cropDraft, setCropDraft] = useState<CropRect | null>(null);
   const [selectedText, setSelectedText] = useState<string | null>(null);
@@ -139,18 +151,19 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
     () => (imageSize ? cropSourceSize(imageSize, edit.crop) : null),
     [edit.crop, imageSize],
   );
-  const stageSize = tool === "crop" && imageSize ? imageSize : displaySize;
+  const stageSize = activeTool === "crop" && imageSize ? imageSize : displaySize;
   const selectedLayer = useMemo(
     () => edit.text.find((layer) => layer.id === selectedText) ?? null,
     [edit.text, selectedText],
   );
   const ready = stageSize !== null && viewport.width > 0 && viewport.height > 0;
-  const panning = stageSize && ready && tool === "view" ? canPan(view, viewport, stageSize) : false;
+  const panning =
+    stageSize && ready && activeTool === "view" ? canPan(view, viewport, stageSize) : false;
   const { siblingIndex, siblingTotal, canPrev, canNext, goSibling, pageFromHorizontalWheel } =
     useImageSiblingPaging({
       active,
       currentPath: doc.path,
-      tool,
+      tool: activeTool,
       panning: !!panning,
       onOpenSibling,
     });
@@ -387,6 +400,7 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
   };
 
   const setActiveTool = (next: ImageTool) => {
+    if (readOnly) return;
     if (next === "crop" && imageSize) {
       setCropDraft(edit.crop ?? defaultCrop(imageSize, cropRatio));
     } else {
@@ -442,9 +456,18 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
     setSelectedText(null);
   }, [mutateEdit, selectedText]);
 
+  // Entering Read mid-edit drops transient tool state — the recipe/undo stack is preserved, only
+  // the in-flight interaction clears.
+  useEffect(() => {
+    if (!readOnly) return;
+    setTool("view");
+    setCropDraft(null);
+    setSelectedText(null);
+  }, [readOnly]);
+
   useEffect(() => {
     if (!active) return;
-    if (tool !== "text" || !selectedText) return;
+    if (activeTool !== "text" || !selectedText) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || (event.key !== "Delete" && event.key !== "Backspace")) return;
       const target = event.target as HTMLElement | null;
@@ -454,7 +477,7 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [active, deleteSelectedText, selectedText, tool]);
+  }, [active, activeTool, deleteSelectedText, selectedText]);
 
   const onWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
     if (!stageSize || viewport.width <= 0 || viewport.height <= 0) return;
@@ -589,7 +612,8 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
       view={view}
       stageSize={stageSize}
       imageSize={imageSize}
-      tool={tool}
+      tool={activeTool}
+      readOnly={readOnly}
       edit={edit}
       cropDraft={cropDraft}
       cropRatio={cropRatio}

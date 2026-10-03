@@ -116,9 +116,10 @@ describe("SettingsPanel editor settings", () => {
 
     const root = document.documentElement;
     expect(root.style.getPropertyValue("--paper-rgb")).toBe("33 28 24");
-    expect(root.style.getPropertyValue("--panel-2-rgb")).toBe("237 232 223");
-    expect(root.style.getPropertyValue("--chrome-paper-rgb")).toBe("247 243 236");
-    expect(root.style.getPropertyValue("--chrome-2-rgb")).toBe("36 48 80");
+    expect(root.style.getPropertyValue("--panel-2-rgb")).toBe("243 238 230");
+    // Paper's chrome is warm cream-grey with dark text (it was navy with light text).
+    expect(root.style.getPropertyValue("--chrome-paper-rgb")).toBe("33 28 24");
+    expect(root.style.getPropertyValue("--chrome-2-rgb")).toBe("224 216 203");
   });
 
   it("uses Inter as the default app UI font while keeping document typography separate", () => {
@@ -226,8 +227,8 @@ describe("SettingsPanel editor settings", () => {
     expect(screen.queryByText("Spell check")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Theme" }));
-    expect(screen.getByText("Starting point")).toBeInTheDocument();
-    expect(screen.getByText("Shell")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Theme: Paper" })).toBeInTheDocument();
+    expect(screen.queryByText("Shell")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Typography" }));
     expect(screen.getByText("App font")).toBeInTheDocument();
@@ -288,26 +289,27 @@ describe("SettingsPanel editor settings", () => {
     expect(last).toHaveFocus();
   });
 
-  it("configures shell, body, and finite accent colors independently", () => {
+  it("applies one theme to shell and documents, with finite accent colors", () => {
     renderSettingsPanel();
     fireEvent.click(screen.getByRole("button", { name: "Theme" }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Shell: Black & Grey" }));
-    fireEvent.click(screen.getByRole("button", { name: "Body: ViewRight Paper" }));
+    fireEvent.click(screen.getByRole("button", { name: "Theme: Black & Grey" }));
     fireEvent.click(screen.getByRole("button", { name: "Interface accent: Iris" }));
     fireEvent.click(screen.getByRole("button", { name: "Code accent: Teal" }));
 
     const saved = JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}");
-    expect(saved.shellThemeId).toBe("black-grey");
-    expect(saved.bodyThemeId).toBe("viewright-paper");
+    expect(saved.themeId).toBe("black-grey");
+    expect(saved.shellThemeId ?? null).toBeNull();
+    expect(saved.bodyThemeId ?? null).toBeNull();
     expect(saved.primaryAccentId).toBe("iris");
     expect(saved.secondaryAccentId).toBe("teal");
 
     const root = document.documentElement;
-    expect(root.style.getPropertyValue("--chrome")).toBe("#030405");
-    expect(root.style.getPropertyValue("--ink")).toBe("#F7F3EC");
-    expect(root.style.getPropertyValue("--copper")).toBe("#6D4BC3");
-    expect(root.style.getPropertyValue("--accent-2")).toBe("#217A7A");
+    expect(root.style.getPropertyValue("--chrome")).toBe("#050608");
+    expect(root.style.getPropertyValue("--ink")).toBe("#101216");
+    // Black & Grey is dark, so the accents resolve to their dark-mode variants.
+    expect(root.style.getPropertyValue("--copper")).toBe("#A78BFA");
+    expect(root.style.getPropertyValue("--accent-2")).toBe("#5EC8C8");
     expect(document.querySelector("[data-settings-shell]")).toHaveClass("vr-chrome", "bg-panel");
     expect(document.querySelector("[data-settings-body]")).toHaveClass("bg-ink");
   });
@@ -332,6 +334,26 @@ describe("SettingsPanel editor settings", () => {
     expect(root.style.getPropertyValue("--copper-rgb")).toBe("12 34 56");
     expect(root.style.getPropertyValue("--copper-hi-rgb")).toBe("12 34 56");
     expect(root.style.getPropertyValue("--accent-2-rgb")).toBe("98 76 54");
+  });
+
+  it.each([
+    [{ themeId: "parchment-sienna" }, "viewright-paper"],
+    [{ themeId: "viewright-night" }, "black-grey"],
+    [{ themeId: "slate-amber" }, "black-grey"],
+    [
+      { themeId: "auto", shellThemeId: "viewright-night", bodyThemeId: "daylight-slate" },
+      "viewright-paper",
+    ],
+    [{ themeId: "no-such-theme" }, "viewright-paper"],
+  ])("migrates removed or split theme settings %j to %s", (stored, expected) => {
+    localStorage.setItem("vr.settings.v1", JSON.stringify(stored));
+    renderSettingsPanel();
+    fireEvent.click(screen.getByRole("button", { name: "Editor" }));
+    fireEvent.click(screen.getByRole("button", { name: "Spell check off" })); // force a save
+    const saved = JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}");
+    expect(saved.themeId).toBe(expected);
+    expect(saved.shellThemeId ?? null).toBeNull();
+    expect(saved.bodyThemeId ?? null).toBeNull();
   });
 
   it("persists the spellcheck toggle", () => {
@@ -401,7 +423,7 @@ describe("SettingsPanel editor settings", () => {
     const rows = Array.from(document.querySelectorAll("[data-theme-row]")).map((row) =>
       row.getAttribute("data-theme-row"),
     );
-    expect(rows).toEqual(["Shell", "Body", "Interface accent", "Code accent"]);
+    expect(rows).toEqual(["Theme", "Interface accent", "Code accent"]);
   });
 
   it("shows the Pro nudge from public RightApps metadata without a GitHub fallback", async () => {

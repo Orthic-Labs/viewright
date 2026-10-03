@@ -49,6 +49,118 @@ fn rightkit_native_qa_enabled() -> bool {
     std::env::var("RIGHTKIT_QA_NATIVE").as_deref() == Ok("1")
 }
 
+/// Script for a native menu item routed into the web layer, or `None` for other ids.
+/// `vr-key:<mods>+<key>` replays that keystroke on the focused element so the existing
+/// shortcut handlers (and their focus guards) run; `vr-event:<name>` fires `viewright:<name>`.
+fn menu_bridge_script(id: &str) -> Option<String> {
+    let safe = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+    if let Some(name) = id.strip_prefix("vr-cmd:") {
+        return safe(name).then(|| {
+            format!("window.dispatchEvent(new CustomEvent('viewright:menu-command', {{ detail: '{name}' }}))")
+        });
+    }
+    if let Some(name) = id.strip_prefix("vr-event:") {
+        return safe(name).then(|| {
+            format!("window.dispatchEvent(new Event('viewright:{name}', {{ cancelable: true }}))")
+        });
+    }
+    let spec = id.strip_prefix("vr-key:")?;
+    let mut parts: Vec<&str> = spec.split('+').collect();
+    let key = parts.pop()?;
+    if key.len() != 1 || !key.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return None;
+    }
+    let mut flags = String::new();
+    for modifier in parts {
+        match modifier {
+            "meta" => flags.push_str("metaKey: true, "),
+            "ctrl" => flags.push_str("ctrlKey: true, "),
+            "shift" => flags.push_str("shiftKey: true, "),
+            "alt" => flags.push_str("altKey: true, "),
+            _ => return None,
+        }
+    }
+    let key = if spec.contains("shift") {
+        key.to_ascii_uppercase()
+    } else {
+        key.to_string()
+    };
+    Some(format!(
+        "(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', {{ key: '{key}', {flags}bubbles: true, cancelable: true }}))"
+    ))
+}
+
+/// Enables and ticks the macOS menu's document commands (`vr-cmd:` items) for the active document;
+/// every other document command is disabled. No-op where there is no app menu.
+#[tauri::command]
+fn set_native_menu_state(app: tauri::AppHandle, enabled: Vec<String>, checked: Vec<String>) {
+    use tauri::menu::MenuItemKind;
+    fn walk<R: tauri::Runtime>(
+        items: Vec<MenuItemKind<R>>,
+        enabled: &[String],
+        checked: &[String],
+    ) {
+        for item in items {
+            match item {
+                MenuItemKind::Submenu(sub) => {
+                    if let Ok(children) = sub.items() {
+                        walk(children, enabled, checked);
+                    }
+                }
+                MenuItemKind::MenuItem(entry) => {
+                    if let Some(id) = entry.id().as_ref().strip_prefix("vr-cmd:") {
+                        let _ = entry.set_enabled(enabled.iter().any(|e| e == id));
+                    }
+                }
+                MenuItemKind::Check(entry) => {
+                    if let Some(id) = entry.id().as_ref().strip_prefix("vr-cmd:") {
+                        let _ = entry.set_enabled(enabled.iter().any(|e| e == id));
+                        let _ = entry.set_checked(checked.iter().any(|c| c == id));
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    if let Some(menu) = app.menu() {
+        if let Ok(items) = menu.items() {
+            walk(items, &enabled, &checked);
+        }
+    }
+}
+
+#[cfg(test)]
+mod menu_bridge_tests {
+    use super::menu_bridge_script;
+
+    #[test]
+    fn replays_shortcuts_and_events() {
+        let save_as = menu_bridge_script("vr-key:meta+shift+s").unwrap();
+        assert!(
+            save_as.contains("key: 'S'")
+                && save_as.contains("metaKey: true")
+                && save_as.contains("shiftKey: true")
+        );
+        assert!(menu_bridge_script("vr-key:ctrl+h")
+            .unwrap()
+            .contains("ctrlKey: true"));
+        assert!(menu_bridge_script("vr-event:open-settings")
+            .unwrap()
+            .contains("viewright:open-settings"));
+        let bold = menu_bridge_script("vr-cmd:bold").unwrap();
+        assert!(bold.contains("viewright:menu-command") && bold.contains("detail: 'bold'"));
+    }
+
+    #[test]
+    fn rejects_unknown_or_unsafe_ids() {
+        assert!(menu_bridge_script("editor-undo").is_none());
+        assert!(menu_bridge_script("vr-key:meta+'").is_none());
+        assert!(menu_bridge_script("vr-key:super+s").is_none());
+        assert!(menu_bridge_script("vr-event:x');alert(1)").is_none());
+        assert!(menu_bridge_script("vr-cmd:x');alert(1)").is_none());
+    }
+}
+
 #[cfg(target_os = "windows")]
 fn configure_webview2_profile(app_name: &str) {
     if std::env::var("WEBVIEW2_DEFAULT_BACKGROUND_COLOR")
@@ -253,9 +365,12 @@ pub fn run() {
             // and the Edit menu shortcuts (Cmd+Z undo, Cmd+C copy, etc.) work natively.
             #[cfg(target_os = "macos")]
             {
-                use tauri::menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder};
+                use tauri::menu::{CheckMenuItemBuilder, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
                 let handle = app.handle();
                 let app_menu = SubmenuBuilder::new(handle, "ViewRight")
+                    .item(&MenuItemBuilder::with_id("vr-event:open-settings", "Settings…")
+                        .accelerator("CmdOrCtrl+,").build(handle)?)
+                    .separator()
                     .hide()
                     .hide_others()
                     .show_all()
@@ -263,22 +378,103 @@ pub fn run() {
                     .item(&MenuItemBuilder::with_id("application-quit", "Quit ViewRight")
                         .accelerator("CmdOrCtrl+Q").build(handle)?)
                     .build()?;
+                // Every app command is a native menu item with its usual shortcut. `vr-key:` items
+                // replay the same keystroke the web shortcut layer already handles, so behaviour,
+                // focus guards and per-format routing stay in one place (useGlobalShortcuts).
+                let key = |id: &str, label: &str, accel: Option<&str>| {
+                    let mut item = MenuItemBuilder::with_id(format!("vr-key:{id}"), label);
+                    if let Some(accel) = accel {
+                        item = item.accelerator(accel);
+                    }
+                    item.build(handle)
+                };
+                // `vr-cmd:` items are document commands; they start disabled and the active document
+                // enables (and ticks) the ones that apply via `set_native_menu_state`.
+                let cmd = |id: &str, label: &str| {
+                    MenuItemBuilder::with_id(format!("vr-cmd:{id}"), label).enabled(false).build(handle)
+                };
+                let check = |id: &str, label: &str| {
+                    CheckMenuItemBuilder::with_id(format!("vr-cmd:{id}"), label)
+                        .enabled(false)
+                        .checked(false)
+                        .build(handle)
+                };
+                let file_menu = SubmenuBuilder::new(handle, "File")
+                    .item(&key("meta+n", "New", Some("CmdOrCtrl+N"))?)
+                    .item(&key("meta+o", "Open…", Some("CmdOrCtrl+O"))?)
+                    .item(&key("meta+shift+t", "Reopen Closed Document", Some("CmdOrCtrl+Shift+T"))?)
+                    .separator()
+                    .item(&key("meta+w", "Close", Some("CmdOrCtrl+W"))?)
+                    .item(&key("meta+s", "Save", Some("CmdOrCtrl+S"))?)
+                    .item(&key("meta+shift+s", "Save As…", Some("CmdOrCtrl+Shift+S"))?)
+                    .item(&cmd("edit-image-external", "Edit Image Externally…")?)
+                    .separator()
+                    .item(&cmd("page-setup", "Page Setup…")?)
+                    .item(&key("meta+p", "Print…", Some("CmdOrCtrl+P"))?)
+                    .build()?;
+                let find_menu = SubmenuBuilder::new(handle, "Find")
+                    .item(&key("meta+f", "Find…", Some("CmdOrCtrl+F"))?)
+                    // Cmd+H is Hide on macOS, so Replace keeps its web Ctrl+H route without a key equivalent.
+                    .item(&key("ctrl+h", "Find and Replace…", None)?)
+                    .item(&key("meta+g", "Find Next", Some("CmdOrCtrl+G"))?)
+                    .item(&key("meta+shift+g", "Find Previous", Some("CmdOrCtrl+Shift+G"))?)
+                    .build()?;
                 let edit_menu = SubmenuBuilder::new(handle, "Edit")
                     .item(&MenuItemBuilder::with_id("editor-undo", "Undo")
                         .accelerator("CmdOrCtrl+Z").build(handle)?)
                     .item(&MenuItemBuilder::with_id("editor-redo", "Redo")
                         .accelerator("CmdOrCtrl+Shift+Z").build(handle)?)
+                    .separator()
                     .cut()
                     .copy()
                     .paste()
                     .select_all()
+                    .separator()
+                    .item(&find_menu)
                     .build()?;
-                let file_menu = SubmenuBuilder::new(handle, "File").close_window().build()?;
+                let view_menu = SubmenuBuilder::new(handle, "View")
+                    .item(&key("meta+shift+e", "Read / Edit", Some("CmdOrCtrl+Shift+E"))?)
+                    .item(&key("meta+e", "Toggle Sidebar", Some("CmdOrCtrl+E"))?)
+                    .separator()
+                    .item(&check("view-interactive", "Interactive")?)
+                    .item(&check("view-safe", "Safe")?)
+                    .item(&check("view-raw-source", "Raw Markdown Source")?)
+                    .item(&check("view-preview", "Preview")?)
+                    .item(&check("view-source", "Source")?)
+                    .separator()
+                    .item(&check("spellcheck", "Spell Check")?)
+                    .item(&check("word-wrap", "Word Wrap")?)
+                    .separator()
+                    .item(&key("meta+0", "Actual Size", Some("CmdOrCtrl+0"))?)
+                    .separator()
+                    .item(&key("meta+shift+f", "Focus Mode", Some("CmdOrCtrl+Shift+F"))?)
+                    .item(&key("meta+shift+p", "Command Palette…", Some("CmdOrCtrl+Shift+P"))?)
+                    .build()?;
+                let format_menu = SubmenuBuilder::new(handle, "Format")
+                    .item(&cmd("bold", "Bold")?)
+                    .item(&cmd("italic", "Italic")?)
+                    .item(&cmd("underline", "Underline")?)
+                    .item(&cmd("strikethrough", "Strikethrough")?)
+                    .item(&cmd("superscript", "Superscript")?)
+                    .item(&cmd("subscript", "Subscript")?)
+                    .separator()
+                    .item(&cmd("clear-formatting", "Clear Formatting")?)
+                    .build()?;
+                let insert_menu = SubmenuBuilder::new(handle, "Insert")
+                    .item(&cmd("insert-table", "Table (3 × 3)")?)
+                    .item(&cmd("insert-image", "Image…")?)
+                    .item(&cmd("insert-link", "Link…")?)
+                    .item(&cmd("insert-page-break", "Page Break")?)
+                    .item(&cmd("insert-toc", "Table of Contents")?)
+                    .build()?;
                 let window_menu = SubmenuBuilder::new(handle, "Window").minimize().build()?;
                 let menu = MenuBuilder::new(handle)
                     .item(&app_menu)
                     .item(&file_menu)
                     .item(&edit_menu)
+                    .item(&view_menu)
+                    .item(&format_menu)
+                    .item(&insert_menu)
                     .item(&window_menu)
                     .build()?;
                 app.set_menu(menu)?;
@@ -303,7 +499,14 @@ pub fn run() {
                 }
                 return;
             }
-            let command = match event.id().as_ref() {
+            let id = event.id().as_ref();
+            if let Some(script) = menu_bridge_script(id) {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.eval(&script);
+                }
+                return;
+            }
+            let command = match id {
                 "editor-undo" => "undo",
                 "editor-redo" => "redo",
                 _ => return,
@@ -352,6 +555,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            set_native_menu_state,
             commands::initial_open_paths,
             commands::open_file_dialog,
             commands::save_file_dialog,

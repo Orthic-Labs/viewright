@@ -30,6 +30,9 @@ interface Props {
   devMode?: boolean;
   active?: boolean;
   showSource: boolean;
+  /** Wave 2 Read mode: the MDX preview is inherently read-only (sandboxed iframe); the flag only
+   *  forces the source drawer closed — the drawer is the editing surface. */
+  readOnly?: boolean;
   onChange: (text: string) => void;
   onSave: () => void;
   registerSearchProvider: (provider: SearchProvider | null) => void;
@@ -61,6 +64,7 @@ export function MdxSplitPane({
   onCloseFind,
   onOpenPath,
   onImportGranted,
+  readOnly = false,
   active = true,
 }: Props) {
   const liveText = useEditText(
@@ -91,9 +95,12 @@ export function MdxSplitPane({
   // clobber the other during the toggle. Same invariant as MarkdownSplitPane.tsx:54-64.
   const previewProviderRef = useRef<SearchProvider | null>(null);
   const sourceProviderRef = useRef<SearchProvider | null>(null);
-  useCloseFindOnSurfaceChange(showSource, !!findMode, onCloseFind);
-  const showSourceRef = useRef(showSource);
-  showSourceRef.current = showSource;
+  // Read mode keeps the drawer closed even if a persisted view asks for "source" — the drawer is
+  // the editing surface, and Read never exposes one.
+  const drawer = showSource && !readOnly;
+  useCloseFindOnSurfaceChange(drawer, !!findMode, onCloseFind);
+  const showSourceRef = useRef(drawer);
+  showSourceRef.current = drawer;
   const publish = useCallback(() => {
     registerSearchProvider(
       showSourceRef.current ? sourceProviderRef.current : previewProviderRef.current,
@@ -120,8 +127,6 @@ export function MdxSplitPane({
 
   const startResize = useSplitResize(containerRef, setSourceWidth);
 
-  const drawer = showSource;
-
   return (
     <div ref={containerRef} className="flex h-full min-h-0 min-w-0 bg-ink">
       {/* Preview is ALWAYS mounted (never remounts when the source drawer opens/closes). */}
@@ -145,7 +150,7 @@ export function MdxSplitPane({
               registerSearchProvider={registerPreviewProvider}
               onImportGranted={onImportGranted}
               active={active}
-              printPreview={!showSource}
+              printPreview={!drawer}
             />
           </div>
         </section>

@@ -17,6 +17,10 @@ export type DocFormat =
 // md/html also override the restored mode on open; other formats ignore view entirely.
 export type ViewMode = "preview" | "source" | "interactive";
 
+/** Per-document Read/Edit (PDF: "Markup") mode from the Wave 2 shell. Ephemeral — defaults to
+ *  "read" on open, never persisted (unlike ViewMode, which saveViewState restores per tab). */
+export type ReadEditMode = "read" | "edit";
+
 /** Coerce a persisted/raw view string to a valid ViewMode (legacy `split`→source, `edit`→preview),
  *  returning undefined for anything unrecognized so the open path falls back to the format default. */
 export function normalizeViewMode(raw: string | null | undefined): ViewMode | undefined {

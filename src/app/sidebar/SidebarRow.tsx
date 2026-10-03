@@ -88,10 +88,10 @@ function RowImpl({
         if (onConsumeSuppressedClick(doc.path, event)) return;
         onActivate(doc.path);
       }}
-      className={`group relative flex items-center gap-1.5 py-1.5 pl-3 pr-2 ml-2 transition-[opacity,transform,box-shadow,background-color,color] ${
+      className={`group relative flex h-[34px] items-center gap-1.5 pl-3 pr-2 ml-2 transition-[opacity,transform,box-shadow,background-color,color] ${
         active
-          ? "vr-sidebar-tab-fuse z-10 rounded-l-xl rounded-r-none bg-[var(--reader-surface)] text-[var(--reader-text)]"
-          : "mr-2 rounded-xl text-paper/80 hover:bg-panel-2"
+          ? "vr-sidebar-tab-fuse z-10 rounded-l-[10px] rounded-r-none bg-[var(--reader-surface)] text-[var(--reader-text)]"
+          : "mr-2 rounded-[10px] text-paper/80 hover:bg-panel-2"
       } ${dragging ? "scale-[0.99] opacity-55" : ""} ${dropTarget ? "shadow-[inset_0_2px_0_var(--copper)] bg-copper/10" : ""}`}
     >
       {active && <SidebarTabFuseCurves size={12} />}
@@ -119,7 +119,7 @@ function RowImpl({
         aria-label={accessibleTitle}
       >
         <span className="shrink-0">
-          <FileTypeIcon format={doc.format} path={doc.path} size={18} />
+          <FileTypeIcon format={doc.format} path={doc.path} size={21} />
         </span>
         <span className="truncate">{titleNode ?? title}</span>
         {tabDirty && (

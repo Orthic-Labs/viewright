@@ -63,7 +63,9 @@ export function PreviewChrome({
   canGoForward?: boolean;
   onBack?: () => void;
   onForward?: () => void;
-  trailing: ChromeTrailing;
+  /** Optional — Wave 2 Read mode on editable formats omits it entirely (the source drawer is an
+   *  editing surface, so its toggle must not render). */
+  trailing?: ChromeTrailing;
   findBar?: ReactNode;
   findMode?: DocumentSearchMode;
   onRequestFind?: () => void;
@@ -137,14 +139,16 @@ export function PreviewChrome({
 
         <div className="ml-auto flex shrink-0 items-center gap-2">
           <ViewportSwitch value={viewport} onChange={onViewport} />
-          <ChromeButton
-            ariaLabel={trailing.ariaLabel}
-            active={trailing.active}
-            onClick={trailing.onClick}
-            className="px-2.5"
-          >
-            {trailing.label}
-          </ChromeButton>
+          {trailing && (
+            <ChromeButton
+              ariaLabel={trailing.ariaLabel}
+              active={trailing.active}
+              onClick={trailing.onClick}
+              className="px-2.5"
+            >
+              {trailing.label}
+            </ChromeButton>
+          )}
         </div>
       </div>
       <DocumentToolbarSearch

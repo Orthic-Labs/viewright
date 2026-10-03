@@ -118,7 +118,7 @@ function CollapsedTabButton({
           className={`absolute left-1 right-1 h-0.5 rounded-full bg-copper ${tabDragVisual.position === "after" ? "-bottom-1" : "-top-1"}`}
         />
       )}
-      <FileTypeIcon format={d.format} path={d.path} size={18} />
+      <FileTypeIcon format={d.format} path={d.path} size={21} />
     </button>
   );
 }

@@ -213,6 +213,7 @@ export function PdfViewer({
   registerPdfSave,
   registerPdfSavePlan,
   onDirtyChange,
+  readOnly = false,
 }: {
   documentPath: string;
   url?: string;
@@ -240,6 +241,9 @@ export function PdfViewer({
   /** Reflects whether unsaved annotation-editor edits exist (pdf.js annotation storage is dirty).
    *  The app can use this the same way it uses `docxDirty` for the tab's dirty indicator. */
   onDirtyChange?: (dirty: boolean) => void;
+  /** Wave 2 Read mode: annotation tools, source-text edit, and OCR stay off — the viewer is a
+   *  pure reader. Entering Read commits any in-flight draft and drops active edit modes. */
+  readOnly?: boolean;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const benchmarkEnabled = isPdfBenchEnabled();
@@ -626,6 +630,16 @@ export function PdfViewer({
     [editSession, handleCommitDraft, pdfEditor],
   );
 
+  // Wave 2 Read mode: drop every active edit surface — annotation mode back to "none", and the
+  // source-text session exits through setTextEditActive(false) so an in-flight draft COMMITS
+  // rather than being silently discarded.
+  useEffect(() => {
+    if (!readOnly) return;
+    if (pdfEditor.mode !== "none") pdfEditor.setMode("none");
+    if (editSession.session.mode === "edit") setTextEditActive(false);
+    else editSession.cancelDraft();
+  }, [readOnly, pdfEditor, editSession, setTextEditActive]);
+
   // §6.2: Cmd/Ctrl+Z outside text composition drives pdf.js's unified command history (annotations
   // + source edits together); Cmd/Ctrl+Z while a native text input/contenteditable is focused keeps
   // that element's own native undo (we simply don't intercept the key in that case).
@@ -646,10 +660,12 @@ export function PdfViewer({
       }
     };
     const undo = () => {
+      if (readOnly) return;
       if (!saveLockedRef.current && !savePlan.isReloadRequired())
         pdfEditor.uiManagerRef.current?.undo();
     };
     const redo = () => {
+      if (readOnly) return;
       if (!saveLockedRef.current && !savePlan.isReloadRequired())
         pdfEditor.uiManagerRef.current?.redo();
     };
@@ -664,6 +680,12 @@ export function PdfViewer({
       if (target?.closest?.("input, textarea, [contenteditable='true']")) return;
       if (!isHistoryShortcut(event)) return;
       event.preventDefault();
+      // Read mode: the UIManager from a prior Markup session is still mounted — swallow the
+      // shortcut here so neither this pane nor pdf.js's own window listener mutates history.
+      if (readOnly) {
+        event.stopImmediatePropagation();
+        return;
+      }
       // pdf.js's AnnotationEditorUIManager also installs a window keydown listener. This pane
       // owns history routing, so stop its listener after handling the shortcut; otherwise one
       // keystroke can enter a stale/destroyed CommandManager during tab/document transitions.
@@ -681,7 +703,7 @@ export function PdfViewer({
       window.removeEventListener("keydown", onKeyDown, true);
       document.removeEventListener("keydown", onEditableHistoryKeyDown);
     };
-  }, [active, pdfEditor.uiManagerRef, savePlan]);
+  }, [active, readOnly, pdfEditor.uiManagerRef, savePlan]);
 
   // A viewport transform rebuilds text-layer DOM & invalidates cached geometry. Discard (not
   // commit — matches the prior pdfTextEdit behavior) any transient draft instead of leaving a
@@ -1610,6 +1632,7 @@ export function PdfViewer({
           currentPageScanned={pdfOcr.currentPageScanned}
           ocrState={pdfOcr.currentPageState.status}
           ocrErrorMessage={ocrErrorMessage}
+          // OCR adds searchable overlays without changing the file, so Live Text stays in Read.
           onRecognize={() => void pdfOcr.recognizeCurrentPage()}
           documentOcrState={pdfOcr.documentOcrState}
           onRecognizeDocument={() => void pdfOcr.recognizeDocument()}
@@ -1620,12 +1643,15 @@ export function PdfViewer({
           editorMode={pdfEditor.mode}
           editorReady={!!pdfDoc}
           editorDirty={pdfEditor.dirty}
-          onSetEditorMode={handleSetAnnotationMode}
+          onSetEditorMode={readOnly ? undefined : handleSetAnnotationMode}
           freeTextSize={pdfEditor.freeTextSize}
           onFreeTextSizeChange={pdfEditor.setFreeTextSize}
           onAddImageStamp={pdfEditor.addImageStamp}
           textEditActive={editSession.session.mode === "edit"}
-          onToggleTextEdit={() => setTextEditActive(editSession.session.mode !== "edit")}
+          onToggleTextEdit={
+            readOnly ? undefined : () => setTextEditActive(editSession.session.mode !== "edit")
+          }
+          readOnly={readOnly}
         />
 
         <PdfViewerBody
@@ -1640,6 +1666,7 @@ export function PdfViewer({
           scale={scale}
           renderErrors={renderErrors}
           ocrLinesByPage={effectiveOcrLinesByPage}
+          floatingBar={!readOnly}
           scrollRef={scrollRef}
           slotRefs={slotRefs}
           onSelectDestination={goToDest}

@@ -7,7 +7,6 @@ import type { LoadedDocument } from "../../documents/types";
 import type { FileEntry } from "../../state/library";
 import { LiveTitle } from "../LiveTitle";
 import { AppearanceMenu } from "../../settings/AppearanceMenu";
-import { isMac } from "../../platform";
 import { Gear } from "@phosphor-icons/react/dist/icons/Gear";
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/icons/MagnifyingGlass";
 import { Palette } from "@phosphor-icons/react/dist/icons/Palette";
@@ -123,7 +122,7 @@ export function SidebarExpandedPanel({
       <div
         data-vr-sidebar-titlebar
         data-tauri-drag-region
-        className={`relative flex items-center justify-end px-3 ${isMac() ? "h-8" : "h-9"}`}
+        className="relative flex h-[52px] items-center justify-end px-3"
       >
         <HeaderBtn title="Collapse sidebar" onClick={() => setOpen(false)}>
           <PanelIcon />
@@ -138,9 +137,7 @@ export function SidebarExpandedPanel({
           data-vr-sidebar-documents-header
           className="flex items-center justify-between px-4 py-1"
         >
-          <div className="font-sans text-[10px] uppercase tracking-[0.2em] text-muted-2">
-            Documents
-          </div>
+          <div className="font-sans text-[11px] font-semibold text-muted-2">Documents</div>
           <div className="-mr-1 flex items-center gap-1">
             {sorted.length >= 2 && onSearchAll && (
               <HeaderBtn title="Search contents of open documents" onClick={onSearchAll}>
@@ -175,27 +172,35 @@ export function SidebarExpandedPanel({
           )}
         </div>
         {sorted.length > 4 && (
-          <div className="relative px-3 pb-1.5">
-            <input
-              data-vr-filter-input
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-              onKeyDown={(e) => e.key === "Escape" && setFilter("")}
-              aria-label="Filter open documents"
-              placeholder="Filter names…"
-              className="vr-focus w-full rounded border border-line bg-panel-2 py-1 pl-2 pr-8 font-sans text-xs text-paper placeholder:text-muted-2 focus:border-copper/60"
-            />
-            {filter && (
-              <button
-                type="button"
-                onClick={() => setFilter("")}
-                aria-label="Clear document filter"
-                title="Clear"
-                className="vr-focus absolute right-3 top-0 flex h-7 w-7 items-center justify-center rounded font-sans text-xs text-muted hover:bg-ink/40 hover:text-paper"
-              >
-                &#x2715;
-              </button>
-            )}
+          <div className="px-3 pb-1.5">
+            <div className="flex items-center gap-1.5 rounded-full border border-line bg-panel-2 px-2.5 transition-colors focus-within:border-copper/60">
+              <MagnifyingGlass
+                size={12}
+                weight="regular"
+                aria-hidden="true"
+                className="shrink-0 text-muted-2"
+              />
+              <input
+                data-vr-filter-input
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+                onKeyDown={(e) => e.key === "Escape" && setFilter("")}
+                aria-label="Filter open documents"
+                placeholder="Filter names…"
+                className="vr-focus min-w-0 flex-1 rounded-full bg-transparent py-1 font-sans text-xs text-paper placeholder:text-muted-2"
+              />
+              {filter && (
+                <button
+                  type="button"
+                  onClick={() => setFilter("")}
+                  aria-label="Clear document filter"
+                  title="Clear"
+                  className="vr-focus flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-sans text-xs text-muted hover:bg-ink/40 hover:text-paper"
+                >
+                  &#x2715;
+                </button>
+              )}
+            </div>
           </div>
         )}
         <div

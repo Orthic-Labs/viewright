@@ -63,6 +63,8 @@ interface ImageViewerShellProps extends ToolbarHandlers {
   stageSize: ImageSize | null;
   imageSize: ImageSize | null;
   tool: ImageTool;
+  /** Wave 2 Read mode — the toolbar hides every edit affordance; viewing controls stay. */
+  readOnly?: boolean;
   edit: NativeImageEdit;
   cropDraft: CropRect | null;
   cropRatio: number | null;
@@ -98,6 +100,7 @@ export function ImageViewerShell({
   stageSize,
   imageSize,
   tool,
+  readOnly = false,
   edit,
   cropDraft,
   cropRatio,
@@ -147,6 +150,7 @@ export function ImageViewerShell({
     <div className="flex h-full min-h-0 flex-col bg-ink">
       <ImageViewerToolbar
         tool={tool}
+        readOnly={readOnly}
         zoomLabel={`${Math.round(view.zoom * 100)}%`}
         fitActive={view.mode === "fit"}
         actualActive={view.mode === "actual" && view.zoom === 1}

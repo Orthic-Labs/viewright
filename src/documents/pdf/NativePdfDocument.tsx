@@ -1,4 +1,12 @@
-import { lazy, Suspense, useCallback, useRef, useState, type ComponentProps } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+} from "react";
 import { isMac } from "../../platform";
 import { errorMessage } from "../../state/errors";
 import { logError } from "../../state/diagnostics";
@@ -23,8 +31,17 @@ type Props = ComponentProps<typeof LegacyPdfViewer>;
  * its renderer mounted so annotations, source commands & undo history retain their existing owner.
  */
 export function NativePdfDocument(props: Props) {
+  const readOnly = props.readOnly ?? true;
   const [legacy, setLegacy] = useState(() => !supportsNativePdfReading());
   const [editingAction, setEditingAction] = useState<NativePdfEditingAction>();
+  // Wave 2: Markup hands off to the PDF.js editor permanently for this document — the editor's
+  // document lifetime rule (annotations, source commands & undo keep their existing owner) makes
+  // a return to the native reader destructive, so Read after Markup renders the same editor in
+  // its read-only mode instead of remounting PDFKit.
+  useEffect(() => {
+    if (!readOnly) setLegacy(true);
+  }, [readOnly]);
+  const showNative = !legacy && readOnly;
   const viewRef = useRef<ViewMeta | undefined>(props.initialView);
   const onViewState = useCallback(
     (view: ViewMeta) => {
@@ -51,14 +68,7 @@ export function NativePdfDocument(props: Props) {
         </div>
       }
     >
-      {legacy ? (
-        <PdfViewer
-          {...props}
-          initialView={viewRef.current}
-          initialEditingAction={editingAction}
-          onViewState={onViewState}
-        />
-      ) : (
+      {showNative ? (
         <MacPdfReadPane
           key={props.url ?? props.documentPath}
           documentPath={props.documentPath}
@@ -74,6 +84,15 @@ export function NativePdfDocument(props: Props) {
           onRequestReplace={props.onRequestReplace}
           onRequestEditing={requestEditing}
           onRequestFallback={fallback}
+          readOnly
+        />
+      ) : (
+        <PdfViewer
+          {...props}
+          readOnly={readOnly}
+          initialView={viewRef.current}
+          initialEditingAction={editingAction}
+          onViewState={onViewState}
         />
       )}
     </Suspense>
