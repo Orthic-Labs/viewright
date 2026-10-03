@@ -2,7 +2,7 @@
 
 Last updated: 2026-10-03
 
-## 0.1.135 UI rendering repair — source verified
+## 0.1.135 UI rendering repair — Mac installed
 
 - Replaced hard gradient corner cutouts with antialiased SVG curves for content & active tabs.
   File badges now centre by their box rather than an inline baseline.
@@ -10,7 +10,15 @@ Last updated: 2026-10-03
   Autosave uses one label & conventional switch state. Expanded & collapsed tabs show unsaved
   markers for text, block, PDF, DOCX & image edits, including background documents.
 - Typecheck, 2,412 frontend tests & production build pass. Hidden browser replay verifies
-  background dirty markers, save clearing, badge alignment & smooth 1× curves.
+  background dirty markers, save clearing & exactly centred badges. Paper & Night captures
+  pass at 1366×768 with 1× & 2× density; Paper toolbar contrast is 4.62:1.
+- Signed/notarized universal seal `viewright-0.1.135-a919e886` built from
+  `a919e886227c25089345770f1be8726a1ecd20f6` & installed at `/Applications/ViewRight.app`.
+  Installed executable matches sealed bytes; codesign, Gatekeeper, stapler & both slices pass.
+  Installed WKWebView replay verifies Paper, Night, collapsed sidebar, dirty markers, Mac
+  shortcut labels & PDF framing on current 1× display. All 48 original runtime files restored
+  with matching hashes; unrelated local edits preserved. QA processes stopped.
+  Receipts & captures: `.cache/ui-fixes-20261003/`. No R2 publication performed.
 
 ## 0.1.134 audit remediation — Mac installed
 
