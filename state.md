@@ -31,6 +31,13 @@ Last updated: 2026-10-04
   `pnpm verify:guards` reports four existing redesign guard failures in App, DocActionBar & brand
   checks; those source files are unchanged by this repair.
 
+## 0.1.140 glass & Auto default — source verified
+
+- Frosted, theme-tinted floating controls; macOS native sidebar material behind see-through chrome
+  with an opaque document pane & real 24px corner. Windows Mica flagged off pending approval.
+- Auto is the default theme; sidebar Appearance owns theme & interface font; Aa is text size.
+- Typecheck, 2,421 tests, build, rustfmt pass; hidden browser previews Mac & Windows material.
+
 ## 0.1.139 fuller sidebar names — source verified
 
 - Unsaved documents are named by their first line (≤60 chars); inactive sidebar rows overlay
