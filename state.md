@@ -14,6 +14,12 @@ Last updated: 2026-10-04
   `pnpm verify:guards` reports four existing redesign guard failures in App, DocActionBar & brand
   checks; those source files are unchanged by this repair.
 
+## 0.1.139 fuller sidebar names — source verified
+
+- Unsaved documents are named by their first line (≤60 chars); inactive sidebar rows overlay
+  pin/close on hover so names use the full row width (154px → 220px measured).
+- Typecheck & 2,421 frontend tests pass.
+
 ## 0.1.138 shell redesign & four solid themes — source verified
 
 - Fused sidebar/title bar, 24px content corner & fused active row kept; title, toolbar pills,
