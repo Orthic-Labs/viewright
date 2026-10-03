@@ -140,6 +140,19 @@
   --doc-fg: color-mix(in srgb, var(--paper) 90%, transparent);
 }
 
+/* Glass + window-material knobs keyed to the theme MODE (data-theme on <html>, set by
+   applySettings) — never per-theme-id. Light themes take a bright inset top highlight and a
+   lighter chrome wash; dark themes take a faint highlight and a heavier wash so chrome text
+   stays readable over whatever shows through the native window material. */
+:root {
+  --vr-glass-hi: rgb(255 255 255 / 0.6);
+  --vr-material-chrome-alpha: 0.55;
+}
+[data-theme="dark"] {
+  --vr-glass-hi: rgb(255 255 255 / 0.08);
+  --vr-material-chrome-alpha: 0.62;
+}
+
 html, body, #root { height: 100%; margin: 0; overflow: hidden; }
 
 body {
@@ -937,18 +950,50 @@ body {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--copper) 42%, transparent);
 }
 
-/* Floating capsule — the Wave 1 chrome idiom. Solid panel-2 token, hairline line border, soft
-   shadow. No translucency, no backdrop-filter, no gradient (locked). Shared by toolbar pill
-   groups, the find capsule, the bottom stats pill and toasts; each consumer sets its own height. */
+/* Floating capsule — the shared frosted-glass idiom for every floating control: toolbar pill
+   groups, the Read/Edit control, floating format/markup/image bars, find capsules, the bottom
+   stats pill and toasts; each consumer sets its own height. Panel token at 72% — inside
+   .vr-chrome --panel remaps to the chrome token, so title-bar capsules pick up the chrome tint
+   for free — with a 0.5px hairline, a blur(20px) saturate(1.6) backdrop, an inset top highlight
+   keyed to the theme mode, and the existing soft shadow. No gradients. */
 .vr-capsule {
   display: flex;
   align-items: center;
-  border: 1px solid var(--line);
+  border: 0.5px solid var(--line);
   border-radius: 999px;
-  background: var(--panel-2);
+  background: rgb(var(--panel-rgb) / 0.72);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
   box-shadow:
+    inset 0 1px 0 var(--vr-glass-hi),
     0 1px 2px rgb(0 0 0 / 0.10),
     0 6px 18px rgb(0 0 0 / 0.16);
+}
+
+/* Floating-panel glass — the same recipe on the elevated panel-2 token (chrome-2 inside
+   .vr-chrome) for the command palette, the Aa + Appearance popovers, menu panels and the Info
+   inspector. --vr-glass-rgb picks the tint channel; --vr-glass-solid is the surface the
+   reduced-transparency fallback restores. */
+.vr-glass-panel {
+  --vr-glass-rgb: var(--panel-2-rgb);
+  --vr-glass-solid: var(--panel-2);
+  border: 0.5px solid var(--line);
+  background: rgb(var(--vr-glass-rgb) / 0.72);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow:
+    inset 0 1px 0 var(--vr-glass-hi),
+    0 12px 32px rgb(0 0 0 / 0.16),
+    0 24px 64px rgb(0 0 0 / 0.22);
+}
+
+/* The Info inspector docks against the window edge rather than floating: keep its single left
+   hairline, skip the floating shadow, and tint it with panel (not panel-2). */
+#vr-info-inspector.vr-glass-panel {
+  --vr-glass-rgb: var(--panel-rgb);
+  --vr-glass-solid: var(--panel);
+  border-width: 0 0 0 0.5px;
+  box-shadow: inset 0 1px 0 var(--vr-glass-hi);
 }
 
 /* The shared FindBar mounts inside per-format wrappers in src/documents/** (locked), which anchor
@@ -995,6 +1040,89 @@ body {
 }
 .vr-capsule-scroll::-webkit-scrollbar {
   display: none;
+}
+
+/* ── Native window material ──────────────────────────────────────────────────────────────
+   data-vr-material on <html> (set at boot in main.tsx — "mac" in Tauri on macOS; "win" only
+   once VR_WINDOWS_MATERIAL ships) means the OS window provides the backdrop behind a
+   transparent webview: macOS sidebar vibrancy now, Windows Mica later. Root containers stop
+   painting, chrome surfaces keep only a theme-tinted wash (--vr-material-chrome-alpha: 55%
+   light / 62% dark) so the material shows through, and the document content plane stays
+   fully opaque so document text never sits on the desktop. */
+html[data-vr-material],
+html[data-vr-material] body,
+html[data-vr-material] #root {
+  background: transparent;
+}
+
+/* One tint for the whole window, so every non-page pixel (sidebar, title band, inspector and the
+   area outside the 24px corner curve) shows the same material; the chrome pieces stay clear on top. */
+html[data-vr-material] .vr-app-root {
+  background: rgb(var(--chrome-rgb) / var(--vr-material-chrome-alpha));
+}
+html[data-vr-material] .vr-sidebar-shell,
+html[data-vr-material] header.vr-chrome,
+html[data-vr-material] #vr-info-inspector {
+  background: transparent;
+}
+
+/* The 24px content corner is a chrome-painted SVG patch — it can't match see-through chrome,
+   so under material the plane takes a real radius (it already clips overflow) and lets the
+   material show outside the curve. The top-right joins in while the Info inspector — also
+   chrome — is open. The fused active-tab curves (SidebarTabFuseCurves) are reader-surface
+   coloured and stay. */
+html[data-vr-material] [data-vr-content-corner] {
+  display: none;
+}
+html[data-vr-material] [data-vr-content-plane] {
+  overflow: hidden;
+  border-top-left-radius: 24px;
+}
+html[data-vr-material] [data-vr-content-plane]:has(+ #vr-info-inspector) {
+  border-top-right-radius: 24px;
+}
+
+/* Browser-QA preview only (?qaMaterial=mac|win outside Tauri): paint a neutral sample desktop
+   behind the see-through chrome so screenshots can judge the tint — flat #5B6B82 plus two
+   soft blurred solid washes for photo-like depth. Solid colours, no gradients. */
+html[data-vr-qa-desktop] {
+  background: #5b6b82;
+}
+html[data-vr-qa-desktop] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: #5b6b82;
+  box-shadow:
+    inset 12vmax 8vmax 30vmax rgb(111 127 151 / 0.85),
+    inset -14vmax -10vmax 34vmax rgb(70 86 110 / 0.9);
+}
+
+/* Reduced transparency: every glass surface collapses back to the solid colour it replaced,
+   and under material the chrome goes fully opaque while the painted SVG corner returns — a
+   rounded plane would otherwise open a see-through notch in a frame the user asked to be
+   opaque. */
+@media (prefers-reduced-transparency: reduce) {
+  .vr-capsule {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--panel-2);
+  }
+  .vr-glass-panel {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--vr-glass-solid);
+  }
+  html[data-vr-material] .vr-app-root {
+    background: var(--chrome);
+  }
+  html[data-vr-material] [data-vr-content-corner] {
+    display: block;
+  }
+  html[data-vr-material] [data-vr-content-plane] {
+    border-radius: 0;
+  }
 }
 
 /* Read-mode Markdown — the editor is non-editable, so hide its inline edit affordances (block

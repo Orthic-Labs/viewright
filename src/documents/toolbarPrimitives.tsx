@@ -287,7 +287,7 @@ export function Dropdown({
               minWidth: panelWidth ?? Math.max(minWidth, pos.minW),
               maxWidth: "calc(100vw - 16px)",
             }}
-            className="no-print z-[100] max-h-72 w-max overflow-y-auto rounded-lg border border-line bg-panel-2 py-1 font-sans text-[11px] shadow-xl"
+            className="no-print vr-glass-panel z-[100] max-h-72 w-max overflow-y-auto rounded-lg py-1 font-sans text-[11px]"
           >
             {children(() => setOpen(false))}
           </div>,

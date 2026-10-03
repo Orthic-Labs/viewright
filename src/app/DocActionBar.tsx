@@ -213,7 +213,7 @@ function NativeDocumentMenus(
 
 export const DocumentModeControls = memo(DocumentModeControlsImpl);
 
-// Right-side toolbar controls group into 38px capsules (.vr-capsule): solid panel token, hairline
+// Right-side toolbar controls group into 38px capsules (.vr-capsule): frosted panel glass, hairline
 // border, soft shadow. The switch inside is a 32px round pill; its active state is the primary
 // token at ~14% fill with the accent foreground (text-copper-hi resolves to paper inside chrome).
 function DocumentModeControlsImpl({

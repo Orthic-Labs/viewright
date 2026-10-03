@@ -84,14 +84,12 @@ afterEach(() => {
 });
 
 describe("SettingsPanel editor settings", () => {
-  it("migrates the old copper default to the ViewRight brand paper theme", () => {
+  it("migrates the old copper default to the system-following default", () => {
     localStorage.setItem("vr.settings.v1", JSON.stringify({ themeId: "ink-copper" }));
 
     renderSettingsPanel();
 
-    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").themeId).toBe(
-      "viewright-paper",
-    );
+    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").themeId).toBe("auto");
   });
 
   it("preserves an explicitly customized copper theme", () => {
