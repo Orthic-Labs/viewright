@@ -4,7 +4,13 @@
 // Extracted verbatim from Sidebar.tsx as part of the 2026-07-02 decomposition plan (V-K) — the
 // collapsed-state half of the "SidebarTabsList" shell slice.
 import { createPortal } from "react-dom";
-import type { MouseEvent, PointerEvent as ReactPointerEvent, ReactNode, RefObject } from "react";
+import type {
+  KeyboardEvent,
+  MouseEvent,
+  PointerEvent as ReactPointerEvent,
+  ReactNode,
+  RefObject,
+} from "react";
 import type { LoadedDocument } from "../../documents/types";
 import type { FileEntry } from "../../state/library";
 import { Gear } from "@phosphor-icons/react/dist/icons/Gear";
@@ -14,12 +20,106 @@ import { RailBtn } from "./SidebarPrimitives";
 import { DocumentMenu } from "./SidebarDocumentMenu";
 import { NewOpenMenu, RecentsMenu } from "./SidebarMenus";
 import type { CollapsedCloseState } from "./useSidebarCollapsedClose";
+import { useTabDirty } from "./SidebarRow";
 
 type TabDragVisual = {
   fromPath: string;
   toPath: string | null;
   position: "before" | "after";
 } | null;
+
+function CollapsedTabButton({
+  active,
+  beginPointerTabDrag,
+  consumeSuppressedClick,
+  d,
+  dirtyHint,
+  handleCollapsedTabKeyDown,
+  isDirty,
+  logEvent,
+  onActivate,
+  onClose,
+  onContextMenu,
+  setCollapsedTabButtonRef,
+  subscribeDirty,
+  tabDragVisual,
+  titleFor,
+  collapsedCloseDetail,
+}: {
+  active: boolean;
+  beginPointerTabDrag: (path: string, event: ReactPointerEvent) => void;
+  consumeSuppressedClick: (path: string, event: MouseEvent) => boolean;
+  d: LoadedDocument;
+  dirtyHint: boolean;
+  handleCollapsedTabKeyDown: (path: string) => (event: KeyboardEvent<HTMLButtonElement>) => void;
+  isDirty: (doc: LoadedDocument) => boolean;
+  logEvent: (event: string, detail: string) => void;
+  onActivate: (path: string) => void;
+  onClose: (path: string) => void;
+  onContextMenu: (event: MouseEvent) => void;
+  setCollapsedTabButtonRef: (path: string) => (node: HTMLButtonElement | null) => void;
+  subscribeDirty: (path: string, cb: () => void) => () => void;
+  tabDragVisual: TabDragVisual;
+  titleFor: (doc: LoadedDocument) => string;
+  collapsedCloseDetail: (path: string, reason: string) => string;
+}) {
+  const dirty = useTabDirty(d, dirtyHint, isDirty, subscribeDirty);
+  const title = titleFor(d);
+  const label = `${title}${dirty ? " — Unsaved edits" : ""}`;
+  return (
+    <button
+      type="button"
+      ref={setCollapsedTabButtonRef(d.path)}
+      data-vr-tab-path={d.path}
+      data-vr-tab-dragging={tabDragVisual?.fromPath === d.path ? "true" : undefined}
+      data-vr-tab-drop-target={tabDragVisual?.toPath === d.path ? "true" : undefined}
+      data-vr-tab-drop-position={
+        tabDragVisual?.toPath === d.path ? tabDragVisual.position : undefined
+      }
+      onKeyDown={handleCollapsedTabKeyDown(d.path)}
+      onClick={(event) => {
+        if (consumeSuppressedClick(d.path, event)) return;
+        logEvent("sidebar:collapsed-tab:activate", collapsedCloseDetail(d.path, "click"));
+        onActivate(d.path);
+      }}
+      onPointerDown={(event) => beginPointerTabDrag(d.path, event)}
+      onAuxClick={(event) => {
+        if (event.button === 1) {
+          event.preventDefault();
+          onClose(d.path);
+        }
+      }}
+      onContextMenu={onContextMenu}
+      title={title}
+      aria-label={label}
+      className={`relative flex h-8 items-center justify-center transition-[opacity,transform,box-shadow,background-color,color] ${
+        active
+          ? "vr-collapsed-tab-fuse z-10 w-full rounded-l-lg rounded-r-none bg-[var(--reader-surface)] text-[var(--reader-text)]"
+          : "mx-auto w-8 rounded-md text-muted hover:bg-panel-2 hover:text-paper"
+      } ${tabDragVisual?.fromPath === d.path ? "scale-95 opacity-55" : ""} ${tabDragVisual?.toPath === d.path ? "ring-2 ring-copper/80 ring-offset-2 ring-offset-panel" : ""}`}
+    >
+      {dirty && (
+        <span
+          data-vr-tab-dirty-indicator
+          aria-hidden="true"
+          className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-copper"
+        />
+      )}
+      {active && tabDragVisual?.toPath !== d.path && tabDragVisual?.fromPath !== d.path && (
+        <span
+          data-vr-active-marker
+          className="absolute left-1 top-1.5 h-5 w-0.5 rounded-full bg-copper"
+        />
+      )}
+      {tabDragVisual?.toPath === d.path && (
+        <span
+          className={`absolute left-1 right-1 h-0.5 rounded-full bg-copper ${tabDragVisual.position === "after" ? "-bottom-1" : "-top-1"}`}
+        />
+      )}
+      <FileTypeIcon format={d.format} path={d.path} size={18} />
+    </button>
+  );
+}
 
 export function SidebarCollapsedRail({
   activePath,
@@ -32,6 +132,7 @@ export function SidebarCollapsedRail({
   collapsedRailRef,
   compact,
   consumeSuppressedClick,
+  dirtyPaths,
   closeCollapsedTab,
   docMenu,
   handleCollapsedCloseKeyDown,
@@ -66,8 +167,10 @@ export function SidebarCollapsedRail({
   setRecentsOpen,
   showCollapsedCloseFor,
   sorted,
+  subscribeDirty,
   tabDragVisual,
   titleFor,
+  isDirty,
 }: {
   activePath: string | null;
   beginPointerTabDrag: (path: string, event: ReactPointerEvent) => void;
@@ -79,6 +182,7 @@ export function SidebarCollapsedRail({
   collapsedRailRef: RefObject<HTMLElement | null>;
   compact: boolean;
   consumeSuppressedClick: (path: string, event: MouseEvent) => boolean;
+  dirtyPaths: ReadonlySet<string>;
   closeCollapsedTab: (path: string, reason: string) => void;
   docMenu: { doc: LoadedDocument; x: number; y: number } | null;
   handleCollapsedCloseKeyDown: (event: React.KeyboardEvent<HTMLButtonElement>) => void;
@@ -119,8 +223,10 @@ export function SidebarCollapsedRail({
     reason: "pointerenter" | "focus",
   ) => void;
   sorted: LoadedDocument[];
+  subscribeDirty: (path: string, cb: () => void) => () => void;
   tabDragVisual: TabDragVisual;
   titleFor: (doc: LoadedDocument) => string;
+  isDirty: (doc: LoadedDocument) => boolean;
 }): ReactNode {
   // Collapsed rail stays thin (48px). The first control is nudged down 2px so its centerline matches
   // the Windows titlebar menu row without introducing a divider sliver at the rounded content corner.
@@ -188,57 +294,24 @@ export function SidebarCollapsedRail({
                 onFocus={(event) => showCollapsedCloseFor(d.path, event.currentTarget, "focus")}
                 onBlur={hideCollapsedCloseOnBlur(d.path)}
               >
-                <button
-                  type="button"
-                  ref={setCollapsedTabButtonRef(d.path)}
-                  data-vr-tab-path={d.path}
-                  data-vr-tab-dragging={tabDragVisual?.fromPath === d.path ? "true" : undefined}
-                  data-vr-tab-drop-target={tabDragVisual?.toPath === d.path ? "true" : undefined}
-                  data-vr-tab-drop-position={
-                    tabDragVisual?.toPath === d.path ? tabDragVisual.position : undefined
-                  }
-                  onKeyDown={handleCollapsedTabKeyDown(d.path)}
-                  onClick={(event) => {
-                    if (consumeSuppressedClick(d.path, event)) return;
-                    logEvent(
-                      "sidebar:collapsed-tab:activate",
-                      collapsedCloseDetail(d.path, "click"),
-                    );
-                    onActivate(d.path);
-                  }}
-                  onPointerDown={(e) => beginPointerTabDrag(d.path, e)}
-                  onAuxClick={(e) => {
-                    if (e.button === 1) {
-                      e.preventDefault();
-                      onClose(d.path);
-                    }
-                  }}
-                  onContextMenu={(e) => openDocumentMenu(d, e)}
-                  // Collapsed tabs have no visible text; the next structural sidebar render refreshes the
-                  // tooltip/label. The expanded tab title below subscribes at text-node level while typing.
-                  title={titleFor(d)}
-                  aria-label={titleFor(d)}
-                  className={`relative flex h-8 items-center justify-center transition-[opacity,transform,box-shadow,background-color,color] ${
-                    active
-                      ? "vr-collapsed-tab-fuse z-10 w-full rounded-l-lg rounded-r-none bg-[var(--reader-surface)] text-[var(--reader-text)]"
-                      : "mx-auto w-8 rounded-md text-muted hover:bg-panel-2 hover:text-paper"
-                  } ${tabDragVisual?.fromPath === d.path ? "scale-95 opacity-55" : ""} ${tabDragVisual?.toPath === d.path ? "ring-2 ring-copper/80 ring-offset-2 ring-offset-panel" : ""}`}
-                >
-                  {active &&
-                    tabDragVisual?.toPath !== d.path &&
-                    tabDragVisual?.fromPath !== d.path && (
-                      <span
-                        data-vr-active-marker
-                        className="absolute left-1 top-1.5 h-5 w-0.5 rounded-full bg-copper"
-                      />
-                    )}
-                  {tabDragVisual?.toPath === d.path && (
-                    <span
-                      className={`absolute left-1 right-1 h-0.5 rounded-full bg-copper ${tabDragVisual.position === "after" ? "-bottom-1" : "-top-1"}`}
-                    />
-                  )}
-                  <FileTypeIcon format={d.format} path={d.path} size={18} />
-                </button>
+                <CollapsedTabButton
+                  active={active}
+                  beginPointerTabDrag={beginPointerTabDrag}
+                  collapsedCloseDetail={collapsedCloseDetail}
+                  consumeSuppressedClick={consumeSuppressedClick}
+                  d={d}
+                  dirtyHint={dirtyPaths.has(d.path)}
+                  handleCollapsedTabKeyDown={handleCollapsedTabKeyDown}
+                  isDirty={isDirty}
+                  logEvent={logEvent}
+                  onActivate={onActivate}
+                  onClose={onClose}
+                  onContextMenu={(event) => openDocumentMenu(d, event)}
+                  setCollapsedTabButtonRef={setCollapsedTabButtonRef}
+                  subscribeDirty={subscribeDirty}
+                  tabDragVisual={tabDragVisual}
+                  titleFor={titleFor}
+                />
               </div>
             );
           })}

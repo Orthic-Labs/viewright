@@ -7,6 +7,8 @@
 // the callbacks are useCallback'd in the parent and take the path/doc as an argument (not pre-bound).
 import {
   memo,
+  useEffect,
+  useState,
   type MouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
@@ -17,10 +19,28 @@ import { StarIcon } from "./SidebarIcons";
 
 export const Row = memo(RowImpl);
 
+export function useTabDirty(
+  doc: LoadedDocument,
+  dirtyHint: boolean,
+  isDirty: (doc: LoadedDocument) => boolean,
+  subscribeDirty: (path: string, cb: () => void) => () => void,
+) {
+  const [observedDirty, setObservedDirty] = useState(() => isDirty(doc));
+  useEffect(() => {
+    const sync = () => setObservedDirty(isDirty(doc));
+    sync();
+    return subscribeDirty(doc.path, sync);
+  }, [doc, isDirty, subscribeDirty]);
+  return dirtyHint || observedDirty;
+}
+
 function RowImpl({
   doc,
   title,
   titleNode,
+  dirty,
+  isDirty,
+  subscribeDirty,
   active,
   pinned,
   onActivate,
@@ -36,6 +56,9 @@ function RowImpl({
   doc: LoadedDocument;
   title: string;
   titleNode?: ReactNode;
+  dirty: boolean;
+  isDirty: (doc: LoadedDocument) => boolean;
+  subscribeDirty: (path: string, cb: () => void) => () => void;
   active: boolean;
   pinned: boolean;
   onActivate: (p: string) => void;
@@ -48,6 +71,8 @@ function RowImpl({
   dropPosition?: "before" | "after";
   onContextMenu: (doc: LoadedDocument, event: MouseEvent) => void;
 }) {
+  const tabDirty = useTabDirty(doc, dirty, isDirty, subscribeDirty);
+  const accessibleTitle = `${title}${tabDirty ? " — Unsaved edits" : ""}`;
   return (
     <div
       data-vr-tab-path={doc.path}
@@ -89,11 +114,19 @@ function RowImpl({
         }}
         className="flex min-w-0 flex-1 items-center gap-2 text-left font-sans text-sm"
         title={doc.path}
+        aria-label={accessibleTitle}
       >
         <span className="shrink-0">
           <FileTypeIcon format={doc.format} path={doc.path} size={18} />
         </span>
         <span className="truncate">{titleNode ?? title}</span>
+        {tabDirty && (
+          <span
+            data-vr-tab-dirty-indicator
+            aria-hidden="true"
+            className="h-1.5 w-1.5 shrink-0 rounded-full bg-copper"
+          />
+        )}
       </button>
       <span
         data-vr-expanded-tab-actions

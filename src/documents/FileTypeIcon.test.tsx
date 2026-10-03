@@ -50,7 +50,7 @@ describe("FileTypeIcon", () => {
     render(<FileTypeIcon format="docx" path="D:\\docs\\contract.docx" />);
     const badge = screen.getByRole("img", { name: "DOCX file" });
     expect(badge).toHaveTextContent("DOCX");
-    expect(badge).toHaveStyle({ display: "inline-grid" });
+    expect(badge).toHaveStyle({ display: "grid" });
   });
 
   it("uses the real text/code extension instead of the internal TXT renderer format", () => {
@@ -68,6 +68,6 @@ describe("FileTypeIcon", () => {
     render(<FileTypeIcon format="html" path="D:\\site\\index.html" />);
     const badge = screen.getByRole("img", { name: "HTML file" });
     expect(badge).toHaveTextContent("HTML");
-    expect(badge).toHaveStyle({ display: "inline-grid" });
+    expect(badge).toHaveStyle({ display: "grid" });
   });
 });

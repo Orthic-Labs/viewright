@@ -362,6 +362,9 @@ body {
   right: 0;
   background: var(--reader-surface);
   pointer-events: none;
+  /* Vector coverage antialiases the curve at both standard and Retina density. */
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M12 0V12H0A12 12 0 0 0 12 0Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M12 0V12H0A12 12 0 0 0 12 0Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
 }
 
 .vr-sidebar-tab-fuse::before,
@@ -372,14 +375,11 @@ body {
 
 .vr-sidebar-tab-fuse::before {
   top: -12px;
-  -webkit-mask: radial-gradient(12px at 0% 0%, transparent 12px, #000 12px);
-  mask: radial-gradient(12px at 0% 0%, transparent 12px, #000 12px);
 }
 
 .vr-sidebar-tab-fuse::after {
   bottom: -12px;
-  -webkit-mask: radial-gradient(12px at 0% 100%, transparent 12px, #000 12px);
-  mask: radial-gradient(12px at 0% 100%, transparent 12px, #000 12px);
+  transform: scaleY(-1);
 }
 
 .vr-collapsed-tab-fuse::before,
@@ -390,36 +390,23 @@ body {
 
 .vr-collapsed-tab-fuse::before {
   top: -9px;
-  -webkit-mask: radial-gradient(9px at 0% 0%, transparent 9px, #000 9px);
-  mask: radial-gradient(9px at 0% 0%, transparent 9px, #000 9px);
 }
 
 .vr-collapsed-tab-fuse::after {
   bottom: -9px;
-  -webkit-mask: radial-gradient(9px at 0% 100%, transparent 9px, #000 9px);
-  mask: radial-gradient(9px at 0% 100%, transparent 9px, #000 9px);
+  transform: scaleY(-1);
 }
 
-/* Top-left content-plane corner paint. This is a plain gradient, not `border-radius` clipping and not
-   CSS mask, because the former exposes a light anti-aliased seam and WKWebView skipped the latter here.
-
-   Why not just clip: the plane's light reader-surface background AND the document container's light
-   `bg-ink` both sit BEHIND the dark document toolbar. Clipping that stack to a rounded corner left a
-   ~1px anti-aliased sliver of the light layer at the curve (a Chromium/WebView2 seam) — visible only
-   in dark-shell + light-reader themes, where light is behind a dark toolbar. Rounding the toolbar
-   itself doesn't help: the light is the layer *behind* it.
-
-   This overlay paints the corner's outside in the shell colour ON TOP, so the visible curve is
-   shell-on-toolbar (dark on dark) and no light layer can reach the seam. */
-[data-vr-content-plane]::before {
-  content: "";
+/* Paint the outside of the content curve above the toolbar. SVG antialiases its edge without
+   exposing the reader layer behind a dark toolbar or relying on WKWebView CSS-mask clipping. */
+[data-vr-content-corner] {
   position: absolute;
   top: 0;
   left: 0;
   width: 24px;
   height: 24px;
   z-index: 5;
-  background: radial-gradient(24px at 100% 100%, transparent 23.5px, var(--chrome) 24px);
+  fill: var(--chrome);
   pointer-events: none;
 }
 

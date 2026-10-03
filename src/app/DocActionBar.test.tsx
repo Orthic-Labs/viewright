@@ -197,7 +197,7 @@ describe("DocumentBottomBar copy-contents button", () => {
 });
 
 describe("DocumentBottomBar autosave control", () => {
-  it("places an on/off autosave switch immediately before save", () => {
+  it("places a conventional autosave switch immediately before save", () => {
     const doc = {
       path: "/t/a.txt",
       displayName: "a",
@@ -222,10 +222,11 @@ describe("DocumentBottomBar autosave control", () => {
     );
 
     expect(screen.getByText("autosave", { exact: true })).toBeInTheDocument();
-    expect(screen.getByText("on", { exact: true })).toBeInTheDocument();
     const autoSave = screen.getByRole("switch", { name: "Autosave is on. Turn off." });
     const save = screen.getByRole("button", { name: "save" });
     expect(autoSave).toHaveAttribute("aria-checked", "true");
+    expect(screen.queryByText("on", { exact: true })).toBeNull();
+    expect(screen.queryByText("off", { exact: true })).toBeNull();
     expect(screen.queryByRole("button", { name: "on" })).toBeNull();
     expect(screen.queryByRole("button", { name: "off" })).toBeNull();
     expect(autoSave.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

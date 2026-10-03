@@ -40,6 +40,9 @@ interface Props {
   // re-rendering the memoized sidebar. Optional with no-op defaults so standalone renders/tests work.
   subscribeEdits?: (path: string, cb: () => void) => () => void;
   getEditSnapshot?: (path: string) => string | undefined;
+  subscribeDirty?: (path: string, cb: () => void) => () => void;
+  isDirty?: (doc: LoadedDocument) => boolean;
+  dirtyPaths?: ReadonlySet<string>;
 }
 
 function isCompactSidebar() {
@@ -96,6 +99,9 @@ function SidebarImpl(props: Props) {
     onCollapsedChange,
     subscribeEdits = () => () => {},
     getEditSnapshot = () => undefined,
+    subscribeDirty = subscribeEdits,
+    isDirty = () => false,
+    dirtyPaths = new Set(),
   } = props;
   const pointerDrag = useRef<PointerTabDrag | null>(null);
   const widthDrag = useRef<{
@@ -385,6 +391,9 @@ function SidebarImpl(props: Props) {
         sorted={sorted}
         tabDragVisual={tabDragVisual}
         titleFor={titleFor}
+        dirtyPaths={dirtyPaths}
+        subscribeDirty={subscribeDirty}
+        isDirty={isDirty}
       />
     );
   }
@@ -425,6 +434,9 @@ function SidebarImpl(props: Props) {
       titleFor={titleFor}
       visibleDocs={visibleDocs}
       consumeSuppressedClick={consumeSuppressedClick}
+      dirtyPaths={dirtyPaths}
+      subscribeDirty={subscribeDirty}
+      isDirty={isDirty}
       setAppearanceOpen={setAppearanceOpen}
       setDocMenu={setDocMenu}
       setFilter={setFilter}

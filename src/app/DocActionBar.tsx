@@ -733,7 +733,6 @@ function AutoSaveSwitch({ enabled, onToggle }: { enabled: boolean; onToggle: () 
       title={enabled ? "Autosave is on" : "Autosave is off"}
     >
       <span className="text-muted-2">autosave</span>
-      <span className={enabled ? "text-copper-hi" : "text-muted-2"}>on</span>
       <button
         type="button"
         role="switch"
@@ -745,7 +744,6 @@ function AutoSaveSwitch({ enabled, onToggle }: { enabled: boolean; onToggle: () 
       >
         <span className="h-2.5 w-2.5 rounded-full bg-copper transition-all duration-150" />
       </button>
-      <span className={!enabled ? "text-copper-hi" : "text-muted-2"}>off</span>
     </div>
   );
 }

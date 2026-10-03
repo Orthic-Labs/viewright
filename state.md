@@ -2,6 +2,16 @@
 
 Last updated: 2026-10-03
 
+## 0.1.135 UI rendering repair — source verified
+
+- Replaced hard gradient corner cutouts with antialiased SVG curves for content & active tabs.
+  File badges now centre by their box rather than an inline baseline.
+- Markdown toolbar inherits body-theme colors; Mac formatting tooltips use Command.
+  Autosave uses one label & conventional switch state. Expanded & collapsed tabs show unsaved
+  markers for text, block, PDF, DOCX & image edits, including background documents.
+- Typecheck, 2,412 frontend tests & production build pass. Hidden browser replay verifies
+  background dirty markers, save clearing, badge alignment & smooth 1× curves.
+
 ## 0.1.134 audit remediation — Mac installed
 
 - Implemented 19 accepted source findings: native PDF identity/lifetime/panel repair, thumbnail

@@ -68,7 +68,7 @@ export function FileTypeIcon({
         aria-label={`${label} file`}
         role="img"
         style={{
-          display: "inline-grid",
+          display: "grid",
           gridTemplateColumns: "1fr 1fr",
           alignItems: "center",
           justifyItems: "center",
@@ -101,7 +101,7 @@ export function FileTypeIcon({
       aria-label={`${label} file`}
       role="img"
       style={{
-        display: "inline-flex",
+        display: "flex",
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",

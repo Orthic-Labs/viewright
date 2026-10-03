@@ -74,6 +74,9 @@ function renderSidebar(overrides: Partial<SidebarProps> = {}) {
       onOpenSettings={overrides.onOpenSettings ?? vi.fn()}
       onSearchAll={overrides.onSearchAll}
       titleFor={overrides.titleFor ?? ((doc) => doc.displayName)}
+      dirtyPaths={overrides.dirtyPaths}
+      isDirty={overrides.isDirty}
+      subscribeDirty={overrides.subscribeDirty}
     />,
   );
 }
@@ -843,6 +846,66 @@ describe("Sidebar", () => {
     expect(inactiveActions).toHaveClass("group-hover:pointer-events-auto");
     expect(inactiveActions).toHaveClass("group-focus-within:opacity-100");
     expect(inactiveActions).toHaveClass("group-focus-within:pointer-events-auto");
+  });
+
+  it("marks every dirty format in expanded tabs and clears markers after save", () => {
+    const docs = [
+      { path: "/notes.md", displayName: "notes", format: "md", content: "" },
+      { path: "/draft.docx", displayName: "draft", format: "docx", content: "" },
+      { path: "/report.pdf", displayName: "report", format: "pdf", content: "" },
+      { path: "/photo.png", displayName: "photo", format: "image", content: "" },
+      { path: "/site.html", displayName: "site", format: "html", content: "" },
+    ] as LoadedDocument[];
+    const { rerender } = renderSidebar({
+      openDocs: docs,
+      activePath: docs[0].path,
+      dirtyPaths: new Set(docs.map((doc) => doc.path)),
+    });
+
+    expect(document.querySelectorAll("[data-vr-tab-dirty-indicator]")).toHaveLength(docs.length);
+    for (const doc of docs)
+      expect(
+        screen.getByRole("button", { name: `${doc.displayName} — Unsaved edits` }),
+      ).toBeInTheDocument();
+
+    rerender(
+      <Sidebar
+        openDocs={docs}
+        activePath={docs[0].path}
+        pinnedPaths={new Set()}
+        recents={[]}
+        dirtyPaths={new Set()}
+        onActivate={vi.fn()}
+        onOpenRecent={vi.fn()}
+        onClose={vi.fn()}
+        onTogglePin={vi.fn()}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+    expect(document.querySelector("[data-vr-tab-dirty-indicator]")).toBeNull();
+    expect(screen.getByRole("button", { name: "notes" })).toBeInTheDocument();
+  });
+
+  it("marks dirty tabs in collapsed rail with an accessible unsaved label", () => {
+    localStorage.setItem("vr.sidebar.pinned", "0");
+    const docs = [
+      { path: "/notes.md", displayName: "notes", format: "md", content: "" },
+      { path: "/report.pdf", displayName: "report", format: "pdf", content: "" },
+    ] as LoadedDocument[];
+    renderSidebar({
+      openDocs: docs,
+      activePath: docs[0].path,
+      dirtyPaths: new Set([docs[1].path]),
+    });
+
+    expect(screen.queryByRole("button", { name: "notes — Unsaved edits" })).toBeNull();
+    const dirty = screen.getByRole("button", { name: "report — Unsaved edits" });
+    expect(dirty).toBeInTheDocument();
+    expect(dirty.querySelector("[data-vr-tab-dirty-indicator]")).toBeInTheDocument();
   });
 
   it("does not expose tab rows as native draggable elements", () => {

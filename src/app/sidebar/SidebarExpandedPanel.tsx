@@ -29,6 +29,8 @@ export function SidebarExpandedPanel({
   docMenu,
   filter,
   getEditSnapshot,
+  dirtyPaths,
+  isDirty,
   onActivate,
   onClose,
   onCloseAll,
@@ -54,6 +56,7 @@ export function SidebarExpandedPanel({
   sorted,
   startWidthResize,
   subscribeEdits,
+  subscribeDirty,
   tabDragVisual,
   titleFor,
   visibleDocs,
@@ -70,6 +73,8 @@ export function SidebarExpandedPanel({
   docMenu: { doc: LoadedDocument; x: number; y: number } | null;
   filter: string;
   getEditSnapshot: (path: string) => string | undefined;
+  dirtyPaths: ReadonlySet<string>;
+  isDirty: (doc: LoadedDocument) => boolean;
   onActivate: (path: string) => void;
   onClose: (path: string) => void;
   onCloseAll: () => void;
@@ -95,6 +100,7 @@ export function SidebarExpandedPanel({
   sorted: LoadedDocument[];
   startWidthResize: (event: ReactPointerEvent<HTMLDivElement>) => void;
   subscribeEdits: (path: string, cb: () => void) => () => void;
+  subscribeDirty: (path: string, cb: () => void) => () => void;
   tabDragVisual: TabDragVisual;
   titleFor: (doc: LoadedDocument) => string;
   visibleDocs: LoadedDocument[];
@@ -221,6 +227,9 @@ export function SidebarExpandedPanel({
                       title
                     )
                   }
+                  dirty={dirtyPaths.has(d.path) || isDirty(d)}
+                  subscribeDirty={subscribeDirty}
+                  isDirty={isDirty}
                   active={active}
                   pinned={pinnedPaths.has(d.path)}
                   onActivate={onActivate}

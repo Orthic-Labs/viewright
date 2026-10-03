@@ -53,6 +53,7 @@ import type { MarkdownToolbarState } from "../MarkdownEditor";
 import { DocumentToolbarSearch, type DocumentSearchMode } from "../../DocumentToolbarFind";
 import { BackToTopButton } from "../../BackToTopButton";
 import { scrollBehaviorForMotion } from "../../../state/motion";
+import { formatShortcut } from "../../../platform";
 
 type WorkspaceSurface = "issues" | "properties" | "outline" | "insert" | "links";
 type MarkdownSelectionRange = { anchor: number; head: number };
@@ -424,7 +425,7 @@ export function MarkdownWorkspacePanel({
         >
           <div
             ref={toolbarRef}
-            className="vr-chrome vr-document-toolbar pointer-events-auto relative z-20 w-full max-w-full overflow-visible text-muted"
+            className="vr-document-toolbar pointer-events-auto relative z-20 w-full max-w-full overflow-visible text-muted"
           >
             {/* This panel acts as the Markdown command adapter via shared DocumentToolbarShell —
                 shell = row geometry/spacing/overflow/sticky/a11y/focus; adapter = commands.
@@ -509,8 +510,8 @@ export function MarkdownWorkspacePanel({
                     <Group>
                       <TBtn
                         label="B"
-                        title={inlineReason ?? "Bold (Ctrl+B)"}
-                        ariaLabel="Bold (Ctrl+B)"
+                        title={inlineReason ?? `Bold (${formatShortcut("Ctrl+B")})`}
+                        ariaLabel={`Bold (${formatShortcut("Ctrl+B")})`}
                         active={effectiveToolbarState.bold}
                         disabled={!!inlineReason}
                         bold
@@ -518,8 +519,8 @@ export function MarkdownWorkspacePanel({
                       />
                       <TBtn
                         label="I"
-                        title={inlineReason ?? "Italic (Ctrl+I)"}
-                        ariaLabel="Italic (Ctrl+I)"
+                        title={inlineReason ?? `Italic (${formatShortcut("Ctrl+I")})`}
+                        ariaLabel={`Italic (${formatShortcut("Ctrl+I")})`}
                         active={effectiveToolbarState.italic}
                         disabled={!!inlineReason}
                         italic

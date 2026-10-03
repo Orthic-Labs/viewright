@@ -86,7 +86,31 @@ export function App() {
   // watcher/session/launch wiring. App is just the shell: compose, derive, render.
   const [blockDrafts] = useState(() => createBlockDraftRegistry());
   const tabs = useDocumentTabs();
-  const { openDocs, activePath, editsRef, subscribeEdits, getEditSnapshot } = tabs;
+  const {
+    openDocs,
+    activePath,
+    editsRef,
+    subscribeEdits,
+    getEditSnapshot,
+    docxDirty,
+    pdfDirty,
+    imageDirty,
+  } = tabs;
+  const dirtyPaths = useMemo(
+    () => new Set([...docxDirty, ...pdfDirty, ...imageDirty]),
+    [docxDirty, pdfDirty, imageDirty],
+  );
+  const subscribeDirty = useCallback(
+    (path: string, listener: () => void) => {
+      const unsubscribeEdits = subscribeEdits(path, listener);
+      const unsubscribeDrafts = blockDrafts.subscribe(listener);
+      return () => {
+        unsubscribeEdits();
+        unsubscribeDrafts();
+      };
+    },
+    [blockDrafts, subscribeEdits],
+  );
   const viewState = useViewState(activePath, openDocs, blockDrafts);
   const {
     views,
@@ -767,6 +791,9 @@ export function App() {
           titleFor={titleFor}
           subscribeEdits={subscribeEdits}
           getEditSnapshot={getEditSnapshot}
+          subscribeDirty={subscribeDirty}
+          isDirty={isDirty}
+          dirtyPaths={dirtyPaths}
         />
       )}
       <main className="flex min-w-0 flex-1 flex-col">
@@ -787,6 +814,9 @@ export function App() {
           data-vr-content-plane
           className="relative min-h-0 flex-1 overflow-hidden bg-[var(--reader-surface)]"
         >
+          <svg data-vr-content-corner viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M0 24V0H24A24 24 0 0 0 0 24Z" />
+          </svg>
           {/* While zoom is off 100% the pill STAYS and becomes the reset control. Cmd/Ctrl+0 has
               always reset zoom, but nothing advertised it, so a mis-scrolled document looked stuck.
               At 100% it reverts to the old transient read-out and stops taking pointer events. */}
