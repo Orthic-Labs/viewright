@@ -2,7 +2,7 @@
 
 Last updated: 2026-10-03
 
-## 0.1.136 sidebar repaint & native PDF canvas repair — source verified
+## 0.1.137 sidebar repaint & native PDF canvas repair — source verified
 
 - Reproduced stale collapsed-tab corner fragments in installed WKWebView: switching left
   previous selection paint behind; expanding & collapsing cleared it. Active rows now own
