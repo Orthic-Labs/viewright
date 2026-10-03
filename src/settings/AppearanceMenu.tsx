@@ -9,9 +9,15 @@ export function AppearanceMenu({ onClose, onMore }: { onClose: () => void; onMor
   return (
     <>
       <div className="fixed inset-0 z-30" onClick={onClose} />
-      <div className="absolute bottom-12 left-2 z-40 w-60 rounded-lg border border-line bg-panel-2 p-3 shadow-2xl">
+      <div className="vr-glass-panel absolute bottom-12 left-2 z-40 w-60 rounded-lg p-3">
         <Label>Theme</Label>
         <div className="mb-3 flex flex-wrap gap-1.5">
+          <Dot
+            auto
+            active={settings.themeId === "auto"}
+            onClick={() => update({ themeId: "auto" })}
+            title="Auto"
+          />
           {BASE_THEME_IDS.map((id) => {
             const t = themeById(id);
             return (

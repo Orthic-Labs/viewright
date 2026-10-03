@@ -73,7 +73,8 @@ export interface Settings {
 }
 
 const DEFAULTS: Settings = {
-  themeId: DEFAULT_LIGHT,
+  // New installs follow the system: Paper in light mode, Black & Grey in dark.
+  themeId: "auto",
   shellThemeId: null,
   bodyThemeId: null,
   primaryAccentId: null,
@@ -119,7 +120,7 @@ function migrate(raw: string): Settings {
     parsed.shellThemeId == null &&
     parsed.bodyThemeId == null
   ) {
-    parsed.themeId = DEFAULT_LIGHT;
+    parsed.themeId = "auto";
     parsed.brandDefaultMigrated = true;
   }
   // Migrate old default font to the locked brand spec.

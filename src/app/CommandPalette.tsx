@@ -85,7 +85,7 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
       <div
         role="dialog"
         aria-label="Command palette"
-        className={`vr-pop vr-pop-modal w-[680px] max-w-[92vw] overflow-hidden rounded-[28px] border border-line bg-panel-2 shadow-[0_24px_70px_rgb(0_0_0/0.4)] ${closing ? "vr-pop-exit" : ""}`}
+        className={`vr-pop vr-pop-modal vr-glass-panel w-[680px] max-w-[92vw] overflow-hidden rounded-[28px] ${closing ? "vr-pop-exit" : ""}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex h-[62px] items-center gap-3 border-b border-line px-5">

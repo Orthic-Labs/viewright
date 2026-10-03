@@ -227,12 +227,13 @@ export async function qaDocumentForPath(path: string): Promise<LoadedDocument | 
     const res = await fetch(`/@fs/${dir}/${encodeURIComponent(file)}`);
     if (!res.ok) return null;
     const bytes = await res.arrayBuffer();
-    const assetUrl = await bytesToBase64PdfUrl(bytes);
+    const format = formatFromPath(path);
+    const assetUrl = format === "pdf" ? await bytesToBase64PdfUrl(bytes) : undefined;
     return {
       path,
       displayName: baseName(path),
-      format: formatFromPath(path),
-      content: "",
+      format,
+      content: format === "pdf" ? "" : new TextDecoder().decode(bytes),
       assetUrl,
       encoding: "UTF-8",
       fingerprint: { mtimeMs: 1, size: bytes.byteLength },

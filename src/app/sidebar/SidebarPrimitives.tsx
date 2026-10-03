@@ -66,7 +66,7 @@ export function Popover({
       <div className="no-print fixed inset-0 z-30" onClick={close} />
       <div
         role="menu"
-        className={`vr-pop vr-pop-menu-tr${closing ? " vr-pop-exit" : ""} no-print absolute z-40 overflow-hidden rounded-lg border border-line bg-panel-2 py-1 shadow-2xl ${className}`}
+        className={`vr-pop vr-pop-menu-tr${closing ? " vr-pop-exit" : ""} no-print vr-glass-panel absolute z-40 overflow-hidden rounded-lg py-1 ${className}`}
       >
         {children}
       </div>

@@ -33,6 +33,11 @@ export function isWindows(): boolean {
   return /win/i.test(platform);
 }
 
+/** Ship gate for the Windows native window material (Mica). The frontend already honours
+ *  `data-vr-material="win"` — including the `?qaMaterial=win` browser-QA preview — but real
+ *  Windows Tauri builds only take the transparent-webview chrome once the Rust side lands. */
+export const VR_WINDOWS_MATERIAL = false;
+
 const MAC_SHORTCUT_KEYS: Record<string, string> = {
   Ctrl: "⌘",
   Control: "⌘",
