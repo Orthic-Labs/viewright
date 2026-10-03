@@ -2,7 +2,7 @@
 
 Last updated: 2026-10-03
 
-## 0.1.137 sidebar repaint & native PDF canvas repair — source verified
+## 0.1.137 sidebar repaint & native PDF canvas repair — Mac installed
 
 - Reproduced stale collapsed-tab corner fragments in installed WKWebView: switching left
   previous selection paint behind; expanding & collapsing cleared it. Active rows now own
@@ -14,7 +14,16 @@ Last updated: 2026-10-03
   browser verifies 36 switches & 16 Paper/Night, expanded/collapsed, 1×/2× Markdown/PDF captures
   with no stale curves or runtime issues. Installed 1× WKWebView replay passes 8 switches.
 - Typecheck, 2,415 frontend tests, production build, managed native Clippy with warnings denied
-  & Rust format check pass. Final Mac color installation & native acceptance pending. Evidence: `.cache/sidebar-pdf-fix-20261003/`.
+  & Rust format check pass.
+- Signed/notarized universal seal `viewright-0.1.137-0fe0963c`, source
+  `0fe0963cacf2ae89c428cc5132a6711a9221d720`, installed at `/Applications/ViewRight.app`.
+  Installed executable & updater match sealed hashes; codesign, Gatekeeper & stapler pass.
+- Installed 1× replay verifies matching PDF canvas/tab colors in mixed Black & Grey/Parchment,
+  Paper & Night, live theme changes, parked PDF reuse, expanded switching & exact collapsed
+  TXT → TXT → PDF sequence with no stale fragments. Restored all 48 runtime files byte-exact
+  before relaunch; original 16 tabs, 2 dirty drafts, selected PDF & collapsed sidebar read back.
+  Unrelated local edits preserved; QA processes stopped. No R2 publication performed.
+  Evidence: `.cache/sidebar-pdf-fix-20261003/`.
 
 ## 0.1.135 UI rendering repair — Mac installed
 
