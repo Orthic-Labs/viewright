@@ -353,50 +353,6 @@ body {
   transform: rotate(8deg);
 }
 
-.vr-sidebar-tab-fuse::before,
-.vr-sidebar-tab-fuse::after,
-.vr-collapsed-tab-fuse::before,
-.vr-collapsed-tab-fuse::after {
-  content: "";
-  position: absolute;
-  right: 0;
-  background: var(--reader-surface);
-  pointer-events: none;
-  /* Vector coverage antialiases the curve at both standard and Retina density. */
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M12 0V12H0A12 12 0 0 0 12 0Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M12 0V12H0A12 12 0 0 0 12 0Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
-}
-
-.vr-sidebar-tab-fuse::before,
-.vr-sidebar-tab-fuse::after {
-  width: 12px;
-  height: 12px;
-}
-
-.vr-sidebar-tab-fuse::before {
-  top: -12px;
-}
-
-.vr-sidebar-tab-fuse::after {
-  bottom: -12px;
-  transform: scaleY(-1);
-}
-
-.vr-collapsed-tab-fuse::before,
-.vr-collapsed-tab-fuse::after {
-  width: 9px;
-  height: 9px;
-}
-
-.vr-collapsed-tab-fuse::before {
-  top: -9px;
-}
-
-.vr-collapsed-tab-fuse::after {
-  bottom: -9px;
-  transform: scaleY(-1);
-}
-
 /* Paint the outside of the content curve above the toolbar. SVG antialiases its edge without
    exposing the reader layer behind a dark toolbar or relying on WKWebView CSS-mask clipping. */
 [data-vr-content-corner] {

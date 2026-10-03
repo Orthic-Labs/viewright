@@ -1,7 +1,7 @@
 ﻿// @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Sidebar } from "./Sidebar";
 import type { LoadedDocument } from "../documents/types";
@@ -53,6 +53,31 @@ type SidebarProps = ComponentProps<typeof Sidebar>;
 
 const oneDoc = { path: "/one.md", displayName: "one", format: "md", content: "" } as LoadedDocument;
 const twoDoc = { path: "/two.md", displayName: "two", format: "md", content: "" } as LoadedDocument;
+
+function StatefulFuseSidebar() {
+  const [activePath, setActivePath] = useState(oneDoc.path);
+  return (
+    <Sidebar
+      openDocs={[oneDoc, twoDoc]}
+      activePath={activePath}
+      pinnedPaths={new Set()}
+      recents={[]}
+      onActivate={setActivePath}
+      onOpenRecent={vi.fn()}
+      onClose={vi.fn()}
+      onTogglePin={vi.fn()}
+      onOpenDialog={vi.fn()}
+      onOpenUrl={vi.fn()}
+      onNew={vi.fn()}
+      onOpenSettings={vi.fn()}
+      titleFor={(doc) => doc.displayName}
+    />
+  );
+}
+
+function fuseCurves(path: string) {
+  return document.querySelectorAll(`[data-vr-tab-path="${path}"] [data-vr-tab-fuse-curve]`);
+}
 
 function renderSidebar(overrides: Partial<SidebarProps> = {}) {
   return render(
@@ -819,6 +844,23 @@ describe("Sidebar", () => {
     expect(row).toHaveAttribute("data-vr-row-active", "true");
     expect(row).toHaveClass("vr-sidebar-tab-fuse");
     expect(row).toHaveClass("bg-[var(--reader-surface)]");
+  });
+
+  it.each([
+    { collapsed: false, label: "expanded" },
+    { collapsed: true, label: "collapsed" },
+  ])("removes stale $label tab curves after switching selection", ({ collapsed }) => {
+    if (collapsed) localStorage.setItem("vr.sidebar.pinned", "0");
+
+    render(<StatefulFuseSidebar />);
+
+    expect(fuseCurves("/one.md")).toHaveLength(2);
+    expect(fuseCurves("/two.md")).toHaveLength(0);
+
+    fireEvent.click(screen.getByTitle(collapsed ? "two" : "/two.md"));
+
+    expect(fuseCurves("/one.md")).toHaveLength(0);
+    expect(fuseCurves("/two.md")).toHaveLength(2);
   });
 
   it("shows expanded star and close actions on the active tab and only on hover or focus for inactive tabs", () => {

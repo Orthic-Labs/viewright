@@ -275,7 +275,7 @@ mod macos {
     use objc2::{
         define_class, msg_send, rc::Retained, AnyThread, MainThreadMarker, MainThreadOnly, Message,
     };
-    use objc2_app_kit::{NSEvent, NSEventMask, NSEventModifierFlags, NSPrintInfo, NSView};
+    use objc2_app_kit::{NSColor, NSEvent, NSEventMask, NSEventModifierFlags, NSPrintInfo, NSView};
     use objc2_foundation::{
         NSArray, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString,
         NSStringCompareOptions, NSURL,
@@ -1294,6 +1294,8 @@ mod macos {
             let parent = unsafe { borrow::<NSView>(geometry.parent) }
                 .ok_or_else(|| "Tauri WKWebView superview is unavailable".to_string())?;
             let view_frame = native_frame(frame, webview_frame);
+            // Let the web host supply the selected reader theme, including reused readers.
+            unsafe { view.setBackgroundColor(&NSColor::clearColor()) };
             view.setFrame(view_frame);
             view.setHidden(false);
             parent.addSubview(&view);

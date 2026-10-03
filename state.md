@@ -2,6 +2,17 @@
 
 Last updated: 2026-10-03
 
+## 0.1.136 sidebar repaint & native PDF canvas repair — source verified
+
+- Reproduced stale collapsed-tab corner fragments in installed WKWebView: switching left
+  previous selection paint behind; expanding & collapsing cleared it. Active rows now own
+  conditional SVG curves instead of overflow CSS mask pseudo-elements, preserving 1×/2× smoothing.
+- Native PDFKit background is transparent over explicit reader-surface host, so mixed shell/body
+  themes share one canvas & selected-tab fill. Applies to fresh & parked PDF readers.
+- Focused sidebar/native pane tests (60), 2,414 frontend tests, typecheck, production build,
+  managed native Cargo check & Rust format check pass. Added expanded/collapsed switch regressions.
+- Mac installation & native acceptance pending. Evidence: `.cache/sidebar-pdf-fix-20261003/`.
+
 ## 0.1.135 UI rendering repair — Mac installed
 
 - Replaced hard gradient corner cutouts with antialiased SVG curves for content & active tabs.

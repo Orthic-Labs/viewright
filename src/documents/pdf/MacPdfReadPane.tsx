@@ -869,7 +869,7 @@ export function MacPdfReadPane({
           role="region"
           aria-label="PDF pages"
           data-vr-native-pdf-host=""
-          className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-ink/40"
+          className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-[var(--reader-surface)]"
         >
           {error && (
             <div role="alert" className="m-4 text-sm text-copper-hi">

@@ -21,6 +21,7 @@ import { DocumentMenu } from "./SidebarDocumentMenu";
 import { NewOpenMenu, RecentsMenu } from "./SidebarMenus";
 import type { CollapsedCloseState } from "./useSidebarCollapsedClose";
 import { useTabDirty } from "./SidebarRow";
+import { SidebarTabFuseCurves } from "./SidebarTabFuseCurves";
 
 type TabDragVisual = {
   fromPath: string;
@@ -98,6 +99,7 @@ function CollapsedTabButton({
           : "mx-auto w-8 rounded-md text-muted hover:bg-panel-2 hover:text-paper"
       } ${tabDragVisual?.fromPath === d.path ? "scale-95 opacity-55" : ""} ${tabDragVisual?.toPath === d.path ? "ring-2 ring-copper/80 ring-offset-2 ring-offset-panel" : ""}`}
     >
+      {active && <SidebarTabFuseCurves size={9} />}
       {dirty && (
         <span
           data-vr-tab-dirty-indicator

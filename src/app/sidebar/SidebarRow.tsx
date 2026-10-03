@@ -16,6 +16,7 @@ import {
 import type { LoadedDocument } from "../../documents/types";
 import { FileTypeIcon } from "../../documents/FileTypeIcon";
 import { StarIcon } from "./SidebarIcons";
+import { SidebarTabFuseCurves } from "./SidebarTabFuseCurves";
 
 export const Row = memo(RowImpl);
 
@@ -93,6 +94,7 @@ function RowImpl({
           : "mr-2 rounded-xl text-paper/80 hover:bg-panel-2"
       } ${dragging ? "scale-[0.99] opacity-55" : ""} ${dropTarget ? "shadow-[inset_0_2px_0_var(--copper)] bg-copper/10" : ""}`}
     >
+      {active && <SidebarTabFuseCurves size={12} />}
       {active && !dragging && !dropTarget && (
         <span
           data-vr-active-marker
