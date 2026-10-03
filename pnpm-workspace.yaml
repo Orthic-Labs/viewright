@@ -20,7 +20,7 @@ allowedDeprecatedVersions:
 blockExoticSubdeps: true
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
-  - '@rightkit/release@0.2.108'
+  - '@rightkit/release@0.2.109'
   - 'dompurify@3.4.13'
   - '@rightkit/legal-ui@0.1.0'
   - '@rightkit/legal@0.3.0'
