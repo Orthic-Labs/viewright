@@ -41,7 +41,33 @@ describe("MacPdfReadPane", () => {
 
   afterEach(() => {
     cleanup();
+    document.documentElement.style.removeProperty("--reader-surface-rgb");
     vi.clearAllMocks();
+  });
+
+  it("passes reader RGB to native open and follows theme mutations", async () => {
+    document.documentElement.style.setProperty("--reader-surface-rgb", "247 243 236");
+    render(
+      <MacPdfReadPane
+        documentPath="/tmp/theme.pdf"
+        onRequestEditing={vi.fn()}
+        onRequestFallback={vi.fn()}
+      />,
+    );
+    await waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith(
+        "native_pdf_open",
+        expect.objectContaining({ readerRgb: [247, 243, 236] }),
+      ),
+    );
+
+    document.documentElement.style.setProperty("--reader-surface-rgb", "16 19 26");
+    await waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith(
+        "native_pdf_update",
+        expect.objectContaining({ readerRgb: [16, 19, 26] }),
+      ),
+    );
   });
 
   it("opens, suspends on pane cleanup, and registers native print/search only after load", async () => {
@@ -154,6 +180,7 @@ describe("MacPdfReadPane", () => {
   });
 
   it("restores selected thumbnails after a suspend and native reopen", async () => {
+    document.documentElement.style.setProperty("--reader-surface-rgb", "247 243 236");
     let parkedPanel: "thumbs" | null = null;
     invoke.mockImplementation(async (command: string, args: { owner?: string; panel?: string }) => {
       if (command === "native_pdf_open") {
@@ -190,6 +217,9 @@ describe("MacPdfReadPane", () => {
       );
       expect(panelUpdates.length).toBeGreaterThanOrEqual(2);
     });
+    const opens = invoke.mock.calls.filter(([command]) => command === "native_pdf_open");
+    expect(opens.length).toBeGreaterThanOrEqual(2);
+    expect(opens.at(-1)?.[1]).toEqual(expect.objectContaining({ readerRgb: [247, 243, 236] }));
   });
 
   it("applies panel state returned by a parked native reader", async () => {

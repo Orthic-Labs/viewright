@@ -98,18 +98,28 @@ pub fn cleanup_window(app: &tauri::AppHandle, label: &str) {
 
 #[tauri::command]
 #[cfg(target_os = "macos")]
+#[allow(clippy::too_many_arguments)]
 pub fn native_pdf_open(
     window: WebviewWindow,
     broker: State<'_, PathBroker>,
     owner: String,
     path: String,
     frame: NativePdfFrame,
+    reader_rgb: Option<[u8; 3]>,
     initial_view: Option<NativePdfViewMeta>,
     password: Option<String>,
 ) -> Result<NativePdfState, String> {
     let authorized = crate::commands::common::authorize_existing_for_read(&path, &broker)?;
     let event_window = window.clone();
-    let state = macos::open(window, owner, authorized, frame, initial_view, password)?;
+    let state = macos::open(
+        window,
+        owner,
+        authorized,
+        frame,
+        reader_rgb,
+        initial_view,
+        password,
+    )?;
     let _ = event_window.emit("viewright:native-pdf-state", &state);
     Ok(state)
 }
@@ -122,6 +132,7 @@ pub fn native_pdf_open(
     _owner: String,
     _path: String,
     _frame: NativePdfFrame,
+    _reader_rgb: Option<[u8; 3]>,
     _initial_view: Option<NativePdfViewMeta>,
     _password: Option<String>,
 ) -> Result<NativePdfState, String> {
@@ -135,6 +146,7 @@ pub fn native_pdf_update(
     window: WebviewWindow,
     owner: String,
     frame: Option<NativePdfFrame>,
+    reader_rgb: Option<[u8; 3]>,
     page: Option<u32>,
     scale: Option<f64>,
     fit: Option<String>,
@@ -144,7 +156,7 @@ pub fn native_pdf_update(
 ) -> Result<NativePdfState, String> {
     let event_window = window.clone();
     let state = macos::update(
-        window, owner, frame, page, scale, fit, rotation, panel, visible,
+        window, owner, frame, reader_rgb, page, scale, fit, rotation, panel, visible,
     )?;
     let _ = event_window.emit("viewright:native-pdf-state", &state);
     Ok(state)
@@ -157,6 +169,7 @@ pub fn native_pdf_update(
     _window: WebviewWindow,
     _owner: String,
     _frame: Option<NativePdfFrame>,
+    _reader_rgb: Option<[u8; 3]>,
     _page: Option<u32>,
     _scale: Option<f64>,
     _fit: Option<String>,
@@ -1232,6 +1245,7 @@ mod macos {
         owner: String,
         path: String,
         frame: NativePdfFrame,
+        reader_rgb: Option<[u8; 3]>,
         initial_view: Option<NativePdfViewMeta>,
         password: Option<String>,
     ) -> Result<NativePdfState, String> {
@@ -1294,8 +1308,16 @@ mod macos {
             let parent = unsafe { borrow::<NSView>(geometry.parent) }
                 .ok_or_else(|| "Tauri WKWebView superview is unavailable".to_string())?;
             let view_frame = native_frame(frame, webview_frame);
-            // Let the web host supply the selected reader theme, including reused readers.
-            unsafe { view.setBackgroundColor(&NSColor::clearColor()) };
+            // Set PDFKit's canvas before attaching it to the webview, including reused readers.
+            if let Some([red, green, blue]) = reader_rgb {
+                let color = NSColor::colorWithSRGBRed_green_blue_alpha(
+                    red as f64 / 255.0,
+                    green as f64 / 255.0,
+                    blue as f64 / 255.0,
+                    1.0,
+                );
+                unsafe { view.setBackgroundColor(&color) };
+            }
             view.setFrame(view_frame);
             view.setHidden(false);
             parent.addSubview(&view);
@@ -1423,6 +1445,7 @@ mod macos {
         window: WebviewWindow,
         owner: String,
         frame: Option<NativePdfFrame>,
+        reader_rgb: Option<[u8; 3]>,
         page: Option<u32>,
         scale: Option<f64>,
         fit: Option<String>,
@@ -1443,6 +1466,15 @@ mod macos {
                 .ok_or_else(|| "native PDFView has already been released".to_string())?;
             let document = unsafe { borrow::<PDFDocument>(host.document) }
                 .ok_or_else(|| "native PDFDocument has already been released".to_string())?;
+            if let Some([red, green, blue]) = reader_rgb {
+                let color = NSColor::colorWithSRGBRed_green_blue_alpha(
+                    red as f64 / 255.0,
+                    green as f64 / 255.0,
+                    blue as f64 / 255.0,
+                    1.0,
+                );
+                unsafe { view.setBackgroundColor(&color) };
+            }
             let mut supplied_frame = false;
             if let Some(frame) = frame {
                 view.setFrame(native_frame(frame, geometry.frame()));

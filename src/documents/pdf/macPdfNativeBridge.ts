@@ -56,6 +56,7 @@ export interface NativePdfOpenArgs {
   owner: string;
   path: string;
   frame: NativePdfFrame;
+  readerRgb?: [number, number, number];
   initialView: {
     page?: number;
     scale?: number;
@@ -68,6 +69,7 @@ export interface NativePdfOpenArgs {
 export interface NativePdfUpdateArgs {
   owner: string;
   frame?: NativePdfFrame;
+  readerRgb?: [number, number, number];
   page?: number;
   scale?: number;
   /** An empty string clears a fit mode. */

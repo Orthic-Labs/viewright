@@ -67,6 +67,19 @@ function frameFor(element: HTMLElement | null): NativePdfFrame {
   };
 }
 
+type ReaderRgb = [number, number, number];
+
+function readerRgbFor(element: HTMLElement | null): ReaderRgb | undefined {
+  if (typeof document === "undefined" || typeof window === "undefined") return undefined;
+  const host = element ?? document.documentElement;
+  const raw =
+    window.getComputedStyle(host).getPropertyValue("--reader-surface-rgb").trim() ||
+    window.getComputedStyle(document.documentElement).getPropertyValue("--reader-surface-rgb").trim();
+  const values = raw.split(/\s+/).map(Number);
+  if (values.length !== 3 || values.some((value) => !Number.isFinite(value))) return undefined;
+  return values.map((value) => Math.max(0, Math.min(255, Math.round(value)))) as ReaderRgb;
+}
+
 function stateView(
   state: NativePdfState,
   panel: "outline" | "thumbs" | null,
@@ -372,10 +385,12 @@ export function MacPdfReadPane({
 
     const open = async (password?: string) => {
       try {
+        const readerRgb = readerRgbFor(hostRef.current);
         const next = await nativePdfOpen({
           owner,
           path: documentPath,
           frame: currentFrame(),
+          ...(readerRgb ? { readerRgb } : {}),
           initialView: {
             page: initialViewRef.current?.page,
             scale: initialViewRef.current?.scale,
@@ -434,10 +449,12 @@ export function MacPdfReadPane({
       const owner = ownerRef.current;
       const generation = generationRef.current;
       setPasswordRetry(null);
+      const readerRgb = readerRgbFor(hostRef.current);
       void nativePdfOpen({
         owner,
         path: documentPath,
         frame: currentFrame(),
+        ...(readerRgb ? { readerRgb } : {}),
         initialView: {
           page: initialViewRef.current?.page,
           scale: initialViewRef.current?.scale,
@@ -640,7 +657,13 @@ export function MacPdfReadPane({
       const frame = frameFor(host);
       coveredRef.current = hasOccludingOverlay(host);
       const visible = frame.width > 0 && frame.height > 0 && !coveredRef.current;
-      void sendUpdate({ owner: ownerRef.current, frame, visible });
+      const readerRgb = readerRgbFor(host);
+      void sendUpdate({
+        owner: ownerRef.current,
+        frame,
+        visible,
+        ...(readerRgb ? { readerRgb } : {}),
+      });
     };
     syncFrame();
     const resize = typeof ResizeObserver !== "undefined" ? new ResizeObserver(syncFrame) : null;
@@ -691,10 +714,12 @@ export function MacPdfReadPane({
       if (covered === coveredRef.current) return;
       coveredRef.current = covered;
       const frame = frameFor(host);
+      const readerRgb = readerRgbFor(host);
       void sendUpdate({
         owner: ownerRef.current,
         frame,
         visible: !covered && frame.width > 0 && frame.height > 0,
+        ...(readerRgb ? { readerRgb } : {}),
       });
     };
     checkCoverage();
@@ -706,7 +731,21 @@ export function MacPdfReadPane({
       attributes: true,
       attributeFilter: ["role", "aria-modal", "style", "class"],
     });
-    return () => observer?.disconnect();
+    const themeObserver =
+      typeof MutationObserver !== "undefined"
+        ? new MutationObserver(() => {
+            const readerRgb = readerRgbFor(hostRef.current);
+            if (readerRgb) void sendUpdate({ owner: ownerRef.current, readerRgb });
+          })
+        : null;
+    themeObserver?.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["style"],
+    });
+    return () => {
+      observer?.disconnect();
+      themeObserver?.disconnect();
+    };
   }, [active, sendUpdate]);
 
   useEffect(() => {
