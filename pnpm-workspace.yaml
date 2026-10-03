@@ -65,6 +65,8 @@ minimumReleaseAgeExclude:
   - '@rightkit/release@0.2.66'
   - '@rightkit/release@0.2.67'
   - '@rightkit/release@0.2.92'
+  # First-party notarization fix, verified against canonical source & registry bytes.
+  - '@rightkit/release@0.2.107'
   - '@rightkit/tauri@0.1.0'
   - '@rightkit/updates@0.2.0'
   - '@rightkit/updates@0.2.1'

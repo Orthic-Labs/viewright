@@ -219,8 +219,8 @@ importers:
         specifier: 0.3.1
         version: 0.3.1
       '@rightkit/release':
-        specifier: 0.2.104
-        version: 0.2.104
+        specifier: 0.2.107
+        version: 0.2.107
       '@tailwindcss/vite':
         specifier: ^4.3.3
         version: 4.3.3(vite@8.3.0(@types/node@26.1.1)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
@@ -1366,8 +1366,8 @@ packages:
   '@rightkit/logs@0.1.4':
     resolution: {integrity: sha512-nw2QTJLmB4lLZMkD2e6bLhU5Mr+iISNubf9Ht67qEDGjJgzY0Ddldqqr/wVBfyHlNxDMJPJjnJyFSLXJy3UKdg==}
 
-  '@rightkit/release@0.2.104':
-    resolution: {integrity: sha512-h25mPtQ011jAjhe3hX4Z2DBR7SnOnrm4tNpSOz+mLdNn0MY1MglLEAO4Fc3XjY9Nic79Upgma0+8gl0XRghjIQ==}
+  '@rightkit/release@0.2.107':
+    resolution: {integrity: sha512-oGjZ2ywFEferKRDQ3R8N7oGt6fNsFep6UjmRwgFQZRBO55us3f87Jtcfy4v4mRX27O0NEr1x8vjBmcrKsPFDmg==}
     hasBin: true
 
   '@rightkit/tauri@0.1.1':
@@ -4768,7 +4768,7 @@ snapshots:
 
   '@rightkit/logs@0.1.4': {}
 
-  '@rightkit/release@0.2.104': {}
+  '@rightkit/release@0.2.107': {}
 
   '@rightkit/tauri@0.1.1':
     dependencies:

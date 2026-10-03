@@ -139,7 +139,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.5.13",
     "@rightkit/legal": "0.3.1",
-    "@rightkit/release": "0.2.104",
+    "@rightkit/release": "0.2.107",
     "@tailwindcss/vite": "^4.3.3",
     "@tauri-apps/cli": "^2.11.4",
     "@testing-library/dom": "^10.4.1",

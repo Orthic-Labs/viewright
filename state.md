@@ -1,6 +1,18 @@
 # ViewRight State
 
-Last updated: 2026-10-03
+Last updated: 2026-10-04
+
+## Notarization authentication repair — Mac verified
+
+- Published & pinned `@rightkit/release` 0.2.107. Explicit `apple-dev-notary` profile now
+  overrides inherited API settings; automatic API selection still rejects incomplete settings.
+- Canonical source matches all 67 registry files. Six auth tests, five focused release contract
+  tests, all eight installed-package credential combinations & `pnpm release:truth` pass.
+- Apple accepted existing 0.1.138 DMG through installed patched dependency without shell-profile
+  or credential changes. Receipt: `.cache/redesign-20261003/notary-profile-fix-receipt.json`.
+- Broader RightKit suite has 11 unrelated failures reproduced against original source.
+  `pnpm verify:guards` reports four existing redesign guard failures in App, DocActionBar & brand
+  checks; those source files are unchanged by this repair.
 
 ## 0.1.138 shell redesign & four solid themes — source verified
 
