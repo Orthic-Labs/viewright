@@ -931,7 +931,7 @@ describe("App shell workflows", () => {
 
     // untitledTitle() names the buffer by its first two words; both the sidebar tab and titlebar show it.
     await waitFor(() =>
-      expect(screen.getAllByText("Hello world").length).toBeGreaterThanOrEqual(1),
+      expect(screen.getAllByText("Hello world from viewright").length).toBeGreaterThanOrEqual(1),
     );
     expect(screen.queryByText("Untitled")).not.toBeInTheDocument();
   });
@@ -1406,7 +1406,9 @@ describe("App shell workflows", () => {
     fireEvent.change(editor, { target: { value: "Quarterly report draft" } });
     press("s", { shiftKey: true });
     // untitledTitle keeps the first two words → "Quarterly report"; sanitized + extension.
-    await waitFor(() => expect(saveFileDialog).toHaveBeenCalledWith("Quarterly report.txt", "txt"));
+    await waitFor(() =>
+      expect(saveFileDialog).toHaveBeenCalledWith("Quarterly report draft.txt", "txt"),
+    );
   });
 
   it("save-as for an existing file releases the replaced broker grant", async () => {

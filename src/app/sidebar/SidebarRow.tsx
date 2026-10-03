@@ -132,10 +132,12 @@ function RowImpl({
       </button>
       <span
         data-vr-expanded-tab-actions
+        // Inactive rows overlay their pin/close on hover instead of reserving the width, so the name
+        // can use the whole row; the active row keeps them in flow (always visible).
         className={`flex shrink-0 items-center gap-0.5 transition-opacity ${
           active
             ? "opacity-100"
-            : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
+            : "pointer-events-none absolute inset-y-0 right-2 rounded-r-[10px] bg-panel-2 pl-1 opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
         }`}
       >
         {doc.format !== "web" && (

@@ -128,34 +128,25 @@ export function displayTitle(path: string): string {
   return formatEntryForExtension(name.slice(dot + 1)) ? name.slice(0, dot) : name;
 }
 
-/** Notepad-style: name an unsaved doc by its first 1-2 words. */
+/** Name an unsaved doc by its first non-empty line (like Notes / TextEdit), whitespace-collapsed. */
 // Called per edit notify by live titles, sidebar rows and the palette, so it must not touch the whole
-// buffer (the old `trim().split(/\s+/)` allocated an array of every word in a multi-MB paste). Sticky
-// scans read only leading whitespace, the gap between the two words and ≤29 chars of each word —
-// enough to decide the 28-char truncation — so the output is identical to the split version.
-const UNTITLED_TITLE_MAX = 28;
+// buffer: sticky scans read only leading whitespace and at most UNTITLED_TITLE_MAX + 1 chars of the
+// first line, so a multi-MB paste costs the same as a short note.
+const UNTITLED_TITLE_MAX = 60;
 const TITLE_WS = /\s*/y;
-const TITLE_WORD = /\S{1,29}/y;
+const TITLE_LINE = /[^\r\n]{1,61}/y;
 
 export function untitledTitle(text: string): string {
   TITLE_WS.lastIndex = 0;
   TITLE_WS.exec(text);
-  TITLE_WORD.lastIndex = TITLE_WS.lastIndex;
-  const first = TITLE_WORD.exec(text);
-  if (!first) return "Untitled";
-  let title = first[0];
-  // A ≤28-char match means the first word ended here; a longer one is truncated regardless.
-  if (title.length <= UNTITLED_TITLE_MAX) {
-    const wordEnd = TITLE_WORD.lastIndex;
-    TITLE_WS.lastIndex = wordEnd;
-    TITLE_WS.exec(text);
-    if (TITLE_WS.lastIndex > wordEnd) {
-      TITLE_WORD.lastIndex = TITLE_WS.lastIndex;
-      const second = TITLE_WORD.exec(text);
-      if (second) title += ` ${second[0]}`;
-    }
-  }
-  return title.length > UNTITLED_TITLE_MAX ? `${title.slice(0, UNTITLED_TITLE_MAX)}…` : title;
+  TITLE_LINE.lastIndex = TITLE_WS.lastIndex;
+  const line = TITLE_LINE.exec(text);
+  if (!line) return "Untitled";
+  const title = line[0].replace(/\s+/g, " ").trim();
+  if (!title) return "Untitled";
+  return title.length > UNTITLED_TITLE_MAX
+    ? `${title.slice(0, UNTITLED_TITLE_MAX).trimEnd()}…`
+    : title;
 }
 
 // Windows reserved device names — illegal as a base file name (with or without an extension).
