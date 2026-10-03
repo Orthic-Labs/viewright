@@ -172,7 +172,8 @@ describe("settings durability mirror (V-I)", () => {
       }),
     );
 
-    await waitFor(() => expect(screen.getByTestId("theme")).toHaveTextContent("viewright-paper"));
-    expect(JSON.parse(localStorage.getItem(STORE_KEY) ?? "{}").themeId).toBe("viewright-paper");
+    // Reset returns to the default, which follows the system appearance.
+    await waitFor(() => expect(screen.getByTestId("theme")).toHaveTextContent("auto"));
+    expect(JSON.parse(localStorage.getItem(STORE_KEY) ?? "{}").themeId).toBe("auto");
   });
 });

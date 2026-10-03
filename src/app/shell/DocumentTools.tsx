@@ -1,14 +1,13 @@
-// Wave 3 right-hand toolbar capsule: the "Aa" text-appearance popover (text formats) and the Info
+// Wave 3 right-hand toolbar capsule: the "Aa" text-size popover (text formats) and the Info
 // inspector toggle. Sits in the title bar's right pill area next to the per-format mode controls.
-// The Aa popover applies the single theme choice through the same `update({ themeId })` the
-// Settings → Theme picker uses (which clears accent overrides), and steps the same
-// per-surface zoom setting the Ctrl/Cmd+wheel handler in useDocumentZoom drives.
+// The Aa popover is document-only: it steps the same per-surface zoom setting the Ctrl/Cmd+wheel
+// handler in useDocumentZoom drives. App-wide look (theme, interface font) lives in the sidebar
+// footer's Appearance menu and Settings → Theme — not here.
 import { memo, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { SidebarSimple } from "@phosphor-icons/react/dist/icons/SidebarSimple";
 import { TextAa } from "@phosphor-icons/react/dist/icons/TextAa";
 import type { LoadedDocument, ViewMode } from "../../documents/types";
-import { resolveTheme, useSettings } from "../../settings/settings";
-import { THEMES } from "../../settings/themes";
+import { useSettings } from "../../settings/settings";
 import { useModalDismiss } from "../useModalDismiss";
 
 // Formats whose reading/source text the shell's zoom settings actually size. HTML's interactive
@@ -71,8 +70,8 @@ function TextAppearanceButton({ doc, view }: { doc: LoadedDocument; view: ViewMo
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label="Text size and theme"
-        title="Text size and theme"
+        aria-label="Text size"
+        title="Text size"
         onClick={() => (open ? close() : setOpen(true))}
         className={`${capsuleBtn} ${
           open ? "bg-copper/[0.14] text-copper-hi" : "text-muted-2 hover:bg-ink/40 hover:text-paper"
@@ -118,59 +117,17 @@ function AppearancePopover({
   const step = (delta: number) =>
     update({ [zoomKey]: Math.max(min, Math.min(max, current + delta)) });
 
-  // One theme choice applies to shell and body together; ring the resolved theme's swatch.
-  const appliedId = resolveTheme(settings).id;
-
   return (
     <>
       <div className="no-print fixed inset-0 z-[55]" onClick={close} aria-hidden />
       <div
         ref={panelRef}
         role="dialog"
-        aria-label="Text size and theme"
+        aria-label="Text size"
         tabIndex={-1}
-        className={`vr-pop vr-pop-menu-tr${closing ? " vr-pop-exit" : ""} no-print absolute right-0 top-[calc(100%+8px)] z-[60] w-[300px] rounded-[18px] border border-line bg-panel-2 p-3.5 shadow-2xl outline-none`}
+        className={`vr-pop vr-pop-menu-tr${closing ? " vr-pop-exit" : ""} no-print vr-glass-panel absolute right-0 top-[calc(100%+8px)] z-[60] w-[220px] rounded-[18px] p-3.5 outline-none`}
       >
-        <h4 className="mb-1.5 font-sans text-[11px] font-semibold text-muted-2">Theme</h4>
-        <div className="grid grid-cols-4 gap-1">
-          {THEMES.map((theme) => {
-            const on = appliedId === theme.id;
-            const t = theme.tokens;
-            return (
-              <button
-                key={theme.id}
-                type="button"
-                aria-label={`Theme: ${theme.name}`}
-                aria-pressed={on}
-                title={theme.name}
-                onClick={() => update({ themeId: theme.id })}
-                className="vr-press vr-focus flex min-w-0 flex-col items-center gap-1 rounded-lg px-0.5 py-1 hover:bg-paper/5"
-              >
-                <span
-                  aria-hidden
-                  className="grid h-9 w-9 place-items-center rounded-full font-serif text-[15px] leading-none"
-                  style={{
-                    background: t.ink,
-                    color: t.paper,
-                    boxShadow: `inset 0 0 0 0.5px ${t.line}${
-                      on ? ", 0 0 0 2px var(--panel-2), 0 0 0 4px var(--copper)" : ""
-                    }`,
-                  }}
-                >
-                  Aa
-                </span>
-                <span
-                  className={`w-full truncate text-center font-sans text-[10px] leading-tight ${
-                    on ? "text-paper" : "text-muted-2"
-                  }`}
-                >
-                  {theme.name}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        <h4 className="mb-1.5 mt-3 font-sans text-[11px] font-semibold text-muted-2">Text size</h4>
+        <h4 className="mb-1.5 font-sans text-[11px] font-semibold text-muted-2">Text size</h4>
         <div className="flex h-10 overflow-hidden rounded-xl bg-paper/5">
           <button
             type="button"

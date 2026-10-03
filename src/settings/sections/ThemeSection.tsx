@@ -21,6 +21,12 @@ export function ThemeSection() {
       <ThemeGroup title="Theme" hint="Applies to shell and documents; Auto follows the OS">
         <div className="flex items-center gap-2">
           <div className="grid min-w-0 flex-1 grid-cols-5 gap-1.5">
+            <ThemeSwatch
+              name="Auto"
+              colors={[themeById(DEFAULT_LIGHT).tokens.ink, themeById(DEFAULT_DARK).tokens.ink]}
+              selected={settings.themeId === "auto"}
+              onSelect={() => update({ themeId: "auto" })}
+            />
             {THEMES.map((preset) => (
               <ThemeSwatch
                 key={preset.id}
@@ -30,12 +36,6 @@ export function ThemeSection() {
                 onSelect={() => update({ themeId: preset.id })}
               />
             ))}
-            <ThemeSwatch
-              name="Auto"
-              colors={[themeById(DEFAULT_LIGHT).tokens.ink, themeById(DEFAULT_DARK).tokens.ink]}
-              selected={settings.themeId === "auto"}
-              onSelect={() => update({ themeId: "auto" })}
-            />
           </div>
           <button
             type="button"

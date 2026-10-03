@@ -51,7 +51,7 @@ function InfoInspectorImpl({
         e.stopPropagation();
         onClose();
       }}
-      className="no-print flex w-[280px] shrink-0 flex-col border-l border-line bg-panel"
+      className="no-print vr-glass-panel flex w-[280px] shrink-0 flex-col"
     >
       <div className="flex h-11 shrink-0 items-center justify-between pl-4 pr-2">
         <h2 className="font-sans text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-2">

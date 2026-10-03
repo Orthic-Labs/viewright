@@ -67,7 +67,7 @@ export function DocumentMenu({
       <div
         role="menu"
         aria-label={`${titleFor(doc)} tab options`}
-        className={`vr-pop vr-pop-menu-tl${closing ? " vr-pop-exit" : ""} no-print fixed z-[55] overflow-x-hidden overflow-y-auto rounded-lg border border-line bg-panel-2 py-0.5 shadow-2xl`}
+        className={`vr-pop vr-pop-menu-tl${closing ? " vr-pop-exit" : ""} no-print vr-glass-panel fixed z-[55] overflow-x-hidden overflow-y-auto rounded-lg py-0.5`}
         style={position}
       >
         <MenuItem compact onClick={run(() => onActivate(doc.path))}>
