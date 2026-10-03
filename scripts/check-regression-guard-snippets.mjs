@@ -17,6 +17,9 @@ export const requiredFileSnippets = [
       '"verify:mac-assoc": "node scripts/check-mac-file-associations.mjs"',
       '"verify:installer-evidence": "node scripts/check-installer-evidence.mjs"',
       '"release:truth": "node scripts/check-release-truth.mjs"',
+      '"dev:build:win": "right-release dev --platform win"',
+      '"dev:build:mac": "right-release dev --platform mac"',
+      '"build:mac:unsigned": "right-release dev --platform mac --build-only"',
       '"verify:rust": "rightkit cargo fmt --manifest-path src-tauri/Cargo.toml --all --check && rightkit cargo check --manifest-path src-tauri/Cargo.toml --workspace && node scripts/check-rust-regression-guards.mjs && rightkit cargo test --manifest-path src-tauri/Cargo.toml --workspace && rightkit cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings"',
       '"package:win": "right-release build --platform win"',
       '"rightkit:package:win": "pnpm run release:truth && node scripts/build-windows-nsis.mjs"',
@@ -61,6 +64,8 @@ export const requiredFileSnippets = [
     snippets: [
       "MIN_RUST_TESTS = 51",
       "IGNORED_TEST_RE",
+      'resolveCommand("rightkit", rustTestArgs,',
+      '"--manifest-path",\n  "src-tauri/Cargo.toml",\n  "--workspace",\n  "--",\n  "--list",',
       '"--list"',
       "explicitly manual corpus #[ignore] markers",
       "collected Rust tests",

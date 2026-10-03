@@ -5,6 +5,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { extname, join, relative } from "node:path";
+import { resolveCommand } from "@rightkit/release/development.mjs";
 
 // Guardrail: 51 platform-independent tests run on macOS; 6 more run on Windows (#[cfg(windows)]).
 const MIN_RUST_TESTS = 51;
@@ -35,11 +36,22 @@ function walkRust(dir, out = []) {
   return out;
 }
 
-const output = execFileSync(
+const rustTestArgs = [
   "cargo",
-  ["test", "--manifest-path", "src-tauri/Cargo.toml", "--workspace", "--", "--list"],
-  { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
-);
+  "test",
+  "--manifest-path",
+  "src-tauri/Cargo.toml",
+  "--workspace",
+  "--",
+  "--list",
+];
+const launch = resolveCommand("rightkit", rustTestArgs, { root: process.cwd(), env: process.env });
+const output = execFileSync(launch.command, launch.args, {
+  encoding: "utf8",
+  stdio: ["ignore", "pipe", "inherit"],
+  windowsHide: true,
+  shell: false,
+});
 
 const collectedTests = output.split(/\r?\n/).filter((line) => line.trimEnd().endsWith(": test"));
 

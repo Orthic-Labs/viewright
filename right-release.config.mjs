@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import path from "node:path";
 
 const packageJson = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
 const version = packageJson.version;
@@ -84,6 +85,49 @@ export default {
   legal: {
     manifest: "legal/legal-manifest.json",
     tauriConfig: "src-tauri/tauri.conf.json",
+  },
+  development: {
+    targets: {
+      win: {
+        build: [
+          {
+            cmd: "pnpm",
+            args: [
+              "exec", "tauri", "build", "--target", "x86_64-pc-windows-msvc",
+              "--bundles", "nsis", "--no-sign",
+              "--config", JSON.stringify({ bundle: { createUpdaterArtifacts: false, windows: { signCommand: null }, macOS: { signingIdentity: "-" } } }),
+              "--", "--profile", "release-iterate", "--locked",
+            ],
+          },
+        ],
+        install: {
+          kind: "tauri",
+          productName: "ViewRight",
+          manifestPath: "src-tauri/Cargo.toml",
+          targetTriple: "x86_64-pc-windows-msvc",
+          expectedInstalledPath: path.join(process.env.LOCALAPPDATA ?? "", "ViewRight", "viewright.exe"),
+        },
+      },
+      mac: {
+        build: [
+          {
+            cmd: "pnpm",
+            args: [
+              "exec", "tauri", "build", "--target", "aarch64-apple-darwin",
+              "--bundles", "app", "--no-sign",
+              "--config", JSON.stringify({ bundle: { createUpdaterArtifacts: false, windows: { signCommand: null }, macOS: { signingIdentity: "-" } } }),
+              "--", "--profile", "release-iterate", "--locked",
+            ],
+          },
+        ],
+        install: {
+          kind: "tauri",
+          productName: "ViewRight",
+          manifestPath: "src-tauri/Cargo.toml",
+          targetTriple: "aarch64-apple-darwin",
+        },
+      },
+    },
   },
   targets: {
     mac: {

@@ -9,6 +9,8 @@
   "packageManager": "pnpm@11.24.0",
   "type": "module",
   "scripts": {
+    "dev:build:win": "right-release dev --platform win",
+    "dev:build:mac": "right-release dev --platform mac",
     "dev": "vite --host 127.0.0.1",
     "dev:tauri": "node scripts/dev-tauri.mjs",
     "build": "node scripts/build.mjs",
@@ -46,7 +48,7 @@
     "package:win": "right-release build --platform win",
     "rightkit:package:win": "pnpm run release:truth && node scripts/build-windows-nsis.mjs",
     "build:mac": "right-release build --platform mac",
-    "build:mac:unsigned": "bash scripts/build-mac-unsigned.sh",
+    "build:mac:unsigned": "right-release dev --platform mac --build-only",
     "build:linux:local:unsigned": "tauri build --bundles appimage,deb",
     "mac:dmg": "pnpm run build:mac",
     "mac:dmg:signed": "pnpm run build:mac",
@@ -139,7 +141,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.5.13",
     "@rightkit/legal": "0.3.1",
-    "@rightkit/release": "0.2.107",
+    "@rightkit/release": "0.2.108",
     "@tailwindcss/vite": "^4.3.3",
     "@tauri-apps/cli": "^2.11.4",
     "@testing-library/dom": "^10.4.1",

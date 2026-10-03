@@ -9,7 +9,4 @@ if [[ "$(uname -s)" != "Darwin" ]]; then
   exit 1
 fi
 
-echo "Building unsigned/unnotarized macOS DMG for local smoke/CI only."
-echo "Do not distribute this artifact or call it a release."
-
-pnpm exec tauri build --bundles app,dmg
+exec pnpm exec right-release dev --platform mac --build-only

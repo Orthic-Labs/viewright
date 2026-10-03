@@ -128,6 +128,9 @@ export const markerDetectorSelfTests = [
 ];
 
 export const expectedScripts = {
+  "dev:build:win": "right-release dev --platform win",
+  "dev:build:mac": "right-release dev --platform mac",
+  "build:mac:unsigned": "right-release dev --platform mac --build-only",
   test: "node scripts/run-vitest.mjs run --no-file-parallelism --maxWorkers=1",
   verify: "pnpm verify:js && pnpm verify:rust && pnpm audit --prod",
   "verify:js":
