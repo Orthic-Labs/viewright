@@ -171,7 +171,7 @@ fn collect_locations() -> Vec<ExplorerLocation> {
                 let Ok(canon) = std::fs::canonicalize(entry.path()) else {
                     continue;
                 };
-                if !canon.is_dir() || canon == Path::new("/") {
+                if !canon.is_dir() || canon == Path::new("/") || mac_volume_not_browsable(&canon) {
                     continue;
                 }
                 push_location(
@@ -223,6 +223,25 @@ fn collect_locations() -> Vec<ExplorerLocation> {
     }
 
     out
+}
+
+/// Volumes macOS mounts with `nobrowse` (Recovery, Time Machine local snapshots, installer
+/// and helper disk images) are hidden from Finder's sidebar; hide them here too.
+#[cfg(target_os = "macos")]
+fn mac_volume_not_browsable(path: &Path) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+    const MNT_DONTBROWSE: u32 = 0x0010_0000;
+    let Ok(c_path) = std::ffi::CString::new(path.as_os_str().as_bytes()) else {
+        return true;
+    };
+    let mut info = std::mem::MaybeUninit::<libc::statfs>::uninit();
+    // SAFETY: `c_path` is NUL-terminated and `info` is a valid out-pointer for statfs.
+    if unsafe { libc::statfs(c_path.as_ptr(), info.as_mut_ptr()) } != 0 {
+        return true;
+    }
+    // SAFETY: statfs returned 0, so it fully initialized `info`.
+    let info = unsafe { info.assume_init() };
+    info.f_flags & MNT_DONTBROWSE != 0
 }
 
 /// Everything [`scan_dir`] knows about one directory entry, pre-grant. `canon` is the
