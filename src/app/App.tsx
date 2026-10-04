@@ -3,7 +3,7 @@ import { Sidebar } from "./Sidebar";
 import { Toolbar } from "./Toolbar";
 import { DocumentMenus, DocumentModeControls } from "./DocActionBar";
 import { DocStatsPill } from "./shell/DocStatsPill";
-import { ReadEditControl } from "./shell/ReadEditControl";
+import { ReadEditControl, effectiveReadEdit, hasReadEditMode } from "./shell/ReadEditControl";
 import { DocumentTools } from "./shell/DocumentTools";
 import { InfoInspector } from "./shell/InfoInspector";
 import { StartPage } from "./shell/StartPage";
@@ -23,7 +23,7 @@ import type { LoadedDocument, ReadEditMode, SearchProvider } from "../documents/
 import { normalizeLivePreviewUrl } from "../documents/web/webUrl";
 import { addRecentUrl } from "../state/recentUrls";
 import { logEvent, logError, setDiagnosticsEnabled } from "../state/diagnostics";
-import { canReplace, capabilitiesFor } from "../documents/capabilities";
+import { canReplace } from "../documents/capabilities";
 import { useLibrary } from "./useLibrary";
 import { useViewState } from "./useViewState";
 import { useDocumentTabs } from "./useDocumentTabs";
@@ -399,12 +399,17 @@ export function App() {
   // Read the live editsRef (not the debounced `edits` state) so the controlled editor + command-palette
   // text actions see the latest keystroke without App re-rendering on every keystroke.
   const activeText = active ? (editsRef.current[active.path] ?? active.content) : "";
-  const activeEditable = active ? capabilitiesFor(active.format).canEdit : false;
-  const activeReadEdit: ReadEditMode =
-    active && activeEditable ? (readEditModes[active.path] ?? "read") : "read";
+  // Read/Edit only exists where it changes something visible (a format toolbar or markup tools).
+  // Plain text has no toolbar, so it is simply editable, like TextEdit. New untitled documents
+  // open in Edit so you can type straight away.
+  const activeEditable = active ? hasReadEditMode(active.format) : false;
+  const activeReadEdit: ReadEditMode = active
+    ? effectiveReadEdit(active, readEditModes[active.path])
+    : "read";
   const toggleReadEdit = useCallback(() => {
-    if (!active || !capabilitiesFor(active.format).canEdit) return;
-    setReadEdit(active.path, (readEditModes[active.path] ?? "read") === "read" ? "edit" : "read");
+    if (!active || !hasReadEditMode(active.format)) return;
+    const current = effectiveReadEdit(active, readEditModes[active.path]);
+    setReadEdit(active.path, current === "read" ? "edit" : "read");
   }, [active, readEditModes, setReadEdit]);
   const activeTextLike = active ? canReplace(active.format) : false;
   // Whole-document copy — shared by the command palette, the bottom-bar button, and the document

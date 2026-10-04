@@ -155,7 +155,18 @@ describe("documentMenuCommands (macOS menu bar)", () => {
   });
 
   it("offers view options with their current state for text formats", () => {
-    expect(ids({ format: "md" })).toEqual(["view-raw-source", "spellcheck*", "word-wrap"]);
+    // Editing Markdown also enables the Format/Insert menus that drive the editor.
+    expect(ids({ format: "md" })).toEqual([
+      "bold",
+      "italic",
+      "strikethrough",
+      "insert-link",
+      "insert-table",
+      "insert-image",
+      "view-raw-source",
+      "spellcheck*",
+      "word-wrap",
+    ]);
     expect(ids({ format: "md" }, { readOnly: true })).toEqual(["spellcheck*", "word-wrap"]);
     expect(ids({ format: "html" }, { view: "interactive" })).toEqual(
       expect.arrayContaining(["view-interactive*", "view-safe"]),
@@ -167,5 +178,18 @@ describe("documentMenuCommands (macOS menu bar)", () => {
       "edit-image-external",
     ]);
     expect(ids({ format: "web" })).toEqual([]);
+  });
+
+  it("forwards Markdown Format commands to the editor", () => {
+    const seen: string[] = [];
+    const listener = (e: Event) => seen.push((e as CustomEvent<string>).detail);
+    window.addEventListener("viewright:markdown-format", listener);
+    const commands = documentMenuCommands({
+      ...base,
+      doc: { path: "/t/x.md", displayName: "x", content: "", format: "md" } as LoadedDocument,
+    });
+    commands.find((c) => c.id === "bold")?.run();
+    window.removeEventListener("viewright:markdown-format", listener);
+    expect(seen).toEqual(["bold"]);
   });
 });

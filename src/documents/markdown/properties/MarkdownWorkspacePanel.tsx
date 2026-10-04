@@ -20,6 +20,7 @@ import { TextSelection } from "prosemirror-state";
 import { useOptionalBlockDrafts } from "../../../app/BlockDraftContext";
 import { Dropdown, Group, Item, Sep, TBtn } from "../../toolbarPrimitives";
 import { DocumentToolbarShell } from "../../DocumentToolbarShell";
+import { MARKDOWN_FORMAT_EVENT } from "../markdownFormatEvent";
 import { insertTableTemplate } from "../markdownTools";
 import { ListBullets } from "@phosphor-icons/react/dist/icons/ListBullets";
 import { LinkSimple } from "@phosphor-icons/react/dist/icons/LinkSimple";
@@ -434,6 +435,28 @@ export function MarkdownWorkspacePanel({
   const scrollToTop = useCallback(() => {
     scrollContainerRef?.current?.scrollTo({ top: 0, behavior: scrollBehaviorForMotion() });
   }, [scrollContainerRef]);
+
+  // macOS Format/Insert menu items route here (see documentMenuCommands) so the menu bar runs the
+  // same commands as the floating format bar. Only while editing.
+  const menuHandlers = useRef<Record<string, () => void>>({});
+  menuHandlers.current = {
+    bold: () => applyInlineWrap("**", "**"),
+    italic: () => applyInlineWrap("*", "*"),
+    strikethrough: () => applyInlineWrap("~~", "~~"),
+    "insert-link": () => applyInlineWrap("[", "](https://)", "text"),
+    "insert-table": () => applyBlockInsert(`\n${insertTableTemplate(3, 3)}`),
+    "insert-image": () => {
+      captureSelection?.();
+      onInsertImage?.();
+    },
+  };
+  useEffect(() => {
+    if (readOnly) return;
+    const onFormat = (event: Event) =>
+      menuHandlers.current[(event as CustomEvent<string>).detail]?.();
+    window.addEventListener(MARKDOWN_FORMAT_EVENT, onFormat);
+    return () => window.removeEventListener(MARKDOWN_FORMAT_EVENT, onFormat);
+  }, [readOnly]);
 
   return (
     <div className="relative flex h-full min-h-0 min-w-0 flex-col">

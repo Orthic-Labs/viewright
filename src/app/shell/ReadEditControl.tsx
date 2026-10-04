@@ -1,7 +1,25 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { BookOpen } from "@phosphor-icons/react/dist/icons/BookOpen";
 import { PencilSimple } from "@phosphor-icons/react/dist/icons/PencilSimple";
-import type { DocFormat, ReadEditMode } from "../../documents/types";
+import { capabilitiesFor } from "../../documents/capabilities";
+import { type DocFormat, isUntitled, type ReadEditMode } from "../../documents/types";
+
+/** Formats whose Edit mode adds tools (format bar, Markup, image editing). Plain text is always
+ *  editable and has no switch. */
+const READ_EDIT_FORMATS = new Set<DocFormat>(["md", "mdx", "html", "docx", "pdf", "image"]);
+export function hasReadEditMode(format: DocFormat): boolean {
+  return READ_EDIT_FORMATS.has(format);
+}
+
+/** The effective mode for a document: formats without a switch are editable when the format is
+ *  (plain text), new untitled documents start in Edit, everything else opens in Read. */
+export function effectiveReadEdit(
+  doc: { path: string; format: DocFormat },
+  chosen: ReadEditMode | undefined,
+): ReadEditMode {
+  if (!hasReadEditMode(doc.format)) return capabilitiesFor(doc.format).canEdit ? "edit" : "read";
+  return chosen ?? (isUntitled(doc.path) ? "edit" : "read");
+}
 
 // Wave 2 Read | Edit segmented control — one 38px capsule in the title-bar centre with a sliding
 // thumb under the active segment. PDF's edit segment is labelled "Markup" (its editing surface is

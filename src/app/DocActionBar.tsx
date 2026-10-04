@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { MARKDOWN_FORMAT_EVENT } from "../documents/markdown/markdownFormatEvent";
 import { useSettings } from "../settings/settings";
 import type { LoadedDocument, ViewMode } from "../documents/types";
 import { canReplace, capabilitiesFor } from "../documents/capabilities";
@@ -157,6 +158,15 @@ export function documentMenuCommands({
       run: () => onChangeView("preview"),
       checked: view === "preview",
     });
+  }
+  if (doc.format === "md" && !readOnly) {
+    // The Markdown editor applies these; the menu just forwards the command id.
+    const md = (id: string) => ({
+      id,
+      run: () => window.dispatchEvent(new CustomEvent(MARKDOWN_FORMAT_EVENT, { detail: id })),
+    });
+    commands.push(md("bold"), md("italic"), md("strikethrough"));
+    commands.push(md("insert-link"), md("insert-table"), md("insert-image"));
   }
   if (cap.canSwitchView && doc.format === "md" && !readOnly)
     commands.push({

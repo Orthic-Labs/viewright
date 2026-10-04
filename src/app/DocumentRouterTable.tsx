@@ -8,6 +8,7 @@ import {
   type ComponentProps,
   type RefObject,
 } from "react";
+import { effectiveReadEdit } from "./shell/ReadEditControl";
 import { DocumentRouter } from "../documents/DocumentRouter";
 import { canReplace } from "../documents/capabilities";
 import { isUntitled } from "../documents/types";
@@ -265,7 +266,7 @@ function DocumentRouterTableImpl({
                   doc={doc}
                   active={isActive}
                   view={dView}
-                  readEdit={readEditModes?.[doc.path] ?? "read"}
+                  readEdit={effectiveReadEdit(doc, readEditModes?.[doc.path])}
                   subscribeEdits={subscribeEdits}
                   getEditSnapshot={getEditSnapshot}
                   sourceViewStateRef={sourceViewStateRef}

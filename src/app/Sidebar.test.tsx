@@ -362,7 +362,7 @@ describe("Sidebar", () => {
       expect(button).toHaveAttribute("title", name);
       expect(button).not.toHaveAttribute("data-vr-tooltip");
     }
-    for (const name of ["Settings", "Appearance"]) {
+    for (const name of ["Settings", "Theme"]) {
       expect(screen.getByRole("button", { name })).toHaveAttribute("data-vr-tooltip", name);
     }
   });

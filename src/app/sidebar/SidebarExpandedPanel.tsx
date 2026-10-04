@@ -278,9 +278,11 @@ export function SidebarExpandedPanel({
           <button
             type="button"
             onClick={() => setAppearanceOpen((o) => !o)}
-            title="Appearance"
-            aria-label="Appearance"
-            data-vr-tooltip="Appearance"
+            title="Theme"
+            aria-label="Theme"
+            aria-haspopup="dialog"
+            aria-expanded={appearanceOpen}
+            data-vr-tooltip="Theme"
             data-vr-tooltip-side="top"
             className="vr-icon-tooltip vr-press vr-focus flex h-8 w-8 items-center justify-center rounded text-muted hover:bg-ink/40 hover:text-paper"
           >
