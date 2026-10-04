@@ -31,9 +31,9 @@ Last updated: 2026-10-04
   `pnpm verify:guards` reports four existing redesign guard failures in App, DocActionBar & brand
   checks; those source files are unchanged by this repair.
 
-## 0.1.144 skip-link fix — source verified
+## 0.1.145 skip-link fix — installed
 
-- "Skip to content" no longer appears over the traffic lights at launch (keyboard focus only).
+- "Skip to content" appears only after Tab is pressed; macOS window activation no longer shows it.
 
 ## 0.1.143 inline editing restored after R2 audit — source verified
 
