@@ -159,7 +159,7 @@ export function PdfToolbar({
               }
             }}
             onBlur={onCommitPageDraft}
-            className={`w-12 rounded-md border bg-ink px-1 py-0.5 text-center font-mono text-paper outline-none focus:border-copper ${pageShake ? "vr-shake border-danger" : "border-line"}`}
+            className={`w-12 rounded-md border bg-ink px-1 py-1 text-center font-mono text-paper outline-none focus:border-copper ${pageShake ? "vr-shake border-danger" : "border-line"}`}
           />
           <span className="font-mono text-muted-2">/ {numPages || "…"}</span>
         </div>
@@ -185,7 +185,7 @@ export function PdfToolbar({
               }
             }}
             onBlur={onCommitScaleDraft}
-            className="w-14 rounded-md border border-line bg-ink px-1 py-0.5 text-center font-mono text-paper outline-none focus:border-copper"
+            className="w-14 rounded-md border border-line bg-ink px-1 py-1 text-center font-mono text-paper outline-none focus:border-copper"
           />
           <span className="font-mono text-muted-2">%</span>
           <button
@@ -364,7 +364,7 @@ export function PdfToolbar({
                           value={freeTextSize ?? 10}
                           aria-label="Added text size"
                           onChange={(event) => onFreeTextSizeChange(Number(event.target.value))}
-                          className="w-12 rounded-md border border-line bg-ink px-1 py-0.5 text-center font-mono text-paper outline-none focus:border-copper"
+                          className="w-12 rounded-md border border-line bg-ink px-1 py-1 text-center font-mono text-paper outline-none focus:border-copper"
                         />
                       </label>
                     )}

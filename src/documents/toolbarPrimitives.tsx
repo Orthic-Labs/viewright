@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
   type ReactNode,
@@ -138,6 +139,10 @@ export function Dropdown({
   const [pos, setPos] = useState<{ left: number; top: number; minW: number } | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const panelId = useId();
+  // Mouse-opened menus leave focus (and the text selection) in the editor; only keyboard-opened
+  // menus take focus, so formatting applies to what the user selected.
+  const keyboardRef = useRef(false);
 
   const openMenu = useCallback(() => {
     const r = triggerRef.current?.getBoundingClientRect();
@@ -158,6 +163,7 @@ export function Dropdown({
         e.key.toLowerCase() === accelerator.toLowerCase()
       ) {
         e.preventDefault();
+        keyboardRef.current = true;
         openMenu();
       }
     };
@@ -178,13 +184,25 @@ export function Dropdown({
     // onMouseDown for focus-safety, so we activate by dispatching a real mousedown).
     const items = () =>
       Array.from(panelRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? []);
-    const activate = (el: HTMLElement) =>
+    const activate = (el: HTMLElement) => {
       el.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+      // Keyboard activation closes the menu and unmounts the focused item — land focus back on
+      // the trigger instead of dropping it to <body>.
+      if (keyboardRef.current) triggerRef.current?.focus();
+    };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
-        return setOpen(false);
+        setOpen(false);
+        triggerRef.current?.focus();
+        return;
+      }
+      if (e.key === "Tab") {
+        // The panel is portalled to <body>, so Tab order can't leave it sensibly —
+        // close and let the natural focus move happen (ARIA menu pattern).
+        setOpen(false);
+        return;
       }
       const list = items();
       if (list.length === 0) return;
@@ -216,6 +234,12 @@ export function Dropdown({
       }
     };
     const onResize = () => setOpen(false);
+    // Menu pattern: opening moves focus to the first enabled item (matches the comment in
+    // Item about item 0 being auto-focused) so arrow/type-ahead nav starts in the menu.
+    if (keyboardRef.current)
+      items()
+        .find((b) => !b.disabled)
+        ?.focus();
     document.addEventListener("mousedown", onDown, true);
     // Capture Escape before a parent toolbar's React handler can treat it as session cancel.
     document.addEventListener("keydown", onKey, true);
@@ -234,9 +258,19 @@ export function Dropdown({
         ref={triggerRef}
         type="button"
         aria-label={title}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
         title={title}
         disabled={disabled}
-        onMouseDown={disabled ? undefined : focusSafe(toggle)}
+        onMouseDown={
+          disabled
+            ? undefined
+            : focusSafe(() => {
+                keyboardRef.current = false;
+                toggle();
+              })
+        }
         onClick={
           disabled
             ? undefined
@@ -246,6 +280,7 @@ export function Dropdown({
                 // keyboard/programmatic/native activation with no preceding mousedown and
                 // must still toggle.
                 if (e.detail > 0) return;
+                keyboardRef.current = true;
                 void toggle();
               }
         }
@@ -278,6 +313,7 @@ export function Dropdown({
         createPortal(
           <div
             ref={panelRef}
+            id={panelId}
             role="menu"
             aria-label={title}
             style={{
@@ -373,7 +409,7 @@ export function ColorGrid({
   clearLabel?: string;
 }) {
   return (
-    <div className="px-2 py-1.5">
+    <div role="group" className="px-2 py-1.5">
       <div className="grid grid-cols-8 gap-1">
         {colors.map((c) => (
           <button
@@ -382,7 +418,7 @@ export function ColorGrid({
             title={c.name}
             aria-label={c.name}
             onMouseDown={focusSafe(() => onPick(c.hex))}
-            className="h-4 w-4 border border-line transition-transform hover:scale-110"
+            className="h-6 w-6 border border-line transition-transform hover:scale-110"
             style={{ backgroundColor: `#${c.hex}` }}
           />
         ))}

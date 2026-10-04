@@ -10,7 +10,7 @@ import { GlobeSimple } from "@phosphor-icons/react/dist/icons/GlobeSimple";
 import { NotePencil } from "@phosphor-icons/react/dist/icons/NotePencil";
 import { FileTypeIcon } from "../../documents/FileTypeIcon";
 import type { FileEntry } from "../../state/library";
-import { formatShortcut } from "../../platform";
+import { formatShortcut, isMac } from "../../platform";
 import { pathBase, pathFolder } from "../sidebar/SidebarPathUtils";
 
 export function StartPage({
@@ -91,6 +91,19 @@ export function StartPage({
   );
 }
 
+// aria-keyshortcuts wants UI Events key names — "Ctrl" isn't one, and the actual modifier on
+// macOS is Meta (the same mapping formatShortcut renders as ⌘).
+function keyShortcutsAttr(hint: string): string {
+  return hint
+    .split("+")
+    .map((part) => {
+      const key = part.trim();
+      if (key === "Ctrl" || key === "Control") return isMac() ? "Meta" : "Control";
+      return key;
+    })
+    .join("+");
+}
+
 function StartAction({
   icon,
   label,
@@ -109,6 +122,7 @@ function StartAction({
       type="button"
       onClick={onClick}
       title={hint ? `${label} (${formatShortcut(hint)})` : label}
+      aria-keyshortcuts={hint ? keyShortcutsAttr(hint) : undefined}
       className={`vr-press vr-focus flex h-[34px] items-center gap-1.5 rounded-full border px-4 font-sans text-[13px] font-medium ${
         primary
           ? "border-copper/40 bg-copper/15 text-copper-hi hover:bg-copper/25"

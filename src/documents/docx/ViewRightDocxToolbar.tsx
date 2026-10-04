@@ -126,8 +126,15 @@ export function ViewRightDocxToolbar({
           <button
             type="button"
             title="Reset zoom"
+            aria-label={`Reset zoom (currently ${Math.round(context.zoom * 100)} percent)`}
             onMouseDown={(e) => {
               e.preventDefault();
+              cmd.resetZoom();
+            }}
+            onClick={(e) => {
+              // Pointer clicks already ran via mousedown (detail > 0); keyboard/programmatic
+              // activation reports detail === 0 and must still reset.
+              if (e.detail > 0) return;
               cmd.resetZoom();
             }}
             className="w-12 text-center font-mono tabular-nums text-muted-2 hover:text-paper"
@@ -174,7 +181,13 @@ export function ViewRightDocxToolbar({
                 >
                   {(close) =>
                     paragraphStyles.length === 0 ? (
-                      <div className="px-3 py-1 text-[11px] text-muted-2">No styles</div>
+                      <div
+                        role="menuitem"
+                        aria-disabled="true"
+                        className="px-3 py-1 text-[11px] text-muted-2"
+                      >
+                        No styles
+                      </div>
                     ) : (
                       paragraphStyles.map((s) => (
                         <Item
@@ -530,7 +543,7 @@ export function TableGridPicker({ onPick }: { onPick: (rows: number, cols: numbe
   };
 
   return (
-    <div className="px-2 py-1.5">
+    <div role="group" aria-label="Insert table" className="px-2 py-1.5">
       <div className="mb-1 text-center text-[11px] text-muted">
         {hover.r > 0 ? (
           <span className="font-mono">
@@ -583,7 +596,7 @@ export function TableGridPicker({ onPick }: { onPick: (rows: number, cols: numbe
                 else return;
                 e.preventDefault();
               }}
-              className={`h-3.5 w-3.5 border ${on ? "border-copper bg-copper/30" : "border-line"}`}
+              className={`h-6 w-6 border ${on ? "border-copper bg-copper/30" : "border-line"}`}
             />
           );
         })}

@@ -195,6 +195,8 @@ export function FindBar({
   return (
     <div
       data-vr-find-placement={placement}
+      role="search"
+      aria-label="Find in document"
       className="no-print relative flex w-full max-w-full flex-col gap-2 font-sans text-[13px] select-none"
     >
       <div className="vr-capsule h-11 gap-1 px-1.5">

@@ -60,7 +60,7 @@ export function ReadEditControl({
 
   return (
     <div
-      role="tablist"
+      role="group"
       aria-label="Document mode"
       onKeyDown={onKeyDown}
       className="vr-capsule relative h-[38px] select-none p-1 font-sans text-[12px]"
@@ -73,8 +73,7 @@ export function ReadEditControl({
       <button
         ref={readRef}
         type="button"
-        role="tab"
-        aria-selected={mode === "read"}
+        aria-pressed={mode === "read"}
         tabIndex={mode === "read" ? 0 : -1}
         title="Read — view the document"
         onClick={() => onChange("read")}
@@ -88,8 +87,7 @@ export function ReadEditControl({
       <button
         ref={editRef}
         type="button"
-        role="tab"
-        aria-selected={mode === "edit"}
+        aria-pressed={mode === "edit"}
         tabIndex={mode === "edit" ? 0 : -1}
         title={
           format === "pdf" ? "Markup — annotate and edit the PDF" : "Edit — modify the document"

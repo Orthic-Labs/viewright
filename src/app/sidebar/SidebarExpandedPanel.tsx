@@ -195,7 +195,7 @@ export function SidebarExpandedPanel({
                   onClick={() => setFilter("")}
                   aria-label="Clear document filter"
                   title="Clear"
-                  className="vr-focus flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-sans text-xs text-muted hover:bg-ink/40 hover:text-paper"
+                  className="vr-focus flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-sans text-xs text-muted hover:bg-ink/40 hover:text-paper"
                 >
                   &#x2715;
                 </button>
@@ -301,7 +301,29 @@ export function SidebarExpandedPanel({
         aria-valuemin={SIDEBAR_MIN_WIDTH}
         aria-valuemax={SIDEBAR_MAX_WIDTH}
         aria-valuenow={Math.round(sidebarWidth)}
+        aria-valuetext={`${Math.round(sidebarWidth)} pixels wide`}
         onPointerDown={startWidthResize}
+        onKeyDown={(event) => {
+          // Arrow keys resize through the SAME drag state machine the pointer path uses:
+          // a plain-object pointerdown (its currentTarget lacks setPointerCapture, so the
+          // capture call is skipped), then real pointermove/pointerup events so the window
+          // listeners apply, clamp, and persist the delta exactly as a mouse drag would.
+          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+          if (typeof PointerEvent === "undefined") return;
+          event.preventDefault();
+          const step = event.key === "ArrowRight" ? 16 : -16;
+          const x = event.currentTarget.getBoundingClientRect().left;
+          startWidthResize({
+            preventDefault() {},
+            currentTarget: {},
+            pointerId: -1,
+            clientX: x,
+          } as unknown as ReactPointerEvent<HTMLDivElement>);
+          window.dispatchEvent(
+            new PointerEvent("pointermove", { pointerId: -1, clientX: x + step }),
+          );
+          window.dispatchEvent(new PointerEvent("pointerup", { pointerId: -1 }));
+        }}
         className="absolute bottom-0 right-0 top-0 z-30 w-2 translate-x-1 cursor-col-resize"
         title="Resize sidebar"
       />

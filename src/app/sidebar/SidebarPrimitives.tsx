@@ -50,21 +50,49 @@ export function Popover({
 }) {
   const [closing, setClosing] = useState(false);
   const t = useRef<number | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<() => void>(() => {});
   const close = () => {
     if (closing) return;
     setClosing(true);
     t.current = window.setTimeout(onClose, 80);
   };
-  useEffect(
-    () => () => {
+  closeRef.current = close;
+  // Keyboard: focus the first item on open, Escape closes, arrows move between items, and focus
+  // returns to whatever opened the menu.
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    const items = () => [
+      ...(panelRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') ??
+        []),
+    ];
+    items()[0]?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeRef.current();
+        return;
+      }
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      const list = items();
+      const at = list.indexOf(document.activeElement as HTMLElement);
+      if (at < 0 && !panelRef.current?.contains(document.activeElement)) return;
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      list[(at + step + list.length) % list.length]?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
       if (t.current != null) window.clearTimeout(t.current);
-    },
-    [],
-  );
+      if (opener && document.contains(opener)) opener.focus();
+    };
+  }, []);
   return (
     <>
-      <div className="no-print fixed inset-0 z-30" onClick={close} />
+      <div className="no-print fixed inset-0 z-30" aria-hidden="true" onClick={close} />
       <div
+        ref={panelRef}
         role="menu"
         className={`vr-pop vr-pop-menu-tr${closing ? " vr-pop-exit" : ""} no-print vr-glass-panel absolute z-40 overflow-hidden rounded-lg py-1 ${className}`}
       >

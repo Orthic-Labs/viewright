@@ -151,7 +151,7 @@ function LocationRow({ location, web }: { location: string; web: boolean }) {
           aria-label={copyLabel}
           title={copyLabel}
           onClick={() => void copyText(location)}
-          className="vr-press vr-focus flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-2 hover:bg-paper/10 hover:text-paper"
+          className="vr-press vr-focus flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-2 hover:bg-paper/10 hover:text-paper"
         >
           <Copy size={12} weight="regular" aria-hidden />
         </button>

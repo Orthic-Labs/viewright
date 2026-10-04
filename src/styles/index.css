@@ -175,7 +175,7 @@ body {
 
 :where(button, [role="button"], a[href], input, select, textarea):focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--copper) 42%, transparent);
+  box-shadow: 0 0 0 2px var(--copper);
 }
 
 /* App chrome is a distinct frame around the document surface. This keeps the sidebar,
@@ -321,10 +321,16 @@ body {
   cursor: pointer;
   transition: background-color 120ms ease, color 120ms ease;
 }
-.tb-btn:focus,
-.tb-btn:focus-visible {
+.tb-btn:focus {
   outline: none;
   box-shadow: none;
+}
+/* Keyboard focus needs a visible ring even though click focus is intentionally ring-free
+   (the buttons blur() after a click to drop the lingering WebView2 ring). Inset, because the
+   control spans the full titlebar height and an outset ring would clip at the window edge. */
+.tb-btn:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--copper);
 }
 .tb-btn:hover {
   background: var(--panel-2);
@@ -945,7 +951,7 @@ body {
 }
 
 .vr-focus:focus-visible {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--copper) 42%, transparent);
+  box-shadow: 0 0 0 2px var(--copper);
 }
 
 /* Floating capsule — the shared frosted-glass idiom for every floating control: toolbar pill
@@ -968,15 +974,18 @@ body {
 
 /* Real glass only where there is content behind it: capsules floating over the document (format /
    Markup / image bars, Find, the word-count pill, toasts). The page shows through, blurred and
-   tinted by the theme; title-bar pills stay solid because only chrome sits behind them. */
+   tinted by the theme; title-bar pills stay solid because only chrome sits behind them. Opacity
+   stays high enough that muted labels keep readable contrast over arbitrary page content — the
+   15% see-through plus the blur keeps the glass read without letting a bright/dark page eat the
+   text. */
 [data-vr-floating-bar] .vr-capsule,
 [data-vr-find-placement] .vr-capsule,
 .vr-capsule[data-vr-find-placement],
 .vr-capsule.vr-over-content {
-  background: rgb(var(--panel-rgb) / 0.5);
-  -webkit-backdrop-filter: blur(4px) saturate(1.8);
-  backdrop-filter: blur(4px) saturate(1.8);
-  border-color: rgb(var(--paper-rgb) / 0.14);
+  background: rgb(var(--panel-rgb) / 0.72);
+  -webkit-backdrop-filter: blur(8px) saturate(1.8);
+  backdrop-filter: blur(8px) saturate(1.8);
+  border-color: rgb(var(--paper-rgb) / 0.22);
 }
 
 /* Floating-panel glass — the same recipe on the elevated panel-2 token (chrome-2 inside
@@ -987,7 +996,7 @@ body {
   --vr-glass-rgb: var(--panel-2-rgb);
   --vr-glass-solid: var(--panel-2);
   border: 0.5px solid var(--line);
-  background: rgb(var(--vr-glass-rgb) / 0.6);
+  background: rgb(var(--vr-glass-rgb) / 0.82);
   -webkit-backdrop-filter: blur(16px) saturate(1.8);
   backdrop-filter: blur(16px) saturate(1.8);
   box-shadow:

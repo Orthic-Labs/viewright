@@ -118,7 +118,10 @@ function CollapsedTabButton({
           className={`absolute left-1 right-1 h-0.5 rounded-full bg-copper ${tabDragVisual.position === "after" ? "-bottom-1" : "-top-1"}`}
         />
       )}
-      <FileTypeIcon format={d.format} path={d.path} size={21} />
+      {/* The icon has its own role="img" + label; the button's aria-label already names the tab. */}
+      <span aria-hidden className="flex">
+        <FileTypeIcon format={d.format} path={d.path} size={21} />
+      </span>
     </button>
   );
 }

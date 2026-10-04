@@ -118,7 +118,7 @@ function RowImpl({
         title={doc.path}
         aria-label={accessibleTitle}
       >
-        <span className="shrink-0">
+        <span className="shrink-0" aria-hidden>
           <FileTypeIcon format={doc.format} path={doc.path} size={21} />
         </span>
         <span className="truncate">{titleNode ?? title}</span>

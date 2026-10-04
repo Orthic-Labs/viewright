@@ -70,6 +70,7 @@ function TextAppearanceButton({ doc, view }: { doc: LoadedDocument; view: ViewMo
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
+        aria-controls={open ? "vr-aa-popover" : undefined}
         aria-label="Text size"
         title="Text size"
         onClick={() => (open ? close() : setOpen(true))}
@@ -122,6 +123,7 @@ function AppearancePopover({
       <div className="no-print fixed inset-0 z-[55]" onClick={close} aria-hidden />
       <div
         ref={panelRef}
+        id="vr-aa-popover"
         role="dialog"
         aria-label="Text size"
         tabIndex={-1}

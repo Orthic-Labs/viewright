@@ -65,10 +65,19 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
     ].filter((g) => g.items.length > 0);
   }, [filtered]);
   const ordered = useMemo(() => groups.flatMap((g) => g.items), [groups]);
+  // Typing can shrink the list below the last-selected index — clamp so Enter and
+  // aria-activedescendant always refer to a rendered option.
+  const selIdx = Math.min(sel, Math.max(0, ordered.length - 1));
 
   useEffect(() => {
     setSel(0);
   }, []);
+
+  // Keep the highlighted option in view while arrow-keying past the fold.
+  useEffect(() => {
+    if (ordered.length === 0) return;
+    document.getElementById(`vr-palette-option-${selIdx}`)?.scrollIntoView({ block: "nearest" });
+  }, [selIdx, ordered.length]);
 
   const run = (it?: PaletteItem) => {
     if (!it) return;
@@ -84,9 +93,17 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
     >
       <div
         role="dialog"
+        aria-modal="true"
         aria-label="Command palette"
         className={`vr-pop vr-pop-modal vr-glass-panel w-[680px] max-w-[92vw] overflow-hidden rounded-[28px] ${closing ? "vr-pop-exit" : ""}`}
         onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          // Focus can sit on a result option after Tab; Escape must close from anywhere inside.
+          if (e.key === "Escape") {
+            e.preventDefault();
+            close();
+          }
+        }}
       >
         <div className="flex h-[62px] items-center gap-3 border-b border-line px-5">
           <MagnifyingGlass
@@ -97,18 +114,23 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
           />
           <input
             ref={inputRef}
+            role="combobox"
+            aria-label="Search files and commands"
+            aria-expanded="true"
+            aria-controls="vr-palette-results"
+            aria-activedescendant={ordered.length > 0 ? `vr-palette-option-${selIdx}` : undefined}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "ArrowDown") {
                 e.preventDefault();
-                setSel((s) => Math.min(s + 1, ordered.length - 1));
+                setSel(Math.min(selIdx + 1, ordered.length - 1));
               } else if (e.key === "ArrowUp") {
                 e.preventDefault();
-                setSel((s) => Math.max(s - 1, 0));
+                setSel(Math.max(selIdx - 1, 0));
               } else if (e.key === "Enter") {
                 e.preventDefault();
-                run(ordered[sel]);
+                run(ordered[selIdx]);
               } else if (e.key === "Escape") {
                 e.preventDefault();
                 close();
@@ -118,24 +140,36 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
             className="vr-focus min-w-0 flex-1 bg-transparent font-sans text-[22px] text-paper placeholder:text-muted-2"
           />
         </div>
-        <div className="max-h-[min(56vh,520px)] overflow-auto px-2.5 pb-2.5 pt-1.5">
+        <div
+          id="vr-palette-results"
+          role="listbox"
+          aria-label="Results"
+          className="max-h-[min(56vh,520px)] overflow-auto px-2.5 pb-2.5 pt-1.5"
+        >
           {ordered.length === 0 ? (
             <div className="px-4 py-3 font-sans text-xs text-muted-2">No matches.</div>
           ) : (
             (() => {
               let rowIndex = 0;
               return groups.map((g) => (
-                <div key={g.name}>
-                  <div className="px-3 pb-1 pt-2.5 font-sans text-[11px] font-semibold text-muted-2">
+                <div key={g.name} role="group" aria-label={g.name}>
+                  <div
+                    aria-hidden="true"
+                    className="px-3 pb-1 pt-2.5 font-sans text-[11px] font-semibold text-muted-2"
+                  >
                     {g.name}
                   </div>
                   {g.items.map((it) => {
                     const i = rowIndex++;
-                    const selected = i === sel;
+                    const selected = i === selIdx;
                     return (
                       <button
                         type="button"
                         key={it.id}
+                        id={`vr-palette-option-${i}`}
+                        role="option"
+                        aria-selected={selected}
+                        tabIndex={-1}
                         onClick={() => run(it)}
                         onMouseMove={() => setSel(i)}
                         className={`vr-focus flex h-[42px] w-full items-center gap-3 rounded-xl px-3 text-left font-sans ${
