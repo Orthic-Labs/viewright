@@ -31,6 +31,13 @@ Last updated: 2026-10-04
   `pnpm verify:guards` reports four existing redesign guard failures in App, DocActionBar & brand
   checks; those source files are unchanged by this repair.
 
+## 0.1.143 inline editing restored after R2 audit — source verified
+
+- Audit vs live R2 0.1.111 in `docs/AUDIT-REDESIGN-VS-R2-2026-10-04.md`. Read/Edit removed: every
+  editable format opens editable with tools visible; save state + autosave back in status pill;
+  one round toolbar row for Markdown/PDF/image; capsule controls round (shape audit 0 mismatches).
+- Typecheck, 2,427 tests, build & Clippy pass.
+
 ## 0.1.142 Read/Edit, Format menu & accessibility — source verified
 
 - Plain text has no Read/Edit switch; new untitled documents open in Edit; macOS Format/Insert menus
