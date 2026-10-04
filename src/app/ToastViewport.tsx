@@ -21,7 +21,7 @@ function ToastRow({
   return (
     <div
       role={toast.kind === "error" ? "alert" : undefined}
-      className={`vr-toast-row${dismissing ? " vr-toast-exit" : ""} vr-capsule pointer-events-auto h-10 w-fit max-w-full gap-2.5 pl-4 pr-2 font-sans text-[13px] font-medium text-paper`}
+      className={`vr-toast-row${dismissing ? " vr-toast-exit" : ""} vr-capsule vr-over-content pointer-events-auto h-10 w-fit max-w-full gap-2.5 pl-4 pr-2 font-sans text-[13px] font-medium text-paper`}
     >
       <KindIcon size={16} weight="regular" aria-hidden="true" className="shrink-0 text-copper" />
       <span className="min-w-0 flex-1 truncate">{toast.message}</span>

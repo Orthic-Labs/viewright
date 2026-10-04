@@ -146,11 +146,9 @@
    stays readable over whatever shows through the native window material. */
 :root {
   --vr-glass-hi: rgb(255 255 255 / 0.6);
-  --vr-material-chrome-alpha: 0.55;
 }
 [data-theme="dark"] {
   --vr-glass-hi: rgb(255 255 255 / 0.08);
-  --vr-material-chrome-alpha: 0.62;
 }
 
 html, body, #root { height: 100%; margin: 0; overflow: hidden; }
@@ -961,13 +959,24 @@ body {
   align-items: center;
   border: 0.5px solid var(--line);
   border-radius: 999px;
-  background: rgb(var(--panel-rgb) / 0.72);
-  -webkit-backdrop-filter: blur(20px) saturate(1.6);
-  backdrop-filter: blur(20px) saturate(1.6);
+  background: var(--panel-2);
   box-shadow:
     inset 0 1px 0 var(--vr-glass-hi),
     0 1px 2px rgb(0 0 0 / 0.10),
     0 6px 18px rgb(0 0 0 / 0.16);
+}
+
+/* Real glass only where there is content behind it: capsules floating over the document (format /
+   Markup / image bars, Find, the word-count pill, toasts). The page shows through, blurred and
+   tinted by the theme; title-bar pills stay solid because only chrome sits behind them. */
+[data-vr-floating-bar] .vr-capsule,
+[data-vr-find-placement] .vr-capsule,
+.vr-capsule[data-vr-find-placement],
+.vr-capsule.vr-over-content {
+  background: rgb(var(--panel-rgb) / 0.5);
+  -webkit-backdrop-filter: blur(4px) saturate(1.8);
+  backdrop-filter: blur(4px) saturate(1.8);
+  border-color: rgb(var(--paper-rgb) / 0.14);
 }
 
 /* Floating-panel glass — the same recipe on the elevated panel-2 token (chrome-2 inside
@@ -978,9 +987,9 @@ body {
   --vr-glass-rgb: var(--panel-2-rgb);
   --vr-glass-solid: var(--panel-2);
   border: 0.5px solid var(--line);
-  background: rgb(var(--vr-glass-rgb) / 0.72);
-  -webkit-backdrop-filter: blur(20px) saturate(1.6);
-  backdrop-filter: blur(20px) saturate(1.6);
+  background: rgb(var(--vr-glass-rgb) / 0.6);
+  -webkit-backdrop-filter: blur(16px) saturate(1.8);
+  backdrop-filter: blur(16px) saturate(1.8);
   box-shadow:
     inset 0 1px 0 var(--vr-glass-hi),
     0 12px 32px rgb(0 0 0 / 0.16),
@@ -1042,69 +1051,16 @@ body {
   display: none;
 }
 
-/* ── Native window material ──────────────────────────────────────────────────────────────
-   data-vr-material on <html> (set at boot in main.tsx — "mac" in Tauri on macOS; "win" only
-   once VR_WINDOWS_MATERIAL ships) means the OS window provides the backdrop behind a
-   transparent webview: macOS sidebar vibrancy now, Windows Mica later. Root containers stop
-   painting, chrome surfaces keep only a theme-tinted wash (--vr-material-chrome-alpha: 55%
-   light / 62% dark) so the material shows through, and the document content plane stays
-   fully opaque so document text never sits on the desktop. */
-html[data-vr-material],
-html[data-vr-material] body,
-html[data-vr-material] #root {
-  background: transparent;
-}
-
-/* One tint for the whole window, so every non-page pixel (sidebar, title band, inspector and the
-   area outside the 24px corner curve) shows the same material; the chrome pieces stay clear on top. */
-html[data-vr-material] .vr-app-root {
-  background: rgb(var(--chrome-rgb) / var(--vr-material-chrome-alpha));
-}
-html[data-vr-material] .vr-sidebar-shell,
-html[data-vr-material] header.vr-chrome,
-html[data-vr-material] #vr-info-inspector {
-  background: transparent;
-}
-
-/* The 24px content corner is a chrome-painted SVG patch — it can't match see-through chrome,
-   so under material the plane takes a real radius (it already clips overflow) and lets the
-   material show outside the curve. The top-right joins in while the Info inspector — also
-   chrome — is open. The fused active-tab curves (SidebarTabFuseCurves) are reader-surface
-   coloured and stay. */
-html[data-vr-material] [data-vr-content-corner] {
-  display: none;
-}
-html[data-vr-material] [data-vr-content-plane] {
-  overflow: hidden;
-  border-top-left-radius: 24px;
-}
-html[data-vr-material] [data-vr-content-plane]:has(+ #vr-info-inspector) {
-  border-top-right-radius: 24px;
-}
-
-/* Browser-QA preview only (?qaMaterial=mac|win outside Tauri): paint a neutral sample desktop
-   behind the see-through chrome so screenshots can judge the tint — flat #5B6B82 plus two
-   soft blurred solid washes for photo-like depth. Solid colours, no gradients. */
-html[data-vr-qa-desktop] {
-  background: #5b6b82;
-}
-html[data-vr-qa-desktop] body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background: #5b6b82;
-  box-shadow:
-    inset 12vmax 8vmax 30vmax rgb(111 127 151 / 0.85),
-    inset -14vmax -10vmax 34vmax rgb(70 86 110 / 0.9);
-}
-
 /* Reduced transparency: every glass surface collapses back to the solid colour it replaced,
    and under material the chrome goes fully opaque while the painted SVG corner returns — a
    rounded plane would otherwise open a see-through notch in a frame the user asked to be
    opaque. */
 @media (prefers-reduced-transparency: reduce) {
-  .vr-capsule {
+  .vr-capsule,
+  [data-vr-floating-bar] .vr-capsule,
+  [data-vr-find-placement] .vr-capsule,
+  .vr-capsule[data-vr-find-placement],
+  .vr-capsule.vr-over-content {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     background: var(--panel-2);
@@ -1113,15 +1069,6 @@ html[data-vr-qa-desktop] body::before {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     background: var(--vr-glass-solid);
-  }
-  html[data-vr-material] .vr-app-root {
-    background: var(--chrome);
-  }
-  html[data-vr-material] [data-vr-content-corner] {
-    display: block;
-  }
-  html[data-vr-material] [data-vr-content-plane] {
-    border-radius: 0;
   }
 }
 

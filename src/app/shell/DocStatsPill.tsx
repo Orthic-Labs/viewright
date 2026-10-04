@@ -43,7 +43,7 @@ function DocStatsPillImpl({
       onClick={() => setMode((m) => NEXT_MODE[m])}
       title="Document statistics — click to cycle words, characters, reading time"
       aria-label={`${label}. Click to cycle document statistics.`}
-      className="no-print vr-capsule vr-focus absolute bottom-4 left-1/2 z-40 h-8 -translate-x-1/2 whitespace-nowrap px-3.5 font-sans text-xs text-muted tabular-nums hover:text-paper"
+      className="no-print vr-capsule vr-over-content vr-focus absolute bottom-4 left-1/2 z-40 h-8 -translate-x-1/2 whitespace-nowrap px-3.5 font-sans text-xs text-muted tabular-nums hover:text-paper"
     >
       {label}
     </button>
