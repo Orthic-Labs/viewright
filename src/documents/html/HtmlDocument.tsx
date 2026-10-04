@@ -116,6 +116,8 @@ function structuralPart(html: string): string {
 // the ~100ms threshold where a change still feels caused by your typing that it read as lag. CSS-only
 // edits never reach here; the bridge hot-applies those with no rebuild at all.
 const LIVE_PREVIEW_DEBOUNCE_MS = 120;
+/** Matches the error toast lifetime: a refusal repeated while its toast is still visible is not re-shown. */
+const BLOCK_TOAST_REPEAT_MS = 6_000;
 
 function initialSourceDrawerOpen(): boolean {
   if (typeof window === "undefined") return false;
@@ -614,6 +616,15 @@ export function HtmlDocument({
     setApplied,
     setInitialAppliedReady,
   });
+  // Block-selection refusals repeat on every click; show one notice per message rather than a stack.
+  const lastBlockToastRef = useRef<{ message: string; at: number } | null>(null);
+  const blockSelectionToast = useCallback((message: string) => {
+    const now = Date.now();
+    const last = lastBlockToastRef.current;
+    if (last && last.message === message && now - last.at < BLOCK_TOAST_REPEAT_MS) return;
+    lastBlockToastRef.current = { message, at: now };
+    toast(message, "error");
+  }, []);
   const openSafeBlockTarget = useCallback(
     (target: HtmlSafeBlockTarget) => {
       if (drawer) {
@@ -624,7 +635,7 @@ export function HtmlDocument({
       if (target.pagePath !== activePath) return false;
       const match = resolveSafeBlockTarget(activeBufferRef.current, target);
       if (!match) {
-        toast("This content can only be edited in Source", "error");
+        blockSelectionToast("This content can only be edited in Source");
         return false;
       }
       const identity = { documentPath: entryPath, pagePath: activePath };
@@ -637,7 +648,7 @@ export function HtmlDocument({
           existingRange.end === match.range.end;
         if (sameTarget) setSafeTarget(target);
         else {
-          toast("Finish the current HTML edit before selecting another block.", "error");
+          blockSelectionToast("Finish the current HTML edit before selecting another block.");
           richEditRef.current?.focus();
         }
         return sameTarget;
@@ -761,6 +772,7 @@ export function HtmlDocument({
     [
       activePath,
       blockDrafts,
+      blockSelectionToast,
       commitPageMutation,
       commitSource,
       drawer,

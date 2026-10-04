@@ -12,7 +12,19 @@ export function webKitSelectedWordTarget(selection: Selection | null): Element |
   if (!selectedText || /\s/.test(selectedText) || selectedText.length > 180) return null;
   const node = selection.anchorNode;
   const element = node instanceof Element ? node : node?.parentElement;
-  return element?.closest(HTML_INLINE_EDITABLE_SELECTOR) ?? null;
+  // A word selected inside the open block editor is an editing gesture, not a new edit target.
+  if (!element || isInsideBlockEditor(element)) return null;
+  return element.closest(HTML_INLINE_EDITABLE_SELECTOR) ?? null;
+}
+
+/**
+ * True when `element` lies inside the in-frame ProseMirror block editor (its mount carries the
+ * `ProseMirror` class). That subtree is editor-owned scaffold — block targets such as `<li>` render
+ * their own `ul > li > p` inside the authored element — so its child paths never map to source and
+ * gestures there belong to the editor rather than to Safe-mode block selection.
+ */
+export function isInsideBlockEditor(element: Element): boolean {
+  return element.closest(".ProseMirror") !== null;
 }
 
 export function clampPreviewZoom(value: number): number {

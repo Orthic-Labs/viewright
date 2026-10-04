@@ -21,6 +21,7 @@ import { HtmlDocument } from "./HtmlDocument";
 import { makeProps, renderWithSettings, toggleSource } from "./HtmlDocument.test-utils";
 import { INTERACTIVE_HTML_EDIT_VISUAL, INTERACTIVE_HTML_PRINT } from "./htmlInteractiveProtocol";
 import { getHtmlResourceCounters, resetHtmlResourceCounters } from "./htmlResourceLifecycle";
+import { subscribeToasts } from "../../state/toastBus";
 
 const { buildInteractivePreviewHtmlSpy } = vi.hoisted(() => ({
   buildInteractivePreviewHtmlSpy: vi.fn(),
@@ -1243,5 +1244,110 @@ describe("HtmlDocument live-preview responsiveness", () => {
     await waitFor(() => expect(safe.contentDocument?.querySelector(".ProseMirror")).toBeNull(), {
       timeout: 4_000,
     });
+  });
+});
+
+describe("HtmlDocument Safe block selection while an editor is open", () => {
+  // Synthetic stand-in for a landing page: a heading with inline markup in a hero section, then a
+  // card grid whose cards hold plain list items. A list item is a block-mounted editor target, so
+  // ProseMirror renders its own `ul > li > p` scaffold INSIDE the authored <li> while it is open.
+  const page = `<!doctype html><html><head><title>Cards</title></head><body>
+  <main class="page">
+    <header class="masthead"><div class="brand">Brand</div></header>
+    <section class="hero"><p class="eyebrow">Eyebrow</p><h1 id="title">hello <em>World.</em></h1></section>
+    <section class="apps">
+      <div class="app-grid">
+        <article class="app-card"><div class="app-title"><h3>One</h3></div>
+          <ul><li>First card item</li><li>Second card item</li></ul>
+        </article>
+        <article class="app-card"><div class="app-title"><h3>Two</h3></div>
+          <ul><li>Third card item</li><li>Fourth card item</li></ul>
+        </article>
+      </div>
+    </section>
+  </main>
+</body></html>`;
+  const identity = { documentPath: "D:\\site\\index.html", pagePath: "D:\\site\\index.html" };
+
+  const renderSafe = async () => {
+    const registry = createBlockDraftRegistry();
+    const onChange = vi.fn();
+    render(
+      <SettingsProvider>
+        <BlockDraftProvider registry={registry}>
+          <HtmlDocument {...makeProps({ view: "preview", text: page, onChange })} />
+        </BlockDraftProvider>
+      </SettingsProvider>,
+    );
+    const iframe = (await screen.findByTitle("HTML preview")) as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.contentDocument?.querySelector("li")).toBeTruthy());
+    return { registry, onChange, doc: iframe.contentDocument! };
+  };
+  // Safe mode's edit gesture: WKWebView may deliver the second click with detail=2 instead of dblclick.
+  const editGesture = (element: Element) => fireEvent.click(element, { detail: 2 });
+  const collectToasts = () => {
+    const messages: string[] = [];
+    const unsubscribe = subscribeToasts((item) => messages.push(item.message));
+    return { messages, unsubscribe };
+  };
+
+  it("keeps edit gestures inside an open block editor with the editor, not Source", async () => {
+    const toasts = collectToasts();
+    try {
+      const { registry, onChange, doc } = await renderSafe();
+      // Rich-edit the heading and commit it: the buffer is now dirty but no draft is open.
+      editGesture(doc.querySelector("h1 em")!);
+      await waitFor(() => expect(doc.querySelector("h1.ProseMirror")).toBeTruthy());
+      act(() => registry.update(identity, "hello <em>World</em>"));
+      await act(async () => {
+        await registry.resolve(identity, "manual-save", "done");
+      });
+      await waitFor(() => expect(onChange).toHaveBeenCalled());
+      await waitFor(() => expect(doc.querySelector(".ProseMirror")).toBeNull(), { timeout: 4_000 });
+
+      // Open a list item in another block: the editor mounts its own scaffold inside the <li>.
+      editGesture(Array.from(doc.querySelectorAll("li"))[2]);
+      await waitFor(() => expect(doc.querySelector("li.ProseMirror p")).toBeTruthy());
+      const draftBefore = registry.get(identity);
+      expect(draftBefore?.blockKind).toBe("html:li");
+
+      // Selecting words inside that editor is ordinary editing; three gestures must not each claim
+      // the block is Source-only (the editor's own nodes are not authored source).
+      const inner = doc.querySelector("li.ProseMirror p")!;
+      editGesture(inner);
+      editGesture(inner);
+      editGesture(inner);
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 600));
+      });
+      expect(toasts.messages).not.toContain("This content can only be edited in Source");
+      expect(registry.get(identity)?.sourceRange).toEqual(draftBefore?.sourceRange);
+    } finally {
+      toasts.unsubscribe();
+    }
+  });
+
+  it("asks to finish the open edit when another block is selected, without stacking toasts", async () => {
+    const toasts = collectToasts();
+    try {
+      const { registry, doc } = await renderSafe();
+      editGesture(doc.querySelector("h1 em")!);
+      await waitFor(() => expect(doc.querySelector("h1.ProseMirror")).toBeTruthy());
+      act(() => registry.update(identity, "hello <em>World</em>"));
+
+      const items = Array.from(doc.querySelectorAll("li"));
+      editGesture(items[0]);
+      editGesture(items[1]);
+      editGesture(items[2]);
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 600));
+      });
+      expect(toasts.messages).toEqual([
+        "Finish the current HTML edit before selecting another block.",
+      ]);
+      expect(registry.get(identity)?.blockKind).toBe("html:h1");
+    } finally {
+      toasts.unsubscribe();
+    }
   });
 });

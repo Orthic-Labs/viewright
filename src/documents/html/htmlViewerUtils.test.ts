@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { inspectTargetFromClick } from "./htmlViewerUtils";
+import { inspectTargetFromClick, webKitSelectedWordTarget } from "./htmlViewerUtils";
 
 // jsdom does not implement elementFromPoint/caretRangeFromPoint, so every test stubs them
 // directly on `document` to control the "geometric hit" the way a real browser would report it.
@@ -81,5 +81,31 @@ describe("inspectTargetFromClick", () => {
     expect(result?.text).toBe("Just plain text here.");
     expect(result?.href).toBeUndefined();
     expect(result?.src).toBeUndefined();
+  });
+});
+
+describe("webKitSelectedWordTarget", () => {
+  const selectWord = (node: Text, from: number, to: number) => {
+    const range = document.createRange();
+    range.setStart(node, from);
+    range.setEnd(node, to);
+    const selection = document.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    return selection;
+  };
+
+  it("reports the authored block for a native word selection", () => {
+    document.body.innerHTML = `<ul><li id="item">Circle a button</li></ul>`;
+    const item = document.getElementById("item")!;
+    expect(webKitSelectedWordTarget(selectWord(item.firstChild as Text, 0, 6))).toBe(item);
+  });
+
+  it("ignores word selections inside the open block editor's own scaffold", () => {
+    // An open <li> editor renders `ul > li > p` inside the authored <li>; selecting a word there
+    // is editing, and its nested path never maps to source.
+    document.body.innerHTML = `<ul><li class="ProseMirror" contenteditable="true"><ul><li><p id="inner">Circle a button</p></li></ul></li></ul>`;
+    const inner = document.getElementById("inner")!;
+    expect(webKitSelectedWordTarget(selectWord(inner.firstChild as Text, 0, 6))).toBeNull();
   });
 });

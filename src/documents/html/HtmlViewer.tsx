@@ -37,6 +37,7 @@ import { applyHtmlThemeStyle, htmlThemeStyleHtml } from "./htmlTheme";
 import {
   clampPreviewZoom,
   inspectTargetFromClick,
+  isInsideBlockEditor,
   webKitSelectedWordTarget,
 } from "./htmlViewerUtils";
 import { publishHtmlSurface } from "./htmlBridgeScript";
@@ -397,6 +398,9 @@ export function HtmlViewer({
         )
         ?.closest("*");
       if (!element || !onSafeBlockTargetRef.current) return false;
+      // Double-clicks inside the open block editor select words for editing; publishing them would
+      // address editor-owned nodes that never map to source (and swallow the editor's own gesture).
+      if (isInsideBlockEditor(element)) return false;
       const now = Date.now();
       if (
         lastPublishedDoubleClick?.element === element &&
