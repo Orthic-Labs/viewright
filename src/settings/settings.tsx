@@ -62,6 +62,8 @@ export interface Settings {
   /** Hidden migration marker: app chrome moved OFF the mono UI default onto Inter (2026-08-09).
    *  Supersedes appFontDefaultMigrated — mono-as-chrome is now an accent role, not the UI face. */
   appFontInterMigrated: boolean;
+  /** 2026-10: fontFamily now sets the DOCUMENT font; the interface always uses the system font. */
+  docFontMigrated: boolean;
   /** Right Suite desktop legal-gate acceptance receipt (src/app/AppRoot.tsx + src/state/legal.ts).
    *  Empty string = never accepted. All four fields are set together by the gate's onAgree handler
    *  and read together by legalAcceptanceCurrent() — never partially. */
@@ -81,7 +83,7 @@ const DEFAULTS: Settings = {
   secondaryAccentId: null,
   customPrimary: null,
   customSecondary: null,
-  fontFamily: "inter",
+  fontFamily: "sentient",
   fontSizePx: 16,
   sourceFontSizePx: 12,
   lineHeight: 1.7,
@@ -97,6 +99,7 @@ const DEFAULTS: Settings = {
   brandDefaultMigrated: true,
   appFontDefaultMigrated: true,
   appFontInterMigrated: true,
+  docFontMigrated: true,
   legalAcceptanceVersion: "",
   legalAcceptedAt: "",
   legalEligibilityBasis: null,
@@ -146,6 +149,19 @@ function migrate(raw: string): Settings {
   if (parsed.appFontInterMigrated !== true) {
     if (!parsed.fontFamily || parsed.fontFamily === "spline-sans-mono") parsed.fontFamily = "inter";
     parsed.appFontInterMigrated = true;
+  }
+  // 2026-10: the interface now always uses the platform system font (SF Pro / Segoe UI), and
+  // fontFamily becomes the reading font for documents. The old app-font defaults (Inter, mono)
+  // were never chosen as reading fonts, so they map back to the Sentient reading default; any
+  // other pick (e.g. Sentient, Newsreader, a system family) carries over as the document font.
+  if (parsed.docFontMigrated !== true) {
+    if (
+      !parsed.fontFamily ||
+      parsed.fontFamily === "inter" ||
+      parsed.fontFamily === "spline-sans-mono"
+    )
+      parsed.fontFamily = "sentient";
+    parsed.docFontMigrated = true;
   }
   // Four-theme consolidation (2026-10): the shell/body split is gone — the single surviving choice
   // is the body theme (it owned the reading surface). Removed ids remap to the two defaults and
@@ -288,8 +304,7 @@ function applySettings(settings: Settings) {
     "--chrome-line": t.chromeLine,
     "--chrome-hover": t.chromeHover,
     "--chrome-hover-rgb": rgbChannels(t.chromeHover),
-    "--app-font": fontStackFor(settings.fontFamily),
-    "--doc-font": `"Sentient", Georgia, serif`,
+    "--doc-font": fontStackFor(settings.fontFamily),
     "--doc-size": `${settings.fontSizePx}px`,
     "--source-size": `${settings.sourceFontSizePx}px`,
     "--doc-leading": String(settings.lineHeight),

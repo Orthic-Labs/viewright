@@ -7,6 +7,7 @@ import { memo, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { SidebarSimple } from "@phosphor-icons/react/dist/icons/SidebarSimple";
 import { TextAa } from "@phosphor-icons/react/dist/icons/TextAa";
 import type { LoadedDocument, ViewMode } from "../../documents/types";
+import { BUNDLED_FONTS } from "../../settings/fonts";
 import { useSettings } from "../../settings/settings";
 import { useModalDismiss } from "../useModalDismiss";
 
@@ -125,7 +126,7 @@ function AppearancePopover({
         ref={panelRef}
         id="vr-aa-popover"
         role="dialog"
-        aria-label="Text size"
+        aria-label="Text"
         tabIndex={-1}
         className={`vr-pop vr-pop-menu-tr${closing ? " vr-pop-exit" : ""} no-print vr-glass-panel absolute right-0 top-[calc(100%+8px)] z-[60] w-[220px] rounded-[18px] p-3.5 outline-none`}
       >
@@ -164,7 +165,46 @@ function AppearancePopover({
             Reset
           </button>
         </div>
+        {!sourceSurface && (
+          <>
+            <h4
+              id="vr-aa-font-label"
+              className="mb-1.5 mt-3 font-sans text-[11px] font-semibold text-muted-2"
+            >
+              Reading font
+            </h4>
+            <div
+              role="radiogroup"
+              aria-labelledby="vr-aa-font-label"
+              className="flex flex-col gap-0.5"
+            >
+              {READING_FONTS.map((f) => {
+                const checked = settings.fontFamily === f.id;
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={checked}
+                    onClick={() => update({ fontFamily: f.id })}
+                    className={`vr-press vr-focus flex h-8 items-center justify-between rounded-lg px-2.5 text-left text-[14px] text-paper hover:bg-paper/10${checked ? " bg-paper/10" : ""}`}
+                  >
+                    <span style={{ fontFamily: f.stack }}>{f.name}</span>
+                    {checked && (
+                      <span aria-hidden="true" className="text-[12px] text-muted">
+                        ✓
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
       </div>
     </>
   );
 }
+
+/** Reading fonts offered for Markdown and text (monospace faces stay for code and source). */
+const READING_FONTS = BUNDLED_FONTS.filter((f) => f.kind !== "mono");

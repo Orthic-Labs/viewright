@@ -20,11 +20,11 @@
      character than dense 16px UI wants, and mono-everywhere was what made the chrome read as a
      terminal. Mono is now an ACCENT only — paths, shortcuts, badges, encodings, code. Switzer stays
      bundled and user-selectable for document text; the Tanker wordmark is unchanged. */
-  --font-sans: "Inter", system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, "Inter", sans-serif;
   --font-serif: "Sentient", Georgia, serif;
   --font-mono: "Spline Sans Mono", ui-monospace, monospace;
-  --font-wordmark: "Tanker", "Inter", system-ui, sans-serif;
-  --app-font: "Inter", system-ui, sans-serif;
+  --font-wordmark: "Tanker", system-ui, sans-serif;
+  --app-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, "Inter", sans-serif;
 }
 
 /* Bundled fonts — served from /public/fonts, no CDN, fully offline. */
@@ -129,10 +129,10 @@
   --chrome-hover: #d8cfc0;
   --chrome-hover-rgb: 216 207 192;
 
-  --font-sans: "Inter", system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, "Inter", sans-serif;
   --font-serif: "Sentient", Georgia, serif;
   --font-mono: "Spline Sans Mono", ui-monospace, monospace;
-  --app-font: "Inter", system-ui, sans-serif;
+  --app-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, "Inter", sans-serif;
 
   --doc-font: "Sentient", Georgia, serif;
   --doc-size: 16px;

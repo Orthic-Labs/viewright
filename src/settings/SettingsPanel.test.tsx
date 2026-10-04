@@ -120,23 +120,21 @@ describe("SettingsPanel editor settings", () => {
     expect(root.style.getPropertyValue("--chrome-2-rgb")).toBe("224 216 203");
   });
 
-  it("uses Inter as the default app UI font while keeping document typography separate", () => {
+  it("leaves the interface on the system font and defaults documents to Sentient", () => {
     render(
       <SettingsProvider>
         <div />
       </SettingsProvider>,
     );
 
-    expect(document.documentElement.style.getPropertyValue("--app-font")).toBe(
-      "'Inter', system-ui, sans-serif",
-    );
+    expect(document.documentElement.style.getPropertyValue("--app-font")).toBe("");
     expect(document.documentElement.style.getPropertyValue("--doc-font")).toBe(
-      '"Sentient", Georgia, serif',
+      "'Sentient', Georgia, serif",
     );
-    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").fontFamily).toBe("inter");
+    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").fontFamily).toBe("sentient");
   });
 
-  it("migrates the old brand app-font default forward to the Inter UI default", () => {
+  it("migrates an old app-font default back to the Sentient document default", () => {
     localStorage.setItem(
       "vr.settings.v1",
       JSON.stringify({ fontFamily: "sentient", brandDefaultMigrated: true }),
@@ -150,12 +148,13 @@ describe("SettingsPanel editor settings", () => {
 
     const saved = JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}");
     // Chains through both migrations: sentient → mono → Inter.
-    expect(saved.fontFamily).toBe("inter");
+    expect(saved.fontFamily).toBe("sentient");
+    expect(saved.docFontMigrated).toBe(true);
     expect(saved.appFontDefaultMigrated).toBe(true);
     expect(saved.appFontInterMigrated).toBe(true);
   });
 
-  it("moves a user still on the previous mono default onto Inter, but keeps an explicit choice", () => {
+  it("moves a user still on an old UI-font default to Sentient, but keeps an explicit choice", () => {
     localStorage.setItem(
       "vr.settings.v1",
       JSON.stringify({
@@ -169,7 +168,7 @@ describe("SettingsPanel editor settings", () => {
         <div />
       </SettingsProvider>,
     );
-    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").fontFamily).toBe("inter");
+    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").fontFamily).toBe("sentient");
     unmount();
 
     // An explicitly chosen family is never rewritten by the migration.
@@ -185,21 +184,6 @@ describe("SettingsPanel editor settings", () => {
       <SettingsProvider>
         <div />
       </SettingsProvider>,
-    );
-    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").fontFamily).toBe("geist");
-  });
-
-  it("applies font choices to the app CSS variable without changing document fonts", () => {
-    renderSettingsPanel();
-
-    fireEvent.click(screen.getByRole("button", { name: "Typography" }));
-    fireEvent.click(screen.getByRole("button", { name: "Geist" }));
-
-    expect(document.documentElement.style.getPropertyValue("--app-font")).toBe(
-      "'Geist', system-ui, sans-serif",
-    );
-    expect(document.documentElement.style.getPropertyValue("--doc-font")).toBe(
-      '"Sentient", Georgia, serif',
     );
     expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").fontFamily).toBe("geist");
   });
@@ -221,7 +205,7 @@ describe("SettingsPanel editor settings", () => {
     expect(screen.queryByRole("button", { name: "File associations" })).not.toBeInTheDocument();
     expect(screen.queryByText(/Build /)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Appearance" })).not.toBeInTheDocument();
-    expect(screen.queryByText("App font")).not.toBeInTheDocument();
+    expect(screen.queryByText("Document font")).not.toBeInTheDocument();
     expect(screen.queryByText("Spell check")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Theme" }));
@@ -229,13 +213,15 @@ describe("SettingsPanel editor settings", () => {
     expect(screen.queryByText("Shell")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Typography" }));
-    expect(screen.getByText("App font")).toBeInTheDocument();
+    expect(screen.getByLabelText("Reading line height")).toBeInTheDocument();
+    // The reading font moved to the document's Aa menu; Settings no longer offers fonts.
+    expect(screen.queryByText("Document font")).not.toBeInTheDocument();
     expect(screen.queryByText("Theme presets")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Editor" }));
     expect(screen.getByText("Spell check")).toBeInTheDocument();
     expect(screen.getByText("Word wrap")).toBeInTheDocument();
-    expect(screen.queryByText("App font")).not.toBeInTheDocument();
+    expect(screen.queryByText("Document font")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "About" }));
     expect(screen.getByText("Update license")).toBeInTheDocument();

@@ -1,57 +1,12 @@
-import { useState } from "react";
-import { BUNDLED_FONTS, FONT_SIZES } from "../fonts";
+import { FONT_SIZES } from "../fonts";
 import { useSettings } from "../settings";
-import { Chip, Section, Segmented } from "../SettingsPanelControls";
+import { Section, Segmented } from "../SettingsPanelControls";
 
 export function TypographySection() {
   const { settings, update, reset } = useSettings();
-  const isSystemFont = !BUNDLED_FONTS.some((f) => f.id === settings.fontFamily);
-  const [systemDraft, setSystemDraft] = useState(isSystemFont ? settings.fontFamily : "");
 
   return (
     <>
-      <Section title="App font">
-        <p className="mb-3 max-w-prose text-sm text-muted">
-          Applies to ViewRight's interface. Rendered documents keep their own typography.
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {BUNDLED_FONTS.map((f) => (
-            <Chip
-              key={f.id}
-              active={settings.fontFamily === f.id}
-              onClick={() => update({ fontFamily: f.id })}
-            >
-              <span style={{ fontFamily: f.stack }}>{f.name}</span>
-            </Chip>
-          ))}
-          <Chip
-            active={isSystemFont}
-            onClick={() => systemDraft && update({ fontFamily: systemDraft })}
-          >
-            System…
-          </Chip>
-        </div>
-        <div className="mt-2 flex items-center gap-2">
-          <input
-            value={systemDraft}
-            onChange={(e) => setSystemDraft(e.target.value)}
-            onKeyDown={(e) =>
-              e.key === "Enter" && systemDraft && update({ fontFamily: systemDraft })
-            }
-            aria-label="System font family"
-            placeholder="Type any installed font (e.g. Cascadia Code, Georgia)…"
-            className="flex-1 rounded border border-line bg-ink px-2 py-1 font-mono text-xs text-paper outline-none focus:border-copper"
-          />
-          <button
-            type="button"
-            onClick={() => systemDraft && update({ fontFamily: systemDraft })}
-            className="vr-press vr-focus rounded border border-line px-2 py-1 font-mono text-xs text-muted hover:border-copper hover:text-copper-hi"
-          >
-            Apply
-          </button>
-        </div>
-      </Section>
-
       <Section title="Size">
         <Segmented
           options={FONT_SIZES.map((s) => ({
