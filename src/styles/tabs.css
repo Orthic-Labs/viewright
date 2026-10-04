@@ -46,12 +46,27 @@
   overflow-y: hidden;
   scrollbar-width: none;
   padding: 0 10px 0 12px;
+  /* Clip the end padding beyond the sticky "+" so no tab edge or divider peeks out past it. */
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 10px), transparent calc(100% - 10px));
+  mask-image: linear-gradient(90deg, #000 calc(100% - 10px), transparent calc(100% - 10px));
 }
 /* Once tabs scroll off the left edge, fade them out there rather than slicing one in
    half against the sidebar button. */
 .vr-tabs[data-vr-scrolled] {
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 28px);
-  mask-image: linear-gradient(90deg, transparent 0, #000 28px);
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent 0,
+    #000 28px,
+    #000 calc(100% - 10px),
+    transparent calc(100% - 10px)
+  );
+  mask-image: linear-gradient(
+    90deg,
+    transparent 0,
+    #000 28px,
+    #000 calc(100% - 10px),
+    transparent calc(100% - 10px)
+  );
 }
 .vr-tabs::-webkit-scrollbar {
   display: none;
@@ -252,6 +267,15 @@
 }
 .vr-newtab:hover {
   box-shadow: -10px 0 8px var(--panel);
+}
+/* Full-height backdrop behind the "+" so taller tab dividers can't peek out above or
+   below the 28px button while tabs scroll underneath it. */
+.vr-newtab::before {
+  content: "";
+  position: absolute;
+  inset: -14px -10px -14px -6px;
+  background: var(--panel);
+  z-index: -1;
 }
 
 /* Trailing cluster: outside the scroller so the overview button never scrolls away. */
