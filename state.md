@@ -31,6 +31,12 @@ Last updated: 2026-10-04
   `pnpm verify:guards` reports four existing redesign guard failures in App, DocActionBar & brand
   checks; those source files are unchanged by this repair.
 
+## 0.1.141 real glass over content — source verified
+
+- Native window material removed (it only blurred the desktop and erased dark-theme separation);
+  solid fused chrome restored. Floating bars, Find, stats pill & toasts show the document through
+  a light blur; title-bar pills solid. Typecheck, 2,421 tests, build & Clippy pass.
+
 ## 0.1.140 glass & Auto default — source verified
 
 - Frosted, theme-tinted floating controls; macOS native sidebar material behind see-through chrome
