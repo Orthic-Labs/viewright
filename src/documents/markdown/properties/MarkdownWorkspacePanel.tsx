@@ -21,6 +21,7 @@ import { useOptionalBlockDrafts } from "../../../app/BlockDraftContext";
 import { Dropdown, Group, Item, Sep, TBtn } from "../../toolbarPrimitives";
 import { DocumentToolbarShell } from "../../DocumentToolbarShell";
 import { MARKDOWN_FORMAT_EVENT } from "../markdownFormatEvent";
+import { MarkdownSelectionBubble } from "./MarkdownSelectionBubble";
 import { insertTableTemplate } from "../markdownTools";
 import { ListBullets } from "@phosphor-icons/react/dist/icons/ListBullets";
 import { LinkSimple } from "@phosphor-icons/react/dist/icons/LinkSimple";
@@ -444,6 +445,8 @@ export function MarkdownWorkspacePanel({
     italic: () => applyInlineWrap("*", "*"),
     strikethrough: () => applyInlineWrap("~~", "~~"),
     "insert-link": () => applyInlineWrap("[", "](https://)", "text"),
+    code: () => applyInlineWrap("`", "`", "code"),
+    highlight: () => applyInlineWrap("==", "=="),
     "insert-table": () => applyBlockInsert(`\n${insertTableTemplate(3, 3)}`),
     "insert-image": () => {
       captureSelection?.();
@@ -526,6 +529,12 @@ export function MarkdownWorkspacePanel({
       {/* Floating format bar (Edit) + find stack. The h-0 anchor keeps this out of flow so the
           bar overlays the scroll area's top; find mounts inside the column so it stacks 8px
           under the capsule. In Read the column collapses and find floats at the same spot. */}
+      {!chromeHidden && !readOnly && (
+        <MarkdownSelectionBubble
+          getEditorView={getEditorView}
+          onCommand={(id) => menuHandlers.current[id]?.()}
+        />
+      )}
       {!chromeHidden && (
         <div className="relative z-30 h-0">
           <div data-vr-floating-bar="">
