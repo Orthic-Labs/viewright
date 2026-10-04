@@ -96,15 +96,17 @@ describe("TabStrip", () => {
     expect(onRequestClose).toHaveBeenCalledWith("/docs/b.txt");
   });
 
-  it("+ calls onNewDocument and rides inside the tablist", () => {
+  it("+ calls onNewDocument and sits right after the tab scroller", () => {
     const onNewDocument = vi.fn();
     render(<TabStrip {...props({ onNewDocument })} />);
 
     const plus = screen.getByRole("button", { name: "New document" });
     fireEvent.click(plus);
     expect(onNewDocument).toHaveBeenCalledTimes(1);
-    // Inside the horizontal scroller but OUTSIDE the tablist (buttons aren't tabs).
-    expect(plus.parentElement).toBe(screen.getByRole("tablist").parentElement);
+    // Outside the tablist (buttons aren't tabs) and outside the scroller, so tabs never
+    // slide underneath it: it directly follows the scroller.
+    const scroller = screen.getByRole("tablist").parentElement;
+    expect(scroller?.nextElementSibling).toBe(plus);
   });
 
   it("roves tabindex on the selected tab", () => {

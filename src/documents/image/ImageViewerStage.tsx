@@ -96,13 +96,15 @@ export function ImageViewerStage({
   onTextSelect: (id: string | null) => void;
   onTextChange: (id: string, patch: Partial<TextLayer>) => void;
 }) {
+  // The stage starts below the floating tool bar and ends above the status pill, so "fit" shows
+  // the whole image with nothing laid over it.
   return (
     <div
       ref={frameRef}
       data-vr-image-stage
       role="img"
       aria-label={displayName}
-      className="group relative min-h-0 flex-1 overflow-hidden outline-none"
+      className="group relative mt-[3.75rem] mb-12 min-h-0 flex-1 overflow-hidden outline-none"
       style={{ cursor: dragging ? "grabbing" : panning ? "grab" : "default", touchAction: "none" }}
       onWheel={onWheel}
       onPointerDown={onPointerDown}

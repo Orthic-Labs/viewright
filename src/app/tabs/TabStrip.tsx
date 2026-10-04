@@ -426,10 +426,9 @@ function TabStripImpl({
           </button>
         </div>
       )}
-      {/* Horizontal scroller (drag region in its gaps). The tablist role lives on a
-          display:contents inner div so the "+" — a button, not a tab — can stay inside
-          the scroller (sticky-pinned to its right edge) without breaking the tablist's
-          required-children rule. */}
+      {/* Horizontal scroller (drag region in its gaps). It shrinks to its tabs, so the "+"
+          after it follows the last tab and, once tabs overflow, sits just past the strip's
+          faded end — tabs never slide underneath it. */}
       <div
         ref={listRef}
         className="vr-tabs"
@@ -477,19 +476,17 @@ function TabStripImpl({
             />
           ))}
         </div>
-        {/* "+" stays at the strip's right edge: sticky inside the scroller pins it to
-            the scrollport edge while tabs overflow; with room to spare it simply sits
-            right after the last tab (mockup .newtab). */}
-        <button
-          type="button"
-          className="vr-newtab vr-press vr-focus"
-          onClick={onNewDocument}
-          title={`New document (${formatShortcut("Ctrl+T")})`}
-          aria-label="New document"
-        >
-          <Plus size={14} weight="bold" />
-        </button>
       </div>
+      <button
+        type="button"
+        className="vr-newtab vr-press vr-focus"
+        onClick={onNewDocument}
+        title={`New document (${formatShortcut("Ctrl+T")})`}
+        aria-label="New document"
+      >
+        <Plus size={14} weight="bold" />
+      </button>
+      <div className="vr-tabstrip-fill" data-tauri-drag-region />
       <div className="vr-tabstrip-trail" data-tauri-drag-region>
         <button
           ref={overviewBtnRef}
@@ -646,19 +643,20 @@ function TabImpl({
   );
 }
 
-/** Marks the scroller once tabs have scrolled off its left edge, so CSS can fade that edge
- *  instead of showing a sliced tab beside the sidebar button. Set directly on the element:
- *  scrolling must not re-render the strip. */
+/** Marks which ends of the scroller have tabs hidden past them, so CSS fades those edges
+ *  instead of slicing a tab. Set directly on the element: scrolling must not re-render. */
 function syncScrolledEdge(el: HTMLElement | null) {
   if (!el) return;
   if (el.scrollLeft > 1) el.dataset.vrScrolled = "";
   else delete el.dataset.vrScrolled;
+  if (el.scrollLeft + el.clientWidth < el.scrollWidth - 1) el.dataset.vrMoreEnd = "";
+  else delete el.dataset.vrMoreEnd;
 }
 
-/** Scroll only the strip (never ancestors, unlike scrollIntoView) so `tab` sits clear of the
- *  left fade and the sticky "+". */
+/** Scroll only the strip (never ancestors, unlike scrollIntoView) so `tab` sits clear of
+ *  both edge fades. */
 const REVEAL_PAD_START = 28;
-const REVEAL_PAD_END = 52;
+const REVEAL_PAD_END = 28;
 function revealTab(scroller: HTMLElement | null, tab: HTMLElement | null | undefined) {
   if (!scroller || !tab) return;
   const s = scroller.getBoundingClientRect();

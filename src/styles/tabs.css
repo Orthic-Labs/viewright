@@ -34,46 +34,46 @@
 }
 
 /* Horizontal scroller holding the tablist (a display:contents inner div carries the
-   role) plus the sticky "+", which shares the scroll row so it pins to the right edge
-   while tabs overflow and follows the last tab otherwise (mockup .newtab). */
+   role). It shrinks to its tabs, so the "+" after it follows the last tab, and caps at the
+   room available, scrolling beyond that. Edges with hidden tabs fade (data attributes
+   set by TabStrip), so no tab is ever sliced against a neighbouring control. */
 .vr-tabs {
   display: flex;
   align-items: flex-end;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
   height: 100%;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
-  padding: 0 10px 0 12px;
-  /* Clip the end padding beyond the sticky "+" so no tab edge or divider peeks out past it. */
-  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 10px), transparent calc(100% - 10px));
-  mask-image: linear-gradient(90deg, #000 calc(100% - 10px), transparent calc(100% - 10px));
-}
-/* Once tabs scroll off the left edge, fade them out there rather than slicing one in
-   half against the sidebar button. */
-.vr-tabs[data-vr-scrolled] {
+  padding: 0 4px 0 12px;
+  --vr-fade-start: #000;
+  --vr-fade-end: #000;
   -webkit-mask-image: linear-gradient(
     90deg,
-    transparent 0,
+    var(--vr-fade-start) 0,
     #000 28px,
-    #000 calc(100% - 10px),
-    transparent calc(100% - 10px)
+    #000 calc(100% - 28px),
+    var(--vr-fade-end) 100%
   );
   mask-image: linear-gradient(
     90deg,
-    transparent 0,
+    var(--vr-fade-start) 0,
     #000 28px,
-    #000 calc(100% - 10px),
-    transparent calc(100% - 10px)
+    #000 calc(100% - 28px),
+    var(--vr-fade-end) 100%
   );
+}
+.vr-tabs[data-vr-scrolled] {
+  --vr-fade-start: transparent;
+}
+.vr-tabs[data-vr-more-end] {
+  --vr-fade-end: transparent;
 }
 .vr-tabs::-webkit-scrollbar {
   display: none;
 }
-/* The ARIA tablist is display:contents — the scroller stays the flex container so
-   tabs and the sticky "+" share one row (the "+" would otherwise violate tablist's
-   required-children rule). */
+/* The ARIA tablist is display:contents — the scroller stays the flex container. */
 .vr-tabs-list {
   display: contents;
 }
@@ -81,7 +81,10 @@
 /* ── Tab ────────────────────────────────────────────────────────────────── */
 .vr-tab {
   position: relative;
-  flex: 0 1 220px;
+  /* An explicit width (not just flex-basis) so the shrink-to-fit scroller sizes itself from
+     220px tabs rather than from each tab's text. */
+  flex: 0 1 auto;
+  width: 220px;
   min-width: 104px;
   height: 40px;
   display: flex;
@@ -253,29 +256,18 @@
   color: var(--paper);
 }
 
-/* "+" rides INSIDE the scroller, sticky-pinned to the strip's right edge when tabs
-   overflow; the wash shadow keeps the seam readable as tabs scroll underneath. */
+/* "+" sits right after the strip (outside the scroller), so tabs never slide under it. */
 .vr-newtab {
-  position: sticky;
-  right: 0;
   align-self: center;
   width: 28px;
-  margin: 0 0 4px 4px;
-  background: var(--panel);
-  box-shadow: -10px 0 8px var(--panel);
-  z-index: 3;
+  margin: 0 0 4px 2px;
 }
-.vr-newtab:hover {
-  box-shadow: -10px 0 8px var(--panel);
-}
-/* Full-height backdrop behind the "+" so taller tab dividers can't peek out above or
-   below the 28px button while tabs scroll underneath it. */
-.vr-newtab::before {
-  content: "";
-  position: absolute;
-  inset: -14px -10px -14px -6px;
-  background: var(--panel);
-  z-index: -1;
+
+/* Empty titlebar space after the "+": a window-drag region pushing the trail right. */
+.vr-tabstrip-fill {
+  flex: 1 1 0;
+  min-width: 12px;
+  align-self: stretch;
 }
 
 /* Trailing cluster: outside the scroller so the overview button never scrolls away. */
