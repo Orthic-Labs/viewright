@@ -31,6 +31,13 @@ Last updated: 2026-10-04
   `pnpm verify:guards` reports four existing redesign guard failures in App, DocActionBar & brand
   checks; those source files are unchanged by this repair.
 
+## 0.1.142 Read/Edit, Format menu & accessibility — source verified
+
+- Plain text has no Read/Edit switch; new untitled documents open in Edit; macOS Format/Insert menus
+  drive the Markdown editor; footer menu is a keyboard theme menu (font stays in Settings).
+- Accessibility pass: menu semantics & focus, modal palette, sidebar popover keys, 3:1 focus rings,
+  24px targets, readable glass (72%). Typecheck, 2,426 tests & build pass.
+
 ## 0.1.141 real glass over content — source verified
 
 - Native window material removed (it only blurred the desktop and erased dark-theme separation);
