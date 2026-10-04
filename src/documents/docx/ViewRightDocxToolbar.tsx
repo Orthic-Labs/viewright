@@ -184,6 +184,7 @@ export function ViewRightDocxToolbar({
                       <div
                         role="menuitem"
                         aria-disabled="true"
+                        tabIndex={-1}
                         className="px-3 py-1 text-[11px] text-muted-2"
                       >
                         No styles
