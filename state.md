@@ -2,6 +2,13 @@
 
 Last updated: 2026-10-04
 
+
+## 0.1.146 selection format bubble + Find/Replace fix integrated — Mac installed
+
+- Markdown shows a round formatting bubble above selected text (bold, italic, strike, code,
+  highlight, link); browser-verified with a real mouse selection applying bold.
+- Rebased the redesign onto `5daa5e4` (stale source-search ranges fix).
+- Typecheck & 2,431 tests pass (AppRoot legal-gate test flakes only under full-suite load).
 ## Windows diagnostics: stale source-search ranges — source repaired
 
 - Windows remains installed at 0.1.84; current source is 0.1.138. Supplied export retains

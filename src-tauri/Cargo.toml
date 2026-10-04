@@ -4,7 +4,7 @@ resolver = "2"
 
 [package]
 name = "viewright"
-version = "0.1.145"
+version = "0.1.146"
 edition = "2021"
 publish = false
 
