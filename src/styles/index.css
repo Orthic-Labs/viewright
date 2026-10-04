@@ -715,9 +715,11 @@ body {
   font-family: var(--font-mono);
   font-size: 12px;
 }
-.vr-skip-link:focus,
+/* Only for keyboard users (Tab), and placed below the macOS traffic lights so it never covers
+   them when the window gains focus at launch. */
 .vr-skip-link:focus-visible {
   left: 8px;
+  top: 44px;
   outline: 2px solid color-mix(in srgb, var(--copper) 40%, transparent);
   outline-offset: 2px;
 }
