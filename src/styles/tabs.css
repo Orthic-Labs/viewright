@@ -47,6 +47,12 @@
   scrollbar-width: none;
   padding: 0 10px 0 12px;
 }
+/* Once tabs scroll off the left edge, fade them out there rather than slicing one in
+   half against the sidebar button. */
+.vr-tabs[data-vr-scrolled] {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 28px);
+  mask-image: linear-gradient(90deg, transparent 0, #000 28px);
+}
 .vr-tabs::-webkit-scrollbar {
   display: none;
 }

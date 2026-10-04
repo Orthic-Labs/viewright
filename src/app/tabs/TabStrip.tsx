@@ -175,7 +175,15 @@ function TabStripImpl({
   // biome-ignore lint/correctness/useExhaustiveDependencies: docs is the trigger so a reordered active tab re-scrolls into view
   useEffect(() => {
     if (!activePath) return;
-    tabElFor(activePath)?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    const scroller = listRef.current;
+    const reveal = () => revealTab(scroller, tabElFor(activePath));
+    reveal();
+    // Width changes (window resize, sidebar toggle, launch-time font/layout settle) can push
+    // the active tab under the "+" without an activation — re-reveal on every resize.
+    if (!scroller || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(reveal);
+    observer.observe(scroller);
+    return () => observer.disconnect();
   }, [activePath, docs, tabElFor]);
 
   // ── Pointer drag-reorder (pointer events, NOT HTML5 DnD) ──────────────────
@@ -318,6 +326,8 @@ function TabStripImpl({
     if (delta) el.scrollLeft += delta;
   }, []);
 
+  const onScroll = useCallback(() => syncScrolledEdge(listRef.current), []);
+
   // ── Keyboard: roving tabindex + automatic activation (ARIA tabs pattern) ──
   const onListKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -425,6 +435,7 @@ function TabStripImpl({
         className="vr-tabs"
         data-tauri-drag-region
         onWheel={onWheel}
+        onScroll={onScroll}
         onKeyDown={onListKeyDown}
       >
         <div
@@ -633,4 +644,27 @@ function TabImpl({
       )}
     </div>
   );
+}
+
+/** Marks the scroller once tabs have scrolled off its left edge, so CSS can fade that edge
+ *  instead of showing a sliced tab beside the sidebar button. Set directly on the element:
+ *  scrolling must not re-render the strip. */
+function syncScrolledEdge(el: HTMLElement | null) {
+  if (!el) return;
+  if (el.scrollLeft > 1) el.dataset.vrScrolled = "";
+  else delete el.dataset.vrScrolled;
+}
+
+/** Scroll only the strip (never ancestors, unlike scrollIntoView) so `tab` sits clear of the
+ *  left fade and the sticky "+". */
+const REVEAL_PAD_START = 28;
+const REVEAL_PAD_END = 52;
+function revealTab(scroller: HTMLElement | null, tab: HTMLElement | null | undefined) {
+  if (!scroller || !tab) return;
+  const s = scroller.getBoundingClientRect();
+  const t = tab.getBoundingClientRect();
+  if (t.left < s.left + REVEAL_PAD_START) scroller.scrollLeft -= s.left + REVEAL_PAD_START - t.left;
+  else if (t.right > s.right - REVEAL_PAD_END)
+    scroller.scrollLeft += t.right - (s.right - REVEAL_PAD_END);
+  syncScrolledEdge(scroller);
 }
