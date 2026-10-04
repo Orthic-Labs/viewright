@@ -5,6 +5,7 @@ import { ArrowClockwise } from "@phosphor-icons/react/dist/icons/ArrowClockwise"
 import { Scan } from "@phosphor-icons/react/dist/icons/Scan";
 import { useRef, type ReactNode } from "react";
 import { DocumentToolbarSearch, type DocumentSearchMode } from "../DocumentToolbarFind";
+import { DocumentToolbarShell } from "../DocumentToolbarShell";
 import { PDF_EDITOR_TOOLS, type PdfEditorMode } from "./pdfEditor";
 import type { PdfOcrDocumentState, PdfOcrStatus } from "./usePdfOcr";
 import {
@@ -120,204 +121,64 @@ export function PdfToolbar({
         ? "border-copper bg-copper/15 text-copper-hi"
         : "border-transparent text-muted hover:border-line hover:text-paper"
     }`;
+  // Single floating capsule under the title bar — same h-0 anchor as Markdown: the column drops
+  // 8px under the document top, the find capsule stacks 8px under the column. No docked row, no
+  // border band.
   return (
-    <div className="no-print vr-chrome vr-document-toolbar relative shrink-0 border-b border-line bg-panel-2 text-xs text-muted">
-      <div className="vr-document-toolbar-main flex min-w-0 items-center gap-2 overflow-x-auto py-1.5 pl-5 pr-4">
-        {/* Viewing pills — panels + page nav stay in Read (view-first). */}
-        <div className="vr-capsule h-[38px] gap-0.5 px-1">
-          <button
-            type="button"
-            onClick={() => onTogglePanel("thumbs")}
-            aria-pressed={panel === "thumbs"}
-            aria-label="Page thumbnails"
-            className={capsuleBtn(panel === "thumbs")}
-            title="Page thumbnails"
+    <div className="no-print vr-chrome vr-document-toolbar relative z-30 h-0 shrink-0 text-xs text-muted">
+      <div data-vr-floating-bar="">
+        <div className="vr-capsule h-[42px] px-1">
+          <DocumentToolbarShell
+            ariaLabel="PDF tools"
+            variant="scroll"
+            className="vr-capsule-scroll"
           >
-            <IconThumbnails />
-          </button>
-          <button
-            type="button"
-            onClick={() => onTogglePanel("outline")}
-            disabled={!hasOutline}
-            aria-pressed={panel === "outline"}
-            aria-label={hasOutline ? "Outline bookmarks" : "No outline in this PDF"}
-            className={capsuleBtn(panel === "outline")}
-            title={hasOutline ? "Outline (bookmarks)" : "No outline in this PDF"}
-          >
-            <IconOutline />
-          </button>
-          <span className="mx-1 h-5 w-px flex-shrink-0 bg-line" />
-          <input
-            type="number"
-            value={pageDraft ?? current}
-            aria-label="Page number"
-            onChange={(e) => onPageDraftChange(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                onCommitPageDraft();
-                (e.target as HTMLInputElement).blur();
-              }
-            }}
-            onBlur={onCommitPageDraft}
-            className={`w-12 rounded-md border bg-ink px-1 py-1 text-center font-mono text-paper outline-none focus:border-copper ${pageShake ? "vr-shake border-danger" : "border-line"}`}
-          />
-          <span className="font-mono text-muted-2">/ {numPages || "…"}</span>
-        </div>
-        <div className="vr-capsule ml-auto h-[38px] gap-0.5 px-1">
-          <button
-            type="button"
-            onClick={() => onZoom(-0.15)}
-            aria-label="Zoom out"
-            title="Zoom out"
-            className={capsuleBtn(false)}
-          >
-            <Minus size={14} weight="regular" aria-hidden />
-          </button>
-          <input
-            type="number"
-            value={scaleDraft}
-            aria-label="Zoom percentage"
-            onChange={(e) => onScaleDraftChange(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                onCommitScaleDraft();
-                (e.target as HTMLInputElement).blur();
-              }
-            }}
-            onBlur={onCommitScaleDraft}
-            className="w-14 rounded-md border border-line bg-ink px-1 py-1 text-center font-mono text-paper outline-none focus:border-copper"
-          />
-          <span className="font-mono text-muted-2">%</span>
-          <button
-            type="button"
-            onClick={() => onZoom(0.15)}
-            aria-label="Zoom in"
-            title="Zoom in"
-            className={capsuleBtn(false)}
-          >
-            <Plus size={14} weight="regular" aria-hidden />
-          </button>
-          <span className="mx-1 h-5 w-px flex-shrink-0 bg-line" />
-          <button
-            type="button"
-            onClick={() => onSetFit("width")}
-            aria-pressed={fitMode === "width"}
-            aria-label="Fit to width"
-            title="Fit to width"
-            className={capsuleBtn(fitMode === "width")}
-          >
-            <IconFitWidth />
-          </button>
-          <button
-            type="button"
-            onClick={() => onSetFit("page")}
-            aria-pressed={fitMode === "page"}
-            aria-label="Fit full page"
-            title="Fit full page"
-            className={capsuleBtn(fitMode === "page")}
-          >
-            <IconFitPage />
-          </button>
-          <span className="mx-1 h-5 w-px flex-shrink-0 bg-line" />
-          <button
-            type="button"
-            onClick={() => onRotate(-90)}
-            aria-label="Rotate left"
-            className={capsuleBtn(false)}
-            title="Rotate left"
-          >
-            <ArrowCounterClockwise size={14} weight="regular" aria-hidden />
-          </button>
-          <button
-            type="button"
-            onClick={() => onRotate(90)}
-            aria-label="Rotate right"
-            className={capsuleBtn(false)}
-            title="Rotate right"
-          >
-            <ArrowClockwise size={14} weight="regular" aria-hidden />
-          </button>
-          {/* Live Text (OCR) is a reading action: recognised text becomes selectable and searchable,
-              so it stays available in Read rather than hiding behind Markup. */}
-          {((ocrAvailable && currentPageScanned && onRecognize) ||
-            (ocrAvailable && onRecognizeDocument)) && (
-            <span className="mx-1 h-5 w-px flex-shrink-0 bg-line" />
-          )}
-          {ocrAvailable && currentPageScanned && onRecognize && (
+            {/* View group — panels + page nav stay in Read (view-first). */}
             <button
               type="button"
-              onClick={onRecognize}
-              disabled={
-                ocrState === "running" ||
-                ocrState === "done" ||
-                documentOcrState?.status === "running"
-              }
-              aria-label={
-                ocrState === "running" ? "Recognizing text" : "Recognize text on this page"
-              }
-              title={
-                ocrState === "done" ? "Text recognized" : "Recognize text on this scanned page"
-              }
-              className={capsuleBtn(false)}
+              onClick={() => onTogglePanel("thumbs")}
+              aria-pressed={panel === "thumbs"}
+              aria-label="Page thumbnails"
+              className={capsuleBtn(panel === "thumbs")}
+              title="Page thumbnails"
             >
-              <Scan size={15} weight="regular" aria-hidden />
+              <IconThumbnails />
             </button>
-          )}
-          {ocrAvailable && onRecognizeDocument && (
-            <>
-              <button
-                type="button"
-                onClick={onRecognizeDocument}
-                disabled={
-                  documentOcrState?.status === "running" ||
-                  documentOcrState?.status === "done" ||
-                  ocrState === "running"
+            <button
+              type="button"
+              onClick={() => onTogglePanel("outline")}
+              disabled={!hasOutline}
+              aria-pressed={panel === "outline"}
+              aria-label={hasOutline ? "Outline bookmarks" : "No outline in this PDF"}
+              className={capsuleBtn(panel === "outline")}
+              title={hasOutline ? "Outline (bookmarks)" : "No outline in this PDF"}
+            >
+              <IconOutline />
+            </button>
+            <span className="mx-1 h-5 w-px flex-shrink-0 bg-line" />
+            <input
+              type="number"
+              value={pageDraft ?? current}
+              aria-label="Page number"
+              onChange={(e) => onPageDraftChange(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  onCommitPageDraft();
+                  (e.target as HTMLInputElement).blur();
                 }
-                aria-label={
-                  documentOcrState?.status === "running"
-                    ? "Live Text — recognizing scanned pages"
-                    : "Live Text"
-                }
-                title={
-                  documentOcrState?.status === "done"
-                    ? "Live Text — all scanned pages recognized"
-                    : documentOcrState?.status === "error"
-                      ? "Live Text — retry recognising scanned pages"
-                      : "Live Text — recognise text on all scanned pages"
-                }
-                className={capsuleBtn(false)}
-              >
-                <Scan size={15} weight="regular" aria-hidden />
-              </button>
-              {documentOcrState && documentOcrState.status === "running" && (
-                <span
-                  role="status"
-                  aria-live="polite"
-                  className="whitespace-nowrap font-mono text-muted-2"
-                >
-                  {documentOcrState.completed}/{documentOcrState.total}
-                </span>
-              )}
-              {documentOcrState && documentOcrState.status === "error" && (
-                <span className="whitespace-nowrap font-mono text-danger">OCR failed</span>
-              )}
-            </>
-          )}
-        </div>
-      </div>
-      {ocrErrorMessage && (
-        <div role="alert" className="px-5 pb-1 text-xs text-danger">
-          {ocrErrorMessage}
-        </div>
-      )}
-
-      {/* Floating Markup bar (Edit) + find stack — same h-0 anchor pattern as the other formats:
-          the capsule drops 8px under the toolbar, find stacks 8px under the capsule. */}
-      <div className="relative z-30 h-0">
-        <div data-vr-floating-bar="">
-          {!readOnly && (
-            <div className="vr-capsule h-[42px] px-1">
-              <div className="vr-capsule-scroll flex items-center gap-0.5">
+              }}
+              onBlur={onCommitPageDraft}
+              className={`w-12 flex-shrink-0 rounded-md border bg-ink px-1 py-1 text-center font-mono text-paper outline-none focus:border-copper ${pageShake ? "vr-shake border-danger" : "border-line"}`}
+            />
+            <span className="flex-shrink-0 whitespace-nowrap font-mono text-muted-2">
+              / {numPages || "…"}
+            </span>
+            {/* Markup group — Edit only; every markup/edit affordance hides in Read. */}
+            {!readOnly && (
+              <>
+                {(onToggleTextEdit || onSetEditorMode) && (
+                  <span className="mx-1 h-5 w-px flex-shrink-0 bg-line" />
+                )}
                 {onToggleTextEdit && (
                   <button
                     type="button"
@@ -354,7 +215,7 @@ export function PdfToolbar({
                       </button>
                     ))}
                     {editorMode === "freeText" && onFreeTextSizeChange && (
-                      <label className="ml-1 flex items-center gap-1 text-muted-2">
+                      <label className="ml-1 flex flex-shrink-0 items-center gap-1 whitespace-nowrap text-muted-2">
                         <span>Size</span>
                         <input
                           type="number"
@@ -373,7 +234,7 @@ export function PdfToolbar({
                 {editorDirty && (
                   <span
                     role="img"
-                    className="ml-1 text-copper-hi"
+                    className="ml-1 flex-shrink-0 text-copper-hi"
                     title="Unsaved annotation edits"
                     aria-label="Unsaved annotation edits"
                   >
@@ -391,16 +252,165 @@ export function PdfToolbar({
                     if (file) void onAddImageStamp?.(file);
                   }}
                 />
-              </div>
-            </div>
-          )}
-          <DocumentToolbarSearch
-            findBar={findBar}
-            activeMode={findMode}
-            onRequestFind={onRequestFind}
-            onRequestReplace={onRequestReplace}
-          />
+              </>
+            )}
+            {/* Live Text (OCR) is a reading action: recognised text becomes selectable and
+                searchable, so it stays available in Read rather than hiding behind Markup. */}
+            {((ocrAvailable && currentPageScanned && onRecognize) ||
+              (ocrAvailable && onRecognizeDocument)) && (
+              <span className="mx-1 h-5 w-px flex-shrink-0 bg-line" />
+            )}
+            {ocrAvailable && currentPageScanned && onRecognize && (
+              <button
+                type="button"
+                onClick={onRecognize}
+                disabled={
+                  ocrState === "running" ||
+                  ocrState === "done" ||
+                  documentOcrState?.status === "running"
+                }
+                aria-label={
+                  ocrState === "running" ? "Recognizing text" : "Recognize text on this page"
+                }
+                title={
+                  ocrState === "done" ? "Text recognized" : "Recognize text on this scanned page"
+                }
+                className={capsuleBtn(false)}
+              >
+                <Scan size={15} weight="regular" aria-hidden />
+              </button>
+            )}
+            {ocrAvailable && onRecognizeDocument && (
+              <>
+                <button
+                  type="button"
+                  onClick={onRecognizeDocument}
+                  disabled={
+                    documentOcrState?.status === "running" ||
+                    documentOcrState?.status === "done" ||
+                    ocrState === "running"
+                  }
+                  aria-label={
+                    documentOcrState?.status === "running"
+                      ? "Live Text — recognizing scanned pages"
+                      : "Live Text"
+                  }
+                  title={
+                    documentOcrState?.status === "done"
+                      ? "Live Text — all scanned pages recognized"
+                      : documentOcrState?.status === "error"
+                        ? "Live Text — retry recognising scanned pages"
+                        : "Live Text — recognise text on all scanned pages"
+                  }
+                  className={capsuleBtn(false)}
+                >
+                  <Scan size={15} weight="regular" aria-hidden />
+                </button>
+                {documentOcrState && documentOcrState.status === "running" && (
+                  <span
+                    role="status"
+                    aria-live="polite"
+                    className="flex-shrink-0 whitespace-nowrap font-mono text-muted-2"
+                  >
+                    {documentOcrState.completed}/{documentOcrState.total}
+                  </span>
+                )}
+                {documentOcrState && documentOcrState.status === "error" && (
+                  <span className="flex-shrink-0 whitespace-nowrap font-mono text-danger">
+                    OCR failed
+                  </span>
+                )}
+              </>
+            )}
+            {/* Zoom group. */}
+            <span className="mx-1 h-5 w-px flex-shrink-0 bg-line" />
+            <button
+              type="button"
+              onClick={() => onZoom(-0.15)}
+              aria-label="Zoom out"
+              title="Zoom out"
+              className={capsuleBtn(false)}
+            >
+              <Minus size={14} weight="regular" aria-hidden />
+            </button>
+            <input
+              type="number"
+              value={scaleDraft}
+              aria-label="Zoom percentage"
+              onChange={(e) => onScaleDraftChange(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  onCommitScaleDraft();
+                  (e.target as HTMLInputElement).blur();
+                }
+              }}
+              onBlur={onCommitScaleDraft}
+              className="w-14 flex-shrink-0 rounded-md border border-line bg-ink px-1 py-1 text-center font-mono text-paper outline-none focus:border-copper"
+            />
+            <span className="flex-shrink-0 font-mono text-muted-2">%</span>
+            <button
+              type="button"
+              onClick={() => onZoom(0.15)}
+              aria-label="Zoom in"
+              title="Zoom in"
+              className={capsuleBtn(false)}
+            >
+              <Plus size={14} weight="regular" aria-hidden />
+            </button>
+            <span className="mx-1 h-5 w-px flex-shrink-0 bg-line" />
+            <button
+              type="button"
+              onClick={() => onSetFit("width")}
+              aria-pressed={fitMode === "width"}
+              aria-label="Fit to width"
+              title="Fit to width"
+              className={capsuleBtn(fitMode === "width")}
+            >
+              <IconFitWidth />
+            </button>
+            <button
+              type="button"
+              onClick={() => onSetFit("page")}
+              aria-pressed={fitMode === "page"}
+              aria-label="Fit full page"
+              title="Fit full page"
+              className={capsuleBtn(fitMode === "page")}
+            >
+              <IconFitPage />
+            </button>
+            {/* Rotate group. */}
+            <span className="mx-1 h-5 w-px flex-shrink-0 bg-line" />
+            <button
+              type="button"
+              onClick={() => onRotate(-90)}
+              aria-label="Rotate left"
+              className={capsuleBtn(false)}
+              title="Rotate left"
+            >
+              <ArrowCounterClockwise size={14} weight="regular" aria-hidden />
+            </button>
+            <button
+              type="button"
+              onClick={() => onRotate(90)}
+              aria-label="Rotate right"
+              className={capsuleBtn(false)}
+              title="Rotate right"
+            >
+              <ArrowClockwise size={14} weight="regular" aria-hidden />
+            </button>
+          </DocumentToolbarShell>
         </div>
+        {ocrErrorMessage && (
+          <div role="alert" className="vr-capsule px-3 py-1.5 text-xs text-danger">
+            {ocrErrorMessage}
+          </div>
+        )}
+        <DocumentToolbarSearch
+          findBar={findBar}
+          activeMode={findMode}
+          onRequestFind={onRequestFind}
+          onRequestReplace={onRequestReplace}
+        />
       </div>
     </div>
   );

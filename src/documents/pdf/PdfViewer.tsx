@@ -1666,7 +1666,6 @@ export function PdfViewer({
           scale={scale}
           renderErrors={renderErrors}
           ocrLinesByPage={effectiveOcrLinesByPage}
-          floatingBar={!readOnly}
           scrollRef={scrollRef}
           slotRefs={slotRefs}
           onSelectDestination={goToDest}

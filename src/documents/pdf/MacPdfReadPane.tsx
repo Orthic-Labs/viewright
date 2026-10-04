@@ -840,44 +840,50 @@ export function MacPdfReadPane({
   return (
     <div className="relative flex h-full flex-col" data-vr-native-pdf-pane="">
       <div data-vr-native-pdf-toolbar="">
-        <PdfToolbar
-          panel={panel}
-          hasOutline={state?.hasOutline ?? outline.length > 0}
-          current={current}
-          numPages={state?.numPages ?? 0}
-          pageDraft={pageDraft}
-          pageShake={false}
-          scaleDraft={scaleDraft}
-          fitMode={fit}
-          onTogglePanel={changePanel}
-          onPageDraftChange={setPageDraft}
-          onCommitPageDraft={commitPage}
-          onZoom={zoom}
-          onScaleDraftChange={setScaleDraft}
-          onCommitScaleDraft={commitScale}
-          onSetFit={chooseFit}
-          onRotate={rotate}
-          ocrAvailable
-          currentPageScanned
-          onRecognize={() => requestEditing({ kind: "ocr" })}
-          onRecognizeDocument={() => requestEditing({ kind: "ocr-document" })}
-          findBar={findBar}
-          findMode={findMode}
-          onRequestFind={onRequestFind}
-          onRequestReplace={onRequestReplace}
-          readOnly={readOnly}
-          editorMode="none"
-          editorReady={loaded}
-          onSetEditorMode={(mode) => {
-            if (mode !== "none") requestEditing({ kind: "annotation", mode });
-          }}
-          onAddImageStamp={(file) => {
-            requestEditing({ kind: "stamp", file });
-            return undefined;
-          }}
-          textEditActive={false}
-          onToggleTextEdit={() => requestEditing({ kind: "text" })}
-        />
+        {/* The single floating capsule can never paint over the PDFKit host — it is a native
+            sibling view layered above the webview (frameFor mirrors hostRef's rect). Reserve the
+            capsule's strip in-flow (8px offset + 42px bar + clearance) so the host frame starts
+            below the bar instead of covering it. */}
+        <div className="relative h-[54px] shrink-0">
+          <PdfToolbar
+            panel={panel}
+            hasOutline={state?.hasOutline ?? outline.length > 0}
+            current={current}
+            numPages={state?.numPages ?? 0}
+            pageDraft={pageDraft}
+            pageShake={false}
+            scaleDraft={scaleDraft}
+            fitMode={fit}
+            onTogglePanel={changePanel}
+            onPageDraftChange={setPageDraft}
+            onCommitPageDraft={commitPage}
+            onZoom={zoom}
+            onScaleDraftChange={setScaleDraft}
+            onCommitScaleDraft={commitScale}
+            onSetFit={chooseFit}
+            onRotate={rotate}
+            ocrAvailable
+            currentPageScanned
+            onRecognize={() => requestEditing({ kind: "ocr" })}
+            onRecognizeDocument={() => requestEditing({ kind: "ocr-document" })}
+            findBar={findBar}
+            findMode={findMode}
+            onRequestFind={onRequestFind}
+            onRequestReplace={onRequestReplace}
+            readOnly={readOnly}
+            editorMode="none"
+            editorReady={loaded}
+            onSetEditorMode={(mode) => {
+              if (mode !== "none") requestEditing({ kind: "annotation", mode });
+            }}
+            onAddImageStamp={(file) => {
+              requestEditing({ kind: "stamp", file });
+              return undefined;
+            }}
+            textEditActive={false}
+            onToggleTextEdit={() => requestEditing({ kind: "text" })}
+          />
+        </div>
         {editingFailure && (
           <div role="alert" className="flex items-center gap-2 px-3 py-2 text-sm text-copper-hi">
             Couldn’t open PDF editing.

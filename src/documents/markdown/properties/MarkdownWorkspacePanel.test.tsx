@@ -63,18 +63,16 @@ describe("MarkdownWorkspacePanel", () => {
     expect(analyze).not.toHaveBeenCalled();
 
     const toolbar = screen.getByRole("toolbar", { name: "Markdown tools" });
-    const toolbarShell = toolbar.parentElement!;
-    const hero = toolbarShell.parentElement!;
-    // The inspector pills are a capsule inside the docked full-width hero; the hero stays a
-    // top-connected chrome frame with a bottom border. Format tools float separately in Edit.
-    expect(toolbar).toHaveClass("vr-capsule");
-    expect(toolbarShell).toHaveClass("w-full", "max-w-full");
-    expect(toolbarShell).not.toHaveClass("rounded-xl", "shadow-lg");
-    expect(hero).toHaveAttribute("data-vr-markdown-hero");
-    expect(hero).toHaveClass("shrink-0", "w-full", "border-b", "border-line", "bg-panel-2");
-    expect(hero).not.toHaveClass("bg-ink");
-    expect(hero).not.toHaveClass("sticky", "top-0");
-    expect(hero).not.toHaveClass("h-0");
+    // One row: the document tools share the single floating capsule with the format tools, and
+    // the old docked row is now a zero-height anchor for the inspector panel.
+    const capsule = toolbar.closest(".vr-capsule");
+    expect(capsule).not.toBeNull();
+    expect(capsule).toContainElement(
+      screen.getByRole("toolbar", { name: "Markdown format tools" }),
+    );
+    const hero = document.querySelector("[data-vr-markdown-hero]");
+    expect(hero).toHaveClass("h-0");
+    expect(hero).not.toHaveClass("border-b");
     fireEvent.click(within(toolbar).getByRole("button", { name: "Issues" }));
     expect(analyze).toHaveBeenCalled();
     fireEvent.click(within(toolbar).getByRole("button", { name: "Outline" }));
@@ -427,8 +425,8 @@ describe("MarkdownWorkspacePanel", () => {
       // Two toolbar landmarks: the inspector pills and the floating format bar. Table controls
       // live inside the format bar rather than a third landmark.
       expect(screen.getAllByRole("toolbar").map((t) => t.getAttribute("aria-label"))).toEqual([
-        "Markdown tools",
         "Markdown format tools",
+        "Markdown tools",
       ]);
       view.destroy();
     });

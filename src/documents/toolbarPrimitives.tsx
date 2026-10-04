@@ -107,9 +107,10 @@ export function Sep() {
   return <span className="mx-1 h-5 w-px flex-shrink-0 bg-line" />;
 }
 
-/** Group wrapper. */
+/** Group wrapper. flex-shrink-0 so a scrolling toolbar (variant="scroll") scrolls the row
+ *  instead of squeezing this group's controls into their neighbours. */
 export function Group({ children }: { children: ReactNode }) {
-  return <div className="flex items-center gap-0.5">{children}</div>;
+  return <div className="flex flex-shrink-0 items-center gap-0.5">{children}</div>;
 }
 
 /** Focus-safe dropdown: trigger shows current value; panel renders children.

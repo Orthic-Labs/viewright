@@ -61,6 +61,7 @@ import {
 } from "./HtmlSafeBlockEditor";
 import { HtmlBlockEditToolbar } from "./HtmlBlockEditToolbar";
 import { HtmlRichEditToolbar } from "./HtmlRichEditToolbar";
+import { Sep } from "../toolbarPrimitives";
 import { resolveSafeBlockTarget, sourceChecksum, type HtmlSafeBlockTarget } from "./sourceMap";
 import {
   trackHtmlDocumentMount,
@@ -1574,31 +1575,38 @@ export function HtmlDocument({
 
       {!readOnly && safeTarget && blockSnapshot && (
         <div
-          className="no-print vr-chrome vr-document-toolbar vr-document-toolbar-search-layout vr-html-authoring-row shrink-0 border-b border-line bg-panel-2 px-5 py-1.5 text-xs"
+          className="no-print vr-chrome vr-document-toolbar vr-document-toolbar-search-layout vr-html-authoring-row relative z-30 h-0 shrink-0 text-xs"
           data-testid="html-rich-edit-row"
         >
-          {/* Contextual block bar (transform/move/insert/delete) split from the inline format bar
-              below (findings §2 item 5) — each owns one row instead of one flat scrolling strip. */}
-          <div className="vr-document-toolbar-main mb-1 flex min-w-0 overflow-x-auto rounded-xl border border-line bg-panel-2 p-1 shadow-lg">
-            <HtmlBlockEditToolbar
-              handleRef={richEditRef}
-              snapshot={blockSnapshot}
-              onRichOp={(op) => void runBlockRichOp(op)}
-              onStructuralOp={(surface, action) => void runBlockStructuralOp(surface, action)}
-              canRichOp={canRunRichOp}
-              canStructuralOp={canRunStructuralOp}
-              onEditSource={editRichSource}
-            />
-          </div>
-          <div className="vr-document-toolbar-main flex min-w-0 overflow-x-auto rounded-xl border border-line bg-panel-2 p-1 shadow-lg">
-            <HtmlRichEditToolbar
-              handleRef={richEditRef}
-              anchorHref={safeTarget.href}
-              anchorSrc={safeTarget.src}
-              onRichOp={(op) => void runBlockRichOp(op)}
-              canRichOp={canRunRichOp}
-              formatting={richFormatting}
-            />
+          {/* Single floating capsule under the preview chrome — same h-0 anchor as the other
+              formats. The contextual block bar (transform/move/insert/delete) and the inline
+              format bar (findings §2 item 5 split) sit side by side in the one pill, each
+              scrolling independently inside it instead of stacking two docked rows. */}
+          <div data-vr-floating-bar="">
+            <div className="vr-capsule h-[42px] px-1">
+              <div className="vr-document-toolbar-main min-w-0">
+                <HtmlBlockEditToolbar
+                  handleRef={richEditRef}
+                  snapshot={blockSnapshot}
+                  onRichOp={(op) => void runBlockRichOp(op)}
+                  onStructuralOp={(surface, action) => void runBlockStructuralOp(surface, action)}
+                  canRichOp={canRunRichOp}
+                  canStructuralOp={canRunStructuralOp}
+                  onEditSource={editRichSource}
+                />
+              </div>
+              <Sep />
+              <div className="vr-document-toolbar-main min-w-0">
+                <HtmlRichEditToolbar
+                  handleRef={richEditRef}
+                  anchorHref={safeTarget.href}
+                  anchorSrc={safeTarget.src}
+                  onRichOp={(op) => void runBlockRichOp(op)}
+                  canRichOp={canRunRichOp}
+                  formatting={richFormatting}
+                />
+              </div>
+            </div>
           </div>
         </div>
       )}

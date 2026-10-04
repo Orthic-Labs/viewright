@@ -3,6 +3,7 @@ import type { DocxHostToolbarContext } from "./eigenpalReact";
 import { useDocxCommandBridge } from "./useDocxCommandBridge";
 import { formatShortcut } from "../../platform";
 import { DocumentToolbarSearch, type DocumentSearchMode } from "../DocumentToolbarFind";
+import { DocumentToolbarShell } from "../DocumentToolbarShell";
 
 // OOXML font size is in half-points (22 = 11pt). Inlined so we don't take a direct
 // dependency on @eigenpal/docx-editor-core (it's a transitive dep, not hoisted).
@@ -75,8 +76,8 @@ const HIGHLIGHTS = [
 
 interface Props {
   context: DocxHostToolbarContext;
-  /** Wave 2 Read mode — viewing controls (outline, zoom) stay in the hero; every editing
-   *  control moves into the floating format bar, which hides entirely in Read. */
+  /** Read mode — the single floating capsule keeps viewing controls (outline, zoom); every
+   *  editing control hides. */
   readOnly?: boolean;
   /** Outline (headings) panel toggle — docked here instead of the vendor's floating button. */
   outlineOpen?: boolean;
@@ -107,51 +108,33 @@ export function ViewRightDocxToolbar({
   const paragraphStyles = (context.documentStyles ?? []).filter((s) => s.type === "paragraph");
   const currentStyle = paragraphStyles.find((s) => s.styleId === f.styleId);
 
+  // Single floating capsule under the title bar — same h-0 anchor as Markdown: the column drops
+  // 8px under the document top, the find capsule stacks 8px under the column. The docked hero
+  // row is gone; outline/zoom merged into the one capsule. In Read only outline + zoom remain
+  // (view-first).
   return (
-    <div className="no-print vr-chrome vr-document-toolbar relative flex-shrink-0 border-b border-line bg-panel-2 text-[11px] text-muted">
-      <div className="vr-document-toolbar-main flex h-11 flex-nowrap items-center gap-1 overflow-x-auto py-1 pl-5 pr-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {/* Viewing controls — outline + zoom stay reachable in Read (view-first). */}
-        <div className="vr-capsule h-[38px] gap-0.5 px-1">
-          {onToggleOutline && (
-            <TBtn
-              label={<IconOutline />}
-              title="Outline"
-              active={!!outlineOpen}
-              onRun={onToggleOutline}
-            />
-          )}
-          {onToggleOutline && <Sep />}
-          {/* Zoom — (Print lives in File.) */}
-          <TBtn label="−" title="Zoom out" onRun={cmd.zoomOut} />
-          <button
-            type="button"
-            title="Reset zoom"
-            aria-label={`Reset zoom (currently ${Math.round(context.zoom * 100)} percent)`}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              cmd.resetZoom();
-            }}
-            onClick={(e) => {
-              // Pointer clicks already ran via mousedown (detail > 0); keyboard/programmatic
-              // activation reports detail === 0 and must still reset.
-              if (e.detail > 0) return;
-              cmd.resetZoom();
-            }}
-            className="w-12 text-center font-mono tabular-nums text-muted-2 hover:text-paper"
+    <div className="no-print vr-chrome vr-document-toolbar relative z-30 h-0 flex-shrink-0 text-[11px] text-muted">
+      <div data-vr-floating-bar="">
+        <div className="vr-capsule h-[42px] px-1">
+          <DocumentToolbarShell
+            ariaLabel="Word tools"
+            variant="scroll"
+            className="vr-capsule-scroll"
           >
-            {Math.round(context.zoom * 100)}%
-          </button>
-          <TBtn label="+" title="Zoom in" onRun={cmd.zoomIn} />
-        </div>
-      </div>
-
-      {/* Floating format bar (Edit) + find stack. The h-0 anchor sits at the toolbar's end so the
-          capsule drops 8px below it, over the top of the paged area; find stacks underneath. */}
-      <div className="relative z-30 h-0">
-        <div data-vr-floating-bar="">
-          {!readOnly && (
-            <div className="vr-capsule h-[42px] px-1">
-              <div className="vr-capsule-scroll flex items-center gap-0.5">
+            {/* View group. */}
+            {onToggleOutline && (
+              <TBtn
+                label={<IconOutline />}
+                title="Outline"
+                active={!!outlineOpen}
+                onRun={onToggleOutline}
+                round
+              />
+            )}
+            {/* Editing group — hidden in Read. */}
+            {!readOnly && (
+              <>
+                {onToggleOutline && <Sep />}
                 {/* History (Save lives in the File menu) */}
                 <Group>
                   <TBtn
@@ -502,24 +485,47 @@ export function ViewRightDocxToolbar({
                     )}
                   </Dropdown>
                 </Group>
-
-                {/* Wave 2: Experimental chip at the end of the bar (per the redesign mockup). */}
-                <span
-                  className="mx-1 flex-shrink-0 select-none whitespace-nowrap rounded-full border border-line px-2 py-0.5 text-[10px] uppercase tracking-wide text-muted-2"
-                  title="The DOCX editor is experimental"
-                >
-                  Experimental
-                </span>
-              </div>
-            </div>
-          )}
-          <DocumentToolbarSearch
-            findBar={findBar}
-            activeMode={findMode}
-            onRequestFind={onRequestFind}
-            onRequestReplace={onRequestReplace}
-          />
+              </>
+            )}
+            {/* Zoom group. */}
+            {(onToggleOutline || !readOnly) && <Sep />}
+            <TBtn label="−" title="Zoom out" onRun={cmd.zoomOut} round />
+            <button
+              type="button"
+              title="Reset zoom"
+              aria-label={`Reset zoom (currently ${Math.round(context.zoom * 100)} percent)`}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                cmd.resetZoom();
+              }}
+              onClick={(e) => {
+                // Pointer clicks already ran via mousedown (detail > 0); keyboard/programmatic
+                // activation reports detail === 0 and must still reset.
+                if (e.detail > 0) return;
+                cmd.resetZoom();
+              }}
+              className="w-12 flex-shrink-0 text-center font-mono tabular-nums text-muted-2 hover:text-paper"
+            >
+              {Math.round(context.zoom * 100)}%
+            </button>
+            <TBtn label="+" title="Zoom in" onRun={cmd.zoomIn} round />
+            {/* Wave 2: Experimental chip at the end of the bar (per the redesign mockup). */}
+            {!readOnly && (
+              <span
+                className="mx-1 flex-shrink-0 select-none whitespace-nowrap rounded-full border border-line px-2 py-0.5 text-[10px] uppercase tracking-wide text-muted-2"
+                title="The DOCX editor is experimental"
+              >
+                Experimental
+              </span>
+            )}
+          </DocumentToolbarShell>
         </div>
+        <DocumentToolbarSearch
+          findBar={findBar}
+          activeMode={findMode}
+          onRequestFind={onRequestFind}
+          onRequestReplace={onRequestReplace}
+        />
       </div>
     </div>
   );

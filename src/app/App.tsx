@@ -3,7 +3,7 @@ import { Sidebar } from "./Sidebar";
 import { Toolbar } from "./Toolbar";
 import { DocumentMenus, DocumentModeControls } from "./DocActionBar";
 import { DocStatsPill } from "./shell/DocStatsPill";
-import { ReadEditControl, effectiveReadEdit, hasReadEditMode } from "./shell/ReadEditControl";
+import { effectiveReadEdit } from "./shell/readEdit";
 import { DocumentTools } from "./shell/DocumentTools";
 import { InfoInspector } from "./shell/InfoInspector";
 import { StartPage } from "./shell/StartPage";
@@ -23,7 +23,7 @@ import type { LoadedDocument, ReadEditMode, SearchProvider } from "../documents/
 import { normalizeLivePreviewUrl } from "../documents/web/webUrl";
 import { addRecentUrl } from "../state/recentUrls";
 import { logEvent, logError, setDiagnosticsEnabled } from "../state/diagnostics";
-import { canReplace } from "../documents/capabilities";
+import { canReplace, capabilitiesFor } from "../documents/capabilities";
 import { useLibrary } from "./useLibrary";
 import { useViewState } from "./useViewState";
 import { useDocumentTabs } from "./useDocumentTabs";
@@ -198,13 +198,6 @@ export function App() {
     document.getElementById("vr-inspector-toggle")?.focus();
   }, []);
   const toggleInspector = useCallback(() => setInspectorOpen((o) => !o), []);
-  // Wave 2: per-open-document Read/Edit (PDF: Markup) mode. Ephemeral — keyed by doc.path, absent =
-  // "read" (the view-first default), pruned with closed tabs, never persisted. Separate from the
-  // persisted ViewMode (preview|source|interactive) that lives in useViewState.
-  const [readEditModes, setReadEditModes] = useState<Record<string, ReadEditMode>>({});
-  const setReadEdit = useCallback((path: string, mode: ReadEditMode) => {
-    setReadEditModes((prev) => (prev[path] === mode ? prev : { ...prev, [path]: mode }));
-  }, []);
   const dragCounter = useRef(0);
   const { settings, update } = useSettings();
   // diagnostics.ts caches the privacy toggle instead of re-parsing settings per event; keep it current.
@@ -373,17 +366,6 @@ export function App() {
       // usePaneLiveness (see the hook for why each set must be pruned).
       if (closedPaths.length) {
         pruneClosedPaths(closedPaths);
-        setReadEditModes((prev) => {
-          const next = { ...prev };
-          let changed = false;
-          for (const p of closedPaths) {
-            if (p in next) {
-              delete next[p];
-              changed = true;
-            }
-          }
-          return changed ? next : prev;
-        });
       }
       prevOpenDocsRef.current = openDocs;
     }
@@ -399,18 +381,8 @@ export function App() {
   // Read the live editsRef (not the debounced `edits` state) so the controlled editor + command-palette
   // text actions see the latest keystroke without App re-rendering on every keystroke.
   const activeText = active ? (editsRef.current[active.path] ?? active.content) : "";
-  // Read/Edit only exists where it changes something visible (a format toolbar or markup tools).
-  // Plain text has no toolbar, so it is simply editable, like TextEdit. New untitled documents
-  // open in Edit so you can type straight away.
-  const activeEditable = active ? hasReadEditMode(active.format) : false;
-  const activeReadEdit: ReadEditMode = active
-    ? effectiveReadEdit(active, readEditModes[active.path])
-    : "read";
-  const toggleReadEdit = useCallback(() => {
-    if (!active || !hasReadEditMode(active.format)) return;
-    const current = effectiveReadEdit(active, readEditModes[active.path]);
-    setReadEdit(active.path, current === "read" ? "edit" : "read");
-  }, [active, readEditModes, setReadEdit]);
+  const activeEditable = active ? capabilitiesFor(active.format).canEdit : false;
+  const activeReadEdit: ReadEditMode = active ? effectiveReadEdit(active) : "read";
   const activeTextLike = active ? canReplace(active.format) : false;
   // Whole-document copy — shared by the command palette, the bottom-bar button, and the document
   // context menu's "Copy contents". Null for non-text formats (pdf/image/docx binary surfaces).
@@ -684,7 +656,6 @@ export function App() {
     resetZoom: () => update({ fontSizePx: 16, sourceFontSizePx: 12 }),
     toggleWordWrap: () => update({ wordWrap: !settings.wordWrap }),
     toggleSidebar: () => window.dispatchEvent(new CustomEvent("viewright:toggle-sidebar")),
-    toggleReadEdit,
     showHelp: () => setHelpOpen(true),
     findOpen,
     toggleDistractionFree: () => {
@@ -799,19 +770,6 @@ export function App() {
       ) : null,
     [active, view, onChangeView, activeReadEdit, inspectorOpen, toggleInspector],
   );
-  // Toolbar-centre Read | Edit (Markup for PDF) segmented control — only when the open format can
-  // actually edit (capabilities.ts is the truth; web/loopback stay view-only with no control).
-  const centerSlot = useMemo(
-    () =>
-      active && activeEditable ? (
-        <ReadEditControl
-          mode={activeReadEdit}
-          format={active.format}
-          onChange={(m) => setReadEdit(active.path, m)}
-        />
-      ) : null,
-    [active, activeEditable, activeReadEdit, setReadEdit],
-  );
 
   return (
     <div
@@ -894,7 +852,6 @@ export function App() {
             sidebarCollapsed={sidebarCollapsed}
             menuSlot={menuSlot}
             modeSlot={modeSlot}
-            centerSlot={centerSlot}
             isDirty={isDirty}
             dirtyPaths={dirtyPaths}
             subscribeDirty={subscribeDirty}
@@ -982,7 +939,6 @@ export function App() {
                 livePaths={livePaths}
                 renderedPaths={renderedPaths}
                 views={views}
-                readEditModes={readEditModes}
                 contentScrollRef={contentScrollRef}
                 onContentScroll={onContentScroll}
                 onDocumentWheel={onDocumentWheel}
@@ -1028,6 +984,23 @@ export function App() {
                 doc={active}
                 subscribeEdits={subscribeEdits}
                 getEditSnapshot={getEditSnapshot}
+                status={
+                  activeEditable
+                    ? {
+                        dirtyHint: dirtyPaths.has(active.path),
+                        isDirty,
+                        subscribeDirty,
+                        onSave: () =>
+                          active.format === "docx" && docxMenu
+                            ? docxMenu.save()
+                            : active.format === "html"
+                              ? docs.onHtmlSaveShortcut(active.path)
+                              : onSave(active),
+                        autoSave: settings.autoSave,
+                        onToggleAutoSave: () => update({ autoSave: !settings.autoSave }),
+                      }
+                    : undefined
+                }
               />
             )}
           </div>

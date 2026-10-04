@@ -461,48 +461,7 @@ export function MarkdownWorkspacePanel({
   return (
     <div className="relative flex h-full min-h-0 min-w-0 flex-col">
       {!chromeHidden && (
-        <div
-          data-vr-markdown-hero
-          className="no-print vr-document-toolbar-search-layout relative z-20 w-full shrink-0 border-b border-line bg-panel-2 px-5 py-1.5"
-        >
-          <div
-            ref={toolbarRef}
-            className="vr-document-toolbar pointer-events-auto relative z-20 w-full max-w-full overflow-visible text-muted"
-          >
-            {/* Inspector pills — viewing surfaces (issues/outline) stay in Read; editing surfaces
-                (insert/links/properties) join in Edit. The format tools themselves float below. */}
-            <div
-              role="toolbar"
-              aria-label="Markdown tools"
-              className="vr-capsule h-[38px] w-fit gap-0.5 px-1"
-            >
-              {!readOnly && (
-                <ToolButton
-                  item="insert"
-                  active={surface === "insert"}
-                  onSelect={selectSurface}
-                  buttonRef={(el) => {
-                    toolButtonRefs.current.insert = el;
-                  }}
-                  captureSelection={captureSelection}
-                />
-              )}
-              {(["issues", "outline", "properties", "links"] as const)
-                .filter((item) => !readOnly || READ_SURFACES.includes(item))
-                .map((item) => (
-                  <ToolButton
-                    key={item}
-                    item={item}
-                    active={surface === item}
-                    onSelect={selectSurface}
-                    buttonRef={(el) => {
-                      toolButtonRefs.current[item] = el;
-                    }}
-                    captureSelection={captureSelection}
-                  />
-                ))}
-            </div>
-          </div>
+        <div data-vr-markdown-hero className="no-print relative z-20 h-0 w-full shrink-0">
           {activeSurface && (
             <aside
               aria-label="Markdown inspector"
@@ -899,6 +858,40 @@ export function MarkdownWorkspacePanel({
                     );
                   })()}
                 </DocumentToolbarShell>
+                {/* Document tools (insert panel, issues, outline, properties, links) share the one
+                    floating bar with formatting — no separate row above the document. */}
+                <div
+                  ref={toolbarRef}
+                  role="toolbar"
+                  aria-label="Markdown tools"
+                  className="flex shrink-0 items-center gap-0.5 border-l border-line pl-1"
+                >
+                  {!readOnly && (
+                    <ToolButton
+                      item="insert"
+                      active={surface === "insert"}
+                      onSelect={selectSurface}
+                      buttonRef={(el) => {
+                        toolButtonRefs.current.insert = el;
+                      }}
+                      captureSelection={captureSelection}
+                    />
+                  )}
+                  {(["issues", "outline", "properties", "links"] as const)
+                    .filter((item) => !readOnly || READ_SURFACES.includes(item))
+                    .map((item) => (
+                      <ToolButton
+                        key={item}
+                        item={item}
+                        active={surface === item}
+                        onSelect={selectSurface}
+                        buttonRef={(el) => {
+                          toolButtonRefs.current[item] = el;
+                        }}
+                        captureSelection={captureSelection}
+                      />
+                    ))}
+                </div>
               </div>
             )}
             <DocumentToolbarSearch

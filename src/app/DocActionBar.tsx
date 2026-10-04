@@ -234,7 +234,10 @@ function DocumentModeControlsImpl({
 }: Pick<Props, "doc" | "view" | "onChangeView" | "readOnly">) {
   // Read mode: the md "source" button and the mdx preview/source switch only reach editing
   // surfaces — hide them. HTML's scripts ON/OFF knob is a viewing control and stays.
-  const hideViewSwitch = readOnly && (doc.format === "md" || doc.format === "mdx");
+  // Markdown's format bar carries its own Source button, so the title bar only offers the way back
+  // to the live editor while the raw source is open. Read-only MDX hides its switch too.
+  const hideViewSwitch =
+    (doc.format === "md" && view !== "source") || (readOnly && doc.format === "mdx");
   return (
     <div className="flex min-w-0 items-center gap-2 font-sans text-[12px] text-muted-2">
       {!hideViewSwitch && (

@@ -1024,12 +1024,12 @@ body {
   transform: translateX(-50%);
 }
 
-/* Wave 2 floating format bar — Edit/Markup mode shows the format's editing tools as one (or two)
-   .vr-capsule rows centred over the top of the content plane. Each format mounts this container
-   inside its own positioned anchor so it sits just below that format's top chrome. The find
-   wrapper (data-vr-toolbar-find, absolute top-full) stacks 8px under the column bottom, so bar
-   first → find below it — and the :has rule above keeps it centred. pointer-events pass through
-   the column gaps to the document; children opt back in. */
+/* Floating format bar — every document format shows its full toolbar (view + edit controls
+   merged) as one .vr-capsule row centred over the top of the content plane. Each format mounts
+   this container inside its own positioned h-0 anchor so it sits just below the title bar. The
+   find wrapper (data-vr-toolbar-find, absolute top-full) stacks 8px under the column bottom, so
+   bar first → find below it — and the :has rule above keeps it centred. pointer-events pass
+   through the column gaps to the document; children opt back in. */
 [data-vr-floating-bar] {
   position: absolute;
   inset-inline: 0;
@@ -1089,9 +1089,11 @@ body {
   display: none;
 }
 
-/* Wave 2 DOCX: the Edit floating bar overlays the paged viewport. The vendor sets paddingTop: 24
-   inline (vendor docx-editor internals/styles.ts viewportStyles), so the override needs
-   !important — 78px = bar (42) + gap (12) + the vendor's own 24 padding. */
+/* DOCX: the single floating capsule (view + edit controls merged) overlays the paged viewport in
+   both modes, so the offset applies whenever the pane mounts it — data-vr-edit is always set on
+   the pane. The vendor sets paddingTop: 24 inline (vendor docx-editor internals/styles.ts
+   viewportStyles), so the override needs !important — 78px = capsule (42) + offset/gap (12) +
+   the vendor's own 24 padding. */
 .vr-docx[data-vr-edit] div:has(> .paged-editor__pages) {
   padding-top: 78px !important;
 }
@@ -1105,4 +1107,10 @@ body {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Shape consistency: anything interactive inside a round capsule is itself fully round, so its
+   hover, active and focus states never read as a square inside a pill. */
+.vr-capsule :is(button, [role="button"], [role="switch"], [role="tab"], input, select) {
+  border-radius: 999px;
 }

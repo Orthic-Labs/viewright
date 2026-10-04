@@ -35,18 +35,15 @@ describe("DocumentModeControls Markdown source fallback", () => {
   const markdown = () =>
     ({ path: "/t/a.md", displayName: "a", format: "md", content: "# Live" }) as LoadedDocument;
 
-  it("uses one accessible source fallback control for the live Markdown editor", () => {
+  it("leaves Source to the format bar and offers only the way back from raw source", () => {
     const onChangeView = vi.fn();
     const { rerender } = render(
       <DocumentModeControls doc={markdown()} view="preview" onChangeView={onChangeView} />,
     );
 
-    const openSource = screen.getByRole("button", { name: "Open raw Markdown source" });
-    expect(openSource).toHaveTextContent("source");
-    expect(openSource).toHaveAttribute("aria-pressed", "false");
+    // The live editor's format bar has the Source button; the title bar doesn't repeat it.
+    expect(screen.queryByRole("button", { name: "Open raw Markdown source" })).toBeNull();
     expect(screen.queryByRole("button", { name: "preview" })).toBeNull();
-    openSource.click();
-    expect(onChangeView).toHaveBeenCalledWith("source");
 
     rerender(<DocumentModeControls doc={markdown()} view="source" onChangeView={onChangeView} />);
     const returnToEditor = screen.getByRole("button", { name: "Return to live Markdown editor" });
@@ -191,5 +188,58 @@ describe("documentMenuCommands (macOS menu bar)", () => {
     commands.find((c) => c.id === "bold")?.run();
     window.removeEventListener("viewright:markdown-format", listener);
     expect(seen).toEqual(["bold"]);
+  });
+});
+
+describe("DocStatsPill save status", () => {
+  const doc = { path: "/t/a.md", displayName: "a", format: "md", content: "one" } as LoadedDocument;
+  const store = makeStore({ "/t/a.md": "one" });
+  const status = (dirty: boolean, autoSave = false) => ({
+    dirtyHint: dirty,
+    isDirty: () => dirty,
+    subscribeDirty: () => () => {},
+    onSave: vi.fn(),
+    autoSave,
+    onToggleAutoSave: vi.fn(),
+  });
+
+  it("shows Saved when clean and a Save button when edited", () => {
+    const clean = status(false);
+    const { rerender } = render(
+      <DocStatsPill
+        doc={doc}
+        subscribeEdits={store.subscribeEdits}
+        getEditSnapshot={store.getEditSnapshot}
+        status={clean}
+      />,
+    );
+    expect(screen.getByText("Saved")).toBeInTheDocument();
+    const edited = status(true);
+    rerender(
+      <DocStatsPill
+        doc={doc}
+        subscribeEdits={store.subscribeEdits}
+        getEditSnapshot={store.getEditSnapshot}
+        status={edited}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Unsaved changes. Save" }));
+    expect(edited.onSave).toHaveBeenCalledOnce();
+  });
+
+  it("exposes autosave as a switch", () => {
+    const s = status(false, true);
+    render(
+      <DocStatsPill
+        doc={doc}
+        subscribeEdits={store.subscribeEdits}
+        getEditSnapshot={store.getEditSnapshot}
+        status={s}
+      />,
+    );
+    const toggle = screen.getByRole("switch", { name: /Autosave/ });
+    expect(toggle).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(toggle);
+    expect(s.onToggleAutoSave).toHaveBeenCalledOnce();
   });
 });

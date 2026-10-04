@@ -8,17 +8,11 @@ import {
   type ComponentProps,
   type RefObject,
 } from "react";
-import { effectiveReadEdit } from "./shell/ReadEditControl";
+import { effectiveReadEdit } from "./shell/readEdit";
 import { DocumentRouter } from "../documents/DocumentRouter";
 import { canReplace } from "../documents/capabilities";
 import { isUntitled } from "../documents/types";
-import type {
-  LoadedDocument,
-  ReadEditMode,
-  SearchProvider,
-  ViewMeta,
-  ViewMode,
-} from "../documents/types";
+import type { LoadedDocument, SearchProvider, ViewMeta, ViewMode } from "../documents/types";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
 import type { ImageSaveFunction } from "../documents/image/imageSave";
 import type { MarkdownExportApi } from "../documents/markdown/export/markdownExportTypes";
@@ -64,7 +58,6 @@ function DocumentRouterTableImpl({
   livePaths,
   renderedPaths,
   views,
-  readEditModes,
   contentScrollRef,
   onContentScroll,
   onDocumentWheel,
@@ -107,7 +100,6 @@ function DocumentRouterTableImpl({
   renderedPaths: Set<string>;
   views: Record<string, ViewMode>;
   /** Wave 2 ephemeral per-doc Read/Edit modes — absent means "read". */
-  readEditModes?: Record<string, ReadEditMode>;
   contentScrollRef: RefObject<HTMLDivElement | null>;
   onContentScroll: (e: React.UIEvent<HTMLDivElement>) => void;
   onDocumentWheel: (e: React.WheelEvent<HTMLDivElement>) => void;
@@ -266,7 +258,7 @@ function DocumentRouterTableImpl({
                   doc={doc}
                   active={isActive}
                   view={dView}
-                  readEdit={effectiveReadEdit(doc, readEditModes?.[doc.path])}
+                  readEdit={effectiveReadEdit(doc)}
                   subscribeEdits={subscribeEdits}
                   getEditSnapshot={getEditSnapshot}
                   sourceViewStateRef={sourceViewStateRef}

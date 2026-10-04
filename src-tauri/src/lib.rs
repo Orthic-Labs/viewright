@@ -433,7 +433,6 @@ pub fn run() {
                     .item(&find_menu)
                     .build()?;
                 let view_menu = SubmenuBuilder::new(handle, "View")
-                    .item(&key("meta+shift+e", "Read / Edit", Some("CmdOrCtrl+Shift+E"))?)
                     .item(&key("meta+e", "Toggle Sidebar", Some("CmdOrCtrl+E"))?)
                     .separator()
                     .item(&check("view-interactive", "Interactive")?)

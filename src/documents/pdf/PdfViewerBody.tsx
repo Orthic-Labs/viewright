@@ -18,7 +18,6 @@ export function PdfViewerBody({
   scale,
   renderErrors,
   ocrLinesByPage,
-  floatingBar = false,
   scrollRef,
   slotRefs,
   onSelectDestination,
@@ -36,9 +35,6 @@ export function PdfViewerBody({
   scale: number;
   renderErrors: Map<number, string>;
   ocrLinesByPage: ReadonlyMap<number, OcrLine[]>;
-  /** Wave 2: the Markup floating bar overlays the scroll top — pad so the first page isn't
-   *  hidden on load (bar height 42 + 12); content still scrolls under it. */
-  floatingBar?: boolean;
   scrollRef: RefObject<HTMLDivElement | null>;
   slotRefs: MutableRefObject<Map<number, HTMLDivElement>>;
   onSelectDestination: (dest: string | unknown[] | null) => void;
@@ -68,12 +64,14 @@ export function PdfViewerBody({
         </aside>
       )}
 
+      {/* The single floating capsule overlays the scroll top — pad so the first page isn't
+          hidden on load (capsule 42 + 8px offset, rounded to 54); content still scrolls under it. */}
       <div
         ref={scrollRef}
         role="region"
         aria-label="PDF pages"
         onWheel={onWheel}
-        style={floatingBar ? { paddingTop: 54 } : undefined}
+        style={{ paddingTop: 54 }}
         className="min-h-0 flex-1 overflow-auto bg-ink/40 outline-none"
       >
         <div className="flex min-w-full flex-col items-start gap-4 py-6">
