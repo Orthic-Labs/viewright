@@ -31,6 +31,10 @@ Last updated: 2026-10-04
   `pnpm verify:guards` reports four existing redesign guard failures in App, DocActionBar & brand
   checks; those source files are unchanged by this repair.
 
+## 0.1.144 skip-link fix — source verified
+
+- "Skip to content" no longer appears over the traffic lights at launch (keyboard focus only).
+
 ## 0.1.143 inline editing restored after R2 audit — source verified
 
 - Audit vs live R2 0.1.111 in `docs/AUDIT-REDESIGN-VS-R2-2026-10-04.md`. Read/Edit removed: every
