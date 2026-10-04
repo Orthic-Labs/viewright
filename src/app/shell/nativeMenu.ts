@@ -15,6 +15,11 @@ export interface NativeMenuCommand {
 
 export const MENU_COMMAND_EVENT = "viewright:menu-command";
 
+/** Menu-bar formatting commands for the active Markdown editor (event detail = command id).
+ *  Lives here (not in documents/markdown/) because the dispatcher is format-agnostic app chrome —
+ *  keeping it in the markdown tree would pull a markdown module into every format's closure. */
+export const MARKDOWN_FORMAT_EVENT = "viewright:markdown-format";
+
 export function nativeMenuActive(): boolean {
   return isMac() && inTauri();
 }

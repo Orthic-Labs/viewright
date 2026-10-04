@@ -58,8 +58,13 @@ vi.mock("../state/tauriBridge", () => ({
 }));
 
 vi.mock("../state/library", () => ({
+  listRecent: vi.fn(async () => []),
+  listPins: vi.fn(async () => []),
+  togglePin: vi.fn(async () => true),
+  togglePinDir: vi.fn(async () => true),
   recordRecent: vi.fn(async () => {}),
   saveViewState: vi.fn(async () => {}),
+  isPinnedPath: vi.fn(async () => false),
   loadSession: vi.fn(async () => []),
   saveSession: vi.fn(async () => {}),
   clearSession: vi.fn(async () => {}),

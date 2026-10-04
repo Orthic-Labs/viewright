@@ -28,7 +28,7 @@ use persistence::Db;
 use serde::Serialize;
 use std::path::PathBuf;
 use tauri::{DragDropEvent, Emitter, Manager, PhysicalPosition, Window, WindowEvent};
-use watcher::WatcherState;
+use watcher::{ExplorerWatchState, WatcherState};
 
 /// Run the one-shot OCR worker before Tauri initializes any UI or single-instance machinery.
 /// The worker is intentionally a private CLI protocol used by the macOS command bridge.
@@ -334,6 +334,7 @@ pub fn run() {
         .manage(commands::MarkdownAssetTransactions::default())
         .manage(pending_open_paths)
         .manage(WatcherState::default())
+        .manage(ExplorerWatchState::new())
         .manage(traffic_lights::TrafficLightState::default())
         .manage(commands::PdfSaveTokenStore::default())
         .setup(|app| {
@@ -466,7 +467,19 @@ pub fn run() {
                     .item(&cmd("insert-page-break", "Page Break")?)
                     .item(&cmd("insert-toc", "Table of Contents")?)
                     .build()?;
-                let window_menu = SubmenuBuilder::new(handle, "Window").minimize().build()?;
+                // Tab navigation lives in the Window menu next to Minimize. These are
+                // `vr-event:` items (the `key()` helper only models single alphanumeric
+                // accelerators, and ⌃Tab isn't one): firing one dispatches a window-level
+                // `viewright:next-tab`/`viewright:prev-tab` event, which useGlobalShortcuts
+                // already listens for.
+                let window_menu = SubmenuBuilder::new(handle, "Window")
+                    .minimize()
+                    .separator()
+                    .item(&MenuItemBuilder::with_id("vr-event:next-tab", "Select Next Tab")
+                        .accelerator("Ctrl+Tab").build(handle)?)
+                    .item(&MenuItemBuilder::with_id("vr-event:prev-tab", "Select Previous Tab")
+                        .accelerator("Ctrl+Shift+Tab").build(handle)?)
+                    .build()?;
                 let menu = MenuBuilder::new(handle)
                     .item(&app_menu)
                     .item(&file_menu)
@@ -591,6 +604,8 @@ pub fn run() {
             commands::clear_recent,
             commands::is_pinned_path,
             commands::toggle_pin,
+            commands::list_pins,
+            commands::toggle_pin_dir,
             commands::record_recent,
             commands::save_view_state,
             commands::save_session,
@@ -611,6 +626,11 @@ pub fn run() {
             commands::watch_files,
             commands::revoke_path,
             commands::list_sibling_images,
+            commands::explorer_locations,
+            commands::explorer_list_dir,
+            commands::explorer_watch_dir,
+            commands::explorer_unwatch_dir,
+            commands::explorer_reveal,
             commands::file_fingerprint,
             commands::inspect_pdf_page,
             commands::ocr_page,

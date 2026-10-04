@@ -1,48 +1,37 @@
-﻿import {
-  memo,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type MouseEvent,
-  type PointerEvent as ReactPointerEvent,
-} from "react";
-import type { LoadedDocument } from "../documents/types";
-import type { FileEntry } from "../state/library";
-import { setWindowCollapsed } from "../state/tauriBridge";
-import { logEvent } from "../state/diagnostics";
-import { isLocalFileDoc } from "./sidebar/SidebarPathUtils";
-import { useSidebarCollapsedClose } from "./sidebar/useSidebarCollapsedClose";
-import { SidebarCollapsedRail } from "./sidebar/SidebarCollapsedRail";
+﻿// The sidebar shell. Open documents moved to the titlebar tab strip — the sidebar is now a file
+// explorer (Pinned / Recent / Locations). Collapsed means fully hidden (the expand affordance
+// lives in the tab strip); "viewright:toggle-sidebar" + "vr.sidebar.pinned" still drive it.
+import { memo, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import type { FileEntry, PinEntry } from "../state/library";
+import { loadExplorerPersisted, saveExplorerPersisted } from "./sidebar/explorer/explorerState";
 import { SidebarExpandedPanel } from "./sidebar/SidebarExpandedPanel";
 
-interface Props {
-  openDocs: LoadedDocument[];
+export interface SidebarProps {
   activePath: string | null;
-  pinnedPaths: Set<string>;
+  /** Paths of documents that currently have a tab — used for "open in a tab" row styling and for
+   *  activate-instead-of-open when a pinned/explorer file is already open. */
+  openPaths: ReadonlySet<string>;
   recents: FileEntry[];
+  /** File+dir pins (integrator keeps it current, dirs included). */
+  pinnedPaths: ReadonlySet<string>;
+  /** Full pin rows for the Pinned section (dirs first, as the backend returns them). */
+  pinnedEntries: PinEntry[];
+  /** Focus an already-open doc's tab. */
   onActivate: (path: string) => void;
-  onOpenRecent: (entry: FileEntry) => void;
-  onClearRecents?: () => void;
-  onClose: (path: string) => void;
-  onCloseAll: () => void;
+  /** Open a recents entry — same path the recents flow uses (token-based). */
+  onOpenRecent: (entry: FileEntry) => Promise<unknown> | undefined;
+  /** Open a broker-granted explorer path (integrator makes it open-or-activate). */
+  onOpenPath: (path: string) => void;
+  /** FILE pin toggle (existing app callback). */
   onTogglePin: (path: string) => void;
-  onReorderTabs: (fromPath: string, toPath: string, position?: "before" | "after") => void;
+  /** DIRECTORY pin toggle. */
+  onTogglePinDir: (path: string, label: string) => void;
+  onClearRecents: () => void;
   onOpenDialog: () => void;
-  onOpenUrl: () => void;
-  onOpenClipboard: () => void;
-  onNew: (format?: "txt" | "md" | "docx") => void;
+  onNew: () => void;
   onOpenSettings: () => void;
+  onCollapsedChange: (collapsed: boolean) => void;
   onSearchAll?: () => void;
-  onCollapsedChange?: (collapsed: boolean) => void;
-  titleFor: (doc: LoadedDocument) => string;
-  // Edits-store subscription so an untitled tab's first-line title stays live while typing without
-  // re-rendering the memoized sidebar. Optional with no-op defaults so standalone renders/tests work.
-  subscribeEdits?: (path: string, cb: () => void) => () => void;
-  getEditSnapshot?: (path: string) => string | undefined;
-  subscribeDirty?: (path: string, cb: () => void) => () => void;
-  isDirty?: (doc: LoadedDocument) => boolean;
-  dirtyPaths?: ReadonlySet<string>;
 }
 
 function isCompactSidebar() {
@@ -52,21 +41,6 @@ function isCompactSidebar() {
     window.matchMedia("(max-width: 640px)").matches
   );
 }
-
-type PointerTabDrag = {
-  element: HTMLElement;
-  moved: boolean;
-  path: string;
-  pointerId: number;
-  startX: number;
-  startY: number;
-};
-
-type TabDragVisual = {
-  fromPath: string;
-  toPath: string | null;
-  position: "before" | "after";
-} | null;
 
 const SIDEBAR_DEFAULT_WIDTH = 256;
 const SIDEBAR_MIN_WIDTH = 224;
@@ -82,45 +56,20 @@ function initialSidebarWidth() {
   return Math.max(SIDEBAR_MIN_WIDTH, Math.min(SIDEBAR_MAX_WIDTH, stored));
 }
 
-// Memoized: App re-renders on every keystroke (edits state), but the sidebar's inputs
-// (openDocs/activePath/pinnedPaths/recents/titleFor + stable callbacks) don't change on a keystroke,
-// so it must skip that re-render instead of re-running its sort/filter + reconciling every tab row.
+// Memoized: App re-renders on every keystroke (edits state), but the sidebar's inputs don't change
+// on a keystroke, so it must skip that re-render instead of reconciling the whole explorer tree.
 export const Sidebar = memo(SidebarImpl);
 
-function SidebarImpl(props: Props) {
-  const {
-    openDocs,
-    activePath,
-    pinnedPaths,
-    recents,
-    onClearRecents = () => {},
-    titleFor,
-    onReorderTabs,
-    onCollapsedChange,
-    subscribeEdits = () => () => {},
-    getEditSnapshot = () => undefined,
-    subscribeDirty = subscribeEdits,
-    isDirty = () => false,
-    dirtyPaths = new Set(),
-  } = props;
-  const pointerDrag = useRef<PointerTabDrag | null>(null);
+function SidebarImpl(props: SidebarProps) {
+  const { onCollapsedChange } = props;
   const widthDrag = useRef<{
     pointerId: number;
     startX: number;
     startWidth: number;
     lastWidth?: number;
   } | null>(null);
-  const suppressClickPath = useRef<string | null>(null);
-  const [tabDragVisual, setTabDragVisual] = useState<TabDragVisual>(null);
-  const [recentsOpen, setRecentsOpen] = useState(false);
-  const [plusOpen, setPlusOpen] = useState(false);
-  const [appearanceOpen, setAppearanceOpen] = useState(false);
-  const [docMenu, setDocMenu] = useState<{ doc: LoadedDocument; x: number; y: number } | null>(
-    null,
-  );
-  const [filter, setFilter] = useState("");
   const [sidebarWidth, setSidebarWidth] = useState(initialSidebarWidth);
-  // Manual open/close only — no hover auto-expand.
+  // Manual open/close only — no hover auto-expand. Collapsed = hidden entirely (no rail).
   const [open, setOpen] = useState(() => localStorage.getItem("vr.sidebar.pinned") !== "0");
   const [compact, setCompact] = useState(isCompactSidebar);
   const collapsed = !open || compact;
@@ -144,153 +93,24 @@ function SidebarImpl(props: Props) {
     return () => window.removeEventListener("viewright:toggle-sidebar", toggle);
   }, []);
 
-  // Keep the native window in sync with the collapsed state so macOS insets the traffic lights past the
-  // thin rail's divider line when collapsed, and returns them to the corner when expanded.
   useEffect(() => {
     onCollapsedChange?.(collapsed);
-    void setWindowCollapsed(collapsed);
   }, [collapsed, onCollapsedChange]);
 
-  const sorted = [...openDocs].sort(
-    (a, b) => Number(pinnedPaths.has(b.path)) - Number(pinnedPaths.has(a.path)),
-  );
-  const filterText = filter.trim().toLowerCase();
-  const visibleDocs = filterText
-    ? sorted.filter(
-        (d) =>
-          titleFor(d).toLowerCase().includes(filterText) ||
-          d.path.toLowerCase().includes(filterText),
-      )
-    : sorted;
-  const openLocalPaths = sorted.filter(isLocalFileDoc).map((d) => d.path);
-  const {
-    collapsedClose,
-    collapsedCloseButtonRef,
-    collapsedCloseDetail,
-    collapsedCloseDoc,
-    collapsedRailRef,
-    cancelCollapsedCloseHide,
-    closeCollapsedTab,
-    handleCollapsedCloseKeyDown,
-    handleCollapsedTabKeyDown,
-    hideCollapsedClose,
-    hideCollapsedCloseOnBlur,
-    hideCollapsedCloseSoon,
-    isWithinCollapsedTabTarget,
-    setCollapsedTabButtonRef,
-    setCollapsedTabRowRef,
-    showCollapsedCloseFor,
-  } = useSidebarCollapsedClose({ activePath, collapsed, onClose: props.onClose, openDocs });
-  // Stable (useCallback) so the memoized Row's props don't change identity each Sidebar render — a tab
-  // switch then re-renders only the two rows whose `active` flipped, not all N.
-  const beginPointerTabDrag = useCallback((path: string, event: ReactPointerEvent) => {
-    if (event.button !== 0) return;
-    if ((event.target as HTMLElement | null)?.closest("[data-vr-tab-action]")) return;
-    const element = event.currentTarget as HTMLElement;
-    element.setPointerCapture?.(event.pointerId);
-    pointerDrag.current = {
-      element,
-      path,
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      moved: false,
-    };
-  }, []);
-  const pointerTabTarget = useCallback(
-    (event: PointerEvent, fromPath: string) => {
-      const target = document
-        .elementsFromPoint(event.clientX, event.clientY)
-        .find((el) => el instanceof HTMLElement && el.dataset.vrTabPath) as HTMLElement | undefined;
-      const to = target?.dataset.vrTabPath ?? null;
-      if (!target || !to || to === fromPath || pinnedPaths.has(to) !== pinnedPaths.has(fromPath))
-        return null;
-      const rect = target.getBoundingClientRect();
-      const position: "before" | "after" =
-        event.clientY > rect.top + rect.height / 2 ? "after" : "before";
-      return { path: to, position };
-    },
-    [pinnedPaths],
-  );
-  const consumeSuppressedClick = useCallback((path: string, event: MouseEvent) => {
-    if (suppressClickPath.current !== path) return false;
-    event.preventDefault();
-    event.stopPropagation();
-    suppressClickPath.current = null;
-    return true;
-  }, []);
-
+  // Hydrate the width from the explorer settings mirror only when localStorage has nothing —
+  // localStorage always wins so a migrated/reset profile can't stomp the fast path.
   useEffect(() => {
-    const onMove = (event: PointerEvent) => {
-      const drag = pointerDrag.current;
-      if (!drag) return;
-      if (event.pointerId !== drag.pointerId) return;
-      if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 8) {
-        drag.moved = true;
-        document.body.style.userSelect = "none";
-        const target = pointerTabTarget(event, drag.path);
-        const nextVisual: NonNullable<TabDragVisual> = {
-          fromPath: drag.path,
-          toPath: target?.path ?? null,
-          position: target?.position ?? "before",
-        };
-        setTabDragVisual((current) =>
-          current?.fromPath === nextVisual.fromPath &&
-          current.toPath === nextVisual.toPath &&
-          current.position === nextVisual.position
-            ? current
-            : nextVisual,
-        );
-        event.preventDefault();
+    let live = true;
+    void loadExplorerPersisted().then((persisted) => {
+      if (!live) return;
+      if (localStorage.getItem("vr.sidebar.width") != null) return;
+      if (persisted.width >= SIDEBAR_MIN_WIDTH && persisted.width <= SIDEBAR_MAX_WIDTH) {
+        setSidebarWidth(persisted.width);
       }
-    };
-    const onUp = (event: PointerEvent) => {
-      const drag = pointerDrag.current;
-      pointerDrag.current = null;
-      if (!drag) return;
-      drag.element.releasePointerCapture?.(drag.pointerId);
-      document.body.style.userSelect = "";
-      setTabDragVisual(null);
-      if (!drag?.moved) return;
-      event.preventDefault();
-      // Only swallow the click when the drag lands on a REAL reorder target. A small jitter past the
-      // threshold with no target should still let the tab ACTIVATE — otherwise a slightly-imprecise
-      // click is eaten and the tab won't select (the "tab activation is buggy/laggy" report).
-      const target = pointerTabTarget(event, drag.path);
-      if (target) {
-        suppressClickPath.current = drag.path;
-        window.setTimeout(() => {
-          if (suppressClickPath.current === drag.path) suppressClickPath.current = null;
-        }, 0);
-        onReorderTabs(drag.path, target.path, target.position);
-      }
-    };
-    const onCancel = (event: PointerEvent) => {
-      const drag = pointerDrag.current;
-      if (!drag || event.pointerId !== drag.pointerId) return;
-      pointerDrag.current = null;
-      drag.element.releasePointerCapture?.(drag.pointerId);
-      document.body.style.userSelect = "";
-      setTabDragVisual(null);
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onCancel);
+    });
     return () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onCancel);
-      document.body.style.userSelect = "";
-      setTabDragVisual(null);
+      live = false;
     };
-  }, [onReorderTabs, pointerTabTarget]);
-
-  const openDocumentMenu = useCallback((doc: LoadedDocument, event: MouseEvent) => {
-    event.preventDefault();
-    setPlusOpen(false);
-    setRecentsOpen(false);
-    setAppearanceOpen(false);
-    setDocMenu({ doc, x: event.clientX, y: event.clientY });
   }, []);
 
   const startWidthResize = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -322,8 +142,11 @@ function SidebarImpl(props: Props) {
       const drag = widthDrag.current;
       if (!drag || event.pointerId !== drag.pointerId) return;
       widthDrag.current = null;
-      if (drag.lastWidth !== undefined)
-        localStorage.setItem("vr.sidebar.width", String(Math.round(drag.lastWidth)));
+      if (drag.lastWidth !== undefined) {
+        const width = Math.round(drag.lastWidth);
+        localStorage.setItem("vr.sidebar.width", String(width));
+        saveExplorerPersisted({ width });
+      }
       document.body.style.cursor = "";
       document.body.style.userSelect = "";
     };
@@ -342,107 +165,17 @@ function SidebarImpl(props: Props) {
     };
   }, []);
 
-  if (collapsed) {
-    return (
-      <SidebarCollapsedRail
-        activePath={activePath}
-        beginPointerTabDrag={beginPointerTabDrag}
-        cancelCollapsedCloseHide={cancelCollapsedCloseHide}
-        collapsedClose={collapsedClose}
-        collapsedCloseButtonRef={collapsedCloseButtonRef}
-        collapsedCloseDetail={collapsedCloseDetail}
-        collapsedCloseDoc={collapsedCloseDoc}
-        collapsedRailRef={collapsedRailRef}
-        compact={compact}
-        consumeSuppressedClick={consumeSuppressedClick}
-        closeCollapsedTab={closeCollapsedTab}
-        docMenu={docMenu}
-        handleCollapsedCloseKeyDown={handleCollapsedCloseKeyDown}
-        handleCollapsedTabKeyDown={handleCollapsedTabKeyDown}
-        hideCollapsedClose={hideCollapsedClose}
-        hideCollapsedCloseOnBlur={hideCollapsedCloseOnBlur}
-        hideCollapsedCloseSoon={hideCollapsedCloseSoon}
-        isWithinCollapsedTabTarget={isWithinCollapsedTabTarget}
-        logEvent={logEvent}
-        onActivate={props.onActivate}
-        onClose={props.onClose}
-        onCloseAll={props.onCloseAll}
-        onNew={props.onNew}
-        onOpenClipboard={props.onOpenClipboard}
-        onOpenDialog={props.onOpenDialog}
-        onOpenRecent={props.onOpenRecent}
-        onClearRecents={onClearRecents}
-        onOpenSettings={props.onOpenSettings}
-        onOpenUrl={props.onOpenUrl}
-        onTogglePin={props.onTogglePin}
-        openDocumentMenu={openDocumentMenu}
-        openLocalPaths={openLocalPaths}
-        pinnedPaths={pinnedPaths}
-        plusOpen={plusOpen}
-        recents={recents}
-        recentsOpen={recentsOpen}
-        setCollapsedTabButtonRef={setCollapsedTabButtonRef}
-        setCollapsedTabRowRef={setCollapsedTabRowRef}
-        setDocMenu={setDocMenu}
-        setOpen={setOpen}
-        setPlusOpen={setPlusOpen}
-        setRecentsOpen={setRecentsOpen}
-        showCollapsedCloseFor={showCollapsedCloseFor}
-        sorted={sorted}
-        tabDragVisual={tabDragVisual}
-        titleFor={titleFor}
-        dirtyPaths={dirtyPaths}
-        subscribeDirty={subscribeDirty}
-        isDirty={isDirty}
-      />
-    );
-  }
+  // Collapsed = hidden: no rail, no doc list. The tab strip owns the re-expand affordance.
+  if (collapsed) return null;
 
   return (
     <SidebarExpandedPanel
-      activePath={activePath}
-      appearanceOpen={appearanceOpen}
-      docMenu={docMenu}
-      filter={filter}
-      getEditSnapshot={getEditSnapshot}
-      onActivate={props.onActivate}
-      onClose={props.onClose}
-      onCloseAll={props.onCloseAll}
-      onNew={props.onNew}
-      onOpenClipboard={props.onOpenClipboard}
-      onOpenDialog={props.onOpenDialog}
-      onOpenRecent={props.onOpenRecent}
-      onClearRecents={onClearRecents}
-      onOpenSettings={props.onOpenSettings}
-      onSearchAll={props.onSearchAll}
-      onOpenUrl={props.onOpenUrl}
-      onReorderTabsBeginDrag={beginPointerTabDrag}
-      onTogglePin={props.onTogglePin}
-      openDocumentMenu={openDocumentMenu}
-      openLocalPaths={openLocalPaths}
-      pinnedPaths={pinnedPaths}
-      plusOpen={plusOpen}
-      recents={recents}
-      recentsOpen={recentsOpen}
+      {...props}
       sidebarWidth={sidebarWidth}
+      startWidthResize={startWidthResize}
+      setOpen={setOpen}
       SIDEBAR_MIN_WIDTH={SIDEBAR_MIN_WIDTH}
       SIDEBAR_MAX_WIDTH={SIDEBAR_MAX_WIDTH}
-      sorted={sorted}
-      startWidthResize={startWidthResize}
-      subscribeEdits={subscribeEdits}
-      tabDragVisual={tabDragVisual}
-      titleFor={titleFor}
-      visibleDocs={visibleDocs}
-      consumeSuppressedClick={consumeSuppressedClick}
-      dirtyPaths={dirtyPaths}
-      subscribeDirty={subscribeDirty}
-      isDirty={isDirty}
-      setAppearanceOpen={setAppearanceOpen}
-      setDocMenu={setDocMenu}
-      setFilter={setFilter}
-      setOpen={setOpen}
-      setPlusOpen={setPlusOpen}
-      setRecentsOpen={setRecentsOpen}
     />
   );
 }

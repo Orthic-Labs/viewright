@@ -151,7 +151,7 @@ export const requiredFileSnippets = [
       "lost the curved content frame",
       "viewright-functional-close-x-before.png",
       "viewright-functional-close-x-active-before.png",
-      "Collapsed inactive close did not leave the active document alone",
+      "Strip inactive close did not leave the active document alone",
       "afterActive.count !== afterSecond.count - 1",
       "VITE_VIEWRIGHT_BROWSER_QA",
       "remote-debugging-port",
@@ -222,9 +222,9 @@ export const requiredFileSnippets = [
   {
     file: "src/app/App.tsx",
     snippets: [
-      'className="flex h-full w-full bg-[var(--chrome)] text-paper"',
+      'className="vr-app-root flex h-full w-full bg-[var(--chrome)] text-paper"',
       "data-vr-content-plane",
-      'className="relative min-h-0 flex-1 overflow-hidden bg-[var(--reader-surface)]"',
+      'className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-[var(--reader-surface)]"',
     ],
   },
   {
@@ -250,11 +250,12 @@ export const requiredFileSnippets = [
   },
   {
     // The bottom bar must derive word-count/dirty from its OWN subscription, not props App pushes per
-    // keystroke (which would force an App re-render).
-    file: "src/app/DocActionBar.tsx",
+    // keystroke (which would force an App re-render). Lives in DocStatsPill since the floating-stats
+    // extraction (the DocActionBar bottom bar is gone).
+    file: "src/app/shell/DocStatsPill.tsx",
     snippets: [
       "useEditText(subscribeEdits, getEditSnapshot, doc.path)",
-      "documentStats(doc, liveText)",
+      "const trimmed = liveText.trim()",
     ],
   },
   {

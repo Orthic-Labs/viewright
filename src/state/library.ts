@@ -74,6 +74,40 @@ export async function isPinnedPath(path: string): Promise<boolean> {
   return invoke<boolean>("is_pinned_path", { path });
 }
 
+export interface PinEntry {
+  path: string;
+  displayName: string;
+  format: string;
+  /** "file" | "dir" — directory pins power the explorer sidebar's pinned folders. */
+  kind: "file" | "dir";
+}
+
+interface RawPinEntry {
+  path: string;
+  display_name: string;
+  format: string;
+  kind: "file" | "dir";
+}
+
+/** All pins — files AND directories (dirs first, then files, in pin order). */
+export async function listPins(): Promise<PinEntry[]> {
+  if (isBrowserQaMode()) return [];
+  if (!inTauri()) return [];
+  const rows = await invoke<RawPinEntry[]>("list_pins");
+  return rows.map((r) => ({
+    path: r.path,
+    displayName: r.display_name,
+    format: r.format,
+    kind: r.kind,
+  }));
+}
+
+export async function togglePinDir(path: string, displayName: string): Promise<boolean> {
+  if (isBrowserQaMode()) return true;
+  if (!inTauri()) return false;
+  return invoke("toggle_pin_dir", { path, displayName });
+}
+
 export async function recordRecent(doc: LoadedDocument): Promise<void> {
   if (isBrowserQaMode()) return;
   if (!inTauri()) return;

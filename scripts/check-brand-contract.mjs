@@ -39,8 +39,8 @@ for (const relativePath of activeTextFiles) {
   }
 }
 
-assertIncludes("src/settings/themes.ts", `primary: "${DARK_ACCENT}"`);
-assertIncludes("src/settings/themes.ts", `primary: "${LIGHT_ACCENT}"`);
+assertIncludes("src/settings/themes.ts", `dark: "${DARK_ACCENT}"`);
+assertIncludes("src/settings/themes.ts", `light: "${LIGHT_ACCENT}"`);
 assertIncludes("src/styles/index.css", `--copper: ${LIGHT_ACCENT.toLowerCase()}`);
 
 function paeth(a, b, c) {

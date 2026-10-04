@@ -1,7 +1,7 @@
-// Small icons used across the sidebar shell (collapsed rail + expanded header/footer).
+// Small icons used across the sidebar shell (header/footer + tab strip).
 // Now backed by Phosphor React icons (see docs/agent-rules.md chrome modernization) instead of
 // hand-rolled inline SVG — kept as named wrapper exports so call sites (SidebarExpandedPanel,
-// SidebarCollapsedRail, SidebarRow) don't need to change.
+// SidebarRow, TabStrip) don't need to change.
 import { Clock } from "@phosphor-icons/react/dist/icons/Clock";
 import { Plus } from "@phosphor-icons/react/dist/icons/Plus";
 import { SidebarSimple } from "@phosphor-icons/react/dist/icons/SidebarSimple";

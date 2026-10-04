@@ -35,8 +35,10 @@ interface Options {
   resetZoom: () => void;
   /** Toggle source/text word wrap (Alt+Z). */
   toggleWordWrap: () => void;
-  /** Toggle the sidebar (Ctrl+E). */
+  /** Toggle the sidebar (Ctrl+E / Ctrl+\). */
   toggleSidebar: () => void;
+  /** Toggle the tab-overview card grid (Ctrl/Cmd+Shift+A). */
+  toggleTabOverview: () => void;
   /** Show the keyboard-shortcut help overlay (?). */
   showHelp: () => void;
   /** Whether the find bar is currently open (drives F3 step-vs-open). */
@@ -80,6 +82,7 @@ export function useGlobalShortcuts({
   resetZoom,
   toggleWordWrap,
   toggleSidebar,
+  toggleTabOverview,
   showHelp,
   findOpen,
   toggleDistractionFree,
@@ -106,6 +109,7 @@ export function useGlobalShortcuts({
     resetZoom,
     toggleWordWrap,
     toggleSidebar,
+    toggleTabOverview,
     showHelp,
     findOpen,
     togglePalette,
@@ -196,9 +200,10 @@ export function useGlobalShortcuts({
         latest.cycleTab(e.shiftKey ? -1 : 1);
         return;
       }
-      if (k === "t" && e.shiftKey) {
+      if (k === "t") {
         e.preventDefault();
-        latest.reopenClosed();
+        if (e.shiftKey) latest.reopenClosed();
+        else latest.newDocument(); // Ctrl/Cmd+T — new untitled tab, same as the strip's "+"
         return;
       }
       if (!e.shiftKey && !e.altKey && /^[1-9]$/.test(e.key)) {
@@ -206,9 +211,14 @@ export function useGlobalShortcuts({
         latest.jumpToTab(Number(e.key) - 1); // 9 is mapped to "last tab" by the handler
         return;
       }
-      if (k === "e" && !e.shiftKey && !e.altKey) {
+      if ((k === "e" || e.key === "\\") && !e.shiftKey && !e.altKey) {
         e.preventDefault();
         latest.toggleSidebar();
+        return;
+      }
+      if (k === "a" && e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        latest.toggleTabOverview();
         return;
       }
 
@@ -285,6 +295,16 @@ export function useGlobalShortcuts({
       }
     };
     window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
+    // Native Window-menu items can't bind ⌃Tab through the menu-bridge key syntax, so lib.rs emits
+    // these events instead ("Select Next/Previous Tab").
+    const nextTab = () => latestRef.current.cycleTab(1);
+    const prevTab = () => latestRef.current.cycleTab(-1);
+    window.addEventListener("viewright:next-tab", nextTab);
+    window.addEventListener("viewright:prev-tab", prevTab);
+    return () => {
+      window.removeEventListener("keydown", h);
+      window.removeEventListener("viewright:next-tab", nextTab);
+      window.removeEventListener("viewright:prev-tab", prevTab);
+    };
   }, []);
 }

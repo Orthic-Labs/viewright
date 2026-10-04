@@ -288,19 +288,21 @@ export async function screenshot(cdp, outDir, name) {
   return out;
 }
 
-export async function collapsedCloseRect(cdp, label) {
+/** Bounding-box centre (+ reveal size) of the Nth strip tab's own close control. */
+export async function tabCloseRect(cdp, label, index) {
   return evaluateJson(
     cdp,
     label,
-    `(() => { const b = document.querySelector('.vr-collapsed-tab-close'); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, label: b.getAttribute('aria-label') }; })()`,
+    `(() => { const t = [...document.querySelectorAll('[data-vr-tab-path]')][${index}]; const b = t?.querySelector('.vr-tab-x'); if (!b) return { x: 0, y: 0, w: 0, label: null }; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, label: b.getAttribute('aria-label') }; })()`,
   );
 }
 
-export async function collapsedTabState(cdp, label) {
+/** Strip state: open-tab count + the aria-selected tab's path. */
+export async function tabStripState(cdp, label) {
   return evaluateJson(
     cdp,
     label,
-    `(() => ({ count: document.querySelectorAll('[data-vr-tab-path]').length, closeLabel: document.querySelector('.vr-collapsed-tab-close')?.getAttribute('aria-label') || null }))()`,
+    `(() => ({ count: document.querySelectorAll('[data-vr-tab-path]').length, activePath: document.querySelector('[data-vr-tab-path][aria-selected="true"]')?.dataset.vrTabPath || null }))()`,
   );
 }
 

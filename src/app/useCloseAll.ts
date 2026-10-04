@@ -17,10 +17,7 @@ interface CloseAllDeps {
   /** Whole session object (same as the original deps-array entries): only saveAllHtmlPages is
    *  used, but passing the session keeps both call sites' dep expressions identical to inline. */
   htmlSession: ReturnType<typeof useHtmlSession>;
-  onSaveFlushed: (
-    doc: LoadedDocument,
-    options?: { silent?: boolean },
-  ) => Promise<string | null>;
+  onSaveFlushed: (doc: LoadedDocument, options?: { silent?: boolean }) => Promise<string | null>;
   docxSaver: MutableRefObject<(() => Promise<ArrayBuffer | null>) | null>;
   docxSaversRef: MutableRefObject<Map<string, () => Promise<ArrayBuffer | null>>>;
   onDocxSave: (path: string, buffer: ArrayBuffer) => Promise<void>;
@@ -65,24 +62,52 @@ export function useCloseAll({
   // closes all. Cancel stays. Clean tabs close only via the chooser's Save/Don't
   // Save path — they are not torn down before the user decides.
   const closeAllInProgress = useRef(false);
+
+  /** After `closedPaths` leave the tab list, keep the current active tab if it survives; otherwise
+   *  activate the first remaining tab (snapshot order). closeAll() gets remaining=[] → null, so the
+   *  old null-out behavior is preserved. */
+  const fixActiveAfterClose = useCallback(
+    (closedPaths: string[]) => {
+      const closed = new Set(closedPaths);
+      setActivePath((cur) => {
+        if (cur && !closed.has(cur)) return cur;
+        const remaining = openDocsRef.current.filter((d) => !closed.has(d.path));
+        return remaining[0]?.path ?? null;
+      });
+    },
+    [openDocsRef, setActivePath],
+  );
+
+  /** Close a chosen subset of tabs — the engine behind Close All, Close Others, and Close to the
+   *  Right. Dirty docs route through the same Save All / Don't Save bulk chooser closeAll uses. */
+  const closeMany = useCallback(
+    (paths: string[]) => {
+      if (closeAllInProgress.current) return;
+      if (confirmCloseAll) return; // dialog already open
+      const wanted = new Set(paths);
+      const ordered = [...openDocsRef.current]
+        .filter((d) => wanted.has(d.path))
+        .sort((a, b) => a.path.localeCompare(b.path));
+      if (ordered.length === 0) return;
+      const affected = ordered.filter((doc) => isDirty(doc));
+      if (affected.length === 0) {
+        for (const doc of ordered) teardownDoc(doc.path, doc);
+        const orderedSet = new Set(ordered.map((d) => d.path));
+        setOpenDocs((prev) => prev.filter((d) => !orderedSet.has(d.path)));
+        fixActiveAfterClose(ordered.map((d) => d.path));
+        return;
+      }
+      setConfirmCloseAll({
+        orderedPaths: ordered.map((d) => d.path),
+        affectedPaths: affected.map((d) => d.path),
+      });
+    },
+    [isDirty, teardownDoc, setOpenDocs, fixActiveAfterClose, confirmCloseAll, openDocsRef],
+  );
+
   const closeAll = useCallback(() => {
-    if (closeAllInProgress.current) return;
-    if (confirmCloseAll) return; // dialog already open
-    const ordered = [...openDocsRef.current].sort((a, b) => a.path.localeCompare(b.path));
-    if (ordered.length === 0) return;
-    const affected = ordered.filter((doc) => isDirty(doc));
-    if (affected.length === 0) {
-      for (const doc of ordered) teardownDoc(doc.path, doc);
-      const orderedSet = new Set(ordered.map((d) => d.path));
-      setOpenDocs((prev) => prev.filter((d) => !orderedSet.has(d.path)));
-      setActivePath(null);
-      return;
-    }
-    setConfirmCloseAll({
-      orderedPaths: ordered.map((d) => d.path),
-      affectedPaths: affected.map((d) => d.path),
-    });
-  }, [isDirty, teardownDoc, setOpenDocs, setActivePath, confirmCloseAll, openDocsRef]);
+    closeMany(openDocsRef.current.map((d) => d.path));
+  }, [closeMany, openDocsRef]);
 
   const confirmCloseAllSaveAll = useCallback(async () => {
     const snapshot = confirmCloseAll;
@@ -177,7 +202,7 @@ export function useCloseAll({
         const cleanSet = new Set(cleanPaths);
         setOpenDocs((prev) => prev.filter((d) => !cleanSet.has(d.path)));
       }
-      setActivePath(null);
+      fixActiveAfterClose(orderedPaths);
     } finally {
       closeAllInProgress.current = false;
     }
@@ -192,7 +217,7 @@ export function useCloseAll({
     onDocxSaveAs,
     teardownDoc,
     setOpenDocs,
-    setActivePath,
+    fixActiveAfterClose,
     openDocsRef,
   ]);
 
@@ -215,11 +240,11 @@ export function useCloseAll({
       }
       const orderedSet = new Set(orderedPaths);
       setOpenDocs((prev) => prev.filter((d) => !orderedSet.has(d.path)));
-      setActivePath(null);
+      fixActiveAfterClose(orderedPaths);
     } finally {
       closeAllInProgress.current = false;
     }
-  }, [confirmCloseAll, blockDrafts, teardownDoc, setOpenDocs, setActivePath, openDocsRef]);
+  }, [confirmCloseAll, blockDrafts, teardownDoc, setOpenDocs, fixActiveAfterClose, openDocsRef]);
 
   const confirmCloseAllCancel = useCallback(() => {
     setConfirmCloseAll(null);
@@ -292,6 +317,7 @@ export function useCloseAll({
     confirmCloseAll,
     setConfirmCloseAll,
     closeAll,
+    closeMany,
     confirmCloseAllSaveAll,
     confirmCloseAllDontSave,
     confirmCloseAllCancel,

@@ -5,6 +5,7 @@ import { inTauri } from "../state/tauriBridge";
 import { isMac } from "../platform";
 import { LiveTitle } from "./LiveTitle";
 import { useTabDirty } from "./sidebar/SidebarRow";
+import { TabStrip, type TabStripProps } from "./tabs/TabStrip";
 
 interface Props {
   doc: LoadedDocument | null;
@@ -25,6 +26,10 @@ interface Props {
   isDirty?: (doc: LoadedDocument) => boolean;
   dirtyPaths?: ReadonlySet<string>;
   subscribeDirty?: (path: string, cb: () => void) => () => void;
+  /** Titlebar tab strip (Part A tabs+explorer): when provided, the middle stretch renders
+   *  open-document tabs instead of empty drag space, and the left title block is dropped —
+   *  the strip's active tab carries the document name. Absent = standalone/test layout. */
+  tabs?: TabStripProps;
 }
 
 const NO_DIRTY: ReadonlySet<string> = new Set();
@@ -73,9 +78,12 @@ function ToolbarImpl({
   isDirty,
   dirtyPaths,
   subscribeDirty,
+  tabs,
 }: Props) {
   const mac = isMac();
-  const menuPadding = mac && sidebarCollapsed ? "pl-24" : "pl-3";
+  // Collapsed-mac traffic-light clearance: standalone mode pads the left menu cluster;
+  // with tabs, the strip's own leading cluster carries that inset instead.
+  const menuPadding = mac && sidebarCollapsed && !tabs ? "pl-24" : "pl-3";
   const titleNode =
     doc && compute && subscribeEdits && getEditSnapshot ? (
       <LiveTitle
@@ -94,7 +102,7 @@ function ToolbarImpl({
     >
       <div className={`relative z-10 flex h-full min-w-0 items-center ${menuPadding}`}>
         {menuSlot}
-        {doc ? (
+        {doc && !tabs ? (
           <ToolbarTitle
             doc={doc}
             titleNode={titleNode}
@@ -104,9 +112,10 @@ function ToolbarImpl({
           />
         ) : null}
       </div>
-      {/* Middle stretch stays a window-drag region; the centre slot (Read/Edit) floats inside it
-          without becoming a drag target. */}
+      {/* Middle stretch: window-drag region. Standalone = empty space the centre slot (Read/Edit)
+          floats inside; with tabs it hosts the document tab strip (which keeps its own drag gaps). */}
       <div data-tauri-drag-region className="relative min-w-3 flex-1 self-stretch">
+        {tabs ? <TabStrip {...tabs} /> : null}
         {centerSlot ? (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
             <div className="pointer-events-auto">{centerSlot}</div>

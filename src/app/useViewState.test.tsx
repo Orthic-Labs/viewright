@@ -9,6 +9,7 @@ import { useViewState } from "./useViewState";
 const saveViewState = vi.fn(async () => {});
 vi.mock("../state/library", () => ({
   saveViewState: (...args: unknown[]) => saveViewState(...(args as [])),
+  listPins: vi.fn(async () => []),
 }));
 
 const renders = new Map<string, number>();

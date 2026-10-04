@@ -10,6 +10,9 @@ pub enum ViewRightError {
     BrokerDenied(String),
     /// The file was not found on disk.
     FileNotFound(String),
+    /// The OS denied access to a location (macOS TCC, folder ACLs). The message is
+    /// user-facing — it names where to grant access (System Settings ▸ Privacy & Security).
+    PermissionDenied(String),
     /// The file type is not supported by ViewRight.
     UnsupportedFormat(String),
     /// The document is too large to open/save safely.
@@ -39,6 +42,7 @@ impl std::fmt::Display for ViewRightError {
         match self {
             Self::BrokerDenied(m) => write!(f, "access denied: {m}"),
             Self::FileNotFound(m) => write!(f, "file not found: {m}"),
+            Self::PermissionDenied(m) => write!(f, "permission denied: {m}"),
             Self::UnsupportedFormat(m) => write!(f, "unsupported format: {m}"),
             Self::DocumentTooLarge(m) => write!(f, "document too large: {m}"),
             Self::Io(m) => write!(f, "I/O error: {m}"),
@@ -131,6 +135,7 @@ mod tests {
             let expected_message = match &case {
                 ViewRightError::BrokerDenied(m)
                 | ViewRightError::FileNotFound(m)
+                | ViewRightError::PermissionDenied(m)
                 | ViewRightError::UnsupportedFormat(m)
                 | ViewRightError::DocumentTooLarge(m)
                 | ViewRightError::Io(m)

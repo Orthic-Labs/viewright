@@ -13,7 +13,7 @@ export const requiredGuards = [
   },
   {
     file: "src/app/Sidebar.test.tsx",
-    text: "hides the collapsed close X after close instead of leaving a stale overhanging target",
+    text: "renders nothing when collapsed — no rail, no document list",
   },
   {
     file: "functions/api/checkout/intent.test.ts",

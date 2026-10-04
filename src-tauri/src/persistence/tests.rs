@@ -246,7 +246,7 @@ fn migration_4_applies_cleanly_on_a_v3_database() {
             .collect::<rusqlite::Result<Vec<_>>>()
             .unwrap()
     };
-    assert_eq!(migrated_versions, vec![1, 2, 3, 4]);
+    assert_eq!(migrated_versions, vec![1, 2, 3, 4, 5]);
 }
 
 #[test]

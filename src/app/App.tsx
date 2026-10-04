@@ -16,6 +16,8 @@ import { resolveDocumentDrafts } from "./draftResolution";
 import { DocumentRouterTable } from "./DocumentRouterTable";
 import { useAppLifecycle } from "./AppLifecycle";
 import { useGlobalShortcuts } from "./useGlobalShortcuts";
+import type { TabStripProps } from "./tabs/TabStrip";
+import { isLocalFileDoc } from "./sidebar/SidebarPathUtils";
 import { useSettings } from "../settings/settings";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
 import { baseName, formatFromPath, isUntitled } from "../documents/types";
@@ -127,7 +129,8 @@ export function App() {
     onPdfViewState,
   } = viewState;
   const library = useLibrary(openDocs);
-  const { recents, pinnedPaths, onTogglePin, onClearRecents } = library;
+  const { recents, pinnedPaths, pinnedEntries, onTogglePin, onTogglePinDir, onClearRecents } =
+    library;
   const docs = useDocuments({ tabs, viewState, library, blockDrafts });
   const {
     activate,
@@ -138,6 +141,7 @@ export function App() {
     newDocument,
     requestClose,
     closeAll,
+    closeMany,
     openImageSibling,
     onTxtChange,
     onSave,
@@ -187,6 +191,8 @@ export function App() {
     drafts: ReturnType<typeof blockDrafts.snapshotModified>;
   }>(null);
   const [openUrlDialog, setOpenUrlDialog] = useState(false);
+  // Titlebar tab-overview card grid (⌘⇧A / the strip's cards button).
+  const [tabOverviewOpen, setTabOverviewOpen] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(initialSidebarCollapsed);
   // Wave 3 Info inspector — one global open flag (per-document persistence is not required). The
@@ -280,6 +286,8 @@ export function App() {
   const sourceViewStateRef = useRef<Record<string, SourceEditorViewState>>({});
 
   const active = openDocs.find((d) => d.path === activePath) ?? null;
+  // Tab order == openDocs order (titlebar tabs use index-keyed ids for aria-controls/labelledby).
+  const activeIndex = openDocs.findIndex((d) => d.path === activePath);
   // Warm-MRU pane liveness: previous-active tracker, protected/MRU live sets, warm-order
   // persistence + post-restore warm-up, and the deferred rendered/live reconciliation — extracted
   // to usePaneLiveness. `pruneClosedPaths` drops a closed tab's rendered/live/recent markers from
@@ -439,6 +447,36 @@ export function App() {
       });
     },
     [tabs],
+  );
+
+  // Tab-strip bulk closes: the same Save-All/Discard-All chooser Close All uses, driven by closeMany
+  // with the chosen subset. Order = openDocs order so "to the right" means spatial, not sorted.
+  const closeOthers = useCallback(
+    (path: string) => {
+      closeMany(tabs.openDocs.filter((d) => d.path !== path).map((d) => d.path));
+    },
+    [closeMany, tabs.openDocs],
+  );
+  const closeToRight = useCallback(
+    (path: string) => {
+      const at = tabs.openDocs.findIndex((d) => d.path === path);
+      if (at < 0) return;
+      closeMany(tabs.openDocs.slice(at + 1).map((d) => d.path));
+    },
+    [closeMany, tabs.openDocs],
+  );
+
+  // Explorer row click: the entry's path is already broker-granted by explorer_list_dir, so this is
+  // the same open-or-activate flow recents use (minus the token grant step).
+  const openExplorerPath = useCallback(
+    (path: string) => {
+      if (tabs.openDocs.some((d) => d.path === path)) {
+        void activate(path);
+      } else {
+        void open(path);
+      }
+    },
+    [tabs.openDocs, activate, open],
   );
 
   // Ctrl/Cmd+wheel document zoom + the zoom HUD/reset pill — extracted to useDocumentZoom. The hook
@@ -656,6 +694,7 @@ export function App() {
     resetZoom: () => update({ fontSizePx: 16, sourceFontSizePx: 12 }),
     toggleWordWrap: () => update({ wordWrap: !settings.wordWrap }),
     toggleSidebar: () => window.dispatchEvent(new CustomEvent("viewright:toggle-sidebar")),
+    toggleTabOverview: () => setTabOverviewOpen((o) => !o),
     showHelp: () => setHelpOpen(true),
     findOpen,
     toggleDistractionFree: () => {
@@ -697,7 +736,6 @@ export function App() {
   // App re-render — a keystroke goes through writeEditsLive (editsRef + a per-path notify), so App does
   // NOT re-render at all; the stats pill self-updates via its own subscribeEdits subscription. Slots are
   // memoized on the data they actually read.
-  const handleOpenUrl = useCallback(() => setOpenUrlDialog(true), []);
   const handleOpenSettings = useCallback(() => setSettingsOpen(true), []);
   // macOS app menu: ViewRight › Settings… (⌘,) fires this from the native menu bridge.
   useEffect(() => {
@@ -717,6 +755,69 @@ export function App() {
       void open(p, opts);
     },
     [open],
+  );
+  // Tab-strip props for the titlebar — memoized so the memoized TabStrip skips per-keystroke App
+  // re-renders the same way Sidebar/Toolbar do. openDocs order IS the tab order (single source).
+  const toggleSidebarEvent = useCallback(
+    () => window.dispatchEvent(new CustomEvent("viewright:toggle-sidebar")),
+    [],
+  );
+  const openLocalPaths = useMemo(
+    () => openDocs.filter(isLocalFileDoc).map((d) => d.path),
+    [openDocs],
+  );
+  const openPathsSet = useMemo(() => new Set(openDocs.map((d) => d.path)), [openDocs]);
+  const tabStripProps: TabStripProps = useMemo(
+    () => ({
+      docs: openDocs,
+      activePath,
+      sidebarCollapsed,
+      onToggleSidebar: toggleSidebarEvent,
+      onActivate: (path: string) => void activate(path),
+      onRequestClose: requestClose,
+      onCloseAll: closeAll,
+      onCloseOthers: closeOthers,
+      onCloseRight: closeToRight,
+      onClosePaths: closeMany,
+      onReorderTabs: reorderTabs,
+      onNewDocument: () => newDocument("txt"),
+      onTogglePin: (path: string) => void onTogglePin(path),
+      pinnedPaths,
+      openLocalPaths,
+      titleFor: titleBarTitleFor,
+      isDirty,
+      dirtyPaths,
+      subscribeDirty,
+      subscribeEdits,
+      getEditSnapshot,
+      computeTitle: titleBarTitleFor,
+      overviewOpen: tabOverviewOpen,
+      onOverviewOpenChange: setTabOverviewOpen,
+    }),
+    [
+      openDocs,
+      activePath,
+      sidebarCollapsed,
+      toggleSidebarEvent,
+      activate,
+      requestClose,
+      closeAll,
+      closeOthers,
+      closeToRight,
+      closeMany,
+      reorderTabs,
+      newDocument,
+      onTogglePin,
+      pinnedPaths,
+      openLocalPaths,
+      titleBarTitleFor,
+      isDirty,
+      dirtyPaths,
+      subscribeDirty,
+      subscribeEdits,
+      getEditSnapshot,
+      tabOverviewOpen,
+    ],
   );
   const menuSlot = useMemo(
     () =>
@@ -810,35 +911,27 @@ export function App() {
         </div>
       )}
       {/* Keyboard/screen-reader users can jump straight past the sidebar + toolbars to the document. */}
-      <a href="#vr-main-content" className="vr-skip-link">
+      <a href="#vr-doc-pane" className="vr-skip-link">
         Skip to content
       </a>
       {!distractionFree && (
         <Sidebar
-          openDocs={openDocs}
           activePath={activePath}
-          pinnedPaths={pinnedPaths}
+          openPaths={openPathsSet}
           recents={recents}
+          pinnedPaths={pinnedPaths}
+          pinnedEntries={pinnedEntries}
           onActivate={activate}
           onOpenRecent={openRecent}
-          onClearRecents={onClearRecents}
-          onClose={requestClose}
-          onCloseAll={closeAll}
+          onOpenPath={openExplorerPath}
           onTogglePin={onTogglePin}
-          onReorderTabs={reorderTabs}
+          onTogglePinDir={onTogglePinDir}
+          onClearRecents={onClearRecents}
           onOpenDialog={onOpenDialog}
-          onOpenUrl={handleOpenUrl}
-          onOpenClipboard={openFromClipboard}
           onNew={newDocument}
           onOpenSettings={handleOpenSettings}
-          onSearchAll={openFindAll}
           onCollapsedChange={setSidebarCollapsed}
-          titleFor={titleFor}
-          subscribeEdits={subscribeEdits}
-          getEditSnapshot={getEditSnapshot}
-          subscribeDirty={subscribeDirty}
-          isDirty={isDirty}
-          dirtyPaths={dirtyPaths}
+          onSearchAll={openFindAll}
         />
       )}
       <main className="flex min-w-0 flex-1 flex-col">
@@ -855,6 +948,7 @@ export function App() {
             isDirty={isDirty}
             dirtyPaths={dirtyPaths}
             subscribeDirty={subscribeDirty}
+            tabs={tabStripProps}
           />
         )}
         {/* The Info inspector is a flex SIBLING of the content plane — the plane shrinks so the
@@ -863,6 +957,9 @@ export function App() {
           {/* Search-capable viewers place one shared FindBar in their toolbar. */}
           <div
             data-vr-content-plane
+            id="vr-doc-pane"
+            role="tabpanel"
+            aria-labelledby={activeIndex >= 0 ? `vr-tab-${activeIndex}` : undefined}
             className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-[var(--reader-surface)]"
           >
             <svg data-vr-content-corner viewBox="0 0 24 24" aria-hidden="true" focusable="false">

@@ -20,7 +20,7 @@ import { TextSelection } from "prosemirror-state";
 import { useOptionalBlockDrafts } from "../../../app/BlockDraftContext";
 import { Dropdown, Group, Item, Sep, TBtn } from "../../toolbarPrimitives";
 import { DocumentToolbarShell } from "../../DocumentToolbarShell";
-import { MARKDOWN_FORMAT_EVENT } from "../markdownFormatEvent";
+import { MARKDOWN_FORMAT_EVENT } from "../../../app/shell/nativeMenu";
 import { MarkdownSelectionBubble } from "./MarkdownSelectionBubble";
 import { insertTableTemplate } from "../markdownTools";
 import { ListBullets } from "@phosphor-icons/react/dist/icons/ListBullets";

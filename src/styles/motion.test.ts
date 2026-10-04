@@ -11,10 +11,6 @@ const expandedSidebar = readFileSync(
   fileURLToPath(new URL("../app/sidebar/SidebarExpandedPanel.tsx", import.meta.url)),
   "utf8",
 );
-const collapsedSidebar = readFileSync(
-  fileURLToPath(new URL("../app/sidebar/SidebarCollapsedRail.tsx", import.meta.url)),
-  "utf8",
-);
 
 describe("index.css motion is reduced-motion safe", () => {
   it("keeps a global reduced-motion reset that zeroes transitions and animations", () => {
@@ -35,10 +31,10 @@ describe("index.css motion is reduced-motion safe", () => {
     expect(css).toMatch(
       /\.vr-chrome\.vr-sidebar-shell\s*\{[^}]*transition:[^}]*width 200ms[^}]*--panel 200ms/s,
     );
+    // The collapsed rail is gone (collapsed = hidden since the tabs/explorer redesign) — only the
+    // expanded panel carries the width transition now.
     expect(expandedSidebar).toContain("vr-chrome vr-sidebar-shell");
-    expect(collapsedSidebar).toContain("vr-chrome vr-sidebar-shell");
     expect(expandedSidebar).not.toContain("transition-[width]");
-    expect(collapsedSidebar).not.toContain("transition-[width]");
   });
 
   it("plays the empty-state entrance once via a plain CSS animation", () => {

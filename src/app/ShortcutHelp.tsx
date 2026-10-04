@@ -28,13 +28,16 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
     title: "Files & tabs",
     items: [
       ["Ctrl N", "New text document"],
+      ["Ctrl T", "New tab"],
       ["Ctrl O", "Open file…"],
       ["Ctrl W", "Close tab"],
       ["Ctrl Shift T", "Reopen closed tab"],
       ["Ctrl Tab", "Next tab"],
       ["Ctrl Shift Tab", "Previous tab"],
       ["Ctrl 1–9", "Jump to tab (9 = last)"],
+      ["Ctrl Shift A", "Show all tabs"],
       ["Ctrl E", "Toggle sidebar"],
+      ["Ctrl \\", "Toggle sidebar"],
     ],
   },
   {

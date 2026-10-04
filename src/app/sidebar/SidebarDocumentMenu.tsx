@@ -24,6 +24,8 @@ export function DocumentMenu({
   onClose,
   onActivate,
   onCloseDoc,
+  onCloseOthers,
+  onCloseRight,
   onCloseAll,
   onTogglePin,
   titleFor,
@@ -34,6 +36,10 @@ export function DocumentMenu({
   onClose: () => void;
   onActivate: (path: string) => void;
   onCloseDoc: (path: string) => void;
+  /** Rendered only when provided (tab-strip lane): close every other tab. */
+  onCloseOthers?: () => void;
+  /** Rendered only when provided (tab-strip lane): close tabs to the right of this one. */
+  onCloseRight?: () => void;
   onCloseAll: () => void;
   onTogglePin: (path: string) => void;
   titleFor: (doc: LoadedDocument) => string;
@@ -76,6 +82,16 @@ export function DocumentMenu({
         <MenuItem compact onClick={run(() => onCloseDoc(doc.path))}>
           Close
         </MenuItem>
+        {onCloseOthers && (
+          <MenuItem compact onClick={run(onCloseOthers)}>
+            Close other tabs
+          </MenuItem>
+        )}
+        {onCloseRight && (
+          <MenuItem compact onClick={run(onCloseRight)}>
+            Close tabs to the right
+          </MenuItem>
+        )}
         <MenuItem compact onClick={run(onCloseAll)}>
           Close all
         </MenuItem>

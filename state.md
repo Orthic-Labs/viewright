@@ -3,6 +3,38 @@
 Last updated: 2026-10-04
 
 
+## Tabs + Explorer shell redesign — source verified, not yet installed
+
+- Open-document tabs moved from the sidebar into a horizontal titlebar strip
+  (`src/app/tabs/TabStrip.tsx`, `TabOverview.tsx`, `TabFuseCurves.tsx`, `src/styles/tabs.css`):
+  role=tab/tablist with `data-vr-tab-path`/`aria-selected`/`aria-controls="vr-doc-pane"`, per-tab
+  close `.vr-tab-x` (revealed on hover/focus-within, always on active), dirty marker
+  `.vr-tab-dirty` + `[data-vr-tab-dirty-indicator]` + "Unsaved edits" aria suffix, middle-click
+  close, horizontal drag reorder (no-op drop preserves activation), ⌘1-9/⌃⇥/⌘W/⌘⇧W/⌘⇧T/arrow
+  navigation, ⌘⇧A tab overview with search/format chips/dirty filter/bulk close.
+- Sidebar doc list replaced by Finder-style Explorer (`src/app/sidebar/explorer/`,
+  `src/state/explorer.ts`, `src/styles/explorer.css`): Pinned files+dirs, Recent, Locations
+  (vault roots + This-Mac defaults), lazy dir expansion, collapse persists in localStorage,
+  context menu = Open / Reveal in Finder / Pin-Unpin / Copy Path (no rename — broker grants
+  are read-only; "other" files get no Pin/Open).
+- Rust backend `src-tauri/src/commands/explorer.rs`: `list_explorer_locations`,
+  `list_dir_entries`, `list_pins`, `toggle_pin`, `toggle_pin_dir`, `explorer_reveal`,
+  `watch_dir`/`unwatch_dir` — security filters hidden/junk, unsupported files never gain
+  grants, symlink escapes rejected, dir caps enforced; pin migration from old layout tested.
+- `MARKDOWN_FORMAT_EVENT` moved to `src/app/shell/nativeMenu.ts` (app-level window event)
+  fixing a format-graph leak where txt could reach the markdown tree.
+- Dead files removed: `SidebarCollapsedRail.tsx`, `useSidebarCollapsedClose.ts`.
+  `SidebarRow.tsx` stays — it exports `useTabDirty` used by tab/toolbar consumers.
+- Stale contracts migrated: biome excludes `docs/design` + `tmp` mockups; brand guard now
+  checks `ACCENT_PRESETS` fields; regression guards repointed (stats→DocStatsPill, corner→
+  SVG, sidebar test name); browser-QA script migrated off collapsed-rail/markdown-hero/
+  "unsaved" innerText assumptions to strip/floating-bar/dirty-indicator contracts.
+- Evidence: `pnpm verify:js` green (typecheck, lint, 2424 tests, guards, build);
+  Rust lane green (fmt/check/332 tests/clippy -D warnings); `pnpm audit --prod` clean;
+  `pnpm qa:functional:browser` exit 0 on two consecutive runs (find, PDF save chain,
+  dirty indicators, tab × choreography, settings, file-assoc checks all pass).
+
+
 ## 0.1.146 selection format bubble + Find/Replace fix integrated — Mac installed
 
 - Markdown shows a round formatting bubble above selected text (bold, italic, strike, code,

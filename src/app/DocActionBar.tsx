@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { MARKDOWN_FORMAT_EVENT } from "../documents/markdown/markdownFormatEvent";
+import { MARKDOWN_FORMAT_EVENT } from "./shell/nativeMenu";
 import { useSettings } from "../settings/settings";
 import type { LoadedDocument, ViewMode } from "../documents/types";
 import { canReplace, capabilitiesFor } from "../documents/capabilities";

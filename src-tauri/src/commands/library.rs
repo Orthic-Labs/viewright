@@ -1,9 +1,10 @@
 use tauri::{AppHandle, Manager};
 
+use super::explorer::fs_io_error;
 use crate::documents;
 use crate::error::{broker_error, ViewRightError};
-use crate::path_broker::PathBroker;
-use crate::persistence::{Db, FileEntry};
+use crate::path_broker::{self, PathBroker};
+use crate::persistence::{Db, FileEntry, PinEntry};
 
 fn clamp_recent_limit(limit: Option<i64>) -> i64 {
     limit.unwrap_or(20).clamp(1, 50)
@@ -84,6 +85,64 @@ pub async fn toggle_pin(
         let format = documents::format_of(&path).to_string();
         app.state::<Db>()
             .toggle_pin(&path, &display_name, &format)
+            .map_err(ViewRightError::from)
+    })
+    .await
+    .map_err(|e| ViewRightError::Other(e.to_string()))?
+}
+
+/// All pins (files AND directories) in stored pin order. File rows are returned with a
+/// live read grant — `grant_existing_file_path` yields the canonical display path, which
+/// is exactly the string `toggle_pin` stored — so the row is directly openable the way an
+/// `explorer_list_dir` row is. Directory pins hold no broker grant (grants cover file
+/// CONTENT only, and a folder has none to protect); the explorer lists them via
+/// `explorer_list_dir`, which needs none. Rows whose target vanished since pinning are
+/// skipped, the same way tokenized recents drop missing files.
+#[tauri::command]
+pub async fn list_pins(app: AppHandle) -> Result<Vec<PinEntry>, ViewRightError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let db = app.state::<Db>();
+        let broker = app.state::<PathBroker>();
+        let rows = db.list_pins()?;
+        let mut out = Vec::with_capacity(rows.len());
+        for entry in rows {
+            if entry.kind == "dir" {
+                if std::path::Path::new(&entry.path).is_dir() {
+                    out.push(entry);
+                }
+            } else if let Ok(granted) = broker.grant_existing_file_path(&entry.path) {
+                out.push(PinEntry {
+                    path: granted,
+                    ..entry
+                });
+            }
+        }
+        Ok(out)
+    })
+    .await
+    .map_err(|e| ViewRightError::Other(e.to_string()))?
+}
+
+/// Pin/unpin a DIRECTORY (the explorer sidebar's pinned folders). No broker grant is
+/// involved: directories aren't grantable (`normalize_existing_file` rejects non-files),
+/// and this command writes only the pin row — it reads a stat, never file content. The
+/// path is canonicalized and must exist and be a directory. Returns the new pinned state.
+#[tauri::command]
+pub async fn toggle_pin_dir(
+    path: String,
+    display_name: String,
+    app: AppHandle,
+) -> Result<bool, ViewRightError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let canon = std::fs::canonicalize(&path).map_err(|e| fs_io_error(&path, e))?;
+        if !canon.is_dir() {
+            return Err(ViewRightError::FileNotFound(format!(
+                "not a folder: {path}"
+            )));
+        }
+        let path = path_broker::path_to_string(&canon);
+        app.state::<Db>()
+            .toggle_pin_dir(&path, &display_name)
             .map_err(ViewRightError::from)
     })
     .await

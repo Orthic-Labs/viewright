@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::Mutex;
@@ -11,6 +11,18 @@ use tauri::{AppHandle, Emitter};
 use crate::path_broker::path_to_string;
 
 const DEBOUNCE: Duration = Duration::from_millis(100);
+
+/// Debounce window for explorer directory watches — slightly longer than the document
+/// watcher's because a folder re-list is cheaper to fire twice than a document reload is
+/// to fire late, but a burst of writes (a build, a git checkout) should still collapse
+/// into one `explorer:changed` emit.
+const EXPLORER_DEBOUNCE: Duration = Duration::from_millis(200);
+
+/// Hard cap on concurrently watched explorer folders. Each watch costs one OS handle
+/// (non-recursive) plus one debounce thread. Past the cap the OLDEST watch is evicted —
+/// never an error: an over-cap folder simply stops live-refreshing until the sidebar
+/// collapses and re-expands it, which re-registers the watch.
+pub(crate) const EXPLORER_WATCH_CAP: usize = 32;
 
 /// Holds the single active watcher so it isn't dropped (which would stop watching). Replacing it
 /// drops the previous watcher, which disconnects its debounce thread cleanly.
@@ -153,6 +165,170 @@ pub fn watch_many(
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(watcher);
     Ok(())
+}
+
+/// One live explorer directory watch: the notify watcher plus the debounce thread that
+/// batches `explorer:changed` emits. Dropping `watcher` disconnects the debounce thread's
+/// event channel, which ends it — `remove_explorer_watch` joins it so teardown is
+/// deterministic on unwatch/eviction rather than "whenever the thread notices".
+pub(crate) struct ExplorerWatch {
+    watcher: RecommendedWatcher,
+    debounce: thread::JoinHandle<()>,
+}
+
+/// The watch map behind [`ExplorerWatchState`], kept as one struct so map contents and
+/// eviction order can never drift apart under the same lock.
+#[derive(Default)]
+pub(crate) struct ExplorerWatchMap {
+    /// canonical-dir display string → live watch
+    pub(crate) map: HashMap<String, ExplorerWatch>,
+    /// insertion order, oldest first — the eviction source once the cap is reached
+    pub(crate) order: VecDeque<String>,
+}
+
+/// Managed state for the explorer sidebar's per-folder watches. Deliberately independent
+/// of [`WatcherState`] (the single document watcher): explorer watches are non-recursive
+/// directory watches emitting `explorer:changed` `{ "dir" }` so the tree re-lists just
+/// the folder that changed — they carry no grants and don't gate emission the way
+/// `watch_many` does, because they only report *folder membership changed*, never file
+/// contents.
+#[derive(Default)]
+pub struct ExplorerWatchState {
+    inner: Mutex<ExplorerWatchMap>,
+}
+
+impl ExplorerWatchState {
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+/// Drop a watch (if present): stopping the OS watcher disconnects the debounce thread's
+/// sender, then the thread is joined. Idempotent — also removes any stale order entry.
+pub(crate) fn remove_explorer_watch(map: &mut ExplorerWatchMap, key: &str) {
+    if let Some(watch) = map.map.remove(key) {
+        drop(watch.watcher);
+        let _ = watch.debounce.join();
+    }
+    map.order.retain(|k| k != key);
+}
+
+/// Insert an already-armed watch, keeping `order` in lockstep with `map`.
+pub(crate) fn track_explorer_watch(map: &mut ExplorerWatchMap, key: String, watch: ExplorerWatch) {
+    map.map.insert(key.clone(), watch);
+    map.order.push_back(key);
+}
+
+/// Map bookkeeping for a new watch on `key`: returns false (do nothing) if the key is
+/// already watched — re-watching is idempotent. Otherwise prunes watches whose folders
+/// vanished (deleted/unmounted out from under them) and evicts oldest-first until the
+/// map is under [`EXPLORER_WATCH_CAP`].
+pub(crate) fn prepare_explorer_watch_slot(map: &mut ExplorerWatchMap, key: &str) -> bool {
+    if map.map.contains_key(key) {
+        return false;
+    }
+    let dead: Vec<String> = map
+        .map
+        .keys()
+        .filter(|k| !Path::new(k.as_str()).is_dir())
+        .cloned()
+        .collect();
+    for key in dead {
+        remove_explorer_watch(map, &key);
+    }
+    while map.map.len() >= EXPLORER_WATCH_CAP {
+        match map.order.front().cloned() {
+            Some(oldest) => remove_explorer_watch(map, &oldest),
+            None => break,
+        }
+    }
+    true
+}
+
+/// Arm the OS watcher + debounce thread for one directory. `emit` runs once per
+/// debounced batch of changes (trailing edge of a [`EXPLORER_DEBOUNCE`] quiet window).
+/// The thread exits when the returned watch's `watcher` is dropped.
+pub(crate) fn arm_explorer_watch(
+    canon_dir: &Path,
+    emit: impl Fn() + Send + 'static,
+) -> Result<ExplorerWatch, String> {
+    let (tx, rx) = mpsc::channel::<Event>();
+    let mut watcher = notify::recommended_watcher(move |res: notify::Result<Event>| {
+        if let Ok(event) = res {
+            // Any structural change re-lists the folder: a create/delete/rename changes
+            // membership, a modify changes the size/mtime columns. Pure accesses don't.
+            if matches!(
+                event.kind,
+                EventKind::Modify(_) | EventKind::Create(_) | EventKind::Remove(_)
+            ) {
+                let _ = tx.send(event);
+            }
+        }
+    })
+    .map_err(|e| e.to_string())?;
+    watcher
+        .watch(canon_dir, RecursiveMode::NonRecursive)
+        .map_err(|e| e.to_string())?;
+
+    let debounce = thread::spawn(move || {
+        // Block for the first event; exits when the watcher (sender) is dropped.
+        while rx.recv().is_ok() {
+            // Absorb events until a DEBOUNCE-quiet window, then fire ONE emit per batch.
+            loop {
+                match rx.recv_timeout(EXPLORER_DEBOUNCE) {
+                    Ok(_) => continue,
+                    Err(RecvTimeoutError::Timeout) => break,
+                    Err(RecvTimeoutError::Disconnected) => return,
+                }
+            }
+            emit();
+        }
+    });
+    Ok(ExplorerWatch { watcher, debounce })
+}
+
+/// Watch `canon_dir` (canonicalized by the caller) non-recursively; on any change inside
+/// it emit `explorer:changed` with `{"dir": display_dir}` — the exact string the renderer
+/// passed, which is what its tree keys nodes by. Idempotent on the canonical dir; the
+/// concurrent-watch cap is enforced by oldest-first eviction, never an error (see
+/// [`EXPLORER_WATCH_CAP`]).
+pub fn watch_explorer_dir(
+    app: &AppHandle,
+    state: &ExplorerWatchState,
+    canon_dir: &Path,
+    display_dir: &str,
+) -> Result<(), String> {
+    let key = path_to_string(canon_dir);
+    let mut guard = state
+        .inner
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if !prepare_explorer_watch_slot(&mut guard, &key) {
+        return Ok(());
+    }
+    let app = app.clone();
+    let dir = display_dir.to_string();
+    let watch = arm_explorer_watch(canon_dir, move || {
+        let _ = app.emit(
+            "explorer:changed",
+            serde_json::json!({ "dir": dir.as_str() }),
+        );
+    })?;
+    track_explorer_watch(&mut guard, key, watch);
+    Ok(())
+}
+
+/// Stop watching a folder. `keys` are the candidate map keys — the canonical form when
+/// it still resolves plus the raw string the caller passed — so an unwatch after the
+/// folder was deleted still finds its entry. Missing keys are ignored (idempotent).
+pub fn unwatch_explorer_dir(state: &ExplorerWatchState, keys: &[String]) {
+    let mut guard = state
+        .inner
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    for key in keys {
+        remove_explorer_watch(&mut guard, key);
+    }
 }
 
 #[cfg(test)]

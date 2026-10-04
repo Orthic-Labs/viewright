@@ -1,7 +1,7 @@
 ﻿// @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, screen, fireEvent, waitFor, act, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act, cleanup, within } from "@testing-library/react";
 import { afterEach } from "vitest";
 import { SettingsProvider } from "../settings/settings";
 import { LIVE_TAB_LIMIT } from "./tabMountPolicy";
@@ -144,7 +144,9 @@ vi.mock("../state/tauriBridge", () => {
 
 vi.mock("../state/library", () => ({
   listRecent: vi.fn(async () => []),
+  listPins: vi.fn(async () => []),
   togglePin: vi.fn(async () => true),
+  togglePinDir: vi.fn(async () => true),
   recordRecent: vi.fn(async () => {}),
   saveViewState: vi.fn(async () => {}),
   isPinnedPath: vi.fn(async () => false),
@@ -363,6 +365,11 @@ const press = (key: string, opts: Partial<KeyboardEventInit> = {}) =>
     );
   });
 
+// The titlebar tab strip marks a dirty tab with a dot (`data-vr-tab-dirty-indicator`) and
+// an "… — Unsaved edits" accessible name — the old sidebar's visible " — Edited" suffix is
+// gone. Presence of the attribute IS the dirty-state assertion now.
+const dirtyTab = () => document.querySelector("[data-vr-tab-dirty-indicator]");
+
 afterEach(() => {
   cleanup(); // unmount between tests so window keydown listeners don't stack across App instances
 });
@@ -449,7 +456,7 @@ describe("App shell workflows", () => {
     h.savePath = "/test/live.md";
     renderApp();
 
-    fireEvent.click(screen.getByRole("button", { name: "New or open document" }));
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
     fireEvent.click(screen.getByText("New Markdown"));
 
     await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("md"));
@@ -467,7 +474,7 @@ describe("App shell workflows", () => {
     h.savePath = "/test/created.docx";
     renderApp();
 
-    fireEvent.click(screen.getByRole("button", { name: "New or open document" }));
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
     fireEvent.click(screen.getByText("New DOCX"));
     await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("docx"));
 
@@ -484,7 +491,7 @@ describe("App shell workflows", () => {
     h.savePath = "/test/direct.docx";
     renderApp();
 
-    fireEvent.click(screen.getByRole("button", { name: "New or open document" }));
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
     fireEvent.click(screen.getByText("New DOCX"));
     await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("docx"));
 
@@ -503,11 +510,11 @@ describe("App shell workflows", () => {
     press("o");
     const editor = await screen.findByTestId("editor");
     fireEvent.change(editor, { target: { value: "edited" } });
-    await waitFor(() => expect(screen.getByText(/ — Edited$/)).toBeInTheDocument());
+    await waitFor(() => expect(dirtyTab()).toBeInTheDocument());
     fireEvent.click(screen.getByTestId("router-save"));
     await waitFor(() => expect(h.writes).toEqual([{ path: h.openPath, content: "edited" }]));
     // Dirty indicator clears after a successful save.
-    await waitFor(() => expect(screen.queryByText(/ — Edited$/)).not.toBeInTheDocument());
+    await waitFor(() => expect(dirtyTab()).not.toBeInTheDocument());
   });
 
   it("keeps saved content through the full open, edit, save, close, and reopen lifecycle", async () => {
@@ -518,7 +525,7 @@ describe("App shell workflows", () => {
     press("o");
     const editor = await screen.findByTestId("editor");
     fireEvent.change(editor, { target: { value: "saved edit" } });
-    await waitFor(() => expect(screen.getByText(/ — Edited$/)).toBeInTheDocument());
+    await waitFor(() => expect(dirtyTab()).toBeInTheDocument());
 
     fireEvent.click(screen.getByTestId("router-save"));
     await waitFor(() => expect(h.files.get(h.openPath)).toBe("saved edit"));
@@ -527,7 +534,7 @@ describe("App shell workflows", () => {
 
     press("t", { shiftKey: true });
     await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue("saved edit"));
-    expect(screen.queryByText(/ — Edited$/)).not.toBeInTheDocument();
+    expect(dirtyTab()).not.toBeInTheDocument();
   });
 
   it("prompts before closing a dirty document and saves on confirm", async () => {
@@ -536,7 +543,7 @@ describe("App shell workflows", () => {
     press("o");
     const editor = await screen.findByTestId("editor");
     fireEvent.change(editor, { target: { value: "dirty" } });
-    await waitFor(() => expect(screen.getByText(/ — Edited$/)).toBeInTheDocument());
+    await waitFor(() => expect(dirtyTab()).toBeInTheDocument());
     press("w"); // Ctrl+W close
     await waitFor(() => expect(screen.getByText("Save changes?")).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -563,7 +570,7 @@ describe("App shell workflows", () => {
     press("o");
     const editor = await screen.findByTestId("editor");
     fireEvent.change(editor, { target: { value: "unsaved setup edit" } });
-    await waitFor(() => expect(screen.getByText(/ — Edited$/)).toBeInTheDocument());
+    await waitFor(() => expect(dirtyTab()).toBeInTheDocument());
     await waitFor(() => expect(h.appEvents.has("prepare-setup")).toBe(true));
 
     act(() => h.appEvents.get("prepare-setup")?.(null));
@@ -681,7 +688,7 @@ describe("App shell workflows", () => {
     renderApp();
 
     expect(await screen.findByTestId("editor")).toHaveValue("unsaved setup edit");
-    expect(await screen.findByText(/ — Edited$/)).toBeInTheDocument();
+    await waitFor(() => expect(dirtyTab()).not.toBeNull());
     expect(screen.getByTestId("active-view")).toHaveTextContent("source");
     await waitFor(() => expect(h.setupRecovery).toBeNull());
   });
@@ -834,7 +841,7 @@ describe("App shell workflows", () => {
     await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("txt"));
     await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue(draftText));
     // The restored buffer is dirty — the user typed something, so the tab still shows unsaved.
-    expect(screen.getByText(/ — Edited$/)).toBeInTheDocument();
+    expect(dirtyTab()).toBeInTheDocument();
   });
 
   // Restore-only-file-backed session (no untitled buffers at all): when there is no tab to
@@ -874,7 +881,7 @@ describe("App shell workflows", () => {
 
     // Type — keystroke routes through writeEditsLive; editsRef holds the edit, App does not re-render.
     fireEvent.change(editor, { target: { value: "typed" } });
-    await waitFor(() => expect(screen.getByText(/ — Edited$/)).toBeInTheDocument());
+    await waitFor(() => expect(dirtyTab()).toBeInTheDocument());
 
     // The file changes on disk and the watcher fires; a dirty tab prompts the conflict dialog.
     h.files.set("/test/a.md", "v2 from disk");
@@ -884,7 +891,7 @@ describe("App shell workflows", () => {
     // Reload from disk = external writeEdits (drops the cached edit) + setOpenDocs → editor re-syncs.
     fireEvent.click(screen.getByRole("button", { name: "Reload from disk" }));
     await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue("v2 from disk"));
-    expect(screen.queryByText(/ — Edited$/)).not.toBeInTheDocument();
+    expect(dirtyTab()).not.toBeInTheDocument();
   });
 
   it("refreshes source identity before keeping local edits after an external change", async () => {
@@ -895,7 +902,7 @@ describe("App shell workflows", () => {
     const editor = await screen.findByTestId("editor");
     await waitFor(() => expect(editor).toHaveValue("v1"));
     fireEvent.change(editor, { target: { value: "typed" } });
-    await waitFor(() => expect(screen.getByText(/ — Edited$/)).toBeInTheDocument());
+    await waitFor(() => expect(dirtyTab()).toBeInTheDocument());
 
     h.files.set("/test/a.md", "v2 from disk");
     act(() => h.appEvents.get("file-changed")?.("/test/a.md"));
@@ -970,7 +977,7 @@ describe("App shell workflows", () => {
     await waitFor(() => expect(editor).toHaveValue("disk"));
 
     fireEvent.change(editor, { target: { value: "discarded edit" } });
-    await waitFor(() => expect(screen.getByText(/ — Edited$/)).toBeInTheDocument());
+    await waitFor(() => expect(dirtyTab()).toBeInTheDocument());
 
     press("w");
     fireEvent.click(await screen.findByRole("button", { name: /don't save/i }));
@@ -978,7 +985,7 @@ describe("App shell workflows", () => {
 
     press("t", { shiftKey: true }); // Ctrl+Shift+T reopen
     await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue("disk"));
-    expect(screen.queryByText(/ — Edited$/)).not.toBeInTheDocument();
+    expect(dirtyTab()).not.toBeInTheDocument();
   });
 
   it("debounces autosave for file-backed text without showing a Save As dialog", async () => {
@@ -1102,7 +1109,12 @@ describe("App shell workflows", () => {
   it("creates empty-state New text as a txt draft instead of passing the click event as the format", async () => {
     renderApp();
 
-    fireEvent.click(screen.getByRole("button", { name: /^New document/ }));
+    // The tab strip's "+" is ALSO a "New document" button — scope to the doc pane's StartPage.
+    fireEvent.click(
+      within(document.getElementById("vr-doc-pane")!).getByRole("button", {
+        name: /^New document/,
+      }),
+    );
 
     await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("txt"));
     expect(screen.getByTestId("editor")).toHaveValue("");
@@ -1152,7 +1164,7 @@ describe("App shell workflows", () => {
     const mac = vi.spyOn(platform, "isMac").mockReturnValue(true);
     h.nativeRuntime = true;
     try {
-      fireEvent.click(screen.getByRole("button", { name: "Close native-0" }));
+      fireEvent.click(screen.getByRole("button", { name: "Close native-0.pdf" }));
       await waitFor(() => expect(h.nativePdfClosePath).toHaveBeenCalledExactlyOnceWith(firstPath));
       expect(screen.getByTestId("live-router-text")).toHaveTextContent("pdf-4");
     } finally {
@@ -1174,7 +1186,7 @@ describe("App shell workflows", () => {
       press("o");
       const editor = await screen.findByTestId("editor");
       fireEvent.change(editor, { target: { value: "unsaved external source" } });
-      await waitFor(() => expect(screen.getByText(/ — Edited$/)).toBeInTheDocument());
+      await waitFor(() => expect(dirtyTab()).toBeInTheDocument());
 
       for (let index = 0; index < LIVE_TAB_LIMIT + 3; index++) {
         const path = `/test/background-${index}.${extension}`;
@@ -1228,36 +1240,35 @@ describe("App shell workflows", () => {
     return rows;
   }
 
-  async function dragBToD(clientY: number, pointerId: number) {
+  async function dragBToD(clientX: number, pointerId: number) {
     const rows = await openDragFixtureTabs();
     const source = rows().find((row) => row.dataset.vrTabPath === "/test/b.md")!;
     const target = rows().find((row) => row.dataset.vrTabPath === "/test/d.md")!;
     source.setPointerCapture = vi.fn();
     source.releasePointerCapture = vi.fn();
+    // The horizontal strip hit-tests clientX against each tab's left/right half — give
+    // the target a real band (midpoint 360); the other tabs keep jsdom's zero rect.
     target.getBoundingClientRect = vi.fn(() => ({
-      left: 0,
-      right: 240,
-      top: 60,
-      bottom: 100,
-      width: 240,
+      left: 300,
+      right: 420,
+      top: 0,
+      bottom: 40,
+      width: 120,
       height: 40,
-      x: 0,
-      y: 60,
+      x: 300,
+      y: 0,
       toJSON: () => ({}),
     }));
-    const originalElementsFromPoint = document.elementsFromPoint;
-    document.elementsFromPoint = vi.fn(() => [target]);
 
     fireEvent.pointerDown(source, { button: 0, clientX: 12, clientY: 12, pointerId });
-    fireEvent.pointerMove(window, { clientX: 12, clientY, pointerId });
-    fireEvent.pointerUp(window, { clientX: 12, clientY, pointerId });
+    fireEvent.pointerMove(window, { clientX, clientY: 12, pointerId });
+    fireEvent.pointerUp(window, { clientX, clientY: 12, pointerId });
 
-    document.elementsFromPoint = originalElementsFromPoint;
     return rows;
   }
 
-  it("reorders a downward tab drag before the indicated target", async () => {
-    const rows = await dragBToD(68, 6);
+  it("reorders a rightward tab drag before the indicated target", async () => {
+    const rows = await dragBToD(330, 6); // inside d's left half → drop before it
     await waitFor(() =>
       expect(rows().map((row) => row.dataset.vrTabPath)).toEqual([
         "/test/a.md",
@@ -1268,8 +1279,8 @@ describe("App shell workflows", () => {
     );
   });
 
-  it("reorders a downward tab drag after the indicated target", async () => {
-    const rows = await dragBToD(92, 7);
+  it("reorders a rightward tab drag after the last target", async () => {
+    const rows = await dragBToD(400, 7); // past d's midpoint → drop at the end
     await waitFor(() =>
       expect(rows().map((row) => row.dataset.vrTabPath)).toEqual([
         "/test/a.md",
@@ -1280,10 +1291,11 @@ describe("App shell workflows", () => {
     );
   });
 
-  // Regression: a tab "click" with a little pointer jitter (drag past the threshold) that lands on NO
-  // reorder target must still ACTIVATE the tab — previously the click was always swallowed when moved,
-  // so a slightly-imprecise click did nothing (the "tab activation is buggy/laggy" report).
-  it("a tab drag that lands on no reorder target still activates the tab", async () => {
+  // Regression: a tab "click" with a little pointer jitter (drag past the threshold) that lands
+  // where the tab ALREADY sits — a no-op reorder — must still ACTIVATE the tab. Previously the
+  // click was always swallowed once the pointer moved, so a slightly-imprecise click did nothing
+  // (the "tab activation is buggy/laggy" report).
+  it("a tab drag that lands back on its own slot still activates the tab", async () => {
     h.files.set("/test/a.md", "# A");
     h.files.set("/test/b.md", "# B");
     renderApp();
@@ -1294,21 +1306,30 @@ describe("App shell workflows", () => {
         expect(screen.getByTestId("editor")).toHaveValue(`# ${path.at(-4)?.toUpperCase()}`),
       );
     }
-    // b.md is active. Drag a.md a few px and release over empty space (no tab under the pointer).
-    const source = [...document.querySelectorAll<HTMLElement>("[data-vr-tab-path]")].find(
-      (r) => r.dataset.vrTabPath === "/test/a.md",
-    )!;
+    // b.md is active. Drag a.md a few px and release inside its own band — "before b" is
+    // where it already sits, so the drop is a no-op and must not suppress the click.
+    const rows = [...document.querySelectorAll<HTMLElement>("[data-vr-tab-path]")];
+    const source = rows.find((r) => r.dataset.vrTabPath === "/test/a.md")!;
+    const sibling = rows.find((r) => r.dataset.vrTabPath === "/test/b.md")!;
     source.setPointerCapture = vi.fn();
     source.releasePointerCapture = vi.fn();
-    const originalElementsFromPoint = document.elementsFromPoint;
-    document.elementsFromPoint = vi.fn(() => []); // nothing under the pointer → no reorder target
+    sibling.getBoundingClientRect = vi.fn(() => ({
+      left: 100,
+      right: 200,
+      top: 0,
+      bottom: 40,
+      width: 100,
+      height: 40,
+      x: 100,
+      y: 0,
+      toJSON: () => ({}),
+    }));
 
     fireEvent.pointerDown(source, { button: 0, clientX: 12, clientY: 12, pointerId: 9 });
-    fireEvent.pointerMove(window, { clientX: 12, clientY: 24, pointerId: 9 }); // moved >8px, no target
-    fireEvent.pointerUp(window, { clientX: 12, clientY: 24, pointerId: 9 });
+    fireEvent.pointerMove(window, { clientX: 30, clientY: 12, pointerId: 9 }); // >4px, still in a's band
+    fireEvent.pointerUp(window, { clientX: 30, clientY: 12, pointerId: 9 });
     fireEvent.click(source); // the trailing click must NOT be suppressed
 
-    document.elementsFromPoint = originalElementsFromPoint;
     await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue("# A"));
   });
 
@@ -1453,14 +1474,14 @@ describe("App shell workflows", () => {
     press("o");
     await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("image"));
     fireEvent.click(screen.getByTestId("image-edit"));
-    await waitFor(() => expect(screen.getByText(/ — Edited$/)).toBeInTheDocument());
+    await waitFor(() => expect(dirtyTab()).toBeInTheDocument());
 
     press("s");
 
     await waitFor(() =>
       expect(h.byteWrites.at(-1)).toEqual({ path: "/test/photo.png", bytes: [1, 2, 3] }),
     );
-    await waitFor(() => expect(screen.queryByText(/ — Edited$/)).not.toBeInTheDocument());
+    await waitFor(() => expect(dirtyTab()).not.toBeInTheDocument());
   });
 
   it("image paint action routes through the brokered external image command", async () => {
@@ -1613,7 +1634,7 @@ describe("App shell workflows", () => {
 
     fireEvent.click(screen.getByTestId("pdf-view-state"));
 
-    expect(screen.queryByText(/ — Edited$/)).not.toBeInTheDocument();
+    expect(dirtyTab()).not.toBeInTheDocument();
     press("w");
     await waitFor(() => expect(screen.queryByTestId("active-format")).not.toBeInTheDocument());
     expect(screen.queryByText("Save changes?")).not.toBeInTheDocument();

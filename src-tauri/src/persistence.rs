@@ -14,6 +14,17 @@ pub struct FileEntry {
     pub format: String,
 }
 
+/// One row of `pinned_files` for `list_pins`. `kind` is "file" (openable documents) or
+/// "dir" (explorer sidebar pinned folders); `format` is the document format for files
+/// and the literal "dir" for directories, which have no document format.
+#[derive(Debug, Serialize, Clone)]
+pub struct PinEntry {
+    pub path: String,
+    pub display_name: String,
+    pub format: String,
+    pub kind: String,
+}
+
 #[derive(Debug, Serialize, Clone, Default)]
 pub struct ViewState {
     pub last_view: Option<String>,
@@ -48,7 +59,9 @@ pub fn db_path() -> PathBuf {
 }
 
 impl Db {
-    fn init(conn: Connection) -> rusqlite::Result<Self> {
+    /// `pub(crate)` so `commands::explorer_tests` can migrate a hand-built fixture the
+    /// same way `persistence::tests` does.
+    pub(crate) fn init(conn: Connection) -> rusqlite::Result<Self> {
         if let Err(err) = conn.execute_batch(
             "PRAGMA journal_mode=WAL;
              PRAGMA synchronous=NORMAL;
@@ -85,6 +98,13 @@ impl Db {
             &conn,
             4,
             "CREATE TABLE IF NOT EXISTS settings_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL)",
+        )?;
+        // 0005: pins accept directories as well as files (explorer sidebar Pinned
+        // section). Pre-existing rows default to 'file'; dir pins write 'dir' explicitly.
+        Self::run_migration(
+            &conn,
+            5,
+            "ALTER TABLE pinned_files ADD COLUMN kind TEXT NOT NULL DEFAULT 'file'",
         )?;
         Ok(Db(Mutex::new(conn)))
     }
@@ -270,6 +290,23 @@ impl Db {
         display_name: &str,
         format: &str,
     ) -> rusqlite::Result<bool> {
+        self.toggle_pin_kind(path, display_name, format, "file")
+    }
+
+    /// Pin/unpin a directory. Directories have no document format, so `format` stores the
+    /// literal "dir" — keeping the NOT NULL column honest and mirroring what `list_pins`
+    /// reports for these rows (`kind` distinguishes them either way).
+    pub fn toggle_pin_dir(&self, path: &str, display_name: &str) -> rusqlite::Result<bool> {
+        self.toggle_pin_kind(path, display_name, "dir", "dir")
+    }
+
+    fn toggle_pin_kind(
+        &self,
+        path: &str,
+        display_name: &str,
+        format: &str,
+        kind: &str,
+    ) -> rusqlite::Result<bool> {
         // Hold ONE lock across the check + write so two concurrent toggles can't both INSERT (a
         // PRIMARY KEY violation) or both DELETE. Inlined (not self.is_pinned) because std::Mutex is
         // not reentrant — calling is_pinned() here would re-lock and deadlock.
@@ -289,11 +326,32 @@ impl Db {
                 |r| r.get(0),
             )?;
             conn.execute(
-                "INSERT INTO pinned_files (path, display_name, format, sort_order, pinned_at) VALUES (?1, ?2, ?3, ?4, ?5)",
-                rusqlite::params![path, display_name, format, next, now()],
+                "INSERT INTO pinned_files (path, display_name, format, sort_order, pinned_at, kind) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                rusqlite::params![path, display_name, format, next, now(), kind],
             )?;
             Ok(true)
         }
+    }
+
+    /// All pins in stored pin order (the `sort_order` sequence `toggle_pin*` assigns).
+    /// The renderer groups rows into pinned folders then files — the DB does not
+    /// re-sort, so pins stay in the order the user created them.
+    pub fn list_pins(&self) -> rusqlite::Result<Vec<PinEntry>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare(
+            "SELECT path, display_name, format, kind FROM pinned_files ORDER BY sort_order ASC",
+        )?;
+        let rows = stmt
+            .query_map([], |r| {
+                Ok(PinEntry {
+                    path: r.get(0)?,
+                    display_name: r.get(1)?,
+                    format: r.get(2)?,
+                    kind: r.get(3)?,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
     }
 
     pub fn record_recent(

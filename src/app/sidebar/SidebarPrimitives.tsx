@@ -43,10 +43,16 @@ export function Popover({
   onClose,
   className,
   children,
+  role = "menu",
+  ariaModal,
+  ariaLabel,
 }: {
   onClose: () => void;
   className: string;
   children: React.ReactNode;
+  role?: "menu" | "dialog";
+  ariaModal?: boolean;
+  ariaLabel?: string;
 }) {
   const [closing, setClosing] = useState(false);
   const t = useRef<number | null>(null);
@@ -93,7 +99,8 @@ export function Popover({
       <div className="no-print fixed inset-0 z-30" aria-hidden="true" onClick={close} />
       <div
         ref={panelRef}
-        role="menu"
+        role={role}
+        {...(role === "dialog" ? { "aria-modal": ariaModal, "aria-label": ariaLabel } : {})}
         className={`vr-pop vr-pop-menu-tr${closing ? " vr-pop-exit" : ""} no-print vr-glass-panel absolute z-40 overflow-hidden rounded-lg py-1 ${className}`}
       >
         {children}

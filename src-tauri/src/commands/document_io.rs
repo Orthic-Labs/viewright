@@ -173,8 +173,8 @@ fn file_name_lossy(p: &std::path::Path) -> String {
 
 /// Case-insensitive natural ordering: letter runs compare lexically (lowercased), digit runs compare
 /// by numeric value so `2` sorts before `10`. Ties on value fall back to raw length then bytes for a
-/// stable, deterministic order (e.g. `img02` vs `img2`).
-fn natural_cmp(a: &str, b: &str) -> std::cmp::Ordering {
+/// stable, deterministic order (e.g. `img02` vs `img2`). Shared with `explorer` for its tree sort.
+pub(crate) fn natural_cmp(a: &str, b: &str) -> std::cmp::Ordering {
     use std::cmp::Ordering;
     let mut ai = a.chars().peekable();
     let mut bi = b.chars().peekable();

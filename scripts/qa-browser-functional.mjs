@@ -4,8 +4,8 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
-  collapsedCloseRect,
-  collapsedTabState,
+  tabCloseRect,
+  tabStripState,
   connect,
   evaluate,
   evaluateJson,
@@ -30,6 +30,20 @@ const OUT_DIR = resolve(".gstack/qa-reports/screenshots");
 const LOG_DIR = resolve(".cache/qa-functional");
 const WIDTH = 900;
 const HEIGHT = 900;
+
+// Wave-2 titlebar strip: a dirty document marks its ACTIVE tab — `.vr-tab-dirty`, the
+// `[data-vr-tab-dirty-indicator]` dot, and an " — Unsaved edits" aria-label suffix. No visible
+// "unsaved" text exists anywhere in the shell anymore (the old status bar is gone), so dirtied/
+// clean assertions read the tab marker rather than `innerText`.
+const QA_ACTIVE_TAB_DIRTY = `(() => {
+  const tab = document.querySelector('[data-vr-tab-path][aria-selected="true"]');
+  if (!tab) return false;
+  return (
+    tab.classList.contains('vr-tab-dirty') &&
+    !!tab.querySelector('[data-vr-tab-dirty-indicator]') &&
+    (tab.getAttribute('aria-label') ?? '').includes('Unsaved edits')
+  );
+})()`;
 
 mkdirSync(OUT_DIR, { recursive: true });
 mkdirSync(LOG_DIR, { recursive: true });
@@ -310,21 +324,25 @@ try {
         `${doc} frame`,
         `(() => {
           const plane = document.querySelector('[data-vr-content-plane]');
-          const before = plane ? getComputedStyle(plane, '::before') : null;
+          const corner = plane?.querySelector('svg[data-vr-content-corner]');
+          const path = corner?.querySelector('path');
           return {
             planeClass: String(plane?.getAttribute('class') ?? ''),
-            cornerBackground: before ? before.backgroundImage : '',
+            cornerPath: path?.getAttribute('d') ?? '',
+            cornerFill: corner ? getComputedStyle(corner).fill : '',
             bootVisible: !!document.querySelector('#vr-boot'),
           };
         })()`,
       );
-      // The curved corner is a painted ::before overlay, not a border-radius clip.
+      // The curved corner is a painted SVG overlay (fill = chrome), not a border-radius clip.
       if (
         !frame.planeClass.includes("overflow-hidden") ||
-        !frame.cornerBackground.includes("radial-gradient")
+        !frame.cornerPath ||
+        !frame.cornerFill ||
+        frame.cornerFill === "none"
       ) {
         throw new Error(
-          `${doc} route lost the curved content frame: class=${frame.planeClass} background=${frame.cornerBackground}`,
+          `${doc} route lost the curved content frame: class=${frame.planeClass} corner=${frame.cornerPath || "missing"} fill=${frame.cornerFill}`,
         );
       }
       if (frame.bootVisible)
@@ -363,21 +381,20 @@ try {
               : document.querySelector('[data-vr-toolbar-find]');
             const beside = ${doc === "md"};
             const owner = beside
-              ? row?.closest('[data-vr-markdown-hero]')
+              ? row?.closest('[data-vr-floating-bar]')
               : row?.closest('.vr-document-toolbar');
             const plane = document.querySelector('[data-vr-content-plane]');
             const rowRect = row?.getBoundingClientRect();
             const ownerRect = owner?.getBoundingClientRect();
             const planeRect = plane?.getBoundingClientRect();
             return {
-              owner: floating ? 'floating' : beside && owner ? 'markdown-hero' : owner ? 'toolbar' : 'missing',
+              owner: floating ? 'floating' : beside && owner ? 'floating-bar' : owner ? 'toolbar' : 'missing',
               placement: floating
                 ? row?.getAttribute('data-vr-find-placement')
                 : row?.querySelector('[data-vr-find-placement]')?.getAttribute('data-vr-find-placement'),
               insidePlane: !!rowRect && !!planeRect && rowRect.left >= planeRect.left && rowRect.right <= planeRect.right && rowRect.top >= planeRect.top,
-              correctlyAnchored: floating || (!!rowRect && !!ownerRect && (beside
-                ? rowRect.top >= ownerRect.top && rowRect.bottom <= ownerRect.bottom
-                : rowRect.top >= ownerRect.bottom)),
+              correctlyAnchored: floating || (!!rowRect && !!ownerRect &&
+                rowRect.top >= ownerRect.bottom - 1),
               width: rowRect?.width ?? 0,
               height: rowRect?.height ?? 0,
             };
@@ -385,12 +402,12 @@ try {
         );
         if (
           findLayout.owner !==
-            (doc === "txt" ? "floating" : doc === "md" ? "markdown-hero" : "toolbar") ||
+            (doc === "txt" ? "floating" : doc === "md" ? "floating-bar" : "toolbar") ||
           findLayout.placement !== (doc === "txt" ? "floating" : "toolbar") ||
           !findLayout.insidePlane ||
           !findLayout.correctlyAnchored ||
           findLayout.width < 200 ||
-          findLayout.width > 480 ||
+          findLayout.width > 600 ||
           findLayout.height < 20
         ) {
           throw new Error(`${doc} toolbar Find layout invalid: ${JSON.stringify(findLayout)}`);
@@ -410,16 +427,25 @@ try {
             "Markdown wide anchored Find layout",
             `(() => {
               const row = document.querySelector('[data-vr-toolbar-find]');
-              const owner = row?.closest('[data-vr-markdown-hero]');
+              const owner = row?.closest('[data-vr-floating-bar]');
+              const plane = document.querySelector('[data-vr-content-plane]');
               const rowRect = row?.getBoundingClientRect();
               const ownerRect = owner?.getBoundingClientRect();
+              const planeRect = plane?.getBoundingClientRect();
+              const rowCenter = rowRect ? (rowRect.left + rowRect.right) / 2 : 0;
+              const planeCenter = planeRect ? (planeRect.left + planeRect.right) / 2 : 0;
               return {
-                insideHero: !!rowRect && !!ownerRect && rowRect.top >= ownerRect.top && rowRect.bottom <= ownerRect.bottom,
-                rightAligned: !!rowRect && !!ownerRect && ownerRect.right - rowRect.right >= 8 && ownerRect.right - rowRect.right <= 16,
+                anchoredUnderBar: !!rowRect && !!ownerRect && rowRect.top >= ownerRect.bottom - 1,
+                insidePlane: !!rowRect && !!planeRect && rowRect.left >= planeRect.left - 1 && rowRect.right <= planeRect.right + 1,
+                centered: Math.abs(rowCenter - planeCenter) <= 24,
               };
             })()`,
           );
-          if (!wideFindLayout.insideHero || !wideFindLayout.rightAligned) {
+          if (
+            !wideFindLayout.anchoredUnderBar ||
+            !wideFindLayout.insidePlane ||
+            !wideFindLayout.centered
+          ) {
             throw new Error(
               `Markdown wide Find lost anchored layout: ${JSON.stringify(wideFindLayout)}`,
             );
@@ -436,7 +462,7 @@ try {
         await evaluate(
           cdp,
           `${doc} close find`,
-          `document.querySelector('button[aria-label="Close find"]')?.click()`,
+          `document.querySelector('button[title="Close find"]')?.click()`,
         );
         await waitFor(
           cdp,
@@ -485,35 +511,41 @@ try {
             const paragraph = [...(editor?.querySelectorAll('p') ?? [])].find((node) => node.textContent?.includes('This markdown file exists only in browser QA mode.'));
             const rect = paragraph?.getBoundingClientRect();
             const toolbar = document.querySelector('[role="toolbar"][aria-label="Markdown tools"]');
-            const toolbarRect = toolbar?.getBoundingClientRect();
-            const toolbarShell = toolbar?.parentElement;
-            const toolbarHero = toolbarShell?.parentElement;
-            const toolbarShellRect = toolbarShell?.getBoundingClientRect();
-            const toolbarHeroRect = toolbarHero?.getBoundingClientRect();
+            const capsule = toolbar?.closest('.vr-capsule');
+            const column = toolbar?.closest('[data-vr-floating-bar]');
+            const owner = document.querySelector('#vr-main-content [data-document-scroll]');
+            const capsuleRect = capsule?.getBoundingClientRect();
+            const columnRect = column?.getBoundingClientRect();
             const firstBlockRect = editor?.firstElementChild?.getBoundingClientRect();
-            const guardBackground = toolbarHero ? getComputedStyle(toolbarHero).backgroundColor : '';
-            const heroPaddingLeft = toolbarHero ? parseFloat(getComputedStyle(toolbarHero).paddingLeft) : 0;
+            const capsuleCenter = capsuleRect ? (capsuleRect.left + capsuleRect.right) / 2 : null;
+            const columnCenter = columnRect ? (columnRect.left + columnRect.right) / 2 : null;
             return {
               x: rect ? rect.left + Math.min(40, rect.width / 2) : 0,
               y: rect ? rect.top + Math.max(1, rect.height / 2) : 0,
-              toolbarAligned: !!toolbarHeroRect && !!toolbarShellRect && Math.abs(toolbarShellRect.left - (toolbarHeroRect.left + heroPaddingLeft)) <= 2,
-              toolbarContentSized: !!toolbarHeroRect && !!toolbarShellRect && toolbarShellRect.width < toolbarHeroRect.width - 16,
-              toolbarGap: toolbarShellRect && firstBlockRect ? firstBlockRect.top - toolbarShellRect.bottom : null,
-              guardContainsToolbar: !!toolbarShellRect && !!toolbarHeroRect && toolbarHeroRect.bottom >= toolbarShellRect.bottom,
-              guardBackground,
+              toolbarCentered: capsuleCenter !== null && columnCenter !== null && Math.abs(capsuleCenter - columnCenter) <= 2,
+              toolbarContentSized: !!columnRect && !!capsuleRect && capsuleRect.width < columnRect.width - 16,
+              toolbarGap: capsuleRect && firstBlockRect ? firstBlockRect.top - capsuleRect.bottom : null,
+              columnPinsCapsule: !!capsuleRect && !!columnRect && columnRect.top <= capsuleRect.top + 1 && columnRect.bottom >= capsuleRect.bottom - 1,
+              capsuleBackground: capsule ? getComputedStyle(capsule).backgroundColor : '',
+              scrollPadTop: owner ? parseFloat(getComputedStyle(owner).paddingTop) : 0,
             };
           })()`,
         );
         if (
           !headingTarget.x ||
           !headingTarget.y ||
-          !headingTarget.toolbarAligned ||
+          !headingTarget.toolbarCentered ||
           !headingTarget.toolbarContentSized ||
-          headingTarget.toolbarGap < 18 ||
-          headingTarget.toolbarGap > 32 ||
-          !headingTarget.guardContainsToolbar ||
-          !headingTarget.guardBackground ||
-          headingTarget.guardBackground === "rgba(0, 0, 0, 0)"
+          // First block sits below the floating capsule (gap >= -1). Its top includes the doc's
+          // own leading padding on top of the bar clearance, so allow a generous upper bound;
+          // the binding clearance is scrollPadTop (bar height ~50px + gap).
+          headingTarget.toolbarGap === null ||
+          headingTarget.toolbarGap < -1 ||
+          headingTarget.toolbarGap > 64 ||
+          !headingTarget.columnPinsCapsule ||
+          !headingTarget.capsuleBackground ||
+          headingTarget.capsuleBackground === "rgba(0, 0, 0, 0)" ||
+          headingTarget.scrollPadTop < 50
         ) {
           throw new Error(
             `Markdown toolbar/heading target invalid: ${JSON.stringify(headingTarget)}`,
@@ -525,25 +557,34 @@ try {
           `(() => {
             const pane = document.querySelector('#vr-main-content');
             const toolbar = document.querySelector('[role="toolbar"][aria-label="Markdown tools"]');
-            const guard = toolbar?.parentElement?.parentElement;
-            if (!(pane instanceof HTMLElement) || !(guard instanceof HTMLElement)) return { ok: false };
-            pane.scrollTop = 120;
+            const capsule = toolbar?.closest('.vr-capsule');
+            const owner = pane?.querySelector('[data-document-scroll]');
+            if (!(pane instanceof HTMLElement) || !(capsule instanceof HTMLElement) || !(owner instanceof HTMLElement)) return { ok: false };
+            owner.scrollTop = 120;
+            owner.dispatchEvent(new Event('scroll'));
             const paneRect = pane.getBoundingClientRect();
-            const guardRect = guard.getBoundingClientRect();
-            const hit = document.elementFromPoint(guardRect.left + 4, guardRect.bottom - 2);
+            const capsuleRect = capsule.getBoundingClientRect();
+            const midY = capsuleRect.top + capsuleRect.height / 2;
+            const hits = [
+              capsuleRect.left + 3,
+              capsuleRect.left + capsuleRect.width / 2,
+              capsuleRect.right - 3,
+            ].map((x) => document.elementFromPoint(x, midY));
             const result = {
               ok: true,
-              stickyTopDelta: Math.abs(guardRect.top - paneRect.top),
-              guardOwnsScrolledPixel: hit === guard || guard.contains(hit),
+              scrollApplied: owner.scrollTop,
+              anchorTopDelta: Math.abs(capsuleRect.top - paneRect.top),
+              capsuleOwnsScrolledPixels: hits.every((hit) => !!hit && (hit === capsule || capsule.contains(hit))),
             };
-            pane.scrollTop = 0;
+            owner.scrollTop = 0;
             return result;
           })()`,
         );
         if (
           !toolbarScrollGuard.ok ||
-          toolbarScrollGuard.stickyTopDelta > 2 ||
-          !toolbarScrollGuard.guardOwnsScrolledPixel
+          toolbarScrollGuard.scrollApplied <= 0 ||
+          toolbarScrollGuard.anchorTopDelta > 16 ||
+          !toolbarScrollGuard.capsuleOwnsScrolledPixels
         ) {
           throw new Error(
             `Markdown toolbar scroll guard failed: ${JSON.stringify(toolbarScrollGuard)}`,
@@ -558,15 +599,22 @@ try {
             return !!paragraph && !!getSelection()?.anchorNode && paragraph.contains(getSelection().anchorNode);
           })()`,
         );
-        const headingButton = await evaluateJson(
+        // The Markdown toolbar collapsed per-level heading buttons into one "Paragraph style"
+        // dropdown; its "Title" item applies the H1 structural transaction the old button drove.
+        await evaluate(
           cdp,
-          "md H1 button bounds",
-          `document.querySelector('button[aria-label="Heading 1"]')?.getBoundingClientRect().toJSON()`,
+          "open md paragraph style menu",
+          `document.querySelector('#vr-main-content button[aria-label="Paragraph style"]')?.click()`,
         );
-        await mouseClick(
+        await waitFor(
           cdp,
-          headingButton.left + headingButton.width / 2,
-          headingButton.top + headingButton.height / 2,
+          "md Title style menu item",
+          `[...document.querySelectorAll('[role="menuitem"]')].some((entry) => (entry.textContent ?? '').replace(/✓/g, '').trim() === 'Title')`,
+        );
+        await evaluate(
+          cdp,
+          "apply md Title (H1) style",
+          `([...document.querySelectorAll('[role="menuitem"]')].find((entry) => (entry.textContent ?? '').replace(/✓/g, '').trim() === 'Title'))?.click()`,
         );
         await waitFor(
           cdp,
@@ -720,10 +768,12 @@ try {
           "md inspector closed",
           `!document.querySelector('[aria-label="Markdown inspector"]')`,
         );
+        // Markdown's floating format bar owns the raw-source toggle now (the title-bar ViewSwitch
+        // hides for md preview). TBtn label "Source" / aria-label "Open raw Markdown source".
         await evaluate(
           cdp,
           "open markdown source",
-          `([...document.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'source'))?.click()`,
+          `document.querySelector('#vr-main-content button[aria-label="Open raw Markdown source"]')?.click()`,
         );
         await waitFor(cdp, "md source editor visible", `!!document.querySelector('.cm-editor')`);
         const sourceLayout = await evaluateJson(
@@ -845,7 +895,7 @@ try {
     await waitFor(
       cdp,
       "stamp editor placed and document dirtied",
-      `document.querySelectorAll('.stampEditor').length === 1 && document.body.innerText.includes('unsaved')`,
+      `document.querySelectorAll('.stampEditor').length === 1 && ${QA_ACTIVE_TAB_DIRTY}`,
     );
 
     await evaluate(
@@ -854,18 +904,16 @@ try {
       `window.__qaPreSavePdfLayer = document.querySelector('[data-page="1"] .annotationEditorLayer'); true`,
     );
 
-    await evaluate(
-      cdp,
-      "click footer save button (stamp)",
-      `([...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'save'))?.click()`,
-    );
-    // Requires "unsaved" to actually be gone, not just the toast text present — the toast alone
-    // can spuriously match a still-fading toast from an earlier save (irrelevant for this, the
-    // FIRST save, but kept consistent with the second save's wait below, where it matters).
+    // The old per-document footer save button is gone; Ctrl+S drives the same onSave →
+    // pdfSaversRef path (the dirty PDF tab's File menu "Save" item is its other surface).
+    await appShortcut(cdp, "s", "KeyS");
+    // Requires the dirty-tab marker to actually clear, not just the toast text present — the
+    // toast alone can spuriously match a still-fading toast from an earlier save (irrelevant
+    // for this, the FIRST save, but kept consistent with the second save's wait below).
     await waitFor(
       cdp,
       "stamp save toast",
-      `document.body.innerText.includes('Saved linked.pdf') && !document.body.innerText.includes('unsaved')`,
+      `document.body.innerText.includes('Saved linked.pdf') && !(${QA_ACTIVE_TAB_DIRTY})`,
     );
     const stampCheck = await evaluate(
       cdp,
@@ -877,7 +925,7 @@ try {
           hasStamp: current.includes('/Subtype /Stamp'),
           hasAnnots: current.includes('/Annots'),
           isIncrementalUpdate: current.length > original.length && current.startsWith(original),
-          stillUnsaved: document.body.innerText.includes('unsaved'),
+          stillUnsaved: ${QA_ACTIVE_TAB_DIRTY},
           crashed: document.body.innerText.includes('viewer crashed'),
         };
       })()`,
@@ -956,7 +1004,7 @@ try {
       await waitFor(
         cdp,
         "ink editor committed and document dirtied",
-        `document.querySelectorAll('.inkEditor').length === 1 && document.body.innerText.includes('unsaved')`,
+        `document.querySelectorAll('.inkEditor').length === 1 && ${QA_ACTIVE_TAB_DIRTY}`,
       );
     } catch (e) {
       await screenshot(cdp, OUT_DIR, "viewright-functional-pdf-ink-not-committed.png");
@@ -964,18 +1012,15 @@ try {
     }
 
     // --- Second save (the destroyed-worker/stale-pdf.js-document regression surface) --------
-    await evaluate(
-      cdp,
-      "click footer save button (ink, second save)",
-      `([...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'save'))?.click()`,
-    );
-    // Requires "unsaved" to actually be gone (not just the toast text): the toast text alone can
-    // spuriously match the FIRST save's toast still fading on screen, letting this check run before
-    // the real second save has even started — which is exactly what happened diagnosing this step.
+    await appShortcut(cdp, "s", "KeyS");
+    // Requires the dirty-tab marker to actually clear (not just the toast text): the toast text
+    // alone can spuriously match the FIRST save's toast still fading on screen, letting this check
+    // run before the real second save has even started — which is exactly what happened
+    // diagnosing this step.
     await waitFor(
       cdp,
       "second save toast",
-      `document.body.innerText.includes('Saved linked.pdf') && !document.body.innerText.includes('unsaved')`,
+      `document.body.innerText.includes('Saved linked.pdf') && !(${QA_ACTIVE_TAB_DIRTY})`,
     );
     const inkCheck = await evaluate(
       cdp,
@@ -985,7 +1030,7 @@ try {
         return {
           hasInk: current.includes('/Ink'),
           hasStamp: current.includes('/Subtype /Stamp'),
-          stillUnsaved: document.body.innerText.includes('unsaved'),
+          stillUnsaved: ${QA_ACTIVE_TAB_DIRTY},
           crashed: document.body.innerText.includes('viewer crashed'),
         };
       })()`,
@@ -1063,17 +1108,13 @@ try {
       "FreeText editor commit settled",
       `document.querySelector('[aria-label="Add text"]')?.getAttribute('aria-pressed') === 'false' && document.querySelector('.freeTextEditor [contenteditable]')?.getAttribute('contenteditable') === 'false' && document.querySelector('[data-page="1"] .annotationEditorLayer')?.classList.contains('disabled')`,
     );
-    await waitFor(cdp, "FreeText dirtied document", `document.body.innerText.includes('unsaved')`);
-    await evaluate(
-      cdp,
-      "save FreeText",
-      `([...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'save'))?.click()`,
-    );
+    await waitFor(cdp, "FreeText dirtied document", QA_ACTIVE_TAB_DIRTY);
+    await appShortcut(cdp, "s", "KeyS");
     try {
       await waitFor(
         cdp,
         "FreeText saved",
-        `!document.body.innerText.includes('unsaved') && (window.__viewrightQa.pdfDiskLatin1(${JSON.stringify(pdfPath)}) ?? '').includes('/FreeText')`,
+        `!(${QA_ACTIVE_TAB_DIRTY}) && (window.__viewrightQa.pdfDiskLatin1(${JSON.stringify(pdfPath)}) ?? '').includes('/FreeText')`,
       );
     } catch (error) {
       const diagnostic = await evaluateJson(
@@ -1085,7 +1126,7 @@ try {
           const bytes = window.__viewrightQa.pdfDiskLatin1(${JSON.stringify(pdfPath)}) ?? '';
           const text = document.body.innerText;
           return {
-            unsaved: text.includes('unsaved'),
+            unsaved: ${QA_ACTIVE_TAB_DIRTY},
             savedToast: text.includes('Saved linked.pdf'),
             crashed: text.includes('viewer crashed'),
             hasFreeText: bytes.includes('/FreeText'),
@@ -1378,8 +1419,10 @@ try {
       `(() => {
         const frame = document.querySelector('#vr-main-content [data-vr-markdown-table="true"]');
         const owner = frame?.closest('[data-document-scroll]');
-        frame?.scrollIntoView({ block: 'start' });
-        if (owner) owner.scrollTop += 48;
+        // The floating format bar overlays the scrollport top now, so a start-aligned frame leaves
+        // its first-row cell under the capsule — center the frame in the scrollport instead.
+        frame?.scrollIntoView({ block: 'center' });
+        if (owner) owner.dispatchEvent(new Event('scroll'));
         const cell = frame?.querySelector('tbody td, thead th');
         const rect = cell?.getBoundingClientRect();
         return rect ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : null;
@@ -1871,7 +1914,7 @@ try {
     await evaluate(
       cdp,
       "close Markdown Find",
-      `document.querySelector('button[aria-label="Close find"]')?.click()`,
+      `document.querySelector('button[title="Close find"]')?.click()`,
     );
     await waitFor(
       cdp,
@@ -1910,7 +1953,7 @@ try {
     await evaluate(
       cdp,
       "close Markdown Replace",
-      `document.querySelector('button[aria-label="Close find"]')?.click()`,
+      `document.querySelector('button[title="Close find"]')?.click()`,
     );
     await evaluate(
       cdp,
@@ -1936,14 +1979,14 @@ try {
     await waitFor(
       cdp,
       "sidebar collapsed",
-      "!!(document.querySelector('aside.w-10') || document.querySelector('[title=\"Show sidebar\"]'))",
+      "!!document.querySelector('button[aria-label=\"Show sidebar\"]')",
     );
     await sleep(500);
 
     const beforeClose = await evaluateJson(
       cdp,
       "close-X before",
-      `(() => ({ count: document.querySelectorAll('[data-vr-tab-path]').length, activePath: document.querySelector('[data-vr-tab-path].vr-collapsed-tab-fuse')?.dataset.vrTabPath || null }))()`,
+      `(() => ({ count: document.querySelectorAll('[data-vr-tab-path]').length, activePath: document.querySelector('[data-vr-tab-path][aria-selected="true"]')?.dataset.vrTabPath || null }))()`,
     );
     const focusRoute = await evaluateJson(
       cdp,
@@ -1951,24 +1994,22 @@ try {
       `(() => {
         const tabs = [...document.querySelectorAll('[data-vr-tab-path]')];
         const el = tabs[1];
-        if (!(el instanceof HTMLButtonElement)) return { ok: false, reason: "missing tab" };
+        if (!(el instanceof HTMLElement)) return { ok: false, reason: "missing tab" };
         el.focus();
         return { ok: true, label: el.getAttribute("aria-label") || el.getAttribute("title") || null };
       })()`,
     );
     if (!focusRoute.ok)
-      throw new Error(`Collapsed close-X focus setup failed: ${JSON.stringify(focusRoute)}`);
-    await waitFor(
-      cdp,
-      "focus close-X appears",
-      "!!document.querySelector('.vr-collapsed-tab-close')",
-    );
+      throw new Error(`Strip close-X focus setup failed: ${JSON.stringify(focusRoute)}`);
+    // In the strip the × is a normal button INSIDE the tab div — Tab moves from the focused
+    // tab into its close control (which also reveals on :focus-within).
     await key(cdp, "Tab", "Tab", 9);
     const focusCloseState = await evaluateJson(
       cdp,
       "close-X focus state",
       `(() => {
-        const close = document.querySelector('.vr-collapsed-tab-close');
+        const tab = [...document.querySelectorAll('[data-vr-tab-path]')][1];
+        const close = tab?.querySelector('.vr-tab-x');
         const active = document.activeElement;
         return {
           closeFocused: !!close && active === close,
@@ -1979,7 +2020,7 @@ try {
     );
     if (!focusCloseState.closeFocused) {
       throw new Error(
-        `Collapsed close-X did not receive keyboard focus: ${JSON.stringify(focusCloseState)}`,
+        `Strip close-X did not receive keyboard focus: ${JSON.stringify(focusCloseState)}`,
       );
     }
     await screenshot(cdp, OUT_DIR, "viewright-functional-close-x-focus.png");
@@ -1998,83 +2039,90 @@ try {
     );
     if (!focusReturnState.returnedToTab) {
       throw new Error(
-        `Collapsed close-X Shift+Tab did not return focus to the tab: ${JSON.stringify(focusReturnState)}`,
+        `Strip close-X Shift+Tab did not return focus to the tab: ${JSON.stringify(focusReturnState)}`,
       );
     }
 
+    // Inactive close: hover reveals the tab's own × (display:none until :hover/:focus-within).
     const target = await evaluateJson(
       cdp,
       "close-X target",
       `(() => { const tabs = [...document.querySelectorAll('[data-vr-tab-path]')]; const el = tabs[1]; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`,
     );
     await mouseMove(cdp, target.x, target.y);
-    await waitFor(cdp, "close-X appears", "!!document.querySelector('.vr-collapsed-tab-close')");
+    await sleep(300);
     await screenshot(cdp, OUT_DIR, "viewright-functional-close-x-before.png");
-    const close1 = await collapsedCloseRect(cdp, "close-X first rect");
+    const close1 = await tabCloseRect(cdp, "close-X first rect", 1);
+    if (!close1.w) throw new Error("Strip close-X never revealed on hover");
     await mouseClick(cdp, close1.x, close1.y);
     await sleep(800);
-    const afterFirst = await collapsedTabState(cdp, "close-X after first");
-    const afterFirstActive = await evaluateJson(
-      cdp,
-      "active path after inactive close",
-      `(() => ({ activePath: document.querySelector('[data-vr-tab-path].vr-collapsed-tab-fuse')?.dataset.vrTabPath || null }))()`,
-    );
+    const afterFirst = await tabStripState(cdp, "close-X after first");
     if (
       afterFirst.count !== beforeClose.count - 1 ||
-      afterFirst.closeLabel ||
-      afterFirstActive.activePath !== beforeClose.activePath
+      afterFirst.activePath !== beforeClose.activePath
     ) {
       throw new Error(
-        `Collapsed inactive close did not leave the active document alone: ${JSON.stringify({ beforeClose, afterFirst, afterFirstActive })}`,
+        `Strip inactive close did not leave the active document alone: ${JSON.stringify({ beforeClose, afterFirst })}`,
       );
     }
     await screenshot(cdp, OUT_DIR, "viewright-functional-close-x-after-first.png");
     const target2 = await evaluateJson(
       cdp,
       "close-X second target",
-      `(() => { const tabs = [...document.querySelectorAll('[data-vr-tab-path]')]; const el = tabs[1]; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`,
+      `(() => {
+        const tabs = [...document.querySelectorAll('[data-vr-tab-path]')];
+        const el = tabs[1];
+        if (!(el instanceof HTMLElement)) return { ok: false, reason: "missing tab" };
+        // The strip scrolls horizontally — after a removal the scrollport re-anchors to the
+        // active tab, leaving a DOM-indexed sibling clipped out of view. Bring the target tab
+        // into the scrollport before hovering or the × stays display:none.
+        el.scrollIntoView({ block: 'nearest', inline: 'center' });
+        const r = el.getBoundingClientRect();
+        return { ok: true, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      })()`,
     );
+    if (!target2.ok) throw new Error("Strip close-X second target missing");
     await mouseMove(cdp, target2.x, target2.y);
-    await waitFor(
-      cdp,
-      "second close-X appears after fresh hover",
-      "!!document.querySelector('.vr-collapsed-tab-close')",
-    );
-    const close2 = await collapsedCloseRect(cdp, "close-X second rect");
+    await sleep(300);
+    const close2 = await tabCloseRect(cdp, "close-X second rect", 1);
+    if (!close2.w) throw new Error("Strip second close-X never revealed on hover");
     await mouseClick(cdp, close2.x, close2.y);
     await sleep(800);
-    const afterSecond = await collapsedTabState(cdp, "close-X after second");
-    if (afterSecond.count !== beforeClose.count - 2 || afterSecond.closeLabel) {
+    const afterSecond = await tabStripState(cdp, "close-X after second");
+    if (afterSecond.count !== beforeClose.count - 2) {
       throw new Error(
-        `Collapsed close-X second fresh hover did not close the next inactive tab cleanly: ${JSON.stringify({ beforeClose, afterFirst, afterSecond })}`,
+        `Strip second fresh hover did not close the next inactive tab cleanly: ${JSON.stringify({ beforeClose, afterFirst, afterSecond })}`,
       );
     }
     await screenshot(cdp, OUT_DIR, "viewright-functional-close-x-after-second.png");
 
+    // Active tab close: the × is always visible on the selected tab; closing it activates the next.
     const activeTarget = await evaluateJson(
       cdp,
       "active close-X target",
       `(() => {
         const tabs = [...document.querySelectorAll('[data-vr-tab-path]')];
-        const el = tabs.find((tab) => tab.classList.contains('vr-collapsed-tab-fuse')) || tabs.at(-1);
+        const index = tabs.findIndex((tab) => tab.getAttribute('aria-selected') === 'true');
+        const el = tabs[index] ?? tabs.at(-1);
+        el?.scrollIntoView({ block: 'nearest', inline: 'center' });
         const r = el.getBoundingClientRect();
-        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2, index };
       })()`,
     );
     await mouseMove(cdp, activeTarget.x, activeTarget.y);
-    await waitFor(
-      cdp,
-      "active tab close-X appears",
-      "!!document.querySelector('.vr-collapsed-tab-close')",
-    );
+    await sleep(300);
     await screenshot(cdp, OUT_DIR, "viewright-functional-close-x-active-before.png");
-    const activeClose = await collapsedCloseRect(cdp, "active close-X rect");
+    const activeClose = await tabCloseRect(cdp, "active close-X rect", activeTarget.index);
+    if (!activeClose.w) throw new Error("Strip active close-X missing");
     await mouseClick(cdp, activeClose.x, activeClose.y);
     await sleep(800);
-    const afterActive = await collapsedTabState(cdp, "close-X after active tab");
-    if (afterActive.count !== afterSecond.count - 1 || afterActive.closeLabel) {
+    const afterActive = await tabStripState(cdp, "close-X after active tab");
+    if (
+      afterActive.count !== afterSecond.count - 1 ||
+      afterActive.activePath === afterSecond.activePath
+    ) {
       throw new Error(
-        `Collapsed close-X did not close the active tab: ${JSON.stringify({ afterSecond, activeTarget, afterActive })}`,
+        `Strip close-X did not close the active tab: ${JSON.stringify({ afterSecond, activeTarget, afterActive })}`,
       );
     }
     await screenshot(cdp, OUT_DIR, "viewright-functional-close-x-active-after.png");
@@ -2086,6 +2134,18 @@ try {
       cdp,
       "macOS association QA app mounted",
       "!!document.querySelector('[data-vr-content-plane]')",
+    );
+    // The collapsed-sidebar state persists across navigations (vr.sidebar.pinned): expand the
+    // explorer again so the footer Settings control exists before clicking it.
+    await evaluate(
+      cdp,
+      "expand sidebar for macOS association QA",
+      `document.querySelector('button[aria-label="Show sidebar"]')?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "Settings reachable for macOS association QA",
+      `!!document.querySelector('button[aria-label="Settings"]')`,
     );
     await evaluate(
       cdp,
@@ -2143,6 +2203,16 @@ try {
       cdp,
       "Windows association QA app mounted",
       "!!document.querySelector('[data-vr-content-plane]')",
+    );
+    await evaluate(
+      cdp,
+      "expand sidebar for Windows association QA",
+      `document.querySelector('button[aria-label="Show sidebar"]')?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "Settings reachable for Windows association QA",
+      `!!document.querySelector('button[aria-label="Settings"]')`,
     );
     await evaluate(
       cdp,
@@ -2219,7 +2289,7 @@ try {
           routes: routeResults,
           pdfAnnotations,
           panePerformance: { tabPerf, resizePerf, overflowGeometry, overflowScreenshot },
-          collapsedClose: {
+          stripClose: {
             beforeClose,
             focusRoute,
             focusCloseState,
