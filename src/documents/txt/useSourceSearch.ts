@@ -26,6 +26,7 @@ export function useSourceSearch({
     matches: [],
     activeIndex: -1,
   });
+  const searchedDocumentRef = useRef<EditorView["state"]["doc"] | null>(null);
 
   const dispatchSearchHighlights = useCallback(
     (matches: TextMatch[], activeIndex: number) => {
@@ -47,6 +48,7 @@ export function useSourceSearch({
   );
 
   const clearSearch = useCallback(() => {
+    searchedDocumentRef.current = null;
     searchRef.current = {
       query: "",
       options: searchRef.current.options,
@@ -60,6 +62,7 @@ export function useSourceSearch({
     (query: string, options: SearchOptions) => {
       const view = viewRef.current;
       if (!view || !query) {
+        searchedDocumentRef.current = null;
         searchRef.current = { query, options, matches: [], activeIndex: -1 };
         dispatchSearchHighlights([], -1);
         return { count: 0, activeIndex: -1 };
@@ -67,6 +70,7 @@ export function useSourceSearch({
       const source = view.state.doc.toString();
       const matches = findLiteralMatches(source, query, options);
       const activeIndex = matches.length ? 0 : -1;
+      searchedDocumentRef.current = view.state.doc;
       searchRef.current = { query, options, matches, activeIndex };
       dispatchSearchHighlights(matches, activeIndex);
       return { count: matches.length, activeIndex };
@@ -88,6 +92,7 @@ export function useSourceSearch({
         ? selectedIndex
         : Math.min(Math.max(cur.activeIndex, 0), matches.length - 1)
       : -1;
+    searchedDocumentRef.current = view.state.doc;
     searchRef.current = { ...cur, matches, activeIndex };
     dispatchSearchHighlights(matches, activeIndex);
     return { count: matches.length, activeIndex };
@@ -95,6 +100,7 @@ export function useSourceSearch({
 
   const stepSearch = useCallback(
     (delta: number) => {
+      if (viewRef.current?.state.doc !== searchedDocumentRef.current) refreshSearch();
       const cur = searchRef.current;
       const count = cur.matches.length;
       if (!count) return { count: 0, activeIndex: -1 };
@@ -103,7 +109,7 @@ export function useSourceSearch({
       dispatchSearchHighlights(cur.matches, activeIndex);
       return { count, activeIndex };
     },
-    [dispatchSearchHighlights],
+    [dispatchSearchHighlights, refreshSearch, viewRef],
   );
 
   const replaceAndFind = useCallback(
@@ -112,10 +118,14 @@ export function useSourceSearch({
       const cur = searchRef.current;
       if (!view || readOnlyRef.current)
         return { count: cur.matches.length, activeIndex: cur.activeIndex };
+      // CodeMirror maps its selection/decorations on edits; cached match offsets do not move.
+      // Recompute from the live document before selecting or replacing a cached range.
+      if (view.state.doc !== searchedDocumentRef.current) refreshSearch();
+      const current = searchRef.current;
       const matches = all
-        ? findLiteralMatches(view.state.doc.toString(), cur.query, cur.options)
-        : cur.matches[cur.activeIndex]
-          ? [cur.matches[cur.activeIndex]]
+        ? current.matches
+        : current.matches[current.activeIndex]
+          ? [current.matches[current.activeIndex]]
           : [];
       if (matches.length) {
         view.dispatch({
@@ -127,9 +137,9 @@ export function useSourceSearch({
           userEvent: "input.replace",
         });
       }
-      return runFind(cur.query, cur.options);
+      return runFind(current.query, current.options);
     },
-    [readOnlyRef, runFind, viewRef],
+    [readOnlyRef, refreshSearch, runFind, viewRef],
   );
 
   return {

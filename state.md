@@ -2,6 +2,23 @@
 
 Last updated: 2026-10-04
 
+## Windows diagnostics: stale source-search ranges — source repaired
+
+- Windows remains installed at 0.1.84; current source is 0.1.138. Supplied export retains
+  165/3,484 parsed events, including one editor RangeError. All three retained launches reach
+  pane paint within 339 ms; these traces do not establish cause of reported launch hangs.
+- Reproduced exact `Invalid change range 1124 to 1237 (in doc of length 1234)` in current
+  source: Find caches offsets, direct source edits change document, then Replace uses stale
+  ranges. Prefix edits also cause replacement of unrelated text; Find navigation can throw.
+- Find navigation & Replace now refresh matches when immutable CodeMirror document changes,
+  preserving mapped active selection & reusing cache otherwise. Three regressions fail before
+  repair & pass afterward; 33 focused tests, typecheck, formatting & frontend build pass.
+- Full frontend suite: 2,424/2,426 pass. Existing unrelated failures are a Windows path-separator
+  expectation in `dev-tauri.test.mjs` & staged signing-test expectations ahead of release config.
+- Installed logs separately contain two older whole-document range errors (September 6),
+  one native event-loop shutdown panic (September 9) & historical 71-second opens (August 15).
+  Those records lack stack/document context needed to assign a current-source repair.
+
 ## Notarization authentication repair — Mac verified
 
 - Published & pinned `@rightkit/release` 0.2.107. Explicit `apple-dev-notary` profile now

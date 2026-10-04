@@ -117,4 +117,59 @@ describe("source editor search — find must not steal focus from the FindBar", 
     });
     expect(document.querySelectorAll(".cm-vr-searchMatch").length).toBe(0);
   });
+
+  it("rechecks replacement ranges after edits shorten the document", () => {
+    const text = "x".repeat(1124) + "q".repeat(113);
+    const { getProvider, getEditorView } = renderEditor(text);
+    const provider = getProvider();
+    const view = getEditorView();
+    if (!provider || !view) throw new Error("Source editor did not mount");
+
+    act(() => {
+      provider.find("q".repeat(113), { matchCase: true, wholeWord: false });
+      view.dispatch({ changes: { from: 1234, to: 1237, insert: "" } });
+    });
+    expect(view.state.doc.length).toBe(1234);
+
+    let result: SearchResult | undefined;
+    act(() => {
+      result = provider.replace?.("replacement");
+    });
+    expect(result).toEqual({ count: 0, activeIndex: -1 });
+    expect(view.state.doc.toString()).toBe(text.slice(0, 1234));
+  });
+
+  it("replaces the live match after edits shift a selected search result", () => {
+    const { getProvider, getEditorView } = renderEditor("prefix alpha suffix");
+    const provider = getProvider();
+    const view = getEditorView();
+    if (!provider || !view) throw new Error("Source editor did not mount");
+
+    act(() => {
+      provider.find("alpha", { matchCase: true, wholeWord: false });
+      view.dispatch({ changes: { from: 0, insert: "new " } });
+    });
+    act(() => {
+      provider.replace?.("beta");
+    });
+    expect(view.state.doc.toString()).toBe("new prefix beta suffix");
+  });
+
+  it("rechecks search navigation after edits remove every match", () => {
+    const { getProvider, getEditorView } = renderEditor("prefix alpha");
+    const provider = getProvider();
+    const view = getEditorView();
+    if (!provider || !view) throw new Error("Source editor did not mount");
+
+    act(() => {
+      provider.find("alpha", { matchCase: true, wholeWord: false });
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "short" } });
+    });
+    let result: SearchResult | undefined;
+    act(() => {
+      result = provider.next();
+    });
+    expect(result).toEqual({ count: 0, activeIndex: -1 });
+    expect(view.state.doc.toString()).toBe("short");
+  });
 });
