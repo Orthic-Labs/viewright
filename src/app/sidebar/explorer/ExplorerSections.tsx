@@ -297,13 +297,13 @@ export function ExplorerSections({
       });
     }
     for (const entry of recents) {
-      if (files.has(entry.token)) continue;
-      files.set(entry.token, {
-        path: entry.token,
+      const path = entry.displayPath ?? entry.token;
+      if (files.has(path)) continue;
+      files.set(path, {
+        path,
         name: entry.displayName,
         format: entry.format,
-        open: () =>
-          openPaths.has(entry.token) ? onActivate(entry.token) : void onOpenRecent(entry),
+        open: () => (openPaths.has(path) ? onActivate(path) : void onOpenRecent(entry)),
       });
     }
     for (const listing of tree.dirs.values()) {

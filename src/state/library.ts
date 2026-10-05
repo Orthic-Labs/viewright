@@ -12,6 +12,8 @@ export interface FileEntry {
   /** Opaque backend token for a known file. This is not a filesystem path. */
   token: string;
   displayName: string;
+  /** Location metadata for identity/display only. Opening still exchanges token for a grant. */
+  displayPath?: string;
   format: DocFormat;
   /** Last-opened time in epoch ms (recent_files.opened_at × 1000). Undefined when unavailable. */
   openedAt?: number;
@@ -32,6 +34,7 @@ async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T
 interface RawEntry {
   path: string;
   display_name: string;
+  display_path?: string;
   format: DocFormat;
   /** Unix epoch seconds; absent from older persisted payloads. */
   opened_at?: number;
@@ -41,6 +44,7 @@ function map(rows: RawEntry[]): FileEntry[] {
   return rows.map((r) => ({
     token: r.path,
     displayName: r.display_name,
+    displayPath: r.display_path,
     format: r.format,
     openedAt: r.opened_at ? r.opened_at * 1000 : undefined,
   }));

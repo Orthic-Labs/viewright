@@ -165,6 +165,36 @@ describe("Sidebar", () => {
     expect(onOpenPath).not.toHaveBeenCalled();
   });
 
+  it("deduplicates opaque recent tokens with open paths & keeps same-named distinct files", () => {
+    const onActivate = vi.fn();
+    renderSidebar({
+      recents: [
+        {
+          token: "known:first",
+          displayPath: "/one/notes.md",
+          displayName: "notes.md",
+          format: "md",
+        },
+        {
+          token: "known:second",
+          displayPath: "/two/notes.md",
+          displayName: "notes.md",
+          format: "md",
+        },
+      ],
+      openPaths: new Set(["/one/notes.md"]),
+      onActivate,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Search documents" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Document name" }), {
+      target: { value: "notes" },
+    });
+    const results = screen.getAllByRole("button", { name: "notes.md" });
+    expect(results).toHaveLength(2);
+    fireEvent.click(results[0]);
+    expect(onActivate).toHaveBeenCalledWith("/one/notes.md");
+  });
+
   it("opens recents through onOpenRecent", async () => {
     const onOpenRecent = vi.fn();
     const recents: FileEntry[] = [{ token: "recent-token", displayName: "notes.md", format: "md" }];

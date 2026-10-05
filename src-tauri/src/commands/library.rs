@@ -10,13 +10,25 @@ fn clamp_recent_limit(limit: Option<i64>) -> i64 {
     limit.unwrap_or(20).clamp(1, 50)
 }
 
-fn tokenized_entries(entries: Vec<FileEntry>, broker: &PathBroker) -> Vec<FileEntry> {
+#[derive(serde::Serialize)]
+pub struct RecentEntry {
+    #[serde(flatten)]
+    entry: FileEntry,
+    // Location metadata only. Opening still requires exchanging the one-shot token.
+    display_path: String,
+}
+
+fn tokenized_entries(entries: Vec<FileEntry>, broker: &PathBroker) -> Vec<RecentEntry> {
     entries
         .into_iter()
         .filter_map(|mut entry| {
             let token = broker.register_known_stored_path(&entry.path).ok()?;
+            let display_path = entry.path.clone();
             entry.path = token;
-            Some(entry)
+            Some(RecentEntry {
+                entry,
+                display_path,
+            })
         })
         .collect()
 }
@@ -31,7 +43,7 @@ fn tokenized_entries(entries: Vec<FileEntry>, broker: &PathBroker) -> Vec<FileEn
 pub async fn list_recent(
     limit: Option<i64>,
     app: AppHandle,
-) -> Result<Vec<FileEntry>, ViewRightError> {
+) -> Result<Vec<RecentEntry>, ViewRightError> {
     tauri::async_runtime::spawn_blocking(move || {
         let db = app.state::<Db>();
         let broker = app.state::<PathBroker>();
@@ -254,7 +266,34 @@ pub async fn clear_session(app: AppHandle) -> Result<(), ViewRightError> {
 
 #[cfg(test)]
 mod tests {
-    use super::clamp_recent_limit;
+    use super::{clamp_recent_limit, tokenized_entries};
+    use crate::{path_broker::PathBroker, persistence::FileEntry};
+
+    #[test]
+    fn recent_identity_metadata_preserves_token_only_access() {
+        let path = std::env::temp_dir().join(format!(
+            "viewright-recent-identity-{}.txt",
+            std::process::id()
+        ));
+        std::fs::write(&path, "fixture").unwrap();
+        let broker = PathBroker::default();
+        let stored = path.to_str().unwrap().to_string();
+        let rows = tokenized_entries(
+            vec![FileEntry {
+                path: stored.clone(),
+                display_name: "fixture.txt".into(),
+                format: "txt".into(),
+                opened_at: 0,
+            }],
+            &broker,
+        );
+        assert_eq!(rows[0].display_path, stored);
+        assert!(rows[0].entry.path.starts_with("known:"));
+        assert!(broker.require_existing_file(&stored).is_err());
+        assert!(broker.grant_known_token(&rows[0].entry.path).is_ok());
+        assert!(broker.grant_known_token(&rows[0].entry.path).is_err());
+        std::fs::remove_file(path).unwrap();
+    }
 
     #[test]
     fn clamps_recent_limit_to_sane_range() {
