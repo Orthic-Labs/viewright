@@ -77,7 +77,7 @@ export function MarkdownDocumentBody({
                   data-vr-export-state="ready"
                   onMouseDown={exportMode ? undefined : onArticleMouseDown}
                   onClick={exportMode ? undefined : onArticleClick}
-                  className="reading mx-auto box-border w-full max-w-[96rem] px-6 py-10 sm:px-8 lg:px-12"
+                  className="reading vr-reading-measure mx-auto box-border w-full py-10"
                 >
                   {model.blocks.map((block, index) => {
                     const sourceLine = block.kind === "plain" ? firstSourceLine(block.nodes) : null;

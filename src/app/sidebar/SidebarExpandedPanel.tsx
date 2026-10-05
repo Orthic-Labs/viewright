@@ -8,6 +8,7 @@ import { MagnifyingGlass } from "@phosphor-icons/react/dist/icons/MagnifyingGlas
 import { Palette } from "@phosphor-icons/react/dist/icons/Palette";
 import { FolderOpen } from "@phosphor-icons/react/dist/icons/FolderOpen";
 import { AppearanceMenu } from "../../settings/AppearanceMenu";
+import { formatShortcut } from "../../platform";
 import type { SidebarProps } from "../Sidebar";
 import { PanelIcon, PlusIcon } from "./SidebarIcons";
 import { HeaderBtn } from "./SidebarPrimitives";
@@ -30,6 +31,7 @@ export function SidebarExpandedPanel({
   onNew,
   onOpenSettings,
   onSearchAll,
+  onOpenPalette,
   titlebarSlot,
   sidebarWidth,
   startWidthResize,
@@ -95,6 +97,24 @@ export function SidebarExpandedPanel({
           onNew={onNew}
           onOpenDialog={onOpenDialog}
         />
+      )}
+
+      {/* Documents & commands launcher — opens the command palette (existing palette,
+          Ctrl/Cmd+Shift+P). The separate magnifier button above stays file-search. */}
+      {onOpenPalette && (
+        <button
+          type="button"
+          onClick={onOpenPalette}
+          data-vr-palette-launcher
+          title="Documents & commands"
+          className="vr-focus mx-3 mb-1.5 mt-0.5 flex h-8 shrink-0 items-center gap-2 rounded-md border border-line bg-panel-2/60 px-2.5 font-sans text-xs text-muted hover:bg-panel-2 hover:text-paper"
+        >
+          <MagnifyingGlass size={13} weight="regular" className="shrink-0" />
+          <span className="min-w-0 flex-1 truncate text-left">Documents &amp; commands</span>
+          <kbd className="shrink-0 rounded border border-line bg-ink/60 px-1.5 py-0.5 font-mono text-[10px] leading-none text-paper/80">
+            {formatShortcut("Ctrl+Shift+P")}
+          </kbd>
+        </button>
       )}
 
       <ExplorerSections

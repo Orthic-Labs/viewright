@@ -36,6 +36,9 @@ export interface Settings {
   fontSizePx: number;
   sourceFontSizePx: number;
   lineHeight: number;
+  /** Prose measure for the Markdown reading column (px). Wide tables and code fences may still
+   *  break out of it; other formats keep their own surface sizing. */
+  readingWidthPx: number;
   contrast: "normal" | "high";
   /** Soft-wrap long lines in the text editor (Notepad's Word Wrap). */
   wordWrap: boolean;
@@ -87,6 +90,7 @@ const DEFAULTS: Settings = {
   fontSizePx: 16,
   sourceFontSizePx: 12,
   lineHeight: 1.7,
+  readingWidthPx: 700,
   contrast: "normal",
   wordWrap: true,
   spellcheck: true,
@@ -172,7 +176,13 @@ function migrate(raw: string): Settings {
   parsed.themeId = bodyTheme ?? baseTheme;
   parsed.shellThemeId = null;
   parsed.bodyThemeId = null;
-  return { ...DEFAULTS, ...parsed };
+  const merged = { ...DEFAULTS, ...parsed };
+  // Clamp the persisted measure so a corrupt or hand-edited payload can't lay out an absurd column.
+  merged.readingWidthPx = Math.min(
+    1100,
+    Math.max(480, Number(merged.readingWidthPx) || DEFAULTS.readingWidthPx),
+  );
+  return merged;
 }
 
 /** Sync fast path: localStorage only. Never touches the SQLite mirror — hydration from the mirror
@@ -308,6 +318,7 @@ function applySettings(settings: Settings) {
     "--doc-size": `${settings.fontSizePx}px`,
     "--source-size": `${settings.sourceFontSizePx}px`,
     "--doc-leading": String(settings.lineHeight),
+    "--doc-measure": `${settings.readingWidthPx}px`,
     "--doc-fg":
       settings.contrast === "high" ? t.paper : `color-mix(in srgb, ${t.paper} 90%, transparent)`,
   };

@@ -100,9 +100,11 @@ export function CodeBlock({ code, lang }: { code: string; lang: string | null })
   return (
     <div
       data-vr-export-state={html ? "ready" : "loading"}
-      className="group/code relative my-4 overflow-hidden rounded-lg border border-line"
+      className="group/code vr-md-code relative my-4 overflow-hidden rounded-lg border border-line"
     >
-      <div className="flex items-center justify-between border-b border-line bg-panel px-3 py-1 font-mono text-[10px] text-muted-2">
+      {/* Language as a corner label (polish pass) — no full-width header strip; the code surface
+          keeps top padding so the first line clears the overlay. */}
+      <div className="pointer-events-none absolute right-2.5 top-1.5 z-10 flex items-center gap-2 font-mono text-[10px] text-muted-2">
         <span>{lang || "text"}</span>
         <button
           type="button"
@@ -110,7 +112,7 @@ export function CodeBlock({ code, lang }: { code: string; lang: string | null })
           onClick={copy}
           title="Copy code"
           aria-label="Copy code"
-          className="vr-press vr-focus rounded opacity-0 transition-opacity hover:text-copper-hi group-hover/code:opacity-100 focus:opacity-100"
+          className="vr-press vr-focus pointer-events-auto rounded opacity-0 transition-opacity hover:text-copper-hi group-hover/code:opacity-100 focus:opacity-100"
         >
           {copied ? "copied" : "copy"}
         </button>
@@ -122,9 +124,12 @@ export function CodeBlock({ code, lang }: { code: string; lang: string | null })
       )}
       {html ? (
         // biome-ignore lint/security/noDangerouslySetInnerHtml: Shiki returns escaped token markup for code highlighting.
-        <div className="shiki-host overflow-auto" dangerouslySetInnerHTML={{ __html: html }} />
+        <div
+          className="shiki-host overflow-auto pt-5"
+          dangerouslySetInnerHTML={{ __html: html }}
+        />
       ) : (
-        <pre className="overflow-auto bg-panel p-3 font-mono text-sm text-paper/85">
+        <pre className="overflow-auto bg-panel p-3 pt-7 font-mono text-sm text-paper/85">
           <code>{code}</code>
         </pre>
       )}

@@ -12,6 +12,9 @@ pub struct FileEntry {
     pub path: String,
     pub display_name: String,
     pub format: String,
+    /// Unix epoch seconds of the last open (recent_files.opened_at). 0 for rows written by a
+    /// schema that predates the column — the renderer treats missing values as "no time shown".
+    pub opened_at: i64,
 }
 
 /// One row of `pinned_files` for `list_pins`. `kind` is "file" (openable documents) or
@@ -255,7 +258,7 @@ impl Db {
     pub fn list_recent(&self, limit: i64) -> rusqlite::Result<Vec<FileEntry>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
-            "SELECT path, display_name, format FROM recent_files ORDER BY opened_at DESC LIMIT ?1",
+            "SELECT path, display_name, format, opened_at FROM recent_files ORDER BY opened_at DESC LIMIT ?1",
         )?;
         let rows = stmt
             .query_map([limit], |r| {
@@ -263,6 +266,7 @@ impl Db {
                     path: r.get(0)?,
                     display_name: r.get(1)?,
                     format: r.get(2)?,
+                    opened_at: r.get(3)?,
                 })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;

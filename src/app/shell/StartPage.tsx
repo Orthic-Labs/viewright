@@ -1,8 +1,7 @@
-// Wave 3 Start page — replaces the old centered action-tile stack. Centred app name, one-line
-// promise built only from FEATURES-backed formats, the four entry actions as pills, then a
-// "Recent" grid of file cards. All data is real: recents come from the library DB and open through
-// the existing recent-open path; the parent folder is derived from the recents token, which the
-// backend maps from the file path (see mapFileEntry in src/state/library.ts).
+// Start page — centred wordmark, one-line promise built only from FEATURES-backed formats, the
+// entry actions (Open primary; New/Paste/Open URL secondary), then a "Recent" row list with path
+// and last-opened time. All data is real: recents come from the library DB and open through the
+// existing recent-open path (see mapFileEntry in src/state/library.ts).
 import type { CSSProperties, ReactNode } from "react";
 import { ClipboardText } from "@phosphor-icons/react/dist/icons/ClipboardText";
 import { FolderOpen } from "@phosphor-icons/react/dist/icons/FolderOpen";
@@ -11,7 +10,6 @@ import { NotePencil } from "@phosphor-icons/react/dist/icons/NotePencil";
 import { FileTypeIcon } from "../../documents/FileTypeIcon";
 import type { FileEntry } from "../../state/library";
 import { formatShortcut, isMac } from "../../platform";
-import { pathBase, pathFolder } from "../sidebar/SidebarPathUtils";
 
 export function StartPage({
   onNew,
@@ -31,10 +29,10 @@ export function StartPage({
   return (
     <div className="flex min-h-full w-full flex-col items-center justify-center gap-9 px-6 py-10 text-center">
       <section className="vr-rise flex flex-col items-center">
-        <h1 className="font-sans text-[30px] font-semibold leading-tight tracking-[-0.02em] text-paper">
-          ViewRight
+        <h1 className="[font-family:var(--font-wordmark)] text-[42px] leading-none tracking-[0.01em] text-paper">
+          View<span className="text-copper">Right</span>
         </h1>
-        <p className="mt-2 max-w-[440px] text-balance font-sans text-sm leading-relaxed text-muted">
+        <p className="mt-3 max-w-[440px] text-balance font-sans text-sm leading-relaxed text-muted">
           Open Markdown, text, HTML, Word documents, images and PDFs. Files stay on this computer.
         </p>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
@@ -69,15 +67,15 @@ export function StartPage({
         className="vr-rise w-full max-w-[640px] rounded-2xl border border-dashed border-line p-5"
         style={{ "--rise-delay": "90ms" } as CSSProperties}
       >
-        <div className="mb-4 flex items-baseline justify-between gap-3 px-1 text-left">
+        <div className="mb-3 flex items-baseline justify-between gap-3 px-1 text-left">
           <h2 className="font-sans text-[13px] font-semibold text-paper">Recent</h2>
           <span className="font-sans text-xs text-muted-2">Drop files anywhere to open them</span>
         </div>
         {recents && recents.length > 0 && onOpenRecent ? (
-          <ul className="grid justify-center gap-3 [grid-template-columns:repeat(auto-fill,92px)]">
+          <ul className="flex flex-col gap-0.5">
             {recents.slice(0, 8).map((entry) => (
               <li key={entry.token}>
-                <RecentTile entry={entry} onOpen={() => onOpenRecent(entry)} />
+                <RecentRow entry={entry} onOpen={() => onOpenRecent(entry)} />
               </li>
             ))}
           </ul>
@@ -140,29 +138,46 @@ function StartAction({
   );
 }
 
-// 92×118 recent card: the format tile on top, file name, then the parent folder in the mono accent
-// face. The folder is display-only — derived from the token (the recents backend maps token←path).
-function RecentTile({ entry, onOpen }: { entry: FileEntry; onOpen: () => void }) {
-  // Parent folder NAME for the tile; the full path stays on the button's title tooltip.
-  const folder = pathBase(pathFolder(entry.token)) || pathFolder(entry.token);
+/** Compact relative time for the recents row: "just now", minutes, hours, days, then a date. */
+function recentTimeLabel(openedAt: number | undefined): string | null {
+  if (!openedAt) return null;
+  const delta = Date.now() - openedAt;
+  if (delta < 0) return null;
+  const mins = Math.floor(delta / 60_000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d ago`;
+  const d = new Date(openedAt);
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+// Recent row: format icon, file name, the full path (mono, truncated), last-opened time.
+function RecentRow({ entry, onOpen }: { entry: FileEntry; onOpen: () => void }) {
+  const time = recentTimeLabel(entry.openedAt);
   return (
     <button
       type="button"
       onClick={onOpen}
       title={entry.token}
       aria-label={`Open ${entry.displayName}`}
-      className="vr-press vr-focus flex h-[118px] w-[92px] flex-col items-center rounded-xl border border-line bg-panel px-1.5 pb-2 pt-3 text-center hover:border-muted-2 hover:bg-panel-2"
+      className="vr-press vr-focus flex h-9 w-full items-center gap-2.5 rounded-lg px-2 text-left hover:bg-panel-2"
     >
       {/* The icon carries its own role="img"+label; the button's aria-label already names the file. */}
-      <span aria-hidden className="flex">
-        <FileTypeIcon format={entry.format} path={entry.token} size={36} />
+      <span aria-hidden className="flex w-5 shrink-0 justify-center text-muted-2">
+        <FileTypeIcon format={entry.format} path={entry.token} size={16} />
       </span>
-      <span className="mt-auto w-full truncate font-sans text-[11px] font-medium text-paper">
+      <span className="shrink-0 truncate font-sans text-[12.5px] font-medium text-paper [max-width:38%]">
         {entry.displayName}
       </span>
-      <span className="mt-0.5 w-full truncate font-mono text-[9px] leading-tight text-muted-2">
-        {folder}
+      <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-muted-2">
+        {entry.token}
       </span>
+      {time && (
+        <span className="shrink-0 font-mono text-[10.5px] tabular-nums text-muted-2">{time}</span>
+      )}
     </button>
   );
 }

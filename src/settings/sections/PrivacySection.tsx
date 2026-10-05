@@ -49,7 +49,7 @@ export function PrivacySection() {
                 // Clipboard access is permission-gated; leaving the log on screen is sufficient.
               });
           }}
-          className="vr-press vr-focus mr-2 rounded border border-line px-3 py-1.5 font-mono text-xs text-muted hover:border-copper hover:text-copper-hi"
+          className="vr-press vr-focus mr-2 rounded border border-line px-3 py-1.5 font-sans text-xs text-muted hover:border-copper hover:text-copper-hi"
         >
           Copy diagnostic log
         </button>
@@ -58,7 +58,7 @@ export function PrivacySection() {
           onClick={() => {
             void clearAllDiagnostics().then(() => setCleared(true));
           }}
-          className="vr-press vr-focus rounded border border-line px-3 py-1.5 font-mono text-xs text-muted hover:border-copper hover:text-copper-hi"
+          className="vr-press vr-focus rounded border border-line px-3 py-1.5 font-sans text-xs text-muted hover:border-copper hover:text-copper-hi"
         >
           Clear diagnostic log
         </button>

@@ -597,7 +597,7 @@ try {
         await evaluate(
           cdp,
           "open md paragraph style menu",
-          `document.querySelector('#vr-main-content button[aria-label="Paragraph style"]')?.click()`,
+          `document.querySelector('[data-vr-doc-bar] button[aria-label="Paragraph style"]')?.click()`,
         );
         await waitFor(
           cdp,
@@ -766,7 +766,7 @@ try {
         await evaluate(
           cdp,
           "open markdown source",
-          `document.querySelector('#vr-main-content button[aria-label="Open raw Markdown source"]')?.click()`,
+          `document.querySelector('button[aria-label="Show raw Markdown source"]')?.click()`,
         );
         await waitFor(cdp, "md source editor visible", `!!document.querySelector('.cm-editor')`);
         const sourceLayout = await evaluateJson(
@@ -829,7 +829,7 @@ try {
         await evaluate(
           cdp,
           "return to live markdown editor",
-          `document.querySelector('button[aria-label="Return to live Markdown editor"]')?.click()`,
+          `document.querySelector('button[aria-label="Show live editor"]')?.click()`,
         );
         await waitFor(
           cdp,
@@ -1104,11 +1104,23 @@ try {
     await waitFor(cdp, "FreeText dirtied document", QA_ACTIVE_TAB_DIRTY);
     await appShortcut(cdp, "s", "KeyS");
     try {
-      await waitFor(
-        cdp,
-        "FreeText saved",
-        `!(${QA_ACTIVE_TAB_DIRTY}) && (window.__viewrightQa.pdfDiskLatin1(${JSON.stringify(pdfPath)}) ?? '').includes('/FreeText')`,
-      );
+      try {
+        await waitFor(
+          cdp,
+          "FreeText saved",
+          `!(${QA_ACTIVE_TAB_DIRTY}) && (window.__viewrightQa.pdfDiskLatin1(${JSON.stringify(pdfPath)}) ?? '').includes('/FreeText')`,
+          15_000,
+        );
+      } catch {
+        // A late pdf.js annotation-commit event can trip the stale-plan guard mid-save
+        // ("edits changed while save was preparing; save again") — the app asks for one retry.
+        await appShortcut(cdp, "s", "KeyS");
+        await waitFor(
+          cdp,
+          "FreeText saved after retry",
+          `!(${QA_ACTIVE_TAB_DIRTY}) && (window.__viewrightQa.pdfDiskLatin1(${JSON.stringify(pdfPath)}) ?? '').includes('/FreeText')`,
+        );
+      }
     } catch (error) {
       const diagnostic = await evaluateJson(
         cdp,
@@ -1426,8 +1438,8 @@ try {
     await waitFor(
       cdp,
       "native table context toolbar",
-      `!!document.querySelector('#vr-main-content button[aria-label="Row"], #vr-main-content button[title="Row"]') ||
-       [...document.querySelectorAll('#vr-main-content button')].some((b) => /^Table \\d+×\\d+$/.test(b.textContent?.trim() ?? ''))`,
+      `!!document.querySelector('[data-vr-doc-bar] button[aria-label="Row"], [data-vr-doc-bar] button[title="Row"], #vr-main-content button[aria-label="Row"], #vr-main-content button[title="Row"]') ||
+       [...document.querySelectorAll('[data-vr-doc-bar] button, #vr-main-content button')].some((b) => /^Table \\d+×\\d+$/.test(b.textContent?.trim() ?? ''))`,
     );
     const tableCellPoint = await evaluateJson(
       cdp,
@@ -1470,7 +1482,7 @@ try {
       await evaluate(
         cdp,
         `open Markdown ${trigger} menu`,
-        `document.querySelector('#vr-main-content button[aria-label=${JSON.stringify(trigger)}]')?.click()`,
+        `document.querySelector('[data-vr-doc-bar] button[aria-label=${JSON.stringify(trigger)}], #vr-main-content button[aria-label=${JSON.stringify(trigger)}]')?.click()`,
       );
       await waitFor(
         cdp,
@@ -1493,7 +1505,7 @@ try {
                 const rows = [...(table?.querySelectorAll('tr') ?? [])];
                 return rows.length === ${Number(expectedShape[1])} && rows.every((row) => row.querySelectorAll('th, td').length === ${Number(expectedShape[2])});
               })()`
-            : `[...document.querySelectorAll('#vr-main-content button')].some((button) => button.textContent?.trim() === ${JSON.stringify(expectedLabel)})`,
+            : `[...document.querySelectorAll('[data-vr-doc-bar] button, #vr-main-content button')].some((button) => button.textContent?.trim() === ${JSON.stringify(expectedLabel)})`,
         );
       }
     };
@@ -1543,7 +1555,7 @@ try {
     await evaluate(
       cdp,
       "return from exact Markdown table source",
-      `document.querySelector('button[aria-label="Return to live Markdown editor"]')?.click()`,
+      `document.querySelector('button[aria-label="Show live editor"]')?.click()`,
     );
     await waitFor(
       cdp,
@@ -1714,14 +1726,14 @@ try {
       "Mermaid exact Source fallback",
       `(() => {
         const source = document.querySelector('.cm-content')?.textContent ?? '';
-        return document.querySelector('button[aria-label="Return to live Markdown editor"]')
+        return document.querySelector('button[aria-label="Show live editor"]')
           && source.includes('qaBrowserEdit');
       })()`,
     );
     await evaluate(
       cdp,
       "return from Mermaid Source fallback",
-      `document.querySelector('button[aria-label="Return to live Markdown editor"]')?.click()`,
+      `document.querySelector('button[aria-label="Show live editor"]')?.click()`,
     );
     await waitFor(
       cdp,
@@ -1972,7 +1984,7 @@ try {
     await waitFor(
       cdp,
       "sidebar collapsed",
-      "!!document.querySelector('button[aria-label=\"Show sidebar\"]')",
+      "!!document.querySelector('button[aria-label^=\"Show sidebar\"]')",
     );
     await sleep(500);
 
@@ -2133,7 +2145,7 @@ try {
     await evaluate(
       cdp,
       "expand sidebar for macOS association QA",
-      `document.querySelector('button[aria-label="Show sidebar"]')?.click()`,
+      `document.querySelector('button[aria-label^="Show sidebar"]')?.click()`,
     );
     await waitFor(
       cdp,
@@ -2200,7 +2212,7 @@ try {
     await evaluate(
       cdp,
       "expand sidebar for Windows association QA",
-      `document.querySelector('button[aria-label="Show sidebar"]')?.click()`,
+      `document.querySelector('button[aria-label^="Show sidebar"]')?.click()`,
     );
     await waitFor(
       cdp,

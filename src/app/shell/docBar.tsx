@@ -1,8 +1,8 @@
-// One docked document bar for every format: App renders a single top row (status capsule on the
-// left, the active format's tool capsule in the centre, view tools on the right). Each format
-// keeps owning its tool capsule but renders it through <DocBar>, which portals it into App's
-// centre slot while that document's pane is active. Inactive (kept-alive) panes render nothing,
-// and outside the App shell (unit tests, standalone views) the bar renders in place.
+// One docked document bar for every format: App renders a single top row (the active format's
+// tools on the left, view tools on the right; the bottom status row carries path + stats + save
+// state). Each format keeps owning its tool row but renders it through <DocBar>, which portals
+// it into App's slot while that document's pane is active. Inactive (kept-alive) panes render
+// nothing, and outside the App shell (unit tests, standalone views) the bar renders in place.
 import { createContext, useContext, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 

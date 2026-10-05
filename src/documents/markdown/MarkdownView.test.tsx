@@ -55,7 +55,7 @@ describe("MarkdownView keyboard selection", () => {
     expect(window.getSelection()?.toString() ?? "").toBe("");
   });
 
-  it("uses a wider preview surface and contains horizontal overflow", () => {
+  it("centres the prose measure and contains horizontal overflow", () => {
     renderView(
       <MarkdownView
         source={"| one | two |\n| --- | --- |\n| alpha | beta |"}
@@ -64,7 +64,9 @@ describe("MarkdownView keyboard selection", () => {
     );
 
     const article = screen.getByRole("article");
-    expect(article.className).toContain("max-w-[96rem]");
+    // The centred measure now lives in .vr-reading-measure (Settings.readingWidthPx →
+    // --doc-measure) instead of a hard max-w utility.
+    expect(article.className).toContain("vr-reading-measure");
     expect(article.className).toContain("box-border");
     expect(article.closest(".overflow-x-hidden")).toBeTruthy();
     expect(document.querySelector(".overflow-x-auto table")).toBeTruthy();

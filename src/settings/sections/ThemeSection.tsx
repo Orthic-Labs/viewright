@@ -33,6 +33,7 @@ export function ThemeSection() {
                 name={preset.name}
                 colors={[preset.tokens.chrome, preset.tokens.ink, preset.tokens.paper]}
                 selected={settings.themeId === preset.id}
+                resolved={settings.themeId === "auto" && theme.id === preset.id}
                 onSelect={() => update({ themeId: preset.id })}
               />
             ))}
@@ -40,7 +41,7 @@ export function ThemeSection() {
           <button
             type="button"
             onClick={reset}
-            className="vr-press vr-focus rounded-md border border-line px-2.5 py-1.5 font-mono text-xs text-muted hover:bg-panel hover:text-paper"
+            className="vr-press vr-focus rounded-md border border-line px-2.5 py-1.5 font-sans text-xs text-muted hover:bg-panel hover:text-paper"
           >
             Reset
           </button>
@@ -68,11 +69,14 @@ function ThemeSwatch({
   name,
   colors,
   selected,
+  resolved = false,
   onSelect,
 }: {
   name: string;
   colors: string[];
   selected: boolean;
+  /** While "Auto" is the selection, this marks the theme the OS actually resolved to. */
+  resolved?: boolean;
   onSelect: () => void;
 }) {
   return (
@@ -80,9 +84,9 @@ function ThemeSwatch({
       type="button"
       aria-label={`Theme: ${name}`}
       aria-pressed={selected}
-      title={name}
+      title={resolved ? `${name} (Auto)` : name}
       onClick={onSelect}
-      className={`vr-press vr-focus min-w-0 rounded-md border p-1.5 text-left transition-colors ${
+      className={`vr-press vr-focus relative min-w-0 rounded-md border p-1.5 text-left transition-colors ${
         selected ? "border-copper ring-1 ring-copper/35" : "border-line hover:border-muted-2"
       }`}
     >
@@ -92,10 +96,17 @@ function ThemeSwatch({
         ))}
       </span>
       <span
-        className={`block truncate font-mono text-[10px] ${selected ? "text-paper" : "text-muted"}`}
+        className={`block truncate font-sans text-[10px] ${selected ? "text-paper" : "text-muted"}`}
       >
         {name}
       </span>
+      {resolved && (
+        <span
+          aria-hidden
+          data-vr-theme-resolved
+          className="absolute -top-1 right-1 h-2 w-2 rounded-full bg-paper ring-1 ring-line"
+        />
+      )}
     </button>
   );
 }
@@ -115,7 +126,7 @@ function AccentChoices({
 }) {
   return (
     <ThemeGroup title={title} hint={hint}>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-1.5">
         {ACCENT_PRESETS.map((accent) => {
           const selected = selectedId === accent.id;
           return (
@@ -126,11 +137,20 @@ function AccentChoices({
               aria-label={`${title}: ${accent.name}`}
               aria-pressed={selected}
               onClick={() => onSelect(accent.id)}
-              className={`vr-press vr-focus h-8 w-8 rounded-md border p-1 ${
+              className={`vr-press vr-focus flex w-12 flex-col items-center gap-1 rounded-md border p-1 ${
                 selected ? "border-paper ring-2 ring-paper/20" : "border-line hover:border-muted-2"
               }`}
             >
-              <span className="block h-full w-full rounded" style={{ background: accent[mode] }} />
+              <span
+                className="block h-6 w-full rounded-sm"
+                style={{ background: accent[mode] }}
+              />
+              <span
+                aria-hidden
+                className={`w-full truncate text-center font-sans text-[9px] leading-tight ${selected ? "text-paper" : "text-muted"}`}
+              >
+                {accent.name}
+              </span>
             </button>
           );
         })}
@@ -141,7 +161,7 @@ function AccentChoices({
 
 function ThemeLabel({ children }: { children: string }) {
   return (
-    <div className="mb-1.5 font-mono text-[9px] uppercase tracking-[0.18em] text-muted-2">
+    <div className="mb-1.5 font-sans text-[9px] font-semibold uppercase tracking-[0.18em] text-muted-2">
       {children}
     </div>
   );

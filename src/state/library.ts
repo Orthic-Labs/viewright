@@ -13,6 +13,8 @@ export interface FileEntry {
   token: string;
   displayName: string;
   format: DocFormat;
+  /** Last-opened time in epoch ms (recent_files.opened_at × 1000). Undefined when unavailable. */
+  openedAt?: number;
 }
 
 export interface OpenFileEntry {
@@ -31,22 +33,41 @@ interface RawEntry {
   path: string;
   display_name: string;
   format: DocFormat;
+  /** Unix epoch seconds; absent from older persisted payloads. */
+  opened_at?: number;
 }
 
 function map(rows: RawEntry[]): FileEntry[] {
-  return rows.map((r) => ({ token: r.path, displayName: r.display_name, format: r.format }));
+  return rows.map((r) => ({
+    token: r.path,
+    displayName: r.display_name,
+    format: r.format,
+    openedAt: r.opened_at ? r.opened_at * 1000 : undefined,
+  }));
 }
 
 export async function listRecent(): Promise<FileEntry[]> {
   if (isBrowserQaMode()) {
+    const now = Date.now();
     return [
-      { token: "D:\\ViewRight QA\\source-notes.md", displayName: "source-notes.md", format: "md" },
+      {
+        token: "D:\\ViewRight QA\\source-notes.md",
+        displayName: "source-notes.md",
+        format: "md",
+        openedAt: now - 12 * 60_000,
+      },
       {
         token: "D:\\ViewRight QA\\local-preview.html",
         displayName: "local-preview.html",
         format: "html",
+        openedAt: now - 3 * 3_600_000,
       },
-      { token: "D:\\ViewRight QA\\scratch.txt", displayName: "scratch.txt", format: "txt" },
+      {
+        token: "D:\\ViewRight QA\\scratch.txt",
+        displayName: "scratch.txt",
+        format: "txt",
+        openedAt: now - 26 * 3_600_000,
+      },
     ];
   }
   if (!inTauri()) return [];

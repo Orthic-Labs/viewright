@@ -165,6 +165,42 @@ function AppearancePopover({
             Reset
           </button>
         </div>
+        {!sourceSurface && doc.format === "md" && (
+          <>
+            <h4
+              id="vr-aa-width-label"
+              className="mb-1.5 mt-3 font-sans text-[11px] font-semibold text-muted-2"
+            >
+              Column width
+            </h4>
+            <div aria-labelledby="vr-aa-width-label">
+              <input
+                type="range"
+                aria-label="Reading column width"
+                min={560}
+                max={960}
+                step={20}
+                value={settings.readingWidthPx}
+                onChange={(e) => update({ readingWidthPx: Number(e.target.value) })}
+                className="w-full accent-[var(--copper)]"
+              />
+              <div className="mt-1 flex items-center justify-between px-0.5">
+                <span className="font-mono text-[11px] tabular-nums text-muted-2">
+                  {settings.readingWidthPx}px
+                </span>
+                <button
+                  type="button"
+                  disabled={settings.readingWidthPx === 700}
+                  onClick={() => update({ readingWidthPx: 700 })}
+                  title="Reset column width"
+                  className="vr-press vr-focus rounded-md px-2 py-1 font-sans text-[11px] text-muted hover:bg-paper/5 hover:text-paper disabled:opacity-40"
+                >
+                  Reset
+                </button>
+              </div>
+            </div>
+          </>
+        )}
         {!sourceSurface && (
           <>
             <h4

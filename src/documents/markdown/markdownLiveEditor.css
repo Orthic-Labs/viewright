@@ -40,13 +40,12 @@
   border-right: 0;
 }
 
+/* Sentence-case headers (polish pass): a quiet medium-weight label row, not tracked capitals. */
 .vr-pm-markdown-doc .vr-pm-table-header {
-  color: var(--doc-fg);
+  color: var(--muted);
   font-family: var(--font-sans);
-  font-size: 0.76em;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 0.8em;
+  font-weight: 500;
   background: color-mix(in srgb, var(--reader-line) 34%, transparent);
 }
 
@@ -69,7 +68,6 @@
 
 @media (max-width: 42rem) {
   .vr-pm-markdown-doc .vr-pm-table-scroll {
-    margin-inline: -0.25rem;
     border-radius: 0.5rem;
   }
 

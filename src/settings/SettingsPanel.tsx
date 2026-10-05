@@ -117,7 +117,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
             onClick={onClose}
             aria-label="Close settings"
             title="Close settings"
-            className="vr-press vr-focus absolute right-3 top-3 z-10 inline-flex h-8 w-8 items-center justify-center rounded font-mono text-sm text-muted hover:bg-panel hover:text-paper"
+            className="vr-press vr-focus absolute right-3 top-3 z-10 inline-flex h-8 w-8 items-center justify-center rounded font-sans text-sm text-muted hover:bg-panel hover:text-paper"
           >
             &#x2715;
           </button>
@@ -145,7 +145,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
 function NavGroup({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="mb-4 space-y-1">
-      <div className="px-2 pb-1 font-mono text-[9px] uppercase tracking-[0.2em] text-muted-2">
+      <div className="px-2 pb-1 font-sans text-[9px] font-semibold uppercase tracking-[0.2em] text-muted-2">
         {label}
       </div>
       {children}

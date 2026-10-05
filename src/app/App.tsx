@@ -765,6 +765,7 @@ export function App() {
     () => window.dispatchEvent(new CustomEvent("viewright:toggle-sidebar")),
     [],
   );
+  const openPalette = useCallback(() => setPaletteOpen(true), []);
   const openLocalPaths = useMemo(
     () => openDocs.filter(isLocalFileDoc).map((d) => d.path),
     [openDocs],
@@ -929,6 +930,7 @@ export function App() {
           onOpenSettings={handleOpenSettings}
           onCollapsedChange={setSidebarCollapsed}
           onSearchAll={openFindAll}
+          onOpenPalette={openPalette}
           titlebarSlot={menuSlot}
         />
       )}
@@ -957,50 +959,25 @@ export function App() {
             <svg data-vr-content-corner viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <path d="M0 24V0H24A24 24 0 0 0 0 24Z" />
             </svg>
-            {/* One docked document bar: status capsule (left), the active format's tool capsule
-                (centre slot — formats portal into it via <DocBar>), view tools (right). Left and
-                right flex equally so the centre capsule stays centred. Content starts below. */}
+            {/* One quiet toolbar row (polish pass): the active format's tools on the left —
+                portalled in via <DocBar> and wrapping to extra rows at narrow widths — the view
+                tools (mode switch, Aa, info) on the right. No nested capsules; the bottom status
+                row carries path + stats + save state. Content starts below. */}
             {active && !distractionFree && (
               <div
                 data-vr-doc-bar
-                className="no-print relative z-30 grid shrink-0 grid-cols-[minmax(max-content,1fr)_minmax(0,max-content)_minmax(max-content,1fr)] items-start gap-2 bg-[var(--reader-surface)] px-3 py-1.5"
+                className="no-print relative z-30 flex shrink-0 items-center gap-2 border-b border-[color-mix(in_srgb,var(--reader-line)_62%,transparent)] bg-[var(--reader-surface)] py-1 pl-3.5 pr-3"
               >
-                <div className="flex justify-start">
-                  <DocStatsPill
+                <div ref={setDocBarSlot} className="flex min-w-0 flex-1 items-center" />
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {modeSlot}
+                  {modeSlot && <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-line" />}
+                  <DocumentTools
                     doc={active}
-                    subscribeEdits={subscribeEdits}
-                    getEditSnapshot={getEditSnapshot}
-                    status={
-                      activeEditable
-                        ? {
-                            dirtyHint: dirtyPaths.has(active.path),
-                            isDirty,
-                            subscribeDirty,
-                            onSave: () =>
-                              active.format === "docx" && docxMenu
-                                ? docxMenu.save()
-                                : active.format === "html"
-                                  ? docs.onHtmlSaveShortcut(active.path)
-                                  : onSave(active),
-                            autoSave: settings.autoSave,
-                            onToggleAutoSave: () => update({ autoSave: !settings.autoSave }),
-                          }
-                        : undefined
-                    }
+                    view={view}
+                    inspectorOpen={inspectorOpen}
+                    onToggleInspector={toggleInspector}
                   />
-                </div>
-                <div ref={setDocBarSlot} className="flex min-w-0 justify-center" />
-                <div className="flex justify-end">
-                  <div className="vr-capsule h-[42px] gap-0.5 px-1.5">
-                    {modeSlot}
-                    {modeSlot && <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-line" />}
-                    <DocumentTools
-                      doc={active}
-                      view={view}
-                      inspectorOpen={inspectorOpen}
-                      onToggleInspector={toggleInspector}
-                    />
-                  </div>
                 </div>
               </div>
             )}
@@ -1129,6 +1106,40 @@ export function App() {
                 </BlockDraftProvider>
               </div>
             </DocBarSlotContext.Provider>
+            {/* Bottom status row: file path (left) + doc stats / save / autosave (right).
+                Outside the scrolling content plane, docked to the page's bottom edge. */}
+            {active && !distractionFree && (
+              <div
+                data-vr-doc-status-bar
+                className="no-print shrink-0 justify-between font-sans"
+              >
+                <div className="vr-doc-path min-w-0 flex-1 opacity-80" aria-label={active.path}>
+                  {active.path}
+                </div>
+                <DocStatsPill
+                  doc={active}
+                  subscribeEdits={subscribeEdits}
+                  getEditSnapshot={getEditSnapshot}
+                  status={
+                    activeEditable
+                      ? {
+                          dirtyHint: dirtyPaths.has(active.path),
+                          isDirty,
+                          subscribeDirty,
+                          onSave: () =>
+                            active.format === "docx" && docxMenu
+                              ? docxMenu.save()
+                              : active.format === "html"
+                                ? docs.onHtmlSaveShortcut(active.path)
+                                : onSave(active),
+                          autoSave: settings.autoSave,
+                          onToggleAutoSave: () => update({ autoSave: !settings.autoSave }),
+                        }
+                      : undefined
+                  }
+                />
+              </div>
+            )}
           </div>
           {inspectorOpen && active && !distractionFree && (
             <InfoInspector

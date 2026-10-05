@@ -1,9 +1,9 @@
-// Document status capsule — the left capsule of the docked document bar (App): words/chars/
-// reading time (click cycles), save state and autosave. The format's tools sit in the centre
-// capsule and the view tools (Aa, Info) in the right one. Subscribes to the doc's live edit
-// buffer so keystrokes update the count without re-rendering the App shell. Only text formats
-// (md, mdx, txt, html, unknown) show counts.
+// Document status row (App's bottom status bar): words/chars/reading time (click cycles),
+// save state and autosave, docked to the bottom edge of the page outside the scrolling content.
+// Subscribes to the doc's live edit buffer so keystrokes update the count without re-rendering
+// the App shell. Only text formats (md, mdx, txt, html, unknown) show counts.
 import { memo, useState } from "react";
+import { Check } from "@phosphor-icons/react/dist/icons/Check";
 import type { LoadedDocument } from "../../documents/types";
 import { formatShortcut } from "../../platform";
 import { useTabDirty } from "../sidebar/SidebarRow";
@@ -60,7 +60,7 @@ function DocStatsPillImpl({
 
   return (
     <div
-      className="vr-capsule h-[42px] min-w-0 gap-1 whitespace-nowrap px-1.5 font-sans text-xs text-muted tabular-nums"
+      className="flex min-w-0 items-center gap-3 whitespace-nowrap font-sans"
       data-vr-doc-status
     >
       {showStats && (
@@ -70,36 +70,37 @@ function DocStatsPillImpl({
           title="Document statistics — click to cycle words, characters, reading time"
           aria-label={`${label}. Click to cycle document statistics.`}
           data-vr-stats
-          className="vr-focus h-7 rounded-full px-2 hover:text-paper"
+          className="vr-focus h-6 rounded px-1 tabular-nums hover:text-paper"
         >
           {label}
         </button>
       )}
       {status && (
         <>
-          {showStats && <span aria-hidden="true" className="h-4 w-px bg-line" />}
           {dirty ? (
             <button
               type="button"
               onClick={status.onSave}
               title={`Save (${formatShortcut("Ctrl+S")})`}
               aria-label="Unsaved changes. Save"
-              className="vr-focus flex h-6 items-center gap-1.5 rounded-full px-2 text-paper hover:bg-ink/30"
+              className="vr-focus flex h-6 items-center gap-1.5 rounded px-1.5 text-paper hover:bg-ink/30"
             >
               <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-copper" />
               Save
             </button>
           ) : (
-            <span className="px-2">Saved</span>
+            <span className="flex items-center gap-1.5 px-1 text-paper/70">
+              <Check size={11} weight="bold" aria-hidden className="text-accent2" />
+              Saved
+            </span>
           )}
-          <span aria-hidden="true" className="h-4 w-px bg-line" />
           <button
             type="button"
             role="switch"
             aria-checked={status.autoSave}
             onClick={status.onToggleAutoSave}
             title="Save automatically after you pause"
-            className="vr-focus flex h-6 items-center gap-1.5 rounded-full px-2 hover:text-paper"
+            className="vr-focus flex h-6 items-center gap-1.5 rounded px-1 hover:text-paper"
           >
             Autosave
             <span

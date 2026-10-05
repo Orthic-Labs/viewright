@@ -64,6 +64,7 @@ function renderSidebar(overrides: Partial<SidebarProps> = {}) {
       onOpenSettings={overrides.onOpenSettings ?? vi.fn()}
       onCollapsedChange={overrides.onCollapsedChange}
       onSearchAll={overrides.onSearchAll}
+      onOpenPalette={overrides.onOpenPalette}
     />,
   );
 }
@@ -98,11 +99,29 @@ describe("Sidebar", () => {
     await waitFor(() => expect(onCollapsedChange).toHaveBeenCalledWith(false));
   });
 
-  it("renders the Pinned, Recent and Locations sections", async () => {
+  it("renders the Pinned, Recent and Locations sections (Pinned only while populated)", async () => {
+    renderSidebar({
+      pinnedEntries: [{ path: "/docs/a.md", displayName: "a.md", format: "md", kind: "file" }],
+      pinnedPaths: new Set(["/docs/a.md"]),
+    });
+    expect(await screen.findByRole("button", { name: /^Pinned/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Recent/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Locations/ })).toBeInTheDocument();
+  });
+
+  it("shows no Pinned section when nothing is pinned", async () => {
     renderSidebar();
-    expect(await screen.findByRole("button", { name: "Pinned" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Recent" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Locations" })).toBeInTheDocument();
+    await screen.findByRole("button", { name: /^Locations/ });
+    expect(screen.queryByRole("button", { name: /^Pinned/ })).toBeNull();
+  });
+
+  it("launches the command palette from the Documents & commands row", async () => {
+    const onOpenPalette = vi.fn();
+    renderSidebar({ onOpenPalette });
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Documents & commands/ }),
+    );
+    expect(onOpenPalette).toHaveBeenCalledTimes(1);
   });
 
   it("opens recents through onOpenRecent", async () => {

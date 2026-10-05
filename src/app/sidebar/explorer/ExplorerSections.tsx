@@ -268,7 +268,25 @@ export function ExplorerSections({
     if (revealAttempts.current > 12) setRevealPath(null);
   }, [revealPath, tree.dirs, tree.expanded]);
 
-  const visibleRecents = showAllRecent ? recents : recents.slice(0, RECENT_LIMIT);
+  // A pinned file never appears in Recent again — one row per file, Pinned wins.
+  const recentFiles = useMemo(
+    () => recents.filter((r) => !pinnedPaths.has(r.token)),
+    [recents, pinnedPaths],
+  );
+  const visibleRecents = showAllRecent ? recentFiles : recentFiles.slice(0, RECENT_LIMIT);
+
+  // The active file gets exactly ONE highlighted row: the first section that contains it
+  // (Pinned → Recent → Locations). Later occurrences fall back to the plain "open in a
+  // tab" dot the rows already render for openPaths.
+  const activeInPinned =
+    !!activePath &&
+    pinnedEntries.some(
+      (p) => p.path === activePath || (p.kind === "dir" && pathInside(p.path, activePath)),
+    );
+  const activeInRecent = !!activePath && recentFiles.some((r) => r.token === activePath);
+  const pinnedActivePath = activeInPinned ? activePath : null;
+  const recentActivePath = !activeInPinned && activeInRecent ? activePath : null;
+  const locationsActivePath = !activeInPinned && !activeInRecent ? activePath : null;
 
   const onRecentKey = (entry: FileEntry) => (e: ReactKeyboardEvent<HTMLElement>) => {
     if (e.key !== "Enter" && e.key !== " ") return;
@@ -284,41 +302,39 @@ export function ExplorerSections({
       onScroll={onScroll}
       className="vr-explorer min-h-0 flex-1 overflow-x-hidden overflow-y-auto font-sans text-paper [direction:rtl] [&>*]:[direction:ltr]"
     >
-      <Section
-        id="pinned"
-        label="Pinned"
-        count={pinnedEntries.length}
-        open={sections.pinned}
-        onToggle={toggleSection}
-      >
-        {pinnedRoots.length === 0 ? (
-          <div className="vr-x-empty">Nothing pinned</div>
-        ) : (
+      {pinnedRoots.length > 0 && (
+        <Section
+          id="pinned"
+          label="Pinned"
+          count={pinnedEntries.length}
+          open={sections.pinned}
+          onToggle={toggleSection}
+        >
           <ExplorerTree
             ariaLabel="Pinned"
             roots={pinnedRoots}
             tree={tree}
-            activePath={activePath}
+            activePath={pinnedActivePath}
             openPaths={openPaths}
             onActivateRow={activateNode}
             onOpenMenu={openMenu}
           />
-        )}
-      </Section>
+        </Section>
+      )}
 
       <Section
         id="recent"
         label="Recent"
-        count={recents.length}
+        count={recentFiles.length}
         open={sections.recent}
         onToggle={toggleSection}
       >
-        {recents.length === 0 ? (
+        {recentFiles.length === 0 ? (
           <div className="vr-x-empty">No recent files</div>
         ) : (
           <>
             {visibleRecents.map((r) => {
-              const open = r.token !== activePath && openPaths.has(r.token);
+              const open = r.token !== recentActivePath && openPaths.has(r.token);
               return (
                 <div
                   key={r.token}
@@ -328,8 +344,8 @@ export function ExplorerSections({
                   aria-label={r.displayName}
                   aria-description={open ? `${r.token} (open in a tab)` : r.token}
                   data-vr-recent-path={r.token}
-                  aria-current={r.token === activePath || undefined}
-                  className={`vr-x-row vr-x-lrow${r.token === activePath ? " vr-x-sel" : ""}`}
+                  aria-current={r.token === recentActivePath || undefined}
+                  className={`vr-x-row vr-x-lrow${r.token === recentActivePath ? " vr-x-sel" : ""}`}
                   onClick={() => void onOpenRecent(r)}
                   onKeyDown={onRecentKey(r)}
                   onContextMenu={(e) => {
@@ -346,13 +362,13 @@ export function ExplorerSections({
                 </div>
               );
             })}
-            {recents.length > RECENT_LIMIT && (
+            {recentFiles.length > RECENT_LIMIT && (
               <button
                 type="button"
                 className="vr-x-more vr-press vr-focus"
                 onClick={() => setShowAllRecent((v) => !v)}
               >
-                {showAllRecent ? "Show less" : `Show ${recents.length - RECENT_LIMIT} more…`}
+                {showAllRecent ? "Show less" : `Show ${recentFiles.length - RECENT_LIMIT} more…`}
               </button>
             )}
             <button type="button" className="vr-x-more vr-press vr-focus" onClick={onClearRecents}>
@@ -370,7 +386,7 @@ export function ExplorerSections({
             ariaLabel="Locations"
             roots={locationRoots}
             tree={tree}
-            activePath={activePath}
+            activePath={locationsActivePath}
             openPaths={openPaths}
             onActivateRow={activateNode}
             onOpenMenu={openMenu}

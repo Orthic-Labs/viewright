@@ -254,7 +254,7 @@ const RenderNode = memo(function RenderNode({ node }: { node: RootContent }): Re
       const align =
         (node as typeof node & { align?: Array<"left" | "right" | "center" | null> }).align ?? [];
       return (
-        <div className="my-4 max-w-full overflow-x-auto rounded border border-line">
+        <div className="vr-md-table my-4 max-w-full overflow-x-auto rounded border border-line">
           <table className="w-full min-w-max border-collapse text-sm">
             <tbody>
               {node.children.map((row, ri) => (
@@ -263,7 +263,13 @@ const RenderNode = memo(function RenderNode({ node }: { node: RootContent }): Re
                     const Cell = ri === 0 ? "th" : "td";
                     const textAlign = align[ci] ?? "left";
                     return (
-                      <Cell key={ci} className="px-3 py-1.5" style={{ textAlign }}>
+                      <Cell
+                        key={ci}
+                        className={
+                          ri === 0 ? "px-3 py-1.5 font-medium text-muted" : "px-3 py-1.5"
+                        }
+                        style={{ textAlign }}
+                      >
                         {inline(cell.children as PhrasingContent[])}
                       </Cell>
                     );

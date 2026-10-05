@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ExplorerSections } from "./ExplorerSections";
 import { resetExplorerPersistedForTests } from "./explorerState";
@@ -121,10 +128,13 @@ beforeEach(() => {
 
 describe("ExplorerSections", () => {
   it("collapses a section via its header and persists the new state", async () => {
-    renderSections();
+    renderSections({
+      pinnedEntries: [{ path: "/docs/notes.md", displayName: "notes.md", format: "md", kind: "file" }],
+      pinnedPaths: new Set(["/docs/notes.md"]),
+    });
 
-    const pinned = await screen.findByRole("button", { name: "Pinned" });
-    expect(screen.getByText("Nothing pinned")).toBeInTheDocument();
+    const pinned = await screen.findByRole("button", { name: /^Pinned/ });
+    expect(screen.getByRole("treeitem", { name: "notes.md" })).toBeInTheDocument();
 
     fireEvent.click(pinned);
     expect(pinned).toHaveAttribute("aria-expanded", "false");
@@ -136,6 +146,61 @@ describe("ExplorerSections", () => {
       "vr.explorer.v1",
       expect.stringContaining('"pinned":false'),
     );
+  });
+
+  it("shows the Pinned section only while it has entries", async () => {
+    renderSections();
+    // Wait for hydration (Locations renders) — no Pinned header should exist with no pins.
+    await screen.findByRole("button", { name: /^Locations/ });
+    expect(screen.queryByRole("button", { name: /^Pinned/ })).toBeNull();
+  });
+
+  it("keeps pinned files out of Recent and highlights only the pinned occurrence", async () => {
+    renderSections({
+      recents: [
+        { token: "/docs/notes.md", displayName: "notes.md", format: "md" },
+        { token: "/home/todo.txt", displayName: "todo.txt", format: "txt" },
+      ],
+      pinnedEntries: [
+        { path: "/docs/notes.md", displayName: "notes.md", format: "md", kind: "file" },
+      ],
+      pinnedPaths: new Set(["/docs/notes.md"]),
+      activePath: "/docs/notes.md",
+      openPaths: new Set(["/docs/notes.md"]),
+    });
+
+    const pinnedRow = await screen.findByRole("treeitem", { name: "notes.md" });
+    expect(pinnedRow).toHaveAttribute("aria-selected", "true");
+
+    // The same file is not listed again under Recent; the other recent file stays.
+    const recentSection = screen.getByRole("button", { name: /^Recent/ }).closest(".vr-x-sec")!;
+    expect(recentSection.querySelector('[data-vr-recent-path="/docs/notes.md"]')).toBeNull();
+    expect(within(recentSection as HTMLElement).getByText("todo.txt")).toBeInTheDocument();
+
+    // The Locations duplicate keeps the open-tab dot instead of a second highlight.
+    const locationsTree = await screen.findByRole("tree", { name: /^Locations/ });
+    const dup = await within(locationsTree).findByRole("treeitem", { name: "notes.md" });
+    expect(dup).toHaveAttribute("aria-selected", "false");
+    expect(dup.querySelector(".vr-x-open")).not.toBeNull();
+  });
+
+  it("highlights the Recent occurrence and marks the Locations duplicate with the dot", async () => {
+    renderSections({
+      recents: [{ token: "/docs/notes.md", displayName: "notes.md", format: "md" }],
+      activePath: "/docs/notes.md",
+      openPaths: new Set(["/docs/notes.md"]),
+    });
+
+    const recentSection = (await screen.findByRole("button", { name: /^Recent/ })).closest(
+      ".vr-x-sec",
+    )!;
+    const recentRow = recentSection.querySelector('[data-vr-recent-path="/docs/notes.md"]');
+    expect(recentRow).toHaveAttribute("aria-current", "true");
+
+    const locationsTree = await screen.findByRole("tree", { name: /^Locations/ });
+    const dup = await within(locationsTree).findByRole("treeitem", { name: "notes.md" });
+    expect(dup).toHaveAttribute("aria-selected", "false");
+    expect(dup.querySelector(".vr-x-open")).not.toBeNull();
   });
 
   it("lazy-lists a dir once across expand → collapse → re-expand", async () => {
@@ -161,7 +226,7 @@ describe("ExplorerSections", () => {
     fireEvent.click(await screen.findByRole("treeitem", { name: "Documents" }));
     await screen.findByRole("treeitem", { name: "notes.md" });
 
-    const tree = screen.getByRole("tree", { name: "Locations" });
+    const tree = screen.getByRole("tree", { name: /^Locations/ });
     // 2 roots (Documents, Home) + the 3 listed children of /docs.
     expect(tree.querySelectorAll('[role="treeitem"]')).toHaveLength(2 + DIRS["/docs"].length);
     expect(screen.getByRole("treeitem", { name: "Sub" })).toBeInTheDocument();

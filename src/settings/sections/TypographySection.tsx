@@ -52,7 +52,7 @@ export function TypographySection() {
       <button
         type="button"
         onClick={reset}
-        className="vr-press vr-focus rounded px-2 py-1.5 font-mono text-xs text-muted-2 hover:bg-panel-2 hover:text-paper"
+        className="vr-press vr-focus rounded px-2 py-1.5 font-sans text-xs text-muted-2 hover:bg-panel-2 hover:text-paper"
       >
         Reset to defaults
       </button>
