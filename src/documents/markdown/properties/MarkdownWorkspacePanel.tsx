@@ -71,7 +71,6 @@ export function MarkdownWorkspacePanel({
   safeHtml,
   chromeHidden = false,
   readOnly = false,
-  onToggleSource,
   children,
   captureSelection,
   selection,
@@ -856,15 +855,6 @@ export function MarkdownWorkspacePanel({
                             </>
                           )}
                         </Dropdown>
-                        <Sep />
-                        <TBtn
-                          label="Source"
-                          title="Open raw Markdown source"
-                          ariaLabel="Open raw Markdown source"
-                          disabled={!onToggleSource}
-                          width={62}
-                          onRun={() => onToggleSource?.()}
-                        />
                       </>
                     );
                   })()}

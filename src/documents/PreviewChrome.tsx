@@ -50,7 +50,10 @@ export function PreviewChrome({
   findMode,
   onRequestFind,
   onRequestReplace,
+  variant = "strip",
 }: {
+  /** "capsule": rendered inside the app's docked document bar (no strip border/background). */
+  variant?: "strip" | "capsule";
   /** The path (file) or URL shown in the address bar; click to copy. */
   address: string;
   /** File only: active page has unsaved edits (shows a `*`). */
@@ -88,8 +91,18 @@ export function PreviewChrome({
       });
   };
   return (
-    <div className="no-print vr-chrome vr-document-toolbar vr-document-toolbar-search-layout relative min-w-0 shrink-0 border-b border-line bg-panel-2 text-xs">
-      <div className="vr-document-toolbar-main flex min-w-0 items-center gap-2 overflow-x-auto py-1.5 pl-5 pr-3">
+    <div
+      className={
+        variant === "capsule"
+          ? "no-print vr-document-toolbar-search-layout relative flex min-w-0 items-center text-xs"
+          : "no-print vr-chrome vr-document-toolbar vr-document-toolbar-search-layout relative min-w-0 shrink-0 border-b border-line bg-panel-2 text-xs"
+      }
+    >
+      <div
+        className={`vr-document-toolbar-main flex min-w-0 items-center gap-2 overflow-x-auto ${
+          variant === "capsule" ? "px-1.5" : "py-1.5 pl-5 pr-3"
+        }`}
+      >
         {hasNav && (
           <>
             <ChromeButton ariaLabel="Back" disabled={!canGoBack} onClick={navBack}>

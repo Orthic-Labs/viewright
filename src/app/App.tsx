@@ -856,7 +856,7 @@ export function App() {
   );
   const modeSlot = useMemo(
     () =>
-      active ? (
+      active && (active.format === "md" || active.format === "mdx" || active.format === "html") ? (
         <>
           <DocumentModeControls
             doc={active}
@@ -942,7 +942,6 @@ export function App() {
             getEditSnapshot={getEditSnapshot}
             sidebarCollapsed={sidebarCollapsed}
             menuSlot={menuSlot}
-            modeSlot={modeSlot}
             isDirty={isDirty}
             dirtyPaths={dirtyPaths}
             subscribeDirty={subscribeDirty}
@@ -993,6 +992,8 @@ export function App() {
                 <div ref={setDocBarSlot} className="flex min-w-0 justify-center" />
                 <div className="flex justify-end">
                   <div className="vr-capsule h-[42px] gap-0.5 px-1.5">
+                    {modeSlot}
+                    {modeSlot && <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-line" />}
                     <DocumentTools
                       doc={active}
                       view={view}

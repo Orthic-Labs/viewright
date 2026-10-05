@@ -22,6 +22,7 @@ import { printDocumentContent } from "../../app/documentPrinting";
 import { logError } from "../../state/diagnostics";
 import { toast } from "../../state/toastBus";
 import type { SourceEditorViewState, SourceLinkState, TextEditorProps } from "./sourceEditorTypes";
+import { DocBar } from "../../app/shell/docBar";
 export type { SourceEditorViewState } from "./sourceEditorTypes";
 
 const MarkdownSourceToolbar = lazy(() =>
@@ -67,6 +68,7 @@ export function TextEditor({
   mono = false,
   markdownToolbar = false,
   readOnly = false,
+  dockToolbar = true,
   language = markdownToolbar ? "markdown" : "plain",
   registerSearchProvider,
   findBar,
@@ -253,7 +255,46 @@ export function TextEditor({
         />
       )}
       <div className="relative flex h-full min-w-0 flex-col overflow-hidden">
-        {language !== "plain" && (
+        {language !== "plain" && dockToolbar && (
+          <DocBar>
+            <div className="vr-capsule h-[42px] min-w-0 px-1">
+              <div className="vr-document-toolbar-search-layout flex min-w-0 items-center">
+                <div className="vr-document-toolbar-main min-w-0">
+                  <SourceEditorToolbar
+                    folded={sourceFolded}
+                    showInvisibles={showInvisibles}
+                    actions={sourceToolbarActions}
+                    markdownControls={
+                      markdownToolbar ? (
+                        <Suspense fallback={null}>
+                          <MarkdownSourceToolbar
+                            setHeading={setHeading}
+                            wrapInline={wrapInline}
+                            linePrefix={linePrefix}
+                            openLink={openLink}
+                            insertBlock={insertBlock}
+                            formatTables={formatTablesFromEditor}
+                          />
+                        </Suspense>
+                      ) : undefined
+                    }
+                    onFormat={formatFromEditor}
+                    onToggleFold={toggleFoldAll}
+                    onGoToLine={() => setGoLineOpen(true)}
+                    onToggleInvisibles={() => setShowInvisibles((value) => !value)}
+                  />
+                </div>
+                <DocumentToolbarSearch
+                  findBar={findBar}
+                  activeMode={findMode}
+                  onRequestFind={onRequestFind}
+                  onRequestReplace={onRequestReplace}
+                />
+              </div>
+            </div>
+          </DocBar>
+        )}
+        {language !== "plain" && !dockToolbar && (
           <div className="no-print vr-document-toolbar flex shrink-0 flex-col">
             <div className="vr-document-toolbar-search-layout">
               <div className="vr-document-toolbar-main min-w-0">

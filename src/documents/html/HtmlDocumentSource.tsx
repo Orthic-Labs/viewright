@@ -78,6 +78,7 @@ export function HtmlDocumentSource({
         <div className="min-h-0 flex-1">
           {subLoaded ? (
             <TextEditor
+              dockToolbar={false}
               active={active}
               key={activePath}
               documentPath={activePath}

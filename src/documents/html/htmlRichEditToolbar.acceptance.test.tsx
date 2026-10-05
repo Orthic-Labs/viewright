@@ -452,7 +452,9 @@ describe("HTML rich-edit acceptance lock", () => {
     renderWithRegistry({ view: "interactive", text: "<p>Original text</p>" });
     await openSession();
 
-    fireEvent.click(screen.getByRole("button", { name: "Toggle source" }));
+    // The editing capsule replaces the address capsule in the one docked row, so the plain
+    // Source toggle isn't offered mid-edit (More → Edit source routes through a discard).
+    expect(screen.queryByRole("button", { name: "Toggle source" })).toBeNull();
 
     expect(document.querySelector(".cm-editor")).toBeNull();
     expect(screen.getByRole("toolbar", { name: "HTML rich edit" })).toBeInTheDocument();

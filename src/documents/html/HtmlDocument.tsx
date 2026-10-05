@@ -1560,31 +1560,40 @@ export function HtmlDocument({
 
   return (
     <div className="relative flex h-full min-h-0 flex-col bg-ink">
-      <PreviewChrome
-        address={activePath}
-        dirty={activeDirty}
-        viewport={effectiveViewport}
-        canGoBack={canGoBack}
-        canGoForward={canGoForward}
-        onBack={() => goHistory(-1)}
-        onForward={() => goHistory(1)}
-        onViewport={(next) => setViewportMode(next === "desktop" ? "auto" : next)}
-        onReload={doReload}
-        findBar={drawer ? undefined : findBar}
-        findMode={drawer ? undefined : findMode}
-        onRequestFind={onRequestFind}
-        onRequestReplace={drawer ? undefined : onRequestReplace}
-        trailing={
-          readOnly
-            ? undefined
-            : {
-                label: "source",
-                ariaLabel: "Toggle source",
-                active: drawer,
-                onClick: toggleSourceDrawer,
+      {/* One docked row: the address capsule sits in the document bar's centre; while a block is
+          being edited the editing capsule takes its place (never two stacked rows). */}
+      {!(!readOnly && safeTarget && blockSnapshot) && (
+        <DocBar>
+          <div className="vr-capsule h-[42px] min-w-0 px-1">
+            <PreviewChrome
+              variant="capsule"
+              address={activePath}
+              dirty={activeDirty}
+              viewport={effectiveViewport}
+              canGoBack={canGoBack}
+              canGoForward={canGoForward}
+              onBack={() => goHistory(-1)}
+              onForward={() => goHistory(1)}
+              onViewport={(next) => setViewportMode(next === "desktop" ? "auto" : next)}
+              onReload={doReload}
+              findBar={drawer ? undefined : findBar}
+              findMode={drawer ? undefined : findMode}
+              onRequestFind={onRequestFind}
+              onRequestReplace={drawer ? undefined : onRequestReplace}
+              trailing={
+                readOnly
+                  ? undefined
+                  : {
+                      label: "source",
+                      ariaLabel: "Toggle source",
+                      active: drawer,
+                      onClick: toggleSourceDrawer,
+                    }
               }
-        }
-      />
+            />
+          </div>
+        </DocBar>
+      )}
 
       {!readOnly && safeTarget && blockSnapshot && (
         <div

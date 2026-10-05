@@ -236,8 +236,9 @@ function DocumentModeControlsImpl({
   // surfaces — hide them. HTML's scripts ON/OFF knob is a viewing control and stays.
   // Markdown's format bar carries its own Source button, so the title bar only offers the way back
   // to the live editor while the raw source is open. Read-only MDX hides its switch too.
-  const hideViewSwitch =
-    (doc.format === "md" && view !== "source") || (readOnly && doc.format === "mdx");
+  // One fixed view switch (right capsule of the document bar) in every mode — it never moves
+  // between the format bar and the title bar. Read-only MDX hides it.
+  const hideViewSwitch = readOnly && doc.format === "mdx";
   return (
     <div className="flex min-w-0 items-center gap-2 font-sans text-[12px] text-muted-2">
       {!hideViewSwitch && (
@@ -744,63 +745,35 @@ function ViewSwitch({
   view: ViewMode;
   onChangeView: (v: ViewMode) => void;
 }) {
-  if (format === "md") {
-    const sourceOpen = view === "source";
-    return (
-      <div className="vr-capsule h-[38px] px-1">
-        <button
-          type="button"
-          aria-pressed={sourceOpen}
-          aria-label={sourceOpen ? "Return to live Markdown editor" : "Open raw Markdown source"}
-          title={sourceOpen ? "Return to live editor" : "Open raw Markdown source"}
-          onClick={() => onChangeView(sourceOpen ? "preview" : "source")}
-          className={`vr-press vr-focus h-8 rounded-full px-3 ${
-            sourceOpen
-              ? "bg-copper/[0.14] text-copper-hi"
-              : "text-muted-2 hover:bg-ink/40 hover:text-paper"
-          }`}
-        >
-          {sourceOpen ? "editor" : "source"}
-        </button>
-      </div>
-    );
-  }
-
-  // MDX preview/source remains separate: executable content runs in its sandboxed iframe.
-  if (format !== "mdx") return null;
-  const switches: [{ label: string; mode: ViewMode }, { label: string; mode: ViewMode }] = [
-    { label: "preview", mode: "preview" },
-    { label: "source", mode: "source" },
-  ];
-  const [a, b] = switches;
-  const activeIsA = view === a.mode;
+  // Segmented two-way switch that stays in one place: Markdown Editor | Source, MDX Preview | Source.
+  if (format !== "md" && format !== "mdx") return null;
+  const first = format === "md" ? "Editor" : "Preview";
+  const sourceOpen = view === "source";
+  const seg = (on: boolean) =>
+    `vr-press vr-focus h-7 rounded-full px-2.5 ${
+      on ? "bg-copper/[0.14] text-copper-hi" : "text-muted-2 hover:bg-ink/40 hover:text-paper"
+    }`;
   return (
-    <div className="vr-capsule h-[38px] gap-1 px-1.5 select-none">
+    <div role="group" aria-label="View" className="flex items-center gap-0.5 select-none">
       <button
         type="button"
-        onClick={() => onChangeView(a.mode)}
-        className={`vr-press vr-focus h-7 rounded-full px-2.5 ${activeIsA ? "bg-copper/[0.14] text-copper-hi" : "text-muted-2 hover:bg-ink/40 hover:text-paper"}`}
+        aria-pressed={!sourceOpen}
+        aria-label={format === "md" ? "Show live editor" : "Show MDX preview"}
+        title={format === "md" ? "Live editor" : "Preview"}
+        onClick={() => onChangeView("preview")}
+        className={seg(!sourceOpen)}
       >
-        {a.label}
-      </button>
-      {/* Knob slides toward whichever mode is active; click the knob (or a label) to flip. */}
-      <button
-        type="button"
-        role="switch"
-        aria-checked={!activeIsA}
-        aria-label={`View — currently ${activeIsA ? a.label : b.label}. Switch to ${activeIsA ? b.label : a.label}.`}
-        title={`Switch to ${activeIsA ? b.label : a.label}`}
-        onClick={() => onChangeView(activeIsA ? b.mode : a.mode)}
-        className={`vr-focus flex h-4 w-8 shrink-0 items-center rounded-full border border-line bg-ink/40 px-0.5 ${activeIsA ? "justify-start" : "justify-end"}`}
-      >
-        <span className="h-2.5 w-2.5 rounded-full bg-copper transition-all duration-150" />
+        {first}
       </button>
       <button
         type="button"
-        onClick={() => onChangeView(b.mode)}
-        className={`vr-press vr-focus h-7 rounded-full px-2.5 ${!activeIsA ? "bg-copper/[0.14] text-copper-hi" : "text-muted-2 hover:bg-ink/40 hover:text-paper"}`}
+        aria-pressed={sourceOpen}
+        aria-label={format === "md" ? "Show raw Markdown source" : "Show MDX source"}
+        title={format === "md" ? "Raw Markdown source" : "MDX source"}
+        onClick={() => onChangeView("source")}
+        className={seg(sourceOpen)}
       >
-        {b.label}
+        Source
       </button>
     </div>
   );
@@ -827,7 +800,7 @@ function ScriptsSwitch({
   const interactive = view !== "preview";
   return (
     <div
-      className="vr-capsule h-[38px] gap-2 px-3 select-none"
+      className="flex items-center gap-2 px-1.5 select-none"
       title={
         interactive
           ? "Scripts ON — the page runs like a browser tab (remote scripts, fonts, network), but in an origin-isolated sandbox that can't touch ViewRight or your files. Click for Safe (scriptless render)."

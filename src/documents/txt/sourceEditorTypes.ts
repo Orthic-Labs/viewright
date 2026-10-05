@@ -36,6 +36,9 @@ export interface TextEditorProps {
   registerSearchProvider: (provider: SearchProvider | null) => void;
   /** Shared FindBar element (or null), floated top-right inside the editor area. */
   findBar?: ReactNode;
+  /** Put the source toolbar in the app's docked document bar (default). Embedded sources that
+   *  share the bar with another capsule (HTML's source drawer) keep their own strip. */
+  dockToolbar?: boolean;
   /** Optional right-side controls rendered in the source toolbar. */
   sourceToolbarActions?: ReactNode;
   initialViewState?: SourceEditorViewState | null;

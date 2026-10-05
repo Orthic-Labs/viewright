@@ -35,25 +35,28 @@ describe("DocumentModeControls Markdown source fallback", () => {
   const markdown = () =>
     ({ path: "/t/a.md", displayName: "a", format: "md", content: "# Live" }) as LoadedDocument;
 
-  it("leaves Source to the format bar and offers only the way back from raw source", () => {
+  it("keeps one Editor | Source switch in the same place in both modes", () => {
     const onChangeView = vi.fn();
     const { rerender } = render(
       <DocumentModeControls doc={markdown()} view="preview" onChangeView={onChangeView} />,
     );
-
-    // The live editor's format bar has the Source button; the title bar doesn't repeat it.
-    expect(screen.queryByRole("button", { name: "Open raw Markdown source" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "preview" })).toBeNull();
+    const editor = screen.getByRole("button", { name: "Show live editor" });
+    const source = screen.getByRole("button", { name: "Show raw Markdown source" });
+    expect(editor).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(source);
+    expect(onChangeView).toHaveBeenLastCalledWith("source");
 
     rerender(<DocumentModeControls doc={markdown()} view="source" onChangeView={onChangeView} />);
-    const returnToEditor = screen.getByRole("button", { name: "Return to live Markdown editor" });
-    expect(returnToEditor).toHaveTextContent("editor");
-    expect(returnToEditor).toHaveAttribute("aria-pressed", "true");
-    returnToEditor.click();
+    // Same two buttons, same order — only the pressed state moves.
+    expect(screen.getByRole("button", { name: "Show raw Markdown source" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Show live editor" }));
     expect(onChangeView).toHaveBeenLastCalledWith("preview");
   });
 
-  it("leaves MDX preview/source controls unchanged", () => {
+  it("offers MDX Preview | Source", () => {
     const onChangeView = vi.fn();
     render(
       <DocumentModeControls
@@ -62,16 +65,11 @@ describe("DocumentModeControls Markdown source fallback", () => {
         onChangeView={onChangeView}
       />,
     );
-
-    expect(screen.getByRole("button", { name: "preview" })).toBeInTheDocument();
-    const switcher = screen.getByRole("switch", { name: /View — currently preview/ });
-    switcher.click();
+    fireEvent.click(screen.getByRole("button", { name: "Show MDX source" }));
     expect(onChangeView).toHaveBeenCalledWith("source");
   });
 });
 
-// The status bar was replaced by a floating stats pill; it keeps the render-isolation guarantee:
-// counts come from the pill's OWN live-edit subscription, not from a prop App re-renders.
 describe("DocStatsPill live edit subscription", () => {
   const doc = {
     path: "/t/a.md",
