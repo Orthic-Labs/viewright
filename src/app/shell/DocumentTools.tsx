@@ -173,7 +173,7 @@ function AppearancePopover({
             >
               Column width
             </h4>
-            <div aria-labelledby="vr-aa-width-label">
+            <div role="group" aria-labelledby="vr-aa-width-label">
               <input
                 type="range"
                 aria-label="Reading column width"

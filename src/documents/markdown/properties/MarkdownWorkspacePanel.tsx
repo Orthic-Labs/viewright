@@ -23,6 +23,15 @@ import { DocumentToolbarShell } from "../../DocumentToolbarShell";
 import { MARKDOWN_FORMAT_EVENT } from "../../../app/shell/nativeMenu";
 import { MarkdownSelectionBubble } from "./MarkdownSelectionBubble";
 import { insertTableTemplate } from "../markdownTools";
+import { ListNumbers } from "@phosphor-icons/react/dist/icons/ListNumbers";
+import { CheckSquare } from "@phosphor-icons/react/dist/icons/CheckSquare";
+import { Quotes } from "@phosphor-icons/react/dist/icons/Quotes";
+import { ArrowUp } from "@phosphor-icons/react/dist/icons/ArrowUp";
+import { ArrowDown } from "@phosphor-icons/react/dist/icons/ArrowDown";
+import { TextB } from "@phosphor-icons/react/dist/icons/TextB";
+import { TextItalic } from "@phosphor-icons/react/dist/icons/TextItalic";
+import { TextStrikethrough } from "@phosphor-icons/react/dist/icons/TextStrikethrough";
+import { Code } from "@phosphor-icons/react/dist/icons/Code";
 import { ListBullets } from "@phosphor-icons/react/dist/icons/ListBullets";
 import { LinkSimple } from "@phosphor-icons/react/dist/icons/LinkSimple";
 import { SlidersHorizontal } from "@phosphor-icons/react/dist/icons/SlidersHorizontal";
@@ -685,7 +694,7 @@ export function MarkdownWorkspacePanel({
                         <Sep />
                         <Group>
                           <TBtn
-                            label="B"
+                            label={<TextB size={15} weight="regular" aria-hidden />}
                             title={inlineReason ?? `Bold (${formatShortcut("Ctrl+B")})`}
                             ariaLabel={`Bold (${formatShortcut("Ctrl+B")})`}
                             active={effectiveToolbarState.bold}
@@ -695,7 +704,7 @@ export function MarkdownWorkspacePanel({
                             onRun={() => applyInlineWrap("**", "**")}
                           />
                           <TBtn
-                            label="I"
+                            label={<TextItalic size={15} weight="regular" aria-hidden />}
                             title={inlineReason ?? `Italic (${formatShortcut("Ctrl+I")})`}
                             ariaLabel={`Italic (${formatShortcut("Ctrl+I")})`}
                             active={effectiveToolbarState.italic}
@@ -705,7 +714,7 @@ export function MarkdownWorkspacePanel({
                             onRun={() => applyInlineWrap("*", "*")}
                           />
                           <TBtn
-                            label="S"
+                            label={<TextStrikethrough size={15} weight="regular" aria-hidden />}
                             title={inlineReason ?? "Strikethrough"}
                             ariaLabel="Strikethrough"
                             active={effectiveToolbarState.strike}
@@ -715,7 +724,7 @@ export function MarkdownWorkspacePanel({
                             onRun={() => applyInlineWrap("~~", "~~")}
                           />
                           <TBtn
-                            label={<span className="font-mono">`</span>}
+                            label={<Code size={15} weight="regular" aria-hidden />}
                             title={inlineReason ?? "Inline code"}
                             ariaLabel="Inline code"
                             active={effectiveToolbarState.code}
@@ -736,7 +745,7 @@ export function MarkdownWorkspacePanel({
                         <Sep />
                         <Group>
                           <TBtn
-                            label="•"
+                            label={<ListBullets size={15} weight="regular" aria-hidden />}
                             title={lineReason ?? "Bullet list"}
                             ariaLabel="Bullet list"
                             disabled={!!lineReason}
@@ -744,7 +753,7 @@ export function MarkdownWorkspacePanel({
                             onRun={() => applyLinePrefix("- ")}
                           />
                           <TBtn
-                            label="1."
+                            label={<ListNumbers size={15} weight="regular" aria-hidden />}
                             title={lineReason ?? "Ordered list"}
                             ariaLabel="Ordered list"
                             disabled={!!lineReason}
@@ -752,7 +761,7 @@ export function MarkdownWorkspacePanel({
                             onRun={() => applyLinePrefix("1. ")}
                           />
                           <TBtn
-                            label="☐"
+                            label={<CheckSquare size={15} weight="regular" aria-hidden />}
                             title={lineReason ?? "Task list"}
                             ariaLabel="Task list"
                             disabled={!!lineReason}
@@ -760,7 +769,7 @@ export function MarkdownWorkspacePanel({
                             onRun={() => applyLinePrefix("- [ ] ")}
                           />
                           <TBtn
-                            label="❝"
+                            label={<Quotes size={15} weight="regular" aria-hidden />}
                             title={lineReason ?? "Quote"}
                             ariaLabel="Quote"
                             disabled={!!lineReason}
@@ -771,7 +780,7 @@ export function MarkdownWorkspacePanel({
                         <Sep />
                         <Group>
                           <TBtn
-                            label="▲"
+                            label={<ArrowUp size={15} weight="regular" aria-hidden />}
                             title={moveReason ?? "Move block up (⌥↑)"}
                             ariaLabel="Move block up"
                             disabled={!canMoveUp}
@@ -779,7 +788,7 @@ export function MarkdownWorkspacePanel({
                             onRun={() => moveBlock("up")}
                           />
                           <TBtn
-                            label="▼"
+                            label={<ArrowDown size={15} weight="regular" aria-hidden />}
                             title={moveReason ?? "Move block down (⌥↓)"}
                             ariaLabel="Move block down"
                             disabled={!canMoveDown}
@@ -931,7 +940,7 @@ export function MarkdownWorkspacePanel({
         ref={scrollContainerRef}
         data-document-scroll=""
         onScroll={handleScroll}
-        className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden"
+        className="vr-reading-container min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden"
       >
         {children}
       </div>

@@ -866,7 +866,11 @@ export function MarkdownEditor({
       className="relative h-full min-h-0 min-w-0 bg-ink"
       {...(readOnly ? { "data-vr-md-readonly": "" } : {})}
     >
-      <div ref={hostRef} className="min-h-full px-8 py-6" onMouseDown={focusFromShell} />
+      <div
+        ref={hostRef}
+        className="vr-reading-container min-h-full py-6"
+        onMouseDown={focusFromShell}
+      />
       {slashMenu && core && (
         <div
           ref={slashMenuHostRef}

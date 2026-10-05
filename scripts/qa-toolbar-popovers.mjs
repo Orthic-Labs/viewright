@@ -201,6 +201,44 @@ try {
         mobile: false,
       });
       await waitForAnimationFrames(cdp, `${format} resize`, 6);
+      if (format === "md")
+        await waitFor(
+          cdp,
+          "live Markdown editor ready",
+          "!!document.querySelector('.vr-pm-markdown-doc[contenteditable]')",
+        );
+      const layout = await evaluateJson(
+        cdp,
+        "toolbar & status visibility",
+        `(() => {
+        const bar = document.querySelector('[data-vr-doc-bar]');
+        const bounds = bar.getBoundingClientRect();
+        const clipped = [...bar.querySelectorAll('button')].filter(e => {
+          const r = e.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 && (r.left < bounds.left - 1 || r.right > bounds.right + 1 || r.top < bounds.top - 1 || r.bottom > bounds.bottom + 1);
+        }).map(e => e.getAttribute('aria-label') || e.title || e.textContent);
+        const status = document.querySelector('[data-vr-doc-status]');
+        const saved = [...status.querySelectorAll('span')].find(e => e.textContent.trim() === 'Saved');
+        const savedVisible = !saved || saved.getBoundingClientRect().width > 0;
+        const prose = document.querySelector('.vr-markdown-document-geometry');
+        const geometry = prose ? {width: prose.clientWidth, padding: getComputedStyle(prose).paddingLeft, breakout: getComputedStyle(prose).getPropertyValue('--vr-breakout')} : null;
+        return {clipped, savedVisible, geometry};
+      })()`,
+      );
+      if (layout.clipped.length || !layout.savedVisible)
+        throw new Error(`${format}/${width} toolbar/status clipped: ${JSON.stringify(layout)}`);
+      if (format === "md" && layout.geometry) {
+        const padding = Number.parseFloat(layout.geometry.padding);
+        const expected = Math.max(20, (layout.geometry.width - 700) / 2);
+        const breakout = Math.min(40, Math.max(0, expected - 20));
+        if (
+          Math.abs(padding - expected) > 1 ||
+          Math.abs(Number.parseFloat(layout.geometry.breakout) - breakout) > 1
+        )
+          throw new Error(`Markdown measure/breakout mismatch: ${JSON.stringify(layout.geometry)}`);
+      }
+      await screenshot(cdp, out, `${format}-${width}-layout.png`);
+      console.log(JSON.stringify({ event: "layout", format, width, ...layout }));
       if (format !== "image" && format !== "htmlSource") {
         await evaluate(
           cdp,
@@ -344,6 +382,76 @@ try {
       console.log(JSON.stringify(results.at(-1)));
     }
   }
+  await cdp.send("Emulation.setDeviceMetricsOverride", {
+    width: 900,
+    height: 750,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await waitForAnimationFrames(cdp, "Settings launcher visible", 6);
+  await evaluate(
+    cdp,
+    "open Settings",
+    "document.querySelector('button[aria-label=\"Settings\"]').click()",
+  );
+  await waitFor(cdp, "Settings dialog", "!!document.querySelector('[data-settings-shell]')");
+  await cdp.send("Emulation.setDeviceMetricsOverride", {
+    width: 640,
+    height: 750,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  for (const section of [
+    "About",
+    "Theme",
+    "Typography",
+    "Editor",
+    "Privacy",
+    "Diagnostics",
+    "File associations",
+  ]) {
+    await evaluate(
+      cdp,
+      `Settings ${section}`,
+      `[...document.querySelectorAll('[data-settings-shell] button')].find(b=>b.textContent.trim()===${JSON.stringify(section)})?.click()`,
+    );
+    await waitFor(
+      cdp,
+      `${section} selected`,
+      `[...document.querySelectorAll('[data-settings-section][aria-current="page"]')].some(b=>b.textContent.trim()===${JSON.stringify(section)})`,
+    );
+    await waitForAnimationFrames(cdp, "Settings section paint", 3);
+    await screenshot(cdp, out, `settings-${section.replaceAll(" ", "-")}.png`);
+  }
+  await evaluate(
+    cdp,
+    "theme section",
+    "document.querySelector('[data-settings-section=\"theme\"]')?.click()",
+  );
+  for (const theme of ["Paper", "Black & Grey"]) {
+    await evaluate(
+      cdp,
+      `select ${theme}`,
+      `document.querySelector('button[aria-label=${JSON.stringify(`Theme: ${theme}`)}]').click()`,
+    );
+    await waitFor(
+      cdp,
+      `${theme} selected`,
+      `document.querySelector('button[aria-label=${JSON.stringify(`Theme: ${theme}`)}]').getAttribute('aria-pressed') === 'true'`,
+    );
+    const namesVisible = await evaluateJson(
+      cdp,
+      "full theme names visible",
+      "[...document.querySelectorAll('button[aria-label^=\"Theme: \"]')].every(b=>[...b.querySelectorAll('span')].filter(s=>s.textContent.trim()).every(s=>s.scrollWidth<=s.clientWidth+1))",
+    );
+    if (!namesVisible) throw new Error("Theme names truncated");
+    await screenshot(cdp, out, `settings-${theme.replaceAll(" ", "-")}.png`);
+  }
+  await evaluate(
+    cdp,
+    "close Settings",
+    "document.querySelector('button[aria-label=\"Close settings\"]').click()",
+  );
   if (runtimeErrors.length) throw new Error(`Runtime errors: ${runtimeErrors.join("; ")}`);
   writeFileSync(resolve(out, "results.json"), JSON.stringify(results, null, 2));
 } finally {

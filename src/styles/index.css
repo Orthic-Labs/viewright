@@ -487,8 +487,8 @@ body {
    adjustable in the toolbar's Aa popover). The document fills the scroller and insets its text
    with padding, so wide tables and code fences can break out of the measure a little — up to the
    edge margin, never past it, so the hidden-x scroller can't clip them. --vr-doc-pad/--vr-breakout
-   are registered <length>s: their percentages resolve against the document's own containing block
-   before descendants inherit them (children only ever see a resolved length). */
+   are registered <length>s, calculated from the scroll container's inline size so descendants
+   inherit resolved lengths instead of re-evaluating percentages against their own width. */
 @property --vr-doc-pad {
   syntax: "<length>";
   inherits: true;
@@ -502,13 +502,16 @@ body {
 
 .vr-markdown-document-geometry,
 .vr-reading-measure {
-  --vr-doc-pad: max(1.25rem, calc((100% - var(--doc-measure, 700px)) / 2));
+  --vr-doc-pad: max(1.25rem, calc((100cqi - var(--doc-measure, 700px)) / 2));
   --vr-breakout: min(2.5rem, calc(var(--vr-doc-pad) - 1.25rem));
   box-sizing: border-box;
   width: 100%;
   max-width: none;
   margin-inline: 0;
   padding-inline: var(--vr-doc-pad);
+}
+.vr-reading-container {
+  container-type: inline-size;
 }
 
 /* Breakout blocks: the live editor's native table wrapper and code fence are top-level PM
@@ -1125,6 +1128,7 @@ html[data-vr-keyboard] .vr-skip-link:focus-visible {
 }
 [data-vr-doc-bar] .vr-capsule-scroll {
   overflow-x: visible;
+  flex-wrap: wrap;
 }
 
 /* Bottom status row — document path, live statistics, save state and the autosave switch docked
@@ -1151,9 +1155,22 @@ html[data-vr-keyboard] .vr-skip-link:focus-visible {
 }
 /* Narrow windows: the status row drops the word count first; save state stays visible. */
 @media (max-width: 1100px) {
-  [data-vr-doc-status] [data-vr-stats],
-  [data-vr-doc-status] [data-vr-stats] + span {
+  [data-vr-doc-status] [data-vr-stats] {
     display: none;
+  }
+}
+@media (max-width: 800px) {
+  [data-vr-doc-bar] {
+    flex-wrap: wrap;
+  }
+  [data-vr-doc-bar] > div:first-child {
+    flex-basis: 100%;
+  }
+  [data-vr-doc-bar] > div:last-child {
+    margin-left: auto;
+  }
+  [data-vr-doc-bar] .vr-capsule {
+    flex-wrap: wrap;
   }
 }
 /* Inner row of a floating-bar capsule: fills the pill, scrolls its controls horizontally. */

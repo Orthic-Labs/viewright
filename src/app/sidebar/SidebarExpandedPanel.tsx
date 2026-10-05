@@ -107,11 +107,11 @@ export function SidebarExpandedPanel({
           onClick={onOpenPalette}
           data-vr-palette-launcher
           title="Documents & commands"
-          className="vr-focus mx-3 mb-1.5 mt-0.5 flex h-8 shrink-0 items-center gap-2 rounded-md border border-line bg-panel-2/60 px-2.5 font-sans text-xs text-muted hover:bg-panel-2 hover:text-paper"
+          className="vr-focus mx-3 mb-1.5 mt-0.5 grid shrink-0 grid-cols-[13px_minmax(0,1fr)] items-center gap-x-2 gap-y-1 rounded-md border border-line bg-panel-2/60 px-2.5 py-1.5 font-sans text-xs text-muted hover:bg-panel-2 hover:text-paper"
         >
           <MagnifyingGlass size={13} weight="regular" className="shrink-0" />
-          <span className="min-w-0 flex-1 truncate text-left">Documents &amp; commands</span>
-          <kbd className="shrink-0 rounded border border-line bg-ink/60 px-1.5 py-0.5 font-mono text-[10px] leading-none text-paper/80">
+          <span className="min-w-0 whitespace-normal text-left">Documents &amp; commands</span>
+          <kbd className="col-start-2 justify-self-end rounded border border-line bg-ink/60 px-1.5 py-0.5 font-mono text-[10px] leading-none text-paper/80">
             {formatShortcut("Ctrl+Shift+P")}
           </kbd>
         </button>

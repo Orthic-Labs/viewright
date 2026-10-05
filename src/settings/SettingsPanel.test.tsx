@@ -389,7 +389,7 @@ describe("SettingsPanel editor settings", () => {
     expect(
       screen.getAllByText(new RegExp(`^ViewRight ${packageVersion.replaceAll(".", "\\.")}$`)),
     ).toHaveLength(1);
-    expect(document.querySelector("[data-update-license]")).toHaveClass("mt-auto");
+    expect(document.querySelector("[data-update-license]")).not.toHaveClass("mt-auto");
     expect(screen.getByRole("link", { name: "hello@viewright.cc" })).toHaveAttribute(
       "href",
       "mailto:hello@viewright.cc",

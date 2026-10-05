@@ -858,14 +858,12 @@ export function App() {
   const modeSlot = useMemo(
     () =>
       active && (active.format === "md" || active.format === "mdx" || active.format === "html") ? (
-        <>
-          <DocumentModeControls
-            doc={active}
-            view={view}
-            onChangeView={onChangeView}
-            readOnly={activeReadEdit === "read"}
-          />
-        </>
+        <DocumentModeControls
+          doc={active}
+          view={view}
+          onChangeView={onChangeView}
+          readOnly={activeReadEdit === "read"}
+        />
       ) : null,
     [active, view, onChangeView, activeReadEdit],
   );
@@ -1109,11 +1107,8 @@ export function App() {
             {/* Bottom status row: file path (left) + doc stats / save / autosave (right).
                 Outside the scrolling content plane, docked to the page's bottom edge. */}
             {active && !distractionFree && (
-              <div
-                data-vr-doc-status-bar
-                className="no-print shrink-0 justify-between font-sans"
-              >
-                <div className="vr-doc-path min-w-0 flex-1 opacity-80" aria-label={active.path}>
+              <div data-vr-doc-status-bar className="no-print shrink-0 justify-between font-sans">
+                <div className="vr-doc-path min-w-0 flex-1 opacity-80">
                   {active.path}
                 </div>
                 <DocStatsPill

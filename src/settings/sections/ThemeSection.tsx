@@ -20,7 +20,7 @@ export function ThemeSection() {
     <div className="space-y-3">
       <ThemeGroup title="Theme" hint="Applies to shell and documents; Auto follows the OS">
         <div className="flex items-center gap-2">
-          <div className="grid min-w-0 flex-1 grid-cols-5 gap-1.5">
+          <div className="grid min-w-0 flex-1 grid-cols-[repeat(auto-fit,minmax(100px,1fr))] gap-1.5">
             <ThemeSwatch
               name="Auto"
               colors={[themeById(DEFAULT_LIGHT).tokens.ink, themeById(DEFAULT_DARK).tokens.ink]}
@@ -90,13 +90,28 @@ function ThemeSwatch({
         selected ? "border-copper ring-1 ring-copper/35" : "border-line hover:border-muted-2"
       }`}
     >
-      <span className="mb-1 flex h-4 overflow-hidden rounded-sm border border-line">
-        {colors.map((color) => (
-          <span key={color} className="flex-1" style={{ background: color }} />
-        ))}
+      <span
+        aria-hidden
+        className="mb-1 block h-10 overflow-hidden rounded-sm border border-line"
+        style={{ background: colors[0] }}
+      >
+        <span className="block h-2.5 border-b border-white/10" />
+        <span
+          className="ml-3 block h-7 rounded-tl-sm px-2 py-1.5"
+          style={{ background: colors[1] }}
+        >
+          <span
+            className="mb-1 block h-0.5 w-3/4 opacity-70"
+            style={{ background: colors[2] ?? colors[0] }}
+          />
+          <span
+            className="block h-0.5 w-1/2 opacity-40"
+            style={{ background: colors[2] ?? colors[0] }}
+          />
+        </span>
       </span>
       <span
-        className={`block truncate font-sans text-[10px] ${selected ? "text-paper" : "text-muted"}`}
+        className={`block whitespace-normal font-sans text-[10px] ${selected ? "text-paper" : "text-muted"}`}
       >
         {name}
       </span>
@@ -137,17 +152,14 @@ function AccentChoices({
               aria-label={`${title}: ${accent.name}`}
               aria-pressed={selected}
               onClick={() => onSelect(accent.id)}
-              className={`vr-press vr-focus flex w-12 flex-col items-center gap-1 rounded-md border p-1 ${
+              className={`vr-press vr-focus flex w-16 flex-col items-center gap-1 rounded-md border p-1 ${
                 selected ? "border-paper ring-2 ring-paper/20" : "border-line hover:border-muted-2"
               }`}
             >
-              <span
-                className="block h-6 w-full rounded-sm"
-                style={{ background: accent[mode] }}
-              />
+              <span className="block h-6 w-full rounded-sm" style={{ background: accent[mode] }} />
               <span
                 aria-hidden
-                className={`w-full truncate text-center font-sans text-[9px] leading-tight ${selected ? "text-paper" : "text-muted"}`}
+                className={`w-full whitespace-normal text-center font-sans text-[9px] leading-tight ${selected ? "text-paper" : "text-muted"}`}
               >
                 {accent.name}
               </span>

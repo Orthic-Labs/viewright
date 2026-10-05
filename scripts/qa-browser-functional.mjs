@@ -1111,7 +1111,13 @@ try {
           `!(${QA_ACTIVE_TAB_DIRTY}) && (window.__viewrightQa.pdfDiskLatin1(${JSON.stringify(pdfPath)}) ?? '').includes('/FreeText')`,
           15_000,
         );
-      } catch {
+      } catch (error) {
+        const stalePlan = await evaluateJson(
+          cdp,
+          "FreeText stale-plan guard",
+          "document.body.innerText.includes('PDF edits changed while save was preparing; save again')",
+        );
+        if (!stalePlan) throw error;
         // A late pdf.js annotation-commit event can trip the stale-plan guard mid-save
         // ("edits changed while save was preparing; save again") — the app asks for one retry.
         await appShortcut(cdp, "s", "KeyS");
@@ -1236,6 +1242,12 @@ try {
         return !!slot && !!slot.querySelector('canvas') && slot.clientWidth > 400;
       })()`,
     );
+    await evaluate(
+      cdp,
+      "reveal page 1 title for single-click edit",
+      "document.querySelector('[data-page=\"1\"]').scrollIntoView({block:'start'})",
+    );
+    await waitForAnimationFrames(cdp, "page 1 title scroll settled", 6);
     const islandPoint = await evaluateJson(
       cdp,
       "locate the fixture island on screen",
@@ -1250,12 +1262,32 @@ try {
     );
     // A single click must open the editor: startSourceEditDraft reads the selection selectIsland
     // just set in the same synchronous handler, so a first click can no longer no-op.
-    await mouseClick(cdp, islandPoint.x, islandPoint.y);
-    await waitFor(
+    await evaluate(
       cdp,
-      "inline source-text editor opened on the island in one click",
-      `document.querySelector('[data-pdf-inline-text-editor][data-draft-kind="sourceEdit"]') !== null`,
+      "observe source-edit click target",
+      "window._pdfQaClick = null; window.addEventListener('click', e => {window._pdfQaClick = {target:e.target.outerHTML.slice(0,700),page:e.target.closest('[data-page]')?.dataset.page}}, {capture:true,once:true})",
     );
+    await mouseClick(cdp, islandPoint.x, islandPoint.y);
+    try {
+      await waitFor(
+        cdp,
+        "inline source-text editor opened on the island in one click",
+        `document.querySelector('[data-pdf-inline-text-editor][data-draft-kind="sourceEdit"]') !== null`,
+      );
+    } catch (error) {
+      console.log(
+        JSON.stringify({
+          islandPoint,
+          diagnostic: await evaluateJson(
+            cdp,
+            "PDF click diagnostic",
+            `(() => {const slot=document.querySelector('[data-page="1"]');return {click:window._pdfQaClick,slot:slot?.getBoundingClientRect().toJSON(),canvas:slot?.querySelector('canvas')?.getBoundingClientRect().toJSON(),inline:document.querySelector('[data-pdf-inline-text-editor]')?.outerHTML,text:document.body.innerText.slice(-2500)}})()`,
+          ),
+        }),
+      );
+      await screenshot(cdp, OUT_DIR, "viewright-functional-pdf-edit-click-failure.png");
+      throw error;
+    }
     await sleep(200);
     const editCheck = await evaluateJson(
       cdp,

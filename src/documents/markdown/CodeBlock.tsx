@@ -123,9 +123,9 @@ export function CodeBlock({ code, lang }: { code: string; lang: string | null })
         </p>
       )}
       {html ? (
-        // biome-ignore lint/security/noDangerouslySetInnerHtml: Shiki returns escaped token markup for code highlighting.
         <div
           className="shiki-host overflow-auto pt-5"
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: Shiki returns escaped token markup for code highlighting.
           dangerouslySetInnerHTML={{ __html: html }}
         />
       ) : (
