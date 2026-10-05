@@ -20,14 +20,12 @@ import {
 import { CaretLeft } from "@phosphor-icons/react/dist/icons/CaretLeft";
 import { CaretRight } from "@phosphor-icons/react/dist/icons/CaretRight";
 import { Cards } from "@phosphor-icons/react/dist/icons/Cards";
-import { Plus } from "@phosphor-icons/react/dist/icons/Plus";
 import { X } from "@phosphor-icons/react/dist/icons/X";
 import type { LoadedDocument } from "../../documents/types";
 import { isUntitled } from "../../documents/types";
 import { FileTypeIcon } from "../../documents/FileTypeIcon";
 import { formatShortcut, isMac } from "../../platform";
 import { LiveTitle } from "../LiveTitle";
-import { PanelIcon } from "../sidebar/SidebarIcons";
 import { useTabDirty } from "../sidebar/SidebarRow";
 import { DocumentMenu } from "../sidebar/SidebarDocumentMenu";
 import { TabFuseCurves } from "./TabFuseCurves";
@@ -96,14 +94,12 @@ function TabStripImpl({
   docs,
   activePath,
   sidebarCollapsed,
-  onToggleSidebar,
   onActivate,
   onRequestClose,
   onCloseAll,
   onCloseOthers,
   onCloseRight,
   onReorderTabs,
-  onNewDocument,
   onTogglePin,
   pinnedPaths,
   openLocalPaths,
@@ -412,31 +408,10 @@ function TabStripImpl({
 
   return (
     <div className="vr-tabstrip" data-tauri-drag-region>
-      {sidebarCollapsed && (
-        <div
-          className={`vr-tabstrip-lead${mac ? " vr-tabstrip-lead-lights" : ""}`}
-          data-tauri-drag-region
-        >
-          <button
-            type="button"
-            className="vr-tb-btn vr-press vr-focus"
-            onClick={onToggleSidebar}
-            title={`Show sidebar (${formatShortcut("Ctrl+\\")})`}
-            aria-label="Show sidebar"
-          >
-            <PanelIcon />
-          </button>
-          {/* With the sidebar open its own New button covers this; collapsed, "+" lives here. */}
-          <button
-            type="button"
-            className="vr-tb-btn vr-press vr-focus"
-            onClick={onNewDocument}
-            title={`New document (${formatShortcut("Ctrl+T")})`}
-            aria-label="New document"
-          >
-            <Plus size={14} weight="bold" />
-          </button>
-        </div>
+      {/* With the sidebar collapsed its rail is narrower than the macOS traffic lights; this
+          spacer keeps the strip clear of them. Sidebar actions live in the rail, not here. */}
+      {sidebarCollapsed && mac && (
+        <div className="vr-tabstrip-lead-lights" data-tauri-drag-region />
       )}
       {/* Tab overview sits at the strip's start, beside the sidebar control, never at the far
           right where it crowded the tabs. */}

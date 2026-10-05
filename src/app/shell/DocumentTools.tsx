@@ -30,7 +30,7 @@ function DocumentToolsImpl({
   onToggleInspector: () => void;
 }) {
   return (
-    <div className="vr-capsule ml-2 h-[38px] gap-0.5 px-1">
+    <div className="flex items-center gap-0.5">
       {AA_FORMATS.has(doc.format) ? <TextAppearanceButton doc={doc} view={view} /> : null}
       <button
         id="vr-inspector-toggle"
@@ -40,7 +40,7 @@ function DocumentToolsImpl({
         aria-label={inspectorOpen ? "Hide document info" : "Show document info"}
         title={inspectorOpen ? "Hide info" : "Show info"}
         onClick={onToggleInspector}
-        className={`vr-press vr-focus flex h-8 w-8 items-center justify-center rounded-full ${
+        className={`vr-press vr-focus flex h-7 w-7 items-center justify-center rounded-full ${
           inspectorOpen
             ? "bg-copper/[0.14] text-copper-hi"
             : "text-muted-2 hover:bg-ink/40 hover:text-paper"
@@ -53,7 +53,7 @@ function DocumentToolsImpl({
   );
 }
 
-const capsuleBtn = "vr-press vr-focus flex h-8 w-8 items-center justify-center rounded-full";
+const capsuleBtn = "vr-press vr-focus flex h-7 w-7 items-center justify-center rounded-full";
 
 function TextAppearanceButton({ doc, view }: { doc: LoadedDocument; view: ViewMode }) {
   const [open, setOpen] = useState(false);
@@ -128,7 +128,7 @@ function AppearancePopover({
         role="dialog"
         aria-label="Text"
         tabIndex={-1}
-        className={`vr-pop vr-pop-menu-tr${closing ? " vr-pop-exit" : ""} no-print vr-glass-panel absolute right-0 top-[calc(100%+8px)] z-[60] w-[220px] rounded-[18px] p-3.5 outline-none`}
+        className={`vr-pop vr-pop-menu-br${closing ? " vr-pop-exit" : ""} no-print vr-glass-panel absolute bottom-[calc(100%+8px)] right-0 z-[60] w-[220px] rounded-[18px] p-3.5 outline-none`}
       >
         <h4 className="mb-1.5 font-sans text-[11px] font-semibold text-muted-2">Text size</h4>
         <div className="flex h-10 overflow-hidden rounded-xl bg-paper/5">

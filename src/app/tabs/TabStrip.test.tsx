@@ -96,17 +96,10 @@ describe("TabStrip", () => {
     expect(onRequestClose).toHaveBeenCalledWith("/docs/b.txt");
   });
 
-  it("shows + beside Show sidebar only while the sidebar is collapsed (its New button covers it otherwise)", () => {
-    const onNewDocument = vi.fn();
-    const { rerender } = render(<TabStrip {...props({ onNewDocument })} />);
+  it("keeps sidebar actions out of the strip (the sidebar and its rail own Show sidebar and New)", () => {
+    render(<TabStrip {...props({ sidebarCollapsed: true })} />);
     expect(screen.queryByRole("button", { name: "New document" })).toBeNull();
-
-    rerender(<TabStrip {...props({ onNewDocument, sidebarCollapsed: true })} />);
-    const plus = screen.getByRole("button", { name: "New document" });
-    fireEvent.click(plus);
-    expect(onNewDocument).toHaveBeenCalledTimes(1);
-    // Grouped with the sidebar control at the strip's start, not after the tabs.
-    expect(plus.previousElementSibling).toBe(screen.getByRole("button", { name: "Show sidebar" }));
+    expect(screen.queryByRole("button", { name: "Show sidebar" })).toBeNull();
   });
 
   it("puts the tab overview before the tabs", () => {
@@ -157,25 +150,11 @@ describe("TabStrip", () => {
     expect(onActivate).toHaveBeenLastCalledWith("/docs/a.md");
   });
 
-  it("still renders (and keeps the overview and +) with zero open docs", () => {
+  it("still renders (and keeps the overview) with zero open docs", () => {
     render(<TabStrip {...props({ docs: [], activePath: null, sidebarCollapsed: true })} />);
     expect(screen.getByRole("tablist")).toBeInTheDocument();
     expect(screen.queryAllByRole("tab")).toHaveLength(0);
-    expect(screen.getByRole("button", { name: "New document" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Show all tabs" })).toBeInTheDocument();
-  });
-
-  it("shows the sidebar button only while the sidebar is collapsed", () => {
-    const onToggleSidebar = vi.fn();
-    const { rerender } = render(
-      <TabStrip {...props({ sidebarCollapsed: true, onToggleSidebar })} />,
-    );
-    const btn = screen.getByRole("button", { name: "Show sidebar" });
-    fireEvent.click(btn);
-    expect(onToggleSidebar).toHaveBeenCalledTimes(1);
-
-    rerender(<TabStrip {...props({ sidebarCollapsed: false, onToggleSidebar })} />);
-    expect(screen.queryByRole("button", { name: "Show sidebar" })).toBeNull();
   });
 
   it("renders the overview popover with a focused search field when overviewOpen", () => {

@@ -13,7 +13,7 @@ export const requiredGuards = [
   },
   {
     file: "src/app/Sidebar.test.tsx",
-    text: "renders nothing when collapsed — no rail, no document list",
+    text: "shows the thin rail when collapsed — expand, New, Recent, Settings; no explorer",
   },
   {
     file: "functions/api/checkout/intent.test.ts",

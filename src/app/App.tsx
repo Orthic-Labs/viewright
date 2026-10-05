@@ -861,15 +861,9 @@ export function App() {
             onChangeView={onChangeView}
             readOnly={activeReadEdit === "read"}
           />
-          <DocumentTools
-            doc={active}
-            view={view}
-            inspectorOpen={inspectorOpen}
-            onToggleInspector={toggleInspector}
-          />
         </>
       ) : null,
-    [active, view, onChangeView, activeReadEdit, inspectorOpen, toggleInspector],
+    [active, view, onChangeView, activeReadEdit],
   );
 
   return (
@@ -955,132 +949,140 @@ export function App() {
             panel never overlaps the floating format bar or find bar inside it. */}
         <div className="flex min-h-0 min-w-0 flex-1">
           {/* Search-capable viewers place one shared FindBar in their toolbar. */}
-          <div
-            data-vr-content-plane
-            id="vr-doc-pane"
-            role="tabpanel"
-            aria-labelledby={activeIndex >= 0 ? `vr-tab-${activeIndex}` : undefined}
-            className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-[var(--reader-surface)]"
-          >
-            <svg data-vr-content-corner viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path d="M0 24V0H24A24 24 0 0 0 0 24Z" />
-            </svg>
-            {/* While zoom is off 100% the pill STAYS and becomes the reset control. Cmd/Ctrl+0 has
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <div
+              data-vr-content-plane
+              id="vr-doc-pane"
+              role="tabpanel"
+              aria-labelledby={activeIndex >= 0 ? `vr-tab-${activeIndex}` : undefined}
+              className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-[var(--reader-surface)]"
+            >
+              <svg data-vr-content-corner viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M0 24V0H24A24 24 0 0 0 0 24Z" />
+              </svg>
+              {/* While zoom is off 100% the pill STAYS and becomes the reset control. Cmd/Ctrl+0 has
               always reset zoom, but nothing advertised it, so a mis-scrolled document looked stuck.
               At 100% it reverts to the old transient read-out and stops taking pointer events. */}
-            {zoomedAwayFromDefault ? (
-              <button
-                type="button"
-                onClick={resetDocumentZoom}
-                aria-label="Reset zoom to 100%"
-                className="no-print absolute right-4 top-4 z-50 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-xs text-muted shadow-xl hover:text-fg"
-              >
-                {zoomPercentLabel} · Reset
-              </button>
-            ) : (
-              zoomHud && (
-                <div className="no-print pointer-events-none absolute right-4 top-4 z-50 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-xs text-muted shadow-xl">
-                  {zoomHud}
+              {zoomedAwayFromDefault ? (
+                <button
+                  type="button"
+                  onClick={resetDocumentZoom}
+                  aria-label="Reset zoom to 100%"
+                  className="no-print absolute right-4 top-4 z-50 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-xs text-muted shadow-xl hover:text-fg"
+                >
+                  {zoomPercentLabel} · Reset
+                </button>
+              ) : (
+                zoomHud && (
+                  <div className="no-print pointer-events-none absolute right-4 top-4 z-50 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-xs text-muted shadow-xl">
+                    {zoomHud}
+                  </div>
+                )
+              )}
+              {openingPath && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="pointer-events-none absolute inset-x-0 top-0 z-50 flex items-center gap-2 border-b border-line bg-panel/95 px-4 py-2 font-mono text-xs text-muted shadow-sm"
+                >
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-copper" aria-hidden />
+                  Opening {openingPath.split(/[\\/]/).pop() || "document"}…
                 </div>
-              )
-            )}
-            {openingPath && (
-              <div
-                role="status"
-                aria-live="polite"
-                className="pointer-events-none absolute inset-x-0 top-0 z-50 flex items-center gap-2 border-b border-line bg-panel/95 px-4 py-2 font-mono text-xs text-muted shadow-sm"
-              >
-                <span className="h-2 w-2 animate-pulse rounded-full bg-copper" aria-hidden />
-                Opening {openingPath.split(/[\\/]/).pop() || "document"}…
-              </div>
-            )}
-            {/* Restore indicator: only show once the launch effect has populated tabs (openDocs
+              )}
+              {/* Restore indicator: only show once the launch effect has populated tabs (openDocs
               non-empty) but no tab is active yet. Before that (initial mount, no saved session)
               the StartPage is the right thing — the launch effect flips restoringSession true
               on entry and false in `finally`. Gating on openDocs.length > 0 keeps the existing
               "fresh launch with nothing to restore" path showing StartPage immediately, so
               its interactions (New document, Open URL, Paste) keep working. */}
-            {!active && restoringSession && openDocs.length > 0 && (
-              <div
-                role="status"
-                aria-live="polite"
-                data-testid="restoring-session"
-                className="absolute inset-0 flex items-center justify-center bg-[var(--reader-surface)] outline-none"
-              >
-                <div className="flex items-center gap-3 font-sans text-sm text-muted">
-                  <span className="h-2 w-2 animate-pulse rounded-full bg-copper" aria-hidden />
-                  Restoring session…
+              {!active && restoringSession && openDocs.length > 0 && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  data-testid="restoring-session"
+                  className="absolute inset-0 flex items-center justify-center bg-[var(--reader-surface)] outline-none"
+                >
+                  <div className="flex items-center gap-3 font-sans text-sm text-muted">
+                    <span className="h-2 w-2 animate-pulse rounded-full bg-copper" aria-hidden />
+                    Restoring session…
+                  </div>
                 </div>
-              </div>
-            )}
-            {!active && (!restoringSession || openDocs.length === 0) && (
-              <div className="absolute inset-0 overflow-auto bg-[var(--reader-surface)] outline-none">
-                <StartPage
-                  onNew={newDocument}
-                  onOpenDialog={onOpenDialog}
-                  onOpenUrl={() => setOpenUrlDialog(true)}
-                  onOpenClipboard={openFromClipboard}
-                  recents={recents}
-                  onOpenRecent={openRecent}
-                />
-              </div>
-            )}
-            {/* One scroll pane per MOUNTED tab. Inactive panes stay in layout with visibility:hidden —
+              )}
+              {!active && (!restoringSession || openDocs.length === 0) && (
+                <div className="absolute inset-0 overflow-auto bg-[var(--reader-surface)] outline-none">
+                  <StartPage
+                    onNew={newDocument}
+                    onOpenDialog={onOpenDialog}
+                    onOpenUrl={() => setOpenUrlDialog(true)}
+                    onOpenClipboard={openFromClipboard}
+                    recents={recents}
+                    onOpenRecent={openRecent}
+                  />
+                </div>
+              )}
+              {/* One scroll pane per MOUNTED tab. Inactive panes stay in layout with visibility:hidden —
               React keeps their state (DOM, iframe, scroll), and WebView2 doesn't discard srcdoc
               iframes the way it can on display:none transitions. Only the active pane owns the
               shared scroll ref + wheel/scroll handlers. */}
-            <BlockDraftProvider registry={blockDrafts}>
-              <DocumentRouterTable
-                mountedDocs={mountedDocs}
-                activePath={activePath}
-                livePaths={livePaths}
-                renderedPaths={renderedPaths}
-                views={views}
-                contentScrollRef={contentScrollRef}
-                onContentScroll={onContentScroll}
-                onDocumentWheel={onDocumentWheel}
-                subscribeEdits={subscribeEdits}
-                getEditSnapshot={getEditSnapshot}
-                sourceViewStateRef={sourceViewStateRef}
-                onTxtChange={onTxtChange}
-                onSave={onSave}
-                onDocxSaveAs={onDocxSaveAs}
-                onDocxSave={onDocxSave}
-                onDocxChange={onDocxChange}
-                docxSaver={docxSaver}
-                imageSaver={imageSaver}
-                docxSaversRef={docxSaversRef}
-                pdfSaversRef={pdfSaversRef}
-                pdfSavePlansRef={pdfSavePlansRef}
-                imageSaversRef={imageSaversRef}
-                setDocxMenu={setDocxMenu}
-                setPdfPrint={registerPdfPrint}
-                setMarkdownExport={registerMarkdownExport}
-                onImageChange={onImageChange}
-                onPdfDirtyChange={onPdfDirtyChange}
-                openImageSibling={openImageSibling}
-                registerSearchProviderFor={registerSearchProviderFor}
-                onPdfViewState={onPdfViewState}
-                findBarEl={findBarEl}
-                findMode={findMode}
-                canReplaceSearch={!!searchProvider?.canReplace}
-                onChangeView={onChangeView}
-                toggleFind={toggleFind}
-                closeFind={closeFind}
-                onOpenPath={onOpenPathForRouter}
-                trackMdxGrant={docs.trackMdxGrant}
-                htmlPropsFor={htmlPropsFor}
-              />
-            </BlockDraftProvider>
-            {/* Wave 1: the old bottom status bar is gone — its counts now float over the bottom of the
-              content plane (click cycles words → chars → read time); unsaved state lives in the
-              toolbar subtitle + sidebar dirty dots; save/print/close/autosave live in the document
-              menus + Settings. Renders nothing for formats without counts. */}
+              <BlockDraftProvider registry={blockDrafts}>
+                <DocumentRouterTable
+                  mountedDocs={mountedDocs}
+                  activePath={activePath}
+                  livePaths={livePaths}
+                  renderedPaths={renderedPaths}
+                  views={views}
+                  contentScrollRef={contentScrollRef}
+                  onContentScroll={onContentScroll}
+                  onDocumentWheel={onDocumentWheel}
+                  subscribeEdits={subscribeEdits}
+                  getEditSnapshot={getEditSnapshot}
+                  sourceViewStateRef={sourceViewStateRef}
+                  onTxtChange={onTxtChange}
+                  onSave={onSave}
+                  onDocxSaveAs={onDocxSaveAs}
+                  onDocxSave={onDocxSave}
+                  onDocxChange={onDocxChange}
+                  docxSaver={docxSaver}
+                  imageSaver={imageSaver}
+                  docxSaversRef={docxSaversRef}
+                  pdfSaversRef={pdfSaversRef}
+                  pdfSavePlansRef={pdfSavePlansRef}
+                  imageSaversRef={imageSaversRef}
+                  setDocxMenu={setDocxMenu}
+                  setPdfPrint={registerPdfPrint}
+                  setMarkdownExport={registerMarkdownExport}
+                  onImageChange={onImageChange}
+                  onPdfDirtyChange={onPdfDirtyChange}
+                  openImageSibling={openImageSibling}
+                  registerSearchProviderFor={registerSearchProviderFor}
+                  onPdfViewState={onPdfViewState}
+                  findBarEl={findBarEl}
+                  findMode={findMode}
+                  canReplaceSearch={!!searchProvider?.canReplace}
+                  onChangeView={onChangeView}
+                  toggleFind={toggleFind}
+                  closeFind={closeFind}
+                  onOpenPath={onOpenPathForRouter}
+                  trackMdxGrant={docs.trackMdxGrant}
+                  htmlPropsFor={htmlPropsFor}
+                />
+              </BlockDraftProvider>
+            </div>
+            {/* Docked status bar under the document: counts, save state, autosave, and the
+              document tools (Aa, Info). Content ends above it — nothing scrolls underneath. */}
             {active && !distractionFree && (
               <DocStatsPill
                 doc={active}
                 subscribeEdits={subscribeEdits}
                 getEditSnapshot={getEditSnapshot}
+                tools={
+                  <DocumentTools
+                    doc={active}
+                    view={view}
+                    inspectorOpen={inspectorOpen}
+                    onToggleInspector={toggleInspector}
+                  />
+                }
                 status={
                   activeEditable
                     ? {

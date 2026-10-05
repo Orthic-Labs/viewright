@@ -108,12 +108,12 @@ export function ViewRightDocxToolbar({
   const paragraphStyles = (context.documentStyles ?? []).filter((s) => s.type === "paragraph");
   const currentStyle = paragraphStyles.find((s) => s.styleId === f.styleId);
 
-  // Single floating capsule under the title bar — same h-0 anchor as Markdown: the column drops
-  // 8px under the document top, the find capsule stacks 8px under the column. The docked hero
-  // row is gone; outline/zoom merged into the one capsule. In Read only outline + zoom remain
-  // (view-first).
+  // Single capsule docked in its own row above the vendor's paged viewport (which follows it in
+  // the vendor's flex column), so scrolled pages end at the row's hairline; the find capsule hangs
+  // 8px under the row. Outline/zoom are merged into the one capsule. In Read only outline + zoom
+  // remain (view-first).
   return (
-    <div className="no-print vr-chrome vr-document-toolbar relative z-30 h-0 flex-shrink-0 text-[11px] text-muted">
+    <div className="no-print vr-chrome vr-document-toolbar relative z-30 flex-shrink-0 text-[11px] text-muted">
       <div data-vr-floating-bar="">
         <div className="vr-capsule h-[42px] px-1">
           <DocumentToolbarShell

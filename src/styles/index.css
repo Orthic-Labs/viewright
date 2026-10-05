@@ -896,6 +896,7 @@ html[data-vr-keyboard] .vr-skip-link:focus-visible {
 /* Origin variants — popovers scale from their trigger; modals from center */
 .vr-pop-menu-tl { transform-origin: top left; }
 .vr-pop-menu-tr { transform-origin: top right; }
+.vr-pop-menu-br { transform-origin: bottom right; }
 .vr-pop-modal   { transform-origin: center; }
 
 @keyframes vr-pop-in {
@@ -974,13 +975,12 @@ html[data-vr-keyboard] .vr-skip-link:focus-visible {
     0 6px 18px rgb(0 0 0 / 0.16);
 }
 
-/* Real glass only where there is content behind it: capsules floating over the document (format /
-   Markup / image bars, Find, the word-count pill, toasts). The page shows through, blurred and
-   tinted by the theme; title-bar pills stay solid because only chrome sits behind them. Opacity
-   stays high enough that muted labels keep readable contrast over arbitrary page content — the
-   15% see-through plus the blur keeps the glass read without letting a bright/dark page eat the
-   text. */
-[data-vr-floating-bar] .vr-capsule,
+/* Real glass only where there is content behind it: capsules that genuinely float over the
+   document (Find, the selection bubble, the word-count pill, toasts). The page shows through,
+   blurred and tinted by the theme; title-bar pills and the docked format bar stay solid because
+   nothing scrolls behind them. Opacity stays high enough that muted labels keep readable contrast
+   over arbitrary page content — the 15% see-through plus the blur keeps the glass read without
+   letting a bright/dark page eat the text. */
 [data-vr-find-placement] .vr-capsule,
 .vr-capsule[data-vr-find-placement],
 .vr-capsule.vr-over-content {
@@ -1026,30 +1026,42 @@ html[data-vr-keyboard] .vr-skip-link:focus-visible {
   transform: translateX(-50%);
 }
 
-/* Floating format bar — every document format shows its full toolbar (view + edit controls
-   merged) as one .vr-capsule row centred over the top of the content plane. Each format mounts
-   this container inside its own positioned h-0 anchor so it sits just below the title bar. The
-   find wrapper (data-vr-toolbar-find, absolute top-full) stacks 8px under the column bottom, so
-   bar first → find below it — and the :has rule above keeps it centred. pointer-events pass
-   through the column gaps to the document; children opt back in. */
+/* Docked format bar — every document format shows its full toolbar (view + edit controls merged)
+   as one .vr-capsule row centred in a solid strip at the top of the document pane. The strip is in
+   normal flow (each format mounts it as a shrink-0 row above its scroll container), painted with
+   the reader surface and closed by a 1px reader-line hairline, so scrolled content always ends at
+   the hairline and never passes behind the bar. The find wrapper (data-vr-toolbar-find, absolute
+   top-full) hangs 8px under the strip and overlays the content only while open — the :has rule
+   above keeps it centred. A strip with no capsule (Markdown Read: find only) collapses to zero
+   height so find floats at the top of the content as before. */
 [data-vr-floating-bar] {
-  position: absolute;
-  inset-inline: 0;
-  top: 0.5rem;
+  position: relative;
   z-index: 40;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.5rem;
-  pointer-events: none;
+  padding-block: 6px;
+  background: var(--reader-surface);
+  border-bottom: 1px solid var(--reader-line);
 }
-[data-vr-floating-bar] > * {
-  pointer-events: auto;
+[data-vr-floating-bar]:not(:has(> .vr-capsule)) {
+  padding-block: 0;
+  border-bottom: 0;
 }
-/* A capsule whose controls overflow the content plane scrolls horizontally — never clips. */
+/* Docked capsule: solid (no glass — nothing sits behind it), same pill, hairline and tint as the
+   former floating capsule; the lift shadow is trimmed so it never smudges across the hairline. A
+   capsule whose controls overflow the pane scrolls horizontally — never clips, never wraps. */
 [data-vr-floating-bar] .vr-capsule {
   max-width: calc(100% - 1.5rem);
   overflow: hidden;
+}
+[data-vr-floating-bar] > .vr-capsule {
+  background: var(--panel);
+  border-color: rgb(var(--paper-rgb) / 0.22);
+  box-shadow:
+    inset 0 1px 0 var(--vr-glass-hi),
+    0 1px 2px rgb(0 0 0 / 0.10);
 }
 /* Inner row of a floating-bar capsule: fills the pill, scrolls its controls horizontally. */
 .vr-capsule-scroll {
@@ -1068,7 +1080,6 @@ html[data-vr-keyboard] .vr-skip-link:focus-visible {
    opaque. */
 @media (prefers-reduced-transparency: reduce) {
   .vr-capsule,
-  [data-vr-floating-bar] .vr-capsule,
   [data-vr-find-placement] .vr-capsule,
   .vr-capsule[data-vr-find-placement],
   .vr-capsule.vr-over-content {
@@ -1089,15 +1100,6 @@ html[data-vr-keyboard] .vr-skip-link:focus-visible {
 [data-vr-md-readonly] .vr-pm-code-fence__header,
 [data-vr-md-readonly] .vr-image-edit-trigger {
   display: none;
-}
-
-/* DOCX: the single floating capsule (view + edit controls merged) overlays the paged viewport in
-   both modes, so the offset applies whenever the pane mounts it — data-vr-edit is always set on
-   the pane. The vendor sets paddingTop: 24 inline (vendor docx-editor internals/styles.ts
-   viewportStyles), so the override needs !important — 78px = capsule (42) + offset/gap (12) +
-   the vendor's own 24 padding. */
-.vr-docx[data-vr-edit] div:has(> .paged-editor__pages) {
-  padding-top: 78px !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

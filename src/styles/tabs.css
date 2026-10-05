@@ -18,19 +18,12 @@
   min-width: 0;
 }
 
-/* Leading cluster shown only when the sidebar is collapsed: the "show sidebar" button.
-   .vr-tabstrip-lead-lights adds the 96px inset that clears the native macOS traffic
-   lights (the collapsed sidebar no longer provides that clearance itself). */
-.vr-tabstrip-lead {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex: none;
-  align-self: center;
-  padding: 0 6px 0 4px;
-}
+/* Collapsed sidebar on macOS: the 52px rail is narrower than the traffic lights, so this
+   spacer keeps the first strip control clear of them. */
 .vr-tabstrip-lead-lights {
-  padding-left: 96px;
+  flex: none;
+  width: 30px;
+  align-self: stretch;
 }
 
 /* Horizontal scroller holding the tablist (a display:contents inner div carries the

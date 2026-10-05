@@ -64,14 +64,13 @@ export function PdfViewerBody({
         </aside>
       )}
 
-      {/* The single floating capsule overlays the scroll top — pad so the first page isn't
-          hidden on load (capsule 42 + 8px offset, rounded to 54); content still scrolls under it. */}
+      {/* The tool bar is docked in its own row above this region, so the scroll box starts below
+          it and no top clearance is needed. */}
       <div
         ref={scrollRef}
         role="region"
         aria-label="PDF pages"
         onWheel={onWheel}
-        style={{ paddingTop: 54 }}
         className="min-h-0 flex-1 overflow-auto bg-ink/40 outline-none"
       >
         <div className="flex min-w-full flex-col items-start gap-4 py-6">

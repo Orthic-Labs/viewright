@@ -121,11 +121,11 @@ export function PdfToolbar({
         ? "border-copper bg-copper/15 text-copper-hi"
         : "border-transparent text-muted hover:border-line hover:text-paper"
     }`;
-  // Single floating capsule under the title bar — same h-0 anchor as Markdown: the column drops
-  // 8px under the document top, the find capsule stacks 8px under the column. No docked row, no
-  // border band.
+  // Single capsule docked in its own row above the pages (data-vr-floating-bar: reader-surface
+  // strip + hairline), so scrolled pages end at the row instead of sliding under it; the find
+  // capsule hangs 8px under the row.
   return (
-    <div className="no-print vr-chrome vr-document-toolbar relative z-30 h-0 shrink-0 text-xs text-muted">
+    <div className="no-print vr-chrome vr-document-toolbar relative z-30 shrink-0 text-xs text-muted">
       <div data-vr-floating-bar="">
         <div className="vr-capsule h-[42px] px-1">
           <DocumentToolbarShell

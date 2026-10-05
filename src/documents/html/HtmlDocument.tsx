@@ -1587,10 +1587,10 @@ export function HtmlDocument({
 
       {!readOnly && safeTarget && blockSnapshot && (
         <div
-          className="no-print vr-chrome vr-document-toolbar vr-document-toolbar-search-layout vr-html-authoring-row relative z-30 h-0 shrink-0 text-xs"
+          className="no-print vr-chrome vr-document-toolbar vr-document-toolbar-search-layout vr-html-authoring-row relative z-30 shrink-0 text-xs"
           data-testid="html-rich-edit-row"
         >
-          {/* Single floating capsule under the preview chrome — same h-0 anchor as the other
+          {/* Single capsule docked in its own row under the preview chrome, like the other
               formats. The contextual block bar (transform/move/insert/delete) and the inline
               format bar (findings §2 item 5 split) sit side by side in the one pill, each
               scrolling independently inside it instead of stacking two docked rows. */}

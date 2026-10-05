@@ -840,11 +840,10 @@ export function MacPdfReadPane({
   return (
     <div className="relative flex h-full flex-col" data-vr-native-pdf-pane="">
       <div data-vr-native-pdf-toolbar="">
-        {/* The single floating capsule can never paint over the PDFKit host — it is a native
-            sibling view layered above the webview (frameFor mirrors hostRef's rect). Reserve the
-            capsule's strip in-flow (8px offset + 42px bar + clearance) so the host frame starts
-            below the bar instead of covering it. */}
-        <div className="relative h-[54px] shrink-0">
+        {/* The capsule is docked in its own in-flow row, so the PDFKit host (a native sibling view
+            layered above the webview; frameFor mirrors hostRef's rect) starts below the row's
+            hairline instead of covering the bar. */}
+        <div className="relative shrink-0">
           <PdfToolbar
             panel={panel}
             hasOutline={state?.hasOutline ?? outline.length > 0}

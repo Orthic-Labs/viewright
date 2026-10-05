@@ -111,10 +111,9 @@ export function ImageViewerToolbar({
       )}
       {!readOnly && tool === "resize" && <ResizePanel resize={resize} onChange={onResize} />}
 
-      {/* Single floating capsule — h-0 anchor like Markdown: the capsule drops 8px under the
-          document top (or under an open tool panel), centred over the stage. One row, horizontal
-          scroll inside the capsule; never wraps. */}
-      <div className="relative z-30 h-0">
+      {/* Single capsule docked in its own row under any open tool panel, centred above the
+          stage. One row, horizontal scroll inside the capsule; never wraps. */}
+      <div className="relative z-30 shrink-0">
         <div data-vr-floating-bar="">
           <div className="vr-capsule h-[42px] px-1">
             <DocumentToolbarShell

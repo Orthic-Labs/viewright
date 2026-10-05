@@ -526,9 +526,10 @@ export function MarkdownWorkspacePanel({
         </div>
       )}
 
-      {/* Floating format bar (Edit) + find stack. The h-0 anchor keeps this out of flow so the
-          bar overlays the scroll area's top; find mounts inside the column so it stacks 8px
-          under the capsule. In Read the column collapses and find floats at the same spot. */}
+      {/* Docked format bar (Edit) + find stack. The bar row sits in flow above the scroll area,
+          so scrolled content ends at its hairline instead of sliding under it; find mounts inside
+          the row so it hangs 8px under it. In Read the row collapses to zero height and find
+          floats at the top of the content. */}
       {!chromeHidden && !readOnly && (
         <MarkdownSelectionBubble
           getEditorView={getEditorView}
@@ -536,7 +537,7 @@ export function MarkdownWorkspacePanel({
         />
       )}
       {!chromeHidden && (
-        <div className="relative z-30 h-0">
+        <div className="relative z-30 shrink-0">
           <div data-vr-floating-bar="">
             {!readOnly && (
               <div className="vr-capsule h-[42px] px-1">
@@ -917,9 +918,6 @@ export function MarkdownWorkspacePanel({
         ref={scrollContainerRef}
         data-document-scroll=""
         onScroll={handleScroll}
-        // The floating bar overlays the scroll top; pad content by bar height + 12px so nothing
-        // is hidden on load. Content still scrolls under the bar afterwards.
-        style={!readOnly && !chromeHidden ? { paddingTop: 54 } : undefined}
         className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden"
       >
         {children}

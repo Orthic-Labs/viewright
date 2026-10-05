@@ -69,20 +69,26 @@ function renderSidebar(overrides: Partial<SidebarProps> = {}) {
 }
 
 describe("Sidebar", () => {
-  it("renders nothing when collapsed — no rail, no document list", () => {
+  it("shows the thin rail when collapsed — expand, New, Recent, Settings; no explorer", () => {
     localStorage.setItem("vr.sidebar.pinned", "0");
     const { container } = renderSidebar();
-    expect(container).toBeEmptyDOMElement();
-    expect(document.querySelector("aside")).toBeNull();
+    expect(container.querySelector('[data-vr-sidebar="rail"]')).not.toBeNull();
+    expect(container.querySelector('[data-vr-sidebar="expanded"]')).toBeNull();
+    expect(screen.getByRole("button", { name: /Show sidebar/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "New document" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Recent files" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument();
   });
 
   it("toggles open via the viewright:toggle-sidebar window event and persists the choice", async () => {
     localStorage.setItem("vr.sidebar.pinned", "0");
     const { container } = renderSidebar();
-    expect(container).toBeEmptyDOMElement();
+    expect(container.querySelector('[data-vr-sidebar="expanded"]')).toBeNull();
 
     fireEvent(window, new Event("viewright:toggle-sidebar"));
-    await waitFor(() => expect(container.querySelector("aside")).not.toBeNull());
+    await waitFor(() =>
+      expect(container.querySelector('[data-vr-sidebar="expanded"]')).not.toBeNull(),
+    );
     expect(localStorage.getItem("vr.sidebar.pinned")).toBe("1");
   });
 
@@ -129,7 +135,7 @@ describe("Sidebar", () => {
   it("collapses via the titlebar button", async () => {
     const { container } = renderSidebar();
     fireEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));
-    await waitFor(() => expect(container).toBeEmptyDOMElement());
+    await waitFor(() => expect(container.querySelector('[data-vr-sidebar="rail"]')).not.toBeNull());
     expect(localStorage.getItem("vr.sidebar.pinned")).toBe("0");
   });
 
@@ -182,9 +188,9 @@ describe("Sidebar", () => {
     expect(localStorage.getItem("vr.sidebar.width")).toBe("340");
     expect(setItem).toHaveBeenCalledWith("vr.sidebar.width", "340");
 
-    // Dragging to the collapse threshold hides the sidebar entirely.
+    // Dragging to the collapse threshold collapses the sidebar to its rail.
     fireEvent.pointerDown(resizer, { pointerId: 5, clientX: 340 });
     fireEvent.pointerMove(window, { pointerId: 5, clientX: 24 });
-    await waitFor(() => expect(container).toBeEmptyDOMElement());
+    await waitFor(() => expect(container.querySelector('[data-vr-sidebar="rail"]')).not.toBeNull());
   });
 });

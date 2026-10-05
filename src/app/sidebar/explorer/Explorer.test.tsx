@@ -276,10 +276,11 @@ describe("Sidebar shell", () => {
     onCollapsedChange: vi.fn(),
   });
 
-  it("renders nothing when collapsed (no rail)", () => {
+  it("shows the rail, not the explorer, when collapsed", () => {
     localStorage.setItem("vr.sidebar.pinned", "0");
     const { container } = render(<Sidebar {...sidebarProps()} />);
-    expect(container).toBeEmptyDOMElement();
+    expect(container.querySelector('[data-vr-sidebar="expanded"]')).toBeNull();
+    expect(container.querySelector('[data-vr-sidebar="rail"]')).not.toBeNull();
   });
 
   it("still toggles via the viewright:toggle-sidebar window event", async () => {
@@ -288,9 +289,12 @@ describe("Sidebar shell", () => {
     const { container } = render(
       <Sidebar {...sidebarProps()} onCollapsedChange={onCollapsedChange} />,
     );
-    expect(container).toBeEmptyDOMElement();
+    expect(container.querySelector('[data-vr-sidebar="expanded"]')).toBeNull();
+    expect(container.querySelector('[data-vr-sidebar="rail"]')).not.toBeNull();
     fireEvent(window, new Event("viewright:toggle-sidebar"));
-    await waitFor(() => expect(container.firstChild).not.toBeNull());
+    await waitFor(() =>
+      expect(container.querySelector('[data-vr-sidebar="expanded"]')).not.toBeNull(),
+    );
     expect(localStorage.getItem("vr.sidebar.pinned")).toBe("1");
   });
 });

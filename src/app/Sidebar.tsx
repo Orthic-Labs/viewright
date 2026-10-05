@@ -1,10 +1,11 @@
 ﻿// The sidebar shell. Open documents moved to the titlebar tab strip — the sidebar is now a file
-// explorer (Pinned / Recent / Locations). Collapsed means fully hidden (the expand affordance
-// lives in the tab strip); "viewright:toggle-sidebar" + "vr.sidebar.pinned" still drive it.
+// explorer (Pinned / Recent / Locations). Collapsed shows a thin rail (expand, New, Recent, pinned
+// files, Settings); "viewright:toggle-sidebar" + "vr.sidebar.pinned" still drive it.
 import { memo, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { FileEntry, PinEntry } from "../state/library";
 import { loadExplorerPersisted, saveExplorerPersisted } from "./sidebar/explorer/explorerState";
 import { SidebarExpandedPanel } from "./sidebar/SidebarExpandedPanel";
+import { SidebarRail } from "./sidebar/SidebarRail";
 
 export interface SidebarProps {
   activePath: string | null;
@@ -165,8 +166,8 @@ function SidebarImpl(props: SidebarProps) {
     };
   }, []);
 
-  // Collapsed = hidden: no rail, no doc list. The tab strip owns the re-expand affordance.
-  if (collapsed) return null;
+  // Collapsed = the thin rail (narrow/compact windows hide the sidebar entirely).
+  if (collapsed) return compact ? null : <SidebarRail {...props} setOpen={setOpen} />;
 
   return (
     <SidebarExpandedPanel

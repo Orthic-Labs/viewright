@@ -1,9 +1,9 @@
-// Floating document-stats pill — the Wave 1 replacement for the old bottom status bar's
-// words/chars/reading-time trio. Centred at the bottom of the content plane as a 32px capsule;
-// clicking cycles words → characters → reading time. Subscribes to the doc's live edit buffer so
-// keystrokes update the count without re-rendering the App shell. Only formats that reported
-// counts in the old bottom bar (md, mdx, txt, html, unknown) render it.
-import { memo, useState } from "react";
+// Docked document status bar along the bottom of the document pane: words/chars/reading time
+// (click cycles), save state and autosave on the left, document tools (Aa, Info) on the right.
+// It is part of the layout — content ends above it and never scrolls underneath. Subscribes to
+// the doc's live edit buffer so keystrokes update the count without re-rendering the App shell.
+// Only text formats (md, mdx, txt, html, unknown) show counts.
+import { memo, useState, type ReactNode } from "react";
 import type { LoadedDocument } from "../../documents/types";
 import { formatShortcut } from "../../platform";
 import { useTabDirty } from "../sidebar/SidebarRow";
@@ -31,11 +31,14 @@ function DocStatsPillImpl({
   subscribeEdits,
   getEditSnapshot,
   status,
+  tools,
 }: {
   doc: LoadedDocument;
   subscribeEdits: (path: string, cb: () => void) => () => void;
   getEditSnapshot: (path: string) => string | undefined;
   status?: DocSaveStatus;
+  /** Document tools (Aa, Info) shown at the bar's right end. */
+  tools?: ReactNode;
 }) {
   const liveText = useEditText(subscribeEdits, getEditSnapshot, doc.path) ?? doc.content;
   const [mode, setMode] = useState<Mode>("words");
@@ -46,7 +49,7 @@ function DocStatsPillImpl({
     status?.subscribeDirty ?? NO_SUBSCRIBE,
   );
   const showStats = STATS_FORMATS.has(doc.format);
-  if (!showStats && !status) return null;
+  if (!showStats && !status && !tools) return null;
 
   const trimmed = liveText.trim();
   const words = trimmed ? trimmed.split(/\s+/).length : 0;
@@ -60,7 +63,7 @@ function DocStatsPillImpl({
 
   return (
     <div
-      className="no-print vr-capsule vr-over-content absolute bottom-4 left-1/2 z-40 h-8 -translate-x-1/2 gap-1 whitespace-nowrap px-1.5 font-sans text-xs text-paper/90 tabular-nums"
+      className="no-print relative flex h-9 shrink-0 items-center gap-1 whitespace-nowrap border-t border-line bg-[var(--reader-surface)] px-2 font-sans text-xs text-muted tabular-nums"
       data-vr-doc-status
     >
       {showStats && (
@@ -112,6 +115,8 @@ function DocStatsPillImpl({
           </button>
         </>
       )}
+      <span className="flex-1" />
+      {tools}
     </div>
   );
 }

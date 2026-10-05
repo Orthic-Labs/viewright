@@ -527,7 +527,8 @@ try {
               toolbarGap: capsuleRect && firstBlockRect ? firstBlockRect.top - capsuleRect.bottom : null,
               columnPinsCapsule: !!capsuleRect && !!columnRect && columnRect.top <= capsuleRect.top + 1 && columnRect.bottom >= capsuleRect.bottom - 1,
               capsuleBackground: capsule ? getComputedStyle(capsule).backgroundColor : '',
-              scrollPadTop: owner ? parseFloat(getComputedStyle(owner).paddingTop) : 0,
+              // Docked bar: the scroll box starts at or below the bar row's bottom hairline.
+              barClearsScroll: !!columnRect && !!owner && columnRect.bottom <= owner.getBoundingClientRect().top + 0.5,
             };
           })()`,
         );
@@ -536,16 +537,16 @@ try {
           !headingTarget.y ||
           !headingTarget.toolbarCentered ||
           !headingTarget.toolbarContentSized ||
-          // First block sits below the floating capsule (gap >= -1). Its top includes the doc's
-          // own leading padding on top of the bar clearance, so allow a generous upper bound;
-          // the binding clearance is scrollPadTop (bar height ~50px + gap).
+          // First block sits below the docked capsule (gap >= -1). Its top includes the row's
+          // padding/hairline plus the doc's own leading padding, so allow a generous upper bound;
+          // the binding clearance is barClearsScroll (scroll box starts below the bar row).
           headingTarget.toolbarGap === null ||
           headingTarget.toolbarGap < -1 ||
           headingTarget.toolbarGap > 64 ||
           !headingTarget.columnPinsCapsule ||
           !headingTarget.capsuleBackground ||
           headingTarget.capsuleBackground === "rgba(0, 0, 0, 0)" ||
-          headingTarget.scrollPadTop < 50
+          !headingTarget.barClearsScroll
         ) {
           throw new Error(
             `Markdown toolbar/heading target invalid: ${JSON.stringify(headingTarget)}`,

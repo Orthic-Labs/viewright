@@ -322,10 +322,9 @@ export function DocxPane({
 
   return (
     <div className="relative h-full w-full">
-      {/* data-vr-edit pads the paged viewport so the single floating capsule never covers the
-          first page on load (see index.css). The capsule floats in Read too (outline + zoom),
-          so the offset applies in both modes. */}
-      <div className="vr-docx h-full w-full overflow-auto" data-vr-edit="" onWheel={onWheelZoom}>
+      {/* The tool bar is docked in its own row inside the vendor layout (renderToolbar), so the
+          paged viewport starts below it in both modes. */}
+      <div className="vr-docx h-full w-full overflow-auto" onWheel={onWheelZoom}>
         <style>{epThemeCss}</style>
         <div ref={paneRef} className="h-full w-full">
           <DocxEditor
