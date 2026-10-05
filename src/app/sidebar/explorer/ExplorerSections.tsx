@@ -228,6 +228,7 @@ export function ExplorerSections({
     [pinnedEntries],
   );
 
+  const expandPaths = tree.expandPaths;
   // Active-file reveal: expand the ancestor chain under whichever location contains the file,
   // then scroll the row into view once it exists. Expansion is keyed on dir paths, so the chain
   // can be expanded before any level has finished listing.
@@ -241,10 +242,12 @@ export function ExplorerSections({
       setRevealPath(null);
       return;
     }
-    tree.expandPaths(ancestorDirs(activePath, root.dir));
+    expandPaths(ancestorDirs(activePath, root.dir));
     revealAttempts.current = 0;
     setRevealPath(activePath);
-  }, [activePath, locations, tree]);
+    // Keyed on the active file only: depending on the whole tree object re-ran this on every
+    // expand/collapse and re-opened the active file's folders the moment the user closed them.
+  }, [activePath, locations, expandPaths]);
 
   // Whenever the tree changes (children listed, dirs expanded), try to land the reveal scroll.
   // biome-ignore lint/correctness/useExhaustiveDependencies: tree.dirs/tree.expanded are deliberate triggers — the reveal retries scrollIntoView as lazy listings land

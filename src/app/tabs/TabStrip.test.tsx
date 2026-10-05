@@ -96,17 +96,26 @@ describe("TabStrip", () => {
     expect(onRequestClose).toHaveBeenCalledWith("/docs/b.txt");
   });
 
-  it("+ calls onNewDocument and sits right after the tab scroller", () => {
+  it("shows + beside Show sidebar only while the sidebar is collapsed (its New button covers it otherwise)", () => {
     const onNewDocument = vi.fn();
-    render(<TabStrip {...props({ onNewDocument })} />);
+    const { rerender } = render(<TabStrip {...props({ onNewDocument })} />);
+    expect(screen.queryByRole("button", { name: "New document" })).toBeNull();
 
+    rerender(<TabStrip {...props({ onNewDocument, sidebarCollapsed: true })} />);
     const plus = screen.getByRole("button", { name: "New document" });
     fireEvent.click(plus);
     expect(onNewDocument).toHaveBeenCalledTimes(1);
-    // Outside the tablist (buttons aren't tabs) and outside the scroller, so tabs never
-    // slide underneath it: it directly follows the scroller.
-    const scroller = screen.getByRole("tablist").parentElement;
-    expect(scroller?.nextElementSibling).toBe(plus);
+    // Grouped with the sidebar control at the strip's start, not after the tabs.
+    expect(plus.previousElementSibling).toBe(screen.getByRole("button", { name: "Show sidebar" }));
+  });
+
+  it("puts the tab overview before the tabs", () => {
+    render(<TabStrip {...props()} />);
+    const overview = screen.getByRole("button", { name: "Show all tabs" });
+    const tablist = screen.getByRole("tablist");
+    expect(
+      overview.compareDocumentPosition(tablist) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("roves tabindex on the selected tab", () => {
@@ -148,8 +157,8 @@ describe("TabStrip", () => {
     expect(onActivate).toHaveBeenLastCalledWith("/docs/a.md");
   });
 
-  it("still renders (and keeps the overview +) with zero open docs", () => {
-    render(<TabStrip {...props({ docs: [], activePath: null })} />);
+  it("still renders (and keeps the overview and +) with zero open docs", () => {
+    render(<TabStrip {...props({ docs: [], activePath: null, sidebarCollapsed: true })} />);
     expect(screen.getByRole("tablist")).toBeInTheDocument();
     expect(screen.queryAllByRole("tab")).toHaveLength(0);
     expect(screen.getByRole("button", { name: "New document" })).toBeInTheDocument();

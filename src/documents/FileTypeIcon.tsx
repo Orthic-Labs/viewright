@@ -1,9 +1,8 @@
 import type { DocFormat } from "./types";
 
-// Format badge — a small rounded tile tinted with the format colour, the extension label set in
-// the same colour (Wave 1 redesign; the old solid colour block is gone). Four-character labels
-// keep the deliberate 2x2 stack. The STYLE colours are locked per format — they also drive the
-// generated OS document icons (scripts/check-filetype-icons.mjs verifies this map stays aligned).
+// Format badge — a solid colored file chip with the visible extension stacked vertically, so it
+// stays legible at small sidebar sizes. Four-character labels use a deliberate 2x2 stack.
+// Colors are distinct per format and dark enough for white badge text at small task/sidebar sizes.
 const STYLE: Record<DocFormat, { label: string; color: string }> = {
   pdf: { label: "PDF", color: "#B83A2F" },
   md: { label: "MD", color: "#2F7D45" },
@@ -61,58 +60,69 @@ export function FileTypeIcon({
   const label = badgeLabelFor(format, path);
   const letters = label.split("");
   const w = size;
-  const h = size + 1; // a hair taller than wide — reads as a file tile
-  // Tinted tile: ~24% of the format colour over the panel, a hairline format-colour ring, and the
-  // label mixed toward --paper so it stays readable on the (always dark) chrome surface in both
-  // light and dark document themes. Spline Sans Mono is the accent face (see font rules).
-  const tile = {
-    width: w,
-    height: h,
-    background: `color-mix(in srgb, ${s.color} 24%, var(--panel))`,
-    boxShadow: `inset 0 0 0 0.5px color-mix(in srgb, ${s.color} 36%, transparent)`,
-    borderRadius: 5.5,
-    color: `color-mix(in srgb, ${s.color} 52%, var(--paper))`,
-    fontFamily: '"Spline Sans Mono", ui-monospace, monospace',
-    fontWeight: 700,
-    lineHeight: 1,
-    letterSpacing: "0.02em",
-    userSelect: "none",
-    flexShrink: 0,
-  } as const;
+  const h = Math.round(size * 1.3); // a touch taller than wide — reads as a file/spine
   if (letters.length === 4) {
+    const fontSize = Math.max(5, Math.min(size * 0.42, 8));
     return (
       <span
         aria-label={`${label} file`}
         role="img"
         style={{
-          ...tile,
-          display: "grid",
+          display: "inline-grid",
           gridTemplateColumns: "1fr 1fr",
           alignItems: "center",
           justifyItems: "center",
-          fontSize: Math.max(5.5, size * 0.31),
-          padding: 2,
+          width: w,
+          height: h,
+          background: s.color,
+          borderRadius: Math.max(2, size * 0.16),
+          color: "#fff",
+          fontFamily: '"JetBrains Mono", ui-monospace, monospace',
+          fontWeight: 800,
+          lineHeight: 1,
+          letterSpacing: 0,
+          userSelect: "none",
+          flexShrink: 0,
+          padding: Math.max(1, Math.round(size * 0.12)),
         }}
       >
         {letters.map((c, i) => (
-          <span key={i}>{c}</span>
+          <span key={i} style={{ fontSize }}>
+            {c}
+          </span>
         ))}
       </span>
     );
   }
+  // Fit the stacked letters to the chip height, but never so big they crowd the width.
+  const fontSize = Math.max(5, Math.min(((h - 3) / letters.length) * 0.86, w * 0.66));
   return (
     <span
       aria-label={`${label} file`}
       role="img"
       style={{
-        ...tile,
-        display: "flex",
+        display: "inline-flex",
+        flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
-        fontSize: Math.max(6.5, size * 0.38),
+        width: w,
+        height: h,
+        background: s.color,
+        borderRadius: Math.max(2, size * 0.16),
+        color: "#fff",
+        fontFamily: '"JetBrains Mono", ui-monospace, monospace',
+        fontWeight: 700,
+        lineHeight: 1.02,
+        letterSpacing: 0,
+        userSelect: "none",
+        flexShrink: 0,
       }}
     >
-      {label}
+      {letters.map((c, i) => (
+        <span key={i} style={{ fontSize }}>
+          {c}
+        </span>
+      ))}
     </span>
   );
 }

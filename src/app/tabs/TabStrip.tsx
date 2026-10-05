@@ -17,6 +17,8 @@ import {
   type ReactNode,
   type WheelEvent as ReactWheelEvent,
 } from "react";
+import { CaretLeft } from "@phosphor-icons/react/dist/icons/CaretLeft";
+import { CaretRight } from "@phosphor-icons/react/dist/icons/CaretRight";
 import { Cards } from "@phosphor-icons/react/dist/icons/Cards";
 import { Plus } from "@phosphor-icons/react/dist/icons/Plus";
 import { X } from "@phosphor-icons/react/dist/icons/X";
@@ -424,8 +426,45 @@ function TabStripImpl({
           >
             <PanelIcon />
           </button>
+          {/* With the sidebar open its own New button covers this; collapsed, "+" lives here. */}
+          <button
+            type="button"
+            className="vr-tb-btn vr-press vr-focus"
+            onClick={onNewDocument}
+            title={`New document (${formatShortcut("Ctrl+T")})`}
+            aria-label="New document"
+          >
+            <Plus size={14} weight="bold" />
+          </button>
         </div>
       )}
+      {/* Tab overview sits at the strip's start, beside the sidebar control, never at the far
+          right where it crowded the tabs. */}
+      <div className="vr-tabstrip-ov" data-tauri-drag-region>
+        <button
+          ref={overviewBtnRef}
+          type="button"
+          className="vr-ov-btn vr-press vr-focus"
+          onClick={() => onOverviewOpenChange(!overviewOpen)}
+          title={`Show all tabs (${formatShortcut("Ctrl+Shift+A")})`}
+          aria-label="Show all tabs"
+          aria-haspopup="dialog"
+          aria-expanded={overviewOpen}
+        >
+          <Cards size={15} weight="regular" />
+          {docs.length > 3 && <span className="vr-ov-count">{docs.length}</span>}
+        </button>
+      </div>
+      <button
+        type="button"
+        className="vr-tab-arrow vr-tab-arrow-start vr-press vr-focus"
+        onClick={() => scrollStrip(listRef.current, -1)}
+        title="Scroll tabs left"
+        aria-label="Scroll tabs left"
+        tabIndex={-1}
+      >
+        <CaretLeft size={13} weight="bold" />
+      </button>
       {/* Horizontal scroller (drag region in its gaps). It shrinks to its tabs, so the "+"
           after it follows the last tab and, once tabs overflow, sits just past the strip's
           faded end — tabs never slide underneath it. */}
@@ -479,29 +518,15 @@ function TabStripImpl({
       </div>
       <button
         type="button"
-        className="vr-newtab vr-press vr-focus"
-        onClick={onNewDocument}
-        title={`New document (${formatShortcut("Ctrl+T")})`}
-        aria-label="New document"
+        className="vr-tab-arrow vr-tab-arrow-end vr-press vr-focus"
+        onClick={() => scrollStrip(listRef.current, 1)}
+        title="Scroll tabs right"
+        aria-label="Scroll tabs right"
+        tabIndex={-1}
       >
-        <Plus size={14} weight="bold" />
+        <CaretRight size={13} weight="bold" />
       </button>
       <div className="vr-tabstrip-fill" data-tauri-drag-region />
-      <div className="vr-tabstrip-trail" data-tauri-drag-region>
-        <button
-          ref={overviewBtnRef}
-          type="button"
-          className="vr-ov-btn vr-press vr-focus"
-          onClick={() => onOverviewOpenChange(!overviewOpen)}
-          title={`Show all tabs (${formatShortcut("Ctrl+Shift+A")})`}
-          aria-label="Show all tabs"
-          aria-haspopup="dialog"
-          aria-expanded={overviewOpen}
-        >
-          <Cards size={15} weight="regular" />
-          {docs.length > 3 && <span className="vr-ov-count">{docs.length}</span>}
-        </button>
-      </div>
       {overviewOpen && (
         <TabOverview
           docs={docs}
@@ -647,9 +672,9 @@ function TabImpl({
  *  instead of slicing a tab. Set directly on the element: scrolling must not re-render. */
 function syncScrolledEdge(el: HTMLElement | null) {
   if (!el) return;
-  if (el.scrollLeft > 1) el.dataset.vrScrolled = "";
+  if (el.scrollLeft > 2) el.dataset.vrScrolled = "";
   else delete el.dataset.vrScrolled;
-  if (el.scrollLeft + el.clientWidth < el.scrollWidth - 1) el.dataset.vrMoreEnd = "";
+  if (el.scrollLeft + el.clientWidth < el.scrollWidth - 2) el.dataset.vrMoreEnd = "";
   else delete el.dataset.vrMoreEnd;
 }
 
@@ -665,4 +690,10 @@ function revealTab(scroller: HTMLElement | null, tab: HTMLElement | null | undef
   else if (t.right > s.right - REVEAL_PAD_END)
     scroller.scrollLeft += t.right - (s.right - REVEAL_PAD_END);
   syncScrolledEdge(scroller);
+}
+
+/** Page the strip by most of its visible width (the ‹ › buttons shown while tabs overflow). */
+function scrollStrip(el: HTMLElement | null, direction: -1 | 1) {
+  if (!el) return;
+  el.scrollBy({ left: direction * Math.max(120, el.clientWidth * 0.7), behavior: "smooth" });
 }

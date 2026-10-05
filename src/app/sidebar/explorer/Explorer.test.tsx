@@ -244,6 +244,17 @@ describe("ExplorerSections", () => {
     expect(row).toHaveAttribute("aria-selected", "true");
     expect(listCalls("/docs")).toHaveLength(1);
   });
+
+  it("lets the user collapse the folder holding the active file (reveal doesn't re-open it)", async () => {
+    renderSections({ activePath: "/docs/notes.md" });
+    await screen.findByRole("treeitem", { name: "notes.md" });
+    const docs = screen.getByRole("treeitem", { name: "Documents" });
+
+    fireEvent.click(docs); // collapse
+
+    await waitFor(() => expect(docs).toHaveAttribute("aria-expanded", "false"));
+    expect(screen.queryByRole("treeitem", { name: "notes.md" })).toBeNull();
+  });
 });
 
 describe("Sidebar shell", () => {
