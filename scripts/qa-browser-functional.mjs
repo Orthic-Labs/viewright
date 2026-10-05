@@ -324,7 +324,7 @@ try {
         `${doc} frame`,
         `(() => {
           const plane = document.querySelector('[data-vr-content-plane]');
-          const corner = plane?.querySelector('svg[data-vr-content-corner]');
+          const corner = plane?.parentElement?.querySelector(':scope > svg[data-vr-content-corner]');
           const path = corner?.querySelector('path');
           return {
             planeClass: String(plane?.getAttribute('class') ?? ''),
@@ -375,34 +375,25 @@ try {
           cdp,
           `${doc} toolbar find layout`,
           `(() => {
-            const floating = ${doc === "txt"};
-            const row = floating
-              ? document.querySelector('[data-vr-find-placement="floating"]')
-              : document.querySelector('[data-vr-toolbar-find]');
-            const beside = ${doc === "md"};
-            const owner = beside
-              ? row?.closest('[data-vr-floating-bar]')
-              : row?.closest('.vr-document-toolbar');
+            const row = document.querySelector('[data-vr-toolbar-find]');
+            const owner = document.querySelector('[data-vr-doc-bar]');
             const plane = document.querySelector('[data-vr-content-plane]');
             const rowRect = row?.getBoundingClientRect();
             const ownerRect = owner?.getBoundingClientRect();
             const planeRect = plane?.getBoundingClientRect();
             return {
-              owner: floating ? 'floating' : beside && owner ? 'floating-bar' : owner ? 'toolbar' : 'missing',
-              placement: floating
-                ? row?.getAttribute('data-vr-find-placement')
-                : row?.querySelector('[data-vr-find-placement]')?.getAttribute('data-vr-find-placement'),
+              owner: row?.parentElement === plane ? 'document-plane' : 'missing',
+              placement: row?.querySelector('[data-vr-find-placement]')?.getAttribute('data-vr-find-placement'),
               insidePlane: !!rowRect && !!planeRect && rowRect.left >= planeRect.left && rowRect.right <= planeRect.right && rowRect.top >= planeRect.top,
-              correctlyAnchored: floating || (!!rowRect && !!ownerRect &&
-                rowRect.top >= ownerRect.bottom - 1),
+              correctlyAnchored: !!rowRect && !!ownerRect &&
+                rowRect.top >= ownerRect.bottom - 1,
               width: rowRect?.width ?? 0,
               height: rowRect?.height ?? 0,
             };
           })()`,
         );
         if (
-          findLayout.owner !==
-            (doc === "txt" ? "floating" : doc === "md" ? "floating-bar" : "toolbar") ||
+          findLayout.owner !== "document-plane" ||
           findLayout.placement !== (doc === "txt" ? "floating" : "toolbar") ||
           !findLayout.insidePlane ||
           !findLayout.correctlyAnchored ||
@@ -427,7 +418,7 @@ try {
             "Markdown wide anchored Find layout",
             `(() => {
               const row = document.querySelector('[data-vr-toolbar-find]');
-              const owner = row?.closest('[data-vr-floating-bar]');
+              const owner = document.querySelector('[data-vr-doc-bar]');
               const plane = document.querySelector('[data-vr-content-plane]');
               const rowRect = row?.getBoundingClientRect();
               const ownerRect = owner?.getBoundingClientRect();
@@ -523,7 +514,7 @@ try {
               x: rect ? rect.left + Math.min(40, rect.width / 2) : 0,
               y: rect ? rect.top + Math.max(1, rect.height / 2) : 0,
               toolbarCentered: capsuleCenter !== null && columnCenter !== null && Math.abs(capsuleCenter - columnCenter) <= 2,
-              toolbarContentSized: !!columnRect && !!capsuleRect && capsuleRect.width < columnRect.width - 16,
+              toolbarFitsColumn: !!columnRect && !!capsuleRect && capsuleRect.width <= columnRect.width + 1,
               toolbarGap: capsuleRect && firstBlockRect ? firstBlockRect.top - capsuleRect.bottom : null,
               columnPinsCapsule: !!capsuleRect && !!columnRect && columnRect.top <= capsuleRect.top + 1 && columnRect.bottom >= capsuleRect.bottom - 1,
               capsuleBackground: capsule ? getComputedStyle(capsule).backgroundColor : '',
@@ -536,7 +527,7 @@ try {
           !headingTarget.x ||
           !headingTarget.y ||
           !headingTarget.toolbarCentered ||
-          !headingTarget.toolbarContentSized ||
+          !headingTarget.toolbarFitsColumn ||
           // First block sits below the docked capsule (gap >= -1). Its top includes the row's
           // padding/hairline plus the doc's own leading padding, so allow a generous upper bound;
           // the binding clearance is barClearsScroll (scroll box starts below the bar row).
@@ -563,7 +554,7 @@ try {
             if (!(pane instanceof HTMLElement) || !(capsule instanceof HTMLElement) || !(owner instanceof HTMLElement)) return { ok: false };
             owner.scrollTop = 120;
             owner.dispatchEvent(new Event('scroll'));
-            const paneRect = pane.getBoundingClientRect();
+            const paneRect = document.querySelector('[data-vr-doc-bar]').getBoundingClientRect();
             const capsuleRect = capsule.getBoundingClientRect();
             const midY = capsuleRect.top + capsuleRect.height / 2;
             const hits = [
@@ -600,6 +591,7 @@ try {
             return !!paragraph && !!getSelection()?.anchorNode && paragraph.contains(getSelection().anchorNode);
           })()`,
         );
+        await waitForAnimationFrames(cdp, "md selection scroll settled", 3);
         // The Markdown toolbar collapsed per-level heading buttons into one "Paragraph style"
         // dropdown; its "Title" item applies the H1 structural transaction the old button drove.
         await evaluate(

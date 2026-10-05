@@ -178,7 +178,7 @@ export function FindBar({
   // Shared inner field: rounded capsule on the recessed ink surface, copper hairline while any
   // control inside is focused (the inputs themselves stay outline-free).
   const fieldCls =
-    "flex h-8 min-w-0 flex-1 items-center gap-2 rounded-full border border-transparent bg-ink/40 pl-3 pr-2 transition-colors focus-within:border-copper/60";
+    "flex h-8 min-w-[120px] flex-1 basis-[160px] items-center gap-2 rounded-full border border-transparent bg-ink/40 pl-3 pr-2 transition-colors focus-within:border-copper/60";
   const inputCls =
     "min-w-0 flex-1 bg-transparent text-[13px] text-paper outline-none placeholder:text-muted-2";
   const iconBtnCls = (on: boolean, disabled = false) =>
@@ -199,7 +199,7 @@ export function FindBar({
       aria-label="Find in document"
       className="no-print relative flex w-full max-w-full flex-col gap-2 font-sans text-[13px] select-none"
     >
-      <div className="vr-capsule h-11 gap-1 px-1.5">
+      <div className="vr-capsule min-h-11 flex-wrap gap-1 px-1.5 py-1">
         <div className={fieldCls}>
           <MagnifyingGlass
             size={14}
@@ -313,7 +313,10 @@ export function FindBar({
         </button>
       </div>
       {showReplace && canReplace && (
-        <div data-vr-find-replace-row="" className="vr-capsule h-11 gap-1 px-1.5">
+        <div
+          data-vr-find-replace-row=""
+          className="vr-capsule min-h-11 flex-wrap gap-1 px-1.5 py-1"
+        >
           <div className={fieldCls}>
             <Swap size={14} weight="regular" aria-hidden="true" className="shrink-0 text-muted-2" />
             <input

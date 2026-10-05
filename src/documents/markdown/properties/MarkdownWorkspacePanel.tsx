@@ -131,6 +131,25 @@ export function MarkdownWorkspacePanel({
     chromeHidden || (readOnly && surface !== null && !READ_SURFACES.includes(surface))
       ? null
       : surface;
+  const workspaceRef = useRef<HTMLDivElement | null>(null);
+  const [workspaceHeight, setWorkspaceHeight] = useState(0);
+  useEffect(() => {
+    const el = workspaceRef.current;
+    if (!el) return;
+    const measure = () => setWorkspaceHeight(el.getBoundingClientRect().height);
+    measure();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", measure);
+      return () => window.removeEventListener("resize", measure);
+    }
+    const observer = new ResizeObserver(measure);
+    const release = acquireMarkdownResource("observer");
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      release();
+    };
+  }, []);
   const toolbarRef = useRef<HTMLDivElement | null>(null);
   const [toolbarHeight, setToolbarHeight] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: activeSurface triggers re-measure when surface changes while chrome visible
@@ -462,14 +481,17 @@ export function MarkdownWorkspacePanel({
   }, [readOnly]);
 
   return (
-    <div className="relative flex h-full min-h-0 min-w-0 flex-col">
+    <div ref={workspaceRef} className="relative flex h-full min-h-0 min-w-0 flex-col">
       {!chromeHidden && (
         <div data-vr-markdown-hero className="no-print relative z-20 h-0 w-full shrink-0">
           {activeSurface && (
             <aside
               aria-label="Markdown inspector"
-              style={{ top: inspectorTop }}
-              className="vr-chrome pointer-events-auto absolute right-3 top-16 z-20 flex max-h-[calc(100vh-10rem)] w-80 max-w-[calc(100%-1.5rem)] min-h-0 flex-col overflow-hidden rounded-xl border border-line bg-panel/95 text-muted shadow-xl backdrop-blur-sm"
+              style={{
+                top: inspectorTop,
+                maxHeight: Math.max(44, workspaceHeight - inspectorTop - 12),
+              }}
+              className="vr-chrome pointer-events-auto absolute right-3 top-16 z-20 flex w-80 max-w-[calc(100%-1.5rem)] min-h-0 flex-col overflow-hidden rounded-xl border border-line bg-panel/95 text-muted shadow-xl backdrop-blur-sm"
             >
               <header className="flex h-11 shrink-0 items-center justify-between border-b border-line px-4">
                 <div className="flex items-center gap-2 font-sans text-xs font-semibold text-paper">

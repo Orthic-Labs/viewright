@@ -89,7 +89,10 @@ export async function waitForPage(debugPort) {
     try {
       const response = await fetch(`http://127.0.0.1:${debugPort}/json`);
       const pages = await response.json();
-      const page = pages.find((entry) => entry.type === "page" && entry.webSocketDebuggerUrl);
+      const page = pages.find(
+        (entry) =>
+          entry.type === "page" && entry.webSocketDebuggerUrl && !entry.url.startsWith("chrome://"),
+      );
       if (page) return page;
     } catch {
       // retry

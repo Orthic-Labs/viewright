@@ -95,6 +95,41 @@ describe("ImageViewer text keyboard deletion", () => {
     else delete (HTMLImageElement.prototype as HTMLImageElement & { decode?: unknown }).decode;
   });
 
+  it("notifies parent outside render & records each text edit once", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    function Harness() {
+      const [changes, setChanges] = useState(0);
+      return (
+        <>
+          <output data-testid="changes">{changes}</output>
+          <ImageViewer
+            doc={imageDoc}
+            onChange={() => setChanges((value) => value + 1)}
+            registerSave={vi.fn()}
+          />
+        </>
+      );
+    }
+    try {
+      render(<Harness />);
+      fireEvent.click(screen.getByRole("button", { name: "text" }));
+      await waitFor(() =>
+        expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "1"),
+      );
+      fireEvent.keyDown(window, { key: "Delete" });
+      await waitFor(() =>
+        expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "0"),
+      );
+      expect(screen.getByTestId("changes")).toHaveTextContent("2");
+      expect(getImageEditSnapshot(imageDoc.path)?.undo).toHaveLength(2);
+      expect(
+        errors.mock.calls.some((args) => args.join(" ").includes("Cannot update a component")),
+      ).toBe(false);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
   it("deletes the selected text layer when Delete is pressed outside a text input", async () => {
     render(<ImageViewer doc={imageDoc} onChange={vi.fn()} registerSave={vi.fn()} />);
 

@@ -1016,10 +1016,8 @@ html[data-vr-keyboard] .vr-skip-link:focus-visible {
   box-shadow: inset 0 1px 0 var(--vr-glass-hi);
 }
 
-/* The shared FindBar mounts inside per-format wrappers in src/documents/** (locked), which anchor
-   it top-right. Wave 1 re-centres those wrappers horizontally and fixes the capsule width, so the
-   bar floats centred under the toolbar over the top of the content plane in every format. */
-*:has(> [data-vr-find-placement]) {
+/* Find owns the document plane's width rather than the docked toolbar's centre column. */
+[data-vr-toolbar-find] {
   right: auto;
   left: 50%;
   width: min(600px, calc(100% - 1.5rem));

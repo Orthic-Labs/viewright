@@ -173,7 +173,7 @@ export function HtmlDocumentView({
     <PreviewMessage title="Preview failed" body={error} />
   ) : viewportWidth ? (
     // Browser-style device frame: constrain the preview width, centered on a backdrop.
-    <div className="flex min-h-0 flex-1 justify-center overflow-auto bg-ink/50 p-4">
+    <div className="flex min-h-0 min-w-0 flex-1 justify-center overflow-auto bg-ink/50 p-4">
       <div
         className="h-full overflow-hidden rounded-md border border-line bg-ink shadow-2xl"
         style={{ width: viewportWidth, maxWidth: "100%" }}
@@ -186,7 +186,7 @@ export function HtmlDocumentView({
   );
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
       {previewZoomHud &&
         (previewZoomHud === "100%" ? (
           <div className="no-print pointer-events-none absolute right-4 top-4 z-30 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-xs text-muted shadow-xl">

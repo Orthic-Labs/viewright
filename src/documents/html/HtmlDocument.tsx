@@ -1633,7 +1633,7 @@ export function HtmlDocument({
         </div>
       )}
 
-      <div ref={splitRef} data-html-preview-split className="relative flex min-h-0 flex-1">
+      <div ref={splitRef} data-html-preview-split className="relative flex min-h-0 min-w-0 flex-1">
         {hoveredLink && (
           <div
             data-vr-link-status

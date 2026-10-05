@@ -83,8 +83,18 @@ export function ImageViewer({
   const [imageSize, setImageSize] = useState<ImageSize | null>(null);
   const [view, setView] = useState<ImageTransform>(() => initialImageTransform());
   const initialSnapshot = getImageEditSnapshot(doc.path);
-  const [edit, setEdit] = useState<NativeImageEdit>(
+  const [edit, setEditState] = useState<NativeImageEdit>(
     () => initialSnapshot?.edit ?? initialNativeImageEdit(),
+  );
+  // Resolve edits during their event, so history & parent notifications never run in render.
+  const editRef = useRef(edit);
+  const setEdit = useCallback(
+    (next: NativeImageEdit | ((current: NativeImageEdit) => NativeImageEdit)) => {
+      const value = typeof next === "function" ? next(editRef.current) : next;
+      editRef.current = value;
+      setEditState(value);
+    },
+    [],
   );
   const [tool, setTool] = useState<ImageTool>("view");
   // Wave 2 Read mode forces the stage back to the plain view tool — crop drafts, text-layer
@@ -146,7 +156,7 @@ export function ImageViewer({
     setCropDraft(null);
     setSelectedText(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doc.path]);
+  }, [doc.path, setEdit]);
   const displaySize = useMemo(
     () => (imageSize ? cropSourceSize(imageSize, edit.crop) : null),
     [edit.crop, imageSize],
@@ -196,7 +206,7 @@ export function ImageViewer({
       setView(initialImageTransform());
       setShownSrc(nextSrc);
     },
-    [doc.path],
+    [doc.path, setEdit],
   );
   useDecodedImageSwap({
     documentPath: doc.path,
@@ -282,7 +292,7 @@ export function ImageViewer({
         return next;
       });
     },
-    [doc.path, onChange],
+    [doc.path, onChange, setEdit],
   );
 
   const withReadyState = useCallback(
@@ -331,7 +341,7 @@ export function ImageViewer({
     setSelectedText(null);
     withReadyState((_, v, image) => fitTransform(initialImageTransform(), v, image));
     onChange();
-  }, [doc.path, edit, edited, onChange, withReadyState]);
+  }, [doc.path, edit, edited, onChange, withReadyState, setEdit]);
 
   const undoEdit = useCallback(() => {
     const previous = undoStackRef.current.pop();
@@ -348,7 +358,7 @@ export function ImageViewer({
     setCanRedoEdit(true);
     setCanUndoEdit(undoStackRef.current.length > 0);
     onChange();
-  }, [doc.path, onChange]);
+  }, [doc.path, onChange, setEdit]);
 
   const redoEdit = useCallback(() => {
     const next = redoStackRef.current.pop();
@@ -365,7 +375,7 @@ export function ImageViewer({
     setCanUndoEdit(true);
     setCanRedoEdit(redoStackRef.current.length > 0);
     onChange();
-  }, [doc.path, onChange]);
+  }, [doc.path, onChange, setEdit]);
 
   const rotate = (delta: number) => {
     mutateEdit((current) => ({ ...current, rotation: (current.rotation + delta + 360) % 360 }));

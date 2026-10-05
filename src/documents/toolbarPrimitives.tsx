@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -9,6 +10,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { isMac } from "../platform";
+import { floatingPanelStyle } from "../app/floatingViewport";
 
 // Native ViewRight toolbar/menu primitives — square, copper-on-theme, compact app UI.
 // Zero eigenpal UI. Every interactive element uses onMouseDown + preventDefault so clicking
@@ -152,6 +154,21 @@ export function Dropdown({
   }, []);
   const toggle = useCallback(() => (open ? setOpen(false) : openMenu()), [open, openMenu]);
 
+  useLayoutEffect(() => {
+    if (!open || !pos || !panelRef.current) return;
+    const rect = panelRef.current.getBoundingClientRect();
+    const fitted = floatingPanelStyle({
+      x: pos.left,
+      y: pos.top,
+      width: rect.width,
+      estimatedHeight: rect.height,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+    });
+    if (fitted.left !== pos.left || fitted.top !== pos.top)
+      setPos({ ...pos, left: Number(fitted.left), top: Number(fitted.top) });
+  }, [open, pos]);
+
   // Word-style menu accelerator: Alt+<letter> opens this menu (no Ctrl/Meta).
   // Disabled on macOS — Option+<letter> is used for typing special characters, not menus.
   useEffect(() => {
@@ -235,6 +252,9 @@ export function Dropdown({
       }
     };
     const onResize = () => setOpen(false);
+    const onScroll = (e: Event) => {
+      if (!panelRef.current?.contains(e.target as Node)) setOpen(false);
+    };
     // Menu pattern: opening moves focus to the first enabled item (matches the comment in
     // Item about item 0 being auto-focused) so arrow/type-ahead nav starts in the menu.
     if (keyboardRef.current)
@@ -245,10 +265,12 @@ export function Dropdown({
     // Capture Escape before a parent toolbar's React handler can treat it as session cancel.
     document.addEventListener("keydown", onKey, true);
     window.addEventListener("resize", onResize);
+    document.addEventListener("scroll", onScroll, true);
     return () => {
       document.removeEventListener("mousedown", onDown, true);
       document.removeEventListener("keydown", onKey, true);
       window.removeEventListener("resize", onResize);
+      document.removeEventListener("scroll", onScroll, true);
     };
   }, [open]);
 
@@ -321,8 +343,12 @@ export function Dropdown({
               position: "fixed",
               left: pos.left,
               top: pos.top,
-              minWidth: panelWidth ?? Math.max(minWidth, pos.minW),
+              minWidth: Math.min(
+                panelWidth ?? Math.max(minWidth, pos.minW),
+                window.innerWidth - 16,
+              ),
               maxWidth: "calc(100vw - 16px)",
+              maxHeight: "min(18rem, calc(100vh - 16px))",
             }}
             className="no-print vr-glass-panel z-[100] max-h-72 w-max overflow-y-auto rounded-lg py-1 font-sans text-[11px]"
           >

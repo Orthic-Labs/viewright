@@ -1,0 +1,368 @@
+import { spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { resolve, join } from "node:path";
+import { tmpdir } from "node:os";
+import {
+  connect,
+  evaluate,
+  evaluateJson,
+  findBrowser,
+  getFreePort,
+  key,
+  screenshot,
+  stopProcessTreeByProfile,
+  waitFor,
+  waitForAnimationFrames,
+  waitForPage,
+  waitForHttp,
+} from "./qa-browser-functional-helpers.mjs";
+
+// Use project's QA runtime & shared browser helpers; only disposable buffers are used.
+const appPort = getFreePort();
+const url = `http://127.0.0.1:${appPort}/?qa=1`;
+const port = getFreePort();
+const profile = mkdtempSync(join(tmpdir(), "viewright-toolbar-"));
+const out = resolve(".gstack/qa-reports/toolbars");
+mkdirSync(out, { recursive: true });
+mkdirSync(".qa-corpus", { recursive: true });
+writeFileSync(".qa-corpus/toolbar-check.mdx", "# Toolbar check\n\nFind this sentence.\n");
+const browser = spawn(
+  findBrowser(),
+  [
+    "--headless=new",
+    "--disable-background-networking",
+    "--disable-component-update",
+    "--disable-extensions",
+    "--disable-sync",
+    "--disable-gpu",
+    "--no-first-run",
+    "--no-default-browser-check",
+    `--remote-debugging-port=${port}`,
+    `--user-data-dir=${profile}`,
+    "about:blank",
+  ],
+  { stdio: "ignore", windowsHide: true },
+);
+console.log(JSON.stringify({ event: "toolbar-qa-start", appPort, browserPort: port }));
+const results = [];
+const runtimeErrors = [];
+const server = spawn(
+  "pnpm",
+  ["exec", "vite", "--host", "127.0.0.1", "--port", String(appPort), "--strictPort"],
+  {
+    env: { ...process.env, VITE_VIEWRIGHT_BROWSER_QA: "1" },
+    stdio: ["ignore", "pipe", "pipe"],
+    windowsHide: true,
+  },
+);
+const serverLog = [];
+server.stdout.on("data", (c) => serverLog.push(c));
+server.stderr.on("data", (c) => serverLog.push(c));
+let cdp;
+try {
+  await waitForHttp(url);
+  const page = await waitForPage(port);
+  cdp = await connect(page.webSocketDebuggerUrl);
+  await cdp.send("Page.enable");
+  cdp.on("Runtime.consoleAPICalled", (p) => {
+    if (p.type === "error")
+      runtimeErrors.push(p.args.map((a) => a.description ?? a.value).join(" "));
+  });
+  await cdp.send("Runtime.enable");
+  for (const format of process.env.VR_QA_FORMATS?.split(",") ?? [
+    "md",
+    "txt",
+    "html",
+    "htmlSource",
+    "htmlDrawer",
+    "mdSource",
+    "mdxSource",
+    "mdx",
+    "pdf",
+    "image",
+    "docx",
+  ]) {
+    const route = new URL(url);
+    route.searchParams.set(
+      "doc",
+      format.startsWith("mdx")
+        ? "corpus"
+        : format === "docx"
+          ? "txt"
+          : format === "htmlDrawer"
+            ? "html"
+            : format === "mdSource"
+              ? "md"
+              : format,
+    );
+    if (format.startsWith("mdx")) route.searchParams.set("file", "toolbar-check.mdx");
+    await cdp.send("Page.navigate", { url: route.href });
+    await waitFor(
+      cdp,
+      `${format} shell or QA first run`,
+      "!!document.querySelector('[data-vr-content-plane]') || document.body?.innerText.includes('Agree & continue')",
+    );
+    if (
+      await evaluateJson(
+        cdp,
+        "QA first run",
+        "document.body?.innerText.includes('Agree & continue')",
+      )
+    ) {
+      await evaluate(
+        cdp,
+        "QA acceptance fixture",
+        `(() => {
+        document.querySelector('input[value="individual"]')?.click();
+        document.querySelector('input[type="checkbox"]')?.click();
+      })()`,
+      );
+      await waitFor(
+        cdp,
+        "QA acceptance enabled",
+        "[...document.querySelectorAll('button')].some(b=>b.textContent.includes('Agree & continue')&&!b.disabled)",
+      );
+      await evaluate(
+        cdp,
+        "QA acceptance fixture ready",
+        "[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Agree & continue')).click()",
+      );
+    }
+    await waitFor(cdp, `${format} shell`, "!!document.querySelector('[data-vr-content-plane]')");
+    const stem = {
+      md: "source-notes",
+      txt: "scratch",
+      html: "local-preview",
+      htmlSource: "vite-source-shell",
+      htmlDrawer: "local-preview",
+      mdSource: "source-notes",
+      mdxSource: "toolbar-check",
+      mdx: "toolbar-check",
+      pdf: "linked",
+      image: "sample",
+      docx: "scratch",
+    }[format];
+    await waitFor(
+      cdp,
+      `${format} active tab`,
+      `document.querySelector('[data-vr-tab-path][aria-selected="true"]')?.getAttribute('data-vr-tab-path')?.includes(${JSON.stringify(stem)})`,
+    );
+    await waitForAnimationFrames(cdp, "active pane settled", 6);
+    if (format === "docx") {
+      await evaluate(
+        cdp,
+        "new menu",
+        'document.querySelector(\'button[aria-label="New document"],button[title="New document"]\')?.click()',
+      );
+      await waitFor(
+        cdp,
+        "new docx entry",
+        "[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='New DOCX')",
+      );
+      await evaluate(
+        cdp,
+        "new DOCX",
+        "[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='New DOCX').click()",
+      );
+      await waitFor(
+        cdp,
+        "DOCX toolbar",
+        "!!document.querySelector('[data-vr-doc-bar] button[aria-label=\"Font family\"]:not(:disabled)')",
+      );
+    }
+    if (["mdSource", "mdxSource", "htmlDrawer"].includes(format)) {
+      const label =
+        format === "mdSource"
+          ? "Show raw Markdown source"
+          : format === "mdxSource"
+            ? "Show MDX source"
+            : "Toggle source";
+      await waitFor(
+        cdp,
+        "source toggle ready",
+        `!!document.querySelector('button[aria-label="${label}"]')`,
+      );
+      await evaluate(
+        cdp,
+        "open source",
+        `document.querySelector('button[aria-label="${label}"]').click()`,
+      );
+      await waitFor(
+        cdp,
+        "source tools",
+        "!!document.querySelector('button[aria-label=\"Go to line\"]')",
+      );
+    }
+    for (const width of process.env.VR_QA_WIDTHS?.split(",").map(Number) ?? [640, 900, 1500]) {
+      await cdp.send("Emulation.setDeviceMetricsOverride", {
+        width,
+        height: Number(process.env.VR_QA_HEIGHT ?? 750),
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      await waitForAnimationFrames(cdp, `${format} resize`, 6);
+      if (format !== "image" && format !== "htmlSource") {
+        await evaluate(
+          cdp,
+          "open Find",
+          "window.dispatchEvent(new KeyboardEvent('keydown',{key:'f',code:'KeyF',ctrlKey:true,bubbles:true,cancelable:true}))",
+        );
+        await waitFor(cdp, "Find", "!!document.querySelector('input[aria-label=\"Find text\"]')");
+        const search = await evaluateJson(
+          cdp,
+          "Find bounds",
+          `(() => {
+          const plane=document.querySelector('[data-vr-content-plane]').getBoundingClientRect();
+          const host=document.querySelector('[data-vr-toolbar-find]');
+          const r=host.getBoundingClientRect();
+          const controls=[...host.querySelectorAll('button,input')];
+          return { plane:{left:plane.left,right:plane.right,top:plane.top}, host:{left:r.left,right:r.right,top:r.top}, inside:r.left>=plane.left-1 && r.right<=plane.right+1 && r.top>=plane.top-1,
+            visible:controls.every(e=>{const b=e.getBoundingClientRect();return b.width>0 && b.left>=r.left-1 && b.right<=r.right+1 && b.top>=r.top-1 && b.bottom<=r.bottom+1;}) };
+        })()`,
+        );
+        await screenshot(cdp, out, `${format}-${width}-find.png`);
+        if (!search.inside || !search.visible)
+          throw new Error(`${format}/${width} Find clipped: ${JSON.stringify(search)}`);
+        const replace = await evaluateJson(
+          cdp,
+          "Replace offered",
+          "[...document.querySelectorAll('[role=search] button')].some(b=>b.textContent.trim()==='Replace')",
+        );
+        if (replace) {
+          await evaluate(
+            cdp,
+            "show Replace",
+            "[...document.querySelectorAll('[role=search] button')].find(b=>b.textContent.trim()==='Replace').click()",
+          );
+          await waitFor(
+            cdp,
+            "Replace",
+            "!!document.querySelector('input[aria-label=\"Replace with\"]')",
+          );
+          await screenshot(cdp, out, `${format}-${width}-replace.png`);
+        }
+        await key(cdp, "Escape");
+        await waitFor(cdp, "Find dismissed", "!document.querySelector('[role=search]')");
+      }
+      const names = await evaluateJson(
+        cdp,
+        "toolbar popovers",
+        "[...document.querySelectorAll('[data-vr-doc-bar] button[aria-haspopup]:not(:disabled)')].map(b=>b.getAttribute('aria-label'))",
+      );
+      const checked = [];
+      for (const name of names) {
+        await evaluate(
+          cdp,
+          `open ${name}`,
+          `(() => { const b=[...document.querySelectorAll('[data-vr-doc-bar] button')].find(b=>b.getAttribute('aria-label')===${JSON.stringify(name)}); b.scrollIntoView({block:'nearest',inline:'nearest'}); })()`,
+        );
+        await waitForAnimationFrames(cdp, "trigger scroll settled", 3);
+        await evaluate(
+          cdp,
+          `click ${name}`,
+          `[...document.querySelectorAll('[data-vr-doc-bar] button')].find(b=>b.getAttribute('aria-label')===${JSON.stringify(name)}).click()`,
+        );
+        console.log(`check ${format}/${width}/${name}`);
+        await waitFor(cdp, name, "!!document.querySelector('[role=menu],#vr-aa-popover')");
+        await waitForAnimationFrames(cdp, "popover paint", 3);
+        const bounds = await evaluateJson(
+          cdp,
+          "popover bounds",
+          `(() => {
+          const panel=document.querySelector('[role=menu],#vr-aa-popover');const r=panel.getBoundingClientRect();
+          return { left:r.left,top:r.top,right:r.right,bottom:r.bottom,visible:r.width>0&&r.height>0&&r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1 };
+        })()`,
+        );
+        if (!bounds.visible)
+          throw new Error(`${format}/${width}/${name} offscreen: ${JSON.stringify(bounds)}`);
+        await screenshot(cdp, out, `${format}-${width}-${name.replace(/[^a-z0-9]/gi, "-")}.png`);
+        await key(cdp, "Escape");
+        await waitFor(
+          cdp,
+          "popover dismissed",
+          "!document.querySelector('[role=menu],#vr-aa-popover')",
+        );
+        checked.push(name);
+      }
+      const panels =
+        format === "md"
+          ? [
+              ["Issues", '[aria-label="Markdown inspector"]', "Close Markdown inspector"],
+              ["Outline", '[aria-label="Markdown inspector"]', "Close Markdown inspector"],
+              ["Properties", '[aria-label="Markdown inspector"]', "Close Markdown inspector"],
+              ["Links", '[aria-label="Markdown inspector"]', "Close Markdown inspector"],
+            ]
+          : format === "image"
+            ? [
+                ["Crop", 'button[title="Apply crop"]', "Crop"],
+                ["Adjust", 'input[type="range"]', "Adjust"],
+                ["Add text", 'input[placeholder="select text"]', "Add text"],
+                ["Export size", 'select:has(option[value="original"])', "Export size"],
+              ]
+            : [];
+      if (["mdSource", "mdxSource", "htmlDrawer"].includes(format))
+        panels.push(["Go to line", "#vr-source-go-line", "close"]);
+      if (format === "pdf")
+        panels.push(["Page thumbnails", '[aria-label="PDF pages"]', "Page thumbnails"]);
+      panels.push(["Show document info", "#vr-info-inspector", "Close document info"]);
+      for (const [name, selector, close] of panels) {
+        const present = await evaluateJson(
+          cdp,
+          "panel trigger",
+          `[...document.querySelectorAll('button')].some(b=>(b.getAttribute('aria-label')===${JSON.stringify(name)}||b.title===${JSON.stringify(name)})&&!b.disabled)`,
+        );
+        if (!present) continue;
+        await evaluate(
+          cdp,
+          `reveal ${name}`,
+          `[...document.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')===${JSON.stringify(name)}||b.title===${JSON.stringify(name)}).scrollIntoView({block:'nearest',inline:'nearest'})`,
+        );
+        await waitForAnimationFrames(cdp, "panel trigger settled", 3);
+        await evaluate(
+          cdp,
+          `open ${name}`,
+          `[...document.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')===${JSON.stringify(name)}||b.title===${JSON.stringify(name)}).click()`,
+        );
+        await waitFor(cdp, name, `!!document.querySelector(${JSON.stringify(selector)})`);
+        await waitForAnimationFrames(cdp, "panel paint", 3);
+        const panelBounds = await evaluateJson(
+          cdp,
+          "panel visible",
+          `(() => {let el=document.querySelector(${JSON.stringify(selector)});if(${JSON.stringify(name)}==='Page thumbnails')el=el.parentElement.querySelector('aside');else if(!el.matches('aside'))el=el.parentElement;const r=el.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,visible:r.width>0&&r.height>0&&r.left>=-1&&r.top>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1};})()`,
+        );
+        if (!panelBounds.visible)
+          throw new Error(`${format}/${width}/${name} clipped: ${JSON.stringify(panelBounds)}`);
+        await screenshot(cdp, out, `${format}-${width}-${name.replace(/[^a-z0-9]/gi, "-")}.png`);
+        await evaluate(
+          cdp,
+          `close ${name}`,
+          `[...document.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')===${JSON.stringify(close)}||b.title===${JSON.stringify(close)}||b.textContent.trim()===${JSON.stringify(close)}).click()`,
+        );
+        checked.push(name);
+      }
+      results.push({ format, width, popovers: checked });
+      console.log(JSON.stringify(results.at(-1)));
+    }
+  }
+  if (runtimeErrors.length) throw new Error(`Runtime errors: ${runtimeErrors.join("; ")}`);
+  writeFileSync(resolve(out, "results.json"), JSON.stringify(results, null, 2));
+} finally {
+  console.log(
+    JSON.stringify({
+      event: "toolbar-qa-stop",
+      checks: results.length,
+      runtimeErrors: runtimeErrors.length,
+    }),
+  );
+  cdp?.close();
+  browser.kill("SIGKILL");
+  stopProcessTreeByProfile(profile);
+  server.kill("SIGTERM");
+  try {
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  } catch (error) {
+    console.warn(`Profile cleanup: ${error.message}`);
+  }
+  writeFileSync(resolve(out, "server.log"), Buffer.concat(serverLog));
+  writeFileSync(resolve(out, "runtime-errors.json"), JSON.stringify(runtimeErrors, null, 2));
+}

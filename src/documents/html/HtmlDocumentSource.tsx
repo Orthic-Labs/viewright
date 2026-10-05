@@ -73,7 +73,7 @@ export function HtmlDocumentSource({
       )}
       <div
         className={`flex min-w-0 flex-col bg-panel ${sourceFullscreen ? "flex-1" : "shrink-0"}`}
-        style={sourceFullscreen ? undefined : { width: drawerWidth }}
+        style={sourceFullscreen ? undefined : { width: drawerWidth, maxWidth: "calc(100% - 6px)" }}
       >
         <div className="min-h-0 flex-1">
           {subLoaded ? (

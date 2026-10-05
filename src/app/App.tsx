@@ -951,7 +951,7 @@ export function App() {
         {/* The Info inspector is a flex SIBLING of the content plane — the plane shrinks so the
             panel never overlaps the floating format bar or find bar inside it. */}
         <div className="flex min-h-0 min-w-0 flex-1">
-          {/* Search-capable viewers place one shared FindBar in their toolbar. */}
+          {/* Search belongs below the docked bar, independent of its centre column. */}
           <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
             {/* The page's curved top-left corner belongs to the top of the page — the docked bar. */}
             <svg data-vr-content-corner viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -1012,6 +1012,14 @@ export function App() {
                 aria-labelledby={activeIndex >= 0 ? `vr-tab-${activeIndex}` : undefined}
                 className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-[var(--reader-surface)]"
               >
+                {findBarEl && (
+                  <div
+                    data-vr-toolbar-find=""
+                    className="no-print vr-chrome absolute top-2 z-50 overflow-y-auto max-h-[calc(100%-1rem)]"
+                  >
+                    {findBarEl}
+                  </div>
+                )}
                 {/* While zoom is off 100% the pill STAYS and becomes the reset control. Cmd/Ctrl+0 has
               always reset zoom, but nothing advertised it, so a mis-scrolled document looked stuck.
               At 100% it reverts to the old transient read-out and stops taking pointer events. */}
@@ -1108,7 +1116,7 @@ export function App() {
                     openImageSibling={openImageSibling}
                     registerSearchProviderFor={registerSearchProviderFor}
                     onPdfViewState={onPdfViewState}
-                    findBarEl={findBarEl}
+                    findBarEl={null}
                     findMode={findMode}
                     canReplaceSearch={!!searchProvider?.canReplace}
                     onChangeView={onChangeView}
