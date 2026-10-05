@@ -1023,6 +1023,17 @@ html[data-vr-keyboard] .vr-skip-link:focus-visible {
   border-color: rgb(var(--paper-rgb) / 0.22);
 }
 
+/* Find has one capsule border & one focused field border; inputs inherit that field focus. */
+[data-vr-find-placement] .vr-capsule {
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.10),
+    0 6px 18px rgb(0 0 0 / 0.16);
+}
+
+[data-vr-find-placement] input:focus-visible {
+  box-shadow: none;
+}
+
 /* Floating-panel glass — the same recipe on the elevated panel-2 token (chrome-2 inside
    .vr-chrome) for the command palette, the Aa + Appearance popovers, menu panels and the Info
    inspector. --vr-glass-rgb picks the tint channel; --vr-glass-solid is the surface the
