@@ -107,7 +107,7 @@ function DocStatsPillImpl({
               className={`relative h-3.5 w-6 rounded-full transition-colors ${status.autoSave ? "bg-copper" : "bg-line"}`}
             >
               <span
-                className={`absolute top-0.5 h-2.5 w-2.5 rounded-full bg-panel transition-transform ${status.autoSave ? "translate-x-3" : "translate-x-0.5"}`}
+                className={`absolute left-0 top-0.5 h-2.5 w-2.5 rounded-full shadow-sm transition-transform ${status.autoSave ? "translate-x-3 bg-panel" : "translate-x-0.5 bg-muted"}`}
               />
             </span>
           </button>
