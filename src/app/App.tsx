@@ -765,7 +765,6 @@ export function App() {
     () => window.dispatchEvent(new CustomEvent("viewright:toggle-sidebar")),
     [],
   );
-  const openPalette = useCallback(() => setPaletteOpen(true), []);
   const openLocalPaths = useMemo(
     () => openDocs.filter(isLocalFileDoc).map((d) => d.path),
     [openDocs],
@@ -928,7 +927,6 @@ export function App() {
           onOpenSettings={handleOpenSettings}
           onCollapsedChange={setSidebarCollapsed}
           onSearchAll={openFindAll}
-          onOpenPalette={openPalette}
           titlebarSlot={menuSlot}
         />
       )}

@@ -64,7 +64,6 @@ function renderSidebar(overrides: Partial<SidebarProps> = {}) {
       onOpenSettings={overrides.onOpenSettings ?? vi.fn()}
       onCollapsedChange={overrides.onCollapsedChange}
       onSearchAll={overrides.onSearchAll}
-      onOpenPalette={overrides.onOpenPalette}
     />,
   );
 }
@@ -115,13 +114,11 @@ describe("Sidebar", () => {
     expect(screen.queryByRole("button", { name: /^Pinned/ })).toBeNull();
   });
 
-  it("launches the command palette from the Documents & commands row", async () => {
-    const onOpenPalette = vi.fn();
-    renderSidebar({ onOpenPalette });
-    fireEvent.click(
-      await screen.findByRole("button", { name: /Documents & commands/ }),
-    );
-    expect(onOpenPalette).toHaveBeenCalledTimes(1);
+  it("opens file search from the magnifier", async () => {
+    const onSearchAll = vi.fn();
+    renderSidebar({ onSearchAll });
+    fireEvent.click(await screen.findByRole("button", { name: "Search files" }));
+    expect(onSearchAll).toHaveBeenCalledTimes(1);
   });
 
   it("opens recents through onOpenRecent", async () => {
