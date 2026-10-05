@@ -1030,6 +1030,7 @@ html[data-vr-keyboard] .vr-skip-link:focus-visible {
     0 6px 18px rgb(0 0 0 / 0.16);
 }
 
+#vr-sidebar-document-search input:focus-visible,
 [data-vr-find-placement] input:focus-visible {
   box-shadow: none;
 }

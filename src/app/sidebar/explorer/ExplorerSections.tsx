@@ -15,7 +15,7 @@ import {
 import "../../../styles/explorer.css";
 import { CaretDown } from "@phosphor-icons/react/dist/icons/CaretDown";
 import { FileTypeIcon } from "../../../documents/FileTypeIcon";
-import type { DocFormat } from "../../../documents/types";
+import { baseName, formatFromPath, type DocFormat } from "../../../documents/types";
 import { explorerLocations, type ExplorerLocation } from "../../../state/explorer";
 import type { FileEntry, PinEntry } from "../../../state/library";
 import {
@@ -32,6 +32,7 @@ import { ExplorerRowMenu, type ExplorerRowMenuState } from "./ExplorerRowMenu";
 const RECENT_LIMIT = 5;
 
 export interface ExplorerSectionsProps {
+  searchQuery?: string;
   activePath: string | null;
   openPaths: ReadonlySet<string>;
   recents: FileEntry[];
@@ -82,6 +83,7 @@ function Section({
 }
 
 export function ExplorerSections({
+  searchQuery = "",
   activePath,
   openPaths,
   recents,
@@ -147,9 +149,13 @@ export function ExplorerSections({
     if (el && persisted.scroll > 0) el.scrollTop = persisted.scroll;
   }, [hydrated]);
 
-  const onScroll = useCallback((e: UIEvent<HTMLElement>) => {
-    saveExplorerPersisted({ scroll: Math.round(e.currentTarget.scrollTop) });
-  }, []);
+  const onScroll = useCallback(
+    (e: UIEvent<HTMLElement>) => {
+      if (searchQuery.trim()) return;
+      saveExplorerPersisted({ scroll: Math.round(e.currentTarget.scrollTop) });
+    },
+    [searchQuery],
+  );
 
   const toggleSection = useCallback((id: keyof ExplorerSectionState) => {
     setSections((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -275,6 +281,64 @@ export function ExplorerSections({
   );
   const visibleRecents = showAllRecent ? recentFiles : recentFiles.slice(0, RECENT_LIMIT);
 
+  // Filename search reuses known broker entries; it never reads document contents.
+  const searchResults = useMemo(() => {
+    const files = new Map<
+      string,
+      { path: string; name: string; format: DocFormat; open: () => void }
+    >();
+    for (const pin of pinnedEntries) {
+      if (pin.kind !== "file") continue;
+      files.set(pin.path, {
+        path: pin.path,
+        name: pin.displayName,
+        format: pin.format as DocFormat,
+        open: () => activateFile(pin.path),
+      });
+    }
+    for (const entry of recents) {
+      if (files.has(entry.token)) continue;
+      files.set(entry.token, {
+        path: entry.token,
+        name: entry.displayName,
+        format: entry.format,
+        open: () =>
+          openPaths.has(entry.token) ? onActivate(entry.token) : void onOpenRecent(entry),
+      });
+    }
+    for (const listing of tree.dirs.values()) {
+      for (const entry of listing.entries) {
+        if (entry.kind === "dir" || entry.kind === "other" || files.has(entry.path)) continue;
+        files.set(entry.path, {
+          path: entry.path,
+          name: entry.name,
+          format: entry.kind as DocFormat,
+          open: () => activateFile(entry.path),
+        });
+      }
+    }
+    for (const path of openPaths) {
+      if (files.has(path) || path.startsWith("untitled:") || path.startsWith("web:")) continue;
+      files.set(path, {
+        path,
+        name: baseName(path),
+        format: formatFromPath(path),
+        open: () => onActivate(path),
+      });
+    }
+    const query = searchQuery.trim().toLocaleLowerCase();
+    return [...files.values()].filter((file) => file.name.toLocaleLowerCase().includes(query));
+  }, [
+    searchQuery,
+    pinnedEntries,
+    recents,
+    tree.dirs,
+    openPaths,
+    activateFile,
+    onActivate,
+    onOpenRecent,
+  ]);
+
   // The active file gets exactly ONE highlighted row: the first section that contains it
   // (Pinned → Recent → Locations). Later occurrences fall back to the plain "open in a
   // tab" dot the rows already render for openPaths.
@@ -302,97 +366,137 @@ export function ExplorerSections({
       onScroll={onScroll}
       className="vr-explorer min-h-0 flex-1 overflow-x-hidden overflow-y-auto font-sans text-paper [direction:rtl] [&>*]:[direction:ltr]"
     >
-      {pinnedRoots.length > 0 && (
-        <Section
-          id="pinned"
-          label="Pinned"
-          count={pinnedEntries.length}
-          open={sections.pinned}
-          onToggle={toggleSection}
-        >
-          <ExplorerTree
-            ariaLabel="Pinned"
-            roots={pinnedRoots}
-            tree={tree}
-            activePath={pinnedActivePath}
-            openPaths={openPaths}
-            onActivateRow={activateNode}
-            onOpenMenu={openMenu}
-          />
-        </Section>
-      )}
-
-      <Section
-        id="recent"
-        label="Recent"
-        count={recentFiles.length}
-        open={sections.recent}
-        onToggle={toggleSection}
-      >
-        {recentFiles.length === 0 ? (
-          <div className="vr-x-empty">No recent files</div>
-        ) : (
-          <>
-            {visibleRecents.map((r) => {
-              const open = r.token !== recentActivePath && openPaths.has(r.token);
-              return (
-                <div
-                  key={r.token}
-                  role="button"
-                  tabIndex={0}
-                  title={r.token}
-                  aria-label={r.displayName}
-                  aria-description={open ? `${r.token} (open in a tab)` : r.token}
-                  data-vr-recent-path={r.token}
-                  aria-current={r.token === recentActivePath || undefined}
-                  className={`vr-x-row vr-x-lrow${r.token === recentActivePath ? " vr-x-sel" : ""}`}
-                  onClick={() => void onOpenRecent(r)}
-                  onKeyDown={onRecentKey(r)}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    openRecentMenu(r, e.clientX, e.clientY);
-                  }}
-                >
-                  <span className="vr-x-caret" aria-hidden />
-                  <span className="vr-x-icn" aria-hidden>
-                    <FileTypeIcon format={r.format as DocFormat} path={r.token} size={14} />
-                  </span>
-                  <span className="vr-x-name">{r.displayName}</span>
-                  {open && <span className="vr-x-open" title="Open in a tab" aria-hidden />}
-                </div>
-              );
-            })}
-            {recentFiles.length > RECENT_LIMIT && (
-              <button
-                type="button"
-                className="vr-x-more vr-press vr-focus"
-                onClick={() => setShowAllRecent((v) => !v)}
-              >
-                {showAllRecent ? "Show less" : `Show ${recentFiles.length - RECENT_LIMIT} more…`}
-              </button>
-            )}
-            <button type="button" className="vr-x-more vr-press vr-focus" onClick={onClearRecents}>
-              Clear recent files
+      {searchQuery.trim() ? (
+        <div data-vr-document-search-results>
+          <p className="vr-x-empty" role="status">
+            {searchResults.length
+              ? `${searchResults.length} ${searchResults.length === 1 ? "document" : "documents"}`
+              : "No matching documents"}
+          </p>
+          {searchResults.map((file) => (
+            <button
+              type="button"
+              key={file.path}
+              title={file.path}
+              data-vr-document-search-path={file.path}
+              aria-current={file.path === activePath || undefined}
+              className={`vr-x-row vr-x-lrow w-full text-left${file.path === activePath ? " vr-x-sel" : ""}`}
+              onClick={file.open}
+            >
+              <span className="vr-x-caret" aria-hidden />
+              <span className="vr-x-icn" aria-hidden>
+                <FileTypeIcon format={file.format} path={file.path} size={14} />
+              </span>
+              <span className="vr-x-name">{file.name}</span>
             </button>
-          </>
-        )}
-      </Section>
+          ))}
+        </div>
+      ) : (
+        <>
+          {pinnedRoots.length > 0 && (
+            <Section
+              id="pinned"
+              label="Pinned"
+              count={pinnedEntries.length}
+              open={sections.pinned}
+              onToggle={toggleSection}
+            >
+              <ExplorerTree
+                ariaLabel="Pinned"
+                roots={pinnedRoots}
+                tree={tree}
+                activePath={pinnedActivePath}
+                openPaths={openPaths}
+                onActivateRow={activateNode}
+                onOpenMenu={openMenu}
+              />
+            </Section>
+          )}
 
-      <Section id="locations" label="Locations" open={sections.locations} onToggle={toggleSection}>
-        {locationRoots.length === 0 ? (
-          <div className="vr-x-empty">No locations</div>
-        ) : (
-          <ExplorerTree
-            ariaLabel="Locations"
-            roots={locationRoots}
-            tree={tree}
-            activePath={locationsActivePath}
-            openPaths={openPaths}
-            onActivateRow={activateNode}
-            onOpenMenu={openMenu}
-          />
-        )}
-      </Section>
+          <Section
+            id="recent"
+            label="Recent"
+            count={recentFiles.length}
+            open={sections.recent}
+            onToggle={toggleSection}
+          >
+            {recentFiles.length === 0 ? (
+              <div className="vr-x-empty">No recent files</div>
+            ) : (
+              <>
+                {visibleRecents.map((r) => {
+                  const open = r.token !== recentActivePath && openPaths.has(r.token);
+                  return (
+                    <div
+                      key={r.token}
+                      role="button"
+                      tabIndex={0}
+                      title={r.token}
+                      aria-label={r.displayName}
+                      aria-description={open ? `${r.token} (open in a tab)` : r.token}
+                      data-vr-recent-path={r.token}
+                      aria-current={r.token === recentActivePath || undefined}
+                      className={`vr-x-row vr-x-lrow${r.token === recentActivePath ? " vr-x-sel" : ""}`}
+                      onClick={() => void onOpenRecent(r)}
+                      onKeyDown={onRecentKey(r)}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        openRecentMenu(r, e.clientX, e.clientY);
+                      }}
+                    >
+                      <span className="vr-x-caret" aria-hidden />
+                      <span className="vr-x-icn" aria-hidden>
+                        <FileTypeIcon format={r.format as DocFormat} path={r.token} size={14} />
+                      </span>
+                      <span className="vr-x-name">{r.displayName}</span>
+                      {open && <span className="vr-x-open" title="Open in a tab" aria-hidden />}
+                    </div>
+                  );
+                })}
+                {recentFiles.length > RECENT_LIMIT && (
+                  <button
+                    type="button"
+                    className="vr-x-more vr-press vr-focus"
+                    onClick={() => setShowAllRecent((v) => !v)}
+                  >
+                    {showAllRecent
+                      ? "Show less"
+                      : `Show ${recentFiles.length - RECENT_LIMIT} more…`}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="vr-x-more vr-press vr-focus"
+                  onClick={onClearRecents}
+                >
+                  Clear recent files
+                </button>
+              </>
+            )}
+          </Section>
+
+          <Section
+            id="locations"
+            label="Locations"
+            open={sections.locations}
+            onToggle={toggleSection}
+          >
+            {locationRoots.length === 0 ? (
+              <div className="vr-x-empty">No locations</div>
+            ) : (
+              <ExplorerTree
+                ariaLabel="Locations"
+                roots={locationRoots}
+                tree={tree}
+                activePath={locationsActivePath}
+                openPaths={openPaths}
+                onActivateRow={activateNode}
+                onOpenMenu={openMenu}
+              />
+            )}
+          </Section>
+        </>
+      )}
 
       {menu && (
         <ExplorerRowMenu

@@ -1,13 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ExplorerSections } from "./ExplorerSections";
 import { resetExplorerPersistedForTests } from "./explorerState";
@@ -92,6 +85,7 @@ function listCalls(dir: string) {
 function renderSections(overrides: Partial<Parameters<typeof ExplorerSections>[0]> = {}) {
   return render(
     <ExplorerSections
+      searchQuery={overrides.searchQuery}
       activePath={overrides.activePath ?? null}
       openPaths={overrides.openPaths ?? new Set()}
       recents={overrides.recents ?? []}
@@ -127,9 +121,19 @@ beforeEach(() => {
 });
 
 describe("ExplorerSections", () => {
+  it("finds supported files from browsed locations & opens their broker path", async () => {
+    const onOpenPath = vi.fn();
+    renderSections({ searchQuery: "NOTES", activePath: "/docs/Sub/current.md", onOpenPath });
+    fireEvent.click(await screen.findByRole("button", { name: "notes.md" }));
+    expect(onOpenPath).toHaveBeenCalledWith("/docs/notes.md");
+    expect(screen.queryByText("setup.msi")).toBeNull();
+  });
+
   it("collapses a section via its header and persists the new state", async () => {
     renderSections({
-      pinnedEntries: [{ path: "/docs/notes.md", displayName: "notes.md", format: "md", kind: "file" }],
+      pinnedEntries: [
+        { path: "/docs/notes.md", displayName: "notes.md", format: "md", kind: "file" },
+      ],
       pinnedPaths: new Set(["/docs/notes.md"]),
     });
 

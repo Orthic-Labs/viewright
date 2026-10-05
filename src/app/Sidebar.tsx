@@ -39,7 +39,6 @@ export interface SidebarProps {
   onNew: () => void;
   onOpenSettings: () => void;
   onCollapsedChange: (collapsed: boolean) => void;
-  onSearchAll?: () => void;
   /** In-window menus (Windows/Linux File · Edit · View) shown at the left of the sidebar's
    *  titlebar row while the sidebar is open — the window's far left, like macOS traffic lights. */
   titlebarSlot?: ReactNode;

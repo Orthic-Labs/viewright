@@ -310,7 +310,6 @@ export function App() {
     openFind,
     toggleFind,
     closeFind,
-    openFindAll,
     findBarEl,
     canOpenFind,
     findOpen,
@@ -926,7 +925,6 @@ export function App() {
           onNew={newDocument}
           onOpenSettings={handleOpenSettings}
           onCollapsedChange={setSidebarCollapsed}
-          onSearchAll={openFindAll}
           titlebarSlot={menuSlot}
         />
       )}

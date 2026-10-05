@@ -2,7 +2,14 @@
 // Search action row, the explorer sections (Pinned / Recent / Locations lazy tree), the footer
 // (wordmark + settings + theme), and the width drag handle. Open documents live in the titlebar
 // tab strip now — this panel only shows files on disk.
-import { useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
+import { X } from "@phosphor-icons/react/dist/icons/X";
 import { Gear } from "@phosphor-icons/react/dist/icons/Gear";
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/icons/MagnifyingGlass";
 import { Palette } from "@phosphor-icons/react/dist/icons/Palette";
@@ -29,7 +36,6 @@ export function SidebarExpandedPanel({
   onOpenDialog,
   onNew,
   onOpenSettings,
-  onSearchAll,
   titlebarSlot,
   sidebarWidth,
   startWidthResize,
@@ -43,6 +49,18 @@ export function SidebarExpandedPanel({
   SIDEBAR_MIN_WIDTH: number;
   SIDEBAR_MAX_WIDTH: number;
 }): ReactNode {
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchButtonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (searchOpen) searchInputRef.current?.focus();
+  }, [searchOpen]);
+  const closeSearch = () => {
+    setSearchOpen(false);
+    setSearchQuery("");
+    searchButtonRef.current?.focus();
+  };
   const [plusOpen, setPlusOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
 
@@ -79,11 +97,18 @@ export function SidebarExpandedPanel({
           <PlusIcon /> New
         </button>
         <span className="flex-1" />
-        {onSearchAll && (
-          <HeaderBtn title="Search files" onClick={onSearchAll}>
-            <MagnifyingGlass size={14} weight="regular" />
-          </HeaderBtn>
-        )}
+        <button
+          ref={searchButtonRef}
+          type="button"
+          title="Search documents"
+          aria-label="Search documents"
+          aria-expanded={searchOpen}
+          aria-controls="vr-sidebar-document-search"
+          className="vr-press vr-focus flex h-7 min-w-7 items-center justify-center rounded px-1 text-muted hover:bg-ink/40 hover:text-paper"
+          onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
+        >
+          <MagnifyingGlass size={14} weight="regular" />
+        </button>
         <HeaderBtn title="Open file…" onClick={onOpenDialog}>
           <FolderOpen size={14} weight="regular" />
         </HeaderBtn>
@@ -97,7 +122,51 @@ export function SidebarExpandedPanel({
         />
       )}
 
+      {searchOpen && (
+        <div
+          id="vr-sidebar-document-search"
+          role="search"
+          aria-label="Search sidebar documents"
+          className="mx-3 mb-2 flex shrink-0 items-center gap-1 rounded border border-line bg-panel-2 px-2 focus-within:border-copper"
+        >
+          <input
+            ref={searchInputRef}
+            aria-label="Document name"
+            placeholder="Search documents…"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowDown" || event.key === "Enter") {
+                const first = event.currentTarget
+                  .closest("aside")
+                  ?.querySelector<HTMLButtonElement>("[data-vr-document-search-results] button");
+                if (first) {
+                  event.preventDefault();
+                  if (event.key === "Enter") first.click();
+                  else first.focus();
+                }
+              }
+              if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                closeSearch();
+              }
+            }}
+            className="min-w-0 flex-1 bg-transparent py-1.5 font-sans text-xs text-paper outline-none placeholder:text-muted"
+          />
+          <button
+            type="button"
+            aria-label="Close document search"
+            onClick={closeSearch}
+            className="vr-focus flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted hover:text-paper"
+          >
+            <X size={12} />
+          </button>
+        </div>
+      )}
+
       <ExplorerSections
+        searchQuery={searchQuery}
         activePath={activePath}
         openPaths={openPaths}
         recents={recents}

@@ -63,7 +63,6 @@ function renderSidebar(overrides: Partial<SidebarProps> = {}) {
       onNew={overrides.onNew ?? vi.fn()}
       onOpenSettings={overrides.onOpenSettings ?? vi.fn()}
       onCollapsedChange={overrides.onCollapsedChange}
-      onSearchAll={overrides.onSearchAll}
     />,
   );
 }
@@ -114,11 +113,56 @@ describe("Sidebar", () => {
     expect(screen.queryByRole("button", { name: /^Pinned/ })).toBeNull();
   });
 
-  it("opens file search from the magnifier", async () => {
-    const onSearchAll = vi.fn();
-    renderSidebar({ onSearchAll });
-    fireEvent.click(await screen.findByRole("button", { name: "Search files" }));
-    expect(onSearchAll).toHaveBeenCalledTimes(1);
+  it("expands filename search inline, opens matching recent & closes with Escape", async () => {
+    const onOpenRecent = vi.fn();
+    const notes = { token: "recent-notes", displayName: "Notes.md", format: "md" as const };
+    renderSidebar({
+      recents: [notes, { token: "other", displayName: "Other.pdf", format: "pdf" }],
+      onOpenRecent,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Search documents" }));
+    const input = screen.getByRole("textbox", { name: "Document name" });
+    expect(document.activeElement).toBe(input);
+    expect(screen.queryByLabelText("Find text")).toBeNull();
+    fireEvent.change(input, { target: { value: "NOTES" } });
+    expect(screen.queryByText("Other.pdf")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Notes.md" }));
+    expect(onOpenRecent).toHaveBeenCalledWith(notes);
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(screen.queryByRole("textbox", { name: "Document name" })).toBeNull();
+    expect(screen.getByText("Other.pdf")).toBeInTheDocument();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Search documents" }));
+  });
+
+  it("searches every recent, deduplicates pins & activates already open files", () => {
+    const onActivate = vi.fn();
+    const onOpenPath = vi.fn();
+    const recents = Array.from({ length: 8 }, (_, index) => ({
+      token: `/docs/notes-${index}.md`,
+      displayName: `notes-${index}.md`,
+      format: "md" as const,
+    }));
+    renderSidebar({
+      recents,
+      pinnedEntries: [
+        { path: recents[7].token, displayName: recents[7].displayName, format: "md", kind: "file" },
+      ],
+      openPaths: new Set([recents[7].token]),
+      onActivate,
+      onOpenPath,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Search documents" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Document name" }), {
+      target: { value: "notes-6" },
+    });
+    expect(screen.getByRole("button", { name: "notes-6.md" })).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("textbox", { name: "Document name" }), {
+      target: { value: "notes-7" },
+    });
+    expect(screen.getAllByRole("button", { name: "notes-7.md" })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "notes-7.md" }));
+    expect(onActivate).toHaveBeenCalledWith(recents[7].token);
+    expect(onOpenPath).not.toHaveBeenCalled();
   });
 
   it("opens recents through onOpenRecent", async () => {
