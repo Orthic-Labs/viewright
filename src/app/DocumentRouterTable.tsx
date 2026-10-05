@@ -19,6 +19,7 @@ import type { MarkdownExportApi } from "../documents/markdown/export/markdownExp
 import type { SourceEditorViewState } from "../documents/txt/TxtEditor";
 import type { PdfSaveFunction } from "../documents/pdf/pdfEditor";
 import type { PdfSavePlan } from "../documents/pdf/pdfEditModel";
+import { PaneActiveContext } from "./shell/docBar";
 
 // Inactive DOCX/PDF panes must not publish toolbar or view-state updates, but their callbacks also
 // must not change identity on every App render (their effects depend on these props).
@@ -236,7 +237,7 @@ function DocumentRouterTableImpl({
             className={`absolute inset-0 outline-none ${markdownOwnsScroll ? "overflow-hidden" : "overflow-auto"}`}
           >
             {isLive ? (
-              <>
+              <PaneActiveContext.Provider value={isActive}>
                 {dTextLike && doc.lossy ? (
                   <div className="mx-4 mt-4 rounded border border-copper/40 bg-copper/5 p-3 font-sans text-xs text-muted">
                     This file couldn’t be decoded cleanly even after detecting its encoding (
@@ -315,7 +316,7 @@ function DocumentRouterTableImpl({
                   onMdxImportGranted={trackMdxGrant}
                   html={doc.format === "html" ? htmlPropsFor(doc.path) : undefined}
                 />
-              </>
+              </PaneActiveContext.Provider>
             ) : null}
           </div>
         );

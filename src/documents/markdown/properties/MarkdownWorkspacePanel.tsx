@@ -55,6 +55,7 @@ import { DocumentToolbarSearch, type DocumentSearchMode } from "../../DocumentTo
 import { BackToTopButton } from "../../BackToTopButton";
 import { scrollBehaviorForMotion } from "../../../state/motion";
 import { formatShortcut } from "../../../platform";
+import { DocBar } from "../../../app/shell/docBar";
 
 type WorkspaceSurface = "issues" | "properties" | "outline" | "insert" | "links";
 type MarkdownSelectionRange = { anchor: number; head: number };
@@ -538,7 +539,7 @@ export function MarkdownWorkspacePanel({
       )}
       {!chromeHidden && (
         <div className="relative z-30 shrink-0">
-          <div data-vr-floating-bar="">
+          <DocBar>
             {!readOnly && (
               <div className="vr-capsule h-[42px] px-1">
                 {/* This panel acts as the Markdown command adapter via shared DocumentToolbarShell —
@@ -910,7 +911,7 @@ export function MarkdownWorkspacePanel({
               onRequestFind={onRequestFind}
               onRequestReplace={onRequestReplace}
             />
-          </div>
+          </DocBar>
         </div>
       )}
 

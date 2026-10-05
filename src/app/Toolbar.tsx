@@ -101,7 +101,9 @@ function ToolbarImpl({
       className="no-print vr-chrome relative flex h-[52px] items-center justify-between bg-panel"
     >
       <div className={`relative z-10 flex h-full min-w-0 items-center ${menuPadding}`}>
-        {menuSlot}
+        {/* With the sidebar open its titlebar hosts the in-window menus (far left, where macOS
+            puts the traffic lights); here they show only when the sidebar is collapsed. */}
+        {(!tabs || sidebarCollapsed) && menuSlot}
         {doc && !tabs ? (
           <ToolbarTitle
             doc={doc}

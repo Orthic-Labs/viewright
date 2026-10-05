@@ -30,6 +30,7 @@ export function SidebarExpandedPanel({
   onNew,
   onOpenSettings,
   onSearchAll,
+  titlebarSlot,
   sidebarWidth,
   startWidthResize,
   setOpen,
@@ -56,8 +57,9 @@ export function SidebarExpandedPanel({
       <div
         data-vr-sidebar-titlebar
         data-tauri-drag-region
-        className="relative flex h-[52px] items-center justify-end px-3"
+        className="relative flex h-[52px] items-center justify-end gap-1 px-3"
       >
+        {titlebarSlot && <div className="mr-auto flex min-w-0 items-center">{titlebarSlot}</div>}
         <HeaderBtn title="Collapse sidebar" onClick={() => setOpen(false)}>
           <PanelIcon />
         </HeaderBtn>

@@ -19,6 +19,7 @@ import {
   IconHighlight,
   IconImage,
 } from "./toolbarIcons";
+import { DocBar } from "../../app/shell/docBar";
 
 // Maps each Stage 1 annotation-editor tool (defined in pdfEditor.ts, kept dependency-free of
 // React) to its toolbar icon. "none" never appears in PDF_EDITOR_TOOLS so it has no icon.
@@ -126,7 +127,7 @@ export function PdfToolbar({
   // capsule hangs 8px under the row.
   return (
     <div className="no-print vr-chrome vr-document-toolbar relative z-30 shrink-0 text-xs text-muted">
-      <div data-vr-floating-bar="">
+      <DocBar>
         <div className="vr-capsule h-[42px] px-1">
           <DocumentToolbarShell
             ariaLabel="PDF tools"
@@ -411,7 +412,7 @@ export function PdfToolbar({
           onRequestFind={onRequestFind}
           onRequestReplace={onRequestReplace}
         />
-      </div>
+      </DocBar>
     </div>
   );
 }

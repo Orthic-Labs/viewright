@@ -26,6 +26,7 @@ import {
   IconLink,
   IconOutline,
 } from "./toolbarIcons";
+import { DocBar } from "../../app/shell/docBar";
 
 // Curated font set (Word-common). Applied via the format bridge; no eigenpal UI.
 const FONTS = [
@@ -114,7 +115,7 @@ export function ViewRightDocxToolbar({
   // remain (view-first).
   return (
     <div className="no-print vr-chrome vr-document-toolbar relative z-30 flex-shrink-0 text-[11px] text-muted">
-      <div data-vr-floating-bar="">
+      <DocBar>
         <div className="vr-capsule h-[42px] px-1">
           <DocumentToolbarShell
             ariaLabel="Word tools"
@@ -526,7 +527,7 @@ export function ViewRightDocxToolbar({
           onRequestFind={onRequestFind}
           onRequestReplace={onRequestReplace}
         />
-      </div>
+      </DocBar>
     </div>
   );
 }

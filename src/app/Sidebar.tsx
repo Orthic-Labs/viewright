@@ -1,7 +1,14 @@
 ﻿// The sidebar shell. Open documents moved to the titlebar tab strip — the sidebar is now a file
 // explorer (Pinned / Recent / Locations). Collapsed shows a thin rail (expand, New, Recent, pinned
 // files, Settings); "viewright:toggle-sidebar" + "vr.sidebar.pinned" still drive it.
-import { memo, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import {
+  memo,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
 import type { FileEntry, PinEntry } from "../state/library";
 import { loadExplorerPersisted, saveExplorerPersisted } from "./sidebar/explorer/explorerState";
 import { SidebarExpandedPanel } from "./sidebar/SidebarExpandedPanel";
@@ -33,6 +40,9 @@ export interface SidebarProps {
   onOpenSettings: () => void;
   onCollapsedChange: (collapsed: boolean) => void;
   onSearchAll?: () => void;
+  /** In-window menus (Windows/Linux File · Edit · View) shown at the left of the sidebar's
+   *  titlebar row while the sidebar is open — the window's far left, like macOS traffic lights. */
+  titlebarSlot?: ReactNode;
 }
 
 function isCompactSidebar() {

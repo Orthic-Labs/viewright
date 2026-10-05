@@ -2,6 +2,7 @@ import type { ImageAdjustments, ExportResize, TextLayer } from "./nativeImageEdi
 import { AdjustPanel, CropPanel, ResizePanel, TextPanel } from "./ImageViewerToolbarPanels";
 import { Sep, TBtn } from "../toolbarPrimitives";
 import { DocumentToolbarShell } from "../DocumentToolbarShell";
+import { DocBar } from "../../app/shell/docBar";
 
 export type ImageTool = "view" | "crop" | "adjust" | "text" | "resize";
 
@@ -114,7 +115,7 @@ export function ImageViewerToolbar({
       {/* Single capsule docked in its own row under any open tool panel, centred above the
           stage. One row, horizontal scroll inside the capsule; never wraps. */}
       <div className="relative z-30 shrink-0">
-        <div data-vr-floating-bar="">
+        <DocBar>
           <div className="vr-capsule h-[42px] px-1">
             <DocumentToolbarShell
               ariaLabel="Image tools"
@@ -253,7 +254,7 @@ export function ImageViewerToolbar({
               )}
             </DocumentToolbarShell>
           </div>
-        </div>
+        </DocBar>
       </div>
     </div>
   );

@@ -378,7 +378,7 @@ body {
   left: 0;
   width: 24px;
   height: 24px;
-  z-index: 5;
+  z-index: 35;
   fill: var(--chrome);
   pointer-events: none;
 }
@@ -1029,8 +1029,8 @@ html[data-vr-keyboard] .vr-skip-link:focus-visible {
 /* Docked format bar — every document format shows its full toolbar (view + edit controls merged)
    as one .vr-capsule row centred in a solid strip at the top of the document pane. The strip is in
    normal flow (each format mounts it as a shrink-0 row above its scroll container), painted with
-   the reader surface and closed by a 1px reader-line hairline, so scrolled content always ends at
-   the hairline and never passes behind the bar. The find wrapper (data-vr-toolbar-find, absolute
+   the reader surface with no divider line: the scroll area starts below the strip, so scrolled
+   content simply ends at its invisible edge and never passes behind the bar. The find wrapper (data-vr-toolbar-find, absolute
    top-full) hangs 8px under the strip and overlays the content only while open — the :has rule
    above keeps it centred. A strip with no capsule (Markdown Read: find only) collapses to zero
    height so find floats at the top of the content as before. */
@@ -1043,11 +1043,9 @@ html[data-vr-keyboard] .vr-skip-link:focus-visible {
   gap: 0.5rem;
   padding-block: 6px;
   background: var(--reader-surface);
-  border-bottom: 1px solid var(--reader-line);
 }
 [data-vr-floating-bar]:not(:has(> .vr-capsule)) {
   padding-block: 0;
-  border-bottom: 0;
 }
 /* Docked capsule: solid (no glass — nothing sits behind it), same pill, hairline and tint as the
    former floating capsule; the lift shadow is trimmed so it never smudges across the hairline. A
@@ -1056,12 +1054,33 @@ html[data-vr-keyboard] .vr-skip-link:focus-visible {
   max-width: calc(100% - 1.5rem);
   overflow: hidden;
 }
-[data-vr-floating-bar] > .vr-capsule {
+[data-vr-floating-bar] > .vr-capsule,
+[data-vr-doc-bar] > div > .vr-capsule {
   background: var(--panel);
   border-color: rgb(var(--paper-rgb) / 0.22);
   box-shadow:
     inset 0 1px 0 var(--vr-glass-hi),
     0 1px 2px rgb(0 0 0 / 0.10);
+}
+/* Inside App's single docked document bar the format row is just its capsule: the bar itself
+   supplies the padding and surface. */
+[data-vr-doc-bar] [data-vr-floating-bar] {
+  padding-block: 0;
+  background: transparent;
+  width: 100%;
+  min-width: 0;
+}
+/* The centre capsule fits its grid column (never overlapping the side capsules) and scrolls its
+   controls inside when the window is narrow. */
+[data-vr-doc-bar] [data-vr-floating-bar] > .vr-capsule {
+  max-width: 100%;
+}
+/* Narrow windows: the status capsule drops the word count first; save state stays visible. */
+@media (max-width: 1100px) {
+  [data-vr-doc-status] [data-vr-stats],
+  [data-vr-doc-status] [data-vr-stats] + span {
+    display: none;
+  }
 }
 /* Inner row of a floating-bar capsule: fills the pill, scrolls its controls horizontally. */
 .vr-capsule-scroll {

@@ -1,9 +1,9 @@
-// Docked document status bar along the bottom of the document pane: words/chars/reading time
-// (click cycles), save state and autosave on the left, document tools (Aa, Info) on the right.
-// It is part of the layout — content ends above it and never scrolls underneath. Subscribes to
-// the doc's live edit buffer so keystrokes update the count without re-rendering the App shell.
-// Only text formats (md, mdx, txt, html, unknown) show counts.
-import { memo, useState, type ReactNode } from "react";
+// Document status capsule — the left capsule of the docked document bar (App): words/chars/
+// reading time (click cycles), save state and autosave. The format's tools sit in the centre
+// capsule and the view tools (Aa, Info) in the right one. Subscribes to the doc's live edit
+// buffer so keystrokes update the count without re-rendering the App shell. Only text formats
+// (md, mdx, txt, html, unknown) show counts.
+import { memo, useState } from "react";
 import type { LoadedDocument } from "../../documents/types";
 import { formatShortcut } from "../../platform";
 import { useTabDirty } from "../sidebar/SidebarRow";
@@ -31,14 +31,11 @@ function DocStatsPillImpl({
   subscribeEdits,
   getEditSnapshot,
   status,
-  tools,
 }: {
   doc: LoadedDocument;
   subscribeEdits: (path: string, cb: () => void) => () => void;
   getEditSnapshot: (path: string) => string | undefined;
   status?: DocSaveStatus;
-  /** Document tools (Aa, Info) shown at the bar's right end. */
-  tools?: ReactNode;
 }) {
   const liveText = useEditText(subscribeEdits, getEditSnapshot, doc.path) ?? doc.content;
   const [mode, setMode] = useState<Mode>("words");
@@ -49,7 +46,7 @@ function DocStatsPillImpl({
     status?.subscribeDirty ?? NO_SUBSCRIBE,
   );
   const showStats = STATS_FORMATS.has(doc.format);
-  if (!showStats && !status && !tools) return null;
+  if (!showStats && !status) return null;
 
   const trimmed = liveText.trim();
   const words = trimmed ? trimmed.split(/\s+/).length : 0;
@@ -63,7 +60,7 @@ function DocStatsPillImpl({
 
   return (
     <div
-      className="no-print relative flex h-9 shrink-0 items-center gap-1 whitespace-nowrap border-t border-line bg-[var(--reader-surface)] px-2 font-sans text-xs text-muted tabular-nums"
+      className="vr-capsule h-[42px] min-w-0 gap-1 whitespace-nowrap px-1.5 font-sans text-xs text-muted tabular-nums"
       data-vr-doc-status
     >
       {showStats && (
@@ -72,7 +69,8 @@ function DocStatsPillImpl({
           onClick={() => setMode((m) => NEXT_MODE[m])}
           title="Document statistics — click to cycle words, characters, reading time"
           aria-label={`${label}. Click to cycle document statistics.`}
-          className="vr-focus h-6 rounded-full px-2 hover:text-paper"
+          data-vr-stats
+          className="vr-focus h-7 rounded-full px-2 hover:text-paper"
         >
           {label}
         </button>
@@ -115,8 +113,6 @@ function DocStatsPillImpl({
           </button>
         </>
       )}
-      <span className="flex-1" />
-      {tools}
     </div>
   );
 }

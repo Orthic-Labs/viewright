@@ -104,6 +104,7 @@ import {
   type StructuralAction,
   type StructuralSurface,
 } from "./htmlOperationPlanner";
+import { DocBar } from "../../app/shell/docBar";
 
 // Compare two HTML strings ignoring inline <style> contents: a CSS-only edit yields equal results,
 // so the live preview can hot-apply that CSS instead of doing a (script-restarting) full rebuild.
@@ -1594,7 +1595,7 @@ export function HtmlDocument({
               formats. The contextual block bar (transform/move/insert/delete) and the inline
               format bar (findings §2 item 5 split) sit side by side in the one pill, each
               scrolling independently inside it instead of stacking two docked rows. */}
-          <div data-vr-floating-bar="">
+          <DocBar>
             <div className="vr-capsule h-[42px] px-1">
               <div className="vr-document-toolbar-main min-w-0">
                 <HtmlBlockEditToolbar
@@ -1619,7 +1620,7 @@ export function HtmlDocument({
                 />
               </div>
             </div>
-          </div>
+          </DocBar>
         </div>
       )}
 
