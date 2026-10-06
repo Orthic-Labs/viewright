@@ -118,7 +118,7 @@ Report requested states actually reached. Say "done" only when each requested st
 - Select explicit `patch` or `update`; keep build or seal separate from upload; publish only an exact build named by Adrian's current request through its configured provider, & upload no test artifact.
 
 ## Plans authored outside this workspace
-- Check external plans against workspace capabilities; replace rebuilding owned capabilities with integration, & delete setup gates for provisioned capabilities.
+- Start apps, capabilities & external plans from RightKit; integrate, never rebuild; drop provisioned gates. See `docs/RIGHTKIT-SHARED-PLATFORM.md`.
 
 ## Scope & completion
 - Read repository overlay before editing a nested repository.
@@ -164,7 +164,7 @@ Keep product scope, release state, and open fidelity gaps explicit.
 - Separate source verification from installed native and document-fidelity acceptance.
 
 ## Verification
-- Replace redundant UI microtests with verified outcome-driven E2E workflows; retain algorithm/security/race coverage & inventory deletions/replacements in `docs/TESTING.md`.
+- Replace redundant microtests with outcome-driven E2E workflows & delete superseded cases after replacements pass; record exact deletions, replacement workflows & uniquely necessary isolated coverage in `docs/TESTING.md`.
 - Run focused format or UI tests before `pnpm verify`.
 - Inspect rendered PDF, DOCX, image, and print output for affected formats.
 - Verify installed native behaviors separately on Mac and Windows when touched.
