@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import {
   evaluateJson,
   key,
@@ -10,6 +11,16 @@ import { workflowActions } from "./qa-workflow-actions.mjs";
 // Whole documents exercise parser → projection → user input → shared history → saver → loader.
 // Untouched syntax must survive byte-exact, not merely produce familiar-looking DOM.
 const CORPUS = [
+  ...[
+    ["protected", "../src/documents/markdown/fixtures/hybrid-roundtrip/protected-syntax.md"],
+    ["architecture", "../docs/ARCHITECTURE.md"],
+    ["features", "../docs/FEATURES.md"],
+    ["plan", "../docs/plans/2026-06-26-prosemirror-three-phase-editor.md"],
+  ].map(([name, path]) => ({
+    name: `whole-document-${name}`,
+    body: readFileSync(new URL(path, import.meta.url), "utf8"),
+    selectors: ["h1", "p"],
+  })),
   {
     name: "wrapped-prose-protected-neighbors",
     body: "Status:\npartially wired.\n\n`file`, 40 bytes\n`hash`:\n\n~~~js\nconst protectedValue = 'café';\n~~~\n\n```mermaid\nflowchart LR\n A --> B\n```\n\n<div data-custom='keep'>raw **bytes**</div>\n",
@@ -239,8 +250,9 @@ export async function runDocumentCorpus(cdp, navigate) {
   for (const fixture of fixtures) {
     await live();
     await ui.click(sourceButton);
-    const original =
-      fixture.name === "frontmatter"
+    const original = fixture.name.startsWith("whole-document-")
+      ? `${fixture.body}\n\nCorpus anchor\n`
+      : fixture.name === "frontmatter"
         ? fixture.body.replace("---\n\n## One", "---\n\nCorpus anchor\n\n## One")
         : `Corpus anchor\n\n${fixture.body}`;
     await ui.replace(source, original);

@@ -149,3 +149,7 @@ Native Markdown structural workflow verifies repeated typing, shifted-block edit
 Integrated browser verification `reduction-browser-integrated-r60.log` PASS after structural Markdown replacements: HTML 66 workflows, Markdown corpus 28, commands 24, tables 20, source-map 58, protected editors, PDF/image/lifecycle & tab stress; runtime issues empty. Broad verification `reduction-verify-js-r60.log` PASS: 274 files / 2,037 root cases.
 
 DOCX keyboard table workflow replaces both picker microtests after `docx-authoring-r65.log` PASS: native grid navigation, 3×4 rendered table, actual DOCX ZIP dimensions, exact saved hash & fresh reopen. Default browser suite includes DOCX authoring. Current cumulative: **412 deleted / 359 browser-E2E replacements / 40 integration replacements / 13 oracle duplicates**, **410 net reduction**, 50 original files. DOCX browser persistence is confined to disposable QA profile; production marker check PASS.
+
+Four whole-document Markdown workflows replace eight parameterized parser/source-slice checks after `whole-markdown-r69.log` PASS: protected fixture, architecture, features & editor plan, untouched original bytes, native typing/history, exact save & fresh reopen. Default corpus now 32 workflows. Current cumulative: 420 deletions, 367 browser-E2E replacements, 40 integration replacements, 13 oracle duplicates; net reduction 418 across 50 original files.
+
+Full default 32-workflow Markdown corpus regression PASS (`corpus-32-r70.log`), zero runtime issues; post-deletion parser check PASS (2 files / 6 cases).

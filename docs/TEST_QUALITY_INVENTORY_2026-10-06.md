@@ -1,6 +1,8 @@
 # ViewRight test replacement inventory — 2026-10-06
 
-Current cumulative inventory: **412 deleted cases**, comprising **359 browser-E2E replacements**, **40 integration replacements** & **13 redundant oracle cases**. Source-map replacement deleted 58 cases after verified native-input workflows passed.
+Current cumulative inventory: **420 deleted cases**, comprising **367 browser-E2E replacements**, **40 integration replacements** & **13 redundant oracle cases**. Source-map replacement deleted 58 cases after verified native-input workflows passed.
+
+Latest verification: integrated browser suite PASS (`reduction-browser-integrated-r60.log`), DOCX authoring PASS (`docx-authoring-r65.log`), all 32 Markdown corpus workflows PASS (`corpus-32-r70.log`), each with zero runtime issues. Broad 412-deletion checkpoint PASS: 273 files / 2,035 cases (`reduction-verify-js-r66.log`); latest eight-deletion tranche has focused parser PASS (6 cases). Earlier checkpoint receipts below preserve chronology.
 
 Replacement counts classify deleted original cases, not newly added E2E workflow counts. One complete workflow can supersede multiple cases; parameterized rows count as individual cases.
 
@@ -45,7 +47,7 @@ Counts include initial 32-case tranche plus expanded journal. Exact names & rece
 | `src/documents/markdown/defListAbbr.test.ts` | 6 |
 | `src/documents/markdown/markdownHighlight.test.ts` | 4 |
 | `src/documents/markdown/markdownReadingMeasure.test.ts` | 6 |
-| `src/documents/markdown/pmMarkdownCorpus.test.ts` | 1 |
+| `src/documents/markdown/pmMarkdownCorpus.test.ts` | 9 |
 | `src/documents/markdown/pmMarkdownSerialize.test.ts` | 11 |
 | `src/documents/markdown/projection/pmProjectionSync.test.ts` | 5 |
 | `src/documents/markdown/projection/pmSelectionBridge.test.ts` | 4 |
@@ -60,7 +62,7 @@ Counts include initial 32-case tranche plus expanded journal. Exact names & rece
 | `src/styles/chromeContrast.test.ts` | 1 |
 | `src/documents/image/ImageViewerToolbar.test.tsx` | 1 |
 | `src/documents/pdf/PdfToolbar.test.tsx` | 1 |
-| **Total — 50 files** | **412** |
+| **Total — 50 files** | **420** |
 
 Initial completed tranche: 32 smaller tests replaced by 5 browser E2E workflows: 8 cases in `86b712a0`, 24 cases in current cleanup. Counts refer to individual `it(...)` cases, not assertions. No new isolated test cases added. Two entire test files deleted; five test files pruned.
 
@@ -178,7 +180,7 @@ Current registered Vitest execution: 2,413 → 2,271 cases, all 2,271 passing in
 
 Three new browser workflows cover 17 fixture journeys: 13 complete Markdown documents, 3 protected-block authoring sessions & HTML authoring. Each crosses actual compiled app, real editor, shared history, saver & reload; only native IPC disk boundary is simulated. Persisted bytes & SHA are inspected. Markdown typing touches inline marks, list, quote & native code content. HTML preserves original head, neighbor, quote style & attributes through Cancel/Done, rename, undo/redo & reload.
 
-E2E found & repaired two product defects: external Markdown replacement dropped BOM; a previous HTML editor's deferred close could dismiss newly opened editor. A full-browser run currently fails visible HTML Find after source return; release signoff remains NO-GO while diagnosis continues.
+E2E found & repaired two product defects: external Markdown replacement dropped BOM; a previous HTML editor's deferred close could dismiss newly opened editor. At this historical checkpoint, full-browser verification failed visible HTML Find after source return. Latest integrated receipt above passes this workflow.
 
 Focused passing receipts: `corpus-focused.json` / `reduction-corpus-r2.log`, `protected-focused.json` / `reduction-protected-r3.log`, `html-focused.json` / `reduction-html-r16.log`. Full-suite evidence must be updated after latest assertions & final browser failure are resolved.
 
@@ -948,3 +950,20 @@ Receipt `docx-authoring-r65.log`: PASS with zero runtime errors. Saved bytes: 3,
 Current cumulative: **412 deletions / 359 browser-E2E replacements / 40 integration replacements / 13 oracle duplicates**, **410 net root-suite reduction** across **50 original files**. Expanded journal: 325 individually declared cases + 55 parameterized rows = 380. Broader thousands-case consolidation remains active.
 
 Post-deletion evidence: `docx-post-deletion-focused-r67.log` PASS (4 files / 39 cases), typecheck PASS (`docx-post-deletion-typecheck-r66.log`), `pnpm verify:js` PASS (`reduction-verify-js-r66.log`: 273 files / 2,035 cases), formatting/diff & deletion audit PASS (380 expanded deletions, 0 survivors). Project generated policy sync/check PASS.
+
+## Whole-document Markdown corpus — 2026-10-07
+
+Receipt `whole-markdown-r69.log` PASS: original protected fixture, architecture doc, features doc & editor plan. Authored document stays intact; appended native-edit anchor keeps frontmatter at start. Each workflow renders headings/prose, types through native keyboard, verifies exact full saved source, undo/redo, fresh reopen & original document bytes unchanged. Four workflows replace eight parameterized `pmMarkdownCorpus.test.ts` cases:
+
+- `round-trips protected fixture without source loss` → matching whole-document workflow.
+- `round-trips architecture doc without source loss` → matching whole-document workflow.
+- `round-trips features doc without source loss` → matching whole-document workflow.
+- `round-trips plan doc without source loss` → matching whole-document workflow.
+- `keeps protected source slices for protected fixture inside the original source` → matching whole-document workflow.
+- `keeps protected source slices for architecture doc inside the original source` → matching whole-document workflow.
+- `keeps protected source slices for features doc inside the original source` → matching whole-document workflow.
+- `keeps protected source slices for plan doc inside the original source` → matching whole-document workflow.
+
+Current cumulative: **420 deletions / 367 browser-E2E replacements / 40 integration replacements / 13 oracle duplicates**, **418 net root-suite reduction**, 50 original files. Expanded journal: 325 declarations + 63 parameterized rows = 388. Remaining unsupported-inline-HTML case remains conversion backlog.
+
+Full 32-workflow corpus regression PASS (`corpus-32-r70.log`), runtime gate clear. Post-deletion parser PASS: 2 files / 6 cases (`whole-markdown-post-deletion-r70.log`). Deletion audit PASS: 388 expanded cases, 0 survivors.
