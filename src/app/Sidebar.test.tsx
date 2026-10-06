@@ -60,6 +60,8 @@ function renderSidebar(overrides: Partial<SidebarProps> = {}) {
       onTogglePinDir={overrides.onTogglePinDir ?? vi.fn()}
       onClearRecents={overrides.onClearRecents ?? vi.fn()}
       onOpenDialog={overrides.onOpenDialog ?? vi.fn()}
+      onOpenUrl={overrides.onOpenUrl ?? vi.fn()}
+      onOpenClipboard={overrides.onOpenClipboard ?? vi.fn()}
       onNew={overrides.onNew ?? vi.fn()}
       onOpenSettings={overrides.onOpenSettings ?? vi.fn()}
       onCollapsedChange={overrides.onCollapsedChange}
@@ -243,6 +245,25 @@ describe("Sidebar", () => {
     const sidebar = container.querySelector("aside")!;
     expect(sidebar).not.toHaveClass("border-r");
     expect(sidebar.querySelector("[data-vr-sidebar-divider]")).toBeNull();
+  });
+
+  it.each(["1", "0"])("restores URL & clipboard actions with sidebar expanded=%s", (expanded) => {
+    localStorage.setItem("vr.sidebar.pinned", expanded);
+    const onOpenUrl = vi.fn();
+    const onOpenClipboard = vi.fn();
+    renderSidebar({ onOpenUrl, onOpenClipboard });
+    fireEvent.click(
+      screen.getByRole("button", { name: expanded === "1" ? "New" : "New document" }),
+    );
+    fireEvent.click(screen.getByText("Open URL…"));
+    expect(onOpenUrl).toHaveBeenCalledOnce();
+    expect(screen.queryByText("From clipboard")).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: expanded === "1" ? "New" : "New document" }),
+    );
+    fireEvent.click(screen.getByText("From clipboard"));
+    expect(onOpenClipboard).toHaveBeenCalledOnce();
+    expect(screen.queryByText("Open URL…")).toBeNull();
   });
 
   it("offers the New menu with document formats and Open file", async () => {

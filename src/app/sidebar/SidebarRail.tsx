@@ -22,6 +22,8 @@ export function SidebarRail({
   onOpenPath,
   onClearRecents,
   onOpenDialog,
+  onOpenUrl,
+  onOpenClipboard,
   onNew,
   onOpenSettings,
   openPaths,
@@ -104,6 +106,8 @@ export function SidebarRail({
           onClose={() => setMenu(null)}
           onNew={onNew}
           onOpenDialog={onOpenDialog}
+          onOpenUrl={onOpenUrl}
+          onOpenClipboard={onOpenClipboard}
         />
       )}
       {menu === "recents" && (

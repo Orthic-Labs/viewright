@@ -922,6 +922,8 @@ export function App() {
           onTogglePinDir={onTogglePinDir}
           onClearRecents={onClearRecents}
           onOpenDialog={onOpenDialog}
+          onOpenUrl={() => setOpenUrlDialog(true)}
+          onOpenClipboard={openFromClipboard}
           onNew={newDocument}
           onOpenSettings={handleOpenSettings}
           onCollapsedChange={setSidebarCollapsed}

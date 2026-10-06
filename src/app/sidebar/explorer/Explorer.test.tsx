@@ -340,6 +340,8 @@ describe("Sidebar shell", () => {
     onTogglePinDir: vi.fn(),
     onClearRecents: vi.fn(),
     onOpenDialog: vi.fn(),
+    onOpenUrl: vi.fn(),
+    onOpenClipboard: vi.fn(),
     onNew: vi.fn(),
     onOpenSettings: vi.fn(),
     onCollapsedChange: vi.fn(),

@@ -36,6 +36,8 @@ export interface SidebarProps {
   onTogglePinDir: (path: string, label: string) => void;
   onClearRecents: () => void;
   onOpenDialog: () => void;
+  onOpenUrl: () => void;
+  onOpenClipboard: () => void;
   onNew: () => void;
   onOpenSettings: () => void;
   onCollapsedChange: (collapsed: boolean) => void;

@@ -19,10 +19,8 @@ export function NewOpenMenu({
   onClose: () => void;
   onNew: (format?: "txt" | "md" | "docx") => void;
   onOpenDialog: () => void;
-  /** Optional — the explorer sidebar's contract has no URL/clipboard handlers, so those items
-   *  render only when a handler is supplied (the collapsed rail still passes them). */
-  onOpenUrl?: () => void;
-  onOpenClipboard?: () => void;
+  onOpenUrl: () => void;
+  onOpenClipboard: () => void;
 }) {
   return (
     <Popover onClose={onClose} className={className}>
@@ -30,8 +28,8 @@ export function NewOpenMenu({
       <PopItem onClick={pop(() => onNew("md"), onClose)}>New Markdown</PopItem>
       <PopItem onClick={pop(() => onNew("docx"), onClose)}>New DOCX</PopItem>
       <PopItem onClick={pop(onOpenDialog, onClose)}>Open file…</PopItem>
-      {onOpenUrl && <PopItem onClick={pop(onOpenUrl, onClose)}>Open URL…</PopItem>}
-      {onOpenClipboard && <PopItem onClick={pop(onOpenClipboard, onClose)}>From clipboard</PopItem>}
+      <PopItem onClick={pop(onOpenUrl, onClose)}>Open URL…</PopItem>
+      <PopItem onClick={pop(onOpenClipboard, onClose)}>From clipboard</PopItem>
     </Popover>
   );
 }

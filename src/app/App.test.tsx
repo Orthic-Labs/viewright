@@ -1499,7 +1499,8 @@ describe("App shell workflows", () => {
 
   it("opens a loopback URL as a virtual web tab without file lifecycle calls", async () => {
     renderApp();
-    fireEvent.click(screen.getByRole("button", { name: "Open URL…" }));
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Open URL…" }));
     const input = screen.getByRole("textbox");
     expect(input).toHaveValue("");
     expect(input).toHaveAttribute("placeholder", "e.g. localhost:5173 or D:\\Docs\\file.md");
@@ -1517,7 +1518,8 @@ describe("App shell workflows", () => {
     h.files.set(path, "# Local");
 
     renderApp();
-    fireEvent.click(screen.getByRole("button", { name: "Open URL…" }));
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Open URL…" }));
     fireEvent.change(screen.getByRole("textbox"), { target: { value: path } });
     fireEvent.click(screen.getByRole("button", { name: "Open" }));
 
@@ -1525,6 +1527,21 @@ describe("App shell workflows", () => {
     expect(openLinkedDocument).toHaveBeenCalledWith(path);
     expect(readDocument).toHaveBeenCalledWith(path);
     expect(screen.getByTestId("editor")).toHaveValue("# Local");
+  });
+
+  it("opens a file URL from sidebar New menu", async () => {
+    const path = "/test/Linked file.html";
+    h.files.set(path, "<h1>Local linked file</h1>");
+    renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Open URL…" }));
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "file:///test/Linked%20file.html" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("html"));
+    expect(openLinkedDocument).toHaveBeenCalledWith(path);
+    expect(screen.getByTestId("editor")).toHaveValue("<h1>Local linked file</h1>");
   });
 
   it("opens a supported local path pasted through open-from-clipboard", async () => {

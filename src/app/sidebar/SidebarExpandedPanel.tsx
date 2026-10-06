@@ -34,6 +34,8 @@ export function SidebarExpandedPanel({
   onTogglePinDir,
   onClearRecents,
   onOpenDialog,
+  onOpenUrl,
+  onOpenClipboard,
   onNew,
   onOpenSettings,
   titlebarSlot,
@@ -119,6 +121,8 @@ export function SidebarExpandedPanel({
           onClose={() => setPlusOpen(() => false)}
           onNew={onNew}
           onOpenDialog={onOpenDialog}
+          onOpenUrl={onOpenUrl}
+          onOpenClipboard={onOpenClipboard}
         />
       )}
 
