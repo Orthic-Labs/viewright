@@ -30,7 +30,7 @@
     "test:legal-acceptance": "node --test ./scripts/test-legal-acceptance-contract.mjs",
     "test:legal-release": "node --test ./scripts/test-legal-release-gate.mjs",
     "test:license-lifecycle": "node --test ./scripts/test-license-lifecycle-contract.mjs",
-    "verify": "pnpm verify:js && pnpm verify:rust && pnpm audit --prod",
+    "verify": "pnpm verify:js && pnpm qa:functional:browser && pnpm verify:rust && pnpm audit --prod",
     "verify:launch": "pnpm verify && pnpm verify:live-commerce",
     "verify:js": "pnpm exec tsc --noEmit && pnpm lint && pnpm test && pnpm verify:guards && pnpm verify:fonts && pnpm verify:docx-fidelity && pnpm exec vite build && pnpm verify:format-graph && pnpm verify:mac-assoc",
     "verify:guards": "node scripts/check-regression-guards.mjs",

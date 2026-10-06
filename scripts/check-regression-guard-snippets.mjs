@@ -11,7 +11,7 @@ export const requiredFileSnippets = [
     file: "package.json",
     snippets: [
       '"test": "node scripts/run-vitest.mjs run --no-file-parallelism --maxWorkers=1"',
-      '"verify": "pnpm verify:js && pnpm verify:rust && pnpm audit --prod"',
+      '"verify": "pnpm verify:js && pnpm qa:functional:browser && pnpm verify:rust && pnpm audit --prod"',
       '"verify:js": "pnpm exec tsc --noEmit && pnpm lint && pnpm test && pnpm verify:guards && pnpm verify:fonts && pnpm verify:docx-fidelity && pnpm exec vite build && pnpm verify:format-graph && pnpm verify:mac-assoc"',
       '"verify:guards": "node scripts/check-regression-guards.mjs"',
       '"verify:mac-assoc": "node scripts/check-mac-file-associations.mjs"',

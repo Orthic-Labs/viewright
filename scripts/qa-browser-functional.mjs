@@ -25,9 +25,12 @@ import {
   waitForPage,
 } from "./qa-browser-functional-helpers.mjs";
 
+import { checkTabOverview } from "./qa-tab-overview.mjs";
+
 const ROOT = process.cwd();
 const OUT_DIR = resolve(".gstack/qa-reports/screenshots");
 const LOG_DIR = resolve(".cache/qa-functional");
+const QA_BUILD_DIR = join(LOG_DIR, "dist");
 const WIDTH = 900;
 const HEIGHT = 900;
 
@@ -150,12 +153,16 @@ const profileDir = resolve(`.cache/qa-cdp-profile-${debugPort}`);
 rmSync(profileDir, { recursive: true, force: true });
 mkdirSync(profileDir, { recursive: true });
 
-const build = spawnSync(process.execPath, [resolve("node_modules/vite/bin/vite.js"), "build"], {
-  cwd: ROOT,
-  env: { ...process.env, VITE_VIEWRIGHT_BROWSER_QA: "1" },
-  stdio: "inherit",
-  windowsHide: true,
-});
+const build = spawnSync(
+  process.execPath,
+  [resolve("node_modules/vite/bin/vite.js"), "build", "--outDir", QA_BUILD_DIR],
+  {
+    cwd: ROOT,
+    env: { ...process.env, VITE_VIEWRIGHT_BROWSER_QA: "1" },
+    stdio: "inherit",
+    windowsHide: true,
+  },
+);
 if (build.status !== 0) fail(`Vite QA build failed with exit code ${build.status ?? 1}.`);
 
 const vite = spawn(
@@ -163,6 +170,8 @@ const vite = spawn(
   [
     resolve("node_modules/vite/bin/vite.js"),
     "preview",
+    "--outDir",
+    QA_BUILD_DIR,
     "--host",
     "127.0.0.1",
     "--port",
@@ -210,8 +219,8 @@ try {
 
   const page = await waitForPage(debugPort);
   const cdp = await connect(page.webSocketDebuggerUrl);
+  const runtimeIssues = [];
   try {
-    const runtimeIssues = [];
     cdp.on("Runtime.exceptionThrown", ({ exceptionDetails }) => {
       runtimeIssues.push({
         kind: "exception",
@@ -1120,6 +1129,14 @@ try {
         if (!stalePlan) throw error;
         // A late pdf.js annotation-commit event can trip the stale-plan guard mid-save
         // ("edits changed while save was preparing; save again") — the app asks for one retry.
+        // Dismiss observed error first: retry shortcuts can save behind its overlay,
+        // leaving later pointer checks blocked even though disk bytes are correct.
+        await key(cdp, "Escape", "Escape", 27);
+        await waitFor(
+          cdp,
+          "stale-save error dismissed before retry",
+          `!document.querySelector('button[aria-label="Close error"]')`,
+        );
         await appShortcut(cdp, "s", "KeyS");
         await waitFor(
           cdp,
@@ -2012,6 +2029,7 @@ try {
       "five tabs created",
       "document.querySelectorAll('[data-vr-tab-path]').length >= 5",
     );
+    const tabOverview = await checkTabOverview(cdp);
     await key(cdp, "e", "KeyE", 69, 2);
     await waitFor(
       cdp,
@@ -2326,6 +2344,7 @@ try {
           routes: routeResults,
           pdfAnnotations,
           panePerformance: { tabPerf, resizePerf, overflowGeometry, overflowScreenshot },
+          tabOverview,
           stripClose: {
             beforeClose,
             focusRoute,
@@ -2343,6 +2362,18 @@ try {
         2,
       ),
     );
+  } catch (error) {
+    const diagnostic = await evaluateJson(
+      cdp,
+      "failed workflow state",
+      `({ url: location.href, focus: document.activeElement?.outerHTML?.slice(0, 600), search: document.querySelector('[aria-label="Search open tabs"]')?.value, tabs: [...document.querySelectorAll('[data-vr-tab-path]')].map(el => ({ path: el.dataset.vrTabPath, label: el.getAttribute("aria-label"), selected: el.getAttribute("aria-selected") })), overview: document.querySelector('.vr-ov-pop')?.innerText })`,
+    ).catch(() => null);
+    writeFileSync(
+      join(LOG_DIR, "failure.json"),
+      JSON.stringify({ message: String(error), diagnostic, runtimeIssues }, null, 2),
+    );
+    await screenshot(cdp, OUT_DIR, "viewright-functional-failure.png").catch(() => {});
+    throw error;
   } finally {
     cdp.close();
   }

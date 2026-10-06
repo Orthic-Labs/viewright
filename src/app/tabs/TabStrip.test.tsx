@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LoadedDocument } from "../../documents/types";
 import { TabStrip, type TabStripProps } from "./TabStrip";
@@ -51,6 +51,8 @@ function props(overrides: Partial<TabStripProps> = {}): TabStripProps {
   };
 }
 
+// Overview focus/filter/activation/bulk-close coverage lives in scripts/qa-tab-overview.mjs.
+// Retain isolated strip keyboard contracts & dirty-close warning until E2E covers those outcomes.
 describe("TabStrip", () => {
   it("renders a tablist with one tab per doc and the selected tab flagged", () => {
     render(<TabStrip {...props()} />);
@@ -157,74 +159,6 @@ describe("TabStrip", () => {
     expect(screen.getByRole("button", { name: "Show all tabs" })).toBeInTheDocument();
   });
 
-  it("renders the overview popover with a focused search field when overviewOpen", () => {
-    render(<TabStrip {...props({ overviewOpen: true })} />);
-    const input = screen.getByLabelText("Search open tabs");
-    expect(input).toBeInTheDocument();
-    expect(document.activeElement).toBe(input);
-    // All 3 docs listed, footer shows the count, no bulk Close without a filter.
-    expect(screen.getByRole("button", { name: "a.md" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "b.txt" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "c.pdf" })).toBeInTheDocument();
-    expect(screen.getByText("3 of 3 tabs")).toBeInTheDocument();
-    // Bulk Close only appears under a filter/search — per-tab "Close <name>" × buttons
-    // don't start with a digit, so /^Close \d/ targets the footer action only.
-    expect(screen.queryByRole("button", { name: /^Close \d/ })).toBeNull();
-  });
-
-  it("overview shows type chips with counts and hides zero-count groups", () => {
-    render(<TabStrip {...props({ overviewOpen: true })} />);
-    expect(screen.getByRole("button", { name: "All 3" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Markdown 1" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Text 1" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "PDF 1" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Word/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Images/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^HTML/ })).toBeNull();
-  });
-
-  it("overview search narrows the list by filename (case-insensitive)", () => {
-    render(<TabStrip {...props({ overviewOpen: true })} />);
-    fireEvent.change(screen.getByLabelText("Search open tabs"), {
-      target: { value: "C.PDF" },
-    });
-    expect(screen.getByRole("button", { name: "c.pdf" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "a.md" })).toBeNull();
-    expect(screen.getByText("1 of 3 tabs")).toBeInTheDocument();
-  });
-
-  it("overview type chip narrows within its format group", () => {
-    render(<TabStrip {...props({ overviewOpen: true })} />);
-    fireEvent.click(screen.getByRole("button", { name: "PDF 1" }));
-    expect(screen.getByRole("button", { name: "c.pdf" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "a.md" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "b.txt" })).toBeNull();
-    expect(screen.getByText("1 of 3 tabs")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Close 1 PDF" })).toBeInTheDocument();
-  });
-
-  it("Enter in the overview search field activates the first match and closes", () => {
-    const onActivate = vi.fn();
-    const onOverviewOpenChange = vi.fn();
-    render(<TabStrip {...props({ overviewOpen: true, onActivate, onOverviewOpenChange })} />);
-    fireEvent.change(screen.getByLabelText("Search open tabs"), {
-      target: { value: "b" },
-    });
-    fireEvent.keyDown(screen.getByLabelText("Search open tabs"), { key: "Enter" });
-    expect(onActivate).toHaveBeenCalledWith("/docs/b.txt");
-    expect(onOverviewOpenChange).toHaveBeenCalledWith(false);
-  });
-
-  it("overview bulk Close sends the filtered paths to onClosePaths", () => {
-    const onClosePaths = vi.fn();
-    render(<TabStrip {...props({ overviewOpen: true, onClosePaths })} />);
-    fireEvent.change(screen.getByLabelText("Search open tabs"), {
-      target: { value: ".pdf" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Close 1 tab" }));
-    expect(onClosePaths).toHaveBeenCalledWith(["/docs/c.pdf"]);
-  });
-
   it("overview close label appends the unsaved hint when matches are dirty", () => {
     render(
       <TabStrip
@@ -240,21 +174,5 @@ describe("TabStrip", () => {
     expect(
       screen.getByRole("button", { name: "Close 1 tab · 1 unsaved, will ask" }),
     ).toBeInTheDocument();
-  });
-
-  it("overview row click activates and closes", () => {
-    const onActivate = vi.fn();
-    const onOverviewOpenChange = vi.fn();
-    render(<TabStrip {...props({ overviewOpen: true, onActivate, onOverviewOpenChange })} />);
-    fireEvent.click(screen.getByRole("button", { name: "a.md" }));
-    expect(onActivate).toHaveBeenCalledWith("/docs/a.md");
-    expect(onOverviewOpenChange).toHaveBeenCalledWith(false);
-  });
-
-  it("overview Escape closes via the shared popover dismiss", async () => {
-    const onOverviewOpenChange = vi.fn();
-    render(<TabStrip {...props({ overviewOpen: true, onOverviewOpenChange })} />);
-    fireEvent.keyDown(window, { key: "Escape" });
-    await waitFor(() => expect(onOverviewOpenChange).toHaveBeenCalledWith(false));
   });
 });
