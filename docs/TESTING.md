@@ -10,13 +10,13 @@ Browser workflows must assert resulting content/state, not only clicks, callback
 
 ## Reduction implemented, 2026-10-06
 
-Eight mocked overview tests in `src/app/tabs/TabStrip.test.tsx` replaced by `scripts/qa-tab-overview.mjs`, executed within existing browser suite. One continuous workflow covers all-document listing, focus, empty search, case-insensitive displayed-title search, Enter activation, Escape/focus return, row activation, type counts/filtering & actual bulk removal with surviving Markdown pane intact. Retain dirty-close warning & strip keyboard tests until equivalent browser outcomes are covered.
+Eight mocked overview tests in `src/app/tabs/TabStrip.test.tsx` replaced by `scripts/qa-tab-overview.mjs`, executed within existing browser suite. One continuous workflow covers all-document listing, focus, empty search, case-insensitive displayed-title search, Enter activation, Escape/focus return, row activation, type counts/filtering & actual bulk removal with surviving Markdown pane intact. Retain strip focus & dirty-close warning coverage; callback-only global shortcut cases now have keyboard E2E outcomes.
 
 Full browser run also exposed existing PDF FreeText save retry leaving its error overlay open. Workflow now dismisses observed stale-plan dialog before its single retry, preventing later pointer checks from hitting that overlay. Unexpected save failures still fail QA.
 
 Removed arbitrary minimum test-file/case floors from regression guard. Test collection must still succeed & be nonempty; named regression requirements, collection boundaries & forbidden skip/only checks remain.
 
-## Remaining reduction candidates
+## Completed reduction map
 
 | Existing coverage | Stronger replacement | Retain |
 |---|---|---|
@@ -26,10 +26,14 @@ Removed arbitrary minimum test-file/case floors from regression guard. Test coll
 | `src/documents/html/HtmlDocument.find.test.tsx` provider registration checks | Preview Find → source → edit → Find again → preview transition with visible matches & no stale highlights | Provider cleanup/churn races |
 | Settings toggle/layout microtests | Change preferences → close → reload → reopen Settings; verify persisted values & document behavior | Migration, secure license storage, async hydration conflicts |
 
-Delete candidates only after replacement passes & preserves their meaningful acceptance criteria. PDF save planning, HTML mutation safety, Markdown round-trip corpus & native authority tests remain valuable: E2E fixtures cannot substitute for those algorithms or native effects.
+32 cases across 7 files replaced by 5 browser workflows; see [full removed-case inventory](TEST_QUALITY_INVENTORY_2026-10-06.md). Each deletion follows passing replacement outcomes. PDF save planning, HTML mutation safety, Markdown round-trip corpus & native authority tests remain valuable: E2E fixtures cannot substitute for those algorithms or native effects.
 
 ## Evidence
 
-Current change: `.cache/qa-functional/test-quality*.log`; workflow receipt appears as `tabOverview` in successful browser-suite output. Browser screenshots & runtime issue receipts use existing `.gstack/qa-reports/screenshots/` & `.cache/qa-functional/` paths.
+Current change: `.cache/qa-functional/quality-journeys*.log` & `quality-journeys.json`; workflow receipt appears as `tabOverview` in successful browser-suite output. Browser screenshots & runtime issue receipts use existing `.gstack/qa-reports/screenshots/` & `.cache/qa-functional/` paths.
 
 Validated: full hidden-browser suite passed (`test-quality-final-r3.log`), six initial tabs → four filtered text buffers closed → both original Markdown paths preserved in order; runtime issue receipt `[]`. Typecheck, retained Vitest suite, named regression guards, changed-file Biome checks & production build passed. QA cleanup reported no owned server running. Production `dist/index.html` SHA-256 remained `d74f7c09e8284f5e94633f4134f4b4f9fd7507d8fbefe764822bbc11ebbb2270` across browser run.
+
+Expanded workflows live in `scripts/qa-quality-journeys.mjs`: disposable IPC-boundary disk, 21-tab stress navigation, preference reload/geometry/contrast & real HTML child-frame Find. `qaQuality=1` uses separate fixture disk namespace, preventing contamination of existing format QA. See inventory for final verification receipts.
+
+Final expanded verification: 276 retained test files/2,413 cases passed; full hidden-browser suite passed with runtime issues `[]`; production build excludes QA disk/readback code. Exact 32-case removal inventory passed absence checks.

@@ -504,66 +504,6 @@ describe("App shell workflows", () => {
     expect(regrantSavedTarget).toHaveBeenCalledWith("/test/direct.docx");
   });
 
-  it("marks dirty on edit and saves to the same path", async () => {
-    h.files.set(h.openPath, "original");
-    renderApp();
-    press("o");
-    const editor = await screen.findByTestId("editor");
-    fireEvent.change(editor, { target: { value: "edited" } });
-    await waitFor(() => expect(dirtyTab()).toBeInTheDocument());
-    fireEvent.click(screen.getByTestId("router-save"));
-    await waitFor(() => expect(h.writes).toEqual([{ path: h.openPath, content: "edited" }]));
-    // Dirty indicator clears after a successful save.
-    await waitFor(() => expect(dirtyTab()).not.toBeInTheDocument());
-  });
-
-  it("keeps saved content through the full open, edit, save, close, and reopen lifecycle", async () => {
-    h.openPath = "/test/lifecycle.txt";
-    h.files.set(h.openPath, "disk");
-    renderApp();
-
-    press("o");
-    const editor = await screen.findByTestId("editor");
-    fireEvent.change(editor, { target: { value: "saved edit" } });
-    await waitFor(() => expect(dirtyTab()).toBeInTheDocument());
-
-    fireEvent.click(screen.getByTestId("router-save"));
-    await waitFor(() => expect(h.files.get(h.openPath)).toBe("saved edit"));
-    press("w");
-    await waitFor(() => expect(screen.queryByTestId("editor")).not.toBeInTheDocument());
-
-    press("t", { shiftKey: true });
-    await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue("saved edit"));
-    expect(dirtyTab()).not.toBeInTheDocument();
-  });
-
-  it("prompts before closing a dirty document and saves on confirm", async () => {
-    h.files.set(h.openPath, "x");
-    renderApp();
-    press("o");
-    const editor = await screen.findByTestId("editor");
-    fireEvent.change(editor, { target: { value: "dirty" } });
-    await waitFor(() => expect(dirtyTab()).toBeInTheDocument());
-    press("w"); // Ctrl+W close
-    await waitFor(() => expect(screen.getByText("Save changes?")).toBeInTheDocument());
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(h.writes.at(-1)).toEqual({ path: h.openPath, content: "dirty" }));
-  });
-
-  it("prompts before closing a dirty TXT tab", async () => {
-    h.openPath = "/test/note.txt";
-    h.files.set(h.openPath, "original");
-    renderApp();
-    press("o");
-    const editor = await screen.findByTestId("editor");
-    fireEvent.change(editor, { target: { value: "unsaved txt" } });
-
-    press("w");
-
-    expect(await screen.findByText("Save changes?")).toBeInTheDocument();
-    expect(screen.getByTestId("editor")).toBeInTheDocument();
-  });
-
   it("snapshots dirty documents and closes automatically for setup", async () => {
     h.files.set(h.openPath, "original");
     renderApp();
@@ -964,28 +904,6 @@ describe("App shell workflows", () => {
     await waitFor(() =>
       expect(h.writes.at(-1)).toEqual({ path: h.openPath, content: "one two three" }),
     );
-  });
-
-  // Regression (review F7): closing a dirty file without saving must purge its in-memory edits, so
-  // reopening shows DISK content, not the discarded text.
-  it("reopening a file closed without saving shows disk content, not the discarded edits", async () => {
-    h.openPath = "/test/a.txt";
-    h.files.set("/test/a.txt", "disk");
-    renderApp();
-    press("o");
-    const editor = await screen.findByTestId("editor");
-    await waitFor(() => expect(editor).toHaveValue("disk"));
-
-    fireEvent.change(editor, { target: { value: "discarded edit" } });
-    await waitFor(() => expect(dirtyTab()).toBeInTheDocument());
-
-    press("w");
-    fireEvent.click(await screen.findByRole("button", { name: /don't save/i }));
-    await waitFor(() => expect(screen.queryByTestId("editor")).not.toBeInTheDocument());
-
-    press("t", { shiftKey: true }); // Ctrl+Shift+T reopen
-    await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue("disk"));
-    expect(dirtyTab()).not.toBeInTheDocument();
   });
 
   it("debounces autosave for file-backed text without showing a Save As dialog", async () => {

@@ -340,38 +340,6 @@ describe("SettingsPanel editor settings", () => {
     expect(saved.bodyThemeId ?? null).toBeNull();
   });
 
-  it("persists the spellcheck toggle", () => {
-    renderSettingsPanel();
-
-    fireEvent.click(screen.getByRole("button", { name: "Editor" }));
-    expect(screen.getByText("Spell check")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Spell check off" }));
-
-    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").spellcheck).toBe(false);
-  });
-
-  it("persists the session restore toggle", () => {
-    renderSettingsPanel();
-
-    fireEvent.click(screen.getByRole("button", { name: "Privacy" }));
-    expect(screen.getByText("Session restore")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Session restore off" }));
-
-    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").restoreSession).toBe(false);
-  });
-
-  it("uses primary text color for selected segmented settings", () => {
-    renderSettingsPanel();
-
-    fireEvent.click(screen.getByRole("button", { name: "Typography" }));
-    expect(screen.getByRole("button", { name: "Normal reading contrast" })).toHaveClass(
-      "text-paper",
-    );
-    expect(screen.getByRole("button", { name: "Normal reading contrast" })).not.toHaveClass(
-      "text-copper-hi",
-    );
-  });
-
   it("shows product contact and license details in About", () => {
     renderSettingsPanel();
 
@@ -398,16 +366,6 @@ describe("SettingsPanel editor settings", () => {
       "href",
       "https://viewright.cc",
     );
-  });
-
-  it("lays theme controls out as four full-width rows", () => {
-    renderSettingsPanel();
-    fireEvent.click(screen.getByRole("button", { name: "Theme" }));
-
-    const rows = Array.from(document.querySelectorAll("[data-theme-row]")).map((row) =>
-      row.getAttribute("data-theme-row"),
-    );
-    expect(rows).toEqual(["Theme", "Interface accent", "Code accent"]);
   });
 
   it("shows the Pro nudge from public RightApps metadata without a GitHub fallback", async () => {
@@ -693,17 +651,5 @@ describe("SettingsPanel editor settings", () => {
 
     await waitFor(() => expect(nativeLicense.refresh).toHaveBeenCalledOnce());
     expect(await screen.findByText("Lifetime updates active on this device")).toBeInTheDocument();
-  });
-
-  it("persists automatic update check preference", () => {
-    renderSettingsPanel();
-
-    fireEvent.click(screen.getByRole("switch", { name: "Automatic update checks" }));
-
-    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").autoCheckUpdates).toBe(true);
-    expect(screen.getByRole("switch", { name: "Automatic update checks" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
   });
 });

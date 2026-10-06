@@ -8,6 +8,7 @@ import {
 } from "../documents/types";
 import { createViewRightTauriClient } from "@rightkit/tauri";
 import { qaDialogPath, qaDocumentForPath, qaInitialOpenPath, qaOcrLines } from "./browserQa";
+import { readQaTextDocument, writeQaTextDocument } from "./browserQaText";
 
 /** True when running inside the Tauri webview (vs. plain `vite dev` in a browser). */
 function inTauri(): boolean {
@@ -110,7 +111,7 @@ export async function readDocument(path: string): Promise<LoadedDocument> {
   const format = formatFromPath(path);
   if (BROWSER_QA_BUILD && isBrowserQaMode()) {
     const doc = await qaDocumentForPath(path);
-    if (doc) return doc;
+    if (doc) return readQaTextDocument(doc);
     return { path, displayName: baseName(path), format, content: "" };
   }
   if (!inTauri()) {
@@ -296,7 +297,7 @@ export async function writeDocument(
   expectedSourceSha256?: string,
 ): Promise<WriteDocumentResult> {
   if (BROWSER_QA_BUILD && isBrowserQaMode())
-    return { encoding: encoding ?? "UTF-8", sourceSha256: "" };
+    return writeQaTextDocument(path, content, encoding, expectedSourceSha256);
   if (!inTauri()) throw new Error("Saving requires the desktop app.");
   const result = await invoke<RawWriteDocumentResult>("write_document", {
     path,

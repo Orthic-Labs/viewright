@@ -15,7 +15,8 @@ Read in this order:
 
 Operational appendices:
 
-- [Testing](TESTING.md) - outcome-first browser workflows, retained unit boundaries & reduction candidates.
+- [Testing](TESTING.md) - outcome-first browser workflows, retained unit boundaries & completed reductions.
+- [Test replacement inventory](TEST_QUALITY_INVENTORY_2026-10-06.md) - exact deleted cases, E2E replacements & verification receipts.
 
 - [PDF Resource Issue & Investigation](PDF-RESOURCE-ISSUE-AND-INVESTIGATION-2026-10-01.md) - peak-memory issue, reader comparisons including Adobe, attempted repairs, failed probes & current acceptance.
 - [License Server](LICENSE-SERVER.md) - RightApps license/update authority, R2 artifact lanes, checkout contract.

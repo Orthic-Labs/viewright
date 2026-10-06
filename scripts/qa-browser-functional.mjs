@@ -25,6 +25,7 @@ import {
   waitForPage,
 } from "./qa-browser-functional-helpers.mjs";
 
+import { runQualityJourneys } from "./qa-quality-journeys.mjs";
 import { checkTabOverview } from "./qa-tab-overview.mjs";
 
 const ROOT = process.cwd();
@@ -200,6 +201,9 @@ try {
     [
       "--headless=new",
       "--disable-gpu",
+      "--disable-background-timer-throttling",
+      "--disable-renderer-backgrounding",
+      "--disable-backgrounding-occluded-windows",
       "--disable-background-networking",
       "--disable-component-update",
       "--disable-extensions",
@@ -249,7 +253,9 @@ try {
       });
     });
     await cdp.send("Page.enable");
+    await cdp.send("Target.setDiscoverTargets", { discover: true });
     await cdp.send("Runtime.enable");
+    await cdp.send("Emulation.setFocusEmulationEnabled", { enabled: true });
     await cdp.send("Network.enable");
 
     await navigateQa(cdp, appUrl);
@@ -284,6 +290,14 @@ try {
         "!!document.querySelector('[data-vr-content-plane]')",
       );
     }
+
+    const qualityJourneys = await runQualityJourneys(cdp, (doc) =>
+      navigateQa(cdp, `http://127.0.0.1:${appPort}/?qa=1&qaQuality=1&doc=${doc}`),
+    );
+    writeFileSync(
+      join(LOG_DIR, "quality-journeys.json"),
+      `${JSON.stringify(qualityJourneys, null, 2)}\n`,
+    );
 
     const routeChecks = [
       ["md", "source-notes", "viewright-functional-md.png"],

@@ -115,16 +115,25 @@ export function connect(wsUrl) {
     if (!msg.id || !pending.has(msg.id)) return;
     const request = pending.get(msg.id);
     pending.delete(msg.id);
+    clearTimeout(request.timer);
     if (msg.error) request.reject(new Error(`${request.method}: ${JSON.stringify(msg.error)}`));
     else request.resolve(msg.result);
   });
   return new Promise((resolvePromise, rejectPromise) => {
     ws.on("open", () =>
       resolvePromise({
-        send(method, params = {}) {
+        send(method, params = {}, sessionId) {
           const callId = ++id;
-          ws.send(JSON.stringify({ id: callId, method, params }));
-          return new Promise((resolve, reject) => pending.set(callId, { resolve, reject, method }));
+          ws.send(
+            JSON.stringify({ id: callId, method, params, ...(sessionId ? { sessionId } : {}) }),
+          );
+          return new Promise((resolve, reject) => {
+            const timer = setTimeout(() => {
+              pending.delete(callId);
+              reject(new Error(`CDP timed out: ${method}`));
+            }, 15_000);
+            pending.set(callId, { resolve, reject, method, timer });
+          });
         },
         on(method, listener) {
           const methodListeners = listeners.get(method) ?? new Set();
@@ -137,6 +146,13 @@ export function connect(wsUrl) {
         },
       }),
     );
+    ws.on("close", () => {
+      for (const request of pending.values()) {
+        clearTimeout(request.timer);
+        request.reject(new Error(`CDP disconnected: ${request.method}`));
+      }
+      pending.clear();
+    });
     ws.on("error", rejectPromise);
   });
 }

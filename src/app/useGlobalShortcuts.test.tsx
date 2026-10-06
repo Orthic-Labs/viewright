@@ -85,22 +85,6 @@ describe("useGlobalShortcuts", () => {
     expect(handlers.openFind).toHaveBeenCalledWith(false);
   });
 
-  it("cycles tabs with Ctrl+Tab / Ctrl+Shift+Tab", () => {
-    const handlers = makeHandlers();
-    render(<Harness handlers={handlers} />);
-    press({ key: "Tab", ctrlKey: true });
-    expect(handlers.cycleTab).toHaveBeenCalledWith(1);
-    press({ key: "Tab", ctrlKey: true, shiftKey: true });
-    expect(handlers.cycleTab).toHaveBeenCalledWith(-1);
-  });
-
-  it("jumps to a tab with Ctrl+<digit> (0-based)", () => {
-    const handlers = makeHandlers();
-    render(<Harness handlers={handlers} />);
-    press({ key: "3", ctrlKey: true });
-    expect(handlers.jumpToTab).toHaveBeenCalledWith(2);
-  });
-
   it("F3 opens find when closed, and steps via the bar when open", () => {
     const closed = makeHandlers({ findOpen: false });
     render(<Harness handlers={closed} />);
@@ -118,13 +102,6 @@ describe("useGlobalShortcuts", () => {
     window.removeEventListener("viewright:find-step", onStep);
     expect(open.openFind).not.toHaveBeenCalled();
     expect(stepEvents).toEqual([1, -1]);
-  });
-
-  it("reopens a closed tab with Ctrl+Shift+T", () => {
-    const handlers = makeHandlers();
-    render(<Harness handlers={handlers} />);
-    press({ key: "t", ctrlKey: true, shiftKey: true });
-    expect(handlers.reopenClosed).toHaveBeenCalled();
   });
 
   it("consumes shell inspect shortcuts without opening whole-app devtools", () => {
