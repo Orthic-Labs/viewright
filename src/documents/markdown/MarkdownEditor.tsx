@@ -1,5 +1,6 @@
 import type * as React from "react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { baseKeymap } from "prosemirror-commands";
 import { history, redo, undo } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
@@ -396,6 +397,9 @@ export function MarkdownEditor({
     setSlashMenu(null);
     if (refocus) viewRef.current?.focus();
   }, []);
+  useEffect(() => {
+    if (!active || surfaceHidden) closeSlashMenu(false);
+  }, [active, surfaceHidden, closeSlashMenu]);
 
   const openSlashMenu = useCallback(
     (view: EditorView, pmPos: number) => {
@@ -871,26 +875,31 @@ export function MarkdownEditor({
         className="vr-reading-container min-h-full py-6"
         onMouseDown={focusFromShell}
       />
-      {slashMenu && core && (
-        <div
-          ref={slashMenuHostRef}
-          role="presentation"
-          style={{ position: "fixed", left: slashMenu.left, top: slashMenu.top }}
-          className="vr-chrome z-30 w-72 max-h-[70vh] overflow-y-auto rounded-xl border border-line bg-panel/95 shadow-xl backdrop-blur-sm"
-        >
-          <MarkdownInsertMenu
-            core={core}
-            insertAt={slashMenu.insertAt}
-            onAfterInsert={() => closeSlashMenu(true)}
-            onClose={() => closeSlashMenu(true)}
-            onInsertImage={() => {
-              closeSlashMenu(false);
-              openImageDialog();
-            }}
-            getEditorView={() => viewRef.current}
-          />
-        </div>
-      )}
+      {active &&
+        !surfaceHidden &&
+        slashMenu &&
+        core &&
+        createPortal(
+          <div
+            ref={slashMenuHostRef}
+            role="presentation"
+            style={{ position: "fixed", left: slashMenu.left, top: slashMenu.top }}
+            className="vr-chrome z-[100] w-72 max-h-[70vh] overflow-y-auto rounded-xl border border-line bg-panel/95 shadow-xl backdrop-blur-sm"
+          >
+            <MarkdownInsertMenu
+              core={core}
+              insertAt={slashMenu.insertAt}
+              onAfterInsert={() => closeSlashMenu(true)}
+              onClose={() => closeSlashMenu(true)}
+              onInsertImage={() => {
+                closeSlashMenu(false);
+                openImageDialog();
+              }}
+              getEditorView={() => viewRef.current}
+            />
+          </div>,
+          document.body,
+        )}
       {imageDialogOpen && core && (
         <MarkdownImageDialog
           core={core}

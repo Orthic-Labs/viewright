@@ -153,3 +153,5 @@ DOCX keyboard table workflow replaces both picker microtests after `docx-authori
 Four whole-document Markdown workflows replace eight parameterized parser/source-slice checks after `whole-markdown-r69.log` PASS: protected fixture, architecture, features & editor plan, untouched original bytes, native typing/history, exact save & fresh reopen. Default corpus now 32 workflows. Current cumulative: 420 deletions, 367 browser-E2E replacements, 40 integration replacements, 13 oracle duplicates; net reduction 418 across 50 original files.
 
 Full default 32-workflow Markdown corpus regression PASS (`corpus-32-r70.log`), zero runtime issues; post-deletion parser check PASS (2 files / 6 cases).
+
+Markdown insertion checkpoint (2026-10-07): 13 complete native-input insertion workflows plus tab/source/Escape ownership transitions pass. Six superseded cases deleted; **426 cumulative deletions / 373 browser-E2E replacements / 424 net reduction**. Exact names & receipts live in inventory. Workflow runs by default; source-only fallbacks & template cursor metadata remain conversion backlog. E2E repaired slash-menu notification overlap & missing live footnote rendering.

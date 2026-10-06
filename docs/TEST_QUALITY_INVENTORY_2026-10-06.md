@@ -1,8 +1,8 @@
 # ViewRight test replacement inventory — 2026-10-06
 
-Current cumulative inventory: **420 deleted cases**, comprising **367 browser-E2E replacements**, **40 integration replacements** & **13 redundant oracle cases**. Source-map replacement deleted 58 cases after verified native-input workflows passed.
+Current cumulative inventory: **426 deleted cases**, comprising **373 browser-E2E replacements**, **40 integration replacements** & **13 redundant oracle cases**. Source-map replacement deleted 58 cases after verified native-input workflows passed.
 
-Latest verification: integrated browser suite PASS (`reduction-browser-integrated-r60.log`), DOCX authoring PASS (`docx-authoring-r65.log`), all 32 Markdown corpus workflows PASS (`corpus-32-r70.log`), each with zero runtime issues. Broad 412-deletion checkpoint PASS: 273 files / 2,035 cases (`reduction-verify-js-r66.log`); latest eight-deletion tranche has focused parser PASS (6 cases). Earlier checkpoint receipts below preserve chronology.
+Latest verification: current broad source checks PASS (`reduction-verify-js-r79.log`), **272 files / 2,021 cases**. Current insertion matrix, ownership, image focus & visible-toast regression PASS; integrated run r78 remains active. Previous integrated browser suite PASS (`reduction-browser-integrated-r60.log`), DOCX authoring PASS (`docx-authoring-r65.log`), all 32 Markdown corpus workflows PASS (`corpus-32-r70.log`), each with zero runtime issues. Broad 412-deletion checkpoint PASS: 273 files / 2,035 cases (`reduction-verify-js-r66.log`); latest eight-deletion tranche has focused parser PASS (6 cases). Earlier checkpoint receipts below preserve chronology.
 
 Replacement counts classify deleted original cases, not newly added E2E workflow counts. One complete workflow can supersede multiple cases; parameterized rows count as individual cases.
 
@@ -28,7 +28,10 @@ Counts include initial 32-case tranche plus expanded journal. Exact names & rece
 | `src/documents/html/htmlMutationEngine.test.ts` | 5 |
 | `src/documents/html/htmlOperationPlanner.test.ts` | 44 |
 | `src/documents/html/htmlRichEditToolbar.acceptance.test.tsx` | 9 |
-| `src/documents/markdown/MarkdownEditor.behavior.test.tsx` | 5 |
+| `src/documents/markdown/MarkdownEditor.behavior.test.tsx` | 6 |
+| `src/documents/markdown/commands/MarkdownImageDialog.test.tsx` | 1 |
+| `src/documents/markdown/insert/MarkdownInsertMenu.test.tsx` | 3 |
+| `src/documents/markdown/insert/markdownInsertTemplates.test.ts` | 1 |
 | `src/documents/markdown/MarkdownEditor.test.tsx` | 18 |
 | `src/documents/markdown/MarkdownSplitPane.test.tsx` | 10 |
 | `src/documents/markdown/MarkdownView.test.tsx` | 1 |
@@ -967,3 +970,26 @@ Receipt `whole-markdown-r69.log` PASS: original protected fixture, architecture 
 Current cumulative: **420 deletions / 367 browser-E2E replacements / 40 integration replacements / 13 oracle duplicates**, **418 net root-suite reduction**, 50 original files. Expanded journal: 325 declarations + 63 parameterized rows = 388. Remaining unsupported-inline-HTML case remains conversion backlog.
 
 Full 32-workflow corpus regression PASS (`corpus-32-r70.log`), runtime gate clear. Post-deletion parser PASS: 2 files / 6 cases (`whole-markdown-post-deletion-r70.log`). Deletion audit PASS: 388 expanded cases, 0 survivors.
+
+## Markdown insertion replacement — 2026-10-07
+
+13 native-input workflows cover every shipped insert-menu kind: heading, both lists, quote, divider, 4×3 table, tasks, image, code, Mermaid, block/inline math & footnote. Each asserts literal expected source, visible rendering, single undo, redo, exact saved bytes & fresh reopen. Table workflow asserts 3 header/9 body cells; image uses isolated local HTTP asset & checks decoded pixels. Ownership transitions cover new/closed tabs, source-view changes, Escape/focus & mid-line slash. Registered in default browser suite.
+
+Passing receipts: `markdown-insertion-r75.log` (13 workflows + ownership), `markdown-insertion-image-r77.log` (modal/autofocus/Escape/focus return), `insertion-post-deletion-r78.log` (3 files / 16 remaining cases). Each browser run passed runtime-error gate.
+
+Exact deletions:
+
+| Original file | Deleted case | Replacement |
+|---|---|---|
+| `src/documents/markdown/insert/MarkdownInsertMenu.test.tsx` | renders a button per template | Native insertion workflow |
+| `src/documents/markdown/insert/MarkdownInsertMenu.test.tsx` | moves picker dimensions with arrow keys | Native insertion workflow |
+| `src/documents/markdown/insert/MarkdownInsertMenu.test.tsx` | inserts selected dimensions through the existing table command | Native insertion workflow |
+| `src/documents/markdown/insert/markdownInsertTemplates.test.ts` | includes all required kinds | Native insertion workflow |
+| `src/documents/markdown/MarkdownEditor.behavior.test.tsx` | does not trigger the insert menu for '/' typed mid-line | Native insertion workflow |
+| `src/documents/markdown/commands/MarkdownImageDialog.test.tsx` | exposes dialog semantics, closes on Escape, & restores focus | Native insertion workflow |
+
+E2E exposed two product defects: notifications intercepted lower slash-menu actions; isolated block parsing lost footnote definitions. Slash menu now portals into existing popover layer & closes when its editor loses ownership. Protected previews parse references with document definitions & render local footnote bodies.
+
+Current cumulative: **426 deleted / 373 browser-E2E replacements / 40 integration replacements / 13 oracle duplicates**, **424 net root-suite reduction**, **53 original files**. Expanded journal: **331 declarations + 63 parameterized rows = 394**. Source-only menu fallbacks, template cursor metadata & mid-document caret positioning remain conversion backlog; this tranche claims no coverage for those branches.
+
+Post-deletion broad source verification: `pnpm verify:js` **PASS** (`reduction-verify-js-r79.log`), **272 files / 2,021 cases**. Typecheck, guards, DOCX fidelity, production build & source association checks pass. Visible-toast pointer regression PASS (`markdown-insertion-layer-r80.log`). Earlier r76 failed because deleted image test remained in its already-collected file list; clean r79 resolves that collection race.

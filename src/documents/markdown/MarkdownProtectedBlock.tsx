@@ -122,19 +122,30 @@ function RenderedProtectedMarkdownBlock({
   sourceRange,
 }: RenderedProtectedMarkdownBlockProps) {
   const showRawSource = mdastType === "html";
+  const documentSource = core?.snapshot().logicalSource ?? source;
   const rendered = useMemo(() => {
     if (showRawSource) return null;
     try {
-      const tree = parseToTree(source);
+      const documentTree = parseToTree(documentSource);
+      const definitions = documentTree.children
+        .filter((node) => node.type === "footnoteDefinition")
+        .map((node) => documentSource.slice(node.position?.start.offset, node.position?.end.offset))
+        .join("\n\n");
+      // References only parse as references when definitions share their parse context.
+      const tree = parseToTree(definitions ? `${source}\n\n${definitions}` : source);
+      const localNodes = tree.children.filter(
+        (node) => (node.position?.start.offset ?? 0) < source.length,
+      );
       return {
-        blocks: buildBlocks(tree.children),
-        footnotes: collectFootnotes(tree),
+        blocks: buildBlocks(localNodes),
+        footnotes: collectFootnotes(documentTree),
+        localFootnotes: collectFootnotes({ ...tree, children: localNodes }),
         headingSlugs: buildHeadingSlugs(tree),
       };
     } catch {
       return null;
     }
-  }, [showRawSource, source]);
+  }, [showRawSource, source, documentSource]);
 
   const [editing, setEditing] = useState<{ index: number; kind: BlockKind } | null>(null);
   const outerKind = protectedKindForSource(source) ?? (showRawSource || !rendered ? "raw" : null);
@@ -171,6 +182,18 @@ function RenderedProtectedMarkdownBlock({
 
   const renderedPreview = (
     <div className="vr-pm-protected-markdown">
+      {[...rendered.localFootnotes].map(([id, footnote]) => (
+        <section
+          key={id}
+          id={`fn-${id}`}
+          aria-label={`Footnote ${rendered.footnotes.get(id)?.num ?? footnote.num}`}
+        >
+          {renderNodes(footnote.children)}
+          <a href={`#fnref-${id}`} aria-label="Back to reference">
+            ↩
+          </a>
+        </section>
+      ))}
       {rendered.blocks.map((block, blockIndex) =>
         block.kind === "plain" ? (
           <div key={blockIndex}>

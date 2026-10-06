@@ -3443,3 +3443,7 @@ Run a structured audit like the MailRight example, but for ViewRight:
 - Frontend architecture: App state, component boundaries, provider lifecycles, bundle/chunking, CSS/theme system, accessibility, keyboard behavior.
 - Backend architecture: Rust command boundaries, broker invariants, persistence, watcher, error handling, binary streaming, installer/file associations.
 - UX/design: document workflow, first-run, empty state, find/replace, toolbar/menu consistency, PDF/DOCX expectations, website positioning.
+
+2026-10-07 E2E reduction: 13 Markdown insertion workflows & ownership transitions pass; image modal focus verified separately. Six further cases deleted: **426 cumulative / 373 browser E2E / 424 net reduction**. Slash-menu layering & footnote preview defects repaired; full integrated verification running. Exact inventory: `docs/TEST_QUALITY_INVENTORY_2026-10-06.md`.
+
+Current post-deletion source verification PASS: `pnpm verify:js`, 272 files / 2,021 cases (`reduction-verify-js-r79.log`); visible-toast insertion regression PASS (`markdown-insertion-layer-r80.log`).

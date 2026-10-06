@@ -426,29 +426,4 @@ describe("MarkdownEditor behavior", () => {
     await waitFor(() => expect(core.snapshot().logicalSource).toContain("## "));
     expect(screen.queryByTestId("markdown-insert-menu")).not.toBeInTheDocument();
   });
-
-  it("does not trigger the insert menu for '/' typed mid-line", async () => {
-    const core = MarkdownDocumentCore.create({
-      documentId: "D:\\ViewRight QA\\slash-mid-line.md",
-      initialLogicalSource: "Hello world\n",
-    });
-    let view: EditorView | null = null;
-    render(
-      <MarkdownEditor
-        text={core.snapshot().logicalSource}
-        core={core}
-        onChange={vi.fn()}
-        onEditorReady={(next) => {
-          view = next;
-        }}
-      />,
-    );
-
-    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
-    const pos = textEnd(view!, "Hello world");
-
-    const handled = view!.someProp("handleTextInput", (fn) => fn(view!, pos, pos, "/"));
-    expect(handled).toBeFalsy();
-    expect(screen.queryByTestId("markdown-insert-menu")).not.toBeInTheDocument();
-  });
 });

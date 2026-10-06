@@ -2,17 +2,6 @@ import { describe, expect, it } from "vitest";
 import { MARKDOWN_INSERT_TEMPLATES, getInsertTemplate } from "./markdownInsertTemplates";
 
 describe("markdownInsertTemplates", () => {
-  it("includes all required kinds", () => {
-    const kinds = MARKDOWN_INSERT_TEMPLATES.map((t) => t.kind);
-    expect(kinds).toContain("table");
-    expect(kinds).toContain("code");
-    expect(kinds).toContain("mermaid");
-    expect(kinds).toContain("math-block");
-    expect(kinds).toContain("math-inline");
-    expect(kinds).toContain("task-list");
-    expect(kinds).toContain("footnote");
-  });
-
   it("getInsertTemplate returns the requested template", () => {
     const t = getInsertTemplate("table");
     expect(t.label).toBe("Table");
