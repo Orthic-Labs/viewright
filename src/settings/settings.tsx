@@ -39,6 +39,8 @@ export interface Settings {
   /** Prose measure for the Markdown reading column (px). Wide tables and code fences may still
    *  break out of it; other formats keep their own surface sizing. */
   readingWidthPx: number;
+  /** Full available width by default; a centred reading column is opt-in. */
+  readingWidthMode: "full" | "column";
   contrast: "normal" | "high";
   /** Soft-wrap long lines in the text editor (Notepad's Word Wrap). */
   wordWrap: boolean;
@@ -91,6 +93,7 @@ const DEFAULTS: Settings = {
   sourceFontSizePx: 12,
   lineHeight: 1.7,
   readingWidthPx: 700,
+  readingWidthMode: "full",
   contrast: "normal",
   wordWrap: true,
   spellcheck: true,
@@ -182,6 +185,7 @@ function migrate(raw: string): Settings {
     1100,
     Math.max(480, Number(merged.readingWidthPx) || DEFAULTS.readingWidthPx),
   );
+  merged.readingWidthMode = merged.readingWidthMode === "column" ? "column" : "full";
   return merged;
 }
 
@@ -318,7 +322,8 @@ function applySettings(settings: Settings) {
     "--doc-size": `${settings.fontSizePx}px`,
     "--source-size": `${settings.sourceFontSizePx}px`,
     "--doc-leading": String(settings.lineHeight),
-    "--doc-measure": `${settings.readingWidthPx}px`,
+    "--doc-measure":
+      settings.readingWidthMode === "column" ? `${settings.readingWidthPx}px` : "100cqi",
     "--doc-fg":
       settings.contrast === "high" ? t.paper : `color-mix(in srgb, ${t.paper} 90%, transparent)`,
   };

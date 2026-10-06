@@ -171,33 +171,54 @@ function AppearancePopover({
               id="vr-aa-width-label"
               className="mb-1.5 mt-3 font-sans text-[11px] font-semibold text-muted-2"
             >
-              Column width
+              Content width
             </h4>
             <div role="group" aria-labelledby="vr-aa-width-label">
-              <input
-                type="range"
-                aria-label="Reading column width"
-                min={560}
-                max={960}
-                step={20}
-                value={settings.readingWidthPx}
-                onChange={(e) => update({ readingWidthPx: Number(e.target.value) })}
-                className="w-full accent-[var(--copper)]"
-              />
-              <div className="mt-1 flex items-center justify-between px-0.5">
-                <span className="font-mono text-[11px] tabular-nums text-muted-2">
-                  {settings.readingWidthPx}px
-                </span>
-                <button
-                  type="button"
-                  disabled={settings.readingWidthPx === 700}
-                  onClick={() => update({ readingWidthPx: 700 })}
-                  title="Reset column width"
-                  className="vr-press vr-focus rounded-md px-2 py-1 font-sans text-[11px] text-muted hover:bg-paper/5 hover:text-paper disabled:opacity-40"
-                >
-                  Reset
-                </button>
+              <div className="flex h-9 overflow-hidden rounded-xl bg-paper/5">
+                {(["full", "column"] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={settings.readingWidthMode === mode}
+                    onClick={() => update({ readingWidthMode: mode })}
+                    className={`vr-press vr-focus flex-1 whitespace-nowrap px-2 font-sans text-[11px] ${
+                      settings.readingWidthMode === mode
+                        ? "bg-copper/[0.14] text-copper-hi"
+                        : "text-muted hover:bg-paper/10 hover:text-paper"
+                    }`}
+                  >
+                    {mode === "full" ? "Full width" : "Reading column"}
+                  </button>
+                ))}
               </div>
+              {settings.readingWidthMode === "column" && (
+                <div className="mt-2">
+                  <input
+                    type="range"
+                    aria-label="Reading column width"
+                    min={560}
+                    max={960}
+                    step={20}
+                    value={settings.readingWidthPx}
+                    onChange={(e) => update({ readingWidthPx: Number(e.target.value) })}
+                    className="w-full accent-[var(--copper)]"
+                  />
+                  <div className="mt-1 flex items-center justify-between px-0.5">
+                    <span className="font-mono text-[11px] tabular-nums text-muted-2">
+                      {settings.readingWidthPx}px
+                    </span>
+                    <button
+                      type="button"
+                      disabled={settings.readingWidthPx === 700}
+                      onClick={() => update({ readingWidthPx: 700 })}
+                      title="Reset column width"
+                      className="vr-press vr-focus rounded-md px-2 py-1 font-sans text-[11px] text-muted hover:bg-paper/5 hover:text-paper disabled:opacity-40"
+                    >
+                      Reset
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </>
         )}

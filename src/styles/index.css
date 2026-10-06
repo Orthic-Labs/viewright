@@ -483,8 +483,8 @@ body {
 }
 
 /* Markdown Hybrid editor — ProseMirror owns editable prose, raw blocks stay source-only.
-   Reading column: centred prose measure (~700px default; Settings.readingWidthPx → --doc-measure,
-   adjustable in the toolbar's Aa popover). The document fills the scroller and insets its text
+   Full available width by default; an optional reading column uses Settings.readingWidthPx
+   via --doc-measure, selectable in Aa. The document fills the scroller and insets its text
    with padding, so wide tables and code fences can break out of the measure a little — up to the
    edge margin, never past it, so the hidden-x scroller can't clip them. --vr-doc-pad/--vr-breakout
    are registered <length>s, calculated from the scroll container's inline size so descendants
@@ -502,7 +502,7 @@ body {
 
 .vr-markdown-document-geometry,
 .vr-reading-measure {
-  --vr-doc-pad: max(1.25rem, calc((100cqi - var(--doc-measure, 700px)) / 2));
+  --vr-doc-pad: max(1.25rem, calc((100cqi - var(--doc-measure, 100cqi)) / 2));
   --vr-breakout: min(2.5rem, calc(var(--vr-doc-pad) - 1.25rem));
   box-sizing: border-box;
   width: 100%;
