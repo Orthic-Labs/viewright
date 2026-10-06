@@ -19,9 +19,11 @@ describe("markdown hybrid editor geometry", () => {
   });
 
   it("lets tables and code break out of the measure but never past the edge margin", () => {
-    // --vr-breakout = min(2.5rem, pad − 1.25rem): positive only when there is real slack, so the
+    // Breakout is positive only beyond responsive edge padding, so the
     // overhang can never reach the hidden-x scroller's clip edge.
-    expect(css).toMatch(/--vr-breakout:\s*min\(2\.5rem, calc\(var\(--vr-doc-pad\) - 1\.25rem\)\)/);
+    expect(css).toMatch(
+      /--vr-breakout:\s*min\(2\.5rem, calc\(var\(--vr-doc-pad\) - var\(--vr-edge-pad\)\)\)/,
+    );
     expect(css).toMatch(
       /\.vr-pm-code-fence,[^}]*\{[^}]*width:\s*calc\(100% \+ 2 \* var\(--vr-breakout\)\)[^}]*margin-inline:\s*calc\(-1 \* var\(--vr-breakout\)\)/,
     );

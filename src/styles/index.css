@@ -492,7 +492,7 @@ body {
 @property --vr-doc-pad {
   syntax: "<length>";
   inherits: true;
-  initial-value: 1.25rem;
+  initial-value: 1.5rem;
 }
 @property --vr-breakout {
   syntax: "<length>";
@@ -502,8 +502,9 @@ body {
 
 .vr-markdown-document-geometry,
 .vr-reading-measure {
-  --vr-doc-pad: max(1.25rem, calc((100cqi - var(--doc-measure, 100cqi)) / 2));
-  --vr-breakout: min(2.5rem, calc(var(--vr-doc-pad) - 1.25rem));
+  --vr-edge-pad: clamp(1.5rem, 4.8cqi, 4rem);
+  --vr-doc-pad: max(var(--vr-edge-pad), calc((100cqi - var(--doc-measure, 100cqi)) / 2));
+  --vr-breakout: min(2.5rem, calc(var(--vr-doc-pad) - var(--vr-edge-pad)));
   box-sizing: border-box;
   width: 100%;
   max-width: none;
