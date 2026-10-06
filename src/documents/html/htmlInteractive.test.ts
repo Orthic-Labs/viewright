@@ -5,7 +5,6 @@ import {
   isInteractiveFindOpen,
   isInteractiveFindResult,
   isInteractiveHtmlLinkMessage,
-  INTERACTIVE_HTML_APPLY_CSS,
   INTERACTIVE_HTML_FIND,
   INTERACTIVE_HTML_FIND_OPEN,
   INTERACTIVE_HTML_FIND_RESULT,
@@ -146,77 +145,6 @@ describe("buildInteractivePreviewHtml", () => {
     expect(html).toContain("session-2");
     expect(html).toContain("viewright:interactive-html-link");
     expect(html).toContain(INTERACTIVE_HTML_PRINT);
-  });
-
-  it("keeps remote CDN scripts in place (browser-parity) instead of blocking them", async () => {
-    const html = await buildInteractivePreviewHtml(
-      `<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>`,
-      "D:\\site\\index.html",
-      "session-cdn",
-      "D:\\site\\index.html",
-    );
-    expect(html).toContain("https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js");
-    expect(html).not.toContain("data-vr-blocked-script");
-  });
-
-  it("replaces a Vite source-shell hang with an explicit development-server notice", async () => {
-    const html = await buildInteractivePreviewHtml(
-      `<div id="vr-boot">Loading…</div><script src="/boot.js"></script><script type="module" src="/src/main.tsx"></script>`,
-      "/Volumes/D/claude/viewright/index.html",
-      "session-source-shell",
-      "/Volumes/D/claude/viewright/index.html",
-      undefined,
-      undefined,
-      { token: "site-token", root: "/Volumes/D/claude/viewright" },
-    );
-
-    expect(bridge.readRelativeScript).toHaveBeenCalledWith(
-      "/Volumes/D/claude/viewright/index.html",
-      "boot.js",
-      "/Volumes/D/claude/viewright/index.html",
-      "site-token",
-    );
-    expect(html).not.toContain('id="vr-boot"');
-    expect(html).not.toContain('src="/boot.js"');
-    expect(html).not.toContain('src="/src/main.tsx"');
-    expect(html).toContain('data-vr-preview-issue="development-server-required"');
-    expect(html).toContain("Development server required");
-    expect(html).toContain("open its localhost URL in ViewRight");
-  });
-
-  it("injects a responsive viewport meta tag so constrained device frames use mobile layout", async () => {
-    const html = await buildInteractivePreviewHtml(
-      "<h1>Mobile</h1>",
-      "D:\\site\\index.html",
-      "session-mobile",
-      "D:\\site\\index.html",
-    );
-
-    expect(html).toMatch(/<meta name="viewport" content="width=device-width, initial-scale=1">/);
-  });
-
-  it("keeps an authored viewport meta tag instead of duplicating it", async () => {
-    const html = await buildInteractivePreviewHtml(
-      `<html><head><meta name="viewport" content="width=320"></head><body>x</body></html>`,
-      "D:\\site\\index.html",
-      "session-viewport",
-      "D:\\site\\index.html",
-    );
-
-    expect((html.match(/name="viewport"/g) ?? []).length).toBe(1);
-    expect(html).toContain('content="width=320"');
-  });
-
-  it("strips meta refresh redirects before the interactive document runs", async () => {
-    const html = await buildInteractivePreviewHtml(
-      `<html><head><meta http-equiv="refresh" content="0;url=https://example.com"></head><body>x</body></html>`,
-      "D:\\site\\index.html",
-      "session-refresh",
-      "D:\\site\\index.html",
-    );
-
-    expect(html).not.toMatch(/http-equiv="refresh"/i);
-    expect(html).not.toContain("https://example.com");
   });
 });
 
@@ -441,32 +369,12 @@ describe("isInteractiveEditVisual", () => {
 });
 
 describe("extractInlineStyleCss", () => {
-  it("concatenates the text of every inline <style> block (for live CSS hot-apply)", () => {
-    const css = extractInlineStyleCss(
-      "<html><head><style>a{color:red}</style></head><body><style>b{color:blue}</style></body></html>",
-    );
-    expect(css).toContain("a{color:red}");
-    expect(css).toContain("b{color:blue}");
-  });
-
   it("returns an empty string when there are no inline styles", () => {
     expect(extractInlineStyleCss("<p>hi</p>")).toBe("");
   });
 });
 
 describe("live CSS bridge", () => {
-  it("embeds the session-scoped apply-css listener in the interactive document", async () => {
-    const html = await buildInteractivePreviewHtml(
-      "<p>x</p>",
-      "D:\\site\\index.html",
-      "session-3",
-      "D:\\site\\index.html",
-    );
-    expect(html).toContain(INTERACTIVE_HTML_APPLY_CSS);
-    expect(html).toContain("__vr_live_css__");
-    expect(html).toContain("session-3");
-  });
-
   it("embeds the scroll reporter (used to preserve scroll across a live rebuild)", async () => {
     const html = await buildInteractivePreviewHtml(
       "<p>x</p>",

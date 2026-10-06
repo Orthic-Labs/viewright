@@ -34,6 +34,7 @@ import { runMarkdownCommands } from "./qa-markdown-commands.mjs";
 import { runMarkdownStructural } from "./qa-markdown-structural.mjs";
 import { runDocxAuthoring } from "./qa-docx-authoring.mjs";
 import { runMarkdownInsertion } from "./qa-markdown-insertion.mjs";
+import { runHtmlInteractive } from "./qa-html-interactive.mjs";
 import { runQualityJourneys } from "./qa-quality-journeys.mjs";
 import { runImageViewer } from "./qa-image-viewer.mjs";
 import { runPdfAuthoring } from "./qa-pdf-authoring.mjs";
@@ -335,6 +336,7 @@ async function runBrowserQa() {
         structural: runMarkdownStructural,
         docx: runDocxAuthoring,
         insertion: runMarkdownInsertion,
+        interactive: runHtmlInteractive,
         tables: runMarkdownTables,
         sourceMap: runSourceMap,
         protected: runProtectedAuthoring,
@@ -423,6 +425,13 @@ async function runBrowserQa() {
       writeFileSync(
         join(LOG_DIR, "markdown-insertion.json"),
         `${JSON.stringify(markdownInsertion, null, 2)}\n`,
+      );
+      const htmlInteractive = await runHtmlInteractive(cdp, (doc) =>
+        navigateQa(cdp, `http://127.0.0.1:${appPort}/?qa=1&qaQuality=1&doc=${doc}`),
+      );
+      writeFileSync(
+        join(LOG_DIR, "html-interactive.json"),
+        `${JSON.stringify(htmlInteractive, null, 2)}\n`,
       );
 
       const markdownCommands = await runMarkdownCommands(cdp, (doc) =>

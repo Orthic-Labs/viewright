@@ -1,8 +1,8 @@
 # ViewRight test replacement inventory — 2026-10-06
 
-Current cumulative inventory: **426 deleted cases**, comprising **373 browser-E2E replacements**, **40 integration replacements** & **13 redundant oracle cases**. Source-map replacement deleted 58 cases after verified native-input workflows passed.
+Current cumulative inventory: **433 deleted cases**, comprising **380 browser-E2E replacements**, **40 integration replacements** & **13 redundant oracle cases**. Source-map replacement deleted 58 cases after verified native-input workflows passed.
 
-Latest verification: current broad source checks PASS (`reduction-verify-js-r79.log`), **272 files / 2,021 cases**. Current insertion matrix, ownership, image focus & visible-toast regression PASS; integrated run r78 remains active. Previous integrated browser suite PASS (`reduction-browser-integrated-r60.log`), DOCX authoring PASS (`docx-authoring-r65.log`), all 32 Markdown corpus workflows PASS (`corpus-32-r70.log`), each with zero runtime issues. Broad 412-deletion checkpoint PASS: 273 files / 2,035 cases (`reduction-verify-js-r66.log`); latest eight-deletion tranche has focused parser PASS (6 cases). Earlier checkpoint receipts below preserve chronology.
+Latest verification: full integrated browser suite PASS (`reduction-browser-integrated-r78.log`), including Markdown insertion, DOCX/PDF/image workflows, 32-document Markdown corpus, 58 source-map workflows & tab stress; runtime issues `[]`. Interactive HTML story separately PASS (`html-interactive-r82.log`). Current `pnpm verify:js` PASS (`reduction-verify-js-r86.log`), **272 files / 2,014 cases**. Earlier checkpoint receipts below preserve chronology.
 
 Replacement counts classify deleted original cases, not newly added E2E workflow counts. One complete workflow can supersede multiple cases; parameterized rows count as individual cases.
 
@@ -25,6 +25,7 @@ Counts include initial 32-case tranche plus expanded journal. Exact names & rece
 | `src/documents/html/HtmlRichEditToolbar.test.tsx` | 7 |
 | `src/documents/html/HtmlSafeBlockEditor.test.tsx` | 23 |
 | `src/documents/html/HtmlViewer.test.tsx` | 1 |
+| `src/documents/html/htmlInteractive.test.ts` | 7 |
 | `src/documents/html/htmlMutationEngine.test.ts` | 5 |
 | `src/documents/html/htmlOperationPlanner.test.ts` | 44 |
 | `src/documents/html/htmlRichEditToolbar.acceptance.test.tsx` | 9 |
@@ -993,3 +994,23 @@ E2E exposed two product defects: notifications intercepted lower slash-menu acti
 Current cumulative: **426 deleted / 373 browser-E2E replacements / 40 integration replacements / 13 oracle duplicates**, **424 net root-suite reduction**, **53 original files**. Expanded journal: **331 declarations + 63 parameterized rows = 394**. Source-only menu fallbacks, template cursor metadata & mid-document caret positioning remain conversion backlog; this tranche claims no coverage for those branches.
 
 Post-deletion broad source verification: `pnpm verify:js` **PASS** (`reduction-verify-js-r79.log`), **272 files / 2,021 cases**. Typecheck, guards, DOCX fidelity, production build & source association checks pass. Visible-toast pointer regression PASS (`markdown-insertion-layer-r80.log`). Earlier r76 failed because deleted image test remained in its already-collected file list; clean r79 resolves that collection race.
+
+## Interactive HTML whole-document replacement — 2026-10-07
+
+One continuous native-input story opens authored HTML, runs inline handlers & loopback HTTP script, verifies visible parent-isolation result, blocks authored refresh, checks default viewport, changes two style blocks without resetting script counter, saves exact source & freshly reopens saved CSS with scripts rerun. Subsequent transitions preserve authored viewport without duplication & replace unsupported Vite source-shell spinner with actionable localhost guidance. Fixture assets stay inside isolated QA dist; no external requests. Registered in default browser suite.
+
+Receipt: `html-interactive-r82.log` **PASS**, runtime gate clear; post-deletion `interactive-post-deletion-r83.log` **20/20 PASS**. Exact deletions:
+
+| Original file | Deleted case | Replacement |
+|---|---|---|
+| `src/documents/html/htmlInteractive.test.ts` | keeps remote CDN scripts in place (browser-parity) instead of blocking them | Interactive whole-document story |
+| `src/documents/html/htmlInteractive.test.ts` | replaces a Vite source-shell hang with an explicit development-server notice | Interactive whole-document story |
+| `src/documents/html/htmlInteractive.test.ts` | injects a responsive viewport meta tag so constrained device frames use mobile layout | Interactive whole-document story |
+| `src/documents/html/htmlInteractive.test.ts` | keeps an authored viewport meta tag instead of duplicating it | Interactive whole-document story |
+| `src/documents/html/htmlInteractive.test.ts` | strips meta refresh redirects before the interactive document runs | Interactive whole-document story |
+| `src/documents/html/htmlInteractive.test.ts` | concatenates the text of every inline <style> block (for live CSS hot-apply) | Interactive whole-document story |
+| `src/documents/html/htmlInteractive.test.ts` | embeds the session-scoped apply-css listener in the interactive document | Interactive whole-document story |
+
+Current cumulative: **433 deleted / 380 browser-E2E replacements / 40 integration replacements / 13 oracle duplicates**, **431 net root-suite reduction**, **54 original files**. Expanded journal: **338 declarations + 63 parameterized rows = 401**. Local script IPC grants, malicious bridge messages & other surviving branches remain conversion backlog; this browser story claims only observed runtime outcomes.
+
+Final tranche verification: full integrated browser r78 **PASS**, runtime issues `[]`; separately verified interactive story r82 **PASS**. Current `pnpm verify:js` r86 **PASS**, **272 files / 2,014 cases**, including updated named guard requiring actual HTTP script story & default-suite registration. Cumulative table audit **54 files / 433 deleted cases** matches journal plus initial tranche; deleted-case absence audit **401 expanded / zero survivors**. Thousands-scale reduction remains active.

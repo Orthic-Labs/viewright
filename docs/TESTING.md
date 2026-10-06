@@ -155,3 +155,7 @@ Four whole-document Markdown workflows replace eight parameterized parser/source
 Full default 32-workflow Markdown corpus regression PASS (`corpus-32-r70.log`), zero runtime issues; post-deletion parser check PASS (2 files / 6 cases).
 
 Markdown insertion checkpoint (2026-10-07): 13 complete native-input insertion workflows plus tab/source/Escape ownership transitions pass. Six superseded cases deleted; **426 cumulative deletions / 373 browser-E2E replacements / 424 net reduction**. Exact names & receipts live in inventory. Workflow runs by default; source-only fallbacks & template cursor metadata remain conversion backlog. E2E repaired slash-menu notification overlap & missing live footnote rendering.
+
+Interactive HTML checkpoint: one complete story replaces seven generated-code assertions with actual inline/HTTP script execution, confinement, multiple-block live CSS, persisted reopen, viewport & unsupported-source outcomes. **433 cumulative deletions / 380 browser-E2E replacements / 431 net reduction**. `html-interactive-r82.log` passes; remaining file cases pass 20/20. Exact names live in inventory.
+
+Latest verified checkpoint: full integrated browser suite r78 PASS with zero runtime issues; interactive HTML r82 separately PASS. `pnpm verify:js` r86 PASS: 272 files / 2,014 cases. Inventory audit: 54 original files / 433 deleted cases / zero surviving deleted declarations.

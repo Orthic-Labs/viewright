@@ -76,8 +76,12 @@ export const requiredGuards = [
     text: "injects a browser-parity CSP (remote resources allowed)",
   },
   {
-    file: "src/documents/html/htmlInteractive.test.ts",
-    text: "keeps remote CDN scripts in place (browser-parity) instead of blocking them",
+    file: "scripts/qa-html-interactive.mjs",
+    text: "scripts paint & confinement",
+  },
+  {
+    file: "scripts/qa-browser-functional.mjs",
+    text: "const htmlInteractive = await runHtmlInteractive",
   },
   {
     file: "src/settings/SettingsPanel.test.tsx",

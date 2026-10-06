@@ -3447,3 +3447,7 @@ Run a structured audit like the MailRight example, but for ViewRight:
 2026-10-07 E2E reduction: 13 Markdown insertion workflows & ownership transitions pass; image modal focus verified separately. Six further cases deleted: **426 cumulative / 373 browser E2E / 424 net reduction**. Slash-menu layering & footnote preview defects repaired; full integrated verification running. Exact inventory: `docs/TEST_QUALITY_INVENTORY_2026-10-06.md`.
 
 Current post-deletion source verification PASS: `pnpm verify:js`, 272 files / 2,021 cases (`reduction-verify-js-r79.log`); visible-toast insertion regression PASS (`markdown-insertion-layer-r80.log`).
+
+Interactive HTML E2E PASS (`html-interactive-r82.log`); seven additional cases deleted, remaining focused suite 20/20 PASS. **433 cumulative deletions / 380 browser E2E / 431 net reduction**; exact inventory in `docs/TEST_QUALITY_INVENTORY_2026-10-06.md`.
+
+Verified checkpoint: full integrated browser r78 PASS, zero runtime issues; interactive HTML r82 separately PASS; `pnpm verify:js` r86 PASS (272 files / 2,014 cases). Inventory audit passes 54 original files / 433 deletions.
