@@ -1,50 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { parseToTree } from "./parseMarkdown";
-import { markdownToPmDoc, pmDocToMarkdown } from "./markdownHybridMarkdown";
 import { parseCslJson, parseBibTeX } from "./citations/parser";
 import {
   buildBibliographyMap,
   formatBibliographyEntry,
   formatCitation,
 } from "./citations/formatter";
-
-function paragraph(source: string) {
-  const tree = parseToTree(source);
-  const first = tree.children[0];
-  if (!first || first.type !== "paragraph") throw new Error("Expected paragraph");
-  return first;
-}
-
-describe("citation syntax", () => {
-  it("parses a simple citation", () => {
-    const p = paragraph("See [@knuth74].");
-    const children = (
-      p as unknown as {
-        children: { type: string; key?: string; locator?: string; value?: string }[];
-      }
-    ).children;
-    expect(children).toHaveLength(3);
-    expect(children[1]).toMatchObject({ type: "citation", key: "knuth74", locator: undefined });
-  });
-
-  it("parses a citation with a locator", () => {
-    const p = paragraph("See [@knuth74 p.12].");
-    const children = (
-      p as unknown as { children: { type: string; key?: string; locator?: string }[] }
-    ).children;
-    expect(children[1]).toMatchObject({ type: "citation", key: "knuth74", locator: "p.12" });
-  });
-
-  it("round-trips a citation through the hybrid editor", () => {
-    const source = "See [@knuth74 p.12].";
-    expect(pmDocToMarkdown(markdownToPmDoc(source))).toBe(source);
-  });
-
-  it("round-trips a bibliography marker", () => {
-    const source = "[bibliography]";
-    expect(pmDocToMarkdown(markdownToPmDoc(source))).toBe(source);
-  });
-});
 
 describe("CSL-JSON parser", () => {
   it("parses a CSL-JSON array", () => {

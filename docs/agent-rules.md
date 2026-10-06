@@ -32,7 +32,7 @@ Keep product scope, release state, and open fidelity gaps explicit.
 - Separate source verification from installed native and document-fidelity acceptance.
 
 ## Verification
-- Replace redundant UI microtests with verified outcome-driven E2E workflows; retain algorithm/security/race coverage & inventory deletions/replacements in `docs/TESTING.md`.
+- Replace redundant microtests with outcome-driven E2E workflows & delete superseded cases after replacements pass; record exact deletions, replacement workflows & uniquely necessary isolated coverage in `docs/TESTING.md`.
 - Run focused format or UI tests before `pnpm verify`.
 - Inspect rendered PDF, DOCX, image, and print output for affected formats.
 - Verify installed native behaviors separately on Mac and Windows when touched.

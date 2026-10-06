@@ -266,18 +266,6 @@ describe("Sidebar", () => {
     expect(screen.queryByText("Open URL…")).toBeNull();
   });
 
-  it("offers the New menu with document formats and Open file", async () => {
-    const onNew = vi.fn();
-    const onOpenDialog = vi.fn();
-    renderSidebar({ onNew, onOpenDialog });
-    fireEvent.click(screen.getByRole("button", { name: "New" }));
-    fireEvent.click(await screen.findByText("New Markdown"));
-    expect(onNew).toHaveBeenCalledWith("md");
-    fireEvent.click(screen.getByRole("button", { name: "New" }));
-    fireEvent.click(await screen.findByText(/Open file/));
-    expect(onOpenDialog).toHaveBeenCalled();
-  });
-
   it("uses a default expanded width, persists resized width, and collapses when dragged to the edge", async () => {
     const { container } = renderSidebar();
     const setItem = vi.spyOn(

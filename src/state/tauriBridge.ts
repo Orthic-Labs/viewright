@@ -9,6 +9,7 @@ import {
 import { createViewRightTauriClient } from "@rightkit/tauri";
 import { qaDialogPath, qaDocumentForPath, qaInitialOpenPath, qaOcrLines } from "./browserQa";
 import { readQaTextDocument, writeQaTextDocument } from "./browserQaText";
+import { readQaDocxDocument, writeQaDocxDocument } from "./browserQaDocx";
 
 /** True when running inside the Tauri webview (vs. plain `vite dev` in a browser). */
 function inTauri(): boolean {
@@ -110,9 +111,22 @@ interface RawWriteDocumentResult {
 export async function readDocument(path: string): Promise<LoadedDocument> {
   const format = formatFromPath(path);
   if (BROWSER_QA_BUILD && isBrowserQaMode()) {
+    const savedDocx = readQaDocxDocument({
+      path,
+      displayName: baseName(path),
+      format,
+      content: "",
+    });
+    if (savedDocx) return savedDocx;
     const doc = await qaDocumentForPath(path);
-    if (doc) return readQaTextDocument(doc);
-    return { path, displayName: baseName(path), format, content: "" };
+    if (doc) {
+      if (format === "pdf") {
+        const assetUrl = await qaCurrentPdfAssetUrl(path);
+        return { ...doc, assetUrl: assetUrl ?? doc.assetUrl };
+      }
+      return readQaTextDocument(doc);
+    }
+    return readQaTextDocument({ path, displayName: baseName(path), format, content: "" });
   }
   if (!inTauri()) {
     return { path, displayName: baseName(path), format, content: "" };
@@ -335,7 +349,11 @@ function byteArrayToBase64(bytes: Uint8Array): string {
 }
 
 export async function writeDocumentBytes(path: string, data: ArrayBuffer): Promise<void> {
-  if (BROWSER_QA_BUILD && isBrowserQaMode()) return;
+  if (BROWSER_QA_BUILD && isBrowserQaMode()) {
+    if (formatFromPath(path) === "docx")
+      await writeQaDocxDocument(path, data, arrayBufferToBase64(data));
+    return;
+  }
   if (!inTauri()) throw new Error("Saving requires the desktop app.");
   await invoke("write_document_base64", { path, contentBase64: arrayBufferToBase64(data) });
 }
@@ -404,6 +422,7 @@ import {
   qaCommitPdfSave,
   qaComposePdfPreview as browserQaComposePdfPreview,
   qaCurrentPdfBytes,
+  qaCurrentPdfAssetUrl,
   qaInspectPdfPage,
   qaListPdfFonts,
   qaPreparePdfSave,

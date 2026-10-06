@@ -17,32 +17,6 @@ afterEach(() => cleanup());
 const SOURCE = "```mermaid\ngraph TD; A --> B;\n```\n";
 
 describe("MarkdownMermaidEditor", () => {
-  it("renders the mermaid editor", () => {
-    const core = MarkdownDocumentCore.create({
-      documentId: "t",
-      initialLogicalSource: SOURCE,
-    });
-    const { container } = render(editor(core));
-    expect(container.querySelector('[data-testid="markdown-mermaid-editor"]')).toBeTruthy();
-  });
-
-  it("updates the diagram content only on Done", async () => {
-    const core = MarkdownDocumentCore.create({
-      documentId: "t",
-      initialLogicalSource: SOURCE,
-    });
-    const { container } = render(editor(core));
-    const content = container.querySelector(
-      '[data-testid="md-mermaid-content"]',
-    ) as HTMLTextAreaElement;
-    fireEvent.change(content, {
-      target: { value: "graph LR; B --> C;" },
-    });
-    expect(core.snapshot().logicalSource).not.toContain("graph LR; B --> C;");
-    fireEvent.click(container.querySelector('[data-testid="md-mermaid-done"]')!);
-    await waitFor(() => expect(core.snapshot().logicalSource).toContain("graph LR; B --> C;"));
-  });
-
   it("commits once with Ctrl+Enter", async () => {
     const core = MarkdownDocumentCore.create({ documentId: "t", initialLogicalSource: SOURCE });
     const { container } = render(editor(core));

@@ -420,6 +420,28 @@ export function MarkdownSplitPane({
   const captureHybridSelection = useCallback(() => {
     const view = hybridEditorRef.current;
     if (!view || !resolvedCore) return undefined;
+    // Keyboard focus may leave the browser range in this editor before ProseMirror's
+    // selection observer catches up. Reconcile that owned range before formatting.
+    const domSelection = view.dom.ownerDocument.getSelection();
+    if (
+      domSelection?.anchorNode &&
+      domSelection.focusNode &&
+      view.dom.contains(domSelection.anchorNode) &&
+      view.dom.contains(domSelection.focusNode)
+    ) {
+      try {
+        const anchor = view.posAtDOM(domSelection.anchorNode, domSelection.anchorOffset);
+        const head = view.posAtDOM(domSelection.focusNode, domSelection.focusOffset);
+        const selection = TextSelection.between(
+          view.state.doc.resolve(anchor),
+          view.state.doc.resolve(head),
+        );
+        if (!selection.eq(view.state.selection))
+          view.dispatch(view.state.tr.setSelection(selection));
+      } catch {
+        // Detached ranges use the editor's last owned selection.
+      }
+    }
     const snapshot = resolvedCore.snapshot();
     const hint = postPmSelectionToCore(
       resolvedCore,
@@ -547,15 +569,21 @@ export function MarkdownSplitPane({
   // fires these events is hidden too, so nothing is lost).
   useEffect(() => {
     if (!active || !resolvedCore || readOnly) return;
-    const onUndo = () => resolvedCore.undo();
-    const onRedo = () => resolvedCore.redo();
+    const onUndo = () => {
+      if (!drawer) captureHybridSelection();
+      resolvedCore.undo();
+    };
+    const onRedo = () => {
+      if (!drawer) captureHybridSelection();
+      resolvedCore.redo();
+    };
     window.addEventListener("viewright:undo", onUndo);
     window.addEventListener("viewright:redo", onRedo);
     return () => {
       window.removeEventListener("viewright:undo", onUndo);
       window.removeEventListener("viewright:redo", onRedo);
     };
-  }, [active, resolvedCore, readOnly]);
+  }, [active, resolvedCore, readOnly, drawer, captureHybridSelection]);
 
   useEffect(() => {
     if (!drawer || !sourceEditorRef.current) return;

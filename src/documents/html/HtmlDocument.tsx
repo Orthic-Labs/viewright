@@ -767,7 +767,14 @@ export function HtmlDocument({
           return { ok: true };
         },
       });
-      if (started.ok) setSafeTarget(target);
+      if (started.ok) {
+        // Retire previous session's deferred close before opening another draft.
+        // Its timer/source rebuild must never close this new editor.
+        const pendingClose = pendingEditorCloseRef.current;
+        if (pendingClose) window.clearTimeout(pendingClose.timer);
+        pendingEditorCloseRef.current = null;
+        setSafeTarget(target);
+      }
       return started.ok;
     },
     [

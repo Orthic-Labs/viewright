@@ -80,25 +80,6 @@ describe("MarkdownEditor behavior", () => {
     expect(window.getSelection()?.toString()).toBe("First visual line");
   });
 
-  it("preserves trailing blank lines when editing plain prose", async () => {
-    const onChange = vi.fn();
-    let view: EditorView | null = null;
-    render(
-      <MarkdownEditor
-        text={"Hello\n\n\n"}
-        onChange={onChange}
-        onEditorReady={(next) => {
-          view = next;
-        }}
-      />,
-    );
-
-    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
-    view?.dispatch(view.state.tr.insertText("!", textEnd(view, "Hello")));
-
-    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith("Hello!\n\n\n"));
-  });
-
   it("preserves rendered-editor paragraph breaks when Markdown is pasted after Enter", async () => {
     const onChange = vi.fn();
     let view: EditorView | null = null;
@@ -125,20 +106,6 @@ describe("MarkdownEditor behavior", () => {
     });
 
     await waitFor(() => expect(onChange).toHaveBeenLastCalledWith("Before\n\nPasted paragraph"));
-  });
-
-  it("leaves Ctrl/Cmd+S to the shell instead of issuing a second editor save", async () => {
-    const onSave = vi.fn();
-    const shellSave = vi.fn();
-    window.addEventListener("keydown", shellSave);
-    render(<MarkdownEditor text={"Body"} onChange={vi.fn()} onSave={onSave} />);
-
-    const editor = await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
-    fireEvent.keyDown(editor, { key: "s", ctrlKey: true });
-
-    expect(shellSave).toHaveBeenCalledTimes(1);
-    expect(onSave).not.toHaveBeenCalled();
-    window.removeEventListener("keydown", shellSave);
   });
 
   it("registers find for the rendered Hybrid surface", async () => {
@@ -220,34 +187,6 @@ describe("MarkdownEditor behavior", () => {
 
     expect(core.snapshot().logicalSource).toContain("Bottom lin");
     expect(view!.state.selection.head).toBe(before - 1);
-  });
-
-  it("undoes a Hybrid core edit with Ctrl+Z", async () => {
-    const core = MarkdownDocumentCore.create({
-      documentId: "D:\\ViewRight QA\\undo.md",
-      initialLogicalSource: "1. alpha\n2. Body\n\nNext\n",
-    });
-    let view: EditorView | null = null;
-    render(
-      <MarkdownEditor
-        text={core.snapshot().logicalSource}
-        core={core}
-        onChange={vi.fn()}
-        onEditorReady={(next) => {
-          view = next;
-        }}
-      />,
-    );
-    const editor = await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
-    view!.dispatch(
-      view!.state.tr.setSelection(TextSelection.create(view!.state.doc, textEnd(view!, "Body"))),
-    );
-    view!.dispatch(view!.state.tr.insertText("!"));
-    expect(core.snapshot().logicalSource).toBe("1. alpha\n2. Body!\n\nNext\n");
-    fireEvent.keyDown(editor, { key: "z", ctrlKey: true });
-    expect(core.snapshot().logicalSource).toBe("1. alpha\n2. Body\n\nNext\n");
-    expect(view!.state.doc.textContent).toBe("alphaBodyNext");
-    expect(view!.state.selection.head).toBe(textEnd(view!, "Body"));
   });
 
   it("keeps ProseMirror content exact across coalesced Architecture QA undo/redo", async () => {
@@ -511,65 +450,5 @@ describe("MarkdownEditor behavior", () => {
     const handled = view!.someProp("handleTextInput", (fn) => fn(view!, pos, pos, "/"));
     expect(handled).toBeFalsy();
     expect(screen.queryByTestId("markdown-insert-menu")).not.toBeInTheDocument();
-  });
-
-  it("moves the caret's block down with Alt+ArrowDown and up with Alt+ArrowUp", async () => {
-    const core = MarkdownDocumentCore.create({
-      documentId: "D:\\ViewRight QA\\move-block.md",
-      initialLogicalSource: "Alpha\n\nBeta\n\nGamma\n",
-    });
-    let view: EditorView | null = null;
-    render(
-      <MarkdownEditor
-        text={core.snapshot().logicalSource}
-        core={core}
-        onChange={vi.fn()}
-        onEditorReady={(next) => {
-          view = next;
-        }}
-      />,
-    );
-
-    const editor = await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
-    view!.dispatch(
-      view!.state.tr.setSelection(TextSelection.create(view!.state.doc, textEnd(view!, "Beta"))),
-    );
-
-    fireEvent.keyDown(editor, { key: "ArrowDown", altKey: true });
-    expect(core.snapshot().logicalSource).toBe("Alpha\n\nGamma\n\nBeta\n");
-
-    fireEvent.keyDown(editor, { key: "ArrowUp", altKey: true });
-    expect(core.snapshot().logicalSource).toBe("Alpha\n\nBeta\n\nGamma\n");
-  });
-
-  it("does not move the first block up or the last block down", async () => {
-    const core = MarkdownDocumentCore.create({
-      documentId: "D:\\ViewRight QA\\move-block-edges.md",
-      initialLogicalSource: "Alpha\n\nBeta\n",
-    });
-    let view: EditorView | null = null;
-    render(
-      <MarkdownEditor
-        text={core.snapshot().logicalSource}
-        core={core}
-        onChange={vi.fn()}
-        onEditorReady={(next) => {
-          view = next;
-        }}
-      />,
-    );
-
-    const editor = await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
-    view!.dispatch(
-      view!.state.tr.setSelection(TextSelection.create(view!.state.doc, textEnd(view!, "Alpha"))),
-    );
-    fireEvent.keyDown(editor, { key: "ArrowUp", altKey: true });
-    expect(core.snapshot().logicalSource).toBe("Alpha\n\nBeta\n");
-
-    view!.dispatch(
-      view!.state.tr.setSelection(TextSelection.create(view!.state.doc, textEnd(view!, "Beta"))),
-    );
-    fireEvent.keyDown(editor, { key: "ArrowDown", altKey: true });
-    expect(core.snapshot().logicalSource).toBe("Alpha\n\nBeta\n");
   });
 });

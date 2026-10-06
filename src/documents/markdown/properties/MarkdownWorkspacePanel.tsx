@@ -323,6 +323,17 @@ export function MarkdownWorkspacePanel({
     const src = core.snapshot().logicalSource;
     const selected = src.slice(from, to) || placeholder;
     const insert = `${before}${selected}${after}`;
+    const selectionStart = from + before.length;
+    const selectionEnd = selectionStart + selected.length;
+    const backward = sel.anchor > sel.head;
+    // Commit hints refer to the new source, including inserted delimiters.
+    core.postSelectionHint({
+      anchor: backward ? selectionEnd : selectionStart,
+      head: backward ? selectionStart : selectionEnd,
+      assoc: backward ? -1 : 1,
+      surface: "prosemirror",
+      nodeId: null,
+    });
     core.applyCommand({
       edits: [{ from, to, insert, inheritMode: "preserve" }],
       origin: "block-editor",

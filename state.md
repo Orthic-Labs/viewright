@@ -1,7 +1,15 @@
 # ViewRight State
 
-Last updated: 2026-10-04
+Last updated: 2026-10-07
 
+
+## E2E test consolidation — ongoing
+
+- 412 original cases deleted across 50 files: 359 browser-E2E replacements, 40 integration replacements & 13 redundant oracle cases; net root-suite reduction 410. Exact names, mappings & receipts: `docs/TEST_QUALITY_INVENTORY_2026-10-06.md` & `docs/TESTING.md`.
+- Integrated browser run `reduction-browser-integrated-r60.log` PASS with zero runtime issues: HTML authoring/Find, Markdown corpus/commands/structural/tables/source maps, PDF/image/lifecycle, native tab reorder & 21-tab stress.
+- DOCX table workflow `docx-authoring-r65.log` PASS: native keyboard dimensions, painted 3×4 table, actual saved ZIP dimensions & exact saved-hash fresh reopen. Registered in default browser suite; saved-byte IPC boundary uses disposable QA profile.
+- Post-deletion `pnpm verify:js` PASS: 273 files / 2,035 cases, typecheck, lint, guards, fonts, DOCX fidelity, production build & source association checks. Focused bridge/DOCX check PASS: 39 cases. DOCX QA markers absent from production JS.
+- Thousands-case reduction goal remains active. Source/browser receipts do not approve upload; installed native, resource/startup & complete release QA remain required. No upload performed.
 
 ## Tabs + Explorer shell redesign — source verified, not yet installed
 

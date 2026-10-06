@@ -1,11 +1,11 @@
 import type { SiteRootGrant } from "./htmlInline";
-import { useCallback, useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
 import { HtmlViewer } from "./HtmlViewer";
 import { BackToTopButton } from "../BackToTopButton";
 import { appColorScheme } from "./htmlInline";
 import { PreviewMessage } from "../PreviewMessage";
 import { formatFromPath, type SearchProvider } from "../types";
-import type { HtmlInspectTarget, HtmlSafeBlockTarget } from "./sourceMap";
+import { sourceChecksum, type HtmlInspectTarget, type HtmlSafeBlockTarget } from "./sourceMap";
 import { trackHtmlIframe } from "./htmlResourceLifecycle";
 import { setDevtoolsShortcutScope } from "../../state/tauriBridge";
 
@@ -20,6 +20,7 @@ function InteractiveHtmlFrame({
   srcDoc: string;
   active: boolean;
 }) {
+  const frameRevision = useMemo(() => sourceChecksum(srcDoc), [srcDoc]);
   const ownsDevtoolsScopeRef = useRef(false);
   const iframeFocusedRef = useRef(false);
   const iframeHoveredRef = useRef(false);
@@ -44,9 +45,9 @@ function InteractiveHtmlFrame({
   }, [active, syncDevtoolsScope]);
   return (
     <iframe
-      // Keyed by `nonce` so Reload (which bumps it) REMOUNTS the iframe — guarantees a real re-run
-      // even when the rebuilt srcDoc bytes are identical (setting the same srcDoc wouldn't reload).
-      key={`interactive:${nonce}`}
+      // A new applied document owns a new browsing context. Updating srcdoc in place can leave
+      // Chromium on the boot document after source/tab transitions. Tab switches keep this key.
+      key={`interactive:${nonce}:${frameRevision}`}
       ref={iframeRef}
       title="Interactive HTML preview"
       sandbox="allow-scripts"

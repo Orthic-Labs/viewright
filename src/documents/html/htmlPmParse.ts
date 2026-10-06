@@ -664,7 +664,7 @@ function domNodeToPm(dom: ChildNode): PmNode | PmNode[] | null {
       const title = el.getAttribute("title") ?? "";
       const inlines = parseInlineChildren(el);
       const linkMark = htmlVisualSchema.marks.link.create({ href, title });
-      const marked = inlines.map((n) => (n.isText ? n.mark([...n.marks, linkMark]) : n));
+      const marked = inlines.map((n) => (n.isInline ? n.mark([...n.marks, linkMark]) : n));
       return htmlVisualSchema.nodes.paragraph.create(
         null,
         marked.length ? marked : [htmlVisualSchema.text(href || title || "").mark([linkMark])],
@@ -713,31 +713,31 @@ function domInlineToPm(dom: ChildNode): PmNode | PmNode[] | null {
     case "strong":
     case "b": {
       const mark = htmlVisualSchema.marks.strong.create();
-      return children.map((n) => (n.isText ? n.mark([...n.marks, mark]) : n));
+      return children.map((n) => (n.isInline ? n.mark([...n.marks, mark]) : n));
     }
     case "em":
     case "i": {
       const mark = htmlVisualSchema.marks.em.create();
-      return children.map((n) => (n.isText ? n.mark([...n.marks, mark]) : n));
+      return children.map((n) => (n.isInline ? n.mark([...n.marks, mark]) : n));
     }
     case "u": {
       const mark = htmlVisualSchema.marks.underline.create();
-      return children.map((n) => (n.isText ? n.mark([...n.marks, mark]) : n));
+      return children.map((n) => (n.isInline ? n.mark([...n.marks, mark]) : n));
     }
     case "s": {
       const mark = htmlVisualSchema.marks.strike.create();
-      return children.map((n) => (n.isText ? n.mark([...n.marks, mark]) : n));
+      return children.map((n) => (n.isInline ? n.mark([...n.marks, mark]) : n));
     }
     case "code": {
       const mark = htmlVisualSchema.marks.code.create();
-      return children.map((n) => (n.isText ? n.mark([...n.marks, mark]) : n));
+      return children.map((n) => (n.isInline ? n.mark([...n.marks, mark]) : n));
     }
     case "a": {
       const href = el.getAttribute("href") ?? "";
       const title = el.getAttribute("title") ?? "";
       const mark = htmlVisualSchema.marks.link.create({ href, title });
       if (children.length === 0) return htmlVisualSchema.text(href || "").mark([mark]);
-      return children.map((n) => (n.isText ? n.mark([...n.marks, mark]) : n));
+      return children.map((n) => (n.isInline ? n.mark([...n.marks, mark]) : n));
     }
     case "span": {
       if (children.length === 0) return null;
@@ -887,31 +887,31 @@ function domInlineChildrenToPm(node: ChildNode): PmNode | PmNode[] | null {
     case "strong":
     case "b":
       return inner.map((n) =>
-        n.isText ? n.mark([...n.marks, htmlVisualSchema.marks.strong.create()]) : n,
+        n.isInline ? n.mark([...n.marks, htmlVisualSchema.marks.strong.create()]) : n,
       );
     case "em":
     case "i":
       return inner.map((n) =>
-        n.isText ? n.mark([...n.marks, htmlVisualSchema.marks.em.create()]) : n,
+        n.isInline ? n.mark([...n.marks, htmlVisualSchema.marks.em.create()]) : n,
       );
     case "u":
       return inner.map((n) =>
-        n.isText ? n.mark([...n.marks, htmlVisualSchema.marks.underline.create()]) : n,
+        n.isInline ? n.mark([...n.marks, htmlVisualSchema.marks.underline.create()]) : n,
       );
     case "s":
       return inner.map((n) =>
-        n.isText ? n.mark([...n.marks, htmlVisualSchema.marks.strike.create()]) : n,
+        n.isInline ? n.mark([...n.marks, htmlVisualSchema.marks.strike.create()]) : n,
       );
     case "code":
       return inner.map((n) =>
-        n.isText ? n.mark([...n.marks, htmlVisualSchema.marks.code.create()]) : n,
+        n.isInline ? n.mark([...n.marks, htmlVisualSchema.marks.code.create()]) : n,
       );
     case "a": {
       const href = el.getAttribute("href") ?? "";
       const title = el.getAttribute("title") ?? "";
       const mark = htmlVisualSchema.marks.link.create({ href, title });
       if (inner.length === 0) return htmlVisualSchema.text(href).mark([mark]);
-      return inner.map((n) => (n.isText ? n.mark([...n.marks, mark]) : n));
+      return inner.map((n) => (n.isInline ? n.mark([...n.marks, mark]) : n));
     }
     case "span": {
       const attrs = parseHtmlTextStyle(el.getAttribute("style"));

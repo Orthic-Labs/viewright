@@ -1,7 +1,7 @@
 export const requiredGuards = [
   {
-    file: "src/app/App.test.tsx",
-    text: "rounds the document region corner via a masked CSS overlay, not a border-radius clip or seal element",
+    file: "scripts/qa-browser-functional.mjs",
+    text: "route lost the curved content frame",
   },
   {
     file: "src/app/App.test.tsx",

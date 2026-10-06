@@ -17,12 +17,6 @@ import {
   markdownTableNextCell,
   markdownTablePreviousCell,
   escapeMarkdownTable,
-  setMarkdownTableAlignment,
-  getMarkdownTableContext,
-  markdownTableAddRowBefore,
-  markdownTableDeleteRow,
-  markdownTableAddColumnAfter,
-  markdownTableDeleteColumn,
   resolveMarkdownTableGestureIntent,
 } from "./markdownTableCommands";
 import { computeMarkdownTableSourcePatch } from "./markdownTableSourcePatch";
@@ -257,77 +251,6 @@ describe("Markdown GFM table foundation", () => {
     expect(insertMarkdownTable(2, 1)(state, (next) => (tr = next))).toBe(true);
     expect(tr.doc.childCount).toBe(2);
     expect(tr.doc.lastChild?.type.name).toBe("table");
-  });
-
-  it("changes alignment on selected table columns", () => {
-    const table = createMarkdownTable(schema, 2, 2)!;
-    const doc = schema.nodes.doc.create(null, [table]);
-    const state = EditorState.create({ schema, doc, selection: undefined });
-    let tr = state.tr;
-    expect(setMarkdownTableAlignment("center")(state, (next) => (tr = next))).toBe(true);
-    expect(tr.doc.firstChild?.attrs.align).toEqual(["center", null]);
-    expect(tr.doc.firstChild?.firstChild?.firstChild?.attrs.align).toBe("center");
-    expect(tr.doc.firstChild?.firstChild?.child(1)?.attrs.align).toBeNull();
-  });
-
-  it("keeps alignment vectors correct across column insertion, deletion & round-trip", () => {
-    const table = createMarkdownTable(schema, 2, 2, ["left", "right"])!;
-    const state = EditorState.create({ schema, doc: schema.nodes.doc.create(null, [table]) });
-    let insertTr = state.tr;
-    expect(markdownTableAddColumnAfter(state, (tr) => (insertTr = tr))).toBe(true);
-    const expanded = insertTr.doc.firstChild;
-    if (!expanded) throw new Error("expanded table missing");
-    expect(expanded?.attrs.align).toEqual(["left", null, "right"]);
-    expect(expanded?.firstChild?.child(1)?.attrs.align).toBeNull();
-    const expandedMarkdown = serializeGfmTable(expanded);
-    expect(expandedMarkdown).toContain("| :--- | --- | ---: |");
-    const expandedRoundTrip = parseGfmTable(tableFrom(expandedMarkdown), { schema, parseInline });
-    expect(expandedRoundTrip.kind).toBe("editable");
-    if (expandedRoundTrip.kind !== "editable") return;
-    expect(expandedRoundTrip.node.attrs.align).toEqual(["left", null, "right"]);
-
-    const deleteState = EditorState.create({
-      schema,
-      doc: insertTr.doc,
-      selection: TextSelection.near(insertTr.doc.resolve(3)),
-    });
-    let deleteTr = deleteState.tr;
-    expect(markdownTableDeleteColumn(deleteState, (tr) => (deleteTr = tr))).toBe(true);
-    const reduced = deleteTr.doc.firstChild;
-    if (!reduced) throw new Error("reduced table missing");
-    expect(reduced?.attrs.align).toEqual([null, "right"]);
-    const reducedMarkdown = serializeGfmTable(reduced);
-    expect(reducedMarkdown).toContain("| --- | ---: |");
-    const reducedRoundTrip = parseGfmTable(tableFrom(reducedMarkdown), { schema, parseInline });
-    expect(reducedRoundTrip.kind).toBe("editable");
-    if (reducedRoundTrip.kind !== "editable") return;
-    expect(reducedRoundTrip.node.attrs.align).toEqual([null, "right"]);
-  });
-
-  it("exposes legal table controls and enforces table bounds", () => {
-    const minimum = createMarkdownTable(schema, 2, 1)!;
-    const minimumState = EditorState.create({
-      schema,
-      doc: schema.nodes.doc.create(null, [minimum]),
-    });
-    expect(getMarkdownTableContext(minimumState)).toEqual({
-      rows: 2,
-      columns: 1,
-      canAddRow: true,
-      canDeleteRow: false,
-      canAddColumn: true,
-      canDeleteColumn: false,
-    });
-    expect(markdownTableDeleteRow(minimumState)).toBe(false);
-    expect(markdownTableDeleteColumn(minimumState)).toBe(false);
-
-    const maximum = createMarkdownTable(schema, 200, 50)!;
-    const maximumState = EditorState.create({
-      schema,
-      doc: schema.nodes.doc.create(null, [maximum]),
-    });
-    expect(markdownTableAddRowBefore(maximumState)).toBe(false);
-    expect(markdownTableAddColumnAfter(maximumState)).toBe(false);
   });
 
   it("moves between cells, adds a row at final Tab, and stops at Shift-Tab boundary", () => {

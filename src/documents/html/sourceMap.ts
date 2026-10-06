@@ -239,8 +239,10 @@ export function safeBlockTargetFromElement(
   // must supply them here or rich link/image editing is unreachable in Safe mode.
   const anchor = element.closest("a[href]");
   const image = element.closest("img[src]");
-  const href = anchor?.getAttribute("href") || undefined;
-  const src = image?.getAttribute("src") || undefined;
+  const href =
+    anchor?.getAttribute("data-viewright-href") || anchor?.getAttribute("href") || undefined;
+  const src =
+    image?.getAttribute("data-vr-authored-src") ?? image?.getAttribute("src") ?? undefined;
   const geometry = target.getBoundingClientRect();
   const selection = target.ownerDocument.getSelection();
   let textSelection: HtmlSafeBlockTarget["textSelection"] = capturedSelection
@@ -476,8 +478,8 @@ export function resolveSafeBlockTarget(
       .slice(0, 500);
     const normalizedFingerprint = fingerprintText.replace(/\s+/g, " ").trim().slice(0, 180);
     if (normalizedFingerprint && !plainInner.includes(normalizedFingerprint.slice(0, 30))) {
-      const decodedInner = decodeHtmlEntities(plainInner).toLowerCase();
-      const decodedPrint = decodeHtmlEntities(normalizedFingerprint).toLowerCase();
+      const decodedInner = normalizeText(decodeHtmlEntities(plainInner)).toLowerCase();
+      const decodedPrint = normalizeText(decodeHtmlEntities(normalizedFingerprint)).toLowerCase();
       if (!decodedInner.includes(decodedPrint.slice(0, 30).toLowerCase())) return null;
     }
   }

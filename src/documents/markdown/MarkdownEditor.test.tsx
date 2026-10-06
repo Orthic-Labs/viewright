@@ -9,18 +9,13 @@ import type { EditorView } from "prosemirror-view";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { MarkdownDocumentCore } from "./core/MarkdownDocumentCore";
 import { MarkdownSurfaceId } from "./core/MarkdownDocumentTypes";
-import { markdownToPmDoc, pmDocToMarkdown } from "./markdownHybridMarkdown";
+import { pmDocToMarkdown } from "./markdownHybridMarkdown";
 import { markdownHybridSchema } from "./markdownHybridSchema";
 import { projectMarkdownToPm } from "./projection/MarkdownProjection";
 import { getPerfCounters, resetPerfCounters } from "../perfEventCounters";
 import { setMarkdownTransactionIntent } from "./projection/markdownTransactionIntent";
 import {
-  getMarkdownTableSourceRange,
-  insertMarkdownTable,
   markdownTableAddRowAfter,
-  markdownTableAddColumnAfter,
-  markdownTableNextCell,
-  setMarkdownTableAlignment,
   type MarkdownTableContext,
 } from "./tables/markdownTableCommands";
 import { pmFallbackCount, resetPmProjectionCounters } from "./projection/pmProjectionSync";
@@ -51,7 +46,7 @@ function textEnd(view: EditorView, text: string) {
   return found;
 }
 
-function textNodeEnd(view: EditorView, text: string) {
+function _textNodeEnd(view: EditorView, text: string) {
   let found = 1;
   view.state.doc.descendants((node, pos) => {
     if (node.isText && node.text === text) {
@@ -198,33 +193,6 @@ describe("MarkdownEditor Phase 1B proof", () => {
     await waitFor(() => expect(view).not.toBeNull());
     expect(screen.getByText("External refresh")).toBeInTheDocument();
   });
-  it("mounts a real ProseMirror editor and emits edited Markdown text", async () => {
-    const onChange = vi.fn();
-    let view: EditorView | null = null;
-    render(
-      <MarkdownEditor
-        text={"# Title\n\nHello world\n\n```text\nprotected block\n```\n"}
-        onChange={onChange}
-        onEditorReady={(next) => {
-          view = next;
-        }}
-      />,
-    );
-
-    expect(await screen.findByRole("textbox", { name: "Markdown Hybrid editor" })).toHaveClass(
-      "ProseMirror",
-    );
-    expect(screen.getByRole("heading", { name: "Title" })).toBeInTheDocument();
-    expect(screen.getByText("Hello world")).toBeInTheDocument();
-
-    view?.dispatch(view.state.tr.insertText(" edited", textEnd(view, "Hello world")));
-
-    await waitFor(() =>
-      expect(onChange).toHaveBeenLastCalledWith(
-        "# Title\n\nHello world edited\n\n```text\nprotected block\n```\n",
-      ),
-    );
-  });
 
   it("waits until compositionend before committing IME text", async () => {
     const onChange = vi.fn();
@@ -279,37 +247,6 @@ describe("MarkdownEditor Phase 1B proof", () => {
     expect(pmWholeFenceFallbackCount).toBe(0);
   });
 
-  it("keeps inline Markdown prose editable while preserving marks", async () => {
-    const onChange = vi.fn();
-    let view: EditorView | null = null;
-    render(
-      <MarkdownEditor
-        text={"Plain paragraph\n\nThis has **bold** markup and `inline code`\n"}
-        onChange={onChange}
-        onEditorReady={(next) => {
-          view = next;
-        }}
-      />,
-    );
-
-    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
-    expect(screen.getByText("bold").closest("strong")).toBeInTheDocument();
-    expect(screen.getByText("inline code").closest("code")).toBeInTheDocument();
-    expect(
-      screen.queryByText("This has **bold** markup and `inline code`"),
-    ).not.toBeInTheDocument();
-
-    view?.dispatch(
-      view.state.tr.insertText(" edited", textEnd(view, "This has bold markup and inline code")),
-    );
-
-    await waitFor(() =>
-      expect(onChange).toHaveBeenLastCalledWith(
-        "Plain paragraph\n\nThis has **bold** markup and `inline code` edited\n",
-      ),
-    );
-  });
-
   it("parses Markdown pasted into the rendered editor", async () => {
     const onChange = vi.fn();
     render(<MarkdownEditor text={""} onChange={onChange} />);
@@ -339,129 +276,6 @@ describe("MarkdownEditor Phase 1B proof", () => {
     expect(screen.getByText("guard").closest("code")).toBeInTheDocument();
     expect(screen.queryByText("## L3: Prompt Polish")).not.toBeInTheDocument();
     await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(pastedMarkdown));
-  });
-
-  it("renders protected tables as preview tables instead of raw pipe text", async () => {
-    render(
-      <MarkdownEditor
-        text={"# File Map\n\n| File | Responsibility |\n| --- | --- |\n| `src/App.tsx` | shell |\n"}
-        onChange={vi.fn()}
-      />,
-    );
-
-    expect(await screen.findByRole("table")).toBeInTheDocument();
-    expect(screen.getByText("src/App.tsx").closest("code")).toBeInTheDocument();
-    expect(screen.queryByText("| File | Responsibility |")).not.toBeInTheDocument();
-  });
-
-  it("renders a bounded live table, reports table context to its owner, applies alignment & exposes exact source", async () => {
-    // MarkdownEditor no longer owns a table toolbar itself — VR-MD-3 moved those commands into
-    // the single top toolbar owned by MarkdownWorkspacePanel (see MarkdownWorkspacePanel.test.tsx
-    // and MarkdownTableControls.test.tsx). This only proves the contract MarkdownEditor still
-    // owns: live table rendering, and bubbling table context up via onTableContextChange so that
-    // owning toolbar can react.
-    const source = "Intro\n\n| Name | Value |\n| --- | --- |\n| Alpha | 42 |\n";
-    const core = MarkdownDocumentCore.create({
-      documentId: "/notes/table.md",
-      initialLogicalSource: source,
-    });
-    const tableContexts: (MarkdownTableContext | null)[] = [];
-    let view: EditorView | null = null;
-    const { container } = render(
-      <MarkdownEditor
-        text={source}
-        core={core}
-        onChange={vi.fn()}
-        onEditorReady={(next) => {
-          view = next;
-        }}
-        onTableContextChange={(context) => tableContexts.push(context)}
-      />,
-    );
-
-    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
-    if (!view) throw new Error("editor view missing");
-    expect(tableContexts.at(-1)).toBeNull(); // caret starts outside the table
-
-    view.dispatch(
-      view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(tableTextStart(view)))),
-    );
-    expect(tableContexts.at(-1)).toMatchObject({ rows: 2, columns: 2 });
-    expect(screen.queryByTestId("markdown-table-controls")).not.toBeInTheDocument();
-
-    const tableFrame = container.querySelector("[data-vr-markdown-table='true']");
-    expect(tableFrame).toHaveClass("vr-pm-table-scroll");
-    expect(tableFrame?.querySelector("table")).toHaveClass("vr-pm-table");
-    expect(tableFrame?.querySelector("th")).toHaveClass("vr-pm-table-header");
-
-    // The top toolbar's Align dropdown runs exactly this command through the same EditorView —
-    // exercised directly here since the toolbar itself now lives outside this component.
-    expect(setMarkdownTableAlignment("right")(view.state, view.dispatch)).toBe(true);
-    await waitFor(() => expect(core.snapshot().logicalSource).toContain("| ---: | --- |"));
-    const alignedFrame = container.querySelector("[data-vr-markdown-table='true']");
-    expect(alignedFrame?.querySelectorAll("[data-vr-table-align='right']")).toHaveLength(2);
-    expect(alignedFrame?.querySelector("[data-vr-table-align='right']")).toHaveStyle({
-      textAlign: "right",
-    });
-
-    expect(getMarkdownTableSourceRange(view.state)).toEqual({ from: 7, to: source.length - 1 });
-    expect(core.snapshot().logicalSource).toBe(source.replace("| --- | --- |", "| ---: | --- |"));
-
-    view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(1))));
-    expect(tableContexts.at(-1)).toBeNull(); // leaving the table clears the context
-  });
-
-  it("gives real table commands isolated core history groups", async () => {
-    const core = MarkdownDocumentCore.create({
-      documentId: "/notes/table-history.md",
-      initialLogicalSource: "Intro\n",
-    });
-    const commits: ReturnType<typeof core.applyCommand>[] = [];
-    const unsubscribe = core.subscribe(MarkdownSurfaceId.ProseMirror, (summary) => {
-      commits.push(summary);
-    });
-    let view: EditorView | null = null;
-    render(
-      <MarkdownEditor
-        text={"Intro\n"}
-        core={core}
-        onChange={vi.fn()}
-        onEditorReady={(next) => {
-          view = next;
-        }}
-      />,
-    );
-    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
-    if (!view) throw new Error("editor view missing");
-
-    expect(insertMarkdownTable(2, 2)(view.state, view.dispatch)).toBe(true);
-    expect(markdownTableAddRowAfter(view.state, view.dispatch)).toBe(true);
-    expect(markdownTableAddColumnAfter(view.state, view.dispatch)).toBe(true);
-    expect(setMarkdownTableAlignment("center")(view.state, view.dispatch)).toBe(true);
-    view.dispatch(
-      view.state.tr.setSelection(
-        TextSelection.near(view.state.doc.resolve(view.state.doc.content.size - 2), 1),
-      ),
-    );
-    expect(markdownTableNextCell(view.state, view.dispatch)).toBe(true);
-
-    expect(commits).toHaveLength(5);
-    expect(commits.map((summary) => summary.historyGroup.commands.at(-1)?.label)).toEqual([
-      "Table",
-      "Table",
-      "Table",
-      "Table",
-      "Table",
-    ]);
-    expect(
-      commits.every(
-        (summary) =>
-          summary.historyGroup.commands.length === 1 &&
-          summary.historyGroup.commands[0]?.isolateHistory === true,
-      ),
-    ).toBe(true);
-    expect(core.snapshot().logicalSource).toContain("| :---: | --- | --- |");
-    unsubscribe();
   });
 
   it("dedupes table context emissions across enter / unchanged / structural / leave transitions", async () => {
@@ -603,29 +417,6 @@ describe("MarkdownEditor Phase 1B proof", () => {
     expect(document.querySelector('[data-testid="markdown-table-block-editor"]')).toBeNull();
   });
 
-  it("keeps a supported table as the only editing surface when double-clicking cell content", async () => {
-    // Contract 14 CE-1/CE-2: one block, one visible editing surface. Double-click
-    // on a supported table falls through to native cell selection — no duplicate
-    // grid editor mounts and the rendered table is never occluded.
-    const source = "Intro\n\n| Name | Value |\n| --- | --- |\n| Alpha | 42 |\n";
-    const core = MarkdownDocumentCore.create({
-      documentId: "/notes/table-cell-double-click.md",
-      initialLogicalSource: source,
-    });
-    render(<MarkdownEditor text={source} core={core} onChange={vi.fn()} />);
-
-    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
-    fireEvent.doubleClick(screen.getByText("Alpha"));
-
-    expect(document.querySelector('[data-testid="markdown-table-block-editor"]')).toBeNull();
-    const renderedTable = document.querySelector<HTMLElement>("[data-vr-markdown-table='true']");
-    expect(renderedTable).not.toBeNull();
-    expect(renderedTable).not.toHaveAttribute("aria-hidden");
-    expect(renderedTable).not.toHaveClass("vr-markdown-table-occluded");
-    const editorRoot = screen.getByRole("textbox", { name: "Markdown Hybrid editor" });
-    expect(editorRoot).not.toHaveClass("vr-markdown-table-edit-open");
-  });
-
   it("classifies stamped structural transactions through the intent contract", async () => {
     const source = "Intro\n\n| Name | Value |\n| --- | --- |\n| Alpha | 42 |\n";
     const core = MarkdownDocumentCore.create({
@@ -664,54 +455,6 @@ describe("MarkdownEditor Phase 1B proof", () => {
     expect(dispatched).toBe(true);
     await waitFor(() => expect(labels).toEqual(["Table"]));
     expect(core.snapshot().logicalSource).toContain("|  |");
-  });
-
-  it("keeps repeated table row/column/alignment edits valid across source return & undo", async () => {
-    const source = "Intro\n\n| A | B |\n| --- | --- |\n| one | two |\n\nAfter\n";
-    const core = MarkdownDocumentCore.create({
-      documentId: "/notes/table-roundtrip.md",
-      initialLogicalSource: source,
-    });
-    let view: EditorView | null = null;
-    render(
-      <MarkdownEditor
-        text={source}
-        core={core}
-        onChange={vi.fn()}
-        onEditorReady={(next) => {
-          view = next;
-        }}
-      />,
-    );
-    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
-    if (!view) throw new Error("editor view missing");
-
-    view.dispatch(
-      view.state.tr.setSelection(TextSelection.create(view.state.doc, tableTextStart(view))),
-    );
-    expect(markdownTableAddRowAfter(view.state, view.dispatch)).toBe(true);
-    for (let index = 0; index < 12; index++) {
-      expect(markdownTableAddColumnAfter(view.state, view.dispatch)).toBe(true);
-    }
-    expect(setMarkdownTableAlignment("right")(view.state, view.dispatch)).toBe(true);
-
-    const liveSource = core.snapshot().logicalSource;
-    const liveDoc = markdownToPmDoc(liveSource);
-    const liveTable = liveDoc.child(1);
-    expect(liveTable?.type.name).toBe("table");
-    expect(liveTable?.childCount).toBe(3);
-    expect(liveTable?.firstChild?.childCount).toBe(14);
-    expect(liveSource.split("\n").filter((line) => line.startsWith("|")).length).toBe(4);
-    expect(liveSource).not.toContain("| --- | --- |\n| ---");
-
-    expect(core.undo()).not.toBeNull();
-    const undoSource = core.snapshot().logicalSource;
-    const undoDoc = markdownToPmDoc(undoSource);
-    const undoTable = undoDoc.child(1);
-    expect(undoTable?.type.name).toBe("table");
-    expect(undoTable?.childCount).toBe(3);
-    expect(undoTable?.firstChild?.childCount).toBe(14);
-    expect(undoSource.split("\n").filter((line) => line.startsWith("|")).length).toBe(4);
   });
 
   it("publishes selection-derived heading and mark state", async () => {
@@ -759,75 +502,6 @@ describe("MarkdownEditor Phase 1B proof", () => {
     expect(screen.queryByText("[toc]")).not.toBeInTheDocument();
   });
 
-  it("keeps ordinary fenced code on the native surface when double-clicked", async () => {
-    const onSourceJump = vi.fn();
-    const source = "Intro\n\n```text\nprotected block\n```\n";
-    const core = MarkdownDocumentCore.create({
-      documentId: "/tmp/example.md",
-      initialLogicalSource: source,
-    });
-    render(
-      <BlockDraftProvider registry={createBlockDraftRegistry()}>
-        <MarkdownEditor text={source} onChange={vi.fn()} onSourceJump={onSourceJump} core={core} />
-      </BlockDraftProvider>,
-    );
-
-    fireEvent.doubleClick(await screen.findByText("protected block"));
-
-    // Contract 14 CE-3: ordinary fenced code is one native editable PM node.
-    // No separate protected code form opens and no Source-mode jump fires.
-    expect(document.querySelector('[data-testid="markdown-code-editor"]')).toBeNull();
-    expect(screen.queryByTestId("markdown-code-editor")).not.toBeInTheDocument();
-    expect(onSourceJump).not.toHaveBeenCalled();
-    const textbox = screen.getByRole("textbox", { name: "Markdown Hybrid editor" });
-    expect(textbox).toBeInTheDocument();
-  });
-
-  it("does not offer a protected Source action for ordinary fenced code", async () => {
-    const source = "Intro\n\n```text\nprotected block\n```\n";
-    const onSourceJump = vi.fn();
-    const core = MarkdownDocumentCore.create({
-      documentId: "/tmp/example.md",
-      initialLogicalSource: source,
-    });
-    render(
-      <BlockDraftProvider registry={createBlockDraftRegistry()}>
-        <MarkdownEditor text={source} onChange={vi.fn()} onSourceJump={onSourceJump} core={core} />
-      </BlockDraftProvider>,
-    );
-
-    // Ordinary code is a native node now — the protected Source action is gone.
-    await screen.findByText("protected block");
-    expect(screen.queryByRole("button", { name: "Source" })).not.toBeInTheDocument();
-  });
-
-  it("keeps indented code editable through protected fallback without losing indentation", async () => {
-    const source = "    first\n      second\n";
-    const core = MarkdownDocumentCore.create({
-      documentId: "/tmp/indented-code.md",
-      initialLogicalSource: source,
-    });
-    render(
-      <BlockDraftProvider registry={createBlockDraftRegistry()}>
-        <MarkdownEditor text={source} core={core} onChange={vi.fn()} />
-      </BlockDraftProvider>,
-    );
-
-    const protectedFrame = document.querySelector<HTMLElement>(
-      '[data-vr-protected-preview="code-raw-fallback"]',
-    );
-    expect(protectedFrame).not.toBeNull();
-    fireEvent.doubleClick(protectedFrame!);
-    const editor = await screen.findByTestId("markdown-code-editor");
-    expect(editor).toBeInTheDocument();
-    expect(screen.getByTestId("md-code-content")).toHaveValue("first\n  second");
-    fireEvent.change(screen.getByTestId("md-code-content"), {
-      target: { value: "Xfirst\n  second" },
-    });
-    fireEvent.click(screen.getByTestId("md-code-done"));
-    await waitFor(() => expect(core.snapshot().logicalSource).toBe("    Xfirst\n      second\n"));
-  });
-
   it("routes tilde Mermaid & unterminated fences through protected editors", async () => {
     const mermaid = "~~~mermaid\ngraph TD; A-->B;\n~~~\n";
     const core = MarkdownDocumentCore.create({
@@ -873,82 +547,6 @@ describe("MarkdownEditor Phase 1B proof", () => {
     expect(screen.getByTestId("md-code-content")).toHaveValue("const x = 1;");
   });
 
-  it("keeps raw HTML visible as source-owned text", async () => {
-    render(
-      <MarkdownEditor
-        text={
-          'Intro\n\n<section data-vr-dogfood="html">\n  <strong>Raw HTML</strong>\n</section>\n'
-        }
-        onChange={vi.fn()}
-      />,
-    );
-
-    expect(await screen.findByText(/<section data-vr-dogfood="html">/)).toBeInTheDocument();
-    expect(screen.getByText(/<strong>Raw HTML<\/strong>/)).toBeInTheDocument();
-  });
-
-  it("renders protected lists as preview lists instead of raw numbered text", async () => {
-    render(
-      <MarkdownEditor
-        text={
-          "## Tasks\n\n1. Red: add tests\n2. Green: implement\n\n- normalize project_slug\n- write drafts\n"
-        }
-        onChange={vi.fn()}
-      />,
-    );
-
-    await waitFor(() => expect(screen.getAllByRole("list")).toHaveLength(2));
-    expect(screen.getByText("Red: add tests")).toBeInTheDocument();
-    expect(screen.getByText("normalize project_slug")).toBeInTheDocument();
-    expect(screen.queryByText("1. Red: add tests")).not.toBeInTheDocument();
-  });
-
-  it("keeps ordinary bullet and ordered list text editable", async () => {
-    const onChange = vi.fn();
-    let view: EditorView | null = null;
-    render(
-      <MarkdownEditor
-        text={"- Bullet one\n- Bullet two\n\n1. Ordered one\n2. Ordered two\n"}
-        onChange={onChange}
-        onEditorReady={(next) => {
-          view = next;
-        }}
-      />,
-    );
-
-    await waitFor(() => expect(screen.getAllByRole("list")).toHaveLength(2));
-    expect(screen.getByText("Bullet two").closest("[data-vr-protected-block]")).toBeNull();
-
-    view?.dispatch(view.state.tr.insertText(" edited", textNodeEnd(view, "Bullet two")));
-
-    await waitFor(() =>
-      expect(onChange).toHaveBeenLastCalledWith(
-        "- Bullet one\n- Bullet two edited\n\n1. Ordered one\n2. Ordered two\n",
-      ),
-    );
-  });
-
-  it("keeps blockquote text editable", async () => {
-    const onChange = vi.fn();
-    let view: EditorView | null = null;
-    render(
-      <MarkdownEditor
-        text={"> Quote body\n"}
-        onChange={onChange}
-        onEditorReady={(next) => {
-          view = next;
-        }}
-      />,
-    );
-
-    await screen.findByText("Quote body");
-    expect(screen.getByText("Quote body").closest("[data-vr-protected-block]")).toBeNull();
-
-    view?.dispatch(view.state.tr.insertText(" edited", textNodeEnd(view, "Quote body")));
-
-    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith("> Quote body edited\n"));
-  });
-
   it("toggles rendered task checkboxes into the Markdown source", async () => {
     const onChange = vi.fn();
     render(<MarkdownEditor text={"- [x] Done task\n- [ ] Open task\n"} onChange={onChange} />);
@@ -962,120 +560,6 @@ describe("MarkdownEditor Phase 1B proof", () => {
 
     await waitFor(() =>
       expect(onChange).toHaveBeenLastCalledWith("- [x] Done task\n- [x] Open task\n"),
-    );
-  });
-
-  it("renders protected fenced code through the preview code block", async () => {
-    render(
-      <MarkdownEditor
-        text={
-          "Command:\n\n```powershell\npnpm test -- src/tests/studio-hyperframes.test.mjs\n```\n"
-        }
-        onChange={vi.fn()}
-      />,
-    );
-
-    expect(await screen.findByText("powershell")).toBeInTheDocument();
-    expect(
-      screen.getByText("pnpm test -- src/tests/studio-hyperframes.test.mjs"),
-    ).toBeInTheDocument();
-    expect(screen.queryByText("```powershell")).not.toBeInTheDocument();
-  });
-
-  it("keeps ordinary fenced code natively editable in place (CE-3)", async () => {
-    let view: EditorView | null = null;
-    const onChange = vi.fn();
-    render(
-      <MarkdownEditor
-        text={"Intro\n\n```ts\nconst x = 1;\n```\n"}
-        onChange={onChange}
-        onEditorReady={(next) => {
-          view = next;
-        }}
-      />,
-    );
-
-    expect(await screen.findByText("const x = 1;")).toBeInTheDocument();
-    expect(view).not.toBeNull();
-    expect(view?.state.doc.child(1).type.name).toBe("code_fence");
-    // The fence content is plain text in the ProseMirror doc — clickable/editable directly.
-    const textbox = screen.getByRole("textbox", { name: "Markdown Hybrid editor" });
-    expect(textbox).toBeInTheDocument();
-    expect(document.querySelector(".vr-pm-code-fence")).not.toBeNull();
-    expect(document.querySelector("[data-testid='markdown-code-editor']")).toBeNull();
-  });
-
-  it("commits native code-fence typing through the core (CE-3)", async () => {
-    let view: EditorView | null = null;
-    const core = MarkdownDocumentCore.create({
-      documentId: "/tmp/code-fence-native.md",
-      initialLogicalSource: "Intro\n\n```ts\nconst x = 1;\n```\n",
-    });
-    render(
-      <MarkdownEditor
-        text={"Intro\n\n```ts\nconst x = 1;\n```\n"}
-        core={core}
-        onChange={vi.fn()}
-        onEditorReady={(next) => {
-          view = next;
-        }}
-      />,
-    );
-
-    await waitFor(() => expect(view).not.toBeNull());
-    const viewNow = view!;
-    const fence = viewNow.state.doc.child(1);
-    const text = fence.textContent;
-    // The code_fence is a block node; its text content starts at (block pos + 1).
-    let fencePos = -1;
-    viewNow.state.doc.descendants((node, pos) => {
-      if (node.type.name === "code_fence") {
-        fencePos = pos;
-        return false;
-      }
-      return true;
-    });
-    expect(fencePos).toBeGreaterThan(0);
-    const contentStart = fencePos + 1;
-    viewNow.dispatch(viewNow.state.tr.insertText("!", contentStart + text.length));
-    await waitFor(() => expect(core.snapshot().logicalSource).toContain("const x = 1;!"));
-    expect(core.snapshot().logicalSource).toContain("```ts\n");
-    void text;
-  });
-
-  it("keeps strikethrough inline-formatting prose editable", async () => {
-    const onChange = vi.fn();
-    let view: EditorView | null = null;
-    render(
-      <MarkdownEditor
-        text={
-          'Plain prose should be clickable and editable. Inline formatting should render normally: **bold**, *italic*, ~~deleted text~~, `inline code`, and [a link](https://example.com "Example").\n'
-        }
-        onChange={onChange}
-        onEditorReady={(next) => {
-          view = next;
-        }}
-      />,
-    );
-
-    const deletedText = await screen.findByText("deleted text");
-    expect(deletedText.closest("[data-vr-protected-block]")).toBeNull();
-    expect(deletedText.closest("s,del")).toBeInTheDocument();
-
-    view?.dispatch(
-      view.state.tr.insertText(
-        " edited",
-        textEnd(
-          view,
-          "Plain prose should be clickable and editable. Inline formatting should render normally: bold, italic, deleted text, inline code, and a link.",
-        ),
-      ),
-    );
-
-    await waitFor(() =>
-      expect(onChange.mock.calls.at(-1)?.[0]).toContain(
-        'Plain prose should be clickable and editable. Inline formatting should render normally: **bold**, *italic*, ~~deleted text~~, `inline code`, and [a link](https://example.com "Example"). edited',
-      ),
     );
   });
 

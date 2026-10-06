@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { EditorState, TextSelection } from "prosemirror-state";
-import { toggleMark } from "prosemirror-commands";
 import { parseHtmlToPm, htmlVisualSchema } from "./htmlPmParse";
 import { innerFromDoc } from "./HtmlSafeBlockEditor";
 
@@ -28,66 +27,9 @@ const applyLink = (inner: string, needle: string, href: string): string => {
 };
 
 describe("add-link mark round-trip", () => {
-  it("wraps the selected text in an anchor", () => {
-    expect(applyLink("Hello world", "world", "https://example.com/x")).toBe(
-      `Hello <a href="https://example.com/x">world</a>`,
-    );
-  });
-
   it("escapes a hostile href so it cannot break the attribute", () => {
     const out = applyLink("Hello world", "Hello", `x" onmouseover="alert(1)`);
     expect(out).not.toMatch(/onmouseover="alert/);
     expect(out).toContain("&quot;");
-  });
-
-  it("serializes real bold-plus-link marks with link outermost", () => {
-    const doc = parseHtmlToPm(`<p><a href="https://example.test">world</a></p>`, 0);
-    let state = EditorState.create({ doc });
-    const from = 1;
-    const to = from + "world".length;
-    state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, from, to)));
-    expect(
-      toggleMark(htmlVisualSchema.marks.strong)(state, (tr) => {
-        state = state.apply(tr);
-      }),
-    ).toBe(true);
-    expect(innerFromDoc("p", state.doc)).toBe(
-      `<a href="https://example.test"><strong>world</strong></a>`,
-    );
-  });
-
-  it("bolds only selected link text without splitting the authored anchor", () => {
-    const doc = parseHtmlToPm(`<p><a href="https://example.test">hello world</a></p>`, 0);
-    let state = EditorState.create({ doc });
-    const from = 1 + "hello ".length;
-    const to = from + "world".length;
-    state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, from, to)));
-    expect(
-      toggleMark(htmlVisualSchema.marks.strong)(state, (tr) => {
-        state = state.apply(tr);
-      }),
-    ).toBe(true);
-    expect(innerFromDoc("p", state.doc)).toBe(
-      `<a href="https://example.test">hello <strong>world</strong></a>`,
-    );
-  });
-
-  it("removes bold from selected link text without splitting the authored anchor", () => {
-    const doc = parseHtmlToPm(
-      `<p><a href="https://example.test"><strong>hello world</strong></a></p>`,
-      0,
-    );
-    let state = EditorState.create({ doc });
-    const from = 1 + "hello ".length;
-    const to = from + "world".length;
-    state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, from, to)));
-    expect(
-      toggleMark(htmlVisualSchema.marks.strong)(state, (tr) => {
-        state = state.apply(tr);
-      }),
-    ).toBe(true);
-    expect(innerFromDoc("p", state.doc)).toBe(
-      `<a href="https://example.test"><strong>hello </strong>world</a>`,
-    );
   });
 });

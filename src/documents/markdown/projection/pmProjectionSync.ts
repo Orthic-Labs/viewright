@@ -88,22 +88,28 @@ export function commitPmTransactionToCore(
       expectedRevision: transactionMeta.expectedRevision,
     });
   }
+  const currentSource = core.snapshot().logicalSource;
   let edits: readonly MarkdownTextEdit[] = transactionMeta.transaction
     ? (computeCodeFenceTransactionPatches(before, transactionMeta.transaction) ??
-      collectEditsFromBlocks(before, after))
-    : collectEditsFromBlocks(before, after);
-  const currentSource = core.snapshot().logicalSource;
-  // Validate local edits against fallback only when fallback is cheap
-  // to compute. For typing hot path, fallback is not supplied.
+      collectEditsFromBlocks(before, after, currentSource))
+    : collectEditsFromBlocks(before, after, currentSource);
+  // Structural split/join can leave source ranges & prefixes from an earlier PM revision.
+  // Validate those edits against current serialization; ordinary typing keeps its local path.
   const fallbackString =
     typeof transactionMeta.fallbackSource === "function"
-      ? undefined
+      ? before.childCount !== after.childCount
+        ? transactionMeta.fallbackSource()
+        : undefined
       : transactionMeta.fallbackSource;
-  if (
-    edits.length > 0 &&
-    fallbackString !== undefined &&
-    applyLogicalEdits(currentSource, edits) !== fallbackString
-  ) {
+  let localMatches = true;
+  if (edits.length > 0 && fallbackString !== undefined) {
+    try {
+      localMatches = applyLogicalEdits(currentSource, edits) === fallbackString;
+    } catch {
+      localMatches = false;
+    }
+  }
+  if (!localMatches && fallbackString !== undefined) {
     pmFallbackCount++;
     console.warn("pmProjectionSync: local patch mismatch, falling back", {
       edits: edits.length,
@@ -212,6 +218,7 @@ function applyLogicalEdits(source: string, edits: readonly MarkdownTextEdit[]): 
 function collectEditsFromBlocks(
   before: ProseMirrorNode,
   after: ProseMirrorNode,
+  currentSource: string,
 ): MarkdownTextEdit[] {
   const out: MarkdownTextEdit[] = [];
   const beforeBlocks: ProseMirrorNode[] = [];
@@ -230,7 +237,19 @@ function collectEditsFromBlocks(
       const range = readPmBlockRangeAttrs(a);
       if (!range) continue;
       const prefix = String(b.attrs.prefix ?? "");
-      const edit = computePmSourcePatch(b, prefix, serializeBlockToMarkdown);
+      const previous = serializeBlockToMarkdown(a);
+      // Own commits preserve the live PM tree, so its original range/rawSource attrs can lag
+      // repeated typing. Diff actual pre-edit content against current source rather than replaying
+      // an old raw slice. A shifted block uses the existing whole-document fallback.
+      if (currentSource.slice(range.sourceFrom, range.sourceFrom + previous.length) !== previous)
+        return [];
+      const serialized = serializeBlockToMarkdown(b);
+      const rebased = b.type.create(
+        { ...b.attrs, rawSource: previous, sourceTo: range.sourceFrom + previous.length },
+        b.content,
+        b.marks,
+      );
+      const edit = computePmSourcePatch(rebased, prefix, () => serialized);
       if (edit) out.push(edit);
     }
     return out;

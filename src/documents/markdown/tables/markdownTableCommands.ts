@@ -207,9 +207,24 @@ function guardedTableCommand(
 ): Command {
   return (state, dispatch) => {
     const context = getMarkdownTableContext(state);
-    return context
-      ? legal(context) && command(state, dispatch ? dispatchTableTransaction(dispatch) : undefined)
-      : false;
+    if (!context || !legal(context)) return false;
+    if (!dispatch) return command(state);
+    const tablePosition = selectedRect(state).tableStart - 1;
+    return command(state, (tr) => {
+      // GFM always treats first row as header, including after inserting/deleting above it.
+      // Keep live cells consistent with saved Markdown & subsequent projection.
+      const table = tr.doc.nodeAt(tablePosition);
+      table?.forEach((row, rowOffset, rowIndex) => {
+        const cellType =
+          rowIndex === 0 ? state.schema.nodes.table_header : state.schema.nodes.table_cell;
+        if (!cellType) return;
+        row.forEach((cell, cellOffset) => {
+          if (cell.type !== cellType)
+            tr.setNodeMarkup(tablePosition + rowOffset + cellOffset + 2, cellType, cell.attrs);
+        });
+      });
+      dispatchTableTransaction(dispatch)(tr);
+    });
   };
 }
 

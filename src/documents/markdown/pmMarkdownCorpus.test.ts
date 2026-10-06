@@ -23,14 +23,6 @@ function collectProtected(nodes: PmMarkdownNode[]): PmMarkdownNode[] {
 }
 
 describe("Markdown Hybrid Phase 1A corpus", () => {
-  it("does not silently fall back for ordinary project docs", () => {
-    const source = "# Architecture\n\nParagraph with **mark** and [link](./x.md).\n";
-    const pm = markdownToPmJson(source);
-    expect(pm.fallbackReason).toBeUndefined();
-    expect(pm.opaqueBlocks).toBeUndefined();
-    expect(pm.source).toBe(source);
-  });
-
   it("marks unsupported inline html with an explicit fallback reason", () => {
     const pm = markdownToPmJson("Paragraph with <custom-element>raw</custom-element>.\n");
     expect(pm.opaqueBlocks?.[0]?.reason).toMatch(/unsupported|raw/i);

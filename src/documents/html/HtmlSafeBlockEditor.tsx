@@ -1,4 +1,11 @@
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import { EditorState, Plugin, PluginKey, TextSelection } from "prosemirror-state";
 import { toggleMark } from "prosemirror-commands";
 import { history, redo, undo } from "prosemirror-history";
@@ -8,7 +15,7 @@ import { EditorView } from "prosemirror-view";
 import { useBlockDrafts } from "../../app/BlockDraftContext";
 import type { BlockDraftIdentity, BlockDraftSnapshot } from "../../app/blockDrafts";
 import { htmlVisualSchema, parseHtmlToPm } from "./htmlPmParse";
-import { sanitizeHtmlPasteFragment } from "./htmlVisualSanitize";
+import { sanitizeHtmlForVisual, sanitizeHtmlPasteFragment } from "./htmlVisualSanitize";
 import { trackHtmlProseMirror } from "./htmlResourceLifecycle";
 import {
   htmlTextOffsetFromPoint,
@@ -246,14 +253,16 @@ export function HtmlSafeBlockEditor({
       trackHtmlProseMirror(-1);
     }
     // Inline in-frame targets use a fragment doc; container targets keep block semantics.
-    const inlineFragment = isInframe && isInlineTargetTag(tag);
+    const inlineFragment = isInframe && isInlineTargetTag(tag, snapshotCurrentTextRef.current);
     const editorSchema = inlineFragment ? htmlInlineSchema : htmlVisualSchema;
+    // The authored cell is already the editor host. Parsing it through a table wrapper would
+    // flatten its block children into the visual table schema's inline-only cell nodes.
+    const blockCell = isInframe && (tag === "td" || tag === "th") && !inlineFragment;
+    const parseBlockFragment = (fragment: string, revision: number) =>
+      parseHtmlToPm(blockCell ? sanitizeHtmlForVisual(fragment) : wrapped(tag, fragment), revision);
     const initial = inlineFragment
       ? parseInframeInline(snapshotCurrentTextRef.current, Number(snapshot.originalRevision) || 0)
-      : parseHtmlToPm(
-          wrapped(tag, snapshotCurrentTextRef.current),
-          Number(snapshot.originalRevision) || 0,
-        );
+      : parseBlockFragment(snapshotCurrentTextRef.current, Number(snapshot.originalRevision) || 0);
     const markdownRules = markdownBlockRulesPlugin(currentTagRef, changeBlockTypeRef);
     const paste = new Plugin({
       key: new PluginKey("htmlSafeBlockPaste"),
@@ -265,7 +274,7 @@ export function HtmlSafeBlockEditor({
           const pasted = sanitizeHtmlPasteFragment(html);
           const parsed = inlineFragment
             ? parseInframeInline(pasted, 0)
-            : parseHtmlToPm(wrapped(tag, pasted), 0);
+            : parseBlockFragment(pasted, 0);
           view.dispatch(view.state.tr.replaceSelection(parsed.slice(0, parsed.content.size)));
           return true;
         },
@@ -285,10 +294,27 @@ export function HtmlSafeBlockEditor({
               paste,
             ],
           });
+    const previewImageSources = new Map<string, string>();
+    for (const image of Array.from(mount.querySelectorAll("img[data-vr-authored-src]"))) {
+      previewImageSources.set(
+        image.getAttribute("data-vr-authored-src") ?? "",
+        image.getAttribute("src") ?? "",
+      );
+    }
     const view = new EditorView(
       { mount },
       {
         state: nextState,
+        nodeViews: {
+          image(node) {
+            const image = mount.ownerDocument.createElement("img");
+            image.setAttribute("data-vr-authored-src", node.attrs.src);
+            image.setAttribute("src", previewImageSources.get(node.attrs.src) ?? node.attrs.src);
+            if (node.attrs.alt) image.setAttribute("alt", node.attrs.alt);
+            if (node.attrs.title) image.setAttribute("title", node.attrs.title);
+            return { dom: image };
+          },
+        },
         dispatchTransaction(transaction) {
           if (view.isDestroyed) return;
           const next = view.state.apply(transaction);
@@ -473,9 +499,10 @@ export function HtmlSafeBlockEditor({
     if (view)
       drafts.update({
         identity,
-        currentText: isInlineTargetTag(tag)
-          ? serializeInframeInline(view.state.doc as ReturnType<typeof parseInframeInline>)
-          : innerFromDoc(tag, view.state.doc),
+        currentText:
+          isInlineTargetTag(tag) || (isInframe && isInlineTargetTag(tag, snapshot.originalText))
+            ? serializeInframeInline(view.state.doc as ReturnType<typeof parseInframeInline>)
+            : innerFromDoc(tag, view.state.doc),
         targetTag: targetTagRef.current,
       });
     const result = await drafts.resolve(identity, "manual-save", "done");
@@ -485,7 +512,7 @@ export function HtmlSafeBlockEditor({
   const changeBlockType = (nextTag: string) => {
     const view = viewRef.current;
     const currentInner = view
-      ? isInframe && isInlineTargetTag(tag)
+      ? isInframe && isInlineTargetTag(tag, snapshot.originalText)
         ? serializeInframeInline(view.state.doc as ReturnType<typeof parseInframeInline>)
         : innerFromDoc(tag, view.state.doc)
       : snapshot.currentText;
@@ -629,6 +656,14 @@ export function HtmlSafeBlockEditor({
     onRichOp?.({ kind: "setAttribute", name, value: attributeValue });
     setPropertiesOpen(false);
   };
+  const dismissOverlayOnEscape = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (propertiesOpen) setPropertiesOpen(false);
+    else setPrompt(null);
+    viewRef.current?.focus();
+  };
 
   const originalTag = snapshot.blockKind.replace(/^html:/, "").toLowerCase();
   const editorStyle = editorTypographyForTag(tag, originalTag, visualStyle);
@@ -657,6 +692,7 @@ export function HtmlSafeBlockEditor({
           <div
             className="absolute left-1/2 top-2 z-20 flex -translate-x-1/2 items-center gap-1 rounded border border-copper bg-panel-2 p-1 text-xs shadow-xl"
             data-testid="html-rich-edit-prompt"
+            onKeyDown={dismissOverlayOnEscape}
           >
             <span className="px-1 text-muted">
               {prompt.kind === "link" || prompt.kind === "addLink" ? "Link URL" : "Image URL"}
@@ -706,6 +742,7 @@ export function HtmlSafeBlockEditor({
             className="absolute left-1/2 top-2 z-20 w-72 -translate-x-1/2 rounded border border-copper bg-panel-2 p-2 text-xs shadow-xl"
             role="group"
             aria-label="HTML properties"
+            onKeyDown={dismissOverlayOnEscape}
             onMouseDown={(event) => event.stopPropagation()}
             onClick={(event) => event.stopPropagation()}
           >
@@ -887,7 +924,10 @@ export function HtmlSafeBlockEditor({
         </p>
       )}
       {prompt && (
-        <div className="absolute left-0 top-full z-20 mt-1 flex items-center gap-1 rounded border border-copper bg-panel-2 p-1 text-xs shadow-xl">
+        <div
+          className="absolute left-0 top-full z-20 mt-1 flex items-center gap-1 rounded border border-copper bg-panel-2 p-1 text-xs shadow-xl"
+          onKeyDown={dismissOverlayOnEscape}
+        >
           <span className="px-1 text-muted">
             {prompt.kind === "link" || prompt.kind === "addLink" ? "Link URL" : "Image URL"}
           </span>
@@ -936,6 +976,7 @@ export function HtmlSafeBlockEditor({
           className="absolute left-0 top-full z-20 mt-1 w-72 rounded border border-copper bg-panel-2 p-2 text-xs shadow-xl"
           role="group"
           aria-label="HTML properties"
+          onKeyDown={dismissOverlayOnEscape}
           onMouseDown={(event) => event.stopPropagation()}
           onClick={(event) => event.stopPropagation()}
         >

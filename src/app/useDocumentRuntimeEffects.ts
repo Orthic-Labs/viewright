@@ -113,6 +113,16 @@ export function useDocumentRuntimeEffects({
     if (nativeAutomationOwnsSession()) return;
     const untitledPaths = openDocs.map((d) => d.path).filter(isUntitled);
     localStorage.setItem("vr.session.open", JSON.stringify(untitledPaths));
+    localStorage.setItem(
+      "vr.session.formats",
+      JSON.stringify(
+        Object.fromEntries(
+          openDocs
+            .filter((doc) => isUntitled(doc.path) && doc.format === "md")
+            .map((doc) => [doc.path, doc.format]),
+        ),
+      ),
+    );
     if (activePath && isUntitled(activePath)) {
       localStorage.setItem("vr.session.active", activePath);
     } else {
@@ -184,6 +194,19 @@ export function useDocumentRuntimeEffects({
         } catch {
           /* ignore */
         }
+        let markdownDraftPaths = new Set<string>();
+        try {
+          const formats: unknown = JSON.parse(localStorage.getItem("vr.session.formats") ?? "{}");
+          if (formats && typeof formats === "object" && !Array.isArray(formats)) {
+            markdownDraftPaths = new Set(
+              Object.entries(formats)
+                .filter(([path, format]) => isUntitled(path) && format === "md")
+                .map(([path]) => path),
+            );
+          }
+        } catch {
+          /* Older or malformed session metadata restores as plain text. */
+        }
         const savedActive = localStorage.getItem("vr.session.active");
         const paths = [...new Set(sessionPaths)];
 
@@ -192,7 +215,15 @@ export function useDocumentRuntimeEffects({
           setOpenDocs((prev) =>
             prev.some((x) => x.path === path)
               ? prev
-              : [...prev, { path, displayName: docTitle(path), format: "txt", content: "" }],
+              : [
+                  ...prev,
+                  {
+                    path,
+                    displayName: docTitle(path),
+                    format: markdownDraftPaths.has(path) ? "md" : "txt",
+                    content: "",
+                  },
+                ],
           );
           writeEdits((e) => ({ ...e, [path]: draft }));
           setViews((v) => ({ ...v, [path]: "preview" }));

@@ -66,6 +66,23 @@ export function MarkdownCoreProvider({
     core.replaceFromExternal(initialText);
   }, [core, initialText]);
 
+  useEffect(() => {
+    if (
+      import.meta.env.VITE_VIEWRIGHT_BROWSER_QA !== "1" ||
+      new URLSearchParams(window.location.search).get("qa") !== "1"
+    )
+      return;
+    let cancelled = false;
+    let stop: (() => void) | undefined;
+    void import("./qaCoreObservation").then(({ observeQaMarkdownCore }) => {
+      if (!cancelled) stop = observeQaMarkdownCore(documentId, core);
+    });
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, [core, documentId]);
+
   // Mount-generation ownership: React 19 StrictMode mounts, unmounts,
   // and immediately remounts this provider synchronously (in the same
   // tick, with no render in between) to flush out lifecycle bugs. A

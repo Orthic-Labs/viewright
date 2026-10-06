@@ -18,16 +18,6 @@ afterEach(() => cleanup());
 const SOURCE = "```ts\nconst x = 1;\n```\n";
 
 describe("MarkdownRawFenceEditor", () => {
-  it("renders language + content fields", () => {
-    const core = MarkdownDocumentCore.create({
-      documentId: "t",
-      initialLogicalSource: SOURCE,
-    });
-    const { container } = render(editor(core));
-    const editorElement = container.querySelector('[data-testid="markdown-code-editor"]');
-    expect(editorElement).toBeTruthy();
-  });
-
   it("updates the language only on Done", async () => {
     const core = MarkdownDocumentCore.create({
       documentId: "t",
@@ -41,21 +31,6 @@ describe("MarkdownRawFenceEditor", () => {
     expect(core.snapshot().logicalSource.startsWith("```ts")).toBe(true);
     fireEvent.click(container.querySelector('[data-testid="md-code-done"]')!);
     await waitFor(() => expect(core.snapshot().logicalSource.startsWith("```rust")).toBe(true));
-  });
-
-  it("updates the content", () => {
-    const core = MarkdownDocumentCore.create({
-      documentId: "t",
-      initialLogicalSource: SOURCE,
-    });
-    const { container } = render(editor(core));
-    const content = container.querySelector(
-      '[data-testid="md-code-content"]',
-    ) as HTMLTextAreaElement;
-    fireEvent.change(content, { target: { value: "let y = 2;" } });
-    expect(core.snapshot().logicalSource).not.toContain("let y = 2;");
-    fireEvent.click(container.querySelector('[data-testid="md-code-cancel"]')!);
-    expect(core.snapshot().logicalSource).toBe(SOURCE);
   });
 
   it("commits once with Ctrl+Enter", async () => {

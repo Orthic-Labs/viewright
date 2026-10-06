@@ -6,7 +6,6 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { SettingsPanel } from "./SettingsPanel";
 import { SettingsProvider } from "./settings";
-import * as platform from "../platform";
 
 const openExternal = vi.fn(async () => {});
 const secureStore = vi.hoisted(() => ({
@@ -188,76 +187,6 @@ describe("SettingsPanel editor settings", () => {
     expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").fontFamily).toBe("geist");
   });
 
-  it("opens on About and groups app tools before preferences", () => {
-    const onClose = vi.fn();
-    renderSettingsPanel(onClose);
-
-    expect(screen.getByRole("dialog", { name: "Settings" })).toHaveAttribute("aria-modal", "true");
-    expect(screen.getByRole("button", { name: "About" })).toHaveClass("bg-panel-2");
-    expect(screen.getByRole("button", { name: "About" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByText(/Your documents, opened locally/)).toBeInTheDocument();
-    expect(screen.getByText("App updates")).toBeInTheDocument();
-    expect(screen.getByText("Update license")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Updates" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "About" })).not.toBeInTheDocument();
-    expect(screen.getByText("App")).toBeInTheDocument();
-    expect(screen.getByText("Preferences")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "File associations" })).not.toBeInTheDocument();
-    expect(screen.queryByText(/Build /)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Appearance" })).not.toBeInTheDocument();
-    expect(screen.queryByText("Document font")).not.toBeInTheDocument();
-    expect(screen.queryByText("Spell check")).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Theme" }));
-    expect(screen.getByRole("button", { name: "Theme: Paper" })).toBeInTheDocument();
-    expect(screen.queryByText("Shell")).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Typography" }));
-    expect(screen.getByLabelText("Reading line height")).toBeInTheDocument();
-    // The reading font moved to the document's Aa menu; Settings no longer offers fonts.
-    expect(screen.queryByText("Document font")).not.toBeInTheDocument();
-    expect(screen.queryByText("Theme presets")).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Editor" }));
-    expect(screen.getByText("Spell check")).toBeInTheDocument();
-    expect(screen.getByText("Word wrap")).toBeInTheDocument();
-    expect(screen.queryByText("Document font")).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "About" }));
-    expect(screen.getByText("Update license")).toBeInTheDocument();
-    expect(screen.queryByText("Spell check")).not.toBeInTheDocument();
-
-    fireEvent.keyDown(screen.getByRole("dialog", { name: "Settings" }), { key: "Escape" });
-    expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it("shows compact file associations as its own native app section", async () => {
-    vi.spyOn(platform, "isMac").mockReturnValue(true);
-    nativeLicense.inTauri.mockReturnValue(true);
-    renderSettingsPanel();
-
-    fireEvent.click(screen.getByRole("button", { name: "File associations" }));
-
-    expect(screen.getByText("Open by default")).toBeInTheDocument();
-    expect(screen.getByText("Select all formats")).toBeInTheDocument();
-    expect(screen.queryByText("macOS file associations")).not.toBeInTheDocument();
-    expect(await screen.findByText("86 file types")).toBeVisible();
-  });
-
-  it("shows the same dedicated section on Windows without macOS-only controls", async () => {
-    vi.spyOn(platform, "isMac").mockReturnValue(false);
-    vi.spyOn(platform, "isWindows").mockReturnValue(true);
-    nativeLicense.inTauri.mockReturnValue(true);
-    renderSettingsPanel();
-
-    fireEvent.click(screen.getByRole("button", { name: "File associations" }));
-
-    expect(screen.getByText("Open by default")).toBeInTheDocument();
-    expect(screen.getByText(/Windows protects default-app choices/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open Windows Default Apps" })).toBeVisible();
-    expect(screen.queryByText("Select all formats")).not.toBeInTheDocument();
-  });
-
   it("keeps keyboard focus inside the settings dialog", () => {
     renderSettingsPanel();
 
@@ -271,31 +200,6 @@ describe("SettingsPanel editor settings", () => {
 
     fireEvent.keyDown(dialog, { key: "Tab", shiftKey: true });
     expect(last).toHaveFocus();
-  });
-
-  it("applies one theme to shell and documents, with finite accent colors", () => {
-    renderSettingsPanel();
-    fireEvent.click(screen.getByRole("button", { name: "Theme" }));
-
-    fireEvent.click(screen.getByRole("button", { name: "Theme: Black & Grey" }));
-    fireEvent.click(screen.getByRole("button", { name: "Interface accent: Iris" }));
-    fireEvent.click(screen.getByRole("button", { name: "Code accent: Teal" }));
-
-    const saved = JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}");
-    expect(saved.themeId).toBe("black-grey");
-    expect(saved.shellThemeId ?? null).toBeNull();
-    expect(saved.bodyThemeId ?? null).toBeNull();
-    expect(saved.primaryAccentId).toBe("iris");
-    expect(saved.secondaryAccentId).toBe("teal");
-
-    const root = document.documentElement;
-    expect(root.style.getPropertyValue("--chrome")).toBe("#050608");
-    expect(root.style.getPropertyValue("--ink")).toBe("#101216");
-    // Black & Grey is dark, so the accents resolve to their dark-mode variants.
-    expect(root.style.getPropertyValue("--copper")).toBe("#A78BFA");
-    expect(root.style.getPropertyValue("--accent-2")).toBe("#5EC8C8");
-    expect(document.querySelector("[data-settings-shell]")).toHaveClass("vr-chrome", "bg-panel");
-    expect(document.querySelector("[data-settings-body]")).toHaveClass("bg-ink");
   });
 
   it("accepts rgb and rgba custom colors when publishing opacity channels", () => {

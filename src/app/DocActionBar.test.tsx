@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup } from "@testing-library/react";
 import { DocumentModeControls, documentMenuCommands } from "./DocActionBar";
@@ -8,9 +8,6 @@ import type { DocxMenuApi } from "../documents/docx/menuApi";
 import { DocStatsPill } from "./shell/DocStatsPill";
 import type { LoadedDocument } from "../documents/types";
 
-// The authoritative behavior test for render isolation: the bar recomputes word-count + dirty from its
-// OWN live-edit subscription (a keystroke flush), not from a prop App passes down — so App never has to
-// re-render on a keystroke. App-level render-count is a weaker manual/DevTools confirmation (see plan).
 function makeStore(initial: Record<string, string>) {
   const vals = { ...initial };
   const subs = new Map<string, Set<() => void>>();
@@ -32,29 +29,8 @@ function makeStore(initial: Record<string, string>) {
 afterEach(() => cleanup());
 
 describe("DocumentModeControls Markdown source fallback", () => {
-  const markdown = () =>
+  const _markdown = () =>
     ({ path: "/t/a.md", displayName: "a", format: "md", content: "# Live" }) as LoadedDocument;
-
-  it("keeps one Editor | Source switch in the same place in both modes", () => {
-    const onChangeView = vi.fn();
-    const { rerender } = render(
-      <DocumentModeControls doc={markdown()} view="preview" onChangeView={onChangeView} />,
-    );
-    const editor = screen.getByRole("button", { name: "Show live editor" });
-    const source = screen.getByRole("button", { name: "Show raw Markdown source" });
-    expect(editor).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(source);
-    expect(onChangeView).toHaveBeenLastCalledWith("source");
-
-    rerender(<DocumentModeControls doc={markdown()} view="source" onChangeView={onChangeView} />);
-    // Same two buttons, same order — only the pressed state moves.
-    expect(screen.getByRole("button", { name: "Show raw Markdown source" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Show live editor" }));
-    expect(onChangeView).toHaveBeenLastCalledWith("preview");
-  });
 
   it("offers MDX Preview | Source", () => {
     const onChangeView = vi.fn();
@@ -67,59 +43,6 @@ describe("DocumentModeControls Markdown source fallback", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Show MDX source" }));
     expect(onChangeView).toHaveBeenCalledWith("source");
-  });
-});
-
-describe("DocStatsPill live edit subscription", () => {
-  const doc = {
-    path: "/t/a.md",
-    displayName: "a",
-    format: "md",
-    content: "one two",
-  } as LoadedDocument;
-
-  it("recomputes the word count from the live store value, not a prop", () => {
-    const store = makeStore({ "/t/a.md": "one two" });
-    render(
-      <DocStatsPill
-        doc={doc}
-        subscribeEdits={store.subscribeEdits}
-        getEditSnapshot={store.getEditSnapshot}
-      />,
-    );
-    expect(screen.getByText("2 words")).toBeInTheDocument();
-
-    act(() => store.set("/t/a.md", "one two three")); // simulate a keystroke flush
-    expect(screen.getByText("3 words")).toBeInTheDocument();
-  });
-
-  it("cycles words, characters and reading time on click", () => {
-    const store = makeStore({ "/t/a.md": "one two" });
-    render(
-      <DocStatsPill
-        doc={doc}
-        subscribeEdits={store.subscribeEdits}
-        getEditSnapshot={store.getEditSnapshot}
-      />,
-    );
-    fireEvent.click(screen.getByText("2 words"));
-    expect(screen.getByText("7 chars")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("7 chars"));
-    expect(screen.getByText("~1 min read")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("~1 min read"));
-    expect(screen.getByText("2 words")).toBeInTheDocument();
-  });
-
-  it("renders nothing for formats without text statistics", () => {
-    const store = makeStore({});
-    const { container } = render(
-      <DocStatsPill
-        doc={{ ...doc, path: "/t/a.pdf", format: "pdf" } as LoadedDocument}
-        subscribeEdits={store.subscribeEdits}
-        getEditSnapshot={store.getEditSnapshot}
-      />,
-    );
-    expect(container).toBeEmptyDOMElement();
   });
 });
 
@@ -199,30 +122,6 @@ describe("DocStatsPill save status", () => {
     onSave: vi.fn(),
     autoSave,
     onToggleAutoSave: vi.fn(),
-  });
-
-  it("shows Saved when clean and a Save button when edited", () => {
-    const clean = status(false);
-    const { rerender } = render(
-      <DocStatsPill
-        doc={doc}
-        subscribeEdits={store.subscribeEdits}
-        getEditSnapshot={store.getEditSnapshot}
-        status={clean}
-      />,
-    );
-    expect(screen.getByText("Saved")).toBeInTheDocument();
-    const edited = status(true);
-    rerender(
-      <DocStatsPill
-        doc={doc}
-        subscribeEdits={store.subscribeEdits}
-        getEditSnapshot={store.getEditSnapshot}
-        status={edited}
-      />,
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Unsaved changes. Save" }));
-    expect(edited.onSave).toHaveBeenCalledOnce();
   });
 
   it("exposes autosave as a switch", () => {

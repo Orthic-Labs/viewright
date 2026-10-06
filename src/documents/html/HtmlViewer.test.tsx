@@ -509,25 +509,6 @@ describe("HtmlViewer find bridge", () => {
     expect(onInspectMenu).not.toHaveBeenCalled();
   });
 
-  it("publishes user double-click edit requests without geometry intents", async () => {
-    const onSafeBlockTarget = vi.fn();
-    render(
-      <HtmlViewer
-        content="<p>Editable block</p>"
-        docPath="D:\\site\\index.html"
-        onSafeBlockTarget={onSafeBlockTarget}
-      />,
-    );
-
-    const iframe = screen.getByTitle("HTML preview") as HTMLIFrameElement;
-    await waitFor(() => expect(iframe.contentDocument?.body).toBeTruthy());
-    iframe.contentDocument!.body.innerHTML = "<p>Editable block</p>";
-    const paragraph = iframe.contentDocument!.querySelector("p")!;
-    act(() => paragraph.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })));
-
-    expect(onSafeBlockTarget).toHaveBeenCalledWith(expect.objectContaining({ tagName: "p" }));
-  });
-
   it("publishes one edit request when native WebKit emits click detail two without dblclick", async () => {
     const onSafeBlockTarget = vi.fn();
     render(

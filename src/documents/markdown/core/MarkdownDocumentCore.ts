@@ -396,21 +396,14 @@ export class MarkdownDocumentCore {
     // Normalize the incoming raw source through the buffer so CRLF
     // line endings are handled exactly like initial construction.
     const newParts = splitRawMarkdownSource(newLogicalSource);
-    const edits: MarkdownTextEdit[] = [
-      {
-        from: 0,
-        to: oldLogical.length,
-        insert: newLogicalSource,
-        inheritMode: "preserve",
-      },
-    ];
-    const applyResult = this.buffer.apply(edits);
-    const newLogical = applyResult.buffer.logicalSource;
-    // Guard: the materialized raw must match the incoming raw when
-    // endings are preserved — protects against accidental LF
-    // normalization on external replacement.
-    void newParts;
-    const changeMap = new MarkdownChangeMap(applyResult.changeMap.codeMirror);
+    // External replacement owns whole raw document, including its BOM. Local edit
+    // insertion rules deliberately strip a leading BOM; applying them here loses
+    // it when old buffer no longer begins with one.
+    const nextBuffer = MarkdownTextBuffer.fromParts(newParts);
+    const newLogical = nextBuffer.logicalSource;
+    const changeMap = new MarkdownChangeMap(
+      ChangeSet.of({ from: 0, to: oldLogical.length, insert: newLogical }, oldLogical.length),
+    );
     const oldMap = this.sourceMap;
     const newMap = reconcileMarkdownSourceMap({
       oldMap,
@@ -419,7 +412,7 @@ export class MarkdownDocumentCore {
       changeMap,
       ids: this.nodeIds,
     });
-    this.buffer = applyResult.buffer;
+    this.buffer = nextBuffer;
     this.sourceMap = newMap;
     this.revisionNumber = newMap.revision;
     this.history.clear();
@@ -476,6 +469,28 @@ export class MarkdownDocumentCore {
     this.buffer = nextBuffer;
     this.sourceMap = newMap;
     this.revisionNumber = newMap.revision;
+    const priorSelection = this.consumeSelectionHint();
+    const selectionHint = priorSelection
+      ? {
+          ...priorSelection,
+          anchor: changeMap.mapPos(
+            Math.max(0, Math.min(oldLogical.length, priorSelection.anchor)),
+            priorSelection.anchor === priorSelection.head
+              ? priorSelection.assoc
+              : priorSelection.anchor < priorSelection.head
+                ? -1
+                : 1,
+          ),
+          head: changeMap.mapPos(
+            Math.max(0, Math.min(oldLogical.length, priorSelection.head)),
+            priorSelection.anchor === priorSelection.head
+              ? priorSelection.assoc
+              : priorSelection.anchor < priorSelection.head
+                ? 1
+                : -1,
+          ),
+        }
+      : null;
     const summary: MarkdownCommitSummary = {
       revision: newMap.revision,
       oldToNew: changeMap.summary.changes,
@@ -486,7 +501,7 @@ export class MarkdownDocumentCore {
       coalesced: false,
       inverseEdits: [],
       forwardEdits: diff,
-      selectionHint: this.consumeSelectionHint(),
+      selectionHint,
     };
     this.notifySubscribers(summary, newMap);
     this.publishCurrentRawSource();

@@ -31,92 +31,14 @@ function command(
   };
 }
 
-describe("MarkdownDocumentCore — construction & snapshot", () => {
-  it("starts in 'ready' lifecycle", () => {
-    const { core } = setup();
-    expect(core.state.lifecycle).toBe("ready");
-  });
 
-  it("snapshot returns the initial logical source", () => {
-    const { core } = setup();
-    const snap = core.snapshot();
-    expect(snap.logicalSource).toBe("# Title\n\nbody\n");
-    expect(snap.sourceMap.revision).toBe(0);
-  });
-
-  it("snapshot rejects after dispose", () => {
-    const { core } = setup();
-    core.dispose();
-    expect(() => core.snapshot()).toThrow();
-  });
-
-  it("subscribes reject after dispose", () => {
-    const { core } = setup();
-    core.dispose();
-    expect(() => core.subscribe(MarkdownSurfaceId.Preview, () => {})).toThrow();
-  });
-});
 
 describe("MarkdownDocumentCore — applyCommand", () => {
-  it("publishes exact raw source once after a local command", () => {
-    const published: string[] = [];
-    const core = MarkdownDocumentCore.create({
-      documentId: DOC,
-      initialLogicalSource: "a\r\nb",
-      publishRawSource: (raw) => published.push(raw),
-    });
-    core.applyCommand(command([{ from: 1, to: 1, insert: "x", inheritMode: "preserve" }]));
-    expect(published).toEqual(["ax\r\nb"]);
-  });
-
-  it("rejects a stale revision-checked command", () => {
-    const { core } = setup("a");
-    expect(() =>
-      core.applyCommand(
-        command([{ from: 1, to: 1, insert: "b", inheritMode: "preserve" }], {
-          expectedRevision: 1,
-        }),
-      ),
-    ).toThrow(/stale command/);
-    expect(core.snapshot().logicalSource).toBe("a");
-  });
-
   it("does not create history or revisions for a no-op", () => {
     const { core } = setup("a");
     core.applyCommand(command([{ from: 0, to: 0, insert: "", inheritMode: "preserve" }]));
     expect(core.snapshot().revision).toBe(0);
     expect(core.canUndo).toBe(false);
-  });
-  it("applies a single insert and bumps revision", () => {
-    const { core } = setup();
-    const summary = core.applyCommand(
-      command([{ from: 0, to: 0, insert: "prelude\n", inheritMode: "preserve" }]),
-    );
-    expect(summary.revision).toBe(1);
-    expect(summary.oldLength).toBe(14);
-    expect(summary.newLength).toBe(22);
-  });
-
-  it("notifies subscribers synchronously", () => {
-    const { core } = setup();
-    let called = 0;
-    core.subscribe(MarkdownSurfaceId.Preview, () => {
-      called++;
-    });
-    core.applyCommand(command([{ from: 0, to: 0, insert: "prelude\n", inheritMode: "preserve" }]));
-    expect(called).toBe(1);
-  });
-
-  it("unsubscribe stops notifications", () => {
-    const { core } = setup();
-    let called = 0;
-    const off = core.subscribe(MarkdownSurfaceId.Preview, () => {
-      called++;
-    });
-    core.applyCommand(command([{ from: 0, to: 0, insert: "x", inheritMode: "preserve" }]));
-    off();
-    core.applyCommand(command([{ from: 1, to: 1, insert: "y", inheritMode: "preserve" }]));
-    expect(called).toBe(1);
   });
 
   it("preserves node IDs across an unrelated edit", () => {
@@ -158,14 +80,6 @@ describe("MarkdownDocumentCore — applyCommand", () => {
       }),
     );
     expect(second.coalesced).toBe(true);
-  });
-
-  it("rejects apply after dispose", () => {
-    const { core } = setup();
-    core.dispose();
-    expect(() =>
-      core.applyCommand(command([{ from: 0, to: 0, insert: "x", inheritMode: "preserve" }])),
-    ).toThrow();
   });
 });
 
@@ -254,16 +168,6 @@ describe("MarkdownDocumentCore — node ID factory reuse", () => {
   });
 });
 describe("MarkdownDocumentCore — replaceFromExternal", () => {
-  it("replaces the logical source from upstream", () => {
-    const core = MarkdownDocumentCore.create({
-      documentId: "ext",
-      initialLogicalSource: "old",
-    });
-    const summary = core.replaceFromExternal("new content");
-    expect(summary.newLength).toBe("new content".length);
-    expect(core.snapshot().logicalSource).toBe("new content");
-  });
-
   it("is a no-op when the source is unchanged", () => {
     const core = MarkdownDocumentCore.create({
       documentId: "ext",
@@ -272,42 +176,6 @@ describe("MarkdownDocumentCore — replaceFromExternal", () => {
     const before = core.snapshot().revision;
     core.replaceFromExternal("same");
     expect(core.snapshot().revision).toBe(before);
-  });
-
-  it("clears history so the replaced state is the new baseline", () => {
-    const core = MarkdownDocumentCore.create({
-      documentId: "ext",
-      initialLogicalSource: "old",
-    });
-    core.applyCommand({
-      edits: [{ from: 0, to: 0, insert: "x", inheritMode: "preserve" }],
-      origin: "source",
-      label: "Typing",
-      isolateHistory: false,
-      timestampMs: 0,
-    });
-    expect(core.canUndo).toBe(true);
-    core.replaceFromExternal("new");
-    expect(core.canUndo).toBe(false);
-  });
-
-  it("undo and redo publish one exact transition each", () => {
-    const published: string[] = [];
-    const core = MarkdownDocumentCore.create({
-      documentId: "history",
-      initialLogicalSource: "a\r\nb",
-      publishRawSource: (raw) => published.push(raw),
-    });
-    core.applyCommand({
-      edits: [{ from: 1, to: 1, insert: "x", inheritMode: "preserve" }],
-      origin: "source",
-      label: "Typing",
-    });
-    expect(core.undo()).not.toBeNull();
-    expect(core.snapshot().logicalSource).toBe("a\nb");
-    expect(core.redo()).not.toBeNull();
-    expect(core.snapshot().logicalSource).toBe("ax\nb");
-    expect(published).toEqual(["ax\r\nb", "a\r\nb", "ax\r\nb"]);
   });
 
   it("reconciles source-map ranges & IDs through a coalesced native typing undo/redo", () => {

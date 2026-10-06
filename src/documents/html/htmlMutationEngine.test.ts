@@ -31,42 +31,6 @@ function makePlan(
 }
 
 describe("Stage 0 contract: patch sets, boundaries, fail-closed", () => {
-  it("renames a block with two disjoint patches preserving attributes (fidelity objective)", () => {
-    const elementHtml = `<p class="hero" data-id="7" style="margin:0">Hello</p>`;
-    const source = SHELL(elementHtml);
-    const element = findRange(source, elementHtml);
-    const openTag = findRange(source, "<p ");
-    const closeTag = findRange(source, "</p>");
-    const plan = makePlan(source, "renameBlock", element, element, [
-      { range: { start: openTag.start, end: openTag.start + 2 }, expectedText: "<p", text: "<h2" },
-      { range: closeTag, expectedText: "</p>", text: "</h2>" },
-    ]);
-    const { source: next } = commitHtmlMutation(source, plan);
-    expect(next).toBe(SHELL(`<h2 class="hero" data-id="7" style="margin:0">Hello</h2>`));
-  });
-
-  it("keeps neighbouring bytes identical across a multi-patch commit", () => {
-    const source = "<div class=a><!--c1--><p>One</p><!--c2--><p>Two</p></div><!--later-->";
-    const openTag = findRange(source, "<p");
-    const closeTag = findRange(source, "</p>");
-    const plan = makePlan(
-      source,
-      "renameBlock",
-      { start: openTag.start, end: closeTag.end },
-      { start: openTag.start, end: closeTag.end },
-      [
-        {
-          range: { start: openTag.start, end: openTag.start + 2 },
-          expectedText: "<p",
-          text: "<h3",
-        },
-        { range: closeTag, expectedText: "</p>", text: "</h3>" },
-      ],
-    );
-    const { source: next } = commitHtmlMutation(source, plan);
-    expect(next).toBe("<div class=a><!--c1--><h3>One</h3><!--c2--><p>Two</p></div><!--later-->");
-  });
-
   it("rejects overlapping patches", () => {
     const source = "<p>abc</p>";
     const p = findRange(source, "<p>abc</p>");
@@ -180,39 +144,7 @@ describe("Stage 0 contract: patch sets, boundaries, fail-closed", () => {
   });
 });
 
-describe("multi-patch application", () => {
-  it("applies disjoint insertions high-to-low so pre-edit offsets stay stable", () => {
-    const source = "<ul><li>a</li><li>b</li></ul>";
-    const list = findRange(source, source);
-    const firstItem = findRange(source, "<li>a</li>");
-    const secondItem = findRange(source, "<li>b</li>");
-    const plan = makePlan(source, "listInsertItem", list, list, [
-      { range: { start: firstItem.end, end: firstItem.end }, expectedText: "", text: "~M1" },
-      { range: { start: secondItem.end, end: secondItem.end }, expectedText: "", text: "~M2" },
-    ]);
-    const { source: next } = commitHtmlMutation(source, plan);
-    expect(next).toBe("<ul><li>a</li>~M1<li>b</li>~M2</ul>");
-  });
-});
-
 describe("inverse plans (Section 17)", () => {
-  it("undo restores the exact pre-transaction source; redo reproduces the commit", () => {
-    const source = SHELL(`<div class="wrap"><p>A</p><p>B</p></div>`);
-    const element = findRange(source, `<div class="wrap"><p>A</p><p>B</p></div>`);
-    const innerA = findRange(source, "A");
-    const plan = makePlan(source, "replaceText", innerA, element, [
-      { range: innerA, expectedText: "A", text: "Z" },
-    ]);
-    const first = commitHtmlMutation(source, plan);
-    expect(first.source).toContain(">Z<");
-
-    const undone = commitHtmlMutation(first.source, first.inversePlan);
-    expect(undone.source).toBe(source);
-
-    const redone = commitHtmlMutation(undone.source, undone.inversePlan);
-    expect(redone.source).toBe(first.source);
-  });
-
   it("expresses inverse patches and boundaries in the committed coordinate space", () => {
     const source = "<p>a</p>";
     const elem = findRange(source, "<p>a</p>");
@@ -376,22 +308,6 @@ describe("shell and body invariants (Section 11)", () => {
     expect(() =>
       verifyShellInvariants(source, noClose, noClose.length - source.length),
     ).toThrowError(expect.objectContaining({ code: "shell-violation" }));
-  });
-
-  it("preserves the head and shell bytes exactly", () => {
-    const source = SHELL(`<p>target</p><p>rest</p>`);
-    const elem = findRange(source, "<p>target</p>");
-    const inner = findRange(source, "target");
-    const plan = makePlan(source, "replaceText", inner, elem, [
-      { range: inner, expectedText: "target", text: "done" },
-    ]);
-    const { source: next } = commitHtmlMutation(source, plan);
-    expect(
-      next.startsWith(
-        '<!doctype html><html><head><meta charset="utf-8"><title>T</title></head><body>',
-      ),
-    ).toBe(true);
-    expect(next.endsWith("</body></html>")).toBe(true);
   });
 
   it("fails with a typed rejection, not a thrown string", () => {

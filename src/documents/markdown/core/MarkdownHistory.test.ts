@@ -118,25 +118,6 @@ describe("MarkdownHistory — redo and isolation", () => {
     history.push(makeCommand({ timestampMs: 300, coalesceKey: "c" }));
     expect(history.canRedo).toBe(false);
   });
-
-  it("tracks canUndo / canRedo correctly", () => {
-    expect(history.canUndo).toBe(false);
-    history.push(makeCommand({ timestampMs: 100 }));
-    expect(history.canUndo).toBe(true);
-  });
-
-  it("takeUndoGroup / takeRedoGroup return null when empty", () => {
-    expect(history.takeUndoGroup()).toBeNull();
-    expect(history.takeRedoGroup()).toBeNull();
-  });
-
-  it("pushUndoneGroup then takeRedoGroup round-trips", () => {
-    history.push(makeCommand({ timestampMs: 100 }));
-    const undone = history.takeUndoGroup();
-    history.pushUndoneGroup(undone!);
-    const redone = history.takeRedoGroup();
-    expect(redone).toBe(undone);
-  });
 });
 
 describe("MarkdownHistory — eviction and limits", () => {
@@ -165,28 +146,5 @@ describe("MarkdownHistory — eviction and limits", () => {
     if (history._undoStack[0]) {
       expect(history._undoStack[0].commands.length).toBe(2);
     }
-  });
-
-  it("clear wipes both stacks", () => {
-    const history = new MarkdownHistory();
-    history.push(makeCommand({ timestampMs: 100 }));
-    history.clear();
-    expect(history.canUndo).toBe(false);
-    expect(history.canRedo).toBe(false);
-  });
-
-  it("global group order is preserved across undo/redo", () => {
-    const history = new MarkdownHistory();
-    history.push(makeCommand({ timestampMs: 100, coalesceKey: "a" }));
-    history.push(makeCommand({ timestampMs: 200, coalesceKey: "b" }));
-    const undoneB = history.takeUndoGroup();
-    history.pushUndoneGroup(undoneB!);
-    const undoneA = history.takeUndoGroup();
-    history.pushUndoneGroup(undoneA!);
-    // Redo is LIFO: the most recently pushed group comes out first.
-    const redoneA = history.takeRedoGroup();
-    expect(redoneA?.commands[0].coalesceKey).toBe("a");
-    const redoneB = history.takeRedoGroup();
-    expect(redoneB?.commands[0].coalesceKey).toBe("b");
   });
 });

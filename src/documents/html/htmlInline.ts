@@ -269,6 +269,9 @@ export async function buildPreviewHtml(
   if (!docPath || typeof DOMParser === "undefined") return rawHtml;
   const budget: Budget = { n: 0 };
   const doc = new DOMParser().parseFromString(rawHtml, "text/html");
+  for (const image of Array.from(doc.querySelectorAll("img[src]"))) {
+    image.setAttribute("data-vr-authored-src", image.getAttribute("src") ?? "");
+  }
 
   // A granted site root gets a <base>, so the WebView resolves everything attribute rewriting
   // cannot reach — `srcset`, `poster`, `@import`, inline `style="url()"`, `<track>`, fonts — and

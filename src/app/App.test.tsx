@@ -404,26 +404,6 @@ beforeEach(() => {
 });
 
 describe("App shell workflows", () => {
-  it("rounds the document region corner via a masked CSS overlay, not a border-radius clip or seal element", () => {
-    const { container } = renderApp();
-    const root = container.firstElementChild;
-    const plane = container.querySelector("[data-vr-content-plane]");
-
-    expect(root).toHaveClass("bg-[var(--chrome)]");
-    expect(plane).toHaveClass("overflow-hidden");
-    expect(plane).not.toHaveClass("rounded-tl-[24px]");
-    expect(plane).toHaveClass("bg-[var(--reader-surface)]");
-    expect(container.querySelector("[data-vr-content-corner-seal]")).toBeNull();
-  });
-
-  it("opens a file via the brokered dialog and routes it by format", async () => {
-    h.files.set(h.openPath, "# hello");
-    renderApp();
-    press("o"); // Ctrl+O
-    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("md"));
-    expect(screen.getByTestId("editor")).toHaveValue("# hello");
-  });
-
   it("opens every file supplied by the OS on cold launch", async () => {
     const paths = ["/test/one.md", "/test/two.pdf", "/test/three.docx"];
     h.initialOpenPaths.push(...paths);
@@ -450,24 +430,6 @@ describe("App shell workflows", () => {
     renderApp();
     press("o");
     await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("mdx"));
-  });
-
-  it("creates new Markdown in the rendered editor from the New menu", async () => {
-    h.savePath = "/test/live.md";
-    renderApp();
-
-    fireEvent.click(screen.getByRole("button", { name: "New" }));
-    fireEvent.click(screen.getByText("New Markdown"));
-
-    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("md"));
-    expect(screen.getByTestId("active-view")).toHaveTextContent("preview");
-
-    fireEvent.change(screen.getByTestId("editor"), { target: { value: "# Live preview" } });
-    await waitFor(() => expect(screen.getByText(/3 words/)).toBeInTheDocument());
-    fireEvent.click(screen.getByTestId("router-save"));
-    await waitFor(() =>
-      expect(h.writes.at(-1)).toEqual({ path: "/test/live.md", content: "# Live preview" }),
-    );
   });
 
   it("save-as for a new DOCX grants the saved path before reopening it", async () => {
@@ -746,44 +708,6 @@ describe("App shell workflows", () => {
     }
   });
 
-  // Companion to the test above: when the previous session's active tab was an UNTITLED
-  // buffer, localStorage DOES carry `vr.session.active` and the restore must land back on it
-  // (no file activate overrides it). Verifies the fix didn't break that path.
-  it("session restore: saved-active untitled buffer is restored as the active tab", async () => {
-    h.files.set("/test/fileA.md", "File A content");
-    localStorage.setItem("vr.session.open", JSON.stringify(["untitled:7"]));
-    localStorage.setItem("vr.session.active", "untitled:7");
-    // File-backed tabs all have active=false (the active was an untitled buffer).
-    vi.mocked(loadSession).mockResolvedValueOnce([["/test/fileA.md", false]]);
-
-    renderApp();
-
-    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("txt"));
-    const activePane = document.querySelector<HTMLElement>("[data-vr-pane-state='active']");
-    expect(activePane).toHaveAttribute("data-vr-document-path", "untitled:7");
-    expect(activePane).toHaveAttribute("data-vr-router-state", "live");
-  });
-
-  // Regression: the saved-active untitled test above only checked that the tab restored and the
-  // active format was "txt". It did NOT verify that the draft CONTENT was restored from
-  // `vr.draft.untitled:*` back into the editor — the original "drafts menu" UX was added as a
-  // workaround when this round-trip silently dropped the typed text. The session restore is now
-  // the canonical path; this test pins that contract end-to-end.
-  it("session restore: restores the typed content of a saved-active untitled buffer from its draft", async () => {
-    const draftText = "Recovered body across launch";
-    localStorage.setItem("vr.draft.untitled:3", draftText);
-    localStorage.setItem("vr.session.open", JSON.stringify(["untitled:3"]));
-    localStorage.setItem("vr.session.active", "untitled:3");
-    vi.mocked(loadSession).mockResolvedValueOnce([]);
-
-    renderApp();
-
-    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("txt"));
-    await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue(draftText));
-    // The restored buffer is dirty — the user typed something, so the tab still shows unsaved.
-    expect(dirtyTab()).toBeInTheDocument();
-  });
-
   // Restore-only-file-backed session (no untitled buffers at all): when there is no tab to
   // activate up front, the user previously saw the EmptyState for ~100–150ms during the
   // file-backed restore loop — which read as "the app isn't loaded". The fix adds a
@@ -858,30 +782,9 @@ describe("App shell workflows", () => {
     );
   });
 
-  it("creates a new untitled text document", async () => {
-    renderApp();
-    press("n"); // Ctrl+N
-    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("txt"));
-    expect(screen.getByTestId("editor")).toHaveValue("");
-  });
-
   // Best-architecture proof: an untitled tab's first-line-derived title stays LIVE as you type, even
   // though a keystroke goes through writeEditsLive (no App re-render). The sidebar tab + the titlebar
   // each subscribe to the doc's edit slice via LiveTitle, so they update on their own.
-  it("keeps an untitled tab's title live as you type (chrome subscribes, App does not re-render)", async () => {
-    renderApp();
-    press("n");
-    const editor = await screen.findByTestId("editor");
-    await waitFor(() => expect(screen.getAllByText("Untitled").length).toBeGreaterThanOrEqual(1));
-
-    fireEvent.change(editor, { target: { value: "Hello world from viewright" } });
-
-    // untitledTitle() names the buffer by its first two words; both the sidebar tab and titlebar show it.
-    await waitFor(() =>
-      expect(screen.getAllByText("Hello world from viewright").length).toBeGreaterThanOrEqual(1),
-    );
-    expect(screen.queryByText("Untitled")).not.toBeInTheDocument();
-  });
 
   // Component-level live-edit proof: a keystroke updates chrome through edit-slice subscriptions and
   // saves from editsRef, but it must not repaint the active document router/editor shell.
@@ -1040,25 +943,6 @@ describe("App shell workflows", () => {
 
   // The whole point of keep-alive: switching back to a tab must NOT reload it. A warm tab mounts ONCE
   // and stays mounted across switches (a remount-on-switch model would bump the mount counter).
-  it("keep-alive: a warm tab is not remounted when you switch back to it", async () => {
-    h.files.set("/test/a.md", "# A");
-    h.files.set("/test/b.md", "# B");
-    renderApp();
-    h.openPath = "/test/a.md";
-    press("o");
-    await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue("# A"));
-    h.openPath = "/test/b.md";
-    press("o");
-    await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue("# B"));
-
-    // Switch back to A via its sidebar row (its title is the full path).
-    fireEvent.click(screen.getByTitle("/test/a.md"));
-    await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue("# A"));
-
-    // A was kept warm the whole time → exactly one mount each, no reload-on-switch.
-    expect(h.mounts.get("/test/a.md")).toBe(1);
-    expect(h.mounts.get("/test/b.md")).toBe(1);
-  });
 
   it("releases a cold native PDF only when its document tab closes", async () => {
     const firstPath = "/test/native-0.pdf";
@@ -1131,144 +1015,6 @@ describe("App shell workflows", () => {
     },
   );
 
-  async function openDragFixtureTabs() {
-    h.files.set("/test/a.md", "# A");
-    h.files.set("/test/b.md", "# B");
-    h.files.set("/test/c.md", "# C");
-    h.files.set("/test/d.md", "# D");
-    renderApp();
-
-    for (const path of ["/test/a.md", "/test/b.md", "/test/c.md", "/test/d.md"]) {
-      h.openPath = path;
-      press("o");
-      await waitFor(() =>
-        expect(screen.getByTestId("editor")).toHaveValue(`# ${path.at(-4)?.toUpperCase()}`),
-      );
-    }
-
-    const rows = () => [...document.querySelectorAll<HTMLElement>("[data-vr-tab-path]")];
-    await waitFor(() =>
-      expect(rows().map((row) => row.dataset.vrTabPath)).toEqual([
-        "/test/a.md",
-        "/test/b.md",
-        "/test/c.md",
-        "/test/d.md",
-      ]),
-    );
-    return rows;
-  }
-
-  async function dragBToD(clientX: number, pointerId: number) {
-    const rows = await openDragFixtureTabs();
-    const source = rows().find((row) => row.dataset.vrTabPath === "/test/b.md")!;
-    const target = rows().find((row) => row.dataset.vrTabPath === "/test/d.md")!;
-    source.setPointerCapture = vi.fn();
-    source.releasePointerCapture = vi.fn();
-    // The horizontal strip hit-tests clientX against each tab's left/right half — give
-    // the target a real band (midpoint 360); the other tabs keep jsdom's zero rect.
-    target.getBoundingClientRect = vi.fn(() => ({
-      left: 300,
-      right: 420,
-      top: 0,
-      bottom: 40,
-      width: 120,
-      height: 40,
-      x: 300,
-      y: 0,
-      toJSON: () => ({}),
-    }));
-
-    fireEvent.pointerDown(source, { button: 0, clientX: 12, clientY: 12, pointerId });
-    fireEvent.pointerMove(window, { clientX, clientY: 12, pointerId });
-    fireEvent.pointerUp(window, { clientX, clientY: 12, pointerId });
-
-    return rows;
-  }
-
-  it("reorders a rightward tab drag before the indicated target", async () => {
-    const rows = await dragBToD(330, 6); // inside d's left half → drop before it
-    await waitFor(() =>
-      expect(rows().map((row) => row.dataset.vrTabPath)).toEqual([
-        "/test/a.md",
-        "/test/c.md",
-        "/test/b.md",
-        "/test/d.md",
-      ]),
-    );
-  });
-
-  it("reorders a rightward tab drag after the last target", async () => {
-    const rows = await dragBToD(400, 7); // past d's midpoint → drop at the end
-    await waitFor(() =>
-      expect(rows().map((row) => row.dataset.vrTabPath)).toEqual([
-        "/test/a.md",
-        "/test/c.md",
-        "/test/d.md",
-        "/test/b.md",
-      ]),
-    );
-  });
-
-  // Regression: a tab "click" with a little pointer jitter (drag past the threshold) that lands
-  // where the tab ALREADY sits — a no-op reorder — must still ACTIVATE the tab. Previously the
-  // click was always swallowed once the pointer moved, so a slightly-imprecise click did nothing
-  // (the "tab activation is buggy/laggy" report).
-  it("a tab drag that lands back on its own slot still activates the tab", async () => {
-    h.files.set("/test/a.md", "# A");
-    h.files.set("/test/b.md", "# B");
-    renderApp();
-    for (const path of ["/test/a.md", "/test/b.md"]) {
-      h.openPath = path;
-      press("o");
-      await waitFor(() =>
-        expect(screen.getByTestId("editor")).toHaveValue(`# ${path.at(-4)?.toUpperCase()}`),
-      );
-    }
-    // b.md is active. Drag a.md a few px and release inside its own band — "before b" is
-    // where it already sits, so the drop is a no-op and must not suppress the click.
-    const rows = [...document.querySelectorAll<HTMLElement>("[data-vr-tab-path]")];
-    const source = rows.find((r) => r.dataset.vrTabPath === "/test/a.md")!;
-    const sibling = rows.find((r) => r.dataset.vrTabPath === "/test/b.md")!;
-    source.setPointerCapture = vi.fn();
-    source.releasePointerCapture = vi.fn();
-    sibling.getBoundingClientRect = vi.fn(() => ({
-      left: 100,
-      right: 200,
-      top: 0,
-      bottom: 40,
-      width: 100,
-      height: 40,
-      x: 100,
-      y: 0,
-      toJSON: () => ({}),
-    }));
-
-    fireEvent.pointerDown(source, { button: 0, clientX: 12, clientY: 12, pointerId: 9 });
-    fireEvent.pointerMove(window, { clientX: 30, clientY: 12, pointerId: 9 }); // >4px, still in a's band
-    fireEvent.pointerUp(window, { clientX: 30, clientY: 12, pointerId: 9 });
-    fireEvent.click(source); // the trailing click must NOT be suppressed
-
-    await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue("# A"));
-  });
-
-  it("Close all closes every open tab, not just one", async () => {
-    renderApp();
-    press("n");
-    press("n");
-    press("n"); // three untitled txt tabs (all clean — empty buffers)
-    // The expanded sidebar Row shows the doc name as text ("Untitled" for empty buffers).
-    await waitFor(() => expect(screen.getAllByText("Untitled").length).toBeGreaterThanOrEqual(3));
-    // Right-click a row to open its context menu, then choose "Close all".
-    fireEvent.contextMenu(screen.getAllByText("Untitled")[0]);
-    fireEvent.click(await screen.findByText("Close all"));
-    // Regression: the old loop stale-closed only one tab. All must go → empty state returns.
-    // All tabs closed → the Start page returns.
-    await waitFor(() =>
-      expect(screen.getByRole("heading", { level: 1, name: "ViewRight" })).toBeInTheDocument(),
-    );
-    expect(screen.queryByText("Untitled")).not.toBeInTheDocument();
-  });
-
   it("closing the active tab focuses the most-recently-used tab (MRU), not home", async () => {
     h.files.set("/test/a.md", "# A");
     h.files.set("/test/b.md", "# B");
@@ -1287,67 +1033,6 @@ describe("App shell workflows", () => {
     // MRU: focus returns to the previously-active tab (a), not the empty home state.
     await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue("# A"));
     expect(screen.queryByText("Open a document to read.")).not.toBeInTheDocument();
-  });
-
-  it("closing multiple sidebar tabs in sequence does not reuse a stale open-doc list", async () => {
-    h.files.set("/test/a.md", "# A");
-    h.files.set("/test/b.md", "# B");
-    h.files.set("/test/c.md", "# C");
-    renderApp();
-
-    h.openPath = "/test/a.md";
-    press("o");
-    await waitFor(() => expect(screen.getByTitle("/test/a.md")).toBeInTheDocument());
-
-    h.openPath = "/test/b.md";
-    press("o");
-    await waitFor(() => expect(screen.getByTitle("/test/b.md")).toBeInTheDocument());
-
-    h.openPath = "/test/c.md";
-    press("o");
-    await waitFor(() => expect(screen.getByTitle("/test/c.md")).toBeInTheDocument());
-
-    const closeSidebarTab = (path: string) => {
-      const row = screen.getByTitle(path).closest("[data-vr-tab-path]") as HTMLElement;
-      const close = row.querySelector('button[title="Close"]') as HTMLButtonElement;
-      fireEvent.click(close);
-    };
-
-    closeSidebarTab("/test/b.md");
-    await waitFor(() => expect(screen.queryByTitle("/test/b.md")).toBeNull());
-    expect(screen.getByTitle("/test/a.md")).toBeInTheDocument();
-    expect(screen.getByTitle("/test/c.md")).toBeInTheDocument();
-
-    closeSidebarTab("/test/a.md");
-    await waitFor(() => expect(screen.queryByTitle("/test/a.md")).toBeNull());
-    expect(screen.getByTitle("/test/c.md")).toBeInTheDocument();
-    expect(screen.queryByTitle("/test/b.md")).toBeNull();
-  });
-
-  it("save-as routes through the save dialog and switches the active path", async () => {
-    renderApp();
-    press("n"); // new untitled
-    const editor = await screen.findByTestId("editor");
-    fireEvent.change(editor, { target: { value: "draft body" } });
-    press("s", { shiftKey: true }); // Ctrl+Shift+S → Save As (untitled → save dialog)
-    await waitFor(() =>
-      expect(h.writes.at(-1)).toEqual({ path: h.savePath, content: "draft body" }),
-    );
-    expect(revokePath).not.toHaveBeenCalled();
-  });
-
-  // Review F11: Save-As for an untitled doc seeds the OS dialog with its sanitized live first-line title
-  // (the same name shown in the tab), not the literal "untitled.<ext>".
-  it("seeds Save-As for an untitled doc with its sanitized live first-line title", async () => {
-    renderApp();
-    press("n"); // new untitled txt
-    const editor = await screen.findByTestId("editor");
-    fireEvent.change(editor, { target: { value: "Quarterly report draft" } });
-    press("s", { shiftKey: true });
-    // untitledTitle keeps the first two words → "Quarterly report"; sanitized + extension.
-    await waitFor(() =>
-      expect(saveFileDialog).toHaveBeenCalledWith("Quarterly report draft.txt", "txt"),
-    );
   });
 
   it("save-as for an existing file releases the replaced broker grant", async () => {

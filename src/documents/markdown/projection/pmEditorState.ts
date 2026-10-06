@@ -45,6 +45,7 @@ import {
   blockStart,
   logicalSourceToPmPosition,
   pmSelectionToLogicalRange,
+  postPmSelectionToCore,
   positionedRawTextLeaves,
 } from "./pmSelectionBridge";
 
@@ -244,9 +245,18 @@ export function createStateFromMergedDoc(
     plugins: [
       keymap({
         "Mod-a": selectAllMarkdown,
-        "Mod-z": () => core.undo() !== null,
-        "Mod-y": () => core.redo() !== null,
-        "Mod-Shift-z": () => core.redo() !== null,
+        "Mod-z": (state) => {
+          postPmSelectionToCore(core, state.doc, state.selection, core.snapshot());
+          return core.undo() !== null;
+        },
+        "Mod-y": (state) => {
+          postPmSelectionToCore(core, state.doc, state.selection, core.snapshot());
+          return core.redo() !== null;
+        },
+        "Mod-Shift-z": (state) => {
+          postPmSelectionToCore(core, state.doc, state.selection, core.snapshot());
+          return core.redo() !== null;
+        },
         "Alt-ArrowUp": createMoveMarkdownBlockCommand(core, "up"),
         "Alt-ArrowDown": createMoveMarkdownBlockCommand(core, "down"),
       }),

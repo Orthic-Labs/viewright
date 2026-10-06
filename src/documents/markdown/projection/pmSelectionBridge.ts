@@ -23,12 +23,22 @@ export function positionedRawTextLeaves(source: string): { text: string; from: n
   try {
     const leaves: { text: string; from: number }[] = [];
     const visit = (node: {
+      type?: string;
       value?: unknown;
-      position?: { start?: { offset?: unknown } };
+      position?: { start?: { offset?: unknown }; end?: { offset?: unknown } };
       children?: unknown;
     }) => {
       if (typeof node.value === "string" && typeof node.position?.start?.offset === "number") {
-        leaves.push({ text: node.value, from: node.position.start.offset });
+        let from = node.position.start.offset;
+        if (node.type === "inlineCode") {
+          const delimiter = /^`+/.exec(source.slice(from))?.[0].length ?? 0;
+          const end = node.position.end?.offset;
+          const body =
+            typeof end === "number" ? source.slice(from + delimiter, end - delimiter) : "";
+          const padded = body.startsWith(" ") && body.endsWith(" ") && body.trim() !== "";
+          from += delimiter + (padded ? 1 : 0);
+        }
+        leaves.push({ text: node.value, from });
       }
       if (Array.isArray(node.children))
         (node.children as unknown[]).forEach((child) => visit(child as never));

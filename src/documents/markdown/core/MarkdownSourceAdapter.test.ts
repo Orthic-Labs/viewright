@@ -1,16 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { MarkdownDocumentCore } from "./MarkdownDocumentCore";
 import { diffLogicalMarkdown } from "./markdownLogicalDiff";
-import { makeNearestNodeIdLookup, DIFF_BUDGET_MS } from "./MarkdownSourceAdapter";
+import { makeNearestNodeIdLookup } from "./MarkdownSourceAdapter";
 
 describe("MarkdownSourceAdapter — diff utilities", () => {
   it("computes a minimal diff for a small change", () => {
     const edits = diffLogicalMarkdown("hello", "hello world");
     expect(edits.length).toBeGreaterThan(0);
-  });
-
-  it("diff budget constant is positive", () => {
-    expect(DIFF_BUDGET_MS).toBeGreaterThan(0);
   });
 });
 

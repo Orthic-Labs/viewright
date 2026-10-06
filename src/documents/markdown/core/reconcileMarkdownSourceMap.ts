@@ -307,9 +307,8 @@ function assignNodeIds(
  *
  * Documents containing `]:` (link, footnote or abbreviation definitions)
  * resolve references document-wide, which a window parse cannot see.
- * For those only the historical single-block, no-newline edit is
- * handled locally (with the same reference approximation as before);
- * everything else takes the global path.
+ * Every edit in those documents takes the global path so typing cannot
+ * replace resolved links or footnotes with window-local approximations.
  *
  * Returns `null` whenever any precondition fails; the caller then runs
  * the global path.
@@ -340,23 +339,11 @@ function reconcileLocalWindow(options: MarkdownReconcileOptions): MarkdownSource
   // window parse cannot reproduce that.
   if (FRONT_MATTER_FENCE.test(oldSource) && tops[0].kind !== "yaml") return null;
 
-  const definitionsPresent = oldSource.includes("]:") || newLogicalSource.includes("]:");
-  const touchesNewline =
-    /[\r\n]/.test(oldSource.slice(change.fromA, change.toA)) ||
-    /[\r\n]/.test(newLogicalSource.slice(change.fromB, change.toB));
+  if (oldSource.includes("]:") || newLogicalSource.includes("]:")) return null;
   // `a..b` are the changed top-level blocks: the block containing (or
   // preceding) each end of the change.
   const a = Math.max(0, lastTopStartingAtOrBefore(tops, change.fromA));
   const b = Math.max(a, lastTopStartingAtOrBefore(tops, change.toA));
-  const singleBlock =
-    !touchesNewline &&
-    a === b &&
-    change.fromA >= tops[a].range.from &&
-    change.toA <= tops[a].range.to;
-  if (definitionsPresent) {
-    if (!singleBlock) return null;
-    if (changeMap.mapRange(tops[a].range.from, tops[a].range.to).deleted) return null;
-  }
 
   // Context: walk back to a block that starts cleanly after a blank line.
   let w0 = 0;
@@ -406,16 +393,12 @@ function reconcileLocalWindow(options: MarkdownReconcileOptions): MarkdownSource
   const sentinelCount = sentinel >= 0 ? 1 : 0;
   const middleTopCount = windowTops.length - contextCount - sentinelCount;
   if (middleTopCount < 0) return null;
-  if (definitionsPresent) {
-    // Historical single-block contract: one block of the same kind.
-    if (middleTopCount !== 1 || cands[windowTops[contextCount]].kind !== tops[a].kind) return null;
-  }
   const topGroupEnd = (t: number) => (t + 1 < windowTops.length ? windowTops[t + 1] : cands.length);
   const middleFrom = contextCount < windowTops.length ? windowTops[contextCount] : cands.length;
   const middleTo = sentinel >= 0 ? windowTops[windowTops.length - 1] : cands.length;
 
   // Context and sentinel must re-parse exactly as they did before.
-  const exact = !definitionsPresent;
+  const exact = true;
   for (let k = 0; k < contextCount; k++) {
     const g = w0 + k;
     if (
@@ -474,8 +457,8 @@ function reconcileLocalWindow(options: MarkdownReconcileOptions): MarkdownSource
         node.depth === newHeadings[index].depth,
     );
   // `null`: keep every stored slug. Otherwise the new slug of every
-  // recorded heading in document order, or `"approximate"` for the
-  // historical semantic-key re-slug.
+  // recorded heading in document order, or `"approximate"` when exact
+  // document-wide slugs cannot be proven from this local window.
   let headingIds: string[] | "approximate" | null = recordedHeadingsUnchanged
     ? null
     : "approximate";
@@ -510,9 +493,9 @@ function reconcileLocalWindow(options: MarkdownReconcileOptions): MarkdownSource
             : "approximate";
     }
   }
-  // The approximation is kept for single-block typing only; multi-block
-  // edits that cannot prove their slugs take the global path.
-  if (headingIds === "approximate" && !singleBlock) return null;
+  // Hidden list headings & long authored text participate in global slug
+  // deduplication. Never publish approximated slugs after ordinary typing.
+  if (headingIds === "approximate") return null;
 
   const assigned = assignNodeIds(oldMiddle, middle, changeMap, options.preserveNodeIds ?? [], ids);
 
@@ -590,27 +573,8 @@ function reconcileLocalWindow(options: MarkdownReconcileOptions): MarkdownSource
     revision: newRevision,
     logicalSource: newLogicalSource,
     topLevelStartIndex: topLevelStarts,
-    nodes:
-      headingIds === null
-        ? nodes
-        : headingIds === "approximate"
-          ? reslugHeadings(nodes)
-          : assignHeadingIds(nodes, headingIds),
+    nodes: headingIds === null ? nodes : assignHeadingIds(nodes, headingIds),
   };
-}
-
-/**
- * Historical heading-slug approximation: re-slug every heading from its
- * normalized semantic text. Used only when a single-block edit changes
- * a heading.
- */
-function reslugHeadings(nodes: readonly MarkdownSourceNode[]): MarkdownSourceNode[] {
-  const slugger = new GithubSlugger();
-  return nodes.map((node) =>
-    node.kind === "heading"
-      ? { ...node, headingId: slugger.slug(headingSemanticText(node)) }
-      : node,
-  );
 }
 
 /** Replaces the slug of every heading, in document order. */

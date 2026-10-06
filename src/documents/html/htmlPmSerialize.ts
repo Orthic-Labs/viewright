@@ -117,6 +117,13 @@ function serializeInlineContent(node: PmNode): string {
 }
 
 function serializeNode(node: PmNode, includeOwnMarks = true): string {
+  if (includeOwnMarks && node.isInline && !node.isText && node.marks.length) {
+    let html = serializeNode(node, false);
+    const marks = orderedMarks(node);
+    for (let index = marks.length - 1; index >= 0; index--)
+      html = `${openMark(marks[index])}${html}${closeMark(marks[index])}`;
+    return html;
+  }
   if (node.isText) {
     let text = escapeHtml(node.text ?? "");
     if (!includeOwnMarks) return text;
@@ -129,6 +136,7 @@ function serializeNode(node: PmNode, includeOwnMarks = true): string {
   const type = node.type.name;
   switch (type) {
     case "doc": {
+      if (node.inlineContent) return serializeInlineContent(node);
       let html = "";
       node.forEach((child) => {
         html += serializeNode(child);

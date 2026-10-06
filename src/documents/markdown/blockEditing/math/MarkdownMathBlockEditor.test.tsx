@@ -17,28 +17,6 @@ afterEach(() => cleanup());
 const SOURCE = "$x + y$";
 
 describe("MarkdownMathBlockEditor", () => {
-  it("renders the math editor", () => {
-    const core = MarkdownDocumentCore.create({
-      documentId: "t",
-      initialLogicalSource: SOURCE,
-    });
-    const { container } = render(editor(core));
-    expect(container.querySelector('[data-testid="markdown-math-editor"]')).toBeTruthy();
-  });
-
-  it("updates the math value only on Done", async () => {
-    const core = MarkdownDocumentCore.create({
-      documentId: "t",
-      initialLogicalSource: SOURCE,
-    });
-    const { container } = render(editor(core));
-    const value = container.querySelector('[data-testid="md-math-value"]') as HTMLTextAreaElement;
-    fireEvent.change(value, { target: { value: "x^2" } });
-    expect(core.snapshot().logicalSource).toBe(SOURCE);
-    fireEvent.click(container.querySelector('[data-testid="md-math-done"]')!);
-    await waitFor(() => expect(core.snapshot().logicalSource).toContain("$x^2$"));
-  });
-
   it("commits once with Ctrl+Enter", async () => {
     const core = MarkdownDocumentCore.create({ documentId: "t", initialLogicalSource: SOURCE });
     const { container } = render(editor(core));

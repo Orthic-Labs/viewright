@@ -8,17 +8,20 @@ vi.mock("pdfjs-dist", () => ({ getDocument: vi.fn(), GlobalWorkerOptions: {} }))
 vi.mock("pdfjs-dist/build/pdf.worker.min.mjs?url", () => ({ default: "" }));
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { EditorView } from "@codemirror/view";
-import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { SettingsProvider, useSettings } from "../../settings/settings";
 import { BlockDraftProvider } from "../../app/BlockDraftContext";
 import { createBlockDraftRegistry } from "../../app/blockDrafts";
 import { viewportForPreviewWidth } from "../previewViewport";
-import type { SearchProvider } from "../types";
 import { normalizeViewMode } from "../types";
 import { HtmlDocument } from "./HtmlDocument";
-import { makeProps, renderWithSettings, toggleSource } from "./HtmlDocument.test-utils";
+import {
+  interactivePreviewReady,
+  makeProps,
+  renderWithSettings,
+  toggleSource,
+} from "./HtmlDocument.test-utils";
 import { INTERACTIVE_HTML_EDIT_VISUAL, INTERACTIVE_HTML_PRINT } from "./htmlInteractiveProtocol";
 import { getHtmlResourceCounters, resetHtmlResourceCounters } from "./htmlResourceLifecycle";
 import { subscribeToasts } from "../../state/toastBus";
@@ -59,7 +62,7 @@ describe("HtmlDocument modes", () => {
   it("scopes macOS inspector shortcuts to Interactive iframe focus", async () => {
     bridge.setDevtoolsShortcutScope.mockClear();
     renderHtml({ view: "interactive" });
-    const iframe = await screen.findByTitle("Interactive HTML preview");
+    const iframe = await interactivePreviewReady();
 
     fireEvent.focus(iframe);
     fireEvent.blur(iframe);
@@ -70,7 +73,7 @@ describe("HtmlDocument modes", () => {
   it("scopes macOS inspector shortcuts while pointer is inside Interactive iframe", async () => {
     bridge.setDevtoolsShortcutScope.mockClear();
     renderHtml({ view: "interactive" });
-    const iframe = await screen.findByTitle("Interactive HTML preview");
+    const iframe = await interactivePreviewReady();
 
     fireEvent.mouseEnter(iframe);
     fireEvent.mouseLeave(iframe);
@@ -81,7 +84,7 @@ describe("HtmlDocument modes", () => {
   it("disables macOS inspector shortcuts when a focused Interactive pane becomes inactive", async () => {
     bridge.setDevtoolsShortcutScope.mockClear();
     const mounted = renderHtml({ view: "interactive", active: true });
-    const iframe = await screen.findByTitle("Interactive HTML preview");
+    const iframe = await interactivePreviewReady();
     fireEvent.focus(iframe);
 
     mounted.rerender(
@@ -144,7 +147,7 @@ describe("HtmlDocument modes", () => {
     globalThis.ResizeObserver = TestResizeObserver as unknown as typeof ResizeObserver;
     resetHtmlResourceCounters();
     const { unmount } = renderHtml({ view: "interactive" });
-    await screen.findByTitle("Interactive HTML preview");
+    await interactivePreviewReady();
     expect(getHtmlResourceCounters()).toMatchObject({ liveIframes: 1, liveObservers: 1 });
     unmount();
     expect(getHtmlResourceCounters()).toMatchObject({ liveIframes: 0, liveObservers: 0 });
@@ -173,7 +176,7 @@ describe("HtmlDocument modes", () => {
   it("defers source-map parsing until an inspect action needs it", async () => {
     renderHtml({ view: "interactive" });
 
-    await screen.findByTitle("Interactive HTML preview");
+    await interactivePreviewReady();
 
     expect(parseAndMapSourceSpy).not.toHaveBeenCalled();
   });
@@ -199,7 +202,7 @@ describe("HtmlDocument modes", () => {
 
     try {
       renderHtml({ view: "interactive" });
-      await screen.findByTitle("Interactive HTML preview");
+      await interactivePreviewReady();
       const split = document.querySelector("[data-html-preview-split]") as HTMLElement;
       const setWidth = (width: number) => {
         split.getBoundingClientRect = () =>
@@ -258,7 +261,7 @@ describe("HtmlDocument modes", () => {
   // could reach the app/OS. This guard fails loud if that ever happens — do not weaken it.
   it("Interactive runs scripts in an opaque-origin sandbox (allow-scripts, never allow-same-origin)", async () => {
     renderHtml({ view: "interactive" });
-    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    const iframe = await interactivePreviewReady();
     const sandbox = iframe.getAttribute("sandbox") ?? "";
     expect(sandbox).toBe("allow-scripts");
     expect(sandbox).not.toContain("allow-same-origin");
@@ -284,13 +287,13 @@ describe("HtmlDocument modes", () => {
         </BlockDraftProvider>
       </SettingsProvider>,
     );
-    const before = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    const before = await interactivePreviewReady();
     await waitFor(() => expect(before.getAttribute("srcdoc") ?? "").toContain("Hi"));
     const srcDoc = before.getAttribute("srcdoc");
 
     fireEvent.click(screen.getByRole("button", { name: "theme" }));
 
-    const after = await screen.findByTitle("Interactive HTML preview");
+    const after = await interactivePreviewReady();
     expect(after).toBe(before);
     expect((after as HTMLIFrameElement).getAttribute("srcdoc")).toBe(srcDoc);
   });
@@ -333,126 +336,9 @@ describe("HtmlDocument modes", () => {
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
-
-  it("opens a source-validated editor without parent geometry placement", async () => {
-    renderHtml({ view: "interactive", text: "<p>Interactive target</p>" });
-    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
-    await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
-    const sessionId = JSON.parse(
-      (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = ("[^\"]+")/)?.[1] ?? '""',
-    );
-    window.dispatchEvent(
-      new MessageEvent("message", {
-        source: iframe.contentWindow,
-        data: {
-          type: INTERACTIVE_HTML_EDIT_VISUAL,
-          sessionId,
-          text: "Interactive target",
-          tagName: "p",
-          pagePath: "D:\\site\\index.html",
-          childPath: [0],
-          fingerprint: "p|||Interactive target",
-          geometry: { left: 10, top: 20, width: 240, height: 36 },
-          style: { fontSize: "28px", color: "rgb(240, 240, 240)" },
-        },
-      }),
-    );
-    const { editor } = await findSafeEditor();
-    expect(editor).toBeInTheDocument();
-    expect(editor).not.toHaveAttribute("aria-modal");
-    expect(editor).not.toHaveStyle({ position: "fixed" });
-    expect(editor).not.toHaveStyle({ left: "10px", top: "20px", width: "240px" });
-    expect(screen.queryByRole("group", { name: "Inline HTML editor" })).toBeNull();
-    expect(screen.getByTestId("html-safe-block-editor-inframe-placeholder")).toBeInTheDocument();
-    expect(screen.queryByText("Interactive content cannot identify an editable block.")).toBeNull();
-  });
-
-  it("keeps editor placement independent from parent viewport geometry", async () => {
-    const originalResizeObserver = globalThis.ResizeObserver;
-    const originalViewport = Object.getOwnPropertyDescriptor(window, "visualViewport");
-    const observerCallbacks: ResizeObserverCallback[] = [];
-    const observedTargets: Element[] = [];
-    class TestResizeObserver {
-      constructor(callback: ResizeObserverCallback) {
-        observerCallbacks.push(callback);
-      }
-      observe(target: Element) {
-        observedTargets.push(target);
-      }
-      disconnect() {}
-    }
-    const viewportListeners = new Map<string, EventListener>();
-    const visualViewport = {
-      addEventListener: (type: string, listener: EventListener) => {
-        viewportListeners.set(type, listener);
-      },
-      removeEventListener: () => {},
-    };
-    globalThis.ResizeObserver = TestResizeObserver as unknown as typeof ResizeObserver;
-    Object.defineProperty(window, "visualViewport", {
-      configurable: true,
-      value: visualViewport,
-    });
-
-    try {
-      renderHtml({ view: "interactive", text: "<h1>Interactive target</h1>" });
-      const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
-      await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
-      const sessionId = JSON.parse(
-        (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = ("[^\"]+")/)?.[1] ?? '""',
-      );
-      const rect = (left: number, top: number) =>
-        ({
-          left,
-          top,
-          width: 900,
-          height: 500,
-          right: left + 900,
-          bottom: top + 500,
-          x: left,
-          y: top,
-          toJSON: () => ({}),
-        }) as DOMRect;
-      iframe.getBoundingClientRect = () => rect(100, 200);
-      window.dispatchEvent(
-        new MessageEvent("message", {
-          source: iframe.contentWindow,
-          data: {
-            type: INTERACTIVE_HTML_EDIT_VISUAL,
-            sessionId,
-            text: "Interactive target",
-            tagName: "h1",
-            pagePath: "D:\\site\\index.html",
-            childPath: [0],
-            fingerprint: "h1|||Interactive target",
-            geometry: { left: 10, top: 20, width: 240, height: 36 },
-            style: {},
-          },
-        }),
-      );
-      const { document: safeDocument, editor } = await findSafeEditor();
-      expect(editor).not.toHaveStyle({ position: "fixed" });
-      expect(observedTargets).not.toContain(iframe.parentElement);
-
-      iframe.getBoundingClientRect = () => rect(300, 400);
-      viewportListeners.get("resize")?.(new Event("resize"));
-      expect(safeDocument.querySelector(".ProseMirror")).toBe(editor);
-
-      // A parent-only layout shift is delivered through the ancestor ResizeObserver even when its
-      // content box keeps the same size; reprojection still uses the original local block rect.
-      iframe.getBoundingClientRect = () => rect(500, 600);
-      for (const callback of observerCallbacks) callback([], {} as ResizeObserver);
-      expect(safeDocument.querySelector(".ProseMirror")).toBe(editor);
-    } finally {
-      globalThis.ResizeObserver = originalResizeObserver;
-      if (originalViewport) Object.defineProperty(window, "visualViewport", originalViewport);
-      else Reflect.deleteProperty(window, "visualViewport");
-    }
-  });
-
   it("keeps Source-first mode when an Interactive target arrives while the drawer is open", async () => {
     renderHtml({ view: "interactive", text: "<p>Source first</p>" });
-    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    const iframe = await interactivePreviewReady();
     await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
     toggleSource();
     const sourceEditor = await screen.findByRole("textbox");
@@ -486,7 +372,7 @@ describe("HtmlDocument modes", () => {
 
   it("gives the inline editor an opaque background so it occludes the original block text", async () => {
     renderHtml({ view: "interactive", text: "<p>Interactive target</p>" });
-    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    const iframe = await interactivePreviewReady();
     await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
     const sessionId = JSON.parse(
       (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = ("[^\"]+")/)?.[1] ?? '""',
@@ -517,7 +403,7 @@ describe("HtmlDocument modes", () => {
 
   it("falls back to the opaque theme background when the captured colour is fully transparent", async () => {
     renderHtml({ view: "interactive", text: "<p>Interactive target</p>" });
-    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    const iframe = await interactivePreviewReady();
     await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
     const sessionId = JSON.parse(
       (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = ("[^\"]+")/)?.[1] ?? '""',
@@ -553,7 +439,7 @@ describe("HtmlDocument modes", () => {
 
   it("falls back to the opaque browser canvas when no visualStyle is captured", async () => {
     renderHtml({ view: "interactive", text: "<p>Interactive target</p>" });
-    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    const iframe = await interactivePreviewReady();
     await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
     const sessionId = JSON.parse(
       (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = ("[^\"]+")/)?.[1] ?? '""',
@@ -580,12 +466,12 @@ describe("HtmlDocument modes", () => {
   it("normalizes legacy visual state to Interactive", async () => {
     expect(normalizeViewMode("visual")).toBe("interactive");
     renderHtml({ view: "interactive" });
-    expect(await screen.findByTitle("Interactive HTML preview")).toBeInTheDocument();
+    expect(await interactivePreviewReady()).toBeInTheDocument();
   });
 
   it("routes HTML interactive select-all into the iframe instead of the app chrome", async () => {
     renderHtml({ view: "interactive" });
-    await screen.findByTitle("Interactive HTML preview");
+    await interactivePreviewReady();
 
     const event = new Event("viewright:html-select-all", { cancelable: true });
     window.dispatchEvent(event);
@@ -595,7 +481,7 @@ describe("HtmlDocument modes", () => {
 
   it("routes app Print into the active interactive document", async () => {
     renderHtml({ view: "interactive" });
-    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    const iframe = await interactivePreviewReady();
     const postMessage = vi.spyOn(iframe.contentWindow!, "postMessage");
 
     expect(window.dispatchEvent(new Event("viewright:print", { cancelable: true }))).toBe(false);
@@ -622,7 +508,7 @@ describe("HtmlDocument modes", () => {
 
   it("leaves select-all alone when the source drawer is open", async () => {
     renderHtml({ view: "interactive" });
-    await screen.findByTitle("Interactive HTML preview");
+    await interactivePreviewReady();
     toggleSource();
     await screen.findByRole("textbox");
 
@@ -648,32 +534,6 @@ describe("HtmlDocument source drawer", () => {
     expect(await screen.findByText("Open DevTools")).toBeInTheDocument();
     return { iframe };
   }
-
-  it("is closed by default and opens an editable source editor for the entry page", async () => {
-    renderHtml();
-    expect(screen.queryByRole("textbox")).toBeNull(); // drawer closed → no editor
-    fireEvent.click(screen.getByRole("button", { name: "Toggle source" }));
-    const editor = await screen.findByRole("textbox");
-    expect(editor).toHaveAttribute("contenteditable", "true");
-    expect(editor.textContent).toBe("<h1>Hi</h1>");
-  });
-
-  it("editing the drawer routes to onChange for the entry page", async () => {
-    const onChange = vi.fn();
-    let provider: SearchProvider | null = null;
-    renderHtml({
-      onChange,
-      registerSearchProvider: (p) => {
-        if (p?.kind === "source") provider = p;
-      },
-    });
-    toggleSource();
-    await screen.findByRole("textbox");
-    await waitFor(() => expect(provider?.kind).toBe("source"));
-    provider?.find("Hi", { matchCase: false, wholeWord: false });
-    provider?.replace("Edited");
-    expect(onChange).toHaveBeenCalledWith("<h1>Edited</h1>");
-  });
 
   it("disables Discard for a clean active page and enables it when dirty", async () => {
     const { unmount } = renderHtml({ dirtyPagePaths: [] });
@@ -703,17 +563,6 @@ describe("HtmlDocument source drawer", () => {
   // page from disk AND force a real re-run. The interactive iframe is keyed by the reload nonce, so a
   // reload REMOUNTS it even when the rebuilt bytes are identical — the old code (no key, rebuild from a
   // stale `applied`) silently did nothing. This asserts both: disk re-read + iframe remount.
-  it("Reload re-reads from disk and remounts the interactive preview", async () => {
-    const onReloadFromDisk = vi.fn();
-    renderHtml({ view: "interactive", onReloadFromDisk });
-    const before = await screen.findByTitle("Interactive HTML preview");
-
-    fireEvent.click(screen.getAllByRole("button", { name: "Reload preview" })[0]);
-
-    expect(onReloadFromDisk).toHaveBeenCalledWith("D:\\site\\index.html", { force: true });
-    const after = await screen.findByTitle("Interactive HTML preview");
-    expect(after).not.toBe(before); // keyed by nonce → remounted → real re-run
-  });
 
   it("Reload applies source bytes that changed while the preview stayed mounted", async () => {
     const initial = "<main>before-refresh</main>";
@@ -775,65 +624,6 @@ describe("HtmlDocument source drawer", () => {
   });
 });
 
-describe("HtmlDocument live preview (no save needed)", () => {
-  // Mirrors App's entry round-trip: a keystroke calls onChange, App updates the shared text buffer,
-  // and it flows straight back as the `text` prop. This is what makes the preview update live.
-  function LiveEntryHarness({
-    onSavePage,
-    registerSearchProvider,
-  }: {
-    onSavePage: () => void;
-    registerSearchProvider: (provider: SearchProvider | null) => void;
-  }) {
-    const [text, setText] = useState("<h1>Hi</h1>");
-    return (
-      <SettingsProvider>
-        <BlockDraftProvider registry={createBlockDraftRegistry()}>
-          <HtmlDocument
-            {...makeProps({ text, onChange: setText, onSavePage, registerSearchProvider })}
-          />
-        </BlockDraftProvider>
-      </SettingsProvider>
-    );
-  }
-
-  it("rebuilds the interactive preview after a structural edit — without any save", async () => {
-    const onSavePage = vi.fn();
-    let provider: SearchProvider | null = null;
-    render(
-      <LiveEntryHarness
-        onSavePage={onSavePage}
-        registerSearchProvider={(p) => {
-          if (p?.kind === "source") provider = p;
-        }}
-      />,
-    );
-
-    // Initial preview reflects the original source.
-    await waitFor(() => {
-      const f = screen.getByTitle("Interactive HTML preview") as HTMLIFrameElement;
-      expect(f.getAttribute("srcdoc") ?? "").toContain("Hi");
-    });
-
-    // Edit in the source drawer; never press save.
-    toggleSource();
-    await screen.findByRole("textbox");
-    await waitFor(() => expect(provider?.kind).toBe("source"));
-    provider?.find("Hi", { matchCase: false, wholeWord: false });
-    provider?.replace("Edited Live");
-
-    // The live-rebuild effect snapshots the buffer ~250ms after typing → the preview rebuilds.
-    await waitFor(
-      () => {
-        const f = screen.getByTitle("Interactive HTML preview") as HTMLIFrameElement;
-        expect(f.getAttribute("srcdoc") ?? "").toContain("Edited Live");
-      },
-      { timeout: 2000 },
-    );
-    expect(onSavePage).not.toHaveBeenCalled();
-  });
-});
-
 describe("HtmlDocument interactive preview zoom", () => {
   const postZoom = (iframe: HTMLIFrameElement, percent: number) => {
     // The sandboxed frame reports its own zoom and the parent HUD is driven entirely by that
@@ -852,7 +642,7 @@ describe("HtmlDocument interactive preview zoom", () => {
 
   it("offers a persistent reset once the preview is zoomed away from 100%", async () => {
     renderHtml({ view: "interactive" });
-    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    const iframe = await interactivePreviewReady();
     await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("sessionId = "));
 
     postZoom(iframe, 130);
@@ -863,7 +653,7 @@ describe("HtmlDocument interactive preview zoom", () => {
 
   it("drops back to a transient read-out at 100%", async () => {
     renderHtml({ view: "interactive" });
-    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    const iframe = await interactivePreviewReady();
     await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("sessionId = "));
 
     postZoom(iframe, 130);
@@ -897,7 +687,7 @@ describe("HtmlDocument rendered-pane edit persistence", () => {
     registry: ReturnType<typeof createBlockDraftRegistry>,
     next: string,
   ) => {
-    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    const iframe = await interactivePreviewReady();
     await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
     const sessionId = JSON.parse(
       (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = ("[^\"]+")/)?.[1] ?? '""',
@@ -930,209 +720,6 @@ describe("HtmlDocument rendered-pane edit persistence", () => {
   // The inline editor commits from its own ProseMirror state, which overwrites any draft text a test
   // sets, and ProseMirror cannot be driven from jsdom without real typing. That path was verified by
   // hand against the reported reproduction; automating it needs a browser-level QA case.
-  it("commits a contextual table-column insertion as its own transaction", async () => {
-    // Stage 6 properties surface: a cell editor's Col+ route through planStructuralOp — one
-    // atomic transaction, one history entry, the preview revision advances once.
-    const table = "<table><tbody><tr><td>Left</td></tr></tbody></table>";
-    const onChange = vi.fn();
-    renderWithRegistry({ view: "interactive", text: table, onChange });
-    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
-    await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
-    const sessionId = JSON.parse(
-      (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = (\"[^\"]+\")/)?.[1] ?? '""',
-    );
-    window.dispatchEvent(
-      new MessageEvent("message", {
-        source: iframe.contentWindow,
-        data: {
-          type: INTERACTIVE_HTML_EDIT_VISUAL,
-          sessionId,
-          text: "Left",
-          tagName: "td",
-          pagePath: "D:\\site\\index.html",
-          childPath: [0, 0, 0, 0],
-          fingerprint: "td|||Left",
-          geometry: { left: 10, top: 20, width: 120, height: 36 },
-          style: {},
-        },
-      }),
-    );
-    await screen.findByRole("group", { name: "Inline HTML editor" });
-    fireEvent.click(screen.getByRole("button", { name: "Column" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Insert table column" }));
-    await waitFor(() => expect(onChange).toHaveBeenCalled());
-    expect(onChange.mock.calls.at(-1)?.[0]).toContain("<tr><td>Left</td><td></td></tr>");
-    // Undo restores the exact pre-transaction source through the engine inverse.
-    window.dispatchEvent(new Event("viewright:undo"));
-    await waitFor(() =>
-      expect(onChange.mock.calls.at(-1)?.[0]).toContain("<tr><td>Left</td></tr>"),
-    );
-  });
-
-  it("leaves the inline editor closed after both undo and redo (symmetric selection state)", async () => {
-    const table = "<table><tbody><tr><td>Left</td></tr></tbody></table>";
-    const onChange = vi.fn();
-    renderWithRegistry({ view: "interactive", text: table, onChange });
-    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
-    await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
-    const sessionId = JSON.parse(
-      (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = (\"[^\"]+\")/)?.[1] ?? '""',
-    );
-    window.dispatchEvent(
-      new MessageEvent("message", {
-        source: iframe.contentWindow,
-        data: {
-          type: INTERACTIVE_HTML_EDIT_VISUAL,
-          sessionId,
-          text: "Left",
-          tagName: "td",
-          pagePath: "D:\\site\\index.html",
-          childPath: [0, 0, 0, 0],
-          fingerprint: "td|||Left",
-          geometry: { left: 10, top: 20, width: 120, height: 36 },
-          style: {},
-        },
-      }),
-    );
-    await screen.findByRole("group", { name: "Inline HTML editor" });
-    fireEvent.click(screen.getByRole("button", { name: "Column" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Insert table column" }));
-    await waitFor(() => expect(onChange).toHaveBeenCalled());
-    await waitFor(() =>
-      expect(screen.queryByRole("group", { name: "Inline HTML editor" })).toBeNull(),
-    );
-
-    window.dispatchEvent(new Event("viewright:undo"));
-    await waitFor(() =>
-      expect(onChange.mock.calls.at(-1)?.[0]).toContain("<tr><td>Left</td></tr>"),
-    );
-    expect(screen.queryByRole("group", { name: "Inline HTML editor" })).toBeNull();
-
-    window.dispatchEvent(new Event("viewright:redo"));
-    await waitFor(() =>
-      expect(onChange.mock.calls.at(-1)?.[0]).toContain("<tr><td>Left</td><td></td></tr>"),
-    );
-    expect(screen.queryByRole("group", { name: "Inline HTML editor" })).toBeNull();
-  });
-
-  it("deletes the selected block through the rich-op path (single atomic commit)", async () => {
-    const onChange = vi.fn();
-    renderWithRegistry({ view: "interactive", text: "<p>First</p><p>Second</p>", onChange });
-    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
-    await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
-    const sessionId = JSON.parse(
-      (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = (\"[^\"]+\")/)?.[1] ?? '""',
-    );
-    window.dispatchEvent(
-      new MessageEvent("message", {
-        source: iframe.contentWindow,
-        data: {
-          type: INTERACTIVE_HTML_EDIT_VISUAL,
-          sessionId,
-          text: "First",
-          tagName: "p",
-          pagePath: "D:\\site\\index.html",
-          childPath: [0],
-          fingerprint: "p|||First",
-          geometry: { left: 10, top: 20, width: 240, height: 36 },
-          style: {},
-        },
-      }),
-    );
-    await screen.findByRole("group", { name: "Inline HTML editor" });
-    fireEvent.click(screen.getByRole("button", { name: "More" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Delete block" }));
-    await waitFor(() => expect(onChange).toHaveBeenCalled());
-    expect(onChange.mock.calls.at(-1)?.[0]).toBe("<p>Second</p>");
-  });
-
-  it("edits an existing link through the inline anchor the click reported", async () => {
-    const onChange = vi.fn();
-    renderWithRegistry({
-      view: "interactive",
-      text: `<p>See <a href="https://old.example">link</a></p>`,
-      onChange,
-    });
-    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
-    await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
-    const sessionId = JSON.parse(
-      (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = (\"[^\"]+\")/)?.[1] ?? '""',
-    );
-    window.dispatchEvent(
-      new MessageEvent("message", {
-        source: iframe.contentWindow,
-        data: {
-          type: INTERACTIVE_HTML_EDIT_VISUAL,
-          sessionId,
-          text: "See link",
-          tagName: "p",
-          pagePath: "D:\\site\\index.html",
-          childPath: [0],
-          fingerprint: "p|||See link",
-          href: "https://old.example",
-          geometry: { left: 10, top: 20, width: 240, height: 36 },
-          style: {},
-        },
-      }),
-    );
-    await screen.findByRole("group", { name: "Inline HTML editor" });
-    fireEvent.click(screen.getByRole("button", { name: "Edit link" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Link URL" }), {
-      target: { value: "https://new.example" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Apply prompt" }));
-    await waitFor(() => expect(onChange).toHaveBeenCalled());
-    expect(onChange.mock.calls.at(-1)?.[0]).toContain('href="https://new.example"');
-  });
-
-  it("keeps an edited cell's text when a structural op commits the draft first", async () => {
-    // A modified draft commits its text through the engine first (one history entry), then the
-    // structural plan must resolve against THAT committed source — planning against the pre-edit
-    // buffer would silently drop the text edit the draft just committed.
-    const table = "<table><tbody><tr><td>Left</td></tr></tbody></table>";
-    const onChange = vi.fn();
-    const { registry } = renderWithRegistry({ view: "interactive", text: table, onChange });
-    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
-    await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
-    const sessionId = JSON.parse(
-      (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = (\"[^\"]+\")/)?.[1] ?? '""',
-    );
-    window.dispatchEvent(
-      new MessageEvent("message", {
-        source: iframe.contentWindow,
-        data: {
-          type: INTERACTIVE_HTML_EDIT_VISUAL,
-          sessionId,
-          text: "Left",
-          tagName: "td",
-          pagePath: "D:\\site\\index.html",
-          childPath: [0, 0, 0, 0],
-          fingerprint: "td|||Left",
-          geometry: { left: 10, top: 20, width: 120, height: 36 },
-          style: {},
-        },
-      }),
-    );
-    await screen.findByRole("group", { name: "Inline HTML editor" });
-    const identity = { documentPath: "D:\\site\\index.html", pagePath: "D:\\site\\index.html" };
-    act(() => {
-      registry.update(identity, "Edited"); // typing in the cell editor
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Column" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Insert table column" }));
-    await waitFor(() => expect(onChange).toHaveBeenCalled());
-    // The final committed source carries BOTH the edited text and the new column.
-    expect(onChange.mock.calls.at(-1)?.[0]).toContain("<tr><td>Edited</td><td></td></tr>");
-    // Undo removes the column; a second undo restores the exact pre-edit source.
-    window.dispatchEvent(new Event("viewright:undo"));
-    await waitFor(() =>
-      expect(onChange.mock.calls.at(-1)?.[0]).toContain("<tr><td>Edited</td></tr>"),
-    );
-    window.dispatchEvent(new Event("viewright:undo"));
-    await waitFor(() =>
-      expect(onChange.mock.calls.at(-1)?.[0]).toContain("<tr><td>Left</td></tr>"),
-    );
-  });
 
   it("lets a genuinely new text prop supersede the local commit", async () => {
     // Disk reload, the watcher, and discard all arrive as a changed prop and must win — otherwise a
@@ -1158,7 +745,7 @@ describe("HtmlDocument rendered-pane edit persistence", () => {
       </SettingsProvider>,
     );
 
-    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    const iframe = await interactivePreviewReady();
     await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("From disk"));
   });
 });
@@ -1170,7 +757,7 @@ describe("HtmlDocument find and the source drawer", () => {
     // user's query at completely different text with no visible cue that it happened.
     const onCloseFind = vi.fn();
     renderHtml({ view: "interactive", findMode: "find", onCloseFind });
-    await screen.findByTitle("Interactive HTML preview");
+    await interactivePreviewReady();
     expect(onCloseFind).not.toHaveBeenCalled();
 
     act(() => toggleSource());
@@ -1183,7 +770,7 @@ describe("HtmlDocument find and the source drawer", () => {
   it("stays out of the way when find is not open", async () => {
     const onCloseFind = vi.fn();
     renderHtml({ view: "interactive", onCloseFind });
-    await screen.findByTitle("Interactive HTML preview");
+    await interactivePreviewReady();
 
     act(() => toggleSource());
     await waitFor(() => expect(!!document.querySelector(".cm-editor")).toBe(true));
@@ -1211,7 +798,7 @@ describe("HtmlDocument live-preview responsiveness", () => {
     // synchronously; it waits for a new srcDoc (with a timeout so a failed or superseded build can
     // never strand it on screen).
     renderHtml({ view: "interactive", text: "<p>Interactive target</p>" });
-    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    const iframe = await interactivePreviewReady();
     await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
     const sessionId = JSON.parse(
       (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = ("[^\"]+")/)?.[1] ?? '""',

@@ -1,4 +1,4 @@
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, vi } from "vitest";
 import { SettingsProvider } from "../../settings/settings";
@@ -45,3 +45,13 @@ export const toggleSource = () => window.dispatchEvent(new Event("viewright:html
 
 export const providersFrom = (fn: ReturnType<typeof vi.fn>): SearchProvider[] =>
   fn.mock.calls.map((c) => c[0]).filter((p: SearchProvider | null): p is SearchProvider => !!p);
+
+export async function interactivePreviewReady(): Promise<HTMLIFrameElement> {
+  await waitFor(() => {
+    const frame = screen.getByTitle("Interactive HTML preview") as HTMLIFrameElement;
+    if (!(frame.getAttribute("srcdoc") ?? "").includes("const sessionId")) {
+      throw new Error("Interactive document has not replaced boot frame");
+    }
+  });
+  return screen.getByTitle("Interactive HTML preview") as HTMLIFrameElement;
+}

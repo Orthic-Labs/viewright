@@ -15,25 +15,6 @@ afterEach(() => cleanup());
 const pointerClick = (btn: HTMLElement) => fireEvent.click(btn, { detail: 1 });
 
 describe("TBtn activation", () => {
-  it("runs onRun once on pointer mousedown, without stealing the editor selection", () => {
-    const onRun = vi.fn();
-    render(<TBtn label="B" title="Bold" onRun={onRun} />);
-    const btn = screen.getByRole("button", { name: "Bold" });
-
-    expect(fireEvent.mouseDown(btn)).toBe(false); // preventDefault'd
-    expect(onRun).toHaveBeenCalledTimes(1);
-  });
-
-  it("does not double-fire when a real pointer press follows mousedown with a click", () => {
-    const onRun = vi.fn();
-    render(<TBtn label="B" title="Bold" onRun={onRun} />);
-    const btn = screen.getByRole("button", { name: "Bold" });
-
-    fireEvent.mouseDown(btn);
-    pointerClick(btn); // browsers fire a detail>0 click after mousedown/mouseup for a real press
-    expect(onRun).toHaveBeenCalledTimes(1);
-  });
-
   it("runs a later keyboard/native click when the pointer click after mousedown never arrives", () => {
     // Regression: the previous implementation tracked "mousedown already ran it" in a ref that
     // stayed true forever if the matching click was cancelled (pointer released outside the
@@ -50,41 +31,6 @@ describe("TBtn activation", () => {
 
     fireEvent.click(btn); // later, unrelated keyboard/native activation (detail 0)
     expect(onRun).toHaveBeenCalledTimes(2);
-  });
-
-  it("runs onRun exactly once for Enter activation", () => {
-    // jsdom does not implement the browser default action that turns a button's Enter
-    // keydown into a click event, so `fireEvent.keyDown(btn, { key: "Enter" })` alone would
-    // exercise nothing here. We instead assert the browser-contract directly: per the HTML
-    // spec, a button's Enter-triggered activation dispatches a `click` event with detail 0
-    // and no preceding mousedown — so that is what's simulated and verified against TBtn's
-    // onClick handler.
-    const onRun = vi.fn();
-    render(<TBtn label="B" title="Bold" onRun={onRun} />);
-    const btn = screen.getByRole("button", { name: "Bold" });
-
-    fireEvent.click(btn); // detail 0 by default — the Enter-activation shape
-    expect(onRun).toHaveBeenCalledTimes(1);
-  });
-
-  it("runs onRun exactly once for Space activation", () => {
-    // Same browser-contract caveat as the Enter case above: Space-triggered button activation
-    // also dispatches a detail-0 click with no preceding mousedown.
-    const onRun = vi.fn();
-    render(<TBtn label="B" title="Bold" onRun={onRun} />);
-    const btn = screen.getByRole("button", { name: "Bold" });
-
-    fireEvent.click(btn);
-    expect(onRun).toHaveBeenCalledTimes(1);
-  });
-
-  it("runs onRun exactly once for a synthetic/native click dispatched by assistive tech", () => {
-    const onRun = vi.fn();
-    render(<TBtn label="B" title="Bold" onRun={onRun} />);
-    const btn = screen.getByRole("button", { name: "Bold" });
-
-    btn.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); // detail 0
-    expect(onRun).toHaveBeenCalledTimes(1);
   });
 
   it("does not run onRun while disabled", () => {
@@ -143,25 +89,6 @@ describe("Dropdown trigger activation", () => {
     );
   const item = () => screen.queryByRole("menuitem", { name: "Insert below" });
 
-  it("opens exactly once on pointer mousedown followed by the pointer click", () => {
-    renderDropdown();
-    const trigger = screen.getByRole("button", { name: "Row" });
-
-    fireEvent.mouseDown(trigger); // opens
-    pointerClick(trigger); // pointer follow-up (detail 1) must be suppressed, not toggle again
-
-    expect(item()).toBeInTheDocument(); // still open => toggled exactly once
-  });
-
-  it("opens on a detail-0 keyboard/programmatic/native click", () => {
-    renderDropdown();
-    const trigger = screen.getByRole("button", { name: "Row" });
-
-    fireEvent.click(trigger); // detail 0 — Enter/Space/.click() shape, no preceding mousedown
-
-    expect(item()).toBeInTheDocument();
-  });
-
   it("a cancelled pointer sequence does not poison later activation", () => {
     renderDropdown();
     const trigger = screen.getByRole("button", { name: "Row" });
@@ -203,23 +130,6 @@ describe("Item activation", () => {
     fireEvent.mouseDown(screen.getByRole("button", { name: "Row" }));
     return { onRun, item: screen.getByRole("menuitem", { name: "Insert below" }) };
   };
-
-  it("runs onRun exactly once on pointer mousedown followed by the pointer click", () => {
-    const { onRun, item: row } = openMenuWithItem();
-
-    fireEvent.mouseDown(row); // runs
-    pointerClick(row); // pointer follow-up (detail 1) must be suppressed
-
-    expect(onRun).toHaveBeenCalledTimes(1);
-  });
-
-  it("runs onRun exactly once on a detail-0 keyboard/programmatic/native click", () => {
-    const { onRun, item: row } = openMenuWithItem();
-
-    fireEvent.click(row); // detail 0
-
-    expect(onRun).toHaveBeenCalledTimes(1);
-  });
 
   it("does nothing while disabled", () => {
     const { onRun, item: row } = openMenuWithItem({ disabled: true });

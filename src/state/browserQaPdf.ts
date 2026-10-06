@@ -124,6 +124,11 @@ export async function qaCurrentPdfBytes(path: string): Promise<Uint8Array | null
   return currentDiskBytes(path);
 }
 
+export async function qaCurrentPdfAssetUrl(path: string): Promise<string | null> {
+  const bytes = await qaCurrentPdfBytes(path);
+  return bytes ? `data:application/pdf;base64,${bytesToBase64(bytes)}` : null;
+}
+
 /** Test-only: clears the in-memory QA disk and save-token registry so each test starts from a
  *  fresh fixture seed, independent of what earlier tests in the same file committed. Mirrors
  *  `resourceCensus.ts`'s `resetResourceCensusForTests` convention. */

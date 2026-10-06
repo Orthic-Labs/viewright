@@ -19,14 +19,14 @@ import * as tauriBridge from "../../state/tauriBridge";
 // time, which jsdom lacks. This test never prints, so a bare mock is enough.
 vi.mock("pdfjs-dist", () => ({ getDocument: vi.fn(), GlobalWorkerOptions: {} }));
 vi.mock("pdfjs-dist/build/pdf.worker.min.mjs?url", () => ({ default: "" }));
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { SettingsProvider } from "../../settings/settings";
 import { BlockDraftProvider } from "../../app/BlockDraftContext";
 import { createBlockDraftRegistry } from "../../app/blockDrafts";
 import { HtmlDocument } from "./HtmlDocument";
-import { makeProps } from "./HtmlDocument.test-utils";
+import { interactivePreviewReady, makeProps } from "./HtmlDocument.test-utils";
 import {
   INTERACTIVE_HTML_EDIT_VISUAL,
   INTERACTIVE_HTML_OPEN_DEVTOOLS,
@@ -63,7 +63,7 @@ const renderWithRegistry = (props: Record<string, unknown>) => {
 
 /** Open through Interactive, then assert editor is mounted in Safe iframe DOM. */
 const openSession = async (options?: { text?: string; tagName?: string; src?: string }) => {
-  const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+  const iframe = await interactivePreviewReady();
   await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
   const sessionId = JSON.parse(
     (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = (\"[^\"]+\")/)?.[1] ?? '""',
@@ -100,7 +100,7 @@ describe("HTML rich-edit acceptance lock", () => {
     const openDevtools = vi.mocked(tauriBridge.openDevtools);
     openDevtools.mockClear();
     renderWithRegistry({ view: "interactive", text: "<p>Original text</p>" });
-    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    const iframe = await interactivePreviewReady();
     await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
     const sessionId = JSON.parse(
       (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = (\"[^\"]+\")/)?.[1] ?? '""',
@@ -119,7 +119,7 @@ describe("HTML rich-edit acceptance lock", () => {
   it("restores Interactive when a transient Safe target cannot resolve against source", async () => {
     const onChangeView = vi.fn();
     renderWithRegistry({ view: "interactive", text: "<p>Original text</p>", onChangeView });
-    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    const iframe = await interactivePreviewReady();
     await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
     const sessionId = JSON.parse(
       (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = (\"[^\"]+\")/)?.[1] ?? '""',
@@ -144,7 +144,7 @@ describe("HTML rich-edit acceptance lock", () => {
 
     await waitFor(() => expect(onChangeView).toHaveBeenCalledWith("preview"));
     await waitFor(() => expect(onChangeView).toHaveBeenCalledWith("interactive"));
-    expect(await screen.findByTitle("Interactive HTML preview")).toBeInTheDocument();
+    expect(await interactivePreviewReady()).toBeInTheDocument();
     expect(screen.queryByRole("toolbar", { name: "HTML rich edit" })).toBeNull();
   });
 
@@ -165,31 +165,6 @@ describe("HTML rich-edit acceptance lock", () => {
     // Parent has no editor overlay; Safe owns the live ProseMirror DOM.
     expect(screen.queryByTestId("html-safe-block-editor")).toBeNull();
     expect(safeEditorMarker()).toBeTruthy();
-  });
-
-  it("commits a top-toolbar block rename as one atomic source transaction", async () => {
-    const onChange = vi.fn();
-    const onChangeView = vi.fn();
-    renderWithRegistry({
-      view: "interactive",
-      text: "<p>Original text</p>",
-      onChange,
-      onChangeView,
-    });
-    await openSession();
-
-    fireEvent.click(screen.getByRole("button", { name: "Block type" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "<h2>" }));
-    fireEvent.click(screen.getByRole("button", { name: "Done" }));
-
-    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
-    expect(onChange.mock.calls[0]?.[0]).toBe("<h2>Original text</h2>");
-    // The session (and its toolbar) closes after the single commit.
-    await waitFor(() =>
-      expect(screen.queryByRole("toolbar", { name: "HTML rich edit" })).toBeNull(),
-    );
-    await waitFor(() => expect(onChangeView).toHaveBeenCalledWith("interactive"));
-    expect(await screen.findByTitle("Interactive HTML preview")).toBeInTheDocument();
   });
 
   it("updates the live H1 DOM and authoring row before Done without writing canonical source", async () => {
@@ -249,205 +224,6 @@ describe("HTML rich-edit acceptance lock", () => {
     expect(onChange.mock.calls[0]?.[0]).toBe("<h2>Original text</h2>");
   });
 
-  it("commits a top-toolbar bold toggle as one atomic source transaction", async () => {
-    const onChange = vi.fn();
-    renderWithRegistry({ view: "interactive", text: "<p>Original text</p>", onChange });
-    await openSession();
-
-    // Select the block's text inside the transient ProseMirror instance, then bold it
-    // from the top toolbar. jsdom does not fire selectionchange on its own, so dispatch
-    // it to make ProseMirror sync the DOM selection into its editor state.
-    const safeDoc = safeDocument();
-    await waitFor(() => expect(safeDoc.querySelector(".ProseMirror")).toBeTruthy());
-    const proseMirror = safeDoc.querySelector<HTMLElement>(".ProseMirror");
-    expect(proseMirror).toBeTruthy();
-    proseMirror?.focus();
-    expect(proseMirror).toBeTruthy();
-    if (proseMirror) safeDoc.getSelection()?.selectAllChildren(proseMirror);
-    safeDoc.dispatchEvent(new Event("selectionchange", { bubbles: true }));
-    const bold = screen.getByRole("button", { name: "Bold" });
-    await waitFor(() => expect(bold).toBeEnabled());
-    fireEvent.click(bold);
-    await waitFor(() => expect(safeDoc.querySelector(".ProseMirror strong")).toBeTruthy());
-    fireEvent.click(screen.getByRole("button", { name: "Done" }));
-
-    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
-    expect(onChange.mock.calls[0]?.[0]).toBe("<p><strong>Original text</strong></p>");
-  });
-
-  it("commits font, size, text color, and highlight as one atomic source transaction", async () => {
-    const onChange = vi.fn();
-    renderWithRegistry({ view: "interactive", text: "<p>Original text</p>", onChange });
-    await openSession();
-
-    const safeDoc = safeDocument();
-    const proseMirror = safeDoc.querySelector<HTMLElement>(".ProseMirror");
-    expect(proseMirror).toBeTruthy();
-    proseMirror?.focus();
-    if (proseMirror) safeDoc.getSelection()?.selectAllChildren(proseMirror);
-    safeDoc.dispatchEvent(new Event("selectionchange", { bubbles: true }));
-
-    const addLink = screen.getByRole("button", { name: "Add link" });
-    await waitFor(() => expect(addLink).toBeEnabled());
-
-    fireEvent.click(screen.getByRole("button", { name: "Font family" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Arial" }));
-    fireEvent.click(screen.getByRole("button", { name: "Font size" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "18" }));
-    fireEvent.click(screen.getByRole("button", { name: "Text color" }));
-    fireEvent.mouseDown(screen.getByRole("button", { name: "Red" }));
-    fireEvent.click(screen.getByRole("button", { name: "Highlight" }));
-    fireEvent.mouseDown(screen.getByRole("button", { name: "Yellow" }));
-
-    await waitFor(() => {
-      const styled = proseMirror?.querySelector<HTMLElement>("span");
-      expect(styled?.style.fontFamily).toBe("Arial");
-      expect(styled?.style.fontSize).toBe("18pt");
-      expect(styled?.style.color).toBe("rgb(229, 72, 77)");
-      expect(styled?.style.backgroundColor).toBe("rgb(255, 255, 0)");
-    });
-    expect(onChange).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole("button", { name: "Done" }));
-    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
-    expect(onChange.mock.calls[0]?.[0]).toBe(
-      '<p><span style="font-family:Arial;font-size:18pt;color:#E5484D;background-color:#FFFF00">Original text</span></p>',
-    );
-  });
-
-  it("anchors the add-link prompt inside the preview instead of behind app chrome", async () => {
-    renderWithRegistry({ view: "interactive", text: "<p>Original text</p>" });
-    await openSession();
-
-    const safeDoc = safeDocument();
-    const proseMirror = safeDoc.querySelector<HTMLElement>(".ProseMirror");
-    expect(proseMirror).toBeTruthy();
-    proseMirror?.focus();
-    if (proseMirror) safeDoc.getSelection()?.selectAllChildren(proseMirror);
-    safeDoc.dispatchEvent(new Event("selectionchange", { bubbles: true }));
-
-    const addLink = screen.getByRole("button", { name: "Add link" });
-    await waitFor(() => expect(addLink).toBeEnabled());
-    fireEvent.click(addLink);
-
-    const prompt = screen.getByTestId("html-rich-edit-prompt");
-    expect(prompt).toHaveClass("absolute");
-    expect(prompt).not.toHaveClass("fixed");
-  });
-
-  it("preserves authored inline wrapper bytes when top-toolbar Bold targets nested text", async () => {
-    const onChange = vi.fn();
-    const authored = `<p data-block='root'>Hello&nbsp;<span class='brand' data-origin="legacy">world</span> tail</p>`;
-    renderWithRegistry({ view: "interactive", text: authored, onChange });
-    await openSession({ text: "world" });
-
-    const safeDoc = safeDocument();
-    await waitFor(() => expect(safeDoc.querySelector(".ProseMirror")).toBeTruthy());
-    const proseMirror = safeDoc.querySelector<HTMLElement>(".ProseMirror");
-    expect(proseMirror).toBeTruthy();
-    const nestedText = proseMirror?.querySelector("span")?.firstChild;
-    expect(nestedText?.textContent).toBe("world");
-    if (nestedText) {
-      const selection = safeDoc.getSelection();
-      const range = safeDoc.createRange();
-      range.selectNodeContents(nestedText);
-      selection?.removeAllRanges();
-      selection?.addRange(range);
-    }
-    safeDoc.dispatchEvent(new Event("selectionchange", { bubbles: true }));
-
-    const bold = screen.getByRole("button", { name: "Bold" });
-    await waitFor(() => expect(bold).toBeEnabled());
-    fireEvent.click(bold);
-    await waitFor(() =>
-      expect(proseMirror?.querySelector("span strong")?.textContent).toBe("world"),
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Done" }));
-
-    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
-    const next = onChange.mock.calls[0]?.[0] ?? "";
-    expect(next).toContain(`<p data-block='root'>Hello&nbsp;`);
-    expect(next).toContain(
-      `<span class='brand' data-origin="legacy"><strong>world</strong></span>`,
-    );
-  });
-
-  it("keeps authored link bytes when real ProseMirror Bold targets its text", async () => {
-    const onChange = vi.fn();
-    const authored = `<p>See <a data-origin="x" href='https://example.test/?x=1&amp;y=2'>hello world</a> now</p>`;
-    renderWithRegistry({ view: "interactive", text: authored, onChange });
-    await openSession({ text: "world" });
-
-    const safeDoc = safeDocument();
-    await waitFor(() => expect(safeDoc.querySelector(".ProseMirror")).toBeTruthy());
-    const proseMirror = safeDoc.querySelector<HTMLElement>(".ProseMirror");
-    const anchor = proseMirror?.querySelector("a");
-    const anchorText = anchor?.firstChild;
-    expect(anchorText?.textContent).toBe("hello world");
-    if (anchorText) {
-      const selection = safeDoc.getSelection();
-      const range = safeDoc.createRange();
-      range.setStart(anchorText, 6);
-      range.setEnd(anchorText, 11);
-      selection?.removeAllRanges();
-      selection?.addRange(range);
-    }
-    safeDoc.dispatchEvent(new Event("selectionchange", { bubbles: true }));
-
-    const bold = screen.getByRole("button", { name: "Bold" });
-    await waitFor(() => expect(bold).toBeEnabled());
-    fireEvent.click(bold);
-    // ProseMirror's DOM renderer nests marks in schema order (`strong > a`); only selected
-    // `world` is strong while the same logical link still covers `hello world`.
-    await waitFor(() => expect(proseMirror?.querySelector("strong a")?.textContent).toBe("world"));
-    const liveLinks = Array.from(proseMirror?.querySelectorAll("a") ?? []);
-    expect(liveLinks.map((link) => link.textContent)).toEqual(["hello ", "world"]);
-    expect(liveLinks.map((link) => link.getAttribute("href"))).toEqual([
-      "https://example.test/?x=1&y=2",
-      "https://example.test/?x=1&y=2",
-    ]);
-    expect(proseMirror?.textContent).toContain("hello world");
-    fireEvent.click(screen.getByRole("button", { name: "Done" }));
-
-    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
-    const next = onChange.mock.calls[0]?.[0] ?? "";
-    expect(next).toBe(
-      `<p>See <a data-origin="x" href='https://example.test/?x=1&amp;y=2'>hello <strong>world</strong></a> now</p>`,
-    );
-    expect((next.match(/<a\b/g) ?? []).length).toBe(1);
-  });
-
-  it("closes the session from the top-toolbar Cancel with zero source writes", async () => {
-    const onChange = vi.fn();
-    const onChangeView = vi.fn();
-    const registry = renderWithRegistry({
-      view: "interactive",
-      text: "<p>Original text</p>",
-      onChange,
-      onChangeView,
-    });
-    await openSession();
-
-    // Dirty the draft the way typing would, then cancel from the toolbar.
-    act(() => {
-      registry.update(
-        { documentPath: "D:\\site\\index.html", pagePath: "D:\\site\\index.html" },
-        "Typed text",
-      );
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-
-    // closeInlineEditor defers Safe in-frame teardown behind a ~1.2s settle timer when source did
-    // not change; wait past it.
-    await waitFor(
-      () => expect(screen.queryByRole("toolbar", { name: "HTML rich edit" })).toBeNull(),
-      { timeout: 2500 },
-    );
-    await waitFor(() => expect(onChangeView).toHaveBeenCalledWith("interactive"));
-    expect(await screen.findByTitle("Interactive HTML preview")).toBeInTheDocument();
-    expect(onChange).not.toHaveBeenCalled();
-  });
-
   it("refuses Source while an HTML edit session is active", async () => {
     renderWithRegistry({ view: "interactive", text: "<p>Original text</p>" });
     await openSession();
@@ -472,47 +248,6 @@ describe("HTML rich-edit acceptance lock", () => {
     await waitFor(() => expect(document.querySelector(".cm-editor")).not.toBeNull());
     expect(screen.queryByRole("toolbar", { name: "HTML rich edit" })).toBeNull();
     expect(onChange).not.toHaveBeenCalled();
-  });
-
-  it("routes image Properties to resolved img bytes, never its containing block", async () => {
-    const onChange = vi.fn();
-    renderWithRegistry({
-      view: "interactive",
-      text: `<p data-container='keep'><img src="hero.png" alt='old' title="old"></p>`,
-      onChange,
-    });
-    await openSession({ text: "", src: "hero.png" });
-
-    fireEvent.click(screen.getByRole("button", { name: "More" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Properties" }));
-    expect(screen.getByRole("group", { name: "HTML properties" })).toHaveTextContent("<img>");
-    fireEvent.change(screen.getByRole("textbox", { name: "Attribute name" }), {
-      target: { value: "alt" },
-    });
-    fireEvent.change(screen.getByRole("textbox", { name: "Attribute value" }), {
-      target: { value: "new alt" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Apply properties" }));
-
-    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
-    expect(onChange.mock.calls[0]?.[0]).toBe(
-      `<p data-container='keep'><img src="hero.png" alt='new alt' title="old"></p>`,
-    );
-  });
-
-  it("inserts an image through the rich toolbar as one source transaction", async () => {
-    const onChange = vi.fn();
-    renderWithRegistry({ view: "interactive", text: "<p>Original text</p>", onChange });
-    await openSession();
-
-    fireEvent.click(screen.getByRole("button", { name: "Insert image" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Image URL" }), {
-      target: { value: "assets/new.png" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Apply prompt" }));
-
-    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
-    expect(onChange.mock.calls[0]?.[0]).toBe('<p>Original text<img src="assets/new.png"></p>');
   });
 
   it("Escape from the top toolbar discards without a source write", async () => {

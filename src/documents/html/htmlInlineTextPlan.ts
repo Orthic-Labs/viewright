@@ -274,6 +274,14 @@ function patchSegments(
   if (pairs.some((pair, index) => index > 0 && pairs[index - 1][1] >= pair[1])) return null;
 
   const patches: HtmlSourcePatch[] = [];
+  const unchangedText =
+    before.map((segment) => segment.text).join("") ===
+    after.map((segment) => segment.text).join("");
+  const formattingSegment = (segment: InlineSegment): boolean =>
+    ((segment.tagName === null && segment.text.length > 0) ||
+      (segment.tagName !== null &&
+        ["strong", "b", "em", "i", "u", "s", "strike", "code"].includes(segment.tagName))) &&
+    segment.children.every(formattingSegment);
   const patchGap = (
     beforeStart: number,
     beforeEnd: number,
@@ -283,10 +291,13 @@ function patchSegments(
   ): boolean => {
     const beforeGap = before.slice(beforeStart, beforeEnd);
     const afterGap = after.slice(afterStart, afterEnd);
-    // A naked insertion/deletion at this level is a genuine structural edit. We cannot prove its
-    // intended owner from a lossy visual fragment, so leave the caller on its explicit fallback.
-    if (beforeGap.length === 0 || afterGap.length === 0)
-      return beforeGap.length === 0 && afterGap.length === 0;
+    // Partial mark removal can move unchanged text outside its authored mark. Preserve matched
+    // wrappers & allow only text/formatting gaps with identical overall text; structural nodes
+    // still require the explicit fallback.
+    if (beforeGap.length === 0 || afterGap.length === 0) {
+      if (beforeGap.length === 0 && afterGap.length === 0) return true;
+      if (!unchangedText || ![...beforeGap, ...afterGap].every(formattingSegment)) return false;
+    }
     const range = beforeGap.length
       ? {
           start: sourceOffset + beforeGap[0].range.start,

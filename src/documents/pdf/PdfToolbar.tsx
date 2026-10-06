@@ -3,7 +3,7 @@ import { Plus } from "@phosphor-icons/react/dist/icons/Plus";
 import { ArrowCounterClockwise } from "@phosphor-icons/react/dist/icons/ArrowCounterClockwise";
 import { ArrowClockwise } from "@phosphor-icons/react/dist/icons/ArrowClockwise";
 import { Scan } from "@phosphor-icons/react/dist/icons/Scan";
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { DocumentToolbarSearch, type DocumentSearchMode } from "../DocumentToolbarFind";
 import { DocumentToolbarShell } from "../DocumentToolbarShell";
 import { PDF_EDITOR_TOOLS, type PdfEditorMode } from "./pdfEditor";
@@ -216,19 +216,10 @@ export function PdfToolbar({
                       </button>
                     ))}
                     {editorMode === "freeText" && onFreeTextSizeChange && (
-                      <label className="ml-1 flex flex-shrink-0 items-center gap-1 whitespace-nowrap text-muted-2">
-                        <span>Size</span>
-                        <input
-                          type="number"
-                          min={6}
-                          max={144}
-                          step={1}
-                          value={freeTextSize ?? 10}
-                          aria-label="Added text size"
-                          onChange={(event) => onFreeTextSizeChange(Number(event.target.value))}
-                          className="w-12 rounded-md border border-line bg-ink px-1 py-1 text-center font-mono text-paper outline-none focus:border-copper"
-                        />
-                      </label>
+                      <AddedTextSizeInput
+                        value={freeTextSize ?? 10}
+                        onChange={onFreeTextSizeChange}
+                      />
                     )}
                   </>
                 )}
@@ -414,5 +405,35 @@ export function PdfToolbar({
         />
       </DocBar>
     </div>
+  );
+}
+
+function AddedTextSizeInput({
+  value,
+  onChange,
+}: {
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <label className="ml-1 flex flex-shrink-0 items-center gap-1 whitespace-nowrap text-muted-2">
+      <span>Size</span>
+      <input
+        type="number"
+        min={6}
+        max={144}
+        step={1}
+        value={draft ?? value}
+        aria-label="Added text size"
+        onChange={(event) => {
+          const next = event.target.value;
+          setDraft(next);
+          if (next !== "") onChange(Number(next));
+        }}
+        onBlur={() => setDraft(null)}
+        className="w-12 rounded-md border border-line bg-ink px-1 py-1 text-center font-mono text-paper outline-none focus:border-copper"
+      />
+    </label>
   );
 }

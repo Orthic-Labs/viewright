@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MarkdownDocumentCore } from "../core/MarkdownDocumentCore";
-import { markdownToPmDoc, pmDocToMarkdown } from "../markdownHybridMarkdown";
+import { markdownToPmDoc } from "../markdownHybridMarkdown";
 import { Schema, type Node as ProseMirrorNode } from "prosemirror-model";
 import { applyCoreCommitToPm, commitPmTransactionToCore } from "./pmProjectionSync";
 
@@ -70,40 +70,9 @@ describe("pmProjectionSync — applyCoreCommitToPm", () => {
     const doc = applyCoreCommitToPm(core, schema);
     expect(doc.childCount).toBeGreaterThanOrEqual(2);
   });
-
-  it("renders source-wrapped prose as one flowing paragraph without rewriting its source", () => {
-    const source =
-      "Status: partially wired. No positive audio has been tested. Do\nnot read this as a passing gate.\n\n`file`, 40 bytes\n`hash`:\n";
-    const doc = markdownToPmDoc(source);
-
-    expect(doc.child(0).textContent).toBe(
-      "Status: partially wired. No positive audio has been tested. Do not read this as a passing gate.",
-    );
-    expect(doc.child(1).textContent).toBe("file, 40 bytes hash:");
-    expect(pmDocToMarkdown(doc)).toBe(source);
-  });
 });
 
 describe("pmProjectionSync — commitPmTransactionToCore", () => {
-  it("commits a single-block edit", () => {
-    const core = MarkdownDocumentCore.create({
-      documentId: "t",
-      initialLogicalSource: "# Title\n\nbody\n",
-    });
-    const before = applyCoreCommitToPm(core, schema);
-    const heading = before.child(0)!;
-    const edited = schema.nodes.heading.create(
-      { ...heading.attrs, rawText: "New Title" },
-      schema.text("New Title"),
-    );
-    const after = schema.nodes.doc.create({}, [edited, before.child(1)!]);
-    const summary = commitPmTransactionToCore(core, before, after, {
-      origin: "hybrid",
-      label: "BlockEdit",
-    });
-    expect(summary.forwardEdits.length).toBeGreaterThan(0);
-  });
-
   it("no-ops when nothing changed", () => {
     const core = MarkdownDocumentCore.create({
       documentId: "t",
@@ -117,73 +86,6 @@ describe("pmProjectionSync — commitPmTransactionToCore", () => {
     expect(summary.forwardEdits).toEqual([]);
     expect(summary.revision).toBe(0);
     expect(core.canUndo).toBe(false);
-  });
-
-  it("uses full-source fallback for a structural top-level edit", () => {
-    const core = MarkdownDocumentCore.create({
-      documentId: "t",
-      initialLogicalSource: "first\n\nsecond\n",
-    });
-    const before = applyCoreCommitToPm(core, schema);
-    const inserted = schema.nodes.paragraph.create(before.child(0)!.attrs, schema.text("middle"));
-    const after = schema.nodes.doc.create({}, [before.child(0)!, inserted, before.child(1)!]);
-
-    commitPmTransactionToCore(core, before, after, {
-      origin: "hybrid",
-      label: "BlockEdit",
-      fallbackSource: "first\n\nmiddle\n\nsecond\n",
-    });
-
-    expect(core.snapshot().logicalSource).toBe("first\n\nmiddle\n\nsecond\n");
-  });
-
-  it("uses full-source fallback for a structural top-level delete", () => {
-    const core = MarkdownDocumentCore.create({
-      documentId: "t",
-      initialLogicalSource: "first\n\nmiddle\n\nlast\n",
-    });
-    const before = applyCoreCommitToPm(core, schema);
-    const after = schema.nodes.doc.create({}, [before.child(0)!, before.child(2)!]);
-
-    commitPmTransactionToCore(core, before, after, {
-      origin: "hybrid",
-      label: "BlockEdit",
-      fallbackSource: "first\n\nlast\n",
-    });
-
-    expect(core.snapshot().logicalSource).toBe("first\n\nlast\n");
-  });
-
-  it("returns to the exact saved source after typing then deleting in one block", () => {
-    const saved = "Body";
-    const core = MarkdownDocumentCore.create({ documentId: "t", initialLogicalSource: saved });
-    const beforeAdd = markdownToPmDoc(saved);
-    const paragraph = beforeAdd.child(0);
-    const addedParagraph = paragraph.type.create(
-      paragraph.attrs,
-      paragraph.type.schema.text("Bodyx"),
-    );
-    const afterAdd = beforeAdd.type.create(beforeAdd.attrs, [addedParagraph]);
-
-    commitPmTransactionToCore(core, beforeAdd, afterAdd, {
-      origin: "hybrid",
-      label: "Typing",
-      fallbackSource: pmDocToMarkdown(afterAdd),
-    });
-    expect(core.snapshot().logicalSource).toBe("Bodyx");
-
-    const revertedParagraph = addedParagraph.type.create(
-      addedParagraph.attrs,
-      addedParagraph.type.schema.text("Body"),
-    );
-    const afterDelete = afterAdd.type.create(afterAdd.attrs, [revertedParagraph]);
-    commitPmTransactionToCore(core, afterAdd, afterDelete, {
-      origin: "hybrid",
-      label: "Typing",
-      fallbackSource: pmDocToMarkdown(afterDelete),
-    });
-
-    expect(core.snapshot().logicalSource).toBe(saved);
   });
 
   it("commits ordinary typing in a large document within an input-frame budget", () => {

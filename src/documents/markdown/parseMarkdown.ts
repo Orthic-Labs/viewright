@@ -10,62 +10,84 @@ import { remarkWikiLink } from "./remarkWikiLink";
 import { remarkDefListAbbr } from "./remarkDefListAbbr";
 import { remarkCitations } from "./remarkCitations";
 
-/** Custom mdast node produced by the highlight parser. */
+/** Highlight delimiters may surround several inline nodes, including strong/emphasis. */
 interface MarkNode {
   type: "mark";
-  children: Text[];
+  children: (RootContent | MarkNode)[];
 }
 
-const MARK_RE = /==([^=](?:[^=]*?[^=])?)==/g;
-
-/** Transform plain `==text==` text segments into custom `mark` nodes. */
 function remarkHighlight() {
   return (tree: Root) => {
     tree.children = processChildren(tree.children) as RootContent[];
   };
 }
 
-/** Recursively replace `==...==` text nodes with mark nodes. */
-function processChildren(children: (RootContent | MarkNode)[]): (RootContent | MarkNode)[] {
-  const out: (RootContent | MarkNode)[] = [];
-  for (const child of children) {
-    const node = child as { type?: string; children?: unknown[]; value?: string };
-    if (node.type === "text" && typeof node.value === "string") {
-      const split = splitHighlight(node.value);
-      out.push(...(split ?? [child]));
-      continue;
-    }
-    if (node.children && Array.isArray(node.children)) {
-      out.push({
-        ...node,
-        children: processChildren(node.children as (RootContent | MarkNode)[]),
-      } as RootContent);
-      continue;
-    }
-    out.push(child);
-  }
-  return out;
+function textSegment(text: Text, from: number, to: number): Text {
+  const segment: Text = { type: "text", value: text.value.slice(from, to) };
+  if (!text.position) return segment;
+  const start = text.position.start;
+  const point = (index: number) => {
+    const lines = text.value.slice(0, index).split("\n");
+    return {
+      line: start.line + lines.length - 1,
+      column: lines.length > 1 ? lines[lines.length - 1].length + 1 : start.column + index,
+      ...(start.offset === undefined ? {} : { offset: start.offset + index }),
+    };
+  };
+  segment.position = { start: point(from), end: point(to) };
+  return segment;
 }
 
-/** Split a text value into text/mark segments, or null if no highlight syntax is found. */
-function splitHighlight(value: string): (Text | MarkNode)[] | null {
-  const parts: (Text | MarkNode)[] = [];
-  let lastIndex = 0;
-  let match: RegExpExecArray | null = MARK_RE.exec(value);
-  while (match !== null) {
-    if (match.index > lastIndex) {
-      parts.push({ type: "text", value: value.slice(lastIndex, match.index) } as Text);
+function processChildren(children: (RootContent | MarkNode)[]): (RootContent | MarkNode)[] {
+  type Token = { delimiter: Text } | { node: RootContent | MarkNode };
+  const tokens: Token[] = [];
+  const processed: (RootContent | MarkNode)[] = [];
+  for (const child of children) {
+    if (child.type === "text") {
+      const text = child as Text;
+      processed.push(child);
+      const delimiters = [...text.value.matchAll(/(?<![=])==(?!=)/g)];
+      if (!delimiters.length) {
+        tokens.push({ node: child });
+        continue;
+      }
+      let from = 0;
+      for (const match of delimiters) {
+        if (match.index > from) tokens.push({ node: textSegment(text, from, match.index) });
+        tokens.push({ delimiter: textSegment(text, match.index, match.index + 2) });
+        from = match.index + 2;
+      }
+      if (from < text.value.length)
+        tokens.push({ node: textSegment(text, from, text.value.length) });
+      continue;
     }
-    parts.push({ type: "mark", children: [{ type: "text", value: match[1] } as Text] });
-    lastIndex = match.index + match[0].length;
-    MARK_RE.lastIndex = lastIndex;
-    match = MARK_RE.exec(value);
+    const node = child as RootContent & { children?: (RootContent | MarkNode)[] };
+    const next = node.children
+      ? ({ ...node, children: processChildren(node.children) } as RootContent)
+      : child;
+    processed.push(next);
+    tokens.push({ node: next });
   }
-  if (parts.length === 0) return null;
-  if (lastIndex < value.length) {
-    parts.push({ type: "text", value: value.slice(lastIndex) } as Text);
+  const out: (RootContent | MarkNode)[] = [];
+  let matched = false;
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    if ("node" in token) {
+      out.push(token.node);
+      continue;
+    }
+    let end = i + 1;
+    while (end < tokens.length && !("delimiter" in tokens[end])) end++;
+    if (end < tokens.length && end > i + 1) {
+      out.push({
+        type: "mark",
+        children: tokens.slice(i + 1, end).flatMap((t) => ("node" in t ? [t.node] : [])),
+      });
+      matched = true;
+      i = end;
+    } else out.push(token.delimiter);
   }
-  return parts;
+  return matched ? out : processed;
 }
 
 // smartypants is a transform plugin (smart quotes / em-dashes / ellipses) — it runs in the

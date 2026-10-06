@@ -170,6 +170,9 @@ export function setAttributePlan(
       "unsupported",
       `${JSON.stringify(attrName)} is not a valid attribute name.`,
     );
+  // Values arrive decoded from controls; escape ampersands before quote entities so literal
+  // character-reference text (for example &copy;) survives save/reload unchanged.
+  const escapedValue = newValue.replace(/&/g, "&amp;");
   const existing = el.attrValues[name];
   const patches: HtmlSourcePatch[] = [];
   if (existing) {
@@ -183,7 +186,7 @@ export function setAttributePlan(
         patch(
           existing,
           source.slice(existing.start, existing.end),
-          newValue.replace(/"/g, "&quot;"),
+          escapedValue.replace(/"/g, "&quot;"),
         ),
       );
     } else if (quote === "'") {
@@ -191,7 +194,7 @@ export function setAttributePlan(
         patch(
           existing,
           source.slice(existing.start, existing.end),
-          newValue.replace(/'/g, "&#39;"),
+          escapedValue.replace(/'/g, "&#39;"),
         ),
       );
     } else {
@@ -205,7 +208,7 @@ export function setAttributePlan(
         patch(
           whole,
           source.slice(whole.start, whole.end),
-          `${name}="${newValue.replace(/"/g, "&quot;")}"`,
+          `${name}="${escapedValue.replace(/"/g, "&quot;")}"`,
         ),
       );
     }
@@ -217,7 +220,7 @@ export function setAttributePlan(
       throw new HtmlOperationError("target-unresolved", "Start tag has no closing >.");
     const insertAt = el.startTag.start + closeIndex;
     // Deterministic attribute quoting: always double-quoted, `"` escaped as &quot;.
-    const escaped = newValue.replace(/"/g, "&quot;");
+    const escaped = escapedValue.replace(/"/g, "&quot;");
     patches.push(patch({ start: insertAt, end: insertAt }, "", ` ${name}="${escaped}"`));
   }
   return {

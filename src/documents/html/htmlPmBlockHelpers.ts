@@ -21,8 +21,44 @@ export const htmlInlineSchema = new Schema({
   marks: htmlVisualSchema.spec.marks,
 });
 
-export function isInlineTargetTag(tag: string): boolean {
-  return tag === "p" || tag === "span" || /^h[1-6]$/.test(tag);
+export function isInlineTargetTag(tag: string, inner?: string): boolean {
+  if (tag === "p" || tag === "span" || /^h[1-6]$/.test(tag)) return true;
+  if ((tag !== "td" && tag !== "th") || inner === undefined) return false;
+  // Plain/inline-authored cells supply their own text container. Cells containing blocks or
+  // nested tables keep the block schema, preserving those authored child structures.
+  const doc = new DOMParser().parseFromString(inner, "text/html");
+  const inlineTags = new Set([
+    "a",
+    "abbr",
+    "b",
+    "bdi",
+    "bdo",
+    "br",
+    "cite",
+    "code",
+    "del",
+    "em",
+    "i",
+    "img",
+    "ins",
+    "kbd",
+    "mark",
+    "q",
+    "s",
+    "samp",
+    "small",
+    "span",
+    "strong",
+    "sub",
+    "sup",
+    "time",
+    "u",
+    "var",
+    "wbr",
+  ]);
+  return [...doc.body.querySelectorAll("*")].every((element) =>
+    inlineTags.has(element.tagName.toLowerCase()),
+  );
 }
 
 export function restoreTargetSnapshot(

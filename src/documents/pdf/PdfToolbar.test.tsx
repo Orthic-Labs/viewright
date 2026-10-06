@@ -34,15 +34,6 @@ function props() {
 }
 
 describe("PdfToolbar", () => {
-  it("exposes pdf.js FreeText size & publishes changes", () => {
-    const input = props();
-    render(<PdfToolbar {...input} />);
-    const size = screen.getByRole("spinbutton", { name: "Added text size" });
-    expect(size).toHaveValue(18);
-    fireEvent.change(size, { target: { value: "24" } });
-    expect(input.onFreeTextSizeChange).toHaveBeenCalledWith(24);
-  });
-
   it("offers whole-document OCR with live completed/total progress", () => {
     const input = {
       ...props(),
