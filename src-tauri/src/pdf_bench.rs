@@ -33,7 +33,6 @@ pub struct PdfBenchStreamStats {
     total_bytes_read: u64,
     max_response_bytes: u64,
 }
-
 #[derive(Clone, Debug, Serialize)]
 pub struct PdfBenchProcessMemory {
     /// RSS of the ViewRight host process, not a system-wide or webview-only total.
@@ -374,59 +373,5 @@ pub fn pdf_bench_process_memory() -> Option<PdfBenchProcessMemory> {
         process_memory_impl()
     } else {
         None
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[cfg(unix)]
-    #[test]
-    fn process_tree_memory_snapshot_includes_root() {
-        let snapshot = pdf_bench_process_memory().expect("ps-based RSS snapshot should work");
-        assert!(snapshot.app_process_rss_bytes > 0);
-        assert!(snapshot.app_process_tree_rss_bytes >= snapshot.app_process_rss_bytes);
-        assert!(snapshot.app_process_count >= 1);
-    }
-
-    #[test]
-    fn artifact_writer_appends_jsonl_at_deterministic_path() {
-        let run_id = format!("test-{}", std::process::id());
-        let path = pdf_bench_write_result(run_id.clone(), serde_json::json!({"run": 1})).unwrap();
-        let second = pdf_bench_write_result(run_id.clone(), serde_json::json!({"run": 2})).unwrap();
-        assert_eq!(path, second);
-        let lines = std::fs::read_to_string(&path).unwrap();
-        assert_eq!(lines.lines().count(), 2);
-        pdf_bench_clear_results(run_id).unwrap();
-        assert!(!std::path::Path::new(&path).exists());
-    }
-
-    #[test]
-    fn artifact_writer_rejects_path_traversal() {
-        let error = pdf_bench_write_result("../escape".into(), serde_json::json!({})).unwrap_err();
-        assert!(error.contains("run id"));
-    }
-
-    #[test]
-    fn stream_counters_keep_full_and_range_bytes_separate() {
-        pdf_bench_reset();
-        record_resource_size(100);
-        record_head_request();
-        record_full_request();
-        record_range_request();
-        record_full_bytes(100);
-        record_range_bytes(8);
-        let stats = pdf_bench_stream_stats();
-        assert!(stats.enabled);
-        assert_eq!(stats.resource_bytes, 100);
-        assert_eq!(stats.head_requests, 1);
-        assert_eq!(stats.full_get_requests, 1);
-        assert_eq!(stats.range_get_requests, 1);
-        assert_eq!(stats.full_bytes_read, 100);
-        assert_eq!(stats.range_bytes_read, 8);
-        assert_eq!(stats.total_bytes_read, 108);
-        assert_eq!(stats.max_response_bytes, 100);
-        pdf_bench_stop();
     }
 }

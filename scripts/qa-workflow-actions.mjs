@@ -8,15 +8,29 @@ import {
 } from "./qa-browser-functional-helpers.mjs";
 
 export function workflowActions(cdp) {
+  async function stationary(selector) {
+    await waitFor(
+      cdp,
+      `control stationary: ${selector}`,
+      `(() => {
+      const el=document.querySelector(${JSON.stringify(selector)});
+      if(!el) return false;
+      for(let owner=el;owner;owner=owner.parentElement) {
+        if(owner.getAnimations().some(animation=>animation.playState==='running'&&Number.isFinite(animation.effect?.getComputedTiming().endTime))) return false;
+      }
+      return true;
+    })()`,
+    );
+  }
   async function click(selector) {
     console.log(JSON.stringify({ event: "journey_action", action: "click", selector }));
-    await cdp.send("Page.bringToFront");
     await waitForAnimationFrames(cdp, "control layout paint", 3);
     await waitFor(
       cdp,
       `control ready: ${selector}`,
       `!!document.querySelector(${JSON.stringify(selector)})`,
     );
+    await stationary(selector);
     const rect = await evaluateJson(
       cdp,
       `control bounds: ${selector}`,
@@ -28,6 +42,7 @@ export function workflowActions(cdp) {
     if (!rect.w || !rect.h) throw new Error(`Control is hidden: ${selector}`);
     await mouseMove(cdp, rect.x, rect.y);
     await waitForAnimationFrames(cdp, "pointer hover paint", 2);
+    await stationary(selector);
     const target = await evaluateJson(
       cdp,
       "painted pointer target",
@@ -39,6 +54,21 @@ export function workflowActions(cdp) {
   async function button(text, scope = "") {
     console.log(JSON.stringify({ event: "journey_action", action: "button", text, scope }));
     await waitForAnimationFrames(cdp, "button layout paint", 3);
+    await waitFor(
+      cdp,
+      `button painted and stationary: ${text}`,
+      `(() => {
+        const el=[...document.querySelectorAll(${JSON.stringify(`${scope} button`.trim())})].find(node=>node.textContent.trim()===${JSON.stringify(text)});
+        if(!el) return false;
+        const r=el.getBoundingClientRect(); if(!r.width||!r.height) return false;
+        const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+        if(!hit || !(hit===el||el.contains(hit))) return false;
+        for(let owner=el;owner;owner=owner.parentElement) {
+          if(owner.getAnimations().some(animation=>animation.playState==='running'&&Number.isFinite(animation.effect?.getComputedTiming().endTime))) return false;
+        }
+        return true;
+      })()`,
+    );
     const index = await evaluateJson(
       cdp,
       `button ${text}`,

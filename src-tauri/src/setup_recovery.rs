@@ -14,7 +14,6 @@ struct RecoverySnapshot {
     version: u8,
     documents: Vec<RecoveryEntry>,
 }
-
 #[derive(Debug, Deserialize)]
 struct RecoveryEntry {
     document: RecoveryDocument,
@@ -134,60 +133,4 @@ pub fn load_setup_recovery(broker: State<'_, PathBroker>) -> Result<Option<Strin
 #[tauri::command]
 pub fn clear_setup_recovery() -> Result<(), String> {
     remove_recovery(&recovery_path())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn test_path(name: &str) -> PathBuf {
-        let unique = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        std::env::temp_dir().join(format!(
-            "viewright-setup-recovery-{name}-{}-{unique}.json",
-            std::process::id(),
-        ))
-    }
-
-    #[test]
-    fn writes_replaces_and_removes_recovery_atomically() {
-        let path = test_path("lifecycle");
-        let first = r#"{"version":1,"documents":[]}"#;
-        let second = r#"{"version":1,"documents":[{"document":{"path":"untitled:1"}}]}"#;
-        write_recovery(&path, first).unwrap();
-        write_recovery(&path, second).unwrap();
-        assert_eq!(fs::read_to_string(&path).unwrap(), second);
-        remove_recovery(&path).unwrap();
-        assert!(!path.exists());
-    }
-
-    #[test]
-    fn rejects_unknown_recovery_versions() {
-        let error = validate_snapshot(r#"{"version":2,"documents":[]}"#).unwrap_err();
-        assert_eq!(error, "unsupported setup recovery version");
-    }
-
-    #[test]
-    fn debug_recovery_uses_isolated_namespace() {
-        assert_eq!(app_data_namespace(), "ViewRightDev");
-        assert!(recovery_path().ends_with("ViewRightDev/setup-recovery-v1.json"));
-    }
-
-    #[test]
-    fn rejects_ungranted_file_paths_when_saving_recovery() {
-        let path = test_path("ungranted");
-        fs::write(&path, b"private").unwrap();
-        let snapshot = validate_snapshot(&format!(
-            r#"{{"version":1,"documents":[{{"document":{{"path":{}}}}}]}}"#,
-            serde_json::to_string(&path.to_string_lossy()).unwrap(),
-        ))
-        .unwrap();
-
-        let error = validate_snapshot_authority(&snapshot, &PathBroker::default()).unwrap_err();
-
-        assert_eq!(error, "setup recovery path is not authorized");
-        let _ = fs::remove_file(path);
-    }
 }

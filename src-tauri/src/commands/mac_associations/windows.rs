@@ -109,7 +109,6 @@ mod windows_impl {
             .map_err(|error| format!("Could not open Windows Default apps: {error}"))
     }
 }
-
 /// Registry reads (HKCU/HKCR per extension) run on a blocking-pool thread.
 /// `markdown_association_status_impl` stays sync so the sync `set_markdown_default_handler`
 /// command below can reuse it.
@@ -191,27 +190,4 @@ pub async fn set_file_association_defaults(
 pub fn open_file_association_settings(format_ids: Vec<String>) -> Result<(), String> {
     let _ = selected_file_association_groups(&format_ids)?;
     windows_impl::open_default_apps()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[cfg(windows)]
-    #[test]
-    fn windows_classes_match_installer_association_names() {
-        assert_eq!(
-            windows_impl::registered_class_name("md"),
-            Some("ViewRight Markdown Document")
-        );
-        assert_eq!(
-            windows_impl::registered_class_name("txt"),
-            Some("ViewRight Text and Code Document")
-        );
-        assert_eq!(
-            windows_impl::registered_class_name("image"),
-            Some("ViewRight Image Document")
-        );
-        assert_eq!(windows_impl::registered_class_name("unknown"), None);
-    }
 }

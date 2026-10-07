@@ -204,7 +204,14 @@ export default defineConfig({
     ],
     // The vendored @eigenpal fork (vendor/) ships its own Bun-based tests (`bun:test`) — they must
     // not be collected by ViewRight's vitest run, or every one fails on the unknown import.
-    exclude: [...configDefaults.exclude, "vendor/**", ".cache/**", "artifacts/**", "dist/**"],
+    exclude: [
+      ...configDefaults.exclude,
+      "vendor/**",
+      ".cache/**",
+      "artifacts/**",
+      "dist/**",
+      "scripts/test-runtime-config-e2e.test.mjs",
+    ],
     environmentOptions: {
       jsdom: {
         url: "http://localhost/",

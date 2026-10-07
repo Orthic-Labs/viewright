@@ -186,7 +186,9 @@ function commonOptions(wasmUrl: string) {
     // annotations: with it forced off, `saveDocument()` hands the stamp writer a null image and
     // throws ("Cannot destructure property 'imageRef'"), so every image-stamp save failed with
     // "annotations could not be serialized". Let pdf.js detect support in the real app.
-    isOffscreenCanvasSupported: isPdfBenchEnabled() ? false : typeof OffscreenCanvas !== "undefined",
+    isOffscreenCanvasSupported: isPdfBenchEnabled()
+      ? false
+      : typeof OffscreenCanvas !== "undefined",
     isImageDecoderSupported: false,
   } as const;
 }

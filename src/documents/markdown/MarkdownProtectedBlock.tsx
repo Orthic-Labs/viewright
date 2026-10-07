@@ -1,4 +1,11 @@
-import { useMemo, useState, type MouseEvent, type MutableRefObject, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type MouseEvent,
+  type MutableRefObject,
+  type ReactNode,
+} from "react";
 import { createRoot, type Root as ReactRoot } from "react-dom/client";
 import type { Node as ProseMirrorNode } from "prosemirror-model";
 import type { EditorView, NodeView } from "prosemirror-view";
@@ -19,7 +26,7 @@ import {
 import { ProtectedBlockHost } from "./blockEditing/ProtectedBlockHost";
 import type { MarkdownDocumentCore } from "./core/MarkdownDocumentCore";
 import type { BlockKind } from "./blockEditing/types";
-import { BlockDraftProvider } from "../../app/BlockDraftContext";
+import { BlockDraftProvider, useOptionalBlockDrafts } from "../../app/BlockDraftContext";
 import type { BlockDraftRegistry } from "../../app/blockDrafts";
 import "./ProtectedBlock.css";
 import { parseMarkdownCodeBlock } from "./editors/codeBlockModel";
@@ -147,9 +154,27 @@ function RenderedProtectedMarkdownBlock({
     }
   }, [showRawSource, source, documentSource]);
 
+  const blockDrafts = useOptionalBlockDrafts();
+  const outerDraftIdentity = useMemo(
+    () =>
+      core
+        ? {
+            documentPath: core.state.documentId,
+            pagePath: `${core.state.documentId}#markdown-block:${sourceRange.from}:${sourceRange.to}`,
+          }
+        : null,
+    [core, sourceRange.from, sourceRange.to],
+  );
+  const [, setDraftTick] = useState(0);
+  useEffect(() => {
+    if (!blockDrafts) return;
+    return blockDrafts.subscribe(() => setDraftTick((tick) => tick + 1));
+  }, [blockDrafts]);
+  const existingOuterDraft =
+    outerDraftIdentity && blockDrafts ? blockDrafts.get(outerDraftIdentity) : null;
   const [editing, setEditing] = useState<{ index: number; kind: BlockKind } | null>(null);
   const outerKind = protectedKindForSource(source) ?? (showRawSource || !rendered ? "raw" : null);
-  const [editingOuter, setEditingOuter] = useState(false);
+  const [editingOuter, setEditingOuter] = useState(() => !!existingOuterDraft);
   const openOuterSource = () => {
     if (!core) return;
     renderContext.onSourceJump?.(sourceRange);

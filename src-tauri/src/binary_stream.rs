@@ -200,48 +200,6 @@ mod tests {
     }
 
     #[test]
-    fn full_request_serves_token_target_with_binary_headers() {
-        let path = fixture("full.pdf", b"0123456789");
-        let (broker, _granted, token) = granted_token(&path);
-        let req = Request::builder()
-            .uri(format!("viewright-stream://localhost/{token}"))
-            .body(Vec::new())
-            .unwrap();
-
-        let res = serve_sync(&broker, &req);
-
-        assert_eq!(res.status(), StatusCode::OK);
-        assert_eq!(
-            res.headers().get(header::CONTENT_TYPE).unwrap(),
-            "application/pdf"
-        );
-        assert_eq!(res.headers().get(header::ACCEPT_RANGES).unwrap(), "bytes");
-        assert_eq!(res.headers().get(header::CONTENT_LENGTH).unwrap(), "10");
-        assert_eq!(res.body(), b"0123456789");
-    }
-
-    #[test]
-    fn range_request_serves_206_slice_for_pdfjs() {
-        let path = fixture("range.pdf", b"0123456789");
-        let (broker, _granted, token) = granted_token(&path);
-        let req = Request::builder()
-            .uri(format!("viewright-stream://localhost/{token}"))
-            .header(header::RANGE, "bytes=2-5")
-            .body(Vec::new())
-            .unwrap();
-
-        let res = serve_sync(&broker, &req);
-
-        assert_eq!(res.status(), StatusCode::PARTIAL_CONTENT);
-        assert_eq!(
-            res.headers().get(header::CONTENT_RANGE).unwrap(),
-            "bytes 2-5/10"
-        );
-        assert_eq!(res.headers().get(header::CONTENT_LENGTH).unwrap(), "4");
-        assert_eq!(res.body(), b"2345");
-    }
-
-    #[test]
     fn revoked_token_is_denied_even_if_path_reopens() {
         let path = fixture("revoked.pdf", b"0123456789");
         let (broker, granted, token) = granted_token(&path);

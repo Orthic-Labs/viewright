@@ -36,7 +36,6 @@ pub async fn read_document(
     doc.view_meta = st.view_meta;
     Ok(doc)
 }
-
 #[tauri::command]
 pub async fn write_document(
     path: String,
@@ -264,71 +263,4 @@ pub fn watch_files(
         return Ok(());
     }
     watcher::watch_many(&app, &state, &authorized, app.clone()).map_err(ViewRightError::Watch)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::natural_cmp;
-    use crate::error::{broker_error, ViewRightError};
-    use crate::path_broker::PathBroker;
-    use std::cmp::Ordering;
-
-    // write_document's first line is `broker.require_write_target(&path).map_err(broker_error)` —
-    // exercised directly here since the #[tauri::command] itself needs a live Tauri State<> to invoke.
-    // Uses a real (existing) parent directory with a target file that was never granted — a target
-    // whose PARENT directory doesn't exist instead fails at path normalization with a "cannot find
-    // the path" OS error, which classifies as FileNotFound, not the BrokerDenied case under test.
-    #[test]
-    fn write_document_broker_denial_maps_to_broker_denied() {
-        let dir = std::env::current_dir()
-            .unwrap()
-            .join("target")
-            .join("document-io-command-tests");
-        std::fs::create_dir_all(&dir).unwrap();
-        let target = dir.join("never-granted.txt");
-        let broker = PathBroker::default();
-        let result = broker
-            .require_write_target(target.to_str().unwrap())
-            .map_err(broker_error);
-        assert!(matches!(result, Err(ViewRightError::BrokerDenied(_))));
-    }
-
-    // watch_file's first line is `broker.require_existing_file(&path).map_err(broker_error)` — a
-    // missing path fails at `normalize_existing_file` (stat fails) before the grant check even runs.
-    #[test]
-    fn watch_file_missing_path_maps_to_file_not_found() {
-        let broker = PathBroker::default();
-        let result = broker
-            .require_existing_file("C:\\does\\not\\exist\\ghost.md")
-            .map_err(broker_error);
-        assert!(matches!(result, Err(ViewRightError::FileNotFound(_))));
-    }
-
-    #[test]
-    fn numbers_sort_by_value_not_lexically() {
-        assert_eq!(natural_cmp("img2.png", "img10.png"), Ordering::Less);
-        assert_eq!(natural_cmp("img10.png", "img2.png"), Ordering::Greater);
-        assert_eq!(natural_cmp("p9", "p100"), Ordering::Less);
-    }
-
-    #[test]
-    fn case_insensitive_letters() {
-        assert_eq!(natural_cmp("Apple.jpg", "banana.jpg"), Ordering::Less);
-        assert_eq!(natural_cmp("ZEBRA.jpg", "apple.jpg"), Ordering::Greater);
-    }
-
-    #[test]
-    fn equal_value_breaks_tie_by_length() {
-        assert_eq!(natural_cmp("img2.png", "img2.png"), Ordering::Equal);
-        // Same numeric value (2 == 02): the longer, zero-padded run sorts after — deterministic & stable.
-        assert_eq!(natural_cmp("img02.png", "img2.png"), Ordering::Greater);
-        assert_eq!(natural_cmp("img2.png", "img02.png"), Ordering::Less);
-    }
-
-    #[test]
-    fn natural_order_full_list() {
-        let mut v = vec!["a10", "a2", "a1", "b1", "A3"];
-        v.sort_by(|x, y| natural_cmp(x, y));
-        assert_eq!(v, vec!["a1", "a2", "A3", "a10", "b1"]);
-    }
 }

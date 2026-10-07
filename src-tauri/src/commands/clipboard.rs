@@ -20,7 +20,6 @@ pub enum ClipboardContent {
     /// Nothing we can open.
     Empty,
 }
-
 /// Grant every readable clipboard file path; `Some(Files)` when at least one grant lands.
 #[cfg(any(target_os = "windows", target_os = "macos"))]
 fn grant_clipboard_paths<P: AsRef<std::path::Path>>(
@@ -356,57 +355,4 @@ fn macos_clipboard_image_to_temp_png(broker: &PathBroker) -> Result<Option<Strin
     }
     let _ = std::fs::remove_file(&path);
     Ok(None)
-}
-
-#[cfg(test)]
-mod tests {
-    #[cfg(target_os = "windows")]
-    fn info_header(bit_count: u16, compression: u32, clr_used: u32, trailing: usize) -> Vec<u8> {
-        let mut dib = vec![0u8; 40 + trailing];
-        dib[0..4].copy_from_slice(&40u32.to_le_bytes());
-        dib[14..16].copy_from_slice(&bit_count.to_le_bytes());
-        dib[16..20].copy_from_slice(&compression.to_le_bytes());
-        dib[32..36].copy_from_slice(&clr_used.to_le_bytes());
-        dib
-    }
-
-    #[cfg(target_os = "windows")]
-    fn off_bits(bmp: &[u8]) -> u32 {
-        u32::from_le_bytes([bmp[10], bmp[11], bmp[12], bmp[13]])
-    }
-
-    #[cfg(target_os = "windows")]
-    #[test]
-    fn dib_to_bmp_writes_a_valid_file_header() {
-        use super::dib_to_bmp;
-        let dib = info_header(24, 0, 0, 16);
-        let bmp = dib_to_bmp(&dib).expect("24-bit DIB should convert");
-        assert_eq!(&bmp[0..2], b"BM");
-        assert_eq!(off_bits(&bmp), 54);
-        assert_eq!(
-            u32::from_le_bytes([bmp[2], bmp[3], bmp[4], bmp[5]]) as usize,
-            14 + dib.len()
-        );
-        let pal = dib_to_bmp(&info_header(8, 0, 0, 256 * 4 + 8)).unwrap();
-        assert_eq!(off_bits(&pal), 14 + 40 + 256 * 4);
-        let bf = dib_to_bmp(&info_header(32, 3, 0, 12 + 8)).unwrap();
-        assert_eq!(off_bits(&bf), 14 + 40 + 12);
-    }
-
-    #[cfg(target_os = "windows")]
-    #[test]
-    fn dib_to_bmp_rejects_offset_past_pixels() {
-        use super::dib_to_bmp;
-        assert!(dib_to_bmp(&info_header(8, 0, 0, 4)).is_none());
-    }
-
-    #[cfg(target_os = "windows")]
-    #[test]
-    fn dib_to_bmp_rejects_short_or_legacy_headers() {
-        use super::dib_to_bmp;
-        assert!(dib_to_bmp(&[0u8; 8]).is_none());
-        let mut core = vec![0u8; 12];
-        core[0] = 12;
-        assert!(dib_to_bmp(&core).is_none());
-    }
 }

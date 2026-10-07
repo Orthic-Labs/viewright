@@ -1,7 +1,0 @@
-{
-  "00-real-wechat-docx-copy": {
-    "scoreParsed": 0.981,
-    "scoreRoundTrip": 0.981,
-    "note": "Real dogfood file from the state.md 2026-06-12 blank-render investigation. Text does NOT go blank in this gate's parse+serialize layer (parsed text is actually longer than ground truth), so this is a smaller character-multiset drift, not the blank-render class itself -- likely run-splitting or a duplicated/substituted run somewhere in the 1.1KB of body text. Present only when dogfood-fixtures/real-wechat-docx-copy.docx or dogfood-fixtures/docx/corpus/00-real-wechat-docx-copy.docx exists locally; absent from the corpus (and this ledger becomes stale for this entry) on machines without the dogfood copy -- see the stale-entry handling in check-docx-fidelity.mjs."
-  }
-}

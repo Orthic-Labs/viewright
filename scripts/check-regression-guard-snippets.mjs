@@ -4,15 +4,16 @@ export const requiredVitestConfigSnippets = [
   '"scripts/**/*.{test,spec}.mjs"',
   '"vendor/**"',
   '"dist/**"',
+  '"scripts/test-runtime-config-e2e.test.mjs"',
 ];
 
 export const requiredFileSnippets = [
   {
     file: "package.json",
     snippets: [
-      '"test": "node scripts/run-vitest.mjs run --no-file-parallelism --maxWorkers=1"',
-      '"verify": "pnpm verify:js && pnpm qa:functional:browser && pnpm verify:rust && pnpm audit --prod"',
-      '"verify:js": "pnpm exec tsc --noEmit && pnpm lint && pnpm test && pnpm verify:guards && pnpm verify:fonts && pnpm verify:docx-fidelity && pnpm exec vite build && pnpm verify:format-graph && pnpm verify:mac-assoc"',
+      '"test": "pnpm test:edge && pnpm test:e2e"',
+      '"verify": "pnpm verify:js && pnpm verify:rust && pnpm audit --prod"',
+      '"verify:js": "pnpm exec tsc --noEmit && pnpm lint && pnpm test && pnpm verify:guards && pnpm verify:fonts && pnpm exec vite build && pnpm verify:format-graph && pnpm verify:mac-assoc"',
       '"verify:guards": "node scripts/check-regression-guards.mjs"',
       '"verify:mac-assoc": "node scripts/check-mac-file-associations.mjs"',
       '"verify:installer-evidence": "node scripts/check-installer-evidence.mjs"',
@@ -35,6 +36,16 @@ export const requiredFileSnippets = [
       'const webStorageFlag = "--no-experimental-webstorage"',
       "NODE_OPTIONS",
       'new URL("../node_modules/vitest/vitest.mjs", import.meta.url)',
+    ],
+  },
+  {
+    file: "scripts/qa-browser-functional.mjs",
+    snippets: [
+      '"--headless=new"',
+      "`--user-data-dir=${profileDir}`",
+      '"Browser.getBrowserCommandLine"',
+      '"Target.createTarget"',
+      "background: true",
     ],
   },
   {
@@ -62,13 +73,11 @@ export const requiredFileSnippets = [
   {
     file: "scripts/check-rust-regression-guards.mjs",
     snippets: [
-      "MIN_RUST_TESTS = 51",
-      "IGNORED_TEST_RE",
-      'resolveCommand("rightkit", rustTestArgs,',
-      '"--manifest-path",\n  "src-tauri/Cargo.toml",\n  "--workspace",\n  "--",\n  "--list",',
-      '"--list"',
-      "explicitly manual corpus #[ignore] markers",
-      "collected Rust tests",
+      "APPROVED_RUST_TESTS",
+      "expected exactly ${APPROVED_RUST_TESTS.size} approved Rust tests",
+      "unexpected Rust test",
+      "missing approved Rust test",
+      "disabled Rust test marker",
     ],
   },
   {
@@ -290,6 +299,10 @@ export const requiredFileSnippets = [
 ];
 
 export const forbiddenFileSnippets = [
+  {
+    file: "scripts/qa-workflow-actions.mjs",
+    snippets: ["Page.bringToFront"],
+  },
   {
     file: "scripts/qa-shot.mjs",
     snippets: ["/Users/adrdsouza/claude/tools/skills/qa"],

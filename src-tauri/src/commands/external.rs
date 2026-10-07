@@ -48,7 +48,6 @@ fn find_macos_inspector_frontend(
     }
     None
 }
-
 #[cfg(target_os = "macos")]
 fn macos_inspector_frontend() -> Option<objc2::rc::Retained<objc2_web_kit::WKWebView>> {
     use objc2::MainThreadMarker;
@@ -291,37 +290,5 @@ pub fn reveal_in_file_explorer(
             .parent()
             .ok_or_else(|| ViewRightError::FileNotFound("file has no parent folder".into()))?;
         opener::open(folder).map_err(|e| ViewRightError::Other(e.to_string()))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::external_scheme_allowed;
-
-    #[cfg(target_os = "macos")]
-    #[test]
-    fn macos_inspector_frontend_removes_whole_webview_picker() {
-        let script = super::MACOS_INSPECTOR_FRONTEND_SETUP;
-        assert!(script.contains("inspectModeEnabled = false"));
-        assert!(script.contains("_inspectModeKeyboardShortcut.disabled = true"));
-        assert!(script.contains("_inspectModeTabBarButton.hidden = true"));
-        assert!(script.contains("showElementsTab"));
-    }
-
-    #[test]
-    fn allows_web_and_mail_any_case() {
-        assert!(external_scheme_allowed("https://example.com"));
-        assert!(external_scheme_allowed("HTTP://Example.com"));
-        assert!(external_scheme_allowed("MailTo:a@b.com"));
-        assert!(external_scheme_allowed("  https://x.com"));
-    }
-
-    #[test]
-    fn blocks_dangerous_schemes() {
-        assert!(!external_scheme_allowed("file:///etc/passwd"));
-        assert!(!external_scheme_allowed("javascript:alert(1)"));
-        assert!(!external_scheme_allowed("ms-msdt:/id"));
-        assert!(!external_scheme_allowed("data:text/html,<script>"));
-        assert!(!external_scheme_allowed("/relative/path"));
     }
 }

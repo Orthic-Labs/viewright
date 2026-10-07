@@ -120,7 +120,14 @@ export function AppRoot() {
   // every automated run behind a manual click. QA mode is a deterministic harness, never a shipped
   // build (isBrowserQaMode is false in production), so skip the gate there — mirrors how dev-native
   // bypasses the license gate. Real users always see the gate until they accept.
-  const needsGate = !isBrowserQaMode() && !legalAcceptanceCurrent(settings);
+  // Browser QA normally bypasses the first-run gate so unattended document journeys can mount.
+  // The explicit qaLegal switch exercises the shipped gate itself with the same browser fixtures;
+  // it is only honored in QA/dev builds because isBrowserQaMode() is false in production.
+  const qaLegalGate =
+    isBrowserQaMode() &&
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("qaLegal") === "1";
+  const needsGate = (!isBrowserQaMode() || qaLegalGate) && !legalAcceptanceCurrent(settings);
 
   // Configure native state before reveal. The gate is exact 960x560 and fixed; accepted/current
   // workspace launches with normal controls and maximized geometry.

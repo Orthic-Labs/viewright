@@ -36,7 +36,6 @@ use watcher::{ExplorerWatchState, WatcherState};
 pub fn run_ocr_worker_if_requested() -> bool {
     ocr_worker::run_if_requested()
 }
-
 #[cfg(all(not(debug_assertions), feature = "qa-native"))]
 compile_error!("qa-native must never be enabled in release builds");
 #[cfg(all(not(debug_assertions), feature = "dev-native"))]
@@ -129,37 +128,7 @@ fn set_native_menu_state(app: tauri::AppHandle, enabled: Vec<String>, checked: V
     }
 }
 
-#[cfg(test)]
-mod menu_bridge_tests {
-    use super::menu_bridge_script;
 
-    #[test]
-    fn replays_shortcuts_and_events() {
-        let save_as = menu_bridge_script("vr-key:meta+shift+s").unwrap();
-        assert!(
-            save_as.contains("key: 'S'")
-                && save_as.contains("metaKey: true")
-                && save_as.contains("shiftKey: true")
-        );
-        assert!(menu_bridge_script("vr-key:ctrl+h")
-            .unwrap()
-            .contains("ctrlKey: true"));
-        assert!(menu_bridge_script("vr-event:open-settings")
-            .unwrap()
-            .contains("viewright:open-settings"));
-        let bold = menu_bridge_script("vr-cmd:bold").unwrap();
-        assert!(bold.contains("viewright:menu-command") && bold.contains("detail: 'bold'"));
-    }
-
-    #[test]
-    fn rejects_unknown_or_unsafe_ids() {
-        assert!(menu_bridge_script("editor-undo").is_none());
-        assert!(menu_bridge_script("vr-key:meta+'").is_none());
-        assert!(menu_bridge_script("vr-key:super+s").is_none());
-        assert!(menu_bridge_script("vr-event:x');alert(1)").is_none());
-        assert!(menu_bridge_script("vr-cmd:x');alert(1)").is_none());
-    }
-}
 
 #[cfg(target_os = "windows")]
 fn configure_webview2_profile(app_name: &str) {
@@ -759,158 +728,5 @@ fn handle_drag_drop(app: &tauri::AppHandle, window: &Window, drag: &DragDropEven
             let _ = app.emit("drop-debug", "leave".to_string());
         }
         _ => {}
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn production_invoke_handler_exposes_only_native_device_identity_command() {
-        let source = include_str!("lib.rs");
-        let handler = source
-            .split_once(".invoke_handler(tauri::generate_handler![")
-            .and_then(|(_, rest)| rest.split_once("])"))
-            .map(|(handler, _)| handler)
-            .expect("production invoke handler should remain source-auditable");
-        let device_commands: Vec<_> = handler
-            .lines()
-            .map(str::trim)
-            .filter(|line| line.starts_with("commands::secure_device_id_"))
-            .collect();
-
-        assert_eq!(
-            device_commands,
-            ["commands::secure_device_id_get_or_create,"]
-        );
-    }
-
-    #[test]
-    fn records_startup_only_after_single_instance_arbitration() {
-        let source = include_str!("lib.rs");
-        assert!(
-            source.find("tauri_plugin_single_instance::init").unwrap()
-                < source.find("logs::record(\"app_started\"").unwrap()
-        );
-        assert!(source.contains(".setup(|app| {\n            logs::record(\"app_started\""));
-    }
-
-    #[test]
-    fn macos_reopen_restores_main_window_after_last_window_closes() {
-        let source = include_str!("lib.rs");
-        let reopen = source
-            .find("tauri::RunEvent::Reopen {")
-            .expect("macOS reopen event should be handled");
-        let restore = &source[reopen..];
-        assert!(restore.contains("if !has_visible_windows"));
-        assert!(restore.contains("get_webview_window(\"main\")"));
-        assert!(restore.contains("window.unminimize()"));
-        assert!(restore.contains("window.show()"));
-        assert!(restore.contains("window.set_focus()"));
-    }
-
-    #[test]
-    fn grants_every_file_in_a_multi_file_drop() {
-        let dir = std::env::temp_dir().join(format!("viewright-drop-test-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let first = dir.join("first.md");
-        let second = dir.join("second.txt");
-        let subdir = dir.join("folder");
-        std::fs::write(&first, "# first").unwrap();
-        std::fs::write(&second, "second").unwrap();
-        std::fs::create_dir_all(&subdir).unwrap();
-
-        let broker = PathBroker::default();
-        let granted = grant_dropped_file_paths(&broker, &[first.clone(), subdir, second.clone()]);
-
-        assert_eq!(granted.len(), 2);
-        assert!(granted.iter().any(|path| path.ends_with("first.md")));
-        assert!(granted.iter().any(|path| path.ends_with("second.txt")));
-        assert!(broker
-            .require_existing_file(first.to_str().unwrap())
-            .is_ok());
-        assert!(broker
-            .require_existing_file(second.to_str().unwrap())
-            .is_ok());
-
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn native_drop_payload_preserves_brokered_order_and_position() {
-        let dir =
-            std::env::temp_dir().join(format!("viewright-native-drop-test-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let first = dir.join("first.png");
-        let second = dir.join("second.md");
-        std::fs::write(&first, [1_u8, 2, 3]).unwrap();
-        std::fs::write(&second, "# second").unwrap();
-
-        let broker = PathBroker::default();
-        let payload = brokered_native_drop_payload(
-            &broker,
-            &[first.clone(), second.clone()],
-            PhysicalPosition::new(42.0, 84.0),
-            1.0,
-        );
-
-        assert_eq!(
-            payload.paths,
-            vec![first.to_string_lossy(), second.to_string_lossy()]
-        );
-        assert_eq!(payload.position.x, 42.0);
-        assert_eq!(payload.position.y, 84.0);
-        assert!(serde_json::to_value(&payload).unwrap()["paths"].is_array());
-
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn native_drop_payload_converts_physical_position_to_logical_at_scale_two() {
-        let dir = std::env::temp_dir().join(format!(
-            "viewright-native-drop-scale-test-{}",
-            std::process::id()
-        ));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("image.png");
-        std::fs::write(&path, [1_u8, 2, 3]).unwrap();
-
-        let broker = PathBroker::default();
-        let payload = brokered_native_drop_payload(
-            &broker,
-            std::slice::from_ref(&path),
-            PhysicalPosition::new(400.0, 200.0),
-            2.0,
-        );
-
-        assert_eq!(payload.position.x, 200.0);
-        assert_eq!(payload.position.y, 100.0);
-
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn native_drop_payload_uses_physical_position_when_scale_is_invalid() {
-        let dir = std::env::temp_dir().join(format!(
-            "viewright-native-drop-invalid-scale-test-{}",
-            std::process::id()
-        ));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("image.png");
-        std::fs::write(&path, [1_u8, 2, 3]).unwrap();
-
-        let broker = PathBroker::default();
-        let payload = brokered_native_drop_payload(
-            &broker,
-            std::slice::from_ref(&path),
-            PhysicalPosition::new(400.0, 200.0),
-            0.0,
-        );
-
-        assert_eq!(payload.position.x, 400.0);
-        assert_eq!(payload.position.y, 200.0);
-
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }

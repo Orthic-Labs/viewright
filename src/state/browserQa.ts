@@ -23,6 +23,14 @@ import type { OcrLine } from "../documents/pdf/pdfOcr";
 const QA_LINK_PDF =
   "data:application/pdf;base64,JVBERi0xLjcKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUiA2IDAgUl0gL0NvdW50IDIgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA2MTIgNzkyXSAvUmVzb3VyY2VzIDw8IC9Gb250IDw8IC9GMSA5IDAgUiA+PiA+PiAvQ29udGVudHMgNCAwIFIgL0Fubm90cyBbNyAwIFIgOCAwIFJdID4+CmVuZG9iago0IDAgb2JqCjw8IC9MZW5ndGggMTUxID4+CnN0cmVhbQpCVCAvRjEgMjQgVGYgNzIgNzAwIFRkIChQYWdlIDE6IGV4dGVybmFsIGxpbmsgYmVsb3cpIFRqIEVUCkJUIC9GMSAxOCBUZiA3MiA2NDAgVGQgKFZpc2l0IGV4YW1wbGUuY29tKSBUaiBFVApCVCAvRjEgMTggVGYgNzIgNTgwIFRkIChHbyB0byBwYWdlIDIpIFRqIEVUCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PCAvcGxhY2Vob2xkZXIgdHJ1ZSA+PgplbmRvYmoKNiAwIG9iago8PCAvVHlwZSAvUGFnZSAvUGFyZW50IDIgMCBSIC9NZWRpYUJveCBbMCAwIDYxMiA3OTJdIC9SZXNvdXJjZXMgPDwgL0ZvbnQgPDwgL0YxIDkgMCBSID4+ID4+IC9Db250ZW50cyAxMCAwIFIgPj4KZW5kb2JqCjcgMCBvYmoKPDwgL1R5cGUgL0Fubm90IC9TdWJ0eXBlIC9MaW5rIC9SZWN0IFs3MCA2MzAgMjYwIDY2NV0gL0JvcmRlciBbMCAwIDFdIC9BIDw8IC9TIC9VUkkgL1VSSSAoaHR0cHM6Ly9leGFtcGxlLmNvbS9mcm9tLXBkZikgPj4gPj4KZW5kb2JqCjggMCBvYmoKPDwgL1R5cGUgL0Fubm90IC9TdWJ0eXBlIC9MaW5rIC9SZWN0IFs3MCA1NzAgMjIwIDYwNV0gL0JvcmRlciBbMCAwIDFdIC9EZXN0IFs2IDAgUiAvWFlaIG51bGwgbnVsbCBudWxsXSA+PgplbmRvYmoKOSAwIG9iago8PCAvVHlwZSAvRm9udCAvU3VidHlwZSAvVHlwZTEgL0Jhc2VGb250IC9IZWx2ZXRpY2EgPj4KZW5kb2JqCjEwIDAgb2JqCjw8IC9MZW5ndGggNTkgPj4Kc3RyZWFtCkJUIC9GMSAyNCBUZiA3MiA3MDAgVGQgKFBhZ2UgMjogaW50ZXJuYWwgbGluayB0YXJnZXQpIFRqIEVUCmVuZHN0cmVhbQplbmRvYmoKeHJlZgowIDExCjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAwOSAwMDAwMCBuIAowMDAwMDAwMDU4IDAwMDAwIG4gCjAwMDAwMDAxMjEgMDAwMDAgbiAKMDAwMDAwMDI2OSAwMDAwMCBuIAowMDAwMDAwNDcxIDAwMDAwIG4gCjAwMDAwMDA1MTAgMDAwMDAgbiAKMDAwMDAwMDYzNyAwMDAwMCBuIAowMDAwMDAwNzc4IDAwMDAwIG4gCjAwMDAwMDA5MDAgMDAwMDAgbiAKMDAwMDAwMDk3MCAwMDAwMCBuIAp0cmFpbGVyCjw8IC9TaXplIDExIC9Sb290IDEgMCBSID4+CnN0YXJ0eHJlZgoxMDgwCiUlRU9GCg==";
 
+// Keep PDF xref offsets intact while exercising URL schemes accepted/rejected by pdf.js.
+function qaPdfUriAsset(uri: string): string {
+  const original = "https://example.com/from-pdf";
+  if (uri.length > original.length) throw new Error("QA PDF URI must fit existing annotation");
+  const bytes = atob(QA_LINK_PDF.split(",")[1]);
+  return `data:application/pdf;base64,${btoa(bytes.replace(original, uri.padEnd(original.length, " ")))}`;
+}
+
 // Browser QA has no Rust OCR backend, so the IPC-boundary fixture keeps the scanned-page UI
 // deterministic while exercising the same positioned-line shape as native recognition.
 export function qaOcrLines(): OcrLine[] {
@@ -39,7 +47,7 @@ export function qaOcrLines(): OcrLine[] {
     },
     {
       text: "Data de nascimento",
-      rect: { x: 0.12, y: 0.30, width: 0.31, height: 0.035 },
+      rect: { x: 0.12, y: 0.3, width: 0.31, height: 0.035 },
       confidence: null,
     },
     {
@@ -60,6 +68,16 @@ const qaDocs: Record<
     viewMeta?: ViewMeta;
   }
 > = {
+  mdx: {
+    path: "D:\\ViewRight QA\\runtime.mdx",
+    lastView: "preview",
+    content: `# MDX consolidation
+
+Needle one. Needle two.
+
+<button onClick={(event) => { event.currentTarget.textContent = "Clicked"; }}>Press</button>
+`,
+  },
   md: {
     path: "D:\\ViewRight QA\\source-notes.md",
     lastView: "source",
@@ -166,6 +184,16 @@ The diagram above should scroll horizontally inside its card without clipping la
     content: "",
     assetUrl: QA_LINK_PDF,
   },
+  "pdf-malicious": {
+    path: "D:\\ViewRight QA\\malicious-link.pdf",
+    content: "",
+    assetUrl: qaPdfUriAsset("ftp://evil.example/steal.pdf"),
+  },
+  "pdf-script": {
+    path: "D:\\ViewRight QA\\script-link.pdf",
+    content: "",
+    assetUrl: qaPdfUriAsset("javascript:alert\\(1\\)"),
+  },
   image: {
     path: "D:\\ViewRight QA\\sample.svg",
     content: `data:image/svg+xml,${encodeURIComponent(
@@ -196,13 +224,26 @@ function qaCorpusPath(file: string): string {
   return `D:\\ViewRight QA\\corpus\\${file}`;
 }
 
+function qaDocxCorpusFileName(): string | null {
+  if (typeof window === "undefined") return null;
+  const params = new URLSearchParams(window.location.search);
+  const file = params.get("file");
+  return params.get("doc") === "docx-corpus" && file && /^[^/\\]+\.docx$/.test(file) ? file : null;
+}
+
+const QA_DOCX_CORPUS_PREFIX = "D:\\ViewRight QA\\docx-corpus\\";
+
 export function qaDialogPath(): string {
+  const docxCorpusFile = qaDocxCorpusFileName();
+  if (docxCorpusFile) return QA_DOCX_CORPUS_PREFIX + docxCorpusFile;
   const corpusFile = qaCorpusFileName();
   if (corpusFile) return qaCorpusPath(corpusFile);
   return qaDocKey() === "md" ? qaDocs.mdMermaid.path : qaDocs[qaDocKey() ?? "md"].path;
 }
 
 export function qaInitialOpenPath(): string | null {
+  const docxCorpusFile = qaDocxCorpusFileName();
+  if (docxCorpusFile) return QA_DOCX_CORPUS_PREFIX + docxCorpusFile;
   const corpusFile = qaCorpusFileName();
   if (corpusFile) return qaCorpusPath(corpusFile);
   const key = qaDocKey();
@@ -220,6 +261,27 @@ async function bytesToBase64PdfUrl(bytes: ArrayBuffer): Promise<string> {
 }
 
 export async function qaDocumentForPath(path: string): Promise<LoadedDocument | null> {
+  if (path.startsWith(QA_DOCX_CORPUS_PREFIX)) {
+    const file = path.slice(QA_DOCX_CORPUS_PREFIX.length);
+    if (!/^[^/\\]+\.docx$/.test(file)) return null;
+    const res = await fetch(`/qa-docx-corpus/${encodeURIComponent(file)}`);
+    if (!res.ok) return null;
+    const bytes = await res.arrayBuffer();
+    const content = await new Promise<string>((resolvePromise, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolvePromise(String(reader.result).split(",", 2)[1] ?? "");
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(new Blob([bytes]));
+    });
+    return {
+      path,
+      displayName: baseName(path),
+      format: "docx",
+      content,
+      encoding: "UTF-8",
+      fingerprint: { mtimeMs: 1, size: bytes.byteLength },
+    };
+  }
   const corpusPrefix = "D:\\ViewRight QA\\corpus\\";
   if (path.startsWith(corpusPrefix)) {
     const file = path.slice(corpusPrefix.length);
@@ -227,12 +289,13 @@ export async function qaDocumentForPath(path: string): Promise<LoadedDocument | 
     const res = await fetch(`/@fs/${dir}/${encodeURIComponent(file)}`);
     if (!res.ok) return null;
     const bytes = await res.arrayBuffer();
-    const assetUrl = await bytesToBase64PdfUrl(bytes);
+    const format = formatFromPath(path);
+    const assetUrl = format === "pdf" ? await bytesToBase64PdfUrl(bytes) : undefined;
     return {
       path,
       displayName: baseName(path),
-      format: formatFromPath(path),
-      content: "",
+      format,
+      content: format === "pdf" ? "" : new TextDecoder().decode(bytes),
       assetUrl,
       encoding: "UTF-8",
       fingerprint: { mtimeMs: 1, size: bytes.byteLength },

@@ -318,8 +318,6 @@ export function createBlockDraftRegistry(
   return {
     begin(input) {
       const draftKey = key(input.identity);
-      const existing = drafts.get(draftKey);
-      if (existing) return { ok: false, status: "conflict", snapshot: snapshotOf(existing) };
       const controller = input.controller;
       const commit =
         input.commit ??
@@ -331,6 +329,14 @@ export function createBlockDraftRegistry(
         controller?.discard ??
         defaultController?.discard ??
         (() => missingController("discard"));
+      const existing = drafts.get(draftKey);
+      if (existing) {
+        // A keep-alive tab may remount its block editor after a tab switch. Rebind the live
+        // controller so a later Done/Discard uses current editor lifetime & core references.
+        existing.commit = commit;
+        existing.discard = discardCallback;
+        return { ok: false, status: "conflict", snapshot: snapshotOf(existing) };
+      }
       const draft: MutableDraft = {
         identity: immutable(input.identity),
         blockKind: input.blockKind,

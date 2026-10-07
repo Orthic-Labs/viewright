@@ -59,8 +59,7 @@ export function useHtmlSessionProps({
   >(new Map());
   const htmlPropsFor = useCallback(
     (entryPath: string): NonNullable<ComponentProps<typeof DocumentRouter>["html"]> => {
-      const pageBuffers: HtmlSessionPages[string] =
-        htmlPages[entryPath] ?? EMPTY_HTML_SESSION_PAGE;
+      const pageBuffers: HtmlSessionPages[string] = htmlPages[entryPath] ?? EMPTY_HTML_SESSION_PAGE;
       const dirty = htmlDirtyPages(entryPath).map((d) => d.path);
       const dirtyKey = dirty.join(" ");
       const cache = htmlPropsCacheRef.current;

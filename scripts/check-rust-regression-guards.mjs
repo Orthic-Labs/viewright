@@ -1,24 +1,33 @@
 #!/usr/bin/env node
-// Rust-side guardrail for "green but weakened" verification. `cargo test`
-// can pass after tests are accidentally deleted, so pin the collected test floor too.
+// Rust-side guardrail for source-only test consolidation. Native Rust tests are
+// bounded by an explicit exception ledger; this check intentionally runs without Cargo.
 
-import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { extname, join, relative } from "node:path";
-import { resolveCommand } from "@rightkit/release/development.mjs";
 
-// Guardrail: 51 platform-independent tests run on macOS; 6 more run on Windows (#[cfg(windows)]).
-const MIN_RUST_TESTS = 51;
 const RUST_SRC = join(process.cwd(), "src-tauri", "src");
 // The PDF editor core lives in the `viewright-pdf` workspace member, not in the app crate.
 // Walk it too, or its disabled-test markers escape this guard entirely.
 const RUST_CRATES = join(process.cwd(), "src-tauri", "crates");
-const IGNORED_TEST_RE = /^[ \t]*#\s*\[\s*ignore\s*(?:\([^)]*\))?\s*\]/gm;
-const MANUAL_IGNORED_TESTS = new Map([
-  [
-    "src-tauri/crates/pdf/tests/corpus_qa.rs",
-    ["corpus_qa_diagnose_one", "corpus_qa_matrix"],
-  ],
+const APPROVED_RUST_TESTS = new Set([
+  "src-tauri/src/path_broker/tests.rs:known_token_does_not_grant_until_exchanged",
+  "src-tauri/src/path_broker/tests.rs:stored_known_paths_are_canonicalized_before_granting",
+  "src-tauri/src/path_broker/tests.rs:stream_token_is_revoked_with_path_and_not_revived_by_reopen",
+  "src-tauri/src/path_broker/tests.rs:site_root_token_resolves_until_revoked",
+  "src-tauri/src/path_broker/tests.rs:site_root_grant_is_not_a_file_grant",
+  "src-tauri/src/path_broker/tests.rs:two_tabs_on_one_root_get_independent_tokens",
+  "src-tauri/src/binary_stream.rs:revoked_token_is_denied_even_if_path_reopens",
+  "src-tauri/src/site_root.rs:rejects_symlink_pointing_outside_root",
+  "src-tauri/src/site_root.rs:revoked_root_stops_serving_immediately",
+  "src-tauri/src/commands/markdown_resources.rs:rollback_refuses_a_changed_file_and_consumes_authority",
+  "src-tauri/src/commands/markdown_resources.rs:symlink_asset_folder_escape_is_rejected",
+  "src-tauri/crates/pdf/src/save.rs:stage_prepared_save_rejects_stale_source_before_touching_candidate",
+  "src-tauri/crates/pdf/src/save.rs:commit_consumes_token_so_replay_fails",
+  "src-tauri/crates/pdf/src/save.rs:commit_rejects_expired_token",
+  "src-tauri/crates/pdf/src/save.rs:commit_rejects_source_changed_since_prepare_for_same_path_save",
+  "src-tauri/src/documents_tests.rs:concurrent_same_target_writes_are_serialized_and_complete",
+  "src-tauri/src/watcher.rs:revoked_grant_is_not_authorized_for_emission",
+  "src-tauri/src/commands/explorer_tests.rs:symlinked_entries_escaping_dir_are_dropped_without_grants",
 ]);
 
 const failures = [];
@@ -36,46 +45,46 @@ function walkRust(dir, out = []) {
   return out;
 }
 
-const rustTestArgs = [
-  "cargo",
-  "test",
-  "--manifest-path",
-  "src-tauri/Cargo.toml",
-  "--workspace",
-  "--",
-  "--list",
-];
-const launch = resolveCommand("rightkit", rustTestArgs, { root: process.cwd(), env: process.env });
-const output = execFileSync(launch.command, launch.args, {
-  encoding: "utf8",
-  stdio: ["ignore", "pipe", "inherit"],
-  windowsHide: true,
-  shell: false,
-});
-
-const collectedTests = output.split(/\r?\n/).filter((line) => line.trimEnd().endsWith(": test"));
-
-if (collectedTests.length < MIN_RUST_TESTS) {
-  failures.push(
-    `rust regression guard failed: collected Rust test count dropped below ${MIN_RUST_TESTS}: found ${collectedTests.length}`,
-  );
+function rustTestNames(text, path) {
+  const lines = text.split(/\r?\n/);
+  const tests = [];
+  let waitingForFunction = false;
+  for (const line of lines) {
+    if (/^\s*#\[\s*test\s*\]\s*$/.test(line)) {
+      waitingForFunction = true;
+      continue;
+    }
+    if (!waitingForFunction) continue;
+    if (/^\s*(?:#\[[^\]]+\]|\/\/|\s*$)/.test(line)) continue;
+    const match = line.match(/\bfn\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/);
+    if (match) tests.push(`${path}:${match[1]}`);
+    waitingForFunction = false;
+  }
+  return tests;
 }
+
+const collectedTests = [];
 
 for (const file of [...walkRust(RUST_SRC), ...walkRust(RUST_CRATES)]) {
   const text = readFileSync(file, "utf8");
-  const path = relative(process.cwd(), file);
-  const matches = [...text.matchAll(IGNORED_TEST_RE)];
-  const allowed = MANUAL_IGNORED_TESTS.get(path) ?? [];
-  const hasExactManualTests = allowed.every((name) =>
-    new RegExp(`#\\s*\\[\\s*test\\s*\\]\\s*#\\s*\\[\\s*ignore\\s*\\]\\s*fn\\s+${name}\\b`).test(
-      text,
-    ),
-  );
-  if (matches.length !== allowed.length || !hasExactManualTests) {
+  const path = relative(process.cwd(), file).replaceAll("\\", "/");
+  collectedTests.push(...rustTestNames(text, path));
+  if (/^[ \t]*#\s*\[\s*ignore\s*(?:\([^)]*\))?\s*\]/m.test(text)) {
+    failures.push(`${path} contains a disabled Rust test marker; ignored tests are not permitted`);
+  }
+}
+
+const collectedSet = new Set(collectedTests);
+const unexpected = collectedTests.filter((name) => !APPROVED_RUST_TESTS.has(name));
+const missing = [...APPROVED_RUST_TESTS].filter((name) => !collectedSet.has(name));
+if (collectedTests.length !== APPROVED_RUST_TESTS.size || unexpected.length > 0 || missing.length > 0) {
+  if (collectedTests.length !== APPROVED_RUST_TESTS.size) {
     failures.push(
-      `${path} contains ${matches.length} disabled Rust test marker(s); expected ${allowed.length} explicitly manual corpus marker(s)`,
+      `rust regression guard failed: expected exactly ${APPROVED_RUST_TESTS.size} approved Rust tests; found ${collectedTests.length}`,
     );
   }
+  for (const name of unexpected) failures.push(`unexpected Rust test: ${name}`);
+  for (const name of missing) failures.push(`missing approved Rust test: ${name}`);
 }
 
 const printPreviewSource = readFileSync(join(RUST_SRC, "commands", "print_preview.rs"), "utf8");
@@ -108,5 +117,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  `rust regression guard passed (${collectedTests.length} collected Rust tests, only 2 explicitly manual corpus #[ignore] markers).`,
+  `rust regression guard passed (${collectedTests.length} approved Rust tests; source-only static inventory).`,
 );

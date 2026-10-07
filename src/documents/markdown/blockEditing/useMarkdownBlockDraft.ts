@@ -39,11 +39,6 @@ export function useMarkdownBlockDraft(
   const [snapshot, setSnapshot] = useState<BlockDraftSnapshot | null>(() => registry.get(identity));
 
   useEffect(() => {
-    const present = registry.get(identity);
-    if (present) {
-      setSnapshot(present);
-      return;
-    }
     const start = core.snapshot();
     const result = registry.begin({
       identity,

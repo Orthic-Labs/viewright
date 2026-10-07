@@ -24,6 +24,7 @@ function usage() {
   return `Usage: node scripts/run-mac-association-matrix.mjs --output <receipt.json>
   [--scenario A|B|C|D|E|all] [--fixture <path>] [--viewright <app>] [--typora <app>]
   [--register <app>] [--unregister <app>] [--restore <snapshot.plist>] [--evidence <matrix.json>] [--apply]
+  node scripts/run-mac-association-matrix.mjs --validate <evidence.json>
 
 Default mode is read-only. --apply is required for explicit --register, --unregister, or --restore.
 The harness never installs/removes applications, edits user documents, resets LaunchServices, or
@@ -48,6 +49,7 @@ export function parseArgs(argv) {
     unregister: [],
     typora: DEFAULT_TYPORA,
     viewright: DEFAULT_VIEWRIGHT,
+    validate: null,
   };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
@@ -82,12 +84,21 @@ export function parseArgs(argv) {
     } else if (arg === "--viewright") {
       args.viewright = resolve(value(argv, index, arg));
       index += 1;
+    } else if (arg === "--validate") {
+      args.validate = resolve(value(argv, index, arg));
+      index += 1;
     } else if (arg === "--help" || arg === "-h") return { help: true };
     else if (arg === "--reset" || arg === "--kill-finder" || arg === "--delete") {
       throw new Error(`${arg} is intentionally unsupported by this safety harness`);
     } else throw new Error(`Unknown argument: ${arg}`);
   }
-  if (!args.output) throw new Error("--output is required");
+  if (!args.output && !args.validate)
+    throw new Error("--output is required unless --validate is used");
+  if (
+    args.validate &&
+    (args.output || args.apply || args.register.length || args.unregister.length || args.restore)
+  )
+    throw new Error("--validate cannot be combined with output or native operations");
   if (!args.apply && (args.register.length || args.unregister.length || args.restore)) {
     throw new Error("--apply is required for register, unregister, or restore operations");
   }
@@ -723,6 +734,23 @@ function writeNew(path, text) {
 export async function main(argv = process.argv.slice(2)) {
   const args = parseArgs(argv);
   if (args.help) return usage();
+  if (args.validate) {
+    const payload = JSON.parse(readFileSync(args.validate, "utf8"));
+    const scenario = String(payload.scenario ?? "C").toUpperCase();
+    const evidence = validateScenarioEvidence(scenario, payload.evidence);
+    if (!evidence.valid) throw new Error(`Validation failed: ${evidence.errors.join("; ")}`);
+    const matrix = matrixStatus(scenario, {
+      typora: { installed: true },
+      viewright: { installed: true },
+      fixture: { exists: true },
+      evidence: payload.evidence,
+    });
+    if (matrix.status !== "PASS")
+      throw new Error(`Validation did not produce PASS: ${matrix.status}`);
+    const result = { mode: "validate", status: "PASS", scenario, evidence, matrix };
+    console.log(JSON.stringify(result));
+    return result;
+  }
   if (process.platform !== "darwin") throw new Error("Contract 15 harness supports macOS only");
   const state = exportLaunchServices();
   const evidence = loadScenarioEvidence(args.evidence);
@@ -870,7 +898,9 @@ export async function main(argv = process.argv.slice(2)) {
 
 if (import.meta.url === new URL(process.argv[1], "file:").href) {
   main()
-    .then(console.log)
+    .then((result) => {
+      if (typeof result === "string") console.log(result);
+    })
     .catch((error) => {
       console.error(error.message);
       process.exitCode = 1;

@@ -60,8 +60,11 @@ export function MarkdownRawFenceEditor({
     return parseMarkdownCodeBlock(snap.logicalSource, range.from, range.to);
   }, [core, range.from, range.to]);
 
-  const [model, setModel] = useState<MarkdownCodeBlockModel | null>(initial);
   const draft = useMarkdownBlockDraft(core, "code-raw-fallback", range);
+  const [model, setModel] = useState<MarkdownCodeBlockModel | null>(() => {
+    const current = draft.snapshot?.currentText;
+    return current ? (parseMarkdownCodeBlock(current, 0, current.length) ?? initial) : initial;
+  });
   const discard = async () => {
     const result = await draft.discard();
     if (result.outcome === "discarded" || result.outcome === "missing") onClose?.();

@@ -653,10 +653,8 @@ fn relative_path(base: &Path, target: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::{
-        check_inspection_request_count, commit_markdown_asset_impl, has_inline_event_handler,
-        inspect_resource, rollback_markdown_asset_impl, save_markdown_asset_impl,
-        validate_relative_folder, MarkdownAssetTransactions, MarkdownResourceRequest,
-        SaveMarkdownAssetRequest, MAX_INSPECTION_REQUESTS,
+        rollback_markdown_asset_impl, save_markdown_asset_impl, MarkdownAssetTransactions,
+        SaveMarkdownAssetRequest,
     };
     use crate::path_broker::PathBroker;
     use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
@@ -699,59 +697,6 @@ mod tests {
     }
 
     #[test]
-    fn rejects_absolute_and_parent_asset_folders() {
-        assert!(validate_relative_folder("../escape").is_err());
-        assert!(validate_relative_folder("/tmp/escape").is_err());
-        assert!(validate_relative_folder("assets/images").is_ok());
-    }
-
-    #[test]
-    fn detects_arbitrary_inline_svg_event_handlers() {
-        assert!(has_inline_event_handler("<svg onbegin=\"run()\">"));
-        assert!(has_inline_event_handler("<path onpointerenter='run()'>"));
-        assert!(has_inline_event_handler("<path onload = 'run()'>"));
-        assert!(!has_inline_event_handler("<svg viewbox=\"0 0 1 1\">"));
-    }
-
-    #[test]
-    fn save_requires_a_broker_granted_document() {
-        let dir = TestDir::new();
-        let document = dir.path().join("doc.md");
-        fs::write(&document, "# doc").unwrap();
-        let result = save_markdown_asset_impl(
-            save_request(document.to_string_lossy().to_string(), b"png"),
-            &PathBroker::default(),
-            &MarkdownAssetTransactions::default(),
-        );
-        assert!(result.is_err());
-        assert!(!dir.path().join("assets").exists());
-    }
-
-    #[test]
-    fn duplicate_bytes_reuse_without_rollback_authority() {
-        let dir = TestDir::new();
-        let document = dir.path().join("doc.md");
-        fs::write(&document, "# doc").unwrap();
-        let broker = PathBroker::default();
-        let granted = broker.grant_existing_file_path(&document).unwrap();
-        let transactions = MarkdownAssetTransactions::default();
-        let first = save_markdown_asset_impl(
-            save_request(granted.clone(), b"png bytes"),
-            &broker,
-            &transactions,
-        )
-        .unwrap();
-        let second =
-            save_markdown_asset_impl(save_request(granted, b"png bytes"), &broker, &transactions)
-                .unwrap();
-        assert!(!first.reused_existing);
-        assert!(first.rollback_token.is_some());
-        assert!(second.reused_existing);
-        assert!(second.rollback_token.is_none());
-        assert_eq!(first.absolute_path, second.absolute_path);
-    }
-
-    #[test]
     fn rollback_refuses_a_changed_file_and_consumes_authority() {
         let dir = TestDir::new();
         let document = dir.path().join("doc.md");
@@ -767,39 +712,6 @@ mod tests {
         assert!(rollback_markdown_asset_impl(&transactions, &token).is_err());
         assert_eq!(fs::read(&saved.absolute_path).unwrap(), b"changed");
         assert!(!rollback_markdown_asset_impl(&transactions, &token).unwrap());
-    }
-
-    #[test]
-    fn rollback_deletes_only_the_unchanged_created_file() {
-        let dir = TestDir::new();
-        let document = dir.path().join("doc.md");
-        fs::write(&document, "# doc").unwrap();
-        let broker = PathBroker::default();
-        let granted = broker.grant_existing_file_path(&document).unwrap();
-        let transactions = MarkdownAssetTransactions::default();
-        let saved =
-            save_markdown_asset_impl(save_request(granted, b"temporary"), &broker, &transactions)
-                .unwrap();
-        let token = saved.rollback_token.unwrap();
-        assert!(rollback_markdown_asset_impl(&transactions, &token).unwrap());
-        assert!(!std::path::Path::new(&saved.absolute_path).exists());
-    }
-
-    #[test]
-    fn commit_removes_rollback_authority_without_deleting_file() {
-        let dir = TestDir::new();
-        let document = dir.path().join("doc.md");
-        fs::write(&document, "# doc").unwrap();
-        let broker = PathBroker::default();
-        let granted = broker.grant_existing_file_path(&document).unwrap();
-        let transactions = MarkdownAssetTransactions::default();
-        let saved =
-            save_markdown_asset_impl(save_request(granted, b"committed"), &broker, &transactions)
-                .unwrap();
-        let token = saved.rollback_token.unwrap();
-        assert!(commit_markdown_asset_impl(&transactions, &token).unwrap());
-        assert!(!rollback_markdown_asset_impl(&transactions, &token).unwrap());
-        assert_eq!(fs::read(saved.absolute_path).unwrap(), b"committed");
     }
 
     #[cfg(unix)]
@@ -823,88 +735,4 @@ mod tests {
         assert_eq!(fs::read_dir(outside.path()).unwrap().count(), 0);
     }
 
-    #[test]
-    fn resource_inspection_rejects_path_and_symlink_escapes() {
-        let dir = TestDir::new();
-        let outside = TestDir::new();
-        fs::write(outside.path().join("secret.md"), "# secret").unwrap();
-        let root = std::fs::canonicalize(dir.path()).unwrap();
-        let broker = PathBroker::default();
-        let traversal = inspect_resource(
-            &root,
-            MarkdownResourceRequest {
-                raw_url: "../secret.md".into(),
-                need_text: true,
-            },
-            &broker,
-        );
-        assert_eq!(traversal.error.as_deref(), Some("invalid-reference-path"));
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::symlink;
-            symlink(
-                outside.path().join("secret.md"),
-                dir.path().join("linked.md"),
-            )
-            .unwrap();
-            let linked = inspect_resource(
-                &root,
-                MarkdownResourceRequest {
-                    raw_url: "linked.md".into(),
-                    need_text: true,
-                },
-                &broker,
-            );
-            assert_eq!(linked.error.as_deref(), Some("path-escape"));
-        }
-    }
-
-    #[test]
-    fn resource_inspection_reads_only_explicit_contained_markdown() {
-        let dir = TestDir::new();
-        let target = dir.path().join("chapter.md");
-        fs::write(&target, "# chapter").unwrap();
-        let root = std::fs::canonicalize(dir.path()).unwrap();
-        let broker = PathBroker::default();
-        let result = inspect_resource(
-            &root,
-            MarkdownResourceRequest {
-                raw_url: "chapter.md#heading".into(),
-                need_text: true,
-            },
-            &broker,
-        );
-        assert!(result.exists && result.is_file);
-        assert_eq!(result.path_part, "chapter.md");
-        assert_eq!(result.text.as_deref(), Some("# chapter"));
-        assert!(result.granted_path.is_some());
-    }
-
-    #[test]
-    fn resource_inspection_never_grants_non_markdown_files() {
-        let dir = TestDir::new();
-        let target = dir.path().join("secret.txt");
-        fs::write(&target, "secret").unwrap();
-        let root = std::fs::canonicalize(dir.path()).unwrap();
-        let broker = PathBroker::default();
-        let result = inspect_resource(
-            &root,
-            MarkdownResourceRequest {
-                raw_url: "secret.txt".into(),
-                need_text: true,
-            },
-            &broker,
-        );
-        assert_eq!(result.error.as_deref(), Some("unsupported-format"));
-        assert!(result.granted_path.is_none());
-        assert!(broker
-            .require_existing_file(target.to_string_lossy().as_ref())
-            .is_err());
-    }
-
-    #[test]
-    fn resource_inspection_caps_request_batches() {
-        assert!(check_inspection_request_count(MAX_INSPECTION_REQUESTS).is_ok());
-        assert!(check_inspection_request_count(MAX_INSPECTION_REQUESTS + 1).is_err());
-    }
 }

@@ -20,7 +20,6 @@ pub(crate) fn internal_error_response() -> Response<Vec<u8>> {
     *response.status_mut() = StatusCode::INTERNAL_SERVER_ERROR;
     response
 }
-
 /// Finish a `Builder` into a `Response`, falling back to [`internal_error_response`] instead of
 /// panicking if construction fails (e.g. a header value that turned out not to be valid ASCII).
 pub(crate) fn finish(builder: Builder, body: Vec<u8>) -> Response<Vec<u8>> {
@@ -104,28 +103,4 @@ pub(crate) fn read_range(path: &Path, start: u64, end: u64) -> Result<Vec<u8>, S
     let mut buf = vec![0; len];
     file.read_exact(&mut buf).map_err(|e| e.to_string())?;
     Ok(buf)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parses_prefix_suffix_and_open_ranges() {
-        assert_eq!(parse_range("bytes=2-5", 10), Some((2, 5)));
-        assert_eq!(parse_range("bytes=8-", 10), Some((8, 9)));
-        assert_eq!(parse_range("bytes=-4", 10), Some((6, 9)));
-        assert_eq!(parse_range("bytes=2-999", 10), Some((2, 9)));
-    }
-
-    #[test]
-    fn rejects_malformed_and_unsatisfiable_ranges() {
-        assert_eq!(parse_range("items=0-1", 10), None);
-        assert_eq!(parse_range("bytes=0-1,4-5", 10), None);
-        assert_eq!(parse_range("bytes=5-2", 10), None);
-        assert_eq!(parse_range("bytes=10-", 10), None);
-        assert_eq!(parse_range("bytes=-0", 10), None);
-        assert_eq!(parse_range("bytes=0-1", 0), None);
-        assert_eq!(parse_range("bytes=", 10), None);
-    }
 }

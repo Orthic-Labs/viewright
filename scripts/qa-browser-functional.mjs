@@ -33,14 +33,35 @@ import { runMarkdownTables } from "./qa-markdown-tables.mjs";
 import { runMarkdownCommands } from "./qa-markdown-commands.mjs";
 import { runMarkdownStructural } from "./qa-markdown-structural.mjs";
 import { runDocxAuthoring } from "./qa-docx-authoring.mjs";
+import { runDocxCorpusConsolidation } from "./qa-docx-corpus-consolidation.mjs";
+import { materializeDocxCorpus } from "./lib/docx-corpus-qa-fixtures.mjs";
 import { runMarkdownInsertion } from "./qa-markdown-insertion.mjs";
 import { runHtmlInteractive } from "./qa-html-interactive.mjs";
+import { runMarkdownLarge } from "./qa-markdown-large.mjs";
 import { runQualityJourneys } from "./qa-quality-journeys.mjs";
 import { runImageViewer } from "./qa-image-viewer.mjs";
 import { runPdfAuthoring } from "./qa-pdf-authoring.mjs";
 import { runAppLifecycle } from "./qa-app-lifecycle.mjs";
 import { checkTabOverview } from "./qa-tab-overview.mjs";
 import { checkTabReorder } from "./qa-tab-reorder.mjs";
+import { qaBuildFingerprint, qaBuildMatches, recordQaBuild } from "./qa-build-cache.mjs";
+import {
+  runMarkdownConsolidation,
+  runMarkdownOutcomeExtensions,
+} from "./qa-markdown-consolidation.mjs";
+import { runHtmlConsolidation } from "./qa-html-consolidation.mjs";
+import {
+  runNativeBlockDraftLifecycle,
+  runShellConsolidation,
+  runShellExtensions,
+} from "./qa-shell-consolidation.mjs";
+import { runMdxConsolidation } from "./qa-mdx-consolidation.mjs";
+import { runFormatsConsolidation } from "./qa-formats-consolidation.mjs";
+import { runSearchConsolidation } from "./qa-search-consolidation.mjs";
+import { runPreferencesConsolidation } from "./qa-preferences-consolidation.mjs";
+import { runStateConsolidation } from "./qa-state-consolidation.mjs";
+import { runWebConsolidation } from "./qa-web-consolidation.mjs";
+import { runPlatformConsolidation } from "./qa-platform-consolidation.mjs";
 
 const ROOT = process.cwd();
 const LOG_DIR = resolve(process.env.VIEWRIGHT_QA_ARTIFACT_DIR ?? ".cache/qa-functional");
@@ -69,6 +90,12 @@ mkdirSync(OUT_DIR, { recursive: true });
 mkdirSync(LOG_DIR, { recursive: true });
 
 async function navigateQa(cdp, url) {
+  const navigationToken = `${Date.now()}-${Math.random()}`;
+  await evaluate(
+    cdp,
+    "mark previous QA document",
+    `window.__qaNavigationToken=${JSON.stringify(navigationToken)}`,
+  );
   let settled = false;
   const navigation = cdp.send("Page.navigate", { url }).finally(() => {
     settled = true;
@@ -83,12 +110,18 @@ async function navigateQa(cdp, url) {
       // No dialog on clean routes.
     }
   }
-  return Promise.race([
+  await Promise.race([
     navigation,
     sleep(10_000).then(() => {
       throw new Error(`Timed out navigating browser QA to ${url}`);
     }),
   ]);
+  await waitFor(
+    cdp,
+    "fresh QA app mounted after navigation",
+    `window.__qaNavigationToken!==${JSON.stringify(navigationToken)}&&location.href===${JSON.stringify(url)}&&(document.querySelector('[data-vr-content-plane]')||document.body?.innerText.includes('Agree & continue'))`,
+  );
+  await waitForAnimationFrames(cdp, "fresh QA app effects settle", 3);
 }
 
 async function appShortcut(cdp, keyName, code) {
@@ -170,17 +203,34 @@ const profileDir = resolve(`.cache/qa-cdp-profile-${debugPort}`);
 rmSync(profileDir, { recursive: true, force: true });
 mkdirSync(profileDir, { recursive: true });
 
-const build = spawnSync(
-  process.execPath,
-  [resolve("node_modules/vite/bin/vite.js"), "build", "--outDir", QA_BUILD_DIR],
-  {
-    cwd: ROOT,
-    env: { ...process.env, VITE_VIEWRIGHT_BROWSER_QA: "1" },
-    stdio: "inherit",
-    windowsHide: true,
-  },
-);
+const buildFingerprint = qaBuildFingerprint(ROOT);
+const reuseBuild =
+  process.argv.includes("--reuse-build") && qaBuildMatches(QA_BUILD_DIR, buildFingerprint);
+const build = reuseBuild
+  ? { status: 0 }
+  : spawnSync(
+      process.execPath,
+      [resolve("node_modules/vite/bin/vite.js"), "build", "--outDir", QA_BUILD_DIR],
+      {
+        cwd: ROOT,
+        env: { ...process.env, VITE_VIEWRIGHT_BROWSER_QA: "1" },
+        stdio: "inherit",
+        windowsHide: true,
+      },
+    );
 if (build.status !== 0) fail(`Vite QA build failed with exit code ${build.status ?? 1}.`);
+if (!reuseBuild) recordQaBuild(QA_BUILD_DIR, buildFingerprint);
+console.log(
+  JSON.stringify({ event: "qa_build", reused: reuseBuild, fingerprint: buildFingerprint }),
+);
+
+const journeyArgumentIndex = process.argv.indexOf("--journey");
+const needsDocxCorpus =
+  journeyArgumentIndex < 0 ||
+  process.argv[journeyArgumentIndex + 1]?.split(",").includes("docx-corpus-consolidation");
+const docxCorpus = needsDocxCorpus
+  ? await materializeDocxCorpus(join(QA_BUILD_DIR, "qa-docx-corpus"))
+  : null;
 
 const vite = spawn(
   process.execPath,
@@ -209,6 +259,16 @@ vite.stderr.on("data", (chunk) => viteErr.push(chunk));
 
 async function runBrowserQa() {
   let browser = null;
+  const stop = (signal) => {
+    if (browser && !browser.killed) browser.kill("SIGKILL");
+    if (!vite.killed) vite.kill("SIGKILL");
+    stopProcessTreeByProfile(profileDir);
+    process.exit(signal === "SIGINT" ? 130 : 143);
+  };
+  const onInterrupt = () => stop("SIGINT");
+  const onTerminate = () => stop("SIGTERM");
+  process.once("SIGINT", onInterrupt);
+  process.once("SIGTERM", onTerminate);
   try {
     const appUrl = `http://127.0.0.1:${appPort}/?qa=1&doc=md`;
     await waitForHttp(appUrl);
@@ -217,6 +277,8 @@ async function runBrowserQa() {
       findBrowser(),
       [
         "--headless=new",
+        "--no-startup-window",
+        "--enable-automation",
         "--disable-gpu",
         "--disable-background-timer-throttling",
         "--disable-renderer-backgrounding",
@@ -238,6 +300,40 @@ async function runBrowserQa() {
     );
     browser.unref?.();
 
+    let browserEndpoint;
+    const endpointDeadline = Date.now() + 30_000;
+    while (!browserEndpoint && Date.now() < endpointDeadline) {
+      try {
+        browserEndpoint = await fetch(`http://127.0.0.1:${debugPort}/json/version`, {
+          signal: AbortSignal.timeout(1_000),
+        }).then((response) => response.json());
+      } catch {
+        await sleep(100);
+      }
+    }
+    if (!browserEndpoint?.webSocketDebuggerUrl)
+      throw new Error("Headless QA browser endpoint unavailable.");
+    const browserControl = await connect(browserEndpoint.webSocketDebuggerUrl);
+    const { arguments: browserArguments } = await browserControl.send(
+      "Browser.getBrowserCommandLine",
+    );
+    if (
+      !browserArguments.includes("--headless=new") ||
+      !browserArguments.includes(`--user-data-dir=${profileDir}`)
+    ) {
+      browserControl.close();
+      throw new Error("QA input requires headless browser with this run's isolated profile.");
+    }
+    console.log(
+      JSON.stringify({
+        event: "qa_input_scope",
+        headless: true,
+        isolatedProfile: true,
+        transport: "cdp",
+      }),
+    );
+    await browserControl.send("Target.createTarget", { url: "about:blank", background: true });
+    browserControl.close();
     const page = await waitForPage(debugPort);
     const cdp = await connect(page.webSocketDebuggerUrl);
     const runtimeIssues = [];
@@ -337,23 +433,67 @@ async function runBrowserQa() {
         docx: runDocxAuthoring,
         insertion: runMarkdownInsertion,
         interactive: runHtmlInteractive,
+        large: runMarkdownLarge,
         tables: runMarkdownTables,
         sourceMap: runSourceMap,
         protected: runProtectedAuthoring,
+        "markdown-consolidation": runMarkdownConsolidation,
+        "html-consolidation": runHtmlConsolidation,
+        "shell-consolidation": runShellConsolidation,
+        "markdown-extensions": runMarkdownOutcomeExtensions,
+        "shell-extensions": runShellExtensions,
+        "block-draft-lifecycle": runNativeBlockDraftLifecycle,
+        "mdx-consolidation": runMdxConsolidation,
+        "formats-consolidation": runFormatsConsolidation,
+        "search-consolidation": runSearchConsolidation,
+        "preferences-consolidation": runPreferencesConsolidation,
+        "state-consolidation": runStateConsolidation,
+        "web-consolidation": runWebConsolidation,
+        "platform-consolidation": runPlatformConsolidation,
+        "docx-corpus-consolidation": (cdp, navigate) =>
+          runDocxCorpusConsolidation(
+            cdp,
+            (doc, fileName) => navigate(`${doc}&file=${encodeURIComponent(fileName)}`),
+            { fixtures: docxCorpus.files },
+          ),
       };
       if (process.argv.includes("--journey")) {
-        const selected = process.argv[process.argv.indexOf("--journey") + 1];
-        if (!journeyRunners[selected]) throw new Error(`Unknown focused journey: ${selected}`);
-        const receipt = await journeyRunners[selected](cdp, (doc) =>
-          navigateQa(cdp, `http://127.0.0.1:${appPort}/?qa=1&qaQuality=1&doc=${doc}`),
-        );
-        writeFileSync(
-          join(LOG_DIR, `${selected}-focused.json`),
-          `${JSON.stringify({ scope: selected, ...receipt }, null, 2)}\n`,
-        );
-        if (runtimeIssues.length)
-          throw new Error(`Focused ${selected} runtime errors: ${JSON.stringify(runtimeIssues)}`);
-        console.log(JSON.stringify({ status: "pass", scope: selected, receipt }));
+        const selections = process.argv[process.argv.indexOf("--journey") + 1].split(",");
+        const failures = [];
+        for (const selected of selections) {
+          if (!journeyRunners[selected]) throw new Error(`Unknown focused journey: ${selected}`);
+          const issueStart = runtimeIssues.length;
+          try {
+            const receipt = await journeyRunners[selected](cdp, (doc) =>
+              navigateQa(cdp, `http://127.0.0.1:${appPort}/?qa=1&qaQuality=1&doc=${doc}`),
+            );
+            const issues = runtimeIssues.slice(issueStart);
+            if (issues.length)
+              throw new Error(`Focused ${selected} runtime errors: ${JSON.stringify(issues)}`);
+            writeFileSync(
+              join(LOG_DIR, `${selected}-focused.json`),
+              `${JSON.stringify({ scope: selected, status: "pass", ...receipt }, null, 2)}\n`,
+            );
+            console.log(JSON.stringify({ status: "pass", scope: selected, receipt }));
+          } catch (error) {
+            const diagnostic = await evaluateJson(
+              cdp,
+              "focused failure diagnostic",
+              `({url:location.href,body:document.body.innerText.slice(-10000),focus:document.activeElement?.outerHTML?.slice(0,1000),tabs:[...document.querySelectorAll('[data-vr-tab-path]')].map(el=>({path:el.dataset.vrTabPath,selected:el.getAttribute('aria-selected'),dirty:el.classList.contains('vr-tab-dirty')}))})`,
+            ).catch(() => null);
+            writeFileSync(
+              join(LOG_DIR, `${selected}-focused.json`),
+              `${JSON.stringify({ scope: selected, status: "fail", message: String(error), diagnostic, runtimeIssues: runtimeIssues.slice(issueStart) }, null, 2)}\n`,
+            );
+            console.log(
+              JSON.stringify({ status: "fail", scope: selected, message: String(error) }),
+            );
+            if (!process.argv.includes("--keep-going")) throw error;
+            failures.push(error);
+          }
+        }
+        if (failures.length)
+          throw new AggregateError(failures, `${failures.length} focused workflows failed`);
         return;
       }
       const protectedAuthoring = await runProtectedAuthoring(cdp, (doc) =>
@@ -462,6 +602,30 @@ async function runBrowserQa() {
         navigateQa(cdp, `http://127.0.0.1:${appPort}/?qa=1&qaQuality=1&doc=${doc}`),
       );
       writeFileSync(join(LOG_DIR, "source-map.json"), `${JSON.stringify(sourceMap, null, 2)}\n`);
+
+      const consolidation = {};
+      for (const selected of [
+        "markdown-extensions",
+        "html-consolidation",
+        "shell-extensions",
+        "mdx-consolidation",
+        "formats-consolidation",
+        "docx-corpus-consolidation",
+        "search-consolidation",
+        "preferences-consolidation",
+        "state-consolidation",
+        "web-consolidation",
+        "platform-consolidation",
+      ]) {
+        const receipt = await journeyRunners[selected](cdp, (doc) =>
+          navigateQa(cdp, `http://127.0.0.1:${appPort}/?qa=1&qaQuality=1&doc=${doc}`),
+        );
+        consolidation[selected] = receipt;
+        writeFileSync(
+          join(LOG_DIR, `${selected}.json`),
+          `${JSON.stringify({ scope: selected, ...receipt }, null, 2)}\n`,
+        );
+      }
 
       const routeChecks = [
         ["md", "source-notes", "viewright-functional-md.png"],
@@ -2532,6 +2696,7 @@ async function runBrowserQa() {
         JSON.stringify(
           {
             status: "ok",
+            consolidation,
             routes: routeResults,
             pdfAnnotations,
             panePerformance: { tabPerf, resizePerf, overflowGeometry, overflowScreenshot },
@@ -2574,6 +2739,8 @@ async function runBrowserQa() {
     if (browser && !browser.killed) browser.kill("SIGKILL");
     if (!vite.killed) vite.kill("SIGKILL");
     stopProcessTreeByProfile(profileDir);
+    process.removeListener("SIGINT", onInterrupt);
+    process.removeListener("SIGTERM", onTerminate);
   }
 }
 await runBrowserQa();

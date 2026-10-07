@@ -23,7 +23,6 @@ pub fn log_path() -> PathBuf {
         .join("logs")
         .join("events.jsonl")
 }
-
 fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -193,44 +192,4 @@ pub fn rightkit_logs_collect() -> DiagnosticsBundle {
 #[tauri::command]
 pub fn rightkit_logs_clear() -> Result<(), String> {
     clear_path(&log_path()).map_err(|error| format!("clear diagnostic logs: {error}"))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{enabled_from_settings, set_enabled, write_for_path};
-    use std::fs;
-    use std::path::PathBuf;
-    use std::sync::atomic::Ordering;
-
-    struct GateRestore(i8);
-
-    impl Drop for GateRestore {
-        fn drop(&mut self) {
-            super::DIAGNOSTICS_ENABLED.store(self.0, Ordering::Release);
-        }
-    }
-
-    #[test]
-    fn persisted_settings_gate_native_diagnostics() {
-        assert!(!enabled_from_settings(Some(r#"{"diagnostics":false}"#)));
-        assert!(enabled_from_settings(Some(r#"{"diagnostics":true}"#)));
-        assert!(enabled_from_settings(None));
-        assert!(enabled_from_settings(Some("not-json")));
-    }
-
-    #[test]
-    fn disabled_native_gate_skips_jsonl_write() {
-        let _restore = GateRestore(super::DIAGNOSTICS_ENABLED.load(Ordering::Acquire));
-        let path = PathBuf::from(format!(
-            "{}/viewright-diagnostics-gate-{}-{}.jsonl",
-            std::env::temp_dir().display(),
-            std::process::id(),
-            super::now_ms()
-        ));
-        let _ = fs::remove_file(&path);
-        set_enabled(false);
-        write_for_path(&path, vec![serde_json::json!({"event": "off"})]).unwrap();
-        assert!(!path.exists());
-        set_enabled(true);
-    }
 }

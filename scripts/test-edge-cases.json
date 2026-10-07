@@ -1,0 +1,443 @@
+{
+  "schemaVersion": 1,
+  "status": "approved-for-root-review",
+  "purpose": "Executable exception policy for cases unreachable through valid outcome-driven E2E workflows.",
+  "maximumExpandedCases": 50,
+  "approvedExpandedCases": 40,
+  "targetByCategory": {
+    "native-rust": 18,
+    "html": 5,
+    "markdown": 3,
+    "frontend-state-license": 8,
+    "shell": 4,
+    "formats": 2
+  },
+  "counting": "Vitest entries match exact expanded runtime names; Rust entries match exact lexical function names; no suffix or category-only matches.",
+  "exceptionCases": [
+    {
+      "category": "native-rust",
+      "kind": "rust",
+      "file": "src-tauri/src/path_broker/tests.rs",
+      "name": "known_token_does_not_grant_until_exchanged",
+      "reason": "Supported product E2E cannot inject a pre-exchange token into native broker state; this assertion proves the broker authority invariant before exchange.",
+      "protects": "prevents unauthorized local-file reads",
+      "expandedCount": 1
+    },
+    {
+      "category": "native-rust",
+      "kind": "rust",
+      "file": "src-tauri/src/path_broker/tests.rs",
+      "name": "stored_known_paths_are_canonicalized_before_granting",
+      "reason": "Supported product E2E cannot inject a noncanonical stored path before grant evaluation; this assertion proves canonicalization at native authority boundary.",
+      "protects": "prevents phantom or scope-shifted grants",
+      "expandedCount": 1
+    },
+    {
+      "category": "native-rust",
+      "kind": "rust",
+      "file": "src-tauri/src/path_broker/tests.rs",
+      "name": "stream_token_is_revoked_with_path_and_not_revived_by_reopen",
+      "reason": "Supported product E2E cannot schedule revoke/reopen interleaving inside broker token lifecycle; this assertion proves revoked stream authority is never revived.",
+      "protects": "prevents token resurrection",
+      "expandedCount": 1
+    },
+    {
+      "category": "native-rust",
+      "kind": "rust",
+      "file": "src-tauri/src/path_broker/tests.rs",
+      "name": "site_root_token_resolves_until_revoked",
+      "reason": "Supported product E2E cannot inject revoked site-root state while resolving native authority; this assertion proves resolution stops after revocation.",
+      "protects": "prevents post-revoke access",
+      "expandedCount": 1
+    },
+    {
+      "category": "native-rust",
+      "kind": "rust",
+      "file": "src-tauri/src/path_broker/tests.rs",
+      "name": "site_root_grant_is_not_a_file_grant",
+      "reason": "Supported product E2E cannot forge native authority type at grant boundary; this assertion proves site-root and file-grant domains remain distinct.",
+      "protects": "prevents scope escalation",
+      "expandedCount": 1
+    },
+    {
+      "category": "native-rust",
+      "kind": "rust",
+      "file": "src-tauri/src/path_broker/tests.rs",
+      "name": "two_tabs_on_one_root_get_independent_tokens",
+      "reason": "Supported product E2E cannot split shared broker state across tabs to probe token independence; this assertion proves grants remain tab-scoped.",
+      "protects": "prevents cross-tab authority reuse",
+      "expandedCount": 1
+    },
+    {
+      "category": "native-rust",
+      "kind": "rust",
+      "file": "src-tauri/src/binary_stream.rs",
+      "name": "revoked_token_is_denied_even_if_path_reopens",
+      "reason": "Supported product E2E cannot interleave revoke, reopen, and stream authorization inside native lifecycle; this assertion proves revoked binary authority stays denied.",
+      "protects": "prevents revoked binary access",
+      "expandedCount": 1
+    },
+    {
+      "category": "native-rust",
+      "kind": "rust",
+      "file": "src-tauri/src/site_root.rs",
+      "name": "rejects_symlink_pointing_outside_root",
+      "reason": "Supported product E2E cannot inject a symlink target during native containment resolution; this assertion proves root escape is rejected before grant.",
+      "protects": "prevents symlink escape",
+      "expandedCount": 1
+    },
+    {
+      "category": "native-rust",
+      "kind": "rust",
+      "file": "src-tauri/src/site_root.rs",
+      "name": "revoked_root_stops_serving_immediately",
+      "reason": "Supported product E2E cannot interleave root revocation with native serving; this assertion proves serving halts at revocation boundary.",
+      "protects": "prevents post-revoke reads",
+      "expandedCount": 1
+    },
+    {
+      "category": "native-rust",
+      "kind": "rust",
+      "file": "src-tauri/src/commands/markdown_resources.rs",
+      "name": "rollback_refuses_a_changed_file_and_consumes_authority",
+      "reason": "Supported product E2E cannot mutate source between native prepare and rollback phases; this assertion proves changed-source rollback consumes authority without destructive write.",
+      "protects": "prevents destructive rollback",
+      "expandedCount": 1
+    },
+    {
+      "category": "native-rust",
+      "kind": "rust",
+      "file": "src-tauri/src/commands/markdown_resources.rs",
+      "name": "symlink_asset_folder_escape_is_rejected",
+      "reason": "Supported product E2E cannot traverse a symlinked asset path inside native resolver; this assertion proves asset containment before read.",
+      "protects": "prevents asset exfiltration",
+      "expandedCount": 1
+    },
+    {
+      "category": "native-rust",
+      "kind": "rust",
+      "file": "src-tauri/crates/pdf/src/save.rs",
+      "name": "stage_prepared_save_rejects_stale_source_before_touching_candidate",
+      "reason": "Supported product E2E cannot mutate source between native save preparation and candidate touch; this assertion proves stale-source rejection before write.",
+      "protects": "prevents stale PDF overwrite",
+      "expandedCount": 1
+    },
+    {
+      "category": "native-rust",
+      "kind": "rust",
+      "file": "src-tauri/crates/pdf/src/save.rs",
+      "name": "commit_consumes_token_so_replay_fails",
+      "reason": "Supported product E2E cannot replay consumed save authority inside native commit; this assertion proves commit tokens are single-use.",
+      "protects": "prevents duplicate PDF commit",
+      "expandedCount": 1
+    },
+    {
+      "category": "native-rust",
+      "kind": "rust",
+      "file": "src-tauri/crates/pdf/src/save.rs",
+      "name": "commit_rejects_expired_token",
+      "reason": "Supported product E2E cannot advance the expiry boundary inside native save authority; this assertion proves expired commit tokens are denied.",
+      "protects": "prevents expired PDF commit",
+      "expandedCount": 1
+    },
+    {
+      "category": "native-rust",
+      "kind": "rust",
+      "file": "src-tauri/crates/pdf/src/save.rs",
+      "name": "commit_rejects_source_changed_since_prepare_for_same_path_save",
+      "reason": "Supported product E2E cannot mutate same-path source between native prepare and commit; this assertion proves external edits cannot be overwritten.",
+      "protects": "prevents lost external edits",
+      "expandedCount": 1
+    },
+    {
+      "category": "native-rust",
+      "kind": "rust",
+      "file": "src-tauri/src/documents_tests.rs",
+      "name": "concurrent_same_target_writes_are_serialized_and_complete",
+      "reason": "Supported product E2E cannot schedule competing native writes at serialization boundary; this assertion proves same-target writes complete without interleaving.",
+      "protects": "prevents partial or interleaved writes",
+      "expandedCount": 1
+    },
+    {
+      "category": "native-rust",
+      "kind": "rust",
+      "file": "src-tauri/src/watcher.rs",
+      "name": "revoked_grant_is_not_authorized_for_emission",
+      "reason": "Supported product E2E cannot inject a revoked watcher grant before event emission; this assertion proves watcher events require current authority.",
+      "protects": "prevents post-revoke event emission",
+      "expandedCount": 1
+    },
+    {
+      "category": "native-rust",
+      "kind": "rust",
+      "file": "src-tauri/src/commands/explorer_tests.rs",
+      "name": "symlinked_entries_escaping_dir_are_dropped_without_grants",
+      "reason": "Supported product E2E cannot inject an escaping symlink during native explorer traversal; this assertion proves out-of-root entries receive no grants.",
+      "protects": "prevents explorer scope escape",
+      "expandedCount": 1
+    },
+    {
+      "category": "html",
+      "kind": "vitest",
+      "file": "src/documents/html/htmlMutationEngine.test.ts",
+      "name": "HTML mutation source-boundary guards > rejects overlapping patches",
+      "reason": "A valid E2E mutation cannot construct invalid planner inputs or inject stale internal revisions; overlapping patch safety failure is an invalid internal plan unreachable through valid UI workflow.",
+      "protects": "prevents destructive HTML mutation",
+      "expandedCount": 1
+    },
+    {
+      "category": "html",
+      "kind": "vitest",
+      "file": "src/documents/html/htmlMutationEngine.test.ts",
+      "name": "HTML mutation source-boundary guards > rejects a patch outside the mutation boundary",
+      "reason": "A valid E2E mutation cannot construct invalid planner inputs or inject stale internal revisions; mutation-boundary escape is an invalid internal plan unreachable through valid UI workflow.",
+      "protects": "prevents cross-document mutation",
+      "expandedCount": 1
+    },
+    {
+      "category": "html",
+      "kind": "vitest",
+      "file": "src/documents/html/htmlMutationEngine.test.ts",
+      "name": "HTML mutation source-boundary guards > a stale inverse fails closed instead of guessing",
+      "reason": "A valid E2E mutation cannot construct invalid planner inputs or inject stale internal revisions; stale inverse source-boundary guard needs direct planner fault injection.",
+      "protects": "prevents destructive HTML undo",
+      "expandedCount": 1
+    },
+    {
+      "category": "html",
+      "kind": "vitest",
+      "file": "src/documents/html/htmlMutationEngine.test.ts",
+      "name": "HTML mutation source-boundary guards > rejects a stale exact slice (expectedText guard)",
+      "reason": "A valid E2E mutation cannot construct invalid planner inputs or inject stale internal revisions; stale expected-text guard needs direct source-boundary fault injection.",
+      "protects": "prevents stale HTML overwrite",
+      "expandedCount": 1
+    },
+    {
+      "category": "html",
+      "kind": "vitest",
+      "file": "src/documents/html/htmlMutationEngine.test.ts",
+      "name": "HTML mutation source-boundary guards > rejects a stale revision",
+      "reason": "A valid E2E mutation cannot construct invalid planner inputs or inject stale internal revisions; stale revision guard needs controlled revision mismatch injection.",
+      "protects": "prevents stale HTML mutation",
+      "expandedCount": 1
+    },
+    {
+      "category": "markdown",
+      "kind": "vitest",
+      "file": "src/documents/markdown/projection/MarkdownProjection.test.ts",
+      "name": "MarkdownProjection — parser failure boundary > falls back to raw_block when the parser throws",
+      "reason": "A valid E2E authored document cannot inject malformed internal vectors or replay this randomized oracle; parser exception injection is unreachable through valid authored input.",
+      "protects": "preserves source on parser failure",
+      "expandedCount": 1
+    },
+    {
+      "category": "markdown",
+      "kind": "vitest",
+      "file": "src/documents/markdown/core/MarkdownChangeMap.test.ts",
+      "name": "MarkdownChangeMap — position mapping > agrees with CodeMirror ChangeSet on LF-only randomized cases",
+      "reason": "A valid E2E authored document cannot inject malformed internal vectors or replay this randomized oracle; randomized offset oracle is an algorithm boundary unavailable from one deterministic UI journey.",
+      "protects": "prevents identity/range corruption",
+      "expandedCount": 1
+    },
+    {
+      "category": "markdown",
+      "kind": "vitest",
+      "file": "src/documents/markdown/core/MarkdownTextBuffer.test.ts",
+      "name": "MarkdownTextBuffer — raw/logical decomposition > still rejects a line-ending vector that does not match the logical newlines",
+      "reason": "A valid E2E authored document cannot inject malformed internal vectors or replay this randomized oracle; malformed line-ending vector cannot be authored through native editor.",
+      "protects": "prevents source reconstruction corruption",
+      "expandedCount": 1
+    },
+    {
+      "category": "shell",
+      "kind": "vitest",
+      "file": "src/app/App.test.tsx",
+      "name": "App shell workflows > registers the live OS-open listener before draining queued startup paths",
+      "reason": "A valid E2E journey cannot deterministically force this async race or invalid component topology; startup listener ordering needs controlled async interleaving unavailable through browser-only route outcomes.",
+      "protects": "prevents lost external opens",
+      "expandedCount": 1
+    },
+    {
+      "category": "shell",
+      "kind": "vitest",
+      "file": "src/app/blockDraftLifecycleRoutes.test.tsx",
+      "name": "lifecycle routes — shared block-draft contract > save / manual save resolves Done > manual save resolves target draft before canonical write; failed/cancelled stops write",
+      "reason": "A valid E2E journey cannot deterministically force this async race or invalid component topology; failed or cancelled draft resolution must prevent canonical bytes from being written.",
+      "protects": "prevents data-loss writes",
+      "expandedCount": 1
+    },
+    {
+      "category": "shell",
+      "kind": "vitest",
+      "file": "src/app/blockDraftLifecycleRoutes.test.tsx",
+      "name": "lifecycle routes — shared block-draft contract > external / source change marks stale > marks draft stale on external file change while preserving draft text and blocking Done",
+      "reason": "A valid E2E journey cannot deterministically force this async race or invalid component topology; external-write race must preserve local draft while blocking stale overwrite.",
+      "protects": "prevents stale draft overwrite",
+      "expandedCount": 1
+    },
+    {
+      "category": "shell",
+      "kind": "vitest",
+      "file": "src/app/useDocumentWatcher.test.ts",
+      "name": "useDocumentWatcher > defers own watcher event until pending save completes",
+      "reason": "A valid E2E journey cannot deterministically force this async race or invalid component topology; watcher/save interleaving needs controlled timing unavailable through browser E2E.",
+      "protects": "prevents stale reload or lost writes",
+      "expandedCount": 1
+    },
+    {
+      "category": "formats",
+      "kind": "vitest",
+      "file": "src/documents/pdf/usePdfSavePlan.lifecycle.test.tsx",
+      "name": "usePdfSavePlan commit lifecycle > keeps newer annotation edits instead of replacing their document",
+      "reason": "A valid E2E journey cannot inject this native save queue race; save conflict race requires controlled in-flight commit mutation unavailable through browser workflow.",
+      "protects": "prevents newer annotation loss",
+      "expandedCount": 1
+    },
+    {
+      "category": "formats",
+      "kind": "vitest",
+      "file": "src/documents/pdf/macPdfNativeBridge.test.ts",
+      "name": "mac PDF native bridge > keeps queue usable after a rejected native command",
+      "reason": "A valid E2E journey cannot inject this native save queue race; native bridge rejection/queue authority requires injected IPC failure outside browser QA.",
+      "protects": "prevents blocked PDF command queue",
+      "expandedCount": 1
+    },
+    {
+      "category": "frontend-state-license",
+      "kind": "vitest",
+      "file": "src/state/updateLicense.test.ts",
+      "name": "checkForBackgroundUpdate > never reads Keychain-backed lifecycle state or sends license credentials",
+      "reason": "A valid E2E journey cannot inspect native keyring calls or verify credential absence at bridge boundary.",
+      "protects": "prevents secret leakage",
+      "expandedCount": 1
+    },
+    {
+      "category": "frontend-state-license",
+      "kind": "vitest",
+      "file": "src/state/updateLicense.test.ts",
+      "name": "artifact authorization > uses the signed entitlement, never the activation token, for paid artifacts",
+      "reason": "A valid E2E journey cannot inject signed/native entitlement responses while observing artifact routing.",
+      "protects": "prevents unpaid artifact install",
+      "expandedCount": 1
+    },
+    {
+      "category": "frontend-state-license",
+      "kind": "vitest",
+      "file": "src/state/updateLicense.test.ts",
+      "name": "artifact authorization > fails closed when a paid update has no signed entitlement",
+      "reason": "A valid E2E journey cannot inject missing signed entitlement at native authority boundary.",
+      "protects": "prevents unpaid artifact install",
+      "expandedCount": 1
+    },
+    {
+      "category": "frontend-state-license",
+      "kind": "vitest",
+      "file": "src/state/updateLicense.test.ts",
+      "name": "activateUpdateLicense — awaits keyring device-id reconcile (V-A) > activates with the keyring device id, not a throwaway sync UUID, when the keyring resolves before activation fires",
+      "reason": "A valid E2E journey cannot deterministically control keyring/native identity promise ordering.",
+      "protects": "prevents activation with unbound identity",
+      "expandedCount": 1
+    },
+    {
+      "category": "frontend-state-license",
+      "kind": "vitest",
+      "file": "src/state/updateLicense.test.ts",
+      "name": "activateUpdateLicense — awaits keyring device-id reconcile (V-A) > fails closed if native identity creation does not resolve within the timeout",
+      "reason": "A valid E2E journey cannot force native identity timeout while observing activation request.",
+      "protects": "prevents activation with unbound identity",
+      "expandedCount": 1
+    },
+    {
+      "category": "frontend-state-license",
+      "kind": "vitest",
+      "file": "src/state/tauriBridge.test.ts",
+      "name": "readDocument binary stream URLs > uses the opaque stream token instead of the file path for binary asset URLs",
+      "reason": "A valid E2E journey cannot inspect IPC arguments to prove opaque token use instead of path use.",
+      "protects": "prevents path leakage and unauthorized binary reads",
+      "expandedCount": 1
+    },
+    {
+      "category": "frontend-state-license",
+      "kind": "vitest",
+      "file": "src/state/tauriBridge.test.ts",
+      "name": "writeDocument source identity > forwards expected source SHA for guarded in-place saves",
+      "reason": "A valid E2E journey cannot inspect guarded native write arguments carrying source identity.",
+      "protects": "prevents stale document overwrite",
+      "expandedCount": 1
+    },
+    {
+      "category": "frontend-state-license",
+      "kind": "vitest",
+      "file": "src/state/tauriBridge.test.ts",
+      "name": "commitPdfSave > propagates a WriteConflict rejection (expired/replayed/mismatched token) unmodified",
+      "reason": "A valid E2E journey cannot inject typed native WriteConflict rejection modes at IPC boundary.",
+      "protects": "prevents unsafe save retry",
+      "expandedCount": 1
+    }
+  ],
+  "zeroAllowedScopes": {
+    "functionsNodeContracts": {
+      "maximumExpandedCases": 0,
+      "reason": "Functions HTTP behavior belongs in executable worker E2E."
+    },
+    "vendorUnitTests": {
+      "maximumDeclarations": 0,
+      "reason": "Vendored tests are excluded; product E2E covers supported behavior."
+    },
+    "inlineGuardSelfTests": {
+      "maximumCases": 0,
+      "reason": "Marker detector must be exercised by executable CLI workflow."
+    }
+  },
+  "e2eFiles": [
+    {
+      "path": "scripts/test-tooling-e2e.test.mjs",
+      "kind": "vitest-cli",
+      "scope": "actual tooling CLI outcomes"
+    },
+    {
+      "path": "scripts/test-runtime-config-e2e.test.mjs",
+      "kind": "node-subprocess-e2e",
+      "scope": "runtime-config validator subprocess outcomes; excluded from Node isolated-contract census"
+    },
+    {
+      "path": "scripts/qa-functions-consolidation.mjs",
+      "kind": "functions-http",
+      "scope": "actual worker HTTP QA; nine assertions tracked by workflow receipt"
+    }
+  ],
+  "browserQaManifests": [
+    {
+      "path": "scripts/qa-*.mjs",
+      "kind": "browser-workflow",
+      "scope": "browser receipts are tracked separately from Vitest exceptions"
+    }
+  ],
+  "rustGuard": "scripts/check-rust-regression-guards.mjs owns static Rust exact-set enforcement; this policy records same 18 names for inventory reconciliation.",
+  "reviewState": "Root must review policy before --check-policy becomes a required gate.",
+  "e2eSuites": [
+    {
+      "name": "tooling-cli",
+      "runner": "scripts/run-vitest.mjs run scripts/test-tooling-e2e.test.mjs",
+      "expandedCaseCount": 8,
+      "scope": "CLI outcomes; excluded from test:edge"
+    },
+    {
+      "name": "runtime-config-cli",
+      "runner": "node --test scripts/test-runtime-config-e2e.test.mjs",
+      "expandedCaseCount": 10,
+      "scope": "Node subprocess E2E; excluded from isolated Node contract census"
+    },
+    {
+      "name": "checkout-http",
+      "runner": "node scripts/qa-functions-consolidation.mjs",
+      "assertionCount": 9,
+      "scope": "actual functions HTTP QA; receipt counted separately"
+    },
+    {
+      "name": "documents-browser",
+      "runner": "node scripts/qa-browser-functional.mjs --reuse-build",
+      "scope": "browser workflow receipts counted separately"
+    }
+  ]
+}

@@ -20,11 +20,11 @@ import type { CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import {
   EditorState,
+  Plugin,
   Transaction,
   TextSelection,
   NodeSelection,
   type Command,
-  type Plugin,
 } from 'prosemirror-state';
 import { CellSelection } from 'prosemirror-tables';
 import { EditorView, type DirectEditorProps } from 'prosemirror-view';
@@ -68,6 +68,44 @@ function assertScrollFlagShape(emptyTr: Transaction): void {
     // Probe failed (e.g. PM mocked in tests) — skip silently.
   }
 }
+
+/**
+ * Chrome can flatten a marked inline span while handling `beforeinput` on an
+ * off-screen contenteditable. ProseMirror then reparses the whole paragraph
+ * without its comment mark. Handle collapsed text input at PM level so DOM
+ * normalization cannot erase an existing comment anchor. This plugin is
+ * appended after external plugins, allowing suggestion mode to handle input
+ * first when active.
+ */
+const preserveCommentInputPlugin = new Plugin({
+  props: {
+    handleDOMEvents: {
+      beforeinput(view, rawEvent) {
+        const event = rawEvent as InputEvent;
+        if (event.inputType !== 'insertText' || !event.data || event.isComposing) return false;
+
+        const selection = view.state.selection;
+        if (!selection.empty) return false;
+
+        const $cursor = selection.$from;
+        const commentMark = view.state.schema.marks.comment;
+        if (!commentMark) return false;
+
+        const adjacentMarks = [
+          ...($cursor.nodeBefore?.marks ?? []),
+          ...($cursor.nodeAfter?.marks ?? []),
+        ];
+        // Document conversion currently creates nodes with singleton schema
+        // marks while EditorState may use an adapter-owned schema instance.
+        if (!adjacentMarks.some((mark) => mark.type.name === commentMark.name)) return false;
+
+        event.preventDefault();
+        view.dispatch(view.state.tr.insertText(event.data));
+        return true;
+      },
+    },
+  },
+});
 
 // ============================================================================
 // TYPES
@@ -180,7 +218,11 @@ function createInitialState(
 
   // External plugins go first so they can intercept before extension keymaps
   // (e.g. suggestion mode must handle Backspace/Delete before deleteSelection)
-  const plugins: Plugin[] = [...externalPlugins, ...(manager?.getPlugins() ?? [])];
+  const plugins: Plugin[] = [
+    ...externalPlugins,
+    ...(manager?.getPlugins() ?? []),
+    preserveCommentInputPlugin,
+  ];
 
   return EditorState.create({
     doc,

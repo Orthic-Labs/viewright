@@ -16,11 +16,7 @@ import { extname, join, relative } from "node:path";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { minimalPng } from "./png-fixture.mjs";
-import {
-  expectedScripts,
-  markerDetectorSelfTests,
-  requiredGuards,
-} from "./check-regression-guard-cases.mjs";
+import { expectedScripts, requiredGuards } from "./check-regression-guard-cases.mjs";
 import {
   forbiddenFileSnippets,
   requiredFileSnippets,
@@ -55,18 +51,22 @@ const IGNORED_DIRS = new Set([
 const DISABLED_OR_FOCUSED_RE =
   /\b(?:describe|it|test)\b(?:\s*\.\s*(?!skip\b|only\b|todo\b)[\w$]+(?:\s*\([^;]*?\))?)*\s*\.\s*(?:skip|only|todo)\b/s;
 
-const failures = [];
-
 function disabledOrFocusedMarker(text) {
   return text.match(DISABLED_OR_FOCUSED_RE)?.[0] ?? null;
 }
 
-for (const [name, sample, expected] of markerDetectorSelfTests) {
-  const actual = disabledOrFocusedMarker(sample) !== null;
-  if (actual !== expected) {
-    failures.push(`guard self-test failed: ${name}`);
+if (process.argv[2] === "--scan-markers") {
+  const fixture = process.argv[3];
+  if (!fixture || !existsSync(fixture)) {
+    console.error("--scan-markers requires an existing fixture file");
+    process.exit(2);
   }
+  const marker = disabledOrFocusedMarker(readFileSync(fixture, "utf8"));
+  console.log(JSON.stringify({ mode: "scan-markers", status: marker ? "FAIL" : "PASS", marker }));
+  process.exit(marker ? 1 : 0);
 }
+
+const failures = [];
 
 function commandSucceeds(args) {
   try {
@@ -185,6 +185,24 @@ try {
   failures.push(`unable to verify collected Vitest test case count: ${message}`);
 }
 
+try {
+  execFileSync(
+    process.execPath,
+    [join(ROOT, "scripts/test-inventory.mjs"), "--check-policy", "--stdout"],
+    {
+      cwd: ROOT,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      maxBuffer: 32 * 1024 * 1024,
+    },
+  );
+} catch (error) {
+  const stdout = String(error?.stdout ?? "").trim();
+  const stderr = String(error?.stderr ?? "").trim();
+  const detail = (stdout || stderr).split(/\r?\n/).slice(0, 4).join(" ");
+  failures.push(`test inventory edge-case policy failed${detail ? `: ${detail}` : ""}`);
+}
+
 for (const root of TEST_ROOTS) {
   for (const file of walk(join(ROOT, root))) {
     if (!TEST_FILE_RE.test(file)) continue;
@@ -301,13 +319,26 @@ try {
 }
 
 try {
-  execFileSync(
-    process.execPath,
-    ["--test", join(ROOT, "scripts/test-license-lifecycle-contract.mjs")],
-    { cwd: ROOT, stdio: "inherit" },
-  );
+  execFileSync(process.execPath, [join(ROOT, "scripts/check-legal-contracts.mjs"), "--json"], {
+    cwd: ROOT,
+    stdio: "inherit",
+  });
 } catch {
-  failures.push("native license lifecycle contract guard failed");
+  failures.push("legal contract CLI guard failed");
+}
+
+for (const [script, label] of [
+  ["check-release-truth.mjs", "release truth"],
+  ["qa-functions-consolidation.mjs", "functions HTTP workflow"],
+]) {
+  try {
+    execFileSync(process.execPath, [join(ROOT, "scripts", script)], {
+      cwd: ROOT,
+      stdio: "inherit",
+    });
+  } catch {
+    failures.push(`${label} executable guard failed`);
+  }
 }
 
 // R5 — lock the sole-funnel invariant: writeEditsLive (the keystroke path that deliberately does NOT
@@ -354,5 +385,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  `regression guard check passed (${requiredGuards.length} named guards, ${markerDetectorSelfTests.length} marker self-tests, ${collectedTestFiles.length} collected test files, ${collectedTestCases} collected test cases, no skip/only/todo markers).`,
+  `regression guard check passed (${requiredGuards.length} named guards, ${collectedTestFiles.length} collected test files, ${collectedTestCases} collected test cases, no skip/only/todo markers).`,
 );

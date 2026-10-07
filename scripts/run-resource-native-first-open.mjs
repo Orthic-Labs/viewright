@@ -17,6 +17,7 @@ const POLL_MS = 200;
 function usage() {
   return `Usage: node scripts/run-resource-native-first-open.mjs --output <records.json>
   [--shell] [--fixture <format>=<path> ...] [--scenario B|E] [--timeout-ms 60000]
+  node scripts/run-resource-native-first-open.mjs --print-plan [--shell] --fixture <format>=<path> ...
 
 Each fixture launches a fresh native dev process. The dev autopilot writes one durable result after
 format readiness plus a 1s stable census. Include --shell for cold launch. Process RSS is captured
@@ -43,6 +44,7 @@ export function parseArgs(argv) {
   const fixtures = [];
   let shell = false;
   let output = null;
+  let printPlan = false;
   let scenario = "B";
   let timeoutMs = DEFAULT_TIMEOUT_MS;
   for (let index = 0; index < argv.length; index += 1) {
@@ -64,19 +66,21 @@ export function parseArgs(argv) {
       if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1_000)
         throw new Error("--timeout-ms must be an integer >= 1000");
       index += 1;
+    } else if (arg === "--print-plan") {
+      printPlan = true;
     } else if (arg === "--help" || arg === "-h") {
       return { help: true };
     } else {
       throw new Error(`Unknown argument: ${arg}`);
     }
   }
-  if (!output) throw new Error("--output is required");
+  if (!output && !printPlan) throw new Error("--output is required unless --print-plan is used");
   if (!shell && !fixtures.length) throw new Error("Use --shell and/or at least one --fixture");
   const duplicate = fixtures.find((fixture, index) =>
     fixtures.slice(0, index).some((prior) => prior.format === fixture.format),
   );
   if (duplicate) throw new Error(`Fixture format may appear once: ${duplicate.format}`);
-  return { help: false, shell, fixtures, output, scenario, timeoutMs };
+  return { help: false, shell, fixtures, output, scenario, timeoutMs, printPlan };
 }
 
 export async function fingerprint(path) {
@@ -201,6 +205,27 @@ export async function runNativeAutopilot({
 export async function main(argv = process.argv.slice(2)) {
   const args = parseArgs(argv);
   if (args.help) return usage();
+  if (args.printPlan) {
+    const fixturePlans = await Promise.all(
+      args.fixtures.map(async ({ format, path }) => ({
+        format,
+        path,
+        sourceFilename: path.split(/[\\/]/).at(-1),
+        identity: await fingerprint(path),
+      })),
+    );
+    const plan = {
+      mode: "plan",
+      status: "PASS",
+      launches: false,
+      builds: false,
+      shell: args.shell,
+      scenario: args.scenario,
+      fixtures: fixturePlans,
+    };
+    console.log(JSON.stringify(plan));
+    return plan;
+  }
   if (existsSync(args.output))
     throw new Error(`Refusing to overwrite existing evidence: ${args.output}`);
   const root = process.cwd();
@@ -235,7 +260,9 @@ export async function main(argv = process.argv.slice(2)) {
 
 if (import.meta.url === new URL(process.argv[1], "file:").href) {
   main()
-    .then(console.log)
+    .then((result) => {
+      if (typeof result === "string") console.log(result);
+    })
     .catch((error) => {
       console.error(error.message);
       process.exitCode = 1;

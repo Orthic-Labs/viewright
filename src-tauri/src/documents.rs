@@ -175,11 +175,6 @@ fn source_sha256_path(path: &Path) -> Result<String, String> {
         .collect())
 }
 
-#[cfg(test)]
-pub(crate) fn source_sha256(path: &str) -> Result<String, String> {
-    source_sha256_path(Path::new(path))
-}
-
 /// Convert a file's metadata into the (mtime_ms, size) pair. A missing/unsupported mtime maps to 0
 /// ("can't tell") rather than failing — callers treat 0 as "no fingerprint", never as "unchanged".
 fn fingerprint_of(meta: &std::fs::Metadata) -> (i64, i64) {

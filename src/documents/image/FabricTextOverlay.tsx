@@ -168,6 +168,7 @@ function setTextboxEditingContainer(
 
 function layerToObject(layer: TextLayer, image: ImageSize, interactive: boolean) {
   return {
+    text: layer.text || "Text",
     left: layer.x * image.width,
     top: layer.y * image.height,
     originX: "center" as const,

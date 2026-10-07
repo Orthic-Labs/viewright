@@ -1,11 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { LoadedDocument } from "../documents/types";
 import { documentHasPinnedState, type DocumentFormat } from "./resourceCensus";
 import { dirtyPaneMayShell, liveDocumentPaths } from "./tabMountPolicy";

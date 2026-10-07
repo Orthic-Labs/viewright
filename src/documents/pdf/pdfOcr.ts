@@ -18,9 +18,8 @@ export type OcrLine = {
 
 // These names are present in older pdf.js operator lists; current pdf.js folds JPEG painting into
 // paintImageXObject, so keep the compatibility check without adding undefined to the operator set.
-const paintJpegXObject = (
-  pdfjs.OPS as typeof pdfjs.OPS & { paintJpegXObject?: number }
-).paintJpegXObject;
+const paintJpegXObject = (pdfjs.OPS as typeof pdfjs.OPS & { paintJpegXObject?: number })
+  .paintJpegXObject;
 const IMAGE_OPERATOR_CODES = new Set<number>([
   pdfjs.OPS.paintImageXObject,
   ...(paintJpegXObject === undefined ? [] : [paintJpegXObject]),

@@ -17,6 +17,7 @@ function usage() {
   return `Usage: node scripts/run-resource-native-scenarios.mjs --output <records.json>
   --fixture <format>=<path> [--fixture ...] [--switch] [--stress 10,50]
   [--timeout-ms 120000]
+  node scripts/run-resource-native-scenarios.mjs --print-plan --fixture <format>=<path> ... [--switch] [--stress 10,50]
 
 Runs each directed heavy A→B→A pair when --switch is supplied, then 10/50-tab stress sizes from
 --stress. Stress creates disposable file copies, writes one real DOCX edit through EigenPal, closes
@@ -52,6 +53,7 @@ export function parseArgs(argv) {
   let switchPairs = false;
   let stress = [];
   let timeoutMs = DEFAULT_TIMEOUT_MS;
+  let printPlan = false;
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === "--fixture") {
@@ -70,13 +72,15 @@ export function parseArgs(argv) {
       if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 5_000 || timeoutMs > 180_000)
         throw new Error("--timeout-ms must be an integer from 5000 through 180000");
       index += 1;
+    } else if (arg === "--print-plan") {
+      printPlan = true;
     } else if (arg === "--help" || arg === "-h") {
       return { help: true };
     } else {
       throw new Error(`Unknown argument: ${arg}`);
     }
   }
-  if (!output) throw new Error("--output is required");
+  if (!output && !printPlan) throw new Error("--output is required unless --print-plan is used");
   if (!switchPairs && !stress.length) throw new Error("Use --switch and/or --stress");
   if (!fixtures.length) throw new Error("At least one --fixture is required");
   const duplicates = fixtures.find((fixture, index) =>
@@ -96,7 +100,7 @@ export function parseArgs(argv) {
         "--stress requires docx, pdf, and one other heavy fixture for a mixed tab run",
       );
   }
-  return { help: false, fixtures, output, switchPairs, stress, timeoutMs };
+  return { help: false, fixtures, output, switchPairs, stress, timeoutMs, printPlan };
 }
 
 async function fixtureIdentity(fixture) {
@@ -186,6 +190,21 @@ async function makeStressPlan({ fixtures, count, runId }) {
 export async function main(argv = process.argv.slice(2)) {
   const args = parseArgs(argv);
   if (args.help) return usage();
+  if (args.printPlan) {
+    const fixtures = await Promise.all(args.fixtures.map(fixtureIdentity));
+    const plan = {
+      mode: "plan",
+      status: "PASS",
+      launches: false,
+      builds: false,
+      switchPairs: args.switchPairs,
+      stress: args.stress,
+      fixtures,
+      directedPairs: args.switchPairs ? directedHeavyPairs(fixtures) : [],
+    };
+    console.log(JSON.stringify(plan));
+    return plan;
+  }
   if (existsSync(args.output))
     throw new Error(`Refusing to overwrite existing evidence: ${args.output}`);
   const root = process.cwd();
@@ -232,7 +251,9 @@ export async function main(argv = process.argv.slice(2)) {
 
 if (import.meta.url === new URL(process.argv[1], "file:").href) {
   main()
-    .then(console.log)
+    .then((result) => {
+      if (typeof result === "string") console.log(result);
+    })
     .catch((error) => {
       console.error(error.message);
       process.exitCode = 1;

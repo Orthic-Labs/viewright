@@ -216,6 +216,3 @@ pub fn probe_available() -> Result<bool, String> {
         }
     }
 }
-
-#[cfg(test)]
-mod tests;

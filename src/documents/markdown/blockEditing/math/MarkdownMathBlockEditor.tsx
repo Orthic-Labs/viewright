@@ -56,7 +56,17 @@ export function MarkdownMathBlockEditor({
   }
 
   const commit = (next: MarkdownMathModel): void => {
-    const serialized = stringifyMarkdownMath(next);
+    let serialized = stringifyMarkdownMath(next);
+    // Mdast block ranges end before surrounding line endings. The block serializer keeps one
+    // canonical EOF LF, but inserting that LF before an existing separator creates an extra blank
+    // line. Preserve suffix bytes exactly while retaining canonical EOF termination.
+    if (
+      next.mode === "block" &&
+      serialized.endsWith("\n") &&
+      /^[\r\n]/.test(core.snapshot().logicalSource.slice(range.to))
+    ) {
+      serialized = serialized.slice(0, -1);
+    }
     draft.update(serialized);
     setModel(next);
   };

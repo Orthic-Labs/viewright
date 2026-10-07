@@ -37,6 +37,8 @@ function usage() {
     [--repeats 3] [--late-page 90] [--launch warm|fresh-process] [--output <aggregate.json>]
     [--password <value>]
     [--timeout-ms 120000] [--launcher scripts/dev-tauri.mjs]
+  node scripts/run-pdf-bench-matrix.mjs --print-plan --fixture <path> [options]
+  node scripts/run-pdf-bench-matrix.mjs --validate <receipt.json>
 
 --launch warm starts one app process per fixture; its reloads are document-warm measurements.
 --launch fresh-process starts one process per mode/repeat; it is app-cold/cache-warm, never disk-cold.
@@ -79,6 +81,8 @@ export function parseArgs(argv) {
   let output = null;
   let timeoutMs = DEFAULT_TIMEOUT_MS;
   let launcher = join(ROOT, "scripts", "dev-tauri-bench.mjs");
+  let printPlan = false;
+  let validate = null;
 
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
@@ -115,6 +119,11 @@ export function parseArgs(argv) {
     } else if (arg === "--launcher") {
       launcher = requireValue(argv, index, arg);
       index += 1;
+    } else if (arg === "--print-plan") {
+      printPlan = true;
+    } else if (arg === "--validate") {
+      validate = resolve(requireValue(argv, index, arg));
+      index += 1;
     } else if (arg === "--help" || arg === "-h") {
       return { help: true };
     } else {
@@ -122,7 +131,9 @@ export function parseArgs(argv) {
     }
   }
 
-  if (!fixtures.length) throw new Error("At least one --fixture is required");
+  if (!fixtures.length && !validate) throw new Error("At least one --fixture is required");
+  if (validate && (fixtures.length || printPlan))
+    throw new Error("--validate cannot be combined with --fixture or --print-plan");
   if (labels.length && labels.length !== fixtures.length) {
     throw new Error("Use either no --label values or exactly one for every --fixture");
   }
@@ -142,6 +153,8 @@ export function parseArgs(argv) {
     output: output ? resolve(output) : null,
     timeoutMs,
     launcher: resolve(launcher),
+    printPlan,
+    validate,
   };
 }
 
@@ -665,6 +678,44 @@ export async function main(argv = process.argv.slice(2), dependencies = {}) {
   if (options.help) {
     console.log(usage());
     return null;
+  }
+  if (options.validate) {
+    const validation = JSON.parse(readFileSync(options.validate, "utf8"));
+    const execution = validation.execution;
+    const results = validation.results;
+    if (!execution || !Array.isArray(results))
+      throw new Error("--validate receipt must contain execution and results");
+    const checked = validateExecutionResults(execution, results);
+    const summary = aggregate(
+      [{ ...execution, results: checked }],
+      validation.options ?? {
+        launch: execution.kind === "app-cold-cache-warm" ? "fresh-process" : "warm",
+        modes: execution.modes ?? [...new Set(checked.map((result) => result.mode))],
+        repeats: execution.repeats ?? 1,
+        latePage: execution.latePage ?? null,
+      },
+    );
+    console.log(
+      JSON.stringify({ mode: "validate", status: "PASS", samples: checked.length, summary }),
+    );
+    return { mode: "validate", status: "PASS", samples: checked.length, summary };
+  }
+  if (options.printPlan) {
+    const fixtures = [];
+    for (const fixture of options.fixtures) fixtures.push(await fingerprintFixture(fixture));
+    const executions = buildPlan({
+      fixtures,
+      modes: options.modes,
+      repeats: options.repeats,
+      latePage: options.latePage,
+      password: options.password,
+      launch: options.launch,
+      artifactRoot: join(INTERNAL_TEST_TEMP, "viewright-pdf-plan"),
+      runPrefix: "plan-only",
+    });
+    const plan = { mode: "plan", status: "PASS", launches: false, builds: false, executions };
+    console.log(JSON.stringify(plan));
+    return plan;
   }
   if (!existsSync(options.launcher))
     throw new Error(`Launcher does not exist: ${options.launcher}`);

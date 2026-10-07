@@ -62,6 +62,18 @@ export function benchmarkTauriConfig(platform = process.platform, read = readFil
   };
 }
 
+export function printBenchmarkPlan(platform = process.platform) {
+  return {
+    mode: "plan",
+    platform,
+    url: DEV_URL,
+    config: benchmarkTauriConfig(platform),
+    features: ["bench-native"],
+    launches: false,
+    builds: false,
+  };
+}
+
 export async function waitForHttpReady(
   url,
   { fetchImpl = globalThis.fetch, timeoutMs = 30_000, pollMs = 100 } = {},
@@ -343,4 +355,10 @@ export async function runBenchLauncher({
 }
 
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
-if (isMain) process.exitCode = await runBenchLauncher();
+if (isMain) {
+  if (process.argv.includes("--print-plan")) {
+    console.log(JSON.stringify(printBenchmarkPlan()));
+  } else {
+    process.exitCode = await runBenchLauncher();
+  }
+}

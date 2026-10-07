@@ -70,7 +70,7 @@ Report requested states actually reached. Say "done" only when each requested st
 - Execute Adrian's explicit, reversible, in-scope request. Questions & plans grant no authority. Honor pauses, stops & revocations; narrowing preserves authorization within remaining scope. Preserve original outcome & exclusions; corrections void affected pending actions. Hooks may deny effects but never grant authority.
 - Ask only for missing private input, destruction, or reserved decisions. Guard requires target-bound authority; spend, send, publication & production require user authorization.
 - Preserve scope & gotchas; verify history against current state, avoid invented design & refill independent lanes.
-- Use primary checkout & current branch; create no branch or worktree without Adrian.
+- Use primary checkout & current branch; create no branch or worktree without Adrian. Never create or fork a chat without express approval from Adrian; context limits, goals & handoffs do not grant approval.
 - Assign one integration owner per repository; only it changes HEAD, index, receipts, or remote. Keep products as ignored nested checkouts, never gitlinks. Preserve a canonical commit or content-addressed patch before archive; exempt read-only tasks.
 - Preserve unrelated user changes.
 - Lead with outcome, keep replies brief, & omit forced closing filler.
@@ -100,7 +100,7 @@ Report requested states actually reached. Say "done" only when each requested st
 - Open contracted work with `legion run open`, require authenticated runtime receipts, close with `legion run close`, & require completion-gate evidence for signoff; locked-domain paths require receipt-backed verification.
 - Let rhook enforce Brief, Minimize, model caps & safety guards. Record blocking gate defects & use a sanctioned delivery path; repair gates only under infrastructure scope above.
 - Run `tools/pipelines/hooks/status.py` for unhealthy context or hooks.
-- Check context before substantial work (host measurement, else thread guard). At CRITICAL, show result & start fresh unless Adrian directs continuation.
+- Check context before substantial work (host measurement, else thread guard). At CRITICAL, show result & preserve continuation state; start a new chat only with express approval from Adrian.
 
 ## Access
 - Read `docs/rules/README.md` and matching runbook before remote, credentialed, or paid work.

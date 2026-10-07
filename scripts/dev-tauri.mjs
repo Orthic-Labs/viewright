@@ -114,6 +114,24 @@ export function writeFileIfChanged(path, contents) {
   return true;
 }
 
+export function printDevPlan(appArgs = []) {
+  const port = Number(process.env.VIEWRIGHT_TAURI_DEV_PORT ?? startPort);
+  const configPath = join(cacheDir, "tauri.dev.active.json");
+  const config = createDevConfigOverride(port);
+  const tauriCli = join(repoRoot, "node_modules", "@tauri-apps", "cli", "tauri.js");
+  const resolvedArgs = resolveAppArgs(appArgs);
+  return {
+    mode: "plan",
+    port,
+    configPath,
+    config,
+    appArgs: resolvedArgs,
+    tauriArgs: createTauriArgs(tauriCli, configPath, resolvedArgs),
+    launches: false,
+    builds: false,
+  };
+}
+
 async function main() {
   const port = await findFreePort();
   const devUrl = `http://127.0.0.1:${port}`;
@@ -151,4 +169,11 @@ async function main() {
   process.on("SIGTERM", () => child.kill("SIGTERM"));
 }
 
-if (isMain) await main();
+if (isMain) {
+  const cliArgs = process.argv.slice(2);
+  if (cliArgs.includes("--print-plan")) {
+    console.log(JSON.stringify(printDevPlan(cliArgs.filter((arg) => arg !== "--print-plan"))));
+  } else {
+    await main();
+  }
+}

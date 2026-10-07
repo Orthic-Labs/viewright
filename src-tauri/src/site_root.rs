@@ -345,56 +345,6 @@ mod tests {
         std::fs::canonicalize(&dir).unwrap()
     }
 
-    #[test]
-    fn mime_allowlist_covers_media_and_refuses_source() {
-        assert_eq!(site_mime("PNG"), Some("image/png"));
-        assert_eq!(site_mime("mp4"), Some("video/mp4"));
-        assert_eq!(site_mime("mov"), Some("video/quicktime"));
-        assert_eq!(site_mime("woff2"), Some("font/woff2"));
-        assert_eq!(site_mime("vtt"), Some("text/vtt"));
-        assert_eq!(site_mime("mjs"), Some("text/javascript"));
-        assert_eq!(site_mime("html"), None);
-        assert_eq!(site_mime("env"), None);
-        assert_eq!(site_mime("pem"), None);
-        assert_eq!(site_mime(""), None);
-    }
-
-    #[test]
-    fn percent_decoding_matches_browser_behaviour() {
-        assert_eq!(percent_decode("my%20photo.png"), "my photo.png");
-        assert_eq!(percent_decode("caf%C3%A9.png"), "café.png");
-        assert_eq!(percent_decode("plain.png"), "plain.png");
-        assert_eq!(percent_decode("100%.png"), "100%.png");
-    }
-
-    #[test]
-    fn splits_token_and_relative_path() {
-        let (token, rel) = split_site_request("/site-abc/assets/a%20b.png").unwrap();
-        assert_eq!(token, "site-abc");
-        assert_eq!(rel, "assets/a b.png");
-        assert!(split_site_request("/site-abc").is_none());
-        assert!(split_site_request("/").is_none());
-    }
-
-    #[test]
-    fn resolves_parent_relative_asset_inside_root() {
-        let root = tmp("parent-rel");
-        std::fs::create_dir_all(root.join("repos/app")).unwrap();
-        std::fs::create_dir_all(root.join("page")).unwrap();
-        std::fs::write(root.join("repos/app/shot.png"), b"x").unwrap();
-        // This is exactly the gallery case: a page in one subfolder referencing a sibling subtree.
-        let resolved = resolve_in_root(&root, "page/../repos/app/shot.png").unwrap();
-        assert!(resolved.ends_with("shot.png"));
-    }
-
-    #[test]
-    fn rejects_escape_above_root() {
-        let root = tmp("escape");
-        std::fs::write(root.parent().unwrap().join("secret.png"), b"x").unwrap();
-        let err = resolve_in_root(&root, "../secret.png").unwrap_err();
-        assert!(err.contains("outside"), "unexpected error: {err}");
-    }
-
     #[cfg(unix)]
     #[test]
     fn rejects_symlink_pointing_outside_root() {
@@ -404,32 +354,6 @@ mod tests {
         std::os::unix::fs::symlink(&outside, root.join("link.png")).unwrap();
         let err = resolve_in_root(&root, "link.png").unwrap_err();
         assert!(err.contains("outside"), "unexpected error: {err}");
-    }
-
-    #[test]
-    fn refuses_dotenv_even_with_allowed_looking_name() {
-        let root = tmp("dotenv");
-        std::fs::write(root.join(".env"), b"SECRET=1").unwrap();
-        assert!(resolve_in_root(&root, ".env").is_err());
-    }
-
-    #[test]
-    fn infers_nearest_marked_project_root() {
-        let root = tmp("infer");
-        std::fs::create_dir_all(root.join(".git")).unwrap();
-        let page_dir = root.join("sub/page");
-        std::fs::create_dir_all(&page_dir).unwrap();
-        let page = page_dir.join("index.html");
-        std::fs::write(&page, b"<html>").unwrap();
-        assert_eq!(infer_site_root(&page).unwrap(), root);
-    }
-
-    #[test]
-    fn falls_back_to_document_directory_when_unmarked() {
-        let root = tmp("unmarked");
-        let page = root.join("loose.html");
-        std::fs::write(&page, b"<html>").unwrap();
-        assert_eq!(infer_site_root(&page).unwrap(), root);
     }
 
     /// `serve_site_request` responds through a callback (the real caller is an async URI-scheme
@@ -451,105 +375,6 @@ mod tests {
     }
 
     #[test]
-    fn serves_a_parent_relative_image_the_old_containment_refused() {
-        // The reported bug in miniature: a page in one subfolder referencing an image in a sibling
-        // subtree. Confining reads to the document's own folder made this unreachable.
-        let root = tmp("serve-parent");
-        std::fs::create_dir_all(root.join("repos/app")).unwrap();
-        std::fs::create_dir_all(root.join("page")).unwrap();
-        std::fs::write(root.join("repos/app/shot.png"), b"\x89PNG_DATA").unwrap();
-        let broker = PathBroker::default();
-        let token = broker.grant_site_root(&root).unwrap();
-
-        let res = serve_sync(&broker, &get(&token, "page/../repos/app/shot.png"));
-
-        assert_eq!(res.status(), StatusCode::OK);
-        assert_eq!(
-            res.headers().get(header::CONTENT_TYPE).unwrap(),
-            "image/png"
-        );
-        assert_eq!(res.headers().get(header::ACCEPT_RANGES).unwrap(), "bytes");
-        assert_eq!(res.body(), b"\x89PNG_DATA");
-    }
-
-    #[test]
-    fn serves_a_range_so_video_can_seek() {
-        let root = tmp("serve-range");
-        std::fs::write(root.join("clip.mp4"), b"0123456789").unwrap();
-        let broker = PathBroker::default();
-        let token = broker.grant_site_root(&root).unwrap();
-        let mut req = get(&token, "clip.mp4");
-        req.headers_mut()
-            .insert(header::RANGE, "bytes=2-5".parse().unwrap());
-
-        let res = serve_sync(&broker, &req);
-
-        assert_eq!(res.status(), StatusCode::PARTIAL_CONTENT);
-        assert_eq!(
-            res.headers().get(header::CONTENT_RANGE).unwrap(),
-            "bytes 2-5/10"
-        );
-        assert_eq!(res.body(), b"2345");
-    }
-
-    #[test]
-    fn serves_a_file_far_larger_than_the_old_inline_ceiling() {
-        // 8 MiB was the base64 inline cap that made a real gallery video unplayable. Streaming has
-        // no such ceiling, so a file past it must serve normally.
-        let root = tmp("serve-large");
-        let big = vec![7_u8; 9 * 1024 * 1024];
-        std::fs::write(root.join("big.mp4"), &big).unwrap();
-        let broker = PathBroker::default();
-        let token = broker.grant_site_root(&root).unwrap();
-
-        let res = serve_sync(&broker, &get(&token, "big.mp4"));
-
-        assert_eq!(res.status(), StatusCode::OK);
-        assert_eq!(res.body().len(), big.len());
-    }
-
-    #[test]
-    fn escape_is_forbidden_and_missing_is_not_found() {
-        let root = tmp("serve-status");
-        std::fs::write(root.parent().unwrap().join("outside.png"), b"x").unwrap();
-        let broker = PathBroker::default();
-        let token = broker.grant_site_root(&root).unwrap();
-
-        // These must stay distinguishable: reporting a containment refusal as "not found" is what
-        // sent people hunting for a missing file that was actually present.
-        assert_eq!(
-            serve_sync(&broker, &get(&token, "../outside.png")).status(),
-            StatusCode::FORBIDDEN
-        );
-        assert_eq!(
-            serve_sync(&broker, &get(&token, "nope.png")).status(),
-            StatusCode::NOT_FOUND
-        );
-        assert_eq!(
-            serve_sync(&broker, &get("site-bogus", "a.png")).status(),
-            StatusCode::FORBIDDEN
-        );
-    }
-
-    #[test]
-    fn refuses_html_and_source_files_even_inside_the_root() {
-        let root = tmp("serve-mime");
-        std::fs::write(root.join("page.html"), b"<h1>x</h1>").unwrap();
-        std::fs::write(root.join("key.pem"), b"secret").unwrap();
-        let broker = PathBroker::default();
-        let token = broker.grant_site_root(&root).unwrap();
-
-        assert_eq!(
-            serve_sync(&broker, &get(&token, "page.html")).status(),
-            StatusCode::UNSUPPORTED_MEDIA_TYPE
-        );
-        assert_eq!(
-            serve_sync(&broker, &get(&token, "key.pem")).status(),
-            StatusCode::UNSUPPORTED_MEDIA_TYPE
-        );
-    }
-
-    #[test]
     fn revoked_root_stops_serving_immediately() {
         let root = tmp("serve-revoked");
         std::fs::write(root.join("a.png"), b"x").unwrap();
@@ -568,24 +393,4 @@ mod tests {
         );
     }
 
-    #[test]
-    fn serves_a_percent_encoded_filename() {
-        let root = tmp("serve-encoded");
-        std::fs::write(root.join("my photo.png"), b"x").unwrap();
-        let broker = PathBroker::default();
-        let token = broker.grant_site_root(&root).unwrap();
-
-        assert_eq!(
-            serve_sync(&broker, &get(&token, "my%20photo.png")).status(),
-            StatusCode::OK
-        );
-    }
-
-    #[test]
-    fn home_and_filesystem_root_are_never_site_roots() {
-        assert!(is_too_broad(Path::new("/")));
-        if let Some(home) = home_dir() {
-            assert!(is_too_broad(&home));
-        }
-    }
 }

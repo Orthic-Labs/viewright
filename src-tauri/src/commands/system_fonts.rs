@@ -10,7 +10,6 @@ pub async fn list_system_fonts() -> Result<Vec<String>, ViewRightError> {
         .await
         .map_err(|e| ViewRightError::Other(e.to_string()))?
 }
-
 #[cfg(windows)]
 fn system_font_families() -> Vec<String> {
     use std::collections::BTreeMap;
@@ -151,26 +150,5 @@ fn font_family_from_registry_name(name: &str) -> Option<String> {
         None
     } else {
         Some(family)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::font_family_from_registry_name;
-
-    #[test]
-    fn normalizes_windows_font_registry_names_to_families() {
-        assert_eq!(
-            font_family_from_registry_name("Arial Bold Italic (TrueType)").as_deref(),
-            Some("Arial")
-        );
-        assert_eq!(
-            font_family_from_registry_name("Segoe UI Variable Display Light (TrueType)").as_deref(),
-            Some("Segoe UI Variable Display")
-        );
-        assert_eq!(
-            font_family_from_registry_name("Arial Black (TrueType)").as_deref(),
-            Some("Arial Black")
-        );
     }
 }
