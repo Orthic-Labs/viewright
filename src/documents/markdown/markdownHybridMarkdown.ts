@@ -3,8 +3,8 @@ import type { Heading, ListItem, PhrasingContent, Root, RootContent, Table, Text
 import { parseToTree } from "./parseMarkdown";
 import { sourceSliceForPosition } from "./pmMarkdownSerialize";
 import { buildHeadingSlugs } from "./headingSlugs";
-import { nodeText } from "./detectors/nodeText";
-import { calloutDetector } from "./detectors/callout";
+import { nodeText } from "./semanticBlocks";
+import { isCallout } from "./semanticBlocks";
 import type { OutlineHeading } from "./Outline";
 import { markdownHybridSchema } from "./markdownHybridSchema";
 import { parseGfmTable } from "./tables/markdownTableParser";
@@ -135,7 +135,7 @@ function mdastBlockToPm(source: string, node: RootContent, prefix: string): Pros
     // instead — which is what every blockquote used to do — left the literal "[!NOTE]" marker
     // sitting in the rendered text, because nothing downstream ever strips it. This matches how
     // rich tables and steppers already reach their components: fall through to raw_block.
-    if (calloutDetector([node], 0, null)) {
+    if (isCallout(node)) {
       return rawBlock(prefix, rawSource, node.type, node.position?.start.line);
     }
     const children = childBlocksToPm(source, node.children);

@@ -1,15 +1,15 @@
 import { useMemo, useState } from "react";
 import type { RootContent } from "mdast";
-import type { Block } from "../detectors";
+import type { Block } from "../semanticBlocks";
 import { renderNodes } from "../renderNodes";
 import { parseToTree } from "../parseMarkdown";
-import type { CalloutData } from "../detectors/callout";
-import type { FrontmatterData } from "../detectors/frontmatter";
-import type { StepperData } from "../detectors/stepper";
-import type { ComparisonData } from "../detectors/comparison";
-import type { FaqData } from "../detectors/faq";
-import type { RichTableData } from "../detectors/richTable";
-import type { DescriptionListData } from "../detectors/descriptionList";
+import type { CalloutData } from "../semanticBlocks";
+import type { FrontmatterData } from "../semanticBlocks";
+import type { StepperData } from "../semanticBlocks";
+import type { ComparisonData } from "../semanticBlocks";
+import type { FaqData } from "../semanticBlocks";
+import type { RichTableData } from "../semanticBlocks";
+import type { DescriptionListData } from "../semanticBlocks";
 
 const CALLOUT_TINT: Record<string, string> = {
   NOTE: "border-muted-2",

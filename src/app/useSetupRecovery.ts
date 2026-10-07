@@ -7,7 +7,7 @@ import {
 } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { LoadedDocument, ViewMode } from "../documents/types";
-import type { ImageSaveFunction } from "../documents/image/imageSave";
+import type { ImageSaveFunction } from "@rightkit/media-ui";
 import type { DocumentTabs } from "./useDocumentTabs";
 import type { BlockDraftRegistry } from "./blockDrafts";
 import { errorMessage } from "../state/errors";

@@ -822,32 +822,32 @@ html[data-vr-keyboard] .vr-skip-link:focus-visible {
   }
   .reading { color: #111 !important; }
   /* Image editor uses a centered, transformed canvas for pan/zoom. Print needs image flow. */
-  [data-vr-image-stage] {
+  [data-rk-image-stage] {
     display: block !important;
     height: auto !important;
     min-height: 0 !important;
     overflow: visible !important;
   }
-  [data-vr-image-stage] > div:first-of-type {
+  [data-rk-image-stage] > div:first-of-type {
     position: static !important;
     transform: none !important;
     display: block !important;
   }
-  [data-vr-image-stage] > div:first-of-type > div,
-  [data-vr-image-stage] > div:first-of-type > div > div {
+  [data-rk-image-stage] > div:first-of-type > div,
+  [data-rk-image-stage] > div:first-of-type > div > div {
     width: auto !important;
     height: auto !important;
     transform: none !important;
     overflow: visible !important;
   }
-  [data-vr-image-printable] {
+  [data-rk-image-printable] {
     display: block !important;
     width: auto !important;
     height: auto !important;
     max-width: 100% !important;
     max-height: none !important;
   }
-  [data-vr-image-stage] > div:not(:first-of-type) {
+  [data-rk-image-stage] > div:not(:first-of-type) {
     display: none !important;
   }
 }
@@ -905,21 +905,245 @@ html[data-vr-keyboard] .vr-skip-link:focus-visible {
   min-width: 0;
 }
 
+/* @rightkit/media-ui image viewer — ViewRight's look. Tokens map the viewer onto ViewRight's
+   palette; the rules restore the former Tailwind geometry (TBtn, vr-capsule-scroll, panels). The
+   capsule is portalled into the document bar, so its rules key off .vr-image-capsule. */
+[data-vr-image-host],
+.vr-image-capsule {
+  --rk-iv-accent: var(--copper);
+  --rk-iv-bg: var(--ink);
+  --rk-iv-panel: var(--panel);
+  --rk-iv-line: var(--line);
+  --rk-iv-fg: var(--paper);
+  --rk-iv-fg-dim: var(--muted);
+}
+[data-vr-image-host] > .rk-iv {
+  flex: 1;
+  height: auto;
+  background: none;
+  font-size: inherit;
+  color: inherit;
+}
+[data-vr-image-host] .rk-iv-panels {
+  font-size: inherit;
+  color: inherit;
+}
+.vr-image-capsule .rk-iv-bar {
+  display: contents;
+  font-size: inherit;
+  color: inherit;
+}
+.vr-image-capsule .rk-iv-capsule {
+  display: flex;
+  flex-shrink: 1;
+  align-items: center;
+  gap: 0.25rem;
+  height: auto;
+  min-width: 0;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 0.25rem;
+  border-width: 0;
+  border-style: solid;
+  border-color: currentColor;
+  border-radius: inherit;
+  background: none;
+  box-shadow: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.vr-image-capsule .rk-iv-capsule::-webkit-scrollbar {
+  display: none;
+}
+[data-vr-doc-bar] .vr-image-capsule .rk-iv-capsule {
+  overflow-x: visible;
+  flex-wrap: wrap;
+}
+:is([data-vr-image-host], .vr-image-capsule) .rk-iv-btn {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 0.375rem;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1;
+  text-align: center;
+  cursor: pointer;
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  transition-duration: 150ms;
+}
+:is([data-vr-image-host], .vr-image-capsule) .rk-iv-btn-round {
+  height: 34px;
+  width: 34px;
+  border-radius: 9999px;
+}
+:is([data-vr-image-host], .vr-image-capsule) .rk-iv-btn:hover {
+  border-color: var(--line);
+  background: none;
+  color: var(--paper);
+}
+:is([data-vr-image-host], .vr-image-capsule) .rk-iv-btn[data-active] {
+  border-color: var(--copper);
+  background: color-mix(in oklab, var(--copper) 15%, transparent);
+  color: var(--copper-hi);
+}
+/* Panels sit inside .vr-chrome, where accent text reads as the chrome paper token. */
+[data-vr-image-host] .rk-iv-btn[data-active] {
+  color: var(--paper);
+}
+:is([data-vr-image-host], .vr-image-capsule) .rk-iv-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
+  border-color: transparent;
+  color: var(--muted);
+}
+:is([data-vr-image-host], .vr-image-capsule) .rk-iv-btn:focus-visible {
+  outline: none;
+}
+:is([data-vr-image-host], .vr-image-capsule) .rk-iv-sep {
+  flex-shrink: 0;
+  width: 1px;
+  height: 1.25rem;
+  margin: 0 0.25rem;
+  background: var(--line);
+}
+.vr-image-capsule .rk-iv-zoom {
+  flex-shrink: 0;
+  width: 4.75rem;
+  height: 1.75rem;
+  padding: 0 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  background: var(--ink);
+  color: var(--muted-2);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+.vr-image-capsule .rk-iv-zoom:focus {
+  border-color: var(--line);
+}
+.vr-image-capsule .rk-iv-zoom:disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+[data-vr-image-host] .rk-iv-panel {
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+[data-vr-image-host] .rk-iv-panel-wrap {
+  column-gap: 1rem;
+  row-gap: 0.5rem;
+}
+[data-vr-image-host] .rk-iv-panel-wrap:has(.rk-iv-text) {
+  column-gap: 0.5rem;
+}
+[data-vr-image-host] .rk-iv-dim {
+  color: var(--muted-2);
+}
+[data-vr-image-host] .rk-iv-input {
+  height: 1.75rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: inherit;
+  outline: none;
+}
+[data-vr-image-host] .rk-iv-input:focus {
+  border-color: var(--copper);
+}
+[data-vr-image-host] .rk-iv-input:disabled {
+  opacity: 0.4;
+}
+[data-vr-image-host] .rk-iv-color {
+  display: flex;
+  height: 1.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--ink);
+  color: var(--muted);
+}
+[data-vr-image-host] .rk-iv-color:hover {
+  border-color: rgb(var(--copper-rgb) / 0.6);
+  color: var(--paper);
+}
+[data-vr-image-host] .rk-iv-color > .rk-iv-dim {
+  color: inherit;
+  font-size: 11px;
+  line-height: 1;
+}
+[data-vr-image-host] .rk-iv-swatch {
+  border: 1px solid var(--line);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.24);
+}
+[data-vr-image-host] .rk-iv-range {
+  accent-color: var(--copper);
+}
+[data-vr-image-host] .rk-iv-swatch input[type="color"] {
+  border-width: 0;
+  border-style: solid;
+}
+[data-vr-image-host] .rk-iv-badge {
+  border-radius: 0.25rem;
+  background: color-mix(in oklab, var(--panel) 90%, transparent);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--muted);
+  box-shadow:
+    0 10px 15px -3px rgb(0 0 0 / 0.1),
+    0 4px 6px -4px rgb(0 0 0 / 0.1);
+}
+[data-vr-image-host] .rk-iv-sibling {
+  border: 1px solid var(--line);
+  background: color-mix(in oklab, var(--panel) 80%, transparent);
+  color: var(--muted);
+  box-shadow:
+    0 10px 15px -3px rgb(0 0 0 / 0.1),
+    0 4px 6px -4px rgb(0 0 0 / 0.1);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, translate, scale, rotate, filter, -webkit-backdrop-filter, backdrop-filter;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  transition-duration: 150ms;
+}
+[data-vr-image-host] .rk-iv-sibling:hover {
+  background: var(--panel);
+  color: var(--copper-hi);
+}
+[data-vr-image-host] .rk-iv-sibling:disabled {
+  cursor: default;
+}
+
 /* Image cropper — keep the focused crop tool visually inside ViewRight's shell. */
-.vr-image-crop .ReactCrop__crop-selection {
+.rk-iv-crop .ReactCrop__crop-selection {
   border-color: var(--copper-hi);
   box-shadow: 0 0 0 9999em rgba(0, 0, 0, 0.52);
 }
-.vr-image-crop .ReactCrop__drag-handle::after {
+.rk-iv-crop .ReactCrop__drag-handle::after {
   width: 10px;
   height: 10px;
   background: var(--panel);
   border: 1px solid var(--copper-hi);
 }
-.vr-image-crop .ReactCrop__rule-of-thirds-vt::before,
-.vr-image-crop .ReactCrop__rule-of-thirds-vt::after,
-.vr-image-crop .ReactCrop__rule-of-thirds-hz::before,
-.vr-image-crop .ReactCrop__rule-of-thirds-hz::after {
+.rk-iv-crop .ReactCrop__rule-of-thirds-vt::before,
+.rk-iv-crop .ReactCrop__rule-of-thirds-vt::after,
+.rk-iv-crop .ReactCrop__rule-of-thirds-hz::before,
+.rk-iv-crop .ReactCrop__rule-of-thirds-hz::after {
   background-color: color-mix(in srgb, var(--paper) 46%, transparent);
 }
 

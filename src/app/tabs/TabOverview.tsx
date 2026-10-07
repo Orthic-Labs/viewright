@@ -19,7 +19,7 @@ import { FileTypeIcon } from "../../documents/FileTypeIcon";
 import { LiveTitle } from "../LiveTitle";
 import { Popover } from "../sidebar/SidebarPrimitives";
 import { pathFolder } from "../sidebar/SidebarPathUtils";
-import { useTabDirty } from "../sidebar/SidebarRow";
+import { useTabDirty } from "./useTabDirty";
 
 /** Type-filter groups — brief: All, PDF, Markdown (md+mdx), Word (docx), Images, HTML, Text.
  *  Formats outside these groups (web previews, unknowns) are reachable through All + search. */

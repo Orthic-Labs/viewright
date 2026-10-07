@@ -8,11 +8,11 @@
   type ReactNode,
 } from "react";
 import type { RootContent, PhrasingContent } from "mdast";
-import { nodeText } from "./detectors/nodeText";
+import { nodeText } from "./semanticBlocks";
 import { FootnotesContext, slug } from "./footnotes";
 import { HeadingSlugContext } from "./headingSlugs";
-import type { CslEntry } from "./citations/types";
-import { formatBibliographyEntry, formatCitation } from "./citations/formatter";
+import type { CslEntry } from "@rightkit/doc-render";
+import { formatBibliographyEntry, formatCitation } from "@rightkit/doc-render";
 import type { OutlineHeading } from "./Outline";
 import { CodeBlock } from "./CodeBlock";
 import { MathBlock } from "./Math";

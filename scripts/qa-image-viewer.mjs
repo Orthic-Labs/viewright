@@ -4,7 +4,7 @@ import { workflowActions } from "./qa-workflow-actions.mjs";
 export async function runImageViewer(cdp, navigate) {
   const ui = workflowActions(cdp);
   await navigate("image");
-  const image = '[data-vr-pane-state="active"] [data-vr-image-printable]';
+  const image = '[data-vr-pane-state="active"] [data-rk-image-printable]';
   const zoom = 'select[aria-label="Zoom percent"]';
   await waitFor(
     cdp,
@@ -70,7 +70,7 @@ export async function runImageViewer(cdp, navigate) {
   const bounds = await evaluateJson(
     cdp,
     "image viewport bounds",
-    `(()=>{const r=document.querySelector('[data-vr-image-stage]').getBoundingClientRect();return {width:r.width,height:r.height};})()`,
+    `(()=>{const r=document.querySelector('[data-rk-image-stage]').getBoundingClientRect();return {width:r.width,height:r.height};})()`,
   );
   if (
     fit.width > intrinsic.width + 0.5 ||

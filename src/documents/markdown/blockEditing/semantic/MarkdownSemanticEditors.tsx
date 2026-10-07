@@ -1,12 +1,12 @@
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { RootContent } from "mdast";
 import type { MarkdownDocumentCore } from "../../core/MarkdownDocumentCore";
-import { buildBlocks } from "../../detectors";
+import { buildBlocks } from "../../semanticBlocks";
 import { parseToTree } from "../../parseMarkdown";
-import type { FaqData } from "../../detectors/faq";
-import type { StepperData } from "../../detectors/stepper";
-import type { ComparisonData } from "../../detectors/comparison";
-import type { RichTableData } from "../../detectors/richTable";
+import type { FaqData } from "../../semanticBlocks";
+import type { StepperData } from "../../semanticBlocks";
+import type { ComparisonData } from "../../semanticBlocks";
+import type { RichTableData } from "../../semanticBlocks";
 import { useMarkdownBlockDraft } from "../useMarkdownBlockDraft";
 import { MarkdownBlockDraftStatus } from "../MarkdownBlockDraftStatus";
 

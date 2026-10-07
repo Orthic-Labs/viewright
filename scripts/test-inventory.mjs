@@ -1025,7 +1025,7 @@ function classify(file) {
   if (file.startsWith("src/documents/markdown/")) return "Markdown parser/editor/projection";
   if (file.startsWith("src/documents/pdf/")) return "PDF viewer/editor/persistence";
   if (file.startsWith("src/documents/docx/")) return "DOCX viewer/editor/fidelity";
-  if (file.startsWith("src/documents/image/")) return "Image viewer/editor/persistence";
+  if (file === "src/documents/ImageDocument.tsx") return "Image viewer/editor/persistence";
   if (file.startsWith("src/app/") || file.startsWith("src/settings/"))
     return "App lifecycle & UI state";
   if (file.startsWith("src/state/")) return "State, licensing & native boundaries";

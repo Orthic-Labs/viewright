@@ -113,10 +113,10 @@ const RULES = [
   },
   {
     id: "image-first-open-no-editing-engines",
-    entryContains: "src/documents/image/ImageViewer.tsx",
+    entryContains: "src/documents/ImageDocument.tsx",
     forbidden: [
       {
-        pattern: /^src\/documents\/image\/(?:FabricTextOverlay|ImageCropTool)(?:\.|\/|$)/,
+        pattern: /node_modules\/@rightkit\/media-ui\/dist\/image\/(?:FabricTextOverlay|ImageCropTool)\./,
         label: "Image editing tool first-party modules",
       },
       { pattern: /node_modules\/fabric\//, label: "Fabric" },

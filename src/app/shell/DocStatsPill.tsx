@@ -6,7 +6,7 @@ import { memo, useState } from "react";
 import { Check } from "@phosphor-icons/react/dist/icons/Check";
 import type { LoadedDocument } from "../../documents/types";
 import { formatShortcut } from "../../platform";
-import { useTabDirty } from "../sidebar/SidebarRow";
+import { useTabDirty } from "../tabs/useTabDirty";
 import { useEditText } from "../useEditText";
 
 const STATS_FORMATS = new Set<LoadedDocument["format"]>(["md", "mdx", "txt", "html", "unknown"]);

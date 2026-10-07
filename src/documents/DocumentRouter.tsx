@@ -10,7 +10,7 @@ import {
 import { ErrorBoundary } from "../app/ErrorBoundary";
 import type { LoadedDocument, ReadEditMode, ViewMode, ViewMeta, SearchProvider } from "./types";
 import type { DocxMenuApi } from "./docx/menuApi";
-import type { ImageSaveFunction } from "./image/imageSave";
+import type { ImageSaveFunction } from "@rightkit/media-ui";
 import type { HtmlPageBuffer } from "./html/sessionTypes";
 import type { MarkdownExportApi } from "./markdown/export/markdownExportTypes";
 import type { SourceEditorViewState } from "./txt/TxtEditor";
@@ -41,7 +41,7 @@ const LivePreviewPane = lazy(() =>
   import("./web/LivePreviewPane").then((m) => ({ default: m.LivePreviewPane })),
 );
 const ImageViewer = lazy(() =>
-  import("./image/ImageViewer").then((m) => ({ default: m.ImageViewer })),
+  import("./ImageDocument").then((m) => ({ default: m.ImageViewer })),
 );
 const TextEditor = lazy(() => import("./txt/TxtEditor").then((m) => ({ default: m.TextEditor })));
 

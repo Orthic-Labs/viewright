@@ -7,7 +7,7 @@
  * message string.
  */
 
-import { resolveShikiLanguage } from "../shikiHighlighter";
+import { resolveShikiLanguage } from "@rightkit/doc-render";
 
 /**
  * KaTeX validator. Returns `null` when the value parses; otherwise

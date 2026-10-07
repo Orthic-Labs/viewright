@@ -29,7 +29,7 @@ import type {
   Definition,
 } from "mdast";
 import { buildHeadingSlugs } from "../headingSlugs";
-import { nodeText } from "../detectors/nodeText";
+import { nodeText } from "../semanticBlocks";
 import { parseToTree } from "../parseMarkdown";
 import { markdownHash } from "./markdownHash";
 import type { MarkdownNodeIdFactory } from "./MarkdownNodeIdFactory";

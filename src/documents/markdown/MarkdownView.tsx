@@ -2,9 +2,9 @@
 import { useMemo, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import type { Heading } from "mdast";
 import { parseToTree } from "./parseMarkdown";
-import { buildBlocks } from "./detectors";
+import { buildBlocks } from "./semanticBlocks";
 import { buildHeadingSlugs } from "./headingSlugs";
-import { nodeText } from "./detectors/nodeText";
+import { nodeText } from "./semanticBlocks";
 import { Outline, type OutlineHeading } from "./Outline";
 import {
   findLiteralMatches,

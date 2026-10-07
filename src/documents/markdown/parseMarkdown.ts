@@ -5,10 +5,10 @@ import remarkGfm from "remark-gfm";
 import remarkFrontmatter from "remark-frontmatter";
 import remarkSmartypants from "remark-smartypants";
 import remarkMath from "remark-math";
-import { buildBlocks, type Block } from "./detectors";
-import { remarkWikiLink } from "./remarkWikiLink";
-import { remarkDefListAbbr } from "./remarkDefListAbbr";
-import { remarkCitations } from "./remarkCitations";
+import { buildBlocks, type Block } from "./semanticBlocks";
+import { remarkWikiLink } from "@rightkit/doc-render";
+import { remarkDefListAbbr } from "@rightkit/doc-render";
+import { remarkCitations } from "@rightkit/doc-render";
 
 /** Highlight delimiters may surround several inline nodes, including strong/emphasis. */
 interface MarkNode {

@@ -12,7 +12,12 @@ import { usePdfDocumentLoader } from "./usePdfDocumentLoader";
 import { usePdfPreviewRecompose } from "./usePdfPreviewRecompose";
 import { usePdfSavePlan } from "./usePdfSavePlan";
 import { usePdfFit } from "./usePdfFit";
-import { createPdfLinkService, type PdfLinkActions, type PdfLinkService } from "./pdfLinkService";
+import {
+  acquirePdfRenderKeepalive,
+  createPdfLinkService,
+  type PdfLinkActions,
+} from "@rightkit/pdf-ui";
+import { openExternal } from "../../state/tauriBridge";
 import { usePdfSearch } from "./usePdfSearch";
 import { usePdfOcr } from "./usePdfOcr";
 import type { NativePdfEditingAction } from "./macPdfNativeBridge";
@@ -51,7 +56,6 @@ import {
   markPdfBenchFirstCanvasPaint,
   registerPdfBenchLatePageNavigator,
 } from "./pdfBench";
-import { acquirePdfRenderKeepalive } from "./pdfRenderKeepalive";
 
 // pdf.js's own bundled code (build/pdf.mjs) has at least one call site — converting an existing
 // Stamp annotation into an editable `StampEditor` object, which `AnnotationEditorLayer`'s
@@ -751,13 +755,14 @@ export function PdfViewer({
     currentPage: () => 1,
     pagesCount: () => 1,
   });
-  const linkServiceRef = useRef<PdfLinkService | null>(null);
+  const linkServiceRef = useRef<ReturnType<typeof createPdfLinkService> | null>(null);
   if (!linkServiceRef.current) {
     linkServiceRef.current = createPdfLinkService({
       goToDest: (dest) => linkActionsRef.current.goToDest(dest),
       goToPage: (n) => linkActionsRef.current.goToPage(n),
       currentPage: () => linkActionsRef.current.currentPage(),
       pagesCount: () => linkActionsRef.current.pagesCount(),
+      openExternal,
     });
   }
 
@@ -1224,7 +1229,7 @@ export function PdfViewer({
             page,
             viewport: layerViewport,
             // The declared param type is pdf.js's own web-viewer class; the layer only calls the
-            // IPDFLinkService surface our structural service implements (see pdfLinkService.ts).
+            // IPDFLinkService surface our structural service implements (see @rightkit/pdf-ui linkService).
             linkService: linkServiceRef.current as unknown as Parameters<
               pdfjs.AnnotationLayer["render"]
             >[0]["linkService"],

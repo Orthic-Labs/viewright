@@ -2,6 +2,15 @@
 
 Last updated: 2026-10-07
 
+## RightKit phase 1 (Mac) — source verified, not committed
+
+- Exact pins: `@rightkit/media-ui` 0.2.4, `@rightkit/pdf-ui` 0.1.0, `@rightkit/doc-render` 0.1.1, `@rightkit/release` 0.2.116.
+- Image viewer/editor now `@rightkit/media-ui/image` via `src/documents/ImageDocument.tsx` (adapters + DocBar capsule portal) and host CSS in `src/styles/index.css`; local `src/documents/image/**` deleted. Parity vs HEAD: CDP screenshots of 10 states × light/dark (incl. sibling-pager hover) max channel delta 2/255; computed styles of every control match.
+- doc-render replaces local detectors (`hintPrefixes: ["viewright"]` in `src/documents/markdown/semanticBlocks.ts`), remark wiki-link/citations/def-list plugins, Shiki highlighter, citation formatter, footnote & heading-slug builders. ViewRight keeps its parser (`==highlight==`), safe-HTML sanitizer, HTML viewer.
+- pdf-ui replaces link service, thumbnail window, render keepalive, DPR/rotation/timeout helpers and wasm URL; ViewRight keeps its PDF viewer (edit/OCR/native pane) and copper find highlight.
+- Not adopted (ViewRight keeps own): app-shell sidebar (explorer shell is locked), theme, settings-ui, onboarding/legal gate, i18n.
+- Evidence: typecheck, lint, build, module-graph guard, tooling e2e 8/8, 23 browser journeys PASS (`large` passes alone; times out only at the end of a 24-journey session). The protected math-save journey still fails from the in-flight test-consolidation change, not RightKit.
+
 
 ## E2E test consolidation — ongoing
 

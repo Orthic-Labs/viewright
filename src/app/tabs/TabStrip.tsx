@@ -26,7 +26,7 @@ import { isUntitled } from "../../documents/types";
 import { FileTypeIcon } from "../../documents/FileTypeIcon";
 import { formatShortcut, isMac } from "../../platform";
 import { LiveTitle } from "../LiveTitle";
-import { useTabDirty } from "../sidebar/SidebarRow";
+import { useTabDirty } from "./useTabDirty";
 import { DocumentMenu } from "../sidebar/SidebarDocumentMenu";
 import { TabFuseCurves } from "./TabFuseCurves";
 import { TabOverview } from "./TabOverview";

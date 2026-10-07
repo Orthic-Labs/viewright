@@ -1,4 +1,4 @@
-import type { ImageSaveFunction } from "../documents/image/imageSave";
+import type { ImageSaveFunction } from "@rightkit/media-ui";
 
 type MutableCurrent<T> = { current: T };
 type DocxSaveFunction = () => Promise<ArrayBuffer | null>;

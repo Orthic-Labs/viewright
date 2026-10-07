@@ -1,6 +1,6 @@
 import type { Heading, RootContent } from "mdast";
 import { parseToTree } from "./parseMarkdown";
-import { nodeText } from "./detectors/nodeText";
+import { nodeText } from "./semanticBlocks";
 import type { MarkdownSourceMap } from "./core/MarkdownSourceMap";
 import { stripMarkdown } from "./export/exportMarkdown";
 

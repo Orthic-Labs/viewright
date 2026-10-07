@@ -1,6 +1,6 @@
 import type { MutableRefObject } from "react";
 import type { HtmlPageBuffer, HtmlSessionPages } from "../documents/html/sessionTypes";
-import { editableImageOutputForPath, type ImageSaveFunction } from "../documents/image/imageSave";
+import { editableImageOutputForPath, type ImageSaveFunction } from "@rightkit/media-ui";
 import { bufferToBase64 } from "../documents/docx/blankDocx";
 import type { LoadedDocument, ViewMode } from "../documents/types";
 import {

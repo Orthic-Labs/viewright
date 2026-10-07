@@ -2,12 +2,9 @@ import { Plugin, PluginKey, type EditorState } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import type { Node as ProseMirrorNode } from "prosemirror-model";
 import { scheduleAfterPaint } from "../../../app/deferredMount";
-import {
-  SHIKI_DARK_THEME,
-  SHIKI_LIGHT_THEME,
-  ensureShikiLanguage,
-  getShikiHighlighter,
-} from "../shikiHighlighter";
+import { ensureShikiLanguage, getShikiHighlighter } from "@rightkit/doc-render";
+
+import { SHIKI_DARK_THEME, SHIKI_LIGHT_THEME } from "../shikiThemes";
 
 /**
  * Contract 14 §5.2.2 — native `code_fence` syntax highlighting.

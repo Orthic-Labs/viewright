@@ -4,7 +4,7 @@ import type { LoadedDocument } from "../documents/types";
 import { inTauri } from "../state/tauriBridge";
 import { isMac } from "../platform";
 import { LiveTitle } from "./LiveTitle";
-import { useTabDirty } from "./sidebar/SidebarRow";
+import { useTabDirty } from "./tabs/useTabDirty";
 import { TabStrip, type TabStripProps } from "./tabs/TabStrip";
 
 interface Props {

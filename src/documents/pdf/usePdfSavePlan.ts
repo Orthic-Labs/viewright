@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, type MutableRefObject } from "react";
 import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { PDF_JS_WASM_URL } from "./pdfJsAssets";
+import { pdfWasmUrl } from "@rightkit/pdf-ui";
 import { prepareAndVerifyPdfSave } from "./pdfSave";
 import type { PdfCommitResult, PdfEditCommand, PdfPageGraph, PdfSavePlan } from "./pdfEditModel";
 // New PDF-edit backend commands (docs/PDF-EDITOR-NOW.md §10.1-§10.3), imported by name from
@@ -305,10 +305,10 @@ export function usePdfSavePlan({
             // directly would corrupt that entry the moment this load transfers it. Same convention
             // `handleRecomposePreview` above already uses for its own `data:` load.
             const freshTask = qaBytes
-              ? pdfjs.getDocument({ data: qaBytes.slice(), wasmUrl: PDF_JS_WASM_URL })
+              ? pdfjs.getDocument({ data: qaBytes.slice(), wasmUrl: pdfWasmUrl() })
               : pdfjs.getDocument({
                   url: withPdfRevisionCacheBust(url, result.revision.documentSha256),
-                  wasmUrl: PDF_JS_WASM_URL,
+                  wasmUrl: pdfWasmUrl(),
                 });
             const fresh = await freshTask.promise;
             // A user can mutate annotation storage while fresh bytes are loading. Check again
@@ -382,10 +382,10 @@ export function usePdfSavePlan({
     try {
       const qaBytes = await qaReloadPdfBytes(documentPath);
       const freshTask = qaBytes
-        ? pdfjs.getDocument({ data: qaBytes.slice(), wasmUrl: PDF_JS_WASM_URL })
+        ? pdfjs.getDocument({ data: qaBytes.slice(), wasmUrl: pdfWasmUrl() })
         : pdfjs.getDocument({
             url: withPdfRevisionCacheBust(url, sourceShaRef.current ?? "retry"),
-            wasmUrl: PDF_JS_WASM_URL,
+            wasmUrl: pdfWasmUrl(),
           });
       const fresh = await freshTask.promise;
       replaceDocument(fresh, freshTask);

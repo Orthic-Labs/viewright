@@ -2,7 +2,7 @@ import { useMemo, type MouseEvent as ReactMouseEvent, type RefObject } from "rea
 import type { Heading } from "mdast";
 import type { MarkdownCoreSnapshot } from "./core/MarkdownDocumentTypes";
 import { parseToTree } from "./parseMarkdown";
-import { buildBlocks } from "./detectors";
+import { buildBlocks } from "./semanticBlocks";
 import { SemanticBlock } from "./components";
 import {
   BibliographyContext,
@@ -12,7 +12,7 @@ import {
 } from "./renderNodes";
 import { collectFootnotes, FootnotesContext } from "./footnotes";
 import { buildHeadingSlugs, HeadingSlugContext } from "./headingSlugs";
-import { nodeText } from "./detectors/nodeText";
+import { nodeText } from "./semanticBlocks";
 import type { OutlineHeading } from "./Outline";
 import { firstSourceLine } from "./markdownTools";
 import { MarkdownSafeHtml, MarkdownSafeHtmlContext } from "./safeHtml/MarkdownSafeHtml";

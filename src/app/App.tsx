@@ -51,7 +51,7 @@ import { formatShortcut, isMac } from "../platform";
 import { printHtmlMarkup } from "./documentPrinting";
 import { BlockDraftProvider } from "./BlockDraftContext";
 import { createBlockDraftRegistry } from "./blockDrafts";
-import { clearImageEditSnapshot } from "../documents/image/imageEditStore";
+import { clearImageEditSnapshot } from "@rightkit/media-ui";
 import type { SourceEditorViewState } from "../documents/txt/TxtEditor";
 
 function localPathFromClipboardText(text: string): string | null {

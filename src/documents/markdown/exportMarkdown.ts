@@ -7,7 +7,7 @@ import remarkSmartypants from "remark-smartypants";
 import remarkRehype from "remark-rehype";
 import rehypeStringify from "rehype-stringify";
 import { parseToTree } from "./parseMarkdown";
-import { nodeText } from "./detectors/nodeText";
+import { nodeText } from "./semanticBlocks";
 
 // Mirrors the preview's remark plugins, then serializes to standalone HTML. Math nodes pass through
 // as their LaTeX text (no KaTeX in the export — keeps it dependency-light and self-contained).

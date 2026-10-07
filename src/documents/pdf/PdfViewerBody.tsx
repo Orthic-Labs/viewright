@@ -99,7 +99,7 @@ export function PdfViewerBody({
                   // windowing was not implemented: page heights are per-page-measured (mixed
                   // orientation docs — see the "D1" comment in PdfViewer.tsx's renderPage) rather
                   // than uniform, so an accurate windowed slot list needs an offset-aware version of
-                  // `thumbnailWindow()` (see pdfThumbnailWindow.ts) PLUS teaching
+                  // `thumbnailWindow()` (see @rightkit/pdf-ui) PLUS teaching
                   // `goToPage`/the restore effect/the IntersectionObserver's `observe()` calls to
                   // handle a target page whose slot isn't currently mounted — doable, but risky to
                   // ship unverified (no way to interactively confirm scroll-to-page/search-jump/

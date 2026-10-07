@@ -24,7 +24,7 @@ import type { MarkdownNodeId } from "./MarkdownNodeIdFactory";
 import { buildMarkdownSourceMapCandidates } from "./buildMarkdownSourceMap";
 import GithubSlugger, { slug } from "github-slugger";
 import type { RootContent } from "mdast";
-import { nodeText } from "../detectors/nodeText";
+import { nodeText } from "../semanticBlocks";
 import { parseToTree } from "../parseMarkdown";
 
 /**

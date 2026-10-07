@@ -1,7 +1,7 @@
 /**
  * Concave bottom-corner curves that fuse the ACTIVE titlebar tab into the reader
- * surface — the horizontal-strip counterpart of sidebar/SidebarTabFuseCurves.tsx
- * (which bridges the active sidebar ROW's right edge). The strip fuses at both
+ * surface — the horizontal-strip counterpart of @rightkit/app-shell FuseCurves
+ * (which bridges an active sidebar ROW's right edge). The strip fuses at both
  * bottom corners instead: left piece = the same square-minus-quarter-disc path
  * verbatim; right piece = the same path mirrored with scaleX(-1). Kept as SVG
  * (not the mockup's radial-gradient pseudo-elements) because SVG antialiases the

@@ -12,7 +12,7 @@ import type { EditorView, NodeView } from "prosemirror-view";
 import type { ListItem } from "mdast";
 import type { OutlineHeading } from "./Outline";
 import { parseToTree } from "./parseMarkdown";
-import { buildBlocks, type Block } from "./detectors";
+import { buildBlocks, type Block } from "./semanticBlocks";
 import { SemanticBlock } from "./components";
 import { collectFootnotes, FootnotesContext } from "./footnotes";
 import { buildHeadingSlugs, HeadingSlugContext } from "./headingSlugs";

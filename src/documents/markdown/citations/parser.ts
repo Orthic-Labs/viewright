@@ -1,4 +1,4 @@
-import type { CslEntry, CslName } from "./types";
+import type { CslEntry, CslName } from "@rightkit/doc-render";
 
 /**
  * Parse a CSL-JSON bibliography file.

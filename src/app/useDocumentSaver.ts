@@ -29,13 +29,13 @@ import {
 } from "../state/tauriBridge";
 import { recordRecent } from "../state/library";
 import type { DocumentTabs } from "./useDocumentTabs";
-import { defaultImageSaveName, editableImageOutputForPath } from "../documents/image/imageSave";
+import { defaultImageSaveName, editableImageOutputForPath } from "@rightkit/media-ui";
 import { clearDraft, clearFileDraft } from "./documentDrafts";
 import { errorMessage } from "../state/errors";
 import { logEvent, logPerf } from "../state/diagnostics";
 import { toast } from "../state/toastBus";
 import { incDiskWrites } from "../documents/perfEventCounters";
-import type { ImageSaveFunction, ImageSavePayload } from "../documents/image/imageSave";
+import type { ImageSaveFunction, ImageSavePayload } from "@rightkit/media-ui";
 import { resolveDocumentDrafts } from "./draftResolution";
 import type { BlockDraftRegistry } from "./blockDrafts";
 import type { PdfSaveFunction } from "../documents/pdf/pdfEditor";

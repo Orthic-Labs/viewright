@@ -19,7 +19,7 @@ import {
   markPdfBenchError,
 } from "./pdfBench";
 import { preparePdfLoading, type PreparedPdfLoading } from "./pdfBenchTransport";
-import { PDF_JS_WASM_URL } from "./pdfJsAssets";
+import { pdfWasmUrl } from "@rightkit/pdf-ui";
 
 /** Benchmark-only password injection; production & manual unlocks always use the prompt. */
 export function getPdfBenchPassword(): string | null {
@@ -161,7 +161,7 @@ export function usePdfDocumentLoader({
         url,
         mode,
         signal: controller.signal,
-        wasmUrl: PDF_JS_WASM_URL,
+        wasmUrl: pdfWasmUrl(),
       });
       task = preparedLoad.task;
       releaseWorkerCensus = acquireResource({

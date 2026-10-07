@@ -14,7 +14,7 @@ import { canReplace } from "../documents/capabilities";
 import { isUntitled } from "../documents/types";
 import type { LoadedDocument, SearchProvider, ViewMeta, ViewMode } from "../documents/types";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
-import type { ImageSaveFunction } from "../documents/image/imageSave";
+import type { ImageSaveFunction } from "@rightkit/media-ui";
 import type { MarkdownExportApi } from "../documents/markdown/export/markdownExportTypes";
 import type { SourceEditorViewState } from "../documents/txt/TxtEditor";
 import type { PdfSaveFunction } from "../documents/pdf/pdfEditor";

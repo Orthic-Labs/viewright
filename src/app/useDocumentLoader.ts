@@ -165,7 +165,7 @@ export function useDocumentLoader({
             void import("../documents/pdf/PdfViewer").catch(() => {});
             break;
           case "image":
-            void import("../documents/image/ImageViewer").catch(() => {});
+            void import("../documents/ImageDocument").catch(() => {});
             break;
           // "txt" reuses TxtEditor's chunk too; the prefetch is idempotent.
           case "txt":

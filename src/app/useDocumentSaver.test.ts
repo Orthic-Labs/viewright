@@ -3,7 +3,7 @@ import { renderHook, act } from "@testing-library/react";
 import { useRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { LoadedDocument, ViewMode } from "../documents/types";
-import type { ImageSaveFunction } from "../documents/image/imageSave";
+import type { ImageSaveFunction } from "@rightkit/media-ui";
 import type { PdfSavePlan } from "../documents/pdf/pdfEditModel";
 import { useDocumentSaver } from "./useDocumentSaver";
 import {

@@ -8,8 +8,8 @@ import {
 } from "./qa-browser-functional-helpers.mjs";
 import { workflowActions } from "./qa-workflow-actions.mjs";
 
-const IMAGE = '[data-vr-pane-state="active"] [data-vr-image-printable]';
-const IMAGE_STAGE = '[data-vr-pane-state="active"] [data-vr-image-stage]';
+const IMAGE = '[data-vr-pane-state="active"] [data-rk-image-printable]';
+const IMAGE_STAGE = '[data-vr-pane-state="active"] [data-rk-image-stage]';
 const TAB = '[data-vr-tab-path][aria-selected="true"]';
 const DIRTY = `${TAB} [data-vr-tab-dirty-indicator]`;
 const FABRIC_CANVAS = `${IMAGE_STAGE} canvas.lower-canvas`;

@@ -1,7 +1,7 @@
 ﻿import { useCallback, useRef, type Dispatch, type SetStateAction } from "react";
 import { writeDocumentBytes } from "../state/tauriBridge";
 import { errorMessage } from "../state/errors";
-import type { ImageSaveFunction, ImageSavePayload } from "../documents/image/imageSave";
+import type { ImageSaveFunction, ImageSavePayload } from "@rightkit/media-ui";
 import type { PdfSaveFunction } from "../documents/pdf/pdfEditor";
 import type { PdfSavePlan } from "../documents/pdf/pdfEditModel";
 
