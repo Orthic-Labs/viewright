@@ -52,6 +52,12 @@ const delayCommand = (delays) =>
 /** Fresh app launch against a fake native host; `body(native)` runs while it is installed. */
 async function withLaunch(cdp, navigate, config, options, body) {
   await navigate("txt");
+  // Start from empty storage: a previous journey's saved session would otherwise be restored.
+  await evaluate(
+    cdp,
+    "clear storage before launch",
+    "localStorage.clear(); sessionStorage.clear()",
+  );
   const { identifier } = await cdp.send("Page.addScriptToEvaluateOnNewDocument", {
     source: TAB_LOG_SCRIPT,
   });
