@@ -4,7 +4,6 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ExplorerSections } from "./ExplorerSections";
 import { resetExplorerPersistedForTests } from "./explorerState";
-import { Sidebar } from "../../Sidebar";
 import type { ExplorerEntry, ExplorerLocation } from "../../../state/explorer";
 
 const {
@@ -78,10 +77,6 @@ const DIRS: Record<string, ExplorerEntry[]> = {
   "/home": [],
 };
 
-function listCalls(dir: string) {
-  return explorerListDirMock.mock.calls.filter((c) => c[0] === dir);
-}
-
 function renderSections(overrides: Partial<Parameters<typeof ExplorerSections>[0]> = {}) {
   return render(
     <ExplorerSections
@@ -120,15 +115,9 @@ beforeEach(() => {
   setSettingsMirrorMock.mockClear();
 });
 
+// Browser QA covers the explorer in scripts/qa-chrome-e2e.mjs. These cases remain because browser QA
+// cannot seed pinned entries, observe the SQLite settings mirror, or make a directory listing fail.
 describe("ExplorerSections", () => {
-  it("finds supported files from browsed locations & opens their broker path", async () => {
-    const onOpenPath = vi.fn();
-    renderSections({ searchQuery: "NOTES", activePath: "/docs/Sub/current.md", onOpenPath });
-    fireEvent.click(await screen.findByRole("button", { name: "notes.md" }));
-    expect(onOpenPath).toHaveBeenCalledWith("/docs/notes.md");
-    expect(screen.queryByText("setup.msi")).toBeNull();
-  });
-
   it("collapses a section via its header and persists the new state", async () => {
     renderSections({
       pinnedEntries: [
@@ -150,13 +139,6 @@ describe("ExplorerSections", () => {
       "vr.explorer.v1",
       expect.stringContaining('"pinned":false'),
     );
-  });
-
-  it("shows the Pinned section only while it has entries", async () => {
-    renderSections();
-    // Wait for hydration (Locations renders) — no Pinned header should exist with no pins.
-    await screen.findByRole("button", { name: /^Locations/ });
-    expect(screen.queryByRole("button", { name: /^Pinned/ })).toBeNull();
   });
 
   it("keeps pinned files out of Recent and highlights only the pinned occurrence", async () => {
@@ -188,110 +170,6 @@ describe("ExplorerSections", () => {
     expect(dup.querySelector(".vr-x-open")).not.toBeNull();
   });
 
-  it("highlights the Recent occurrence and marks the Locations duplicate with the dot", async () => {
-    renderSections({
-      recents: [{ token: "/docs/notes.md", displayName: "notes.md", format: "md" }],
-      activePath: "/docs/notes.md",
-      openPaths: new Set(["/docs/notes.md"]),
-    });
-
-    const recentSection = (await screen.findByRole("button", { name: /^Recent/ })).closest(
-      ".vr-x-sec",
-    )!;
-    const recentRow = recentSection.querySelector('[data-vr-recent-path="/docs/notes.md"]');
-    expect(recentRow).toHaveAttribute("aria-current", "true");
-
-    const locationsTree = await screen.findByRole("tree", { name: /^Locations/ });
-    const dup = await within(locationsTree).findByRole("treeitem", { name: "notes.md" });
-    expect(dup).toHaveAttribute("aria-selected", "false");
-    expect(dup.querySelector(".vr-x-open")).not.toBeNull();
-  });
-
-  it("lazy-lists a dir once across expand → collapse → re-expand", async () => {
-    renderSections();
-
-    const docs = await screen.findByRole("treeitem", { name: "Documents" });
-    fireEvent.click(docs);
-    await screen.findByRole("treeitem", { name: "notes.md" });
-    expect(listCalls("/docs")).toHaveLength(1);
-    expect(explorerWatchDirMock).toHaveBeenCalledWith("/docs");
-
-    fireEvent.click(docs); // collapse
-    expect(screen.queryByRole("treeitem", { name: "notes.md" })).toBeNull();
-    await waitFor(() => expect(explorerUnwatchDirMock).toHaveBeenCalledWith("/docs"));
-
-    fireEvent.click(docs); // re-expand — cached listing, no second list call
-    await screen.findByRole("treeitem", { name: "notes.md" });
-    expect(listCalls("/docs")).toHaveLength(1);
-  });
-
-  it("renders exactly the entries the bridge returns (hidden filtering is the bridge's job)", async () => {
-    renderSections();
-    fireEvent.click(await screen.findByRole("treeitem", { name: "Documents" }));
-    await screen.findByRole("treeitem", { name: "notes.md" });
-
-    const tree = screen.getByRole("tree", { name: /^Locations/ });
-    // 2 roots (Documents, Home) + the 3 listed children of /docs.
-    expect(tree.querySelectorAll('[role="treeitem"]')).toHaveLength(2 + DIRS["/docs"].length);
-    expect(screen.getByRole("treeitem", { name: "Sub" })).toBeInTheDocument();
-    expect(screen.getByRole("treeitem", { name: "setup.msi" })).toBeInTheDocument();
-    expect(screen.queryByText(".DS_Store")).toBeNull();
-  });
-
-  it("opens supported files via onOpenPath but never opens 'other' rows", async () => {
-    const onOpenPath = vi.fn();
-    const onActivate = vi.fn();
-    renderSections({ onOpenPath, onActivate });
-
-    fireEvent.click(await screen.findByRole("treeitem", { name: "Documents" }));
-    fireEvent.click(await screen.findByRole("treeitem", { name: "notes.md" }));
-    expect(onOpenPath).toHaveBeenCalledWith("/docs/notes.md");
-
-    const other = await screen.findByRole("treeitem", { name: "setup.msi" });
-    expect(other).toHaveAttribute("aria-disabled", "true");
-    fireEvent.click(other);
-    fireEvent.keyDown(other, { key: "Enter" });
-    expect(onOpenPath).toHaveBeenCalledTimes(1);
-    expect(onOpenPath).not.toHaveBeenCalledWith("/docs/setup.msi");
-    expect(onActivate).not.toHaveBeenCalled();
-  });
-
-  it("hides Pin (and Open) in the context menu for 'other' files, keeps them for supported files", async () => {
-    renderSections();
-    fireEvent.click(await screen.findByRole("treeitem", { name: "Documents" }));
-
-    const other = await screen.findByRole("treeitem", { name: "setup.msi" });
-    fireEvent.contextMenu(other);
-    expect(
-      await screen.findByRole("menuitem", { name: /Reveal in (Finder|File Explorer)/ }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "Copy Path" })).toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: "Pin" })).toBeNull();
-    expect(screen.queryByRole("menuitem", { name: "Open" })).toBeNull();
-    fireEvent.keyDown(document.body, { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
-
-    fireEvent.contextMenu(screen.getByRole("treeitem", { name: "notes.md" }));
-    expect(await screen.findByRole("menuitem", { name: "Pin" })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "Open" })).toBeInTheDocument();
-  });
-
-  it("expands a dir row with the Right arrow (ARIA tree keyboard nav)", async () => {
-    renderSections();
-    const docs = await screen.findByRole("treeitem", { name: "Documents" });
-    (docs as HTMLElement).focus();
-    expect(docs).toHaveAttribute("aria-expanded", "false");
-
-    fireEvent.keyDown(docs, { key: "ArrowRight" });
-    await screen.findByRole("treeitem", { name: "notes.md" });
-    expect(docs).toHaveAttribute("aria-expanded", "true");
-    expect(listCalls("/docs")).toHaveLength(1);
-
-    // Right again moves into the first child.
-    fireEvent.keyDown(docs, { key: "ArrowRight" });
-    expect(document.activeElement).toBe(screen.getByRole("treeitem", { name: "Sub" }));
-  });
-
   it("shows the typed error message inline when a dir can't be listed", async () => {
     explorerListDirMock.mockImplementation(async (dir: string) => {
       if (dir === "/docs") {
@@ -305,67 +183,5 @@ describe("ExplorerSections", () => {
     renderSections();
     fireEvent.click(await screen.findByRole("treeitem", { name: "Documents" }));
     expect(await screen.findByText(/ViewRight needs access to Documents/)).toBeInTheDocument();
-  });
-
-  it("reveals the active file: expands ancestors and marks the row selected", async () => {
-    renderSections({ activePath: "/docs/notes.md" });
-    const row = await screen.findByRole("treeitem", { name: "notes.md" });
-    expect(row).toHaveAttribute("aria-selected", "true");
-    expect(listCalls("/docs")).toHaveLength(1);
-  });
-
-  it("lets the user collapse the folder holding the active file (reveal doesn't re-open it)", async () => {
-    renderSections({ activePath: "/docs/notes.md" });
-    await screen.findByRole("treeitem", { name: "notes.md" });
-    const docs = screen.getByRole("treeitem", { name: "Documents" });
-
-    fireEvent.click(docs); // collapse
-
-    await waitFor(() => expect(docs).toHaveAttribute("aria-expanded", "false"));
-    expect(screen.queryByRole("treeitem", { name: "notes.md" })).toBeNull();
-  });
-});
-
-describe("Sidebar shell", () => {
-  const sidebarProps = () => ({
-    activePath: null,
-    openPaths: new Set<string>(),
-    recents: [],
-    pinnedPaths: new Set<string>(),
-    pinnedEntries: [],
-    onActivate: vi.fn(),
-    onOpenRecent: vi.fn(),
-    onOpenPath: vi.fn(),
-    onTogglePin: vi.fn(),
-    onTogglePinDir: vi.fn(),
-    onClearRecents: vi.fn(),
-    onOpenDialog: vi.fn(),
-    onOpenUrl: vi.fn(),
-    onOpenClipboard: vi.fn(),
-    onNew: vi.fn(),
-    onOpenSettings: vi.fn(),
-    onCollapsedChange: vi.fn(),
-  });
-
-  it("shows the rail, not the explorer, when collapsed", () => {
-    localStorage.setItem("vr.sidebar.pinned", "0");
-    const { container } = render(<Sidebar {...sidebarProps()} />);
-    expect(container.querySelector('[data-vr-sidebar="expanded"]')).toBeNull();
-    expect(container.querySelector('[data-vr-sidebar="rail"]')).not.toBeNull();
-  });
-
-  it("still toggles via the viewright:toggle-sidebar window event", async () => {
-    localStorage.setItem("vr.sidebar.pinned", "0");
-    const onCollapsedChange = vi.fn();
-    const { container } = render(
-      <Sidebar {...sidebarProps()} onCollapsedChange={onCollapsedChange} />,
-    );
-    expect(container.querySelector('[data-vr-sidebar="expanded"]')).toBeNull();
-    expect(container.querySelector('[data-vr-sidebar="rail"]')).not.toBeNull();
-    fireEvent(window, new Event("viewright:toggle-sidebar"));
-    await waitFor(() =>
-      expect(container.querySelector('[data-vr-sidebar="expanded"]')).not.toBeNull(),
-    );
-    expect(localStorage.getItem("vr.sidebar.pinned")).toBe("1");
   });
 });

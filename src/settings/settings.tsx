@@ -463,7 +463,15 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   );
   const reset = useCallback(() => {
     markUserMutation();
-    setSettings(DEFAULTS);
+    // Reset restores preferences only; the legal acceptance receipt is a record, not a preference,
+    // so resetting must not send the user back through the first-run agreement gate.
+    setSettings((current) => ({
+      ...DEFAULTS,
+      legalAcceptanceVersion: current.legalAcceptanceVersion,
+      legalAcceptedAt: current.legalAcceptedAt,
+      legalEligibilityBasis: current.legalEligibilityBasis,
+      legalMaterialSha256: current.legalMaterialSha256,
+    }));
   }, [markUserMutation]);
 
   const value = useMemo<Ctx>(() => ({ settings, update, reset }), [settings, update, reset]);

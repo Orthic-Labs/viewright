@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
   tabCloseRect,
@@ -461,17 +462,22 @@ async function runBrowserQa() {
         const selections = process.argv[process.argv.indexOf("--journey") + 1].split(",");
         const failures = [];
         for (const selected of selections) {
-          if (!journeyRunners[selected]) throw new Error(`Unknown focused journey: ${selected}`);
+          // `scripts/qa-x.mjs#runX` runs an exported journey that is not yet registered here.
+          const [modulePath, exportName] = selected.split("#");
+          const runner = exportName
+            ? (await import(pathToFileURL(resolve(modulePath)).href))[exportName]
+            : journeyRunners[selected];
+          if (!runner) throw new Error(`Unknown focused journey: ${selected}`);
           const issueStart = runtimeIssues.length;
           try {
-            const receipt = await journeyRunners[selected](cdp, (doc) =>
+            const receipt = await runner(cdp, (doc) =>
               navigateQa(cdp, `http://127.0.0.1:${appPort}/?qa=1&qaQuality=1&doc=${doc}`),
             );
             const issues = runtimeIssues.slice(issueStart);
             if (issues.length)
               throw new Error(`Focused ${selected} runtime errors: ${JSON.stringify(issues)}`);
             writeFileSync(
-              join(LOG_DIR, `${selected}-focused.json`),
+              join(LOG_DIR, `${selected.replace(/[^\w.-]+/g, "_")}-focused.json`),
               `${JSON.stringify({ scope: selected, status: "pass", ...receipt }, null, 2)}\n`,
             );
             console.log(JSON.stringify({ status: "pass", scope: selected, receipt }));
@@ -482,7 +488,7 @@ async function runBrowserQa() {
               `({url:location.href,body:document.body.innerText.slice(-10000),focus:document.activeElement?.outerHTML?.slice(0,1000),tabs:[...document.querySelectorAll('[data-vr-tab-path]')].map(el=>({path:el.dataset.vrTabPath,selected:el.getAttribute('aria-selected'),dirty:el.classList.contains('vr-tab-dirty')}))})`,
             ).catch(() => null);
             writeFileSync(
-              join(LOG_DIR, `${selected}-focused.json`),
+              join(LOG_DIR, `${selected.replace(/[^\w.-]+/g, "_")}-focused.json`),
               `${JSON.stringify({ scope: selected, status: "fail", message: String(error), diagnostic, runtimeIssues: runtimeIssues.slice(issueStart) }, null, 2)}\n`,
             );
             console.log(
@@ -625,6 +631,22 @@ async function runBrowserQa() {
           join(LOG_DIR, `${selected}.json`),
           `${JSON.stringify({ scope: selected, ...receipt }, null, 2)}\n`,
         );
+      }
+
+      const moduleJourneys = JSON.parse(
+        readFileSync(resolve("scripts/qa-e2e-journeys.json"), "utf8"),
+      ).journeys;
+      for (const spec of moduleJourneys) {
+        const [modulePath, exportName] = spec.split("#");
+        const run = (await import(pathToFileURL(resolve(modulePath)).href))[exportName];
+        if (!run) throw new Error(`Missing E2E journey export: ${spec}`);
+        const issueStart = runtimeIssues.length;
+        const receipt = await run(cdp, (doc) =>
+          navigateQa(cdp, `http://127.0.0.1:${appPort}/?qa=1&qaQuality=1&doc=${doc}`),
+        );
+        const issues = runtimeIssues.slice(issueStart);
+        if (issues.length) throw new Error(`${spec} runtime errors: ${JSON.stringify(issues)}`);
+        consolidation[spec] = receipt;
       }
 
       const routeChecks = [

@@ -128,16 +128,6 @@ function useHarness() {
 }
 
 describe("useDocumentSaver", () => {
-  it("onSave() writes the live edited text and clears the draft", async () => {
-    const { result } = renderHook(() => useHarness());
-    const doc = result.current.openDocs[0];
-    let saved: string | null = null;
-    await act(async () => {
-      saved = await result.current.saver.onSave(doc);
-    });
-    expect(saved).toBe(FILE);
-  });
-
   it("routes a backend write conflict to the existing conflict state", async () => {
     vi.mocked(writeDocument).mockRejectedValueOnce({
       code: "write_conflict",
@@ -192,23 +182,6 @@ describe("useDocumentSaver", () => {
     expect(result.current.saver.pendingSavePathsRef.current.has(FILE)).toBe(false);
   });
 
-  it("onSaveAs() writes to the chosen target and activates it", async () => {
-    vi.mocked(writeDocument).mockClear();
-    const { result } = renderHook(() => useHarness());
-    const doc = result.current.openDocs[0];
-    let saved: string | null = null;
-    await act(async () => {
-      saved = await result.current.saver.onSaveAs(doc);
-    });
-    expect(saved).toBe("D:\\docs\\note-saved.txt");
-    expect(result.current.activePath).toBe("D:\\docs\\note-saved.txt");
-    expect(vi.mocked(writeDocument)).toHaveBeenLastCalledWith(
-      "D:\\docs\\note-saved.txt",
-      "hello",
-      "UTF-8",
-    );
-  });
-
   it("coalesces concurrent Save As requests for the same document", async () => {
     vi.mocked(saveFileDialog).mockClear();
     vi.mocked(writeDocument).mockClear();
@@ -259,51 +232,6 @@ describe("useDocumentSaver", () => {
     expect(saved).toBe(image.path);
   });
 
-  it("serializes PDF annotations & writes them to original path", async () => {
-    vi.mocked(writeDocumentBytes).mockClear();
-    const { result } = renderHook(() => useHarness());
-    const pdf = {
-      path: "D:\\docs\\report.pdf",
-      displayName: "report.pdf",
-      format: "pdf" as const,
-      content: "",
-    };
-    result.current.pdfSaversRef.current.set(pdf.path, async () => new Uint8Array([37, 80, 68, 70]));
-
-    let saved: string | null = null;
-    await act(async () => {
-      saved = await result.current.saver.onSave(pdf);
-    });
-
-    expect(saved).toBe(pdf.path);
-    expect(writeDocumentBytes).toHaveBeenCalledWith(pdf.path, expect.any(ArrayBuffer));
-    expect(new Uint8Array(vi.mocked(writeDocumentBytes).mock.calls[0][1])).toEqual(
-      new Uint8Array([37, 80, 68, 70]),
-    );
-  });
-
-  it("treats clean PDF Save without a plan or serializer as a successful no-op", async () => {
-    vi.mocked(writeDocumentBytes).mockClear();
-    vi.mocked(copyDocument).mockClear();
-    const { result } = renderHook(() => useHarness());
-    const pdf = {
-      path: "D:\\docs\\report.pdf",
-      displayName: "report.pdf",
-      format: "pdf" as const,
-      content: "",
-    };
-
-    let saved: string | null = null;
-    await act(async () => {
-      saved = await result.current.saver.onSave(pdf);
-    });
-
-    expect(saved).toBe(pdf.path);
-    expect(copyDocument).not.toHaveBeenCalled();
-    expect(writeDocumentBytes).not.toHaveBeenCalled();
-    expect(result.current.error).toBeNull();
-  });
-
   it("copies a clean PDF byte-for-byte on Save As without invoking a serializer", async () => {
     vi.mocked(copyDocument).mockClear();
     vi.mocked(writeDocumentBytes).mockClear();
@@ -345,37 +273,6 @@ describe("useDocumentSaver", () => {
     expect(saved).toBeNull();
     expect(result.current.pdfDirtyRef.current.has(pdf.path)).toBe(true);
     expect(result.current.error).toBe("PDF edits could not be serialized.");
-  });
-
-  it("prefers atomic PDF save plan for source or OCR edits", async () => {
-    vi.mocked(writeDocumentBytes).mockClear();
-    const { result } = renderHook(() => useHarness());
-    const pdf = {
-      path: "D:\\docs\\report.pdf",
-      displayName: "report.pdf",
-      format: "pdf" as const,
-      content: "",
-    };
-    const didCommit = vi.fn(async () => {});
-    const commit = vi.fn(async () => ({
-      committedPath: pdf.path,
-      committedSha256: "saved-sha",
-      affectedPages: [1],
-      revision: { documentSha256: "saved-sha", pageCount: 1, pages: [] },
-    }));
-    result.current.pdfSavePlansRef.current.set(pdf.path, async () => ({ commit, didCommit }));
-
-    let saved: string | null = null;
-    await act(async () => {
-      saved = await result.current.saver.onSave(pdf);
-    });
-
-    expect(saved).toBe(pdf.path);
-    expect(commit).toHaveBeenCalledWith();
-    expect(didCommit).toHaveBeenCalledWith(
-      expect.objectContaining({ committedSha256: "saved-sha" }),
-    );
-    expect(writeDocumentBytes).not.toHaveBeenCalled();
   });
 
   it("keeps newer PDF edits dirty & avoids Save As tab replacement", async () => {

@@ -181,7 +181,15 @@ export async function waitFor(cdp, label, expression, timeoutMs = 45_000) {
     // A readiness probe may naturally return a DOM node (for example, querySelector(...) ||
     // fallback). CDP cannot serialize complex DOM reference chains with returnByValue enabled, so
     // reduce every probe to the boolean that waitFor actually needs inside the page.
-    if (await evaluate(cdp, label, `Boolean(${expression})`)) return;
+    try {
+      if (await evaluate(cdp, label, `Boolean(${expression})`)) return;
+    } catch (error) {
+      // A probe that lands while the page is navigating or reloading has no context to run in;
+      // that is "not ready yet", not a failure. Anything else is a real error.
+      if (!/navigated or closed|context was destroyed|Cannot find context/i.test(String(error))) {
+        throw error;
+      }
+    }
     await sleep(250);
   }
   throw new Error(`Timed out waiting for ${label}`);

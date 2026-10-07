@@ -10,7 +10,6 @@ import {
 import type {
   FileAssociationFormatStatus,
   FileAssociationStatus,
-  MarkdownAssociationStatus,
   MarkdownUtiHandlerStatus,
 } from "../../state/tauriBridge";
 import { isMac, isWindows } from "../../platform";
@@ -68,18 +67,6 @@ export function describeHandler(handler: MarkdownUtiHandlerStatus): string {
     ? "ViewRight"
     : (handler.preferredHandler ?? "no handler");
   return `${handler.uti} → ${target}`;
-}
-
-/** Legacy Markdown helper retained for existing diagnostics/tests. */
-export function allHandlersPreferred(status: MarkdownAssociationStatus | null): boolean {
-  if (!status || status.handlers.length === 0) return false;
-  const markdownUtis = new Set([
-    "net.daringfireball.markdown",
-    "io.typora.markdown",
-    ...(status.mdResolvedUti ? [status.mdResolvedUti] : []),
-  ]);
-  const relevant = status.handlers.filter((h) => markdownUtis.has(h.uti));
-  return relevant.length > 0 && relevant.every((h) => h.viewrightIsPreferred);
 }
 
 function formatStatus(

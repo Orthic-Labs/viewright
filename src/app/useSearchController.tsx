@@ -37,20 +37,32 @@ export function useSearchController(
   }, []);
 
   // On tab switch, swap to that tab's already-registered provider (warm panes don't remount).
-  // In "all" scope, build a cross-doc provider aggregating all warm tabs.
+  // In "all" scope, build a cross-doc provider aggregating all warm tabs. It is rebuilt only when
+  // the set of open tabs changes: stepping to a match in another tab activates that tab, and
+  // rebuilding then would reset the match position to the first tab.
+  const openDocsRef = useRef(openDocs);
+  openDocsRef.current = openDocs;
+  const activateRef = useRef(activate);
+  activateRef.current = activate;
+  const crossDocScope = scope === "all" && !!openDocs && !!activate;
+  const openPathsKey = openDocs?.map((doc) => doc.path).join("\0") ?? "";
+  const followedPath = crossDocScope ? null : activePath;
   useEffect(() => {
-    if (scope === "all" && openDocs && activate && providers.current.size >= 2) {
+    const docs = openDocsRef.current;
+    if (crossDocScope && docs && openPathsKey && providers.current.size >= 2) {
       // Tear down previous cross-doc provider.
       crossDocRef.current?.close();
-      const crossDoc = buildCrossDocProvider(providers.current, openDocs, activate);
+      const crossDoc = buildCrossDocProvider(providers.current, docs, (path) =>
+        activateRef.current ? activateRef.current(path) : Promise.resolve(),
+      );
       crossDocRef.current = crossDoc;
       setSearchProvider(crossDoc);
     } else {
       crossDocRef.current?.close();
       crossDocRef.current = null;
-      setSearchProvider(providers.current.get(activePath ?? "") ?? null);
+      setSearchProvider(providers.current.get(followedPath ?? activePathRef.current ?? "") ?? null);
     }
-  }, [activePath, scope, openDocs, activate]);
+  }, [crossDocScope, openPathsKey, followedPath]);
 
   const openFind = useCallback((replace: boolean) => {
     setFindState({ open: true, replace });

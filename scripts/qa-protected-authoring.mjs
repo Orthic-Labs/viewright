@@ -125,7 +125,7 @@ export async function runProtectedAuthoring(cdp, navigate) {
     );
     // Source ranges exclude final separator newline. Serializer may own one newline itself.
     const edited = original.replace(f.block, () =>
-      f.kind === "mermaid" ? f.expected.replace(/\n$/, "") : f.expected,
+      f.kind === "mermaid" || f.kind === "math" ? f.expected.replace(/\n$/, "") : f.expected,
     );
     await save(edited);
     await ui.click(raw);

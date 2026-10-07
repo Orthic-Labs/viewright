@@ -68,15 +68,15 @@ minimumReleaseAgeExclude:
   - '@rightkit/release@0.2.92'
   # First-party notarization fix, verified against canonical source & registry bytes.
   - '@rightkit/release@0.2.107'
-  - '@rightkit/release@0.2.116'
+  - '@rightkit/release@0.2.118'
   - '@rightkit/tauri@0.1.0'
   - '@rightkit/updates@0.2.0'
   - '@rightkit/updates@0.2.1'
   - '@rightkit/updates@0.2.2'
   - '@rightkit/updates@0.2.3'
   # First-party RightKit phase-1 packages (published 2026-10-06).
-  - '@rightkit/pdf-ui@0.1.0'
-  - '@rightkit/doc-render@0.1.1'
+  - '@rightkit/pdf-ui@0.1.1'
+  - '@rightkit/doc-render@0.1.2'
   - '@rightkit/media-ui@0.2.4'
 trustPolicy: no-downgrade
 

@@ -37,80 +37,10 @@ const htmlDoc: LoadedDocument = {
   content: "",
 };
 
+// Titlebar layout, menus and mode controls are covered in scripts/qa-chrome-e2e.mjs. The window
+// controls render only inside Tauri (`inTauri()`), which browser QA cannot provide, so these cases
+// stay as isolated coverage (see the L4-chrome ledger).
 describe("Toolbar", () => {
-  it("shows the centered document title without document mode controls by default", () => {
-    render(<Toolbar doc={htmlDoc} title="local-preview.html" />);
-
-    expect(screen.getByText("local-preview.html")).toBeInTheDocument();
-    expect(screen.queryByText("interactive")).not.toBeInTheDocument();
-    expect(screen.queryByText("safe")).not.toBeInTheDocument();
-  });
-
-  it("renders supplied document mode controls beside the window controls", () => {
-    setPlatform("Win32");
-    render(
-      <Toolbar
-        doc={htmlDoc}
-        title="local-preview.html"
-        modeSlot={<button type="button">scripts</button>}
-      />,
-    );
-
-    expect(screen.getByRole("button", { name: "scripts" })).toBeInTheDocument();
-    expect(
-      screen
-        .getAllByRole("button")
-        .map((button) => button.getAttribute("aria-label") ?? button.textContent),
-    ).toEqual(["scripts", "Minimize", "Maximize", "Close"]);
-  });
-
-  it("does not show the app name in the titlebar when no document is open", () => {
-    render(<Toolbar doc={null} title="" />);
-    expect(screen.queryByText("ViewRight")).not.toBeInTheDocument();
-  });
-
-  it("renders document menus in the non-Mac titlebar", () => {
-    setPlatform("Win32");
-    render(
-      <Toolbar
-        doc={htmlDoc}
-        title="local-preview.html"
-        menuSlot={<button type="button">File</button>}
-      />,
-    );
-
-    expect(screen.getByRole("button", { name: "File" })).toBeInTheDocument();
-  });
-
-  it("renders document menus in the macOS titlebar too", () => {
-    setPlatform("MacIntel");
-    const { container } = render(
-      <Toolbar
-        doc={htmlDoc}
-        title="local-preview.html"
-        menuSlot={<button type="button">File</button>}
-      />,
-    );
-
-    expect(screen.getByRole("button", { name: "File" })).toBeInTheDocument();
-    expect(container.querySelector("header > div")).toHaveClass("pl-3");
-  });
-
-  it("pads macOS document menus only when the sidebar is collapsed", () => {
-    setPlatform("MacIntel");
-    const { container } = render(
-      <Toolbar
-        doc={htmlDoc}
-        title="local-preview.html"
-        menuSlot={<button type="button">File</button>}
-        sidebarCollapsed
-      />,
-    );
-
-    // Clears the collapsed-sidebar inset traffic lights without pushing the menu deep into the titlebar.
-    expect(container.querySelector("header > div")).toHaveClass("pl-24");
-  });
-
   it("renders NO custom window controls on macOS (native traffic lights own them)", () => {
     setPlatform("MacIntel");
     render(<Toolbar doc={htmlDoc} title="local-preview.html" />);

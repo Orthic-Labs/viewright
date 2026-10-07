@@ -218,13 +218,6 @@ export default defineConfig({
       },
     },
     setupFiles: ["src/test/setupDom.ts"],
-    // RightKit UI packages ship bundler-style ESM (extensionless relative imports, CSS imports),
-    // which Node's loader rejects; let Vite transform them like the app build does.
-    server: {
-      deps: {
-        inline: [/@rightkit\/(?:doc-render|media-ui|pdf-ui)/],
-      },
-    },
   },
   build: {
     // The large chunks are all vendored, lazy-loaded format islands (eigenpal docx core ~900kB,

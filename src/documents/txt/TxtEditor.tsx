@@ -245,6 +245,33 @@ export function TextEditor({
     markdownCore: coreHistory,
   });
 
+  // Inactive panes are hidden with `content-visibility: hidden`; when one is shown again CodeMirror
+  // re-measures from estimated line heights and lands on the wrong offset. Remember the offset the
+  // user left while active and put it back after the pane is visible again.
+  const activeScrollRef = useRef<{ top: number; left: number } | null>(null);
+  useEffect(() => {
+    const scroller = viewRef.current?.scrollDOM;
+    if (!active || !scroller) return;
+    const saved = activeScrollRef.current;
+    const restore = () => {
+      if (!saved) return;
+      scroller.scrollTop = saved.top;
+      scroller.scrollLeft = saved.left;
+    };
+    let frame = requestAnimationFrame(() => {
+      restore();
+      frame = requestAnimationFrame(restore);
+    });
+    const onScroll = () => {
+      activeScrollRef.current = { top: scroller.scrollTop, left: scroller.scrollLeft };
+    };
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      scroller.removeEventListener("scroll", onScroll);
+    };
+  }, [active]);
+
   return (
     <>
       {linkState && (

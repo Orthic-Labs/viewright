@@ -151,8 +151,9 @@ function TabStripImpl({
   // The selected tab owns the roving slot whenever activation happened off-strip
   // (Ctrl+Tab, palette, jumpToTab) — Tab into the strip lands on the selected tab.
   useEffect(() => {
+    const focusInStrip = !!listRef.current?.contains(document.activeElement);
     setFocusPath((current) =>
-      current && docs.some((d) => d.path === current) ? current : activePath,
+      focusInStrip && current && docs.some((d) => d.path === current) ? current : activePath,
     );
   }, [activePath, docs]);
 

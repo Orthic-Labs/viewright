@@ -19,10 +19,6 @@ const DOCUMENT_PRINT_CSS = `
   [data-vr-print-document] *, [data-vr-print-document] *::before, [data-vr-print-document] *::after {
     box-sizing: border-box;
   }
-  [data-vr-print-document="rich-text"] {
-    max-width: none;
-    margin: 0;
-  }
   [data-vr-print-document] :where(h1, h2, h3, h4, h5, h6) {
     break-after: avoid;
     page-break-after: avoid;
@@ -91,9 +87,7 @@ const DOCUMENT_PRINT_CSS = `
   }
 `;
 
-type PrintDocumentInput =
-  | { kind: "rich-text"; element: HTMLElement }
-  | { kind: "plain-text"; text: string };
+type PrintDocumentInput = { kind: "plain-text"; text: string };
 
 /** Print pre-rendered HTML markup (e.g. a cloned DOCX pages element, or an iframe's serialized
  *  document) via the shared print host. The markup renders in the SAME document, so classes from
@@ -104,9 +98,8 @@ export async function printHtmlMarkup(markup: string): Promise<boolean> {
   });
 }
 
-/** Print text formats from document state instead of the app's live scroll/editor tree.
- *  Markdown clones its complete ProseMirror document; TXT uses its full model string because
- *  CodeMirror virtualizes off-screen lines and therefore cannot be cloned for complete output. */
+/** Print plain text from document state instead of the app's live editor tree: TXT uses its full
+ *  model string because CodeMirror virtualizes off-screen lines and cannot be cloned whole. */
 export async function printDocumentContent(input: PrintDocumentInput): Promise<boolean> {
   return printHost((host) => {
     const style = document.createElement("style");
@@ -115,25 +108,9 @@ export async function printDocumentContent(input: PrintDocumentInput): Promise<b
 
     const sheet = document.createElement("article");
     sheet.setAttribute("data-vr-print-document", input.kind);
-    if (input.kind === "plain-text") {
-      const pre = document.createElement("pre");
-      pre.textContent = input.text;
-      sheet.appendChild(pre);
-    } else {
-      const clone = input.element.cloneNode(true) as HTMLElement;
-      for (const node of [clone, ...Array.from(clone.querySelectorAll<HTMLElement>("*"))]) {
-        node.removeAttribute("contenteditable");
-        node.removeAttribute("spellcheck");
-        node.removeAttribute("tabindex");
-        node.style.removeProperty("overflow");
-        node.style.removeProperty("overflow-x");
-        node.style.removeProperty("overflow-y");
-        node.style.removeProperty("height");
-        node.style.removeProperty("max-height");
-        node.classList.remove("ProseMirror-focused", "ProseMirror-selectednode");
-      }
-      sheet.appendChild(clone);
-    }
+    const pre = document.createElement("pre");
+    pre.textContent = input.text;
+    sheet.appendChild(pre);
     host.appendChild(sheet);
   });
 }
