@@ -144,7 +144,7 @@
     "yaml": "^2.9.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.13",
+    "@biomejs/biome": "^2.5.15",
     "@rightkit/legal": "0.3.1",
     "@rightkit/qa-chrome": "0.1.2",
     "@rightkit/release": "0.2.122",
