@@ -1,5 +1,6 @@
 import JSZip from "jszip";
 import { createHash } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
 import {
   evaluate,
   evaluateJson,
@@ -94,7 +95,16 @@ async function assertRenderedFixture(cdp, fixture) {
     );
   }
   const structureSelectors = (fixture.structures ?? []).map((structure) => structure.selector);
-  const snapshot = await renderedSnapshot(cdp, structureSelectors);
+  // The page element can exist a frame or two before layout paints it; poll for painted bounds.
+  let snapshot = await renderedSnapshot(cdp, structureSelectors);
+  for (
+    let attempt = 0;
+    attempt < 40 && (!snapshot.ready || snapshot.rect.width <= 0 || snapshot.rect.height <= 0);
+    attempt += 1
+  ) {
+    await sleep(250);
+    snapshot = await renderedSnapshot(cdp, structureSelectors);
+  }
   if (!snapshot.ready || snapshot.rect.width <= 0 || snapshot.rect.height <= 0)
     throw new Error(`${fixture.name} rendered page has no visible bounds`);
   if (fixture.minimumTextLength && snapshot.text.trim().length < fixture.minimumTextLength)

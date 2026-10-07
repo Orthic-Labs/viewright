@@ -21,7 +21,7 @@ Delete superseded cases after replacement workflows pass. Record exact deleted f
 - `pnpm verify:js`: typecheck, lint, tests, guards, fonts, frontend build, format graph & Mac association source checks.
 - `pnpm verify`: source verification, managed native checks & production dependency audit.
 
-Browser QA verifies headless mode & its own isolated profile before dispatching input. Targets are created in background; drivers never request foreground activation. Interruptions stop owned browser & server processes. Browser input uses CDP events, never desktop cursor automation.
+Browser QA launches Chrome for Testing through `@rightkit/qa-chrome` (resolves the RightKit-managed build; `pnpm exec rightkit-qa-chrome install` keeps it on current stable; override with `RIGHTKIT_CHROME_FOR_TESTING`); launcher owns temp profile & debug port and closes gracefully. Browser QA verifies headless mode & its own isolated profile before dispatching input. Targets are created in background; drivers never request foreground activation. Interruptions stop owned browser & server processes. Browser input uses CDP events, never desktop cursor automation.
 
 ## Acceptance surfaces
 

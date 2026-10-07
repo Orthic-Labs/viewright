@@ -52,6 +52,14 @@ const delayCommand = (delays) =>
 /** Fresh app launch against a fake native host; `body(native)` runs while it is installed. */
 async function withLaunch(cdp, navigate, config, options, body) {
   await navigate("txt");
+  // The page persists its session once restore hydrates, which can land after navigation returns;
+  // wait for that write so the clear below cannot be overtaken by it.
+  await waitFor(
+    cdp,
+    "previous page session persisted",
+    `localStorage.getItem("vr.session.open") !== null`,
+    5_000,
+  ).catch(() => {});
   // Start from empty storage: a previous journey's saved session would otherwise be restored.
   await evaluate(
     cdp,

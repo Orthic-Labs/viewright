@@ -4,15 +4,14 @@
 // records with run-resource-matrix.mjs instead of pretending browser QA measures a native webview.
 
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { launchChromeForTesting } from "@rightkit/qa-chrome";
 import {
   connect,
   evaluate,
   evaluateJson,
-  findBrowser,
   getFreePort,
-  stopProcessTreeByProfile,
   waitFor,
   waitForHttp,
   waitForPage,
@@ -137,10 +136,6 @@ export async function main(argv = process.argv.slice(2)) {
   });
   if (build.status !== 0) throw new Error("Browser resource QA build failed");
   const appPort = getFreePort();
-  const debugPort = getFreePort();
-  const profileDir = resolve(`.cache/resource-matrix-cdp-${debugPort}`);
-  rmSync(profileDir, { recursive: true, force: true });
-  mkdirSync(profileDir, { recursive: true });
   const vite = spawn(
     process.execPath,
     [
@@ -162,20 +157,12 @@ export async function main(argv = process.argv.slice(2)) {
   let cdp;
   try {
     await waitForHttp(`http://127.0.0.1:${appPort}/?qa=1&doc=txt`);
-    browser = spawn(
-      findBrowser(),
-      [
-        "--headless=new",
-        "--disable-gpu",
-        "--no-first-run",
-        "--remote-allow-origins=*",
-        `--remote-debugging-port=${debugPort}`,
-        `--user-data-dir=${profileDir}`,
-        "about:blank",
-      ],
-      { stdio: "ignore" },
-    );
-    const page = await waitForPage(debugPort);
+    // Chrome for Testing with a harness-owned temp profile; closed gracefully in `finally`.
+    browser = await launchChromeForTesting({
+      args: ["--disable-gpu", "--no-first-run", "--remote-allow-origins=*"],
+      profilePrefix: "viewright-resource-qa-",
+    });
+    const page = await waitForPage(browser.port);
     cdp = await connect(page.webSocketDebuggerUrl);
     await cdp.send("Runtime.enable");
     const startA = Date.now();
@@ -232,9 +219,8 @@ export async function main(argv = process.argv.slice(2)) {
     return `${records.length} browser resource records → ${output}`;
   } finally {
     cdp?.close();
-    browser?.kill("SIGTERM");
+    await browser?.close();
     vite.kill("SIGTERM");
-    await stopProcessTreeByProfile(profileDir);
   }
 }
 

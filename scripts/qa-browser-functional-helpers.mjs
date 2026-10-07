@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import WebSocket from "ws";
@@ -29,41 +29,6 @@ export function getFreePort() {
     fail(result.stderr || "Unable to find a free loopback port.");
   }
   return port;
-}
-
-export function findBrowser() {
-  if (process.platform === "win32") {
-    const candidates = [
-      `${process.env.ProgramFiles}\\Google\\Chrome\\Application\\chrome.exe`,
-      `${process.env["ProgramFiles(x86)"]}\\Google\\Chrome\\Application\\chrome.exe`,
-      `${process.env.ProgramFiles}\\Microsoft\\Edge\\Application\\msedge.exe`,
-      `${process.env["ProgramFiles(x86)"]}\\Microsoft\\Edge\\Application\\msedge.exe`,
-    ];
-    const found = candidates.find((candidate) => candidate && existsSync(candidate));
-    if (!found) fail("No Chrome/Edge executable found for browser functional QA.");
-    return found;
-  }
-  // macOS keeps the executable inside the .app bundle and nothing is on PATH under the Linux names,
-  // so the previous unconditional "google-chrome" fell straight through to ENOENT at spawn time.
-  if (process.platform === "darwin") {
-    const candidates = [
-      "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-      "/Applications/Chromium.app/Contents/MacOS/Chromium",
-      "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
-      "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
-    ];
-    const found = candidates.find((candidate) => existsSync(candidate));
-    if (!found) fail("No Chrome/Edge executable found for browser functional QA.");
-    return found;
-  }
-  // Linux: resolve through PATH so a missing browser fails here with a clear message rather than as
-  // an opaque spawn error later.
-  const candidates = ["google-chrome", "chromium", "chromium-browser", "microsoft-edge"];
-  const found = candidates.find(
-    (candidate) => spawnSync("which", [candidate], { encoding: "utf8" }).status === 0,
-  );
-  if (!found) fail("No Chrome/Edge executable found for browser functional QA.");
-  return found;
 }
 
 export async function waitForHttp(url, timeoutMs = 120_000) {
@@ -330,19 +295,5 @@ export async function tabStripState(cdp, label) {
     cdp,
     label,
     `(() => ({ count: document.querySelectorAll('[data-vr-tab-path]').length, activePath: document.querySelector('[data-vr-tab-path][aria-selected="true"]')?.dataset.vrTabPath || null }))()`,
-  );
-}
-
-export function stopProcessTreeByProfile(profileDir) {
-  if (process.platform !== "win32") return;
-  const escaped = profileDir.replace(/'/g, "''");
-  spawnSync(
-    "powershell",
-    [
-      "-NoProfile",
-      "-Command",
-      `$needle='${escaped}'; Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { ($_.Name -like 'chrome*' -or $_.Name -like 'msedge*') -and $_.CommandLine -like "*$needle*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`,
-    ],
-    { windowsHide: true },
   );
 }

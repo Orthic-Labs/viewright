@@ -1,17 +1,16 @@
 #!/usr/bin/env node
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync } from "node:fs";
+import { launchChromeForTesting } from "@rightkit/qa-chrome";
 import { resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
   connect,
   evaluate,
   evaluateJson,
-  findBrowser,
   getFreePort,
   key,
   screenshot,
-  stopProcessTreeByProfile,
   waitFor,
   waitForAnimationFrames,
   waitForHttp,
@@ -30,10 +29,6 @@ const source = `<!doctype html>
 <style>body{font-family:system-ui,sans-serif;margin:24px;color:#25221d;background:#faf7ef}h1{color:#8f4d2e}main{max-width:700px;margin:auto;background:#fff;padding:24px}a{color:#145da0}</style>
 </head><body><h1>H3 Visual Entry</h1><p>Editable body text <a href="https://example.com/untouched">original link label</a></p><p><img alt="safe pixel" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="></p><my-widget data-state="locked">Locked island</my-widget></body></html>`;
 
-const debugPort = getFreePort();
-const profileDir = resolve(`.cache/qa-html-profile-${debugPort}`);
-rmSync(profileDir, { recursive: true, force: true });
-mkdirSync(profileDir, { recursive: true });
 const build = spawnSync(process.execPath, [resolve("node_modules/vite/bin/vite.js"), "build"], {
   cwd: root,
   env: { ...process.env, VITE_VIEWRIGHT_BROWSER_QA: "1" },
@@ -59,10 +54,9 @@ const vite = spawn(
     windowsHide: true,
   },
 );
-const browser = spawn(
-  findBrowser(),
-  [
-    "--headless=new",
+// Chrome for Testing with a harness-owned temp profile; closed gracefully in `finally`.
+const browser = await launchChromeForTesting({
+  args: [
     "--disable-gpu",
     "--disable-background-networking",
     "--disable-component-update",
@@ -72,14 +66,10 @@ const browser = spawn(
     "--no-first-run",
     "--force-device-scale-factor=1",
     "--remote-allow-origins=*",
-    `--remote-debugging-port=${debugPort}`,
-    `--user-data-dir=${profileDir}`,
     "--window-size=1100,900",
-    "about:blank",
   ],
-  { stdio: "ignore", windowsHide: true },
-);
-browser.unref?.();
+  profilePrefix: "viewright-html-qa-",
+});
 
 function mouseEvent(cdp, type, x, y, clickCount = 1, buttons = type === "mousePressed" ? 1 : 0) {
   return cdp.send("Input.dispatchMouseEvent", {
@@ -246,7 +236,7 @@ async function setSource(cdp, text = source, marker = "H3 Visual Entry") {
 let cdp;
 try {
   await waitForHttp(appUrl);
-  const page = await waitForPage(debugPort);
+  const page = await waitForPage(browser.port);
   cdp = await connect(page.webSocketDebuggerUrl);
   await cdp.send("Page.enable");
   await cdp.send("Runtime.enable");
@@ -1358,15 +1348,6 @@ try {
   console.log(JSON.stringify({ status: "ok", ...evidence }, null, 2));
 } finally {
   cdp?.close();
-  if (!browser.killed) browser.kill("SIGKILL");
-  if (!vite.killed) vite.kill("SIGKILL");
-  stopProcessTreeByProfile(profileDir);
-  // Chromium can retain its profile lock briefly after forced shutdown on Windows.
-  await sleep(1_000);
-  try {
-    rmSync(profileDir, { recursive: true, force: true, maxRetries: 15, retryDelay: 250 });
-  } catch (error) {
-    // This is test-runner residue, never an HTML acceptance failure; each run gets its own profile.
-    console.warn(`Could not remove browser QA profile: ${error.code ?? error}`);
-  }
+  await browser.close();
+  if (!vite.killed) vite.kill("SIGTERM");
 }

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { launchChromeForTesting } from "@rightkit/qa-chrome";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -11,7 +12,6 @@ import {
   evaluate,
   evaluateJson,
   fail,
-  findBrowser,
   getFreePort,
   key,
   mouseClick,
@@ -19,7 +19,6 @@ import {
   mouseDrag,
   mouseMove,
   screenshot,
-  stopProcessTreeByProfile,
   waitFor,
   waitForAnimationFrames,
   waitForHttp,
@@ -92,11 +91,21 @@ mkdirSync(LOG_DIR, { recursive: true });
 
 async function navigateQa(cdp, url) {
   const navigationToken = `${Date.now()}-${Math.random()}`;
-  await evaluate(
-    cdp,
-    "mark previous QA document",
-    `window.__qaNavigationToken=${JSON.stringify(navigationToken)}`,
-  );
+  // The previous journey can leave the page mid-reload; a missing context is "retry", not failure.
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await evaluate(
+        cdp,
+        "mark previous QA document",
+        `window.__qaNavigationToken=${JSON.stringify(navigationToken)}`,
+      );
+      break;
+    } catch (error) {
+      if (attempt >= 40 || !/context was destroyed|Cannot find context/i.test(String(error)))
+        throw error;
+      await sleep(250);
+    }
+  }
   let settled = false;
   const navigation = cdp.send("Page.navigate", { url }).finally(() => {
     settled = true;
@@ -200,10 +209,6 @@ async function waitForSafeHtmlPreviewContent(cdp) {
 }
 
 const appPort = getFreePort();
-const debugPort = getFreePort();
-const profileDir = resolve(`.cache/qa-cdp-profile-${debugPort}`);
-rmSync(profileDir, { recursive: true, force: true });
-mkdirSync(profileDir, { recursive: true });
 
 const buildFingerprint = qaBuildFingerprint(ROOT);
 const reuseBuild =
@@ -261,24 +266,22 @@ vite.stderr.on("data", (chunk) => viteErr.push(chunk));
 
 async function runBrowserQa() {
   let browser = null;
-  const stop = (signal) => {
-    if (browser && !browser.killed) browser.kill("SIGKILL");
-    if (!vite.killed) vite.kill("SIGKILL");
-    stopProcessTreeByProfile(profileDir);
+  const stop = async (signal) => {
+    await browser?.close().catch(() => {});
+    if (!vite.killed) vite.kill("SIGTERM");
     process.exit(signal === "SIGINT" ? 130 : 143);
   };
-  const onInterrupt = () => stop("SIGINT");
-  const onTerminate = () => stop("SIGTERM");
+  const onInterrupt = () => void stop("SIGINT");
+  const onTerminate = () => void stop("SIGTERM");
   process.once("SIGINT", onInterrupt);
   process.once("SIGTERM", onTerminate);
   try {
     const appUrl = `http://127.0.0.1:${appPort}/?qa=1&doc=md`;
     await waitForHttp(appUrl);
 
-    browser = spawn(
-      findBrowser(),
-      [
-        "--headless=new",
+    // Chrome for Testing with a harness-owned temp profile; closed gracefully in `finally`.
+    browser = await launchChromeForTesting({
+      args: [
         "--no-startup-window",
         "--enable-automation",
         "--disable-gpu",
@@ -293,29 +296,13 @@ async function runBrowserQa() {
         "--no-first-run",
         "--force-device-scale-factor=1",
         "--remote-allow-origins=*",
-        `--remote-debugging-port=${debugPort}`,
-        `--user-data-dir=${profileDir}`,
         `--window-size=${WIDTH},${HEIGHT}`,
-        "about:blank",
       ],
-      { stdio: "ignore", windowsHide: true },
-    );
-    browser.unref?.();
-
-    let browserEndpoint;
-    const endpointDeadline = Date.now() + 30_000;
-    while (!browserEndpoint && Date.now() < endpointDeadline) {
-      try {
-        browserEndpoint = await fetch(`http://127.0.0.1:${debugPort}/json/version`, {
-          signal: AbortSignal.timeout(1_000),
-        }).then((response) => response.json());
-      } catch {
-        await sleep(100);
-      }
-    }
-    if (!browserEndpoint?.webSocketDebuggerUrl)
-      throw new Error("Headless QA browser endpoint unavailable.");
-    const browserControl = await connect(browserEndpoint.webSocketDebuggerUrl);
+      profilePrefix: "viewright-qa-",
+      startTimeoutMs: 30_000,
+    });
+    const profileDir = browser.profileDir;
+    const browserControl = await connect(browser.wsEndpoint);
     const { arguments: browserArguments } = await browserControl.send(
       "Browser.getBrowserCommandLine",
     );
@@ -336,7 +323,7 @@ async function runBrowserQa() {
     );
     await browserControl.send("Target.createTarget", { url: "about:blank", background: true });
     browserControl.close();
-    const page = await waitForPage(debugPort);
+    const page = await waitForPage(browser.port);
     const cdp = await connect(page.webSocketDebuggerUrl);
     const runtimeIssues = [];
     try {
@@ -2751,9 +2738,8 @@ async function runBrowserQa() {
   } finally {
     writeFileSync(join(LOG_DIR, `vite-${appPort}.out.log`), Buffer.concat(viteOut));
     writeFileSync(join(LOG_DIR, `vite-${appPort}.err.log`), Buffer.concat(viteErr));
-    if (browser && !browser.killed) browser.kill("SIGKILL");
-    if (!vite.killed) vite.kill("SIGKILL");
-    stopProcessTreeByProfile(profileDir);
+    await browser?.close().catch(() => {});
+    if (!vite.killed) vite.kill("SIGTERM");
     process.removeListener("SIGINT", onInterrupt);
     process.removeListener("SIGTERM", onTerminate);
   }

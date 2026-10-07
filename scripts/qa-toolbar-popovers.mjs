@@ -1,16 +1,14 @@
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { resolve, join } from "node:path";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { launchChromeForTesting } from "@rightkit/qa-chrome";
+import { resolve } from "node:path";
 import {
   connect,
   evaluate,
   evaluateJson,
-  findBrowser,
   getFreePort,
   key,
   screenshot,
-  stopProcessTreeByProfile,
   waitFor,
   waitForAnimationFrames,
   waitForPage,
@@ -20,16 +18,13 @@ import {
 // Use project's QA runtime & shared browser helpers; only disposable buffers are used.
 const appPort = getFreePort();
 const url = `http://127.0.0.1:${appPort}/?qa=1`;
-const port = getFreePort();
-const profile = mkdtempSync(join(tmpdir(), "viewright-toolbar-"));
 const out = resolve(".gstack/qa-reports/toolbars");
 mkdirSync(out, { recursive: true });
 mkdirSync(".qa-corpus", { recursive: true });
 writeFileSync(".qa-corpus/toolbar-check.mdx", "# Toolbar check\n\nFind this sentence.\n");
-const browser = spawn(
-  findBrowser(),
-  [
-    "--headless=new",
+// Chrome for Testing with a harness-owned temp profile; closed gracefully in `finally`.
+const browser = await launchChromeForTesting({
+  args: [
     "--disable-background-networking",
     "--disable-component-update",
     "--disable-extensions",
@@ -37,12 +32,10 @@ const browser = spawn(
     "--disable-gpu",
     "--no-first-run",
     "--no-default-browser-check",
-    `--remote-debugging-port=${port}`,
-    `--user-data-dir=${profile}`,
-    "about:blank",
   ],
-  { stdio: "ignore", windowsHide: true },
-);
+  profilePrefix: "viewright-toolbar-",
+});
+const port = browser.port;
 console.log(JSON.stringify({ event: "toolbar-qa-start", appPort, browserPort: port }));
 const results = [];
 const runtimeErrors = [];
@@ -463,14 +456,8 @@ try {
     }),
   );
   cdp?.close();
-  browser.kill("SIGKILL");
-  stopProcessTreeByProfile(profile);
+  await browser.close();
   server.kill("SIGTERM");
-  try {
-    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
-  } catch (error) {
-    console.warn(`Profile cleanup: ${error.message}`);
-  }
   writeFileSync(resolve(out, "server.log"), Buffer.concat(serverLog));
   writeFileSync(resolve(out, "runtime-errors.json"), JSON.stringify(runtimeErrors, null, 2));
 }
