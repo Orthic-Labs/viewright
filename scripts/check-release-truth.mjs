@@ -177,7 +177,8 @@ if (
   failures.push("rightkit:package:win must remain the Windows config hook");
 }
 if (
-  packageJson.scripts?.["rightkit:package:mac"] !== "bash scripts/build-mac-notarized.sh --finalize-right-release"
+  packageJson.scripts?.["rightkit:package:mac"] !==
+  "bash scripts/build-mac-notarized.sh --finalize-right-release"
 ) {
   failures.push("rightkit:package:mac must remain the macOS config hook");
 }
@@ -190,8 +191,35 @@ if (packageJson.scripts?.["build:linux:local:unsigned"] !== "tauri build --bundl
 if (packageJson.scripts?.["release:truth"] !== "node scripts/check-release-truth.mjs") {
   failures.push('package.json script "release:truth" must run scripts/check-release-truth.mjs');
 }
-if (packageJson.devDependencies?.["@rightkit/release"] !== "0.2.118") {
-  failures.push("package.json must pin @rightkit/release 0.2.118");
+// Version-agnostic: the declared pin must be exact, installed, and a release the installed
+// @rightkit/release manifest lists (current, staged or legacy). `right-release doctor` enforces the
+// same contract; this keeps the check from needing an edit on every release bump.
+const declaredRelease = packageJson.devDependencies?.["@rightkit/release"];
+if (!/^\d+\.\d+\.\d+$/.test(declaredRelease ?? "")) {
+  failures.push("package.json must pin @rightkit/release to an exact version");
+} else {
+  const installedPath = "node_modules/@rightkit/release/package.json";
+  const manifestPath = "node_modules/@rightkit/release/rightkit-versions.json";
+  const installed = existsSync(join(ROOT, installedPath))
+    ? JSON.parse(read(installedPath)).version
+    : null;
+  if (installed !== declaredRelease) {
+    failures.push(
+      `installed @rightkit/release ${installed ?? "missing"} must equal declared ${declaredRelease}`,
+    );
+  } else if (existsSync(join(ROOT, manifestPath))) {
+    const manifest = JSON.parse(read(manifestPath));
+    const allowed = [
+      manifest.npm?.["@rightkit/release"],
+      manifest.stagedNpm?.["@rightkit/release"],
+      ...(manifest.legacyNpm?.["@rightkit/release"] ?? []),
+    ];
+    if (!allowed.includes(declaredRelease)) {
+      failures.push(
+        `@rightkit/release ${declaredRelease} is not listed in its own version manifest`,
+      );
+    }
+  }
 }
 if (releaseConfig.targets.mac.package?.args?.[1] !== "rightkit:package:mac") {
   failures.push("RightKit macOS target must use the internal macOS package hook");
