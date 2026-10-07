@@ -441,7 +441,8 @@ function savedExecutionEvidence() {
     finalBlocks.find(
       (block) =>
         /run-vitest\.mjs run/.test(block.command ?? "") &&
-        !/test-tooling-e2e|test-runtime-config-e2e/.test(block.command ?? ""),
+        // The edge command itself names these suites in --exclude; skip only runs OF them.
+        !/run\s+scripts\/test-(?:tooling|runtime-config)-e2e/.test(block.command ?? ""),
     ) ?? reportBlocks(fallbackPath)[0];
   if (!edgeBlock) return null;
   const toolingPath = resolve(cache, "tooling-e2e-r4.log");

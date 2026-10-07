@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useOptionalBlockDrafts } from "../../../app/BlockDraftContext";
 import { createBlockDraftRegistry } from "../../../app/blockDrafts";
 import type { BlockDraftRegistry, BlockDraftSnapshot } from "../../../app/blockDrafts";
@@ -16,13 +16,6 @@ export function useMarkdownBlockDraft(
     return createBlockDraftRegistry();
   }, [outerRegistry]);
   const registry = (outerRegistry ?? fallbackRegistry) as BlockDraftRegistry;
-  const mountedRef = useRef(true);
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
   const identity = useMemo(
     () => ({
       documentPath: core.state.documentId,
@@ -47,7 +40,10 @@ export function useMarkdownBlockDraft(
       sourceRange: { start: range.from, end: range.to },
       originalText: original,
       commit: (draft) => {
-        if (!mountedRef.current)
+        // The block editor unmounts whenever its tab goes to the background, but a pane holding a
+        // draft stays live (drafts are protected from eviction), so its document core does too.
+        // Commit through that core; refuse only once the core itself is gone.
+        if (core.state.lifecycle !== "ready")
           return {
             ok: false as const,
             kind: "stale" as const,

@@ -26,7 +26,7 @@ export function QuitConfirm({
   dirtyNames: string[];
   onQuit: () => void;
   onQuitWithoutSaving?: () => void;
-  onSaveAll?: () => void;
+  onSaveAll: () => void;
   onCancel: () => void;
 }) {
   return (
@@ -60,23 +60,13 @@ export function QuitConfirm({
         >
           Quit without saving
         </button>
-        {onSaveAll ? (
-          <button
-            type="button"
-            onClick={onSaveAll}
-            className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30"
-          >
-            Save All
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={onQuit}
-            className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30"
-          >
-            Quit
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={onSaveAll}
+          className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30"
+        >
+          Save All
+        </button>
       </div>
     </ModalShell>
   );

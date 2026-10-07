@@ -2,20 +2,20 @@
 
 Last updated: 2026-10-07
 
-## RightKit phase 1 (Mac) — source verified, not committed
+## RightKit phase 1 (Mac) — source verified, committed & pushed
 
 - Exact pins: `@rightkit/media-ui` 0.2.4, `@rightkit/pdf-ui` 0.1.1, `@rightkit/doc-render` 0.1.2, `@rightkit/release` 0.2.118 (doc-render/pdf-ui now load under plain Node ESM; Vitest inline workaround removed).
 - Image viewer/editor now `@rightkit/media-ui/image` via `src/documents/ImageDocument.tsx` (adapters + DocBar capsule portal) and host CSS in `src/styles/index.css`; local `src/documents/image/**` deleted. Parity vs HEAD: CDP screenshots of 10 states × light/dark (incl. sibling-pager hover) max channel delta 2/255; computed styles of every control match.
 - doc-render replaces local detectors (`hintPrefixes: ["viewright"]` in `src/documents/markdown/semanticBlocks.ts`), remark wiki-link/citations/def-list plugins, Shiki highlighter, citation formatter, footnote & heading-slug builders. ViewRight keeps its parser (`==highlight==`), safe-HTML sanitizer, HTML viewer.
 - pdf-ui replaces link service, thumbnail window, render keepalive, DPR/rotation/timeout helpers and wasm URL; ViewRight keeps its PDF viewer (edit/OCR/native pane) and copper find highlight.
 - Not adopted (ViewRight keeps own): app-shell sidebar (explorer shell is locked), theme, settings-ui, onboarding/legal gate, i18n.
-- Evidence: typecheck, lint, build, module-graph guard, tooling e2e 8/8, 23 browser journeys PASS (`large` passes alone; times out only at the end of a 24-journey session). The protected math-save journey still fails from the in-flight test-consolidation change, not RightKit.
+- Evidence: typecheck, lint, build, module-graph guard, tooling e2e 8/8, image/formats/PDF/Markdown browser journeys PASS; CDP screenshots of 10 image states × light/dark match the pre-migration build (max channel delta 2/255). Installed native Mac/Windows acceptance not run.
 
 
 ## E2E test consolidation — ongoing
 
-- Wave 3 (2026-10-07): Vitest down from 500 cases / 68 files to 93 / 27; 401 cases replaced by 78 registered browser journeys across eight `scripts/qa-*-e2e.mjs` modules plus the shared fake native host `scripts/qa-native-host.mjs`. Ledger, defects fixed & open items: `docs/TEST_CONSOLIDATION_WAVE3_2026-10-07.md`. Remaining isolated: 22 approved + 31 needing native-host journeys + 29 exception/dead-code candidates; Rust 18 approved.
-- Wave 3 fixed four product defects the journeys exposed: all-tabs Find stepping, TXT scroll on tab switch, tab-strip roving after off-strip activation, Settings Reset clearing the legal receipt.
+- Wave 3 (2026-10-07) complete: Vitest down from 500 cases / 68 files to 31 / 14, all approved exceptions; repository-wide isolated cases 49 (31 Vitest + 18 Rust) under the 50-case cap, `test-inventory --check-policy` PASS. 434 cases replaced by 95 registered browser journeys (`scripts/qa-e2e-journeys.json`) across twelve `scripts/qa-*-e2e.mjs` modules on the shared fake native host `scripts/qa-native-host.mjs`; 18 internal/dead-code cases deleted. Ledger, fixes & open items: `docs/TEST_CONSOLIDATION_WAVE3_2026-10-07.md`.
+- Wave 3 fixed eight product defects the journeys exposed: all-tabs Find stepping, TXT scroll on tab switch, tab-strip roving after off-strip activation, Settings Reset clearing the legal receipt, HTML entry discard leaving stale text, HTML address dirty marker lag, stacked Markdown strikethrough inserting literal `~~`, and block drafts in background Markdown tabs failing to commit on Close All / Quit Save All (also present in published 0.1.111).
 - 420 original cases deleted across 50 files: 367 browser-E2E replacements, 40 integration replacements & 13 redundant oracle cases; net root-suite reduction 418. Exact names, mappings & receipts: `docs/TEST_QUALITY_INVENTORY_2026-10-06.md` & `docs/TESTING.md`.
 - Integrated browser run `reduction-browser-integrated-r60.log` PASS with zero runtime issues: HTML authoring/Find, Markdown corpus/commands/structural/tables/source maps, PDF/image/lifecycle, native tab reorder & 21-tab stress.
 - DOCX table workflow `docx-authoring-r65.log` PASS: native keyboard dimensions, painted 3×4 table, actual saved ZIP dimensions & exact saved-hash fresh reopen. Registered in default browser suite; saved-byte IPC boundary uses disposable QA profile.

@@ -1113,7 +1113,13 @@ export function HtmlDocument({
     setSafeTarget,
   });
 
-  const activeDirty = dirtyPagePaths.includes(activePath);
+  // Entry edits update App's store without re-rendering App, so `dirtyPagePaths` lags them until the
+  // next navigation; the locally parked commit is the immediate signal for the entry page.
+  const activeDirty = onEntry
+    ? committedSource !== null
+      ? committedSource !== text
+      : dirtyPagePaths.includes(activePath)
+    : dirtyPagePaths.includes(activePath);
   const subLoaded = onEntry || !!pageBuffers[activePath];
   // Key that flips when the preview SHOULD reload: navigation, a sub-page finishing its disk load,
   // and any save/apply/discard (applyNonce). Edits to the buffer do not change it.
@@ -1715,7 +1721,12 @@ export function HtmlDocument({
             onStartResize={startResize}
             onActiveSourceChange={onActiveSourceChange}
             onActiveSave={onActiveSave}
-            onDiscardPage={() => onDiscardPage(entryPath, activePath)}
+            onDiscardPage={() => {
+              // An entry discard reverts App's store without re-rendering this pane's `text`
+              // prop, so the parked local commit must be dropped here or it stays on screen.
+              if (onEntry) setCommittedSource(null);
+              onDiscardPage(entryPath, activePath);
+            }}
             registerSearchProvider={registerSearchProvider}
             findBar={findBar}
             findMode={findMode}

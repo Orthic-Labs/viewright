@@ -699,6 +699,23 @@ export async function runDraftCloseAll(cdp, navigate) {
   );
   receipts.saveAllPersistsEveryDocument = true;
 
+  // Save All with the draft in a background tab: it is committed through that tab's live document.
+  base = await prepare({ draftIn: "second" });
+  await ui.click(`[data-vr-tab-path=${J(MD_PATH)}]`);
+  await s.until(
+    "first Markdown tab active over the background draft",
+    `document.querySelector('${TAB}')?.dataset.vrTabPath === ${J(MD_PATH)}`,
+  );
+  await closeAllViaOverview();
+  await ui.button("Save All", CLOSE_ALL_ALERT);
+  await s.until("all Markdown tabs closed after background Save All", allClosed);
+  assert(
+    (await s.disk(MERMAID_PATH)).includes("draft-all-second") &&
+      (await s.disk(MD_PATH)).includes("# Source editor QA plain-first"),
+    "Save All did not persist the background draft",
+  );
+  receipts.saveAllCommitsBackgroundDraft = true;
+
   // First document in path order has the stale draft: the sequence stops there, writes nothing,
   // and closes nothing.
   base = await prepare({ draftIn: "first", stale: true });

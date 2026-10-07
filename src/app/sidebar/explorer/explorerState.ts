@@ -89,14 +89,6 @@ export function saveExplorerPersisted(patch: Partial<ExplorerPersisted>): void {
   }, 300);
 }
 
-/** Test-only: drop the module cache + pending write so each spec hydrates from its own mock. */
-export function resetExplorerPersistedForTests(): void {
-  cache = null;
-  mutated = false;
-  if (writeTimer != null) window.clearTimeout(writeTimer);
-  writeTimer = null;
-}
-
 // ── Path helpers (separator-agnostic; the tree sees both / and \ paths) ──────
 
 /** Case-insensitive "is `child` strictly inside `dir`" on path segments. */

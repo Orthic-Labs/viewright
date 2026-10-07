@@ -77,6 +77,24 @@
     "scripts/qa-text-misc-e2e.mjs#runHtmlSourceImagePaste",
     "scripts/qa-text-misc-e2e.mjs#runWrappedLineGutterSelection",
     "scripts/qa-search-shortcuts-e2e.mjs#runFindAcrossTabsSteppingE2E",
-    "scripts/qa-text-misc-e2e.mjs#runTextViewStateRestore"
+    "scripts/qa-text-misc-e2e.mjs#runTextViewStateRestore",
+    "scripts/qa-launch-session-e2e.mjs#runOpenFileEventOnce",
+    "scripts/qa-launch-session-e2e.mjs#runSessionRestoreActiveFirst",
+    "scripts/qa-launch-session-e2e.mjs#runLaunchBeforeSession",
+    "scripts/qa-launch-session-e2e.mjs#runLaunchSeveralFiles",
+    "scripts/qa-launch-session-e2e.mjs#runLaunchStartupRaces",
+    "scripts/qa-launch-session-e2e.mjs#runLaunchWithRestoreOff",
+    "scripts/qa-sidebar-native-e2e.mjs#runSidebarPinned",
+    "scripts/qa-sidebar-native-e2e.mjs#runSidebarSearchNative",
+    "scripts/qa-sidebar-native-e2e.mjs#runExplorerNative",
+    "scripts/qa-sidebar-native-e2e.mjs#runWindowControlsNative",
+    "scripts/qa-sidebar-native-e2e.mjs#runMacMarkdownMenuNative",
+    "scripts/qa-html-session-e2e.mjs#runHtmlSessionDirtyModelE2E",
+    "scripts/qa-html-session-e2e.mjs#runHtmlSubpageSavePendingE2E",
+    "scripts/qa-html-session-e2e.mjs#runHtmlSubpageConflictKeepE2E",
+    "scripts/qa-drafts-native-e2e.mjs#runDraftQuitFlows",
+    "scripts/qa-drafts-native-e2e.mjs#runDraftNativeInterrupts",
+    "scripts/qa-drafts-native-e2e.mjs#runDraftNativeWriteRaces",
+    "scripts/qa-drafts-native-e2e.mjs#runDraftNativePdfSaves"
   ]
 }

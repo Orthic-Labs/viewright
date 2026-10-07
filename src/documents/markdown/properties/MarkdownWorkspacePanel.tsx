@@ -318,9 +318,21 @@ export function MarkdownWorkspacePanel({
       return;
     }
     const sel = captured ?? selection ?? { anchor: getInsertAt(), head: getInsertAt() };
-    const from = Math.min(sel.anchor, sel.head);
-    const to = Math.max(sel.anchor, sel.head);
+    let from = Math.min(sel.anchor, sel.head);
+    let to = Math.max(sel.anchor, sel.head);
     const src = core.snapshot().logicalSource;
+    // A selection that ends at the edge of styled text maps to a source range that can include the
+    // closing (or opening) emphasis delimiters, e.g. `text***` for selected "text" in ***text***.
+    // Wrapping that range would interleave the new delimiters with the existing ones, so trim edge
+    // delimiters the rendered selection does not contain.
+    const view = getEditorView?.();
+    const rendered =
+      view && !view.state.selection.empty
+        ? view.state.doc.textBetween(view.state.selection.from, view.state.selection.to)
+        : "";
+    const isDelimiter = (char: string | undefined) => !!char && "*_~=`".includes(char);
+    while (to > from && isDelimiter(src[to - 1]) && !rendered.endsWith(src[to - 1])) to -= 1;
+    while (from < to && isDelimiter(src[from]) && !rendered.startsWith(src[from])) from += 1;
     const selected = src.slice(from, to) || placeholder;
     const insert = `${before}${selected}${after}`;
     const selectionStart = from + before.length;

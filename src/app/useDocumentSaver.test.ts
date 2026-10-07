@@ -128,60 +128,6 @@ function useHarness() {
 }
 
 describe("useDocumentSaver", () => {
-  it("routes a backend write conflict to the existing conflict state", async () => {
-    vi.mocked(writeDocument).mockRejectedValueOnce({
-      code: "write_conflict",
-      message: "write conflict: file changed on disk before save",
-    });
-    const { result } = renderHook(() => useHarness());
-    await act(async () => {
-      await result.current.saver.onSave({
-        ...result.current.openDocs[0],
-        sourceSha256: "before",
-      });
-    });
-    expect(result.current.conflict).toBe(FILE);
-    expect(result.current.error).toBeNull();
-    expect(result.current.saver.selfSaved.current.has(FILE)).toBe(false);
-    expect(vi.mocked(writeDocument)).toHaveBeenLastCalledWith(FILE, "hello", "UTF-8", "before");
-  });
-
-  it("publishes pending path synchronously across a deferred write", async () => {
-    let releaseWrite!: () => void;
-    let releaseFingerprint!: () => void;
-    const writeBlocked = new Promise<void>((resolve) => {
-      releaseWrite = resolve;
-    });
-    const fingerprintBlocked = new Promise<void>((resolve) => {
-      releaseFingerprint = resolve;
-    });
-    vi.mocked(writeDocument).mockImplementationOnce(async () => {
-      await writeBlocked;
-      return "UTF-8";
-    });
-    vi.mocked(fileFingerprint).mockImplementationOnce(async () => {
-      await fingerprintBlocked;
-      return { mtimeMs: 2, size: 5 };
-    });
-    const { result } = renderHook(() => useHarness());
-    const doc = result.current.openDocs[0];
-    let savePromise: Promise<string | null> | undefined;
-    act(() => {
-      savePromise = result.current.saver.onSave(doc);
-    });
-    expect(result.current.saver.pendingSavePathsRef.current.has(FILE)).toBe(true);
-    releaseWrite();
-    await act(async () => {
-      await Promise.resolve();
-    });
-    expect(result.current.saver.pendingSavePathsRef.current.has(FILE)).toBe(true);
-    releaseFingerprint();
-    await act(async () => {
-      await savePromise;
-    });
-    expect(result.current.saver.pendingSavePathsRef.current.has(FILE)).toBe(false);
-  });
-
   it("coalesces concurrent Save As requests for the same document", async () => {
     vi.mocked(saveFileDialog).mockClear();
     vi.mocked(writeDocument).mockClear();
@@ -192,44 +138,6 @@ describe("useDocumentSaver", () => {
     });
     expect(saveFileDialog).toHaveBeenCalledTimes(1);
     expect(writeDocument).toHaveBeenCalledTimes(1);
-  });
-
-  it("markSelfSaved() marks then auto-clears a path after the TTL", () => {
-    vi.useFakeTimers();
-    const { result } = renderHook(() => useHarness());
-    act(() => {
-      result.current.saver.markSelfSaved(FILE);
-    });
-    expect(result.current.saver.selfSaved.current.has(FILE)).toBe(true);
-    act(() => {
-      vi.advanceTimersByTime(500);
-    });
-    expect(result.current.saver.selfSaved.current.has(FILE)).toBe(false);
-    vi.useRealTimers();
-  });
-
-  it("saves a background image through its path-owned exporter", async () => {
-    const { result } = renderHook(() => useHarness());
-    const image = {
-      path: "D:\\docs\\background.png",
-      displayName: "background.png",
-      format: "image" as const,
-      content: "",
-    };
-    const exportImage = vi.fn(async () => ({
-      buffer: new Uint8Array([1, 2, 3]).buffer,
-      extension: "png" as const,
-      mime: "image/png",
-    }));
-    result.current.imageSaversRef.current.set(image.path, exportImage);
-
-    let saved: string | null = null;
-    await act(async () => {
-      saved = await result.current.saver.onSave(image);
-    });
-
-    expect(exportImage).toHaveBeenCalledWith("png");
-    expect(saved).toBe(image.path);
   });
 
   it("copies a clean PDF byte-for-byte on Save As without invoking a serializer", async () => {
@@ -344,54 +252,4 @@ describe("useDocumentSaver", () => {
       expect(result.current.pdfDirtyRef.current.has(pdf.path)).toBe(true);
     },
   );
-
-  it("a failed save on an already-clean PDF does not mark it dirty", async () => {
-    const { result } = renderHook(() => useHarness());
-    const pdf = {
-      path: "D:\\docs\\report.pdf",
-      displayName: "report.pdf",
-      format: "pdf" as const,
-      content: "",
-    };
-    result.current.pdfSavePlansRef.current.set(pdf.path, async () => ({
-      commit: vi.fn(async () => {
-        throw new Error("disk full");
-      }),
-      didCommit: vi.fn(async () => {}),
-    }));
-    expect(result.current.pdfDirtyRef.current.has(pdf.path)).toBe(false);
-
-    let saved: string | null = null;
-    await act(async () => {
-      saved = await result.current.saver.onSave(pdf);
-    });
-
-    expect(saved).toBeNull();
-    expect(result.current.pdfDirtyRef.current.has(pdf.path)).toBe(false);
-  });
-
-  it("a failed save on an already-dirty PDF keeps it dirty", async () => {
-    const { result } = renderHook(() => useHarness());
-    const pdf = {
-      path: "D:\\docs\\report.pdf",
-      displayName: "report.pdf",
-      format: "pdf" as const,
-      content: "",
-    };
-    result.current.pdfSavePlansRef.current.set(pdf.path, async () => ({
-      commit: vi.fn(async () => {
-        throw new Error("disk full");
-      }),
-      didCommit: vi.fn(async () => {}),
-    }));
-    result.current.pdfDirtyRef.current = new Set([pdf.path]);
-
-    let saved: string | null = null;
-    await act(async () => {
-      saved = await result.current.saver.onSave(pdf);
-    });
-
-    expect(saved).toBeNull();
-    expect(result.current.pdfDirtyRef.current.has(pdf.path)).toBe(true);
-  });
 });

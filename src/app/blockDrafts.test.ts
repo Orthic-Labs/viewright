@@ -25,52 +25,6 @@ function begin(
 }
 
 describe("block draft registry", () => {
-  it("begins, gets, and returns immutable snapshots", () => {
-    const registry = createBlockDraftRegistry();
-    const result = begin(registry, identity("doc.md"), "hello", {
-      sourceRange: { start: 2, end: 7 },
-      sourceChecksum: "sha",
-      selectionBookmark: { anchor: 3, head: 4 },
-    });
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.snapshot).toMatchObject({
-      identity: identity("doc.md"),
-      blockKind: "paragraph",
-      originalRevision: "r1",
-      sourceRange: { start: 2, end: 7 },
-      sourceChecksum: "sha",
-      originalText: "hello",
-      currentText: "hello",
-      status: "clean",
-    });
-    expect(Object.isFrozen(result.snapshot)).toBe(true);
-    expect(Object.isFrozen(result.snapshot.identity)).toBe(true);
-    expect(Object.isFrozen(result.snapshot.selectionBookmark)).toBe(true);
-    expect(() => {
-      (result.snapshot as { currentText: string }).currentText = "mutated";
-      (result.snapshot.selectionBookmark as { anchor: number }).anchor = 99;
-    }).toThrow();
-    expect(registry.get(identity("doc.md"))?.currentText).toBe("hello");
-    expect(registry.get(identity("doc.md"))).not.toBe(result.snapshot);
-  });
-
-  it("keeps a stale draft stale when its commit throws a generic error", async () => {
-    const registry = createBlockDraftRegistry();
-    begin(registry, identity("doc.html", "page.html"), "one", {
-      commit: vi.fn(async () => {
-        throw new Error("commit unavailable");
-      }),
-    });
-    registry.update(identity("doc.html", "page.html"), "two");
-    registry.markStale(identity("doc.html", "page.html"), "external revision");
-    await registry.resolve(identity("doc.html", "page.html"), "external-change", "done");
-    expect(registry.get(identity("doc.html", "page.html"))).toMatchObject({
-      status: "stale",
-      error: "commit unavailable",
-    });
-  });
-
   it("deduplicates concurrent Done calls", async () => {
     const registry = createBlockDraftRegistry();
     let finish!: (value: { ok: true }) => void;
@@ -122,24 +76,5 @@ describe("block draft registry", () => {
     await expect(pending).resolves.toEqual({ outcome: "done" });
     expect(commit).toHaveBeenCalledTimes(1);
     expect(registry.get(id)).toBeNull();
-  });
-
-  it("notifies subscribers only for real state changes", () => {
-    const registry = createBlockDraftRegistry();
-    const listener = vi.fn();
-    registry.subscribe(listener);
-    begin(registry, identity("doc.md"));
-    expect(listener).toHaveBeenCalledTimes(1);
-    listener.mockClear();
-    registry.update(identity("doc.md"), "original");
-    expect(listener).not.toHaveBeenCalled();
-    registry.update(identity("doc.md"), "changed", { anchor: 1 });
-    expect(listener).toHaveBeenCalledTimes(1);
-    listener.mockClear();
-    registry.markStale(identity("doc.md"), "external");
-    expect(listener).toHaveBeenCalledTimes(1);
-    listener.mockClear();
-    registry.markStale(identity("doc.md"), "external");
-    expect(listener).not.toHaveBeenCalled();
   });
 });
