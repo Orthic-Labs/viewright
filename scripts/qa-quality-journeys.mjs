@@ -271,18 +271,22 @@ export async function runQualityJourneys(cdp, navigate, { onlyHtmlFind = false }
       "keyboard close removes last buffer",
       `JSON.stringify([...document.querySelectorAll('[data-vr-tab-path]')].map(el=>el.dataset.vrTabPath)) === ${JSON.stringify(JSON.stringify(paths.slice(0, -1)))}`,
     );
-    // Untitled buffers are discarded, intentionally excluded from reopen history.
-    await key(cdp, "1", "Digit1", 49, 2);
-    await selected(0);
+    // Untitled buffers are discarded, intentionally excluded from reopen history. Earlier journey
+    // steps leave untitled tabs ahead of the file-backed fixture, so address it by identity.
+    const fileIndex = paths.findIndex((path) => !path.startsWith("untitled:"));
+    if (fileIndex < 0 || fileIndex > 7)
+      throw new Error(`File-backed tab index unusable: ${fileIndex}`);
+    await key(cdp, String(fileIndex + 1), `Digit${fileIndex + 1}`, 49 + fileIndex, 2);
+    await selected(fileIndex);
     await ui.shortcut("w");
     await waitFor(
       cdp,
       "file-backed tab closes",
-      `!document.querySelector('[data-vr-tab-path][aria-selected="true"]')?.dataset.vrTabPath.includes('scratch')`,
+      `!document.querySelector('[data-vr-tab-path][aria-selected="true"]')?.dataset.vrTabPath.includes('scratch') && ![...document.querySelectorAll('[data-vr-tab-path]')].some(el => el.dataset.vrTabPath === ${JSON.stringify(paths[fileIndex])})`,
     );
     await reopen();
-    await selected(0);
-    const restored = [...paths.slice(1, -1), paths[0]];
+    await selected(fileIndex);
+    const restored = [...paths.slice(0, -1).filter((_, i) => i !== fileIndex), paths[fileIndex]];
     await waitFor(
       cdp,
       "file reopen appends exact original identity",

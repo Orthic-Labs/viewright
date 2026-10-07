@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
 
 const suites = [
   [
@@ -14,6 +15,21 @@ const suites = [
   ["checkout-http", "scripts/qa-functions-consolidation.mjs"],
   ["documents-browser", "scripts/qa-browser-functional.mjs", "--reuse-build"],
 ];
+
+// Registered module journeys run in short browser sessions of their own: one long session
+// accumulates enough page churn that late journeys time out, independent of what they test.
+const JOURNEY_CHUNK = 12;
+const moduleJourneys = JSON.parse(readFileSync("scripts/qa-e2e-journeys.json", "utf8")).journeys;
+for (let index = 0; index < moduleJourneys.length; index += JOURNEY_CHUNK) {
+  suites.push([
+    `documents-journeys-${index / JOURNEY_CHUNK + 1}`,
+    "scripts/qa-browser-functional.mjs",
+    "--reuse-build",
+    "--keep-going",
+    "--journey",
+    moduleJourneys.slice(index, index + JOURNEY_CHUNK).join(","),
+  ]);
+}
 
 for (const [suite, ...args] of suites) {
   console.log(JSON.stringify({ event: "e2e_suite_started", suite }));

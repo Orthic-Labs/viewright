@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -113,7 +113,8 @@ async function navigateQa(cdp, url) {
   }
   await Promise.race([
     navigation,
-    sleep(10_000).then(() => {
+    // A cold profile's first navigation (fresh build, fonts, wasm) can take well over 10s.
+    sleep(30_000).then(() => {
       throw new Error(`Timed out navigating browser QA to ${url}`);
     }),
   ]);
@@ -633,22 +634,6 @@ async function runBrowserQa() {
         );
       }
 
-      const moduleJourneys = JSON.parse(
-        readFileSync(resolve("scripts/qa-e2e-journeys.json"), "utf8"),
-      ).journeys;
-      for (const spec of moduleJourneys) {
-        const [modulePath, exportName] = spec.split("#");
-        const run = (await import(pathToFileURL(resolve(modulePath)).href))[exportName];
-        if (!run) throw new Error(`Missing E2E journey export: ${spec}`);
-        const issueStart = runtimeIssues.length;
-        const receipt = await run(cdp, (doc) =>
-          navigateQa(cdp, `http://127.0.0.1:${appPort}/?qa=1&qaQuality=1&doc=${doc}`),
-        );
-        const issues = runtimeIssues.slice(issueStart);
-        if (issues.length) throw new Error(`${spec} runtime errors: ${JSON.stringify(issues)}`);
-        consolidation[spec] = receipt;
-      }
-
       const routeChecks = [
         ["md", "source-notes", "viewright-functional-md.png"],
         ["txt", "scratch", "viewright-functional-txt.png"],
@@ -1141,12 +1126,16 @@ async function runBrowserQa() {
             "open markdown source",
             `document.querySelector('button[aria-label="Show raw Markdown source"]')?.click()`,
           );
-          await waitFor(cdp, "md source editor visible", `!!document.querySelector('.cm-editor')`);
+          await waitFor(
+            cdp,
+            "md source editor visible",
+            `!!document.querySelector('[data-vr-pane-state="active"] .cm-editor')`,
+          );
           const sourceLayout = await evaluateJson(
             cdp,
             "md source full-window layout",
             `(() => {
-            const sourceEditor = document.querySelector('.cm-editor');
+            const sourceEditor = document.querySelector('[data-vr-pane-state="active"] .cm-editor');
             const sourceSection = sourceEditor?.closest('section');
             const surface = sourceSection?.parentElement;
             const liveEditor = surface?.querySelector('[aria-label="Markdown Hybrid editor"]');
@@ -1177,7 +1166,7 @@ async function runBrowserQa() {
           const sourceAfterBackspace = await evaluateJson(
             cdp,
             "md source after backspace",
-            `document.querySelector('.cm-content')?.textContent ?? ''`,
+            `document.querySelector('[data-vr-pane-state="active"] .cm-content')?.textContent ?? ''`,
           );
           if (sourceAfterBackspace.includes(backspaceSourceNeedle)) {
             throw new Error(
@@ -1946,12 +1935,16 @@ async function runBrowserQa() {
       })()`,
       );
       await runTableMenuAction("Table", "Open exact table source");
-      await waitFor(cdp, "Markdown exact table source", `!!document.querySelector('.cm-editor')`);
+      await waitFor(
+        cdp,
+        "Markdown exact table source",
+        `!!document.querySelector('[data-vr-pane-state="active"] .cm-editor')`,
+      );
       const tableSourceRoundTrip = await evaluateJson(
         cdp,
         "Markdown exact table source shape",
         `(() => {
-        const source = [...document.querySelectorAll('.cm-content .cm-line')]
+        const source = [...document.querySelectorAll('[data-vr-pane-state="active"] .cm-content .cm-line')]
           .map((line) => line.textContent ?? '')
           .join('\\n');
         const tableLines = source.split('\\n').filter((line) => line.startsWith('|'));
@@ -2149,7 +2142,7 @@ async function runBrowserQa() {
         cdp,
         "Mermaid exact Source fallback",
         `(() => {
-        const source = document.querySelector('.cm-content')?.textContent ?? '';
+        const source = document.querySelector('[data-vr-pane-state="active"] .cm-content')?.textContent ?? '';
         return document.querySelector('button[aria-label="Show live editor"]')
           && source.includes('qaBrowserEdit');
       })()`,

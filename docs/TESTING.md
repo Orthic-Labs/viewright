@@ -14,7 +14,7 @@ Delete superseded cases after replacement workflows pass. Record exact deleted f
 - `pnpm qa:functional:browser`: browser portfolio independently.
 - `pnpm qa:functional:browser -- --reuse-build --journey <names>`: focused browser workflows; comma-separated names run sequentially.
 - `--keep-going`: focused diagnostic runs collect each failure, then fail overall.
-- `pnpm qa:functional:browser -- --reuse-build --journey "scripts/qa-x-e2e.mjs#runX"`: run one exported journey module directly. Registered module journeys ([`scripts/qa-e2e-journeys.json`](../scripts/qa-e2e-journeys.json)) run in the default browser suite.
+- `pnpm qa:functional:browser -- --reuse-build --journey "scripts/qa-x-e2e.mjs#runX"`: run one exported journey module directly. Registered module journeys ([`scripts/qa-e2e-journeys.json`](../scripts/qa-e2e-journeys.json)) run in `pnpm test:e2e` as short browser sessions of 12 (`documents-journeys-N`).
 - `VIEWRIGHT_QA_ARTIFACT_DIR=<dir>`: isolate a run's QA build & receipts, so parallel runs never share a build.
 - Journeys that need native-only behaviour (OS events, quit, sessions, file system, updater) use the in-page fake native host [`scripts/qa-native-host.mjs`](../scripts/qa-native-host.mjs); extend it through `installNativeHost` config, never with production hooks.
 - `pnpm qa:functional:browser -- --reuse-build --journey docx-corpus-consolidation --case <fixture-name>`: one imported DOCX corpus workflow.

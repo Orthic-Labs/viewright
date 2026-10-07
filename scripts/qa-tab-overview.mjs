@@ -111,18 +111,22 @@ export async function checkTabOverview(cdp) {
     "Text chip selector",
     `(() => {
     const chips = [...document.querySelectorAll('.vr-ov-chip')];
-    return chips.findIndex(el => el.textContent.trim() === 'Text 4') + 1;
+    const index = chips.findIndex(el => /^Text \\d+$/.test(el.textContent.trim()));
+    return index < 0 ? null : { index: index + 1, count: Number(chips[index].textContent.trim().slice(5)) };
   })()`,
   );
-  if (!textChip) throw new Error("Text format count does not match four buffers");
-  await click(`.vr-ov-chip:nth-child(${textChip})`);
+  // The chip counts every open text buffer; the workflow needs at least the four it created.
+  if (!textChip || textChip.count < 4 || textChip.count >= before.paths.length)
+    throw new Error(`Text format chip missing or wrong: ${JSON.stringify(textChip)}`);
+  const textCount = textChip.count;
+  await click(`.vr-ov-chip:nth-child(${textChip.index})`);
   await waitFor(
     cdp,
-    "type filter isolates four blank buffers",
+    "type filter isolates the text buffers",
     `
-    document.querySelectorAll('[data-vr-ov-row]').length === 4 &&
+    document.querySelectorAll('[data-vr-ov-row]').length === ${textCount} &&
     [...document.querySelectorAll('[data-vr-ov-row]')].every(el => el.title !== ${JSON.stringify(before.mdPath)}) &&
-    document.querySelector('.vr-ov-close')?.textContent.trim() === 'Close 4 text files'`,
+    document.querySelector('.vr-ov-close')?.textContent.trim() === 'Close ${textCount} text files'`,
   );
   const filteredPaths = await evaluateJson(
     cdp,
@@ -152,7 +156,7 @@ export async function checkTabOverview(cdp) {
   return {
     status: "pass",
     initialTabs: before.paths.length,
-    filteredClosed: 4,
+    filteredClosed: textCount,
     remainingPaths,
   };
 }

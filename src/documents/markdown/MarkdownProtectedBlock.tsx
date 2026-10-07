@@ -1,6 +1,7 @@
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   type MouseEvent,
   type MutableRefObject,
@@ -175,6 +176,21 @@ function RenderedProtectedMarkdownBlock({
   const [editing, setEditing] = useState<{ index: number; kind: BlockKind } | null>(null);
   const outerKind = protectedKindForSource(source) ?? (showRawSource || !rendered ? "raw" : null);
   const [editingOuter, setEditingOuter] = useState(() => !!existingOuterDraft);
+  // An edited draft can be resolved outside this editor (the view-change, close and quit dialogs).
+  // Once it is gone, close the editor so the block shows its source again instead of the
+  // discarded text. Clean drafts are discarded silently on a view change; the editor stays open.
+  const ownedEditedDraftRef = useRef(false);
+  useEffect(() => {
+    if (!editingOuter) {
+      ownedEditedDraftRef.current = false;
+      return;
+    }
+    if (existingOuterDraft) ownedEditedDraftRef.current = existingOuterDraft.status !== "clean";
+    else if (ownedEditedDraftRef.current) {
+      ownedEditedDraftRef.current = false;
+      setEditingOuter(false);
+    }
+  }, [editingOuter, existingOuterDraft]);
   const openOuterSource = () => {
     if (!core) return;
     renderContext.onSourceJump?.(sourceRange);

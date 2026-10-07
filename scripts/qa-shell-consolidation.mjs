@@ -24,15 +24,38 @@ export async function runNativeBlockDraftLifecycle(cdp, navigate) {
 
   await navigate("md");
   await waitFor(cdp, "Markdown protected block route", `!!document.querySelector('${ACTIVE}')`);
-  await waitFor(
-    cdp,
-    "Markdown protected block fixture",
-    `!!document.querySelector('[data-vr-protected-preview="code-raw-fallback"] button[title^="Edit"]')`,
-  );
   const path = await evaluateJson(
     cdp,
     "Markdown draft identity",
     `document.querySelector('${tab}')?.dataset.vrTabPath`,
+  );
+  // The shared `md` QA fixture contains no indented (raw-fallback) code block. Author the
+  // protected block through the real source editor and save it, as the protected-authoring
+  // journey does, so the live editor renders it as a protected preview.
+  const original = await evaluateJson(
+    cdp,
+    "Markdown original source",
+    `window.__viewrightQaText.read(${JSON.stringify(path)}).content`,
+  );
+  const fixture = "# Protected corpus\n\n    first\n      second\n\nUntouched café 😀.\n";
+  await waitFor(
+    cdp,
+    "Markdown view toggle for fixture",
+    `!!document.querySelector('button[aria-label="Show raw Markdown source"]') || !!document.querySelector('${source}')`,
+  );
+  await openSource();
+  await ui.replace(source, fixture);
+  await ui.shortcut("s");
+  await waitFor(
+    cdp,
+    "Markdown protected fixture saved",
+    `window.__viewrightQaText.read(${JSON.stringify(path)}).content === ${JSON.stringify(fixture)}`,
+  );
+  await openEditor();
+  await waitFor(
+    cdp,
+    "Markdown protected block fixture",
+    `!!document.querySelector('[data-vr-protected-preview="code-raw-fallback"] button[title^="Edit"]')`,
   );
   const baseline = await evaluateJson(
     cdp,
@@ -99,6 +122,14 @@ export async function runNativeBlockDraftLifecycle(cdp, navigate) {
     );
   }
   async function closeDraft(choice) {
+    // A dirty tab shows its dot instead of the close button until the pointer is over the tab.
+    const tabPoint = await evaluateJson(
+      cdp,
+      "dirty tab hover point",
+      `(() => {const r=document.querySelector('${tab}').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`,
+    );
+    await mouseMove(cdp, tabPoint.x, tabPoint.y);
+    await waitForAnimationFrames(cdp, "dirty tab hover", 2);
     await ui.click(`${tab} .vr-tab-x`);
     await waitFor(cdp, "Markdown draft close chooser", `!!document.querySelector('${closeAlert}')`);
     await ui.button(choice, closeAlert);
@@ -209,6 +240,14 @@ export async function runNativeBlockDraftLifecycle(cdp, navigate) {
     cdp,
     "exact reopened Markdown source",
     `document.querySelector(${JSON.stringify(source)})?.textContent?.includes('draft-close-save')`,
+  );
+  // Restore the shared fixture so later journeys see the original Markdown on disk.
+  await ui.replace(source, original);
+  await ui.shortcut("s");
+  await waitFor(
+    cdp,
+    "Markdown fixture restored",
+    `window.__viewrightQaText.read(${JSON.stringify(path)}).content === ${JSON.stringify(original)}`,
   );
   return {
     status: "pass",
@@ -891,7 +930,7 @@ export async function runShellConsolidation(cdp, navigate, { runExisting = true 
     const overviewPrecedesTabs = await evaluateJson(
       cdp,
       "tab overview order",
-      `(() => {const overview=document.querySelector('button[aria-label="Show all tabs"]');const tabs=document.querySelector('[role="tablist"][aria-label="Open documents"]');if(!overview||!tabs)return false;const a=overview.getBoundingClientRect(),b=tabs.getBoundingClientRect();return !!(overview.compareDocumentPosition(tabs)&Node.DOCUMENT_POSITION_FOLLOWING)&&(a.right<=b.left+4||a.bottom<=b.top+4);})()`,
+      `(() => {const overview=document.querySelector('button[aria-label="Show all tabs"]');const tabs=document.querySelector('[role="tablist"][aria-label="Open documents"]');if(!overview||!tabs)return false;const first=tabs.querySelector('[data-vr-tab-path]');if(!first)return false;const a=overview.getBoundingClientRect(),b=first.getBoundingClientRect();return !!(overview.compareDocumentPosition(tabs)&Node.DOCUMENT_POSITION_FOLLOWING)&&(a.right<=b.left+4||a.bottom<=b.top+4);})()`,
     );
     if (!overviewPrecedesTabs) throw new Error("Tab overview is not before tab list");
     receipts.reorder = await checkTabReorder(cdp);

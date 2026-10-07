@@ -328,14 +328,20 @@ export function installDiagnostics() {
     kind: "load",
     msg: `loaded ${location.pathname}${location.search}`,
   });
-  window.addEventListener("error", (e) =>
+  window.addEventListener("error", (e) => {
+    // Chromium/WebView2 report a ResizeObserver callback that resized observed content as an
+    // error event. It is a benign layout notice, not an app fault, so record it as an event.
+    if (/^ResizeObserver loop/.test(e.message ?? "")) {
+      push({ t: new Date().toISOString(), kind: "event", msg: "layout:resize-observer-loop" });
+      return;
+    }
     push({
       t: new Date().toISOString(),
       kind: "error",
       msg: e.message || describeRejectionReason((e as ErrorEvent).error) || "error",
       detail: `${e.filename}:${e.lineno}:${e.colno}`,
-    }),
-  );
+    });
+  });
   window.addEventListener("unhandledrejection", (e) => {
     const reason = (e as PromiseRejectionEvent).reason;
     if (isBenignTauriListenerTeardown(reason)) {

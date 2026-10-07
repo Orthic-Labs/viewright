@@ -543,6 +543,9 @@ Result: 434 replaced, 3 mapped, 31 kept as approved exceptions, 16 deleted as in
 - The HTML address bar's dirty marker and discard button lagged entry-page edits until the next in-site navigation (`src/documents/html/HtmlDocument.tsx`).
 - Stacked Markdown Format commands (bold, italic, then strikethrough) inserted literal `~~` instead of nesting a strike, because the captured source range included the closing emphasis delimiters (`src/documents/markdown/properties/MarkdownWorkspacePanel.tsx`).
 - Close All / Quit → Save All could not commit a block draft in a non-active Markdown tab ("Editor closed before commit."): the commit was refused once the block editor unmounted, although the tab's document core stays live while it holds a draft. The guard now checks the core's lifecycle instead (`src/documents/markdown/blockEditing/useMarkdownBlockDraft.ts`). The same guard existed in the published 0.1.111.
+- After Discard in the "Unsaved block edit" dialog, the block editor stayed open showing the discarded text; it now closes when an edited draft is resolved outside it (`src/documents/markdown/MarkdownProtectedBlock.tsx`).
+- The benign "ResizeObserver loop completed with undelivered notifications" browser notice was logged as an app error; it is now recorded as a layout event (`src/state/diagnostics.ts`).
+- Three earlier journeys (`shell-consolidation`, `shell-extensions`, `block-draft-lifecycle`) had stale assumptions (fixture without a protected block, tab order, hover-only close on dirty tabs, a `display: contents` tablist) and are fixed to assert the same outcomes.
 
 ## Open items
 
