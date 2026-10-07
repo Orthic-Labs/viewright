@@ -3,7 +3,7 @@
 //! symlink-escape grant guard, truncation, "other" files never being granted — are
 //! exercised directly against temp fixtures.
 
-use super::{collect_locations, finish_listing, scan_dir, LIST_DIR_CAP};
+use super::{finish_listing, scan_dir, LIST_DIR_CAP};
 use crate::path_broker::PathBroker;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};

@@ -162,7 +162,7 @@ where
 mod tests {
     use std::path::PathBuf;
 
-    use tauri::http::{header, Request, StatusCode};
+    use tauri::http::{Request, StatusCode};
 
     use crate::path_broker::PathBroker;
 

@@ -104,7 +104,7 @@ fn macos_system_font_families() -> Vec<String> {
         .clone()
 }
 
-#[cfg(any(windows, test))]
+#[cfg(windows)]
 fn font_family_from_registry_name(name: &str) -> Option<String> {
     let mut family = name
         .split(" (")

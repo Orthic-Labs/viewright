@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use rusqlite::Connection;
+use rightkit_db::rusqlite::{self, Connection};
 use serde::Serialize;
 
 use crate::app_paths::app_data_namespace;

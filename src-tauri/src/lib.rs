@@ -128,8 +128,6 @@ fn set_native_menu_state(app: tauri::AppHandle, enabled: Vec<String>, checked: V
     }
 }
 
-
-
 #[cfg(target_os = "windows")]
 fn configure_webview2_profile(app_name: &str) {
     if std::env::var("WEBVIEW2_DEFAULT_BACKGROUND_COLOR")

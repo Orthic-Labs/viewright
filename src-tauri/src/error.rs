@@ -1,3 +1,4 @@
+use rightkit_db::rusqlite;
 use serde::Serialize;
 
 /// Typed error codes for frontend-facing command failures. The read/open path uses this envelope now;

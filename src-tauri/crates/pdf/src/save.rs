@@ -524,5 +524,4 @@ mod tests {
         .unwrap_err();
         assert!(matches!(err, PdfEditError::WriteConflict));
     }
-
 }

@@ -734,5 +734,4 @@ mod tests {
         assert!(result.is_err());
         assert_eq!(fs::read_dir(outside.path()).unwrap().count(), 0);
     }
-
 }

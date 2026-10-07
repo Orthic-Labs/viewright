@@ -114,20 +114,3 @@ pub(crate) fn pdf_bytes(doc: &Document) -> Vec<u8> {
     doc.save_to(&mut out).expect("fixture PDF must save");
     out
 }
-
-/// Assemble an sfnt binary from `(tag, table-bytes)` pairs. Records are sorted by tag: readers
-/// that binary-search the directory (e.g. `subsetter::Face::table`, unlike the more lenient
-/// `ttf-parser`) silently miss an out-of-order table — this was the source of a real bug where
-/// `subsetter::subset` saw no `glyf`/`CFF`/`CFF2` table and returned `UnknownKind`.
-
-
-/// Build a minimal TrueType font mapping each `(char, glyph_id)` in `chars` to a real glyph
-/// (glyph 0 is always `.notdef`), every glyph advancing by `advance` font units, with the OS/2
-/// `fsType` field set to `fs_type` so embedding/subsetting permission tests can control it.
-///
-/// Produces just enough of a valid sfnt (`head`, `hhea`, `maxp`, `hmtx`, `cmap` format 4,
-/// `glyf`/`loca` with zero-length outlines, `OS/2` version 2) for `ttf_parser::Face::parse` to
-/// succeed and for `glyph_index`/`glyph_hor_advance`/`permissions`/`is_outline_embedding_allowed`/
-/// `is_subsetting_allowed` to behave correctly. OS/2 is version 2 because real `ttf-parser` only
-/// honors the `fsType` restriction bits when `version >= 2`, and `Table::parse` requires
-/// `data.len() >= 96` — a shorter or v0 table silently reports everything allowed.

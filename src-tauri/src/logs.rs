@@ -1,8 +1,8 @@
+use rightkit_db::rusqlite::{Connection, OpenFlags, OptionalExtension};
 use rightkit_logs::{
     collect_diagnostics as collect_shared, BundleMetadata, CollectionPolicy, DiagnosticsBundle,
     EventRecord, JsonlStore, Level, LogSource, RedactionPolicy,
 };
-use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI8, Ordering};
