@@ -80,11 +80,11 @@ importers:
         specifier: 0.1.3
         version: 0.1.3(react@19.3.0)(supports-color@10.2.2)
       '@rightkit/legal-ui':
-        specifier: 0.1.1
-        version: 0.1.1(react@19.3.0)
+        specifier: 0.1.3
+        version: 0.1.3(react@19.3.0)
       '@rightkit/license':
-        specifier: 0.1.7
-        version: 0.1.7(@tauri-apps/plugin-http@2.6.0)
+        specifier: 0.1.8
+        version: 0.1.8(@tauri-apps/plugin-http@2.6.0)
       '@rightkit/logs':
         specifier: 0.1.4
         version: 0.1.4
@@ -231,8 +231,8 @@ importers:
         specifier: 0.1.2
         version: 0.1.2
       '@rightkit/release':
-        specifier: 0.2.122
-        version: 0.2.122
+        specifier: 0.2.132
+        version: 0.2.132
       '@tailwindcss/vite':
         specifier: ^4.3.3
         version: 4.3.3(vite@8.3.0(@types/node@26.1.1)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
@@ -1364,16 +1364,16 @@ packages:
     peerDependencies:
       react: '>=18 <21'
 
-  '@rightkit/legal-ui@0.1.1':
-    resolution: {integrity: sha512-/0QEs+Q+XvSUwlmyLFpYkp+btXiy8oLPyYNpDCwUWWEzFgJwf0ljkVHYjbbHphYfqSsz7v/8XabgaB15n4xiuw==}
+  '@rightkit/legal-ui@0.1.3':
+    resolution: {integrity: sha512-ReQYmB6pBsx/HZlm883AT2EO7La9sDBvsZeu5SLAZyKqqMFTazIzdQSIAK7tfmrMclzmvdhGesotRjc++CrR+A==}
     peerDependencies:
       react: '>=18 <20'
 
   '@rightkit/legal@0.3.1':
     resolution: {integrity: sha512-Vt/WkAza2cIPQkv1S9CNNkjnPt+IS199nd+BFUZ+9iQ8As/M8dfqYKdDYLQ0Xdsf069MJti8QeOeh/IKoEBkBw==}
 
-  '@rightkit/license@0.1.7':
-    resolution: {integrity: sha512-5xudlm3IsPlqJzAe8GVTmbUtBRcLmDnVlpyhQUOl/bxyyED7HOwLwP9NjJiJ01BZncslQyifrKla5ll3c+yh6Q==}
+  '@rightkit/license@0.1.8':
+    resolution: {integrity: sha512-bJ/9kWNCDbK4GT7Zt+/IgGsn1OAxTIvVhGThs9/EqtcJTE28RAMhhoMPtK4Jw3uGdVwoRq1tQbwPxDyZGJJbSg==}
     peerDependencies:
       '@tauri-apps/plugin-http': ^2
     peerDependenciesMeta:
@@ -1402,8 +1402,8 @@ packages:
     resolution: {integrity: sha512-2YWjbY/xNGE5O9IFAqLOhdllaiBCtIZGHngLULfLsKjJRfE6+EvKO67WVRlQ6Egvz6wznPKxf1cmiiLZ83+81g==}
     hasBin: true
 
-  '@rightkit/release@0.2.122':
-    resolution: {integrity: sha512-KfVEiTEVzxm/h+zmQHnqEMB/gbgHF3r+oR+Uj4rDpLdiGG/j8aZKfZGW1KPMvJh/02lnjf2NHMFgi1TdhLVbzg==}
+  '@rightkit/release@0.2.132':
+    resolution: {integrity: sha512-R4YSV166ZpN2XTXPn/+ikXwK4hNIF3lvvkviniAl6dz0FGR666v0Gre0vrpDHUQvPnHWs6wjGlEJvJYr1m+t+w==}
     hasBin: true
 
   '@rightkit/tauri@0.1.1':
@@ -4814,13 +4814,13 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@rightkit/legal-ui@0.1.1(react@19.3.0)':
+  '@rightkit/legal-ui@0.1.3(react@19.3.0)':
     dependencies:
       react: 19.3.0
 
   '@rightkit/legal@0.3.1': {}
 
-  '@rightkit/license@0.1.7(@tauri-apps/plugin-http@2.6.0)':
+  '@rightkit/license@0.1.8(@tauri-apps/plugin-http@2.6.0)':
     optionalDependencies:
       '@tauri-apps/plugin-http': 2.6.0
 
@@ -4841,7 +4841,7 @@ snapshots:
 
   '@rightkit/qa-chrome@0.1.2': {}
 
-  '@rightkit/release@0.2.122':
+  '@rightkit/release@0.2.132':
     dependencies:
       smol-toml: 1.7.0
 
