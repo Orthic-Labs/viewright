@@ -3,16 +3,12 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
-use std::collections::HashMap;
 #[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
 use std::sync::Mutex;
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
-use std::sync::OnceLock;
 
 use base64::Engine;
 #[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
-use keyring_core::{Entry, Error as KeyringError};
+use rightkit_secrets::{Config, Interaction, Namespace, Secret, Store, WindowsTarget};
 use rightkit_license::VerifyError;
 use rightkit_tauri::{DeviceService, NoopHook, SecureService, SecureStore, StorageError};
 use serde::{Deserialize, Serialize};
@@ -193,9 +189,6 @@ static EPHEMERAL_DEVICE: LazyLock<Mutex<Option<String>>> = LazyLock::new(|| Mute
 static EPHEMERAL_CLOCK: LazyLock<Mutex<Option<LicenseClockState>>> =
     LazyLock::new(|| Mutex::new(None));
 #[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
-static SECURE_STORE_INITIALIZED: OnceLock<Result<(), String>> = OnceLock::new();
-
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 fn keyring_message(error: ViewRightError) -> String {
     match error {
         ViewRightError::Keyring(message) => message,
@@ -207,97 +200,81 @@ fn storage_error(error: StorageError) -> ViewRightError {
     ViewRightError::Keyring(error.message)
 }
 
+/// Opens the OS credential store under the app's frozen service name. Windows items keep the
+/// `{account}.{service}` target that the previous `keyring` backend wrote, so existing entries
+/// read in place. Interactive so a Keychain access prompt can still be answered by the user.
 #[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
-pub fn init_secure_license_store() -> Result<(), String> {
-    #[cfg(target_os = "windows")]
-    {
-        use windows_native_keyring_store::Store;
-        keyring_core::set_default_store(
-            Store::new_with_configuration(&HashMap::new())
-                .map_err(|e| format!("could not initialize Windows Credential Manager: {e}"))?,
-        );
-        Ok(())
-    }
+fn secure_store(service: &str, what: &str) -> Result<Store, ViewRightError> {
+    let namespace = Namespace::new(service)
+        .map_err(|error| ViewRightError::Keyring(format!("could not open secure {what}: {error}")))?
+        .windows_target(WindowsTarget::KeyringCompat);
+    Ok(Store::open(
+        Config::new(namespace).interaction(Interaction::Interactive),
+    ))
+}
 
-    #[cfg(target_os = "macos")]
-    {
-        use apple_native_keyring_store::keychain::Store;
-        keyring_core::set_default_store(
-            Store::new_with_configuration(&HashMap::new())
-                .map_err(|e| format!("could not initialize macOS Keychain: {e}"))?,
-        );
-        Ok(())
-    }
-
-    #[cfg(target_os = "linux")]
-    {
-        use zbus_secret_service_keyring_store::Store;
-        keyring_core::set_default_store(
-            Store::new_with_configuration(&HashMap::new())
-                .map_err(|e| format!("could not initialize Secret Service: {e}"))?,
-        );
-        Ok(())
-    }
-
-    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
-    {
-        Err("secure update license storage is not supported on this platform".to_string())
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+fn secure_get(
+    store: Result<Store, ViewRightError>,
+    account: &str,
+    what: &str,
+) -> Result<Option<String>, String> {
+    let store = store.map_err(keyring_message)?;
+    match store.get(account) {
+        Ok(Some(secret)) => secret
+            .expose_str()
+            .map(|raw| Some(raw.to_owned()))
+            .map_err(|error| format!("could not read {what} from secure storage: {error}")),
+        Ok(None) => Ok(None),
+        Err(error) => Err(format!("could not read {what} from secure storage: {error}")),
     }
 }
 
 #[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
-fn ensure_secure_license_store() -> Result<(), ViewRightError> {
-    SECURE_STORE_INITIALIZED
-        .get_or_init(init_secure_license_store)
-        .as_ref()
-        .map_err(|error| ViewRightError::Keyring(error.clone()))
-        .copied()
-}
-
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
-fn keyring_set_json(
-    entry_result: Result<Entry, ViewRightError>,
+fn secure_set(
+    store: Result<Store, ViewRightError>,
+    account: &str,
     raw: &str,
     what: &str,
 ) -> Result<(), String> {
-    entry_result
+    store
         .map_err(keyring_message)?
-        .set_password(raw)
+        .set(account, &Secret::from_string(raw))
         .map_err(|error| format!("could not save {what} to secure storage: {error}"))
 }
 
 #[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
-fn keyring_delete(entry_result: Result<Entry, ViewRightError>, what: &str) -> Result<(), String> {
-    match entry_result.map_err(keyring_message)?.delete_credential() {
-        Ok(()) | Err(KeyringError::NoEntry) => Ok(()),
-        Err(error) => Err(format!(
-            "could not remove {what} from secure storage: {error}"
-        )),
-    }
+fn secure_delete(
+    store: Result<Store, ViewRightError>,
+    account: &str,
+    what: &str,
+) -> Result<(), String> {
+    store
+        .map_err(keyring_message)?
+        .delete(account)
+        .map(|_| ())
+        .map_err(|error| format!("could not remove {what} from secure storage: {error}"))
 }
 
 #[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 impl SecureStore<StoredUpdateLicense> for LicenseKeyringStore {
     fn get(&self) -> Result<Option<StoredUpdateLicense>, String> {
-        match entry().map_err(keyring_message)?.get_password() {
-            Ok(raw) => serde_json::from_str(&raw)
+        match secure_get(entry(), USER, "update license")? {
+            Some(raw) => serde_json::from_str(&raw)
                 .map(Some)
                 .map_err(|error| format!("stored update license is malformed: {error}")),
-            Err(KeyringError::NoEntry) => Ok(None),
-            Err(error) => Err(format!(
-                "could not read update license from secure storage: {error}"
-            )),
+            None => Ok(None),
         }
     }
 
     fn set(&self, value: &StoredUpdateLicense) -> Result<(), String> {
         let raw = serde_json::to_string(value)
             .map_err(|error| format!("could not serialize update license: {error}"))?;
-        keyring_set_json(entry(), &raw, "update license")
+        secure_set(entry(), USER, &raw, "update license")
     }
 
     fn delete(&self) -> Result<(), String> {
-        keyring_delete(entry(), "update license")
+        secure_delete(entry(), USER, "update license")
     }
 }
 
@@ -329,25 +306,22 @@ impl SecureStore<StoredUpdateLicense> for EphemeralLicenseStore {
 #[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 impl SecureStore<String> for DeviceKeyringStore {
     fn get(&self) -> Result<Option<String>, String> {
-        match device_entry().map_err(keyring_message)?.get_password() {
-            Ok(raw) => serde_json::from_str::<StoredDeviceId>(&raw)
+        match secure_get(device_entry(), DEVICE_USER, "device id")? {
+            Some(raw) => serde_json::from_str::<StoredDeviceId>(&raw)
                 .map(|stored| (!stored.id.trim().is_empty()).then_some(stored.id))
                 .map_err(|error| format!("stored device id is malformed: {error}")),
-            Err(KeyringError::NoEntry) => Ok(None),
-            Err(error) => Err(format!(
-                "could not read device id from secure storage: {error}"
-            )),
+            None => Ok(None),
         }
     }
 
     fn set(&self, id: &String) -> Result<(), String> {
         let raw = serde_json::to_string(&StoredDeviceId { id: id.clone() })
             .map_err(|error| format!("could not serialize device id: {error}"))?;
-        keyring_set_json(device_entry(), &raw, "device id")
+        secure_set(device_entry(), DEVICE_USER, &raw, "device id")
     }
 
     fn delete(&self) -> Result<(), String> {
-        keyring_delete(device_entry(), "device id")
+        secure_delete(device_entry(), DEVICE_USER, "device id")
     }
 }
 
@@ -571,30 +545,29 @@ fn read_license_clock() -> Result<Option<LicenseClockState>, ViewRightError> {
     }
 
     #[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
-    match license_clock_entry()?.get_password() {
-        Ok(raw) => {
-            if let Ok(stored) = serde_json::from_str::<StoredLicenseClock>(&raw) {
-                if stored.v != 1 {
-                    return Err(ViewRightError::Keyring(
-                        "stored license clock has an unsupported version".to_string(),
-                    ));
-                }
-                return Ok(Some(stored.into()));
+    {
+        let Some(raw) = secure_get(license_clock_entry(), CLOCK_USER, "license clock")
+            .map_err(ViewRightError::Keyring)?
+        else {
+            return Ok(None);
+        };
+        if let Ok(stored) = serde_json::from_str::<StoredLicenseClock>(&raw) {
+            if stored.v != 1 {
+                return Err(ViewRightError::Keyring(
+                    "stored license clock has an unsupported version".to_string(),
+                ));
             }
-            raw.parse::<i64>()
-                .map(|highest_seen| {
-                    Some(LicenseClockState {
-                        highest_seen,
-                        trusted_process: "legacy".to_string(),
-                        last_server_iat: 0,
-                    })
-                })
-                .map_err(|_| ViewRightError::Keyring("stored license clock is malformed".into()))
+            return Ok(Some(stored.into()));
         }
-        Err(KeyringError::NoEntry) => Ok(None),
-        Err(error) => Err(ViewRightError::Keyring(format!(
-            "could not read license clock from secure storage: {error}"
-        ))),
+        raw.parse::<i64>()
+            .map(|highest_seen| {
+                Some(LicenseClockState {
+                    highest_seen,
+                    trusted_process: "legacy".to_string(),
+                    last_server_iat: 0,
+                })
+            })
+            .map_err(|_| ViewRightError::Keyring("stored license clock is malformed".into()))
     }
 }
 
@@ -628,9 +601,8 @@ fn persist_license_clock(
         let raw = serde_json::to_string(&StoredLicenseClock::from(next)).map_err(|error| {
             ViewRightError::Keyring(format!("could not serialize license clock: {error}"))
         })?;
-        license_clock_entry()?.set_password(&raw).map_err(|error| {
-            ViewRightError::Keyring(format!("could not save license clock: {error}"))
-        })
+        secure_set(license_clock_entry(), CLOCK_USER, &raw, "license clock")
+            .map_err(ViewRightError::Keyring)
     }
 }
 
@@ -787,18 +759,24 @@ fn refresh_license_and_reanchor_inner() -> Result<(), ViewRightError> {
     let request_body = serde_json::to_string(&request).map_err(|error| {
         ViewRightError::Other(format!("could not encode license refresh: {error}"))
     })?;
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(10)))
-        .build()
-        .into();
-    let mut response = agent
-        .post(LICENSE_REFRESH_URL)
-        .header("content-type", "application/json")
-        .send(request_body)
+    // One attempt inside a 10 second budget: the refresh is user-triggered and its reply is
+    // single-use, so the shared client's retry policy stays off here.
+    let client = rightkit_http::Client::new(rightkit_http::ClientConfig {
+        connect_timeout: Some(Duration::from_secs(10)),
+        request_timeout: Duration::from_secs(10),
+        response_timeout: Some(Duration::from_secs(10)),
+        max_redirects: 10,
+        retry: rightkit_http::RetryPolicy::none(),
+        ..rightkit_http::ClientConfig::default()
+    });
+    let response = client
+        .send(
+            &rightkit_http::Request::post(LICENSE_REFRESH_URL)
+                .header("content-type", "application/json")
+                .body(request_body.into_bytes()),
+        )
         .map_err(|error| ViewRightError::Other(format!("license refresh failed: {error}")))?;
-    let body = response.body_mut().read_to_string().map_err(|error| {
-        ViewRightError::Other(format!("could not read license refresh: {error}"))
-    })?;
+    let body = response.text();
     let response: LicenseRefreshResponse = serde_json::from_str(&body).map_err(|error| {
         ViewRightError::Other(format!("license refresh response is malformed: {error}"))
     })?;
@@ -902,25 +880,19 @@ fn native_device_id() -> Result<String, ViewRightError> {
 }
 
 #[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
-fn secure_entry(service: &str, user: &str, what: &str) -> Result<Entry, ViewRightError> {
-    ensure_secure_license_store()?;
-    Entry::new(service, user)
-        .map_err(|error| ViewRightError::Keyring(format!("could not open secure {what}: {error}")))
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+fn entry() -> Result<Store, ViewRightError> {
+    secure_store(SERVICE, "update license")
 }
 
 #[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
-fn entry() -> Result<Entry, ViewRightError> {
-    secure_entry(SERVICE, USER, "update license")
+fn device_entry() -> Result<Store, ViewRightError> {
+    secure_store(DEVICE_SERVICE, "device id")
 }
 
 #[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
-fn device_entry() -> Result<Entry, ViewRightError> {
-    secure_entry(DEVICE_SERVICE, DEVICE_USER, "device id")
-}
-
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
-fn license_clock_entry() -> Result<Entry, ViewRightError> {
-    secure_entry(CLOCK_SERVICE, CLOCK_USER, "license clock")
+fn license_clock_entry() -> Result<Store, ViewRightError> {
+    secure_store(CLOCK_SERVICE, "license clock")
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
