@@ -81,6 +81,7 @@ Report requested states actually reached. Say "done" only when each requested st
 - Create process files only when Adrian or protocol requires them; else use chat & execution output. Keep plans proportional; line-rate maps only for contracts.
 - On ceiling breach, Arcane emits `BUDGET_STOP`; reduce or redo first. Authenticated waits pause active time; user retry & build caps persist across agents & retries; generic variance never exceeds them.
 - Retire Luna at its rollover threshold; preserve patches & hand off fresh.
+- Delegate hands-on work to Haiku (Claude) or Luna (Codex); use Sonnet or Terra when a mistake would still compile but be wrong or unsafe (security, signing, entitlements, privileged code, OS frameworks, spec-bound protocols) or after one failed attempt. Never delegate to Opus or Fable.
 
 ## Bootstrap & toolchains
 - After clone, pull, or a missing required dependency, run `python3 tools/setup-workspace.py` (Mac) or `py -3.11 tools\setup-workspace.py` (Windows), then `workspace-doctor`; optional missing commands never trigger setup.
