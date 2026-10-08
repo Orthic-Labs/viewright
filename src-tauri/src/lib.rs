@@ -214,7 +214,24 @@ pub fn run() {
 
     let pending_open_paths = commands::PendingOpenPaths::from_env();
     #[allow(unused_mut)]
-    let mut builder = tauri::Builder::default().plugin(external_navigation::plugin());
+    let mut builder = tauri::Builder::default();
+    // Native automation builds must own their process instead of forwarding the launch.
+    #[cfg(not(any(
+        feature = "qa-native",
+        feature = "bench-native",
+        feature = "dev-native"
+    )))]
+    {
+        let app_id = crate::app_paths::app_data_namespace().to_ascii_lowercase();
+        builder = builder.plugin(
+            rightkit_shell::Shell::builder(&app_id)
+                .build()
+                .single_instance_plugin(|app, argv, cwd| {
+                    app_lifecycle::on_second_instance(app, argv.to_vec(), cwd.to_owned())
+                }),
+        );
+    }
+    builder = builder.plugin(external_navigation::plugin());
     #[cfg(all(debug_assertions, feature = "dev-native"))]
     {
         builder = builder.plugin(tauri_plugin_wdio_webdriver::init_with_port(4445));
@@ -294,38 +311,6 @@ pub fn run() {
         .manage(traffic_lights::TrafficLightState::default())
         .manage(commands::PdfSaveTokenStore::default())
         .setup(|app| {
-            // Native automation builds must own their process instead of forwarding the launch.
-            #[cfg(not(any(
-                feature = "qa-native",
-                feature = "bench-native",
-                feature = "dev-native"
-            )))]
-            {
-                let app_id = crate::app_paths::app_data_namespace().to_ascii_lowercase();
-                let version = app.package_info().version.to_string();
-                let app = app.handle().clone();
-                let for_second = app.clone();
-                match rightkit_shell::instance::arbitrate(
-                    &app_id,
-                    &version,
-                    std::sync::Arc::new(move |second| {
-                        app_lifecycle::on_second_instance(&for_second, second.argv, second.cwd);
-                    }),
-                ) {
-                    rightkit_shell::instance::Arbitration::Primary(hosted) => {
-                        // Hosted is Send + Sync; managed state retains the guard until shutdown.
-                        app.manage(hosted);
-                    }
-                    rightkit_shell::instance::Arbitration::Secondary => std::process::exit(0),
-                    rightkit_shell::instance::Arbitration::Unavailable(reason) => {
-                        logs::record_detail(
-                            "startup_single_instance_unavailable",
-                            rightkit_logs::Level::Warn,
-                            reason,
-                        );
-                    }
-                }
-            }
             logs::record("app_started", rightkit_logs::Level::Info);
             // Dev launches must be inspectable even when hot reload interrupts the renderer-owned
             // reveal path. Production keeps its first-paint hidden-window behavior unchanged.

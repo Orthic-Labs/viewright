@@ -4212,9 +4212,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-shell"
-version = "0.1.2"
+version = "0.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4e6567e894ee5d4614379d78286027c140496801990f550c7223038c19b3331a"
+checksum = "c08acdff9f816a035231689077a3bfdc9d5c0f46e70d8de9f76759616cd38b0b"
 dependencies = [
  "block2",
  "objc2",
@@ -4242,9 +4242,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-watch"
-version = "0.3.0"
+version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "af7dadae1da03eb5fa8d6e93cbff040c68b71676b823c7b95a8b218227d3625e"
+checksum = "ec63823faa8891c662e2912a55ea1345febe92ac443045dc4e13a6ac7df4cbcc"
 dependencies = [
  "notify",
  "tokio",
