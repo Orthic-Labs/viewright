@@ -24,6 +24,7 @@ import {
   waitForHttp,
   waitForPage,
   qaArtifactDir,
+  qaScreenshotDir,
 } from "./qa-browser-functional-helpers.mjs";
 
 import { runProtectedAuthoring } from "./qa-protected-authoring.mjs";
@@ -66,10 +67,7 @@ import { runPlatformConsolidation } from "./qa-platform-consolidation.mjs";
 
 const ROOT = process.cwd();
 const LOG_DIR = qaArtifactDir();
-const OUT_DIR =
-  process.env.VIEWRIGHT_QA_ARTIFACT_DIR || process.env.RIGHTKIT_RUN_ROOT
-    ? join(LOG_DIR, "screenshots")
-    : resolve(".gstack/qa-reports/screenshots");
+const OUT_DIR = qaScreenshotDir();
 const QA_BUILD_DIR = join(LOG_DIR, "dist");
 const WIDTH = 900;
 const HEIGHT = 900;

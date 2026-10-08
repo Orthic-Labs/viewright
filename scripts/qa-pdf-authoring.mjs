@@ -4,6 +4,7 @@ import {
   mouseClick,
   screenshot,
   waitFor,
+  qaScreenshotDir,
 } from "./qa-browser-functional-helpers.mjs";
 import { workflowActions } from "./qa-workflow-actions.mjs";
 
@@ -119,11 +120,7 @@ export async function runPdfAuthoring(cdp, navigate) {
       "persisted annotation pixels",
       regionExpression(point),
     );
-    const capture = await screenshot(
-      cdp,
-      ".gstack/qa-reports/screenshots",
-      `viewright-pdf-authoring-${size}.png`,
-    );
+    const capture = await screenshot(cdp, qaScreenshotDir(), `viewright-pdf-authoring-${size}.png`);
     steps.push({
       size,
       text,

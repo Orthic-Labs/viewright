@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import WebSocket from "ws";
@@ -13,6 +13,16 @@ export function qaArtifactDir(name = "qa-functional") {
   if (process.env.VIEWRIGHT_QA_ARTIFACT_DIR) return resolve(process.env.VIEWRIGHT_QA_ARTIFACT_DIR);
   if (process.env.RIGHTKIT_RUN_ROOT) return resolve(process.env.RIGHTKIT_RUN_ROOT, name);
   return resolve(".cache", name);
+}
+
+/** Screenshot folder: inside the artifact dir when managed/overridden, else the legacy report dir. */
+export function qaScreenshotDir() {
+  const dir =
+    process.env.VIEWRIGHT_QA_ARTIFACT_DIR || process.env.RIGHTKIT_RUN_ROOT
+      ? join(qaArtifactDir(), "screenshots")
+      : resolve(".gstack/qa-reports/screenshots");
+  mkdirSync(dir, { recursive: true });
+  return dir;
 }
 
 export function fail(message) {
