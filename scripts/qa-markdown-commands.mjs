@@ -320,7 +320,7 @@ export async function runMarkdownCommands(cdp, navigate) {
           `window.getSelection()?.toString()==='Alpha'`,
         );
       }
-      await ui.shortcut("z", process.platform === "darwin" ? 12 : 10);
+      await ui.redo();
       await save(changed);
       if (
         [

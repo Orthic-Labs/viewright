@@ -130,7 +130,7 @@ export async function runMarkdownStructural(cdp, navigate) {
   await exact(before, "undo restores complete original document");
   await save(before);
   for (let i = 0; i < history.length; i++)
-    await ui.shortcut("z", process.platform === "darwin" ? 12 : 10);
+    await ui.redo();
   await exact(inserted, "redo restores inserted paragraph");
   await save(inserted);
   await caretAfter("middle");

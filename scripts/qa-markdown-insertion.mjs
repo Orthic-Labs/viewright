@@ -267,7 +267,7 @@ export async function runMarkdownInsertion(cdp, navigate) {
     await ui.shortcut("z", process.platform === "darwin" ? 4 : 2);
     await waitFor(cdp, "one insertion undo restores empty source", `${logical}===''`);
     await save("");
-    await ui.shortcut("z", process.platform === "darwin" ? 12 : 10);
+    await ui.redo();
     await waitFor(
       cdp,
       "redo restores exact inserted source",

@@ -118,5 +118,11 @@ export function workflowActions(cdp) {
     replace,
     shortcut: (letter, modifiers = 2) =>
       key(cdp, letter, `Key${letter.toUpperCase()}`, letter.toUpperCase().charCodeAt(0), modifiers),
+    // Platform redo: Cmd+Shift+Z on macOS; Ctrl+Y elsewhere (CodeMirror's Windows/Linux binding,
+    // and what ViewRight advertises). Ctrl+Shift+Z falls through to Undo on Windows.
+    redo: () =>
+      process.platform === "darwin"
+        ? key(cdp, "z", "KeyZ", 90, 12)
+        : key(cdp, "y", "KeyY", 89, 2),
   };
 }

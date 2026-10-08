@@ -168,10 +168,9 @@ export async function runSearchConsolidation(cdp, navigate) {
   await ui.click(SOURCE);
 
   const editorMod = process.platform === "darwin" ? 4 : 2;
-  const editorRedoMod = process.platform === "darwin" ? 12 : 10;
   await ui.shortcut("z", editorMod);
   await editorIs(sourceFixture);
-  await ui.shortcut("z", editorRedoMod);
+  await ui.redo();
   await editorIs(replacedFixture);
   receipts.history = { undo: sourceFixture, redo: replacedFixture };
 

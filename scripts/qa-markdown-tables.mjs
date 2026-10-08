@@ -337,7 +337,7 @@ export async function runMarkdownTables(cdp, navigate) {
       await ui.shortcut("z", process.platform === "darwin" ? 4 : 2);
       await rows(originalRows, fixture.initialAlignment);
       await save(before);
-      await ui.shortcut("z", process.platform === "darwin" ? 12 : 10);
+      await ui.redo();
       await rows(fixture.rows, fixture.alignment);
       await save(changed);
     }

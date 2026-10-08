@@ -313,7 +313,7 @@ export async function runDocumentCorpus(cdp, navigate) {
       `document.querySelector(${JSON.stringify(editor)})?.textContent.includes(${JSON.stringify(targetStart)})`,
     );
     await save(original, path);
-    await ui.shortcut("z", process.platform === "darwin" ? 12 : 10);
+    await ui.redo();
     await waitFor(
       cdp,
       "redo restores rendered content",

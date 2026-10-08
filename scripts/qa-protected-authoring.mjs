@@ -132,7 +132,7 @@ export async function runProtectedAuthoring(cdp, navigate) {
     await ui.click(source);
     await ui.shortcut("z", process.platform === "darwin" ? 4 : 2);
     await save(original);
-    await ui.shortcut("z", process.platform === "darwin" ? 12 : 10);
+    await ui.redo();
     await save(edited);
     await navigate("md");
     await showLive();

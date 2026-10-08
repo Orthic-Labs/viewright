@@ -102,7 +102,7 @@ export async function runMarkdownLarge(cdp, navigate) {
     await exact(text, "one native undo exact large source");
   }
   async function redo(text) {
-    await ui.shortcut("z", process.platform === "darwin" ? 12 : 10);
+    await ui.redo();
     await exact(text, "one native redo exact large source");
   }
   const receipts = [];

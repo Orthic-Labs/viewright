@@ -252,7 +252,7 @@ export async function runSourceMap(cdp, navigate) {
       }
       await ui.shortcut("z", process.platform === "darwin" ? 4 : 2);
       await inspect(oldText);
-      await ui.shortcut("z", process.platform === "darwin" ? 12 : 10);
+      await ui.redo();
       await inspect(text);
       await ui.shortcut("s");
       await waitFor(

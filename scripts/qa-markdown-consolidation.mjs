@@ -250,7 +250,7 @@ export async function runMarkdownOutcomeExtensions(cdp, navigate) {
       `window.__viewrightQaMarkdown.snapshot(${JSON.stringify(session.path)})?.logicalSource===${JSON.stringify(before)}`,
     );
     await session.save(before);
-    await session.ui.shortcut("z", process.platform === "darwin" ? 12 : 10);
+    await session.ui.redo();
     await waitFor(
       cdp,
       "task redo source",
