@@ -61,7 +61,7 @@ Report requested states actually reached. Say "done" only when each requested st
 
 ## Invariants Legion never breaks
 
-- Legion owns outcome, integration & delivery; capabilities own routine meaning, Sage handles exceptions, Alchemist implements, Oracle reviews when needed, & Guard gates effects.
+- Legion owns outcome, integration & delivery; capabilities own routine meaning, Sage (optional) adjudicates, Alchemist implements, Oracle reviews when needed, & Guard gates effects.
 - No false clean. No unbounded execution. No silent scope expansion. Independent work is parallel unless a named reason forbids it.
 
 # Workspace Rules
@@ -80,14 +80,14 @@ Report requested states actually reached. Say "done" only when each requested st
 - ETA: agentic critical-path wall clock only; forbid human/engineer days, ranges, & serial lane sums.
 - Create process files only when Adrian or protocol requires them; else use chat & execution output. Keep plans proportional; line-rate maps only for contracts.
 - On ceiling breach, Arcane emits `BUDGET_STOP`; reduce or redo first. Authenticated waits pause active time; user retry & build caps persist across agents & retries; generic variance never exceeds them.
-- Retire Luna at 256k context (each assignment if unmeasurable); preserve patches & hand off fresh.
+- Retire Luna at its rollover threshold; preserve patches & hand off fresh.
 
 ## Bootstrap & toolchains
 - After clone, pull, or a missing required dependency, run `python3 tools/setup-workspace.py` (Mac) or `py -3.11 tools\setup-workspace.py` (Windows), then `workspace-doctor`; optional missing commands never trigger setup.
-- Treat Membrane & Legion checkouts as development-only; bind installed behavior only from installer-owned stable `current` roots (see `docs/architecture/development-installed-product-boundary.md`).
+- Treat Legion checkouts as development-only; bind installed behavior only from stable `current` roots (see `docs/architecture/development-installed-product-boundary.md`).
 - Install no workspace toolchain ad hoc.
 - Let nearest `packageManager`, `engines`, `rust-toolchain.toml`, or repository venv override workspace defaults.
-- Default to Node 26.5.x, pnpm 11.18.0, `python3` on Mac, & `py -3.11` on Windows.
+- Default to Node 26.8.x, pnpm 11.24.0, `python3` on Mac, & `py -3.11` on Windows.
 - Use pnpm in pnpm repositories & run package CLIs through `pnpm exec`, never npm or npx.
 - Read `docs/rules/rightkit.md` before any Rust/Cargo command; managed private-repository Rust uses `rightkit cargo|rustc|rustdoc <args>`; direct tools & bypasses are denied.
 - Local public builds need 30m idle; queued/running/recent builds force CI; see `docs/rules/rightkit.md`.
@@ -95,11 +95,8 @@ Report requested states actually reached. Say "done" only when each requested st
 - Launch no visible Windows console for background automation.
 
 ## Mandatory systems
-- Use Cortex shims for durable memory; treat runtime storage as truth & Markdown as export.
-- Honor Membrane packets & report typed degradation without overstating enforcement.
 - Open contracted work with `legion run open`, require authenticated runtime receipts, close with `legion run close`, & require completion-gate evidence for signoff; locked-domain paths require receipt-backed verification.
-- Let rhook enforce Brief, Minimize, model caps & safety guards. Record blocking gate defects & use a sanctioned delivery path; repair gates only under infrastructure scope above.
-- Run `tools/pipelines/hooks/status.py` for unhealthy context or hooks.
+- Record blocking gate defects & use a sanctioned delivery path; repair gates only under infrastructure scope above.
 - Check context before substantial work (host measurement, else thread guard). At CRITICAL, show result & preserve continuation state; start a new chat only with express approval from Adrian.
 
 ## Access
@@ -128,6 +125,8 @@ Report requested states actually reached. Say "done" only when each requested st
 - Keep product facts, procedures, incidents, credentials, & current state outside core.
 - Add rules only after repeated failure; use one imperative plus one pointer, one stable term per concept, & active voice.
 - Run focused checks first, interrogate systems for diagnostics, & verify to blast radius; reuse checks until relevant change. Use native completion waits; use `/wake 5` only for scheduled follow-ups, never short-poll. Require evidence before completion.
+- Ground external facts, APIs, versions, and prices in a fetched source or label them unverified.
+- Before multi-file edits to names, versions, or amounts, read the source of truth that turn and cite path:line.
 - Emit structured lifecycle events for services, queues, or schedulers being delivered; instrumentation is delivery, & shipped services must expose failures through their output.
 
 # ViewRight Rules
