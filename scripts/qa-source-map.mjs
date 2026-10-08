@@ -37,12 +37,24 @@ export async function runSourceMap(cdp, navigate) {
   );
   const typingBefore =
     "# Heading\n\nAlpha paragraph\n\n- first\n- second\n\n> quoted\n\n| A | B |\n| --- | --- |\n| one | two |\n\nTail neighbor\n";
+  let currentFixture = null;
   async function inspect(expected) {
-    await waitFor(
-      cdp,
-      "source-map exact core",
-      `window.__viewrightQaMarkdown?.snapshot(${JSON.stringify(path)})?.logicalSource===${JSON.stringify(expected)}`,
-    );
+    try {
+      await waitFor(
+        cdp,
+        "source-map exact core",
+        `window.__viewrightQaMarkdown?.snapshot(${JSON.stringify(path)})?.logicalSource===${JSON.stringify(expected)}`,
+      );
+    } catch (error) {
+      const actual = await evaluateJson(
+        cdp,
+        "source-map actual core",
+        `window.__viewrightQaMarkdown?.snapshot(${JSON.stringify(path)})?.logicalSource ?? null`,
+      ).catch(() => null);
+      throw Error(
+        `${error.message}: ${JSON.stringify({ fixture: currentFixture, expected, actual })}`,
+      );
+    }
     const result = await evaluateJson(
       cdp,
       "incremental map matches fresh full parse",
@@ -93,6 +105,7 @@ export async function runSourceMap(cdp, navigate) {
   if (!fixtures.length) throw Error(`No source-map fixture matches ${filter}`);
   const receipts = [];
   for (const fixture of fixtures) {
+    currentFixture = fixture.name;
     if (
       await evaluateJson(
         cdp,

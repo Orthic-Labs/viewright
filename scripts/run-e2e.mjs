@@ -14,6 +14,8 @@ const suites = [
   ["runtime-config", "--test", "scripts/test-runtime-config-e2e.test.mjs"],
   ["checkout-http", "scripts/qa-functions-consolidation.mjs"],
   ["documents-browser", "scripts/qa-browser-functional.mjs", "--reuse-build"],
+  // Toolbar, status and popover geometry across formats and window widths (own Vite server).
+  ["toolbar-popovers", "scripts/qa-toolbar-popovers.mjs"],
 ];
 
 // Registered module journeys run in short browser sessions of their own: one long session

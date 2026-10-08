@@ -631,12 +631,389 @@ export async function runHtmlAuthoring(cdp, navigate) {
   for (const spec of selected) receipts.push(await runHtmlFixture(cdp, navigate, spec));
   return { status: "pass", fixtures: receipts };
 }
+
+export async function runHtmlH1Lifecycle(cdp, navigate) {
+  try {
+    return await runHtmlFixture(cdp, navigate, {
+      name: "h1-lifecycle",
+      h1Lifecycle: true,
+      originalText: "H1 lifecycle authored",
+      body: '<h1 id="author-target" style="color:rgb(31, 53, 79);background-color:rgb(238, 229, 211)">H1 lifecycle authored</h1>',
+    });
+  } catch (error) {
+    let diagnostic;
+    try {
+      diagnostic = await evaluateJson(
+        cdp,
+        "H1 lifecycle failure",
+        `(() => {
+          const f=document.querySelector('iframe[title="HTML preview"],iframe[title="Interactive HTML preview"]');
+          const d=f?.contentDocument;
+          return {frame:f?.title,srcdoc:f?.getAttribute('srcdoc'),
+            heading:d?.querySelector('#author-target')?.outerHTML,
+            editors:d?.querySelectorAll('.ProseMirror').length,
+            parentEditors:document.querySelectorAll('.ProseMirror,[data-testid="html-safe-block-editor"]').length,
+            toolbars:[...document.querySelectorAll('[role="toolbar"]')].map(e=>({label:e.getAttribute('aria-label'),bounds:e.getBoundingClientRect().toJSON(),text:e.textContent})),
+            source:document.querySelector('[data-vr-pane-state="active"] .cm-content')?.textContent,
+            body:document.body?.innerText?.slice(-1500)};
+        })()`,
+      );
+    } catch (diagnosticError) {
+      diagnostic = { unavailable: String(diagnosticError) };
+    }
+    throw Error(JSON.stringify({ journey: "html-h1-lifecycle", error: String(error), diagnostic }));
+  }
+}
+
+async function runHtmlH1LifecycleFixture(
+  cdp,
+  { ui, child, source, fixture, baseline, path, save, edit, selectBlock, replaceBlock },
+) {
+  const q = JSON.stringify;
+  const rich = '[role="toolbar"][aria-label="HTML rich edit"]';
+  const block = '[role="toolbar"][aria-label="HTML block edit"]';
+  const interactive = 'iframe[title="Interactive HTML preview"]';
+  const preview = `document.querySelector('iframe[title="HTML preview"],iframe[title="Interactive HTML preview"]')`;
+  const srcdoc = `(${preview})?.getAttribute('srcdoc')`;
+  const marker = "Committed H1 lifecycle";
+  const original = "H1 lifecycle authored";
+  const dirty = `!!document.querySelector('[data-vr-tab-path][aria-selected="true"] [data-vr-tab-dirty-indicator]')`;
+  const singleRoot = (tag) => `(() => {
+    const d=(${child}), h=d?.querySelector('${tag}#author-target');
+    const roots=d?.querySelectorAll('.ProseMirror');
+    return !!h && roots?.length===1 && roots[0]===h && h.isContentEditable &&
+      h.querySelectorAll('.ProseMirror').length===0 &&
+      !document.querySelector('.ProseMirror,[data-testid="html-safe-block-editor"]');
+  })()`;
+  const authoredState = `(() => {
+    const h=(${child})?.querySelector('#author-target'), next=h?.nextElementSibling;
+    const style=h && h.ownerDocument.defaultView.getComputedStyle(h);
+    return {color:style?.color,backgroundColor:style?.backgroundColor,fontSize:style?.fontSize,
+      width:h?.getBoundingClientRect().width,height:h?.getBoundingClientRect().height,
+      followingTop:next?.getBoundingClientRect().top};
+  })()`;
+  const closed = `!document.querySelector(${q(rich)}) && !document.querySelector(${q(block)}) &&
+    !document.querySelector('.ProseMirror,[data-testid="html-safe-block-editor"]') &&
+    !((${child})?.querySelector('.ProseMirror'))`;
+  const receipts = {};
+
+  async function mounted(tag, label) {
+    await waitFor(cdp, label, `${singleRoot(tag)} && !!document.querySelector(${q(rich)})`);
+  }
+  async function colorsEqual(before, label) {
+    await waitFor(
+      cdp,
+      label,
+      `(() => {const s=${authoredState};
+      return s.color===${q(before.color)} && s.backgroundColor===${q(before.backgroundColor)};})()`,
+    );
+    return evaluateJson(cdp, label, authoredState);
+  }
+  async function rename(before, canonical, label) {
+    await ui.click(`${block} button[title="Block type"]`);
+    await waitFor(
+      cdp,
+      `${label} H2 choice`,
+      `[...document.querySelectorAll('[role="menuitem"]')].some(e=>e.textContent.trim()==='<h2>')`,
+    );
+    await ui.button("<h2>");
+    // U3/U7: the live root changes; canonical preview bytes remain draft-free.
+    await waitFor(
+      cdp,
+      label,
+      `${singleRoot("h2")} && ${srcdoc}===${q(canonical)} &&
+      document.querySelector(${q(`${block} button[title="Block type"]`)})?.textContent.includes('<h2>') &&
+      (${authoredState}).fontSize!==${q(before.fontSize)}`,
+    );
+  }
+  async function growDraft(tag, canonical, label) {
+    const before = await evaluateJson(cdp, `${label} baseline`, authoredState);
+    const lines = Array.from(
+      { length: 8 },
+      (_, i) => `${label} line ${i + 1}: authored draft must reflow in place.`,
+    );
+    await selectBlock();
+    await waitFor(
+      cdp,
+      `${label} selects current draft`,
+      `(() => {
+      const h=(${child})?.querySelector('.ProseMirror'),s=(${child})?.getSelection();
+      return !!h && !!s && h.contains(s.anchorNode) && h.contains(s.focusNode) &&
+        s.toString()===h.textContent && s.toString().length>0;
+    })()`,
+    );
+    await cdp.send("Input.insertText", { text: lines.join("\n") });
+    // U5: typing must grow the editor AND move its actual following sibling.
+    await waitFor(
+      cdp,
+      label,
+      `(() => {const s=${authoredState},h=(${child})?.querySelector('.ProseMirror');
+      return ${singleRoot(tag)} && ${q(lines)}.every(line=>h?.textContent.includes(line)) &&
+        s.height>${before.height} && s.followingTop>${before.followingTop} && ${srcdoc}===${q(canonical)};})()`,
+    );
+    return { before, after: await evaluateJson(cdp, `${label} result`, authoredState) };
+  }
+  async function cancelSafe(canonical, label) {
+    await ui.click(`${rich} button[aria-label="Cancel"]`);
+    // U8: restore exact srcdoc, authored H1 & non-editable DOM after rename.
+    await waitFor(
+      cdp,
+      label,
+      `(() => {const h=(${child})?.querySelector('h1#author-target');
+      return ${closed} && ${srcdoc}===${q(canonical)} && !!h && !h.isContentEditable &&
+      !h.hasAttribute('contenteditable') && !h.classList.contains('ProseMirror') &&
+      h.textContent===${q(original)} && !(${child})?.querySelector('h2#author-target');})()`,
+    );
+  }
+
+  // Safe baseline exists before any editor mounts (U4).
+  await waitFor(
+    cdp,
+    "authored H1 colors before mount",
+    `(() => {const s=${authoredState};
+    return !!s.color && !!s.backgroundColor && s.height>0 && (${child})?.querySelector('#neighbor') &&
+    !(${child})?.querySelector('.ProseMirror');})()`,
+  );
+  const safeBefore = await evaluateJson(cdp, "authored H1 baseline", authoredState);
+  const safeCanonical = await evaluateJson(cdp, "Safe pre-draft srcdoc", srcdoc);
+  await edit("h1#author-target");
+  await mounted("h1", "U7 Safe H1 single direct editor root");
+  const safeMounted = await colorsEqual(safeBefore, "U4 Safe authored colors retained after mount");
+
+  // U2: both portalled toolbars occupy the shared dock above the preview.
+  const geometry = `(() => {
+    const dock=document.querySelector('[data-vr-doc-bar]'), f=(${preview});
+    const bars=[document.querySelector(${q(block)}),document.querySelector(${q(rich)})];
+    const r=dock?.getBoundingClientRect(), p=f?.getBoundingClientRect();
+    return {valid:!!r && r.width>0 && r.height>0 && !!p && p.width>0 && p.height>0 && p.top>=r.bottom-1 &&
+      bars.every(b=>{const t=b?.getBoundingClientRect();return !!b && dock.contains(b) && t.width>0 && t.height>0 && t.top>=r.top-1 && t.bottom<=r.bottom+1;}) &&
+      ${singleRoot("h1")} && (${authoredState}).width>0 && (${authoredState}).height>0 &&
+      bars[1]?.querySelectorAll('button').length>=5 && ${srcdoc}?.includes(${q(original)}),
+      dock:r?.toJSON(),preview:p?.toJSON(),bars:bars.map(b=>b?.getBoundingClientRect().toJSON())};
+  })()`;
+  await waitFor(cdp, "U2 dock contains both visible toolbars above preview", `(${geometry}).valid`);
+  receipts.U2 = { safe: await evaluateJson(cdp, "U2 Safe dock geometry", geometry) };
+  const safeFlow = await growDraft("h1", safeCanonical, "Safe reflow");
+  await rename(safeMounted, safeCanonical, "U3/U7 Safe H1 to H2 draft-only remount");
+  await cancelSafe(
+    safeCanonical,
+    "U8 Cancel renamed draft restores exact source & non-editable H1",
+  );
+  await edit("h1#author-target");
+  await mounted("h1", "U7 Safe reopen restores one direct H1 editor");
+  await cancelSafe(safeCanonical, "Safe reopened editor retired");
+  receipts.U7 = { open: "h1", rename: "h2", reopen: "h1", count: 1, nested: 0 };
+  receipts.U8 = { exactSrcdoc: true, nonEditableH1: true };
+
+  // Observe the opaque Interactive child through CDP, as maintained Find QA does.
+  // Resolve its current frame/context per probe so Source rebuilds cannot leave stale observers.
+  const frameCdp = {
+    async send(method, params) {
+      if (method !== "Runtime.evaluate") throw Error(`Unexpected frame probe: ${method}`);
+      const { root } = await cdp.send("DOM.getDocument");
+      const { nodeId } = await cdp.send("DOM.querySelector", {
+        nodeId: root.nodeId,
+        selector: interactive,
+      });
+      if (!nodeId) return { result: { value: false } };
+      const { node } = await cdp.send("DOM.describeNode", { nodeId });
+      if (!node.frameId) return { result: { value: false } };
+      const { targetInfos } = await cdp.send("Target.getTargets");
+      const target = targetInfos.find((t) => t.type === "iframe" && t.targetId === node.frameId);
+      let sessionId;
+      try {
+        let contextId;
+        if (target) {
+          ({ sessionId } = await cdp.send("Target.attachToTarget", {
+            targetId: target.targetId,
+            flatten: true,
+          }));
+          const contexts = [];
+          const stop = cdp.on("Runtime.executionContextCreated", ({ context }) => {
+            if (context.auxData?.frameId === node.frameId && context.auxData?.isDefault)
+              contexts.push(context);
+          });
+          try {
+            await cdp.send("Runtime.enable", {}, sessionId);
+            contextId = contexts.at(-1)?.id;
+          } finally {
+            stop();
+          }
+          if (!contextId) return { result: { value: false } };
+        } else {
+          ({ executionContextId: contextId } = await cdp.send("Page.createIsolatedWorld", {
+            frameId: node.frameId,
+            worldName: "qa-h1-lifecycle",
+          }));
+        }
+        return await cdp.send(method, { ...params, contextId }, sessionId);
+      } finally {
+        if (sessionId) await cdp.send("Target.detachFromTarget", { sessionId });
+      }
+    },
+  };
+  async function interactiveReady(text, label) {
+    await waitFor(
+      cdp,
+      `${label} parent`,
+      `${closed} && !!document.querySelector(${q(interactive)}) &&
+      ${srcdoc}?.includes(${q(text)}) && !document.querySelector(${q(source)})`,
+    );
+    await waitFor(
+      frameCdp,
+      `${label} child painted`,
+      `(() => {
+      const h=document.querySelector('h1#author-target'),r=h?.getBoundingClientRect();
+      return document.readyState==='complete' && h?.textContent===${q(text)} &&
+        r?.width>0 && r.height>0 && !h.isContentEditable && !document.querySelector('.ProseMirror');
+    })()`,
+    );
+  }
+  async function editInteractive(label) {
+    await interactiveReady(original, label);
+    // Preserve the viewer's 500ms dedupe interval between distinct native gestures.
+    await sleep(550);
+    const point = await evaluateJson(
+      frameCdp,
+      `${label} authored heading bounds`,
+      `(() => {
+      const h=document.querySelector('h1#author-target');h.scrollIntoView({block:'center',behavior:'instant'});
+      const r=h.getBoundingClientRect();return {x:r.left+Math.min(20,r.width/2),y:r.top+r.height/2};
+    })()`,
+    );
+    const frame = await evaluateJson(
+      cdp,
+      `${label} frame bounds`,
+      `document.querySelector(${q(interactive)}).getBoundingClientRect().toJSON()`,
+    );
+    await mouseDoubleClick(cdp, frame.left + point.x, frame.top + point.y);
+    await mounted("h1", `${label} U1 Safe in-frame editor handoff`);
+    await waitFor(
+      cdp,
+      `${label} Interactive retired during draft`,
+      `!document.querySelector(${q(interactive)})`,
+    );
+  }
+
+  await ui.click('button[role="switch"][aria-checked="false"]');
+  await interactiveReady(original, "Interactive H1 before entry");
+  const interactiveBefore = await evaluateJson(
+    frameCdp,
+    "authored Interactive H1 colors before mount",
+    `(() => {
+    const h=document.querySelector('h1#author-target'),s=getComputedStyle(h);
+    return {color:s.color,backgroundColor:s.backgroundColor,fontSize:s.fontSize};
+  })()`,
+  );
+  const interactiveCanonical = await evaluateJson(cdp, "Interactive pre-draft srcdoc", srcdoc);
+  await editInteractive("Interactive first double-click");
+  await waitFor(cdp, "U2 Interactive entry toolbars docked above preview", `(${geometry}).valid`);
+  receipts.U2.interactive = await evaluateJson(cdp, "U2 Interactive entry dock geometry", geometry);
+  const interactiveMounted = await colorsEqual(
+    interactiveBefore,
+    "U4 Interactive authored colors retained after Safe mount",
+  );
+  // Safe srcdoc differs from Interactive's bridge-bearing srcdoc; draft invariance uses its own baseline.
+  const interactiveDraftCanonical = await evaluateJson(
+    cdp,
+    "Interactive handoff Safe pre-draft srcdoc",
+    srcdoc,
+  );
+  await rename(
+    interactiveMounted,
+    interactiveDraftCanonical,
+    "U3/U7 Interactive H1 to H2 live draft",
+  );
+  const interactiveFlow = await growDraft("h2", interactiveDraftCanonical, "Interactive reflow");
+  await ui.click(`${rich} button[aria-label="Cancel"]`);
+  await interactiveReady(original, "U1 Interactive returns after Cancel");
+  await waitFor(
+    cdp,
+    "U1 Interactive Cancel preserves exact original srcdoc",
+    `${srcdoc}===${q(interactiveCanonical)} &&
+    !${srcdoc}?.includes('Interactive reflow line')`,
+  );
+  receipts.U3 = {
+    safe: true,
+    interactive: true,
+    trigger: "<h2>",
+    srcdocUnchanged: true,
+    fontSizeChanged: true,
+  };
+  receipts.U4 = {
+    safe: { before: safeBefore, mounted: safeMounted },
+    interactive: { before: interactiveBefore, mounted: interactiveMounted },
+  };
+  receipts.U5 = { safe: safeFlow, interactive: interactiveFlow };
+
+  await editInteractive("Interactive second double-click");
+  await replaceBlock(marker);
+  await ui.click(`${rich} button[aria-label="Done"]`);
+  await interactiveReady(marker, "U1 Interactive returns after Done");
+  await waitFor(
+    cdp,
+    "U1 Done commits exactly once without Save",
+    `(${srcdoc}?.split(${q(marker)}).length-1)===1 && ${dirty} &&
+    window.__viewrightQaText.read(${q(path)})?.content===${q(fixture)}`,
+  );
+  receipts.U1 = {
+    doubleClickSafeEntry: true,
+    cancelReturnsInteractive: true,
+    doneReturnsInteractive: true,
+  };
+
+  // U6 deliberately occurs before any save of the committed block.
+  const committed = fixture.replace(original, marker);
+  await ui.click('button[aria-label="Toggle source"]');
+  await waitFor(
+    cdp,
+    "U6 unsaved commit survives Source open",
+    `document.querySelector(${q(source)})?.textContent===${q(committed)} && ${dirty} &&
+    window.__viewrightQaText.read(${q(path)})?.content===${q(fixture)}`,
+  );
+  await ui.click('button[aria-label="Toggle source"]');
+  await interactiveReady(marker, "U6 unsaved commit survives Source close & child rebuild");
+  await waitFor(
+    cdp,
+    "U6 committed heading retained without disk write",
+    `(() => {
+    const d=new DOMParser().parseFromString(${srcdoc} ?? '', 'text/html');
+    return d.querySelector('h1#author-target')?.textContent===${q(marker)} &&
+      d.querySelector('#neighbor')?.textContent==='Untouched & exact.' &&
+      (${srcdoc}?.split(${q(marker)}).length-1)===1 && ${dirty} &&
+      window.__viewrightQaText.read(${q(path)})?.content===${q(fixture)};
+  })()`,
+  );
+  receipts.U6 = { sourceOpen: true, sourceClose: true, unsaved: true, paintedHeading: true };
+
+  await ui.click('button[aria-label="Toggle source"]');
+  await waitFor(cdp, "restore source drawer ready", `!!document.querySelector(${q(source)})`);
+  await ui.replace(source, baseline);
+  // save() waits for the exact saved bytes, which also proves the editor holds the baseline.
+  await save(baseline);
+  const receipt = {
+    journey: "html-h1-lifecycle",
+    status: "pass",
+    name: "h1-lifecycle",
+    outcomes: receipts,
+  };
+  console.log(
+    JSON.stringify({ event: "journey_completed", journey: "html-h1-lifecycle", ...receipt }),
+  );
+  return receipt;
+}
+
 async function runHtmlFixture(cdp, navigate, spec) {
   const ui = workflowActions(cdp);
   const child = `document.querySelector('iframe[title="HTML preview"]')?.contentDocument`;
   const source = '[data-vr-pane-state="active"] .cm-content';
   const fixture = `<!doctype html><html><head><title>Authoring corpus</title></head><body>${spec.body ?? `<${spec.tag} ${spec.attrs}>${spec.inner}</${spec.tag}>`}<p id="neighbor">Untouched &amp; exact.</p><table id="table"><tbody><tr><td>A</td><td>B</td></tr><tr><td>C</td><td>D</td></tr></tbody></table></body></html>`;
-  console.log(JSON.stringify({ event: "journey_started", journey: "html-visual-authoring" }));
+  console.log(
+    JSON.stringify({
+      event: "journey_started",
+      journey: spec.h1Lifecycle ? "html-h1-lifecycle" : "html-visual-authoring",
+    }),
+  );
   await navigate("html");
   await waitFor(
     cdp,
@@ -681,6 +1058,12 @@ async function runHtmlFixture(cdp, navigate, spec) {
   }
   await save(fixture);
   await ui.click('button[aria-label="Toggle source"]');
+  if (spec.h1Lifecycle)
+    await waitFor(
+      cdp,
+      "H1 fixture source closed & preview ready",
+      `!document.querySelector(${JSON.stringify(source)}) && document.querySelector('iframe[title="HTML preview"],iframe[title="Interactive HTML preview"]')?.getAttribute('srcdoc')?.includes(${JSON.stringify(spec.originalText)})`,
+    );
   if (
     await evaluateJson(
       cdp,
@@ -778,6 +1161,19 @@ async function runHtmlFixture(cdp, navigate, spec) {
     return point;
   }
   await childReady(spec.originalText ?? "Original café");
+  if (spec.h1Lifecycle)
+    return runHtmlH1LifecycleFixture(cdp, {
+      ui,
+      child,
+      source,
+      fixture,
+      baseline,
+      path,
+      save,
+      edit,
+      selectBlock,
+      replaceBlock,
+    });
   await edit("#author-target");
   await replaceBlock("Discard this draft");
   await ui.click('[role="toolbar"][aria-label="HTML rich edit"] button[aria-label="Cancel"]');

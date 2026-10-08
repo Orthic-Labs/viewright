@@ -550,3 +550,10 @@ Result: 434 replaced, 3 mapped, 31 kept as approved exceptions, 16 deleted as in
 ## Open items
 
 - HTML sub-page block drafts show no visible stale marker after an external change, so only the document-path half of the watcher stale case is asserted end to end; the page-path half stays covered by an approved registry case.
+
+## Standalone harnesses (2026-10-08)
+
+| Deleted / changed | Replacement | Unique outcomes carried over |
+|---|---|---|
+| `src/documents/html/htmlBrowserQa.mjs` (unwired; failed on stale markup) | `scripts/qa-html-authoring.mjs#runHtmlH1Lifecycle` (registered journey) | U1 Interactive entry, Cancel & Done return to Interactive; U2 dock geometry; U3 live H1→H2 with unchanged srcdoc; U4 authored colors preserved on mount; U5 in-flow growth; U6 unsaved commit survives Source toggle; U7 one editor mounted on the heading across open/rename/reopen; U8 Cancel restores exact srcdoc |
+| `scripts/qa-toolbar-popovers.mjs` (unwired; stale 700px measure expectation) | Kept, expectation updated to the full-width gutter, wired into `pnpm test:e2e` as `toolbar-popovers` | 33 toolbar/status/popover clipping & geometry checks |

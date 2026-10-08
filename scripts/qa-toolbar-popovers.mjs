@@ -221,9 +221,11 @@ try {
       if (layout.clipped.length || !layout.savedVisible)
         throw new Error(`${format}/${width} toolbar/status clipped: ${JSON.stringify(layout)}`);
       if (format === "md" && layout.geometry) {
+        // Mirrors index.css: full width by default, gutter clamp(24px, 4.8cqi, 64px); with no
+        // reading column the document pad equals the edge pad, so tables get no breakout.
         const padding = Number.parseFloat(layout.geometry.padding);
-        const expected = Math.max(20, (layout.geometry.width - 700) / 2);
-        const breakout = Math.min(40, Math.max(0, expected - 20));
+        const expected = Math.min(64, Math.max(24, layout.geometry.width * 0.048));
+        const breakout = 0;
         if (
           Math.abs(padding - expected) > 1 ||
           Math.abs(Number.parseFloat(layout.geometry.breakout) - breakout) > 1
