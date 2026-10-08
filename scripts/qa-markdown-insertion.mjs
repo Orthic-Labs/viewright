@@ -5,6 +5,7 @@ import {
   key,
   waitFor,
   waitForAnimationFrames,
+  qaArtifactDir,
 } from "./qa-browser-functional-helpers.mjs";
 import { workflowActions } from "./qa-workflow-actions.mjs";
 
@@ -67,10 +68,7 @@ export async function runMarkdownInsertion(cdp, navigate) {
     `window.__viewrightQaText.read(${JSON.stringify(path)}).content`,
   );
   const logical = `window.__viewrightQaMarkdown.snapshot(${JSON.stringify(path)}).logicalSource`;
-  const assetRoot = resolve(
-    process.env.VIEWRIGHT_QA_ARTIFACT_DIR ?? ".cache/qa-functional",
-    "dist",
-  );
+  const assetRoot = resolve(qaArtifactDir(), "dist");
   writeFileSync(
     join(assetRoot, "qa-insert-image.gif"),
     Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64"),

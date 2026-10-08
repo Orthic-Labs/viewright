@@ -1,8 +1,19 @@
 import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import WebSocket from "ws";
+
+/**
+ * Root for a QA artifact folder. An explicit VIEWRIGHT_QA_ARTIFACT_DIR wins; inside a
+ * `rightkit storage run` the managed RIGHTKIT_RUN_ROOT holds it (RightKit storage governance);
+ * otherwise the legacy repo-local default.
+ */
+export function qaArtifactDir(name = "qa-functional") {
+  if (process.env.VIEWRIGHT_QA_ARTIFACT_DIR) return resolve(process.env.VIEWRIGHT_QA_ARTIFACT_DIR);
+  if (process.env.RIGHTKIT_RUN_ROOT) return resolve(process.env.RIGHTKIT_RUN_ROOT, name);
+  return resolve(".cache", name);
+}
 
 export function fail(message) {
   console.error(message);

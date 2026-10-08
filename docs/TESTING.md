@@ -9,7 +9,7 @@ Delete superseded cases after replacement workflows pass. Record exact deleted f
 ## Commands
 
 - `pnpm test:edge`: isolated suite, approved exceptions only.
-- `pnpm test:e2e`: sequential subprocess CLI, real HTTP checkout handler & hidden browser workflows. `toolbar-popovers` checks toolbar, status & popover geometry across formats & widths.
+- `pnpm test:e2e`: runs under `rightkit storage run --app viewright`, so QA builds, logs & screenshots land in the managed `RIGHTKIT_RUN_ROOT` (RightKit storage governance; `VIEWRIGHT_QA_ARTIFACT_DIR` still overrides). Sequential subprocess CLI, real HTTP checkout handler & hidden browser workflows. `toolbar-popovers` checks toolbar, status & popover geometry across formats & widths.
 - `pnpm test`: both suites, failing on any unsuccessful stage.
 - `pnpm qa:functional:browser`: browser portfolio independently.
 - `pnpm qa:functional:browser -- --reuse-build --journey <names>`: focused browser workflows; comma-separated names run sequentially.

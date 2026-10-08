@@ -1,7 +1,12 @@
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { evaluateJson, mouseClick, waitFor } from "./qa-browser-functional-helpers.mjs";
+import {
+  evaluateJson,
+  mouseClick,
+  qaArtifactDir,
+  waitFor,
+} from "./qa-browser-functional-helpers.mjs";
 import { workflowActions } from "./qa-workflow-actions.mjs";
 
 // Observes an opaque-origin child through CDP; all edits & activation use native input.
@@ -81,10 +86,7 @@ export async function runHtmlInteractive(cdp, navigate) {
   );
   const origin = await evaluateJson(cdp, "isolated fixture origin", "location.origin");
   writeFileSync(
-    resolve(
-      process.env.VIEWRIGHT_QA_ARTIFACT_DIR ?? ".cache/qa-functional",
-      "dist/qa-interactive.js",
-    ),
+    resolve(qaArtifactDir(), "dist/qa-interactive.js"),
     "document.getElementById('remote').textContent='Local HTTP script ready';",
   );
   const fixture = `<!doctype html><html><head><meta http-equiv="refresh" content="0;url=${origin}/qa-forbidden-redirect"><style>#count{color:rgb(20,80,30)}body{min-height:2200px}</style><style>#action{border:3px solid rgb(90,40,20)}</style></head><body><h1>Interactive story</h1><button id="action" onclick="document.getElementById('count').textContent=String(++window.count)">Increment</button><p id="count">0</p><p id="remote">Waiting</p><p id="isolation">Waiting</p><script>window.count=0;try{parent.document.body;document.getElementById('isolation').textContent='Unsafe parent access'}catch{document.getElementById('isolation').textContent='Parent isolated'}</script><script src="${origin}/qa-interactive.js"></script></body></html>`;

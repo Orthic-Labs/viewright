@@ -23,6 +23,7 @@ import {
   waitForAnimationFrames,
   waitForHttp,
   waitForPage,
+  qaArtifactDir,
 } from "./qa-browser-functional-helpers.mjs";
 
 import { runProtectedAuthoring } from "./qa-protected-authoring.mjs";
@@ -64,10 +65,11 @@ import { runWebConsolidation } from "./qa-web-consolidation.mjs";
 import { runPlatformConsolidation } from "./qa-platform-consolidation.mjs";
 
 const ROOT = process.cwd();
-const LOG_DIR = resolve(process.env.VIEWRIGHT_QA_ARTIFACT_DIR ?? ".cache/qa-functional");
-const OUT_DIR = process.env.VIEWRIGHT_QA_ARTIFACT_DIR
-  ? join(LOG_DIR, "screenshots")
-  : resolve(".gstack/qa-reports/screenshots");
+const LOG_DIR = qaArtifactDir();
+const OUT_DIR =
+  process.env.VIEWRIGHT_QA_ARTIFACT_DIR || process.env.RIGHTKIT_RUN_ROOT
+    ? join(LOG_DIR, "screenshots")
+    : resolve(".gstack/qa-reports/screenshots");
 const QA_BUILD_DIR = join(LOG_DIR, "dist");
 const WIDTH = 900;
 const HEIGHT = 900;

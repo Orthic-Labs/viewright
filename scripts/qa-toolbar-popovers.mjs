@@ -13,12 +13,15 @@ import {
   waitForAnimationFrames,
   waitForPage,
   waitForHttp,
+  qaArtifactDir,
 } from "./qa-browser-functional-helpers.mjs";
 
 // Use project's QA runtime & shared browser helpers; only disposable buffers are used.
 const appPort = getFreePort();
 const url = `http://127.0.0.1:${appPort}/?qa=1`;
-const out = resolve(".gstack/qa-reports/toolbars");
+const out = process.env.RIGHTKIT_RUN_ROOT
+  ? qaArtifactDir("toolbars")
+  : resolve(".gstack/qa-reports/toolbars");
 mkdirSync(out, { recursive: true });
 mkdirSync(".qa-corpus", { recursive: true });
 writeFileSync(".qa-corpus/toolbar-check.mdx", "# Toolbar check\n\nFind this sentence.\n");

@@ -231,8 +231,8 @@ importers:
         specifier: 0.1.2
         version: 0.1.2
       '@rightkit/release':
-        specifier: 0.2.132
-        version: 0.2.132
+        specifier: 0.2.135
+        version: 0.2.135
       '@tailwindcss/vite':
         specifier: ^4.3.3
         version: 4.3.3(vite@8.3.0(@types/node@26.1.1)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
@@ -1402,8 +1402,8 @@ packages:
     resolution: {integrity: sha512-2YWjbY/xNGE5O9IFAqLOhdllaiBCtIZGHngLULfLsKjJRfE6+EvKO67WVRlQ6Egvz6wznPKxf1cmiiLZ83+81g==}
     hasBin: true
 
-  '@rightkit/release@0.2.132':
-    resolution: {integrity: sha512-R4YSV166ZpN2XTXPn/+ikXwK4hNIF3lvvkviniAl6dz0FGR666v0Gre0vrpDHUQvPnHWs6wjGlEJvJYr1m+t+w==}
+  '@rightkit/release@0.2.135':
+    resolution: {integrity: sha512-LxHUZvXhdoUDNrKpBJQvcPlO2hiDc0H9KZOGTeen8Ja53eL7kBk6rIhdke/lbeOMws5fSEzrI9uBNfBGm6O3lw==}
     hasBin: true
 
   '@rightkit/tauri@0.1.1':
@@ -4841,7 +4841,7 @@ snapshots:
 
   '@rightkit/qa-chrome@0.1.2': {}
 
-  '@rightkit/release@0.2.132':
+  '@rightkit/release@0.2.135':
     dependencies:
       smol-toml: 1.7.0
 

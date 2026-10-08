@@ -19,7 +19,7 @@ const fixtureFiles = [
 ];
 
 function fixture() {
-  const root = mkdtempSync(join(repoRoot, ".cache", "runtime-config-e2e-"));
+  const root = mkdtempSync(join(process.env.RIGHTKIT_RUN_ROOT ?? join(repoRoot, ".cache"), "runtime-config-e2e-"));
   for (const relative of fixtureFiles) {
     const destination = join(root, relative);
     mkdirSync(dirname(destination), { recursive: true });
