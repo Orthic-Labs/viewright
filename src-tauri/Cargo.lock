@@ -3385,7 +3385,10 @@ version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9df9128cbbfef73cda168416ccf7f837b62737d748333bfe9ab71c245d76613e"
 dependencies = [
+ "bitflags 2.13.1",
+ "block2",
  "objc2",
+ "objc2-core-location",
  "objc2-foundation",
 ]
 
@@ -4150,6 +4153,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "rightkit-framed-sidecar"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1bc17386b348fe12f6bdc4bd1821a84f4141a97fd73a6450e33b3a2b50e7261e"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "rightkit-fs"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4185,6 +4198,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "rightkit-service"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e2449df296f3bd5d9ed809090ea91953e1de31d9e26d4401d58be9ab17d6e00b"
+dependencies = [
+ "libc",
+ "rightkit-framed-sidecar",
+ "serde",
+ "serde_json",
+ "windows 0.61.3",
+]
+
+[[package]]
+name = "rightkit-shell"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4e6567e894ee5d4614379d78286027c140496801990f550c7223038c19b3331a"
+dependencies = [
+ "block2",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "objc2-user-notifications",
+ "rightkit-service",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-winrt-notification",
+ "webview2-com",
+ "windows 0.61.3",
+]
+
+[[package]]
 name = "rightkit-tauri"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4192,6 +4238,17 @@ checksum = "3b8ead0c04b6c717a4183c6c80b3e7e043cd8e1e7d65ceb2f3cd1a8b03dc02e4"
 dependencies = [
  "getrandom 0.2.17",
  "rightkit-license",
+]
+
+[[package]]
+name = "rightkit-watch"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "af7dadae1da03eb5fa8d6e93cbff040c68b71676b823c7b95a8b218227d3625e"
+dependencies = [
+ "notify",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -5106,6 +5163,7 @@ dependencies = [
  "gtk",
  "heck 0.5.0",
  "http",
+ "image",
  "jni 0.21.1",
  "libc",
  "log",
@@ -5295,22 +5353,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tauri-plugin-single-instance"
-version = "2.4.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5cd0cb5c412a5071b69bab6a6df1583cbb89460d4a83b6a24769b08d15b6b1e1"
-dependencies = [
- "serde",
- "serde_json",
- "tauri",
- "thiserror 2.0.20",
- "tokio",
- "tracing",
- "windows-sys 0.60.2",
- "zbus",
-]
-
-[[package]]
 name = "tauri-plugin-updater"
 version = "2.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5474,6 +5516,17 @@ dependencies = [
  "dunce",
  "embed-resource",
  "toml 1.1.4+spec-1.1.0",
+]
+
+[[package]]
+name = "tauri-winrt-notification"
+version = "0.7.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9ed071c670382e85fc2f48ae706492d8c338f4f89bf72520d32f8abfe880aade"
+dependencies = [
+ "thiserror 2.0.20",
+ "windows 0.61.3",
+ "windows-version",
 ]
 
 [[package]]
@@ -6088,7 +6141,6 @@ dependencies = [
  "getrandom 0.4.3",
  "keyring-core",
  "libc",
- "notify",
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
@@ -6099,7 +6151,9 @@ dependencies = [
  "rightkit-db",
  "rightkit-license",
  "rightkit-logs",
+ "rightkit-shell",
  "rightkit-tauri",
+ "rightkit-watch",
  "serde",
  "serde_json",
  "sha2 0.11.0",
@@ -6108,7 +6162,6 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-http",
  "tauri-plugin-process",
- "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "tauri-plugin-wdio-webdriver",
  "tokio",

@@ -21,7 +21,7 @@ tauri-build = { version = "2", features = [] }
 
 [features]
 # Benchmark builds keep devUrl hot reload but must own their process instead of handing fixture
-# arguments to an installed ViewRight instance through the single-instance plugin.
+# arguments to an installed ViewRight instance through single-instance arbitration.
 bench-native = []
 # Dev-shell automation keeps Tauri's devUrl path active while exposing a deterministic local
 # WebDriver endpoint. It must not enable `tauri/custom-protocol`, which would embed `../dist`.
@@ -37,8 +37,6 @@ qa-native = ["dep:tauri-plugin-wdio-webdriver", "tauri/custom-protocol"]
 tauri = { version = "2.11.5", features = ["devtools"] }
 tauri-plugin-wdio-webdriver = { version = "1.4.0", optional = true }
 tauri-plugin-dialog = "2.7.3"
-tauri-plugin-single-instance = "2.4.4"
-notify = "8.2.0"
 # Faithful legacy-encoding decode/encode (Gecko's encoding library) + chardetng (Firefox's detector).
 # Pure Rust, no system deps — keeps the Defender/SmartScreen posture clean. Used to decode
 # Windows-1252/Latin-1/etc. text correctly instead of lossy UTF-8 replacement, and to preserve the
@@ -59,6 +57,10 @@ tauri-plugin-http = "2.6.1"
 keyring-core = "1.0.0"
 # Bundled SQLite (no SQLCipher → no Strawberry Perl needed). Synchronous, fits command handlers.
 rightkit-db = { version = "=0.2.1", features = ["bundled"] }
+# File watching; ViewRight keeps its own debounce/filter policy over the re-exported notify.
+rightkit-watch = "=0.3.0"
+# Low-level single-instance arbitration; ViewRight keeps its own lifecycle policy.
+rightkit-shell = { version = "=0.1.2", default-features = false, features = ["wv2-0_38"] }
 rightkit-logs = "=0.1.0"
 rightkit-license = "=0.1.3"
 rightkit-tauri = "=0.1.1"
