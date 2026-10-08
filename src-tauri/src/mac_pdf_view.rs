@@ -54,6 +54,7 @@ pub struct NativePdfState {
     pub outline: Vec<NativePdfOutlineItem>,
 }
 
+#[cfg(target_os = "macos")]
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NativePdfResourceEvent {
@@ -126,6 +127,8 @@ pub fn native_pdf_open(
 
 #[tauri::command]
 #[cfg(not(target_os = "macos"))]
+// Mirrors the macOS command signature so the invoke contract is identical on every host.
+#[allow(clippy::too_many_arguments)]
 pub fn native_pdf_open(
     _window: WebviewWindow,
     _broker: State<'_, PathBroker>,

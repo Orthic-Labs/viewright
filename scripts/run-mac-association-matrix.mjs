@@ -7,6 +7,7 @@
 // LSHandlers restore requests. This script never installs/removes apps, edits user documents,
 // resets LaunchServices, or kills Finder.
 
+import { pathToFileURL } from "node:url";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
@@ -896,7 +897,7 @@ export async function main(argv = process.argv.slice(2)) {
   return `${args.apply ? "Applied" : "Recorded dry-run"} Contract 15 receipt → ${args.output}`;
 }
 
-if (import.meta.url === new URL(process.argv[1], "file:").href) {
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   main()
     .then((result) => {
       if (typeof result === "string") console.log(result);

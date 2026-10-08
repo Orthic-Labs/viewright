@@ -2,6 +2,7 @@
 // Evidence consolidator for the cross-format resource contract. It accepts raw JSON/JSONL emitted
 // by Browser CDP or Computer Use runs, validates coverage, and never fabricates unavailable metrics.
 
+import { pathToFileURL } from "node:url";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { mkdir } from "node:fs/promises";
@@ -71,7 +72,7 @@ export async function main(argv = process.argv.slice(2)) {
   return `${records.length} resource-matrix records → ${args.output}`;
 }
 
-if (import.meta.url === new URL(process.argv[1], "file:").href) {
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   main()
     .then(console.log)
     .catch((error) => {

@@ -28,18 +28,18 @@ pub use stub::*;
 #[cfg(windows)]
 pub use windows::*;
 
-#[cfg(any(target_os = "macos", test))]
+#[cfg(target_os = "macos")]
 pub(crate) const CANONICAL_MARKDOWN_UTI: &str = "net.daringfireball.markdown";
-#[cfg(any(target_os = "macos", test))]
+#[cfg(target_os = "macos")]
 pub(crate) const TYPORA_MARKDOWN_UTI: &str = "io.typora.markdown";
-#[cfg(any(target_os = "macos", test))]
+#[cfg(target_os = "macos")]
 pub(crate) const VIEWRIGHT_MDX_UTI: &str = "app.viewright.mdx";
-#[cfg(any(target_os = "macos", test))]
+#[cfg(target_os = "macos")]
 pub(crate) const VIEWRIGHT_BUNDLE_ID: &str = "app.viewright";
 
 /// The UTIs ViewRight declares support for. Order is stable so the Settings
 /// diagnostics list reads canonically (Markdown first, MDX last).
-#[cfg(any(target_os = "macos", test))]
+#[cfg(target_os = "macos")]
 pub(crate) fn markdown_handler_target_utis() -> [&'static str; 3] {
     [
         CANONICAL_MARKDOWN_UTI,
@@ -54,7 +54,7 @@ pub(crate) fn markdown_handler_target_utis() -> [&'static str; 3] {
 /// This helper is intentionally platform-independent so its deduplication
 /// contract can be tested on every host, while the macOS implementation fills
 /// `extra` from the machine's current `.md` UTI.
-#[cfg(any(target_os = "macos", test))]
+#[cfg(target_os = "macos")]
 pub(crate) fn handler_target_utis(extra: &[String]) -> Vec<String> {
     let mut seen = std::collections::HashSet::<&str>::new();
     let mut targets = Vec::with_capacity(2 + extra.len());
@@ -114,7 +114,7 @@ pub(crate) fn file_association_format_groups() -> Vec<FileAssociationFormatGroup
     groups
 }
 
-#[cfg(any(target_os = "macos", test))]
+#[cfg(target_os = "macos")]
 pub(crate) fn dedupe_association_targets(targets: impl IntoIterator<Item = String>) -> Vec<String> {
     let mut seen = std::collections::HashSet::<String>::new();
     targets
@@ -123,7 +123,7 @@ pub(crate) fn dedupe_association_targets(targets: impl IntoIterator<Item = Strin
         .collect()
 }
 
-#[cfg(any(target_os = "macos", test))]
+#[cfg(target_os = "macos")]
 pub(crate) fn all_file_association_formats_set(formats: &[FileAssociationFormatStatus]) -> bool {
     !formats.is_empty() && formats.iter().all(|format| format.all_set)
 }
@@ -178,7 +178,7 @@ pub struct SetFileAssociationDefaultsResult {
 /// Determine Markdown success from exactly the targets that were requested.
 /// MDX may be present in `handlers`, but it is intentionally absent from
 /// `markdown_targets` and therefore cannot affect this result.
-#[cfg(any(target_os = "macos", test))]
+#[cfg(target_os = "macos")]
 pub(crate) fn all_markdown_targets_set(
     markdown_targets: &[String],
     handlers: &[MarkdownUtiHandlerStatus],

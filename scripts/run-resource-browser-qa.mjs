@@ -3,6 +3,7 @@
 // DOCX & native process RSS intentionally remain out of this runner: use Computer Use/native app
 // records with run-resource-matrix.mjs instead of pretending browser QA measures a native webview.
 
+import { pathToFileURL } from "node:url";
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -224,7 +225,7 @@ export async function main(argv = process.argv.slice(2)) {
   }
 }
 
-if (import.meta.url === new URL(process.argv[1], "file:").href) {
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   main()
     .then(console.log)
     .catch((error) => {

@@ -3,6 +3,7 @@
 // only existing tab/editor UI, & persists raw census/process evidence through the existing
 // append-only native artifact sink. It never alters source fixtures or production app behavior.
 
+import { pathToFileURL } from "node:url";
 import { existsSync, writeFileSync } from "node:fs";
 import { copyFile, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -249,7 +250,7 @@ export async function main(argv = process.argv.slice(2)) {
   return `${records.length} native Scenario C/D records → ${args.output}`;
 }
 
-if (import.meta.url === new URL(process.argv[1], "file:").href) {
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   main()
     .then((result) => {
       if (typeof result === "string") console.log(result);

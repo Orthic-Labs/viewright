@@ -3,6 +3,7 @@
 // webview, infer RSS, or overwrite benchmark evidence. `pdf_bench_write_result` is the existing
 // debug-only append-only artifact writer used by the temporary PDF decision harness.
 
+import { pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
 import { createReadStream, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
@@ -258,7 +259,7 @@ export async function main(argv = process.argv.slice(2)) {
   return `${records.length} native first-open records → ${args.output}`;
 }
 
-if (import.meta.url === new URL(process.argv[1], "file:").href) {
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   main()
     .then((result) => {
       if (typeof result === "string") console.log(result);

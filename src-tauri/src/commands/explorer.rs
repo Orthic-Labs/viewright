@@ -445,6 +445,7 @@ pub async fn explorer_reveal(path: String) -> Result<(), ViewRightError> {
     .map_err(|e| ViewRightError::Other(e.to_string()))?
 }
 
-#[cfg(test)]
+// Its only fixture is the Unix symlink-escape case.
+#[cfg(all(test, unix))]
 #[path = "explorer_tests.rs"]
 mod explorer_tests;
