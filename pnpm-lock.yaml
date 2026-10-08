@@ -98,8 +98,8 @@ importers:
         specifier: 0.1.1
         version: 0.1.1
       '@rightkit/updates':
-        specifier: 0.2.4
-        version: 0.2.4
+        specifier: 0.2.5
+        version: 0.2.5
       '@tauri-apps/api':
         specifier: ^2.11.1
         version: 2.11.1
@@ -1411,6 +1411,9 @@ packages:
 
   '@rightkit/updates@0.2.4':
     resolution: {integrity: sha512-N9lcMT8WsItbg62oFyezBT4xE3FbmYPRp43bQFgxj7IGfxSYA2vr/Lu+6GeJ/VFmVYJoymCguyj9i+FeFYcXCw==}
+
+  '@rightkit/updates@0.2.5':
+    resolution: {integrity: sha512-/5USpBLOYF3mFYqsbhc8NFtK0wRAgIKtfDBP3T8T8A3FXQVHO+B3R9rnsYLmL9PMOCesuXQRszSmH9Njm0ie6A==}
 
   '@rolldown/binding-android-arm-eabi@1.2.8':
     resolution: {integrity: sha512-tN5aztYkKCte4i5SIrrz5yK/HMjEuCqCSCJa418jOV8tZ1cBY3YF2otxB1ktPxzsLA1BeTqwapK0bfjxNvHJVw==}
@@ -4850,6 +4853,8 @@ snapshots:
       '@rightkit/updates': 0.2.4
 
   '@rightkit/updates@0.2.4': {}
+
+  '@rightkit/updates@0.2.5': {}
 
   '@rolldown/binding-android-arm-eabi@1.2.8':
     optional: true

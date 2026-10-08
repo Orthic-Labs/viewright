@@ -101,7 +101,7 @@
     "@rightkit/media-ui": "0.2.6",
     "@rightkit/pdf-ui": "0.1.2",
     "@rightkit/tauri": "0.1.1",
-    "@rightkit/updates": "0.2.4",
+    "@rightkit/updates": "0.2.5",
     "@tauri-apps/api": "^2.11.1",
     "@tauri-apps/plugin-http": "^2.6.0",
     "@tauri-apps/plugin-process": "^2.3.1",
