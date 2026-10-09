@@ -3888,6 +3888,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "rightkit-ocr"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b846ee802edb3edc1bdbea50d7d0146a427c6ced752f2f71a1f067974d980011"
+dependencies = [
+ "image",
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation",
+ "objc2-vision",
+ "serde",
+ "serde_json",
+ "windows 0.62.2",
+]
+
+[[package]]
 name = "rightkit-secrets"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5807,6 +5824,7 @@ dependencies = [
  "dispatch2",
  "encoding_rs",
  "getrandom 0.4.3",
+ "image",
  "libc",
  "objc2",
  "objc2-app-kit",
@@ -5819,6 +5837,7 @@ dependencies = [
  "rightkit-http",
  "rightkit-license",
  "rightkit-logs",
+ "rightkit-ocr",
  "rightkit-secrets",
  "rightkit-shell",
  "rightkit-tauri",
@@ -5834,26 +5853,11 @@ dependencies = [
  "tauri-plugin-updater",
  "tauri-plugin-wdio-webdriver",
  "tokio",
- "viewright-ocr",
  "viewright-pdf",
  "walkdir",
  "webview2-com",
  "windows 0.61.3",
  "winreg 0.56.0",
-]
-
-[[package]]
-name = "viewright-ocr"
-version = "0.1.0"
-dependencies = [
- "image",
- "objc2",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "objc2-foundation",
- "objc2-vision",
- "serde",
- "windows 0.62.2",
 ]
 
 [[package]]

@@ -23,7 +23,7 @@ pub(crate) const WORKER_DEADLINE: Duration = Duration::from_secs(90);
 pub(crate) struct WorkerResponse {
     pub(crate) ok: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) lines: Option<Vec<viewright_ocr::OcrLine>>,
+    pub(crate) lines: Option<Vec<rightkit_ocr::OcrLine>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) error: Option<String>,
 }
@@ -55,7 +55,7 @@ fn run_worker_process() -> ! {
     let result = read_worker_input()
         .and_then(|bytes| {
             worker_event("start", "recognize");
-            viewright_ocr::recognize_encoded_once(&bytes).map(|lines| WorkerResponse {
+            crate::ocr_backend::recognize_encoded_once(&bytes).map(|lines| WorkerResponse {
                 ok: true,
                 lines: Some(lines),
                 error: None,
@@ -199,7 +199,7 @@ fn reap_failed_setup<T>(child: &mut Child, error: &'static str) -> Result<T, Str
 fn parse_worker_response(
     stdout: &[u8],
     child_succeeded: bool,
-) -> Result<Vec<viewright_ocr::OcrLine>, String> {
+) -> Result<Vec<rightkit_ocr::OcrLine>, String> {
     if stdout.len() > MAX_OUTPUT_BYTES {
         return Err("OCR worker stdout exceeds the 8 MiB limit".to_string());
     }
@@ -221,14 +221,14 @@ fn parse_worker_response(
 
 /// Invoke one isolated native recognition request. Caller owns any higher-level blank-page
 /// health check and must invoke this function again with the canary in a fresh child.
-pub(crate) fn run_isolated(bytes: &[u8]) -> Result<Vec<viewright_ocr::OcrLine>, String> {
+pub(crate) fn run_isolated(bytes: &[u8]) -> Result<Vec<rightkit_ocr::OcrLine>, String> {
     run_isolated_with_deadline(bytes, WORKER_DEADLINE)
 }
 
 pub(crate) fn run_isolated_with_deadline(
     bytes: &[u8],
     deadline: Duration,
-) -> Result<Vec<viewright_ocr::OcrLine>, String> {
+) -> Result<Vec<rightkit_ocr::OcrLine>, String> {
     if bytes.len() > MAX_INPUT_BYTES {
         return Err("OCR worker request exceeds the 32 MiB limit".to_string());
     }

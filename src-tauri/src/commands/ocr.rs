@@ -1,7 +1,7 @@
 //! Tauri commands for recognizing rendered PDF pages with the native OCR crate.
 //!
 //! The page image travels as raw IPC bytes so the frontend does not pay the JSON number-array
-//! cost. This layer owns the encoded-payload boundary; `viewright-ocr` owns image decoding and
+//! cost. This layer owns the encoded-payload boundary; `rightkit-ocr` owns image decoding and
 //! its pixel-count guard.
 
 use std::future::Future;
@@ -13,7 +13,7 @@ use std::time::Duration;
 use crate::ocr_worker;
 
 /// Keep an encoded page bounded before it enters the decoder. This limits IPC memory pressure;
-/// the decoder separately enforces `viewright_ocr::MAX_PIXELS` after inspecting the image header.
+/// the decoder separately enforces `rightkit_ocr::MAX_PIXELS` after inspecting the image header.
 const MAX_OCR_PAGE_BYTES: usize = 32 * 1024 * 1024;
 
 /// Upper bound on how long one `ocr_available` call waits for the backend probe. A first-call
@@ -91,7 +91,7 @@ fn copy_ocr_body(body: &tauri::ipc::InvokeBody) -> Result<Vec<u8>, String> {
 fn format_ocr_error(error: String) -> String {
     // The native-backend prefixes are machine-keyable UI state. Keep those errors byte-for-byte
     // intact; only ordinary image/recognition failures benefit from command-level context.
-    if viewright_ocr::is_backend_unavailable(&error) {
+    if rightkit_ocr::is_backend_unavailable(&error) {
         error
     } else {
         format!("OCR recognition failed: {error}")
@@ -100,9 +100,9 @@ fn format_ocr_error(error: String) -> String {
 
 #[cfg(target_os = "macos")]
 fn finish_macos_isolated_page(
-    lines: Vec<viewright_ocr::OcrLine>,
-    canary: Result<Vec<viewright_ocr::OcrLine>, String>,
-) -> Result<Vec<viewright_ocr::OcrLine>, String> {
+    lines: Vec<rightkit_ocr::OcrLine>,
+    canary: Result<Vec<rightkit_ocr::OcrLine>, String>,
+) -> Result<Vec<rightkit_ocr::OcrLine>, String> {
     if !lines.is_empty() {
         return Ok(lines);
     }
@@ -112,7 +112,7 @@ fn finish_macos_isolated_page(
             "Vision returned no observations and its isolated canary returned no observations"
                 .to_string(),
         ),
-        Err(error) if viewright_ocr::is_backend_unavailable(&error) => Err(error),
+        Err(error) if rightkit_ocr::is_backend_unavailable(&error) => Err(error),
         Err(error) => Err(format!("Vision canary worker failed: {error}")),
     }
 }
@@ -123,7 +123,7 @@ fn mark_macos_healthy() {
 }
 
 #[cfg(target_os = "macos")]
-fn recognize_macos_isolated(bytes: &[u8]) -> Result<Vec<viewright_ocr::OcrLine>, String> {
+fn recognize_macos_isolated(bytes: &[u8]) -> Result<Vec<rightkit_ocr::OcrLine>, String> {
     let started = std::time::Instant::now();
     let lines = ocr_worker::run_isolated_with_deadline(bytes, ocr_worker::WORKER_DEADLINE)?;
     if !lines.is_empty() {
@@ -139,7 +139,7 @@ fn recognize_macos_isolated(bytes: &[u8]) -> Result<Vec<viewright_ocr::OcrLine>,
     }
     let result = finish_macos_isolated_page(
         lines,
-        ocr_worker::run_isolated_with_deadline(viewright_ocr::canary_encoded(), remaining),
+        ocr_worker::run_isolated_with_deadline(rightkit_ocr::canary_png(), remaining),
     );
     if result.is_ok() {
         mark_macos_healthy();
@@ -155,13 +155,13 @@ fn probe_macos_isolated() -> Result<bool, String> {
     let _permit = OcrPagePermit::try_acquire(&OCR_PAGE_BUSY).ok_or_else(|| {
         "OCR is already processing a page. Wait for it to finish before retrying.".to_string()
     })?;
-    match ocr_worker::run_isolated(viewright_ocr::canary_encoded()) {
+    match ocr_worker::run_isolated(rightkit_ocr::canary_png()) {
         Ok(lines) if !lines.is_empty() => {
             mark_macos_healthy();
             Ok(true)
         }
         Ok(_) => Err("Vision canary returned no observations".to_string()),
-        Err(error) if viewright_ocr::is_backend_unavailable(&error) => Ok(false),
+        Err(error) if rightkit_ocr::is_backend_unavailable(&error) => Ok(false),
         Err(error) => Err(error),
     }
 }
@@ -174,7 +174,7 @@ fn probe_macos_isolated() -> Result<bool, String> {
 #[tauri::command]
 pub async fn ocr_page(
     request: tauri::ipc::Request<'_>,
-) -> Result<Vec<viewright_ocr::OcrLine>, String> {
+) -> Result<Vec<rightkit_ocr::OcrLine>, String> {
     let permit = OcrPagePermit::try_acquire(&OCR_PAGE_BUSY).ok_or_else(|| {
         "OCR is already processing a page. Wait for it to finish before retrying.".to_string()
     })?;
@@ -184,7 +184,7 @@ pub async fn ocr_page(
         #[cfg(target_os = "macos")]
         let result = recognize_macos_isolated(&bytes);
         #[cfg(not(target_os = "macos"))]
-        let result = viewright_ocr::recognize_encoded(&bytes);
+        let result = crate::ocr_backend::recognize_encoded(&bytes);
         result.map_err(format_ocr_error)
     });
     match wait_for_ocr_worker(worker, OCR_PAGE_WAIT).await {
@@ -265,7 +265,7 @@ async fn bounded_probe(
 /// so it must never run on the IPC/UI thread. The probe runs inside `spawn_blocking` behind
 /// [`bounded_probe`]: at most one worker exists per process, concurrent callers subscribe to the
 /// same in-flight probe, and a completed verdict answers later calls without touching the blocking
-/// pool. Windows keeps [`viewright_ocr::probe_available`].
+/// pool. Windows keeps [`crate::ocr_backend::probe_available`].
 ///
 /// Returns `Err` on timeout or probe failure instead of `false` so the bridge treats it as
 /// transient (its rejected-promise path clears the dedup slot and retries on the next call); only
@@ -283,7 +283,7 @@ pub async fn ocr_available() -> Result<bool, String> {
     bounded_probe(
         &OCR_AVAILABLE,
         OCR_PROBE_WAIT,
-        viewright_ocr::probe_available,
+        crate::ocr_backend::probe_available,
     )
     .await
 }

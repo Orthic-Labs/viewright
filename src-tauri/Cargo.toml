@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/ocr", "crates/pdf"]
+members = ["crates/pdf"]
 resolver = "2"
 
 [package]
@@ -68,9 +68,11 @@ rightkit-tauri = "=0.1.1"
 rightkit-secrets = "=0.1.1"
 # Shared blocking HTTP client for the license refresh call (timeouts, bounded body, no retries).
 rightkit-http = "=0.2.1"
-# OS-native OCR for scanned PDFs (Apple Vision / Windows.Media.Ocr). Local path crate: it wraps
-# platform frameworks, ships no models, and keeps the objc2-*/windows OCR deps out of this manifest.
-viewright-ocr = { path = "crates/ocr" }
+# OS-native OCR for scanned PDFs (Apple Vision / Windows.Media.Ocr), published by RightKit. Native
+# only: no ONNX fallback, no models. ViewRight deliberately ships no PP-OCR fallback (~83 MB).
+rightkit-ocr = { version = "=0.1.2", default-features = false, features = ["native"] }
+# Page-decoding helpers in `ocr_backend` (blank probe image).
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 # PDF editor core: inspect/compose/font-subset/save-staging, extracted so a version bump or an
 # app-wiring change does not recompile ~6,700 lines plus lopdf/fontdb/ttf-parser/subsetter/wuff.
 viewright-pdf = { path = "crates/pdf" }

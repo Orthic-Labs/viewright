@@ -11,6 +11,7 @@ mod license_clock;
 pub mod logs;
 mod mac_pdf_view;
 mod native_license_adapter;
+mod ocr_backend;
 #[cfg(target_os = "macos")]
 mod ocr_worker;
 mod path_broker;
