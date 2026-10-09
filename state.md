@@ -1540,7 +1540,7 @@ Last updated: 2026-10-07
   retired one (they used to assert the OPPOSITE: no in-app gate, installer-only).
 - The published `@rightkit/release` legal-contract gate initially still enforced the retired
   invariant (required `bundle.licenseFile`); it was updated to the opposite (`bundle.licenseFile`
-  must be ABSENT) and republished as `0.2.28` by the session owning `tools/rightkit` while this work
+  must be ABSENT) and republished as `0.2.28` by the session owning `rightkit` while this work
   was in progress — `pnpm release:doctor` and `test-legal-release-gate.mjs` are green against it now.
 - Verified: `pnpm exec tsc --noEmit`, `pnpm exec biome lint`, full `vitest run` (98 files, all
   green), `node --test` on both legal script suites, Rust `fmt`/`check`/`test`/`clippy`, `vite build`,
@@ -1649,7 +1649,7 @@ Last updated: 2026-10-07
 
 - Full Right Suite Desktop License v1.0 legal layer implemented, mirroring HeardRight's completed
   version: `legal/` snapshot (`LICENSE.md`/`EULA.md`/`ACCEPTABLE_USE.md` byte-identical from
-  `tools/rightkit/legal/` masters; `PRODUCT_SCHEDULE.md`/`PRIVACY_NOTICE.md` authored for VR's real
+  `rightkit/legal/` masters; `PRODUCT_SCHEDULE.md`/`PRIVACY_NOTICE.md` authored for VR's real
   facts — no microphone/ASR/AI, free-forever-all-features + paid lifetime-update-access model, not
   HR's feature-gated Pro tier), generated `THIRD_PARTY_RUST_LICENSES.html`/`THIRD_PARTY_NPM_LICENSES.html`
   (`about.toml` + `scripts/generate-npm-license-appendix.mjs`), and schema-2
