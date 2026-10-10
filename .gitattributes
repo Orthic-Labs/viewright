@@ -17,6 +17,7 @@ src/documents/markdown/fixtures/architecture-v2-crlf.md text eol=crlf
 legal/** -text whitespace=-trailing-space
 
 *.png binary
+*.pdf binary
 *.jpg binary
 *.jpeg binary
 *.webp binary
