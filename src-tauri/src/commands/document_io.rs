@@ -238,7 +238,7 @@ pub fn watch_file(
     broker: State<PathBroker>,
 ) -> Result<(), ViewRightError> {
     let path = broker.require_existing_file(&path).map_err(broker_error)?;
-    watcher::watch_many(&app, &state, &[path], app.clone()).map_err(ViewRightError::Watch)
+    watcher::watch_many(&app, &state, &[path]).map_err(ViewRightError::Watch)
 }
 
 #[tauri::command]
@@ -262,5 +262,5 @@ pub fn watch_files(
         }
         return Ok(());
     }
-    watcher::watch_many(&app, &state, &authorized, app.clone()).map_err(ViewRightError::Watch)
+    watcher::watch_many(&app, &state, &authorized).map_err(ViewRightError::Watch)
 }

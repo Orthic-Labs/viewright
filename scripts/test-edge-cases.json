@@ -3,9 +3,9 @@
   "status": "approved-for-root-review",
   "purpose": "Executable exception policy for cases unreachable through valid outcome-driven E2E workflows.",
   "maximumExpandedCases": 50,
-  "approvedExpandedCases": 45,
+  "approvedExpandedCases": 44,
   "targetByCategory": {
-    "native-rust": 14,
+    "native-rust": 13,
     "html": 5,
     "markdown": 3,
     "frontend-state-license": 8,
@@ -120,15 +120,6 @@
       "name": "concurrent_same_target_writes_are_serialized_and_complete",
       "reason": "Supported product E2E cannot schedule competing native writes at serialization boundary; this assertion proves same-target writes complete without interleaving.",
       "protects": "prevents partial or interleaved writes",
-      "expandedCount": 1
-    },
-    {
-      "category": "native-rust",
-      "kind": "rust",
-      "file": "src-tauri/src/watcher.rs",
-      "name": "revoked_grant_is_not_authorized_for_emission",
-      "reason": "Supported product E2E cannot inject a revoked watcher grant before event emission; this assertion proves watcher events require current authority.",
-      "protects": "prevents post-revoke event emission",
       "expandedCount": 1
     },
     {
@@ -458,7 +449,7 @@
       "scope": "browser receipts are tracked separately from Vitest exceptions"
     }
   ],
-  "rustGuard": "scripts/check-rust-regression-guards.mjs owns static Rust exact-set enforcement; this policy records same 14 names for inventory reconciliation.",
+  "rustGuard": "scripts/check-rust-regression-guards.mjs owns static Rust exact-set enforcement; this policy records same 13 names for inventory reconciliation.",
   "reviewState": "Root must review policy before --check-policy becomes a required gate.",
   "e2eSuites": [
     {

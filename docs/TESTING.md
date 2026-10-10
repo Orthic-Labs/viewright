@@ -2,7 +2,7 @@
 
 ## Coverage policy
 
-Use outcome-driven E2E workflows. Keep no isolated tests except edge cases valid E2E cannot exercise, with **50 expanded cases maximum across entire repository**, including frontend, native Rust, vendored code & tooling. Canonical exact-name exception ledger is [`scripts/test-edge-cases.json`](../scripts/test-edge-cases.json); current approved set is 45 (31 Vitest + 14 Rust) and `node scripts/test-inventory.mjs <out> --check-policy` passes. Unknown isolated cases fail policy verification. Categories never grant blanket retention.
+Use outcome-driven E2E workflows. Keep no isolated tests except edge cases valid E2E cannot exercise, with **50 expanded cases maximum across entire repository**, including frontend, native Rust, vendored code & tooling. Canonical exact-name exception ledger is [`scripts/test-edge-cases.json`](../scripts/test-edge-cases.json); current approved set is 44 (31 Vitest + 13 Rust) and `node scripts/test-inventory.mjs <out> --check-policy` passes. Unknown isolated cases fail policy verification. Categories never grant blanket retention.
 
 Delete superseded cases after replacement workflows pass. Record exact deleted files, expanded case names, replacement workflows & retained exception reasons in [full inventory](TEST_INVENTORY_2026-10-07.md) & [case appendix](TEST_INVENTORY_CASES_2026-10-07.md). Earlier completed reductions remain recorded in [2026-10-06 inventory](TEST_QUALITY_INVENTORY_2026-10-06.md). Wave 3 conversions (one row per original case, product defects found & open items) are in [wave 3 ledger](TEST_CONSOLIDATION_WAVE3_2026-10-07.md).
 
@@ -61,3 +61,10 @@ Deleted isolated Rust cases, all in `src-tauri/crates/pdf/src/save.rs`; each exi
 - `commit_rejects_source_changed_since_prepare_for_same_path_save`
 
 Replacement evidence: a differential run of both engines over `.qa-corpus` plus the crate fixtures (29 PDFs, 174 pages, first 8 pages per file) gave identical page graphs on every page and identical output for 3,464 of 3,464 source-text replacements. Add-text and OCR-correction output differed on 14 pages (`fed-annual.pdf` 1-8, `fcn.pdf` 7-8, RightKit `memo.pdf` 1, `report.pdf` 1-3): where page content leaves a transform in effect, the local engine drew new text off-page and `rightkit-pdf` draws it at the requested anchor (confirmed by rendering `fed-annual.pdf` page 1 with the macOS renderer). The differential harness was temporary and is not kept. Installed-app acceptance of PDF editing on Mac and Windows is still owed.
+
+
+## Document watcher moved to `rightkit-watch` `FileSetWatcher` (2026-10-11)
+
+`src-tauri/src/watcher.rs` no longer runs its own `notify` watcher, debounce thread or grant trait for open documents; it calls `rightkit_watch::FileSetWatcher::watch` with a 100 ms quiet window and gates emission on the managed `PathBroker` through a closure.
+
+Deleted isolated Rust case: `src-tauri/src/watcher.rs` `revoked_grant_is_not_authorized_for_emission`. It only asserted a test double's return value and never reached the watcher. The behaviour is covered upstream by `rightkit-watch` `tests/e2e.rs` `revoked_grant_suppresses_emission`, which arms a real watcher and revokes the grant between writes.

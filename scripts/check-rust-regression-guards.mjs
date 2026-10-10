@@ -22,7 +22,6 @@ const APPROVED_RUST_TESTS = new Set([
   "src-tauri/src/commands/markdown_resources.rs:rollback_refuses_a_changed_file_and_consumes_authority",
   "src-tauri/src/commands/markdown_resources.rs:symlink_asset_folder_escape_is_rejected",
   "src-tauri/src/documents_tests.rs:concurrent_same_target_writes_are_serialized_and_complete",
-  "src-tauri/src/watcher.rs:revoked_grant_is_not_authorized_for_emission",
   "src-tauri/src/commands/explorer_tests.rs:symlinked_entries_escaping_dir_are_dropped_without_grants",
 ]);
 

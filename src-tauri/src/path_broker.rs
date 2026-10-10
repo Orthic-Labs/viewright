@@ -378,17 +378,5 @@ impl PathBroker {
     }
 }
 
-/// Look up the managed `PathBroker` fresh on every check via the `AppHandle` (cheap: `AppHandle` is a
-/// `Clone + 'static` handle, not the broker itself) — lets the watcher's debounce thread hold a
-/// `'static` grant-check without needing `PathBroker` to be `Arc`-wrapped by the Tauri state system.
-impl crate::watcher::GrantCheck for tauri::AppHandle {
-    fn is_granted(&self, canon: &Path) -> bool {
-        use tauri::Manager;
-        self.try_state::<PathBroker>()
-            .map(|broker| broker.is_granted_normalized(canon).unwrap_or(false))
-            .unwrap_or(false)
-    }
-}
-
 #[cfg(test)]
 mod tests;

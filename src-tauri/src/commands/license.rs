@@ -7,9 +7,9 @@ use std::{
 use std::sync::Mutex;
 
 use base64::Engine;
+use rightkit_license::VerifyError;
 #[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 use rightkit_secrets::{Config, Interaction, Namespace, Secret, Store, WindowsTarget};
-use rightkit_license::VerifyError;
 use rightkit_tauri::{DeviceService, NoopHook, SecureService, SecureStore, StorageError};
 use serde::{Deserialize, Serialize};
 
@@ -226,7 +226,9 @@ fn secure_get(
             .map(|raw| Some(raw.to_owned()))
             .map_err(|error| format!("could not read {what} from secure storage: {error}")),
         Ok(None) => Ok(None),
-        Err(error) => Err(format!("could not read {what} from secure storage: {error}")),
+        Err(error) => Err(format!(
+            "could not read {what} from secure storage: {error}"
+        )),
     }
 }
 
