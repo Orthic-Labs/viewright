@@ -1,5 +1,4 @@
 [workspace]
-members = ["crates/pdf"]
 resolver = "2"
 
 [package]
@@ -73,9 +72,9 @@ rightkit-http = "=0.2.4"
 rightkit-ocr = { version = "=0.1.2", default-features = false, features = ["native"] }
 # Page-decoding helpers in `ocr_backend` (blank probe image).
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
-# PDF editor core: inspect/compose/font-subset/save-staging, extracted so a version bump or an
-# app-wiring change does not recompile ~6,700 lines plus lopdf/fontdb/ttf-parser/subsetter/wuff.
-viewright-pdf = { path = "crates/pdf" }
+# PDF editor core (inspect/compose/font-subset/save-staging), owned by RightKit. Replaced the
+# local `viewright-pdf` crate after corpus parity on 2026-10-11 (see docs/TESTING.md).
+rightkit-pdf = "=0.2.0"
 tokio = { version = "1.53.1", features = ["sync", "time"] }
 
 [target.'cfg(windows)'.dependencies]

@@ -12,8 +12,8 @@ mod mac_associations;
 mod markdown_index;
 mod markdown_resources;
 mod ocr;
-// PDF-editor Tauri adapters. All PDF logic lives in the `viewright-pdf` crate
-// (src-tauri/crates/pdf); this module only does PathBroker authorization, State extraction,
+// PDF-editor Tauri adapters. All PDF logic lives in the published `rightkit-pdf` crate;
+// this module only does PathBroker authorization, State extraction,
 // and the atomic write. See docs/PDF-EDITOR-NOW.md and docs/PDF-EDITOR-DISPATCH.md.
 mod pdf_adapter;
 mod print;

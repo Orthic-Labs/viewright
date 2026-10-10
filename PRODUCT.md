@@ -89,7 +89,7 @@ without uploading files to the cloud, and without an account.
 | HTML       |  ✓   |  ✓   | `src/documents/html/HtmlDocument*.tsx`, `HtmlViewer.tsx`, `htmlInteractive.ts`, `htmlBridgeScript.ts`, `useHtmlNavigation.ts` |
 | DOCX       |  ✓   |  ✓   | `src/documents/docx/DocxPane.tsx`, `docxFallback.ts`, `eigenpalReact.ts` + vendored `vendor/docx-editor/` |
 | Images     |  ✓   |  ✓   | `src/documents/image/{ImageViewer,ImageViewerShell,ImageViewerStage,ImageViewerToolbar,ImageViewerToolbarPanels,ImageCropTool,FabricTextOverlay}.tsx`, `nativeImageEdit.ts`, `imageViewerState.ts`, `useImageSiblingPaging.ts` |
-| PDF        |  ✓   |  ✓ (scoped) | `src/documents/pdf/{PdfViewer,PdfToolbar,PdfOutline,PdfThumbnails,PdfPasswordPrompt,PdfInlineTextEditor,PdfOcrLayer}.tsx`, `usePdfDocumentLoader.ts`, `usePdfSearch.ts`, `usePdfViewControls.ts`, `usePdfEditSession.ts`, `pdfEditor.ts`, `pdfSave.ts`, `usePdfOcr.ts`; native `src-tauri/crates/pdf/` (lopdf source graph, fonts, sparse compose, two-phase save) and `src-tauri/crates/ocr/`; `vite.config.ts:35-54` serves pdf.js WASM at `/pdfjs/` |
+| PDF        |  ✓   |  ✓ (scoped) | `src/documents/pdf/{PdfViewer,PdfToolbar,PdfOutline,PdfThumbnails,PdfPasswordPrompt,PdfInlineTextEditor,PdfOcrLayer}.tsx`, `usePdfDocumentLoader.ts`, `usePdfSearch.ts`, `usePdfViewControls.ts`, `usePdfEditSession.ts`, `pdfEditor.ts`, `pdfSave.ts`, `usePdfOcr.ts`; native `rightkit-pdf` crate via `src-tauri/src/commands/pdf_adapter.rs` (lopdf source graph, fonts, sparse compose, two-phase save) and `src-tauri/crates/ocr/`; `vite.config.ts:35-54` serves pdf.js WASM at `/pdfjs/` |
 
 ### Per-surface receipts
 
@@ -187,7 +187,7 @@ without uploading files to the cloud, and without an account.
   dev and build instead."
 - Edit PDF mode (`usePdfEditSession.ts`, `PdfInlineTextEditor.tsx`): click existing
   text to change it or click to add text, inline on the page. The native editor core
-  (`src-tauri/crates/pdf/src/`) owns the lopdf source graph (`model.rs`), font
+  (published `rightkit-pdf` crate) owns the lopdf source graph (`model.rs`), font
   catalog + embedding/subsetting permission checks + Type0/CID/ToUnicode assembly
   (`font.rs`), sparse content-stream composition (`compose.rs`), and the two-phase
   save: candidate composed and structurally verified, then atomic commit (`save.rs`,

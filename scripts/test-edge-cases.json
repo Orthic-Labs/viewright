@@ -3,9 +3,9 @@
   "status": "approved-for-root-review",
   "purpose": "Executable exception policy for cases unreachable through valid outcome-driven E2E workflows.",
   "maximumExpandedCases": 50,
-  "approvedExpandedCases": 49,
+  "approvedExpandedCases": 45,
   "targetByCategory": {
-    "native-rust": 18,
+    "native-rust": 14,
     "html": 5,
     "markdown": 3,
     "frontend-state-license": 8,
@@ -111,42 +111,6 @@
       "name": "symlink_asset_folder_escape_is_rejected",
       "reason": "Supported product E2E cannot traverse a symlinked asset path inside native resolver; this assertion proves asset containment before read.",
       "protects": "prevents asset exfiltration",
-      "expandedCount": 1
-    },
-    {
-      "category": "native-rust",
-      "kind": "rust",
-      "file": "src-tauri/crates/pdf/src/save.rs",
-      "name": "stage_prepared_save_rejects_stale_source_before_touching_candidate",
-      "reason": "Supported product E2E cannot mutate source between native save preparation and candidate touch; this assertion proves stale-source rejection before write.",
-      "protects": "prevents stale PDF overwrite",
-      "expandedCount": 1
-    },
-    {
-      "category": "native-rust",
-      "kind": "rust",
-      "file": "src-tauri/crates/pdf/src/save.rs",
-      "name": "commit_consumes_token_so_replay_fails",
-      "reason": "Supported product E2E cannot replay consumed save authority inside native commit; this assertion proves commit tokens are single-use.",
-      "protects": "prevents duplicate PDF commit",
-      "expandedCount": 1
-    },
-    {
-      "category": "native-rust",
-      "kind": "rust",
-      "file": "src-tauri/crates/pdf/src/save.rs",
-      "name": "commit_rejects_expired_token",
-      "reason": "Supported product E2E cannot advance the expiry boundary inside native save authority; this assertion proves expired commit tokens are denied.",
-      "protects": "prevents expired PDF commit",
-      "expandedCount": 1
-    },
-    {
-      "category": "native-rust",
-      "kind": "rust",
-      "file": "src-tauri/crates/pdf/src/save.rs",
-      "name": "commit_rejects_source_changed_since_prepare_for_same_path_save",
-      "reason": "Supported product E2E cannot mutate same-path source between native prepare and commit; this assertion proves external edits cannot be overwritten.",
-      "protects": "prevents lost external edits",
       "expandedCount": 1
     },
     {
@@ -494,7 +458,7 @@
       "scope": "browser receipts are tracked separately from Vitest exceptions"
     }
   ],
-  "rustGuard": "scripts/check-rust-regression-guards.mjs owns static Rust exact-set enforcement; this policy records same 18 names for inventory reconciliation.",
+  "rustGuard": "scripts/check-rust-regression-guards.mjs owns static Rust exact-set enforcement; this policy records same 14 names for inventory reconciliation.",
   "reviewState": "Root must review policy before --check-policy becomes a required gate.",
   "e2eSuites": [
     {

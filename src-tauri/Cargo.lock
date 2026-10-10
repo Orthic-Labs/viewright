@@ -3933,6 +3933,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "rightkit-pdf"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c4b337da91cd12b83726195c3a6dde696d129fd9dea50eee9296d5cedb5f78a0"
+dependencies = [
+ "fontdb",
+ "getrandom 0.4.3",
+ "lopdf",
+ "serde",
+ "sha2 0.11.0",
+ "subsetter",
+ "thiserror 2.0.20",
+ "ttf-parser",
+ "wuff",
+]
+
+[[package]]
 name = "rightkit-secrets"
 version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5871,6 +5888,7 @@ dependencies = [
  "rightkit-license",
  "rightkit-logs",
  "rightkit-ocr",
+ "rightkit-pdf",
  "rightkit-secrets",
  "rightkit-shell",
  "rightkit-tauri",
@@ -5886,27 +5904,10 @@ dependencies = [
  "tauri-plugin-updater",
  "tauri-plugin-wdio-webdriver",
  "tokio",
- "viewright-pdf",
  "walkdir",
  "webview2-com",
  "windows 0.61.3",
  "winreg 0.56.0",
-]
-
-[[package]]
-name = "viewright-pdf"
-version = "0.1.0"
-dependencies = [
- "fontdb",
- "getrandom 0.4.3",
- "lopdf",
- "serde",
- "serde_json",
- "sha2 0.11.0",
- "subsetter",
- "thiserror 2.0.20",
- "ttf-parser",
- "wuff",
 ]
 
 [[package]]

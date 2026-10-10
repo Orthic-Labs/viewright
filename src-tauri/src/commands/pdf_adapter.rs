@@ -1,8 +1,8 @@
 //! Tauri adapter layer for the PDF editor.
 //!
 //! Everything here is app-specific wiring: `PathBroker` authorization, `tauri::State`
-//! extraction, and the atomic disk write. All PDF logic lives in the `viewright-pdf` crate
-//! (`src-tauri/crates/pdf`), which has no `tauri` dependency.
+//! extraction, and the atomic disk write. All PDF logic lives in the published `rightkit-pdf`
+//! crate, which has no `tauri` dependency.
 //!
 //! These five commands are the frozen IPC surface (`lib.rs`'s `generate_handler!`). The
 //! caller-less `fetch_prepared_pdf_save_candidate` was removed (`prepare_pdf_save` already returns
@@ -16,19 +16,19 @@ use crate::path_broker::PathBroker;
 
 use super::common::authorize_existing_for_read;
 
-use viewright_pdf::compose::{compose_candidate, compose_candidate_on_base};
-use viewright_pdf::font::FontCatalog;
-use viewright_pdf::inspect::page_graph_from_bytes;
-use viewright_pdf::model::{document_sha256, PdfFontCatalogEntry};
-use viewright_pdf::save::{
+use rightkit_pdf::compose::{compose_candidate, compose_candidate_on_base};
+use rightkit_pdf::font::FontCatalog;
+use rightkit_pdf::inspect::page_graph_from_bytes;
+use rightkit_pdf::model::{document_sha256, PdfFontCatalogEntry};
+use rightkit_pdf::save::{
     expected_text_checks, resolve_commit, select_compose_base, stage_prepared_save,
 };
 
 // Re-exported so `commands::*` keeps exposing the same names it did before the extraction —
 // notably `lib.rs`'s `.manage(commands::PdfSaveTokenStore::default())`.
-pub use viewright_pdf::compose::ComposePdfPreviewRequest;
-pub use viewright_pdf::model::{PdfEditError, PdfPageGraph};
-pub use viewright_pdf::save::{
+pub use rightkit_pdf::compose::ComposePdfPreviewRequest;
+pub use rightkit_pdf::model::{PdfEditError, PdfPageGraph};
+pub use rightkit_pdf::save::{
     PdfCommitResult, PdfSaveTokenStore, PreparePdfSaveRequestMeta, PreparedPdfSaveMeta,
 };
 
@@ -37,13 +37,13 @@ pub use viewright_pdf::save::{
 /// distinguish stale IPC payloads, annotation-base selection, composition, and structural verify
 /// failures without leaking document content.
 fn edit_command_diagnostics(
-    commands: &[viewright_pdf::model::PdfEditCommand],
+    commands: &[rightkit_pdf::model::PdfEditCommand],
     actual_source_sha256: Option<&str>,
 ) -> Vec<serde_json::Value> {
     commands
         .iter()
         .map(|command| match command {
-            viewright_pdf::model::PdfEditCommand::ReplaceSourceText {
+            rightkit_pdf::model::PdfEditCommand::ReplaceSourceText {
                 locator,
                 before,
                 after,
@@ -66,7 +66,7 @@ fn edit_command_diagnostics(
                     available_bounds.height
                 ]
             }),
-            viewright_pdf::model::PdfEditCommand::AddText {
+            rightkit_pdf::model::PdfEditCommand::AddText {
                 page, text, anchor, ..
             } => json!({
                 "kind": "addText",
@@ -74,7 +74,7 @@ fn edit_command_diagnostics(
                 "textBytes": text.len(),
                 "anchor": [anchor.x, anchor.y]
             }),
-            viewright_pdf::model::PdfEditCommand::CorrectOcrLine {
+            rightkit_pdf::model::PdfEditCommand::CorrectOcrLine {
                 page, text, rect, ..
             } => json!({
                 "kind": "correctOcrText",

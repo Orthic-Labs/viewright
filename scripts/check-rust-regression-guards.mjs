@@ -6,8 +6,8 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { extname, join, relative } from "node:path";
 
 const RUST_SRC = join(process.cwd(), "src-tauri", "src");
-// The PDF editor core lives in the `viewright-pdf` workspace member, not in the app crate.
-// Walk it too, or its disabled-test markers escape this guard entirely.
+// Walk any local workspace member too, or its disabled-test markers escape this guard entirely.
+// The PDF editor core is the published `rightkit-pdf` crate; its save-authority tests run upstream.
 const RUST_CRATES = join(process.cwd(), "src-tauri", "crates");
 const APPROVED_RUST_TESTS = new Set([
   "src-tauri/src/path_broker/tests.rs:known_token_does_not_grant_until_exchanged",
@@ -21,10 +21,6 @@ const APPROVED_RUST_TESTS = new Set([
   "src-tauri/src/site_root.rs:revoked_root_stops_serving_immediately",
   "src-tauri/src/commands/markdown_resources.rs:rollback_refuses_a_changed_file_and_consumes_authority",
   "src-tauri/src/commands/markdown_resources.rs:symlink_asset_folder_escape_is_rejected",
-  "src-tauri/crates/pdf/src/save.rs:stage_prepared_save_rejects_stale_source_before_touching_candidate",
-  "src-tauri/crates/pdf/src/save.rs:commit_consumes_token_so_replay_fails",
-  "src-tauri/crates/pdf/src/save.rs:commit_rejects_expired_token",
-  "src-tauri/crates/pdf/src/save.rs:commit_rejects_source_changed_since_prepare_for_same_path_save",
   "src-tauri/src/documents_tests.rs:concurrent_same_target_writes_are_serialized_and_complete",
   "src-tauri/src/watcher.rs:revoked_grant_is_not_authorized_for_emission",
   "src-tauri/src/commands/explorer_tests.rs:symlinked_entries_escaping_dir_are_dropped_without_grants",
