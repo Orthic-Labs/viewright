@@ -74,6 +74,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d3fb67a6e08acf24fdeccbac2cb6ac4305825bd1f117462e0e6f2f193345ad56"
 
 [[package]]
+name = "async-compression"
+version = "0.4.50"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ee19bd99b43e3691acbad4e840420a4881cea6c0b66a208125a824f8fd53f5a1"
+dependencies = [
+ "compression-codecs",
+ "compression-core",
+ "pin-project-lite",
+ "tokio",
+]
+
+[[package]]
 name = "async-trait"
 version = "0.1.92"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -537,6 +549,23 @@ dependencies = [
  "bytes",
  "memchr",
 ]
+
+[[package]]
+name = "compression-codecs"
+version = "0.4.45"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "98fc98460ba0ad5317075d3632b8dfc45d0be8c4a49347c2a38272019717614a"
+dependencies = [
+ "compression-core",
+ "flate2",
+ "memchr",
+]
+
+[[package]]
+name = "compression-core"
+version = "0.4.33"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6e8ccc4ea9f6acc32d102c0f6d471d11d913ad15f20c04de743374861fa1d414"
 
 [[package]]
 name = "const-oid"
@@ -3713,6 +3742,7 @@ dependencies = [
  "cookie_store",
  "encoding_rs",
  "futures-core",
+ "futures-util",
  "h2",
  "http",
  "http-body",
@@ -3734,12 +3764,14 @@ dependencies = [
  "sync_wrapper",
  "tokio",
  "tokio-rustls",
+ "tokio-util",
  "tower",
  "tower-http",
  "tower-service",
  "url",
  "wasm-bindgen",
  "wasm-bindgen-futures",
+ "wasm-streams 0.4.2",
  "web-sys",
  "webpki-roots",
 ]
@@ -3779,7 +3811,7 @@ dependencies = [
  "url",
  "wasm-bindgen",
  "wasm-bindgen-futures",
- "wasm-streams",
+ "wasm-streams 0.5.0",
  "web-sys",
 ]
 
@@ -3809,12 +3841,12 @@ dependencies = [
 
 [[package]]
 name = "rightkit-db"
-version = "0.2.1"
+version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a2fbcf652099f53fe254fbae6efb0d679f1656f92a852dba30466f30ca7ddc87"
+checksum = "14468922a816b997dc6e9723ef36d860291fcec50e4ad902029c9502ec012451"
 dependencies = [
  "libc",
- "rightkit-fs 0.1.0",
+ "rightkit-fs",
  "rusqlite",
  "thiserror 2.0.20",
  "zeroize",
@@ -3832,33 +3864,24 @@ dependencies = [
 
 [[package]]
 name = "rightkit-fs"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "18353052b0b7140eda7bf5ba464eba68bfb66f0d112274e7ad9a22a502e2aa78"
-dependencies = [
- "libc",
- "serde",
- "serde_json",
- "thiserror 2.0.20",
-]
-
-[[package]]
-name = "rightkit-fs"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9c4bbf2330d8ba8df72f04cf0083a24074c68080af80f6686dcc218a72a34e26"
 dependencies = [
+ "libc",
  "sha2 0.11.0",
+ "thiserror 2.0.20",
 ]
 
 [[package]]
 name = "rightkit-http"
-version = "0.2.1"
+version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c4c0a52dc2f8f5269e744c5ca6464c1a0068bea39c6dfd3cbf56e13f30411695"
+checksum = "6ca84322ac21fd3c326fa02d33ee123901a09cc2db9da99b2b42d2588e73cf19"
 dependencies = [
  "getrandom 0.3.4",
- "rightkit-fs 0.3.0",
+ "reqwest 0.12.28",
+ "rightkit-fs",
  "serde",
  "serde_json",
  "ureq",
@@ -3878,13 +3901,18 @@ dependencies = [
 
 [[package]]
 name = "rightkit-logs"
-version = "0.1.0"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "04e7423a879db7711f9eb2fe3a481e34b5cb2636a90ecb63b27ea8848053c66c"
+checksum = "79b013e56193781eb954246b704ae6793b4dc1f8aacfb998876b7684895abed5"
 dependencies = [
  "chrono",
+ "getrandom 0.4.3",
+ "libc",
+ "objc2-foundation",
  "serde",
  "serde_json",
+ "ureq",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3906,9 +3934,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-secrets"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e68087ba0e81b78875ba3b40072fb0aaf5550eb83f63003bf5b49d699aa05203"
+checksum = "66e8f5832a34bb045b340f2f51c7bee18423f2dbc4aa47d1f2dc74f83f0db560"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.3.4",
@@ -3934,9 +3962,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-shell"
-version = "0.1.3"
+version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c08acdff9f816a035231689077a3bfdc9d5c0f46e70d8de9f76759616cd38b0b"
+checksum = "ca5e741f844fb5056c78f25edf4d4bf6d459ef9332676e6583acfd719a27d150"
 dependencies = [
  "block2",
  "objc2",
@@ -3954,11 +3982,11 @@ dependencies = [
 
 [[package]]
 name = "rightkit-tauri"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3b8ead0c04b6c717a4183c6c80b3e7e043cd8e1e7d65ceb2f3cd1a8b03dc02e4"
+checksum = "256837ab1657b7357f0437333fd468557057da81f8c6a5369fda603212b1767f"
 dependencies = [
- "getrandom 0.2.17",
+ "getrandom 0.3.4",
  "rightkit-license",
 ]
 
@@ -5535,12 +5563,17 @@ version = "0.6.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4cfcf7e2740e6fc6d4d688b4ef00650406bb94adf4731e43c096c3a19fe40840"
 dependencies = [
+ "async-compression",
  "bitflags 2.13.1",
  "bytes",
+ "futures-core",
  "futures-util",
  "http",
  "http-body",
+ "http-body-util",
  "pin-project-lite",
+ "tokio",
+ "tokio-util",
  "tower",
  "tower-layer",
  "tower-service",
@@ -5983,6 +6016,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7ef64dbcc55df09c7e5a46182d181c2cfa3e925f3da937ea764728b4bbb9dcbf"
 dependencies = [
  "unicode-ident",
+]
+
+[[package]]
+name = "wasm-streams"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "15053d8d85c7eccdbefef60f06769760a563c7f0a9d6902a13d35c7800b0ad65"
+dependencies = [
+ "futures-util",
+ "js-sys",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]
