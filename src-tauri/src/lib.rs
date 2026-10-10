@@ -46,7 +46,16 @@ compile_error!("bench-native must never be enabled in release builds");
 
 #[cfg(all(debug_assertions, feature = "qa-native"))]
 fn rightkit_native_qa_enabled() -> bool {
+    // A rightkit-qa launch sets RIGHTKIT_CONTROL_SERVICE and drives the app through the embedded
+    // control plugin; the WebDriver endpoint is then not wanted (and not started).
     std::env::var("RIGHTKIT_QA_NATIVE").as_deref() == Ok("1")
+        && std::env::var_os("RIGHTKIT_CONTROL_SERVICE").is_none()
+}
+
+/// Hidden rightkit-qa launch: the window may show, but the app must never take focus.
+#[cfg(all(debug_assertions, feature = "qa-native"))]
+fn rightkit_qa_hidden() -> bool {
+    std::env::var("RIGHTKIT_QA_HIDDEN").as_deref() == Ok("1")
 }
 
 /// Script for a native menu item routed into the web layer, or `None` for other ids.
@@ -233,6 +242,16 @@ pub fn run() {
         );
     }
     builder = builder.plugin(external_navigation::plugin());
+    // rightkit-qa in-app control server: inert unless the launcher sets RIGHTKIT_CONTROL_SERVICE,
+    // and compiled out of every build without the debug-only `qa-native` feature.
+    #[cfg(all(debug_assertions, feature = "qa-native"))]
+    {
+        if let Some(plugin) =
+            rightkit_control::embedded::Control::<tauri::Wry>::new().build_if_enabled()
+        {
+            builder = builder.plugin(plugin);
+        }
+    }
     #[cfg(all(debug_assertions, feature = "dev-native"))]
     {
         builder = builder.plugin(tauri_plugin_wdio_webdriver::init_with_port(4445));
@@ -318,7 +337,18 @@ pub fn run() {
             #[cfg(debug_assertions)]
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.show();
-                let _ = window.set_focus();
+                // Hidden rightkit-qa runs must not take focus or show in the Dock.
+                #[cfg(feature = "qa-native")]
+                let take_focus = !rightkit_qa_hidden();
+                #[cfg(not(feature = "qa-native"))]
+                let take_focus = true;
+                if take_focus {
+                    let _ = window.set_focus();
+                }
+            }
+            #[cfg(all(debug_assertions, feature = "qa-native", target_os = "macos"))]
+            if rightkit_qa_hidden() {
+                app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             }
             #[cfg(target_os = "macos")]
             if let Some(window) = app.get_webview_window("main") {

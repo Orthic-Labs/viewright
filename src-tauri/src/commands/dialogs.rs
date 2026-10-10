@@ -18,7 +18,12 @@ pub struct PendingOpenPaths(Mutex<PendingOpenState>);
 
 impl PendingOpenPaths {
     pub fn from_env() -> Self {
-        Self::from_args(std::env::args_os().skip(1))
+        let args = std::env::args_os().skip(1);
+        // rightkit-qa cannot pass argv to the app it launches (macOS `open` carries only
+        // RIGHTKIT_* environment), so a debug qa-native build also takes one path from this key.
+        #[cfg(all(debug_assertions, feature = "qa-native"))]
+        let args = args.chain(std::env::var_os("RIGHTKIT_VIEWRIGHT_QA_OPEN"));
+        Self::from_args(args)
     }
 
     fn from_args<I, S>(args: I) -> Self

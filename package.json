@@ -21,6 +21,7 @@
     "format:check": "biome format .",
     "qa:browser": "bash scripts/qa-browser.sh",
     "qa:browser:stop": "bash scripts/qa-browser-stop.sh",
+    "qa:native:pdf": "bash scripts/qa-native-pdf.sh",
     "qa:functional": "node scripts/qa-functional.mjs",
     "qa:functional:browser": "node scripts/qa-browser-functional.mjs",
     "qa:shot": "node scripts/qa-shot.mjs",

@@ -19,14 +19,11 @@ use tauri::Manager;
 
 use crate::commands;
 
-#[cfg(any(
-    test,
-    not(any(
-        feature = "qa-native",
-        feature = "bench-native",
-        feature = "dev-native"
-    ))
-))]
+#[cfg(not(any(
+    feature = "qa-native",
+    feature = "bench-native",
+    feature = "dev-native"
+)))]
 fn requested_file_paths(argv: &[String]) -> Vec<&str> {
     argv.iter()
         .skip(1)

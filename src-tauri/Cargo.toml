@@ -27,7 +27,7 @@ bench-native = []
 dev-native = ["dep:tauri-plugin-wdio-webdriver"]
 # `tauri/custom-protocol` serves the built frontend from `../dist` instead of the vite dev URL, so a
 # native QA run drives the real bundle and never depends on someone having a dev server up.
-qa-native = ["dep:tauri-plugin-wdio-webdriver", "tauri/custom-protocol"]
+qa-native = ["dep:tauri-plugin-wdio-webdriver", "dep:rightkit-control", "tauri/custom-protocol"]
 
 [dependencies]
 # `devtools` enables the WebView2/Chromium inspector (F12) in RELEASE builds, not just debug — gives
@@ -35,6 +35,9 @@ qa-native = ["dep:tauri-plugin-wdio-webdriver", "tauri/custom-protocol"]
 # uses a private API, so a macOS App Store build must drop it (ViewRight ships direct-download, so OK).
 tauri = { version = "2.11.5", features = ["devtools"] }
 tauri-plugin-wdio-webdriver = { version = "1.4.0", optional = true }
+# Debug-only in-app control server for real-app QA (`rightkit-qa`, see qa-e2e/). Compiled only with
+# `qa-native` (itself barred from release builds); wv2-0_38 matches Tauri 2.11 / wry 0.55.
+rightkit-control = { version = "=0.1.11", default-features = false, features = ["tauri-plugin", "wv2-0_38"], optional = true }
 tauri-plugin-dialog = "2.7.3"
 # Faithful legacy-encoding decode/encode (Gecko's encoding library) + chardetng (Firefox's detector).
 # Pure Rust, no system deps — keeps the Defender/SmartScreen posture clean. Used to decode

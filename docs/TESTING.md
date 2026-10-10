@@ -68,3 +68,11 @@ Replacement evidence: a differential run of both engines over `.qa-corpus` plus 
 `src-tauri/src/watcher.rs` no longer runs its own `notify` watcher, debounce thread or grant trait for open documents; it calls `rightkit_watch::FileSetWatcher::watch` with a 100 ms quiet window and gates emission on the managed `PathBroker` through a closure.
 
 Deleted isolated Rust case: `src-tauri/src/watcher.rs` `revoked_grant_is_not_authorized_for_emission`. It only asserted a test double's return value and never reached the watcher. The behaviour is covered upstream by `rightkit-watch` `tests/e2e.rs` `revoked_grant_suppresses_emission`, which arms a real watcher and revokes the grant between writes.
+
+## Real-app PDF edit scenario (`pnpm qa:native:pdf`)
+
+`src-tauri/qa-e2e/tests/pdf_edit.rs` (own cargo workspace, `rightkit-qa` + `rightkit-control`, same shape as Pulse's `hub/qa-e2e`) launches the debug `qa-native` ViewRight hidden with a copy of the tracked fixture `src-tauri/qa-e2e/fixtures/proof-text-50page.pdf` queued through `RIGHTKIT_VIEWRIGHT_QA_OPEN`, accepts the legal gate, replaces one text run with a variant the engine accepts and adds "QA ADDED TEXT" on page 1 with real input, saves with Cmd/Ctrl+S, and asserts on the saved file with `rightkit_pdf::inspect::page_graph_from_bytes` (text, `%PDF`, new SHA-256).
+- macOS: run from the login session: `pnpm qa:native:pdf` (builds `qa-native` and the test through `rightkit cargo`, then executes the test binary directly; `rightkit cargo test` would lose the GUI session).
+- Windows: same two builds from Git Bash, or build by hand and set `VIEWRIGHT_QA_BIN` to `viewright.exe`; run from an interactive session until hidden WebView2 from SSH is proven.
+- Evidence: screenshot after save and hashes in the rightkit-qa scenario evidence directory; a failure adds a screenshot, last page errors and the app log tail.
+- This exercises a debug `qa-native` build, not the installed package; installed-app acceptance stays separate.

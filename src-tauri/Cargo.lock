@@ -3840,6 +3840,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "rightkit-control"
+version = "0.1.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2bf00a0495af3b41134781ffd8e7bbc796323fc3043a9c4f61012885bda18f25"
+dependencies = [
+ "rightkit-service",
+ "serde_json",
+ "tauri",
+ "webview2-com",
+ "windows 0.61.3",
+]
+
+[[package]]
 name = "rightkit-db"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5883,6 +5896,7 @@ dependencies = [
  "objc2-uniform-type-identifiers",
  "objc2-web-kit",
  "opener",
+ "rightkit-control",
  "rightkit-db",
  "rightkit-http",
  "rightkit-license",
