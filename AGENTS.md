@@ -88,7 +88,7 @@ Report requested states actually reached. Say "done" only when each requested st
 - Install no workspace toolchain ad hoc; let nearest `packageManager`, `engines`, `rust-toolchain.toml`, or repository venv override workspace defaults.
 - Default to Node 26.8.x, pnpm 11.24.0, `python3` on Mac, & `py -3.11` on Windows.
 - Use pnpm in pnpm repositories & run package CLIs through `pnpm exec`, never npm or npx.
-- Read `docs/rules/rightkit.md` before any Rust/Cargo command or new capability; run `rightkit owns <capability>` & reuse the owner; only Adrian changes ownership policy. Private-repo Rust uses `rightkit cargo|rustc|rustdoc <args>`.
+- Read `docs/rules/rightkit.md` before any Rust/Cargo command; private-repo Rust uses `rightkit cargo|rustc|rustdoc <args>`; only Adrian changes ownership policy.
 - Local public builds need 30m idle; queued/running/recent builds force CI; see `docs/rules/rightkit.md`.
 - Diagnose broker/receipt/service failures enough to pick an authorized path; repair infrastructure only when required or requested. Change, commit, push, or activate RightKit only with Adrian's express approval; a blocked build is not approval: report diagnosis & fix, & stop. Package-manager children inherit RightKit.
 - Launch no visible Windows console for background automation.
@@ -113,8 +113,8 @@ Report requested states actually reached. Say "done" only when each requested st
 - Use RightKit `right-release` from primary checkout with manifest-pinned pnpm; never build signing or installer machinery inside a product repository.
 - Select explicit `patch` or `update`; keep build or seal separate from upload, QA the exact commit first; publish only an exact build named by Adrian's current request through its configured provider, & upload no test artifact.
 
-## Plans authored outside this workspace
-- Start apps, capabilities & external plans from RightKit; integrate, never rebuild; drop provisioned gates. See `docs/RIGHTKIT-SHARED-PLATFORM.md`.
+## RightKit first
+- Before building any app, feature or plan, run `rightkit owns <capability>`; integrate owners, build only gaps.
 
 ## Scope & completion
 - Read repository overlay before editing a nested repository.
