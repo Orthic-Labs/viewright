@@ -44,6 +44,16 @@ Nothing from the port. (The sidebar freeze fix in the working tree is product wo
 |---|---|---|
 | Browser QA helper module (`scripts/qa-browser-functional-helpers.mjs`, 320 lines, 45 importing scripts) | `@rightkit/qa` 0.4.3 | RightKit ruled: adapt to 0.4.7 (with `@rightkit/qa-chrome` 0.1.5). Read from source, 0.4.7 covers 2 of 19 helpers; RightKit accepted an 11-item gap list in full and is building it as `@rightkit/qa` 0.4.8; adopt when it is on the registry. Five app-specific helpers stay in ViewRight by agreement. |
 
+## Pins behind the registry (found 2026-10-11 15:27; bump after the running test finishes, since an install would disturb it)
+
+| Package | Pinned | Registry |
+|---|---|---|
+| `@rightkit/legal-ui` | 0.2.1 | 0.2.2 |
+| `@rightkit/qa-chrome` | 0.1.3 | 0.1.5 |
+| `@rightkit/release` | 0.2.151 | 0.2.153 |
+
+All Rust pins match the registry.
+
 ## Blocked on an unpublished RightKit version
 
 | ViewRight code still local | Needs | Why not now |
