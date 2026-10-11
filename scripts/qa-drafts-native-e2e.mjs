@@ -586,6 +586,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const QA_PDF_URL = readFileSync(resolve(ROOT, "src/state/browserQa.ts"), "utf8").match(
   /"(data:application\/pdf;base64,[A-Za-z0-9+/=]+)"/,
 )[1];
+// RC4-128 test fixture: user password `viewright-qa`, owner password `viewright-qa-owner`.
+const LOCKED_PDF_URL = `data:application/pdf;base64,${readFileSync(
+  resolve(ROOT, "scripts/fixtures/password-rc4.pdf"),
+).toString("base64")}`;
 const DIRTY = `!!document.querySelector('${TAB} [data-vr-tab-dirty-indicator]')`;
 const CONFLICT = `!!document.querySelector('[role="alertdialog"][aria-label="File changed on disk"]')`;
 const EDITOR_TEXT = `document.querySelector('${ACTIVE} .cm-content')?.textContent`;
@@ -920,6 +924,79 @@ export async function runDraftNativePdfSaves(cdp, navigate) {
     await t.until("failure reported", t.bodyHas("Disk is full"));
     assert(await t.read("dirty", DIRTY), "failed save cleared the dirty PDF");
     receipts.failedDirtySaveStaysDirty = true;
+  });
+
+  // 4. Encrypted PDF open: the password prompt shows before any page renders; a wrong password
+  // keeps it open with the retry message; the right one closes it and paints page 1.
+  const LOCKED = "/test/locked.pdf";
+  const PROMPT = `document.querySelector('[role="dialog"][aria-label="Password required"]')`;
+  const PROMPT_OPEN = `!!${PROMPT}`;
+  const PROMPT_TEXT = `(${PROMPT}?.innerText||'')`;
+  const NO_PAGE = `!(document.querySelector('[data-page="1"] canvas')?.width>0)`;
+  const LOCKED_CONFIG = {
+    qaPlatform: "windows",
+    files: { [LOCKED]: "" },
+    binaries: { [LOCKED]: LOCKED_PDF_URL },
+    initialPaths: [LOCKED],
+  };
+  const typePassword = async (ui, password) => {
+    await ui.click('[aria-label="PDF password"]');
+    await cdp.send("Input.insertText", { text: password });
+  };
+  await withHost(cdp, navigate, LOCKED_CONFIG, async (host, ui) => {
+    const t = tools(cdp, ui, host);
+    await t.until("password prompt shown", PROMPT_OPEN);
+    assert(
+      (await t.read("first prompt text", PROMPT_TEXT)).includes("This PDF is password-protected."),
+      "first prompt did not say the PDF is password-protected",
+    );
+    assert(await t.read("no page before unlock", NO_PAGE), "a locked PDF painted before unlock");
+
+    await typePassword(ui, "viewright-wrong");
+    await key(cdp, "Enter", "Enter", 13);
+    await t.until(
+      "wrong password retry message",
+      `${PROMPT_TEXT}.includes("Incorrect password. Try again.")`,
+    );
+    assert(
+      await t.read("prompt kept on wrong password", PROMPT_OPEN),
+      "wrong password closed the prompt",
+    );
+    assert(
+      await t.read("no page after wrong password", NO_PAGE),
+      "a wrong password painted a page",
+    );
+
+    await typePassword(ui, "viewright-qa");
+    await ui.button("Unlock", '[role="dialog"]');
+    await t.until("prompt closed after unlock", `!${PROMPT_OPEN}`);
+    await t.until(
+      "locked PDF page 1 painted",
+      `document.querySelector('[data-page="1"] canvas')?.width>0`,
+    );
+    receipts.encryptedPdfUnlocks = true;
+  });
+
+  // 5. Cancel: the prompt closes, the document never renders, and the tab shows the product's
+  // cancelled-prompt error. Reopening the file prompts again.
+  await withHost(cdp, navigate, LOCKED_CONFIG, async (host, ui) => {
+    const t = tools(cdp, ui, host);
+    const CANCELLED = `document.body.innerText.includes("PDF error: Password required to open this PDF.")`;
+    await t.until("password prompt shown", PROMPT_OPEN);
+    await ui.button("Cancel", '[role="dialog"]');
+    await t.until("cancelled prompt error shown", CANCELLED);
+    assert(!(await t.read("prompt after cancel", PROMPT_OPEN)), "cancel left the prompt open");
+    assert(await t.read("no page after cancel", NO_PAGE), "a cancelled PDF painted a page");
+
+    await ui.shortcut("w");
+    await t.until(
+      "cancelled tab closed",
+      `!document.querySelector('[data-vr-tab-path=${J(LOCKED)}]')`,
+    );
+    await host.emit("open-file", LOCKED);
+    await t.until("prompt shown again on reopen", PROMPT_OPEN);
+    assert(await t.read("no page on reopen", NO_PAGE), "reopened locked PDF painted before unlock");
+    receipts.encryptedPdfCancel = true;
   });
   return { status: "pass", receipts };
 }

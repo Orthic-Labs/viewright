@@ -1,4 +1,4 @@
-Last updated: 2026-10-12T01:07:49+0530
+Last updated: 2026-10-12T01:13:57+0530
 
 **Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
@@ -43,7 +43,7 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 | 16 | `state.md` stale | done-unverified: refreshed by lane, committed this turn; remaining wrong lines are item 26 |
 | 17 | `docs/TESTING.md`: record the large-folder journey and the harness fixes | done: `1ae05c5c` |
 | 22 | Block-local editing repair plan (`docs/plans/2026-08-13-block-local-editing-repair.md`) | in progress: decisions recorded and built. Memory per mounted tab measured and recorded beside the limit of 8: about 0.24 MB of JS heap per live plain-text tab, 0.03 MB per shelled one (50 tabs: 11.1 MB against 8.0 MB for one). Not measured: heavy formats (PDF, DOCX, HTML) and native WebView memory. Left: a journey for the "Edit in Source" action; heavy-format memory; smaller items in the plan |
-| 23 | No automated coverage: OCR run, PDF password prompt, smart typography | in progress: smart typography now covered by `runAppSaveAs` (export writes curly quotes, an em dash for `--` and an ellipsis; source unchanged; passes). Correction: my earlier claim that it applies only on export was wrong; the live view applies it too, and `docs/FEATURES.md` now says so. The unused `MarkdownView.tsx` stays deleted. Left: PDF password needs a committed encrypted fixture; OCR needs an image-only PDF and an OCR host command in the harness |
+| 23 | No automated coverage: OCR run | in progress: PDF password prompt now covered (wrong password, right password, cancel; pdf.js viewer; passes) and smart typography covered through export. Left: an OCR run needs an image-only PDF and an OCR host command in the harness; the macOS native read pane's own password prompt is not covered |
 | 24 | `PRODUCT.md` errors | done: F12, Ctrl+G, themes (four presets, eight accents), KaTeX setting and stale paths corrected against source. Left: shortcut line cites in section 4 are off by about 10 lines; PDF engine internals now describe external `rightkit-pdf` |
 | 25 | `pnpm verify` documented as running a site preflight that does not exist | done: removed from five documents |
 | 26 | `state.md` annotations line | done: annotations are implemented (`pdfEditor.ts:17`); command names checked, all exist |

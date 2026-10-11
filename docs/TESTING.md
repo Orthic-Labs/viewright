@@ -111,3 +111,11 @@ On 2026-10-11 the upgrade scenario launched the debug app on a copy of a real us
 - A real database used as an upgrade seed has every user row removed from its copy before launch (`scrub_user_rows`); only the schema and migration state are kept. Without the `sqlite3` tool the case is skipped, never run unscrubbed.
 - The corrupt-database case uses generated garbage, never a real file.
 - A scenario that raises a system permission dialog is a failure.
+
+## Coverage added 2026-10-12
+
+- `runDraftNativePdfSaves` now also opens a password-protected PDF (`scripts/fixtures/password-rc4.pdf`: one blank page, RC4-128, test-only password `viewright-qa`): the prompt shows and no page renders; a wrong password keeps the prompt with its retry message; the right password renders page 1; Cancel shows "PDF error: Password required to open this PDF." This covers the pdf.js viewer; the macOS native read pane has its own prompt and is not covered.
+- `runAppSaveAs` exports a Markdown file as HTML and checks the written file for smart typography with the source untouched.
+- `runTabLivenessWindow` reports heap and DOM node samples at 1, 8, 20 and 50 tabs (no thresholds).
+- The harness prints the page's stack (`page_hang_stack`) when a call to the page times out.
+- Still without automated coverage: an OCR run (needs an image-only PDF and an OCR host command in the harness), the "Edit in Source" action on a refused HTML target, clipboard reading and macOS window buttons in the real app.
