@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T19:04:44+0530
+Last updated: 2026-10-11T19:07:45+0530
 
 **Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
@@ -10,7 +10,7 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 
 | # | Item | State |
 |---|---|---|
-| 1 | Windows: the app freezes after opening a file under `AppData\Local` (which includes Temp) | in progress: root cause found by sampling the frozen page on the Dell. A link that resolves to its own folder (the legacy `Application Data` junction) was listed with the folder's own path, so the expanded folder contained itself and the tree recursed without end (80,000 levels, webview at 10 GB). Fix written: the listing drops such a link (`explorer.rs`) and the sidebar refuses a child with its parent's path (`ExplorerTree.tsx`); the shell scenario plants a self-link. Mac: shell scenario with the self-link passes (debug build). Dell: patch applied, build and all three scenarios running. The earlier large-folder work (`1ae05c5c`) was not the cause |
+| 1 | Windows: the app froze after opening a file under `AppData\Local` (which includes Temp) | done-unverified (uncommitted): a link that resolves to its own folder (the legacy `Application Data` junction) was listed with the folder's own path, so the expanded folder contained itself and the tree recursed without end (80,000 levels, webview at 10 GB). Fix: the listing drops such a link (`explorer.rs`), the sidebar refuses a child with its parent's path (`ExplorerTree.tsx`). Proof so far, debug builds: Mac shell scenario with a planted self-link passes; on the Dell the app stays responsive (PDF scenario passes, screenshot shows the tree expanded through `AppData\Local`). Commit waits on a green Mac full run |
 | 2 | Large-folder journey: active row not marked selected after opening from Recent | done: by design (a file shown in Pinned or Recent is selected there, not in Locations); journey now checks the row is in view |
 | 3 | TXT editor lifecycle journey flaky (4 of 8 on pre-port source) | done-unverified: fix pushed `d27805ca`; one full green run so far |
 | 4 | Browser-QA navigation timeout after Markdown edits | done-unverified: fix pushed `d27805ca`; one full green run at load 20 |
@@ -31,7 +31,7 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 |---|---|---|
 | 10 | Native acceptance on Mac | in progress, debug build, not installed: three real-app scenarios pass on Mac: shell (5,000-file folder, 5,016 sidebar rows, slowest probe 50 ms, tabs), formats (Markdown and text edited, saved and verified on disk with the rest of the file unchanged; PNG displayed; DOCX generated at test time opened in the paged editor with its text shown; HTML preview mounted; 5 tabs; no error alerts), PDF edit (earlier). Not covered: print. Installed acceptance unproven (#13) |
 | 11 | Installed native acceptance on Windows | blocked on RightKit ledger #56 (installed-package lane); debug-build scenarios are #12 |
-| 12 | Windows real-app scenarios (`src-tauri/qa-e2e`), debug build, not installed | blocked on #1: all three built; PDF edit, shell and formats all fail on the freeze (18:45) |
+| 12 | Windows real-app scenarios (`src-tauri/qa-e2e`), debug build, not installed | in progress: with the freeze fix PDF edit passes; shell and formats got past the freeze and stopped where they look for their files in the sidebar, because Windows Home is the real user folder, not the QA home. Added a debug-only `RIGHTKIT_VIEWRIGHT_QA_HOME` key; rebuilding and rerunning on the Dell |
 | 13 | Installed-package acceptance with identity binding, both platforms | blocked on RightKit ledger #56 |
 | 14 | Audit of the app against `docs/FEATURES.md` and `docs/ARCHITECTURE.md` | done: findings are items 23 to 27 |
 
@@ -53,6 +53,8 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 | 30 | `verify:guards` had been failing since `749da53f` (stale `remote-debugging-port` snippet) and counted real-app scenarios as isolated Rust cases | done: `1ae05c5c`, guards pass |
 | 31 | Frame observers in five journey files fail when a preview frame reloads between lookup and describe (failed one full run on the pin bumps) | done-unverified: a vanished node now counts as "not ready"; full run in progress |
 | 32 | Browser QA: Chrome start timeout of 30 s is too short while the machine compiles (failed one full run at suite 9) | done-unverified: raised to 90 s; full run in progress |
+| 33 | Reveal cannot show a file whose ancestor folder is cut off by the 5,000-entry listing cap (seen with Windows Temp, 20,489 entries) | not started |
+| 34 | Mac full run failed 3.5 min in: navigation timed out after the HTML visual-authoring journey (first time at this spot) | in progress: rerunning that suite alone to see if it repeats |
 
 ## Needs Adrian
 
