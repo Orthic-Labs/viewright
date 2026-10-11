@@ -23,7 +23,6 @@ mod watcher;
 
 use path_broker::PathBroker;
 use persistence::Db;
-use rightkit_shell::frameless::TrafficLights;
 use rightkit_shell::startup_cache::{ensure_http_cache_dir_with, CacheDirOutcome};
 use serde::Serialize;
 use std::path::PathBuf;
@@ -259,9 +258,13 @@ pub fn run() {
     // and compiled out of every build without the debug-only `qa-native` feature.
     #[cfg(all(debug_assertions, feature = "qa-native"))]
     {
-        if let Some(plugin) =
-            rightkit_control::embedded::Control::<tauri::Wry>::new().build_if_enabled()
-        {
+        let control = rightkit_control::embedded::Control::<tauri::Wry>::new();
+        // Read-only frames of the native window buttons (tests/shell.rs checks the sidebar inset).
+        #[cfg(target_os = "macos")]
+        let control = control.command("viewright.traffic_lights", |app, _args| {
+            traffic_lights::qa_button_frames(app)
+        });
+        if let Some(plugin) = control.build_if_enabled() {
             builder = builder.plugin(plugin);
         }
     }
@@ -341,7 +344,6 @@ pub fn run() {
         .manage(pending_open_paths)
         .manage(WatcherState::default())
         .manage(ExplorerWatchState::new())
-        .manage(TrafficLights::default())
         .manage(commands::PdfSaveTokenStore::default())
         .setup(|app| {
             logs::record("app_started", rightkit_logs::Level::Info);
@@ -556,18 +558,6 @@ pub fn run() {
                 WindowEvent::Destroyed => mac_pdf_view::cleanup_window(window.app_handle(), window.label()),
                 // macOS clears manual traffic-light positions on resize / fullscreen-exit (which
                 // refocuses the window), so re-assert the last-applied inset from those events.
-                WindowEvent::Resized(_) | WindowEvent::Focused(true) => {
-                    #[cfg(target_os = "macos")]
-                    {
-                        let app = window.app_handle();
-                        if let (Some(lights), Some(webview)) = (
-                            app.try_state::<TrafficLights>(),
-                            app.get_webview_window(window.label()),
-                        ) {
-                            lights.handle_window_event(&webview, event);
-                        }
-                    }
-                }
                 _ => {}
             }
         })
@@ -661,7 +651,6 @@ pub fn run() {
             pdf_bench::pdf_bench_process_memory,
             pdf_bench::pdf_bench_write_result,
             pdf_bench::pdf_bench_clear_results,
-            traffic_lights::set_window_collapsed,
             logs::rightkit_logs_write,
             logs::rightkit_logs_collect,
             logs::rightkit_logs_clear,

@@ -680,18 +680,6 @@ export async function printCurrentWebview(): Promise<boolean> {
   }
 }
 
-/** Tell the native window whether the sidebar is collapsed, so macOS can inset the traffic lights past
- *  the thin rail's divider line (collapsed) or return them to the corner (expanded). No-op in a browser
- *  and on non-macOS (the Rust command is a no-op off macOS). */
-export async function setWindowCollapsed(collapsed: boolean): Promise<void> {
-  if (!inTauri()) return;
-  try {
-    await invoke("set_window_collapsed", { collapsed });
-  } catch {
-    /* non-fatal — traffic-light positioning is cosmetic */
-  }
-}
-
 export async function listSystemFonts(): Promise<string[]> {
   if (BROWSER_QA_BUILD && isBrowserQaMode())
     return ["Inter", "Source Serif 4", "JetBrains Mono", "Geist", "Newsreader"];

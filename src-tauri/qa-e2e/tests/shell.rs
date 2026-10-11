@@ -297,6 +297,187 @@ fn click_until(
     fail(ctl, ws, sc, what, "state never reached after three clicks");
 }
 
+/// Control-server command (registered in src-tauri/src/lib.rs, debug `qa-native` macOS builds only) that
+/// reads the main window's close, minimise and zoom button frames without touching them.
+#[cfg(target_os = "macos")]
+const LIGHTS_COMMAND: &str = "viewright.traffic_lights";
+/// How far a button may sit from its expected position and still count as in place.
+#[cfg(target_os = "macos")]
+const LIGHTS_TOLERANCE: f64 = 0.5;
+
+/// One native window button's frame, in its superview's coordinates (points).
+#[cfg(target_os = "macos")]
+#[derive(Clone, Copy, Debug, Default)]
+struct Light {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    hidden: bool,
+}
+
+/// The three buttons (close, minimise, zoom) and whether AppKit reports the window as ordered in.
+#[cfg(target_os = "macos")]
+fn read_lights(ctl: &Control) -> Result<([Light; 3], bool), String> {
+    let v = ctl.command(LIGHTS_COMMAND, &Value::Null).map_err(|e| {
+        format!(
+            "command {LIGHTS_COMMAND} failed (not registered in this build?): {}",
+            e.0
+        )
+    })?;
+    let list = v
+        .get("buttons")
+        .and_then(Value::as_array)
+        .filter(|l| l.len() == 3)
+        .ok_or_else(|| format!("{LIGHTS_COMMAND} returned no three-button list: {v}"))?;
+    let num = |b: &Value, k: &str| {
+        b.get(k)
+            .and_then(Value::as_f64)
+            .ok_or_else(|| format!("button field {k} missing in {b}"))
+    };
+    let mut out = [Light::default(); 3];
+    for (slot, b) in out.iter_mut().zip(list) {
+        *slot = Light {
+            x: num(b, "x")?,
+            y: num(b, "y")?,
+            width: num(b, "width")?,
+            height: num(b, "height")?,
+            hidden: b.get("hidden").and_then(Value::as_bool).unwrap_or(false),
+        };
+    }
+    let visible = v
+        .get("windowVisible")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    Ok((out, visible))
+}
+
+/// Each button is `dx` points right of `base` (within tolerance) with y, width and height unchanged.
+#[cfg(target_os = "macos")]
+fn lights_at(base: &[Light; 3], now: &[Light; 3], dx: f64) -> bool {
+    base.iter().zip(now).all(|(b, n)| {
+        (n.x - b.x - dx).abs() <= LIGHTS_TOLERANCE
+            && (n.y - b.y).abs() <= LIGHTS_TOLERANCE
+            && (n.width - b.width).abs() <= LIGHTS_TOLERANCE
+            && (n.height - b.height).abs() <= LIGHTS_TOLERANCE
+    })
+}
+
+/// Polls the button frames until they sit `dx` right of `base`; Err carries the last frames seen.
+#[cfg(target_os = "macos")]
+fn wait_lights(
+    ctl: &Control,
+    base: &[Light; 3],
+    dx: f64,
+    timeout: Duration,
+) -> Result<[Light; 3], String> {
+    let deadline = Instant::now() + timeout;
+    let mut last = String::from("never read");
+    loop {
+        match read_lights(ctl) {
+            Ok((now, _)) if lights_at(base, &now, dx) => return Ok(now),
+            Ok((now, _)) => last = format!("{now:?}"),
+            Err(e) => last = e,
+        }
+        if Instant::now() >= deadline {
+            return Err(last);
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+/// The macOS window buttons follow the sidebar: collapsing it (the user's own "Collapse sidebar" click)
+/// moves all three right by the rail inset, and expanding it returns them. Read-only against the native
+/// window: the window is never ordered in or activated. Evidence is the window's own button frames.
+#[cfg(target_os = "macos")]
+fn traffic_lights_follow_sidebar(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
+    let (base, visible) = read_lights(ctl)
+        .unwrap_or_else(|e| fail(ctl, ws, sc, "read window button frames (baseline)", &e));
+    if base.iter().any(|l| l.width <= 0.0 || l.height <= 0.0) {
+        fail(ctl, ws, sc, "read window button frames (baseline)", &format!("buttons have no size, so the hidden window is not laid out: {base:?}, windowVisible {visible}"));
+    }
+    let collapse = point_of_js(
+        "aside[data-vr-sidebar=\"expanded\"] button[aria-label=\"Collapse sidebar\"]",
+        "aria-label",
+        "",
+    );
+    let rail = "return !!document.querySelector('aside[data-vr-sidebar=\"rail\"]')";
+    click_until(ctl, ws, sc, "Collapse sidebar button", &collapse, rail);
+    // Since the titlebar-tabs redesign (4d7e0008) the window buttons do not move when the sidebar
+    // collapses: the tab strip keeps clear of them with a lead spacer instead. Both halves are
+    // asserted, so a change in either direction is noticed.
+    ctl.wait_eval(
+        "return !!document.querySelector('.vr-tabstrip-lead-lights')",
+        Duration::from_secs(10),
+    )
+    .unwrap_or_else(|e| {
+        fail(
+            ctl,
+            ws,
+            sc,
+            "tab strip lead spacer appears when the sidebar collapses",
+            &e.0,
+        )
+    });
+    let shifted = wait_lights(ctl, &base, 0.0, Duration::from_secs(10)).unwrap_or_else(|last| {
+        fail(
+            ctl,
+            ws,
+            sc,
+            "window buttons stay in place when the sidebar collapses",
+            &format!("baseline {base:?}\nlast frames {last}"),
+        )
+    });
+    let expand = point_of_js(
+        "aside[data-vr-sidebar=\"rail\"] button[aria-label^=\"Show sidebar\"]",
+        "aria-label",
+        "",
+    );
+    let expanded = "return !!document.querySelector('aside[data-vr-sidebar=\"expanded\"]')";
+    click_until(ctl, ws, sc, "Show sidebar button", &expand, expanded);
+    ctl.wait_eval(
+        "return !document.querySelector('.vr-tabstrip-lead-lights')",
+        Duration::from_secs(10),
+    )
+    .unwrap_or_else(|e| {
+        fail(
+            ctl,
+            ws,
+            sc,
+            "tab strip lead spacer goes when the sidebar expands",
+            &e.0,
+        )
+    });
+    let back = wait_lights(ctl, &base, 0.0, Duration::from_secs(10)).unwrap_or_else(|last| {
+        fail(
+            ctl,
+            ws,
+            sc,
+            "window buttons return to baseline when the sidebar expands",
+            &format!("baseline {base:?}\nlast frames {last}"),
+        )
+    });
+
+    let xs: Vec<f64> = base.iter().map(|l| l.x).collect();
+    let shift: Vec<f64> = base.iter().zip(&shifted).map(|(b, s)| s.x - b.x).collect();
+    sc.note(format!("traffic lights: baseline x {xs:?}, collapsed shift {shift:?} (expected 0: the tab strip makes room instead), windowVisible {visible}"));
+    let metrics = json!({
+        "baselineX": xs,
+        "collapsedShiftX": shift,
+        "expectedShiftX": 0.0,
+        "baselineFrames": base.iter().map(|l| json!({"x": l.x, "y": l.y, "width": l.width, "height": l.height, "hidden": l.hidden})).collect::<Vec<_>>(),
+        "afterExpandX": back.iter().map(|l| l.x).collect::<Vec<_>>(),
+        "windowVisible": visible,
+    });
+    let path = sc.dir().join("traffic-lights-metrics.json");
+    std::fs::write(
+        &path,
+        serde_json::to_vec_pretty(&metrics).expect("metrics json"),
+    )
+    .expect("write traffic light metrics");
+    sc.keep("traffic-lights-metrics", &path);
+}
+
 fn shell(h: &Harness) {
     h.scenario("app shell stays responsive with a 5000 row folder revealed", "fast", &[PLATFORM], |sc| {
         let ws = fresh_workspace(sc);
@@ -340,6 +521,8 @@ fn shell(h: &Harness) {
                 ("RIGHTKIT_VIEWRIGHT_QA_OPEN".into(), target.to_string_lossy().into_owned()),
                 // Windows resolves Home through the known-folder API; point Locations at the QA home.
                 ("RIGHTKIT_VIEWRIGHT_QA_HOME".into(), ws.home.to_string_lossy().into_owned()),
+                // Every folder the app resolves (database, logs, WebView profile) stays in the QA home.
+                ("RIGHTKIT_VIEWRIGHT_QA_DATA_DIR".into(), ws.home.join("qa-data").to_string_lossy().into_owned()),
             ],
             startup_timeout: Duration::from_secs(120),
             label: "ViewRight".into(),
@@ -451,6 +634,10 @@ fn shell(h: &Harness) {
             &point_of_js("[role=\"tablist\"] [data-vr-tab-path]", "data-vr-tab-path", "/big/target.md"),
             &active_tab_ends_with("/big/target.md"),
         );
+
+        // The native window buttons follow the sidebar's collapsed state (macOS only).
+        #[cfg(target_os = "macos")]
+        traffic_lights_follow_sidebar(&ctl, &ws, sc);
 
         // g. Evidence screenshot.
         let shot = sc.dir().join("shell-final.png");
