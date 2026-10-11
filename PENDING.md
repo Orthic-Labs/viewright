@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T22:09:57+0530
+Last updated: 2026-10-11T22:10:49+0530
 
 **Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
@@ -43,7 +43,7 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 | 16 | `state.md` stale | done-unverified: refreshed by lane, committed this turn; remaining wrong lines are item 26 |
 | 17 | `docs/TESTING.md`: record the large-folder journey and the harness fixes | done: `1ae05c5c` |
 | 22 | Block-local editing repair plan (`docs/plans/2026-08-13-block-local-editing-repair.md`) | in progress: decisions recorded. Built: an info toast when a double-click switches Interactive to Safe (journey `runHtmlH1Lifecycle` checks it, passes); an "Edit in Source" action on the refusal toast (code in, NOT covered by a journey: Safe strips every tag the resolver refuses, so no fixture reaches the refusal yet). Left: a journey for that action; measured memory per mounted tab; smaller items in the plan |
-| 23 | No automated coverage: OCR run, PDF password prompt, smart typography | in progress: clear recents, image paging and link popover are covered (`1ae05c5c`). Smart typography: confirmed by reading that it applies only in "Export as HTML"; the in-app view shows the typed characters and `MarkdownView.tsx`, which applied it, is no longer imported. Asked RightKit to rule (22:15): correct `docs/FEATURES.md` and cover export (my recommendation), or build it into the live editor. PDF password needs a committed encrypted fixture; OCR needs an image-only PDF and an OCR host command in the harness |
+| 23 | No automated coverage: OCR run, PDF password prompt, smart typography | in progress: smart typography ruled (a): `docs/FEATURES.md` corrected to "smart typography in HTML export", unused `MarkdownView.tsx` deleted (typecheck passes), export journey being written. PDF password needs a committed encrypted fixture; OCR needs an image-only PDF and an OCR host command in the harness |
 | 24 | `PRODUCT.md` errors | done: F12, Ctrl+G, themes (four presets, eight accents), KaTeX setting and stale paths corrected against source. Left: shortcut line cites in section 4 are off by about 10 lines; PDF engine internals now describe external `rightkit-pdf` |
 | 25 | `pnpm verify` documented as running a site preflight that does not exist | done: removed from five documents |
 | 26 | `state.md` annotations line | done: annotations are implemented (`pdfEditor.ts:17`); command names checked, all exist |
@@ -66,3 +66,4 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 | 19 | Image view focus ring from media-ui | done: decided, stays suppressed |
 | 20 | Palette: a second Enter or click while closing ran the command twice | done: `1ae05c5c`; journey opens 1 document with the fix, 2 without |
 | 21 | PDF text inspection in a separate killable process | done: decided, not now |
+| 37 | for Adrian to decide: show smart typography (curly quotes, dashes) in the live Markdown editor while keeping the saved source literal | not built: a display-only layer in a locked editor; it must not change what is saved, copied or searched, so it is a real feature with its own tests, not a small change |

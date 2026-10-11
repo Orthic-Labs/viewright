@@ -58,7 +58,7 @@ Built:
   ordered, and task lists, quote, link, image, fenced code, math, Mermaid, and insert menu
 - GitHub-style tables, task lists, heading anchors, and slug de-dupe
 - YAML frontmatter
-- smart typography
+- smart typography in HTML export (curly quotes, en and em dashes, ellipses; the editor shows and saves the characters as typed)
 - footnotes and backlinks
 - floating outline/TOC with scroll spy
 - Shiki code highlighting

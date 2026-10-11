@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T22:09:57+0530
+Last updated: 2026-10-11T22:10:49+0530
 
 **Resumed 2026-10-11 18:33. From 20:10: the 8 items blocked on unpublished Rust crates proceed now through the sanctioned `[patch.crates-io]` override to the RightKit consumer snapshot (RightKit commit 63820178), each marked `# RIGHTKIT OVERRIDE`; `rightkit-secrets` stays on published 0.1.2.**
 
@@ -82,6 +82,8 @@ RightKit crates not yet on crates.io resolve from `rk-snapshot/` (copy of RightK
 | license refresh and stateful clock | `ClosureClockStore::new(lock_path, get, set)` over the keychain entry; `judge_refresh_response(params, response, prior)`; `LifecycleMessages` via `LifecycleContext::with_messages`; rejected-token `exp`/`iat` from `RefreshJudgement::Rejected { token }` |
 | first-anchor rule | Ruled by RightKit: store `max(wall, iat)`, not `iat`; change ViewRight's rule at cutover |
 | manual flush before the save recheck | `AtomicWriter::commit_checked(|temp_path| ..)` |
+| `rightkit-control` feature name (`src-tauri/Cargo.toml`, the optional QA control server) | `rightkit-control` 0.3.0 renames `tauri-plugin` to `qa-control`; stays behind `qa-native` |
+| the path guard and workspace handling in `src-tauri/qa-e2e/tests` | `rightkit-qa` launch guard and home clean-up; delete the local duplicate at adoption |
 | panic capture | `rightkit-crash` once its four hook gaps are fixed |
 | `rightkit-pdf` 0.2.0 | 0.2.1 from the snapshot RightKit names, after corpus probe, render check and edit scenario |
 
