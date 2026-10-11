@@ -1,6 +1,6 @@
 # ViewRight test inventory — 2026-10-07
 
-**Final state (wave 3 complete):** 31 Vitest cases / 14 files plus 18 Rust attributes, all exact-name exceptions in [`scripts/test-edge-cases.json`](../scripts/test-edge-cases.json): 49 isolated cases against the 50-case cap, and `node scripts/test-inventory.mjs <out> --check-policy` passes. Everything else is covered by outcome-driven E2E; wave 3 conversions are recorded case by case in [TEST_CONSOLIDATION_WAVE3_2026-10-07.md](TEST_CONSOLIDATION_WAVE3_2026-10-07.md). The sections below are the earlier checkpoint record.
+**Final state (wave 3 complete):** 31 Vitest cases / 14 files plus 14 Rust cases, all exact-name exceptions in [`scripts/test-edge-cases.json`](../scripts/test-edge-cases.json): 45 isolated expanded cases against the 50-case cap, and `node scripts/test-inventory.mjs <out> --check-policy` passes. Everything else is covered by outcome-driven E2E; wave 3 conversions are recorded case by case in [TEST_CONSOLIDATION_WAVE3_2026-10-07.md](TEST_CONSOLIDATION_WAVE3_2026-10-07.md). The sections below are the earlier checkpoint record.
 
 Generated from [scripts/test-inventory.mjs](../scripts/test-inventory.mjs). Machine-readable current r4: `.cache/test-consolidation-20261007/current-inventory-r4.json`; preserved baseline: `.cache/test-consolidation-20261007/baseline-inventory.json`; r3 checkpoint: `.cache/test-consolidation-20261007/checkpoint-r3-inventory.json`.
 Every collected case name is preserved in [TEST_INVENTORY_CASES_2026-10-07.md](TEST_INVENTORY_CASES_2026-10-07.md). Deletion appendix includes all cache ledgers, exact replacement receipts, policy rows, E2E names, and state-ledger reconciliation.
@@ -164,7 +164,7 @@ Full rows come from `.cache/test-consolidation-20261007/*-deletions.json`; pendi
 
 ## Global non-E2E exception policy
 
-Executable policy: [`scripts/test-edge-cases.json`](../scripts/test-edge-cases.json). It records 45 approved expanded rows under global maximum 50: Rust 14, HTML 5, Markdown 3, shell 8, formats 7, frontend state/license 8. Functions/Node, vendor tests, inline guard self-tests, and runtime integration gates are zero-allowed scopes. Policy matching requires exact file + expanded case/function name; suffix/category matches are rejected.
+Executable policy: [`scripts/test-edge-cases.json`](../scripts/test-edge-cases.json). It records 45 approved expanded rows under global maximum 50: Rust 14, HTML 5, Markdown 3, shell 8, formats 7, frontend state/license 8. Functions/Node, vendor tests, inline guard self-tests, and runtime integration gates are zero-allowed scopes. Policy matching requires exact file + expanded case/function name; suffix/category matches are rejected. On 2026-10-12 the Rust case `folders_resolved_under_test_stay_inside_the_temp_root` (`src-tauri/src/app_paths.rs`) was added to protect the user's real data, config, cache and log folders by failing if any folder the app resolves under test lies outside the per-process temp root.
 
 | Category | Exact case | Reason | Protects |
 |---|---|---|---|

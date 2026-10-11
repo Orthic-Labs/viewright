@@ -2,6 +2,57 @@
 
 Last updated: 2026-10-11
 
+## Owed checks reconciled 2026-10-12
+
+Each "owed", "pending", "not yet", "unverified" or dogfood item below is listed with its state.md line numbers. Status key: **a** = covered by an automated journey or real-app scenario on a debug or browser build, so installed verification is still owed; **b** = still owed (partly closed where noted); **c** = no longer applicable or superseded, with the evidence given. Log entries below are unchanged. Evidence paths are relative to the repository root.
+
+| # | Item | state.md line(s) | Status | Evidence |
+|---|---|---|---|---|
+| 1 | Windows real-app PDF edit "not passed" (sidebar freeze under the QA home) | 34 | c | PENDING.md #12 and #35: PDF edit, shell and formats pass on the Dell, debug `qa-native` build (`src-tauri/qa-e2e/tests/pdf_edit.rs`, `shell.rs`, `formats.rs`) |
+| 2 | Installed-package acceptance on Mac and Windows; "installed native ... not run" | 35, 53, 65 | b | STATUS.md acceptance table, "Both" row ("None (RightKit ledger #56)"); PENDING.md #11 and #13 |
+| 3 | Mac port dev build "dropped ... not re-run" | 36 | c | PENDING.md #7: Mac dev build of the current source installed 2026-10-12 01:03 from `a923d720` |
+| 4 | Dell dev build reported as 0.1.165 from `ebcf0feb` (installed 2026-10-11 02:27) | 36 | c | PENDING.md #9: reinstalled 2026-10-12 01:07 from `a923d720` |
+| 5 | 2026-10-12 Mac and Dell dev installs not opened or checked; Tabs and Explorer redesign "not yet installed" | 36, 67 | b | PENDING.md #7, #8, #9 ("not opened or checked after install"); #8 rests on debug real-app and browser evidence only |
+| 6 | Sidebar freeze fix "not yet proven by a journey run" | 38 | a | `scripts/qa-sidebar-native-e2e.mjs#runExplorerLargeFolder`; `docs/TESTING.md` "Sidebar large-folder journey"; shell scenario passes on Mac and Dell (PENDING.md #33, #35). Hidden Chrome does not reproduce the freeze (TESTING.md). Installed proof still owed (row 2) |
+| 7 | TXT lifecycle flake and browser navigation timeouts (fix had "one full green run each") | 39 | c | STATUS.md: full front-end suite green at `0b62e053` (2026-10-12 01:00, 14 suites, 353 journeys, 0 failed); PENDING.md #3, #4. Browser harness only; no installed check applies |
+| 8 | `rightkit-pdf` 0.2.0 hostile-file risk in "Edit PDF text"; 0.2.1 held by RightKit | 28, 40, 41 | b | PENDING.md #5 (blocked on RightKit 0.2.1); STATUS.md "Blocked" and "Defects" tables |
+| 9 | Browser QA helper module "Not started" | 30 | b | STATUS.md "Waiting on npm publish": adoption waits for `@rightkit/qa` 0.4.8 on the registry. The line 30 wording is stale |
+| 10 | Shell modules, persistence, OCR worker, license plumbing and atomic save listed as blocked | 21 to 26 | c | STATUS.md override table: each is committed. The "blocked" wording is stale; the remaining checks are rows 11 to 15 |
+| 11 | Real OCR run through the `rightkit-ocr` worker | 24 | b | STATUS.md: "not yet exercised with a real OCR run". The only installed OCR runs in this log (lines 366 to 368) used the pre-port OCR code. `docs/TESTING.md` lists an OCR run as having no automated coverage |
+| 12 | Real-app save check after the `AtomicWriter` cutover | 26 | b | STATUS.md: "real-app save check pending". state.md has no later entry for it |
+| 13 | License refresh and clock; no licence-flow scenario | 25 | b | STATUS.md: no licence-flow scenario exists; classification and clock are proven by compile and upstream tests only |
+| 14 | Persistence migration: row preservation after user rows were removed from seeds | 23 | b | STATUS.md: since 21:50 seeds are emptied of user rows, so row preservation is no longer exercised. The Dell lacks `sqlite3`, so schema cases did not run there (PENDING.md #35). Scenario: `src-tauri/qa-e2e/tests/upgrade.rs` (debug build) |
+| 15 | Shell modules not moved (traffic lights, binary stream, clipboard reading, cache root); clipboard and window buttons absent from real-app scenarios | 22 | b | STATUS.md "NOT moved" list; `docs/TESTING.md` "Still without automated coverage" (clipboard reading, macOS window buttons) |
+| 16 | Panic capture through the `rightkit-crash` sink | 27 | c | STATUS.md adoption of snapshot 626d27e3: panic capture on `rightkit-crash` 0.2.1 applied in commit `8f5ceb35` |
+| 17 | Windows packaged clipboard acceptance | 790 | c | Line 2817: image and text clipboard paste "confirmed working in the build" (Adrian, June 2026). Not a recorded scenario; see row 15 |
+| 18 | Windows packaged native drop acceptance | 790 | b | No closing entry in state.md |
+| 19 | `viewright-site://` subresources inside the opaque-origin sandboxed iframe, installed build | 640, 661, 698 | b | No closing entry in state.md; the 0.1.99 installed QA (579 to 607) covers other controls only |
+| 20 | 0.1.101 "signed and installed dogfood remain next" | 576 to 577 | c | That build is superseded. Later installed acceptance: 0.1.134 (232 to 255) and 0.1.146 (99, 363 to 370) |
+| 21 | 0.1.127 foreground acceptance "intentionally unrun" | 528 to 530 | c | Build superseded; installed background tab and zoom runs on 0.1.128 (487 to 491) |
+| 22 | Contract 15 installed matrix: A unknown, B, D and E not run (2026-08-23 entry) | 3392 to 3393 | c | Later 0.1.99 entry (dated 2026-08-24, line 607): the installed matrix for A to E passes |
+| 23 | 0.1.86 legal attestation reseal "still-pending" | 636 to 639 | c | `legal/THIRD_PARTY_NPM_LICENSES.html` now reports build provenance 0.1.129 (read). Whether it matches the current 0.1.165 was not checked |
+| 24 | 0.1.134 Windows follow-up "paused per user instruction" | 236 | b | No resume entry in state.md. PENDING.md #9 shows only the 2026-10-12 Dell dev install |
+| 25 | 0.1.134 Developer ID signing blocker | 287 to 291 | c | 0.1.134 signed and notarized seal built and installed (232 to 233) |
+| 26 | Original Audit incomplete (5 of 78 native providers) | 256 to 258 | b | No later entry in state.md. PENDING.md #14 is a different, completed audit |
+| 27 | Matched installed memory comparator; broader PDF memory qualification; "1 GiB" ceiling | 272, 283, 307, 340, 344, 375 to 395, 442 | b | 0.1.131 peak 844 MiB (333), but a longer session reached 1,196,482,576 bytes (337 to 339); 0.1.134 "does not establish matched installed memory reduction" (246 to 247); 0.1.146 single installed run (369 to 370). No matched comparator recorded |
+| 28 | Native PDF Undo/Redo null-history repair "requires installed 0.1.132 acceptance" | 356 to 360 | b | 0.1.134 installed replay (237 to 243) names editor handoff and saves, not native Undo/Redo |
+| 29 | Find/Replace range fix on Windows (state says the Windows installed build is 0.1.84) | 107, 113 | b | The Dell now runs dev 0.1.165 (PENDING.md #9); state.md has no installed check of the range fix |
+| 30 | June 2026 release gate: real PDF side-by-side and performance, real DOCX round trip, image external edit and save-as, macOS CI and runtime, installer lifecycle | 2510, 2558 to 2560, 2674, 2752 to 2754 | b | Partly closed: installer lifecycle and file types (2564 to 2593); one saved DOCX reopened in Word (2446); real corpus opened in the installed app (2594 to 2606); Adobe comparison (2647). Still open: PDF performance, image save-as, macOS CI and runtime |
+| 31 | "Run current signed and notarized macOS release dogfood before distributing broadly" | 2508 | c | Superseded by the signed, notarized, stapled universal DMG of 0.1.6 (1970) and later installed Mac builds |
+| 32 | Image editor runtime dogfood: Save and Save As, reopen, dirty prompt, Paint handoff | 3121 to 3122, 3478 | b | Real scan image opened in the installed app (2597 to 2601). Save, reopen and Paint handoff not recorded |
+| 33 | Audit Remediation 2 runtime checks: background-tab change, revoke then reopen, stop a runaway page, Windows-1252 .txt round trip, diagnostics privacy toggle | 3169 to 3171 | b | Focused tests only: Windows-1252 decoding (3153), revoke test (3141), diagnostics privacy tests (2321 to 2335). No live check recorded |
+| 34 | Windows code-sign reputation submission; QA matrix real-file DOCX and PDF dogfood | 3162 to 3165 | b | Signed Windows installers exist (2062). No reputation submission recorded |
+| 35 | Interactive HTML find runtime dogfood | 3013 to 3014, 3026 | c | Line 3015: interactive find confirmed working in the live app |
+| 36 | DOCX find runtime dogfood: Ctrl+F on DOCX, paged-surface highlight, replace, save and reopen; shared FindBar | 3228 to 3242, 3370, 3413, 3432, 3483 | b | Word reopened a saved DOCX (2446); FindBar opened in loopback dogfood (2708). Paged highlight and replace not recorded |
+| 37 | Autonomous HTML dogfood: find across document switches, external CSS and images, internal links opening tabs | 3284 to 3290 | b | Only the loopback dogfood (2700 to 2720) is recorded; these checks are not listed as done |
+| 38 | Markdown Preview outline button overlaps the toolbar; needs a repro | 3377 to 3378 | b | No repro or later fix in state.md |
+| 39 | App.test.tsx intermittent failures; AppRoot legal-gate test flake under full-suite load | 3327 to 3330, 104 | b | STATUS.md "Test reliability" records intermittent unrelated failures; the latest full front-end run is green (`0b62e053`) |
+| 40 | PDF competitive dogfood: large, mixed-size, scanned, password or corrupt files, text-layer find | 3461 to 3466 | b | Password prompt now browser-covered: `scripts/qa-drafts-native-e2e.mjs#runDraftNativePdfSaves` (`docs/TESTING.md`, 2026-10-12). No real-file or installed competitive run |
+| 41 | PDF follow-up runtime dogfood: thumbnails, outline, rotate, restore last page | 3467 to 3471 | b | Installed 0.1.134 replay covers thumbnail restoration and page-50 navigation (237 to 238). Outline and rotate not recorded |
+| 42 | "Runtime QA still needed on real files across all formats" | 3460 | b | Partly covered by row 30 and the browser DOCX corpus (`docs/TESTING.md`, 24 fixtures). No full real-file run recorded |
+
+Installed-package acceptance on Mac and Windows is still unproven and is tracked as PENDING.md item 13. The installed dev builds of 2026-10-12 were installed but not opened or checked.
+
 ## RightKit port (2026-10-10/11) — in progress, not complete
 
 - Detail lives in `STATUS.md` (the port) and `PENDING.md` (all other open items). Baseline `27249b78`; pushed head `1010dd3c`; `1605cdf7` is the docs-only commit that split the two files.
