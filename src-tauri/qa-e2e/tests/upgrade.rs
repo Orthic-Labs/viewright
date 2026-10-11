@@ -32,7 +32,11 @@ use rightkit_qa::workspace::{self, QaWorkspace};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
-const PLATFORM: &str = "platform:darwin";
+const PLATFORM: &str = if cfg!(windows) {
+    "platform:windows"
+} else {
+    "platform:darwin"
+};
 const ACTIVE_TAB: &str = "[data-vr-tab-path][aria-selected=\"true\"]";
 /// Highest migration in `Db::migrations()` (src/persistence.rs); a fully migrated install holds it.
 const CURRENT_VERSION: i64 = 5;
