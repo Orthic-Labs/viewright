@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T20:38:38+0530
+Last updated: 2026-10-11T20:38:54+0530
 
 **Resumed 2026-10-11 18:33. From 20:10: the 8 items blocked on unpublished Rust crates proceed now through the sanctioned `[patch.crates-io]` override to the RightKit consumer snapshot (RightKit commit 63820178), each marked `# RIGHTKIT OVERRIDE`; `rightkit-secrets` stays on published 0.1.2.**
 
@@ -70,6 +70,20 @@ RightKit crates not yet on crates.io resolve from `rk-snapshot/` (copy of RightK
 | License plumbing | `rightkit-license` 0.2.0 | committed; clippy clean, Mac real-app scenarios pass (debug build); no licence-flow scenario exists, so classification and clock are proven by compile and upstream tests only. Moved: lifecycle classification, clock decision logic, stored clock format (`license_clock.rs` deleted, `license.rs` 919 to 812 lines). NOT moved, gaps going to RightKit: refresh and the stateful clock (need a keychain-backed clock store and a refresh judge without one), exact message texts, first re-anchor rule. Storage stays on `rightkit-secrets` 0.1.2 as instructed. The snapshot crate's own `file_store` test does not compile (ViewRight does not use that store) |
 | `rightkit-pdf` 0.2.1 | next snapshot | held: RightKit confirmed 63820178 lacks the third-read fixes (in 6e140b48); pin stays 0.2.0 until RightKit names the next snapshot, then corpus probe, render check and edit scenario |
 | `rightkit-secrets` | stays on published 0.1.2 | by instruction |
+
+## To adopt when RightKit announces the next snapshot (ledger 161 to 163; written upstream, not yet compiled)
+
+| Local code to remove | RightKit API to use |
+|---|---|
+| `traffic_lights` | `app.manage(TrafficLights::default())`, `set_offset`, forward window events to `TrafficLights::handle_window_event` |
+| `binary_stream` | `stream::serve` with `StreamPolicy::observer` (Resolved, Head, RangeServed, FullServed, RangeRejected, BytesRead) feeding the PDF bench counters |
+| cache root in `startup_cache` | `ensure_http_cache_dir_with(identifier, dirs::cache_dir)` |
+| clipboard reading | `ClipboardOptions { image_preference: DibFirst, custom_max_bytes }` via `ShellBuilder::clipboard_options`; map the wire value "none" to ViewRight's "empty" |
+| license refresh and stateful clock | `ClosureClockStore::new(lock_path, get, set)` over the keychain entry; `judge_refresh_response(params, response, prior)`; `LifecycleMessages` via `LifecycleContext::with_messages`; rejected-token `exp`/`iat` from `RefreshJudgement::Rejected { token }` |
+| first-anchor rule | Ruled by RightKit: store `max(wall, iat)`, not `iat`; change ViewRight's rule at cutover |
+| manual flush before the save recheck | `AtomicWriter::commit_checked(|temp_path| ..)` |
+| panic capture | `rightkit-crash` once its four hook gaps are fixed |
+| `rightkit-pdf` 0.2.0 | 0.2.1 from the snapshot RightKit names, after corpus probe, render check and edit scenario |
 
 ## Blocked on an unpublished RightKit version (table below predates the override)
 
