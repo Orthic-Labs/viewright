@@ -21,3 +21,7 @@ Patches written against RightKit's working tree on 2026-10-11 (APIs for ledger r
 DevTools: a design for moving HTML previews into their own content webviews is at rightkit `docs/plans/2026-10-11-viewright-content-devtools-design.md` (branch `mac/devtools-policy`). Read it; build nothing from it until Adrian has seen it.
 
 A compile trial of these patches against RightKit's working tree was started in a scratch copy and stopped: that tree is changing under the patches, so the result would not hold.
+
+## QA helper adapter on `@rightkit/qa` 0.4.8 (pre-written 2026-10-12, not applied)
+
+`qa-adapter/qa-browser-functional-helpers.mjs` replaces `scripts/qa-browser-functional-helpers.mjs`: 12 of 20 exports delegate to the package (written against RightKit main; 0.4.8 is not on npm). `qa-adapter/NOTES.md` has the mapping, the adoption changes (`@rightkit/qa` 0.4.8, `@rightkit/qa-chrome` 0.1.6, drop `ws`) and what is unconfirmed. Main risks to test at adoption: a second DevTools socket to the same page for the page-backed helpers, `key` no longer sending `nativeVirtualKeyCode` (48 importing scripts), mouse press events now carrying `buttons: 1`. Adoption needs the package on npm, then the full front-end suite.
