@@ -372,18 +372,86 @@ fn wait_lights(
     timeout: Duration,
 ) -> Result<[Light; 3], String> {
     let deadline = Instant::now() + timeout;
-    let mut last = String::from("never read");
     loop {
-        match read_lights(ctl) {
+        let last = match read_lights(ctl) {
             Ok((now, _)) if lights_at(base, &now, dx) => return Ok(now),
-            Ok((now, _)) => last = format!("{now:?}"),
-            Err(e) => last = e,
-        }
+            Ok((now, _)) => format!("{now:?}"),
+            Err(e) => e,
+        };
         if Instant::now() >= deadline {
             return Err(last);
         }
         std::thread::sleep(Duration::from_millis(100));
     }
+}
+
+/// Paste reads a PRIVATE named pasteboard through the same function the production paste uses
+/// (`read_board` in src/commands/clipboard.rs), via debug-only control commands. The general
+/// clipboard is never touched: the app side only ever builds `Board::Named`, the staging command
+/// refuses any name without the `viewright-paste-qa-` prefix, and the system-alias name is refused by
+/// rightkit-shell before AppKit is asked. Nothing here raises a dialog or window.
+#[cfg(target_os = "macos")]
+fn paste_from_private_board(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
+    let call = |name: &str, args: &Value| -> Result<Value, String> {
+        let v = ctl.command(name, args).map_err(|e| e.0)?;
+        match v {
+            Value::String(s) => serde_json::from_str(&s).map_err(|e| format!("{name} returned non-JSON {s:?}: {e}")),
+            other => Ok(other),
+        }
+    };
+    let board = |tag: &str| format!("viewright-paste-qa-{}-{tag}", std::process::id());
+
+    // Files: a file URL to a file inside the scenario workspace.
+    let file = ws.home.join("docs").join("pasted-from-board.txt");
+    std::fs::write(&file, "pasted body\n").expect("write paste fixture");
+    let files_board = board("files");
+    call("viewright.stage_board", &json!({"board": files_board, "file": file.to_string_lossy()}))
+        .unwrap_or_else(|e| fail(ctl, ws, sc, "stage a file URL on the private board", &e));
+    let got = call("viewright.paste_from_board", &Value::String(files_board.clone()))
+        .unwrap_or_else(|e| fail(ctl, ws, sc, "paste from the private files board", &e));
+    let want = std::fs::canonicalize(&file).expect("canonical fixture path");
+    let paths: Vec<PathBuf> = got
+        .get("paths")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(Value::as_str).filter_map(|p| std::fs::canonicalize(p).ok()).collect())
+        .unwrap_or_default();
+    if got.get("kind") != Some(&json!("files")) || paths != vec![want.clone()] {
+        fail(ctl, ws, sc, "private board paste yields the staged file", &format!("expected files [{}], got {got}", want.display()));
+    }
+
+    // Image: the production result is a granted temp PNG.
+    let image_board = board("image");
+    call("viewright.stage_board", &json!({"board": image_board, "image": true}))
+        .unwrap_or_else(|e| fail(ctl, ws, sc, "stage an image on the private board", &e));
+    let got = call("viewright.paste_from_board", &Value::String(image_board))
+        .unwrap_or_else(|e| fail(ctl, ws, sc, "paste from the private image board", &e));
+    let image = got.get("path").and_then(Value::as_str).map(PathBuf::from);
+    let png_ok = got.get("kind") == Some(&json!("image"))
+        && image
+            .as_ref()
+            .and_then(|p| std::fs::read(p).ok())
+            .is_some_and(|b| b.starts_with(&[0x89, b'P', b'N', b'G']));
+    if !png_ok {
+        fail(ctl, ws, sc, "private board paste yields a temp PNG", &format!("got {got}"));
+    }
+
+    // An empty private board is `empty`, not the user's clipboard.
+    let got = call("viewright.paste_from_board", &Value::String(board("empty")))
+        .unwrap_or_else(|e| fail(ctl, ws, sc, "paste from an empty private board", &e));
+    if got.get("kind") != Some(&json!("empty")) {
+        fail(ctl, ws, sc, "an empty private board pastes as empty", &format!("got {got}"));
+    }
+
+    // System pasteboard aliases are refused, by the paste command and by the staging command.
+    for alias in ["Apple CFPasteboard general", "apple cfpasteboard drag", ""] {
+        if let Ok(v) = ctl.command("viewright.paste_from_board", &Value::String(alias.into())) {
+            fail(ctl, ws, sc, "system pasteboard names are refused", &format!("{alias:?} was accepted: {v}"));
+        }
+        if let Ok(v) = ctl.command("viewright.stage_board", &json!({"board": alias, "image": true})) {
+            fail(ctl, ws, sc, "staging refuses system pasteboard names", &format!("{alias:?} was accepted: {v}"));
+        }
+    }
+    sc.note("private pasteboard paste: files, image, empty and system-alias refusal verified");
 }
 
 /// The macOS window buttons follow the sidebar: collapsing it (the user's own "Collapse sidebar" click)
@@ -638,6 +706,10 @@ fn shell(h: &Harness) {
         // The native window buttons follow the sidebar's collapsed state (macOS only).
         #[cfg(target_os = "macos")]
         traffic_lights_follow_sidebar(&ctl, &ws, sc);
+
+        // Paste reads a private named pasteboard through the production paste function (macOS only).
+        #[cfg(target_os = "macos")]
+        paste_from_private_board(&ctl, &ws, sc);
 
         // g. Evidence screenshot.
         let shot = sc.dir().join("shell-final.png");

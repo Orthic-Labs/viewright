@@ -1,6 +1,6 @@
 use rightkit_shell::clipboard::{
-    clipboard_temp_dir, take_item_with, ClipboardItem, ClipboardOptions, ClipboardPolicy,
-    ImagePreference,
+    clipboard_temp_dir, take_item_from_with, Board, ClipboardItem, ClipboardOptions,
+    ClipboardPolicy, ImagePreference,
 };
 use tauri::{AppHandle, Manager};
 
@@ -34,9 +34,29 @@ impl From<ClipboardItem> for ClipboardContent {
     }
 }
 
+/// Turns what is on `board` into ViewRight's paste result. The one place that decides how a
+/// pasteboard item becomes a `ClipboardContent`: `read_clipboard_content` calls it with
+/// `Board::General` (the user's clipboard), and the debug-only QA path with a private named board.
+fn read_board(app: &AppHandle, board: &Board) -> Result<ClipboardContent, ViewRightError> {
+    let broker = app.state::<PathBroker>();
+    let options = ClipboardOptions {
+        image_preference: ImagePreference::DibFirst,
+        ..ClipboardOptions::default()
+    };
+    take_item_from_with(
+        board,
+        broker.upstream(),
+        &clipboard_temp_dir("viewright"),
+        ClipboardPolicy::default(),
+        &options,
+    )
+    .map(ClipboardContent::from)
+    .map_err(|e| ViewRightError::Clipboard(e.message().to_string()))
+}
+
 /// "Open from clipboard" / paste: inspect the platform clipboard and return the richest thing we can
 /// open - files, then a bitmap/image, then text. The read, the temp-file write and the grants are
-/// `rightkit_shell::clipboard::take_item_with`; ViewRight keeps its temp folder
+/// `rightkit_shell::clipboard::take_item_from_with` on the general board (see `read_board`); ViewRight keeps its temp folder
 /// (`<temp>/viewright-clipboard`, purged after an hour) and its Windows preference for `CF_DIB`
 /// (every copier offers it). Unknown pasteboard types are not copied (`custom_max_bytes` stays unset).
 ///
@@ -48,20 +68,114 @@ impl From<ClipboardItem> for ClipboardContent {
 #[tauri::command]
 pub async fn read_clipboard_content(app: AppHandle) -> Result<ClipboardContent, ViewRightError> {
     tauri::async_runtime::spawn_blocking(move || -> Result<ClipboardContent, ViewRightError> {
-        let broker = app.state::<PathBroker>();
-        let options = ClipboardOptions {
-            image_preference: ImagePreference::DibFirst,
-            ..ClipboardOptions::default()
-        };
-        take_item_with(
-            broker.upstream(),
-            &clipboard_temp_dir("viewright"),
-            ClipboardPolicy::default(),
-            &options,
-        )
-        .map(ClipboardContent::from)
-        .map_err(|e| ViewRightError::Clipboard(e.message().to_string()))
+        read_board(&app, &Board::General)
     })
     .await
     .map_err(|e| ViewRightError::Other(e.to_string()))?
+}
+
+/// QA-only: the paste result for a PRIVATE named pasteboard, as JSON (the same serialisation the
+/// front end receives). Registered only as a `rightkit-control` command (`viewright.paste_from_board`),
+/// never as a Tauri command, and compiled only into debug `qa-native` macOS builds. The board is
+/// always `Board::Named`; `take_item_from_with` refuses the `Apple CFPasteboard ...` system names
+/// and never falls back to the general clipboard.
+#[cfg(all(debug_assertions, feature = "qa-native", target_os = "macos"))]
+pub fn qa_paste_from_board(app: &AppHandle, raw: &str) -> Result<String, String> {
+    let board_name = qa_control_args(raw);
+    let content = read_board(app, &Board::Named(board_name)).map_err(|e| e.to_string())?;
+    serde_json::to_string(&content).map_err(|e| e.to_string())
+}
+
+/// A control command handler receives the whole request (`{"name": .., "args": ".."}`), not the
+/// bare argument string. Return the `args` text, or the input unchanged when it is not that shape.
+#[cfg(all(debug_assertions, feature = "qa-native", target_os = "macos"))]
+fn qa_control_args(raw: &str) -> String {
+    serde_json::from_str::<serde_json::Value>(raw)
+        .ok()
+        .and_then(|v| v.get("args").and_then(|a| a.as_str()).map(str::to_owned))
+        .unwrap_or_else(|| raw.to_owned())
+}
+
+/// Prefix every QA staging board carries; `qa_stage_board` writes nothing else.
+#[cfg(all(debug_assertions, feature = "qa-native", target_os = "macos"))]
+const QA_BOARD_PREFIX: &str = "viewright-paste-qa-";
+
+/// A valid 1x1 RGBA PNG built in code (stored deflate block, computed CRC32 and Adler-32), so no
+/// hand-typed checksum can be wrong.
+#[cfg(all(debug_assertions, feature = "qa-native", target_os = "macos"))]
+fn qa_png() -> Vec<u8> {
+    fn crc32(data: &[u8]) -> u32 {
+        let mut crc = 0xFFFF_FFFFu32;
+        for &b in data {
+            crc ^= u32::from(b);
+            for _ in 0..8 {
+                crc = if crc & 1 != 0 {
+                    (crc >> 1) ^ 0xEDB8_8320
+                } else {
+                    crc >> 1
+                };
+            }
+        }
+        !crc
+    }
+    fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
+        out.extend_from_slice(&(data.len() as u32).to_be_bytes());
+        let mut body = kind.to_vec();
+        body.extend_from_slice(data);
+        out.extend_from_slice(&body);
+        out.extend_from_slice(&crc32(&body).to_be_bytes());
+    }
+    let mut out = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
+    // 1x1, 8-bit, colour type 6 (RGBA).
+    chunk(&mut out, b"IHDR", &[0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0]);
+    // One scanline: filter byte 0 then one opaque pixel.
+    let raw = [0u8, 0x20, 0x40, 0x80, 0xFF];
+    let (mut a, mut b) = (1u32, 0u32);
+    for &x in &raw {
+        a = (a + u32::from(x)) % 65521;
+        b = (b + a) % 65521;
+    }
+    let mut z = vec![
+        0x78,
+        0x01,
+        0x01,
+        raw.len() as u8,
+        0,
+        !(raw.len() as u8),
+        0xFF,
+    ];
+    z.extend_from_slice(&raw);
+    z.extend_from_slice(&((b << 16) | a).to_be_bytes());
+    chunk(&mut out, b"IDAT", &z);
+    chunk(&mut out, b"IEND", &[]);
+    out
+}
+
+/// QA-only: put a file URL and/or the test PNG on a private board, for `viewright.stage_board`.
+/// `args` is JSON `{"board": "viewright-paste-qa-...", "file": "/abs/path"?, "image": bool?}`.
+/// Refuses any board name without [`QA_BOARD_PREFIX`], so it can never address a system pasteboard;
+/// it uses `Board::Named` only and never `Board::General`.
+#[cfg(all(debug_assertions, feature = "qa-native", target_os = "macos"))]
+pub fn qa_stage_board(args: &str) -> Result<String, String> {
+    use rightkit_shell::clipboard::{write, ClipboardContent};
+    let args = &qa_control_args(args);
+    let v: serde_json::Value = serde_json::from_str(args).map_err(|e| e.to_string())?;
+    let name = v
+        .get("board")
+        .and_then(|b| b.as_str())
+        .filter(|n| n.starts_with(QA_BOARD_PREFIX))
+        .ok_or_else(|| {
+            format!(
+                "stage_board needs a board name starting with {QA_BOARD_PREFIX}; got {args:.200}"
+            )
+        })?;
+    let mut content = ClipboardContent::default();
+    if let Some(file) = v.get("file").and_then(|f| f.as_str()) {
+        content.files.push(file.to_owned());
+    }
+    if v.get("image").and_then(|i| i.as_bool()).unwrap_or(false) {
+        content.png = Some(qa_png());
+    }
+    write(&Board::Named(name.to_owned()), &content)?;
+    Ok(serde_json::json!({ "staged": name }).to_string())
 }

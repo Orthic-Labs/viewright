@@ -264,6 +264,16 @@ pub fn run() {
         let control = control.command("viewright.traffic_lights", |app, _args| {
             traffic_lights::qa_button_frames(app)
         });
+        // Paste from a PRIVATE named pasteboard (tests/clipboard_board.rs). Control commands only; the
+        // general clipboard is never read or written by either command.
+        #[cfg(target_os = "macos")]
+        let control = control
+            .command("viewright.stage_board", |_app, args| {
+                commands::qa_stage_board(args)
+            })
+            .command("viewright.paste_from_board", |app, args| {
+                commands::qa_paste_from_board(app, args)
+            });
         if let Some(plugin) = control.build_if_enabled() {
             builder = builder.plugin(plugin);
         }
