@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T18:34:28+0530
+Last updated: 2026-10-11T18:50:02+0530
 
 **Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
@@ -16,7 +16,7 @@ Baseline before the port: `27249b78`. Port head: `1010dd3c`. Port is **not compl
 | Blocked on an unpublished RightKit version | 8 | See "Blocked" |
 | Ruled "stays in ViewRight" by RightKit | 9 | See "Stays local" |
 
-Acceptance evidence (debug `qa-native` builds, not installed): Mac passes the PDF edit, shell and formats real-app scenarios; Windows passes PDF edit, with shell and formats not yet built. No installed-package acceptance exists on either platform.
+Acceptance evidence (debug `qa-native` builds, not installed): Mac passes the PDF edit, shell and formats real-app scenarios; Windows fails all three on a page freeze that is still open (PENDING #1). No installed-package acceptance exists on either platform.
 
 ## Done (pushed)
 
@@ -92,8 +92,7 @@ Installed, lockfile verified, typecheck passes; committed for handoff without a 
 | Mac | Real-app formats scenario (debug `qa-native`, not installed): Markdown and text edit, save and on-disk check; image; HTML preview | Passed (`1ae05c5c`) |
 | Mac | Full front-end suite at `1ae05c5c` | Passed (exit 0, 14 suites, 353 journeys) |
 | Windows | Dev build of `ebcf0feb` compiled and installed; clippy and tests | Passed |
-| Windows | Real-app PDF edit scenario (debug `qa-native`, not installed) at `1ae05c5c` | Passed 2026-10-11 16:2x on the Dell, logged-in session, hidden |
-| Windows | Real-app shell and formats scenarios | Not built: Windows broker install in progress |
+| Windows | Real-app PDF edit, shell and formats scenarios (debug `qa-native`, not installed) at `1ae05c5c` | Failing: the page freezes after a file opens (webview memory grows to about 10 GB). PDF edit passed once at 16:2x and failed on the rerun at 18:45 |
 | Both | Installed-package acceptance | None (RightKit ledger #56) |
 
 Installed builds: Windows (Dell) has dev build 0.1.165 from `ebcf0feb`, installed 2026-10-11 02:27. Mac `/Applications/ViewRight.app` is a dev build of the port installed 2026-10-11 15:13 (0.1.165), built from the working tree at port head `1010dd3c` plus uncommitted product fixes; no installed acceptance yet.

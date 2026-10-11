@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T18:34:28+0530
+Last updated: 2026-10-11T18:50:02+0530
 
 **Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
@@ -10,7 +10,7 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 
 | # | Item | State |
 |---|---|---|
-| 1 | Sidebar freezes when a very large folder is on the path to the open file | done: committed `1ae05c5c`; full run green; and the Windows real-app PDF scenario, which the freeze had blocked (QA home under a 21,333-entry temp folder), now passes on the Dell at `1ae05c5c` (debug build) |
+| 1 | Windows: the app freezes after opening a file (sidebar reveal) | in progress, NOT fixed: correction of the earlier "done". On the Dell at `1ae05c5c` all three real-app scenarios fail with the webview unresponsive; its memory climbs to about 10 GB within a minute while the app process is idle, so it is a runaway loop in the page on Windows, not slow rendering. The one PDF pass at 16:2x did not repeat. Mac is unaffected (50 ms probes). Capturing the page's stack on Windows next |
 | 2 | Large-folder journey: active row not marked selected after opening from Recent | done: by design (a file shown in Pinned or Recent is selected there, not in Locations); journey now checks the row is in view |
 | 3 | TXT editor lifecycle journey flaky (4 of 8 on pre-port source) | done-unverified: fix pushed `d27805ca`; one full green run so far |
 | 4 | Browser-QA navigation timeout after Markdown edits | done-unverified: fix pushed `d27805ca`; one full green run at load 20 |
@@ -31,7 +31,7 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 |---|---|---|
 | 10 | Native acceptance on Mac | in progress, debug build, not installed: three real-app scenarios pass on Mac: shell (5,000-file folder, 5,016 sidebar rows, slowest probe 50 ms, tabs), formats (Markdown and text edited, saved and verified on disk with the rest of the file unchanged; PNG displayed; DOCX generated at test time opened in the paged editor with its text shown; HTML preview mounted; 5 tabs; no error alerts), PDF edit (earlier). Not covered: print. Installed acceptance unproven (#13) |
 | 11 | Installed native acceptance on Windows | blocked on RightKit ledger #56 (installed-package lane); debug-build scenarios are #12 |
-| 12 | Windows real-app scenarios (`src-tauri/qa-e2e`), debug build, not installed | in progress: PDF edit passes on the Dell at `1ae05c5c`; shell and formats scenarios building through the Windows broker (resubmitted 18:36) |
+| 12 | Windows real-app scenarios (`src-tauri/qa-e2e`), debug build, not installed | blocked on #1: all three built; PDF edit, shell and formats all fail on the freeze (18:45) |
 | 13 | Installed-package acceptance with identity binding, both platforms | blocked on RightKit ledger #56 |
 | 14 | Audit of the app against `docs/FEATURES.md` and `docs/ARCHITECTURE.md` | done: findings are items 23 to 27 |
 
