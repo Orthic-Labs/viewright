@@ -1,4 +1,6 @@
-Last updated: 2026-10-11T16:28:51+0530
+Last updated: 2026-10-11T16:53:35+0530
+
+**Stopped on Adrian's instruction (2026-10-11). Nothing is running. Resume notes: `tasks/handoffs/2026-10-11/RESUME.md`.**
 
 # RightKit port status (port only; everything else is in PENDING.md)
 
@@ -44,14 +46,14 @@ Nothing from the port. (The sidebar freeze fix in the working tree is product wo
 |---|---|---|
 | Browser QA helper module (`scripts/qa-browser-functional-helpers.mjs`, 320 lines, 45 importing scripts) | `@rightkit/qa` 0.4.3 | RightKit ruled: adapt to 0.4.7 (with `@rightkit/qa-chrome` 0.1.5). Read from source, 0.4.7 covers 2 of 19 helpers; RightKit accepted an 11-item gap list in full and is building it as `@rightkit/qa` 0.4.8; adopt when it is on the registry. Five app-specific helpers stay in ViewRight by agreement. |
 
-## In working tree: pin bumps (first full run failed on a harness race, fixed; second run: 3 suites done, 87 passed, 0 failed at 16:21)
+## Committed but unverified: pin bumps (full suite interrupted by the stop)
 
 | Package | From | To |
 |---|---|---|
 | `@rightkit/legal-ui` | 0.2.1 | 0.2.2 |
 | `@rightkit/qa-chrome` | 0.1.3 | 0.1.5 |
 
-Installed, lockfile verified, typecheck passes; commit follows a green full run. `@rightkit/release` stays 0.2.151: 0.2.153 is in RightKit's version record but not on the npm registry. All Rust pins match the registry.
+Installed, lockfile verified, typecheck passes; committed for handoff without a green full run. `@rightkit/release` stays 0.2.151: 0.2.153 is in RightKit's version record but not on the npm registry. All Rust pins match the registry.
 
 ## Blocked on an unpublished RightKit version
 

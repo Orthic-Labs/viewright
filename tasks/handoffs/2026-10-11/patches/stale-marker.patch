@@ -1,0 +1,157 @@
+--- a/src/documents/html/HtmlSafeBlockEditor.tsx
++++ b/src/documents/html/HtmlSafeBlockEditor.tsx
+@@ -668,6 +668,14 @@
+   const originalTag = snapshot.blockKind.replace(/^html:/, "").toLowerCase();
+   const editorStyle = editorTypographyForTag(tag, originalTag, visualStyle);
+ 
++  // A stale draft (source changed on disk while it was open) keeps its text and shows the registry
++  // reason through the same alert as a failed Done, matching the Markdown block editors' marker.
++  const alertText =
++    error ??
++    (snapshot.status === "stale"
++      ? (snapshot.reason ?? "Block changed outside this editor.")
++      : null);
++
+   // CE-5 in-frame path: editor lives inside the safe iframe's target element
+   // at its document position (spatial continuity, SC-2). Parent only shows
+   // prompts/properties chrome; no fixed overlay, no geometry translation.
+@@ -680,12 +688,13 @@
+           aria-hidden="true"
+           data-testid="html-safe-block-editor-inframe-placeholder"
+         />
+-        {error && (
++        {alertText && (
+           <p
+             role="alert"
++            data-testid="html-block-draft-status"
+             className="absolute left-1/2 top-2 z-20 -translate-x-1/2 rounded bg-panel px-2 py-1 text-xs text-red-300 shadow-xl"
+           >
+-            {error}
++            {alertText}
+           </p>
+         )}
+         {prompt && (
+@@ -915,12 +924,13 @@
+         className="min-h-[inherit] [&_.ProseMirror]:min-h-[inherit] [&_.ProseMirror]:outline-none [&_.ProseMirror>*:first-child]:mt-0 [&_.ProseMirror>*:last-child]:mb-0"
+         style={editorStyle}
+       />
+-      {error && (
++      {alertText && (
+         <p
+           role="alert"
++          data-testid="html-block-draft-status"
+           className="absolute left-0 top-full mt-1 rounded bg-panel px-2 py-1 text-xs text-red-300 shadow-xl"
+         >
+-          {error}
++          {alertText}
+         </p>
+       )}
+       {prompt && (
+--- a/scripts/qa-drafts-native-e2e.mjs
++++ b/scripts/qa-drafts-native-e2e.mjs
+@@ -500,6 +500,105 @@
+     );
+     receipts.setupRefusesWhenDraftCannotCommit = true;
+   });
++
++  // 4. Page path: a block draft on an HTML sub-page reached inside a site session. The sub-page
++  // buffer is dirtied in Source first so the disk change raises the conflict chooser; the draft is
++  // marked stale by the registry and the HTML block editor shows the same reason as Markdown.
++  const ENTRY = "/test/site/index.html";
++  const SUB = "/test/site/page2.html";
++  const SUB_SOURCE = "<!doctype html><title>s</title><h1>page2</h1>";
++  const ENTRY_SOURCE = `<!doctype html><title>e</title><h1>home</h1><a id="go" href="page2.html" style="position:fixed;left:0;top:0;width:100%;height:100%;display:block">Page two</a>`;
++  await withHost(
++    cdp,
++    navigate,
++    { files: { [ENTRY]: ENTRY_SOURCE, [SUB]: SUB_SOURCE }, initialPaths: [ENTRY] },
++    async (host, ui) => {
++      const t = tools(cdp, ui, host);
++      const preview = `document.querySelector('${ACTIVE} iframe[title="Interactive HTML preview"]')`;
++      await t.until("entry preview", `!!${preview}`);
++      await host.wait("file watcher armed", `n.listening("file-changed")`);
++      await sleep(600);
++      const link = await t.read(
++        "entry link point",
++        `(() => { const f = ${preview}; const r = f.getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; })()`,
++      );
++      await mouseClick(cdp, link.x, link.y);
++      await t.until("sub-page loaded", `!!${preview}?.getAttribute('srcdoc')?.includes('page2')`);
++      // Dirty the sub-page buffer so the external change is a conflict, not a silent refresh.
++      await ui.click('button[aria-label="Toggle source"]');
++      await t.until("sub-page source open", `!!document.querySelector('${ACTIVE} .cm-content')`);
++      await ui.click(`${ACTIVE} .cm-content`);
++      await cdp.send("Input.insertText", { text: "<!-- edit -->" });
++      await t.until(
++        "sub-page edit in source",
++        `document.querySelector('${ACTIVE} .cm-content')?.textContent.includes("<!-- edit -->")`,
++      );
++      await ui.click('button[aria-label="Toggle source"]');
++      await t.until("sub-page preview back", `!!${preview}`);
++      // Double-click the sub-page heading in the Interactive preview to open its block editor.
++      const heading = await t.read(
++        "sub-page heading point",
++        `(() => { const f = ${preview}; const frame = f.getBoundingClientRect(); const r = f.contentDocument.querySelector('h1').getBoundingClientRect(); return {x: frame.left + r.left + 10, y: frame.top + r.top + r.height / 2}; })()`,
++      );
++      for (const clickCount of [1, 2]) {
++        await cdp.send("Input.dispatchMouseEvent", {
++          type: "mousePressed",
++          x: heading.x,
++          y: heading.y,
++          button: "left",
++          clickCount,
++        });
++        await cdp.send("Input.dispatchMouseEvent", {
++          type: "mouseReleased",
++          x: heading.x,
++          y: heading.y,
++          button: "left",
++          clickCount,
++        });
++      }
++      await t.until(
++        "sub-page block editor",
++        `!!${preview}?.contentDocument?.querySelector('.ProseMirror')`,
++      );
++      await evaluate(
++        cdp,
++        "focus sub-page draft",
++        `${preview}.contentDocument.querySelector('.ProseMirror').focus()`,
++      );
++      await cdp.send("Input.dispatchKeyEvent", {
++        type: "keyDown",
++        key: "a",
++        code: "KeyA",
++        commands: ["selectAll"],
++        modifiers: process.platform === "darwin" ? 4 : 2,
++      });
++      await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA" });
++      await cdp.send("Input.insertText", { text: "sub-draft-text" });
++      await t.until(
++        "sub-page draft typed",
++        `${preview}.contentDocument.querySelector('.ProseMirror')?.textContent === "sub-draft-text"`,
++      );
++      // The sub-page changes on disk while its draft is open.
++      await host.get(
++        `(n.writeDisk(${J(SUB)}, ${J(`${SUB_SOURCE}\n<!-- external -->`)}), true)`,
++        "external sub-page change on disk",
++      );
++      await host.emit("file-changed", SUB);
++      await t.until(
++        "sub-page draft marked stale by the disk change",
++        `document.querySelector('${ACTIVE} [data-testid="html-block-draft-status"]')?.textContent===${J(DISK_STALE_REASON)}`,
++      );
++      assert(
++        (await t.read(
++          "sub-page draft text",
++          `${preview}.contentDocument.querySelector('.ProseMirror')?.textContent`,
++        )) === "sub-draft-text",
++        "stale sub-page draft lost its text",
++      );
++      assert((await host.get("n.writes.length")) === 0, "page-path change wrote to disk");
++      receipts.pagePathChangeMarksDraftStale = true;
++    },
++  );
+   return { status: "pass", receipts };
+ }
+ 

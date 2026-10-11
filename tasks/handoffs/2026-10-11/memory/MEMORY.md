@@ -1,0 +1,11 @@
+- [Verify by reading, not grepping](verify-by-reading-not-grepping.md) — a negative grep is not evidence of absence; three doc errors came from trusting one.
+- [Audit code before writing architecture](audit-code-before-writing-architecture.md) — never build a design doc on a subagent survey; open the files first.
+- [ViewRight UI already polished](viewright-ui-already-polished.md) — mature UI; run the app to audit, don't invent gaps; ⌘K is taken (add-link).
+- [ViewRight PDF QA gotchas](viewright-pdf-qa-gotchas.md) — browser QA mocks PDF IPC (use it first); "T" tool is source text; dev-native shell blocks file pickers.
+- [Panels missing from screenshots](computer-use-panels-not-in-screenshots.md) — a macOS open/save panel absent from a computer-use screenshot is unconfirmed, not broken.
+- [Fused shell + tabs/explorer](viewright-fused-shell-locked.md) — fused chrome stays; open docs = top tabs; sidebar = Finder/Explorer-rooted browser that remembers state.
+- [Visual audit before handoff](visual-audit-before-handoff.md) — run /legion:audit-visual matrix + read pixels before giving Adrian any UI build.
+- [RightKit peer + Codex routing](rightkit-peer-and-codex-routing.md) — "RightKit phase 1 problems" chat speaks for Adrian; Codex Sol implements, Claude verifies/commits.
+- [Check sibling apps before "RightKit cannot"](check-sibling-apps-before-saying-rightkit-cant.md) — grep Pulse and other app repos for a working use before relaying a RightKit gap.
+- [No task chips; fix inline](no-task-chips-fix-inline.md) — never spawn suggested tasks, chats or worktrees for side issues; fix in this chat or report.
+- [STATUS.md every turn](status-md-every-turn.md) — keep viewright/STATUS.md current each turn during the RightKit port; answer completeness yes/no first.

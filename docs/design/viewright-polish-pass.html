@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en" data-theme="night">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ViewRight — polish pass mockup</title>
+<style>
+@font-face{font-family:"Inter";src:url("../../public/fonts/Inter-Variable.woff2") format("woff2");font-weight:100 900}
+@font-face{font-family:"Sentient";src:url("../../public/fonts/Sentient-Variable.woff2") format("woff2");font-weight:200 800}
+@font-face{font-family:"Spline Sans Mono";src:url("../../public/fonts/SplineSansMono-Variable.woff2") format("woff2");font-weight:300 700}
+@font-face{font-family:"Tanker";src:url("../../public/fonts/Tanker-400.woff2") format("woff2")}
+
+:root{
+  --chrome:#050608;--chrome-hover:#14171c;--chrome-line:#1b1e24;--chrome-text:#f5f6f7;--chrome-muted:#a1a6af;--chrome-faint:#6c727c;
+  --pane:#101216;--panel:#16181d;--panel-2:#1a1d23;--line:#23272e;--line-soft:#1b1e24;
+  --text:#f2f3f5;--body:#d9dbdf;--muted:#a3a7af;--faint:#737984;
+  --accent:#3fa3de;--accent-soft:rgb(63 163 222 / .14);
+  --primary-bg:#f2f3f5;--primary-fg:#0b0c10;
+  --shadow:0 24px 70px rgb(0 0 0 / .55);--hi:rgb(255 255 255 / .06);
+  --stage:#000;
+}
+[data-theme="paper"]{
+  --chrome:#e9e5dd;--chrome-hover:#ddd8ce;--chrome-line:#d6d0c5;--chrome-text:#1a1c20;--chrome-muted:#5b5f67;--chrome-faint:#8a8d93;
+  --pane:#fbf9f5;--panel:#f4f1eb;--panel-2:#eeeae2;--line:#e2ddd3;--line-soft:#ebe7de;
+  --text:#15171b;--body:#2b2e34;--muted:#666a72;--faint:#93969c;
+  --accent:#1f7fb8;--accent-soft:rgb(31 127 184 / .12);
+  --primary-bg:#15171b;--primary-fg:#fbf9f5;
+  --shadow:0 24px 60px rgb(40 30 10 / .18);--hi:rgb(255 255 255 / .7);
+  --stage:#cfcabf;
+}
+*{box-sizing:border-box;margin:0}
+html{background:#0a0b0d;color:#e8e9ec;font:14px/1.5 "Inter",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body{padding:28px 16px 80px}
+.wrap{max-width:1480px;margin:0 auto}
+.head{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between;margin-bottom:18px}
+.head h1{font:600 20px/1.2 "Inter";letter-spacing:-.01em}
+.head p{color:#9a9fa8;max-width:62ch;margin-top:4px}
+.ctl{display:flex;gap:10px;flex-wrap:wrap}
+.seg{display:inline-flex;background:#15171b;border:1px solid #23272e;border-radius:9px;padding:3px}
+.seg button{all:unset;cursor:pointer;padding:5px 12px;border-radius:6px;font-size:13px;color:#9a9fa8}
+.seg button[aria-pressed="true"]{background:#262a31;color:#f2f3f5}
+.seg button:focus-visible{outline:2px solid #3fa3de;outline-offset:1px}
+
+/* scaled app frame */
+.stage{background:var(--stage);border:1px solid #23272e;border-radius:14px;overflow:hidden;position:relative}
+.fit{width:1440px;height:900px;transform-origin:0 0;position:relative}
+.app{width:1440px;height:900px;background:var(--chrome);color:var(--chrome-text);display:grid;grid-template-columns:256px 1fr;font:13px/1.4 "Inter",sans-serif;position:absolute;inset:0}
+.app[hidden]{display:none}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.mono{font-family:"Spline Sans Mono",ui-monospace,monospace}
+
+/* sidebar */
+.side{display:flex;flex-direction:column;padding:0 8px;min-width:0}
+.side-top{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 6px;color:var(--chrome-muted)}
+.lights{display:flex;gap:8px}.lights i{width:12px;height:12px;border-radius:50%;background:var(--chrome-line)}
+.sfield{height:30px;margin:2px 4px 8px;display:flex;align-items:center;gap:8px;padding:0 10px;border-radius:8px;color:var(--chrome-faint);box-shadow:inset 0 0 0 1px var(--chrome-line);font-size:12.5px}.sfield svg.i{width:14px;height:14px}
+.side-actions{display:flex;gap:6px;align-items:center;padding:0 4px 6px}
+.btn-new{display:flex;align-items:center;gap:7px;height:30px;padding:0 12px 0 10px;border-radius:8px;background:var(--chrome-hover);box-shadow:inset 0 0 0 1px var(--chrome-line),inset 0 1px 0 var(--hi);font-weight:500;flex:1}
+.kbd{margin-left:auto;font:11px "Spline Sans Mono",monospace;color:var(--chrome-faint)}
+.icon-btn{width:30px;height:30px;display:grid;place-items:center;border-radius:8px;color:var(--chrome-muted)}
+.sec{font-size:10.5px;font-weight:600;color:var(--chrome-faint);padding:16px 10px 6px 6px;display:flex;align-items:center;gap:6px;letter-spacing:.09em;text-transform:uppercase}.sec svg.i{width:12px;height:12px}
+.row{height:28px;display:flex;align-items:center;gap:8px;padding:0 10px;border-radius:7px;color:var(--chrome-muted);white-space:nowrap;position:relative}
+.row .name{overflow:hidden;text-overflow:ellipsis}
+.row.active{background:var(--chrome-hover);color:var(--chrome-text);font-weight:500;box-shadow:inset 0 1px 0 var(--hi)}
+.row.open::after{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent);margin-left:auto;flex:none}
+.row.dim{opacity:.4}
+.row.active::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:2.5px;border-radius:2px;background:var(--accent)}
+.row .time{margin-left:auto;font-size:11px;color:var(--chrome-faint)}
+.ind1{padding-left:28px}.ind0 svg.c{color:var(--chrome-faint)}
+.badge{width:16px;height:18px;border-radius:3.5px;display:grid;place-items:center;font:700 6.5px/1 "Inter";color:#fff;letter-spacing:.02em;flex:none}
+.b-md{background:#2e8b4f}.b-html{background:#c9632c}.b-txt{background:#6f7682}.b-pdf{background:#c43c3c}.b-docx{background:#2f6fc4}.b-img{background:#8b5fc7}
+.side-foot{margin-top:auto;height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 8px}
+.wordmark{font:400 19px/1 "Tanker",Impact,sans-serif;letter-spacing:.02em}
+.wordmark b{font-weight:400;color:var(--accent)}
+
+/* main */
+.main{display:grid;grid-template-rows:44px 1fr;min-width:0}
+.tabs{display:flex;align-items:end;gap:2px;padding-right:12px}
+.tab{height:36px;width:196px;display:flex;align-items:center;gap:8px;padding:0 10px 0 12px;border-radius:10px 10px 0 0;color:var(--chrome-faint);position:relative}
+.tab .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.tab:not(.on) .badge{opacity:.75}
+.tab.div::before{content:"";position:absolute;left:-1.5px;top:10px;bottom:10px;width:1px;background:var(--chrome-faint);opacity:.55}
+.tab.on{background:var(--pane);color:var(--text);font-weight:500;box-shadow:inset 0 1px 0 var(--hi)}
+.tab.on::before,.tab.on::after{content:"";position:absolute;bottom:0;width:10px;height:10px;background:radial-gradient(circle at 0 0,transparent 10px,var(--pane) 10.5px)}
+.tab.on::before{left:-10px;transform:scaleX(-1)}.tab.on::after{right:-10px}
+.tab .x{color:var(--faint);width:14px;height:14px}
+.tab:not(.on) .x{opacity:.55}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--chrome-muted);margin:0 4px;flex:none}
+.tabs .spacer{flex:1}
+.palette{align-self:center;height:28px;display:flex;align-items:center;gap:8px;padding:0 10px;border-radius:8px;color:var(--chrome-faint);box-shadow:inset 0 0 0 1px var(--chrome-line);font-size:12px;min-width:240px}
+.pane{background:var(--pane);border-radius:12px 0 0 0;display:grid;grid-template-rows:48px 1fr 30px;min-height:0;box-shadow:inset 1px 1px 0 var(--hi);color:var(--text)}
+
+/* toolbar: one quiet row, no nested pills */
+.tb{display:flex;align-items:center;gap:2px;padding:0 14px;border-bottom:1px solid var(--line-soft);color:var(--muted)}
+.tb .t{width:30px;height:30px;display:grid;place-items:center;border-radius:7px}
+.tb .t.on{background:var(--panel-2);color:var(--text)}
+.tb .t b,.tb .t em,.tb .t s{font:600 13.5px "Inter";font-style:normal}.tb .t em{font-style:italic;font-family:"Sentient",serif;font-size:15px}
+.tb .sep{width:1px;height:18px;background:var(--line);margin:0 8px}
+.style{height:30px;display:flex;align-items:center;gap:8px;padding:0 8px 0 10px;border-radius:7px;color:var(--text);min-width:128px;justify-content:space-between;box-shadow:inset 0 0 0 1px var(--line)}
+.tb .grow{flex:1}
+.view{display:inline-flex;padding:2px;border-radius:8px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line-soft)}
+.view span{padding:5px 12px;border-radius:6px;font-size:12.5px}
+.view .on{background:var(--panel-2);color:var(--text);box-shadow:0 1px 2px rgb(0 0 0 / .25),inset 0 1px 0 var(--hi)}
+
+/* document */
+.docwrap{overflow:hidden;display:grid;grid-template-columns:1fr 200px;min-height:0}
+.doc{padding:56px 0 0;display:flex;justify-content:center}
+.col{width:700px;font:17px/1.72 "Sentient",Georgia,serif;color:var(--body)}
+.col h1{font:600 34px/1.18 "Sentient",serif;letter-spacing:-.015em;color:var(--text);margin-bottom:10px}
+.col .lede{color:var(--muted);font-size:18px;margin-bottom:26px}
+.col h2{font:600 21px/1.3 "Sentient",serif;color:var(--text);margin:34px 0 8px}
+.col p{margin-bottom:14px}
+.col ul{padding-left:22px;margin-bottom:18px}.col li{margin-bottom:4px}.col li::marker{color:var(--faint)}
+.col a{color:var(--accent);text-decoration:underline;text-decoration-color:var(--accent-soft);text-underline-offset:3px}
+.codeb{position:relative;background:var(--panel);border-radius:10px;box-shadow:inset 0 0 0 1px var(--line-soft);padding:16px 18px;font:13px/1.65 "Spline Sans Mono",monospace;margin:20px 0}
+.codeb .lang{position:absolute;top:10px;right:12px;font-size:11px;color:var(--faint)}
+.k{color:#e0787f}.s{color:#8ec6f0}.f{color:#c9a6f5}[data-theme="paper"] .k{color:#b8323c}[data-theme="paper"] .s{color:#1f6ea3}[data-theme="paper"] .f{color:#7446b8}
+.tbl{width:calc(100% + 80px);margin:22px -40px;border-collapse:collapse;font:14px/1.45 "Inter",sans-serif}
+.tbl th{text-align:left;font-weight:500;color:var(--muted);font-size:12.5px;padding:9px 14px;border-bottom:1px solid var(--line)}
+.tbl td{padding:10px 14px;border-bottom:1px solid var(--line-soft);color:var(--body)}
+.tbl td:first-child{color:var(--text);font-weight:500}
+.outline{padding:62px 18px 0 0;font-size:12.5px;color:var(--faint)}
+.outline div{padding:5px 0 5px 12px;border-left:1px solid var(--line)}
+.outline .on{color:var(--text);border-left-color:var(--accent)}
+.outline .lvl2{padding-left:24px}
+.outline h6{font:500 11px "Inter";color:var(--faint);padding:0 0 8px 12px}
+
+/* status line */
+.status{display:flex;align-items:center;gap:14px;padding:0 16px;border-top:1px solid var(--line-soft);font-size:11.5px;color:var(--faint)}
+.status .path{font-family:"Spline Sans Mono",monospace;font-size:11px}
+.status .grow{flex:1}
+.status .ok{color:var(--muted);display:flex;gap:5px;align-items:center}.status .ok svg{width:12px;height:12px;color:#5fbf8a}
+.sw{width:24px;height:14px;border-radius:7px;background:var(--accent);position:relative;display:inline-block;vertical-align:-2px;margin-left:6px}
+.sw::after{content:"";position:absolute;right:2px;top:2px;width:10px;height:10px;border-radius:50%;background:#fff}
+
+/* start */
+.start{display:grid;place-items:center}
+.start-in{width:620px;margin-top:-30px}
+.start .wm{font:400 44px/1 "Tanker",Impact,sans-serif;letter-spacing:.02em}.start .wm b{font-weight:400;color:var(--accent)}
+.start .tag{font:17px/1.5 "Sentient",serif;color:var(--muted);margin:12px 0 26px;max-width:56ch}
+.acts{display:flex;gap:8px;align-items:center}
+.pbtn{height:36px;padding:0 16px;border-radius:9px;background:var(--primary-bg);color:var(--primary-fg);font-weight:600;display:flex;align-items:center;gap:8px}
+.pbtn .kbd{color:inherit;opacity:.55;margin-left:6px}
+.gbtn{height:36px;padding:0 13px;border-radius:9px;color:var(--body);display:flex;align-items:center;gap:8px;box-shadow:inset 0 0 0 1px var(--line)}
+.rec-h{display:flex;justify-content:space-between;font-size:12px;color:var(--faint);margin:40px 4px 8px}
+.rec{border-radius:12px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line-soft),inset 0 1px 0 var(--hi)}
+.rec .r{display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:1px solid var(--line-soft)}
+.rec .r:last-child{border:0}
+.rec .r.hov{background:var(--panel-2)}
+.rec .n{font-weight:500;color:var(--text)}.rec .p{font:11.5px "Spline Sans Mono",monospace;color:var(--faint)}
+.rec .w{margin-left:auto;font-size:12px;color:var(--faint)}
+.rec .badge{width:20px;height:24px;font-size:7.5px;border-radius:4.5px}
+.fmts{display:flex;gap:14px;align-items:center;margin:22px 4px 0;font-size:12px;color:var(--faint)}
+.fmts span{display:flex;gap:6px;align-items:center}
+
+/* settings */
+.scrim{position:absolute;inset:0;background:rgb(0 0 0 / .5);display:grid;place-items:center}
+[data-theme="paper"] .scrim{background:rgb(60 50 30 / .28)}
+.dlg{width:860px;height:476px;border-radius:14px;background:var(--pane);box-shadow:var(--shadow),inset 0 0 0 1px var(--line);display:grid;grid-template-columns:210px 1fr;overflow:hidden;color:var(--text)}
+.dnav{background:var(--chrome);padding:18px 10px;color:var(--chrome-muted)}
+.dnav h3{font:600 15px "Inter";color:var(--chrome-text);padding:2px 10px 14px}
+.dnav .row{height:32px}.dnav .sec{padding-top:16px}
+.dbody{padding:26px 30px;overflow:hidden}
+.dbody h2{font:600 19px "Inter";letter-spacing:-.01em}.dbody .sub{color:var(--muted);margin:3px 0 22px}
+.grp{font-size:12.5px;font-weight:500;color:var(--text);margin:20px 0 4px}.grp + .hint{color:var(--faint);font-size:12px;margin-bottom:12px}
+.themes{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.th{font-size:12px;color:var(--muted);text-align:center}
+.th .pv{height:64px;border-radius:9px;margin-bottom:7px;display:grid;grid-template-columns:28% 1fr;overflow:hidden;box-shadow:inset 0 0 0 1px var(--line)}
+.th .pv i{display:block}.th .pv u{display:block;border-radius:5px 0 0 0;margin-top:9px;padding:9px 8px;text-decoration:none}
+.th .pv u::before,.th .pv u::after{content:"";display:block;height:3px;border-radius:2px;background:currentColor;opacity:.75;width:70%}
+.th .pv u::after{width:45%;margin-top:5px;opacity:.35}
+.th.on{color:var(--text);font-weight:500}.th.on .pv{box-shadow:0 0 0 2px var(--pane),0 0 0 4px var(--accent)}
+.sws{display:flex;gap:12px}
+.sws i{width:24px;height:24px;border-radius:50%;display:block}
+.sws i.on{box-shadow:0 0 0 2px var(--pane),0 0 0 4px currentColor}
+.dfoot{margin-top:26px;padding-top:16px;border-top:1px solid var(--line-soft);display:flex;justify-content:space-between;align-items:center;color:var(--faint);font-size:12px}
+.dfoot .gbtn{height:30px;font-size:12.5px}
+
+/* callouts */
+.pin{position:absolute;width:22px;height:22px;border-radius:50%;background:#3fa3de;color:#04121c;font:700 12px/22px "Inter";text-align:center;box-shadow:0 0 0 3px rgb(63 163 222 / .25);z-index:5}
+.nopins .pin{display:none}
+
+/* notes */
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:28px;margin-top:28px}
+.notes h2{font:600 14px "Inter";margin-bottom:10px;color:#f2f3f5}
+.notes ol,.notes ul{padding-left:20px;color:#b9bdc4}
+.notes li{margin-bottom:9px}.notes li b{color:#f2f3f5;font-weight:600}
+.notes ol li::marker{color:#3fa3de;font-weight:700}
+.cap{color:#7d838d;font-size:12.5px;margin-top:10px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="sidebar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M9 5v14"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></symbol>
+<symbol id="folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="cr" viewBox="0 0 24 24"><path d="M9.5 7l5 5-5 5"/></symbol>
+<symbol id="cd" viewBox="0 0 24 24"><path d="M7 9.5l5 5 5-5"/></symbol>
+<symbol id="home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="desktop" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+<symbol id="doc" viewBox="0 0 24 24"><path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></symbol>
+<symbol id="sliders" viewBox="0 0 24 24"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/></symbol>
+<symbol id="theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
+<symbol id="ul" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8" fill="currentColor"/><circle cx="4.5" cy="12" r=".8" fill="currentColor"/><circle cx="4.5" cy="18" r=".8" fill="currentColor"/></symbol>
+<symbol id="ol" viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10M4 4.5h1.2V8M3.8 15.5h2l-2 3h2.2"/></symbol>
+<symbol id="task" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/></symbol>
+<symbol id="quote" viewBox="0 0 24 24"><path d="M5 9h5v4a3.5 3.5 0 0 1-3.5 3.5M14 9h5v4a3.5 3.5 0 0 1-3.5 3.5"/></symbol>
+<symbol id="link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.700l1-1"/></symbol>
+<symbol id="table" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M3 14.500h18M10 5v14"/></symbol>
+<symbol id="image" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.500" cy="10" r="1.500"/><path d="M21 15.500l-5-5-8.500 8.500"/></symbol>
+<symbol id="code" viewBox="0 0 24 24"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4"/></symbol>
+<symbol id="hl" viewBox="0 0 24 24"><path d="M6 15L15.500 5.500l4 4L10 19H6zM4 21h7"/></symbol>
+<symbol id="more" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="18" cy="12" r="1" fill="currentColor"/></symbol>
+<symbol id="aa" viewBox="0 0 24 24"><path d="M3 18l4.500-11 4.500 11M4.600 14.500h5.800"/><circle cx="17.500" cy="15" r="3"/><path d="M20.500 12v6"/></symbol>
+<symbol id="panel" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.500"/><path d="M15 5v14"/></symbol>
+<symbol id="clip" viewBox="0 0 24 24"><rect x="6" y="5" width="12" height="16" rx="2"/><path d="M9.500 5a2.500 2.500 0 0 1 5 0"/></symbol>
+<symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12h16"/><ellipse cx="12" cy="12" rx="3.500" ry="8"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 11v5M12 8v.01"/></symbol>
+<symbol id="type" viewBox="0 0 24 24"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></symbol>
+<symbol id="pen" viewBox="0 0 24 24"><path d="M5 19l1-4L16 5l3 3L9 18z"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+<symbol id="up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+<symbol id="dn" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+<symbol id="diagram" viewBox="0 0 24 24"><rect x="3" y="9" width="6" height="6" rx="1.5"/><rect x="15" y="4" width="6" height="5" rx="1.5"/><rect x="15" y="15" width="6" height="5" rx="1.5"/><path d="M9 12h3M12 6.500h3M12 17.500h3M12 6.500v11"/></symbol>
+<symbol id="pulse" viewBox="0 0 24 24"><path d="M3 12h4l2.500-6 4 12 2.500-6h5"/></symbol>
+</defs></svg>
+
+<div class="wrap">
+  <div class="head">
+    <div>
+      <h1>ViewRight — final suggestion</h1>
+      <p>Same shell, same features. Ten refinements on top of what ships in 0.1.157, revised after reading the R2 audit and looking at Writer: every tool stays in view. Numbered dots match the notes below.</p>
+    </div>
+    <div class="ctl">
+      <div class="seg" id="screens">
+        <button aria-pressed="true" data-s="s-doc">Document</button>
+        <button aria-pressed="false" data-s="s-start">Start</button>
+        <button aria-pressed="false" data-s="s-set">Settings</button>
+      </div>
+      <div class="seg" id="themes">
+        <button aria-pressed="true" data-t="night">Night</button>
+        <button aria-pressed="false" data-t="paper">Paper</button>
+      </div>
+      <div class="seg"><button aria-pressed="true" id="pins">Notes</button></div>
+    </div>
+  </div>
+
+  <div class="stage" id="stage"><div class="fit" id="fit">
+
+    <!-- ============ DOCUMENT ============ -->
+    <div class="app" id="s-doc">
+      <aside class="side">
+        <div class="side-top"><div class="lights"><i></i><i></i><i></i></div><svg class="i"><use href="#sidebar"/></svg></div>
+        <div class="sfield"><svg class="i"><use href="#search"/></svg>Search<span class="kbd">⌘⇧P</span></div>
+        <div class="side-actions"><div class="btn-new"><svg class="i"><use href="#plus"/></svg>New<span class="kbd">⌘N</span></div><div class="icon-btn"><svg class="i"><use href="#folder"/></svg></div></div>
+        <div class="sec"><svg class="i"><use href="#cd"/></svg>Pinned</div>
+        <div class="row active"><span class="badge b-md">MD</span><span class="name">launch-notes.md</span></div>
+        <div class="sec"><svg class="i"><use href="#cd"/></svg>Recent</div>
+        <div class="row"><span class="badge b-pdf">PDF</span><span class="name">lease-2026.pdf</span></div>
+        <div class="row"><span class="badge b-docx">DOC</span><span class="name">meeting-brief.docx</span></div>
+        <div class="row"><span class="badge b-html">HTML</span><span class="name">local-preview.html</span></div>
+        <div class="sec"><svg class="i"><use href="#cd"/></svg>Locations</div>
+        <div class="row ind0"><svg class="i c"><use href="#cd"/></svg><svg class="i"><use href="#home"/></svg>Home</div>
+        <div class="row ind1"><svg class="i c" style="color:var(--chrome-faint)"><use href="#cr"/></svg><svg class="i"><use href="#folder"/></svg>Notes</div>
+        <div class="row ind1"><svg class="i c" style="color:var(--chrome-faint)"><use href="#cr"/></svg><svg class="i"><use href="#folder"/></svg>Specs</div>
+        <div class="row ind1 open" style="padding-left:52px"><span class="badge b-md">MD</span><span class="name">launch-notes.md</span></div>
+        <div class="row ind1" style="padding-left:52px"><span class="badge b-html">HTML</span><span class="name">local-preview.html</span></div>
+        <div class="row ind1" style="padding-left:52px"><span class="badge b-txt">TXT</span><span class="name">scratch.txt</span></div>
+        <div class="row ind1 dim" style="padding-left:52px"><svg class="i"><use href="#doc"/></svg><span class="name">installer.msi</span></div>
+        <div class="row ind0"><svg class="i c"><use href="#cr"/></svg><svg class="i"><use href="#desktop"/></svg>Desktop</div>
+        <div class="row ind0"><svg class="i c"><use href="#cr"/></svg><svg class="i"><use href="#doc"/></svg>Documents</div>
+        <div class="row ind0"><svg class="i c"><use href="#cr"/></svg><svg class="i"><use href="#down"/></svg>Downloads</div>
+        <div class="side-foot"><span class="wordmark">VIEW<b>RIGHT</b></span><span style="display:flex;gap:2px"><span class="icon-btn"><svg class="i"><use href="#sliders"/></svg></span><span class="icon-btn"><svg class="i"><use href="#theme"/></svg></span></span></div>
+      </aside>
+      <div class="main">
+        <div class="tabs">
+          <div style="width:10px"></div>
+          <div class="tab on"><span class="badge b-md">MD</span><span class="nm">launch-notes.md</span><svg class="i x"><use href="#x"/></svg></div>
+          <div class="tab"><span class="badge b-pdf">PDF</span><span class="nm">lease-2026.pdf</span><span class="dot"></span></div>
+          <div class="tab div"><span class="badge b-docx">DOC</span><span class="nm">meeting-brief.docx</span><svg class="i x"><use href="#x"/></svg></div>
+          <div class="icon-btn" style="align-self:center"><svg class="i"><use href="#plus"/></svg></div>
+          <div class="spacer"></div>
+          
+        </div>
+        <div class="pane">
+          <div class="tb">
+            <div class="style">Heading 1<svg class="i" style="width:14px;height:14px;color:var(--faint)"><use href="#cd"/></svg></div>
+            <span class="sep"></span>
+            <span class="t on"><b>B</b></span><span class="t"><em>I</em></span><span class="t"><s>S</s></span><span class="t"><svg class="i"><use href="#code"/></svg></span><span class="t"><svg class="i"><use href="#hl"/></svg></span>
+            <span class="sep"></span>
+            <span class="t"><svg class="i"><use href="#ul"/></svg></span><span class="t"><svg class="i"><use href="#ol"/></svg></span><span class="t"><svg class="i"><use href="#task"/></svg></span><span class="t"><svg class="i"><use href="#quote"/></svg></span>
+            <span class="sep"></span>
+            <span class="t"><svg class="i"><use href="#up"/></svg></span><span class="t"><svg class="i"><use href="#dn"/></svg></span>
+            <span class="sep"></span>
+            <span class="t"><svg class="i"><use href="#link"/></svg></span><span class="t"><svg class="i"><use href="#image"/></svg></span><span class="t"><svg class="i"><use href="#table"/></svg></span><span class="t"><svg class="i"><use href="#info"/></svg></span><span class="t"><svg class="i"><use href="#diagram"/></svg></span>
+            <span class="sep"></span>
+            <span class="t"><svg class="i"><use href="#sliders"/></svg></span>
+            <span class="grow"></span>
+            <span class="view"><span class="on">Editor</span><span>Source</span></span>
+            <span style="width:8px"></span>
+            <span class="t"><svg class="i"><use href="#aa"/></svg></span><span class="t on"><svg class="i"><use href="#panel"/></svg></span>
+          </div>
+          <div class="docwrap">
+            <div class="doc"><div class="col">
+              <h1>One app for the documents already on your machine</h1>
+              <p class="lede">Launch notes — what ViewRight opens, and what it is honest about not doing yet.</p>
+              <p>Markdown, text, HTML, DOCX, images, and PDF open in one window. Nothing is uploaded, there is no account, and <a>files stay on your disk</a>.</p>
+              <ul><li>Tabs stay mounted, so switching never reloads a document.</li><li>Find works the same way across every format.</li><li>Saves are atomic, with a backup written first.</li></ul>
+              <div class="codeb"><span class="lang">ts</span><span class="k">const</span> product = <span class="s">"ViewRight"</span>;<br>console.<span class="f">log</span>(product);</div>
+              <h2>Format coverage</h2>
+              <table class="tbl"><tr><th>Format</th><th>View</th><th>Edit</th><th>Notes</th></tr>
+                <tr><td>Markdown</td><td>Yes</td><td>Yes</td><td>Hybrid preview and source</td></tr>
+                <tr><td>PDF</td><td>Yes</td><td>Scoped</td><td>Text fixes, annotations, OCR</td></tr>
+                <tr><td>DOCX</td><td>Yes</td><td>Experimental</td><td>Read-only fallback when needed</td></tr></table>
+            </div></div>
+            <div class="outline"><h6>On this page</h6><div class="on">One app for the documents…</div><div class="lvl2">Format coverage</div><div class="lvl2">What is not built</div><div class="lvl2">Pricing</div></div>
+          </div>
+          <div class="status"><span class="path">~/launch-notes.md</span><span class="grow"></span><span>1,557 words</span><span class="ok"><svg class="i"><use href="#check"/></svg>Saved</span><span>Autosave<span class="sw"></span></span></div>
+        </div>
+      </div>
+      <span class="pin" style="left:364px;top:158px">1</span>
+      <span class="pin" style="left:1090px;top:57px">2</span>
+      <span class="pin" style="left:1086px;top:874px">3</span>
+      <span class="pin" style="left:226px;top:161px">4</span>
+      <span class="pin" style="left:1110px;top:508px">5</span>
+      <span class="pin" style="left:130px;top:50px">6</span>
+      <span class="pin" style="left:912px;top:10px">10</span>
+    </div>
+
+    <!-- ============ START ============ -->
+    <div class="app" id="s-start" hidden>
+      <aside class="side">
+        <div class="side-top"><div class="lights"><i></i><i></i><i></i></div><svg class="i"><use href="#sidebar"/></svg></div>
+        <div class="sfield"><svg class="i"><use href="#search"/></svg>Search<span class="kbd">⌘⇧P</span></div>
+        <div class="side-actions"><div class="btn-new"><svg class="i"><use href="#plus"/></svg>New<span class="kbd">⌘N</span></div><div class="icon-btn"><svg class="i"><use href="#folder"/></svg></div></div>
+        <div class="sec"><svg class="i"><use href="#cd"/></svg>Recent</div>
+        <div class="row"><span class="badge b-md">MD</span><span class="name">launch-notes.md</span></div>
+        <div class="row"><span class="badge b-pdf">PDF</span><span class="name">lease-2026.pdf</span></div>
+        <div class="row"><span class="badge b-docx">DOC</span><span class="name">meeting-brief.docx</span></div>
+        <div class="sec"><svg class="i"><use href="#cd"/></svg>Locations</div>
+        <div class="row ind0"><svg class="i c"><use href="#cr"/></svg><svg class="i"><use href="#home"/></svg>Home</div>
+        <div class="row ind0"><svg class="i c"><use href="#cr"/></svg><svg class="i"><use href="#desktop"/></svg>Desktop</div>
+        <div class="row ind0"><svg class="i c"><use href="#cr"/></svg><svg class="i"><use href="#doc"/></svg>Documents</div>
+        <div class="row ind0"><svg class="i c"><use href="#cr"/></svg><svg class="i"><use href="#down"/></svg>Downloads</div>
+        <div class="side-foot"><span class="wordmark">VIEW<b>RIGHT</b></span><span style="display:flex;gap:2px"><span class="icon-btn"><svg class="i"><use href="#sliders"/></svg></span><span class="icon-btn"><svg class="i"><use href="#theme"/></svg></span></span></div>
+      </aside>
+      <div class="main"><div class="tabs"></div>
+        <div class="pane start" style="grid-template-rows:1fr">
+          <div class="start-in">
+            <div class="wm">VIEW<b>RIGHT</b></div>
+            <p class="tag">Open the documents already on this computer. Nothing is uploaded.</p>
+            <div class="acts">
+              <span class="pbtn"><svg class="i"><use href="#folder"/></svg>Open…<span class="kbd">⌘O</span></span>
+              <span class="gbtn"><svg class="i"><use href="#plus"/></svg>New</span>
+              <span class="gbtn"><svg class="i"><use href="#clip"/></svg>Paste</span>
+              <span class="gbtn"><svg class="i"><use href="#globe"/></svg>Open URL…</span>
+            </div>
+            <div class="rec-h"><span>Recent</span><span>Drop files anywhere to open them</span></div>
+            <div class="rec">
+              <div class="r hov"><span class="badge b-md">MD</span><div><div class="n">launch-notes.md</div><div class="p">~/Documents/ViewRight</div></div><span class="w">2 minutes ago</span></div>
+              <div class="r"><span class="badge b-pdf">PDF</span><div><div class="n">lease-2026.pdf</div><div class="p">~/Downloads</div></div><span class="w">Yesterday</span></div>
+              <div class="r"><span class="badge b-docx">DOC</span><div><div class="n">meeting-brief.docx</div><div class="p">~/Desktop</div></div><span class="w">Monday</span></div>
+              <div class="r"><span class="badge b-html">HTML</span><div><div class="n">local-preview.html</div><div class="p">~/Sites/draft</div></div><span class="w">28 Sep</span></div>
+            </div>
+            <div class="fmts"><span><i class="badge b-md">MD</i>Markdown</span><span><i class="badge b-txt">TXT</i>Text</span><span><i class="badge b-html">HTML</i>HTML</span><span><i class="badge b-docx">DOC</i>Word</span><span><i class="badge b-img">IMG</i>Images</span><span><i class="badge b-pdf">PDF</i>PDF</span></div>
+          </div>
+        </div>
+      </div>
+      <span class="pin" style="left:500px;top:226px">7</span>
+    </div>
+
+    <!-- ============ SETTINGS ============ -->
+    <div class="app" id="s-set" hidden>
+      <aside class="side"><div class="side-top"><div class="lights"><i></i><i></i><i></i></div></div><div class="side-foot"><span class="wordmark">VIEW<b>RIGHT</b></span></div></aside>
+      <div class="main"><div class="tabs"></div><div class="pane"></div></div>
+      <div class="scrim"><div class="dlg">
+        <div class="dnav">
+          <h3>Settings</h3>
+          <div class="sec" style="padding-top:0;padding-left:10px">App</div>
+          <div class="row"><svg class="i"><use href="#info"/></svg>About</div>
+          <div class="row"><svg class="i"><use href="#doc"/></svg>File associations</div>
+          <div class="row"><svg class="i"><use href="#pulse"/></svg>Diagnostics</div>
+          <div class="sec" style="padding-left:10px">Preferences</div>
+          <div class="row active"><svg class="i"><use href="#theme"/></svg>Theme</div>
+          <div class="row"><svg class="i"><use href="#type"/></svg>Typography</div>
+          <div class="row"><svg class="i"><use href="#pen"/></svg>Editor</div>
+          <div class="row"><svg class="i"><use href="#lock"/></svg>Privacy</div>
+        </div>
+        <div class="dbody">
+          <div style="display:flex;justify-content:space-between"><h2>Theme</h2><svg class="i" style="color:var(--faint)"><use href="#x"/></svg></div>
+          <p class="sub">Surfaces and accents used across ViewRight.</p>
+          <div class="themes">
+            <div class="th"><div class="pv" style="background:linear-gradient(90deg,#050608 50%,#e9e5dd 50%)"><i></i><u style="background:linear-gradient(90deg,#101216 31%,#fbf9f5 31%);color:#8a8d93"></u></div>Auto</div>
+            <div class="th"><div class="pv" style="background:#e9e5dd"><i></i><u style="background:#fbf9f5;color:#15171b"></u></div>Paper</div>
+            <div class="th on"><div class="pv" style="background:#050608"><i></i><u style="background:#101216;color:#f2f3f5"></u></div>Black &amp; Grey</div>
+            <div class="th"><div class="pv" style="background:#120d0a"><i></i><u style="background:#1c1512;color:#e8b08a"></u></div>Copper</div>
+            <div class="th"><div class="pv" style="background:#0a0912"><i></i><u style="background:#14121f;color:#b8a6fa"></u></div>Obsidian</div>
+          </div>
+          <div class="grp">Interface accent</div><div class="hint">Tools, links, focus and selection. Currently ViewRight blue.</div>
+          <div class="sws"><i class="on" style="background:#3fa3de;color:#3fa3de"></i><i style="background:#c46a3d"></i><i style="background:#a78bfa"></i><i style="background:#e0a458"></i><i style="background:#d47a4a"></i><i style="background:#c7cbd2"></i><i style="background:#5ec8c8"></i><i style="background:#9db4a0"></i></div>
+          <div class="grp">Code accent</div><div class="hint">Syntax and secondary status. Currently Iris.</div>
+          <div class="sws"><i style="background:#3fa3de"></i><i style="background:#c46a3d"></i><i class="on" style="background:#a78bfa;color:#a78bfa"></i><i style="background:#e0a458"></i><i style="background:#d47a4a"></i><i style="background:#c7cbd2"></i><i style="background:#5ec8c8"></i><i style="background:#9db4a0"></i></div>
+          <div class="dfoot"><span>Changes apply immediately.</span><span class="gbtn">Reset to defaults</span></div>
+        </div>
+      </div></div>
+      <span class="pin" style="left:604px;top:240px">8</span>
+      <span class="pin" style="left:962px;top:628px">9</span>
+    </div>
+
+  </div></div>
+  <p class="cap">Mockup only: static HTML using the app's own fonts and colour tokens. Theme preview tiles for Copper and Obsidian are approximated. Sample document text is placeholder.</p>
+
+  <div class="notes">
+    <div><h2>What I would change</h2><ol>
+      <li><b>Give reading a measure.</b> Today text and code run the full pane width from the left edge. Centre a ~700px column; let tables and wide code break out a little. Make the width a setting in the Aa menu for people who want it wider. Biggest single upgrade.</li>
+      <li><b>One toolbar, not three outlined pills.</b> ~22 equal-weight controls, some drawn as text glyphs (•, 1., □, ▲▼) beside Phosphor icons. Keep every tool visible (the R2 audit showed hiding tools was the regression); group them by job and use one icon set.</li>
+      <li><b>Move status off the toolbar.</b> Word count, Saved and the Autosave switch sit in the prime top-left slot. A status line at the bottom, where R2 0.1.111 had it, keeps save state and Autosave always on screen and leaves the top bar for actions only.</li>
+      <li><b>One selection in the sidebar.</b> The open file is highlighted everywhere it is listed today. Highlight the first occurrence with a charcoal fill and a narrow bar in the interface accent; mark the others with a dot. Pinned sits on top and only appears when something is pinned (see Start); a pinned file leaves Recent. Even row heights and indentation.</li>
+      <li><b>Calmer blocks.</b> Code blocks carry an empty header strip just for the language picker; table headers are bold tracked capitals. Make the language a corner label and headers sentence case.</li>
+      <li><b>Make search and the command palette findable.</b> The palette exists (⌘⇧P) but nothing on screen says so. One search field at the top of the sidebar, with the shortcut shown, replaces the lone magnifier icon.</li>
+      <li><b>Start screen with a point of view.</b> The title is plain system text while the real wordmark sits unused in the corner; four buttons weigh the same; recents are three small cards in a mostly empty box. Use the wordmark, one primary action, recents as rows with path and time.</li>
+      <li><b>Theme tiles you can read.</b> Names truncate today (“Black …”, “Obsidi…”). Show a mini shell preview with the full name under it; round swatches with the chosen name spelled out.</li>
+      <li><b>Mono only as accent in Settings.</b> Buttons, labels and Reset are set in mono, against the product’s own type rule. Use Inter; keep mono for the version and licence key. Also close the dead gap on the About page.</li>
+      <li><b>Tabs that separate cleanly.</b> Equal widths and padding, a hairline between inactive tabs, softer inactive labels and badges. The active tab keeps the page colour so it still fuses into the document.</li>
+    </ol></div>
+    <div><h2>What I would leave alone</h2><ul>
+      <li><b>The fused shell</b> — black chrome, inset pane, curved corner, active tab melting into the page. It is the app’s signature and it works.</li>
+      <li><b>File-type badges.</b> Distinctive, legible at 16px, and the only colour the chrome needs.</li>
+      <li><b>Sentient for reading, Inter for chrome.</b> The pairing is right; it only needs a measure.</li>
+      <li><b>The palette and restraint.</b> Near-black, one accent, no gradients. Nothing to add.</li>
+      <li><b>The Finder-rooted explorer, tabs, shortcuts, theme system.</b> Feature-complete; no gaps to invent.</li>
+    </ul>
+    <h2 style="margin-top:22px">Left out on purpose</h2><ul>
+      <li><b>Copper fill on Editor | Source.</b> A view switch should be the quietest selected control.</li>
+      <li><b>Fixed copper indicator.</b> The bar follows the chosen interface accent instead.</li>
+    </ul>
+    <h2 style="margin-top:22px">Not judged</h2><ul>
+      <li>PDF, DOCX and image surfaces, and the HTML preview (blank in the browser QA fixture). I did not open them, so no claims.</li>
+      <li>Native window chrome and motion — need the installed build.</li>
+    </ul></div>
+  </div>
+</div>
+
+<script>
+const fit=document.getElementById('fit'),stage=document.getElementById('stage');
+function scale(){const s=Math.min(1,stage.clientWidth/1440);fit.style.transform=`scale(${s})`;stage.style.height=900*s+'px'}
+addEventListener('resize',scale);scale();
+function seg(id,fn){document.getElementById(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  [...e.currentTarget.children].forEach(x=>x.setAttribute('aria-pressed',x===b));fn(b)})}
+seg('screens',b=>document.querySelectorAll('.app').forEach(a=>a.hidden=a.id!==b.dataset.s));
+seg('themes',b=>document.documentElement.dataset.theme=b.dataset.t);
+document.getElementById('pins').addEventListener('click',e=>{const on=stage.classList.toggle('nopins');e.target.setAttribute('aria-pressed',!on)});
+</script>
+</body>
+</html>

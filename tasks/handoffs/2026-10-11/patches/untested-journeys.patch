@@ -1,0 +1,207 @@
+--- a/scripts/qa-sidebar-native-e2e.mjs
++++ b/scripts/qa-sidebar-native-e2e.mjs
+@@ -52,6 +52,12 @@
+   toggle_pin: `(args) => { const pins = JSON.parse(localStorage.getItem(${quote(PINS)}) || "[]"); const i = pins.findIndex((p) => p.path === args.path); if (i >= 0) pins.splice(i, 1); else pins.push({ path: args.path, display_name: args.displayName, format: args.format, kind: "file" }); localStorage.setItem(${quote(PINS)}, JSON.stringify(pins)); return i < 0; }`,
+   toggle_pin_dir: `(args) => { const pins = JSON.parse(localStorage.getItem(${quote(PINS)}) || "[]"); const i = pins.findIndex((p) => p.path === args.path); if (i >= 0) pins.splice(i, 1); else pins.push({ path: args.path, display_name: args.displayName, format: "dir", kind: "dir" }); localStorage.setItem(${quote(PINS)}, JSON.stringify(pins)); return i < 0; }`,
+ };
++// Clear recent files empties the recents table; the flag keeps it empty across a reload, like pins.
++const RECENTS_CLEARED = "qa.host.recentsCleared";
++const RECENT_COMMANDS = {
++  clear_recent: `() => { localStorage.setItem(${quote(RECENTS_CLEARED)}, "1"); return null; }`,
++  list_recent: `(args, host, next) => (localStorage.getItem(${quote(RECENTS_CLEARED)}) === "1" ? [] : next(args))`,
++};
+ const listDirSource = (dirs) =>
+   `(args, host) => { host.dirs ??= ${JSON.stringify(dirs)}; const d = host.dirs[args.dir]; if (d && d.__error) throw d.__error; return d ?? { entries: [], truncated: false }; }`;
+ 
+@@ -182,6 +188,7 @@
+       recents: [row(notes, "notes.md", "md"), row(todo, "todo.txt", "txt")],
+       files: { [notes]: "# Notes\n", [todo]: "todo\n" },
+       dirs: DOCS_FILES,
++      commands: RECENT_COMMANDS,
+     },
+     "",
+     async (native) => {
+@@ -308,6 +315,27 @@
+         `!!document.querySelector(${quote(recentRow(notes))})`,
+       );
+       receipts.persistAndUnpin = true;
++
++      // Clear recent files empties the Recent section now, and the cleared table survives a reload.
++      await waitFor(
++        cdp,
++        "recent rows before clear",
++        `document.querySelectorAll('#vr-x-sec-recent [data-vr-recent-path]').length > 0`,
++      );
++      await t.ui.button("Clear recent files", "#vr-x-sec-recent");
++      await waitFor(
++        cdp,
++        "recent section empty after clear",
++        `!document.querySelector('#vr-x-sec-recent [data-vr-recent-path]') && document.querySelector('#vr-x-sec-recent .vr-x-empty')?.textContent === 'No recent files'`,
++      );
++      await native.launch("");
++      await sidebarReady(cdp);
++      await waitFor(
++        cdp,
++        "recents stay cleared after reload",
++        `!!document.querySelector('#vr-x-sec-recent .vr-x-empty') && !document.querySelector('#vr-x-sec-recent [data-vr-recent-path]')`,
++      );
++      receipts.clearRecent = true;
+     },
+   );
+   return receipts;
+--- a/scripts/qa-app-root-e2e.mjs
++++ b/scripts/qa-app-root-e2e.mjs
+@@ -3,7 +3,13 @@
+ import JSZip from "jszip";
+ import { dirname, resolve } from "node:path";
+ import { fileURLToPath } from "node:url";
+-import { evaluate, evaluateJson, mouseClick, waitFor } from "./qa-browser-functional-helpers.mjs";
++import {
++  evaluate,
++  evaluateJson,
++  key,
++  mouseClick,
++  waitFor,
++} from "./qa-browser-functional-helpers.mjs";
+ import { installNativeHost } from "./qa-native-host.mjs";
+ import { workflowActions } from "./qa-workflow-actions.mjs";
+ 
+@@ -737,6 +743,59 @@
+       receipts.mru = true;
+     },
+   );
++
++  // Folder paging: Next/Previous image and the arrow keys page the image's folder in place. The one
++  // tab is reused for every image, and the position badge follows the folder.
++  const folder = ["/test/pics/a.png", "/test/pics/b.png", "/test/pics/c.png"];
++  const pagerBadge = `document.querySelector('${ACTIVE} .rk-iv-badge-center')?.textContent`;
++  const pagedTo = (path, position) =>
++    `document.querySelector('${TAB_SELECTED}')?.dataset.vrTabPath===${JSON.stringify(path)}&&${pagerBadge}===${JSON.stringify(position)}`;
++  await withNative(
++    cdp,
++    navigate,
++    {
++      initialPaths: [folder[0]],
++      files: Object.fromEntries(folder.map((p) => [p, ""])),
++      binaries: Object.fromEntries(folder.map((p) => [p, `data:image/png;base64,${TINY_PNG}`])),
++      commands: { list_sibling_images: `() => ${JSON.stringify(folder)}` },
++    },
++    currentReceipt(),
++    async (native) => {
++      const ui = workflowActions(cdp);
++      await native.launch(WINDOWS);
++      await waitFor(
++        cdp,
++        "first folder image decoded",
++        `document.querySelector('[data-rk-image-printable]')?.naturalWidth>0`,
++      );
++      await waitFor(cdp, "folder position 1 of 3", pagedTo(folder[0], "1 / 3"));
++      await waitFor(
++        cdp,
++        "Previous image disabled at folder start",
++        `document.querySelector('${ACTIVE} button[aria-label="Previous image"]')?.disabled===true`,
++      );
++      await ui.click(`${ACTIVE} button[aria-label="Next image"]`);
++      await waitFor(cdp, "Next pages to b.png", pagedTo(folder[1], "2 / 3"));
++      assert(
++        (await evaluateJson(
++          cdp,
++          "tab count after paging",
++          `document.querySelectorAll('[data-vr-tab-path]').length`,
++        )) === 1,
++        "folder paging must reuse the one image tab",
++      );
++      await key(cdp, "ArrowRight", "ArrowRight", 39);
++      await waitFor(cdp, "ArrowRight pages to c.png", pagedTo(folder[2], "3 / 3"));
++      await waitFor(
++        cdp,
++        "Next image disabled at folder end",
++        `document.querySelector('${ACTIVE} button[aria-label="Next image"]')?.disabled===true`,
++      );
++      await key(cdp, "ArrowLeft", "ArrowLeft", 37);
++      await waitFor(cdp, "ArrowLeft pages back to b.png", pagedTo(folder[1], "2 / 3"));
++      receipts.imageFolderPaging = true;
++    },
++  );
+   return { status: "pass", receipts };
+ }
+ 
+--- a/scripts/qa-markdown-insertion.mjs
++++ b/scripts/qa-markdown-insertion.mjs
+@@ -300,9 +300,44 @@
+     receipts.push(receipt);
+     console.log(JSON.stringify({ event: "insertion_fixture_completed", ...receipt }));
+   }
++  // Links panel: the URL-first popover refuses an unsafe scheme and leaves the source untouched,
++  // then writes one Markdown link from the address alone (no text or selection needed).
++  const popover = '[data-testid="markdown-link-popover"]';
++  const address = `${popover} input[aria-label="Address"]`;
++  const linked = "[https://example.com/docs](https://example.com/docs)";
+   await ui.click(raw);
++  await ui.replace(source, "");
++  await save("");
++  await showLive();
++  await ui.click(`${editor} p`);
++  await waitForAnimationFrames(cdp, "link caret settles", 3);
++  await ui.click('button[aria-label="Links"]');
++  await waitFor(cdp, "link popover open", `!!document.querySelector(${JSON.stringify(popover)})`);
++  await ui.replace(address, "javascript:alert(1)");
++  await ui.button("Apply", popover);
++  await waitFor(
++    cdp,
++    "unsafe link scheme refused inline",
++    `document.querySelector(${JSON.stringify(`${popover} [role="alert"]`)})?.textContent.includes("active link schemes are not allowed")&&${logical}===''`,
++  );
++  await ui.replace(address, "https://example.com/docs");
++  await ui.button("Apply", popover);
++  await waitFor(cdp, "link source written once", `${logical}===${JSON.stringify(linked)}`);
++  await waitFor(
++    cdp,
++    "link renders as an anchor",
++    `!!document.querySelector(${JSON.stringify(`${editor} a[href="https://example.com/docs"]`)})`,
++  );
++  await save(linked);
++  await ui.click('button[aria-label="Links"]');
++  await waitFor(cdp, "link popover closed", `!document.querySelector(${JSON.stringify(popover)})`);
++  await ui.click(raw);
+   await ui.replace(source, baseline);
+   await save(baseline);
+   await showLive();
+-  return { status: "pass", fixtures: receipts };
++  return {
++    status: "pass",
++    fixtures: receipts,
++    linkPopover: "unsafe scheme refused inline; valid address writes one link",
++  };
+ }
+--- a/scripts/qa-markdown-structural.mjs
++++ b/scripts/qa-markdown-structural.mjs
+@@ -149,7 +149,20 @@
+     `JSON.stringify([...document.querySelectorAll(${JSON.stringify(`${editor} p`)})].map(p=>p.textContent))===JSON.stringify(['first','last'])`,
+   );
+   await save(before);
++  // Smart typography: the rendered paragraph shows curly quotes, en and em dashes and an ellipsis,
++  // while the saved source keeps the characters that were typed.
++  const typed = 'He said "hi" -- then left --- and waited...';
++  const typeset = "He said \u201chi\u201d \u2013 then left \u2014 and waited\u2026";
+   await ui.click(sourceButton);
++  await ui.replace(source, typed);
++  await save(typed);
++  await ui.click(liveButton);
++  await waitFor(
++    cdp,
++    "smart typography rendered",
++    `[...document.querySelectorAll(${JSON.stringify(`${editor} p`)})].some(p=>p.textContent===${JSON.stringify(typeset)})`,
++  );
++  await ui.click(sourceButton);
+   await ui.replace(source, baseline);
+   await save(baseline);
+   await ui.click(liveButton);
+@@ -166,6 +179,7 @@
+       "native selection/delete",
+       "exact saved bytes",
+       "fresh reopen",
++      "smart typography renders while source stays literal",
+       "restore",
+     ],
+   };
