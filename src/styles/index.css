@@ -1,4 +1,9 @@
+/* RightKit app-shell overlays (context menu, dialogs, palette, toasts) bring only their structural
+   rules, in a cascade layer below Tailwind's utilities, so ViewRight's own classes decide the look.
+   The order line must precede the first import of any of these layers. */
+@layer theme, base, rk, components, utilities;
 @import "tailwindcss" source(none);
+@import "@rightkit/app-shell/shell.structure.css" layer(rk);
 
 @source "../../index.html";
 @source "../";
