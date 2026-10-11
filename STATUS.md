@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T15:20:26+0530
+Last updated: 2026-10-11T15:24:39+0530
 
 # RightKit port status (port only; everything else is in PENDING.md)
 
@@ -78,6 +78,7 @@ Nothing from the port. (The sidebar freeze fix in the working tree is product wo
 | Mac | Real-app PDF edit scenario (`src-tauri/qa-e2e`, debug `qa-native`): replace text, add text, save, re-inspect saved file | Passed |
 | Mac | Rust fmt, clippy, tests at `bdcb173f` | Passed |
 | Mac | Real-app shell scenario (debug `qa-native`, not installed): 5,000-file folder revealed, sidebar and tabs driven, slowest responsiveness probe 50 ms | Passed (working tree, uncommitted) |
+| Mac | Real-app formats scenario (debug `qa-native`, not installed): Markdown and text edit, save and on-disk check; image; HTML preview | Passed (working tree, uncommitted) |
 | Mac | Full front-end suite at `b07ae5b6` | Passed (13 suites) |
 | Windows | Dev build of `ebcf0feb` compiled and installed; clippy and tests | Passed |
 | Windows | Real-app PDF edit scenario | Not passed: sidebar freeze under the QA home (see below); needs `rightkit-qa` 0.2.16 or the sidebar fix |
