@@ -150,7 +150,7 @@ Before a release handoff, broad audit closeout, or installer build, run:
 pnpm verify
 ```
 
-That command runs the canonical gate: TypeScript, Vitest, named regression guards, Vite build, site preflight, Rust fmt/check/test/clippy, and production dependency audit.
+That command runs the canonical gate: TypeScript, Vitest, named regression guards, Vite build, Rust fmt/check/test/clippy, and production dependency audit.
 
 ---
 
