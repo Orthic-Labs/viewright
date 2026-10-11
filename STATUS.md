@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T14:23:34+0530
+Last updated: 2026-10-11T14:29:34+0530
 
 # RightKit port status (port only; everything else is in PENDING.md)
 
@@ -42,7 +42,7 @@ Nothing from the port. (The sidebar freeze fix in the working tree is product wo
 
 | Area | Owner | Note |
 |---|---|---|
-| Browser QA helper module (`scripts/qa-browser-functional-helpers.mjs`, 320 lines, 45 importing scripts) | `@rightkit/qa` 0.4.3 | RightKit ruled: adapt to 0.4.7 (with `@rightkit/qa-chrome` 0.1.5). Read from source, 0.4.7 covers 2 of 19 helpers; an 11-item gap list with signatures was sent to RightKit, which adds them. Adopt when that version is published. |
+| Browser QA helper module (`scripts/qa-browser-functional-helpers.mjs`, 320 lines, 45 importing scripts) | `@rightkit/qa` 0.4.3 | RightKit ruled: adapt to 0.4.7 (with `@rightkit/qa-chrome` 0.1.5). Read from source, 0.4.7 covers 2 of 19 helpers; RightKit accepted an 11-item gap list in full and is building it as `@rightkit/qa` 0.4.8; adopt when it is on the registry. Five app-specific helpers stay in ViewRight by agreement. |
 
 ## Blocked on an unpublished RightKit version
 
