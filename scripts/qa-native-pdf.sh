@@ -29,6 +29,11 @@ test_out="$(rightkit cargo test --manifest-path src-tauri/qa-e2e/Cargo.toml --te
   || { printf '%s\n' "$test_out" >&2; exit 1; }
 bins="$(printf '%s\n' "$test_out" | sed -n 's/.*Executable [^(]*(\(.*\))$/\1/p')"
 [ -n "$bins" ] || { printf '%s\n' "$test_out" >&2; echo "qa-native-pdf: no test executable built" >&2; exit 1; }
+# RIGHTKIT GAP (2026-10-11): rightkit-qa 0.2.16 refuses to start while the shared QA root
+# (/private/tmp/rightkit-qa, all apps) holds more than 4 GB, so another app's old homes block
+# ViewRight's scenarios. Raise the cap for this run unless the caller set one. Remove when
+# rightkit-qa has its per-product cap.
+export RIGHTKIT_QA_ROOT_CAP_BYTES="${RIGHTKIT_QA_ROOT_CAP_BYTES:-8000000000}"
 status=0
 for b in $bins; do
   echo "qa-native-pdf: $b"
