@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T16:21:33+0530
+Last updated: 2026-10-11T16:28:51+0530
 
 # RightKit port status (port only; everything else is in PENDING.md)
 
@@ -14,7 +14,7 @@ Baseline before the port: `27249b78`. Port head: `1010dd3c`. Port is **not compl
 | Blocked on an unpublished RightKit version | 8 | See "Blocked" |
 | Ruled "stays in ViewRight" by RightKit | 9 | See "Stays local" |
 
-Acceptance evidence: Mac real-app PDF edit passes on a debug `qa-native` build. Windows real-app run has not passed. No installed-package acceptance exists on either platform.
+Acceptance evidence (debug `qa-native` builds, not installed): Mac passes the PDF edit, shell and formats real-app scenarios; Windows passes PDF edit, with shell and formats not yet built. No installed-package acceptance exists on either platform.
 
 ## Done (pushed)
 
@@ -90,7 +90,8 @@ Installed, lockfile verified, typecheck passes; commit follows a green full run.
 | Mac | Real-app formats scenario (debug `qa-native`, not installed): Markdown and text edit, save and on-disk check; image; HTML preview | Passed (`1ae05c5c`) |
 | Mac | Full front-end suite at `1ae05c5c` | Passed (exit 0, 14 suites, 353 journeys) |
 | Windows | Dev build of `ebcf0feb` compiled and installed; clippy and tests | Passed |
-| Windows | Real-app PDF edit scenario | Not passed: sidebar freeze under the QA home (see below); needs `rightkit-qa` 0.2.16 or the sidebar fix |
+| Windows | Real-app PDF edit scenario (debug `qa-native`, not installed) at `1ae05c5c` | Passed 2026-10-11 16:2x on the Dell, logged-in session, hidden |
+| Windows | Real-app shell and formats scenarios | Not built: Windows broker install in progress |
 | Both | Installed-package acceptance | None (RightKit ledger #56) |
 
 Installed builds: Windows (Dell) has dev build 0.1.165 from `ebcf0feb`, installed 2026-10-11 02:27. Mac `/Applications/ViewRight.app` is a dev build of the port installed 2026-10-11 15:13 (0.1.165), built from the working tree at port head `1010dd3c` plus uncommitted product fixes; no installed acceptance yet.

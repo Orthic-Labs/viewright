@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T16:21:33+0530
+Last updated: 2026-10-11T16:28:51+0530
 
 # ViewRight: pending to a build Adrian would call ready
 
@@ -8,7 +8,7 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 
 | # | Item | State |
 |---|---|---|
-| 1 | Sidebar freezes when a very large folder is on the path to the open file | done-unverified: committed `1ae05c5c` after a full green run (exit 0, 14 suites, 353 journeys); real-app shell scenario passes on Mac (debug build). Windows proof, where the freeze was seen, is #12 and running |
+| 1 | Sidebar freezes when a very large folder is on the path to the open file | done: committed `1ae05c5c`; full run green; and the Windows real-app PDF scenario, which the freeze had blocked (QA home under a 21,333-entry temp folder), now passes on the Dell at `1ae05c5c` (debug build) |
 | 2 | Large-folder journey: active row not marked selected after opening from Recent | done: by design (a file shown in Pinned or Recent is selected there, not in Locations); journey now checks the row is in view |
 | 3 | TXT editor lifecycle journey flaky (4 of 8 on pre-port source) | done-unverified: fix pushed `d27805ca`; one full green run so far |
 | 4 | Browser-QA navigation timeout after Markdown edits | done-unverified: fix pushed `d27805ca`; one full green run at load 20 |
@@ -28,8 +28,8 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 | # | Item | State |
 |---|---|---|
 | 10 | Native acceptance on Mac | in progress, debug build, not installed: three real-app scenarios pass on Mac: shell (5,000-file folder, 5,016 sidebar rows, slowest probe 50 ms, tabs), formats (Markdown and text edited, saved and verified on disk with the rest of the file unchanged; PNG displayed; DOCX generated at test time opened in the paged editor with its text shown; HTML preview mounted; 5 tabs; no error alerts), PDF edit (earlier). Not covered: print. Installed acceptance unproven (#13) |
-| 11 | Installed native acceptance on Windows | blocked on #9 and on the sidebar fix (#1) or `rightkit-qa` 0.2.16 for automated runs |
-| 12 | Windows real-app scenarios (`src-tauri/qa-e2e`: PDF edit, shell, formats), debug build, not installed | in progress: Dell checkout at `1ae05c5c`, front end built; debug app and three scenarios building through the broker |
+| 11 | Installed native acceptance on Windows | blocked on RightKit ledger #56 (installed-package lane); debug-build scenarios are #12 |
+| 12 | Windows real-app scenarios (`src-tauri/qa-e2e`), debug build, not installed | in progress: PDF edit passes on the Dell at `1ae05c5c` (14.9 s). Shell and formats scenarios not built: blocked on the Windows broker install (RustRight); my queued build was cancelled on instruction and resubmits when the install is announced |
 | 13 | Installed-package acceptance with identity binding, both platforms | blocked on RightKit ledger #56 |
 | 14 | Audit of the app against `docs/FEATURES.md` and `docs/ARCHITECTURE.md` | done: findings are items 23 to 27 |
 
