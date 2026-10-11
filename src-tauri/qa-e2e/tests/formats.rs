@@ -23,7 +23,11 @@ use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::{self, QaWorkspace};
 use serde_json::{json, Value};
 
-const PLATFORM: &str = if cfg!(windows) { "platform:windows" } else { "platform:darwin" };
+const PLATFORM: &str = if cfg!(windows) {
+    "platform:windows"
+} else {
+    "platform:darwin"
+};
 /// Command modifier used by the app's shortcuts: Cmd on macOS, Ctrl on Windows.
 const MOD: &str = if cfg!(windows) { "ctrl" } else { "cmd" };
 /// Sidebar rows live under the expanded sidebar (`SidebarExpandedPanel.tsx` renders the only `aside`
@@ -52,7 +56,46 @@ const MD_ORIGINAL: &str = "# Title\n\nfirst paragraph\n";
 const MD_MARKER: &str = "VRQA-markdown-7f3a91";
 const TXT_ORIGINAL: &str = "plain note text\n";
 const TXT_MARKER: &str = "VRQA-text-2c8d44";
-const HTML_SOURCE: &str = "<!doctype html><title>t</title><main><h1>Hello page</h1><p>para</p></main>";
+const HTML_SOURCE: &str =
+    "<!doctype html><title>t</title><main><h1>Hello page</h1><p>para</p></main>";
+
+/// No real-app scenario may make macOS or Windows ask the user for file access. Everything the
+/// app is pointed at must sit in a temp directory on the internal disk: not Documents, Desktop,
+/// Downloads, iCloud Drive or other cloud storage, and not an external volume.
+fn refuse_prompting_path(what: &str, path: &Path) {
+    let shown = path.to_string_lossy().replace('\\', "/");
+    let lower = shown.to_lowercase();
+    let home = std::env::var("HOME")
+        .or_else(|_| std::env::var("USERPROFILE"))
+        .unwrap_or_default()
+        .replace('\\', "/")
+        .to_lowercase();
+    let mut banned: Vec<String> = vec![
+        "/volumes/".into(),
+        "/library/mobile documents".into(),
+        "/library/cloudstorage".into(),
+        "/onedrive".into(),
+        "/icloud".into(),
+    ];
+    if !home.is_empty() {
+        for folder in ["documents", "desktop", "downloads"] {
+            banned.push(format!("{home}/{folder}"));
+        }
+    }
+    if let Some(hit) = banned.iter().find(|b| lower.contains(b.as_str())) {
+        panic!("{what} is at {shown}, under a location that can raise a file-access prompt ({hit}); use a temp directory on the internal disk");
+    }
+    let temp = std::env::temp_dir()
+        .to_string_lossy()
+        .replace('\\', "/")
+        .to_lowercase();
+    let in_temp = lower.starts_with(temp.trim_end_matches('/'))
+        || lower.starts_with("/private/tmp/")
+        || lower.starts_with("/tmp/")
+        || lower.starts_with("/private/var/folders/")
+        || lower.starts_with("/var/folders/");
+    assert!(in_temp, "{what} is at {shown}, outside the temp directories; real-app scenarios keep every file there");
+}
 
 fn app_binary() -> PathBuf {
     if let Some(p) = std::env::var_os("VIEWRIGHT_QA_BIN") {
@@ -60,8 +103,16 @@ fn app_binary() -> PathBuf {
     }
     // `rightkit cargo` owns the target directory; the test executable sits in `<target>/debug/deps`.
     let exe = std::env::current_exe().expect("current test executable");
-    let debug = exe.parent().and_then(Path::parent).expect("target/debug directory").to_path_buf();
-    debug.join(if cfg!(windows) { "viewright.exe" } else { "viewright" })
+    let debug = exe
+        .parent()
+        .and_then(Path::parent)
+        .expect("target/debug directory")
+        .to_path_buf();
+    debug.join(if cfg!(windows) {
+        "viewright.exe"
+    } else {
+        "viewright"
+    })
 }
 
 /// rightkit-qa canonicalises its paths to `\\?\C:\...` on Windows; WebView2 and the app take plain
@@ -69,7 +120,9 @@ fn app_binary() -> PathBuf {
 #[cfg(windows)]
 fn plain_workspace(mut ws: QaWorkspace) -> QaWorkspace {
     fn plain(path: &str) -> Option<String> {
-        path.strip_prefix(r"\\?\").filter(|rest| !rest.starts_with("UNC\\")).map(str::to_string)
+        path.strip_prefix(r"\\?\")
+            .filter(|rest| !rest.starts_with("UNC\\"))
+            .map(str::to_string)
     }
     if let Some(p) = plain(&ws.home.to_string_lossy()) {
         ws.home = PathBuf::from(p);
@@ -160,9 +213,14 @@ fn accept_legal_gate(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
         Duration::from_secs(60),
     )
     .unwrap_or_else(|e| fail(ctl, ws, sc, "app mount", &e.0));
-    let gated = ctl.eval("return !!document.querySelector('.rk-legal-gate')").unwrap_or(Value::Null);
+    let gated = ctl
+        .eval("return !!document.querySelector('.rk-legal-gate')")
+        .unwrap_or(Value::Null);
     if gated == json!(true) {
-        for selector in [".rk-legal-gate input[type=\"radio\"][value=\"individual\"]", ".rk-legal-gate input[type=\"checkbox\"]"] {
+        for selector in [
+            ".rk-legal-gate input[type=\"radio\"][value=\"individual\"]",
+            ".rk-legal-gate input[type=\"checkbox\"]",
+        ] {
             // The first click into a hidden WebView2 can be spent on activating the surface, so
             // click until the control reports checked (never more than three real clicks).
             let checked = format!("return document.querySelector('{selector}')?.checked === true");
@@ -172,22 +230,33 @@ fn accept_legal_gate(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
                     done = true;
                     break;
                 }
-                ctl.click_selector(selector).unwrap_or_else(|e| fail(ctl, ws, sc, selector, &e.0));
+                ctl.click_selector(selector)
+                    .unwrap_or_else(|e| fail(ctl, ws, sc, selector, &e.0));
                 if ctl.wait_eval(&checked, Duration::from_secs(2)).is_ok() {
                     done = true;
                     break;
                 }
             }
             if !done {
-                fail(ctl, ws, sc, selector, "control never became checked after three clicks");
+                fail(
+                    ctl,
+                    ws,
+                    sc,
+                    selector,
+                    "control never became checked after three clicks",
+                );
             }
         }
         let agree = "return (() => { const b = [...document.querySelectorAll('.rk-legal-gate button')].find((x) => x.textContent.trim() === 'Agree & continue' && !x.disabled); if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()";
         let point = ctl
             .wait_eval(agree, Duration::from_secs(10))
             .unwrap_or_else(|e| fail(ctl, ws, sc, "Agree & continue enabled", &e.0));
-        let (x, y) = (point[0].as_f64().unwrap_or(0.0), point[1].as_f64().unwrap_or(0.0));
-        ctl.click(x, y, "left", 1).unwrap_or_else(|e| fail(ctl, ws, sc, "click Agree & continue", &e.0));
+        let (x, y) = (
+            point[0].as_f64().unwrap_or(0.0),
+            point[1].as_f64().unwrap_or(0.0),
+        );
+        ctl.click(x, y, "left", 1)
+            .unwrap_or_else(|e| fail(ctl, ws, sc, "click Agree & continue", &e.0));
     }
     ctl.wait_eval("return !!document.querySelector('[data-vr-content-plane]') && !document.querySelector('.rk-legal-gate')", Duration::from_secs(30))
         .unwrap_or_else(|e| fail(ctl, ws, sc, "workspace after legal gate", &e.0));
@@ -221,7 +290,14 @@ fn point_of_js(selector: &str, attr: &str, suffix: &str) -> String {
 /// hidden WebView2 can be spent on activating the surface, and a row can shift while the sidebar is
 /// still scrolling to the revealed file, so the point is re-read and the click repeated (never more
 /// than three real clicks) until the state is reached.
-fn click_until(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, point_js: &str, done_js: &str) {
+fn click_until(
+    ctl: &Control,
+    ws: &QaWorkspace,
+    sc: &Scenario,
+    what: &str,
+    point_js: &str,
+    done_js: &str,
+) {
     for _ in 0..3 {
         if ctl.eval(done_js).unwrap_or(Value::Null) == json!(true) {
             return;
@@ -229,8 +305,12 @@ fn click_until(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, point
         let point = ctl
             .wait_eval(point_js, Duration::from_secs(20))
             .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("locate {what}"), &e.0));
-        let (x, y) = (point[0].as_f64().unwrap_or(0.0), point[1].as_f64().unwrap_or(0.0));
-        ctl.click(x, y, "left", 1).unwrap_or_else(|e| fail(ctl, ws, sc, &format!("click {what}"), &e.0));
+        let (x, y) = (
+            point[0].as_f64().unwrap_or(0.0),
+            point[1].as_f64().unwrap_or(0.0),
+        );
+        ctl.click(x, y, "left", 1)
+            .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("click {what}"), &e.0));
         if ctl.wait_eval(done_js, Duration::from_secs(8)).is_ok() {
             return;
         }
@@ -259,7 +339,13 @@ fn assert_no_alert(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, after: &str) 
         .eval("return [...document.querySelectorAll('[role=\"alert\"]')].map((a) => a.textContent.trim().slice(0, 160))")
         .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("read alerts after {after}"), &e.0));
     if alerts.as_array().map(|a| !a.is_empty()).unwrap_or(true) {
-        fail(ctl, ws, sc, &format!("no error alert after {after}"), &format!("alerts: {alerts}"));
+        fail(
+            ctl,
+            ws,
+            sc,
+            &format!("no error alert after {after}"),
+            &format!("alerts: {alerts}"),
+        );
     }
 }
 
@@ -267,8 +353,11 @@ fn assert_no_alert(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, after: &str) 
 /// (as pdf_edit.rs does for its inline editor: a synthetic Cmd/Ctrl+End is a menu key equivalent in a
 /// hidden webview), then types `marker` with real key events and waits for the editor to show it.
 fn type_marker_at_end(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, marker: &str) {
-    ctl.wait_eval(&format!("return !!document.querySelector('{CM_CONTENT}')"), Duration::from_secs(30))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("{what}: source editor mounted"), &e.0));
+    ctl.wait_eval(
+        &format!("return !!document.querySelector('{CM_CONTENT}')"),
+        Duration::from_secs(30),
+    )
+    .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("{what}: source editor mounted"), &e.0));
     let caret = format!(
         "return (() => {{ const c = document.querySelector('{CM_CONTENT}'); if (!c) return false; c.focus(); \
          const lines = c.querySelectorAll('.cm-line'); const last = lines[lines.length - 1]; if (!last) return false; \
@@ -279,16 +368,36 @@ fn type_marker_at_end(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str
     );
     // The editor can re-render while it settles, so set the caret until it reports focus and selection.
     ctl.wait_eval(&caret, Duration::from_secs(15))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("{what}: caret at end of document"), &e.0));
-    ctl.type_text(marker).unwrap_or_else(|e| fail(ctl, ws, sc, &format!("{what}: type marker"), &e.0));
-    ctl.wait_eval(&format!("return ({CM_TEXT}).includes({})", json!(marker)), Duration::from_secs(15))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("{what}: editor shows marker"), &e.0));
+        .unwrap_or_else(|e| {
+            fail(
+                ctl,
+                ws,
+                sc,
+                &format!("{what}: caret at end of document"),
+                &e.0,
+            )
+        });
+    ctl.type_text(marker)
+        .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("{what}: type marker"), &e.0));
+    ctl.wait_eval(
+        &format!("return ({CM_TEXT}).includes({})", json!(marker)),
+        Duration::from_secs(15),
+    )
+    .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("{what}: editor shows marker"), &e.0));
 }
 
 /// Saves with the platform shortcut and polls the file on disk (from this process) until it holds
 /// `marker`. Returns the contents with line endings normalised to `\n`.
-fn save_and_read_back(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, path: &Path, marker: &str) -> String {
-    ctl.key(&format!("{MOD}+s")).unwrap_or_else(|e| fail(ctl, ws, sc, &format!("{what}: save shortcut"), &e.0));
+fn save_and_read_back(
+    ctl: &Control,
+    ws: &QaWorkspace,
+    sc: &Scenario,
+    what: &str,
+    path: &Path,
+    marker: &str,
+) -> String {
+    ctl.key(&format!("{MOD}+s"))
+        .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("{what}: save shortcut"), &e.0));
     let deadline = Instant::now() + Duration::from_secs(90);
     loop {
         // A read can fail transiently on Windows while the app is replacing the file.
@@ -298,7 +407,13 @@ fn save_and_read_back(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str
             }
         }
         if Instant::now() > deadline {
-            fail(ctl, ws, sc, &format!("{what}: file on disk gains the marker"), &format!("{} never contained {marker:?} within 90s", path.display()));
+            fail(
+                ctl,
+                ws,
+                sc,
+                &format!("{what}: file on disk gains the marker"),
+                &format!("{} never contained {marker:?} within 90s", path.display()),
+            );
         }
         std::thread::sleep(Duration::from_millis(250));
     }
@@ -309,7 +424,11 @@ fn crc32(bytes: &[u8]) -> u32 {
     for &b in bytes {
         crc ^= u32::from(b);
         for _ in 0..8 {
-            crc = if crc & 1 == 1 { (crc >> 1) ^ 0xedb8_8320 } else { crc >> 1 };
+            crc = if crc & 1 == 1 {
+                (crc >> 1) ^ 0xedb8_8320
+            } else {
+                crc >> 1
+            };
         }
     }
     !crc
@@ -445,6 +564,7 @@ fn formats(h: &Harness) {
         let mut verified: Vec<Value> = Vec::new();
 
         // b. Launch hidden with the Markdown file queued through the debug-only open key (rightkit-qa cannot pass argv).
+        refuse_prompting_path("the QA home", &ws.home);
         let spec = LaunchSpec {
             binary: app_binary(),
             mode: Mode::Hidden,

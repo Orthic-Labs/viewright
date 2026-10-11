@@ -23,7 +23,11 @@ use rightkit_qa::workspace::{self, QaWorkspace};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
-const PLATFORM: &str = if cfg!(windows) { "platform:windows" } else { "platform:darwin" };
+const PLATFORM: &str = if cfg!(windows) {
+    "platform:windows"
+} else {
+    "platform:darwin"
+};
 const ADDED_TEXT: &str = "QA ADDED TEXT";
 /// Command modifier used by the app's shortcuts: Cmd on macOS, Ctrl on Windows.
 const MOD: &str = if cfg!(windows) { "ctrl" } else { "cmd" };
@@ -32,7 +36,48 @@ const DIRTY: &str =
     "!!document.querySelector('[data-vr-tab-path][aria-selected=\"true\"] [data-vr-tab-dirty-indicator]')";
 
 fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// No real-app scenario may make macOS or Windows ask the user for file access. Everything the
+/// app is pointed at must sit in a temp directory on the internal disk: not Documents, Desktop,
+/// Downloads, iCloud Drive or other cloud storage, and not an external volume.
+fn refuse_prompting_path(what: &str, path: &Path) {
+    let shown = path.to_string_lossy().replace('\\', "/");
+    let lower = shown.to_lowercase();
+    let home = std::env::var("HOME")
+        .or_else(|_| std::env::var("USERPROFILE"))
+        .unwrap_or_default()
+        .replace('\\', "/")
+        .to_lowercase();
+    let mut banned: Vec<String> = vec![
+        "/volumes/".into(),
+        "/library/mobile documents".into(),
+        "/library/cloudstorage".into(),
+        "/onedrive".into(),
+        "/icloud".into(),
+    ];
+    if !home.is_empty() {
+        for folder in ["documents", "desktop", "downloads"] {
+            banned.push(format!("{home}/{folder}"));
+        }
+    }
+    if let Some(hit) = banned.iter().find(|b| lower.contains(b.as_str())) {
+        panic!("{what} is at {shown}, under a location that can raise a file-access prompt ({hit}); use a temp directory on the internal disk");
+    }
+    let temp = std::env::temp_dir()
+        .to_string_lossy()
+        .replace('\\', "/")
+        .to_lowercase();
+    let in_temp = lower.starts_with(temp.trim_end_matches('/'))
+        || lower.starts_with("/private/tmp/")
+        || lower.starts_with("/tmp/")
+        || lower.starts_with("/private/var/folders/")
+        || lower.starts_with("/var/folders/");
+    assert!(in_temp, "{what} is at {shown}, outside the temp directories; real-app scenarios keep every file there");
 }
 
 fn app_binary() -> PathBuf {
@@ -41,8 +86,16 @@ fn app_binary() -> PathBuf {
     }
     // `rightkit cargo` owns the target directory; the test executable sits in `<target>/debug/deps`.
     let exe = std::env::current_exe().expect("current test executable");
-    let debug = exe.parent().and_then(Path::parent).expect("target/debug directory").to_path_buf();
-    debug.join(if cfg!(windows) { "viewright.exe" } else { "viewright" })
+    let debug = exe
+        .parent()
+        .and_then(Path::parent)
+        .expect("target/debug directory")
+        .to_path_buf();
+    debug.join(if cfg!(windows) {
+        "viewright.exe"
+    } else {
+        "viewright"
+    })
 }
 
 /// rightkit-qa canonicalises its paths to `\\?\C:\...` on Windows; WebView2 and the app take plain
@@ -50,7 +103,9 @@ fn app_binary() -> PathBuf {
 #[cfg(windows)]
 fn plain_workspace(mut ws: QaWorkspace) -> QaWorkspace {
     fn plain(path: &str) -> Option<String> {
-        path.strip_prefix(r"\\?\").filter(|rest| !rest.starts_with("UNC\\")).map(str::to_string)
+        path.strip_prefix(r"\\?\")
+            .filter(|rest| !rest.starts_with("UNC\\"))
+            .map(str::to_string)
     }
     if let Some(p) = plain(&ws.home.to_string_lossy()) {
         ws.home = PathBuf::from(p);
@@ -141,9 +196,14 @@ fn accept_legal_gate(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
         Duration::from_secs(60),
     )
     .unwrap_or_else(|e| fail(ctl, ws, sc, "app mount", &e.0));
-    let gated = ctl.eval("return !!document.querySelector('.rk-legal-gate')").unwrap_or(Value::Null);
+    let gated = ctl
+        .eval("return !!document.querySelector('.rk-legal-gate')")
+        .unwrap_or(Value::Null);
     if gated == json!(true) {
-        for selector in [".rk-legal-gate input[type=\"radio\"][value=\"individual\"]", ".rk-legal-gate input[type=\"checkbox\"]"] {
+        for selector in [
+            ".rk-legal-gate input[type=\"radio\"][value=\"individual\"]",
+            ".rk-legal-gate input[type=\"checkbox\"]",
+        ] {
             // The first click into a hidden WebView2 can be spent on activating the surface, so
             // click until the control reports checked (never more than three real clicks).
             let checked = format!("return document.querySelector('{selector}')?.checked === true");
@@ -153,22 +213,33 @@ fn accept_legal_gate(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
                     done = true;
                     break;
                 }
-                ctl.click_selector(selector).unwrap_or_else(|e| fail(ctl, ws, sc, selector, &e.0));
+                ctl.click_selector(selector)
+                    .unwrap_or_else(|e| fail(ctl, ws, sc, selector, &e.0));
                 if ctl.wait_eval(&checked, Duration::from_secs(2)).is_ok() {
                     done = true;
                     break;
                 }
             }
             if !done {
-                fail(ctl, ws, sc, selector, "control never became checked after three clicks");
+                fail(
+                    ctl,
+                    ws,
+                    sc,
+                    selector,
+                    "control never became checked after three clicks",
+                );
             }
         }
         let agree = "return (() => { const b = [...document.querySelectorAll('.rk-legal-gate button')].find((x) => x.textContent.trim() === 'Agree & continue' && !x.disabled); if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()";
         let point = ctl
             .wait_eval(agree, Duration::from_secs(10))
             .unwrap_or_else(|e| fail(ctl, ws, sc, "Agree & continue enabled", &e.0));
-        let (x, y) = (point[0].as_f64().unwrap_or(0.0), point[1].as_f64().unwrap_or(0.0));
-        ctl.click(x, y, "left", 1).unwrap_or_else(|e| fail(ctl, ws, sc, "click Agree & continue", &e.0));
+        let (x, y) = (
+            point[0].as_f64().unwrap_or(0.0),
+            point[1].as_f64().unwrap_or(0.0),
+        );
+        ctl.click(x, y, "left", 1)
+            .unwrap_or_else(|e| fail(ctl, ws, sc, "click Agree & continue", &e.0));
     }
     ctl.wait_eval("return !!document.querySelector('[data-vr-content-plane]') && !document.querySelector('.rk-legal-gate')", Duration::from_secs(30))
         .unwrap_or_else(|e| fail(ctl, ws, sc, "workspace after legal gate", &e.0));
@@ -236,9 +307,18 @@ fn pick_word(text: &str) -> Option<(usize, String, String)> {
 fn plan_replacement(source: &[u8], island: &rightkit_pdf::model::PdfTextIsland) -> Option<String> {
     let (at, word, rotated) = pick_word(&island.text)?;
     let b = island_bbox(&island.quads);
-    let variants = [rotated, word[..word.len() - 1].to_string(), word[..word.len() - 2].to_string()];
+    let variants = [
+        rotated,
+        word[..word.len() - 1].to_string(),
+        word[..word.len() - 2].to_string(),
+    ];
     for variant in variants {
-        let after = format!("{}{}{}", &island.text[..at], variant, &island.text[at + word.len()..]);
+        let after = format!(
+            "{}{}{}",
+            &island.text[..at],
+            variant,
+            &island.text[at + word.len()..]
+        );
         let command = json!([{
             "kind": "replaceSourceText",
             "id": "plan",
@@ -247,8 +327,18 @@ fn plan_replacement(source: &[u8], island: &rightkit_pdf::model::PdfTextIsland) 
             "after": {"text": after, "appearance": island.appearance},
             "availableBounds": {"x": b[0], "y": b[1], "width": b[2] - b[0], "height": b[3] - b[1]},
         }]);
-        let Ok(commands) = serde_json::from_value::<Vec<rightkit_pdf::model::PdfEditCommand>>(command) else { continue };
-        if rightkit_pdf::compose::compose_candidate(source, &commands, rightkit_pdf::font::FontCatalog::shared()).is_ok() {
+        let Ok(commands) =
+            serde_json::from_value::<Vec<rightkit_pdf::model::PdfEditCommand>>(command)
+        else {
+            continue;
+        };
+        if rightkit_pdf::compose::compose_candidate(
+            source,
+            &commands,
+            rightkit_pdf::font::FontCatalog::shared(),
+        )
+        .is_ok()
+        {
             return Some(after);
         }
     }
@@ -256,7 +346,10 @@ fn plan_replacement(source: &[u8], island: &rightkit_pdf::model::PdfTextIsland) 
 }
 
 fn editor_text_is(expected: &str) -> String {
-    format!("return document.querySelector('{EDITOR}')?.textContent === {}", json!(expected))
+    format!(
+        "return document.querySelector('{EDITOR}')?.textContent === {}",
+        json!(expected)
+    )
 }
 
 fn pdf_edit(h: &Harness) {
@@ -304,6 +397,7 @@ fn pdf_edit(h: &Harness) {
         assert!(!empty.is_empty(), "no empty area on page 1 for the added text");
 
         // b. Launch hidden with the file queued through the debug-only open key (rightkit-qa cannot pass argv).
+        refuse_prompting_path("the QA home", &ws.home);
         let spec = LaunchSpec {
             binary: app_binary(),
             mode: Mode::Hidden,

@@ -102,3 +102,12 @@ Limit: in hidden Chrome the pre-fix code also passes (216 ms worst long task, 53
 - `shell.rs`: opens a file inside a folder of 5,000 files, requires 10 responsiveness probes under 2 s each (50 ms on Mac), opens two more files from the sidebar, checks three tabs and tab switching.
 - `formats.rs`: Markdown and plain text edited, saved and verified on disk with the rest of the file unchanged; a generated PNG displayed; a generated DOCX opened in the paged editor; HTML preview mounted; no error alerts.
 - Mac: all three pass. Windows: not yet run for `shell` and `formats`. Print is not covered. None of this is installed-package acceptance.
+
+## Real-app scenarios never touch the user's files (2026-10-11)
+
+On 2026-10-11 the upgrade scenario launched the debug app on a copy of a real user database. The app restored the recent files, tabs and folders recorded in it, some in iCloud-managed folders, and macOS showed a file-access prompt on the user's screen. Rules since then, enforced in `src-tauri/qa-e2e/tests`:
+
+- Every scenario calls `refuse_prompting_path` before launch: the QA home must be in a temp directory on the internal disk, never under Documents, Desktop, Downloads, iCloud Drive or other cloud storage, or an external volume.
+- A real database used as an upgrade seed has every user row removed from its copy before launch (`scrub_user_rows`); only the schema and migration state are kept. Without the `sqlite3` tool the case is skipped, never run unscrubbed.
+- The corrupt-database case uses generated garbage, never a real file.
+- A scenario that raises a system permission dialog is a failure.

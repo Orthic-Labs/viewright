@@ -19,7 +19,11 @@ use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::{self, QaWorkspace};
 use serde_json::{json, Value};
 
-const PLATFORM: &str = if cfg!(windows) { "platform:windows" } else { "platform:darwin" };
+const PLATFORM: &str = if cfg!(windows) {
+    "platform:windows"
+} else {
+    "platform:darwin"
+};
 /// Files in the folder that holds the opened document (the regression is the app freezing on this).
 const BIG_FILES: usize = 5000;
 /// Latency probes after the tab is active, and the pause between them.
@@ -32,14 +36,60 @@ const PROBE_LIMIT: Duration = Duration::from_secs(2);
 const TREE_ROWS: &str = "aside [role=\"treeitem\"][data-vr-tree-path]";
 const ACTIVE_TAB: &str = "[data-vr-tab-path][aria-selected=\"true\"]";
 
+/// No real-app scenario may make macOS or Windows ask the user for file access. Everything the
+/// app is pointed at must sit in a temp directory on the internal disk: not Documents, Desktop,
+/// Downloads, iCloud Drive or other cloud storage, and not an external volume.
+fn refuse_prompting_path(what: &str, path: &Path) {
+    let shown = path.to_string_lossy().replace('\\', "/");
+    let lower = shown.to_lowercase();
+    let home = std::env::var("HOME")
+        .or_else(|_| std::env::var("USERPROFILE"))
+        .unwrap_or_default()
+        .replace('\\', "/")
+        .to_lowercase();
+    let mut banned: Vec<String> = vec![
+        "/volumes/".into(),
+        "/library/mobile documents".into(),
+        "/library/cloudstorage".into(),
+        "/onedrive".into(),
+        "/icloud".into(),
+    ];
+    if !home.is_empty() {
+        for folder in ["documents", "desktop", "downloads"] {
+            banned.push(format!("{home}/{folder}"));
+        }
+    }
+    if let Some(hit) = banned.iter().find(|b| lower.contains(b.as_str())) {
+        panic!("{what} is at {shown}, under a location that can raise a file-access prompt ({hit}); use a temp directory on the internal disk");
+    }
+    let temp = std::env::temp_dir()
+        .to_string_lossy()
+        .replace('\\', "/")
+        .to_lowercase();
+    let in_temp = lower.starts_with(temp.trim_end_matches('/'))
+        || lower.starts_with("/private/tmp/")
+        || lower.starts_with("/tmp/")
+        || lower.starts_with("/private/var/folders/")
+        || lower.starts_with("/var/folders/");
+    assert!(in_temp, "{what} is at {shown}, outside the temp directories; real-app scenarios keep every file there");
+}
+
 fn app_binary() -> PathBuf {
     if let Some(p) = std::env::var_os("VIEWRIGHT_QA_BIN") {
         return PathBuf::from(p);
     }
     // `rightkit cargo` owns the target directory; the test executable sits in `<target>/debug/deps`.
     let exe = std::env::current_exe().expect("current test executable");
-    let debug = exe.parent().and_then(Path::parent).expect("target/debug directory").to_path_buf();
-    debug.join(if cfg!(windows) { "viewright.exe" } else { "viewright" })
+    let debug = exe
+        .parent()
+        .and_then(Path::parent)
+        .expect("target/debug directory")
+        .to_path_buf();
+    debug.join(if cfg!(windows) {
+        "viewright.exe"
+    } else {
+        "viewright"
+    })
 }
 
 /// rightkit-qa canonicalises its paths to `\\?\C:\...` on Windows; WebView2 and the app take plain
@@ -47,7 +97,9 @@ fn app_binary() -> PathBuf {
 #[cfg(windows)]
 fn plain_workspace(mut ws: QaWorkspace) -> QaWorkspace {
     fn plain(path: &str) -> Option<String> {
-        path.strip_prefix(r"\\?\").filter(|rest| !rest.starts_with("UNC\\")).map(str::to_string)
+        path.strip_prefix(r"\\?\")
+            .filter(|rest| !rest.starts_with("UNC\\"))
+            .map(str::to_string)
     }
     if let Some(p) = plain(&ws.home.to_string_lossy()) {
         ws.home = PathBuf::from(p);
@@ -138,9 +190,14 @@ fn accept_legal_gate(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
         Duration::from_secs(60),
     )
     .unwrap_or_else(|e| fail(ctl, ws, sc, "app mount", &e.0));
-    let gated = ctl.eval("return !!document.querySelector('.rk-legal-gate')").unwrap_or(Value::Null);
+    let gated = ctl
+        .eval("return !!document.querySelector('.rk-legal-gate')")
+        .unwrap_or(Value::Null);
     if gated == json!(true) {
-        for selector in [".rk-legal-gate input[type=\"radio\"][value=\"individual\"]", ".rk-legal-gate input[type=\"checkbox\"]"] {
+        for selector in [
+            ".rk-legal-gate input[type=\"radio\"][value=\"individual\"]",
+            ".rk-legal-gate input[type=\"checkbox\"]",
+        ] {
             // The first click into a hidden WebView2 can be spent on activating the surface, so
             // click until the control reports checked (never more than three real clicks).
             let checked = format!("return document.querySelector('{selector}')?.checked === true");
@@ -150,22 +207,33 @@ fn accept_legal_gate(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
                     done = true;
                     break;
                 }
-                ctl.click_selector(selector).unwrap_or_else(|e| fail(ctl, ws, sc, selector, &e.0));
+                ctl.click_selector(selector)
+                    .unwrap_or_else(|e| fail(ctl, ws, sc, selector, &e.0));
                 if ctl.wait_eval(&checked, Duration::from_secs(2)).is_ok() {
                     done = true;
                     break;
                 }
             }
             if !done {
-                fail(ctl, ws, sc, selector, "control never became checked after three clicks");
+                fail(
+                    ctl,
+                    ws,
+                    sc,
+                    selector,
+                    "control never became checked after three clicks",
+                );
             }
         }
         let agree = "return (() => { const b = [...document.querySelectorAll('.rk-legal-gate button')].find((x) => x.textContent.trim() === 'Agree & continue' && !x.disabled); if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()";
         let point = ctl
             .wait_eval(agree, Duration::from_secs(10))
             .unwrap_or_else(|e| fail(ctl, ws, sc, "Agree & continue enabled", &e.0));
-        let (x, y) = (point[0].as_f64().unwrap_or(0.0), point[1].as_f64().unwrap_or(0.0));
-        ctl.click(x, y, "left", 1).unwrap_or_else(|e| fail(ctl, ws, sc, "click Agree & continue", &e.0));
+        let (x, y) = (
+            point[0].as_f64().unwrap_or(0.0),
+            point[1].as_f64().unwrap_or(0.0),
+        );
+        ctl.click(x, y, "left", 1)
+            .unwrap_or_else(|e| fail(ctl, ws, sc, "click Agree & continue", &e.0));
     }
     ctl.wait_eval("return !!document.querySelector('[data-vr-content-plane]') && !document.querySelector('.rk-legal-gate')", Duration::from_secs(30))
         .unwrap_or_else(|e| fail(ctl, ws, sc, "workspace after legal gate", &e.0));
@@ -199,7 +267,14 @@ fn point_of_js(selector: &str, attr: &str, suffix: &str) -> String {
 /// hidden WebView2 can be spent on activating the surface, and a row can shift while the sidebar is
 /// still scrolling to the revealed file, so the point is re-read and the click repeated (never more
 /// than three real clicks) until the state is reached.
-fn click_until(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, point_js: &str, done_js: &str) {
+fn click_until(
+    ctl: &Control,
+    ws: &QaWorkspace,
+    sc: &Scenario,
+    what: &str,
+    point_js: &str,
+    done_js: &str,
+) {
     for _ in 0..3 {
         if ctl.eval(done_js).unwrap_or(Value::Null) == json!(true) {
             return;
@@ -207,8 +282,12 @@ fn click_until(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, point
         let point = ctl
             .wait_eval(point_js, Duration::from_secs(20))
             .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("locate {what}"), &e.0));
-        let (x, y) = (point[0].as_f64().unwrap_or(0.0), point[1].as_f64().unwrap_or(0.0));
-        ctl.click(x, y, "left", 1).unwrap_or_else(|e| fail(ctl, ws, sc, &format!("click {what}"), &e.0));
+        let (x, y) = (
+            point[0].as_f64().unwrap_or(0.0),
+            point[1].as_f64().unwrap_or(0.0),
+        );
+        ctl.click(x, y, "left", 1)
+            .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("click {what}"), &e.0));
         if ctl.wait_eval(done_js, Duration::from_secs(8)).is_ok() {
             return;
         }
@@ -251,6 +330,7 @@ fn shell(h: &Harness) {
         std::fs::write(&target, "# Target\n\nopened document body\n").expect("write target.md");
 
         // b. Launch hidden with the file queued through the debug-only open key (rightkit-qa cannot pass argv).
+        refuse_prompting_path("the QA home", &ws.home);
         let spec = LaunchSpec {
             binary: app_binary(),
             mode: Mode::Hidden,

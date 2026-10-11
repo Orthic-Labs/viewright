@@ -8,7 +8,8 @@
 //!
 //! The seeds are real user databases and are never committed. They come from environment variables:
 //! `VIEWRIGHT_QA_SEED_CURRENT` (version 5), `VIEWRIGHT_QA_SEED_OLDER` (version 4) and
-//! `VIEWRIGHT_QA_SEED_CORRUPT` (optional; 4096 bytes of generated non-SQLite garbage when unset). A case
+//! The corrupt case uses 4096 bytes of generated non-SQLite garbage. Real seeds have every user row
+//! removed from their copy before launch, so the app never restores a real session. A case
 //! whose seed is unset is skipped with a note. Only versions, counts and hashes are recorded, never row
 //! contents.
 //!
@@ -48,13 +49,55 @@ enum Kind {
     Corrupt,
 }
 
+/// No real-app scenario may make macOS or Windows ask the user for file access. Everything the
+/// app is pointed at must sit in a temp directory on the internal disk: not Documents, Desktop,
+/// Downloads, iCloud Drive or other cloud storage, and not an external volume.
+fn refuse_prompting_path(what: &str, path: &Path) {
+    let shown = path.to_string_lossy().replace('\\', "/");
+    let lower = shown.to_lowercase();
+    let home = std::env::var("HOME")
+        .or_else(|_| std::env::var("USERPROFILE"))
+        .unwrap_or_default()
+        .replace('\\', "/")
+        .to_lowercase();
+    let mut banned: Vec<String> = vec![
+        "/volumes/".into(),
+        "/library/mobile documents".into(),
+        "/library/cloudstorage".into(),
+        "/onedrive".into(),
+        "/icloud".into(),
+    ];
+    if !home.is_empty() {
+        for folder in ["documents", "desktop", "downloads"] {
+            banned.push(format!("{home}/{folder}"));
+        }
+    }
+    if let Some(hit) = banned.iter().find(|b| lower.contains(b.as_str())) {
+        panic!("{what} is at {shown}, under a location that can raise a file-access prompt ({hit}); use a temp directory on the internal disk");
+    }
+    let temp = std::env::temp_dir()
+        .to_string_lossy()
+        .replace('\\', "/")
+        .to_lowercase();
+    let in_temp = lower.starts_with(temp.trim_end_matches('/'))
+        || lower.starts_with("/private/tmp/")
+        || lower.starts_with("/tmp/")
+        || lower.starts_with("/private/var/folders/")
+        || lower.starts_with("/var/folders/");
+    assert!(in_temp, "{what} is at {shown}, outside the temp directories; real-app scenarios keep every file there");
+}
+
 fn app_binary() -> PathBuf {
     if let Some(p) = std::env::var_os("VIEWRIGHT_QA_BIN") {
         return PathBuf::from(p);
     }
     // `rightkit cargo` owns the target directory; the test executable sits in `<target>/debug/deps`.
     let exe = std::env::current_exe().expect("current test executable");
-    let debug = exe.parent().and_then(Path::parent).expect("target/debug directory").to_path_buf();
+    let debug = exe
+        .parent()
+        .and_then(Path::parent)
+        .expect("target/debug directory")
+        .to_path_buf();
     debug.join("viewright")
 }
 
@@ -95,7 +138,10 @@ fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str
 /// Failure outside the page (before launch or after the app has stopped): the log tail is the evidence.
 fn ensure(ws: &QaWorkspace, ok: bool, what: &str) {
     if !ok {
-        panic!("upgrade scenario failed at: {what}\napp log tail:\n{}", app_log_tail(ws, 40));
+        panic!(
+            "upgrade scenario failed at: {what}\napp log tail:\n{}",
+            app_log_tail(ws, 40)
+        );
     }
 }
 
@@ -122,9 +168,14 @@ fn accept_legal_gate(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
         Duration::from_secs(60),
     )
     .unwrap_or_else(|e| fail(ctl, ws, sc, "app mount", &e.0));
-    let gated = ctl.eval("return !!document.querySelector('.rk-legal-gate')").unwrap_or(Value::Null);
+    let gated = ctl
+        .eval("return !!document.querySelector('.rk-legal-gate')")
+        .unwrap_or(Value::Null);
     if gated == json!(true) {
-        for selector in [".rk-legal-gate input[type=\"radio\"][value=\"individual\"]", ".rk-legal-gate input[type=\"checkbox\"]"] {
+        for selector in [
+            ".rk-legal-gate input[type=\"radio\"][value=\"individual\"]",
+            ".rk-legal-gate input[type=\"checkbox\"]",
+        ] {
             // The first click into a hidden WebView2 can be spent on activating the surface, so
             // click until the control reports checked (never more than three real clicks).
             let checked = format!("return document.querySelector('{selector}')?.checked === true");
@@ -134,22 +185,33 @@ fn accept_legal_gate(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
                     done = true;
                     break;
                 }
-                ctl.click_selector(selector).unwrap_or_else(|e| fail(ctl, ws, sc, selector, &e.0));
+                ctl.click_selector(selector)
+                    .unwrap_or_else(|e| fail(ctl, ws, sc, selector, &e.0));
                 if ctl.wait_eval(&checked, Duration::from_secs(2)).is_ok() {
                     done = true;
                     break;
                 }
             }
             if !done {
-                fail(ctl, ws, sc, selector, "control never became checked after three clicks");
+                fail(
+                    ctl,
+                    ws,
+                    sc,
+                    selector,
+                    "control never became checked after three clicks",
+                );
             }
         }
         let agree = "return (() => { const b = [...document.querySelectorAll('.rk-legal-gate button')].find((x) => x.textContent.trim() === 'Agree & continue' && !x.disabled); if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()";
         let point = ctl
             .wait_eval(agree, Duration::from_secs(10))
             .unwrap_or_else(|e| fail(ctl, ws, sc, "Agree & continue enabled", &e.0));
-        let (x, y) = (point[0].as_f64().unwrap_or(0.0), point[1].as_f64().unwrap_or(0.0));
-        ctl.click(x, y, "left", 1).unwrap_or_else(|e| fail(ctl, ws, sc, "click Agree & continue", &e.0));
+        let (x, y) = (
+            point[0].as_f64().unwrap_or(0.0),
+            point[1].as_f64().unwrap_or(0.0),
+        );
+        ctl.click(x, y, "left", 1)
+            .unwrap_or_else(|e| fail(ctl, ws, sc, "click Agree & continue", &e.0));
     }
     ctl.wait_eval("return !!document.querySelector('[data-vr-content-plane]') && !document.querySelector('.rk-legal-gate')", Duration::from_secs(30))
         .unwrap_or_else(|e| fail(ctl, ws, sc, "workspace after legal gate", &e.0));
@@ -196,7 +258,8 @@ fn query(cwd: &Path, db: &Path, sql: &str) -> String {
     wal.push("-wal");
     let wal = PathBuf::from(wal);
     if wal.exists() {
-        std::fs::copy(&wal, copy_dir.join("copy.db-wal")).expect("copy write-ahead log for the query");
+        std::fs::copy(&wal, copy_dir.join("copy.db-wal"))
+            .expect("copy write-ahead log for the query");
     }
     let out = Command::new("sqlite3")
         .current_dir(cwd)
@@ -220,7 +283,11 @@ fn snapshot(ws: &QaWorkspace, db: &Path) -> Value {
     let migration_rows: i64 = query(&ws.home, db, "select count(*) from _migrations")
         .parse()
         .expect("_migrations row count is an integer");
-    let names = query(&ws.home, db, "select name from sqlite_master where type='table' and name not like 'sqlite_%'");
+    let names = query(
+        &ws.home,
+        db,
+        "select name from sqlite_master where type='table' and name not like 'sqlite_%'",
+    );
     let mut tables = BTreeMap::new();
     for name in names.lines().filter(|n| !n.is_empty()) {
         let quoted = format!("\"{}\"", name.replace('"', "\"\""));
@@ -240,7 +307,11 @@ fn ensure_no_loss(ws: &QaWorkspace, before: &Value, after: &Value) {
     for (name, rows) in old {
         let now = new.get(name).and_then(Value::as_i64);
         ensure(ws, now.is_some(), &format!("table {name} disappeared"));
-        ensure(ws, now.unwrap_or(0) >= rows.as_i64().unwrap_or(0), &format!("table {name} lost rows"));
+        ensure(
+            ws,
+            now.unwrap_or(0) >= rows.as_i64().unwrap_or(0),
+            &format!("table {name} lost rows"),
+        );
     }
 }
 
@@ -255,6 +326,56 @@ fn is_stamped_corrupt_name(name: &str) -> bool {
         .is_some_and(|digits| !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
 }
 
+/// Remove every row of every user table from the seed COPY (never the user's own file), keeping
+/// the schema and `_migrations`. Also proves afterwards that no path-bearing row is left.
+fn scrub_user_rows(ws: &QaWorkspace, db: &Path) {
+    let tables = Command::new("sqlite3")
+        .current_dir(&ws.home)
+        .arg(db)
+        .arg("select name from sqlite_master where type='table' and name not like 'sqlite_%' and name <> '_migrations'")
+        .output()
+        .expect("list seed tables");
+    assert!(
+        tables.status.success(),
+        "sqlite3 could not list the seed's tables"
+    );
+    let mut sql = String::from("PRAGMA journal_mode=DELETE;");
+    let names: Vec<String> = String::from_utf8_lossy(&tables.stdout)
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    for name in &names {
+        sql.push_str(&format!("DELETE FROM \"{}\";", name.replace('"', "")));
+    }
+    sql.push_str("VACUUM;");
+    let out = Command::new("sqlite3")
+        .current_dir(&ws.home)
+        .arg(db)
+        .arg(&sql)
+        .output()
+        .expect("scrub seed rows");
+    assert!(
+        out.status.success(),
+        "sqlite3 could not remove the seed's rows: {}",
+        String::from_utf8_lossy(&out.stderr).trim()
+    );
+    for name in &names {
+        let left = Command::new("sqlite3")
+            .current_dir(&ws.home)
+            .arg(db)
+            .arg(format!(
+                "select count(*) from \"{}\"",
+                name.replace('"', "")
+            ))
+            .output()
+            .expect("count scrubbed rows");
+        assert!(
+            String::from_utf8_lossy(&left.stdout).trim() == "0",
+            "seed table {name} still holds rows after the scrub"
+        );
+    }
+}
+
 /// One upgrade case: a fresh QA workspace whose debug data directory holds `src` as `viewright.db`,
 /// then launched, verified, stopped, and read back.
 fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool) -> Value {
@@ -265,6 +386,18 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
     // Only the main file is copied. The workspace is fresh, so no -wal, -shm or -journal sidecar exists.
     std::fs::copy(src, &db).expect("copy the seed to the debug database path");
     let seed_sha = sha256_hex(src);
+    // A real user's database remembers their recent files, open tabs, pins and expanded folders.
+    // Launched as it is, the app would restore that session and reach for those files (iCloud
+    // Drive, Documents, Desktop), raising a system permission prompt on the user's screen. So a
+    // real seed keeps its schema and migration state only: every user row is removed first.
+    if !matches!(kind, Kind::Corrupt) {
+        if !sqlite {
+            let _ = std::fs::remove_file(&db);
+            sc.note(format!("{label} case skipped: sqlite3 is missing, and a real seed is never launched with its rows"));
+            return json!({"case": label, "skipped": "sqlite3 missing: seed rows could not be removed"});
+        }
+        scrub_user_rows(&ws, &db);
+    }
 
     // Read the copy before launch. A corrupt seed cannot be queried, so it has no "before" record.
     let want_before = match kind {
@@ -277,7 +410,11 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
         _ => None,
     };
     if let (Some(snap), Some(want)) = (&before, want_before) {
-        ensure(&ws, snap["maxVersion"] == json!(want), &format!("seed holds migration version {want} before launch"));
+        ensure(
+            &ws,
+            snap["maxVersion"] == json!(want),
+            &format!("seed holds migration version {want} before launch"),
+        );
     }
 
     // a. The opened document, written under the QA home (it is what the launch opens).
@@ -287,18 +424,29 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
     std::fs::write(&target, "# Alpha\n\nfirst\n").expect("write a.md");
 
     // b. Launch hidden with the file queued through the debug-only open key (rightkit-qa cannot pass argv).
+    refuse_prompting_path("the QA home", &ws.home);
     let spec = LaunchSpec {
         binary: app_binary(),
         mode: Mode::Hidden,
         env: vec![
-            ("RIGHTKIT_VIEWRIGHT_QA_OPEN".into(), target.to_string_lossy().into_owned()),
-            ("RIGHTKIT_VIEWRIGHT_QA_HOME".into(), ws.home.to_string_lossy().into_owned()),
-            ("RIGHTKIT_VIEWRIGHT_QA_DATA_DIR".into(), qa_data_root(&ws).to_string_lossy().into_owned()),
+            (
+                "RIGHTKIT_VIEWRIGHT_QA_OPEN".into(),
+                target.to_string_lossy().into_owned(),
+            ),
+            (
+                "RIGHTKIT_VIEWRIGHT_QA_HOME".into(),
+                ws.home.to_string_lossy().into_owned(),
+            ),
+            (
+                "RIGHTKIT_VIEWRIGHT_QA_DATA_DIR".into(),
+                qa_data_root(&ws).to_string_lossy().into_owned(),
+            ),
         ],
         startup_timeout: Duration::from_secs(120),
         label: "ViewRight".into(),
     };
-    let ctl = control::launch(&spec, &ws, sc.tracker()).expect("launch viewright (qa-native build?)");
+    let ctl =
+        control::launch(&spec, &ws, sc.tracker()).expect("launch viewright (qa-native build?)");
     let _ = ctl.eval(ERROR_RECORDER);
     let _ = ctl.set_viewport(1440, 900);
     accept_legal_gate(&ctl, &ws, sc);
@@ -325,18 +473,31 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
         .flatten()
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .collect();
-    let corrupt_any: Vec<String> = names.iter().filter(|n| n.starts_with(CORRUPT_PREFIX)).cloned().collect();
-    let corrupt_stamped: Vec<String> = corrupt_any.iter().filter(|n| is_stamped_corrupt_name(n)).cloned().collect();
+    let corrupt_any: Vec<String> = names
+        .iter()
+        .filter(|n| n.starts_with(CORRUPT_PREFIX))
+        .cloned()
+        .collect();
+    let corrupt_stamped: Vec<String> = corrupt_any
+        .iter()
+        .filter(|n| is_stamped_corrupt_name(n))
+        .cloned()
+        .collect();
     let mut quarantined_sha = None;
 
     match kind {
         Kind::Current | Kind::Older => {
             ensure(
                 &ws,
-                !log.lines().any(|l| l.contains("quarantin") || l.contains("integrity")),
+                !log.lines()
+                    .any(|l| l.contains("quarantin") || l.contains("integrity")),
                 "no quarantine or integrity line in the app log",
             );
-            ensure(&ws, corrupt_any.is_empty(), "no viewright.db.corrupt-* file in the data directory");
+            ensure(
+                &ws,
+                corrupt_any.is_empty(),
+                "no viewright.db.corrupt-* file in the data directory",
+            );
         }
         Kind::Corrupt => {
             ensure(
@@ -349,7 +510,9 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
             // rewrites the header of a seed that is a real database failing the check. So the
             // quarantined file must hold at least the seed's bytes; only a seed SQLite never
             // touched (not a database at all) stays byte-identical.
-            let q_len = std::fs::metadata(dir.join(&corrupt_stamped[0])).map(|m| m.len()).unwrap_or(0);
+            let q_len = std::fs::metadata(dir.join(&corrupt_stamped[0]))
+                .map(|m| m.len())
+                .unwrap_or(0);
             let seed_len = std::fs::metadata(src).map(|m| m.len()).unwrap_or(u64::MAX);
             ensure(
                 &ws,
@@ -357,12 +520,20 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
                 "quarantined file holds the corrupt seed (same bytes, or the same database after the open)",
             );
             quarantined_sha = Some(q_sha);
-            ensure(&ws, db.is_file(), "a fresh viewright.db exists beside the quarantined file");
+            ensure(
+                &ws,
+                db.is_file(),
+                "a fresh viewright.db exists beside the quarantined file",
+            );
         }
     }
 
     if let Some(a) = &after {
-        ensure(&ws, a["maxVersion"] == json!(CURRENT_VERSION), &format!("max migration version is {CURRENT_VERSION} after launch"));
+        ensure(
+            &ws,
+            a["maxVersion"] == json!(CURRENT_VERSION),
+            &format!("max migration version is {CURRENT_VERSION} after launch"),
+        );
     }
     if let (Some(b), Some(a)) = (&before, &after) {
         ensure_no_loss(&ws, b, a);
@@ -370,7 +541,11 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
         let rows_after = a["migrationRows"].as_i64().unwrap_or(0);
         match kind {
             // Nothing re-run: the migration bookkeeping is byte-for-byte the same row count.
-            Kind::Current => ensure(&ws, rows_after == rows_before, "_migrations row count unchanged on a current database"),
+            Kind::Current => ensure(
+                &ws,
+                rows_after == rows_before,
+                "_migrations row count unchanged on a current database",
+            ),
             // Migration 5 is the only one that runs on the older fixture, so exactly one row is added.
             Kind::Older => ensure(
                 &ws,
@@ -381,8 +556,16 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
         }
     }
     let pinned_kind = if kind == Kind::Older && sqlite {
-        let col = query(&ws.home, &db, "select count(*) from pragma_table_info('pinned_files') where name = 'kind'");
-        ensure(&ws, col == "1", "migration 5 added pinned_files.kind on the older database");
+        let col = query(
+            &ws.home,
+            &db,
+            "select count(*) from pragma_table_info('pinned_files') where name = 'kind'",
+        );
+        ensure(
+            &ws,
+            col == "1",
+            "migration 5 added pinned_files.kind on the older database",
+        );
         Some(true)
     } else {
         None
@@ -403,7 +586,9 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
 }
 
 fn seed_env(name: &str) -> Option<PathBuf> {
-    std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from)
+    std::env::var_os(name)
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
 }
 
 fn upgrade(h: &Harness) {
@@ -429,16 +614,12 @@ fn upgrade(h: &Harness) {
             }
         }
 
-        // The corrupt case always runs: without a seed, it writes generated garbage that is not SQLite.
-        let corrupt_src = match seed_env("VIEWRIGHT_QA_SEED_CORRUPT") {
-            Some(src) => src,
-            None => {
-                let garbage = sc.dir().join("generated-corrupt.bin");
-                let bytes: Vec<u8> = b"not a SQLite database\n".iter().cycle().take(GARBAGE_BYTES).copied().collect();
-                std::fs::write(&garbage, &bytes).expect("write generated corrupt seed");
-                garbage
-            }
-        };
+        // The corrupt case always runs, on generated garbage that is not SQLite. A real corrupt
+        // database is never used: it would carry a user's file paths, and a database the app
+        // managed to open would restore them.
+        let corrupt_src = sc.dir().join("generated-corrupt.bin");
+        let bytes: Vec<u8> = b"not a SQLite database\n".iter().cycle().take(GARBAGE_BYTES).copied().collect();
+        std::fs::write(&corrupt_src, &bytes).expect("write generated corrupt seed");
         cases.push(upgrade_case(sc, "corrupt", Kind::Corrupt, &corrupt_src, sqlite));
 
         let metrics = json!({ "cases": cases });
