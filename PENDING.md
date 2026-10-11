@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T21:50:51+0530
+Last updated: 2026-10-11T21:59:49+0530
 
 **Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
@@ -21,7 +21,7 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 
 | # | Item | State |
 |---|---|---|
-| 7 | Mac dev build of the current source installed in /Applications | done-unverified: /Applications/ViewRight.app installed 2026-10-11 15:13 from an uncommitted working tree; rebuild from `1ae05c5c` or later not yet started (after the Windows build, one broker request at a time) |
+| 7 | Mac dev build of the current source installed in /Applications | in progress: `right-release dev` building from committed head `8bf763e1` (started 21:52); the installed build of 15:13 came from an uncommitted tree |
 | 8 | "Tabs + Explorer shell redesign" | done-unverified: in source and in the installed Mac dev build; seen working in the debug real-app run (screenshot shows fused chrome, top tabs, Recent and Locations explorer). Installed check unproven (#13) |
 | 9 | Windows dev build refreshed to the current head (installed one is `ebcf0feb`) | not started: after #12 |
 
