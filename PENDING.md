@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T14:40:53+0530
+Last updated: 2026-10-11T14:42:49+0530
 
 # ViewRight: pending to a build Adrian would call ready
 
@@ -19,7 +19,7 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 
 | # | Item | State |
 |---|---|---|
-| 7 | Mac dev build of the current source installed in /Applications (installed app is from 2026-10-06) | in progress: `right-release dev --platform mac` building from `1010dd3c` |
+| 7 | Mac dev build of the current source installed in /Applications (installed app is from 2026-10-06) | in progress: first build failed after 45 min in the compiler cache (could not list the Rust toolchain directory, which exists); reported to RightKit; one retry running |
 | 8 | "Tabs + Explorer shell redesign" | blocked on #7: lane confirmed all redesign code is in source since `4d7e0008`; only install and installed check remain |
 | 9 | Windows dev build refreshed to the current head (installed one is `ebcf0feb`) | not started |
 
