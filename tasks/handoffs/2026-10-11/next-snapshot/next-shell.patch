@@ -1,0 +1,921 @@
+diff --git a/src-tauri/src/binary_stream.rs b/src-tauri/src/binary_stream.rs
+index 2f67412..a2dcd20 100644
+--- a/src-tauri/src/binary_stream.rs
++++ b/src-tauri/src/binary_stream.rs
+@@ -1,161 +1,72 @@
+-use std::path::Path;
++use std::sync::OnceLock;
+ 
+-use tauri::http::{header, Method, Request, Response, StatusCode};
++use rightkit_shell::stream::{self, StreamEvent, StreamEventKind, StreamPolicy};
++use tauri::http::{Request, Response};
+ 
+-use crate::documents::{document_mime, format_of};
++use crate::documents::{document_mime, openable_extensions};
+ use crate::path_broker::PathBroker;
+-use crate::stream_http::{
+-    cors_builder, finish, method_gate_status, parse_range, ranged_builder, read_range,
+-};
+ 
+ const MAX_BINARY_BYTES: u64 = 150 * 1024 * 1024;
+ const MAX_IMAGE_BYTES: u64 = 50 * 1024 * 1024;
+ 
+-fn max_stream_bytes(path: &Path) -> Option<u64> {
+-    match format_of(&path.to_string_lossy()) {
+-        "pdf" | "docx" => Some(MAX_BINARY_BYTES),
+-        "image" => Some(MAX_IMAGE_BYTES),
+-        _ => None,
+-    }
++/// Extensions the stream serves: exactly the document formats that have a stream MIME (PDF, DOCX
++/// and the image formats), so the table in `shared/document_formats.tsv` stays the one source.
++fn stream_extensions() -> Vec<String> {
++    openable_extensions()
++        .iter()
++        .filter(|ext| document_mime(&format!("a.{ext}")).is_some())
++        .map(|ext| (*ext).to_string())
++        .collect()
+ }
+ 
+-fn token_from_request(request: &Request<Vec<u8>>) -> Option<String> {
+-    let token = request.uri().path().trim_start_matches('/').trim();
+-    (!token.is_empty()).then(|| token.to_string())
++/// Feed the debug-only PDF benchmark counters (`pdf_bench_stream_stats`) from the shared stream's
++/// events. Resource size, HEAD, range, full and rejected-range counts are PDF-only; ranged bytes
++/// were never PDF-gated, so they are not now.
++fn record_bench(event: &StreamEvent) {
++    use StreamEventKind::*;
++    let pdf = event.mime == "application/pdf";
++    match event.kind {
++        Resolved { size } if pdf => crate::pdf_bench::record_resource_size(size),
++        Head { .. } if pdf => crate::pdf_bench::record_head_request(),
++        RangeServed { .. } if pdf => crate::pdf_bench::record_range_request(),
++        FullServed { .. } if pdf => crate::pdf_bench::record_full_request(),
++        RangeRejected { .. } if pdf => {
++            // A rejected range was also counted as a range request (GET) before it was parsed; the
++            // event carries no method, so a rejected HEAD range is counted as a GET here.
++            crate::pdf_bench::record_range_request();
++            crate::pdf_bench::record_rejected_range();
++        }
++        BytesRead { bytes, ranged } if ranged => crate::pdf_bench::record_range_bytes(bytes),
++        BytesRead { bytes, .. } if pdf => crate::pdf_bench::record_full_bytes(bytes),
++        _ => {}
++    }
+ }
+ 
+-fn empty_response(status: StatusCode) -> Response<Vec<u8>> {
+-    finish(
+-        cors_builder(status).header(
+-            header::ACCESS_CONTROL_EXPOSE_HEADERS,
+-            "Accept-Ranges, Content-Length, Content-Range",
+-        ),
+-        Vec::new(),
+-    )
++/// What `viewright-stream://` serves: PDF/DOCX up to 150 MB, images up to 50 MB, nothing else.
++fn policy() -> &'static StreamPolicy {
++    static POLICY: OnceLock<StreamPolicy> = OnceLock::new();
++    POLICY.get_or_init(|| {
++        StreamPolicy {
++            max_bytes: MAX_BINARY_BYTES,
++            extensions: Some(stream_extensions()),
++            ..StreamPolicy::default()
++        }
++        .with_kind_cap("image", MAX_IMAGE_BYTES)
++        .observer(record_bench)
++    })
+ }
+ 
+-/// Serve a `viewright-stream://` request. All of the validation up front (token resolution, mime,
+-/// stat, range parsing) is cheap and stays synchronous on the calling thread. Only the actual file
+-/// body — a range slice or, for non-range GETs, the whole file (up to 150 MB) — is heavy, so those
+-/// two branches hand off to a dedicated OS thread and call `respond` from there instead of blocking
+-/// the caller. `respond` is generic (not the concrete `tauri::UriSchemeResponder`, which callers
++/// Serve a `viewright-stream://` request through the shared `rightkit_shell::stream::serve`: token
++/// resolution, mime, stat and range parsing stay synchronous on the calling thread, and only the
++/// file body (a range slice or the whole file) is read on a dedicated OS thread, which then calls
++/// `respond`. `respond` is generic (not the concrete `tauri::UriSchemeResponder`, which callers
+ /// can't construct) so this stays unit-testable without a live Tauri app; `lib.rs` wires the real
+ /// responder in with `register_asynchronous_uri_scheme_protocol`.
+ pub fn serve_token_request<F>(broker: &PathBroker, request: &Request<Vec<u8>>, respond: F)
+ where
+     F: FnOnce(Response<Vec<u8>>) + Send + 'static,
+ {
+-    if let Some(status) = method_gate_status(request.method()) {
+-        return respond(empty_response(status));
+-    }
+-    let Some(token) = token_from_request(request) else {
+-        return respond(empty_response(StatusCode::BAD_REQUEST));
+-    };
+-    let Ok(target) = broker.resolve_stream_token(&token) else {
+-        return respond(empty_response(StatusCode::FORBIDDEN));
+-    };
+-    let Some(mime) = document_mime(&target.path.to_string_lossy()) else {
+-        return respond(empty_response(StatusCode::UNSUPPORTED_MEDIA_TYPE));
+-    };
+-    let Ok(meta) = std::fs::metadata(&target.path) else {
+-        return respond(empty_response(StatusCode::NOT_FOUND));
+-    };
+-    let Some(max_bytes) = max_stream_bytes(&target.path) else {
+-        return respond(empty_response(StatusCode::UNSUPPORTED_MEDIA_TYPE));
+-    };
+-    if !meta.is_file() || meta.len() > max_bytes {
+-        return respond(empty_response(StatusCode::PAYLOAD_TOO_LARGE));
+-    }
+-    let total = meta.len();
+-    let bench_pdf = mime == "application/pdf";
+-    if bench_pdf {
+-        crate::pdf_bench::record_resource_size(total);
+-    }
+-    let is_head = request.method() == Method::HEAD;
+-    let path = target.path;
+-
+-    if let Some(range_header) = request.headers().get(header::RANGE) {
+-        if bench_pdf {
+-            if is_head {
+-                crate::pdf_bench::record_head_request();
+-            } else {
+-                crate::pdf_bench::record_range_request();
+-            }
+-        }
+-        let Ok(range_text) = range_header.to_str() else {
+-            if bench_pdf {
+-                crate::pdf_bench::record_rejected_range();
+-            }
+-            return respond(empty_response(StatusCode::RANGE_NOT_SATISFIABLE));
+-        };
+-        let Some((start, end)) = parse_range(range_text, total) else {
+-            if bench_pdf {
+-                crate::pdf_bench::record_rejected_range();
+-            }
+-            return respond(finish(
+-                Response::builder()
+-                    .status(StatusCode::RANGE_NOT_SATISFIABLE)
+-                    .header(header::CONTENT_RANGE, format!("bytes */{total}"))
+-                    .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+-                    .header(
+-                        header::ACCESS_CONTROL_EXPOSE_HEADERS,
+-                        "Accept-Ranges, Content-Length, Content-Range",
+-                    ),
+-                Vec::new(),
+-            ));
+-        };
+-        if is_head {
+-            return respond(finish(
+-                ranged_builder(StatusCode::PARTIAL_CONTENT, mime, end - start + 1).header(
+-                    header::CONTENT_RANGE,
+-                    format!("bytes {start}-{end}/{total}"),
+-                ),
+-                Vec::new(),
+-            ));
+-        }
+-        std::thread::spawn(move || {
+-            let response = match read_range(&path, start, end) {
+-                Ok(bytes) => {
+-                    crate::pdf_bench::record_range_bytes(bytes.len() as u64);
+-                    finish(
+-                        ranged_builder(StatusCode::PARTIAL_CONTENT, mime, end - start + 1).header(
+-                            header::CONTENT_RANGE,
+-                            format!("bytes {start}-{end}/{total}"),
+-                        ),
+-                        bytes,
+-                    )
+-                }
+-                Err(_) => empty_response(StatusCode::NOT_FOUND),
+-            };
+-            respond(response);
+-        });
+-        return;
+-    }
+-
+-    if is_head {
+-        if bench_pdf {
+-            crate::pdf_bench::record_head_request();
+-        }
+-        return respond(finish(
+-            ranged_builder(StatusCode::OK, mime, total),
+-            Vec::new(),
+-        ));
+-    }
+-    if bench_pdf {
+-        crate::pdf_bench::record_full_request();
+-    }
+-    std::thread::spawn(move || {
+-        let response = match std::fs::read(&path) {
+-            Ok(bytes) => {
+-                if bench_pdf {
+-                    crate::pdf_bench::record_full_bytes(bytes.len() as u64);
+-                }
+-                finish(ranged_builder(StatusCode::OK, mime, total), bytes)
+-            }
+-            Err(_) => empty_response(StatusCode::NOT_FOUND),
+-        };
+-        respond(response);
+-    });
++    stream::serve(broker.upstream(), policy(), request, respond);
+ }
+ 
+ #[cfg(test)]
+diff --git a/src-tauri/src/commands/apple_script.rs b/src-tauri/src/commands/apple_script.rs
+index 1fee4cc..6668a0d 100644
+--- a/src-tauri/src/commands/apple_script.rs
++++ b/src-tauri/src/commands/apple_script.rs
+@@ -15,9 +15,3 @@ where
+         Err(String::from_utf8_lossy(&output.stderr).trim().to_string())
+     }
+ }
+-
+-#[cfg(target_os = "macos")]
+-pub fn applescript_string(value: &str) -> String {
+-    let escaped = value.replace('\\', "\\\\").replace('"', "\\\"");
+-    format!("\"{escaped}\"")
+-}
+diff --git a/src-tauri/src/commands/clipboard.rs b/src-tauri/src/commands/clipboard.rs
+index a07e0ea..4d1d225 100644
+--- a/src-tauri/src/commands/clipboard.rs
++++ b/src-tauri/src/commands/clipboard.rs
+@@ -1,15 +1,12 @@
++use rightkit_shell::clipboard::{
++    clipboard_temp_dir, take_item_with, ClipboardItem, ClipboardOptions, ClipboardPolicy,
++    ImagePreference,
++};
+ use tauri::{AppHandle, Manager};
+ 
+ use crate::error::ViewRightError;
+ use crate::path_broker::PathBroker;
+ 
+-// CF_DIB blob -> complete BMP file; shared with `rightkit_shell`, byte for byte the same conversion.
+-#[cfg(target_os = "windows")]
+-use rightkit_shell::clipboard::dib_to_bmp;
+-
+-#[cfg(target_os = "macos")]
+-use super::apple_script::{applescript_string, run_osascript};
+-
+ /// What "Open from clipboard" / paste found on the clipboard. Tagged for the frontend: copied files
+ /// (CF_HDROP) win, then a bitmap (CF_DIB -> temp `.bmp`), then plain text (CF_UNICODETEXT).
+ #[derive(serde::Serialize)]
+@@ -24,281 +21,47 @@ pub enum ClipboardContent {
+     /// Nothing we can open.
+     Empty,
+ }
+-/// Grant every readable clipboard file path; `Some(Files)` when at least one grant lands.
+-#[cfg(any(target_os = "windows", target_os = "macos"))]
+-fn grant_clipboard_paths<P: AsRef<std::path::Path>>(
+-    broker: &PathBroker,
+-    paths: &[P],
+-) -> Option<ClipboardContent> {
+-    if paths.is_empty() {
+-        return None;
++
++/// The shared reader says `none` for an empty clipboard; the frontend has always been sent `empty`.
++impl From<ClipboardItem> for ClipboardContent {
++    fn from(item: ClipboardItem) -> Self {
++        match item {
++            ClipboardItem::Files { paths } => Self::Files { paths },
++            ClipboardItem::Image { path } => Self::Image { path },
++            ClipboardItem::Text { text } => Self::Text { text },
++            ClipboardItem::None => Self::Empty,
++        }
+     }
+-    let granted: Vec<String> = paths
+-        .iter()
+-        .filter_map(|p| broker.grant_existing_file_path(p).ok())
+-        .collect();
+-    (!granted.is_empty()).then_some(ClipboardContent::Files { paths: granted })
+ }
+ 
+ /// "Open from clipboard" / paste: inspect the platform clipboard and return the richest thing we can
+-/// open - files, then a bitmap/image, then text.
++/// open - files, then a bitmap/image, then text. The read, the temp-file write and the grants are
++/// `rightkit_shell::clipboard::take_item_with`; ViewRight keeps its temp folder
++/// (`<temp>/viewright-clipboard`, purged after an hour) and its Windows preference for `CF_DIB`
++/// (every copier offers it). Unknown pasteboard types are not copied (`custom_max_bytes` stays unset).
+ ///
+-/// The whole native-clipboard round trip (macOS: `osascript` subprocess spawns; Windows: OpenClipboard
+-/// + GlobalLock + copying the DIB blob) runs inside one `spawn_blocking` closure, off the IPC thread.
+-/// `PathBroker` state can't be moved into a `'static` blocking closure, so the closure re-resolves it
+-/// from the cloned `AppHandle` instead of capturing the `State<'_, PathBroker>` extractor. Each
+-/// platform's Open/Close (or process-spawn) sequence still runs start-to-finish on the single
+-/// blocking-pool thread the closure is scheduled on, so no OS resource crosses threads mid-sequence.
+-
++/// The whole native-clipboard round trip (macOS: NSPasteboard plus an `osascript` fallback; Windows:
++/// OpenClipboard + GlobalLock + copying the blobs) runs inside one `spawn_blocking` closure, off the
++/// IPC thread. `PathBroker` state can't be moved into a `'static` blocking closure, so the closure
++/// re-resolves it from the cloned `AppHandle` instead of capturing the `State<'_, PathBroker>`
++/// extractor.
+ #[tauri::command]
+ pub async fn read_clipboard_content(app: AppHandle) -> Result<ClipboardContent, ViewRightError> {
+     tauri::async_runtime::spawn_blocking(move || -> Result<ClipboardContent, ViewRightError> {
+         let broker = app.state::<PathBroker>();
+-        let broker = broker.inner();
+-        #[cfg(target_os = "windows")]
+-        {
+-            let paths = clipboard_file_paths().map_err(ViewRightError::Clipboard)?;
+-            if let Some(files) = grant_clipboard_paths(broker, &paths) {
+-                return Ok(files);
+-            }
+-            if let Some(path) =
+-                clipboard_image_to_temp_bmp(broker).map_err(ViewRightError::Clipboard)?
+-            {
+-                return Ok(ClipboardContent::Image { path });
+-            }
+-            if let Some(text) = clipboard_unicode_text().map_err(ViewRightError::Clipboard)? {
+-                if !text.is_empty() {
+-                    return Ok(ClipboardContent::Text { text });
+-                }
+-            }
+-            Ok(ClipboardContent::Empty)
+-        }
+-        #[cfg(target_os = "macos")]
+-        {
+-            let paths = macos_clipboard_file_paths();
+-            if let Some(files) = grant_clipboard_paths(broker, &paths) {
+-                return Ok(files);
+-            }
+-            if let Some(path) =
+-                macos_clipboard_image_to_temp_png(broker).map_err(ViewRightError::Clipboard)?
+-            {
+-                return Ok(ClipboardContent::Image { path });
+-            }
+-            if let Some(text) = macos_clipboard_text() {
+-                if !text.is_empty() {
+-                    return Ok(ClipboardContent::Text { text });
+-                }
+-            }
+-            Ok(ClipboardContent::Empty)
+-        }
+-        #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+-        {
+-            let _ = broker;
+-            Ok(ClipboardContent::Empty)
+-        }
++        let options = ClipboardOptions {
++            image_preference: ImagePreference::DibFirst,
++            ..ClipboardOptions::default()
++        };
++        take_item_with(
++            broker.upstream(),
++            &clipboard_temp_dir("viewright"),
++            ClipboardPolicy::default(),
++            &options,
++        )
++        .map(ClipboardContent::from)
++        .map_err(|e| ViewRightError::Clipboard(e.message().to_string()))
+     })
+     .await
+     .map_err(|e| ViewRightError::Other(e.to_string()))?
+ }
+-
+-#[cfg(target_os = "windows")]
+-fn clipboard_file_paths() -> Result<Vec<std::path::PathBuf>, String> {
+-    use windows::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, OpenClipboard};
+-    use windows::Win32::System::Ole::CF_HDROP;
+-    use windows::Win32::UI::Shell::{DragQueryFileW, HDROP};
+-
+-    unsafe {
+-        OpenClipboard(None).map_err(|e| e.to_string())?;
+-        let read = (|| -> Result<Vec<std::path::PathBuf>, String> {
+-            let handle = match GetClipboardData(CF_HDROP.0 as u32) {
+-                Ok(h) if !h.0.is_null() => h,
+-                _ => return Ok(Vec::new()),
+-            };
+-            let hdrop = HDROP(handle.0);
+-            let count = DragQueryFileW(hdrop, u32::MAX, None);
+-            let mut paths = Vec::with_capacity(count as usize);
+-            for i in 0..count {
+-                let len = DragQueryFileW(hdrop, i, None);
+-                if len == 0 {
+-                    continue;
+-                }
+-                let mut buf = vec![0u16; (len + 1) as usize];
+-                let written = DragQueryFileW(hdrop, i, Some(&mut buf));
+-                if written > 0 {
+-                    paths.push(std::path::PathBuf::from(String::from_utf16_lossy(
+-                        &buf[..written as usize],
+-                    )));
+-                }
+-            }
+-            Ok(paths)
+-        })();
+-        let _ = CloseClipboard();
+-        read
+-    }
+-}
+-
+-/// Read the raw CF_DIB blob (a BITMAPINFO + pixels - a BMP file minus its 14-byte file header).
+-#[cfg(target_os = "windows")]
+-fn clipboard_dib_bytes() -> Result<Option<Vec<u8>>, String> {
+-    use windows::Win32::System::Ole::CF_DIB;
+-
+-    unsafe {
+-        read_clipboard_global(CF_DIB.0 as u32, |ptr, size| {
+-            Some(std::slice::from_raw_parts(ptr, size).to_vec())
+-        })
+-    }
+-}
+-
+-/// Open the clipboard, copy the `format` global-memory blob out, and hand `decode` the raw
+-/// pointer/size. Owns the Open/Lock/Unlock/Close sequence both readers share; `decode` decides
+-/// how the bytes become a value.
+-///
+-/// # Safety
+-/// `decode` runs while `ptr` is a live `GlobalLock`ed clipboard buffer of `size` bytes; it must
+-/// copy out anything it keeps — the pointer is unlocked and the clipboard closed after it returns.
+-#[cfg(target_os = "windows")]
+-unsafe fn read_clipboard_global<T>(
+-    format: u32,
+-    decode: impl FnOnce(*const u8, usize) -> Option<T>,
+-) -> Result<Option<T>, String> {
+-    use windows::Win32::Foundation::HGLOBAL;
+-    use windows::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, OpenClipboard};
+-    use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
+-
+-    OpenClipboard(None).map_err(|e| e.to_string())?;
+-    let read = (|| {
+-        let handle = match GetClipboardData(format) {
+-            Ok(h) if !h.0.is_null() => h,
+-            _ => return Ok(None),
+-        };
+-        let hglobal = HGLOBAL(handle.0);
+-        let size = GlobalSize(hglobal);
+-        if size == 0 {
+-            return Ok(None);
+-        }
+-        let ptr = GlobalLock(hglobal);
+-        if ptr.is_null() {
+-            return Err("GlobalLock failed for clipboard data".to_string());
+-        }
+-        let decoded = decode(ptr as *const u8, size);
+-        let _ = GlobalUnlock(hglobal);
+-        Ok(decoded)
+-    })();
+-    let _ = CloseClipboard();
+-    read
+-}
+-
+-/// Read CF_UNICODETEXT as a Rust string (trimmed at the first NUL).
+-#[cfg(target_os = "windows")]
+-fn clipboard_unicode_text() -> Result<Option<String>, String> {
+-    use windows::Win32::System::Ole::CF_UNICODETEXT;
+-
+-    unsafe {
+-        read_clipboard_global(CF_UNICODETEXT.0 as u32, |ptr, size| {
+-            if size < 2 {
+-                return None;
+-            }
+-            let count = size / 2;
+-            let wide = std::slice::from_raw_parts(ptr as *const u16, count);
+-            let end = wide.iter().position(|&c| c == 0).unwrap_or(count);
+-            Some(String::from_utf16_lossy(&wide[..end]))
+-        })
+-    }
+-}
+-
+-/// A clipboard bitmap -> a granted temp `.bmp` path.
+-#[cfg(target_os = "windows")]
+-fn clipboard_image_to_temp_bmp(broker: &PathBroker) -> Result<Option<String>, String> {
+-    let Some(dib) = clipboard_dib_bytes()? else {
+-        return Ok(None);
+-    };
+-    let Some(bmp) = dib_to_bmp(&dib) else {
+-        return Ok(None);
+-    };
+-    let path = clipboard_temp_target("bmp")?;
+-    std::fs::write(&path, &bmp).map_err(|e| e.to_string())?;
+-    Ok(broker.grant_existing_file_path(&path).ok())
+-}
+-
+-/// Shared prologue for the platform image-to-temp helpers: create the clipboard temp dir, purge
+-/// stale files, and return a nanosecond-stamped target path with the given extension.
+-#[cfg(any(target_os = "windows", target_os = "macos"))]
+-fn clipboard_temp_target(ext: &str) -> Result<std::path::PathBuf, String> {
+-    let dir = std::env::temp_dir().join("viewright-clipboard");
+-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+-    rightkit_shell::clipboard::purge_stale(&dir, std::time::Duration::from_secs(3600));
+-    let stamp = std::time::SystemTime::now()
+-        .duration_since(std::time::UNIX_EPOCH)
+-        .map(|d| d.as_nanos())
+-        .unwrap_or(0);
+-    Ok(dir.join(format!("clipboard-{stamp}.{ext}")))
+-}
+-
+-#[cfg(target_os = "macos")]
+-fn macos_clipboard_file_paths() -> Vec<std::path::PathBuf> {
+-    let out = run_osascript([
+-        "use framework \"AppKit\"",
+-        "use scripting additions",
+-        "set pb to current application's NSPasteboard's generalPasteboard()",
+-        "set urlClass to current application's NSURL",
+-        "set urls to pb's readObjectsForClasses:{urlClass} options:(missing value)",
+-        "if urls is missing value then return \"\"",
+-        "set out to {}",
+-        "repeat with u in urls",
+-        "if (u's isFileURL()) as boolean then set end of out to (u's |path|()) as text",
+-        "end repeat",
+-        "set AppleScript's text item delimiters to linefeed",
+-        "return out as text",
+-    ])
+-    .unwrap_or_default();
+-    out.lines()
+-        .map(str::trim)
+-        .filter(|line| !line.is_empty())
+-        .map(std::path::PathBuf::from)
+-        .collect()
+-}
+-
+-#[cfg(target_os = "macos")]
+-fn macos_clipboard_text() -> Option<String> {
+-    let output = std::process::Command::new("/usr/bin/pbpaste")
+-        .arg("-Prefer")
+-        .arg("txt")
+-        .output()
+-        .ok()?;
+-    if !output.status.success() {
+-        return None;
+-    }
+-    let text = String::from_utf8_lossy(&output.stdout).to_string();
+-    (!text.is_empty()).then_some(text)
+-}
+-
+-#[cfg(target_os = "macos")]
+-fn macos_clipboard_image_to_temp_png(broker: &PathBroker) -> Result<Option<String>, String> {
+-    let path = clipboard_temp_target("png")?;
+-    let path_string = path.to_string_lossy().into_owned();
+-    let script = vec![
+-        "try".to_string(),
+-        "set imageData to (the clipboard as «class PNGf»)".to_string(),
+-        format!(
+-            "set outPath to POSIX file {}",
+-            applescript_string(&path_string)
+-        ),
+-        "set fileRef to open for access outPath with write permission".to_string(),
+-        "set eof fileRef to 0".to_string(),
+-        "write imageData to fileRef".to_string(),
+-        "close access fileRef".to_string(),
+-        "return \"ok\"".to_string(),
+-        "on error".to_string(),
+-        "try".to_string(),
+-        "close access outPath".to_string(),
+-        "end try".to_string(),
+-        "return \"\"".to_string(),
+-        "end try".to_string(),
+-    ];
+-    let wrote = run_osascript(script).unwrap_or_default() == "ok";
+-    if wrote && path.is_file() {
+-        return Ok(broker.grant_existing_file_path(&path).ok());
+-    }
+-    let _ = std::fs::remove_file(&path);
+-    Ok(None)
+-}
+diff --git a/src-tauri/src/lib.rs b/src-tauri/src/lib.rs
+index f7fc425..6ec1df7 100644
+--- a/src-tauri/src/lib.rs
++++ b/src-tauri/src/lib.rs
+@@ -18,13 +18,13 @@ mod pdf_bench;
+ mod persistence;
+ mod setup_recovery;
+ mod site_root;
+-mod startup_cache;
+-mod stream_http;
+ mod traffic_lights;
+ mod watcher;
+ 
+ use path_broker::PathBroker;
+ use persistence::Db;
++use rightkit_shell::frameless::TrafficLights;
++use rightkit_shell::startup_cache::{ensure_http_cache_dir_with, CacheDirOutcome};
+ use serde::Serialize;
+ use std::path::PathBuf;
+ use tauri::{DragDropEvent, Emitter, Manager, PhysicalPosition, Window, WindowEvent};
+@@ -203,16 +203,16 @@ pub fn run() {
+         configure_webview2_profile(app_paths::app_data_namespace());
+     }
+ 
+-    match startup_cache::ensure_http_cache_dir("app.viewright") {
+-        Ok(startup_cache::CacheDirOutcome::Created) => {
++    match ensure_http_cache_dir_with("app.viewright", dirs::cache_dir) {
++        Ok(CacheDirOutcome::Created) => {
+             eprintln!("ViewRight: created application cache directory");
+             logs::record("startup_cache_created", rightkit_logs::Level::Info);
+         }
+-        Ok(startup_cache::CacheDirOutcome::Repaired) => {
++        Ok(CacheDirOutcome::Repaired) => {
+             eprintln!("ViewRight: repaired application cache directory");
+             logs::record("startup_cache_repaired", rightkit_logs::Level::Warn);
+         }
+-        Ok(startup_cache::CacheDirOutcome::Existing) => {}
++        Ok(CacheDirOutcome::Existing) => {}
+         Err(error) => {
+             let message = format!("could not prepare application cache directory ({error})");
+             eprintln!("ViewRight: {message}");
+@@ -330,7 +330,7 @@ pub fn run() {
+         .manage(pending_open_paths)
+         .manage(WatcherState::default())
+         .manage(ExplorerWatchState::new())
+-        .manage(traffic_lights::TrafficLightState::default())
++        .manage(TrafficLights::default())
+         .manage(commands::PdfSaveTokenStore::default())
+         .setup(|app| {
+             logs::record("app_started", rightkit_logs::Level::Info);
+@@ -543,29 +543,17 @@ pub fn run() {
+             match event {
+                 WindowEvent::DragDrop(drag) => handle_drag_drop(window.app_handle(), window, drag),
+                 WindowEvent::Destroyed => mac_pdf_view::cleanup_window(window.app_handle(), window.label()),
+-                WindowEvent::Resized(_) => {
++                // macOS clears manual traffic-light positions on resize / fullscreen-exit (which
++                // refocuses the window), so re-assert the last-applied inset from those events.
++                WindowEvent::Resized(_) | WindowEvent::Focused(true) => {
+                     #[cfg(target_os = "macos")]
+                     {
+                         let app = window.app_handle();
+-                        if let (Some(state), Some(webview)) = (
+-                            app.try_state::<traffic_lights::TrafficLightState>(),
++                        if let (Some(lights), Some(webview)) = (
++                            app.try_state::<TrafficLights>(),
+                             app.get_webview_window(window.label()),
+                         ) {
+-                            traffic_lights::reapply(&webview, &state);
+-                        }
+-                    }
+-                }
+-                WindowEvent::Focused(true) => {
+-                    // macOS clears manual traffic-light positions on resize / fullscreen-exit (which
+-                    // refocuses the window), so re-assert the last-applied inset from those events.
+-                    #[cfg(target_os = "macos")]
+-                    {
+-                        let app = window.app_handle();
+-                        if let (Some(state), Some(webview)) = (
+-                            app.try_state::<traffic_lights::TrafficLightState>(),
+-                            app.get_webview_window(window.label()),
+-                        ) {
+-                            traffic_lights::reapply(&webview, &state);
++                            lights.handle_window_event(&webview, event);
+                         }
+                     }
+                 }
+diff --git a/src-tauri/src/startup_cache.rs b/src-tauri/src/startup_cache.rs
+deleted file mode 100644
+index 53b9834..0000000
+--- a/src-tauri/src/startup_cache.rs
++++ /dev/null
+@@ -1,17 +0,0 @@
+-use std::io;
+-
+-pub(crate) use rightkit_shell::startup_cache::CacheDirOutcome;
+-
+-/// Ensure Tauri's HTTP cookie cache is usable before the plugin initializes.
+-///
+-/// `create_dir_all` cannot replace a dangling symlink: it returns `AlreadyExists`, which makes
+-/// `tauri-plugin-http` abort application startup. Cache content is disposable, so malformed cache
+-/// entries are removed and recreated as a local directory; that repair is the shared
+-/// `rightkit_shell::startup_cache::ensure_cache_dir`. The root stays `dirs::cache_dir()`, the
+-/// resolver Tauri itself uses, so the repaired directory is always the one the plugin opens.
+-pub(crate) fn ensure_http_cache_dir(identifier: &str) -> io::Result<CacheDirOutcome> {
+-    let cache_root = dirs::cache_dir().ok_or_else(|| {
+-        io::Error::new(io::ErrorKind::NotFound, "user cache directory unavailable")
+-    })?;
+-    rightkit_shell::startup_cache::ensure_cache_dir(&cache_root.join(identifier))
+-}
+diff --git a/src-tauri/src/stream_http.rs b/src-tauri/src/stream_http.rs
+deleted file mode 100644
+index beac8f2..0000000
+--- a/src-tauri/src/stream_http.rs
++++ /dev/null
+@@ -1,79 +0,0 @@
+-//! Response helpers for the `viewright-stream://` ([`crate::binary_stream`]) custom protocol
+-//! handler. The `viewright-site://` handler ([`crate::site_root`]) now uses the shared
+-//! `rightkit_shell::site` server, so only the stream scheme still builds responses here.
+-
+-use std::fs::File;
+-use std::io::{Read, Seek, SeekFrom};
+-use std::path::Path;
+-
+-use tauri::http::response::Builder;
+-use tauri::http::{header, Method, Response, StatusCode};
+-
+-/// Last-resort fallback when a `Response::builder()...body(...)` call fails (a malformed header
+-/// value — programmer error, never expected in practice, but a release build aborts on panic, so
+-/// this path must not unwrap). Built directly from `Response::new`, which cannot fail.
+-pub(crate) fn internal_error_response() -> Response<Vec<u8>> {
+-    let mut response = Response::new(Vec::new());
+-    *response.status_mut() = StatusCode::INTERNAL_SERVER_ERROR;
+-    response
+-}
+-/// Finish a `Builder` into a `Response`, falling back to [`internal_error_response`] instead of
+-/// panicking if construction fails (e.g. a header value that turned out not to be valid ASCII).
+-pub(crate) fn finish(builder: Builder, body: Vec<u8>) -> Response<Vec<u8>> {
+-    builder
+-        .body(body)
+-        .unwrap_or_else(|_| internal_error_response())
+-}
+-
+-/// Shared method gate for both protocols: OPTIONS short-circuits and anything other than
+-/// GET/HEAD is refused. Returns the status to answer with, or `None` to keep handling.
+-pub(crate) fn method_gate_status(method: &Method) -> Option<StatusCode> {
+-    if method == Method::OPTIONS {
+-        return Some(StatusCode::NO_CONTENT);
+-    }
+-    if method != Method::GET && method != Method::HEAD {
+-        return Some(StatusCode::METHOD_NOT_ALLOWED);
+-    }
+-    None
+-}
+-
+-/// The CORS headers both protocols emit on every response, errors included. Returns the builder
+-/// so a caller can layer protocol-specific headers on top before [`finish`].
+-pub(crate) fn cors_builder(status: StatusCode) -> Builder {
+-    Response::builder()
+-        .status(status)
+-        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+-        .header(header::ACCESS_CONTROL_ALLOW_METHODS, "GET, HEAD, OPTIONS")
+-        .header(header::ACCESS_CONTROL_ALLOW_HEADERS, "Range")
+-}
+-
+-/// The shared body-response header set: mime, length, range support, no caching, and the
+-/// `Access-Control-Expose-Headers` list pdf.js needs to read `Content-Range` back.
+-pub(crate) fn ranged_builder(status: StatusCode, mime: &str, len: u64) -> Builder {
+-    Response::builder()
+-        .status(status)
+-        .header(header::CONTENT_TYPE, mime)
+-        .header(header::ACCEPT_RANGES, "bytes")
+-        .header(header::CONTENT_LENGTH, len.to_string())
+-        .header(header::CACHE_CONTROL, "no-store")
+-        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+-        .header(
+-            header::ACCESS_CONTROL_EXPOSE_HEADERS,
+-            "Accept-Ranges, Content-Length, Content-Range",
+-        )
+-}
+-
+-/// The shared single-range parser: `bytes=start-end` / `bytes=start-` / `bytes=-suffix` against a
+-/// known length, inclusive `(start, end)`; multi-range requests and empty bodies are refused.
+-pub(crate) use rightkit_shell::stream::parse_range;
+-
+-/// Read the inclusive `[start, end]` slice of `path`.
+-pub(crate) fn read_range(path: &Path, start: u64, end: u64) -> Result<Vec<u8>, String> {
+-    let mut file = File::open(path).map_err(|e| e.to_string())?;
+-    file.seek(SeekFrom::Start(start))
+-        .map_err(|e| e.to_string())?;
+-    let len = (end - start + 1) as usize;
+-    let mut buf = vec![0; len];
+-    file.read_exact(&mut buf).map_err(|e| e.to_string())?;
+-    Ok(buf)
+-}
+diff --git a/src-tauri/src/traffic_lights.rs b/src-tauri/src/traffic_lights.rs
+index 9573c2a..39aefb5 100644
+--- a/src-tauri/src/traffic_lights.rs
++++ b/src-tauri/src/traffic_lights.rs
+@@ -3,18 +3,17 @@
+ //! ViewRight's window uses an overlay title bar (see tauri.macos.conf.json), so the native lights sit
+ //! at the window's top-left. When the sidebar is EXPANDED they stay at the macOS-default corner spot;
+ //! when it COLLAPSES to the thin rail, the rail's full-height divider line would otherwise bisect them,
+-//! so we shift them right of that line. The default positions are captured once (the first time we
+-//! apply) and every later position is computed as `default + offset`, so toggling back to expanded
+-//! restores the exact corner placement. macOS re-lays-out the buttons on resize/refocus (e.g. after
+-//! fullscreen), so `reapply` is called from those window events to keep the offset stuck.
++//! so we shift them right of that line. The offset mechanics (capture the default positions once,
++//! apply `default + offset`, re-assert after AppKit resets them on resize / fullscreen) are
++//! `rightkit_shell::frameless::TrafficLights`; `lib.rs` manages one and forwards window events to it.
++//! What stays here is ViewRight's command and its collapsed-rail inset.
+ 
++use rightkit_shell::frameless::TrafficLights;
+ use tauri::{State, WebviewWindow};
+ 
+-#[derive(Default)]
+-pub struct TrafficLightState {
+-    #[cfg(target_os = "macos")]
+-    inner: macos::Inner,
+-}
++/// Horizontal shift (px) applied to every traffic-light button when collapsed. The thin rail is
++/// 48px wide; shifting by this keeps the cluster clear to the right of the rail's border line.
++const COLLAPSED_INSET_X: f64 = 50.0;
+ 
+ /// Tell the native window whether the sidebar is collapsed, so the traffic lights can be inset past the
+ /// rail's divider line (collapsed) or returned to the corner (expanded). No-op off macOS.
+@@ -22,124 +21,9 @@ pub struct TrafficLightState {
+ pub fn set_window_collapsed(
+     collapsed: bool,
+     window: WebviewWindow,
+-    state: State<'_, TrafficLightState>,
++    lights: State<'_, TrafficLights>,
+ ) {
+-    #[cfg(target_os = "macos")]
+-    macos::apply(&window, collapsed, &state.inner);
+-    #[cfg(not(target_os = "macos"))]
+-    {
+-        let _ = (collapsed, window, state);
+-    }
+-}
+-
+-/// Re-assert the last-applied traffic-light position (macOS clears it on resize/fullscreen). No-op off
+-/// macOS or before the first `set_window_collapsed`.
+-#[cfg(target_os = "macos")]
+-pub fn reapply(window: &WebviewWindow, state: &TrafficLightState) {
+-    macos::reapply(window, &state.inner);
+-}
+-
+-#[cfg(target_os = "macos")]
+-mod macos {
+-    use objc2_app_kit::{NSWindow, NSWindowButton};
+-    use objc2_foundation::NSPoint;
+-    use std::sync::Mutex;
+-    use tauri::WebviewWindow;
+-
+-    /// Horizontal shift (px) applied to every traffic-light button when collapsed. The thin rail is
+-    /// 48px wide; shifting by this keeps the cluster clear to the right of the rail's border line.
+-    const COLLAPSED_INSET_X: f64 = 50.0;
+-
+-    const KINDS: [NSWindowButton; 3] = [
+-        NSWindowButton::CloseButton,
+-        NSWindowButton::MiniaturizeButton,
+-        NSWindowButton::ZoomButton,
+-    ];
+-
+-    #[derive(Default)]
+-    pub struct Inner {
+-        /// Captured macOS-default origins of the three buttons (close, min, zoom). `None` until first
+-        /// applied — captured exactly once, while the buttons are still at their untouched positions.
+-        defaults: Mutex<Option<[NSPoint; 3]>>,
+-        collapsed: Mutex<bool>,
+-    }
+-
+-    fn ns_window(window: &WebviewWindow) -> Option<&NSWindow> {
+-        let ptr = window.ns_window().ok()?;
+-        if ptr.is_null() {
+-            return None;
+-        }
+-        // SAFETY: Tauri hands us a live NSWindow pointer for this webview window; it outlives this call.
+-        Some(unsafe { &*(ptr as *const NSWindow) })
+-    }
+-
+-    pub fn apply(window: &WebviewWindow, collapsed: bool, inner: &Inner) {
+-        let Some(win) = ns_window(window) else { return };
+-
+-        let mut buttons = Vec::with_capacity(3);
+-        for kind in KINDS {
+-            match win.standardWindowButton(kind) {
+-                Some(button) => buttons.push(button),
+-                None => return,
+-            }
+-        }
+-
+-        {
+-            // `defaults`/`collapsed` are plain data (no invariant spans a lock hold beyond this
+-            // block), so a poisoned lock (a prior panicked holder) is safe to recover from rather
+-            // than cascade into an abort — matches the pattern in persistence.rs::Db::conn.
+-            let mut defaults = inner
+-                .defaults
+-                .lock()
+-                .unwrap_or_else(|poisoned| poisoned.into_inner());
+-            if defaults.is_none() {
+-                let mut origins = [NSPoint { x: 0.0, y: 0.0 }; 3];
+-                for (i, button) in buttons.iter().enumerate() {
+-                    origins[i] = button.frame().origin;
+-                }
+-                *defaults = Some(origins);
+-            }
+-        }
+-        let base = match *inner
+-            .defaults
+-            .lock()
+-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+-        {
+-            Some(origins) => origins,
+-            // Just captured above in this same call; only unreachable if that capture itself failed
+-            // silently, which it cannot (constructs and stores unconditionally).
+-            None => return,
+-        };
+-
+-        let dx = if collapsed { COLLAPSED_INSET_X } else { 0.0 };
+-        for (i, button) in buttons.iter().enumerate() {
+-            let origin = NSPoint {
+-                x: base[i].x + dx,
+-                y: base[i].y,
+-            };
+-            // Only the X origin changes; the macOS-chosen vertical centering is preserved.
+-            button.setFrameOrigin(origin);
+-        }
+-
+-        *inner
+-            .collapsed
+-            .lock()
+-            .unwrap_or_else(|poisoned| poisoned.into_inner()) = collapsed;
+-    }
+-
+-    pub fn reapply(window: &WebviewWindow, inner: &Inner) {
+-        // Only re-assert once we've captured defaults (i.e. applied at least once).
+-        let has_defaults = inner
+-            .defaults
+-            .lock()
+-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+-            .is_some();
+-        if has_defaults {
+-            let collapsed = *inner
+-                .collapsed
+-                .lock()
+-                .unwrap_or_else(|poisoned| poisoned.into_inner());
+-            apply(window, collapsed, inner);
+-        }
+-    }
++    let dx = if collapsed { COLLAPSED_INSET_X } else { 0.0 };
++    // Only the X origin changes; the macOS-chosen vertical centering is preserved.
++    lights.set_offset(&window, dx, 0.0);
+ }
