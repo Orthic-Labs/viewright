@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T19:07:45+0530
+Last updated: 2026-10-11T19:10:48+0530
 
 **Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
@@ -31,7 +31,7 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 |---|---|---|
 | 10 | Native acceptance on Mac | in progress, debug build, not installed: three real-app scenarios pass on Mac: shell (5,000-file folder, 5,016 sidebar rows, slowest probe 50 ms, tabs), formats (Markdown and text edited, saved and verified on disk with the rest of the file unchanged; PNG displayed; DOCX generated at test time opened in the paged editor with its text shown; HTML preview mounted; 5 tabs; no error alerts), PDF edit (earlier). Not covered: print. Installed acceptance unproven (#13) |
 | 11 | Installed native acceptance on Windows | blocked on RightKit ledger #56 (installed-package lane); debug-build scenarios are #12 |
-| 12 | Windows real-app scenarios (`src-tauri/qa-e2e`), debug build, not installed | in progress: with the freeze fix PDF edit passes; shell and formats got past the freeze and stopped where they look for their files in the sidebar, because Windows Home is the real user folder, not the QA home. Added a debug-only `RIGHTKIT_VIEWRIGHT_QA_HOME` key; rebuilding and rerunning on the Dell |
+| 12 | Windows real-app scenarios (`src-tauri/qa-e2e`), debug build, not installed | done-unverified (uncommitted working tree, one run): all three pass on the Dell at 19:10 with the freeze fix and the debug-only Home key: PDF edit 12.5 s, shell 30.8 s (self-link planted, 5,000-file folder), formats 30.9 s. Repeat run and commit pending |
 | 13 | Installed-package acceptance with identity binding, both platforms | blocked on RightKit ledger #56 |
 | 14 | Audit of the app against `docs/FEATURES.md` and `docs/ARCHITECTURE.md` | done: findings are items 23 to 27 |
 
