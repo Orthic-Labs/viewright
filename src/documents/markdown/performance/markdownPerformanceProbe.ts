@@ -24,7 +24,7 @@ export interface MarkdownPerformanceProbeOptions {
   readonly afterSample?: () => void;
 }
 
-/** M5 budgets from pending.md, kept local so probes cannot change app policy. */
+/** M5 budgets from docs/plans/2026-08-13-block-local-editing-repair.md, kept local so probes cannot change app policy. */
 export const M5_MARKDOWN_PERFORMANCE_BUDGETS: Readonly<
   Record<MarkdownPerformanceOperation, number>
 > = {

@@ -1,13 +1,13 @@
 /**
  * Performance event counters for the performance contract.
  *
- * Tracks the six dimensions named in pending.md:
+ * Tracks the six dimensions named in docs/plans/2026-08-13-block-local-editing-repair.md:
  *  source writes, parse/projection rebuilds, history entries,
  *  preview-generation changes, iframe loads, disk writes.
  *
  * The counters are global singletons so integration tests can
  * reset them, drive a user interaction sequence, then assert
- * exact event counts as per the table in pending.md.
+ * exact event counts as per the table in docs/plans/2026-08-13-block-local-editing-repair.md.
  *
  * Counters increment only on the commit boundary (Done) or
  * explicit save, never on pointer movement, draft typing, or

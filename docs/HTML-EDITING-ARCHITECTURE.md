@@ -175,7 +175,7 @@ garbage through `slice`. Containment must be asserted at application as well as 
 ## 8. History
 
 A full-document Visual mode was built (`15e917eb`) and deliberately removed in favour of the per-block
-overlay (`pending.md` §4); `HtmlDocument.test.tsx` guards its absence. The recorded reasons were
+overlay (`docs/plans/2026-08-13-block-local-editing-repair.md` §4); `HtmlDocument.test.tsx` guards its absence. The recorded reasons were
 preview ownership, revision correctness, and iframe/ProseMirror lifecycle across many tabs — not
 parsing or schema limits. Two have since been fixed independently: the tab MRU keep-alive, and the
 frozen-prop buffer-ownership bug. The third remains the open risk, and any reintroduction must

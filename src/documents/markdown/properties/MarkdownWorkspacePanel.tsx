@@ -603,7 +603,7 @@ export function MarkdownWorkspacePanel({
                   variant="scroll"
                   className="vr-capsule-scroll text-muted"
                 >
-                  {/* Global formatting toolbar — single owner per pending.md; survives focus via captureSelection */}
+                  {/* Global formatting toolbar — single owner per docs/plans/2026-08-13-block-local-editing-repair.md; survives focus via captureSelection */}
                   {(() => {
                     const lineReason = getLinePrefixDisabledReason();
                     const headingReason = activeDraft

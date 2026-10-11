@@ -1,7 +1,7 @@
 /**
  * Markdown image transactional helper.
  *
- * Implements the async state machine described in pending.md M3:
+ * Implements the async state machine described in docs/plans/2026-08-13-block-local-editing-repair.md M3:
  *   capture bookmark/revision -> Save As if needed -> save asset -> map bookmark -> insert -> commit
  * Any failed transition rolls back the asset.
  *
