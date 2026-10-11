@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T20:47:10+0530
+Last updated: 2026-10-11T20:48:15+0530
 
 **Resumed 2026-10-11 18:33. From 20:10: the 8 items blocked on unpublished Rust crates proceed now through the sanctioned `[patch.crates-io]` override to the RightKit consumer snapshot (RightKit commit 63820178), each marked `# RIGHTKIT OVERRIDE`; `rightkit-secrets` stays on published 0.1.2.**
 
@@ -46,7 +46,7 @@ Nothing from the port. (The sidebar freeze fix in the working tree is product wo
 |---|---|---|
 | Browser QA helper module (`scripts/qa-browser-functional-helpers.mjs`, 320 lines, 45 importing scripts) | `@rightkit/qa` 0.4.3 | RightKit ruled: adapt to 0.4.7 (with `@rightkit/qa-chrome` 0.1.5). Read from source, 0.4.7 covers 2 of 19 helpers; RightKit accepted an 11-item gap list in full and is building it as `@rightkit/qa` 0.4.8; adopt when it is on the registry. Five app-specific helpers stay in ViewRight by agreement. |
 
-## Full front-end suite on `eee07099`: running (3 suites done, 72 passed, 0 failed at 20:47); Windows scenarios on the same commit: building
+## Full front-end suite on `eee07099`: running (3 suites done, 97 passed, 0 failed at 20:48)
 
 | Package | From | To |
 |---|---|---|
@@ -118,11 +118,11 @@ RightKit crates not yet on crates.io resolve from `rk-snapshot/` (copy of RightK
 |---|---|---|
 | Mac | Real-app PDF edit scenario (`src-tauri/qa-e2e`, debug `qa-native`): replace text, add text, save, re-inspect saved file | Passed |
 | Mac | Rust fmt, clippy, tests at `bdcb173f` | Passed |
-| Mac | Real-app shell scenario (debug `qa-native`, not installed): 5,000-file folder revealed, sidebar and tabs driven, slowest responsiveness probe 50 ms | Passed (`1ae05c5c`) |
+| Mac | Real-app upgrade, shell, formats and PDF edit scenarios (debug `qa-native`, not installed) | Passed at `eee07099` 2026-10-11 20:37 |
 | Mac | Real-app formats scenario (debug `qa-native`, not installed): Markdown and text edit, save and on-disk check; image; HTML preview | Passed (`1ae05c5c`) |
 | Mac | Full front-end suite at `1ae05c5c` | Passed (exit 0, 14 suites, 353 journeys) |
 | Windows | Dev build of `ebcf0feb` compiled and installed; clippy and tests | Passed |
-| Windows | Real-app PDF edit, shell and formats scenarios (debug `qa-native`, not installed), working tree with the freeze fix | Three back-to-back rounds at 19:20: 9 of 9 passed (uncommitted working tree) |
+| Windows | Real-app PDF edit, shell and formats scenarios (debug `qa-native`, not installed) | Passed on the Dell at `eee07099` 2026-10-11 20:48 (port through the override: fs, db, ocr pin, shell, license); earlier 9 of 9 on the freeze fix |
 | Both | Installed-package acceptance | None (RightKit ledger #56) |
 
 Installed builds: Windows (Dell) has dev build 0.1.165 from `ebcf0feb`, installed 2026-10-11 02:27. Mac `/Applications/ViewRight.app` is a dev build of the port installed 2026-10-11 15:13 (0.1.165), built from the working tree at port head `1010dd3c` plus uncommitted product fixes; no installed acceptance yet.

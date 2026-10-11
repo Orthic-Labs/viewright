@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T20:47:10+0530
+Last updated: 2026-10-11T20:48:15+0530
 
 **Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
@@ -31,7 +31,7 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 |---|---|---|
 | 10 | Native acceptance on Mac | in progress, debug build, not installed: three real-app scenarios pass on Mac: shell (5,000-file folder, 5,016 sidebar rows, slowest probe 50 ms, tabs), formats (Markdown and text edited, saved and verified on disk with the rest of the file unchanged; PNG displayed; DOCX generated at test time opened in the paged editor with its text shown; HTML preview mounted; 5 tabs; no error alerts), PDF edit (earlier). Not covered: print. Installed acceptance unproven (#13) |
 | 11 | Installed native acceptance on Windows | blocked on RightKit ledger #56 (installed-package lane); debug-build scenarios are #12 |
-| 12 | Windows real-app scenarios (`src-tauri/qa-e2e`), debug build, not installed | done-unverified (uncommitted working tree): three back-to-back rounds on the Dell at 19:20, 9 of 9 passed (PDF edit, shell with self-link and 5,000-file folder, formats). Commit waits on the Mac full run |
+| 12 | Windows real-app scenarios (`src-tauri/qa-e2e`), debug build, not installed | done: PDF edit, shell and formats pass on the Dell at `eee07099` (20:48), after 9 of 9 on the freeze fix. The upgrade scenario is macOS-only (item 35) |
 | 13 | Installed-package acceptance with identity binding, both platforms | blocked on RightKit ledger #56 |
 | 14 | Audit of the app against `docs/FEATURES.md` and `docs/ARCHITECTURE.md` | done: findings are items 23 to 27 |
 
@@ -55,6 +55,7 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 | 32 | Browser QA: Chrome start timeout of 30 s is too short while the machine compiles (failed one full run at suite 9) | done-unverified: raised to 90 s; full run in progress |
 | 33 | Reveal cannot show a file whose ancestor folder is cut off by the 5,000-entry listing cap (seen with Windows Temp, 20,489 entries) | not started |
 | 34 | Browser QA: page navigation timed out at the 15 s call limit in two full runs (different journeys) | done-unverified: navigation calls get 60 s; the failed journey passes on rerun; full run pending |
+| 35 | Database upgrade check cannot run on Windows: the debug build's data directory ignores the QA home there | not started: needs a debug-only data-directory key like the Home one |
 
 ## Needs Adrian
 
