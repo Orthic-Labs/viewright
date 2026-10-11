@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T19:26:48+0530
+Last updated: 2026-10-11T19:31:04+0530
 
 **Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
@@ -42,7 +42,7 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 | 15 | "Thousands-case reduction" goal | in progress: count 44 confirmed. Left: policy file still marked "awaiting root review" though the gate already runs; HTML stale marker is item 29 |
 | 16 | `state.md` stale | done-unverified: refreshed by lane, committed this turn; remaining wrong lines are item 26 |
 | 17 | `docs/TESTING.md`: record the large-folder journey and the harness fixes | done: `1ae05c5c` |
-| 22 | Block-local editing repair plan (`docs/plans/2026-08-13-block-local-editing-repair.md`) | in progress: three decisions recorded in the plan (2026-10-11). To build: make the Interactive-to-Safe switch visible; add an "Edit in Source" action on ambiguous HTML targets; record measured memory per mounted tab beside the limit of 8. Smaller open items are listed in the plan |
+| 22 | Block-local editing repair plan (`docs/plans/2026-08-13-block-local-editing-repair.md`) | in progress: three decisions recorded in the plan. Patch prepared, unrun, applied after the running suite: "Edit in Source" action on the refusal toast (opens the source drawer at the target), and an info toast when a double-click switches Interactive to Safe; journey checks for both. Left after that: measured memory per mounted tab beside the limit of 8; smaller items listed in the plan |
 | 23 | No automated coverage: OCR run, PDF password prompt, clear recents, image folder paging, smart typography, link popover | in progress: clear recents, image paging, link popover covered (`1ae05c5c`). Left: smart typography step must check the rendered view (the live editor shows source characters by design); PDF password needs a committed encrypted fixture; OCR needs an image-only PDF and an OCR host command in the harness |
 | 24 | `PRODUCT.md` errors | done: F12, Ctrl+G, themes (four presets, eight accents), KaTeX setting and stale paths corrected against source. Left: shortcut line cites in section 4 are off by about 10 lines; PDF engine internals now describe external `rightkit-pdf` |
 | 25 | `pnpm verify` documented as running a site preflight that does not exist | done: removed from five documents |
