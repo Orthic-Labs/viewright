@@ -1,6 +1,6 @@
-Last updated: 2026-10-11T16:53:35+0530
+Last updated: 2026-10-11T18:34:02+0530
 
-**Stopped on Adrian's instruction (2026-10-11). Nothing is running. Resume notes: `tasks/handoffs/2026-10-11/RESUME.md`.**
+**Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
 # ViewRight: pending to a build Adrian would call ready
 
