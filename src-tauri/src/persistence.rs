@@ -50,7 +50,15 @@ fn now() -> i64 {
 }
 
 pub fn db_path() -> PathBuf {
-    let mut dir = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
+    let data_dir = dirs::data_dir();
+    // Windows resolves the data directory through the known-folder API and ignores the
+    // environment, so a real-app QA run would open the developer's own database. A debug
+    // qa-native build takes the directory from this key (as explorer Home does).
+    #[cfg(all(debug_assertions, feature = "qa-native"))]
+    let data_dir = std::env::var_os("RIGHTKIT_VIEWRIGHT_QA_DATA_DIR")
+        .map(PathBuf::from)
+        .or(data_dir);
+    let mut dir = data_dir.unwrap_or_else(|| PathBuf::from("."));
     dir.push(app_data_namespace());
     // Non-fatal by design: `Connection::open` reports the resulting failure and `Db::open`'s caller
     // falls back to an in-memory database. Logged so that a permissions problem on the data directory

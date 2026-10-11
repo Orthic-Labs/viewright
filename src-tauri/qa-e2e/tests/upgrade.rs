@@ -16,11 +16,9 @@
 //! `VIEWRIGHT_QA_BIN=<debug qa-native viewright>`, from the user's login session. The sqlite3 command-line
 //! tool is needed for the SQL checks; without it those checks are skipped and the file checks still run.
 //!
-//! macOS only. The debug data directory comes from `dirs::data_dir()`, which on Windows is the
-//! known-folder API and ignores the QA home (the workspace's `APPDATA` is not consulted), so a Windows run
-//! would open the developer's real `ViewRightDev` database. See `db_path()` in src/persistence.rs.
-
-#![cfg(target_os = "macos")]
+//! The debug data directory comes from `dirs::data_dir()`, which on Windows is the known-folder API
+//! and ignores the QA home, so the scenario passes `RIGHTKIT_VIEWRIGHT_QA_DATA_DIR` (read by a debug
+//! qa-native build in `db_path()`, src/persistence.rs) to keep every run inside its workspace.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -166,11 +164,22 @@ fn active_tab_ends_with(suffix: &str) -> String {
     )
 }
 
+/// The directory the app is told to keep its data under (`RIGHTKIT_VIEWRIGHT_QA_DATA_DIR`). On
+/// macOS it is where `dirs::data_dir()` already points for the QA home; Windows resolves that
+/// through the known-folder API, so the key is what keeps the run away from the real database.
+fn qa_data_root(ws: &QaWorkspace) -> PathBuf {
+    if cfg!(target_os = "macos") {
+        ws.home.join("Library").join("Application Support")
+    } else {
+        ws.home.join("AppData").join("Roaming")
+    }
+}
+
 /// Where the debug build keeps `viewright.db` under the QA home on macOS: `dirs::data_dir()`, which is
 /// `$HOME/Library/Application Support`, plus the debug namespace `ViewRightDev` (src/app_paths.rs:4-9,
 /// src/persistence.rs:52-54). The workspace sets `HOME` to the QA home (rightkit-qa workspace.rs:81).
 fn data_dir(ws: &QaWorkspace) -> PathBuf {
-    ws.home.join("Library").join("Application Support").join("ViewRightDev")
+    qa_data_root(ws).join("ViewRightDev")
 }
 
 /// One query with the sqlite3 command-line tool, run on a private copy of the database and its
@@ -284,6 +293,7 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
         env: vec![
             ("RIGHTKIT_VIEWRIGHT_QA_OPEN".into(), target.to_string_lossy().into_owned()),
             ("RIGHTKIT_VIEWRIGHT_QA_HOME".into(), ws.home.to_string_lossy().into_owned()),
+            ("RIGHTKIT_VIEWRIGHT_QA_DATA_DIR".into(), qa_data_root(&ws).to_string_lossy().into_owned()),
         ],
         startup_timeout: Duration::from_secs(120),
         label: "ViewRight".into(),
