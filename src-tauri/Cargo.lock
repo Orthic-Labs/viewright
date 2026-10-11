@@ -3888,11 +3888,11 @@ dependencies = [
 
 [[package]]
 name = "rightkit-http"
-version = "0.2.4"
+version = "0.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6ca84322ac21fd3c326fa02d33ee123901a09cc2db9da99b2b42d2588e73cf19"
+checksum = "c3715d8c8518cb664e1b8567bc27c9fe56686371558af0cae95d875e492c0da8"
 dependencies = [
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "reqwest 0.12.28",
  "rightkit-fs",
  "serde",
@@ -3914,14 +3914,13 @@ dependencies = [
 
 [[package]]
 name = "rightkit-logs"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "79b013e56193781eb954246b704ae6793b4dc1f8aacfb998876b7684895abed5"
+checksum = "1b8cd8a0cf2a4f15c58bbb09c28ef7d84c89a135b65e1d8ddbf8e69243c48258"
 dependencies = [
- "chrono",
  "getrandom 0.4.3",
  "libc",
- "objc2-foundation",
+ "rightkit-fs",
  "serde",
  "serde_json",
  "ureq",
@@ -3930,9 +3929,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-ocr"
-version = "0.1.2"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b846ee802edb3edc1bdbea50d7d0146a427c6ced752f2f71a1f067974d980011"
+checksum = "051259b1230f74273b94d21c16ae3cff0a989f101dfa90a360972b4d431f635c"
 dependencies = [
  "image",
  "objc2",

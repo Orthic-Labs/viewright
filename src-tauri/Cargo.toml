@@ -62,17 +62,17 @@ rightkit-db = { version = "=0.3.2", features = ["bundled"] }
 rightkit-watch = "=0.3.1"
 # Low-level single-instance arbitration; ViewRight keeps its own lifecycle policy.
 rightkit-shell = { version = "=0.1.4", default-features = false, features = ["wv2-0_38"] }
-rightkit-logs = "=0.2.0"
+rightkit-logs = "=0.2.1"
 rightkit-license = "=0.1.3"
 rightkit-tauri = "=0.1.2"
 # OS credential store (Keychain / Credential Manager) for the update license, device id and license
 # clock. Namespaces keep the existing item service names and Windows target format.
 rightkit-secrets = "=0.1.2"
 # Shared blocking HTTP client for the license refresh call (timeouts, bounded body, no retries).
-rightkit-http = "=0.2.4"
+rightkit-http = "=0.2.5"
 # OS-native OCR for scanned PDFs (Apple Vision / Windows.Media.Ocr), published by RightKit. Native
 # only: no ONNX fallback, no models. ViewRight deliberately ships no PP-OCR fallback (~83 MB).
-rightkit-ocr = { version = "=0.1.2", default-features = false, features = ["native"] }
+rightkit-ocr = { version = "=0.2.0", default-features = false, features = ["native"] }
 # Page-decoding helpers in `ocr_backend` (blank probe image).
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 # PDF editor core (inspect/compose/font-subset/save-staging), owned by RightKit. Replaced the
