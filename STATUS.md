@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T22:01:14+0530
+Last updated: 2026-10-11T22:09:26+0530
 
 **Resumed 2026-10-11 18:33. From 20:10: the 8 items blocked on unpublished Rust crates proceed now through the sanctioned `[patch.crates-io]` override to the RightKit consumer snapshot (RightKit commit 63820178), each marked `# RIGHTKIT OVERRIDE`; `rightkit-secrets` stays on published 0.1.2.**
 
@@ -125,7 +125,7 @@ RightKit crates not yet on crates.io resolve from `rk-snapshot/` (copy of RightK
 | Windows | Real-app upgrade (corrupt-file case), PDF edit, shell and formats scenarios (debug `qa-native`, not installed) | Passed on the Dell at `ebb04b4c` 2026-10-11 21:50 |
 | Both | Installed-package acceptance | None (RightKit ledger #56) |
 
-Installed builds: Windows (Dell) has dev build 0.1.165 from `ebcf0feb`, installed 2026-10-11 02:27. Mac `/Applications/ViewRight.app` is a dev build installed 2026-10-11 22:01 from committed head `8bf763e1` (port through the override snapshot); not opened or checked after install.
+Installed builds: Windows (Dell) has dev build 0.1.165 from `886da2ed`, installed 2026-10-11 22:08; not opened or checked after install. Mac `/Applications/ViewRight.app` is a dev build installed 2026-10-11 22:01 from committed head `8bf763e1` (port through the override snapshot); not opened or checked after install.
 
 ## Defects found during the port
 
