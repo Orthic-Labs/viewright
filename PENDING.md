@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T19:13:50+0530
+Last updated: 2026-10-11T19:14:52+0530
 
 **Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
@@ -54,7 +54,7 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 | 31 | Frame observers in five journey files fail when a preview frame reloads between lookup and describe (failed one full run on the pin bumps) | done-unverified: a vanished node now counts as "not ready"; full run in progress |
 | 32 | Browser QA: Chrome start timeout of 30 s is too short while the machine compiles (failed one full run at suite 9) | done-unverified: raised to 90 s; full run in progress |
 | 33 | Reveal cannot show a file whose ancestor folder is cut off by the 5,000-entry listing cap (seen with Windows Temp, 20,489 entries) | not started |
-| 34 | Mac full run failed 3.5 min in: navigation timed out after the HTML visual-authoring journey (first time at this spot) | in progress: rerunning that suite alone to see if it repeats |
+| 34 | Mac full run failed 3.5 min in: navigation timed out after the HTML visual-authoring journey (first time at this spot) | in progress: solo rerun of that suite is past the failure point (68 journeys started, 0 errors at 19:14), so it did not repeat |
 
 ## Needs Adrian
 
