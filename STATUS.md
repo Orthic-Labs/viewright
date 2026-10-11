@@ -1,4 +1,4 @@
-Last updated: 2026-10-12T00:15:39+0530
+Last updated: 2026-10-12T01:00:23+0530
 
 **Resumed 2026-10-11 18:33. From 20:10: the 8 items blocked on unpublished Rust crates proceed now through the sanctioned `[patch.crates-io]` override to the RightKit consumer snapshot (RightKit commit 63820178), each marked `# RIGHTKIT OVERRIDE`; `rightkit-secrets` stays on published 0.1.2.**
 
@@ -46,7 +46,7 @@ Nothing from the port. (The sidebar freeze fix in the working tree is product wo
 |---|---|---|
 | Browser QA helper module (`scripts/qa-browser-functional-helpers.mjs`, 320 lines, 45 importing scripts) | `@rightkit/qa` 0.4.3 | RightKit ruled: adapt to 0.4.7 (with `@rightkit/qa-chrome` 0.1.5). Read from source, 0.4.7 covers 2 of 19 helpers; RightKit accepted an 11-item gap list in full and is building it as `@rightkit/qa` 0.4.8; adopt when it is on the registry. Five app-specific helpers stay in ViewRight by agreement. |
 
-## Full front-end suite on `e5f03b9b`: FAILED 22:59 (suite 4, a 15 s page hang in the HTML visual-authoring journey, second hang in that journey today; under investigation, PENDING #40). Last green run: `eee07099` at 21:26
+## Full front-end suite: passed 2026-10-12 01:00 on head `0b62e053` (exit 0, 14 suites, 353 journeys, 0 failed), which includes the snapshot 626d27e3 adoption `8f5ceb35`
 
 | Package | From | To |
 |---|---|---|
@@ -71,7 +71,7 @@ RightKit crates not yet on crates.io resolve from `rk-snapshot/` (copy of RightK
 | `rightkit-pdf` 0.2.1 | next snapshot | held: RightKit confirmed 63820178 lacks the third-read fixes (in 6e140b48); pin stays 0.2.0 until RightKit names the next snapshot, then corpus probe, render check and edit scenario |
 | `rightkit-secrets` | stays on published 0.1.2 | by instruction |
 
-## Adoption of snapshot 626d27e3 (named by RightKit 2026-10-11 23:50): committed `8f5ceb35`, verified on Mac and Windows; full front-end suite pending
+## Adoption of snapshot 626d27e3 (named by RightKit 2026-10-11 23:50): committed `8f5ceb35`, verified on Mac and Windows; full front-end suite green
 
 Mac evidence (debug build): cargo check, clippy -D warnings, 13 Rust tests, guards, and the real-app scenarios upgrade, shell, formats and PDF edit all pass. The scenarios ran with `RIGHTKIT_QA_ROOT_CAP_BYTES` raised to 8 GB: `rightkit-qa` 0.2.16 refuses to start while the shared `/private/tmp/rightkit-qa` holds more than 4 GB, and 4.6 GB of it was other apps' old homes (reported to RightKit).
 
@@ -130,7 +130,7 @@ ViewRight's side is pre-written as three patches in `tasks/handoffs/2026-10-11/n
 | Mac | Rust fmt, clippy, tests at `bdcb173f` | Passed |
 | Mac | Real-app upgrade, shell, formats and PDF edit scenarios (debug `qa-native`, not installed) | Passed at `8f5ceb35` (snapshot 626d27e3) 2026-10-11 23:47 |
 | Mac | Real-app formats scenario (debug `qa-native`, not installed): Markdown and text edit, save and on-disk check; image; HTML preview | Passed (`1ae05c5c`) |
-| Mac | Full front-end suite at `eee07099` | Passed 21:26 (exit 0, 14 suites, 353 journeys) |
+| Mac | Full front-end suite at `0b62e053` | Passed 2026-10-12 01:00 (exit 0, 14 suites, 353 journeys) |
 | Windows | Dev build of `ebcf0feb` compiled and installed; clippy and tests | Passed |
 | Windows | Real-app upgrade (corrupt-file case), PDF edit, shell and formats scenarios (debug `qa-native`, not installed) | Passed on the Dell at `8f5ceb35` (snapshot 626d27e3) 2026-10-11 23:52. Clipboard reading and the window-button code are not exercised by these scenarios |
 | Both | Installed-package acceptance | None (RightKit ledger #56) |
