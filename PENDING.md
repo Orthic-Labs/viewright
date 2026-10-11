@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T14:08:41+0530
+Last updated: 2026-10-11T14:11:47+0530
 
 # ViewRight: pending to a build Adrian would call ready
 
@@ -37,10 +37,10 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 
 | # | Item | State |
 |---|---|---|
-| 15 | "Thousands-case reduction" goal | in progress: policy count 44 (31 Vitest + 13 Rust) matches the tree and is enforced by `verify:guards`; left: documents disagree (40, 44, 49), policy root review, one HTML sub-page stale-marker case |
+| 15 | "Thousands-case reduction" goal | in progress: current count 44 confirmed and the one stale current-state line fixed; left: policy file still marked "awaiting root review" though the gate already runs; HTML sub-page drafts show no stale marker after an external change (product fix + journey assertion, then retire one case) |
 | 16 | `state.md` stale | done-unverified: refreshed by lane, committed this turn; remaining wrong lines are item 26 |
 | 17 | `docs/TESTING.md`: record the large-folder journey and the two harness fixes | in progress: journey recorded (commits with #1); harness fixes not yet recorded |
-| 22 | Markdown + HTML block-local editing repair plan (`docs/plans/2026-08-13-block-local-editing-repair.md`, formerly root `pending.md`, "sole authority for remaining work", 2026-08-13): how much of it is done is not established | not started: assess against the source |
+| 22 | Block-local editing repair plan (`docs/plans/2026-08-13-block-local-editing-repair.md`) | in progress: assessed, most is done (`fded0677`). Left, to be confirmed by reading before any change: HTML Interactive double-click switches to Safe instead of editing inline; no "Edit in Source" action for ambiguous targets (toast only); live-tab limit is 8 where the plan says active + one; image node view calls `applyCommand` directly; event counters and mixed 20 to 50 tab stress coverage |
 | 23 | No automated coverage: OCR run, PDF password prompt, clear recents, image folder paging, smart typography, link popover | not started |
 | 24 | `PRODUCT.md` errors: F12 behaviour, Ctrl+G, "eight themes" (four presets exist), stale file paths | not started |
 | 25 | `pnpm verify` documented as running a site preflight that does not exist | not started |
