@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T19:14:52+0530
+Last updated: 2026-10-11T19:20:13+0530
 
 **Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
@@ -92,7 +92,7 @@ Installed, lockfile verified, typecheck passes; committed for handoff without a 
 | Mac | Real-app formats scenario (debug `qa-native`, not installed): Markdown and text edit, save and on-disk check; image; HTML preview | Passed (`1ae05c5c`) |
 | Mac | Full front-end suite at `1ae05c5c` | Passed (exit 0, 14 suites, 353 journeys) |
 | Windows | Dev build of `ebcf0feb` compiled and installed; clippy and tests | Passed |
-| Windows | Real-app PDF edit, shell and formats scenarios (debug `qa-native`, not installed), working tree with the freeze fix | Run 1 (19:10): all three passed. Run 2: shell and formats passed, PDF edit failed at a test click step. Three more rounds running (uncommitted) |
+| Windows | Real-app PDF edit, shell and formats scenarios (debug `qa-native`, not installed), working tree with the freeze fix | Three back-to-back rounds at 19:20: 9 of 9 passed (uncommitted working tree) |
 | Both | Installed-package acceptance | None (RightKit ledger #56) |
 
 Installed builds: Windows (Dell) has dev build 0.1.165 from `ebcf0feb`, installed 2026-10-11 02:27. Mac `/Applications/ViewRight.app` is a dev build of the port installed 2026-10-11 15:13 (0.1.165), built from the working tree at port head `1010dd3c` plus uncommitted product fixes; no installed acceptance yet.

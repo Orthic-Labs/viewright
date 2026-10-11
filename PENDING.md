@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T19:14:52+0530
+Last updated: 2026-10-11T19:20:13+0530
 
 **Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
@@ -31,7 +31,7 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 |---|---|---|
 | 10 | Native acceptance on Mac | in progress, debug build, not installed: three real-app scenarios pass on Mac: shell (5,000-file folder, 5,016 sidebar rows, slowest probe 50 ms, tabs), formats (Markdown and text edited, saved and verified on disk with the rest of the file unchanged; PNG displayed; DOCX generated at test time opened in the paged editor with its text shown; HTML preview mounted; 5 tabs; no error alerts), PDF edit (earlier). Not covered: print. Installed acceptance unproven (#13) |
 | 11 | Installed native acceptance on Windows | blocked on RightKit ledger #56 (installed-package lane); debug-build scenarios are #12 |
-| 12 | Windows real-app scenarios (`src-tauri/qa-e2e`), debug build, not installed | in progress (uncommitted working tree): run 1 at 19:10 passed all three; run 2 passed shell and formats and failed PDF edit at a one-shot click on empty page space (test step, not a freeze). That step now tries the next empty point; three back-to-back rounds running on the Dell |
+| 12 | Windows real-app scenarios (`src-tauri/qa-e2e`), debug build, not installed | done-unverified (uncommitted working tree): three back-to-back rounds on the Dell at 19:20, 9 of 9 passed (PDF edit, shell with self-link and 5,000-file folder, formats). Commit waits on the Mac full run |
 | 13 | Installed-package acceptance with identity binding, both platforms | blocked on RightKit ledger #56 |
 | 14 | Audit of the app against `docs/FEATURES.md` and `docs/ARCHITECTURE.md` | done: findings are items 23 to 27 |
 
