@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T21:18:20+0530
+Last updated: 2026-10-11T21:26:48+0530
 
 **Resumed 2026-10-11 18:33. From 20:10: the 8 items blocked on unpublished Rust crates proceed now through the sanctioned `[patch.crates-io]` override to the RightKit consumer snapshot (RightKit commit 63820178), each marked `# RIGHTKIT OVERRIDE`; `rightkit-secrets` stays on published 0.1.2.**
 
@@ -46,7 +46,7 @@ Nothing from the port. (The sidebar freeze fix in the working tree is product wo
 |---|---|---|
 | Browser QA helper module (`scripts/qa-browser-functional-helpers.mjs`, 320 lines, 45 importing scripts) | `@rightkit/qa` 0.4.3 | RightKit ruled: adapt to 0.4.7 (with `@rightkit/qa-chrome` 0.1.5). Read from source, 0.4.7 covers 2 of 19 helpers; RightKit accepted an 11-item gap list in full and is building it as `@rightkit/qa` 0.4.8; adopt when it is on the registry. Five app-specific helpers stay in ViewRight by agreement. |
 
-## Full front-end suite on `eee07099`: running (10 suites done, 326 passed, 0 failed at 21:18)
+## Full front-end suite on `eee07099`: passed 2026-10-11 21:26 (exit 0, 14 suites, 353 journeys, 0 failed)
 
 | Package | From | To |
 |---|---|---|
@@ -120,7 +120,7 @@ RightKit crates not yet on crates.io resolve from `rk-snapshot/` (copy of RightK
 | Mac | Rust fmt, clippy, tests at `bdcb173f` | Passed |
 | Mac | Real-app upgrade, shell, formats and PDF edit scenarios (debug `qa-native`, not installed) | Passed at `eee07099` 2026-10-11 20:37 |
 | Mac | Real-app formats scenario (debug `qa-native`, not installed): Markdown and text edit, save and on-disk check; image; HTML preview | Passed (`1ae05c5c`) |
-| Mac | Full front-end suite at `1ae05c5c` | Passed (exit 0, 14 suites, 353 journeys) |
+| Mac | Full front-end suite at `eee07099` | Passed 21:26 (exit 0, 14 suites, 353 journeys) |
 | Windows | Dev build of `ebcf0feb` compiled and installed; clippy and tests | Passed |
 | Windows | Real-app PDF edit, shell and formats scenarios (debug `qa-native`, not installed) | Passed on the Dell at `eee07099` 2026-10-11 20:48 (port through the override: fs, db, ocr pin, shell, license); earlier 9 of 9 on the freeze fix |
 | Both | Installed-package acceptance | None (RightKit ledger #56) |

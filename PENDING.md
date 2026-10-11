@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T21:18:20+0530
+Last updated: 2026-10-11T21:26:48+0530
 
 **Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
@@ -51,10 +51,10 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 | 28 | One-shot actions in two suites failed under load (PDF Find, Markdown table toolbar) | done: `1ae05c5c`, full run green |
 | 29 | HTML block drafts: no stale marker after a disk change | done: `1ae05c5c`; draft with typed text is kept and marked stale; journey fails without the marker fix |
 | 30 | `verify:guards` had been failing since `749da53f` (stale `remote-debugging-port` snippet) and counted real-app scenarios as isolated Rust cases | done: `1ae05c5c`, guards pass |
-| 31 | Frame observers in five journey files fail when a preview frame reloads between lookup and describe (failed one full run on the pin bumps) | done-unverified: a vanished node now counts as "not ready"; full run in progress |
-| 32 | Browser QA: Chrome start timeout of 30 s is too short while the machine compiles (failed one full run at suite 9) | done-unverified: raised to 90 s; full run in progress |
+| 31 | Frame observers in five journey files fail when a preview frame reloads between lookup and describe (failed one full run on the pin bumps) | done: full run green at `eee07099` |
+| 32 | Browser QA: Chrome start timeout of 30 s is too short while the machine compiles (failed one full run at suite 9) | done: full run green at `eee07099` |
 | 33 | Reveal cannot show a file whose ancestor folder is cut off by the 5,000-entry listing cap (seen with Windows Temp, 20,489 entries) | not started |
-| 34 | Browser QA: page navigation timed out at the 15 s call limit in two full runs (different journeys) | done-unverified: navigation calls get 60 s; the failed journey passes on rerun; full run pending |
+| 34 | Browser QA: page navigation timed out at the 15 s call limit in two full runs (different journeys) | done: full run green at `eee07099` |
 | 35 | Database upgrade check could not run on Windows (the debug build's data directory ignored the QA home there) | in progress: debug-only `RIGHTKIT_VIEWRIGHT_QA_DATA_DIR` key written and the scenario un-gated; not yet built or run (Mac broker stays free while the full suite runs). The Dell has no `sqlite3` tool, so the row-count checks are skipped there and only the launch and quarantine checks run |
 
 ## Needs Adrian
