@@ -1,8 +1,8 @@
-Last updated: 2026-10-11T13:52:18+0530
+Last updated: 2026-10-11T14:08:41+0530
 
 # RightKit port status (port only; everything else is in PENDING.md)
 
-Baseline before the port: `27249b78`. Pushed head: `1010dd3c`. Port is **not complete**.
+Baseline before the port: `27249b78`. Port head: `1010dd3c`. Port is **not complete**.
 
 ## Summary
 
@@ -82,15 +82,15 @@ Nothing from the port. (The sidebar freeze fix in the working tree is product wo
 | Windows | Real-app PDF edit scenario | Not passed: sidebar freeze under the QA home (see below); needs `rightkit-qa` 0.2.16 or the sidebar fix |
 | Both | Installed-package acceptance | None (RightKit ledger #56) |
 
-Installed builds: Windows (Dell) has dev build 0.1.165 from `ebcf0feb`, installed 2026-10-11 02:27. Mac `/Applications/ViewRight.app` is 0.1.165 dated 2026-10-06, which predates the port; the Mac dev build of the port was dropped by a broker restart and has not been re-run.
+Installed builds: Windows (Dell) has dev build 0.1.165 from `ebcf0feb`, installed 2026-10-11 02:27. Mac `/Applications/ViewRight.app` is 0.1.165 dated 2026-10-06, which predates the port; a Mac dev build of `1010dd3c` is running.
 
 ## Defects found during the port
 
 | Defect | Whose | State |
 |---|---|---|
-| Sidebar re-renders every tree row on any tree change; a 5,000-entry folder on the path to the open file freezes the app | ViewRight, pre-existing | Cause found in `ExplorerTree.tsx`; fix planned in this chat after the running test finishes |
-| TXT editor lifecycle journey fails intermittently (4 of 8 on pre-port source) | ViewRight test, pre-existing | Fix in working tree: clear storage before the app boots |
-| Navigation timeouts in browser QA after a Markdown edit | ViewRight harness, pre-existing | Fix in working tree: keep accepting the unsaved-work prompt until navigation settles (inferred cause, not yet proven by a run) |
+| Sidebar re-renders every tree row on any tree change; a 5,000-entry folder on the path to the open file freezes the app | ViewRight, pre-existing | Fix written (see PENDING.md #1); full suite running before commit; Windows proof outstanding |
+| TXT editor lifecycle journey fails intermittently (4 of 8 on pre-port source) | ViewRight test, pre-existing | Fixed, `d27805ca` |
+| Navigation timeouts in browser QA after a Markdown edit | ViewRight harness, pre-existing | Fixed, `d27805ca`; one full green run |
 | `rightkit-pdf` 0.2.0: hostile PDF can crash, loop or exhaust memory during text inspection; shared content streams edited on all pages | RightKit | Reachable only when a user opens the file and turns on "Edit PDF text". Fix in a RightKit lane. Running inspection in a separate process is a backlog candidate, not part of the port. |
 | `rightkit-pdf` 0.2.1: edits dropped word spaces on LaTeX PDFs | RightKit | Fixed in RightKit's tree; my render check passed; publication held for the security findings |
 

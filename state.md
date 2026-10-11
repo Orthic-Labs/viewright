@@ -1,14 +1,55 @@
 # ViewRight State
 
-Last updated: 2026-10-07
+Last updated: 2026-10-11
+
+## RightKit port (2026-10-10/11) — in progress, not complete
+
+- Detail lives in `STATUS.md` (the port) and `PENDING.md` (all other open items). Baseline `27249b78`; pushed head `1010dd3c`; `1605cdf7` is the docs-only commit that split the two files.
+- Cut over, local code deleted (`STATUS.md` "Done"; commits `3922aaa7` to `1010dd3c`):
+  - PDF engine: `src-tauri/crates/pdf` (`viewright-pdf`, ~4,600 lines) deleted for `rightkit-pdf` 0.2.0 (`ebcf0feb`).
+  - Document watcher: own notify, debounce and grant trait (~100 lines) replaced by `rightkit-watch` `FileSetWatcher` (`2ccd71c9`).
+  - `floatingViewport.ts` and `toastBus.ts` deleted for `@rightkit/platform-ui/headless` (`ff11bf30`).
+  - `useModalDismiss.ts` deleted for platform-ui `useModalDismiss` and `useDismiss` (`078d31bd`).
+  - `useFocusTrap.ts` deleted for platform-ui `useFocusTrap` (`dfab6da2`).
+  - Palette list navigation and exit transition moved to platform-ui `useListNavigation` and `useExitTransition` (`e3ad69b2`).
+  - Theme variable writes moved to `@rightkit/theme` `applyTokens`; inline loop removed (`1589fd05`).
+  - Toast viewport moved to `@rightkit/app-shell` `ToastViewport`; ~48 lines removed (`e9913889`).
+  - Sidebar menu close-after-action moved to platform-ui `useExitTransition`; PDF zoom clamp, loader init (7 of 8 sites) and search highlight moved to `@rightkit/pdf-ui` 0.1.6; media-ui 0.2.6 to 0.3.4 (`1010dd3c`).
+  - Stale pins replaced by published versions (`3922aaa7`, `fdab472e`, `67c98e4d`, `b07ae5b6`). Panic detail scrubbing uses `rightkit-logs` (`bdcb173f`; hardening, no local code removed).
+- Pinned now (read from disk). npm, `package.json` lines 98–108 and 152–154: `@rightkit/app-shell` 0.6.2, `doc-render` 0.1.6, `legal-ui` 0.2.1, `license` 0.1.8, `logs` 0.1.4, `media-ui` 0.3.4, `pdf-ui` 0.1.6, `platform-ui` 0.2.7, `tauri` 0.2.0, `theme` 0.2.3, `updates` 0.2.5, `legal` 0.3.1, `qa-chrome` 0.1.3, `release` 0.2.151.
+- Cargo, `src-tauri/Cargo.toml`: `rightkit-pdf` =0.2.0, `rightkit-watch` =0.3.1, `rightkit-logs` =0.2.1, `rightkit-http` =0.2.5, `rightkit-ocr` =0.2.0, `rightkit-db` =0.3.2, `rightkit-shell` =0.1.4, `rightkit-license` =0.1.3, `rightkit-tauri` =0.1.2, `rightkit-secrets` =0.1.2. Optional, debug-only QA: `rightkit-control` =0.1.11.
+- Still local, blocked on an unpublished RightKit version (`STATUS.md` "Blocked"):
+  - Shell modules (~1,900 lines: `path_broker`, `binary_stream`, `stream_http`, `site_root`, `clipboard`, `setup_recovery`, `startup_cache`, `traffic_lights`): needs `rightkit-shell` 0.3.0.
+  - Persistence migration and quarantine in `persistence.rs` (~100 lines): needs `rightkit-db` 0.4.0.
+  - `ocr_worker.rs` (~280 lines): needs `rightkit-ocr` 0.2.1.
+  - License plumbing, `commands/license.rs` and `license_clock.rs` (~1,400 lines): needs `rightkit-license` / `@rightkit/license` 0.2.0; waits on Adrian's review (PENDING #18).
+  - Atomic save core in `documents.rs` (~70 lines): needs `rightkit-fs` 0.3.4.
+  - Panic capture via shared report: needs `rightkit-crash` with a `sink` callback.
+  - `rightkit-pdf` 0.2.1: held by RightKit after an independent security read found 8 serious issues.
+  - Pins `rightkit-watch` 0.3.2 and `rightkit-secrets` 0.1.3: not yet on the crates.io registry.
+  - Not started, RightKit side ready: browser QA helper module (`scripts/qa-browser-functional-helpers.mjs`, 320 lines) on `@rightkit/qa` 0.4.3.
+- Ruled "stays local" by RightKit (`STATUS.md` "Stays local"): sidebar tree, tab strip and fused chrome; dialog, context-menu and palette markup and classes; settings panel and settings mirror; native menu bridge; PDF viewer, search, thumbnails and loader; PDF password flow, range-transport load and text-content source; native PDFKit view, file associations and Rust updater; HTML media streaming.
+- Acceptance evidence:
+  - Mac: real-app PDF edit scenario passed (`src-tauri/qa-e2e`, debug `qa-native` build): replace text, add text, save, re-inspect the saved file. Rust fmt, clippy and tests passed at `bdcb173f`; full front-end suite passed at `b07ae5b6` (13 suites).
+  - Windows: dev build of `ebcf0feb` compiled and installed; clippy and tests passed. Real-app PDF edit scenario not passed: sidebar freeze under the QA home; needs `rightkit-qa` 0.2.16 or the sidebar fix.
+  - Both: no installed-package acceptance (RightKit ledger #56).
+  - Installed builds: Windows (Dell) has dev build 0.1.165 from `ebcf0feb`, installed 2026-10-11 02:27. Mac `/Applications/ViewRight.app` is 0.1.165 dated 2026-10-06, which predates the port; the Mac dev build of the port was dropped by a broker restart and has not been re-run.
+- Defects found during the port:
+  - Sidebar re-renders every tree row on any tree change; a 5,000-entry folder on the path to the open file freezes the app (ViewRight, pre-existing). Cause in `ExplorerTree.tsx`; the fix is in the working tree, not committed, and not yet proven by a journey run (PENDING #1).
+  - TXT lifecycle journey flaky (4 of 8 on pre-port source) and browser-QA navigation timeouts after Markdown edits (pre-existing): fix in `d27805ca`, each with one full green run (PENDING #3, #4). The navigation cause is inferred, not proven by a run.
+  - `rightkit-pdf` 0.2.0: a hostile PDF can crash, loop or exhaust memory during text inspection; reachable only through "Edit PDF text". Held for `rightkit-pdf` 0.2.1.
+  - `rightkit-pdf` 0.2.1: edits dropped word spaces on LaTeX PDFs; fixed in RightKit's tree, publication held for the security findings.
+- Test reliability: a full `pnpm test` takes about 35 minutes and can fail on unchanged code.
+- Standing rules for this work: dev builds only; no signing, notarization, release or publication.
+- Items outside the port (installs, tabs and explorer acceptance, Markdown typing timeout, Adrian's decisions): `PENDING.md`.
 
 ## RightKit phase 1 (Mac) — source verified, committed & pushed
 
-- Exact pins: `@rightkit/media-ui` 0.2.6, `@rightkit/pdf-ui` 0.1.2, `@rightkit/doc-render` 0.1.3, `@rightkit/release` 0.2.122, `@rightkit/qa-chrome` 0.1.2 (dev; browser QA) (doc-render/pdf-ui now load under plain Node ESM; Vitest inline workaround removed).
+- Exact pins: `@rightkit/media-ui` 0.2.6, `@rightkit/pdf-ui` 0.1.2, `@rightkit/doc-render` 0.1.3, `@rightkit/release` 0.2.122, `@rightkit/qa-chrome` 0.1.2 (dev; browser QA) (doc-render/pdf-ui now load under plain Node ESM; Vitest inline workaround removed). (Superseded 2026-10-11: current pins are media-ui 0.3.4, pdf-ui 0.1.6, doc-render 0.1.6, release 0.2.151, qa-chrome 0.1.3; see the RightKit port section.)
 - Image viewer/editor now `@rightkit/media-ui/image` via `src/documents/ImageDocument.tsx` (adapters + DocBar capsule portal) and host CSS in `src/styles/index.css`; local `src/documents/image/**` deleted. Parity vs HEAD: CDP screenshots of 10 states × light/dark (incl. sibling-pager hover) max channel delta 2/255; computed styles of every control match.
 - doc-render replaces local detectors (`hintPrefixes: ["viewright"]` in `src/documents/markdown/semanticBlocks.ts`), remark wiki-link/citations/def-list plugins, Shiki highlighter, citation formatter, footnote & heading-slug builders. ViewRight keeps its parser (`==highlight==`), safe-HTML sanitizer, HTML viewer.
-- pdf-ui replaces link service, thumbnail window, render keepalive, DPR/rotation/timeout helpers and wasm URL; ViewRight keeps its PDF viewer (edit/OCR/native pane) and copper find highlight.
-- Not adopted (ViewRight keeps own): app-shell sidebar (explorer shell is locked), theme, settings-ui, onboarding/legal gate, i18n.
+- pdf-ui replaces link service, thumbnail window, render keepalive, DPR/rotation/timeout helpers and wasm URL; ViewRight keeps its PDF viewer (edit/OCR/native pane) and the find highlight (superseded 2026-10-11: the search highlight now comes from pdf-ui `highlightSpan`, commit `1010dd3c`).
+- Not adopted (ViewRight keeps own): app-shell sidebar (explorer shell is locked), settings-ui, onboarding, i18n. (Superseded 2026-10-11: `@rightkit/app-shell` `ToastViewport` and `@rightkit/theme` `applyTokens` are now adopted; `@rightkit/legal-ui` `LegalGate` is imported in `src/app/AppRoot.tsx`.)
 - Evidence: typecheck, lint, build, module-graph guard, tooling e2e 8/8, image/formats/PDF/Markdown browser journeys PASS; CDP screenshots of 10 image states × light/dark match the pre-migration build (max channel delta 2/255). Installed native Mac/Windows acceptance not run.
 
 
