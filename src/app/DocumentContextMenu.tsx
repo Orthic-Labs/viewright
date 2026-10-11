@@ -3,9 +3,9 @@
 // cross-platform Edit menu (Cut / Copy / Paste / Select all, plus Copy contents) on the actual document
 // surfaces — markdown preview, source/CodeMirror, DOCX, HTML, PDF text, images. Scoped by the
 // `[data-vr-content-plane]` marker so a right-click on the sidebar/toolbar still gets nothing.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { MenuSeparator, compactMenuItemClass } from "./sidebar/SidebarPrimitives";
-import { floatingPanelStyle } from "@rightkit/platform-ui/headless";
+import { floatingPanelStyle, useDismiss } from "@rightkit/platform-ui/headless";
 
 const EDITABLE_SELECTOR =
   '.cm-content, .ProseMirror, [contenteditable="true"], textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="button"])';
@@ -91,13 +91,19 @@ export function DocumentContextMenu({
   onClose: () => void;
   onCopyContents: (() => void) | null;
 }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey, { capture: true });
-    return () => window.removeEventListener("keydown", onKey, { capture: true });
-  }, [onClose]);
+  const scrimRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  // Escape closes from anywhere (window capture, no preventDefault, no stopPropagation). A mousedown
+  // or a context-menu gesture on the scrim closes at once; there is no exit animation here.
+  useDismiss(() => onClose(), {
+    outside: "mousedown",
+    container: panelRef,
+    backdrop: scrimRef,
+    outsideContextMenu: true,
+    preventDefault: false,
+    stopPropagation: false,
+    imeGuard: false,
+  });
 
   const items = documentMenuItems({
     editable: menu.editable,
@@ -156,17 +162,11 @@ export function DocumentContextMenu({
 
   return (
     <>
-      <div
-        className="no-print fixed inset-0 z-[60]"
-        onMouseDown={onClose}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          onClose();
-        }}
-      />
+      <div ref={scrimRef} className="no-print fixed inset-0 z-[60]" />
       {/* preventDefault on mousedown keeps the document selection alive while clicking an item —
           otherwise the mousedown collapses it and Copy/Cut would grab nothing. onClick still fires. */}
       <div
+        ref={panelRef}
         role="menu"
         aria-label="Document actions"
         onMouseDown={(e) => e.preventDefault()}

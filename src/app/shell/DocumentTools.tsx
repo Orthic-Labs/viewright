@@ -9,7 +9,7 @@ import { TextAa } from "@phosphor-icons/react/dist/icons/TextAa";
 import type { LoadedDocument, ViewMode } from "../../documents/types";
 import { BUNDLED_FONTS } from "../../settings/fonts";
 import { useSettings } from "../../settings/settings";
-import { useModalDismiss } from "../useModalDismiss";
+import { useDismiss, useModalDismiss } from "@rightkit/platform-ui/headless";
 
 // Formats whose reading/source text the shell's zoom settings actually size. HTML's interactive
 // preview owns its own iframe zoom (Ctrl+wheel in-page), so its popover stepper follows the source
@@ -97,7 +97,16 @@ function AppearancePopover({
 }) {
   const { settings, update } = useSettings();
   const panelRef = useRef<HTMLDivElement>(null);
-  const { closing, close } = useModalDismiss(onClose, { escape: true });
+  // Escape closes (window capture, stopPropagation only); a click on the scrim closes it.
+  const { closing, close } = useModalDismiss(onClose, { escape: true, preventDefault: false });
+  const scrimRef = useRef<HTMLDivElement>(null);
+  useDismiss(() => close(), {
+    escape: false,
+    outside: "click-target",
+    container: panelRef,
+    backdrop: scrimRef,
+    imeGuard: false,
+  });
 
   // Focus the dialog on open so Escape is scoped to it and screen readers announce it.
   useLayoutEffect(() => {
@@ -121,7 +130,7 @@ function AppearancePopover({
 
   return (
     <>
-      <div className="no-print fixed inset-0 z-[55]" onClick={close} aria-hidden />
+      <div ref={scrimRef} className="no-print fixed inset-0 z-[55]" aria-hidden />
       <div
         ref={panelRef}
         id="vr-aa-popover"

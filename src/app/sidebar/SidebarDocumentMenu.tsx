@@ -2,8 +2,8 @@
 // Path variants, Reveal in Finder/File Explorer). Rendered from both the collapsed rail and the
 // expanded tab list in Sidebar.tsx.
 // Extracted verbatim from Sidebar.tsx as part of the 2026-07-02 decomposition plan (V-K).
+import { useRef } from "react";
 import type { LoadedDocument } from "../../documents/types";
-import { useModalDismiss } from "../useModalDismiss";
 import { revealInFileExplorer } from "../../state/tauriBridge";
 import { isMac } from "../../platform";
 import { MenuItem, MenuSeparator } from "./SidebarPrimitives";
@@ -15,7 +15,7 @@ import {
   pathFolder,
   relativePath,
 } from "./SidebarPathUtils";
-import { floatingPanelStyle } from "@rightkit/platform-ui/headless";
+import { floatingPanelStyle, useDismiss, useModalDismiss } from "@rightkit/platform-ui/headless";
 
 export function DocumentMenu({
   menu,
@@ -48,6 +48,18 @@ export function DocumentMenu({
   const local = isLocalFileDoc(doc);
   const pathText = doc.web?.url ?? doc.path;
   const { closing, close } = useModalDismiss(onClose);
+  const scrimRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  // Outside click on the scrim and a context-menu gesture on the scrim close it. Escape is not handled here.
+  useDismiss(() => close(), {
+    escape: false,
+    outside: "click-target",
+    container: panelRef,
+    backdrop: scrimRef,
+    outsideContextMenu: true,
+    imeGuard: false,
+  });
+  // Items run first and the menu closes after the action's promise settles (a double-click runs twice).
   const run = (fn: () => void | Promise<void>) => () => {
     void Promise.resolve(fn()).finally(close);
   };
@@ -62,15 +74,9 @@ export function DocumentMenu({
 
   return (
     <>
+      <div ref={scrimRef} className="no-print fixed inset-0 z-50" />
       <div
-        className="no-print fixed inset-0 z-50"
-        onClick={close}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          close();
-        }}
-      />
-      <div
+        ref={panelRef}
         role="menu"
         aria-label={`${titleFor(doc)} tab options`}
         className={`vr-pop vr-pop-menu-tl${closing ? " vr-pop-exit" : ""} no-print vr-glass-panel fixed z-[55] overflow-x-hidden overflow-y-auto rounded-lg py-0.5`}

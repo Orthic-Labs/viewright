@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/icons/MagnifyingGlass";
-import { useModalDismiss } from "./useModalDismiss";
+import { useDismiss, useModalDismiss } from "@rightkit/platform-ui/headless";
 
 export interface PaletteItem {
   id: string;
@@ -40,6 +40,16 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
   // input's keydown (below), not a window listener.
   const { closing, close } = useModalDismiss(onClose);
   const inputRef = useRef<HTMLInputElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  // A click whose target is the overlay closes the palette; clicks inside the dialog never do.
+  useDismiss(() => close(), {
+    escape: false,
+    outside: "click-target",
+    container: dialogRef,
+    backdrop: overlayRef,
+    imeGuard: false,
+  });
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -87,11 +97,12 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
 
   return (
     <div
+      ref={overlayRef}
       className={`fixed inset-0 z-[70] flex items-start justify-center pt-[12vh] transition-opacity duration-[80ms] ease-out ${closing ? "opacity-0" : "opacity-100"} bg-black/40`}
       style={{ transitionDelay: "0ms" }}
-      onClick={close}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="Command palette"

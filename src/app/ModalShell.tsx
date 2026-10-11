@@ -1,6 +1,6 @@
 import { useRef, type ReactNode } from "react";
+import { useDismiss, useModalDismiss } from "@rightkit/platform-ui/headless";
 import { useFocusTrap } from "./useFocusTrap";
-import { useModalDismiss } from "./useModalDismiss";
 
 /**
  * Shared modal surface for every confirm/prompt dialog. A fixed overlay that closes on backdrop click
@@ -28,13 +28,23 @@ export function ModalShell({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const { closing, close } = useModalDismiss(onClose, { escape: true });
+  const overlayRef = useRef<HTMLDivElement>(null);
+  // Escape closes (window capture, stopPropagation, no preventDefault, no IME guard), then the exit plays.
+  const { closing, close } = useModalDismiss(onClose, { escape: true, preventDefault: false });
+  // A click whose target is the overlay closes. A click inside the panel (which stops propagation) never does.
+  useDismiss(() => close(), {
+    escape: false,
+    outside: "click-target",
+    container: ref,
+    backdrop: overlayRef,
+    imeGuard: false,
+  });
   useFocusTrap(ref, true, { autoFocus });
 
   return (
     <div
+      ref={overlayRef}
       className={`fixed inset-0 z-[60] flex justify-center p-4 transition-opacity duration-[80ms] ease-out ${closing ? "opacity-0" : "opacity-100"} bg-black/50 ${align === "top" ? "items-start pt-24" : "items-center"}`}
-      onClick={close}
     >
       {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: role is constrained to dialog/alertdialog, both of which support aria-modal. */}
       <div

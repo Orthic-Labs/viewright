@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
+import { useDismiss } from "@rightkit/platform-ui/headless";
 import { isMac } from "../platform";
 import { useFocusTrap } from "./useFocusTrap";
 
@@ -97,16 +98,14 @@ export function ShortcutHelp({ onClose }: { onClose: () => void }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const mac = isMac();
   useFocusTrap(dialogRef, true);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [onClose]);
+  // Escape closes at once (window capture, preventDefault, no stopPropagation, no IME guard).
+  useDismiss(() => onClose(), {
+    escape: true,
+    outside: false,
+    preventDefault: true,
+    stopPropagation: false,
+    imeGuard: false,
+  });
 
   return (
     <div

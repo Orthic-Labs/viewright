@@ -41,13 +41,11 @@ function renderToastRow({ toast, leaving, dismiss, role }: ToastRowContext) {
 
 // Single mount point for the toast bus. Centred bottom capsules; the live region announces new
 // toasts to assistive tech (polite for info/success, the error rows carry role="alert").
-// `transform-none` cancels the shell's `.rk-toasts` translateX(-50%): the centring is ViewRight's
-// `-translate-x-1/2` (the `translate` property), and applying both would shift the stack by 100%.
 export function ToastViewport() {
   return (
     <ShellToastViewport
       bus={defaultToastBus}
-      className="no-print pointer-events-none fixed bottom-4 left-1/2 z-[95] flex max-h-[calc(100vh-2rem)] w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 transform-none flex-col items-center gap-2 overflow-y-auto"
+      className="no-print pointer-events-none fixed bottom-4 left-1/2 z-[95] flex max-h-[calc(100vh-2rem)] w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 flex-col items-center gap-2 overflow-y-auto"
       roles={{ error: "alert", info: null, success: null, warning: null }}
       renderRow={renderToastRow}
     />

@@ -2,12 +2,12 @@
 // and recent rows: Open, Reveal in Finder/File Explorer, Pin/Unpin, Copy Path.
 // Same chrome as the document tab menu (SidebarDocumentMenu): floating panel, modal dismiss,
 // compact MenuItems.
-import { useModalDismiss } from "../../useModalDismiss";
+import { useRef } from "react";
 import { explorerReveal } from "../../../state/explorer";
 import { isMac } from "../../../platform";
 import { MenuItem, MenuSeparator } from "../SidebarPrimitives";
 import { copyText } from "../SidebarPathUtils";
-import { floatingPanelStyle } from "@rightkit/platform-ui/headless";
+import { floatingPanelStyle, useDismiss, useModalDismiss } from "@rightkit/platform-ui/headless";
 
 export interface ExplorerRowMenuState {
   x: number;
@@ -36,7 +36,20 @@ export function ExplorerRowMenu({
   onTogglePin: (path: string) => void;
   onTogglePinDir: (path: string, label: string) => void;
 }) {
-  const { closing, close } = useModalDismiss(onClose, { escape: true });
+  // Escape closes (window capture, stopPropagation only); the exit plays before onClose.
+  const { closing, close } = useModalDismiss(onClose, { escape: true, preventDefault: false });
+  const scrimRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  // Outside click on the scrim and a context-menu gesture on the scrim close it.
+  useDismiss(() => close(), {
+    escape: false,
+    outside: "click-target",
+    container: panelRef,
+    backdrop: scrimRef,
+    outsideContextMenu: true,
+    imeGuard: false,
+  });
+  // Items run first and the menu closes after the action's promise settles (a double-click runs twice).
   const run = (fn: () => void | Promise<void>) => () => {
     void Promise.resolve(fn()).finally(close);
   };
@@ -51,15 +64,9 @@ export function ExplorerRowMenu({
 
   return (
     <>
+      <div ref={scrimRef} className="no-print fixed inset-0 z-50" />
       <div
-        className="no-print fixed inset-0 z-50"
-        onClick={close}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          close();
-        }}
-      />
-      <div
+        ref={panelRef}
         role="menu"
         aria-label={`${menu.name} options`}
         className={`vr-pop vr-pop-menu-tl${closing ? " vr-pop-exit" : ""} no-print vr-glass-panel fixed z-[55] overflow-x-hidden overflow-y-auto rounded-lg py-0.5`}
