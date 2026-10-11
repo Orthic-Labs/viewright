@@ -1,14 +1,15 @@
-# RightKit port status
+Last updated: 2026-10-11T13:52:18+0530
 
-Updated: 2026-10-11 13:40 IST. Updated every turn while the port is in progress.
-Baseline before the port: `27249b78`. Pushed head: `bdcb173f`. Port is **not complete**.
+# RightKit port status (port only; everything else is in PENDING.md)
+
+Baseline before the port: `27249b78`. Pushed head: `1010dd3c`. Port is **not complete**.
 
 ## Summary
 
 | State | Count | What |
 |---|---|---|
-| Cut over, local code deleted, pushed | 10 | See "Done" |
-| Written, not committed (waiting on a green test run) | 4 | See "In working tree" |
+| Cut over, local code deleted, pushed | 13 | See "Done" |
+| Written, not committed | 0 | |
 | Not started, RightKit version is published | 1 | QA harness adapter |
 | Blocked on an unpublished RightKit version | 8 | See "Blocked" |
 | Ruled "stays in ViewRight" by RightKit | 9 | See "Stays local" |
@@ -29,17 +30,13 @@ Acceptance evidence: Mac real-app PDF edit passes on a debug `qa-native` build. 
 | `useFocusTrap.ts` | `platform-ui` `useFocusTrap` | file deleted | `dfab6da2` |
 | Palette list navigation and exit transition | `platform-ui` `useListNavigation`, `useExitTransition` | inline logic | `e3ad69b2` |
 | Panic detail scrubbing | `rightkit-logs` `scrub_text`, `redact_quoted` | n/a (hardening) | `bdcb173f` |
+| Sidebar menus' close-after-action | `platform-ui` 0.2.7 `useExitTransition` | local wrappers | `1010dd3c` |
+| PDF zoom clamp, loader init (7 of 8 sites), search highlight | `@rightkit/pdf-ui` 0.1.6 `clampScale`, `pdfDocumentInit`, `highlightSpan` | inline code | `1010dd3c` |
+| `@rightkit/media-ui` 0.3.2 → 0.3.4 | published version; focus ring suppressed by one host rule | n/a | `1010dd3c` |
 
 ## In working tree (not committed)
 
-Waiting on a full `pnpm test` run that exits 0 with 13 suites. Three runs on this tree failed on test-harness timing, not on these changes (see "Test reliability").
-
-| Change | Detail |
-|---|---|
-| Sidebar menus' close-after-action | `platform-ui` 0.2.7 `useExitTransition`; both menus |
-| PDF headless helpers | `@rightkit/pdf-ui` 0.1.6: `clampScale`, `pdfDocumentInit` (7 of 8 call sites), `highlightSpan` |
-| `@rightkit/media-ui` 0.3.4 | Bumped; new focus ring suppressed by one CSS rule so the image view is unchanged |
-| Harness fixes | Unsaved-work prompt accepted for the whole navigation; TXT journey clears storage before the app boots |
+Nothing from the port. (The sidebar freeze fix in the working tree is product work; see PENDING.md.)
 
 ## Not started (RightKit side is ready)
 
