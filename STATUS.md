@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T14:17:00+0530
+Last updated: 2026-10-11T14:23:34+0530
 
 # RightKit port status (port only; everything else is in PENDING.md)
 
@@ -42,7 +42,7 @@ Nothing from the port. (The sidebar freeze fix in the working tree is product wo
 
 | Area | Owner | Note |
 |---|---|---|
-| Browser QA helper module (`scripts/qa-browser-functional-helpers.mjs`, 320 lines, 45 importing scripts) | `@rightkit/qa` 0.4.3 | Mapped: 0.4.3 replaces 1 of 19 local helpers (the rest take a raw CDP send; 0.4.3 exports only the page-class API). Asked RightKit to rule "stays local" or name a fitting version. |
+| Browser QA helper module (`scripts/qa-browser-functional-helpers.mjs`, 320 lines, 45 importing scripts) | `@rightkit/qa` 0.4.3 | RightKit ruled: adapt to 0.4.7 (with `@rightkit/qa-chrome` 0.1.5). Read from source, 0.4.7 covers 2 of 19 helpers; an 11-item gap list with signatures was sent to RightKit, which adds them. Adopt when that version is published. |
 
 ## Blocked on an unpublished RightKit version
 
