@@ -1002,6 +1002,43 @@ export async function runPaletteToastsFocusE2E(cdp, navigate) {
     );
     receipts.reopenClosed = { restored: txtPath };
 
+    // A command runs once: a second Enter in the same instant, while the palette is closing, is dropped.
+    const tabsBefore = await evaluateJson(
+      cdp,
+      "tabs before",
+      `document.querySelectorAll('[data-vr-tab-path]').length`,
+    );
+    await waitFor(cdp, "palette closed", `!document.querySelector(${JSON.stringify(PALETTE)})`);
+    await openPalette(cdp);
+    await paletteHas(cdp, ui, "new text document", "New text document", true);
+    await evaluateJson(
+      cdp,
+      "double Enter",
+      `(() => {
+        const input = document.querySelector(${JSON.stringify(PALETTE_INPUT)});
+        for (let i = 0; i < 2; i += 1)
+          input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',code:'Enter',bubbles:true,cancelable:true}));
+        return true;
+      })()`,
+    );
+    await waitFor(cdp, "palette closed", `!document.querySelector(${JSON.stringify(PALETTE)})`);
+    await waitFor(
+      cdp,
+      "new document opened",
+      `document.querySelectorAll('[data-vr-tab-path]').length > ${tabsBefore}`,
+    );
+    await waitForAnimationFrames(cdp, "double run settle", 10);
+    const tabsAfter = await evaluateJson(
+      cdp,
+      "tabs after",
+      `document.querySelectorAll('[data-vr-tab-path]').length`,
+    );
+    if (tabsAfter !== tabsBefore + 1)
+      throw new Error(
+        `palette double Enter opened ${tabsAfter - tabsBefore} documents, expected 1`,
+      );
+    receipts.paletteRunsOnce = { opened: tabsAfter - tabsBefore };
+
     // Capabilities by format.
     await ready(cdp, navigate, "md", MD_READY);
     await openPalette(cdp);

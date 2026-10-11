@@ -238,12 +238,17 @@ try {
       await screenshot(cdp, out, `${format}-${width}-layout.png`);
       console.log(JSON.stringify({ event: "layout", format, width, ...layout }));
       if (format !== "image" && format !== "htmlSource") {
-        await evaluate(
+        // Ctrl+F opens Find only once the document has registered its search provider, and a PDF
+        // registers late under load. Press again until the bar is there, as a user would.
+        await waitFor(
           cdp,
-          "open Find",
-          "window.dispatchEvent(new KeyboardEvent('keydown',{key:'f',code:'KeyF',ctrlKey:true,bubbles:true,cancelable:true}))",
+          "Find",
+          `(() => {
+            if (document.querySelector('input[aria-label="Find text"]')) return true;
+            window.dispatchEvent(new KeyboardEvent('keydown',{key:'f',code:'KeyF',ctrlKey:true,bubbles:true,cancelable:true}));
+            return false;
+          })()`,
         );
-        await waitFor(cdp, "Find", "!!document.querySelector('input[aria-label=\"Find text\"]')");
         const search = await evaluateJson(
           cdp,
           "Find bounds",

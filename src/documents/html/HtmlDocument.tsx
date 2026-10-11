@@ -1058,8 +1058,10 @@ export function HtmlDocument({
   useEffect(() => {
     // A navigation changes iframe generation. Resolve any draft belonging to the page being left
     // before its target can be mistaken for a target in the new page. External source replacement
-    // is likewise terminal for this transient session: its source range/history no longer names
-    // the bytes the editor opened, so discard it instead of leaving a stale EditorView mounted.
+    // never discards typed text: a draft with changes stays open and is marked stale, as a Markdown
+    // block draft is. Its source range no longer names the bytes the editor opened, so Done is
+    // refused (commit reports the revision mismatch) and the user copies the text or discards the
+    // draft. An editor with nothing typed has nothing to lose and closes.
     const previousPath = draftPageRef.current;
     draftPageRef.current = activePath;
     if (previousPath !== activePath) {
@@ -1079,12 +1081,18 @@ export function HtmlDocument({
       draft.status !== "committing" &&
       draft.originalRevision !== revisionForSource(activeBuffer)
     ) {
-      void blockDrafts.resolve(identity, "external-change", "discard");
+      const keepTypedText = blockDrafts.hasModifiedDraft(identity);
+      if (keepTypedText) {
+        if (draft.status !== "stale")
+          blockDrafts.markStale(identity, "Source changed while this block was open.");
+      } else void blockDrafts.resolve(identity, "external-change", "discard");
       // Source changed while block editor was open — prior inverse patches are no longer valid.
       blockHistoryRef.current = blockHistoryRef.current.filter((e) => e.pagePath !== activePath);
       redoHistoryRef.current = redoHistoryRef.current.filter((e) => e.pagePath !== activePath);
-      setSafeTarget(null);
-      restoreInteractiveAfterTransientEdit();
+      if (!keepTypedText) {
+        setSafeTarget(null);
+        restoreInteractiveAfterTransientEdit();
+      }
     }
   }, [
     activeBuffer,

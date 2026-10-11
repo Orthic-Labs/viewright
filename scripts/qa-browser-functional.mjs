@@ -1818,10 +1818,11 @@ async function runBrowserQa() {
           `Markdown structural table styling failed: ${JSON.stringify(tableGeometry)}`,
         );
       }
-      const tableFramePoint = await evaluateJson(
-        cdp,
-        "native table cell target",
-        `(() => {
+      const tableCellTarget = () =>
+        evaluateJson(
+          cdp,
+          "native table cell target",
+          `(() => {
         const frame = document.querySelector('#vr-main-content [data-vr-markdown-table="true"]');
         const owner = frame?.closest('[data-document-scroll]');
         // The floating format bar overlays the scrollport top now, so a start-aligned frame leaves
@@ -1832,15 +1833,22 @@ async function runBrowserQa() {
         const rect = cell?.getBoundingClientRect();
         return rect ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : null;
       })()`,
-      );
-      if (!tableFramePoint) throw new Error("Markdown native table cell target missing");
-      await mouseClick(cdp, tableFramePoint.x, tableFramePoint.y);
-      await waitFor(
-        cdp,
-        "native table context toolbar",
-        `!!document.querySelector('[data-vr-doc-bar] button[aria-label="Row"], [data-vr-doc-bar] button[title="Row"], #vr-main-content button[aria-label="Row"], #vr-main-content button[title="Row"]') ||
-       [...document.querySelectorAll('[data-vr-doc-bar] button, #vr-main-content button')].some((b) => /^Table \\d+×\\d+$/.test(b.textContent?.trim() ?? ''))`,
-      );
+        );
+      const tableToolbar = `!!document.querySelector('[data-vr-doc-bar] button[aria-label="Row"], [data-vr-doc-bar] button[title="Row"], #vr-main-content button[aria-label="Row"], #vr-main-content button[title="Row"]') ||
+       [...document.querySelectorAll('[data-vr-doc-bar] button, #vr-main-content button')].some((b) => /^Table \\d+×\\d+$/.test(b.textContent?.trim() ?? ''))`;
+      // The cell is measured right after a scroll; a click sent before the layout settles misses
+      // it. Measure and click again until the table toolbar is there.
+      for (let attempt = 0; ; attempt += 1) {
+        const tableFramePoint = await tableCellTarget();
+        if (!tableFramePoint) throw new Error("Markdown native table cell target missing");
+        await mouseClick(cdp, tableFramePoint.x, tableFramePoint.y);
+        try {
+          await waitFor(cdp, "native table context toolbar", tableToolbar, 5_000);
+          break;
+        } catch (error) {
+          if (attempt >= 5) throw error;
+        }
+      }
       const tableCellPoint = await evaluateJson(
         cdp,
         "native table cell double-click target",

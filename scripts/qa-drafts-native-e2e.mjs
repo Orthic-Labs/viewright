@@ -6,6 +6,7 @@ import {
   evaluateJson,
   key,
   mouseClick,
+  mouseDoubleClick,
   mouseMove,
   waitFor,
   waitForAnimationFrames,
@@ -500,6 +501,84 @@ export async function runDraftNativeInterrupts(cdp, navigate) {
     );
     receipts.setupRefusesWhenDraftCannotCommit = true;
   });
+
+  // 4. HTML: a block draft is open on a page with no other unsaved edits when the file changes
+  // on disk. The typed text is never discarded: the draft stays open and shows the stale marker.
+  const PAGE = "/test/site/index.html";
+  const PAGE_SOURCE = "<!doctype html><title>e</title><main><h1>home</h1><p>first words</p></main>";
+  await withHost(
+    cdp,
+    navigate,
+    { files: { [PAGE]: PAGE_SOURCE }, initialPaths: [PAGE] },
+    async (host, ui) => {
+      const t = tools(cdp, ui, host);
+      const safe = `document.querySelector('${ACTIVE} iframe[title="HTML preview"]')`;
+      await t.until(
+        "HTML preview mounted",
+        `!!document.querySelector('${ACTIVE} iframe[title="HTML preview"],${ACTIVE} iframe[title="Interactive HTML preview"]')`,
+      );
+      if (
+        await t.read(
+          "interactive mode",
+          `!!document.querySelector('${ACTIVE} iframe[title="Interactive HTML preview"]')`,
+        )
+      )
+        await ui.click('button[role="switch"][aria-checked="true"]');
+      await t.until(
+        "safe preview painted",
+        `${safe}?.contentDocument?.body?.textContent.includes("first words")`,
+      );
+      await host.wait("file watcher armed", `n.listening("file-changed")`);
+      await sleep(600);
+      const point = await t.read(
+        "paragraph point",
+        `(() => { const f = ${safe}; const e = f.contentDocument.querySelector('main p'); const a = f.getBoundingClientRect(), b = e.getBoundingClientRect(); return {x: a.left + b.left + 20, y: a.top + b.top + b.height / 2}; })()`,
+      );
+      await mouseDoubleClick(cdp, point.x, point.y);
+      await t.until(
+        "HTML block editor open",
+        `!!${safe}?.contentDocument?.querySelector('.ProseMirror')`,
+      );
+      await sleep(300);
+      const caret = await t.read(
+        "editor caret point",
+        `(() => { const f = ${safe}; const e = f.contentDocument.querySelector('.ProseMirror'); e.focus(); const a = f.getBoundingClientRect(), b = e.getBoundingClientRect(); return {x: a.left + b.left + 10, y: a.top + b.top + b.height / 2}; })()`,
+      );
+      await mouseClick(cdp, caret.x, caret.y);
+      await cdp.send("Input.dispatchKeyEvent", {
+        type: "keyDown",
+        key: "a",
+        code: "KeyA",
+        commands: ["selectAll"],
+        modifiers: process.platform === "darwin" ? 4 : 2,
+      });
+      await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA" });
+      await cdp.send("Input.insertText", { text: "html-draft-text" });
+      await t.until(
+        "HTML draft typed",
+        `${safe}?.contentDocument?.querySelector('.ProseMirror')?.textContent === "html-draft-text"`,
+      );
+      await host.get(
+        `(n.writeDisk(${J(PAGE)}, ${J(`${PAGE_SOURCE}\n<!-- external -->`)}), true)`,
+        "external HTML change on disk",
+      );
+      await host.emit("file-changed", PAGE);
+      await t.until(
+        "HTML draft marked stale by the disk change",
+        `!!document.querySelector('${ACTIVE} [data-testid="html-block-draft-status"]')?.textContent.trim()`,
+      );
+      await sleep(800);
+      assert(
+        (await t.read(
+          "HTML draft text",
+          `${safe}?.contentDocument?.querySelector('.ProseMirror')?.textContent ?? null`,
+        )) === "html-draft-text",
+        "stale HTML draft lost its typed text",
+      );
+      assert((await host.get("n.writes.length")) === 0, "HTML disk change wrote to disk");
+      receipts.htmlDiskChangeKeepsDraftAndMarksStale = true;
+    },
+  );
   return { status: "pass", receipts };
 }
 

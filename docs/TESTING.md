@@ -76,3 +76,29 @@ Deleted isolated Rust case: `src-tauri/src/watcher.rs` `revoked_grant_is_not_aut
 - Windows: same two builds from Git Bash, or build by hand and set `VIEWRIGHT_QA_BIN` to `viewright.exe`; run from an interactive session until hidden WebView2 from SSH is proven.
 - Evidence: screenshot after save and hashes in the rightkit-qa scenario evidence directory; a failure adds a screenshot, last page errors and the app log tail.
 - This exercises a debug `qa-native` build, not the installed package; installed-app acceptance stays separate.
+
+## Sidebar large-folder journey (2026-10-11)
+
+`scripts/qa-sidebar-native-e2e.mjs#runExplorerLargeFolder` opens a file inside a 5,000-entry folder (the host's listing cap), then fires 30 folder-change events. It asserts that every row mounts, keyboard focus moves, the row count survives the re-lists, and no long task exceeds loose ceilings. It guards three changes in `ExplorerTree.tsx`: memoised rows with stable actions, batched mounting of large folders, and reuse of unchanged entries across re-lists.
+
+Limit: in hidden Chrome the pre-fix code also passes (216 ms worst long task, 53 ms blocked during the change burst, against 91 ms and 0 ms after the fix). The journey guards the behaviour and gross regressions; it does not reproduce the Windows freeze, which needs the real-app run under WebView2.
+
+## Harness and journey changes (2026-10-11)
+
+- Navigation and TXT reset races (`d27805ca`): `navigateQa` keeps accepting the unsaved-work prompt until navigation settles; the TXT toolkit clears storage before the app boots.
+- One-shot actions now repeat until their result appears: Ctrl+F for PDF Find in `scripts/qa-toolbar-popovers.mjs`, and the Markdown table cell click in `scripts/qa-browser-functional.mjs`. Each had failed one full run under load.
+- `runPaletteToastsFocusE2E`: a double Enter in the command palette opens exactly one document (2 before the fix in `CommandPalette.tsx`).
+- `runDraftNativeInterrupts`: an HTML block draft with typed text survives a change of its file on disk and shows the stale marker (fails without the marker in `HtmlSafeBlockEditor.tsx`).
+- `runSidebarPinned`: "Clear recent files" empties the Recent section and it stays empty after reload.
+- `runAppOpenRouting`: image folder paging (badge, Next and Previous, arrow keys, one tab).
+- `runMarkdownInsertion`: the link popover refuses a `javascript:` address and writes a valid link.
+- Still without automated coverage: OCR run and PDF password prompt (the harness has no image-only or encrypted PDF fixture), smart typography (a first step checked the live editor, which shows source characters; it must check the rendered view).
+- The snippet guard no longer requires `remote-debugging-port` in `qa-browser-functional.mjs`: Chrome has been launched by `@rightkit/qa-chrome` since `749da53f`, so the guard had been failing since then.
+
+## Real-app scenarios (debug `qa-native` build, not the installed package)
+
+`bash scripts/qa-native-pdf.sh [pdf_edit|shell|formats]` builds the debug app and one scenario from `src-tauri/qa-e2e/tests` and runs it hidden. These are end-to-end workflows; `scripts/test-inventory.mjs` leaves them out of the isolated Rust case ledger.
+
+- `shell.rs`: opens a file inside a folder of 5,000 files, requires 10 responsiveness probes under 2 s each (50 ms on Mac), opens two more files from the sidebar, checks three tabs and tab switching.
+- `formats.rs`: Markdown and plain text edited, saved and verified on disk with the rest of the file unchanged; a generated PNG displayed; a generated DOCX opened in the paged editor; HTML preview mounted; no error alerts.
+- Mac: all three pass. Windows: not yet run for `shell` and `formats`. Print is not covered. None of this is installed-package acceptance.

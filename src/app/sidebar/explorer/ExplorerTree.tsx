@@ -35,7 +35,7 @@ import {
   type ExplorerEntry,
 } from "../../../state/explorer";
 import { parseViewRightError } from "../../../state/tauriBridge";
-import { rowKindOf } from "./explorerState";
+import { pathInside, rowKindOf } from "./explorerState";
 
 // ── Data model ─────────────────────────────────────────────────────────────
 
@@ -111,7 +111,7 @@ export function useExplorerTree(): ExplorerTreeApi {
           loadingRef.current.delete(path);
           setDir(path, {
             status: "ready",
-            entries: listing.entries,
+            entries: keepUnchangedEntries(dirsRef.current.get(path)?.entries, listing.entries),
             truncated: listing.truncated,
           });
         },
@@ -226,18 +226,53 @@ export function useExplorerTree(): ExplorerTreeApi {
   );
 }
 
+/** A re-list returns fresh objects for every entry. Keep the previous object for each entry that
+ *  did not change, so memoised rows skip it: a watched folder that changes constantly (a temp or
+ *  build directory) otherwise re-rendered every one of its rows on every change. */
+function keepUnchangedEntries(
+  previous: ExplorerEntry[] | undefined,
+  next: ExplorerEntry[],
+): ExplorerEntry[] {
+  if (!previous || previous.length === 0) return next;
+  const byPath = new Map(previous.map((e) => [e.path, e]));
+  return next.map((e) => {
+    const old = byPath.get(e.path);
+    return old &&
+      old.name === e.name &&
+      old.kind === e.kind &&
+      old.modified === e.modified &&
+      old.size === e.size
+      ? old
+      : e;
+  });
+}
+
 // ── View ───────────────────────────────────────────────────────────────────
+
+/** Row callbacks with a stable identity for the life of the tree. Rows are memoised on their own
+ *  props, so nothing a row receives may change when unrelated tree state changes: a row that
+ *  re-rendered on every listing, focus move or tab switch made a large folder freeze the app. */
+interface RowActions {
+  toggleDir: (path: string) => void;
+  setFocusPath: (path: string) => void;
+  onActivateRow: (node: ExplorerNodeSpec) => void;
+  onOpenMenu: (node: ExplorerNodeSpec, x: number, y: number) => void;
+}
 
 interface TreeCtx {
   tree: ExplorerTreeApi;
   focusPath: string | null;
-  setFocusPath: (path: string) => void;
   firstPath: string | undefined;
   activePath: string | null;
+  /** File the sidebar is scrolling to; its row is mounted with the first batch. */
+  revealPath: string | null;
   openPaths: ReadonlySet<string>;
-  onActivateRow: (node: ExplorerNodeSpec) => void;
-  onOpenMenu: (node: ExplorerNodeSpec, x: number, y: number) => void;
+  actions: RowActions;
 }
+
+/** Rows of a folder mount in batches of this size, one batch per frame, so expanding a folder
+ *  with thousands of entries never blocks the page in a single render. */
+const ROW_MOUNT_BATCH = 200;
 
 function locationIcon(icon: string | undefined): ReactNode {
   const props = { size: 15, weight: "regular" as const, "aria-hidden": true as const };
@@ -278,20 +313,23 @@ const TreeRow = memo(function TreeRow({
   node,
   depth,
   parentPath,
-  ctx,
+  expanded,
+  selected,
+  open,
+  tabbed,
+  actions,
 }: {
   node: ExplorerNodeSpec;
   depth: number;
   parentPath: string | undefined;
-  ctx: TreeCtx;
+  expanded: boolean;
+  selected: boolean;
+  open: boolean;
+  tabbed: boolean;
+  actions: RowActions;
 }) {
   const expandable = node.kind === "dir";
-  const expanded = expandable && ctx.tree.expanded.has(node.path);
-  const selected = node.path === ctx.activePath;
-  const open = !selected && node.kind !== "dir" && ctx.openPaths.has(node.path);
   const unsupported = node.kind === "other";
-  const tabbed =
-    ctx.focusPath === node.path || (ctx.focusPath == null && ctx.firstPath === node.path);
   return (
     <div
       role="treeitem"
@@ -307,13 +345,13 @@ const TreeRow = memo(function TreeRow({
       className={`vr-x-row${unsupported ? " vr-x-dim" : ""}`}
       style={{ paddingLeft: 8 + depth * 14 }}
       onClick={() => {
-        if (expandable) ctx.tree.toggleDir(node.path);
-        else if (node.kind === "file") ctx.onActivateRow(node);
+        if (expandable) actions.toggleDir(node.path);
+        else if (node.kind === "file") actions.onActivateRow(node);
       }}
-      onFocus={() => ctx.setFocusPath(node.path)}
+      onFocus={() => actions.setFocusPath(node.path)}
       onContextMenu={(e) => {
         e.preventDefault();
-        ctx.onOpenMenu(node, e.clientX, e.clientY);
+        actions.onOpenMenu(node, e.clientX, e.clientY);
       }}
     >
       <span className="vr-x-caret" aria-hidden>
@@ -338,13 +376,13 @@ const TreeRow = memo(function TreeRow({
         onClick={(e: ReactMouseEvent<HTMLButtonElement>) => {
           e.stopPropagation();
           const r = e.currentTarget.getBoundingClientRect();
-          ctx.onOpenMenu(node, r.right, r.bottom + 2);
+          actions.onOpenMenu(node, r.right, r.bottom + 2);
         }}
         onContextMenu={(e) => {
           e.preventDefault();
           e.stopPropagation();
           const r = e.currentTarget.getBoundingClientRect();
-          ctx.onOpenMenu(node, r.right, r.bottom + 2);
+          actions.onOpenMenu(node, r.right, r.bottom + 2);
         }}
       >
         <DotsThree size={14} weight="bold" aria-hidden />
@@ -353,19 +391,46 @@ const TreeRow = memo(function TreeRow({
   );
 });
 
+// One spec object per listing entry, so a memoised row sees the same `node` on every render.
+const specByEntry = new WeakMap<ExplorerEntry, ExplorerNodeSpec>();
+
 function entryToSpec(e: ExplorerEntry): ExplorerNodeSpec {
+  const cached = specByEntry.get(e);
+  if (cached) return cached;
   const kind = rowKindOf(e.kind);
-  return {
+  const spec: ExplorerNodeSpec = {
     path: e.path,
     name: e.name,
     kind,
     format: kind === "file" ? e.kind : undefined,
   };
+  specByEntry.set(e, spec);
+  return spec;
 }
 
 function ChildrenRows({ dir, depth, ctx }: { dir: string; depth: number; ctx: TreeCtx }) {
   const st = ctx.tree.dirs.get(dir);
   const pad = { paddingLeft: 24 + depth * 14 };
+  const total = st?.entries.length ?? 0;
+  const [mounted, setMounted] = useState(ROW_MOUNT_BATCH);
+  useEffect(() => {
+    if (mounted >= total) return;
+    const frame = requestAnimationFrame(() =>
+      setMounted((count) => Math.min(total, count + ROW_MOUNT_BATCH)),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [mounted, total]);
+  // The row on the way to the file being revealed (or the active file) must exist at once, so the
+  // reveal can scroll to it; rows mounted for it stay mounted once the reveal has finished.
+  const wanted = ctx.revealPath ?? ctx.activePath;
+  const wantedIndex = useMemo(() => {
+    if (!st || !wanted || total <= ROW_MOUNT_BATCH) return -1;
+    return st.entries.findIndex((e) => e.path === wanted || pathInside(e.path, wanted));
+  }, [st, wanted, total]);
+  const limit = Math.min(total, Math.max(mounted, wantedIndex + 1));
+  useEffect(() => {
+    if (limit > mounted) setMounted(limit);
+  }, [limit, mounted]);
   if (!st || (st.status === "loading" && st.entries.length === 0)) {
     return (
       <div className="vr-x-empty" style={pad}>
@@ -387,10 +452,10 @@ function ChildrenRows({ dir, depth, ctx }: { dir: string; depth: number; ctx: Tr
           Empty folder
         </div>
       )}
-      {st.entries.map((e) => (
+      {(limit < total ? st.entries.slice(0, limit) : st.entries).map((e) => (
         <ExplorerNode key={e.path} node={entryToSpec(e)} depth={depth} parentPath={dir} ctx={ctx} />
       ))}
-      {st.truncated && (
+      {st.truncated && limit >= total && (
         <div className="vr-x-empty" style={pad}>
           … (more)
         </div>
@@ -411,9 +476,22 @@ function ExplorerNode({
   ctx: TreeCtx;
 }) {
   const expanded = node.kind === "dir" && ctx.tree.expanded.has(node.path);
+  const selected = node.path === ctx.activePath;
+  const open = !selected && node.kind !== "dir" && ctx.openPaths.has(node.path);
+  const tabbed =
+    ctx.focusPath === node.path || (ctx.focusPath == null && ctx.firstPath === node.path);
   return (
     <>
-      <TreeRow node={node} depth={depth} parentPath={parentPath} ctx={ctx} />
+      <TreeRow
+        node={node}
+        depth={depth}
+        parentPath={parentPath}
+        expanded={expanded}
+        selected={selected}
+        open={open}
+        tabbed={tabbed}
+        actions={ctx.actions}
+      />
       {expanded && (
         <div role="group">
           <ChildrenRows dir={node.path} depth={depth + 1} ctx={ctx} />
@@ -430,6 +508,7 @@ export function ExplorerTree({
   roots,
   tree,
   activePath,
+  revealPath = null,
   openPaths,
   onActivateRow,
   onOpenMenu,
@@ -438,6 +517,8 @@ export function ExplorerTree({
   roots: ExplorerNodeSpec[];
   tree: ExplorerTreeApi;
   activePath: string | null;
+  /** File the sidebar is currently scrolling to (see ExplorerSections' active-file reveal). */
+  revealPath?: string | null;
   openPaths: ReadonlySet<string>;
   /** Leaf activation — supported file rows only (dirs toggle internally). */
   onActivateRow: (node: ExplorerNodeSpec) => void;
@@ -446,18 +527,30 @@ export function ExplorerTree({
   const ref = useRef<HTMLDivElement>(null);
   const [focusPath, setFocusPath] = useState<string | null>(null);
 
+  // The latest callbacks behind one object whose identity never changes (see RowActions).
+  const latest = useRef({ toggleDir: tree.toggleDir, onActivateRow, onOpenMenu });
+  latest.current = { toggleDir: tree.toggleDir, onActivateRow, onOpenMenu };
+  const actions = useMemo<RowActions>(
+    () => ({
+      toggleDir: (path) => latest.current.toggleDir(path),
+      setFocusPath,
+      onActivateRow: (node) => latest.current.onActivateRow(node),
+      onOpenMenu: (node, x, y) => latest.current.onOpenMenu(node, x, y),
+    }),
+    [],
+  );
+
   const ctx: TreeCtx = useMemo(
     () => ({
       tree,
       focusPath,
-      setFocusPath,
       firstPath: roots[0]?.path,
       activePath,
+      revealPath,
       openPaths,
-      onActivateRow,
-      onOpenMenu,
+      actions,
     }),
-    [tree, focusPath, roots, activePath, openPaths, onActivateRow, onOpenMenu],
+    [tree, focusPath, roots, activePath, revealPath, openPaths, actions],
   );
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {

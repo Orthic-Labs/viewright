@@ -52,6 +52,12 @@ const COMMANDS = {
   toggle_pin: `(args) => { const pins = JSON.parse(localStorage.getItem(${quote(PINS)}) || "[]"); const i = pins.findIndex((p) => p.path === args.path); if (i >= 0) pins.splice(i, 1); else pins.push({ path: args.path, display_name: args.displayName, format: args.format, kind: "file" }); localStorage.setItem(${quote(PINS)}, JSON.stringify(pins)); return i < 0; }`,
   toggle_pin_dir: `(args) => { const pins = JSON.parse(localStorage.getItem(${quote(PINS)}) || "[]"); const i = pins.findIndex((p) => p.path === args.path); if (i >= 0) pins.splice(i, 1); else pins.push({ path: args.path, display_name: args.displayName, format: "dir", kind: "dir" }); localStorage.setItem(${quote(PINS)}, JSON.stringify(pins)); return i < 0; }`,
 };
+// Clear recent files empties the recents table; the flag keeps it empty across a reload, like pins.
+const RECENTS_CLEARED = "qa.host.recentsCleared";
+const RECENT_COMMANDS = {
+  clear_recent: `() => { localStorage.setItem(${quote(RECENTS_CLEARED)}, "1"); return null; }`,
+  list_recent: `(args, host, next) => (localStorage.getItem(${quote(RECENTS_CLEARED)}) === "1" ? [] : next(args))`,
+};
 const listDirSource = (dirs) =>
   `(args, host) => { host.dirs ??= ${JSON.stringify(dirs)}; const d = host.dirs[args.dir]; if (d && d.__error) throw d.__error; return d ?? { entries: [], truncated: false }; }`;
 
@@ -182,6 +188,7 @@ export async function runSidebarPinned(cdp, navigate) {
       recents: [row(notes, "notes.md", "md"), row(todo, "todo.txt", "txt")],
       files: { [notes]: "# Notes\n", [todo]: "todo\n" },
       dirs: DOCS_FILES,
+      commands: RECENT_COMMANDS,
     },
     "",
     async (native) => {
@@ -308,6 +315,27 @@ export async function runSidebarPinned(cdp, navigate) {
         `!!document.querySelector(${quote(recentRow(notes))})`,
       );
       receipts.persistAndUnpin = true;
+
+      // Clear recent files empties the Recent section now, and the cleared table survives a reload.
+      await waitFor(
+        cdp,
+        "recent rows before clear",
+        `document.querySelectorAll('#vr-x-sec-recent [data-vr-recent-path]').length > 0`,
+      );
+      await t.ui.button("Clear recent files", "#vr-x-sec-recent");
+      await waitFor(
+        cdp,
+        "recent section empty after clear",
+        `!document.querySelector('#vr-x-sec-recent [data-vr-recent-path]') && document.querySelector('#vr-x-sec-recent .vr-x-empty')?.textContent === 'No recent files'`,
+      );
+      await native.launch("");
+      await sidebarReady(cdp);
+      await waitFor(
+        cdp,
+        "recents stay cleared after reload",
+        `!!document.querySelector('#vr-x-sec-recent .vr-x-empty') && !document.querySelector('#vr-x-sec-recent [data-vr-recent-path]')`,
+      );
+      receipts.clearRecent = true;
     },
   );
   return receipts;
@@ -725,6 +753,103 @@ export async function runMacMarkdownMenuNative(cdp, navigate) {
         "stacked strikethrough left literal ~~ in the document",
       );
       receipts.stackedMarks = true;
+    },
+  );
+  return receipts;
+}
+
+// A folder with thousands of entries on the way to the open file must not freeze the app. Opening
+// a file reveals it in Locations, which expands its folder; before the rows were memoised on their
+// own props and mounted in batches, that single reveal re-rendered every row on each tree change
+// and pegged the renderer (seen with a 21,000-entry folder on Windows).
+export async function runExplorerLargeFolder(cdp, navigate) {
+  const receipts = {};
+  const COUNT = 5000; // explorer_list_dir's own cap
+  const names = Array.from({ length: COUNT }, (_, i) => `file-${String(i).padStart(4, "0")}.md`);
+  const targetName = names[4200];
+  const target = `/docs/${targetName}`;
+  const LOCATION_ROWS = `document.querySelectorAll('#vr-x-sec-locations [role="treeitem"]').length`;
+  const targetRow = `document.querySelector('#vr-x-sec-locations [data-vr-tree-path=${quote(target)}]')`;
+  await withNative(
+    cdp,
+    navigate,
+    {
+      recents: [row(target, targetName, "md")],
+      files: { [target]: "# big folder\n" },
+      dirs: {
+        "/docs": { entries: names.map((name) => fileEntry("/docs", name)), truncated: true },
+        "/home": { entries: [], truncated: false },
+      },
+    },
+    "",
+    async (native) => {
+      const t = toolkit(cdp);
+      await sidebarReady(cdp);
+      await evaluate(
+        cdp,
+        "record long tasks",
+        `(() => { window.__qaLong = []; new PerformanceObserver((list) => { for (const e of list.getEntries()) window.__qaLong.push(Math.round(e.duration)); }).observe({ entryTypes: ['longtask'] }); window.__qaT0 = performance.now(); return true; })()`,
+      );
+      await waitFor(cdp, "recent row", `!!document.querySelector(${quote(recentRow(target))})`);
+      await t.ui.click(recentRow(target));
+      await waitFor(
+        cdp,
+        "document open",
+        `document.querySelector('${SELECTED_TAB}')?.dataset.vrTabPath === ${quote(target)}`,
+      );
+      // The reveal scrolls Locations to the open file's row although it sits 4,200 rows into the
+      // folder. (The row is marked selected in Recent, not in Locations, while the file is recent.)
+      await waitFor(
+        cdp,
+        "active file revealed in Locations",
+        `(() => { const r = ${targetRow}; if (!r) return false; const b = r.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; })()`,
+      );
+      // Every listed entry ends up as a row, and the truncation note follows them.
+      await waitFor(cdp, "all rows mounted", `${LOCATION_ROWS} >= ${COUNT}`, 60_000);
+      await waitFor(
+        cdp,
+        "truncation note after the rows",
+        `[...document.querySelectorAll('#vr-x-sec-locations .vr-x-empty')].some((el) => el.textContent.includes('(more)'))`,
+      );
+      receipts.rows = await t.q("row count", LOCATION_ROWS);
+      receipts.mountMs = await t.q("mount time", "Math.round(performance.now() - window.__qaT0)");
+      await waitForAnimationFrames(cdp, "settle", 3);
+      // Moving focus between rows must not re-render the folder.
+      receipts.focusMoveMs = await evaluate(
+        cdp,
+        "focus move cost",
+        `new Promise((done) => { const rows = document.querySelectorAll('#vr-x-sec-locations [role="treeitem"]'); const t0 = performance.now(); rows[10].focus(); requestAnimationFrame(() => requestAnimationFrame(() => { rows[20].focus(); requestAnimationFrame(() => requestAnimationFrame(() => done(Math.round(performance.now() - t0)))); })); })`,
+      );
+      receipts.focusLanded = await t.q(
+        "roving tabindex follows focus",
+        `document.querySelectorAll('#vr-x-sec-locations [role="treeitem"]')[20].tabIndex === 0`,
+      );
+      receipts.longTasks = await t.q("long tasks", "window.__qaLong");
+      receipts.maxLongTaskMs = Math.max(0, ...receipts.longTasks);
+      // A folder that changes constantly (a temp or build directory) fires its watch again and
+      // again. Each re-list must cost the rows that changed, not the whole folder.
+      await evaluate(cdp, "reset long tasks", "window.__qaLong = []; true");
+      const stormStart = Date.now();
+      for (let i = 0; i < 30; i += 1) {
+        await native.emit("explorer:changed", { dir: "/docs" });
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      await waitForAnimationFrames(cdp, "storm settle", 3);
+      receipts.stormWallMs = Date.now() - stormStart;
+      receipts.stormLongTasks = await t.q("storm long tasks", "window.__qaLong");
+      receipts.stormBlockedMs = receipts.stormLongTasks.reduce((sum, ms) => sum + ms, 0);
+      receipts.rowsAfterStorm = await t.q("rows after storm", LOCATION_ROWS);
+      // Loose ceilings: they catch a return to whole-folder work, not machine-speed drift.
+      assert(receipts.focusLanded, "large folder: keyboard focus did not move");
+      assert(
+        receipts.rowsAfterStorm === receipts.rows,
+        "large folder: rows changed across re-lists",
+      );
+      assert(receipts.maxLongTaskMs < 1500, `large folder: ${receipts.maxLongTaskMs}ms long task`);
+      assert(
+        receipts.stormBlockedMs < 600,
+        `large folder: re-lists blocked ${receipts.stormBlockedMs}ms`,
+      );
     },
   );
   return receipts;

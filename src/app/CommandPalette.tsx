@@ -37,8 +37,9 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
   const [q, setQ] = useState("");
   // Intercept close: play exit animation (80ms), then call onClose. Escape is handled on the
   // input's keydown (below), not a window listener. Enter runs the item, then the exit starts.
+  // A second Enter or click while the palette is closing is dropped: a command runs once.
   const exit = useExitTransition({
-    onActionWhileClosing: "run",
+    onActionWhileClosing: "drop",
     onSyncThrow: "propagate",
     onClosed: onClose,
   });

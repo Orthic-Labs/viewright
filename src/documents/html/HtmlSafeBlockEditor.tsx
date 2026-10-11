@@ -668,6 +668,14 @@ export function HtmlSafeBlockEditor({
   const originalTag = snapshot.blockKind.replace(/^html:/, "").toLowerCase();
   const editorStyle = editorTypographyForTag(tag, originalTag, visualStyle);
 
+  // A stale draft (source changed on disk while it was open) keeps its text and shows the registry
+  // reason through the same alert as a failed Done, matching the Markdown block editors' marker.
+  const alertText =
+    error ??
+    (snapshot.status === "stale"
+      ? (snapshot.reason ?? "Block changed outside this editor.")
+      : null);
+
   // CE-5 in-frame path: editor lives inside the safe iframe's target element
   // at its document position (spatial continuity, SC-2). Parent only shows
   // prompts/properties chrome; no fixed overlay, no geometry translation.
@@ -680,12 +688,13 @@ export function HtmlSafeBlockEditor({
           aria-hidden="true"
           data-testid="html-safe-block-editor-inframe-placeholder"
         />
-        {error && (
+        {alertText && (
           <p
             role="alert"
+            data-testid="html-block-draft-status"
             className="absolute left-1/2 top-2 z-20 -translate-x-1/2 rounded bg-panel px-2 py-1 text-xs text-red-300 shadow-xl"
           >
-            {error}
+            {alertText}
           </p>
         )}
         {prompt && (
@@ -915,12 +924,13 @@ export function HtmlSafeBlockEditor({
         className="min-h-[inherit] [&_.ProseMirror]:min-h-[inherit] [&_.ProseMirror]:outline-none [&_.ProseMirror>*:first-child]:mt-0 [&_.ProseMirror>*:last-child]:mb-0"
         style={editorStyle}
       />
-      {error && (
+      {alertText && (
         <p
           role="alert"
+          data-testid="html-block-draft-status"
           className="absolute left-0 top-full mt-1 rounded bg-panel px-2 py-1 text-xs text-red-300 shadow-xl"
         >
-          {error}
+          {alertText}
         </p>
       )}
       {prompt && (

@@ -489,6 +489,7 @@ export function ExplorerSections({
                 roots={locationRoots}
                 tree={tree}
                 activePath={locationsActivePath}
+                revealPath={revealPath}
                 openPaths={openPaths}
                 onActivateRow={activateNode}
                 onOpenMenu={openMenu}

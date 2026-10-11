@@ -300,9 +300,44 @@ export async function runMarkdownInsertion(cdp, navigate) {
     receipts.push(receipt);
     console.log(JSON.stringify({ event: "insertion_fixture_completed", ...receipt }));
   }
+  // Links panel: the URL-first popover refuses an unsafe scheme and leaves the source untouched,
+  // then writes one Markdown link from the address alone (no text or selection needed).
+  const popover = '[data-testid="markdown-link-popover"]';
+  const address = `${popover} input[aria-label="Address"]`;
+  const linked = "[https://example.com/docs](https://example.com/docs)";
+  await ui.click(raw);
+  await ui.replace(source, "");
+  await save("");
+  await showLive();
+  await ui.click(`${editor} p`);
+  await waitForAnimationFrames(cdp, "link caret settles", 3);
+  await ui.click('button[aria-label="Links"]');
+  await waitFor(cdp, "link popover open", `!!document.querySelector(${JSON.stringify(popover)})`);
+  await ui.replace(address, "javascript:alert(1)");
+  await ui.button("Apply", popover);
+  await waitFor(
+    cdp,
+    "unsafe link scheme refused inline",
+    `document.querySelector(${JSON.stringify(`${popover} [role="alert"]`)})?.textContent.includes("active link schemes are not allowed")&&${logical}===''`,
+  );
+  await ui.replace(address, "https://example.com/docs");
+  await ui.button("Apply", popover);
+  await waitFor(cdp, "link source written once", `${logical}===${JSON.stringify(linked)}`);
+  await waitFor(
+    cdp,
+    "link renders as an anchor",
+    `!!document.querySelector(${JSON.stringify(`${editor} a[href="https://example.com/docs"]`)})`,
+  );
+  await save(linked);
+  await ui.click('button[aria-label="Links"]');
+  await waitFor(cdp, "link popover closed", `!document.querySelector(${JSON.stringify(popover)})`);
   await ui.click(raw);
   await ui.replace(source, baseline);
   await save(baseline);
   await showLive();
-  return { status: "pass", fixtures: receipts };
+  return {
+    status: "pass",
+    fixtures: receipts,
+    linkPopover: "unsafe scheme refused inline; valid address writes one link",
+  };
 }

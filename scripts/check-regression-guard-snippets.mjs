@@ -163,7 +163,6 @@ export const requiredFileSnippets = [
       "Strip inactive close did not leave the active document alone",
       "afterActive.count !== afterSecond.count - 1",
       "VITE_VIEWRIGHT_BROWSER_QA",
-      "remote-debugging-port",
     ],
   },
   {

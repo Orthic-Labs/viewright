@@ -3,7 +3,13 @@ import { createServer } from "node:http";
 import JSZip from "jszip";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { evaluate, evaluateJson, mouseClick, waitFor } from "./qa-browser-functional-helpers.mjs";
+import {
+  evaluate,
+  evaluateJson,
+  key,
+  mouseClick,
+  waitFor,
+} from "./qa-browser-functional-helpers.mjs";
 import { installNativeHost } from "./qa-native-host.mjs";
 import { workflowActions } from "./qa-workflow-actions.mjs";
 
@@ -735,6 +741,59 @@ export async function runAppOpenRouting(cdp, navigate) {
         "MRU close must not show the home state",
       );
       receipts.mru = true;
+    },
+  );
+
+  // Folder paging: Next/Previous image and the arrow keys page the image's folder in place. The one
+  // tab is reused for every image, and the position badge follows the folder.
+  const folder = ["/test/pics/a.png", "/test/pics/b.png", "/test/pics/c.png"];
+  const pagerBadge = `document.querySelector('${ACTIVE} .rk-iv-badge-center')?.textContent`;
+  const pagedTo = (path, position) =>
+    `document.querySelector('${TAB_SELECTED}')?.dataset.vrTabPath===${JSON.stringify(path)}&&${pagerBadge}===${JSON.stringify(position)}`;
+  await withNative(
+    cdp,
+    navigate,
+    {
+      initialPaths: [folder[0]],
+      files: Object.fromEntries(folder.map((p) => [p, ""])),
+      binaries: Object.fromEntries(folder.map((p) => [p, `data:image/png;base64,${TINY_PNG}`])),
+      commands: { list_sibling_images: `() => ${JSON.stringify(folder)}` },
+    },
+    currentReceipt(),
+    async (native) => {
+      const ui = workflowActions(cdp);
+      await native.launch(WINDOWS);
+      await waitFor(
+        cdp,
+        "first folder image decoded",
+        `document.querySelector('[data-rk-image-printable]')?.naturalWidth>0`,
+      );
+      await waitFor(cdp, "folder position 1 of 3", pagedTo(folder[0], "1 / 3"));
+      await waitFor(
+        cdp,
+        "Previous image disabled at folder start",
+        `document.querySelector('${ACTIVE} button[aria-label="Previous image"]')?.disabled===true`,
+      );
+      await ui.click(`${ACTIVE} button[aria-label="Next image"]`);
+      await waitFor(cdp, "Next pages to b.png", pagedTo(folder[1], "2 / 3"));
+      assert(
+        (await evaluateJson(
+          cdp,
+          "tab count after paging",
+          `document.querySelectorAll('[data-vr-tab-path]').length`,
+        )) === 1,
+        "folder paging must reuse the one image tab",
+      );
+      await key(cdp, "ArrowRight", "ArrowRight", 39);
+      await waitFor(cdp, "ArrowRight pages to c.png", pagedTo(folder[2], "3 / 3"));
+      await waitFor(
+        cdp,
+        "Next image disabled at folder end",
+        `document.querySelector('${ACTIVE} button[aria-label="Next image"]')?.disabled===true`,
+      );
+      await key(cdp, "ArrowLeft", "ArrowLeft", 37);
+      await waitFor(cdp, "ArrowLeft pages back to b.png", pagedTo(folder[1], "2 / 3"));
+      receipts.imageFolderPaging = true;
     },
   );
   return { status: "pass", receipts };

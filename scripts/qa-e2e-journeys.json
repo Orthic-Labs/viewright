@@ -87,6 +87,7 @@
     "scripts/qa-sidebar-native-e2e.mjs#runSidebarPinned",
     "scripts/qa-sidebar-native-e2e.mjs#runSidebarSearchNative",
     "scripts/qa-sidebar-native-e2e.mjs#runExplorerNative",
+    "scripts/qa-sidebar-native-e2e.mjs#runExplorerLargeFolder",
     "scripts/qa-sidebar-native-e2e.mjs#runWindowControlsNative",
     "scripts/qa-sidebar-native-e2e.mjs#runMacMarkdownMenuNative",
     "scripts/qa-html-session-e2e.mjs#runHtmlSessionDirtyModelE2E",

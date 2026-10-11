@@ -12,6 +12,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# Which scenario under src-tauri/qa-e2e/tests to run: pdf_edit (default) or shell.
+qa_test="${1:-pdf_edit}"
+
 # custom-protocol embeds ../dist at compile time.
 pnpm build
 
@@ -22,7 +25,7 @@ app_bin="$(printf '%s\n' "$build_out" | sed -n 's/.*"executable":"\([^"]*viewrig
 export VIEWRIGHT_QA_BIN="${VIEWRIGHT_QA_BIN:-$app_bin}"
 echo "qa-native-pdf: app $VIEWRIGHT_QA_BIN"
 
-test_out="$(rightkit cargo test --manifest-path src-tauri/qa-e2e/Cargo.toml --test pdf_edit --no-run 2>&1)" \
+test_out="$(rightkit cargo test --manifest-path src-tauri/qa-e2e/Cargo.toml --test "$qa_test" --no-run 2>&1)" \
   || { printf '%s\n' "$test_out" >&2; exit 1; }
 bins="$(printf '%s\n' "$test_out" | sed -n 's/.*Executable [^(]*(\(.*\))$/\1/p')"
 [ -n "$bins" ] || { printf '%s\n' "$test_out" >&2; echo "qa-native-pdf: no test executable built" >&2; exit 1; }
