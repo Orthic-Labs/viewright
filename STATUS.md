@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T15:39:06+0530
+Last updated: 2026-10-11T15:52:37+0530
 
 # RightKit port status (port only; everything else is in PENDING.md)
 
@@ -44,15 +44,14 @@ Nothing from the port. (The sidebar freeze fix in the working tree is product wo
 |---|---|---|
 | Browser QA helper module (`scripts/qa-browser-functional-helpers.mjs`, 320 lines, 45 importing scripts) | `@rightkit/qa` 0.4.3 | RightKit ruled: adapt to 0.4.7 (with `@rightkit/qa-chrome` 0.1.5). Read from source, 0.4.7 covers 2 of 19 helpers; RightKit accepted an 11-item gap list in full and is building it as `@rightkit/qa` 0.4.8; adopt when it is on the registry. Five app-specific helpers stay in ViewRight by agreement. |
 
-## Pins behind the registry (found 2026-10-11 15:27; bump after the running test finishes, since an install would disturb it)
+## In working tree: pin bumps (full suite running)
 
-| Package | Pinned | Registry |
+| Package | From | To |
 |---|---|---|
 | `@rightkit/legal-ui` | 0.2.1 | 0.2.2 |
 | `@rightkit/qa-chrome` | 0.1.3 | 0.1.5 |
-| `@rightkit/release` | 0.2.151 | 0.2.153 |
 
-All Rust pins match the registry.
+Installed, lockfile verified, typecheck passes; commit follows a green full run. `@rightkit/release` stays 0.2.151: 0.2.153 is in RightKit's version record but not on the npm registry. All Rust pins match the registry.
 
 ## Blocked on an unpublished RightKit version
 
@@ -87,9 +86,9 @@ All Rust pins match the registry.
 |---|---|---|
 | Mac | Real-app PDF edit scenario (`src-tauri/qa-e2e`, debug `qa-native`): replace text, add text, save, re-inspect saved file | Passed |
 | Mac | Rust fmt, clippy, tests at `bdcb173f` | Passed |
-| Mac | Real-app shell scenario (debug `qa-native`, not installed): 5,000-file folder revealed, sidebar and tabs driven, slowest responsiveness probe 50 ms | Passed (working tree, uncommitted) |
-| Mac | Real-app formats scenario (debug `qa-native`, not installed): Markdown and text edit, save and on-disk check; image; HTML preview | Passed (working tree, uncommitted) |
-| Mac | Full front-end suite at `b07ae5b6` | Passed (13 suites) |
+| Mac | Real-app shell scenario (debug `qa-native`, not installed): 5,000-file folder revealed, sidebar and tabs driven, slowest responsiveness probe 50 ms | Passed (`1ae05c5c`) |
+| Mac | Real-app formats scenario (debug `qa-native`, not installed): Markdown and text edit, save and on-disk check; image; HTML preview | Passed (`1ae05c5c`) |
+| Mac | Full front-end suite at `1ae05c5c` | Passed (exit 0, 14 suites, 353 journeys) |
 | Windows | Dev build of `ebcf0feb` compiled and installed; clippy and tests | Passed |
 | Windows | Real-app PDF edit scenario | Not passed: sidebar freeze under the QA home (see below); needs `rightkit-qa` 0.2.16 or the sidebar fix |
 | Both | Installed-package acceptance | None (RightKit ledger #56) |
