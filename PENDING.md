@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T16:07:10+0530
+Last updated: 2026-10-11T16:12:13+0530
 
 # ViewRight: pending to a build Adrian would call ready
 
@@ -49,6 +49,7 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 | 28 | One-shot actions in two suites failed under load (PDF Find, Markdown table toolbar) | done: `1ae05c5c`, full run green |
 | 29 | HTML block drafts: no stale marker after a disk change | done: `1ae05c5c`; draft with typed text is kept and marked stale; journey fails without the marker fix |
 | 30 | `verify:guards` had been failing since `749da53f` (stale `remote-debugging-port` snippet) and counted real-app scenarios as isolated Rust cases | done: `1ae05c5c`, guards pass |
+| 31 | Frame observers in five journey files fail when a preview frame reloads between lookup and describe (failed one full run on the pin bumps) | done-unverified: a vanished node now counts as "not ready"; full run in progress |
 
 ## Needs Adrian
 
