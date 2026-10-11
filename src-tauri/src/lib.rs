@@ -176,7 +176,8 @@ pub fn run() {
     // Write panics into the structured log so they survive into the next launch's
     // diagnostics export. Release builds use `panic = "abort"`, so this hook is the
     // only chance to record the message before the process dies.
-    std::panic::set_hook(Box::new(|info| {
+    let previous_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
         let message = if let Some(s) = info.payload().downcast_ref::<&str>() {
             (*s).to_string()
         } else if let Some(s) = info.payload().downcast_ref::<String>() {
@@ -188,12 +189,14 @@ pub fn run() {
             .location()
             .map(|l| format!("{}:{}", l.file(), l.line()))
             .unwrap_or_default();
-        logs::record_detail(
-            "rust_panic",
-            rightkit_logs::Level::Error,
-            format!("{message} at {location}"),
-        );
-        eprintln!("ViewRight: PANIC: {message} at {location}");
+        // A panic message can quote user content (a bad slice prints the whole string) and paths
+        // carry the account name; the log line is what a diagnostics export shares, so scrub both.
+        let detail = rightkit_logs::redact_quoted(&rightkit_logs::scrub_text(&format!(
+            "{message} at {location}"
+        )));
+        logs::record_detail("rust_panic", rightkit_logs::Level::Error, detail);
+        // The previous (default) hook still prints the panic to stderr for local debugging.
+        previous_hook(info);
     }));
 
     #[cfg(target_os = "windows")]
