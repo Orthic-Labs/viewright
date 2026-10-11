@@ -1,0 +1,25 @@
+[package]
+name = "pdfprobe2"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dev-dependencies]
+pdf_old = { package = "rightkit-pdf", version = "=0.2.0" }
+# The snapshot crate at /Volumes/D/claude/viewright/rk-snapshot/crates/rightkit-pdf inherits `serde`
+# from a workspace root that the snapshot does not ship, so it cannot resolve as a path dependency
+# from outside RightKit. vendor/rightkit-pdf-021 is a byte-identical copy of its src/ and assets/
+# with only those two `workspace = true` lines replaced by the versions in rightkit's root manifest.
+pdf_new = { package = "rightkit-pdf", path = "vendor/rightkit-pdf-021" }
+serde_json = "1"
+lopdf = { version = "0.44.0", default-features = false, features = ["rayon"] }
+
+# Release-like speed; overflow checks stay on (dev default) so an arithmetic panic is still caught.
+[profile.dev]
+opt-level = 2
+debug = false
+[profile.test]
+opt-level = 2
+debug = false
