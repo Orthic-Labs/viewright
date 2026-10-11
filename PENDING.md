@@ -1,6 +1,6 @@
-Last updated: 2026-10-12T02:52:43+0530
+Last updated: 2026-10-12T03:10:03+0530
 
-**Cycle 02:52: 6 lanes running (typing-journey flake, "Edit in Source" journey, OCR coverage, owed-checks reconciliation, macOS window-button check, plus heavy-format memory just returned and waiting to be run). Closed since last cycle: PDF password prompt coverage (`752c36d9`). Open items: see the tables; everything here is workable without RightKit. Items that wait on RightKit moved to STATUS.md.**
+**Cycle 03:10: 0 lanes running; this chat is running the Dell rebuild and the full front-end suite at `4186eaca`. Closed since last cycle: tests can no longer reach real user folders (`4186eaca`, Mac verified, Dell run in progress); text typed during a slow save was lost, fixed with a journey that fails without the fix (`4186eaca`); OCR outcomes coverage (`4186eaca`); heavy-format memory receipt (pdf 3.9 MB, mdx 5.8 MB, web 0.8 MB of JS heap per live tab; html, image and docx not measurable from the JS heap); source-map journey hardened; dead window-button path deleted with a real-app check (`4f636fff`); owed-checks reconciliation (`ea39ace9`). Open, new: "Edit in Source" journey step for a runtime-only block times out waiting for the toast (patch set aside in `tasks/handoffs/2026-10-11/edit-in-source-journey-step.patch`, not started again); double-click outside any editable block in the Interactive HTML preview does nothing and says nothing (not started); `ocr_available` bridge probe has no callers (not started). Everything here is workable without RightKit; items that wait on RightKit are in STATUS.md.**
 
 **Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
