@@ -265,7 +265,11 @@ fn pdf_edit(h: &Harness) {
 
         // a. Copy the corpus PDF into the QA app home. rightkit-qa only lets env paths point inside it.
         let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/proof-text-50page.pdf");
-        let doc_path = ws.home.join("proof-text-50page.pdf");
+        // VIEWRIGHT_QA_SUBDIR opens the document from a subfolder, away from the files the launcher
+        // writes into the home itself (a diagnostic for watcher noise).
+        let doc_dir = if std::env::var_os("VIEWRIGHT_QA_SUBDIR").is_some() { ws.home.join("docs") } else { ws.home.clone() };
+        std::fs::create_dir_all(&doc_dir).expect("document directory");
+        let doc_path = doc_dir.join("proof-text-50page.pdf");
         std::fs::copy(&fixture, &doc_path).unwrap_or_else(|e| panic!("copy fixture PDF {}: {e}", fixture.display()));
         let source = std::fs::read(&doc_path).expect("read copied PDF");
         let source_sha = sha256_hex(&source);
@@ -318,11 +322,29 @@ fn pdf_edit(h: &Harness) {
         let ctl = control::launch(&spec, &ws, sc.tracker()).expect("launch viewright (qa-native build?)");
         let _ = ctl.eval(ERROR_RECORDER);
         // Tall enough to show all of page 1 at fit-width, so every planned point is on screen.
-        let _ = ctl.set_viewport(1440, 2400);
+        if std::env::var_os("VIEWRIGHT_QA_NO_VIEWPORT").is_none() {
+            let _ = ctl.set_viewport(1440, 2400);
+        }
+        if std::env::var_os("VIEWRIGHT_QA_TRACE").is_some() {
+            // Window metrics and frame timing while the page still answers (before the gate).
+            let _ = ctl.wait_eval("return !!document.querySelector('[data-vr-content-plane]') || !!document.querySelector('.rk-legal-gate')", Duration::from_secs(60));
+            let _ = ctl.eval("window.__qaRaf = -2; const t = performance.now(); requestAnimationFrame(() => { window.__qaRaf = performance.now() - t; }); let n = 0; const t0 = performance.now(); const tick = () => { n += 1; if (performance.now() - t0 < 1000) requestAnimationFrame(tick); else window.__qaFps = n; }; requestAnimationFrame(tick); return true");
+            std::thread::sleep(Duration::from_secs(2));
+            let m = ctl.eval("const p = document.querySelector('[data-vr-content-plane]') || document.querySelector('.rk-legal-gate'); return JSON.stringify({w: innerWidth, h: innerHeight, ow: outerWidth, oh: outerHeight, dpr: devicePixelRatio, vis: document.visibilityState, hidden: document.hidden, focus: document.hasFocus(), rafMs: window.__qaRaf, framesIn1s: window.__qaFps ?? null, plane: p ? [p.clientWidth, p.clientHeight] : null})");
+            eprintln!("TRACE pre-gate: {}", m.map(|v| v.to_string()).unwrap_or_else(|e| format!("ERR {}", e.0)));
+            // Count ResizeObserver callbacks, window resizes, animation frames and DOM mutations so a
+            // layout loop shows up in the last evals that still answer after the document mounts.
+            let _ = ctl.eval("if (!window.__qaStat) { const st = window.__qaStat = {ro: 0, roSizes: [], resize: 0, raf: 0, mut: 0, long: 0}; const RO = window.ResizeObserver; window.ResizeObserver = class extends RO { constructor(cb) { super((entries, obs) => { st.ro += entries.length; for (const e of entries) { const r = e.target.getBoundingClientRect(); st.roSizes.push((e.target.className || e.target.tagName).toString().slice(0, 28) + ':' + r.width.toFixed(2) + 'x' + r.height.toFixed(2)); if (st.roSizes.length > 16) st.roSizes.shift(); } cb(entries, obs); }); } }; addEventListener('resize', () => { st.resize += 1; }); const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (cb) => raf((t) => { st.raf += 1; cb(t); }); new MutationObserver((records) => { st.mut += records.length; }).observe(document.documentElement, {subtree: true, childList: true, attributes: true}); try { new PerformanceObserver((list) => { st.long += list.getEntries().length; }).observe({entryTypes: ['longtask']}); } catch (e) {} } return true");
+        }
         accept_legal_gate(&ctl, &ws, sc);
         if std::env::var_os("VIEWRIGHT_QA_TRACE").is_some() {
+            for i in 0..12 {
+                let stat = ctl.eval("return JSON.stringify({t: Math.round(performance.now()), tab: !!document.querySelector('[data-vr-tab-path]'), s: window.__qaStat})");
+                eprintln!("STAT {i}: {}", stat.map(|v| v.to_string()).unwrap_or_else(|e| format!("ERR {}", e.0)));
+                std::thread::sleep(Duration::from_millis(150));
+            }
             for i in 0..20 {
-                let probe = ctl.eval("return JSON.stringify({t: Math.round(performance.now()), tab: document.querySelector('[data-vr-tab-path][aria-selected=\"true\"]')?.getAttribute('data-vr-tab-path') ?? null, pages: document.querySelectorAll('[data-page]').length, canvases: document.querySelectorAll('canvas').length, errors: (window.__qaErrors || []).slice(-3), alert: document.querySelector('[role=\"alert\"],[role=\"alertdialog\"]')?.textContent?.slice(0, 160) ?? null, hidden: document.hidden, vis: document.visibilityState})");
+                let probe = ctl.eval("return JSON.stringify({t: Math.round(performance.now()), tab: document.querySelector('[data-vr-tab-path][aria-selected=\"true\"]')?.getAttribute('data-vr-tab-path') ?? null, pages: document.querySelectorAll('[data-page]').length, canvases: document.querySelectorAll('canvas').length, errors: (window.__qaErrors || []).slice(-3), alert: document.querySelector('[role=\"alert\"],[role=\"alertdialog\"]')?.textContent?.slice(0, 160) ?? null, hidden: document.hidden, vis: document.visibilityState, w: innerWidth, h: innerHeight, dpr: devicePixelRatio, focus: document.hasFocus(), plane: (() => { const p = document.querySelector('[data-vr-content-plane]'); return p ? [p.clientWidth, p.clientHeight] : null; })()})");
                 eprintln!("TRACE {i}: {}", probe.map(|v| v.to_string()).unwrap_or_else(|e| format!("ERR {}", e.0)));
                 std::thread::sleep(Duration::from_secs(3));
             }
