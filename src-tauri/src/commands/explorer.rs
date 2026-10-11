@@ -129,6 +129,13 @@ pub async fn explorer_locations() -> Result<Vec<ExplorerLocation>, ViewRightErro
 fn collect_locations() -> Vec<ExplorerLocation> {
     let mut out = Vec::new();
     let home = dirs::home_dir();
+    // Windows resolves Home through the known-folder API and ignores USERPROFILE, so a real-app
+    // QA run could not point Locations at its isolated home. A debug qa-native build takes it
+    // from this key (rightkit-qa carries only RIGHTKIT_* environment to the app).
+    #[cfg(all(debug_assertions, feature = "qa-native"))]
+    let home = std::env::var_os("RIGHTKIT_VIEWRIGHT_QA_HOME")
+        .map(PathBuf::from)
+        .or(home);
     if let Some(home) = &home {
         push_location(&mut out, "home".into(), "Home", "home", home.clone());
     }
@@ -281,6 +288,13 @@ fn scan_dir(dir: &str, cap: usize) -> Result<(Vec<RawEntry>, bool), ViewRightErr
             continue;
         };
         if !canon.starts_with(&canon_dir) {
+            continue;
+        }
+        // A link that resolves to the listed folder itself (Windows' legacy
+        // `AppData\Local\Application Data` junction, or `ln -s . loop`) would be returned
+        // with the folder's own path: an expanded folder would then contain itself, and
+        // the tree would recurse without end.
+        if canon == canon_dir {
             continue;
         }
         let Ok(meta) = std::fs::metadata(&canon) else {

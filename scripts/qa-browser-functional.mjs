@@ -301,7 +301,8 @@ async function runBrowserQa() {
         `--window-size=${WIDTH},${HEIGHT}`,
       ],
       profilePrefix: "viewright-qa-",
-      startTimeoutMs: 30_000,
+      // 30 s was too short while the machine was also compiling: one full run failed here.
+      startTimeoutMs: 90_000,
     });
     const profileDir = browser.profileDir;
     const browserControl = await connect(browser.wsEndpoint);

@@ -448,7 +448,11 @@ fn formats(h: &Harness) {
         let spec = LaunchSpec {
             binary: app_binary(),
             mode: Mode::Hidden,
-            env: vec![("RIGHTKIT_VIEWRIGHT_QA_OPEN".into(), md_path.to_string_lossy().into_owned())],
+            env: vec![
+                ("RIGHTKIT_VIEWRIGHT_QA_OPEN".into(), md_path.to_string_lossy().into_owned()),
+                // Windows resolves Home through the known-folder API; point Locations at the QA home.
+                ("RIGHTKIT_VIEWRIGHT_QA_HOME".into(), ws.home.to_string_lossy().into_owned()),
+            ],
             startup_timeout: Duration::from_secs(120),
             label: "ViewRight".into(),
         };

@@ -231,6 +231,22 @@ fn shell(h: &Harness) {
         for i in 0..BIG_FILES {
             std::fs::write(big.join(format!("file-{i:04}.md")), format!("# File {i}\n")).expect("write big file");
         }
+        // A link inside `big/` that resolves back to `big/` itself, as Windows' legacy
+        // `AppData\Local\Application Data` junction does. `big/` is expanded by the reveal, so a
+        // listing that returned this link with the folder's own path made the folder contain itself
+        // and the tree recurse without end (the page froze and its memory grew without bound).
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(".", big.join("loop")).expect("self link in big/");
+        #[cfg(windows)]
+        {
+            let made = std::process::Command::new("cmd")
+                .args(["/c", "mklink", "/J"])
+                .arg(big.join("loop"))
+                .arg(&big)
+                .output()
+                .expect("run mklink");
+            assert!(made.status.success(), "self junction in big/: {}", String::from_utf8_lossy(&made.stderr));
+        }
         let target = big.join("target.md");
         std::fs::write(&target, "# Target\n\nopened document body\n").expect("write target.md");
 
@@ -238,7 +254,11 @@ fn shell(h: &Harness) {
         let spec = LaunchSpec {
             binary: app_binary(),
             mode: Mode::Hidden,
-            env: vec![("RIGHTKIT_VIEWRIGHT_QA_OPEN".into(), target.to_string_lossy().into_owned())],
+            env: vec![
+                ("RIGHTKIT_VIEWRIGHT_QA_OPEN".into(), target.to_string_lossy().into_owned()),
+                // Windows resolves Home through the known-folder API; point Locations at the QA home.
+                ("RIGHTKIT_VIEWRIGHT_QA_HOME".into(), ws.home.to_string_lossy().into_owned()),
+            ],
             startup_timeout: Duration::from_secs(120),
             label: "ViewRight".into(),
         };

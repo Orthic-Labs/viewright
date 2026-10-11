@@ -111,7 +111,13 @@ export function useExplorerTree(): ExplorerTreeApi {
           loadingRef.current.delete(path);
           setDir(path, {
             status: "ready",
-            entries: keepUnchangedEntries(dirsRef.current.get(path)?.entries, listing.entries),
+            // A folder never lists itself: a child carrying its parent's path (a link that
+            // resolves back to the folder) would make an expanded folder render inside itself
+            // without end.
+            entries: keepUnchangedEntries(
+              dirsRef.current.get(path)?.entries,
+              listing.entries.filter((e) => e.path !== path),
+            ),
             truncated: listing.truncated,
           });
         },

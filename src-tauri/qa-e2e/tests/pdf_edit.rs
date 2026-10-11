@@ -421,11 +421,18 @@ fn pdf_edit(h: &Harness) {
             let Ok(point) = ctl.eval(&screen_points_js(chunk, media)) else { break };
             let (Some(x), Some(y)) = (point.get(0).and_then(Value::as_f64), point.get(1).and_then(Value::as_f64)) else { continue };
             ctl.click(x, y, "left", 1).unwrap_or_else(|e| fail(&ctl, &ws, sc, "click empty space", &e.0));
-            ctl.wait_eval(
-                &format!("return document.querySelector('{EDITOR}[data-draft-kind=\"addText\"]') !== null"),
-                Duration::from_secs(10),
-            )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "add-text editor opens", &e.0));
+            // A click that lands while the page repaints after the replacement opens nothing; try
+            // the next empty point instead of failing on the first, as step b does for islands.
+            if ctl
+                .wait_eval(
+                    &format!("return document.querySelector('{EDITOR}[data-draft-kind=\"addText\"]') !== null"),
+                    Duration::from_secs(10),
+                )
+                .is_err()
+            {
+                sc.note(format!("click at ({x:.0}, {y:.0}) opened no add-text editor; trying the next empty point"));
+                continue;
+            }
             ctl.type_text(ADDED_TEXT).unwrap_or_else(|e| fail(&ctl, &ws, sc, "type added text", &e.0));
             ctl.wait_eval(&editor_text_is(ADDED_TEXT), Duration::from_secs(15))
                 .unwrap_or_else(|e| fail(&ctl, &ws, sc, "editor shows added text", &e.0));
@@ -434,7 +441,7 @@ fn pdf_edit(h: &Harness) {
             break;
         }
         if !added {
-            fail(&ctl, &ws, sc, "add text", "no empty point was visible in the viewport");
+            fail(&ctl, &ws, sc, "add text", "no empty point in the viewport opened an add-text editor");
         }
         ctl.wait_eval(&format!("return document.querySelector('{EDITOR}') === null"), Duration::from_secs(20))
             .unwrap_or_else(|e| fail(&ctl, &ws, sc, "added text committed", &e.0));
