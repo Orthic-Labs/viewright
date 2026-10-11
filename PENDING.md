@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T22:12:58+0530
+Last updated: 2026-10-11T22:16:27+0530
 
 **Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
@@ -43,7 +43,7 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 | 16 | `state.md` stale | done-unverified: refreshed by lane, committed this turn; remaining wrong lines are item 26 |
 | 17 | `docs/TESTING.md`: record the large-folder journey and the harness fixes | done: `1ae05c5c` |
 | 22 | Block-local editing repair plan (`docs/plans/2026-08-13-block-local-editing-repair.md`) | in progress: decisions recorded. Built: an info toast when a double-click switches Interactive to Safe (journey `runHtmlH1Lifecycle` checks it, passes); an "Edit in Source" action on the refusal toast (code in, NOT covered by a journey: Safe strips every tag the resolver refuses, so no fixture reaches the refusal yet). Left: a journey for that action; measured memory per mounted tab; smaller items in the plan |
-| 23 | No automated coverage: OCR run, PDF password prompt, smart typography | in progress: smart typography ruled (a): `docs/FEATURES.md` corrected to "smart typography in HTML export", unused `MarkdownView.tsx` deleted (typecheck passes), export journey being written. PDF password needs a committed encrypted fixture; OCR needs an image-only PDF and an OCR host command in the harness |
+| 23 | No automated coverage: OCR run, PDF password prompt, smart typography | in progress: smart typography now covered by `runAppSaveAs` (export writes curly quotes, an em dash for `--` and an ellipsis; source unchanged; passes). Correction: my earlier claim that it applies only on export was wrong; the live view applies it too, and `docs/FEATURES.md` now says so. The unused `MarkdownView.tsx` stays deleted. Left: PDF password needs a committed encrypted fixture; OCR needs an image-only PDF and an OCR host command in the harness |
 | 24 | `PRODUCT.md` errors | done: F12, Ctrl+G, themes (four presets, eight accents), KaTeX setting and stale paths corrected against source. Left: shortcut line cites in section 4 are off by about 10 lines; PDF engine internals now describe external `rightkit-pdf` |
 | 25 | `pnpm verify` documented as running a site preflight that does not exist | done: removed from five documents |
 | 26 | `state.md` annotations line | done: annotations are implemented (`pdfEditor.ts:17`); command names checked, all exist |
@@ -66,6 +66,6 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 | 19 | Image view focus ring from media-ui | done: decided, stays suppressed |
 | 20 | Palette: a second Enter or click while closing ran the command twice | done: `1ae05c5c`; journey opens 1 document with the fix, 2 without |
 | 21 | PDF text inspection in a separate killable process | done: decided, not now |
-| 37 | for Adrian to decide: show smart typography (curly quotes, dashes) in the live Markdown editor while keeping the saved source literal | not built: a display-only layer in a locked editor; it must not change what is saved, copied or searched, so it is a real feature with its own tests, not a small change |
-| 38 | Release blocker from the new right-release checks (owner rule: no test or debugging surface in a shipped build): the web inspector (`tauri/devtools`) was compiled into every build | in progress: moved behind a non-default `dev-tools` feature that only `right-release dev` enables; `open_devtools` does nothing in a release build; the wdio plugin and the control server were already optional and outside default features. Release-profile compile check running. Not yet committed |
-| 39 | for Adrian to decide: with #38, F12 / Inspect in HTML previews no longer works in shipped builds (it still works in dev builds). `PRODUCT.md` advertises it ("F12 opens devtools for HTML previews"). Keep it out of shipped builds and correct the product text, or ship an inspector for users (needs an exception to the owner rule) | not started: the feature stays off in release builds meanwhile |
+| 37 | Smart typography in the live Markdown view | done: nothing to decide; the live view already shows it (my earlier reading was wrong) |
+| 38 | Release check flagged the web inspector (`tauri/devtools`) in every build | done: no change. RightKit retracted the instruction: Adrian's standing design decision is that DevTools are available inside opened HTML content and never on ViewRight's own UI. My uncommitted change was reverted; RightKit adds a ViewRight-only allowance to the release checks. Facts report for RightKit in progress |
+| 39 | DevTools in shipped builds | done: already decided by Adrian (content DevTools stay; the shell is never inspectable) |

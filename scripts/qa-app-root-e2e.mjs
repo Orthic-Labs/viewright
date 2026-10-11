@@ -1659,6 +1659,73 @@ export async function runAppSaveAs(cdp, navigate) {
       },
     );
   }
+
+  // Markdown Export as HTML from the command palette: the native save dialog names the file, the
+  // export writes the rendered document with smart typography (curly quotes, en dash, em dash,
+  // ellipsis), and the Markdown source on disk keeps the characters exactly as typed.
+  const mdPath = "/test/quotes.md";
+  const htmlPath = "/test/quotes.html";
+  const mdSource = 'He said "hi" -- then left --- and waited...\n';
+  const PALETTE = '[role="dialog"][aria-label="Command palette"]';
+  const PALETTE_INPUT = 'input[aria-label="Search files and commands"]';
+  const PALETTE_OPTIONS = `${PALETTE} [role="option"]`;
+  const TYPOGRAPHY = {
+    curlyQuotes: "\u201Chi\u201D",
+    // The app's typography turns "--" into an em dash and leaves "---" as typed.
+    emDash: "\u2014 then left",
+    ellipsis: "\u2026",
+  };
+  await withNative(
+    cdp,
+    navigate,
+    { initialPaths: [mdPath], files: { [mdPath]: mdSource }, savePath: htmlPath },
+    currentReceipt(),
+    async (native) => {
+      const ui = workflowActions(cdp);
+      await native.launch();
+      await waitPaneText(cdp, "markdown rendered", "then left");
+      await ui.shortcut("p", 10);
+      await waitFor(cdp, "palette open", `!!document.querySelector(${JSON.stringify(PALETTE)})`);
+      await ui.replace(PALETTE_INPUT, "export as html");
+      await waitFor(
+        cdp,
+        "export is the first palette row",
+        `(() => { const first = document.querySelector(${JSON.stringify(PALETTE_OPTIONS)}); return !!first && first.textContent.includes("Export as HTML"); })()`,
+      );
+      await key(cdp, "Enter", "Enter", 13);
+      await native.wait("export save dialog opened", `n.saveDialogs>=1`);
+      const dialogs = await native.calls("save_file_dialog");
+      assert(
+        dialogs.length === 1 && dialogs[0].args?.defaultName === "quotes.html",
+        `export save dialog ${JSON.stringify(dialogs)}`,
+      );
+      await native.wait(
+        "HTML export written",
+        `n.writes.some(w=>w.path===${JSON.stringify(htmlPath)})`,
+        10_000,
+      );
+      const write = await native.get(`n.writes.find(w=>w.path===${JSON.stringify(htmlPath)})`);
+      const body = write.content.slice(
+        write.content.indexOf("<body>"),
+        write.content.indexOf("</body>"),
+      );
+      for (const [name, glyph] of Object.entries(TYPOGRAPHY))
+        assert(body.includes(glyph), `exported body lacks ${name}: ${body}`);
+      assert(!body.includes('"hi"'), "exported body kept straight quotes");
+
+      const source = await native.get(`n.files[${JSON.stringify(mdPath)}]`);
+      assert(source === mdSource, `Markdown source changed on disk: ${JSON.stringify(source)}`);
+      const sourceWrites = await native.get(
+        `n.writes.filter(w=>w.path===${JSON.stringify(mdPath)}).length`,
+      );
+      assert(sourceWrites === 0, "export wrote the Markdown source");
+      receipts.markdownExportHtml = {
+        path: htmlPath,
+        typography: Object.keys(TYPOGRAPHY),
+        sourceUnchanged: true,
+      };
+    },
+  );
   return { status: "pass", receipts };
 }
 
