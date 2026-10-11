@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T22:16:27+0530
+Last updated: 2026-10-11T22:18:36+0530
 
 **Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
@@ -67,5 +67,5 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 | 20 | Palette: a second Enter or click while closing ran the command twice | done: `1ae05c5c`; journey opens 1 document with the fix, 2 without |
 | 21 | PDF text inspection in a separate killable process | done: decided, not now |
 | 37 | Smart typography in the live Markdown view | done: nothing to decide; the live view already shows it (my earlier reading was wrong) |
-| 38 | Release check flagged the web inspector (`tauri/devtools`) in every build | done: no change. RightKit retracted the instruction: Adrian's standing design decision is that DevTools are available inside opened HTML content and never on ViewRight's own UI. My uncommitted change was reverted; RightKit adds a ViewRight-only allowance to the release checks. Facts report for RightKit in progress |
+| 38 | DevTools design rule (Adrian, standing): available inside opened HTML content, never on ViewRight's own UI | in progress: no code changed. Facts sent to RightKit 22:40. Finding: every preview is an iframe inside the main webview, and "Open DevTools" opens the inspector for the whole webview on both platforms, so the shell's DOM and console are reachable from it; the shell is protected only by blocked shortcuts and context menu, a hidden picker on macOS, and nothing against WebView2's remote-debugging variable on Windows (which I used today on the debug build). Meeting the rule fully needs the content in its own webview: a design change, not started, waiting on RightKit's direction |
 | 39 | DevTools in shipped builds | done: already decided by Adrian (content DevTools stay; the shell is never inspectable) |
