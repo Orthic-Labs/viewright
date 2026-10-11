@@ -25,3 +25,11 @@ A compile trial of these patches against RightKit's working tree was started in 
 ## QA helper adapter on `@rightkit/qa` 0.4.8 (pre-written 2026-10-12, not applied)
 
 `qa-adapter/qa-browser-functional-helpers.mjs` replaces `scripts/qa-browser-functional-helpers.mjs`: 12 of 20 exports delegate to the package (written against RightKit main; 0.4.8 is not on npm). `qa-adapter/NOTES.md` has the mapping, the adoption changes (`@rightkit/qa` 0.4.8, `@rightkit/qa-chrome` 0.1.6, drop `ws`) and what is unconfirmed. Main risks to test at adoption: a second DevTools socket to the same page for the page-backed helpers, `key` no longer sending `nativeVirtualKeyCode` (48 importing scripts), mouse press events now carrying `buttons: 1`. Adoption needs the package on npm, then the full front-end suite.
+
+## License refresh and clock, version 2 (pre-written 2026-10-12, not applied; supersedes `next-license.patch`)
+
+`next-license-v2.patch` follows the RightKit rulings: `LockFailure::Degrade` with one log line; RightKit's order (authenticate, then the clock) with the local wrapper removed; `LifecycleMessages` plus the formatter; first anchor `max(wall, iat)`. `next-license-v2.NOTES.md` has the per-ruling evidence, every user-visible difference, and 19 unconfirmed points. Needs a snapshot that carries `LockFailure` and the formatter.
+
+Open before adoption:
+- Ruling 2 (no keychain prompt under the lock) cannot be met as worded: the store's `get`/`set` always run under the lock and cannot take a pre-read value without breaking compare-and-save. The patch uses a non-interactive keychain read inside the closures and an interactive pre-read outside the lock; `Interaction::NonInteractive` may not exist in `rightkit-secrets` 0.1.2. API wanted from RightKit: `ClosureClockStore::with_prepare`.
+- User-visible change from ruling 3: a stored token that fails authentication is now always `invalid`, which the settings screen auto-refreshes; before, a missing ledger or unreadable payload was a storage error and a rolled-back clock was `clock_repair_required`, neither of which auto-refreshed.
