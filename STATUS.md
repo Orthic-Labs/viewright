@@ -1,29 +1,104 @@
-# RightKit adoption status
+# RightKit port status
 
-Source: `rightkit/docs/audits/fresh-2026-10-10/03-app-adoption.md` (ViewRight section). Baseline HEAD `27249b78`.
+Updated: 2026-10-11 13:30 IST. Updated every turn while the port is in progress.
+Baseline before the port: `27249b78`. Pushed head: `bdcb173f`. Port is **not complete**.
 
-| # | Item | Status | Updated | Evidence / notes |
-|---|---|---|---|---|
-| 1 | Bump stale RightKit pins to published versions | done | 2026-10-11 | npm: legal-ui 0.2.1, tauri 0.2.0, qa-chrome 0.1.3, release 0.2.151, media-ui 0.3.2, doc-render 0.1.6, pdf-ui 0.1.5. cargo: db 0.3.2, shell 0.1.4, logs 0.2.1, tauri 0.1.2, secrets 0.1.2, http 0.2.5, ocr 0.2.0. Mac and Windows fmt/clippy/test green. Pending publishes: watch 0.3.2, secrets 0.1.3. |
-| 2 | `viewright-pdf` crate + `pdf_adapter.rs` → `rightkit-pdf` 0.2.0 | done; Mac real-app evidence; Windows real-app blocked on harness | 2026-10-11 | Local crate deleted. Parity: 29 PDFs / 174 pages identical page graphs; 3,464/3,464 replacements identical; add-text and OCR-correction differ on 14 pages where `rightkit-pdf` is correct. Mac: `src-tauri/qa-e2e` scenario passes on a `qa-native` build (replace, add text, save, saved file re-inspected). Windows: dev build of `ebcf0feb` compiled and installed; the scenario reaches the legal gate, then `rightkit-control` devtools calls time out whenever a document is open (also with Markdown and with the old watcher, so not the port). Installed-package evidence is not available on either platform (RightKit ledger #56). |
-| 3 | `path_broker`, `binary_stream`, `stream_http`, `site_root`, `clipboard`, `setup_recovery`, `startup_cache`, `traffic_lights` → `rightkit-shell` | waiting on `rightkit-shell` 0.3.0 | 2026-10-11 | 0.2.0 lacks site-root serving, per-type stream caps, `.ico`, a modular install, an exact recovery path and ViewRight's clipboard contract. Right is building all of these plus the nine authority tests upstream (ledger #44-#48). Local tests are deleted only after the version carrying them is published. |
-| 4 | `ocr_worker.rs` → `rightkit-ocr` worker; persistence migration/quarantine → `rightkit-db` | waiting on `rightkit-ocr` 0.2.1 and `rightkit-db` 0.4.0 | 2026-10-11 | OCR: worker transport exists since 0.1.2, but parent pid/stage events, typed error kinds and a separate canary deadline arrive in 0.2.1; canary/busy/healthy logic stays local. DB: 0.4.0 adds import from ViewRight's `_migrations` table, quick-check on open feeding recovery, and configurable quarantine suffix/sidecar handling; without them existing installs would re-run migrations. |
-| 5a | Watcher debounce → `rightkit-watch` `FileSetWatcher` | done (source-verified, pushed `2ccd71c9`) | 2026-10-11 | On pinned 0.3.1. Mac fmt/clippy/test and Windows clippy/test pass. Quiet 100 ms, deletions stay silent, grant gate via `PathBroker`. `watcher.rs` 293 → 194 lines. |
-| 5b | License plumbing → `rightkit-license` / `@rightkit/license` 0.2.0 | waiting on 0.2.0 (publishes after Adrian's review) | 2026-10-11 | Lifecycle classification, anti-rollback clock and refresh-and-reanchor have no owner before 0.2.0. No partial removal: the apparent duplicate skew and shape checks are load-bearing on the expired path. |
-| 5c | Front-end `app-shell`, `theme`, `platform-ui` | in progress | 2026-10-11 | Adopted and pushed: `floatingPanelStyle` and toast bus (`platform-ui/headless`), theme variables through `@rightkit/theme` `applyTokens`, toast viewport on `app-shell` 0.6.1 with structure CSS in layer `rk`, dismissal (Escape, backdrop, scrim) through `useModalDismiss`/`useDismiss`. In working tree: focus trap, palette list navigation and exit transition on `platform-ui` 0.2.3. Ruling (ledger #96): dialogs, context menus and the palette keep ViewRight markup and take behaviour from headless hooks; the styled `app-shell` components are not adopted. Sidebar, tab strip and fused chrome stay in ViewRight. `settings-ui` not yet assessed against 0.3.3. |
+## Summary
 
-Candidate rows from the audit table, API-fit verdicts (2026-10-11):
-- `site_root.rs` / `htmlInline.ts` / HTML CSP vs `rightkit-playback`, `rightkit-media`: no fit, nothing to migrate. ViewRight only serves HTML audio/video bytes with MIME types for the webview's own player; no FFmpeg, probe, transcode or native playback code exists in `src/` or `src-tauri/src/`.
-- `ImageDocument.tsx` / `useAutoSave.ts` / image CSS vs `@rightkit/media-ui`: already adopted. The image document is media-ui's `ImageViewer` plus host adapters; no local crop, canvas-edit or export code remains outside PDF rasterization. `react-image-crop` stays as media-ui's peer dependency.
+| State | Count | What |
+|---|---|---|
+| Cut over, local code deleted, pushed | 10 | See "Done" |
+| Written, not committed (waiting on a green test run) | 4 | See "In working tree" |
+| Not started, RightKit version is published | 1 | QA harness adapter |
+| Blocked on an unpublished RightKit version | 8 | See "Blocked" |
+| Ruled "stays in ViewRight" by RightKit | 9 | See "Stays local" |
 
-Stays in ViewRight (no RightKit owner): native PDFKit view, file associations, Rust updater.
+Acceptance evidence: Mac real-app PDF edit passes on a debug `qa-native` build. Windows real-app run has not passed. No installed-package acceptance exists on either platform.
 
-Open RightKit asks:
-- Open: Windows real-app QA (ledger #92): in the hidden controlled WebView2 the renderer spins (~125 % CPU) and stops answering devtools the moment the first document tab mounts. Excluded by controls: file type, document watcher (old and new), explorer watch, document folder, viewport size, window size/visibility/frame rate. The installed dev build is idle with a document open. Waiting on a patched `rightkit-control` that returns the paused script stack. Runs need the logged-in session (one-shot `schtasks /IT`).
-- Open: installed-package acceptance on both platforms waits on RightKit ledger #56.
-- Open: `rightkit-pdf` 0.2.1 (unpublished) fixes editability reporting and the false overflow, but edits to TJ-kerned (LaTeX) lines drop every word space on the page and the island text has no spaces; rendered evidence sent 2026-10-11. ViewRight stays on `=0.2.0` until fixed.
-- Resolved: use `right-release ownership --staged --app .` on a dirty checkout (advise-tier findings only on 2026-10-11).
-- Resolved: media-ui, doc-render, pdf-ui republished with `dist/`.
-- Open: `rightkit-pdf` inspect reports added text at the wrong position after an add-text on a page with a residual transform (re-inspect of `fed-annual.pdf` p1 gives baseline 720,-7200 for text rendered at 72,72).
-- Open: CHANGELOG entries for legal-ui 0.2.0, rightkit-db 0.3.x, @rightkit/tauri 0.2.0.
-- Local: `cargo fmt --check` fails on `src-tauri/src/commands/license.rs` at baseline (pre-existing, unrelated).
+## Done (pushed)
+
+| Area | Replaced by | Local code removed | Commit |
+|---|---|---|---|
+| Stale RightKit pins | Published versions (npm and cargo) | none needed | `3922aaa7`, `fdab472e`, `67c98e4d`, `b07ae5b6` |
+| PDF engine crate `src-tauri/crates/pdf` | `rightkit-pdf` 0.2.0 | crate deleted (~4,600 lines) | `ebcf0feb` |
+| Document watcher debounce and grant trait | `rightkit-watch` `FileSetWatcher` | ~100 lines | `2ccd71c9` |
+| `floatingViewport.ts`, `toastBus.ts` | `@rightkit/platform-ui/headless` | both files deleted | `ff11bf30` |
+| Theme variable writes | `@rightkit/theme` `applyTokens` | inline loop | `1589fd05` |
+| Toast viewport | `@rightkit/app-shell` `ToastViewport` (ViewRight row markup) | ~48 lines | `e9913889` |
+| `useModalDismiss.ts` and menu/backdrop dismissal | `platform-ui` `useModalDismiss`, `useDismiss` | file deleted | `078d31bd` |
+| `useFocusTrap.ts` | `platform-ui` `useFocusTrap` | file deleted | `dfab6da2` |
+| Palette list navigation and exit transition | `platform-ui` `useListNavigation`, `useExitTransition` | inline logic | `e3ad69b2` |
+| Panic detail scrubbing | `rightkit-logs` `scrub_text`, `redact_quoted` | n/a (hardening) | `bdcb173f` |
+
+## In working tree (not committed)
+
+Waiting on a full `pnpm test` run that exits 0 with 13 suites. Three runs on this tree failed on test-harness timing, not on these changes (see "Test reliability").
+
+| Change | Detail |
+|---|---|
+| Sidebar menus' close-after-action | `platform-ui` 0.2.7 `useExitTransition`; both menus |
+| PDF headless helpers | `@rightkit/pdf-ui` 0.1.6: `clampScale`, `pdfDocumentInit` (7 of 8 call sites), `highlightSpan` |
+| `@rightkit/media-ui` 0.3.4 | Bumped; new focus ring suppressed by one CSS rule so the image view is unchanged |
+| Harness fixes | Unsaved-work prompt accepted for the whole navigation; TXT journey clears storage before the app boots |
+
+## Not started (RightKit side is ready)
+
+| Area | Owner | Note |
+|---|---|---|
+| Browser QA helper module (`scripts/qa-browser-functional-helpers.mjs`, 320 lines, 45 importing scripts) | `@rightkit/qa` 0.4.3 | Adapter under the same local names; own test run. Fake Tauri host, journey runner and build fingerprint stay local. |
+
+## Blocked on an unpublished RightKit version
+
+| ViewRight code still local | Needs | Why not now |
+|---|---|---|
+| `path_broker`, `binary_stream`, `stream_http`, `site_root`, `clipboard`, `setup_recovery`, `startup_cache`, `traffic_lights` (~1,900 lines) | `rightkit-shell` 0.3.0 | 0.2.0 lacks site-root serving, per-type stream caps, modular install, exact recovery path, ViewRight's clipboard contract, and the nine authority tests |
+| Persistence migration and quarantine in `persistence.rs` (~100 lines) | `rightkit-db` 0.4.0 | Needs import from ViewRight's `_migrations` table and quick-check recovery; without them existing installs re-run migrations |
+| `ocr_worker.rs` (~280 lines), incl. local framing and process supervision | `rightkit-ocr` 0.2.1 | Needs parent pid/stage events, typed error kinds, separate canary deadline |
+| License plumbing in `commands/license.rs`, `license_clock.rs` (~1,400 lines) | `rightkit-license` / `@rightkit/license` 0.2.0 | Lifecycle classification, anti-rollback clock and refresh have no owner before 0.2.0; publishes after Adrian's review |
+| Atomic save core in `documents.rs` (~70 lines) | `rightkit-fs` 0.3.4 | `AtomicWriter::create_with` is not in published 0.3.3 |
+| Panic capture via shared report | `rightkit-crash` with a `sink` callback | Swap as-is would remove panics from the diagnostics export |
+| `rightkit-pdf` 0.2.0 → 0.2.1 | `rightkit-pdf` 0.2.1 | Held by RightKit: independent security read found 8 serious issues |
+| Pins `rightkit-watch` 0.3.2, `rightkit-secrets` 0.1.3 | crates.io publish | Not yet on the registry |
+
+## Stays local (ruled by RightKit; not part of the port)
+
+| Area | Reason |
+|---|---|
+| Sidebar tree, tab strip, fused chrome | Locked look; no owner |
+| Markup and classes of dialogs, context menus, command palette | Locked look; behaviour comes from `platform-ui` headless (ledger #96) |
+| Settings panel, sections, controls (`@rightkit/settings-ui`) | Styled components do not fit; saving would be ~20 lines |
+| Settings mirror (`rightkit-settings`) | One database row that diagnostics also reads at startup; file store gains nothing |
+| Native menu bridge (`@rightkit/shell`) | Package has no checked state or custom-id routing |
+| PDF viewer, search, thumbnails, loader (`@rightkit/pdf-ui` styled viewer) | Read-only subset; would lose page unload, links, search options |
+| PDF password flow, range-transport load, text-content source | `pdf-ui` 0.1.6 versions differ in behaviour |
+| Native PDFKit view, file associations, Rust updater | No RightKit owner |
+| HTML media streaming (`rightkit-playback`, `rightkit-media`) | No fit: ViewRight has no FFmpeg, probe or playback code |
+
+## Acceptance evidence
+
+| Platform | Evidence | State |
+|---|---|---|
+| Mac | Real-app PDF edit scenario (`src-tauri/qa-e2e`, debug `qa-native`): replace text, add text, save, re-inspect saved file | Passed |
+| Mac | Rust fmt, clippy, tests at `bdcb173f` | Passed |
+| Mac | Full front-end suite at `b07ae5b6` | Passed (13 suites) |
+| Windows | Dev build of `ebcf0feb` compiled and installed; clippy and tests | Passed |
+| Windows | Real-app PDF edit scenario | Not passed: sidebar freeze under the QA home (see below); needs `rightkit-qa` 0.2.16 or the sidebar fix |
+| Both | Installed-package acceptance | None (RightKit ledger #56) |
+
+## Defects found during the port
+
+| Defect | Whose | State |
+|---|---|---|
+| Sidebar re-renders every tree row on any tree change; a 5,000-entry folder on the path to the open file freezes the app | ViewRight, pre-existing | Cause found in `ExplorerTree.tsx`; fix planned in this chat after the running test finishes |
+| TXT editor lifecycle journey fails intermittently (4 of 8 on pre-port source) | ViewRight test, pre-existing | Fix in working tree: clear storage before the app boots |
+| Navigation timeouts in browser QA after a Markdown edit | ViewRight harness, pre-existing | Fix in working tree: keep accepting the unsaved-work prompt until navigation settles (inferred cause, not yet proven by a run) |
+| `rightkit-pdf` 0.2.0: hostile PDF can crash, loop or exhaust memory during text inspection; shared content streams edited on all pages | RightKit | Reachable only when a user opens the file and turns on "Edit PDF text". Fix in a RightKit lane. Running inspection in a separate process is a backlog candidate, not part of the port. |
+| `rightkit-pdf` 0.2.1: edits dropped word spaces on LaTeX PDFs | RightKit | Fixed in RightKit's tree; my render check passed; publication held for the security findings |
+
+## Test reliability
+
+A full `pnpm test` run takes about 35 minutes and can fail without a product change. Runs today on unchanged or unrelated code failed on: a navigation timeout after Markdown edits (4 times), the TXT lifecycle journey (once), a Markdown typing timeout (once). Nothing is committed without a run that exits 0 with all 13 suites.
+
+## Standing rules for this work
+
+Dev builds only; no signing, notarization, release or publication. No suggested-task chips, new chats or worktrees; side issues are fixed in this chat or reported here. Exact published RightKit versions only; no path, git or workspace dependencies.
