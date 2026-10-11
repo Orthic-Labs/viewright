@@ -70,6 +70,13 @@ fn fresh_workspace(sc: &Scenario) -> QaWorkspace {
     let ws = workspace::create(&sc.scratch("ws"), None, "viewright").expect("qa workspace");
     #[cfg(windows)]
     let ws = plain_workspace(ws);
+    // ViewRight and Tauri resolve cache/data directories through the Windows known-folder API,
+    // which expands `%USERPROFILE%\AppData\...` and fails when those folders do not exist in the
+    // isolated home (the app then exits: "user cache directory unavailable").
+    #[cfg(windows)]
+    for known in ["AppData\\Local", "AppData\\Roaming"] {
+        std::fs::create_dir_all(ws.home.join(known)).expect("known-folder directory in QA home");
+    }
     ws
 }
 
@@ -137,7 +144,24 @@ fn accept_legal_gate(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
     let gated = ctl.eval("return !!document.querySelector('.rk-legal-gate')").unwrap_or(Value::Null);
     if gated == json!(true) {
         for selector in [".rk-legal-gate input[type=\"radio\"][value=\"individual\"]", ".rk-legal-gate input[type=\"checkbox\"]"] {
-            ctl.click_selector(selector).unwrap_or_else(|e| fail(ctl, ws, sc, selector, &e.0));
+            // The first click into a hidden WebView2 can be spent on activating the surface, so
+            // click until the control reports checked (never more than three real clicks).
+            let checked = format!("return document.querySelector('{selector}')?.checked === true");
+            let mut done = false;
+            for _ in 0..3 {
+                if ctl.eval(&checked).unwrap_or(Value::Null) == json!(true) {
+                    done = true;
+                    break;
+                }
+                ctl.click_selector(selector).unwrap_or_else(|e| fail(ctl, ws, sc, selector, &e.0));
+                if ctl.wait_eval(&checked, Duration::from_secs(2)).is_ok() {
+                    done = true;
+                    break;
+                }
+            }
+            if !done {
+                fail(ctl, ws, sc, selector, "control never became checked after three clicks");
+            }
         }
         let agree = "return (() => { const b = [...document.querySelectorAll('.rk-legal-gate button')].find((x) => x.textContent.trim() === 'Agree & continue' && !x.disabled); if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()";
         let point = ctl
@@ -279,7 +303,15 @@ fn pdf_edit(h: &Harness) {
         let spec = LaunchSpec {
             binary: app_binary(),
             mode: Mode::Hidden,
-            env: vec![("RIGHTKIT_VIEWRIGHT_QA_OPEN".into(), doc_path.to_string_lossy().into_owned())],
+            env: if std::env::var_os("VIEWRIGHT_QA_NO_OPEN").is_some() {
+                Vec::new()
+            } else if std::env::var_os("VIEWRIGHT_QA_OPEN_MD").is_some() {
+                let md = ws.home.join("note.md");
+                std::fs::write(&md, "# Probe\n\nplain markdown\n").expect("write md");
+                vec![("RIGHTKIT_VIEWRIGHT_QA_OPEN".into(), md.to_string_lossy().into_owned())]
+            } else {
+                vec![("RIGHTKIT_VIEWRIGHT_QA_OPEN".into(), doc_path.to_string_lossy().into_owned())]
+            },
             startup_timeout: Duration::from_secs(120),
             label: "ViewRight".into(),
         };
@@ -288,6 +320,13 @@ fn pdf_edit(h: &Harness) {
         // Tall enough to show all of page 1 at fit-width, so every planned point is on screen.
         let _ = ctl.set_viewport(1440, 2400);
         accept_legal_gate(&ctl, &ws, sc);
+        if std::env::var_os("VIEWRIGHT_QA_TRACE").is_some() {
+            for i in 0..20 {
+                let probe = ctl.eval("return JSON.stringify({t: Math.round(performance.now()), tab: document.querySelector('[data-vr-tab-path][aria-selected=\"true\"]')?.getAttribute('data-vr-tab-path') ?? null, pages: document.querySelectorAll('[data-page]').length, canvases: document.querySelectorAll('canvas').length, errors: (window.__qaErrors || []).slice(-3), alert: document.querySelector('[role=\"alert\"],[role=\"alertdialog\"]')?.textContent?.slice(0, 160) ?? null, hidden: document.hidden, vis: document.visibilityState})");
+                eprintln!("TRACE {i}: {}", probe.map(|v| v.to_string()).unwrap_or_else(|e| format!("ERR {}", e.0)));
+                std::thread::sleep(Duration::from_secs(3));
+            }
+        }
 
         ctl.wait_eval(
             "return document.querySelector('[data-page=\"1\"] canvas')?.width > 0 && document.querySelector('[data-page=\"1\"]').clientWidth > 400",
