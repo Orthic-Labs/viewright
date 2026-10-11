@@ -106,10 +106,11 @@ export async function explorerLocations(): Promise<ExplorerLocation[]> {
   return invoke<ExplorerLocation[]>("explorer_locations");
 }
 
-export async function explorerListDir(dir: string): Promise<ExplorerListing> {
+/** `keep` is the NAME of one child the backend must list even when its cap would cut it. */
+export async function explorerListDir(dir: string, keep?: string): Promise<ExplorerListing> {
   if (isBrowserQaMode()) return { entries: QA_DIRS[dir] ?? [], truncated: false };
   if (!inTauri()) return { entries: [], truncated: false };
-  return invoke<ExplorerListing>("explorer_list_dir", { dir });
+  return invoke<ExplorerListing>("explorer_list_dir", keep === undefined ? { dir } : { dir, keep });
 }
 
 export async function explorerWatchDir(dir: string): Promise<void> {

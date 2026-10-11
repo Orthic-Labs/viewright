@@ -35,7 +35,7 @@ import {
   type ExplorerEntry,
 } from "../../../state/explorer";
 import { parseViewRightError } from "../../../state/tauriBridge";
-import { pathInside, rowKindOf } from "./explorerState";
+import { childNameOnPath, pathInside, rowKindOf } from "./explorerState";
 
 // ── Data model ─────────────────────────────────────────────────────────────
 
@@ -76,13 +76,17 @@ function explorerErrorMessage(e: unknown): string {
   return parseViewRightError(e).message;
 }
 
-export function useExplorerTree(): ExplorerTreeApi {
+/** `wantedPath` is the active file; a folder on its way is listed with the next segment's name so
+ *  the backend keeps that row even past its entry cap (otherwise the reveal stops at that folder). */
+export function useExplorerTree(wantedPath: string | null = null): ExplorerTreeApi {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const [dirs, setDirs] = useState<ReadonlyMap<string, ExplorerDirListing>>(() => new Map());
   const expandedRef = useRef(expanded);
   expandedRef.current = expanded;
   const dirsRef = useRef(dirs);
   dirsRef.current = dirs;
+  const wantedRef = useRef(wantedPath);
+  wantedRef.current = wantedPath;
   // Synchronous guards so a double-fired effect (StrictMode) or rapid toggle can't double-list or
   // double-watch a dir before the state update lands.
   const watchedRef = useRef<Set<string>>(new Set());
@@ -106,7 +110,7 @@ export function useExplorerTree(): ExplorerTreeApi {
         entries: cur?.entries ?? [],
         truncated: cur?.truncated ?? false,
       });
-      void explorerListDir(path).then(
+      void explorerListDir(path, childNameOnPath(path, wantedRef.current)).then(
         (listing) => {
           loadingRef.current.delete(path);
           setDir(path, {

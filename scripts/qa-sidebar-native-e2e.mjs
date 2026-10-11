@@ -7,7 +7,7 @@ import {
   waitFor,
   waitForAnimationFrames,
 } from "./qa-browser-functional-helpers.mjs";
-import { installNativeHost } from "./qa-native-host.mjs";
+import { installNativeHost, LIST_DIR_ANSWER_SOURCE } from "./qa-native-host.mjs";
 import { workflowActions } from "./qa-workflow-actions.mjs";
 
 // Sidebar, explorer, window-control and macOS menu-bar outcomes that need the native boundary.
@@ -59,7 +59,7 @@ const RECENT_COMMANDS = {
   list_recent: `(args, host, next) => (localStorage.getItem(${quote(RECENTS_CLEARED)}) === "1" ? [] : next(args))`,
 };
 const listDirSource = (dirs) =>
-  `(args, host) => { host.dirs ??= ${JSON.stringify(dirs)}; const d = host.dirs[args.dir]; if (d && d.__error) throw d.__error; return d ?? { entries: [], truncated: false }; }`;
+  `(args, host) => { host.dirs ??= ${JSON.stringify(dirs)}; const d = host.dirs[args.dir]; if (d && d.__error) throw d.__error; return (${LIST_DIR_ANSWER_SOURCE})(d, args.keep); }`;
 
 const row = (path, name, format, extra = {}) => ({
   path,
@@ -849,6 +849,66 @@ export async function runExplorerLargeFolder(cdp, navigate) {
       assert(
         receipts.stormBlockedMs < 600,
         `large folder: re-lists blocked ${receipts.stormBlockedMs}ms`,
+      );
+    },
+  );
+
+  // The same folder with MORE entries than the cap, and the open file sorting after the cut. The
+  // listing keeps that file's row (the sidebar passes its name as `keep`), so the reveal lands on it.
+  const LATE_NAME = "zz-open.md";
+  const lateTarget = `/docs/${LATE_NAME}`;
+  const lateNames = [
+    ...Array.from({ length: COUNT + 1 }, (_, i) => `file-${String(i).padStart(4, "0")}.md`),
+    LATE_NAME,
+  ];
+  const lateRow = `document.querySelector('#vr-x-sec-locations [data-vr-tree-path=${quote(lateTarget)}]')`;
+  await withNative(
+    cdp,
+    navigate,
+    {
+      recents: [row(lateTarget, LATE_NAME, "md")],
+      files: { [lateTarget]: "# opened past the cut\n" },
+      dirs: {
+        "/docs": { entries: lateNames.map((name) => fileEntry("/docs", name)), truncated: true },
+        "/home": { entries: [], truncated: false },
+      },
+    },
+    "",
+    async () => {
+      const t = toolkit(cdp);
+      await sidebarReady(cdp);
+      await waitFor(
+        cdp,
+        "recent row past the cut",
+        `!!document.querySelector(${quote(recentRow(lateTarget))})`,
+      );
+      await t.ui.click(recentRow(lateTarget));
+      await waitFor(
+        cdp,
+        "document past the cut open",
+        `document.querySelector('${SELECTED_TAB}')?.dataset.vrTabPath === ${quote(lateTarget)}`,
+      );
+      await waitFor(
+        cdp,
+        "file past the cut revealed in Locations",
+        `(() => { const r = ${lateRow}; if (!r) return false; const b = r.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; })()`,
+      );
+      // The cap's page (COUNT rows) plus the kept file, with the truncation note after them.
+      await waitFor(
+        cdp,
+        "capped rows plus kept file mounted",
+        `${LOCATION_ROWS} >= ${COUNT + 1}`,
+        60_000,
+      );
+      await waitFor(
+        cdp,
+        "truncation note after the capped rows",
+        `[...document.querySelectorAll('#vr-x-sec-locations .vr-x-empty')].some((el) => el.textContent.includes('(more)'))`,
+      );
+      receipts.lateRows = await t.q("row count with kept file", LOCATION_ROWS);
+      assert(
+        receipts.lateRows === receipts.rows + 1,
+        `large folder: expected ${receipts.rows + 1} rows (the capped listing plus the kept file), found ${receipts.lateRows}`,
       );
     },
   );

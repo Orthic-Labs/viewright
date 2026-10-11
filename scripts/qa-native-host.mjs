@@ -38,7 +38,8 @@
  *   binaries         `{path: base64 | data: URL}` stream bytes (PDF/DOCX/image) served through
  *                    the intercepted stream URL; also count as existing files.
  *   assets           `{rel: dataUrlOrText}` answers for `read_relative_asset`.
- *   directories      `{path: {entries: [...], truncated?: bool}}` answers for `explorer_list_dir`.
+ *   directories      `{dirPath: {entries: [...], truncated?: bool}}` answers for `explorer_list_dir`;
+ *                    `entries` is the folder's full contents (more than 5000 are capped like explorer.rs).
  *   lastViews        `{path: view}` returned as `last_view` by `read_document`.
  *   initialPaths     Paths returned by `initial_open_paths` (launch / OS-open queue).
  *   openQueue        Values shifted by each `open_file_dialog`; then `dialogPath` (default null).
@@ -91,7 +92,28 @@
  */
 import { evaluate, evaluateJson, waitFor } from "./qa-browser-functional-helpers.mjs";
 
+/** explorer_list_dir answer, mirroring explorer.rs: `listing` holds a folder's full contents and more
+ *  than 5000 entries are cut to the first 5000 (`truncated`). `keep` is one child NAME the cut must
+ *  not drop; it is appended after the page, as the backend does. Injected into the page as source. */
+function listDirAnswer(listing, keep) {
+  if (!listing) return { entries: [], truncated: false };
+  const all = listing.entries ?? [];
+  const name =
+    typeof keep === "string" && keep !== "" && !keep.includes("..") && !/[\\/]/.test(keep)
+      ? keep
+      : null;
+  if (all.length <= 5000 && name === null) return listing;
+  const page = all.slice(0, 5000);
+  const named = name === null ? undefined : all.slice(5000).find((e) => e.name === name);
+  return {
+    entries: named ? [...page, named] : page,
+    truncated: Boolean(listing.truncated) || all.length > 5000,
+  };
+}
+export const LIST_DIR_ANSWER_SOURCE = listDirAnswer.toString();
+
 const HOST_SOURCE = (config) => `(() => {
+  const listDirAnswer = ${LIST_DIR_ANSWER_SOURCE};
   if (window.__nativeHost) return;
   const config = ${JSON.stringify(config)};
   const host = (window.__nativeHost = {
@@ -353,7 +375,7 @@ const HOST_SOURCE = (config) => `(() => {
     list_system_fonts: () => [],
     list_sibling_images: () => [],
     explorer_locations: () => [],
-    explorer_list_dir: ({ path }) => (config.directories || {})[path] ?? { entries: [], truncated: false },
+    explorer_list_dir: ({ dir, keep }) => listDirAnswer((config.directories || {})[dir], keep),
     license_lifecycle_snapshot: () => ({ kind: "free", isPro: false }),
     open_external: (args) => { host.external.push(args); return null; },
     edit_image_external: ({ path }) => { host.external.push({ editImage: path }); return null; },

@@ -96,7 +96,7 @@ export function ExplorerSections({
   onTogglePinDir,
   onClearRecents,
 }: ExplorerSectionsProps) {
-  const tree = useExplorerTree();
+  const tree = useExplorerTree(activePath);
   const [locations, setLocations] = useState<ExplorerLocation[]>([]);
   const [sections, setSections] = useState<ExplorerSectionState>({
     pinned: true,

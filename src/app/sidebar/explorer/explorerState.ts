@@ -123,6 +123,14 @@ export function ancestorDirs(filePath: string, rootDir: string): string[] {
   return out;
 }
 
+/** The name of the child of `dir` on the way to `target` (the target itself when it is a direct
+ *  child), or undefined when `dir` is not a strict ancestor of `target`. Separator-agnostic:
+ *  `C:\Temp` with `C:\Temp\abc\x.md` gives "abc". */
+export function childNameOnPath(dir: string, target: string | null): string | undefined {
+  if (!target || !pathInside(dir, target)) return undefined;
+  return splitPath(target)[splitPath(dir).length];
+}
+
 const KNOWN_FORMATS = new Set([
   "md",
   "mdx",

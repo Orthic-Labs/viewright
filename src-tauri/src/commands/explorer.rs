@@ -261,12 +261,32 @@ struct RawEntry {
     size: Option<i64>,
 }
 
+/// A `keep` value is one child NAME. Empty values, and values that could name a path (a
+/// separator, or `..`), are ignored, so a kept name can only select an entry the listing
+/// already has after every filter.
+fn child_name(keep: Option<&str>) -> Option<&str> {
+    keep.filter(|n| {
+        !n.is_empty() && !n.contains("..") && !n.contains(['/', '\\'])
+    })
+}
+
+/// Test entry point with no named child; the command always goes through [`scan_dir_keeping`].
+#[cfg(test)]
+fn scan_dir(dir: &str, cap: usize) -> Result<(Vec<RawEntry>, bool), ViewRightError> {
+    scan_dir_keeping(dir, cap, None)
+}
+
 /// Read ONE level of `dir` (canonicalized first): hidden names and OS junk skipped,
 /// dirs-then-files each natural-sorted, capped at `cap` entries (`truncated` reports the
-/// cut). Entries whose canonical path escapes the listed directory — symlinks pointing
-/// outside it — are dropped here so nothing downstream can grant them (the
-/// `list_sibling_images` containment rule).
-fn scan_dir(dir: &str, cap: usize) -> Result<(Vec<RawEntry>, bool), ViewRightError> {
+/// cut). `keep` names one child that stays listed even when the cap would cut it (the
+/// sidebar passes the next segment of the file it is revealing). Entries whose canonical
+/// path escapes the listed directory — symlinks pointing outside it — are dropped here so
+/// nothing downstream can grant them (the `list_sibling_images` containment rule).
+fn scan_dir_keeping(
+    dir: &str,
+    cap: usize,
+    keep: Option<&str>,
+) -> Result<(Vec<RawEntry>, bool), ViewRightError> {
     let canon_dir = std::fs::canonicalize(dir).map_err(|e| fs_io_error(dir, e))?;
     if !canon_dir.is_dir() {
         return Err(ViewRightError::FileNotFound(format!("not a folder: {dir}")));
@@ -324,7 +344,17 @@ fn scan_dir(dir: &str, cap: usize) -> Result<(Vec<RawEntry>, bool), ViewRightErr
     let truncated = dirs.len() + files.len() > cap;
     let mut all = dirs;
     all.extend(files);
+    // The kept child is appended after the cut rather than swapped in for an entry. Every
+    // entry that survives the cut sorts before it (its index is past `cap`), so the result
+    // stays in listing order; a dir can only sit past the cap when every kept entry is a dir,
+    // so the dirs-then-files grouping holds too. At most `cap + 1` entries are returned, and
+    // without a kept child the cut is unchanged.
+    let kept = child_name(keep)
+        .and_then(|name| all.iter().position(|e| e.name == name))
+        .filter(|&i| i >= cap)
+        .map(|i| all.remove(i));
     all.truncate(cap);
+    all.extend(kept);
     Ok((all, truncated))
 }
 
@@ -365,18 +395,21 @@ fn finish_listing(raws: Vec<RawEntry>, truncated: bool, broker: &PathBroker) -> 
 /// List one level of a directory for the explorer tree. The directory itself needs no
 /// broker authorization — it isn't file content — while the supported files inside are
 /// granted so the renderer can open them (see the module doc for the full model).
+/// `keep` is the NAME of one child to list even past the cap (see [`scan_dir_keeping`]).
 #[tauri::command]
 pub async fn explorer_list_dir(
     dir: String,
+    keep: Option<String>,
     broker: State<'_, PathBroker>,
 ) -> Result<ExplorerListing, ViewRightError> {
     // The walk + per-entry canonicalize runs off the IPC thread (large folders); the
     // broker grants afterwards are cheap Mutex inserts and stay on the calling thread —
     // the same split `list_sibling_images` uses.
-    let (raws, truncated) =
-        tauri::async_runtime::spawn_blocking(move || scan_dir(&dir, LIST_DIR_CAP))
-            .await
-            .map_err(|e| ViewRightError::Other(e.to_string()))??;
+    let (raws, truncated) = tauri::async_runtime::spawn_blocking(move || {
+        scan_dir_keeping(&dir, LIST_DIR_CAP, child_name(keep.as_deref()))
+    })
+    .await
+    .map_err(|e| ViewRightError::Other(e.to_string()))??;
     Ok(finish_listing(raws, truncated, &broker))
 }
 

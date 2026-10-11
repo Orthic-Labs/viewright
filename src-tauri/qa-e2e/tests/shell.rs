@@ -386,6 +386,13 @@ fn shell(h: &Harness) {
             .as_u64()
             .unwrap_or(0);
         assert!(rows > 0, "sidebar tree has no rows");
+        // target.md sorts after big/'s 5,000-entry cut (file-*.md come first), so its row exists
+        // only because the reveal lists big/ with target.md as the kept child.
+        ctl.wait_eval(
+            "return [...document.querySelectorAll('aside [role=\"treeitem\"][data-vr-tree-path]')].some((r) => r.getAttribute('data-vr-tree-path').replace(/\\\\/g, '/').endsWith('/big/target.md'))",
+            Duration::from_secs(60),
+        )
+        .unwrap_or_else(|e| fail(&ctl, &ws, sc, "tree row for big/target.md past the cap", &e.0));
         let metrics = json!({
             "probes": PROBES,
             "latencyMs": latencies_ms,
