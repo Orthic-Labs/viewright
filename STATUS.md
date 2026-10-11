@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T23:46:06+0530
+Last updated: 2026-10-11T23:52:54+0530
 
 **Resumed 2026-10-11 18:33. From 20:10: the 8 items blocked on unpublished Rust crates proceed now through the sanctioned `[patch.crates-io]` override to the RightKit consumer snapshot (RightKit commit 63820178), each marked `# RIGHTKIT OVERRIDE`; `rightkit-secrets` stays on published 0.1.2.**
 
@@ -71,7 +71,7 @@ RightKit crates not yet on crates.io resolve from `rk-snapshot/` (copy of RightK
 | `rightkit-pdf` 0.2.1 | next snapshot | held: RightKit confirmed 63820178 lacks the third-read fixes (in 6e140b48); pin stays 0.2.0 until RightKit names the next snapshot, then corpus probe, render check and edit scenario |
 | `rightkit-secrets` | stays on published 0.1.2 | by instruction |
 
-## Adoption of snapshot 626d27e3 (named by RightKit 2026-10-11 23:50): committed, Windows and full front-end suite pending
+## Adoption of snapshot 626d27e3 (named by RightKit 2026-10-11 23:50): committed `8f5ceb35`, verified on Mac and Windows; full front-end suite pending
 
 Mac evidence (debug build): cargo check, clippy -D warnings, 13 Rust tests, guards, and the real-app scenarios upgrade, shell, formats and PDF edit all pass. The scenarios ran with `RIGHTKIT_QA_ROOT_CAP_BYTES` raised to 8 GB: `rightkit-qa` 0.2.16 refuses to start while the shared `/private/tmp/rightkit-qa` holds more than 4 GB, and 4.6 GB of it was other apps' old homes (reported to RightKit).
 
@@ -128,11 +128,11 @@ ViewRight's side is pre-written as three patches in `tasks/handoffs/2026-10-11/n
 |---|---|---|
 | Mac | Real-app PDF edit scenario (`src-tauri/qa-e2e`, debug `qa-native`): replace text, add text, save, re-inspect saved file | Passed |
 | Mac | Rust fmt, clippy, tests at `bdcb173f` | Passed |
-| Mac | Real-app upgrade, shell, formats and PDF edit scenarios (debug `qa-native`, not installed) | Passed at `eee07099` 2026-10-11 20:37 |
+| Mac | Real-app upgrade, shell, formats and PDF edit scenarios (debug `qa-native`, not installed) | Passed at `8f5ceb35` (snapshot 626d27e3) 2026-10-11 23:47 |
 | Mac | Real-app formats scenario (debug `qa-native`, not installed): Markdown and text edit, save and on-disk check; image; HTML preview | Passed (`1ae05c5c`) |
 | Mac | Full front-end suite at `eee07099` | Passed 21:26 (exit 0, 14 suites, 353 journeys) |
 | Windows | Dev build of `ebcf0feb` compiled and installed; clippy and tests | Passed |
-| Windows | Real-app upgrade (corrupt-file case), PDF edit, shell and formats scenarios (debug `qa-native`, not installed) | Passed on the Dell at `e5f03b9b` 2026-10-11 22:50 |
+| Windows | Real-app upgrade (corrupt-file case), PDF edit, shell and formats scenarios (debug `qa-native`, not installed) | Passed on the Dell at `8f5ceb35` (snapshot 626d27e3) 2026-10-11 23:52. Clipboard reading and the window-button code are not exercised by these scenarios |
 | Both | Installed-package acceptance | None (RightKit ledger #56) |
 
 Installed builds: Windows (Dell) has dev build 0.1.165 from `886da2ed`, installed 2026-10-11 22:08; not opened or checked after install. Mac `/Applications/ViewRight.app` is a dev build installed 2026-10-11 22:01 from committed head `8bf763e1` (port through the override snapshot); not opened or checked after install.
