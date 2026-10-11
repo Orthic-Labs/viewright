@@ -1,7 +1,19 @@
 # Markdown + HTML block-local editing repair
 
-Status: approved corrective implementation plan
-Updated: 2026-08-13
+Status: approved corrective implementation plan; mostly shipped in `fded0677` (2026-08-13). Decisions of 2026-10-11 below override the text they name.
+Updated: 2026-10-11
+
+## Decisions of 2026-10-11 (RightKit lead, for Adrian)
+
+Assessed against the source on 2026-10-11. What shipped differs from this plan in three places; each is now decided.
+
+1. HTML Interactive double-click. Shipped: the preview switches to Safe, then the block editor opens (`src/documents/html/HtmlDocument.tsx`, the Interactive entry path). The plan asked for inline editing with no mode switch. Decision: accept as shipped. Editing under Safe means no page scripts run under an open edit. The plan's "Interactive opens inline" items in "HTML repair" are replaced by this. Still to do: make the switch visible to the user instead of silent.
+2. Ambiguous or runtime-only HTML targets. Shipped: a toast only. Decision: add an "Edit in Source" action, so the user has somewhere to go. Still to do.
+3. Mounted tabs. Shipped: up to 8 live tabs, weighted most-recent (`src/app/tabMountPolicy.ts`, `LIVE_TAB_LIMIT`). The plan said active plus one. Decision: keep 8. Still to do: record the measured memory per mounted tab beside the constant so the number has a reason.
+
+Also decided on 2026-10-11: when an HTML file changes on disk while a block draft with typed text is open, the draft is kept and marked stale, as Markdown does; typed text is never discarded silently (shipped in `1ae05c5c`).
+
+Open from the assessment and not yet decided or done: `MarkdownImageNodeView.tsx` calls `applyCommand` directly instead of the shared command layer; the draft intent set has no `autosave` member (autosave skips drafts by option instead); the stale "writes back on every change" comment in `table/MarkdownTableEditor.tsx`; event-count and remount counters from "Performance contract"; mixed Markdown and HTML 20 to 50 tab stress coverage; packaged Safe and Interactive proof.
 
 ## Purpose
 

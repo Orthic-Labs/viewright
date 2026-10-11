@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T19:25:06+0530
+Last updated: 2026-10-11T19:26:48+0530
 
 **Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
@@ -42,7 +42,7 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 | 15 | "Thousands-case reduction" goal | in progress: count 44 confirmed. Left: policy file still marked "awaiting root review" though the gate already runs; HTML stale marker is item 29 |
 | 16 | `state.md` stale | done-unverified: refreshed by lane, committed this turn; remaining wrong lines are item 26 |
 | 17 | `docs/TESTING.md`: record the large-folder journey and the harness fixes | done: `1ae05c5c` |
-| 22 | Block-local editing repair plan (`docs/plans/2026-08-13-block-local-editing-repair.md`) | in progress: assessed, most is done (`fded0677`). Left, to be confirmed by reading before any change: HTML Interactive double-click switches to Safe instead of editing inline; no "Edit in Source" action for ambiguous targets (toast only); live-tab limit is 8 where the plan says active + one; image node view calls `applyCommand` directly; event counters and mixed 20 to 50 tab stress coverage |
+| 22 | Block-local editing repair plan (`docs/plans/2026-08-13-block-local-editing-repair.md`) | in progress: three decisions recorded in the plan (2026-10-11). To build: make the Interactive-to-Safe switch visible; add an "Edit in Source" action on ambiguous HTML targets; record measured memory per mounted tab beside the limit of 8. Smaller open items are listed in the plan |
 | 23 | No automated coverage: OCR run, PDF password prompt, clear recents, image folder paging, smart typography, link popover | in progress: clear recents, image paging, link popover covered (`1ae05c5c`). Left: smart typography step must check the rendered view (the live editor shows source characters by design); PDF password needs a committed encrypted fixture; OCR needs an image-only PDF and an OCR host command in the harness |
 | 24 | `PRODUCT.md` errors | done: F12, Ctrl+G, themes (four presets, eight accents), KaTeX setting and stale paths corrected against source. Left: shortcut line cites in section 4 are off by about 10 lines; PDF engine internals now describe external `rightkit-pdf` |
 | 25 | `pnpm verify` documented as running a site preflight that does not exist | done: removed from five documents |
@@ -54,7 +54,7 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 | 31 | Frame observers in five journey files fail when a preview frame reloads between lookup and describe (failed one full run on the pin bumps) | done-unverified: a vanished node now counts as "not ready"; full run in progress |
 | 32 | Browser QA: Chrome start timeout of 30 s is too short while the machine compiles (failed one full run at suite 9) | done-unverified: raised to 90 s; full run in progress |
 | 33 | Reveal cannot show a file whose ancestor folder is cut off by the 5,000-entry listing cap (seen with Windows Temp, 20,489 entries) | not started |
-| 34 | Mac full run failed 3.5 min in: navigation timed out after the HTML visual-authoring journey (first time at this spot) | in progress: solo rerun of that suite is past the failure point (68 journeys started, 0 errors at 19:14), so it did not repeat |
+| 34 | Mac full run failed 3.5 min in: navigation timed out after the HTML visual-authoring journey | done-unverified: did not repeat in a solo rerun of that suite (exit 0, 74 journeys); full run in progress |
 
 ## Needs Adrian
 
