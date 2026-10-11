@@ -65,14 +65,18 @@ function toolkit(cdp) {
         `(()=>{const original=console.error;console.error=(...args)=>{if(args.join(" ").includes("print:failed"))return;original.apply(console,args)};return true;})()`,
       );
     },
-    /** Start from a clean app session so earlier journeys' restored tabs cannot leak in. */
+    /** Start from a clean app session so earlier journeys' restored tabs cannot leak in. Storage is
+     *  cleared before the app boots: clearing after load raced the app's own session restore, which
+     *  could write the restored tabs back and leave two tabs (two editor views) for the next load. */
     async reset(doc, navigate) {
-      await navigate(doc);
-      await evaluate(
-        cdp,
-        "clear persisted session",
-        "(()=>{try{localStorage.clear();sessionStorage.clear();}catch{}return true;})()",
-      );
+      const { identifier } = await cdp.send("Page.addScriptToEvaluateOnNewDocument", {
+        source: "try{localStorage.clear();sessionStorage.clear();}catch{}",
+      });
+      try {
+        await navigate(doc);
+      } finally {
+        await cdp.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+      }
     },
     shortcut: (letter, modifiers = MOD) => ui.shortcut(letter, modifiers),
     async docStart() {
