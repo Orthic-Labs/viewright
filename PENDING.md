@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T15:13:19+0530
+Last updated: 2026-10-11T15:14:13+0530
 
 # ViewRight: pending to a build Adrian would call ready
 
@@ -8,7 +8,7 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 
 | # | Item | State |
 |---|---|---|
-| 1 | Sidebar freezes when a very large folder is on the path to the open file | done-unverified: three changes in `ExplorerTree.tsx`; journey passes. Two full runs stopped on unrelated one-shot checks (#28) before reaching the sidebar suites; third full run in progress (3 of 13 suites done, 4 passed, 0 failed at 15:10). Not yet proven on Windows (#12) |
+| 1 | Sidebar freezes when a very large folder is on the path to the open file | done-unverified: three changes in `ExplorerTree.tsx`; journey passes. Two full runs stopped on unrelated one-shot checks (#28) before reaching the sidebar suites; third full run in progress (3 of 13 suites done, 36 passed, 0 failed at 15:14). Not yet proven on Windows (#12) |
 | 2 | Large-folder journey: active row not marked selected after opening from Recent | done: by design (a file shown in Pinned or Recent is selected there, not in Locations); journey now checks the row is in view |
 | 3 | TXT editor lifecycle journey flaky (4 of 8 on pre-port source) | done-unverified: fix pushed `d27805ca`; one full green run so far |
 | 4 | Browser-QA navigation timeout after Markdown edits | done-unverified: fix pushed `d27805ca`; one full green run at load 20 |
@@ -27,7 +27,7 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 
 | # | Item | State |
 |---|---|---|
-| 10 | Installed native acceptance on Mac (redesigned shell, tabs, explorer, PDF edit, image, DOCX, Markdown, print) | not started: unblocked by #7 |
+| 10 | Native acceptance on Mac (shell, tabs, explorer, PDF edit, image, DOCX, Markdown, print) | in progress: decided, widen the real-app scenario on the debug `qa-native` build and label results "debug build, not installed" (desktop-driving tools are blocked; the installed build has no control server). Shell, tabs and large-folder scenario being written. Installed acceptance stays unproven under #13 |
 | 11 | Installed native acceptance on Windows | blocked on #9 and on the sidebar fix (#1) or `rightkit-qa` 0.2.16 for automated runs |
 | 12 | Windows real-app PDF edit scenario (`src-tauri/qa-e2e`) | blocked on #1 or `rightkit-qa` 0.2.16 (QA home under a 21,333-entry temp folder) |
 | 13 | Installed-package acceptance with identity binding, both platforms | blocked on RightKit ledger #56 |
@@ -46,7 +46,7 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 | 25 | `pnpm verify` documented as running a site preflight that does not exist | done: removed from five documents |
 | 26 | `state.md` annotations line | done: annotations are implemented (`pdfEditor.ts:17`); command names checked, all exist |
 | 27 | "Still owed" installed and dogfood checks listed in `state.md` | blocked on #7 and #9 |
-| 28 | One-shot actions in two suites fail under load: PDF Find after one Ctrl+F (`toolbar-popovers`), Markdown table toolbar after one click (`documents-browser`); each failed one full run | done-unverified: both now repeat the action until the result appears; third full run in progress (3 of 13 suites done, 4 passed, 0 failed at 15:10) |
+| 28 | One-shot actions in two suites fail under load: PDF Find after one Ctrl+F (`toolbar-popovers`), Markdown table toolbar after one click (`documents-browser`); each failed one full run | done-unverified: both now repeat the action until the result appears; third full run in progress (3 of 13 suites done, 36 passed, 0 failed at 15:14) |
 | 29 | HTML block drafts: no stale marker after a disk change | done-unverified: the editor now shows the stale marker and a draft with typed text is kept and marked stale (an untouched editor still closes); journey types, changes the file on disk and finds the draft with its marker; it fails without the marker fix. Third full run in progress |
 
 ## Needs Adrian
