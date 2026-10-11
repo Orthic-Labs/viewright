@@ -1,4 +1,4 @@
-Last updated: 2026-10-12T05:15:07+0530
+Last updated: 2026-10-12T05:21:06+0530
 
 # RightKit port status (port only; everything else is in PENDING.md)
 
@@ -30,7 +30,7 @@ Baseline before the port: `27249b78`. Port head: `b2d111ca`. The port is **not c
 | Rust unit tests | 14 pass | 11 pass at `b2d111ca` |
 | Real-app scenarios: upgrade, shell, formats, pdf_edit | all pass on snapshot c9f222a1 | all pass on snapshot c9f222a1 at `b2d111ca` |
 | Real user folders touched by tests | none | none (0 files in 10 real ViewRight folders, at `4186eaca` and `b2d111ca`) |
-| Full front-end suite | passed at `4186eaca` (exit 0, 354 journeys); first run at `b2d111ca` stopped on a tooling check that still named the old license call (fixed `dd79e4a7`); run at `dd79e4a7` in progress | n/a |
+| Full front-end suite | passed at `4186eaca` (exit 0, 354 journeys); first run at `b2d111ca` stopped on a tooling check that still named the old license call (fixed `dd79e4a7`); run at `dd79e4a7` in progress (274 passed, 0 failed at 05:21) | n/a |
 
 Dev builds installed: Mac and Dell from `a923d720` (2026-10-12 01:03 and 01:07), not opened. They predate snapshot c9f222a1.
 
