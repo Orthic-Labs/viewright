@@ -1,7 +1,6 @@
 import { useRef } from "react";
-import { useDismiss } from "@rightkit/platform-ui/headless";
+import { useDismiss, useFocusTrap } from "@rightkit/platform-ui/headless";
 import { isMac } from "../platform";
-import { useFocusTrap } from "./useFocusTrap";
 
 // Single source of truth for the discoverable shortcuts. Mirrors useGlobalShortcuts + the source
 // editor keymap so the overlay can't silently drift from the real bindings.
@@ -97,7 +96,15 @@ function Keys({ combo, mac }: { combo: string; mac: boolean }) {
 export function ShortcutHelp({ onClose }: { onClose: () => void }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const mac = isMac();
-  useFocusTrap(dialogRef, true);
+  useFocusTrap(dialogRef, true, {
+    captureOpener: "effect",
+    restoreTiming: "sync",
+    restoreWhen: "always",
+    fromOutside: "backward",
+    skipHidden: false,
+    emptyList: "pass",
+    focusFallback: "none",
+  });
   // Escape closes at once (window capture, preventDefault, no stopPropagation, no IME guard).
   useDismiss(() => onClose(), {
     escape: true,

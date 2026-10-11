@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
-import { useFocusTrap } from "../app/useFocusTrap";
+import { useFocusTrap } from "@rightkit/platform-ui/headless";
 import { AboutSection } from "./sections/AboutSection";
 import { DiagnosticsSection } from "./sections/DiagnosticsSection";
 import { EditorSection } from "./sections/EditorSection";
@@ -37,7 +37,15 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const showFileAssociations = (isMac() || isWindows()) && (inTauri() || isBrowserQaMode());
 
-  useFocusTrap(dialogRef, true);
+  useFocusTrap(dialogRef, true, {
+    captureOpener: "effect",
+    restoreTiming: "sync",
+    restoreWhen: "always",
+    fromOutside: "backward",
+    skipHidden: false,
+    emptyList: "pass",
+    focusFallback: "none",
+  });
 
   return (
     <div

@@ -1,6 +1,5 @@
 import { useRef, type ReactNode } from "react";
-import { useDismiss, useModalDismiss } from "@rightkit/platform-ui/headless";
-import { useFocusTrap } from "./useFocusTrap";
+import { useDismiss, useFocusTrap, useModalDismiss } from "@rightkit/platform-ui/headless";
 
 /**
  * Shared modal surface for every confirm/prompt dialog. A fixed overlay that closes on backdrop click
@@ -39,7 +38,18 @@ export function ModalShell({
     backdrop: overlayRef,
     imeGuard: false,
   });
-  useFocusTrap(ref, true, { autoFocus });
+  // Opener read when the trap activates (no autoFocus attribute inside the panel); focus restored on every cleanup,
+  // synchronously; Shift+Tab wraps from outside, Tab does not; hidden controls are not skipped; Tab with no control passes.
+  useFocusTrap(ref, true, {
+    autoFocus,
+    captureOpener: "effect",
+    restoreTiming: "sync",
+    restoreWhen: "always",
+    fromOutside: "backward",
+    skipHidden: false,
+    emptyList: "pass",
+    focusFallback: "none",
+  });
 
   return (
     <div
