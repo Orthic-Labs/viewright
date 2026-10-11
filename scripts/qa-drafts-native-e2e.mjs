@@ -736,6 +736,60 @@ export async function runDraftNativeWriteRaces(cdp, navigate) {
     },
   );
 
+  // 2b. Typing during a held text save: the save writes the text it was started with, the newer
+  // typing stays in the edit buffer, the tab stays unsaved, and a second save writes both markers.
+  await withHost(
+    cdp,
+    navigate,
+    { files: { [TXT]: "plain disk" }, initialPaths: [TXT] },
+    async (host, ui) => {
+      const t = tools(cdp, ui, host);
+      await t.until("text opened", `${EDITOR_TEXT}==="plain disk"`);
+      await host.wait("file watcher armed", `n.listening("file-changed")`);
+      await ui.replace(`${ACTIVE} .cm-content`, "typed-A");
+      await t.until("marker A dirty", `${EDITOR_TEXT}==="typed-A"&&${DIRTY}`);
+      await host.gate("cmd:write_document");
+      await ui.shortcut("s");
+      await host.wait(
+        "write held in flight",
+        `n.count("write_document")>=1&&n.waiting("cmd:write_document")>=1`,
+      );
+      // The save left the editor focused, so the next text lands at the caret after A.
+      await t.until(
+        "editor focused while write held",
+        `!!document.activeElement?.closest('${ACTIVE} .cm-content')`,
+      );
+      await cdp.send("Input.insertText", { text: " typed-B" });
+      await t.until("marker B typed during hold", `${EDITOR_TEXT}==="typed-A typed-B"`);
+      await host.release("cmd:write_document");
+      await host.wait("held write landed", `n.files[${J(TXT)}]==="typed-A"`);
+      await settle("held save settled");
+      const written = await host.get("n.writes.map((w) => w.content)", "written contents");
+      assert(written.length === 1, `held save wrote ${written.length} times`);
+      assert(
+        written[0].includes("typed-A") && !written[0].includes("typed-B"),
+        `held save received bytes ${J(written[0])}`,
+      );
+      assert(
+        (await t.read("editor text", EDITOR_TEXT)) === "typed-A typed-B",
+        "text typed during the save was replaced by the saved text",
+      );
+      assert(await t.read("still dirty", DIRTY), "save cleared the dirty marker over typed text");
+      await ui.shortcut("s");
+      await t.until(
+        "second save lands clean",
+        `window.__nativeHost.files[${J(TXT)}]==="typed-A typed-B"&&!(${DIRTY})`,
+      );
+      const second = await host.get("n.writes.map((w) => w.content)", "written contents");
+      assert(second.length === 2, `expected 2 writes in total, saw ${second.length}`);
+      assert(
+        second[1].includes("typed-A") && second[1].includes("typed-B"),
+        `second save received bytes ${J(second[1])}`,
+      );
+      receipts.typedDuringHeldTextSaveSurvives = true;
+    },
+  );
+
   // 3. HTML save activity: a page save in flight owns its path.
   const PAGE = "/test/page.html";
   await withHost(

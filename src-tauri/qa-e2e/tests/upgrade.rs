@@ -6,12 +6,10 @@
 //! 3. corrupt: an unreadable file is quarantined as `viewright.db.corrupt-<unix-seconds>` beside a fresh
 //!    working database, and the app still opens a document.
 //!
-//! The seeds are real user databases and are never committed. They come from environment variables:
-//! `VIEWRIGHT_QA_SEED_CURRENT` (version 5), `VIEWRIGHT_QA_SEED_OLDER` (version 4) and
-//! The corrupt case uses 4096 bytes of generated non-SQLite garbage. Real seeds have every user row
-//! removed from their copy before launch, so the app never restores a real session. A case
-//! whose seed is unset is skipped with a note. Only versions, counts and hashes are recorded, never row
-//! contents.
+//! No real database is ever read. The schema cases build their databases from tracked schema
+//! files (`fixtures/schema-v5.sql`, `fixtures/schema-v4.sql`: tables and migration versions only)
+//! plus one synthetic settings row; the corrupt case uses 4096 bytes of generated garbage. Only
+//! versions, counts and hashes are recorded.
 //!
 //! Launch and evidence conventions are shared with tests/shell.rs. Run it like the other scenarios:
 //! `VIEWRIGHT_QA_BIN=<debug qa-native viewright>`, from the user's login session. The sqlite3 command-line
@@ -369,56 +367,6 @@ fn is_stamped_corrupt_name(name: &str) -> bool {
         .is_some_and(|digits| !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
 }
 
-/// Remove every row of every user table from the seed COPY (never the user's own file), keeping
-/// the schema and `_migrations`. Also proves afterwards that no path-bearing row is left.
-fn scrub_user_rows(ws: &QaWorkspace, db: &Path) {
-    let tables = Command::new("sqlite3")
-        .current_dir(&ws.home)
-        .arg(db)
-        .arg("select name from sqlite_master where type='table' and name not like 'sqlite_%' and name <> '_migrations'")
-        .output()
-        .expect("list seed tables");
-    assert!(
-        tables.status.success(),
-        "sqlite3 could not list the seed's tables"
-    );
-    let mut sql = String::from("PRAGMA journal_mode=DELETE;");
-    let names: Vec<String> = String::from_utf8_lossy(&tables.stdout)
-        .lines()
-        .map(str::to_owned)
-        .collect();
-    for name in &names {
-        sql.push_str(&format!("DELETE FROM \"{}\";", name.replace('"', "")));
-    }
-    sql.push_str("VACUUM;");
-    let out = Command::new("sqlite3")
-        .current_dir(&ws.home)
-        .arg(db)
-        .arg(&sql)
-        .output()
-        .expect("scrub seed rows");
-    assert!(
-        out.status.success(),
-        "sqlite3 could not remove the seed's rows: {}",
-        String::from_utf8_lossy(&out.stderr).trim()
-    );
-    for name in &names {
-        let left = Command::new("sqlite3")
-            .current_dir(&ws.home)
-            .arg(db)
-            .arg(format!(
-                "select count(*) from \"{}\"",
-                name.replace('"', "")
-            ))
-            .output()
-            .expect("count scrubbed rows");
-        assert!(
-            String::from_utf8_lossy(&left.stdout).trim() == "0",
-            "seed table {name} still holds rows after the scrub"
-        );
-    }
-}
-
 /// One upgrade case: a fresh QA workspace whose debug data directory holds `src` as `viewright.db`,
 /// then launched, verified, stopped, and read back.
 fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool) -> Value {
@@ -427,19 +375,36 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
     std::fs::create_dir_all(&dir).expect("create the debug data directory in the QA home");
     let db = dir.join(DB_NAME);
     // Only the main file is copied. The workspace is fresh, so no -wal, -shm or -journal sidecar exists.
-    std::fs::copy(src, &db).expect("copy the seed to the debug database path");
     let seed_sha = sha256_hex(src);
-    // A real user's database remembers their recent files, open tabs, pins and expanded folders.
-    // Launched as it is, the app would restore that session and reach for those files (iCloud
-    // Drive, Documents, Desktop), raising a system permission prompt on the user's screen. So a
-    // real seed keeps its schema and migration state only: every user row is removed first.
-    if !matches!(kind, Kind::Corrupt) {
+    // The seed is never a real user's database. The corrupt case copies generated garbage; the
+    // schema cases build a fresh database from a tracked schema file (tables and migration
+    // versions only) plus one synthetic settings row, so there is no user row to restore and the
+    // app has nothing real to reach for.
+    if matches!(kind, Kind::Corrupt) {
+        std::fs::copy(src, &db)
+            .expect("copy the generated corrupt seed to the debug database path");
+    } else {
         if !sqlite {
-            let _ = std::fs::remove_file(&db);
-            sc.note(format!("{label} case skipped: sqlite3 is missing, and a real seed is never launched with its rows"));
-            return json!({"case": label, "skipped": "sqlite3 missing: seed rows could not be removed"});
+            sc.note(format!(
+                "{label} case skipped: sqlite3 is missing, so the schema seed cannot be built"
+            ));
+            return json!({"case": label, "skipped": "sqlite3 missing: schema seed could not be built"});
         }
-        scrub_user_rows(&ws, &db);
+        let schema = std::fs::read_to_string(src).expect("read the schema fixture");
+        // The schema file opens with a `--` comment, which the sqlite3 tool would read as an option if it
+        // came first on the command line.
+        let sql = format!("PRAGMA foreign_keys=OFF;\n{schema}\nINSERT INTO settings_kv(key, value, updated_at) VALUES('qa.marker', 'kept', '2026-01-01');");
+        let out = Command::new("sqlite3")
+            .current_dir(&ws.home)
+            .arg(&db)
+            .arg(&sql)
+            .output()
+            .expect("build the schema seed");
+        assert!(
+            out.status.success(),
+            "sqlite3 could not build the schema seed: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        );
     }
 
     // Read the copy before launch. A corrupt seed cannot be queried, so it has no "before" record.
@@ -628,12 +593,6 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
     })
 }
 
-fn seed_env(name: &str) -> Option<PathBuf> {
-    std::env::var_os(name)
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-}
-
 fn upgrade(h: &Harness) {
     h.scenario("database open upgrades forward and quarantines corruption", "fast", &[PLATFORM], |sc| {
         let sqlite = Command::new("sqlite3").arg("-version").output().is_ok();
@@ -642,20 +601,9 @@ fn upgrade(h: &Harness) {
         }
         let mut cases = Vec::new();
 
-        match seed_env("VIEWRIGHT_QA_SEED_CURRENT") {
-            Some(src) => cases.push(upgrade_case(sc, "current", Kind::Current, &src, sqlite)),
-            None => {
-                sc.note("current case skipped: VIEWRIGHT_QA_SEED_CURRENT is unset");
-                cases.push(json!({"case": "current", "skipped": "VIEWRIGHT_QA_SEED_CURRENT unset"}));
-            }
-        }
-        match seed_env("VIEWRIGHT_QA_SEED_OLDER") {
-            Some(src) => cases.push(upgrade_case(sc, "older", Kind::Older, &src, sqlite)),
-            None => {
-                sc.note("older case skipped: VIEWRIGHT_QA_SEED_OLDER is unset");
-                cases.push(json!({"case": "older", "skipped": "VIEWRIGHT_QA_SEED_OLDER unset"}));
-            }
-        }
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures");
+        cases.push(upgrade_case(sc, "current", Kind::Current, &fixtures.join("schema-v5.sql"), sqlite));
+        cases.push(upgrade_case(sc, "older", Kind::Older, &fixtures.join("schema-v4.sql"), sqlite));
 
         // The corrupt case always runs, on generated garbage that is not SQLite. A real corrupt
         // database is never used: it would carry a user's file paths, and a database the app

@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   evaluate,
   evaluateJson,
@@ -1886,4 +1889,151 @@ export async function runDocumentPdfDiscardOutcomes(cdp, navigate) {
     "other tab lost its unsaved state",
   );
   return { status: "pass", pdf, scratch };
+}
+
+// Scanned-page OCR. The fixture is image-only, so the viewer finds no text layer and offers
+// "Recognize text on this page". Pressing it rasterizes page 1 and sends the PNG to `ocr_page`;
+// the fake host answers two lines whose boxes PdfOcrLayer places over the page as selectable text
+// that the app's own find bar can search. The command carries no page number, so the PNG's
+// dimensions stand in for "page 1 at 300 DPI".
+const SCANNED_PATH = "/test/scanned.pdf";
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const SCANNED_PDF_URL = `data:application/pdf;base64,${readFileSync(
+  resolve(ROOT, "scripts/fixtures/scanned-one-page.pdf"),
+).toString("base64")}`;
+const FIND = '[role="search"][aria-label="Find in document"]';
+const FIND_INPUT = '[aria-label="Find text"]';
+const FIND_STATUS = `(document.querySelector('${FIND} [role="status"]')?.textContent ?? '')`;
+const PAGE_ONE_PAINTED = `document.querySelector('[data-page="1"] canvas')?.width>0`;
+const OCR_BUTTON = '[aria-label="Recognize text on this page"]';
+const OCR_RUNNING = '[aria-label="Recognizing text"]';
+const OCR_LAYER = `[...document.querySelectorAll('[data-page="1"] [role="group"][aria-label="Recognized text"] span')]`;
+const OCR_FAILURE = "Text recognition failed: OCR recognition failed: fake host rejected";
+
+// Opens the scanned fixture in the pdf.js viewer (the Windows platform flag) under a fresh host.
+async function openScannedPdf(cdp, navigate, ui, ocr) {
+  await resetBrowserState(cdp);
+  const handle = await installNativeHost(cdp, {
+    files: { [SCANNED_PATH]: "" },
+    binaries: { [SCANNED_PATH]: SCANNED_PDF_URL },
+    initialPaths: [SCANNED_PATH],
+    ocr,
+    // The failure case makes the product log its own OCR error; that line is expected.
+    expectedErrors: ["pdf:ocr-page-failed"],
+  });
+  try {
+    await navigate("empty&qaPlatform=windows");
+    await acceptLegalGate(cdp, ui);
+    await waitFor(cdp, "scanned PDF painted", PAGE_ONE_PAINTED);
+    return handle;
+  } catch (error) {
+    await handle.dispose();
+    throw error;
+  }
+}
+
+export async function runDocumentOcrOutcomes(cdp, navigate) {
+  const ui = workflowActions(cdp);
+  const receipts = {};
+  // The page is 400 x 500 pt; the viewer rasterizes it at 300 DPI (pdf.js scale 300 / 72).
+  const expectedPng = { width: Math.ceil(400 * (300 / 72)), height: Math.ceil(500 * (300 / 72)) };
+
+  // 1. Recognition succeeds. Opening does not run OCR; pressing the control shows progress while
+  // the call is held, then the two lines become a text layer and find can search them.
+  const recognized = await openScannedPdf(cdp, navigate, ui, {});
+  try {
+    await waitFor(
+      cdp,
+      "scanned page offers recognition",
+      `!!document.querySelector(${q(OCR_BUTTON)})`,
+    );
+    const beforePress = await recognized.count("ocr_page");
+    assert(beforePress === 0, "opening a scanned page ran OCR before the user asked");
+
+    await recognized.gate("cmd:ocr_page");
+    await ui.click(OCR_BUTTON);
+    await recognized.wait("recognition call held", `n.waiting("cmd:ocr_page")===1`);
+    await waitFor(cdp, "progress shown", `!!document.querySelector(${q(OCR_RUNNING)})`);
+    receipts.progressShown = true;
+    await recognized.release("cmd:ocr_page");
+
+    await waitFor(cdp, "recognized lines on page 1", `${OCR_LAYER}.length===2`);
+    const layer = await evaluateJson(
+      cdp,
+      "recognized line boxes",
+      `${OCR_LAYER}.map((span) => ({ text: span.textContent, left: span.style.left, top: span.style.top, width: span.style.width }))`,
+    );
+    receipts.layer = layer;
+    assert(
+      layer[0].text === "Scanned line one" && layer[1].text === "Second scanned line",
+      `recognized text is wrong: ${JSON.stringify(layer)}`,
+    );
+    assert(
+      layer[0].left === "12.5%" && layer[0].top === "12.5%" && layer[0].width === "50%",
+      `first line is not placed at its normalized box: ${JSON.stringify(layer[0])}`,
+    );
+    assert(
+      layer[1].top === "25%",
+      `second line is not placed at its box: ${JSON.stringify(layer[1])}`,
+    );
+
+    await ui.shortcut("f");
+    await waitFor(cdp, "find bar open", `!!document.querySelector(${q(FIND)})`);
+    await ui.replace(FIND_INPUT, "Scanned line");
+    await waitFor(cdp, "find matches recognized text", `${FIND_STATUS}.startsWith("Match 1 of")`);
+    receipts.findStatus = await evaluateJson(cdp, "find status", FIND_STATUS);
+
+    const requests = await recognized.get("n.ocr.requests", "ocr requests");
+    receipts.ocrRequests = requests;
+    assert(
+      (await recognized.count("ocr_page")) === 1 && requests.length === 1,
+      `ocr_page was not called exactly once: ${JSON.stringify(requests)}`,
+    );
+    assert(
+      requests[0].width === expectedPng.width && requests[0].height === expectedPng.height,
+      `ocr_page image is not page 1 at 300 DPI: ${JSON.stringify(requests[0])}`,
+    );
+  } finally {
+    await recognized.dispose();
+  }
+
+  // 2. Recognition fails. The product's own message shows in the toolbar, the page still renders
+  // with no text layer, and the control stays available for a retry.
+  const failed = await openScannedPdf(cdp, navigate, ui, {
+    error: "OCR recognition failed: fake host rejected",
+  });
+  try {
+    await waitFor(
+      cdp,
+      "scanned page offers recognition",
+      `!!document.querySelector(${q(OCR_BUTTON)})`,
+    );
+    await ui.click(OCR_BUTTON);
+    await waitFor(
+      cdp,
+      "OCR failure message shown",
+      `[...document.querySelectorAll('[role="alert"]')].some((el) => el.textContent.includes(${q(OCR_FAILURE)}))`,
+    );
+    assert(
+      await evaluateJson(cdp, "page after failure", PAGE_ONE_PAINTED),
+      "failed OCR removed the page",
+    );
+    assert(
+      !(await evaluateJson(
+        cdp,
+        "text layer after failure",
+        `!!document.querySelector('[aria-label="Recognized text"]')`,
+      )),
+      "failed OCR still mounted a recognized text layer",
+    );
+    assert(
+      await evaluateJson(cdp, "retry offered", `!!document.querySelector(${q(OCR_BUTTON)})`),
+      "failed OCR removed the retry control",
+    );
+    assert((await failed.count("ocr_page")) === 1, "failed OCR did not call ocr_page exactly once");
+    receipts.failureMessage = OCR_FAILURE;
+  } finally {
+    await failed.dispose();
+  }
+  return { status: "pass", receipts };
 }

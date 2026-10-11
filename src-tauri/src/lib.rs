@@ -155,7 +155,7 @@ fn configure_webview2_profile(app_name: &str) {
         return;
     }
 
-    let base = dirs::data_local_dir()
+    let base = app_paths::data_local_dir()
         .unwrap_or_else(|| std::path::PathBuf::from("."))
         .join(app_name);
     let dir = base.join("webview2");
@@ -213,7 +213,7 @@ pub fn run() {
         configure_webview2_profile(app_paths::app_data_namespace());
     }
 
-    match ensure_http_cache_dir_with("app.viewright", dirs::cache_dir) {
+    match ensure_http_cache_dir_with("app.viewright", app_paths::cache_dir) {
         Ok(CacheDirOutcome::Created) => {
             eprintln!("ViewRight: created application cache directory");
             logs::record("startup_cache_created", rightkit_logs::Level::Info);

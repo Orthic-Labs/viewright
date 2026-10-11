@@ -1,4 +1,5 @@
 import {
+  evaluate,
   evaluateJson,
   key,
   waitFor,
@@ -19,6 +20,8 @@ import { workflowActions } from "./qa-workflow-actions.mjs";
 export async function runSourceMap(cdp, navigate) {
   const ui = workflowActions(cdp);
   const source = '[data-vr-pane-state="active"] .cm-content';
+  const rawToggle = 'button[aria-label="Show raw Markdown source"]';
+  const commandModifier = process.platform === "darwin" ? 4 : 2;
   await navigate("md");
   await waitFor(
     cdp,
@@ -38,6 +41,14 @@ export async function runSourceMap(cdp, navigate) {
   const typingBefore =
     "# Heading\n\nAlpha paragraph\n\n- first\n- second\n\n> quoted\n\n| A | B |\n| --- | --- |\n| one | two |\n\nTail neighbor\n";
   let currentFixture = null;
+  // Read-only probes. Each is a boolean expression that `until` and `waitFor` poll.
+  const coreIs = (value) =>
+    `window.__viewrightQaMarkdown?.snapshot(${JSON.stringify(path)})?.logicalSource===${JSON.stringify(value)}`;
+  const caretIs = (from, to) =>
+    `(()=>{const s=window.__viewrightQaMarkdown?.sourceSelection();return !!s&&s.anchor===${from}&&s.head===${to};})()`;
+  const focused = `document.activeElement===document.querySelector(${JSON.stringify(source)})`;
+  const mounted = `!!document.querySelector(${JSON.stringify(source)})`;
+  const liveMode = `!!document.querySelector(${JSON.stringify(rawToggle)})`;
   async function inspect(expected) {
     try {
       await waitFor(
@@ -68,6 +79,48 @@ export async function runSourceMap(cdp, navigate) {
     if (!result.matches || !result.unique)
       throw Error(`Source-map oracle mismatch: ${JSON.stringify(result)}`);
     return result;
+  }
+  // Acts only while `ready` is false, then waits for it. A failed attempt repeats only while
+  // `repeatWhile` still proves the action had no effect. Idempotent actions keep the default.
+  async function until(label, ready, act, repeatWhile = "true") {
+    for (let attempt = 1; ; attempt++) {
+      if (await evaluate(cdp, label, `Boolean(${ready})`)) return;
+      if (attempt > 1)
+        console.log(JSON.stringify({ event: "source_map_action_retry", label, attempt }));
+      await act();
+      try {
+        await waitFor(cdp, label, ready, 6_000);
+        return;
+      } catch (error) {
+        const untouched = await evaluate(cdp, label, `Boolean(${repeatWhile})`);
+        if (attempt >= 3 || !untouched) throw error;
+      }
+    }
+  }
+  // Source mode is ready once its editor is mounted. The raw toggle is pressed only while the
+  // page still shows live mode, so a repeat cannot switch back.
+  async function enterSource() {
+    await until("source editor mounted", mounted, async () => {
+      if (await evaluate(cdp, "source-map live mode", liveMode)) await ui.click(rawToggle);
+    });
+  }
+  // Absolute caret placement: select all, then walk from the document start. Repeating it changes
+  // no text.
+  async function placeCaret(from, to, length) {
+    await cdp.send("Input.dispatchKeyEvent", {
+      type: "keyDown",
+      key: "a",
+      code: "KeyA",
+      modifiers: commandModifier,
+      commands: ["selectAll"],
+    });
+    await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA" });
+    if (from === length) await key(cdp, "ArrowRight", "ArrowRight", 39);
+    else {
+      await key(cdp, "ArrowLeft", "ArrowLeft", 37);
+      for (let i = 0; i < from; i++) await key(cdp, "ArrowRight", "ArrowRight", 39);
+    }
+    for (let i = from; i < to; i++) await key(cdp, "ArrowRight", "ArrowRight", 39, 8);
   }
   const typingEdits = [
     { token: "Alpha", insert: " revised" },
@@ -106,16 +159,18 @@ export async function runSourceMap(cdp, navigate) {
   const receipts = [];
   for (const fixture of fixtures) {
     currentFixture = fixture.name;
-    if (
-      await evaluateJson(
-        cdp,
-        "source-map live mode",
-        `!!document.querySelector('button[aria-label="Show raw Markdown source"]')`,
-      )
-    )
-      await ui.click('button[aria-label="Show raw Markdown source"]');
-    await ui.replace(source, fixture.before);
+    await enterSource();
+    await until("source document replaced", coreIs(fixture.before), () =>
+      ui.replace(source, fixture.before),
+    );
     await ui.shortcut("s");
+    // The setup save must land before the first keystroke, so a late save cannot overwrite the edit.
+    await waitFor(
+      cdp,
+      "source-map setup saved bytes",
+      `window.__viewrightQaText.read(${JSON.stringify(path)})?.content===${JSON.stringify(fixture.before)}`,
+    );
+    await waitForAnimationFrames(cdp, "source-map setup settled", 3);
     let text = fixture.before;
     await inspect(text);
     const edits = fixture.edits;
@@ -124,22 +179,13 @@ export async function runSourceMap(cdp, navigate) {
       const previous = await inspect(text),
         offset = edit.from ?? text.indexOf(edit.token) + edit.token.length;
       const end = edit.to ?? offset;
-      await ui.click(source);
+      const base = text.slice(0, offset) + text.slice(end);
+      const expected = text.slice(0, offset) + edit.insert + text.slice(end);
+      await until("source editor focused", focused, () => ui.click(source));
       console.log(JSON.stringify({ event: "source_map_position", offset }));
-      await cdp.send("Input.dispatchKeyEvent", {
-        type: "keyDown",
-        key: "a",
-        code: "KeyA",
-        modifiers: process.platform === "darwin" ? 4 : 2,
-        commands: ["selectAll"],
-      });
-      await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA" });
-      if (offset === text.length) await key(cdp, "ArrowRight", "ArrowRight", 39);
-      else {
-        await key(cdp, "ArrowLeft", "ArrowLeft", 37);
-        for (let i = 0; i < offset; i++) await key(cdp, "ArrowRight", "ArrowRight", 39);
-      }
-      for (let i = offset; i < end; i++) await key(cdp, "ArrowRight", "ArrowRight", 39, 8);
+      await until("source caret placed", caretIs(offset, end), () =>
+        placeCaret(offset, end, text.length),
+      );
       const selection = await evaluateJson(
         cdp,
         "native source cursor",
@@ -160,37 +206,51 @@ export async function runSourceMap(cdp, navigate) {
           throw Error(
             `Native selection mismatch: ${JSON.stringify({ selected, expected: text.slice(offset, end) })}`,
           );
-        await key(cdp, "Backspace", "Backspace", 8);
+        // Backspace may repeat only while the document still holds the pre-delete text.
+        await until(
+          "source selection deleted",
+          coreIs(base),
+          () => key(cdp, "Backspace", "Backspace", 8),
+          coreIs(text),
+        );
       }
       await waitForAnimationFrames(cdp, "source cursor DOM settled", 4);
       if (edit.insert) {
-        let payload = edit.insert;
-        if (offset === text.length) {
-          while (payload.startsWith("\n")) {
-            await cdp.send("Input.dispatchKeyEvent", {
-              type: "keyDown",
-              key: "Enter",
-              code: "Enter",
-              windowsVirtualKeyCode: 13,
-              text: "\r",
-            });
-            await cdp.send("Input.dispatchKeyEvent", {
-              type: "keyUp",
-              key: "Enter",
-              code: "Enter",
-              windowsVirtualKeyCode: 13,
-            });
-            payload = payload.slice(1);
+        await until("source caret before insert", caretIs(offset, offset), () =>
+          placeCaret(offset, offset, base.length),
+        );
+        const typeInsert = async () => {
+          let payload = edit.insert;
+          if (offset === text.length) {
+            while (payload.startsWith("\n")) {
+              await cdp.send("Input.dispatchKeyEvent", {
+                type: "keyDown",
+                key: "Enter",
+                code: "Enter",
+                windowsVirtualKeyCode: 13,
+                text: "\r",
+              });
+              await cdp.send("Input.dispatchKeyEvent", {
+                type: "keyUp",
+                key: "Enter",
+                code: "Enter",
+                windowsVirtualKeyCode: 13,
+              });
+              payload = payload.slice(1);
+            }
           }
-        }
-        const trailingNewline = payload.endsWith("\n");
-        await cdp.send("Input.insertText", {
-          text: payload + (trailingNewline ? "\uE000" : ""),
-        });
-        if (trailingNewline) await key(cdp, "Backspace", "Backspace", 8);
+          const trailingNewline = payload.endsWith("\n");
+          await cdp.send("Input.insertText", {
+            text: payload + (trailingNewline ? "" : ""),
+          });
+          if (trailingNewline) await key(cdp, "Backspace", "Backspace", 8);
+        };
+        // A lost insert leaves the document at `base`, so it may be typed again. Any partial
+        // result fails instead of being retyped on top of itself.
+        await until("source insert applied", coreIs(expected), typeInsert, coreIs(base));
       }
       const oldText = text;
-      text = text.slice(0, offset) + edit.insert + text.slice(end);
+      text = expected;
       const next = await inspect(text);
       if (
         fixture.headingIds &&
@@ -250,9 +310,15 @@ export async function runSourceMap(cdp, navigate) {
         )
           throw Error("Paragraph split changed an outside node identity");
       }
-      await ui.shortcut("z", process.platform === "darwin" ? 4 : 2);
+      // Undo may repeat only while the edit is still applied. Redo may repeat only while it is undone.
+      await until(
+        "source undo applied",
+        coreIs(oldText),
+        () => ui.shortcut("z", commandModifier),
+        coreIs(text),
+      );
       await inspect(oldText);
-      await ui.redo();
+      await until("source redo applied", coreIs(text), () => ui.redo(), coreIs(oldText));
       await inspect(text);
       await ui.shortcut("s");
       await waitFor(
@@ -277,20 +343,13 @@ export async function runSourceMap(cdp, navigate) {
     receipts.push({ name: fixture.name, status: "pass", edits: edits.length });
     console.log(JSON.stringify({ event: "source_map_fixture_completed", ...receipts.at(-1) }));
   }
-  if (
-    await evaluateJson(
-      cdp,
-      "source-map live mode",
-      `!!document.querySelector('button[aria-label="Show raw Markdown source"]')`,
-    )
-  )
-    await ui.click('button[aria-label="Show raw Markdown source"]');
-  await ui.replace(source, original);
+  await enterSource();
+  await until("source document restored", coreIs(original), () => ui.replace(source, original));
   await ui.shortcut("s");
   await waitFor(
     cdp,
     "source-map restored",
-    `window.__viewrightQaText.read(${JSON.stringify(path)}).content===${JSON.stringify(original)}`,
+    `window.__viewrightQaText.read(${JSON.stringify(path)})?.content===${JSON.stringify(original)}`,
   );
   return {
     status: "pass",

@@ -415,6 +415,10 @@ fn pdf_edit(h: &Harness) {
             startup_timeout: Duration::from_secs(120),
             label: "ViewRight".into(),
         };
+        // Home and every folder the app resolves (database, logs, WebView profile) stay in the QA home.
+        let mut spec = spec;
+        spec.env.push(("RIGHTKIT_VIEWRIGHT_QA_HOME".into(), ws.home.to_string_lossy().into_owned()));
+        spec.env.push(("RIGHTKIT_VIEWRIGHT_QA_DATA_DIR".into(), ws.home.join("qa-data").to_string_lossy().into_owned()));
         let ctl = control::launch(&spec, &ws, sc.tracker()).expect("launch viewright (qa-native build?)");
         let _ = ctl.eval(ERROR_RECORDER);
         // Tall enough to show all of page 1 at fit-width, so every planned point is on screen.

@@ -3,9 +3,9 @@
   "status": "approved-for-root-review",
   "purpose": "Executable exception policy for cases unreachable through valid outcome-driven E2E workflows.",
   "maximumExpandedCases": 50,
-  "approvedExpandedCases": 44,
+  "approvedExpandedCases": 45,
   "targetByCategory": {
-    "native-rust": 13,
+    "native-rust": 14,
     "html": 5,
     "markdown": 3,
     "frontend-state-license": 8,
@@ -129,6 +129,15 @@
       "name": "symlinked_entries_escaping_dir_are_dropped_without_grants",
       "reason": "Supported product E2E cannot inject an escaping symlink during native explorer traversal; this assertion proves out-of-root entries receive no grants.",
       "protects": "prevents explorer scope escape",
+      "expandedCount": 1
+    },
+    {
+      "category": "native-rust",
+      "kind": "rust",
+      "file": "src-tauri/src/app_paths.rs",
+      "name": "folders_resolved_under_test_stay_inside_the_temp_root",
+      "reason": "No E2E can prove a negative about the test binaries themselves; this assertion fails if any folder the app resolves under test (data, local data, cache, home, the database, the log) is outside the per-process temp root.",
+      "protects": "no test binary can read or write the user's real data, config, cache or log folders",
       "expandedCount": 1
     },
     {
@@ -449,8 +458,8 @@
       "scope": "browser receipts are tracked separately from Vitest exceptions"
     }
   ],
-  "rustGuard": "scripts/check-rust-regression-guards.mjs owns static Rust exact-set enforcement; this policy records same 13 names for inventory reconciliation.",
-  "reviewState": "Root must review policy before --check-policy becomes a required gate.",
+  "rustGuard": "scripts/check-rust-regression-guards.mjs owns static Rust exact-set enforcement; this policy records same 14 names for inventory reconciliation.",
+  "reviewState": "Enforced: scripts/check-regression-guards.mjs runs --check-policy as a failing gate inside verify:guards.",
   "e2eSuites": [
     {
       "name": "tooling-cli",

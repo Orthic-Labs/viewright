@@ -17,7 +17,7 @@ static DIAGNOSTICS_ENABLED: AtomicI8 = AtomicI8::new(-1);
 static LOG_WRITE_LOCK: Mutex<()> = Mutex::new(());
 
 pub fn log_path() -> PathBuf {
-    dirs::data_local_dir()
+    crate::app_paths::data_local_dir()
         .unwrap_or_else(|| PathBuf::from("."))
         .join(app_data_namespace())
         .join("logs")

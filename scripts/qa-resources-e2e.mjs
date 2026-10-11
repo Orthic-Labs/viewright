@@ -367,6 +367,37 @@ async function untitledTabs(cdp, ui, count, start) {
   for (let i = 1; i <= count; i += 1) await newTextTab(cdp, ui, start + i);
 }
 
+// Heap and DOM-node sample for one point of a heavy-format measurement. This is the JS heap only:
+// PDF.js and image decoding keep most of their memory outside it (canvas backing stores, wasm,
+// decoded bitmaps), so these figures are a floor, not the total.
+async function heapSample(cdp) {
+  return { heapMb: await heapUsedMb(cdp), domNodes: await domNodeCount(cdp) };
+}
+
+// Baseline a heavy tab is compared against: one freshly launched TXT tab, sampled before the heavy
+// tab is opened.
+async function txtBaselineSample(cdp, navigate) {
+  await freshLaunch(cdp, navigate, "txt");
+  await waitFor(cdp, "baseline txt live", `document.querySelector('${ACTIVE} .cm-content')`);
+  await settled(cdp);
+  return heapSample(cdp);
+}
+
+// One heavy format's row. A null sample marks a point this journey does not reach for that format.
+function heavyCost(format, before, live, shelled) {
+  const roundTo2 = (value) => Math.round(value * 100) / 100;
+  return {
+    format,
+    beforeMb: before?.heapMb ?? null,
+    liveMb: live?.heapMb ?? null,
+    shelledMb: shelled?.heapMb ?? null,
+    liveCostMb: before && live ? roundTo2(live.heapMb - before.heapMb) : null,
+    releasedMb: live && shelled ? roundTo2(live.heapMb - shelled.heapMb) : null,
+    domNodesLive: live?.domNodes ?? null,
+    domNodesShelled: shelled?.domNodes ?? null,
+  };
+}
+
 // Heavy documents spend 2 of the 8-slot budget and keep that cost after their runtime is released;
 // active + previous always stay live.
 export async function runTabLivenessHeavyWeights(cdp, navigate) {
@@ -375,12 +406,15 @@ export async function runTabLivenessHeavyWeights(cdp, navigate) {
   const { server, origin } = await loopbackWebServer();
   try {
     // Same rank, same filler: a heavy PDF is shelled where a light TXT stays live.
+    const pdfBefore = await txtBaselineSample(cdp, navigate);
     await freshLaunch(cdp, navigate, "pdf");
     await waitFor(
       cdp,
       "pdf runtime acquired",
       `window.__viewrightResourceCensus().byKind['pdf-document']===1`,
     );
+    await settled(cdp);
+    const pdfLive = await heapSample(cdp);
     await untitledTabs(cdp, ui, 7, 1);
     let states = await settled(cdp);
     assert(states[PATHS.pdf] !== "live", `heavy PDF stayed live: ${JSON.stringify(states)}`);
@@ -388,6 +422,7 @@ export async function runTabLivenessHeavyWeights(cdp, navigate) {
       (await census(cdp)).byKind["pdf-document"] === undefined,
       "shelled PDF kept its runtime",
     );
+    const pdfShelled = await heapSample(cdp);
     // Later tab switches recalculate the window; the shelled PDF is not re-admitted as a cheap tab.
     const strip = await tabPaths(cdp);
     await clickTab(cdp, ui, strip[3]);
@@ -412,20 +447,24 @@ export async function runTabLivenessHeavyWeights(cdp, navigate) {
     receipt.lightTxt = states[PATHS.txt];
 
     // MDX is intrinsically heavy.
+    const mdxBefore = await txtBaselineSample(cdp, navigate);
     await freshLaunch(cdp, navigate, "mdx");
     await waitFor(
       cdp,
       "mdx iframe acquired",
       `window.__viewrightResourceCensus().byKind['mdx-iframe']===1`,
     );
+    await settled(cdp);
+    const mdxLive = await heapSample(cdp);
     await untitledTabs(cdp, ui, 7, 1);
     states = await settled(cdp);
     assert(states[PATHS.mdx] !== "live", `MDX stayed live: ${JSON.stringify(states)}`);
     assert((await census(cdp)).byKind["mdx-iframe"] === undefined, "shelled MDX kept its iframe");
+    const mdxShelled = await heapSample(cdp);
     receipt.mdx = states[PATHS.mdx];
 
-    // Web iframe is intrinsically heavy.
-    await freshLaunch(cdp, navigate, "txt");
+    // Web iframe is intrinsically heavy. The baseline is the same single TXT tab the web tab is added to.
+    const webBefore = await txtBaselineSample(cdp, navigate);
     await openWebTab(cdp, ui, `${origin}/live.html`, 2);
     await waitFor(
       cdp,
@@ -433,6 +472,8 @@ export async function runTabLivenessHeavyWeights(cdp, navigate) {
       `window.__viewrightResourceCensus().byKind['web-iframe']===1`,
     );
     const webPath = await activePath(cdp);
+    await settled(cdp);
+    const webLive = await heapSample(cdp);
     await untitledTabs(cdp, ui, 7, 2);
     states = await settled(cdp);
     assert(states[webPath] !== "live", `web tab stayed live: ${JSON.stringify(states)}`);
@@ -440,6 +481,7 @@ export async function runTabLivenessHeavyWeights(cdp, navigate) {
       (await census(cdp)).byKind["web-iframe"] === undefined,
       "shelled web tab kept its iframe",
     );
+    const webShelled = await heapSample(cdp);
     receipt.web = states[webPath];
 
     // Mixed ten-tab heavy session: the budget leaves exactly four heavy routers (active + previous
@@ -468,6 +510,28 @@ export async function runTabLivenessHeavyWeights(cdp, navigate) {
     );
     const heavy = await census(cdp);
     receipt.mixed = { live: live.length, heavy: heavy.heavy };
+
+    // Per-format weight rows. Shelled samples hold seven extra untitled TXT buffers (opened to push the
+    // heavy tab out), so releasedMb is net of those buffers, not a pure runtime figure. HTML, image and
+    // DOCX open only in the mixed session above, which has no single-tab baseline and no per-format
+    // shelled point, so their rows stay null rather than mixing formats.
+    const heavyMemory = [
+      heavyCost("pdf", pdfBefore, pdfLive, pdfShelled),
+      heavyCost("mdx", mdxBefore, mdxLive, mdxShelled),
+      heavyCost("web", webBefore, webLive, webShelled),
+      heavyCost("html", null, null, null),
+      heavyCost("image", null, null, null),
+      heavyCost("docx", null, null, null),
+    ];
+    assert(
+      heavyMemory.every((row) =>
+        [row.beforeMb, row.liveMb, row.shelledMb, row.domNodesLive, row.domNodesShelled].every(
+          (value) => value === null || Number.isFinite(value),
+        ),
+      ),
+      `heavy memory samples not finite: ${JSON.stringify(heavyMemory)}`,
+    );
+    receipt.heavyMemory = heavyMemory;
     return receipt;
   } finally {
     server.close();

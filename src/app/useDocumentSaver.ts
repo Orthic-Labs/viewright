@@ -486,9 +486,15 @@ export function useDocumentSaver({
         );
         const written = result.encoding;
         incDiskWrites(1);
+        // The write is awaited, and the user can keep typing while it runs (a slow or network
+        // disk). Text typed in that window is newer than what was written: it must stay in the
+        // edit buffer and keep its recovery draft, never be replaced by the saved text.
+        const typedDuringSave = (editsRef.current[doc.path] ?? text) !== text;
         markSavedInPlace(doc.path);
-        clearDraft(doc.path);
-        clearFileDraft(doc.path);
+        if (!typedDuringSave) {
+          clearDraft(doc.path);
+          clearFileDraft(doc.path);
+        }
         setOpenDocs((prev) =>
           prev.map((d) =>
             d.path === doc.path
@@ -501,7 +507,7 @@ export function useDocumentSaver({
               : d,
           ),
         );
-        writeEdits((e) => ({ ...e, [doc.path]: text }));
+        if (!typedDuringSave) writeEdits((e) => ({ ...e, [doc.path]: text }));
         return saveSucceeded("save:text", startedAt, doc, doc.path, options.silent);
       } catch (e) {
         if (parseViewRightError(e).code === "write_conflict") {

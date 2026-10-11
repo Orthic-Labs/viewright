@@ -71,6 +71,9 @@
  *   autoAcceptDialogs  Auto-accept `alert/confirm/beforeunload` dialogs.
  *   streams          Set false to skip stream-URL interception. `streamFallback`
  *                    `{base64, contentType}` answers streams that have no `binaries` entry.
+ *   ocr              `{available?, error?, lines?}` OCR double. `ocr_page` returns `lines` (default:
+ *                    two lines) or rejects with the string `error`; `n.ocr` changes both at runtime.
+ *                    `n.ocr.requests` lists each PNG's `{bytes, width, height}`.
  *
  * Gates: `n.gate(key, skip)` makes matching calls wait until `n.release(key)`. Keys are
  * `cmd:<command>` (every call of it, after `skip` calls), `read:<path>`, `asset:<rel>`,
@@ -82,7 +85,7 @@
  * read_relative_script/asset, save/commit/rollback_markdown_asset, load/save_session,
  * setup recovery, list_* / explorer_*, license snapshot, open_external, print commands,
  * native_pdf_*, plugin:event|listen/unlisten, plugin:updater|check, plugin:window|*,
- * plugin:http|*. Unknown commands return null and are listed in `n.unknown`.
+ * plugin:http|*, ocr_available / ocr_page. Unknown commands return null and are listed in `n.unknown`.
  *
  * Useful in-page state (`n.*`): calls, files, mtimes, writes, byteWrites, binaries, watched,
  * revoked, windowCalls, order, events, listenCount, unlistened, unregisterAttempts, printed,
@@ -112,10 +115,36 @@ function listDirAnswer(listing, keep) {
 }
 export const LIST_DIR_ANSWER_SOURCE = listDirAnswer.toString();
 
+/** `ocr_page` answer by default: two lines in the native contract's shape (text, a top-left box
+ *  normalized to the page image, and a null confidence as Windows reports it). */
+const DEFAULT_OCR_LINES = [
+  {
+    text: "Scanned line one",
+    rect: { x: 0.125, y: 0.125, width: 0.5, height: 0.0625 },
+    confidence: null,
+  },
+  {
+    text: "Second scanned line",
+    rect: { x: 0.125, y: 0.25, width: 0.375, height: 0.0625 },
+    confidence: null,
+  },
+];
+
 const HOST_SOURCE = (config) => `(() => {
   const listDirAnswer = ${LIST_DIR_ANSWER_SOURCE};
   if (window.__nativeHost) return;
   const config = ${JSON.stringify(config)};
+  const pngSize = (bytes) => {
+    const view = ArrayBuffer.isView(bytes)
+      ? new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+      : new DataView(bytes);
+    const isPng = view.byteLength >= 24 && view.getUint32(0) === 0x89504e47;
+    return {
+      bytes: view.byteLength,
+      width: isPng ? view.getUint32(16) : null,
+      height: isPng ? view.getUint32(20) : null,
+    };
+  };
   const host = (window.__nativeHost = {
     platform: config.platform || null,
     calls: [],
@@ -169,6 +198,9 @@ const HOST_SOURCE = (config) => `(() => {
     previewOpens: false,
     lastPreview: undefined,
     visible: false,
+    // OCR double. error is the rejection string the native command would return (a String), and
+    // requests records each ocr_page PNG (its size and IHDR dimensions); both are per-journey.
+    ocr: { available: true, error: null, lines: ${JSON.stringify(DEFAULT_OCR_LINES)}, ...(config.ocr || {}), requests: [] },
   });
   const now = () => Math.round(performance.now());
   const fileError = (path) => ({ code: "file_not_found", message: "File not found: " + path });
@@ -397,6 +429,12 @@ const HOST_SOURCE = (config) => `(() => {
       host.nativePdf.push({ cmd: "native_pdf_print", owner: args.owner });
       if (config.failNativePrint) throw new Error("native printer unavailable");
       return true;
+    },
+    ocr_available: () => host.ocr.available,
+    ocr_page: (png) => {
+      host.ocr.requests.push(pngSize(png));
+      if (host.ocr.error !== null) throw host.ocr.error;
+      return host.ocr.lines;
     },
     "plugin:event|listen": (args) => {
       const id = host.nextEventId++;

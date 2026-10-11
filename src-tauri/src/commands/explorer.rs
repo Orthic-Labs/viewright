@@ -128,14 +128,8 @@ pub async fn explorer_locations() -> Result<Vec<ExplorerLocation>, ViewRightErro
 
 fn collect_locations() -> Vec<ExplorerLocation> {
     let mut out = Vec::new();
-    let home = dirs::home_dir();
-    // Windows resolves Home through the known-folder API and ignores USERPROFILE, so a real-app
-    // QA run could not point Locations at its isolated home. A debug qa-native build takes it
-    // from this key (rightkit-qa carries only RIGHTKIT_* environment to the app).
-    #[cfg(all(debug_assertions, feature = "qa-native"))]
-    let home = std::env::var_os("RIGHTKIT_VIEWRIGHT_QA_HOME")
-        .map(PathBuf::from)
-        .or(home);
+    // Resolved through app_paths so test and QA builds never list the real home.
+    let home = crate::app_paths::home_dir();
     if let Some(home) = &home {
         push_location(&mut out, "home".into(), "Home", "home", home.clone());
     }
@@ -145,10 +139,29 @@ fn collect_locations() -> Vec<ExplorerLocation> {
         // dirs::*_dir resolves the platform-correct (possibly localized/redirected)
         // folder; the conventional subfolder under home is the fallback when it doesn't
         // answer (e.g. a Windows account with no known-folder mapping).
+        // An isolated home (tests, real-app QA) never asks for the real known folders: they
+        // would point back at the user's own Desktop, Documents and Downloads.
+        let known = |real: fn() -> Option<PathBuf>| {
+            if crate::app_paths::home_is_isolated() {
+                None
+            } else {
+                real()
+            }
+        };
         for (id, label, resolved, fallback) in [
-            ("desktop", "Desktop", dirs::desktop_dir(), "Desktop"),
-            ("documents", "Documents", dirs::document_dir(), "Documents"),
-            ("downloads", "Downloads", dirs::download_dir(), "Downloads"),
+            ("desktop", "Desktop", known(dirs::desktop_dir), "Desktop"),
+            (
+                "documents",
+                "Documents",
+                known(dirs::document_dir),
+                "Documents",
+            ),
+            (
+                "downloads",
+                "Downloads",
+                known(dirs::download_dir),
+                "Downloads",
+            ),
         ] {
             let dir = resolved.or_else(|| home.as_ref().map(|h| h.join(fallback)));
             if let Some(dir) = dir {

@@ -46,7 +46,7 @@ pub struct PdfBenchProcessMemory {
 const ARTIFACT_DIR: &str = "pdf-bench";
 
 fn artifact_root() -> PathBuf {
-    dirs::data_local_dir()
+    crate::app_paths::data_local_dir()
         .unwrap_or_else(|| PathBuf::from("."))
         .join(app_data_namespace())
         .join(ARTIFACT_DIR)

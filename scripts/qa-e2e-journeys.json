@@ -54,6 +54,7 @@
     "scripts/qa-document-io-e2e.mjs#runDocumentViewStateOutcomes",
     "scripts/qa-document-io-e2e.mjs#runDocumentDirtyStateOutcomes",
     "scripts/qa-document-io-e2e.mjs#runDocumentPdfDiscardOutcomes",
+    "scripts/qa-document-io-e2e.mjs#runDocumentOcrOutcomes",
     "scripts/qa-resources-e2e.mjs#runTabLivenessWindow",
     "scripts/qa-resources-e2e.mjs#runTabLivenessHeavyWeights",
     "scripts/qa-resources-e2e.mjs#runDirtyPaneEviction",
