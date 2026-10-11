@@ -251,7 +251,7 @@ async function runChecks() {
     for (const marker of [
       "license_lifecycle_snapshot",
       "rightkit_license::verify_token",
-      "reconcile_license_clock",
+      "rightkit_license::reconcile_clock",
       "license_clock_initialized",
       "https://viewright.cc/v1/licenses/refresh",
       "license_refresh_and_reanchor",

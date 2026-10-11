@@ -7,17 +7,18 @@ use std::{
 use std::sync::Mutex;
 
 use base64::Engine;
-use rightkit_license::VerifyError;
+#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+use rightkit_license::ClockDecodeError;
+use rightkit_license::{
+    ClockDecision, ClockState, Entitlement, Lifecycle, LifecyclePolicy, VerifyError,
+    CLOCK_ROLLBACK_TOLERANCE_SECS, CLOCK_WRITE_INTERVAL_SECS,
+};
 #[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 use rightkit_secrets::{Config, Interaction, Namespace, Secret, Store, WindowsTarget};
 use rightkit_tauri::{DeviceService, NoopHook, SecureService, SecureStore, StorageError};
 use serde::{Deserialize, Serialize};
 
 use crate::error::ViewRightError;
-use crate::license_clock::{
-    reanchor_license_clock, reconcile_license_clock, LicenseClockDecision, LicenseClockState,
-    CLOCK_ROLLBACK_TOLERANCE_SECS,
-};
 use crate::native_license_adapter::get_or_create_device;
 
 #[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
@@ -33,7 +34,6 @@ const CLOCK_SERVICE: &str = "cc.viewright.license-clock";
 #[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 const CLOCK_USER: &str = "highest-seen-unix";
 const LICENSE_REFRESH_URL: &str = "https://viewright.cc/v1/licenses/refresh";
-const CLOCK_WRITE_INTERVAL_SECS: i64 = 60;
 
 struct ProcessClockAnchor {
     id: String,
@@ -90,52 +90,15 @@ pub struct LicenseLifecycleSnapshot {
     message: Option<String>,
 }
 
+/// Unauthenticated peek at the token payload. Only used to read timestamps before the signature
+/// is checked; every grant decision runs on the entitlement `verify_token` returns.
 #[derive(Debug, Deserialize)]
 struct SignedLifecycleClaims {
     id: String,
     iat: i64,
     exp: i64,
     #[serde(default)]
-    license_kind: Option<String>,
-    #[serde(default)]
-    entitlement_stage: Option<String>,
-    #[serde(default)]
-    license_issued_at: Option<i64>,
-    #[serde(default)]
     confirmation_due_at: Option<i64>,
-}
-
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
-#[derive(Debug, Deserialize, Serialize)]
-struct StoredLicenseClock {
-    v: u8,
-    highest_seen: i64,
-    trusted_process: String,
-    #[serde(default)]
-    last_server_iat: i64,
-}
-
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
-impl From<StoredLicenseClock> for LicenseClockState {
-    fn from(value: StoredLicenseClock) -> Self {
-        Self {
-            highest_seen: value.highest_seen,
-            trusted_process: value.trusted_process,
-            last_server_iat: value.last_server_iat,
-        }
-    }
-}
-
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
-impl From<&LicenseClockState> for StoredLicenseClock {
-    fn from(value: &LicenseClockState) -> Self {
-        Self {
-            v: 1,
-            highest_seen: value.highest_seen,
-            trusted_process: value.trusted_process.clone(),
-            last_server_iat: value.last_server_iat,
-        }
-    }
 }
 
 #[derive(Debug, Serialize)]
@@ -186,8 +149,7 @@ static EPHEMERAL_LICENSE: LazyLock<Mutex<Option<StoredUpdateLicense>>> =
 #[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
 static EPHEMERAL_DEVICE: LazyLock<Mutex<Option<String>>> = LazyLock::new(|| Mutex::new(None));
 #[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
-static EPHEMERAL_CLOCK: LazyLock<Mutex<Option<LicenseClockState>>> =
-    LazyLock::new(|| Mutex::new(None));
+static EPHEMERAL_CLOCK: LazyLock<Mutex<Option<ClockState>>> = LazyLock::new(|| Mutex::new(None));
 #[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
 fn keyring_message(error: ViewRightError) -> String {
     match error {
@@ -395,7 +357,7 @@ fn secure_update_license_set_inner(mut value: StoredUpdateLicense) -> Result<(),
                 ));
             }
             persist_license_clock(
-                &LicenseClockState {
+                &ClockState {
                     highest_seen: system_now_unix()?.max(claims.iat),
                     trusted_process: PROCESS_CLOCK.id.clone(),
                     last_server_iat: claims.iat,
@@ -454,17 +416,17 @@ fn lifecycle_snapshot_inner(now_unix: i64) -> Result<LicenseLifecycleSnapshot, V
             "secure license clock is missing; correct the clock and reactivate online".to_string(),
         ));
     }
-    let (effective_now, next_clock) = match reconcile_license_clock(
+    let (effective_now, next_clock) = match rightkit_license::reconcile_clock(
         now_unix,
         monotonic_now_unix(),
         &PROCESS_CLOCK.id,
         prior_clock.as_ref(),
     ) {
-        LicenseClockDecision::Trusted {
+        ClockDecision::Trusted {
             effective_now,
             next,
         } => (effective_now, next),
-        LicenseClockDecision::Rollback { highest_seen } => {
+        ClockDecision::Rollback { highest_seen } => {
             return Ok(lifecycle_snapshot(
                 "clock_repair_required",
                 false,
@@ -532,12 +494,12 @@ fn lifecycle_snapshot_inner(now_unix: i64) -> Result<LicenseLifecycleSnapshot, V
             .set(&license)
             .map_err(ViewRightError::Keyring)?;
     }
-    let mut snapshot = classify_signed_lifecycle(&claims, effective_now);
+    let mut snapshot = classify_signed_lifecycle(&verified, effective_now);
     snapshot.entitlement_id = Some(claims.id);
     Ok(snapshot)
 }
 
-fn read_license_clock() -> Result<Option<LicenseClockState>, ViewRightError> {
+fn read_license_clock() -> Result<Option<ClockState>, ViewRightError> {
     #[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
     {
         EPHEMERAL_CLOCK
@@ -553,29 +515,23 @@ fn read_license_clock() -> Result<Option<LicenseClockState>, ViewRightError> {
         else {
             return Ok(None);
         };
-        if let Ok(stored) = serde_json::from_str::<StoredLicenseClock>(&raw) {
-            if stored.v != 1 {
-                return Err(ViewRightError::Keyring(
+        // The shared decoder reads both the v1 JSON record and the original bare-integer record.
+        ClockState::decode(&raw)
+            .map(Some)
+            .map_err(|error| match error {
+                ClockDecodeError::UnsupportedVersion(_) => ViewRightError::Keyring(
                     "stored license clock has an unsupported version".to_string(),
-                ));
-            }
-            return Ok(Some(stored.into()));
-        }
-        raw.parse::<i64>()
-            .map(|highest_seen| {
-                Some(LicenseClockState {
-                    highest_seen,
-                    trusted_process: "legacy".to_string(),
-                    last_server_iat: 0,
-                })
+                ),
+                ClockDecodeError::Malformed => {
+                    ViewRightError::Keyring("stored license clock is malformed".into())
+                }
             })
-            .map_err(|_| ViewRightError::Keyring("stored license clock is malformed".into()))
     }
 }
 
 fn persist_license_clock(
-    next: &LicenseClockState,
-    prior: Option<&LicenseClockState>,
+    next: &ClockState,
+    prior: Option<&ClockState>,
     force: bool,
 ) -> Result<(), ViewRightError> {
     if !force {
@@ -600,11 +556,13 @@ fn persist_license_clock(
 
     #[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
     {
-        let raw = serde_json::to_string(&StoredLicenseClock::from(next)).map_err(|error| {
-            ViewRightError::Keyring(format!("could not serialize license clock: {error}"))
-        })?;
-        secure_set(license_clock_entry(), CLOCK_USER, &raw, "license clock")
-            .map_err(ViewRightError::Keyring)
+        secure_set(
+            license_clock_entry(),
+            CLOCK_USER,
+            &next.encode(),
+            "license clock",
+        )
+        .map_err(ViewRightError::Keyring)
     }
 }
 
@@ -625,90 +583,23 @@ fn signed_lifecycle_claims(token: &str) -> Result<SignedLifecycleClaims, ViewRig
         .map_err(|error| ViewRightError::Other(format!("license payload parse error: {error}")))
 }
 
-fn classify_signed_lifecycle(
-    claims: &SignedLifecycleClaims,
-    now_unix: i64,
-) -> LicenseLifecycleSnapshot {
-    let expired = now_unix >= claims.exp;
-    let valid_shape = match (
-        claims.license_kind.as_deref(),
-        claims.entitlement_stage.as_deref(),
-        claims.license_issued_at,
-        claims.confirmation_due_at,
-    ) {
-        (None, None, None, None) => {
-            return lifecycle_snapshot(
-                if expired { "invalid" } else { "active_legacy" },
-                !expired,
-                Some(claims.exp),
-                None,
-                expired.then(|| "The signed update license has expired.".to_string()),
-            );
-        }
-        (Some("trial" | "term"), Some("time_bound"), Some(issued), None) => {
-            issued <= claims.iat && claims.iat <= claims.exp
-        }
-        (Some("lifetime"), Some("provisional"), Some(issued), Some(due)) => {
-            issued <= claims.iat && claims.iat < due && claims.exp == due
-        }
-        (Some("lifetime"), Some("final"), Some(issued), Some(due)) => {
-            issued <= due && due <= claims.iat && claims.iat <= claims.exp
-        }
-        _ => false,
+/// Classifies an entitlement that `verify_token` already accepted. The shared classifier keeps the
+/// default policy (hard expiry, no grace), so `Grace` is unreachable; `snapshot_kind` returns the
+/// wire strings the renderer already keys on.
+fn classify_signed_lifecycle(entitlement: &Entitlement, now_unix: i64) -> LicenseLifecycleSnapshot {
+    let lifecycle = entitlement.lifecycle(now_unix, &LifecyclePolicy::default());
+    let message = match lifecycle {
+        Lifecycle::Expired => Some("The signed update license has expired.".to_string()),
+        Lifecycle::Invalid => Some("The signed update-license lifecycle is invalid.".to_string()),
+        _ => None,
     };
-    if !valid_shape {
-        return lifecycle_snapshot(
-            "invalid",
-            false,
-            Some(claims.exp),
-            claims.confirmation_due_at,
-            Some("The signed update-license lifecycle is invalid.".to_string()),
-        );
-    }
-
-    match (
-        claims.license_kind.as_deref(),
-        claims.entitlement_stage.as_deref(),
-        expired,
-    ) {
-        (Some("trial"), Some("time_bound"), false) => {
-            lifecycle_snapshot("active_trial", true, Some(claims.exp), None, None)
-        }
-        (Some("trial"), Some("time_bound"), true) => {
-            lifecycle_snapshot("expired_trial", false, Some(claims.exp), None, None)
-        }
-        (Some("term"), Some("time_bound"), false) => {
-            lifecycle_snapshot("active_legacy", true, Some(claims.exp), None, None)
-        }
-        (Some("lifetime"), Some("provisional"), false) => lifecycle_snapshot(
-            "active_lifetime_provisional",
-            true,
-            Some(claims.exp),
-            claims.confirmation_due_at,
-            None,
-        ),
-        (Some("lifetime"), Some("provisional"), true) => lifecycle_snapshot(
-            "verification_required",
-            false,
-            Some(claims.exp),
-            claims.confirmation_due_at,
-            None,
-        ),
-        (Some("lifetime"), Some("final"), false) => lifecycle_snapshot(
-            "active_lifetime",
-            true,
-            Some(claims.exp),
-            claims.confirmation_due_at,
-            None,
-        ),
-        _ => lifecycle_snapshot(
-            "invalid",
-            false,
-            Some(claims.exp),
-            claims.confirmation_due_at,
-            Some("The signed update license has expired.".to_string()),
-        ),
-    }
+    lifecycle_snapshot(
+        lifecycle.snapshot_kind(),
+        lifecycle.grants_access(),
+        Some(entitlement.exp),
+        entitlement.confirmation_due_at,
+        message,
+    )
 }
 
 fn lifecycle_snapshot(
@@ -813,7 +704,7 @@ fn refresh_license_and_reanchor_inner() -> Result<(), ViewRightError> {
     .map_err(|error| {
         ViewRightError::Other(format!("fresh license token verification failed: {error}"))
     })?;
-    if !verified.is_pro() || !classify_signed_lifecycle(&claims, claims.iat).is_pro {
+    if !verified.is_pro() || !classify_signed_lifecycle(&verified, verified.iat).is_pro {
         return Err(ViewRightError::Other(
             "The fresh signed token does not grant active paid updates.".to_string(),
         ));
@@ -844,16 +735,17 @@ fn refresh_license_and_reanchor_inner() -> Result<(), ViewRightError> {
 fn refresh_clock_from_server(
     server_iat: i64,
     process_id: &str,
-    prior: Option<&LicenseClockState>,
-) -> Option<LicenseClockState> {
-    match prior {
-        Some(prior) => reanchor_license_clock(server_iat, process_id, prior),
-        None => Some(LicenseClockState {
-            highest_seen: server_iat,
-            trusted_process: process_id.to_string(),
-            last_server_iat: server_iat,
-        }),
+    prior: Option<&ClockState>,
+) -> Option<ClockState> {
+    // Replay guard: a re-anchor must be strictly newer than the last accepted server time.
+    if prior.is_some_and(|prior| server_iat <= prior.last_server_iat) {
+        return None;
     }
+    Some(ClockState {
+        highest_seen: server_iat,
+        trusted_process: process_id.to_string(),
+        last_server_iat: server_iat,
+    })
 }
 
 #[tauri::command]

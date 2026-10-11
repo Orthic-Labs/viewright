@@ -7,7 +7,6 @@ mod context_menu;
 mod documents;
 mod error;
 mod external_navigation;
-mod license_clock;
 pub mod logs;
 mod mac_pdf_view;
 mod native_license_adapter;

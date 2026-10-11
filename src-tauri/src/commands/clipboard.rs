@@ -3,6 +3,10 @@ use tauri::{AppHandle, Manager};
 use crate::error::ViewRightError;
 use crate::path_broker::PathBroker;
 
+// CF_DIB blob -> complete BMP file; shared with `rightkit_shell`, byte for byte the same conversion.
+#[cfg(target_os = "windows")]
+use rightkit_shell::clipboard::dib_to_bmp;
+
 #[cfg(target_os = "macos")]
 use super::apple_script::{applescript_string, run_osascript};
 
@@ -222,70 +226,12 @@ fn clipboard_image_to_temp_bmp(broker: &PathBroker) -> Result<Option<String>, St
 fn clipboard_temp_target(ext: &str) -> Result<std::path::PathBuf, String> {
     let dir = std::env::temp_dir().join("viewright-clipboard");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    purge_stale_clipboard_files(&dir);
+    rightkit_shell::clipboard::purge_stale(&dir, std::time::Duration::from_secs(3600));
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
     Ok(dir.join(format!("clipboard-{stamp}.{ext}")))
-}
-
-fn purge_stale_clipboard_files(dir: &std::path::Path) {
-    let cutoff = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return;
-    };
-    for entry in entries.filter_map(Result::ok) {
-        let Ok(meta) = entry.metadata() else {
-            continue;
-        };
-        let Ok(modified) = meta.modified() else {
-            continue;
-        };
-        if modified < cutoff {
-            let _ = std::fs::remove_file(entry.path());
-        }
-    }
-}
-
-#[cfg(target_os = "windows")]
-fn dib_to_bmp(dib: &[u8]) -> Option<Vec<u8>> {
-    if dib.len() < 40 {
-        return None;
-    }
-    let header_size = u32::from_le_bytes([dib[0], dib[1], dib[2], dib[3]]) as usize;
-    if header_size < 40 || dib.len() < header_size {
-        return None;
-    }
-    let bit_count = u16::from_le_bytes([dib[14], dib[15]]) as usize;
-    let compression = u32::from_le_bytes([dib[16], dib[17], dib[18], dib[19]]);
-    let clr_used = u32::from_le_bytes([dib[32], dib[33], dib[34], dib[35]]) as usize;
-    let mask_bytes = match compression {
-        3 => 12,
-        6 => 16,
-        _ => 0,
-    };
-    let palette_colors = if bit_count <= 8 {
-        if clr_used != 0 {
-            clr_used
-        } else {
-            1usize << bit_count
-        }
-    } else {
-        clr_used
-    };
-    let off_bits = 14 + header_size + mask_bytes + palette_colors * 4;
-    if off_bits > 14 + dib.len() {
-        return None;
-    }
-    let file_size = 14 + dib.len();
-    let mut out = Vec::with_capacity(file_size);
-    out.extend_from_slice(b"BM");
-    out.extend_from_slice(&(file_size as u32).to_le_bytes());
-    out.extend_from_slice(&0u32.to_le_bytes());
-    out.extend_from_slice(&(off_bits as u32).to_le_bytes());
-    out.extend_from_slice(dib);
-    Some(out)
 }
 
 #[cfg(target_os = "macos")]

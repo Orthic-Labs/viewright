@@ -1,9 +1,6 @@
-//! Helpers shared by the `viewright-stream://` ([`crate::binary_stream`]) and
-//! `viewright-site://` ([`crate::site_root`]) custom protocol handlers.
-//!
-//! Both handlers serve ranged binary responses over Tauri's URI-scheme protocol and previously
-//! carried identical copies of these functions. Keeping one copy means the range parser and the
-//! fallible-builder fallback stay in lockstep across both schemes.
+//! Response helpers for the `viewright-stream://` ([`crate::binary_stream`]) custom protocol
+//! handler. The `viewright-site://` handler ([`crate::site_root`]) now uses the shared
+//! `rightkit_shell::site` server, so only the stream scheme still builds responses here.
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
@@ -66,33 +63,9 @@ pub(crate) fn ranged_builder(status: StatusCode, mime: &str, len: u64) -> Builde
         )
 }
 
-/// Parse a single `bytes=start-end` / `bytes=start-` / `bytes=-suffix` Range header against a
-/// known total `len`, returning inclusive `(start, end)`. Multi-range requests and empty bodies
-/// are refused (`None`).
-pub(crate) fn parse_range(header_value: &str, len: u64) -> Option<(u64, u64)> {
-    let spec = header_value.strip_prefix("bytes=")?;
-    if spec.contains(',') || len == 0 {
-        return None;
-    }
-    let (start_raw, end_raw) = spec.split_once('-')?;
-    if start_raw.is_empty() {
-        let suffix = end_raw.parse::<u64>().ok()?;
-        if suffix == 0 {
-            return None;
-        }
-        return Some((len.saturating_sub(suffix), len - 1));
-    }
-    let start = start_raw.parse::<u64>().ok()?;
-    if start >= len {
-        return None;
-    }
-    let end = if end_raw.is_empty() {
-        len - 1
-    } else {
-        end_raw.parse::<u64>().ok()?.min(len - 1)
-    };
-    (start <= end).then_some((start, end))
-}
+/// The shared single-range parser: `bytes=start-end` / `bytes=start-` / `bytes=-suffix` against a
+/// known length, inclusive `(start, end)`; multi-range requests and empty bodies are refused.
+pub(crate) use rightkit_shell::stream::parse_range;
 
 /// Read the inclusive `[start, end]` slice of `path`.
 pub(crate) fn read_range(path: &Path, start: u64, end: u64) -> Result<Vec<u8>, String> {

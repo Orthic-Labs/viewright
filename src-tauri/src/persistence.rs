@@ -177,7 +177,8 @@ impl Db {
             DbError::Integrity(_) => true,
             DbError::Sqlite(err) | DbError::MigrationFailed { source: err, .. } => matches!(
                 err.sqlite_error_code(),
-                Some(rusqlite::ErrorCode::DatabaseCorrupt) | Some(rusqlite::ErrorCode::NotADatabase)
+                Some(rusqlite::ErrorCode::DatabaseCorrupt)
+                    | Some(rusqlite::ErrorCode::NotADatabase)
             ),
             _ => false,
         }

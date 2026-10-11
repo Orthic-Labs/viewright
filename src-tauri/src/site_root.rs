@@ -16,222 +16,52 @@
 //!
 //! # Security model
 //!
-//! * The root is *inferred*, never unbounded: [`infer_site_root`] walks up from the document
+//! The rules live in `rightkit_shell::site` and are shared:
+//!
+//! * The root is *inferred*, never unbounded: `infer_site_root` walks up from the document
 //!   looking for project markers and refuses to stop on the user's home directory, a filesystem
 //!   root, or anything shallower than the document's own folder.
 //! * Tokens are opaque and per-tab. [`crate::path_broker::PathBroker::revoke_site_root`] drops one
 //!   when its tab closes, and a dropped token never becomes valid again.
-//! * Every request is canonicalized and re-checked against the canonical root, so symlinks that
-//!   point outside the tree are rejected after resolution rather than before.
-//! * Only an explicit MIME allowlist is served ([`site_mime`]). Source files, dotfiles, `.env`,
-//!   archives and unknown extensions are refused.
+//! * Every request is percent-decoded, refused when it carries `..`, a root or a prefix component,
+//!   canonicalized, and re-checked against the canonical root, so symlinks that point outside the
+//!   tree are rejected after resolution rather than before.
+//! * Only an explicit MIME allowlist is served. Source files, the dotenv family, the npm and netrc
+//!   credential files, archives and unknown extensions are refused.
 //! * The preview CSP deliberately does **not** grant `connect-src viewright-site:`. Subresources
 //!   load, but page script cannot `fetch()` file contents back out — which is exactly what a
 //!   browser does with `file://` today, and what stops a hostile document from exfiltrating the
 //!   project tree it was granted.
+//!
+//! What stays here is ViewRight's configuration: the `.viewright-site-root` marker file, and the
+//! wiring from the app's own [`PathBroker`] to the shared server.
 
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
-use tauri::http::{header, Method, Request, Response, StatusCode};
+use rightkit_shell::site::{self, SitePolicy};
+use tauri::http::{Request, Response};
 
 use crate::path_broker::PathBroker;
-use crate::stream_http::{
-    cors_builder, finish, method_gate_status, parse_range, ranged_builder, read_range,
-};
 
-/// Directory names that mark a plausible project root when walking up from a document.
-const ROOT_MARKERS: [&str; 3] = [".git", ".hg", ".svn"];
+/// File that marks a directory as a site root when walking up from a document, beside the
+/// built-in project markers (`.git`, `package.json`, `Cargo.toml`, ...).
+const SITE_ROOT_MARKER: &str = ".viewright-site-root";
 
-/// File names that mark a plausible project root when walking up from a document.
-const ROOT_MARKER_FILES: [&str; 6] = [
-    "package.json",
-    "pnpm-workspace.yaml",
-    "Cargo.toml",
-    "go.mod",
-    "pyproject.toml",
-    ".viewright-site-root",
-];
-
-/// How many directory levels above the document we will consider. Bounds both the stat cost of
-/// inference and how far a single grant can reach.
-const MAX_ROOT_DEPTH: usize = 12;
-
-/// MIME allowlist for site subresources. Deliberately narrower than "anything the OS can guess":
-/// an extension absent from this table is refused rather than served as `application/octet-stream`.
-pub fn site_mime(ext: &str) -> Option<&'static str> {
-    Some(match ext.to_ascii_lowercase().as_str() {
-        // styles
-        "css" => "text/css",
-        // images
-        "png" => "image/png",
-        "jpg" | "jpeg" => "image/jpeg",
-        "gif" => "image/gif",
-        "webp" => "image/webp",
-        "avif" => "image/avif",
-        "svg" => "image/svg+xml",
-        "ico" => "image/x-icon",
-        "bmp" => "image/bmp",
-        "apng" => "image/apng",
-        // fonts
-        "woff" => "font/woff",
-        "woff2" => "font/woff2",
-        "ttf" => "font/ttf",
-        "otf" => "font/otf",
-        "eot" => "application/vnd.ms-fontobject",
-        // audio
-        "wav" => "audio/wav",
-        "mp3" => "audio/mpeg",
-        "m4a" => "audio/mp4",
-        "aac" => "audio/aac",
-        "flac" => "audio/flac",
-        "ogg" | "oga" => "audio/ogg",
-        // video
-        "webm" => "video/webm",
-        "mp4" | "m4v" => "video/mp4",
-        "mov" => "video/quicktime",
-        "ogv" => "video/ogg",
-        // text tracks
-        "vtt" => "text/vtt",
-        "srt" => "application/x-subrip",
-        // scripts and data that a page may legitimately load as a subresource
-        "js" | "mjs" | "cjs" => "text/javascript",
-        "json" => "application/json",
-        "map" => "application/json",
-        "wasm" => "application/wasm",
-        _ => return None,
-    })
-}
-
-/// True when `name` is a file we refuse to serve regardless of extension.
-fn is_denied_name(name: &str) -> bool {
-    let lower = name.to_ascii_lowercase();
-    lower == ".env" || lower.starts_with(".env.") || lower == ".npmrc" || lower == ".netrc"
-}
-
-/// The user's home directory, if it can be determined. Used only to refuse it as a site root.
-fn home_dir() -> Option<PathBuf> {
-    std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(PathBuf::from)
-        .filter(|p| !p.as_os_str().is_empty())
-}
-
-/// True when `dir` is too broad to ever be a site root: a filesystem root, or the user's home.
-fn is_too_broad(dir: &Path) -> bool {
-    if dir.parent().is_none() {
-        return true;
-    }
-    // A bare drive/volume root (`/`, `C:\`, `/Volumes/D`) has no useful containment value.
-    let depth = dir
-        .components()
-        .filter(|c| matches!(c, Component::Normal(_)))
-        .count();
-    if depth == 0 {
-        return true;
-    }
-    home_dir().is_some_and(|home| {
-        std::fs::canonicalize(&home).is_ok_and(|home| home == dir) || home == dir
-    })
-}
-
-fn has_root_marker(dir: &Path) -> bool {
-    ROOT_MARKERS.iter().any(|m| dir.join(m).exists())
-        || ROOT_MARKER_FILES.iter().any(|m| dir.join(m).is_file())
+/// Default denied names (dotenv family, `.npmrc`, `.netrc`) plus ViewRight's own root marker.
+fn policy() -> &'static SitePolicy {
+    static POLICY: OnceLock<SitePolicy> = OnceLock::new();
+    POLICY.get_or_init(|| SitePolicy::default().marker(SITE_ROOT_MARKER))
 }
 
 /// Infer the site root for an HTML document: the nearest enclosing directory carrying a project
-/// marker, searching upward at most [`MAX_ROOT_DEPTH`] levels and never returning a directory that
-/// [`is_too_broad`] rejects.
+/// marker, searching upward a bounded number of levels and never returning a directory that is
+/// too broad (a filesystem root or the user's home).
 ///
 /// Falls back to the document's own directory — the pre-existing behaviour — when nothing
 /// qualifies, so an HTML file sitting loose in `~/Downloads` grants no more than it used to.
 pub fn infer_site_root(doc_path: &Path) -> Option<PathBuf> {
-    let doc_dir = std::fs::canonicalize(doc_path.parent()?).ok()?;
-    let mut candidate = doc_dir.as_path();
-    for _ in 0..MAX_ROOT_DEPTH {
-        if is_too_broad(candidate) {
-            break;
-        }
-        if has_root_marker(candidate) {
-            return Some(candidate.to_path_buf());
-        }
-        match candidate.parent() {
-            Some(parent) => candidate = parent,
-            None => break,
-        }
-    }
-    Some(doc_dir)
-}
-
-/// Split a `viewright-site://` request path into `(token, percent-decoded relative path)`.
-///
-/// The URL shape is `viewright-site://localhost/<token>/<relative/path.png>`. The relative part is
-/// percent-decoded here because the WebView percent-encodes spaces and non-ASCII characters when
-/// resolving `<img src="my photo.png">` against the base — decoding is what makes such filenames
-/// work, matching a browser.
-pub fn split_site_request(uri_path: &str) -> Option<(String, String)> {
-    let trimmed = uri_path.trim_start_matches('/');
-    let (token, rest) = trimmed.split_once('/')?;
-    if token.is_empty() || rest.is_empty() {
-        return None;
-    }
-    Some((token.to_string(), percent_decode(rest)))
-}
-
-/// Minimal percent-decoder for URL paths. Invalid escapes are passed through literally rather than
-/// dropped, so a filename containing a bare `%` still resolves.
-pub fn percent_decode(input: &str) -> String {
-    let bytes = input.as_bytes();
-    let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'%' && i + 2 < bytes.len() {
-            let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).ok();
-            if let Some(byte) = hex.and_then(|h| u8::from_str_radix(h, 16).ok()) {
-                out.push(byte);
-                i += 3;
-                continue;
-            }
-        }
-        out.push(bytes[i]);
-        i += 1;
-    }
-    String::from_utf8_lossy(&out).into_owned()
-}
-
-/// Resolve `rel` beneath `root`, rejecting anything that escapes after canonicalization.
-///
-/// Canonicalizing *then* re-checking containment is what makes a symlink pointing outside the tree
-/// fail: the check runs on the resolved destination, not the pretty path.
-pub fn resolve_in_root(root: &Path, rel: &str) -> Result<PathBuf, String> {
-    let rel = rel.split(['?', '#']).next().unwrap_or(rel);
-    if rel.is_empty() {
-        return Err("empty asset path".into());
-    }
-    let joined = root.join(rel);
-    let target = std::fs::canonicalize(&joined).map_err(|_| "asset not found".to_string())?;
-    let root = std::fs::canonicalize(root).map_err(|e| e.to_string())?;
-    if !target.starts_with(&root) {
-        return Err("asset is outside the granted site root".into());
-    }
-    if target
-        .file_name()
-        .and_then(|n| n.to_str())
-        .is_some_and(is_denied_name)
-    {
-        return Err("asset type is not allowed".into());
-    }
-    Ok(target)
-}
-
-fn empty_response(status: StatusCode) -> Response<Vec<u8>> {
-    finish(cors_builder(status), Vec::new())
-}
-
-// A site subresource is never a document; refuse MIME sniffing so a mislabelled file cannot be
-// reinterpreted as HTML inside the preview.
-fn base_builder(status: StatusCode, mime: &str, len: u64) -> tauri::http::response::Builder {
-    ranged_builder(status, mime, len).header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+    site::infer_site_root(doc_path, policy())
 }
 
 /// Serve a `viewright-site://localhost/<token>/<relative path>` request.
@@ -244,93 +74,13 @@ pub fn serve_site_request<F>(broker: &PathBroker, request: &Request<Vec<u8>>, re
 where
     F: FnOnce(Response<Vec<u8>>) + Send + 'static,
 {
-    if let Some(status) = method_gate_status(request.method()) {
-        return respond(empty_response(status));
-    }
-    let Some((token, rel)) = split_site_request(request.uri().path()) else {
-        return respond(empty_response(StatusCode::BAD_REQUEST));
-    };
-    let Ok(root) = broker.resolve_site_root(&token) else {
-        return respond(empty_response(StatusCode::FORBIDDEN));
-    };
-    let target = match resolve_in_root(&root, &rel) {
-        Ok(target) => target,
-        // Outside-root is a policy refusal (403); a missing file is a plain 404. Keeping these
-        // distinct is what lets the UI stop reporting a containment failure as "not found".
-        Err(message) if message.contains("outside") || message.contains("not allowed") => {
-            return respond(empty_response(StatusCode::FORBIDDEN))
-        }
-        Err(_) => return respond(empty_response(StatusCode::NOT_FOUND)),
-    };
-    let Some(mime) = target
-        .extension()
-        .and_then(|e| e.to_str())
-        .and_then(site_mime)
-    else {
-        return respond(empty_response(StatusCode::UNSUPPORTED_MEDIA_TYPE));
-    };
-    let Ok(meta) = std::fs::metadata(&target) else {
-        return respond(empty_response(StatusCode::NOT_FOUND));
-    };
-    if !meta.is_file() {
-        return respond(empty_response(StatusCode::NOT_FOUND));
-    }
-    let total = meta.len();
-    let is_head = request.method() == Method::HEAD;
-
-    if let Some(range_header) = request.headers().get(header::RANGE) {
-        let Ok(range_text) = range_header.to_str() else {
-            return respond(empty_response(StatusCode::RANGE_NOT_SATISFIABLE));
-        };
-        let Some((start, end)) = parse_range(range_text, total) else {
-            return respond(finish(
-                Response::builder()
-                    .status(StatusCode::RANGE_NOT_SATISFIABLE)
-                    .header(header::CONTENT_RANGE, format!("bytes */{total}"))
-                    .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"),
-                Vec::new(),
-            ));
-        };
-        let content_range = format!("bytes {start}-{end}/{total}");
-        if is_head {
-            return respond(finish(
-                base_builder(StatusCode::PARTIAL_CONTENT, mime, end - start + 1)
-                    .header(header::CONTENT_RANGE, content_range),
-                Vec::new(),
-            ));
-        }
-        std::thread::spawn(move || {
-            let response = match read_range(&target, start, end) {
-                Ok(bytes) => finish(
-                    base_builder(StatusCode::PARTIAL_CONTENT, mime, end - start + 1)
-                        .header(header::CONTENT_RANGE, content_range),
-                    bytes,
-                ),
-                Err(_) => empty_response(StatusCode::NOT_FOUND),
-            };
-            respond(response);
-        });
-        return;
-    }
-
-    if is_head {
-        return respond(finish(
-            base_builder(StatusCode::OK, mime, total),
-            Vec::new(),
-        ));
-    }
-    std::thread::spawn(move || {
-        let response = match std::fs::read(&target) {
-            Ok(bytes) => finish(base_builder(StatusCode::OK, mime, total), bytes),
-            Err(_) => empty_response(StatusCode::NOT_FOUND),
-        };
-        respond(response);
-    });
+    site::serve_site_request(broker.upstream(), policy(), request, respond);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tauri::http::StatusCode;
 
     /// Fixtures live under the OS temp dir, deliberately NOT under the repo's own `target/`:
     /// inference walks upward looking for project markers, and a fixture inside this repository
@@ -352,8 +102,8 @@ mod tests {
         let outside = root.parent().unwrap().join("outside.png");
         std::fs::write(&outside, b"x").unwrap();
         std::os::unix::fs::symlink(&outside, root.join("link.png")).unwrap();
-        let err = resolve_in_root(&root, "link.png").unwrap_err();
-        assert!(err.contains("outside"), "unexpected error: {err}");
+        let err = site::resolve_in_root(&root, "link.png", policy()).unwrap_err();
+        assert!(err.message().contains("outside"), "unexpected error: {err}");
     }
 
     /// `serve_site_request` responds through a callback (the real caller is an async URI-scheme
