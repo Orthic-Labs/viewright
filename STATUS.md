@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T19:02:26+0530
+Last updated: 2026-10-11T19:04:44+0530
 
 **Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
@@ -46,7 +46,7 @@ Nothing from the port. (The sidebar freeze fix in the working tree is product wo
 |---|---|---|
 | Browser QA helper module (`scripts/qa-browser-functional-helpers.mjs`, 320 lines, 45 importing scripts) | `@rightkit/qa` 0.4.3 | RightKit ruled: adapt to 0.4.7 (with `@rightkit/qa-chrome` 0.1.5). Read from source, 0.4.7 covers 2 of 19 helpers; RightKit accepted an 11-item gap list in full and is building it as `@rightkit/qa` 0.4.8; adopt when it is on the registry. Five app-specific helpers stay in ViewRight by agreement. |
 
-## Committed but unverified: pin bumps (`eea7893c`; run of 18:36 failed at suite 9 on a Chrome start timeout under build load, 291 passed; rerun started 19:02)
+## Committed but unverified: pin bumps (`eea7893c`; run of 18:36 failed at suite 9 on a Chrome start timeout under build load, 291 passed; rerun: 3 suites done, 17 passed, 0 failed at 19:04)
 
 | Package | From | To |
 |---|---|---|
