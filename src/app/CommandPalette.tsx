@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/icons/MagnifyingGlass";
-import { useDismiss, useModalDismiss } from "@rightkit/platform-ui/headless";
+import { useDismiss, useExitTransition, useListNavigation } from "@rightkit/platform-ui/headless";
 
 export interface PaletteItem {
   id: string;
@@ -35,10 +35,15 @@ function score(query: string, label: string): number | null {
 /** Ctrl+Shift+P quick-open + command runner. Lives in the shell (no startup cost). */
 export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClose: () => void }) {
   const [q, setQ] = useState("");
-  const [sel, setSel] = useState(0);
   // Intercept close: play exit animation (80ms), then call onClose. Escape is handled on the
-  // input's keydown (below), not a window listener.
-  const { closing, close } = useModalDismiss(onClose);
+  // input's keydown (below), not a window listener. Enter runs the item, then the exit starts.
+  const exit = useExitTransition({
+    onActionWhileClosing: "run",
+    onSyncThrow: "propagate",
+    onClosed: onClose,
+  });
+  const closing = exit.closing;
+  const close = () => void exit.close();
   const inputRef = useRef<HTMLInputElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -66,7 +71,7 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
   }, [q, items]);
 
   // Spotlight-style sections: documents (open tabs + recents) first, commands second. Score order
-  // is preserved within each group; `ordered` is the flat display order `sel` indexes into.
+  // is preserved within each group; `ordered` is the flat display order the list index points into.
   const groups = useMemo(() => {
     const isDoc = (it: PaletteItem) => it.id.startsWith("tab:") || it.id.startsWith("recent:");
     return [
@@ -75,24 +80,35 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
     ].filter((g) => g.items.length > 0);
   }, [filtered]);
   const ordered = useMemo(() => groups.flatMap((g) => g.items), [groups]);
-  // Typing can shrink the list below the last-selected index — clamp so Enter and
-  // aria-activedescendant always refer to a rendered option.
-  const selIdx = Math.min(sel, Math.max(0, ordered.length - 1));
-
-  useEffect(() => {
-    setSel(0);
-  }, []);
-
-  // Keep the highlighted option in view while arrow-keying past the fold.
-  useEffect(() => {
-    if (ordered.length === 0) return;
-    document.getElementById(`vr-palette-option-${selIdx}`)?.scrollIntoView({ block: "nearest" });
-  }, [selIdx, ordered.length]);
+  // Movement, the kept index across query changes, and scroll-into-view come from the headless list hook.
+  // Enter stays in the input's onKeyDown (synchronous). Home and End stay the input's caret keys.
+  const nav = useListNavigation({
+    count: ordered.length,
+    wrap: false,
+    homeEnd: false,
+    keepIndexOnItemsChange: true,
+    hoverSelects: "always",
+    activateKeys: [],
+    idPrefix: "vr-palette",
+    listId: "vr-palette-results",
+    scrollIntoView: true,
+    scrollOn: "active-or-length",
+    imeGuard: false,
+    emptyIndex: "preserve",
+  });
+  const selIdx = nav.activeIndex;
+  const inputKeys = nav.getInputProps().onKeyDown;
 
   const run = (it?: PaletteItem) => {
     if (!it) return;
-    close();
-    it.run();
+    try {
+      void exit.close(it.run);
+    } catch (error) {
+      // A synchronous throw leaves the transition untouched (onSyncThrow "propagate"). Start the exit as the
+      // close-then-run order always did, then rethrow the same error to the same handler.
+      void exit.close();
+      throw error;
+    }
   };
 
   return (
@@ -133,13 +149,8 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "ArrowDown") {
-                e.preventDefault();
-                setSel(Math.min(selIdx + 1, ordered.length - 1));
-              } else if (e.key === "ArrowUp") {
-                e.preventDefault();
-                setSel(Math.max(selIdx - 1, 0));
-              } else if (e.key === "Enter") {
+              inputKeys(e);
+              if (e.key === "Enter") {
                 e.preventDefault();
                 run(ordered[selIdx]);
               } else if (e.key === "Escape") {
@@ -182,7 +193,7 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
                         aria-selected={selected}
                         tabIndex={-1}
                         onClick={() => run(it)}
-                        onMouseMove={() => setSel(i)}
+                        onMouseMove={nav.getOptionProps(i).onMouseMove}
                         className={`vr-focus flex h-[42px] w-full items-center gap-3 rounded-xl px-3 text-left font-sans ${
                           selected ? "bg-copper/[0.16] text-paper" : "text-paper/85 hover:bg-ink/30"
                         }`}
