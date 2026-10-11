@@ -10,7 +10,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { isMac } from "../platform";
-import { floatingPanelStyle } from "../app/floatingViewport";
+import { floatingPanelStyle } from "@rightkit/platform-ui/headless";
 
 // Native ViewRight toolbar/menu primitives — square, copper-on-theme, compact app UI.
 // Zero eigenpal UI. Every interactive element uses onMouseDown + preventDefault so clicking

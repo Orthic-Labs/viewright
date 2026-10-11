@@ -1,6 +1,6 @@
 import { openDevtools } from "../../state/tauriBridge";
 import type { HtmlInspectTarget } from "./sourceMap";
-import { floatingPanelStyle } from "../../app/floatingViewport";
+import { floatingPanelStyle } from "@rightkit/platform-ui/headless";
 
 /**
  * The Safe-mode context menu overlay: Copy / Open link in new tab / Copy link / Copy image address /

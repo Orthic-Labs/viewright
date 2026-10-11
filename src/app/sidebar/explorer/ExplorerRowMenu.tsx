@@ -7,7 +7,7 @@ import { explorerReveal } from "../../../state/explorer";
 import { isMac } from "../../../platform";
 import { MenuItem, MenuSeparator } from "../SidebarPrimitives";
 import { copyText } from "../SidebarPathUtils";
-import { floatingPanelStyle } from "../../floatingViewport";
+import { floatingPanelStyle } from "@rightkit/platform-ui/headless";
 
 export interface ExplorerRowMenuState {
   x: number;

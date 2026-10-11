@@ -20,7 +20,7 @@ import { useTextEditorCommands } from "./useTextEditorCommands";
 import { useCodeMirrorSourceEditor } from "./useCodeMirrorSourceEditor";
 import { printDocumentContent } from "../../app/documentPrinting";
 import { logError } from "../../state/diagnostics";
-import { toast } from "../../state/toastBus";
+import { toast } from "@rightkit/platform-ui/headless";
 import type { SourceEditorViewState, SourceLinkState, TextEditorProps } from "./sourceEditorTypes";
 import { DocBar } from "../../app/shell/docBar";
 export type { SourceEditorViewState } from "./sourceEditorTypes";

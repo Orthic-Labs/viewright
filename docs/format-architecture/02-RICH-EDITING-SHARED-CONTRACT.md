@@ -146,7 +146,7 @@ The target is intentionally small.
 src/documents/toolbarPrimitives.tsx
 src/app/BlockDraftContext.tsx
 src/app/blockDrafts.ts
-src/app/floatingViewport.ts       # where positioning utilities are actually useful
+@rightkit/platform-ui/headless    # floatingPanelStyle: where positioning utilities are actually useful
 ```
 
 ### Add only if extraction from Markdown proves useful

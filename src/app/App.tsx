@@ -10,7 +10,7 @@ import { InfoInspector } from "./shell/InfoInspector";
 import { StartPage } from "./shell/StartPage";
 import { DocumentContextMenu, useDocumentContextMenu } from "./DocumentContextMenu";
 import { ToastViewport } from "./ToastViewport";
-import { toast } from "../state/toastBus";
+import { toast } from "@rightkit/platform-ui/headless";
 import { BlockDraftViewConfirm } from "./chrome";
 import { AppDialogs } from "./AppDialogs";
 import { resolveDocumentDrafts } from "./draftResolution";
@@ -1106,9 +1106,7 @@ export function App() {
                 Outside the scrolling content plane, docked to the page's bottom edge. */}
             {active && !distractionFree && (
               <div data-vr-doc-status-bar className="no-print shrink-0 justify-between font-sans">
-                <div className="vr-doc-path min-w-0 flex-1 opacity-80">
-                  {active.path}
-                </div>
+                <div className="vr-doc-path min-w-0 flex-1 opacity-80">{active.path}</div>
                 <DocStatsPill
                   doc={active}
                   subscribeEdits={subscribeEdits}

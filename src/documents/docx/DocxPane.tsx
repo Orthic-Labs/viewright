@@ -21,7 +21,7 @@ import { base64ToBuffer } from "./blankDocx";
 import { docxPrintMarkup } from "./docxPrint";
 import { printHtmlMarkup } from "../../app/documentPrinting";
 import { logError } from "../../state/diagnostics";
-import { toast } from "../../state/toastBus";
+import { toast } from "@rightkit/platform-ui/headless";
 import { acquireResource, updateResource } from "../../app/resourceCensus";
 
 // ViewRight is local-first: DOCX uses embedded/system fonts plus local CSS fallbacks. Disabling

@@ -55,7 +55,8 @@ vi.mock("../state/library", () => ({
   clearSession: vi.fn(async () => {}),
 }));
 
-vi.mock("../state/toastBus", () => ({
+vi.mock("@rightkit/platform-ui/headless", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@rightkit/platform-ui/headless")>()),
   toast: vi.fn(),
 }));
 

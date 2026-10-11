@@ -41,7 +41,7 @@ import { useDocumentLoader } from "./useDocumentLoader";
 import { useDocumentSaver } from "./useDocumentSaver";
 import { useDocumentWatcher, pickNextActive } from "./useDocumentWatcher";
 import { useSettings } from "../settings/settings";
-import { toast } from "../state/toastBus";
+import { toast } from "@rightkit/platform-ui/headless";
 import { logError, logEvent } from "../state/diagnostics";
 import { createBlockDraftRegistry } from "./blockDrafts";
 import { useAutoSave } from "./useAutoSave";

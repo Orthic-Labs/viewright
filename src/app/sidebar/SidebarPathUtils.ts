@@ -3,7 +3,7 @@
 // used to decide whether pin/reveal-in-explorer actions apply to a document.
 // Extracted verbatim from Sidebar.tsx as part of the 2026-07-02 decomposition plan (V-K).
 import type { LoadedDocument } from "../../documents/types";
-import { toast } from "../../state/toastBus";
+import { toast } from "@rightkit/platform-ui/headless";
 
 export function isLocalFileDoc(doc: LoadedDocument): boolean {
   return doc.format !== "web" && !doc.path.startsWith("untitled:");

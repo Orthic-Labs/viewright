@@ -25,7 +25,7 @@ import { normalizeLivePreviewUrl } from "../web/webUrl";
 import { formatFromPath } from "../types";
 import { logEvent, logError } from "../../state/diagnostics";
 import { errorMessage } from "../../state/errors";
-import { toast } from "../../state/toastBus";
+import { toast } from "@rightkit/platform-ui/headless";
 import { printHtmlMarkup } from "../../app/documentPrinting";
 import { acquireResource } from "../../app/resourceCensus";
 

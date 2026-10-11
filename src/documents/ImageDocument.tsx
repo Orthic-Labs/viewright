@@ -13,7 +13,7 @@ import { BUNDLED_FONTS } from "../settings/fonts";
 import { listSiblingImages, listSystemFonts } from "../state/tauriBridge";
 import { printImageDataUrl } from "../app/documentPrinting";
 import { logError } from "../state/diagnostics";
-import { toast } from "../state/toastBus";
+import { toast } from "@rightkit/platform-ui/headless";
 import { acquireResource, updateResource, type ResourceKind } from "../app/resourceCensus";
 
 const ADAPTERS: MediaAdapters = {

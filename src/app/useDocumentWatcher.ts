@@ -11,7 +11,7 @@ import { isWebTabKey } from "../documents/web/webUrl";
 import { fileFingerprint, readDocument, revokePath } from "../state/tauriBridge";
 import type { DocumentTabs } from "./useDocumentTabs";
 import { clearDraft, clearFileDraft } from "./documentDrafts";
-import { toast } from "../state/toastBus";
+import { toast } from "@rightkit/platform-ui/headless";
 import { resolveDocumentDrafts } from "./draftResolution";
 import type { BlockDraftRegistry } from "./blockDrafts";
 

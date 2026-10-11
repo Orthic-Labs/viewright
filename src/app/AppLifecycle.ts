@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { toast } from "../state/toastBus";
+import { toast } from "@rightkit/platform-ui/headless";
 import { addRecentUrl } from "../state/recentUrls";
 import { watchFiles, onAppEvent } from "../state/tauriBridge";
 import { checkForBackgroundUpdate } from "../state/updateLicense";

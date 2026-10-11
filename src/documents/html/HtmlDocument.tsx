@@ -23,7 +23,7 @@ import type { SiteRootGrant } from "./htmlInline";
 import { previewBootHtml } from "./htmlInline";
 import { grantSiteRoot, revokeSiteRoot } from "../../state/tauriBridge";
 import { logEvent, logError } from "../../state/diagnostics";
-import { toast } from "../../state/toastBus";
+import { toast } from "@rightkit/platform-ui/headless";
 import { printIsolatedHtmlMarkup } from "../../app/documentPrinting";
 import { errorMessage } from "../../state/errors";
 import { useSettings } from "../../settings/settings";

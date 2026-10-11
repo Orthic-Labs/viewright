@@ -2,11 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle } from "@phosphor-icons/react/dist/icons/CheckCircle";
 import { Info } from "@phosphor-icons/react/dist/icons/Info";
 import { WarningCircle } from "@phosphor-icons/react/dist/icons/WarningCircle";
-import { subscribeToasts, type Toast } from "../state/toastBus";
+import { defaultToastBus, type Toast, type ToastKind } from "@rightkit/platform-ui/headless";
 
-const TTL: Record<Toast["kind"], number> = { info: 3000, success: 3000, error: 6000 };
-
-const KIND_ICON = { info: Info, success: CheckCircle, error: WarningCircle } as const;
+const KIND_ICON: Record<ToastKind, typeof Info> = {
+  info: Info,
+  success: CheckCircle,
+  warning: WarningCircle,
+  error: WarningCircle,
+};
 
 function ToastRow({
   toast,
@@ -66,9 +69,11 @@ export function ToastViewport() {
   }, []);
 
   useEffect(() => {
-    const unsubscribe = subscribeToasts((toast) => {
+    const unsubscribe = defaultToastBus.subscribe((event) => {
+      if (event.type !== "push") return;
+      const toast = event.toast;
       setToasts((prev) => [...prev.slice(-3), toast]); // cap the visible stack
-      const timer = window.setTimeout(() => dismiss(toast.id), TTL[toast.kind]);
+      const timer = window.setTimeout(() => dismiss(toast.id), toast.ttl); // package defaults: info/success 3000, error 6000
       timers.current.set(toast.id, timer);
     });
     const pending = timers.current;

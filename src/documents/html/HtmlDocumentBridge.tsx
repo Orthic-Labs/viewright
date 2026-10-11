@@ -22,7 +22,7 @@ import {
 } from "../../state/tauriBridge";
 import { printIsolatedHtmlMarkup } from "../../app/documentPrinting";
 import { logError } from "../../state/diagnostics";
-import { toast } from "../../state/toastBus";
+import { toast } from "@rightkit/platform-ui/headless";
 import type { HtmlInspectTarget, HtmlSafeBlockTarget } from "./sourceMap";
 import type { SearchResult } from "../types";
 import { HTML_SURFACE_MESSAGE, publishHtmlSurface } from "./htmlBridgeScript";

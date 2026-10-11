@@ -15,7 +15,7 @@ import {
   grantKnownFileToken,
 } from "../state/tauriBridge";
 import { clearSession, loadSession, saveSession } from "../state/tauriBridge";
-import { toast } from "../state/toastBus";
+import { toast } from "@rightkit/platform-ui/headless";
 import { readDraft } from "./documentDrafts";
 import { scheduleAfterPaintOrDelay } from "./deferredMount";
 import { listenForNativeDrops } from "./dropCoordination";

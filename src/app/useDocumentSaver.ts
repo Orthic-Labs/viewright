@@ -33,7 +33,7 @@ import { defaultImageSaveName, editableImageOutputForPath } from "@rightkit/medi
 import { clearDraft, clearFileDraft } from "./documentDrafts";
 import { errorMessage } from "../state/errors";
 import { logEvent, logPerf } from "../state/diagnostics";
-import { toast } from "../state/toastBus";
+import { toast } from "@rightkit/platform-ui/headless";
 import { incDiskWrites } from "../documents/perfEventCounters";
 import type { ImageSaveFunction, ImageSavePayload } from "@rightkit/media-ui";
 import { resolveDocumentDrafts } from "./draftResolution";

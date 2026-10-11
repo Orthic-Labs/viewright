@@ -76,12 +76,15 @@ importers:
       '@radix-ui/react-select':
         specifier: 2.3.7
         version: 2.3.7(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@rightkit/app-shell':
+        specifier: 0.5.0
+        version: 0.5.0(@rightkit/platform-ui@0.2.1(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@rightkit/doc-render':
         specifier: 0.1.6
         version: 0.1.6(react@19.3.0)(supports-color@10.2.2)
       '@rightkit/legal-ui':
-        specifier: 0.2.0
-        version: 0.2.0(react@19.3.0)
+        specifier: 0.2.1
+        version: 0.2.1(react@19.3.0)
       '@rightkit/license':
         specifier: 0.1.8
         version: 0.1.8(@tauri-apps/plugin-http@2.6.0)
@@ -92,8 +95,11 @@ importers:
         specifier: 0.3.2
         version: 0.3.2(fabric@7.4.0(supports-color@10.2.2))(react-dom@19.3.0(react@19.3.0))(react-image-crop@11.1.2(react@19.3.0))(react@19.3.0)
       '@rightkit/pdf-ui':
-        specifier: 0.1.4
-        version: 0.1.4(react@19.3.0)
+        specifier: 0.1.5
+        version: 0.1.5(react@19.3.0)
+      '@rightkit/platform-ui':
+        specifier: 0.2.1
+        version: 0.2.1(react@19.3.0)
       '@rightkit/tauri':
         specifier: 0.2.0
         version: 0.2.0(@rightkit/updates@0.2.5)
@@ -1359,13 +1365,24 @@ packages:
   '@radix-ui/rect@1.1.3':
     resolution: {integrity: sha512-JtyZR+mqgBibTo8xea3B6ZRmzZiM/YeVBtUkas6zMuXjAlfIFIW2FgqeM9eLyvEaYX66vr6DJMK+4U6LV0KhNw==}
 
+  '@rightkit/app-shell@0.5.0':
+    resolution: {integrity: sha512-d0Y3HDUlfxHPH9bSXaz2TwGeHept4VoIOSvLabDdgXdG/bybxOZ3cX5o4srSYSyI1ugw/n1Ty4acZazn+8YB1Q==}
+    peerDependencies:
+      '@rightkit/platform-ui': '>=0.2.1 <1'
+      '@tauri-apps/plugin-os': '>=2 <3'
+      react: '>=18 <21'
+      react-dom: '>=18 <21'
+    peerDependenciesMeta:
+      '@tauri-apps/plugin-os':
+        optional: true
+
   '@rightkit/doc-render@0.1.6':
     resolution: {integrity: sha512-BRP8HvgF76fb9e6kXa0nfVAVLvY2GWmsglIIFyUnlOVNaqodgSpvEgyMmNeqBjiyKjwu4Ylo1Lk9NeyxRToyPA==}
     peerDependencies:
       react: '>=18 <21'
 
-  '@rightkit/legal-ui@0.2.0':
-    resolution: {integrity: sha512-KONyW1BahG1ADJJptrq895qA64i+Fih/qaTAjoNgQuoQaMZjEmSYaeqeF9XJj8lgTt8hEIHmhkNvf79g1/Y0wQ==}
+  '@rightkit/legal-ui@0.2.1':
+    resolution: {integrity: sha512-BHCayy7oO7RKg7bvw1C6/lp6lP6y9CqsypXpBf0mW/EN3ZESZqYOyFbDwDThxnrY/G6uA5GR+58x+Bj1BiUj2g==}
     peerDependencies:
       react: '>=18 <21'
 
@@ -1396,10 +1413,19 @@ packages:
       react-image-crop:
         optional: true
 
-  '@rightkit/pdf-ui@0.1.4':
-    resolution: {integrity: sha512-5brlQvVaxEc7+6ceoRMJzXWRDyK8nPI962Jik/24a2JLoxTAOObX7jM9XglO/aDnUz+lloDJb9q6B7QF+1vveQ==}
+  '@rightkit/pdf-ui@0.1.5':
+    resolution: {integrity: sha512-dbFtRi9406USjig438KzpNG5K0dY/Ctguxbi+UbS/ynijEddxD3xnV7gxWb5cGfYFhiqcSPSlofsZ0EY5xXCkg==}
     peerDependencies:
       react: '>=18 <21'
+
+  '@rightkit/platform-ui@0.2.1':
+    resolution: {integrity: sha512-/ouPSrrvO1LmJNTFVY9NfF50G56JVtn/L4W1mgt2yqznNt1jA79s6uj1kXtsZFBYtJx+9pRhVjBhCYqMwWEPLw==}
+    peerDependencies:
+      '@tauri-apps/plugin-os': '>=2 <3'
+      react: '>=18 <21'
+    peerDependenciesMeta:
+      '@tauri-apps/plugin-os':
+        optional: true
 
   '@rightkit/qa-chrome@0.1.3':
     resolution: {integrity: sha512-mj4lbqehWDJhKX/h+pmwHur15TbBGvbt5qfLn+E5Dz94prEWFvl2lVFAu+dnybf4gosi6hiXXU15033a5s7kHg==}
@@ -4801,6 +4827,12 @@ snapshots:
 
   '@radix-ui/rect@1.1.3': {}
 
+  '@rightkit/app-shell@0.5.0(@rightkit/platform-ui@0.2.1(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+    dependencies:
+      '@rightkit/platform-ui': 0.2.1(react@19.3.0)
+      react: 19.3.0
+      react-dom: 19.3.0(react@19.3.0)
+
   '@rightkit/doc-render@0.1.6(react@19.3.0)(supports-color@10.2.2)':
     dependencies:
       '@types/mdast': 4.0.4
@@ -4817,7 +4849,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@rightkit/legal-ui@0.2.0(react@19.3.0)':
+  '@rightkit/legal-ui@0.2.1(react@19.3.0)':
     dependencies:
       react: 19.3.0
 
@@ -4837,9 +4869,13 @@ snapshots:
       fabric: 7.4.0(supports-color@10.2.2)
       react-image-crop: 11.1.2(react@19.3.0)
 
-  '@rightkit/pdf-ui@0.1.4(react@19.3.0)':
+  '@rightkit/pdf-ui@0.1.5(react@19.3.0)':
     dependencies:
       pdfjs-dist: 6.3.289(patch_hash=6fc56dff466237aed01c62b1a361e6b69a4e9ab5a2979a45027788907edc1e17)
+      react: 19.3.0
+
+  '@rightkit/platform-ui@0.2.1(react@19.3.0)':
+    dependencies:
       react: 19.3.0
 
   '@rightkit/qa-chrome@0.1.3': {}

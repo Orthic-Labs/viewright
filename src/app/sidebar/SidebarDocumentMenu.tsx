@@ -15,7 +15,7 @@ import {
   pathFolder,
   relativePath,
 } from "./SidebarPathUtils";
-import { floatingPanelStyle } from "../floatingViewport";
+import { floatingPanelStyle } from "@rightkit/platform-ui/headless";
 
 export function DocumentMenu({
   menu,

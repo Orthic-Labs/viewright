@@ -4,7 +4,7 @@ import { isUntitled, type LoadedDocument } from "../documents/types";
 import type { DocumentTabs } from "./useDocumentTabs";
 import type { BlockDraftRegistry } from "./blockDrafts";
 import type { useHtmlSession } from "./useHtmlSession";
-import { toast } from "../state/toastBus";
+import { toast } from "@rightkit/platform-ui/headless";
 import { resolveDocumentDrafts } from "./draftResolution";
 
 interface CloseAllDeps {
