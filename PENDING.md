@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T23:52:54+0530
+Last updated: 2026-10-12T00:14:44+0530
 
 **Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
@@ -15,7 +15,7 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 | 3 | TXT editor lifecycle journey flaky (4 of 8 on pre-port source) | done-unverified: fix pushed `d27805ca`; one full green run so far |
 | 4 | Browser-QA navigation timeout after Markdown edits | done-unverified: fix pushed `d27805ca`; one full green run at load 20 |
 | 5 | `rightkit-pdf` 0.2.0 hostile-file handling in text inspection (crash, loop, memory); reachable only via "Edit PDF text" | blocked on RightKit `rightkit-pdf` 0.2.1 |
-| 6 | Markdown typing journey timeout seen once (`source-map exact core: Enter at document end`) | not started: seen once under load; not reproduced |
+| 6 | Markdown typing journey timeout (`source-map exact core`) | in progress: seen again 2026-10-12 00:10 ("definition term" fixture, 45 s wait) while a Rust build was compiling on the Mac; passes when the machine is quiet. Not yet fixed |
 
 ## Front-end redesign and installs
 
@@ -69,5 +69,5 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 | 37 | Smart typography in the live Markdown view | done: nothing to decide; the live view already shows it (my earlier reading was wrong) |
 | 38 | DevTools design rule (Adrian, standing): available inside opened HTML content, never on ViewRight's own UI | blocked on Adrian seeing RightKit's design: today every preview is an iframe in the main webview, so the inspector covers the whole webview. RightKit wrote a design to move previews into their own content webviews (rightkit `docs/plans/2026-10-11-viewright-content-devtools-design.md`, branch `mac/devtools-policy`). Nothing is built from it until Adrian has seen it |
 | 39 | DevTools in shipped builds | done: already decided by Adrian (content DevTools stay; the shell is never inspectable) |
-| 40 | Page hang in the HTML visual-authoring journey: a call to the page did not answer for 15 s, twice today in the same journey (19:06 navigation, 22:59 a click right after the scripts switch), other runs pass | in progress: not random load (same journey both times) and first seen after the HTML draft changes of `1ae05c5c`, so it may be a real intermittent hang in the app. The harness now prints the page's stack when a call times out; rerunning that suite to catch it. The Mac app restart at 22:55 killed the first attempt; its orphaned test browser was stopped |
+| 40 | Page hang in the HTML visual-authoring journey (two 15 s timeouts in that journey on 2026-10-11) | in progress: not reproduced. Three reruns of that suite with the stack diagnostic: two clean passes (74 journeys), and one failure at a different place (the Markdown typing wait of item 6) while a Rust build was compiling. Both original timeouts also happened while heavy builds ran on the Mac (my own at 19:06; other chats' at 22:59, load 12). Working conclusion: load, not an app loop; the diagnostic stays in the harness to prove or disprove it next time. Rule for myself: no Mac build while a full front-end run is going |
 | 41 | Standing rules from RightKit (2026-10-11 late): memory-heavy Mac runs one at a time across chats and never left running; no test on the user's real data folder | done: recorded in STATUS.md; the real-data rule is enforced in the scenarios since `5ab9cd4d` |
