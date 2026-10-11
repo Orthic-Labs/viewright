@@ -30,6 +30,7 @@ minimumReleaseAgeExclude:
   - '@rightkit/legal-ui@0.2.1'
   - '@rightkit/app-shell@0.5.0'
   - '@rightkit/platform-ui@0.2.1'
+  - '@rightkit/theme@0.2.3'
   - '@rightkit/media-ui@0.3.2'
   - '@rightkit/doc-render@0.1.6'
   # First-party notarization fix, verified against canonical source & registry bytes.

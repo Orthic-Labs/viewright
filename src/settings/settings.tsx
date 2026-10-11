@@ -1,3 +1,4 @@
+import { applyTokens } from "@rightkit/theme";
 import {
   createContext,
   useCallback,
@@ -327,10 +328,11 @@ function applySettings(settings: Settings) {
     "--doc-fg":
       settings.contrast === "high" ? t.paper : `color-mix(in srgb, ${t.paper} 90%, transparent)`,
   };
-  for (const [k, v] of Object.entries(vars)) {
-    if (lastAppliedVars?.[k] === v) continue;
-    root.style.setProperty(k, v);
-  }
+  const previous = lastAppliedVars;
+  applyTokens(
+    Object.fromEntries(Object.entries(vars).filter(([k, v]) => previous?.[k] !== v)),
+    root,
+  );
   lastAppliedVars = vars;
   root.setAttribute("data-theme", theme.mode);
   // Remember the ink color so index.html can paint it before the bundle loads (no white flash).
