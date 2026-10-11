@@ -63,7 +63,9 @@ const HTML_SOURCE: &str =
 /// app is pointed at must sit in a temp directory on the internal disk: not Documents, Desktop,
 /// Downloads, iCloud Drive or other cloud storage, and not an external volume.
 fn refuse_prompting_path(what: &str, path: &Path) {
+    // Windows hands back verbatim paths (`\\\\?\\C:\\...`); compare the plain form.
     let shown = path.to_string_lossy().replace('\\', "/");
+    let shown = shown.strip_prefix("//?/").unwrap_or(&shown).to_owned();
     let lower = shown.to_lowercase();
     let home = std::env::var("HOME")
         .or_else(|_| std::env::var("USERPROFILE"))

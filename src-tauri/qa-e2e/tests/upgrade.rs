@@ -57,7 +57,9 @@ enum Kind {
 /// app is pointed at must sit in a temp directory on the internal disk: not Documents, Desktop,
 /// Downloads, iCloud Drive or other cloud storage, and not an external volume.
 fn refuse_prompting_path(what: &str, path: &Path) {
+    // Windows hands back verbatim paths (`\\\\?\\C:\\...`); compare the plain form.
     let shown = path.to_string_lossy().replace('\\', "/");
+    let shown = shown.strip_prefix("//?/").unwrap_or(&shown).to_owned();
     let lower = shown.to_lowercase();
     let home = std::env::var("HOME")
         .or_else(|_| std::env::var("USERPROFILE"))
@@ -89,6 +91,43 @@ fn refuse_prompting_path(what: &str, path: &Path) {
         || lower.starts_with("/private/var/folders/")
         || lower.starts_with("/var/folders/");
     assert!(in_temp, "{what} is at {shown}, outside the temp directories; real-app scenarios keep every file there");
+}
+
+/// rightkit-qa canonicalises its paths to `\\?\C:\...` on Windows; WebView2 and the app take plain
+/// drive paths, so rewrite them (still inside the workspace home) as Pulse's QA does.
+#[cfg(windows)]
+fn plain_workspace(mut ws: QaWorkspace) -> QaWorkspace {
+    fn plain(path: &str) -> Option<String> {
+        path.strip_prefix(r"\\?\")
+            .filter(|rest| !rest.starts_with("UNC\\"))
+            .map(str::to_string)
+    }
+    if let Some(p) = plain(&ws.home.to_string_lossy()) {
+        ws.home = PathBuf::from(p);
+    }
+    if let Some(p) = plain(&ws.data_dir.to_string_lossy()) {
+        ws.data_dir = PathBuf::from(p);
+    }
+    for value in ws.env.values_mut() {
+        if let Some(p) = plain(value) {
+            *value = p;
+        }
+    }
+    ws
+}
+
+fn fresh_workspace(sc: &Scenario, label: &str) -> QaWorkspace {
+    let ws = workspace::create(&sc.scratch(label), None, "viewright").expect("qa workspace");
+    #[cfg(windows)]
+    let ws = plain_workspace(ws);
+    // ViewRight and Tauri resolve cache/data directories through the Windows known-folder API,
+    // which expands `%USERPROFILE%\AppData\...` and fails when those folders do not exist in the
+    // isolated home (the app then exits: "user cache directory unavailable").
+    #[cfg(windows)]
+    for known in ["AppData\\Local", "AppData\\Roaming"] {
+        std::fs::create_dir_all(ws.home.join(known)).expect("known-folder directory in QA home");
+    }
+    ws
 }
 
 fn app_binary() -> PathBuf {
@@ -383,7 +422,7 @@ fn scrub_user_rows(ws: &QaWorkspace, db: &Path) {
 /// One upgrade case: a fresh QA workspace whose debug data directory holds `src` as `viewright.db`,
 /// then launched, verified, stopped, and read back.
 fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool) -> Value {
-    let ws = workspace::create(&sc.scratch(label), None, "viewright").expect("qa workspace");
+    let ws = fresh_workspace(sc, label);
     let dir = data_dir(&ws);
     std::fs::create_dir_all(&dir).expect("create the debug data directory in the QA home");
     let db = dir.join(DB_NAME);
