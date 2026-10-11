@@ -7,7 +7,7 @@ import {
   type WheelEvent as ReactWheelEvent,
 } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { ZOOM_MAX, ZOOM_MIN } from "./pdfShared";
+import { clampScale, ZOOM_MAX, ZOOM_MIN } from "./pdfShared";
 
 interface UsePdfViewControlsArgs {
   active: boolean;
@@ -86,7 +86,7 @@ export function usePdfViewControls({
   const zoom = useCallback(
     (delta: number) => {
       setFitMode(null);
-      setScale((s) => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, +(s + delta).toFixed(2))));
+      setScale((s) => clampScale(+(s + delta).toFixed(2)));
     },
     [setFitMode, setScale],
   );
@@ -138,11 +138,11 @@ export function usePdfViewControls({
         event.preventDefault();
       } else if ((event.ctrlKey || event.metaKey) && (event.key === "=" || event.key === "+")) {
         setFitMode(null);
-        setScale((s) => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, +(s + 0.15).toFixed(2))));
+        setScale((s) => clampScale(+(s + 0.15).toFixed(2)));
         event.preventDefault();
       } else if ((event.ctrlKey || event.metaKey) && event.key === "-") {
         setFitMode(null);
-        setScale((s) => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, +(s - 0.15).toFixed(2))));
+        setScale((s) => clampScale(+(s - 0.15).toFixed(2)));
         event.preventDefault();
       } else if ((event.ctrlKey || event.metaKey) && event.key === "0") {
         setFitMode("width");

@@ -41,7 +41,7 @@ import type {
   PreparePdfSaveRequest,
   PreparedPdfSave,
 } from "./pdfEditModel";
-import { pdfWasmUrl } from "@rightkit/pdf-ui";
+import { pdfDocumentInit, pdfWasmUrl } from "@rightkit/pdf-ui";
 import { withTimeout } from "./pdfShared";
 import { logEvent } from "../../state/diagnostics";
 import { errorMessage } from "../../state/errors";
@@ -164,7 +164,7 @@ export async function verifyPdfCandidate({
   expectedText,
 }: VerifyPdfCandidateArgs): Promise<void> {
   const data = bytes.slice();
-  const loadingTask = pdfjs.getDocument({ data, wasmUrl: pdfWasmUrl() });
+  const loadingTask = pdfjs.getDocument(pdfDocumentInit(data, { wasmUrl: pdfWasmUrl() }));
   let doc: PDFDocumentProxy;
   try {
     doc = await withTimeout(loadingTask.promise, RENDER_TIMEOUT_MS, "pdf.js getDocument timed out");

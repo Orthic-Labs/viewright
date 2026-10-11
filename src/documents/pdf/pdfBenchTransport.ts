@@ -1,5 +1,6 @@
 import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
+import { pdfDocumentInit } from "@rightkit/pdf-ui";
 import { isPdfBenchEnabled, type PdfBenchLoadMode } from "./pdfBench";
 
 const RANGE_CHUNK_SIZE = 64 * 1024;
@@ -205,7 +206,7 @@ export async function preparePdfLoading({
       throw new Error(`PDF fetch failed: ${response.status} ${response.statusText}`.trim());
     }
     const data = new Uint8Array(await response.arrayBuffer());
-    const task = pdfjs.getDocument({ data, ...commonOptions(wasmUrl) });
+    const task = pdfjs.getDocument(pdfDocumentInit(data, commonOptions(wasmUrl)));
     let disposed = false;
     const dispose = () => {
       if (disposed) return;
@@ -218,11 +219,9 @@ export async function preparePdfLoading({
 
   if (mode === "url-native") {
     // Deliberately use PDF.js's own Fetch/XHR network stream with default stream/range behavior.
-    const task = pdfjs.getDocument({
-      url,
-      rangeChunkSize: RANGE_CHUNK_SIZE,
-      ...commonOptions(wasmUrl),
-    });
+    const task = pdfjs.getDocument(
+      pdfDocumentInit(url, { rangeChunkSize: RANGE_CHUNK_SIZE, ...commonOptions(wasmUrl) }),
+    );
     let disposed = false;
     const dispose = () => {
       if (disposed) return;

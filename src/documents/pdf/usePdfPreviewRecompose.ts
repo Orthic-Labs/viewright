@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, type MutableRefObject } from "react";
 import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { pdfWasmUrl } from "@rightkit/pdf-ui";
+import { pdfDocumentInit, pdfWasmUrl } from "@rightkit/pdf-ui";
 import { recomposePdfPreview } from "./pdfSave";
 import { composePdfPreview } from "../../state/tauriBridge";
 import { logError } from "../../state/diagnostics";
@@ -210,10 +210,9 @@ export function usePdfPreviewRecompose({
           sourceCommandsRef.current,
         );
         if (!isCurrent() || previewSeqRef.current !== seq) return; // superseded while composing
-        task = pdfjs.getDocument({
-          data: composed.candidateBytes.slice(),
-          wasmUrl: pdfWasmUrl(),
-        });
+        task = pdfjs.getDocument(
+          pdfDocumentInit(composed.candidateBytes.slice(), { wasmUrl: pdfWasmUrl() }),
+        );
         taskOwnershipRef.current.set(task, {
           worker: acquireResource({
             kind: "pdf-preview-worker",

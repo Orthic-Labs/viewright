@@ -5,7 +5,7 @@ import {
   type MutableRefObject,
   type SetStateAction,
 } from "react";
-import { ZOOM_MIN, ZOOM_MAX, type Size } from "./pdfShared";
+import { clampScale, type Size } from "./pdfShared";
 
 interface PdfFitDeps {
   scrollRef: MutableRefObject<HTMLDivElement | null>;
@@ -37,7 +37,7 @@ export function usePdfFit({ scrollRef, base, rotation, fitMode, setScale }: PdfF
       const availW = el.clientWidth - 48; // page horizontal margin
       const availH = el.clientHeight - 48;
       const next = mode === "width" ? availW / bw : Math.min(availW / bw, availH / bh);
-      setScale(Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, next)));
+      setScale(clampScale(next));
     },
     [base, rotation],
   );

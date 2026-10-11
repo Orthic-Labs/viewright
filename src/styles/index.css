@@ -910,6 +910,12 @@ html[data-vr-keyboard] .vr-skip-link:focus-visible {
   min-width: 0;
 }
 
+/* media-ui 0.3.3+ draws a focus ring on the (now focusable) image stage. ViewRight's image view has
+   never shown one; keep it that way until the owner decides (the stage stays focusable). */
+[data-vr-image-host] .rk-iv-stage:focus-visible {
+  outline: none;
+}
+
 /* @rightkit/media-ui image viewer — ViewRight's look. Tokens map the viewer onto ViewRight's
    palette; the rules restore the former Tailwind geometry (TBtn, vr-capsule-scroll, panels). The
    capsule is portalled into the document bar, so its rules key off .vr-image-capsule. */

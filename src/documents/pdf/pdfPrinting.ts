@@ -2,6 +2,7 @@ import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 // Vite resolves the worker to a bundled URL — no CDN, fully offline.
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import { pdfDocumentInit } from "@rightkit/pdf-ui";
 import { mountPrintImage, printHost } from "../../app/printPipelineShared";
 import { withTimeout } from "./pdfShared";
 
@@ -33,7 +34,7 @@ pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
  *  as silence. */
 export async function printPdfBytes(bytes: ArrayBuffer | Uint8Array): Promise<boolean> {
   const data = bytes instanceof Uint8Array ? bytes.slice() : new Uint8Array(bytes.slice(0));
-  const loadingTask = pdfjs.getDocument({ data });
+  const loadingTask = pdfjs.getDocument(pdfDocumentInit(data));
   try {
     const doc = await withTimeout(loadingTask.promise, 20_000, "pdf.js getDocument timed out");
     let mountedPages = 0;

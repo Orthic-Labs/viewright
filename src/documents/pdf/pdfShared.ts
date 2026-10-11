@@ -1,9 +1,10 @@
 // Shared PDF viewer primitives: @rightkit/pdf-ui's zoom/DPR/rotation/timeout helpers plus
 // ViewRight's brand find-highlight colors, text-layer highlighter, and thumbnail width.
-import { findLiteralMatches } from "../searchUtils";
+import { highlightSpan as highlightSpanWithMarks } from "@rightkit/pdf-ui";
 
 export {
   boundedCanvasDpr,
+  clampScale,
   viewportRotation,
   withTimeout,
   ZOOM_MAX,
@@ -25,31 +26,17 @@ export interface Match {
 }
 
 /** Wrap every occurrence of `q` (honoring match-case / whole-word) inside a rendered text-layer
- *  span with <mark>. Reads the span's (clean) textContent each call, so re-running it with a new
- *  query/options is safe and idempotent. When the span has no match, any stale <mark>s from a
- *  previous query are flattened back to plain text. */
+ *  span with <mark>, using the package's span highlighter with ViewRight's non-active copper
+ *  background. The active match is not drawn here: usePdfSearch emphasises it by page-wide
+ *  occurrence index. */
 export function highlightSpan(
   span: HTMLElement,
   q: string,
   options?: { matchCase?: boolean; wholeWord?: boolean },
 ) {
-  const text = span.textContent ?? "";
-  const matches = findLiteralMatches(text, q, options);
-  if (matches.length === 0) {
-    // No match for the current query — drop any leftover <mark>s from a previous one.
-    if (span.childElementCount > 0) span.replaceChildren(document.createTextNode(text));
-    return;
-  }
-  const frag = document.createDocumentFragment();
-  let pos = 0;
-  for (const m of matches) {
-    if (m.start > pos) frag.appendChild(document.createTextNode(text.slice(pos, m.start)));
-    const mark = document.createElement("mark");
-    mark.style.cssText = `background:${MARK_BG};color:inherit;border-radius:2px`;
-    mark.textContent = text.slice(m.start, m.end);
-    frag.appendChild(mark);
-    pos = m.end;
-  }
-  if (pos < text.length) frag.appendChild(document.createTextNode(text.slice(pos)));
-  span.replaceChildren(frag);
+  highlightSpanWithMarks(span, q, {
+    matchCase: options?.matchCase,
+    wholeWord: options?.wholeWord,
+    markBg: MARK_BG,
+  });
 }

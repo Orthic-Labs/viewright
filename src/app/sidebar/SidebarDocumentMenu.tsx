@@ -15,7 +15,7 @@ import {
   pathFolder,
   relativePath,
 } from "./SidebarPathUtils";
-import { floatingPanelStyle, useDismiss, useModalDismiss } from "@rightkit/platform-ui/headless";
+import { floatingPanelStyle, useDismiss, useExitTransition } from "@rightkit/platform-ui/headless";
 
 export function DocumentMenu({
   menu,
@@ -47,7 +47,19 @@ export function DocumentMenu({
   const { doc, x, y } = menu;
   const local = isLocalFileDoc(doc);
   const pathText = doc.web?.url ?? doc.path;
-  const { closing, close } = useModalDismiss(onClose);
+  // Items run first and the menu closes after the action's promise settles (a double-click runs twice).
+  // A rejected action still rejects its own promise (unhandled, as before); a sync throw keeps the menu open.
+  const exit = useExitTransition({
+    closeAfter: "settled",
+    onActionWhileClosing: "run",
+    onSyncThrow: "propagate",
+    closeOn: "first-settled",
+    dismissWhilePending: "exit",
+    onClosed: onClose,
+  });
+  const closing = exit.closing;
+  const close = () => void exit.close();
+  const run = (fn: () => void | Promise<void>) => () => void exit.close(fn);
   const scrimRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   // Outside click on the scrim and a context-menu gesture on the scrim close it. Escape is not handled here.
@@ -59,10 +71,6 @@ export function DocumentMenu({
     outsideContextMenu: true,
     imeGuard: false,
   });
-  // Items run first and the menu closes after the action's promise settles (a double-click runs twice).
-  const run = (fn: () => void | Promise<void>) => () => {
-    void Promise.resolve(fn()).finally(close);
-  };
   const position = floatingPanelStyle({
     x,
     y,

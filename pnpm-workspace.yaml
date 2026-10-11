@@ -26,12 +26,12 @@ minimumReleaseAgeExclude:
   - '@rightkit/updates@0.2.5'
   - '@rightkit/tauri@0.2.0'
   - 'dompurify@3.4.13'
-  - '@rightkit/platform-ui@0.2.5'
+  - '@rightkit/platform-ui@0.2.7'
+  - '@rightkit/media-ui@0.3.4'
+  - '@rightkit/pdf-ui@0.1.6'
   - '@rightkit/app-shell@0.6.2'
-  - '@rightkit/pdf-ui@0.1.5'
   - '@rightkit/legal-ui@0.2.1'
   - '@rightkit/theme@0.2.3'
-  - '@rightkit/media-ui@0.3.2'
   - '@rightkit/doc-render@0.1.6'
   # First-party notarization fix, verified against canonical source & registry bytes.
   # First-party RightKit phase-1 packages (published 2026-10-06).
