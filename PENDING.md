@@ -1,4 +1,4 @@
-Last updated: 2026-10-12T01:00:23+0530
+Last updated: 2026-10-12T01:07:49+0530
 
 **Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
@@ -21,9 +21,9 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 
 | # | Item | State |
 |---|---|---|
-| 7 | Mac dev build of the current source installed in /Applications | done: /Applications/ViewRight.app installed 2026-10-11 22:01 from committed head `8bf763e1` (0.1.165, unsigned-for-distribution dev build). It contains the port through the override snapshot, which RightKit marks "not a release". Not opened or checked after install (installed acceptance is #13) |
+| 7 | Mac dev build of the current source installed in /Applications | done: installed 2026-10-12 01:03 from `a923d720` (port on snapshot 626d27e3, which RightKit marks as not a release). Not opened or checked after install (installed acceptance is #13) |
 | 8 | "Tabs + Explorer shell redesign" | done-unverified: in source and in the installed Mac dev build; seen working in the debug real-app run (screenshot shows fused chrome, top tabs, Recent and Locations explorer). Installed check unproven (#13) |
-| 9 | Windows dev build refreshed to the current head | done: installed on the Dell 2026-10-11 22:08 from `886da2ed` (0.1.165 dev build, port through the override snapshot). Not opened or checked after install (installed acceptance is #13) |
+| 9 | Windows dev build refreshed to the current head | done: installed on the Dell 2026-10-12 01:07 from `a923d720`. Not opened or checked after install (#13) |
 
 ## Acceptance and qualification
 
