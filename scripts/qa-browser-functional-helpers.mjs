@@ -93,6 +93,7 @@ export function connect(wsUrl) {
   let id = 0;
   const pending = new Map();
   const listeners = new Map();
+  let hangReported = false;
   ws.on("message", (data) => {
     const msg = JSON.parse(data.toString());
     if (msg.method && listeners.has(msg.method)) {
@@ -123,7 +124,46 @@ export function connect(wsUrl) {
           return new Promise((resolve, reject) => {
             const timer = setTimeout(() => {
               pending.delete(callId);
-              reject(new Error(`CDP timed out: ${method}`));
+              // A call that never answers usually means the page's main thread is stuck. Ask the
+              // debugger where (it can pause a busy page), print the stack, then fail as before.
+              if (sessionId || method.startsWith("Debugger.") || hangReported) {
+                reject(new Error(`CDP timed out: ${method}`));
+                return;
+              }
+              hangReported = true;
+              const frames = new Promise((done) => {
+                const off = setTimeout(() => done(null), 5_000);
+                const pausedListeners = listeners.get("Debugger.paused") ?? new Set();
+                const onPaused = (params) => {
+                  clearTimeout(off);
+                  pausedListeners.delete(onPaused);
+                  done(params.callFrames ?? []);
+                };
+                pausedListeners.add(onPaused);
+                listeners.set("Debugger.paused", pausedListeners);
+              });
+              ws.send(JSON.stringify({ id: ++id, method: "Debugger.enable", params: {} }));
+              ws.send(JSON.stringify({ id: ++id, method: "Debugger.pause", params: {} }));
+              void frames.then((callFrames) => {
+                console.log(
+                  JSON.stringify({
+                    event: "page_hang_stack",
+                    method,
+                    frames: callFrames
+                      ? callFrames.slice(0, 25).map((f) => ({
+                          fn: f.functionName,
+                          url: String(f.url ?? "")
+                            .split("/")
+                            .pop(),
+                          line: f.location?.lineNumber,
+                          col: f.location?.columnNumber,
+                        }))
+                      : "debugger did not pause within 5 s (page idle, or stuck in native code)",
+                  }),
+                );
+                ws.send(JSON.stringify({ id: ++id, method: "Debugger.resume", params: {} }));
+                reject(new Error(`CDP timed out: ${method}`));
+              });
             }, timeoutMs);
             pending.set(callId, { resolve, reject, method, timer });
           });

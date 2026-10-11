@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T22:51:29+0530
+Last updated: 2026-10-11T23:10:30+0530
 
 **Resumed 2026-10-11 18:33. From 20:10: the 8 items blocked on unpublished Rust crates proceed now through the sanctioned `[patch.crates-io]` override to the RightKit consumer snapshot (RightKit commit 63820178), each marked `# RIGHTKIT OVERRIDE`; `rightkit-secrets` stays on published 0.1.2.**
 
@@ -46,7 +46,7 @@ Nothing from the port. (The sidebar freeze fix in the working tree is product wo
 |---|---|---|
 | Browser QA helper module (`scripts/qa-browser-functional-helpers.mjs`, 320 lines, 45 importing scripts) | `@rightkit/qa` 0.4.3 | RightKit ruled: adapt to 0.4.7 (with `@rightkit/qa-chrome` 0.1.5). Read from source, 0.4.7 covers 2 of 19 helpers; RightKit accepted an 11-item gap list in full and is building it as `@rightkit/qa` 0.4.8; adopt when it is on the registry. Five app-specific helpers stay in ViewRight by agreement. |
 
-## Full front-end suite on `e5f03b9b`: running (0 suites done, 0 passed, 0 failed at 22:51); last green run: `eee07099` at 21:26
+## Full front-end suite on `e5f03b9b`: FAILED 22:59 (suite 4, a 15 s page hang in the HTML visual-authoring journey, second hang in that journey today; under investigation, PENDING #40). Last green run: `eee07099` at 21:26
 
 | Package | From | To |
 |---|---|---|
@@ -146,5 +146,7 @@ Installed builds: Windows (Dell) has dev build 0.1.165 from `886da2ed`, installe
 A full `pnpm test` run takes about 35 minutes and can fail without a product change. Runs today on unchanged or unrelated code failed on: a navigation timeout after Markdown edits (4 times), the TXT lifecycle journey (once), a Markdown typing timeout (once). Nothing is committed without a run that exits 0 with all 13 suites.
 
 ## Standing rules for this work
+
+Added 2026-10-11 late (after a memory incident on the Mac): memory-heavy runs on the Mac (real models, simulators and similar) go one at a time across all chats and are never left running when a run or a session ends. A test never starts an app on the user's real data folder. After any restart, check for and stop leftovers of this chat first.
 
 Dev builds only; no signing, notarization, release or publication. No suggested-task chips, new chats or worktrees; side issues are fixed in this chat or reported here. Exact published RightKit versions only; no path, git or workspace dependencies.

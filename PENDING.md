@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T22:51:29+0530
+Last updated: 2026-10-11T23:10:30+0530
 
 **Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
@@ -69,3 +69,5 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 | 37 | Smart typography in the live Markdown view | done: nothing to decide; the live view already shows it (my earlier reading was wrong) |
 | 38 | DevTools design rule (Adrian, standing): available inside opened HTML content, never on ViewRight's own UI | blocked on Adrian seeing RightKit's design: today every preview is an iframe in the main webview, so the inspector covers the whole webview. RightKit wrote a design to move previews into their own content webviews (rightkit `docs/plans/2026-10-11-viewright-content-devtools-design.md`, branch `mac/devtools-policy`). Nothing is built from it until Adrian has seen it |
 | 39 | DevTools in shipped builds | done: already decided by Adrian (content DevTools stay; the shell is never inspectable) |
+| 40 | Page hang in the HTML visual-authoring journey: a call to the page did not answer for 15 s, twice today in the same journey (19:06 navigation, 22:59 a click right after the scripts switch), other runs pass | in progress: not random load (same journey both times) and first seen after the HTML draft changes of `1ae05c5c`, so it may be a real intermittent hang in the app. The harness now prints the page's stack when a call times out; rerunning that suite to catch it. The Mac app restart at 22:55 killed the first attempt; its orphaned test browser was stopped |
+| 41 | Standing rules from RightKit (2026-10-11 late): memory-heavy Mac runs one at a time across chats and never left running; no test on the user's real data folder | done: recorded in STATUS.md; the real-data rule is enforced in the scenarios since `5ab9cd4d` |
