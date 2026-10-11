@@ -18,13 +18,13 @@ mod pdf_bench;
 mod persistence;
 mod setup_recovery;
 mod site_root;
-mod startup_cache;
-mod stream_http;
 mod traffic_lights;
 mod watcher;
 
 use path_broker::PathBroker;
 use persistence::Db;
+use rightkit_shell::frameless::TrafficLights;
+use rightkit_shell::startup_cache::{ensure_http_cache_dir_with, CacheDirOutcome};
 use serde::Serialize;
 use std::path::PathBuf;
 use tauri::{DragDropEvent, Emitter, Manager, PhysicalPosition, Window, WindowEvent};
@@ -174,45 +174,56 @@ fn configure_webview2_profile(app_name: &str) {
 pub fn run() {
     // Write panics into the structured log so they survive into the next launch's
     // diagnostics export. Release builds use `panic = "abort"`, so this hook is the
-    // only chance to record the message before the process dies.
-    let previous_hook = std::panic::take_hook();
-    std::panic::set_hook(Box::new(move |info| {
-        let message = if let Some(s) = info.payload().downcast_ref::<&str>() {
-            (*s).to_string()
-        } else if let Some(s) = info.payload().downcast_ref::<String>() {
-            s.clone()
-        } else {
-            "unknown panic payload".to_string()
-        };
-        let location = info
-            .location()
-            .map(|l| format!("{}:{}", l.file(), l.line()))
-            .unwrap_or_default();
-        // A panic message can quote user content (a bad slice prints the whole string) and paths
-        // carry the account name; the log line is what a diagnostics export shares, so scrub both.
-        let detail = rightkit_logs::redact_quoted(&rightkit_logs::scrub_text(&format!(
-            "{message} at {location}"
-        )));
-        logs::record_detail("rust_panic", rightkit_logs::Level::Error, detail);
-        // The previous (default) hook still prints the panic to stderr for local debugging.
-        previous_hook(info);
-    }));
+    // only chance to record the message before the process dies. The crate chains to the
+    // previous (default) hook last, so the panic still prints to stderr for local debugging.
+    // Only the message and location reach the log: no backtrace, thread or process id.
+    rightkit_crash::install_panic_hook(
+        rightkit_crash::CrashConfig::new(
+            "ViewRight",
+            env!("CARGO_PKG_VERSION"),
+            logs::log_path()
+                .parent()
+                .map(std::path::Path::to_path_buf)
+                .unwrap_or_default(),
+        )
+        .write_report_file(false)
+        .capture_backtrace(false)
+        .with_sink(|report: serde_json::Value| {
+            let message = report
+                .get("message")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default();
+            // The crate records `file:line:column`; the log has always held `file:line`.
+            let location = report
+                .get("location")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default();
+            let location = location.rsplit_once(':').map_or(location, |(line, _)| line);
+            // A panic message can quote user content (a bad slice prints the whole string) and
+            // paths carry the account name; the log line is what a diagnostics export shares, so
+            // scrub both.
+            let detail = rightkit_logs::redact_quoted(&rightkit_logs::scrub_text(&format!(
+                "{message} at {location}"
+            )));
+            logs::record_detail("rust_panic", rightkit_logs::Level::Error, detail);
+        }),
+    );
 
     #[cfg(target_os = "windows")]
     {
         configure_webview2_profile(app_paths::app_data_namespace());
     }
 
-    match startup_cache::ensure_http_cache_dir("app.viewright") {
-        Ok(startup_cache::CacheDirOutcome::Created) => {
+    match ensure_http_cache_dir_with("app.viewright", dirs::cache_dir) {
+        Ok(CacheDirOutcome::Created) => {
             eprintln!("ViewRight: created application cache directory");
             logs::record("startup_cache_created", rightkit_logs::Level::Info);
         }
-        Ok(startup_cache::CacheDirOutcome::Repaired) => {
+        Ok(CacheDirOutcome::Repaired) => {
             eprintln!("ViewRight: repaired application cache directory");
             logs::record("startup_cache_repaired", rightkit_logs::Level::Warn);
         }
-        Ok(startup_cache::CacheDirOutcome::Existing) => {}
+        Ok(CacheDirOutcome::Existing) => {}
         Err(error) => {
             let message = format!("could not prepare application cache directory ({error})");
             eprintln!("ViewRight: {message}");
@@ -330,7 +341,7 @@ pub fn run() {
         .manage(pending_open_paths)
         .manage(WatcherState::default())
         .manage(ExplorerWatchState::new())
-        .manage(traffic_lights::TrafficLightState::default())
+        .manage(TrafficLights::default())
         .manage(commands::PdfSaveTokenStore::default())
         .setup(|app| {
             logs::record("app_started", rightkit_logs::Level::Info);
@@ -543,29 +554,17 @@ pub fn run() {
             match event {
                 WindowEvent::DragDrop(drag) => handle_drag_drop(window.app_handle(), window, drag),
                 WindowEvent::Destroyed => mac_pdf_view::cleanup_window(window.app_handle(), window.label()),
-                WindowEvent::Resized(_) => {
+                // macOS clears manual traffic-light positions on resize / fullscreen-exit (which
+                // refocuses the window), so re-assert the last-applied inset from those events.
+                WindowEvent::Resized(_) | WindowEvent::Focused(true) => {
                     #[cfg(target_os = "macos")]
                     {
                         let app = window.app_handle();
-                        if let (Some(state), Some(webview)) = (
-                            app.try_state::<traffic_lights::TrafficLightState>(),
+                        if let (Some(lights), Some(webview)) = (
+                            app.try_state::<TrafficLights>(),
                             app.get_webview_window(window.label()),
                         ) {
-                            traffic_lights::reapply(&webview, &state);
-                        }
-                    }
-                }
-                WindowEvent::Focused(true) => {
-                    // macOS clears manual traffic-light positions on resize / fullscreen-exit (which
-                    // refocuses the window), so re-assert the last-applied inset from those events.
-                    #[cfg(target_os = "macos")]
-                    {
-                        let app = window.app_handle();
-                        if let (Some(state), Some(webview)) = (
-                            app.try_state::<traffic_lights::TrafficLightState>(),
-                            app.get_webview_window(window.label()),
-                        ) {
-                            traffic_lights::reapply(&webview, &state);
+                            lights.handle_window_event(&webview, event);
                         }
                     }
                 }

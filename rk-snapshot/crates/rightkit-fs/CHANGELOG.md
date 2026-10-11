@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased
+
+- Additive: `AtomicWriter::commit_checked(check)`. `check(&temp_path)` runs after the temp file's content is written (flushed and synced first when `durable`) and before the replace; an `Err` aborts the write (`FsError::Io` naming the temp path), leaves the destination untouched and removes the temp file. `commit` and `commit_with_digest` are unchanged. Tests in `tests/atomic_checked.rs`. Not compiled when written.
+
+**Third-read fixes (2026-10-11, `docs/audits/2026-10-11-astra-fs-third-read.md`).** Nothing here was compiled or run locally; verification is the CI run.
+
+- **Windows `ReplaceFileW` no longer risks both versions (P1 1).** It is given a unique backup file (`.<name>.rktbak-<pid>-<n>`, not swept). A failure with 1176 or 1177 that leaves the destination missing or a backup beside it is the new `FsError::ReplaceInterrupted { path, new_content, previous_content, source }`; the temp and backup are left for recovery and `target_replaced()` is false. `rightkit-settings` maps unknown variants to `Error::Io` (the `FsError` stays inside it); a typed mapping there is a follow-up.
+- **No cross-inode lock alias cache (P1 2).** The registry maps only `(dev, ino)` to held entries; the `lstat identity -> opened identity` map is gone, so a name that was swapped between `lstat` and `open` can no longer make a later request on an unrelated, unchanged inode borrow the other file's guard.
+- **Creation retries cannot skip a failed durability barrier (P1 3).** A directory a `StateDir::create` / `child` made is recorded as unpublished until the sync of its parent succeeds; a retry, or a concurrent creator in the same process, that finds it runs that sync (and fails with `DirSyncFailed` if it still fails) before descending or accepting it. In-process only. Behavior change: `child("kid")` retried after a failed sync now syncs again instead of returning.
+- **Atomic writes publish the parents they create (P1 4).** With `create_parents` and `durable`, missing ancestors are made top down and the parent of each is synced (`DirSyncFailed` on failure, with the same retry rule). Non-durable writes are unchanged.
+- **Private Windows `ReplaceFile` writes use a move (P1 5).** Over an existing destination a `Privacy::OwnerOnly` / `private: true` write plans `MoveFileExW` (`MOVEFILE_REPLACE_EXISTING`, plus write-through when `durable`) instead of `ReplaceFileW`, so the temp file's owner-only DACL is what the published file has; the destination is no longer narrowed or re-checked. `HardenStage::DestinationBeforeReplace/DestinationAfterReplace` and `PostPublishStep::OwnerOnlyAcl` remain but are never produced. `publication_durability` reports `WriteThroughMove` for that case. Cost: like `MoveWriteThrough`, a reader holding the old file open without share-delete can make it fail.
+- **No `icacls` fallback (P1 6).** `restrict_owner_only` on Windows fails when the native DACL replacement fails. The fallback only replaced the current user's grant and left other explicit ACEs.
+- **`create_private_new` is owner-only from creation on Windows (P1 7)** (`CreateFileW` with the owner-only descriptor), and refuses generated temp names.
+- **Unix copy fallback no longer exposes private bytes (P1 8).** The copy step creates its temp `0600` and applies the source's mode before publication (a fresh-metadata copy still uses the default mode). The Linux `FICLONE` step does the same, and its result now carries the source's mode (it previously got the default mode).
+- **Reserved names across creation APIs (P2 9).** `create_private_new`, `clone_or_link_or_copy_nofollow[_with]`, macOS `clone_file_nofollow` (`CloneError::InvalidPath`) and lock files refuse a complete generated temp name (`FsError::BadName`).
+- New: `FsError::ReplaceInterrupted`.
+- Finding 10 (`rightkit-settings/tests/writer.rs`) is in another crate and was not touched.
+
+- Additive: `impl From<FsError> for std::io::Error`. The `io::ErrorKind` is mapped per variant
+  (`AlreadyExists` stays `AlreadyExists`, `NotFound` for `UnknownId`, `PermissionDenied` for
+  `NotOwned` and `TooPermissive`, `Io`-carrying variants keep their source's kind, and so on), so callers
+  need not re-map "already exists" by text. The original `FsError` is the `io::Error`'s inner error
+  (`get_ref()` / `into_inner()`), and its `source()` chain is kept. Unit tests in `src/error.rs` cover each
+  variant. Not compiled when written.
+
 ## 0.3.4
 
 **Review fixes (2026-10-11, `docs/audits/2026-10-11-astra-rightkit-fs-first-read.md`).** The ten findings of the first independent read, and what changed. Nothing here was compiled or run locally; verification is the CI run.
@@ -17,6 +42,7 @@
 - **Every integration test names its features** (`required-features` in `Cargo.toml`), so default, `--no-default-features` and each single feature compile; the owner-record assertion in `tests/lock_cross_process.rs` needs `json`.
 - **`atomic_dacl_windows.rs`** compares ACLs without the `AI` inheritance-bookkeeping flag (`D:PAI(...)` and `D:P(...)` are the same list).
 - **New: `clone_or_link_or_copy_nofollow(src, dst) -> Result<CloneOutcome>`** (`Cloned`, `HardLinked`, `Copied`) and `_with(src, dst, &CloneOptions { allow_hard_link, durable })`. Clone is macOS `clonefile` or Linux `FICLONE`; then a hard link; then a durable `NoReplace` atomic write. Never follows a link at either end, never overwrites (`FsError::Symlink`, `FsError::AlreadyExists`). A hard link shares content with the source; disable it with `allow_hard_link: false` when the copy will be modified. `clone::testing::{override_clone, override_link}` is the step seam. `tests/clone_fallback.rs`.
+- **New: `CloneOptions::fresh_metadata(bool)`** (default `false`, unchanged behaviour). `true` makes the destination a fresh file: the clone and hard-link steps are skipped (a clone copies the source's mode and xattrs, a hard link is the source's inode), the byte copy keeps no source permission bits and gets the platform's default mode for a new file (honouring the umask), and the outcome is always `CloneOutcome::Copied`. A read-only source no longer yields a read-only export with this option. Field `CloneOptions::fresh_metadata` is also public; struct literals of `CloneOptions` need `..CloneOptions::default()`. `tests/clone_fallback.rs`.
 
 - **Incremental SHA-256 (feature `digest`).** `digest::Sha256Hasher` (`update`, `finalize` as lowercase hex, `finalize_bytes`, also `io::Write`) on this crate's own `sha2`, equal to `sha256_bytes` of the concatenated input. `AtomicWriter::commit_with_digest` and `atomic_write_with_digest` return the digest of the published bytes, taken from the temp file after the last write and `fsync` (one extra sequential read), so it is correct however the bytes were written.
 - **No-replace publish.** `ReplaceMode::NoReplace` and `rename_exclusive(from, to)` fail with `FsError::AlreadyExists` if the target exists, atomically, and remove the loser's temp: Linux `renameat2(RENAME_NOREPLACE)`, Apple `renamex_np(RENAME_EXCL)`, `link` then `unlink` where neither exists (still exclusive; both names exist for an instant), Windows `MoveFileExW` without `MOVEFILE_REPLACE_EXISTING`. The Linux and link-fallback paths are not compiled in this tree's verification (Mac and Windows only).

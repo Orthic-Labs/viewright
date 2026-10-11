@@ -12,7 +12,9 @@ use std::path::{Path, PathBuf};
 use rightkit_shell::broker as rk;
 use rightkit_shell::ShellError;
 
-pub use rk::{path_to_string, StreamTarget};
+pub use rk::path_to_string;
+#[cfg(test)]
+pub use rk::StreamTarget;
 
 /// Upstream words its denials for "the app"; ViewRight's commands have always said "ViewRight".
 fn text(error: ShellError) -> String {
@@ -123,6 +125,9 @@ impl PathBroker {
         self.0.revoke_site_root(token).map_err(text)
     }
 
+    /// Production serving resolves tokens inside `rightkit_shell::stream::serve`; the authority
+    /// test still asks the broker directly.
+    #[cfg(test)]
     pub fn resolve_stream_token(&self, token: &str) -> Result<StreamTarget, String> {
         self.0
             .resolve_stream(token)

@@ -1,161 +1,72 @@
-use std::path::Path;
+use std::sync::OnceLock;
 
-use tauri::http::{header, Method, Request, Response, StatusCode};
+use rightkit_shell::stream::{self, StreamEvent, StreamEventKind, StreamPolicy};
+use tauri::http::{Request, Response};
 
-use crate::documents::{document_mime, format_of};
+use crate::documents::{document_mime, openable_extensions};
 use crate::path_broker::PathBroker;
-use crate::stream_http::{
-    cors_builder, finish, method_gate_status, parse_range, ranged_builder, read_range,
-};
 
 const MAX_BINARY_BYTES: u64 = 150 * 1024 * 1024;
 const MAX_IMAGE_BYTES: u64 = 50 * 1024 * 1024;
 
-fn max_stream_bytes(path: &Path) -> Option<u64> {
-    match format_of(&path.to_string_lossy()) {
-        "pdf" | "docx" => Some(MAX_BINARY_BYTES),
-        "image" => Some(MAX_IMAGE_BYTES),
-        _ => None,
+/// Extensions the stream serves: exactly the document formats that have a stream MIME (PDF, DOCX
+/// and the image formats), so the table in `shared/document_formats.tsv` stays the one source.
+fn stream_extensions() -> Vec<String> {
+    openable_extensions()
+        .iter()
+        .filter(|ext| document_mime(&format!("a.{ext}")).is_some())
+        .map(|ext| (*ext).to_string())
+        .collect()
+}
+
+/// Feed the debug-only PDF benchmark counters (`pdf_bench_stream_stats`) from the shared stream's
+/// events. Resource size, HEAD, range, full and rejected-range counts are PDF-only; ranged bytes
+/// were never PDF-gated, so they are not now.
+fn record_bench(event: &StreamEvent) {
+    use StreamEventKind::*;
+    let pdf = event.mime == "application/pdf";
+    match event.kind {
+        Resolved { size } if pdf => crate::pdf_bench::record_resource_size(size),
+        Head { .. } if pdf => crate::pdf_bench::record_head_request(),
+        RangeServed { .. } if pdf => crate::pdf_bench::record_range_request(),
+        FullServed { .. } if pdf => crate::pdf_bench::record_full_request(),
+        RangeRejected { .. } if pdf => {
+            // A rejected range was also counted as a range request (GET) before it was parsed; the
+            // event carries no method, so a rejected HEAD range is counted as a GET here.
+            crate::pdf_bench::record_range_request();
+            crate::pdf_bench::record_rejected_range();
+        }
+        BytesRead { bytes, ranged } if ranged => crate::pdf_bench::record_range_bytes(bytes),
+        BytesRead { bytes, .. } if pdf => crate::pdf_bench::record_full_bytes(bytes),
+        _ => {}
     }
 }
 
-fn token_from_request(request: &Request<Vec<u8>>) -> Option<String> {
-    let token = request.uri().path().trim_start_matches('/').trim();
-    (!token.is_empty()).then(|| token.to_string())
+/// What `viewright-stream://` serves: PDF/DOCX up to 150 MB, images up to 50 MB, nothing else.
+fn policy() -> &'static StreamPolicy {
+    static POLICY: OnceLock<StreamPolicy> = OnceLock::new();
+    POLICY.get_or_init(|| {
+        StreamPolicy {
+            max_bytes: MAX_BINARY_BYTES,
+            extensions: Some(stream_extensions()),
+            ..StreamPolicy::default()
+        }
+        .with_kind_cap("image", MAX_IMAGE_BYTES)
+        .observer(record_bench)
+    })
 }
 
-fn empty_response(status: StatusCode) -> Response<Vec<u8>> {
-    finish(
-        cors_builder(status).header(
-            header::ACCESS_CONTROL_EXPOSE_HEADERS,
-            "Accept-Ranges, Content-Length, Content-Range",
-        ),
-        Vec::new(),
-    )
-}
-
-/// Serve a `viewright-stream://` request. All of the validation up front (token resolution, mime,
-/// stat, range parsing) is cheap and stays synchronous on the calling thread. Only the actual file
-/// body — a range slice or, for non-range GETs, the whole file (up to 150 MB) — is heavy, so those
-/// two branches hand off to a dedicated OS thread and call `respond` from there instead of blocking
-/// the caller. `respond` is generic (not the concrete `tauri::UriSchemeResponder`, which callers
+/// Serve a `viewright-stream://` request through the shared `rightkit_shell::stream::serve`: token
+/// resolution, mime, stat and range parsing stay synchronous on the calling thread, and only the
+/// file body (a range slice or the whole file) is read on a dedicated OS thread, which then calls
+/// `respond`. `respond` is generic (not the concrete `tauri::UriSchemeResponder`, which callers
 /// can't construct) so this stays unit-testable without a live Tauri app; `lib.rs` wires the real
 /// responder in with `register_asynchronous_uri_scheme_protocol`.
 pub fn serve_token_request<F>(broker: &PathBroker, request: &Request<Vec<u8>>, respond: F)
 where
     F: FnOnce(Response<Vec<u8>>) + Send + 'static,
 {
-    if let Some(status) = method_gate_status(request.method()) {
-        return respond(empty_response(status));
-    }
-    let Some(token) = token_from_request(request) else {
-        return respond(empty_response(StatusCode::BAD_REQUEST));
-    };
-    let Ok(target) = broker.resolve_stream_token(&token) else {
-        return respond(empty_response(StatusCode::FORBIDDEN));
-    };
-    let Some(mime) = document_mime(&target.path.to_string_lossy()) else {
-        return respond(empty_response(StatusCode::UNSUPPORTED_MEDIA_TYPE));
-    };
-    let Ok(meta) = std::fs::metadata(&target.path) else {
-        return respond(empty_response(StatusCode::NOT_FOUND));
-    };
-    let Some(max_bytes) = max_stream_bytes(&target.path) else {
-        return respond(empty_response(StatusCode::UNSUPPORTED_MEDIA_TYPE));
-    };
-    if !meta.is_file() || meta.len() > max_bytes {
-        return respond(empty_response(StatusCode::PAYLOAD_TOO_LARGE));
-    }
-    let total = meta.len();
-    let bench_pdf = mime == "application/pdf";
-    if bench_pdf {
-        crate::pdf_bench::record_resource_size(total);
-    }
-    let is_head = request.method() == Method::HEAD;
-    let path = target.path;
-
-    if let Some(range_header) = request.headers().get(header::RANGE) {
-        if bench_pdf {
-            if is_head {
-                crate::pdf_bench::record_head_request();
-            } else {
-                crate::pdf_bench::record_range_request();
-            }
-        }
-        let Ok(range_text) = range_header.to_str() else {
-            if bench_pdf {
-                crate::pdf_bench::record_rejected_range();
-            }
-            return respond(empty_response(StatusCode::RANGE_NOT_SATISFIABLE));
-        };
-        let Some((start, end)) = parse_range(range_text, total) else {
-            if bench_pdf {
-                crate::pdf_bench::record_rejected_range();
-            }
-            return respond(finish(
-                Response::builder()
-                    .status(StatusCode::RANGE_NOT_SATISFIABLE)
-                    .header(header::CONTENT_RANGE, format!("bytes */{total}"))
-                    .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
-                    .header(
-                        header::ACCESS_CONTROL_EXPOSE_HEADERS,
-                        "Accept-Ranges, Content-Length, Content-Range",
-                    ),
-                Vec::new(),
-            ));
-        };
-        if is_head {
-            return respond(finish(
-                ranged_builder(StatusCode::PARTIAL_CONTENT, mime, end - start + 1).header(
-                    header::CONTENT_RANGE,
-                    format!("bytes {start}-{end}/{total}"),
-                ),
-                Vec::new(),
-            ));
-        }
-        std::thread::spawn(move || {
-            let response = match read_range(&path, start, end) {
-                Ok(bytes) => {
-                    crate::pdf_bench::record_range_bytes(bytes.len() as u64);
-                    finish(
-                        ranged_builder(StatusCode::PARTIAL_CONTENT, mime, end - start + 1).header(
-                            header::CONTENT_RANGE,
-                            format!("bytes {start}-{end}/{total}"),
-                        ),
-                        bytes,
-                    )
-                }
-                Err(_) => empty_response(StatusCode::NOT_FOUND),
-            };
-            respond(response);
-        });
-        return;
-    }
-
-    if is_head {
-        if bench_pdf {
-            crate::pdf_bench::record_head_request();
-        }
-        return respond(finish(
-            ranged_builder(StatusCode::OK, mime, total),
-            Vec::new(),
-        ));
-    }
-    if bench_pdf {
-        crate::pdf_bench::record_full_request();
-    }
-    std::thread::spawn(move || {
-        let response = match std::fs::read(&path) {
-            Ok(bytes) => {
-                if bench_pdf {
-                    crate::pdf_bench::record_full_bytes(bytes.len() as u64);
-                }
-                finish(ranged_builder(StatusCode::OK, mime, total), bytes)
-            }
-            Err(_) => empty_response(StatusCode::NOT_FOUND),
-        };
-        respond(response);
-    });
+    stream::serve(broker.upstream(), policy(), request, respond);
 }
 
 #[cfg(test)]

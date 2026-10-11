@@ -40,6 +40,7 @@
 //! editable and fails at compose time with `PdfEditError::MissingGlyphs` naming the characters.
 #![cfg_attr(not(feature = "edit"), allow(dead_code))]
 
+use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
@@ -57,6 +58,71 @@ use crate::model::{
 /// Mirrors `pdf_text_edit.rs`'s own bound: plenty for real ToUnicode CMaps / simple-font
 /// encodings while bounding malicious compressed font streams.
 const MAX_FONT_ENCODING_BYTES: usize = 16 * 1024 * 1024;
+
+/// Most content-stream operations one page may walk, across all its streams. Real pages (vector
+/// maps included) stay well under a million; a hostile stream of one-byte operators does not.
+/// A page past it is refused as malformed content before the walk starts on that stream.
+const MAX_OPERATIONS_PER_PAGE: usize = 1 << 24;
+
+/// Most glyphs one page may decode. A dense page holds tens of thousands; a hostile content stream
+/// can show hundreds of millions of codes, each costing a retained `PositionedGlyph`.
+const MAX_GLYPHS_PER_PAGE: usize = 1 << 21;
+
+/// Most decoded Unicode bytes one page may accumulate across all its glyphs (a ligature or
+/// `ToUnicode` string longer than a character counts its full length).
+const MAX_DECODED_BYTES_PER_PAGE: usize = 8 * 1024 * 1024;
+
+/// Longest `ToUnicode` destination, in UTF-16 units, the reader keeps. Real destinations are one
+/// character or a short ligature expansion; a longer one is not read and makes the CMap inexact.
+const MAX_CMAP_DESTINATION_UNITS: usize = 64;
+
+/// What a page walk may still decode: glyph count and decoded Unicode bytes, aggregated over every
+/// show operand of the page. Exhaustion is a typed refusal ([`PdfEditError::TextOverflow`]).
+#[derive(Clone, Copy, Debug)]
+struct DecodeBudget {
+    glyphs: usize,
+    bytes: usize,
+}
+
+/// One page's [`DecodeBudget`], shared by every font of that page (the walker reaches fonts only
+/// through the public `TextStateFont` trait, whose signature carries no budget).
+#[derive(Clone, Debug)]
+struct SharedDecodeBudget(Rc<Cell<DecodeBudget>>);
+
+impl SharedDecodeBudget {
+    fn new() -> SharedDecodeBudget {
+        SharedDecodeBudget(Rc::new(Cell::new(DecodeBudget::new())))
+    }
+
+    fn with<T>(
+        &self,
+        charge: impl FnOnce(&mut DecodeBudget) -> Result<T, PdfEditError>,
+    ) -> Result<T, PdfEditError> {
+        let mut budget = self.0.get();
+        let out = charge(&mut budget);
+        self.0.set(budget);
+        out
+    }
+}
+
+impl DecodeBudget {
+    fn new() -> DecodeBudget {
+        DecodeBudget {
+            glyphs: MAX_GLYPHS_PER_PAGE,
+            bytes: MAX_DECODED_BYTES_PER_PAGE,
+        }
+    }
+
+    /// Charges one glyph whose decoded text is `unicode_bytes` long, before anything is cloned.
+    fn charge(&mut self, unicode_bytes: usize) -> Result<(), PdfEditError> {
+        if self.glyphs == 0 || unicode_bytes > self.bytes {
+            return Err(PdfEditError::TextOverflow);
+        }
+        self.glyphs -= 1;
+        self.bytes -= unicode_bytes;
+        Ok(())
+    }
+}
 
 /// Most bytes any one stream (a page content stream, an object stream) may decode to. A page of
 /// text is kilobytes to a few megabytes; a flate stream that claims more is a decompression bomb
@@ -128,8 +194,14 @@ pub fn walk_page_graph(
     // stream into the next. Each stream is still decoded and addressed separately (sparse writes
     // need the boundaries), but the walker state flows through them.
     let mut walk_state = WalkState::new();
+    let mut operations_left = MAX_OPERATIONS_PER_PAGE;
     for stream in &streams {
         let content = Content::decode(&stream.bytes).map_err(|_| PdfEditError::MalformedContent)?;
+        // Bounded parse work (gap ledger row 155): the walk is linear in operations, so a page
+        // may not present more of them than any real page does by a wide margin.
+        operations_left = operations_left
+            .checked_sub(content.operations.len())
+            .ok_or(PdfEditError::MalformedContent)?;
         walk_state = walk_stream(
             stream,
             &content,
@@ -453,6 +525,8 @@ struct BuiltFont {
     /// typed reason when it can never be. The page graph's `editable` flag and the composer's
     /// `ExactOperandPatch` both read this field, so they cannot disagree.
     reverse: Result<ReverseTable, PdfEditBlocker>,
+    /// The page's shared decode budget (glyph count and decoded Unicode bytes).
+    budget: SharedDecodeBudget,
 }
 
 impl std::fmt::Debug for BuiltFont {
@@ -489,9 +563,14 @@ impl TextStateFont for BuiltFont {
                 return Err(PdfEditError::UnsupportedEncoding);
             }
             let start = (i * width) as u32;
+            // Charge the budget from the borrowed string BEFORE cloning it: a CMap that maps one
+            // code to a long string, shown many times, would otherwise allocate without bound.
+            let unicode_ref = self.unicode.get(&code);
+            self.budget
+                .with(|b| b.charge(unicode_ref.map_or(0, |u| u.len())))?;
             out.push(DecodedGlyph {
                 cid: code,
-                unicode: self.unicode.get(&code).cloned().unwrap_or_default(),
+                unicode: unicode_ref.cloned().unwrap_or_default(),
                 source_range: (start, start + width as u32),
                 bbox: None,
             });
@@ -974,6 +1053,7 @@ fn resolve_page_fonts(doc: &Document, page_id: ObjectId) -> HashMap<Vec<u8>, Rc<
     let Ok(fonts) = doc.get_page_fonts(page_id) else {
         return out;
     };
+    let budget = SharedDecodeBudget::new();
 
     for (name, font_dict) in fonts.into_iter() {
         let subtype = font_dict
@@ -1080,6 +1160,7 @@ fn resolve_page_fonts(doc: &Document, page_id: ObjectId) -> HashMap<Vec<u8>, Rc<
                 reject_missing_metrics,
                 unicode,
                 reverse,
+                budget: budget.clone(),
             }
         } else {
             let (unicode, cmap_complete) = parse_to_unicode(doc, font_dict);
@@ -1106,6 +1187,7 @@ fn resolve_page_fonts(doc: &Document, page_id: ObjectId) -> HashMap<Vec<u8>, Rc<
                 reject_missing_metrics: default_width_1000 <= 0.0 || !widths_complete,
                 unicode,
                 reverse,
+                budget: budget.clone(),
             }
         };
 
@@ -1310,31 +1392,43 @@ const MAX_CID_WIDTH_ASSIGNMENTS: usize = 1 << 20;
 /// from the map. Such a font is displayed (missing codes are rejected, never guessed) but is not
 /// reversibly encoded, because a fit check needs every width.
 fn parse_cid_widths(doc: &Document, font_dict: &Dictionary) -> (f64, HashMap<u32, f64>, bool) {
+    let (dw, map, complete, _) = parse_cid_widths_within(doc, font_dict, MAX_CID_WIDTH_ASSIGNMENTS);
+    (dw, map, complete)
+}
+
+/// [`parse_cid_widths`] with an explicit total budget. The fourth value counts the assignments
+/// actually performed; each is charged against `budget_total` before it is made, so it never
+/// exceeds the budget.
+fn parse_cid_widths_within(
+    doc: &Document,
+    font_dict: &Dictionary,
+    budget_total: usize,
+) -> (f64, HashMap<u32, f64>, bool, usize) {
     let mut dw = 1000.0;
     let mut map = HashMap::new();
     let mut complete = true;
 
     let Ok(desc_obj) = font_dict.get(b"DescendantFonts") else {
-        return (dw, map, complete);
+        return (dw, map, complete, 0);
     };
     let Some(Object::Array(desc_arr)) = deref_obj(doc, desc_obj) else {
-        return (dw, map, complete);
+        return (dw, map, complete, 0);
     };
     let Some(first) = desc_arr.first() else {
-        return (dw, map, complete);
+        return (dw, map, complete, 0);
     };
     let Some(cid_obj) = deref_obj(doc, first) else {
-        return (dw, map, complete);
+        return (dw, map, complete, 0);
     };
     let Ok(cid_dict) = cid_obj.as_dict() else {
-        return (dw, map, complete);
+        return (dw, map, complete, 0);
     };
 
     if let Some(v) = cid_dict.get(b"DW").ok().and_then(object_number) {
         dw = v;
     }
 
-    let mut budget = MAX_CID_WIDTH_ASSIGNMENTS;
+    let mut budget = budget_total;
     if let Ok(w_obj) = cid_dict.get(b"W") {
         if let Some(Object::Array(items)) = deref_obj(doc, w_obj) {
             let mut i = 0usize;
@@ -1403,7 +1497,7 @@ fn parse_cid_widths(doc: &Document, font_dict: &Dictionary) -> (f64, HashMap<u32
         }
     }
 
-    (dw, map, complete)
+    (dw, map, complete, budget_total - budget)
 }
 
 /// Total work a single `ToUnicode` CMap may cost: each (range) code assigned counts one. A real
@@ -1531,7 +1625,12 @@ fn parse_to_unicode(doc: &Document, font_dict: &Dictionary) -> (HashMap<u32, Str
             }
             budget -= 1;
             if code <= MAX_CID {
-                map.insert(code, hex_to_unicode_string(dst));
+                match bounded_destination(dst) {
+                    Some(text) => {
+                        map.insert(code, text);
+                    }
+                    None => exact = false,
+                }
             }
         }
     }
@@ -1593,7 +1692,13 @@ fn parse_to_unicode(doc: &Document, font_dict: &Dictionary) -> (HashMap<u32, Str
                     let mut closed = false;
                     while let Some(tok) = tokens.get(idx) {
                         match tok {
-                            CmapToken::Hex(h) => dests.push(hex_to_unicode_string(h)),
+                            CmapToken::Hex(h) => match bounded_destination(h) {
+                                Some(text) => dests.push(text),
+                                None => {
+                                    exact = false;
+                                    dests.push(String::new());
+                                }
+                            },
                             CmapToken::Close => {
                                 closed = true;
                                 idx += 1;
@@ -1657,6 +1762,12 @@ fn extract_blocks<'a>(text: &'a str, begin: &str, end: &str) -> Vec<&'a str> {
 
 fn hex_to_u32(tok: &str) -> Option<u32> {
     u32::from_str_radix(tok, 16).ok()
+}
+
+/// [`hex_to_unicode_string`] for a `ToUnicode` destination, or `None` when it is longer than
+/// [`MAX_CMAP_DESTINATION_UNITS`] UTF-16 units (the entry is then not read).
+fn bounded_destination(tok: &str) -> Option<String> {
+    (tok.len() <= MAX_CMAP_DESTINATION_UNITS * 4).then(|| hex_to_unicode_string(tok))
 }
 
 /// Decodes a hex token as big-endian UTF-16 code units (the `ToUnicode` CMap convention).
@@ -2067,7 +2178,7 @@ fn walk_stream(
                         spacing,
                         preceding,
                         &mut break_pending,
-                    );
+                    )?;
                 }
             }
             "'" => {
@@ -2087,7 +2198,7 @@ fn walk_stream(
                         spacing,
                         Vec::new(),
                         &mut break_pending,
-                    );
+                    )?;
                 }
             }
             "\"" => {
@@ -2112,7 +2223,7 @@ fn walk_stream(
                         spacing,
                         Vec::new(),
                         &mut break_pending,
-                    );
+                    )?;
                 }
             }
             "TJ" => {
@@ -2143,7 +2254,7 @@ fn walk_stream(
                                     spacing,
                                     preceding,
                                     &mut break_pending,
-                                );
+                                )?;
                             }
                             Object::Integer(_) | Object::Real(_) => {
                                 let value = object_number(item).unwrap_or(0.0);
@@ -2242,7 +2353,7 @@ fn show_operand(
     spacing: &mut HashMap<SpacingKey, GlyphSpacing>,
     preceding: Vec<GapNumber>,
     break_pending: &mut bool,
-) {
+) -> Result<(), PdfEditError> {
     let mut source_op = source.clone();
     source_op.operand_index = operand_index;
 
@@ -2254,7 +2365,7 @@ fn show_operand(
             PdfEditError::UnsupportedEncoding,
             Some(PdfEditBlocker::UnsupportedFontType),
         ));
-        return;
+        return Ok(());
     }
     if is_singular(text_state.ctm) || is_singular(text_state.text_matrix) {
         rejections.push(rejected_island(
@@ -2264,7 +2375,7 @@ fn show_operand(
             PdfEditError::UnsupportedTransform,
             None,
         ));
-        return;
+        return Ok(());
     }
 
     // An empty string produces no glyph, so nothing ever looks its spacing up; recording one per
@@ -2291,6 +2402,11 @@ fn show_operand(
     }
     if let Err(error) = shown {
         glyphs.truncate(before);
+        // An exhausted decode budget refuses the whole page: it is hostile or absurd input, not a
+        // font quirk to record as one more uneditable island.
+        if matches!(error, PdfEditError::TextOverflow) {
+            return Err(error);
+        }
         // `decode_show_operand` raises UnsupportedEncoding only for a code the font has no
         // authoritative width for; other failures (odd-length operand, degenerate quad) have no
         // font-level blocker.
@@ -2304,6 +2420,7 @@ fn show_operand(
             blocker,
         ));
     }
+    Ok(())
 }
 
 fn is_singular(m: Matrix) -> bool {
@@ -3039,6 +3156,7 @@ mod tests {
             reject_missing_metrics: true,
             unicode: HashMap::new(),
             reverse: Err(PdfEditBlocker::NoReversibleEncoding),
+            budget: SharedDecodeBudget::new(),
         };
         let result = font.decode_show_operand(&Object::String(vec![b'A'], StringFormat::Literal));
         assert!(matches!(result, Err(PdfEditError::UnsupportedEncoding)));
@@ -3925,6 +4043,31 @@ mod tests {
         let (_, widths, complete) = parse_cid_widths(&doc, &cid_font_with_w(entries));
         assert!(!complete);
         assert_eq!(widths.len(), 60_000);
+    }
+
+    #[test]
+    fn finding8_over_budget_w_array_form_stops_at_the_budget_by_construction() {
+        // 40 x `0 [500 x 60000]` is 2.4 million assignments. Every assignment is charged before
+        // it is made, so the parser performs exactly the budget and stops at the first entry
+        // beyond it, without walking the rest of the array.
+        let doc = Document::with_version("1.7");
+        let mut entries = Vec::new();
+        for _ in 0..40 {
+            entries.push(Object::Integer(0));
+            entries.push(Object::Array(vec![Object::Integer(500); 60_000]));
+        }
+        let font = cid_font_with_w(entries);
+        let (dw, widths, complete, performed) =
+            parse_cid_widths_within(&doc, &font, MAX_CID_WIDTH_ASSIGNMENTS);
+        assert_eq!(dw, 1000.0);
+        assert!(!complete, "the budget ran out, so the table is not exact");
+        assert!(performed <= MAX_CID_WIDTH_ASSIGNMENTS);
+        assert_eq!(performed, MAX_CID_WIDTH_ASSIGNMENTS);
+        assert_eq!(
+            widths.len(),
+            60_000,
+            "the CIDs 0..60000 are the only ones in the array"
+        );
     }
 
     #[test]

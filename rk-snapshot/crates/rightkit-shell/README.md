@@ -35,12 +35,32 @@ Illustrative; not compiled as a doctest. The compiled references are `tests/poli
 - The Cargo.toml comment ties 0.38 to Tauri 2.11 and 0.39 to Tauri 2.12. The Tauri lock versions are not checked here: the example app's `Cargo.lock` is stale and records rightkit-shell 0.2.0 (`example-app/Cargo.lock:2692`; the crate is 0.3.0).
 - WebView2 hardening (`src/harden.rs`, `windows_impl`): sets devtools, status bar, zoom control, pinch zoom, swipe navigation and browser accelerator keys (F5, Ctrl+R, Alt+Left, F12). It registers `ContextMenuRequested` through `ICoreWebView2_11`. That handler suppresses the menu unless the target is editable and `allow_editable_menu` is set.
 - Idle (`src/idle.rs`): `ICoreWebView2_3::TrySuspend` and `SetIsVisible` on the controller.
-- Clipboard (`src/clipboard.rs`): `OpenClipboard` with 10 retries at 20 ms. Reads `CF_UNICODETEXT` and `CF_HDROP`, with file lists read through `DragQueryFileW`.
+- Clipboard (`src/clipboard.rs`): `OpenClipboard` with 10 retries at 20 ms. Reads `CF_UNICODETEXT`, `HTML Format`, `PNG`, `CF_HDROP` (file lists through `DragQueryFileW`) and `CF_DIB`. A write owns the clipboard through a message-only window, because `SetClipboardData` fails after `EmptyClipboard` with a NULL owner. `ClipboardOptions::image_preference` chooses `PNG` first (default) or `CF_DIB` first for the typed image.
 - Notifications: WinRT toasts through `tauri-winrt-notification` 0.7, as described below.
 - Registry and shell: autostart reads and writes `HKCU\...\CurrentVersion\Run` through `reg.exe`. Scheme registration writes under `HKCU\Software\Classes` through `reg.exe`. Both use `CREATE_NO_WINDOW`. `opener` launches `rundll32.exe url.dll,FileProtocolHandler`.
 - Single instance uses the rightkit-service named pipe (`src/instance.rs`). Broker entropy comes from `SystemFunction036` in advapi32 (`src/broker.rs`).
-- Dependencies: `windows_061`/`windows_062` and `webview2_com_038`/`webview2_com_039` are optional. They enable Win32 features `Win32_Foundation`, `Win32_System_Com`, `Win32_System_DataExchange`, `Win32_System_Memory`, `Win32_System_Ole` and `Win32_UI_Shell`. Consumers select only a `wv2-*` feature.
-- Caveat: `harden.rs`, `clipboard.rs` and `idle.rs` each say they are not compiled or not exercised on the macOS host (`src/idle.rs:9`). Run `rightkit cargo check -p rightkit-shell` on Windows before relying on them.
+- Dependencies: `windows_061`/`windows_062` and `webview2_com_038`/`webview2_com_039` are optional. They enable Win32 features `Win32_Foundation`, `Win32_System_Com`, `Win32_System_DataExchange`, `Win32_System_Memory`, `Win32_System_Ole`, `Win32_UI_Shell` and `Win32_UI_WindowsAndMessaging`. Consumers select only a `wv2-*` feature.
+- Caveat: `harden.rs`, `clipboard.rs` and `idle.rs` are not compiled or exercised on the macOS host (`src/idle.rs:9`); the windows-2025 CI job compiles them. The clipboard backend has not been run against a live Windows clipboard, so verify copy and paste on a Windows machine before relying on it.
+
+## Hidden hosts: never_show, reopen opt-out, idle options
+
+- `Shell::builder(..).never_show(true)` and `.never_show_env("RIGHTKIT_QA_NATIVE_REAL")`: the shell shows,
+  unminimises and focuses nothing under any event, and macOS runs Prohibited from plugin setup. Every
+  reveal path goes through `lifecycle::reveal_mode`; the host's own direct window calls are outside it.
+- `.reveal_on_reopen(false)` (or `ShellPlugin::builder().without(Module::RevealOnReopen)`): Dock reopen and
+  opened URLs no longer reveal; links still deliver.
+- `never_show_env(name)` counts only `1`, `true`, `yes`, `on` (case-insensitive, exact); other values are off.
+  `never_show_env_value(name, "token")` matches that exact value only.
+- Idle ordering (Windows): suspend = `SetIsVisible(false)` then `TrySuspend`, skipped if the hide failed;
+  resume = `Resume` then `SetIsVisible(true)`, skipped if the resume failed; failures reach
+  `webview_idle_on_error` and are retried on the next resume; resume does nothing if this shell did not hide
+  or suspend. `webview_idle_on_transition(|t| ..)` logs real suspends and resumes with elapsed time;
+  `idle::note_minimized_after` takes a per-minimise delay.
+- `.webview_idle_options(IdleOptions { start_on_minimize: true, controller_hide: ControllerHide::OnTimer,
+  events: IdleEvents::NativeSuspendOnly, ..Default::default() })`. Defaults match `webview_idle(30 s)`.
+- `IdleOptions::default().suspend_after_with(|| Some(read_delay()))` reads the suspend delay at each hide (`None` or a panic uses the fixed `suspend_after`).
+- `lifecycle_only` leaves `ShowOnReady` and the cache repair off unless the host calls `show_on_ready(true)` /
+  `repair_cache(true)`.
 
 ## Also (0.3.0, host-decided lifecycle)
 
@@ -92,6 +112,19 @@ subresources beneath a site root. The app grants it for a document it already ho
 - `SingleInstance::claim(id, on_message)` returns `ClaimOutcome::{Primary, Forwarded, Failed}`.
   Treat `Forwarded` and `Failed` as exit paths. `Failed` never becomes a second primary.
 - `startup_cache::ensure_http_cache_dir(identifier)` repairs the user cache directory for the app.
+  `ensure_http_cache_dir_with(identifier, || dirs::cache_dir())` does the same under the root your
+  Tauri resolves (`dirs::cache_dir`, or the path resolver once an `AppHandle` exists).
+- Clipboard reads: `clipboard::read` no longer copies bytes of unrecognised pasteboard types. Opt in with
+  `ClipboardOptions { custom_max_bytes: Some(n), .. }` through `clipboard::read_with` or
+  `ShellBuilder::clipboard_options`. On macOS text also falls back to the other plain-text types
+  (`NSPasteboardTypeString` coercion, `NSStringPboardType`, UTF-16 and generic plain text), as `pbpaste` does.
+  `ClipboardItem::None` still serialises as `"none"`; an app whose front end expects `"empty"` maps it.
+- `StreamPolicy::default().observer(|event| ..)` receives `StreamEvent { mime, kind }` with
+  `StreamEventKind::{Resolved, Head, RangeServed, FullServed, RangeRejected, BytesRead}`. Unset costs one
+  branch per request; a panicking observer is caught and never reaches the response.
+- `frameless::TrafficLights` is a plain value (`Default`, `Clone`). An app without the shell plugin can
+  `app.manage(TrafficLights::default())`, call `set_offset` from its own command and forward window events
+  to `handle_window_event`; no `ShellState`, lifecycle hook or single-instance claim is needed.
 
 ### Relaunch for update, and the legacy plugins' names
 
@@ -151,13 +184,27 @@ tauri::Builder::default()
 Add this plugin first. It uses only `app_id` from the builder & always enables
 arbitration. It retains the primary service guard until exit, forwards argv/cwd
 to the primary callback & exits a successful secondary launch. Unavailable
-arbitration reports its reason to stderr & allows startup, as `instance::arbitrate`
-does. The callback owns all second-launch behavior, including URL delivery & focus.
+arbitration fails startup (the plugin setup returns an error): the app never runs as a second
+primary. `instance::arbitrate` returns `Arbitration::Unavailable` for OS-level failures and
+`Arbitration::InvalidAppId` for an unusable id; the caller must treat neither as "single instance off". The callback owns all second-launch behavior, including URL delivery & focus.
 
 This entry point installs no hardening script, native hardening, navigation
 policy, window-state restoration, presence loop or `ShellState`. Use your own
 invoke handler; `rightkit_shell::handler!` requires the full plugin. Choose one
 plugin entry point per app. The lower-level `instance::arbitrate` remains public.
+
+### Single-instance naming
+
+The single-instance service is named `<id>-shell` (`instance::arbitrate`, the plugins) or
+`<id>-instance` (`SingleInstance::claim`), after the id is normalised: ASCII-lowercased, then every
+character outside `[a-z0-9-]` becomes `-`, one for one, nothing collapsed or trimmed. A dotted bundle
+identifier works: `app.mailright` becomes `app-mailright`, `Mail_Right` becomes `mail-right`. An id that
+is already `[a-z0-9-]` is unchanged, so running instances are still found across an upgrade. Distinct
+ids can normalise to one name (`a.b` and `a-b`), which makes them the same app for this purpose.
+`rightkit-service` allows 1 to 48 bytes of `[a-z0-9-]`, so an empty id, or one longer than 42 bytes
+(`-shell`) or 39 bytes (`-instance`), is refused with `Arbitration::InvalidAppId(InvalidAppId)` or
+`ClaimFailure::InvalidId`, never with `Unavailable` or `Host`. `instance::try_service_name(id)` returns the
+name or the typed error. `ShellBuilder::build` still panics on any id outside `[a-z0-9-]` and 40 bytes.
 
 ### Full-plugin script scope
 

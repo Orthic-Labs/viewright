@@ -92,6 +92,13 @@ pub enum ProxyMode {
     Environment,
     /// A proxy URL such as `http://proxy.corp:3128` or `socks5://127.0.0.1:1080`.
     Explicit(String),
+    /// The proxy the operating system is configured with for the current user.
+    ///
+    /// Windows: the static proxy and bypass list of the system proxy settings (an `http` or
+    /// `https` proxy; the bypass list becomes the `NO_PROXY` list where it can be expressed).
+    /// A proxy auto-config script and auto-detection are not evaluated. When the system
+    /// names no static proxy, and on other systems, this is [`ProxyMode::Environment`].
+    System,
 }
 
 impl fmt::Debug for ProxyMode {
@@ -100,6 +107,7 @@ impl fmt::Debug for ProxyMode {
             ProxyMode::None => f.write_str("None"),
             ProxyMode::Environment => f.write_str("Environment"),
             ProxyMode::Explicit(url) => write!(f, "Explicit({})", redact_url(url)),
+            ProxyMode::System => f.write_str("System"),
         }
     }
 }
@@ -170,7 +178,7 @@ pub(crate) struct ResolvedProxy {
     /// `NO_PROXY`-style entries as configured (the matcher lives in `ureq`).
     #[allow(dead_code)]
     pub(crate) no_proxy: Vec<String>,
-    /// True when the proxy came from the environment.
+    /// True when the proxy came from the environment or the operating system's settings.
     pub(crate) from_env: bool,
 }
 
@@ -180,7 +188,8 @@ pub(crate) struct ResolvedProxy {
 pub struct ProxyDiagnostic {
     /// `scheme://host:port` of the proxy, without credentials, path or query.
     pub endpoint: String,
-    /// True when the proxy was taken from the environment, false for `ProxyMode::Explicit`.
+    /// True when the proxy was taken from the environment or from the operating system's
+    /// settings ([`ProxyMode::System`]), false for `ProxyMode::Explicit`.
     pub from_environment: bool,
     /// The proxy endpoint is exempt from the destination class check because the caller or
     /// the environment configured it. Destinations are still checked: literals by class,
@@ -286,8 +295,25 @@ impl ClientConfig {
             ProxyMode::None => Ok(None),
             ProxyMode::Explicit(url) => build_proxy(url, &[]).map(Some),
             ProxyMode::Environment => proxy_from_lookup(&|name| std::env::var(name).ok()),
+            ProxyMode::System => {
+                match proxy_from_system(&crate::system_proxy::system_proxy_settings()) {
+                    Some(proxy) => Ok(Some(proxy)),
+                    None => proxy_from_lookup(&|name| std::env::var(name).ok()),
+                }
+            }
         }
     }
+}
+
+/// The proxy the operating system's static settings name, treated like an environment proxy.
+/// Settings that name no usable proxy, or one this crate cannot build, give `None`.
+pub(crate) fn proxy_from_system(
+    settings: &crate::system_proxy::SystemProxySettings,
+) -> Option<ResolvedProxy> {
+    let (url, no_proxy) = crate::system_proxy::proxy_from_settings(settings)?;
+    let mut proxy = build_proxy(&url, &no_proxy).ok()?;
+    proxy.from_env = true;
+    Some(proxy)
 }
 
 #[derive(Clone)]
@@ -546,6 +572,33 @@ impl Request {
             self.secret_values.push(token.to_string());
         }
         self.header("Authorization", format!("Bearer {token}"))
+    }
+    /// Register a secret that is not a header, for example a form field or a value inside a
+    /// body. It is scrubbed from error text, retry events and `Debug` output exactly like a
+    /// [`Request::secret_header`] value. Empty values are ignored.
+    pub fn redact_value(mut self, value: impl Into<String>) -> Self {
+        let value = value.into();
+        if !value.is_empty() {
+            self.secret_values.push(value);
+        }
+        self
+    }
+    /// [`Request::form`] that also registers the value of every pair whose name is in
+    /// `secret_names` (compared ignoring ASCII case) as a secret, so a token or client secret
+    /// sent in the body is scrubbed from errors like a secret header.
+    pub fn secret_form(mut self, pairs: &[(&str, &str)], secret_names: &[&str]) -> Self {
+        for (name, value) in pairs {
+            if secret_names.iter().any(|s| s.eq_ignore_ascii_case(name)) && !value.is_empty() {
+                self.secret_values.push((*value).to_string());
+            }
+        }
+        self.form(pairs)
+    }
+    /// Replace every secret value registered on this request (not the client's configured
+    /// ones) in `text` with `[redacted]`. For text the caller took from a response, such as
+    /// an error field a provider echoed back, where no HTTP error carries it for scrubbing.
+    pub fn scrub(&self, text: &str) -> String {
+        redact_str(text, &sorted_values(&self.secret_values))
     }
     pub fn body(mut self, body: impl Into<Vec<u8>>) -> Self {
         self.body = body.into();
@@ -1243,9 +1296,31 @@ impl Client {
         for (k, v) in headers {
             builder = builder.header(k.as_str(), v.as_str());
         }
-        let request = builder
-            .body(body.to_vec())
-            .map_err(|_| HttpError::InvalidRequest("request could not be built".into()))?;
+        // ureq frames a `Vec` body, even an empty one, with `Content-Length: 0`, which GET,
+        // HEAD and DELETE must not carry. `()` has no body and no body headers. POST, PUT and
+        // PATCH always send their body, so an empty one keeps `Content-Length: 0`.
+        let bodiless =
+            body.is_empty() && !matches!(method, Method::Post | Method::Put | Method::Patch);
+        if bodiless {
+            let request = builder
+                .body(())
+                .map_err(|_| HttpError::InvalidRequest("request could not be built".into()))?;
+            self.run_hop(request, total, redirect_hop)
+        } else {
+            let request = builder
+                .body(body.to_vec())
+                .map_err(|_| HttpError::InvalidRequest("request could not be built".into()))?;
+            self.run_hop(request, total, redirect_hop)
+        }
+    }
+
+    /// One hop with a built request: the policy checks, the proxy scope and the ureq call.
+    fn run_hop<S: ureq::AsSendBody>(
+        &self,
+        request: ureq::http::Request<S>,
+        total: Option<Duration>,
+        redirect_hop: bool,
+    ) -> Result<Raw, HttpError> {
         if let Some(reason) = &self.config_error {
             return Err(HttpError::InvalidRequest(reason.clone()));
         }
@@ -1774,6 +1849,22 @@ mod tests {
         );
         assert_eq!(format!("{:?}", ProxyMode::None), "None");
         assert_eq!(format!("{:?}", ProxyMode::Environment), "Environment");
+        assert_eq!(format!("{:?}", ProxyMode::System), "System");
+    }
+
+    #[test]
+    fn system_settings_resolve_like_an_environment_proxy() {
+        use crate::system_proxy::SystemProxySettings;
+        let proxy = proxy_from_system(&SystemProxySettings {
+            proxy: Some("http=web.corp:8080;https=secure.corp:8443".into()),
+            bypass: Some("*.corp.example;<local>".into()),
+        })
+        .expect("a static system proxy resolves");
+        assert_eq!((proxy.host.as_str(), proxy.port), ("secure.corp", 8443));
+        assert_eq!(proxy.no_proxy, vec![".corp.example".to_string()]);
+        assert!(ProxyDiagnostic::of(&proxy).from_environment);
+        // Nothing configured: the caller falls back to the environment.
+        assert!(proxy_from_system(&SystemProxySettings::default()).is_none());
     }
 
     #[test]

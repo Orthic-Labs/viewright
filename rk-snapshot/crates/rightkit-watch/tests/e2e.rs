@@ -240,16 +240,33 @@ fn dir_watch_set_caps_evicts_oldest_and_unwatches() {
     assert!(!set.is_watching(&dirs[0]) && !set.is_watching(&dirs[1]));
     assert!(set.is_watching(&dirs[4]));
     settle();
+    // Eviction joins the worker, which flushes what it held, and FSEvents replays a short history window
+    // on arm (the creation of the directory itself). Both run inside `watch`/`unwatch`, before they
+    // return, so a batch from an evicted directory may legitimately sit in the channel by now. What a
+    // consumer must never see is a callback AFTER eviction returned, so discard that backlog and
+    // judge only what arrives from here on.
+    while rx.try_recv().is_ok() {}
 
     fs::write(dirs[0].join("evicted.txt"), "x").unwrap();
     fs::write(dirs[4].join("live.txt"), "y").unwrap();
-    let got = collect_until(&rx, |all| all.iter().any(|(i, _)| *i == 4));
-    assert!(got
-        .iter()
-        .any(|(i, b)| *i == 4 && b.changed.iter().any(|p| p.ends_with("live.txt"))));
+    // Wait for the batch that names the file, not merely the first batch from that directory:
+    // a slow runner can deliver an earlier batch for the directory itself first.
+    let live = |all: &[(usize, ChangeBatch)]| {
+        all.iter()
+            .any(|(i, b)| *i == 4 && b.changed.iter().any(|p| p.ends_with("live.txt")))
+    };
+    let got = collect_until(&rx, |all| live(all));
+    assert!(live(&got));
     assert!(
         got.iter().all(|(i, _)| *i != 0),
         "evicted dir still emitting"
+    );
+    // The live batch was observed, so a batch from the evicted directory would have had every chance to
+    // arrive too; none may be queued behind it either.
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(
+        rx.try_iter().all(|(i, _)| i != 0),
+        "evicted dir emitted after eviction returned"
     );
 
     set.unwatch(&dirs[4]);
@@ -350,11 +367,23 @@ mod async_subscribe {
         settle();
 
         fs::write(root.join("still.txt"), "alive").unwrap();
-        let ev = tokio::time::timeout(WAIT, rx_b.recv())
-            .await
-            .expect("B lost its watch")
-            .unwrap();
-        assert!(ev.paths.iter().any(|p| p.ends_with("still.txt")));
+        // A backend may deliver unrelated batches first (directory metadata, coalesced
+        // history), so wait for the observable event rather than assuming the first batch.
+        let mut seen = Vec::new();
+        let deadline = tokio::time::Instant::now() + WAIT;
+        while !seen.iter().any(|p: &PathBuf| p.ends_with("still.txt"))
+            && tokio::time::Instant::now() < deadline
+        {
+            if let Ok(Some(ev)) =
+                tokio::time::timeout(Duration::from_millis(500), rx_b.recv()).await
+            {
+                seen.extend(ev.paths);
+            }
+        }
+        assert!(
+            seen.iter().any(|p| p.ends_with("still.txt")),
+            "B never saw the event after A left: {seen:?}"
+        );
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

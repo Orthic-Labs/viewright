@@ -15,9 +15,3 @@ where
         Err(String::from_utf8_lossy(&output.stderr).trim().to_string())
     }
 }
-
-#[cfg(target_os = "macos")]
-pub fn applescript_string(value: &str) -> String {
-    let escaped = value.replace('\\', "\\\\").replace('"', "\\\"");
-    format!("\"{escaped}\"")
-}

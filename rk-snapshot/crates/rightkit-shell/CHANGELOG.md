@@ -3,6 +3,115 @@
 All notable changes to `rightkit-shell`. Versions follow Cargo semver; while the
 version is `0.x`, a minor bump may carry breaking changes.
 
+## Unreleased
+
+- **Per-hide idle delay provider.** `IdleOptions::default().suspend_after_with(|| Some(d))` (or on a
+  literal, chained) reads the suspend delay at each hide transition instead of fixing it at build time.
+  The provider runs once per hide (a window hide, or the start of a minimise with `start_on_minimize`),
+  on both platforms (the timer code is shared). `None` uses the fixed `suspend_after`; a panic in the
+  provider is caught and also uses it; an explicit per-hide delay (`note_hidden_after`, `note_minimized_after`,
+  `rk_shell_idle_note`) still wins. Values are clamped to `MAX_SUSPEND_AFTER`.
+  **Breaking for struct literals and copies:** `IdleOptions` is no longer `Copy` (it may hold the provider),
+  and its new private field means a literal outside the crate needs `..IdleOptions::default()`. The one
+  literal in this repository is `lib.rs`, updated to set `suspend_after` on the options. `IdleStatus.suspend_after_ms`
+  still reports the fixed value.
+
+Single-instance naming defect (found by MailRight): `instance::arbitrate("app.mailright", ..)` returned
+`Unavailable("invalid service name ..")` because `rightkit-service` names allow only `[a-z0-9-]`, so a
+dotted bundle identifier ran with single-instance protection off.
+
+- **Service names are derived from the app id by a documented normalisation**: ASCII lowercase, every
+  character outside `[a-z0-9-]` becomes `-` (`app.mailright` -> `app-mailright-shell`). An already valid id
+  gives exactly the same name as before. The caller identity used for the allowlist and the connect is the
+  same normalised id, so differently spelled equivalents agree.
+- **New `Arbitration::InvalidAppId(InvalidAppId)`** for an id that cannot be named (empty, or a name over
+  48 bytes). `Arbitration` is not `#[non_exhaustive]`, so an exhaustive `match` in an app now fails to
+  compile: that is intended, handle it by refusing to start. `arbitrate` also prints a line to stderr. New
+  `instance::{try_service_name, InvalidAppId, InvalidAppIdReason}`; `instance::service_name` now normalises.
+- **`ClaimFailure::InvalidId(String)`** for `SingleInstance::claim*` (name `<id>-instance`, so ids over 39
+  bytes are refused). Same normalisation; it was previously a generic `ClaimFailure::Host`.
+- The plugin entry points (`single_instance_plugin`, the full plugin) fail startup with a message naming
+  the id on `InvalidAppId`; OS-level `Unavailable` behaves as before.
+
+Gaps ViewRight reported, closed additively (CutRight, PostRight, GenRight and ScrapeRight need no change):
+
+- **`TrafficLights` works without `ShellState`.** `set_offset` and `reapply` now fall back, when the shell
+  plugin is not installed, to running inline on the macOS main thread (`pthread_main_np`) or queueing to it
+  (fire and forget). New: `Clone`, `Debug`, `new()` and `handle_window_event(window, event)` (re-applies on
+  resize, focus gain and scale change). With the plugin installed the old dispatch is unchanged.
+- **`StreamPolicy::observer(|event| ..)`.** Typed `StreamEvent { mime, kind: StreamEventKind }`: `Resolved`
+  (size), `Head`, `RangeServed`, `FullServed`, `RangeRejected`, `BytesRead { bytes, ranged }`. Zero cost
+  when unset; an observer panic is caught and dropped. `StreamPolicy` gains the public field `observer`
+  (full struct literals add `observer: None`, or use `..Default::default()`).
+- **`startup_cache::ensure_http_cache_dir_with(identifier, root_resolver)`**: repair under a caller-supplied
+  cache root (for example `dirs::cache_dir`). `ensure_http_cache_dir` is unchanged and delegates with
+  `user_cache_root`.
+- **Clipboard.**
+  - macOS text read falls back to `NSStringPboardType`, `public.utf16-external-plain-text`,
+    `public.plain-text` and `public.text`, asking the board first (AppKit coercion, as `pbpaste -Prefer txt`).
+  - **Behaviour change:** `clipboard::read` (and `rk_shell_clipboard_read`) no longer copies bytes of
+    unrecognised pasteboard types into `custom`. Opt in with `ClipboardOptions::custom_max_bytes`
+    (per-type cap) through `clipboard::read_with` or `ShellBuilder::clipboard_options`. Windows never read
+    unknown formats.
+  - `ClipboardOptions { image_preference: ImagePreference::{PngFirst, DibFirst}, custom_max_bytes }`,
+    `read_with`, `take_item_with`, `ShellBuilder::clipboard_options`, `ShellState::clipboard_options`.
+    `DibFirst` (Windows) takes `CF_DIB` as BMP and falls back to `PNG`.
+  - Windows review: a write now owns the clipboard through a message-only window (a NULL owner makes
+    `SetClipboardData` fail after `EmptyClipboard`); new Cargo feature `Win32_UI_WindowsAndMessaging` on the
+    `windows` crates. Not run against a live Windows clipboard.
+  - `dib_to_bmp`: `BI_BITFIELDS`/`BI_ALPHABITFIELDS` masks are separate only after a 40-byte header; V4/V5
+    headers carry them inside, so the pixel offset was too large and such DIBs were refused.
+  - `ClipboardItem::None` still serialises as `"none"` (unchanged). ViewRight's own type said `"empty"`; map it
+    in the app, because serde cannot alias a serialised name.
+
+- **Webview idle matches ScrapeRight's WebView2 ordering.** Suspend is one operation on the WebView2
+  thread, `SetIsVisible(false)` then `TrySuspend`; a failed hide means no suspend, the webview stays
+  visible and running, the failure goes to `webview_idle_on_error`, and the next hide starts a fresh timer.
+  Resume is one operation, `Resume` then `SetIsVisible(true)`; a failed resume means no show, and a failed
+  show is no longer swallowed: either is reported and retried by the next resume request. Resume makes no
+  controller call unless this shell hid or suspended the webview. The idle timer is decided on the
+  WebView2 thread, so a show that races it wins. Counters now count successful transitions.
+- **`ShellBuilder::webview_idle_on_transition(|t| ..)`**: `IdleTransition { kind: Suspended | Resumed,
+  window, elapsed }`, once per real transition (Suspended: time hidden; Resumed: time suspended). Unset: no
+  change.
+- **`idle::note_minimized_after(app, minimized, Option<Duration>)`** (and `minimize_action`): the minimise
+  trigger takes the per-hide delay `note_hidden_after` takes. `note_minimized` is unchanged (`None`).
+- **Behaviour change, `never_show_env`.** Only `1`, `true`, `yes`, `on` (ASCII case-insensitive, exact, no
+  trimming) mean never-show; every other value, including `native` or padded text, is now off (previously
+  any value but empty/`0`/`false`/`no`/`off`). New `ShellBuilder::never_show_env_value(name, expected)`
+  matches only that exact value. Empty names panic at startup as before.
+
+Additive otherwise. The one behaviour change is `lifecycle_only` only, and is called out below.
+
+- **Placement announced.** When a webview becomes ready the shell emits the app event `rk-shell:placement` `{label, phase:"begin"}`, runs window-state restore, then emits `{label, phase:"done"}` queued on the main thread behind the restore's size and position calls (`windows::with_placement_announced`, `windows::EVENT_PLACEMENT`). `rightkit-control` holds `set_viewport` until `done`, which fixes the first viewport request after a hidden launch being overridden by the late restore (1440x900 requested, 1440x789 settled). Announcing never shows, orders or focuses a window and runs under never-show too.
+- **One visibility guard.** Every path that shows, unminimises or focuses a window asks
+  `lifecycle::reveal_mode(app, RevealSource)` (decision: `ShowPolicy::mode`): Dock reopen, opened URL,
+  second instance, show-on-ready, tray Show and toggle, the `rk_shell_window` `show` command,
+  `windows::open`, `windows::reveal` and `WindowStateStore::restore_with`. Answers: `Forbidden` (no
+  window call at all), `Background` (`RIGHTKIT_QA_BACKGROUND`: native order-back only) or `Foreground`.
+  `windows::apply_reveal` + `RevealTarget` is the seam the tests record through.
+- **`ShellBuilder::never_show(bool)` and `never_show_env(name)`.** Absolute host-declared never-show: no
+  show, unminimise or focus under any event, windows built through `windows::builder` are unfocused, hide
+  and reveal never change the macOS activation policy, and on macOS the policy is set to Prohibited at
+  plugin setup (and again when each webview is ready). `never_show_env` registers extra environment
+  variables that mean never-show when set to anything but empty, `0`, `false`, `no` or `off`, read at each
+  reveal (ScrapeRight: `RIGHTKIT_QA_NATIVE_REAL`). The `show` command answers `Ok` and does nothing.
+- **`ShellBuilder::reveal_on_reopen(bool)` and `Module::RevealOnReopen`.** Default on. Off, a Dock reopen
+  and an OS-delivered URL or file deliver their links and reveal nothing. `Module::ALL` is now 12;
+  `state_only` keeps the module (its behaviour is unchanged). `show_on_ready_decision` is unchanged.
+- **Webview idle.** `ShellBuilder::webview_idle_options(IdleOptions { suspend_after, start_on_minimize,
+  controller_hide, events })`. `start_on_minimize` starts the timer when the main window is minimised
+  (and a restore or focus ends it). `ControllerHide::Immediate` (default, the donor behaviour: the
+  WebView2 controller is hidden as the window hides) or `OnTimer` (hidden when the timer fires, then
+  suspended). `IdleEvents::NativeSuspendOnly` stops `rightkit-shell://idle` events where nothing is
+  suspended (macOS, Linux); default `Always`. `suspend_after` defaults to 30 s
+  (`DEFAULT_SUSPEND_AFTER`); `webview_idle(d)` still works. Per-hide override: `idle::note_hidden_after`
+  and `rk_shell_idle_note({hidden, suspendAfterMs})` (optional). Delays clamp to 24 h.
+- **Behaviour change, `lifecycle_only` only.** `ModuleSet::lifecycle_only()` / `Shell::lifecycle_plugin()`
+  now also leave `ShowOnReady` off, and the startup cache repair defaults to off. The host turns them on
+  with `show_on_ready(true)` and `repair_cache(true)`. `Shell::plugin()`, `ShellPlugin::builder()` sets and
+  `install_state_only` are unchanged.
+
 ## 0.3.0
 
 Additive except where marked **Breaking**. Each item has a test in `tests/`.

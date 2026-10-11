@@ -59,8 +59,8 @@ pub use discovery::{
 #[allow(deprecated)]
 pub use discovery::{discover_apps, KNOWN_APPS};
 pub use error::{
-    ServiceError, ERROR_CONNECTION_CLOSED, ERROR_HOST_HANDOFF, ERROR_NOT_ALLOWED, ERROR_TIMEOUT,
-    ERROR_UNAVAILABLE,
+    ServiceError, ERROR_CONNECTION_CLOSED, ERROR_HOST_HANDOFF, ERROR_NOT_ALLOWED,
+    ERROR_RESPONSE_TOO_LARGE, ERROR_TIMEOUT, ERROR_UNAVAILABLE,
 };
 #[cfg(unix)]
 pub use peer::verify_peer_is_current_user;
@@ -79,7 +79,11 @@ pub use server::{
     host, host_with_options, CallContext, Emit, Handler, HostError, HostOptions, Hosted,
     ServiceConfig, ServiceEvent, ServiceStatus, DEFAULT_FRAME_LIMIT,
 };
-pub use suite::{Suite, SuiteError, ENV_SUITE_ROOT, SHARED_DIR_NAME, SUITE_DIR_NAME};
+pub use suite::{
+    valid_service_name, Suite, SuiteError, ENV_SUITE_ROOT, MAX_SERVICE_NAME_LEN, SHARED_DIR_NAME,
+    SUITE_DIR_NAME,
+};
 pub use transport::{
-    endpoint_for, open_stream, pid_alive, probe_endpoint, Stream, DEFAULT_MAX_PIPE_INSTANCES,
+    endpoint_candidates, endpoint_for, find_live_endpoint, open_stream, pid_alive, probe_endpoint,
+    try_endpoint_for, EndpointError, Stream, DEFAULT_MAX_PIPE_INSTANCES, MAX_UNIX_SOCKET_PATH,
 };

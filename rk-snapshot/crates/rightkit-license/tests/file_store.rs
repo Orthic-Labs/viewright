@@ -1,19 +1,21 @@
 //! `FileClockStore` and `CrossProcessLock`: the cross-process half of the anti-rollback
 //! ledger (second Astra read 2026-10-11, finding 1). `ClockStore::compare_and_save` has no
 //! default, and the only way for two processes to be atomic against each other is an OS
-//! lock, so these tests use separate store handles on one path as separate processes: an
-//! OS file lock arbitrates between handles exactly as it does between processes.
+//! lock. Most tests use separate store handles on one path (an OS file lock arbitrates between
+//! handles exactly as it does between processes); the interleaving test runs real child
+//! processes.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use rightkit_license::{
     AntiRollbackClock, ClockDecodeError, ClockReading, ClockRefusal, ClockState, ClockStore,
-    CrossProcessLock, FileClockStore, FileClockStoreError, ProcessAnchor, TrustedClock,
+    ClosureClockStore, ClosureClockStoreError, CrossProcessLock, FileClockStore,
+    FileClockStoreError, ProcessAnchor, TrustedClock,
 };
 
 fn state(highest_seen: i64, trusted_process: &str, last_server_iat: i64) -> ClockState {
@@ -145,10 +147,13 @@ fn compare_and_save_waits_for_a_writer_in_another_process_and_then_sees_its_writ
 
         let (started_tx, started_rx) = mpsc::channel();
         let (done_tx, done_rx) = mpsc::channel();
-        scope.spawn(|| {
+        // Shared borrows for the thread; the senders move in so they live as long as it does.
+        let store = &process_a;
+        let stale_ref = &stale;
+        scope.spawn(move || {
             started_tx.send(()).unwrap();
-            let committed = process_a
-                .compare_and_save(Some(&stale), &state(1_000, "a", 0))
+            let committed = store
+                .compare_and_save(Some(stale_ref), &state(1_000, "a", 0))
                 .unwrap();
             done_tx.send(committed).unwrap();
         });
@@ -219,6 +224,63 @@ fn concurrent_compare_and_save_through_separate_handles_loses_no_update() {
     );
 }
 
+const CHILD_ROLE_ENV: &str = "RK_LICENSE_TEST_CHILD_ROLE";
+const CHILD_DIR_ENV: &str = "RK_LICENSE_TEST_CHILD_DIR";
+const CHILD_TEST: &str = "clock_child_process";
+
+fn wait_for_file(path: &Path) {
+    let give_up = Instant::now() + Duration::from_secs(30);
+    while !path.exists() {
+        assert!(
+            Instant::now() < give_up,
+            "timed out waiting for {}",
+            path.display()
+        );
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// Body of one child process of `clocks_in_two_processes_...`. When the test binary is run
+/// normally (no role in the environment) this is a no-op that passes.
+#[test]
+fn clock_child_process() {
+    let Ok(role) = std::env::var(CHILD_ROLE_ENV) else {
+        return;
+    };
+    let dir = PathBuf::from(std::env::var(CHILD_DIR_ENV).unwrap());
+    let store = FileClockStore::new(dir.join("nested").join("ledger.json"));
+    match role.as_str() {
+        // Reads the ledger, then commits only after the other process has committed.
+        "a" => {
+            let clock = AntiRollbackClock::new(&store, ProcessAnchor::with_id("a", 1_000));
+            let reading = clock.reconcile(1_000, true).unwrap();
+            fs::write(dir.join("a.reconciled"), "x").unwrap();
+            wait_for_file(&dir.join("b.committed"));
+            clock.commit(&reading).unwrap();
+        }
+        // Reads and commits entirely between A's read and A's commit.
+        "b" => {
+            wait_for_file(&dir.join("a.reconciled"));
+            let clock = AntiRollbackClock::new(&store, ProcessAnchor::with_id("b", 1_100));
+            let reading = clock.reconcile(1_100, true).unwrap();
+            clock.commit(&reading).unwrap();
+            fs::write(dir.join("b.committed"), "x").unwrap();
+        }
+        other => panic!("unknown child role {other}"),
+    }
+}
+
+fn spawn_child(role: &str, dir: &Path) -> std::process::Child {
+    std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", CHILD_TEST, "--nocapture", "--test-threads=1"])
+        .env(CHILD_ROLE_ENV, role)
+        .env(CHILD_DIR_ENV, dir)
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap()
+}
+
 #[test]
 fn clocks_in_two_processes_cannot_move_a_file_ledger_backwards() {
     let dir = TempDir::new();
@@ -227,16 +289,29 @@ fn clocks_in_two_processes_cannot_move_a_file_ledger_backwards() {
         .save(&state(900, "seed", 0))
         .unwrap();
 
-    let store_a = FileClockStore::new(&path);
-    let store_b = FileClockStore::new(&path);
-    let a = AntiRollbackClock::new(&store_a, ProcessAnchor::with_id("a", 1_000));
-    let b = AntiRollbackClock::new(&store_b, ProcessAnchor::with_id("b", 1_100));
-    let reading_a = a.reconcile(1_000, true).unwrap();
-    let reading_b = b.reconcile(1_100, true).unwrap();
-    b.commit(&reading_b).unwrap();
-    a.commit(&reading_a).unwrap();
-    assert_eq!(store_a.load().unwrap(), Some(state(1_100, "b", 0)));
+    // Two real child processes (this test binary re-run on `clock_child_process`) interleave:
+    // A reads, B reads and commits, then A commits its stale reading.
+    let a = spawn_child("a", &dir.0);
+    let b = spawn_child("b", &dir.0);
+    for (role, child) in [("a", a), ("b", b)] {
+        let out = child.wait_with_output().unwrap();
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        assert!(
+            out.status.success(),
+            "child {role} failed:\n{stdout}\n{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert!(
+            stdout.contains(&format!("{CHILD_TEST} ... ok")),
+            "child {role} did not run its test body:\n{stdout}"
+        );
+    }
 
+    assert_eq!(
+        FileClockStore::new(&path).load().unwrap(),
+        Some(state(1_100, "b", 0)),
+        "A's stale commit moved the mark backwards or B's commit was lost"
+    );
     let store_c = FileClockStore::new(&path);
     let restarted = AntiRollbackClock::new(&store_c, ProcessAnchor::with_id("c", 1_001));
     assert_eq!(
@@ -302,4 +377,134 @@ fn a_store_reports_an_unusable_lock_path_instead_of_writing_unlocked() {
     ));
     assert!(store.compare_and_save(None, &state(1, "a", 0)).is_err());
     assert!(store.load().is_err());
+}
+
+// ------------------------------------------------------------------ ClosureClockStore
+
+/// A "keychain" the closures read and write: one record behind a mutex, like an item.
+#[derive(Default)]
+struct FakeKeychain(std::sync::Mutex<Option<String>>);
+
+impl FakeKeychain {
+    fn get(&self) -> Result<Option<ClockState>, String> {
+        match self.0.lock().unwrap().as_deref() {
+            Some(raw) => ClockState::decode(raw).map(Some).map_err(|e| e.to_string()),
+            None => Ok(None),
+        }
+    }
+    fn set(&self, state: &ClockState) -> Result<(), String> {
+        *self.0.lock().unwrap() = Some(state.encode());
+        Ok(())
+    }
+}
+
+#[test]
+fn a_closure_store_round_trips_and_compares_before_it_writes() {
+    let dir = TempDir::new();
+    let keychain = FakeKeychain::default();
+    let store = ClosureClockStore::new(
+        dir.0.join("nested").join("clock.lock"),
+        || keychain.get(),
+        |state: &ClockState| keychain.set(state),
+    );
+    assert_eq!(store.load().unwrap(), None);
+    assert!(store.compare_and_save(None, &state(900, "a", 0)).unwrap());
+    // `None` no longer matches, and a stale expectation writes nothing.
+    assert!(!store.compare_and_save(None, &state(5, "x", 0)).unwrap());
+    assert!(!store
+        .compare_and_save(Some(&state(800, "a", 0)), &state(1_000, "b", 0))
+        .unwrap());
+    assert_eq!(store.load().unwrap(), Some(state(900, "a", 0)));
+    assert!(store
+        .compare_and_save(Some(&state(900, "a", 0)), &state(1_000, "b", 0))
+        .unwrap());
+    store.save(&state(2_000, "c", 0)).unwrap();
+    assert_eq!(keychain.get().unwrap(), Some(state(2_000, "c", 0)));
+}
+
+#[test]
+fn closure_failures_are_errors_and_never_an_empty_ledger() {
+    let dir = TempDir::new();
+    let store = ClosureClockStore::new(
+        dir.0.join("clock.lock"),
+        || Err::<Option<ClockState>, _>("keychain locked".to_string()),
+        |_: &ClockState| Err("keychain locked".to_string()),
+    );
+    assert!(matches!(
+        store.load(),
+        Err(ClosureClockStoreError::Store(ref e)) if e == "keychain locked"
+    ));
+    assert!(store.compare_and_save(None, &state(1, "a", 0)).is_err());
+    assert!(store.save(&state(1, "a", 0)).is_err());
+}
+
+#[test]
+fn a_closure_store_with_an_unusable_lock_path_does_not_run_the_closures() {
+    let dir = TempDir::new();
+    let blocker = dir.0.join("blocker");
+    fs::write(&blocker, "x").unwrap();
+    let calls = std::cell::Cell::new(0_u32);
+    let store = ClosureClockStore::new(
+        blocker.join("clock.lock"),
+        || {
+            calls.set(calls.get() + 1);
+            Ok::<_, String>(None)
+        },
+        |_: &ClockState| {
+            calls.set(calls.get() + 1);
+            Ok(())
+        },
+    );
+    assert!(matches!(store.load(), Err(ClosureClockStoreError::Lock(_))));
+    assert!(matches!(
+        store.compare_and_save(None, &state(1, "a", 0)),
+        Err(ClosureClockStoreError::Lock(_))
+    ));
+    assert_eq!(calls.get(), 0, "no read or write happened without the lock");
+}
+
+/// The point of the lock: a closure-backed store waits for another holder of the same lock
+/// file (another process) and then compares against what that holder wrote.
+#[test]
+fn a_closure_store_waits_for_the_cross_process_lock_and_then_sees_the_other_write() {
+    let dir = TempDir::new();
+    let lock_path = dir.0.join("nested").join("clock.lock");
+    let keychain = FakeKeychain::default();
+    keychain.set(&state(900, "p", 0)).unwrap();
+    let store = ClosureClockStore::new(
+        &lock_path,
+        || keychain.get(),
+        |state: &ClockState| keychain.set(state),
+    );
+    let stale = state(900, "p", 0);
+
+    thread::scope(|scope| {
+        // Another process is inside its write: it holds the lock.
+        let other_process = CrossProcessLock::acquire(&lock_path).unwrap();
+
+        let (started_tx, started_rx) = mpsc::channel();
+        let (done_tx, done_rx) = mpsc::channel();
+        let store = &store;
+        let stale = &stale;
+        scope.spawn(move || {
+            started_tx.send(()).unwrap();
+            let committed = store
+                .compare_and_save(Some(stale), &state(1_000, "a", 0))
+                .unwrap();
+            done_tx.send(committed).unwrap();
+        });
+        started_rx.recv().unwrap();
+        assert!(
+            matches!(
+                done_rx.recv_timeout(Duration::from_millis(300)),
+                Err(mpsc::RecvTimeoutError::Timeout)
+            ),
+            "compare_and_save must wait while another process holds the lock"
+        );
+
+        keychain.set(&state(1_100, "b", 0)).unwrap();
+        drop(other_process);
+        assert_eq!(done_rx.recv_timeout(Duration::from_secs(30)), Ok(false));
+    });
+    assert_eq!(keychain.get().unwrap(), Some(state(1_100, "b", 0)));
 }

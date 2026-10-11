@@ -69,10 +69,13 @@ use tauri::{AppHandle, Manager, Wry};
 
 pub use autostart::{AutostartMigration, AutostartOptions, LegacyAutostartNames};
 pub use broker::PathBroker;
-pub use clipboard::{ClipboardItem, ClipboardPolicy};
+pub use clipboard::{ClipboardItem, ClipboardOptions, ClipboardPolicy, ImagePreference};
 pub use error::ShellError;
 pub use harden::{Devtools, Hardening, HardeningScript};
-pub use idle::{IdleErrorCallback, IdleFailure, IdlePhase};
+pub use idle::{
+    IdleErrorCallback, IdleFailure, IdlePhase, IdleTransition, IdleTransitionCallback,
+    IdleTransitionKind,
+};
 pub use menu::{MenuEntry, MenuGroup, MenuSpec};
 pub use modules::{Module, ModuleSet, ShellPlugin, ShellPluginBuilder};
 pub use nav::{NavDecision, NavPolicy};
@@ -84,7 +87,7 @@ pub use single_instance::{
     SingleInstance, SingleInstanceGuard,
 };
 pub use site::SitePolicy;
-pub use stream::StreamPolicy;
+pub use stream::{StreamEvent, StreamEventKind, StreamObserver, StreamPolicy};
 pub use tray::{LeftClick, TraySpec};
 pub use watchdog::{ShellRuntimeStatus, StallReport, WatchdogConfig, WatchdogStatus};
 
@@ -134,6 +137,8 @@ pub struct ShellState {
     pub hide_to_background: bool,
     pub on_visibility: Option<VisibilityCallback>,
     pub(crate) activation: lifecycle::ActivationTracker,
+    /// The host's window-visibility policy, obeyed by [`lifecycle::reveal_mode`].
+    pub show_policy: lifecycle::ShowPolicy,
     /// The opt-in quit drain (see [`quit`]).
     pub quit: Arc<quit::QuitGate>,
     pub windows: Arc<window_state::WindowStateStore>,
@@ -169,6 +174,8 @@ pub struct ShellState {
     /// Modules this app installed (see [`Module`]).
     pub modules: ModuleSet,
     pub clipboard: clipboard::ClipboardPolicy,
+    /// Read-side clipboard options (Windows image preference, opt-in unknown formats).
+    pub clipboard_options: clipboard::ClipboardOptions,
     /// Per-app temp directory for clipboard images.
     pub clipboard_dir: PathBuf,
 }
@@ -189,6 +196,11 @@ pub struct ShellBuilder {
     close_to_tray: bool,
     hide_to_background: bool,
     on_visibility: Option<VisibilityCallback>,
+    never_show: bool,
+    never_show_env: Vec<String>,
+    never_show_env_values: Vec<(String, String)>,
+    reveal_on_reopen: bool,
+    lifecycle_only: bool,
     qa_instance_exempt: bool,
     on_second_instance_reveal: Option<RevealDecider>,
     quit_drain: Option<std::time::Duration>,
@@ -205,12 +217,15 @@ pub struct ShellBuilder {
     site: Option<(String, site::SitePolicy)>,
     modules: ModuleSet,
     clipboard: clipboard::ClipboardPolicy,
+    clipboard_options: clipboard::ClipboardOptions,
     idle_on_error: Option<idle::IdleErrorCallback>,
+    idle_on_transition: Option<idle::IdleTransitionCallback>,
     autostart: autostart::AutostartOptions,
     recovery: Option<RecoverySpec>,
     idle_after: Option<std::time::Duration>,
+    idle_options: Option<idle::IdleOptions>,
     cache_dir: Option<PathBuf>,
-    repair_cache: bool,
+    repair_cache: Option<bool>,
     on_presence: Option<PresenceCallback>,
     #[cfg(feature = "engine")]
     engine: Option<engine::EngineSpec>,
@@ -237,6 +252,11 @@ impl Shell {
             close_to_tray: false,
             hide_to_background: false,
             on_visibility: None,
+            never_show: false,
+            never_show_env: Vec::new(),
+            never_show_env_values: Vec::new(),
+            reveal_on_reopen: true,
+            lifecycle_only: false,
             qa_instance_exempt: false,
             on_second_instance_reveal: None,
             quit_drain: None,
@@ -253,12 +273,15 @@ impl Shell {
             site: None,
             modules: ModuleSet::all(),
             clipboard: clipboard::ClipboardPolicy::default(),
+            clipboard_options: clipboard::ClipboardOptions::default(),
             idle_on_error: None,
+            idle_on_transition: None,
             autostart: autostart::AutostartOptions::default(),
             recovery: None,
             idle_after: None,
+            idle_options: None,
             cache_dir: None,
-            repair_cache: true,
+            repair_cache: None,
             on_presence: None,
             #[cfg(feature = "engine")]
             engine: None,
@@ -335,6 +358,58 @@ impl ShellBuilder {
         f: impl Fn(&AppHandle<Wry>, lifecycle::Visibility) + Send + Sync + 'static,
     ) -> Self {
         self.on_visibility = Some(Arc::new(f));
+        self
+    }
+    /// Host-declared "never show": the shell shows, unminimises and focuses no window under any
+    /// event (reopen, opened URL, second launch, show-on-ready, tray, the window command,
+    /// `windows::open`/`reveal`, window-state restore), and on macOS the activation policy is set
+    /// to Prohibited at plugin setup, before any window exists. Absolute: it beats `show_on_ready`,
+    /// `second_instance_reveal` and every other visibility option. Default off. See also
+    /// [`ShellBuilder::never_show_env`]. The host's own direct window calls are outside the shell.
+    pub fn never_show(mut self, on: bool) -> Self {
+        self.never_show = on;
+        self
+    }
+    /// Register an environment variable that means never-show for this process when it is set to
+    /// exactly `1`, `true`, `yes` or `on` (ASCII case-insensitive; anything else, including empty,
+    /// `0` and unrecognised text, is off; read at each reveal, so a harness can set it before
+    /// launch). Call it once per name (ScrapeRight: `RIGHTKIT_QA_NATIVE_REAL`).
+    ///
+    /// # Panics
+    /// Panics on an empty name or one containing `=` or NUL: a programmer error at startup.
+    pub fn never_show_env(mut self, name: &str) -> Self {
+        assert!(
+            !name.is_empty() && !name.contains(['=', '\0']),
+            "rightkit-shell: never_show_env needs a plain environment variable name"
+        );
+        if !self.never_show_env.iter().any(|n| n == name) {
+            self.never_show_env.push(name.to_owned());
+        }
+        self
+    }
+    /// Register an environment variable that means never-show only when it is set to exactly
+    /// `expected` (case-sensitive, no trimming); any other value, or unset, is off. For a harness
+    /// that uses its own token.
+    ///
+    /// # Panics
+    /// Panics on an empty name (or one containing `=` or NUL) or an empty `expected`.
+    pub fn never_show_env_value(mut self, name: &str, expected: &str) -> Self {
+        assert!(
+            !name.is_empty() && !name.contains(['=', '\0']) && !expected.is_empty(),
+            "rightkit-shell: never_show_env_value needs a plain variable name and a non-empty expected value"
+        );
+        let pair = (name.to_owned(), expected.to_owned());
+        if !self.never_show_env_values.contains(&pair) {
+            self.never_show_env_values.push(pair);
+        }
+        self
+    }
+    /// Whether a macOS Dock reopen with no visible window, and an OS-delivered URL or file
+    /// (`RunEvent::Opened`), reveal the main window (default on). Off: both still deliver their
+    /// links and nothing is shown, unminimised or focused. Also off when `Module::RevealOnReopen`
+    /// is not installed.
+    pub fn reveal_on_reopen(mut self, on: bool) -> Self {
+        self.reveal_on_reopen = on;
         self
     }
     /// A launch with `RIGHTKIT_QA_HIDDEN=1` neither claims the primary nor forwards to the running
@@ -453,6 +528,13 @@ impl ShellBuilder {
         self.clipboard.purge_after = age;
         self
     }
+    /// Read-side clipboard options for `rk_shell_clipboard_read` and `rk_shell_clipboard_item`: the
+    /// Windows bitmap preference and the opt-in capture of unknown pasteboard types (see
+    /// [`clipboard::ClipboardOptions`]). The default captures no unknown types and prefers PNG.
+    pub fn clipboard_options(mut self, options: clipboard::ClipboardOptions) -> Self {
+        self.clipboard_options = options;
+        self
+    }
     /// Enable crash-safe setup recovery commands (see [`recovery`]).
     pub fn recovery(mut self, spec: RecoverySpec) -> Self {
         self.recovery = Some(spec);
@@ -461,6 +543,16 @@ impl ShellBuilder {
     /// Suspend the main webview after it has been hidden this long (see [`idle`]). Off by default.
     pub fn webview_idle(mut self, suspend_after: std::time::Duration) -> Self {
         self.idle_after = Some(suspend_after);
+        self
+    }
+    /// [`ShellBuilder::webview_idle`] with the full option set: the per-host timeout
+    /// (`IdleOptions::suspend_after`, default [`idle::DEFAULT_SUSPEND_AFTER`]), starting the timer
+    /// when the main window is minimised, hiding the WebView2 controller when the timer fires
+    /// instead of at once, and whether idle events are emitted where nothing is suspended. A later
+    /// `webview_idle(d)` replaces only the timeout.
+    pub fn webview_idle_options(mut self, options: idle::IdleOptions) -> Self {
+        self.idle_after = Some(options.suspend_after);
+        self.idle_options = Some(options);
         self
     }
     /// Receive suspend and resume failures of the main webview (see [`idle::IdleFailure`]). Without
@@ -472,14 +564,24 @@ impl ShellBuilder {
         self.idle_on_error = Some(Arc::new(f));
         self
     }
+    /// Receive one [`idle::IdleTransition`] each time the main webview is really suspended or
+    /// resumed (window label and elapsed time), for the host's log. Without this nothing changes.
+    pub fn webview_idle_on_transition(
+        mut self,
+        f: impl Fn(&idle::IdleTransition) + Send + Sync + 'static,
+    ) -> Self {
+        self.idle_on_transition = Some(Arc::new(f));
+        self
+    }
     /// App cache directory to keep usable (default: Tauri's app cache dir).
     pub fn cache_dir(mut self, dir: PathBuf) -> Self {
         self.cache_dir = Some(dir);
         self
     }
-    /// Repair a dangling symlink / stray file at the cache directory on startup (default on).
+    /// Repair a dangling symlink / stray file at the cache directory on startup (default on; default
+    /// off under `lifecycle_only`, where this call turns it on).
     pub fn repair_cache(mut self, on: bool) -> Self {
-        self.repair_cache = on;
+        self.repair_cache = Some(on);
         self
     }
     /// Rust-side hook for automatic presence changes (meeting started, fullscreen app, ...).
@@ -542,6 +644,7 @@ impl Shell {
                     instance::Arbitration::Unavailable(why) => {
                         return Err(unavailable_error(&why));
                     }
+                    instance::Arbitration::InvalidAppId(e) => return Err(invalid_app_id_error(&e)),
                 }
                 Ok(())
             })
@@ -590,7 +693,14 @@ pub(crate) fn install(cfg: ShellBuilder) -> TauriPlugin<Wry> {
     let hardening_for_views = hardening.clone();
     let harden_webviews = modules.contains(Module::JsHardening);
     let show_on_ready_explicit = cfg.show_on_ready;
-    let show_on_ready_module = modules.contains(Module::ShowOnReady);
+    // `lifecycle_only` turns ShowOnReady off; only the host's explicit `show_on_ready(true)` brings
+    // it back. Every other module set is decided by `modules` alone.
+    let show_on_ready_module = lifecycle::show_on_ready_installed(
+        modules.contains(Module::ShowOnReady),
+        cfg.lifecycle_only,
+        show_on_ready_explicit,
+    );
+    let ready_policy = show_policy_of(&cfg);
     let restore_windows = modules.contains(Module::WindowState);
     let main_label = cfg.main_label.clone();
     let (streams, site) = if modules.contains(Module::Stream) {
@@ -617,11 +727,14 @@ pub(crate) fn install(cfg: ShellBuilder) -> TauriPlugin<Wry> {
             }
             let app = webview.app_handle().clone();
             let label = webview.label().to_owned();
-            if restore_windows {
-                if let Some(state) = app.try_state::<ShellState>() {
-                    let _ = state.windows.restore(&app, &label);
+            lifecycle::enforce_never_show(&app, &ready_policy);
+            windows::with_placement_announced(&app, &label, || {
+                if restore_windows {
+                    if let Some(state) = app.try_state::<ShellState>() {
+                        let _ = state.windows.restore(&app, &label);
+                    }
                 }
-            }
+            });
             if label == main_label
                 && lifecycle::show_on_ready_decision(
                     show_on_ready_explicit,
@@ -631,7 +744,13 @@ pub(crate) fn install(cfg: ShellBuilder) -> TauriPlugin<Wry> {
                 )
             {
                 if let Some(w) = app.get_webview_window(&label) {
-                    let _ = crate::windows::show_background_aware(&w);
+                    // Through the guard: a never-show host gets nothing here.
+                    let _ = crate::windows::show_window(
+                        &app,
+                        &w,
+                        lifecycle::RevealSource::ShowOnReady,
+                        windows::RevealStyle::ShowOnly,
+                    );
                 }
             }
         })
@@ -689,12 +808,31 @@ fn unavailable_error(why: &str) -> Box<dyn std::error::Error> {
     format!("rightkit-shell: single-instance could not be decided, refusing to start as a second primary: {why}").into()
 }
 
+/// An app id that cannot name the single-instance service: a programming error, so startup fails
+/// with the id and the rule instead of running with single-instance protection silently off.
+fn invalid_app_id_error(e: &instance::InvalidAppId) -> Box<dyn std::error::Error> {
+    format!("rightkit-shell: single-instance cannot start, app id is not usable: {e}").into()
+}
+
+/// The window-visibility policy a configuration declares.
+fn show_policy_of(cfg: &ShellBuilder) -> lifecycle::ShowPolicy {
+    lifecycle::ShowPolicy {
+        never_show: cfg.never_show,
+        never_show_env: cfg.never_show_env.clone(),
+        never_show_env_values: cfg.never_show_env_values.clone(),
+        reveal_on_reopen: cfg.reveal_on_reopen && cfg.modules.contains(Module::RevealOnReopen),
+    }
+}
+
 fn setup(
     app: &AppHandle<Wry>,
     cfg: ShellBuilder,
     nav: Arc<NavPolicy>,
     opener: Arc<dyn ExternalOpener>,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    // 0. Never-show: Prohibited before arbitration, menus, tray or any window exists.
+    let show_policy = show_policy_of(&cfg);
+    lifecycle::enforce_never_show(app, &show_policy);
     // 1. Single-instance arbitration, before anything heavy.
     let mut single = String::from("disabled");
     let mode = lifecycle::instance_mode(
@@ -735,6 +873,7 @@ fn setup(
             instance::Arbitration::Secondary => std::process::exit(0),
             // Fail closed: setup errors abort startup instead of running as a second primary.
             instance::Arbitration::Unavailable(why) => return Err(unavailable_error(&why)),
+            instance::Arbitration::InvalidAppId(e) => return Err(invalid_app_id_error(&e)),
         }
     }
 
@@ -759,7 +898,8 @@ fn setup(
         .engine
         .clone()
         .map(|s| Arc::new(engine::EngineHost::new(s)));
-    let cache_repair = if cfg.repair_cache {
+    // A lifecycle-only host owns its cache: repair is off unless it asked for it.
+    let cache_repair = if lifecycle::repair_cache_enabled(cfg.repair_cache, cfg.lifecycle_only) {
         let dir = cfg
             .cache_dir
             .clone()
@@ -828,6 +968,7 @@ fn setup(
         hide_to_background: cfg.hide_to_background,
         on_visibility: cfg.on_visibility.clone(),
         activation: Default::default(),
+        show_policy,
         quit: Arc::new(quit::QuitGate::new(cfg.quit_drain)),
         windows: Arc::new(window_state::WindowStateStore::new(state_dir)),
         deep: Default::default(),
@@ -847,9 +988,15 @@ fn setup(
         broker: Arc::new(PathBroker::new()),
         notifications: notify::NotificationState::new(),
         presence,
-        idle: cfg
-            .idle_after
-            .map(|d| idle::IdleHost::new(d).with_on_error(cfg.idle_on_error.clone())),
+        idle: cfg.idle_after.map(|d| {
+            // `webview_idle(d)` replaces only the timeout; a provider set on the options is kept.
+            let mut options = cfg.idle_options.unwrap_or_default();
+            options.suspend_after = d;
+            idle::IdleHost::new(d)
+                .with_options(options)
+                .with_on_error(cfg.idle_on_error.clone())
+                .with_on_transition(cfg.idle_on_transition.clone())
+        }),
         recovery,
         cache_repair: Mutex::new(cache_repair),
         stream_scheme: stream_schemes.first().cloned(),
@@ -862,6 +1009,7 @@ fn setup(
             .unwrap_or_default(),
         modules: cfg.modules,
         clipboard: cfg.clipboard,
+        clipboard_options: cfg.clipboard_options,
         clipboard_dir: clipboard::clipboard_temp_dir(&cfg.app_id),
     });
 

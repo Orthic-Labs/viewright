@@ -37,7 +37,7 @@ tauri = { version = "2.11.5", features = ["devtools"] }
 tauri-plugin-wdio-webdriver = { version = "1.4.0", optional = true }
 # Debug-only in-app control server for real-app QA (`rightkit-qa`, see qa-e2e/). Compiled only with
 # `qa-native` (itself barred from release builds); wv2-0_38 matches Tauri 2.11 / wry 0.55.
-rightkit-control = { version = "=0.1.11", default-features = false, features = ["tauri-plugin", "wv2-0_38"], optional = true }
+rightkit-control = { version = "=0.3.0", default-features = false, features = ["qa-control", "wv2-0_38"], optional = true }
 tauri-plugin-dialog = "2.7.3"
 # Faithful legacy-encoding decode/encode (Gecko's encoding library) + chardetng (Firefox's detector).
 # Pure Rust, no system deps — keeps the Defender/SmartScreen posture clean. Used to decode
@@ -60,11 +60,13 @@ tauri-plugin-http = "2.6.1"
 rightkit-db = { version = "=0.4.0", features = ["bundled"] }
 # Atomic document saves (temp file beside the target, then rename).
 rightkit-fs = { version = "=0.3.4", default-features = false, features = ["fs"] }
+# Panic capture: the shared hook hands each redacted report to ViewRight's diagnostics log.
+rightkit-crash = { version = "=0.2.1", default-features = false }
 # File watching; ViewRight keeps its own debounce/filter policy over the re-exported notify.
 rightkit-watch = "=0.3.1"
 # Low-level single-instance arbitration; ViewRight keeps its own lifecycle policy.
 rightkit-shell = { version = "=0.3.0", default-features = false, features = ["wv2-0_38"] }
-rightkit-logs = "=0.2.1"
+rightkit-logs = "=0.2.2"
 rightkit-license = "=0.2.0"
 rightkit-tauri = "=0.1.2"
 # OS credential store (Keychain / Credential Manager) for the update license, device id and license
@@ -142,7 +144,7 @@ strip = "none"
 incremental = false
 
 # RightKit crates pinned above at versions that are not on crates.io yet resolve from
-# ../rk-snapshot (a copy of RightKit commit 63820178). Sanctioned by the RightKit lead on
+# ../rk-snapshot (a copy of RightKit commit 626d27e3). Sanctioned by the RightKit lead on
 # 2026-10-11. Remove each line when its version is published.
 [patch.crates-io]
 # RIGHTKIT OVERRIDE: remove when rightkit-ocr 0.2.1 is on crates.io
@@ -155,3 +157,9 @@ rightkit-fs = { path = "../rk-snapshot/crates/rightkit-fs" }
 rightkit-license = { path = "../rk-snapshot/crates/rightkit-license" }
 # RIGHTKIT OVERRIDE: remove when rightkit-shell 0.3.0 is on crates.io
 rightkit-shell = { path = "../rk-snapshot/crates/rightkit-shell" }
+# RIGHTKIT OVERRIDE: remove when rightkit-crash 0.2.1 is on crates.io
+rightkit-crash = { path = "../rk-snapshot/crates/rightkit-crash" }
+# RIGHTKIT OVERRIDE: remove when rightkit-logs 0.2.2 is on crates.io
+rightkit-logs = { path = "../rk-snapshot/crates/rightkit-logs" }
+# RIGHTKIT OVERRIDE: remove when rightkit-control 0.3.0 is on crates.io
+rightkit-control = { path = "../rk-snapshot/crates/rightkit-control" }

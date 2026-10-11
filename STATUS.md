@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T23:40:00+0530
+Last updated: 2026-10-11T23:46:06+0530
 
 **Resumed 2026-10-11 18:33. From 20:10: the 8 items blocked on unpublished Rust crates proceed now through the sanctioned `[patch.crates-io]` override to the RightKit consumer snapshot (RightKit commit 63820178), each marked `# RIGHTKIT OVERRIDE`; `rightkit-secrets` stays on published 0.1.2.**
 
@@ -71,7 +71,9 @@ RightKit crates not yet on crates.io resolve from `rk-snapshot/` (copy of RightK
 | `rightkit-pdf` 0.2.1 | next snapshot | held: RightKit confirmed 63820178 lacks the third-read fixes (in 6e140b48); pin stays 0.2.0 until RightKit names the next snapshot, then corpus probe, render check and edit scenario |
 | `rightkit-secrets` | stays on published 0.1.2 | by instruction |
 
-## Adoption of snapshot 626d27e3 (named by RightKit 2026-10-11 23:50), in progress, uncommitted
+## Adoption of snapshot 626d27e3 (named by RightKit 2026-10-11 23:50): committed, Windows and full front-end suite pending
+
+Mac evidence (debug build): cargo check, clippy -D warnings, 13 Rust tests, guards, and the real-app scenarios upgrade, shell, formats and PDF edit all pass. The scenarios ran with `RIGHTKIT_QA_ROOT_CAP_BYTES` raised to 8 GB: `rightkit-qa` 0.2.16 refuses to start while the shared `/private/tmp/rightkit-qa` holds more than 4 GB, and 4.6 GB of it was other apps' old homes (reported to RightKit).
 
 `rk-snapshot/` refreshed to 626d27e3 (adds `rightkit-control` 0.3.0 and `rightkit-qa` 0.2.16). Applied: panic capture on `rightkit-crash` 0.2.1, the save recheck on `commit_checked`, and the four shell pieces (window buttons, PDF byte stream, cache root, clipboard reading). Pins moved: control 0.3.0 with feature `qa-control`, logs 0.2.2, crash 0.2.1; scenarios on `rightkit-qa` 0.2.16. The app compiles on Mac; clippy, Rust tests and scenarios running. NOT adopted from this snapshot: the license refresh and clock patch (its safe-degrade for an unopenable lock is only on RightKit main; without it an unwritable data folder would fail every licence check), the range-rejected HEAD flag, the file sync before a checked commit (the local re-open-and-sync stays). `rightkit-pdf` 0.2.1 is a separate step with its corpus probe, render check and edit scenario; RightKit lists two open findings in it (saving can weaken a file's permissions; a changed-font replacement can move neighbouring text). `rightkit-secrets` stays on published 0.1.2.
 

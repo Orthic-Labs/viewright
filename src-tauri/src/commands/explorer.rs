@@ -265,9 +265,7 @@ struct RawEntry {
 /// separator, or `..`), are ignored, so a kept name can only select an entry the listing
 /// already has after every filter.
 fn child_name(keep: Option<&str>) -> Option<&str> {
-    keep.filter(|n| {
-        !n.is_empty() && !n.contains("..") && !n.contains(['/', '\\'])
-    })
+    keep.filter(|n| !n.is_empty() && !n.contains("..") && !n.contains(['/', '\\']))
 }
 
 /// Test entry point with no named child; the command always goes through [`scan_dir_keeping`].

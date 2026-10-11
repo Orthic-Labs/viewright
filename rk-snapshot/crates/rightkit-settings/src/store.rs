@@ -1,7 +1,7 @@
 use crate::backend::{read_values_only, Edit, FileBackend, SettingsBackend, Stored};
 use crate::options::{
-    DefaultsProvider, FileFormat, FlatMigration, KeyValidator, NullMeans, ReadOptions,
-    StoreOptions, Validator,
+    DefaultsProvider, FileFormat, FlatMigration, KeyValidator, NullMeans, OptionalFill,
+    ReadOptions, StoreOptions, Validator,
 };
 use serde::{de::DeserializeOwned, Serialize};
 use serde_json::{Map, Value};
@@ -42,6 +42,46 @@ pub enum Error {
     /// Nothing was moved or written.
     #[error("settings file is corrupt: {0}")]
     Corrupt(String),
+}
+
+/// The typed payload of an [`Error::Io`] when the replace step was interrupted. The settings file
+/// at `path` may be missing: the swap started and did not finish, so neither the old nor the new
+/// file is guaranteed to be there. `new_content` and `previous_content` name the files that hold
+/// the new and the previous bytes, when they still exist. Nothing here reports success.
+///
+/// Recover it from the `io::Error`:
+/// `err.get_ref().and_then(|e| e.downcast_ref::<InterruptedReplace>())`.
+#[derive(Debug)]
+pub struct InterruptedReplace {
+    pub path: PathBuf,
+    pub new_content: Option<PathBuf>,
+    pub previous_content: Option<PathBuf>,
+    /// The underlying I/O failure.
+    pub source: io::Error,
+}
+
+fn show_content(p: &Option<PathBuf>) -> String {
+    p.as_ref()
+        .map_or_else(|| "gone".to_string(), |p| p.display().to_string())
+}
+
+impl std::fmt::Display for InterruptedReplace {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "settings file {} may be missing: replace interrupted ({}); new content: {}; previous content: {}",
+            self.path.display(),
+            self.source,
+            show_content(&self.new_content),
+            show_content(&self.previous_content),
+        )
+    }
+}
+
+impl std::error::Error for InterruptedReplace {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.source)
+    }
 }
 
 /// One forward transform over the raw settings object, bringing it to `to`.
@@ -650,12 +690,21 @@ pub fn read_with_options<T: Serialize + DeserializeOwned + Default>(
     };
     let found = read_values_only(path.as_ref(), options.format, options.sidecars)?;
     let absent = found.is_none();
-    let (value, _repaired) = resolve::<T>(
-        found.unwrap_or_default(),
-        base,
-        absent,
-        options.fill_optional,
-    )?;
+    let file = found.unwrap_or_default();
+    let value = match options.fill {
+        OptionalFill::WhenRepaired => {
+            // Resolve without filling first; only a read that repaired another field re-resolves
+            // with the omitted optional keys filled from the defaults.
+            let (plain, repaired) = resolve::<T>(file.clone(), base.clone(), absent, false)?;
+            if repaired {
+                resolve::<T>(file, base, absent, true)?.0
+            } else {
+                plain
+            }
+        }
+        OptionalFill::Always => resolve::<T>(file, base, absent, true)?.0,
+        OptionalFill::Never => resolve::<T>(file, base, absent, false)?.0,
+    };
     Ok(value)
 }
 
@@ -816,9 +865,13 @@ fn apply_remove<T: Serialize + DeserializeOwned + Default>(
     Ok(())
 }
 
+/// The settings value as a JSON object. `null` is the empty object: `serde_json::Value::default()`
+/// is `Null`, so a `Store<Value>` with no file yet starts from `{}`, as 0.1.1 did. Any other
+/// non-object value (array, string, number, bool) is refused.
 fn to_object<T: Serialize>(v: &T) -> Result<Map<String, Value>, Error> {
     match serde_json::to_value(v)? {
         Value::Object(m) => Ok(m),
+        Value::Null => Ok(Map::new()),
         _ => Err(Error::BadSchema(
             "settings type must serialize to an object",
         )),

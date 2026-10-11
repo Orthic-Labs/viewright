@@ -11,11 +11,20 @@ use std::time::Duration;
 
 use rightkit_service::{Client, Suite};
 use rightkit_shell::single_instance::MESSAGE_METHOD;
-use rightkit_shell::{ClaimOutcome, InstanceMessage, SingleInstance};
+use rightkit_shell::{ClaimFailure, ClaimOutcome, InstanceMessage, SingleInstance};
 use serde_json::json;
 
 const ID: &str = "test-shell";
 const ROOT_ENV: &str = "RK_SINGLE_INSTANCE_TEST_ROOT";
+
+/// The claim's result as text, so a failed assertion names the branch that was taken.
+fn describe(outcome: &ClaimOutcome) -> String {
+    match outcome {
+        ClaimOutcome::Primary(_) => "primary".to_owned(),
+        ClaimOutcome::Forwarded => "forwarded".to_owned(),
+        ClaimOutcome::Failed(failure) => format!("failed: {failure}"),
+    }
+}
 
 #[test]
 fn second_launch_forwards_its_typed_message_to_the_primary() {
@@ -125,6 +134,78 @@ fn an_undecidable_claim_fails_closed_instead_of_becoming_a_primary() {
     );
 }
 
+const DOTTED: &str = "app.mailright";
+const DOTTED_ROOT_ENV: &str = "RK_SINGLE_INSTANCE_DOTTED_ROOT";
+
+#[test]
+fn a_dotted_bundle_id_is_normalised_and_the_second_launch_is_forwarded() {
+    let suite = Suite::per_run_temp("shell-single-instance-dotted").unwrap();
+    let (tx, rx) = mpsc::channel();
+    let primary =
+        match SingleInstance::claim_in(&suite, DOTTED, InstanceMessage::default(), move |m| {
+            let _ = tx.send(m);
+        }) {
+            ClaimOutcome::Primary(guard) => guard,
+            other => panic!(
+                "the first claim must be the primary, got {}",
+                describe(&other)
+            ),
+        };
+    // The service is named from the normalised id.
+    assert!(Client::connect(&suite, "app-mailright-instance", "app-mailright").is_ok());
+    let child = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "child_dotted_second_launch", "--nocapture"])
+        .env(DOTTED_ROOT_ENV, suite.root())
+        .status()
+        .unwrap();
+    assert!(child.success(), "the dotted secondary must be forwarded");
+    rx.recv_timeout(Duration::from_secs(5)).unwrap();
+    drop(primary);
+}
+
+#[test]
+fn child_dotted_second_launch() {
+    let Some(root) = std::env::var_os(DOTTED_ROOT_ENV) else {
+        return;
+    };
+    let suite = Suite::at(std::path::PathBuf::from(root)).unwrap();
+    let outcome = SingleInstance::claim_in(
+        &suite,
+        "App.MailRight",
+        InstanceMessage::from_process(),
+        |_| panic!("the secondary callback must not run"),
+    );
+    assert!(
+        matches!(outcome, ClaimOutcome::Forwarded),
+        "got {}",
+        describe(&outcome)
+    );
+}
+
+#[test]
+fn an_id_that_cannot_name_a_service_is_a_typed_failure() {
+    let suite = Suite::per_run_temp("shell-single-instance-invalid").unwrap();
+    let long = "a".repeat(40);
+    for id in ["", long.as_str()] {
+        let outcome = SingleInstance::claim_in(&suite, id, InstanceMessage::default(), |_| {});
+        assert!(
+            matches!(outcome, ClaimOutcome::Failed(ClaimFailure::InvalidId(_))),
+            "id {id:?}: got {}",
+            describe(&outcome)
+        );
+    }
+    // The longest legal id (39 bytes -> a 48-byte service name) must bind on every host: the
+    // socket fallback is a bounded name, so no $TMPDIR the machine has can push it over the
+    // `sockaddr_un.sun_path` limit.
+    let longest = "a".repeat(39);
+    let outcome = SingleInstance::claim_in(&suite, &longest, InstanceMessage::default(), |_| {});
+    assert!(
+        outcome.is_primary(),
+        "a 39-byte id must be primary: got {}",
+        describe(&outcome)
+    );
+}
+
 /// Secondary-process entry point. Does nothing unless the parent set the suite root.
 #[test]
 fn child_second_launch() {
@@ -152,7 +233,12 @@ fn a_live_legacy_holder_receives_the_launch_and_a_stale_socket_is_ignored() {
 
     use rightkit_shell::ClaimOptions;
 
-    let identifier = format!("rk.legacy-test-{}", std::process::id());
+    // Unique per run so no other socket in /tmp can share the stem (or be matched by its prefix scan).
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos() % 1_000_000_000)
+        .unwrap_or(0);
+    let identifier = format!("rk.legacy-test-{}-{nanos}", std::process::id());
     let stem = identifier.replace(['.', '-'], "_");
     let socket = std::path::PathBuf::from(format!("/tmp/{stem}_si.sock"));
     let _ = std::fs::remove_file(&socket);
@@ -160,12 +246,13 @@ fn a_live_legacy_holder_receives_the_launch_and_a_stale_socket_is_ignored() {
     // A live legacy holder: a listener that reads one launch to end-of-stream.
     let listener = UnixListener::bind(&socket).unwrap();
     let (tx, rx) = mpsc::channel();
-    std::thread::spawn(move || {
+    let holder = std::thread::spawn(move || {
         if let Ok((mut stream, _)) = listener.accept() {
             let mut payload = Vec::new();
             let _ = stream.read_to_end(&mut payload);
             let _ = tx.send(payload);
         }
+        // `listener` drops here, closing the live holder's socket.
     });
     let suite = Suite::per_run_temp("shell-legacy-live").unwrap();
     let options = ClaimOptions::with_legacy(&identifier);
@@ -186,6 +273,8 @@ fn a_live_legacy_holder_receives_the_launch_and_a_stale_socket_is_ignored() {
     let text = String::from_utf8_lossy(&payload).into_owned();
     assert!(text.contains("\0\0"), "payload: {text:?}");
     assert!(text.contains(&exe), "payload: {text:?}");
+    // The live holder is fully gone (thread joined, listener closed) before the stale half starts.
+    holder.join().unwrap();
     let _ = std::fs::remove_file(&socket);
 
     // A stale socket file (nothing listening) is not a live holder: this launch becomes primary.
@@ -194,6 +283,14 @@ fn a_live_legacy_holder_receives_the_launch_and_a_stale_socket_is_ignored() {
     let stale_socket = std::path::PathBuf::from(format!("/tmp/{stale_stem}_si.sock"));
     let _ = std::fs::remove_file(&stale_socket);
     drop(UnixListener::bind(&stale_socket).unwrap());
+    // Precondition: nothing answers on the stale path. If this fails the fixture is wrong, not the claim.
+    match std::os::unix::net::UnixStream::connect(&stale_socket) {
+        Err(e) if e.kind() == std::io::ErrorKind::ConnectionRefused => {}
+        other => panic!(
+            "the stale socket {} must refuse connections, got {other:?}",
+            stale_socket.display()
+        ),
+    }
     let suite = Suite::per_run_temp("shell-legacy-stale").unwrap();
     let outcome = SingleInstance::claim_in_with(
         &suite,
@@ -204,7 +301,8 @@ fn a_live_legacy_holder_receives_the_launch_and_a_stale_socket_is_ignored() {
     );
     assert!(
         outcome.is_primary(),
-        "a stale legacy socket must not block the claim"
+        "a stale legacy socket must not block the claim, got {}",
+        describe(&outcome)
     );
     let _ = std::fs::remove_file(&stale_socket);
 }

@@ -483,9 +483,10 @@ pub(crate) fn copy_document(source: &str, target: &str) -> Result<(), String> {
     })
 }
 
-/// Atomic temp-file write through `rightkit_fs`. `durable: false` stops the crate from flushing
-/// after the replace, so the flush below runs before the recheck, as it always has, and no
-/// directory sync is added. Errors keep their old text: the bare OS error, or [`WRITE_CONFLICT`].
+/// Atomic temp-file write through `rightkit_fs`. `durable: false` adds no directory sync, so a
+/// save never gains a post-publish error. The conflict recheck runs in `commit_checked`, after
+/// the flush and before the replace. Errors keep their old text: the bare OS error, or
+/// [`WRITE_CONFLICT`].
 fn write_atomic(
     path: &str,
     expected_source_sha256: Option<&str>,
@@ -509,24 +510,33 @@ fn write_atomic(
         durable: false,
         ..AtomicWriteOptions::default()
     };
-    // Dropping `writer` before `commit` removes the temp file, so every early return is clean.
+    // Dropping `writer` before `commit_checked` removes the temp file, so early returns are clean.
     let mut writer = AtomicWriter::create_with(path, options).map_err(atomic_error)?;
     write(writer.file_mut()).map_err(|error| error.to_string())?;
-    writer
-        .file_mut()
-        .sync_all()
-        .map_err(|error| error.to_string())?;
 
-    // Recheck after staging the complete candidate so the identity comparison is immediately
-    // before the atomic replacement. An external writer during encoding or flushing must leave
-    // its bytes untouched rather than being overwritten by this save.
-    if let Some(expected) = expected_source_sha256 {
-        let current = source_sha256_path(path).map_err(|_| WRITE_CONFLICT.to_string())?;
-        if current != expected {
-            return Err(WRITE_CONFLICT.to_string());
-        }
-    }
-    writer.commit().map_err(atomic_error)
+    // The check runs after the complete candidate is written and before anything is published, so
+    // the identity comparison is immediately before the atomic replacement. An external writer
+    // during encoding must leave its bytes untouched rather than being overwritten by this save.
+    // With `durable: false` the crate does not flush the temp file, so the check syncs it first,
+    // through a fresh handle (the writer's handle is closed by then). A read-only handle syncs on
+    // Unix; Windows needs write access for the flush. A failed check removes the temp file.
+    writer
+        .commit_checked(|temp| {
+            std::fs::OpenOptions::new()
+                .read(true)
+                .write(cfg!(windows))
+                .open(temp)?
+                .sync_all()?;
+            if let Some(expected) = expected_source_sha256 {
+                let current =
+                    source_sha256_path(path).map_err(|_| std::io::Error::other(WRITE_CONFLICT))?;
+                if current != expected {
+                    return Err(std::io::Error::other(WRITE_CONFLICT));
+                }
+            }
+            Ok(())
+        })
+        .map_err(atomic_error)
 }
 
 /// The text a failed atomic write reports: the OS error alone, as the local writer did, without

@@ -2,6 +2,44 @@
 
 ## Unreleased
 
+- Runner: a run that completes on its own now ends the process tree before it reaps and before it
+  joins the stdin writer (`wait_or_kill` on the unreaped leader), not a bare `wait`. A descendant that
+  redirected its output and kept running no longer outlives `run_with_progress`, `run_with_stdin`,
+  `run_capture` or `run_checked`, and one that kept stdin open can no longer hold the writer join
+  past the deadline. Needs the `rightkit-process` fix that makes `wait_or_kill` terminate the
+  retained job on Windows when the leader exits within the grace.
+- Runner: the stderr tail of `run_with_progress`/`run_with_stdin` uses `rightkit_process::StderrTail`.
+  A child that writes stderr without a newline no longer grows memory (a line over four times the
+  8 KiB cap is dropped unbuffered and replaced by a marker), and the retained tail never exceeds
+  8 KiB, including a single long line. The 40-line limit is gone; the byte cap is the bound. The
+  stdout progress reader likewise drops lines over 64 KiB instead of buffering them.
+- Native catalog: `onnxruntime-1.24.4-windows-x64-directml` moves from `planned` to `pinned`:
+  `onnxruntime.dll` from the NuGet package `Microsoft.ML.OnnxRuntime.DirectML` 1.24.4, with the
+  package and file digests and the package's own `ThirdPartyNotices.txt`. Not resolvable as
+  approved until rightkit-ort has loaded it. `DirectML.dll` has no record: its Microsoft licence
+  terms are not on the suite's approved list.
+- Windows x86_64 catalog rows, both `pending`: `ffmpeg-7.1.5-export-ass-zimg-windows-x64` (libass
+  through DirectWrite, FreeType, HarfBuzz, FriBidi, zimg, zlib, Media Foundation `h264_mf`) and
+  `ffprobe-7.1.5-windows-x64` (`decode`). Recipe: `recipes/build-ffmpeg-windows.sh` (MSYS2
+  MINGW64); notes: `third-party/BUILD-NOTES-ffmpeg-export-ass-zimg-windows.txt`. Built once
+  locally; digests are recorded after the `ffmpeg-windows` CI workflow has built them twice.
+- `TOOLCHAIN_RUNTIME_COMPONENTS` (`mingw-w64-runtime`, `winpthreads`, `gcc-runtime`): the runtime
+  code a static MinGW-w64 link carries into a Windows binary. Any variant may list them, `decode`
+  included, each only under its own licence. `ALLOWED_COMPONENT_LICENSES` gains
+  `LicenseRef-MinGW-w64-runtime` (permissive notice licence without an SPDX identifier) and
+  `GPL-3.0-or-later WITH GCC-exception-3.1` (libgcc and libstdc++; the exception permits linking
+  without the GPL reaching the binary); only those components may carry them, and every other
+  GPL identifier is still refused. A component licence may now be a conjunction
+  (`MIT AND BSD-3-Clause` for winpthreads): every term must be allowed and named in the entry's
+  expression. The two new Windows rows list all three with their notice files.
+- The approved `ffmpeg-7.1.5-windows-x64` decode row was built the same way and shipped without
+  the mingw-w64 runtime, winpthreads and GCC runtime notices. Its `noticeFiles` now list the three
+  files and its `components` name the three toolchain runtime components, so its licence expression
+  is now `LGPL-2.1-or-later AND LicenseRef-MinGW-w64-runtime AND MIT AND BSD-3-Clause AND
+  GPL-3.0-or-later WITH GCC-exception-3.1`; id and digests are unchanged. The native catalog
+  (`native::NativeRecord::validate`) accepts FFmpeg's licence followed by toolchain runtime terms
+  only. Apps that ship this binary must ship the three notices with it; a caller comparing the
+  row's licence string with `LGPL-2.1-or-later` must compare the first term instead.
 - `bundled::verify_bundled_ffmpeg(path, variant, timeout)` / `verify_bundled_ffprobe(...)`: one
   call from a bundled binary path plus the expected variant to a `VerifiedFfmpeg` /
   `VerifiedFfprobe` (embedded catalog, this host's OS and architecture, content digest, then the
