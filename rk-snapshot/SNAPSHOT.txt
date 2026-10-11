@@ -1,0 +1,4 @@
+refreshed 2026-10-11 15:55:14 IST
+source commit 63820178 (exact, no uncommitted changes)
+check: GitHub Actions run 38129937668; every crate library compiled on macOS; test or lint failures remained in asr, automation, cache, fs, hotkeys, license, models, shell, speech-client
+NOT a release: no review or publish claim attaches to this snapshot

@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T20:17:40+0530
+Last updated: 2026-10-11T20:20:37+0530
 
 **Resumed 2026-10-11 18:33. From 20:10: the 8 items blocked on unpublished Rust crates proceed now through the sanctioned `[patch.crates-io]` override to the RightKit consumer snapshot (RightKit commit 63820178), each marked `# RIGHTKIT OVERRIDE`; `rightkit-secrets` stays on published 0.1.2.**
 
@@ -55,7 +55,23 @@ Nothing from the port. (The sidebar freeze fix in the working tree is product wo
 
 Installed, lockfile verified, typecheck passes; committed for handoff without a green full run. `@rightkit/release` stays 0.2.151: 0.2.153 is in RightKit's version record but not on the npm registry. All Rust pins match the registry.
 
-## Blocked on an unpublished RightKit version
+## In progress through the sanctioned override (started 2026-10-11 20:15)
+
+RightKit crates not yet on crates.io resolve from `rk-snapshot/` (copy of RightKit commit 63820178, "not a release": its own notes list test or lint failures remaining in fs, license and shell) via `[patch.crates-io]` lines marked `# RIGHTKIT OVERRIDE` in `src-tauri/Cargo.toml`. Each cutover lands only where equivalence with the local code is shown from the source; anything that would regress stays local and goes to RightKit as a gap.
+
+| Item | Target | State |
+|---|---|---|
+| OCR crate pin | `rightkit-ocr` 0.2.1 | pinned through the override; app compiles on Mac |
+| OCR worker (`ocr_worker.rs`) | `rightkit-ocr` 0.2.1 | lane writing |
+| Atomic save core (`documents.rs`) | `rightkit-fs` 0.3.4 | lane writing |
+| Panic capture | `rightkit-crash` 0.2.1 sink | lane writing |
+| Persistence migration and quarantine | `rightkit-db` 0.4.0 | lane writing |
+| Shell modules (8) | `rightkit-shell` 0.3.0 | lane writing, module by module |
+| License plumbing | `rightkit-license` 0.2.0 | lane writing, area by area |
+| `rightkit-pdf` 0.2.1 | snapshot has it | not started: held earlier for security findings; asking RightKit whether the snapshot copy includes the fixes |
+| `rightkit-secrets` | stays on published 0.1.2 | by instruction |
+
+## Blocked on an unpublished RightKit version (table below predates the override)
 
 | ViewRight code still local | Needs | Why not now |
 |---|---|---|

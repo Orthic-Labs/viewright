@@ -1,0 +1,56 @@
+[package]
+name = "rightkit-ocr"
+version = "0.2.1"
+edition = "2021"
+rust-version = "1.98.0"
+publish = true
+license = "MIT OR Apache-2.0"
+description = "Product-neutral OCR: Apple Vision / Windows.Media.Ocr native backends with per-line geometry, isolated worker, and verified two-stage ONNX fallback"
+readme = "README.md"
+repository = "https://github.com/Orthic-Labs/rightkit"
+homepage = "https://github.com/Orthic-Labs/rightkit/tree/main/crates/rightkit-ocr"
+documentation = "https://docs.rs/rightkit-ocr"
+keywords = ["ocr", "onnx", "text-recognition", "apple-vision", "windows-ocr"]
+categories = ["multimedia::images", "text-processing"]
+include = [
+  "src/**",
+  "tests/**",
+  "Cargo.toml",
+  "README.md",
+  "CHANGELOG.md",
+  "LICENSE-MIT",
+  "LICENSE-APACHE",
+  "PROVENANCE.toml",
+]
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+rightkit-ort = { version = "0.2.2", path = "../rightkit-ort", optional = true }
+sha2 = { version = "0.10", optional = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[[bin]]
+name = "rightkit-ocr"
+path = "src/bin/rightkit-ocr.rs"
+
+[features]
+# Default keeps both backends: the OS-native engine and the verified ONNX fallback.
+default = ["native", "onnx"]
+# OS-native backend: Apple Vision (macOS) or Windows.Media.Ocr (Windows). Pulls the objc2 / windows bindings.
+native = ["dep:objc2", "dep:objc2-foundation", "dep:objc2-core-graphics", "dep:objc2-vision", "dep:objc2-core-foundation", "dep:windows"]
+# Two-stage ONNX fallback (det + rec) through ort and rightkit-ort, with SHA-256 artifact verification.
+onnx = ["dep:rightkit-ort", "dep:sha2"]
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = { version = "0.6", optional = true }
+objc2-foundation = { version = "0.3", optional = true, features = ["NSString", "NSArray", "NSError", "NSDictionary", "NSValue", "NSGeometry"] }
+objc2-core-graphics = { version = "0.3", optional = true, features = ["CGImage", "CGColorSpace", "CGDataProvider"] }
+objc2-vision = { version = "0.3", optional = true, default-features = false, features = ["std", "objc2-core-foundation", "objc2-core-graphics", "VNRequest", "VNRequestHandler", "VNRecognizeTextRequest", "VNObservation", "VNTypes", "VNError"] }
+objc2-core-foundation = { version = "0.3", optional = true, features = ["CFCGTypes"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", optional = true, features = ["Foundation", "Foundation_Collections", "Globalization", "Graphics_Imaging", "Media_Ocr", "Security_Cryptography", "Storage_Streams"] }
+
+[dev-dependencies]
+base64 = "0.22"

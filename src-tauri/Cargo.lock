@@ -3929,9 +3929,7 @@ dependencies = [
 
 [[package]]
 name = "rightkit-ocr"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "051259b1230f74273b94d21c16ae3cff0a989f101dfa90a360972b4d431f635c"
+version = "0.2.1"
 dependencies = [
  "image",
  "objc2",

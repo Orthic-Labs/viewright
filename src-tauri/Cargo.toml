@@ -72,7 +72,7 @@ rightkit-secrets = "=0.1.2"
 rightkit-http = "=0.2.5"
 # OS-native OCR for scanned PDFs (Apple Vision / Windows.Media.Ocr), published by RightKit. Native
 # only: no ONNX fallback, no models. ViewRight deliberately ships no PP-OCR fallback (~83 MB).
-rightkit-ocr = { version = "=0.2.0", default-features = false, features = ["native"] }
+rightkit-ocr = { version = "=0.2.1", default-features = false, features = ["native"] }
 # Page-decoding helpers in `ocr_backend` (blank probe image).
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 # PDF editor core (inspect/compose/font-subset/save-staging), owned by RightKit. Replaced the
@@ -138,3 +138,10 @@ strip = "none"
 
 [profile.release-iterate.package."*"]
 incremental = false
+
+# RightKit crates pinned above at versions that are not on crates.io yet resolve from
+# ../rk-snapshot (a copy of RightKit commit 63820178). Sanctioned by the RightKit lead on
+# 2026-10-11. Remove each line when its version is published.
+[patch.crates-io]
+# RIGHTKIT OVERRIDE: remove when rightkit-ocr 0.2.1 is on crates.io
+rightkit-ocr = { path = "../rk-snapshot/crates/rightkit-ocr" }
