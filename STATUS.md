@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T20:21:16+0530
+Last updated: 2026-10-11T20:25:17+0530
 
 **Resumed 2026-10-11 18:33. From 20:10: the 8 items blocked on unpublished Rust crates proceed now through the sanctioned `[patch.crates-io]` override to the RightKit consumer snapshot (RightKit commit 63820178), each marked `# RIGHTKIT OVERRIDE`; `rightkit-secrets` stays on published 0.1.2.**
 
@@ -62,10 +62,10 @@ RightKit crates not yet on crates.io resolve from `rk-snapshot/` (copy of RightK
 | Item | Target | State |
 |---|---|---|
 | OCR crate pin | `rightkit-ocr` 0.2.1 | pinned through the override; app compiles on Mac |
-| OCR worker (`ocr_worker.rs`) | `rightkit-ocr` 0.2.1 | written (331 to about 75 lines, no gap found by reading); not yet compiled or run |
-| Atomic save core (`documents.rs`) | `rightkit-fs` 0.3.4 | lane writing |
+| OCR worker (`ocr_worker.rs`) | `rightkit-ocr` 0.2.1 | committed: local framing and supervision deleted (331 to about 75 lines); compiles, 13 Rust tests pass on Mac; not yet exercised with a real OCR run |
+| Atomic save core (`documents.rs`) | `rightkit-fs` 0.3.4 | committed: 121 local lines replaced by `AtomicWriter` (file 685 to 618 lines); compiles, concurrent-save test passes on Mac; real-app save check pending. Differences, both safer: an existing file's Unix mode is now kept (was reset), and no `.bak` copy is made during a save |
 | Panic capture | `rightkit-crash` 0.2.1 sink | NOT moved: 0.2.1 would lose panic records (sink skipped if thread spawn fails; other-thread panics dropped during the sink wait; unbounded backtrace capture). Four gaps sent to RightKit 20:22 |
-| Persistence migration and quarantine | `rightkit-db` 0.4.0 | lane writing |
+| Persistence migration and quarantine | `rightkit-db` 0.4.0 | committed: local migrator and quarantine deleted; reads the existing `_migrations` table directly. Compiles on Mac. NOT yet run against an older install's database or a corrupt file: do not ship before that check |
 | Shell modules (8) | `rightkit-shell` 0.3.0 | lane writing, module by module |
 | License plumbing | `rightkit-license` 0.2.0 | lane writing, area by area |
 | `rightkit-pdf` 0.2.1 | next snapshot | held: RightKit confirmed 63820178 lacks the third-read fixes (in 6e140b48); pin stays 0.2.0 until RightKit names the next snapshot, then corpus probe, render check and edit scenario |

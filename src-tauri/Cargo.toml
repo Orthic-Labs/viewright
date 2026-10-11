@@ -57,7 +57,9 @@ tauri-plugin-updater = "2.11.0"
 tauri-plugin-process = "2.3.1"
 tauri-plugin-http = "2.6.1"
 # Bundled SQLite (no SQLCipher → no Strawberry Perl needed). Synchronous, fits command handlers.
-rightkit-db = { version = "=0.3.2", features = ["bundled"] }
+rightkit-db = { version = "=0.4.0", features = ["bundled"] }
+# Atomic document saves (temp file beside the target, then rename).
+rightkit-fs = { version = "=0.3.4", default-features = false, features = ["fs"] }
 # File watching; ViewRight keeps its own debounce/filter policy over the re-exported notify.
 rightkit-watch = "=0.3.1"
 # Low-level single-instance arbitration; ViewRight keeps its own lifecycle policy.
@@ -145,3 +147,7 @@ incremental = false
 [patch.crates-io]
 # RIGHTKIT OVERRIDE: remove when rightkit-ocr 0.2.1 is on crates.io
 rightkit-ocr = { path = "../rk-snapshot/crates/rightkit-ocr" }
+# RIGHTKIT OVERRIDE: remove when rightkit-db 0.4.0 is on crates.io
+rightkit-db = { path = "../rk-snapshot/crates/rightkit-db" }
+# RIGHTKIT OVERRIDE: remove when rightkit-fs 0.3.4 is on crates.io
+rightkit-fs = { path = "../rk-snapshot/crates/rightkit-fs" }

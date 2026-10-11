@@ -39,7 +39,7 @@ fn concurrent_same_target_writes_are_serialized_and_complete() {
         values.iter().any(|value| value == &result),
         "partial or unknown final bytes"
     );
-    let temp_prefix = ".concurrent-docx-save.docx.vr-tmp-";
+    let temp_prefix = ".concurrent-docx-save.docx.rktmp-";
     let backup_prefix = ".concurrent-docx-save.docx.vr-bak-";
     assert!(
         !std::fs::read_dir(std::path::Path::new(&path).parent().unwrap())

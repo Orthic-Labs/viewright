@@ -1,10 +1,12 @@
 //! App-facing entry points over the published `rightkit-ocr` native backend (Apple Vision on macOS,
 //! Windows.Media.Ocr on Windows). `rightkit-ocr` owns decoding, the pixel guard, the canary and the
-//! backend calls; this module only maps the three entry points ViewRight calls onto it. Process
-//! isolation and command policy stay in `ocr_worker` and `commands::ocr`.
+//! backend calls; this module only maps the non-macOS entry points ViewRight calls onto it. macOS
+//! recognition runs in the `rightkit_ocr::worker` child via `ocr_worker`; command policy stays in
+//! `commands::ocr`.
 
 #[cfg(not(target_os = "macos"))]
 use image::{Rgb, RgbImage};
+#[cfg(not(target_os = "macos"))]
 use rightkit_ocr::OcrLine;
 
 /// Decode an encoded page and recognize it in this process. Non-macOS only: macOS runs every page
@@ -13,14 +15,6 @@ use rightkit_ocr::OcrLine;
 pub(crate) fn recognize_encoded(bytes: &[u8]) -> Result<Vec<OcrLine>, String> {
     let img = rightkit_ocr::decode_encoded(bytes)?;
     native_recognize(&img)
-}
-
-/// Decode an encoded page and make exactly one Vision request, with no in-process canary. Used by
-/// the isolated worker so a poisoned process never runs the health check itself.
-#[cfg(target_os = "macos")]
-pub(crate) fn recognize_encoded_once(bytes: &[u8]) -> Result<Vec<OcrLine>, String> {
-    let img = rightkit_ocr::decode_encoded(bytes)?;
-    rightkit_ocr::vision::recognize_once(&img)
 }
 
 /// Is the native backend usable in this process? A blank 16x16 probe, not 1x1: Vision and

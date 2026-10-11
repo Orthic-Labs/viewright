@@ -1853,6 +1853,18 @@ name = "hashbrown"
 version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
+dependencies = [
+ "foldhash",
+]
+
+[[package]]
+name = "hashlink"
+version = "0.12.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a596f1b20ed2cc5ecac41a164aaebc7258057060f06c0cf7a2ba3991ee7990fb"
+dependencies = [
+ "hashbrown 0.17.1",
+]
 
 [[package]]
 name = "heck"
@@ -3854,9 +3866,7 @@ dependencies = [
 
 [[package]]
 name = "rightkit-db"
-version = "0.3.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "14468922a816b997dc6e9723ef36d860291fcec50e4ad902029c9502ec012451"
+version = "0.4.0"
 dependencies = [
  "libc",
  "rightkit-fs",
@@ -3877,9 +3887,7 @@ dependencies = [
 
 [[package]]
 name = "rightkit-fs"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9c4bbf2330d8ba8df72f04cf0083a24074c68080af80f6686dcc218a72a34e26"
+version = "0.3.4"
 dependencies = [
  "libc",
  "sha2 0.11.0",
@@ -4057,6 +4065,7 @@ dependencies = [
  "bitflags 2.13.1",
  "fallible-iterator",
  "fallible-streaming-iterator",
+ "hashlink",
  "libsqlite3-sys",
  "smallvec",
 ]
@@ -5895,6 +5904,7 @@ dependencies = [
  "opener",
  "rightkit-control",
  "rightkit-db",
+ "rightkit-fs",
  "rightkit-http",
  "rightkit-license",
  "rightkit-logs",

@@ -3,6 +3,10 @@ use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use rightkit_db::rusqlite::{self, Connection};
+use rightkit_db::{
+    add_column_if_missing, migrate, quarantine_database_with, DbError, DbOptions, IntegrityCheck,
+    MigrateOptions, Migration, QuarantineStamp, SidecarPolicy, VersionStorage,
+};
 use serde::Serialize;
 
 use crate::app_paths::app_data_namespace;
@@ -62,62 +66,95 @@ pub fn db_path() -> PathBuf {
 }
 
 impl Db {
-    /// `pub(crate)` so `commands::explorer_tests` can migrate a hand-built fixture the
-    /// same way `persistence::tests` does.
+    /// Pragmas, WAL fallback, the `quick_check` and quarantine all come from `rightkit-db`; this keeps
+    /// the ViewRight-specific part: the migration list and the legacy `_migrations` bookkeeping.
+    fn options(path: &Path) -> DbOptions {
+        let mut options = DbOptions::new(path);
+        // `quick_check` rather than `integrity_check`: this runs on the startup path before the window
+        // is shown, and `integrity_check` also cross-references every index (O(database size)).
+        // `quick_check` still catches the structural page corruption that makes a file unsafe to serve.
+        options.integrity = IntegrityCheck::Quick;
+        options
+    }
+
+    /// `pub(crate)` so a hand-built fixture can be migrated the same way `open` migrates the real file.
     pub(crate) fn init(conn: Connection) -> rusqlite::Result<Self> {
-        if let Err(err) = conn.execute_batch(
-            "PRAGMA journal_mode=WAL;
-             PRAGMA synchronous=NORMAL;
-             PRAGMA busy_timeout=5000;
-             PRAGMA journal_size_limit=67108864;
-             PRAGMA temp_store=MEMORY;",
-        ) {
-            eprintln!("ViewRight: database pragma configuration failed: {err}");
-            return Err(err);
-        }
         Self::verify_wal(&conn);
-        Self::check_integrity(&conn)?;
-        conn.execute_batch(
-            "CREATE TABLE IF NOT EXISTS _migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL);",
-        )?;
-        // Run each migration only if its version hasn't been applied yet.
-        Self::run_migration(&conn, 1, include_str!("../migrations/0001_init.sql"))?;
-        // 0002: per-format view metadata (JSON). SQLite ADD COLUMN has no IF NOT EXISTS, so ignore
-        // the duplicate-column error on every launch after the first.
-        Self::run_migration(
-            &conn,
-            2,
-            "ALTER TABLE recent_files ADD COLUMN view_meta TEXT",
-        )?;
-        // 0003: session tabs for file-backed tab restore across launches.
-        Self::run_migration(
-            &conn,
-            3,
-            "CREATE TABLE IF NOT EXISTS session_tabs (sort_order INTEGER PRIMARY KEY, path TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 0)",
-        )?;
-        // 0004: generic key/value mirror for settings durability (WebView2 profile reset/corruption
-        // must not silently wipe user settings the way localStorage-only storage does).
-        Self::run_migration(
-            &conn,
-            4,
-            "CREATE TABLE IF NOT EXISTS settings_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL)",
-        )?;
-        // 0005: pins accept directories as well as files (explorer sidebar Pinned
-        // section). Pre-existing rows default to 'file'; dir pins write 'dir' explicitly.
-        Self::run_migration(
-            &conn,
-            5,
-            "ALTER TABLE pinned_files ADD COLUMN kind TEXT NOT NULL DEFAULT 'file'",
-        )?;
+        Self::migrate(conn).map_err(Self::to_sqlite)
+    }
+
+    /// The migration list, in order. Versions are contiguous from 1 and match the `version` rows that
+    /// existing installs already hold in `_migrations`.
+    fn migrations() -> [Migration; 5] {
+        [
+            Migration::sql(1, "init", include_str!("../migrations/0001_init.sql")),
+            // 0002: per-format view metadata (JSON). SQLite ADD COLUMN has no IF NOT EXISTS, and
+            // installs from the pre-version-table era already have the column, so add it only if absent.
+            Migration::code(2, "view_meta", |conn| {
+                add_column_if_missing(conn, "recent_files", "view_meta", "TEXT")
+                    .map_err(Self::to_sqlite)
+            }),
+            // 0003: session tabs for file-backed tab restore across launches.
+            Migration::sql(
+                3,
+                "session_tabs",
+                "CREATE TABLE IF NOT EXISTS session_tabs (sort_order INTEGER PRIMARY KEY, path TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 0)",
+            ),
+            // 0004: generic key/value mirror for settings durability (WebView2 profile reset/corruption
+            // must not silently wipe user settings the way localStorage-only storage does).
+            Migration::sql(
+                4,
+                "settings_kv",
+                "CREATE TABLE IF NOT EXISTS settings_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL)",
+            ),
+            // 0005: pins accept directories as well as files (explorer sidebar Pinned section).
+            // Pre-existing rows default to 'file'; dir pins write 'dir' explicitly.
+            Migration::code(5, "pinned_kind", |conn| {
+                add_column_if_missing(
+                    conn,
+                    "pinned_files",
+                    "kind",
+                    "TEXT NOT NULL DEFAULT 'file'",
+                )
+                .map_err(Self::to_sqlite)
+            }),
+        ]
+    }
+
+    /// Bring the schema up to date. The shared migrator reads and writes ViewRight's own
+    /// `_migrations(version, applied_at)` table directly, so an existing install's recorded versions
+    /// are honoured as they stand and nothing is re-run on upgrade. Each migration and its version row
+    /// commit together or not at all.
+    fn migrate(conn: Connection) -> Result<Self, DbError> {
+        let options = MigrateOptions {
+            version_storage: VersionStorage::version_table("_migrations"),
+            // No pre-migration backup copy and no `.migrating` marker (no path is passed): the previous
+            // code wrote neither beside the user's database.
+            backup: false,
+            optimize_after: false,
+            // A database written by a newer build keeps opening, as before.
+            forward_compatible: Some(|_| true),
+            ..Default::default()
+        };
+        migrate(&conn, None, &Self::migrations(), &options)?;
         Ok(Db(Mutex::new(conn)))
     }
 
-    /// `PRAGMA journal_mode=WAL` reports the mode it actually adopted as a result row rather than
-    /// failing, so a filesystem that can't do WAL (network shares, some FUSE mounts) leaves the batch
-    /// above returning `Ok` while the database silently runs in rollback-journal mode. Read the value
-    /// back so that degradation is visible in logs. Deliberately non-fatal: the database is still
-    /// correct without WAL, just less concurrent, and refusing to open would push the app onto the
-    /// in-memory fallback and lose persistence entirely — a worse outcome than reduced concurrency.
+    /// `open()` and `init` report `rusqlite::Error`; keep the underlying SQLite failure where there is one.
+    fn to_sqlite(err: DbError) -> rusqlite::Error {
+        match err {
+            DbError::Sqlite(err) | DbError::MigrationFailed { source: err, .. } => err,
+            other => rusqlite::Error::SqliteFailure(
+                rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_ERROR),
+                Some(other.to_string()),
+            ),
+        }
+    }
+
+    /// `PRAGMA journal_mode=WAL` reports the mode it actually adopted rather than failing. `rightkit-db`
+    /// falls back to a rollback journal on a filesystem that can't do WAL (network shares, some FUSE
+    /// mounts); read the value back so that degradation stays visible in logs. Deliberately non-fatal:
+    /// the database is still correct without WAL, just less concurrent.
     fn verify_wal(conn: &Connection) {
         // In-memory databases legitimately report "memory"; only file-backed ones should be WAL.
         if conn.path().is_none_or(str::is_empty) {
@@ -132,118 +169,66 @@ impl Db {
         }
     }
 
-    /// Fail fast on a corrupted on-disk database instead of silently serving broken reads. Callers
-    /// (`open()`) quarantine the file and rebuild from scratch — this function only decides "is the
-    /// file trustworthy", never handles the recovery itself.
-    ///
-    /// Uses `quick_check` rather than `integrity_check`: this runs on the startup path before the
-    /// window is shown, and `integrity_check` additionally cross-references every index against its
-    /// table, which is O(database size) and grows with the user's recents history. `quick_check` still
-    /// detects the structural page corruption that makes a database unsafe to serve.
-    fn check_integrity(conn: &Connection) -> rusqlite::Result<()> {
-        let result: String = conn.query_row("PRAGMA quick_check", [], |r| r.get(0))?;
-        if result.eq_ignore_ascii_case("ok") {
-            Ok(())
-        } else {
-            eprintln!("ViewRight: database quick_check failed: {result}");
-            Err(rusqlite::Error::SqliteFailure(
-                rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_CORRUPT),
-                Some(format!("quick_check failed: {result}")),
-            ))
+    /// True for the error classes that mean "this file is not a usable SQLite database" (a failed
+    /// open-time `quick_check`, SQLITE_CORRUPT, SQLITE_NOTADB) as opposed to transient conditions
+    /// (busy, locked, permission) where the right answer is to back off, not to throw the file away.
+    fn is_unrecoverable(err: &DbError) -> bool {
+        match err {
+            DbError::Integrity(_) => true,
+            DbError::Sqlite(err) | DbError::MigrationFailed { source: err, .. } => matches!(
+                err.sqlite_error_code(),
+                Some(rusqlite::ErrorCode::DatabaseCorrupt) | Some(rusqlite::ErrorCode::NotADatabase)
+            ),
+            _ => false,
         }
     }
 
-    fn run_migration(conn: &Connection, version: i64, sql: &str) -> rusqlite::Result<()> {
-        let already: bool = conn
-            .query_row(
-                "SELECT COUNT(*) > 0 FROM _migrations WHERE version = ?1",
-                [version],
-                |r| r.get(0),
-            )
-            .unwrap_or(false);
-        if already {
-            return Ok(());
-        }
-        // The schema change and its version row are one unit. SQLite makes DDL transactional, so a
-        // crash between the two can no longer leave a migration applied but unrecorded (it would be
-        // replayed on the next launch) or recorded but unapplied (it would never be retried). An
-        // early return drops `tx`, which rolls back — so a multi-statement migration that fails
-        // halfway leaves no partial schema behind either.
-        let tx = conn.unchecked_transaction()?;
-        if let Err(err) = tx.execute_batch(sql) {
-            // Existing installs may already have 0002's `view_meta` column from the pre-version-table
-            // era. Treat only that duplicate-column replay as already-applied; unexpected migration
-            // failures must not be recorded as successful.
-            let duplicate_column = matches!(&err, rusqlite::Error::SqliteFailure(_, Some(msg)) if msg.contains("duplicate column name"));
-            if !duplicate_column {
-                return Err(err);
-            }
-        }
-        tx.execute(
-            "INSERT OR IGNORE INTO _migrations (version, applied_at) VALUES (?1, ?2)",
-            rusqlite::params![version, now()],
-        )?;
-        tx.commit()
-    }
-
-    /// True for the error classes that mean "this file is not a usable SQLite database" — as opposed
-    /// to transient conditions (busy, locked, permission) where the right answer is to back off, not
-    /// to throw the file away.
-    fn is_unrecoverable(err: &rusqlite::Error) -> bool {
-        matches!(
-            err.sqlite_error_code(),
-            Some(rusqlite::ErrorCode::DatabaseCorrupt) | Some(rusqlite::ErrorCode::NotADatabase)
-        )
-    }
-
-    /// Move a corrupt database (and its WAL/SHM sidecars, which would otherwise be replayed into the
-    /// replacement) aside so the next `init` can build a clean one. Best-effort: if the rename fails
-    /// we simply report it and let the caller fall through to its in-memory fallback.
-    fn quarantine(path: &Path) -> std::io::Result<PathBuf> {
-        let mut aside = path.as_os_str().to_owned();
-        aside.push(format!(".corrupt-{}", now()));
-        let aside = PathBuf::from(aside);
-        std::fs::rename(path, &aside)?;
-        for suffix in ["-wal", "-shm"] {
-            let mut sidecar = path.as_os_str().to_owned();
-            sidecar.push(suffix);
-            let _ = std::fs::remove_file(PathBuf::from(sidecar));
-        }
-        Ok(aside)
+    /// Open, check, and migrate the file at `options.path`.
+    fn open_at(options: &DbOptions) -> Result<Self, DbError> {
+        let conn = options.open_writer()?;
+        Self::verify_wal(&conn);
+        Self::migrate(conn)
     }
 
     /// Open the on-disk database, recovering from corruption rather than degrading permanently.
     ///
-    /// Without the recovery step a single corrupt file is terminal: `init` fails, `lib.rs` falls back
+    /// Without the recovery step a single corrupt file is terminal: opening fails, `lib.rs` falls back
     /// to an in-memory database, and because the bad file is still on disk that happens again on every
-    /// subsequent launch — the user silently loses recents, pins, session restore, and the settings
+    /// subsequent launch: the user silently loses recents, pins, session restore, and the settings
     /// mirror forever, with only a stderr line no GUI user will ever see. Quarantining the file costs
     /// the same history (it is unreadable either way) but restores a working *persistent* database
-    /// from the next launch onward, and leaves the bad copy on disk for diagnosis.
+    /// from the next launch onward, and leaves the bad copy on disk for diagnosis as
+    /// `viewright.db.corrupt-<unix-seconds>`. Its stale `-wal`, `-shm` and `-journal` sidecars are
+    /// deleted so they cannot be replayed into the replacement.
     pub fn open() -> rusqlite::Result<Self> {
         let path = db_path();
-        let err = match Self::init(Connection::open(&path)?) {
+        let options = Self::options(&path);
+        let err = match Self::open_at(&options) {
             Ok(db) => return Ok(db),
             Err(err) if Self::is_unrecoverable(&err) => err,
-            Err(err) => return Err(err),
+            Err(err) => return Err(Self::to_sqlite(err)),
         };
-        match Self::quarantine(&path) {
+        match quarantine_database_with(&path, QuarantineStamp::Seconds, SidecarPolicy::DeleteSidecars)
+        {
             Ok(aside) => eprintln!(
                 "ViewRight: database was unreadable ({err}); moved it to {} and started a fresh one",
                 aside.display()
             ),
             Err(move_err) => {
                 eprintln!("ViewRight: database was unreadable ({err}) and could not be moved aside ({move_err})");
-                return Err(err);
+                return Err(Self::to_sqlite(err));
             }
         }
-        Self::init(Connection::open(&path)?)
+        Self::open_at(&options).map_err(Self::to_sqlite)
     }
 
     /// In-memory fallback used when the on-disk DB can't be opened (e.g. a locked or unwritable
     /// data dir). The app stays usable for the session; recents/pins/view-state just don't persist.
     pub fn open_in_memory() -> rusqlite::Result<Self> {
-        Self::init(Connection::open_in_memory()?)
+        let conn = DbOptions::new(":memory:")
+            .open_in_memory()
+            .map_err(Self::to_sqlite)?;
+        Self::init(conn)
     }
 
     /// Lock the connection, recovering the guard if a prior holder panicked (mutex poisoning). Release

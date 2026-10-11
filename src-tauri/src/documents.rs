@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use base64::Engine;
+use rightkit_fs::{AtomicWriteOptions, AtomicWriter, FsError};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
@@ -115,7 +116,6 @@ pub struct WriteDocumentResult {
 const WRITE_CONFLICT: &str = "write conflict: file changed on disk before save";
 
 static WRITE_LOCKS: OnceLock<Mutex<HashMap<PathBuf, Weak<Mutex<()>>>>> = OnceLock::new();
-static NEXT_WRITE_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
 fn canonical_destination(path: &Path) -> PathBuf {
     if let Ok(canonical) = std::fs::canonicalize(path) {
@@ -413,9 +413,9 @@ pub fn write(
     if bytes.len() as u64 > MAX_TEXT_BYTES {
         return Err("text document is too large to save safely".into());
     }
-    // Atomic temp→fsync→rename (with .bak recovery), same as binary saves — a crash mid-write must
-    // never leave a half-written / truncated source file. (Was a bare fs::write = non-atomic.)
-    write_binary_with_backup(path, &bytes, expected_source_sha256)?;
+    // Atomic temp, fsync, rename, same as binary saves: a crash mid-write must never leave a
+    // half-written or truncated source file.
+    write_binary(path, &bytes, expected_source_sha256)?;
     Ok(WriteDocumentResult {
         encoding: written,
         source_sha256: source_sha256_bytes(&bytes),
@@ -439,11 +439,11 @@ pub fn write_bytes(path: &str, content_base64: &str) -> Result<(), String> {
     if bytes.len() as u64 > MAX_BINARY_BYTES {
         return Err("binary document is too large to save through this build".into());
     }
-    write_binary_with_backup(path, &bytes, None)
+    write_binary(path, &bytes, None)
 }
 
 /// Write already-decoded binary bytes back to a path with the same MAX_BINARY_BYTES cap and the
-/// same atomic backup-copy + temp-file + fsync + rename semantics as [`write_bytes`]. Used by
+/// same atomic temp-file + fsync + rename semantics as [`write_bytes`]. Used by
 /// `commit_pdf_save`, which already holds raw candidate bytes in-process — routing them through
 /// the base64 entry point would add a full-document encode+decode round-trip for no benefit.
 /// `MAX_BINARY_BASE64_CHARS` is irrelevant here: it only bounds the encoded IPC payload.
@@ -451,15 +451,15 @@ pub(crate) fn write_raw_bytes(path: &str, bytes: &[u8]) -> Result<(), String> {
     if bytes.len() as u64 > MAX_BINARY_BYTES {
         return Err("binary document is too large to save through this build".into());
     }
-    write_binary_with_backup(path, bytes, None)
+    write_binary(path, bytes, None)
 }
 
-fn write_binary_with_backup(
+fn write_binary(
     path: &str,
     bytes: &[u8],
     expected_source_sha256: Option<&str>,
 ) -> Result<(), String> {
-    write_atomic_with_backup(path, expected_source_sha256, |file| file.write_all(bytes))
+    write_atomic(path, expected_source_sha256, |file| file.write_all(bytes))
 }
 
 /// Preserve the original binary without decoding it or allocating a document-sized IPC buffer.
@@ -472,7 +472,7 @@ pub(crate) fn copy_document(source: &str, target: &str) -> Result<(), String> {
     if !metadata.is_file() {
         return Err("source document is not a regular file".into());
     }
-    write_atomic_with_backup(target, None, |target_file| {
+    write_atomic(target, None, |target_file| {
         let copied = std::io::copy(&mut source_file, target_file)?;
         if copied != metadata.len() || source_file.metadata()?.modified()? != metadata.modified()? {
             return Err(std::io::Error::other(
@@ -483,20 +483,18 @@ pub(crate) fn copy_document(source: &str, target: &str) -> Result<(), String> {
     })
 }
 
-fn write_atomic_with_backup(
+/// Atomic temp-file write through `rightkit_fs`. `durable: false` stops the crate from flushing
+/// after the replace, so the flush below runs before the recheck, as it always has, and no
+/// directory sync is added. Errors keep their old text: the bare OS error, or [`WRITE_CONFLICT`].
+fn write_atomic(
     path: &str,
     expected_source_sha256: Option<&str>,
     write: impl FnOnce(&mut std::fs::File) -> std::io::Result<()>,
 ) -> Result<(), String> {
     let path = Path::new(path);
-    let parent = path
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    let file_name = path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .ok_or_else(|| "path has no file name".to_string())?;
+    if path.file_name().and_then(|name| name.to_str()).is_none() {
+        return Err("path has no file name".to_string());
+    }
     let lock = destination_write_lock(path)?;
     let _guard = lock
         .lock()
@@ -507,102 +505,37 @@ fn write_atomic_with_backup(
             return Err(WRITE_CONFLICT.to_string());
         }
     }
-    let operation_id = NEXT_WRITE_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let timestamp = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|duration| duration.as_nanos())
-        .unwrap_or_default();
-    let suffix = format!("{}-{timestamp}-{operation_id}", std::process::id());
-    let backup = parent.join(format!(".{file_name}.vr-bak-{suffix}"));
-    let tmp = parent.join(format!(".{file_name}.vr-tmp-{suffix}"));
-
-    if path.exists() {
-        let mut source_file = std::fs::File::open(path).map_err(|e| e.to_string())?;
-        let mut backup_file = match std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&backup)
-        {
-            Ok(file) => file,
-            Err(error) => return Err(error.to_string()),
-        };
-        if let Err(error) =
-            std::io::copy(&mut source_file, &mut backup_file).and_then(|_| backup_file.sync_all())
-        {
-            drop(backup_file);
-            let _ = std::fs::remove_file(&backup);
-            return Err(error.to_string());
-        }
-    }
-
-    {
-        let mut file = match std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&tmp)
-        {
-            Ok(file) => file,
-            Err(error) => {
-                let _ = std::fs::remove_file(&backup);
-                return Err(error.to_string());
-            }
-        };
-        if let Err(error) = write(&mut file).and_then(|()| file.sync_all()) {
-            drop(file);
-            let _ = std::fs::remove_file(&tmp);
-            let _ = std::fs::remove_file(&backup);
-            return Err(error.to_string());
-        }
-    }
+    let options = AtomicWriteOptions {
+        durable: false,
+        ..AtomicWriteOptions::default()
+    };
+    // Dropping `writer` before `commit` removes the temp file, so every early return is clean.
+    let mut writer = AtomicWriter::create_with(path, options).map_err(atomic_error)?;
+    write(writer.file_mut()).map_err(|error| error.to_string())?;
+    writer
+        .file_mut()
+        .sync_all()
+        .map_err(|error| error.to_string())?;
 
     // Recheck after staging the complete candidate so the identity comparison is immediately
-    // before the atomic replacement. An external writer during backup or encoding must leave its
-    // bytes untouched rather than being overwritten by this save.
+    // before the atomic replacement. An external writer during encoding or flushing must leave
+    // its bytes untouched rather than being overwritten by this save.
     if let Some(expected) = expected_source_sha256 {
-        let current = match source_sha256_path(path) {
-            Ok(current) => current,
-            Err(_) => {
-                let _ = std::fs::remove_file(&tmp);
-                let _ = std::fs::remove_file(&backup);
-                return Err(WRITE_CONFLICT.to_string());
-            }
-        };
+        let current = source_sha256_path(path).map_err(|_| WRITE_CONFLICT.to_string())?;
         if current != expected {
-            let _ = std::fs::remove_file(&tmp);
-            let _ = std::fs::remove_file(&backup);
             return Err(WRITE_CONFLICT.to_string());
         }
     }
+    writer.commit().map_err(atomic_error)
+}
 
-    #[cfg(windows)]
-    let removed_target = if path.exists() {
-        match std::fs::remove_file(path) {
-            Ok(()) => true,
-            Err(error) => {
-                let _ = std::fs::remove_file(&tmp);
-                let _ = std::fs::remove_file(&backup);
-                return Err(error.to_string());
-            }
-        }
-    } else {
-        false
-    };
-    std::fs::rename(&tmp, path).map_err(|e| {
-        #[cfg(windows)]
-        if removed_target && backup.exists() {
-            if let Err(restore_error) = std::fs::copy(&backup, path) {
-                let _ = std::fs::remove_file(&tmp);
-                return format!("{}; failed to restore original: {}", e, restore_error);
-            }
-        }
-        let _ = std::fs::remove_file(&tmp);
-        let _ = std::fs::remove_file(&backup);
-        e.to_string()
-    })?;
-    if backup.exists() {
-        let _ = std::fs::remove_file(&backup);
+/// The text a failed atomic write reports: the OS error alone, as the local writer did, without
+/// the temp path that `FsError::Io` adds to its display text.
+fn atomic_error(error: FsError) -> String {
+    match error {
+        FsError::Io { source, .. } => source.to_string(),
+        other => other.to_string(),
     }
-    Ok(())
 }
 
 /// Read a document off disk. PDF/DOCX return metadata only; the webview streams bytes through a
