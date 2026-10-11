@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T14:14:23+0530
+Last updated: 2026-10-11T14:17:00+0530
 
 # ViewRight: pending to a build Adrian would call ready
 
@@ -8,7 +8,7 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 
 | # | Item | State |
 |---|---|---|
-| 1 | Sidebar freezes when a very large folder is on the path to the open file | done-unverified: three changes in `ExplorerTree.tsx` (memoised rows, batched mount, unchanged entries kept across re-lists); journey passes; full suite running before commit. Not yet proven on Windows, where the freeze was seen (#12) |
+| 1 | Sidebar freezes when a very large folder is on the path to the open file | done-unverified: three changes in `ExplorerTree.tsx`; journey passes; full suite running before commit (46 journeys passed, 0 failed so far). Not yet proven on Windows, where the freeze was seen (#12) |
 | 2 | Large-folder journey: active row not marked selected after opening from Recent | done: by design (a file shown in Pinned or Recent is selected there, not in Locations); journey now checks the row is in view |
 | 3 | TXT editor lifecycle journey flaky (4 of 8 on pre-port source) | done-unverified: fix pushed `d27805ca`; one full green run so far |
 | 4 | Browser-QA navigation timeout after Markdown edits | done-unverified: fix pushed `d27805ca`; one full green run at load 20 |
