@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T15:10:36+0530
+Last updated: 2026-10-11T15:13:19+0530
 
 # ViewRight: pending to a build Adrian would call ready
 
@@ -19,15 +19,15 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 
 | # | Item | State |
 |---|---|---|
-| 7 | Mac dev build of the current source installed in /Applications (installed app is from 2026-10-06) | in progress: first build failed in the compiler cache (broker infrastructure, with RustRight); one retry queued in the broker since 14:42. No third submission if it repeats |
-| 8 | "Tabs + Explorer shell redesign" | blocked on #7: lane confirmed all redesign code is in source since `4d7e0008`; only install and installed check remain |
+| 7 | Mac dev build of the current source installed in /Applications | done-unverified: retry passed; /Applications/ViewRight.app installed 2026-10-11 15:13 (0.1.165, unsigned dev build). Built from the working tree while fixes were uncommitted, so its exact front-end content is not pinned to a commit; rebuild from the commit after the third full run |
+| 8 | "Tabs + Explorer shell redesign" | in progress: installed with #7; installed check not yet done |
 | 9 | Windows dev build refreshed to the current head (installed one is `ebcf0feb`) | not started |
 
 ## Acceptance and qualification
 
 | # | Item | State |
 |---|---|---|
-| 10 | Installed native acceptance on Mac (redesigned shell, tabs, explorer, PDF edit, image, DOCX, Markdown, print) | blocked on #7 |
+| 10 | Installed native acceptance on Mac (redesigned shell, tabs, explorer, PDF edit, image, DOCX, Markdown, print) | not started: unblocked by #7 |
 | 11 | Installed native acceptance on Windows | blocked on #9 and on the sidebar fix (#1) or `rightkit-qa` 0.2.16 for automated runs |
 | 12 | Windows real-app PDF edit scenario (`src-tauri/qa-e2e`) | blocked on #1 or `rightkit-qa` 0.2.16 (QA home under a 21,333-entry temp folder) |
 | 13 | Installed-package acceptance with identity binding, both platforms | blocked on RightKit ledger #56 |

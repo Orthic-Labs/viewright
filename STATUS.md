@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T15:10:36+0530
+Last updated: 2026-10-11T15:13:19+0530
 
 # RightKit port status (port only; everything else is in PENDING.md)
 
@@ -82,7 +82,7 @@ Nothing from the port. (The sidebar freeze fix in the working tree is product wo
 | Windows | Real-app PDF edit scenario | Not passed: sidebar freeze under the QA home (see below); needs `rightkit-qa` 0.2.16 or the sidebar fix |
 | Both | Installed-package acceptance | None (RightKit ledger #56) |
 
-Installed builds: Windows (Dell) has dev build 0.1.165 from `ebcf0feb`, installed 2026-10-11 02:27. Mac `/Applications/ViewRight.app` is 0.1.165 dated 2026-10-06, which predates the port; a Mac dev build failed in the compiler cache (reported to RightKit); a retry is running.
+Installed builds: Windows (Dell) has dev build 0.1.165 from `ebcf0feb`, installed 2026-10-11 02:27. Mac `/Applications/ViewRight.app` is a dev build of the port installed 2026-10-11 15:13 (0.1.165), built from the working tree at port head `1010dd3c` plus uncommitted product fixes; no installed acceptance yet.
 
 ## Defects found during the port
 
