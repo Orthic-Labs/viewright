@@ -1,6 +1,6 @@
 # RightKit port status
 
-Updated: 2026-10-11 13:30 IST. Updated every turn while the port is in progress.
+Updated: 2026-10-11 13:40 IST. Updated every turn while the port is in progress.
 Baseline before the port: `27249b78`. Pushed head: `bdcb173f`. Port is **not complete**.
 
 ## Summary
@@ -84,6 +84,8 @@ Waiting on a full `pnpm test` run that exits 0 with 13 suites. Three runs on thi
 | Windows | Dev build of `ebcf0feb` compiled and installed; clippy and tests | Passed |
 | Windows | Real-app PDF edit scenario | Not passed: sidebar freeze under the QA home (see below); needs `rightkit-qa` 0.2.16 or the sidebar fix |
 | Both | Installed-package acceptance | None (RightKit ledger #56) |
+
+Installed builds: Windows (Dell) has dev build 0.1.165 from `ebcf0feb`, installed 2026-10-11 02:27. Mac `/Applications/ViewRight.app` is 0.1.165 dated 2026-10-06, which predates the port; the Mac dev build of the port was dropped by a broker restart and has not been re-run.
 
 ## Defects found during the port
 
