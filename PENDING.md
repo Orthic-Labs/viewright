@@ -1,4 +1,4 @@
-Last updated: 2026-10-12T01:23:54+0530
+Last updated: 2026-10-12T02:48:03+0530
 
 **Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
@@ -71,3 +71,4 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 | 39 | DevTools in shipped builds | done: already decided by Adrian (content DevTools stay; the shell is never inspectable) |
 | 40 | Page hang in the HTML visual-authoring journey (two 15 s timeouts in that journey on 2026-10-11) | in progress: not reproduced. Three reruns of that suite with the stack diagnostic: two clean passes (74 journeys), and one failure at a different place (the Markdown typing wait of item 6) while a Rust build was compiling. Both original timeouts also happened while heavy builds ran on the Mac (my own at 19:06; other chats' at 22:59, load 12). Working conclusion: load, not an app loop; the diagnostic stays in the harness to prove or disprove it next time. Rule for myself: no Mac build while a full front-end run is going |
 | 41 | Standing rules from RightKit (2026-10-11 late): memory-heavy Mac runs one at a time across chats and never left running; no test on the user's real data folder | done: recorded in STATUS.md; the real-data rule is enforced in the scenarios since `5ab9cd4d` |
+| 42 | No test may touch real user data (RightKit check after another app's unit tests wrote to a real folder) | in progress (uncommitted): one central folder resolver (`app_paths.rs`) that test builds force to a per-process temp root, used for the database, logs, PDF bench, WebView profile, cache repair and the sidebar's home; a guard test fails if any resolved folder is outside that root; a QA key keeps every folder in the QA home for real-app scenarios; the upgrade scenario builds its databases from schema-only fixtures and reads no real database. Finding: on Windows the real-app scenarios had been writing the debug app's log and WebView profile under the real per-user `ViewRightDev` folder. Clippy and 14 Rust tests pass; Mac scenarios running, then the Dell |
