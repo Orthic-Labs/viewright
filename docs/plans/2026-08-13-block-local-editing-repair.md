@@ -9,7 +9,7 @@ Assessed against the source on 2026-10-11. What shipped differs from this plan i
 
 1. HTML Interactive double-click. Shipped: the preview switches to Safe, then the block editor opens (`src/documents/html/HtmlDocument.tsx`, the Interactive entry path). The plan asked for inline editing with no mode switch. Decision: accept as shipped. Editing under Safe means no page scripts run under an open edit. The plan's "Interactive opens inline" items in "HTML repair" are replaced by this. Still to do: make the switch visible to the user instead of silent.
 2. Ambiguous or runtime-only HTML targets. Shipped: a toast only. Decision: add an "Edit in Source" action, so the user has somewhere to go. Still to do.
-3. Mounted tabs. Shipped: up to 8 live tabs, weighted most-recent (`src/app/tabMountPolicy.ts`, `LIVE_TAB_LIMIT`). The plan said active plus one. Decision: keep 8. Still to do: record the measured memory per mounted tab beside the constant so the number has a reason.
+3. Mounted tabs. Shipped: up to 8 live tabs, weighted most-recent (`src/app/tabMountPolicy.ts`, `LIVE_TAB_LIMIT`). The plan said active plus one. Decision: keep 8. Measured 2026-10-11 and recorded beside the constant: about 0.24 MB of JS heap per live plain-text tab and 0.03 MB per shelled one (hidden Chrome, after a forced collection). Heavy formats and native WebView memory are not yet measured.
 
 Also decided on 2026-10-11: when an HTML file changes on disk while a block draft with typed text is open, the draft is kept and marked stale, as Markdown does; typed text is never discarded silently (shipped in `1ae05c5c`).
 

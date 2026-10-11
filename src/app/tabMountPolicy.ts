@@ -18,6 +18,12 @@ export const ORDINARY_LIVE_PANE_LIMIT = 2;
 // (docx-editor, pdf-document, html-iframe, image-viewer, …) consumes more of it than a light or
 // medium one, so heavyweight background panes shell sooner than lightweight ones at the same MRU
 // rank. This makes the limit resource-aware without lowering it — VR-P0-4.
+//
+// Measured 2026-10-11 by `runTabLivenessWindow` (scripts/qa-resources-e2e.mjs, receipt
+// `memoryPerTab`; hidden Chrome, JS heap after a forced collection, plain-text tabs only): a live
+// text tab costs about 0.24 MB of heap and a shelled one about 0.03 MB, so 50 tabs with 8 live sit
+// at 11.1 MB against 8.0 MB for one tab. Heavy formats (PDF, DOCX, HTML frames) and native WebView
+// memory are not in that figure; they are why the budget is weighted rather than raised.
 export const LIVE_TAB_LIMIT = 8;
 
 /** Heavy documents consume more of the MRU budget than light/medium ones, so they age out sooner. */

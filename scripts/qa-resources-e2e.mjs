@@ -14,6 +14,8 @@ import { workflowActions } from "./qa-workflow-actions.mjs";
 const ACTIVE = '[data-vr-pane-state="active"]';
 const SELECTED = '[data-vr-tab-path][aria-selected="true"]';
 const LIVE_TAB_LIMIT = 8;
+// Walk points where the per-tab memory receipt is sampled (the 1-tab point is taken at launch).
+const MEMORY_WALK_TABS = [LIVE_TAB_LIMIT, 20, 50];
 const PATHS = {
   txt: "D:\\ViewRight QA\\scratch.txt",
   html: "D:\\ViewRight QA\\local-preview.html",
@@ -134,6 +136,38 @@ async function freshLaunch(cdp, navigate, doc) {
 
 const census = (cdp) => evaluateJson(cdp, "resource census", "window.__viewrightResourceCensus()");
 
+// Used JS heap after a forced collection, in MB rounded to one decimal, so garbage from an earlier
+// sample does not inflate the next one.
+async function heapUsedMb(cdp) {
+  await cdp.send("HeapProfiler.enable");
+  await cdp.send("HeapProfiler.collectGarbage");
+  const { usedSize } = await cdp.send("Runtime.getHeapUsage");
+  return Math.round((usedSize / (1024 * 1024)) * 10) / 10;
+}
+
+// DOM node count from the Memory domain; null when it does not answer, so it never fails the journey.
+async function domNodeCount(cdp) {
+  try {
+    const { nodes } = await cdp.send("Memory.getDOMCounters");
+    return typeof nodes === "number" ? nodes : null;
+  } catch {
+    return null;
+  }
+}
+
+// One settled point of a walk. Live comes from the same census the walk asserts on; shelled is every
+// open tab without a live router.
+async function memorySample(cdp, tabs) {
+  const { live } = await census(cdp);
+  return {
+    tabs,
+    live,
+    shelled: tabs - live,
+    heapMb: await heapUsedMb(cdp),
+    domNodes: await domNodeCount(cdp),
+  };
+}
+
 // Revisit warmth, MRU window bound, plateau under a long walk, and rapid-switch convergence.
 export async function runTabLivenessWindow(cdp, navigate) {
   const ui = workflowActions(cdp);
@@ -141,6 +175,8 @@ export async function runTabLivenessWindow(cdp, navigate) {
   await freshLaunch(cdp, navigate, "txt");
   const a = PATHS.txt;
   await waitFor(cdp, "launch pane live", `document.querySelector('${ACTIVE} .cm-content')`);
+  await settled(cdp);
+  const memorySamples = [await memorySample(cdp, 1)];
 
   // A -> B -> C -> A: A is still a live router while C is active, so revisiting never cold-mounts.
   await newTextTab(cdp, ui, 2);
@@ -177,6 +213,7 @@ export async function runTabLivenessWindow(cdp, navigate) {
       `live count ${live.length} at ${tabCount} tabs`,
     );
     plateauChecks += 1;
+    if (MEMORY_WALK_TABS.includes(tabCount)) memorySamples.push(await memorySample(cdp, tabCount));
   }
   const expectedLive = recent.slice(0, LIVE_TAB_LIMIT);
   assert(
@@ -193,6 +230,35 @@ export async function runTabLivenessWindow(cdp, navigate) {
     `census plateau ${JSON.stringify(walked)}`,
   );
   receipt.plateau = { tabs: tabCount, live: liveSet(states).length, plateauChecks };
+
+  // Per-tab heap from the walk samples. Every tab opened by this journey is a TXT CodeMirror pane
+  // (the launched scratch.txt plus untitled text buffers), so these are light-document numbers only.
+  const [oneTab, limitTabs, maxTabs] = [1, LIVE_TAB_LIMIT, 50].map((tabs) =>
+    memorySamples.find((sample) => sample.tabs === tabs),
+  );
+  assert(
+    memorySamples.length === 4 &&
+      [oneTab, limitTabs, maxTabs].every(Boolean) &&
+      memorySamples.every(
+        (sample) =>
+          Number.isFinite(sample.heapMb) &&
+          (sample.domNodes === null || Number.isFinite(sample.domNodes)),
+      ),
+    `memory samples missing or not finite: ${JSON.stringify(memorySamples)}`,
+  );
+  const roundTo2 = (value) => Math.round(value * 100) / 100;
+  const heapPerLiveTabMb = roundTo2((limitTabs.heapMb - oneTab.heapMb) / (LIVE_TAB_LIMIT - 1));
+  const heapPerShelledTabMb = roundTo2((maxTabs.heapMb - limitTabs.heapMb) / maxTabs.shelled);
+  assert(
+    Number.isFinite(heapPerLiveTabMb) && Number.isFinite(heapPerShelledTabMb),
+    `per-tab memory not finite: ${heapPerLiveTabMb}, ${heapPerShelledTabMb}`,
+  );
+  receipt.memoryPerTab = {
+    formatMix: { txt: maxTabs.tabs },
+    samples: memorySamples,
+    heapPerLiveTabMb,
+    heapPerShelledTabMb,
+  };
 
   // Rapid switching inside one frame converges on the final MRU window (superseded work cancelled).
   const strip = await tabPaths(cdp);
