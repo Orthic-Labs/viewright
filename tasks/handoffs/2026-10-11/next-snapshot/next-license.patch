@@ -1,0 +1,579 @@
+diff --git a/src-tauri/src/commands/license.rs b/src-tauri/src/commands/license.rs
+--- a/src-tauri/src/commands/license.rs	2026-10-11 22:27:54
++++ b/src-tauri/src/commands/license.rs	2026-10-11 22:29:27
+@@ -1,6 +1,7 @@
+ use std::{
++    path::PathBuf,
+     sync::LazyLock,
+-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
++    time::{Duration, SystemTime, UNIX_EPOCH},
+ };
+ 
+ #[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
+@@ -10,8 +11,10 @@
+ #[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+ use rightkit_license::ClockDecodeError;
+ use rightkit_license::{
+-    ClockDecision, ClockState, Entitlement, Lifecycle, LifecyclePolicy, VerifyError,
+-    CLOCK_ROLLBACK_TOLERANCE_SECS, CLOCK_WRITE_INTERVAL_SECS,
++    AntiRollbackClock, ClockError, ClockReading, ClockState, ClosureClockStore,
++    ClosureClockStoreError, LicenseRequirement, Lifecycle, LifecycleContext, LifecycleMessages,
++    ProcessAnchor, RefreshJudgement, RefreshParams, RefreshRejection, RefreshResponse,
++    RejectedToken, StoredCredential, TokenKeptReason, VerifyError, CLOCK_ROLLBACK_TOLERANCE_SECS,
+ };
+ #[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+ use rightkit_secrets::{Config, Interaction, Namespace, Secret, Store, WindowsTarget};
+@@ -34,27 +37,32 @@
+ #[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+ const CLOCK_USER: &str = "highest-seen-unix";
+ const LICENSE_REFRESH_URL: &str = "https://viewright.cc/v1/licenses/refresh";
++const SIGNED_LICENSE_REQUIRED: &str = "A current signed update license is required.";
++const LICENSE_EXPIRED: &str = "The signed update license has expired.";
++const LICENSE_LIFECYCLE_INVALID: &str = "The signed update-license lifecycle is invalid.";
++const LICENSE_ISSUED_IN_THE_FUTURE: &str = "The license issue time is later than the device clock.";
++const LICENSE_NOT_ACTIVE: &str = "The server no longer considers this update license active.";
++const CLOCK_MISSING: &str =
++    "secure license clock is missing; correct the clock and reactivate online";
+ 
+-struct ProcessClockAnchor {
+-    id: String,
+-    started: Instant,
+-    wall_at_start: i64,
+-}
++type ClockGet = fn() -> Result<Option<ClockState>, String>;
++type ClockSet = fn(&ClockState) -> Result<(), String>;
++type LicenseClockError = ClockError<ClosureClockStoreError<String>>;
+ 
+-static PROCESS_CLOCK: LazyLock<ProcessClockAnchor> = LazyLock::new(|| {
+-    let wall_at_start = system_now_unix().unwrap_or_default();
+-    let mut nonce = [0_u8; 16];
+-    let _ = getrandom::fill(&mut nonce);
+-    let nonce = nonce
+-        .iter()
+-        .map(|byte| format!("{byte:02x}"))
+-        .collect::<String>();
+-    ProcessClockAnchor {
+-        id: format!("{}-{wall_at_start}-{nonce}", std::process::id()),
+-        started: Instant::now(),
+-        wall_at_start,
+-    }
+-});
++/// The anti-rollback clock for this process. The ledger stays in the keychain entry ViewRight has
++/// always used; the store serialises every read-compare-write on an OS lock so a second process
++/// (or a second launch) cannot move the trusted mark backwards.
++static CLOCK: LazyLock<AntiRollbackClock<ClosureClockStore<ClockGet, ClockSet>>> =
++    LazyLock::new(|| {
++        AntiRollbackClock::new(
++            ClosureClockStore::new(
++                clock_lock_path(),
++                clock_get as ClockGet,
++                clock_set as ClockSet,
++            ),
++            ProcessAnchor::new(system_now_unix().unwrap_or_default()),
++        )
++    });
+ 
+ #[derive(Debug, Clone, Serialize, Deserialize)]
+ #[serde(rename_all = "camelCase")]
+@@ -331,11 +339,9 @@
+         .get()
+         .map_err(ViewRightError::Keyring)?
+         .is_some_and(|current| current.license_clock_initialized);
+-    let prior_clock = read_license_clock()?;
++    let prior_clock = CLOCK.load().map_err(clock_error)?;
+     if clock_was_initialized && prior_clock.is_none() {
+-        return Err(ViewRightError::Keyring(
+-            "secure license clock is missing; correct the clock and reactivate online".to_string(),
+-        ));
++        return Err(ViewRightError::Keyring(CLOCK_MISSING.to_string()));
+     }
+     if let Some(token) = value.signed_token.as_deref() {
+         if prior_clock.is_none() {
+@@ -356,15 +362,11 @@
+                     "initial signed license does not grant paid updates".to_string(),
+                 ));
+             }
+-            persist_license_clock(
+-                &ClockState {
+-                    highest_seen: system_now_unix()?.max(claims.iat),
+-                    trusted_process: PROCESS_CLOCK.id.clone(),
+-                    last_server_iat: claims.iat,
+-                },
+-                None,
+-                true,
+-            )?;
++            // First anchor: the ledger starts at the later of the wall clock and the token's
++            // issue time. `iat` is signed but not fresh, so it alone could set the clock back.
++            CLOCK
++                .reanchor(claims.iat, system_now_unix()?, false)
++                .map_err(clock_error)?;
+         }
+         value.license_clock_initialized = true;
+     } else {
+@@ -405,28 +407,35 @@
+             false,
+             None,
+             None,
+-            Some("A current signed update license is required.".to_string()),
++            Some(SIGNED_LICENSE_REQUIRED.to_string()),
+         ));
+     };
+     let device_id = native_device_id()?;
++    // An unreadable payload stays a command error, not an `invalid` snapshot: the settings screen
++    // refreshes online on `invalid` and not on a storage error.
+     let claims = signed_lifecycle_claims(token)?;
+-    let prior_clock = read_license_clock()?;
+-    if license.license_clock_initialized && prior_clock.is_none() {
+-        return Err(ViewRightError::Keyring(
+-            "secure license clock is missing; correct the clock and reactivate online".to_string(),
+-        ));
+-    }
+-    let (effective_now, next_clock) = match rightkit_license::reconcile_clock(
++    let requirement = LicenseRequirement::pro();
++    let context = LifecycleContext::new(&LICENSE_PUBKEY, "viewright", &device_id)
++        .with_requirement(&requirement)
++        .with_messages(lifecycle_messages());
++    let report = rightkit_license::evaluate_lifecycle(
++        &context,
++        &*CLOCK,
++        StoredCredential::Signed {
++            token,
++            clock_initialized: license.license_clock_initialized,
++        },
+         now_unix,
+-        monotonic_now_unix(),
+-        &PROCESS_CLOCK.id,
+-        prior_clock.as_ref(),
+-    ) {
+-        ClockDecision::Trusted {
+-            effective_now,
+-            next,
+-        } => (effective_now, next),
+-        ClockDecision::Rollback { highest_seen } => {
++    )
++    .map_err(clock_error)?;
++
++    if report.lifecycle == Lifecycle::Invalid && report.entitlement.is_none() {
++        // The token failed authentication. The shared evaluator authenticates before it reads the
++        // clock; ViewRight judges the clock first, so a missing or rolled-back clock still wins.
++        let reading = CLOCK
++            .reconcile(now_unix, license.license_clock_initialized)
++            .map_err(clock_error)?;
++        if let ClockReading::Rollback { highest_seen } = reading {
+             return Ok(lifecycle_snapshot(
+                 "clock_repair_required",
+                 false,
+@@ -437,120 +446,120 @@
+                 )),
+             ));
+         }
+-    };
+-
+-    let verified = match rightkit_license::verify_token(
+-        token,
+-        &LICENSE_PUBKEY,
+-        "viewright",
+-        &device_id,
+-        effective_now,
+-    ) {
+-        Ok(entitlement) => entitlement,
+-        Err(VerifyError::Expired { .. }) => rightkit_license::verify_token(
+-            token,
+-            &LICENSE_PUBKEY,
+-            "viewright",
+-            &device_id,
+-            claims.exp.saturating_sub(1),
+-        )
+-        .map_err(|error| {
+-            ViewRightError::Other(format!("license lifecycle verification failed: {error}"))
+-        })?,
+-        Err(error) => {
+-            return Ok(lifecycle_snapshot(
+-                "invalid",
+-                false,
+-                Some(claims.exp),
+-                claims.confirmation_due_at,
+-                Some(error.to_string()),
+-            ));
+-        }
+-    };
+-
+-    if !verified.is_pro() {
+         return Ok(lifecycle_snapshot(
+-            "free",
+-            false,
+-            Some(claims.exp),
+-            claims.confirmation_due_at,
+-            None,
+-        ));
+-    }
+-    if effective_now.saturating_add(CLOCK_ROLLBACK_TOLERANCE_SECS) < claims.iat {
+-        return Ok(lifecycle_snapshot(
+             "invalid",
+             false,
+             Some(claims.exp),
+             claims.confirmation_due_at,
+-            Some("The license issue time is later than the device clock.".to_string()),
++            report.message,
+         ));
+     }
+ 
+-    persist_license_clock(&next_clock, prior_clock.as_ref(), false)?;
+-    if !license.license_clock_initialized {
++    let mut message = report.message.clone();
++    if let (Lifecycle::Invalid, Some(entitlement), Some(effective_now)) = (
++        report.lifecycle,
++        report.entitlement.as_ref(),
++        report.effective_now,
++    ) {
++        // A token issued after the device clock keeps the text `verify_token` gave it.
++        if effective_now.saturating_add(CLOCK_ROLLBACK_TOLERANCE_SECS) < entitlement.iat {
++            message = Some(
++                VerifyError::NotYetValid {
++                    iat: entitlement.iat,
++                    now: effective_now,
++                }
++                .to_string(),
++            );
++        }
++    }
++
++    // The evaluator has committed the clock on every path that reaches classification.
++    if report.clock_initialized && !license.license_clock_initialized {
+         license.license_clock_initialized = true;
+         LICENSE_STORE
+             .set(&license)
+             .map_err(ViewRightError::Keyring)?;
+     }
+-    let mut snapshot = classify_signed_lifecycle(&verified, effective_now);
+-    snapshot.entitlement_id = Some(claims.id);
++    let mut snapshot = lifecycle_snapshot(
++        report.lifecycle.snapshot_kind(),
++        report.grants_access(),
++        report.expires_at,
++        report.confirmation_due_at,
++        message,
++    );
++    if !matches!(
++        report.lifecycle,
++        Lifecycle::Unlicensed | Lifecycle::Invalid | Lifecycle::ClockRepairRequired
++    ) {
++        snapshot.entitlement_id = Some(claims.id);
++    }
+     Ok(snapshot)
+ }
+ 
+-fn read_license_clock() -> Result<Option<ClockState>, ViewRightError> {
++/// ViewRight's own texts for the shared lifecycle report. The migration state is never produced
++/// here, and the clock-repair and invalid-token texts stay the shared defaults, which already read
++/// the way ViewRight's did.
++#[allow(clippy::field_reassign_with_default)]
++fn lifecycle_messages() -> LifecycleMessages {
++    // `LifecycleMessages` is non-exhaustive, so it cannot be built with a struct literal.
++    let mut messages = LifecycleMessages::default();
++    messages.revoked = Some(LICENSE_NOT_ACTIVE);
++    messages.unsigned = Some(SIGNED_LICENSE_REQUIRED);
++    messages.issued_in_the_future = Some(LICENSE_ISSUED_IN_THE_FUTURE);
++    messages.expired = Some(LICENSE_EXPIRED);
++    messages.invalid_lifecycle = Some(LICENSE_LIFECYCLE_INVALID);
++    messages
++}
++
++fn clock_error(error: LicenseClockError) -> ViewRightError {
++    match error {
++        ClockError::Missing => ViewRightError::Keyring(CLOCK_MISSING.to_string()),
++        // The keychain closure's own text, as before the shared store.
++        ClockError::Storage(ClosureClockStoreError::Store(message)) => {
++            ViewRightError::Keyring(message)
++        }
++        other => ViewRightError::Keyring(other.to_string()),
++    }
++}
++
++/// The lock file sits beside the database, in the app's own data directory.
++fn clock_lock_path() -> PathBuf {
++    crate::persistence::db_path().with_file_name("license-clock.lock")
++}
++
++fn clock_get() -> Result<Option<ClockState>, String> {
+     #[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
+     {
+         EPHEMERAL_CLOCK
+             .lock()
+-            .map_err(|_| ViewRightError::Keyring("ephemeral license clock lock poisoned".into()))
++            .map_err(|_| "ephemeral license clock lock poisoned".to_string())
+             .map(|value| value.clone())
+     }
+ 
+     #[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+     {
+-        let Some(raw) = secure_get(license_clock_entry(), CLOCK_USER, "license clock")
+-            .map_err(ViewRightError::Keyring)?
+-        else {
++        let Some(raw) = secure_get(license_clock_entry(), CLOCK_USER, "license clock")? else {
+             return Ok(None);
+         };
+         // The shared decoder reads both the v1 JSON record and the original bare-integer record.
+         ClockState::decode(&raw)
+             .map(Some)
+             .map_err(|error| match error {
+-                ClockDecodeError::UnsupportedVersion(_) => ViewRightError::Keyring(
+-                    "stored license clock has an unsupported version".to_string(),
+-                ),
+-                ClockDecodeError::Malformed => {
+-                    ViewRightError::Keyring("stored license clock is malformed".into())
++                ClockDecodeError::UnsupportedVersion(_) => {
++                    "stored license clock has an unsupported version".to_string()
+                 }
++                ClockDecodeError::Malformed => "stored license clock is malformed".to_string(),
+             })
+     }
+ }
+ 
+-fn persist_license_clock(
+-    next: &ClockState,
+-    prior: Option<&ClockState>,
+-    force: bool,
+-) -> Result<(), ViewRightError> {
+-    if !force {
+-        if let Some(prior) = prior {
+-            let identity_changed = next.trusted_process != prior.trusted_process;
+-            let server_iat_changed = next.last_server_iat != prior.last_server_iat;
+-            let interval_elapsed =
+-                next.highest_seen >= prior.highest_seen.saturating_add(CLOCK_WRITE_INTERVAL_SECS);
+-            if !identity_changed && !server_iat_changed && !interval_elapsed {
+-                return Ok(());
+-            }
+-        }
+-    }
+-
++fn clock_set(state: &ClockState) -> Result<(), String> {
+     #[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
+     {
+-        *EPHEMERAL_CLOCK.lock().map_err(|_| {
+-            ViewRightError::Keyring("ephemeral license clock lock poisoned".into())
+-        })? = Some(next.clone());
++        *EPHEMERAL_CLOCK
++            .lock()
++            .map_err(|_| "ephemeral license clock lock poisoned".to_string())? =
++            Some(state.clone());
+         Ok(())
+     }
+ 
+@@ -559,18 +568,12 @@
+         secure_set(
+             license_clock_entry(),
+             CLOCK_USER,
+-            &next.encode(),
++            &state.encode(),
+             "license clock",
+         )
+-        .map_err(ViewRightError::Keyring)
+     }
+ }
+ 
+-fn monotonic_now_unix() -> i64 {
+-    let elapsed = i64::try_from(PROCESS_CLOCK.started.elapsed().as_secs()).unwrap_or(i64::MAX);
+-    PROCESS_CLOCK.wall_at_start.saturating_add(elapsed)
+-}
+-
+ fn signed_lifecycle_claims(token: &str) -> Result<SignedLifecycleClaims, ViewRightError> {
+     let payload = token
+         .split_once('.')
+@@ -583,25 +586,6 @@
+         .map_err(|error| ViewRightError::Other(format!("license payload parse error: {error}")))
+ }
+ 
+-/// Classifies an entitlement that `verify_token` already accepted. The shared classifier keeps the
+-/// default policy (hard expiry, no grace), so `Grace` is unreachable; `snapshot_kind` returns the
+-/// wire strings the renderer already keys on.
+-fn classify_signed_lifecycle(entitlement: &Entitlement, now_unix: i64) -> LicenseLifecycleSnapshot {
+-    let lifecycle = entitlement.lifecycle(now_unix, &LifecyclePolicy::default());
+-    let message = match lifecycle {
+-        Lifecycle::Expired => Some("The signed update license has expired.".to_string()),
+-        Lifecycle::Invalid => Some("The signed update-license lifecycle is invalid.".to_string()),
+-        _ => None,
+-    };
+-    lifecycle_snapshot(
+-        lifecycle.snapshot_kind(),
+-        lifecycle.grants_access(),
+-        Some(entitlement.exp),
+-        entitlement.confirmation_due_at,
+-        message,
+-    )
+-}
+-
+ fn lifecycle_snapshot(
+     kind: &'static str,
+     is_pro: bool,
+@@ -636,8 +620,9 @@
+     // activation token is still a server-issued refresh credential, so allow one online
+     // bootstrap and establish both pieces only after the returned token verifies locally.
+     let old_signed_token = license.signed_token.clone();
+-    let prior_clock = read_license_clock()?;
+-    if license.license_clock_initialized && prior_clock.is_none() {
++    let clock_initialized = license.license_clock_initialized;
++    let prior_clock = CLOCK.load().map_err(clock_error)?;
++    if clock_initialized && prior_clock.is_none() {
+         return Err(ViewRightError::Keyring(
+             "secure license clock is missing; reactivate before online repair".to_string(),
+         ));
+@@ -673,48 +658,62 @@
+     let response: LicenseRefreshResponse = serde_json::from_str(&body).map_err(|error| {
+         ViewRightError::Other(format!("license refresh response is malformed: {error}"))
+     })?;
+-    if response.status != "active" {
+-        return Err(ViewRightError::Other(response.message.unwrap_or_else(
+-            || "The server no longer considers this update license active.".to_string(),
+-        )));
+-    }
+ 
+-    let signed_token = response
+-        .signed_token
+-        .clone()
+-        .filter(|value| !value.trim().is_empty())
+-        .ok_or_else(|| {
+-            ViewRightError::Other(
+-                "The active refresh response did not include a signed token.".to_string(),
+-            )
+-        })?;
+-    if old_signed_token.as_deref() == Some(signed_token.as_str()) {
+-        return Err(ViewRightError::Other(
+-            "The server returned a replayed signed update-license token.".to_string(),
+-        ));
+-    }
+-    let claims = signed_lifecycle_claims(&signed_token)?;
+-    let verified = rightkit_license::verify_token(
+-        &signed_token,
++    // The shared judgement decides status, replay of the cached token, authentication, lifecycle at
++    // the token's own issue time, the paid tier and the replay guard, in that order.
++    let wall_now = system_now_unix()?;
++    let requirement = LicenseRequirement::pro();
++    let mut params = RefreshParams::new(
+         &LICENSE_PUBKEY,
+         "viewright",
+         &device_id,
+-        claims.iat,
+-    )
+-    .map_err(|error| {
+-        ViewRightError::Other(format!("fresh license token verification failed: {error}"))
+-    })?;
+-    if !verified.is_pro() || !classify_signed_lifecycle(&verified, verified.iat).is_pro {
+-        return Err(ViewRightError::Other(
+-            "The fresh signed token does not grant active paid updates.".to_string(),
+-        ));
+-    }
+-    let next_clock = refresh_clock_from_server(claims.iat, &PROCESS_CLOCK.id, prior_clock.as_ref())
+-        .ok_or_else(|| {
+-            ViewRightError::Other(
+-                "The server returned an old or replayed license timestamp.".to_string(),
+-            )
+-        })?;
++        &activation_token,
++        wall_now,
++    );
++    params.cached_token = old_signed_token.as_deref();
++    params.clock_initialized = clock_initialized;
++    params.requirement = Some(&requirement);
++    let judged = RefreshResponse {
++        status: response.status.clone(),
++        signed_token: response.signed_token.clone(),
++        message: response.message.clone(),
++        extra: serde_json::Map::new(),
++    };
++    let (signed_token, server_iat) =
++        match rightkit_license::judge_refresh_response(&params, &judged, prior_clock.as_ref()) {
++            RefreshJudgement::ReplaceToken {
++                token, entitlement, ..
++            } => (token, entitlement.iat),
++            RefreshJudgement::Revoked { message } => {
++                return Err(ViewRightError::Other(
++                    message.unwrap_or_else(|| LICENSE_NOT_ACTIVE.to_string()),
++                ));
++            }
++            RefreshJudgement::NoNewToken { reason } => {
++                return Err(ViewRightError::Other(match reason {
++                    TokenKeptReason::ServerReturnedSameToken => {
++                        "The server returned a replayed signed update-license token.".to_string()
++                    }
++                    _ => "The active refresh response did not include a signed token.".to_string(),
++                }));
++            }
++            RefreshJudgement::Rejected { rejection, token } => {
++                return Err(ViewRightError::Other(refresh_rejection_message(
++                    &rejection, token,
++                )));
++            }
++            RefreshJudgement::LedgerMissing => {
++                return Err(ViewRightError::Keyring(
++                    "secure license clock is missing; reactivate before online repair".to_string(),
++                ));
++            }
++            // A judgement this build does not know is refused.
++            _ => {
++                return Err(ViewRightError::Other(
++                    "The refresh response could not be judged.".to_string(),
++                ));
++            }
++        };
+ 
+     license.status = "active".to_string();
+     license.signed_token = Some(signed_token);
+@@ -727,25 +726,42 @@
+     license.message = response.message;
+     license.license_clock_initialized = true;
+ 
+-    // Clock first: interruption between writes can only fail closed.
+-    persist_license_clock(&next_clock, prior_clock.as_ref(), true)?;
++    // Clock first: interruption between writes can only fail closed. The re-anchor is planned
++    // again against the ledger as it is now, so a newer anchor written meanwhile is not overwritten.
++    CLOCK
++        .reanchor(server_iat, wall_now, clock_initialized)
++        .map_err(|error| match error {
++            ClockError::ReplayedAnchor { .. } => ViewRightError::Other(
++                "The server returned an old or replayed license timestamp.".to_string(),
++            ),
++            other => clock_error(other),
++        })?;
+     LICENSE_STORE.set(&license).map_err(ViewRightError::Keyring)
+ }
+ 
+-fn refresh_clock_from_server(
+-    server_iat: i64,
+-    process_id: &str,
+-    prior: Option<&ClockState>,
+-) -> Option<ClockState> {
+-    // Replay guard: a re-anchor must be strictly newer than the last accepted server time.
+-    if prior.is_some_and(|prior| server_iat <= prior.last_server_iat) {
+-        return None;
++/// The refusal text for a refresh reply the server called active but the judgement rejected.
++/// Authentication, expiry and lifecycle failures keep the `verify_token` wording they always had.
++fn refresh_rejection_message(rejection: &RefreshRejection, token: Option<RejectedToken>) -> String {
++    match (rejection, token) {
++        (RefreshRejection::InvalidToken(error), _) => {
++            format!("fresh license token verification failed: {error}")
++        }
++        (RefreshRejection::NotActive(_), Some(claims)) => {
++            let error = if claims.iat >= claims.exp {
++                VerifyError::Expired {
++                    exp: claims.exp,
++                    now: claims.iat,
++                }
++            } else {
++                VerifyError::InvalidLifecycle
++            };
++            format!("fresh license token verification failed: {error}")
++        }
++        (RefreshRejection::ReplayedServerTime { .. }, _) => {
++            "The server returned an old or replayed license timestamp.".to_string()
++        }
++        _ => "The fresh signed token does not grant active paid updates.".to_string(),
+     }
+-    Some(ClockState {
+-        highest_seen: server_iat,
+-        trusted_process: process_id.to_string(),
+-        last_server_iat: server_iat,
+-    })
+ }
+ 
+ #[tauri::command]

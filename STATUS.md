@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T22:28:28+0530
+Last updated: 2026-10-11T22:30:30+0530
 
 **Resumed 2026-10-11 18:33. From 20:10: the 8 items blocked on unpublished Rust crates proceed now through the sanctioned `[patch.crates-io]` override to the RightKit consumer snapshot (RightKit commit 63820178), each marked `# RIGHTKIT OVERRIDE`; `rightkit-secrets` stays on published 0.1.2.**
 
@@ -72,6 +72,8 @@ RightKit crates not yet on crates.io resolve from `rk-snapshot/` (copy of RightK
 | `rightkit-secrets` | stays on published 0.1.2 | by instruction |
 
 ## To adopt when RightKit announces the next snapshot (ledger 161 to 163; written upstream, not yet compiled)
+
+ViewRight's side is pre-written as three patches in `tasks/handoffs/2026-10-11/next-snapshot/` (crash and save recheck, the four shell pieces, license refresh and clock). They apply cleanly together on the current head. None is applied, compiled or tested: they were written against RightKit's uncompiled working tree. Adoption = refresh `rk-snapshot/`, apply, compile, run Rust tests, the real-app scenarios on both machines and the full front-end suite, then commit.
 
 | Local code to remove | RightKit API to use |
 |---|---|
