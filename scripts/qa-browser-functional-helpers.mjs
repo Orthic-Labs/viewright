@@ -161,6 +161,17 @@ export async function evaluateJson(cdp, label, expression) {
   return JSON.parse(await evaluate(cdp, label, `JSON.stringify(${expression})`));
 }
 
+// Describes a node found a moment ago. A preview frame that reloads between the lookup and this
+// call takes its node id with it; that is "not there yet", so the caller's own polling retries.
+export async function describeLiveNode(cdp, nodeId) {
+  try {
+    return await cdp.send("DOM.describeNode", { nodeId });
+  } catch (error) {
+    if (/Could not find node with given id/.test(String(error))) return { node: {} };
+    throw error;
+  }
+}
+
 export async function waitFor(cdp, label, expression, timeoutMs = 45_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {

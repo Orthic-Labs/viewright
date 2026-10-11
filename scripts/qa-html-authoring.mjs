@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import {
+  describeLiveNode,
   evaluateJson,
   key,
   mouseClick,
@@ -816,7 +817,7 @@ async function runHtmlH1LifecycleFixture(
         selector: interactive,
       });
       if (!nodeId) return { result: { value: false } };
-      const { node } = await cdp.send("DOM.describeNode", { nodeId });
+      const { node } = await describeLiveNode(cdp, nodeId);
       if (!node.frameId) return { result: { value: false } };
       const { targetInfos } = await cdp.send("Target.getTargets");
       const target = targetInfos.find((t) => t.type === "iframe" && t.targetId === node.frameId);

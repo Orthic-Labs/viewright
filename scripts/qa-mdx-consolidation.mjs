@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import {
+  describeLiveNode,
   evaluate,
   evaluateJson,
   key,
@@ -31,7 +32,7 @@ async function observeMdx(cdp, expression) {
     selector: `[data-vr-pane-state="active"] ${PREVIEW}`,
   });
   if (!nodeId) return null;
-  const { node } = await cdp.send("DOM.describeNode", { nodeId });
+  const { node } = await describeLiveNode(cdp, nodeId);
   const frameId = node.frameId;
   if (!frameId) return null;
 

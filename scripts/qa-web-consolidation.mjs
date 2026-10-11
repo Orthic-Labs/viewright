@@ -1,6 +1,12 @@
 import { createServer } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
-import { evaluateJson, key, mouseClick, waitFor } from "./qa-browser-functional-helpers.mjs";
+import {
+  describeLiveNode,
+  evaluateJson,
+  key,
+  mouseClick,
+  waitFor,
+} from "./qa-browser-functional-helpers.mjs";
 import { workflowActions } from "./qa-workflow-actions.mjs";
 
 // Observe loopback content through its real iframe target. Page.Runtime cannot read this document
@@ -12,11 +18,13 @@ async function observeChild(cdp, expression) {
     selector: '[data-vr-pane-state="active"] iframe[title="Live URL preview"]',
   });
   if (!nodeId) return null;
-  const { node } = await cdp.send("DOM.describeNode", { nodeId });
+  const { node } = await describeLiveNode(cdp, nodeId);
   const frameId = node.frameId;
   if (!frameId) return null;
   const targets = await cdp.send("Target.getTargets");
-  const target = targets.targetInfos.find((entry) => entry.type === "iframe" && entry.targetId === frameId);
+  const target = targets.targetInfos.find(
+    (entry) => entry.type === "iframe" && entry.targetId === frameId,
+  );
   let contextId;
   let sessionId;
   try {
@@ -26,7 +34,8 @@ async function observeChild(cdp, expression) {
       ).sessionId;
       const contexts = [];
       const stop = cdp.on("Runtime.executionContextCreated", ({ context }) => {
-        if (context.auxData?.frameId === frameId && context.auxData?.isDefault) contexts.push(context);
+        if (context.auxData?.frameId === frameId && context.auxData?.isDefault)
+          contexts.push(context);
       });
       try {
         await cdp.send("Runtime.enable", {}, sessionId);
@@ -121,7 +130,11 @@ export async function runWebConsolidation(cdp, navigate) {
       );
       if (promptState.open) {
         await key(cdp, "Escape", "Escape", 27);
-        await waitFor(cdp, "Open URL prompt dismissed", `!document.querySelector('[role="dialog"][aria-label="Open URL"]')`);
+        await waitFor(
+          cdp,
+          "Open URL prompt dismissed",
+          `!document.querySelector('[role="dialog"][aria-label="Open URL"]')`,
+        );
       }
     }
 
@@ -138,9 +151,19 @@ export async function runWebConsolidation(cdp, navigate) {
     );
     if (pathsAfterSelfOrigin.some((path) => path.includes(appOrigin)))
       throw new Error(`Self-origin created a web tab: ${JSON.stringify(pathsAfterSelfOrigin)}`);
-    if (await evaluateJson(cdp, "self-origin error overlay", `!!document.querySelector('button[aria-label="Close error"]')`)) {
+    if (
+      await evaluateJson(
+        cdp,
+        "self-origin error overlay",
+        `!!document.querySelector('button[aria-label="Close error"]')`,
+      )
+    ) {
       await ui.click('button[aria-label="Close error"]');
-      await waitFor(cdp, "self-origin error overlay dismissed", `!document.querySelector('button[aria-label="Close error"]')`);
+      await waitFor(
+        cdp,
+        "self-origin error overlay dismissed",
+        `!document.querySelector('button[aria-label="Close error"]')`,
+      );
     }
 
     await openUrl(fixtureUrl);

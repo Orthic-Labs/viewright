@@ -2,6 +2,7 @@ import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
+  describeLiveNode,
   evaluateJson,
   mouseClick,
   qaArtifactDir,
@@ -17,7 +18,7 @@ async function observeChild(cdp, expression) {
     selector: '[data-vr-pane-state="active"] iframe[title="Interactive HTML preview"]',
   });
   if (!nodeId) return null;
-  const { node } = await cdp.send("DOM.describeNode", { nodeId });
+  const { node } = await describeLiveNode(cdp, nodeId);
   const frameId = node.frameId;
   if (!frameId) return null;
   const targets = await cdp.send("Target.getTargets");
