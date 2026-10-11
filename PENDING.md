@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T21:38:23+0530
+Last updated: 2026-10-11T21:39:49+0530
 
 **Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
@@ -55,7 +55,7 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 | 32 | Browser QA: Chrome start timeout of 30 s is too short while the machine compiles (failed one full run at suite 9) | done: full run green at `eee07099` |
 | 33 | Reveal cannot show a file whose ancestor folder is cut off by the 5,000-entry listing cap (seen with Windows Temp, 20,489 entries) | not started |
 | 34 | Browser QA: page navigation timed out at the 15 s call limit in two full runs (different journeys) | done: full run green at `eee07099` |
-| 35 | Database upgrade check could not run on Windows (the debug build's data directory ignored the QA home there) | in progress: debug-only `RIGHTKIT_VIEWRIGHT_QA_DATA_DIR` key written and the scenario un-gated; not yet built or run (Mac broker stays free while the full suite runs). The Dell has no `sqlite3` tool, so the row-count checks are skipped there and only the launch and quarantine checks run |
+| 35 | Database upgrade check on Windows | in progress: debug-only data-directory key committed (`5c49cbea`), scenario passes with it on Mac; Dell rebuilding at `5ab9cd4d` and running all four scenarios. The Dell has no `sqlite3`, so there the real-seed cases are skipped and only the corrupt-file case runs |
 | 36 | A test raised a macOS file-access prompt on Adrian's screen (21:33): the upgrade scenario launched the debug app on a copy of his real database and the app restored its recent files and folders, some in iCloud-managed locations | done: real seed copies have every user row removed before launch; the corrupt case uses generated garbage; all four real-app scenarios refuse to launch unless their files are in a temp directory on the internal disk; rule recorded in `docs/TESTING.md`. Rerun with the fix passed with no real path left in the launched database. Left: 16 earlier test copies of the database remain under /private/tmp/rightkit-qa (a hook blocked their deletion) |
 
 ## Needs Adrian
