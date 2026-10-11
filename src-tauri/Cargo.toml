@@ -81,7 +81,7 @@ rightkit-ocr = { version = "=0.2.1", default-features = false, features = ["nati
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 # PDF editor core (inspect/compose/font-subset/save-staging), owned by RightKit. Replaced the
 # local `viewright-pdf` crate after corpus parity on 2026-10-11 (see docs/TESTING.md).
-rightkit-pdf = "=0.2.0"
+rightkit-pdf = "=0.2.1"
 tokio = { version = "1.53.1", features = ["sync", "time"] }
 
 [target.'cfg(windows)'.dependencies]
@@ -147,19 +147,21 @@ incremental = false
 # ../rk-snapshot (a copy of RightKit commit 626d27e3). Sanctioned by the RightKit lead on
 # 2026-10-11. Remove each line when its version is published.
 [patch.crates-io]
-# RIGHTKIT OVERRIDE: remove when rightkit-ocr 0.2.1 is on crates.io
+# RIGHTKIT OVERRIDE: remove when rightkit-ocr 0.2.1 is on crates.io (snapshot c9f222a1)
 rightkit-ocr = { path = "../rk-snapshot/crates/rightkit-ocr" }
-# RIGHTKIT OVERRIDE: remove when rightkit-db 0.4.0 is on crates.io
+# RIGHTKIT OVERRIDE: remove when rightkit-db 0.4.0 is on crates.io (snapshot c9f222a1)
 rightkit-db = { path = "../rk-snapshot/crates/rightkit-db" }
-# RIGHTKIT OVERRIDE: remove when rightkit-fs 0.3.4 is on crates.io
+# RIGHTKIT OVERRIDE: remove when rightkit-fs 0.3.4 is on crates.io (snapshot c9f222a1)
 rightkit-fs = { path = "../rk-snapshot/crates/rightkit-fs" }
-# RIGHTKIT OVERRIDE: remove when rightkit-license 0.2.0 is on crates.io
+# RIGHTKIT OVERRIDE: remove when rightkit-license 0.2.0 is on crates.io (snapshot c9f222a1)
 rightkit-license = { path = "../rk-snapshot/crates/rightkit-license" }
-# RIGHTKIT OVERRIDE: remove when rightkit-shell 0.3.0 is on crates.io
+# RIGHTKIT OVERRIDE: remove when rightkit-shell 0.3.0 is on crates.io (snapshot c9f222a1)
 rightkit-shell = { path = "../rk-snapshot/crates/rightkit-shell" }
-# RIGHTKIT OVERRIDE: remove when rightkit-crash 0.2.1 is on crates.io
+# RIGHTKIT OVERRIDE: remove when rightkit-crash 0.2.1 is on crates.io (snapshot c9f222a1)
 rightkit-crash = { path = "../rk-snapshot/crates/rightkit-crash" }
-# RIGHTKIT OVERRIDE: remove when rightkit-logs 0.2.2 is on crates.io
+# RIGHTKIT OVERRIDE: remove when rightkit-logs 0.2.2 is on crates.io (snapshot c9f222a1)
 rightkit-logs = { path = "../rk-snapshot/crates/rightkit-logs" }
-# RIGHTKIT OVERRIDE: remove when rightkit-control 0.3.0 is on crates.io
+# RIGHTKIT OVERRIDE: remove when rightkit-control 0.3.0 is on crates.io (snapshot c9f222a1)
 rightkit-control = { path = "../rk-snapshot/crates/rightkit-control" }
+# RIGHTKIT OVERRIDE: remove when rightkit-pdf 0.2.1 is on crates.io (snapshot c9f222a1)
+rightkit-pdf = { path = "../rk-snapshot/crates/rightkit-pdf" }

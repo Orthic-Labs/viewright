@@ -4014,18 +4014,18 @@ dependencies = [
 
 [[package]]
 name = "rightkit-pdf"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c4b337da91cd12b83726195c3a6dde696d129fd9dea50eee9296d5cedb5f78a0"
+version = "0.2.1"
 dependencies = [
  "fontdb",
  "getrandom 0.4.3",
  "lopdf",
+ "rightkit-fs",
  "serde",
  "sha2 0.11.0",
  "subsetter",
  "thiserror 2.0.20",
  "ttf-parser",
+ "windows-sys 0.61.2",
  "wuff",
 ]
 

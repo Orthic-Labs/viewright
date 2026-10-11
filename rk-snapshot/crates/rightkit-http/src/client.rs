@@ -94,10 +94,14 @@ pub enum ProxyMode {
     Explicit(String),
     /// The proxy the operating system is configured with for the current user.
     ///
-    /// Windows: the static proxy and bypass list of the system proxy settings (an `http` or
-    /// `https` proxy; the bypass list becomes the `NO_PROXY` list where it can be expressed).
-    /// A proxy auto-config script and auto-detection are not evaluated. When the system
-    /// names no static proxy, and on other systems, this is [`ProxyMode::Environment`].
+    /// Windows: the static proxy and bypass list of the system proxy settings, followed
+    /// exactly or not at all. One `http` or `https` proxy for both schemes with a bypass list
+    /// of plain hosts (`host`, `*.example.com`) is used. Anything else (different routes per
+    /// scheme, `<local>`, a scheme-limited or inner-wildcard bypass entry, a proxy
+    /// auto-config script, automatic detection) is
+    /// [`HttpError::SystemProxyUnsupported`](crate::HttpError::SystemProxyUnsupported) and
+    /// nothing is sent; catch it and use the mode the app used before. When nothing is
+    /// configured, and on other systems, this is [`ProxyMode::Environment`].
     System,
 }
 
@@ -296,7 +300,7 @@ impl ClientConfig {
             ProxyMode::Explicit(url) => build_proxy(url, &[]).map(Some),
             ProxyMode::Environment => proxy_from_lookup(&|name| std::env::var(name).ok()),
             ProxyMode::System => {
-                match proxy_from_system(&crate::system_proxy::system_proxy_settings()) {
+                match proxy_from_system(&crate::system_proxy::system_proxy_settings())? {
                     Some(proxy) => Ok(Some(proxy)),
                     None => proxy_from_lookup(&|name| std::env::var(name).ok()),
                 }
@@ -306,14 +310,29 @@ impl ClientConfig {
 }
 
 /// The proxy the operating system's static settings name, treated like an environment proxy.
-/// Settings that name no usable proxy, or one this crate cannot build, give `None`.
+/// Settings that name no usable proxy, or one this crate cannot build, give `Ok(None)`.
+///
+/// Settings this client cannot follow exactly (see [`crate::system_proxy`]) are an error that
+/// names the first such element. A client uses one proxy for every request and a bypass list
+/// of plain hosts, so following them approximately would send traffic to a proxy, or around
+/// it, against what the user configured. The client then fails closed, as for any invalid
+/// proxy setting.
 pub(crate) fn proxy_from_system(
     settings: &crate::system_proxy::SystemProxySettings,
-) -> Option<ResolvedProxy> {
-    let (url, no_proxy) = crate::system_proxy::proxy_from_settings(settings)?;
-    let mut proxy = build_proxy(&url, &no_proxy).ok()?;
-    proxy.from_env = true;
-    Some(proxy)
+) -> Result<Option<ResolvedProxy>, HttpError> {
+    use crate::system_proxy::SystemProxyChoice;
+    match crate::system_proxy::proxy_choice(settings) {
+        SystemProxyChoice::None => Ok(None),
+        SystemProxyChoice::Single { url, no_proxy } => {
+            Ok(build_proxy(&url, &no_proxy).ok().map(|mut proxy| {
+                proxy.from_env = true;
+                proxy
+            }))
+        }
+        SystemProxyChoice::Unsupported(element) => {
+            Err(HttpError::SystemProxyUnsupported { element })
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -832,6 +851,10 @@ pub struct Client {
     proxy_diagnostic: Option<ProxyDiagnostic>,
     /// Set when the proxy settings were invalid; every request then fails closed.
     config_error: Option<String>,
+    /// The invalid setting is a system proxy configuration this client cannot follow:
+    /// requests fail with the typed [`HttpError::SystemProxyUnsupported`] naming this
+    /// element, instead of a generic message.
+    system_proxy_unsupported: Option<String>,
 }
 
 pub(crate) struct Raw {
@@ -858,6 +881,9 @@ impl Client {
                 let mut direct = config;
                 direct.proxy = ProxyMode::None;
                 let mut client = Self::build(direct, None);
+                if let HttpError::SystemProxyUnsupported { element } = &e {
+                    client.system_proxy_unsupported = Some(element.clone());
+                }
                 client.config_error = Some(e.to_string());
                 client
             }
@@ -907,6 +933,7 @@ impl Client {
             proxy,
             proxy_diagnostic: diagnostic,
             config_error: None,
+            system_proxy_unsupported: None,
         }
     }
 
@@ -1321,6 +1348,11 @@ impl Client {
         total: Option<Duration>,
         redirect_hop: bool,
     ) -> Result<Raw, HttpError> {
+        if let Some(element) = &self.system_proxy_unsupported {
+            return Err(HttpError::SystemProxyUnsupported {
+                element: element.clone(),
+            });
+        }
         if let Some(reason) = &self.config_error {
             return Err(HttpError::InvalidRequest(reason.clone()));
         }
@@ -1373,6 +1405,11 @@ impl Client {
     /// checked; otherwise the name is resolved and every address vetted (a pre-check: the
     /// request itself resolves again and connects to its own vetted addresses).
     pub(crate) fn preflight_url(&self, url: &str) -> Result<(), HttpError> {
+        if let Some(element) = &self.system_proxy_unsupported {
+            return Err(HttpError::SystemProxyUnsupported {
+                element: element.clone(),
+            });
+        }
         if let Some(reason) = &self.config_error {
             return Err(HttpError::InvalidRequest(reason.clone()));
         }
@@ -1567,6 +1604,9 @@ pub(crate) fn scrub_error(err: HttpError, values: &[String]) -> HttpError {
         HttpError::Json(m) => HttpError::Json(r(m)),
         HttpError::Stream(m) => HttpError::Stream(r(m)),
         HttpError::Cancelled => HttpError::Cancelled,
+        HttpError::SystemProxyUnsupported { element } => HttpError::SystemProxyUnsupported {
+            element: element.clone(),
+        },
         HttpError::HttpsRequired {
             host,
             scheme,
@@ -1856,15 +1896,96 @@ mod tests {
     fn system_settings_resolve_like_an_environment_proxy() {
         use crate::system_proxy::SystemProxySettings;
         let proxy = proxy_from_system(&SystemProxySettings {
-            proxy: Some("http=web.corp:8080;https=secure.corp:8443".into()),
-            bypass: Some("*.corp.example;<local>".into()),
+            proxy: Some("http=web.corp:8080;https=web.corp:8080".into()),
+            bypass: Some("*.corp.example;intranet".into()),
+            ..SystemProxySettings::default()
         })
+        .unwrap()
         .expect("a static system proxy resolves");
-        assert_eq!((proxy.host.as_str(), proxy.port), ("secure.corp", 8443));
-        assert_eq!(proxy.no_proxy, vec![".corp.example".to_string()]);
+        assert_eq!((proxy.host.as_str(), proxy.port), ("web.corp", 8080));
+        assert_eq!(
+            proxy.no_proxy,
+            vec![".corp.example".to_string(), "intranet".to_string()]
+        );
         assert!(ProxyDiagnostic::of(&proxy).from_environment);
         // Nothing configured: the caller falls back to the environment.
-        assert!(proxy_from_system(&SystemProxySettings::default()).is_none());
+        assert!(proxy_from_system(&SystemProxySettings::default())
+            .unwrap()
+            .is_none());
+    }
+
+    #[test]
+    fn system_settings_this_client_cannot_follow_exactly_fail_closed() {
+        use crate::system_proxy::SystemProxySettings;
+        let static_proxy = |proxy: &str, bypass: Option<&str>| SystemProxySettings {
+            proxy: Some(proxy.into()),
+            bypass: bypass.map(str::to_string),
+            ..SystemProxySettings::default()
+        };
+        // Nothing is approximated with one proxy: plain HTTP is never sent to the HTTPS
+        // endpoint, nothing goes around the proxy, and no bypass entry is dropped while the
+        // proxy stays in use (fifth read, finding 11).
+        let rows = [
+            (
+                static_proxy("http=web.corp:8080;https=secure.corp:8443", None),
+                "HTTP and HTTPS are given different proxy routes",
+            ),
+            (
+                static_proxy("https=secure.corp:8443", None),
+                "HTTP and HTTPS are given different proxy routes",
+            ),
+            (
+                static_proxy("http=web.corp:8080", None),
+                "HTTP and HTTPS are given different proxy routes",
+            ),
+            (
+                static_proxy("web.corp:8080", Some("http://private.example")),
+                "the bypass entry `http://private.example` cannot be followed exactly",
+            ),
+            (
+                static_proxy("web.corp:8080", Some("*.corp.example;https://only.example")),
+                "the bypass entry `https://only.example` cannot be followed exactly",
+            ),
+            (
+                static_proxy("web.corp:8080", Some("<local>")),
+                "the bypass entry `<local>` cannot be followed exactly",
+            ),
+            (
+                static_proxy("web.corp:8080", Some("10.*")),
+                "the bypass entry `10.*` cannot be followed exactly",
+            ),
+            (
+                SystemProxySettings {
+                    auto_config: true,
+                    ..SystemProxySettings::default()
+                },
+                "a proxy auto-config script is set",
+            ),
+            (
+                SystemProxySettings {
+                    auto_detect: true,
+                    ..SystemProxySettings::default()
+                },
+                "\"Automatically detect settings\" (proxy auto-detect) is on",
+            ),
+        ];
+        for (settings, expected) in rows {
+            let error = proxy_from_system(&settings)
+                .err()
+                .unwrap_or_else(|| panic!("{expected}: must be refused"));
+            assert!(
+                matches!(&error, HttpError::SystemProxyUnsupported { element } if element == expected),
+                "{expected}: {error}"
+            );
+            assert_eq!(
+                error.to_string(),
+                format!(
+                    "the Windows proxy settings cannot be followed exactly by this version \
+                     ({expected}); nothing was sent"
+                )
+            );
+            assert!(matches!(error.class(), crate::error::ErrorClass::Invalid));
+        }
     }
 
     #[test]

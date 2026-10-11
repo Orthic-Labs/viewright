@@ -1,6 +1,10 @@
 //! `OwnedCommand::inherit_handles_only` restricts inheritance to caller handles/fds plus stdio; Windows requires `windows_spawn_config` for opaque Command settings.
 
+#[cfg(unix)]
+mod exit_watch;
 mod health;
+#[cfg(unix)]
+mod identity;
 #[cfg(all(test, unix))]
 mod identity_tests;
 mod owned;
@@ -21,8 +25,6 @@ mod usage;
 pub mod windows_job;
 
 pub use health::{HealthOutcome, HealthPolicy, HealthProbe, HealthTracker};
-#[cfg(windows)]
-pub use owned::DetachedBreakaway;
 pub use owned::{
     AdoptedProcess, JobAssignmentFailure, JobAssignmentMode, OwnedChild, OwnedCommand,
     RawHandleOrFd, ReapOutcome, TerminationOptions, UnixContainment, WaitOutcome,
@@ -33,7 +35,7 @@ pub use restart::{
     Generation, RestartMode, RestartOutcome, RestartPermit, RestartPolicy, RestartTracker,
 };
 #[cfg(windows)]
-pub use spawn_windows::{WindowsChild, WindowsSpawnConfig, WindowsStdio};
+pub use spawn_windows::{with_windows_spawn_lock, WindowsChild, WindowsSpawnConfig, WindowsStdio};
 pub use stall::{Ack, Cooldown, StallConfig, StallEvent, StallWatchdog};
 pub use stderr_tail::StderrTail;
 #[cfg(unix)]

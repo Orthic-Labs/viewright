@@ -682,6 +682,8 @@ pub fn launch(spec: &LaunchSpec, ws: &QaWorkspace, tracker: &Tracker) -> Result<
     let env = launch_env(spec, ws, &suite, &service)?;
     guard.check_dir(&ws.home)?;
     guard.check_env(&env)?;
+    // The app must be told its isolated data directory; otherwise it resolves its own default.
+    crate::userdata::check_app_data_dir(&guard, &spec.binary, &env)?;
     let frontmost_before = frontmost();
     let focus = FocusMonitor::start(spec.mode != Mode::Visible);
     let deadline = Instant::now() + spec.startup_timeout;
@@ -691,6 +693,8 @@ pub fn launch(spec: &LaunchSpec, ws: &QaWorkspace, tracker: &Tracker) -> Result<
     let (pid, child) = start_process(spec, ws, &env, &raw_log, &id, tracker, &focus, deadline)?;
     focus.track_primary(pid);
     tracker.register(pid, &spec.label);
+    // Disposal may end what this app started and left in the home, and nothing else.
+    crate::workspace::record_launched(ws, pid);
 
     let mut control = Control {
         pid,

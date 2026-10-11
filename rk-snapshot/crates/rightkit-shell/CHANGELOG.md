@@ -5,6 +5,84 @@ version is `0.x`, a minor bump may carry breaking changes.
 
 ## Unreleased
 
+- Tests: the two Windows tests that write under `HKEY_CURRENT_USER` (`devtools_policy.rs` real key, all of
+  `autostart_registry_windows.rs`) run only on CI (`GITHUB_ACTIONS=true`) or with `RIGHTKIT_TEST_REAL_USER_STORES=1`, and otherwise print why and pass;
+  each asserts its key starts with its test prefix, and the DevTools key is removed however the test ends. The HTTP
+  cache directory test uses a temporary root instead of creating a folder under the user's cache root. Shared helper:
+  `tests/common/mod.rs`. No product change.
+- **Clipboard: `take_item_from_with(&Board, ..)` reads a private pasteboard without touching the user's clipboard.**
+  New `clipboard::take_item_from_with(board, broker, temp_dir, policy, options)`; `take_item_with` is now its
+  `Board::General` wrapper and behaves as before. For `Board::Named` on macOS the whole read stays on that pasteboard:
+  the two AppleScript fallbacks (`public.file-url` without a path, PNG coerced from TIFF or an image type) read the
+  general clipboard, so they are skipped for a named board (decided by the pure `fallback_allowed`,
+  `needs_file_fallback`, `needs_png_fallback`, and each osascript helper now takes the board and does nothing for a
+  named one). `platform_snapshot` takes the board; it no longer reads `Board::General` unconditionally. Windows and other
+  platforms: `Board::Named` returns the reader's "named boards are macOS-only" error; `Board::General` is unchanged.
+  Also: a `Board::Named` whose name is empty or in the `Apple CFPasteboard ...` family (the system boards, including
+  the general pasteboard, which `pasteboardWithName` would otherwise return) is now refused by `read`, `write` and
+  `formats` on macOS, and Windows `formats(Named)` now returns the same error as `read` instead of listing the user's
+  clipboard formats. Tests: pure fallback-decision tests on every platform, and macOS tests on uniquely named
+  pasteboards (`rightkit-shell-test-<pid>-<n>`) that are released afterwards.
+- **Windows: a policy that substitutes the browser runtime is refused, and the port-file tripwire looks where the browser
+  really writes (ledger 180, findings 7 and 8).** `guard_process_start` now refuses the WebView2 `BrowserExecutableFolder`
+  policy when a value applies to this program (`DevToolsError::BrowserRuntimeRedirected { source, folder }`, code
+  `browser_runtime_redirected`); only `*` and this program's executable file name match, without regard to case. The
+  environment variable of the same purpose is refused the same way when set at start. The folders a `UserDataFolder`
+  policy and the WebView2 user-data environment variable name are added to the tripwire's folders, and an app that gives
+  a webview its own `data_directory` registers it with the new `devtools::register_user_data_dir`. The tripwire runs once
+  more when the first page has finished loading (`verify_after_first_navigation`), because the browser can write its port
+  file after the webview is ready. An unreadable policy key refuses the start, as before. New: `policy_value_applies`,
+  `runtime_folder_violations`, `runtime_folder_env_violation`, `runtime_folder_env_name`, `policy_user_data_dirs`,
+  `expand_env_refs`. README: the pipe form of remote debugging leaves no port file, and which WebView2 environment
+  variables the guard inspects.
+- **Windows: a denied webview whose DevTools cannot be disabled is refused (ledger 180, findings 3 to 6).**
+  `apply_native` ignored the result of `SetAreDevToolsEnabled(false)`. It now sets the value, reads it back, and when the
+  webview has no settings object, the call fails or the value is still on, it closes the webview and reports the new
+  `DevToolsError::NativePolicyNotApplied { label, detail }` (code `native_policy_not_applied`); the shell sets nothing
+  else up for that webview. **API change:** `devtools::apply_native` returns `Result<(), DevToolsError>` (always `Ok`
+  off Windows). When Tauri runs the native step later instead of at once, the function has already returned `Ok` and
+  the refusal is the printed error and the closed webview. A webview that may be inspected is never refused.
+  New: `DevToolsSwitch`, `enforce_switch`, `is_blocked_accelerator`.
+- **Windows: browser keys are stopped one by one, never all at once (ledger 180; MailRight lost Ctrl+P and keyboard zoom).**
+  The DevTools layer turned every WebView2 browser accelerator key off in a denied webview, and the hardening did the
+  same for `block_reload` or `block_history_nav`. Neither calls `SetAreBrowserAcceleratorKeysEnabled(false)` any more.
+  Each webview has one `AcceleratorKeyPressed` handler that stops exactly the keys its active rules name: F12,
+  Ctrl+Shift+I / J / C and Ctrl+U in a denied webview; F5, Ctrl+R, Ctrl+Shift+R and the refresh key only with
+  `block_reload`; Alt+Left / Right and the back and forward keys only with `block_history_nav`; Ctrl with plus, minus
+  or zero only with `block_zoom` (Ctrl+wheel stays with `IsZoomControlEnabled`). Ctrl+P, Ctrl+F and every other key
+  pass. **Behaviour change:** a denied webview without `block_reload` now reloads on F5, and without
+  `block_history_nav` goes back on Alt+Left. New: `KeyRules`, `KeyModifiers`.
+- Windows: the context-menu item name is freed after it is read, and a webview that becomes ready again has its previous
+  context-menu and key handlers removed before new ones are added. The hardening layer's own context-menu handler is
+  unchanged.
+- **Windows: the WebView2 policy check no longer fails open (ledger 180, findings 1, 2, 8).** The guard read the
+  `AdditionalBrowserArguments` policy keys by running `reg.exe query` and treated exit code 1 as "no policy". `reg.exe`
+  exits 1 for a missing key and for a key it could not read alike, and a program started by name is looked up in the
+  application's directory and the working directory before the system's. The keys are now read through the registry API
+  (`RegOpenKeyExW` with `KEY_READ` and an explicit 64-bit or 32-bit view, `RegEnumValueW`): `ERROR_FILE_NOT_FOUND` is the
+  only status that means no policy, and any other failure to open or read a key is `DevToolsError::RegistryUnreadable`,
+  so the guard refuses to start. No process is started. `REG_SZ`, `REG_EXPAND_SZ` and every string of a `REG_MULTI_SZ`
+  are checked. API: `parse_reg_query` is removed; new `decode_reg_text`, `PolicyKeyOpen`.
+- **`dev-inspect` feature (development builds only).** Off by default, never a default feature, independent of
+  `content-devtools`. Only when compiled in: every webview is inspectable (`WebviewDecision::AllowDev`,
+  `DevToolsGate::is_dev_inspect`, new `build_gate_with`), the process guard no longer refuses debugging
+  arguments or a registry policy and no longer scrubs the WebView2 override variables, the `DevToolsActivePort`
+  tripwire is off (a remote-debugging port, e.g. the wdio driver, works), the marker
+  `RIGHTKIT-SHELL-DEV-INSPECT-COMPILED` (`DEV_INSPECT_MARKER`, `#[used]` and read from startup code) is
+  embedded, and one stderr line announces that developer inspection is active. Without the feature the policy is
+  unchanged. `right-release` refuses the feature and the marker in release and update builds and `rightkit-qa`
+  rejects it in default features. Written, unverified: nothing was compiled or run.
+- **DevTools policy (owner's fixed design).** Every Right app has no access to DevTools; ViewRight alone may
+  inspect the HTML content it opens, never its own UI or shell. New `devtools` module: `DevToolsPolicy`
+  (`Denied` default, `ContentOnly`), `ContentWebview`, `DevToolsGate`, `DevToolsError`, `guard_process_start`,
+  `open_content_devtools`, plus `ShellBuilder::devtools_policy` / `content_webview`. Every webview is made
+  non-inspectable (macOS `isInspectable` and `developerExtrasEnabled` false; Windows `AreDevToolsEnabled`
+  false, accelerator keys off, Inspect removed from context menus) whatever modules are installed; the process
+  refuses a remote-debugging launch argument, removes the WebView2 override environment variables and refuses a
+  debugging `AdditionalBrowserArguments` policy. The hardening script now also cancels Ctrl+Shift+J/C,
+  Cmd+Opt+C/J/U (by key code). **Breaking:** the `Devtools` enum and `Hardening::devtools` are removed (no
+  "on", no "debug builds"); the `devtools` cargo feature is now `content-devtools`. Written, unverified (not
+  compiled, tests not run; Objective-C and WebView2 calls are the uncertain part).
 - **Per-hide idle delay provider.** `IdleOptions::default().suspend_after_with(|| Some(d))` (or on a
   literal, chained) reads the suspend delay at each hide transition instead of fixing it at build time.
   The provider runs once per hide (a window hide, or the start of a minimise with `start_on_minimize`),
@@ -111,6 +189,26 @@ Additive otherwise. The one behaviour change is `lifecycle_only` only, and is ca
   now also leave `ShowOnReady` off, and the startup cache repair defaults to off. The host turns them on
   with `show_on_ready(true)` and `repair_cache(true)`. `Shell::plugin()`, `ShellPlugin::builder()` sets and
   `install_state_only` are unchanged.
+- **Legacy macOS socket: a listener nobody serves is no longer taken for a live holder.** `connect`
+  succeeding to `/tmp/<id>_si.sock` only proves that some process still has the listening descriptor open;
+  a legacy holder's descriptor can leak into a sidecar it spawned and keep the socket accepting after the
+  app exited, so a new launch "forwarded" its arguments to nobody and exited (the user double-clicks the
+  app and nothing opens). This is also what made the stale-socket test flaky on macOS CI: `socket()` cannot
+  set close-on-exec atomically there, so a fork+exec on another test thread inherited the listener of a
+  dropped `UnixListener`. The plugin never replies (`tauri-plugin-single-instance` 2.4.2 and 2.4.3,
+  `macos.rs`: the holder reads to end-of-stream, runs the callback, drops the connection), so the forward
+  now shuts its write side and waits up to 2 s for the holder to close (one kernel receive timeout, no
+  sleep loop), and reads the socket's owner with `getsockopt(SOL_LOCAL, LOCAL_PEERPID)`: an owner pid that
+  no longer runs is stale and nothing is written to it; an owner that runs a different program (not this
+  executable, not this `.app` bundle) and stays silent is stale; a close confirms the launch. A silent
+  socket owned by this app's own process, or by an owner that could not be identified, keeps today's
+  behaviour (`ClaimOutcome::Forwarded` / `Arbitration::Secondary`) but is logged on stderr as "forwarded
+  but NOT confirmed". A torn-down connection to a possibly live holder fails closed
+  (`ClaimFailure::Legacy`). A stale verdict removes nothing; the existing stale-file removal in the legacy
+  hold is unchanged. Worst-case `claim` time on macOS with a legacy holder grows by 2 s (documented on
+  `ClaimFailure`). No public type changed. Windows and Linux unchanged. Written, unverified: nothing was
+  compiled or run; the `LOCAL_PEERPID` answer for a connection the listener has not accepted yet is the
+  uncertain part.
 
 ## 0.3.0
 

@@ -10,10 +10,11 @@ Shared Tauri desktop shell for Right Suite applications. It owns hardened webvie
 
 | Feature | Default | Pulls in | Effect |
 |---|---|---|---|
-| `engine` | off | `rightkit-jobs`, `rightkit-process` | Engine sidecar wiring over `rightkit-jobs` `EngineClient`. Opt in; it pulls `rightkit-jobs` (db, time, uuid). |
+| `engine` | off | `rightkit-jobs` (optional; `rightkit-process` is an unconditional dependency) | Engine sidecar wiring over `rightkit-jobs` `EngineClient`. Opt in; it pulls `rightkit-jobs` (db, time, uuid). |
 | `wv2-0_38` | on | `windows` 0.61, `webview2-com` 0.38 | Windows types for Tauri 2.11 (the default). Must match the app's Tauri. |
 | `wv2-0_39` | off | `windows` 0.62, `webview2-com` 0.39 | Windows types for Tauri 2.12. With `default-features = false`, enable `wv2-0_39` (plus `engine` if used). Enabling both selects 0.39. |
-| `devtools` | off | `tauri/devtools` | Lets `Devtools::On` and `DebugBuilds` open the inspector in release builds. Keep it off in production. |
+| `content-devtools` | off | `tauri/devtools` | Required by `DevToolsPolicy::ContentOnly`. Only an app on the `right-release` allow-list (today ViewRight) may ship it; see "DevTools policy". Never a default feature. |
+| `dev-inspect` | off | `tauri/devtools` | Development builds only: every webview is inspectable and the DevTools guards stand down; see "DevTools policy / Development builds". A build with it can never be released. Never a default feature, and not needed by ContentOnly. |
 
 Mismatched `wv2` features put two copies of `windows` or `webview2-com` beside Tauri's, and `cast()` then fails. With `default-features = false`, enable exactly the feature that matches the app's Tauri version.
 
@@ -33,14 +34,70 @@ Illustrative; not compiled as a doctest. The compiled references are `tests/poli
 
 - Generation: `src/lib.rs` re-exports one `windows` and `webview2-com` pair as `crate::winapi`. `wv2-0_38` selects windows 0.61 and webview2-com 0.38 (default). `wv2-0_39` selects 0.62 and 0.39. Enabling both picks 0.39. With neither, the crate fails with `compile_error!`. Tauri 2.12 apps use `default-features = false, features = ["wv2-0_39"]` (add `"engine"` for the sidecar).
 - The Cargo.toml comment ties 0.38 to Tauri 2.11 and 0.39 to Tauri 2.12. The Tauri lock versions are not checked here: the example app's `Cargo.lock` is stale and records rightkit-shell 0.2.0 (`example-app/Cargo.lock:2692`; the crate is 0.3.0).
-- WebView2 hardening (`src/harden.rs`, `windows_impl`): sets devtools, status bar, zoom control, pinch zoom, swipe navigation and browser accelerator keys (F5, Ctrl+R, Alt+Left, F12). It registers `ContextMenuRequested` through `ICoreWebView2_11`. That handler suppresses the menu unless the target is editable and `allow_editable_menu` is set.
+- WebView2 hardening (`src/harden.rs`, `windows_impl`): sets status bar, zoom control, pinch zoom, swipe navigation and browser accelerator keys (F5, Ctrl+R, Alt+Left, F12). It registers `ContextMenuRequested` through `ICoreWebView2_11`. That handler suppresses the menu unless the target is editable and `allow_editable_menu` is set.
 - Idle (`src/idle.rs`): `ICoreWebView2_3::TrySuspend` and `SetIsVisible` on the controller.
 - Clipboard (`src/clipboard.rs`): `OpenClipboard` with 10 retries at 20 ms. Reads `CF_UNICODETEXT`, `HTML Format`, `PNG`, `CF_HDROP` (file lists through `DragQueryFileW`) and `CF_DIB`. A write owns the clipboard through a message-only window, because `SetClipboardData` fails after `EmptyClipboard` with a NULL owner. `ClipboardOptions::image_preference` chooses `PNG` first (default) or `CF_DIB` first for the typed image.
 - Notifications: WinRT toasts through `tauri-winrt-notification` 0.7, as described below.
 - Registry and shell: autostart reads and writes `HKCU\...\CurrentVersion\Run` through `reg.exe`. Scheme registration writes under `HKCU\Software\Classes` through `reg.exe`. Both use `CREATE_NO_WINDOW`. `opener` launches `rundll32.exe url.dll,FileProtocolHandler`.
 - Single instance uses the rightkit-service named pipe (`src/instance.rs`). Broker entropy comes from `SystemFunction036` in advapi32 (`src/broker.rs`).
 - Dependencies: `windows_061`/`windows_062` and `webview2_com_038`/`webview2_com_039` are optional. They enable Win32 features `Win32_Foundation`, `Win32_System_Com`, `Win32_System_DataExchange`, `Win32_System_Memory`, `Win32_System_Ole`, `Win32_UI_Shell` and `Win32_UI_WindowsAndMessaging`. Consumers select only a `wv2-*` feature.
-- Caveat: `harden.rs`, `clipboard.rs` and `idle.rs` are not compiled or exercised on the macOS host (`src/idle.rs:9`); the windows-2025 CI job compiles them. The clipboard backend has not been run against a live Windows clipboard, so verify copy and paste on a Windows machine before relying on it.
+- Caveat: `harden.rs`, `clipboard.rs` and `idle.rs` are `cfg(windows)` code and are not compiled or exercised on the macOS host (`src/idle.rs:9`). The clipboard backend has not been run against a live Windows clipboard, so verify copy and paste on a Windows machine before relying on it.
+
+## DevTools policy
+
+**The owner's fixed design, verbatim, never to be changed:** every Right app has absolutely NO access to DevTools: blocked at each and every level that is possible, for the app, its shell and its own UI. The single exception is ViewRight: it opens HTML documents, and DevTools must be available INSIDE that opened HTML content only (the content frame), never for ViewRight's own UI or shell.
+
+Source: `src/devtools.rs` (`OWNER_DECISION`). Written, unverified: nothing here was compiled or run; the macOS and Windows calls are the uncertain part.
+
+### API
+
+- `DevToolsPolicy::Denied` (the default) and `DevToolsPolicy::ContentOnly` (exactly two values). `Shell::builder(id).devtools_policy(..)`.
+- `ContentWebview::new(label, window_label).capability(json)...app_acl_manifest(true)` and `Shell::builder(id).content_webview(..)` register a webview that renders opened content. Registration is refused (typed `DevToolsError`, startup fails, loud stderr line) when: the policy is `Denied`; the `content-devtools` feature is not compiled; the label is the main webview (never allowed); a supplied capability document applies to the content webview by webview label or by the label of its parent window and grants permissions; a capability document cannot be parsed; the app did not attest an application ACL manifest.
+- `devtools::guard_process_start()` runs when the plugin is built and may be called first in `main`. `devtools::open_content_devtools(app, label)` is the only path to an open inspector and refuses anything but a registered content webview.
+- The old `Devtools` enum and `Hardening::devtools` are removed: there is no "on" and no "debug builds" any more.
+- The policy is not a `Module`: opting out of `Module::JsHardening` does not opt out of it.
+
+### What each layer blocks
+
+| Layer | macOS (WKWebView) | Windows (WebView2) |
+|---|---|---|
+| Per webview, native | `isInspectable = false` (macOS 13.3+, guarded by `respondsToSelector`) and the private `developerExtrasEnabled` preference set to false explicitly, on every webview the shell sees, including debug builds. This removes Safari Develop attach, "Inspect Element" and WebKit's Cmd+Opt+I handler. `close_devtools` runs first where Tauri has one. | `AreDevToolsEnabled = false`, read back; when it cannot be set or still reads on, the webview is closed and `DevToolsError::NativePolicyNotApplied` is reported (`apply_native` returns it when Tauri ran the native step at once, otherwise it is printed). One `AcceleratorKeyPressed` handler per webview stops exactly the keys the active rules name: F12, Ctrl+Shift+I/J/C and Ctrl+U in a denied webview; F5, Ctrl+R and Ctrl+Shift+R only with the hardening's `block_reload`; Alt+Left/Right and the back/forward keys only with `block_history_nav`; Ctrl with plus, minus or zero only with `block_zoom`. Browser keys are never turned off as a whole, so Ctrl+P and Ctrl+F always pass. A `ContextMenuRequested` handler removes every menu item whose name contains "inspect" from every menu, including the editable-field menu the hardening keeps. Each webview has one handler of each kind, however often it becomes ready. |
+| Page script | F12, Ctrl+Shift+I/J/C, Cmd+Opt+I/J/C/U, Ctrl+Alt+I/J/C/U cancelled in every frame of every non-content webview (matched by `KeyboardEvent.code`, so Option-letter dead keys do not slip through). | Same. |
+| Process start | Refuses a launch argument that enables remote debugging. | Same, plus: removes the WebView2 additional-browser-arguments and script-debugger-pipe environment variables from the process; refuses to start when the `AdditionalBrowserArguments` machine or user policy (HKLM in the 64-bit and the 32-bit registry view, HKCU) injects a debugging switch, or when one of those keys exists and cannot be read. The keys are read through the registry API; no program is started for it. Only a key that does not exist counts as "no policy". |
+| After creation | none | A fresh `DevToolsActivePort` file in the app's local or roaming data folder (or its `EBWebView`) means a debugging port is open: the process logs and exits 1. The folders looked in are the app's local and roaming data, the folder a `UserDataFolder` policy names for this program, the folder the WebView2 user-data environment variable names, and any folder the app registered with `devtools::register_user_data_dir` (needed when a webview is given its own `data_directory`). Checked when a webview becomes ready and once more when the first page has finished loading. |
+
+### What cannot be blocked
+
+- **Windows machine policy.** WebView2 appends policy and environment arguments to whatever the app passes (Microsoft's WebView2 documentation; not fetched or checked in this repository), so an explicit argument string cannot override them. The environment variable is process-local and is removed. The registry policy is not ours: the shell detects it at startup and refuses to run. An administrator can still write the key after the check; the port-file tripwire is the second line. Elevated host apps ignore the environment variable (Microsoft's WebView2 documentation; not fetched or checked in this repository), so this matters most for non-elevated apps.
+- **A debugger attached to the process** (lldb/Visual Studio, `get-task-allow`, Time Travel Debugging) and **UI automation / accessibility** are outside "DevTools" and outside this crate. The hardened runtime and signing checks in `right-release` are the control for the macOS entitlement.
+- **macOS before 13.3** has no `isInspectable`; only the `developerExtrasEnabled` preference and the absence of `get-task-allow` apply.
+- **The user's own `WebKitDeveloperExtras` default** is overridden by the explicit per-webview preference; this ordering is unverified.
+- Linux is not covered by native settings (Tauri on Linux is not a supported Right target).
+
+### ContentOnly
+
+`ContentOnly` makes only registered content webviews inspectable: `isInspectable = true` + `developerExtrasEnabled = true` (macOS); `AreDevToolsEnabled = true` with a context menu trimmed to the Inspect item, accelerator keys still off, so the inspector is opened from that item or from `open_content_devtools` (Windows). The shell's DOM, Console and Sources are never reachable because the shell is a different WKWebView / CoreWebView2 whose own setting stays off.
+
+Iframes: inspection of an iframe alone cannot be granted. On both platforms the inspector attaches to a whole webview, so a page whose content is an iframe in the app UI webview would make the UI inspectable. Content must live in its own webview. ViewRight renders HTML previews as iframes today and does not meet this rule; see `docs/plans/2026-10-11-viewright-content-devtools-design.md`.
+
+### Adoption
+
+- Every app: nothing to call. Do not enable Tauri's `devtools` feature, do not use `Devtools::*` (removed), do not create webviews with `.devtools(true)`.
+- An app that created webviews itself: they pass through `on_webview_ready` like any other and are denied.
+- ViewRight only: enable `content-devtools`, `devtools_policy(ContentOnly)`, register each content webview, declare an application ACL manifest in `build.rs`, scope its capabilities with `webviews` (not `windows`) and set `"devtools": "content-only"` in its `right-release` config.
+- `right-release` refuses `devtools` in a release or update build for any app that is not allow-listed (`packages/release/devtools-policy.json`).
+
+### Development builds
+
+The owner's rule for shipped apps is unchanged: no DevTools, ViewRight's content frame excepted. Developers and the QA tooling still need to inspect a development build, so exactly one switch exists, the cargo feature `dev-inspect` (off by default, never reached from `default`, and not needed by `ContentOnly`; a `content-devtools` release build never compiles it).
+
+- **The pipe form of remote debugging leaves no port file.** Started with the remote-debugging *pipe* switch, a browser takes its debugger over inherited handles: it opens no port and writes no `DevToolsActivePort`, so the tripwire above cannot see it. The switch is refused where it can be seen (the process's own arguments, the `AdditionalBrowserArguments` policy, the scrubbed environment variables). A parent process that starts the browser itself with that switch is outside what this crate can detect.
+- **`BrowserExecutableFolder` policy (Windows).** A machine or user policy that makes WebView2 start a browser from another folder for this program is refused at start (`DevToolsError::BrowserRuntimeRedirected`): that browser may be built to do anything. Matched value names: `*` and this program's executable file name, compared without regard to case; every other name belongs to another program and is ignored. The environment variable of the same purpose, `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER`, is refused the same way when it is set in the process environment at start.
+- **WebView2 environment variables (Windows).** Inspected at start: the additional-browser-arguments variable and the script-debugger-pipe variable (both removed from the process), `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER` (refused when set), `WEBVIEW2_USER_DATA_FOLDER` (left in place; the folder it names is watched by the port-file tripwire). Knowingly not inspected: `WEBVIEW2_RELEASE_CHANNEL_PREFERENCE` and the other channel-selection variables, which choose among Microsoft's own runtimes.
+- **Only under `dev-inspect`:** the policy for the app's webviews becomes "developer inspection allowed". Every webview, the app UI included, is inspectable (`WebviewDecision::AllowDev`; macOS `isInspectable` and `developerExtrasEnabled` true, Windows `AreDevToolsEnabled` true, menus and accelerator keys left as the hardening set them); `guard_process_start` stops scrubbing `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, stops refusing a debugging launch argument or registry policy, and the `DevToolsActivePort` tripwire does not run, so a remote-debugging port (the wdio WebDriver driver of `qa-native` builds) keeps working. The build embeds the marker `RIGHTKIT-SHELL-DEV-INSPECT-COMPILED` (`DEV_INSPECT_MARKER`, a `#[used]` static read from startup code, the technique `RIGHTKIT-QA-CONTROL-SERVER-PRESENT` uses) and prints one stderr line at startup beginning `RIGHTKIT SHELL DEVELOPER INSPECTION ACTIVE`.
+- **Without the feature nothing changes:** `Denied` / `ContentOnly` exactly as above, in every build profile (debug assertions do not matter, because installed dev builds are release-profile builds).
+- **Selecting it:** an app adds an optional feature that its default features never reach, `dev-native = ["rightkit-shell/dev-inspect"]` (beside `qa-native`), and builds its development lane with `--features dev-native`.
+- **Such a build can never be released, three layers:** (1) `right-release` refuses `dev-inspect` (and `dev-native`) in a release or update build command, package script, or Cargo manifest, directly, through another feature, through `default`, or via `--all-features` (`qa-build-features.mjs`); (2) the binary scan refuses the marker in every release and update artifact, including inside MSIX/ZIP containers, and no `devtools: "content-only"` allowance lifts it (`qa-control-scan.mjs`, rule `shell-dev-inspect`); (3) the `rightkit-qa` native QA guard rejects `dev-inspect` / `dev-native` reachable from default features, a non-optional `rightkit-shell` that lists it, and release-named package scripts that enable it. The development lane (`right-release dev`) never runs layers 1 and 2.
 
 ## Hidden hosts: never_show, reopen opt-out, idle options
 
@@ -114,6 +171,16 @@ subresources beneath a site root. The app grants it for a document it already ho
 - `startup_cache::ensure_http_cache_dir(identifier)` repairs the user cache directory for the app.
   `ensure_http_cache_dir_with(identifier, || dirs::cache_dir())` does the same under the root your
   Tauri resolves (`dirs::cache_dir`, or the path resolver once an `AppHandle` exists).
+- Private clipboard for tests: `clipboard::take_item_from_with(&Board, broker, temp_dir, policy, &options)` is
+  `take_item_with` for an explicit board (`take_item_with` is its `Board::General` wrapper). With
+  `Board::Named(name)` on macOS it reads only that private pasteboard and never touches the general clipboard. The
+  AppleScript fallbacks (a file URL without a path, a PNG coerced from a TIFF) read the general clipboard, so they are
+  off for a named board and nothing falls back to it: a missing type or an empty board gives `ClipboardItem::None`, never
+  the user's clipboard. Stage content with `clipboard::write(&Board::Named(name), ..)`. Use a unique name (for example
+  `<app>-test-<pid>-<n>`); the `Apple CFPasteboard ...` names are the system boards (general, find, font, ruler, drag) and
+  are refused by `read`, `write`, `formats` and `take_item_from_with`, as is an empty name. Windows has one clipboard
+  and no private one: a named board is rejected there (`read`, `write`, `formats` and `take_item_from_with` return
+  an error), so a test that needs a private board is macOS-only. Other platforms reject it too.
 - Clipboard reads: `clipboard::read` no longer copies bytes of unrecognised pasteboard types. Opt in with
   `ClipboardOptions { custom_max_bytes: Some(n), .. }` through `clipboard::read_with` or
   `ShellBuilder::clipboard_options`. On macOS text also falls back to the other plain-text types
@@ -258,7 +325,7 @@ let cold = rightkit_shell::open_url::current_urls(); // arrived before any handl
 
 `Shell::builder(..).on_second_instance(|app, argv, cwd| ..)` replaces the default second-launch behaviour (event plus reveal of the main window); the callback owns focus. Arbitration is unchanged, and URLs on the forwarded argv still reach `open_url` handlers and `current_urls()` before the callback runs. Without a callback nothing changes.
 
-`windows`/`webview2-com` are feature-selected so they match the app's Tauri: `wv2-0_38` (0.61/0.38, Tauri 2.11, **default since 0.1.2**) or `wv2-0_39` (0.62/0.39, Tauri 2.12). A mismatch puts two copies beside Tauri's and `cast()` fails (E0599, found by MailRight). With `default-features = false`, add one of them, e.g. `features = ["wv2-0_38"]` (0.1.1 defaulted to `wv2-0_39`, which broke Tauri 2.11 apps; found by CodeRight).
+`windows`/`webview2-com` are feature-selected so they match the app's Tauri: `wv2-0_38` (0.61/0.38, Tauri 2.11, **default since 0.2.0**, `CHANGELOG.md`) or `wv2-0_39` (0.62/0.39, Tauri 2.12). A mismatch puts two copies beside Tauri's and `cast()` fails (E0599, found by MailRight). With `default-features = false`, add one of them, e.g. `features = ["wv2-0_38"]` (an earlier default, `wv2-0_39`, broke Tauri 2.11 apps; found by CodeRight).
 
 ## Runtime budget
 

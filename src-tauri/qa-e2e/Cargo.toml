@@ -19,5 +19,5 @@ sha2 = "0.10"
 # RightKit crates pinned above at versions that are not on crates.io yet resolve from
 # ../../rk-snapshot (a copy of RightKit commit 626d27e3). Remove each line when its version is published.
 [patch.crates-io]
-# RIGHTKIT OVERRIDE: remove when rightkit-qa 0.2.16 is on crates.io
+# RIGHTKIT OVERRIDE: remove when rightkit-qa 0.2.16 is on crates.io (snapshot c9f222a1)
 rightkit-qa = { path = "../../rk-snapshot/crates/rightkit-qa" }
