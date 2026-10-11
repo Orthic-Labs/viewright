@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T22:11:01+0530
+Last updated: 2026-10-11T22:12:58+0530
 
 **Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
@@ -67,3 +67,5 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 | 20 | Palette: a second Enter or click while closing ran the command twice | done: `1ae05c5c`; journey opens 1 document with the fix, 2 without |
 | 21 | PDF text inspection in a separate killable process | done: decided, not now |
 | 37 | for Adrian to decide: show smart typography (curly quotes, dashes) in the live Markdown editor while keeping the saved source literal | not built: a display-only layer in a locked editor; it must not change what is saved, copied or searched, so it is a real feature with its own tests, not a small change |
+| 38 | Release blocker from the new right-release checks (owner rule: no test or debugging surface in a shipped build): the web inspector (`tauri/devtools`) was compiled into every build | in progress: moved behind a non-default `dev-tools` feature that only `right-release dev` enables; `open_devtools` does nothing in a release build; the wdio plugin and the control server were already optional and outside default features. Release-profile compile check running. Not yet committed |
+| 39 | for Adrian to decide: with #38, F12 / Inspect in HTML previews no longer works in shipped builds (it still works in dev builds). `PRODUCT.md` advertises it ("F12 opens devtools for HTML previews"). Keep it out of shipped builds and correct the product text, or ship an inspector for users (needs an exception to the owner rule) | not started: the feature stays off in release builds meanwhile |
