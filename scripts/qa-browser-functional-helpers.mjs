@@ -108,7 +108,14 @@ export function connect(wsUrl) {
   return new Promise((resolvePromise, rejectPromise) => {
     ws.on("open", () =>
       resolvePromise({
-        send(method, params = {}, sessionId) {
+        // Leaving a page that holds many heavy tabs can take longer than 15 s on a busy machine
+        // (two full runs failed on it), so navigation gets 60 s by default.
+        send(
+          method,
+          params = {},
+          sessionId,
+          timeoutMs = method === "Page.navigate" ? 60_000 : 15_000,
+        ) {
           const callId = ++id;
           ws.send(
             JSON.stringify({ id: callId, method, params, ...(sessionId ? { sessionId } : {}) }),
@@ -117,7 +124,7 @@ export function connect(wsUrl) {
             const timer = setTimeout(() => {
               pending.delete(callId);
               reject(new Error(`CDP timed out: ${method}`));
-            }, 15_000);
+            }, timeoutMs);
             pending.set(callId, { resolve, reject, method, timer });
           });
         },

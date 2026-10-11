@@ -114,7 +114,7 @@ async function navigateQa(cdp, url) {
   // unsaved-work prompt so subsequent format routes remain reachable. Keep accepting until the
   // navigation settles: on a busy machine the prompt can appear more than a second after
   // Page.navigate is sent, and an unanswered prompt holds the navigation until the CDP timeout.
-  for (let attempt = 0; attempt < 280 && !settled; attempt += 1) {
+  for (let attempt = 0; attempt < 1100 && !settled; attempt += 1) {
     await sleep(50);
     try {
       await cdp.send("Page.handleJavaScriptDialog", { accept: true });
@@ -125,7 +125,7 @@ async function navigateQa(cdp, url) {
   await Promise.race([
     navigation,
     // A cold profile's first navigation (fresh build, fonts, wasm) can take well over 10s.
-    sleep(30_000).then(() => {
+    sleep(60_000).then(() => {
       throw new Error(`Timed out navigating browser QA to ${url}`);
     }),
   ]);

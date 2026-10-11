@@ -23,7 +23,7 @@ import type { SiteRootGrant } from "./htmlInline";
 import { previewBootHtml } from "./htmlInline";
 import { grantSiteRoot, revokeSiteRoot } from "../../state/tauriBridge";
 import { logEvent, logError } from "../../state/diagnostics";
-import { toast } from "@rightkit/platform-ui/headless";
+import { toast, type ToastAction } from "@rightkit/platform-ui/headless";
 import { printIsolatedHtmlMarkup } from "../../app/documentPrinting";
 import { errorMessage } from "../../state/errors";
 import { useSettings } from "../../settings/settings";
@@ -619,13 +619,27 @@ export function HtmlDocument({
   });
   // Block-selection refusals repeat on every click; show one notice per message rather than a stack.
   const lastBlockToastRef = useRef<{ message: string; at: number } | null>(null);
-  const blockSelectionToast = useCallback((message: string) => {
+  const blockSelectionToast = useCallback((message: string, action?: ToastAction) => {
     const now = Date.now();
     const last = lastBlockToastRef.current;
     if (last && last.message === message && now - last.at < BLOCK_TOAST_REPEAT_MS) return;
     lastBlockToastRef.current = { message, at: now };
-    toast(message, "error");
+    toast(message, action ? { kind: "error", action } : "error");
   }, []);
+  // Ambiguous or runtime-only targets have no exact Safe block, so Source is the editor left. Open it
+  // at the best-known offset with the same stash-then-reveal handoff the inspect path uses.
+  const openSourceAtTarget = useCallback(
+    (target: HtmlSafeBlockTarget) => {
+      const range = findSourceRange(parseAndMapSource(activeBufferRef.current), target);
+      if (drawer) {
+        if (range) revealSourceRange(range);
+        return;
+      }
+      pendingInspectRangeRef.current = range;
+      setDrawerOpen(true);
+    },
+    [drawer, revealSourceRange],
+  );
   const openSafeBlockTarget = useCallback(
     (target: HtmlSafeBlockTarget) => {
       if (drawer) {
@@ -636,7 +650,10 @@ export function HtmlDocument({
       if (target.pagePath !== activePath) return false;
       const match = resolveSafeBlockTarget(activeBufferRef.current, target);
       if (!match) {
-        blockSelectionToast("This content can only be edited in Source");
+        blockSelectionToast("This content can only be edited in Source", {
+          label: "Edit in Source",
+          run: () => openSourceAtTarget(target),
+        });
         return false;
       }
       const identity = { documentPath: entryPath, pagePath: activePath };
@@ -785,6 +802,7 @@ export function HtmlDocument({
       commitSource,
       drawer,
       entryPath,
+      openSourceAtTarget,
       revisionForSource,
     ],
   );
@@ -811,7 +829,10 @@ export function HtmlDocument({
     const target = pendingSafeTargetRef.current;
     if (mode !== "preview" || !target) return;
     pendingSafeTargetRef.current = null;
+    // Announce the switch once, and only when the block editor opened; a refused target restores
+    // Interactive and shows its own notice instead.
     if (!openSafeBlockTarget(target)) restoreInteractiveAfterTransientEdit();
+    else toast("Switched to Safe view to edit. Scripts do not run.", "info");
   }, [mode, openSafeBlockTarget, restoreInteractiveAfterTransientEdit]);
 
   // Contextual structural operations from the block editor's properties surface (Stage 6). One

@@ -1,6 +1,6 @@
-Last updated: 2026-10-11T19:55:33+0530
+Last updated: 2026-10-11T20:17:40+0530
 
-**Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
+**Resumed 2026-10-11 18:33. From 20:10: the 8 items blocked on unpublished Rust crates proceed now through the sanctioned `[patch.crates-io]` override to the RightKit consumer snapshot (RightKit commit 63820178), each marked `# RIGHTKIT OVERRIDE`; `rightkit-secrets` stays on published 0.1.2.**
 
 # RightKit port status (port only; everything else is in PENDING.md)
 
@@ -12,7 +12,7 @@ Baseline before the port: `27249b78`. Port head: `1010dd3c`. Port is **not compl
 |---|---|---|
 | Cut over, local code deleted, pushed | 13 | See "Done" |
 | Written, not committed | 0 | |
-| Awaiting RightKit ruling | 1 | QA harness adapter |
+| Waiting on npm publish | 1 | QA harness adapter (`@rightkit/qa` 0.4.8) |
 | Blocked on an unpublished RightKit version | 8 | See "Blocked" |
 | Ruled "stays in ViewRight" by RightKit | 9 | See "Stays local" |
 
@@ -40,13 +40,13 @@ Acceptance evidence (debug `qa-native` builds, not installed): Mac passes the PD
 
 Nothing from the port. (The sidebar freeze fix in the working tree is product work; see PENDING.md.)
 
-## Awaiting RightKit ruling
+## Waiting on npm publish
 
 | Area | Owner | Note |
 |---|---|---|
 | Browser QA helper module (`scripts/qa-browser-functional-helpers.mjs`, 320 lines, 45 importing scripts) | `@rightkit/qa` 0.4.3 | RightKit ruled: adapt to 0.4.7 (with `@rightkit/qa-chrome` 0.1.5). Read from source, 0.4.7 covers 2 of 19 helpers; RightKit accepted an 11-item gap list in full and is building it as `@rightkit/qa` 0.4.8; adopt when it is on the registry. Five app-specific helpers stay in ViewRight by agreement. |
 
-## Committed, full suite pending: pin bumps `eea7893c` and freeze fix `36760698` (run in progress: 8 suites done, 303 passed, 0 failed at 19:55)
+## Committed, full suite pending: pin bumps `eea7893c` and freeze fix `36760698` (last run: 14 suites ran, 314 passed, 1 journey failed on a harness navigation timeout, since raised)
 
 | Package | From | To |
 |---|---|---|

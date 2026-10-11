@@ -891,6 +891,11 @@ async function runHtmlH1LifecycleFixture(
     await mounted("h1", `${label} U1 Safe in-frame editor handoff`);
     await waitFor(
       cdp,
+      `${label} Safe switch explained by toast`,
+      `[...document.querySelectorAll('.vr-toast-row')].some((row) => row.textContent.includes("Switched to Safe view to edit. Scripts do not run."))`,
+    );
+    await waitFor(
+      cdp,
       `${label} Interactive retired during draft`,
       `!document.querySelector(${q(interactive)})`,
     );

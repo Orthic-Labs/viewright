@@ -25,6 +25,19 @@ function renderToastRow({ toast, leaving, dismiss, role }: ToastRowContext) {
     >
       <KindIcon size={16} weight="regular" aria-hidden="true" className="shrink-0 text-copper" />
       <span className="min-w-0 flex-1 truncate">{toast.message}</span>
+      {toast.action && (
+        <button
+          type="button"
+          onClick={() => {
+            if (leaving) return;
+            toast.action?.run();
+            dismiss();
+          }}
+          className="vr-press vr-focus flex h-6 shrink-0 items-center rounded-full px-2.5 text-copper hover:bg-ink/40 hover:text-paper"
+        >
+          {toast.action.label}
+        </button>
+      )}
       <button
         type="button"
         onClick={() => {
