@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T14:29:34+0530
+Last updated: 2026-10-11T14:30:37+0530
 
 # ViewRight: pending to a build Adrian would call ready
 
@@ -51,7 +51,7 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 
 | # | Item | State |
 |---|---|---|
-| 18 | needs Adrian: review `rightkit-license` 0.2.0 so RightKit can publish it (blocks the license cutover, ~1,400 lines) | blocked on Adrian's review |
+| 18 | `rightkit-license` 0.2.0 (blocks the license cutover, ~1,400 lines) | blocked on RightKit: its review and fixes are in progress there |
 | 19 | Image view focus ring from media-ui | done: decided, stays suppressed |
-| 20 | needs Adrian: a second Enter or click during the palette's 80 ms closing animation runs the command twice today; preserve or fix? | preserved for now; listed, not waited on |
+| 20 | Palette: a second Enter or click during the 80 ms closing animation runs the command twice | in progress: decided, fix it (command runs once); one-option change in `CommandPalette.tsx` plus a journey check, applied when the running suite finishes |
 | 21 | PDF text inspection in a separate killable process | done: decided, not now |

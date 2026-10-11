@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T14:29:34+0530
+Last updated: 2026-10-11T14:30:37+0530
 
 # RightKit port status (port only; everything else is in PENDING.md)
 
@@ -51,7 +51,7 @@ Nothing from the port. (The sidebar freeze fix in the working tree is product wo
 | `path_broker`, `binary_stream`, `stream_http`, `site_root`, `clipboard`, `setup_recovery`, `startup_cache`, `traffic_lights` (~1,900 lines) | `rightkit-shell` 0.3.0 | 0.2.0 lacks site-root serving, per-type stream caps, modular install, exact recovery path, ViewRight's clipboard contract, and the nine authority tests |
 | Persistence migration and quarantine in `persistence.rs` (~100 lines) | `rightkit-db` 0.4.0 | Needs import from ViewRight's `_migrations` table and quick-check recovery; without them existing installs re-run migrations |
 | `ocr_worker.rs` (~280 lines), incl. local framing and process supervision | `rightkit-ocr` 0.2.1 | Needs parent pid/stage events, typed error kinds, separate canary deadline |
-| License plumbing in `commands/license.rs`, `license_clock.rs` (~1,400 lines) | `rightkit-license` / `@rightkit/license` 0.2.0 | Lifecycle classification, anti-rollback clock and refresh have no owner before 0.2.0; publishes after Adrian's review |
+| License plumbing in `commands/license.rs`, `license_clock.rs` (~1,400 lines) | `rightkit-license` / `@rightkit/license` 0.2.0 | Lifecycle classification, anti-rollback clock and refresh have no owner before 0.2.0; publishes after RightKit's own review |
 | Atomic save core in `documents.rs` (~70 lines) | `rightkit-fs` 0.3.4 | `AtomicWriter::create_with` is not in published 0.3.3 |
 | Panic capture via shared report | `rightkit-crash` with a `sink` callback | Swap as-is would remove panics from the diagnostics export |
 | `rightkit-pdf` 0.2.0 → 0.2.1 | `rightkit-pdf` 0.2.1 | Held by RightKit: independent security read found 8 serious issues |
