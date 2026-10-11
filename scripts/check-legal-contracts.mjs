@@ -251,7 +251,9 @@ async function runChecks() {
     for (const marker of [
       "license_lifecycle_snapshot",
       "rightkit_license::verify_token",
-      "rightkit_license::reconcile_clock",
+      // RightKit's evaluator authenticates the token, then reconciles the anti-rollback clock.
+      "rightkit_license::evaluate_lifecycle",
+      "rightkit_license::judge_refresh_response",
       "license_clock_initialized",
       "https://viewright.cc/v1/licenses/refresh",
       "license_refresh_and_reanchor",
