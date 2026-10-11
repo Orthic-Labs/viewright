@@ -1,4 +1,6 @@
-Last updated: 2026-10-12T02:48:03+0530
+Last updated: 2026-10-12T02:52:43+0530
+
+**Cycle 02:52: 6 lanes running (typing-journey flake, "Edit in Source" journey, OCR coverage, owed-checks reconciliation, macOS window-button check, plus heavy-format memory just returned and waiting to be run). Closed since last cycle: PDF password prompt coverage (`752c36d9`). Open items: see the tables; everything here is workable without RightKit. Items that wait on RightKit moved to STATUS.md.**
 
 **Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
@@ -14,7 +16,6 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 | 2 | Large-folder journey: active row not marked selected after opening from Recent | done: by design (a file shown in Pinned or Recent is selected there, not in Locations); journey now checks the row is in view |
 | 3 | TXT editor lifecycle journey flaky (4 of 8 on pre-port source) | done-unverified: fix pushed `d27805ca`; one full green run so far |
 | 4 | Browser-QA navigation timeout after Markdown edits | done-unverified: fix pushed `d27805ca`; one full green run at load 20 |
-| 5 | `rightkit-pdf` 0.2.0 hostile-file handling in text inspection (crash, loop, memory); reachable only via "Edit PDF text" | blocked on RightKit `rightkit-pdf` 0.2.1 |
 | 6 | Markdown typing journey timeout (`source-map exact core`) | in progress: seen again 2026-10-12 00:10 ("definition term" fixture, 45 s wait) while a Rust build was compiling on the Mac; passes when the machine is quiet. Not yet fixed |
 
 ## Front-end redesign and installs
@@ -30,9 +31,7 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 | # | Item | State |
 |---|---|---|
 | 10 | Native acceptance on Mac | in progress, debug build, not installed: three real-app scenarios pass on Mac: shell (5,000-file folder, 5,016 sidebar rows, slowest probe 50 ms, tabs), formats (Markdown and text edited, saved and verified on disk with the rest of the file unchanged; PNG displayed; DOCX generated at test time opened in the paged editor with its text shown; HTML preview mounted; 5 tabs; no error alerts), PDF edit (earlier). Not covered: print. Installed acceptance unproven (#13) |
-| 11 | Installed native acceptance on Windows | blocked on RightKit ledger #56 (installed-package lane); debug-build scenarios are #12 |
 | 12 | Windows real-app scenarios (`src-tauri/qa-e2e`), debug build, not installed | done: PDF edit, shell and formats pass on the Dell at `eee07099` (20:48), after 9 of 9 on the freeze fix. The upgrade scenario is macOS-only (item 35) |
-| 13 | Installed-package acceptance with identity binding, both platforms | blocked on RightKit ledger #56 |
 | 14 | Audit of the app against `docs/FEATURES.md` and `docs/ARCHITECTURE.md` | done: findings are items 23 to 27 |
 
 ## Tests and documents
@@ -62,12 +61,10 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 
 | # | Item | State |
 |---|---|---|
-| 18 | `rightkit-license` 0.2.0 (blocks the license cutover, ~1,400 lines) | blocked on RightKit: its review and fixes are in progress there |
 | 19 | Image view focus ring from media-ui | done: decided, stays suppressed |
 | 20 | Palette: a second Enter or click while closing ran the command twice | done: `1ae05c5c`; journey opens 1 document with the fix, 2 without |
 | 21 | PDF text inspection in a separate killable process | done: decided, not now |
 | 37 | Smart typography in the live Markdown view | done: nothing to decide; the live view already shows it (my earlier reading was wrong) |
-| 38 | DevTools design rule (Adrian, standing): available inside opened HTML content, never on ViewRight's own UI | blocked on Adrian seeing RightKit's design: today every preview is an iframe in the main webview, so the inspector covers the whole webview. RightKit wrote a design to move previews into their own content webviews (rightkit `docs/plans/2026-10-11-viewright-content-devtools-design.md`, branch `mac/devtools-policy`). Nothing is built from it until Adrian has seen it |
 | 39 | DevTools in shipped builds | done: already decided by Adrian (content DevTools stay; the shell is never inspectable) |
 | 40 | Page hang in the HTML visual-authoring journey (two 15 s timeouts in that journey on 2026-10-11) | in progress: not reproduced. Three reruns of that suite with the stack diagnostic: two clean passes (74 journeys), and one failure at a different place (the Markdown typing wait of item 6) while a Rust build was compiling. Both original timeouts also happened while heavy builds ran on the Mac (my own at 19:06; other chats' at 22:59, load 12). Working conclusion: load, not an app loop; the diagnostic stays in the harness to prove or disprove it next time. Rule for myself: no Mac build while a full front-end run is going |
 | 41 | Standing rules from RightKit (2026-10-11 late): memory-heavy Mac runs one at a time across chats and never left running; no test on the user's real data folder | done: recorded in STATUS.md; the real-data rule is enforced in the scenarios since `5ab9cd4d` |

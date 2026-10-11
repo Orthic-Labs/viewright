@@ -2,7 +2,7 @@
 
 ## Coverage policy
 
-Use outcome-driven E2E workflows. Keep no isolated tests except edge cases valid E2E cannot exercise, with **50 expanded cases maximum across entire repository**, including frontend, native Rust, vendored code & tooling. Canonical exact-name exception ledger is [`scripts/test-edge-cases.json`](../scripts/test-edge-cases.json); current approved set is 44 (31 Vitest + 13 Rust) and `node scripts/test-inventory.mjs <out> --check-policy` passes. Unknown isolated cases fail policy verification. Categories never grant blanket retention.
+Use outcome-driven E2E workflows. Keep no isolated tests except edge cases valid E2E cannot exercise, with **50 expanded cases maximum across entire repository**, including frontend, native Rust, vendored code & tooling. Canonical exact-name exception ledger is [`scripts/test-edge-cases.json`](../scripts/test-edge-cases.json); current approved set is 45 (31 Vitest + 14 Rust) and `node scripts/test-inventory.mjs <out> --check-policy` passes. Unknown isolated cases fail policy verification. Categories never grant blanket retention.
 
 Delete superseded cases after replacement workflows pass. Record exact deleted files, expanded case names, replacement workflows & retained exception reasons in [full inventory](TEST_INVENTORY_2026-10-07.md) & [case appendix](TEST_INVENTORY_CASES_2026-10-07.md). Earlier completed reductions remain recorded in [2026-10-06 inventory](TEST_QUALITY_INVENTORY_2026-10-06.md). Wave 3 conversions (one row per original case, product defects found & open items) are in [wave 3 ledger](TEST_CONSOLIDATION_WAVE3_2026-10-07.md).
 

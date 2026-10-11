@@ -1,4 +1,4 @@
-Last updated: 2026-10-12T02:48:03+0530
+Last updated: 2026-10-12T02:52:43+0530
 
 **Resumed 2026-10-11 18:33. From 20:10: the 8 items blocked on unpublished Rust crates proceed now through the sanctioned `[patch.crates-io]` override to the RightKit consumer snapshot (RightKit commit 63820178), each marked `# RIGHTKIT OVERRIDE`; `rightkit-secrets` stays on published 0.1.2.**
 
@@ -94,6 +94,16 @@ ViewRight's side is pre-written as three patches in `tasks/handoffs/2026-10-11/n
 | the path guard and workspace handling in `src-tauri/qa-e2e/tests` | `rightkit-qa` launch guard and home clean-up; delete the local duplicate at adoption |
 | panic capture | `rightkit-crash` once its four hook gaps are fixed |
 | `rightkit-pdf` 0.2.0 | 0.2.1 from the snapshot RightKit names, after corpus probe, render check and edit scenario |
+
+## Waiting on RightKit (moved from PENDING.md 2026-10-12; numbers are the old PENDING numbers)
+
+| Item | State |
+|---|---|
+| `rightkit-pdf` 0.2.0 hostile-file handling in text inspection (crash, loop, memory); reachable only via "Edit PDF text" | blocked on RightKit `rightkit-pdf` 0.2.1 |
+| Installed native acceptance on Windows | blocked on RightKit ledger #56 (installed-package lane); debug-build scenarios are #12 |
+| Installed-package acceptance with identity binding, both platforms | blocked on RightKit ledger #56 |
+| `rightkit-license` 0.2.0 (blocks the license cutover, ~1,400 lines) | blocked on RightKit: its review and fixes are in progress there |
+| DevTools design rule (Adrian, standing): available inside opened HTML content, never on ViewRight's own UI | blocked on Adrian seeing RightKit's design: today every preview is an iframe in the main webview, so the inspector covers the whole webview. RightKit wrote a design to move previews into their own content webviews (rightkit `docs/plans/2026-10-11-viewright-content-devtools-design.md`, branch `mac/devtools-policy`). Nothing is built from it until Adrian has seen it |
 
 ## Blocked on an unpublished RightKit version (table below predates the override)
 
