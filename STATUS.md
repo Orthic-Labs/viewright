@@ -1,4 +1,4 @@
-Last updated: 2026-10-12T03:10:03+0530
+Last updated: 2026-10-12T04:00:50+0530
 
 **Resumed 2026-10-11 18:33. From 20:10: the 8 items blocked on unpublished Rust crates proceed now through the sanctioned `[patch.crates-io]` override to the RightKit consumer snapshot (RightKit commit 63820178), each marked `# RIGHTKIT OVERRIDE`; `rightkit-secrets` stays on published 0.1.2.**
 
@@ -44,7 +44,7 @@ Nothing. Head `4186eaca` is pushed.
 
 - `4f636fff`: ViewRight no longer uses rightkit-shell's `TrafficLights`. The 50 pt window-button shift ended with `4d7e0008`; the leftover command, state and event arm are deleted. The shell scenario now proves on the debug build (not installed) that the buttons stay at baseline on collapse and expand.
 - `4186eaca`: every folder the app resolves goes through `app_paths`; under `cargo test` it is a per-process temp root with a guard test; the real-app scenarios pass `RIGHTKIT_VIEWRIGHT_QA_DATA_DIR`. Mac: clippy clean, 14 Rust tests pass, all four scenarios pass on the debug build, no real ViewRight folder touched. Dell: run in progress.
-- Full front-end suite at `4186eaca`: running.
+- Full front-end suite at `4186eaca`: passed 2026-10-12 03:50 (exit 0, 14 suites, 354 journeys, 0 failed).
 
 ## Waiting on npm publish
 
