@@ -5,6 +5,7 @@ import {
   describeLiveNode,
   evaluateJson,
   mouseClick,
+  mouseDoubleClick,
   qaArtifactDir,
   waitFor,
 } from "./qa-browser-functional-helpers.mjs";
@@ -213,6 +214,52 @@ export async function runHtmlInteractive(cdp, navigate) {
       s.text.includes("localhost URL in ViewRight") &&
       !s.text.includes("Loading…"),
   );
+  // A page script appends a node that source never contained. Its stamped container (#host) keeps
+  // data-vr-edit-path, so the double-click reaches the parent, which cannot map the runtime text
+  // back to source and refuses with the Source action. Interactive is restored, Safe never opens.
+  const runtimeSource = `<!doctype html><html><head></head><body><div id="host"><p>from source</p></div><script>const p=document.createElement('p');p.id='runtime';p.textContent='made by script';document.getElementById('host').append(p)</script></body></html>`;
+  await ui.click(toggle);
+  await ui.replace(source, runtimeSource);
+  await save(runtimeSource);
+  await ui.click(toggle);
+  await until("runtime script paragraph paints", (s) => s.text?.includes("made by script"));
+  // Aim at the text itself, near the left edge: the paragraph spans the pane, and its centre sits
+  // under the "Saved" toast, which would take the click.
+  const runtime = await observeChild(
+    cdp,
+    `(()=>{const r=document.querySelector('#runtime').getBoundingClientRect();return{x:r.x+Math.min(20,r.width/2),y:r.y+r.height/2};})()`,
+  );
+  const runtimeFrame = await evaluateJson(
+    cdp,
+    "runtime frame native pointer bounds",
+    `(()=>{const r=document.querySelector('[data-vr-pane-state="active"] iframe[title="Interactive HTML preview"]').getBoundingClientRect();return{x:r.x,y:r.y};})()`,
+  );
+  await mouseDoubleClick(cdp, runtimeFrame.x + runtime.x, runtimeFrame.y + runtime.y);
+  await waitFor(
+    cdp,
+    "runtime-only block refusal toast with Edit in Source",
+    `[...document.querySelectorAll('.vr-toast-row')].some((row)=>row.querySelector('span')?.textContent==='This content can only be edited in Source'&&[...row.querySelectorAll('button')].some((button)=>button.textContent.trim()==='Edit in Source'))`,
+  );
+  await waitFor(
+    cdp,
+    "refused runtime edit restores Interactive without opening Safe",
+    `!!document.querySelector('iframe[title="Interactive HTML preview"]')&&!document.querySelector(${JSON.stringify(source)})`,
+  );
+  await ui.click(".vr-toast-row button:not([aria-label])");
+  await waitFor(
+    cdp,
+    "Edit in Source opens the page source drawer",
+    `!!document.querySelector(${JSON.stringify(source)})`,
+  );
+  if (
+    !(await evaluateJson(
+      cdp,
+      "runtime refusal leaves document source unchanged",
+      `window.__viewrightQaText.read(${JSON.stringify(path)}).content===${JSON.stringify(runtimeSource)}`,
+    ))
+  )
+    throw Error("Runtime-only block refusal changed the document source");
+  await ui.click(toggle);
   await ui.click(toggle);
   await ui.replace(source, baseline);
   await save(baseline);
@@ -231,6 +278,7 @@ export async function runHtmlInteractive(cdp, navigate) {
       "fresh-reopen",
       "authored-viewport-preserved",
       "unsupported-source-actionable-notice",
+      "runtime-block-refusal-offers-source",
     ],
   };
 }

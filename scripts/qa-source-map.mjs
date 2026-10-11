@@ -92,6 +92,8 @@ export async function runSourceMap(cdp, navigate) {
         await waitFor(cdp, label, ready, 6_000);
         return;
       } catch (error) {
+        // The action may land just after this wait's deadline. Re-read the condition before judging.
+        if (await evaluate(cdp, label, `Boolean(${ready})`)) return;
         const untouched = await evaluate(cdp, label, `Boolean(${repeatWhile})`);
         if (attempt >= 3 || !untouched) throw error;
       }
