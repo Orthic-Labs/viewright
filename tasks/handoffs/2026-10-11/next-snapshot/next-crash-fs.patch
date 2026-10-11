@@ -1,0 +1,131 @@
+--- a/src-tauri/src/lib.rs
++++ b/src-tauri/src/lib.rs
+@@ -174,29 +174,40 @@
+ pub fn run() {
+     // Write panics into the structured log so they survive into the next launch's
+     // diagnostics export. Release builds use `panic = "abort"`, so this hook is the
+-    // only chance to record the message before the process dies.
+-    let previous_hook = std::panic::take_hook();
+-    std::panic::set_hook(Box::new(move |info| {
+-        let message = if let Some(s) = info.payload().downcast_ref::<&str>() {
+-            (*s).to_string()
+-        } else if let Some(s) = info.payload().downcast_ref::<String>() {
+-            s.clone()
+-        } else {
+-            "unknown panic payload".to_string()
+-        };
+-        let location = info
+-            .location()
+-            .map(|l| format!("{}:{}", l.file(), l.line()))
+-            .unwrap_or_default();
+-        // A panic message can quote user content (a bad slice prints the whole string) and paths
+-        // carry the account name; the log line is what a diagnostics export shares, so scrub both.
+-        let detail = rightkit_logs::redact_quoted(&rightkit_logs::scrub_text(&format!(
+-            "{message} at {location}"
+-        )));
+-        logs::record_detail("rust_panic", rightkit_logs::Level::Error, detail);
+-        // The previous (default) hook still prints the panic to stderr for local debugging.
+-        previous_hook(info);
+-    }));
++    // only chance to record the message before the process dies. The crate chains to the
++    // previous (default) hook last, so the panic still prints to stderr for local debugging.
++    // Only the message and location reach the log: no backtrace, thread or process id.
++    rightkit_crash::install_panic_hook(
++        rightkit_crash::CrashConfig::new(
++            "ViewRight",
++            env!("CARGO_PKG_VERSION"),
++            logs::log_path()
++                .parent()
++                .map(std::path::Path::to_path_buf)
++                .unwrap_or_default(),
++        )
++        .write_report_file(false)
++        .capture_backtrace(false)
++        .with_sink(|report: serde_json::Value| {
++            let message = report
++                .get("message")
++                .and_then(serde_json::Value::as_str)
++                .unwrap_or_default();
++            // The crate records `file:line:column`; the log has always held `file:line`.
++            let location = report
++                .get("location")
++                .and_then(serde_json::Value::as_str)
++                .unwrap_or_default();
++            let location = location.rsplit_once(':').map_or(location, |(line, _)| line);
++            // A panic message can quote user content (a bad slice prints the whole string) and
++            // paths carry the account name; the log line is what a diagnostics export shares, so
++            // scrub both.
++            let detail = rightkit_logs::redact_quoted(&rightkit_logs::scrub_text(&format!(
++                "{message} at {location}"
++            )));
++            logs::record_detail("rust_panic", rightkit_logs::Level::Error, detail);
++        }),
++    );
+ 
+     #[cfg(target_os = "windows")]
+     {
+--- a/src-tauri/src/documents.rs
++++ b/src-tauri/src/documents.rs
+@@ -483,9 +483,10 @@
+     })
+ }
+ 
+-/// Atomic temp-file write through `rightkit_fs`. `durable: false` stops the crate from flushing
+-/// after the replace, so the flush below runs before the recheck, as it always has, and no
+-/// directory sync is added. Errors keep their old text: the bare OS error, or [`WRITE_CONFLICT`].
++/// Atomic temp-file write through `rightkit_fs`. `durable: false` adds no directory sync, so a
++/// save never gains a post-publish error. The conflict recheck runs in `commit_checked`, after
++/// the flush and before the replace. Errors keep their old text: the bare OS error, or
++/// [`WRITE_CONFLICT`].
+ fn write_atomic(
+     path: &str,
+     expected_source_sha256: Option<&str>,
+@@ -509,24 +510,33 @@
+         durable: false,
+         ..AtomicWriteOptions::default()
+     };
+-    // Dropping `writer` before `commit` removes the temp file, so every early return is clean.
++    // Dropping `writer` before `commit_checked` removes the temp file, so early returns are clean.
+     let mut writer = AtomicWriter::create_with(path, options).map_err(atomic_error)?;
+     write(writer.file_mut()).map_err(|error| error.to_string())?;
+-    writer
+-        .file_mut()
+-        .sync_all()
+-        .map_err(|error| error.to_string())?;
+ 
+-    // Recheck after staging the complete candidate so the identity comparison is immediately
+-    // before the atomic replacement. An external writer during encoding or flushing must leave
+-    // its bytes untouched rather than being overwritten by this save.
+-    if let Some(expected) = expected_source_sha256 {
+-        let current = source_sha256_path(path).map_err(|_| WRITE_CONFLICT.to_string())?;
+-        if current != expected {
+-            return Err(WRITE_CONFLICT.to_string());
+-        }
+-    }
+-    writer.commit().map_err(atomic_error)
++    // The check runs after the complete candidate is written and before anything is published, so
++    // the identity comparison is immediately before the atomic replacement. An external writer
++    // during encoding must leave its bytes untouched rather than being overwritten by this save.
++    // With `durable: false` the crate does not flush the temp file, so the check syncs it first,
++    // through a fresh handle (the writer's handle is closed by then). A read-only handle syncs on
++    // Unix; Windows needs write access for the flush. A failed check removes the temp file.
++    writer
++        .commit_checked(|temp| {
++            std::fs::OpenOptions::new()
++                .read(true)
++                .write(cfg!(windows))
++                .open(temp)?
++                .sync_all()?;
++            if let Some(expected) = expected_source_sha256 {
++                let current = source_sha256_path(path)
++                    .map_err(|_| std::io::Error::other(WRITE_CONFLICT))?;
++                if current != expected {
++                    return Err(std::io::Error::other(WRITE_CONFLICT));
++                }
++            }
++            Ok(())
++        })
++        .map_err(atomic_error)
+ }
+ 
+ /// The text a failed atomic write reports: the OS error alone, as the local writer did, without
