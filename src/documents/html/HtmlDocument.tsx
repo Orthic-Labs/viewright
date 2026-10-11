@@ -628,9 +628,8 @@ export function HtmlDocument({
   }, []);
   // Ambiguous or runtime-only targets have no exact Safe block, so Source is the editor left. Open it
   // at the best-known offset with the same stash-then-reveal handoff the inspect path uses.
-  const openSourceAtTarget = useCallback(
-    (target: HtmlSafeBlockTarget) => {
-      const range = findSourceRange(parseAndMapSource(activeBufferRef.current), target);
+  const openSourceAtRange = useCallback(
+    (range: ReturnType<typeof findSourceRange>) => {
       if (drawer) {
         if (range) revealSourceRange(range);
         return;
@@ -639,6 +638,22 @@ export function HtmlDocument({
       setDrawerOpen(true);
     },
     [drawer, revealSourceRange],
+  );
+  const openSourceAtTarget = useCallback(
+    (target: HtmlSafeBlockTarget) =>
+      openSourceAtRange(findSourceRange(parseAndMapSource(activeBufferRef.current), target)),
+    [openSourceAtRange],
+  );
+  // Interactive double-click on content outside any editable block: fixed notice only, no target.
+  const handleEditRefused = useCallback(
+    (pagePath: string) => {
+      if (readOnly || pagePath !== activePath) return;
+      blockSelectionToast("This content can only be edited in Source", {
+        label: "Edit in Source",
+        run: () => openSourceAtRange(null),
+      });
+    },
+    [activePath, blockSelectionToast, openSourceAtRange, readOnly],
   );
   const openSafeBlockTarget = useCallback(
     (target: HtmlSafeBlockTarget) => {
@@ -1300,6 +1315,7 @@ export function HtmlDocument({
     setPreviewZoomHud,
     previewZoomTimer,
     onEnterVisual: handleSafeBlockTarget,
+    onEditRefused: handleEditRefused,
     onLinkHover: setHoveredLink,
   });
 

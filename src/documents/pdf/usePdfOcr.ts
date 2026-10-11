@@ -4,6 +4,7 @@ import {
   isBackendUnavailable,
   isProbablyScannedPage,
   isTextlessPage,
+  ocrBackendMissing,
   ocrPage,
   renderPageToPng,
   type OcrLine,
@@ -355,13 +356,27 @@ export function usePdfOcr({
     if (linesByPage.size > 0) rehighlight();
   }, [linesByPage, rehighlight]);
 
+  // Ask the backend only once a scanned page is in view, which is the first moment OCR would be
+  // offered: on macOS the probe runs a recognition canary that is costly on a cold model cache.
+  // Until it answers, and whenever it cannot answer, OCR stays offered.
+  const [ocrMissing, setOcrMissing] = useState(false);
+  useEffect(() => {
+    if (!currentPageScanned) return;
+    let cancelled = false;
+    void ocrBackendMissing().then((missing) => {
+      if (!cancelled && missing) setOcrMissing(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentPageScanned]);
+
   const currentPageState = pageStates.get(current) ?? { status: "idle" as const };
   const currentError = currentPageState.status === "error" ? currentPageState.error : undefined;
   return {
-    // Offer explicit OCR and report capability failures from the requested page itself. A live
-    // availability probe invokes the same synchronous recognizer (and can stall during ANE model
-    // compilation), then recognition invokes it again; avoid paying that work twice.
-    ocrAvailable: true,
+    // The backend probe decides whether OCR is offered at all; PdfToolbar hides the controls when
+    // it is false. Recognition failures on the requested page are still reported from that page.
+    ocrAvailable: !ocrMissing,
     availabilityResolved: true,
     currentPageScanned,
     currentPageState,

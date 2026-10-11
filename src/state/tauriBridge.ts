@@ -491,6 +491,22 @@ export const ocrAvailable = (): Promise<boolean> => {
   return ocrAvailableProbe;
 };
 
+/** True only when the backend answered that this machine has no OCR. A timeout, an IPC failure or
+ *  running outside Tauri is not an answer: OCR stays offered and the run itself reports the
+ *  failure. Only a real answer is cached for the session. */
+let ocrBackendAnswer: Promise<boolean> | null = null;
+export const ocrBackendMissing = (): Promise<boolean> => {
+  if (!inTauri()) return Promise.resolve(false);
+  ocrBackendAnswer ??= invoke<boolean>("ocr_available").then(
+    (available) => available === false,
+    () => {
+      ocrBackendAnswer = null;
+      return false;
+    },
+  );
+  return ocrBackendAnswer;
+};
+
 /** §5.2 `inspect_pdf_page`. Walks one page's content stream and returns its authoritative source
  *  graph (islands, locators, digests). `path` must already be a broker-granted read target. */
 export const inspectPdfPage: InspectPdfPage = async (

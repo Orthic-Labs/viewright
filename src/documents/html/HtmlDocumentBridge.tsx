@@ -12,6 +12,7 @@ import {
   isInteractiveZoomMessage,
   isInteractivePrintContent,
   isInteractiveEditVisual,
+  isInteractiveEditRefused,
 } from "./htmlInteractiveProtocol";
 import {
   onContextOpenLinkExternal,
@@ -49,6 +50,7 @@ export function useHtmlDocumentBridge({
   setPreviewZoomHud,
   previewZoomTimer,
   onEnterVisual,
+  onEditRefused,
   onLinkHover,
 }: {
   iframeRef: RefObject<HTMLIFrameElement | null>;
@@ -64,6 +66,7 @@ export function useHtmlDocumentBridge({
   setPreviewZoomHud: (value: string | null) => void;
   previewZoomTimer: MutableRefObject<number | null>;
   onEnterVisual?: (target: HtmlSafeBlockTarget) => void;
+  onEditRefused?: (pagePath: string) => void;
   onLinkHover?: (href: string | null) => void;
 }) {
   // Bridge: trust only messages from THIS iframe (event.source) carrying THIS session id. Handles
@@ -147,6 +150,10 @@ export function useHtmlDocumentBridge({
         onEnterVisual?.(event.data);
         return;
       }
+      if (isInteractiveEditRefused(event.data, sessionId)) {
+        onEditRefused?.(event.data.pagePath);
+        return;
+      }
       // The frame replied to postInteractivePrint with its own serialized document — print THAT in-flow
       // (documentPrinting.ts) instead of the frame's viewport-sized iframe box.
       if (isInteractivePrintContent(event.data, sessionId)) {
@@ -188,6 +195,7 @@ export function useHtmlDocumentBridge({
     handleInspectTarget,
     openInspectMenu,
     onEnterVisual,
+    onEditRefused,
     iframeRef,
     lastContextTargetRef,
     onPreviewScrollRef,

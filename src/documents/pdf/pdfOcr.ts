@@ -104,7 +104,7 @@ export async function renderPageToPng(
   }
 }
 
-export { ocrPage, ocrAvailable } from "../../state/tauriBridge";
+export { ocrPage, ocrAvailable, ocrBackendMissing } from "../../state/tauriBridge";
 
 export function isBackendUnavailable(message: string): boolean {
   return (

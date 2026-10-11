@@ -22,6 +22,7 @@ import {
   INTERACTIVE_HTML_PRINT,
   INTERACTIVE_HTML_PRINT_CONTENT,
   INTERACTIVE_HTML_EDIT_VISUAL,
+  INTERACTIVE_HTML_EDIT_REFUSED,
 } from "./htmlInteractiveProtocol";
 
 export const HTML_SURFACE_MESSAGE = "viewright:interactive-html-surface";
@@ -81,6 +82,7 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
   const printType = ${JSON.stringify(INTERACTIVE_HTML_PRINT)};
   const printContentType = ${JSON.stringify(INTERACTIVE_HTML_PRINT_CONTENT)};
   const editVisualType = ${JSON.stringify(INTERACTIVE_HTML_EDIT_VISUAL)};
+  const editRefusedType = ${JSON.stringify(INTERACTIVE_HTML_EDIT_REFUSED)};
   const surfaceType = ${JSON.stringify(HTML_SURFACE_MESSAGE)};
   let lastSurface = "";
   const reportSurface = () => {
@@ -215,6 +217,7 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
   // identity was stamped before scripts ran; parent still treats every field as untrusted.
   let lastEditHit = null;
   let lastEditAt = 0;
+  let lastRefusedAt = 0;
   function textOffsetIn(element, node, offset) {
     if (!node || node.nodeType !== Node.TEXT_NODE || !element.contains(node)) return null;
     try {
@@ -293,10 +296,42 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
     const from = raw.indexOf(trimmed);
     return trimmed ? { from: Math.max(0, from), to: Math.max(0, from) + trimmed.length } : undefined;
   }
+  // Form controls, media and page-owned editable regions are never offered the Source notice.
+  const NO_REFUSAL_SELECTOR = "form,input,select,textarea,button,video,audio,object,embed,iframe,canvas,[contenteditable]:not([contenteditable=false])";
+  function refusalAllowedAt(event) {
+    let el = null;
+    try { el = document.elementFromPoint ? document.elementFromPoint(event.clientX, event.clientY) : null; } catch (_) {}
+    const nodes = [event.target, el];
+    for (const node of nodes) {
+      if (!node || node.nodeType !== Node.ELEMENT_NODE) continue;
+      if (node.isContentEditable) return false;
+      if (node.closest && node.closest(NO_REFUSAL_SELECTOR)) return false;
+    }
+    if (!el) return false;
+    if (el.closest && (el.closest("a[href]") || el.closest("img[src]"))) return true;
+    // Real text under the pointer only: a body/html hit on empty background must stay silent.
+    try {
+      const range = document.caretRangeFromPoint ? document.caretRangeFromPoint(event.clientX, event.clientY) : null;
+      const node = range && range.startContainer;
+      if (!node || node.nodeType !== Node.TEXT_NODE || !normalizeInspectText(node.nodeValue) || !el.contains(node)) return false;
+      const probe = document.createRange();
+      probe.selectNodeContents(node);
+      return Array.from(probe.getClientRects()).some((r) =>
+        event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom);
+    } catch (_) {}
+    return false;
+  }
   function publishVisualEdit(event) {
     if (!event.isTrusted) return;
     const hit = event.target && event.target.closest ? event.target.closest("[data-vr-edit-path]") : null;
     const inspect = inspectTextFromPoint(event);
+    if (!hit && inspect) {
+      const at = Date.now();
+      if (at - lastRefusedAt < 500 || !refusalAllowedAt(event)) return;
+      lastRefusedAt = at;
+      parent.postMessage({ type: editRefusedType, sessionId, pagePath }, parentTarget);
+      return;
+    }
     if (!hit || !inspect) return;
     const now = Date.now();
     if (lastEditHit === hit && now - lastEditAt < 500) return;

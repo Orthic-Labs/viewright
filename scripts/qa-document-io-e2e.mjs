@@ -2035,5 +2035,37 @@ export async function runDocumentOcrOutcomes(cdp, navigate) {
   } finally {
     await failed.dispose();
   }
+
+  // 3. Backend absent. The availability probe answers false once per session, and no recognition
+  // control is offered for the scanned page, so nothing can start OCR.
+  const absent = await openScannedPdf(cdp, navigate, ui, { available: false });
+  try {
+    await absent.wait("availability probe answered", `n.count("ocr_available")===1`);
+    await waitForAnimationFrames(cdp, "probe result rendered", 30);
+    assert(
+      !(await evaluateJson(
+        cdp,
+        "recognize control absent",
+        `!!document.querySelector(${q(OCR_BUTTON)})`,
+      )),
+      "OCR control is offered although the backend is absent",
+    );
+    assert(
+      !(await evaluateJson(
+        cdp,
+        "live text control absent",
+        `!!document.querySelector('[aria-label^="Live Text"]')`,
+      )),
+      "Live Text is offered although the backend is absent",
+    );
+    assert((await absent.count("ocr_page")) === 0, "ocr_page ran although the backend is absent");
+    assert(
+      (await absent.count("ocr_available")) === 1,
+      "availability probe was not called exactly once",
+    );
+    receipts.absentControlsHidden = true;
+  } finally {
+    await absent.dispose();
+  }
   return { status: "pass", receipts };
 }

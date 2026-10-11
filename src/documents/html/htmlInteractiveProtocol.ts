@@ -47,6 +47,9 @@ export const INTERACTIVE_HTML_PRINT_CONTENT = "viewright:interactive-html-print-
 // Interactive double-click hint: session-scoped & untrusted. Parent resolves stamped identity
 // against current source before opening an app-owned editor; this message never mutates source.
 export const INTERACTIVE_HTML_EDIT_VISUAL = "viewright:interactive-html-edit-visual";
+// Double-click on content outside any editable (stamped) block. Carries no page data: the parent
+// only ever shows its fixed "can only be edited in Source" toast in response.
+export const INTERACTIVE_HTML_EDIT_REFUSED = "viewright:interactive-html-edit-refused";
 
 // ── Senders (parent → iframe) ─────────────────────────────────────────────────────────────────
 
@@ -338,6 +341,19 @@ export function isInteractivePrintContent(
     msg.type === INTERACTIVE_HTML_PRINT_CONTENT &&
     msg.sessionId === sessionId &&
     typeof msg.html === "string"
+  );
+}
+
+export function isInteractiveEditRefused(
+  data: unknown,
+  sessionId: string,
+): data is { type: typeof INTERACTIVE_HTML_EDIT_REFUSED; sessionId: string; pagePath: string } {
+  if (!isObject(data)) return false;
+  return (
+    data.type === INTERACTIVE_HTML_EDIT_REFUSED &&
+    data.sessionId === sessionId &&
+    typeof data.pagePath === "string" &&
+    Object.keys(data).every((key) => key === "type" || key === "sessionId" || key === "pagePath")
   );
 }
 

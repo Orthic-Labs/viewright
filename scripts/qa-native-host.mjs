@@ -430,7 +430,8 @@ const HOST_SOURCE = (config) => `(() => {
       if (config.failNativePrint) throw new Error("native printer unavailable");
       return true;
     },
-    ocr_available: () => host.ocr.available,
+    // Absent backend is modelled by config.ocr.available === false; anything else reports present.
+    ocr_available: () => host.ocr.available !== false,
     ocr_page: (png) => {
       host.ocr.requests.push(pngSize(png));
       if (host.ocr.error !== null) throw host.ocr.error;

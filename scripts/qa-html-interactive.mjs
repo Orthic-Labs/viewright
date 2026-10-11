@@ -264,6 +264,44 @@ export async function runHtmlInteractive(cdp, navigate) {
   await ui.replace(source, baseline);
   await save(baseline);
   await ui.click(toggle);
+  // Content outside every stamped block (a <span> directly under <body>) has no editable target, so a
+  // double-click offers the same Source notice; a form control stays silent. blockSelectionToast
+  // suppresses an identical message for 6 s, so let the previous step's toast age out first.
+  const outsideSource = `<!doctype html><html><head></head><body><span id="loose">loose text outside blocks</span><input id="field" value="field value" style="display:block;margin-top:40px;width:200px"></body></html>`;
+  const sourceToastProbe = `[...document.querySelectorAll('.vr-toast-row')].some((row)=>row.querySelector('span')?.textContent==='This content can only be edited in Source')`;
+  await ui.click(toggle);
+  await ui.replace(source, outsideSource);
+  await save(outsideSource);
+  await ui.click(toggle);
+  await sleep(6500);
+  await waitFor(cdp, "earlier Source notice has cleared", `!(${sourceToastProbe})`);
+  const outsideFrame = await evaluateJson(
+    cdp,
+    "outside-block frame native pointer bounds",
+    `(()=>{const r=document.querySelector('[data-vr-pane-state="active"] iframe[title="Interactive HTML preview"]').getBoundingClientRect();return{x:r.x,y:r.y};})()`,
+  );
+  const field = await observeChild(
+    cdp,
+    `(()=>{const r=document.querySelector('#field').getBoundingClientRect();return{x:r.x+Math.min(20,r.width/2),y:r.y+r.height/2};})()`,
+  );
+  await mouseDoubleClick(cdp, outsideFrame.x + field.x, outsideFrame.y + field.y);
+  await sleep(1500);
+  if (await evaluateJson(cdp, "form control double-click stays silent", sourceToastProbe))
+    throw Error("Double-clicking a form control showed the Edit in Source notice");
+  const loose = await observeChild(
+    cdp,
+    `(()=>{const r=document.querySelector('#loose').getBoundingClientRect();return{x:r.x+Math.min(20,r.width/2),y:r.y+r.height/2};})()`,
+  );
+  await mouseDoubleClick(cdp, outsideFrame.x + loose.x, outsideFrame.y + loose.y);
+  await waitFor(
+    cdp,
+    "text outside any editable block offers Edit in Source",
+    `[...document.querySelectorAll('.vr-toast-row')].some((row)=>row.querySelector('span')?.textContent==='This content can only be edited in Source'&&[...row.querySelectorAll('button')].some((button)=>button.textContent.trim()==='Edit in Source'))`,
+  );
+  await ui.click(toggle);
+  await ui.replace(source, baseline);
+  await save(baseline);
+  await ui.click(toggle);
   return {
     status: "pass",
     outcomes: [
@@ -279,6 +317,8 @@ export async function runHtmlInteractive(cdp, navigate) {
       "authored-viewport-preserved",
       "unsupported-source-actionable-notice",
       "runtime-block-refusal-offers-source",
+      "outside-block-text-offers-source",
+      "form-control-double-click-silent",
     ],
   };
 }
