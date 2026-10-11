@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T14:11:47+0530
+Last updated: 2026-10-11T14:14:23+0530
 
 # ViewRight: pending to a build Adrian would call ready
 
@@ -42,9 +42,9 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 | 17 | `docs/TESTING.md`: record the large-folder journey and the two harness fixes | in progress: journey recorded (commits with #1); harness fixes not yet recorded |
 | 22 | Block-local editing repair plan (`docs/plans/2026-08-13-block-local-editing-repair.md`) | in progress: assessed, most is done (`fded0677`). Left, to be confirmed by reading before any change: HTML Interactive double-click switches to Safe instead of editing inline; no "Edit in Source" action for ambiguous targets (toast only); live-tab limit is 8 where the plan says active + one; image node view calls `applyCommand` directly; event counters and mixed 20 to 50 tab stress coverage |
 | 23 | No automated coverage: OCR run, PDF password prompt, clear recents, image folder paging, smart typography, link popover | not started |
-| 24 | `PRODUCT.md` errors: F12 behaviour, Ctrl+G, "eight themes" (four presets exist), stale file paths | not started |
-| 25 | `pnpm verify` documented as running a site preflight that does not exist | not started |
-| 26 | `state.md` line ~3472 says annotations are not implemented; `docs/FEATURES.md` says they are; plus stale command names | not started |
+| 24 | `PRODUCT.md` errors | done: F12, Ctrl+G, themes (four presets, eight accents), KaTeX setting and stale paths corrected against source. Left: shortcut line cites in section 4 are off by about 10 lines; PDF engine internals now describe external `rightkit-pdf` |
+| 25 | `pnpm verify` documented as running a site preflight that does not exist | done: removed from five documents |
+| 26 | `state.md` annotations line | done: annotations are implemented (`pdfEditor.ts:17`); command names checked, all exist |
 | 27 | "Still owed" installed and dogfood checks listed in `state.md` | blocked on #7 and #9 |
 
 ## Needs Adrian

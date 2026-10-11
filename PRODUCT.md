@@ -10,13 +10,13 @@ This revision grounds every claim in code. Each section tags its claims:
 
 The marketing collateral in §10 lifts claims from §1–§9. Anything tagged [doc] or [policy] should be sanity-checked before it leaves the repo.
 
-Audit file at the repo root (`VR outside audit.md`) is **out of date in places**:
+An earlier audit file (`VR outside audit.md`, no longer in the repo root) was **out of date in places**:
 - It claims `grant_existing_file_path` is a Tauri command — false. It's an internal
   method on the `PathBroker` struct (`src-tauri/src/path_broker.rs:108`). The only
   grant commands exposed to the renderer are `grant_known_file_token`,
-  `open_linked_document`, `regrant_saved_target` (`src-tauri/src/lib.rs:174-176`).
+  `open_linked_document`, `regrant_saved_target` (`src-tauri/src/lib.rs:581-583`).
   Comment at `src/state/tauriBridge.ts:455-462` confirms the migration history.
-- It claims image editing has no undo/redo — false. `src/documents/image/ImageViewer.tsx:60-63, 168-190`
+- It claims image editing has no undo/redo. That is false: the undo/redo state was in the since-deleted `src/documents/image/ImageViewer.tsx:60-63, 168-190`, now in `@rightkit/media-ui`
   ships `undoStackRef`/`redoStackRef` with `canUndoEdit`/`canRedoEdit` state.
 
 ---
@@ -88,20 +88,21 @@ without uploading files to the cloud, and without an account.
 | TXT / code |  ✓   |  ✓   | `src/documents/txt/TxtEditor.tsx`, `useCodeMirrorSourceEditor.ts`, `sourceExtensions.ts`, `sourceFormatting.ts` |
 | HTML       |  ✓   |  ✓   | `src/documents/html/HtmlDocument*.tsx`, `HtmlViewer.tsx`, `htmlInteractive.ts`, `htmlBridgeScript.ts`, `useHtmlNavigation.ts` |
 | DOCX       |  ✓   |  ✓   | `src/documents/docx/DocxPane.tsx`, `docxFallback.ts`, `eigenpalReact.ts` + vendored `vendor/docx-editor/` |
-| Images     |  ✓   |  ✓   | `src/documents/image/{ImageViewer,ImageViewerShell,ImageViewerStage,ImageViewerToolbar,ImageViewerToolbarPanels,ImageCropTool,FabricTextOverlay}.tsx`, `nativeImageEdit.ts`, `imageViewerState.ts`, `useImageSiblingPaging.ts` |
-| PDF        |  ✓   |  ✓ (scoped) | `src/documents/pdf/{PdfViewer,PdfToolbar,PdfOutline,PdfThumbnails,PdfPasswordPrompt,PdfInlineTextEditor,PdfOcrLayer}.tsx`, `usePdfDocumentLoader.ts`, `usePdfSearch.ts`, `usePdfViewControls.ts`, `usePdfEditSession.ts`, `pdfEditor.ts`, `pdfSave.ts`, `usePdfOcr.ts`; native `rightkit-pdf` crate via `src-tauri/src/commands/pdf_adapter.rs` (lopdf source graph, fonts, sparse compose, two-phase save) and `src-tauri/crates/ocr/`; `vite.config.ts:35-54` serves pdf.js WASM at `/pdfjs/` |
+| Images     |  ✓   |  ✓   | `src/documents/ImageDocument.tsx` (ViewRight adapter) + `@rightkit/media-ui/image` (editor, `node_modules/@rightkit/media-ui/dist/image/`) |
+| PDF        |  ✓   |  ✓ (scoped) | `src/documents/pdf/{PdfViewer,PdfToolbar,PdfOutline,PdfThumbnails,PdfPasswordPrompt,PdfInlineTextEditor,PdfOcrLayer}.tsx`, `usePdfDocumentLoader.ts`, `usePdfSearch.ts`, `usePdfViewControls.ts`, `usePdfEditSession.ts`, `pdfEditor.ts`, `pdfSave.ts`, `usePdfOcr.ts`; native `rightkit-pdf` 0.2.0 crate via `src-tauri/src/commands/pdf_adapter.rs` (lopdf source graph, fonts, sparse compose, two-phase save); OCR via `src-tauri/src/ocr_backend.rs` over `rightkit-ocr` 0.2.0; `vite.config.ts:17-23, 85-109` serves pdf.js WASM at `/pdfjs/` |
 
 ### Per-surface receipts
 
 **Markdown** [code]:
 - Hybrid preview + source via `MarkdownEditor.tsx` + `MarkdownSplitPane.tsx`.
-- Six semantic detectors wired in `src/documents/markdown/detectors/index.ts:13-20`:
+- Six semantic detectors, supplied by `@rightkit/doc-render` and wired through `src/documents/markdown/semanticBlocks.ts` (the local `detectors/` folder no longer exists):
   `frontmatter`, `callout`, `richTable`, `faq`, `comparison`, `stepper` (the set I claim
   in the marketing — verified by reading the file).
-- Code highlighting via Shiki — `src/documents/markdown/CodeBlock.tsx` imports
-  `shiki/bundle/web` and `createHighlighter({ themes: ["github-dark", "github-light"] })`.
+- Code highlighting via Shiki: `src/documents/markdown/CodeBlock.tsx` gets its highlighter from
+  `@rightkit/doc-render` (`getShikiHighlighter`); themes `github-light` and `github-dark` are in
+  `src/documents/markdown/shikiThemes.ts:3-4`.
 - Math via KaTeX — `src/documents/markdown/Math.tsx` imports `katex` and calls
-  `katex.renderToString(value, { displayMode, throwOnError: false })`, sanitized via
+  `katex.renderToString(value, { displayMode, throwOnError: true })` (Math.tsx:37), sanitized via
   DOMPurify.
 - Mermaid block present at `src/documents/markdown/MermaidBlock.tsx`.
 - Footnotes with backlinks at `src/documents/markdown/footnotes.ts`.
@@ -115,7 +116,7 @@ without uploading files to the cloud, and without an account.
   for HTML and `![${alt}](${dataUrl})` for markdown.
 - Shared Find: `useSourceSearch.ts` (`runFind`, `stepSearch`, `replaceAndFind`).
 - Markdown source toolbar (toggle fold, invisibles, format, go-to-line) at
-  `SourceEditorToolbar.tsx`; markdown formatting at `MarkdownSourceToolbar.tsx`.
+  `SourceEditorToolbar.tsx`; markdown formatting at `src/documents/txt/MarkdownSourceToolbar.tsx`.
 
 **HTML** [code]:
 - Three surfaces — Interactive (scripts on, opaque-origin sandbox), Safe (DOMPurify, scripts off), Source drawer (CodeMirror).
@@ -126,8 +127,7 @@ without uploading files to the cloud, and without an account.
 - Same-folder classic scripts are INLINED via Rust broker (`readRelativeScript`,
   htmlInteractive.ts:67-91); remote http(s) scripts stay as `<script src>`; anything
   else becomes a `<script data-vr-blocked-script>` placeholder.
-- F12 devtools toggle: `useGlobalShortcuts.ts:148-152` — HTML → toggles the integrated
-  source drawer; everything else → calls `openDevtools()` (raw WebView2).
+- F12: in the shell, `useGlobalShortcuts.ts:146-149` consumes bare F12 with no action. Inside an HTML preview frame it opens native devtools via `openDevtools()` (`HtmlViewer.tsx:473-478`, `htmlBridgeScript.ts:426-432`). It does not toggle the source drawer, which is a separate explicit control (`HtmlDocument.tsx:1344`).
 
 **DOCX** [code + policy]:
 - Editor surface via vendored Eigenpal packages (`vendor/docx-editor/`) wired through
@@ -141,7 +141,8 @@ without uploading files to the cloud, and without an account.
   records that real-world Chinese/English DOCX files have rendered blank; the fallback
   is the mitigation, not a fix.
 
-**Images** [code]:
+**Images** [code; editor moved to `@rightkit/media-ui`]:
+- The `src/documents/image/**` files cited below were deleted in the RightKit port. The features are in `node_modules/@rightkit/media-ui/dist/image/` (feature names checked there; the line cites below were not re-checked).
 - **Adjust panel** (`ImageViewerToolbarPanels.tsx:52-63`, `nativeImageEdit.ts:6-14`):
   brightness, contrast, saturation, hue, grayscale, sepia, blur. Confirmed by reading
   the file — exact verbatim list. Applied at export via
@@ -196,8 +197,8 @@ without uploading files to the cloud, and without an account.
   (`pdfEditor.ts:19-22`), sharing one command history with source-text edits.
 - OCR (`pdfOcr.ts`, `usePdfOcr.ts`, `PdfOcrLayer.tsx`): per-page and whole-document
   recognition of scanned pages into a searchable, selectable text layer. The native
-  backends are Apple Vision on macOS (`crates/ocr/src/vision.rs`) and
-  Windows.Media.Ocr on Windows (`crates/ocr/src/win_native.rs`). Click-to-correct on
+  backends are Apple Vision on macOS and Windows.Media.Ocr on Windows, both in
+  `rightkit-ocr` 0.2.0 (`src-tauri/Cargo.toml:75`), called from `src-tauri/src/ocr_backend.rs`. Click-to-correct on
   near-uniform scan backgrounds is in `pdfOcrEdit.ts`.
 - Not built: paragraph reflow and neighbor-aware layout, base-page image/vector
   editing, form filling, page insert/delete/reorder, RTL/vertical/complex-script
@@ -210,28 +211,27 @@ without uploading files to the cloud, and without an account.
 - **Tab-first shell.** Open tabs stay mounted; inactive panes are `visibility:hidden` so
   WebView2 iframes don't reload. [doc — `docs/ARCHITECTURE.md`, also referenced in
   state.md 2026-06-20 render-isolation work.]
-- **MRU tab close (0.1.5).** `src/app/useDocuments.ts:23, 29` re-exports `pickNextActive`
+- **MRU tab close (0.1.5).** `src/app/useDocuments.ts:42, 57` re-exports `pickNextActive`
   from `useDocumentWatcher.ts`; comment at line 76-79: "MRU activation history
   (most-recent LAST). Closing the active tab focuses the most-recently-used still-open
   tab — VS Code's `focusRecentEditorAfterClose` default — not nothing." [code]
 - **Session restore.** Setting `restoreSession: true` default at
-  `src/settings/settings.tsx:49`; toggled in `PrivacySection.tsx:22-23`; consumed in
-  `useDocumentRuntimeEffects.ts:39, 52-61, 98-133`. [code]
-- **Multi-document sidebar.** Recents + pinned + tab filter in `src/app/Sidebar.tsx`.
-  [code — file exists, not re-read in full]
+  `src/settings/settings.tsx:104`; toggled in `src/settings/sections/PrivacySection.tsx:22-23`; consumed in
+  `src/app/useDocumentRuntimeEffects.ts:69, 131, 151`. [code]
+- **Explorer sidebar.** Pinned, Recent and Locations sections in `src/app/sidebar/explorer/ExplorerSections.tsx`; open tabs are a titlebar strip (`src/app/tabs/TabStrip.tsx`). [code]
 - **Command palette + shortcuts** [code — `src/app/useGlobalShortcuts.ts`]:
   - `Ctrl+N` new doc (line 213-214)
   - `Ctrl+O` open dialog (line 217-220)
   - `Ctrl+Shift+P` command palette (line 222-226)
   - `Ctrl+Shift+F` distraction-free reading (line 227-231)
   - `Ctrl+0` reset zoom (line 235-238)
-  - `Ctrl+F` find, `Ctrl+G` blocked so WebView2 native find-on-page never opens (line 240-247)
+  - `Ctrl+F` or `Ctrl+G` find; both open ViewRight Find so WebView2 find-on-page never opens (lines 253-260)
   - `Ctrl+H` replace (line 248-251)
   - `Ctrl+W` close (line 253-257)
   - `Ctrl+P` print, routed through `DocxMenuApi.print()` for DOCX (line 259-267)
   - `Ctrl+S` save; `Ctrl+Shift+S` save as; DOCX and HTML have format-aware save paths (line 268-282)
   - `F5` / `Ctrl+R` browser-style refresh; never reloads the app shell (line 134-142)
-  - `F12` devtools; HTML → toggles integrated source drawer, else raw WebView2 (line 148-152)
+  - `F12` opens native devtools in an HTML preview; elsewhere it is consumed with no action (lines 146-149)
   - `F3` / `Shift+F3` find next/prev (line 158-162)
   - `Alt+Z` toggle word wrap, suppressed in text fields (line 164-168)
   - `?` show help (line 169-173)
@@ -249,14 +249,14 @@ without uploading files to the cloud, and without an account.
   returns `<img src="${dataUrl}" alt="${alt}" />` for HTML,
   `![${alt}](${dataUrl})` for markdown. So pasted screenshots are self-contained —
   no external file, no broken links.
-- **Drag-drop** with diagnostics [code — `src-tauri/src/lib.rs:241-244`,
+- **Drag-drop** with diagnostics [code: `src-tauri/src/lib.rs:700, 731`,
   `grant_dropped_file_paths`]: dropped files grant through the broker and emit
   `open-file` events.
-- **Eight themes + Auto** [code — `src/settings/themes.ts:32-58, 60-87, 89-…`]. Theme
-  IDs (8): `viewright-night`, `ink-copper`, `slate-amber`, `obsidian-iris`,
-  `viewright-paper`, `paper-ink`, `daylight-slate`, `parchment-sienna`. "Auto"
-  toggled in `ThemeSection.tsx:13-14`, maps to `prefersDark()` in
-  `settings.tsx:108`.
+- **Four themes + Auto** [code: `src/settings/themes.ts:39-144`]. Theme IDs (4):
+  `viewright-paper` (Paper), `black-grey`, `ink-copper` (Copper), `obsidian-iris` (Obsidian).
+  Eight accent colors are a separate choice (`themes.ts:156-163`). "Auto" is set in
+  `src/settings/sections/ThemeSection.tsx:25-28`; `prefersDark()` in `src/settings/settings.tsx:221`
+  resolves it (`settings.tsx:228`).
 - **Bundled fonts** [code — `src/settings/fonts.ts:10-19`]: Sentient, Source Serif 4,
   Newsreader (serif); Switzer, Inter, Geist (sans); Spline Sans Mono, JetBrains Mono
   (mono). Stack defaults: `--font-sans: "Inter"`, `--font-serif: "Sentient"` in
@@ -308,7 +308,7 @@ flows through `PathBroker`. [code]
   per file, drop-on-regrant), and `require_existing_file`/`require_write_target`
   (path normalization + allowed-set check). [code — `path_broker.rs:107-298`]
 - **`grant_existing_file_path` is an internal method on the broker struct** (line 108),
-  not a Tauri command. The only commands registered in `lib.rs:170-211` that
+  not a Tauri command. The only commands registered in `lib.rs:581-583` that
   intentionally grant access are `grant_known_file_token`, `open_linked_document`,
   `regrant_saved_target`. The renderer invokes these through purpose-scoped helpers
   in `src/state/tauriBridge.ts:455-473`.
@@ -361,7 +361,7 @@ Not allowed today [doc + code-verified gap]:
 
 ## 6. Pricing
 
-Locked 2026-06-28 [doc + `CLAUDE.md` non-negotiables §6 / `docs/FEATURES.md:194-200` /
+Locked 2026-06-28 [doc; the old `CLAUDE.md` §6 cite is stale, as `CLAUDE.md` is not in this repo / `docs/FEATURES.md:194-200` /
 `docs/GO-TO-MARKET.md:39-49`]:
 
 Free app, all features, forever. Paid = lifetime update access.
@@ -484,8 +484,8 @@ publishing.
    Rust, Go, and others. Paste an image into the source → it embeds as a base64
    data URI.
 3. **HTML three ways.** Interactive (scripts on, opaque-origin sandboxed),
-   safe (DOMPurify, scripts off), source drawer with live edit. F12 = integrated
-   source drawer for disk HTML, raw WebView2 devtools otherwise.
+   safe (DOMPurify, scripts off), source drawer with live edit. F12 opens devtools
+   for HTML previews; the source drawer is a separate control.
 4. **DOCX that opens.** Editable surface via vendored Eigenpal. Read-only extracted-
    text fallback for the blank-render edge cases (incl. CJK).
 5. **PDF that reads — and takes quick fixes.** pdf.js with stable WASM decoders

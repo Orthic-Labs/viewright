@@ -181,7 +181,7 @@ Packaging targets:
 - macOS: `.app` and `.dmg` with matching document icons declared through merged `CFBundleDocumentTypes`; signed/notarized local builds work, but broader native release dogfood is still required before broad public rollout
 - Linux: AppImage and deb builds
 
-The canonical local release/audit gate is `pnpm verify`: TypeScript, Vitest, named regression guards, Vite build, site preflight, Rust fmt/check/test/clippy, and production dependency audit. Counts move; re-run it before release claims.
+The canonical local release/audit gate is `pnpm verify`: TypeScript, Vitest, named regression guards, Vite build, Rust fmt/check/test/clippy, and production dependency audit. Counts move; re-run it before release claims.
 
 ## Platform Strategy
 

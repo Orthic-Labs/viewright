@@ -1,4 +1,4 @@
-Last updated: 2026-10-11T14:11:47+0530
+Last updated: 2026-10-11T14:14:23+0530
 
 # RightKit port status (port only; everything else is in PENDING.md)
 
@@ -10,7 +10,7 @@ Baseline before the port: `27249b78`. Port head: `1010dd3c`. Port is **not compl
 |---|---|---|
 | Cut over, local code deleted, pushed | 13 | See "Done" |
 | Written, not committed | 0 | |
-| Not started, RightKit version is published | 1 | QA harness adapter |
+| Awaiting RightKit ruling | 1 | QA harness adapter |
 | Blocked on an unpublished RightKit version | 8 | See "Blocked" |
 | Ruled "stays in ViewRight" by RightKit | 9 | See "Stays local" |
 
@@ -38,11 +38,11 @@ Acceptance evidence: Mac real-app PDF edit passes on a debug `qa-native` build. 
 
 Nothing from the port. (The sidebar freeze fix in the working tree is product work; see PENDING.md.)
 
-## Not started (RightKit side is ready)
+## Awaiting RightKit ruling
 
 | Area | Owner | Note |
 |---|---|---|
-| Browser QA helper module (`scripts/qa-browser-functional-helpers.mjs`, 320 lines, 45 importing scripts) | `@rightkit/qa` 0.4.3 | Adapter under the same local names; own test run. Fake Tauri host, journey runner and build fingerprint stay local. |
+| Browser QA helper module (`scripts/qa-browser-functional-helpers.mjs`, 320 lines, 45 importing scripts) | `@rightkit/qa` 0.4.3 | Mapped: 0.4.3 replaces 1 of 19 local helpers (the rest take a raw CDP send; 0.4.3 exports only the page-class API). Asked RightKit to rule "stays local" or name a fitting version. |
 
 ## Blocked on an unpublished RightKit version
 

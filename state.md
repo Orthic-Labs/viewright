@@ -3469,7 +3469,7 @@ Implemented at a high level:
   - ✅ outline/bookmarks
   - ✅ rotate
   - ✅ restore last page/zoom
-  - annotations are NOT implemented (still a real gap).
+  - annotations are implemented (FreeText, highlight, ink, stamp; `src/documents/pdf/pdfEditor.ts:19-22`, `PdfToolbar.tsx:27-29`). The earlier "not implemented" note is out of date.
 - DOCX follow-ups:
   - real Word document round-trip testing
   - finish decoupling from Eigenpal chrome where possible

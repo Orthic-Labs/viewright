@@ -70,7 +70,7 @@ If the RightApps endpoint is absent, misconfigured, or returns an unusable inten
 Do not run the broad launch until:
 
 1. Current Windows installer is built from the launch commit.
-2. `pnpm verify` passes from the launch commit; this includes TypeScript, Vitest, regression guards, Vite build, site preflight, Rust fmt/check/test/clippy, and production dependency audit.
+2. `pnpm verify` passes from the launch commit; this includes TypeScript, Vitest, regression guards, Vite build, Rust fmt/check/test/clippy, and production dependency audit.
 3. Any intentionally skipped native/runtime checks are listed with a concrete reason and owner.
 4. The installed app is smoke-tested on real files: Markdown, TXT, HTML, PDF, DOCX, image.
 5. Qwik pricing, checkout redirect, and RightApps payment path are smoke-tested on the live domain.

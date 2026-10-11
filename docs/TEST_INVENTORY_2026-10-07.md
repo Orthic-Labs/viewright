@@ -164,7 +164,7 @@ Full rows come from `.cache/test-consolidation-20261007/*-deletions.json`; pendi
 
 ## Global non-E2E exception policy
 
-Executable policy: [`scripts/test-edge-cases.json`](../scripts/test-edge-cases.json). It records 40 approved expanded rows under global maximum 50: Rust 18, HTML 5, Markdown 3, shell 4, formats 2, frontend state/license 8. Functions/Node, vendor tests, inline guard self-tests, and runtime integration gates are zero-allowed scopes. Policy matching requires exact file + expanded case/function name; suffix/category matches are rejected.
+Executable policy: [`scripts/test-edge-cases.json`](../scripts/test-edge-cases.json). It records 44 approved expanded rows under global maximum 50: Rust 13, HTML 5, Markdown 3, shell 8, formats 7, frontend state/license 8. Functions/Node, vendor tests, inline guard self-tests, and runtime integration gates are zero-allowed scopes. Policy matching requires exact file + expanded case/function name; suffix/category matches are rejected.
 
 | Category | Exact case | Reason | Protects |
 |---|---|---|---|

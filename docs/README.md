@@ -31,7 +31,7 @@ Operational appendices:
 Ground rules:
 
 - Verify implementation details against the code before making release claims.
-- Run `pnpm verify` before release handoff or broad audit closeout; it runs TypeScript, Vitest, named regression guards, Vite build, site preflight, Rust fmt/check/test/clippy, and production dependency audit.
+- Run `pnpm verify` before release handoff or broad audit closeout; it runs TypeScript, Vitest, named regression guards, Vite build, Rust fmt/check/test/clippy, and production dependency audit.
 - Re-run tests before publishing a public release or updating benchmark numbers.
 - Re-verify competitor pricing before using it in public copy.
 - Keep historical scratch, audits, and launch drafts out of this folder unless they become canonical.
