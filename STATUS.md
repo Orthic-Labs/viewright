@@ -1,4 +1,4 @@
-Last updated: 2026-10-12T06:03:50+0530
+Last updated: 2026-10-12T06:14:55+0530
 
 # RightKit port status (port only; everything else is in PENDING.md)
 
@@ -27,10 +27,10 @@ Baseline before the port: `27249b78`. Port head: `b2d111ca`. The port is **not c
 | Check | Mac | Dell |
 |---|---|---|
 | Clippy, app and scenario crate, at `b2d111ca` | clean | app and scenario binaries build |
-| Rust unit tests | 14 pass | 11 pass at `b2d111ca` |
-| Real-app scenarios: upgrade, shell, formats, pdf_edit | all pass on snapshot c9f222a1 | all pass on snapshot c9f222a1 at `b2d111ca` |
-| Real user folders touched by tests | none | none (0 files in 10 real ViewRight folders, at `4186eaca` and `b2d111ca`) |
-| Full front-end suite | passed at `4186eaca` (exit 0, 354 journeys); passed at `dd79e4a7` 2026-10-12 05:38 (exit 0, 14 suites, 354 journeys, 0 failed) | n/a |
+| Rust unit tests | 16 pass at `c69cfa2f` | 13 pass at `1a9f7f0d` |
+| Real-app scenarios: upgrade, shell, formats, pdf_edit | all pass on snapshot c9f222a1 | all pass on snapshot c9f222a1 at `b2d111ca` and `1a9f7f0d` |
+| Real user folders touched by tests | none | none (0 files in 10 real ViewRight folders, at `4186eaca`, `b2d111ca` and `1a9f7f0d`) |
+| Full front-end suite | passed at `4186eaca` (exit 0, 354 journeys); passed at `dd79e4a7` 2026-10-12 05:38 (exit 0, 14 suites, 354 journeys, 0 failed); run at `b008cdde` in progress | n/a |
 
 Dev builds installed: Mac and Dell from `a923d720` (2026-10-12 01:03 and 01:07), not opened. They predate snapshot c9f222a1.
 
