@@ -7,6 +7,9 @@ Usage: python3 -I render_check.py <render_dir> <results.json>
 For each case the original page and the saved page are rendered with sips; the pixels outside the
 replaced island's box (expanded for replacement text) are compared to see whether the edit landed
 where it belongs, and the expanded box in the AFTER image is checked for visible ink.
+
+Kind "batch" carries a JSON array of two geometries (two islands in one save). The "inside" region is
+the union of both expanded boxes, and "ok" needs ink in each box.
 """
 import glob
 import json
@@ -33,11 +36,14 @@ SIPS_TIMEOUT_S = 300
 
 
 def extract_one_page(src, page_no, dst):
-    """Writes page `page_no` (1-based) of `src` as a one-page PDF. CropBox is set to MediaBox so the
-    render covers exactly the MediaBox that the island geometry is converted against."""
+    """Writes page `page_no` (1-based) of `src` as a one-page PDF. The MediaBox and CropBox are both
+    written explicitly as the same box (the MediaBox read by page_info), so sips renders exactly the
+    area that the island geometry is converted against. Inherited boxes are made explicit too."""
     reader = PdfReader(src)
     page = reader.pages[page_no - 1]
-    page.cropbox = page.mediabox
+    box = page.mediabox
+    page.mediabox = box
+    page.cropbox = box
     writer = PdfWriter()
     writer.add_page(page)
     with open(dst, "wb") as f:
@@ -111,6 +117,56 @@ def island_box_pt(quads):
     return min(xs), min(ys), max(xs), max(ys)
 
 
+def islands_of(geometry):
+    """A single island is a geometry object; a batch case is a JSON array of geometries."""
+    if isinstance(geometry, list):
+        return [g or {} for g in geometry]
+    return [geometry or {}]
+
+
+def island_px(box_pt, left, top, sx, sy):
+    """Island box in pixels (bx0, by0, bx1, by1, margin, expanded (ex0, ey0, ex1, ey1)).
+    PDF y is up; image y is down."""
+    minx, miny, maxx, maxy = box_pt
+    bx0 = (minx - left) * sx
+    bx1 = (maxx - left) * sx
+    by0 = (top - maxy) * sy
+    by1 = (top - miny) * sy
+    bh = by1 - by0
+    bw = bx1 - bx0
+    margin = max(MARGIN_MIN_PX, MARGIN_FRAC_OF_HEIGHT * bh)
+    expanded = (
+        bx0 - margin,
+        by0 - margin,
+        bx1 + margin + RIGHT_EXTRA_FRAC_OF_WIDTH * bw,
+        by1 + margin,
+    )
+    return bx0, by0, bx1, by1, margin, expanded
+
+
+def island_on_page(px, w, h):
+    """True when the island itself (not its expansion) overlaps the rendered MediaBox.
+
+    irs-p17.pdf (2025 Pub 17): the page box is 0,0,612,792 with no CropBox, /Rotate or /UserUnit
+    differences, so the box conversion itself was right. The failing islands are the Antenna House
+    print slug (Userid, Schema, Leadpct, Ok to Print, AH XSL/XML, page footer line). The page content
+    starts with `1 0 0 -1 0 1008 cm`, which places that slug at y of about 880-903 pt, above the
+    792 pt top edge. Their expanded boxes therefore had negative y and sips cannot draw them. Such
+    islands are class "offpage", not "error"."""
+    bx0, by0, bx1, by1 = px[:4]
+    return bx1 > 0 and bx0 < w and by1 > 0 and by0 < h
+
+
+def clip_box(expanded, w, h):
+    ex0, ey0, ex1, ey1 = expanded
+    return (
+        max(0, math.floor(ex0)),
+        max(0, math.floor(ey0)),
+        min(w, math.ceil(ex1)),
+        min(h, math.ceil(ey1)),
+    )
+
+
 def process_case(json_path, renderer):
     with open(json_path, encoding="utf-8") as f:
         meta = json.load(f)
@@ -127,43 +183,48 @@ def process_case(json_path, renderer):
         res["rotate"] = info["rotate"]
         res["mediabox"] = info["mediabox"]
         if info["rotate"] != 0:
+            # Rotated pages are not converted (the quads would need the rendered orientation).
             res["class"] = "rotated"
             return res
 
         left, bottom, right, top = info["mediabox"]
-        geometry = meta.get("geometry") or {}
-        minx, miny, maxx, maxy = island_box_pt(geometry.get("quads") or [])
+        islands = islands_of(meta.get("geometry"))
+        boxes_pt = [island_box_pt((g.get("quads") or [])) for g in islands]
 
         before_png, (w, h) = renderer.before(file_name, before_path, page_no)
         sx = w / (right - left)
         sy = h / (top - bottom)
-        bx0 = (minx - left) * sx
-        bx1 = (maxx - left) * sx
-        by0 = (top - maxy) * sy      # PDF y is up; image y is down
-        by1 = (top - miny) * sy
-        bh = by1 - by0
-        bw = bx1 - bx0
-        margin = max(MARGIN_MIN_PX, MARGIN_FRAC_OF_HEIGHT * bh)
-        ex0 = bx0 - margin
-        ex1 = bx1 + margin + RIGHT_EXTRA_FRAC_OF_WIDTH * bw
-        ey0 = by0 - margin
-        ey1 = by1 + margin
-        box = (
-            max(0, math.floor(ex0)),
-            max(0, math.floor(ey0)),
-            min(w, math.ceil(ex1)),
-            min(h, math.ceil(ey1)),
-        )
-        if box[2] <= box[0] or box[3] <= box[1]:
-            raise ValueError(f"empty expanded box {box}")
+        conv = [island_px(b, left, top, sx, sy) for b in boxes_pt]
         res["imageSize"] = [w, h]
-        res["boxPx"] = [round(bx0, 2), round(by0, 2), round(bx1, 2), round(by1, 2)]
-        res["marginPx"] = round(margin, 2)
-        res["expandedBoxPx"] = list(box)
+        res["boxesPx"] = [[round(c[0], 2), round(c[1], 2), round(c[2], 2), round(c[3], 2)] for c in conv]
+        res["marginsPx"] = [round(c[4], 2) for c in conv]
+
+        # Islands whose own box lies outside the rendered MediaBox are in the print slug above the
+        # trim (see the irs-p17 note below). sips cannot draw them, so no pixel check can see them.
+        offpage = [i for i, c in enumerate(conv) if not island_on_page(c, w, h)]
+        if offpage:
+            res["offpageIslands"] = offpage
+            res["class"] = "offpage"
+            return res
+
+        expanded = []
+        for c in conv:
+            box = clip_box(c[5], w, h)
+            if box[2] <= box[0] or box[3] <= box[1]:
+                raise ValueError(f"empty expanded box {box}")
+            expanded.append(box)
+        res["expandedBoxesPx"] = [list(b) for b in expanded]
+        if len(expanded) == 1:
+            res["boxPx"] = res["boxesPx"][0]
+            res["marginPx"] = res["marginsPx"][0]
+            res["expandedBoxPx"] = res["expandedBoxesPx"][0]
 
         after_png, after_size = renderer.render(after_path, page_no, renderer.next_png("after"))
         if after_size != (w, h):
             raise ValueError(f"after size {after_size} differs from before size {(w, h)}")
+        after_info = page_info(after_path, page_no)
+        if after_info["mediabox"] != info["mediabox"] or after_info["rotate"] != 0:
+            raise ValueError(f"after page box {after_info} differs from before {info}")
 
         with Image.open(before_png) as bi, Image.open(after_png) as ai:
             b_rgb = bi.convert("RGB")
@@ -174,12 +235,21 @@ def process_case(json_path, renderer):
         dmax = ImageChops.lighter(ImageChops.lighter(dr, dg), db)
         mask = dmax.point(lambda v: 255 if v > DIFF_THRESHOLD else 0)
         total_changed = mask.histogram()[255]
-        inside_changed = mask.crop(box).histogram()[255]
+
+        # Inside region = union of the expanded boxes.
+        region = Image.new("L", (w, h), 0)
+        for box in expanded:
+            region.paste(255, box)
+        inside_changed = ImageChops.multiply(mask, region).histogram()[255]
         outside_changed = total_changed - inside_changed
 
-        ar, ag, ab = a_rgb.crop(box).split()
-        dark = ImageChops.darker(ImageChops.darker(ar, ag), ab)
-        ink_after = dark.point(lambda v: 255 if v < INK_THRESHOLD else 0).histogram()[255]
+        # Ink must appear in every expanded box (one for subst/same, both for batch).
+        inks = []
+        for box in expanded:
+            ar, ag, ab = a_rgb.crop(box).split()
+            dark = ImageChops.darker(ImageChops.darker(ar, ag), ab)
+            inks.append(dark.point(lambda v: 255 if v < INK_THRESHOLD else 0).histogram()[255])
+        ink_after = min(inks)
 
         if outside_changed > OUTSIDE_MAX:
             cls = "misplaced"
@@ -192,6 +262,7 @@ def process_case(json_path, renderer):
             "outsideChanged": outside_changed,
             "insideChanged": inside_changed,
             "insideInkAfter": ink_after,
+            "insideInkAfterPerBox": inks,
             "class": cls,
         })
     except Exception as e:  # one bad case never stops the run

@@ -61,3 +61,17 @@ A committed copy of main's `rightkit-pdf` and `rightkit-fs` (git archive, in Vie
 | Two same-line edits in one batch | 20 of 20 pairs compose, both read back | 19 of 19 pairs compose, both read back, none merged |
 
 The island count changed (2,864 to 2,830 same-font targets; one file fewer with a same-line pair): the join rule now merges some islands that were separate, as RightKit said it would. The probe's batch cases are not pixel-checked (the script does not handle two boxes yet). Files: `render-check-main-894226f0.json`, `batch-same-line-main-894226f0.txt`.
+
+## Pixel check complete on main 894226f0, and one pre-existing refusal located (added 2026-10-12 08:20)
+
+`render_check.py` now treats islands that lie outside the page box as `offpage` (on irs-p17.pdf these are the Antenna House print slug, drawn at y about 880 to 903 on a 792 pt page: nothing to render) and checks two-box batch cases (ink required in both boxes).
+
+| Kind | Cases | In place, nothing else changed | Misplaced | Vanished | Off page |
+|---|---|---|---|---|---|
+| Changed font | 424 | 409 | 0 | 0 | 15 |
+| Same font | 146 | 139 | 0 | 0 | 7 |
+| Two same-line edits in one batch | 19 | 18 | 0 | 0 | 1 |
+
+Every case that can be rendered is in place.
+
+`dump-island.rs` is a reproducer for RightKit gap ledger 219: irs-w9.pdf page 1, "Taxpayer Identification Number (TIN)" refuses a same-font replacement with `MalformedContent` on both c9f222a1 (island 107) and main (island 95): same digest, same locator, so not a regression. Output: `dump-irs-w9-p1-island95-main-894226f0.txt`.
