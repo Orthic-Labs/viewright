@@ -1,3 +1,5 @@
+> Historical (2026-07-04). Current state: docs/FEATURES.md.
+
 # DISPATCH — the ONE live work order (2026-07-04)
 
 > **STATUS: COMPLETE (2026-07-04).** All 11 lanes implemented by sonnet worktree agents, merged `--no-ff` into `integration/dispatch`, then merged into `main` at `ca171df0`. Full `pnpm verify` is green on the integrated tree (tsc · biome · 532 vitest cases · regression guards · fonts · docx-fidelity · vite build · cargo fmt/check/clippy · 74 Rust tests · `pnpm audit --prod` clean). Lane commits: V-A `63787a31`, V-B `6b17e31f`, V-C `4ee61f56`, V-D `ad0faf96`, V-E `e6fade95`, V-F `f0e1036c`, V-G `da59dbd6`, V-H (in V-F wave), V-I `5c720ab5`, V-J `a1e39212`, V-K `83289aaa`; guard reconciliation `b7b797f4`. A follow-up commit (`b7b797f4`) locked the regression guards to the extended `verify:js` gate (V-B's `verify:fonts` + V-J's `verify:docx-fidelity`) and the new `scripts/*.test.mjs` collection — both were legitimate gate extensions the lane agents left un-pinned. Merge is LOCAL (main is ahead of `origin/main`; not pushed). Everything below is the historical work order.

@@ -1,3 +1,5 @@
+> Historical (2026-08-20). Current state: docs/FEATURES.md.
+
 # ViewRight TXT Editing — Final Shape
 
 **Status:** final architecture recommendation  

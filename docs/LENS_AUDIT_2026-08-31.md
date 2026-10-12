@@ -1,3 +1,5 @@
+> Historical (2026-08-31). Current state: PENDING.md.
+
 # ViewRight Lens Audit — 2026-08-31
 
 Method: Legion audit-skill lens methodology, direct execution (typed degradation: `audit-runner-unavailable` — packaged runner's provider plan is registry-dependent and not resident). Frozen at `c8c6dfdf`, whole-repo. Nine lenses in one parallel wave; the four load-bearing data-safety/correctness claims passed an adversarial skeptic pass (all CONFIRMED, one with a corrected mechanism); doc-drift claims re-checked directly. Overall: this codebase is unusually clean on security, slop, and save-path engineering — the real risks concentrate in **conflict handling around external file changes** and **stale user-facing docs**.

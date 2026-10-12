@@ -1,3 +1,5 @@
+> Historical (2026-08-23). Current state: docs/FEATURES.md.
+
 # ViewRight macOS Markdown File-Association Contract
 
 **Status:** platform-integration corrective authority  

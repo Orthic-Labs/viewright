@@ -1,3 +1,5 @@
+> Historical (2026-09-29). Current state: docs/FEATURES.md.
+
 # VR-P0-1a — Remove the EigenPal DOCX core from the cold-launch graph
 
 **Size:** medium (bundler configuration; no product behavior change)

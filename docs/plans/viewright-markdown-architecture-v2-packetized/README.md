@@ -1,3 +1,5 @@
+> Historical (2026-08-08). Current state: docs/FEATURES.md.
+
 # ViewRight Markdown Architecture v2 — Packetized Implementation Package
 
 This is the revised package for implementing the architecture-first Markdown program one packet at a time.

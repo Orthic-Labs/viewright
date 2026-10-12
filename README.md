@@ -12,6 +12,8 @@ One app for Markdown, DOCX, HTML, images, and PDF — local-first, Windows and M
 
 ViewRight is a native desktop document editor and viewer for Windows and Mac. It opens the formats you actually work with, without requiring a different app for each one.
 
+Platforms: a Windows x64 installer (NSIS) and a universal macOS DMG (Apple silicon and Intel). This repository has no iOS, iPadOS, or Android build, and no release target for Linux (`src-tauri/tauri.linux.conf.json` only supports local unsigned AppImage and deb builds).
+
 | Format | Edit | View |
 |---|---|---|
 | Markdown / MDX | ✓ | ✓ |
@@ -28,7 +30,7 @@ PDF editing is scoped: you can change existing text, add text, and annotate, but
 
 ## Small download — here is why
 
-ViewRight uses [Tauri](https://tauri.app), which means the installer ships only the app, not a bundled copy of Chromium. On Windows, it uses the **WebView2 runtime already installed on your machine** (ships with Windows 10/11 and updates silently via Windows Update). On macOS, it uses the system WebKit runtime.
+ViewRight uses [Tauri](https://tauri.app), which means the installer ships only the app, not a bundled copy of Chromium. On Windows, it uses the Microsoft **WebView2 runtime**. The installer checks for it and, if it is missing, downloads Microsoft's WebView2 bootstrapper (an install-time network call). On macOS, it uses the system WebKit runtime.
 
 The result (historical measurement from 0.1.3; current builds are larger — re-measure before quoting):
 
@@ -41,7 +43,7 @@ The result (historical measurement from 0.1.3; current builds are larger — re-
 
 **RAM is comparable to other modern editors.** All three — ViewRight, Typora, and Obsidian — run on a Chromium-based engine. ViewRight is not lighter on memory than they are; the genuine wins are the download size, the installed footprint, and the format breadth.
 
-*Measured: ViewRight 0.1.3, Windows 11, same machine, one document open, full process-tree working set. 2026-06-13. Historical — not re-measured for current releases.*
+*Measured: ViewRight 0.1.3, Windows 11, same machine, one document open, full process-tree working set. 2026-06-13. Historical, not re-measured for current releases. The Typora, Obsidian and Adobe Acrobat rows are third-party figures that cannot be verified from this repository.*
 
 ---
 
@@ -56,12 +58,12 @@ The result (historical measurement from 0.1.3; current builds are larger — re-
 **Find**
 - Unified find bar across Markdown, HTML, PDF, and DOCX — same Ctrl+F, same keyboard.
 - Match-case and whole-word toggles. F3 / Shift+F3 to step matches.
-- Cross-document search across all open tabs.
+- Cross-document search across the open tabs that are currently loaded (warm). Tabs the app has released are not searched (`src/app/useSearchController.tsx:40`).
 
 **Tabs and sessions**
-- Keep-alive tabs: switching tabs is instant — the document does not reload.
+- Keep-alive tabs: recently used tabs stay mounted, up to a budget of 8 (heavy formats such as PDF, DOCX, HTML and images count double), so returning to them is fast. Older tabs are released and rebuilt when you return (`src/app/tabMountPolicy.ts:27`).
 - Session restore: reopen ViewRight and your tabs come back, including unsaved drafts.
-- Pin tabs to keep them from auto-closing.
+- Pin files and folders to the Pinned section of the Explorer sidebar (`src/app/sidebar/explorer/ExplorerSections.tsx`).
 
 **Images**
 - Folder paging: open an image and use the arrow keys or the ← / → chevrons to step through every image in the same folder.
@@ -78,7 +80,7 @@ The result (historical measurement from 0.1.3; current builds are larger — re-
 
 **Command palette**  Ctrl+Shift+P
 
-**Eight themes** — four dark, four light, plus Auto (follows OS).
+**Four themes** (Paper is light; Black & Grey, Copper and Obsidian are dark), an Auto setting that follows the OS, and eight accent colors.
 
 **Drag and drop** — drop files onto the window to open them.
 
@@ -88,12 +90,13 @@ The result (historical measurement from 0.1.3; current builds are larger — re-
 
 ViewRight uses a **PathBroker**: the app can only read files you explicitly open. There is no blanket disk access. The Rust backend generates an opaque token per file; the renderer never sees raw filesystem paths.
 
-No cloud. No account. No analytics. No remote telemetry. No background processes.
+No cloud service, no account, no analytics, and no remote telemetry. What the app keeps on your device is a local database (recent and pinned files, session tabs, settings) and an optional local diagnostics log that is on by default and can be turned off in Settings.
 
-Outbound network behavior is explicit and user-driven:
-- Update checks and manual-release fallback checks when you use Settings -> Updates.
-- License activation/update-access checks after you enter a purchased license key.
-- Web preview, external links, remote Markdown/HTML assets, or Interactive HTML resources when you open content that points at the web.
+Local documents stay on the device. The app makes network requests only on these named paths:
+- Update checks: when you press Check for updates in Settings, and at launch only if you turn on Auto-check (off by default). They contact `api.spoares.com` for the release manifest and release status. If the in-app update fails, the manual fallback points to the public installer on Cloudflare R2.
+- License activation and refresh: only after you enter a purchased license key. They send the key, the app version and a pseudonymous device identifier to `viewright.cc`.
+- Web content you point the app at: Open URL previews (any http or https address, including localhost), external links followed from a document (opened in your system browser), and remote images, scripts, styles or fonts referenced by Markdown, HTML or Interactive HTML content you open. Safe HTML preview injects a no-network content security policy.
+- Windows install: the installer downloads Microsoft's WebView2 bootstrapper if WebView2 is missing.
 
 Opening, editing, and saving your own local files does not require a network connection.
 
@@ -112,13 +115,19 @@ Verify before running:
 Get-FileHash .\ViewRight_<version>_x64-setup.exe -Algorithm SHA256
 ```
 
-WebView2 ships with Windows 10 (20H1+) and Windows 11. If it is missing for any reason, Windows will prompt you to install it.
+The project config sets no minimum Windows version, so Windows 10 and 11 is the documented range, not one this repository enforces. If WebView2 is missing, the installer downloads Microsoft's bootstrapper (see above).
+
+---
+
+## Install, macOS
+
+The macOS installer is a universal DMG (Apple silicon and Intel), signed with a Developer ID certificate and notarized through `pnpm build:mac`. The project config sets no minimum macOS version, so this repository does not pin a supported range.
 
 ---
 
 ## Pricing
 
-**The app is free, with all features, forever.** No trial. No feature gate. No account.
+**The app is free, with all features, forever.** Every feature is in the free app: there is no feature trial, no feature gate and no account.
 
 The paid product is **lifetime update access** — pay once, receive every future version, no subscription. The free app keeps working forever without a license.
 
@@ -127,7 +136,7 @@ The paid product is **lifetime update access** — pay once, receive every futur
 | **Personal** | $39 one-time | $29 | 3 |
 | **Household** | $59 one-time | $39 | 5 |
 
-For comparison: Adobe Acrobat runs $156–240/yr. Typora is $15 one-time (15-day trial, then paid).
+Third-party prices change and are not verified here. `docs/COMPETITORS.md` lists dated sources (checked 2026-06-13).
 
 ---
 
@@ -135,7 +144,7 @@ For comparison: Adobe Acrobat runs $156–240/yr. Typora is $15 one-time (15-day
 
 The following are under active consideration. Nothing here is a commitment.
 
-- **macOS** — signed, notarized local DMG builds are wired through `pnpm build:mac`; remaining work is release dogfood and publication hygiene, not Developer ID setup.
+- **macOS**: signed, notarized universal DMG builds ship through `pnpm build:mac`, and `state.md` records published macOS patch releases (for example 0.1.111). Installed-app acceptance of the current source on Mac and Windows is still open (`PENDING.md` row 10).
 - **Broader PDF editing** — paragraph reflow, form filling, and page insert/delete/reorder. Not yet built.
 - **Windows reputation warm-up** — keep release evidence current while SmartScreen reputation builds on the signed publisher identity.
 - **Regex find and filesystem-wide search** — not yet built.
@@ -150,18 +159,18 @@ Before a release handoff, broad audit closeout, or installer build, run:
 pnpm verify
 ```
 
-That command runs the canonical gate: TypeScript, Vitest, named regression guards, Vite build, Rust fmt/check/test/clippy, and production dependency audit.
+That command runs the canonical gate: TypeScript, lint, the edge and browser end-to-end suites, named regression guards, the font check, the Vite build, the module-graph and macOS file-association checks, Rust fmt/check/test/clippy, and a production dependency audit.
 
 ---
 
 ## Deployment / Hosting
 
-**Marketing site:** Qwik SSR deployed to Hetzner (`~/sites/viewright/qwik`), served by PM2
-(`viewright-site` process). Cloudflare provides DNS/proxy/CDN in front of Hetzner — not Cloudflare
+**Marketing site:** Qwik SSR app in the RightSites repository (`rightsites/viewright`), served by PM2
+(`viewright-site`, port 4212). Cloudflare provides DNS/proxy/CDN in front of Hetzner, not Cloudflare
 Pages hosting (removed). Do not use `wrangler pages deploy` for the site.
 
-**Licensing / checkout:** unified RightApps API on Hetzner (`rightapps-api` pm2 :3301), plus the shared
-license-gate Worker in the `rightapps` repo.
+**Licensing / checkout:** the unified RightApps API on Hetzner (PM2 process `rightsites-api`, port 3301, source in `rightsites/packages/api`), plus the shared
+license-gate Worker in the `rightapps` repo (not verified from this checkout).
 
 **Remaining standalone Cloudflare Workers (NOT site hosting):** `functions/releases/latest.json.ts`
 is a thin-proxy Worker still in the live request path forwarding the Tauri updater manifest to

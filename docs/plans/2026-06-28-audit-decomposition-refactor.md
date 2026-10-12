@@ -1,3 +1,5 @@
+> Historical (2026-06-28). Current state: docs/FEATURES.md.
+
 # SettingsPanel Audit Decomposition
 
 Generated: 2026-06-28

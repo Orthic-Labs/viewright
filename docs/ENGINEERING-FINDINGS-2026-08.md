@@ -1,3 +1,5 @@
+> Historical (2026-08-27). Current state: docs/FEATURES.md.
+
 # ViewRight Engineering Findings — Aug 2026
 
 Investigation notes from a working session covering four areas: scoping DevTools to

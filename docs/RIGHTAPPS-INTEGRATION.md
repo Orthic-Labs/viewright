@@ -1,9 +1,9 @@
 # RightApps Backend Integration
 
-Updated: 2026-06-28
+Updated: 2026-10-12 (process name and updater endpoint reconciled)
 
 RightApps is the production commerce, license and release authority for ViewRight. It runs on the
-Hetzner box at `~/sites/rightapps`; `rightapps-api` runs under pm2 on `:3301` behind nginx.
+Hetzner box from the RightSites repo (`~/sites/rightsites/packages/api`); the PM2 process is `rightsites-api` on `:3301` behind nginx (`packages/api/scripts-deploy/nginx-rightsites.conf:4`). Earlier text called it `rightapps-api` at `~/sites/rightapps`; that path does not exist on the server.
 
 ## What the backend already owns (multi-tenant, keyed by `appKey`, e.g. `viewright`)
 
@@ -26,7 +26,7 @@ RightApps is the single source of truth. ViewRight keeps stable public URLs wher
 expects them, but the backend authority is RightApps:
 
 - `viewright.cc/v1/licenses/activate` exchanges purchase keys for activation tokens.
-- `viewright.cc/releases/latest.json` serves the updater manifest contract expected by Tauri.
+- The Tauri updater endpoint is `api.spoares.com/v1/apps/viewright/releases/latest.json?platform={{target}}` (`src-tauri/tauri.conf.json:41`); `viewright.cc/releases/latest.json` is the legacy proxy kept for old installs.
 - `store.viewright.cc/checkout` owns cart, payment and delivery.
 - `scripts/mint-license.mjs` uses the RightApps admin API for manual support keys.
 - `right-release publish-update --config right-release.config.mjs --platform mac|win --tier patch|update`

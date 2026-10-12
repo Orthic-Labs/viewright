@@ -1,3 +1,5 @@
+> Historical (2026-10-04). Current state: state.md.
+
 # Assignment: ViewRight — horizontal tabs in the titlebar + Finder/Explorer sidebar
 
 Code only. Do NOT run tests, builds, typecheck, formatters, installs, git, cargo, or dev servers. Do NOT commit. Do NOT edit existing tests (you may add new test files). The integrator verifies afterwards.

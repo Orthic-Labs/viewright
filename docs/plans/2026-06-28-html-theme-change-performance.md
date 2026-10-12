@@ -1,3 +1,5 @@
+> Historical (2026-06-28). Current state: docs/FEATURES.md.
+
 # HTML Theme Change Performance Plan
 
 Goal: changing ViewRight themes must not rebuild HTML preview iframes or rerun page scripts.

@@ -1,3 +1,5 @@
+> Historical (2026-07-16). Current state: PENDING.md.
+
 # ViewRight go-live audit — finding disposition
 
 **Date:** 2026-07-16

@@ -94,14 +94,13 @@ is "design an alternate interactive HTML runtime and prove it," not "delete the 
 
 ## Live URL preview (LivePreviewPane)
 
-The localhost URL preview (`web` tabs) is a separate surface from disk HTML:
+The URL preview (`web` tabs, Open URL) is a separate surface from disk HTML. It frames any http or https address, including localhost dev servers (`normalizeLivePreviewUrl` in `src/documents/web/webUrl.ts`):
 
-- The iframe `src` is a CROSS-ORIGIN loopback dev server, sandbox
+- The iframe `src` is a CROSS-ORIGIN web address (a loopback dev server or any other http or https host), sandbox
   `allow-scripts allow-same-origin allow-forms allow-popups`. `allow-same-origin` is safe here
   precisely because the framed content is a *different* origin (it can't reach `frameElement` to
   strip its own sandbox); it's required so the dev server keeps cookies/storage/fetch + HMR.
-- Containment is the loopback clamp (`normalizeLivePreviewUrl`: http/https + localhost/127/::1 only)
-  plus the self-origin block — not the sandbox flags.
+- Containment is the scheme check (`normalizeLivePreviewUrl` accepts http and https only; it no longer restricts the host to localhost, 127.0.0.1 or ::1) plus the self-origin block (`isViewRightAppOrigin`), not the sandbox flags. A framed remote page is a network request to that host.
 - `allow-popups` is present so `target="_blank"` links raise a new-window request;
   `context_menu::route_new_windows_to_tabs` intercepts loopback ones (`SetHandled`) and reopens them
   as a VR web tab (`viewright:open-url` → `openLiveUrl`) instead of a detached WebView2 window.

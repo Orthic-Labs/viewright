@@ -94,9 +94,9 @@ Nothing in this section is user-facing. These do not ship, do not run on a user'
 
 ## 6. User-facing defects
 
-Fixed 2026-08-09: bottom-bar text overlap at narrow widths (`DocActionBar.tsx`). The 3-track grid let the centre reading-stats spill out of their track and paint over "unsaved"/the autosave switch at roughly ≤700px of bar width — reachable by simply snapping the window to half a 1920 screen. Each group now clips, and the decorative stats shed progressively via **container** queries (the bar's width depends on the sidebar's collapsed state, so a viewport breakpoint would have been wrong). Window `minWidth`/`minHeight` also raised 360×420 → 640×480: a phone-sized floor on a desktop document app, though note the minimum was never the real fix here since the bug appeared far above it.
+Fixed 2026-08-09: bottom-bar text overlap at narrow widths (`DocActionBar.tsx`). The 3-track grid let the centre reading-stats spill out of their track and paint over "unsaved"/the autosave switch at roughly ≤700px of bar width, reachable by snapping the window to half a 1920 screen. Each group now clips, and the decorative stats shed progressively via **container** queries (the bar's width depends on the sidebar's collapsed state, so a viewport breakpoint would have been wrong). Window `minWidth`/`minHeight` also raised 360×420 → 640×480 on Windows (the macOS config keeps 360×420, `src-tauri/tauri.macos.conf.json:11-12`): a phone-sized floor on a desktop document app, though note the minimum was never the real fix here since the bug appeared far above it.
 
-None currently open.
+None recorded in this file; current defects are tracked in `PENDING.md` and `state.md`.
 
 ---
 

@@ -1,3 +1,5 @@
+> Historical (2026-07-17). Current state: docs/FEATURES.md.
+
 # macOS updater install recovery
 
 **Goal:** Make a customer-initiated macOS update either install and relaunch successfully or give the customer an accurate, recoverable path without confusing update checks with installation failures.

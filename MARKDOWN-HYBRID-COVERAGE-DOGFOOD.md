@@ -1,3 +1,5 @@
+> Historical (2026-06-27). Current state: docs/FEATURES.md.
+
 ---
 title: "NO EDIT: YAML frontmatter title"
 description: "NO EDIT: frontmatter is rendered/protected, edit in Source"

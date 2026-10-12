@@ -1,3 +1,5 @@
+> Historical (2026-07-02). Current state: docs/FEATURES.md.
+
 # Plan: Decompose App.tsx (856 LOC)
 
 **Goal:** Split the 856-LOC App.tsx into a thin shell + provider + router-table + lifecycle + shortcuts modules, each <300 LOC.

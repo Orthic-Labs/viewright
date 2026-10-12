@@ -1,3 +1,5 @@
+> Historical (2026-08-08). Current state: docs/FEATURES.md.
+
 # Markdown Architecture v2 — Status Ledger
 
 ## Purpose

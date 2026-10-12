@@ -1,3 +1,5 @@
+> Historical (2026-08-23). Current state: docs/FEATURES.md.
+
 # ViewRight — Full Format Code-vs-Plan Gap Audit
 
 **Status:** master status and execution authority; implementation pass complete, native gates retained — Markdown/HTML editing-interaction statuses superseded by `14-CONTINUOUS-RICH-EDITING-AMENDMENT.md`

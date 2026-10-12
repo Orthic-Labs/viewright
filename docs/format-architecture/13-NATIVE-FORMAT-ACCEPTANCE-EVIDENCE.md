@@ -1,3 +1,5 @@
+> Historical (2026-08-24). Current state: docs/FEATURES.md.
+
 # ViewRight — Native Format Acceptance Evidence
 
 **Status:** macOS acceptance recorded; Windows/WebView2 not run

@@ -1,3 +1,5 @@
+> Historical (2026-08-18). Current state: docs/FEATURES.md.
+
 # HTML Editing Architecture — a source-range transaction engine
 
 Status: proposal. Verified against `main` on 2026-08-18 by reading every file in

@@ -1,6 +1,6 @@
 # Go To Market
 
-Updated: 2026-06-28
+Updated: 2026-10-12 (pricing, platform, site-path and PDF scope reconciled against source 0.1.165; launch sequence and channel plan are unchanged from the 2026-06-28 draft)
 
 This is the operating GTM doc. It links to the durable docs:
 
@@ -33,7 +33,7 @@ Every public claim needs a receipt.
 | DOCX editing | real Word round-trip corpus | not strong enough for aggressive claims |
 | pricing | live Qwik pricing page and RightApps checkout flow | run live smoke before launch |
 | Windows install trust | signed installer | signed path wired; re-check evidence before publishing |
-| macOS | signed/notarized Mac build plus native dogfood evidence | signed/notarized local build works; broad release still needs current native dogfood and release validation |
+| macOS | signed/notarized Mac build plus native dogfood evidence | signed/notarized builds work and macOS patch releases are recorded as published (`state.md`, 0.1.29 and 0.1.111); broad release claims still need current native dogfood and release validation |
 
 ## Pricing
 
@@ -59,7 +59,7 @@ viewright.cc/pricing/
   -> license key emailed to the buyer
 ```
 
-Route ownership: `qwik/` owns the production marketing site, pricing page, content, downloads, legal pages, docs, changelog and comparison pages. Checkout is owned by RightApps on `store.viewright.cc`. `/checkout/` on `viewright.cc` exists only as a compatibility redirect. `site/` is a legacy static snapshot, not production authority.
+Route ownership: the RightSites repo (`rightsites/viewright`) owns the production marketing site, pricing page, content, downloads, legal pages, docs, changelog and comparison pages. Checkout is owned by RightApps on `store.viewright.cc`. `/checkout/` on `viewright.cc` exists only as a compatibility redirect. `site/` is a legacy static snapshot, not production authority.
 
 Before launch claims, run `pnpm verify:launch` or, after a local `pnpm verify`, at least `pnpm verify:live-commerce`.
 
@@ -133,7 +133,7 @@ Decision rules:
 - High downloads, low purchases: revisit pricing/checkout copy.
 - High checkout starts, low completion: inspect SellRight/Stripe friction.
 - Many DOCX issues: narrow DOCX marketing and prioritize fidelity.
-- Many PDF annotation requests: validate annotation as next paid-update feature.
+- Many PDF annotation requests: annotation already ships (FreeText, Ink, Highlight, Stamp; `docs/FEATURES.md`), so find which gap users name (forms, page operations, reflow).
 - Many install trust complaints: prioritize signing before more launch channels.
 
 ## Public Claim Guardrails
@@ -165,7 +165,7 @@ Not allowed:
 
 Use launch data to choose only one major next bet:
 
-1. PDF annotation if PDF requests dominate.
+1. Broader PDF editing (forms, page operations, reflow) if PDF requests dominate; existing-text edit, added text and annotation already ship.
 2. DOCX fidelity if Word documents are the blocker.
 3. Better search if users open many files/tabs.
 4. ePub/MOBI only if reader breadth demand appears.

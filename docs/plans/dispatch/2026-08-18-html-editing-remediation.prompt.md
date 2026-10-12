@@ -1,3 +1,5 @@
+> Historical (2026-08-18). Current state: docs/FEATURES.md.
+
 # Captured request — HTML editing remediation dispatch
 
 Adrian, 2026-08-18:

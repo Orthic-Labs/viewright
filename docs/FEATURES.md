@@ -1,8 +1,8 @@
 # ViewRight Features
 
-Updated: 2026-09-30
+Updated: 2026-10-12 (reconciled against source 0.1.165)
 
-ViewRight is a local-first cross-platform (Windows, macOS, and Linux) document app for opening, reading, editing, and searching across the document formats that usually force people into several separate apps.
+ViewRight is a local-first desktop (Windows and macOS) document app for opening, reading, editing, and searching across the document formats that usually force people into several separate apps. Linux has only a local unsigned AppImage and deb build config and no release target, and there is no iOS, iPadOS, or Android build.
 
 ## Product Promise
 
@@ -29,7 +29,7 @@ No account. No cloud upload. No remote analytics. No remote telemetry.
 | DOCX | yes | yes | experimental real-world fidelity; save writes DOCX bytes |
 | Images | yes | yes | crop, rotate, flip, adjust, resize, text overlay, export |
 | PDF | yes | yes | existing-text edit & add text via a source-graph editor with font embedding, plus FreeText, Ink, Highlight, & Stamp; broader fixed-layout editing remains staged |
-| Loopback web URLs | yes | no | local dev preview for `localhost` and loopback URLs |
+| Web URLs (Open URL) | yes | no | any http or https address, including `localhost` dev servers, in a sandboxed frame; not limited to loopback |
 
 Installed Mac PDF reading uses PDFKit; explicit editing switches to existing PDF.js editing layer.
 Windows reading remains PDF.js. Native read mode keeps forms visible & read-only; clean Save As
@@ -193,6 +193,8 @@ Caveat: DOCX is still experimental for complex real-world Word files. Tables, im
 
 Built:
 
+Note: rotate, flip, adjustments, resize and folder paging are implemented in the external `@rightkit/media-ui` package (`package.json:103`), which is not installed in this checkout, so they were not re-verified here. The crop, adjust, add-text and export-size panels are exercised by `scripts/qa-toolbar-popovers.mjs:336-342`.
+
 - open PNG, JPG/JPEG, WebP, GIF, BMP, SVG, ICO, AVIF
 - zoom, pan, fit
 - folder paging with arrow keys and chevrons
@@ -211,7 +213,7 @@ Built:
 Built:
 
 - multi-document sidebar
-- pinned tabs
+- pinned files and folders in the Explorer sidebar (pinning applies to files and folders, not to tabs)
 - recents
 - immediate active-tab mounting with bounded active + recent viewer resources
 - session restore across relaunches
@@ -229,6 +231,7 @@ Built:
 - coordinated Dark/Light starting points plus independently configurable Shell, Body, Interface
   accent, and Code accent palettes; legacy theme selections remain compatible
 - Mermaid diagrams re-render from the active light/dark theme tokens
+- four theme presets (Paper is light; Black & Grey, Copper and Obsidian are dark), an Auto setting that follows the OS, and eight accent colors
 - bundled and system fonts
 
 ## Find
@@ -260,7 +263,7 @@ Built:
 - optional local diagnostics log that stays on-device and can be turned off
 - no account for the free app
 - opening, editing, and saving local files does not require a network connection
-- outbound calls are user-driven: update/license checks, web preview/external links, and remote resources referenced by content opened in browser-parity modes
+- outbound calls happen only on named paths: update checks to `api.spoares.com` (Settings button, or at launch if Auto-check is turned on; off by default), license activation and refresh to `viewright.cc` after a purchased key is entered, Open URL web previews of any http or https address, external links opened in the system browser, remote resources referenced by content opened in Markdown or Interactive HTML (Safe HTML injects a no-network policy), and the Windows installer's WebView2 bootstrapper download when WebView2 is missing
 
 ## Pricing Behavior
 

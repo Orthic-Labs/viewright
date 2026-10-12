@@ -1,3 +1,5 @@
+> Historical (2026-09-29). Current state: docs/GO-TO-MARKET.md.
+
 # ViewRight — Mac Demo Recording & Motion-Graphics Ad Brief
 
 Updated: 2026-09-29 · App version at time of writing: **0.1.123**

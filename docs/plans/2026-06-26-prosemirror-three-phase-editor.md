@@ -1,3 +1,5 @@
+> Historical (2026-06-26). Current state: docs/FEATURES.md.
+
 # ProseMirror Three-Phase Editor Architecture
 
 Goal: Make ViewRight's structured text editing feel like one document surface where ProseMirror is the document editor, while CodeMirror remains the raw source/code editor.

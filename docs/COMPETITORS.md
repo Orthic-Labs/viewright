@@ -1,7 +1,7 @@
 # ViewRight Versus Specific Competitors
 
 Updated: 2026-06-18
-Pricing and product facts are time-sensitive. Re-check before publishing public comparisons.
+Pricing and product facts are time-sensitive. Re-check before publishing public comparisons. Every third-party price and product fact below is dated 2026-06-13 and has not been re-verified; the ViewRight-side claims were reconciled with source 0.1.165 on 2026-10-12.
 
 ## Summary
 

@@ -1,3 +1,5 @@
+> Historical (2026-07-02). Current state: docs/FEATURES.md.
+
 # Plan: Decompose Sidebar.tsx (1280 LOC)
 
 **Goal:** Split the 1280-LOC Sidebar into a thin shell composing focused sub-components, each <300 LOC, with clear data ownership.

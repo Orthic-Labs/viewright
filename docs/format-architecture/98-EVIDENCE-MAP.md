@@ -1,3 +1,5 @@
+> Historical (2026-08-22). Current state: docs/FEATURES.md.
+
 # Evidence Map — Current ViewRight Main and External Primary Sources
 
 **Date inspected:** 2026-08-19  

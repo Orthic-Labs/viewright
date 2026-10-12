@@ -2,6 +2,8 @@
 
 All notable ViewRight release changes are recorded here. The project follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) structure and uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for release numbers.
 
+> Maintenance note (2026-10-12): this file stops at 0.1.19 (2026-07-19). Releases 0.1.20 to 0.1.165 are recorded in `state.md`, which is the running log; the current source version is 0.1.165 (`package.json:3`). The Unreleased entries below describe the HTML site-root change that `state.md` records for build 0.1.87 (2026-08-17).
+
 ## Unreleased
 
 ### Fixed

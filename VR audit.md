@@ -1,3 +1,5 @@
+> Historical (2026-07-15). Current state: PENDING.md.
+
 hcy3
 
  I ran four parallel deep-dive audits (performance/DOM/React, security, code quality/bloat, architecture). Here's the consolidated

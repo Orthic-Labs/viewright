@@ -1,3 +1,5 @@
+> Historical (2026-07-15). Current state: docs/ROADMAP.md.
+
 # ViewRight Performance Audit — Consolidated Final (2026-07-15)
 
 > **STATUS — fixed 2026-07-15 (6-agent parallel pass):** Tiers 1–4 and the safe Tier-5 items implemented across 38 files (+1141/−474). Verified: `tsc --noEmit` clean, 641 Vitest tests pass, `pnpm build` ok, Rust `cargo check`/`clippy`(0 warnings)/`fmt`/`test`(83) pass.

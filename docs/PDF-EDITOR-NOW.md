@@ -1,5 +1,7 @@
 # PDF Editor — Current Implementation Contract
 
+> Status 2026-10-12: Edit PDF mode (existing-text edit, added text, FreeText, Ink, Highlight, Stamp) is present in source 0.1.165 (`src/documents/pdf/PdfToolbar.tsx:183-194`; `src/documents/capabilities.ts:19` lists pdf as editable). The packet-gating sentence near the end of this file (do not expose the flow until packets 1 to 7 pass acceptance) is historical.
+>
 > 2026-09-30 release scope: scanned-image text rewriting is deferred from the UI. Manual OCR
 > remains available for search/copy; existing PDF text editing & annotations remain enabled.
 > Historical OCR-correction implementation details below describe retained code, not released UI.

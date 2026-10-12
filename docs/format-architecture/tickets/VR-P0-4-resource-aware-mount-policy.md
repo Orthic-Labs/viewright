@@ -1,3 +1,5 @@
+> Historical (2026-08-19). Current state: docs/FEATURES.md.
+
 # VR-P0-4 — Resource-aware mount policy
 
 **Size:** medium

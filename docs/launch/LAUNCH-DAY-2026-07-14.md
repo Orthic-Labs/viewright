@@ -1,3 +1,5 @@
+> Historical (2026-07-14). Current state: docs/GO-TO-MARKET.md.
+
 # ViewRight Launch Day — 2026-07-14
 
 Owner: Adrian. Execution runbook for going live. Strategy, pricing, message map, and claim

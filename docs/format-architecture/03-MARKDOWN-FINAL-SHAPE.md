@@ -1,3 +1,5 @@
+> Historical (2026-08-23). Current state: docs/FEATURES.md.
+
 # ViewRight Markdown Rich Editing — Final Shape
 
 **Status:** final implementation authority — SUPERSEDED (interaction clauses) by `14-CONTINUOUS-RICH-EDITING-AMENDMENT.md`

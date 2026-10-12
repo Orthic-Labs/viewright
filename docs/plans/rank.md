@@ -1,3 +1,5 @@
+> Historical (2026-07-05). Current state: docs/FEATURES.md.
+
 # Model Ranking — ViewRight six-model architecture review (2026-07-04)
 
 Six models reviewed the same codebase (`D:\Downloads\view.md`). Every load-bearing claim was then

@@ -1,3 +1,5 @@
+> Historical (2026-08-19). Current state: docs/FEATURES.md.
+
 # VR-P0-2 — Isolate TXT from the Markdown engine
 
 **Size:** medium

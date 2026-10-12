@@ -1,3 +1,5 @@
+> Historical (2026-08-19). Current state: docs/FEATURES.md.
+
 # Execution tickets
 
 Bounded units of work derived from the format architecture pack. Each is written to be handed to

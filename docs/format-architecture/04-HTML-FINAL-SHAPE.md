@@ -1,3 +1,5 @@
+> Historical (2026-08-23). Current state: docs/FEATURES.md.
+
 # ViewRight HTML Rich Editing — Final Shape
 
 **Status:** final implementation authority — SUPERSEDED (editor placement) by `14-CONTINUOUS-RICH-EDITING-AMENDMENT.md`

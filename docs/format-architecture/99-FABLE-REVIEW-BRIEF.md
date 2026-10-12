@@ -1,3 +1,5 @@
+> Historical (2026-08-19). Current state: docs/FEATURES.md.
+
 # Fable Adversarial Review Brief — ViewRight Format Architecture
 
 You are reviewing the attached ViewRight format architecture pack.

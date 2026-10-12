@@ -1,3 +1,5 @@
+> Historical (2026-07-05). Current state: docs/MAC-RELEASE-HANDOFF.md.
+
 # Handover → Mac agent: ship ViewRight 0.1.6 (macOS DMG)
 
 Windows 0.1.6 is fully shipped (signed installer on R2, site + changelog live). The macOS half is

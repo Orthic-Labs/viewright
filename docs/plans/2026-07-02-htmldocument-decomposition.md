@@ -1,3 +1,5 @@
+> Historical (2026-07-02). Current state: docs/FEATURES.md.
+
 # Plan: Decompose HtmlDocument.tsx (835 LOC)
 
 **Goal:** Split the 835-LOC HtmlDocument.tsx into a thin mode-router + focused view/edit/bridge components, each <300 LOC.

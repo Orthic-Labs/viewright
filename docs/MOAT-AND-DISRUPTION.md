@@ -18,7 +18,7 @@ The moat is a stack, not one feature.
 
 | Layer | Why it matters | Copy risk |
 |---|---|---|
-| Mixed-format breadth | Opens and edits the daily mix: Markdown, text, HTML, DOCX, images, and PDF viewing | hard for single-format tools because it fights their identity |
+| Mixed-format breadth | Opens and edits the daily mix: Markdown, text, HTML, DOCX, images, and PDF (view, existing-text edit, added text, annotations, OCR) | hard for single-format tools because it fights their identity |
 | Local-first trust | No cloud upload, no account, no remote telemetry, explicit file grants | copyable in theory, but many incumbents monetize cloud accounts and subscriptions |
 | PathBroker model | Concrete least-access story instead of vague privacy copy | technically copyable, but rare in consumer document apps |
 | Small install footprint | Tauri plus OS WebView2 avoids shipping Chromium | copyable by rebuilding stack, not by marketing |
@@ -67,13 +67,13 @@ Microsoft/Google:
    The enemy is not a specific app; it is the tax of switching between Notepad, browser, Word, Acrobat, Photos, and a Markdown editor.
 
 4. **Make privacy concrete.**
-   Do not merely say "private." Show the PathBroker: explicit grants, no directory scan, no remote telemetry, no cloud upload.
+   Do not merely say "private." Show the PathBroker: explicit grants, no background indexer (the Explorer lists a folder only when you expand it), no remote telemetry, no cloud upload.
 
 5. **Use free as distribution, lifetime updates as revenue.**
    Users can trust the free app because every feature is included. Buyers pay for maintenance and future versions, not artificial gating.
 
 6. **Expand by format depth after usage data.**
-   If real users churn on PDF annotations, build annotations. If they churn on DOCX fidelity, improve DOCX. If they ask for ePub/MOBI, evaluate reader breadth. Do not expand from fear.
+   PDF annotations already ship; if real users churn on a PDF gap, find which one (forms, page operations, reflow) before building it. If they churn on DOCX fidelity, improve DOCX. If they ask for ePub/MOBI, evaluate reader breadth. Do not expand from fear.
 
 ## Strategic Bets
 
@@ -94,9 +94,9 @@ Bet 5: The Right Suite can eventually bundle local-first tools under one trust a
 | Markdown tools add enough PDF/DOCX viewing | Obsidian/Typora users stop needing a companion | deepen session, search, image, and local HTML workflows |
 | Free readers dominate the "view" story | users say Sumatra plus Notepad is enough | emphasize editing breadth and workflow, not viewing alone |
 | DOCX quality disappoints | issues cluster around Word fidelity | prioritize round-trip fidelity or narrow public DOCX claims |
-| PDF annotation becomes table stakes | requests cluster around highlight/comment/form workflows | add annotation if usage proves it, but do not chase Acrobat prematurely |
+| PDF annotation becomes table stakes | requests cluster around highlight/comment/form workflows | highlight, ink, FreeText and stamp annotations already ship and forms are not built; do not chase Acrobat prematurely |
 | AI document chat resets expectations | users expect BYOK or local AI over files | consider BYOK/local-first AI only after core app trust is earned |
-| SmartScreen/signing hurts trust | install drop-off or support messages | sign Windows builds before broad launch |
+| SmartScreen/signing hurts trust | install drop-off or support messages | Windows builds are already signed in the release pipeline (`right-release.config.mjs`); keep signing evidence current |
 
 ## Rules For The Moat
 

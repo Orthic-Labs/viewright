@@ -1,3 +1,5 @@
+> Historical (2026-06-27). Current state: docs/FEATURES.md.
+
 ---
 title: "Markdown Hybrid Parity Dogfood"
 tags:

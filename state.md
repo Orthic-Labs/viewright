@@ -1,6 +1,8 @@
 # ViewRight State
 
-Last updated: 2026-10-11
+Last updated: 2026-10-11 (header note added 2026-10-12)
+
+This file is a running log, newest first. Only the first sections describe the present; sections below them are dated history. Current source version: 0.1.165 (`package.json:3`). The last releases recorded as published are macOS 0.1.111 (section "0.1.111 mac patch") and Windows 0.1.43 (section "Windows 0.1.43"; a 0.1.84 installer was also uploaded to a versioned R2 path). Whether later builds are live is not recorded here.
 
 ## Owed checks reconciled 2026-10-12
 

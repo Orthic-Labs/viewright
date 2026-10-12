@@ -1,3 +1,5 @@
+> Historical (2026-10-04). Current state: state.md.
+
 # Redesign vs live R2 — intuitiveness & accessibility audit (2026-10-04)
 
 **Compared:** live R2 release **0.1.111** (`cfa7677c`, the build users have) vs current **0.1.142**

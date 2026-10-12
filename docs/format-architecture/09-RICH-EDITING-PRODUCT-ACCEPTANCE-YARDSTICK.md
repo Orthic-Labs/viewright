@@ -1,3 +1,5 @@
+> Historical (2026-08-23). Current state: docs/FEATURES.md.
+
 # ViewRight Rich Editing — Product Acceptance Yardstick
 
 **Status:** detailed Markdown/HTML acceptance authority; implementation/browser acceptance complete, native gate retained — SUPERSEDED (ordinary table/code instructions) by `14-CONTINUOUS-RICH-EDITING-AMENDMENT.md`

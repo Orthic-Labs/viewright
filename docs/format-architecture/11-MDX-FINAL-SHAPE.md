@@ -1,3 +1,5 @@
+> Historical (2026-08-21). Current state: docs/FEATURES.md.
+
 # ViewRight MDX — Final Shape
 
 **Status:** final implementation authority for MDX

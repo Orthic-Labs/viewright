@@ -1,3 +1,5 @@
+> Historical (2026-08-21). Current state: docs/FEATURES.md.
+
 # ViewRight PDF — Final Viewer Shape and Editing Path
 
 **Status:** final architecture recommendation / staged future plan  

@@ -1,3 +1,5 @@
+> Historical (2026-09-17). Current state: docs/ROADMAP.md.
+
 # ViewRight Performance & Code-Health Audit — 2026-09-17
 
 Scope: `src/` + `src-tauri/` at `bb038f52` (branch `main`). Performance-only lens: hotspots, dead code, duplication, AI-slop, over-bloated components. **Status: findings remediated 2026-09-18 across two passes — see "FIXED — measured improvements", "Remaining audit items — final dispositions", and "Verification evidence" at the end. Every deferred item now carries an evidence-backed disposition; no open follow-ups remain.**

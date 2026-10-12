@@ -1,6 +1,6 @@
 # ViewRight License And Update Authority
 
-Updated: 2026-06-28
+Updated: 2026-10-12 (endpoints and site path reconciled against source 0.1.165)
 
 Production licensing is owned by RightApps, deployed on the Hetzner box. ViewRight keeps the desktop app
 free with all features; a paid key unlocks lifetime access to the signed update stream.
@@ -11,12 +11,14 @@ free with all features; a paid key unlocks lifetime access to the signed update 
 |---|---|
 | Checkout | `https://store.viewright.cc/checkout?sku=...` |
 | License activation | `https://viewright.cc/v1/licenses/activate` |
-| App updater manifest | `https://viewright.cc/releases/latest.json` |
+| App updater manifest | `https://api.spoares.com/v1/apps/viewright/releases/latest.json?platform={{target}}` (`src-tauri/tauri.conf.json:41`); `https://viewright.cc/releases/latest.json` is the legacy proxy |
+| License refresh | `https://viewright.cc/v1/licenses/refresh` (`src-tauri/src/commands/license.rs:40`) |
+| Release status | `https://api.spoares.com/v1/apps/viewright/releases/status.json?platform=...` (`src/state/updateLicense.ts:112`) |
 | Commerce/admin API | `https://api.spoares.com` |
 | Public installers | R2 bucket `rightapps-downloads` |
 | Private updater artifacts | R2 bucket `rightapps-updates` |
 
-Marketing site hosting: Qwik SSR deployed to Hetzner (`~/sites/viewright/qwik`), served by PM2.
+Marketing site hosting: Qwik SSR in the RightSites repo (`rightsites/viewright`), served by PM2 (`viewright-site`, port 4212).
 Cloudflare provides DNS/proxy/CDN in front of Hetzner — NOT Cloudflare Pages site hosting (removed).
 Licensing: unified RightApps API on Hetzner, plus the shared license-gate Worker in the rightapps repo.
 
@@ -102,7 +104,7 @@ for release publication. Mac R2 artifacts must be Developer-ID signed, notarized
 2. Build/sign/harden/seal without upload through `pnpm release:build:<os>`.
 3. Set `RIGHT_RELEASE_TIER=update`, verify configured inputs match seal, then run configured
    `right-release publish-update` command for R2 replacement and RightApps registration.
-4. Smoke `https://viewright.cc/releases/latest.json`:
+4. Smoke the updater manifest at `https://api.spoares.com/v1/apps/viewright/releases/latest.json?platform=<target>` (and the legacy `https://viewright.cc/releases/latest.json`):
    - no auth should return `204` or the public/free behavior expected for that release
    - an invalid bearer should return `401`
    - a valid paid activation token should return the signed manifest when a paid release exists

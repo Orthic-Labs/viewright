@@ -1,6 +1,6 @@
 # Market Placement
 
-Updated: 2026-06-18
+Updated: 2026-10-12 (pricing table corrected to the locked prices; other sections dated 2026-06-18)
 
 ## Category
 
@@ -64,13 +64,13 @@ The app is free with all features forever. Paid means lifetime update access.
 
 | Plan | Standard | Founder | Devices |
 |---|---:|---:|---:|
-| Personal | $29 one-time | $15 | 2 |
+| Personal | $39 one-time | $29 | 3 |
 | Household | $59 one-time | $39 | 5 |
 
 This puts ViewRight:
 
 - above free readers on price, but broader on editing
-- near Typora on founder price, but broader on formats
+- broader on formats than Typora (third-party prices are unverified here; see `COMPETITORS.md`)
 - far below Acrobat/Office subscription spend for users who do not need those suites
 - friendly to skeptical indie-software buyers because the free app remains useful forever
 

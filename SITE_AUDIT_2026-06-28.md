@@ -1,3 +1,5 @@
+> Historical (2026-06-28). Current state: docs/GO-TO-MARKET.md.
+
 # ViewRight Content, SEO, And Deployment Audit
 
 Date: 2026-06-28

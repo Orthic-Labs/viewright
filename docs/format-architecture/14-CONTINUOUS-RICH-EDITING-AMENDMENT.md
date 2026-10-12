@@ -1,3 +1,5 @@
+> Historical (2026-08-23). Current state: docs/FEATURES.md.
+
 # ViewRight Continuous Rich Editing Amendment
 
 **Status:** superseding implementation authority for Markdown and HTML editing interaction  

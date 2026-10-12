@@ -1,6 +1,6 @@
 # ViewRight — Product, Moat & Marketing
 
-Last updated: 2026-07-08. PDF claims refreshed 2026-09-29 against `docs/FEATURES.md` (2026-08-28) and the PDF/OCR source.
+Last updated: 2026-10-12. Reconciled against source 0.1.165 (`package.json:3`). PDF claims refreshed 2026-09-29 against `docs/FEATURES.md` and the PDF/OCR source.
 
 This revision grounds every claim in code. Each section tags its claims:
 
@@ -75,7 +75,7 @@ without uploading files to the cloud, and without an account.
 - **Free, forever.** Every feature is in the free app. Paid = lifetime update access.
 - **Small footprint.** Tauri + the OS WebView, not Chromium. [doc — Tauri stack]
 - **Windows and Mac.** Signed/notarized builds wire up cleanly; broad release claims
-  still need current native dogfood [doc / policy].
+  still need current native dogfood [doc / policy]. Builds are a Windows x64 NSIS installer and a universal macOS DMG; there is no iOS, iPadOS, Android or Linux release target [code: `src-tauri/tauri.windows.conf.json`, `right-release.config.mjs`, `scripts/check-release-truth.mjs:185-189`].
 
 ---
 
@@ -90,6 +90,7 @@ without uploading files to the cloud, and without an account.
 | DOCX       |  ✓   |  ✓   | `src/documents/docx/DocxPane.tsx`, `docxFallback.ts`, `eigenpalReact.ts` + vendored `vendor/docx-editor/` |
 | Images     |  ✓   |  ✓   | `src/documents/ImageDocument.tsx` (ViewRight adapter) + `@rightkit/media-ui/image` (editor, `node_modules/@rightkit/media-ui/dist/image/`) |
 | PDF        |  ✓   |  ✓ (scoped) | `src/documents/pdf/{PdfViewer,PdfToolbar,PdfOutline,PdfThumbnails,PdfPasswordPrompt,PdfInlineTextEditor,PdfOcrLayer}.tsx`, `usePdfDocumentLoader.ts`, `usePdfSearch.ts`, `usePdfViewControls.ts`, `usePdfEditSession.ts`, `pdfEditor.ts`, `pdfSave.ts`, `usePdfOcr.ts`; native `rightkit-pdf` 0.2.0 crate via `src-tauri/src/commands/pdf_adapter.rs` (lopdf source graph, fonts, sparse compose, two-phase save); OCR via `src-tauri/src/ocr_backend.rs` over `rightkit-ocr` 0.2.0; `vite.config.ts:17-23, 85-109` serves pdf.js WASM at `/pdfjs/` |
+| Web URL    |  ✓   |  no  | `src/documents/web/LivePreviewPane.tsx`, `webUrl.ts` (any http or https address, including localhost; sandboxed iframe) |
 
 ### Per-surface receipts
 
@@ -198,7 +199,7 @@ without uploading files to the cloud, and without an account.
 - OCR (`pdfOcr.ts`, `usePdfOcr.ts`, `PdfOcrLayer.tsx`): per-page and whole-document
   recognition of scanned pages into a searchable, selectable text layer. The native
   backends are Apple Vision on macOS and Windows.Media.Ocr on Windows, both in
-  `rightkit-ocr` 0.2.0 (`src-tauri/Cargo.toml:75`), called from `src-tauri/src/ocr_backend.rs`. Click-to-correct on
+  `rightkit-ocr` 0.2.1 (`src-tauri/Cargo.toml`), called from `src-tauri/src/ocr_backend.rs`. Click-to-correct on
   near-uniform scan backgrounds is in `pdfOcrEdit.ts`.
 - Not built: paragraph reflow and neighbor-aware layout, base-page image/vector
   editing, form filling, page insert/delete/reorder, RTL/vertical/complex-script
@@ -208,7 +209,7 @@ without uploading files to the cloud, and without an account.
 
 ## 4. Workflow Features (code-verified)
 
-- **Tab-first shell.** Open tabs stay mounted; inactive panes are `visibility:hidden` so
+- **Tab-first shell.** Recently used tabs stay mounted (budget of 8, `src/app/tabMountPolicy.ts:27`); inactive panes are `visibility:hidden` so
   WebView2 iframes don't reload. [doc — `docs/ARCHITECTURE.md`, also referenced in
   state.md 2026-06-20 render-isolation work.]
 - **MRU tab close (0.1.5).** `src/app/useDocuments.ts:42, 57` re-exports `pickNextActive`
@@ -303,6 +304,8 @@ flows through `PathBroker`. [code]
 
 ### Trust model — verified by reading `src-tauri/src/path_broker.rs`
 
+Note 2026-10-12: `src-tauri/src/path_broker.rs` is now a 139-line adapter over `rightkit_shell::broker` (`rightkit-shell` in `src-tauri/Cargo.toml`). The rules below are implemented upstream. The line cites in this section (for example `path_broker.rs:107-298`) and the constants `KNOWN_TOKEN_CAP` and `WRITE_TARGET_RING_CAP` predate the port and no longer appear in this repository.
+
 - **The renderer holds opaque tokens, never raw paths.** The struct exposes
   `grant_known_token` (one-shot recent-file token), `grant_stream_token` (one live
   per file, drop-on-regrant), and `require_existing_file`/`require_write_target`
@@ -335,7 +338,7 @@ flows through `PathBroker`. [code]
   product-canonical in `docs/HTML_SECURITY_INVARIANTS.md`; matching CSP written into
   the iframe's meta in `htmlInteractive.ts:95-100`.
 - **Local diagnostics only.** `src/state/diagnostics.ts` is local-only and
-  toggleable in Settings → Privacy. [code — file exists]
+  toggleable in Settings → Privacy. The log is on by default (`src/settings/settings.tsx:107`) and has no network call in the file. [code]
 
 ### Honest boundaries (claim guardrails)
 
@@ -449,7 +452,7 @@ publishing.
 
 | One app, six formats           | Local-first by design                 | Honest about what it doesn't do |
 |--------------------------------|---------------------------------------|----------------------------------|
-| md / txt / HTML / DOCX / images / PDF | PathBroker, no telemetry, no upload | PDF editing is scoped (no forms or reflow). DOCX is experimental. |
+| md / txt / HTML / DOCX / images / PDF | PathBroker, no remote telemetry, no document upload | PDF editing is scoped (no forms or reflow). DOCX is experimental. |
 
 ### Carousel 1 — "The app zoo problem" (8 slides)
 
@@ -464,7 +467,7 @@ publishing.
 
 ### Carousel 2 — "Local-first, by architecture not by tagline" (6 slides)
 
-1. **Cover.** "Most 'private' apps mean 'we pinky-promise not to look.' ViewRight can't look."
+1. **Cover.** "Most 'private' apps mean 'we pinky-promise not to look.' Document contents never go to ViewRight's servers."
 2. **The mechanism.** PathBroker: renderer holds opaque tokens, never paths.
    `grant_existing_file_path` is an internal Rust method, not exposed to the JS layer.
 3. **The boundary.** Three commands reach the broker from JS: `grant_known_file_token`,
@@ -496,9 +499,9 @@ publishing.
 6. **Images that edit.** Crop, rotate, flip, brightness/contrast/saturation/hue/
    grayscale/sepia/blur, resize on export, text overlay via Fabric, undo/redo,
    folder paging like Photos.
-7. **Find across everything.** Shared Find bar; cross-document search across open
-   tabs. Replace in source and DOCX.
-8. **Tabs + session restore.** Open tabs stay mounted. Close the app, reopen
+7. **Find across everything.** Shared Find bar; cross-document search across loaded
+   (warm) open tabs. Replace in source and DOCX.
+8. **Tabs + session restore.** Recently used tabs stay mounted. Close the app, reopen
    tomorrow — file-backed tabs come back (controlled by `restoreSession` in Privacy,
    default on). Closing the active tab jumps to the most-recently-used tab.
 9. **CTA.** "Free forever. Lifetime updates $39."
@@ -528,7 +531,7 @@ publishing.
 3. "Six formats. One app. Built on Tauri so the installer doesn't ship Chromium. Free forever, $39 one-time for lifetime updates."
 4. "If your document day is md / docx / pdf / html / images / txt — you don't need five apps, three updaters, two accounts, and a subscription."
 5. "The interesting thing about 'lifetime updates' for a local-first app: the binary keeps working if development stops. We're not selling features. We're selling maintenance."
-6. "Built-in Find bar that searches Markdown preview, source, HTML preview, PDF, and DOCX through the same UI. Cross-document search across open tabs. Regex is on the roadmap."
+6. "Built-in Find bar that searches Markdown preview, source, HTML preview, PDF, and DOCX through the same UI. Cross-document search across loaded open tabs. Regex find is not built yet."
 7. "Sandbox trade-off worth knowing: interactive HTML in ViewRight runs in an opaque-origin iframe with allow-scripts, never allow-same-origin. Scripts can run; they can't reach the app or your disk."
 8. "We removed Chromium. The installer is [X MB]. Cold start is [Y ms]. (Placeholders until we remeasure before launch.)"
 9. "The hidden cost of subscriptions for things you do every day. ViewRight is $39 one-time, lifetime updates, free if you don't want updates at all."
@@ -595,6 +598,7 @@ publishing.
 **When someone asks "is it private?":**
 
 - "Architecture, not promise. The renderer holds opaque file tokens. Rust grants
-  access per file via three purpose-scoped commands. No telemetry, no cloud, no
-  analytics. Diagnostics are local and toggleable. Open the repo and read
+  access per file via three purpose-scoped commands. No remote telemetry, no cloud
+  upload, no analytics. The network is used only for updates, license checks and
+  web content you open. Diagnostics are local and toggleable. Open the repo and read
   `path_broker.rs`."

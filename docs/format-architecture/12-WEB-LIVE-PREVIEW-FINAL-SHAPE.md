@@ -1,3 +1,5 @@
+> Historical (2026-08-21). Current state: docs/FEATURES.md.
+
 # ViewRight Web — Live URL Preview Final Shape
 
 **Status:** final implementation authority for session-only Web previews

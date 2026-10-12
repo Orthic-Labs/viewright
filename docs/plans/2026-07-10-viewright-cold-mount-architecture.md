@@ -1,3 +1,5 @@
+> Historical (2026-07-10). Current state: docs/FEATURES.md.
+
 # ViewRight Cold-Mount Architecture — Plan
 
 ## Goal

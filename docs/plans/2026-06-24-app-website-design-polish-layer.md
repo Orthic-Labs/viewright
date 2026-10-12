@@ -1,3 +1,5 @@
+> Historical (2026-06-24). Current state: docs/FEATURES.md.
+
 # Plan — App and Website Design Polish Layer
 
 **Goal:** Make ViewRight feel more trustworthy, readable, and release-ready across the desktop app and website without a redesign rewrite.

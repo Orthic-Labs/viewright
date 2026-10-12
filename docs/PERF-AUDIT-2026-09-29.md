@@ -1,3 +1,5 @@
+> Historical (2026-09-29). Current state: docs/ROADMAP.md.
+
 # ViewRight Performance, Resource & Code-Health Audit — 2026-09-29
 
 Scope: whole repo at `4914d3c` (`main`), 0.1.123. Lens: speed, lowest resource use, quick startup, low

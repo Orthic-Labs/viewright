@@ -1,3 +1,5 @@
+> Historical (2026-08-19). Current state: docs/FEATURES.md.
+
 # Revision Notes — 2026-08-19 Adversarial Review Fold-In
 
 The pack was revised after an external adversarial review.

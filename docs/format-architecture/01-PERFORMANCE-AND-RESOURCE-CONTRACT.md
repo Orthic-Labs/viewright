@@ -1,3 +1,5 @@
+> Historical (2026-08-20). Current state: docs/FEATURES.md.
+
 # ViewRight Performance and Resource Contract
 
 **Status:** cross-format architecture authority  

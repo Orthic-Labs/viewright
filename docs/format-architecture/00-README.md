@@ -1,3 +1,5 @@
+> Historical (2026-08-23). Current state: docs/FEATURES.md.
+
 # ViewRight Format Architecture Pack
 
 **Date:** 2026-08-21

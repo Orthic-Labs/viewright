@@ -1,3 +1,5 @@
+> Historical (2026-06-19). Current state: docs/FEATURES.md.
+
 # Plan — Typing re-renders only the editor (decouple `edits` from App render-state)
 
 **Goal (1 sentence):** A keystroke in the active document must re-render only the active editor pane and the bottom bar's word-count, never App or the rest of the chrome.

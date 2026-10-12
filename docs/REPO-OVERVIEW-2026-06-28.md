@@ -1,3 +1,5 @@
+> Historical (2026-06-28). Current state: docs/ARCHITECTURE.md.
+
 # ViewRight — Repo Overview · 2026-06-28
 
 **Branch:** `main` · **Commit:** `a1cd2e2e` · Local-first Tauri 2 + React 19 + Rust desktop document viewer/editor supporting md, mdx, txt, html, docx, pdf, and image files.

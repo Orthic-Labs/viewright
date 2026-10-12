@@ -1,3 +1,5 @@
+> Historical (2026-07-02). Current state: docs/FEATURES.md.
+
 # Plan: Decompose useDocuments.ts (862 LOC)
 
 **Goal:** Split the 862-LOC `useDocuments` hook into 3 focused hooks by responsibility (load / save / watch), with a thin orchestrator composing them.

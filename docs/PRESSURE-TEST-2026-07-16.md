@@ -1,3 +1,5 @@
+> Historical (2026-07-16). Current state: PENDING.md.
+
 # ViewRight — Pre-Launch Pressure Test
 
 **Date:** 2026-07-16

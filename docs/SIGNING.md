@@ -13,7 +13,7 @@ Two independent tracks. Do Windows first. macOS has no unsigned path — Gatekee
 
 ---
 
-## Windows — Azure Trusted Signing (~$9.99/mo)
+## Windows: Azure Trusted Signing (price unverified, was ~$9.99/mo)
 
 EV/OV no longer matter for SmartScreen (Microsoft treats them the same since Aug 2024); reputation
 builds from download volume on a **stable identity**, so never change the identity once set.

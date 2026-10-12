@@ -1,3 +1,5 @@
+> Historical (2026-08-23). Current state: docs/FEATURES.md.
+
 # CE-5A — HTML in-frame editor focus & lifecycle seam
 
 **Date:** 2026-08-23
