@@ -1,4 +1,4 @@
-Last updated: 2026-10-12T05:21:06+0530
+Last updated: 2026-10-12T05:48:46+0530
 
 # RightKit port status (port only; everything else is in PENDING.md)
 
@@ -30,7 +30,7 @@ Baseline before the port: `27249b78`. Port head: `b2d111ca`. The port is **not c
 | Rust unit tests | 14 pass | 11 pass at `b2d111ca` |
 | Real-app scenarios: upgrade, shell, formats, pdf_edit | all pass on snapshot c9f222a1 | all pass on snapshot c9f222a1 at `b2d111ca` |
 | Real user folders touched by tests | none | none (0 files in 10 real ViewRight folders, at `4186eaca` and `b2d111ca`) |
-| Full front-end suite | passed at `4186eaca` (exit 0, 354 journeys); first run at `b2d111ca` stopped on a tooling check that still named the old license call (fixed `dd79e4a7`); run at `dd79e4a7` in progress (274 passed, 0 failed at 05:21) | n/a |
+| Full front-end suite | passed at `4186eaca` (exit 0, 354 journeys); passed at `dd79e4a7` 2026-10-12 05:38 (exit 0, 14 suites, 354 journeys, 0 failed) | n/a |
 
 Dev builds installed: Mac and Dell from `a923d720` (2026-10-12 01:03 and 01:07), not opened. They predate snapshot c9f222a1.
 
@@ -38,11 +38,12 @@ Dev builds installed: Mac and Dell from `a923d720` (2026-10-12 01:03 and 01:07),
 
 | Item | State |
 |---|---|
+| rightkit-fs/rightkit-db ledger 205 (macOS, snapshot c9f222a1 only): opening the database releases SQLite's file locks, so two processes on one database can corrupt the WAL index | fixed on RightKit main, new snapshot after a green run. Until then no Mac build from c9f222a1 is installed and Mac runs use isolated data only. The Mac dev build installed at 01:03 (snapshot 626d27e3) is not affected (checked in source) and stays unopened |
 | Publication of the overridden crates to crates.io (then each override line is removed) | RightKit publication review in progress |
 | `@rightkit/qa` 0.4.8, `@rightkit/qa-chrome` 0.1.6 on npm | unpublished |
 | Guard that refuses a real per-user folder to a process under test (replaces ViewRight's local `refuse_prompting_path`) | not in c9f222a1 (RightKit branch `mac/under-test-guard`) |
 | Installed-package acceptance with identity binding, both platforms | RightKit ledger #56 |
-| rightkit-pdf ledger 199: a changed-font replacement is drawn at the page origin, unscaled, on pages that place text with `cm` (visible defect; also in published 0.2.0). Evidence in `tasks/handoffs/2026-10-12/pdf-neighbour-text` | RightKit confirmed it in source and is fixing it; it holds the pdf publish. ViewRight carries a guard meanwhile (PENDING 44) and will prove the fix with the probe's pixel check on the next snapshot |
+| rightkit-pdf ledger 199: a changed-font replacement is drawn at the page origin, unscaled, on pages that place text with `cm` (visible defect; also in published 0.2.0). Evidence in `tasks/handoffs/2026-10-12/pdf-neighbour-text` | RightKit confirmed it in source and is fixing it; it holds the pdf publish. ViewRight carries a guard meanwhile (`849b63d1`, PENDING 44); fix is on RightKit main (not yet in a snapshot) and will prove the fix with the probe's pixel check on the next snapshot |
 | rightkit-pdf: the same edit changes the extracted text of two neighbouring islands (pixels unchanged) | recorded by RightKit, lower priority |
 | DevTools inside opened HTML content only (Adrian's standing design rule) | RightKit design written (`docs/plans/2026-10-11-viewright-content-devtools-design.md`, branch `mac/devtools-policy`); nothing built until Adrian has seen it |
 | Control command handlers receive the whole request object, not the argument string | reported; ViewRight unwraps it locally |
