@@ -26,6 +26,22 @@ fn qa_root() -> Option<std::path::PathBuf> {
     std::env::var_os("RIGHTKIT_VIEWRIGHT_QA_DATA_DIR").map(std::path::PathBuf::from)
 }
 
+/// Names of the environment variables the run-time test mode reads (feature `dev-control`). They
+/// exist only in builds that compile the test mode, so a release binary does not contain them.
+#[cfg(test_mode_enabled)]
+pub(crate) const QA_DATA_DIR_VAR: &str = "RIGHTKIT_VIEWRIGHT_QA_DATA_DIR";
+#[cfg(all(not(test), test_mode_enabled))]
+const QA_HOME_VAR: &str = "RIGHTKIT_VIEWRIGHT_QA_HOME";
+
+/// The isolated root of a test-mode run, taken from the start-up decision and never from the
+/// environment. `None` when test mode is off, so the normal OS folders are used.
+#[cfg(all(not(test), test_mode_enabled))]
+fn isolated_root() -> Option<std::path::PathBuf> {
+    crate::test_mode::current()
+        .data_dir()
+        .map(std::path::Path::to_path_buf)
+}
+
 /// The roaming data folder (the database lives under it).
 pub(crate) fn data_dir() -> Option<std::path::PathBuf> {
     #[cfg(test)]
@@ -34,6 +50,10 @@ pub(crate) fn data_dir() -> Option<std::path::PathBuf> {
     {
         #[cfg(all(debug_assertions, feature = "qa-native"))]
         if let Some(root) = qa_root() {
+            return Some(root);
+        }
+        #[cfg(test_mode_enabled)]
+        if let Some(root) = isolated_root() {
             return Some(root);
         }
         dirs::data_dir()
@@ -50,6 +70,10 @@ pub(crate) fn data_local_dir() -> Option<std::path::PathBuf> {
         if let Some(root) = qa_root() {
             return Some(root.join("local"));
         }
+        #[cfg(test_mode_enabled)]
+        if let Some(root) = isolated_root() {
+            return Some(root.join("local"));
+        }
         dirs::data_local_dir()
     }
 }
@@ -62,6 +86,10 @@ pub(crate) fn cache_dir() -> Option<std::path::PathBuf> {
     {
         #[cfg(all(debug_assertions, feature = "qa-native"))]
         if let Some(root) = qa_root() {
+            return Some(root.join("cache"));
+        }
+        #[cfg(test_mode_enabled)]
+        if let Some(root) = isolated_root() {
             return Some(root.join("cache"));
         }
         dirs::cache_dir()
@@ -78,6 +106,15 @@ pub(crate) fn home_dir() -> Option<std::path::PathBuf> {
         if let Some(home) = std::env::var_os("RIGHTKIT_VIEWRIGHT_QA_HOME") {
             return Some(std::path::PathBuf::from(home));
         }
+        // Test mode never shows the real home: a named QA home, else a folder inside the data dir.
+        #[cfg(test_mode_enabled)]
+        if let Some(root) = isolated_root() {
+            return Some(
+                std::env::var_os(QA_HOME_VAR)
+                    .map(std::path::PathBuf::from)
+                    .unwrap_or_else(|| root.join("home")),
+            );
+        }
         dirs::home_dir()
     }
 }
@@ -90,6 +127,10 @@ pub(crate) fn home_is_isolated() -> bool {
     {
         #[cfg(all(debug_assertions, feature = "qa-native"))]
         if std::env::var_os("RIGHTKIT_VIEWRIGHT_QA_HOME").is_some() {
+            return true;
+        }
+        #[cfg(test_mode_enabled)]
+        if isolated_root().is_some() {
             return true;
         }
         false

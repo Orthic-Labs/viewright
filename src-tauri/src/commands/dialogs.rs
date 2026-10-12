@@ -20,9 +20,15 @@ impl PendingOpenPaths {
     pub fn from_env() -> Self {
         let args = std::env::args_os().skip(1);
         // rightkit-qa cannot pass argv to the app it launches (macOS `open` carries only
-        // RIGHTKIT_* environment), so a debug qa-native build also takes one path from this key.
-        #[cfg(all(debug_assertions, feature = "qa-native"))]
-        let args = args.chain(std::env::var_os("RIGHTKIT_VIEWRIGHT_QA_OPEN"));
+        // RIGHTKIT_* environment), so a debug qa-native build, or a dev-control build running in
+        // test mode, also takes one path from this key. A dev-control build outside test mode
+        // ignores it.
+        #[cfg(vr_control_plugin)]
+        let args = args.chain(
+            crate::qa_surface_enabled()
+                .then(|| std::env::var_os("RIGHTKIT_VIEWRIGHT_QA_OPEN"))
+                .flatten(),
+        );
         Self::from_args(args)
     }
 

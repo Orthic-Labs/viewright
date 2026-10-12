@@ -4,11 +4,11 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-#[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
+#[cfg(vr_stores_ephemeral)]
 use std::sync::Mutex;
 
 use base64::Engine;
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+#[cfg(vr_stores_keychain)]
 use rightkit_license::ClockDecodeError;
 use rightkit_license::{
     AntiRollbackClock, ClockError, ClockState, ClosureClockStore, ClosureClockStoreError,
@@ -17,7 +17,7 @@ use rightkit_license::{
     RefreshJudgement, RefreshParams, RefreshRejection, RefreshResponse, RejectedToken,
     StoredCredential, TokenKeptReason, VerifyError,
 };
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+#[cfg(vr_stores_keychain)]
 use rightkit_secrets::{Config, Interaction, Namespace, Secret, Store, WindowsTarget};
 use rightkit_tauri::{DeviceService, NoopHook, SecureService, SecureStore, StorageError};
 use serde::{Deserialize, Serialize};
@@ -25,17 +25,17 @@ use serde::{Deserialize, Serialize};
 use crate::error::ViewRightError;
 use crate::native_license_adapter::get_or_create_device;
 
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+#[cfg(vr_stores_keychain)]
 const SERVICE: &str = "cc.viewright.updates";
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+#[cfg(vr_stores_keychain)]
 const USER: &str = "activation";
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+#[cfg(vr_stores_keychain)]
 const DEVICE_SERVICE: &str = "cc.viewright.device";
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+#[cfg(vr_stores_keychain)]
 const DEVICE_USER: &str = "device-id";
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+#[cfg(vr_stores_keychain)]
 const CLOCK_SERVICE: &str = "cc.viewright.license-clock";
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+#[cfg(vr_stores_keychain)]
 const CLOCK_USER: &str = "highest-seen-unix";
 const LICENSE_REFRESH_URL: &str = "https://viewright.cc/v1/licenses/refresh";
 const SIGNED_LICENSE_REQUIRED: &str = "A current signed update license is required.";
@@ -137,34 +137,118 @@ struct LicenseRefreshResponse {
     message: Option<String>,
 }
 
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+#[cfg(vr_stores_keychain)]
 struct LicenseKeyringStore;
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+#[cfg(vr_stores_keychain)]
 struct DeviceKeyringStore;
 
-#[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
+#[cfg(vr_stores_ephemeral)]
 struct EphemeralLicenseStore;
-#[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
+#[cfg(vr_stores_ephemeral)]
 struct EphemeralDeviceStore;
 
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
-static LICENSE_STORE: LicenseKeyringStore = LicenseKeyringStore;
-#[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
-static LICENSE_STORE: EphemeralLicenseStore = EphemeralLicenseStore;
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
-static DEVICE_STORE: LazyLock<DeviceService<DeviceKeyringStore>> =
-    LazyLock::new(|| DeviceService::new(DeviceKeyringStore));
-#[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
-static DEVICE_STORE: LazyLock<DeviceService<EphemeralDeviceStore>> =
-    LazyLock::new(|| DeviceService::new(EphemeralDeviceStore));
-#[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
+/// Which back end holds the license, the device id and the clock for this process.
+///
+/// Release builds compile only `Keychain`. Debug and legacy automation builds compile only
+/// `Ephemeral`. A `dev-control` build compiles both and `test_mode::select` chooses once per call
+/// from the decision made at start: the real keychain unless the process runs in test mode.
+enum Backend {
+    #[cfg(vr_stores_keychain)]
+    Keychain,
+    #[cfg(vr_stores_ephemeral)]
+    Ephemeral,
+}
+
+fn backend() -> Backend {
+    #[cfg(all(vr_stores_keychain, vr_stores_ephemeral))]
+    {
+        crate::test_mode::select(|| Backend::Keychain, || Backend::Ephemeral)
+    }
+    #[cfg(all(vr_stores_keychain, not(vr_stores_ephemeral)))]
+    {
+        Backend::Keychain
+    }
+    #[cfg(all(not(vr_stores_keychain), vr_stores_ephemeral))]
+    {
+        Backend::Ephemeral
+    }
+}
+
+/// The license store every command uses; it forwards to the selected back end.
+struct LicenseStore;
+/// The device-id store; it forwards to the selected back end.
+struct DeviceStore;
+
+static LICENSE_STORE: LicenseStore = LicenseStore;
+static DEVICE_STORE: LazyLock<DeviceService<DeviceStore>> =
+    LazyLock::new(|| DeviceService::new(DeviceStore));
+#[cfg(vr_stores_ephemeral)]
 static EPHEMERAL_LICENSE: LazyLock<Mutex<Option<StoredUpdateLicense>>> =
     LazyLock::new(|| Mutex::new(None));
-#[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
+#[cfg(vr_stores_ephemeral)]
 static EPHEMERAL_DEVICE: LazyLock<Mutex<Option<String>>> = LazyLock::new(|| Mutex::new(None));
-#[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
+#[cfg(vr_stores_ephemeral)]
 static EPHEMERAL_CLOCK: LazyLock<Mutex<Option<ClockState>>> = LazyLock::new(|| Mutex::new(None));
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+
+impl SecureStore<StoredUpdateLicense> for LicenseStore {
+    fn get(&self) -> Result<Option<StoredUpdateLicense>, String> {
+        match backend() {
+            #[cfg(vr_stores_keychain)]
+            Backend::Keychain => LicenseKeyringStore.get(),
+            #[cfg(vr_stores_ephemeral)]
+            Backend::Ephemeral => EphemeralLicenseStore.get(),
+        }
+    }
+
+    fn set(&self, value: &StoredUpdateLicense) -> Result<(), String> {
+        match backend() {
+            #[cfg(vr_stores_keychain)]
+            Backend::Keychain => LicenseKeyringStore.set(value),
+            #[cfg(vr_stores_ephemeral)]
+            Backend::Ephemeral => EphemeralLicenseStore.set(value),
+        }
+    }
+
+    fn delete(&self) -> Result<(), String> {
+        match backend() {
+            #[cfg(vr_stores_keychain)]
+            Backend::Keychain => LicenseKeyringStore.delete(),
+            #[cfg(vr_stores_ephemeral)]
+            Backend::Ephemeral => EphemeralLicenseStore.delete(),
+        }
+    }
+}
+
+impl SecureStore<String> for DeviceStore {
+    fn get(&self) -> Result<Option<String>, String> {
+        match backend() {
+            #[cfg(vr_stores_keychain)]
+            Backend::Keychain => DeviceKeyringStore.get(),
+            #[cfg(vr_stores_ephemeral)]
+            Backend::Ephemeral => EphemeralDeviceStore.get(),
+        }
+    }
+
+    fn set(&self, id: &String) -> Result<(), String> {
+        match backend() {
+            #[cfg(vr_stores_keychain)]
+            Backend::Keychain => DeviceKeyringStore.set(id),
+            #[cfg(vr_stores_ephemeral)]
+            Backend::Ephemeral => EphemeralDeviceStore.set(id),
+        }
+    }
+
+    fn delete(&self) -> Result<(), String> {
+        match backend() {
+            #[cfg(vr_stores_keychain)]
+            Backend::Keychain => DeviceKeyringStore.delete(),
+            #[cfg(vr_stores_ephemeral)]
+            Backend::Ephemeral => EphemeralDeviceStore.delete(),
+        }
+    }
+}
+
+#[cfg(vr_stores_keychain)]
 fn keyring_message(error: ViewRightError) -> String {
     match error {
         ViewRightError::Keyring(message) => message,
@@ -179,12 +263,12 @@ fn storage_error(error: StorageError) -> ViewRightError {
 /// Opens the OS credential store under the app's frozen service name. Windows items keep the
 /// `{account}.{service}` target that the previous `keyring` backend wrote, so existing entries
 /// read in place. Interactive so a Keychain access prompt can still be answered by the user.
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+#[cfg(vr_stores_keychain)]
 fn secure_store(service: &str, what: &str) -> Result<Store, ViewRightError> {
     open_secure_store(service, what, Interaction::Interactive)
 }
 
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+#[cfg(vr_stores_keychain)]
 fn open_secure_store(
     service: &str,
     what: &str,
@@ -196,7 +280,7 @@ fn open_secure_store(
     Ok(Store::open(Config::new(namespace).interaction(interaction)))
 }
 
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+#[cfg(vr_stores_keychain)]
 fn secure_get(
     store: Result<Store, ViewRightError>,
     account: &str,
@@ -215,7 +299,7 @@ fn secure_get(
     }
 }
 
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+#[cfg(vr_stores_keychain)]
 fn secure_set(
     store: Result<Store, ViewRightError>,
     account: &str,
@@ -228,7 +312,7 @@ fn secure_set(
         .map_err(|error| format!("could not save {what} to secure storage: {error}"))
 }
 
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+#[cfg(vr_stores_keychain)]
 fn secure_delete(
     store: Result<Store, ViewRightError>,
     account: &str,
@@ -241,7 +325,7 @@ fn secure_delete(
         .map_err(|error| format!("could not remove {what} from secure storage: {error}"))
 }
 
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+#[cfg(vr_stores_keychain)]
 impl SecureStore<StoredUpdateLicense> for LicenseKeyringStore {
     fn get(&self) -> Result<Option<StoredUpdateLicense>, String> {
         match secure_get(entry(), USER, "update license")? {
@@ -263,7 +347,7 @@ impl SecureStore<StoredUpdateLicense> for LicenseKeyringStore {
     }
 }
 
-#[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
+#[cfg(vr_stores_ephemeral)]
 impl SecureStore<StoredUpdateLicense> for EphemeralLicenseStore {
     fn get(&self) -> Result<Option<StoredUpdateLicense>, String> {
         EPHEMERAL_LICENSE
@@ -288,7 +372,7 @@ impl SecureStore<StoredUpdateLicense> for EphemeralLicenseStore {
     }
 }
 
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+#[cfg(vr_stores_keychain)]
 impl SecureStore<String> for DeviceKeyringStore {
     fn get(&self) -> Result<Option<String>, String> {
         match secure_get(device_entry(), DEVICE_USER, "device id")? {
@@ -310,7 +394,7 @@ impl SecureStore<String> for DeviceKeyringStore {
     }
 }
 
-#[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
+#[cfg(vr_stores_ephemeral)]
 impl SecureStore<String> for EphemeralDeviceStore {
     fn get(&self) -> Result<Option<String>, String> {
         EPHEMERAL_DEVICE
@@ -536,20 +620,19 @@ fn report_clock_lock_degraded(error: &std::io::Error) {
 /// Reads the clock record outside the store's lock, through the interactive entry, so a Keychain
 /// access prompt is answered before any lock is taken.
 fn read_license_clock() -> Result<Option<ClockState>, ViewRightError> {
-    #[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
-    {
-        clock_get().map_err(ViewRightError::Keyring)
-    }
-
-    #[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
-    {
-        match secure_get(license_clock_entry(), CLOCK_USER, "license clock")
-            .map_err(ViewRightError::Keyring)?
-        {
-            Some(raw) => decode_license_clock(&raw)
-                .map(Some)
-                .map_err(ViewRightError::Keyring),
-            None => Ok(None),
+    match backend() {
+        #[cfg(vr_stores_ephemeral)]
+        Backend::Ephemeral => ephemeral_clock_get().map_err(ViewRightError::Keyring),
+        #[cfg(vr_stores_keychain)]
+        Backend::Keychain => {
+            match secure_get(license_clock_entry(), CLOCK_USER, "license clock")
+                .map_err(ViewRightError::Keyring)?
+            {
+                Some(raw) => decode_license_clock(&raw)
+                    .map(Some)
+                    .map_err(ViewRightError::Keyring),
+                None => Ok(None),
+            }
         }
     }
 }
@@ -557,46 +640,49 @@ fn read_license_clock() -> Result<Option<ClockState>, ViewRightError> {
 /// The store's read. It runs under the store's lock, so it uses the non-interactive entry: a read
 /// that would prompt fails instead of holding the lock behind a dialog.
 fn clock_get() -> Result<Option<ClockState>, String> {
-    #[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
-    {
-        EPHEMERAL_CLOCK
-            .lock()
-            .map_err(|_| "ephemeral license clock lock poisoned".to_string())
-            .map(|value| value.clone())
-    }
-
-    #[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
-    {
-        match secure_get(license_clock_quiet_entry(), CLOCK_USER, "license clock")? {
-            Some(raw) => decode_license_clock(&raw).map(Some),
-            None => Ok(None),
+    match backend() {
+        #[cfg(vr_stores_ephemeral)]
+        Backend::Ephemeral => ephemeral_clock_get(),
+        #[cfg(vr_stores_keychain)]
+        Backend::Keychain => {
+            match secure_get(license_clock_quiet_entry(), CLOCK_USER, "license clock")? {
+                Some(raw) => decode_license_clock(&raw).map(Some),
+                None => Ok(None),
+            }
         }
     }
 }
 
 /// The store's write; non-interactive for the same reason as `clock_get`.
 fn clock_set(state: &ClockState) -> Result<(), String> {
-    #[cfg(any(debug_assertions, feature = "qa-native", feature = "dev-native"))]
-    {
-        *EPHEMERAL_CLOCK
-            .lock()
-            .map_err(|_| "ephemeral license clock lock poisoned".to_string())? =
-            Some(state.clone());
-        Ok(())
-    }
-
-    #[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
-    {
-        secure_set(
+    match backend() {
+        #[cfg(vr_stores_ephemeral)]
+        Backend::Ephemeral => {
+            *EPHEMERAL_CLOCK
+                .lock()
+                .map_err(|_| "ephemeral license clock lock poisoned".to_string())? =
+                Some(state.clone());
+            Ok(())
+        }
+        #[cfg(vr_stores_keychain)]
+        Backend::Keychain => secure_set(
             license_clock_quiet_entry(),
             CLOCK_USER,
             &state.encode(),
             "license clock",
-        )
+        ),
     }
 }
 
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+#[cfg(vr_stores_ephemeral)]
+fn ephemeral_clock_get() -> Result<Option<ClockState>, String> {
+    EPHEMERAL_CLOCK
+        .lock()
+        .map_err(|_| "ephemeral license clock lock poisoned".to_string())
+        .map(|value| value.clone())
+}
+
+#[cfg(vr_stores_keychain)]
 fn decode_license_clock(raw: &str) -> Result<ClockState, String> {
     // The shared decoder reads both the v1 JSON record and the original bare-integer record.
     ClockState::decode(raw).map_err(|error| match error {
@@ -832,25 +918,24 @@ fn native_device_id() -> Result<String, ViewRightError> {
     get_or_create_device(&DEVICE_STORE).map_err(ViewRightError::Keyring)
 }
 
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+#[cfg(vr_stores_keychain)]
 fn entry() -> Result<Store, ViewRightError> {
     secure_store(SERVICE, "update license")
 }
 
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+#[cfg(vr_stores_keychain)]
 fn device_entry() -> Result<Store, ViewRightError> {
     secure_store(DEVICE_SERVICE, "device id")
 }
 
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+#[cfg(vr_stores_keychain)]
 fn license_clock_entry() -> Result<Store, ViewRightError> {
     secure_store(CLOCK_SERVICE, "license clock")
 }
 
 /// The same item, opened so that an access that would prompt fails instead. For the clock
 /// store's closures only, which run under its lock.
-#[cfg(not(any(debug_assertions, feature = "qa-native", feature = "dev-native")))]
+#[cfg(vr_stores_keychain)]
 fn license_clock_quiet_entry() -> Result<Store, ViewRightError> {
     open_secure_store(CLOCK_SERVICE, "license clock", Interaction::NonInteractive)
 }

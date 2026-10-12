@@ -3,9 +3,9 @@
   "status": "approved-for-root-review",
   "purpose": "Executable exception policy for cases unreachable through valid outcome-driven E2E workflows.",
   "maximumExpandedCases": 50,
-  "approvedExpandedCases": 45,
+  "approvedExpandedCases": 46,
   "targetByCategory": {
-    "native-rust": 14,
+    "native-rust": 15,
     "html": 5,
     "markdown": 3,
     "frontend-state-license": 8,
@@ -138,6 +138,15 @@
       "name": "folders_resolved_under_test_stay_inside_the_temp_root",
       "reason": "No E2E can prove a negative about the test binaries themselves; this assertion fails if any folder the app resolves under test (data, local data, cache, home, the database, the log) is outside the per-process temp root.",
       "protects": "no test binary can read or write the user's real data, config, cache or log folders",
+      "expandedCount": 1
+    },
+    {
+      "category": "native-rust",
+      "kind": "rust",
+      "file": "src-tauri/src/test_mode.rs",
+      "name": "decide_table",
+      "reason": "The decision that turns the test surface of a dev build on, off or refuses to start is made before any window or control channel exists, so no E2E can observe its refusal cases; one table covers off, on and every refusal cause.",
+      "protects": "a dev build opened by hand never enters test mode, and a test launch with a missing, relative or unusable data directory refuses to start instead of using the real folders",
       "expandedCount": 1
     },
     {
@@ -458,7 +467,7 @@
       "scope": "browser receipts are tracked separately from Vitest exceptions"
     }
   ],
-  "rustGuard": "scripts/check-rust-regression-guards.mjs owns static Rust exact-set enforcement; this policy records same 14 names for inventory reconciliation.",
+  "rustGuard": "scripts/check-rust-regression-guards.mjs owns static Rust exact-set enforcement; this policy records same 15 names for inventory reconciliation.",
   "reviewState": "Enforced: scripts/check-regression-guards.mjs runs --check-policy as a failing gate inside verify:guards.",
   "e2eSuites": [
     {

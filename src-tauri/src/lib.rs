@@ -18,6 +18,7 @@ mod pdf_bench;
 mod persistence;
 mod setup_recovery;
 mod site_root;
+mod test_mode;
 mod traffic_lights;
 mod watcher;
 
@@ -42,6 +43,43 @@ compile_error!("dev-native must never be enabled in release builds");
 #[cfg(all(not(debug_assertions), feature = "bench-native"))]
 compile_error!("bench-native must never be enabled in release builds");
 
+// Feature `dev-control` compiles the run-time test surface into DEV builds of any Cargo profile.
+// Nothing in it is active unless the process is launched under test (see `test_mode`); the
+// guarantee that release binaries lack it is checked on the built artifact by
+// scripts/check-release-test-switches.mjs, so there is deliberately no `compile_error!` here.
+
+/// True when the QA control surface (control plugin, QA open key, hidden launches) may be active:
+/// always in a debug `qa-native` build, and only in test mode in a `dev-control` build.
+#[cfg(vr_control_plugin)]
+pub(crate) fn qa_surface_enabled() -> bool {
+    #[cfg(test_mode_enabled)]
+    {
+        test_mode::current().is_on()
+    }
+    #[cfg(not(test_mode_enabled))]
+    {
+        true
+    }
+}
+
+/// Single-instance forwarding is on for every build except the automation builds, and in a
+/// `dev-control` build it is off only while in test mode.
+#[cfg(not(any(
+    feature = "qa-native",
+    feature = "bench-native",
+    feature = "dev-native"
+)))]
+fn single_instance_enabled() -> bool {
+    #[cfg(test_mode_enabled)]
+    {
+        !test_mode::current().is_on()
+    }
+    #[cfg(not(test_mode_enabled))]
+    {
+        true
+    }
+}
+
 #[cfg(all(debug_assertions, feature = "qa-native"))]
 fn rightkit_native_qa_enabled() -> bool {
     // A rightkit-qa launch sets RIGHTKIT_CONTROL_SERVICE and drives the app through the embedded
@@ -51,9 +89,9 @@ fn rightkit_native_qa_enabled() -> bool {
 }
 
 /// Hidden rightkit-qa launch: the window may show, but the app must never take focus.
-#[cfg(all(debug_assertions, feature = "qa-native"))]
+#[cfg(all(vr_control_plugin, any(debug_assertions, target_os = "macos")))]
 fn rightkit_qa_hidden() -> bool {
-    std::env::var("RIGHTKIT_QA_HIDDEN").as_deref() == Ok("1")
+    qa_surface_enabled() && std::env::var("RIGHTKIT_QA_HIDDEN").as_deref() == Ok("1")
 }
 
 /// Script for a native menu item routed into the web layer, or `None` for other ids.
@@ -169,8 +207,32 @@ fn configure_webview2_profile(app_name: &str) {
     }
 }
 
+/// Reads the test-mode decision (exiting on a refusal), keeps a test run's sidebar home inside its
+/// data folder, and prints the start-up line.
+#[cfg(test_mode_enabled)]
+fn start_test_mode() {
+    let mode = test_mode::init_or_exit(
+        "ViewRight",
+        &test_mode::Variables {
+            service: rightkit_control::embedded::ENV_SERVICE,
+            data_dir: app_paths::QA_DATA_DIR_VAR,
+        },
+    );
+    if mode.is_on() {
+        if let Some(home) = app_paths::home_dir() {
+            let _ = std::fs::create_dir_all(home);
+        }
+    }
+    eprintln!("ViewRight: {}", mode.status_line());
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Decide test mode before anything else: a refused launch exits here, before the panic hook,
+    // log file, database, window, plugin or credential access exist.
+    #[cfg(test_mode_enabled)]
+    start_test_mode();
+
     // Write panics into the structured log so they survive into the next launch's
     // diagnostics export. Release builds use `panic = "abort"`, so this hook is the
     // only chance to record the message before the process dies. The crate chains to the
@@ -243,7 +305,7 @@ pub fn run() {
         feature = "bench-native",
         feature = "dev-native"
     )))]
-    {
+    if single_instance_enabled() {
         let app_id = crate::app_paths::app_data_namespace().to_ascii_lowercase();
         builder = builder.plugin(
             rightkit_shell::Shell::builder(&app_id)
@@ -255,9 +317,11 @@ pub fn run() {
     }
     builder = builder.plugin(external_navigation::plugin());
     // rightkit-qa in-app control server: inert unless the launcher sets RIGHTKIT_CONTROL_SERVICE,
-    // and compiled out of every build without the debug-only `qa-native` feature.
-    #[cfg(all(debug_assertions, feature = "qa-native"))]
-    {
+    // and compiled out of every build without the debug-only `qa-native` feature or the `dev-control`
+    // feature. A `dev-control` build registers it only in test mode (service variable set AND a valid
+    // isolated data dir); otherwise there is no plugin and no listener.
+    #[cfg(vr_control_plugin)]
+    if qa_surface_enabled() {
         let control = rightkit_control::embedded::Control::<tauri::Wry>::new();
         // Read-only frames of the native window buttons (tests/shell.rs checks the sidebar inset).
         #[cfg(target_os = "macos")]
@@ -357,21 +421,23 @@ pub fn run() {
         .manage(commands::PdfSaveTokenStore::default())
         .setup(|app| {
             logs::record("app_started", rightkit_logs::Level::Info);
+            #[cfg(test_mode_enabled)]
+            logs::record(test_mode::current().status_line(), rightkit_logs::Level::Info);
             // Dev launches must be inspectable even when hot reload interrupts the renderer-owned
             // reveal path. Production keeps its first-paint hidden-window behavior unchanged.
             #[cfg(debug_assertions)]
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.show();
                 // Hidden rightkit-qa runs must not take focus or show in the Dock.
-                #[cfg(feature = "qa-native")]
+                #[cfg(vr_control_plugin)]
                 let take_focus = !rightkit_qa_hidden();
-                #[cfg(not(feature = "qa-native"))]
+                #[cfg(not(vr_control_plugin))]
                 let take_focus = true;
                 if take_focus {
                     let _ = window.set_focus();
                 }
             }
-            #[cfg(all(debug_assertions, feature = "qa-native", target_os = "macos"))]
+            #[cfg(all(vr_control_plugin, target_os = "macos"))]
             if rightkit_qa_hidden() {
                 app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             }

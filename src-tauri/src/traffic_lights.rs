@@ -7,8 +7,9 @@
 
 /// QA-only read of the three standard window buttons' frames (close, minimise, zoom), for the
 /// `viewright.traffic_lights` control command. It never moves a button, orders the window in or
-/// activates the app. Compiled only into debug `qa-native` builds.
-#[cfg(all(debug_assertions, feature = "qa-native", target_os = "macos"))]
+/// activates the app. Compiled only into debug `qa-native` builds and `dev-control` builds (reachable only when the
+/// control plugin is registered, which needs test mode on).
+#[cfg(all(vr_control_plugin, target_os = "macos"))]
 pub fn qa_button_frames(app: &tauri::AppHandle) -> Result<String, String> {
     use std::sync::mpsc;
     use std::time::Duration;
