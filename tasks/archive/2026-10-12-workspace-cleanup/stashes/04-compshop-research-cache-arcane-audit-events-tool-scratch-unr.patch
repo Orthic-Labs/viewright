@@ -1,0 +1,1014 @@
+# stash@{4} 8b7b1772578db13d3c12e9724ed98e908dc3cfff
+# message: On main: compshop research cache + arcane audit events (tool scratch, unrelated to release)
+# base: c7723ff798543bc7e6c76d227f3fad740d830a70 2026-08-29 19:23:34 +0530 feat(pdf): wire PDF Save/dirty-state into app shell; correct shipped-feature docs
+# also on origin as mac-stash-backup/2026-10-11-4
+# tracked changes against the base:
+# untracked files saved with the stash:
+diff --git a/.compshop/2026-08-28-pdf-implementations/architecture.md b/.compshop/2026-08-28-pdf-implementations/architecture.md
+new file mode 100644
+index 00000000..a6580d10
+--- /dev/null
++++ b/.compshop/2026-08-28-pdf-implementations/architecture.md
+@@ -0,0 +1,267 @@
++# ViewRight PDF editor — target architecture
++
++Date: 2026-08-28  
++Input: [90-atom reconciled CompShop matrix](./consolidated.md)
++
++## Decision
++
++Build one native PDF subsystem around **MuPDF**, then adopt **ONLYOFFICE's page-reconstruction editing model** for existing content.
++
++- MuPDF becomes sole parser, renderer, font/CMap authority, annotation/form engine, redaction engine, & writer.
++- Rust owns document session, command history, revision, save, recovery, & native file replacement.
++- Editable page scene follows ONLYOFFICE's proven workflow: scan page into editable text, image, path, form, & annotation objects; edit those objects; serialize reconstructed page.
++- React renders controls & selection overlays from engine state. It does not independently interpret or save PDF objects.
++- `pdf.js` remains temporary viewing fallback during migration, then leaves PDF runtime.
++- `lopdf` `Tj`/`TJ` mutator remains temporary compatibility lane, then retires.
++
++This combines strongest source-visible engine with strongest inspected existing-page editing pattern. It avoids current split authority where pdf.js decides rendered glyph geometry while lopdf independently guesses matching, encoding, fonts, & save behavior.
++
++## Why this wins
++
++| Driver | Selected shape |
++|---|---|
++| Existing text across fragmented operators, wrapped lines, subset fonts | Page reconstruction edits semantic text objects instead of matching isolated `Tj`/`TJ` strings. |
++| Font family, font size, reflow, color, alignment | Editable text-frame model carries typography & layout constraints. |
++| Reliable Save / Save As | One native session serializes all edits through one writer. |
++| Forms, annotations, redaction, signatures, page operations | MuPDF already exposes broad native primitives. |
++| Undo/redo & dirty state | One command journal owns every PDF mutation. |
++| Fidelity | Unchanged pages remain byte-preserving where possible; reconstructed pages pass reopen, extraction, & render-diff checks before replacement. |
++| Maintainability | One engine contract replaces pdf.js annotation storage + lopdf text-edit split. |
++
++ONLYOFFICE remains best inspected end-user implementation, but its decisive `scanPage` conversion depends on native engine code absent from SDKJS. Porting visible JavaScript alone would not reproduce its PDF editor. MuPDF supplies missing source-visible engine foundation.
++
++## Component model
++
++```mermaid
++flowchart LR
++    UI[React PDF workspace] --> API[Typed Tauri PDF API]
++    API --> S[PdfEditSession — Rust]
++    S --> J[Command journal + revisions]
++    S --> M[MuPDF engine adapter]
++    M --> R[Render / text / font / object scan]
++    M --> W[Annotations / forms / pages / save]
++    R --> B[Page reconstruction builder]
++    B --> G[Editable PageScene]
++    G --> J
++    J --> W
++    W --> V[Reopen + validation]
++    V --> F[Atomic file replacement]
++```
++
++Only one authoritative state transition exists:
++
++`original bytes -> engine session -> command journal -> validated output bytes -> native replacement`
++
++## Core domain model
++
++```text
++PdfEditSession
++  id
++  sourcePath
++  sourceFingerprint
++  revision
++  savedRevision
++  permissions
++  pages[]
++  journal
++
++PageState
++  original | recognized
++  mediaBox / cropBox / rotation
++  sceneRevision
++  PageScene?
++
++PageScene
++  ordered nodes[]
++  resources
++  sourceMap
++
++SceneNode
++  TextFrame | Image | Path | Form | Annotation | OpaqueGroup
++  id / zOrder / bounds / transform / clip / opacity
++  sourceRefs[]
++  dirty
++
++TextFrame
++  paragraphs[] / runs[]
++  fontRef / size / color / spacing / alignment
++  autoFit / overflowPolicy / writingMode
++```
++
++`OpaqueGroup` preserves content reconstruction cannot safely express. It remains immutable until engine gains support. Editor must never silently flatten or drop it.
++
++## Page reconstruction
++
++First existing-content edit on page runs:
++
++1. MuPDF loads page display list, structured text, font resources, images, paths, clips, transparency, annotations, & forms.
++2. Reconstruction builder groups glyphs into runs, lines, paragraphs, & text frames using font identity, baseline, spacing, geometry, writing mode, & z-order.
++3. Builder maps images & vector objects into ordered scene nodes.
++4. Unsupported content becomes `OpaqueGroup`, retaining source references & exact appearance.
++5. User command targets stable scene-node ID, never displayed string occurrence.
++6. Text engine lays out changed frame using original constraints; overflow is explicit: expand, shrink-to-fit, clip, or user-resolve.
++7. Save clears only recognized page content & serializes ordered scene, matching ONLYOFFICE's proven reconstruction approach.
++
++No byte-string search participates after recognition. Search remains navigation; scene IDs own edits.
++
++## Engine boundary
++
++Rust exposes versioned commands, not raw MuPDF pointers:
++
++```rust
++open_pdf(path, credential?) -> SessionInfo
++render_pdf_page(session, page, viewport, revision) -> RenderFrame
++recognize_pdf_page(session, page) -> PageSceneSnapshot
++apply_pdf_commands(session, base_revision, commands[]) -> ApplyResult
++undo_pdf(session) -> RevisionResult
++redo_pdf(session) -> RevisionResult
++save_pdf(session, target, options) -> SaveReceipt
++close_pdf(session)
++```
++
++Commands include:
++
++- text replace, insert, delete, style, alignment, frame geometry
++- image insert, replace, crop, move, resize
++- annotation create/update/delete
++- form value & property updates
++- page insert/delete/move/rotate/import/export
++- mark/apply redaction
++
++Every mutation requires `base_revision`; stale UI commands fail instead of overwriting newer state.
++
++## Save contract
++
++`Save` writes selected document path. `Save As` always opens file destination. Print never substitutes for save.
++
++1. Reject stale source fingerprint unless user explicitly resolves external change.
++2. Serialize one engine snapshot to sibling temporary file.
++3. Flush file & parent directory metadata.
++4. Reopen output with fresh MuPDF context.
++5. Validate page count, boxes, encryption, permissions, object graph, edited text, forms/annotations, & command expectations.
++6. Render dirty pages before & after at fixed DPI; compare unchanged regions & enforce explicit changed-region masks.
++7. Replace destination through platform-native operation:
++   - macOS: same-volume atomic rename with recovery backup.
++   - Windows: `ReplaceFileW` or equivalent replace primitive; never remove destination before rename.
++8. Mark `savedRevision` only after replacement & re-open succeed.
++
++Failure leaves original file intact & returns concrete recovery artifact path.
++
++## UI contract
++
++PDF workspace needs one object-selection mode plus contextual controls:
++
++- existing text: font family, size, weight, style, decoration, color, alignment, line spacing, frame size
++- added text: same typography controls; no lesser feature path
++- image/object: crop, replace, order, opacity, geometry
++- annotations/forms: type-specific properties
++- pages: add, remove, reorder, rotate, import, export
++- global: Save, Save As, undo, redo, find, zoom, print
++
++UI consumes engine capabilities per selected node. Missing capability is disabled with reason, never presented then dropped at save.
++
++## License & distribution decision
++
++### Signing
++
++AGPL is not Apple or Azure signing blocker by itself.
++
++- Apple says notarization is not App Review; automated service checks malicious content & code-signing issues, not source-license compliance. [Apple notarization](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)
++- Azure Artifact Signing manages signer identity, certificates, HSM-backed keys, timestamps, trust, & digest signing. It does not perform source-license clearance. [Microsoft Artifact Signing](https://learn.microsoft.com/en-us/azure/artifact-signing/overview)
++
++Signed, notarized, stapled macOS builds & Azure-signed Windows builds can therefore succeed while distribution still violates AGPL.
++
++### Actual consequence
++
++If protected ONLYOFFICE or MuPDF implementation is copied, translated, or modified without complying:
++
++1. AGPL permission terminates automatically for noncompliant propagation or modification, subject to its cure provisions.
++2. Distribution must stop until compliance or separate commercial permission exists.
++3. Compliance can require notices, AGPL licensing for covered work, & Corresponding Source including build/install material.
++4. Rights holder can pursue copyright claim; US remedies can include injunction, damages/profits or statutory damages, & discretionary costs/fees.
++5. Apple places third-party IP responsibility on developer & may stop downloads after infringement claim or reasonable belief. [Apple Developer Program License Agreement](https://developer.apple.com/support/terms/apple-developer-program-license-agreement/)
++
++Sources: [AGPL v3 sections 5, 6, 8, 13](https://www.gnu.org/licenses/agpl-3.0.en.html), [17 USC §§502–505](https://uscode.house.gov/view.xhtml?edition=2023&req=granuleid%3AUSC-2023-title17-chapter5).
++
++### Rewriting threshold
++
++No defensible “rewrite just enough” percentage exists. Renaming symbols, reorganizing files, or translating JavaScript/C++ into Rust can remain derivative. FSF's license guidance treats programming-language translation as modification, & U.S. Copyright Office gives C++→C# translation as derivative-work example. [GNU FAQ](https://www.gnu.org/licenses/gpl-faq.en.html#TranslateCode), [Copyright Office Compendium](https://www.copyright.gov/comp3/docs/compendium.pdf).
++
++For this architecture, choose one lane before implementation:
++
++| Lane | Source use | Distribution result | Fit |
++|---|---|---|---|
++| **AGPL product** | Reuse & modify MuPDF / ONLYOFFICE AGPL code directly | Publish compliant Corresponding Source, notices, & covered license | Fastest route if ViewRight may ship as AGPL |
++| **Commercial licenses** | Use licensed MuPDF / ONLYOFFICE components under negotiated terms | ViewRight may remain proprietary within contract | Fastest proprietary route |
++| **Independent implementation** | Study behavior, PDF standard, black-box fixtures; do not translate protected implementation | ViewRight may remain proprietary | Slowest, strongest control |
++| **Cosmetic Rust rewrite** | Translate implementation then alter names/structure | Same derivative-work risk, plus porting cost | Rejected |
++
++ONLYOFFICE itself says proprietary integration without source disclosure requires commercial license; Artifex directs embedded-product users toward commercial MuPDF license. [ONLYOFFICE licensing FAQ](https://helpcenter.onlyoffice.com/docs/faq/docs-community.aspx), [MuPDF releases](https://mupdf.com/releases).
++
++## Selected implementation lane
++
++Given stated acceptance of AGPL, shortest coherent lane is:
++
++1. License covered ViewRight distribution under AGPL v3.
++2. Vendor pinned MuPDF source & selected ONLYOFFICE editing-model code with complete provenance.
++3. Preserve notices, modification dates, source offer, reproducible build scripts, & installer inputs.
++4. Publish exact Corresponding Source for every distributed Mac & Windows build.
++5. Keep source release hash bound to signed installer release.
++
++This permits real reuse. Rewriting should happen only for architecture, performance, or maintainability—not to disguise origin.
++
++## Migration
++
++### Phase 0 — contracts & corpus
++
++- Freeze engine API, scene schema, command schema, & save receipt.
++- Build corpus covering fragmented text, subset/CID/Type3 fonts, RTL/CJK, rotations, transparency, forms, signatures, annotations, redaction, damaged xrefs, encryption, & 500+ page files.
++- Record source/output render baselines & edit scenarios.
++
++### Phase 1 — MuPDF session foundation
++
++- Add pinned native engine, Tauri adapter, session lifecycle, render, extraction, page geometry, permissions, & validated save.
++- Keep current pdf.js viewer visible while comparing output in hidden QA.
++
++### Phase 2 — annotations, forms, pages, history
++
++- Move overlays, forms, page operations, dirty state, undo/redo, & save into native session.
++- Wire explicit Save / Save As.
++
++### Phase 3 — page reconstruction
++
++- Implement display-list-to-`PageScene` conversion.
++- Adapt ONLYOFFICE text-frame, object-selection, typography, & history patterns.
++- Ship existing text editing only after font family, size, reflow, wrapped/fragmented text, duplicate text, save/reopen, & installed-app cases pass.
++
++### Phase 4 — one-engine cutover
++
++- Replace pdf.js main rendering with MuPDF frames.
++- Remove pdf.js editor storage & lopdf text mutator.
++- Retain no second PDF save authority.
++
++## Acceptance gates
++
++- Every edit survives Save, close, reopen, app restart, & external viewer reopen.
++- Font family, font size, text color, alignment, wrapping, duplicate text, & fragmented operators pass corpus.
++- Print is distinct from Save / Save As.
++- Unchanged pages render identically within deterministic renderer tolerance.
++- Changed-page diffs stay inside declared edit regions except expected reflow.
++- Forms, annotations, page operations, undo/redo, redaction, encryption, & signatures preserve explicit contracts.
++- Original survives every induced crash/failure point on macOS & Windows.
++- Installed signed builds emit zero warnings, errors, rejections, or panics through full edit/save/reopen run.
++- Distributed installer, exact source bundle, notices, build scripts, & release manifest share one version & hash record.
++
++## Rejected architectures
++
++- **Keep pdf.js + expand lopdf matching:** direct-run editing cannot become reliable reflowing object editing without recreating page reconstruction & font engine around split authorities.
++- **Port ONLYOFFICE SDKJS to Rust:** visible SDKJS excludes decisive native page scanner; language port adds risk without supplying missing engine.
++- **MuPDF only, no scene model:** excellent primitives, but no turnkey existing-object editor or layout workflow.
++- **Run AGPL engine as token sidecar to claim separation:** process boundary adds deployment, crash, IPC, version, & state costs; it does not automatically remove derivative or combined-work questions.
++- **Rasterize edited pages:** destroys text, accessibility, search, links, forms, signatures, & fidelity.
++
++## Final shape
++
++**MuPDF engine + ONLYOFFICE-style reconstructed PageScene + Rust revisioned session + React projection + validated native save.**
++
++This is minimum architecture capable of delivering mature PDF editing without repeating current half-editor failure mode.
+diff --git a/.compshop/2026-08-28-pdf-implementations/consolidated.md b/.compshop/2026-08-28-pdf-implementations/consolidated.md
+new file mode 100644
+index 00000000..80d0ed50
+--- /dev/null
++++ b/.compshop/2026-08-28-pdf-implementations/consolidated.md
+@@ -0,0 +1,153 @@
++# PDF implementation atom matrix — consolidated
++
++Inputs: independent inventories A & B. Repositories: MuPDF `5fe54cef1e233e4823ae743eacd00c35e96f1062`; ONLYOFFICE SDKJS `72b0421c0bbf9d01eed9cf14834ae47eb2df1b50`; ViewRight vendor PDF at `fdaa025a` plus existing working-tree changes. This consolidation preserves each material atom from either inventory; all identified conflicts were reconciled against operative source.
++
++## 1. Engine & lifecycle
++
++| Atom | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Core boundary | Native C PDF engine in `source/pdf`, public C API in `include/mupdf/pdf`, using Fitz. | JavaScript editor/model in `pdf/src` over native/WASM `drawingfile` engine; engine internals are outside readable SDKJS source. | React/TypeScript + pdf.js for viewing/annotation editing; Rust + lopdf for existing-text stream mutation. |
++| Open document | Stream/archive/file variants through `pdf_open_document*` (`include/mupdf/pdf/document.h`). | `CFile.loadFromData*` opens through engine handle (`pdf/src/file.js`, `engine/drawingfile*.js`). | pdf.js `getDocument` through brokered URL/range transport (`usePdfDocumentLoader.ts`). |
++| Close/resource lifetime | Explicit `pdf_drop_document`; Fitz store/resources use explicit drop semantics. | `CFile.close` closes native handle & clears pages (`pdf/src/file.js`). | Loader aborts/destroys tasks, proxy, worker & rendered page layers (`usePdfDocumentLoader.ts`, `PdfViewer.tsx`). |
++| Password open | `pdf_needs_password` & `pdf_authenticate_password`. | Password load/check surfaces exist through engine. | pdf.js password prompt/retry is wired. |
++| Permission enforcement | `pdf_has_permission`; crypt layer parses encryption state. | Backend-dependent: browser/WASM calls real `_CheckOwnerPassword`/`_CheckPerm`; native JS shim returns `true` for both, while public API trusts those results (`pdf/src/engine/drawingfile.js:199-200`; `drawingfile_native.js:84`; `pdf/api.js:5197-5213`). | No PDF permission enforcement found. |
++| Malformed-file repair | `pdf_check_document`, repair status, xref repair machinery. | Engine returns file type/error; repair internals not readable. | Loader/page failures surface in UI; no native repair pass found. |
++| Page count/load | `pdf_count_pages`, `pdf_load_page`. | `CFile` page APIs + `CPageInfo`. | `PDFDocumentProxy.getPage`; per-page slots. |
++| Raster rendering | Separate page/content/annotation/widget runs & pixmap creation. | Native page pixmap converted to Canvas2D/WebGL. | pdf.js canvas render with bounded DPR & 16M-pixel cap. |
++| Progressive/range loading | Stream-oriented core APIs & lazy page-tree primitives. | Page-scoped native access; streaming semantics unclear. | Brokered range loading, one worker/document, visibility-driven render. |
++| Render resource cache | Fitz store, pixmaps, display lists, page-tree cache. | Canvas cache + native page/font resources. | IntersectionObserver unloading, resource census, canvas/text/editor cancellation. |
++
++## 2. Text, search & navigation
++
++| Atom | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Text extraction | Fitz structured-text blocks/lines/chars, images & glyph geometry. | Native `getGlyphs`/`getText`; JS selection consumes glyphs. | pdf.js streamed `TextLayer` creates DOM spans. |
++| Font metadata | Encoding, ToUnicode, CID/GID, metrics, embedded/substitute/Type3 support. | Native font/GID/CMap bridge + JS font loader. | pdf.js renders source fonts; Rust independently resolves lopdf font encodings for edits. |
++| Search | Fitz structured-text search APIs & platform frontends. | `CPdfSearch`, document search & match selection. | Extracted-text search + DOM span highlights. |
++| Search result geometry | Hit quads/rectangles. | Native/JS page/glyph matches & selection quads. | Highlight mapping to text spans. |
++| Pointer hit testing | Structured glyph geometry + platform pointer mapping. | Nearest-glyph/position selection logic. | DOM span click; Rust accepts occurrence & x/y fallback. |
++| Multi-line selection | Structured characters/lines support selection; platform UI exists. | Selection tracks page/line/glyph endpoints & quads. | Existing-text edit targets one clicked span, not arbitrary multi-line selection. |
++| Search-to-redaction | Platform annotate flow can create redaction marks from search hits. | Search selection feeds redaction annotation creation. | Not found. |
++| Links | Parse/load/create/delete link primitives; host controls policy. | Link objects & native link extraction. | pdf.js link layer; external schemes restricted to http(s)/mailto. |
++| Outline/bookmarks | Outline & page-label APIs exist; frontend coverage varies. | Bookmark/structure model & UI. | Outline navigation is loaded. |
++| Thumbnails | No single core thumbnail editor; platform frontends render pages. | Thumbnail UI/cache; drag/drop integrates page movement. | React thumbnails surface. |
++| Rotation | Page transforms & writable PDF object primitives. | Persisted page rotation commands. | Viewport rotation only; persisted rotation not found. |
++
++## 3. Existing page-text editing
++
++| Atom | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Turn rendered glyphs into source edits | Structured text + object/content APIs exist, but no turnkey arbitrary existing-text replacement workflow was found. | Does not prove raw-run replacement. `asc_EditPage` calls native `scanPage`, reconstructs page as editable `CPdfShape`/graphic-frame/image drawings, marks page recognized, then imports fonts/images (`pdf/api.js:773-794`; `pdf/src/document.js:6060-6268`). | Rust scans `Tj`/`TJ` operands & replaces matched byte strings. |
++| Convert original page into editable objects | Host would need to build conversion/reconstruction. | Fully wired: native scanner returns OOXML/binary shapes; JS imports them, enables text auto-fit, adds drawings, & marks source page recognized (`pdf/src/document.js:6083-6137,6261-6268`). | Not found. |
++| Target duplicate occurrences | No ready occurrence-index API found. | Page/glyph geometry exists; raw-run targeting unclear. | Page + DOM-order occurrence index; x/y fallback. |
++| Decode original text | Full core font/CMap/ToUnicode machinery. | Native engine decodes glyph/font data; replacement contract opaque. | lopdf encoding + ToUnicode resolution. |
++| Encode replacement | Core can author content/resources, but existing-run workflow must be built. | Native engine behavior unclear. | Round-trips into source encoding where possible. |
++| Missing/subset glyphs | Rich font embedding/substitution primitives; no existing-run policy found. | Added text/font loader exists; source-run fallback unclear. | Checks subset coverage; can introduce Base-14 WinAnsi fallback; otherwise reports unsupported glyphs. |
++| Fragmented/wrapped text | Glyph geometry can expose fragments, but no ready cross-operator replacement algorithm found. | Reconstruction bypasses raw `Tj`/`TJ` fragmentation by scanning whole page into shapes; conversion fidelity depends on native scanner output. | Operator/run-oriented matching; visually contiguous split phrases can be `not_found`. |
++| Reflow surrounding content | No general existing-content semantic reflow workflow found. | Reconstructed shapes receive text auto-fit, then normal drawing text editing/layout applies (`pdf/src/document.js:6089-6103`). | No reflow; preserves absolute operator positioning. |
++| Persist existing-text edit | General PDF write/save APIs could persist host mutations. | Save writes `ctPageClear` for recognized edited pages, then serializes reconstructed drawings, replacing original page content (`pdf/src/viewer.js:4613-4643`). | Separate lopdf compress/save path, then app bytes are written. |
++
++## 4. New text, images & graphics
++
++| Atom | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Add FreeText | FreeText annotation creation + appearance APIs; GL annotate UI. | `AddFreeTextAnnot` + rich FreeText model. | pdf.js FreeText editor. |
++| Edit FreeText content | Contents/rich contents/default appearance/layout setters. | Content, rich text, resize & text-box layout. | pdf.js editor storage supports created FreeText. |
++| Added-text font family | Core can add/select simple/CID/CJK fonts; UI varies. | Font-name API + font loader. | No font-family picker found. |
++| Added-text font size | Default appearance/text layout APIs; UI varies. | Font-size APIs, up to model limit. | Toolbar supports 6–144. |
++| Added-text styling | Color, opacity, quadding, rich contents & appearance synthesis. | Bold/italic/underline/strike/color/alignment/fill/border. | Limited pdf.js editor properties exposed by ViewRight. |
++| Insert raster image | Engine-level support is explicit: `pdf_add_image` creates resource & PDF device emits `/Img… Do`; no general image editor UI was found (`include/mupdf/pdf/resource.h:129-133`; `source/pdf/pdf-device.c:900-926`). | `AddImages` inserts drawing objects. | Image file becomes pdf.js Stamp annotation. |
++| Replace/recompress existing image | Image rewriter handles compression/subsampling; crop/object replacement UI not found. | General drawing model exists; crop/replace specifics unclear. | Not found. |
++| Add image stamp | Annotation appearance can use display-list/image content; no dedicated core UI. | Built-in/image stamp with scale/rotation. | pdf.js Stamp from bitmap file. |
++| Shapes/vector drawing | PDF device + line/shape/polygon/ink annotation geometry. | General drawing/shape model & controller. | Ink only; no general shape editor found. |
++| Select/move/resize objects | Annotation geometry setters; no general original-page object selection model. | Graphic object controller selects, moves, resizes, removes & edits properties. | Editor selection applies only to newly created annotation overlays. |
++| Clipboard object content | Low-level device/object construction; no editor clipboard API found. | Selected-content copy/insert + collaboration hooks. | Existing PDF object clipboard not found. |
++| Tables/charts/text art | Not found as high-level PDF editor objects. | Add table/chart/SmartArt/TextArt commands. | Not found. |
++
++## 5. Annotations, comments & redaction
++
++| Atom | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Annotation type breadth | Broad enum: text/link/FreeText/line/shapes/polygons/markup/redact/stamp/caret/ink/attachment/media/widget/etc. | Broad classes: text/link/FreeText/line/shapes/polygons/markup/stamp/caret/ink/redact/widget/etc. | Displays existing annotations; creates FreeText, Ink, Highlight & Stamp only. |
++| Create/delete annotations | Public create/delete APIs, including links. | Document add/remove commands. | Creates pdf.js editor annotations; existing-annotation delete/edit workflow not found. |
++| Geometry/style | Rects/quads/vertices/endpoints/colors/borders/opacity/icons/intent/appearance. | Per-type geometry/style + history. | Limited properties exposed through current UI. |
++| Comments/replies | Contents, author, subject, dates, popup & metadata APIs. | Comment/reply model, history & removal. | Comment/reply panel not found. |
++| Appearance synthesis | Native annotation/widget appearance generator. | JS drawing/model + native serialization. | pdf.js browser appearance + annotation storage. |
++| Mark redaction | Redact annotations & platform UI. | Redact annotation creation. | Not found. |
++| Apply destructive redaction | Native clean pipeline removes underlying content/links/annotations/images. | Proven: public `ApplyRedact` calls document apply; document sends page quads/fill data to native `RedactPage`; history invokes `UndoRedact`/`RedactPage` for undo/redo (`pdf/api.js:1471-1476`; `pdf/src/document.js:7661-7744`; `pdf/src/history/documentChanges.js:1462-1516`). | Not found. |
++| Attachments/media annotations | Core type support & APIs. | Decoder recognizes broad types; dedicated editing unclear. | Not found. |
++
++## 6. Forms, actions & signatures
++
++| Atom | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Text fields | Widget values, flags, max length, formatting, validation & layout. | Rich text-field editing, cursor, validation, auto-fit, password/multiline. | Form editing disabled (`renderForms:false`). |
++| Choice fields | Options, values, multiselect. | Combo/list classes & editable selection. | Not found. |
++| Buttons | Check/radio/pushbutton widgets. | Check/radio/pushbutton classes. | Not found. |
++| Form events/validation | Mouse/focus/keystroke/validate/calculate/format events. | Form action/event model. | Not found. |
++| Form persistence | Widget setters + PDF save. | Native save serializes fields. | Not found. |
++| Digital signatures | PKCS#7 sign/clear/verify, certificates, digest & signature widgets. | Signature field/model exists; cryptographic implementation not readable in SDKJS. | Not found. |
++| PDF JavaScript/actions | JavaScript source + form/action dispatch in core/platform. | URI/submit/reset/OCG/JavaScript action model. | No PDF JavaScript execution/edit path found. |
++
++## 7. Page & document operations
++
++| Atom | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Add/insert page | Public add/insert APIs. | AddPage + history/thumbnails. | Not found. |
++| Delete page/range | Public page/range delete APIs. | RemovePage(s). | Not found. |
++| Move/reorder pages | No direct move operation found. Graft can insert deep-copied page/resources at chosen index; host can rebuild order or graft+delete, but no ready reorder UI/workflow is present (`include/mupdf/pdf/document.h:643-661`; `source/pdf/pdf-graft.c:226-288`). | MovePages + thumbnail drag/drop. | Not found. |
++| Split/export pages | Graft/write primitives; no dedicated split UI found. | `SaveForSplit` / native split binary. | Not found. |
++| Merge/import pages | Graft maps deep-copy page objects/resources. | Native MergePagesBinary with annotation/form remap. | Not found. |
++| Page labels | Read/write/delete label APIs. | Read model present; editing unclear. | Not found. |
++| Optional-content layers | OCG count/name/state/config APIs. | Comparable readable implementation not found. | Not found. |
++| Structure/bookmarks edit | Outline/structure primitives; exact editor UI varies. | Structure/bookmark viewer; edit behavior unclear. | Navigation only. |
++
++## 8. Save, history, recovery & security
++
++| Atom | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Full save | Write/save document APIs. | Native engine returns serialized bytes. | pdf.js `saveDocument()` + Tauri write; lopdf text edit uses separate path. |
++| Incremental save | Explicit option & capability check. | Semantics not exposed in readable JS. | Not found; whole-document pdf.js serialization. |
++| Compression/object streams | Compression, garbage collection, object streams, linearization, cleaning. | Engine-controlled; options not exposed. | lopdf text path compresses; no general controls. |
++| Output encryption | Write options include encryption/passwords. | Engine behavior unclear. | Not found. |
++| Sanitize/clean | Write/filter options include clean/sanitize & appearance handling. | Native internals unclear. | Not found. |
++| Undo/redo | Journal/snapshot model; platform integration exists. | Extensive document/form/annotation/drawing/page history. | Not found for PDF editing. |
++| Persistent recovery | Snapshots & load/save journals. | Saved index + history/change records; persistence mechanism differs. | No PDF journal; atomic write is recovery boundary. |
++| Dirty state | Document unsaved/repaired state APIs; frontend owns UX. | `History.SavedIndex`. | Annotation-storage callbacks register dirty state; existing text uses separate result/write flow. |
++| Atomic destination write | Host/platform responsibility; not established by core. | Not established in inspected JS. | Temp file + file `sync_all` + backup + rename is proven. Rename-over-target is atomic on Unix; Windows first removes destination, leaving a crash window before rename, though rename failure restores backup (`src-tauri/src/documents.rs:363-404`). |
++| Crypt/encryption parser | Native encryption dictionaries & signature objects. | Native/WASM internals opaque. | pdf.js/lopdf dependencies own parsing; no ViewRight policy layer found. |
++| Link policy sandbox | Host responsibility. | Unclear. | Blocks non-http(s)/mailto external schemes. |
++
++## 9. Integration, UI, tests & limits
++
++| Atom | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Public integration surface | Broad C headers for document/page/object/content/annot/form/save. | Browser JS API over native/WASM bridge. | Tauri commands + React hooks + pdf.js adapter. |
++| Ready editor UI | GL/X11 frontends cover viewing, annotation, forms, signatures & some redaction; not a full Acrobat-style object editor. | Broad end-user editor surface for annotations, forms, drawings, page ops, object formatting, history & collaboration. | Narrow toolbar for viewing + four annotation modes + separate clicked-text bar. |
++| Collaboration | No PDF collaboration protocol found. | Collaborative editing sends history changes/coauthoring state. | Not found. |
++| Packaging boundary | Native C engine + platform wrappers/frontends. | JS editor + native/WASM engine/assets. | Tauri app + bundled pdf.js worker/assets + Rust lopdf. |
++| Source visibility | Core mutation/render/save implementation is readable. | JS model/UI readable; central engine internals opaque in SDKJS checkout. | App glue & lopdf mutation code readable; dependency internals external. |
++| PDF-focused tests | Core/platform tests exist; full coverage not established. | Browser harness/bookmark tests; engine test depth not established. | Focused frontend tests + many Rust text-edit unit tests; external-PDF fidelity coverage remains narrow. |
++| Existing-text ceiling | No turnkey replacement implementation despite strong primitives. | Existing-page editing is reconstruction: native scan converts page into editable drawings, then save clears original content. Direct byte-preserving source-run replacement is not present. | Concrete but narrow Tj/TJ matching; fragmented text & reflow remain gaps. |
++| General editor ceiling | Engine breadth is high; high-level original-object editor must be built. | Broadest editor model/UI, but engine behavior & licensing/integration boundary remain material. | Missing page ops, forms, signatures, redaction, general object/image editing, undo/redo & font-family UI. |
++
++## Implementation fit
++
++| Question | Source-grounded answer |
++|---|---|
++| Best overall end-user editing implementation | **ONLYOFFICE PDF**. It is only candidate here with integrated page reconstruction into editable objects, broad formatting, annotations, forms, page operations, redaction, history & collaboration. |
++| Most complete end-user PDF editor | **ONLYOFFICE PDF**: broadest integrated UI/model for objects, annotations, forms, page operations, formatting, history & collaboration. Core binary engine behavior remains less inspectable. |
++| Strongest general PDF engine | **MuPDF**: deepest source-visible parser/render/object/font/annotation/form/redaction/signature/save/repair surface. It is not a turnkey arbitrary existing-text editor. |
++| Lowest integration cost for current ViewRight | **ViewRight vendor PDF**: already native to app, but capability & fidelity ceiling is far below other two. |
++| Most complete existing-page text workflow | **ONLYOFFICE PDF**: converts original page through native `scanPage` into editable shapes/text/images, enables normal object editing, clears original page content on save, then writes reconstruction. This is conversion, not byte-preserving in-place replacement. |
++| Best direct in-place text mutation | **ViewRight vendor PDF**, but only for matched `Tj`/`TJ` runs; fragmented text, reflow, font-family & broader object edits remain gaps. MuPDF has strongest primitives but no ready workflow. |
++
++## Reconciled conflicts — source proof
++
++1. **ONLYOFFICE permissions:** both inventories were partly right. WASM enforces real engine checks; native JS bridge stubs checks to `true`. Public edit/print-password API trusts active bridge. Proof: `pdf/src/engine/drawingfile.js:199-200`, `pdf/src/engine/drawingfile_native.js:84`, `pdf/api.js:5197-5213`.
++2. **ONLYOFFICE redaction:** A was right. Destructive apply & undo/redo are wired to native engine. Proof: `pdf/api.js:1471-1476`, `pdf/src/document.js:7661-7744`, `pdf/src/history/documentChanges.js:1462-1516`.
++3. **MuPDF image insertion:** engine can author images into page content; B was right that no general image-editor workflow exists. Proof: `include/mupdf/pdf/resource.h:129-133`, `source/pdf/pdf-device.c:900-926`.
++4. **MuPDF page reorder:** grafting is copy/import primitive, not direct move. No ready reorder workflow was found. Proof: `include/mupdf/pdf/document.h:643-661`, `source/pdf/pdf-graft.c:226-288`, plus only tool/wrapper graft callers.
++5. **ViewRight atomic write:** Unix replace is temp→fsync→rename. Windows removes destination before rename, so “atomic on every platform” was too broad. Proof: `src-tauri/src/documents.rs:363-404`.
++6. **ONLYOFFICE original-text editing:** both inventories missed decisive workflow. `EditPage` scans original page into editable drawing objects; save clears original page then serializes reconstruction. Proof: `pdf/api.js:773-794`, `pdf/src/document.js:6060-6268`, `pdf/src/viewer.js:4613-4643`.
++7. **MuPDF search UI:** B was right. GL frontend has search field, case/diacritic/regex controls & result navigation; X11 also has interactive search. Proof: `platform/gl/gl-main.c:2947-2993`, `platform/x11/pdfapp.c:1250-1295,1757-1782`.
+diff --git a/.compshop/2026-08-28-pdf-implementations/dirty.md b/.compshop/2026-08-28-pdf-implementations/dirty.md
+new file mode 100644
+index 00000000..97310e61
+--- /dev/null
++++ b/.compshop/2026-08-28-pdf-implementations/dirty.md
+@@ -0,0 +1,38 @@
++# PDF CompShop reconciliation queue
++
++Only material contradictions or high-impact ambiguities from independent inventories are listed.
++
++1. **ONLYOFFICE permission checks**
++   - A: WASM has real owner/permission calls, while `drawingfile_native.js` returns `true` for both checks.
++   - B: password/encryption support exists without identifying shim bypass.
++   - Proof target: `pdf/src/engine/drawingfile.js`, `drawingfile_native.js`, consumers of `CheckOwnerPassword`/`CheckPerm`.
++
++2. **ONLYOFFICE destructive redaction**
++   - A: native `RedactPage`/`UndoRedact` bridge & document history prove application support.
++   - B: only redaction marks are proven; explicit apply API not found.
++   - Proof target: `pdf/src/document.js`, `pdf/src/engine/drawingfile.js`, redaction callers.
++
++3. **MuPDF image insertion level**
++   - A: first-class image resources + content authoring imply add/edit path.
++   - B: no high-level image insertion editor found; image rewriter only handles existing resources.
++   - Proof target: `include/mupdf/pdf/resource.h`, `document.h`, `source/pdf/pdf-device.c`, platform editor callers.
++
++4. **MuPDF page reorder**
++   - A: graft APIs establish copy/import/reorder primitives.
++   - B: direct reorder UI/API was not found.
++   - Proof target: public page/graft API + platform callers; distinguish primitive from workflow.
++
++5. **ViewRight atomic PDF write**
++   - Both inventories call destination writes atomic, but citations stop at saver/command boundary.
++   - Proof target: actual `writeDocumentBytes`/Tauri `documents::write_bytes` implementation & rename/fsync behavior.
++
++6. **ONLYOFFICE arbitrary existing-text editing**
++   - Both reports avoid claiming raw-stream replacement, despite broad text/object APIs.
++   - High-impact ambiguity: determine whether existing imported PDF page text becomes editable drawing/text objects or stays rendered content.
++   - Proof target: `pdf/src/document.js`, drawing controller, selection model, native command surfaces.
++
++7. **MuPDF search & editor UI scope**
++   - A: no single high-level search UI found in core PDF scope.
++   - B: Fitz search APIs & GL/X11 search frontends exist.
++   - Proof target: platform callers; split engine primitive from ready UI.
++
+diff --git a/.compshop/2026-08-28-pdf-implementations/inventory-a.md b/.compshop/2026-08-28-pdf-implementations/inventory-a.md
+new file mode 100644
+index 00000000..3a4a37d5
+--- /dev/null
++++ b/.compshop/2026-08-28-pdf-implementations/inventory-a.md
+@@ -0,0 +1,110 @@
++# PDF implementation inventory
++
++Source-only inventory. Pinned inputs: MuPDF `5fe54cef1e233e4823ae743eacd00c35e96f1062`; ONLYOFFICE SDKJS `72b0421c0bbf9d01eed9cf14834ae47eb2df1b50`; ViewRight vendor PDF at checkout `fdaa025aca8306160415cd1b7ab1bbab20da21f1` plus existing working-tree changes. References are source paths and line numbers; `Not found` means not found in inspected source scope.
++
++## 1. Architecture & document lifecycle
++
++| Function | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Implementation boundary | Native C PDF core in `include/mupdf/pdf/*.h` and `source/pdf/*.c`, layered on Fitz (`source/fitz`). | JavaScript PDF model in `pdf/src/{file,document,viewer}.js` with native/WASM engine bridge in `pdf/src/engine/drawingfile{,_native}.js`; bridge internals are not present as readable source. | React/TypeScript viewer in `src/documents/pdf`; pdf.js is renderer/editor; Rust `lopdf` command is a separate existing-text text-stream mutator (`src-tauri/src/commands/pdf_text_edit.rs:1-14`). |
++| Open from file/stream/buffer | `pdf_open_document`, archive and stream variants (`include/mupdf/pdf/document.h:166-200`); document repair check is explicit (`:212-229`). | `CFile.loadFromData` / `loadFromDataWithPassword` call engine `_openFile`, error/type/info, then retain native handle (`pdf/src/engine/drawingfile.js:216-219`; native fallback `drawingfile_native.js:82-94`). | `usePdfDocumentLoader` calls pdf.js `getDocument` through prepared URL/range transport and owns one proxy/worker per PDF (`src/documents/pdf/usePdfDocumentLoader.ts:48-160`). |
++| Close and resource lifetime | `pdf_drop_document` empties associated resource store (`include/mupdf/pdf/document.h:202-210`). | `CFile.close` calls native close, clears pages; `getFileBinary` exposes serialized bytes (`pdf/src/file.js:108-120`; engine `drawingfile.js:217-218`). | Loader aborts, destroys task, cleans rendered page closures, releases document/worker census, and nulls proxy (`src/documents/pdf/usePdfDocumentLoader.ts:188-200`); page cleanup cancels render/text/editor layers (`src/documents/pdf/PdfViewer.tsx:350-361`). |
++| Passwords & permissions | `pdf_needs_password`, `pdf_authenticate_password`, and `pdf_has_permission` (`include/mupdf/pdf/document.h:264-280`). | Public `isNeedPassword`, `CheckOwnerPassword`, `CheckPerm`; WASM bridge calls `_CheckOwnerPassword` / `_CheckPerm`, while native shim returns `true` for both checks (`pdf/src/engine/drawingfile.js:199,216-219`; `drawingfile_native.js:82-94`). | Password callback presents prompt/retry; benchmark-only password injection exists (`src/documents/pdf/usePdfDocumentLoader.ts:21-25,124-143`). No PDF permission enforcement is exposed in inspected ViewRight source. |
++
++## 2. Rendering, text, navigation & selection
++
++| Function | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Page rendering | `pdf_load_page`, `pdf_run_page`, separate contents/annots/widgets runs, pixmap constructors (`include/mupdf/pdf/page.h:74-84,188-241`). | `CFile.getPage` requests native `getPagePixmap`, converts pixels to canvas, and caps Apple/Android canvas dimension at 4096 (`pdf/src/file.js:102-105,159-206`). | Canvas uses pdf.js `page.render`, bounded DPR and 16M-pixel cap; canvas is retained in slot with resource census (`src/documents/pdf/PdfViewer.tsx:390-418`; `src/documents/pdf/pdfShared.ts:14-28`). |
++| Text extraction / glyph geometry | Fitz structured text device builds lines/chars and optional image blocks (`source/fitz/stext-device.c:237,414,766,1052,1433,1660`). Font descriptors carry encoding, ToUnicode, CID/GID, metrics, and embedded state (`include/mupdf/pdf/font.h:61-100`). | `CFile.getText` delegates to native `getGlyphs`; engine exposes `_GetGlyphs`, font/GID/CMap methods, and `scanPage` (`pdf/src/file.js:225-235`; `pdf/src/engine/drawingfile.js:203-207,226-241`). | pdf.js `TextLayer` is rendered from `streamTextContent`; click handler identifies `.textLayer span` and computes page/occurrence index (`src/documents/pdf/PdfViewer.tsx:430-438,206-226`). |
++| Links, outline & thumbnails | `pdf_load_links`, outline loading, page labels, and generic link creation/deletion (`include/mupdf/pdf/page.h:175`; `include/mupdf/pdf/document.h:282,777-778`; `include/mupdf/fitz/document.h` link APIs). | `getLinks`, `getStructure`, native `GetLinks` / `GetStructure`; viewer has bookmark tree and thumbnail/cache UI (`pdf/src/file.js:133-139,220-223`; `pdf/src/engine/drawingfile_native.js:86-110`; `pdf/test/base.js:71-117`, `pdf/test/bookmarks.js:38-93`). | Loader reads outline; `pdfLinkService` handles navigation; thumbnails are separate React surface (`src/documents/pdf/usePdfDocumentLoader.ts:161-168`; `src/documents/pdf/PdfThumbnails.test.tsx`). |
++| Search / selection interaction | Structured text spans and page devices provide primitives; no single high-level search UI found in inspected MuPDF PDF sources. | `CPDFDoc` owns `CPdfSearch`; document search marks redaction selection and page selection state (`pdf/src/document.js:767-783`; `pdf/src/viewer.js:103-128`). | Search provider uses extracted text, DOM span highlights, and literal match helper; text editing is click-to-select one span, not a general PDF text selection model (`src/documents/pdf/usePdfSearch.ts`; `src/documents/pdf/pdfShared.ts:54-70`; `src/documents/pdf/PdfViewer.tsx:441-446`). |
++
++## 3. Existing text editing & typography
++
++| Function | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Locate and replace existing page text | Low-level PDF content/object APIs expose streams and operators (`include/mupdf/pdf/xref.h:121-170`; `include/mupdf/pdf/page.h:228,235-236`), but no turnkey text-replacement workflow was found in inspected MuPDF source. Structured text gives positioned glyphs, so an editor must map glyphs back to content streams. | Engine exposes glyph scanning/font data, but no readable high-level “replace existing content-stream text” routine was found in `pdf/src`; page editing is represented through document objects/annotations/forms, with binary engine work hidden behind WASM/native bridge. | Rust command scans page `Tj` and `TJ` operands, tracks text state/location, targets page+occurrence or x/y, replaces first byte-literal target, rewrites `/Contents`, compresses, and atomically writes (`src-tauri/src/commands/pdf_text_edit.rs:1-14,155-399,407-706`). |
++| Font coverage, encoding & reflow | Font loader supports encodings/CMaps, ToUnicode, CID/GID, Type3, substitute and embedded fonts (`include/mupdf/pdf/font.h:43-145`). `pdf_layout_fit_text` supports fitting annotation text (`include/mupdf/pdf/annot.h:867-869`). | Form text has font properties, automatic fitting, insertion/removal, and binary serialization (`pdf/src/forms/text.js:1082-1167,1800-1815,2078-2099,2297-2320`; API exposes `textSize` in `pdf/src/apiPDF.js:567-591`). | Existing text replacement decodes resolved lopdf encodings, checks subset coverage, adds WinAnsi Base-14 fallback when possible, reports unsupported glyphs, and does not reflow surrounding absolute-positioned runs (`src-tauri/src/commands/pdf_text_edit.rs:10-14,491-598,1256-1362,2368-2384`). Added FreeText size is 6–144 via pdf.js params; no existing-text font/size controls (`src/documents/pdf/usePdfEditor.ts:166-171`; `src/documents/pdf/PdfToolbar.tsx:251-264`). |
++
++## 4. Page content, images & object editing
++
++| Function | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Add/edit raster images | Image resources are first-class; image stream loading and resource APIs exist (`include/mupdf/pdf/xref.h:133-170`; `include/mupdf/pdf/resource.h:68-86`). Image rewrite/recompression is explicit (`include/mupdf/pdf/image-rewriter.h:28-83`; implementation in `source/pdf/pdf-image-rewriter.c`). | PDF drawing model has `CPdfImage` plus image insertion/recalculation, and pushbutton image APIs (`pdf/src/drawings/image.js:44-106`; `pdf/src/forms/pushbutton.js:132-218`). Existing page-image replacement internals are in engine/native bridge, not readable in this checkout. | No existing page-image/object edit path found. Image input becomes a pdf.js Stamp editor (`src/documents/pdf/usePdfEditor.ts:184-193`; `src/documents/pdf/PdfToolbar.tsx:275-284`). |
++| Vector/page content authoring | `pdf_page_write` / `pdf_new_pdf_device` create PDF operators/resources; generic object arrays/dicts/streams are mutable (`include/mupdf/pdf/document.h:663-692`; `include/mupdf/pdf/object.h:180-230`). | Shapes, graphics, drawing prototype, and `CPDFDoc` page drawing collections are present (`pdf/src/drawings/{shape,drawingPrototype}.js`; `pdf/src/viewer.js:117-135`). Native save/object implementation is behind bridge. | No source path for editing existing vector operators or adding arbitrary PDF content; only pdf.js annotation editors and Rust text operand edits are wired (`src/documents/pdf/PdfViewer.tsx:490-523`; `src-tauri/src/commands/pdf_text_edit.rs:155-399`). |
++| Copy/import object/page resources | `pdf_graft_object`, graft maps, and graft page operations deep-copy resources/objects across documents (`include/mupdf/pdf/document.h:597-661`). | `GetPagesBinary` and `MergePagesBinary` call native split/merge and remap annotations/forms (`pdf/src/document.js:7491-7550`; engine `drawingfile.js:196-199`). | No page/object graft/import API found in ViewRight PDF lane. |
++
++## 5. Annotations & comments
++
++| Function | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Annotation type coverage | Enum covers text/link/free text/line/shape/polygon/markup/redact/stamp/caret/ink/popups/attachments/media/rich media/widgets/screen/3D/etc (`include/mupdf/pdf/annot.h:34-64`). Create/delete, geometry, flags, colors, borders, quads, ink, vertices, contents, metadata, appearance and update APIs are explicit (`:358-405,500-638,715-858,897-944`). | `ANNOTATIONS_TYPES` includes text/link/free text/line/square/circle/polygon/polyline/highlight/underline/squiggly/strikeout/stamp/caret/ink/popup/attachments/media/widgets/redact (`pdf/src/defines.js:44-70`); concrete files implement geometry, drawing, styles and binary serialization (`pdf/src/annotations/{base,freeText,highlights,ink,line,link,polygon,polyLine,square,stamp,text}.js`). | pdf.js AnnotationLayer displays existing annotations; AnnotationEditorLayer exposes only FreeText, Ink, Highlight, Stamp, with image stamp support (`src/documents/pdf/PdfViewer.tsx:448-523`; `src/documents/pdf/pdfEditor.ts:5-37`; `src/documents/pdf/usePdfEditor.ts:159-193`). |
++| Annotation properties, comments & persistence | Appearance synthesis/resynthesis, default appearance, rich contents/defaults, author/subject/dates, popup, quadding, callout, and file attachments are in annot API (`include/mupdf/pdf/annot.h:799-858,897-944,1019-1042`). | Base annotation supports copy/reply, rect/opacity/contents/author/rich contents, recalc, drawing, and `WriteToBinaryBase`; each concrete annotation writes its binary form (`pdf/src/annotations/base.js:104-217,590-707,959-1155,1379-1545,1787-1969`; `pdf/src/annotations/freeText.js:623-845,1355-1362`). | `annotationStorage` dirty callbacks are wired to save; pdf.js `saveDocument()` serializes editor annotations (`src/documents/pdf/usePdfEditor.ts:129-181`). No ViewRight UI/source path for editing existing annotation properties/comments was found. |
++
++## 6. Forms, JavaScript & signatures
++
++| Function | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| AcroForm/widget editing | Widget types include button/check/combo/list/radio/signature/text; field values, choices, read-only/signed state, validation, calculation/reset, colors/display/border and text editing are exposed (`include/mupdf/pdf/form.h:29-189`; `include/mupdf/pdf/annot.h:860-869`). | Fields cover button/radio/check/text/combo/list/signature (`pdf/src/defines.js:115-143`; `pdf/src/document.js:489-723`); text fields support value, insertion/removal, format, auto-fit, font/size and binary serialization (`pdf/src/forms/text.js:355-400,1082-1167,1800-1815,2078-2320`); API exposes color and size (`pdf/src/apiPDF.js:530-591`). | AnnotationLayer explicitly passes `renderForms:false`, with comment that form editing is outside Stage 1 (`src/documents/pdf/PdfViewer.tsx:448-486`). No form save/edit path found in ViewRight PDF source. |
++| Signatures & document actions | PKCS#7 signer/verifier, digest/certificate checks, clear/sign, appearances and signature widgets (`include/mupdf/pdf/form.h:191-330`). PDF JavaScript source exists (`source/pdf/pdf-js.c`) and cryptographic implementation is in `source/pdf/pdf-crypt.c`. | Trigger/action model includes mouse/focus/keystroke/validate/calculate/format and action types including URI, submit/reset, OCG and JavaScript (`pdf/src/forms/formActions.js:38-70,80-180`); signature field model exists, but signing engine is not readable in SDKJS source. | No signature, certificate, or PDF JavaScript execution/edit API found. External links use dedicated link service; no PDF action sandbox source found. |
++
++## 7. Page operations, structure & redaction
++
++| Function | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Create/delete/insert pages | `pdf_page_write`, `pdf_add_page`, `pdf_insert_page`, `pdf_delete_page`, and range delete are public (`include/mupdf/pdf/document.h:663-759`; implementations `source/pdf/pdf-page.c:1164-1583`). | Document command types include edit/add/remove/move/merge/save-as (`pdf/src/defines.js:135-143`); viewer/file expose page insertion/removal (`pdf/src/file.js:208-212`), while engine native/WASM owns serialization. | No add/delete/move page control or backend command found; viewer provides page navigation, zoom, rotate only (`src/documents/pdf/PdfToolbar.tsx`). |
++| Split/merge/reorder | Graft map/page APIs copy pages and resources across documents (`include/mupdf/pdf/document.h:599-661`). | `GetPagesBinary` calls native `SplitPages`; `MergePagesBinary` calls native `MergePages`, updates page metadata, and keeps history hooks (`pdf/src/document.js:7491-7550`; `pdf/src/engine/drawingfile.js:196-199`). | No split/merge/reorder implementation found in ViewRight PDF source. |
++| Labels, layers & structure | Page labels set/delete; optional OCG layer count/name/enabled/config APIs; outline and structure are native document features (`include/mupdf/pdf/document.h:282-435,777-778`). | `getStructure`/bookmarks and page metadata exist (`pdf/src/file.js:133-139`; `pdf/src/engine/drawingfile_native.js:86-110`); no comparable readable OCG implementation found. | Outline is loaded for navigation; no page-label edit, layer toggle, or structural edit source found (`src/documents/pdf/usePdfDocumentLoader.ts:161-168`). |
++| Redaction & sanitization | `pdf_redact_page` / `pdf_apply_redaction` remove text, links/annotations, and images or pixels according to options (`include/mupdf/pdf/page.h:243-303`; `source/pdf/pdf-clean.c:537-617,621-908,1029-1209`). Write options include clean/sanitize/appearance/encryption (`include/mupdf/pdf/document.h:788-813`). | Redact annotation type plus selected-text redaction, native `RedactPage` / `UndoRedact`, history chunks and merge support (`pdf/src/defines.js:44-70`; `pdf/src/document.js:7766-7800`; `pdf/src/engine/drawingfile.js:182-199`). | No redaction workflow found. Existing-text replacement is not redaction: it can leave unmatched content, annotations, or object data. |
++
++## 8. Save, serialization & recovery
++
++| Function | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| PDF serialization | `pdf_write_document` / `pdf_save_document`; options control compression, garbage collection, linearization, cleaning, sanitization, appearances, encryption and object streams (`include/mupdf/pdf/document.h:788-847`). | `getFileBinary` returns engine output; split/merge/redact return binary data through native/WASM bridge (`pdf/src/file.js:117-120,208-212`; `pdf/src/engine/drawingfile.js:216-219`). Annotation/forms/page changes serialize through binary command/history structures (`pdf/src/annotations/base.js:1525-1545`; `pdf/src/forms/text.js:2297-2320`). | pdf.js `doc.saveDocument()` returns bytes; app then `writeDocumentBytes` for normal Save or Save As, refreshes fingerprint and clears dirty state (`src/documents/pdf/usePdfEditor.ts:173-181`; `src/app/useDocumentSaver.ts:236-263,383-419`). Existing-text edits use separate lopdf command/write path. |
++| Incremental / atomic save | Incremental save, repair-aware capability, snapshots, journals and load/read journal are explicit (`include/mupdf/pdf/document.h:865-892`). | Engine has in-memory/native stream and binary operations; no readable SDKJS incremental-save or journal implementation found. | App writes atomic bytes through Tauri document path (the PDF saver itself only returns bytes); no PDF incremental save/journal path found in inspected ViewRight source. |
++| Undo/redo & recovery | Journal APIs plus unsaved-change/repaired flags (`include/mupdf/pdf/document.h:438-446,590,865-892`) support recovery model. | `History` / `LocalHistory`, `DoUndo`, `DoRedo`, page/annotation/form/drawing change records, and chunked redact history (`pdf/src/document.js:725-730,2849-2950,7766-7800`; `pdf/src/history/{history,annotsChanges,documentChanges,drawingsChanges,formsChanges}.js`). | PDF editor hook has no undo/redo controls; dirty state is annotation-storage based (`src/documents/pdf/usePdfEditor.ts:129-181`). Generic app save failure retains PDF dirty flag/error, but no PDF journal or recovery history is present (`src/app/useDocumentSaver.ts:236-263`). |
++
++## 9. Security & correctness boundaries
++
++| Function | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Encryption / permission enforcement | Crypt implementation parses encryption dictionaries and signature objects (`source/pdf/pdf-crypt.c:79-331,1117-1186`); public auth/permission APIs are in document header. | Password/owner/permission bridge is explicit in WASM; native bridge’s `_CheckOwnerPassword` and `_CheckPerm` return `true` (`pdf/src/engine/drawingfile.js:199-200`; `drawingfile_native.js:82-94`). | Password gate is explicit in pdf.js loader; no source-level PDF permission or encryption editing found. |
++| Malformed input / repair | `pdf_check_document` performs full expensive repair pass; `pdf_was_repaired` reports repair (`include/mupdf/pdf/document.h:212-229,441-446`); xref tracks pre-repair trailer and object resolution (`include/mupdf/pdf/xref.h:85-127`). | Native/WASM returns type/error; JS bridge parses returned binary records, but engine error/repair internals are outside readable source. | Loader catches errors and displays state; page render catches per-page errors and preserves base viewer (`src/documents/pdf/usePdfDocumentLoader.ts:181-185`; `src/documents/pdf/PdfViewer.tsx:529-539`). |
++
++## 10. Performance & resource management
++
++| Function | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Caching / memory control | Page-tree cache can be enabled/disabled (`include/mupdf/pdf/page.h:37-57`); Fitz store/resource cache and display lists are used by rendering interfaces. | Canvas cache manager reuses appropriately sized canvases; page comments prioritize on-screen links/text and track painted/dirty collections (`pdf/src/viewer.js:40-87,103-135`). | IntersectionObserver virtualizes pages; costly renders stay alive up to four pages, offscreen pages unload; DPR and pixel cap bound canvas memory (`src/documents/pdf/PdfViewer.tsx:32-40,593-625`; `src/documents/pdf/pdfShared.ts:14-28`). Resource census tracks page canvases, worker and document (`PdfViewer.tsx:345-403`; `usePdfDocumentLoader.ts:100-123,154-158`). |
++| Large-document / streaming behavior | Stream/archive open APIs, page-tree lazy maps, and device cookies/progress are source-level primitives (`include/mupdf/pdf/document.h:166-200`; `include/mupdf/pdf/page.h:43-57,197-215`). | Native pixmap requests are page-scoped; font loading locks pages and CMap/GID calls are explicit (`pdf/src/engine/drawingfile.js:226-241`). | `preparePdfLoading` supports range/transport modes; one worker per doc; page rendering is visibility-driven (`src/documents/pdf/usePdfDocumentLoader.ts:97-160`; `src/documents/pdf/PdfViewer.tsx:600-625`). |
++
++## 11. Integration & packaging surfaces
++
++| Function | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Host-language/platform integration | C API plus platform/wrapper source under `platform/*` and `source`; Fitz generic document/writer APIs provide embedding seams (`include/mupdf/fitz/document.h`, `include/mupdf/fitz/writer.h`). | Browser-facing JS API, Emscripten WASM engine, native bridge, CMap/font assets and viewer UI (`pdf/src/engine/*`, `pdf/src/file.js`, `pdf/src/viewer.js`). | Tauri desktop app: React/pdf.js frontend, bundled pdf.js worker/decoder assets, Rust commands and app document-saver bridge (`src/documents/pdf/usePdfDocumentLoader.ts:28-30`; `src-tauri/src/lib.rs:371`; `src/app/useDocumentSaver.ts:236-263`). |
++| Source license signal | MuPDF headers state AGPL with alternative commercial licensing (`include/mupdf/pdf/image-rewriter.h:1-21`). | PDF source headers state AGPL-3.0-only and require notices (`pdf/src/file.js:1-33`; same notice in `pdf/src/engine/drawingfile.js`). | No third-party PDF engine license notice was inspected here; ViewRight PDF frontend imports installed `pdfjs-dist`, while Rust text edit imports `lopdf` (`src/documents/pdf/PdfViewer.tsx:1-20`; `src-tauri/src/commands/pdf_text_edit.rs:1-14`). |
++
++## 12. Tests & directly observable verification surfaces
++
++| Function | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| PDF-specific test source found | `source/tests/mu-office-test.c` was found in inspected source/tests scope; no broader PDF-specific test harness was found there. | `pdf/test/{base,bookmarks,index}.js` provides browser drag/drop, resize, viewer, bookmark and thumbnail harness; no broad unit suite for engine internals was found in inspected `pdf/test` scope. | Focused tests exist for viewer/editor/toolbar/loader/search/text edit/bench (`src/documents/pdf/*test*`); Rust tests exercise `apply_text_edits`, Tj/TJ, occurrences, subset coverage/fallback, save/reload (`src-tauri/src/commands/pdf_text_edit.rs:1364-2288`). |
++| Serialization/interaction assertions | Public source APIs and C implementations are available for direct host tests, including page/annot/form/save paths (`source/pdf/pdf-page.c`, `source/pdf/pdf-annot.c`, `source/pdf/pdf-form.c`). | Annotation/form/page history writers and bridge contracts are source-visible; native engine result behavior is not independently testable from readable SDKJS source. | `pdfEditor.test.ts` checks adapter/editor mapping; `PdfToolbar.test.tsx` tests added-text size; `pdfTextEdit.test.ts` / `usePdfTextEdit.test.ts` test status and occurrence targeting; no live arbitrary external-PDF fidelity fixture was found in inspected tests. |
++
++## 13. Material limits for choosing an implementation
++
++| Function | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Existing text fidelity | Strong low-level primitives: decode fonts/CMaps, inspect structured glyph geometry, mutate any PDF object/stream, regenerate appearances. A full semantic text editor still has to be built by host code. | Mature-looking editor model and font/layout/form code, but core PDF mutation/serialization is hidden behind WASM/native functions in this checkout; integration boundary is large. | Current editor is deliberately narrow: one clicked text-layer span maps to one `Tj`/`TJ` operand substitution; it does not join wrapped runs or reflow absolute-positioned content (`src-tauri/src/commands/pdf_text_edit.rs:51-62,2368-2384`). |
++| Annotation/form completeness | Broad annotation, form, appearance, redaction and signature APIs are native and source-visible. | Broad annotation/form/history UI model, including rich FreeText, markup, actions and page operations; engine behavior requires bridge integration. | Only new FreeText/Ink/Highlight/Stamp/image-stamp editing is wired; forms, signatures, redaction, page ops and existing annotation editing are absent or explicitly out of scope (`src/documents/pdf/PdfViewer.tsx:448-486`). |
++| Save/recovery robustness | Best source-visible control: incremental save, snapshots, journals, repair status, sanitization and encryption options. | Binary engine output plus extensive history; incremental/journal behavior is not source-visible in SDKJS. | Atomic app write is robust for returned bytes, but PDF save is whole-document pdf.js serialization and has no PDF journal/undo; existing text and annotation saves are separate mechanisms (`src/app/useDocumentSaver.ts:236-263`; `src/documents/pdf/usePdfEditor.ts:173-181`). |
++| Integration risk | Native C API is explicit, but requires binding/build/licensing work and a host text-edit UX. | Most feature-rich editor surface of three, but AGPL source and opaque/native engine bridge impose integration, distribution and verification work. | Lowest integration cost for current shipped scope, highest feature/fidelity gap; replacing narrow text mutator or adding a mature native engine would be a substantial architecture change. |
++
++## 14. Adversarial self-review
++
++- Re-checked every concrete row has a cell for all three repositories; rows with no source evidence are marked `Not found` rather than inferred.
++- Removed claims that would require README/docs/web or hidden engine source. ONLYOFFICE capabilities are separated into readable JS model versus bridge-only behavior; ViewRight existing-text editing is separated from annotation editing.
++- Preserved unique mechanisms: MuPDF grafting/journals/cryptographic signing/redaction, ONLYOFFICE form/history/page-binary model, ViewRight pdf.js layer adapter, atomic Tauri save, visibility/resource limits, and lopdf `Tj`/`TJ` scope.
+diff --git a/.compshop/2026-08-28-pdf-implementations/inventory-b.md b/.compshop/2026-08-28-pdf-implementations/inventory-b.md
+new file mode 100644
+index 00000000..a9eb03b5
+--- /dev/null
++++ b/.compshop/2026-08-28-pdf-implementations/inventory-b.md
+@@ -0,0 +1,155 @@
++# PDF implementation inventory B
++
++Source-only independent inventory. Repositories inspected at requested revisions: MuPDF `5fe54cef1e233e4823ae743eacd00c35e96f1062`, ONLYOFFICE SDKJS `72b0421c0bbf9d01eed9cf14834ae47eb2df1b50`, ViewRight working tree/HEAD `fdaa025a` plus pre-existing changes. Paths and line numbers identify operative source. `Not found` means no implementation was found in scoped source; `Unclear` means source evidence is insufficient.
++
++## 1. Load, render, and navigation
++
++| Function | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Open document | `pdf_open_document`/document APIs in `include/mupdf/pdf/document.h`; GL/X11 frontends open through their app state. | `PDFEditorApi.openDocument` in `pdf/api.js:70-107` creates renderer, opens file, initializes events/font loader. | `pdfjs.getDocument` configured through `PdfViewer.tsx`; loader uses brokered PDF ranges and password flow. |
++| Page count/load | `pdf_count_pages`, `pdf_load_page` in `include/mupdf/pdf/page.h:32,84`; implementation `source/pdf/pdf-page.c`. | Native `CFile` page APIs in `pdf/src/file.js`; `CPageInfo` in `pdf/src/viewer.js`. | `PDFDocumentProxy.getPage` in `PdfViewer.tsx:334`; per-page slots are mounted. |
++| Raster page rendering | `pdf_run_page`, `pdf_run_page_contents`, pixmap utilities in `include/mupdf/pdf/page.h:197-241`; `source/pdf/pdf-run.c`, `pdf-util.c`. | Native `getPagePixmap` via `pdf/src/file.js:getPage`; converts to Canvas2D/WebGL. | `page.render` in `PdfViewer.tsx:408`; bounded DPR canvas and optional print intent. |
++| GPU/fallback canvas | Fitz pixmap/display-list devices; platform rendering is selected by frontend. | `getPage` chooses Canvas2D or WebGL and caps Apple/Android canvas dimensions in `pdf/src/file.js:159`. | Canvas path plus browser canvas fallback; resource census and cleanup are tested. |
++| Text layer | Fitz structured text device/page APIs in `include/mupdf/fitz/structured-text.h`; platform apps build text pages. | Native `getGlyphs`/text stream APIs in `pdf/src/file.js`; JS selection model consumes glyphs. | `new pdfjs.TextLayer({textContentSource: page.streamTextContent(), container: textDiv})` in `PdfViewer.tsx:430`; renders spans and find highlights. |
++| Annotation rendering | Separate `pdf_run_page_annots` and annotation pixmap APIs in `include/mupdf/pdf/page.h`; appearance source `source/pdf/pdf-appearance.c`. | Native engine decodes annotations in `drawingfile_native.js`; `CPageInfo` stores/draws them. | `page.getAnnotations({intent:"display"})` and pdf.js `AnnotationLayer`; `renderForms:false` in `PdfViewer.tsx`. |
++| Widget/form rendering | Separate `pdf_run_page_widgets` in `include/mupdf/pdf/page.h:230`; GL form frontend in `platform/gl/gl-form.c`. | Native widget decoding plus JS form classes under `pdf/src/forms/`. | Form annotations are requested with `renderForms:false`; no form editor path found. |
++| Links/navigation | `pdf_load_links` in `include/mupdf/pdf/page.h:175`; link APIs in `source/pdf/pdf-link.c`. | `getLinks` in `pdf/src/file.js`; page/document link objects in `pdf/src/annotations/link.js`. | pdf.js annotation/link layer plus `pdfLinkService.ts`; external schemes are constrained to http(s)/mailto. |
++| Thumbnails/outline | GL/X11 frontends provide page navigation; no unified thumbnail/outline editor API found in scoped MuPDF headers. | `thumbnails.js`, `CPageInfo`, bookmarks test in `pdf/test/bookmarks.js`; thumbnails support drag/drop page moves. | `PdfThumbnails.tsx`, outline/page-box panels and toolbar navigation. |
++| Password/encryption open | MuPDF document open APIs support encrypted documents through core library. | `CFile`/viewer password handling in `pdf/src/file.js` and `pdf/src/viewer.js`. | pdf.js loading/password prompt; brokered range reads. |
++| Rotation/viewport | Fitz page transforms and page boxes in `include/mupdf/pdf/page.h`. | Page transform/rotation in `pdf/src/document.js:307,390`; `SetPageRotate` in `:3324`. | Intrinsic page rotation combined with requested rotation in `PdfViewer.tsx`; viewport rotation tested. |
++
++## 2. Text extraction, search, and selection
++
++| Function | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Text extraction | Fitz structured text pages/devices; `fz_new_stext_page` and `fz_new_stext_device` in `include/mupdf/fitz/structured-text.h`. | Native `getGlyphs`/text stream through `CFile`; `getText` in `pdf/src/file.js`. | pdf.js text content stream feeds DOM text layer. |
++| Structured text | `fz_stext_page`, blocks/lines/chars and structured-text utilities in `include/mupdf/fitz/structured-text.h`. | Glyph/line/selection structures are implemented in `pdf/src/file.js` and `Selection` model. | DOM spans are source for clicked text; no equivalent native structured-text model found. |
++| Search | `fz_search_stext_page`, `fz_search_page`, `fz_search_page_number` in structured-text/util headers; X11/GL search frontends. | `CPdfSearch` in `pdf/src/pdfSearch.js`; `CPDFDoc.Search`/`SelectSearchElement` in `pdf/src/document.js:767-795`. | pdf.js find/highlight integration; `PdfTextEditSelection` uses clicked span text. |
++| Search result geometry | Fitz returns hit quads/rectangles; redaction/search UI uses them. | `PdfPageMatch`/native matches and selection quads in `pdf/src/file.js`. | Find highlights are applied to text-layer spans; exact editor target carries page/occurrence. |
++| Hit testing | Platform UI maps pointer coordinates to page/text; structured text APIs supply character geometry. | `Selection` nearest glyph/position logic and mouse handlers in `pdf/src/file.js`. | DOM span click selection in `PdfViewer.tsx`; backend also accepts x/y fallback. |
++| Multi-line selection | Structured text spans lines/characters; platform selection is present. | `Selection` tracks page/line/glyph and quads/start/end points. | Existing-text UI edits one clicked span target, not arbitrary multi-line source selection. |
++| Search-to-redaction | GL annotate frontend finds text and creates redactions; `AddRedactAnnot` equivalents are in platform code. | `CPDFDoc.Search` plus `AddRedactAnnot` in `pdf/src/document.js:5788`. | No source-grounded search-to-redaction workflow found. |
++
++## 3. Existing PDF text editing
++
++| Function | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Locate source text runs | No public existing-text replacement API found in inspected MuPDF PDF headers/source; `pdf_page_write` records new content. | No direct raw content-stream replacement API found in inspected `pdf/`; model editing targets drawings/annotations, while native engine exposes glyphs. | `src-tauri/src/commands/pdf_text_edit.rs` scans `Tj`/`TJ` operands across page content streams. |
++| Occurrence targeting | No source-grounded occurrence-index replacement API found. | Selection/match objects carry page/glyph geometry; exact raw-run replacement is `Unclear`. | `PdfTextEditSelection.occurrenceIndex`; frontend computes DOM-order occurrence and backend matches page + occurrence. |
++| Encoding/ToUnicode | Core PDF font/encoding machinery is used by rendering and appearance synthesis. | Native engine decodes fonts/glyphs; exact replacement encoding contract is not exposed in inspected JS. | lopdf font decoding and ToUnicode mapping in `pdf_text_edit.rs`; replacement is round-tripped into the existing encoding where possible. |
++| Subset/missing glyph handling | Appearance code adds simple/CID fonts and CJK support; no existing-run replacement behavior found. | FreeText/font loader handles available fonts; source-text fallback behavior is `Unclear`. | Base-14 WinAnsi fallback; unsupported scripts are reported as skipped rather than silently corrupted. |
++| Split/wrapped source text | No source API indicates matching across fragmented content operators. | Native text stream/glyph model can represent fragments; replacement across raw fragments is `Unclear`. | Matching is operator/run-oriented; wrapped or color-split visible phrases can remain not-found, reflected by `edits_not_found`. |
++| Mutation persistence | MuPDF write/save APIs persist document changes, but existing-text replacement implementation was not found. | `DocumentRenderer.Save()`/native save serializes model changes. | Tauri command uses `doc.compress(); doc.save_to`; base64 bytes are written atomically through documents API. |
++
++## 4. New text, images, and object editing
++
++| Function | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Add free text | `pdf_create_annot` with FreeText plus appearance APIs; GL annotate panel exposes FreeText. | `AddFreeTextAnnot` in `pdf/src/document.js:6825`; rich text, alignment, callout, fill/border. | pdf.js AnnotationEditor FreeText through `usePdfEditor`; toolbar size range 6–144. |
++| Edit free-text content | `pdf_set_annot_contents`, rich contents/default appearance and text layout APIs in `annot.h`. | `freeText.js` supports `SetContents`, rich content, fonts, resize, text box. | Editor storage/save path supports pdf.js free-text annotations. |
++| Font family for added text | Appearance synthesis can select simple/CID/CJK fonts; platform exposes appearance controls. | `put_TextPrFontName` in `pdf/api.js:3646+`, font loader applies family. | Toolbar exposes size; no source-grounded font-family picker for pdf.js free text found. |
++| Font size for added text | `pdf_set_annot_default_appearance` and text-widget layout; explicit platform UI controls vary. | `put_TextPrFontSize` in `pdf/api.js:3638-3644`, capped at 300; increase/decrease APIs. | Toolbar exposes 6–144 size control. |
++| Text emphasis/color/alignment | FreeText default appearance, quadding, rich contents and appearance synthesis in `annot.h`/`pdf-appearance.c`. | Bold/italic/underline/strike, color, alignment and annotation formatting APIs in `pdf/api.js`. | pdf.js editor’s supported formatting is limited to exposed FreeText UI; color/font controls are not equivalent to ONLYOFFICE’s full API. |
++| Insert image | No high-level image insertion editor found; `pdf_rewrite_images` rewrites existing image resources. | `AddImages` in `pdf/src/document.js:7069` inserts image drawings. | Image stamp uses pdf.js editor `pasteEditor({mode:"stamp"},{bitmapFile:file})`; no general embedded-image object editor found. |
++| Image stamp | No dedicated high-level stamp-image UI in core headers; annotation appearance can be set from display list. | `AddStampAnnot` supports built-in or image stamps with scale/rotation. | Toolbar file input adds image stamps. |
++| Shapes/drawing objects | Annotation creation and geometry APIs cover line/square/circle/polygon/polyline/ink; PDF device records graphics. | Drawing model supports shapes, object selection and formatting in `GraphicObjects.js`. | pdf.js editor supports Ink; no general shape object editor found. |
++| Text art/complex objects | No high-level text-art/chart/table API found. | `AddTextArt`, `AddChart`, `AddTable`, `AddSmartArt` in `pdf/src/document.js:6589-6740`. | Not found. |
++| Object select/move/resize | Annotation rect/geometry setters; no general source-object selection model in inspected core. | `GraphicObjects.js`/document controller support selection, move, resize, remove and properties. | pdf.js editor layer supports editor selection for newly created annotation overlays only. |
++| Copy/paste selected content | Display-list/device APIs can construct content; no general editor clipboard API found. | `GetSelectedContent2`/`InsertContent` and collaborative editing hooks. | Not found for existing PDF objects; image file input is a separate stamp flow. |
++| Crop/replace existing image | Image rewriter changes compression/subsampling; no source-grounded crop/object replacement editor. | General drawing object APIs exist, but PDF image crop/replace specifics are `Unclear`. | Not found. |
++
++## 5. Annotations, comments, and redaction
++
++| Function | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Annotation type coverage | `pdf_annot_type` includes text/link/FreeText/line/square/circle/polygon/polyline/highlight/underline/squiggly/strikeout/redact/stamp/caret/ink/file attachment/widget and more in `include/mupdf/pdf/annot.h:34-61`. | Annotation classes under `pdf/src/annotations/` include text, polyline, square, highlights, link, ink, FreeText, circle, polygon, line, stamp. | pdf.js editor modes are None/FreeText/Highlight/Stamp/Ink; existing annotations render through AnnotationLayer. |
++| Create/delete annotations | `pdf_create_annot`, `pdf_delete_annot`, `pdf_create_link`, `pdf_delete_link`; platform `new_annot`. | `AddAnnotByProps`/`AddAnnot` and `RemoveAnnot` in `pdf/src/document.js:3735-3759,4443`. | New editor annotations are created via pdf.js UI manager; no existing-annotation delete/edit workflow found. |
++| Style/geometry | Color, opacity, border, width/dash/cloudy effect, quads, vertices, line endpoints, icons, intent and appearance setters in `annot.h`. | Base annotation setters plus per-type geometry/style; `api.js:3213-3448`. | pdf.js editor defaults and limited toolbar controls; no broad style API exposed in ViewRight UI. |
++| Comments/replies | Contents, author, subject, dates, popup, language and metadata APIs; platform comment editing. | Comment/reply/in-reply metadata and history classes; `RemoveComment`. | Not found beyond annotation editor content; no comment/reply panel implementation found. |
++| Redaction mark | Redact annotation type, `pdf_apply_redaction`, `pdf_redact_page`, appearance and clean filters. | `AddRedactAnnot` creates quads; source for applying/removing underlying content is not clearly exposed. | Not found. |
++| Apply redactions | `pdf_apply_redaction` in `annot.h`; `source/pdf/pdf-clean.c` removes content/links/annotations; GL UI can process all pages. | Native engine may apply on save, but an explicit apply API was not found in inspected JS. | Not found. |
++| Appearance synthesis | `source/pdf/pdf-appearance.c` synthesizes annotation/widget appearances including variable text and markup. | Annotation classes draw through native/model graphics; FreeText has rich content/font handling. | pdf.js AnnotationLayer/editor supplies browser-side appearances; serialized annotation storage is saved by pdf.js. |
++| Attachments/media | Annotation enum includes FileAttachment, Sound, Movie, RichMedia, 3D; APIs are core-level. | Annotation decoder recognizes broad annotation data; dedicated attachment editor is `Unclear`. | Not found. |
++
++## 6. Forms and signatures
++
++| Function | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Text fields | Widget/form APIs, text max length/format, flags and `pdf_set_text_field_value`; layout in `pdf-appearance.c`. | `forms/text.js`: value, char limit, multiline/password/rich text, cursor/edit/validation/layout. | Not found as an editable form workflow; `renderForms:false`. |
++| Choice fields | Choice options, multiselect, values and widget APIs in `include/mupdf/pdf/form.h`. | `combobox.js`/`listbox.js`: options, value/index, editable and selection. | Not found. |
++| Buttons | Button/radio/pushbutton flags and widget APIs. | checkbox/radiobutton/pushbutton classes. | Not found. |
++| Form events/validation | `pdf_activate_event`, calculate/format/keystroke/validate event APIs in `form.h`; GL form frontend dispatches focus/mouse events. | `formActions.js`, field validation and action APIs. | Not found. |
++| Signatures | Create signature widget, sign/clear, certificate/digest validation APIs in `form.h`; `pdf-signature.c`; GL UI. | `forms/signature.js` and native signing support surface; exact cryptographic implementation is `Unclear` in inspected JS. | Not found. |
++| Form value persistence | MuPDF widget setters update/save PDF fields. | Native `Save` serializes fields and model changes. | No form save/edit path found. |
++
++## 7. Page operations
++
++| Function | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Add/insert page | `pdf_add_page`, `pdf_insert_page` in `document.h:718-734`. | `AddPage` in `pdf/src/document.js:3129`; updates pages/thumbnails/history. | Not found. |
++| Delete page/range | `pdf_delete_page`, `pdf_delete_page_range` in `document.h:745-759`. | `RemovePage`/`RemovePages` in `pdf/src/document.js:3212-3259`. | Not found. |
++| Move/reorder pages | Graft/copy APIs support page construction; direct reorder UI not found in scoped MuPDF source. | `MovePages` in `pdf/src/document.js:3268`; thumbnail drag/drop calls it. | Not found. |
++| Rotate pages | Page/page-box transforms; page rotation is writable through core document objects. | `SetPageRotate`/`RotatePages` in `pdf/src/document.js:3324+`. | Viewer can rotate viewport; no source-grounded persisted page-rotation editor found. |
++| Page labels | `pdf_lookup_page_label`, `pdf_lookup_page_number_from_label`, label setters in `document.h:764-778`. | Page metadata/bookmark model; page-label editing is `Unclear`. | Not found. |
++| Graft/copy pages | `pdf_graft_object`, `pdf_graft_page`, mapped-page APIs in `document.h:597-661`. | Native engine page/document model; direct graft API not exposed in inspected JS. | Not found. |
++
++## 8. Save, serialization, and recovery
++
++| Function | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Save PDF | `pdf_write_document`/`pdf_save_document` in `document.h:842-847`; GL/X11 save flows call them. | `DocumentRenderer.Save()` through `PDFEditorApi.asc_nativeGetPDF` in `pdf/api.js:224`; viewer `Save` in `pdf/src/viewer.js:4504`. | `pdfDoc.saveDocument()` in `usePdfEditor`; app saver writes returned bytes. Existing text path saves separately in Rust. |
++| Incremental save | `pdf_write_options.incremental` and `pdf_can_be_saved_incrementally`; signatures considered by GL save. | Native save mode exists but incremental semantics are not exposed in inspected JS. | pdf.js full document byte serialization; no incremental-save option found. |
++| Compression/linearization | Write options include compression, object streams, garbage collection, linearization, clean/sanitize, reproducible output. | Native engine controls serialization; exact compression options not exposed in inspected JS. | No compression/linearization controls; Rust existing-text save calls lopdf `compress`. |
++| Encryption/password output | MuPDF write options include encryption/password fields. | Native engine opens/saves protected documents; output options are `Unclear`. | No source-grounded password/encryption output editor found. |
++| Snapshot/journal | `pdf_save_snapshot`, `pdf_load_snapshot`, journal write/save/load APIs; GL stores `.journal` and snapshots. | History stores merged page base64 and changes; native save is model serialization. | No PDF-specific snapshot/journal; app atomic write is recovery boundary. |
++| Dirty/save registration | Platform save state is in frontend app. | `History.SavedIndex` and viewer/API save state. | `annotationStorage` callbacks set `dirty`; `DocumentRouterTable` registers saver; `useDocumentSaver` writes PDF ArrayBuffer. |
++| Atomic write | Core save writes target; atomicity is frontend/platform dependent. | Native save path; atomicity is not established by inspected PDF source. | Rust `documents::write_bytes` path is atomic and broker-authorized. |
++| Split/export | `pdf_write_document`/graft APIs; no dedicated split UI found. | `SaveForSplit` in `pdf/src/viewer.js:5033`. | Not found. |
++
++## 9. Fonts, layout, and appearance
++
++| Function | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Font selection/embedding | Appearance code uses `pdf_add_simple_font`, `pdf_add_cid_font`, CJK fonts; core font resources are operative. | Font loader, font-name/size APIs and FreeText font inventory (`GetAllFonts`). | pdf.js renders source fonts; existing-text Rust path uses source encoding and base-14 fallback only when needed. |
++| Text layout/wrapping | `write_variable_text`, `break_string`, `pdf_layout_text_widget`, Fitz story/layout support. | FreeText text-box layout and form text layout; rich text model. | pdf.js FreeText editor layout; existing source-text replacement preserves operator positioning rather than reflowing. |
++| Alignment/appearance | Annotation quadding, default appearance, color/interior color, opacity and appearance generation. | Alignment, fill/stroke/opacity/width/line-style APIs. | pdf.js editor defaults; UI exposes limited controls. |
++| PDF content writer | `pdf_new_pdf_device`/`pdf_page_write` in `include/mupdf/pdf/document.h`; implementation `source/pdf/pdf-device.c` records graphics into content streams. | Native drawingfile engine serializes model/drawings. | Existing text uses lopdf content-stream mutation; pdf.js save serializes annotation storage. |
++
++## 10. History and collaboration
++
++| Function | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Undo/redo | Journal/snapshot facilities; platform GL journal handling. | `PDFEditorApi` undo/redo calls `getPDFDoc().DoUndo/DoRedo`; extensive `history/*Changes.js`. | Not found for PDF editor state; app dirty/save only. |
++| Persistent edit history | `.journal` and snapshots in GL save path. | `History.SavedIndex`, page-base64 merges and change classes. | No persistent PDF edit history found. |
++| Change granularity | Core journal records document operations. | Annotation/form/drawing/document/page change classes with Undo/Redo. | pdf.js annotationStorage stores current editor objects; no operation journal found. |
++| Collaboration | No collaborative PDF editor protocol found in scoped MuPDF source. | `CollaborativeEditing.js` sends history changes/coauthoring save state. | Not found. |
++
++## 11. Security, reliability, and performance
++
++| Function | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Link/security policy | Core parses links; platform handles navigation; no policy layer identified in scoped core. | Native/document engine link actions; policy layer is `Unclear`. | `pdfLinkService.ts` blocks non-http(s)/mailto schemes; Tauri PathBroker authorizes local PDF reads/writes. |
++| Redaction safety | Dedicated apply/clean pipeline removes underlying page objects, links and annotations. | Redaction annotation creation is present; irreversible application is `Unclear`. | No redaction implementation found. |
++| Malformed-input handling | Mature core parser/device APIs and save sanitation options; exact recovery behavior not inferred. | Native engine handles parsing; failure behavior is `Unclear`. | pdf.js load/render failures surface through loader/UI; Rust returns structured edit errors/skips. |
++| Range/progressive loading | Core document APIs support stream contexts; platform loaders manage file access. | Native file abstraction; streaming details are `Unclear`. | Brokered range URL loader and worker setup; tested range configuration. |
++| Cache/resource lifecycle | Fitz contexts, pixmaps, display lists and explicit drops. | Canvas cache plus native page resources; max canvas guard. | Intersection observer renders visible pages; render/text/editor cleanup cancels tasks and removes resources. |
++| Large-document UI | Platform frontends manage page rendering/search; exact virtualization is `Unclear`. | Viewer/page model and thumbnail cache; exact virtualization is `Unclear`. | All page slots remain mounted with `contentVisibility:auto`; rendered resources are cleaned, so DOM scales with page count. |
++| Native/browser boundary | C library and platform frontends. | JS API over native/WASM `drawingfile` engine. | Browser pdf.js frontend plus Tauri Rust lopdf backend; no MuPDF/ONLYOFFICE vendor code. |
++
++## 12. UI, packaging, tests, and limits
++
++| Function | MuPDF | ONLYOFFICE PDF | ViewRight vendor PDF |
++|---|---|---|---|
++| Editor UI tool coverage | GL annotate panel exposes text/FreeText/stamp/caret/ink/shapes/markup/file attachment/redact; GL form UI handles widgets/signatures. | PDF API and document controllers expose annotations, forms, drawings, text art, images, tables/charts and page operations. | `PdfToolbar.tsx` exposes thumbnails/outline/zoom/fit/rotate plus FreeText/Ink/Highlight/Stamp; existing text edit is separate bar. |
++| Native/public integration surface | C headers cover document/page/annotation/form/image rewrite/recolor/write. | `pdf/api.js` exports save, page, annotation, field, text-property and drawing operations. | Tauri commands `editPdfText`, registered PDF saver, brokered loader and pdf.js editor adapter. |
++| Packaging/runtime | C core plus platform frontends; source build/runtime packaging is outside scoped implementation files. | `drawingfile_native.js`, `drawingfile.wasm`, engine viewer and JS/C++ bridge. | `pdfjs-dist` `^6.2.108`, worker/viewer CSS, Rust `lopdf` `0.44.0`. |
++| Tests | Core/platform test sources exist, but a complete PDF test inventory was not established from scoped source. | `pdf/test/base.js`, `bookmarks.js` and browser-style harness; broad assertion coverage not established. | Focused tests cover editor adapter, text-edit matching/save calls, viewer rendering/rotation/ranges, toolbar/search/link services; Rust text-edit module has many unit tests. |
++| Existing-text fidelity limit | No replacement implementation found in inspected MuPDF source. | Raw source-run replacement not found; model/native editing is present but mapping to arbitrary existing text is `Unclear`. | Operator/run matching can fail for visually contiguous text split across content runs; replacement does not reflow layout and unsupported scripts skip. |
++| General object/form fidelity limit | Core APIs are broad; platform/editor behavior varies by frontend. | Broad native model coverage; exact proprietary engine behavior is not provable from JS wrappers alone. | New annotation overlays are supported, while page ops, existing image/object edits, forms, signatures and redaction application were not found. |
++| Distribution/licensing surface | Source headers include Artifex licensing notices; exact commercial/AGPL choice is outside this source-function inventory. | `pdf/api.js` carries AGPL notice. | Scoped PDF files show third-party pdf.js/lopdf composition; no license conclusion is drawn here. |
++
++## Adversarial self-review
++
++- Re-checked each concrete row has exactly one MuPDF, one ONLYOFFICE PDF and one ViewRight cell; unique capabilities were retained rather than collapsed into “PDF editing.”
++- Removed unsupported claims that MuPDF or ONLYOFFICE directly replace arbitrary existing text; those cells now say `Not found`/`Unclear` where source evidence did not establish it.
++- Kept source-only boundaries: no README/docs/root Markdown, prior inventory, sibling output, benchmark or web material was used.
+diff --git a/.compshop/2026-08-28-pdf-inline-editor/inventory.md b/.compshop/2026-08-28-pdf-inline-editor/inventory.md
+new file mode 100644
+index 00000000..4a65c698
+--- /dev/null
++++ b/.compshop/2026-08-28-pdf-inline-editor/inventory.md
+@@ -0,0 +1,75 @@
++# PDF editing implementation inventory
++
++Scope: implementation-only comparison of ViewRight, ONLYOFFICE SDKJS, ONLYOFFICE core, & SumatraPDF. `N/A` means inspected source exposes no matching implementation.
++
++## 1. Page acquisition & rendering
++
++| Function | ViewRight | ONLYOFFICE SDKJS | ONLYOFFICE core | SumatraPDF |
++|---|---|---|---|---|
++| Parse PDF object graph | `lopdf::Document` in `src-tauri/src/commands/pdf_text_edit.rs`; pdf.js `PDFDocumentProxy` in `src/documents/pdf/PdfViewer.tsx` | Delegates file/page operations through `nativeFile` in `pdf/src/file.js` & `pdf/src/document.js` | Forked Xpdf object/xref reader under `PdfFile/lib/xpdf`; `CPdfEditor` converts reader objects into writer objects in `PdfFile/PdfEditor.cpp` | MuPDF `fz_document`/`pdf_document` wrapped by `EngineMupdf` in `src/EngineMupdf.cpp` |
++| Render page | pdf.js `page.render()` paints DPR-bounded canvas in `PdfViewer.tsx` | Viewer coordinates page rendering & native bridge in `pdf/src/viewer.js` | `IOfficeDrawingFile::DrawPageOnRenderer` feeds renderer commands through `DocxRenderer::DrawPage` | `EngineMupdf::RenderPage` executes MuPDF page display into pixmap in `src/EngineMupdf.cpp` |
++| Keep rendering responsive | Intersection-observed page slots, costly-page keepalive, bounded DPR, & `content-visibility` in `PdfViewer.tsx`/`PdfViewerBody.tsx` | Visible-page viewer state & page cache in `pdf/src/viewer.js` | N/A — core is processing/rendering engine, not viewport UI | Separate page/render/document locks, render cache, & display model in `EngineMupdf.cpp`/`DisplayModel.cpp` |
++| Normalize page coordinates | pdf.js viewport handles scale/rotation; page slot carries PDF scale vars in `PdfViewer.tsx` | Page drawing document converts viewer, page, & object coordinates in `pdf/src/DrawingDocument.js` | `DocxRenderer::DrawPage` converts DPI units to millimetres; `CPage` applies current transform in `DocxRenderer/src/logic/Page.cpp` | `EngineMupdf::Transform` builds view CTM from mediabox, zoom, & rotation in `EngineMupdf.cpp` |
++
++## 2. Text discovery & semantic reconstruction
++
++| Function | ViewRight | ONLYOFFICE SDKJS | ONLYOFFICE core | SumatraPDF |
++|---|---|---|---|---|
++| Extract visible text | pdf.js `TextLayer` streams text into DOM spans in `PdfViewer.tsx` | `CFile` keeps page text lines/glyph indexes & selection quads in `pdf/src/file.js` | `CPage::AddText` receives Unicode/GIDs, remeasures glyphs, & records positioned content in `DocxRenderer/src/logic/Page.cpp` | `fz_new_stext_page_from_whole_page` + `FzTextPageToUtf8` returns codepoints & per-glyph boxes in `EngineMupdf.cpp` |
++| Decode PDF font encodings | lopdf `Document::decode_text` resolves encoding/ToUnicode; exact round-trip gates writes in `pdf_text_edit.rs` | Consumes decoded native glyph/text data | Font manager loads file/name, GID mode, metrics, substitution metadata in `DocxRenderer/src/logic/managers/FontManager.cpp` | MuPDF structured-text device decodes text; Sumatra keeps UTF-8 plus glyph rectangles in `EngineMupdf.cpp` |
++| Group glyphs into lines | Browser-visible grouping follows pdf.js text spans; backend retains Tj/TJ operand boundaries | Page lines & glyph ranges are retained by `CFile` in `pdf/src/file.js` | `CPage::BuildTextLines` groups contents by baseline proximity & space-width thresholds in `DocxRenderer/src/logic/Page.cpp` | `fz_stext_line` ordering becomes text with hard/soft line separators; selection rectangles regroup glyphs by vertical overlap in `EngineMupdf.cpp`/`TextSelection.cpp` |
++| Group lines into paragraphs | N/A | Editable shapes reuse paragraph/run model once native scan returns shapes | `CPage::BuildTextLineGroups` then `BuildParagraphs`; `AnalyzeTextLines` detects effects, diacritics, superscript/subscript, & drop caps in `Page.cpp` | N/A — structured text preserves blocks/lines but Sumatra does not build editable paragraphs |
++| Infer tables | N/A | Editable SDK can operate on table objects supplied by document model | `CPage::BuildTables` & text-cell grouping exist in `Page.cpp` (table build is currently disabled in `Analyze`) | N/A |
++| Preserve source provenance while grouping | Page + same-string occurrence only in `PdfEditLocation`; no stream/operator/glyph provenance crosses frontend/backend | Scanned shapes are marked `SetFromScan(true)` but original PDF operator identity is not exposed to editor | Converted writer objects have PDF ref IDs, but scan output becomes OOXML/PPTY shapes rather than stable source text spans | Glyph indexes/boxes are stable only inside extracted page text; no editing provenance |
++
++## 3. Selection & inline interaction
++
++| Function | ViewRight | ONLYOFFICE SDKJS | ONLYOFFICE core | SumatraPDF |
++|---|---|---|---|---|
++| Hit-test text | Delegated click finds `.textLayer span`; `computeOccurrenceIndex` counts matching spans in `pdfTextEdit.ts`/`PdfViewer.tsx` | `CFile` hit-tests page line/glyph ranges & produces selection quads in `pdf/src/file.js` | N/A — UI hit testing lives in SDKJS | `FindClosestGlyph` prefers containing glyph, then nearest center; half-glyph decides caret side in `TextSelection.cpp` |
++| Select text ranges | Native browser/pdf.js text selection; existing-edit mode currently selects one span | Document/controller selection supports run/paragraph content & drawing-object text in `pdf/src/document.js`/`GraphicObjects.js` | Scan reconstructs text shapes consumed by SDKJS | `TextSelection` stores page/glyph endpoints & builds clipped per-line rectangles in `TextSelection.cpp` |
++| Edit existing text directly on page | Current selection opens `PdfTextEditBar` above document, not at text position | Selected editable shape enters word-processing text content; `asc_enterText`, cursor movement, delete, & calculated text properties operate inline in `pdf/src/document.js` | Core supplies scanned shapes & PDF writes; no UI | N/A — text is selectable, not editable |
++| Keyboard/IME editing | Single HTML input handles Enter/Escape; no range/caret model beyond one string | Shared word editor handles caret, selection, paragraph/run operations, keyboard commands, & composition paths | N/A | Keyboard text selection exists in `SelectTextKeyboard.cpp`; no content editing |
++| Keep toolbar out of typing flow | Existing-text input currently occupies top bar; annotation modes & FreeText size are toolbar controls | Toolbar/ribbon invokes commands, while active text editing occurs in selected page object | N/A | Selection toolbar offers actions on selected text; no typing flow |
++
++## 4. Editable object model
++
++| Function | ViewRight | ONLYOFFICE SDKJS | ONLYOFFICE core | SumatraPDF |
++|---|---|---|---|---|
++| Represent existing page text for editing | `PdfTextEditSelection` contains page, original string, & occurrence index | Scanned PDF page becomes drawing shapes with text-body paragraph/run model in `pdf/src/document.js`/`GraphicObjects.js` | `ScanPageBin`/`ScanPagePptx` renders page through `DocxRenderer`, analyzes content, & serializes editable shapes in `DocxRenderer.cpp`/`Page.cpp` | N/A |
++| Convert page into editable scene | N/A | `CPDFDoc.EditPage` calls `nativeFile.scanPage`, loads fonts/images, deserializes drawings, marks them from-scan, adds them to page, & recalculates in `pdf/src/document.js` | `CPage::Analyze` builds lines, paragraphs, shapes, effects, ordering, & serialized OOXML/PPTY shape output | N/A |
++| Edit text properties | Existing content inherits source font only; FreeText annotations expose size in `usePdfEditor.ts` | `GetCalculatedTextPr`, `AddTextWithPr`, paragraph/run property commands, & graphic-object controller formatting in `pdf/src/document.js` | Font/style/paragraph managers serialize editable shape text with measured metrics | FreeText annotation font, size, color setters exist in `Annotation.cpp`; existing page text has none |
++| Add text | pdf.js FreeText annotation via `AnnotationEditorLayer` | Adds text through active document content; can create text rectangle from selected/pasted content | PDF writer can emit text while editing page | Creates MuPDF FreeText annotations through annotation APIs |
++| Edit drawings/images | pdf.js Stamp & Ink annotation editors; no base-page object editing | Drawing-object controller selects, transforms, adds, removes, & edits shapes/images in `GraphicObjects.js` | Scan captures vector/image commands as ordered shapes; PDF writer emits page graphics | Annotation objects can move/resize; base-page drawings/images are view-only |
++| Edit forms & annotations | pdf.js annotation/editor layers support selected editor modes; forms render disabled | PDF document owns fields, annotations, drawings, comments, & history in `pdf/src/document.js` | `CPdfEditor` edits annotations/widgets, resources, appearances, redaction, pages in `PdfEditor.cpp` | Broad annotation/widget wrapper mutation in `Annotation.cpp`; render/save through MuPDF |
++
++## 5. Mutation, history, & persistence
++
++| Function | ViewRight | ONLYOFFICE SDKJS | ONLYOFFICE core | SumatraPDF |
++|---|---|---|---|---|
++| Target exact existing content | Page + Tj/TJ same-string occurrence; optional approximate coordinates in `pdf_text_edit.rs` | Active editable shape/content selection carries object IDs & text positions | Page edit maps PDF refs into writer object manager, while scanned text editing targets reconstructed shapes | Annotation wrappers retain MuPDF object identity; existing page text cannot mutate |
++| Replace existing text | `apply_edits_to_operand` decodes Tj/TJ operand, replaces first matching Unicode substring, re-encodes, & preserves operator position | Shared paragraph/run editor mutates content model, then drawing recalculates | Writer emits edited page drawing objects/resources | N/A |
++| Handle missing font glyphs | Detects embedded coverage; reuses font when round-trip exact; otherwise inserts Base14 WinAnsi fallback around edited operand in `pdf_text_edit.rs` | Loads font map & substitutes/embeds through shared font services | Font manager selects files, metrics, GIDs, substitution, styles, & PDF resources | Annotation appearance font selection only; MuPDF owns serialization |
++| Undo/redo transaction | Existing-text backend write is immediate & outside pdf.js annotation history | `StartAction`/`FinalizeAction` wrap `AscCommon.History`; selection, recalc, locks, & interface updates are transaction-scoped in `pdf/src/document.js` | Writer/object manager performs effects; SDKJS owns user history | Annotation undo position & saved undo position drive dirty state in `EngineMupdf.cpp` |
++| Preserve untouched content | lopdf rewrites selected page's combined `/Contents` into one new encoded stream; other pages/objects remain | On edited scanned page, save emits `ctPageClear` before replacement drawing content in `pdf/src/viewer.js` | `CPdfEditor` supports append/new modes, but edited scanned page content is reconstructed by writer | Annotation saves can be incremental when MuPDF permits; base content remains untouched |
++| Save updates | Existing text uses base64 + atomic `documents::write_bytes`; pdf.js annotations return `saveDocument()` bytes for app save pipeline | Viewer serializes page/drawing/annotation changes for native editor | `CPdfEditor` supports `WriteAppend`/`WriteNew`, xref/trailer rebuild, `AddToFile`, & `SaveToFile` in `PdfEditor.cpp` | `EngineMupdfSaveUpdated` uses `pdf_save_document`, incremental when permitted, with compression & error callback |
++| Dirty state | pdf.js annotation storage drives dirty; existing-text edit immediately writes file | History/actions & object change tracking drive document modified state | N/A at UI level | `modifiedAnnotations`, undo position, & saved undo position in `EngineMupdf.cpp` |
++
++## 6. Failure containment & quality properties
++
++| Function | ViewRight | ONLYOFFICE SDKJS | ONLYOFFICE core | SumatraPDF |
++|---|---|---|---|---|
++| Degrade when editor layer fails | `AnnotationEditorLayer` construction/render is caught per page; base canvas remains visible in `PdfViewer.tsx` | Feature checks & action finalization protect editor state; page edit loads required assets before insertion | Scan starts from cleared document state & serializes only analyzed valid shapes | MuPDF exceptions are caught around extraction, render, & save; failures return empty/false & log error |
++| Bound malformed/hostile input work | ToUnicode stream capped at 8 MiB; lopdf decode failures skip page safely in `pdf_text_edit.rs` | Native parser boundary handles source bytes; JS works on decoded structures | Native parser/render pipeline has explicit object/ref management | MuPDF contexts plus exception guards; render/text locks prevent concurrent document corruption |
++| Test targeting/fidelity mechanics | Rust tests cover Tj/TJ, Identity-H, ToUnicode, WinAnsi, glyph fallback, exact occurrences, & round trips; frontend tests cover span targeting/hook behavior | Source contains editor/model unit suites outside inspected functions; concrete feature behavior is integrated across document/controller code | Renderer/PDF modules contain native tests outside this focused scan | `TextSelection_UnitTests`, annotation tests, & engine issue-regression paths are present in source |
++
++## 7. Function-first synthesis
++
++| Function | Best observed implementation | Reason |
++|---|---|---|
++| Fast cross-platform viewing | ViewRight + pdf.js, with Sumatra locking/selection ideas | ViewRight already has web-native layers, lazy page slots, links, annotations, search, & Tauri delivery; Sumatra adds stronger glyph-hit & concurrency patterns |
++| Mature inline text interaction | ONLYOFFICE SDKJS | Reuses full word-processing paragraph/run model inside selected page shapes, including caret, selection, formatting, history, & recalc |
++| Recover editable structure from arbitrary PDF | ONLYOFFICE core | Converts renderer output into measured contents, lines, groups, paragraphs, shapes, styles, & ordered output objects |
++| Preserve untouched PDF fidelity | Sumatra annotation save pattern + ViewRight sparse backend | Both leave unrelated base content intact; ONLYOFFICE page clear/reconstruction has broader fidelity blast radius |
++| Best target architecture for ViewRight | New sparse editable-page graph | Combine stable glyph/source locators, geometry-grouped text islands, inline DOM editing, local re-layout, & minimal changed-island serialization; fall back to full-page reconstruction only when source cannot be safely patched |
++
+diff --git a/.compshop/2026-08-28-pdf-inline-editor/parity-gap.md b/.compshop/2026-08-28-pdf-inline-editor/parity-gap.md
+new file mode 100644
+index 00000000..e9b3f52a
+--- /dev/null
++++ b/.compshop/2026-08-28-pdf-inline-editor/parity-gap.md
+@@ -0,0 +1,11 @@
++# PDF parity scope — superseded
++
++Original broad comparison remains in [inventory](inventory.md).
++
++Delivery architecture is now separated by horizon:
++
++- [PDF Editor — Current Architecture](../../docs/PDF-EDITOR-NOW.md)
++- [PDF Editor — Later](../../docs/pending/PDF-EDITOR-LATER.md)
++
++Current architecture is authoritative. Deferred items are preserved, not rejected, & cannot block
++current Setapp delivery.
+diff --git a/src-tauri/.audit/arcane/host-events/0000000000000001.json b/src-tauri/.audit/arcane/host-events/0000000000000001.json
+new file mode 100644
+index 00000000..b098077e
+--- /dev/null
++++ b/src-tauri/.audit/arcane/host-events/0000000000000001.json
+@@ -0,0 +1 @@
++{"schemaVersion":1,"kind":"arcane-host-event-ledger-record","eventId":"hev_01M126TK5ETBAKFVGMYASAR40W","eventSequence":1,"previousDigest":null,"turnCorrelationDigest":null,"stopOrdinal":null,"adapter":"claude-code","eventType":"PostToolUse","sessionId":"13f903ef-f422-45c5-b49e-5a90f092a306","runId":null,"taskId":null,"contractId":null,"contractVersion":null,"contractDigest":null,"sourceRevision":null,"observedAuthority":null,"payloadDigest":"sha256:ee0e025fe953b863a6c80381fab4d3a1ff3ea9212a5a8a763b9af7d9a2e13916","observedAt":"2026-08-27T18:13:28.880Z","authentication":{"alg":"HMAC-SHA256","keyId":"hostkey_01KZN6WCKWXGWPNJRZH2BXYDZ9","mac":"8c9be3cd0f53e2e797e10317ed3858c79c4634cf078e9f0fdc2fd16ac453bfec","boundFieldsDigest":"sha256:8be6da481dc8cd96a0e2fbb8c86903124a233aee5ca80ec21dafd881411b869b"}}
+\ No newline at end of file
+diff --git a/src-tauri/.audit/arcane/host-events/0000000000000002.json b/src-tauri/.audit/arcane/host-events/0000000000000002.json
+new file mode 100644
+index 00000000..3cd2a63d
+--- /dev/null
++++ b/src-tauri/.audit/arcane/host-events/0000000000000002.json
+@@ -0,0 +1 @@
++{"schemaVersion":1,"kind":"arcane-host-event-ledger-record","eventId":"hev_01M126VRQTQYC1QJ5J67350PHX","eventSequence":2,"previousDigest":"sha256:426cc983c9cdf999da90dfde8beb5f572edbf190dfa3da592843072ff8e4b1ab","turnCorrelationDigest":null,"stopOrdinal":null,"adapter":"claude-code","eventType":"PreToolUse","sessionId":"13f903ef-f422-45c5-b49e-5a90f092a306","runId":null,"taskId":null,"contractId":null,"contractVersion":null,"contractDigest":null,"sourceRevision":null,"observedAuthority":null,"payloadDigest":"sha256:8ab10cc8467de99372880d5dc5e5fbc0844c4f718a64269e78ba200b487369fa","observedAt":"2026-08-27T18:14:07.360Z","authentication":{"alg":"HMAC-SHA256","keyId":"hostkey_01KZN6WCKWXGWPNJRZH2BXYDZ9","mac":"b997cd4adffb338504d845c89a45aeeceb12f57488ba8dd4f632c4eb92eca12d","boundFieldsDigest":"sha256:8be6da481dc8cd96a0e2fbb8c86903124a233aee5ca80ec21dafd881411b869b"}}
+\ No newline at end of file
+diff --git a/src-tauri/.audit/arcane/host-events/0000000000000003.json b/src-tauri/.audit/arcane/host-events/0000000000000003.json
+new file mode 100644
+index 00000000..fb78ca1a
+--- /dev/null
++++ b/src-tauri/.audit/arcane/host-events/0000000000000003.json
+@@ -0,0 +1 @@
++{"schemaVersion":1,"kind":"arcane-host-event-ledger-record","eventId":"hev_01M126VWM0DY21SRS9ZZ8YNF25","eventSequence":3,"previousDigest":"sha256:cb5a859b309cb2fac1db843f1b1126f31cd2fbdd61f8c3f317fc74309fe5fdcd","turnCorrelationDigest":null,"stopOrdinal":null,"adapter":"claude-code","eventType":"PostToolUse","sessionId":"13f903ef-f422-45c5-b49e-5a90f092a306","runId":null,"taskId":null,"contractId":null,"contractVersion":null,"contractDigest":null,"sourceRevision":null,"observedAuthority":null,"payloadDigest":"sha256:ddf6b13c323f80aa9da0f7a5d7094019dc4c250f577b5c980b5af3d3dc706e9f","observedAt":"2026-08-27T18:14:11.333Z","authentication":{"alg":"HMAC-SHA256","keyId":"hostkey_01KZN6WCKWXGWPNJRZH2BXYDZ9","mac":"9ba17e57c650034df5e09c3ff666576c90d95c69937936be1a766bff8d1d41c4","boundFieldsDigest":"sha256:8be6da481dc8cd96a0e2fbb8c86903124a233aee5ca80ec21dafd881411b869b"}}
+\ No newline at end of file
+diff --git a/src-tauri/.audit/arcane/host-events/0000000000000004.json b/src-tauri/.audit/arcane/host-events/0000000000000004.json
+new file mode 100644
+index 00000000..dcf95959
+--- /dev/null
++++ b/src-tauri/.audit/arcane/host-events/0000000000000004.json
+@@ -0,0 +1 @@
++{"schemaVersion":1,"kind":"arcane-host-event-ledger-record","eventId":"hev_01M126X52SKWZ1JG10PGSCDF83","eventSequence":4,"previousDigest":"sha256:2f9aea68181712fb5598a8c105d414e9d0fd85f92d644a94f714db660223d437","turnCorrelationDigest":null,"stopOrdinal":null,"adapter":"claude-code","eventType":"PreToolUse","sessionId":"13f903ef-f422-45c5-b49e-5a90f092a306","runId":null,"taskId":null,"contractId":null,"contractVersion":null,"contractDigest":null,"sourceRevision":null,"observedAuthority":null,"payloadDigest":"sha256:c8b963754321e92204852d4c66e1250fe2c9e3e6570ea89c82d92b854646a4be","observedAt":"2026-08-27T18:14:52.768Z","authentication":{"alg":"HMAC-SHA256","keyId":"hostkey_01KZN6WCKWXGWPNJRZH2BXYDZ9","mac":"6819f243ab625e3d1eac9a54c60972aca745afa978809941c401c29e5a5b5320","boundFieldsDigest":"sha256:8be6da481dc8cd96a0e2fbb8c86903124a233aee5ca80ec21dafd881411b869b"}}
+\ No newline at end of file
+diff --git a/src-tauri/.audit/arcane/host-events/0000000000000005.json b/src-tauri/.audit/arcane/host-events/0000000000000005.json
+new file mode 100644
+index 00000000..0854c9b3
+--- /dev/null
++++ b/src-tauri/.audit/arcane/host-events/0000000000000005.json
+@@ -0,0 +1 @@
++{"schemaVersion":1,"kind":"arcane-host-event-ledger-record","eventId":"hev_01M126X5K6W29ZSXAFZMDRW88Z","eventSequence":5,"previousDigest":"sha256:8baa24de1cfd0c94aefccf012706d370ea2506a51141ebfd8db4aa25b2dcccb6","turnCorrelationDigest":null,"stopOrdinal":null,"adapter":"claude-code","eventType":"PostToolUse","sessionId":"13f903ef-f422-45c5-b49e-5a90f092a306","runId":null,"taskId":null,"contractId":null,"contractVersion":null,"contractDigest":null,"sourceRevision":null,"observedAuthority":null,"payloadDigest":"sha256:eb0b5aa3842c9d0b0d54b31585c7920ca649949ec9cfa9f0bda79a49fc96ba24","observedAt":"2026-08-27T18:14:53.292Z","authentication":{"alg":"HMAC-SHA256","keyId":"hostkey_01KZN6WCKWXGWPNJRZH2BXYDZ9","mac":"c34fdcdf9381c7f87aabca249d23812f323da29cd1b2c536d57fc31cad35a179","boundFieldsDigest":"sha256:8be6da481dc8cd96a0e2fbb8c86903124a233aee5ca80ec21dafd881411b869b"}}
+\ No newline at end of file
+diff --git a/src-tauri/.audit/arcane/host-events/0000000000000006.json b/src-tauri/.audit/arcane/host-events/0000000000000006.json
+new file mode 100644
+index 00000000..37421b7d
+--- /dev/null
++++ b/src-tauri/.audit/arcane/host-events/0000000000000006.json
+@@ -0,0 +1 @@
++{"schemaVersion":1,"kind":"arcane-host-event-ledger-record","eventId":"hev_01M126XG412TWE35S4T471A9ZY","eventSequence":6,"previousDigest":"sha256:ae57b1c13eda10ab9bdc611205370e7da7923458088070e9026a7205a6f0d3de","turnCorrelationDigest":null,"stopOrdinal":null,"adapter":"claude-code","eventType":"PreToolUse","sessionId":"13f903ef-f422-45c5-b49e-5a90f092a306","runId":null,"taskId":null,"contractId":null,"contractVersion":null,"contractDigest":null,"sourceRevision":null,"observedAuthority":null,"payloadDigest":"sha256:126973d32420eb199b4ea6809cbc1c3e1df571087cd36754141b0ebc6206b65f","observedAt":"2026-08-27T18:15:04.070Z","authentication":{"alg":"HMAC-SHA256","keyId":"hostkey_01KZN6WCKWXGWPNJRZH2BXYDZ9","mac":"203ec8df49d50bb6a95dc1ff1fcafeed8be595ac42dfa00dd0df34f1f049cb70","boundFieldsDigest":"sha256:8be6da481dc8cd96a0e2fbb8c86903124a233aee5ca80ec21dafd881411b869b"}}
+\ No newline at end of file
+diff --git a/src-tauri/.audit/arcane/host-events/0000000000000007.json b/src-tauri/.audit/arcane/host-events/0000000000000007.json
+new file mode 100644
+index 00000000..85ab8d33
+--- /dev/null
++++ b/src-tauri/.audit/arcane/host-events/0000000000000007.json
+@@ -0,0 +1 @@
++{"schemaVersion":1,"kind":"arcane-host-event-ledger-record","eventId":"hev_01M126XGKG18XQRF2ZN087SBJV","eventSequence":7,"previousDigest":"sha256:1668ccfa0f1fe7e7430d6f1a60704e06bc82dbc7846bf5259846dadfa106858b","turnCorrelationDigest":null,"stopOrdinal":null,"adapter":"claude-code","eventType":"PostToolUse","sessionId":"13f903ef-f422-45c5-b49e-5a90f092a306","runId":null,"taskId":null,"contractId":null,"contractVersion":null,"contractDigest":null,"sourceRevision":null,"observedAuthority":null,"payloadDigest":"sha256:5c956156880c819f13be4113d9dfd1faf9cd649d3b133ab5ffd5f83b4674cf2b","observedAt":"2026-08-27T18:15:04.568Z","authentication":{"alg":"HMAC-SHA256","keyId":"hostkey_01KZN6WCKWXGWPNJRZH2BXYDZ9","mac":"52b255d9b0798f367e7364522d432ee70efe32a0ed362553f18e30ed9990b6b7","boundFieldsDigest":"sha256:8be6da481dc8cd96a0e2fbb8c86903124a233aee5ca80ec21dafd881411b869b"}}
+\ No newline at end of file
+diff --git a/src-tauri/.audit/arcane/host-events/0000000000000008.json b/src-tauri/.audit/arcane/host-events/0000000000000008.json
+new file mode 100644
+index 00000000..e44343a8
+--- /dev/null
++++ b/src-tauri/.audit/arcane/host-events/0000000000000008.json
+@@ -0,0 +1 @@
++{"schemaVersion":1,"kind":"arcane-host-event-ledger-record","eventId":"hev_01M126YTCCK69YTR4FJAMVZPHM","eventSequence":8,"previousDigest":"sha256:f9029a9563e5ab51ce809e227dc0014e6f00a66c5b82d1f41075216f21d77d18","turnCorrelationDigest":null,"stopOrdinal":null,"adapter":"claude-code","eventType":"PostToolUse","sessionId":"13f903ef-f422-45c5-b49e-5a90f092a306","runId":null,"taskId":null,"contractId":null,"contractVersion":null,"contractDigest":null,"sourceRevision":null,"observedAuthority":null,"payloadDigest":"sha256:b8da102fb3877c717e7b7b152994eebc6b10c9b65941ac2da8b11e7d8a10e560","observedAt":"2026-08-27T18:15:47.354Z","authentication":{"alg":"HMAC-SHA256","keyId":"hostkey_01KZN6WCKWXGWPNJRZH2BXYDZ9","mac":"20e7a70d6736d8e299a9b19540eb4cfd2e31accca0e619e4b208268623934510","boundFieldsDigest":"sha256:8be6da481dc8cd96a0e2fbb8c86903124a233aee5ca80ec21dafd881411b869b"}}
+\ No newline at end of file
+diff --git a/src-tauri/.audit/arcane/host-events/0000000000000009.json b/src-tauri/.audit/arcane/host-events/0000000000000009.json
+new file mode 100644
+index 00000000..c854f058
+--- /dev/null
++++ b/src-tauri/.audit/arcane/host-events/0000000000000009.json
+@@ -0,0 +1 @@
++{"schemaVersion":1,"kind":"arcane-host-event-ledger-record","eventId":"hev_01M126Z4KP5J201TWHFJTQH1RP","eventSequence":9,"previousDigest":"sha256:525589dffc1493a6175fa6d5b1e6ee917a1d1c922f527dee346368461f993b52","turnCorrelationDigest":null,"stopOrdinal":null,"adapter":"claude-code","eventType":"PreToolUse","sessionId":"13f903ef-f422-45c5-b49e-5a90f092a306","runId":null,"taskId":null,"contractId":null,"contractVersion":null,"contractDigest":null,"sourceRevision":null,"observedAuthority":null,"payloadDigest":"sha256:80af5675bdec448e755aee557bd00881d5ec4fa1f62c02ee063f619ab7437d6f","observedAt":"2026-08-27T18:15:57.828Z","authentication":{"alg":"HMAC-SHA256","keyId":"hostkey_01KZN6WCKWXGWPNJRZH2BXYDZ9","mac":"bfc0fb02cdeb5ba3ca4df957d87ca28425ca29fad453eb872fcf979eada53b74","boundFieldsDigest":"sha256:8be6da481dc8cd96a0e2fbb8c86903124a233aee5ca80ec21dafd881411b869b"}}
+\ No newline at end of file
+diff --git a/src-tauri/.audit/arcane/host-events/0000000000000010.json b/src-tauri/.audit/arcane/host-events/0000000000000010.json
+new file mode 100644
+index 00000000..e0575977
+--- /dev/null
++++ b/src-tauri/.audit/arcane/host-events/0000000000000010.json
+@@ -0,0 +1 @@
++{"schemaVersion":1,"kind":"arcane-host-event-ledger-record","eventId":"hev_01M126Z6YKX090F3NBQJW0J86C","eventSequence":10,"previousDigest":"sha256:ec49642024501e02f7d90c089fe3af37b6af1c8c584e4a4d840fbbdb3f86fa9d","turnCorrelationDigest":null,"stopOrdinal":null,"adapter":"claude-code","eventType":"PostToolUse","sessionId":"13f903ef-f422-45c5-b49e-5a90f092a306","runId":null,"taskId":null,"contractId":null,"contractVersion":null,"contractDigest":null,"sourceRevision":null,"observedAuthority":null,"payloadDigest":"sha256:8c513f848fa5af2b9e3a1022c37f9425c3db914bbf0cb48aa5e57d2e17352807","observedAt":"2026-08-27T18:16:00.222Z","authentication":{"alg":"HMAC-SHA256","keyId":"hostkey_01KZN6WCKWXGWPNJRZH2BXYDZ9","mac":"82eb4bb12bf46990ba16ef0ca2ad41815851fa8904b1e555b932894af48ef053","boundFieldsDigest":"sha256:8be6da481dc8cd96a0e2fbb8c86903124a233aee5ca80ec21dafd881411b869b"}}
+\ No newline at end of file
+diff --git a/src-tauri/.audit/arcane/host-events/0000000000000011.json b/src-tauri/.audit/arcane/host-events/0000000000000011.json
+new file mode 100644
+index 00000000..8d10b7d4
+--- /dev/null
++++ b/src-tauri/.audit/arcane/host-events/0000000000000011.json
+@@ -0,0 +1 @@
++{"schemaVersion":1,"kind":"arcane-host-event-ledger-record","eventId":"hev_01M127044FGJEJ8SGBTEF2H9V9","eventSequence":11,"previousDigest":"sha256:e4aab01e9a79e3ce56a0367e954f476d3223c5f9e17f992110e4068eebf62e7c","turnCorrelationDigest":null,"stopOrdinal":null,"adapter":"claude-code","eventType":"PostToolUse","sessionId":"13f903ef-f422-45c5-b49e-5a90f092a306","runId":null,"taskId":null,"contractId":null,"contractVersion":null,"contractDigest":null,"sourceRevision":null,"observedAuthority":null,"payloadDigest":"sha256:4f2309fdb380c1608ddb4d64e0012ddaf0b61e53e20910c275b0b7199ee6d342","observedAt":"2026-08-27T18:16:30.106Z","authentication":{"alg":"HMAC-SHA256","keyId":"hostkey_01KZN6WCKWXGWPNJRZH2BXYDZ9","mac":"83ec2ebeb85287b8f6ca709078e6397b860afb0c6aae48fa5cda356c7a307899","boundFieldsDigest":"sha256:8be6da481dc8cd96a0e2fbb8c86903124a233aee5ca80ec21dafd881411b869b"}}
+\ No newline at end of file
+diff --git a/src-tauri/.audit/arcane/host-events/0000000000000012.json b/src-tauri/.audit/arcane/host-events/0000000000000012.json
+new file mode 100644
+index 00000000..2a758e58
+--- /dev/null
++++ b/src-tauri/.audit/arcane/host-events/0000000000000012.json
+@@ -0,0 +1 @@
++{"schemaVersion":1,"kind":"arcane-host-event-ledger-record","eventId":"hev_01M1271BGYK9JJPDSGDCW5KGY2","eventSequence":12,"previousDigest":"sha256:ae3d4871f3381a4972e26cfedc1dd2bc9affea254cefee930f2f5dfb50cc4bf9","turnCorrelationDigest":null,"stopOrdinal":1,"adapter":"claude-code","eventType":"Stop","sessionId":"13f903ef-f422-45c5-b49e-5a90f092a306","runId":null,"taskId":null,"contractId":null,"contractVersion":null,"contractDigest":null,"sourceRevision":null,"observedAuthority":null,"payloadDigest":"sha256:47547ba7b013df9533f1960deeefa45bf39648e00ab7d4ee2627127c2b28dd31","observedAt":"2026-08-27T18:17:10.448Z","authentication":{"alg":"HMAC-SHA256","keyId":"hostkey_01KZN6WCKWXGWPNJRZH2BXYDZ9","mac":"511d67b96dc2157d5c46383c7da1e3bc28bebb9291476d6cf41a0eb302724446","boundFieldsDigest":"sha256:8be6da481dc8cd96a0e2fbb8c86903124a233aee5ca80ec21dafd881411b869b"}}
+\ No newline at end of file
+diff --git a/src-tauri/.audit/arcane/host-events/head.json b/src-tauri/.audit/arcane/host-events/head.json
+new file mode 100644
+index 00000000..59bf8217
+--- /dev/null
++++ b/src-tauri/.audit/arcane/host-events/head.json
+@@ -0,0 +1 @@
++{"kind":"arcane-host-event-ledger-head","eventSequence":12,"digest":"sha256:a88adbbf0893a2fad476bb22746a6f043ca40b86a14bf0cbb36968bc8c7b266e","authentication":{"alg":"HMAC-SHA256","keyId":"hostkey_01KZN6WCKWXGWPNJRZH2BXYDZ9","mac":"64c35888aeb8f365646a6ac0e5c48c2a740840be85785e0d23f2abf21dc7a2be","boundFieldsDigest":"sha256:070865bf9fde1e1f09c3dc2337c6d66a1cd0b6adf07899f4ab0cc393682d5cb0"}}
+\ No newline at end of file
+diff --git a/src-tauri/.audit/arcane/pre-effect-correlations/22641155ba92da08ba9eb62c31f8c9bbbbac63e0cfd8e48a4c6fd25f6905a439.json b/src-tauri/.audit/arcane/pre-effect-correlations/22641155ba92da08ba9eb62c31f8c9bbbbac63e0cfd8e48a4c6fd25f6905a439.json
+new file mode 100644
+index 00000000..9663d254
+--- /dev/null
++++ b/src-tauri/.audit/arcane/pre-effect-correlations/22641155ba92da08ba9eb62c31f8c9bbbbac63e0cfd8e48a4c6fd25f6905a439.json
+@@ -0,0 +1 @@
++{"requestId":"req_01M126XG7EZ8Q18W7R9T1A97QA"}
+\ No newline at end of file
+diff --git a/src-tauri/.audit/arcane/pre-effect-correlations/2c93ab654f2272a82ff6132d4f9cd0e6dd531ad29f9422273f20d1234ab20ab1.json b/src-tauri/.audit/arcane/pre-effect-correlations/2c93ab654f2272a82ff6132d4f9cd0e6dd531ad29f9422273f20d1234ab20ab1.json
+new file mode 100644
+index 00000000..62a80b74
+--- /dev/null
++++ b/src-tauri/.audit/arcane/pre-effect-correlations/2c93ab654f2272a82ff6132d4f9cd0e6dd531ad29f9422273f20d1234ab20ab1.json
+@@ -0,0 +1 @@
++{"requestId":"req_01M126Z4PD3ESGT9CAP3KRPEE3"}
+\ No newline at end of file
+diff --git a/src-tauri/.audit/arcane/pre-effect-correlations/7586e4b4676f559c09b0d4eda92751ad726ba73d017f09adb7fd2b8e4bf7e0d5.json b/src-tauri/.audit/arcane/pre-effect-correlations/7586e4b4676f559c09b0d4eda92751ad726ba73d017f09adb7fd2b8e4bf7e0d5.json
+new file mode 100644
+index 00000000..3b88d82b
+--- /dev/null
++++ b/src-tauri/.audit/arcane/pre-effect-correlations/7586e4b4676f559c09b0d4eda92751ad726ba73d017f09adb7fd2b8e4bf7e0d5.json
+@@ -0,0 +1 @@
++{"requestId":"req_01M126X549NGMZF5XPWEW4S5PE"}
+\ No newline at end of file
+diff --git a/src-tauri/.audit/arcane/pre-effect-correlations/a78e1fd4676510169ada0da647d62fd0a339b84172bc7f4c9e60fcad76c5bc3f.json b/src-tauri/.audit/arcane/pre-effect-correlations/a78e1fd4676510169ada0da647d62fd0a339b84172bc7f4c9e60fcad76c5bc3f.json
+new file mode 100644
+index 00000000..18a49e6a
+--- /dev/null
++++ b/src-tauri/.audit/arcane/pre-effect-correlations/a78e1fd4676510169ada0da647d62fd0a339b84172bc7f4c9e60fcad76c5bc3f.json
+@@ -0,0 +1 @@
++{"requestId":"req_01M126VRTWB7Y95R44J0EE5ET0"}
+\ No newline at end of file
+diff --git a/src-tauri/.audit/arcane/receipts/chain-head.json b/src-tauri/.audit/arcane/receipts/chain-head.json
+new file mode 100644
+index 00000000..5d659352
+--- /dev/null
++++ b/src-tauri/.audit/arcane/receipts/chain-head.json
+@@ -0,0 +1 @@
++{"sequence":5,"entryDigest":"sha256:09389898a7f816d6a179be5dbc2d336299d722f444bbaab025c516512de0969b"}
+diff --git a/src-tauri/.audit/arcane/receipts/quarantine.jsonl b/src-tauri/.audit/arcane/receipts/quarantine.jsonl
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/src-tauri/.audit/arcane/receipts/receipts.jsonl b/src-tauri/.audit/arcane/receipts/receipts.jsonl
+new file mode 100644
+index 00000000..db741b05
+--- /dev/null
++++ b/src-tauri/.audit/arcane/receipts/receipts.jsonl
+@@ -0,0 +1,5 @@
++{"sequence":1,"at":"2026-08-27T18:13:28.934Z","recordDigest":"sha256:7f1be287347bf6a9ce6c2b6ce4ee5d10e56bddd0e20b5f2cee0b822b3ba75389","prevDigest":null,"record":{"schema":"execution-trajectory-event.v1","kind":"architecture-trajectory-event","event_id":"art_01M126TK75BECFBJR73X1DQN9Q","sequence":1,"occurred_at":"2026-08-27T18:13:28.933Z","objective_lineage_id":"host:sha256:0c8352ddb9e5eac363b185a97920a39138702c687e97beccf78dd84eb9ff9ae1","intent_epoch":1,"continuation_epoch":1,"execution_id":"host:13f903ef-f422-45c5-b49e-5a90f092a306","repository_id":"workspace:sha256:428bc2dd0e08fa900112bfc569fba2a673d10bb63d3ba7884d7fe68347bf693b","actor_role":"host","phase":"route","event_type":"ROUTE_CLASSIFIED","payload":{"schema":"architecture-route.v1","significant":false,"matched_significance_facts":[],"objective":"sufficient","optimize_axis":null,"depth":"D0","rigor":"lite","effect_classification":{"declared_type":null,"matched_rule":"safe_default","basis":"ambiguous","door":"authority_sensitive"}},"acceptance_status":"ACCEPTED","acceptance_ids":[],"decision_ids":[],"finding_ids":[],"input_fingerprint":"sha256:0873871e10d1e5985509a98b4c614500f30abf002f0e01f353bbbd05c5ae725b","output_refs":[],"checkpoint_ref":null,"cost_delta":{},"retry_class":"none","terminal_reason":null,"privacy_class":"metadata","predecessor_digest":null,"resulting_state_fingerprint":"sha256:4f2524d148ec283359de81a42fa307d8117e2326604e232fc6b4690b498757f5","authentication":{"alg":"HMAC-SHA256","keyId":"hostkey_01KZN6WCKWXGWPNJRZH2BXYDZ9","mac":"617f0b8776d26204a91798ef674c193e312172efea30b8ffdbc540213a8a4cf9","macDomain":"arcane-architecture-event-v1","boundFieldsDigest":"sha256:f40fe882c89ee80217e481f53c3bf3ccdf3c1dc4d714f066344a30eae9818bb1"}}}
++{"sequence":2,"at":"2026-08-27T18:13:28.937Z","recordDigest":"sha256:9b6e3fc1b1312a9763fc521dbf4e1c20de43ad620191d095f86258a96faba03a","prevDigest":"sha256:feb1d1fcc5a8edd1eee80e169c7c5b0c43f47976cb6e3ab9dc36d63108db6335","record":{"schema":"execution-trajectory-event.v1","kind":"architecture-trajectory-event","event_id":"art_01M126TK78S8CYXDZ7Q288TKRF","sequence":2,"occurred_at":"2026-08-27T18:13:28.936Z","objective_lineage_id":"host:sha256:0c8352ddb9e5eac363b185a97920a39138702c687e97beccf78dd84eb9ff9ae1","intent_epoch":1,"continuation_epoch":1,"execution_id":"host:13f903ef-f422-45c5-b49e-5a90f092a306","repository_id":"workspace:sha256:428bc2dd0e08fa900112bfc569fba2a673d10bb63d3ba7884d7fe68347bf693b","actor_role":"host","phase":"route","event_type":"ARCHITECTURE_TRANSITIONED","payload":{"from":"UNROUTED","to":"TAILORED"},"acceptance_status":"ACCEPTED","acceptance_ids":[],"decision_ids":[],"finding_ids":[],"input_fingerprint":"sha256:0873871e10d1e5985509a98b4c614500f30abf002f0e01f353bbbd05c5ae725b","output_refs":[],"checkpoint_ref":null,"cost_delta":{},"retry_class":"none","terminal_reason":null,"privacy_class":"metadata","predecessor_digest":"sha256:7f1be287347bf6a9ce6c2b6ce4ee5d10e56bddd0e20b5f2cee0b822b3ba75389","resulting_state_fingerprint":"sha256:81aaf8a2895d1edd27c45746794eb0be1ebac302b623792df1c3363d5faf14bc","authentication":{"alg":"HMAC-SHA256","keyId":"hostkey_01KZN6WCKWXGWPNJRZH2BXYDZ9","mac":"5e35605cc2e4bff00b4b4d13cfc418e60ae13ba6fa1a2a062a5e8d38e0c32b38","macDomain":"arcane-architecture-event-v1","boundFieldsDigest":"sha256:f40fe882c89ee80217e481f53c3bf3ccdf3c1dc4d714f066344a30eae9818bb1"}}}
++{"sequence":3,"at":"2026-08-27T18:14:07.464Z","recordDigest":"sha256:1dc1bbec6727ff7e1a4f3a8a0ea3488036ccb7e996479ee8f05243e8816947de","prevDigest":"sha256:d3c0c73c26183d1236b2cfd9db005cf23cdb65542b04760ce33f60dc6b337c1c","record":{"schema":"execution-trajectory-event.v1","kind":"architecture-trajectory-event","event_id":"art_01M126VRV7HGK2H02N1FKY6TX9","sequence":3,"occurred_at":"2026-08-27T18:14:07.463Z","objective_lineage_id":"host:sha256:0c8352ddb9e5eac363b185a97920a39138702c687e97beccf78dd84eb9ff9ae1","intent_epoch":1,"continuation_epoch":1,"execution_id":"host:13f903ef-f422-45c5-b49e-5a90f092a306","repository_id":"workspace:sha256:428bc2dd0e08fa900112bfc569fba2a673d10bb63d3ba7884d7fe68347bf693b","actor_role":"host","phase":"execute","event_type":"EXECUTION_EPISODE_TRANSITIONED","payload":{"from":"PENDING","to":"QUEUED"},"acceptance_status":"ACCEPTED","acceptance_ids":[],"decision_ids":[],"finding_ids":[],"input_fingerprint":"sha256:7750ddf144cc9578219773c24056ab1f2a2051f84e18a00dadf63d176c76a6d3","output_refs":[],"checkpoint_ref":null,"cost_delta":{},"retry_class":"none","terminal_reason":null,"privacy_class":"metadata","predecessor_digest":"sha256:9b6e3fc1b1312a9763fc521dbf4e1c20de43ad620191d095f86258a96faba03a","resulting_state_fingerprint":"sha256:fa036f4678dcf69681996cd6e3a4f5d9ad4d8681818d9e0b31aece96579e75ba","authentication":{"alg":"HMAC-SHA256","keyId":"hostkey_01KZN6WCKWXGWPNJRZH2BXYDZ9","mac":"83a78a09d0556d292cf2ded012c6472b47042969232c235c7a57d4310485d638","macDomain":"arcane-architecture-event-v1","boundFieldsDigest":"sha256:f40fe882c89ee80217e481f53c3bf3ccdf3c1dc4d714f066344a30eae9818bb1"}}}
++{"sequence":4,"at":"2026-08-27T18:14:07.467Z","recordDigest":"sha256:0518389272e83e3cb4ae5a08e7aa6b3dc98ea98afb886b161a7956ffe7bf726a","prevDigest":"sha256:66fe81b45444b788d36a18da29064782f001abe9d7fd6c05c32b9e677566f57c","record":{"schema":"execution-trajectory-event.v1","kind":"architecture-trajectory-event","event_id":"art_01M126VRVBGR3BP6G1Q2B3MGQ2","sequence":4,"occurred_at":"2026-08-27T18:14:07.467Z","objective_lineage_id":"host:sha256:0c8352ddb9e5eac363b185a97920a39138702c687e97beccf78dd84eb9ff9ae1","intent_epoch":1,"continuation_epoch":1,"execution_id":"host:13f903ef-f422-45c5-b49e-5a90f092a306","repository_id":"workspace:sha256:428bc2dd0e08fa900112bfc569fba2a673d10bb63d3ba7884d7fe68347bf693b","actor_role":"host","phase":"execute","event_type":"EXECUTION_EPISODE_TRANSITIONED","payload":{"from":"QUEUED","to":"RUNNING"},"acceptance_status":"ACCEPTED","acceptance_ids":[],"decision_ids":[],"finding_ids":[],"input_fingerprint":"sha256:7750ddf144cc9578219773c24056ab1f2a2051f84e18a00dadf63d176c76a6d3","output_refs":[],"checkpoint_ref":null,"cost_delta":{},"retry_class":"none","terminal_reason":null,"privacy_class":"metadata","predecessor_digest":"sha256:1dc1bbec6727ff7e1a4f3a8a0ea3488036ccb7e996479ee8f05243e8816947de","resulting_state_fingerprint":"sha256:6f29591520b0b5db31cff8fea9af251334d46db233848d693e93977871437272","authentication":{"alg":"HMAC-SHA256","keyId":"hostkey_01KZN6WCKWXGWPNJRZH2BXYDZ9","mac":"f72453e2c20c0104545f9910fcbc8f9d2d388129dbc886abddc9c503e85afc6b","macDomain":"arcane-architecture-event-v1","boundFieldsDigest":"sha256:f40fe882c89ee80217e481f53c3bf3ccdf3c1dc4d714f066344a30eae9818bb1"}}}
++{"sequence":5,"at":"2026-08-27T18:17:10.542Z","recordDigest":"sha256:00bd55e525bd038fc0d7a457b588b5f56382827e4599dadd12dd76a7f345722b","prevDigest":"sha256:c38eb8d0c4a7006f892d8a06a0b99eaeb53e9d884dbb4ed8e446c4cb2fed5406","record":{"schema":"execution-trajectory-event.v1","kind":"architecture-trajectory-event","event_id":"art_01M1271BMD0M65415XAM6K6MWQ","sequence":5,"occurred_at":"2026-08-27T18:17:10.541Z","objective_lineage_id":"host:sha256:0c8352ddb9e5eac363b185a97920a39138702c687e97beccf78dd84eb9ff9ae1","intent_epoch":1,"continuation_epoch":1,"execution_id":"host:13f903ef-f422-45c5-b49e-5a90f092a306","repository_id":"workspace:sha256:428bc2dd0e08fa900112bfc569fba2a673d10bb63d3ba7884d7fe68347bf693b","actor_role":"host","phase":"close","event_type":"EXECUTION_EPISODE_TRANSITIONED","payload":{"from":"RUNNING","to":"SUCCEEDED"},"acceptance_status":"ACCEPTED","acceptance_ids":[],"decision_ids":[],"finding_ids":[],"input_fingerprint":"sha256:85c2f4f6c9489b03312300a6adefa5c8e5ae4f19bdf28b2905049a62cf83284f","output_refs":[],"checkpoint_ref":null,"cost_delta":{},"retry_class":"none","terminal_reason":null,"privacy_class":"metadata","predecessor_digest":"sha256:0518389272e83e3cb4ae5a08e7aa6b3dc98ea98afb886b161a7956ffe7bf726a","resulting_state_fingerprint":"sha256:6fd2e0297bb76ac8f9d49d47400a107e8ccef0023e79824319e3b74efa3f6e7c","authentication":{"alg":"HMAC-SHA256","keyId":"hostkey_01KZN6WCKWXGWPNJRZH2BXYDZ9","mac":"9a92958442b18ad19b568e79aa424ab9a56b52ca79fc844d9322d5ed87763793","macDomain":"arcane-architecture-event-v1","boundFieldsDigest":"sha256:f40fe882c89ee80217e481f53c3bf3ccdf3c1dc4d714f066344a30eae9818bb1"}}}

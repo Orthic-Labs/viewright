@@ -1,0 +1,674 @@
+# stash@{1} e2d43c92875655314cd7db529e481cebc110c7bd
+# message: On main: Mac fleet preservation 20261004T021910
+# base: 7cff4405cde854a9e51badd8abfb6dad50bb63ef 2026-10-04 01:45:33 +0530 Version sidebar name fix as 0.1.139
+# also on origin as mac-stash-backup/2026-10-11-1
+# tracked changes against the base:
+diff --git a/src-tauri/Cargo.toml b/src-tauri/Cargo.toml
+index 89c268a8..b15fd0eb 100644
+--- a/src-tauri/Cargo.toml
++++ b/src-tauri/Cargo.toml
+@@ -34,7 +34,7 @@ qa-native = ["dep:tauri-plugin-wdio-webdriver", "tauri/custom-protocol"]
+ # `devtools` enables the WebView2/Chromium inspector (F12) in RELEASE builds, not just debug — gives
+ # real CDP-backed inspect/live-edit on both the disk-HTML and localhost previews. Note: on macOS this
+ # uses a private API, so a macOS App Store build must drop it (ViewRight ships direct-download, so OK).
+-tauri = { version = "2.11.5", features = ["devtools"] }
++tauri = { version = "2.11.5", features = ["devtools", "macos-private-api"] }
+ tauri-plugin-wdio-webdriver = { version = "1.4.0", optional = true }
+ tauri-plugin-dialog = "2.7.3"
+ tauri-plugin-single-instance = "2.4.4"
+diff --git a/src-tauri/tauri.macos.conf.json b/src-tauri/tauri.macos.conf.json
+index 3f6eeb29..3483cf59 100644
+--- a/src-tauri/tauri.macos.conf.json
++++ b/src-tauri/tauri.macos.conf.json
+@@ -16,20 +16,39 @@
+         "decorations": true,
+         "titleBarStyle": "Overlay",
+         "hiddenTitle": true,
+-        "dragDropEnabled": true
++        "dragDropEnabled": true,
++        "transparent": true,
++        "windowEffects": {
++          "effects": [
++            "sidebar"
++          ],
++          "state": "followsWindowActiveState"
++        }
+       }
+-    ]
++    ],
++    "macOSPrivateApi": true
+   },
+   "bundle": {
+-    "targets": ["dmg"],
++    "targets": [
++      "dmg"
++    ],
+     "macOS": {
+       "signingIdentity": "Developer ID Application: Adrian D'souza (6KLGD3LLKF)",
+       "hardenedRuntime": true,
+       "dmg": {
+         "background": "dmg/background.tiff",
+-        "windowSize": { "width": 660, "height": 400 },
+-        "appPosition": { "x": 158, "y": 231 },
+-        "applicationFolderPosition": { "x": 492, "y": 231 }
++        "windowSize": {
++          "width": 660,
++          "height": 400
++        },
++        "appPosition": {
++          "x": 158,
++          "y": 231
++        },
++        "applicationFolderPosition": {
++          "x": 492,
++          "y": 231
++        }
+       }
+     }
+   }
+diff --git a/src/app/App.tsx b/src/app/App.tsx
+index 3c1b9566..6329d25d 100644
+--- a/src/app/App.tsx
++++ b/src/app/App.tsx
+@@ -810,7 +810,7 @@ export function App() {
+ 
+   return (
+     <div
+-      className="flex h-full w-full bg-[var(--chrome)] text-paper"
++      className="vr-app-root flex h-full w-full bg-[var(--chrome)] text-paper"
+       onDragEnter={(e) => {
+         if (hasFileDrag(e.dataTransfer?.types)) {
+           e.preventDefault();
+diff --git a/src/app/CommandPalette.tsx b/src/app/CommandPalette.tsx
+index 7f763e4b..be09c9d4 100644
+--- a/src/app/CommandPalette.tsx
++++ b/src/app/CommandPalette.tsx
+@@ -85,7 +85,7 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
+       <div
+         role="dialog"
+         aria-label="Command palette"
+-        className={`vr-pop vr-pop-modal w-[680px] max-w-[92vw] overflow-hidden rounded-[28px] border border-line bg-panel-2 shadow-[0_24px_70px_rgb(0_0_0/0.4)] ${closing ? "vr-pop-exit" : ""}`}
++        className={`vr-pop vr-pop-modal vr-glass-panel w-[680px] max-w-[92vw] overflow-hidden rounded-[28px] ${closing ? "vr-pop-exit" : ""}`}
+         onClick={(e) => e.stopPropagation()}
+       >
+         <div className="flex h-[62px] items-center gap-3 border-b border-line px-5">
+diff --git a/src/app/DocActionBar.tsx b/src/app/DocActionBar.tsx
+index 5b9cd84e..000f6f2c 100644
+--- a/src/app/DocActionBar.tsx
++++ b/src/app/DocActionBar.tsx
+@@ -213,7 +213,7 @@ function NativeDocumentMenus(
+ 
+ export const DocumentModeControls = memo(DocumentModeControlsImpl);
+ 
+-// Right-side toolbar controls group into 38px capsules (.vr-capsule): solid panel token, hairline
++// Right-side toolbar controls group into 38px capsules (.vr-capsule): frosted panel glass, hairline
+ // border, soft shadow. The switch inside is a 32px round pill; its active state is the primary
+ // token at ~14% fill with the accent foreground (text-copper-hi resolves to paper inside chrome).
+ function DocumentModeControlsImpl({
+diff --git a/src/app/shell/DocumentTools.tsx b/src/app/shell/DocumentTools.tsx
+index bb90822e..179ea3f3 100644
+--- a/src/app/shell/DocumentTools.tsx
++++ b/src/app/shell/DocumentTools.tsx
+@@ -1,14 +1,13 @@
+-// Wave 3 right-hand toolbar capsule: the "Aa" text-appearance popover (text formats) and the Info
++// Wave 3 right-hand toolbar capsule: the "Aa" text-size popover (text formats) and the Info
+ // inspector toggle. Sits in the title bar's right pill area next to the per-format mode controls.
+-// The Aa popover applies the single theme choice through the same `update({ themeId })` the
+-// Settings → Theme picker uses (which clears accent overrides), and steps the same
+-// per-surface zoom setting the Ctrl/Cmd+wheel handler in useDocumentZoom drives.
++// The Aa popover is document-only: it steps the same per-surface zoom setting the Ctrl/Cmd+wheel
++// handler in useDocumentZoom drives. App-wide look (theme, interface font) lives in the sidebar
++// footer's Appearance menu and Settings → Theme — not here.
+ import { memo, useCallback, useLayoutEffect, useRef, useState } from "react";
+ import { SidebarSimple } from "@phosphor-icons/react/dist/icons/SidebarSimple";
+ import { TextAa } from "@phosphor-icons/react/dist/icons/TextAa";
+ import type { LoadedDocument, ViewMode } from "../../documents/types";
+-import { resolveTheme, useSettings } from "../../settings/settings";
+-import { THEMES } from "../../settings/themes";
++import { useSettings } from "../../settings/settings";
+ import { useModalDismiss } from "../useModalDismiss";
+ 
+ // Formats whose reading/source text the shell's zoom settings actually size. HTML's interactive
+@@ -71,8 +70,8 @@ function TextAppearanceButton({ doc, view }: { doc: LoadedDocument; view: ViewMo
+         type="button"
+         aria-haspopup="dialog"
+         aria-expanded={open}
+-        aria-label="Text size and theme"
+-        title="Text size and theme"
++        aria-label="Text size"
++        title="Text size"
+         onClick={() => (open ? close() : setOpen(true))}
+         className={`${capsuleBtn} ${
+           open ? "bg-copper/[0.14] text-copper-hi" : "text-muted-2 hover:bg-ink/40 hover:text-paper"
+@@ -118,59 +117,17 @@ function AppearancePopover({
+   const step = (delta: number) =>
+     update({ [zoomKey]: Math.max(min, Math.min(max, current + delta)) });
+ 
+-  // One theme choice applies to shell and body together; ring the resolved theme's swatch.
+-  const appliedId = resolveTheme(settings).id;
+-
+   return (
+     <>
+       <div className="no-print fixed inset-0 z-[55]" onClick={close} aria-hidden />
+       <div
+         ref={panelRef}
+         role="dialog"
+-        aria-label="Text size and theme"
++        aria-label="Text size"
+         tabIndex={-1}
+-        className={`vr-pop vr-pop-menu-tr${closing ? " vr-pop-exit" : ""} no-print absolute right-0 top-[calc(100%+8px)] z-[60] w-[300px] rounded-[18px] border border-line bg-panel-2 p-3.5 shadow-2xl outline-none`}
++        className={`vr-pop vr-pop-menu-tr${closing ? " vr-pop-exit" : ""} no-print vr-glass-panel absolute right-0 top-[calc(100%+8px)] z-[60] w-[220px] rounded-[18px] p-3.5 outline-none`}
+       >
+-        <h4 className="mb-1.5 font-sans text-[11px] font-semibold text-muted-2">Theme</h4>
+-        <div className="grid grid-cols-4 gap-1">
+-          {THEMES.map((theme) => {
+-            const on = appliedId === theme.id;
+-            const t = theme.tokens;
+-            return (
+-              <button
+-                key={theme.id}
+-                type="button"
+-                aria-label={`Theme: ${theme.name}`}
+-                aria-pressed={on}
+-                title={theme.name}
+-                onClick={() => update({ themeId: theme.id })}
+-                className="vr-press vr-focus flex min-w-0 flex-col items-center gap-1 rounded-lg px-0.5 py-1 hover:bg-paper/5"
+-              >
+-                <span
+-                  aria-hidden
+-                  className="grid h-9 w-9 place-items-center rounded-full font-serif text-[15px] leading-none"
+-                  style={{
+-                    background: t.ink,
+-                    color: t.paper,
+-                    boxShadow: `inset 0 0 0 0.5px ${t.line}${
+-                      on ? ", 0 0 0 2px var(--panel-2), 0 0 0 4px var(--copper)" : ""
+-                    }`,
+-                  }}
+-                >
+-                  Aa
+-                </span>
+-                <span
+-                  className={`w-full truncate text-center font-sans text-[10px] leading-tight ${
+-                    on ? "text-paper" : "text-muted-2"
+-                  }`}
+-                >
+-                  {theme.name}
+-                </span>
+-              </button>
+-            );
+-          })}
+-        </div>
+-        <h4 className="mb-1.5 mt-3 font-sans text-[11px] font-semibold text-muted-2">Text size</h4>
++        <h4 className="mb-1.5 font-sans text-[11px] font-semibold text-muted-2">Text size</h4>
+         <div className="flex h-10 overflow-hidden rounded-xl bg-paper/5">
+           <button
+             type="button"
+diff --git a/src/app/shell/InfoInspector.tsx b/src/app/shell/InfoInspector.tsx
+index c79c1ef4..03e775e4 100644
+--- a/src/app/shell/InfoInspector.tsx
++++ b/src/app/shell/InfoInspector.tsx
+@@ -51,7 +51,7 @@ function InfoInspectorImpl({
+         e.stopPropagation();
+         onClose();
+       }}
+-      className="no-print flex w-[280px] shrink-0 flex-col border-l border-line bg-panel"
++      className="no-print vr-glass-panel flex w-[280px] shrink-0 flex-col"
+     >
+       <div className="flex h-11 shrink-0 items-center justify-between pl-4 pr-2">
+         <h2 className="font-sans text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-2">
+diff --git a/src/app/sidebar/SidebarDocumentMenu.tsx b/src/app/sidebar/SidebarDocumentMenu.tsx
+index 189ebf8a..ca292d96 100644
+--- a/src/app/sidebar/SidebarDocumentMenu.tsx
++++ b/src/app/sidebar/SidebarDocumentMenu.tsx
+@@ -67,7 +67,7 @@ export function DocumentMenu({
+       <div
+         role="menu"
+         aria-label={`${titleFor(doc)} tab options`}
+-        className={`vr-pop vr-pop-menu-tl${closing ? " vr-pop-exit" : ""} no-print fixed z-[55] overflow-x-hidden overflow-y-auto rounded-lg border border-line bg-panel-2 py-0.5 shadow-2xl`}
++        className={`vr-pop vr-pop-menu-tl${closing ? " vr-pop-exit" : ""} no-print vr-glass-panel fixed z-[55] overflow-x-hidden overflow-y-auto rounded-lg py-0.5`}
+         style={position}
+       >
+         <MenuItem compact onClick={run(() => onActivate(doc.path))}>
+diff --git a/src/app/sidebar/SidebarPrimitives.tsx b/src/app/sidebar/SidebarPrimitives.tsx
+index 7484c8d3..844cf045 100644
+--- a/src/app/sidebar/SidebarPrimitives.tsx
++++ b/src/app/sidebar/SidebarPrimitives.tsx
+@@ -66,7 +66,7 @@ export function Popover({
+       <div className="no-print fixed inset-0 z-30" onClick={close} />
+       <div
+         role="menu"
+-        className={`vr-pop vr-pop-menu-tr${closing ? " vr-pop-exit" : ""} no-print absolute z-40 overflow-hidden rounded-lg border border-line bg-panel-2 py-1 shadow-2xl ${className}`}
++        className={`vr-pop vr-pop-menu-tr${closing ? " vr-pop-exit" : ""} no-print vr-glass-panel absolute z-40 overflow-hidden rounded-lg py-1 ${className}`}
+       >
+         {children}
+       </div>
+diff --git a/src/documents/toolbarPrimitives.tsx b/src/documents/toolbarPrimitives.tsx
+index ae79c90d..2534c2bf 100644
+--- a/src/documents/toolbarPrimitives.tsx
++++ b/src/documents/toolbarPrimitives.tsx
+@@ -287,7 +287,7 @@ export function Dropdown({
+               minWidth: panelWidth ?? Math.max(minWidth, pos.minW),
+               maxWidth: "calc(100vw - 16px)",
+             }}
+-            className="no-print z-[100] max-h-72 w-max overflow-y-auto rounded-lg border border-line bg-panel-2 py-1 font-sans text-[11px] shadow-xl"
++            className="no-print vr-glass-panel z-[100] max-h-72 w-max overflow-y-auto rounded-lg py-1 font-sans text-[11px]"
+           >
+             {children(() => setOpen(false))}
+           </div>,
+diff --git a/src/main.tsx b/src/main.tsx
+index 82ee75c0..22f8e477 100644
+--- a/src/main.tsx
++++ b/src/main.tsx
+@@ -5,9 +5,10 @@ import { ErrorBoundary } from "./app/ErrorBoundary";
+ import { isPrintPreviewWindow, mountPrintPreviewWindow } from "./app/PrintPreviewWindow";
+ import { SettingsProvider } from "./settings/settings";
+ import { installDiagnostics } from "./state/diagnostics";
+-import { installExternalLinkGuard } from "./state/tauriBridge";
++import { installExternalLinkGuard, inTauri } from "./state/tauriBridge";
+ import { installNativeContextMenuBlocker } from "./state/contextMenu";
+ import { installResourceCensusDevHook } from "./app/resourceCensusDev";
++import { isMac, isWindows, VR_WINDOWS_MATERIAL } from "./platform";
+ import "./styles/index.css";
+ 
+ installDiagnostics();
+@@ -15,6 +16,28 @@ installExternalLinkGuard();
+ installNativeContextMenuBlocker();
+ installResourceCensusDevHook();
+ 
++// Native window material flag: macOS Tauri builds get the vibrancy-backed see-through chrome;
++// Windows joins only when VR_WINDOWS_MATERIAL flips with its Mica support. `?qaMaterial=mac|win`
++// previews the treatment in browser QA (dev/QA builds only — same gate as qaPlatform in
++// platform.ts), and outside Tauri it also marks data-vr-qa-desktop so index.css paints a sample
++// desktop behind the transparent chrome for screenshots.
++function installWindowMaterialFlag() {
++  const qaBuild = import.meta.env.DEV || import.meta.env.VITE_VIEWRIGHT_BROWSER_QA === "1";
++  const override = qaBuild ? new URLSearchParams(window.location.search).get("qaMaterial") : null;
++  if (override === "mac" || override === "win") {
++    document.documentElement.dataset.vrMaterial = override;
++    if (!inTauri()) document.documentElement.dataset.vrQaDesktop = "1";
++    return;
++  }
++  if (!inTauri()) return;
++  if (isMac()) {
++    document.documentElement.dataset.vrMaterial = "mac";
++  } else if (isWindows() && VR_WINDOWS_MATERIAL) {
++    document.documentElement.dataset.vrMaterial = "win";
++  }
++}
++installWindowMaterialFlag();
++
+ // The window is shown after first paint by useReadyShow() inside AppRoot — not on a fixed timer
+ // here. AppRoot renders the legal-acceptance gate in place of the document workspace until settings
+ // carry a current acceptance receipt (src/state/legal.ts), then swaps to the workspace itself.
+diff --git a/src/platform.ts b/src/platform.ts
+index 583eaaee..3c04ca6c 100644
+--- a/src/platform.ts
++++ b/src/platform.ts
+@@ -33,6 +33,11 @@ export function isWindows(): boolean {
+   return /win/i.test(platform);
+ }
+ 
++/** Ship gate for the Windows native window material (Mica). The frontend already honours
++ *  `data-vr-material="win"` — including the `?qaMaterial=win` browser-QA preview — but real
++ *  Windows Tauri builds only take the transparent-webview chrome once the Rust side lands. */
++export const VR_WINDOWS_MATERIAL = false;
++
+ const MAC_SHORTCUT_KEYS: Record<string, string> = {
+   Ctrl: "⌘",
+   Control: "⌘",
+diff --git a/src/settings/AppearanceMenu.tsx b/src/settings/AppearanceMenu.tsx
+index a768f29b..667969af 100644
+--- a/src/settings/AppearanceMenu.tsx
++++ b/src/settings/AppearanceMenu.tsx
+@@ -9,9 +9,15 @@ export function AppearanceMenu({ onClose, onMore }: { onClose: () => void; onMor
+   return (
+     <>
+       <div className="fixed inset-0 z-30" onClick={onClose} />
+-      <div className="absolute bottom-12 left-2 z-40 w-60 rounded-lg border border-line bg-panel-2 p-3 shadow-2xl">
++      <div className="vr-glass-panel absolute bottom-12 left-2 z-40 w-60 rounded-lg p-3">
+         <Label>Theme</Label>
+         <div className="mb-3 flex flex-wrap gap-1.5">
++          <Dot
++            auto
++            active={settings.themeId === "auto"}
++            onClick={() => update({ themeId: "auto" })}
++            title="Auto"
++          />
+           {BASE_THEME_IDS.map((id) => {
+             const t = themeById(id);
+             return (
+diff --git a/src/settings/SettingsPanel.test.tsx b/src/settings/SettingsPanel.test.tsx
+index b68a6b5a..04cccf07 100644
+--- a/src/settings/SettingsPanel.test.tsx
++++ b/src/settings/SettingsPanel.test.tsx
+@@ -84,14 +84,12 @@ afterEach(() => {
+ });
+ 
+ describe("SettingsPanel editor settings", () => {
+-  it("migrates the old copper default to the ViewRight brand paper theme", () => {
++  it("migrates the old copper default to the system-following default", () => {
+     localStorage.setItem("vr.settings.v1", JSON.stringify({ themeId: "ink-copper" }));
+ 
+     renderSettingsPanel();
+ 
+-    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").themeId).toBe(
+-      "viewright-paper",
+-    );
++    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").themeId).toBe("auto");
+   });
+ 
+   it("preserves an explicitly customized copper theme", () => {
+diff --git a/src/settings/sections/ThemeSection.tsx b/src/settings/sections/ThemeSection.tsx
+index 9655f009..a9f01416 100644
+--- a/src/settings/sections/ThemeSection.tsx
++++ b/src/settings/sections/ThemeSection.tsx
+@@ -21,6 +21,12 @@ export function ThemeSection() {
+       <ThemeGroup title="Theme" hint="Applies to shell and documents; Auto follows the OS">
+         <div className="flex items-center gap-2">
+           <div className="grid min-w-0 flex-1 grid-cols-5 gap-1.5">
++            <ThemeSwatch
++              name="Auto"
++              colors={[themeById(DEFAULT_LIGHT).tokens.ink, themeById(DEFAULT_DARK).tokens.ink]}
++              selected={settings.themeId === "auto"}
++              onSelect={() => update({ themeId: "auto" })}
++            />
+             {THEMES.map((preset) => (
+               <ThemeSwatch
+                 key={preset.id}
+@@ -30,12 +36,6 @@ export function ThemeSection() {
+                 onSelect={() => update({ themeId: preset.id })}
+               />
+             ))}
+-            <ThemeSwatch
+-              name="Auto"
+-              colors={[themeById(DEFAULT_LIGHT).tokens.ink, themeById(DEFAULT_DARK).tokens.ink]}
+-              selected={settings.themeId === "auto"}
+-              onSelect={() => update({ themeId: "auto" })}
+-            />
+           </div>
+           <button
+             type="button"
+diff --git a/src/settings/settings.test.tsx b/src/settings/settings.test.tsx
+index 38d76f51..34ac5a0b 100644
+--- a/src/settings/settings.test.tsx
++++ b/src/settings/settings.test.tsx
+@@ -172,7 +172,8 @@ describe("settings durability mirror (V-I)", () => {
+       }),
+     );
+ 
+-    await waitFor(() => expect(screen.getByTestId("theme")).toHaveTextContent("viewright-paper"));
+-    expect(JSON.parse(localStorage.getItem(STORE_KEY) ?? "{}").themeId).toBe("viewright-paper");
++    // Reset returns to the default, which follows the system appearance.
++    await waitFor(() => expect(screen.getByTestId("theme")).toHaveTextContent("auto"));
++    expect(JSON.parse(localStorage.getItem(STORE_KEY) ?? "{}").themeId).toBe("auto");
+   });
+ });
+diff --git a/src/settings/settings.tsx b/src/settings/settings.tsx
+index 430b1e87..50f921a9 100644
+--- a/src/settings/settings.tsx
++++ b/src/settings/settings.tsx
+@@ -73,7 +73,8 @@ export interface Settings {
+ }
+ 
+ const DEFAULTS: Settings = {
+-  themeId: DEFAULT_LIGHT,
++  // New installs follow the system: Paper in light mode, Black & Grey in dark.
++  themeId: "auto",
+   shellThemeId: null,
+   bodyThemeId: null,
+   primaryAccentId: null,
+@@ -119,7 +120,7 @@ function migrate(raw: string): Settings {
+     parsed.shellThemeId == null &&
+     parsed.bodyThemeId == null
+   ) {
+-    parsed.themeId = DEFAULT_LIGHT;
++    parsed.themeId = "auto";
+     parsed.brandDefaultMigrated = true;
+   }
+   // Migrate old default font to the locked brand spec.
+diff --git a/src/state/browserQa.ts b/src/state/browserQa.ts
+index 5ca806fa..cb8f5dab 100644
+--- a/src/state/browserQa.ts
++++ b/src/state/browserQa.ts
+@@ -227,12 +227,13 @@ export async function qaDocumentForPath(path: string): Promise<LoadedDocument |
+     const res = await fetch(`/@fs/${dir}/${encodeURIComponent(file)}`);
+     if (!res.ok) return null;
+     const bytes = await res.arrayBuffer();
+-    const assetUrl = await bytesToBase64PdfUrl(bytes);
++    const format = formatFromPath(path);
++    const assetUrl = format === "pdf" ? await bytesToBase64PdfUrl(bytes) : undefined;
+     return {
+       path,
+       displayName: baseName(path),
+-      format: formatFromPath(path),
+-      content: "",
++      format,
++      content: format === "pdf" ? "" : new TextDecoder().decode(bytes),
+       assetUrl,
+       encoding: "UTF-8",
+       fingerprint: { mtimeMs: 1, size: bytes.byteLength },
+diff --git a/src/styles/index.css b/src/styles/index.css
+index 75d8460c..9bb3bf1f 100644
+--- a/src/styles/index.css
++++ b/src/styles/index.css
+@@ -140,6 +140,19 @@
+   --doc-fg: color-mix(in srgb, var(--paper) 90%, transparent);
+ }
+ 
++/* Glass + window-material knobs keyed to the theme MODE (data-theme on <html>, set by
++   applySettings) — never per-theme-id. Light themes take a bright inset top highlight and a
++   lighter chrome wash; dark themes take a faint highlight and a heavier wash so chrome text
++   stays readable over whatever shows through the native window material. */
++:root {
++  --vr-glass-hi: rgb(255 255 255 / 0.6);
++  --vr-material-chrome-alpha: 0.55;
++}
++[data-theme="dark"] {
++  --vr-glass-hi: rgb(255 255 255 / 0.08);
++  --vr-material-chrome-alpha: 0.62;
++}
++
+ html, body, #root { height: 100%; margin: 0; overflow: hidden; }
+ 
+ body {
+@@ -937,20 +950,52 @@ body {
+   box-shadow: 0 0 0 2px color-mix(in srgb, var(--copper) 42%, transparent);
+ }
+ 
+-/* Floating capsule — the Wave 1 chrome idiom. Solid panel-2 token, hairline line border, soft
+-   shadow. No translucency, no backdrop-filter, no gradient (locked). Shared by toolbar pill
+-   groups, the find capsule, the bottom stats pill and toasts; each consumer sets its own height. */
++/* Floating capsule — the shared frosted-glass idiom for every floating control: toolbar pill
++   groups, the Read/Edit control, floating format/markup/image bars, find capsules, the bottom
++   stats pill and toasts; each consumer sets its own height. Panel token at 72% — inside
++   .vr-chrome --panel remaps to the chrome token, so title-bar capsules pick up the chrome tint
++   for free — with a 0.5px hairline, a blur(20px) saturate(1.6) backdrop, an inset top highlight
++   keyed to the theme mode, and the existing soft shadow. No gradients. */
+ .vr-capsule {
+   display: flex;
+   align-items: center;
+-  border: 1px solid var(--line);
++  border: 0.5px solid var(--line);
+   border-radius: 999px;
+-  background: var(--panel-2);
++  background: rgb(var(--panel-rgb) / 0.72);
++  -webkit-backdrop-filter: blur(20px) saturate(1.6);
++  backdrop-filter: blur(20px) saturate(1.6);
+   box-shadow:
++    inset 0 1px 0 var(--vr-glass-hi),
+     0 1px 2px rgb(0 0 0 / 0.10),
+     0 6px 18px rgb(0 0 0 / 0.16);
+ }
+ 
++/* Floating-panel glass — the same recipe on the elevated panel-2 token (chrome-2 inside
++   .vr-chrome) for the command palette, the Aa + Appearance popovers, menu panels and the Info
++   inspector. --vr-glass-rgb picks the tint channel; --vr-glass-solid is the surface the
++   reduced-transparency fallback restores. */
++.vr-glass-panel {
++  --vr-glass-rgb: var(--panel-2-rgb);
++  --vr-glass-solid: var(--panel-2);
++  border: 0.5px solid var(--line);
++  background: rgb(var(--vr-glass-rgb) / 0.72);
++  -webkit-backdrop-filter: blur(20px) saturate(1.6);
++  backdrop-filter: blur(20px) saturate(1.6);
++  box-shadow:
++    inset 0 1px 0 var(--vr-glass-hi),
++    0 12px 32px rgb(0 0 0 / 0.16),
++    0 24px 64px rgb(0 0 0 / 0.22);
++}
++
++/* The Info inspector docks against the window edge rather than floating: keep its single left
++   hairline, skip the floating shadow, and tint it with panel (not panel-2). */
++#vr-info-inspector.vr-glass-panel {
++  --vr-glass-rgb: var(--panel-rgb);
++  --vr-glass-solid: var(--panel);
++  border-width: 0 0 0 0.5px;
++  box-shadow: inset 0 1px 0 var(--vr-glass-hi);
++}
++
+ /* The shared FindBar mounts inside per-format wrappers in src/documents/** (locked), which anchor
+    it top-right. Wave 1 re-centres those wrappers horizontally and fixes the capsule width, so the
+    bar floats centred under the toolbar over the top of the content plane in every format. */
+@@ -997,6 +1042,89 @@ body {
+   display: none;
+ }
+ 
++/* ── Native window material ──────────────────────────────────────────────────────────────
++   data-vr-material on <html> (set at boot in main.tsx — "mac" in Tauri on macOS; "win" only
++   once VR_WINDOWS_MATERIAL ships) means the OS window provides the backdrop behind a
++   transparent webview: macOS sidebar vibrancy now, Windows Mica later. Root containers stop
++   painting, chrome surfaces keep only a theme-tinted wash (--vr-material-chrome-alpha: 55%
++   light / 62% dark) so the material shows through, and the document content plane stays
++   fully opaque so document text never sits on the desktop. */
++html[data-vr-material],
++html[data-vr-material] body,
++html[data-vr-material] #root {
++  background: transparent;
++}
++
++/* One tint for the whole window, so every non-page pixel (sidebar, title band, inspector and the
++   area outside the 24px corner curve) shows the same material; the chrome pieces stay clear on top. */
++html[data-vr-material] .vr-app-root {
++  background: rgb(var(--chrome-rgb) / var(--vr-material-chrome-alpha));
++}
++html[data-vr-material] .vr-sidebar-shell,
++html[data-vr-material] header.vr-chrome,
++html[data-vr-material] #vr-info-inspector {
++  background: transparent;
++}
++
++/* The 24px content corner is a chrome-painted SVG patch — it can't match see-through chrome,
++   so under material the plane takes a real radius (it already clips overflow) and lets the
++   material show outside the curve. The top-right joins in while the Info inspector — also
++   chrome — is open. The fused active-tab curves (SidebarTabFuseCurves) are reader-surface
++   coloured and stay. */
++html[data-vr-material] [data-vr-content-corner] {
++  display: none;
++}
++html[data-vr-material] [data-vr-content-plane] {
++  overflow: hidden;
++  border-top-left-radius: 24px;
++}
++html[data-vr-material] [data-vr-content-plane]:has(+ #vr-info-inspector) {
++  border-top-right-radius: 24px;
++}
++
++/* Browser-QA preview only (?qaMaterial=mac|win outside Tauri): paint a neutral sample desktop
++   behind the see-through chrome so screenshots can judge the tint — flat #5B6B82 plus two
++   soft blurred solid washes for photo-like depth. Solid colours, no gradients. */
++html[data-vr-qa-desktop] {
++  background: #5b6b82;
++}
++html[data-vr-qa-desktop] body::before {
++  content: "";
++  position: fixed;
++  inset: 0;
++  z-index: -1;
++  background: #5b6b82;
++  box-shadow:
++    inset 12vmax 8vmax 30vmax rgb(111 127 151 / 0.85),
++    inset -14vmax -10vmax 34vmax rgb(70 86 110 / 0.9);
++}
++
++/* Reduced transparency: every glass surface collapses back to the solid colour it replaced,
++   and under material the chrome goes fully opaque while the painted SVG corner returns — a
++   rounded plane would otherwise open a see-through notch in a frame the user asked to be
++   opaque. */
++@media (prefers-reduced-transparency: reduce) {
++  .vr-capsule {
++    -webkit-backdrop-filter: none;
++    backdrop-filter: none;
++    background: var(--panel-2);
++  }
++  .vr-glass-panel {
++    -webkit-backdrop-filter: none;
++    backdrop-filter: none;
++    background: var(--vr-glass-solid);
++  }
++  html[data-vr-material] .vr-app-root {
++    background: var(--chrome);
++  }
++  html[data-vr-material] [data-vr-content-corner] {
++    display: block;
++  }
++  html[data-vr-material] [data-vr-content-plane] {
++    border-radius: 0;
++  }
++}
++
+ /* Read-mode Markdown — the editor is non-editable, so hide its inline edit affordances (block
+    action clusters, the code-fence language chip, the image "Edit" trigger). */
+ [data-vr-md-readonly] .vr-protected-block-actions,
+# untracked files saved with the stash:
+diff --git a/docs/LENS_AUDIT_2026-08-31.md b/docs/LENS_AUDIT_2026-08-31.md
+new file mode 100644
+index 00000000..e708cc1e
+--- /dev/null
++++ b/docs/LENS_AUDIT_2026-08-31.md
+@@ -0,0 +1,46 @@
++# ViewRight Lens Audit — 2026-08-31
++
++Method: Legion audit-skill lens methodology, direct execution (typed degradation: `audit-runner-unavailable` — packaged runner's provider plan is registry-dependent and not resident). Frozen at `c8c6dfdf`, whole-repo. Nine lenses in one parallel wave; the four load-bearing data-safety/correctness claims passed an adversarial skeptic pass (all CONFIRMED, one with a corrected mechanism); doc-drift claims re-checked directly. Overall: this codebase is unusually clean on security, slop, and save-path engineering — the real risks concentrate in **conflict handling around external file changes** and **stale user-facing docs**.
++
++## P0 — Verified data-loss paths (all skeptic-CONFIRMED)
++
++1. **A stale-marked HTML block draft can still be committed, silently overwriting an external edit.** `resolve()` only guards `status == "committing"`, never a pre-existing `"stale"`; the Done handler calls resolve with no status precheck; and when a doc is dirty, `reload()` marks drafts stale but never refreshes the in-memory buffer — so `commitHtmlMutation`'s checksum guard (which validates against the in-memory buffer, not disk) trivially passes and the stale write lands, reporting success. Sequence: external tool/second window changes the file → watcher marks the open block stale → user clicks Done → external change clobbered, UI says saved. Fix: `resolve()` must refuse (or re-confirm) when status is `stale`, and the commit layer should validate against on-disk bytes. [blockDrafts.ts:264-316,389-400](src/app/blockDrafts.ts:264), [HtmlSafeBlockEditor.tsx:841-843](src/documents/html/HtmlSafeBlockEditor.tsx:841), [HtmlDocument.tsx:693-699](src/documents/html/HtmlDocument.tsx:693)
++
++2. **No save-time conflict check for text/DOCX/image.** `performSave` writes unconditionally — no fingerprint compare against on-disk state at save time, and there is no activation-time recheck; only the PDF path has a SHA stale-source guard (`prepare/commit_pdf_save`). A sync client or second editor updating the file while the tab stays focused gets silently overwritten. Fix: port the PDF pattern — compare the stored fingerprint before write, prompt on mismatch. [useDocumentSaver.ts:294-316](src/app/useDocumentSaver.ts:294), guard that exists: [pdf_adapter.rs:68,100](src-tauri/src/commands/pdf_adapter.rs:68)
++
++3. **500 ms self-save echo suppression swallows genuine external writes.** Watcher events for a just-saved path early-return before the fingerprint comparison for 500 ms; an external write in that window produces no reload/conflict prompt, possibly ever (no later event may fire). Fix: let the event through to the fingerprint check — it already distinguishes echo from real change. [useDocumentSaver.ts:132-135](src/app/useDocumentSaver.ts:132), [useDocumentWatcher.ts:507-556](src/app/useDocumentWatcher.ts:507)
++
++4. **Windows crash window: destination deleted before rename, and no recovery path reads the backup.** `remove_file(path)` then `rename(tmp,path)`; a kill between them leaves the user's file gone with only a hidden `.vr-bak-{pid}` beside it that nothing (verified: `setup_recovery.rs` is unrelated; repo-wide grep) ever reads, sweeps, or surfaces. Fix: on startup/next open, detect orphaned `.vr-bak-*`/`.vr-tmp-*` for a path and offer restore; consider `ReplaceFile`/`rename` semantics that avoid the delete step. [documents.rs:386-405](src-tauri/src/documents.rs:386)
++
++Context: the save path is otherwise **excellent** — single shared atomic writer (same-dir temp + fsync + rename), unconditional pre-write backup for every format, size caps checked before allocation, streaming tokens for large binaries, and saves fully decoupled from license state.
++
++## P1
++
++5. **PDF IPC commands block the async worker pool.** All four (`inspect_pdf_page`, `compose_pdf_preview`, `prepare_pdf_save`, `commit_pdf_save`) do whole-file `fs::read` + full `lopdf::Document::load_mem` directly in the async body — no `spawn_blocking` (the repo's own `document_io.rs:20-24` shows the correct pattern with an explanatory comment). `compose_pdf_preview` additionally re-reads and re-parses from disk on every interactive preview with no cached Document. On large PDFs this stalls unrelated IPC. [pdf_adapter.rs:38-140](src-tauri/src/commands/pdf_adapter.rs:38)
++6. **README is wrong on its most user-facing claim:** "PDF read-only; annotations not yet built" (README:20-23) while the PDF editor ships (six live IPC commands, `usePdfEditSession.ts`, FEATURES.md and PDF-EDITOR-NOW.md documenting inline text edit + Highlight/Ink/FreeText/Stamp). Verified directly. **CHANGELOG missing ~100 releases** (jumps Unreleased → 0.1.19; app is 0.1.120). README size table still cites 0.1.3.
++7. **Keyboard users cannot switch tabs in the expanded sidebar** — rows are click-only `<div>`s with no role/tabIndex/keydown (the collapsed rail does it right; mirror that pattern). [SidebarRow.tsx:52-64](src/app/sidebar/SidebarRow.tsx:52). Also: `MarkdownLinkPopover` declares `aria-modal="true"` with no focus trap ([MarkdownLinkPopover.tsx:95-98](src/documents/markdown/references/MarkdownLinkPopover.tsx:95) — `useFocusTrap` exists, just not wired here); PDF inline editor `role="textbox"` has no accessible name.
++8. **Raw error strings shown to users** at ~18 `errorMessage()`/`String(e)` display sites (including `JSON.stringify` of arbitrary thrown values). Map known failure classes to friendly copy; keep raw text behind a details view. [errors.ts:1-15](src/state/errors.ts:1)
++9. **No dirty indicator on background tabs** — only the active doc shows "unsaved"; sidebar rows give no signal which other tabs have pending edits (close is guarded by dialogs, so it's discoverability, not loss).
++10. **Architecture: no per-format Document interface.** Format behavior lives in per-format prop bags on `DocumentRouter` (disjoint callback sets per format), three structurally-duplicated dirty-ref maps in `useDocuments.ts`, and 20+ `doc.format === "..."` branches through App/saver/loader. `capabilities.ts` solved this declaratively for capabilities only. Adding a format is a multi-file ripple. Also: `docs/ARCHITECTURE.md`'s decomposition verdicts are stale — files judged "not-needed to split" have since grown 45–244% (`HtmlDocument.tsx` 629→2063, `PdfViewer.tsx` 401→1381); and `docs/HTML-EDITING-ARCHITECTURE.md` still describes `commitHtmlMutation` as unbuilt when it ships ([htmlMutationEngine.ts:502](src/documents/html/htmlMutationEngine.ts:502)).
++
++## P2
++
++11. **Markdown structural-edit fallback is O(document):** Enter/paste/undo/table edits that miss the single-block fast path trigger a full mdast reparse + up to 500×500 LCS; `diffLogicalMarkdown` degrades to whole-doc replace past 16 KB. Already instrumented (`pmFallbackCount`) — check real-world trigger rates before optimizing. [reconcileMarkdownSourceMap.ts:74-186](src/documents/markdown/core/reconcileMarkdownSourceMap.ts:74)
++12. **Release hardening notes:** `open_devtools` intentionally shipped in release builds (documented, but surface); production CSP allows `unsafe-inline`/`unsafe-eval` + blanket `http: https:` on script/connect — broader than the custom-protocol design needs; updater has a single endpoint, no fallback. Version fields all agree at 0.1.120; signing/updater config properly wired with minisign pubkey.
++13. **Dead files (knip + grep cross-verified):** `htmlPerfCounters.ts`, `perfCounters.ts`, `HtmlVisualRawIsland.tsx`, `htmlSourcePatch.ts` (matches the architecture doc's own "unused" note), `markdown/performance/performanceCounters.ts`; plus 3 orphaned root `MARKDOWN-HYBRID-*` fixtures. knip.json carries redundant ignore entries.
++14. **Naming vocab:** three parallel string vocabularies for formats (`"md"` vs `markdown/` vs `"markdown-preview"`), four suffix conventions for the per-format top component (Pane/Document/Viewer/Editor/SplitPane); `HtmlDocument.tsx` vs `HtmlViewer.tsx` role split worth clarifying. Session tuples and the `native-drop` event payload lack schema versioning/typing.
++15. **Untracked cleanup:** ~80 root `ViewRight_*.dmg` (gitignored, disk clutter only); undated root `VR audit.md` with no staleness marker (its sibling SITE_AUDIT self-marks historical); silent encoding upgrade to UTF-8 on unmappable legacy-encoding saves (reported to UI, but surprising to external diffs).
++
++## Verified clean (positives worth keeping)
++
++Security: all HTML_SECURITY_INVARIANTS claims hold in code (sandbox split, DOMPurify config, bridge session/origin/isTrusted guards, no-network Safe CSP); MDX code execution deliberately confined to opaque-origin zero-network sandbox; zero `unsafe` in the PDF crate, all parsing through `Result`; `viewright-site://` protocol canonicalize-then-recheck with symlink tests, MIME allowlist, dotfile denylist; no fs plugin permission — everything broker-mediated; checkout function rate-limited, server-owned pricing, fails closed; no secrets in tree. Performance: keystroke path single-block-scoped, PDF viewer virtualized with bounded eviction, ~100 kB entry bundle with lazy format islands, one justified 100 ms poll in the whole app. Rust unwraps: all test-only. No IPC name drift across all 78 commands; no orphaned events.
++
++## Coverage gaps (unaudited ≠ clean)
++
++`mdxResolver.ts` root-escape containment (canonicalize vs string-prefix) — recommended follow-up; vendored `docx-editor` decompression-bomb cap on JSZip open path unverified; `crates/ocr` unread; license fail-open/closed under network failure untraced (`native_license_adapter.rs`); markdown blockEditing subtree (~80 files) and undo/redo stack not read; no runtime keyboard/screen-reader testing; `HTML-EDITING-ARCHITECTURE-FINAL.md` (1146 lines) unread.
++
++## Deterministic scanner tier (added 2026-08-31, post-lens)
++
++- **Secrets — gitleaks 8.30.1, full history (826 commits):** 2 candidates, both **false positives** in `src/documents/markdown/performance/markdownM5LargeDocument.test.tsx` (perf test fixture). No live secrets.
++- **SAST — semgrep 1.136.0 (`--config auto`, ERROR) over `src`, `src-tauri/src`, `functions`, `workers` — 667 files scanned:** **0 findings.** Frontend/worker surface clean, corroborating the security lens.
++- **Still owed for a true 10:** semgrep is thin on Rust, so `src-tauri/crates/pdf` and the Rust command layer need `cargo clippy` + `cargo audit` (via `rightkit`); the confirmed external-edit data-loss races (stale-draft overwrite, 500 ms echo window) deserve a **live two-writer repro** after a build+run, not just a source trace; `pnpm audit` not yet run.

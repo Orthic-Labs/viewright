@@ -1,0 +1,381 @@
+# stash@{11} 0a9cb3feb6f30a7418417e0b432f89355ff93322
+# message: On main: codex/mac-installer-build-2026-08-15
+# base: 15c1464b2c8b694ef77732a9dbe86ea80f3ff921 2026-08-15 11:49:33 +0530 Update RightRelease to 0.2.61
+# also on origin as mac-stash-backup/2026-10-11-11
+# tracked changes against the base:
+diff --git a/.blueprint/manifest.json b/.blueprint/manifest.json
+index 5f1b87e2..fbcf509d 100644
+--- a/.blueprint/manifest.json
++++ b/.blueprint/manifest.json
+@@ -1,9 +1,12 @@
+ {
+   "schemaVersion": 1,
+   "repo": "viewright",
+-  "generatedAt": "gen:eeecae2d6bb83190",
++  "generatedAt": "gen:23ec0c74ca934c3f",
+   "entrypoint": ".agent/",
+-  "humanDocs": ["docs/product.md", "docs/architecture.md"],
++  "humanDocs": [
++    "docs/product.md",
++    "docs/architecture.md"
++  ],
+   "artifacts": {
+     "map": ".agent/map.json",
+     "claims": ".agent/claims.json",
+@@ -11,25 +14,32 @@
+     "index": ".agent/index.json",
+     "queue": ".agent/queue.json",
+     "flows": ".agent/flows.json",
++    "phase2Plan": ".agent/phase2-plan.json",
+     "graph": ".agent/graph/manifest.json"
+   },
+   "generation": {
+     "schemaVersion": 1,
+-    "id": "sha256:4b0bb1813fd225da86f8302ffbc5d478309a07bf71503d2b82ff8add6363b59c",
+-    "revision": "sha256:4b0bb1813fd225da86f8302ffbc5d478309a07bf71503d2b82ff8add6363b59c",
+-    "baseCommit": "cff7181326f54a1de11ea390d82890a828b33a29",
++    "id": "xxh128:8c30aa4b4381d999ef50da67cfd30a23",
++    "revision": "xxh128:8c30aa4b4381d999ef50da67cfd30a23",
++    "baseCommit": "c7b7c6047a07f32bf74754d5bc157ca79011fafe",
+     "sourceState": "clean",
+-    "indexedAt": "gen:4b0bb1813fd225da",
++    "indexedAt": "gen:8c30aa4b4381d999",
+     "stale": false,
+     "sourceKind": "blueprint",
+     "toolVersions": {
+-      "blueprint": "blueprint-static"
++      "blueprint": "blueprint-treesitter"
+     },
+-    "providerCapabilities": ["graph", "flows", "docTruth", "mermaid", "ContextCandidateSet"],
++    "providerCapabilities": [
++      "graph",
++      "flows",
++      "docTruth",
++      "mermaid",
++      "ContextCandidateSet"
++    ],
+     "supportedEdgeTypes": [],
+     "supportedLanguages": [],
+-    "fileCount": 1851,
+-    "contentHash": "sha256:ba6360c049260b69da0024939609ed77be2d4af042ee8e31baff897f4048b6f8",
++    "fileCount": 1859,
++    "contentHash": "xxh128:9d289c6c56560a670f74a5c575cb8b4e",
+     "frozen": true
+   },
+   "capabilities": {
+@@ -37,7 +47,31 @@
+     "provider": {
+       "id": "blueprint-static",
+       "version": "repo-local-deterministic-v3",
+-      "license": "workspace-owned"
++      "license": "workspace-owned",
++      "precisionTier": "LEXICAL"
++    },
++    "precisionTier": "LEXICAL",
++    "precisionTiers": {
++      "order": [
++        "COMPILER",
++        "AST",
++        "LEXICAL"
++      ],
++      "current": "LEXICAL"
++    },
++    "edgeConfidenceTiers": {
++      "order": [
++        "EXACT_RESOLUTION",
++        "SAME_FILE_LEXICAL",
++        "CROSS_FILE_HEURISTIC",
++        "UNRESOLVED"
++      ],
++      "descriptions": {
++        "EXACT_RESOLUTION": "Deterministic resolution — resolved import path, structural AST relationship, or compiler/indexer-backed (SCIP) symbol reference.",
++        "SAME_FILE_LEXICAL": "Name match bounded to the calling file's own symbol table — not a resolved binding, but the file boundary rules out cross-module collisions.",
++        "CROSS_FILE_HEURISTIC": "Name match that crosses file boundaries via an already-resolved import link, a repo-wide unique-name fallback, or a string-literal-to-filename match.",
++        "UNRESOLVED": "No target could be resolved. Tagged and kept (target=null) — never silently dropped, never promoted."
++      }
+     },
+     "languageCoverage": {
+       "parsedExtensions": [
+@@ -156,18 +190,31 @@
+       ],
+       "maxFileBytes": 2097152
+     },
+-    "outputs": ["graph", "flows", "docTruth", "mermaid", "ContextCandidateSet"]
++    "outputs": [
++      "graph",
++      "flows",
++      "docTruth",
++      "mermaid",
++      "ContextCandidateSet"
++    ]
+   },
+   "stats": {
+-    "files": 1851,
++    "files": 1859,
+     "docs": 72,
+-    "claims": 386,
++    "claims": 391,
+     "codeRefs": 392,
+     "flows": 200,
+-    "graphNodes": 5718,
+-    "graphEdges": 2596
++    "graphNodes": 5978,
++    "graphEdges": 6732
+   },
+   "docs": "docs_conflict",
+-  "docsConflict": ["docs/architecture.md"],
+-  "sourceSignature": "eeecae2d6bb831903e1ac20284171fc43064e671"
++  "docsConflict": [
++    "docs/architecture.md"
++  ],
++  "phase2": {
++    "complete": false,
++    "verify": 77,
++    "synthesize": 2
++  },
++  "sourceSignature": "23ec0c74ca934c3f785780c1ede01835"
+ }
+diff --git a/docs/agent-rules.md b/docs/agent-rules.md
+index 622d5f01..54581d99 100644
+--- a/docs/agent-rules.md
++++ b/docs/agent-rules.md
+@@ -1,36 +1,35 @@
+ # ViewRight Rules
+ 
+ ## Purpose
+-ViewRight is a local-first Tauri document app for viewing and editing supported local formats.
+-Keep product scope, release state, and open fidelity gaps explicit.
++ViewRight is a local-first Tauri document viewer/editor; keep scope, release state, & fidelity gaps explicit.
+ 
+ ## Canonical sources
+ - Read `state.md` for current app state and evidence.
+ - Read `docs/README.md` for document authority.
+-- Read `docs/ARCHITECTURE.md` for app, licensing, and release surfaces.
+-- Read `docs/FEATURES.md` for format support and known gaps.
++- Read `docs/ARCHITECTURE.md` for app, licensing, & release surfaces.
++- Read `docs/FEATURES.md` for format support & gaps.
+ - Read `docs/GO-TO-MARKET.md` before pricing or public-claim changes.
+ - Read `PRODUCT.md` and shipped token tests before brand changes.
+ 
+ ## Commands
+ - Run `pnpm verify` for broad repository verification.
+-- Run `pnpm typecheck`, `pnpm test`, and `pnpm build` for frontend changes.
++- Run `pnpm typecheck`, `pnpm test`, & `pnpm build` for frontend changes.
+ - Run `pnpm qa:browser` and stop with `pnpm qa:browser:stop` for routine UI QA.
+ - Run `pnpm verify:docx-fidelity` for DOCX work.
+ - Run `pnpm release:doctor -- --platform win` before Windows release work.
+ 
+ ## Locked invariants
+ - Keep the product view-first and let feature docs own exact format capabilities.
+-- Keep locked pricing and brand decisions in their canonical product and market docs.
+-- Keep `vendor/docx-editor/` tracked for reproducibility and free of nested Git metadata.
++- Keep locked pricing & brand decisions in canonical product/market docs.
++- Keep `vendor/docx-editor/` tracked & free of nested Git metadata.
+ - Keep Source Serif 4 as a user-selectable font even when it is not default.
+ - Keep the production marketing site in RightSites rather than this repository.
+-- Keep standalone Cloudflare functions thin and grant them no new licensing authority.
++- Keep standalone Cloudflare functions thin with no new licensing authority.
+ - Use hidden browser QA for routine UI checks.
+-- Separate source verification from installed native and document-fidelity acceptance.
++- Separate source, installed-native, & document-fidelity acceptance.
+ 
+ ## Verification
+ - Run focused format or UI tests before `pnpm verify`.
+-- Inspect rendered PDF, DOCX, image, and print output for affected formats.
++- Inspect rendered PDF, DOCX, image, & print output for affected formats.
+ - Verify installed native behaviors separately on Mac and Windows when touched.
+ - Use notarized output for Mac release artifacts.
+diff --git a/src-tauri/src/commands/print_preview.rs b/src-tauri/src/commands/print_preview.rs
+index f57bd392..a191be8d 100644
+--- a/src-tauri/src/commands/print_preview.rs
++++ b/src-tauri/src/commands/print_preview.rs
+@@ -21,7 +21,7 @@ pub async fn open_print_preview_window(
+     #[cfg(not(target_os = "windows"))]
+     {
+         let _ = (app, window, payload);
+-        return Ok(false);
++        Ok(false)
+     }
+ 
+     #[cfg(target_os = "windows")]
+diff --git a/src-tauri/tests/logs_contract.rs b/src-tauri/tests/logs_contract.rs
+index c55aaafd..3ffe0940 100644
+--- a/src-tauri/tests/logs_contract.rs
++++ b/src-tauri/tests/logs_contract.rs
+@@ -1,16 +1,22 @@
+ use rightkit_logs::{EventRecord, JsonlStore, Level};
+ use serde_json::json;
++use std::sync::atomic::{AtomicU64, Ordering};
+ use std::time::{SystemTime, UNIX_EPOCH};
+ 
+ fn temp_log() -> std::path::PathBuf {
++    static COUNTER: AtomicU64 = AtomicU64::new(0);
+     let nonce = SystemTime::now()
+         .duration_since(UNIX_EPOCH)
+         .map(|duration| duration.as_nanos())
+         .unwrap_or(0);
+-    std::env::temp_dir().join(format!(
+-        "viewright-logs-{}-{nonce}.jsonl",
+-        std::process::id()
+-    ))
++    let path = std::env::temp_dir().join(format!(
++        "viewright-logs-{}-{nonce}-{}.jsonl",
++        std::process::id(),
++        COUNTER.fetch_add(1, Ordering::SeqCst)
++    ));
++    // Erase any stale file left by a previous run that used the same PID/nanoslot.
++    let _ = std::fs::remove_file(&path);
++    path
+ }
+ 
+ #[test]
+# untracked files saved with the stash:
+diff --git a/LICENSE b/LICENSE
+new file mode 100644
+index 00000000..7b5b347a
+--- /dev/null
++++ b/LICENSE
+@@ -0,0 +1,11 @@
++Copyright (c) 2026 Damned Ventures LLC, d/b/a Orthic Labs.
++
++All rights reserved.
++
++This repository and its contents are proprietary. No license is granted to use,
++copy, modify, distribute, sublicense, or sell any part of ViewRight unless Damned
++Ventures LLC provides prior written permission or a separate written license
++agreement.
++
++Vendored or third-party components retain their own licenses where a subpackage
++or vendored directory explicitly declares one.
+diff --git a/draft.untitled-1.md b/draft.untitled-1.md
+new file mode 100644
+index 00000000..da0f9cf5
+--- /dev/null
++++ b/draft.untitled-1.md
+@@ -0,0 +1,31 @@
++SR-HEARDRIGHT-8D00522B9E980E6A072C4E390DB7AF6E
++SR-HEARDRIGHT-A46184F14038E39F3250A208CF537D80
++SR-HEARDRIGHT-F3675994D29F420ECB3364DD75440CF0
++SR-HEARDRIGHT-59F9ADAE5EB6AB7BF229A073C90001A5
++SR-HEARDRIGHT-9F23553D36FF260FF4A7E95D0D73B975
++
++
++MODELSTUDIO
++sk-ws-H.DMHHIHM.o1ip.MEQCIGl2Nn3tXFUl1TWgCwigKkZNjZqnzUF1cvLbrCLLlRP-AiB8z0oPnVrGZ5QXDEyJR1GYrrQUgrb6kUr6YcrqrowlbA
++
++TOKENPLAN
++sk-sp-H.XEPH.D5Cu.MEUCIQCq3_kJ43xcIjP-dbiupYWPBxxKb4VmeiI7Fu5FFyNnCAIgBlyBiagL6daQ1wf64JAWep1ICPo7nqSSJfQX5UjBccM
++
++
++Ade ste100
++
++odni portability 
++
++ TASTE  Reinforced
++ └ After a branch is verified, complete its full lifecycle in one pass: merge into main, push, and delete the branch from both local and remote [Confidence 65% → 75%]
++   taste.md
++
++ TASTE  Learned
++ └ Before merging a branch into main, verify the work described in its governing runbook/spec document (kept under docs/, named like docs/YYYY-MM-DD-<topic>-runbook.md) is
++   completely implemented on that branch; the user reuses this as a standard repeatable exercise per branch ("same exercise for branch X against runbook Y") [Confidence 85%]
++   taste.md
++
++ TASTE  Moved
++ └ workflow
++   workflow/taste.md
++
+diff --git a/draft.untitled-3.md b/draft.untitled-3.md
+new file mode 100644
+index 00000000..453c9eb6
+--- /dev/null
++++ b/draft.untitled-3.md
+@@ -0,0 +1,5 @@
++sdfsdf
++
++
++
++Pdf
+\ No newline at end of file
+diff --git a/filedraft.-Volumes-D-claude-tools-demo-fixtures-viewright-demo.md.md b/filedraft.-Volumes-D-claude-tools-demo-fixtures-viewright-demo.md.md
+new file mode 100644
+index 00000000..8b2f5a9b
+--- /dev/null
++++ b/filedraft.-Volumes-D-claude-tools-demo-fixtures-viewright-demo.md.md
+@@ -0,0 +1,77 @@
++
++One local app for Markdown, PDF, DOCX, HTML, text, and images.
++Windows and Mac. Free, all features, forever.
++
++> [!NOTE] Local-first by design
++> Files are read from disk and stay on your machine. No account, no upload,
++> no remote telemetry.
++
++## The app zoo it collapses
++
++| You'd normally open | ViewRight does |
++| --- | --- |
++| A Markdown editor | Rendered view you type directly into |
++| A PDF viewer | Pages, thumbnails, rotate, fit, searchable text |
++| Word, just to read a file | DOCX with styles and tables kept as written |
++| A browser tab for local HTML | Renders it, links and assets and all |
++| An image viewer | Crop, rotate, flip, adjust, text overlay, export |
++
++Two honest limits: **PDF viewing is read-only**, and **DOCX editing is
++experimental**.
++
++## Measured on this machine
++
++Each app quit, relaunched with one document, measured only once it had actually
++rendered. Resident memory summed across every helper process.
++
++| Opening | ViewRight | The usual tool |
++| --- | --- | --- |
++| A local HTML page | 84 MB | Chrome 1,122 MB · Safari 447 MB |
++| This Markdown file | 74 MB | VS Code 1,105 MB · Obsidian 439 MB |
++| A PDF | 100 MB | Adobe Acrobat 816 MB |
++
++> [!TIP] Where the numbers came from
++> HTML figures are the median of three runs. Resident memory counts shared pages
++> once per helper process, so multi-process browsers and Electron apps are charged
++> twice for some framework memory — read those figures as an upper bound. VS Code
++> was measured showing source only, the cheaper of the two things it can do.
++
++## Getting around
++
++1. Open a folder or drop files onto the window.
++2. Switch tabs with `Ctrl+Tab`, or jump straight to one with `Ctrl+1`–`Ctrl+9`.
++3. Click `source` in the action bar to open the drawer beside the render.
++4. Type in either side — they stay in sync.
++
++## What it renders
++
++Mermaid diagrams, inline and block maths, and syntax-highlighted code all render
++in the same document.
++
++```mermaid
++flowchart LR
++  A[Open a file] --> B{Format?}
++  B -->|Markdown| C[Render + edit in place]
++  B -->|PDF| D[Pages + thumbnails]
++  B -->|DOCX| E[Styles preserved]
++  B -->|HTML| F[Sandboxed render]
++  B -->|Image| G[Crop, rotate, text]
++```
++
++Inline maths like $E = mc^2$ sits in the sentence, and a display block stands
++on its own:
++
++$$
++\int_{0}^{\infty} e^{-x^2}\,dx = \frac{\sqrt{\pi}}{2}
++$$
++
++```ts
++// Themes are plain tokens — swap the preset, the whole app follows.
++const theme = themeById("obsidian-iris");
++document.documentElement.dataset.theme = theme.mode;
++```
++
++## Find across everything
++
++Search runs over every open tab at once, not just the front document. Match case
++and whole-word are supported. Regex and filesystem-wide search are not built yet.

@@ -1,0 +1,58 @@
+# stash@{3} d2b69b19c410022a4c43ab351114a1dd6a02261f
+# message: On main: preserve audit draft for mac 128 build
+# base: efd971f43c83b9d5c6dd1ed1040f20db2be600ff 2026-09-30 05:34:25 +0530 fix(pdf): reduce Mac mask memory and bound native OCR work
+# also on origin as mac-stash-backup/2026-10-11-3
+# tracked changes against the base:
+# untracked files saved with the stash:
+diff --git a/docs/LENS_AUDIT_2026-08-31.md b/docs/LENS_AUDIT_2026-08-31.md
+new file mode 100644
+index 00000000..e708cc1e
+--- /dev/null
++++ b/docs/LENS_AUDIT_2026-08-31.md
+@@ -0,0 +1,46 @@
++# ViewRight Lens Audit — 2026-08-31
++
++Method: Legion audit-skill lens methodology, direct execution (typed degradation: `audit-runner-unavailable` — packaged runner's provider plan is registry-dependent and not resident). Frozen at `c8c6dfdf`, whole-repo. Nine lenses in one parallel wave; the four load-bearing data-safety/correctness claims passed an adversarial skeptic pass (all CONFIRMED, one with a corrected mechanism); doc-drift claims re-checked directly. Overall: this codebase is unusually clean on security, slop, and save-path engineering — the real risks concentrate in **conflict handling around external file changes** and **stale user-facing docs**.
++
++## P0 — Verified data-loss paths (all skeptic-CONFIRMED)
++
++1. **A stale-marked HTML block draft can still be committed, silently overwriting an external edit.** `resolve()` only guards `status == "committing"`, never a pre-existing `"stale"`; the Done handler calls resolve with no status precheck; and when a doc is dirty, `reload()` marks drafts stale but never refreshes the in-memory buffer — so `commitHtmlMutation`'s checksum guard (which validates against the in-memory buffer, not disk) trivially passes and the stale write lands, reporting success. Sequence: external tool/second window changes the file → watcher marks the open block stale → user clicks Done → external change clobbered, UI says saved. Fix: `resolve()` must refuse (or re-confirm) when status is `stale`, and the commit layer should validate against on-disk bytes. [blockDrafts.ts:264-316,389-400](src/app/blockDrafts.ts:264), [HtmlSafeBlockEditor.tsx:841-843](src/documents/html/HtmlSafeBlockEditor.tsx:841), [HtmlDocument.tsx:693-699](src/documents/html/HtmlDocument.tsx:693)
++
++2. **No save-time conflict check for text/DOCX/image.** `performSave` writes unconditionally — no fingerprint compare against on-disk state at save time, and there is no activation-time recheck; only the PDF path has a SHA stale-source guard (`prepare/commit_pdf_save`). A sync client or second editor updating the file while the tab stays focused gets silently overwritten. Fix: port the PDF pattern — compare the stored fingerprint before write, prompt on mismatch. [useDocumentSaver.ts:294-316](src/app/useDocumentSaver.ts:294), guard that exists: [pdf_adapter.rs:68,100](src-tauri/src/commands/pdf_adapter.rs:68)
++
++3. **500 ms self-save echo suppression swallows genuine external writes.** Watcher events for a just-saved path early-return before the fingerprint comparison for 500 ms; an external write in that window produces no reload/conflict prompt, possibly ever (no later event may fire). Fix: let the event through to the fingerprint check — it already distinguishes echo from real change. [useDocumentSaver.ts:132-135](src/app/useDocumentSaver.ts:132), [useDocumentWatcher.ts:507-556](src/app/useDocumentWatcher.ts:507)
++
++4. **Windows crash window: destination deleted before rename, and no recovery path reads the backup.** `remove_file(path)` then `rename(tmp,path)`; a kill between them leaves the user's file gone with only a hidden `.vr-bak-{pid}` beside it that nothing (verified: `setup_recovery.rs` is unrelated; repo-wide grep) ever reads, sweeps, or surfaces. Fix: on startup/next open, detect orphaned `.vr-bak-*`/`.vr-tmp-*` for a path and offer restore; consider `ReplaceFile`/`rename` semantics that avoid the delete step. [documents.rs:386-405](src-tauri/src/documents.rs:386)
++
++Context: the save path is otherwise **excellent** — single shared atomic writer (same-dir temp + fsync + rename), unconditional pre-write backup for every format, size caps checked before allocation, streaming tokens for large binaries, and saves fully decoupled from license state.
++
++## P1
++
++5. **PDF IPC commands block the async worker pool.** All four (`inspect_pdf_page`, `compose_pdf_preview`, `prepare_pdf_save`, `commit_pdf_save`) do whole-file `fs::read` + full `lopdf::Document::load_mem` directly in the async body — no `spawn_blocking` (the repo's own `document_io.rs:20-24` shows the correct pattern with an explanatory comment). `compose_pdf_preview` additionally re-reads and re-parses from disk on every interactive preview with no cached Document. On large PDFs this stalls unrelated IPC. [pdf_adapter.rs:38-140](src-tauri/src/commands/pdf_adapter.rs:38)
++6. **README is wrong on its most user-facing claim:** "PDF read-only; annotations not yet built" (README:20-23) while the PDF editor ships (six live IPC commands, `usePdfEditSession.ts`, FEATURES.md and PDF-EDITOR-NOW.md documenting inline text edit + Highlight/Ink/FreeText/Stamp). Verified directly. **CHANGELOG missing ~100 releases** (jumps Unreleased → 0.1.19; app is 0.1.120). README size table still cites 0.1.3.
++7. **Keyboard users cannot switch tabs in the expanded sidebar** — rows are click-only `<div>`s with no role/tabIndex/keydown (the collapsed rail does it right; mirror that pattern). [SidebarRow.tsx:52-64](src/app/sidebar/SidebarRow.tsx:52). Also: `MarkdownLinkPopover` declares `aria-modal="true"` with no focus trap ([MarkdownLinkPopover.tsx:95-98](src/documents/markdown/references/MarkdownLinkPopover.tsx:95) — `useFocusTrap` exists, just not wired here); PDF inline editor `role="textbox"` has no accessible name.
++8. **Raw error strings shown to users** at ~18 `errorMessage()`/`String(e)` display sites (including `JSON.stringify` of arbitrary thrown values). Map known failure classes to friendly copy; keep raw text behind a details view. [errors.ts:1-15](src/state/errors.ts:1)
++9. **No dirty indicator on background tabs** — only the active doc shows "unsaved"; sidebar rows give no signal which other tabs have pending edits (close is guarded by dialogs, so it's discoverability, not loss).
++10. **Architecture: no per-format Document interface.** Format behavior lives in per-format prop bags on `DocumentRouter` (disjoint callback sets per format), three structurally-duplicated dirty-ref maps in `useDocuments.ts`, and 20+ `doc.format === "..."` branches through App/saver/loader. `capabilities.ts` solved this declaratively for capabilities only. Adding a format is a multi-file ripple. Also: `docs/ARCHITECTURE.md`'s decomposition verdicts are stale — files judged "not-needed to split" have since grown 45–244% (`HtmlDocument.tsx` 629→2063, `PdfViewer.tsx` 401→1381); and `docs/HTML-EDITING-ARCHITECTURE.md` still describes `commitHtmlMutation` as unbuilt when it ships ([htmlMutationEngine.ts:502](src/documents/html/htmlMutationEngine.ts:502)).
++
++## P2
++
++11. **Markdown structural-edit fallback is O(document):** Enter/paste/undo/table edits that miss the single-block fast path trigger a full mdast reparse + up to 500×500 LCS; `diffLogicalMarkdown` degrades to whole-doc replace past 16 KB. Already instrumented (`pmFallbackCount`) — check real-world trigger rates before optimizing. [reconcileMarkdownSourceMap.ts:74-186](src/documents/markdown/core/reconcileMarkdownSourceMap.ts:74)
++12. **Release hardening notes:** `open_devtools` intentionally shipped in release builds (documented, but surface); production CSP allows `unsafe-inline`/`unsafe-eval` + blanket `http: https:` on script/connect — broader than the custom-protocol design needs; updater has a single endpoint, no fallback. Version fields all agree at 0.1.120; signing/updater config properly wired with minisign pubkey.
++13. **Dead files (knip + grep cross-verified):** `htmlPerfCounters.ts`, `perfCounters.ts`, `HtmlVisualRawIsland.tsx`, `htmlSourcePatch.ts` (matches the architecture doc's own "unused" note), `markdown/performance/performanceCounters.ts`; plus 3 orphaned root `MARKDOWN-HYBRID-*` fixtures. knip.json carries redundant ignore entries.
++14. **Naming vocab:** three parallel string vocabularies for formats (`"md"` vs `markdown/` vs `"markdown-preview"`), four suffix conventions for the per-format top component (Pane/Document/Viewer/Editor/SplitPane); `HtmlDocument.tsx` vs `HtmlViewer.tsx` role split worth clarifying. Session tuples and the `native-drop` event payload lack schema versioning/typing.
++15. **Untracked cleanup:** ~80 root `ViewRight_*.dmg` (gitignored, disk clutter only); undated root `VR audit.md` with no staleness marker (its sibling SITE_AUDIT self-marks historical); silent encoding upgrade to UTF-8 on unmappable legacy-encoding saves (reported to UI, but surprising to external diffs).
++
++## Verified clean (positives worth keeping)
++
++Security: all HTML_SECURITY_INVARIANTS claims hold in code (sandbox split, DOMPurify config, bridge session/origin/isTrusted guards, no-network Safe CSP); MDX code execution deliberately confined to opaque-origin zero-network sandbox; zero `unsafe` in the PDF crate, all parsing through `Result`; `viewright-site://` protocol canonicalize-then-recheck with symlink tests, MIME allowlist, dotfile denylist; no fs plugin permission — everything broker-mediated; checkout function rate-limited, server-owned pricing, fails closed; no secrets in tree. Performance: keystroke path single-block-scoped, PDF viewer virtualized with bounded eviction, ~100 kB entry bundle with lazy format islands, one justified 100 ms poll in the whole app. Rust unwraps: all test-only. No IPC name drift across all 78 commands; no orphaned events.
++
++## Coverage gaps (unaudited ≠ clean)
++
++`mdxResolver.ts` root-escape containment (canonicalize vs string-prefix) — recommended follow-up; vendored `docx-editor` decompression-bomb cap on JSZip open path unverified; `crates/ocr` unread; license fail-open/closed under network failure untraced (`native_license_adapter.rs`); markdown blockEditing subtree (~80 files) and undo/redo stack not read; no runtime keyboard/screen-reader testing; `HTML-EDITING-ARCHITECTURE-FINAL.md` (1146 lines) unread.
++
++## Deterministic scanner tier (added 2026-08-31, post-lens)
++
++- **Secrets — gitleaks 8.30.1, full history (826 commits):** 2 candidates, both **false positives** in `src/documents/markdown/performance/markdownM5LargeDocument.test.tsx` (perf test fixture). No live secrets.
++- **SAST — semgrep 1.136.0 (`--config auto`, ERROR) over `src`, `src-tauri/src`, `functions`, `workers` — 667 files scanned:** **0 findings.** Frontend/worker surface clean, corroborating the security lens.
++- **Still owed for a true 10:** semgrep is thin on Rust, so `src-tauri/crates/pdf` and the Rust command layer need `cargo clippy` + `cargo audit` (via `rightkit`); the confirmed external-edit data-loss races (stale-draft overwrite, 500 ms echo window) deserve a **live two-writer repro** after a build+run, not just a source trace; `pnpm audit` not yet run.

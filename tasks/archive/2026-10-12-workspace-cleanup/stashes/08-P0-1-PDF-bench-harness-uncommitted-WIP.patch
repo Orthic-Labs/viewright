@@ -1,0 +1,1341 @@
+# stash@{8} 7c1d4e4f44a7b99f9c404f431e905177f1067b69
+# message: On main: P0-1 PDF bench harness (uncommitted, WIP)
+# base: 6db211a5f859579f51f36013ad4b2bb0c1a4364d 2026-08-19 22:31:52 +0530 Merge VR-P0-6: mount-generation ownership for MarkdownDocumentCore dispose
+# also on origin as mac-stash-backup/2026-10-11-8
+# tracked changes against the base:
+diff --git a/src-tauri/src/binary_stream.rs b/src-tauri/src/binary_stream.rs
+index 727f6b26..aaa05dd3 100644
+--- a/src-tauri/src/binary_stream.rs
++++ b/src-tauri/src/binary_stream.rs
+@@ -141,14 +141,31 @@ where
+         return respond(empty_response(StatusCode::PAYLOAD_TOO_LARGE));
+     }
+     let total = meta.len();
++    let bench_pdf = mime == "application/pdf";
++    if bench_pdf {
++        crate::pdf_bench::record_resource_size(total);
++    }
+     let is_head = request.method() == Method::HEAD;
+     let path = target.path;
+ 
+     if let Some(range_header) = request.headers().get(header::RANGE) {
++        if bench_pdf {
++            if is_head {
++                crate::pdf_bench::record_head_request();
++            } else {
++                crate::pdf_bench::record_range_request();
++            }
++        }
+         let Ok(range_text) = range_header.to_str() else {
++            if bench_pdf {
++                crate::pdf_bench::record_rejected_range();
++            }
+             return respond(empty_response(StatusCode::RANGE_NOT_SATISFIABLE));
+         };
+         let Some((start, end)) = parse_range(range_text, total) else {
++            if bench_pdf {
++                crate::pdf_bench::record_rejected_range();
++            }
+             return respond(finish(
+                 Response::builder()
+                     .status(StatusCode::RANGE_NOT_SATISFIABLE)
+@@ -172,13 +189,16 @@ where
+         }
+         std::thread::spawn(move || {
+             let response = match read_range(&path, start, end) {
+-                Ok(bytes) => finish(
+-                    base_builder(StatusCode::PARTIAL_CONTENT, mime, end - start + 1).header(
++                Ok(bytes) => {
++                    crate::pdf_bench::record_range_bytes(bytes.len() as u64);
++                    finish(
++                        base_builder(StatusCode::PARTIAL_CONTENT, mime, end - start + 1).header(
+                         header::CONTENT_RANGE,
+                         format!("bytes {start}-{end}/{total}"),
+                     ),
+-                    bytes,
+-                ),
++                        bytes,
++                    )
++                }
+                 Err(_) => empty_response(StatusCode::NOT_FOUND),
+             };
+             respond(response);
+@@ -187,14 +207,25 @@ where
+     }
+ 
+     if is_head {
++        if bench_pdf {
++            crate::pdf_bench::record_head_request();
++        }
+         return respond(finish(
+             base_builder(StatusCode::OK, mime, total),
+             Vec::new(),
+         ));
+     }
++    if bench_pdf {
++        crate::pdf_bench::record_full_request();
++    }
+     std::thread::spawn(move || {
+         let response = match std::fs::read(&path) {
+-            Ok(bytes) => finish(base_builder(StatusCode::OK, mime, total), bytes),
++            Ok(bytes) => {
++                if bench_pdf {
++                    crate::pdf_bench::record_full_bytes(bytes.len() as u64);
++                }
++                finish(base_builder(StatusCode::OK, mime, total), bytes)
++            }
+             Err(_) => empty_response(StatusCode::NOT_FOUND),
+         };
+         respond(response);
+diff --git a/src-tauri/src/lib.rs b/src-tauri/src/lib.rs
+index 9d262914..fba00c04 100644
+--- a/src-tauri/src/lib.rs
++++ b/src-tauri/src/lib.rs
+@@ -9,6 +9,7 @@ mod license_clock;
+ pub mod logs;
+ mod native_license_adapter;
+ mod path_broker;
++mod pdf_bench;
+ mod persistence;
+ mod setup_recovery;
+ mod site_root;
+@@ -337,6 +338,10 @@ pub fn run() {
+             commands::print_current_webview,
+             commands::open_print_preview_window,
+             commands::take_print_preview_payload,
++            pdf_bench::pdf_bench_reset,
++            pdf_bench::pdf_bench_stop,
++            pdf_bench::pdf_bench_stream_stats,
++            pdf_bench::pdf_bench_process_memory,
+             traffic_lights::set_window_collapsed,
+             logs::rightkit_logs_write,
+             logs::rightkit_logs_collect,
+diff --git a/src/documents/pdf/PdfViewer.tsx b/src/documents/pdf/PdfViewer.tsx
+index 6501fbce..450a7b0c 100644
+--- a/src/documents/pdf/PdfViewer.tsx
++++ b/src/documents/pdf/PdfViewer.tsx
+@@ -17,6 +17,7 @@ import { usePdfViewControls } from "./usePdfViewControls";
+ import "./pdfPrinting";
+ import { printPdfDocument } from "./pdfPrinting";
+ import { acquireResource } from "../../app/resourceCensus";
++import { markPdfBenchFirstCanvasPaint } from "./pdfBench";
+ 
+ // Pages whose canvas render exceeds this are exempt from scroll-out unload. The
+ // unload-on-scroll-out strategy assumes re-rendering is ~20 ms; a page with a
+@@ -321,6 +322,7 @@ export function PdfViewer({
+         });
+         await renderTask.promise;
+         if (disposed) return;
++        markPdfBenchFirstCanvasPaint(documentPathRef.current, n);
+         // An expensive render marks the page for scroll-out keep-alive; a page
+         // that later renders fast again (e.g. after a zoom-out shrank the raster
+         // work) demotes itself so the slot goes back to normal unloading.
+diff --git a/src/documents/pdf/usePdfDocumentLoader.ts b/src/documents/pdf/usePdfDocumentLoader.ts
+index 48f2a9f7..3b842caf 100644
+--- a/src/documents/pdf/usePdfDocumentLoader.ts
++++ b/src/documents/pdf/usePdfDocumentLoader.ts
+@@ -10,6 +10,13 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
+ import type { ViewMeta } from "../types";
+ import type { OutlineNode, Size } from "./pdfShared";
+ import { acquireResource } from "../../app/resourceCensus";
++import {
++  beginPdfBench,
++  getPdfBenchLoadMode,
++  markPdfBenchDocumentReady,
++  markPdfBenchError,
++} from "./pdfBench";
++import { preparePdfLoading, type PreparedPdfLoading } from "./pdfBenchTransport";
+ 
+ // pdf.js fetches its image decoders (jbig2/openjpeg/qcms) by exact filename from this directory.
+ // The `pdfjsWasmAssets` Vite plugin serves them verbatim at /pdfjs/ in both dev and build.
+@@ -80,20 +87,30 @@ export function usePdfDocumentLoader({
+ 
+     const controller = new AbortController();
+     let task: ReturnType<typeof pdfjs.getDocument> | null = null;
++    let preparedLoad: PreparedPdfLoading | null = null;
+     // One document proxy + its worker per open PDF. Released in the effect cleanup below so a
+     // cold-unmounted PDF pane provably stops counting against resident cost.
+     let releaseDocumentCensus: (() => void) | null = null;
++    let releaseWorkerCensus: (() => void) | null = null;
+     const load = async () => {
+-      const res = await fetch(url, { signal: controller.signal });
+-      if (!res.ok) throw new Error(`PDF fetch failed: ${res.status} ${res.statusText}`.trim());
+-      const data = new Uint8Array(await res.arrayBuffer());
+-      if (cancelled) throw new Error("PDF load cancelled");
+-      task = pdfjs.getDocument({
+-        data,
++      const mode = getPdfBenchLoadMode();
++      await beginPdfBench(url, pdfjs.version, mode);
++      if (cancelled) {
++        const error = new Error("PDF load cancelled");
++        error.name = "AbortError";
++        throw error;
++      }
++      preparedLoad = await preparePdfLoading({
++        url,
++        mode,
++        signal: controller.signal,
+         wasmUrl: pdfJsWasmUrl,
+-        useWorkerFetch: false,
+-        isOffscreenCanvasSupported: false,
+-        isImageDecoderSupported: false,
++      });
++      task = preparedLoad.task;
++      releaseWorkerCensus = acquireResource({
++        kind: "pdf-worker",
++        documentPath: url,
++        format: "pdf",
+       });
+       task.onPassword = (updatePassword: (p: string) => void, reason: number) => {
+         setPwPrompt({
+@@ -110,12 +127,13 @@ export function usePdfDocumentLoader({
+           },
+         });
+       };
+-      return task.promise;
++      return preparedLoad.promise;
+     };
+ 
+     load()
+       .then(async (doc) => {
+         if (cancelled) return;
++        markPdfBenchDocumentReady(url);
+         setPwPrompt(null);
+         pdfRef.current = doc;
+         releaseDocumentCensus = acquireResource({
+@@ -147,6 +165,7 @@ export function usePdfDocumentLoader({
+       })
+       .catch((e) => {
+         if (!cancelled && !passwordCancelled && (e as { name?: string })?.name !== "AbortError") {
++          markPdfBenchError(url, e);
+           setError(String((e as { message?: unknown })?.message ?? e));
+         }
+       });
+@@ -156,9 +175,12 @@ export function usePdfDocumentLoader({
+       controller.abort();
+       renderedRef.current.forEach((cleanup) => cleanup());
+       renderedRef.current.clear();
+-      task?.destroy();
++      preparedLoad?.dispose();
++      void task?.destroy();
+       releaseDocumentCensus?.();
+       releaseDocumentCensus = null;
++      releaseWorkerCensus?.();
++      releaseWorkerCensus = null;
+       pdfRef.current = null;
+     };
+   }, [
+# untracked files saved with the stash:
+diff --git a/src-tauri/src/pdf_bench.rs b/src-tauri/src/pdf_bench.rs
+new file mode 100644
+index 00000000..24486576
+--- /dev/null
++++ b/src-tauri/src/pdf_bench.rs
+@@ -0,0 +1,262 @@
++use serde::Serialize;
++use std::collections::HashSet;
++use std::process::Command;
++use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
++
++static ENABLED: AtomicBool = AtomicBool::new(false);
++static RESOURCE_BYTES: AtomicU64 = AtomicU64::new(0);
++static HEAD_REQUESTS: AtomicU64 = AtomicU64::new(0);
++static FULL_GET_REQUESTS: AtomicU64 = AtomicU64::new(0);
++static RANGE_GET_REQUESTS: AtomicU64 = AtomicU64::new(0);
++static REJECTED_RANGE_REQUESTS: AtomicU64 = AtomicU64::new(0);
++static FULL_BYTES_READ: AtomicU64 = AtomicU64::new(0);
++static RANGE_BYTES_READ: AtomicU64 = AtomicU64::new(0);
++static MAX_RESPONSE_BYTES: AtomicU64 = AtomicU64::new(0);
++
++#[derive(Clone, Debug, Serialize)]
++pub struct PdfBenchStreamStats {
++    enabled: bool,
++    resource_bytes: u64,
++    head_requests: u64,
++    full_get_requests: u64,
++    range_get_requests: u64,
++    rejected_range_requests: u64,
++    full_bytes_read: u64,
++    range_bytes_read: u64,
++    total_bytes_read: u64,
++    max_response_bytes: u64,
++}
++
++#[derive(Clone, Debug, Serialize)]
++pub struct PdfBenchProcessMemory {
++    root_rss_bytes: u64,
++    tree_rss_bytes: u64,
++    process_count: u64,
++}
++
++fn recording() -> bool {
++    cfg!(debug_assertions) && ENABLED.load(Ordering::Relaxed)
++}
++
++fn update_max_response(bytes: u64) {
++    let _ = MAX_RESPONSE_BYTES.fetch_max(bytes, Ordering::Relaxed);
++}
++
++pub(crate) fn record_resource_size(bytes: u64) {
++    if recording() {
++        RESOURCE_BYTES.store(bytes, Ordering::Relaxed);
++    }
++}
++
++pub(crate) fn record_head_request() {
++    if recording() {
++        HEAD_REQUESTS.fetch_add(1, Ordering::Relaxed);
++    }
++}
++
++pub(crate) fn record_full_request() {
++    if recording() {
++        FULL_GET_REQUESTS.fetch_add(1, Ordering::Relaxed);
++    }
++}
++
++pub(crate) fn record_range_request() {
++    if recording() {
++        RANGE_GET_REQUESTS.fetch_add(1, Ordering::Relaxed);
++    }
++}
++
++pub(crate) fn record_rejected_range() {
++    if recording() {
++        REJECTED_RANGE_REQUESTS.fetch_add(1, Ordering::Relaxed);
++    }
++}
++
++pub(crate) fn record_full_bytes(bytes: u64) {
++    if recording() {
++        FULL_BYTES_READ.fetch_add(bytes, Ordering::Relaxed);
++        update_max_response(bytes);
++    }
++}
++
++pub(crate) fn record_range_bytes(bytes: u64) {
++    if recording() {
++        RANGE_BYTES_READ.fetch_add(bytes, Ordering::Relaxed);
++        update_max_response(bytes);
++    }
++}
++
++fn reset_counters() {
++    RESOURCE_BYTES.store(0, Ordering::Relaxed);
++    HEAD_REQUESTS.store(0, Ordering::Relaxed);
++    FULL_GET_REQUESTS.store(0, Ordering::Relaxed);
++    RANGE_GET_REQUESTS.store(0, Ordering::Relaxed);
++    REJECTED_RANGE_REQUESTS.store(0, Ordering::Relaxed);
++    FULL_BYTES_READ.store(0, Ordering::Relaxed);
++    RANGE_BYTES_READ.store(0, Ordering::Relaxed);
++    MAX_RESPONSE_BYTES.store(0, Ordering::Relaxed);
++}
++
++#[tauri::command]
++pub fn pdf_bench_reset() {
++    reset_counters();
++    ENABLED.store(true, Ordering::Relaxed);
++}
++
++#[tauri::command]
++pub fn pdf_bench_stop() {
++    ENABLED.store(false, Ordering::Relaxed);
++}
++
++#[tauri::command]
++pub fn pdf_bench_stream_stats() -> PdfBenchStreamStats {
++    let full_bytes = FULL_BYTES_READ.load(Ordering::Relaxed);
++    let range_bytes = RANGE_BYTES_READ.load(Ordering::Relaxed);
++    PdfBenchStreamStats {
++        enabled: recording(),
++        resource_bytes: RESOURCE_BYTES.load(Ordering::Relaxed),
++        head_requests: HEAD_REQUESTS.load(Ordering::Relaxed),
++        full_get_requests: FULL_GET_REQUESTS.load(Ordering::Relaxed),
++        range_get_requests: RANGE_GET_REQUESTS.load(Ordering::Relaxed),
++        rejected_range_requests: REJECTED_RANGE_REQUESTS.load(Ordering::Relaxed),
++        full_bytes_read: full_bytes,
++        range_bytes_read: range_bytes,
++        total_bytes_read: full_bytes.saturating_add(range_bytes),
++        max_response_bytes: MAX_RESPONSE_BYTES.load(Ordering::Relaxed),
++    }
++}
++
++#[cfg(unix)]
++fn process_memory_impl() -> Option<PdfBenchProcessMemory> {
++    let output = Command::new("ps")
++        .args(["-axo", "pid=,ppid=,rss="])
++        .output()
++        .ok()?;
++    if !output.status.success() {
++        return None;
++    }
++
++    let text = String::from_utf8(output.stdout).ok()?;
++    let rows: Vec<(u64, u64, u64)> = text
++        .lines()
++        .filter_map(|line| {
++            let mut parts = line.split_whitespace();
++            let pid = parts.next()?.parse::<u64>().ok()?;
++            let ppid = parts.next()?.parse::<u64>().ok()?;
++            let rss_kib = parts.next()?.parse::<u64>().ok()?;
++            Some((pid, ppid, rss_kib.saturating_mul(1024)))
++        })
++        .collect();
++
++    let root = std::process::id() as u64;
++    let mut members = HashSet::from([root]);
++    loop {
++        let mut changed = false;
++        for (pid, ppid, _) in &rows {
++            if members.contains(ppid) && members.insert(*pid) {
++                changed = true;
++            }
++        }
++        if !changed {
++            break;
++        }
++    }
++
++    let mut root_rss = 0_u64;
++    let mut tree_rss = 0_u64;
++    let mut count = 0_u64;
++    for (pid, _, rss) in rows {
++        if pid == root {
++            root_rss = rss;
++        }
++        if members.contains(&pid) {
++            tree_rss = tree_rss.saturating_add(rss);
++            count += 1;
++        }
++    }
++
++    Some(PdfBenchProcessMemory {
++        root_rss_bytes: root_rss,
++        tree_rss_bytes: tree_rss,
++        process_count: count,
++    })
++}
++
++#[cfg(target_os = "windows")]
++fn process_memory_impl() -> Option<PdfBenchProcessMemory> {
++    // Snapshot the descendant tree because WebView2 renderer/GPU processes carry a large share of
++    // PDF memory. This is benchmark-only work, so use the OS shell rather than add a runtime crate.
++    let script = r#"
++$root = __PID__
++$rows = Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId
++$ids = New-Object 'System.Collections.Generic.HashSet[int]'
++[void]$ids.Add([int]$root)
++do {
++  $changed = $false
++  foreach ($row in $rows) {
++    if ($ids.Contains([int]$row.ParentProcessId) -and -not $ids.Contains([int]$row.ProcessId)) {
++      [void]$ids.Add([int]$row.ProcessId)
++      $changed = $true
++    }
++  }
++} while ($changed)
++$rootWs = 0L
++$treeWs = 0L
++$count = 0
++foreach ($id in $ids) {
++  try {
++    $p = Get-Process -Id $id -ErrorAction Stop
++    $ws = [int64]$p.WorkingSet64
++    if ($id -eq $root) { $rootWs = $ws }
++    $treeWs += $ws
++    $count++
++  } catch {}
++}
++Write-Output "$rootWs,$treeWs,$count"
++"#
++    .replace("__PID__", &std::process::id().to_string());
++
++    let output = Command::new("powershell.exe")
++        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
++        .output()
++        .ok()?;
++    if !output.status.success() {
++        return None;
++    }
++
++    let text = String::from_utf8(output.stdout).ok()?;
++    let mut values = text.trim().split(',');
++    Some(PdfBenchProcessMemory {
++        root_rss_bytes: values.next()?.trim().parse().ok()?,
++        tree_rss_bytes: values.next()?.trim().parse().ok()?,
++        process_count: values.next()?.trim().parse().ok()?,
++    })
++}
++
++#[cfg(not(any(unix, target_os = "windows")))]
++fn process_memory_impl() -> Option<PdfBenchProcessMemory> {
++    None
++}
++
++#[tauri::command]
++pub fn pdf_bench_process_memory() -> Option<PdfBenchProcessMemory> {
++    if cfg!(debug_assertions) {
++        process_memory_impl()
++    } else {
++        None
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[cfg(unix)]
++    #[test]
++    fn process_tree_memory_snapshot_includes_root() {
++        let snapshot = pdf_bench_process_memory().expect("ps-based RSS snapshot should work");
++        assert!(snapshot.root_rss_bytes > 0);
++        assert!(snapshot.tree_rss_bytes >= snapshot.root_rss_bytes);
++        assert!(snapshot.process_count >= 1);
++    }
++}
+diff --git a/src/documents/pdf/pdfBench.ts b/src/documents/pdf/pdfBench.ts
+new file mode 100644
+index 00000000..1f17dd86
+--- /dev/null
++++ b/src/documents/pdf/pdfBench.ts
+@@ -0,0 +1,380 @@
++import { invoke } from "@tauri-apps/api/core";
++import { getResourceCensus, type ResourceCensus } from "../../app/resourceCensus";
++import {
++  autopilotOnComplete,
++  autopilotStatus,
++  maybeAutoStartFromEnv,
++  startAutopilot,
++  stopAutopilot,
++} from "./pdfBenchAutopilot";
++
++export type PdfBenchLoadMode = "buffer" | "url-native" | "custom-range";
++
++const ENABLED_KEY = "vr.pdf.bench.enabled";
++const MODE_KEY = "vr.pdf.bench.mode";
++const HISTORY_KEY = "vr.pdf.bench.history.v1";
++const MAX_HISTORY = 40;
++const SETTLE_POLL_MS = 250;
++const SETTLE_QUIET_MS = 1_000;
++const SETTLE_MAX_MS = 6_000;
++
++export interface PdfBenchStreamStats {
++  readonly enabled: boolean;
++  readonly resource_bytes: number;
++  readonly head_requests: number;
++  readonly full_get_requests: number;
++  readonly range_get_requests: number;
++  readonly rejected_range_requests: number;
++  readonly full_bytes_read: number;
++  readonly range_bytes_read: number;
++  readonly total_bytes_read: number;
++  readonly max_response_bytes: number;
++}
++
++export interface PdfBenchProcessMemory {
++  readonly root_rss_bytes: number;
++  readonly tree_rss_bytes: number;
++  readonly process_count: number;
++}
++
++export interface PdfBenchSnapshot {
++  readonly at_ms: number;
++  readonly stream: PdfBenchStreamStats | null;
++  readonly process_memory: PdfBenchProcessMemory | null;
++  readonly resources: ResourceCensus;
++}
++
++export interface PdfBenchResult {
++  readonly schema_version: 1;
++  readonly mode: PdfBenchLoadMode;
++  readonly started_at: string;
++  readonly platform: string;
++  readonly user_agent: string;
++  readonly pdfjs_version: string;
++  readonly document_ready_ms: number | null;
++  readonly first_canvas_ms: number | null;
++  readonly first_canvas_page: number | null;
++  readonly baseline_memory: PdfBenchProcessMemory | null;
++  readonly first_canvas_snapshot: PdfBenchSnapshot | null;
++  readonly settled_snapshot: PdfBenchSnapshot | null;
++  readonly error: string | null;
++}
++
++interface MutableSession {
++  readonly url: string;
++  readonly mode: PdfBenchLoadMode;
++  readonly startedAt: number;
++  readonly startedIso: string;
++  readonly platform: string;
++  readonly userAgent: string;
++  readonly pdfjsVersion: string;
++  readonly baselineMemory: PdfBenchProcessMemory | null;
++  documentReadyMs: number | null;
++  firstCanvasMs: number | null;
++  firstCanvasPage: number | null;
++  firstCanvasSnapshot: PdfBenchSnapshot | null;
++  settledSnapshot: PdfBenchSnapshot | null;
++  error: string | null;
++  finalized: boolean;
++}
++
++let active: MutableSession | null = null;
++let settleGeneration = 0;
++
++function isTauri(): boolean {
++  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
++}
++
++function benchEnabled(): boolean {
++  if (typeof window === "undefined" || !import.meta.env.DEV) return false;
++  try {
++    return localStorage.getItem(ENABLED_KEY) === "1";
++  } catch {
++    return false;
++  }
++}
++
++function normalizeMode(value: string | null): PdfBenchLoadMode {
++  return value === "url-native" || value === "custom-range" ? value : "buffer";
++}
++
++export function getPdfBenchLoadMode(): PdfBenchLoadMode {
++  if (!benchEnabled()) return "buffer";
++  try {
++    return normalizeMode(localStorage.getItem(MODE_KEY));
++  } catch {
++    return "buffer";
++  }
++}
++
++async function safeInvoke<T>(command: string): Promise<T | null> {
++  if (!isTauri()) return null;
++  try {
++    return await invoke<T>(command);
++  } catch (error) {
++    console.warn(`[pdf-bench] ${command} failed`, error);
++    return null;
++  }
++}
++
++async function streamStats(): Promise<PdfBenchStreamStats | null> {
++  return safeInvoke<PdfBenchStreamStats>("pdf_bench_stream_stats");
++}
++
++async function processMemory(): Promise<PdfBenchProcessMemory | null> {
++  return safeInvoke<PdfBenchProcessMemory>("pdf_bench_process_memory");
++}
++
++function elapsed(session: MutableSession): number {
++  return Math.max(0, performance.now() - session.startedAt);
++}
++
++function serializable(session: MutableSession): PdfBenchResult {
++  return {
++    schema_version: 1,
++    mode: session.mode,
++    started_at: session.startedIso,
++    platform: session.platform,
++    user_agent: session.userAgent,
++    pdfjs_version: session.pdfjsVersion,
++    document_ready_ms: session.documentReadyMs,
++    first_canvas_ms: session.firstCanvasMs,
++    first_canvas_page: session.firstCanvasPage,
++    baseline_memory: session.baselineMemory,
++    first_canvas_snapshot: session.firstCanvasSnapshot,
++    settled_snapshot: session.settledSnapshot,
++    error: session.error,
++  };
++}
++
++function loadHistory(): PdfBenchResult[] {
++  try {
++    const raw = localStorage.getItem(HISTORY_KEY);
++    if (!raw) return [];
++    const parsed = JSON.parse(raw);
++    return Array.isArray(parsed) ? (parsed as PdfBenchResult[]) : [];
++  } catch {
++    return [];
++  }
++}
++
++function saveHistory(result: PdfBenchResult): void {
++  try {
++    const history = loadHistory();
++    history.push(result);
++    while (history.length > MAX_HISTORY) history.shift();
++    localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
++  } catch {
++    // Dev-only benchmark history; never an application correctness dependency.
++  }
++}
++
++async function capture(session: MutableSession): Promise<PdfBenchSnapshot> {
++  const [stream, memory] = await Promise.all([streamStats(), processMemory()]);
++  return {
++    at_ms: elapsed(session),
++    stream,
++    process_memory: memory,
++    resources: getResourceCensus(),
++  };
++}
++
++async function finalize(session: MutableSession): Promise<void> {
++  if (session.finalized) return;
++  session.finalized = true;
++  const result = serializable(session);
++  saveHistory(result);
++  await safeInvoke("pdf_bench_stop");
++  console.info("[pdf-bench] completed", result);
++  // Unattended matrix: record to the diagnostics log and advance to the next mode. No-op unless a
++  // plan is active, so hand-driven console runs behave exactly as before.
++  autopilotOnComplete(result);
++}
++
++async function settle(session: MutableSession, generation: number): Promise<void> {
++  const settleStarted = performance.now();
++  let lastSignature = "";
++  let stableSince = performance.now();
++
++  while (
++    active === session &&
++    generation === settleGeneration &&
++    performance.now() - settleStarted < SETTLE_MAX_MS
++  ) {
++    await new Promise((resolve) => window.setTimeout(resolve, SETTLE_POLL_MS));
++    const stats = await streamStats();
++    const signature = stats
++      ? `${stats.head_requests}:${stats.full_get_requests}:${stats.range_get_requests}:${stats.total_bytes_read}`
++      : "no-native-stats";
++
++    if (signature !== lastSignature) {
++      lastSignature = signature;
++      stableSince = performance.now();
++      continue;
++    }
++    if (performance.now() - stableSince >= SETTLE_QUIET_MS) break;
++  }
++
++  if (active !== session || generation !== settleGeneration) return;
++  session.settledSnapshot = await capture(session);
++  await finalize(session);
++}
++
++export async function beginPdfBench(
++  url: string,
++  pdfjsVersion: string,
++  mode = getPdfBenchLoadMode(),
++): Promise<void> {
++  if (!benchEnabled()) return;
++
++  settleGeneration++;
++  await safeInvoke("pdf_bench_reset");
++  const baselineMemory = await processMemory();
++
++  active = {
++    url,
++    mode,
++    startedAt: performance.now(),
++    startedIso: new Date().toISOString(),
++    platform: navigator.platform,
++    userAgent: navigator.userAgent,
++    pdfjsVersion,
++    baselineMemory,
++    documentReadyMs: null,
++    firstCanvasMs: null,
++    firstCanvasPage: null,
++    firstCanvasSnapshot: null,
++    settledSnapshot: null,
++    error: null,
++    finalized: false,
++  };
++
++  console.info(`[pdf-bench] started mode=${mode}`);
++}
++
++export function markPdfBenchDocumentReady(url: string): void {
++  const session = active;
++  if (!session || session.url !== url || session.documentReadyMs !== null) return;
++  session.documentReadyMs = elapsed(session);
++}
++
++export function markPdfBenchFirstCanvasPaint(url: string | undefined, page: number): void {
++  const session = active;
++  if (!url || !session || session.url !== url || session.firstCanvasMs !== null) return;
++
++  // Record latency before memory/stat snapshots add any benchmark work.
++  session.firstCanvasMs = elapsed(session);
++  session.firstCanvasPage = page;
++
++  void capture(session).then((snapshot) => {
++    if (active === session) session.firstCanvasSnapshot = snapshot;
++  });
++
++  const generation = ++settleGeneration;
++  void settle(session, generation);
++}
++
++export function markPdfBenchError(url: string, error: unknown): void {
++  const session = active;
++  if (!session || session.url !== url || session.error) return;
++  session.error = String((error as { message?: unknown })?.message ?? error);
++  void capture(session).then(async (snapshot) => {
++    if (active !== session) return;
++    session.settledSnapshot = snapshot;
++    await finalize(session);
++  });
++}
++
++async function currentReport(): Promise<PdfBenchResult | null> {
++  const session = active;
++  if (!session) return null;
++  if (!session.settledSnapshot) session.settledSnapshot = await capture(session);
++  return serializable(session);
++}
++
++function downloadJson(filename: string, value: unknown): void {
++  const blob = new Blob([JSON.stringify(value, null, 2)], { type: "application/json" });
++  const url = URL.createObjectURL(blob);
++  const anchor = document.createElement("a");
++  anchor.href = url;
++  anchor.download = filename;
++  anchor.click();
++  window.setTimeout(() => URL.revokeObjectURL(url), 0);
++}
++
++function installConsoleApi(): void {
++  if (typeof window === "undefined" || !import.meta.env.DEV) return;
++
++  const api = {
++    status: () => ({
++      enabled: benchEnabled(),
++      mode: getPdfBenchLoadMode(),
++      active: active ? serializable(active) : null,
++      history_count: loadHistory().length,
++    }),
++    enable: (mode: PdfBenchLoadMode = "buffer", reload = true) => {
++      localStorage.setItem(ENABLED_KEY, "1");
++      localStorage.setItem(MODE_KEY, normalizeMode(mode));
++      if (reload) location.reload();
++    },
++    disable: (reload = false) => {
++      localStorage.removeItem(ENABLED_KEY);
++      void safeInvoke("pdf_bench_stop");
++      if (reload) location.reload();
++    },
++    setMode: (mode: PdfBenchLoadMode, reload = true) => {
++      localStorage.setItem(ENABLED_KEY, "1");
++      localStorage.setItem(MODE_KEY, normalizeMode(mode));
++      if (reload) location.reload();
++    },
++    report: currentReport,
++    history: loadHistory,
++    clearHistory: () => localStorage.removeItem(HISTORY_KEY),
++    download: async () => {
++      const report = await currentReport();
++      const payload = {
++        schema_version: 1,
++        exported_at: new Date().toISOString(),
++        history: loadHistory(),
++        active: report,
++      };
++      downloadJson(`viewright-pdf-bench-${Date.now()}.json`, payload);
++      return payload;
++    },
++    // Unattended matrix (modes x repeats), results written to the diagnostics log.
++    autopilot: (label?: string, repeats?: number) =>
++      startAutopilot(label ?? "manual", undefined, repeats),
++    autopilotStatus,
++    stopAutopilot,
++  };
++
++  Object.defineProperty(window, "vrPdfBench", {
++    configurable: true,
++    enumerable: false,
++    value: api,
++  });
++
++  // Env-driven start so the matrix needs no console at all:
++  //   VITE_PDF_BENCH_AUTOPILOT=1 pnpm dev:tauri <file.pdf>
++  maybeAutoStartFromEnv();
++}
++
++declare global {
++  interface Window {
++    vrPdfBench?: {
++      status(): unknown;
++      enable(mode?: PdfBenchLoadMode, reload?: boolean): void;
++      disable(reload?: boolean): void;
++      setMode(mode: PdfBenchLoadMode, reload?: boolean): void;
++      report(): Promise<PdfBenchResult | null>;
++      history(): PdfBenchResult[];
++      clearHistory(): void;
++      download(): Promise<unknown>;
++      autopilot(label?: string, repeats?: number): void;
++      autopilotStatus(): unknown;
++      stopAutopilot(): void;
++    };
++  }
++}
++
++installConsoleApi();
+diff --git a/src/documents/pdf/pdfBenchAutopilot.ts b/src/documents/pdf/pdfBenchAutopilot.ts
+new file mode 100644
+index 00000000..bcc5e754
+--- /dev/null
++++ b/src/documents/pdf/pdfBenchAutopilot.ts
+@@ -0,0 +1,218 @@
++/**
++ * VR-P0-1 benchmark autopilot (dev-only, temporary instrumentation).
++ *
++ * The PDF loading benchmark has to run in the real WKWebView/WebView2 webview, whose DevTools
++ * console is GUI-only — so driving it by hand does not scale to "3 repeats x 3 modes x N fixtures,
++ * on two operating systems". This module runs the whole matrix unattended:
++ *
++ *   1. a plan (modes x repeats) is stored in localStorage;
++ *   2. each app load runs whichever mode the plan currently points at;
++ *   3. on completion the compact result is written to the app's diagnostics log
++ *      (`events.jsonl`), which is readable from disk without a debugger;
++ *   4. the plan advances and the app reloads, until the matrix is done.
++ *
++ * Repeats are INTERLEAVED (round-robin across modes) rather than grouped, so a thermal or
++ * page-cache drift over the run cannot systematically favour whichever mode ran first.
++ *
++ * Delete this file together with the rest of the benchmark harness once the study is decided.
++ */
++
++import { logEvent } from "../../state/diagnostics";
++import type { PdfBenchLoadMode, PdfBenchResult, PdfBenchSnapshot } from "./pdfBench";
++
++const PLAN_KEY = "vr.pdf.bench.autopilot.v1";
++const ENABLED_KEY = "vr.pdf.bench.enabled";
++const MODE_KEY = "vr.pdf.bench.mode";
++
++/** Log event names — grep these out of events.jsonl. */
++export const AUTOPILOT_RESULT_EVENT = "pdf-bench-autopilot-result";
++export const AUTOPILOT_DONE_EVENT = "pdf-bench-autopilot-done";
++
++const DEFAULT_MODES: PdfBenchLoadMode[] = ["buffer", "url-native", "custom-range"];
++const DEFAULT_REPEATS = 3;
++/** Let the settle pass finish and the frame go quiet before tearing the page down. */
++const RELOAD_DELAY_MS = 1_200;
++
++interface AutopilotPlan {
++  readonly modes: PdfBenchLoadMode[];
++  readonly repeats: number;
++  /** Flattened run index: run n uses modes[n % modes.length]. */
++  index: number;
++  readonly label: string;
++  done: boolean;
++}
++
++function dev(): boolean {
++  return typeof window !== "undefined" && import.meta.env.DEV;
++}
++
++function loadPlan(): AutopilotPlan | null {
++  if (!dev()) return null;
++  try {
++    const raw = localStorage.getItem(PLAN_KEY);
++    if (!raw) return null;
++    const parsed = JSON.parse(raw) as AutopilotPlan;
++    if (!Array.isArray(parsed.modes) || parsed.modes.length === 0) return null;
++    return parsed;
++  } catch {
++    return null;
++  }
++}
++
++function savePlan(plan: AutopilotPlan): void {
++  try {
++    localStorage.setItem(PLAN_KEY, JSON.stringify(plan));
++  } catch {
++    // Dev-only; never an application correctness dependency.
++  }
++}
++
++function totalRuns(plan: AutopilotPlan): number {
++  return plan.modes.length * plan.repeats;
++}
++
++function modeForIndex(plan: AutopilotPlan, index: number): PdfBenchLoadMode {
++  return plan.modes[index % plan.modes.length];
++}
++
++/** Point the benchmark at the mode this run should use, and make sure it is armed. */
++function armMode(mode: PdfBenchLoadMode): void {
++  try {
++    localStorage.setItem(ENABLED_KEY, "1");
++    localStorage.setItem(MODE_KEY, mode);
++  } catch {
++    // Dev-only.
++  }
++}
++
++/** The mode the plan wants for the current load, or null when no plan is active. */
++export function autopilotCurrentMode(): PdfBenchLoadMode | null {
++  const plan = loadPlan();
++  if (!plan || plan.done) return null;
++  return modeForIndex(plan, plan.index);
++}
++
++function bytesOf(snapshot: PdfBenchSnapshot | null): Record<string, number> | null {
++  if (!snapshot?.stream) return null;
++  const s = snapshot.stream;
++  return {
++    total_bytes_read: s.total_bytes_read,
++    full_bytes_read: s.full_bytes_read,
++    range_bytes_read: s.range_bytes_read,
++    full_gets: s.full_get_requests,
++    range_gets: s.range_get_requests,
++    rejected_ranges: s.rejected_range_requests,
++    max_response_bytes: s.max_response_bytes,
++  };
++}
++
++function rssDelta(snapshot: PdfBenchSnapshot | null, baselineTreeRss: number | null): number | null {
++  const tree = snapshot?.process_memory?.tree_rss_bytes;
++  if (typeof tree !== "number" || baselineTreeRss === null) return null;
++  return tree - baselineTreeRss;
++}
++
++/**
++ * Compact one result into a single log line. The diagnostics `detail` field is a string, so this
++ * deliberately drops the full resource census and keeps only what the decision turns on:
++ * latency, bytes moved, request shape, and memory deltas.
++ */
++function compact(result: PdfBenchResult, run: number, of: number, label: string): string {
++  const baselineTree = result.baseline_memory?.tree_rss_bytes ?? null;
++  return JSON.stringify({
++    run,
++    of,
++    label,
++    mode: result.mode,
++    platform: result.platform,
++    pdfjs: result.pdfjs_version,
++    document_ready_ms: result.document_ready_ms,
++    first_canvas_ms: result.first_canvas_ms,
++    first_canvas_page: result.first_canvas_page,
++    first_canvas: bytesOf(result.first_canvas_snapshot),
++    settled: bytesOf(result.settled_snapshot),
++    baseline_tree_rss: baselineTree,
++    first_canvas_tree_rss_delta: rssDelta(result.first_canvas_snapshot, baselineTree),
++    settled_tree_rss_delta: rssDelta(result.settled_snapshot, baselineTree),
++    error: result.error,
++  });
++}
++
++/**
++ * Called from the benchmark's own `finalize()`. Records the run, advances the plan, and either
++ * reloads for the next mode or reports the matrix complete.
++ */
++export function autopilotOnComplete(result: PdfBenchResult): void {
++  const plan = loadPlan();
++  if (!plan || plan.done) return;
++
++  const run = plan.index + 1;
++  const of = totalRuns(plan);
++  logEvent(AUTOPILOT_RESULT_EVENT, compact(result, run, of, plan.label));
++
++  plan.index += 1;
++  if (plan.index >= of) {
++    plan.done = true;
++    savePlan(plan);
++    logEvent(
++      AUTOPILOT_DONE_EVENT,
++      JSON.stringify({ label: plan.label, runs: of, modes: plan.modes, repeats: plan.repeats }),
++    );
++    return;
++  }
++
++  savePlan(plan);
++  armMode(modeForIndex(plan, plan.index));
++  window.setTimeout(() => location.reload(), RELOAD_DELAY_MS);
++}
++
++/** Begin a matrix. Arms the first mode and reloads so the run starts from a clean document load. */
++export function startAutopilot(
++  label = "unlabelled",
++  modes: PdfBenchLoadMode[] = DEFAULT_MODES,
++  repeats = DEFAULT_REPEATS,
++  reload = true,
++): void {
++  if (!dev()) return;
++  const plan: AutopilotPlan = { modes, repeats, index: 0, label, done: false };
++  savePlan(plan);
++  armMode(modeForIndex(plan, 0));
++  logEvent(
++    "pdf-bench-autopilot-start",
++    JSON.stringify({ label, modes, repeats, runs: totalRuns(plan) }),
++  );
++  if (reload) location.reload();
++}
++
++export function stopAutopilot(): void {
++  try {
++    localStorage.removeItem(PLAN_KEY);
++    localStorage.removeItem(ENABLED_KEY);
++  } catch {
++    // Dev-only.
++  }
++}
++
++export function autopilotStatus(): AutopilotPlan | null {
++  return loadPlan();
++}
++
++/**
++ * Auto-start from the environment so the matrix needs no console at all:
++ *   VITE_PDF_BENCH_AUTOPILOT=1 pnpm dev:tauri <file.pdf>
++ *
++ * Only fires when no plan exists yet, so the per-run reloads do not restart the matrix.
++ */
++export function maybeAutoStartFromEnv(): void {
++  if (!dev()) return;
++  if (import.meta.env.VITE_PDF_BENCH_AUTOPILOT !== "1") return;
++  const label = String(import.meta.env.VITE_PDF_BENCH_LABEL ?? "auto");
++  const existing = loadPlan();
++  // A plan for THIS label that is still mid-matrix must never be restarted — that's the
++  // per-run reload case. But localStorage survives across app launches (same webview profile),
++  // so a plan left over from an earlier session/label (done, or for a different fixture) must
++  // NOT silently block every future auto-start; start fresh for a new/changed label.
++  if (existing && !existing.done && existing.label === label) return;
++  const repeats = Number(import.meta.env.VITE_PDF_BENCH_REPEATS ?? DEFAULT_REPEATS);
++  startAutopilot(label, DEFAULT_MODES, Number.isFinite(repeats) && repeats > 0 ? repeats : DEFAULT_REPEATS);
++}
+diff --git a/src/documents/pdf/pdfBenchTransport.test.ts b/src/documents/pdf/pdfBenchTransport.test.ts
+new file mode 100644
+index 00000000..8e12410c
+--- /dev/null
++++ b/src/documents/pdf/pdfBenchTransport.test.ts
+@@ -0,0 +1,21 @@
++import { describe, expect, it } from "vitest";
++import { formatPdfRangeHeader, parseContentRangeTotal } from "./pdfBenchTransport";
++
++describe("PDF benchmark range helpers", () => {
++  it("formats PDF.js end-exclusive byte ranges as HTTP inclusive ranges", () => {
++    expect(formatPdfRangeHeader(0, 65_536)).toBe("bytes=0-65535");
++    expect(formatPdfRangeHeader(65_536, 131_072)).toBe("bytes=65536-131071");
++  });
++
++  it("rejects invalid ranges", () => {
++    expect(() => formatPdfRangeHeader(10, 10)).toThrow();
++    expect(() => formatPdfRangeHeader(-1, 10)).toThrow();
++  });
++
++  it("parses a total PDF length from Content-Range", () => {
++    expect(parseContentRangeTotal("bytes 0-0/104857600")).toBe(104_857_600);
++    expect(parseContentRangeTotal("bytes 0-65535/104857600")).toBe(104_857_600);
++    expect(parseContentRangeTotal("bytes */104857600")).toBeNull();
++    expect(parseContentRangeTotal(null)).toBeNull();
++  });
++});
+diff --git a/src/documents/pdf/pdfBenchTransport.ts b/src/documents/pdf/pdfBenchTransport.ts
+new file mode 100644
+index 00000000..975df741
+--- /dev/null
++++ b/src/documents/pdf/pdfBenchTransport.ts
+@@ -0,0 +1,202 @@
++import * as pdfjs from "pdfjs-dist";
++import type { PDFDocumentProxy } from "pdfjs-dist";
++import type { PdfBenchLoadMode } from "./pdfBench";
++
++const RANGE_CHUNK_SIZE = 64 * 1024;
++
++export interface PreparedPdfLoading {
++  readonly task: ReturnType<typeof pdfjs.getDocument>;
++  readonly promise: Promise<PDFDocumentProxy>;
++  dispose(): void;
++}
++
++interface PreparePdfLoadingArgs {
++  readonly url: string;
++  readonly mode: PdfBenchLoadMode;
++  readonly signal: AbortSignal;
++  readonly wasmUrl: string;
++}
++
++interface LengthProbe {
++  readonly length: number;
++  readonly initialData: Uint8Array | null;
++}
++
++export function formatPdfRangeHeader(begin: number, end: number): string {
++  if (!Number.isInteger(begin) || !Number.isInteger(end) || begin < 0 || end <= begin) {
++    throw new Error(`Invalid PDF byte range [${begin}, ${end})`);
++  }
++  return `bytes=${begin}-${end - 1}`;
++}
++
++export function parseContentRangeTotal(value: string | null): number | null {
++  if (!value) return null;
++  const match = value.match(/^bytes\s+\d+-\d+\/(\d+)$/i);
++  if (!match) return null;
++  const total = Number(match[1]);
++  return Number.isSafeInteger(total) && total > 0 ? total : null;
++}
++
++function parseContentLength(value: string | null): number | null {
++  if (!value) return null;
++  const length = Number(value);
++  return Number.isSafeInteger(length) && length > 0 ? length : null;
++}
++
++async function probePdfLength(url: string, signal: AbortSignal): Promise<LengthProbe> {
++  // HEAD is cheapest when the webview/custom protocol handles it correctly.
++  try {
++    const head = await fetch(url, { method: "HEAD", signal, cache: "no-store" });
++    const length = head.ok ? parseContentLength(head.headers.get("content-length")) : null;
++    if (length !== null) return { length, initialData: null };
++  } catch (error) {
++    if ((error as { name?: string })?.name === "AbortError") throw error;
++    // Fall through to a 1-byte range probe. Benchmarking exists specifically because custom-scheme
++    // behavior differs across webviews; HEAD support must not be assumed.
++  }
++
++  const probe = await fetch(url, {
++    signal,
++    cache: "no-store",
++    headers: { Range: "bytes=0-0" },
++  });
++  if (probe.status !== 206) {
++    throw new Error(`PDF range probe failed: expected 206, got ${probe.status}`);
++  }
++  const length = parseContentRangeTotal(probe.headers.get("content-range"));
++  if (length === null) throw new Error("PDF range probe did not expose a valid total length");
++  const initialData = new Uint8Array(await probe.arrayBuffer());
++  return { length, initialData };
++}
++
++class ViewRightPdfRangeTransport extends pdfjs.PDFDataRangeTransport {
++  readonly #url: string;
++  readonly #controllers = new Set<AbortController>();
++  #aborted = false;
++  #failure: Error | null = null;
++  #onFailure: ((error: Error) => void) | null = null;
++
++  constructor(url: string, length: number, initialData: Uint8Array | null) {
++    // progressiveDone=true: this transport intentionally supplies explicit ranges only.
++    super(length, initialData, true);
++    this.#url = url;
++  }
++
++  get failure(): Error | null {
++    return this.#failure;
++  }
++
++  setFailureHandler(handler: (error: Error) => void): void {
++    this.#onFailure = handler;
++  }
++
++  requestDataRange(begin: number, end: number): void {
++    if (this.#aborted) return;
++
++    const controller = new AbortController();
++    this.#controllers.add(controller);
++
++    void fetch(this.#url, {
++      signal: controller.signal,
++      cache: "no-store",
++      headers: { Range: formatPdfRangeHeader(begin, end) },
++    })
++      .then(async (response) => {
++        if (response.status !== 206) {
++          throw new Error(
++            `PDF custom range failed for [${begin}, ${end}): expected 206, got ${response.status}`,
++          );
++        }
++
++        const bytes = new Uint8Array(await response.arrayBuffer());
++        const expected = end - begin;
++        if (bytes.byteLength !== expected) {
++          throw new Error(
++            `PDF custom range returned ${bytes.byteLength} bytes for [${begin}, ${end}); expected ${expected}`,
++          );
++        }
++
++        if (!this.#aborted) this.onDataRange(begin, bytes);
++      })
++      .catch((error) => {
++        if (this.#aborted || (error as { name?: string })?.name === "AbortError") return;
++        const failure =
++          error instanceof Error
++            ? error
++            : new Error(String((error as { message?: unknown })?.message ?? error));
++        this.#failure = failure;
++        this.#onFailure?.(failure);
++      })
++      .finally(() => {
++        this.#controllers.delete(controller);
++      });
++  }
++
++  abort(): void {
++    if (this.#aborted) return;
++    this.#aborted = true;
++    for (const controller of this.#controllers) controller.abort();
++    this.#controllers.clear();
++  }
++}
++
++function commonOptions(wasmUrl: string) {
++  return {
++    wasmUrl,
++    useWorkerFetch: false,
++    isOffscreenCanvasSupported: false,
++    isImageDecoderSupported: false,
++  } as const;
++}
++
++export async function preparePdfLoading({
++  url,
++  mode,
++  signal,
++  wasmUrl,
++}: PreparePdfLoadingArgs): Promise<PreparedPdfLoading> {
++  if (mode === "buffer") {
++    const response = await fetch(url, { signal });
++    if (!response.ok) {
++      throw new Error(`PDF fetch failed: ${response.status} ${response.statusText}`.trim());
++    }
++    const data = new Uint8Array(await response.arrayBuffer());
++    const task = pdfjs.getDocument({ data, ...commonOptions(wasmUrl) });
++    return { task, promise: task.promise, dispose: () => {} };
++  }
++
++  if (mode === "url-native") {
++    // Deliberately use PDF.js's own Fetch/XHR network stream with default stream/range behavior.
++    const task = pdfjs.getDocument({
++      url,
++      rangeChunkSize: RANGE_CHUNK_SIZE,
++      ...commonOptions(wasmUrl),
++    });
++    return { task, promise: task.promise, dispose: () => {} };
++  }
++
++  const probe = await probePdfLength(url, signal);
++  const transport = new ViewRightPdfRangeTransport(url, probe.length, probe.initialData);
++  const task = pdfjs.getDocument({
++    range: transport,
++    rangeChunkSize: RANGE_CHUNK_SIZE,
++    disableRange: false,
++    disableStream: true,
++    ...commonOptions(wasmUrl),
++  });
++
++  transport.setFailureHandler((error) => {
++    console.error("[pdf-bench] custom range transport failed", error);
++    void task.destroy();
++  });
++
++  const promise = task.promise.catch((error) => {
++    throw transport.failure ?? error;
++  });
++
++  return {
++    task,
++    promise,
++    dispose: () => transport.abort(),
++  };
++}

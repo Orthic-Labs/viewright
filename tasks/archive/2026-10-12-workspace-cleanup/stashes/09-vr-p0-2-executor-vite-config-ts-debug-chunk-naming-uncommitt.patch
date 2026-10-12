@@ -1,0 +1,35 @@
+# stash@{9} 8a525ee520b9ba28947df2049d8d0799721be49e
+# message: On vr-p0-1b-pdfjs-cold-launch: vr-p0-2 executor: vite.config.ts debug chunk naming (uncommitted)
+# base: 927c26fdddc7dd1b5993acc877cd9a08c4558832 2026-08-19 18:26:35 +0530 perf(pdf): move pdf.js print path behind the lazy format-pdf boundary
+# also on origin as mac-stash-backup/2026-10-11-9
+# tracked changes against the base:
+diff --git a/vite.config.ts b/vite.config.ts
+index df6ab1af..b233da54 100644
+--- a/vite.config.ts
++++ b/vite.config.ts
+@@ -82,6 +82,25 @@ const optimizeDepsInclude = [
+ 
+ function packageChunk(id: string): string | undefined {
+   const normalizedId = id.replace(/\\/g, "/");
++  if (normalizedId.includes("/jszip/")) return "dbg-shared-zip";
++  if (normalizedId.includes("/xml-js/")) return "dbg-shared-xmljs";
++  if (normalizedId.includes("/sax/lib/")) return "dbg-shared-sax";
++  if (normalizedId.includes("/prosemirror-")) return "dbg-shared-prosemirror";
++  if (
++    normalizedId.includes("/orderedmap/") ||
++    normalizedId.includes("/rope-sequence/") ||
++    normalizedId.includes("/w3c-keyname/")
++  )
++    return "dbg-shared-pm-deps";
++  if (normalizedId.includes("/shims/nodeStream")) return "dbg-shared-stream";
++  if (normalizedId.includes("vite/preload-helper")) return "dbg-shared-preload";
++  if (
++    normalizedId.includes("/react/") ||
++    normalizedId.includes("/react-dom/") ||
++    normalizedId.includes("/scheduler/")
++  )
++    return "dbg-shared-react";
++  if (normalizedId.includes("/sonner/")) return "dbg-shared-sonner";
+   const isVendorDocxTemplate =
+     normalizedId.includes("/vendor/docx-editor/packages/core/src/utils/processTemplate") ||
+     normalizedId.includes("/vendor/docx-editor/packages/core/src/core-plugins/docxtemplater/") ||

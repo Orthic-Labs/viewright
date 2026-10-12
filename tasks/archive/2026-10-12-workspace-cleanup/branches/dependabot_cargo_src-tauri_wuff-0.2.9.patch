@@ -1,0 +1,41 @@
+From 6e3e662f3b3dc26bb242a02fa690f5b698a9f126 Mon Sep 17 00:00:00 2001
+From: "dependabot[bot]" <49699333+dependabot[bot]@users.noreply.github.com>
+Date: Fri, 18 Sep 2026 00:08:00 +0000
+Subject: [PATCH] build(deps): bump wuff from 0.2.8 to 0.2.9 in /src-tauri
+
+Bumps [wuff](https://github.com/nicoburns/wuff) from 0.2.8 to 0.2.9.
+- [Changelog](https://github.com/nicoburns/wuff/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/nicoburns/wuff/commits/v0.2.9)
+
+---
+updated-dependencies:
+- dependency-name: wuff
+  dependency-version: 0.2.9
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+---
+ src-tauri/Cargo.lock | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/src-tauri/Cargo.lock b/src-tauri/Cargo.lock
+index a01fc1d7..f8aaf31b 100644
+--- a/src-tauri/Cargo.lock
++++ b/src-tauri/Cargo.lock
+@@ -7042,9 +7042,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "wuff"
+-version = "0.2.8"
++version = "0.2.9"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "f625c6894838ab68e8c1c6e0f728e67363c9d4391cfa82333e58e6e30bc3a627"
++checksum = "200a7b806377b65f1ff9a985874332f15357c87e5dd7855f35f06dade95b8b3d"
+ dependencies = [
+  "brotli-decompressor",
+  "bytes",
+-- 
+2.54.0 (Apple Git-157)
+
