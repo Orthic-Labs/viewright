@@ -1,4 +1,4 @@
-Last updated: 2026-10-12T07:37:43+0530
+Last updated: 2026-10-12T07:44:48+0530
 
 # RightKit port status (port only; everything else is in PENDING.md)
 
@@ -40,7 +40,7 @@ Dev builds installed: Mac and Dell from `a923d720` (2026-10-12 01:03 and 01:07),
 |---|---|
 | rightkit-fs/rightkit-db ledger 205 (macOS, snapshot c9f222a1 only): opening the database releases SQLite's file locks, so two processes on one database can corrupt the WAL index | fixed on RightKit main, new snapshot after a green run. Until then no Mac build from c9f222a1 is installed and Mac runs use isolated data only. The Mac dev build installed at 01:03 (snapshot 626d27e3) is not affected (checked in source) and stays unopened |
 | Publication of the overridden crates to crates.io (then each override line is removed) | RightKit publication review in progress |
-| `@rightkit/qa` 0.4.8, `@rightkit/qa-chrome` 0.1.6 on npm | unpublished |
+| `@rightkit/qa` 0.4.8, `@rightkit/qa-chrome` 0.1.6 on npm | unpublished. RightKit's stated order: green run, third read of fs, process and http, snapshot, crates, then npm. ViewRight's reading of the npm packages (2026-10-12) found that 9 packages would have published whatever built output was on disk; fixed on RightKit main (`23f2c559`, `bdf35c60`) |
 | Guard that refuses a real per-user folder to a process under test (replaces ViewRight's local `refuse_prompting_path`) | not in c9f222a1 (RightKit branch `mac/under-test-guard`) |
 | Installed-package acceptance with identity binding, both platforms | RightKit ledger #56 |
 | rightkit-pdf ledger 199: a changed-font replacement is drawn at the page origin, unscaled, on pages that place text with `cm` (visible defect; also in published 0.2.0). Evidence in `tasks/handoffs/2026-10-12/pdf-neighbour-text` | RightKit confirmed it in source and is fixing it; it holds the pdf publish. ViewRight carries a guard meanwhile on save and preview (`849b63d1`, `c69cfa2f`); not reachable by users today (no font control in the PDF text editor). Corpus count by rendered pixels: 24 of 407 changed-font cases, 4 of 25 files; fix is on RightKit main (not yet in a snapshot) and will prove the fix with the probe's pixel check on the next snapshot |

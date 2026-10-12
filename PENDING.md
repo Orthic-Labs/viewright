@@ -1,6 +1,6 @@
-Last updated: 2026-10-12T07:37:43+0530
+Last updated: 2026-10-12T07:44:48+0530
 
-**Cycle 07:37: lanes 0 running (no row is workable without RightKit or Adrian). Closed 41, open 6 of 47 rows. Full front-end suite green at `f5973fbe` on a quiet machine (exit 0, 14 suites, 356 journeys, 0 failed). Open rows and what each waits on: 6, 40, 52: watch only; 10, 27: RightKit installed-package acceptance (ledger #56); 46: Adrian (paid test license). Nothing is running in this chat.**
+**Cycle 07:44: lanes 0 running (6 read-only lanes for RightKit returned since 07:00: how stale the built output of its npm packages is; both readings sent, RightKit fixed 19 packages from them). Closed 41, open 6 of 47 rows. Full front-end suite green at `f5973fbe` on a quiet machine (exit 0, 14 suites, 356 journeys, 0 failed). Open rows and what each waits on: 6, 40, 52: watch only; 10, 27: RightKit installed-package acceptance (ledger #56); 46: Adrian (paid test license). Running in this chat: the PDF probe (corpus, pixel check, two-edit batch) against a committed copy of RightKit main, as early proof of the placement fix; nothing adopted.**
 
 **Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
