@@ -278,11 +278,23 @@ fn qa_data_root(ws: &QaWorkspace) -> PathBuf {
     }
 }
 
-/// Where the debug build keeps `viewright.db` under the QA home on macOS: `dirs::data_dir()`, which is
-/// `$HOME/Library/Application Support`, plus the debug namespace `ViewRightDev` (src/app_paths.rs:4-9,
-/// src/persistence.rs:52-54). The workspace sets `HOME` to the QA home (rightkit-qa workspace.rs:81).
+/// Where the app under test keeps `viewright.db` inside the scenario's data root: the root plus the
+/// app's namespace folder, `ViewRightDev` for a debug build and `ViewRight` for a release-profile
+/// build such as the dev bundle (src/app_paths.rs `app_data_namespace`). The profile is read from the
+/// path of the binary under test; `VIEWRIGHT_QA_DATA_NAMESPACE` overrides it.
 fn data_dir(ws: &QaWorkspace) -> PathBuf {
-    qa_data_root(ws).join("ViewRightDev")
+    let namespace = std::env::var("VIEWRIGHT_QA_DATA_NAMESPACE").unwrap_or_else(|_| {
+        let bin = std::env::var("VIEWRIGHT_QA_BIN")
+            .unwrap_or_default()
+            .replace('\\', "/");
+        if bin.contains("/debug/") {
+            "ViewRightDev"
+        } else {
+            "ViewRight"
+        }
+        .to_string()
+    });
+    qa_data_root(ws).join(namespace)
 }
 
 /// One query with the sqlite3 command-line tool, run on a private copy of the database and its

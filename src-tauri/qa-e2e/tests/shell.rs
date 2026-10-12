@@ -395,7 +395,9 @@ fn paste_from_private_board(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
     let call = |name: &str, args: &Value| -> Result<Value, String> {
         let v = ctl.command(name, args).map_err(|e| e.0)?;
         match v {
-            Value::String(s) => serde_json::from_str(&s).map_err(|e| format!("{name} returned non-JSON {s:?}: {e}")),
+            Value::String(s) => {
+                serde_json::from_str(&s).map_err(|e| format!("{name} returned non-JSON {s:?}: {e}"))
+            }
             other => Ok(other),
         }
     };
@@ -405,24 +407,44 @@ fn paste_from_private_board(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
     let file = ws.home.join("docs").join("pasted-from-board.txt");
     std::fs::write(&file, "pasted body\n").expect("write paste fixture");
     let files_board = board("files");
-    call("viewright.stage_board", &json!({"board": files_board, "file": file.to_string_lossy()}))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "stage a file URL on the private board", &e));
-    let got = call("viewright.paste_from_board", &Value::String(files_board.clone()))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "paste from the private files board", &e));
+    call(
+        "viewright.stage_board",
+        &json!({"board": files_board, "file": file.to_string_lossy()}),
+    )
+    .unwrap_or_else(|e| fail(ctl, ws, sc, "stage a file URL on the private board", &e));
+    let got = call(
+        "viewright.paste_from_board",
+        &Value::String(files_board.clone()),
+    )
+    .unwrap_or_else(|e| fail(ctl, ws, sc, "paste from the private files board", &e));
     let want = std::fs::canonicalize(&file).expect("canonical fixture path");
     let paths: Vec<PathBuf> = got
         .get("paths")
         .and_then(Value::as_array)
-        .map(|a| a.iter().filter_map(Value::as_str).filter_map(|p| std::fs::canonicalize(p).ok()).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_str)
+                .filter_map(|p| std::fs::canonicalize(p).ok())
+                .collect()
+        })
         .unwrap_or_default();
     if got.get("kind") != Some(&json!("files")) || paths != vec![want.clone()] {
-        fail(ctl, ws, sc, "private board paste yields the staged file", &format!("expected files [{}], got {got}", want.display()));
+        fail(
+            ctl,
+            ws,
+            sc,
+            "private board paste yields the staged file",
+            &format!("expected files [{}], got {got}", want.display()),
+        );
     }
 
     // Image: the production result is a granted temp PNG.
     let image_board = board("image");
-    call("viewright.stage_board", &json!({"board": image_board, "image": true}))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "stage an image on the private board", &e));
+    call(
+        "viewright.stage_board",
+        &json!({"board": image_board, "image": true}),
+    )
+    .unwrap_or_else(|e| fail(ctl, ws, sc, "stage an image on the private board", &e));
     let got = call("viewright.paste_from_board", &Value::String(image_board))
         .unwrap_or_else(|e| fail(ctl, ws, sc, "paste from the private image board", &e));
     let image = got.get("path").and_then(Value::as_str).map(PathBuf::from);
@@ -432,23 +454,50 @@ fn paste_from_private_board(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
             .and_then(|p| std::fs::read(p).ok())
             .is_some_and(|b| b.starts_with(&[0x89, b'P', b'N', b'G']));
     if !png_ok {
-        fail(ctl, ws, sc, "private board paste yields a temp PNG", &format!("got {got}"));
+        fail(
+            ctl,
+            ws,
+            sc,
+            "private board paste yields a temp PNG",
+            &format!("got {got}"),
+        );
     }
 
     // An empty private board is `empty`, not the user's clipboard.
     let got = call("viewright.paste_from_board", &Value::String(board("empty")))
         .unwrap_or_else(|e| fail(ctl, ws, sc, "paste from an empty private board", &e));
     if got.get("kind") != Some(&json!("empty")) {
-        fail(ctl, ws, sc, "an empty private board pastes as empty", &format!("got {got}"));
+        fail(
+            ctl,
+            ws,
+            sc,
+            "an empty private board pastes as empty",
+            &format!("got {got}"),
+        );
     }
 
     // System pasteboard aliases are refused, by the paste command and by the staging command.
     for alias in ["Apple CFPasteboard general", "apple cfpasteboard drag", ""] {
         if let Ok(v) = ctl.command("viewright.paste_from_board", &Value::String(alias.into())) {
-            fail(ctl, ws, sc, "system pasteboard names are refused", &format!("{alias:?} was accepted: {v}"));
+            fail(
+                ctl,
+                ws,
+                sc,
+                "system pasteboard names are refused",
+                &format!("{alias:?} was accepted: {v}"),
+            );
         }
-        if let Ok(v) = ctl.command("viewright.stage_board", &json!({"board": alias, "image": true})) {
-            fail(ctl, ws, sc, "staging refuses system pasteboard names", &format!("{alias:?} was accepted: {v}"));
+        if let Ok(v) = ctl.command(
+            "viewright.stage_board",
+            &json!({"board": alias, "image": true}),
+        ) {
+            fail(
+                ctl,
+                ws,
+                sc,
+                "staging refuses system pasteboard names",
+                &format!("{alias:?} was accepted: {v}"),
+            );
         }
     }
     sc.note("private pasteboard paste: files, image, empty and system-alias refusal verified");
