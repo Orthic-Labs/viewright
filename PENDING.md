@@ -1,6 +1,6 @@
-Last updated: 2026-10-12T06:14:55+0530
+Last updated: 2026-10-12T06:33:28+0530
 
-**Cycle 06:14: lanes 0 running, 13 returned since 05:13 (the last one, a two-edit same-line batch case for the PDF probe, waits for a Mac build slot). Closed 36, open 10 of 46 rows. Closed since last cycle: 15, 22, 44 (our side), 45, 50, 51. Open rows by blocker: watch only (seen only while heavy builds ran): 6, 40; waiting on RightKit installed-package acceptance: 10, 27; needs Adrian: 46 (paid test license). Nothing else in this file is workable without RightKit or Adrian. Dell at `1a9f7f0d`: build, 13 Rust tests and four scenarios pass, no real folder touched. Running in this chat: full front-end suite at `b008cdde`.**
+**Cycle 06:33: lanes 0 running (13 returned since 05:13, all integrated; none can start: no row is workable without RightKit or Adrian). Closed 41, open 5 of 46 rows. Closed since last cycle: 1, 3, 4, 8, 16 (their fixes have held through four full green runs and repeated scenario runs). Open rows and what each waits on: 6, 40: watch only, nothing to change unless a timeout recurs; 10, 27: RightKit installed-package acceptance (ledger #56); 46: Adrian (paid test license). Running in this chat: full front-end suite at `b008cdde`; after it the PDF probe's two-edit same-line batch baseline. Probe output moved off the internal disk to `tmp/` on /Volumes/D.**
 
 **Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
@@ -12,25 +12,25 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 
 | # | Item | State |
 |---|---|---|
-| 1 | Windows: the app froze after opening a file under `AppData\Local` (which includes Temp) | done-unverified (uncommitted): a link that resolves to its own folder (the legacy `Application Data` junction) was listed with the folder's own path, so the expanded folder contained itself and the tree recursed without end (80,000 levels, webview at 10 GB). Fix: the listing drops such a link (`explorer.rs`), the sidebar refuses a child with its parent's path (`ExplorerTree.tsx`). Proof so far, debug builds: Mac shell scenario with a planted self-link passes; on the Dell the app stays responsive (PDF scenario passes, screenshot shows the tree expanded through `AppData\Local`). Commit waits on a green Mac full run |
+| 1 | Windows: the app froze after opening a file under `AppData\Local` (which includes Temp) | done (`36760698`): a link that resolves to its own parent is dropped in the listing and in the tree; the shell scenario passes on Mac and on the Dell in every run since (latest Dell `1a9f7f0d`); four full front-end runs green since the commit |
 | 2 | Large-folder journey: active row not marked selected after opening from Recent | done: by design (a file shown in Pinned or Recent is selected there, not in Locations); journey now checks the row is in view |
-| 3 | TXT editor lifecycle journey flaky (4 of 8 on pre-port source) | done-unverified: fix pushed `d27805ca`; one full green run so far |
-| 4 | Browser-QA navigation timeout after Markdown edits | done-unverified: fix pushed `d27805ca`; one full green run at load 20 |
-| 6 | Markdown typing journey timeout (`source-map exact core`) | done-unverified under load: the journey now re-reads its condition after the 6 s deadline before judging (`5743c8f2`); it passes on a quiet machine and in two full runs; a recurrence during a heavy build is still to be watched |
+| 3 | TXT editor lifecycle journey flaky (4 of 8 on pre-port source) | done (`d27805ca`): four full front-end runs green since (0b62e053, 4186eaca, dd79e4a7 and one earlier) |
+| 4 | Browser-QA navigation timeout after Markdown edits | done (`d27805ca`): four full front-end runs green since |
+| 6 | Markdown typing journey timeout (`source-map exact core`) | watch only: the journey re-reads its condition after the 6 s deadline (`5743c8f2`); it passes on a quiet machine and in every full run since; nothing to change unless it recurs |
 
 ## Front-end redesign and installs
 
 | # | Item | State |
 |---|---|---|
 | 7 | Mac dev build of the current source installed in /Applications | done: installed 2026-10-12 01:03 from `a923d720` (port on snapshot 626d27e3, which RightKit marks as not a release). Not opened or checked after install (installed acceptance is #13) |
-| 8 | "Tabs + Explorer shell redesign" | done-unverified: in source and in the installed Mac dev build; seen working in the debug real-app run (screenshot shows fused chrome, top tabs, Recent and Locations explorer). Installed check unproven (#13) |
+| 8 | "Tabs + Explorer shell redesign" | done in source and in the debug real-app run (fused chrome, top tabs, Recent and Locations explorer). Installed check: waits on RightKit installed-package acceptance (ledger #56), tracked in row 10 |
 | 9 | Windows dev build refreshed to the current head | done: installed on the Dell 2026-10-12 01:07 from `a923d720`. Not opened or checked after install (#13) |
 
 ## Acceptance and qualification
 
 | # | Item | State |
 |---|---|---|
-| 10 | Native acceptance on Mac | in progress, debug build, not installed: three real-app scenarios pass on Mac: shell (5,000-file folder, 5,016 sidebar rows, slowest probe 50 ms, tabs), formats (Markdown and text edited, saved and verified on disk with the rest of the file unchanged; PNG displayed; DOCX generated at test time opened in the paged editor with its text shown; HTML preview mounted; 5 tabs; no error alerts), PDF edit (earlier). Not covered: print. Installed acceptance unproven (#13) |
+| 10 | Native acceptance on Mac | waiting on RightKit installed-package acceptance (ledger #56). Debug build, not installed: upgrade, shell, formats and pdf_edit scenarios pass on Mac and Dell at `1a9f7f0d`. Print is covered in browser QA only; native print cannot be exercised by a test without raising the system print dialog |
 | 12 | Windows real-app scenarios (`src-tauri/qa-e2e`), debug build, not installed | done: PDF edit, shell and formats pass on the Dell at `eee07099` (20:48), after 9 of 9 on the freeze fix. The upgrade scenario is macOS-only (item 35) |
 | 14 | Audit of the app against `docs/FEATURES.md` and `docs/ARCHITECTURE.md` | done: findings are items 23 to 27 |
 
@@ -39,14 +39,14 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 | # | Item | State |
 |---|---|---|
 | 15 | "Thousands-case reduction" goal | done: count is 47 of 50 (31 Vitest, 16 Rust); the policy file states the gate is enforced |
-| 16 | `state.md` stale | done-unverified: refreshed by lane, committed this turn; remaining wrong lines are item 26 |
+| 16 | `state.md` stale | done: refreshed and reconciled (`ea39ace9`) |
 | 17 | `docs/TESTING.md`: record the large-folder journey and the harness fixes | done: `1ae05c5c` |
 | 22 | Block-local editing repair plan (`docs/plans/2026-08-13-block-local-editing-repair.md`) | done except the two items listed in row 51 |
 | 23 | No automated coverage: OCR run | done except one native case: OCR outcomes journey with a scanned fixture, backend present and backend absent (`4186eaca`, `02b5c72b`); PDF password prompt and smart typography covered earlier. Not covered: the macOS native read pane's own password prompt (not reachable from browser QA) |
 | 24 | `PRODUCT.md` errors | done: F12, Ctrl+G, themes (four presets, eight accents), KaTeX setting and stale paths corrected against source. Left: shortcut line cites in section 4 are off by about 10 lines; PDF engine internals now describe external `rightkit-pdf` |
 | 25 | `pnpm verify` documented as running a site preflight that does not exist | done: removed from five documents |
 | 26 | `state.md` annotations line | done: annotations are implemented (`pdfEditor.ts:17`); command names checked, all exist |
-| 27 | "Still owed" installed and dogfood checks listed in `state.md` | blocked on #7 and #9 |
+| 27 | "Still owed" installed and dogfood checks listed in `state.md` | waiting on RightKit installed-package acceptance (ledger #56), same as row 10 |
 | 28 | One-shot actions in two suites failed under load (PDF Find, Markdown table toolbar) | done: `1ae05c5c`, full run green |
 | 29 | HTML block drafts: no stale marker after a disk change | done: `1ae05c5c`; draft with typed text is kept and marked stale; journey fails without the marker fix |
 | 30 | `verify:guards` had been failing since `749da53f` (stale `remote-debugging-port` snippet) and counted real-app scenarios as isolated Rust cases | done: `1ae05c5c`, guards pass |
@@ -66,7 +66,7 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 | 21 | PDF text inspection in a separate killable process | done: decided, not now |
 | 37 | Smart typography in the live Markdown view | done: nothing to decide; the live view already shows it (my earlier reading was wrong) |
 | 39 | DevTools in shipped builds | done: already decided by Adrian (content DevTools stay; the shell is never inspectable) |
-| 40 | Page hang in the HTML visual-authoring journey (two 15 s timeouts in that journey on 2026-10-11) | in progress: not reproduced. Three reruns of that suite with the stack diagnostic: two clean passes (74 journeys), and one failure at a different place (the Markdown typing wait of item 6) while a Rust build was compiling. Both original timeouts also happened while heavy builds ran on the Mac (my own at 19:06; other chats' at 22:59, load 12). Working conclusion: load, not an app loop; the diagnostic stays in the harness to prove or disprove it next time. Rule for myself: no Mac build while a full front-end run is going |
+| 40 | Page hang in the HTML visual-authoring journey (two 15 s timeouts in that journey on 2026-10-11) | watch only: not reproduced in three reruns nor in the full runs since; both timeouts coincided with heavy builds on the Mac; the stack diagnostic stays in the harness. Nothing to change unless it recurs |
 | 41 | Standing rules from RightKit (2026-10-11 late): memory-heavy Mac runs one at a time across chats and never left running; no test on the user's real data folder | done: recorded in STATUS.md; the real-data rule is enforced in the scenarios since `5ab9cd4d` |
 | 42 | No test may touch real user data (RightKit check after another app's unit tests wrote to a real folder) | done: one folder resolver that test builds force to a per-process temp root, with a guard test; real-app scenarios keep data, log, WebView profile and cache inside the scenario workspace; upgrade scenario uses schema-only fixtures (`4186eaca`). Verified on Mac and Dell: 0 files written in any real ViewRight folder |
 | 43 | A PDF page read that lands just after a save can make the next edit fail closed with "PDF changed since edit started" | done (`06c94a30`): generation guard; unit test, typecheck and the full PDF/HTML journey batch pass |
