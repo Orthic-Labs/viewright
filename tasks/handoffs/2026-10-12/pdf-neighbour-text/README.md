@@ -42,3 +42,22 @@ Caution: "misplaced" means more than 150 differing pixels outside the expanded b
 ## Baseline for the island-merge change: two same-line edits in one batch (added 2026-10-12 06:45), snapshot c9f222a1
 
 ViewRight sends every pending edit of a document in one compose call, each located in the same pristine inspection. The probe now runs, once per corpus file, a batch of two same-font replacements on two islands of one text line (smallest gap). On c9f222a1: 20 of 25 files have such a pair; in all 20 the batch composes and saves, both replacement texts read back (as two islands, none merged), and no other island's text changes. 5 files have no same-line pair on the tested pages. Lines: `batch-same-line-c9f222a1.txt`. The same check is rerun on the next snapshot, where a merge into one island is expected and accepted, and a failed compose or a missing replacement is not.
+
+## Early consumer check of the fix: RightKit main 894226f0 (added 2026-10-12 07:55)
+
+A committed copy of main's `rightkit-pdf` and `rightkit-fs` (git archive, in ViewRight's ignored `tmp/`, nothing adopted) run through the same probe, pixel check and batch case.
+
+| Check | Snapshot c9f222a1 | Main 894226f0 |
+|---|---|---|
+| Changed-font replacements drawn somewhere other than the original text | 24 of 407 | 0 of 424 |
+| Changed-font replacements with nothing drawn anywhere | 1 | 0 |
+| Changed-font replacements in place, nothing else changed | 367 | 409 (15 on irs-p17.pdf not measured: script limit) |
+| Changed-font replacements that compose | 407 of 449 | 424 of 451 (all 27 refusals are missing_glyph; no text_overflow) |
+| Same-font control in place | 141 of 148 measured cases | 139 of 146 (7 on irs-p17.pdf not measured) |
+| A replacement that changes a neighbour's extracted text | 1 (fed-annual p7) | 0 |
+| Add text | 25 of 25 | 25 of 25 |
+| Same-font replacements that compose and read back | 2,862 of 2,864 | 2,827 of 2,830 (3 malformed_content) |
+| File mode kept at 0600 | 3,294 saves | 3,276 saves |
+| Two same-line edits in one batch | 20 of 20 pairs compose, both read back | 19 of 19 pairs compose, both read back, none merged |
+
+The island count changed (2,864 to 2,830 same-font targets; one file fewer with a same-line pair): the join rule now merges some islands that were separate, as RightKit said it would. The probe's batch cases are not pixel-checked (the script does not handle two boxes yet). Files: `render-check-main-894226f0.json`, `batch-same-line-main-894226f0.txt`.
