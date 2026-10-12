@@ -1,4 +1,4 @@
-Last updated: 2026-10-12T05:48:46+0530
+Last updated: 2026-10-12T06:03:50+0530
 
 # RightKit port status (port only; everything else is in PENDING.md)
 
@@ -43,7 +43,7 @@ Dev builds installed: Mac and Dell from `a923d720` (2026-10-12 01:03 and 01:07),
 | `@rightkit/qa` 0.4.8, `@rightkit/qa-chrome` 0.1.6 on npm | unpublished |
 | Guard that refuses a real per-user folder to a process under test (replaces ViewRight's local `refuse_prompting_path`) | not in c9f222a1 (RightKit branch `mac/under-test-guard`) |
 | Installed-package acceptance with identity binding, both platforms | RightKit ledger #56 |
-| rightkit-pdf ledger 199: a changed-font replacement is drawn at the page origin, unscaled, on pages that place text with `cm` (visible defect; also in published 0.2.0). Evidence in `tasks/handoffs/2026-10-12/pdf-neighbour-text` | RightKit confirmed it in source and is fixing it; it holds the pdf publish. ViewRight carries a guard meanwhile (`849b63d1`, PENDING 44); fix is on RightKit main (not yet in a snapshot) and will prove the fix with the probe's pixel check on the next snapshot |
+| rightkit-pdf ledger 199: a changed-font replacement is drawn at the page origin, unscaled, on pages that place text with `cm` (visible defect; also in published 0.2.0). Evidence in `tasks/handoffs/2026-10-12/pdf-neighbour-text` | RightKit confirmed it in source and is fixing it; it holds the pdf publish. ViewRight carries a guard meanwhile on save and preview (`849b63d1`, `c69cfa2f`); not reachable by users today (no font control in the PDF text editor). Corpus count by rendered pixels: 24 of 407 changed-font cases, 4 of 25 files; fix is on RightKit main (not yet in a snapshot) and will prove the fix with the probe's pixel check on the next snapshot |
 | rightkit-pdf: the same edit changes the extracted text of two neighbouring islands (pixels unchanged) | recorded by RightKit, lower priority |
 | DevTools inside opened HTML content only (Adrian's standing design rule) | RightKit design written (`docs/plans/2026-10-11-viewright-content-devtools-design.md`, branch `mac/devtools-policy`); nothing built until Adrian has seen it |
 | Control command handlers receive the whole request object, not the argument string | reported; ViewRight unwraps it locally |
