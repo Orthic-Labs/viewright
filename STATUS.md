@@ -1,8 +1,17 @@
-Last updated: 2026-10-12T09:15:36+0530
+Last updated: 2026-10-12T09:20:54+0530
 
 # RightKit port status (port only; everything else is in PENDING.md)
 
-Baseline before the port: `27249b78`. Port head: `8535d1e9`. The port is **not complete**: every Rust package is now on RightKit, but all of it resolves through the in-repo override, one front-end helper waits on npm, and no installed-package acceptance exists.
+**PAUSED 2026-10-12T09:20:54+0530 on Adrian's order, relayed by RightKit ("ask all chats to pause their work as is"). No lane is running and none will start; no build, test run or install. Only RightKit resumes this chat, on Adrian's word.**
+
+State at the pause:
+- Tree clean; everything complete is committed and pushed. Head before this note: `2a521bd8`.
+- NOT installed: the Mac dev bundle with the run-time test mode. It exists only as a build output under `/Volumes/D/.rightkit-managed/rightkit-build-control/ws/cb2bd41b9d01/g/003/target/aarch64-apple-darwin/release-iterate/bundle/macos/ViewRight.app` (built at `8535d1e9`). The app in `/Applications` is still the 01:03 build from `a923d720` (snapshot 626d27e3), unopened.
+- Half done, stopped: the Dell run at `2a521bd8` (lint of the dev-control flavour in both profiles, unit tests with the feature, four debug scenarios) was stopped from this side during its first lint pass; its compile on the Dell broker was left to finish on its own; no result was read and no scheduled task was left behind. Nothing of the test mode is verified on Windows.
+- RightKit's independent read of `8535d1e9`: safe to install, no blocker, keychain paths textually identical; install held anyway because the test-mode gate becomes a RightKit capability. Six should-fixes go into RightKit's version, not ViewRight's copy: (1) data directory set with the service variable unset gives Off instead of Refuse; (2) no check that the test data directory is not the real one; (3) a debug-profile dev-control build now compiles the keychain stores; (4) `build.rs` depends on `CARGO_CFG_DEBUG_ASSERTIONS` with no `compile_error!` fallback; (5) no visible marker when the app is in test mode; (6) `decide` and `status_line` literals rely on dead-code elimination to stay out of release. Also on the scan: it accepts any regular file (a DMG passes falsely) and misses two marker strings.
+- Release hardening, OPEN, nothing fixed (answers sent to RightKit 2026-10-12): A1 no helper can be started to do paid work (the licence gates updates only; the macOS OCR worker can be started by hand but is not a paid feature). A2 partly: (a) the Windows WebView2 process-start guard of rightkit-shell is not installed in ViewRight; (b) `edit_image_external` hands any granted path to the OS opener and builds the Paint path from the `SystemRoot` environment variable; (c) Tauri devtools and `open_devtools` are in release by Adrian's design rule. A3 partly: `secure_update_license_set` stores a renderer-supplied record and, when no clock exists, anchors the clock with an `iat` read before the token is verified; grants are still decided only from the signed token, the native device id and the native clock.
+
+Baseline before the port: `27249b78`. Port head: `2a521bd8`. The port is **not complete**: every Rust package is now on RightKit, but all of it resolves through the in-repo override, one front-end helper waits on npm, and no installed-package acceptance exists.
 
 ## Where it stands
 
@@ -47,7 +56,7 @@ Dev builds installed: Mac and Dell from `a923d720` (2026-10-12 01:03 and 01:07),
 - The test surface (control server, QA folder keys, QA control commands, in-memory licence stores) is compiled only with feature `dev-control`. `right-release dev` passes it; no release command does.
 - Enforced mechanically, not by convention: `scripts/check-release-test-switches.mjs` scans the built release binary for the control server's marker, its start-up line and every QA key and command name, and both release build scripts run it before anything is signed; `release:truth` fails if a test feature is a default feature, if any release command passes one, or if a release script stops running the scan.
 - In a dev build the surface is inert unless the process is launched under test (service variable AND an absolute isolated data directory): otherwise no control plugin, no listener, the real keychain, normal single-instance behaviour. A test launch with a bad data directory refuses to start.
-- State: compiles clean in five configurations, 15 Rust tests; not yet installed or run under test; RightKit reads the licence-store selection first and will take the gate and the scan into RightKit for every app.
+- State: compiles clean in five configurations on the Mac, 15 Rust tests; on the Mac the scan, the three refusal cases and all four real-app scenarios pass against the built dev bundle in test mode with isolated data (`2a521bd8`); not installed; Windows not verified; the gate and the scan move into RightKit for every app.
 
 ## Waiting on RightKit
 
