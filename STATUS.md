@@ -1,19 +1,27 @@
-Last updated: 2026-10-12T07:44:48+0530
+Last updated: 2026-10-12T08:12:45+0530
 
 # RightKit port status (port only; everything else is in PENDING.md)
 
-Baseline before the port: `27249b78`. Port head: `b2d111ca`. The port is **not complete**: every Rust package is now on RightKit, but all of it resolves through the in-repo override, one front-end helper waits on npm, and no installed-package acceptance exists.
+Baseline before the port: `27249b78`. Port head: `c0ee1ff4`. The port is **not complete**: every Rust package is now on RightKit, but all of it resolves through the in-repo override, one front-end helper waits on npm, and no installed-package acceptance exists.
 
 ## Where it stands
 
 | State | What |
 |---|---|
 | On RightKit, local code deleted, pushed | PDF engine (`rightkit-pdf` 0.2.1), watcher, headless UI hooks, atomic save and save recheck, OCR worker, persistence, path grants, site root, setup recovery, cache repair, binary stream, clipboard reading, panic capture, license classification, license refresh and anti-rollback clock (`9f81712e`) |
-| Resolved through the override, not from crates.io | ocr, db, fs, license, shell, crash, logs, control, pdf, qa: all from `rk-snapshot/` = RightKit commit `c9f222a1`. A build with an override is a dev build and is never released. `rightkit-secrets` stays on published 0.1.2 |
+| Resolved through the override, not from crates.io | ocr, db, fs, license, shell, crash, logs, control, pdf, qa: all from `rk-snapshot/` = RightKit commit `3c917803`. A build with an override is a dev build and is never released. `rightkit-secrets` stays on published 0.1.2 |
 | Waiting on npm | Browser QA helper adapter (written, not applied: `tasks/handoffs/2026-10-11/next-snapshot/qa-adapter`), needs `@rightkit/qa` 0.4.8 and `@rightkit/qa-chrome` 0.1.6 |
 | Ruled "stays in ViewRight" by RightKit | 9 areas, see "Stays local" |
 
-## Snapshot c9f222a1 (named by RightKit 2026-10-12 04:15), adopted in `66de784a`, `9f81712e`, `b2d111ca`
+## Snapshot 3c917803 (named by RightKit 2026-10-12 08:05), adopted in `a5ac2661`; supersedes c9f222a1
+
+- First RightKit main run green on both hosts. Fixes the macOS database-lock regression of c9f222a1 (ledger 205) and carries the rightkit-pdf placement fix (ledger 199).
+- pdf: the crate source is byte-identical to the copy ViewRight's probe measured by rendered pixels: 0 misplaced and 0 vanished of 424 changed-font replacements (24 and 1 on c9f222a1), 139 same-font and 18 two-edit batch cases in place; the only cases not rendered lie off the page. ViewRight's two temporary guards were removed (`c0ee1ff4`).
+- Known defects listed in the snapshot note do not touch ViewRight: it does not call `download_to_path`, does not use rightkit-jobs, and never passes a file where a directory is expected (checked in source).
+- A further snapshot is announced within hours.
+- Mac, debug build, not installed: clippy clean (app and scenario crate), 14 Rust tests, upgrade, shell, formats and pdf_edit scenarios pass. Dell and the full front-end suite: in progress.
+
+## Earlier: snapshot c9f222a1 (named by RightKit 2026-10-12 04:15), adopted in `66de784a`, `9f81712e`, `b2d111ca`
 
 - `rightkit-pdf` 0.2.0 -> 0.2.1 after the 25-file corpus probe on this copy: add text 25 of 25 (IRS-form regression gone), same-font 2,862 of 2,864, changed-font 407 of 449 with only expected refusals, file mode kept on 3,294 saves, no neighbour moved more than 0.5 pt. Open finding with RightKit: a changed-font replacement on fed-annual.pdf page 7 alters the extracted text of two neighbouring islands (minimal case in `tasks/handoffs/2026-10-12/pdf-neighbour-text`; also on published 0.2.0).
 - License refresh and clock cut over with the pre-written patch. Not yet exercised against a real paid license.
@@ -38,13 +46,11 @@ Dev builds installed: Mac and Dell from `a923d720` (2026-10-12 01:03 and 01:07),
 
 | Item | State |
 |---|---|
-| rightkit-fs/rightkit-db ledger 205 (macOS, snapshot c9f222a1 only): opening the database releases SQLite's file locks, so two processes on one database can corrupt the WAL index | fixed on RightKit main, new snapshot after a green run. Until then no Mac build from c9f222a1 is installed and Mac runs use isolated data only. The Mac dev build installed at 01:03 (snapshot 626d27e3) is not affected (checked in source) and stays unopened |
 | Publication of the overridden crates to crates.io (then each override line is removed) | RightKit publication review in progress |
 | `@rightkit/qa` 0.4.8, `@rightkit/qa-chrome` 0.1.6 on npm | unpublished. RightKit's stated order: green run, third read of fs, process and http, snapshot, crates, then npm. ViewRight's reading of the npm packages (2026-10-12) found that 9 packages would have published whatever built output was on disk; fixed on RightKit main (`23f2c559`, `bdf35c60`) |
 | Guard that refuses a real per-user folder to a process under test (replaces ViewRight's local `refuse_prompting_path`) | not in c9f222a1 (RightKit branch `mac/under-test-guard`) |
 | Installed-package acceptance with identity binding, both platforms | RightKit ledger #56 |
-| rightkit-pdf ledger 199: a changed-font replacement is drawn at the page origin, unscaled, on pages that place text with `cm` (visible defect; also in published 0.2.0). Evidence in `tasks/handoffs/2026-10-12/pdf-neighbour-text` | RightKit confirmed it in source and is fixing it; it holds the pdf publish. ViewRight carries a guard meanwhile on save and preview (`849b63d1`, `c69cfa2f`); not reachable by users today (no font control in the PDF text editor). Corpus count by rendered pixels: 24 of 407 changed-font cases, 4 of 25 files; fix is on RightKit main (not yet in a snapshot) and will prove the fix with the probe's pixel check on the next snapshot |
-| rightkit-pdf: the same edit changes the extracted text of two neighbouring islands (pixels unchanged) | recorded by RightKit, lower priority |
+| rightkit-pdf ledger 219: one heading on irs-w9.pdf page 1 refuses a same-font edit with `MalformedContent`, and the error carries no cause (pre-existing; reproducer in `tasks/handoffs/2026-10-12/pdf-neighbour-text/dump-island.rs`) | recorded by RightKit, after publication |
 | DevTools inside opened HTML content only (Adrian's standing design rule) | RightKit design written (`docs/plans/2026-10-11-viewright-content-devtools-design.md`, branch `mac/devtools-policy`); nothing built until Adrian has seen it |
 | Control command handlers receive the whole request object, not the argument string | reported; ViewRight unwraps it locally |
 
