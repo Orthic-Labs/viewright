@@ -346,6 +346,51 @@ fn rotate(t: &str) -> Option<String> {
     None
 }
 
+/// Baseline y of an island. Accepts `[x, y]`, `[[x, y], ...]` (first point) or `{"y": v}`. The shape
+/// is not checked against the crate's model; an unknown shape yields None and the island is skipped.
+fn baseline_y(i: &Value) -> Option<f64> {
+    let b = &i["baseline"];
+    if let Some(y) = b.get("y").and_then(|v| v.as_f64()) {
+        return Some(y);
+    }
+    let a = b.as_array()?;
+    if a.first()?.is_number() {
+        return a.get(1)?.as_f64();
+    }
+    a.first()?.as_array()?.get(1)?.as_f64()
+}
+
+/// Adjacent same-line pair for the batch check: two editable, rotatable islands whose baselines are
+/// within 0.5 pt, whose boxes do not overlap in x, with the smallest horizontal gap. Returns the
+/// left and right island indices and the gap in points.
+fn same_line_pair(isl: &[Value]) -> Option<(usize, usize, f64)> {
+    let cands: Vec<(usize, [f64; 4], f64)> = isl
+        .iter()
+        .enumerate()
+        .filter(|(_, i)| i["editable"] == json!(true) && rotate(text(i)).is_some())
+        .filter_map(|(k, i)| Some((k, bbox(i), baseline_y(i)?)))
+        .collect();
+    let mut best: Option<(f64, usize, usize)> = None;
+    for (a, (ka, ba, ya)) in cands.iter().enumerate() {
+        for (kb, bb, yb) in &cands[a + 1..] {
+            if (ya - yb).abs() > 0.5 {
+                continue;
+            }
+            let (l, r, gap) = if ba[2] <= bb[0] {
+                (*ka, *kb, bb[0] - ba[2])
+            } else if bb[2] <= ba[0] {
+                (*kb, *ka, ba[0] - bb[2])
+            } else {
+                continue;
+            };
+            if best.map_or(true, |(g, _, _)| gap < g) {
+                best = Some((gap, l, r));
+            }
+        }
+    }
+    best.map(|(g, l, r)| (l, r, g))
+}
+
 // ---------------------------------------------------------------------------------------------
 // Inspection comparison (old vs new, field by field)
 // ---------------------------------------------------------------------------------------------
@@ -607,6 +652,7 @@ fn write_render_case(
     cmd: &Value,
     work: &Path,
     where_: &str,
+    second: Option<(usize, &str)>,
 ) {
     let Some(out_dir) = work.parent().and_then(|p| p.parent()) else { return };
     let render_dir = out_dir.join("render");
@@ -626,6 +672,15 @@ fn write_render_case(
         push_cap(&mut ctx.errors, json!({"where": where_, "renderPdf": e.to_string()}));
     }
     let Some(isl) = base.get(target) else { return };
+    // Batch cases carry both original geometries as an array, in command order.
+    let second_isl = second.and_then(|(s, _)| base.get(s));
+    let geometry = match second_isl {
+        Some(s) => json!([
+            {"quads": isl["quads"], "baseline": isl["baseline"]},
+            {"quads": s["quads"], "baseline": s["baseline"]},
+        ]),
+        None => json!({"quads": isl["quads"], "baseline": isl["baseline"]}),
+    };
     let doc = json!({
         "n": n,
         "file": ctx.file,
@@ -635,7 +690,10 @@ fn write_render_case(
         "where": where_,
         "after": after,
         "originalText": text(isl),
-        "geometry": {"quads": isl["quads"], "baseline": isl["baseline"]},
+        "secondIslandIndex": second.map(|(s, _)| s),
+        "secondAfter": second.map(|(_, a)| a),
+        "secondOriginalText": second_isl.map(text),
+        "geometry": geometry,
         "availableBounds": cmd[0]["availableBounds"],
         "pdf": format!("{n}.pdf"),
         "before": before_name,
@@ -691,7 +749,7 @@ fn run_cmd(
             if first_same {
                 ctx.render_same_pages.push(page);
             }
-            write_render_case(ctx, bytes, &saved.bytes, page, t, kind, after, base, cmd, work, where_);
+            write_render_case(ctx, bytes, &saved.bytes, page, t, kind, after, base, cmd, work, where_, None);
         }
     }
 
@@ -945,6 +1003,7 @@ fn pdf_021_matches_020_on_corpus() {
                 "runsWithTextChanged": ctx.text_changed_count, "textChanged": ctx.text_changed,
             },
             "addText": extra["addText"],
+            "batchSameLine": extra["batchSameLine"],
             "permissions": modes_json(&ctx),
             "slowOperations": ctx.slow,
             "errors": ctx.errors,
@@ -1046,6 +1105,8 @@ fn probe_file(
     let mut blockers: BTreeMap<String, u32> = BTreeMap::new();
     let mut first_page: Option<(Option<Value>, Value)> = None; // (old graph, new graph)
     let mut inspect_failed = Vec::new();
+    let mut batch_done = false;
+    let mut batch_report = json!({"skipped": "no same-line pair on the tested pages"});
 
     for page in 1..=tested {
         let where_ = format!("{name} p{page}");
@@ -1152,6 +1213,113 @@ fn probe_file(
                 judge_pair(ctx, &format!("replace/{kind}"), &at, oo, &new_outcome);
             }
         }
+
+        // ---- batch: two same-font replacements on one line, one compose+save call (new engine) ----
+        // Runs once per file, on the first page with a same-line pair. Both commands take their locators
+        // from this page's pristine inspection (`new_isl`), as the single-command loop does.
+        if !batch_done {
+            if let Some((ia, ib, gap)) = same_line_pair(new_isl) {
+                batch_done = true;
+                let (isl_a, isl_b) = (&new_isl[ia], &new_isl[ib]);
+                let (after_a, after_b) = (rotate(text(isl_a)).unwrap(), rotate(text(isl_b)).unwrap());
+                let at = format!("{where_} batch {ia}+{ib}");
+                label(&at);
+                // Same shape as the `build` closure for kind "same"; the ids are distinct within the batch.
+                let one = |isl: &Value, after: &str, id: &str| -> Value {
+                    json!({"kind": "replaceSourceText", "id": id, "locator": isl["locator"],
+                           "before": {"text": isl["text"], "appearance": isl["appearance"]},
+                           "after": {"text": after, "appearance": isl["appearance"]}, "availableBounds": bounds})
+                };
+                let batch = json!([one(isl_a, &after_a, "r1"), one(isl_b, &after_b, "r2")]);
+                let mut rep = json!({"page": page, "islands": [ia, ib], "texts": [text(isl_a), text(isl_b)],
+                                     "afters": [&after_a, &after_b], "gapPt": gap});
+                let (saved_res, dt) = timed(|| (NEW.save)(bytes, &batch, work_new));
+                rep["saveSeconds"] = json!(dt.as_secs_f64());
+                match saved_res {
+                    Err(e) => {
+                        rep["saved"] = json!(false);
+                        rep["error"] = json!(e);
+                        ctx.fail("batch-same-line", json!({"where": at, "error": e}));
+                    }
+                    Ok(saved) => {
+                        rep["saved"] = json!(true);
+                        write_render_case(
+                            ctx, bytes, &saved.bytes, page, ia, "batch", &after_a, new_isl, &batch, work_new, &at,
+                            Some((ib, &after_b)),
+                        );
+                        match timed(|| NEW_INSPECT(&saved.bytes, page)) {
+                            (Err(e), _) => {
+                                rep["reinspectError"] = json!(e);
+                                ctx.fail("batch-same-line", json!({"where": at, "reinspect": e}));
+                            }
+                            (Ok(post_g), _) => {
+                                let post = islands(&post_g);
+                                let (sa, sb) = (norm(&after_a), norm(&after_b));
+                                let found_a = post.iter().any(|i| norm(text(i)).contains(sa.as_str()));
+                                let found_b = post.iter().any(|i| norm(text(i)).contains(sb.as_str()));
+                                // Merged: one island whose normalised text holds both replacements, in order.
+                                let merged_at = post.iter().position(|i| {
+                                    let n = norm(text(i));
+                                    n.find(sa.as_str()).map_or(false, |p| n[p + sa.len()..].contains(sb.as_str()))
+                                });
+                                let both = merged_at.is_some() || (found_a && found_b);
+
+                                // Neighbours: every pristine island except the two targets must still be
+                                // present with its exact text. Islands absorbed into a replacement island
+                                // are counted separately; anything else is a changed neighbour.
+                                let mut left: HashMap<String, u32> = HashMap::new();
+                                for i in post {
+                                    *left.entry(text(i).to_string()).or_default() += 1;
+                                }
+                                let touches_target = |n: &str| {
+                                    post.iter().any(|i| {
+                                        let p = norm(text(i));
+                                        (p.contains(sa.as_str()) || p.contains(sb.as_str())) && p.contains(n)
+                                    })
+                                };
+                                let mut changed: Vec<Value> = Vec::new();
+                                let mut absorbed = 0u32;
+                                for (k, b) in new_isl.iter().enumerate() {
+                                    if k == ia || k == ib {
+                                        continue;
+                                    }
+                                    let t = text(b);
+                                    if let Some(c) = left.get_mut(t) {
+                                        if *c > 0 {
+                                            *c -= 1;
+                                            continue;
+                                        }
+                                    }
+                                    let nt = norm(t);
+                                    if !nt.is_empty() && touches_target(&nt) {
+                                        absorbed += 1;
+                                    } else {
+                                        changed.push(json!({"baseIsland": k, "text": t}));
+                                    }
+                                }
+
+                                rep["reinspected"] = json!({
+                                    "foundA": found_a, "foundB": found_b, "merged": merged_at.is_some(),
+                                    "mergedIsland": merged_at, "bothFound": both,
+                                });
+                                rep["neighbours"] = json!({
+                                    "textChanged": changed.len(), "absorbedIntoReplacement": absorbed,
+                                    "changed": changed.iter().take(10).collect::<Vec<_>>(),
+                                });
+                                if !both {
+                                    ctx.fail(
+                                        "batch-same-line",
+                                        json!({"where": at, "reason": "replacement-not-read-back", "foundA": found_a, "foundB": found_b}),
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
+                println!("PROBE-BATCH {} page={page} islands={ia}+{ib} texts={:?} result={rep}", ctx.file, [text(isl_a), text(isl_b)]);
+                batch_report = rep;
+            }
+        }
     }
 
     // ---- add text on the first page ---------------------------------------------------------
@@ -1212,5 +1380,6 @@ fn probe_file(
         "spans": {"old": spans_old, "new": spans_new, "editableOld": edit_old, "editableNew": edit_new, "newEditBlockers": blockers},
         "inspection": {"counts": inspect_counts, "samples": inspect_samples, "pagesNewInspectFailed": inspect_failed},
         "addText": add_report,
+        "batchSameLine": batch_report,
     })
 }

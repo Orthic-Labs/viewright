@@ -38,3 +38,7 @@ Misplaced by file: ecb-annual.pdf 19 of 22, apple-env.pdf 2, attention.pdf 2, fe
 Not measured (22): all on irs-p17.pdf, where the script's box conversion gives an empty box (the page box does not start where the script assumes); a script limit, not an engine result.
 
 Caution: "misplaced" means more than 150 differing pixels outside the expanded box. Only the fed-annual case was inspected by eye. The others may include replacements that are in place but wider than the margin allows; they need the same look before being counted as the same defect.
+
+## Baseline for the island-merge change: two same-line edits in one batch (added 2026-10-12 06:45), snapshot c9f222a1
+
+ViewRight sends every pending edit of a document in one compose call, each located in the same pristine inspection. The probe now runs, once per corpus file, a batch of two same-font replacements on two islands of one text line (smallest gap). On c9f222a1: 20 of 25 files have such a pair; in all 20 the batch composes and saves, both replacement texts read back (as two islands, none merged), and no other island's text changes. 5 files have no same-line pair on the tested pages. Lines: `batch-same-line-c9f222a1.txt`. The same check is rerun on the next snapshot, where a merge into one island is expected and accepted, and a failed compose or a missing replacement is not.
