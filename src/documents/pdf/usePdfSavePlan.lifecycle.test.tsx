@@ -58,6 +58,7 @@ function setup({ dirty = false, checkpointed = true, setSaveLocked = vi.fn() } =
   };
   const refs = {
     pageGraphsRef: { current: new Map() },
+    pageGraphsGenRef: { current: 0 },
     sourceShaRef: { current: "old-sha" },
     visibleRef: { current: new Set<number>() },
     renderedRef: { current: new Map() },

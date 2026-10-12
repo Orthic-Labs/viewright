@@ -280,6 +280,9 @@ export function PdfViewer({
   // and the in-memory candidate document/pages committed-but-unsaved edits render from.
   const viewportsRef = useRef<Map<number, PageViewport>>(new Map());
   const pageGraphsRef = useRef<Map<number, PdfPageGraph>>(new Map());
+  // Bumped wherever pageGraphsRef is cleared, so an inspection requested before that clear cannot
+  // write a pre-save/pre-switch graph back into the cache or into a draft (handlePageClick).
+  const pageGraphsGenRef = useRef(0);
   const previewDocRef = useRef<PDFDocumentProxy | null>(null);
   // `PDFDocumentProxy` itself has no `destroy()` in this pdfjs-dist version — disposal goes through
   // the `PDFDocumentLoadingTask` that produced it, same as `usePdfDocumentLoader`'s own task
@@ -401,6 +404,7 @@ export function PdfViewer({
   useEffect(() => {
     viewportsRef.current = new Map();
     pageGraphsRef.current = new Map();
+    pageGraphsGenRef.current++;
     void previewLoadingTaskRef.current?.destroy();
     previewLoadingTaskRef.current = null;
     previewDocRef.current = null;
@@ -485,6 +489,7 @@ export function PdfViewer({
     pdfEditor,
     handleCommitDraft,
     pageGraphsRef,
+    pageGraphsGenRef,
     sourceShaRef,
     visibleRef,
     renderedRef,
@@ -515,13 +520,21 @@ export function PdfViewer({
       handleCommitDraft(); // §3.2 "Clicking another page target commits active valid draft"
       let graph = pageGraphsRef.current.get(page);
       if (!graph) {
+        // A save commit or document switch may clear the cache while this inspect is in flight; its
+        // result then describes the old file. Re-request once against the current file in that case.
+        let generation = pageGraphsGenRef.current;
         try {
           graph = await editSession.inspectPage(page);
+          if (generation !== pageGraphsGenRef.current) {
+            generation = pageGraphsGenRef.current;
+            graph = await editSession.inspectPage(page);
+          }
         } catch (e) {
           logError("pdf-editor:inspect", errorMessage(e));
           setOcrCorrectionError(`Couldn't read this page for editing: ${errorMessage(e)}`);
           return;
         }
+        if (generation !== pageGraphsGenRef.current) return; // cleared again: fail closed, no draft
         pageGraphsRef.current.set(page, graph);
         sourceShaRef.current = graph.documentSha256;
       }

@@ -66,6 +66,8 @@ interface PdfSavePlanDeps {
   handleCommitDraft: () => PdfEditCommand | null;
   /** Rust source graph cache (per page) — cleared on document switch and after commit. */
   pageGraphsRef: MutableRefObject<Map<number, PdfPageGraph>>;
+  /** Bumped whenever pageGraphsRef is cleared; lets in-flight inspections detect the clear. */
+  pageGraphsGenRef: MutableRefObject<number>;
   /** Best-known document_sha256 (§5.1), refreshed to the committed revision's sha after Save. */
   sourceShaRef: MutableRefObject<string | null>;
   visibleRef: MutableRefObject<Set<number>>;
@@ -102,6 +104,7 @@ export function usePdfSavePlan({
   pdfEditor,
   handleCommitDraft,
   pageGraphsRef,
+  pageGraphsGenRef,
   sourceShaRef,
   visibleRef,
   renderedRef,
@@ -267,6 +270,7 @@ export function usePdfSavePlan({
         // until a fresh document base is available; replacing pdfDoc here would silently destroy
         // them and leave the next annotation save serializing an obsolete base.
         pageGraphsRef.current = new Map();
+        pageGraphsGenRef.current++;
         sourceShaRef.current = result.revision.documentSha256;
         if (newerSourceEdits || !annotationsCheckpointed) {
           reloadRequiredRef.current = true;
