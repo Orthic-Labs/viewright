@@ -1,8 +1,8 @@
-Last updated: 2026-10-12T08:30:37+0530
+Last updated: 2026-10-12T09:08:37+0530
 
 # RightKit port status (port only; everything else is in PENDING.md)
 
-Baseline before the port: `27249b78`. Port head: `c0ee1ff4`. The port is **not complete**: every Rust package is now on RightKit, but all of it resolves through the in-repo override, one front-end helper waits on npm, and no installed-package acceptance exists.
+Baseline before the port: `27249b78`. Port head: `8535d1e9`. The port is **not complete**: every Rust package is now on RightKit, but all of it resolves through the in-repo override, one front-end helper waits on npm, and no installed-package acceptance exists.
 
 ## Where it stands
 
@@ -19,7 +19,7 @@ Baseline before the port: `27249b78`. Port head: `c0ee1ff4`. The port is **not c
 - pdf: the crate source is byte-identical to the copy ViewRight's probe measured by rendered pixels: 0 misplaced and 0 vanished of 424 changed-font replacements (24 and 1 on c9f222a1), 139 same-font and 18 two-edit batch cases in place; the only cases not rendered lie off the page. ViewRight's two temporary guards were removed (`c0ee1ff4`).
 - Known defects listed in the snapshot note do not touch ViewRight: it does not call `download_to_path`, does not use rightkit-jobs, and never passes a file where a directory is expected (checked in source).
 - A further snapshot is announced within hours.
-- Mac, debug build, not installed: clippy clean (app and scenario crate), 14 Rust tests, upgrade, shell, formats and pdf_edit scenarios pass. Dell at `c0ee1ff4`: build clean, 11 Rust tests, four scenarios pass, no real folder touched. Full front-end suite: in progress.
+- Mac, debug build, not installed: clippy clean (app and scenario crate), 14 Rust tests, upgrade, shell, formats and pdf_edit scenarios pass. Dell at `c0ee1ff4`: build clean, 11 Rust tests, four scenarios pass, no real folder touched. Full front-end suite at `c0ee1ff4`: passed (exit 0, 14 suites, 356 journeys, 0 failed).
 
 ## Earlier: snapshot c9f222a1 (named by RightKit 2026-10-12 04:15), adopted in `66de784a`, `9f81712e`, `b2d111ca`
 
@@ -41,6 +41,13 @@ Baseline before the port: `27249b78`. Port head: `c0ee1ff4`. The port is **not c
 | Full front-end suite | passed at `4186eaca` (exit 0, 354 journeys); passed at `dd79e4a7` 2026-10-12 05:38 (exit 0, 14 suites, 354 journeys, 0 failed); run at `b008cdde` failed (326 passed, 1 journey timed out under disk load, later suites not run); rerun on a quiet machine passed at `f5973fbe` 2026-10-12 (exit 0, 14 suites, 356 journeys, 0 failed) | n/a |
 
 Dev builds installed: Mac and Dell from `a923d720` (2026-10-12 01:03 and 01:07), not opened. They predate snapshot c9f222a1.
+
+## How release builds are kept free of the test surface (`9dcf672e`, `8535d1e9`)
+
+- The test surface (control server, QA folder keys, QA control commands, in-memory licence stores) is compiled only with feature `dev-control`. `right-release dev` passes it; no release command does.
+- Enforced mechanically, not by convention: `scripts/check-release-test-switches.mjs` scans the built release binary for the control server's marker, its start-up line and every QA key and command name, and both release build scripts run it before anything is signed; `release:truth` fails if a test feature is a default feature, if any release command passes one, or if a release script stops running the scan.
+- In a dev build the surface is inert unless the process is launched under test (service variable AND an absolute isolated data directory): otherwise no control plugin, no listener, the real keychain, normal single-instance behaviour. A test launch with a bad data directory refuses to start.
+- State: compiles clean in five configurations, 15 Rust tests; not yet installed or run under test; RightKit reads the licence-store selection first and will take the gate and the scan into RightKit for every app.
 
 ## Waiting on RightKit
 

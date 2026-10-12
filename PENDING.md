@@ -1,6 +1,6 @@
-Last updated: 2026-10-12T08:30:37+0530
+Last updated: 2026-10-12T09:08:37+0530
 
-**Cycle 08:30: lanes 1 running (Sonnet: run-time test mode for dev builds), 1 returned (Sonnet: release check for the test surface, written, not yet run). Closed 41, open 6 of 47 rows. Open rows and what each waits on: 10, 27: in progress (installed dev build with a run-time test mode; see row 10); 6, 40, 52: watch only; 46: Adrian (paid test license). Dell green on snapshot 3c917803 at `c0ee1ff4` (build, 11 Rust tests, four scenarios, no real folder touched). Running in this chat: full front-end suite at `c0ee1ff4` (227 passed, 0 failed so far).**
+**Cycle 09:08: lanes 0 running (2 Sonnet lanes returned and are committed: release scan `9dcf672e`, run-time test mode `8535d1e9`). Closed 41, open 6 of 47 rows. Open rows and what each waits on: 10, 27: in progress: code committed and compiling clean in five configurations; waiting on RightKit's independent read of the licence-store selection before any install; 6, 40, 52: watch only; 46: Adrian (paid test license). Full front-end suite green at `c0ee1ff4` (exit 0, 356 journeys). Running in this chat: Mac dev bundle build with the dev-control feature, build only, not installed; then the binary scan and the four scenarios against the built bundle in test mode.**
 
 **Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
