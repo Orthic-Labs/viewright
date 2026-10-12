@@ -61,7 +61,6 @@ interface DocumentWatcherDeps {
   htmlPagesRef: DocumentTabs["htmlPagesRef"];
   writeHtmlPages: DocumentTabs["writeHtmlPages"];
   setHtmlActivePage: DocumentTabs["setHtmlActivePage"];
-  setHtmlApplyNonce: DocumentTabs["setHtmlApplyNonce"];
   mdxGrantsRef: DocumentTabs["mdxGrantsRef"];
   clearImageDirty: (path: string) => void;
   isDirty: (doc: LoadedDocument) => boolean;
@@ -119,7 +118,6 @@ export function useDocumentWatcher({
   htmlPagesRef,
   writeHtmlPages,
   setHtmlActivePage,
-  setHtmlApplyNonce,
   mdxGrantsRef,
   clearImageDirty,
   isDirty,
@@ -233,12 +231,6 @@ export function useDocumentWatcher({
         delete n[path];
         return n;
       });
-      setHtmlApplyNonce((s) => {
-        if (!(path in s)) return s;
-        const n = { ...s };
-        delete n[path];
-        return n;
-      });
       // Teardown discards any live block drafts for this document so nothing can commit after close.
       if (blockDrafts) {
         for (const d of blockDrafts.snapshotAll(path)) blockDrafts.discard(d.identity);
@@ -252,7 +244,6 @@ export function useDocumentWatcher({
       htmlPagesRef,
       writeHtmlPages,
       setHtmlActivePage,
-      setHtmlApplyNonce,
       mdxGrantsRef,
       fingerprints,
       dropViewState,

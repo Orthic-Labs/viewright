@@ -40,9 +40,7 @@ const PdfViewer = lazy(() =>
 const LivePreviewPane = lazy(() =>
   import("./web/LivePreviewPane").then((m) => ({ default: m.LivePreviewPane })),
 );
-const ImageViewer = lazy(() =>
-  import("./ImageDocument").then((m) => ({ default: m.ImageViewer })),
-);
+const ImageViewer = lazy(() => import("./ImageDocument").then((m) => ({ default: m.ImageViewer })));
 const TextEditor = lazy(() => import("./txt/TxtEditor").then((m) => ({ default: m.TextEditor })));
 
 // The image viewer's React key: the containing folder, so same-folder paging reuses one instance
@@ -153,8 +151,6 @@ interface Props {
   /** HTML site-session state + handlers (consumed only by the html branch). */
   html?: {
     pageBuffers: Record<string, HtmlPageBuffer>;
-    /** @deprecated — renderedRevision is sole owner; kept for compat, ignored by HtmlDocument */
-    applyNonce?: number;
     dirtyPagePaths: string[];
     onEnsurePage: (entryPath: string, pagePath: string) => void;
     onPageChange: (entryPath: string, pagePath: string, text: string) => void;
@@ -352,7 +348,6 @@ function DocumentRouterImpl({
             active={active}
             readOnly={readEdit !== "edit"}
             pageBuffers={html.pageBuffers}
-            applyNonce={html.applyNonce}
             dirtyPagePaths={html.dirtyPagePaths}
             onEnsurePage={html.onEnsurePage}
             onPageChange={html.onPageChange}
@@ -453,8 +448,8 @@ const formatUsesFindBar = (doc: LoadedDocument | undefined) =>
   doc?.format !== "image" && doc?.format !== "web";
 
 // T5-1: `html` used to be entirely omitted from the memo comparison, so an HTML tab's session props
-// (pageBuffers/applyNonce/dirtyPagePaths) could change underneath the memo without ever re-rendering
-// the pane — e.g. a save's applyNonce bump not reaching the mounted HtmlDocument. Compare the fields
+// (pageBuffers/dirtyPagePaths) could change underneath the memo without ever re-rendering
+// the pane. Compare the fields
 // that actually drive its rendering. App.tsx's htmlPropsFor (T2-3) keeps this prop referentially
 // STABLE per entryPath unless that path's own slice changed, so the `prev === next` fast path is the
 // common case for every OTHER open html tab — this only forces a render when html truly changed for
@@ -463,8 +458,6 @@ function htmlPropsEqual(prev: Props["html"], next: Props["html"]): boolean {
   if (prev === next) return true;
   if (!prev || !next) return false;
   if (prev.pageBuffers !== next.pageBuffers) return false;
-  // applyNonce is deprecated — renderedRevision (checksum) is sole owner, so ignore nonce diffs
-  // to prevent save-same-revision bumps from forcing a re-render/reload.
   if (prev.dirtyPagePaths !== next.dirtyPagePaths) {
     if (prev.dirtyPagePaths.length !== next.dirtyPagePaths.length) return false;
     for (let i = 0; i < prev.dirtyPagePaths.length; i++) {

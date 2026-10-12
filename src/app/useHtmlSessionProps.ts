@@ -26,13 +26,11 @@ interface HtmlSessionPropsDeps {
 
 /**
  * HTML site-session props for the router. Sub-page buffers come from tabs; renderedRevision
- * (checksum) is sole owner of preview reload, so applyNonce is deprecated and ignored (kept for
- * compat only). Per-html-tab session props (keyed by entry path), so each warm pane is wired to
- * its OWN session. Cache a props object per entryPath and only replace it when THAT path's own
- * pageBuffers/dirty slice actually changed (writeHtmlPages only replaces touched entryPath's
- * sub-object, so unrelated tabs keep old reference — cache hits and same object returned).
- * applyNonce no longer participates in cache key to prevent save-same-revision bumps from
- * forcing re-renders/reloads. Extracted verbatim from App.tsx; bodies are unchanged.
+ * (checksum) is sole owner of preview reload. Per-html-tab session props (keyed by entry path), so
+ * each warm pane is wired to its OWN session. Cache a props object per entryPath and only replace it
+ * when THAT path's own pageBuffers/dirty slice actually changed (writeHtmlPages only replaces touched
+ * entryPath's sub-object, so unrelated tabs keep old reference — cache hits and same object returned).
+ * Extracted verbatim from App.tsx; bodies are unchanged.
  * `dropHtmlProps` is the stable callback App's shared closed-tab eviction effect uses to drop a
  * closed path's cache entry alongside its other per-path caches.
  */
@@ -69,7 +67,6 @@ export function useHtmlSessionProps({
       }
       const props = {
         pageBuffers,
-        applyNonce: 0,
         dirtyPagePaths: dirty,
         onEnsurePage: ensureHtmlPage,
         onPageChange: setHtmlPageEdited,
@@ -80,7 +77,6 @@ export function useHtmlSessionProps({
         initialPreviewScrollY: previewScrollStore.current.get(entryPath) ?? 0,
         onPreviewScroll: (y: number) => previewScrollStore.current.set(entryPath, y),
       };
-      // applyNonce deprecated — not in cache key; pass 0 for compat
       cache.set(entryPath, { pageBuffers, dirtyKey, props });
       return props;
     },

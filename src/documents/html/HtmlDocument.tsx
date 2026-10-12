@@ -160,8 +160,6 @@ interface Props {
   // ── HTML site session (sub-page buffers live at App level; see useDocumentTabs) ──
   /** Editable buffers for navigated (non-entry) pages in this session, keyed by absolute path. */
   pageBuffers: Record<string, HtmlPageBuffer>;
-  /** @deprecated — preview now reloads solely on renderedRevision (sourceChecksum) changes. Kept for backward compat; ignored. */
-  applyNonce?: number;
   /** Absolute paths of every dirty page in this session (entry + subs) — drives the page dirty marker. */
   dirtyPagePaths: string[];
   /** Seed a sub-page buffer from disk on first visit (no-op for the entry / already-loaded page). */
@@ -216,7 +214,6 @@ export function HtmlDocument({
   readOnly = false,
   active = true,
   pageBuffers,
-  applyNonce = 0,
   dirtyPagePaths,
   onEnsurePage,
   onPageChange,
@@ -1166,7 +1163,7 @@ export function HtmlDocument({
     : dirtyPagePaths.includes(activePath);
   const subLoaded = onEntry || !!pageBuffers[activePath];
   // Key that flips when the preview SHOULD reload: navigation, a sub-page finishing its disk load,
-  // and any save/apply/discard (applyNonce). Edits to the buffer do not change it.
+  // and any save/apply/discard (a changed source checksum). Edits to the buffer do not change it.
   const handleInspectTarget = useCallback(
     (target: HtmlInspectTarget) => {
       // Read mode: "View source" opens the editing drawer — keep it closed.
@@ -1247,7 +1244,6 @@ export function HtmlDocument({
     drawerOpen: drawer,
     applied,
     activeBuffer,
-    applyNonce,
     nonce,
     sessionId,
     siteRoot,
@@ -1432,7 +1428,7 @@ export function HtmlDocument({
   // and the rendered pane can never disagree about which bytes are current.
   const onActiveSourceChange = commitSource;
   // Save the active page through App's session save (handles entry vs sub) so the preview reloads
-  // via applyNonce — consistent for the entry, sub-pages, and Ctrl+S.
+  // when the saved bytes differ — consistent for the entry, sub-pages, and Ctrl+S.
   const onActiveSave = useCallback(() => {
     onSavePage(entryPath, activePath);
   }, [onSavePage, entryPath, activePath]);

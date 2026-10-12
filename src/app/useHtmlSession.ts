@@ -26,7 +26,6 @@ type TabsForHtml = Pick<
   | "writeHtmlPages"
   | "htmlActivePage"
   | "setHtmlActivePage"
-  | "setHtmlApplyNonce"
 >;
 
 interface HtmlSessionDeps extends TabsForHtml {
@@ -67,7 +66,6 @@ export function useHtmlSession({
   writeHtmlPages,
   htmlActivePage,
   setHtmlActivePage,
-  setHtmlApplyNonce,
   htmlConfirm,
   setHtmlConfirm,
   htmlConflict,
@@ -82,14 +80,6 @@ export function useHtmlSession({
 }: HtmlSessionDeps) {
   // The entry page reuses the shared text path (edits + onSave); these handle the navigated SUB-pages,
   // whose editable buffers live in htmlPages (App level — only the active doc is mounted).
-
-  // @deprecated — renderedRevision (sourceChecksum) is now sole owner of preview reload.
-  // Kept for backward compat; HtmlDocument ignores this. New code relies on checksum diff.
-  const bumpHtmlApply = useCallback(
-    (entryPath: string) =>
-      setHtmlApplyNonce((n) => ({ ...n, [entryPath]: (n[entryPath] ?? 0) + 1 })),
-    [setHtmlApplyNonce],
-  );
 
   // The dirty pages of one session: the entry (if its edits differ) plus every sub-page buffer that
   // diverges from disk. Reads the synchronous mirrors so it's correct mid-keystroke.
@@ -195,9 +185,8 @@ export function useHtmlSession({
           };
         });
       }
-      bumpHtmlApply(entryPath);
     },
-    [writeEdits, writeHtmlPages, bumpHtmlApply],
+    [writeEdits, writeHtmlPages],
   );
 
   // Save one page. Entry routes through the shared text save (encoding/fingerprint already handled).
@@ -227,7 +216,6 @@ export function useHtmlSession({
         const saved = await onSave(doc, { ...options, resolveDrafts: false } as typeof options & {
           resolveDrafts: boolean;
         });
-        if (!options.silent) bumpHtmlApply(entryPath);
         return saved !== null;
       }
       const buf = htmlPagesRef.current[entryPath]?.[pagePath];
@@ -268,7 +256,6 @@ export function useHtmlSession({
             },
           };
         });
-        if (!options.silent) bumpHtmlApply(entryPath);
         return true;
       } catch (e) {
         if (parseViewRightError(e).code === "write_conflict")
@@ -285,7 +272,6 @@ export function useHtmlSession({
       htmlPagesRef,
       writeHtmlPages,
       markSelfSaved,
-      bumpHtmlApply,
       setHtmlConflict,
       setError,
       blockDrafts,
@@ -350,9 +336,8 @@ export function useHtmlSession({
           };
         return { ...p, [entryPath]: next };
       });
-      bumpHtmlApply(entryPath);
     },
-    [writeEdits, writeHtmlPages, bumpHtmlApply, blockDrafts],
+    [writeEdits, writeHtmlPages, blockDrafts],
   );
 
   // Ctrl+S on an HTML tab: one dirty page saves directly; several open the page-aware chooser.
@@ -437,11 +422,10 @@ export function useHtmlSession({
           },
         },
       }));
-      bumpHtmlApply(c.entryPath);
     } catch (e) {
       setError(errorMessage(e));
     }
-  }, [htmlConflict, writeHtmlPages, bumpHtmlApply, setHtmlConflict, setError]);
+  }, [htmlConflict, writeHtmlPages, setHtmlConflict, setError]);
 
   const htmlConflictKeep = useCallback(async () => {
     const c = htmlConflict;
@@ -505,7 +489,6 @@ export function useHtmlSession({
                   },
                 };
               });
-              bumpHtmlApply(entryPath);
             })
             .catch(() => {
               // A transient external reload failure is retried by the existing file watcher.
@@ -514,7 +497,7 @@ export function useHtmlSession({
         return;
       }
     },
-    [htmlPagesRef, writeHtmlPages, bumpHtmlApply, setHtmlConflict],
+    [htmlPagesRef, writeHtmlPages, setHtmlConflict],
   );
 
   return {

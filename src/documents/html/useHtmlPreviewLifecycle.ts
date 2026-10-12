@@ -48,8 +48,6 @@ interface HtmlPreviewLifecycleDeps {
   applied: string;
   /** Live, editable source for the active page. */
   activeBuffer: string;
-  /** @deprecated — preview reloads solely on renderedRevision (sourceChecksum) changes. */
-  applyNonce: number;
   /** Bumped by Reload to force a rebuild even when bytes are unchanged. */
   nonce: number;
   sessionId: string;
@@ -86,7 +84,6 @@ export function useHtmlPreviewLifecycle({
   drawerOpen,
   applied,
   activeBuffer,
-  applyNonce,
   nonce,
   sessionId,
   siteRoot,
@@ -109,11 +106,11 @@ export function useHtmlPreviewLifecycle({
 
   // Snapshot the active page's current buffer into `applied` when (and only when) the preview should
   // reload. Ownership is renderedRevision (sourceChecksum): preview reloads only when checksum
-  // differs from renderedRevisionRef. applyNonce is deprecated and ignored. Navigation, sub-page
+  // differs from renderedRevisionRef. Navigation, sub-page
   // load, external replacement, and explicit full-source changes are detected via activePath/
   // subLoaded/activeBuffer changes. Live typing while drawerOpen is handled by the debounced
   // live-preview effect; this effect is gated to avoid double counting.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: applyNonce deprecated, intentionally not depended on
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reload ownership is the source checksum; refs are read on purpose
   useEffect(() => {
     const next = activeBufferRef.current;
     const checksum = sourceChecksum(next);
@@ -175,8 +172,6 @@ export function useHtmlPreviewLifecycle({
       incIframeLoads(1);
     }
     setInitialAppliedReady(true);
-    // Keep applyNonce referenced to avoid unused-variable lint while deprecated
-    void applyNonce;
   }, [activePath, onEntry, subLoaded, activeBuffer, drawerOpen]);
 
   // Build the sandboxed interactive srcDoc from the APPLIED snapshot (not the live buffer).

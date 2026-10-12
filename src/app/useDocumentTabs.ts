@@ -175,9 +175,6 @@ export function useDocumentTabs() {
   // entryPath → the in-site page currently shown in that HTML tab (roams as the user navigates).
   // App needs it for Ctrl+S / Save targeting and the per-page dirty indicator.
   const [htmlActivePage, setHtmlActivePage] = useState<Record<string, string>>({});
-  // @deprecated — renderedRevision (sourceChecksum) is now sole owner of preview reload.
-  // Kept for backward compat; HtmlDocument ignores it. New code should not bump this.
-  const [htmlApplyNonce, setHtmlApplyNonce] = useState<Record<string, number>>({});
 
   // MDX component-import grants. Unlike HTML sub-pages, these have no editable buffer — the sandboxed
   // iframe only reads them at compile time — so a plain ref (entryPath -> Set<grantedSubPath>) is
@@ -218,8 +215,6 @@ export function useDocumentTabs() {
     writeHtmlPages,
     htmlActivePage,
     setHtmlActivePage,
-    htmlApplyNonce,
-    setHtmlApplyNonce,
     mdxGrantsRef,
     trackMdxGrant,
   };

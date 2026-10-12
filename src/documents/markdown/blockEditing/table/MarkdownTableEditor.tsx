@@ -2,8 +2,8 @@
  * Table editor shell.
  *
  * Composes {@link parseMarkdownTable} and {@link stringifyMarkdownTable}
- * to render an editable grid; commits through the document core via
- * `applyCommand`. 200×50 and 100 000-code-unit caps enforced per
+ * to render an editable grid; edits stage in a block draft, and Done
+ * commits that draft through the document core. 200×50 and 100 000-code-unit caps enforced per
  * Packet 10 §20.2.
  */
 
@@ -35,8 +35,8 @@ const MAX_CODE_UNITS = 100_000;
 
 /**
  * Render the table editor. Reads the table from `range`, tracks an
- * internal model, and writes back via `core.applyCommand` on
- * every change.
+ * internal model, and stages each change into the block draft with
+ * `draft.update`. Done commits the draft; Discard drops it.
  */
 export function MarkdownTableEditor({ core, range, onClose }: MarkdownTableEditorProps): ReactNode {
   const initial = useMemo(() => {

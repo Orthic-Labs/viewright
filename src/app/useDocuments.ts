@@ -103,7 +103,6 @@ export function useDocuments(deps: {
     writeHtmlPages,
     htmlActivePage,
     setHtmlActivePage,
-    setHtmlApplyNonce,
     mdxGrantsRef,
     trackMdxGrant,
   } = deps.tabs;
@@ -440,7 +439,6 @@ export function useDocuments(deps: {
     writeHtmlPages,
     htmlActivePage,
     setHtmlActivePage,
-    setHtmlApplyNonce,
     htmlConfirm,
     setHtmlConfirm,
     htmlConflict,
@@ -485,7 +483,6 @@ export function useDocuments(deps: {
     htmlPagesRef,
     writeHtmlPages,
     setHtmlActivePage,
-    setHtmlApplyNonce,
     mdxGrantsRef,
     clearImageDirty,
     isDirty,

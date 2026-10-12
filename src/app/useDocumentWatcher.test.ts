@@ -73,7 +73,6 @@ function useHarness(
     htmlPagesRef: tabs.htmlPagesRef,
     writeHtmlPages: tabs.writeHtmlPages,
     setHtmlActivePage: tabs.setHtmlActivePage,
-    setHtmlApplyNonce: tabs.setHtmlApplyNonce,
     mdxGrantsRef: tabs.mdxGrantsRef,
     clearImageDirty: vi.fn(),
     isDirty,
