@@ -1,0 +1,488 @@
+{
+ "snapshot": "c9f222a1",
+ "engine": "rightkit-pdf 0.2.1",
+ "total": 555,
+ "byKindAndClass": {
+  "subst/ok": 367,
+  "same/ok": 141,
+  "subst/misplaced": 24,
+  "subst/vanished": 1,
+  "same/error": 7,
+  "subst/error": 15
+ },
+ "notOk": [
+  {
+   "file": "apple-env.pdf",
+   "page": 8,
+   "kind": "subst",
+   "where": "apple-env.pdf p8 island 138",
+   "after": "2024  nvironmentalE Progress Report ",
+   "class": "misplaced",
+   "outsideChanged": 246,
+   "insideChanged": 5869,
+   "insideInkAfter": 169
+  },
+  {
+   "file": "apple-env.pdf",
+   "page": 8,
+   "kind": "subst",
+   "where": "apple-env.pdf p8 island 140",
+   "after": "ngagementE and Advocacy",
+   "class": "misplaced",
+   "outsideChanged": 181,
+   "insideChanged": 4451,
+   "insideInkAfter": 899
+  },
+  {
+   "file": "apple-env.pdf",
+   "page": 8,
+   "kind": "subst",
+   "where": "apple-env.pdf p8 island 142",
+   "after": "ppendixA",
+   "class": "vanished",
+   "outsideChanged": 67,
+   "insideChanged": 1641,
+   "insideInkAfter": 0
+  },
+  {
+   "file": "attention.pdf",
+   "page": 1,
+   "kind": "subst",
+   "where": "attention.pdf p1 island 0",
+   "after": "rovidedP proper attribution is provided, Google hereby grants permission to",
+   "class": "misplaced",
+   "outsideChanged": 22092,
+   "insideChanged": 20000,
+   "insideInkAfter": 101676
+  },
+  {
+   "file": "attention.pdf",
+   "page": 1,
+   "kind": "subst",
+   "where": "attention.pdf p1 island 2",
+   "after": "cholarlys works.",
+   "class": "misplaced",
+   "outsideChanged": 4858,
+   "insideChanged": 4337,
+   "insideInkAfter": 27380
+  },
+  {
+   "file": "ecb-annual.pdf",
+   "page": 1,
+   "kind": "subst",
+   "where": "ecb-annual.pdf p1 island 0",
+   "after": "nnualA Report ",
+   "class": "misplaced",
+   "outsideChanged": 8268,
+   "insideChanged": 9948,
+   "insideInkAfter": 72500
+  },
+  {
+   "file": "ecb-annual.pdf",
+   "page": 2,
+   "kind": "subst",
+   "where": "ecb-annual.pdf p2 island 1",
+   "after": "ECB nnualA Report 2023 ",
+   "class": "misplaced",
+   "outsideChanged": 3336,
+   "insideChanged": 3700,
+   "insideInkAfter": 18095
+  },
+  {
+   "file": "ecb-annual.pdf",
+   "page": 2,
+   "kind": "subst",
+   "where": "ecb-annual.pdf p2 island 4",
+   "after": "ontentsC ",
+   "class": "misplaced",
+   "outsideChanged": 5219,
+   "insideChanged": 5564,
+   "insideInkAfter": 46284
+  },
+  {
+   "file": "ecb-annual.pdf",
+   "page": 2,
+   "kind": "subst",
+   "where": "ecb-annual.pdf p2 island 5",
+   "after": "The year at a lanceg ",
+   "class": "misplaced",
+   "outsideChanged": 3070,
+   "insideChanged": 3774,
+   "insideInkAfter": 21835
+  },
+  {
+   "file": "ecb-annual.pdf",
+   "page": 3,
+   "kind": "subst",
+   "where": "ecb-annual.pdf p3 island 1",
+   "after": "ECB nnualA Report 2023 ",
+   "class": "misplaced",
+   "outsideChanged": 3336,
+   "insideChanged": 3700,
+   "insideInkAfter": 18095
+  },
+  {
+   "file": "ecb-annual.pdf",
+   "page": 3,
+   "kind": "subst",
+   "where": "ecb-annual.pdf p3 island 6",
+   "after": "moothS functioning of market infrastructure and payments ",
+   "class": "misplaced",
+   "outsideChanged": 9871,
+   "insideChanged": 11794,
+   "insideInkAfter": 56210
+  },
+  {
+   "file": "ecb-annual.pdf",
+   "page": 3,
+   "kind": "subst",
+   "where": "ecb-annual.pdf p3 island 11",
+   "after": "ARGETT Services ",
+   "class": "misplaced",
+   "outsideChanged": 3106,
+   "insideChanged": 3319,
+   "insideInkAfter": 19152
+  },
+  {
+   "file": "ecb-annual.pdf",
+   "page": 4,
+   "kind": "subst",
+   "where": "ecb-annual.pdf p4 island 0",
+   "after": "ECB nnualA Report 2023 ",
+   "class": "misplaced",
+   "outsideChanged": 3336,
+   "insideChanged": 3700,
+   "insideInkAfter": 18095
+  },
+  {
+   "file": "ecb-annual.pdf",
+   "page": 4,
+   "kind": "subst",
+   "where": "ecb-annual.pdf p4 island 4",
+   "after": " conomicE dynamics after extreme events \u2013 quantifying the ",
+   "class": "misplaced",
+   "outsideChanged": 9546,
+   "insideChanged": 10506,
+   "insideInkAfter": 52140
+  },
+  {
+   "file": "ecb-annual.pdf",
+   "page": 4,
+   "kind": "subst",
+   "where": "ecb-annual.pdf p4 island 5",
+   "after": "inancialf stability trade-offs for monetary policy during periods of ",
+   "class": "misplaced",
+   "outsideChanged": 11081,
+   "insideChanged": 11461,
+   "insideInkAfter": 53088
+  },
+  {
+   "file": "ecb-annual.pdf",
+   "page": 5,
+   "kind": "subst",
+   "where": "ecb-annual.pdf p5 island 1",
+   "after": "ECB nnualA Report 2023 ",
+   "class": "misplaced",
+   "outsideChanged": 3336,
+   "insideChanged": 3700,
+   "insideInkAfter": 18095
+  },
+  {
+   "file": "ecb-annual.pdf",
+   "page": 5,
+   "kind": "subst",
+   "where": "ecb-annual.pdf p5 island 4",
+   "after": "The year at a lanceg ",
+   "class": "misplaced",
+   "outsideChanged": 10563,
+   "insideChanged": 11699,
+   "insideInkAfter": 92684
+  },
+  {
+   "file": "ecb-annual.pdf",
+   "page": 6,
+   "kind": "subst",
+   "where": "ecb-annual.pdf p6 island 1",
+   "after": "ECB nnualA Report 2023 ",
+   "class": "misplaced",
+   "outsideChanged": 3336,
+   "insideChanged": 3700,
+   "insideInkAfter": 18095
+  },
+  {
+   "file": "ecb-annual.pdf",
+   "page": 7,
+   "kind": "subst",
+   "where": "ecb-annual.pdf p7 island 0",
+   "after": "ECB nnualA Report 2023 ",
+   "class": "misplaced",
+   "outsideChanged": 3336,
+   "insideChanged": 3700,
+   "insideInkAfter": 18095
+  },
+  {
+   "file": "ecb-annual.pdf",
+   "page": 7,
+   "kind": "subst",
+   "where": "ecb-annual.pdf p7 island 2",
+   "after": "Year in iguresf ",
+   "class": "misplaced",
+   "outsideChanged": 8167,
+   "insideChanged": 8467,
+   "insideInkAfter": 67628
+  },
+  {
+   "file": "ecb-annual.pdf",
+   "page": 7,
+   "kind": "subst",
+   "where": "ecb-annual.pdf p7 island 3",
+   "after": "The euro area abourl market was resilient ",
+   "class": "misplaced",
+   "outsideChanged": 3249,
+   "insideChanged": 4057,
+   "insideInkAfter": 20295
+  },
+  {
+   "file": "ecb-annual.pdf",
+   "page": 8,
+   "kind": "subst",
+   "where": "ecb-annual.pdf p8 island 1",
+   "after": "ECB nnualA Report 2023 ",
+   "class": "misplaced",
+   "outsideChanged": 3336,
+   "insideChanged": 3700,
+   "insideInkAfter": 18095
+  },
+  {
+   "file": "ecb-annual.pdf",
+   "page": 8,
+   "kind": "subst",
+   "where": "ecb-annual.pdf p8 island 5",
+   "after": "nflationI declines sharply as the ECB\u2019s ",
+   "class": "misplaced",
+   "outsideChanged": 21997,
+   "insideChanged": 23144,
+   "insideInkAfter": 128992
+  },
+  {
+   "file": "ecb-annual.pdf",
+   "page": 8,
+   "kind": "subst",
+   "where": "ecb-annual.pdf p8 island 6",
+   "after": "onetarym policy tightening continues to ",
+   "class": "misplaced",
+   "outsideChanged": 22245,
+   "insideChanged": 23414,
+   "insideInkAfter": 128992
+  },
+  {
+   "file": "fed-annual.pdf",
+   "page": 7,
+   "kind": "subst",
+   "where": "fed-annual.pdf p7 island 5",
+   "after": "iguref 1.1",
+   "class": "misplaced",
+   "outsideChanged": 77428,
+   "insideChanged": 2010,
+   "insideInkAfter": 13082
+  },
+  {
+   "file": "irs-p17.pdf",
+   "page": 1,
+   "kind": "same",
+   "where": "irs-p17.pdf p1 island 0",
+   "after": "seridU: CPM",
+   "class": "error",
+   "error": "ValueError: empty expanded box (389, 0, 604, -270)"
+  },
+  {
+   "file": "irs-p17.pdf",
+   "page": 1,
+   "kind": "subst",
+   "where": "irs-p17.pdf p1 island 0",
+   "after": "seridU: CPM",
+   "class": "error",
+   "error": "ValueError: empty expanded box (389, 0, 604, -270)"
+  },
+  {
+   "file": "irs-p17.pdf",
+   "page": 1,
+   "kind": "subst",
+   "where": "irs-p17.pdf p1 island 1",
+   "after": "chemaS: tipx",
+   "class": "error",
+   "error": "ValueError: empty expanded box (672, 0, 891, -270)"
+  },
+  {
+   "file": "irs-p17.pdf",
+   "page": 1,
+   "kind": "subst",
+   "where": "irs-p17.pdf p1 island 2",
+   "after": "eadpctL: 100%",
+   "class": "error",
+   "error": "ValueError: empty expanded box (856, 0, 1105, -270)"
+  },
+  {
+   "file": "irs-p17.pdf",
+   "page": 2,
+   "kind": "same",
+   "where": "irs-p17.pdf p2 island 2",
+   "after": "The type and rule bovea prints on all proofs including departmental reproduction proofs. MUST be removed before printing.",
+   "class": "error",
+   "error": "ValueError: empty expanded box (101, 0, 1700, -118)"
+  },
+  {
+   "file": "irs-p17.pdf",
+   "page": 2,
+   "kind": "subst",
+   "where": "irs-p17.pdf p2 island 0",
+   "after": "Page 2 of 142 ileidF: \u2026 ication-17/2025/a/xml/cycle02/source",
+   "class": "error",
+   "error": "ValueError: empty expanded box (93, 0, 1403, -182)"
+  },
+  {
+   "file": "irs-p17.pdf",
+   "page": 2,
+   "kind": "subst",
+   "where": "irs-p17.pdf p2 island 2",
+   "after": "The type and rule bovea prints on all proofs including departmental reproduction proofs. MUST be removed before printing.",
+   "class": "error",
+   "error": "ValueError: empty expanded box (101, 0, 1700, -118)"
+  },
+  {
+   "file": "irs-p17.pdf",
+   "page": 3,
+   "kind": "same",
+   "where": "irs-p17.pdf p3 island 2",
+   "after": "The type and rule bovea prints on all proofs including departmental reproduction proofs. MUST be removed before printing.",
+   "class": "error",
+   "error": "ValueError: empty expanded box (101, 0, 1700, -118)"
+  },
+  {
+   "file": "irs-p17.pdf",
+   "page": 3,
+   "kind": "subst",
+   "where": "irs-p17.pdf p3 island 0",
+   "after": "Page 3 of 142 ileidF: \u2026 ication-17/2025/a/xml/cycle02/source",
+   "class": "error",
+   "error": "ValueError: empty expanded box (93, 0, 1403, -182)"
+  },
+  {
+   "file": "irs-p17.pdf",
+   "page": 3,
+   "kind": "subst",
+   "where": "irs-p17.pdf p3 island 2",
+   "after": "The type and rule bovea prints on all proofs including departmental reproduction proofs. MUST be removed before printing.",
+   "class": "error",
+   "error": "ValueError: empty expanded box (101, 0, 1700, -118)"
+  },
+  {
+   "file": "irs-p17.pdf",
+   "page": 4,
+   "kind": "same",
+   "where": "irs-p17.pdf p4 island 2",
+   "after": "The type and rule bovea prints on all proofs including departmental reproduction proofs. MUST be removed before printing.",
+   "class": "error",
+   "error": "ValueError: empty expanded box (101, 0, 1700, -118)"
+  },
+  {
+   "file": "irs-p17.pdf",
+   "page": 4,
+   "kind": "subst",
+   "where": "irs-p17.pdf p4 island 0",
+   "after": "Page 4 of 142 ileidF: \u2026 ication-17/2025/a/xml/cycle02/source",
+   "class": "error",
+   "error": "ValueError: empty expanded box (93, 0, 1403, -182)"
+  },
+  {
+   "file": "irs-p17.pdf",
+   "page": 4,
+   "kind": "subst",
+   "where": "irs-p17.pdf p4 island 2",
+   "after": "The type and rule bovea prints on all proofs including departmental reproduction proofs. MUST be removed before printing.",
+   "class": "error",
+   "error": "ValueError: empty expanded box (101, 0, 1700, -118)"
+  },
+  {
+   "file": "irs-p17.pdf",
+   "page": 5,
+   "kind": "same",
+   "where": "irs-p17.pdf p5 island 2",
+   "after": "The type and rule bovea prints on all proofs including departmental reproduction proofs. MUST be removed before printing.",
+   "class": "error",
+   "error": "ValueError: empty expanded box (101, 0, 1700, -118)"
+  },
+  {
+   "file": "irs-p17.pdf",
+   "page": 5,
+   "kind": "subst",
+   "where": "irs-p17.pdf p5 island 0",
+   "after": "Page 5 of 142 ileidF: \u2026 ication-17/2025/a/xml/cycle02/source",
+   "class": "error",
+   "error": "ValueError: empty expanded box (93, 0, 1403, -182)"
+  },
+  {
+   "file": "irs-p17.pdf",
+   "page": 5,
+   "kind": "subst",
+   "where": "irs-p17.pdf p5 island 2",
+   "after": "The type and rule bovea prints on all proofs including departmental reproduction proofs. MUST be removed before printing.",
+   "class": "error",
+   "error": "ValueError: empty expanded box (101, 0, 1700, -118)"
+  },
+  {
+   "file": "irs-p17.pdf",
+   "page": 6,
+   "kind": "same",
+   "where": "irs-p17.pdf p6 island 2",
+   "after": "The type and rule bovea prints on all proofs including departmental reproduction proofs. MUST be removed before printing.",
+   "class": "error",
+   "error": "ValueError: empty expanded box (101, 0, 1700, -118)"
+  },
+  {
+   "file": "irs-p17.pdf",
+   "page": 6,
+   "kind": "subst",
+   "where": "irs-p17.pdf p6 island 0",
+   "after": "Page 6 of 142 ileidF: \u2026 ication-17/2025/a/xml/cycle02/source",
+   "class": "error",
+   "error": "ValueError: empty expanded box (93, 0, 1403, -182)"
+  },
+  {
+   "file": "irs-p17.pdf",
+   "page": 6,
+   "kind": "subst",
+   "where": "irs-p17.pdf p6 island 2",
+   "after": "The type and rule bovea prints on all proofs including departmental reproduction proofs. MUST be removed before printing.",
+   "class": "error",
+   "error": "ValueError: empty expanded box (101, 0, 1700, -118)"
+  },
+  {
+   "file": "irs-p17.pdf",
+   "page": 7,
+   "kind": "same",
+   "where": "irs-p17.pdf p7 island 2",
+   "after": "The type and rule bovea prints on all proofs including departmental reproduction proofs. MUST be removed before printing.",
+   "class": "error",
+   "error": "ValueError: empty expanded box (101, 0, 1700, -118)"
+  },
+  {
+   "file": "irs-p17.pdf",
+   "page": 7,
+   "kind": "subst",
+   "where": "irs-p17.pdf p7 island 0",
+   "after": "Page 7 of 142 ileidF: \u2026 ication-17/2025/a/xml/cycle02/source",
+   "class": "error",
+   "error": "ValueError: empty expanded box (93, 0, 1403, -182)"
+  },
+  {
+   "file": "irs-p17.pdf",
+   "page": 7,
+   "kind": "subst",
+   "where": "irs-p17.pdf p7 island 2",
+   "after": "The type and rule bovea prints on all proofs including departmental reproduction proofs. MUST be removed before printing.",
+   "class": "error",
+   "error": "ValueError: empty expanded box (101, 0, 1700, -118)"
+  }
+ ]
+}

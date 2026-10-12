@@ -23,3 +23,18 @@ Files: `p7-before.pdf`, `p7-after-0.2.1.pdf` (page 7 alone, before and after rep
 5. Same-font replacement of the same island renders correctly (only island 5's box differs). Published 0.2.0 has the same misplacement for the changed-font case.
 
 Reach: any page whose producer positions text with `cm` outside the text object instead of `Tm`/`Td`. The corpus probe did not catch it because it compares the engine's own reported geometry, not rendered pixels. Not checked: how many corpus files use this layout.
+
+## Corpus count by rendered pixels (added 2026-10-12 06:05), rightkit-pdf 0.2.1 from snapshot c9f222a1
+
+`probe2-with-render-cases.rs` keeps every changed-font output (and the first same-font output per page as a control); `render_check.py` renders the page before and after with macOS `sips` at 2200 px height and counts differing pixels inside the original island's box (expanded by a margin) and outside it. Full list of cases that are not "ok": `render-check-c9f222a1.json`.
+
+| Kind | Cases | Landed in place, nothing else changed | Changed pixels elsewhere on the page ("misplaced") | Nothing drawn in place, nothing elsewhere ("vanished") | Not measured |
+|---|---|---|---|---|---|
+| Changed font | 407 | 367 | 24 | 1 | 15 |
+| Same font (control) | 148 | 141 | 0 | 0 | 7 |
+
+Misplaced by file: ecb-annual.pdf 19 of 22, apple-env.pdf 2, attention.pdf 2, fed-annual.pdf 1. Vanished: apple-env.pdf 1. Affected files: 4 of 25.
+
+Not measured (22): all on irs-p17.pdf, where the script's box conversion gives an empty box (the page box does not start where the script assumes); a script limit, not an engine result.
+
+Caution: "misplaced" means more than 150 differing pixels outside the expanded box. Only the fed-annual case was inspected by eye. The others may include replacements that are in place but wider than the margin allows; they need the same look before being counted as the same defect.
