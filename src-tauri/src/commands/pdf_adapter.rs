@@ -33,7 +33,7 @@ pub use rightkit_pdf::save::{
 };
 
 // RIGHTKIT GAP (ledger 199, 2026-10-12): everything from here to `check_changed_font_placement`'s
-// call site in `prepare_pdf_save` (plus the `changed_font_unverified` code in `pdfEditModel.ts` and
+// call sites in `compose_pdf_preview` and `prepare_pdf_save` (plus the `changed_font_unverified` code in `pdfEditModel.ts` and
 // the two tests at the bottom of this file) is a ViewRight-side guard for a rightkit-pdf defect.
 // Remove it all when rightkit-pdf carries the placement fix.
 //
@@ -363,12 +363,12 @@ pub async fn list_pdf_fonts() -> Result<Vec<PdfFontCatalogEntry>, PdfEditError> 
 pub async fn compose_pdf_preview(
     request: ComposePdfPreviewRequest,
     broker: State<'_, PathBroker>,
-) -> Result<Vec<u8>, PdfEditError> {
+) -> Result<Vec<u8>, PdfAdapterError> {
     // Authorization stays ahead of the heavy work; the disk read + SHA-256 + full recompose run on
     // a blocking-pool thread so a large document can't starve the async runtime's core workers.
     let read_path = authorize_existing_for_read(&request.source_path, &broker)
         .map_err(|_| PdfEditError::MalformedContent)?;
-    tauri::async_runtime::spawn_blocking(move || {
+    tauri::async_runtime::spawn_blocking(move || -> Result<Vec<u8>, PdfAdapterError> {
         let bytes = std::fs::read(&read_path).map_err(|_| PdfEditError::MalformedContent)?;
         let actual_sha256 = document_sha256(&bytes);
         record_pdf_save_detail(
@@ -384,7 +384,7 @@ pub async fn compose_pdf_preview(
                 "pdf:save:preview-stale",
                 json!({"sourceBytes": bytes.len()}),
             );
-            return Err(PdfEditError::StaleSource);
+            return Err(PdfEditError::StaleSource.into());
         }
 
         let candidate =
@@ -395,9 +395,21 @@ pub async fn compose_pdf_preview(
                         "pdf:save:preview-compose-error",
                         json!({"errorCode": error.code(), "error": format!("{error:?}")}),
                     );
-                    return Err(error);
+                    return Err(error.into());
                 }
             };
+        // RIGHTKIT GAP (ledger 199, 2026-10-12): refuse a changed-appearance replacement whose
+        // composed placement cannot be verified, so the misplaced text is never previewed. Same
+        // check and error as `prepare_pdf_save`. Remove when rightkit-pdf carries the placement fix.
+        if let Err(error) =
+            check_changed_font_placement(&bytes, &candidate.bytes, &request.source_commands)
+        {
+            record_pdf_save_detail(
+                "pdf:save:preview-changed-font-refused",
+                json!({"errorCode": error.code(), "candidateBytes": candidate.bytes.len()}),
+            );
+            return Err(error);
+        }
         record_pdf_save_detail(
             "pdf:save:preview-composed",
             json!({
