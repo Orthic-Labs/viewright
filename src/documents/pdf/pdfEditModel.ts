@@ -334,10 +334,7 @@ export type PdfEditErrorCode =
   | "encrypted_document"
   | "annotation_serialization_failed"
   | "verification_failed"
-  | "write_conflict"
-  // RIGHTKIT GAP (ledger 199, 2026-10-12): raised by ViewRight's own placement check, not by
-  // rightkit-pdf; remove with that check when rightkit-pdf carries the placement fix.
-  | "changed_font_unverified";
+  | "write_conflict";
 
 export const PDF_EDIT_ERROR_CODES: readonly PdfEditErrorCode[] = [
   "stale_source",
@@ -353,7 +350,6 @@ export const PDF_EDIT_ERROR_CODES: readonly PdfEditErrorCode[] = [
   "annotation_serialization_failed",
   "verification_failed",
   "write_conflict",
-  "changed_font_unverified",
 ];
 
 /** Typed IPC error for every fallible PDF-edit command in this contract (§5.2, §7.2, §9.4, §10.1,

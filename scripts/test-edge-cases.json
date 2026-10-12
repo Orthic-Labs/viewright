@@ -3,9 +3,9 @@
   "status": "approved-for-root-review",
   "purpose": "Executable exception policy for cases unreachable through valid outcome-driven E2E workflows.",
   "maximumExpandedCases": 50,
-  "approvedExpandedCases": 47,
+  "approvedExpandedCases": 45,
   "targetByCategory": {
-    "native-rust": 16,
+    "native-rust": 14,
     "html": 5,
     "markdown": 3,
     "frontend-state-license": 8,
@@ -138,24 +138,6 @@
       "name": "folders_resolved_under_test_stay_inside_the_temp_root",
       "reason": "No E2E can prove a negative about the test binaries themselves; this assertion fails if any folder the app resolves under test (data, local data, cache, home, the database, the log) is outside the per-process temp root.",
       "protects": "no test binary can read or write the user's real data, config, cache or log folders",
-      "expandedCount": 1
-    },
-    {
-      "category": "native-rust",
-      "kind": "rust",
-      "file": "src-tauri/src/commands/pdf_adapter.rs",
-      "name": "changed_font_replacement_on_cm_placed_page_is_refused",
-      "reason": "The real-app PDF scenario cannot pick a substituted font on a page that places text with cm outside the text object; this assertion drives the adapter on such a page and proves a changed-font replacement that the engine would misplace is refused with the user-facing text and nothing saved (RightKit ledger 199).",
-      "protects": "a saved PDF never shows replacement text at the wrong place and size while the app reports success",
-      "expandedCount": 1
-    },
-    {
-      "category": "native-rust",
-      "kind": "rust",
-      "file": "src-tauri/src/commands/pdf_adapter.rs",
-      "name": "same_font_replacement_on_cm_placed_page_still_succeeds",
-      "reason": "Pairs with the refusal above on the same page: proves the guard does not block the same-font replacement, which the engine places correctly.",
-      "protects": "the ledger 199 guard does not disable ordinary PDF text edits",
       "expandedCount": 1
     },
     {
@@ -476,7 +458,7 @@
       "scope": "browser receipts are tracked separately from Vitest exceptions"
     }
   ],
-  "rustGuard": "scripts/check-rust-regression-guards.mjs owns static Rust exact-set enforcement; this policy records same 16 names for inventory reconciliation.",
+  "rustGuard": "scripts/check-rust-regression-guards.mjs owns static Rust exact-set enforcement; this policy records same 14 names for inventory reconciliation.",
   "reviewState": "Enforced: scripts/check-regression-guards.mjs runs --check-policy as a failing gate inside verify:guards.",
   "e2eSuites": [
     {
