@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased (settle-later: an owner settle cannot lose to a concurrent flush or runner)
+
+Fix, found by ScrapeRight's review of `store/settle.rs` at snapshot c9f222a1. Nothing here was compiled or run locally; verification is the CI run. No signature or field changed.
+
+- **Owner settle against a flush.** A flush copied a held write, released the pending lock, committed the copy and removed the entry by job id. An owner settle that replaced the held outcome in between was told `Deferred`, the flush then stored the replaced outcome and removed the owner's entry and its journal file. An owner settle now holds the flush lock from before it looks at the held write until it has committed or is held (released before any sink runs), so the two never interleave: the flush either sees the owner's outcome, or has finished and the owner is told the row is already terminal (`illegal_transition`, or idempotent for the same status). Test: `tests/settle_flush_order.rs`.
+- **Owner settle against the runner.** `upsert_entry` released the pending lock between finding no held write and inserting, so a runner holding its own outcome in the gap won and the owner was still told `Deferred`. Look and insert are now one step under the lock. No deterministic test: the gap cannot be opened from outside the crate.
+- **Second pass, from an independent read of the fix above (`docs/audits/2026-10-12-astra-jobs-settle-9177feaa.md`).** The runner's settle takes the flush lock too, from its look at the held writes to its commit or hold: without it an owner whose write storage refused could hold its outcome in that window, and the runner's commit, then the flush after it, dropped the owner's accepted outcome. `discard_unclaimed_settlement` runs under the flush lock, so a flush cannot commit an entry after it was discarded, and a discard cannot remove the journal file of an owner settle held meanwhile. Lock order is flush, pending, connection, everywhere.
+- Known and not fixed here (ledger 207): two stores or two processes replaying one journal directory are not coordinated; a failed journal rewrite followed by a failed removal of the old file can replay the replaced outcome after a crash; a runner that adopts a held write and then attaches its event can attach it to an owner's replacement; a busy database stalls every settle of that store, because the flush lock is held across the database wait.
+
+## Unreleased (settle-later journal: an unreadable file is not a bad file)
+
+Fix. Nothing here was compiled or run locally; verification is the CI run. No signature or field changed.
+
+- Replaying the settle-later journal at open no longer sets a file aside because it could not be read. Before, any read error renamed `<job>.json` to `<job>.json.bad`, which hid a finished job's terminal outcome behind a transient refusal (on Windows, a file another process is replacing can be refused for an instant). Now only a file that was read and fails to parse or validate is renamed. A file that cannot be read stays where it is, is listed by `pending_settlements()` (and `shutdown_detailed().unsettled`, so `is_clean()` is false) with an empty `status` and the read error, and is read again, once and without a sleep, by each explicit `flush_pending_settlements()`; a file that reads then is held and written like any other, and a file that has vanished is forgotten. A file that has vanished between the listing and the read is skipped, as before.
+- Limit: until the file reads, the store does not know the outcome, so a runner cannot be told to leave that job alone; `UnsettledRecovery` applies only to entries that were read.
+- Test: `tests/settle_unreadable_journal.rs` (a directory at `<job>.json` stands in for a read error that is not `NotFound` on every platform).
+
 ## Unreleased (handler-owned outcomes, settle-later, claim scopes, open-failure classification, terminal-only keep_total)
 
 Nothing here was compiled or run locally; verification is the CI run. Four additions and one fix, written for an adopter whose handlers settle jobs themselves. Behaviour changes for existing callers are listed first.

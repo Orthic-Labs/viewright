@@ -1,80 +1,51 @@
-# Consumer snapshot c9f222a1
+# Consumer snapshot 3c917803
 
-Named 2026-10-12 04:15 IST by the RightKit lead. Supersedes snapshot 626d27e3.
+Named 2026-10-12 08:05 IST by the RightKit lead. Supersedes snapshot c9f222a1. A further snapshot follows within hours (see "Known defects").
 
-Commit: Orthic-Labs/rightkit main `c9f222a1`.
-Mac path: `/Volumes/D/rightkit-publish/snapshots/consumer-c9f222a1/claude/rightkit` (plain `git archive`, the whole repository, 57 crates).
-Dell: `git archive c9f222a1` from the Dell clone.
+Commit: Orthic-Labs/rightkit main `3c917803`.
+Mac path: `/Volumes/D/rightkit-publish/snapshots/consumer-3c917803/claude/rightkit` (plain `git archive`, the whole repository).
+Dell: `git archive 3c917803` from the Dell clone.
 
-Nothing here is published. Copy crates into the app's `rk-snapshot/` and keep the `# RIGHTKIT OVERRIDE: remove when <crate> <version> is on crates.io` lines.
-
-## Version numbers do not tell snapshots apart
-
-Twenty crates changed since 626d27e3 and NONE changed its version number. Patch by path and record the snapshot commit beside each override. Changed: fs, http, pdf, process, secrets, settings, service, jobs, daemon, qa, db, shell, search, embed, models, llm, license, sandbox, tts, ort, media, overlay, contracts. Unchanged: crash, control, logs, cache, hotkeys, tauri, review, channel-memory.
+Nothing here is published. Copy crates into the app's `rk-snapshot/` by relative path and keep the `# RIGHTKIT OVERRIDE` lines, each naming this commit.
 
 ## Evidence
 
-Every library in this commit has compiled on both CI hosts. The last pull-request run over this code (PR 19, base 69bfffae; the only later changes are to tests) was 85 of 87 on macOS and 84 of 87 on Windows, every red a test, none a library. No full main run has completed at exactly this commit; one is queued. ScrapeRight compiled an earlier state of the reduced crates as a consumer on the Mac (trial e45bd699) and passed its test suites and queue journey.
+The first main run that is green on both hosts: run 38189661157, macOS and Windows, every unit (Windows 87 of 87 against base 0f0395ee), no known reds. Second comparative reads at this commit: rightkit-secrets and rightkit-pdf pass; rightkit-fs, rightkit-process and rightkit-http each had a finding (below).
 
-Known reds at this commit, all tests: rightkit-fs `concurrent_processes_never_expose_a_mixed_file` and two rightkit-http `phases.rs` tests fail intermittently on Windows (test races; fixes written, not yet landed); rightkit-qa browser tests can stall on first navigation on Windows.
+## Why you need it: the macOS database-lock regression is fixed (ledger 205)
 
-Not reviewed: the five reduced crates (fs, http, pdf, process, secrets) have not had their comparative review. The rule on rightkit-secrets is unchanged: no build carrying it is launched against a real login keychain until it passes.
+Snapshot c9f222a1's rightkit-fs opened and closed an existing file to read its ACL; rightkit-db applied that to a database and its `-wal` and `-shm` at every open, which released SQLite's POSIX locks. Two processes on one database could then crash with SIGBUS in the WAL index, and nothing excluded a second writer. Here the ACL is read by path and nothing is opened (`crates/rightkit-fs/src/acl.rs`, `src/private.rs`; test `tests/private_keeps_locks.rs`). Every macOS consumer moves off c9f222a1.
+
+## Version numbers still do not tell snapshots apart
+
+Changed since c9f222a1 with NO version change: cache, crash, fs, fsindex (tests only), http, jobs, logs, media (catalogue), pdf, process, secrets, service. Everything else is identical to c9f222a1.
 
 ## What changes for a consumer
 
-**rightkit-process** (reduced)
-- `OwnedCommand::kill_on_parent_exit` is Linux-only. On macOS and other Unix hosts `spawn()` returns Unsupported before anything starts. Call it only on Linux; on macOS the child must watch its own parent, or the app must end its children itself.
-- `PidProof` and the Windows `spawn_detached_tolerating_denied_breakaway` / `DetachedBreakaway` are gone.
-- Waits reap only with non-blocking looks; an unbounded wait wakes about once a second.
+**rightkit-fs**: a refused lock file is never unlinked. `restrict_owner_only` and `private::is_owner_only` open nothing. No API change.
 
-**rightkit-fs** (reduced)
-- `ReplaceMode::ReplaceFile`, `REPLACEFILE_WRITE_THROUGH` and `FsError::ReplaceInterrupted` are gone.
-- A parent directory is synced only when the call created it.
-- macOS: an ACL with an allow entry is refused (`UnsafeAcl`); nothing is repaired; a deny-only ACL is accepted.
-- Windows: a reader can be refused for an instant while another process replaces the file. Pre-existing; retry in the reader.
+**rightkit-secrets**: on Windows every mutation takes the new target lock and then the lock 0.1.0 to 0.1.3 take, so an old and a new build of one app cannot both create one database key. Passed its second comparative read. The rule on real keychains is unchanged until it is published.
 
-**rightkit-settings**: `ReplaceMode::ReplaceFile` and `InterruptedReplace` are gone. A failed quarantine or backup refresh fails the write (`Error::PreserveFailed`). Key order is preserved by default (`KeyOrder::Sorted` for the old bytes).
+**rightkit-process**: `StderrTail::finish_within` no longer joins as soon as the drain body ends.
 
-**rightkit-secrets** (reduced): `migrate_plaintext_file` takes three arguments again and always retains the source file. `FileMigration = NoFile | Retained | StoredValueDiffers | StoreUnavailable`.
+**rightkit-http**: `download_to_path` refuses a destination whose resolved parent is inside `.rk-download`; on Unix partials are `0600`, an existing regular destination keeps its mode (masked to `0777`), a fresh one is published `0600`. On Windows the path written through is the verbatim form; the report still returns the caller's path.
 
-**rightkit-http** (reduced): download state lives in an owner-only `.rk-download` directory beside the destination, keyed by a hash of the file name; a 416 always restarts from zero. Windows `ProxyMode::System` fails closed with `SystemProxyUnsupported { element }` on anything it cannot follow exactly, including "Automatically detect settings".
+**rightkit-pdf**: a changed-font replacement carries the source run's full placement (text matrix times CTM) and compose refuses one that lands elsewhere (`verification_failed`); it is placed from the island, not from `availableBounds.x/y`; `sizePt` is the island's own text-space value. Island grouping measures its tolerance in device space, so on pages with a scaled CTM islands that were wrongly merged are now separate and locators taken with an older build do not match there. A replacement now sits on the true baseline and can join a same-colour neighbour on its line into one island. Passed its second comparative read; ViewRight's rendered-pixel probe: misplaced changed-font replacements 24 of 407 before, 0 of 424 after.
 
-**rightkit-pdf** (reduced): saving goes through rightkit-fs and refuses what it cannot preserve (`CommitError::Refused`, `CommitError::Replaced`); the crate now depends on rightkit-fs 0.3.4. A page whose decoded content exceeds 8 MiB is `malformed_content`. Adding text or a new font to a page whose content is split between an operator's operands and the operator works again (the IRS-form regression). After any edit that adds a stream, locators taken before the edit are stale.
+**rightkit-jobs**: every settle (the owner's and the runner's) holds the flush lock, the owner's insert-or-replace is one step, and the discard of a held write runs under the same lock, so an owner settle cannot lose to a concurrent flush or runner (both passes of the held-write fix are in this commit). An owner settle that arrives just after a flush stored the runner's outcome returns `illegal_transition`: read the row, do not retry. The runner's deferral (`with_settle_later`) may be switched on again for testing against this snapshot.
 
-**rightkit-jobs**
-- `RunOutcome::Unsettled(Job)` and `RunOutcome::Restored(JobRecord)` are new variants; `Staged::Handled` is new.
-- A refused terminal write is held and replayed (`Runner::with_settle_later(false)` restores the old error). An explicit owner settle replaces a held runner outcome while the row is non-terminal.
-- `HandlerOutcome::{Done, Settled, Pending}`, `ClaimScope`, `OpenFailure`.
-- `keep_total` prunes terminal rows only.
+**rightkit-crash**: an unscrubbed process sample never sits under a name the support bundle copies; `CrashReport.native_capture_note` is a new optional field.
 
-**rightkit-qa**
-- An engine or sidecar launch that names no isolated data directory is refused. `EngineTarget` gained fields: build it with `EngineTarget::new(binary).with_data_dir_env(..)` / `.with_data_dir_arg(..)` / `.forbid_args(..)`; struct literals no longer compile.
-- The storage cap is per product (4 GB) with a 32 GB root ceiling; dead marker-less homes are swept; Windows dispose waits for the run's own processes.
+**rightkit-logs, rightkit-cache, rightkit-jobs, rightkit-service**: a read that is refused is an error or "unknown", never "absent" (install id, consent, cache pins, journal replay, service records).
 
-**rightkit-shell**
-- DevTools policy: `DevToolsPolicy {Denied, ContentOnly}`, process-start guard, per-webview gate. Windows: the policy keys are read through the registry API and an unreadable key refuses; a redirected runtime folder (policy or environment) refuses; one key handler blocks only DevTools, view-source and the reload keys, so find, print and zoom work.
-- `IdleOptions` builder setters (`suspend_after`, `start_on_minimize`, `controller_hide`, `events`).
-- `take_item_from_with(board, ..)` reads a named pasteboard and never the general clipboard; names that alias the system pasteboards are refused.
+**rightkit-media**: the catalogue approves `ffmpeg-7.1.5-export-ass-zimg-macos-arm64`; the README says to state a rate for `h264_mf` on Windows.
 
-**rightkit-embed**: an accelerator is used only if it reproduces the CPU vectors at load. `ExecutionProvider::Auto` falls back to CPU with a recorded reason; an explicit `DirectMl` or `CoreMl` that fails returns `EmbedError::AcceleratorParity`. On the hardware measured, DirectML fails this for the EmbeddingGemma 2 Q4 bundle, so `Auto` on Windows resolves to CPU.
+**rightkit-browser** (unchanged since c9f222a1, repeated because the last note missed it): on Windows a Chrome whose folder lacks the AppContainer grants is refused; use the managed Chrome for Testing.
 
-**rightkit-search**: per-character folding (`FOLD_VERSION` 2). An index built on the 626d27e3 copy must be rebuilt.
+## Known defects in this snapshot, fixed on main, in the next snapshot
 
-**rightkit-service**: `Client::connect_expecting(&ClientConfig, &HostExpectation)` verifies the host executable before any byte is sent, on macOS, Linux and Windows.
-
-**rightkit-daemon**: `DeviceSession::send_unsigned` and `send_with_nonce` under the `testing` feature.
-
-**rightkit-llm**: opt-in raw response capture. **rightkit-models**: trust roots, validated user agent, header and total timeouts, retries, a development-only loopback host.
-
-**rightkit-tts**: model verification writes its cache file only when the content changes.
-
-**rightkit-media**: the Windows `ffmpeg-7.1.5-export-ass-zimg-windows-x64` and `ffprobe-7.1.5-windows-x64` rows are approved.
-
-**rightkit-ort, rightkit-overlay, rightkit-pdf**: `serde` and `serde_json` are pinned in the manifest, so a crate copied out of the workspace resolves.
-
-## Not in this snapshot
-
-- The guard that refuses a real per-user folder to a process under test (rightkit-service, rightkit-models): branch `mac/under-test-guard`.
-- Identity-checked adopt, the machine lock and the caller lease (rightkit-process): branch `mac/process-coordination`.
-- Windows sandbox profile clean-up and the cross-session lease fix: local on the Dell.
-- A bounded-retry reader for files another process replaces.
+- rightkit-http: a destination written as `file/` or `file/.` is normalised onto `file` and overwrites it; and on macOS the staging directory and partial inherit a parent's ACL `allow` entries. Do not pass a destination that ends in a separator or a dot.
+- rightkit-fs: the macOS ACL check of a parent directory opens its argument plainly; if a caller passes a regular file where a directory is expected (`create_private_new(file.join("x"))`), that file is opened and closed, which releases locks on it.
+- rightkit-process: `finish_within` can still wait on thread-local destructors of the caller's callbacks.
+- rightkit-jobs: two stores or two processes replaying one journal directory are not coordinated (ledger 207); keep one `JobStore` per database per machine.
+- rightkit-qa on Windows: dispose fails on a profile that contains the WinINet `Content.IE5` junction and removes the binding file first (ledger 216).
