@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import {
   evaluate,
   evaluateJson,
+  mouseMove,
   waitFor,
   waitForAnimationFrames,
 } from "./qa-browser-functional-helpers.mjs";
@@ -654,6 +655,61 @@ export async function runDirtyPaneEviction(cdp, navigate) {
   await clickTab(cdp, ui, PATHS.image);
   await waitFor(cdp, "rotated image recovered dirty", `${tabDirty(PATHS.image)}`);
   receipt.image = { evicted: imageStates[PATHS.image] };
+
+  // An open block draft is editor-owned state outside the app-owned source: its tab stays live
+  // past the window, and the block editor returns with its uncommitted text. (A text draft above
+  // may shell; only the block draft protects its tab.)
+  await freshLaunch(cdp, navigate, "md");
+  await settled(cdp);
+  const blockPath = await activePath(cdp);
+  const preview = `${ACTIVE} [data-vr-protected-preview="code-raw-fallback"]`;
+  const area = '[data-testid="md-code-content"]';
+  await waitFor(
+    cdp,
+    "protected block edit control mounted",
+    `!!document.querySelector('${preview} button[title^="Edit"]')`,
+  );
+  for (let attempt = 0; ; attempt += 1) {
+    const point = await evaluateJson(
+      cdp,
+      "protected hover point",
+      `(()=>{const e=document.querySelector('${preview}');e.scrollIntoView({block:'center',behavior:'instant'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2+${attempt * 3},y:r.y+r.height/2};})()`,
+    );
+    await mouseMove(cdp, point.x, point.y);
+    try {
+      await waitFor(
+        cdp,
+        "protected edit control interactive",
+        `getComputedStyle(document.querySelector('${preview} button[title^="Edit"]')).pointerEvents==="auto"`,
+        8000,
+      );
+      break;
+    } catch (error) {
+      if (attempt >= 3) throw error;
+    }
+  }
+  await ui.click(`${preview} button[title^="Edit"]`);
+  await waitFor(cdp, "block draft editor open", `!!document.querySelector('${area}')`);
+  const blockText = "uncommitted block draft text";
+  await ui.replace(area, blockText);
+  await waitFor(
+    cdp,
+    "block draft text typed",
+    `document.querySelector('${area}')?.value===${JSON.stringify(blockText)}&&${tabDirty(blockPath)}`,
+  );
+  await untitledTabs(cdp, ui, 12, 1);
+  const blockStates = await settled(cdp);
+  assert(
+    blockStates[blockPath] === "live",
+    `tab with an open block draft was shelled: ${JSON.stringify(blockStates)}`,
+  );
+  await clickTab(cdp, ui, blockPath);
+  await waitFor(
+    cdp,
+    "block editor and uncommitted text intact",
+    `document.querySelector('${ACTIVE} ${area}')?.value===${JSON.stringify(blockText)}&&${tabDirty(blockPath)}`,
+  );
+  receipt.blockDraft = { whileAway: blockStates[blockPath] };
   return receipt;
 }
 

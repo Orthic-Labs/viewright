@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { LoadedDocument } from "../documents/types";
+import type { BlockDraftRegistry } from "./blockDrafts";
 import { documentHasPinnedState, type DocumentFormat } from "./resourceCensus";
 import { dirtyPaneMayShell, liveDocumentPaths } from "./tabMountPolicy";
 import { loadTabWarmOrder, restoredTabWarmOrder, saveTabWarmOrder } from "./tabWarmOrder";
@@ -14,6 +15,8 @@ interface PaneLivenessDeps {
   pendingSavePaths: ReadonlySet<string>;
   /** True while the launch restore is in flight; gates the post-restore warm-up walk. */
   restoringSession: boolean;
+  /** Block draft registry: a tab with any open block draft is never shelled (editor-owned state). */
+  blockDrafts?: BlockDraftRegistry;
 }
 
 /**
@@ -32,6 +35,7 @@ export function usePaneLiveness({
   isDirty,
   pendingSavePaths,
   restoringSession,
+  blockDrafts,
 }: PaneLivenessDeps) {
   const previousActiveRef = useRef(activePath);
   const [previousActivePath, setPreviousActivePath] = useState<string | null>(null);
@@ -41,8 +45,18 @@ export function usePaneLiveness({
     previousActiveRef.current = activePath;
   }, [activePath]);
 
+  // Presence-only subscription: re-derive protection when a document gains or loses a block draft
+  // (open / commit / discard). Typing inside a draft does not fire it.
+  const [draftPresenceTick, setDraftPresenceTick] = useState(0);
+  useEffect(() => {
+    if (!blockDrafts) return;
+    setDraftPresenceTick((tick) => tick + 1);
+    return blockDrafts.subscribePresence(() => setDraftPresenceTick((tick) => tick + 1));
+  }, [blockDrafts]);
+
   // Every open tab keeps a lightweight shell. Only active + most-recent ordinary panes stay live;
   // writes or dirty state without an app-owned source/draft snapshot add a path until safe to evict.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: draftPresenceTick re-derives the set when a block draft opens or closes
   const protectedPaths = useMemo(
     () =>
       new Set(
@@ -52,6 +66,9 @@ export function usePaneLiveness({
             // departed active document here before after-paint reconciliation can evict its router.
             const dirty = isDirty(doc);
             if (doc.path === activePath && dirty) return true;
+            // An open block draft (clean or modified) lives in its mounted editor, not in editsRef;
+            // shelling would orphan it. Protection ends when the draft is committed or discarded.
+            if (blockDrafts?.hasDraft(doc.path)) return true;
             // TXT/Markdown sources are synchronously authoritative in editsRef; HTML entry and
             // sub-page sources are synchronously authoritative in htmlPagesRef. Modified rich
             // blocks use the app-owned registry. Those formats may therefore shell while dirty,
@@ -67,7 +84,7 @@ export function usePaneLiveness({
           })
           .map((doc) => doc.path),
       ),
-    [activePath, isDirty, openDocs, pendingSavePaths],
+    [activePath, blockDrafts, draftPresenceTick, isDirty, openDocs, pendingSavePaths],
   );
   // Background tabs keep lightweight shells. Active mounts synchronously in DocumentRouterTable;
   // these sets only record visited paths & reconcile active/MRU/protected ownership after paint.

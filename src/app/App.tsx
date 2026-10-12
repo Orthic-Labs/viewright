@@ -301,6 +301,7 @@ export function App() {
     isDirty,
     pendingSavePaths,
     restoringSession,
+    blockDrafts,
   });
   const quitDirtyDocs = openDocs.filter((doc) => isDirty(doc));
   const view = active ? (views[active.path] ?? "preview") : "preview";
