@@ -1,6 +1,6 @@
-Last updated: 2026-10-12T09:08:37+0530
+Last updated: 2026-10-12T09:15:36+0530
 
-**Cycle 09:08: lanes 0 running (2 Sonnet lanes returned and are committed: release scan `9dcf672e`, run-time test mode `8535d1e9`). Closed 41, open 6 of 47 rows. Open rows and what each waits on: 10, 27: in progress: code committed and compiling clean in five configurations; waiting on RightKit's independent read of the licence-store selection before any install; 6, 40, 52: watch only; 46: Adrian (paid test license). Full front-end suite green at `c0ee1ff4` (exit 0, 356 journeys). Running in this chat: Mac dev bundle build with the dev-control feature, build only, not installed; then the binary scan and the four scenarios against the built bundle in test mode.**
+**Cycle 09:15: lanes 0 running (2 read-only lanes returned: engine inventory, now a section below; release-hardening answers, sent to RightKit). Closed 41, open 6 of 47 rows. Open rows and what each waits on: 10, 27: in progress: dev bundle built (not installed); binary scan and the three refusal cases pass; shell scenario passes against it in test mode; upgrade scenario being fixed (it seeds the debug folder name); install waits on RightKit's read of the licence-store selection; 6, 40, 52: watch only; 46: Adrian (paid test license). New from the hardening read, awaiting RightKit's word on order: the Windows WebView2 process-start guard is not installed in ViewRight; `edit_image_external` opens any granted path and builds the Paint path from an environment variable. Running in this chat: formats and pdf_edit scenarios against the dev bundle.**
 
 **Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
@@ -79,3 +79,21 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 | 50 | No many-tab stress with mixed formats (plan lines 371 to 377) | done (`1a9f7f0d`): 30 tabs (15 text, 14 Markdown, 1 HTML: the QA harness serves one HTML fixture) never exceed 8 live panes; a shelled tab of each format returns with its content; JS heap at 30 tabs is 1.11 times the heap at 10 |
 | 51 | Other plan leftovers from the audit (unverified leads): autosave is not a block-draft intent; image rewrite does not use the shared image helpers; perf event counters are never asserted and `cancelledWork` is never incremented; no packaged-build proof of HTML block editing; sidebar star and close (likely retired by the fused shell) | done except two items that cannot be done here (`1a9f7f0d`): event-count journey passes with the plan's numbers for one Markdown Done and one HTML Safe Done; autosave, image rewrite and the cancelled-work counter needed no change. Left: packaged-build proof of HTML block editing (needs an installed build, see row 10); sidebar star and close (retired by the fused shell; needs Adrian only if he wants it back) |
 | 52 | Palette journey `runPaletteToastsFocusE2E` timed out once waiting for the DOCX editor to mount (full run at `b008cdde`, 326 passed, 1 failed, later suites not run) | watch only: it failed once while 2.9 GB was being moved between disks on the Mac; alone it passes 3 of 3 and the full rerun on a quiet machine is green (356 journeys). Nothing to change unless it recurs |
+
+## Engine candidates (inventory only; nothing is built here)
+
+Adrian, 2026-10-12 (relayed by RightKit): ViewRight may use the engine split too, with everything lazy-loaded on the engine side. The split itself (verified spawn, authenticated channel, data-folder resolver) is RightKit's to design; this section only lists what runs in the window process today and could move. From one read-only pass; weights are unknown unless stated.
+
+| What runs in the window process today | Where | When |
+|---|---|---|
+| Format viewers loaded on demand: Markdown, MDX, HTML, DOCX (about 900 kB chunk), PDF, web preview, image, text | `src/documents/DocumentRouter.tsx:24-44` | first open of that format |
+| pdf.js and its worker (one per open PDF, inside the renderer), WASM decoders | `src/documents/pdf/usePdfDocumentLoader.ts:133-168`, `vite.config.ts:19-28` | PDF open on Windows, and PDF editing on Mac |
+| Mermaid, KaTeX, Shiki, CodeMirror language packs, MDX compiler | `src/documents/markdown/MermaidBlock.tsx:12-18`, `Math.tsx:5`, `codeFence/codeFenceHighlight.ts:13`, `src/documents/txt/sourceExtensions.ts:163-165`, `src/documents/mdx/mdxCompiler.ts:8` | first use |
+| Image viewer and tools | `src/documents/ImageDocument.tsx:4-9` | first image open |
+| PDF inspect, preview compose, save preparation and commit; PDF font catalogue | `src-tauri/src/commands/pdf_adapter.rs:117`, `:152`, `:231`, `:342`, `:125-130` | on blocking threads of the main process |
+| Folder listing (cap 5,000), file and folder watchers (cap 32), Markdown folder index, document read and write (caps 20, 150, 50 MB), SQLite | `commands/explorer.rs:411-419`, `src-tauri/src/watcher.rs:13-54`, `commands/markdown_index.rs:72`, `src-tauri/src/documents.rs:11-13`, `src-tauri/src/persistence.rs:189-205` | on blocking threads of the main process |
+| OCR on Windows (in process), image decode for OCR | `commands/ocr.rs:187`, `src-tauri/src/ocr_backend.rs:8-16` | on request |
+
+Already outside the window process: the macOS OCR worker (one child per request, argv switch, 90 s deadline; `src-tauri/src/ocr_worker.rs`), `osascript` for the font list (once per session), external open and reveal.
+
+`docs/ARCHITECTURE.md:264` already lists "Large-file streaming / worker offload for DOCX/PDF/text" as missing.
