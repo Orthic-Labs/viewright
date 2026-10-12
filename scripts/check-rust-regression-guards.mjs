@@ -11,6 +11,8 @@ const RUST_SRC = join(process.cwd(), "src-tauri", "src");
 const RUST_CRATES = join(process.cwd(), "src-tauri", "crates");
 const APPROVED_RUST_TESTS = new Set([
   "src-tauri/src/app_paths.rs:folders_resolved_under_test_stay_inside_the_temp_root",
+  "src-tauri/src/commands/pdf_adapter.rs:changed_font_replacement_on_cm_placed_page_is_refused",
+  "src-tauri/src/commands/pdf_adapter.rs:same_font_replacement_on_cm_placed_page_still_succeeds",
   "src-tauri/src/path_broker/tests.rs:known_token_does_not_grant_until_exchanged",
   "src-tauri/src/path_broker/tests.rs:stored_known_paths_are_canonicalized_before_granting",
   "src-tauri/src/path_broker/tests.rs:stream_token_is_revoked_with_path_and_not_revived_by_reopen",
