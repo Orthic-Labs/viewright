@@ -1,4 +1,4 @@
-Last updated: 2026-10-12T06:55:00+0530
+Last updated: 2026-10-12T07:37:43+0530
 
 # RightKit port status (port only; everything else is in PENDING.md)
 
@@ -30,7 +30,7 @@ Baseline before the port: `27249b78`. Port head: `b2d111ca`. The port is **not c
 | Rust unit tests | 16 pass at `c69cfa2f` | 13 pass at `1a9f7f0d` |
 | Real-app scenarios: upgrade, shell, formats, pdf_edit | all pass on snapshot c9f222a1 | all pass on snapshot c9f222a1 at `b2d111ca` and `1a9f7f0d` |
 | Real user folders touched by tests | none | none (0 files in 10 real ViewRight folders, at `4186eaca`, `b2d111ca` and `1a9f7f0d`) |
-| Full front-end suite | passed at `4186eaca` (exit 0, 354 journeys); passed at `dd79e4a7` 2026-10-12 05:38 (exit 0, 14 suites, 354 journeys, 0 failed); run at `b008cdde` failed (326 passed, 1 journey timed out under disk load, later suites not run); rerun in progress | n/a |
+| Full front-end suite | passed at `4186eaca` (exit 0, 354 journeys); passed at `dd79e4a7` 2026-10-12 05:38 (exit 0, 14 suites, 354 journeys, 0 failed); run at `b008cdde` failed (326 passed, 1 journey timed out under disk load, later suites not run); rerun on a quiet machine passed at `f5973fbe` 2026-10-12 (exit 0, 14 suites, 356 journeys, 0 failed) | n/a |
 
 Dev builds installed: Mac and Dell from `a923d720` (2026-10-12 01:03 and 01:07), not opened. They predate snapshot c9f222a1.
 
