@@ -66,6 +66,9 @@ if [[ ! -d "$APP_PATH" ]]; then
   exit 1
 fi
 
+# Release guarantee: no test-control server, QA key or QA command may exist in the binary that is signed.
+node scripts/check-release-test-switches.mjs "$APP_PATH"
+
 # Xcode 27 rejects multiple -verify_arch arguments; check each required slice.
 if ! lipo "$BINARY_PATH" -verify_arch x86_64 || ! lipo "$BINARY_PATH" -verify_arch arm64; then
   echo "Expected universal macOS binary with x86_64 and arm64 slices:" >&2

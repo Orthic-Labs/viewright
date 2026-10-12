@@ -118,6 +118,15 @@ child.on("exit", (code) => {
     printLogTail();
     fail(`Tauri exited successfully but did not produce ${installerPath}`);
   }
+  if (buildOnly) {
+    // Release guarantee: no test-control server, QA key or QA command may exist in the binary that is signed.
+    const scan = spawnSync(
+      process.execPath,
+      [join(root, "scripts", "check-release-test-switches.mjs"), rawExePath],
+      { stdio: "inherit", windowsHide: true },
+    );
+    if (scan.status !== 0) fail(`release test-switch scan failed for ${rawExePath}`);
+  }
   console.error(`[build-windows-nsis] built ${installerPath}`);
 });
 

@@ -53,6 +53,7 @@ export default {
       "scripts/patch-tauri-bundle-type.mjs",
       "scripts/build-mac-notarized.sh",
       "scripts/check-release-truth.mjs",
+      "scripts/check-release-test-switches.mjs",
       "scripts/copy-installer.mjs",
     ],
     exclude: [
@@ -93,10 +94,31 @@ export default {
           {
             cmd: "pnpm",
             args: [
-              "exec", "tauri", "build", "--target", "x86_64-pc-windows-msvc",
-              "--bundles", "nsis", "--no-sign",
-              "--config", JSON.stringify({ bundle: { createUpdaterArtifacts: false, windows: { signCommand: null }, macOS: { signingIdentity: "-" } } }),
-              "--", "--profile", "release-iterate", "--locked",
+              "exec",
+              "tauri",
+              "build",
+              "--target",
+              "x86_64-pc-windows-msvc",
+              "--bundles",
+              "nsis",
+              "--no-sign",
+              "--config",
+              JSON.stringify({
+                bundle: {
+                  createUpdaterArtifacts: false,
+                  windows: { signCommand: null },
+                  macOS: { signingIdentity: "-" },
+                },
+              }),
+              // Dev builds carry the run-time test surface (inert unless launched under test).
+              // Release builds never pass this feature; scripts/check-release-test-switches.mjs
+              // proves it from the built binary.
+              "--features",
+              "dev-control",
+              "--",
+              "--profile",
+              "release-iterate",
+              "--locked",
             ],
           },
         ],
@@ -105,7 +127,11 @@ export default {
           productName: "ViewRight",
           manifestPath: "src-tauri/Cargo.toml",
           targetTriple: "x86_64-pc-windows-msvc",
-          expectedInstalledPath: path.join(process.env.LOCALAPPDATA ?? "", "ViewRight", "viewright.exe"),
+          expectedInstalledPath: path.join(
+            process.env.LOCALAPPDATA ?? "",
+            "ViewRight",
+            "viewright.exe",
+          ),
         },
       },
       mac: {
@@ -113,10 +139,31 @@ export default {
           {
             cmd: "pnpm",
             args: [
-              "exec", "tauri", "build", "--target", "aarch64-apple-darwin",
-              "--bundles", "app", "--no-sign",
-              "--config", JSON.stringify({ bundle: { createUpdaterArtifacts: false, windows: { signCommand: null }, macOS: { signingIdentity: "-" } } }),
-              "--", "--profile", "release-iterate", "--locked",
+              "exec",
+              "tauri",
+              "build",
+              "--target",
+              "aarch64-apple-darwin",
+              "--bundles",
+              "app",
+              "--no-sign",
+              "--config",
+              JSON.stringify({
+                bundle: {
+                  createUpdaterArtifacts: false,
+                  windows: { signCommand: null },
+                  macOS: { signingIdentity: "-" },
+                },
+              }),
+              // Dev builds carry the run-time test surface (inert unless launched under test).
+              // Release builds never pass this feature; scripts/check-release-test-switches.mjs
+              // proves it from the built binary.
+              "--features",
+              "dev-control",
+              "--",
+              "--profile",
+              "release-iterate",
+              "--locked",
             ],
           },
         ],
@@ -133,7 +180,10 @@ export default {
     mac: {
       signed: true,
       signingContract: "macos-developer-id-notarized-portable-v1",
-      prePackage: { cmd: "bash", args: ["scripts/build-mac-notarized.sh", "--prepare-right-release"] },
+      prePackage: {
+        cmd: "bash",
+        args: ["scripts/build-mac-notarized.sh", "--prepare-right-release"],
+      },
       sign: { prePackageFiles: [macDmg] },
       notarize: { file: macDmg, profile: "apple-dev-notary" },
       package: { cmd: "pnpm", args: ["run", "rightkit:package:mac"] },
@@ -152,15 +202,13 @@ export default {
         artifacts: [
           {
             file: "ViewRight.app.tar.gz",
-            signature:
-              "ViewRight.app.tar.gz.sig",
+            signature: "ViewRight.app.tar.gz.sig",
             platform: "darwin-aarch64",
             key: "viewright/updates/mac/current/ViewRight.app.tar.gz",
           },
           {
             file: "ViewRight.app.tar.gz",
-            signature:
-              "ViewRight.app.tar.gz.sig",
+            signature: "ViewRight.app.tar.gz.sig",
             platform: "darwin-x86_64",
             key: "viewright/updates/mac/current/ViewRight.app.tar.gz",
           },

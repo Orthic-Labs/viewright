@@ -241,6 +241,83 @@ for (const [path, text] of staleDocs) {
   if (existsSync(join(ROOT, path))) forbidIncludes(path, text);
 }
 
+// Test-control surface (rightkit-control server, QA keys, QA commands) must be impossible in release.
+// Proof of the artifact lives in scripts/check-release-test-switches.mjs; these rules keep the build
+// wiring honest so that scan always runs and nothing feeds a test feature into a release build.
+const TEST_FEATURES = ["dev-control", "qa-native", "dev-native", "bench-native"];
+{
+  const cargo = read("src-tauri/Cargo.toml");
+  const featuresStart = cargo.search(/^\[features\]/m);
+  const featuresBody =
+    featuresStart < 0 ? "" : cargo.slice(featuresStart).split(/^\[(?!features\])/m)[0];
+  const defaultMatch = /^default\s*=\s*\[([^\]]*)\]/m.exec(featuresBody);
+  for (const feature of TEST_FEATURES) {
+    if (defaultMatch && new RegExp(`["']${feature}["']`).test(defaultMatch[1])) {
+      failures.push(`src-tauri/Cargo.toml default features must not include ${feature}`);
+    }
+  }
+  if (!/^dev-control\s*=/m.test(featuresBody)) {
+    failures.push("src-tauri/Cargo.toml must declare the dev-control feature");
+  }
+
+  // Every command reachable from the release targets: config args, the scripts they name, and the
+  // package.json scripts those call (bounded by a visited set).
+  const reachable = new Map();
+  const visitScript = (name) => {
+    const text = packageJson.scripts?.[name];
+    if (text === undefined || reachable.has(`pkg:${name}`)) return;
+    reachable.set(`pkg:${name}`, text);
+    visitText(text);
+  };
+  const visitFile = (file) => {
+    if (reachable.has(file) || !existsSync(join(ROOT, file))) return;
+    const text = read(file);
+    reachable.set(file, text);
+    visitText(text);
+  };
+  const visitText = (text) => {
+    for (const m of text.matchAll(/\bscripts\/[A-Za-z0-9_./-]+\.(?:mjs|js|sh|ts)/g))
+      visitFile(m[0]);
+    for (const m of text.matchAll(/\b(?:pnpm|npm)\s+run\s+([A-Za-z0-9:_-]+)/g)) visitScript(m[1]);
+  };
+  for (const target of Object.values(releaseConfig.targets ?? {})) {
+    for (const step of [target.prePackage, target.package, target.postSign, target.publish]) {
+      if (!step) continue;
+      const line = [step.cmd, ...(step.args ?? [])].join(" ");
+      reachable.set(`config:${line}`, line);
+      visitText(line);
+      // `pnpm run <name>` is split across args in the config.
+      const runIndex = (step.args ?? []).indexOf("run");
+      if (runIndex >= 0 && step.args[runIndex + 1]) visitScript(step.args[runIndex + 1]);
+    }
+  }
+  const featureFlag = /(?:--features|-F)[=\s]+["']?[^\s"']*?\b(?:dev-control|qa-native)\b/;
+  // The two check scripts name these flags in order to forbid them; they build nothing.
+  const CHECKERS = new Set([
+    "scripts/check-release-truth.mjs",
+    "scripts/check-release-test-switches.mjs",
+  ]);
+  for (const [where, text] of reachable) {
+    if (CHECKERS.has(where)) continue;
+    if (featureFlag.test(text) || /--all-features/.test(text)) {
+      failures.push(
+        `release command ${where} must not enable dev-control or qa-native (or --all-features)`,
+      );
+    }
+  }
+
+  // (c) Both release build scripts must scan the built binary, before anything is signed.
+  for (const script of ["scripts/build-mac-notarized.sh", "scripts/build-windows-nsis.mjs"]) {
+    requireIncludes(script, "check-release-test-switches.mjs");
+  }
+  const macSource = read("scripts/build-mac-notarized.sh");
+  const macScan = macSource.indexOf("check-release-test-switches.mjs");
+  const macSign = macSource.indexOf("codesign --force");
+  if (macScan >= 0 && macSign >= 0 && macScan > macSign) {
+    failures.push("scripts/build-mac-notarized.sh must scan for test switches before codesign");
+  }
+}
+
 if (failures.length > 0) {
   console.error(`release truth check failed (${failures.length}):`);
   for (const failure of failures) console.error(`- ${failure}`);

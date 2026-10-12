@@ -28,6 +28,9 @@ dev-native = ["dep:tauri-plugin-wdio-webdriver"]
 # `tauri/custom-protocol` serves the built frontend from `../dist` instead of the vite dev URL, so a
 # native QA run drives the real bundle and never depends on someone having a dev server up.
 qa-native = ["dep:tauri-plugin-wdio-webdriver", "dep:rightkit-control", "tauri/custom-protocol"]
+# Test-control surface (rightkit-control server, QA data-dir keys, QA control commands) for DEV builds only.
+# scripts/check-release-test-switches.mjs proves its absence from release binaries.
+dev-control = ["dep:rightkit-control"]
 
 [dependencies]
 # `devtools` enables the WebView2/Chromium inspector (F12) in RELEASE builds, not just debug — gives
