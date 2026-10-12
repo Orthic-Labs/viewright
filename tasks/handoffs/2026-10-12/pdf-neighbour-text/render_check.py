@@ -14,6 +14,7 @@ import math
 import os
 import subprocess
 import sys
+import shutil
 import tempfile
 from collections import Counter, defaultdict
 
@@ -211,7 +212,10 @@ def main():
     render_dir = os.path.abspath(sys.argv[1])
     out_path = sys.argv[2]
     cases = sorted(glob.glob(os.path.join(render_dir, "*.json")), key=sort_key)
-    tmp = tempfile.mkdtemp(prefix="render-check-")
+    # Rendered pages are large (hundreds of MB per run). Keep them beside the cases, on the same
+    # volume as the render dir, never in the per-user temp folder on the internal disk, and remove
+    # them when the run ends; the JSON result is what is kept.
+    tmp = tempfile.mkdtemp(prefix="render-check-", dir=os.path.dirname(render_dir))
     print(json.dumps({"renderDir": render_dir, "cases": len(cases), "tmp": tmp}), flush=True)
 
     renderer = Renderer(tmp)
@@ -237,6 +241,7 @@ def main():
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(results, f, indent=2, default=str)
     print("SUMMARY " + json.dumps(summary, indent=2, default=str), flush=True)
+    shutil.rmtree(tmp, ignore_errors=True)
     return 0
 
 
