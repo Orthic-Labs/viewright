@@ -1,5 +1,6 @@
 import type { BlockDraftRegistry } from "../../app/blockDrafts";
 import { acquireResource, type ResourceKind } from "../../app/resourceCensus";
+import { exposePerfFamilyForQa } from "../perfEventCounters";
 
 export interface MarkdownColdTabState {
   readonly scrollTop: number;
@@ -138,3 +139,13 @@ export function resetMarkdownResourceLifecycleForTests(): void {
   counters.remounts = 0;
   counters.cancelledWork = 0;
 }
+
+// QA readout as `window.__viewrightQaPerf.read().markdownResources`. Reset zeroes only the
+// cumulative counters; mounted and observer values are live gauges and must keep tracking.
+exposePerfFamilyForQa("markdownResources", {
+  read: () => getMarkdownResourceCounters(),
+  reset: () => {
+    counters.remounts = 0;
+    counters.cancelledWork = 0;
+  },
+});

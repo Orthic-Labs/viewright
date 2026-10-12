@@ -83,3 +83,55 @@ export function incIframeLoads(delta = 1): void {
 export function incDiskWrites(delta = 1): void {
   counters.diskWrites += delta;
 }
+
+// -------------------------------------------------------------------------------------------
+// window.__viewrightQaPerf — QA-only counter readout for scripts/qa-block-edit-counts-e2e.mjs.
+// Same guard as installResourceCensusDevHook (src/app/resourceCensusDev.ts): dev or browser-QA
+// builds only; production has no global.
+// -------------------------------------------------------------------------------------------
+
+/** A named counter family that joins the QA readout. `reset` zeroes cumulative counters only. */
+export interface PerfQaFamily {
+  read(): unknown;
+  reset(): void;
+}
+
+declare global {
+  interface Window {
+    __viewrightQaPerf?: {
+      read(): Record<string, unknown>;
+      reset(): void;
+    };
+  }
+}
+
+const qaFamilies = new Map<string, PerfQaFamily>();
+
+function qaReadoutEnabled(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    (import.meta.env.DEV || import.meta.env.VITE_VIEWRIGHT_BROWSER_QA === "1")
+  );
+}
+
+function installQaReadout(): void {
+  if (!qaReadoutEnabled()) return;
+  window.__viewrightQaPerf = {
+    read: () => ({
+      perf: getPerfCounters(),
+      ...Object.fromEntries([...qaFamilies].map(([name, family]) => [name, family.read()])),
+    }),
+    reset: () => {
+      resetPerfCounters();
+      for (const family of qaFamilies.values()) family.reset();
+    },
+  };
+}
+
+/** Adds a named counter family (for example the Markdown resource lifecycle) to the QA readout. */
+export function exposePerfFamilyForQa(name: string, family: PerfQaFamily): void {
+  qaFamilies.set(name, family);
+  installQaReadout();
+}
+
+installQaReadout();
