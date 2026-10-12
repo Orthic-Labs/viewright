@@ -1,4 +1,4 @@
-Last updated: 2026-10-12T08:14:04+0530
+Last updated: 2026-10-12T08:30:37+0530
 
 # RightKit port status (port only; everything else is in PENDING.md)
 
@@ -19,7 +19,7 @@ Baseline before the port: `27249b78`. Port head: `c0ee1ff4`. The port is **not c
 - pdf: the crate source is byte-identical to the copy ViewRight's probe measured by rendered pixels: 0 misplaced and 0 vanished of 424 changed-font replacements (24 and 1 on c9f222a1), 139 same-font and 18 two-edit batch cases in place; the only cases not rendered lie off the page. ViewRight's two temporary guards were removed (`c0ee1ff4`).
 - Known defects listed in the snapshot note do not touch ViewRight: it does not call `download_to_path`, does not use rightkit-jobs, and never passes a file where a directory is expected (checked in source).
 - A further snapshot is announced within hours.
-- Mac, debug build, not installed: clippy clean (app and scenario crate), 14 Rust tests, upgrade, shell, formats and pdf_edit scenarios pass. Dell and the full front-end suite: in progress.
+- Mac, debug build, not installed: clippy clean (app and scenario crate), 14 Rust tests, upgrade, shell, formats and pdf_edit scenarios pass. Dell at `c0ee1ff4`: build clean, 11 Rust tests, four scenarios pass, no real folder touched. Full front-end suite: in progress.
 
 ## Earlier: snapshot c9f222a1 (named by RightKit 2026-10-12 04:15), adopted in `66de784a`, `9f81712e`, `b2d111ca`
 
@@ -49,7 +49,7 @@ Dev builds installed: Mac and Dell from `a923d720` (2026-10-12 01:03 and 01:07),
 | Publication of the overridden crates to crates.io (then each override line is removed) | RightKit publication review in progress |
 | `@rightkit/qa` 0.4.8, `@rightkit/qa-chrome` 0.1.6 on npm | unpublished. RightKit's stated order: green run, third read of fs, process and http, snapshot, crates, then npm. ViewRight's reading of the npm packages (2026-10-12) found that 9 packages would have published whatever built output was on disk; fixed on RightKit main (`23f2c559`, `bdf35c60`) |
 | Guard that refuses a real per-user folder to a process under test (replaces ViewRight's local `refuse_prompting_path`) | not in c9f222a1 (RightKit branch `mac/under-test-guard`) |
-| Installed-package acceptance with identity binding, both platforms | RightKit ledger #56. Ruled 2026-10-12: until then only static checks of the installed bundle; no dev flavour with a control server or QA data keys is ever installed |
+| Installed-package acceptance of RELEASE artifacts with identity binding, both platforms | RightKit ledger #56. For DEV builds the rule changed 2026-10-12 08:40 (Adrian, relayed by RightKit): the test surface belongs in the installed dev build and never in a release; ViewRight is building the run-time test mode and the release-binary check, which RightKit will then own for every app (PENDING row 10) |
 | rightkit-pdf ledger 219: one heading on irs-w9.pdf page 1 refuses a same-font edit with `MalformedContent`, and the error carries no cause (pre-existing; reproducer in `tasks/handoffs/2026-10-12/pdf-neighbour-text/dump-island.rs`) | recorded by RightKit, after publication |
 | DevTools inside opened HTML content only (Adrian's standing design rule) | RightKit design written (`docs/plans/2026-10-11-viewright-content-devtools-design.md`, branch `mac/devtools-policy`); nothing built until Adrian has seen it |
 | Control command handlers receive the whole request object, not the argument string | reported; ViewRight unwraps it locally |

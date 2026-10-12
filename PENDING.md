@@ -1,6 +1,6 @@
-Last updated: 2026-10-12T08:14:04+0530
+Last updated: 2026-10-12T08:30:37+0530
 
-**Cycle 08:14: lanes 0 running (no row is workable by a lane). Closed 41, open 6 of 47 rows. Open rows and what each waits on: 6, 40, 52: watch only; 10, 27: RightKit ledger #56 (installed-package lane; reason in the rows); 46: Adrian (paid test license). Running in this chat: full front-end suite at `c0ee1ff4` (journeys under way, 0 failed); Dell build, tests and four scenarios on snapshot 3c917803. Queued behind the suite: Mac dev install from 3c917803 (approved by RightKit; dev build only, not opened) and static checks of the installed bundle.**
+**Cycle 08:30: lanes 1 running (Sonnet: run-time test mode for dev builds), 1 returned (Sonnet: release check for the test surface, written, not yet run). Closed 41, open 6 of 47 rows. Open rows and what each waits on: 10, 27: in progress (installed dev build with a run-time test mode; see row 10); 6, 40, 52: watch only; 46: Adrian (paid test license). Dell green on snapshot 3c917803 at `c0ee1ff4` (build, 11 Rust tests, four scenarios, no real folder touched). Running in this chat: full front-end suite at `c0ee1ff4` (227 passed, 0 failed so far).**
 
 **Resumed 2026-10-11 18:33 on Adrian's instruction (relayed by Right). Brokers on Mac and Windows accept submissions again, one request at a time.**
 
@@ -30,7 +30,7 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 
 | # | Item | State |
 |---|---|---|
-| 10 | Native acceptance on Mac | blocked on RightKit ledger #56 (installed-package lane). Reason: the installed build has, by rule, no control server and no QA data-folder override (no QA surface ships in anything installed), so no scenario can drive it or isolate its data, and launching it would reach Adrian's real database and session. Ruled by RightKit 2026-10-12: static checks on the installed bundle only until #56. Debug build, not installed: upgrade, shell, formats and pdf_edit scenarios pass on the Mac on snapshot 3c917803 (`c0ee1ff4`). Native print cannot be exercised by a test without raising the system print dialog |
+| 10 | Native acceptance on Mac | in progress. Adrian's rule, corrected 2026-10-12 08:40 (relayed by RightKit): the test surface belongs in dev builds, including the installed dev build on his machine, and never in a release. Being built: one installed dev app whose test mode is decided at run time (both `RIGHTKIT_CONTROL_SERVICE` and an absolute `RIGHTKIT_VIEWRIGHT_QA_DATA_DIR` set; otherwise no listener, real keychain, normal behaviour; a bad data directory refuses to start), plus a build check that fails any release binary containing the test surface. RightKit reads the licence-store selection before anything is installed, then takes the gate and the check into RightKit. Then: install, run the four scenarios against the installed dev bundle with isolated data. Release artifacts still wait on RightKit ledger #56 |
 | 12 | Windows real-app scenarios (`src-tauri/qa-e2e`), debug build, not installed | done: PDF edit, shell and formats pass on the Dell at `eee07099` (20:48), after 9 of 9 on the freeze fix. The upgrade scenario is macOS-only (item 35) |
 | 14 | Audit of the app against `docs/FEATURES.md` and `docs/ARCHITECTURE.md` | done: findings are items 23 to 27 |
 
@@ -46,7 +46,7 @@ Every open item outside the RightKit port (the port is in STATUS.md). One line p
 | 24 | `PRODUCT.md` errors | done: F12, Ctrl+G, themes (four presets, eight accents), KaTeX setting and stale paths corrected against source. Left: shortcut line cites in section 4 are off by about 10 lines; PDF engine internals now describe external `rightkit-pdf` |
 | 25 | `pnpm verify` documented as running a site preflight that does not exist | done: removed from five documents |
 | 26 | `state.md` annotations line | done: annotations are implemented (`pdfEditor.ts:17`); command names checked, all exist |
-| 27 | "Still owed" installed and dogfood checks listed in `state.md` | blocked on RightKit ledger #56 (installed-package lane). Reason: the installed build has, by rule, no control server and no QA data-folder override (no QA surface ships in anything installed), so no scenario can drive it or isolate its data, and launching it would reach Adrian's real database and session. Ruled by RightKit 2026-10-12: static checks on the installed bundle only until #56. Same as row 10 |
+| 27 | "Still owed" installed and dogfood checks listed in `state.md` | in progress with row 10 |
 | 28 | One-shot actions in two suites failed under load (PDF Find, Markdown table toolbar) | done: `1ae05c5c`, full run green |
 | 29 | HTML block drafts: no stale marker after a disk change | done: `1ae05c5c`; draft with typed text is kept and marked stale; journey fails without the marker fix |
 | 30 | `verify:guards` had been failing since `749da53f` (stale `remote-debugging-port` snippet) and counted real-app scenarios as isolated Rust cases | done: `1ae05c5c`, guards pass |
