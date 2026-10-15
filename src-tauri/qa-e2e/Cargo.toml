@@ -3,21 +3,15 @@ name = "viewright-qa"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "Real-app QA of ViewRight on rightkit-qa: drives the debug qa-native build through rightkit-control."
+description = "Real-app QA of ViewRight on rightkit-qa: drives the debug qa-native build through rightkit-qa-driver."
 
 # Its own workspace, like Pulse's hub/qa-e2e: rightkit-qa's exact pins must not share a resolution
 # with the app's Tauri/windows pins.
 [workspace]
 
 [dev-dependencies]
-rightkit-qa = "=0.2.16"
+rightkit-qa = "=0.3.0"
 # The same engine the app calls (src/commands/pdf_adapter.rs), used here to read the saved file.
-rightkit-pdf = "=0.2.0"
+rightkit-pdf = "=0.3.0"
 serde_json = "1"
 sha2 = "0.10"
-
-# RightKit crates pinned above at versions that are not on crates.io yet resolve from
-# ../../rk-snapshot (a copy of RightKit commit 626d27e3). Remove each line when its version is published.
-[patch.crates-io]
-# RIGHTKIT OVERRIDE: remove when rightkit-qa 0.2.16 is on crates.io (snapshot 3c917803)
-rightkit-qa = { path = "../../rk-snapshot/crates/rightkit-qa" }

@@ -16,7 +16,7 @@
 //!
 //! # Security model
 //!
-//! The rules live in `rightkit_shell::site` and are shared:
+//! The rules live in `rightkit_tauri_shell::site` and are shared:
 //!
 //! * The root is *inferred*, never unbounded: `infer_site_root` walks up from the document
 //!   looking for project markers and refuses to stop on the user's home directory, a filesystem
@@ -39,7 +39,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use rightkit_shell::site::{self, SitePolicy};
+use rightkit_tauri_shell::site::{self, SitePolicy};
 use tauri::http::{Request, Response};
 
 use crate::path_broker::PathBroker;

@@ -1,16 +1,16 @@
 //! Path grants: which file paths the webview may read or write. This is the app's security
 //! boundary, so its rules (canonicalized exact-path grants, save-target ring, one-shot recent-file
 //! tokens, one stable stream token per file, per-tab site roots, revocation that kills stream
-//! tokens for good) live in `rightkit_shell::broker`, where they are shared and tested.
+//! tokens for good) live in `rightkit_tauri_shell::broker`, where they are shared and tested.
 //!
 //! This adapter only keeps ViewRight's method names, `String` errors and denial wording, so no
 //! command changes. It adds no rule of its own: every grant, check and revocation is the upstream
-//! one. Use [`PathBroker::upstream`] where a `rightkit_shell` helper wants the shared type.
+//! one. Use [`PathBroker::upstream`] where a `rightkit_tauri_shell` helper wants the shared type.
 
 use std::path::{Path, PathBuf};
 
-use rightkit_shell::broker as rk;
-use rightkit_shell::ShellError;
+use rightkit_tauri_shell::broker as rk;
+use rightkit_tauri_shell::ShellError;
 
 pub use rk::path_to_string;
 #[cfg(test)]
@@ -40,7 +40,7 @@ pub fn normalize_existing_file(path: impl AsRef<Path>) -> Result<PathBuf, String
 pub struct PathBroker(rk::PathBroker);
 
 impl PathBroker {
-    /// The shared broker, for `rightkit_shell` helpers (site scheme, recovery) that take one.
+    /// The shared broker, for `rightkit_tauri_shell` helpers (site scheme, recovery) that take one.
     pub fn upstream(&self) -> &rk::PathBroker {
         &self.0
     }
@@ -125,7 +125,7 @@ impl PathBroker {
         self.0.revoke_site_root(token).map_err(text)
     }
 
-    /// Production serving resolves tokens inside `rightkit_shell::stream::serve`; the authority
+    /// Production serving resolves tokens inside `rightkit_tauri_shell::stream::serve`; the authority
     /// test still asks the broker directly.
     #[cfg(test)]
     pub fn resolve_stream_token(&self, token: &str) -> Result<StreamTarget, String> {

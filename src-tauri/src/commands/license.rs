@@ -18,8 +18,8 @@ use rightkit_license::{
     StoredCredential, TokenKeptReason, VerifyError,
 };
 #[cfg(vr_stores_keychain)]
-use rightkit_secrets::{Config, Interaction, Namespace, Secret, Store, WindowsTarget};
-use rightkit_tauri::{DeviceService, NoopHook, SecureService, SecureStore, StorageError};
+use rightkit_credentials::{Config, Interaction, Namespace, Secret, Store, WindowsTarget};
+use rightkit_device::{DeviceService, NoopHook, SecureService, SecureStore, StorageError};
 use serde::{Deserialize, Serialize};
 
 use crate::error::ViewRightError;

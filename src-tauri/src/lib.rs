@@ -24,7 +24,7 @@ mod watcher;
 
 use path_broker::PathBroker;
 use persistence::Db;
-use rightkit_shell::startup_cache::{ensure_http_cache_dir_with, CacheDirOutcome};
+use rightkit_tauri_shell::startup_cache::{ensure_http_cache_dir_with, CacheDirOutcome};
 use serde::Serialize;
 use std::path::PathBuf;
 use tauri::{DragDropEvent, Emitter, Manager, PhysicalPosition, Window, WindowEvent};
@@ -214,7 +214,7 @@ fn start_test_mode() {
     let mode = test_mode::init_or_exit(
         "ViewRight",
         &test_mode::Variables {
-            service: rightkit_control::embedded::ENV_SERVICE,
+            service: rightkit_qa_driver::embedded::ENV_SERVICE,
             data_dir: app_paths::QA_DATA_DIR_VAR,
         },
     );
@@ -308,7 +308,7 @@ pub fn run() {
     if single_instance_enabled() {
         let app_id = crate::app_paths::app_data_namespace().to_ascii_lowercase();
         builder = builder.plugin(
-            rightkit_shell::Shell::builder(&app_id)
+            rightkit_tauri_shell::Shell::builder(&app_id)
                 .build()
                 .single_instance_plugin(|app, argv, cwd| {
                     app_lifecycle::on_second_instance(app, argv.to_vec(), cwd.to_owned())
@@ -322,7 +322,7 @@ pub fn run() {
     // isolated data dir); otherwise there is no plugin and no listener.
     #[cfg(vr_control_plugin)]
     if qa_surface_enabled() {
-        let control = rightkit_control::embedded::Control::<tauri::Wry>::new();
+        let control = rightkit_qa_driver::embedded::Control::<tauri::Wry>::new();
         // Read-only frames of the native window buttons (tests/shell.rs checks the sidebar inset).
         #[cfg(target_os = "macos")]
         let control = control.command("viewright.traffic_lights", |app, _args| {

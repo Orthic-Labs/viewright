@@ -76,9 +76,9 @@ importers:
       '@radix-ui/react-select':
         specifier: 2.3.7
         version: 2.3.7(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      '@rightkit/app-shell':
-        specifier: 0.6.2
-        version: 0.6.2(@rightkit/platform-ui@0.2.7(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@rightkit/app-update':
+        specifier: 0.2.5
+        version: 0.2.5
       '@rightkit/doc-render':
         specifier: 0.1.6
         version: 0.1.6(react@19.3.0)(supports-color@10.2.2)
@@ -98,17 +98,17 @@ importers:
         specifier: 0.1.6
         version: 0.1.6(react@19.3.0)
       '@rightkit/platform-ui':
-        specifier: 0.2.7
-        version: 0.2.7(react@19.3.0)
+        specifier: 0.2.8
+        version: 0.2.8(react@19.3.0)
+      '@rightkit/react-shell':
+        specifier: 0.6.4
+        version: 0.6.4(@rightkit/platform-ui@0.2.8(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@rightkit/tauri':
-        specifier: 0.2.0
-        version: 0.2.0(@rightkit/updates@0.2.5)
+        specifier: 0.2.1
+        version: 0.2.1(@rightkit/app-update@0.2.5)
       '@rightkit/theme':
         specifier: 0.2.3
         version: 0.2.3
-      '@rightkit/updates':
-        specifier: 0.2.5
-        version: 0.2.5
       '@tauri-apps/api':
         specifier: ^2.11.1
         version: 2.11.1
@@ -1368,16 +1368,8 @@ packages:
   '@radix-ui/rect@1.1.3':
     resolution: {integrity: sha512-JtyZR+mqgBibTo8xea3B6ZRmzZiM/YeVBtUkas6zMuXjAlfIFIW2FgqeM9eLyvEaYX66vr6DJMK+4U6LV0KhNw==}
 
-  '@rightkit/app-shell@0.6.2':
-    resolution: {integrity: sha512-c+MJDcL/imIrT5VmGg5RcFjQ8ZfFfWTcxOC6m20I/03ocQBdwPVjyjK9xe9yq1RK8J39/YS3xxufb+7/Q8+e9A==}
-    peerDependencies:
-      '@rightkit/platform-ui': '>=0.2.2 <1'
-      '@tauri-apps/plugin-os': '>=2 <3'
-      react: '>=18 <21'
-      react-dom: '>=18 <21'
-    peerDependenciesMeta:
-      '@tauri-apps/plugin-os':
-        optional: true
+  '@rightkit/app-update@0.2.5':
+    resolution: {integrity: sha512-NVfIXXnGqf7plqJhnAzYByd185jb/KdCWT9bgWPaLZh3hnsI2oRszFKh7fc0X84SkihcAuuKrTvQtMrHzJhF8Q==}
 
   '@rightkit/doc-render@0.1.6':
     resolution: {integrity: sha512-BRP8HvgF76fb9e6kXa0nfVAVLvY2GWmsglIIFyUnlOVNaqodgSpvEgyMmNeqBjiyKjwu4Ylo1Lk9NeyxRToyPA==}
@@ -1421,8 +1413,8 @@ packages:
     peerDependencies:
       react: '>=18 <21'
 
-  '@rightkit/platform-ui@0.2.7':
-    resolution: {integrity: sha512-0oDsHOwjEafPE1LxR/Eb7LPP2z8tYoT1SOhS3rQu6wo1GbRfjRFn0siMVvDQN7BI+PH8ujpoYZD9cekqo8Raug==}
+  '@rightkit/platform-ui@0.2.8':
+    resolution: {integrity: sha512-gVzP23HVi6C8bl9Af9G5QlWUqhMxw5MrnxkvwnBi8ohJZm7MucHDQCof62i5vVSXecYgJvvhmi/29jA5q7sZPw==}
     peerDependencies:
       '@tauri-apps/plugin-os': '>=2 <3'
       react: '>=18 <21'
@@ -1434,21 +1426,29 @@ packages:
     resolution: {integrity: sha512-AzuBly2Uwz/cbYayxHsul3mpAJOkaJWY+Se8YzvLlj4iIF0eRanpjF3KrRWouaRjdiC3hgZuKezh/EwZIz4S1g==}
     hasBin: true
 
+  '@rightkit/react-shell@0.6.4':
+    resolution: {integrity: sha512-u74tjtXxEKZnZMrqVknEgPgYKZzcu+njsNbhKekLn+mClTx0qd+MUfRJy5zf+nWcL5kmecfwUJTDhsAHwErC2Q==}
+    peerDependencies:
+      '@rightkit/platform-ui': '>=0.2.8 <1'
+      '@tauri-apps/plugin-os': '>=2 <3'
+      react: '>=18 <21'
+      react-dom: '>=18 <21'
+    peerDependenciesMeta:
+      '@tauri-apps/plugin-os':
+        optional: true
+
   '@rightkit/release@0.2.151':
     resolution: {integrity: sha512-8kZPkVENeGfk3H2usEaIg9FM+N7hVf90PyPNcaRFHAHih+7apgH5wYZWRB75gRtVQgbGffc72DH4YAbOvoZ7cw==}
     hasBin: true
 
-  '@rightkit/tauri@0.2.0':
-    resolution: {integrity: sha512-s6V45XyXmUeNBYk1ZL/nyu8CvdPaM/T8nFfqAP9Ad4RJiJTmAjBwfOCJ2I4mnB9CMkEQ+tuky41UhWNvQ9NOWw==}
+  '@rightkit/tauri@0.2.1':
+    resolution: {integrity: sha512-qfzR6iRibjhRf1S2Xwgnixfz3D4UCa/fc6Cn3HusG2slCc0g9/fpHwQE+xNG8hLgEr4lD1Rmk+EXibncbzfLjg==}
     peerDependencies:
-      '@rightkit/updates': ^0.2.5
+      '@rightkit/app-update': ^0.2.5
 
   '@rightkit/theme@0.2.3':
     resolution: {integrity: sha512-ABg4Xd1q625uMew/xPqKxwWf/gs0jBecKRu/3gScvMvc+Y0Aa13mvuLnSpIZMSCRmwbV3U8Q6DQOa9hVAQRYtQ==}
     hasBin: true
-
-  '@rightkit/updates@0.2.5':
-    resolution: {integrity: sha512-/5USpBLOYF3mFYqsbhc8NFtK0wRAgIKtfDBP3T8T8A3FXQVHO+B3R9rnsYLmL9PMOCesuXQRszSmH9Njm0ie6A==}
 
   '@rolldown/binding-android-arm-eabi@1.2.8':
     resolution: {integrity: sha512-tN5aztYkKCte4i5SIrrz5yK/HMjEuCqCSCJa418jOV8tZ1cBY3YF2otxB1ktPxzsLA1BeTqwapK0bfjxNvHJVw==}
@@ -4834,11 +4834,7 @@ snapshots:
 
   '@radix-ui/rect@1.1.3': {}
 
-  '@rightkit/app-shell@0.6.2(@rightkit/platform-ui@0.2.7(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@rightkit/platform-ui': 0.2.7(react@19.3.0)
-      react: 19.3.0
-      react-dom: 19.3.0(react@19.3.0)
+  '@rightkit/app-update@0.2.5': {}
 
   '@rightkit/doc-render@0.1.6(react@19.3.0)(supports-color@10.2.2)':
     dependencies:
@@ -4881,24 +4877,28 @@ snapshots:
       pdfjs-dist: 6.3.289(patch_hash=6fc56dff466237aed01c62b1a361e6b69a4e9ab5a2979a45027788907edc1e17)
       react: 19.3.0
 
-  '@rightkit/platform-ui@0.2.7(react@19.3.0)':
+  '@rightkit/platform-ui@0.2.8(react@19.3.0)':
     dependencies:
       react: 19.3.0
 
   '@rightkit/qa-chrome@0.1.5': {}
 
+  '@rightkit/react-shell@0.6.4(@rightkit/platform-ui@0.2.8(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+    dependencies:
+      '@rightkit/platform-ui': 0.2.8(react@19.3.0)
+      react: 19.3.0
+      react-dom: 19.3.0(react@19.3.0)
+
   '@rightkit/release@0.2.151':
     dependencies:
       smol-toml: 1.7.0
 
-  '@rightkit/tauri@0.2.0(@rightkit/updates@0.2.5)':
+  '@rightkit/tauri@0.2.1(@rightkit/app-update@0.2.5)':
     dependencies:
+      '@rightkit/app-update': 0.2.5
       '@rightkit/logs': 0.1.4
-      '@rightkit/updates': 0.2.5
 
   '@rightkit/theme@0.2.3': {}
-
-  '@rightkit/updates@0.2.5': {}
 
   '@rolldown/binding-android-arm-eabi@1.2.8':
     optional: true

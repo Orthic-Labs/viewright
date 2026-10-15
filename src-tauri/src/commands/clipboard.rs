@@ -1,4 +1,4 @@
-use rightkit_shell::clipboard::{
+use rightkit_tauri_shell::clipboard::{
     clipboard_temp_dir, take_item_from_with, Board, ClipboardItem, ClipboardOptions,
     ClipboardPolicy, ImagePreference,
 };
@@ -56,7 +56,7 @@ fn read_board(app: &AppHandle, board: &Board) -> Result<ClipboardContent, ViewRi
 
 /// "Open from clipboard" / paste: inspect the platform clipboard and return the richest thing we can
 /// open - files, then a bitmap/image, then text. The read, the temp-file write and the grants are
-/// `rightkit_shell::clipboard::take_item_from_with` on the general board (see `read_board`); ViewRight keeps its temp folder
+/// `rightkit_tauri_shell::clipboard::take_item_from_with` on the general board (see `read_board`); ViewRight keeps its temp folder
 /// (`<temp>/viewright-clipboard`, purged after an hour) and its Windows preference for `CF_DIB`
 /// (every copier offers it). Unknown pasteboard types are not copied (`custom_max_bytes` stays unset).
 ///
@@ -157,7 +157,7 @@ fn qa_png() -> Vec<u8> {
 /// it uses `Board::Named` only and never `Board::General`.
 #[cfg(all(vr_control_plugin, target_os = "macos"))]
 pub fn qa_stage_board(args: &str) -> Result<String, String> {
-    use rightkit_shell::clipboard::{write, ClipboardContent};
+    use rightkit_tauri_shell::clipboard::{write, ClipboardContent};
     let args = &qa_control_args(args);
     let v: serde_json::Value = serde_json::from_str(args).map_err(|e| e.to_string())?;
     let name = v

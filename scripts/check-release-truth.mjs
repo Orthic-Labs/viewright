@@ -241,7 +241,7 @@ for (const [path, text] of staleDocs) {
   if (existsSync(join(ROOT, path))) forbidIncludes(path, text);
 }
 
-// Test-control surface (rightkit-control server, QA keys, QA commands) must be impossible in release.
+// Test-control surface (rightkit-qa-driver server, QA keys, QA commands) must be impossible in release.
 // Proof of the artifact lives in scripts/check-release-test-switches.mjs; these rules keep the build
 // wiring honest so that scan always runs and nothing feeds a test feature into a release build.
 const TEST_FEATURES = ["dev-control", "qa-native", "dev-native", "bench-native"];

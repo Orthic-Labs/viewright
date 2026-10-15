@@ -389,7 +389,7 @@ fn wait_lights(
 /// (`read_board` in src/commands/clipboard.rs), via debug-only control commands. The general
 /// clipboard is never touched: the app side only ever builds `Board::Named`, the staging command
 /// refuses any name without the `viewright-paste-qa-` prefix, and the system-alias name is refused by
-/// rightkit-shell before AppKit is asked. Nothing here raises a dialog or window.
+/// rightkit-tauri-shell before AppKit is asked. Nothing here raises a dialog or window.
 #[cfg(target_os = "macos")]
 fn paste_from_private_board(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
     let call = |name: &str, args: &Value| -> Result<Value, String> {

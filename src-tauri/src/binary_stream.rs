@@ -1,6 +1,6 @@
 use std::sync::OnceLock;
 
-use rightkit_shell::stream::{self, StreamEvent, StreamEventKind, StreamPolicy};
+use rightkit_tauri_shell::stream::{self, StreamEvent, StreamEventKind, StreamPolicy};
 use tauri::http::{Request, Response};
 
 use crate::documents::{document_mime, openable_extensions};
@@ -56,7 +56,7 @@ fn policy() -> &'static StreamPolicy {
     })
 }
 
-/// Serve a `viewright-stream://` request through the shared `rightkit_shell::stream::serve`: token
+/// Serve a `viewright-stream://` request through the shared `rightkit_tauri_shell::stream::serve`: token
 /// resolution, mime, stat and range parsing stay synchronous on the calling thread, and only the
 /// file body (a range slice or the whole file) is read on a dedicated OS thread, which then calls
 /// `respond`. `respond` is generic (not the concrete `tauri::UriSchemeResponder`, which callers

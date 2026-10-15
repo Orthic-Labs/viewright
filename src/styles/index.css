@@ -3,7 +3,7 @@
    The order line must precede the first import of any of these layers. */
 @layer theme, base, rk, components, utilities;
 @import "tailwindcss" source(none);
-@import "@rightkit/app-shell/shell.structure.css" layer(rk);
+@import "@rightkit/react-shell/shell.structure.css" layer(rk);
 
 @source "../../index.html";
 @source "../";

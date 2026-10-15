@@ -5,7 +5,7 @@ import { defaultToastBus, type ToastKind } from "@rightkit/platform-ui/headless"
 import {
   ToastViewport as ShellToastViewport,
   type ToastRowContext,
-} from "@rightkit/app-shell/react";
+} from "@rightkit/react-shell/react";
 
 const KIND_ICON: Record<ToastKind, typeof Info> = {
   info: Info,

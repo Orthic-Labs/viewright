@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Fails if a built binary still contains the test-control surface: the rightkit-control server marker,
+// Fails if a built binary still contains the test-control surface: the rightkit-qa-driver server marker,
 // the QA data-directory keys, or the QA-only control commands. Those exist only in DEV builds (Cargo
 // feature `dev-control`); this check proves their absence from the release artifact itself rather than
 // from the source. Usage:
@@ -13,7 +13,7 @@ import { join } from "node:path";
 // `macosOnly`: the command is registered under cfg(target_os = "macos"), so a Windows dev binary lacks it.
 // `optional`: forbidden in release, but a dev build is not required to carry it (qa-native-only reads).
 const FORBIDDEN = [
-  // rk-snapshot/crates/rightkit-control/src/embedded/mod.rs:205 QA_CONTROL_MARKER
+  // rightkit-qa-driver 0.3.0 src/embedded/mod.rs QA_CONTROL_MARKER
   { name: "RIGHTKIT-QA-CONTROL-SERVER-PRESENT" },
   // mod.rs:232 ENV_SERVICE
   { name: "RIGHTKIT_CONTROL_SERVICE" },

@@ -21,7 +21,7 @@ import {
   type AutoUpdateStatus,
   type CheckForUpdate,
   type UpdateTier,
-} from "@rightkit/updates";
+} from "@rightkit/app-update";
 import { isMac } from "../platform";
 import { logError } from "./diagnostics";
 

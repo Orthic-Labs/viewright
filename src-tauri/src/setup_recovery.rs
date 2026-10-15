@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use rightkit_shell::recovery::{RecoverySpec, RecoveryStore};
+use rightkit_tauri_shell::recovery::{RecoverySpec, RecoveryStore};
 use tauri::State;
 
 use crate::app_paths::app_data_namespace;

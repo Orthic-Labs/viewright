@@ -1,4 +1,4 @@
-use rightkit_tauri::{DeviceService, SecureStore};
+use rightkit_device::{DeviceService, SecureStore};
 
 pub(crate) fn get_or_create_device<S>(service: &DeviceService<S>) -> Result<String, String>
 where

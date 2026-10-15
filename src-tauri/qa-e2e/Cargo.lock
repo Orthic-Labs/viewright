@@ -647,22 +647,34 @@ dependencies = [
 ]
 
 [[package]]
-name = "rightkit-control"
-version = "0.3.0"
-
-[[package]]
-name = "rightkit-framed-sidecar"
-version = "0.2.0"
+name = "rightkit-child-process"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bb25fdec9f62f2bcd642913f0a360444d8090b6258956f9cc80cdc0881777f5b"
 dependencies = [
  "libc",
+ "windows",
+]
+
+[[package]]
+name = "rightkit-daemon"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e0c422ec159866b72a4fa6bcb4276cd0713066a6947467da38aac84e6c86a203"
+dependencies = [
+ "rightkit-child-process",
+ "rightkit-fs",
+ "rightkit-sidecar",
  "serde",
  "serde_json",
- "windows-sys",
+ "windows",
 ]
 
 [[package]]
 name = "rightkit-fs"
-version = "0.3.4"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8a0ecfbffe572b08d867e40b7e3ed5bf42f8c9812c7d9f876ee0a8895eebe792"
 dependencies = [
  "libc",
  "sha2 0.11.0",
@@ -671,40 +683,36 @@ dependencies = [
 
 [[package]]
 name = "rightkit-pdf"
-version = "0.2.0"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c4b337da91cd12b83726195c3a6dde696d129fd9dea50eee9296d5cedb5f78a0"
+checksum = "ece4b2e7d0024b3b827fae497a2d5049270d36c48e78e99bc88ccebcb1f585c1"
 dependencies = [
  "fontdb",
  "getrandom 0.4.3",
  "lopdf",
+ "rightkit-fs",
  "serde",
  "sha2 0.11.0",
  "subsetter",
  "thiserror",
  "ttf-parser",
+ "windows-sys",
  "wuff",
 ]
 
 [[package]]
-name = "rightkit-process"
-version = "0.3.4"
-dependencies = [
- "libc",
- "windows",
-]
-
-[[package]]
 name = "rightkit-qa"
-version = "0.2.16"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a7a34570e39bca06c5016ae67d4f8e8715560c5c9ad0b450a355228d29cbdee9"
 dependencies = [
  "getrandom 0.3.4",
  "png",
- "rightkit-control",
- "rightkit-framed-sidecar",
+ "rightkit-child-process",
+ "rightkit-daemon",
  "rightkit-fs",
- "rightkit-process",
- "rightkit-service",
+ "rightkit-qa-driver",
+ "rightkit-sidecar",
  "serde",
  "serde_json",
  "toml",
@@ -712,15 +720,21 @@ dependencies = [
 ]
 
 [[package]]
-name = "rightkit-service"
-version = "0.1.5"
+name = "rightkit-qa-driver"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d899a8d791038f67c9d4b077928ef3d7152d83a78f8e362c3b6e52c4e740c8c7"
+
+[[package]]
+name = "rightkit-sidecar"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e76b9fb669976682ed646d003c07fee688d9e22af8afc5b92cda578b011ec9eb"
 dependencies = [
- "rightkit-framed-sidecar",
- "rightkit-fs",
- "rightkit-process",
+ "libc",
  "serde",
  "serde_json",
- "windows",
+ "windows-sys",
 ]
 
 [[package]]

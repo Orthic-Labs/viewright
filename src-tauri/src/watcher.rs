@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use rightkit_watch::{
+use rightkit_file_watch::{
     DirWatchSet, EventFilter, FileChangeKind, FileSetWatcher, WatchEventKind, WatchOptions,
 };
 use tauri::{AppHandle, Emitter, Manager};
@@ -36,7 +36,7 @@ pub(crate) const EXPLORER_WATCH_CAP: usize = 32;
 /// visited sub-pages), all in this one watcher — re-armed when a tab opens/closes or an HTML tab
 /// navigates. So an external edit to any tab (active or background) is pushed via `file-changed`, and
 /// tab activation stays a pure state change (no re-stat / reload-on-switch). Watching N files is
-/// cheap: `rightkit-watch` watches each file's PARENT directory (deduped), so cost is bounded by
+/// cheap: `rightkit-file-watch` watches each file's PARENT directory (deduped), so cost is bounded by
 /// distinct dirs, not tabs — a file replaced via rename-over-original (rapid-rewrite saves from many
 /// editors) still surfaces, because the directory entry changes even when the original inode doesn't.
 #[derive(Default)]
@@ -45,7 +45,7 @@ pub struct WatcherState(pub Mutex<Option<FileSetWatcher>>);
 /// Watch one or more files; on external modification emit `file-changed` with the *specific* changed
 /// path (the display string the caller passed, so the renderer recognizes it). Events are debounced
 /// 100ms (trailing) so a multi-write save fires one reload per file. Re-arms on each call (drops the
-/// previous watcher). Debounce, parent-directory arming and per-file filtering are `rightkit-watch`'s
+/// previous watcher). Debounce, parent-directory arming and per-file filtering are `rightkit-file-watch`'s
 /// `FileSetWatcher`.
 ///
 /// Emission is gated on the managed `PathBroker`: a change to a path whose grant was revoked between
