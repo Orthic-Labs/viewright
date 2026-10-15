@@ -9,7 +9,7 @@ State at the pause:
 - NOT installed: the Mac dev bundle with the run-time test mode. It exists only as a build output under `/Volumes/D/.rightkit-managed/rightkit-build-control/ws/cb2bd41b9d01/g/003/target/aarch64-apple-darwin/release-iterate/bundle/macos/ViewRight.app` (built at `8535d1e9`). The app in `/Applications` is still the 01:03 build from `a923d720` (snapshot 626d27e3), unopened.
 - Half done, stopped: the Dell run at `2a521bd8` (lint of the dev-control flavour in both profiles, unit tests with the feature, four debug scenarios) was stopped from this side during its first lint pass; its compile on the Dell broker was left to finish on its own; no result was read and no scheduled task was left behind. Nothing of the test mode is verified on Windows.
 - RightKit's independent read of `8535d1e9`: safe to install, no blocker, keychain paths textually identical; install held anyway because the test-mode gate becomes a RightKit capability. Six should-fixes go into RightKit's version, not ViewRight's copy: (1) data directory set with the service variable unset gives Off instead of Refuse; (2) no check that the test data directory is not the real one; (3) a debug-profile dev-control build now compiles the keychain stores; (4) `build.rs` depends on `CARGO_CFG_DEBUG_ASSERTIONS` with no `compile_error!` fallback; (5) no visible marker when the app is in test mode; (6) `decide` and `status_line` literals rely on dead-code elimination to stay out of release. Also on the scan: it accepts any regular file (a DMG passes falsely) and misses two marker strings.
-- Release hardening, OPEN, nothing fixed (answers sent to RightKit 2026-10-12): A1 no helper can be started to do paid work (the licence gates updates only; the macOS OCR worker can be started by hand but is not a paid feature). A2 partly: (a) the Windows WebView2 process-start guard of rightkit-shell is not installed in ViewRight; (b) `edit_image_external` hands any granted path to the OS opener and builds the Paint path from the `SystemRoot` environment variable; (c) Tauri devtools and `open_devtools` are in release by Adrian's design rule. A3 partly: `secure_update_license_set` stores a renderer-supplied record and, when no clock exists, anchors the clock with an `iat` read before the token is verified; grants are still decided only from the signed token, the native device id and the native clock.
+- Release hardening, OPEN, nothing fixed (answers sent to RightKit 2026-10-12): A1 no helper can be started to do paid work (the licence gates updates only; the macOS OCR worker can be started by hand but is not a paid feature). A2 partly: (a) the Windows WebView2 process-start guard of rightkit-tauri-shell is not installed in ViewRight; (b) `edit_image_external` hands any granted path to the OS opener and builds the Paint path from the `SystemRoot` environment variable; (c) Tauri devtools and `open_devtools` are in release by Adrian's design rule. A3 partly: `secure_update_license_set` stores a renderer-supplied record and, when no clock exists, anchors the clock with an `iat` read before the token is verified; grants are still decided only from the signed token, the native device id and the native clock.
 
 Baseline before the port: `27249b78`. Port head: `2a521bd8`. The port is **not complete**: every Rust package is now on RightKit, but all of it resolves through the in-repo override, one front-end helper waits on npm, and no installed-package acceptance exists.
 
@@ -18,7 +18,7 @@ Baseline before the port: `27249b78`. Port head: `2a521bd8`. The port is **not c
 | State | What |
 |---|---|
 | On RightKit, local code deleted, pushed | PDF engine (`rightkit-pdf` 0.2.1), watcher, headless UI hooks, atomic save and save recheck, OCR worker, persistence, path grants, site root, setup recovery, cache repair, binary stream, clipboard reading, panic capture, license classification, license refresh and anti-rollback clock (`9f81712e`) |
-| Resolved through the override, not from crates.io | ocr, db, fs, license, shell, crash, logs, control, pdf, qa: all from `rk-snapshot/` = RightKit commit `3c917803`. A build with an override is a dev build and is never released. `rightkit-secrets` stays on published 0.1.2 |
+| Resolved through the override, not from crates.io | ocr, db, fs, license, shell, crash, logs, control, pdf, qa: all from `rk-snapshot/` = RightKit commit `3c917803`. A build with an override is a dev build and is never released. the credentials crate stays on published 0.1.2 (pre-rename line) |
 | Waiting on npm | Browser QA helper adapter (written, not applied: `tasks/handoffs/2026-10-11/next-snapshot/qa-adapter`), needs `@rightkit/qa` 0.4.8 and `@rightkit/qa-chrome` 0.1.6 |
 | Ruled "stays in ViewRight" by RightKit | 9 areas, see "Stays local" |
 
@@ -26,7 +26,7 @@ Baseline before the port: `27249b78`. Port head: `2a521bd8`. The port is **not c
 
 - First RightKit main run green on both hosts. Fixes the macOS database-lock regression of c9f222a1 (ledger 205) and carries the rightkit-pdf placement fix (ledger 199).
 - pdf: the crate source is byte-identical to the copy ViewRight's probe measured by rendered pixels: 0 misplaced and 0 vanished of 424 changed-font replacements (24 and 1 on c9f222a1), 139 same-font and 18 two-edit batch cases in place; the only cases not rendered lie off the page. ViewRight's two temporary guards were removed (`c0ee1ff4`).
-- Known defects listed in the snapshot note do not touch ViewRight: it does not call `download_to_path`, does not use rightkit-jobs, and never passes a file where a directory is expected (checked in source).
+- Known defects listed in the snapshot note do not touch ViewRight: it does not call `download_to_path`, does not use rightkit-job-queue, and never passes a file where a directory is expected (checked in source).
 - A further snapshot is announced within hours.
 - Mac, debug build, not installed: clippy clean (app and scenario crate), 14 Rust tests, upgrade, shell, formats and pdf_edit scenarios pass. Dell at `c0ee1ff4`: build clean, 11 Rust tests, four scenarios pass, no real folder touched. Full front-end suite at `c0ee1ff4`: passed (exit 0, 14 suites, 356 journeys, 0 failed).
 
@@ -37,7 +37,7 @@ Baseline before the port: `27249b78`. Port head: `2a521bd8`. The port is **not c
 - Paste reading covered on macOS through a private pasteboard (`take_item_from_with`); the user's clipboard is never touched. Windows keeps the snapshot-injection cover.
 - `rightkit-qa` per-product cap: the raised cap and its RIGHTKIT GAP marker are removed.
 - Not used by ViewRight: `EngineTarget`, `IdleOptions`. DevTools policy: nothing built until Adrian has seen RightKit's design.
-- ViewRight no longer uses rightkit-shell's `TrafficLights` (`4f636fff`).
+- ViewRight no longer uses rightkit-tauri-shell's `TrafficLights` (`4f636fff`).
 
 ## Evidence (debug `qa-native` builds, not installed)
 
@@ -76,10 +76,10 @@ Dev builds installed: Mac and Dell from `a923d720` (2026-10-12 01:03 and 01:07),
 |---|---|---|---|
 | Stale RightKit pins | Published versions (npm and cargo) | none needed | `3922aaa7`, `fdab472e`, `67c98e4d`, `b07ae5b6` |
 | PDF engine crate `src-tauri/crates/pdf` | `rightkit-pdf` 0.2.0 | crate deleted (~4,600 lines) | `ebcf0feb` |
-| Document watcher debounce and grant trait | `rightkit-watch` `FileSetWatcher` | ~100 lines | `2ccd71c9` |
+| Document watcher debounce and grant trait | `rightkit-file-watch` `FileSetWatcher` | ~100 lines | `2ccd71c9` |
 | `floatingViewport.ts`, `toastBus.ts` | `@rightkit/platform-ui/headless` | both files deleted | `ff11bf30` |
 | Theme variable writes | `@rightkit/theme` `applyTokens` | inline loop | `1589fd05` |
-| Toast viewport | `@rightkit/app-shell` `ToastViewport` (ViewRight row markup) | ~48 lines | `e9913889` |
+| Toast viewport | `@rightkit/react-shell` `ToastViewport` (ViewRight row markup) | ~48 lines | `e9913889` |
 | `useModalDismiss.ts` and menu/backdrop dismissal | `platform-ui` `useModalDismiss`, `useDismiss` | file deleted | `078d31bd` |
 | `useFocusTrap.ts` | `platform-ui` `useFocusTrap` | file deleted | `dfab6da2` |
 | Palette list navigation and exit transition | `platform-ui` `useListNavigation`, `useExitTransition` | inline logic | `e3ad69b2` |
@@ -95,12 +95,12 @@ Dev builds installed: Mac and Dell from `a923d720` (2026-10-12 01:03 and 01:07),
 | Sidebar tree, tab strip, fused chrome | Locked look; no owner |
 | Markup and classes of dialogs, context menus, command palette | Locked look; behaviour comes from `platform-ui` headless (ledger #96) |
 | Settings panel, sections, controls (`@rightkit/settings-ui`) | Styled components do not fit; saving would be ~20 lines |
-| Settings mirror (`rightkit-settings`) | One database row that diagnostics also reads at startup; file store gains nothing |
-| Native menu bridge (`@rightkit/shell`) | Package has no checked state or custom-id routing |
+| Settings mirror (`rightkit-app-settings`) | One database row that diagnostics also reads at startup; file store gains nothing |
+| Native menu bridge (`@rightkit/tauri-shell`) | Package has no checked state or custom-id routing |
 | PDF viewer, search, thumbnails, loader (`@rightkit/pdf-ui` styled viewer) | Read-only subset; would lose page unload, links, search options |
 | PDF password flow, range-transport load, text-content source | `pdf-ui` 0.1.6 versions differ in behaviour |
 | Native PDFKit view, file associations, Rust updater | No RightKit owner |
-| HTML media streaming (`rightkit-playback`, `rightkit-media`) | No fit: ViewRight has no FFmpeg, probe or playback code |
+| HTML media streaming (`rightkit-playback`, `rightkit-ffmpeg`) | No fit: ViewRight has no FFmpeg, probe or playback code |
 
 ## Defects found during the port
 

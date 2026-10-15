@@ -8,7 +8,7 @@ The Tauri updater reads the unified RightApps manifest endpoint configured in `s
 https://api.spoares.com/v1/apps/viewright/releases/latest.json?platform={{target}}
 ```
 
-`@rightkit/updates` classifies the exact signed manifest returned by Tauri:
+`@rightkit/app-update` classifies the exact signed manifest returned by Tauri:
 
 - `patch`: public/free repair; artifact download needs no license credential.
 - `update`: Pro-gated feature release; artifact installation requires a current signed Pro entitlement.
