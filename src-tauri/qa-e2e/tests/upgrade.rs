@@ -284,9 +284,10 @@ fn qa_data_root(ws: &QaWorkspace) -> PathBuf {
 /// path of the binary under test; `VIEWRIGHT_QA_DATA_NAMESPACE` overrides it.
 fn data_dir(ws: &QaWorkspace) -> PathBuf {
     let namespace = std::env::var("VIEWRIGHT_QA_DATA_NAMESPACE").unwrap_or_else(|_| {
-        let bin = std::env::var("VIEWRIGHT_QA_BIN")
-            .unwrap_or_default()
-            .replace('\\', "/");
+        // The same resolution `launch` uses (`app_binary`), not the raw variable: `rightkit cargo`
+        // does not pass `VIEWRIGHT_QA_BIN` through to the test process, and an empty read here
+        // seeded `ViewRight` while the debug app opened `ViewRightDev`, so the seed was never opened.
+        let bin = app_binary().to_string_lossy().replace('\\', "/");
         if bin.contains("/debug/") {
             "ViewRightDev"
         } else {
