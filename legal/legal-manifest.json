@@ -79,7 +79,7 @@
       "id": "rust-licenses",
       "title": "Rust dependency licenses",
       "path": "THIRD_PARTY_RUST_LICENSES.html",
-      "sha256": "d9cea291bec08b730d0183dcbff8a4356d17a67128f239485794613283bc52ad"
+      "sha256": "b98fdc8fc3d83ddfc05a841953463daaf69e4b73812b6cf9944f8738b8531f1d"
     },
     {
       "id": "npm-licenses",
