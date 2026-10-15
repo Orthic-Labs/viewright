@@ -40,7 +40,7 @@ tauri = { version = "2.11.5", features = ["devtools"] }
 tauri-plugin-wdio-webdriver = { version = "1.4.0", optional = true }
 # Debug-only in-app control server for real-app QA (`rightkit-qa`, see qa-e2e/). Compiled only with
 # `qa-native` (itself barred from release builds); wv2-0_38 matches Tauri 2.11 / wry 0.55.
-rightkit-qa-driver = { version = "=0.3.1", default-features = false, features = ["qa-control", "wv2-0_38"], optional = true }
+rightkit-qa-driver = { version = "=0.4.0", default-features = false, features = ["qa-control", "wv2-0_38"], optional = true }
 tauri-plugin-dialog = "2.7.3"
 # Faithful legacy-encoding decode/encode (Gecko's encoding library) + chardetng (Firefox's detector).
 # Pure Rust, no system deps — keeps the Defender/SmartScreen posture clean. Used to decode

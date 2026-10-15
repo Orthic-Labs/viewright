@@ -3985,9 +3985,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-qa-driver"
-version = "0.3.1"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c3e607235190197cc98827e8c24d013dab2adfb7916c914159146c3760a18886"
+checksum = "aa04b94dbf995e35dcfe8678404c7e62a4d798167d6b316cb696483b1f414f46"
 dependencies = [
  "rightkit-daemon",
  "serde_json",
