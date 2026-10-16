@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  type Dispatch,
+  type MutableRefObject,
+  type SetStateAction,
+} from "react";
+import { logEvent } from "../../state/diagnostics";
 import { toast, type ToastAction } from "@rightkit/platform-ui/headless";
 import type { EditorView } from "@codemirror/view";
 import type { BlockDraftRegistry } from "../../app/blockDrafts";
@@ -13,7 +21,6 @@ import {
   type SourceRange,
 } from "./sourceMap";
 import type { HtmlSafeBlockEditorHandle } from "./HtmlSafeBlockEditor";
-
 
 /** Matches the error toast lifetime: a refusal repeated while its toast is still visible is not re-shown. */
 const BLOCK_TOAST_REPEAT_MS = 6_000;
@@ -126,7 +133,9 @@ export function useHtmlSafeBlockEntry({
         return false;
       }
       if (target.pagePath !== activePath) return false;
-      const match = resolveSafeBlockTarget(activeBufferRef.current, target);
+      const match = resolveSafeBlockTarget(activeBufferRef.current, target, (reason) =>
+        logEvent("html:block-entry-refused", reason),
+      );
       if (!match) {
         blockSelectionToast("This content can only be edited in Source", {
           label: "Edit in Source",

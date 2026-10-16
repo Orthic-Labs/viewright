@@ -148,6 +148,16 @@ export async function runHtmlAuthoring(cdp, navigate) {
       render: "#box > div > p#author-target",
     },
     {
+      name: "unwrap-container-with-locked-island",
+      body: `<div id="author-target" style="padding:20px"><p>Original café</p>${lockedChild}</div>`,
+      after: `<p>Original café</p>${lockedChild}`,
+      inset: 2,
+      menu: "More",
+      action: "Unwrap block",
+      absent: "#author-target",
+      lockedBytes: lockedChild,
+    },
+    {
       name: "unwrap-nested-block",
       body: '<div id="author-target" style="padding:20px"><p>Original café</p></div>',
       after: "<p>Original café</p>",

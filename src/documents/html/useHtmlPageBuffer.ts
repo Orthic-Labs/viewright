@@ -1,6 +1,5 @@
 import { useCallback, useRef, useState } from "react";
 import type { HtmlPageBuffer } from "./sessionTypes";
-import { sourceChecksum } from "./sourceMap";
 import { commitHtmlMutation, type HtmlMutationPlan } from "./htmlMutationEngine";
 
 interface Args {
@@ -58,9 +57,17 @@ export function useHtmlPageBuffer({
   );
   const activeBufferRef = useRef(activeBuffer);
   activeBufferRef.current = activeBuffer;
-  // Sub-page buffers own a monotonic revision token. Entry pages still use their shared source
-  // checksum because App's entry edit store is the canonical owner. Keep a local counter in sync
-  // so a sequence of visual commits cannot reuse one token before debounced page props publish.
+  // Both page kinds own a counter-issued revision token. Sub-pages take it from
+  // `pageBuffers[...].revision`. The entry page keeps a bounded ledger of bytes -> token: a byte
+  // state never seen before is issued the next counter value (strictly increasing, no checksum
+  // collisions), and a byte state seen before keeps its token. The second half is what undo needs:
+  // history entries stamp `expectedRevision` per byte state, so reverting to bytes B1 must give B1
+  // back the SAME token its older inverse plans were stamped with. A pure "advance on every byte
+  // change" counter re-issues a new token on revert and rejects every earlier inverse as stale.
+  // `revisionForSource` is a pure peek (unknown bytes -> the value they WOULD be issued);
+  // `adoptEntrySource` is the only writer and is idempotent by bytes, so a commit adopting its
+  // candidate and the later render delivering those same bytes agree. Evicted bytes get a fresh
+  // token, which fails closed (stale) instead of guessing.
   const pageRevision = onEntry ? undefined : (pageBuffers[activePath]?.revision ?? 0);
   const pageRevisionRef = useRef({ path: activePath, value: pageRevision ?? 0 });
   if (pageRevisionRef.current.path !== activePath) {
@@ -68,22 +75,41 @@ export function useHtmlPageBuffer({
   } else if (pageRevision !== undefined && pageRevision > pageRevisionRef.current.value) {
     pageRevisionRef.current.value = pageRevision;
   }
+  const entryLedgerRef = useRef<{ tokens: Map<string, number>; next: number }>({
+    tokens: new Map(),
+    next: 0,
+  });
+  const adoptEntrySource = useCallback((source: string) => {
+    const ledger = entryLedgerRef.current;
+    if (ledger.tokens.has(source)) return;
+    ledger.tokens.set(source, ledger.next);
+    ledger.next += 1;
+    if (ledger.tokens.size > 256) {
+      const oldest = ledger.tokens.keys().next().value;
+      if (oldest !== undefined) ledger.tokens.delete(oldest);
+    }
+  }, []);
+  if (onEntry) adoptEntrySource(activeBuffer);
   const revisionForSource = useCallback(
-    (source: string) =>
-      onEntry
-        ? sourceChecksum(source)
-        : source === activeBufferRef.current
-          ? pageRevisionRef.current.value
-          : pageRevisionRef.current.value + 1,
+    (source: string) => {
+      if (onEntry) {
+        const ledger = entryLedgerRef.current;
+        return ledger.tokens.get(source) ?? ledger.next;
+      }
+      return source === activeBufferRef.current
+        ? pageRevisionRef.current.value
+        : pageRevisionRef.current.value + 1;
+    },
     [onEntry],
   );
   const commitPageMutation = useCallback(
     (source: string, plan: HtmlMutationPlan) => {
       const committed = commitHtmlMutation(source, plan, { revisionOf: revisionForSource });
-      if (!onEntry) pageRevisionRef.current.value += 1;
+      if (onEntry) adoptEntrySource(committed.source);
+      else pageRevisionRef.current.value += 1;
       return committed;
     },
-    [onEntry, revisionForSource],
+    [onEntry, revisionForSource, adoptEntrySource],
   );
   // Entry edits update App's store without re-rendering App, so `dirtyPagePaths` lags them until the
   // next navigation; the locally parked commit is the immediate signal for the entry page.

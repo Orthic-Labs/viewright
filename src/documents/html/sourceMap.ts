@@ -415,7 +415,12 @@ export function htmlWordSelectionFromPoint(
 export function resolveSafeBlockTarget(
   source: string,
   target: HtmlSafeBlockTarget,
+  onRefuse?: (reason: string) => void,
 ): HtmlSafeBlockMatch | null {
+  const refuse = (reason: string): null => {
+    onRefuse?.(`${reason} tag=${target.tagName} path=${target.childPath?.join(".") ?? ""}`);
+    return null;
+  };
   // Geometry must be finite; runtime/off-screen hits are not editable.
   if (
     !target.geometry ||
@@ -424,30 +429,31 @@ export function resolveSafeBlockTarget(
     !Number.isFinite(target.geometry.width) ||
     !Number.isFinite(target.geometry.height)
   )
-    return null;
+    return refuse("bad-geometry");
   // Cross-page mismatch is ambiguous by definition.
-  if (!target.pagePath || !Array.isArray(target.childPath)) return null;
+  if (!target.pagePath || !Array.isArray(target.childPath)) return refuse("bad-path");
   let doc: SafeParseNode;
   try {
     doc = parseHtmlTree(source) as SafeParseNode;
   } catch {
-    return null;
+    return refuse("parse-failed");
   }
   const findSafeChild = (parent: SafeParseNode, tag: string) =>
     parent.childNodes?.find((child) => child.tagName?.toLowerCase() === tag) ?? null;
   const html = findSafeChild(doc, "html");
   let node = html ? findSafeChild(html, "body") : null;
-  if (!node) return null;
+  if (!node) return refuse("no-body");
   for (const index of target.childPath) {
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
     const elements: SafeParseNode[] = ((node.childNodes ?? []) as SafeParseNode[]).filter(
       (child) => !!child.tagName,
     );
     node = elements[index] ?? null;
-    if (!node) return null;
+    if (!node) return refuse("path-miss");
   }
   const initialTag = String(node.tagName ?? "").toLowerCase();
-  if (SOURCE_ONLY_TAGS.has(initialTag) || initialTag.includes("-")) return null;
+  if (SOURCE_ONLY_TAGS.has(initialTag) || initialTag.includes("-"))
+    return refuse("source-only-or-custom-element");
   const ancestors: SafeParseNode[] = [];
   for (
     let current: SafeParseNode | null = node;
@@ -459,7 +465,7 @@ export function resolveSafeBlockTarget(
     const tag = String(candidate.tagName).toLowerCase();
     return SAFE_BLOCK_TAGS.has(tag) && !SOURCE_ONLY_TAGS.has(tag) && !tag.includes("-");
   });
-  if (!eligible) return null;
+  if (!eligible) return refuse("no-eligible-block");
   const tagName = String(eligible.tagName).toLowerCase();
   // div/section/article containers may hold locked descendants: the visual projection renders
   // them as inert raw_html_island placeholders and serialization re-emits the island's raw bytes
@@ -470,9 +476,10 @@ export function resolveSafeBlockTarget(
   const range = locToRange(loc);
   const startTag = locToRange(loc?.startTag);
   const endTag = locToRange(loc?.endTag);
-  if (!range || !startTag || !endTag || endTag.start < startTag.end) return null;
+  if (!range || !startTag || !endTag || endTag.start < startTag.end)
+    return refuse("no-source-range");
   const expected = `${tagName}|${eligible.attrs?.find((attribute) => attribute.name === "id")?.value ?? ""}|${eligible.attrs?.find((attribute) => attribute.name === "class")?.value ?? ""}`;
-  if (!target.fingerprint.startsWith(expected)) return null;
+  if (!target.fingerprint.startsWith(expected)) return refuse("fingerprint-tag-id-class");
   const innerRange = { start: startTag.end, end: endTag.start };
   const outerChecksum = sourceChecksum(source.slice(range.start, range.end));
   const innerSlice = source.slice(innerRange.start, innerRange.end);
@@ -487,11 +494,18 @@ export function resolveSafeBlockTarget(
       .trim()
       .slice(0, 500);
     const normalizedFingerprint = fingerprintText.replace(/\s+/g, " ").trim().slice(0, 180);
-    if (normalizedFingerprint && !plainInner.includes(normalizedFingerprint.slice(0, 30))) {
-      const decodedInner = normalizeText(decodeHtmlEntities(plainInner)).toLowerCase();
-      const decodedPrint = normalizeText(decodeHtmlEntities(normalizedFingerprint)).toLowerCase();
-      if (!decodedInner.includes(decodedPrint.slice(0, 30).toLowerCase())) return null;
-    }
+    // Inline markup and flattened unknown elements change whitespace between text runs, so compare
+    // with all whitespace removed.
+    const squash = (value: string) => value.replace(/\s+/g, "");
+    const needle = squash(normalizedFingerprint).slice(0, 30);
+    if (
+      needle &&
+      !squash(plainInner).includes(needle) &&
+      !squash(normalizeText(decodeHtmlEntities(plainInner)))
+        .toLowerCase()
+        .includes(squash(normalizeText(decodeHtmlEntities(needle))).toLowerCase())
+    )
+      return refuse("fingerprint-text");
   }
   return {
     tagName,
