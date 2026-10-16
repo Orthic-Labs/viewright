@@ -21,7 +21,7 @@ blockExoticSubdeps: true
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
   - '@rightkit/release@0.2.151'
-  - '@rightkit/release@0.2.165'
+  - '@rightkit/release@0.2.162'
   - '@rightkit/react-shell@0.6.6'
   - '@rightkit/license@0.2.0'
   - '@rightkit/qa-chrome@0.1.6'
