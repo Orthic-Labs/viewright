@@ -36,6 +36,10 @@ docs/plans/markdown-architecture-v2-status.md
 
 Exact opening:
 
+The block below is the **initial-state template** the packet creates, so it lists Packet 00 as in
+progress. The live ledger is `docs/plans/markdown-architecture-v2-status.md`, where Packet 00 is
+`done`.
+
 ```md
 # Markdown Architecture v2 Status
 

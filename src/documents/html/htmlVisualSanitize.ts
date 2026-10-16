@@ -1,6 +1,6 @@
 import DOMPurify from "dompurify";
 import * as parse5 from "parse5";
-import type { HtmlParseNode } from "./sourceMap";
+import type { FragmentSourceMap, HtmlParseNode } from "./sourceMap";
 
 /**
  * Strict sanitization for Safe block editing.
@@ -122,7 +122,7 @@ function hasLockedDescendant(node: HtmlParseNode): boolean {
  * source is carried as an escaped attribute, so Visual can display/edit a scoped raw island while
  * scripts, styles, forms, widgets, and custom elements never become editor DOM.
  */
-export function projectHtmlForVisual(html: string): string {
+export function projectHtmlForVisual(html: string, map?: FragmentSourceMap): string {
   let fragment: HtmlParseNode;
   try {
     fragment = parse5.parseFragment(html, { sourceCodeLocationInfo: true });
@@ -145,7 +145,7 @@ export function projectHtmlForVisual(html: string): string {
     if (isLockedTag(tag) || (INLINE_CONTAINER_TAGS.has(tag) && hasLockedDescendant(node))) {
       const raw = html.slice(loc.startOffset, loc.endOffset);
       // Percent encoding keeps raw markup from being interpreted by DOMPurify as an attribute payload.
-      return `<div data-vr-raw-island="${escapeAttr(`locked ${tag}`)}" data-vr-raw="${encodeURIComponent(raw)}" data-vr-raw-start="${loc.startOffset}" data-vr-raw-end="${loc.endOffset}"></div>`;
+      return `<div data-vr-raw-island="${escapeAttr(`locked ${tag}`)}" data-vr-raw="${encodeURIComponent(raw)}" data-vr-raw-start="${map ? (map.fragmentToCanonical(loc.startOffset) ?? -1) : loc.startOffset}" data-vr-raw-end="${map ? (map.fragmentToCanonical(loc.endOffset) ?? -1) : loc.endOffset}"></div>`;
     }
     const start = loc.startTag ? html.slice(loc.startTag.startOffset, loc.startTag.endOffset) : "";
     const end = loc.endTag ? html.slice(loc.endTag.startOffset, loc.endTag.endOffset) : "";

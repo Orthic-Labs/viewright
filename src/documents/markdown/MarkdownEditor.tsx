@@ -226,6 +226,7 @@ export function MarkdownEditor({
     top: number;
     pmPos: number;
     insertAt: number;
+    query: string;
   } | null>(null);
   const slashMenuHostRef = useRef<HTMLDivElement>(null);
   const slashMenuOpenRef = useRef(false);
@@ -417,6 +418,7 @@ export function MarkdownEditor({
         top: coords.bottom,
         pmPos,
         insertAt: logical.head,
+        query: "",
       });
       return true;
     },
@@ -427,6 +429,22 @@ export function MarkdownEditor({
     if (!slashMenu) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") closeSlashMenu(true);
+      else if (event.key === "Enter") {
+        const first = slashMenuHostRef.current?.querySelector<HTMLButtonElement>(
+          '[role="menuitem"]:not([disabled])',
+        );
+        event.preventDefault();
+        event.stopPropagation();
+        if (first) first.click();
+        else closeSlashMenu(true);
+      } else if (event.key === "Backspace" && event.target !== document.body) {
+        if (!slashMenuHostRef.current?.contains(event.target as Node)) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (slashMenu.query) setSlashMenu({ ...slashMenu, query: slashMenu.query.slice(0, -1) });
+          else closeSlashMenu(true);
+        }
+      }
     };
     const onMouseDown = (event: MouseEvent) => {
       const host = slashMenuHostRef.current;
@@ -513,6 +531,11 @@ export function MarkdownEditor({
         class: "vr-pm-markdown-doc vr-markdown-document-geometry",
       },
       handleTextInput: (nextView, from, to, text) => {
+        if (slashMenuOpenRef.current && !nextView.composing) {
+          // Typing while the slash menu is open filters it; the text never reaches the document.
+          setSlashMenu((current) => (current ? { ...current, query: current.query + text } : current));
+          return true;
+        }
         if (text === "/" && from === to && core && !nextView.composing) {
           const $from = nextView.state.doc.resolve(from);
           const parent = $from.parent;
@@ -903,6 +926,7 @@ export function MarkdownEditor({
             <MarkdownInsertMenu
               core={core}
               insertAt={slashMenu.insertAt}
+              filter={slashMenu.query}
               onAfterInsert={() => closeSlashMenu(true)}
               onClose={() => closeSlashMenu(true)}
               onInsertImage={() => {

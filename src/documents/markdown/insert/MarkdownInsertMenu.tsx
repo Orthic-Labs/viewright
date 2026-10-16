@@ -56,6 +56,8 @@ export interface MarkdownInsertMenuProps {
   readonly onAfterInsert?: (newCaret: number) => void;
   readonly onClose?: () => void;
   readonly onInsertImage?: () => void;
+  /** Slash-menu filter text; narrows entries by label/kind (case-insensitive). */
+  readonly filter?: string;
   readonly getEditorView?: () => import("prosemirror-view").EditorView | null;
 }
 
@@ -69,8 +71,15 @@ export function MarkdownInsertMenu({
   onAfterInsert,
   onClose,
   onInsertImage,
+  filter,
   getEditorView,
 }: MarkdownInsertMenuProps): ReactNode {
+  const needle = (filter ?? "").trim().toLowerCase();
+  const matches = (kind: MarkdownInsertTemplate["kind"]): boolean => {
+    if (!needle) return true;
+    const label = MARKDOWN_INSERT_TEMPLATES.find((item) => item.kind === kind)?.label ?? "";
+    return `${kind} ${label}`.toLowerCase().includes(needle);
+  };
   const [tablePickerOpen, setTablePickerOpen] = useState(false);
   const blockDrafts = useOptionalBlockDrafts();
   const [draftTick, setDraftTick] = useState(0);
@@ -200,13 +209,13 @@ export function MarkdownInsertMenu({
       <p className="mb-4 font-sans text-xs leading-5 text-muted-2">
         Add reusable Markdown blocks at your cursor.
       </p>
-      {INSERT_GROUPS.map((group) => (
+      {INSERT_GROUPS.filter((group) => group.kinds.some(matches)).map((group) => (
         <div key={group.label} role="group" aria-label={group.label} className="mb-4 last:mb-0">
           <div className="mb-1.5 px-1 font-sans text-[9px] uppercase tracking-[0.18em] text-muted-2">
             {group.label}
           </div>
           <div className="grid gap-1">
-            {group.kinds.map((kind) => {
+            {group.kinds.filter(matches).map((kind) => {
               const template = MARKDOWN_INSERT_TEMPLATES.find((item) => item.kind === kind);
               if (!template) return null;
               const meta = INSERT_META[kind];

@@ -168,6 +168,29 @@ async function runMarkdownDone(cdp, navigate) {
   );
   // Settle the initial load's projection first, then reset, so only open and typing are measured.
   await s.settleProjection("markdown initial projection settled");
+
+  // Plan line 346: Cancel/Escape exits a draft with zero counted work and no committed text.
+  await s.reset("reset counters before cancel pass");
+  await ui.click(`${CODE_PREVIEW} button[title^="Edit"]`);
+  await until("cancel pass draft editor open", `!!document.querySelector('${CODE_AREA}')`);
+  await ui.replace(CODE_AREA, "discarded draft");
+  await s.reset("reset counters before Escape");
+  await key(cdp, "Escape", "Escape", 27);
+  await until("draft editor closed by Escape", `!document.querySelector('${CODE_AREA}')`);
+  await waitForAnimationFrames(cdp, "Escape paint", 3);
+  assertCounts(
+    (await s.readout("readout after Escape")).perf,
+    ZERO_FOR_OPEN_AND_TYPING,
+    "Markdown Cancel/Escape",
+  );
+  assert(
+    !(await read(
+      "discarded draft absent after Escape",
+      `!!document.querySelector('${ACTIVE}')?.textContent.includes("discarded draft")`,
+    )),
+    "Markdown Cancel/Escape: discarded draft reached the rendered document",
+  );
+
   await s.reset("reset counters before block editor");
   await ui.click(`${CODE_PREVIEW} button[title^="Edit"]`);
   await until("block draft editor open", `!!document.querySelector('${CODE_AREA}')`);

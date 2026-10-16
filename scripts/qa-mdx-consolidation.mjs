@@ -300,6 +300,39 @@ export async function runMdxConsolidation(cdp, navigate) {
     throw Error("MDX save changed exact fixture bytes or SHA");
   receipts.push("native source save preserved exact MDX bytes and SHA");
 
+  // Caret-anchored slash insert menu in the MDX source editor: open, filter, Escape, insert.
+  const SLASH_POPUP = ".cm-tooltip-autocomplete";
+  const slashLabels = `[...document.querySelectorAll(${JSON.stringify(`${SLASH_POPUP} .cm-completionLabel`)})].map(e=>e.textContent)`;
+  await ui.click(SOURCE);
+  await key(cdp, "End", "End", 35, findModifiers);
+  await cdp.send("Input.insertText", { text: "\n\n/" });
+  await waitFor(
+    cdp,
+    "MDX slash menu opens at the caret",
+    `(()=>{const l=${slashLabels};return l.includes("Heading")&&l.includes("Table");})()`,
+  );
+  await cdp.send("Input.insertText", { text: "hea" });
+  await waitFor(
+    cdp,
+    "MDX slash menu filters as you type",
+    `(()=>{const l=${slashLabels};return l.includes("Heading")&&!l.includes("Table");})()`,
+  );
+  await key(cdp, "Escape", "Escape", 27);
+  await waitFor(cdp, "MDX slash Escape closes menu", `!document.querySelector(${JSON.stringify(SLASH_POPUP)})`);
+  await ui.replace(SOURCE, INITIAL_SOURCE);
+  await ui.click(SOURCE);
+  await key(cdp, "End", "End", 35, findModifiers);
+  await cdp.send("Input.insertText", { text: "\n\n/hea" });
+  await waitFor(cdp, "MDX slash menu reopens", `${slashLabels}.includes("Heading")`);
+  await key(cdp, "Enter", "Enter", 13);
+  await waitFor(
+    cdp,
+    "MDX slash Enter inserts the heading and removes the trigger",
+    `(()=>{const t=document.querySelector(${JSON.stringify(SOURCE)})?.textContent||"";return t.includes("## Heading")&&!t.includes("/hea");})()`,
+  );
+  await ui.replace(SOURCE, INITIAL_SOURCE);
+  receipts.push("MDX slash menu opened at the caret, filtered, closed on Escape and inserted on Enter");
+
   const invalidSyntax = "# MDX consolidation\n\n{\n";
   await ui.replace(SOURCE, invalidSyntax);
   await waitForSourceText("{", "MDX invalid syntax source input");

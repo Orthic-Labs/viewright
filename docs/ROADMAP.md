@@ -42,6 +42,23 @@ Ranked by differentiation-per-effort:
 - `path_broker` sync `canonicalize`/metadata before `spawn_blocking` can stall on network/removable/dead paths (SOL M5) — deliberate today (cheap on local disks); revisit if network-drive complaints appear.
 - True DOM windowing of PDF page slots (audit T4-5 was done conservatively via `content-visibility`) — only if huge-PDF DOM size still shows up in profiles.
 
+### Deferred performance tail — status 2026-10-17
+
+Source: `docs/audit/AUDIT-FINDINGS-DISPOSITION-2026-07-16.md` L-14, M-10, and M-16. Checked against
+the working tree and `git log 4ca5380d..HEAD`. Verdicts: **Done** = fixed; **Partial** = some of the
+item landed; **Deferred** = unchanged; **Obsolete** = the premise no longer holds. Items marked
+"not traced" keep their original status until an owner confirms them.
+
+| Item | Verdict | Evidence (file:line) | Next step / owner |
+| --- | --- | --- | --- |
+| PDF full-buffer load (M-10, P1 stream) | Obsolete premise; dogfood pending | `usePdfDocumentLoader.ts:161` passes `url` to `preparePdfLoading`; no `arrayBuffer()` in that loader; `binary_stream.rs:11` says PDFs are range-loaded; range transport set at `pdfBenchTransport.ts:239-257`; landed in `26bb17d3`. The default-mode branch of `preparePdfLoading` was not traced. | Confirm default mode range-loads on large, password, and linearized PDFs in dogfood, then close P1 item. Owner: PDF. |
+| Settings-context breadth (L-14, P2 M2) | Partial (write path only) | One `SettingsContext` value with `useMemo` at `settings.tsx:354, 481-482`; no selector or slice hooks found in `src/`. Mirror write debounced at `settings.tsx:365` (`T2-2`). | Still deferred: split context or add selectors. Measure first. Owner: Settings. |
+| Hidden PDF canvas retention (L-14, P3) | Partial | `PdfViewer.tsx:245` releases page rasters while hidden for pure-view panes; editor panes keep layers by design. An IntersectionObserver pause for hidden tabs was not confirmed. | Still deferred for editor panes. Confirm the observer pause, then decide. Owner: PDF. |
+| Sync network-path canonicalization (L-14, P3 M5) | Deferred | Sync `std::fs::canonicalize` at `path_broker.rs:99` (macOS revoke branch). The caller's `spawn_blocking` wrapping was not traced. | Still deferred. Revisit only on network-drive reports, per roadmap. Owner: Rust shell. |
+| True PDF slot DOM windowing (L-14, P3) | Deferred | `PdfViewerBody.tsx:90-110` keeps every slot mounted and uses `content-visibility` (T4-5, conservative). | Still deferred. Build only if profiles show huge-PDF DOM cost. Owner: PDF. |
+| Keep-alive tab eviction (M-16, P2 M1) | Deferred, not re-verified | Not checked in this pass. | Keep as roadmap P2. |
+| Markdown preview virtualization (M-13, P1) | Deferred, not re-verified | Not checked in this pass. | Keep as roadmap P1. |
+
 ### Fixed 2026-07-15 (SOL round-2 items closed same day)
 
 - PDF search chunk-publish quadratic rescan → per-page scan-once + flatten (`usePdfSearch.ts`).
@@ -81,7 +98,7 @@ Three traps found the hard way on 2026-08-09 — read before touching any of thi
 
 Still open:
 
-1. **Caret-anchored `/` insert menu** for md/mdx — the insert surface is the one tool that belongs at the cursor rather than in a panel (Notion/Craft/Linear pattern). Templates and the grouped menu already exist in `src/documents/markdown/insert/`; only the trigger and positioning are missing.
+1. **Caret-anchored `/` insert menu** for md/mdx (shipped: hybrid editor menu with filter/Enter/Esc; source/MDX via CodeMirror completion `slashInsertCompletionSource`; hybrid whitespace-mid-line trigger intentionally not added) — the insert surface is the one tool that belongs at the cursor rather than in a panel (Notion/Craft/Linear pattern). Templates and the grouped menu already exist in `src/documents/markdown/insert/`; only the trigger and positioning are missing.
 2. **Context menus** — custom HTML (theme control) vs native (OS consistency); currently custom. Undecided.
 3. **Spacing/elevation token pass** — the refresh used existing colour tokens only; a deliberate type-scale and elevation scale was not introduced.
 

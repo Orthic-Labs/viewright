@@ -28,9 +28,9 @@
 | Outline model and active tracking | `properties/markdownOutline.ts` + `properties/useMarkdownOutline.ts` |
 | Protected draft protocol | `blockEditing/blockDraft.ts` |
 | Protected-block host and replacement | `blockEditing/ProtectedBlockHost.tsx` + editor components |
-| Hybrid Markdown serialization | `markdownHybridMarkdown.ts` |
+| Hybrid Markdown serialization | `projection/pmFromMarkdown.ts`, `projection/pmToMarkdown.ts` (`markdownHybridMarkdown.ts` removed in `e537aaff`) |
 | Table editor | `blockEditing/table/MarkdownTableEditor.tsx` |
-| Code fence editor | `blockEditing/code/MarkdownCodeBlockEditor.tsx` |
+| Code fence editor | `blockEditing/code/MarkdownRawFenceEditor.tsx` |
 | Math editor | `blockEditing/math/MarkdownMathBlockEditor.tsx` |
 | Mermaid editor | `blockEditing/mermaid/MarkdownMermaidEditor.tsx` |
 | Task toggle | `MarkdownProtectedBlock.tsx` |

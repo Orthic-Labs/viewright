@@ -147,6 +147,32 @@ export async function runMarkdownInsertion(cdp, navigate) {
       "Escape restores editor focus",
       `${closed}&&document.activeElement===document.querySelector(${JSON.stringify(editor)})`,
     );
+    // Filter-as-you-type, Enter inserts, Escape closes (hybrid editor slash menu).
+    const menuKinds = `[...document.querySelectorAll('[data-testid="markdown-insert-menu"] [data-testid^="md-insert-"]')].map(e=>e.dataset.testid.replace('md-insert-',''))`;
+    await openSlash();
+    await cdp.send("Input.insertText", { text: "quo" });
+    await waitFor(
+      cdp,
+      "slash menu filters to matching entries and keeps source untouched",
+      `JSON.stringify(${menuKinds})==='["quote"]'&&${logical}===''`,
+    );
+    await key(cdp, "Escape", "Escape", 27);
+    await waitFor(cdp, "Escape closes filtered slash menu", `${closed}&&${logical}===''`);
+    await openSlash();
+    await cdp.send("Input.insertText", { text: "quo" });
+    await waitFor(cdp, "slash menu refilters", `JSON.stringify(${menuKinds})==='["quote"]'`);
+    await key(cdp, "Enter", "Enter", 13);
+    await waitFor(
+      cdp,
+      "Enter inserts first filtered entry and removes the trigger",
+      `${closed}&&${logical}.startsWith('> Quote')&&!${logical}.includes('/')`,
+    );
+    await ui.click(raw);
+    await ui.replace(source, "");
+    await save("");
+    await showLive();
+    await ui.click(`${editor} p`);
+    await waitForAnimationFrames(cdp, "slash reset caret settles", 3);
     await cdp.send("Input.insertText", { text: "note" });
     await waitFor(cdp, "native text commits", `${logical}==='note'`);
     await cdp.send("Input.insertText", { text: "/" });

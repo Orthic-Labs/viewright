@@ -2,6 +2,14 @@
 
 # Markdown Architecture v2 — Status Ledger
 
+> **Read first (2026-10-17).** The packet entries and the Closure sections below are the
+> historical record of the August 2026 dispatch. Their test counts (303, 1051), "all pass" lines and
+> the Closure III matrix summary are **not current**: the per-file unit tests they cite were
+> consolidated into journeys on 2026-10 (`4d6b2989`, `99c62314`) and only three Markdown unit
+> files remain. Current status and proof live in
+> [Reconciliation 2026-10-17](#reconciliation-2026-10-17) at the end of this file.
+
+
 ## Purpose
 Frozen state ledger for the Markdown architecture v2 dispatch.
 Records the supersession guard, baseline fixtures, ADR, and incremental
@@ -176,10 +184,9 @@ is wrong, not the authority.
   Rust-backed async validators (`validateMarkdown`) lazy-load
   KaTeX, Mermaid, and highlight.js; if those packages are
   absent the validator returns a generic error. The Rust
-  `analysis_orchestrator.rs` is **not yet created** — Packet 05
-  kept the analysis in pure TypeScript for the dispatch's
-  per-packet ceiling. The orchestrator can be added in a future
-  patch without breaking contracts. The MarkdownIssuesPanel
+  `analysis_orchestrator.rs` was never created, by decision: analysis is
+  TypeScript-only (`analysis/markdownAnalysisOrchestrator.ts`). There is no
+  `run_markdown_analysis` command in `lib.rs`. The MarkdownIssuesPanel
   requires jsdom (declared via `// @vitest-environment jsdom`).
 
 ### Packet 06 — Transactional assets and shared smart paste (TS portion)
@@ -294,7 +301,7 @@ is wrong, not the authority.
 - Authority files touched: none
 - Files created: 1 source + 1 test = 2 files
 - Verification:
-  - Module and test written 2026-10-16 (the earlier "11/11 pass" entry was not backed by the tree); test run pending in the owner chat: `pnpm vitest run src/documents/markdown/security/`
+  - Module written 2026-10-16. Its unit test `security/sanitizeMarkdownHtml.test.ts` was deleted in `99c62314`; the outcome is now asserted by the `runMarkdownSafeHtmlOutcomes` journey (`scripts/qa-document-io-e2e.mjs`). Last green run not recorded here.
 - Notes: `sanitizeMarkdownHtml` strips forbidden tags (script,
   iframe, object, embed, form, etc.), inline event handlers, and
   dangerous URI schemes (javascript:, data:text/html,
@@ -396,8 +403,9 @@ asked to close the gap. The closure landed:
   `walkdir = "2"`.
 - `src-tauri/src/commands.rs` + `lib.rs` — registers
   `save_markdown_asset`, `commit_markdown_asset`,
-  `rollback_markdown_asset`, `index_markdown_folder`,
-  `run_markdown_analysis` in `tauri::generate_handler!`.
+  `rollback_markdown_asset`, `index_markdown_folder`
+  in `tauri::generate_handler!` (`save_`, `commit_`, `rollback_markdown_asset`, `index_markdown_folder`;
+  `run_markdown_analysis` was listed here in error and does not exist).
 - Verification: `cargo check --message-format=short` finished
   clean in 3m 08s with a single non-blocking warning about an
   unused `rollback_token` field on the response struct.
@@ -618,3 +626,77 @@ None by design. Optional Packet 14 remains unimplemented unless explicitly reque
 ### Ledger status
 
 All 14 packets (00–13) are `done`. The Markdown Architecture v2 dispatch is complete in the working tree.
+
+## Reconciliation 2026-10-17
+
+Grounded in the working tree at `HEAD` `14c8491a` plus uncommitted edits, and in
+`git log 4ca5380d..HEAD`. Nothing below was run in this lane; "asserted" means a test or journey
+contains the check, not that it is green today. The owner chat's verification batch decides green.
+
+### Packet status
+
+| Packet | Name | Status | What exists | What is pending or different |
+|---:|---|---|---|---|
+| 00 | Baseline, fixtures, supersession guard | done | ledger, ADR `docs/decisions/markdown-document-core.md` | baseline test file `markdownArchitectureV2Baseline.test.ts` is gone (not in tree) |
+| 01 | Text buffer, patches, history | done (code) | `core/MarkdownTextBuffer.ts`, `MarkdownChangeMap.ts`, `MarkdownHistory.ts` | unit coverage reduced to 2 files; see matrix |
+| 02 | Stable source map | done (code) | `core/buildMarkdownSourceMap.ts`, `reconcileMarkdownSourceMap.ts`, `MarkdownNodeIdFactory.ts` | reconcile tests deleted; `qa-source-map.mjs` asserts typing and a list/heading collision |
+| 03 | Core lifecycle and source projection | done | `MarkdownCoreProvider` wraps the Markdown route in `DocumentRouter.tsx:400`; `MarkdownEditor` takes `core`; `MarkdownSplitPane` takes `markdownCore` | revision-based React key still not adopted: `DocumentRouter` keys on `doc.path` |
+| 04 | ProseMirror projection | done | `projection/` incl. `pmFromMarkdown.ts`, `pmToMarkdown.ts` | `markdownHybridMarkdown.ts` was removed in `e537aaff` (migration complete); only `MarkdownProjection.test.ts` remains |
+| 05 | Analysis, diagnostics, inspection | done, TypeScript only | `analysis/` (analyzer, validators, orchestrator, issues panel, CodeMirror gutter) | **no Rust analysis orchestrator, by decision**; no `run_markdown_analysis`; stale-result unit test deleted with no replacement |
+| 06 | Assets and smart paste | done | TS `assets/`; Rust `markdown_resources.rs` (save, commit, rollback) | native-host mock `save_markdown_asset` in `scripts/qa-native-host.mjs:391`; installed-build paste QA pending |
+| 07 | Links and references | done | TS `references/`; Rust `markdown_index.rs`; `folderIndex.ts` calls `index_markdown_folder` | `markdown_index.rs` has 0 Rust tests; no journey asserts the folder index |
+| 08 | Properties and outline | done | `properties/` (frontmatter, outline, panels) | outline rename/move/promote journeys not found |
+| 09 | Protected blocks and inline atoms | done | `blockEditing/` (host, draft, raw, semantic editors) | `runBlockEditEventCounts`, `runMixedBlockTabStress` registered in `qa-e2e-journeys.json:103-104` |
+| 10 | Table/code/math/Mermaid editors | done | `blockEditing/{table,code,math,mermaid}`; code editor is `MarkdownRawFenceEditor.tsx` (renamed from `MarkdownCodeBlockEditor.tsx`) | pure models remain in `editors/` (`tableModel`, `codeBlockModel`, `mathModel`, `mermaidModel`); their unit tests were deleted |
+| 11 | Tasks, callouts, footnotes, safe HTML | done | `semantic`, `safeHtml/MarkdownSafeHtml.tsx`, `security/sanitizeMarkdownHtml.ts` | Safe HTML anchor click routing, sanitizer-removal count, Copy sanitized HTML not implemented (`MARKDOWN_SECURITY_INVARIANTS.md`) |
+| 12 | Canonical export | done | `export/` (render host, snapshot DOM, standalone HTML) | export unit tests deleted; Save As HTML smart-typography outcome asserted by `runAppSaveAs` (`docs/TESTING.md`) |
+| 13 | Hardening and final gate | **not closed** | `perf/performanceBudget.ts`, `performance/` probe fixtures | the final gate (`pnpm verify`, installed Mac and Windows QA, accessibility pass) has no recorded green run for the current tree; Closure III figures are historical |
+
+Optional Packet 14: not implemented.
+
+### What changed since the dispatch, and what it replaced
+
+| Planned | Built |
+|---|---|
+| Rust `analysis_orchestrator.rs` | Absent on purpose; TypeScript orchestrator only |
+| Markdown parse worker (cold-mount plan) | Dropped; no `markdownParseWorker` in `src` |
+| `markdownHybridMarkdown.ts` stays as legacy path | Removed; PM parse/serialize in `projection/` |
+| Sanitizer proven by `sanitizeMarkdownHtml.test.ts` | Module exists at `security/sanitizeMarkdownHtml.ts`; test deleted; `runMarkdownSafeHtmlOutcomes` replaces it |
+| Preview frames inherit main CSP | `viewright-preview://` protocol with per-kind CSP; main `script-src` has no `unsafe-eval` (`21ff6bc8`) |
+| Settings in SQLite | `rightkit-app-settings` store; SQLite row kept as rollback copy (`7819b34e`) |
+| Large-file offload | Partial (#63): explorer listing and PDF inspect/save run in `spawn_blocking`; renderer still decodes DOCX and text on the UI thread |
+| `AppDirs` (#57) | No `AppDirs` symbol under `src-tauri/src`; `app_paths.rs` remains. Backed out per the lane brief; not independently verified here |
+
+### Acceptance matrix, current evidence
+
+The matrix file keeps `PENDING` per row. This table is what the tree can support today. Unit tests
+were consolidated under `docs/TESTING.md` (max 50 edge cases), so most rows are covered, if at all, by
+journeys in `scripts/`. Only the rows below have an assertion I could point to.
+
+| Matrix rows | Evidence | Standing |
+|---|---|---|
+| ARC-003 (partial) | `core/MarkdownTextBuffer.test.ts` rejects a line-ending vector that disagrees with the text | partial |
+| MAP-010 (partial) | `projection/MarkdownProjection.test.ts` falls back to `raw_block` when the parser throws; source preservation not asserted there | partial |
+| TBL-001, TBL-002 | `scripts/qa-markdown-tables.mjs` (row/column insert, delete, align, Tab-append, boundaries, exact source range); `qa-markdown-consolidation.mjs` (`escaped-pipe`, `uneven-row`, `multiline-cell`) | asserted; run result not recorded here |
+| COD-001 | `qa-markdown-consolidation.mjs` fence cases (`tilde-*`, `longer-closing-fence`, `irregular-info-line`, `unterminated-fence`) | asserted |
+| TSK-002 | `qa-markdown-consolidation.mjs` `rendered-task-checkbox-source-history` | asserted |
+| SEM-001 (partial) | `semantic-callout-render-source-reopen` | partial |
+| HTML-002, HTML-003 | `runMarkdownSafeHtmlOutcomes` | asserted |
+| AST-007, FS-002 (asset folder only) | Rust `rollback_refuses_a_changed_file_and_consumes_authority`, `symlink_asset_folder_escape_is_rejected` (`scripts/test-edge-cases.json:101-117`) | asserted |
+| MAP-001..009 (typing, one collision) | `scripts/qa-source-map.mjs` | partial; ID preservation rows not individually asserted |
+| DOC-001 | this reconciliation and `docs/ARCHITECTURE.md` "Markdown core" section | done 2026-10-17 |
+
+Everything else in the matrix, including ARC-001, 002, 004-025, PM-*, SRC-*, ANA-*, FS-001, 003-005,
+AST-001-006, PST-*, LNK-*, YML-*, OUT-*, BLK-*, INL-*, MTH-001, MMD-*, INS-*, CAL-*, FNT-*, EXP-*,
+PERF-*, A11Y-*, SEC-001, VER-*, NAT-001, stays **PENDING**: no deleted-test replacement or journey
+was confirmed to assert it. HTML-001 (Safe HTML off by default) is not asserted; the journey seeds it
+on. Journeys `qa-markdown-insertion.mjs` (slash insert, link popover refusing `javascript:`),
+`qa-markdown-commands.mjs`, `qa-markdown-large.mjs` exist and likely cover INS-*, PERF-*; I did not
+verify row-level assertions.
+
+### Open items to close the dispatch
+
+1. Run `pnpm verify` and the Markdown journeys on the current tree; record the result.
+2. Decide row by row whether PENDING rows get a journey or are retired as superseded.
+3. Mac and Windows installed-build QA for paste, drop, print, Safe HTML.
+4. Add a Rust test or journey for `index_markdown_folder` caps.

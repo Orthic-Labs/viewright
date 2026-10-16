@@ -189,8 +189,20 @@ async function saveReadback(cdp, path, fixture, editToken) {
     throw new Error(`${fixture.name} save receipt differs from saved ZIP bytes`);
   const zip = await JSZip.loadAsync(bytes);
   const documentXml = await zip.file("word/document.xml")?.async("string");
-  if (!documentXml || !zip.file("[Content_Types].xml"))
+  if (!documentXml || !zip.file("[Content_Types].xml") || !zip.file("_rels/.rels"))
     throw new Error(`${fixture.name} save is missing required DOCX ZIP parts`);
+  // OOXML validity: the three required parts must be well-formed XML (parsed by the page's DOMParser).
+  const wellFormed = await evaluateJson(
+    cdp,
+    `${fixture.name} saved package XML well-formed`,
+    `(${JSON.stringify([
+      await zip.file("[Content_Types].xml").async("string"),
+      await zip.file("_rels/.rels").async("string"),
+      documentXml,
+    ])}).every((x) => !new DOMParser().parseFromString(x, "application/xml").querySelector("parsererror"))`,
+  );
+  if (wellFormed !== true)
+    throw new Error(`${fixture.name} saved package has a part that is not well-formed XML`);
   if (fixture.saveDiagnostics?.commentIds?.length) {
     const commentsXml = (await zip.file("word/comments.xml")?.async("string")) ?? "";
     const tagCount = (xml, tag, id) =>

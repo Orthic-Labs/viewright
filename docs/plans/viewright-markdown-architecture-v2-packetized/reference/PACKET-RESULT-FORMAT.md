@@ -1,5 +1,9 @@
 # Required packet result format
 
+> No standalone per-packet result files were kept. Packet outcomes are recorded as entries in
+> `docs/plans/markdown-architecture-v2-status.md`; current status is its Reconciliation 2026-10-17
+> section.
+
 Every packet final response must use exactly:
 
 ```md

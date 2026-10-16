@@ -6,6 +6,29 @@ Status: deferred, not rejected. Nothing in this document blocks current Setapp a
 implementation contract lives in
 [PDF Editor — Current Implementation Contract](../PDF-EDITOR-NOW.md).
 
+## Reconciliation against current code — 2026-10-17
+
+Checked the items below against `src/documents/pdf/` and `git log 4ca5380d..HEAD`. Items not listed
+were not re-verified in this pass and keep their deferred status.
+
+| Item (section above) | Verdict | Evidence (file:line) |
+| --- | --- | --- |
+| Current image Stamp (base-page objects) | Present; already in current scope | `src/documents/pdf/PdfToolbar.tsx:30` maps `stamp`; `PDF-EDITOR-NOW.md` status line 2 lists it. |
+| Highlight, Ink, FreeText (not listed here) | Present; already in current scope | `PdfToolbar.tsx:27-29`; `PDF-EDITOR-NOW.md` status line 2 (source 0.1.165). Nothing to promote. |
+| Undo / redo across commands (advanced text) | Partial | Undo/redo buttons at `PdfToolbar.tsx:382, 391`. Whether redo covers source-text and annotation commands was not verified. |
+| Rectangle, circle, arrow, connector, callout annotations | Deferred | No matching tool in `pdfEditModel.ts` or `PdfToolbar.tsx`. |
+| Insert, delete, duplicate, reorder pages (page operations) | Deferred | No matches under `src/documents/pdf/`. |
+| Forms, AcroForm fields | Deferred | No matches for AcroForm or form-field code in `src/`. |
+| Redaction, cryptographic signing (annotations) | Deferred | No redaction or signing code under `src/documents/pdf/`. The only "signature" hit is in `pdfBench.ts`, which is unrelated. |
+
+### Decisions for Adrian (not decided here)
+
+- `PDF-EDITOR-NOW.md` is written against "current Setapp acceptance". Whether Setapp stays the
+  channel for this scope is Adrian's call.
+- `PDF-EDITOR-NOW.md` line 838 still gates the flow on packets 1 to 7. Its status note calls that
+  sentence historical. Confirm the gate is retired before relying on it.
+- Promotion of any item in this file needs Adrian's explicit approval, per the promotion rule.
+
 ## Advanced text reconstruction & interaction
 
 - Redo across source-text & annotation commands.

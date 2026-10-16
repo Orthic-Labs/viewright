@@ -15,6 +15,7 @@ import { EditorView } from "prosemirror-view";
 import { useBlockDrafts } from "../../app/BlockDraftContext";
 import type { BlockDraftIdentity, BlockDraftSnapshot } from "../../app/blockDrafts";
 import { htmlVisualSchema, parseHtmlToPm } from "./htmlPmParse";
+import { SYNTHESISED_FRAGMENT_MAP } from "./sourceMap";
 import { sanitizeHtmlForVisual, sanitizeHtmlPasteFragment } from "./htmlVisualSanitize";
 import { trackHtmlProseMirror } from "./htmlResourceLifecycle";
 import {
@@ -259,7 +260,11 @@ export function HtmlSafeBlockEditor({
     // flatten its block children into the visual table schema's inline-only cell nodes.
     const blockCell = isInframe && (tag === "td" || tag === "th") && !inlineFragment;
     const parseBlockFragment = (fragment: string, revision: number) =>
-      parseHtmlToPm(blockCell ? sanitizeHtmlForVisual(fragment) : wrapped(tag, fragment), revision);
+      parseHtmlToPm(
+        blockCell ? sanitizeHtmlForVisual(fragment) : wrapped(tag, fragment),
+        revision,
+        SYNTHESISED_FRAGMENT_MAP,
+      );
     const initial = inlineFragment
       ? parseInframeInline(snapshotCurrentTextRef.current, Number(snapshot.originalRevision) || 0)
       : parseBlockFragment(snapshotCurrentTextRef.current, Number(snapshot.originalRevision) || 0);

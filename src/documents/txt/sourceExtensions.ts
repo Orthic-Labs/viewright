@@ -6,7 +6,8 @@ import {
   toggleComment,
 } from "@codemirror/commands";
 import { autocompletion, closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete";
-import type { CompletionContext } from "@codemirror/autocomplete";
+import type { Completion, CompletionContext } from "@codemirror/autocomplete";
+import { MARKDOWN_INSERT_TEMPLATES } from "../markdown/insert/markdownInsertTemplates";
 import { foldGutter, foldKeymap } from "@codemirror/language";
 import { linter, lintKeymap } from "@codemirror/lint";
 import {
@@ -354,8 +355,31 @@ export async function loadDiagnosticsExtension(
   ];
 }
 
+/** Caret-anchored "/" insert menu for Markdown/MDX source: CodeMirror's own completion popup
+ *  (filter-as-you-type, Esc closes, Enter inserts) over the shared insert templates. Triggers on
+ *  "/" at line start or after whitespace; the "/query" text is replaced in one transaction. */
+export function slashInsertCompletionSource(context: CompletionContext) {
+  const match = context.matchBefore(/(?:^|\s)\/[\w-]*/);
+  if (!match) return null;
+  const slashAt = match.from + match.text.indexOf("/");
+  const options: Completion[] = MARKDOWN_INSERT_TEMPLATES.map((template) => ({
+    label: template.label,
+    detail: "/ insert",
+    type: "text",
+    apply: (view, _completion, _from, to) => {
+      view.dispatch({
+        changes: { from: slashAt, to, insert: template.snippet },
+        selection: { anchor: slashAt + template.cursorOffset },
+        userEvent: "input.complete",
+      });
+    },
+  }));
+  return { from: slashAt + 1, options, validFor: /^[\w-]*$/ };
+}
+
 export function completionExtension(language: SourceLanguage): Extension {
   return autocompletion({
+    ...(language === "markdown" ? { override: [slashInsertCompletionSource] } : {}),
     activateOnTyping: language !== "plain",
     defaultKeymap: false,
     icons: false,
@@ -372,6 +396,7 @@ export async function loadMarkdownCoreCompletionExtension(
   return [
     autocompletion({
       override: [
+        slashInsertCompletionSource,
         (context: CompletionContext) => {
           const before = context.state.sliceDoc(0, context.pos);
           const from = completionStartAt(before);

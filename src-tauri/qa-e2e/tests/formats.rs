@@ -711,7 +711,24 @@ fn formats(h: &Harness) {
         ctl.wait_eval(&format!("return !({DIRTY})"), Duration::from_secs(30))
             .unwrap_or_else(|e| fail(&ctl, &ws, sc, "docx: tab clean after save", &e.0));
         assert_no_alert(&ctl, &ws, sc, "docx save");
-        verified.push(json!({"format": "docx", "file": "docs/doc.docx", "savedOnDisk": true, "zipPackage": true, "bytes": docx_saved.len(), "tabCleanAfterSave": true}));
+        // Required OOXML part names appear verbatim in the local/central ZIP headers (names are ASCII).
+        for part in ["[Content_Types].xml", "_rels/.rels", "word/document.xml"] {
+            if !docx_saved.windows(part.len()).any(|w| w == part.as_bytes()) {
+                fail(&ctl, &ws, sc, "docx: saved package has required OOXML part", part);
+            }
+        }
+        // Reopen: close the tab, open the saved file fresh from the sidebar, and assert the edit is shown.
+        ctl.key(&format!("{MOD}+w"))
+            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "docx: close tab shortcut", &e.0));
+        ctl.wait_eval("return !document.querySelector('[data-vr-tab-path$=\"/docs/doc.docx\"]')", Duration::from_secs(30))
+            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "docx: tab closed before reopen", &e.0));
+        open_from_sidebar(&ctl, &ws, sc, "doc.docx");
+        ctl.wait_eval(&format!("return !!document.querySelector('{DOCX_PAGES}')"), Duration::from_secs(90))
+            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "docx reopen: paged editor mounted", &e.0));
+        ctl.wait_eval(&format!("return (document.querySelector('{ACTIVE}')?.textContent ?? '').includes('DOCXSAVED')"), Duration::from_secs(60))
+            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "docx reopen: saved edit present", &e.0));
+        assert_no_alert(&ctl, &ws, sc, "docx reopen");
+        verified.push(json!({"format": "docx", "file": "docs/doc.docx", "savedOnDisk": true, "zipPackage": true, "ooxmlParts": true, "reopenedWithEdit": true, "bytes": docx_saved.len(), "tabCleanAfterSave": true}));
 
         // g. HTML: a preview iframe (safe or interactive) mounts in the active pane.
         open_from_sidebar(&ctl, &ws, sc, "page.html");

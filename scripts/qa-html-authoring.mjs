@@ -147,8 +147,6 @@ export async function runHtmlAuthoring(cdp, navigate) {
       action: "Wrap block",
       render: "#box > div > p#author-target",
     },
-  );
-  cases.push(
     {
       name: "unwrap-nested-block",
       body: '<div id="author-target" style="padding:20px"><p>Original café</p></div>',
@@ -1110,7 +1108,7 @@ async function runHtmlFixture(cdp, navigate, spec) {
     await waitFor(
       cdp,
       "current fixture target topology painted",
-      `(()=>{const actual=(${child})?.querySelector(${JSON.stringify(selector)});const expected=new DOMParser().parseFromString(window.__viewrightQaText.read(${JSON.stringify(path)}).content,'text/html').querySelector(${JSON.stringify(selector)});const shape=node=>node?[node.nodeName,node.nodeType===3?node.textContent:null,...[...node.childNodes].map(shape)]:null;return !!actual&&!!expected&&JSON.stringify(shape(actual))===JSON.stringify(shape(expected));})()`,
+      `(()=>{const actual=(${child})?.querySelector(${JSON.stringify(selector)});const expected=new DOMParser().parseFromString(window.__viewrightQaText.read(${JSON.stringify(path)}).content,'text/html').querySelector(${JSON.stringify(selector)});const kids=n=>[...n.childNodes].flatMap(c=>c.nodeName.includes('-')?kids(c):[c]);const shape=node=>node?[node.nodeName,node.nodeType===3?node.textContent:null,...kids(node).map(shape)]:null;return !!actual&&!!expected&&JSON.stringify(shape(actual))===JSON.stringify(shape(expected));})()`,
     );
     const point = await evaluateJson(
       cdp,
@@ -1561,6 +1559,8 @@ async function runHtmlFixture(cdp, navigate, spec) {
       `window.__viewrightQaText.read(${JSON.stringify(path)})`,
     );
     if (disk.content !== after) throw Error("Structural edit changed unrelated bytes");
+    if (spec.lockedBytes && !disk.content.includes(spec.lockedBytes))
+      throw Error("Locked island bytes changed across edit/undo/redo/reload");
     await ui.click('button[aria-label="Toggle source"]');
     await ui.replace(source, baseline);
     await save(baseline);

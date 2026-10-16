@@ -1,4 +1,5 @@
 import { Schema, type Node as PmNode } from "prosemirror-model";
+import type { FragmentSourceMap } from "./sourceMap";
 import { projectHtmlForVisual, sanitizeHtmlForVisual } from "./htmlVisualSanitize";
 
 import { hasHtmlTextStyle, htmlTextStyleCss, parseHtmlTextStyle } from "./htmlTextStyle";
@@ -408,8 +409,12 @@ function domTextContent(el: Element): string {
  * Parse sanitized body inner HTML into a ProseMirror doc.
  * Sanitizes via htmlVisualSanitize before DOM creation, never fetches remote.
  */
-export function parseHtmlToPm(bodyInnerHtml: string, revision = 0): PmNode {
-  const sanitized = sanitizeHtmlForVisual(projectHtmlForVisual(bodyInnerHtml));
+export function parseHtmlToPm(
+  bodyInnerHtml: string,
+  revision = 0,
+  map?: FragmentSourceMap,
+): PmNode {
+  const sanitized = sanitizeHtmlForVisual(projectHtmlForVisual(bodyInnerHtml, map));
   // Build PM doc via DOM walk. Empty sanitized -> single empty paragraph
   if (!sanitized.trim()) {
     return htmlVisualSchema.nodes.doc.create({ revision, sourceFrom: -1, sourceTo: -1 }, [

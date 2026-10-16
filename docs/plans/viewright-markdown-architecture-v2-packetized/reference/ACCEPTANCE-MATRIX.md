@@ -1,5 +1,11 @@
 # Final acceptance matrix
 
+> **Status 2026-10-17.** Every row below is still `PENDING`; Packet 13 never closed. Per-row
+> evidence, and which rows have any assertion today, is in
+> [status ledger, Reconciliation 2026-10-17](../../markdown-architecture-v2-status.md#reconciliation-2026-10-17).
+> Most unit tests this matrix assumed were consolidated into journeys (`docs/TESTING.md`), so read
+> the "Verification" column as the original plan, not the current check.
+
 Packet 13 copies this table into its final report and replaces every `PENDING` with:
 
 - `PASS`

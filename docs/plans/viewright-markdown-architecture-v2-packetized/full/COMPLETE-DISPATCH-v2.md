@@ -4143,8 +4143,8 @@ Apply through `replaceProtectedBlockCommand`.
 ```text
 src/documents/markdown/blockEditing/code/codeFenceModel.ts
 src/documents/markdown/blockEditing/code/codeFenceModel.test.ts
-src/documents/markdown/blockEditing/code/MarkdownCodeBlockEditor.tsx
-src/documents/markdown/blockEditing/code/MarkdownCodeBlockEditor.test.tsx
+src/documents/markdown/blockEditing/code/MarkdownRawFenceEditor.tsx
+src/documents/markdown/blockEditing/code/MarkdownRawFenceEditor.test.tsx
 ```
 
 Preserve fence char, length, language, metadata, and newline semantics.
@@ -4256,7 +4256,7 @@ pnpm exec vitest run \
   src/documents/markdown/blockEditing/table/tableModel.test.ts \
   src/documents/markdown/blockEditing/table/MarkdownTableEditor.test.tsx \
   src/documents/markdown/blockEditing/code/codeFenceModel.test.ts \
-  src/documents/markdown/blockEditing/code/MarkdownCodeBlockEditor.test.tsx \
+  src/documents/markdown/blockEditing/code/MarkdownRawFenceEditor.test.tsx \
   src/documents/markdown/blockEditing/math/mathBlockModel.test.ts \
   src/documents/markdown/blockEditing/mermaid/mermaidBlockModel.test.ts \
   src/documents/markdown/blockEditing/mermaid/MarkdownMermaidEditor.test.tsx \

@@ -508,7 +508,7 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
         const mdCompletion = await loadMarkdownCoreCompletionExtension(args.markdownCore);
         if (cancelled || args.viewRef.current !== view) return;
         combinedCompletion = mdCompletion.length
-          ? [combinedCompletion, ...mdCompletion]
+          ? mdCompletion // includes the slash insert source; a second override would conflict
           : combinedCompletion;
       }
       view.dispatch({

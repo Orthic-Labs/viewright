@@ -583,6 +583,29 @@ export function parseHtmlTree(source: string): HtmlParseNode {
   return tree;
 }
 
+/**
+ * Explicit coordinate transform for a parsed fragment (HTML-EDITING-ARCHITECTURE-FINAL 12.3).
+ * `null` means the offset has no canonical-source equivalent and must never be persisted.
+ */
+export interface FragmentSourceMap {
+  fragmentToCanonical(offset: number): number | null;
+  canonicalToFragment(offset: number): number | null;
+}
+
+/** Unsynthesised canonical slice: a constant base offset. */
+export function sliceFragmentSourceMap(base: number, length: number): FragmentSourceMap {
+  return {
+    fragmentToCanonical: (o) => (o >= 0 && o <= length ? base + o : null),
+    canonicalToFragment: (o) => (o >= base && o <= base + length ? o - base : null),
+  };
+}
+
+/** Synthesised wrapper (or sanitised/rewritten text): offsets are not canonical, so none map. */
+export const SYNTHESISED_FRAGMENT_MAP: FragmentSourceMap = {
+  fragmentToCanonical: () => null,
+  canonicalToFragment: () => null,
+};
+
 export function parseHtmlFragmentForBody(bodyInnerHtml: string): HtmlParseNode {
   return parse5.parseFragment(bodyInnerHtml, { sourceCodeLocationInfo: true });
 }
