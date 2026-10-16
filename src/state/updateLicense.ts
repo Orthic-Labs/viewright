@@ -202,7 +202,7 @@ const sdkStorage: LicenseStorage = {
       return;
     }
     try {
-      if (lic) localStorage.setItem(LICENSE_STORE_KEY, JSON.stringify(lic));
+      if (lic) localStorage.setItem(LICENSE_STORE_KEY, JSON.stringify(await redactTokens(lic)));
       else localStorage.removeItem(LICENSE_STORE_KEY);
     } catch {
       /* ignore */
@@ -210,7 +210,58 @@ const sdkStorage: LicenseStorage = {
   },
 };
 
+/** Browser (non-native) builds have no keyring. They never persist a readable bearer token:
+ * each credential is replaced by a one-way digest so the record still shows "present". */
+export const REDACTED_TOKEN_PREFIX = "redacted:";
+
+async function digestToken(value: string): Promise<string> {
+  try {
+    const bytes = new TextEncoder().encode(value);
+    const hash = await crypto.subtle.digest("SHA-256", bytes);
+    return Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, "0")).join("");
+  } catch {
+    return "unavailable";
+  }
+}
+
+export async function redactTokens<T extends LifecycleSdkLicense>(lic: T): Promise<T> {
+  const out = { ...lic };
+  for (const field of ["activationToken", "signedToken", "key"] as const) {
+    const value = out[field];
+    if (typeof value === "string" && value) {
+      out[field] = `${REDACTED_TOKEN_PREFIX}${await digestToken(value)}`;
+    }
+  }
+  return out;
+}
+
+export const LICENSE_HTTP_TIMEOUT_MS = 15_000;
+
+/** fetch that aborts after a deadline. Mirrors the SDK's default transport choice. */
+export function fetchWithDeadline(
+  timeoutMs = LICENSE_HTTP_TIMEOUT_MS,
+  pickBase: () => typeof fetch = () =>
+    typeof window !== "undefined" && "__TAURI_INTERNALS__" in window ? tauriFetch : fetch,
+): typeof fetch {
+  return async (input, init) => {
+    const base = pickBase();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const outer = init?.signal;
+    if (outer) {
+      if (outer.aborted) controller.abort();
+      else outer.addEventListener("abort", () => controller.abort(), { once: true });
+    }
+    try {
+      return await base(input, { ...init, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+}
+
 const licenseClient = createLicenseClient({
+  fetchImpl: fetchWithDeadline(),
   app: "viewright",
   host: "viewright.cc",
   appVersion: APP_VERSION,
@@ -471,7 +522,7 @@ function releaseStatusUrl(): string {
 }
 
 function fetchCurrentReleaseStatus() {
-  return fetchReleaseStatus(releaseStatusUrl(), inTauri() ? tauriFetch : fetch);
+  return fetchReleaseStatus(releaseStatusUrl(), fetchWithDeadline(LICENSE_HTTP_TIMEOUT_MS, () => (inTauri() ? tauriFetch : fetch)));
 }
 
 async function latestProUpdateVersion(): Promise<string | null> {

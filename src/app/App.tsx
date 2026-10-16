@@ -282,7 +282,7 @@ export function App() {
   const { menu: docContextMenu, close: closeDocContextMenu } = useDocumentContextMenu();
   const autoUpdateCheckRan = useRef(false);
   // Durable interactive-HTML preview scroll, keyed by the html tab's entry path. Lives here (not in
-  // HtmlDocument) so it survives the unmount on tab switch and is restored when you return. (Phase 1.)
+  // HtmlDocument) so it survives the unmount on tab switch and is restored when you return.
   const previewScrollStore = useRef<Map<string, number>>(new Map());
   // Source selection + scroll are view state, but must survive an eligible dirty-router eviction just
   // like the source itself. One path-keyed owner covers TXT, Markdown's source drawer, and HTML pages.

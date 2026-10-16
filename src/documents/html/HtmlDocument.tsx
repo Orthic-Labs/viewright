@@ -174,7 +174,7 @@ interface Props {
   onDiscardPage: (entryPath: string, pagePath: string) => void;
   /** Re-read a page from disk (refresh, browser-style). Prompts if the page has unsaved edits. */
   onReloadFromDisk: (path: string, options?: { force?: boolean }) => void;
-  /** Durable preview scroll (Phase 1): seeded on mount so scroll survives a tab-switch unmount. */
+  /** Durable preview scroll: seeded on mount so scroll survives a tab-switch unmount. */
   initialPreviewScrollY?: number;
   /** Report the live preview scroll up to App's per-tab store (so it's restored on return). */
   onPreviewScroll?: (y: number) => void;
@@ -322,7 +322,7 @@ export function HtmlDocument({
   const splitRef = useRef<HTMLDivElement>(null);
   const previewZoomTimer = useRef<number | null>(null);
   const inspectScrollCancelRef = useRef<(() => void) | null>(null);
-  // Seed from App's durable store so the scroll survives a tab-switch unmount (Phase 1); also restored
+  // Seed from App's durable store so the scroll survives a tab-switch unmount; also restored
   // across live rebuilds within a session.
   const scrollYRef = useRef(initialPreviewScrollY ?? 0);
   // Ref so the bridge message effect can persist scroll without resubscribing on every render.

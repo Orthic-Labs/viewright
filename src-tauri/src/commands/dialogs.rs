@@ -124,11 +124,16 @@ pub async fn open_file_dialog(
     app: AppHandle,
     broker: State<'_, PathBroker>,
 ) -> Result<Option<String>, ViewRightError> {
-    let selected = app
-        .dialog()
-        .file()
-        .add_filter("Documents", documents::openable_extensions())
-        .blocking_pick_file();
+    let dialog_app = app.clone();
+    let selected = tauri::async_runtime::spawn_blocking(move || {
+        dialog_app
+            .dialog()
+            .file()
+            .add_filter("Documents", documents::openable_extensions())
+            .blocking_pick_file()
+    })
+    .await
+    .map_err(|e| ViewRightError::Dialog(e.to_string()))?;
     match selected {
         Some(path) => broker
             .grant_existing_file_path(
@@ -159,7 +164,10 @@ pub async fn save_file_dialog(
     if let Some(name) = default_name {
         dialog = dialog.set_file_name(name);
     }
-    match dialog.blocking_save_file() {
+    let picked = tauri::async_runtime::spawn_blocking(move || dialog.blocking_save_file())
+        .await
+        .map_err(|e| ViewRightError::Dialog(e.to_string()))?;
+    match picked {
         Some(path) => broker
             .grant_save_target_path(
                 path.into_path()

@@ -239,22 +239,68 @@ pub fn open_external(url: String) -> Result<(), ViewRightError> {
     }
 }
 
+const EDITABLE_IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "gif", "bmp", "webp", "tif", "tiff"];
+
+/// Only brokered image files may reach the OS opener; a granted non-image (script, app bundle,
+/// shortcut) must never be launched through "edit image".
+fn is_editable_image_path(path: &str) -> bool {
+    std::path::Path::new(path)
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| EDITABLE_IMAGE_EXTENSIONS.iter().any(|x| e.eq_ignore_ascii_case(x)))
+        .unwrap_or(false)
+}
+
+/// Paint inside the Windows system folder, resolved from the OS known-folder API rather than the
+/// process-controlled `SystemRoot` environment variable.
+#[cfg(target_os = "windows")]
+fn system_mspaint_path() -> Option<std::path::PathBuf> {
+    use windows::Win32::System::Com::CoTaskMemFree;
+    use windows::Win32::UI::Shell::{FOLDERID_System, SHGetKnownFolderPath, KF_FLAG_DEFAULT};
+    unsafe {
+        let pwstr = SHGetKnownFolderPath(&FOLDERID_System, KF_FLAG_DEFAULT, None).ok()?;
+        let dir = pwstr.to_string().ok();
+        CoTaskMemFree(Some(pwstr.0 as *const _));
+        let exe = std::path::PathBuf::from(dir?).join("mspaint.exe");
+        exe.is_file().then_some(exe)
+    }
+}
+
 #[tauri::command]
 pub fn edit_image_external(path: String, broker: State<PathBroker>) -> Result<(), ViewRightError> {
     let path = authorize_existing_for_read(&path, &broker).map_err(broker_error)?;
+    if !is_editable_image_path(&path) {
+        return Err(ViewRightError::Other(
+            "blocked: only image files open in an external editor".into(),
+        ));
+    }
     #[cfg(target_os = "windows")]
     {
-        let mspaint = std::env::var("SystemRoot")
-            .map(|root| format!("{root}\\System32\\mspaint.exe"))
-            .unwrap_or_else(|_| "mspaint.exe".to_string());
-        match std::process::Command::new(&mspaint).arg(&path).spawn() {
-            Ok(_) => Ok(()),
-            Err(_) => opener::open(&path).map_err(|e| ViewRightError::Other(e.to_string())),
+        if let Some(mspaint) = system_mspaint_path() {
+            if std::process::Command::new(&mspaint).arg(&path).spawn().is_ok() {
+                return Ok(());
+            }
         }
+        opener::open(&path).map_err(|e| ViewRightError::Other(e.to_string()))
     }
     #[cfg(not(target_os = "windows"))]
     {
         opener::open(&path).map_err(|e| ViewRightError::Other(e.to_string()))
+    }
+}
+
+#[cfg(test)]
+mod edit_image_scope_tests {
+    use super::is_editable_image_path;
+
+    #[test]
+    fn opener_scope_is_images_only() {
+        assert!(is_editable_image_path("/a/b/pic.PNG"));
+        assert!(is_editable_image_path("C:\\x\\p.jpeg"));
+        assert!(!is_editable_image_path("/a/run.command"));
+        assert!(!is_editable_image_path("C:\\x\\evil.exe"));
+        assert!(!is_editable_image_path("/a/noext"));
+        assert!(!is_editable_image_path("/a/pic.png.app"));
     }
 }
 

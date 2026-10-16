@@ -115,7 +115,7 @@ export function PdfViewerBody({
                 >
                   {ocrLinesByPage.has(n) && <PdfOcrLayer lines={ocrLinesByPage.get(n) ?? []} />}
                   {renderErrors.has(n) && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-white p-4 text-center text-xs text-red-700">
+                    <div className="absolute inset-0 flex items-center justify-center bg-[var(--reader-surface)] p-4 text-center text-xs text-danger">
                       Page {n} render error: {renderErrors.get(n)}
                     </div>
                   )}

@@ -20,6 +20,7 @@ import { detectBlankDocxRender } from "./docxFallback";
 import { base64ToBuffer } from "./blankDocx";
 import { docxPrintMarkup } from "./docxPrint";
 import { printHtmlMarkup } from "../../app/documentPrinting";
+import { assertDocxWithinBudget } from "./docxBudget";
 import { logError } from "../../state/diagnostics";
 import { toast } from "@rightkit/platform-ui/headless";
 import { acquireResource, updateResource } from "../../app/resourceCensus";
@@ -245,7 +246,9 @@ export function DocxPane({
   useEffect(() => {
     if (initialBase64) {
       try {
-        setBuffer(base64ToBuffer(initialBase64));
+        const decoded = base64ToBuffer(initialBase64);
+        assertDocxWithinBudget(decoded);
+        setBuffer(decoded);
         setLoadError(null);
       } catch (error) {
         setBuffer(null);
@@ -273,7 +276,11 @@ export function DocxPane({
         if (!r.ok) throw new Error(`could not load Word document (${r.status})`);
         return r.arrayBuffer();
       })
-      .then((b) => !cancelled && setBuffer(b))
+      .then((b) => {
+        if (cancelled) return;
+        assertDocxWithinBudget(b);
+        setBuffer(b);
+      })
       .catch((e) => {
         if (!cancelled) {
           setBuffer(null);

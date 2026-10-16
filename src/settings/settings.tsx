@@ -336,10 +336,12 @@ function applySettings(settings: Settings) {
   lastAppliedVars = vars;
   root.setAttribute("data-theme", theme.mode);
   // Remember the ink color so index.html can paint it before the bundle loads (no white flash).
-  try {
-    localStorage.setItem("vr.lastInk", t.ink);
-  } catch {
-    /* ignore */
+  if (previous?.["--ink"] !== vars["--ink"]) {
+    try {
+      localStorage.setItem("vr.lastInk", t.ink);
+    } catch {
+      /* ignore */
+    }
   }
 }
 

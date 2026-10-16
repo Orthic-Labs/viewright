@@ -1,8 +1,16 @@
-﻿import { readRelativeAsset } from "../../state/tauriBridge";
+﻿import { toast } from "@rightkit/platform-ui/headless";
+import { readRelativeAsset } from "../../state/tauriBridge";
 
 // Cap how many sibling assets one preview will inline, so a pathological page can't fan out into
 // thousands of backend reads.
 const MAX_INLINE = 250;
+/** Aggregate cap on inlined base64 characters across one preview build (assets are also capped at
+ *  8 MiB each in Rust). 250 assets x 8 MiB could otherwise build a ~2 GB srcdoc string. 64 MiB of
+ *  base64 (~48 MiB of files) covers a page with dozens of full-size photos; past it the remaining
+ *  assets stay unavailable and the user is told. */
+export const MAX_INLINE_TOTAL_BASE64_CHARS = 64 * 1024 * 1024;
+/** Concurrent asset reads in flight; bounds IPC fan-out and how much can overshoot the cap. */
+export const INLINE_CONCURRENCY = 8;
 
 /** The app's current color scheme (from <html data-theme>), so an iframe's empty document canvas
  *  matches the app instead of defaulting to white on mount. */
@@ -171,6 +179,46 @@ function decodeBase64Utf8(b64: string): string {
 
 interface Budget {
   n: number;
+  bytes: number;
+  exceeded: boolean;
+}
+
+/** Read one asset against the aggregate budget. Once the cap is hit every later read short-circuits
+ *  to null without touching IPC (the cancellation), and the over-cap asset itself is discarded. */
+async function readBudgeted(
+  budget: Budget,
+  docPath: string,
+  rel: string,
+  rootPath?: string,
+  siteToken?: string,
+): Promise<{ mime: string; base64: string } | null> {
+  if (budget.exceeded) return null;
+  const asset = await readRelativeAsset(docPath, rel, rootPath, siteToken);
+  if (!asset || budget.exceeded) return null;
+  budget.bytes += asset.base64.length;
+  if (budget.bytes > MAX_INLINE_TOTAL_BASE64_CHARS) {
+    budget.exceeded = true;
+    return null;
+  }
+  return asset;
+}
+
+/** Map with bounded concurrency; stops dispatching new items once the budget is exceeded. */
+async function mapBudgeted<T, R>(
+  items: T[],
+  budget: Budget,
+  fn: (item: T) => Promise<R>,
+): Promise<(R | undefined)[]> {
+  const out: (R | undefined)[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length && !budget.exceeded) {
+      const i = next++;
+      out[i] = await fn(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(INLINE_CONCURRENCY, items.length) }, worker));
+  return out;
 }
 
 function escapeSvgText(text: string): string {
@@ -220,8 +268,8 @@ async function inlineCssUrls(
 ): Promise<string> {
   const urlRe = /url\(\s*(['"]?)([^'")]+)\1\s*\)/gi;
   const seen = new Map<string, string>(); // raw ref → data URI (dedupe repeated refs)
-  // Phase 1 (sync): decide, in document order, which unique refs are within the remaining shared
-  // budget — identical decision to the old sequential loop. Phase 2 fetches them concurrently; only
+  // Sync pass: decide, in document order, which unique refs are within the remaining shared
+  // budget — identical decision to the old sequential loop. The fetch pass runs them concurrently; only
   // the IPC round-trips are parallelized, not the budget/dedupe bookkeeping.
   const toFetch: { raw: string; readPath: string }[] = [];
   const queued = new Set<string>();
@@ -238,12 +286,10 @@ async function inlineCssUrls(
     toFetch.push({ raw, readPath });
   }
   budget.n += toFetch.length;
-  await Promise.all(
-    toFetch.map(async ({ raw, readPath }) => {
-      const asset = await readRelativeAsset(docPath, readPath, rootPath, siteToken);
-      if (asset) seen.set(raw, `data:${asset.mime};base64,${asset.base64}`);
-    }),
-  );
+  await mapBudgeted(toFetch, budget, async ({ raw, readPath }) => {
+    const asset = await readBudgeted(budget, docPath, readPath, rootPath, siteToken);
+    if (asset) seen.set(raw, `data:${asset.mime};base64,${asset.base64}`);
+  });
   if (seen.size === 0) return css;
   return css.replace(urlRe, (whole, _q, ref) => {
     const data = seen.get(String(ref).trim());
@@ -267,7 +313,7 @@ export async function buildPreviewHtml(
   siteRoot?: SiteRootGrant | null,
 ): Promise<string> {
   if (!docPath || typeof DOMParser === "undefined") return rawHtml;
-  const budget: Budget = { n: 0 };
+  const budget: Budget = { n: 0, bytes: 0, exceeded: false };
   const doc = new DOMParser().parseFromString(rawHtml, "text/html");
   for (const image of Array.from(doc.querySelectorAll("img[src]"))) {
     image.setAttribute("data-vr-authored-src", image.getAttribute("src") ?? "");
@@ -291,8 +337,8 @@ export async function buildPreviewHtml(
   const siteToken = baseHref ? siteRoot?.token : undefined;
 
   // Each eligible <img> consumes its own budget unit (no dedupe — matches the original loop, which
-  // never deduped by src). Phase 1 decides which elements are in-budget synchronously (document
-  // order, identical to the sequential version); phase 2 fetches them concurrently and mutates each
+  // never deduped by src). The sync pass decides which elements are in-budget (document
+  // order, identical to the sequential version); the fetch pass runs them concurrently and mutates each
   // element independently, so execution order can't change the result.
   {
     const jobs: { el: Element; src: string; readPath: string }[] = [];
@@ -310,9 +356,8 @@ export async function buildPreviewHtml(
       jobs.push({ el: img, src, readPath });
     }
     budget.n += jobs.length;
-    await Promise.all(
-      jobs.map(async ({ el, src, readPath }) => {
-        const asset = await readRelativeAsset(docPath, readPath, rootPath, siteToken);
+    await mapBudgeted(jobs, budget, async ({ el, src, readPath }) => {
+        const asset = await readBudgeted(budget, docPath, readPath, rootPath, siteToken);
         if (asset) el.setAttribute("src", `data:${asset.mime};base64,${asset.base64}`);
         else if (!baseHref) {
           // Only claim failure when nothing else can resolve this ref. With a base in place the
@@ -321,8 +366,7 @@ export async function buildPreviewHtml(
           el.setAttribute("src", brokenImageDataUri(src, el.getAttribute("alt")));
           el.setAttribute("data-vr-missing-src", src);
         }
-      }),
-    );
+    });
   }
 
   // Media is streamed, never inlined, whenever a base exists: base64 in a `data:` URI cannot be
@@ -340,12 +384,10 @@ export async function buildPreviewHtml(
       jobs.push({ el: media, src });
     }
     budget.n += jobs.length;
-    await Promise.all(
-      jobs.map(async ({ el, src }) => {
-        const asset = await readRelativeAsset(docPath, joinRel("", src), rootPath, siteToken);
-        if (asset) el.setAttribute("src", `data:${asset.mime};base64,${asset.base64}`);
-      }),
-    );
+    await mapBudgeted(jobs, budget, async ({ el, src }) => {
+      const asset = await readBudgeted(budget, docPath, joinRel("", src), rootPath, siteToken);
+      if (asset) el.setAttribute("src", `data:${asset.mime};base64,${asset.base64}`);
+    });
   }
 
   // Stylesheets: phase 1 decides (sync, document order) which <link>s are in-budget for their OWN
@@ -369,13 +411,13 @@ export async function buildPreviewHtml(
       jobs.push({ el: link, href, readPath });
     }
     budget.n += jobs.length;
-    const fetched = await Promise.all(
-      jobs.map(async (job) => ({
-        ...job,
-        asset: await readRelativeAsset(docPath, job.readPath, rootPath, siteToken),
-      })),
-    );
-    for (const { el, readPath, asset } of fetched) {
+    const fetchedRaw = await mapBudgeted(jobs, budget, async (job) => ({
+      ...job,
+      asset: await readBudgeted(budget, docPath, job.readPath, rootPath, siteToken),
+    }));
+    for (const entry of fetchedRaw) {
+      if (!entry) continue; // never dispatched: cap hit first, so the <link> is left as authored
+      const { el, readPath, asset } = entry;
       if (!asset) {
         // Same reasoning as images: with a base, the <link> can still resolve through the protocol,
         // so removing it would strip styling the WebView was about to load.
@@ -413,5 +455,15 @@ export async function buildPreviewHtml(
     );
   }
 
+  if (budget.exceeded) {
+    try {
+      toast(
+        "This page's local assets exceed the preview size budget; remaining images and styles were not loaded.",
+        "error",
+      );
+    } catch {
+      /* toast host unavailable (tests / early boot) */
+    }
+  }
   return `<!doctype html>${doc.documentElement.outerHTML}`;
 }

@@ -92,7 +92,14 @@ impl PathBroker {
 
     /// Revoke a previously-granted path (its last tab closed); stream tokens for it die with it.
     pub fn revoke_path(&self, display: &str) -> Result<(), String> {
-        self.0.revoke_path(display).map_err(text)
+        self.0.revoke_path(display).map_err(text)?;
+        // Upstream compares display strings case-sensitively off Windows, so on a case-insensitive
+        // macOS volume a differently-cased display survives. Revoke the on-disk spelling too.
+        #[cfg(target_os = "macos")]
+        if let Ok(canonical) = std::fs::canonicalize(display) {
+            self.0.revoke_path(&rk::path_to_string(&canonical)).map_err(text)?;
+        }
+        Ok(())
     }
 
     /// Exchange a recent-file token for a grant. One-shot: the token is consumed on use.

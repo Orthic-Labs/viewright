@@ -96,7 +96,7 @@ export function useHtmlDocumentBridge({
         typeof data.y === "number"
       ) {
         scrollYRef.current = data.y;
-        onPreviewScrollRef.current?.(data.y); // persist to App's durable per-tab store (Phase 1)
+        onPreviewScrollRef.current?.(data.y); // persist to App's durable per-tab store
         return;
       }
       if (isInteractiveZoomMessage(event.data, sessionId)) {
