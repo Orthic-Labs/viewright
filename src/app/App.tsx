@@ -134,7 +134,7 @@ export function App() {
     onPdfViewState,
   } = viewState;
   const library = useLibrary(openDocs);
-  const { recents, pinnedPaths, pinnedEntries, onTogglePin, onTogglePinDir, onClearRecents } =
+  const { recents, pinnedPaths, pinnedEntries, onTogglePin, onTogglePinDir, onClearRecents, onHistoryPurged } =
     library;
   const docs = useDocuments({ tabs, viewState, library, blockDrafts });
   const {
@@ -1164,6 +1164,7 @@ export function App() {
       <AppDialogs
         settingsOpen={settingsOpen}
         onCloseSettings={() => setSettingsOpen(false)}
+        onHistoryPurged={onHistoryPurged}
         paletteOpen={paletteOpen}
         paletteItems={paletteItems}
         onClosePalette={() => setPaletteOpen(false)}

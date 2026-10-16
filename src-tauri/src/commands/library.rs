@@ -66,6 +66,17 @@ pub async fn clear_recent(app: AppHandle) -> Result<(), ViewRightError> {
 }
 
 #[tauri::command]
+pub async fn purge_user_paths(app: AppHandle) -> Result<(), ViewRightError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<Db>()
+            .purge_user_paths()
+            .map_err(ViewRightError::from)
+    })
+    .await
+    .map_err(|e| ViewRightError::Other(e.to_string()))?
+}
+
+#[tauri::command]
 pub async fn is_pinned_path(path: String, app: AppHandle) -> Result<bool, ViewRightError> {
     tauri::async_runtime::spawn_blocking(move || {
         let path = app

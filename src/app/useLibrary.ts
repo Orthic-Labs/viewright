@@ -85,7 +85,14 @@ export function useLibrary(openDocs: LoadedDocument[]) {
     setRecents([]);
   }, []);
 
+  const onHistoryPurged = useCallback(() => {
+    setRecents([]);
+    setPinnedEntries([]);
+    setPinnedPaths(new Set());
+  }, []);
+
   return {
+    onHistoryPurged,
     recents,
     pinnedPaths,
     pinnedEntries,

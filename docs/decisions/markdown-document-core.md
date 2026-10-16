@@ -94,3 +94,6 @@ core is an internal pipeline detail.
   work, never silently.
 - The `MarkdownDocumentCore` name is reserved; downstream packets must
   not introduce a competing identifier under the same name.
+## Packet 12 addendum
+
+Raw HTML in Markdown renders only through `security/sanitizeMarkdownHtml.ts` (DOMPurify, private instance) when the opt-in `markdownSafeHtml` setting is on. Invariants: `docs/MARKDOWN_SECURITY_INVARIANTS.md`.

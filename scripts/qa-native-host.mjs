@@ -394,6 +394,12 @@ const HOST_SOURCE = (config) => `(() => {
     rollback_markdown_asset: () => true,
     read_clipboard_content: () => host.clipboard,
     load_session: () => host.session,
+    purge_user_paths: () => {
+      host.recents = [];
+      host.session = [];
+      host.purgeCalls = (host.purgeCalls ?? 0) + 1;
+      return null;
+    },
     save_session: ({ tabs }) => { host.sessionSaves.push(tabs); return null; },
     save_setup_recovery: ({ snapshot }) => {
       host.setupSaves.push(snapshot);

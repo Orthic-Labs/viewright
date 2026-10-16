@@ -61,6 +61,15 @@ export function saveSessionOrdered(tabs: Array<[string, boolean]>): void {
   })();
 }
 
+/** Drop any queued session snapshot and wait for the in-flight native write to finish, so a purge
+ * cannot be followed by a stale write that resurrects deleted rows. The next normal save writes the
+ * current tabs only. */
+export async function drainSessionSaves(): Promise<void> {
+  sessionSaveNext = null;
+  while (sessionSaveRunning) await new Promise((r) => setTimeout(r, 10));
+  sessionSaveNext = null;
+}
+
 function safelyUnlisten(listener: () => void): void {
   try {
     // Tauri's dev bridge can return a rejecting thenable despite listener typing as void.

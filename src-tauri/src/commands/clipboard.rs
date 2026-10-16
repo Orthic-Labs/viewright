@@ -179,3 +179,78 @@ pub fn qa_stage_board(args: &str) -> Result<String, String> {
     write(&Board::Named(name.to_owned()), &content)?;
     Ok(serde_json::json!({ "staged": name }).to_string())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn json(content: ClipboardContent) -> serde_json::Value {
+        serde_json::to_value(content).expect("serialize")
+    }
+
+    #[test]
+    fn files_serialize_with_kind_tag() {
+        let v = json(ClipboardContent::Files {
+            paths: vec!["/a/b.txt".into(), "/c.md".into()],
+        });
+        assert_eq!(v["kind"], "files");
+        assert_eq!(v["paths"][1], "/c.md");
+    }
+
+    #[test]
+    fn image_text_and_empty_serialize_with_kind_tag() {
+        let v = json(ClipboardContent::Image { path: "/t/x.bmp".into() });
+        assert_eq!(v["kind"], "image");
+        assert_eq!(v["path"], "/t/x.bmp");
+        let v = json(ClipboardContent::Text { text: "hi".into() });
+        assert_eq!(v["kind"], "text");
+        assert_eq!(v["text"], "hi");
+        let v = json(ClipboardContent::Empty);
+        assert_eq!(v, serde_json::json!({ "kind": "empty" }));
+    }
+
+    #[test]
+    fn clipboard_item_none_maps_to_empty() {
+        let v = json(ClipboardItem::None.into());
+        assert_eq!(v["kind"], "empty");
+    }
+
+    #[test]
+    fn clipboard_item_variants_map_through() {
+        let v = json(ClipboardItem::Files { paths: vec!["/p".into()] }.into());
+        assert_eq!((v["kind"].as_str(), v["paths"][0].as_str()), (Some("files"), Some("/p")));
+        let v = json(ClipboardItem::Image { path: "/i.bmp".into() }.into());
+        assert_eq!((v["kind"].as_str(), v["path"].as_str()), (Some("image"), Some("/i.bmp")));
+        let v = json(ClipboardItem::Text { text: "t".into() }.into());
+        assert_eq!((v["kind"].as_str(), v["text"].as_str()), (Some("text"), Some("t")));
+    }
+
+    #[cfg(all(vr_control_plugin, target_os = "macos"))]
+    #[test]
+    fn qa_control_args_extracts_args_or_passes_through() {
+        assert_eq!(qa_control_args(r#"{"name":"x","args":"board-1"}"#), "board-1");
+        assert_eq!(qa_control_args("plain-board"), "plain-board");
+        assert_eq!(qa_control_args(r#"{"name":"x"}"#), r#"{"name":"x"}"#);
+    }
+
+    #[cfg(all(vr_control_plugin, target_os = "macos"))]
+    #[test]
+    fn qa_stage_board_refuses_non_qa_names() {
+        for args in [
+            r#"{"board":"Apple CFPasteboard general"}"#,
+            r#"{"board":"other"}"#,
+            r#"{}"#,
+            "not json",
+        ] {
+            assert!(qa_stage_board(args).is_err(), "{args}");
+        }
+    }
+
+    #[cfg(all(vr_control_plugin, target_os = "macos"))]
+    #[test]
+    fn qa_png_has_signature_and_iend() {
+        let png = qa_png();
+        assert_eq!(&png[..8], &[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]);
+        assert_eq!(&png[png.len() - 8..png.len() - 4], b"IEND");
+    }
+}

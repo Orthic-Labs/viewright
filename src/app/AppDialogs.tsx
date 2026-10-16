@@ -21,6 +21,7 @@ import type { HtmlConfirmState, HtmlConflictState } from "./useHtmlSession";
 export function AppDialogs({
   settingsOpen,
   onCloseSettings,
+  onHistoryPurged,
   paletteOpen,
   paletteItems,
   onClosePalette,
@@ -63,6 +64,7 @@ export function AppDialogs({
 }: {
   settingsOpen: boolean;
   onCloseSettings: () => void;
+  onHistoryPurged: () => void;
   paletteOpen: boolean;
   paletteItems: PaletteItem[];
   onClosePalette: () => void;
@@ -105,7 +107,7 @@ export function AppDialogs({
 }) {
   return (
     <>
-      {settingsOpen && <SettingsPanel onClose={onCloseSettings} />}
+      {settingsOpen && <SettingsPanel onClose={onCloseSettings} onHistoryPurged={onHistoryPurged} />}
       {paletteOpen && <CommandPalette items={paletteItems} onClose={onClosePalette} />}
       {helpOpen && <ShortcutHelp onClose={onCloseHelp} />}
       {openUrlDialog && <OpenUrlDialog onOpen={onOpenUrlSubmit} onCancel={onCloseOpenUrlDialog} />}

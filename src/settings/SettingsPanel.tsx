@@ -32,7 +32,13 @@ const SECTION_SUBTITLES: Record<SectionId, string> = {
   privacy: "Choose what ViewRight remembers on this device.",
 };
 
-export function SettingsPanel({ onClose }: { onClose: () => void }) {
+export function SettingsPanel({
+  onClose,
+  onHistoryPurged,
+}: {
+  onClose: () => void;
+  onHistoryPurged?: () => void;
+}) {
   const [section, setSection] = useState<SectionId>("about");
   const dialogRef = useRef<HTMLDivElement>(null);
   const showFileAssociations = (isMac() || isWindows()) && (inTauri() || isBrowserQaMode());
@@ -140,7 +146,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           {section === "theme" && <ThemeSection />}
           {section === "typography" && <TypographySection />}
           {section === "editor" && <EditorSection />}
-          {section === "privacy" && <PrivacySection />}
+          {section === "privacy" && <PrivacySection onHistoryPurged={onHistoryPurged} />}
           {section === "files" && <FileAssociationsSection />}
           {section === "diagnostics" && <DiagnosticsSection />}
           {section === "about" && <AboutSection />}

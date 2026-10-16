@@ -107,7 +107,7 @@ The command palette, menus, sidebar, and settings are shell features. Format pan
 | Format | Surface | Engine |
 |---|---|---|
 | TXT and code-like text | source editor | CodeMirror 6 |
-| Markdown/MDX | rendered hybrid editor plus source | `MarkdownDocumentCore`, ProseMirror projection, unified/remark, CodeMirror |
+| Markdown/MDX | rendered hybrid editor plus source; opt-in Safe HTML preview | `MarkdownDocumentCore`, ProseMirror projection, unified/remark, CodeMirror, DOMPurify (`security/sanitizeMarkdownHtml.ts`, see [invariants](MARKDOWN_SECURITY_INVARIANTS.md)) |
 | HTML | interactive preview, safe preview, Safe scoped block editor, source drawer | sandboxed iframe, sanitized ProseMirror projection, DOMPurify, CodeMirror |
 | Web URL (http/https, including localhost) | live preview | sandboxed iframe plus device-width chrome |
 | PDF | viewer plus inline text/annotation editing | pdf.js display/editor layers, decoder WASM served at `/pdfjs/`, & Rust/lopdf sparse text mutation |

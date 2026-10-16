@@ -152,3 +152,29 @@ fn font_family_from_registry_name(name: &str) -> Option<String> {
         Some(family)
     }
 }
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::font_family_from_registry_name;
+
+    #[test]
+    fn strips_type_suffix_and_style_words() {
+        assert_eq!(
+            font_family_from_registry_name("Arial Bold Italic (TrueType)").as_deref(),
+            Some("Arial")
+        );
+        assert_eq!(
+            font_family_from_registry_name("Segoe UI Semibold (TrueType)").as_deref(),
+            Some("Segoe UI")
+        );
+    }
+
+    #[test]
+    fn strips_at_prefix_and_rejects_empty() {
+        assert_eq!(
+            font_family_from_registry_name("@Meiryo (TrueType)").as_deref(),
+            Some("Meiryo")
+        );
+        assert_eq!(font_family_from_registry_name("   "), None);
+    }
+}

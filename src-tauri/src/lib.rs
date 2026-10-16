@@ -697,6 +697,7 @@ pub fn run() {
             commands::save_session,
             commands::load_session,
             commands::clear_session,
+            commands::purge_user_paths,
             setup_recovery::save_setup_recovery,
             setup_recovery::load_setup_recovery,
             setup_recovery::clear_setup_recovery,

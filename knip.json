@@ -31,10 +31,8 @@
     "@eigenpal/docx-editor-i18n",
     "@radix-ui/react-select",
     "clsx",
-    "docxtemplater",
     "jscpd",
     "knip",
-    "pizzip",
     "sonner",
     "tailwindcss",
     "xml-js"

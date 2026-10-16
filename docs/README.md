@@ -25,6 +25,7 @@ Operational appendices:
 - [Signing](SIGNING.md) - Windows code signing and macOS Developer ID/notarization setup.
 - [Mac Release Handoff](MAC-RELEASE-HANDOFF.md) - Mac-specific build, signing, notarization, and runtime verification packet.
 - [HTML Security Invariants](HTML_SECURITY_INVARIANTS.md) - the opaque-origin sandbox wall + browser-parity CSP for interactive HTML; runtime invariants, not "hardening" suggestions.
+- [Markdown Security Invariants](MARKDOWN_SECURITY_INVARIANTS.md) - Safe HTML sanitizer allowlist, URL/image rules & their tests.
 - [PDF Editor Architecture](PDF-EDITOR-ARCHITECTURE.md) - horizon router & locked PDF editing decisions.
 - [PDF Editor, Current Implementation Contract](PDF-EDITOR-NOW.md) - current PDF-editing scope (the file labels it "Setapp"; no Setapp integration or distribution exists in the source or configs), source graph, edit session, font pipeline, sparse Save protocol, migration, & acceptance.
 - [PDF Editor — Later](pending/PDF-EDITOR-LATER.md) - deferred PDF capabilities that do not block current delivery.

@@ -461,6 +461,25 @@ impl Db {
         Ok(())
     }
 
+    /// Privacy purge: delete every stored document path (recents with their view state, the saved
+    /// session tabs, and pins) in one transaction, then overwrite freed pages (`secure_delete`) and
+    /// truncate the WAL so no path string survives in the database file or its sidecar. `settings_kv`
+    /// is deliberately untouched: it holds preferences, not history.
+    pub fn purge_user_paths(&self) -> rusqlite::Result<()> {
+        let mut conn = self.conn();
+        conn.execute_batch("PRAGMA secure_delete = ON;")?;
+        let tx = conn.transaction()?;
+        tx.execute("DELETE FROM recent_files", [])?;
+        tx.execute("DELETE FROM session_tabs", [])?;
+        tx.execute("DELETE FROM pinned_files", [])?;
+        tx.commit()?;
+        if conn.path().is_some_and(|p| !p.is_empty()) {
+            // Returns a (busy, log, checkpointed) row; read and ignore it.
+            conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
+        }
+        Ok(())
+    }
+
     /// Generic key/value mirror. Today's only caller is the settings durability lane (key =
     /// "vr.settings.v1"), but the kv shape leaves room for future durable-mirror callers without
     /// another migration.
@@ -503,5 +522,82 @@ mod degraded_tests {
     fn in_memory_fallback_marks_persistence_degraded() {
         Db::open_in_memory().expect("in-memory db");
         assert!(persistence_degraded());
+    }
+}
+
+#[cfg(test)]
+mod migration_and_purge_tests {
+    use super::*;
+
+    const SCHEMA_V4: &str = include_str!("../qa-e2e/fixtures/schema-v4.sql");
+    const SCHEMA_V5: &str = include_str!("../qa-e2e/fixtures/schema-v5.sql");
+
+    fn migrate_fixture(sql: &str) -> Db {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(sql).unwrap();
+        // Rows a real old install would hold, written with the old schema.
+        conn.execute(
+            "INSERT INTO recent_files (path, display_name, format, opened_at) VALUES ('/old/a.md','a.md','md',1)",
+            [],
+        )
+        .unwrap();
+        conn.execute("INSERT INTO session_tabs (sort_order, path, active) VALUES (0,'/old/a.md',1)", [])
+            .unwrap();
+        conn.execute(
+            "INSERT INTO pinned_files (path, display_name, format, sort_order, pinned_at) VALUES ('/old/p.md','p.md','md',1,1)",
+            [],
+        )
+        .unwrap();
+        Db::init(conn).expect("migrate old schema")
+    }
+
+    #[test]
+    fn oldest_and_current_fixtures_migrate_forward_keeping_rows() {
+        for sql in [SCHEMA_V4, SCHEMA_V5] {
+            let db = migrate_fixture(sql);
+            let versions: i64 = db
+                .conn()
+                .query_row("SELECT MAX(version) FROM _migrations", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(versions, 5);
+            assert_eq!(db.list_recent(10).unwrap().len(), 1);
+            assert_eq!(db.load_session().unwrap(), vec![("/old/a.md".to_string(), true)]);
+            let pins = db.list_pins().unwrap();
+            assert_eq!(pins.len(), 1);
+            assert_eq!(pins[0].kind, "file");
+        }
+    }
+
+    #[test]
+    fn purge_leaves_no_path_strings_in_memory_db() {
+        let db = migrate_fixture(SCHEMA_V4);
+        db.settings_set("vr.settings.v1", "{\"theme\":\"dark\"}").unwrap();
+        db.purge_user_paths().unwrap();
+        assert!(db.list_recent(10).unwrap().is_empty());
+        assert!(db.load_session().unwrap().is_empty());
+        assert!(db.list_pins().unwrap().is_empty());
+        assert!(db.settings_get("vr.settings.v1").unwrap().is_some());
+    }
+
+    #[test]
+    fn purge_scrubs_database_file_and_wal_bytes() {
+        let dir = std::env::temp_dir().join(format!("vr-purge-{}-{}", std::process::id(), now()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("viewright.db");
+        let marker = "/Users/secret-person/PII-MARKER-7731/doc.md";
+        {
+            let db = Db::open_at(&Db::options(&path)).expect("open");
+            db.record_recent(marker, "doc.md", "md").unwrap();
+            db.save_session(&[(marker, true)]).unwrap();
+            db.toggle_pin(marker, "doc.md", "md").unwrap();
+            db.purge_user_paths().unwrap();
+            let bytes = std::fs::read(&path).unwrap();
+            assert!(!bytes.windows(10).any(|w| w == b"PII-MARKER"), "db file kept a path");
+            let wal = path.with_extension("db-wal");
+            if let Ok(b) = std::fs::read(&wal) {
+                assert!(!b.windows(10).any(|w| w == b"PII-MARKER"), "wal kept a path");
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

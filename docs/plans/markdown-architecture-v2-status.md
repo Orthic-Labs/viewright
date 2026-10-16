@@ -293,9 +293,8 @@ is wrong, not the authority.
 - Owns: `src/documents/markdown/security/` module
 - Authority files touched: none
 - Files created: 1 source + 1 test = 2 files
-- Lines added: ~140
 - Verification:
-  - `pnpm vitest run src/documents/markdown/security/` — 11/11 pass
+  - Module and test written 2026-10-16 (the earlier "11/11 pass" entry was not backed by the tree); test run pending in the owner chat: `pnpm vitest run src/documents/markdown/security/`
 - Notes: `sanitizeMarkdownHtml` strips forbidden tags (script,
   iframe, object, embed, form, etc.), inline event handlers, and
   dangerous URI schemes (javascript:, data:text/html,
@@ -389,11 +388,10 @@ asked to close the gap. The closure landed:
   `.next` / `.cache` / `.turbo` / `.parcel-cache` / `.DS_Store`,
   enforces 1 000 files / 20 MiB total / 2 MiB per-file caps.
   Extracts a best-effort title from the first H1.
-- `src-tauri/src/commands/markdown_analysis_orchestrator.rs` —
-  `run_markdown_analysis` command. Scaffold for future Rust-side
-  long-running validators (KaTeX / Mermaid / highlight.js); the
-  TS layer's `analyzeMarkdown` continues to own the deterministic
-  rules and merges its results into the Rust-side envelope.
+- No Rust analysis orchestrator. Analysis is TypeScript-only by design
+  (see lines 179-181): ANA-004 is met by
+  `src/documents/markdown/analysis/markdownAnalysisOrchestrator.ts`, and
+  there is no `run_markdown_analysis` Rust command.
 - `src-tauri/Cargo.toml` — adds `sha2 = "0.10"` and
   `walkdir = "2"`.
 - `src-tauri/src/commands.rs` + `lib.rs` — registers

@@ -57,6 +57,10 @@ Built:
 - rich toolbar: H1-H6, bold, italic, strikethrough, inline code, semantic `==highlight==`, bullet,
   ordered, and task lists, quote, link, image, fenced code, math, Mermaid, and insert menu
 - GitHub-style tables, task lists, heading anchors, and slug de-dupe
+- opt-in Safe HTML (setting off by default): raw HTML in Markdown renders through an allowlist
+  sanitizer that removes scripts, frames, forms, SVG/MathML, event handlers, inline style and
+  dangerous URL schemes; only local relative images load, via brokered reads (remote images blocked);
+  invariants in [MARKDOWN_SECURITY_INVARIANTS.md](MARKDOWN_SECURITY_INVARIANTS.md), tests not yet run
 - YAML frontmatter
 - smart typography in the live view and in HTML export: straight quotes show as curly quotes, `--` as an em dash and `...` as an ellipsis; the saved Markdown keeps the characters as typed
 - footnotes and backlinks

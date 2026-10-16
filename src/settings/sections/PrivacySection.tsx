@@ -1,12 +1,32 @@
 import { useState } from "react";
+import { toast } from "@rightkit/platform-ui/headless";
+import { drainSessionSaves } from "../../app/useDocumentRuntimeEffects";
+import { ModalShell } from "../../app/ModalShell";
+import { purgeUserPaths } from "../../state/tauriBridge";
 import { clearAllDiagnostics, collectDiagnosticsText } from "../../state/diagnostics";
 import { useSettings } from "../settings";
 import { Section, Segmented } from "../SettingsPanelControls";
 
-export function PrivacySection() {
+export function PrivacySection({ onHistoryPurged }: { onHistoryPurged?: () => void } = {}) {
   const { settings, update } = useSettings();
   const [cleared, setCleared] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [confirmPurge, setConfirmPurge] = useState(false);
+  const [purging, setPurging] = useState(false);
+  const runPurge = async () => {
+    setPurging(true);
+    try {
+      await drainSessionSaves();
+      await purgeUserPaths();
+      onHistoryPurged?.();
+      toast("History cleared", "success");
+    } catch {
+      toast("Couldn't clear history", "error");
+    } finally {
+      setPurging(false);
+      setConfirmPurge(false);
+    }
+  };
   return (
     <>
       <Section title="Session restore">
@@ -62,9 +82,42 @@ export function PrivacySection() {
         >
           Clear diagnostic log
         </button>
+        <button
+          type="button"
+          onClick={() => setConfirmPurge(true)}
+          className="vr-press vr-focus ml-2 rounded border border-line px-3 py-1.5 font-sans text-xs text-muted hover:border-danger/60 hover:text-paper"
+        >
+          Clear all history
+        </button>
         {copied && <span className="ml-3 font-mono text-xs text-copper-hi">copied</span>}
         {cleared && <span className="ml-3 font-mono text-xs text-copper-hi">cleared</span>}
       </Section>
+      {confirmPurge && (
+        <ModalShell label="Clear all history?" onClose={() => setConfirmPurge(false)} role="alertdialog">
+          <p className="mb-1 font-serif text-lg font-semibold text-paper">Clear all history?</p>
+          <p className="mb-5 text-sm text-muted">
+            This removes recent files, the saved open-tab session and pinned files. Your settings are
+            not changed.
+          </p>
+          <div className="flex justify-end gap-2 font-sans text-xs">
+            <button
+              type="button"
+              onClick={() => setConfirmPurge(false)}
+              className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={purging}
+              onClick={() => void runPurge()}
+              className="vr-press vr-focus rounded border border-danger/60 px-3 py-1.5 text-paper"
+            >
+              Clear history
+            </button>
+          </div>
+        </ModalShell>
+      )}
     </>
   );
 }

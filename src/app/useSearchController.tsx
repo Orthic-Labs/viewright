@@ -27,6 +27,11 @@ export function useSearchController(
   const activePathRef = useRef(activePath);
   activePathRef.current = activePath;
   const crossDocRef = useRef<SearchProvider | null>(null);
+  // Latest state mirrors for callbacks that must keep a stable identity across a find session.
+  const searchProviderRef = useRef<SearchProvider | null>(null);
+  searchProviderRef.current = searchProvider;
+  const findStateRef = useRef(findState);
+  findStateRef.current = findState;
 
   // A viewer registers (provider) / unregisters (null) its OWN path. If it's the active tab, it also
   // becomes the live provider immediately.
@@ -83,21 +88,24 @@ export function useSearchController(
   const canOpenFind =
     !!searchProvider || (!!active?.format && EARLY_FIND_FORMATS.has(active.format));
   const canCrossDoc = !!openDocs && openDocs.length >= 2;
+  // closeFind/toggleFind read live state through refs, so their identities stay stable for the
+  // whole find session instead of changing on every provider or open/replace transition.
   const closeFind = useCallback(() => {
     setFindState((current) => ({ ...current, open: false }));
     crossDocRef.current?.close();
     crossDocRef.current = null;
-    searchProvider?.close();
-  }, [searchProvider]);
+    searchProviderRef.current?.close();
+  }, []);
   const toggleFind = useCallback(
     (replace: boolean) => {
-      if (findState.open && findState.replace === replace) {
+      const current = findStateRef.current;
+      if (current.open && current.replace === replace) {
         closeFind();
         return;
       }
       setFindState({ open: true, replace });
     },
-    [closeFind, findState],
+    [closeFind],
   );
 
   const findBarEl: ReactNode =

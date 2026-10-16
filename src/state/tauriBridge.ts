@@ -819,6 +819,12 @@ export async function clearSession(): Promise<void> {
   await invoke("clear_session");
 }
 
+/** Delete recent files, saved session tabs and pins (not settings) from the native database. */
+export async function purgeUserPaths(): Promise<void> {
+  if (!inTauri()) return;
+  await invoke("purge_user_paths");
+}
+
 export async function saveSetupRecovery(snapshot: string): Promise<void> {
   if (!inTauri()) return;
   await invoke("save_setup_recovery", { snapshot });
