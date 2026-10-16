@@ -124,6 +124,9 @@ importers:
       clsx:
         specifier: 2.1.1
         version: 2.1.1
+      docxtemplater:
+        specifier: 3.69.3
+        version: 3.69.3
       dompurify:
         specifier: ^3.4.16
         version: 3.4.16
@@ -148,6 +151,9 @@ importers:
       pdfjs-dist:
         specifier: ^6.3.289
         version: 6.3.289(patch_hash=6fc56dff466237aed01c62b1a361e6b69a4e9ab5a2979a45027788907edc1e17)
+      pizzip:
+        specifier: 3.2.0
+        version: 3.2.0
       prosemirror-commands:
         specifier: 1.7.2
         version: 1.7.2
