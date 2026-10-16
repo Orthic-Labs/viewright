@@ -448,7 +448,9 @@ export function useDocumentWatcher({
         void fileFingerprint(path)
           .then((cur) => {
             if (cur && cur.mtimeMs === prev.mtimeMs && cur.size === prev.size) return;
-            if (selfSavedAtStart && !options.replayDeferred) return;
+            // The stored fingerprint is the post-write one (the saver drops it when it could not
+            // refresh), so a differing live fingerprint is an external write even inside the
+            // self-save echo window; only the no-fingerprint fast path below trusts the window.
             applyReloadForPath(path);
           })
           .catch(() => applyReloadForPath(path));

@@ -124,6 +124,7 @@ function useHarness() {
     pdfSaversRef,
     pdfSavePlansRef,
     pdfDirtyRef,
+    fingerprints,
   };
 }
 
@@ -252,4 +253,21 @@ describe("useDocumentSaver", () => {
       expect(result.current.pdfDirtyRef.current.has(pdf.path)).toBe(true);
     },
   );
+  it("drops the pre-write fingerprint when the post-save refresh misses", async () => {
+    vi.mocked(fileFingerprint).mockResolvedValueOnce(null);
+    const { result } = renderHook(() => useHarness());
+    result.current.fingerprints.current.set(FILE, { mtimeMs: 1, size: 1 });
+    await act(async () => {
+      await result.current.saver.onSave(result.current.openDocs[0], { silent: true });
+    });
+    expect(result.current.fingerprints.current.has(FILE)).toBe(false);
+  });
+
+  it("records the post-write fingerprint after an in-place save", async () => {
+    const { result } = renderHook(() => useHarness());
+    await act(async () => {
+      await result.current.saver.onSave(result.current.openDocs[0], { silent: true });
+    });
+    expect(result.current.fingerprints.current.get(FILE)).toEqual({ mtimeMs: 2, size: 5 });
+  });
 });

@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { LoadedDocument } from "../documents/types";
 import { useDocumentTabs } from "./useDocumentTabs";
 import { useDocumentWatcher } from "./useDocumentWatcher";
+import { fileFingerprint } from "../state/tauriBridge";
 
 const FILE_A = "D:\\docs\\a.txt";
 
@@ -136,6 +137,53 @@ describe("useDocumentWatcher", () => {
 
     await act(async () => {
       rerender({ pendingSavePaths: new Set() });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(result.current.conflict).toBeNull();
+  });
+  // Two-writer repro: our save stamped fingerprint {1,10}; an external editor wrote {2,11} inside
+  // the 500 ms self-save echo window. The watcher must not mistake it for our own echo.
+  const seedSavedDoc = (result: ReturnType<typeof useHarness>) => {
+    act(() => {
+      result.setOpenDocs([{ path: FILE_A, displayName: "a.txt", format: "txt", content: "mine" }]);
+    });
+    result.fingerprints.current.set(FILE_A, { mtimeMs: 1, size: 10 });
+    result.selfSaved.current.add(FILE_A);
+  };
+
+  it("surfaces an external write that lands inside the self-save echo window (dirty tab)", async () => {
+    vi.mocked(fileFingerprint).mockResolvedValueOnce({ mtimeMs: 2, size: 11 });
+    const { result } = renderHook(() => useHarness());
+    seedSavedDoc(result.current);
+    result.current.dirtyRef.current = true;
+    await act(async () => {
+      result.current.watcher.reload(FILE_A);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(result.current.conflict).toBe(FILE_A);
+  });
+
+  it("reloads a clean tab when an external write lands inside the echo window", async () => {
+    vi.mocked(fileFingerprint).mockResolvedValueOnce({ mtimeMs: 2, size: 11 });
+    const { result } = renderHook(() => useHarness());
+    seedSavedDoc(result.current);
+    result.current.dirtyRef.current = false;
+    await act(async () => {
+      result.current.watcher.reload(FILE_A);
+      for (let i = 0; i < 6; i++) await Promise.resolve();
+    });
+    expect(result.current.openDocs[0].content).toBe("disk content");
+  });
+
+  it("still ignores our own echo when the live fingerprint equals the one we wrote", async () => {
+    vi.mocked(fileFingerprint).mockResolvedValueOnce({ mtimeMs: 1, size: 10 });
+    const { result } = renderHook(() => useHarness());
+    seedSavedDoc(result.current);
+    result.current.dirtyRef.current = true;
+    await act(async () => {
+      result.current.watcher.reload(FILE_A);
       await Promise.resolve();
       await Promise.resolve();
     });

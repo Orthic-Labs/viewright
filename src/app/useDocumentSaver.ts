@@ -245,9 +245,13 @@ export function useDocumentSaver({
     (path: string) => {
       const refresh = fileFingerprint(path)
         .then((fp) => {
+          // A miss must not leave the pre-write fingerprint behind: the watcher would read it as
+          // "differs from ours" and treat our own echo as external (or, worse, trust a stale base).
           if (fp) fingerprints.current.set(path, fp);
+          else fingerprints.current.delete(path);
         })
         .catch((e) => {
+          fingerprints.current.delete(path);
           logEvent("fingerprint:error", errorMessage(e));
         });
       pendingFingerprintRefreshes.current.set(path, refresh);

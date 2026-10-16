@@ -77,4 +77,34 @@ describe("block draft registry", () => {
     expect(commit).toHaveBeenCalledTimes(1);
     expect(registry.get(id)).toBeNull();
   });
+  // Stale-draft guard: external content must never be overwritten by a Done from older bytes. The
+  // registry re-invokes the controller (which revalidates against the live buffer) and a stale
+  // verdict keeps the draft text and stays stale; it never reports "done".
+  it("keeps a stale draft and its text when the controller still reports stale on Done", async () => {
+    const registry = createBlockDraftRegistry();
+    const id = identity("doc.md");
+    const commit = vi.fn(async () => ({
+      ok: false as const,
+      kind: "stale" as const,
+      reason: "Block changed outside this editor.",
+    }));
+    begin(registry, id, "one", { commit });
+    registry.update(id, "mine");
+    registry.markStale(id, "Source changed on disk while this block was open.");
+    const result = await registry.resolve(id, "manual-save", "done");
+    expect(result.outcome).toBe("failed");
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(registry.get(id)).toMatchObject({ status: "stale", currentText: "mine" });
+  });
+
+  it("keeps a stale draft stale when a non-stale error happens during Done", async () => {
+    const registry = createBlockDraftRegistry();
+    const id = identity("doc.md");
+    begin(registry, id, "one", {
+      commit: vi.fn(async () => ({ ok: false as const, kind: "error" as const, reason: "boom" })),
+    });
+    registry.markStale(id, "changed");
+    await registry.resolve(id, "manual-save", "done");
+    expect(registry.get(id)?.status).toBe("stale");
+  });
 });
