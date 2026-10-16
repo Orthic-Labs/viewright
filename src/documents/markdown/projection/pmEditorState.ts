@@ -26,7 +26,7 @@ import { mapOffsetToDOM } from "../../searchUtils";
 import { bytesToBase64 } from "../../base64";
 import type { MarkdownDocumentCore } from "../core/MarkdownDocumentCore";
 import type { MarkdownLogicalBookmark } from "../assets/markdownImage";
-import { normalizeSoftWraps } from "../markdownHybridMarkdown";
+import { normalizeSoftWraps } from "./pmToMarkdown";
 import { markdownHybridSchema } from "../markdownHybridSchema";
 import {
   getMarkdownTableContext,

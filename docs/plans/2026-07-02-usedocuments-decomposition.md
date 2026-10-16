@@ -2,6 +2,16 @@
 
 # Plan: Decompose useDocuments.ts (862 LOC)
 
+> **Amendment (2026-10-16):** Outcome differs from the plan below. (1) `useEditStore.ts` is **not** created:
+> the live edit pub/sub (`subscribeEdits`/`writeEditsLive`/`getEditSnapshot`) stays in `useDocumentTabs.ts`
+> because it shares `editsRef` with `writeEdits` and the tab-state setters, and `useEditText`/`LiveTitle`
+> already consume it from there; splitting would add a second owner of one ref. (2) The ~100 LOC target
+> is dropped: `useDocuments.ts` is the wiring point for ~8 mutually dependent hooks (ref-forwarding for the
+> saver/watcher/htmlSession cycles), and the data-loss-sensitive hooks must not move. It was reduced
+> 742 -> 615 LOC by extracting `useDocumentDirty.ts` (isDirty/titleFor/draft reads),
+> `useDocumentCreation.ts` (newDocument/duplicateAsDraft/onTxtChange) and `useDocumentOutputActions.ts`
+> (print/external image edit). Further shrinking would mean splitting the dependency wiring itself.
+
 **Goal:** Split the 862-LOC `useDocuments` hook into 3 focused hooks by responsibility (load / save / watch), with a thin orchestrator composing them.
 
 **Architecture:** `useDocuments.ts` becomes an orchestrator (~100 LOC) that composes 3 new hooks. Each focused hook owns one I/O concern: reading documents (with fingerprint, format detection), writing documents (with encoding round-trip), watching for external changes. The orchestrator passes the right pieces between them.

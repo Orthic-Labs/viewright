@@ -264,7 +264,7 @@ Blueprint Phase 1 + Phase 2 ran against commit `23369db4`. 21/22 deterministic c
 | Regex find + filesystem-wide search | missing | med | open-tab FindBar; literal matcher |
 | Markdown hybrid (ProseMirror) editor UI + default flip | missing | med | Phase 1A0 serializer shipped |
 | Config / .env.example + schema validator | missing | med | tauri.conf.json sole env surface |
-| Large-file streaming / worker offload for DOCX/PDF/text | missing | med | App-level keep-alive + rAF×2 deferred mount |
+| Large-file streaming / worker offload for DOCX/PDF/text | partial | med | App-level keep-alive + rAF×2 deferred mount. Native side offloaded (issue #63): PDF inspect, compose preview, prepare and commit save, and the explorer folder listing (walk, canonicalize and broker grants) run in `spawn_blocking` and log `durationMs` (`pdf:inspect:timing`, `pdf:save:prepare-timing`, `pdf:save:commit-timing`, `explorer:list-dir:timing`). Remaining: the renderer still decodes/parses DOCX and text on the UI thread, and the PDF payload still crosses IPC as JSON bytes; no 500 MB / 20k-entry timed run recorded yet |
 | Updater endpoint divergence (api.spoares.com active vs viewright.cc legacy thin proxy) | partial | med | two manifest URLs both wired; legacy marked for decommission |
 | First-run wizard / sample docs | missing | low | EmptyState text + ? help shortcut |
 | Hosted CI build/test/scan gates | missing | med | (CLAUDE.md:84 — hosted CI forbidden; local pnpm verify is authoritative) |

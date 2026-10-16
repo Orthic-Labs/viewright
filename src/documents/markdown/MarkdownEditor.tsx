@@ -13,13 +13,14 @@ import { logEvent, logPerf } from "../../state/diagnostics";
 import { scheduleAfterPaint } from "../../app/deferredMount";
 import "./markdownLiveEditor.css";
 import "./markdownCodeFence.css";
+import { markdownToPmDoc } from "./projection/pmFromMarkdown";
+import { pmDocToMarkdown } from "./projection/pmToMarkdown";
 import {
-  markdownToPmDoc,
+  collectSourceMapHeadings,
   outlineHeadingsFor,
-  pmDocToMarkdown,
   shouldParseMarkdownPaste,
-} from "./markdownHybridMarkdown";
-import { collectSourceMapHeadings, type MappedMarkdownHeading } from "./markdownTools";
+  type MappedMarkdownHeading,
+} from "./markdownTools";
 import {
   RenderedRawBlockView,
   type MarkdownSourceRange,

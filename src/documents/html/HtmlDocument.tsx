@@ -79,8 +79,8 @@ import {
   HtmlMutationError,
   commitHtmlMutation,
   type HtmlMutationPlan,
-  type HtmlSourcePatch,
 } from "./htmlMutationEngine";
+import { resolveMutationPlan } from "./htmlMutationResolver";
 import {
   HtmlOperationError,
   deleteNodePlan,
@@ -88,10 +88,8 @@ import {
   moveSiblingPlan,
   imageInsertPlan,
   imageReplacePlan,
-  planInlineTextReplace,
   planStructuralOp,
   removeLinkPlan,
-  renameBlockPlan,
   resolveInlineAnchor,
   setAttributePlan,
   removeAttributePlan,
@@ -690,50 +688,22 @@ export function HtmlDocument({
               kind: "stale",
               reason: "Block no longer maps uniquely to Safe preview.",
             };
-          // The Bold/Italic Done path is the first user of the transaction engine: express the
-          // whole inner-range replacement (and optional block rename) as one atomic plan and let
-          // commitHtmlMutation own every invariant (revision, exact slices, containment, parse,
+          // Done path: the operation-aware resolver expresses the inner-range edit (and optional
+          // block rename) as one minimal-patch plan that preserves untouched authored nodes;
+          // commitHtmlMutation owns every invariant (revision, slices, containment, parse,
           // structure, shell, inverse).
-          const innerRange = currentMatch.innerRange;
-          // Narrow surgery reconciles text + markup-only descendant changes through source-location
-          // correspondence, preserving authored wrappers + siblings instead of reserializing them.
-          // `null` means correspondence is unsafe or the edit is structural — escalate to
-          // whole-range fragment regeneration there.
-          const narrowPatches = planInlineTextReplace(current, innerRange, snapshot.currentText);
-          const innerPatches: HtmlSourcePatch[] = narrowPatches ?? [
+          const resolution = resolveMutationPlan(
+            current,
             {
-              range: { ...innerRange },
-              expectedText: current.slice(innerRange.start, innerRange.end),
-              text: snapshot.currentText,
+              kind: "replaceText",
+              target: currentMatch.range,
+              newInnerHtml: snapshot.currentText,
+              targetTag: snapshot.targetTag ?? undefined,
             },
-          ];
-          const targetTag = snapshot.targetTag
-            ?.replace(/^html:/, "")
-            .trim()
-            .toLowerCase();
-          const renamed = targetTag && targetTag !== currentMatch.tagName;
-          const renamePlan = renamed
-            ? renameBlockPlan(current, currentMatch.range, targetTag, snapshot.originalRevision)
-            : null;
-          const plan: HtmlMutationPlan = {
-            operation: renamed ? "renameBlock" : "replaceText",
-            expectedRevision: snapshot.originalRevision,
-            // A rename owns the whole element; a plain text edit owns the inner range.
-            mutationBoundary: { ...(renamed ? currentMatch.range : innerRange) },
-            impactBoundary: { ...currentMatch.range },
-            patches:
-              renamePlan || innerPatches.length > 0
-                ? [...(renamePlan?.patches ?? []), ...innerPatches]
-                : // Nothing changed at all: a single zero-width no-op keeps the plan valid
-                  // (commitHtmlMutation requires at least one patch) without touching bytes.
-                  [
-                    {
-                      range: { start: innerRange.start, end: innerRange.start },
-                      expectedText: "",
-                      text: "",
-                    },
-                  ],
-          };
+            snapshot.originalRevision,
+          );
+          if (!resolution.ok) return { ok: false, kind: "error", reason: resolution.reason };
+          const plan: HtmlMutationPlan = resolution.plan;
           let committed: { source: string; inversePlan: HtmlMutationPlan };
           try {
             committed = commitPageMutation(current, plan);

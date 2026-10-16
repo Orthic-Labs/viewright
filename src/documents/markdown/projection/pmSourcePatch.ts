@@ -26,7 +26,7 @@ import {
   pmCodeFenceToMarkdown,
   pmListToMarkdown,
   pmTableToMarkdown,
-} from "../markdownHybridMarkdown";
+} from "./pmToMarkdown";
 import { longestFenceRun, parseCodeFenceSource, codeFenceInfoString } from "../codeFenceModel";
 import { computeMarkdownTableSourcePatch } from "../tables/markdownTableSourcePatch";
 

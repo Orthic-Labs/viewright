@@ -63,8 +63,14 @@ core is an internal pipeline detail.
 
 ### Negative
 
-- All callers of `markdownHybridMarkdown` must migrate to the new
-  core, then be removed. The migration is the bulk of the v2 dispatch.
+- All callers of `markdownHybridMarkdown` had to migrate to the new
+  core, then be removed. **Migration complete:** `markdownHybridMarkdown.ts`
+  is deleted. Its PM projection now lives in
+  `projection/pmFromMarkdown.ts` (`markdownToPmDoc`) and
+  `projection/pmToMarkdown.ts` (serializers, `normalizeSoftWraps`);
+  `outlineHeadingsFor` and `shouldParseMarkdownPaste` moved to
+  `markdownTools.ts`, `altFromFileName` to `assets/markdownImage.ts`.
+  `nodeText` in `semanticBlocks.ts` is the single mdast text walker.
 - Round-trip parity tests must be rewritten against the core; legacy
   parity tests become acceptance-only and never gate a release.
 - Initial implementation cost is high; the v2 plan budgets 5,725

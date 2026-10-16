@@ -4,7 +4,7 @@ import { NodeSelection } from "prosemirror-state";
 import * as React from "react";
 import { createRoot } from "react-dom/client";
 import type { MarkdownDocumentCore } from "../core/MarkdownDocumentCore";
-import { imageNodeToMarkdown } from "../markdownHybridMarkdown";
+import { imageNodeToMarkdown } from "../projection/pmToMarkdown";
 
 export interface MarkdownImageNodeViewContext {
   core: MarkdownDocumentCore | null;

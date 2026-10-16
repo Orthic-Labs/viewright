@@ -35,6 +35,7 @@ import {
 
 export type HtmlOperationName =
   | "replaceText"
+  | "toggleMark"
   | "renameBlock"
   | "setAttribute"
   | "setLink"

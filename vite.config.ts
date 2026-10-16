@@ -139,6 +139,23 @@ const optimizeDepsInclude = [
   "sucrase",
 ];
 
+// Node-driven tooling suite: spawns repo validators and fixture copies, so it runs alone in the
+// `serial` project. Everything else runs in the file-parallel `unit` project.
+const serialSuiteFiles = ["scripts/test-tooling-e2e.test.mjs"];
+const sharedTestExcludes = [
+  ...configDefaults.exclude,
+  "vendor/**",
+  ".cache/**",
+  "artifacts/**",
+  "dist/**",
+  "scripts/test-runtime-config-e2e.test.mjs",
+];
+const unitTestGlobs = [
+  "src/**/*.{test,spec}.{ts,tsx}",
+  "functions/**/*.{test,spec}.{ts,tsx}",
+  "scripts/**/*.{test,spec}.mjs",
+];
+
 export default defineConfig({
   plugins: [
     tailwindcss(),
@@ -197,20 +214,32 @@ export default defineConfig({
         exclude: optimizeDepsExclude,
       },
   test: {
-    include: [
-      "src/**/*.{test,spec}.{ts,tsx}",
-      "functions/**/*.{test,spec}.{ts,tsx}",
-      "scripts/**/*.{test,spec}.mjs",
-    ],
+    // Environments are per file (node by default; jsdom via `// @vitest-environment jsdom`), and
+    // vitest isolates each file's module graph and globals, so `unit` files may run in parallel.
+    // See docs/TESTING.md ("Parallelism").
     // The vendored @eigenpal fork (vendor/) ships its own Bun-based tests (`bun:test`) — they must
     // not be collected by ViewRight's vitest run, or every one fails on the unknown import.
-    exclude: [
-      ...configDefaults.exclude,
-      "vendor/**",
-      ".cache/**",
-      "artifacts/**",
-      "dist/**",
-      "scripts/test-runtime-config-e2e.test.mjs",
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "unit",
+          include: unitTestGlobs,
+          exclude: [...sharedTestExcludes, ...serialSuiteFiles],
+          fileParallelism: true,
+          maxWorkers: "50%",
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "serial",
+          include: serialSuiteFiles,
+          exclude: sharedTestExcludes,
+          fileParallelism: false,
+          maxWorkers: 1,
+        },
+      },
     ],
     environmentOptions: {
       jsdom: {

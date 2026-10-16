@@ -3,7 +3,7 @@ import type { EditorView } from "prosemirror-view";
 import { selectElementContents, selectVisualLineAtPoint } from "../scopedSelectAll";
 import type { TextNodeMapping } from "../searchUtils";
 import { getVisibleTextNodes } from "../searchUtils";
-import { markdownToPmDoc } from "./markdownHybridMarkdown";
+import { markdownToPmDoc } from "./projection/pmFromMarkdown";
 
 export function selectBlockFromLeftEdge(
   root: HTMLElement,

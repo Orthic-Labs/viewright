@@ -14,7 +14,7 @@
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager};
 
 use super::document_io::natural_cmp;
 use crate::documents;
@@ -411,17 +411,32 @@ fn finish_listing(raws: Vec<RawEntry>, truncated: bool, broker: &PathBroker) -> 
 pub async fn explorer_list_dir(
     dir: String,
     keep: Option<String>,
-    broker: State<'_, PathBroker>,
+    app: AppHandle,
 ) -> Result<ExplorerListing, ViewRightError> {
-    // The walk + per-entry canonicalize runs off the IPC thread (large folders); the
-    // broker grants afterwards are cheap Mutex inserts and stay on the calling thread —
-    // the same split `list_sibling_images` uses.
-    let (raws, truncated) = tauri::async_runtime::spawn_blocking(move || {
-        scan_dir_keeping(&dir, LIST_DIR_CAP, child_name(keep.as_deref()))
+    // The walk, per-entry canonicalize AND the per-entry broker grants (which re-resolve the
+    // path on disk) all run on the blocking pool so a 20k-entry folder cannot occupy a core
+    // runtime worker. `State<'_, T>` is not 'static, so the broker is re-resolved from the
+    // `AppHandle` inside the closure; the IPC surface (injected state) is unchanged.
+    tauri::async_runtime::spawn_blocking(move || {
+        let started = std::time::Instant::now();
+        let (raws, truncated) =
+            scan_dir_keeping(&dir, LIST_DIR_CAP, child_name(keep.as_deref()))?;
+        let broker = app.state::<PathBroker>();
+        let listing = finish_listing(raws, truncated, &broker);
+        crate::logs::record_detail(
+            "explorer:list-dir:timing",
+            rightkit_logs::Level::Info,
+            serde_json::json!({
+                "entries": listing.entries.len(),
+                "truncated": listing.truncated,
+                "durationMs": started.elapsed().as_millis() as u64,
+            })
+            .to_string(),
+        );
+        Ok(listing)
     })
     .await
-    .map_err(|e| ViewRightError::Other(e.to_string()))??;
-    Ok(finish_listing(raws, truncated, &broker))
+    .map_err(|e| ViewRightError::Other(e.to_string()))?
 }
 
 /// Watch a folder for changes; emits `explorer:changed` `{"dir": <the string passed>}`

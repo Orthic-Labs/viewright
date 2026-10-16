@@ -8,31 +8,21 @@ import {
   type SetStateAction,
 } from "react";
 import {
-  displayTitle,
-  docTitle,
   isUntitled,
-  untitledTitle,
   type LoadedDocument,
   type ViewMeta,
   type ViewMode,
 } from "../documents/types";
-import { isWebDocument, isWebTabKey } from "../documents/web/webUrl";
+import { isWebTabKey } from "../documents/web/webUrl";
 import {
-  editImageExternal,
-  printCurrentWebview,
   readDocument,
   revokePath,
 } from "../state/tauriBridge";
 import type { DocumentTabs } from "./useDocumentTabs";
-import { bufferToBase64, createBlankDocxBuffer } from "../documents/docx/blankDocx";
 import {
-  clearDraft,
   clearFileDraft,
   flushDraft,
-  writeDraftDebounced,
-  writeFileDraftDebounced,
 } from "./documentDrafts";
-import { printPdf } from "./documentPrinting";
 import { errorMessage } from "../state/errors";
 import { useDocumentRuntimeEffects } from "./useDocumentRuntimeEffects";
 import { useFormatDirtyState } from "./useFormatDirtyState";
@@ -41,14 +31,15 @@ import { useDocumentLoader } from "./useDocumentLoader";
 import { useDocumentSaver } from "./useDocumentSaver";
 import { useDocumentWatcher, pickNextActive } from "./useDocumentWatcher";
 import { useSettings } from "../settings/settings";
-import { toast } from "@rightkit/platform-ui/headless";
-import { logError, logEvent } from "../state/diagnostics";
 import { createBlockDraftRegistry } from "./blockDrafts";
 import { useAutoSave } from "./useAutoSave";
 import { useCloseAll } from "./useCloseAll";
 import { useDraftConfirmGate } from "./useDraftConfirmGate";
 import { usePendingSavePaths } from "./usePendingSavePaths";
 import { useSetupRecovery } from "./useSetupRecovery";
+import { useDocumentDirty } from "./useDocumentDirty";
+import { useDocumentCreation } from "./useDocumentCreation";
+import { useDocumentOutputActions } from "./useDocumentOutputActions";
 
 const EMPTY_PENDING_SAVE_PATHS: ReadonlySet<string> = new Set();
 
@@ -214,39 +205,14 @@ export function useDocuments(deps: {
     onDirty: queueAutoSave,
   });
 
-  const hasModifiedDraft = useCallback(
-    (path: string) => blockDrafts.snapshotModified(path).length > 0,
-    [blockDrafts],
-  );
-
-  const snapshotModified = useCallback(
-    (path?: string) => blockDrafts.snapshotModified(path),
-    [blockDrafts],
-  );
-
-  const isDirty = useCallback(
-    (doc: LoadedDocument) => {
-      if (isWebDocument(doc)) return false;
-      if (doc.format === "pdf") return pdfDirtyRef.current.has(doc.path);
-      // An open block draft counts as unsaved work (close/quit must resolve it).
-      if (hasModifiedDraft(doc.path)) return true;
-      if (doc.format === "docx") return docxDirtyRef.current.has(doc.path);
-      if (doc.format === "image") return imageDirtyRef.current.has(doc.path);
-      // Read the synchronous mirrors so a save/close in the same tick as a keystroke sees the latest
-      // text. Reactivity is preserved because every edit also calls a setter, which re-renders.
-      const entryDirty = (editsRef.current[doc.path] ?? doc.content) !== doc.content;
-      if (doc.format === "html") {
-        if (entryDirty) return true;
-        // An HTML tab is also dirty if any navigated sub-page in its session has unsaved edits.
-        const session = htmlPagesRef.current[doc.path];
-        if (session)
-          for (const p in session) if (session[p].edited !== session[p].original) return true;
-        return false;
-      }
-      return entryDirty;
-    },
-    [hasModifiedDraft, docxDirtyRef, pdfDirtyRef, editsRef, imageDirtyRef, htmlPagesRef],
-  );
+  const { hasModifiedDraft, snapshotModified, isDirty, titleFor } = useDocumentDirty({
+    blockDrafts,
+    pdfDirtyRef,
+    docxDirtyRef,
+    imageDirtyRef,
+    editsRef,
+    htmlPagesRef,
+  });
 
   // Setup-replacement recovery (snapshot before window destroy + rehydrate on next launch) —
   // extracted to useSetupRecovery; the pure (de)serialization stays in setupRecovery.ts.
@@ -360,65 +326,16 @@ export function useDocuments(deps: {
     [onSaveAs],
   );
 
-  const newDocument = useCallback(
-    (format: "txt" | "md" | "docx" = "txt") => {
-      const path = `untitled:${untitledSeq.current++}`;
-      const content = format === "docx" ? bufferToBase64(createBlankDocxBuffer()) : "";
-      const doc: LoadedDocument = withTabKey({
-        path,
-        displayName: docTitle(path),
-        format,
-        content,
-      });
-      setOpenDocs((prev) => [...prev, doc]);
-      if (format !== "docx") writeEdits((e) => ({ ...e, [path]: "" }));
-      setViews((v) => ({ ...v, [path]: "preview" }));
-      setActivePath(path);
-    },
-    [writeEdits, setOpenDocs, setViews, setActivePath, withTabKey],
-  );
-
-  // Duplicate a document's text into a new, never-saved draft (Word-style "make a copy") — leaves the
-  // original untouched on disk; the copy is a scratch buffer the user can edit and Save As later.
-  const duplicateAsDraft = useCallback(
-    (text: string, toastMsg = "Duplicated as a draft") => {
-      const path = `untitled:${untitledSeq.current++}`;
-      const doc: LoadedDocument = withTabKey({
-        path,
-        displayName: docTitle(path),
-        format: "txt",
-        content: "",
-      });
-      setOpenDocs((prev) => [...prev, doc]);
-      writeEdits((e) => ({ ...e, [path]: text }));
-      setViews((v) => ({ ...v, [path]: "preview" }));
-      setActivePath(path);
-      toast(toastMsg, "success");
-    },
-    [writeEdits, setOpenDocs, setViews, setActivePath, withTabKey],
-  );
-
-  const onTxtChange = useCallback(
-    (path: string, content: string, text: string) => {
-      // Keystroke path: writeEditsLive mutates editsRef + notifies only this path's live subscribers
-      // (the bottom-bar word-count/dirty and this tab's title) — App does NOT re-render. The save/dirty
-      // path reads editsRef, so it always sees the latest text.
-      writeEditsLive(path, text);
-      queueAutoSave(path);
-      // Untitled buffers: persist to draftKey so they restore on next launch. The write is debounced
-      // (T2-1) — clearDraft cancels any pending debounced write so an equal-to-saved edit can't be
-      // resurrected by a stale write landing after the clear.
-      if (isUntitled(path)) {
-        if (text === content) clearDraft(path);
-        else writeDraftDebounced(path, text);
-        return;
-      }
-      // File-backed txt (Notepad-style): persist edit + the disk base so we can detect stale drafts.
-      if (text === content) clearFileDraft(path);
-      else writeFileDraftDebounced(path, { base: content, text });
-    },
-    [queueAutoSave, writeEditsLive],
-  );
+  const { newDocument, duplicateAsDraft, onTxtChange } = useDocumentCreation({
+    untitledSeq,
+    withTabKey,
+    setOpenDocs,
+    setActivePath,
+    setViews,
+    writeEdits,
+    writeEditsLive,
+    queueAutoSave,
+  });
 
   // doClose (from useDocumentWatcher, constructed below) and reloadHtmlSubpage (from useHtmlSession,
   // constructed here) are mutually dependent, exactly as in the original single-hook version — broken
@@ -588,38 +505,7 @@ export function useDocuments(deps: {
     onDocxSaveAs,
   });
 
-  const onEditImageExternal = useCallback((doc: LoadedDocument | null) => {
-    if (doc?.format !== "image") return;
-    void editImageExternal(doc.path).catch((e) => setError(errorMessage(e)));
-  }, []);
-
-  const onPrint = useCallback((doc: LoadedDocument | null) => {
-    if (doc?.format === "web") {
-      toast("Printing web tabs isn't supported yet", "info");
-      return;
-    }
-    if (doc?.format === "pdf" && doc.assetUrl) {
-      void printPdf(doc.assetUrl)
-        .then((printed) => {
-          if (printed) return;
-          logError("print:failed", "pdf");
-          toast("Couldn't open print dialog", "error");
-        })
-        .catch((e) => {
-          logError("print:failed", `pdf: ${errorMessage(e)}`);
-          toast("Couldn't open print dialog", "error");
-        });
-      return;
-    }
-    if (!window.dispatchEvent(new Event("viewright:print", { cancelable: true }))) return;
-    // Frame previews claim print above; native documents use the window-level print command.
-    logEvent("print:requested", doc?.format ?? "unknown");
-    void printCurrentWebview().then((printed) => {
-      if (printed) return;
-      logError("print:failed");
-      toast("Couldn't open print dialog", "error");
-    });
-  }, []);
+  const { onEditImageExternal, onPrint } = useDocumentOutputActions(setError);
 
   useDocumentRuntimeEffects({
     openDocs,
@@ -652,19 +538,6 @@ export function useDocuments(deps: {
     confirmDraftCancel,
     requestDraftAwareViewChange,
   } = useDraftConfirmGate({ blockDrafts });
-
-  // Reads editsRef.current (a live ref). Keystrokes never re-render App; the expanded-sidebar rows +
-  // the titlebar get LIVE untitled titles by subscribing to this doc's edit slice (LiveTitle/useEditText),
-  // which re-renders just that label and re-invokes titleFor with the fresh ref value.
-  const titleFor = useCallback(
-    (doc: LoadedDocument) =>
-      isWebDocument(doc)
-        ? doc.displayName
-        : isUntitled(doc.path)
-          ? untitledTitle(editsRef.current[doc.path] ?? "")
-          : displayTitle(doc.path),
-    [editsRef],
-  );
 
   return {
     blockDrafts,

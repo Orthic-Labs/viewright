@@ -19,7 +19,7 @@ import { parseToTree } from "../parseMarkdown";
 import type { MarkdownSourceMap, MarkdownSourceNode } from "../core/MarkdownSourceMap";
 import type { MarkdownDocumentCore } from "../core/MarkdownDocumentCore";
 import { markdownHash } from "../core/markdownHash";
-import { markdownToPmDoc } from "../markdownHybridMarkdown";
+import { markdownToPmDoc } from "./pmFromMarkdown";
 import { markdownHybridSchema } from "../markdownHybridSchema";
 import { incProjectionRebuilds } from "../../perfEventCounters";
 

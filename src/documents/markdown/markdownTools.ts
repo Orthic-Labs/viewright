@@ -1,6 +1,8 @@
 import type { Heading, RootContent } from "mdast";
 import { parseToTree } from "./parseMarkdown";
 import { nodeText } from "./semanticBlocks";
+import { buildHeadingSlugs } from "./headingSlugs";
+import type { OutlineHeading } from "./Outline";
 import type { MarkdownSourceMap } from "./core/MarkdownSourceMap";
 import { stripMarkdown } from "./export/exportMarkdown";
 
@@ -199,4 +201,24 @@ function normalizeDivider(cell: string, width: number): string {
   const right = cell.endsWith(":");
   const dashes = "-".repeat(Math.max(3, width - (left ? 1 : 0) - (right ? 1 : 0)));
   return `${left ? ":" : ""}${dashes}${right ? ":" : ""}`.padEnd(width, " ");
+}
+
+export function outlineHeadingsFor(source: string): OutlineHeading[] {
+  try {
+    const tree = parseToTree(source);
+    const slugs = buildHeadingSlugs(tree);
+    return tree.children
+      .filter((node): node is Heading => node.type === "heading" && node.depth <= 3)
+      .map((node) => ({ depth: node.depth, text: nodeText(node), id: slugs.get(node) ?? "" }));
+  } catch {
+    return [];
+  }
+}
+
+export function shouldParseMarkdownPaste(text: string) {
+  return (
+    text.includes("\n") ||
+    /(^|\n)\s{0,3}(#{1,6}\s|>\s|[-*+]\s|\d+\.\s|```|~~~)/.test(text) ||
+    /[*_`[\]]/.test(text)
+  );
 }

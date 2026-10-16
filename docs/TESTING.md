@@ -24,6 +24,15 @@ Delete superseded cases after replacement workflows pass. Record exact deleted f
 
 Browser QA launches Chrome for Testing through `@rightkit/qa-chrome` (resolves the RightKit-managed build; `pnpm exec rightkit-qa-chrome install` keeps it on current stable; override with `RIGHTKIT_CHROME_FOR_TESTING`); launcher owns temp profile & debug port and closes gracefully. Browser QA verifies headless mode & its own isolated profile before dispatching input. Targets are created in background; drivers never request foreground activation. Interruptions stop owned browser & server processes. Browser input uses CDP events, never desktop cursor automation.
 
+## Parallelism
+
+- `pnpm test:edge` runs the vitest `unit` project with file parallelism (`maxWorkers: "50%"`). It no longer passes `--no-file-parallelism --maxWorkers=1`.
+- Why it used to be serial: the flag predates per-file environments and was never tied to a cause. Each file gets a fresh module graph and globals under vitest's default isolation, and jsdom is per file (`// @vitest-environment jsdom`). `src/test/setupDom.ts` patches `localStorage`, `sessionStorage` and `Range.prototype` only inside the file that loads it, so those patches do not leak across files.
+- The one genuinely shared-resource suite is `scripts/test-tooling-e2e.test.mjs`. It spawns repo validators and writes fixtures, so it runs alone in the `serial` project (`fileParallelism: false`, `maxWorkers: 1`). Run it with `node scripts/run-vitest.mjs run --project serial`. The `test:legal-*`, `test:license-lifecycle` and `test:mac-assoc-matrix` scripts keep their explicit serial flags.
+- `scripts/test-runtime-config-e2e.test.mjs` stays excluded from vitest; it uses a unique `mkdtemp` root per case.
+- Config lives in the `test` block of `vite.config.ts` (vitest reads it there; no separate `vitest.config.*`).
+- A test file that touches the DOM needs its own `// @vitest-environment jsdom` pragma. The default environment is node.
+
 ## Acceptance surfaces
 
 | Workflow | Observable outcomes |

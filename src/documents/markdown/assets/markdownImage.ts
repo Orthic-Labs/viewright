@@ -26,7 +26,6 @@ import {
   validateBase64AssetSize,
   validateMarkdownAsset,
 } from "./markdownAsset";
-import { altFromFileName } from "../markdownHybridMarkdown";
 import { pmSelectionToLogicalRange } from "../projection/pmSelectionBridge";
 import { saveFileDialog, regrantSavedTarget, writeDocument } from "../../../state/tauriBridge";
 import { formatFromPath, isUntitled } from "../../types";
@@ -491,4 +490,9 @@ export function kindForMime(mime: string): MarkdownAssetMimeKind | null {
   if (lower === "image/gif") return "gif";
   if (lower === "image/svg+xml") return "svg";
   return null;
+}
+
+export function altFromFileName(fileName: string): string {
+  const base = fileName.replace(/\.[^.]+$/, "");
+  return base.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
 }

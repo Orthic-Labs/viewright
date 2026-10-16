@@ -90,6 +90,15 @@ fn record_pdf_save_detail(event: &str, detail: serde_json::Value) {
     crate::logs::record_detail(event, rightkit_logs::Level::Info, detail.to_string());
 }
 
+/// Duration log for the offloaded PDF operations (the "timed check" for issue #63). Carries
+/// byte count and elapsed milliseconds only; never a path or document content.
+fn record_pdf_timing(event: &str, bytes: usize, started: std::time::Instant, ok: bool) {
+    record_pdf_save_detail(
+        event,
+        json!({"bytes": bytes, "ok": ok, "durationMs": started.elapsed().as_millis() as u64}),
+    );
+}
+
 /// `authorize_existing_for_read` + `fs::read` as one unit for the commit path, where the
 /// broker is re-resolved inside the blocking closure and auth+read already sit together.
 /// Commands that must keep the disk read on the blocking pool split these two calls instead:
@@ -115,8 +124,11 @@ pub async fn inspect_pdf_page(
     let read_path =
         authorize_existing_for_read(&path, &broker).map_err(|_| PdfEditError::MalformedContent)?;
     tauri::async_runtime::spawn_blocking(move || {
+        let started = std::time::Instant::now();
         let bytes = std::fs::read(&read_path).map_err(|_| PdfEditError::MalformedContent)?;
-        page_graph_from_bytes(&bytes, page)
+        let result = page_graph_from_bytes(&bytes, page);
+        record_pdf_timing("pdf:inspect:timing", bytes.len(), started, result.is_ok());
+        result
     })
     .await
     .map_err(|_| PdfEditError::VerificationFailed)?
@@ -229,6 +241,7 @@ pub async fn prepare_pdf_save(
     let read_path = authorize_existing_for_read(&request.source_path, &broker)
         .map_err(|_| PdfEditError::MalformedContent)?;
     tauri::async_runtime::spawn_blocking(move || {
+        let started = std::time::Instant::now();
         let tokens = app.state::<PdfSaveTokenStore>();
         let source_bytes = std::fs::read(&read_path).map_err(|_| PdfEditError::MalformedContent)?;
         let actual_source_sha256 = document_sha256(&source_bytes);
@@ -317,6 +330,12 @@ pub async fn prepare_pdf_save(
         } else {
             record_pdf_save_detail("pdf:save:prepare-staged", json!({"ok": true}));
         }
+        record_pdf_timing(
+            "pdf:save:prepare-timing",
+            source_bytes.len(),
+            started,
+            staged.is_ok(),
+        );
         staged
     })
     .await
@@ -340,6 +359,7 @@ pub async fn commit_pdf_save(
     app: AppHandle,
 ) -> Result<PdfCommitResult, PdfEditError> {
     tauri::async_runtime::spawn_blocking(move || {
+        let started = std::time::Instant::now();
         let tokens = app.state::<PdfSaveTokenStore>();
         let broker = app.state::<PathBroker>();
         let (source_path, candidate_bytes, result) =
@@ -356,6 +376,12 @@ pub async fn commit_pdf_save(
 
         tokens.invalidate_source(&source_path);
 
+        record_pdf_timing(
+            "pdf:save:commit-timing",
+            candidate_bytes.len(),
+            started,
+            true,
+        );
         Ok(result)
     })
     .await

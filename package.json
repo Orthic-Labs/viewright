@@ -77,7 +77,7 @@
     "eigenpal:check": "node scripts/check-eigenpal-currency.mjs",
     "eigenpal:check:json": "node scripts/check-eigenpal-currency.mjs --json",
     "eigenpal:check:gate": "node scripts/check-eigenpal-currency.mjs --check",
-    "test:edge": "node scripts/run-vitest.mjs run --exclude scripts/test-tooling-e2e.test.mjs --exclude scripts/test-runtime-config-e2e.test.mjs --no-file-parallelism --maxWorkers=1",
+    "test:edge": "node scripts/run-vitest.mjs run --project unit",
     "test:e2e": "rightkit storage run --app viewright -- node scripts/run-e2e.mjs"
   },
   "dependencies": {
