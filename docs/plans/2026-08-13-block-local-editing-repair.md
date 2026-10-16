@@ -11,9 +11,11 @@ Assessed against the source on 2026-10-11. What shipped differs from this plan i
 2. Ambiguous or runtime-only HTML targets. Shipped: a toast only. Decision: add an "Edit in Source" action, so the user has somewhere to go. Still to do.
 3. Mounted tabs. Shipped: up to 8 live tabs, weighted most-recent (`src/app/tabMountPolicy.ts`, `LIVE_TAB_LIMIT`). The plan said active plus one. Decision: keep 8. Measured 2026-10-11 and recorded beside the constant: about 0.24 MB of JS heap per live plain-text tab and 0.03 MB per shelled one (hidden Chrome, after a forced collection). Heavy formats and native WebView memory are not yet measured.
 
+Done 2026-10-16: the draft intent set has an `autosave` member; it leaves open drafts untouched (`src/app/blockDrafts.ts`).
+
 Also decided on 2026-10-11: when an HTML file changes on disk while a block draft with typed text is open, the draft is kept and marked stale, as Markdown does; typed text is never discarded silently (shipped in `1ae05c5c`).
 
-Open from the assessment and not yet decided or done: `MarkdownImageNodeView.tsx` calls `applyCommand` directly instead of the shared command layer; the draft intent set has no `autosave` member (autosave skips drafts by option instead); the stale "writes back on every change" comment in `table/MarkdownTableEditor.tsx`; event-count and remount counters from "Performance contract"; mixed Markdown and HTML 20 to 50 tab stress coverage; packaged Safe and Interactive proof.
+Open from the assessment and not yet decided or done: `MarkdownImageNodeView.tsx` calls `applyCommand` directly instead of the shared command layer; the stale "writes back on every change" comment in `table/MarkdownTableEditor.tsx`; event-count and remount counters from "Performance contract"; mixed Markdown and HTML 20 to 50 tab stress coverage; packaged Safe and Interactive proof.
 
 ## Purpose
 

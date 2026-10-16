@@ -1,0 +1,74 @@
+import { useEffect, useLayoutEffect } from "react";
+import { toast } from "@rightkit/platform-ui/headless";
+import { logEvent, setDiagnosticsEnabled } from "../state/diagnostics";
+import { getPersistenceDegraded } from "../state/tauriBridge";
+import { scheduleAfterPaint } from "./deferredMount";
+import { syncActiveFormatSavers } from "./activeFormatSavers";
+
+type SyncArgs = Parameters<typeof syncActiveFormatSavers>;
+
+/** Small self-contained App effects, extracted verbatim: diagnostics toggle, startup persistence
+ * warning, pane-active paint marker, active-format saver sync, and the native-menu Settings event. */
+export function useAppEffects({
+  diagnosticsSetting,
+  activePath,
+  docxSaver,
+  imageSaver,
+  docxSaversRef,
+  imageSaversRef,
+  openSettings,
+}: {
+  diagnosticsSetting: boolean | undefined;
+  activePath: SyncArgs[0];
+  docxSaver: SyncArgs[1];
+  imageSaver: SyncArgs[2];
+  docxSaversRef: { current: SyncArgs[3] };
+  imageSaversRef: { current: SyncArgs[4] };
+  openSettings: () => void;
+}) {
+  // diagnostics.ts caches the privacy toggle instead of re-parsing settings per event; keep it current.
+  useEffect(() => {
+    setDiagnosticsEnabled(diagnosticsSetting !== false);
+  }, [diagnosticsSetting]);
+  // Startup: warn persistently when the local database could not open (in-memory fallback).
+  useEffect(() => {
+    void (async () => {
+      try {
+        if (await getPersistenceDegraded()) {
+          toast(
+            "ViewRight couldn't open its local database; recent files, tabs and settings won't be saved this session.",
+            { kind: "warning", ttl: 0 },
+          );
+        }
+      } catch {
+        // Status probe is best-effort; a failed probe must not block startup.
+      }
+    })();
+  }, []);
+  // Post-paint marker — independent of resource reconciliation. The marker effect's
+  // deps are [activePath] only so the cleanup-then-rerun pattern in the deferred-mount effect
+  // (which cancels its own rAFs when renderedPaths updates) does not also cancel this log.
+  // Fires for both cold & warm clicks as a "pane became active" latency marker.
+  useEffect(() => {
+    if (!activePath) return;
+    return scheduleAfterPaint(() => {
+      logEvent("pane:active:paint", `path=${activePath}`);
+    });
+  }, [activePath]);
+  // Restore an already-mounted DOCX/image tab's registered saver before paint. Clearing both
+  // refs loses warm viewers because their registration effect correctly does not remount.
+  useLayoutEffect(() => {
+    syncActiveFormatSavers(
+      activePath,
+      docxSaver,
+      imageSaver,
+      docxSaversRef.current,
+      imageSaversRef.current,
+    );
+  }, [activePath, docxSaver, docxSaversRef, imageSaver, imageSaversRef]);
+  // macOS app menu: ViewRight › Settings… (⌘,) fires this from the native menu bridge.
+  useEffect(() => {
+    window.addEventListener("viewright:open-settings", openSettings);
+    return () => window.removeEventListener("viewright:open-settings", openSettings);
+  }, [openSettings]);
+}

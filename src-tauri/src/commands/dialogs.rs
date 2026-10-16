@@ -179,6 +179,34 @@ pub async fn save_file_dialog(
     }
 }
 
+/// Let the user pick the site root for an HTML document when no project marker was found. The
+/// native directory dialog runs off the IPC thread; the pick is only granted when it contains
+/// `doc_path` (see `grant_chosen_site_root`). Returns `None` when the dialog is cancelled.
+#[tauri::command]
+pub async fn choose_site_root(
+    app: AppHandle,
+    doc_path: String,
+    broker: State<'_, PathBroker>,
+) -> Result<Option<super::html_assets::SiteRootGrant>, ViewRightError> {
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .set_title("Choose site root")
+            .blocking_pick_folder()
+    })
+    .await
+    .map_err(|e| ViewRightError::Dialog(e.to_string()))?;
+    match picked {
+        Some(dir) => {
+            let dir = dir
+                .into_path()
+                .map_err(|e| ViewRightError::Dialog(e.to_string()))?;
+            super::html_assets::grant_chosen_site_root(&broker, &doc_path, &dir).map(Some)
+        }
+        None => Ok(None),
+    }
+}
+
 #[tauri::command]
 pub fn grant_known_file_token(
     token: String,

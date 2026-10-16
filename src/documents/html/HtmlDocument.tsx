@@ -19,9 +19,8 @@ import {
 } from "./htmlInteractiveProtocol";
 import type { SourceEditorViewState } from "../txt/TxtEditor";
 import { scrollPosIntoView } from "../txt/cmScroll";
-import type { SiteRootGrant } from "./htmlInline";
 import { previewBootHtml } from "./htmlInline";
-import { grantSiteRoot, revokeSiteRoot } from "../../state/tauriBridge";
+import { useSiteRootGrant } from "./useSiteRootGrant";
 import { logEvent, logError } from "../../state/diagnostics";
 import { toast, type ToastAction } from "@rightkit/platform-ui/headless";
 import { printIsolatedHtmlMarkup } from "../../app/documentPrinting";
@@ -258,24 +257,7 @@ export function HtmlDocument({
   // the way a browser does — and it is revoked when the tab unmounts so the grant never outlives it.
   // undefined = grant still resolving; null = resolved fallback without protocol grant. Never build
   // user HTML against tauri:// while resolution is pending or root-relative assets leak into app CSP.
-  const [siteRoot, setSiteRoot] = useState<SiteRootGrant | null | undefined>(undefined);
-  useEffect(() => {
-    let cancelled = false;
-    let granted: string | null = null;
-    void grantSiteRoot(entryPath).then((grant) => {
-      if (cancelled) {
-        // Unmounted while the grant was in flight — release it rather than leak it.
-        if (grant) void revokeSiteRoot(grant.token);
-        return;
-      }
-      granted = grant?.token ?? null;
-      setSiteRoot(grant);
-    });
-    return () => {
-      cancelled = true;
-      if (granted) void revokeSiteRoot(granted);
-    };
-  }, [entryPath]);
+  const { siteRoot, pickingRoot, chooseRoot: handleChooseSiteRoot } = useSiteRootGrant(entryPath);
   const [nonce, setNonce] = useState(0); // bumped by Reload to force a rebuild
   const [error, setError] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(initialSourceDrawerOpen);
@@ -1694,6 +1676,24 @@ export function HtmlDocument({
             className="no-print pointer-events-none absolute bottom-0 left-0 z-50 max-w-[70%] truncate rounded-tr border-r border-t border-line bg-panel-2 px-2 py-0.5 text-[11px] text-muted shadow-lg"
           >
             {hoveredLink}
+          </div>
+        )}
+        {!sourceFullscreen && siteRoot && siteRoot.markerFound === false && (
+          <div
+            data-vr-site-root-notice
+            role="status"
+            className="no-print absolute right-3 top-2 z-50 flex max-w-[80%] items-center gap-2 rounded border border-line bg-panel-2 px-2 py-1 text-[12px] text-muted shadow-lg"
+          >
+            <span>Site root not detected — root-relative links may not load.</span>
+            <button
+              type="button"
+              data-vr-choose-site-root
+              disabled={pickingRoot}
+              className="shrink-0 text-accent underline disabled:opacity-60"
+              onClick={() => void handleChooseSiteRoot()}
+            >
+              Choose site root…
+            </button>
           </div>
         )}
         {!sourceFullscreen && (

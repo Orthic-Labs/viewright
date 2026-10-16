@@ -8,6 +8,14 @@ use crate::path_broker::PathBroker;
 
 const MAX_BINARY_BYTES: u64 = 150 * 1024 * 1024;
 const MAX_IMAGE_BYTES: u64 = 50 * 1024 * 1024;
+/// PDFs are range-loaded by the renderer, so the whole-file cap does not apply; this only bounds
+/// what a single token may address.
+const MAX_PDF_BYTES: u64 = 8 * 1024 * 1024 * 1024;
+
+/// Clamp a PDF stream cap request: never below the generic binary cap.
+pub(crate) fn pdf_cap() -> u64 {
+    MAX_PDF_BYTES.max(MAX_BINARY_BYTES)
+}
 
 /// Extensions the stream serves: exactly the document formats that have a stream MIME (PDF, DOCX
 /// and the image formats), so the table in `shared/document_formats.tsv` stays the one source.
@@ -42,7 +50,7 @@ fn record_bench(event: &StreamEvent) {
     }
 }
 
-/// What `viewright-stream://` serves: PDF/DOCX up to 150 MB, images up to 50 MB, nothing else.
+/// What `viewright-stream://` serves: DOCX up to 150 MB, PDF up to 8 GiB (range-read), images up to 50 MB, nothing else.
 fn policy() -> &'static StreamPolicy {
     static POLICY: OnceLock<StreamPolicy> = OnceLock::new();
     POLICY.get_or_init(|| {
@@ -52,6 +60,7 @@ fn policy() -> &'static StreamPolicy {
             ..StreamPolicy::default()
         }
         .with_kind_cap("image", MAX_IMAGE_BYTES)
+        .with_kind_cap("pdf", pdf_cap())
         .observer(record_bench)
     })
 }
@@ -108,6 +117,37 @@ mod tests {
         });
         rx.recv()
             .expect("serve_token_request should always respond exactly once")
+    }
+
+    #[test]
+    fn pdf_over_generic_cap_is_servable_by_range() {
+        assert!(super::pdf_cap() > super::MAX_BINARY_BYTES);
+        let path = fixture("ranged.pdf", b"0123456789");
+        let (broker, _granted, token) = granted_token(&path);
+        let req = Request::builder()
+            .uri(format!("viewright-stream://localhost/{token}"))
+            .header("Range", "bytes=2-5")
+            .body(Vec::new())
+            .unwrap();
+        let res = serve_sync(&broker, &req);
+        assert_eq!(res.status(), StatusCode::PARTIAL_CONTENT);
+        assert_eq!(res.body().as_slice(), b"2345");
+        assert_eq!(res.headers().get("content-range").unwrap(), "bytes 2-5/10");
+    }
+
+    #[test]
+    fn out_of_bounds_range_is_416() {
+        let path = fixture("oob.pdf", b"0123456789");
+        let (broker, _g, token) = granted_token(&path);
+        let req = Request::builder()
+            .uri(format!("viewright-stream://localhost/{token}"))
+            .header("Range", "bytes=50-60")
+            .body(Vec::new())
+            .unwrap();
+        assert_eq!(
+            serve_sync(&broker, &req).status(),
+            StatusCode::RANGE_NOT_SATISFIABLE
+        );
     }
 
     #[test]

@@ -4,6 +4,13 @@ import { pdfDocumentInit } from "@rightkit/pdf-ui";
 import { isPdfBenchEnabled, type PdfBenchLoadMode } from "./pdfBench";
 
 const RANGE_CHUNK_SIZE = 64 * 1024;
+/** Above this size the whole-file buffer fallback is skipped in favour of range loading. */
+export const MAX_BUFFERED_PDF_BYTES = 150 * 1024 * 1024;
+
+export function shouldRangeLoadInsteadOfBuffer(contentLength: string | null): boolean {
+  const n = Number(contentLength);
+  return Number.isFinite(n) && n > MAX_BUFFERED_PDF_BYTES;
+}
 
 export interface PreparedPdfLoading {
   readonly task: ReturnType<typeof pdfjs.getDocument>;
@@ -200,11 +207,20 @@ export async function preparePdfLoading({
   signal,
   wasmUrl,
 }: PreparePdfLoadingArgs): Promise<PreparedPdfLoading> {
+  let bufferResponse: Response | null = null;
   if (mode === "buffer") {
     const response = await fetch(url, { signal });
     if (!response.ok) {
       throw new Error(`PDF fetch failed: ${response.status} ${response.statusText}`.trim());
     }
+    if (shouldRangeLoadInsteadOfBuffer(response.headers.get("content-length"))) {
+      void response.body?.cancel().catch(() => {});
+    } else {
+      bufferResponse = response;
+    }
+  }
+  if (bufferResponse) {
+    const response = bufferResponse;
     const data = new Uint8Array(await response.arrayBuffer());
     const task = pdfjs.getDocument(pdfDocumentInit(data, commonOptions(wasmUrl)));
     let disposed = false;

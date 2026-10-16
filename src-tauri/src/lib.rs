@@ -669,6 +669,7 @@ pub fn run() {
             commands::grant_relative_file,
             commands::grant_site_root,
             commands::revoke_site_root,
+            commands::choose_site_root,
             commands::open_external,
             commands::save_markdown_asset,
             commands::commit_markdown_asset,

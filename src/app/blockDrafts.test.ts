@@ -108,3 +108,33 @@ describe("block draft registry", () => {
     expect(registry.get(id)?.status).toBe("stale");
   });
 });
+
+describe("block draft autosave intent", () => {
+  it("never commits or discards a block draft and leaves it open", async () => {
+    const registry = createBlockDraftRegistry();
+    const id = identity("doc.md");
+    const commit = vi.fn(async () => ({ ok: true as const }));
+    const discard = vi.fn();
+    begin(registry, id, "original", { commit, discard });
+    registry.update(id, "edited");
+
+    await expect(registry.resolve(id, "autosave", "done")).resolves.toMatchObject({
+      outcome: "cancelled",
+      snapshot: { currentText: "edited", status: "modified" },
+    });
+    await expect(registry.resolve(id, "autosave", "discard")).resolves.toMatchObject({
+      outcome: "cancelled",
+    });
+
+    expect(commit).not.toHaveBeenCalled();
+    expect(discard).not.toHaveBeenCalled();
+    expect(registry.hasModifiedDraft(id)).toBe(true);
+  });
+
+  it("reports missing for autosave when no draft exists", async () => {
+    const registry = createBlockDraftRegistry();
+    await expect(
+      registry.resolve(identity("none.md"), "autosave", "done"),
+    ).resolves.toEqual({ outcome: "missing" });
+  });
+});

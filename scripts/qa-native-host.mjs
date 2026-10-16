@@ -165,6 +165,7 @@ const HOST_SOURCE = (config) => `(() => {
     initialPaths: config.initialPaths || [],
     openQueue: [...(config.openQueue || [])],
     dialogPath: config.dialogPath ?? null,
+    siteRootChoice: config.siteRootChoice ?? null,
     savePath: config.savePath ?? null,
     saveDialogs: 0,
     session: config.session || [],
@@ -370,6 +371,10 @@ const HOST_SOURCE = (config) => `(() => {
     },
     open_linked_document: ({ target }) => { host.order.push("link:" + target); return target; },
     regrant_saved_target: ({ path }) => { host.order.push("regrant:" + path); return path; },
+    choose_site_root: ({ docPath }) => {
+      host.order.push("choose-site-root:" + docPath);
+      return host.siteRootChoice ?? null;
+    },
     grant_relative_file: ({ docPath, rel }) => {
       const target = sibling(docPath, rel);
       return exists(target) ? target : null;

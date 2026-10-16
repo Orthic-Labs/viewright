@@ -68,7 +68,9 @@ export type BlockDraftIntent =
   | "close-all"
   | "quit"
   | "setup-replacement"
-  | "external-change";
+  | "external-change"
+  /** Idle autosave. Never commits or discards a block draft: Done stays the only commit point. */
+  | "autosave";
 
 export type BlockDraftDecision = "done" | "discard" | "stay";
 
@@ -239,7 +241,7 @@ export function createBlockDraftRegistry(
 
   const resolve = (
     identity: BlockDraftIdentity,
-    _intent: BlockDraftIntent,
+    intent: BlockDraftIntent,
     decision: BlockDraftDecision,
   ): Promise<BlockDraftResolveResult> => {
     const draftKey = key(identity);
@@ -248,6 +250,10 @@ export function createBlockDraftRegistry(
 
     const draft = drafts.get(draftKey);
     if (!draft) return Promise.resolve({ outcome: "missing" });
+    if (intent === "autosave") {
+      // Autosave may run mid-edit: report the draft as untouched rather than commit or discard it.
+      return Promise.resolve({ outcome: "cancelled", snapshot: snapshotOf(draft) });
+    }
     if (decision === "stay")
       return Promise.resolve({ outcome: "cancelled", snapshot: snapshotOf(draft) });
     if (decision === "discard") {

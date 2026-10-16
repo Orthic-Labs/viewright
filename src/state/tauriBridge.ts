@@ -258,10 +258,30 @@ export async function grantRelativeFile(
  *  display. Returns null outside Tauri, so browser/dev/test builds fall back to inlining. */
 export async function grantSiteRoot(
   docPath: string,
-): Promise<{ token: string; root: string } | null> {
+): Promise<{ token: string; root: string; markerFound: boolean } | null> {
   if (!inTauri()) return null;
   try {
-    return await invoke<{ token: string; root: string }>("grant_site_root", { docPath });
+    return await invoke<{ token: string; root: string; markerFound: boolean }>(
+      "grant_site_root",
+      { docPath },
+    );
+  } catch {
+    return null;
+  }
+}
+
+/** Open the native folder picker so the user can choose this document's site root. The directory
+ *  must contain the document (enforced in Rust). Returns the new grant, or null when cancelled,
+ *  refused, or outside Tauri; the caller revokes its previous grant after a non-null result. */
+export async function chooseSiteRoot(
+  docPath: string,
+): Promise<{ token: string; root: string; markerFound: boolean } | null> {
+  if (!inTauri()) return null;
+  try {
+    return await invoke<{ token: string; root: string; markerFound: boolean } | null>(
+      "choose_site_root",
+      { docPath },
+    );
   } catch {
     return null;
   }

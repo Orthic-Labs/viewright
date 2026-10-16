@@ -12,6 +12,8 @@ const MAX_SCRIPT_BYTES: u64 = 2 * 1024 * 1024;
 pub struct SiteRootGrant {
     token: String,
     root: String,
+    #[serde(rename = "markerFound")]
+    marker_found: bool,
 }
 #[derive(serde::Serialize)]
 pub struct AssetData {
@@ -142,12 +144,37 @@ pub fn grant_site_root(
             "document is not authorized; open it through ViewRight first".into(),
         ));
     }
-    let root = crate::site_root::infer_site_root(&html)
+    let (root, marker_found) = crate::site_root::infer_site_root(&html)
         .ok_or_else(|| ViewRightError::FileNotFound("document has no parent directory".into()))?;
     let token = broker.grant_site_root(&root).map_err(broker_error)?;
     Ok(SiteRootGrant {
         token,
         root: path_broker::path_to_string(&root),
+        marker_found,
+    })
+}
+
+/// Grant a user-chosen directory as this document's site root. Shared by `choose_site_root` after
+/// the native picker returns; refuses any directory that does not contain the (already brokered)
+/// document, so the grant can never cover folders unrelated to the open file.
+pub(crate) fn grant_chosen_site_root(
+    broker: &PathBroker,
+    doc_path: &str,
+    chosen: &std::path::Path,
+) -> Result<SiteRootGrant, ViewRightError> {
+    let html = path_broker::normalize_existing_file(doc_path).map_err(broker_error)?;
+    if !broker.is_granted_normalized(&html).map_err(broker_error)? {
+        return Err(ViewRightError::BrokerDenied(
+            "document is not authorized; open it through ViewRight first".into(),
+        ));
+    }
+    let root = crate::site_root::validate_chosen_site_root(&html, chosen)
+        .map_err(ViewRightError::BrokerDenied)?;
+    let token = broker.grant_site_root(&root).map_err(broker_error)?;
+    Ok(SiteRootGrant {
+        token,
+        root: path_broker::path_to_string(&root),
+        marker_found: true,
     })
 }
 
@@ -321,4 +348,36 @@ pub async fn read_relative_script(
     })
     .await
     .map_err(|e| ViewRightError::Other(e.to_string()))?
+}
+
+#[cfg(test)]
+mod site_root_choice_tests {
+    use super::*;
+
+    #[test]
+    fn chosen_root_outside_document_is_refused_with_typed_error() {
+        let base = std::fs::canonicalize(std::env::temp_dir())
+            .unwrap()
+            .join("viewright-choose-root-tests");
+        let _ = std::fs::remove_dir_all(&base);
+        let site = base.join("site");
+        let other = base.join("other");
+        std::fs::create_dir_all(&site).unwrap();
+        std::fs::create_dir_all(&other).unwrap();
+        let doc = site.join("a.html");
+        std::fs::write(&doc, b"x").unwrap();
+        let broker = PathBroker::default();
+        broker.grant_existing_file_path(&doc).unwrap();
+
+        let err = grant_chosen_site_root(&broker, doc.to_str().unwrap(), &other)
+            .err()
+            .expect("outside dir must be refused");
+        assert!(matches!(err, ViewRightError::BrokerDenied(_)));
+
+        let grant = grant_chosen_site_root(&broker, doc.to_str().unwrap(), &base).unwrap();
+        assert!(grant.marker_found);
+        assert!(broker.resolve_site_root(&grant.token).is_ok());
+        broker.revoke_site_root(&grant.token).unwrap();
+        assert!(broker.resolve_site_root(&grant.token).is_err());
+    }
 }

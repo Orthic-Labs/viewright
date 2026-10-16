@@ -10,6 +10,7 @@ const bridge = vi.hoisted(() => ({
   // No site-root grant under test: previews fall back to the inlining path, which is what the
   // assertions in these suites describe.
   grantSiteRoot: vi.fn(async () => null),
+  chooseSiteRoot: vi.fn(async () => null),
   revokeSiteRoot: vi.fn(async () => {}),
   openDevtools: vi.fn(async () => {}),
   setDevtoolsShortcutScope: vi.fn(async () => {}),

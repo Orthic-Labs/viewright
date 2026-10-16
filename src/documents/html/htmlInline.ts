@@ -59,6 +59,8 @@ export function joinRel(dir: string, rel: string): string {
 export interface SiteRootGrant {
   token: string;
   root: string;
+  /** False when no project marker was found and the root fell back to the document's folder. */
+  markerFound?: boolean;
 }
 
 /** Split an absolute path on either separator, dropping empty segments. */
