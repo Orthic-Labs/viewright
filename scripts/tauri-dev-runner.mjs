@@ -7,12 +7,11 @@ import {
   mkdirSync,
   readFileSync,
   renameSync,
-  rmSync,
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const runtimeRoot = join(homedir(), "Library", "Caches", "ViewRightDev", "runtime");
@@ -106,24 +105,57 @@ function runCargo(args) {
   });
 }
 
-function stageInternalApp(executable) {
-  const appPath = join(runtimeRoot, "ViewRight Dev.app");
-  const nextPath = join(runtimeRoot, `ViewRight Dev.app.next-${process.pid}`);
-  rmSync(nextPath, { recursive: true, force: true });
-  mkdirSync(join(nextPath, "Contents", "MacOS"), { recursive: true });
-  mkdirSync(join(nextPath, "Contents", "Resources"), { recursive: true });
-  const stagedExecutable = join(nextPath, "Contents", "MacOS", "viewright");
-  copyFileSync(executable, stagedExecutable);
-  chmodSync(stagedExecutable, 0o755);
-  copyFileSync(
-    join(repoRoot, "src-tauri", "icons", "icon.icns"),
-    join(nextPath, "Contents", "Resources", "icon.icns"),
+const signingModule = join(
+  repoRoot,
+  "node_modules",
+  "@rightkit",
+  "release",
+  "development-signing.mjs",
+);
+
+// Reuses RightKit's dev signing (Developer ID Application, team from the Tauri config / Keychain).
+// Never falls back to ad hoc: a missing identity is a hard failure so TCC grants stay stable.
+async function signStagedApp(appPath) {
+  let signing;
+  try {
+    signing = await import(pathToFileURL(signingModule).href);
+  } catch (error) {
+    throw new Error(
+      `ViewRight dev signing unavailable (${signingModule}): ${error instanceof Error ? error.message : error}. Run pnpm install.`,
+    );
+  }
+  const result = signing.signMacosDevelopmentBundle({ root: repoRoot, bundle: appPath });
+  process.stdout.write(
+    `ViewRight dev runtime signed: ${result.identity} (team ${result.teamIdentifier}, ${result.verified})\n`,
   );
+}
+
+function writeIfChanged(file, contents) {
+  try {
+    if (readFileSync(file, "utf8") === contents) return;
+  } catch {
+    // missing: write below
+  }
+  writeFileSync(file, contents, "utf8");
+}
+
+// Fixed path and id: the bundle is kept and only the binary is replaced in place.
+async function stageInternalApp(executable) {
+  const appPath = join(runtimeRoot, "ViewRight Dev.app");
+  const macosDir = join(appPath, "Contents", "MacOS");
+  const resourcesDir = join(appPath, "Contents", "Resources");
+  mkdirSync(macosDir, { recursive: true });
+  mkdirSync(resourcesDir, { recursive: true });
+  const target = join(macosDir, "viewright");
+  const tmp = join(macosDir, `.viewright.next-${process.pid}`);
+  copyFileSync(executable, tmp);
+  chmodSync(tmp, 0o755);
+  renameSync(tmp, target);
+  copyFileSync(join(repoRoot, "src-tauri", "icons", "icon.icns"), join(resourcesDir, "icon.icns"));
   const manifest = JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8"));
-  writeFileSync(join(nextPath, "Contents", "Info.plist"), devInfoPlist(manifest.version), "utf8");
-  rmSync(appPath, { recursive: true, force: true });
-  renameSync(nextPath, appPath);
-  return { appPath, executable: join(appPath, "Contents", "MacOS", "viewright") };
+  writeIfChanged(join(appPath, "Contents", "Info.plist"), devInfoPlist(manifest.version));
+  await signStagedApp(appPath);
+  return { appPath, executable: target };
 }
 
 function runApp(executable, appArgs) {
@@ -151,7 +183,7 @@ async function main() {
     return;
   }
   const executable = await runCargo(parsed.cargoArgs);
-  const staged = stageInternalApp(executable);
+  const staged = await stageInternalApp(executable);
   process.stdout.write(`ViewRight dev runtime: ${staged.appPath}\n`);
   runApp(staged.executable, parsed.appArgs);
 }

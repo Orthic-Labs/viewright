@@ -1207,7 +1207,7 @@ async function runHtmlFixture(cdp, navigate, spec) {
   await waitFor(
     cdp,
     "Cancel closes without committing",
-    `!document.querySelector('[role="toolbar"][aria-label="HTML rich edit"]') && (${child})?.querySelector('#author-target')?.textContent === ${JSON.stringify(spec.originalText ?? "Original café")}`,
+    `!document.querySelector('[role="toolbar"][aria-label="HTML rich edit"]') && (${child})?.querySelector('#author-target')?.textContent === ${JSON.stringify((spec.originalText ?? "Original café") + (spec.lockedBytes ? spec.lockedBytes.replace(/<[^>]*>/g, "") : ""))}`,
   );
   await save(fixture);
 
