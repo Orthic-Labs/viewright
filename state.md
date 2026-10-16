@@ -2134,7 +2134,7 @@ Upload path used `wrangler r2 object put` because `R2_ACCESS_KEY_ID` / `R2_SECRE
   verify:guards` clean; focused source/Markdown selection tests clean; `pnpm build:exe` clean;
   hardening scan clean.
 - Rebuilt the signed Windows installer after the Markdown hybrid parity fixes and added
-  `MARKDOWN-HYBRID-PARITY-DOGFOOD.md` as a root manual parity file.
+  `MARKDOWN-HYBRID-PARITY-DOGFOOD.md` as a root manual parity file (now `dogfood-fixtures/`).
 
 ## 2026-06-24 — live commerce route ownership documented
 

@@ -211,7 +211,7 @@ const RenderNode = memo(function RenderNode({ node }: { node: RootContent }): Re
       return <hr className="my-6 border-line" />;
     case "blockquote":
       return (
-        <blockquote className="my-4 border-l-2 border-line pl-4 text-muted">
+        <blockquote className="my-4 rounded-md border border-line bg-panel/40 px-4 py-2 text-muted">
           {children(node)}
         </blockquote>
       );

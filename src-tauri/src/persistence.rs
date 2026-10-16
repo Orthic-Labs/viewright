@@ -42,6 +42,15 @@ pub struct ViewState {
 
 pub struct Db(pub Mutex<Connection>);
 
+static PERSISTENCE_DEGRADED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// True once the session fell back to the in-memory database, so recents, pins, view state and the
+/// session no longer persist. The UI layer reads this to show a warning (command wiring lives in lib.rs).
+pub fn persistence_degraded() -> bool {
+    PERSISTENCE_DEGRADED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -227,6 +236,7 @@ impl Db {
     /// In-memory fallback used when the on-disk DB can't be opened (e.g. a locked or unwritable
     /// data dir). The app stays usable for the session; recents/pins/view-state just don't persist.
     pub fn open_in_memory() -> rusqlite::Result<Self> {
+        PERSISTENCE_DEGRADED.store(true, std::sync::atomic::Ordering::Relaxed);
         let conn = DbOptions::new(":memory:")
             .open_in_memory()
             .map_err(Self::to_sqlite)?;
@@ -482,5 +492,16 @@ impl Db {
             rusqlite::params![key, value, now().to_string()],
         )?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod degraded_tests {
+    use super::*;
+
+    #[test]
+    fn in_memory_fallback_marks_persistence_degraded() {
+        Db::open_in_memory().expect("in-memory db");
+        assert!(persistence_degraded());
     }
 }

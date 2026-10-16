@@ -67,7 +67,7 @@ blocked own-origin Web URLs, & release-to-zero behavior.
 | TXT | UTF-8 + Windows-1252 fixtures; find, replace, undo/redo, wrap, save | Find returned 1/1; replace, undo, redo, wrap toggle, save worked. Windows-1252 text rendered correctly with preservation warning. | PASS |
 | Image | `image-a.png` + `image-b.png`; rotate each, tab switch, undo/redo | Independent path-keyed histories survived tab switches; undo/redo controls tracked active image state. | PASS |
 | DOCX | corpus fixtures 01, 08, 10, 11, 13; nested table edit/save, header/footer, image, tracked insertion | Nested table, header, image, tracked insertion, save, & reopen paths rendered. Edited nested content persisted. | PASS |
-| MDX | `MDX-COVERAGE-DOGFOOD.mdx`; Preview + Source | Compiled Markdown, table, math, code, Mermaid fallback, JSX builtins, relative TSX, child MDX, & data SVG without compile/runtime error. Source switched to CodeMirror. | PASS |
+| MDX | `docs/dogfood/MDX-COVERAGE-DOGFOOD.mdx`; Preview + Source | Compiled Markdown, table, math, code, Mermaid fallback, JSX builtins, relative TSX, child MDX, & data SVG without compile/runtime error. Source switched to CodeMirror. | PASS |
 | Web | `https://example.com`; reload, mobile viewport, inspector, blocked own-origin | Content loaded/reloaded, viewport mode retained content, WebKit Inspector opened, own app origin was rejected without mounting iframe resource. | PASS |
 | PDF | ordinary 40-page, scan-heavy 36-page, password-protected; paging, persisted page, search, unlock | Page navigation/persistence worked; wrong password failed; correct password unlocked. Native search fix returned `Benchmark` 1/40 through streamed PDF.js text. | PASS / native gates below |
 

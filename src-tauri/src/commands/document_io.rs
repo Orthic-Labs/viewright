@@ -73,17 +73,72 @@ pub async fn write_document(
     })
 }
 
+/// Header carrying the hex-encoded UTF-8 target path for a raw-body DOCX save. Hex keeps the
+/// header ASCII-safe for any filesystem path.
+const WRITE_PATH_HEADER: &str = "x-viewright-path-hex";
+
+/// Decoded write request: the target path plus the document bytes (raw) or base64 text (legacy).
+#[derive(Debug, PartialEq)]
+enum WritePayload {
+    Raw(Vec<u8>),
+    Base64(String),
+}
+
+fn decode_hex_path(hex: &str) -> Result<String, String> {
+    if hex.is_empty() || hex.len() % 2 != 0 {
+        return Err("invalid write path header".into());
+    }
+    let mut bytes = Vec::with_capacity(hex.len() / 2);
+    for pair in hex.as_bytes().chunks(2) {
+        let pair = std::str::from_utf8(pair).map_err(|_| "invalid write path header")?;
+        bytes.push(u8::from_str_radix(pair, 16).map_err(|_| "invalid write path header")?);
+    }
+    String::from_utf8(bytes).map_err(|_| "invalid write path header".to_string())
+}
+
+/// Raw bodies (the app's path) carry bytes in the IPC body and the path in a header, so the DOCX
+/// never passes through a JS base64 encode. A JSON `{path, contentBase64}` body is still accepted
+/// for older callers.
+fn parse_write_request(
+    body: &tauri::ipc::InvokeBody,
+    headers: &tauri::http::HeaderMap,
+) -> Result<(String, WritePayload), String> {
+    match body {
+        tauri::ipc::InvokeBody::Raw(bytes) => {
+            let hex = headers
+                .get(WRITE_PATH_HEADER)
+                .and_then(|v| v.to_str().ok())
+                .ok_or("missing write path header")?;
+            Ok((decode_hex_path(hex)?, WritePayload::Raw(bytes.clone())))
+        }
+        tauri::ipc::InvokeBody::Json(value) => {
+            let path = value
+                .get("path")
+                .and_then(|v| v.as_str())
+                .ok_or("missing path")?;
+            let b64 = value
+                .get("contentBase64")
+                .and_then(|v| v.as_str())
+                .ok_or("missing contentBase64")?;
+            Ok((path.to_string(), WritePayload::Base64(b64.to_string())))
+        }
+    }
+}
+
 #[tauri::command]
 pub async fn write_document_base64(
-    path: String,
-    content_base64: String,
+    request: tauri::ipc::Request<'_>,
     broker: State<'_, PathBroker>,
 ) -> Result<(), ViewRightError> {
+    let (path, payload) =
+        parse_write_request(request.body(), request.headers()).map_err(ViewRightError::Io)?;
     let path = broker.require_write_target(&path).map_err(broker_error)?;
-    // Heavy body (base64 decode + atomic copy-backup/write/fsync/rename) runs off the IPC thread.
+    // Heavy body (optional base64 decode + atomic copy-backup/write/fsync/rename) runs off the IPC
+    // thread.
     let write_path = path.clone();
-    let result = tauri::async_runtime::spawn_blocking(move || {
-        documents::write_bytes(&write_path, &content_base64)
+    let result = tauri::async_runtime::spawn_blocking(move || match payload {
+        WritePayload::Raw(bytes) => documents::write_raw_bytes(&write_path, &bytes),
+        WritePayload::Base64(b64) => documents::write_bytes(&write_path, &b64),
     })
     .await
     .map_err(|e| ViewRightError::Other(e.to_string()))?;
@@ -91,6 +146,58 @@ pub async fn write_document_base64(
         let _ = broker.record_write_target(std::path::Path::new(&path));
     }
     result.map_err(ViewRightError::Io)
+}
+
+#[cfg(test)]
+mod write_request_tests {
+    use super::*;
+    use tauri::http::{HeaderMap, HeaderValue};
+
+    fn hex(s: &str) -> String {
+        s.bytes().map(|b| format!("{b:02x}")).collect()
+    }
+
+    #[test]
+    fn raw_body_keeps_bytes_and_non_ascii_path() {
+        let mut headers = HeaderMap::new();
+        let path = "/tmp/résumé \u{1F600}.docx";
+        headers.insert(WRITE_PATH_HEADER, HeaderValue::from_str(&hex(path)).unwrap());
+        let bytes = vec![0u8, 1, 2, 255, 80, 75];
+        let body = tauri::ipc::InvokeBody::Raw(bytes.clone());
+        let (p, payload) = parse_write_request(&body, &headers).unwrap();
+        assert_eq!(p, path);
+        assert_eq!(payload, WritePayload::Raw(bytes));
+    }
+
+    #[test]
+    fn raw_body_without_header_or_bad_hex_is_rejected() {
+        let body = tauri::ipc::InvokeBody::Raw(vec![1]);
+        assert!(parse_write_request(&body, &HeaderMap::new()).is_err());
+        let mut headers = HeaderMap::new();
+        headers.insert(WRITE_PATH_HEADER, HeaderValue::from_static("zz"));
+        assert!(parse_write_request(&body, &headers).is_err());
+    }
+
+    #[test]
+    fn json_body_still_accepted_for_legacy_callers() {
+        let body = tauri::ipc::InvokeBody::Json(
+            serde_json::json!({"path": "/tmp/a.docx", "contentBase64": "AQID"}),
+        );
+        let (p, payload) = parse_write_request(&body, &HeaderMap::new()).unwrap();
+        assert_eq!(p, "/tmp/a.docx");
+        assert_eq!(payload, WritePayload::Base64("AQID".into()));
+    }
+
+    #[test]
+    fn raw_write_round_trips_bytes_exactly() {
+        let dir = std::env::temp_dir().join(format!("vr-raw-write-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("rt.docx");
+        let bytes: Vec<u8> = (0..=255u8).cycle().take(300_000).collect();
+        documents::write_raw_bytes(file.to_str().unwrap(), &bytes).unwrap();
+        assert_eq!(std::fs::read(&file).unwrap(), bytes);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
 
 #[tauri::command]

@@ -7,4 +7,4 @@ If you're a future agent or human reading `AGENTS.md` (which still mentions this
 - Do **not** wire any build, deploy, or release script to this directory.
 - Treat the files here as a historical reference for what the site used to look like under the retired Pages/Wrangler deploy model.
 
-For the live site, see `docs/GO-TO-MARKET.md` and `docs/LICENSE-SERVER.md`. For site audit history, see `../SITE_AUDIT_2026-06-28.md` (describes pre-move work in `qwik/`, which now lives in the RightApps repo).
+For the live site, see `docs/GO-TO-MARKET.md` and `docs/LICENSE-SERVER.md`. For site audit history, see `../docs/audit/SITE_AUDIT_2026-06-28.md` (describes pre-move work in `qwik/`, which now lives in the RightApps repo).

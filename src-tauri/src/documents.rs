@@ -21,22 +21,61 @@ struct DocumentFormatEntry {
     mime: Option<&'static str>,
 }
 
+/// A malformed line in the embedded `shared/document_formats.tsv`.
+#[derive(Debug, PartialEq, Eq)]
+enum FormatTableError {
+    MissingExtension { line: usize },
+    MissingFormat { line: usize },
+}
+
+impl std::fmt::Display for FormatTableError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::MissingExtension { line } => {
+                write!(f, "document_formats.tsv line {line}: missing extension")
+            }
+            Self::MissingFormat { line } => {
+                write!(f, "document_formats.tsv line {line}: missing format")
+            }
+        }
+    }
+}
+
+fn parse_format_table(
+    source: &'static str,
+) -> Result<Vec<DocumentFormatEntry>, FormatTableError> {
+    let mut entries = Vec::new();
+    for (index, line) in source.lines().enumerate() {
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let line_no = index + 1;
+        let mut fields = line.split('\t');
+        let extension = fields
+            .next()
+            .filter(|field| !field.is_empty())
+            .ok_or(FormatTableError::MissingExtension { line: line_no })?;
+        let format = fields
+            .next()
+            .filter(|field| !field.is_empty())
+            .ok_or(FormatTableError::MissingFormat { line: line_no })?;
+        entries.push(DocumentFormatEntry {
+            extension,
+            format,
+            mime: fields.next(),
+        });
+    }
+    Ok(entries)
+}
+
 fn document_formats() -> &'static [DocumentFormatEntry] {
     static FORMATS: OnceLock<Vec<DocumentFormatEntry>> = OnceLock::new();
     FORMATS
         .get_or_init(|| {
-            include_str!("../../shared/document_formats.tsv")
-                .lines()
-                .filter(|line| !line.is_empty() && !line.starts_with('#'))
-                .map(|line| {
-                    let mut fields = line.split('\t');
-                    DocumentFormatEntry {
-                        extension: fields.next().expect("format entry extension"),
-                        format: fields.next().expect("format entry format"),
-                        mime: fields.next(),
-                    }
-                })
-                .collect()
+            // The table is compiled in, so a parse failure is a build defect that
+            // `embedded_format_table_parses` catches in CI; the named error is the panic text.
+            parse_format_table(include_str!("../../shared/document_formats.tsv"))
+                .unwrap_or_else(|error| panic!("embedded format table is malformed: {error}"))
         })
         .as_slice()
 }

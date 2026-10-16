@@ -12,6 +12,7 @@ mod mac_associations;
 mod markdown_index;
 mod markdown_resources;
 mod ocr;
+mod persistence_status;
 // PDF-editor Tauri adapters. All PDF logic lives in the published `rightkit-pdf` crate;
 // this module only does PathBroker authorization, State extraction,
 // and the atomic write. See docs/PDF-EDITOR-NOW.md and docs/PDF-EDITOR-DISPATCH.md.
@@ -33,6 +34,7 @@ pub use mac_associations::*;
 pub use markdown_index::*;
 pub use markdown_resources::*;
 pub use ocr::*;
+pub use persistence_status::*;
 pub use pdf_adapter::*;
 pub use print::*;
 pub use print_preview::*;

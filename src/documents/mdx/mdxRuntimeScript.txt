@@ -12,6 +12,7 @@
   const resultType = "__VR_MDX_FIND_RESULT__";
   const printType = "__VR_MDX_PRINT__";
   const printContentType = "__VR_MDX_PRINT_CONTENT__";
+  const themeType = "__VR_MDX_THEME__";
 
   const MARK_CLASS = "__vr_find";
   const ACTIVE_CLASS = "__vr_find_active";
@@ -488,12 +489,32 @@
   }
 
   if (typeof ResizeObserver !== "undefined" && document.documentElement) {
-    new ResizeObserver(reportHeight).observe(document.documentElement);
+    const observer = new ResizeObserver(reportHeight);
+    observer.observe(document.documentElement);
+    window.addEventListener("pagehide", () => observer.disconnect());
   } else {
-    // No ResizeObserver: poll as a fallback. With it, the observer covers layout changes and the
-    // dedupe above makes a poll redundant — a forever-interval per iframe was pure churn.
+    // Fallback for engines without ResizeObserver. Poll once a second until the height has been
+    // unchanged for three ticks, then stop; pagehide clears it too. Never a forever-interval.
     window.addEventListener("load", reportHeight);
-    setInterval(reportHeight, 1000);
+    let stableTicks = 0;
+    const poll = setInterval(() => {
+      const before = lastReportedHeight;
+      reportHeight();
+      stableTicks = lastReportedHeight === before ? stableTicks + 1 : 0;
+      if (stableTicks >= 3) clearInterval(poll);
+    }, 1000);
+    window.addEventListener("pagehide", () => clearInterval(poll));
+  }
+
+  // Parent-resolved app theme colors arrive as --vr-* custom properties. Only well-formed names
+  // are applied, so a malformed message cannot inject arbitrary CSS.
+  function applyTheme(vars) {
+    const root = document.documentElement;
+    for (const name of Object.keys(vars)) {
+      if (/^--vr-[a-z-]+$/.test(name) && typeof vars[name] === "string") {
+        root.style.setProperty(name, vars[name]);
+      }
+    }
   }
 
   window.addEventListener("message", (event) => {
@@ -524,6 +545,9 @@
             postRuntimeError(err, "MdxRuntimeError");
           }
         }
+        break;
+      case themeType:
+        if (data.vars && typeof data.vars === "object") applyTheme(data.vars);
         break;
       case findType: {
         clearMarks();

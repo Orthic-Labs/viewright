@@ -270,6 +270,20 @@ pub fn run() {
         }),
     );
 
+    // Refuse a debugging launch argument or a machine/user WebView2 policy that injects a debugging
+    // switch or redirects the browser runtime, before any webview or WebView2 environment exists.
+    // The shell plugin repeats this check (idempotent) when it is built.
+    if let Err(error) = rightkit_tauri_shell::devtools::guard_process_start() {
+        let message = format!("refusing to start ({error})");
+        eprintln!("ViewRight: {message}");
+        logs::record_detail(
+            "webview_process_start_refused",
+            rightkit_logs::Level::Error,
+            &message,
+        );
+        std::process::exit(1);
+    }
+
     #[cfg(target_os = "windows")]
     {
         configure_webview2_profile(app_paths::app_data_namespace());
@@ -640,6 +654,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             set_native_menu_state,
             commands::initial_open_paths,
+            commands::persistence_status,
             commands::open_file_dialog,
             commands::save_file_dialog,
             commands::grant_known_file_token,

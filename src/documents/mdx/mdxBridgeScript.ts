@@ -14,6 +14,7 @@ import {
   MDX_HEIGHT,
   MDX_LINK,
   MDX_RUNTIME_ERROR,
+  MDX_THEME,
 } from "./mdxProtocol";
 
 const PROTOCOL_TOKENS: Array<[string, string]> = [
@@ -28,6 +29,7 @@ const PROTOCOL_TOKENS: Array<[string, string]> = [
   ['"__VR_MDX_FIND_RESULT__"', MDX_FIND_RESULT],
   ['"__VR_MDX_PRINT__"', MDX_PRINT],
   ['"__VR_MDX_PRINT_CONTENT__"', MDX_PRINT_CONTENT],
+  ['"__VR_MDX_THEME__"', MDX_THEME],
 ];
 
 export function mdxBridgeScript(sessionId: string): string {

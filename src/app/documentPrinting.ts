@@ -54,8 +54,9 @@ const DOCUMENT_PRINT_CSS = `
   }
   [data-vr-print-document] blockquote {
     margin-inline: 0;
-    border-left: 3px solid #0c6aa5;
-    padding-left: 0.9em;
+    border: 1px solid #0c6aa5;
+    border-radius: 4px;
+    padding: 0.6em 0.9em;
     color: #444;
   }
   [data-vr-print-document] table {

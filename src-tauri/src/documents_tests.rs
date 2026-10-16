@@ -51,3 +51,22 @@ fn concurrent_same_target_writes_are_serialized_and_complete() {
             })
     );
 }
+
+#[test]
+fn embedded_format_table_parses() {
+    let entries = super::parse_format_table(include_str!("../../shared/document_formats.tsv"))
+        .expect("embedded table parses");
+    assert!(!entries.is_empty());
+}
+
+#[test]
+fn malformed_format_table_reports_named_error() {
+    assert_eq!(
+        super::parse_format_table("md\tmd\n\tmd\n").unwrap_err(),
+        super::FormatTableError::MissingExtension { line: 2 }
+    );
+    assert_eq!(
+        super::parse_format_table("md\n").unwrap_err(),
+        super::FormatTableError::MissingFormat { line: 1 }
+    );
+}

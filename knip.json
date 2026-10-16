@@ -24,7 +24,8 @@
     "node_modules/**",
     "qwik/**",
     "vendor/**",
-    "MDX-COVERAGE-*"
+    "dogfood-fixtures/**",
+    "docs/dogfood/**"
   ],
   "ignoreDependencies": [
     "@eigenpal/docx-editor-i18n",

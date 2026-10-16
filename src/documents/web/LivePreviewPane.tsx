@@ -66,7 +66,7 @@ function LiveUrlPreview({ web, documentPath }: { web: WebDocument; documentPath:
       title="Live URL preview"
       src={web.url}
       sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-      className="h-full w-full border-0 bg-white"
+      className="h-full w-full border-0 bg-panel"
     />
   );
 
@@ -92,7 +92,7 @@ function LiveUrlPreview({ web, documentPath }: { web: WebDocument; documentPath:
         // Browser-style device frame: constrain the preview width, centered on a backdrop.
         <div className="flex min-h-0 flex-1 justify-center overflow-auto bg-ink/50 p-4">
           <div
-            className="h-full overflow-hidden rounded-md border border-line bg-white shadow-2xl"
+            className="h-full overflow-hidden rounded-md border border-line bg-panel shadow-2xl"
             style={{ width, maxWidth: "100%" }}
           >
             {frame}

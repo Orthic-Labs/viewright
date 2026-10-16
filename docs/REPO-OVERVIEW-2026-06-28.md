@@ -110,13 +110,13 @@
 | `ROADMAP.md` | file | (Untracked) Product roadmap |
 | `AGENTS.md` | file | Codex agent instructions (mirrors CLAUDE.md) |
 | `CLAUDE.md` | file | Claude Code instructions (modified) |
-| `SITE_AUDIT_2026-06-28.md` | file | Site audit report generated 2026-06-28 |
+| `docs/audit/SITE_AUDIT_2026-06-28.md` | file | Site audit report generated 2026-06-28 |
 | `state.md` | file | Live session state log (126 KB; primary ground truth) |
-| `MARKDOWN-HYBRID-COVERAGE-DOGFOOD.md` | file | Markdown hybrid editor feature coverage dogfood |
-| `MARKDOWN-HYBRID-PARITY-DOGFOOD.md` | file | Markdown hybrid parity dogfood |
-| `MDX-COVERAGE-DOGFOOD.mdx` | file | MDX coverage dogfood file |
-| `MDX-COVERAGE-CHILD.mdx` | file | MDX import child fixture |
-| `MDX-COVERAGE-IMPORT.tsx` | file | MDX import component fixture |
+| `docs/dogfood/MARKDOWN-HYBRID-COVERAGE-DOGFOOD.md` | file | Markdown hybrid editor feature coverage dogfood |
+| `docs/dogfood/MARKDOWN-HYBRID-PARITY-DOGFOOD.md` | file | Markdown hybrid parity dogfood |
+| `docs/dogfood/MDX-COVERAGE-DOGFOOD.mdx` | file | MDX coverage dogfood file |
+| `docs/dogfood/MDX-COVERAGE-CHILD.mdx` | file | MDX import child fixture |
+| `docs/dogfood/MDX-COVERAGE-IMPORT.tsx` | file | MDX import component fixture |
 | `ViewRight_0.1.3_x64-setup.exe` | file | Latest Windows installer artifact (repo root, replaces after each build) |
 | `$pdf` | file | Stray temp file at repo root (can be deleted) |
 

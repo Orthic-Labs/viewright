@@ -44,6 +44,7 @@ import {
   readClipboardContent,
   openLinkedDocument,
   inTauri,
+  getPersistenceDegraded,
 } from "../state/tauriBridge";
 import { errorMessage } from "../state/errors";
 import type { MarkdownExportApi } from "../documents/markdown/export/markdownExportTypes";
@@ -213,6 +214,21 @@ export function App() {
   useEffect(() => {
     setDiagnosticsEnabled(settings.diagnostics !== false);
   }, [settings.diagnostics]);
+  // Startup: warn persistently when the local database could not open (in-memory fallback).
+  useEffect(() => {
+    void (async () => {
+      try {
+        if (await getPersistenceDegraded()) {
+          toast(
+            "ViewRight couldn't open its local database; recent files, tabs and settings won't be saved this session.",
+            { kind: "warning", ttl: 0 },
+          );
+        }
+      } catch {
+        // Status probe is best-effort; a failed probe must not block startup.
+      }
+    })();
+  }, []);
   const [docxMenu, setDocxMenu] = useState<DocxMenuApi | null>(null);
   // The active PDF pane's own print function, using the PDFDocumentProxy it already has loaded/
   // rendering on screen — NOT a fresh fetch of the same viewright-stream:// URL, which hung

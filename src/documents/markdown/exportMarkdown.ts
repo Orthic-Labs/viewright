@@ -34,7 +34,7 @@ const EXPORT_CSS = `
   pre { background: #f4f1ea; padding: 1rem; border-radius: 6px; overflow: auto; }
   code { font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; font-size: 0.9em; }
   pre code { font-size: 0.85em; }
-  blockquote { margin: 1.2em 0; padding-left: 1em; border-left: 3px solid #c9bfa9; color: #4a4438; }
+  blockquote { margin: 1.2em 0; padding: 0.6em 1em; border: 1px solid #c9bfa9; border-radius: 6px; color: #4a4438; }
   table { border-collapse: collapse; }
   th, td { border: 1px solid #d8d0c0; padding: 0.4em 0.7em; }
   img { max-width: 100%; height: auto; }

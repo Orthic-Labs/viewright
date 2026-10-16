@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { compileMdx, type CompiledMdxModule, type MdxErrorKind } from "./mdxCompiler";
 import { mdxBridgeScript } from "./mdxBridgeScript";
+import { readMdxThemeVars } from "./mdxTheme";
 import {
   isMdxCompileError,
   isMdxFindOpen,
@@ -18,6 +19,7 @@ import {
   isMdxRuntimeError,
   postMdxCompiled,
   postMdxPrint,
+  postMdxTheme,
 } from "./mdxProtocol";
 import { useMdxPreviewFind } from "./useMdxPreviewFind";
 import { openExternal, grantRelativeFile } from "../../state/tauriBridge";
@@ -86,21 +88,21 @@ function buildIframeSrcDoc(sessionId: string): string {
   <meta http-equiv="Content-Security-Policy" content="${csp}" />
   <title>MDX preview</title>
   <style>
-    html,body{margin:0;padding:0;background:transparent;color:#2d2923;font-family:Georgia,serif;font-size:16px;line-height:1.7;}
+    html,body{margin:0;padding:0;background:transparent;color:var(--vr-fg,#2d2923);font-family:Georgia,serif;font-size:16px;line-height:1.7;}
     #root{box-sizing:border-box;width:100%;max-width:96rem;margin:0 auto;padding:2.5rem 3rem;min-height:100vh;}
-    h1,h2,h3,h4,h5,h6{margin:1.15em 0 .55em;color:#231f1a;font-weight:760;line-height:1.16;}
+    h1,h2,h3,h4,h5,h6{margin:1.15em 0 .55em;color:var(--vr-heading,#231f1a);font-weight:760;line-height:1.16;}
     h1{margin-top:0;font-size:2.7rem;} h2{font-size:2rem;} h3{font-size:1.55rem;}
-    p{margin:0 0 1em;} strong{font-weight:760;} em{font-style:italic;} a{color:#7a3f1f;text-decoration:underline;text-underline-offset:.18em;}
-    blockquote{margin:1.1em 0;padding-left:1.1em;border-left:2px solid #d7cfbd;color:#5e5649;}
+    p{margin:0 0 1em;} strong{font-weight:760;} em{font-style:italic;} a{color:var(--vr-link,#7a3f1f);text-decoration:underline;text-underline-offset:.18em;}
+    blockquote{margin:1.1em 0;padding:.7em 1em;border:1px solid var(--vr-quote-line,#d7cfbd);border-radius:6px;color:var(--vr-muted,#5e5649);}
     ul,ol{margin:0 0 1em 1.4em;padding:0;} li{margin:.12em 0;} li>p{margin:.2em 0;}
-    :not(pre)>code{border:1px solid #ddd4c1;border-radius:5px;background:#eee8da;padding:.06em .28em;font-family:ui-monospace,monospace;font-size:.82em;color:#6f3b20;}
-    pre,.vr-mdx-code{margin:1em 0;overflow:auto;border:1px solid #ddd4c1;border-radius:8px;background:#eee8da;padding:12px 14px;font-family:ui-monospace,monospace;font-size:.82em;line-height:1.55;white-space:pre-wrap;}
+    :not(pre)>code{border:1px solid var(--vr-line,#ddd4c1);border-radius:5px;background:var(--vr-code-bg,#eee8da);padding:.06em .28em;font-family:ui-monospace,monospace;font-size:.82em;color:var(--vr-code-fg,#6f3b20);}
+    pre,.vr-mdx-code{margin:1em 0;overflow:auto;border:1px solid var(--vr-line,#ddd4c1);border-radius:8px;background:var(--vr-code-bg,#eee8da);padding:12px 14px;font-family:ui-monospace,monospace;font-size:.82em;line-height:1.55;white-space:pre-wrap;}
     .vr-mdx-code pre{margin:0;border:0;padding:0;background:transparent;}
-    .vr-mdx-code-label{margin-bottom:.5em;font-size:.72em;letter-spacing:.14em;text-transform:uppercase;color:#7d7364;}
-    table{border-collapse:collapse;margin:1em 0;width:100%;font-size:.95em;} th,td{border-bottom:1px solid #ddd4c1;padding:.35em .55em;text-align:left;vertical-align:top;} th{font-weight:760;color:#231f1a;}
+    .vr-mdx-code-label{margin-bottom:.5em;font-size:.72em;letter-spacing:.14em;text-transform:uppercase;color:var(--vr-label,#7d7364);}
+    table{border-collapse:collapse;margin:1em 0;width:100%;font-size:.95em;} th,td{border-bottom:1px solid var(--vr-line,#ddd4c1);padding:.35em .55em;text-align:left;vertical-align:top;} th{font-weight:760;color:var(--vr-heading,#231f1a);}
     .vr-mdx-table-wrap{overflow-x:auto;margin:1em 0;} .vr-mdx-frontmatter{display:grid;grid-template-columns:max-content 1fr;gap:.25em 1.4em;margin:1em 0;} .vr-mdx-frontmatter dt{font-weight:760;}
-    .vr-mdx-callout{margin:1em 0;padding:.75em 1em;background:#f3eee2;border-radius:6px}.vr-mdx-label{margin-bottom:.35em;font-family:ui-monospace,monospace;font-size:.75em;text-transform:uppercase;letter-spacing:.12em}
-    .vr-mdx-unknown,.vr-mdx-runtime-error{margin:.5rem 0;padding:.75rem;border:1px solid #c46a3d;border-radius:6px;background:rgba(196,106,61,.08);font-family:ui-monospace,monospace;font-size:.85em;white-space:pre-wrap;word-break:break-word;}
+    .vr-mdx-callout{margin:1em 0;padding:.75em 1em;background:var(--vr-callout-bg,#f3eee2);border-radius:6px}.vr-mdx-label{margin-bottom:.35em;font-family:ui-monospace,monospace;font-size:.75em;text-transform:uppercase;letter-spacing:.12em}
+    .vr-mdx-unknown,.vr-mdx-runtime-error{margin:.5rem 0;padding:.75rem;border:1px solid var(--vr-error,#c46a3d);border-radius:6px;background:rgba(196,106,61,.08);font-family:ui-monospace,monospace;font-size:.85em;white-space:pre-wrap;word-break:break-word;}
   </style>
 </head>
 <body>
@@ -205,6 +207,18 @@ export function MdxPreviewFrame({
       cancelled = true;
     };
   }, [debouncedSource, documentPath, onError, onImportGranted]);
+
+  // ── Theme: push the app's resolved colors into the frame on load and whenever the app theme
+  // changes (<html data-theme> or the inline token styles applied by settings).
+  useEffect(() => {
+    if (!frameLoaded) return;
+    const root = document.documentElement;
+    const push = () => postMdxTheme(iframeRef.current, sessionId, readMdxThemeVars(root));
+    push();
+    const observer = new MutationObserver(push);
+    observer.observe(root, { attributes: true, attributeFilter: ["data-theme", "style"] });
+    return () => observer.disconnect();
+  }, [frameLoaded, sessionId]);
 
   useEffect(() => {
     if (!frameLoaded || compileState.phase !== "ok" || !compiledBundle) return;

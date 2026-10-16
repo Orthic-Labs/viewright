@@ -7,9 +7,14 @@ import {
   type ViewMeta,
 } from "../documents/types";
 import { createViewRightTauriClient } from "@rightkit/tauri";
-import { qaDialogPath, qaDocumentForPath, qaInitialOpenPath, qaOcrLines } from "./browserQa";
-import { readQaTextDocument, writeQaTextDocument } from "./browserQaText";
-import { readQaDocxDocument, writeQaDocxDocument } from "./browserQaDocx";
+
+// Browser-QA fixture modules load on demand. Every call site sits behind `BROWSER_QA_BUILD` (a
+// build-time constant), so production builds fold the guard to `false`, drop these dynamic imports,
+// and never emit the fixture chunks. Keep static imports of these modules out of this file.
+const loadQaFixtures = () => import("./browserQa");
+const loadQaText = () => import("./browserQaText");
+const loadQaDocx = () => import("./browserQaDocx");
+const loadQaPdf = () => import("./browserQaPdf");
 
 /** True when running inside the Tauri webview (vs. plain `vite dev` in a browser). */
 function inTauri(): boolean {
@@ -76,7 +81,7 @@ export function parseViewRightError(e: unknown): ClassifiedError {
 
 export async function openFileDialog(): Promise<string | null> {
   if (BROWSER_QA_BUILD && isBrowserQaMode()) {
-    return qaDialogPath();
+    return (await loadQaFixtures()).qaDialogPath();
   }
   if (!inTauri()) {
     console.warn("openFileDialog: not in Tauri — open a real document via `pnpm tauri dev`.");
@@ -111,22 +116,24 @@ interface RawWriteDocumentResult {
 export async function readDocument(path: string): Promise<LoadedDocument> {
   const format = formatFromPath(path);
   if (BROWSER_QA_BUILD && isBrowserQaMode()) {
-    const savedDocx = readQaDocxDocument({
+    const qaDocx = await loadQaDocx();
+    const qaText = await loadQaText();
+    const savedDocx = qaDocx.readQaDocxDocument({
       path,
       displayName: baseName(path),
       format,
       content: "",
     });
     if (savedDocx) return savedDocx;
-    const doc = await qaDocumentForPath(path);
+    const doc = await (await loadQaFixtures()).qaDocumentForPath(path);
     if (doc) {
       if (format === "pdf") {
-        const assetUrl = await qaCurrentPdfAssetUrl(path);
+        const assetUrl = await (await loadQaPdf()).qaCurrentPdfAssetUrl(path);
         return { ...doc, assetUrl: assetUrl ?? doc.assetUrl };
       }
-      return readQaTextDocument(doc);
+      return qaText.readQaTextDocument(doc);
     }
-    return readQaTextDocument({ path, displayName: baseName(path), format, content: "" });
+    return qaText.readQaTextDocument({ path, displayName: baseName(path), format, content: "" });
   }
   if (!inTauri()) {
     return { path, displayName: baseName(path), format, content: "" };
@@ -176,9 +183,16 @@ export async function fileFingerprint(path: string): Promise<FileFingerprint | n
   }
 }
 
+/** Whether the session fell back to an in-memory database (nothing persists this session). */
+export async function getPersistenceDegraded(): Promise<boolean> {
+  if (!inTauri()) return false;
+  const status = await invoke<{ degraded: boolean }>("persistence_status");
+  return status.degraded === true;
+}
+
 export async function getInitialOpenPaths(): Promise<string[]> {
   if (BROWSER_QA_BUILD && isBrowserQaMode()) {
-    const path = qaInitialOpenPath();
+    const path = (await loadQaFixtures()).qaInitialOpenPath();
     return path ? [path] : [];
   }
   if (!inTauri()) return [];
@@ -311,7 +325,7 @@ export async function writeDocument(
   expectedSourceSha256?: string,
 ): Promise<WriteDocumentResult> {
   if (BROWSER_QA_BUILD && isBrowserQaMode())
-    return writeQaTextDocument(path, content, encoding, expectedSourceSha256);
+    return (await loadQaText()).writeQaTextDocument(path, content, encoding, expectedSourceSha256);
   if (!inTauri()) throw new Error("Saving requires the desktop app.");
   const result = await invoke<RawWriteDocumentResult>("write_document", {
     path,
@@ -351,11 +365,22 @@ function byteArrayToBase64(bytes: Uint8Array): string {
 export async function writeDocumentBytes(path: string, data: ArrayBuffer): Promise<void> {
   if (BROWSER_QA_BUILD && isBrowserQaMode()) {
     if (formatFromPath(path) === "docx")
-      await writeQaDocxDocument(path, data, arrayBufferToBase64(data));
+      await (await loadQaDocx()).writeQaDocxDocument(path, data, arrayBufferToBase64(data));
     return;
   }
   if (!inTauri()) throw new Error("Saving requires the desktop app.");
-  await invoke("write_document_base64", { path, contentBase64: arrayBufferToBase64(data) });
+  // Raw request body (like ocr_page): the DOCX bytes cross IPC as-is, with no JS base64 encode on
+  // the main thread. The target path rides in a hex header so any filesystem path is header-safe.
+  const { invoke: tauriInvoke } = await import("@tauri-apps/api/core");
+  await tauriInvoke("write_document_base64", new Uint8Array(data), {
+    headers: { "x-viewright-path-hex": pathToHex(path) },
+  });
+}
+
+function pathToHex(path: string): string {
+  let hex = "";
+  for (const byte of new TextEncoder().encode(path)) hex += byte.toString(16).padStart(2, "0");
+  return hex;
 }
 
 /** Copy an already-authorized document to a user-selected write target without decoding or
@@ -418,24 +443,9 @@ import type {
   PreparedPdfSave,
 } from "../documents/pdf/pdfEditModel";
 import type { OcrLine } from "../documents/pdf/pdfOcr";
-import {
-  qaCommitPdfSave,
-  qaComposePdfPreview as browserQaComposePdfPreview,
-  qaCurrentPdfBytes,
-  qaCurrentPdfAssetUrl,
-  qaInspectPdfPage,
-  qaListPdfFonts,
-  qaPreparePdfSave,
-  registerViewrightQaGlobal,
-} from "./browserQaPdf";
 
-// `composePdfPreview` checks `isBrowserQaMode()` without the build-time guard, so resolve its
-// fixture here: production builds keep only the stub and drop the browser-QA PDF fixture.
-const qaComposePdfPreview: typeof browserQaComposePdfPreview = BROWSER_QA_BUILD
-  ? browserQaComposePdfPreview
-  : () => Promise.reject(new Error("Browser QA fixtures are not in this build."));
-
-if (BROWSER_QA_BUILD && isBrowserQaMode()) registerViewrightQaGlobal();
+if (BROWSER_QA_BUILD && isBrowserQaMode())
+  void loadQaPdf().then((qaPdf) => qaPdf.registerViewrightQaGlobal());
 
 /** Normalizes an `invoke()` raw-body result (an `ArrayBuffer`, or occasionally already a
  *  `Uint8Array`/plain byte array depending on Tauri's IPC transport) into a `Uint8Array`. */
@@ -465,7 +475,7 @@ function requireTauriForPdfEdit(command: string): void {
 export const ocrPage = async (png: ArrayBuffer | Uint8Array): Promise<OcrLine[]> => {
   // Browser QA has no Rust OCR backend, so the IPC-boundary fixture keeps the scanned-page UI
   // exercisable without moving a mock into the document components.
-  if (BROWSER_QA_BUILD && isBrowserQaMode()) return qaOcrLines();
+  if (BROWSER_QA_BUILD && isBrowserQaMode()) return (await loadQaFixtures()).qaOcrLines();
   requireTauriForPdfEdit("ocr_page");
   const { invoke: tauriInvoke } = await import("@tauri-apps/api/core");
   return tauriInvoke<OcrLine[]>("ocr_page", png);
@@ -515,14 +525,15 @@ export const inspectPdfPage: InspectPdfPage = async (
 ): Promise<PdfPageGraph> => {
   // Browser QA has no Rust content-stream walker, so the IPC-boundary fixture keeps Edit-text mode
   // reachable/non-crashing (islands always empty — source-text editing stays native-only).
-  if (BROWSER_QA_BUILD && isBrowserQaMode()) return qaInspectPdfPage(path, page);
+  if (BROWSER_QA_BUILD && isBrowserQaMode())
+    return (await loadQaPdf()).qaInspectPdfPage(path, page);
   requireTauriForPdfEdit("inspect_pdf_page");
   return invoke<PdfPageGraph>("inspect_pdf_page", { path, page });
 };
 
 /** §7.2 `list_pdf_fonts`. Returns the bundled + system font catalog available for embedding. */
 export const listPdfFonts: ListPdfFonts = async (): Promise<PdfFontCatalogEntry[]> => {
-  if (BROWSER_QA_BUILD && isBrowserQaMode()) return qaListPdfFonts();
+  if (BROWSER_QA_BUILD && isBrowserQaMode()) return (await loadQaPdf()).qaListPdfFonts();
   requireTauriForPdfEdit("list_pdf_fonts");
   return invoke<PdfFontCatalogEntry[]>("list_pdf_fonts");
 };
@@ -533,7 +544,8 @@ export const listPdfFonts: ListPdfFonts = async (): Promise<PdfFontCatalogEntry[
 export const composePdfPreview: ComposePdfPreview = async (
   request: ComposePdfPreviewRequest,
 ): Promise<ComposedPdfPreview> => {
-  if (isBrowserQaMode()) return qaComposePdfPreview(request);
+  if (BROWSER_QA_BUILD && isBrowserQaMode())
+    return (await loadQaPdf()).qaComposePdfPreview(request);
   requireTauriForPdfEdit("compose_pdf_preview");
   const body = await invoke<number[]>("compose_pdf_preview", {
     request: {
@@ -577,7 +589,7 @@ interface RawPreparedPdfSaveMeta {
 export const preparePdfSave: PreparePdfSave = async (
   request: PreparePdfSaveRequest,
 ): Promise<PreparedPdfSave> => {
-  if (BROWSER_QA_BUILD && isBrowserQaMode()) return qaPreparePdfSave(request);
+  if (BROWSER_QA_BUILD && isBrowserQaMode()) return (await loadQaPdf()).qaPreparePdfSave(request);
   requireTauriForPdfEdit("prepare_pdf_save");
   const meta = await invoke<RawPreparedPdfSaveMeta>("prepare_pdf_save", {
     request: {
@@ -616,7 +628,8 @@ export const commitPdfSave: CommitPdfSave = async (
   token: string,
   targetPath?: string,
 ): Promise<PdfCommitResult> => {
-  if (BROWSER_QA_BUILD && isBrowserQaMode()) return qaCommitPdfSave(token, targetPath);
+  if (BROWSER_QA_BUILD && isBrowserQaMode())
+    return (await loadQaPdf()).qaCommitPdfSave(token, targetPath);
   requireTauriForPdfEdit("commit_pdf_save");
   const result = await invoke<{ targetPath: string; documentSha256: string }>("commit_pdf_save", {
     token,
@@ -637,7 +650,7 @@ export const commitPdfSave: CommitPdfSave = async (
  *  captured once at document-open time, which can never reflect a later commit on its own. */
 export async function qaReloadPdfBytes(path: string): Promise<Uint8Array | null> {
   if (!BROWSER_QA_BUILD || !isBrowserQaMode()) return null;
-  return qaCurrentPdfBytes(path);
+  return (await loadQaPdf()).qaCurrentPdfBytes(path);
 }
 
 /** Open native WebView devtools. Callers must enforce HTML-only product scope because native API

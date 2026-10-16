@@ -4,8 +4,9 @@ ViewRight is a local-first Tauri 2 desktop app: React, TypeScript, Vite, and Rus
 
 ## Prerequisites
 
-- Node.js 20+
-- pnpm 11.24.0 (`packageManager` in `package.json`; `engines` requires pnpm 11 or newer)
+- Node.js 24 LTS. Node 24 is the verified runtime for `pnpm verify`.
+- pnpm 11.24.0 (`packageManager` in `package.json`; `engines` requires pnpm 11 or newer). Run it under Node 24.
+- Do not use the default `pnpm` shim on Node 26: it fails with `Cannot use 'in' operator ... integrity` (audit finding M-07). Switch to Node 24 before running any `pnpm` command.
 - Rust stable with `rustfmt` and `clippy`
 - Platform dependencies required by Tauri for your operating system
 

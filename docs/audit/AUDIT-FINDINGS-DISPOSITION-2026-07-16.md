@@ -29,7 +29,7 @@
 
 - **Pending:** 3 critical, 19 medium, 17 low.
 - **Refuted:** 33 claims or claim groups.
-- The deterministic gate already passed under the repository's pinned runtime: TypeScript, 641 Vitest tests, regression guards, production build, site preflight, Rust fmt/check/test/clippy, and production dependency audit. Root dependency/CVE, secret, and Cargo checks were clean. Semgrep returned no findings but had the partial-coverage caveat recorded at L-17.
+- The deterministic gate already passed under the repository's pinned runtime: TypeScript, 641 Vitest tests, regression guards, production build, site preflight, Rust fmt/check/test/clippy, and production dependency audit. Root dependency/CVE, secret, and Cargo checks were clean. Semgrep returned no findings with partial coverage only (TS/TSX parse and timeout gaps; L-17).
 - Static bundle shape is healthy. The remaining performance work is bounded to large-document and long-session cases, not a general launch-blocking architecture failure.
 
 ---

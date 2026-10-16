@@ -80,7 +80,7 @@
  * `grant:<handle>`. `n.waiting(key)` counts calls currently stalled.
  *
  * Built-in commands: settings_get/set, open/save dialogs, read_document, write_document,
- * write_document_base64, file_fingerprint, initial_open_paths, watch_file(s), revoke_path,
+ * write_document_base64, file_fingerprint, initial_open_paths, persistence_status, watch_file(s), revoke_path,
  * grant_known_file_token, open_linked_document, regrant_saved_target, grant_relative_file,
  * read_relative_script/asset, save/commit/rollback_markdown_asset, load/save_session,
  * setup recovery, list_* / explorer_*, license snapshot, open_external, print commands,
@@ -360,6 +360,7 @@ const HOST_SOURCE = (config) => `(() => {
       return { mtime_ms: host.mtimes[path] || 1000, size: String(host.files[path] ?? "").length };
     },
     initial_open_paths: () => { host.order.push("initial-path-drain"); return host.initialPaths; },
+    persistence_status: () => ({ degraded: false }),
     watch_file: ({ path }) => { host.watched.push([path]); return null; },
     watch_files: ({ paths }) => { host.watched.push(paths); return null; },
     revoke_path: ({ path }) => { host.revoked.push(path); return null; },
@@ -533,7 +534,16 @@ const HOST_SOURCE = (config) => `(() => {
       // Served through CDP Fetch interception (see installNativeHost).
       return location.origin + "/__native_stream__/" + encodeURIComponent(path);
     },
-    invoke(cmd, args) {
+    invoke(cmd, args, opts) {
+      // Raw-body DOCX save: rebuild the legacy {path, contentBase64} shape the doubles record.
+      if (cmd === "write_document_base64" && args && !("path" in args)) {
+        const hex = opts?.headers?.["x-viewright-path-hex"] || "";
+        const path = new TextDecoder().decode(
+          Uint8Array.from(hex.match(/../g) || [], (h) => parseInt(h, 16)),
+        );
+        const bin = Array.from(new Uint8Array(args.buffer ?? args), (b) => String.fromCharCode(b)).join("");
+        args = { path, contentBase64: btoa(bin) };
+      }
       return Promise.resolve().then(() => handle(cmd, args || {}));
     },
   };

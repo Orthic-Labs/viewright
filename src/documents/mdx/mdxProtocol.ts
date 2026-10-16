@@ -23,6 +23,7 @@ export const MDX_PRINT = "viewright:mdx-print"; // parent → iframe
 // fixed viewport, not the document's full height (see htmlInteractiveProtocol.ts for the identical
 // HTML-side rationale). documentPrinting.ts prints the returned markup in-flow instead.
 export const MDX_PRINT_CONTENT = "viewright:mdx-print-content"; // iframe → parent
+export const MDX_THEME = "viewright:mdx-theme"; // parent → iframe (resolved app theme vars)
 
 // ── Senders (parent → iframe) ─────────────────────────────────────────────────────
 
@@ -76,6 +77,15 @@ export function postMdxFindStep(
 /** Clear all in-frame find highlights. Fire-and-forget. */
 export function postMdxFindClear(iframe: HTMLIFrameElement | null, sessionId: string): void {
   postMdx(iframe, MDX_FIND_CLEAR, sessionId);
+}
+
+/** Push the app's resolved theme colors (frame `--vr-*` name -> value) into the frame. */
+export function postMdxTheme(
+  iframe: HTMLIFrameElement | null,
+  sessionId: string,
+  vars: Record<string, string>,
+): void {
+  postMdx(iframe, MDX_THEME, sessionId, { vars });
 }
 
 /** Print the sandboxed document itself, never its empty parent iframe shell. */

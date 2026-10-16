@@ -220,7 +220,7 @@ Platform adapters:
 This section is a historical audit snapshot. Current Markdown/HTML editor capability is documented in
 the format-surface table above; its older Phase 1A-only editor finding no longer describes current source.
 
-Blueprint Phase 1 + Phase 2 ran against commit `23369db4`. 21/22 deterministic checks ran (lint/types/build/secrets/CVE/cargo-audit/sast all clean — Quality Gate ✅ CLEAN). 7 reasoning lenses produced **52 findings** (18 high, 20 medium, 6 low, 0 critical). Detail: `.audit/2026-07-15T23-48-46-104Z/audit-report.md`. Decomposition review: 8 runtime candidates assessed — 7 `not-needed`, 1 `confirmed` (`vr-arch-decomp-updateLicense`, complete architect target design on disk).
+Blueprint Phase 1 + Phase 2 ran against commit `23369db4`. 21/22 deterministic checks ran (lint/types/build/secrets/CVE/cargo-audit all clean and sast reported no findings with partial coverage (see `docs/audit/AUDIT-FINDINGS-DISPOSITION-2026-07-16.md` L-17) — Quality Gate ✅ CLEAN). 7 reasoning lenses produced **52 findings** (18 high, 20 medium, 6 low, 0 critical). Detail: `.audit/2026-07-15T23-48-46-104Z/audit-report.md`. Decomposition review: 8 runtime candidates assessed — 7 `not-needed`, 1 `confirmed` (`vr-arch-decomp-updateLicense`, complete architect target design on disk).
 
 ### Verified-stable claims (no drift)
 

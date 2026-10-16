@@ -72,7 +72,7 @@ function FrontmatterRow({ k, v }: { k: string; v: string }) {
 function Callout({ data }: { data: CalloutData }) {
   return (
     <div
-      className={`my-4 rounded-lg border-l-4 bg-panel p-4 ${CALLOUT_TINT[data.type] ?? "border-muted-2"}`}
+      className={`my-4 rounded-lg border bg-panel p-4 ${CALLOUT_TINT[data.type] ?? "border-muted-2"}`}
     >
       <div className="mb-1 font-mono text-xs uppercase tracking-[0.2em] text-copper">
         {data.title ?? data.type}
