@@ -56,6 +56,7 @@ import {
   markPdfBenchFirstCanvasPaint,
   registerPdfBenchLatePageNavigator,
 } from "./pdfBench";
+import { nearestVisiblePdfPage } from "./nearestVisiblePdfPage";
 
 // pdf.js's own bundled code (build/pdf.mjs) has at least one call site — converting an existing
 // Stamp annotation into an editable `StampEditor` object, which `AnnotationEditorLayer`'s
@@ -174,32 +175,6 @@ const DEFAULT_TEXT_APPEARANCE: PdfTextAppearance = {
   sizePt: 12,
   color: { r: 0, g: 0, b: 0, alpha: 1 },
 };
-
-export function nearestVisiblePdfPage(
-  root: HTMLElement,
-  slots: ReadonlyMap<number, HTMLElement>,
-  visiblePages: ReadonlySet<number>,
-  fallbackPage: number,
-): number {
-  const rootRect = root.getBoundingClientRect();
-  const centerY = rootRect.top + rootRect.height / 2;
-  let bestPage = fallbackPage;
-  let bestDistance = Number.POSITIVE_INFINITY;
-  const pages = visiblePages.size > 0 ? visiblePages : slots.keys();
-
-  for (const page of pages) {
-    const slot = slots.get(page);
-    if (!slot) continue;
-    const rect = slot.getBoundingClientRect();
-    if (rect.bottom < rootRect.top || rect.top > rootRect.bottom) continue;
-    const distance = Math.abs(rect.top + rect.height / 2 - centerY);
-    if (distance < bestDistance) {
-      bestDistance = distance;
-      bestPage = page;
-    }
-  }
-  return bestPage;
-}
 
 export function PdfViewer({
   documentPath,

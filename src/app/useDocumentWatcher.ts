@@ -472,6 +472,16 @@ export function useDocumentWatcher({
       synchronousPendingSavePathsRefs,
     ],
   );
+  // Stable identity: the `file-changed` listener resubscribes whenever `reload` changes, and the
+  // async unlisten/listen gap drops watcher events (one emit per external write, never replayed).
+  // `reload`'s deps churn (openDocs, an inline mirror array), so consumers get a forwarding wrapper.
+  const reloadRef = useRef(reload);
+  reloadRef.current = reload;
+  const stableReload = useCallback(
+    (path: string, options?: { force?: boolean; replayDeferred?: boolean }) =>
+      reloadRef.current(path, options),
+    [],
+  );
   useEffect(() => {
     for (const path of deferredReloadsRef.current) {
       if (
@@ -495,6 +505,6 @@ export function useDocumentWatcher({
     confirmSave,
     confirmDontSave,
     applyReload,
-    reload,
+    reload: stableReload,
   };
 }

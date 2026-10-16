@@ -2069,3 +2069,196 @@ export async function runDocumentOcrOutcomes(cdp, navigate) {
   }
   return { status: "pass", receipts };
 }
+
+// ---------------------------------------------------------------------------------------------
+// Format hardening outcomes (replace the isolated sanitizer, DOCX budget and format-agreement units)
+// ---------------------------------------------------------------------------------------------
+
+const TINY_PNG_B64 =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+
+// Hostile inline HTML in a Markdown file, Safe HTML on: the printed document keeps the harmless
+// text, drops script/handlers/javascript: links/remote images, and only the document's own relative
+// image is ever read through the native broker (a forged data-vr-local-src is never fetched).
+export async function runMarkdownSafeHtmlOutcomes(cdp, navigate) {
+  const ui = workflowActions(cdp);
+  const md = "D:\\docs\\hostile.md";
+  const source = [
+    "# Hostile page",
+    "",
+    '<p onclick="window.__pwned=1" style="background:url(javascript:1)">kept paragraph</p>',
+    "",
+    "<script>window.__pwned = 2</script>",
+    "",
+    '<iframe src="https://evil.test/x"></iframe>',
+    "",
+    '<a href="javascript:alert(1)">bad link</a>',
+    "",
+    '<img src="https://evil.test/y.png"><img src="assets/a.png" alt="a"><img data-vr-local-src="secret.png">',
+    "",
+  ].join("\n");
+  await resetBrowserState(cdp);
+  await evaluateJson(
+    cdp,
+    "seed safe html setting",
+    `(localStorage.setItem("vr.settings.v1", JSON.stringify({ markdownSafeHtml: true, brandDefaultMigrated: true, appFontDefaultMigrated: true })), true)`,
+  );
+  const handle = await installNativeHost(cdp, {
+    files: { [md]: source },
+    assets: { "assets/a.png": `data:image/png;base64,${TINY_PNG_B64}` },
+    initialPaths: [md],
+  });
+  try {
+    await navigate("empty");
+    await acceptLegalGate(cdp, ui);
+    await activeTab(cdp, md, "hostile markdown active");
+    await waitFor(
+      cdp,
+      "markdown editor ready",
+      `!!document.querySelector('${ACTIVE} [aria-label="Markdown Hybrid editor"]')`,
+    );
+    await ui.shortcut("p");
+    await waitFor(
+      cdp,
+      "hostile markdown print host",
+      `!!document.querySelector('${PRINT_HOST}')?.textContent.includes('kept paragraph')`,
+    );
+    await waitFor(cdp, "local image brokered", `${hostCount("read_relative_asset")}>=1`);
+    const out = await evaluateJson(
+      cdp,
+      "hostile print outcome",
+      `(() => {
+        const html = document.querySelector('${PRINT_HOST}').innerHTML;
+        return {
+          html,
+          pwned: window.__pwned ?? null,
+          assetReads: window.__nativeHost.calls.filter(c => c.cmd === "read_relative_asset").map(c => c.args.rel),
+        };
+      })()`,
+    );
+    assert(out.pwned === null, "hostile markup executed");
+    assert(!/<script|<iframe|onclick|javascript:|style=/i.test(out.html), `unsafe markup survived: ${out.html}`);
+    assert(!out.html.includes("evil.test"), "remote resource survived sanitizing");
+    assert(out.html.includes("bad link"), "link text dropped");
+    assert(
+      out.assetReads.length >= 1 && out.assetReads.every((rel) => rel === "assets/a.png"),
+      `unexpected local reads: ${JSON.stringify(out.assetReads)}`,
+    );
+    await afterPrint(cdp);
+    return { status: "pass", receipts: { assetReads: out.assetReads.length } };
+  } finally {
+    await handle.dispose();
+  }
+}
+
+/** Minimal ZIP whose central directory declares the given (compressed, uncompressed) sizes. */
+function declaredSizeZip(entries) {
+  const cd = entries.length * 47;
+  const buf = Buffer.alloc(cd + 22);
+  entries.forEach(([c, u], i) => {
+    const p = i * 47;
+    buf.writeUInt32LE(0x02014b50, p);
+    buf.writeUInt32LE(c, p + 20);
+    buf.writeUInt32LE(u, p + 24);
+    buf.writeUInt16LE(1, p + 28);
+  });
+  buf.writeUInt32LE(0x06054b50, cd);
+  buf.writeUInt16LE(entries.length, cd + 10);
+  buf.writeUInt32LE(cd, cd + 12);
+  buf.writeUInt32LE(0, cd + 16);
+  return buf;
+}
+
+// A DOCX whose central directory declares a zip-bomb expansion is refused with a clear pane error
+// (never expanded); an oversize single part is refused the same way.
+export async function runDocxBudgetOutcomes(cdp, navigate) {
+  const ui = workflowActions(cdp);
+  const bomb = "D:\\docs\\bomb.docx";
+  const huge = "D:\\docs\\huge-part.docx";
+  const url = (buf) =>
+    `data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,${buf.toString("base64")}`;
+  const remove = await boot(
+    cdp,
+    navigate,
+    ui,
+    {
+      files: {},
+      binaries: {
+        [bomb]: url(declaredSizeZip([[100_000, 200_000_000]])),
+        [huge]: url(declaredSizeZip([[1000, 0x7fffffff]])),
+      },
+    },
+    "empty",
+  );
+  const paneError = `(document.querySelector('${ACTIVE}')?.textContent ?? '')`;
+  try {
+    await muteExpectedConsoleErrors(cdp, async () => {
+      for (const [path, label] of [[bomb, "ratio bomb"], [huge, "oversize part"]]) {
+        await evaluateJson(cdp, "dialog path", `(window.__nativeHost.dialogPath = ${q(path)}, true)`);
+        await ui.shortcut("o");
+        await activeTab(cdp, path, `${label} tab`);
+        await waitFor(
+          cdp,
+          `${label} pane error`,
+          `${paneError}.includes("DOCX error")&&${paneError}.includes("refusing to expand it")`,
+        );
+        assert(
+          !(await evaluateJson(cdp, `${label} editor`, `!!document.querySelector('${ACTIVE} .paged-editor__pages')`)),
+          `${label} was expanded into the editor`,
+        );
+      }
+    });
+    return { status: "pass", receipts: { refused: 2 } };
+  } finally {
+    await remove();
+  }
+}
+
+// Shared classification table (shared/document_format_cases.tsv, also asserted by Rust `format_of`)
+// driven through the real open path: unsupported rows are refused with a message and never get a tab,
+// every other row opens a tab, and text rows land in the text editor.
+export async function runDocumentFormatClassification(cdp, navigate) {
+  const ui = workflowActions(cdp);
+  const rows = readFileSync(resolve(ROOT, "shared/document_format_cases.tsv"), "utf8")
+    .split(/\r?\n/)
+    .filter((line) => line && !line.startsWith("#"))
+    .map((line) => line.split("\t"));
+  const anchor = "D:\\docs\\anchor.txt";
+  const toPath = (name) => `D:\\docs\\cls\\${name.replace(/\//g, "\\")}`;
+  const files = { [anchor]: "anchor" };
+  const binaries = {};
+  for (const [name, format] of rows) {
+    if (format === "unknown") continue;
+    if (["image", "pdf", "docx"].includes(format)) binaries[toPath(name)] = "data:application/octet-stream;base64,AAAA";
+    else files[toPath(name)] = "x";
+  }
+  const remove = await boot(cdp, navigate, ui, { files, binaries }, "empty");
+  const host = (expression) => evaluateJson(cdp, "host action", `(${expression}, true)`);
+  try {
+    await waitFor(cdp, "open listener armed", `window.__nativeHost.listening("open-file")`);
+    await muteExpectedConsoleErrors(cdp, async () => {
+      for (const [name, format] of rows) {
+        const path = toPath(name);
+        // A plain open first clears any earlier refusal message.
+        await host(`window.__nativeHost.emit("open-file", ${q(anchor)})`);
+        await waitFor(cdp, "anchor open", `!document.body.innerText.includes("files yet")`);
+        await host(`window.__nativeHost.emit("open-file", ${q(path)})`);
+        if (format === "unknown") {
+          await waitFor(cdp, `${name} refused`, `document.body.innerText.includes("files yet")`);
+          assert(
+            !(await evaluateJson(cdp, `${name} tab`, `(${tabPaths}).includes(${q(path)})`)),
+            `${name} (unknown) got a tab`,
+          );
+        } else {
+          await activeTab(cdp, path, `${name} opens as ${format}`);
+          if (format === "txt") {
+            await waitFor(cdp, `${name} text editor`, `!!document.querySelector('${ACTIVE} .cm-editor')`);
+          }
+        }
+      }
+    });
+    return { status: "pass", receipts: { rows: rows.length } };
+  } finally {
+    await remove();
+  }
+}

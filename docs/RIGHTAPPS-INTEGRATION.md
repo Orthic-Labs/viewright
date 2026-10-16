@@ -36,6 +36,8 @@ expects them, but the backend authority is RightApps:
 
 The `functions/` directory contains remaining legacy compatibility Workers (not Pages site hosting).
 `functions/api/licenses/` (per-app license Workers) has been removed — all license authority is now on
-RightApps API. `functions/releases/latest.json.ts` and `functions/api/checkout/intent.ts` remain as
-thin-proxy legacy endpoints; decommission after old installed app versions age out. Do not add new
-product authority to `functions/`.
+RightApps API. `functions/api/checkout/intent.ts` is RETIRED: it no longer creates payment intents and only
+returns a 303 redirect to `https://store.viewright.cc/checkout`, preserving the query string. Hosting moves
+off Cloudflare (RightSites chat owns the Hetzner side). `functions/releases/latest.json.ts` remains a thin-proxy
+legacy endpoint; decommission after old installed app versions age out. Do not add new product authority to
+`functions/`.

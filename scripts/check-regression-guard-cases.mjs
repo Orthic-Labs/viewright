@@ -54,10 +54,10 @@ export const expectedScripts = {
     "node scripts/run-vitest.mjs run scripts/test-tooling-e2e.test.mjs --no-file-parallelism --maxWorkers=1",
   "test:mac-assoc-matrix":
     "node scripts/run-vitest.mjs run scripts/test-tooling-e2e.test.mjs --no-file-parallelism --maxWorkers=1",
-  verify: "pnpm verify:js && pnpm verify:rust && pnpm audit --prod",
+  verify: "pnpm verify:js && pnpm verify:rust && pnpm audit --prod && pnpm verify:waitlist-audit",
   "verify:js":
-    "pnpm exec tsc --noEmit && pnpm lint && pnpm test && pnpm verify:guards && pnpm verify:fonts && pnpm exec vite build && pnpm verify:format-graph && pnpm verify:mac-assoc",
-  "verify:guards": "node scripts/check-regression-guards.mjs",
+    "pnpm exec tsc --noEmit && pnpm lint && pnpm test && pnpm verify:guards && pnpm verify:vendor && pnpm verify:fonts && pnpm exec vite build && pnpm verify:format-graph && pnpm verify:mac-assoc",
+  "verify:guards": "node scripts/check-regression-guards.mjs && node scripts/check-csp.mjs",
   "verify:mac-assoc": "node scripts/check-mac-file-associations.mjs",
   "release:truth": "node scripts/check-release-truth.mjs",
   "verify:rust":

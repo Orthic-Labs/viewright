@@ -30,7 +30,7 @@ function assert(condition, message) {
 const sourceText = `(()=>{const el=[...document.querySelectorAll('${ACTIVE} .cm-content')].find(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0;});return el?[...el.querySelectorAll('.cm-line')].map(e=>e.textContent).join(String.fromCharCode(10)):null;})()`;
 const addressText = `([...document.querySelectorAll('button')].map(b=>b.textContent.trim()).find(t=>t.startsWith('D:\\\\site\\\\'))||null)`;
 
-async function boot(cdp, navigate, files = {}) {
+async function boot(cdp, navigate, files = {}, hostConfig = {}) {
   const ui = workflowActions(cdp);
   await evaluateJson(
     cdp,
@@ -40,6 +40,7 @@ async function boot(cdp, navigate, files = {}) {
   const handle = await installNativeHost(cdp, {
     files: { [ENTRY]: ENTRY_SOURCE, [SUB]: SUB_SOURCE, ...files },
     initialPaths: [ENTRY],
+    ...hostConfig,
   });
   await navigate("empty");
   await waitFor(
@@ -328,6 +329,69 @@ export async function runHtmlSubpageConflictKeepE2E(cdp, navigate) {
       `save did not use the refreshed source identity: ${write.expected}`,
     );
     receipts.keptAndSaved = true;
+    return { status: "pass", receipts };
+  } finally {
+    await handle.dispose();
+  }
+}
+
+// Site-root notice: an interactive page with no site marker shows the notice; a cancelled pick keeps
+// the grant; a real pick clears the notice and releases the old grant; closing the tab releases the
+// chosen grant (replaces useSiteRootGrant.test.ts). The grant itself is minted by the fake host.
+export async function runHtmlSiteRootNoticeE2E(cdp, navigate) {
+  const old = { token: "site-t1", root: "D:\\site", markerFound: false };
+  const chosen = { token: "site-t2", root: "D:\\", markerFound: true };
+  const { ui, handle } = await boot(cdp, navigate, {}, {
+    commands: { grant_site_root: `(args) => (${JSON.stringify(old)})` },
+  });
+  const receipts = {};
+  const NOTICE = `${ACTIVE} [data-vr-site-root-notice]`;
+  const CHOOSE = `${NOTICE} [data-vr-choose-site-root]`;
+  const calls = (cmd) =>
+    host(cdp, `${cmd} calls`, `n.calls.filter(c => c.cmd === ${q(cmd)}).map(c => c.args)`);
+  const pick = async (label, expectedChoices) => {
+    await waitFor(cdp, `${label} button enabled`, `!document.querySelector('${CHOOSE}')?.disabled`);
+    await ui.click(CHOOSE);
+    await waitFor(
+      cdp,
+      `${label} picker consulted`,
+      `window.__nativeHost.calls.filter(c => c.cmd === "choose_site_root").length === ${expectedChoices}`,
+    );
+  };
+  try {
+    await waitFor(cdp, "site-root notice shown", `!!document.querySelector('${NOTICE}')`);
+
+    // Cancelled pick: notice stays and nothing is revoked.
+    await evaluate(cdp, "cancel the pick", `window.__nativeHost.siteRootChoice = null`);
+    await pick("cancel", 1);
+    await evaluate(cdp, "settle", `new Promise((r) => setTimeout(r, 300))`);
+    assert(
+      !!(await evaluateJson(cdp, "notice kept", `!!document.querySelector('${NOTICE}')`)),
+      "a cancelled pick cleared the notice",
+    );
+    assert((await calls("revoke_site_root")).length === 0, "a cancelled pick revoked the grant");
+    receipts.cancelKeepsGrant = true;
+
+    // Real pick: notice clears and the previous token is revoked.
+    await evaluate(cdp, "choose a root", `window.__nativeHost.siteRootChoice = ${JSON.stringify(chosen)}`);
+    await pick("choose", 2);
+    await waitFor(cdp, "notice cleared", `!document.querySelector('${NOTICE}')`);
+    await waitFor(
+      cdp,
+      "old grant revoked",
+      `window.__nativeHost.calls.some(c => c.cmd === "revoke_site_root" && c.args.token === ${q(old.token)})`,
+    );
+    receipts.chooseSwapsAndRevokesOld = true;
+
+    // Closing the tab releases the live (chosen) grant.
+    await saveShortcut(ui);
+    await ui.shortcut("w");
+    await waitFor(
+      cdp,
+      "chosen grant revoked on close",
+      `window.__nativeHost.calls.some(c => c.cmd === "revoke_site_root" && c.args.token === ${q(chosen.token)})`,
+    );
+    receipts.closeRevokesLiveGrant = true;
     return { status: "pass", receipts };
   } finally {
     await handle.dispose();

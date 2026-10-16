@@ -1,5 +1,5 @@
-# Shared classification cases read by BOTH the Rust format_of (documents_tests.rs) and the TS
-# formatFromPath (documentFormats.agreement.test.ts). Any divergence fails one of the two suites.
+# Classification cases driven through the real open path by scripts/qa-document-io-e2e.mjs
+# (runDocumentFormatClassification).
 # path<TAB>expected format
 notes.md	md
 NOTES.MD	md

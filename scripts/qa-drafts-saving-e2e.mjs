@@ -1266,6 +1266,14 @@ export async function runHtmlDraftSave(cdp, navigate) {
       !written.includes("rendered preview and source drawer"),
     "HTML Save did not replace exactly the drafted block",
   );
+  // Byte preservation: only the drafted paragraph's text changed; doctype, head, style, attribute
+  // quoting, entities and every sibling block are byte-identical (replaces htmlMutationResolver.test.ts).
+  const draftedText = "This page checks ViewRight's rendered preview and source drawer.";
+  assert(baseline.includes(draftedText), "HTML fixture no longer holds the drafted paragraph text");
+  assert(
+    written === baseline.replace(draftedText, "html-draft-saved"),
+    "HTML Save altered bytes outside the drafted text",
+  );
   receipts.saveResolvesHtmlDraftWithCleanBuffer = true;
 
   await s.boot("html", { settings: AUTOSAVE_SETTINGS });

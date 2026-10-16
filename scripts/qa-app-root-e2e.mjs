@@ -1071,6 +1071,27 @@ export async function runAppSetupRecovery(cdp, navigate) {
       receipts.restore = true;
     },
   );
+
+  // A session that fell back to the in-memory database warns that nothing will be saved.
+  await withNative(
+    cdp,
+    navigate,
+    {
+      initialPaths: ["/test/note.txt"],
+      files: { "/test/note.txt": "plain" },
+      responses: { persistence_status: { degraded: true } },
+    },
+    currentReceipt(),
+    async (native) => {
+      await native.launch();
+      await waitFor(
+        cdp,
+        "persistence-degraded warning",
+        `document.body.innerText.includes("couldn't open its local database")`,
+      );
+      receipts.persistenceDegradedWarning = true;
+    },
+  );
   return { status: "pass", receipts };
 }
 
@@ -1292,6 +1313,29 @@ export async function runAppExternalChange(cdp, navigate) {
       `save must carry the refreshed on-disk identity (${write.expected} vs ${expected})`,
     );
     receipts.keep = { expected: write.expected };
+  });
+
+  // Our own save's watcher echo is ignored: no conflict dialog and the saved text stays.
+  await withNative(cdp, navigate, config, currentReceipt(), async (native) => {
+    const ui = workflowActions(cdp);
+    await native.launch();
+    await waitSource(cdp, "v1 opened", "v1");
+    await typeInto(cdp, "mine");
+    await ui.shortcut("s");
+    await native.wait("saved", `n.writes.length===1`);
+    await waitClean(cdp);
+    await native.emit("file-changed", path);
+    await sleep(600);
+    assert(
+      !(await evaluateJson(
+        cdp,
+        "dialog",
+        `document.body.innerText.includes('File changed on disk')`,
+      )),
+      "own save echo must not raise the conflict dialog",
+    );
+    assert((await evaluateJson(cdp, "src", sourceText)) === "mine", "saved text kept");
+    receipts.ownEchoIgnored = true;
   });
 
   // Live chrome: a keystroke updates the word count immediately and the save has the latest text.

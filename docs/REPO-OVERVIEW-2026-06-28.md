@@ -62,7 +62,7 @@
 | `src-tauri/windows/` | dir | Windows-specific resources (NSIS scripts, icon) |
 | `functions/` | dir | Cloudflare Workers: thin-proxy + license endpoints (legacy; being decommissioned) |
 | `functions/_lib/` | dir | Worker shared lib: `cors.ts`, `rateLimit.ts`, `responses.ts` |
-| `functions/api/` | dir | Worker API routes: `checkout/intent.ts` (legacy checkout-intent proxy; superseded). `licenses/` subdir removed — per-app license Workers deleted, authority moved to RightApps API on Hetzner. |
+| `functions/api/` | dir | Worker API routes: `checkout/intent.ts` (retired; 303 redirect to RightApps checkout). `licenses/` subdir removed — per-app license Workers deleted, authority moved to RightApps API on Hetzner. |
 | `functions/releases/` | dir | `latest.json.ts` — thin proxy to RightApps release API (live, legacy; still in app request path) |
 | `functions/test/` | dir | Worker integration tests |
 | `workers/` | dir | Additional Cloudflare Workers |

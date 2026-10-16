@@ -623,7 +623,7 @@ export async function runAboutUpdatesAndLicense(cdp, navigate) {
     const active = await evaluateJson(
       cdp,
       "activated license ui",
-      `(()=>{const d=document.querySelector('${SETTINGS}');const has=(t)=>[...d.querySelectorAll('*')].some(el=>el.children.length===0&&el.textContent.trim()===t);const btn=(t)=>[...d.querySelectorAll('button')].some(b=>b.textContent.trim()===t);const stored=JSON.parse(localStorage.getItem(${JSON.stringify(LICENSE_KEY)})||"{}");return {buy:btn('Buy update license'),activate:btn('Activate'),plan:has('Plan'),planLabel:has('Lifetime updates — active'),remove:btn('Remove license'),keyInput:!!d.querySelector('input[aria-label="Update license key"]'),stored:{token:stored.activationToken,key:stored.key??null,status:stored.status,licenseId:stored.licenseId}};})()`,
+      `(()=>{const d=document.querySelector('${SETTINGS}');const has=(t)=>[...d.querySelectorAll('*')].some(el=>el.children.length===0&&el.textContent.trim()===t);const btn=(t)=>[...d.querySelectorAll('button')].some(b=>b.textContent.trim()===t);const stored=JSON.parse(localStorage.getItem(${JSON.stringify(LICENSE_KEY)})||"{}");return {buy:btn('Buy update license'),activate:btn('Activate'),plan:has('Plan'),planLabel:has('Lifetime updates — active'),remove:btn('Remove license'),keyInput:!!d.querySelector('input[aria-label="Update license key"]'),stored:{token:stored.activationToken,raw:localStorage.getItem(${JSON.stringify(LICENSE_KEY)}),key:stored.key??null,status:stored.status,licenseId:stored.licenseId}};})()`,
     );
     assert(
       !active.buy &&
@@ -632,8 +632,9 @@ export async function runAboutUpdatesAndLicense(cdp, navigate) {
         active.planLabel &&
         active.remove &&
         !active.keyInput &&
-        active.stored.token === "act_abc" &&
-        active.stored.key === null &&
+        active.stored.token?.startsWith("redacted:") &&
+        !active.stored.raw.includes("act_abc") &&
+        (active.stored.key ?? null) === null &&
         active.stored.status === "active" &&
         active.stored.licenseId === "lic_123",
       `License activation outcome drifted: ${JSON.stringify(active)}`,
@@ -1157,6 +1158,22 @@ export async function runNativeSettingsMirror(cdp, navigate) {
       receipts.resetBeatsStaleMirror = true;
     },
   );
+
+  // Clear all history: Cancel purges nothing; a failed purge says so; a confirmed purge calls the
+  // native purge once and reports success.
+  await withNativeIpc(cdp, navigate, { responses: { purge_user_paths: null } }, async () => {
+    await mounted(cdp, "clear history");
+    await openSettings(cdp, ui, "Privacy");
+    await ui.button("Clear all history", SETTINGS);
+    await waitFor(cdp, "confirm dialog", "!!document.querySelector('[role=alertdialog]')");
+    await ui.button("Cancel", "[role=alertdialog]");
+    same((await ipcCalls(cdp, "purge_user_paths")).length, 0, "Cancel must not purge");
+    await ui.button("Clear all history", SETTINGS);
+    await ui.button("Clear history", "[role=alertdialog]");
+    await textPresent(cdp, "history cleared toast", "History cleared");
+    same((await ipcCalls(cdp, "purge_user_paths")).length, 1, "Confirm purges exactly once");
+    receipts.clearAllHistory = true;
+  });
   return { status: "pass", receipts };
 }
 

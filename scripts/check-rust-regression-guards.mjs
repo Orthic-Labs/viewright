@@ -25,6 +25,8 @@ const APPROVED_RUST_TESTS = new Set([
   "src-tauri/src/commands/markdown_resources.rs:symlink_asset_folder_escape_is_rejected",
   "src-tauri/src/documents_tests.rs:concurrent_same_target_writes_are_serialized_and_complete",
   "src-tauri/src/commands/explorer_tests.rs:symlinked_entries_escaping_dir_are_dropped_without_grants",
+  "src-tauri/src/preview_protocol.rs:preview_protocol_serves_only_live_exact_tokens_with_kind_csp",
+  "src-tauri/src/site_root.rs:site_root_inference_and_choice_boundaries",
 ]);
 
 const failures = [];

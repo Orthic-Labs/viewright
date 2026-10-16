@@ -8,7 +8,7 @@ const core = vi.hoisted(() => ({
 
 vi.mock("@tauri-apps/api/core", () => core);
 
-import { commitPdfSave, readDocument, writeDocument, writeDocumentBytes } from "./tauriBridge";
+import { commitPdfSave, readDocument, writeDocument } from "./tauriBridge";
 
 describe("readDocument binary stream URLs", () => {
   beforeEach(() => {
@@ -60,41 +60,6 @@ describe("writeDocument source identity", () => {
       encoding: "UTF-8",
       expectedSourceSha256: "before",
     });
-  });
-});
-
-describe("DOCX save and image open avoid base64 IPC", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    Object.defineProperty(window, "__TAURI_INTERNALS__", { configurable: true, value: {} });
-  });
-
-  it("sends DOCX bytes raw with a hex path header, no base64", async () => {
-    core.invoke.mockResolvedValueOnce(undefined);
-    const bytes = new Uint8Array([80, 75, 3, 4, 0, 255]);
-    await writeDocumentBytes("/tmp/é.docx", bytes.buffer);
-    const [cmd, body, opts] = core.invoke.mock.calls[0];
-    expect(cmd).toBe("write_document_base64");
-    expect(body).toBeInstanceOf(Uint8Array);
-    expect(Array.from(body as Uint8Array)).toEqual(Array.from(bytes));
-    const hex = (opts as { headers: Record<string, string> }).headers["x-viewright-path-hex"];
-    const decoded = new TextDecoder().decode(
-      Uint8Array.from(hex.match(/../g) ?? [], (h) => parseInt(h, 16)),
-    );
-    expect(decoded).toBe("/tmp/é.docx");
-  });
-
-  it("opens an image from the stream token and drops any legacy base64 content", async () => {
-    core.invoke.mockResolvedValueOnce({
-      path: "/tmp/a.png",
-      content: "iVBORw0KGgo=",
-      stream_token: "img-1",
-      mtime_ms: 1,
-      size: 10,
-    });
-    const doc = await readDocument("/tmp/a.png");
-    expect(doc.content).toBe("");
-    expect(doc.assetUrl).toMatch(/^viewright-stream:\/\/img-1\?t=/);
   });
 });
 

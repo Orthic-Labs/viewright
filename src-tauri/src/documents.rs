@@ -14,7 +14,7 @@ const MAX_IMAGE_BYTES: u64 = 50 * 1024 * 1024;
 const MAX_BINARY_BASE64_CHARS: usize = (MAX_BINARY_BYTES as usize).div_ceil(3) * 4;
 const TEXT_BINARY_SNIFF_BYTES: usize = 64 * 1024;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct DocumentFormatEntry {
     extension: &'static str,
     format: &'static str,
@@ -72,8 +72,8 @@ fn document_formats() -> &'static [DocumentFormatEntry] {
     static FORMATS: OnceLock<Vec<DocumentFormatEntry>> = OnceLock::new();
     FORMATS
         .get_or_init(|| {
-            // The table is compiled in, so a parse failure is a build defect that
-            // `embedded_format_table_parses` catches in CI; the named error is the panic text.
+            // The table is compiled in, so a parse failure is a build defect
+            // that fails on first use; the named error is the panic text.
             parse_format_table(include_str!("../../shared/document_formats.tsv"))
                 .unwrap_or_else(|error| panic!("embedded format table is malformed: {error}"))
         })

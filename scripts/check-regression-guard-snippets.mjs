@@ -12,9 +12,9 @@ export const requiredFileSnippets = [
     file: "package.json",
     snippets: [
       '"test": "pnpm test:edge && pnpm test:e2e"',
-      '"verify": "pnpm verify:js && pnpm verify:rust && pnpm audit --prod"',
-      '"verify:js": "pnpm exec tsc --noEmit && pnpm lint && pnpm test && pnpm verify:guards && pnpm verify:fonts && pnpm exec vite build && pnpm verify:format-graph && pnpm verify:mac-assoc"',
-      '"verify:guards": "node scripts/check-regression-guards.mjs"',
+      '"verify": "pnpm verify:js && pnpm verify:rust && pnpm audit --prod && pnpm verify:waitlist-audit"',
+      '"verify:js": "pnpm exec tsc --noEmit && pnpm lint && pnpm test && pnpm verify:guards && pnpm verify:vendor && pnpm verify:fonts && pnpm exec vite build && pnpm verify:format-graph && pnpm verify:mac-assoc"',
+      '"verify:guards": "node scripts/check-regression-guards.mjs && node scripts/check-csp.mjs"',
       '"verify:mac-assoc": "node scripts/check-mac-file-associations.mjs"',
       '"verify:installer-evidence": "node scripts/check-installer-evidence.mjs"',
       '"release:truth": "node scripts/check-release-truth.mjs"',
@@ -108,15 +108,10 @@ export const requiredFileSnippets = [
   {
     file: "functions/api/checkout/intent.ts",
     snippets: [
-      "jsonWithCors",
-      "noContentWithCors",
-      "onRequestOptions",
-      "checkout:ip",
-      "checkout:email",
-      "rate_limited",
-      "SELLRIGHT_INTENT_URL",
-      "SELLRIGHT_API_KEY",
-      'mode: "reserved"',
+      "status: 303",
+      "https://store.viewright.cc/checkout",
+      "incoming.search",
+      "retired-redirect-to-rightapps",
     ],
   },
   {
@@ -229,8 +224,12 @@ export const requiredFileSnippets = [
   },
   {
     file: "src/app/App.tsx",
+    snippets: ['className="vr-app-root flex h-full w-full bg-[var(--chrome)] text-paper"'],
+  },
+  {
+    // The content plane moved out of App.tsx into DocumentPane.tsx (App split).
+    file: "src/app/DocumentPane.tsx",
     snippets: [
-      'className="vr-app-root flex h-full w-full bg-[var(--chrome)] text-paper"',
       "data-vr-content-plane",
       'className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-[var(--reader-surface)]"',
     ],
@@ -253,7 +252,8 @@ export const requiredFileSnippets = [
     snippets: ["useSyncExternalStore", "subscribeEdits(path, cb)"],
   },
   {
-    file: "src/app/useDocuments.ts",
+    // The keystroke call moved from useDocuments.ts into useDocumentCreation.ts (onTxtChange).
+    file: "src/app/useDocumentCreation.ts",
     snippets: ["writeEditsLive(path, text)"],
   },
   {

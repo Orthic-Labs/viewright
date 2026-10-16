@@ -164,9 +164,10 @@ Live route authority:
   from this repo — they were superseded by the unified RightApps API on Hetzner. Remaining:
   `functions/releases/latest.json.ts` is the Tauri updater thin-proxy still called at
   `viewright.cc/releases/latest.json` (legacy compatibility; decommission after old installed app
-  versions age out). `functions/api/checkout/intent.ts` is the pre-RightApps checkout-intent proxy
-  (legacy; superseded). `functions/_lib/` provides shared CORS/rate-limit helpers. Do not add new
-  license or checkout authority to `functions/`.
+  versions age out). `functions/api/checkout/intent.ts` is RETIRED: it returns a 303 redirect to
+  `https://store.viewright.cc/checkout` (query string preserved) and creates no payment intents. Hosting
+  moves off Cloudflare; the RightSites chat owns the Hetzner side. `functions/_lib/` provides shared
+  CORS/rate-limit helpers. Do not add new license or checkout authority to `functions/`.
 
 Activation tokens are stored in the OS keyring. The installed app keeps working forever without a token; the token only gates the paid updater manifest.
 

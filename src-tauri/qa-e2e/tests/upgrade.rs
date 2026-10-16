@@ -43,6 +43,8 @@ const OLDER_VERSION: i64 = 4;
 const DB_NAME: &str = "viewright.db";
 const CORRUPT_PREFIX: &str = "viewright.db.corrupt";
 const GARBAGE_BYTES: usize = 4096;
+/// A path string that must survive nowhere in the database or its write-ahead log after a purge.
+const PURGE_MARKER: &str = "/qa-purge-marker-7731";
 
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
@@ -415,7 +417,19 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
         let schema = std::fs::read_to_string(src).expect("read the schema fixture");
         // The schema file opens with a `--` comment, which the sqlite3 tool would read as an option if it
         // came first on the command line.
-        let sql = format!("PRAGMA foreign_keys=OFF;\n{schema}\nINSERT INTO settings_kv(key, value, updated_at) VALUES('qa.marker', 'kept', '2026-01-01');");
+        // The older case also carries legacy history rows holding a marker path (purged below) and
+        // a legacy settings row the app must import into its settings file.
+        let extra = if matches!(kind, Kind::Older) {
+            format!(
+                "\nINSERT INTO recent_files (path, display_name, format, opened_at) VALUES ('{PURGE_MARKER}/old.md','old.md','md',1);\
+                 \nINSERT INTO session_tabs (sort_order, path, active) VALUES (0,'{PURGE_MARKER}/old.md',0);\
+                 \nINSERT INTO pinned_files (path, display_name, format, sort_order, pinned_at) VALUES ('{PURGE_MARKER}/pin.md','pin.md','md',1,1);\
+                 \nINSERT INTO settings_kv(key, value, updated_at) VALUES('vr.settings.v1', '{{\"themeId\":\"viewright-paper\"}}', '2026-01-01');"
+            )
+        } else {
+            String::new()
+        };
+        let sql = format!("PRAGMA foreign_keys=OFF;\n{schema}\nINSERT INTO settings_kv(key, value, updated_at) VALUES('qa.marker', 'kept', '2026-01-01');{extra}");
         let out = Command::new("sqlite3")
             .current_dir(&ws.home)
             .arg(&db)
@@ -489,6 +503,44 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
         Duration::from_secs(60),
     )
     .unwrap_or_else(|e| fail(&ctl, &ws, sc, "a.md text shown in the content plane", &e.0));
+
+    // c2. Older case: the legacy settings row was imported into the settings file and applied, then
+    // Settings > Privacy > Clear all history purges every stored document path.
+    if kind == Kind::Older {
+        let click_text = |scope: &str, text: &str| {
+            let js = format!(
+                "return (() => {{ const b = [...document.querySelectorAll({scope} + ' button')].find((x) => x.textContent.trim() === {text} && !x.disabled); \
+                 if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }})()",
+                scope = json!(scope),
+                text = json!(text),
+            );
+            let point = ctl
+                .wait_eval(&js, Duration::from_secs(20))
+                .unwrap_or_else(|e| fail(&ctl, &ws, sc, &format!("locate {text}"), &e.0));
+            ctl.click(
+                point[0].as_f64().unwrap_or(0.0),
+                point[1].as_f64().unwrap_or(0.0),
+                "left",
+                1,
+            )
+            .unwrap_or_else(|e| fail(&ctl, &ws, sc, &format!("click {text}"), &e.0));
+        };
+        ctl.click_selector("button[aria-label=\"Settings\"]")
+            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "open Settings", &e.0));
+        ctl.wait_eval(
+            "return !!document.querySelector('[role=dialog]')",
+            Duration::from_secs(20),
+        )
+        .unwrap_or_else(|e| fail(&ctl, &ws, sc, "settings dialog", &e.0));
+        click_text("[role=dialog]", "Privacy");
+        click_text("[role=dialog]", "Clear all history");
+        click_text("[role=alertdialog]", "Clear history");
+        ctl.wait_eval(
+            "return document.body.innerText.includes('History cleared')",
+            Duration::from_secs(30),
+        )
+        .unwrap_or_else(|e| fail(&ctl, &ws, sc, "history cleared toast", &e.0));
+    }
 
     // d. Stop. `stop()` waits up to five seconds for the process to exit, so the reads below see a closed database.
     let mut ctl = ctl;
@@ -565,8 +617,45 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
             &format!("max migration version is {CURRENT_VERSION} after launch"),
         );
     }
+    if kind == Kind::Older && sqlite {
+        // After the purge: no stored document path is the marker, in any table or in the db and
+        // write-ahead-log bytes; preferences (the settings_kv marker) are kept; the legacy settings
+        // row reached the settings file.
+        for table in ["recent_files", "session_tabs", "pinned_files"] {
+            let n = query(
+                &ws.home,
+                &db,
+                &format!("select count(*) from {table} where path like '{PURGE_MARKER}%'"),
+            );
+            ensure(&ws, n == "0", &format!("{table} holds no purged marker path"));
+        }
+        ensure(
+            &ws,
+            query(&ws.home, &db, "select value from settings_kv where key='qa.marker'") == "kept",
+            "purge leaves settings_kv untouched",
+        );
+        let mut sidecar = db.as_os_str().to_owned();
+        sidecar.push("-wal");
+        for f in [db.clone(), PathBuf::from(sidecar)] {
+            if let Ok(bytes) = std::fs::read(&f) {
+                ensure(
+                    &ws,
+                    !bytes.windows(PURGE_MARKER.len()).any(|w| w == PURGE_MARKER.as_bytes()),
+                    &format!("{} holds no purged path bytes", f.display()),
+                );
+            }
+        }
+        let settings = std::fs::read_to_string(dir.join("settings.json")).unwrap_or_default();
+        ensure(
+            &ws,
+            settings.contains("viewright-paper"),
+            "legacy settings row imported into settings.json",
+        );
+    }
     if let (Some(b), Some(a)) = (&before, &after) {
-        ensure_no_loss(&ws, b, a);
+        if kind != Kind::Older {
+            ensure_no_loss(&ws, b, a);
+        }
         let rows_before = b["migrationRows"].as_i64().unwrap_or(0);
         let rows_after = a["migrationRows"].as_i64().unwrap_or(0);
         match kind {

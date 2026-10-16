@@ -129,3 +129,66 @@ On 2026-10-11 the upgrade scenario launched the debug app on a copy of a real us
 - `runTabLivenessWindow` reports heap and DOM node samples at 1, 8, 20 and 50 tabs (no thresholds).
 - The harness prints the page's stack (`page_hang_stack`) when a call to the page times out.
 - Still without automated coverage: an OCR run (needs an image-only PDF and an OCR host command in the harness), the "Edit in Source" action on a refused HTML target, clipboard reading and macOS window buttons in the real app.
+
+## Docs-sweep test consolidation (2026-10-16)
+
+Per the Astra decision in the workspace `decisions.md` (test-policy conflict): unit cases added during the docs sweep were moved into outcome-driven journeys or deleted; only E2E-unreachable cases remain as approved exceptions (49 of 50).
+
+## HTML / preview / MDX lane (P1), 2026-10-16
+
+### Deleted files and cases (7 files, 22 expanded cases)
+- `src/documents/html/htmlBridgeScript.navigation.test.ts` (3): script-string greps. Link interception is exercised by `runHtmlSessionDirtyModelE2E` / `runHtmlSubpageSavePendingE2E` (a real click on a link in the preview opens the sub-page).
+- `src/documents/html/htmlInline.budget.test.ts` (2): the 64 MiB inline-asset budget guards only the non-protocol fallback; shipped builds serve assets over `viewright-site://`. Deleted without a replacement (see risk below).
+- `src/documents/html/htmlMutationAuthority.test.ts` (3): source-text lint of splice sites. Outcome is covered by byte-exact saves in `runHtmlAuthoring` and `runHtmlDraftSave`.
+- `src/documents/html/htmlMutationResolver.test.ts` (10): byte preservation, rename, mark, attribute, wrap and table ops are asserted byte-for-byte in `qa-html-authoring.mjs#runHtmlAuthoring`; `runHtmlDraftSave` now also asserts the whole saved file equals the fixture with only the drafted text replaced. Rejection cases remain covered by the approved `htmlMutationEngine.test.ts` guards.
+- `src/documents/html/useSiteRootGrant.test.ts` (3): replaced by new `qa-html-session-e2e.mjs#runHtmlSiteRootNoticeE2E` (notice shown, cancelled pick keeps grant, pick clears notice and revokes old token, closing the tab revokes the live token).
+- `src/documents/preview/previewFrame.test.ts` (4): the native `formats` journey asserts the interactive HTML and MDX frames are served from `viewright-preview://` (or the WebView2 `.localhost` form).
+- `src/documents/mdx/mdxTheme.test.ts` (4): `runMdxConsolidation` now asserts the sandboxed frame's `--vr-fg` / `--vr-link` equal the live app `--paper` / `--copper`.
+- Rust: `html_assets.rs::chosen_root_outside_document_is_refused_with_typed_error` (containment is in the surviving site_root exception; revoke in approved `site_root_token_resolves_until_revoked`), `context_menu.rs` 2 predicate cases (Windows-only URL predicate).
+- Rust merged: `preview_protocol.rs` 7 cases -> 1; `site_root.rs` 2 new cases -> 1.
+
+### Replacement journeys
+- `scripts/qa-html-session-e2e.mjs#runHtmlSiteRootNoticeE2E` (registered in `qa-e2e-journeys.json`).
+- `scripts/qa-drafts-saving-e2e.mjs#runHtmlDraftSave` (byte-exact save).
+- `scripts/qa-mdx-consolidation.mjs#runMdxConsolidation` (theme tokens reach the frame).
+- `src-tauri/qa-e2e/tests/formats.rs` (adds `deck.mdx`; asserts preview-protocol frames, site-root notice for an unmarked folder, no MDX error card; tab count 6).
+
+### Surviving exceptions (2 new Rust, see exceptions-P1.json)
+`preview_protocol_serves_only_live_exact_tokens_with_kind_csp`, `site_root_inference_and_choice_boundaries`.
+
+### Known gaps and risks
+Not executed (edit-only lane). Dropped without equal replacement: inline budget boundary, MDX theme CSS-injection filter (`SAFE_VALUE`), bridge own-origin page-relative link report, Windows `is_editable_preview_frame` predicate, resolver rejection cases beyond the engine guards, positive marker-found branch in the real app (kept in the Rust exception). CSP violations inside the cross-origin frames are not observable from the app page, so the native journey proves scheme and no error card, not an empty frame console.
+
+## App/state/persistence lane: unit cases moved to journeys (2026-10-16)
+
+Deleted Vitest files: `src/app/OpeningProgress.test.tsx` (4), `src/app/openFileOrdering.test.ts` (1), `src/app/useSearchController.test.tsx` (2), `src/settings/sections/PrivacySection.test.tsx` (2).
+Deleted cases in kept files: `blockDrafts.test.ts` (4: two stale-on-Done, two autosave intent), `useDocumentSaver.test.ts` (2 fingerprint), `useDocumentWatcher.test.ts` (2), `tauriBridge.test.ts` (2 base64 IPC), `updateLicense.test.ts` (2).
+Deleted Rust cases: `persistence.rs` (4: degraded flag, migrate forward, two purge), `commands/settings.rs` (4 legacy import), `documents_tests.rs` (3 format table), `watcher.rs` (2).
+
+Replacement journeys:
+- Opening indicator: already `qa-document-io-e2e.mjs` (Opening b.txt).
+- OS open burst, one read at a time in order: `qa-launch-session-e2e.mjs#runOpenFileEventOnce` (burst of four).
+- Own-save echo ignored: `qa-app-root-e2e.mjs#runAppExternalChange`.
+- Persistence-degraded warning: `qa-app-root-e2e.mjs#runAppSetupRecovery`.
+- Clear all history (cancel/confirm, one native purge, toast): `qa-settings-e2e.mjs#runNativeSettingsMirror`.
+- Redacted browser license token: `qa-settings-e2e.mjs#runAboutUpdatesAndLicense` (assertion changed from raw to `redacted:`).
+- Native: `upgrade.rs` older case seeds marker-path history and a legacy settings row; asserts purge via real UI leaves no marker in tables, db or WAL bytes, settings_kv kept, legacy row imported to settings.json, migration forward (replaces migrate/purge/import tests). `shell.rs` step f2: atomic external write reloads a.md; sibling create/rename shows in the sidebar tree (replaces watcher tests).
+
+Redundant without new journey: search callback identity/toggle (find-bar journeys), stale-draft Done (`qa-drafts-native-e2e.mjs` disk-change stale draft), autosave never commits drafts, DOCX raw-byte/image stream (save/open journeys), format table tests (every native open).
+
+Unverified residual risk (no longer tested): `fetchWithDeadline` abort on hung request; legacy settings import guards (existing store not replaced, non-object row ignored); autosave-intent for block drafts; the TS `documentFormats.agreement.test.ts` now lacks its Rust counterpart (owner lane to decide).
+
+Surviving exception: `useDocumentWatcher > surfaces an external write that lands inside the self-save echo window (dirty tab)`.
+
+## Formats / Markdown / PDF / DOCX lane (P3)
+
+New E2E journeys in `scripts/qa-document-io-e2e.mjs` (registered in `scripts/qa-e2e-journeys.json`):
+- `runMarkdownSafeHtmlOutcomes`: hostile inline HTML with Safe HTML on is printed without script, handlers, javascript: links, iframes or remote images; only the document's own relative image is read through the native broker. Replaces `sanitizeMarkdownHtml.test.ts`.
+- `runDocxBudgetOutcomes`: declared zip-bomb and oversize-part DOCX files show the "DOCX error ... refusing to expand it" pane error. Replaces `docxBudget.test.ts`.
+- `runDocumentFormatClassification`: every row of `shared/document_format_cases.tsv` is opened through the real open path. Replaces `documentFormats.agreement.test.ts`.
+- Native `formats.rs`: DOCX edit + save writes a valid ZIP package to disk and cleans the tab. Replaces the raw-write unit cases in `commands/document_io.rs`.
+
+Deleted isolated cases and why:
+- `pmLazySerialization.test.ts`, `nearestVisiblePdfPage.test.ts`, `pdfBenchTransport.test.ts`: performance internals; outcomes covered by `runMarkdownLarge` and the PDF journeys.
+- `markdownAnalysisOrchestrator.test.ts`: stale-result counter, not deterministically reachable; no exception retained (budget).
+- Rust `clipboard.rs` serde/QA-harness cases, `external.rs` `opener_scope_is_images_only`, `system_fonts.rs` registry-name cases, `binary_stream.rs` range 206/416 cases: removed as redundant or unreachable; the range path has no E2E (needs a >128 KB PDF in native `pdf_edit`).

@@ -342,9 +342,10 @@ for (const [script, label] of [
 }
 
 // R5 — lock the sole-funnel invariant: writeEditsLive (the keystroke path that deliberately does NOT
-// re-render App) may be CALLED only from onTxtChange in useDocuments.ts. A second high-frequency caller
-// would silently re-couple App to typing — the exact regression this refactor removed.
+// re-render App) may be CALLED only from onTxtChange in useDocumentCreation.ts. A second high-frequency
+// caller would silently re-couple App to typing — the exact regression this refactor removed.
 {
+  const KEYSTROKE_FILE = "src/app/useDocumentCreation.ts";
   const callSites = [];
   for (const file of walk(join(ROOT, "src"))) {
     const rel = relative(ROOT, file).replace(/\\/g, "/");
@@ -352,16 +353,16 @@ for (const [script, label] of [
     if (rel === "src/app/useDocumentTabs.ts") continue; // definition + return, not a call site
     if (/writeEditsLive\(/.test(readFileSync(file, "utf8"))) callSites.push(rel);
   }
-  if (callSites.length !== 1 || callSites[0] !== "src/app/useDocuments.ts") {
+  if (callSites.length !== 1 || callSites[0] !== KEYSTROKE_FILE) {
     failures.push(
-      `writeEditsLive must be called only from onTxtChange in src/app/useDocuments.ts; found call sites: ${callSites.join(", ") || "none"}`,
+      `writeEditsLive must be called only from onTxtChange in ${KEYSTROKE_FILE}; found call sites: ${callSites.join(", ") || "none"}`,
     );
   }
-  const useDocuments = readFileSync(join(ROOT, "src/app/useDocuments.ts"), "utf8");
-  const liveCalls = (useDocuments.match(/writeEditsLive\(path, text\)/g) ?? []).length;
+  const keystrokeSource = readFileSync(join(ROOT, KEYSTROKE_FILE), "utf8");
+  const liveCalls = (keystrokeSource.match(/writeEditsLive\(path, text\)/g) ?? []).length;
   if (liveCalls !== 1) {
     failures.push(
-      `expected exactly one writeEditsLive(path, text) keystroke call in useDocuments.ts; found ${liveCalls}`,
+      `expected exactly one writeEditsLive(path, text) keystroke call in ${KEYSTROKE_FILE}; found ${liveCalls}`,
     );
   }
 }

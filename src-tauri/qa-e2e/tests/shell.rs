@@ -761,6 +761,44 @@ fn shell(h: &Harness) {
             &active_tab_ends_with("/big/target.md"),
         );
 
+        // f2. Real file watchers. An editor-style atomic save (temp sibling renamed over the file) of
+        // the open, clean a.md reloads its text; a sibling created and then renamed in the expanded
+        // docs folder appears in, and leaves, the sidebar tree.
+        let a_md = docs.join("a.md");
+        let tmp = docs.join("a.md.tmp-editor");
+        std::fs::write(&tmp, "# Alpha\n\nexternal edit\n").expect("write editor temp file");
+        std::fs::rename(&tmp, &a_md).expect("atomic rename over a.md");
+        click_until(
+            &ctl,
+            &ws,
+            sc,
+            "tab a.md",
+            &point_of_js("[role=\"tablist\"] [data-vr-tab-path]", "data-vr-tab-path", "/docs/a.md"),
+            &active_tab_ends_with("/docs/a.md"),
+        );
+        ctl.wait_eval(
+            "return (document.querySelector('[data-vr-content-plane]')?.innerText ?? '').includes('external edit')",
+            Duration::from_secs(30),
+        )
+        .unwrap_or_else(|e| fail(&ctl, &ws, sc, "atomic external write reloaded into a.md", &e.0));
+        let row_present = |suffix: &str| {
+            format!(
+                "return [...document.querySelectorAll({TREE_ROWS:?})].some((r) => r.getAttribute('data-vr-tree-path').replace(/\\\\/g, '/').endsWith({}))",
+                json!(suffix)
+            )
+        };
+        std::fs::write(docs.join("sibling-new.md"), "# Sibling\n").expect("create sibling");
+        ctl.wait_eval(&row_present("/docs/sibling-new.md"), Duration::from_secs(30))
+            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "created sibling appears in the sidebar tree", &e.0));
+        std::fs::rename(docs.join("sibling-new.md"), docs.join("sibling-renamed.md")).expect("rename sibling");
+        ctl.wait_eval(&row_present("/docs/sibling-renamed.md"), Duration::from_secs(30))
+            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "renamed sibling appears in the sidebar tree", &e.0));
+        ctl.wait_eval(
+            &format!("return !({})", row_present("/docs/sibling-new.md").trim_start_matches("return ")),
+            Duration::from_secs(30),
+        )
+        .unwrap_or_else(|e| fail(&ctl, &ws, sc, "old sibling row removed from the sidebar tree", &e.0));
+
         // The native window buttons follow the sidebar's collapsed state (macOS only).
         #[cfg(target_os = "macos")]
         traffic_lights_follow_sidebar(&ctl, &ws, sc);

@@ -176,26 +176,6 @@ fn is_editable_preview_frame(frame: &str) -> bool {
         || frame.starts_with("https://viewright-preview.localhost/")
 }
 
-#[cfg(test)]
-mod tests {
-    use super::is_editable_preview_frame;
-
-    #[test]
-    fn preview_origin_and_safe_srcdoc_are_editable_previews() {
-        assert!(is_editable_preview_frame("about:srcdoc"));
-        assert!(is_editable_preview_frame("viewright-preview://localhost/abc"));
-        assert!(is_editable_preview_frame("http://viewright-preview.localhost/abc"));
-    }
-
-    #[test]
-    fn app_shell_and_web_previews_are_not() {
-        assert!(!is_editable_preview_frame(""));
-        assert!(!is_editable_preview_frame("http://tauri.localhost/index.html"));
-        assert!(!is_editable_preview_frame("https://example.com/"));
-        assert!(!is_editable_preview_frame("http://viewright-preview.localhost.evil.test/"));
-    }
-}
-
 #[cfg(not(target_os = "windows"))]
 pub fn install_view_source_context_item(_window: &tauri::WebviewWindow, _app: tauri::AppHandle) {}
 

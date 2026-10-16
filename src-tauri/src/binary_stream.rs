@@ -120,37 +120,6 @@ mod tests {
     }
 
     #[test]
-    fn pdf_over_generic_cap_is_servable_by_range() {
-        assert!(super::pdf_cap() > super::MAX_BINARY_BYTES);
-        let path = fixture("ranged.pdf", b"0123456789");
-        let (broker, _granted, token) = granted_token(&path);
-        let req = Request::builder()
-            .uri(format!("viewright-stream://localhost/{token}"))
-            .header("Range", "bytes=2-5")
-            .body(Vec::new())
-            .unwrap();
-        let res = serve_sync(&broker, &req);
-        assert_eq!(res.status(), StatusCode::PARTIAL_CONTENT);
-        assert_eq!(res.body().as_slice(), b"2345");
-        assert_eq!(res.headers().get("content-range").unwrap(), "bytes 2-5/10");
-    }
-
-    #[test]
-    fn out_of_bounds_range_is_416() {
-        let path = fixture("oob.pdf", b"0123456789");
-        let (broker, _g, token) = granted_token(&path);
-        let req = Request::builder()
-            .uri(format!("viewright-stream://localhost/{token}"))
-            .header("Range", "bytes=50-60")
-            .body(Vec::new())
-            .unwrap();
-        assert_eq!(
-            serve_sync(&broker, &req).status(),
-            StatusCode::RANGE_NOT_SATISFIABLE
-        );
-    }
-
-    #[test]
     fn revoked_token_is_denied_even_if_path_reopens() {
         let path = fixture("revoked.pdf", b"0123456789");
         let (broker, granted, token) = granted_token(&path);

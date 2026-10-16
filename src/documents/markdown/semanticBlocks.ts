@@ -60,17 +60,8 @@ export interface DescriptionListData {
 /** Flatten the visible text of an mdast node (headings, paragraphs, list items, etc.). */
 export function nodeText(node: unknown): string {
   if (!node) return "";
-  const anyNode = node as {
-    type?: string;
-    value?: unknown;
-    children?: unknown[];
-    alt?: unknown;
-    identifier?: unknown;
-  };
-  if (typeof anyNode.value === "string") return anyNode.value.replace(/\r?\n/g, " ");
-  if (anyNode.type === "break") return "\n";
-  if (anyNode.type === "footnoteReference") return `[^${String(anyNode.identifier)}]`;
-  if (anyNode.type === "image") return typeof anyNode.alt === "string" ? anyNode.alt : "";
+  const anyNode = node as { value?: unknown; children?: unknown[] };
+  if (typeof anyNode.value === "string") return anyNode.value;
   if (Array.isArray(anyNode.children)) return anyNode.children.map((c) => nodeText(c)).join("");
   return "";
 }

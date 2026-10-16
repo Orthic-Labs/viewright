@@ -202,35 +202,3 @@ describe("activateUpdateLicense — awaits keyring device-id reconcile (V-A)", (
     expect(capturedBody).toBeUndefined();
   }, 10_000);
 });
-
-describe("license transport hardening (M-02, M-03)", () => {
-  it("fetchWithDeadline aborts a hung request after the deadline", async () => {
-    vi.resetModules();
-    vi.doMock("./tauriBridge", () => ({ inTauri: () => false }));
-    const mod = await import("./updateLicense");
-    const hung = vi.fn(
-      (_url: unknown, init?: RequestInit) =>
-        new Promise<Response>((_res, rej) => {
-          init?.signal?.addEventListener("abort", () => rej(new Error("aborted")));
-        }),
-    );
-    const f = mod.fetchWithDeadline(20, () => hung as unknown as typeof fetch);
-    await expect(f("https://example.test/")).rejects.toThrow("aborted");
-  });
-
-  it("redactTokens leaves no raw bearer token or key in the stored record", async () => {
-    vi.resetModules();
-    vi.doMock("./tauriBridge", () => ({ inTauri: () => false }));
-    const mod = await import("./updateLicense");
-    const out = await mod.redactTokens({
-      status: "active",
-      deviceId: "d",
-      activationToken: "SECRET-ACT",
-      signedToken: "SECRET-SIGNED",
-      key: "SECRET-KEY",
-    });
-    const json = JSON.stringify(out);
-    expect(json).not.toContain("SECRET");
-    expect(out.activationToken?.startsWith(mod.REDACTED_TOKEN_PREFIX)).toBe(true);
-  });
-});

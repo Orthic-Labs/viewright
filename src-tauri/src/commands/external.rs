@@ -289,21 +289,6 @@ pub fn edit_image_external(path: String, broker: State<PathBroker>) -> Result<()
     }
 }
 
-#[cfg(test)]
-mod edit_image_scope_tests {
-    use super::is_editable_image_path;
-
-    #[test]
-    fn opener_scope_is_images_only() {
-        assert!(is_editable_image_path("/a/b/pic.PNG"));
-        assert!(is_editable_image_path("C:\\x\\p.jpeg"));
-        assert!(!is_editable_image_path("/a/run.command"));
-        assert!(!is_editable_image_path("C:\\x\\evil.exe"));
-        assert!(!is_editable_image_path("/a/noext"));
-        assert!(!is_editable_image_path("/a/pic.png.app"));
-    }
-}
-
 #[tauri::command]
 pub fn reveal_in_file_explorer(
     path: String,

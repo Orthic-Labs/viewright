@@ -125,11 +125,6 @@ impl PreviewStore {
         let map = self.inner.lock().ok()?;
         map.get(token).map(|e| (e.kind, e.html.clone()))
     }
-
-    #[cfg(test)]
-    fn len(&self) -> usize {
-        self.inner.lock().unwrap().len()
-    }
 }
 
 #[tauri::command]
@@ -203,117 +198,63 @@ mod tests {
             .to_string()
     }
 
+    /// One contract for the parts of the preview protocol a real-app journey cannot probe: a revoked
+    /// token is never revived, only the exact token path resolves, non-GET is refused, per-kind CSP
+    /// headers, and registration bounds. (The served-and-rendered path is covered by the native
+    /// `formats` journey.)
     #[test]
-    fn register_serve_revoke_round_trip() {
+    fn preview_protocol_serves_only_live_exact_tokens_with_kind_csp() {
         let store = PreviewStore::default();
-        let token = store
-            .register(PreviewKind::Mdx, "<p>hi</p>".into())
-            .unwrap();
-        assert_eq!(token.len(), TOKEN_HEX_LEN);
-
-        let ok = serve_preview_request(&store, &get(&format!("viewright-preview://localhost/{token}")));
-        assert_eq!(ok.status(), StatusCode::OK);
-        assert_eq!(ok.body(), b"<p>hi</p>");
-
-        // Windows/WebView2 form of the same origin.
-        let win = serve_preview_request(
-            &store,
-            &get(&format!("http://viewright-preview.localhost/{token}")),
-        );
-        assert_eq!(win.status(), StatusCode::OK);
-
-        store.revoke(&token);
-        assert_eq!(store.len(), 0);
-        let gone = serve_preview_request(&store, &get(&format!("viewright-preview://localhost/{token}")));
-        assert_eq!(gone.status(), StatusCode::NOT_FOUND);
-        assert!(gone.body().is_empty());
-        assert_eq!(csp_of(&gone), DENY_CSP);
-    }
-
-    #[test]
-    fn tokens_are_unique_and_never_reused_after_revoke() {
-        let store = PreviewStore::default();
-        let a = store.register(PreviewKind::Mdx, "a".into()).unwrap();
-        store.revoke(&a);
-        let b = store.register(PreviewKind::Mdx, "b".into()).unwrap();
-        assert_ne!(a, b);
-        let stale = serve_preview_request(&store, &get(&format!("viewright-preview://localhost/{a}")));
-        assert_eq!(stale.status(), StatusCode::NOT_FOUND);
-    }
-
-    #[test]
-    fn each_kind_gets_its_own_csp_header() {
-        let store = PreviewStore::default();
-        let mdx = store.register(PreviewKind::Mdx, "m".into()).unwrap();
+        let mdx = store.register(PreviewKind::Mdx, "<p>hi</p>".into()).unwrap();
         let html = store.register(PreviewKind::Interactive, "h".into()).unwrap();
+        assert_eq!(mdx.len(), TOKEN_HEX_LEN);
 
-        let mdx_csp = csp_of(&serve_preview_request(
-            &store,
-            &get(&format!("viewright-preview://localhost/{mdx}")),
-        ));
-        assert_eq!(mdx_csp, MDX_CSP);
-        assert!(mdx_csp.contains("'unsafe-eval'"));
-        assert!(!mdx_csp.contains("http:") && !mdx_csp.contains("https:"));
+        // Per-kind CSP and cache/sniff headers.
+        let ok = serve_preview_request(&store, &get(&format!("viewright-preview://localhost/{mdx}")));
+        assert_eq!(ok.status(), StatusCode::OK);
+        assert_eq!(csp_of(&ok), MDX_CSP);
+        assert!(!MDX_CSP.contains("http:") && !MDX_CSP.contains("https:"));
+        assert_eq!(ok.headers().get(header::CACHE_CONTROL).unwrap(), "no-store");
+        assert_eq!(ok.headers().get(header::X_CONTENT_TYPE_OPTIONS).unwrap(), "nosniff");
+        let html_resp = serve_preview_request(&store, &get(&format!("http://viewright-preview.localhost/{html}")));
+        assert_eq!(csp_of(&html_resp), INTERACTIVE_CSP);
+        assert!(!INTERACTIVE_CSP.contains("'unsafe-eval'"));
+        assert!(!INTERACTIVE_CSP.contains("connect-src viewright-site"));
 
-        let html_csp = csp_of(&serve_preview_request(
-            &store,
-            &get(&format!("viewright-preview://localhost/{html}")),
-        ));
-        assert_eq!(html_csp, INTERACTIVE_CSP);
-        assert!(html_csp.contains("script-src 'unsafe-inline' viewright-site: blob: http: https:"));
-        assert!(!html_csp.contains("'unsafe-eval'"));
-        assert!(!html_csp.contains("connect-src viewright-site"));
-    }
-
-    #[test]
-    fn responses_are_not_cacheable_or_sniffable() {
-        let store = PreviewStore::default();
-        let token = store.register(PreviewKind::Mdx, "x".into()).unwrap();
-        let r = serve_preview_request(&store, &get(&format!("viewright-preview://localhost/{token}")));
-        assert_eq!(r.headers().get(header::CACHE_CONTROL).unwrap(), "no-store");
-        assert_eq!(r.headers().get(header::X_CONTENT_TYPE_OPTIONS).unwrap(), "nosniff");
-    }
-
-    #[test]
-    fn only_the_exact_token_path_resolves() {
-        let store = PreviewStore::default();
-        let token = store.register(PreviewKind::Mdx, "x".into()).unwrap();
+        // Only the exact token path resolves.
         for uri in [
             "viewright-preview://localhost/".to_string(),
             "viewright-preview://localhost/not-a-token".to_string(),
-            format!("viewright-preview://localhost/{token}/extra"),
-            format!("viewright-preview://localhost/../{token}"),
-            format!("viewright-preview://localhost/{}", token.to_uppercase() + "0"),
+            format!("viewright-preview://localhost/{mdx}/extra"),
+            format!("viewright-preview://localhost/../{mdx}"),
+            format!("viewright-preview://localhost/{}", mdx.to_uppercase() + "0"),
         ] {
-            let r = serve_preview_request(&store, &get(&uri));
-            assert_eq!(r.status(), StatusCode::NOT_FOUND, "{uri}");
+            assert_eq!(serve_preview_request(&store, &get(&uri)).status(), StatusCode::NOT_FOUND, "{uri}");
         }
-    }
 
-    #[test]
-    fn non_get_methods_are_refused() {
-        let store = PreviewStore::default();
-        let token = store.register(PreviewKind::Mdx, "x".into()).unwrap();
+        // Non-GET is refused.
         let post = Request::builder()
             .method(Method::POST)
-            .uri(format!("viewright-preview://localhost/{token}"))
+            .uri(format!("viewright-preview://localhost/{mdx}"))
             .body(Vec::new())
             .unwrap();
-        assert_eq!(
-            serve_preview_request(&store, &post).status(),
-            StatusCode::METHOD_NOT_ALLOWED
-        );
-    }
+        assert_eq!(serve_preview_request(&store, &post).status(), StatusCode::METHOD_NOT_ALLOWED);
 
-    #[test]
-    fn registration_is_bounded() {
-        let store = PreviewStore::default();
-        assert!(store
-            .register(PreviewKind::Mdx, "x".repeat(MAX_PREVIEW_BYTES + 1))
-            .is_err());
+        // Revoked tokens deny with the deny CSP and are never reused.
+        store.revoke(&mdx);
+        let gone = serve_preview_request(&store, &get(&format!("viewright-preview://localhost/{mdx}")));
+        assert_eq!(gone.status(), StatusCode::NOT_FOUND);
+        assert!(gone.body().is_empty());
+        assert_eq!(csp_of(&gone), DENY_CSP);
+        let again = store.register(PreviewKind::Mdx, "b".into()).unwrap();
+        assert_ne!(again, mdx);
+
+        // Registration is bounded.
+        let bounded = PreviewStore::default();
+        assert!(bounded.register(PreviewKind::Mdx, "x".repeat(MAX_PREVIEW_BYTES + 1)).is_err());
         for _ in 0..MAX_PREVIEWS {
-            store.register(PreviewKind::Mdx, "x".into()).unwrap();
+            bounded.register(PreviewKind::Mdx, "x".into()).unwrap();
         }
-        assert!(store.register(PreviewKind::Mdx, "x".into()).is_err());
+        assert!(bounded.register(PreviewKind::Mdx, "x".into()).is_err());
     }
 }

@@ -143,6 +143,22 @@ export async function runMdxConsolidation(cdp, navigate) {
     `(() => document.body?.textContent?.includes("Needle one.") && document.querySelector("button")?.textContent === "Press")()`,
   );
 
+  // The sandboxed frame receives the app theme as --vr-* custom properties read from the live
+  // app tokens (replaces mdxTheme.test.ts: token mapping, frame application).
+  const appTheme = await evaluateJson(
+    cdp,
+    "app theme tokens",
+    `(() => { const s = getComputedStyle(document.documentElement); return { paper: s.getPropertyValue("--paper").trim(), copper: s.getPropertyValue("--copper").trim() }; })()`,
+  );
+  if (!appTheme.paper || !appTheme.copper) throw Error("app theme tokens are empty");
+  await waitForMdx(
+    cdp,
+    "MDX frame themed from the app tokens",
+    `(() => { const s = getComputedStyle(document.documentElement); return s.getPropertyValue("--vr-fg").trim() === ${JSON.stringify(appTheme.paper)} && s.getPropertyValue("--vr-link").trim() === ${JSON.stringify(appTheme.copper)}; })()`,
+    15_000,
+  );
+  receipts.push("MDX frame custom properties follow the live app theme tokens");
+
   const frameIdentity = await evaluate(
     cdp,
     "remember MDX frame",

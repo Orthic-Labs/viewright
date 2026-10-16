@@ -181,47 +181,51 @@ mod tests {
         );
     }
 
+    /// Native-only inference and choice rules a real-app journey cannot set up: marker detection in
+    /// ancestor and own folders, and the chosen root must contain the document (never a file, a
+    /// sibling, a missing dir or the filesystem root). The not-found notice itself is covered by the
+    /// native `formats` journey and the browser `runHtmlSiteRootNoticeE2E` journey.
     #[test]
-    fn marker_flag_reflects_marker_presence() {
-        let root = tmp("marker-flag");
-        let sub = root.join("pages");
-        std::fs::create_dir_all(&sub).unwrap();
-        let doc = sub.join("a.html");
-        std::fs::write(&doc, b"x").unwrap();
-        let (found_root, found) = infer_site_root(&doc).unwrap();
-        assert_eq!(found_root, sub);
-        assert!(!found, "no marker anywhere: flag must be false");
+    fn site_root_inference_and_choice_boundaries() {
+        {
+            let root = tmp("marker-flag");
+            let sub = root.join("pages");
+            std::fs::create_dir_all(&sub).unwrap();
+            let doc = sub.join("a.html");
+            std::fs::write(&doc, b"x").unwrap();
+            let (found_root, found) = infer_site_root(&doc).unwrap();
+            assert_eq!(found_root, sub);
+            assert!(!found, "no marker anywhere: flag must be false");
 
-        std::fs::write(root.join(".viewright-site-root"), b"").unwrap();
-        let (found_root, found) = infer_site_root(&doc).unwrap();
-        assert_eq!(found_root, root);
-        assert!(found);
+            std::fs::write(root.join(".viewright-site-root"), b"").unwrap();
+            let (found_root, found) = infer_site_root(&doc).unwrap();
+            assert_eq!(found_root, root);
+            assert!(found);
 
-        // Marker directly in the document's own folder still counts as found.
-        std::fs::write(sub.join(".viewright-site-root"), b"").unwrap();
-        let (found_root, found) = infer_site_root(&doc).unwrap();
-        assert_eq!(found_root, sub);
-        assert!(found);
-    }
+            // Marker directly in the document's own folder still counts as found.
+            std::fs::write(sub.join(".viewright-site-root"), b"").unwrap();
+            let (found_root, found) = infer_site_root(&doc).unwrap();
+            assert_eq!(found_root, sub);
+            assert!(found);
+        }
+        {
+            let root = tmp("choose-contain");
+            let inside = root.join("site");
+            let other = root.join("other");
+            std::fs::create_dir_all(&inside).unwrap();
+            std::fs::create_dir_all(&other).unwrap();
+            let doc = inside.join("a.html");
+            std::fs::write(&doc, b"x").unwrap();
 
-    #[test]
-    fn chosen_root_must_contain_document() {
-        let root = tmp("choose-contain");
-        let inside = root.join("site");
-        let other = root.join("other");
-        std::fs::create_dir_all(&inside).unwrap();
-        std::fs::create_dir_all(&other).unwrap();
-        let doc = inside.join("a.html");
-        std::fs::write(&doc, b"x").unwrap();
-
-        assert_eq!(validate_chosen_site_root(&doc, &root).unwrap(), root);
-        assert_eq!(validate_chosen_site_root(&doc, &inside).unwrap(), inside);
-        assert!(validate_chosen_site_root(&doc, &other).is_err());
-        // A file is not a directory.
-        assert!(validate_chosen_site_root(&doc, &doc).is_err());
-        // A child folder that excludes the document is refused.
-        assert!(validate_chosen_site_root(&doc, &inside.join("missing")).is_err());
-        // Filesystem root is too broad.
-        assert!(validate_chosen_site_root(&doc, Path::new("/")).is_err());
+            assert_eq!(validate_chosen_site_root(&doc, &root).unwrap(), root);
+            assert_eq!(validate_chosen_site_root(&doc, &inside).unwrap(), inside);
+            assert!(validate_chosen_site_root(&doc, &other).is_err());
+            // A file is not a directory.
+            assert!(validate_chosen_site_root(&doc, &doc).is_err());
+            // A child folder that excludes the document is refused.
+            assert!(validate_chosen_site_root(&doc, &inside.join("missing")).is_err());
+            // Filesystem root is too broad.
+            assert!(validate_chosen_site_root(&doc, Path::new("/")).is_err());
+        }
     }
 }

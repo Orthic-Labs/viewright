@@ -123,7 +123,7 @@ const files = (...names) =>
 export async function runOpenFileEventOnce(cdp, navigate) {
   const out = {};
   const [a, b] = [file("first"), file("second")];
-  await withLaunch(cdp, navigate, { files: files("first", "second") }, {}, async (native) => {
+  await withLaunch(cdp, navigate, { files: files("first", "second", "r1", "r2", "r3", "r4") }, {}, async (native) => {
     await native.wait("open-file listener armed", `n.listening("open-file")`);
     await waitFor(cdp, "workspace mounted", `!!document.querySelector('[data-vr-content-plane]')`);
     await settled(cdp, 0);
@@ -145,6 +145,19 @@ export async function runOpenFileEventOnce(cdp, navigate) {
     await sleep(400);
     assert(same(await tabs(cdp), [a, b]), `repeat added a tab: ${await tabs(cdp)}`);
     out.tabs = await tabs(cdp);
+
+    // A burst of OS open events delivered in one task opens every document, one read at a time,
+    // in delivery order.
+    const burst = ["r1", "r2", "r3", "r4"].map(file);
+    await native.get(`(${JSON.stringify(burst)}.forEach((p) => n.emit("open-file", p)), true)`);
+    await waitFor(cdp, "burst fully opened", `${SELECTED}===${q(burst[3])}`);
+    await sleep(400);
+    assert(same(await tabs(cdp), [a, b, ...burst]), `burst tabs: ${await tabs(cdp)}`);
+    assert(
+      same((await reads(native)).filter((p) => burst.includes(p)), burst),
+      `burst reads out of order: ${await reads(native)}`,
+    );
+    out.burst = burst;
   });
   return out;
 }

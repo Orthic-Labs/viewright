@@ -220,11 +220,24 @@ export async function runDocumentCorpus(cdp, navigate) {
   }
   async function save(expected, path) {
     await ui.shortcut("s");
-    await waitFor(
+    try {
+      await waitFor(
       cdp,
       "exact persisted corpus bytes",
       `window.__viewrightQaText.read(${JSON.stringify(path)})?.content === ${JSON.stringify(expected)} && !document.querySelector('[data-vr-tab-path][aria-selected="true"] [data-vr-tab-dirty-indicator]')`,
-    );
+      );
+    } catch (error) {
+      const actual = await evaluateJson(
+        cdp,
+        "persisted corpus bytes on failure",
+        `({ content: window.__viewrightQaText.read(${JSON.stringify(path)})?.content ?? null, dirty: !!document.querySelector('[data-vr-tab-path][aria-selected="true"] [data-vr-tab-dirty-indicator]'), editorHasBang: (document.querySelector(${JSON.stringify(editor)})?.textContent ?? '').includes('Corpus anchor!'), activeIsEditor: !!document.activeElement?.closest?.(${JSON.stringify(editor)}) })`,
+      );
+      const content = actual?.content ?? "";
+      let at = 0;
+      while (at < Math.min(content.length, expected.length) && content[at] === expected[at]) at += 1;
+      console.log(JSON.stringify({ event: "corpus_save_mismatch", path, dirty: actual?.dirty, editorHasBang: actual?.editorHasBang, activeIsEditor: actual?.activeIsEditor, expectedLength: expected.length, actualLength: content.length, firstDiff: at, expectedAround: expected.slice(Math.max(0, at - 40), at + 40), actualAround: content.slice(Math.max(0, at - 40), at + 40) }));
+      throw error;
+    }
   }
   console.log(JSON.stringify({ event: "journey_started", journey: "markdown-document-corpus" }));
   await navigate("md");

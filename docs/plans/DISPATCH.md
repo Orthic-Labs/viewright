@@ -39,7 +39,7 @@ graph LR
 | 5 | V-E error envelope migration | SEQUENTIAL | V-C merged | `src-tauri/src/error.rs`, `src-tauri/src/commands/*`, `src/state/tauriBridge.ts` |
 | 6 | V-F minimal CI restore + doc sync | **PARALLEL — dispatch now** | nothing | `.github/workflows/`, `docs/EIGENPAL_UPGRADE.md` |
 | 7 | V-G watcher + production-unwrap hygiene | **PARALLEL — dispatch now** | nothing | `src-tauri/src/watcher.rs`, `traffic_lights.rs`, `binary_stream.rs` |
-| 8 | V-H legacy checkout worker truth-fix | **PARALLEL — dispatch now** | nothing | `functions/api/checkout/intent.ts` + test |
+| 8 | V-H legacy checkout worker truth-fix | **RETIRED — superseded** (issue #67: the worker is now a 303 redirect to `store.viewright.cc/checkout`; the stale pricing values no longer apply) | nothing | `functions/api/checkout/intent.ts` |
 | 9 | V-I settings durability mirror | **PARALLEL — dispatch now** | nothing | `src-tauri/src/persistence.rs`, `commands/`, `src/settings/settings.tsx` |
 | 10 | V-J DOCX fidelity corpus + round-trip gate | **PARALLEL — dispatch now** | nothing | `dogfood-fixtures/docx/`, `scripts/`, tests only |
 | 11 | V-K Sidebar decomposition (execute existing plan) | **PARALLEL — dispatch now** | nothing | `src/app/Sidebar.tsx` + new `src/app/sidebar/*` |
@@ -291,7 +291,9 @@ WHEN DONE: commit, `git push -u origin fix/watcher-unwrap-hygiene`, VERIFY with 
 
 ---
 
-## 8. Lane V-H — legacy checkout worker: wrong seats + wrong founder price on a deployed endpoint  `[workers · PARALLEL, dispatch now]`
+## 8. Lane V-H — legacy checkout worker  `[RETIRED — do not dispatch]`
+
+Retired by issue #67: `functions/api/checkout/intent.ts` now only returns a 303 redirect to `https://store.viewright.cc/checkout`. The original pricing-value fix below is moot; kept for history.
 
 ```
 WORKTREE: cd D:/Claude/viewright && git fetch origin && git worktree add ../vr-checkout-truth -b fix/legacy-checkout-values origin/main && cd ../vr-checkout-truth

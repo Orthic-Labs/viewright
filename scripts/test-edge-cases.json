@@ -3,13 +3,13 @@
   "status": "approved-for-root-review",
   "purpose": "Executable exception policy for cases unreachable through valid outcome-driven E2E workflows.",
   "maximumExpandedCases": 50,
-  "approvedExpandedCases": 46,
+  "approvedExpandedCases": 49,
   "targetByCategory": {
-    "native-rust": 15,
+    "native-rust": 17,
     "html": 5,
     "markdown": 3,
     "frontend-state-license": 8,
-    "shell": 8,
+    "shell": 9,
     "formats": 7
   },
   "counting": "Vitest entries match exact expanded runtime names; Rust entries match exact lexical function names; no suffix or category-only matches.",
@@ -198,7 +198,7 @@
       "category": "markdown",
       "kind": "vitest",
       "file": "src/documents/markdown/projection/MarkdownProjection.test.ts",
-      "name": "MarkdownProjection \u2014 parser failure boundary > falls back to raw_block when the parser throws",
+      "name": "MarkdownProjection — parser failure boundary > falls back to raw_block when the parser throws",
       "reason": "A valid E2E authored document cannot inject malformed internal vectors or replay this randomized oracle; parser exception injection is unreachable through valid authored input.",
       "protects": "preserves source on parser failure",
       "expandedCount": 1
@@ -207,7 +207,7 @@
       "category": "markdown",
       "kind": "vitest",
       "file": "src/documents/markdown/core/MarkdownChangeMap.test.ts",
-      "name": "MarkdownChangeMap \u2014 position mapping > agrees with CodeMirror ChangeSet on LF-only randomized cases",
+      "name": "MarkdownChangeMap — position mapping > agrees with CodeMirror ChangeSet on LF-only randomized cases",
       "reason": "A valid E2E authored document cannot inject malformed internal vectors or replay this randomized oracle; randomized offset oracle is an algorithm boundary unavailable from one deterministic UI journey.",
       "protects": "prevents identity/range corruption",
       "expandedCount": 1
@@ -216,7 +216,7 @@
       "category": "markdown",
       "kind": "vitest",
       "file": "src/documents/markdown/core/MarkdownTextBuffer.test.ts",
-      "name": "MarkdownTextBuffer \u2014 raw/logical decomposition > still rejects a line-ending vector that does not match the logical newlines",
+      "name": "MarkdownTextBuffer — raw/logical decomposition > still rejects a line-ending vector that does not match the logical newlines",
       "reason": "A valid E2E authored document cannot inject malformed internal vectors or replay this randomized oracle; malformed line-ending vector cannot be authored through native editor.",
       "protects": "prevents source reconstruction corruption",
       "expandedCount": 1
@@ -234,7 +234,7 @@
       "category": "shell",
       "kind": "vitest",
       "file": "src/app/blockDraftLifecycleRoutes.test.tsx",
-      "name": "lifecycle routes \u2014 shared block-draft contract > save / manual save resolves Done > manual save resolves target draft before canonical write; failed/cancelled stops write",
+      "name": "lifecycle routes — shared block-draft contract > save / manual save resolves Done > manual save resolves target draft before canonical write; failed/cancelled stops write",
       "reason": "A valid E2E journey cannot deterministically force this async race or invalid component topology; failed or cancelled draft resolution must prevent canonical bytes from being written.",
       "protects": "prevents data-loss writes",
       "expandedCount": 1
@@ -243,7 +243,7 @@
       "category": "shell",
       "kind": "vitest",
       "file": "src/app/blockDraftLifecycleRoutes.test.tsx",
-      "name": "lifecycle routes \u2014 shared block-draft contract > external / source change marks stale > marks draft stale on external file change while preserving draft text and blocking Done",
+      "name": "lifecycle routes — shared block-draft contract > external / source change marks stale > marks draft stale on external file change while preserving draft text and blocking Done",
       "reason": "A valid E2E journey cannot deterministically force this async race or invalid component topology; external-write race must preserve local draft while blocking stale overwrite.",
       "protects": "prevents stale draft overwrite",
       "expandedCount": 1
@@ -306,7 +306,7 @@
       "category": "frontend-state-license",
       "kind": "vitest",
       "file": "src/state/updateLicense.test.ts",
-      "name": "activateUpdateLicense \u2014 awaits keyring device-id reconcile (V-A) > activates with the keyring device id, not a throwaway sync UUID, when the keyring resolves before activation fires",
+      "name": "activateUpdateLicense — awaits keyring device-id reconcile (V-A) > activates with the keyring device id, not a throwaway sync UUID, when the keyring resolves before activation fires",
       "reason": "A valid E2E journey cannot deterministically control keyring/native identity promise ordering.",
       "protects": "prevents activation with unbound identity",
       "expandedCount": 1
@@ -315,7 +315,7 @@
       "category": "frontend-state-license",
       "kind": "vitest",
       "file": "src/state/updateLicense.test.ts",
-      "name": "activateUpdateLicense \u2014 awaits keyring device-id reconcile (V-A) > fails closed if native identity creation does not resolve within the timeout",
+      "name": "activateUpdateLicense — awaits keyring device-id reconcile (V-A) > fails closed if native identity creation does not resolve within the timeout",
       "reason": "A valid E2E journey cannot force native identity timeout while observing activation request.",
       "protects": "prevents activation with unbound identity",
       "expandedCount": 1
@@ -427,6 +427,33 @@
       "reason": "Requires a discard to arrive while an async commit is still settling; UI input cannot be scheduled inside that window.",
       "protects": "prevents discarding a draft whose commit is in flight",
       "expandedCount": 1
+    },
+    {
+      "category": "native-rust",
+      "kind": "rust",
+      "file": "src-tauri/src/preview_protocol.rs",
+      "name": "preview_protocol_serves_only_live_exact_tokens_with_kind_csp",
+      "reason": "Supported product E2E cannot send non-GET or malformed-path requests to the native preview protocol, revoke and re-register tokens between requests, read response headers of a sandboxed frame, or exceed the registration bound; this single contract proves token exactness, revoke-never-revived, per-kind CSP and bounds. The served-and-rendered path is covered by the native formats journey.",
+      "protects": "prevents preview token guessing, revival and CSP downgrade",
+      "expandedCount": 1
+    },
+    {
+      "category": "native-rust",
+      "kind": "rust",
+      "file": "src-tauri/src/site_root.rs",
+      "name": "site_root_inference_and_choice_boundaries",
+      "reason": "Supported product E2E cannot drive the native folder picker or arrange ancestor marker files and out-of-document roots; this contract proves marker detection and that a chosen root must contain the document and never be a file, sibling, missing dir or filesystem root. The not-found notice is covered by the formats and runHtmlSiteRootNoticeE2E journeys.",
+      "protects": "prevents site-root grants wider than the open document",
+      "expandedCount": 1
+    },
+    {
+      "category": "shell",
+      "kind": "vitest",
+      "file": "src/app/useDocumentWatcher.test.ts",
+      "name": "useDocumentWatcher > surfaces an external write that lands inside the self-save echo window (dirty tab)",
+      "reason": "Needs an external write to land inside the 500 ms self-save echo window with a controlled fingerprint ordering; a journey cannot place a write deterministically inside that window.",
+      "protects": "prevents an external edit being mistaken for our own save echo and silently overwritten",
+      "expandedCount": 1
     }
   ],
   "zeroAllowedScopes": {
@@ -467,7 +494,7 @@
       "scope": "browser receipts are tracked separately from Vitest exceptions"
     }
   ],
-  "rustGuard": "scripts/check-rust-regression-guards.mjs owns static Rust exact-set enforcement; this policy records same 15 names for inventory reconciliation.",
+  "rustGuard": "scripts/check-rust-regression-guards.mjs owns static Rust exact-set enforcement; this policy records same 17 names for inventory reconciliation.",
   "reviewState": "Enforced: scripts/check-regression-guards.mjs runs --check-policy as a failing gate inside verify:guards.",
   "e2eSuites": [
     {

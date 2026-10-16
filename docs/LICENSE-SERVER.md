@@ -28,7 +28,7 @@ authority is now fully unified on the RightApps API on Hetzner.
 
 Remaining Workers (legacy; decommission candidates after old installs age out):
 - `functions/releases/latest.json.ts` — thin proxy called by the Tauri updater at `viewright.cc/releases/latest.json`
-- `functions/api/checkout/intent.ts` — pre-RightApps checkout-intent proxy (superseded; keep until zero traffic)
+- `functions/api/checkout/intent.ts` — RETIRED; 303 redirect to `https://store.viewright.cc/checkout` (no payment intents); remove once legacy traffic is zero
 - `functions/_lib/` — shared CORS/rate-limit helpers for the above
 
 Do not add new license authority to `functions/`.

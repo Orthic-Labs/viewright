@@ -175,7 +175,7 @@ license-gate Worker in the `rightapps` repo (not verified from this checkout).
 **Remaining standalone Cloudflare Workers (NOT site hosting):** `functions/releases/latest.json.ts`
 is a thin-proxy Worker still in the live request path forwarding the Tauri updater manifest to
 RightApps on Hetzner — legacy compatibility endpoint, decommission after old installed app versions
-age out. `functions/api/checkout/intent.ts` is the checkout-intent proxy (legacy; superseded by
+age out. `functions/api/checkout/intent.ts` is retired and only 303-redirects to `store.viewright.cc/checkout` (superseded by
 RightApps direct). `functions/_lib/` provides shared CORS/rate-limit helpers for the above.
 `workers/waitlist/` is a separate Cloudflare Worker for email waitlist signups. None of these
 constitute site hosting. The per-app license Workers (`functions/api/licenses/`) have been removed.

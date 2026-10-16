@@ -51,9 +51,18 @@ const HTML_FRAME: &str = "[data-vr-pane-state=\"active\"] iframe[title=\"HTML pr
 /// the package parsed and laid out; a parse failure renders "DOCX error" instead (`DocxPane.tsx:310`).
 const DOCX_PAGES: &str = "[data-vr-pane-state=\"active\"] .paged-editor__pages";
 const DOCX_TEXT: &str = "Docx hello paragraph";
+/// The DOCX editing surface is the off-screen ProseMirror host the vendored editor mounts beside the
+/// paged layout (`vendor/docx-editor/packages/react/.../HiddenProseMirror.tsx`, class
+/// `paged-editor__hidden-pm`). Typing goes through its real input pipeline. This is the selector
+/// `src/app/resourceCensusDev.ts` (`dirtyDocxViaEditor`) already uses for a DOCX edit; the paged
+/// `.paged-editor__pages` container is layout output and is not editable.
+const DOCX_EDITABLE: &str = ".paged-editor__hidden-pm .ProseMirror[contenteditable=\"true\"]";
 
 const MD_ORIGINAL: &str = "# Title\n\nfirst paragraph\n";
 const MD_MARKER: &str = "VRQA-markdown-7f3a91";
+const MDX_SOURCE: &str = "# MDX preview heading\n\nmdx body paragraph\n";
+/// A preview frame served by the native preview protocol: the macOS custom scheme or the WebView2 http form.
+const PREVIEW_SRC_OK: &str = "return (() => { const f = document.querySelector('%SEL%'); const s = f?.getAttribute('src') ?? ''; return s.startsWith('viewright-preview://') || s.startsWith('http://viewright-preview.localhost/'); })()";
 const TXT_ORIGINAL: &str = "plain note text\n";
 const TXT_MARKER: &str = "VRQA-text-2c8d44";
 const HTML_SOURCE: &str =
@@ -572,6 +581,7 @@ fn formats(h: &Harness) {
         std::fs::write(docs.join("pic.png"), tiny_png()).expect("write pic.png");
         std::fs::write(docs.join("doc.docx"), tiny_docx()).expect("write doc.docx");
         std::fs::write(docs.join("page.html"), HTML_SOURCE).expect("write page.html");
+        std::fs::write(docs.join("deck.mdx"), MDX_SOURCE).expect("write deck.mdx");
         let mut verified: Vec<Value> = Vec::new();
 
         // b. Launch hidden with the Markdown file queued through the debug-only open key (rightkit-qa cannot pass argv).
@@ -662,6 +672,47 @@ fn formats(h: &Harness) {
         verified.push(json!({"format": "docx", "file": "docs/doc.docx", "tabSelected": true, "pagedEditorMounted": true,
             "paragraphTextShown": DOCX_TEXT}));
 
+        // f2. DOCX save: type a marker into the paged editor and save with the shortcut. The raw-bytes
+        // IPC write must land a valid ZIP package on disk (PK header, end-of-central-directory record,
+        // different from the generated original) and leave the tab clean. Replaces the isolated
+        // `raw_write_round_trips_bytes_exactly` / write-request unit cases in commands/document_io.rs.
+        let docx_path = docs.join("doc.docx");
+        let docx_original = std::fs::read(&docx_path).expect("read generated docx");
+        let docx_caret = format!(
+            "return (() => {{ const e = document.querySelector('{DOCX_EDITABLE}'); if (!e) return false; e.focus(); \
+             const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); let last = null; while (w.nextNode()) last = w.currentNode; \
+             if (!last) return false; const r = document.createRange(); r.setStart(last, last.textContent.length); r.collapse(true); \
+             const s = getSelection(); s.removeAllRanges(); s.addRange(r); return e.contains(s.anchorNode); }})()"
+        );
+        ctl.wait_eval(&docx_caret, Duration::from_secs(30))
+            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "docx: caret at end of paragraph", &e.0));
+        ctl.type_text(" DOCXSAVED")
+            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "docx: type marker", &e.0));
+        ctl.wait_eval(&format!("return (document.querySelector('{ACTIVE}')?.textContent ?? '').includes('DOCXSAVED')"), Duration::from_secs(15))
+            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "docx: editor shows marker", &e.0));
+        ctl.key(&format!("{MOD}+s"))
+            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "docx: save shortcut", &e.0));
+        let docx_deadline = Instant::now() + Duration::from_secs(90);
+        let docx_saved = loop {
+            if let Ok(bytes) = std::fs::read(&docx_path) {
+                if bytes != docx_original && !bytes.is_empty() {
+                    break bytes;
+                }
+            }
+            if Instant::now() > docx_deadline {
+                fail(&ctl, &ws, sc, "docx: file on disk changes after save", "doc.docx never changed within 90s");
+            }
+            std::thread::sleep(Duration::from_millis(250));
+        };
+        let eocd = docx_saved.windows(4).rposition(|w| w == [0x50, 0x4b, 0x05, 0x06]);
+        if !docx_saved.starts_with(&[0x50, 0x4b, 0x03, 0x04]) || eocd.is_none() {
+            fail(&ctl, &ws, sc, "docx: saved bytes are a ZIP package", &format!("{} bytes, header {:02x?}", docx_saved.len(), &docx_saved[..docx_saved.len().min(4)]));
+        }
+        ctl.wait_eval(&format!("return !({DIRTY})"), Duration::from_secs(30))
+            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "docx: tab clean after save", &e.0));
+        assert_no_alert(&ctl, &ws, sc, "docx save");
+        verified.push(json!({"format": "docx", "file": "docs/doc.docx", "savedOnDisk": true, "zipPackage": true, "bytes": docx_saved.len(), "tabCleanAfterSave": true}));
+
         // g. HTML: a preview iframe (safe or interactive) mounts in the active pane.
         open_from_sidebar(&ctl, &ws, sc, "page.html");
         ctl.wait_eval(&format!("return !!document.querySelector({})", json!(HTML_FRAME)), Duration::from_secs(60))
@@ -675,6 +726,27 @@ fn formats(h: &Harness) {
             .ok();
         sc.note(format!("html frame text shown: {}", frame_text.is_some()));
         assert_no_alert(&ctl, &ws, sc, "html open");
+        // Interactive preview is served by the native preview protocol (replaces previewFrame.test.ts and
+        // the preview_protocol round-trip case), and the unmarked folder shows the site-root notice
+        // (replaces marker_flag_reflects_marker_presence for the not-found branch).
+        ctl.wait_eval(&PREVIEW_SRC_OK.replace("%SEL%", "[data-vr-pane-state=\"active\"] iframe[title=\"Interactive HTML preview\"]"), Duration::from_secs(30))
+            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "html preview served from viewright-preview", &e.0));
+        ctl.wait_eval("return !!document.querySelector('[data-vr-pane-state=\"active\"] [data-vr-site-root-notice]')", Duration::from_secs(30))
+            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "site-root notice for a folder without a marker", &e.0));
+
+        // MDX: the preview frame is served by the same protocol, compiles without an error card, and nothing alerts.
+        open_from_sidebar(&ctl, &ws, sc, "deck.mdx");
+        ctl.wait_eval(&PREVIEW_SRC_OK.replace("%SEL%", "[data-vr-pane-state=\"active\"] iframe[title=\"MDX preview\"]"), Duration::from_secs(60))
+            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "mdx preview served from viewright-preview", &e.0));
+        std::thread::sleep(Duration::from_secs(2));
+        let mdx_err = ctl
+            .eval("return !!document.querySelector('[data-vr-mdx-error-card]')")
+            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "read mdx error card", &e.0));
+        if mdx_err.as_bool().unwrap_or(true) {
+            fail(&ctl, &ws, sc, "mdx preview compiled", "an MDX error card is showing");
+        }
+        assert_no_alert(&ctl, &ws, sc, "mdx open");
+        open_from_sidebar(&ctl, &ws, sc, "page.html");
         verified.push(json!({"format": "html", "file": "docs/page.html", "tabSelected": true, "previewIframeMounted": true,
             "frameTextReadable": frame_text.is_some()}));
 
@@ -684,10 +756,10 @@ fn formats(h: &Harness) {
             .unwrap_or_else(|e| fail(&ctl, &ws, sc, "read tab strip", &e.0));
         let tabs: Vec<String> = tabs.as_array().cloned().unwrap_or_default().iter().filter_map(|v| v.as_str().map(str::to_string)).collect();
         sc.note(format!("tabs: {tabs:?}"));
-        if tabs.len() != 5 {
-            fail(&ctl, &ws, sc, "one tab per opened file", &format!("expected 5 tabs, found {tabs:?}"));
+        if tabs.len() != 6 {
+            fail(&ctl, &ws, sc, "one tab per opened file", &format!("expected 6 tabs, found {tabs:?}"));
         }
-        for suffix in ["/docs/edit.md", "/docs/note.txt", "/docs/pic.png", "/docs/doc.docx", "/docs/page.html"] {
+        for suffix in ["/docs/edit.md", "/docs/note.txt", "/docs/pic.png", "/docs/doc.docx", "/docs/page.html", "/docs/deck.mdx"] {
             if !tabs.iter().any(|t| t.ends_with(suffix)) {
                 fail(&ctl, &ws, sc, "one tab per opened file", &format!("no tab ends with {suffix}; tabs: {tabs:?}"));
             }

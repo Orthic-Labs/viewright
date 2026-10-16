@@ -2,7 +2,7 @@ import type { Mark, Node as ProseMirrorNode } from "prosemirror-model";
 import type { ListItem, PhrasingContent, Root, RootContent, Table, Text } from "mdast";
 import { parseToTree } from "../parseMarkdown";
 import { sourceSliceForPosition } from "../pmMarkdownSerialize";
-import { isCallout, nodeText } from "../semanticBlocks";
+import { isCallout } from "../semanticBlocks";
 import { markdownHybridSchema } from "../markdownHybridSchema";
 import { parseGfmTable } from "../tables/markdownTableParser";
 import { parseCodeFenceSource } from "../codeFenceModel";
@@ -90,7 +90,7 @@ function rawDocFromSource(source: string, reason: string) {
 function mdastBlockToPm(source: string, node: RootContent, prefix: string): ProseMirrorNode {
   const rawSource = sourceSliceForPosition(source, node.position) ?? "";
   if (node.type === "heading") {
-    const text = nodeText(node);
+    const text = mdastText(node);
     const inlineContent = inlineContentFromMdast(node);
     if (
       !inlineContent ||
@@ -105,7 +105,7 @@ function mdastBlockToPm(source: string, node: RootContent, prefix: string): Pros
     );
   }
   if (node.type === "paragraph" && !hasInlineHtml(node)) {
-    const text = nodeText(node);
+    const text = mdastText(node);
     if (text.trim().toLowerCase() === "[toc]") {
       return rawBlock(prefix, rawSource, "toc", node.position?.start.line);
     }
@@ -131,7 +131,7 @@ function mdastBlockToPm(source: string, node: RootContent, prefix: string): Pros
     const children = childBlocksToPm(source, node.children);
     if (!children) return rawBlock(prefix, rawSource, node.type, node.position?.start.line);
     return markdownHybridSchema.nodes.blockquote.create(
-      { prefix, rawSource, rawText: nodeText(node) },
+      { prefix, rawSource, rawText: mdastText(node) },
       children,
     );
   }
@@ -143,7 +143,7 @@ function mdastBlockToPm(source: string, node: RootContent, prefix: string): Pros
       ? markdownHybridSchema.nodes.ordered_list
       : markdownHybridSchema.nodes.bullet_list;
     return type.create(
-      { prefix, rawSource, rawText: nodeText(node), start: node.start ?? 1 },
+      { prefix, rawSource, rawText: mdastText(node), start: node.start ?? 1 },
       items as ProseMirrorNode[],
     );
   }
@@ -172,7 +172,7 @@ function mdastBlockToPm(source: string, node: RootContent, prefix: string): Pros
     if (items.some((item) => !item))
       return rawBlock(prefix, rawSource, node.type, node.position?.start.line);
     return markdownHybridSchema.nodes.description_list.create(
-      { prefix, rawSource, rawText: nodeText(node) },
+      { prefix, rawSource, rawText: mdastText(node) },
       items as ProseMirrorNode[],
     );
   }
@@ -215,7 +215,7 @@ function listItemToPm(source: string, item: ListItem): ProseMirrorNode | null {
   const children = childBlocksToPm(source, item.children as RootContent[]);
   if (!children?.length) return null;
   return markdownHybridSchema.nodes.list_item.create(
-    { rawText: nodeText(item as RootContent) },
+    { rawText: mdastText(item as RootContent) },
     children,
   );
 }
@@ -426,4 +426,14 @@ function hasInlineHtml(node: Mdastish): boolean {
   return "children" in node && Array.isArray(node.children)
     ? node.children.some((child) => child.type === "html" || hasInlineHtml(child))
     : false;
+}
+
+function mdastText(node: Mdastish): string {
+  if ("value" in node && typeof node.value === "string") return normalizeSoftWraps(node.value);
+  if (node.type === "break") return "\n";
+  if (node.type === "footnoteReference") return `[^${node.identifier}]`;
+  if (node.type === "image") return node.alt ?? "";
+  if ("children" in node && Array.isArray(node.children))
+    return node.children.map(mdastText).join("");
+  return "";
 }

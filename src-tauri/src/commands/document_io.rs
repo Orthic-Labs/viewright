@@ -148,58 +148,6 @@ pub async fn write_document_base64(
     result.map_err(ViewRightError::Io)
 }
 
-#[cfg(test)]
-mod write_request_tests {
-    use super::*;
-    use tauri::http::{HeaderMap, HeaderValue};
-
-    fn hex(s: &str) -> String {
-        s.bytes().map(|b| format!("{b:02x}")).collect()
-    }
-
-    #[test]
-    fn raw_body_keeps_bytes_and_non_ascii_path() {
-        let mut headers = HeaderMap::new();
-        let path = "/tmp/résumé \u{1F600}.docx";
-        headers.insert(WRITE_PATH_HEADER, HeaderValue::from_str(&hex(path)).unwrap());
-        let bytes = vec![0u8, 1, 2, 255, 80, 75];
-        let body = tauri::ipc::InvokeBody::Raw(bytes.clone());
-        let (p, payload) = parse_write_request(&body, &headers).unwrap();
-        assert_eq!(p, path);
-        assert_eq!(payload, WritePayload::Raw(bytes));
-    }
-
-    #[test]
-    fn raw_body_without_header_or_bad_hex_is_rejected() {
-        let body = tauri::ipc::InvokeBody::Raw(vec![1]);
-        assert!(parse_write_request(&body, &HeaderMap::new()).is_err());
-        let mut headers = HeaderMap::new();
-        headers.insert(WRITE_PATH_HEADER, HeaderValue::from_static("zz"));
-        assert!(parse_write_request(&body, &headers).is_err());
-    }
-
-    #[test]
-    fn json_body_still_accepted_for_legacy_callers() {
-        let body = tauri::ipc::InvokeBody::Json(
-            serde_json::json!({"path": "/tmp/a.docx", "contentBase64": "AQID"}),
-        );
-        let (p, payload) = parse_write_request(&body, &HeaderMap::new()).unwrap();
-        assert_eq!(p, "/tmp/a.docx");
-        assert_eq!(payload, WritePayload::Base64("AQID".into()));
-    }
-
-    #[test]
-    fn raw_write_round_trips_bytes_exactly() {
-        let dir = std::env::temp_dir().join(format!("vr-raw-write-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("rt.docx");
-        let bytes: Vec<u8> = (0..=255u8).cycle().take(300_000).collect();
-        documents::write_raw_bytes(file.to_str().unwrap(), &bytes).unwrap();
-        assert_eq!(std::fs::read(&file).unwrap(), bytes);
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-}
-
 #[tauri::command]
 pub async fn copy_document(
     source_path: String,
