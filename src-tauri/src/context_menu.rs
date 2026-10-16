@@ -1,8 +1,8 @@
 //! Windows/WebView2 only: graft a "View source" item onto the NATIVE context menu of the interactive
-//! HTML preview iframe (`about:srcdoc`). This puts the engine's own "Inspect element" (which correctly
+//! HTML preview iframe (the `viewright-preview` origin, or `about:srcdoc` for the Safe viewer). This puts the engine's own "Inspect element" (which correctly
 //! targets the opaque-origin iframe) and ViewRight's editable source-jump in ONE menu — no Shift
 //! modifier. Selecting it emits `viewright:context-view-source`, and the frontend reveals the element
-//! the in-iframe bridge captured on right-click. Scoped to `about:srcdoc` so it never appears on
+//! the in-iframe bridge captured on right-click. Scoped to [`is_editable_preview_frame`] so it never appears on
 //! right-clicks in ViewRight's own React UI.
 
 #[cfg(target_os = "windows")]
@@ -35,8 +35,9 @@ pub fn install_view_source_context_item(window: &tauri::WebviewWindow, app: taur
             let (Some(core2), Some(args)) = (sender, args) else {
                 return Ok(());
             };
-            // Act on PREVIEW frames only — never VR's app shell. `about:srcdoc` = the disk interactive
-            // preview (editable → gets "View source"); http(s) = the LivePreviewPane URL preview
+            // Act on PREVIEW frames only — never VR's app shell. The `viewright-preview` origin (MDX /
+            // interactive HTML) and `about:srcdoc` (the Safe viewer) are editable disk previews (they
+            // get "View source"); other http(s) = the LivePreviewPane URL preview
             // (a served page → link menu tidied but NOT given "View source", since it isn't VR-editable).
             let target = args.ContextMenuTarget()?;
             let mut frame_uri = PWSTR::null();
@@ -46,8 +47,9 @@ pub fn install_view_source_context_item(window: &tauri::WebviewWindow, app: taur
             } else {
                 frame_uri.to_string().unwrap_or_default()
             };
-            let is_srcdoc = frame == "about:srcdoc";
-            let is_web_preview = frame.starts_with("http://") || frame.starts_with("https://");
+            let is_srcdoc = is_editable_preview_frame(&frame);
+            let is_web_preview = !is_srcdoc
+                && (frame.starts_with("http://") || frame.starts_with("https://"));
             if !is_srcdoc && !is_web_preview {
                 return Ok(());
             }
@@ -160,6 +162,38 @@ pub fn install_view_source_context_item(window: &tauri::WebviewWindow, app: taur
         // never unregistered. WebView2 holds a COM reference to the handler, keeping it alive.
         let _ = token;
     });
+}
+
+/// True for the frames of ViewRight's own editable disk previews: the `viewright-preview` origin
+/// (`http://viewright-preview.localhost/` on WebView2, `viewright-preview://` elsewhere) and the Safe
+/// viewer's `about:srcdoc`. Checked BEFORE the generic http(s) test, because the WebView2 form of the
+/// preview origin is an `http://` URL that would otherwise be mistaken for a live web preview.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+fn is_editable_preview_frame(frame: &str) -> bool {
+    frame == "about:srcdoc"
+        || frame.starts_with("viewright-preview://")
+        || frame.starts_with("http://viewright-preview.localhost/")
+        || frame.starts_with("https://viewright-preview.localhost/")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_editable_preview_frame;
+
+    #[test]
+    fn preview_origin_and_safe_srcdoc_are_editable_previews() {
+        assert!(is_editable_preview_frame("about:srcdoc"));
+        assert!(is_editable_preview_frame("viewright-preview://localhost/abc"));
+        assert!(is_editable_preview_frame("http://viewright-preview.localhost/abc"));
+    }
+
+    #[test]
+    fn app_shell_and_web_previews_are_not() {
+        assert!(!is_editable_preview_frame(""));
+        assert!(!is_editable_preview_frame("http://tauri.localhost/index.html"));
+        assert!(!is_editable_preview_frame("https://example.com/"));
+        assert!(!is_editable_preview_frame("http://viewright-preview.localhost.evil.test/"));
+    }
 }
 
 #[cfg(not(target_os = "windows"))]

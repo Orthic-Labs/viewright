@@ -8,6 +8,7 @@ import { formatFromPath, type SearchProvider } from "../types";
 import { sourceChecksum, type HtmlInspectTarget, type HtmlSafeBlockTarget } from "./sourceMap";
 import { trackHtmlIframe } from "./htmlResourceLifecycle";
 import { setDevtoolsShortcutScope } from "../../state/tauriBridge";
+import { usePreviewFrameSrc } from "../preview/usePreviewFrameSrc";
 
 function InteractiveHtmlFrame({
   nonce,
@@ -21,6 +22,10 @@ function InteractiveHtmlFrame({
   active: boolean;
 }) {
   const frameRevision = useMemo(() => sourceChecksum(srcDoc), [srcDoc]);
+  // Served from the viewright-preview protocol under its own CSP header (src-tauri/src/
+  // preview_protocol.rs), so the main window needs no 'unsafe-eval' or remote script allowance.
+  // srcdoc is only the plain-browser (browser QA) fallback.
+  const frameSource = usePreviewFrameSrc("interactive", srcDoc);
   const ownsDevtoolsScopeRef = useRef(false);
   const iframeFocusedRef = useRef(false);
   const iframeHoveredRef = useRef(false);
@@ -43,15 +48,22 @@ function InteractiveHtmlFrame({
   useEffect(() => {
     syncDevtoolsScope(active);
   }, [active, syncDevtoolsScope]);
+  if (frameSource.mode === "pending") {
+    return <div className="h-full w-full" style={{ background: "var(--ink)" }} aria-hidden />;
+  }
+  if (frameSource.mode === "failed") {
+    return <PreviewMessage title="Preview failed" body={frameSource.message} />;
+  }
   return (
     <iframe
-      // A new applied document owns a new browsing context. Updating srcdoc in place can leave
+      // A new applied document owns a new browsing context. Updating the document in place can leave
       // Chromium on the boot document after source/tab transitions. Tab switches keep this key.
       key={`interactive:${nonce}:${frameRevision}`}
       ref={iframeRef}
       title="Interactive HTML preview"
+      // Opaque origin: never allow-same-origin for user content.
       sandbox="allow-scripts"
-      srcDoc={srcDoc}
+      {...(frameSource.mode === "src" ? { src: frameSource.src } : { srcDoc })}
       onFocus={() => {
         iframeFocusedRef.current = true;
         syncDevtoolsScope();

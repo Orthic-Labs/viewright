@@ -30,6 +30,7 @@ import { errorMessage } from "../../state/errors";
 import { toast } from "@rightkit/platform-ui/headless";
 import { printHtmlMarkup } from "../../app/documentPrinting";
 import { acquireResource } from "../../app/resourceCensus";
+import { usePreviewFrameSrc } from "../preview/usePreviewFrameSrc";
 
 interface Props {
   source: string;
@@ -72,7 +73,9 @@ function errorTitle(kind: MdxErrorKind): string {
 }
 
 function buildIframeSrcDoc(sessionId: string): string {
-  // CSP: default-src 'none' so the iframe can ONLY run the inline bridge + the contained MDX module
+  // CSP: the AUTHORITATIVE policy is the response header served by src-tauri/src/preview_protocol.rs
+  // (MDX_CSP); this meta copy must stay identical and only backs the plain-browser srcdoc fallback.
+  // default-src 'none' so the iframe can ONLY run the inline bridge + the contained MDX module
   // graph. The runtime evaluates compiler-produced local code with new Function, so unsafe-eval is
   // required inside this opaque sandbox. No network, no fetch, no forms, no base URI override.
   // Image/font/style is data: only — MDX content shouldn't pull external assets. The MDX threat
@@ -150,6 +153,9 @@ export function MdxPreviewFrame({
 
   const debouncedSource = useDebouncedValue(source, 150);
   const builtSrcDoc = useMemo(() => buildIframeSrcDoc(sessionId), [sessionId]);
+  // Served from the viewright-preview protocol under its own CSP header, so the main window never
+  // needs 'unsafe-eval'. Falls back to srcdoc only outside Tauri (browser QA).
+  const frameSource = usePreviewFrameSrc("mdx", builtSrcDoc);
 
   // ── Find: register an `mdx-preview` provider that drives the in-frame find engine over postMessage.
   const { resolveFindResult } = useMdxPreviewFind({
@@ -307,14 +313,22 @@ export function MdxPreviewFrame({
           documentPath={documentPath}
         />
       )}
-      <iframe
-        ref={iframeRef}
-        title="MDX preview"
-        sandbox="allow-scripts allow-modals"
-        srcDoc={builtSrcDoc}
-        onLoad={() => setFrameLoaded(true)}
-        className="h-full w-full border-0"
-      />
+      {frameSource.mode === "failed" && (
+        <MdxErrorCard
+          error={{ kind: "internal", message: `Preview unavailable: ${frameSource.message}` }}
+          documentPath={documentPath}
+        />
+      )}
+      {(frameSource.mode === "src" || frameSource.mode === "srcdoc") && (
+        <iframe
+          ref={iframeRef}
+          title="MDX preview"
+          sandbox="allow-scripts allow-modals"
+          {...(frameSource.mode === "src" ? { src: frameSource.src } : { srcDoc: builtSrcDoc })}
+          onLoad={() => setFrameLoaded(true)}
+          className="h-full w-full border-0"
+        />
+      )}
     </div>
   );
 }

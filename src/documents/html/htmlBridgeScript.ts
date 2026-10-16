@@ -122,9 +122,20 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
     if (nav && typeof nav.addEventListener === "function") {
       nav.addEventListener("navigate", (event) => {
         if (!event.cancelable || event.hashChange || event.navigationType === "reload") return;
-        const dest = event.destination && event.destination.url;
+        let dest = event.destination && event.destination.url;
         if (typeof dest !== "string" || !dest) return;
         event.preventDefault();
+        // The preview is served from its own origin (viewright-preview), so a relative script
+        // navigation resolves against that origin. Report it as the page-relative path the author
+        // wrote, never as an absolute viewright-preview URL the parent would treat as external.
+        try {
+          const own = new URL(location.href);
+          const target = new URL(dest);
+          if (target.protocol === own.protocol && target.host === own.host) {
+            if (target.pathname === own.pathname) return;
+            dest = target.pathname.replace(/^\\/+/, "") + target.search + target.hash;
+          }
+        } catch (_) {}
         parent.postMessage({ type: linkType, sessionId, href: dest }, parentTarget);
       });
     }
@@ -435,7 +446,7 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
     const href = anchor.getAttribute("href") || "";
     if (!href) return;
     // In-page fragment links: handle the scroll ourselves. Native #fragment navigation in an
-    // opaque-origin srcdoc iframe reloads/blanks the document instead of scrolling, so intercept it
+    // opaque-origin preview iframe can reload/blank the document instead of scrolling, so intercept it
     // and scroll to the target (id, then [name=]) directly. Bare "#" scrolls to top.
     if (href.charAt(0) === "#") {
       event.preventDefault();

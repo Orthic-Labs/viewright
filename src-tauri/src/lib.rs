@@ -15,6 +15,7 @@ mod ocr_backend;
 mod ocr_worker;
 mod path_broker;
 mod pdf_bench;
+mod preview_protocol;
 mod persistence;
 mod setup_recovery;
 mod site_root;
@@ -392,6 +393,20 @@ pub fn run() {
         },
     );
 
+    // Preview documents (MDX, interactive HTML) for sandboxed iframes. Each response carries its own
+    // CSP header so the main window never has to allow 'unsafe-eval' or remote scripts. In-memory and
+    // token-keyed, so the callback never blocks. See `preview_protocol`.
+    let builder = builder.register_asynchronous_uri_scheme_protocol(
+        "viewright-preview",
+        |ctx, request, responder| {
+            let store = ctx.app_handle().state::<preview_protocol::PreviewStore>();
+            responder.respond(preview_protocol::serve_preview_request(
+                store.inner(),
+                &request,
+            ));
+        },
+    );
+
     let database = match Db::open() {
         Ok(db) => db,
         Err(err) => {
@@ -428,6 +443,7 @@ pub fn run() {
     builder
         .manage(database)
         .manage(PathBroker::default())
+        .manage(preview_protocol::PreviewStore::default())
         .manage(commands::MarkdownAssetTransactions::default())
         .manage(pending_open_paths)
         .manage(WatcherState::default())
@@ -653,6 +669,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             set_native_menu_state,
+            preview_protocol::register_preview,
+            preview_protocol::revoke_preview,
             commands::initial_open_paths,
             commands::persistence_status,
             commands::open_file_dialog,

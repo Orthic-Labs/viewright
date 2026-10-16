@@ -22,4 +22,13 @@ describe("interactive bridge navigation guard", () => {
     expect(block).toContain("type: linkType");
     expect(script).toContain(JSON.stringify(INTERACTIVE_HTML_LINK_MESSAGE));
   });
+
+  it("reports own-origin (viewright-preview) navigations as page-relative paths, never absolute", () => {
+    const start = script.indexOf("navigation.addEventListener");
+    const block = script.slice(start, script.indexOf("let inspectActive", start));
+    expect(block).toContain("new URL(location.href)");
+    expect(block).toContain("target.host === own.host");
+    expect(block).toContain("target.pathname === own.pathname");
+    expect(block).toContain("target.pathname.replace(");
+  });
 });

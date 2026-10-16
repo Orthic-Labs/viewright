@@ -118,8 +118,8 @@ export async function buildInteractivePreviewHtml(
         : siteRoot
           ? siteRootRelativeReadPath(src, docPath, siteRoot)
           : null;
-      // Same-folder classic scripts are INLINED (about:srcdoc has no base URL, so a relative src can't
-      // resolve — we read it off disk via Rust and inline it; works with no network).
+      // Same-folder classic scripts are INLINED (the preview document has no site base unless a root
+      // is granted, so a relative src can't resolve — we read it off disk via Rust and inline it; works with no network).
       if (
         localReadPath &&
         isClassicScript(script.getAttribute("type")) &&
@@ -168,7 +168,9 @@ export async function buildInteractivePreviewHtml(
   csp.setAttribute("http-equiv", "Content-Security-Policy");
   csp.setAttribute(
     "content",
-    // `viewright-site:` is granted for SUBRESOURCES only, and `base-uri` is narrowed to it so our
+    // AUTHORITATIVE copy is the response header in src-tauri/src/preview_protocol.rs
+    // (INTERACTIVE_CSP); this meta must stay identical and mainly backs the plain-browser srcdoc
+    // fallback. `viewright-site:` is granted for SUBRESOURCES only, and `base-uri` is narrowed to it so our
     // injected <base> is allowed while a page-authored one still cannot point anywhere else.
     // `connect-src` deliberately omits it: a page may DISPLAY files from the granted root, but may
     // not read their bytes back via fetch/XHR and ship them somewhere. That is exactly what a

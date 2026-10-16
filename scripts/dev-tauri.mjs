@@ -51,14 +51,14 @@ export function createDevConfigOverride(port, root = repoRoot) {
   const beforeDevCommand = `node ./node_modules/vite/bin/vite.js --host 127.0.0.1 --port ${port} --strictPort`;
   const devCsp = [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'",
+    "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' viewright-stream: http://viewright-stream.localhost data: blob:",
     "font-src 'self' data:",
     "media-src 'self' data: blob:",
     `connect-src 'self' ipc: http://ipc.localhost viewright-stream: http://viewright-stream.localhost http://127.0.0.1:${port} ws://127.0.0.1:${port}`,
     "worker-src 'self' blob:",
-    "frame-src 'self' viewright-stream: http://viewright-stream.localhost blob: http://localhost:* https://localhost:* http://127.0.0.1:* https://127.0.0.1:* http://[::1]:* https://[::1]:*",
+    "frame-src 'self' viewright-stream: http://viewright-stream.localhost viewright-preview: http://viewright-preview.localhost blob: http://localhost:* https://localhost:* http://127.0.0.1:* https://127.0.0.1:* http://[::1]:* https://[::1]:*",
   ].join("; ");
 
   return {
