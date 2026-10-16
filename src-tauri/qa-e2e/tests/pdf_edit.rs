@@ -6,11 +6,11 @@
 //! This exercises a debug qa-native build, not the installed package.
 //!
 //! Run from the user's login session (macOS: the launcher needs a GUI session for `open`), via
-//! `pnpm qa:native:pdf` (see scripts/qa-native-pdf.sh), or by hand:
+//! `pnpm qa:native` (see scripts/qa-native.sh), or by hand:
 //!   rightkit cargo build --manifest-path src-tauri/Cargo.toml --features qa-native
 //!   VIEWRIGHT_QA_BIN=<that viewright binary> <test binary of src-tauri/qa-e2e, run directly>
 //! The app binary is `$VIEWRIGHT_QA_BIN`, else `viewright[.exe]` next to the test executable's
-//! `deps/` directory. Evidence (screenshots, hashes) lands in the scenario evidence directory.
+//! `deps/` directory. Evidence (hashes; screenshots only with VIEWRIGHT_QA_VISUAL=1) lands in the scenario evidence directory.
 
 #![cfg(any(target_os = "macos", windows))]
 
@@ -151,15 +151,24 @@ fn app_log_tail(ws: &QaWorkspace, lines: usize) -> String {
     out
 }
 
-/// Fails the scenario with a screenshot, the page's recent errors and the app log tail.
+/// Screenshots are audit evidence only. Set VIEWRIGHT_QA_VISUAL=1 (`pnpm qa:native:visual`) to take them.
+fn visual_enabled() -> bool {
+    std::env::var("VIEWRIGHT_QA_VISUAL").map(|v| v == "1").unwrap_or(false)
+}
+
+/// Fails the scenario with the page's recent errors and the app log tail; a screenshot only when visual.
 fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    let shot = sc.dir().join("FAIL.png");
-    let shot_note = match ctl.screenshot_to(&shot) {
-        Ok(()) => {
-            sc.keep("failure", &shot);
-            shot.display().to_string()
+    let shot_note = if visual_enabled() {
+        let shot = sc.dir().join("FAIL.png");
+        match ctl.screenshot_to(&shot) {
+            Ok(()) => {
+                sc.keep("failure", &shot);
+                shot.display().to_string()
+            }
+            Err(e) => format!("screenshot failed: {}", e.0),
         }
-        Err(e) => format!("screenshot failed: {}", e.0),
+    } else {
+        "off (set VIEWRIGHT_QA_VISUAL=1 to capture)".to_string()
     };
     let errors = ctl
         .eval("return (window.__qaErrors || []).slice(-20)")
@@ -561,9 +570,11 @@ fn pdf_edit(h: &Harness) {
         };
         ctl.wait_eval(&format!("return !({DIRTY})"), Duration::from_secs(60))
             .unwrap_or_else(|e| fail(&ctl, &ws, sc, "document clean after save", &e.0));
-        let shot = sc.dir().join("pdf-edit-after-save.png");
-        ctl.screenshot_to(&shot).unwrap_or_else(|e| fail(&ctl, &ws, sc, "screenshot after save", &e.0));
-        sc.keep("after-save", &shot);
+        if visual_enabled() {
+            let shot = sc.dir().join("pdf-edit-after-save.png");
+            ctl.screenshot_to(&shot).unwrap_or_else(|e| fail(&ctl, &ws, sc, "screenshot after save", &e.0));
+            sc.keep("after-save", &shot);
+        }
 
         // e. Assert on the file on disk, not on the UI.
         assert!(saved.starts_with(b"%PDF"), "saved file does not start with %PDF");

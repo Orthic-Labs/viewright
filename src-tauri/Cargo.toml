@@ -27,26 +27,26 @@ bench-native = []
 dev-native = ["dep:tauri-plugin-wdio-webdriver"]
 # `tauri/custom-protocol` serves the built frontend from `../dist` instead of the vite dev URL, so a
 # native QA run drives the real bundle and never depends on someone having a dev server up.
-qa-native = ["dep:tauri-plugin-wdio-webdriver", "dep:rightkit-qa-driver", "tauri/custom-protocol"]
-# Test-control surface (rightkit-qa-driver server, QA data-dir keys, QA control commands) for DEV builds only.
+qa-native = ["dep:tauri-plugin-wdio-webdriver", "dep:rightkit-qa", "rightkit-qa/control", "tauri/custom-protocol"]
+# Test-control surface (rightkit-qa `control` server, QA data-dir keys, QA control commands) for DEV builds only.
 # scripts/check-release-test-switches.mjs proves its absence from release binaries.
-dev-control = ["dep:rightkit-qa-driver"]
+dev-control = ["dep:rightkit-qa", "rightkit-qa/control"]
 
 [dependencies]
 # `devtools` enables the WebView2/Chromium inspector (F12) in RELEASE builds, not just debug — gives
 # real CDP-backed inspect/live-edit on both the disk-HTML and localhost previews. Note: on macOS this
 # uses a private API, so a macOS App Store build must drop it (ViewRight ships direct-download, so OK).
-tauri = { version = "2.11.5", features = ["devtools"] }
+tauri = { version = "2.11.6", features = ["devtools"] }
 tauri-plugin-wdio-webdriver = { version = "1.4.0", optional = true }
 # Debug-only in-app control server for real-app QA (`rightkit-qa`, see qa-e2e/). Compiled only with
 # `qa-native` (itself barred from release builds); wv2-0_38 matches Tauri 2.11 / wry 0.55.
-rightkit-qa-driver = { version = "=0.4.0", default-features = false, features = ["qa-control", "wv2-0_38"], optional = true }
+rightkit-qa = { version = "=0.6.0", optional = true, default-features = false, features = ["control", "wv2-0_38"] }
 tauri-plugin-dialog = "2.7.3"
 # Faithful legacy-encoding decode/encode (Gecko's encoding library) + chardetng (Firefox's detector).
 # Pure Rust, no system deps — keeps the Defender/SmartScreen posture clean. Used to decode
 # Windows-1252/Latin-1/etc. text correctly instead of lossy UTF-8 replacement, and to preserve the
 # original encoding on save.
-encoding_rs = "0.8.41"
+encoding_rs = "0.8.42"
 chardetng = "1.0.0"
 base64 = "0.23.1"
 sha2 = "0.11.0"
@@ -58,7 +58,7 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
 tauri-plugin-updater = "2.11.0"
 tauri-plugin-process = "2.3.1"
-tauri-plugin-http = "2.6.1"
+tauri-plugin-http = "2.7.0"
 # Bundled SQLite (no SQLCipher → no Strawberry Perl needed). Synchronous, fits command handlers.
 rightkit-db = { version = "=0.4.0", features = ["bundled", "statement-cache"] }
 # Atomic document saves (temp file beside the target, then rename).

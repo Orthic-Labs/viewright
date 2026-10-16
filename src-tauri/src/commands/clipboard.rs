@@ -75,7 +75,7 @@ pub async fn read_clipboard_content(app: AppHandle) -> Result<ClipboardContent, 
 }
 
 /// QA-only: the paste result for a PRIVATE named pasteboard, as JSON (the same serialisation the
-/// front end receives). Registered only as a `rightkit-control` command (`viewright.paste_from_board`),
+/// front end receives). Registered only as a `rightkit-qa` control command (`viewright.paste_from_board`),
 /// never as a Tauri command, and compiled only into debug `qa-native` and `dev-control` macOS builds. The board is
 /// always `Board::Named`; `take_item_from_with` refuses the `Apple CFPasteboard ...` system names
 /// and never falls back to the general clipboard.

@@ -145,15 +145,24 @@ fn app_log_tail(ws: &QaWorkspace, lines: usize) -> String {
     out
 }
 
-/// Fails the scenario with a screenshot, the page's recent errors and the app log tail.
+/// Screenshots are audit evidence only. Set VIEWRIGHT_QA_VISUAL=1 (`pnpm qa:native:visual`) to take them.
+fn visual_enabled() -> bool {
+    std::env::var("VIEWRIGHT_QA_VISUAL").map(|v| v == "1").unwrap_or(false)
+}
+
+/// Fails the scenario with the page's recent errors and the app log tail; a screenshot only when visual.
 fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    let shot = sc.dir().join("FAIL.png");
-    let shot_note = match ctl.screenshot_to(&shot) {
-        Ok(()) => {
-            sc.keep("failure", &shot);
-            shot.display().to_string()
+    let shot_note = if visual_enabled() {
+        let shot = sc.dir().join("FAIL.png");
+        match ctl.screenshot_to(&shot) {
+            Ok(()) => {
+                sc.keep("failure", &shot);
+                shot.display().to_string()
+            }
+            Err(e) => format!("screenshot failed: {}", e.0),
         }
-        Err(e) => format!("screenshot failed: {}", e.0),
+    } else {
+        "off (set VIEWRIGHT_QA_VISUAL=1 to capture)".to_string()
     };
     let errors = ctl
         .eval("return (window.__qaErrors || []).slice(-20)")
@@ -760,10 +769,12 @@ fn shell(h: &Harness) {
         #[cfg(target_os = "macos")]
         paste_from_private_board(&ctl, &ws, sc);
 
-        // g. Evidence screenshot.
-        let shot = sc.dir().join("shell-final.png");
-        ctl.screenshot_to(&shot).unwrap_or_else(|e| fail(&ctl, &ws, sc, "final screenshot", &e.0));
-        sc.keep("shell-final", &shot);
+        // g. Visual audit evidence only (VIEWRIGHT_QA_VISUAL=1).
+        if visual_enabled() {
+            let shot = sc.dir().join("shell-final.png");
+            ctl.screenshot_to(&shot).unwrap_or_else(|e| fail(&ctl, &ws, sc, "final screenshot", &e.0));
+            sc.keep("shell-final", &shot);
+        }
 
         let mut ctl = ctl;
         let _ = ctl.stop();

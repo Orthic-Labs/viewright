@@ -223,7 +223,7 @@ function runtimeCases() {
 
 function lexicalRustInventory() {
   // src-tauri/qa-e2e holds real-app end-to-end scenarios (its own cargo workspace, run by
-  // scripts/qa-native-pdf.sh). They are E2E workflows, not isolated cases, so the lexical ledger
+  // scripts/qa-native.sh). They are E2E workflows, not isolated cases, so the lexical ledger
   // of isolated Rust tests skips them.
   const realAppScenarios = resolve(root, "src-tauri", "qa-e2e");
   const files = walk(resolve(root, "src-tauri")).filter(

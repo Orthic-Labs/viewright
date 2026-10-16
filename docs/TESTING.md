@@ -12,6 +12,7 @@ Delete superseded cases after replacement workflows pass. Record exact deleted f
 - `pnpm test:e2e`: runs under `rightkit storage run --app viewright`, so QA builds, logs & screenshots land in the managed `RIGHTKIT_RUN_ROOT` (RightKit storage governance; `VIEWRIGHT_QA_ARTIFACT_DIR` still overrides). Sequential subprocess CLI, real HTTP checkout handler & hidden browser workflows. `toolbar-popovers` checks toolbar, status & popover geometry across formats & widths.
 - `pnpm test`: both suites, failing on any unsuccessful stage.
 - `pnpm qa:functional:browser`: browser portfolio independently.
+- `pnpm qa:visual:browser`: same portfolio with screenshots (`--visual` or `VIEWRIGHT_QA_VISUAL=1`). Screenshots are off by default; visual runs are for `audit-visual` only, never success evidence. `pnpm qa:shot` & `pnpm qa:shot:win` are visual commands for audit-visual only.
 - `pnpm qa:functional:browser -- --reuse-build --journey <names>`: focused browser workflows; comma-separated names run sequentially.
 - `--keep-going`: focused diagnostic runs collect each failure, then fail overall.
 - `pnpm qa:functional:browser -- --reuse-build --journey "scripts/qa-x-e2e.mjs#runX"`: run one exported journey module directly. Registered module journeys ([`scripts/qa-e2e-journeys.json`](../scripts/qa-e2e-journeys.json)) run in `pnpm test:e2e` as short browser sessions of 12 (`documents-journeys-N`).
@@ -45,7 +46,7 @@ Browser uses compiled app with production-disabled IPC fixtures. Native authorit
 
 ## Evidence
 
-Successful focused runs write `<journey>-focused.json`; failed runs overwrite that receipt with `status: fail`. Integrated browser output includes workflow receipts & runtime issues. `.cache/qa-functional/failure.json` & screenshots are last-failure artifacts, never success evidence. Build reuse requires matching source fingerprint & built index hash; otherwise QA rebuilds frontend.
+Successful focused runs write `<journey>-focused.json`; failed runs overwrite that receipt with `status: fail`. Integrated browser output includes workflow receipts & runtime issues. `.cache/qa-functional/failure.json` is always written on failure; screenshots exist only in visual runs (`pnpm qa:visual:browser`) and are last-failure artifacts, never success evidence. Build reuse requires matching source fingerprint & built index hash; otherwise QA rebuilds frontend.
 
 Final counts, exact exception rationale, deletion rows & verification state belong in linked inventory. Rust source declarations & vendored lexical declarations are counted separately from expanded frontend runtime cases.
 
@@ -69,12 +70,12 @@ Replacement evidence: a differential run of both engines over `.qa-corpus` plus 
 
 Deleted isolated Rust case: `src-tauri/src/watcher.rs` `revoked_grant_is_not_authorized_for_emission`. It only asserted a test double's return value and never reached the watcher. The behaviour is covered upstream by `rightkit-file-watch` `tests/e2e.rs` `revoked_grant_suppresses_emission`, which arms a real watcher and revokes the grant between writes.
 
-## Real-app PDF edit scenario (`pnpm qa:native:pdf`)
+## Real-app PDF edit scenario (`pnpm qa:native`)
 
-`src-tauri/qa-e2e/tests/pdf_edit.rs` (own cargo workspace, `rightkit-qa` + `rightkit-qa-driver`, same shape as Pulse's `hub/qa-e2e`) launches the debug `qa-native` ViewRight hidden with a copy of the tracked fixture `src-tauri/qa-e2e/fixtures/proof-text-50page.pdf` queued through `RIGHTKIT_VIEWRIGHT_QA_OPEN`, accepts the legal gate, replaces one text run with a variant the engine accepts and adds "QA ADDED TEXT" on page 1 with real input, saves with Cmd/Ctrl+S, and asserts on the saved file with `rightkit_pdf::inspect::page_graph_from_bytes` (text, `%PDF`, new SHA-256).
-- macOS: run from the login session: `pnpm qa:native:pdf` (builds `qa-native` and the test through `rightkit cargo`, then executes the test binary directly; `rightkit cargo test` would lose the GUI session).
+`src-tauri/qa-e2e/tests/pdf_edit.rs` (own cargo workspace, `rightkit-qa`; the app links the same crate with its dev-only `control` feature, same shape as Pulse's `hub/qa-e2e`) launches the debug `qa-native` ViewRight hidden with a copy of the tracked fixture `src-tauri/qa-e2e/fixtures/proof-text-50page.pdf` queued through `RIGHTKIT_VIEWRIGHT_QA_OPEN`, accepts the legal gate, replaces one text run with a variant the engine accepts and adds "QA ADDED TEXT" on page 1 with real input, saves with Cmd/Ctrl+S, and asserts on the saved file with `rightkit_pdf::inspect::page_graph_from_bytes` (text, `%PDF`, new SHA-256).
+- macOS: run from the login session: `pnpm qa:native pdf_edit` (builds `qa-native` and the test through `rightkit cargo`, then executes the test binary directly; `rightkit cargo test` would lose the GUI session).
 - Windows: same two builds from Git Bash, or build by hand and set `VIEWRIGHT_QA_BIN` to `viewright.exe`; run from an interactive session until hidden WebView2 from SSH is proven.
-- Evidence: screenshot after save and hashes in the rightkit-qa scenario evidence directory; a failure adds a screenshot, last page errors and the app log tail.
+- Evidence: hashes in the rightkit-qa scenario evidence directory; a failure adds last page errors and the app log tail. Screenshots only with `VIEWRIGHT_QA_VISUAL=1`.
 - This exercises a debug `qa-native` build, not the installed package; installed-app acceptance stays separate.
 
 ## Sidebar large-folder journey (2026-10-11)
@@ -97,7 +98,7 @@ Limit: in hidden Chrome the pre-fix code also passes (216 ms worst long task, 53
 
 ## Real-app scenarios (debug `qa-native` build, not the installed package)
 
-`bash scripts/qa-native-pdf.sh [pdf_edit|shell|formats]` builds the debug app and one scenario from `src-tauri/qa-e2e/tests` and runs it hidden. These are end-to-end workflows; `scripts/test-inventory.mjs` leaves them out of the isolated Rust case ledger.
+`pnpm qa:native` builds the debug app and runs the functional scenarios from `src-tauri/qa-e2e/tests` hidden: `pdf_edit`, `shell`, `formats`, `upgrade` (`bash scripts/qa-native.sh <scenario>` runs one). Functional is the default: assertions on the UI, the saved files and the databases, with zero screenshots; failures print diagnostics text. `pnpm qa:native:visual` is the same run with `VIEWRIGHT_QA_VISUAL=1`, which also captures screenshots for `audit-visual` review; keep screenshots out of routine runs. `upgrade` uses only tracked schema fixtures, never a real database. These are end-to-end workflows; `scripts/test-inventory.mjs` leaves them out of the isolated Rust case ledger.
 
 - `shell.rs`: opens a file inside a folder of 5,000 files, requires 10 responsiveness probes under 2 s each (50 ms on Mac), opens two more files from the sidebar, checks three tabs and tab switching.
 - `formats.rs`: Markdown and plain text edited, saved and verified on disk with the rest of the file unchanged; a generated PNG displayed; a generated DOCX opened in the paged editor; HTML preview mounted; no error alerts.

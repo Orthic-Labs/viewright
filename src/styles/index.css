@@ -1476,3 +1476,19 @@ html[data-vr-keyboard] .vr-skip-link:focus-visible {
 .vr-capsule :is(button, [role="button"], [role="switch"], [role="tab"], input, select) {
   border-radius: 999px;
 }
+
+/* Command palette rows: the shell's label and hint spans take no slot class, so ViewRight styles them here. */
+[role="dialog"][aria-label="Command palette"] .rk-palette__label {
+  font-size: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+[role="dialog"][aria-label="Command palette"] .rk-palette__hint {
+  margin-left: 0.75rem;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  color: var(--muted-2);
+}
+[role="dialog"][aria-label="Command palette"] .rk-palette__opt.is-active .rk-palette__hint {
+  color: var(--muted);
+}
