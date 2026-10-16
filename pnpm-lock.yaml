@@ -86,8 +86,8 @@ importers:
         specifier: 0.2.2
         version: 0.2.2(react@19.3.0)
       '@rightkit/license':
-        specifier: 0.1.8
-        version: 0.1.8(@tauri-apps/plugin-http@2.6.0)
+        specifier: 0.2.0
+        version: 0.2.0(@tauri-apps/plugin-http@2.6.0)
       '@rightkit/logs':
         specifier: 0.1.4
         version: 0.1.4
@@ -101,8 +101,8 @@ importers:
         specifier: 0.2.8
         version: 0.2.8(react@19.3.0)
       '@rightkit/react-shell':
-        specifier: 0.6.4
-        version: 0.6.4(@rightkit/platform-ui@0.2.8(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+        specifier: 0.6.5
+        version: 0.6.5(@rightkit/platform-ui@0.2.8(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@rightkit/tauri':
         specifier: 0.2.1
         version: 0.2.1(@rightkit/app-update@0.2.5)
@@ -1390,8 +1390,8 @@ packages:
   '@rightkit/legal@0.3.1':
     resolution: {integrity: sha512-Vt/WkAza2cIPQkv1S9CNNkjnPt+IS199nd+BFUZ+9iQ8As/M8dfqYKdDYLQ0Xdsf069MJti8QeOeh/IKoEBkBw==}
 
-  '@rightkit/license@0.1.8':
-    resolution: {integrity: sha512-bJ/9kWNCDbK4GT7Zt+/IgGsn1OAxTIvVhGThs9/EqtcJTE28RAMhhoMPtK4Jw3uGdVwoRq1tQbwPxDyZGJJbSg==}
+  '@rightkit/license@0.2.0':
+    resolution: {integrity: sha512-rAPeSiETQQdryUPEGTzJ63Bpj25dqa4v5kh0LHOP1EYo0yB4Uk5b93SxBHeGGDERq9f+EHChuQL1Eyk5dn8QjQ==}
     peerDependencies:
       '@tauri-apps/plugin-http': ^2
     peerDependenciesMeta:
@@ -1435,8 +1435,8 @@ packages:
   '@rightkit/qa@0.4.8':
     resolution: {integrity: sha512-/69inrQQG4a2IDbgNMGbUXEMRq3hBmrVOELqChxAYBAdqWn8xRRpBGGjmsnXll1U3kAnqm2xsrglA9y+hxnvgg==}
 
-  '@rightkit/react-shell@0.6.4':
-    resolution: {integrity: sha512-u74tjtXxEKZnZMrqVknEgPgYKZzcu+njsNbhKekLn+mClTx0qd+MUfRJy5zf+nWcL5kmecfwUJTDhsAHwErC2Q==}
+  '@rightkit/react-shell@0.6.5':
+    resolution: {integrity: sha512-HD75IRMDfRRJONkoNk4cBmUz0l8ggCx8FRn0Bz6e+JlnmhLxVFyRZJ2FYrZ3H7T4nW6zEkUQRDtyG9aGYW2psw==}
     peerDependencies:
       '@rightkit/platform-ui': '>=0.2.8 <1'
       '@tauri-apps/plugin-os': '>=2 <3'
@@ -4864,7 +4864,7 @@ snapshots:
 
   '@rightkit/legal@0.3.1': {}
 
-  '@rightkit/license@0.1.8(@tauri-apps/plugin-http@2.6.0)':
+  '@rightkit/license@0.2.0(@tauri-apps/plugin-http@2.6.0)':
     optionalDependencies:
       '@tauri-apps/plugin-http': 2.6.0
 
@@ -4893,7 +4893,7 @@ snapshots:
     dependencies:
       '@rightkit/qa-chrome': 0.1.6
 
-  '@rightkit/react-shell@0.6.4(@rightkit/platform-ui@0.2.8(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+  '@rightkit/react-shell@0.6.5(@rightkit/platform-ui@0.2.8(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@rightkit/platform-ui': 0.2.8(react@19.3.0)
       react: 19.3.0
