@@ -27,15 +27,15 @@ export function StartPage({
   onOpenRecent?: (entry: FileEntry) => void;
 }) {
   return (
-    <div className="flex min-h-full w-full flex-col items-center justify-center gap-9 px-6 py-10 text-center">
-      <section className="vr-rise flex flex-col items-center">
+    <div className="flex min-h-full w-full min-w-0 max-w-full flex-col items-center justify-center gap-9 px-4 py-10 text-center sm:px-6">
+      <section className="vr-rise flex w-full min-w-0 max-w-full flex-col items-center">
         <h1 className="[font-family:var(--font-wordmark)] text-[42px] leading-none tracking-[0.01em] text-paper">
           View<span className="text-copper">Right</span>
         </h1>
         <p className="mt-3 max-w-[440px] text-balance font-sans text-sm leading-relaxed text-muted">
           Open Markdown, text, HTML, Word documents, images and PDFs. Files stay on this computer.
         </p>
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+        <div className="mt-6 flex w-full min-w-0 max-w-full flex-wrap items-center justify-center gap-2.5">
           <StartAction
             primary
             label="Open…"
@@ -64,10 +64,10 @@ export function StartPage({
         </div>
       </section>
       <section
-        className="vr-rise w-full max-w-[640px] rounded-2xl border border-dashed border-line p-5"
+        className="vr-rise w-full min-w-0 max-w-[640px] rounded-2xl border border-dashed border-line p-4 sm:p-5"
         style={{ "--rise-delay": "90ms" } as CSSProperties}
       >
-        <div className="mb-3 flex items-baseline justify-between gap-3 px-1 text-left">
+        <div className="mb-3 flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-1 text-left">
           <h2 className="font-sans text-[13px] font-semibold text-paper">Recent</h2>
           <span className="font-sans text-xs text-muted-2">Drop files anywhere to open them</span>
         </div>
@@ -169,10 +169,10 @@ function RecentRow({ entry, onOpen }: { entry: FileEntry; onOpen: () => void }) 
       <span aria-hidden className="flex w-5 shrink-0 justify-center text-muted-2">
         <FileTypeIcon format={entry.format} path={entry.token} size={16} />
       </span>
-      <span className="shrink-0 truncate font-sans text-[12.5px] font-medium text-paper [max-width:38%]">
+      <span className="max-w-[38%] shrink-0 truncate font-sans text-[12.5px] font-medium text-paper">
         {entry.displayName}
       </span>
-      <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-muted-2">
+      <span className="min-w-0 flex-1 truncate text-left font-mono text-[10.5px] text-muted-2">
         {entry.token}
       </span>
       {time && (

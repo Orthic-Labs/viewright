@@ -65,6 +65,68 @@ try {
       runtimeErrors.push(p.args.map((a) => a.description ?? a.value).join(" "));
   });
   await cdp.send("Runtime.enable");
+  // Compact-shell guard: the empty state (start page, no document) at a 390px phone width must not
+  // scroll horizontally, and every visible shell button must expose an accessible name.
+  await cdp.send("Emulation.setDeviceMetricsOverride", {
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await cdp.send("Page.navigate", { url });
+  await waitFor(
+    cdp,
+    "compact empty state or QA first run",
+    "document.body?.innerText.includes('Agree & continue') || document.body?.innerText.includes('New document')",
+  );
+  if (await evaluateJson(cdp, "compact QA first run", "document.body?.innerText.includes('Agree & continue')")) {
+    await evaluate(
+      cdp,
+      "compact QA acceptance fixture",
+      `(() => {
+        document.querySelector('input[value="individual"]')?.click();
+        document.querySelector('input[type="checkbox"]')?.click();
+      })()`,
+    );
+    await waitFor(
+      cdp,
+      "compact QA acceptance enabled",
+      "[...document.querySelectorAll('button')].some(b=>b.textContent.includes('Agree & continue')&&!b.disabled)",
+    );
+    await evaluate(
+      cdp,
+      "compact QA accept",
+      "[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Agree & continue')&&!b.disabled).click()",
+    );
+    await waitFor(cdp, "compact empty state", "document.body?.innerText.includes('New document')");
+  }
+  await waitForAnimationFrames(cdp, "compact empty state paint", 6);
+  const compactShell = await evaluateJson(
+    cdp,
+    "compact shell geometry and accessible names",
+    `(() => {
+      const visible = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
+      const nameOf = (b) => (b.getAttribute("aria-label") || "").trim()
+        || (b.getAttribute("aria-labelledby") || "").split(/\s+/).map((id) => document.getElementById(id)?.textContent || "").join(" ").trim()
+        || (b.textContent || "").trim()
+        || (b.getAttribute("title") || "").trim()
+        || [...b.querySelectorAll("img[alt]")].map((i) => i.alt).join(" ").trim();
+      const unnamed = [...document.querySelectorAll("button")]
+        .filter((b) => visible(b) && !nameOf(b))
+        .map((b) => b.outerHTML.slice(0, 160));
+      return {
+        width: innerWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+        unnamed,
+        buttons: [...document.querySelectorAll("button")].filter(visible).length,
+      };
+    })()`,
+  );
+  if (compactShell.scrollWidth > 390)
+    throw new Error(`390px empty state scrolls horizontally: ${JSON.stringify(compactShell)}`);
+  if (compactShell.unnamed.length)
+    throw new Error(`Shell buttons without accessible names: ${JSON.stringify(compactShell.unnamed)}`);
+  console.log(JSON.stringify({ event: "compact_shell_checked", ...compactShell }));
   for (const format of process.env.VR_QA_FORMATS?.split(",") ?? [
     "md",
     "txt",

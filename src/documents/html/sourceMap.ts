@@ -223,6 +223,16 @@ function elementPathFromBody(node: Element): number[] {
   return path;
 }
 
+/** Prefer the source-equivalent path stamped before sanitizing (custom elements are flattened in the Safe DOM). */
+function stampedOrComputedPath(target: Element): number[] {
+  const stamp = target.getAttribute("data-vr-edit-path");
+  if (stamp) {
+    const path = stamp.split(".").filter(Boolean).map(Number);
+    if (path.length && path.every((n) => Number.isInteger(n) && n >= 0)) return path;
+  }
+  return elementPathFromBody(target);
+}
+
 export function safeBlockTargetFromElement(
   element: Element,
   pagePath: string,
@@ -274,7 +284,7 @@ export function safeBlockTargetFromElement(
   )
     return {
       pagePath,
-      childPath: elementPathFromBody(target),
+      childPath: stampedOrComputedPath(target),
       fingerprint: htmlBlockFingerprint(target),
       geometry: { left: 0, top: 0, width: 0, height: 0 },
       text: (target.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 180),
@@ -289,7 +299,7 @@ export function safeBlockTargetFromElement(
     };
   return {
     pagePath,
-    childPath: elementPathFromBody(target),
+    childPath: stampedOrComputedPath(target),
     fingerprint: htmlBlockFingerprint(target),
     geometry: {
       left: geometry.left,

@@ -7,6 +7,7 @@ import {
   type RefObject,
   type UIEventHandler,
 } from "react";
+import { capabilitiesFor } from "./capabilities";
 import { ErrorBoundary } from "../app/ErrorBoundary";
 import type { LoadedDocument, ReadEditMode, ViewMode, ViewMeta, SearchProvider } from "./types";
 import type { DocxMenuApi } from "./docx/menuApi";
@@ -436,13 +437,7 @@ function DocumentRouterImpl({
 // (shortcut/scroll state, save state, active print ownership, or the global DOCX toolbar). Web can
 // stay isolated from an active-only wrapper change. Find placement is viewer-owned, so it is compared too.
 const formatUsesActive = (doc: LoadedDocument | undefined) =>
-  doc?.format === "pdf" ||
-  doc?.format === "image" ||
-  doc?.format === "html" ||
-  doc?.format === "docx" ||
-  doc?.format === "mdx" ||
-  doc?.format === "md" ||
-  doc?.format === "txt";
+  !!doc && capabilitiesFor(doc.format).canEdit;
 
 const formatUsesFindBar = (doc: LoadedDocument | undefined) =>
   doc?.format !== "image" && doc?.format !== "web";

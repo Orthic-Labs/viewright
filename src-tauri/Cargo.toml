@@ -36,12 +36,12 @@ dev-control = ["dep:rightkit-qa", "rightkit-qa/control"]
 # `devtools` enables the WebView2/Chromium inspector (F12) in RELEASE builds, not just debug — gives
 # real CDP-backed inspect/live-edit on both the disk-HTML and localhost previews. Note: on macOS this
 # uses a private API, so a macOS App Store build must drop it (ViewRight ships direct-download, so OK).
-tauri = { version = "2.11.6", features = ["devtools"] }
-tauri-plugin-wdio-webdriver = { version = "1.4.0", optional = true }
+tauri = { version = "2.12.4", features = ["devtools"] }
+tauri-plugin-wdio-webdriver = { version = "1.5.0", optional = true }
 # Debug-only in-app control server for real-app QA (`rightkit-qa`, see qa-e2e/). Compiled only with
-# `qa-native` (itself barred from release builds); wv2-0_38 matches Tauri 2.11 / wry 0.55.
-rightkit-qa = { version = "=0.6.0", optional = true, default-features = false, features = ["control", "wv2-0_38"] }
-tauri-plugin-dialog = "2.7.3"
+# `qa-native` (itself barred from release builds); wv2-0_39 matches Tauri 2.12 / wry 0.57.
+rightkit-qa = { version = "=0.6.1", optional = true, default-features = false, features = ["control", "wv2-0_39"] }
+tauri-plugin-dialog = "2.8.3"
 # Faithful legacy-encoding decode/encode (Gecko's encoding library) + chardetng (Firefox's detector).
 # Pure Rust, no system deps — keeps the Defender/SmartScreen posture clean. Used to decode
 # Windows-1252/Latin-1/etc. text correctly instead of lossy UTF-8 replacement, and to preserve the
@@ -49,16 +49,16 @@ tauri-plugin-dialog = "2.7.3"
 encoding_rs = "0.8.42"
 chardetng = "1.0.0"
 base64 = "0.23.1"
-sha2 = "0.11.0"
+sha2 = "0.11.1"
 walkdir = "2.5.0"
 getrandom = "0.4.3"
 dirs = "7.0.0"
-opener = "0.8.5"
+opener = "0.9.0"
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.151"
-tauri-plugin-updater = "2.11.0"
-tauri-plugin-process = "2.3.1"
-tauri-plugin-http = "2.7.0"
+serde_json = "1.0.154"
+tauri-plugin-updater = "2.14.0"
+tauri-plugin-process = "2.4.0"
+tauri-plugin-http = "2.8.3"
 # Bundled SQLite (no SQLCipher → no Strawberry Perl needed). Synchronous, fits command handlers.
 rightkit-db = { version = "=0.4.0", features = ["bundled", "statement-cache"] }
 # Atomic document saves (temp file beside the target, then rename).
@@ -68,7 +68,7 @@ rightkit-crash = { version = "=0.3.0", default-features = false }
 # File watching; ViewRight keeps its own debounce/filter policy over the re-exported notify.
 rightkit-file-watch = "=0.4.0"
 # Low-level single-instance arbitration; ViewRight keeps its own lifecycle policy.
-rightkit-tauri-shell = { version = "=0.3.0", default-features = false, features = ["wv2-0_38"] }
+rightkit-tauri-shell = { version = "=0.3.0", default-features = false, features = ["wv2-0_39"] }
 rightkit-logs = "=0.3.0"
 rightkit-app-settings = "=0.2.0"
 rightkit-license = "=0.2.0"
@@ -86,15 +86,15 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg"]
 # PDF editor core (inspect/compose/font-subset/save-staging), owned by RightKit. Replaced the
 # local `viewright-pdf` crate after corpus parity on 2026-10-11 (see docs/TESTING.md).
 rightkit-pdf = "=0.3.0"
-tokio = { version = "1.53.1", features = ["sync", "time"] }
+tokio = { version = "1.53.3", features = ["sync", "time"] }
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56.0"
 # WebView2 ContextMenuRequested: graft a "View source" item onto the native context menu of the
 # interactive preview iframe (so native Inspect + VR's source-jump share one menu, no Shift modifier).
 # Versions MUST equal wry's (cargo tree -i webview2-com / -i windows), else ICoreWebView2 types won't unify.
-webview2-com = "=0.38.2"
-windows = { version = "=0.61.3", features = [
+webview2-com = "=0.39.1"
+windows = { version = "=0.62.2", features = [
   "Win32_System_Com",
   "Win32_Foundation",
   "Win32_System_DataExchange",
@@ -121,7 +121,7 @@ block2 = "=0.6.2"
 dispatch2 = "=0.3.1"
 # In-process `removexattr(2)` for `path_broker::clear_quarantine` (no `xattr` subprocess per grant).
 # Same version wry/tao already pull in (Cargo.lock), so no new crate is added.
-libc = "0.2.189"
+libc = "0.2.190"
 
 # RightKit standard Cargo profiles for every app workspace (Adrian, 2026-10-16; Astra-reviewed option C).
 # One development profile: Cargo's built-in `dev`, used by build, test, check, clippy and `right-release dev`.

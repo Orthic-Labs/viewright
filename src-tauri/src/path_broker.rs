@@ -61,6 +61,17 @@ impl PathBroker {
         self.0.is_granted_normalized(path).map_err(text)
     }
 
+    /// The one grant check: `Ok` when the normalized path is granted, else the shared denial
+    /// wording ("<what> is not authorized; ..."). Callers with `ViewRightError` map it through
+    /// `broker_error`, which classifies it as `BrokerDenied`.
+    pub fn require_granted_normalized(&self, path: &Path, what: &str) -> Result<(), String> {
+        if self.is_granted_normalized(path)? {
+            Ok(())
+        } else {
+            Err(format!("{what} is not authorized; open it through ViewRight first"))
+        }
+    }
+
     pub fn require_existing_file(&self, path: &str) -> Result<String, String> {
         self.0.require_file(path).map_err(text)
     }

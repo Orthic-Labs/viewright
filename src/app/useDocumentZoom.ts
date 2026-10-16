@@ -6,6 +6,7 @@ import {
   useState,
   type WheelEvent as ReactWheelEvent,
 } from "react";
+import { isMarkdownFormat } from "../documents/capabilities";
 import type { LoadedDocument, ViewMode } from "../documents/types";
 import type { Settings } from "../settings/settings";
 
@@ -82,8 +83,8 @@ export function useDocumentZoom({ active, view, settings, update }: DocumentZoom
     // `style.zoom` (HtmlViewer's safe-preview handler and the interactive bridge's pageZoom), which
     // this setting does not touch. Including any of them would render a pill that reports a number
     // the user is not looking at and a Reset that visibly does nothing.
-    const zoomable = format === "txt" || format === "md" || format === "mdx";
-    const sourceZoomable = (format === "md" || format === "mdx") && view === "source";
+    const zoomable = format === "txt" || isMarkdownFormat(format);
+    const sourceZoomable = isMarkdownFormat(format) && view === "source";
     return {
       zoomable,
       ...(sourceZoomable
@@ -107,12 +108,12 @@ export function useDocumentZoom({ active, view, settings, update }: DocumentZoom
       const currentView = viewRef.current;
       const target = e.target as HTMLElement | null;
       const sourceZoomable =
-        (activeDoc.format === "md" || activeDoc.format === "mdx") && currentView === "source"
+        isMarkdownFormat(activeDoc.format) && currentView === "source"
           ? true
           : activeDoc.format === "html" && !!target?.closest?.(".cm-editor");
       const readingZoomable =
         activeDoc.format === "txt" ||
-        ((activeDoc.format === "md" || activeDoc.format === "mdx") && currentView !== "source");
+        (isMarkdownFormat(activeDoc.format) && currentView !== "source");
       if (!sourceZoomable && !readingZoomable) return;
       e.preventDefault();
       e.stopPropagation();

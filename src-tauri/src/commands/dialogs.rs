@@ -236,14 +236,9 @@ fn open_linked_document_impl(
     if let Some(from) = from {
         let normalized_from =
             crate::path_broker::normalize_existing_file(&from).map_err(broker_error)?;
-        if !broker
-            .is_granted_normalized(&normalized_from)
-            .map_err(broker_error)?
-        {
-            return Err(ViewRightError::BrokerDenied(
-                "source document is not authorized; open it through ViewRight first".into(),
-            ));
-        }
+        broker
+            .require_granted_normalized(&normalized_from, "source document")
+            .map_err(broker_error)?;
     }
     broker
         .grant_existing_file_path(target)

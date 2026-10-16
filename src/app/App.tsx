@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from "react";
+import { capabilitiesFor } from "../documents/capabilities";
 import { Sidebar } from "./Sidebar";
 import { Toolbar } from "./Toolbar";
 import { DocumentMenus, DocumentModeControls } from "./DocActionBar";
@@ -13,7 +14,6 @@ import { useGlobalShortcuts } from "./useGlobalShortcuts";
 import { useSettings } from "../settings/settings";
 import { baseName, isUntitled } from "../documents/types";
 import type { LoadedDocument, ReadEditMode, SearchProvider } from "../documents/types";
-import { capabilitiesFor } from "../documents/capabilities";
 import { useLibrary } from "./useLibrary";
 import { useViewState } from "./useViewState";
 import { useDocumentTabs } from "./useDocumentTabs";
@@ -102,8 +102,14 @@ export function App() {
     openSettings: handleOpenSettings,
   });
   const { dragOver, rootDragProps } = useFileDragOverlay();
-  const { docxMenu, setDocxMenu, markdownExport, registerPdfPrint, registerMarkdownExport, handlePrint } =
-    useFormatApis(docs.onPrint);
+  const {
+    docxMenu,
+    setDocxMenu,
+    markdownExport,
+    registerPdfPrint,
+    registerMarkdownExport,
+    handlePrint,
+  } = useFormatApis(docs.onPrint);
   const { menu: docContextMenu, close: closeDocContextMenu } = useDocumentContextMenu();
   const autoUpdateCheckRan = useRef(false);
   // Durable interactive-HTML preview scroll, keyed by the html tab's entry path. Lives here (not in
@@ -362,7 +368,7 @@ export function App() {
   );
   const modeSlot = useMemo(
     () =>
-      active && (active.format === "md" || active.format === "mdx" || active.format === "html") ? (
+      active && capabilitiesFor(active.format).canSwitchView ? (
         <DocumentModeControls
           doc={active}
           view={view}

@@ -1,4 +1,5 @@
 import { toast } from "@rightkit/platform-ui/headless";
+import { isMarkdownFormat } from "../documents/capabilities";
 import { baseName } from "../documents/types";
 import type { LoadedDocument } from "../documents/types";
 import type { MarkdownExportApi } from "../documents/markdown/export/markdownExportTypes";
@@ -6,7 +7,7 @@ import { saveFileDialog, writeDocument } from "../state/tauriBridge";
 import { errorMessage } from "../state/errors";
 
 const isMarkdownLike = (active: LoadedDocument | null): active is LoadedDocument =>
-  !!active && (active.format === "md" || active.format === "mdx");
+  !!active && isMarkdownFormat(active?.format);
 
 /** Command-palette "Export as…" action for md/mdx, or null for other formats. */
 export function buildExportMarkdown(

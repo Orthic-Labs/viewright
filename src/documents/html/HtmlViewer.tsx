@@ -31,7 +31,7 @@ import {
   type HtmlSafeBlockTarget,
   type HtmlTextSelection,
 } from "./sourceMap";
-import { sourceChecksum } from "./sourceMap";
+import { HTML_INLINE_EDITABLE_SELECTOR, htmlElementPathFromBody, sourceChecksum } from "./sourceMap";
 import { scrollBehaviorForMotion } from "../../state/motion";
 import { applyHtmlThemeStyle, htmlThemeStyleHtml } from "./htmlTheme";
 import {
@@ -247,14 +247,33 @@ export function HtmlViewer({
       // Explicit script-src 'none' is redundant for policy but required to suppress WebKit 218086:
       // Safari otherwise reports every parent-owned event listener on scriptless srcdoc as blocked.
       const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; img-src viewright-site: data: blob:; media-src viewright-site: data: blob:; style-src 'unsafe-inline' viewright-site:; font-src viewright-site: data:; base-uri viewright-site:; form-action 'none'">`;
-      const clean = DOMPurify.sanitize(inlined, {
-        WHOLE_DOCUMENT: true,
-        // <base> is ours (injected by buildPreviewHtml, and any page-authored one was removed
-        // there), and it is what makes relative subresources resolve — it must survive sanitizing.
-        ADD_TAGS: ["base"],
-        FORBID_TAGS: ["script", "iframe", "object", "embed", "form"],
-        FORBID_ATTR: ["onerror", "onload", "onclick"],
-      });
+      // DOMPurify flattens locked custom elements (KEEP_CONTENT), so child indices counted on the
+      // sanitized DOM drift from source. Stamp each editable element with its source-equivalent
+      // body path on the FIRST hook call, while DOMPurify's parsed tree is still unmutated; Safe
+      // double-click targets read the stamp instead of recounting the flattened tree.
+      let stamped = false;
+      const stampSourcePaths = (node: Node) => {
+        if (stamped) return;
+        stamped = true;
+        const body = node.ownerDocument?.body;
+        if (!body) return;
+        for (const element of Array.from(body.querySelectorAll(HTML_INLINE_EDITABLE_SELECTOR)))
+          element.setAttribute("data-vr-edit-path", htmlElementPathFromBody(element).join("."));
+      };
+      DOMPurify.addHook("beforeSanitizeElements", stampSourcePaths);
+      let clean: string;
+      try {
+        clean = DOMPurify.sanitize(inlined, {
+          WHOLE_DOCUMENT: true,
+          // <base> is ours (injected by buildPreviewHtml, and any page-authored one was removed
+          // there), and it is what makes relative subresources resolve — it must survive sanitizing.
+          ADD_TAGS: ["base"],
+          FORBID_TAGS: ["script", "iframe", "object", "embed", "form"],
+          FORBID_ATTR: ["onerror", "onload", "onclick"],
+        });
+      } finally {
+        DOMPurify.removeHook("beforeSanitizeElements", stampSourcePaths);
+      }
       // Safe mode already resolves local assets before commit. Speculative resource hints cannot
       // improve this scriptless frame and otherwise produce CSP/403/unused-preload console noise.
       const brokered = neutralizePreviewLinks(stripSafeResourceHints(clean));

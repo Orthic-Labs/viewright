@@ -51,8 +51,14 @@ export function useHtmlInframeTarget({
         safeDocumentRef.current = doc;
         setSafeDocumentGeneration((generation) => generation + 1);
       }
-      let cur: Element | null = doc.body;
       const path = safeTarget.childPath;
+      // Safe DOM flattens locked custom elements, so recounting children drifts from source; the
+      // viewer stamped each editable element with its source-equivalent path before sanitizing.
+      const stamped = doc.body.querySelector<HTMLElement>(
+        `[data-vr-edit-path="${path.join(".")}"]`,
+      );
+      if (stamped) return stamped;
+      let cur: Element | null = doc.body;
       for (let i = 0; i < path.length; i++) {
         if (!cur) return null;
         const els: Element[] = Array.from(cur.children).filter((el: Element) => !!el.tagName);

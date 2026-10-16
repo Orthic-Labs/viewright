@@ -21,6 +21,8 @@ blockExoticSubdeps: true
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
   - '@rightkit/release@0.2.151'
+  - '@rightkit/release@0.2.165'
+  - '@rightkit/react-shell@0.6.6'
   - '@rightkit/license@0.2.0'
   - '@rightkit/qa-chrome@0.1.6'
   - '@rightkit/qa@0.4.8'
@@ -52,13 +54,14 @@ overrides:
   "@eigenpal/docx-editor-i18n": "file:./vendor/docx-editor/packages/i18n"
   "@eigenpal/docx-editor-agents": "file:./vendor/docx-editor/packages/agents"
   undici: 7.29.0
-  prosemirror-model: 1.25.11
-  prosemirror-view: 1.42.3
+  prosemirror-model: 1.25.12
+  prosemirror-view: 1.42.6
+  prosemirror-transform: 1.12.2
   # GHSA-6gmq-8vp8-gcm6: docxtemplater still pins the vulnerable 0.9.x line.
   "@xmldom/xmldom": ">=0.9.12"
   # One KaTeX in the bundle: mermaid's math labels use the app's KaTeX, not its own 0.16.x copy.
   # Keep in step with the `katex` range in package.json (pnpm 11 deprecates the "$katex" form).
-  "mermaid>katex": "^0.18.7"
+  "mermaid>katex": "^0.19.0"
 
 patchedDependencies:
   pdfjs-dist@6.3.289: patches/pdfjs-dist@6.3.289.patch

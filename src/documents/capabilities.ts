@@ -31,3 +31,8 @@ export function capabilitiesFor(format: DocFormat): DocumentCapabilities {
     canReplace: TEXT_REPLACE.has(format),
   };
 }
+
+/** md and mdx share one Markdown pipeline; use this instead of `format === "md" || format === "mdx"`. */
+export function isMarkdownFormat(format: DocFormat | undefined): boolean {
+  return format === "md" || format === "mdx";
+}

@@ -1,4 +1,5 @@
 import { useCallback, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { isMarkdownFormat } from "../documents/capabilities";
 import {
   isUnsupportedBinary,
   type LoadedDocument,
@@ -128,7 +129,7 @@ export function useDocumentLoader({
         const restoredView =
           loaded.format === "html"
             ? "interactive"
-            : loaded.format === "md" || loaded.format === "mdx"
+            : isMarkdownFormat(loaded.format)
               ? "preview"
               : loaded.lastView;
         setViews((v) => ({ ...v, [path]: v[path] ?? restoredView ?? defaultView }));

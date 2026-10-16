@@ -89,7 +89,7 @@ export function HtmlBlockEditToolbar({
   };
 
   return (
-    <DocumentToolbarShell ariaLabel="HTML block edit" variant="scroll" className="text-xs">
+    <DocumentToolbarShell ariaLabel="HTML block edit" variant="scroll" className="vr-capsule-scroll text-xs">
       <span className="shrink-0 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-[10px] uppercase tracking-wide text-muted">
         BLOCK
       </span>

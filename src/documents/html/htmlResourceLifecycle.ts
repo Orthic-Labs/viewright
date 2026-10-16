@@ -1,4 +1,5 @@
 import { acquireResource, type ResourceKind } from "../../app/resourceCensus";
+import { exposePerfFamilyForQa } from "../perfEventCounters";
 
 /** Deterministic HTML resource accounting used by lifecycle tests & diagnostics. */
 export interface HtmlResourceCounters {
@@ -123,3 +124,8 @@ export function clearHtmlResourceCaches(): void {
   htmlSrcDocCache.clear();
   htmlColdStateCache.clear();
 }
+
+exposePerfFamilyForQa("htmlResources", {
+  read: getHtmlResourceCounters,
+  reset: resetHtmlResourceCounters,
+});

@@ -236,7 +236,7 @@ async function runMarkdownDone(cdp, navigate) {
 // Child-document probe for the sandboxed Interactive frame, copied from
 // scripts/qa-html-authoring.mjs#runHtmlH1LifecycleFixture (lines 812-853). The parent cannot read
 // the Interactive document, so this resolves the frame's execution context through CDP.
-function makeFrameCdp(cdp, interactive) {
+export function makeFrameCdp(cdp, interactive) {
   return {
     async send(method, params) {
       if (method !== "Runtime.evaluate") throw Error(`Unexpected frame probe: ${method}`);

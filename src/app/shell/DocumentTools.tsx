@@ -3,6 +3,7 @@
 // The Aa popover is document-only: it steps the same per-surface zoom setting the Ctrl/Cmd+wheel
 // handler in useDocumentZoom drives. App-wide look (theme, interface font) lives in the sidebar
 // footer's Appearance menu and Settings → Theme — not here.
+import { isMarkdownFormat } from "../../documents/capabilities";
 import { memo, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { SidebarSimple } from "@phosphor-icons/react/dist/icons/SidebarSimple";
 import { TextAa } from "@phosphor-icons/react/dist/icons/TextAa";
@@ -118,7 +119,7 @@ function AppearancePopover({
   // preview zoom lives inside its opaque-origin iframe, so its shell-owned text size is the
   // source drawer's.
   const sourceSurface =
-    doc.format === "html" || ((doc.format === "md" || doc.format === "mdx") && view === "source");
+    doc.format === "html" || (isMarkdownFormat(doc.format) && view === "source");
   const zoomKey = sourceSurface ? ("sourceFontSizePx" as const) : ("fontSizePx" as const);
   const base = sourceSurface ? 12 : 16;
   const min = sourceSurface ? 10 : 12;

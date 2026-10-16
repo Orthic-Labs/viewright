@@ -1,5 +1,9 @@
 export const requiredGuards = [
   {
+    file: "scripts/qa-toolbar-popovers.mjs",
+    text: "Compact-shell guard: the empty state",
+  },
+  {
     file: "scripts/qa-browser-functional.mjs",
     text: "route lost the curved content frame",
   },

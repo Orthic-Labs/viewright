@@ -91,9 +91,7 @@ fn authorized_relative_root_dir(
         return Ok(html_parent.to_path_buf());
     };
     let root = path_broker::normalize_existing_file(root_path)?;
-    if !broker.is_granted_normalized(&root)? {
-        return Err("site root is not authorized; open it through ViewRight first".into());
-    }
+    broker.require_granted_normalized(&root, "site root")?;
     let root_dir = root
         .parent()
         .ok_or_else(|| "site root has no parent directory".to_string())?;
@@ -116,11 +114,9 @@ fn authorize_relative_doc(
     broker: &PathBroker,
 ) -> Result<(std::path::PathBuf, std::path::PathBuf), ViewRightError> {
     let html = path_broker::normalize_existing_file(doc_path).map_err(broker_error)?;
-    if !broker.is_granted_normalized(&html).map_err(broker_error)? {
-        return Err(ViewRightError::BrokerDenied(
-            "document is not authorized; open it through ViewRight first".into(),
-        ));
-    }
+    broker
+        .require_granted_normalized(&html, "document")
+        .map_err(broker_error)?;
     let base_dir = html
         .parent()
         .ok_or_else(|| ViewRightError::FileNotFound("document has no parent directory".into()))?
@@ -139,11 +135,9 @@ pub fn grant_site_root(
     broker: State<PathBroker>,
 ) -> Result<SiteRootGrant, ViewRightError> {
     let html = path_broker::normalize_existing_file(&doc_path).map_err(broker_error)?;
-    if !broker.is_granted_normalized(&html).map_err(broker_error)? {
-        return Err(ViewRightError::BrokerDenied(
-            "document is not authorized; open it through ViewRight first".into(),
-        ));
-    }
+    broker
+        .require_granted_normalized(&html, "document")
+        .map_err(broker_error)?;
     let (root, marker_found) = crate::site_root::infer_site_root(&html)
         .ok_or_else(|| ViewRightError::FileNotFound("document has no parent directory".into()))?;
     let token = broker.grant_site_root(&root).map_err(broker_error)?;
@@ -163,11 +157,9 @@ pub(crate) fn grant_chosen_site_root(
     chosen: &std::path::Path,
 ) -> Result<SiteRootGrant, ViewRightError> {
     let html = path_broker::normalize_existing_file(doc_path).map_err(broker_error)?;
-    if !broker.is_granted_normalized(&html).map_err(broker_error)? {
-        return Err(ViewRightError::BrokerDenied(
-            "document is not authorized; open it through ViewRight first".into(),
-        ));
-    }
+    broker
+        .require_granted_normalized(&html, "document")
+        .map_err(broker_error)?;
     let root = crate::site_root::validate_chosen_site_root(&html, chosen)
         .map_err(ViewRightError::BrokerDenied)?;
     let token = broker.grant_site_root(&root).map_err(broker_error)?;

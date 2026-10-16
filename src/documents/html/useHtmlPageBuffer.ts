@@ -1,6 +1,5 @@
 import { useCallback, useRef, useState } from "react";
 import type { HtmlPageBuffer } from "./sessionTypes";
-import { sourceChecksum } from "./sourceMap";
 import { commitHtmlMutation, type HtmlMutationPlan } from "./htmlMutationEngine";
 
 interface Args {
@@ -58,9 +57,13 @@ export function useHtmlPageBuffer({
   );
   const activeBufferRef = useRef(activeBuffer);
   activeBufferRef.current = activeBuffer;
-  // Sub-page buffers own a monotonic revision token. Entry pages still use their shared source
-  // checksum because App's entry edit store is the canonical owner. Keep a local counter in sync
-  // so a sequence of visual commits cannot reuse one token before debounced page props publish.
+  // Both page kinds own a monotonic revision token that advances EXACTLY once per distinct byte
+  // state of the active page. Sub-pages take it from `pageBuffers[...].revision`; the entry page
+  // tracks `{ source, value }` locally. `revisionForSource` is a pure lookup: the tracked bytes map
+  // to the tracked value and any other (candidate) bytes map to value + 1. `adoptEntrySource` is
+  // the single place the entry counter advances, and it is idempotent by bytes, so a commit
+  // (which adopts its candidate) followed by the render that delivers those same bytes never
+  // advances twice, while an external write (reload, watcher, drawer) advances once on arrival.
   const pageRevision = onEntry ? undefined : (pageBuffers[activePath]?.revision ?? 0);
   const pageRevisionRef = useRef({ path: activePath, value: pageRevision ?? 0 });
   if (pageRevisionRef.current.path !== activePath) {
@@ -68,22 +71,36 @@ export function useHtmlPageBuffer({
   } else if (pageRevision !== undefined && pageRevision > pageRevisionRef.current.value) {
     pageRevisionRef.current.value = pageRevision;
   }
+  const entryRevisionRef = useRef<{ source: string; value: number }>({
+    source: activeBuffer,
+    value: 0,
+  });
+  const adoptEntrySource = useCallback((source: string) => {
+    if (entryRevisionRef.current.source !== source) {
+      entryRevisionRef.current = { source, value: entryRevisionRef.current.value + 1 };
+    }
+  }, []);
+  if (onEntry) adoptEntrySource(activeBuffer);
   const revisionForSource = useCallback(
-    (source: string) =>
-      onEntry
-        ? sourceChecksum(source)
-        : source === activeBufferRef.current
-          ? pageRevisionRef.current.value
-          : pageRevisionRef.current.value + 1,
+    (source: string) => {
+      if (onEntry) {
+        const tracked = entryRevisionRef.current;
+        return source === tracked.source ? tracked.value : tracked.value + 1;
+      }
+      return source === activeBufferRef.current
+        ? pageRevisionRef.current.value
+        : pageRevisionRef.current.value + 1;
+    },
     [onEntry],
   );
   const commitPageMutation = useCallback(
     (source: string, plan: HtmlMutationPlan) => {
       const committed = commitHtmlMutation(source, plan, { revisionOf: revisionForSource });
-      if (!onEntry) pageRevisionRef.current.value += 1;
+      if (onEntry) adoptEntrySource(committed.source);
+      else pageRevisionRef.current.value += 1;
       return committed;
     },
-    [onEntry, revisionForSource],
+    [onEntry, revisionForSource, adoptEntrySource],
   );
   // Entry edits update App's store without re-rendering App, so `dirtyPagePaths` lags them until the
   // next navigation; the locally parked commit is the immediate signal for the entry page.
