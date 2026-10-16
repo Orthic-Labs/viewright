@@ -102,3 +102,11 @@ path would make fixes land on `pnpm update` but forfeits offline-reproducible bu
 reason ViewRight vendors in the first place. With detection automated and adoption one command +
 guard-tested, the vendored model now has the upgrade adoptability the registry path was wanted for,
 without the trade-off.
+
+## Successor evaluation (2026-10-17)
+
+`@docx-editor.dev/{core,react,i18n}` 2.31.0 (Apache-2.0) is the same upstream (`github.com/eigenpal/docx-editor`) renamed; `@eigenpal/*` is frozen at 1.9.0 and `react` is deprecated. `agents` is a placeholder; ViewRight doesn't use it.
+
+Decision: not now. The jump is a major version; ViewRight's host seams (`DocxHostToolbarContext`, `renderToolbar`, `onEditorViewReady`, `disableFindReplaceShortcuts`, `showOutline`) come from the vendored React bridge (`vendor/docx-editor/packages/react/src/viewright.ts`) and their presence in 2.31.0 is unverified; `docxFind.ts` still couples to raw ProseMirror.
+
+Gates for a migration branch: facade in `src/documents/docx/eigenpalReact.ts` importing from the package with all five seams; raw ProseMirror removed from `docxFind.ts`; `pnpm verify:docx-fidelity` and `pnpm verify:vendor` green on 2.31.0; DOCX journeys (open/edit/save/round-trip, toolbar, find/replace, outline, fonts) green; bundle-size evidence; offline build and native smoke. First cheap step: pack `@docx-editor.dev/react@2.31.0` and diff its exports against `viewright.ts`. `scripts/re-vendor-eigenpal.mjs` and `scripts/check-eigenpal-currency.mjs` still use the `@eigenpal/*` names.

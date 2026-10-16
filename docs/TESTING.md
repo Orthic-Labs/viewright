@@ -192,3 +192,89 @@ Deleted isolated cases and why:
 - `pmLazySerialization.test.ts`, `nearestVisiblePdfPage.test.ts`, `pdfBenchTransport.test.ts`: performance internals; outcomes covered by `runMarkdownLarge` and the PDF journeys.
 - `markdownAnalysisOrchestrator.test.ts`: stale-result counter, not deterministically reachable; no exception retained (budget).
 - Rust `clipboard.rs` serde/QA-harness cases, `external.rs` `opener_scope_is_images_only`, `system_fonts.rs` registry-name cases, `binary_stream.rs` range 206/416 cases: removed as redundant or unreachable; the range path has no E2E (needs a >128 KB PDF in native `pdf_edit`).
+
+## 2026-10-17 functional QA lane and cap reconciliation
+
+### `qa:functional` status
+
+- `pnpm qa:functional` delegates to `qa-functional.mjs` in the shared QA skill, resolved by `scripts/qa-shared.mjs` at `../legion/skills/qa/scripts/`. That directory exists but has no `scripts/` folder, so the lane cannot run from this workspace.
+- The script now exits with status 2 and names the missing path and `VIEWRIGHT_QA_SKILL_DIR`, instead of an uncaught stack trace.
+- Not retired: `scripts/check-regression-guard-snippets.mjs` pins `scripts/qa-functional.mjs` and the `qa:functional` entry in `package.json`. Retiring it needs that guard file changed, which this lane does not own. `scripts/qa-shared.mjs` stays because `qa:shot` uses it.
+- Use `pnpm qa:functional:browser` for the in-repo functional browser lane. `pnpm test:e2e` runs it as the `documents-browser` and `documents-journeys-N` suites.
+
+### Inventory and cap
+
+- Baseline snapshot `.cache/test-consolidation-20261007/baseline-inventory.json` (generated 2026-10-16, read only): 132 runtime Vitest cases across 33 files (111 static, delta 21 from parameterized rows). Its edge-policy approval was 46 expanded cases against a maximum of 50.
+- Current ledger `scripts/test-edge-cases.json`: 49 expanded exception cases (49 rows) against `maximumExpandedCases` 50. The 46 in the baseline predates this ledger.
+- Enforcement: the inventory policy check fails above the maximum and on unknown isolated cases. This lane did not run it, and the baseline file was read only.
+- Reduction goal: the enforced cap is met (49 of 50). The cap bounds retained isolated exceptions only. It does not by itself evidence the thousands-case reduction goal, and the baseline's 132 runtime cases do not show that goal either. The broader reduction stays open until a fresh inventory run reports it.
+- The summary line near the top of this file ("45 (31 Vitest + 14 Rust)") is superseded by the counts in this section.
+
+### The 49 exceptions by category
+
+#### native-rust (17; target 17)
+
+- `src-tauri/src/path_broker/tests.rs`: `known_token_does_not_grant_until_exchanged`
+- `src-tauri/src/path_broker/tests.rs`: `stored_known_paths_are_canonicalized_before_granting`
+- `src-tauri/src/path_broker/tests.rs`: `stream_token_is_revoked_with_path_and_not_revived_by_reopen`
+- `src-tauri/src/path_broker/tests.rs`: `site_root_token_resolves_until_revoked`
+- `src-tauri/src/path_broker/tests.rs`: `site_root_grant_is_not_a_file_grant`
+- `src-tauri/src/path_broker/tests.rs`: `two_tabs_on_one_root_get_independent_tokens`
+- `src-tauri/src/binary_stream.rs`: `revoked_token_is_denied_even_if_path_reopens`
+- `src-tauri/src/site_root.rs`: `rejects_symlink_pointing_outside_root`
+- `src-tauri/src/site_root.rs`: `revoked_root_stops_serving_immediately`
+- `src-tauri/src/commands/markdown_resources.rs`: `rollback_refuses_a_changed_file_and_consumes_authority`
+- `src-tauri/src/commands/markdown_resources.rs`: `symlink_asset_folder_escape_is_rejected`
+- `src-tauri/src/documents_tests.rs`: `concurrent_same_target_writes_are_serialized_and_complete`
+- `src-tauri/src/commands/explorer_tests.rs`: `symlinked_entries_escaping_dir_are_dropped_without_grants`
+- `src-tauri/src/app_paths.rs`: `folders_resolved_under_test_stay_inside_the_temp_root`
+- `src-tauri/src/test_mode.rs`: `decide_table`
+- `src-tauri/src/preview_protocol.rs`: `preview_protocol_serves_only_live_exact_tokens_with_kind_csp`
+- `src-tauri/src/site_root.rs`: `site_root_inference_and_choice_boundaries`
+
+#### html (5; target 5)
+
+- `src/documents/html/htmlMutationEngine.test.ts`: `HTML mutation source-boundary guards > rejects overlapping patches`
+- `src/documents/html/htmlMutationEngine.test.ts`: `HTML mutation source-boundary guards > rejects a patch outside the mutation boundary`
+- `src/documents/html/htmlMutationEngine.test.ts`: `HTML mutation source-boundary guards > a stale inverse fails closed instead of guessing`
+- `src/documents/html/htmlMutationEngine.test.ts`: `HTML mutation source-boundary guards > rejects a stale exact slice (expectedText guard)`
+- `src/documents/html/htmlMutationEngine.test.ts`: `HTML mutation source-boundary guards > rejects a stale revision`
+
+#### markdown (3; target 3)
+
+- `src/documents/markdown/projection/MarkdownProjection.test.ts`: `MarkdownProjection — parser failure boundary > falls back to raw_block when the parser throws`
+- `src/documents/markdown/core/MarkdownChangeMap.test.ts`: `MarkdownChangeMap — position mapping > agrees with CodeMirror ChangeSet on LF-only randomized cases`
+- `src/documents/markdown/core/MarkdownTextBuffer.test.ts`: `MarkdownTextBuffer — raw/logical decomposition > still rejects a line-ending vector that does not match the logical newlines`
+
+#### frontend-state-license (8; target 8)
+
+- `src/state/updateLicense.test.ts`: `checkForBackgroundUpdate > never reads Keychain-backed lifecycle state or sends license credentials`
+- `src/state/updateLicense.test.ts`: `artifact authorization > uses the signed entitlement, never the activation token, for paid artifacts`
+- `src/state/updateLicense.test.ts`: `artifact authorization > fails closed when a paid update has no signed entitlement`
+- `src/state/updateLicense.test.ts`: `activateUpdateLicense — awaits keyring device-id reconcile (V-A) > activates with the keyring device id, not a throwaway sync UUID, when the keyring resolves before activation fires`
+- `src/state/updateLicense.test.ts`: `activateUpdateLicense — awaits keyring device-id reconcile (V-A) > fails closed if native identity creation does not resolve within the timeout`
+- `src/state/tauriBridge.test.ts`: `readDocument binary stream URLs > uses the opaque stream token instead of the file path for binary asset URLs`
+- `src/state/tauriBridge.test.ts`: `writeDocument source identity > forwards expected source SHA for guarded in-place saves`
+- `src/state/tauriBridge.test.ts`: `commitPdfSave > propagates a WriteConflict rejection (expired/replayed/mismatched token) unmodified`
+
+#### shell (9; target 9)
+
+- `src/app/App.test.tsx`: `App shell workflows > registers the live OS-open listener before draining queued startup paths`
+- `src/app/blockDraftLifecycleRoutes.test.tsx`: `lifecycle routes — shared block-draft contract > save / manual save resolves Done > manual save resolves target draft before canonical write; failed/cancelled stops write`
+- `src/app/blockDraftLifecycleRoutes.test.tsx`: `lifecycle routes — shared block-draft contract > external / source change marks stale > marks draft stale on external file change while preserving draft text and blocking Done`
+- `src/app/useDocumentWatcher.test.ts`: `useDocumentWatcher > defers own watcher event until pending save completes`
+- `src/app/ErrorBoundary.test.tsx`: `ErrorBoundary > shows a reload action instead of unmounting the whole app surface`
+- `src/app/useDocumentSaver.test.ts`: `useDocumentSaver > coalesces concurrent Save As requests for the same document`
+- `src/app/blockDrafts.test.ts`: `block draft registry > deduplicates concurrent Done calls`
+- `src/app/blockDrafts.test.ts`: `block draft registry > keeps a modified committing draft visible and refuses discard until commit settles`
+- `src/app/useDocumentWatcher.test.ts`: `useDocumentWatcher > surfaces an external write that lands inside the self-save echo window (dirty tab)`
+
+#### formats (7; target 7)
+
+- `src/documents/pdf/usePdfSavePlan.lifecycle.test.tsx`: `usePdfSavePlan commit lifecycle > keeps newer annotation edits instead of replacing their document`
+- `src/documents/pdf/macPdfNativeBridge.test.ts`: `mac PDF native bridge > keeps queue usable after a rejected native command`
+- `src/app/useDocumentSaver.test.ts`: `useDocumentSaver > copies a clean PDF byte-for-byte on Save As without invoking a serializer`
+- `src/app/useDocumentSaver.test.ts`: `useDocumentSaver > keeps dirty PDF edits when no serializer is registered`
+- `src/app/useDocumentSaver.test.ts`: `useDocumentSaver > keeps newer PDF edits dirty & avoids Save As tab replacement`
+- `src/app/useDocumentSaver.test.ts`: `useDocumentSaver > suppresses watcher echo for preserved save PDF commits`
+- `src/app/useDocumentSaver.test.ts`: `useDocumentSaver > suppresses watcher echo for preserved same-path-save-as PDF commits`

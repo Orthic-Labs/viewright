@@ -30,6 +30,7 @@
     "scripts/qa-settings-e2e.mjs#runFileAssociationsOutcomes",
     "scripts/qa-settings-e2e.mjs#runNativeSettingsMirror",
     "scripts/qa-settings-e2e.mjs#runNativeLicenseStates",
+    "scripts/qa-settings-e2e.mjs#runNativeLicenseNetworkFailure",
     "scripts/qa-settings-e2e.mjs#runNativeUpdateInstallFailure",
     "scripts/qa-settings-e2e.mjs#runNativeFileAssociations",
     "scripts/qa-chrome-e2e.mjs#runChromeSidebarShell",

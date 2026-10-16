@@ -72,7 +72,7 @@
         "useAriaPropsForRole": "error",
         "useAriaPropsSupportedByRole": "error",
         "useButtonType": "error",
-        "noSvgWithoutTitle": "off",
+        "noSvgWithoutTitle": "error",
         "useKeyWithClickEvents": "off",
         "useSemanticElements": "off"
       },

@@ -835,6 +835,28 @@ export async function runDraftEditorLifecycle(cdp, navigate) {
 const SCRATCH_PATH = "D:\\ViewRight QA\\scratch.txt";
 
 // Plain-text Save, Save As, and refusal to overwrite a file that changed underneath the editor.
+// Lifecycle tail shared by the format journeys: a clean saved tab closes without a prompt, reopening
+// it (Ctrl/Cmd+Shift+T) restores the same path, and the bytes on disk are exactly what Save wrote.
+async function closeCleanAndReopen(s, path, label) {
+  const { ui } = s;
+  const open = `[...document.querySelectorAll('[data-vr-tab-path]')].some((el) => el.dataset.vrTabPath === ${J(path)})`;
+  await s.closeActiveTab();
+  await s.until(`${label} tab closed without a prompt`, `!(${open})`);
+  assert(
+    !(await s.read(`${label} close prompt`, `!!document.querySelector('${CLOSE_ALERT}')`)),
+    `${label}: a clean saved tab asked to save on close`,
+  );
+  await ui.shortcut("t", 10);
+  await s.until(
+    `${label} tab reopened`,
+    `document.querySelector('${TAB}')?.dataset.vrTabPath === ${J(path)}`,
+  );
+  assert(
+    !(await s.toolbarState(`${label} reopened tab`)).includes("Unsaved edits"),
+    `${label}: reopened tab is dirty`,
+  );
+}
+
 export async function runTextSaveWorkflows(cdp, navigate) {
   const s = session(cdp, navigate);
   const { ui } = s;
@@ -867,6 +889,19 @@ export async function runTextSaveWorkflows(cdp, navigate) {
     `!document.querySelector('${TAB}')?.getAttribute('aria-label').includes("Unsaved edits")`,
   );
   receipts.saveWritesLiveText = true;
+
+  // Lifecycle: close the saved tab, reopen it, and the saved bytes and edit are what comes back.
+  const savedBytes = `${baseline} +edited`;
+  await closeCleanAndReopen(s, SCRATCH_PATH, "txt");
+  assert((await s.disk(SCRATCH_PATH)) === savedBytes, "txt reopen changed the saved bytes");
+  await s.until("reopened text editor painted", `!!document.querySelector('${editor}')`);
+  assert(
+    (await s.read("reopened text", `document.querySelector('${editor}')?.textContent ?? ''`)).includes(
+      "+edited",
+    ),
+    "reopened text tab does not show the saved edit",
+  );
+  receipts.txtSaveCloseReopen = true;
 
   // The file changed on disk after load: Save must refuse, keep the edit, and keep the other bytes.
   await s.read(
@@ -994,7 +1029,15 @@ export async function runDocxActiveSaver(cdp, navigate) {
       )) === "Untitled — Unsaved edits",
     "Save touched the other open DOCX",
   );
-  return { status: "pass", first, second, saved: DOCX_TARGET };
+  // Lifecycle: close the saved DOCX, reopen it, and the same bytes and text come back clean.
+  await closeCleanAndReopen(s, DOCX_TARGET, "docx");
+  const reopenedXml = await docxBytes(s, DOCX_TARGET);
+  assert(reopenedXml === xml, "DOCX reopen changed the saved bytes");
+  await s.until(
+    "reopened DOCX shows the saved text",
+    `document.querySelector('${pages}')?.innerText.includes("alpha-doc")`,
+  );
+  return { status: "pass", first, second, saved: DOCX_TARGET, docxSaveCloseReopen: true };
 }
 
 const PDF_PATH = "D:\\ViewRight QA\\linked.pdf";
@@ -1275,6 +1318,15 @@ export async function runHtmlDraftSave(cdp, navigate) {
     "HTML Save altered bytes outside the drafted text",
   );
   receipts.saveResolvesHtmlDraftWithCleanBuffer = true;
+
+  // Lifecycle: close the saved tab, reopen it, and the saved bytes and edit are what comes back.
+  await closeCleanAndReopen(s, HTML_PATH, "html");
+  assert((await s.disk(HTML_PATH)) === written, "HTML reopen changed the saved bytes");
+  await s.until(
+    "reopened HTML shows the saved edit",
+    `(document.querySelector('iframe[title="HTML preview"],iframe[title="Interactive HTML preview"]')?.contentDocument?.body?.textContent ?? '').includes("html-draft-saved")`,
+  );
+  receipts.htmlSaveCloseReopen = true;
 
   await s.boot("html", { settings: AUTOSAVE_SETTINGS });
   await openDraft("html-draft-autosave");

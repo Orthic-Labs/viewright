@@ -1389,6 +1389,147 @@ export async function runNativeLicenseStates(cdp, navigate) {
   return { status: "pass", receipts };
 }
 
+// Licence under network failure. Intended offline behaviour (docs/LICENSE-SERVER.md: "The installed
+// app keeps working without a token"; refresh is explicit, single-attempt): a failed refresh or
+// activation never writes, replaces or deletes the stored licence, never blocks Settings, and a
+// later retry that succeeds recovers.
+export async function runNativeLicenseNetworkFailure(cdp, navigate) {
+  const ui = workflowActions(cdp);
+  const receipts = {};
+  const NETWORK = "network unreachable: connection timed out";
+  const destructive = async () => [
+    ...(await ipcCalls(cdp, "secure_update_license_set")),
+    ...(await ipcCalls(cdp, "secure_update_license_delete")),
+  ];
+  const activateWith = async (label, key) => {
+    await openNativeAbout(cdp, ui);
+    await ui.replace('input[aria-label="Update license key"]', key);
+    await waitFor(
+      cdp,
+      `${label} activate enabled`,
+      `[...document.querySelectorAll('${SETTINGS} button')].some(b=>b.textContent.trim()==='Activate'&&!b.disabled)`,
+    );
+    await ui.button("Activate", SETTINGS);
+    await waitFor(
+      cdp,
+      `${label} activate settled`,
+      `[...document.querySelectorAll('${SETTINGS} button')].some(b=>b.textContent.trim()==='Activate'&&!b.disabled)`,
+    );
+    const text = await dialogText(cdp);
+    same((await destructive()).length, 0, `${label}: licence store writes`);
+    assert(
+      !text.includes("Lifetime updates active"),
+      `${label}: failed activation presented as active: ${text}`,
+    );
+    assert(
+      (await evaluateJson(
+        cdp,
+        `${label} browser licence`,
+        `localStorage.getItem(${JSON.stringify(LICENSE_KEY)})`,
+      )) === null,
+      `${label}: failed activation left a browser-storage licence`,
+    );
+  };
+
+  // Activation: HTTP 503 from the licence server.
+  await withNativeIpc(
+    cdp,
+    navigate,
+    {
+      responses: { license_lifecycle_snapshot: { kind: "free", isPro: false } },
+      http: [{ match: "/v1/licenses/activate", status: 503, json: { ok: false } }],
+      expectedErrors: ["activate"],
+    },
+    async () => {
+      await activateWith("activation 503", "VR-SERVER-DOWN");
+      receipts.activation5xx = true;
+    },
+  );
+
+  // Activation: the request itself fails (offline / timeout surfaced as a transport error).
+  await withNativeIpc(
+    cdp,
+    navigate,
+    {
+      responses: { license_lifecycle_snapshot: { kind: "free", isPro: false } },
+      commands: {
+        "plugin:http|fetch_send": `() => { throw ${JSON.stringify(NETWORK)}; }`,
+      },
+      expectedErrors: ["activate"],
+    },
+    async () => {
+      await activateWith("activation offline", "VR-OFFLINE-KEY");
+      receipts.activationOffline = true;
+    },
+  );
+
+  // Saved lifetime licence, launch offline: the automatic refresh fails, the stored licence is
+  // untouched, the pane stays "needs verification" (not Free, not wiped) with an explicit retry.
+  await withNativeIpc(
+    cdp,
+    navigate,
+    {
+      responses: {
+        secure_update_license_get: SAVED_LIFETIME,
+        license_lifecycle_snapshot: { kind: "free", isPro: false },
+        license_refresh_and_reanchor: { __error: NETWORK },
+      },
+    },
+    async () => {
+      await openNativeAbout(cdp, ui);
+      await textPresent(cdp, "offline needs verification", "Update license needs verification");
+      assert(await hasButton(cdp, "Verify purchase"), "Offline launch lost the Verify purchase retry");
+      assert(
+        !(await dialogText(cdp)).includes("Free public build"),
+        "Offline launch downgraded a saved purchase to Free",
+      );
+      same((await destructive()).length, 0, "offline launch licence store writes");
+      receipts.offlineLaunchKeepsLicense = true;
+    },
+  );
+
+  // Explicit Verify while offline fails without touching the stored licence or blocking Settings;
+  // the retry once the network is back recovers to active.
+  await withNativeIpc(
+    cdp,
+    navigate,
+    {
+      responses: {
+        secure_update_license_get: SAVED_LIFETIME,
+        license_refresh_and_reanchor: { __seq: [{ __error: NETWORK }, null] },
+        license_lifecycle_snapshot: {
+          __after: "license_refresh_and_reanchor",
+          before: { kind: "verification_required", isPro: false, confirmationDueAtUnix: 1_800_000_000 },
+          after: { kind: "active_lifetime", isPro: true },
+        },
+      },
+    },
+    async () => {
+      await openNativeAbout(cdp, ui);
+      await textPresent(cdp, "verify offered", "Verify purchase");
+      await ui.button("Verify purchase", SETTINGS);
+      await waitFor(
+        cdp,
+        "failed verify settled",
+        `[...document.querySelectorAll('${SETTINGS} button')].every(b=>!b.disabled)`,
+      );
+      same((await ipcCalls(cdp, "license_refresh_and_reanchor")).length, 1, "first verify attempt");
+      same((await destructive()).length, 0, "failed verify licence store writes");
+      assert(
+        (await dialogText(cdp)).includes("network unreachable"),
+        "Failed verify showed no non-blocking status message",
+      );
+      // Settings stays usable and the retry is still offered (the stored licence was not wiped).
+      assert(await hasButton(cdp, "Verify purchase"), "Retry disappeared after a failed verify");
+      await ui.button("Verify purchase", SETTINGS);
+      await textPresent(cdp, "verify recovered", "Lifetime updates active on this device");
+      same((await destructive()).length, 0, "recovered verify licence store writes");
+      receipts.offlineVerifyKeepsLicenseAndRecovers = true;
+    },
+  );
+  return { status: "pass", receipts };
+}
+
 export async function runNativeUpdateInstallFailure(cdp, navigate) {
   const ui = workflowActions(cdp);
   const update = {

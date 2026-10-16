@@ -103,24 +103,31 @@ const processor = unified()
   .use(remarkMath)
   .use(remarkSmartypants);
 
-// Small LRU cache of parsed trees keyed by source. A document's mounted consumers can request the
-// same tree for rendering and derived metadata; the cache lets them share that work. Consumers
-// (buildBlocks/renderNodes/heading slugs) only READ the tree, so sharing one instance is safe.
-const treeCache = new Map<string, Root>();
-const TREE_CACHE_MAX = 8;
+// Byte-bounded LRU cache of parsed trees keyed by source. A document's mounted consumers can
+// request the same tree for rendering and derived metadata; the cache lets them share that work.
+// Consumers (buildBlocks/renderNodes/heading slugs) only READ the tree, so sharing one instance is
+// safe. Cost is the source's UTF-16 byte size (the key string dominates and the tree scales with
+// it). The most recent entry is always kept, even if it alone exceeds the budget.
+const treeCache = new Map<string, { tree: Root; bytes: number }>();
+export const TREE_CACHE_MAX_BYTES = 8 * 1024 * 1024;
+let treeCacheBytes = 0;
 
 export function parseToTree(source: string): Root {
   const cached = treeCache.get(source);
   if (cached) {
     treeCache.delete(source);
     treeCache.set(source, cached); // bump LRU recency
-    return cached;
+    return cached.tree;
   }
   const tree = processor.runSync(processor.parse(source)) as Root;
-  treeCache.set(source, tree);
-  if (treeCache.size > TREE_CACHE_MAX) {
+  const bytes = source.length * 2;
+  treeCache.set(source, { tree, bytes });
+  treeCacheBytes += bytes;
+  while (treeCacheBytes > TREE_CACHE_MAX_BYTES && treeCache.size > 1) {
     const oldest = treeCache.keys().next().value;
-    if (oldest !== undefined) treeCache.delete(oldest);
+    if (oldest === undefined) break;
+    treeCacheBytes -= treeCache.get(oldest)?.bytes ?? 0;
+    treeCache.delete(oldest);
   }
   return tree;
 }
@@ -135,8 +142,13 @@ export function getMarkdownParseCacheEntryCount(): number {
   return treeCache.size;
 }
 
+export function getMarkdownParseCacheBytes(): number {
+  return treeCacheBytes;
+}
+
 export function clearMarkdownParseCache(): void {
   treeCache.clear();
+  treeCacheBytes = 0;
 }
 
 export type { Block };

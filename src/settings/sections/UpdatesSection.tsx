@@ -125,11 +125,10 @@ export function UpdatesSection() {
       setLifecycle(await verifyUpdateLicensePurchase());
       setLicense(await loadUpdateLicense());
     } catch (error) {
-      setLifecycle({
-        kind: "storage_error",
-        isPro: false,
-        message: parseViewRightError(error).message,
-      });
+      // A failed verification (offline, server error) must not change the entitlement on screen:
+      // keep the previous lifecycle verdict and only surface the error as its message.
+      const message = parseViewRightError(error).message;
+      setLifecycle((previous) => ({ ...previous, message }));
     } finally {
       setLicenseBusy(false);
     }
