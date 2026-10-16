@@ -214,7 +214,7 @@ fn start_test_mode() {
     let mode = test_mode::init_or_exit(
         "ViewRight",
         &test_mode::Variables {
-            service: rightkit_qa_driver::embedded::ENV_SERVICE,
+            service: rightkit_qa::embedded::ENV_SERVICE,
             data_dir: app_paths::QA_DATA_DIR_VAR,
         },
     );
@@ -322,7 +322,7 @@ pub fn run() {
     // isolated data dir); otherwise there is no plugin and no listener.
     #[cfg(vr_control_plugin)]
     if qa_surface_enabled() {
-        let control = rightkit_qa_driver::embedded::Control::<tauri::Wry>::new();
+        let control = rightkit_qa::embedded::Control::<tauri::Wry>::new();
         // Read-only frames of the native window buttons (tests/shell.rs checks the sidebar inset).
         #[cfg(target_os = "macos")]
         let control = control.command("viewright.traffic_lights", |app, _args| {
