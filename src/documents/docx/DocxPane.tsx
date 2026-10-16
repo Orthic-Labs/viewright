@@ -16,7 +16,7 @@ import { ViewRightDocxToolbar } from "./ViewRightDocxToolbar";
 import type { DocxMenuApi } from "./menuApi";
 import type { SearchProvider } from "../types";
 import { createDocxFindController, type DocxFindController } from "./docxFind";
-import { detectBlankDocxRender } from "./docxFallback";
+import { describeDocxPaint, detectBlankDocxRender } from "./docxFallback";
 import { base64ToBuffer } from "./blankDocx";
 import { docxPrintMarkup } from "./docxPrint";
 import { printHtmlMarkup } from "../../app/documentPrinting";
@@ -218,6 +218,14 @@ export function DocxPane({
         const fallback = detectBlankDocxRender(paneRef.current, sourceText);
         const hasPages = !!paneRef.current?.querySelector(".layout-page");
         if (fallback || hasPages || attempt >= 6) {
+          // Blank-render evidence: record what the vendor paint path produced whenever the
+          // fallback engages or no page ever painted (vendor swallows layout errors).
+          if (fallback || !hasPages) {
+            logError(
+              "docx:blank-render",
+              `${documentPath} chars=${sourceText.length} attempt=${attempt} ${describeDocxPaint(paneRef.current)}`,
+            );
+          }
           setTextFallback(fallback);
           return;
         }
@@ -225,7 +233,7 @@ export function DocxPane({
       };
       fallbackTimerRef.current = window.setTimeout(() => checkFallback(1), 1200);
     },
-    [registerSearchProvider],
+    [registerSearchProvider, documentPath],
   );
   useEffect(
     () => () => {

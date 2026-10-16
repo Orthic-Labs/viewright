@@ -135,6 +135,19 @@ export async function runHtmlAuthoring(cdp, navigate) {
     '<table id="grid"><tbody><tr><td colspan="2">A1</td><td id="author-target">Original café</td></tr><tr><td>B1</td><td>B2</td><td>B3</td></tr></tbody></table>';
   const rowSpan =
     '<table id="grid"><tbody><tr><td rowspan="2">R1</td><td id="author-target">Original café</td></tr><tr><td>C2</td></tr></tbody></table>';
+  // Locked-island survival: a container holding an unrepresentable child (custom element) stays
+  // editable, and the child's source bytes are identical after the two-patch plan and after undo.
+  const lockedChild = "<custom-widget data-k='1'><b>keep</b></custom-widget>";
+  cases.push(
+    {
+      name: "wrap-sibling-of-locked-island",
+      body: `<div id="box">${target}${lockedChild}</div>`,
+      after: `<div id="box"><div>${target}</div>${lockedChild}</div>`,
+      menu: "More",
+      action: "Wrap block",
+      render: "#box > div > p#author-target",
+    },
+  );
   cases.push(
     {
       name: "unwrap-nested-block",

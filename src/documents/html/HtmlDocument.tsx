@@ -5,7 +5,6 @@ import {
   useRef,
   useState,
   type RefObject,
-  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
 import type { EditorView } from "@codemirror/view";
@@ -22,13 +21,11 @@ import { scrollPosIntoView } from "../txt/cmScroll";
 import { previewBootHtml } from "./htmlInline";
 import { useSiteRootGrant } from "./useSiteRootGrant";
 import { logEvent, logError } from "../../state/diagnostics";
-import { toast, type ToastAction } from "@rightkit/platform-ui/headless";
+import { toast } from "@rightkit/platform-ui/headless";
 import { printIsolatedHtmlMarkup } from "../../app/documentPrinting";
-import { errorMessage } from "../../state/errors";
 import { useSettings } from "../../settings/settings";
 import type { HtmlPageBuffer } from "./sessionTypes";
 import { BlockedLinkPrompt } from "./HtmlDocumentChrome";
-import { PreviewChrome } from "../PreviewChrome";
 import { type Viewport, viewportForPreviewWidth, viewportWidthPx } from "../previewViewport";
 import { useHtmlNavigation } from "./useHtmlNavigation";
 import { useHtmlPreviewFind } from "./useHtmlPreviewFind";
@@ -42,15 +39,16 @@ import { useHtmlInframeTarget } from "./useHtmlInframeTarget";
 import {
   findSourceRange,
   parseAndMapSource,
-  decodeHtmlEntities,
+  resolveSafeBlockTarget,
   type HtmlInspectTarget,
+  type HtmlSafeBlockTarget,
   type SourceRange,
 } from "./sourceMap";
-import { rightDrawerWidth } from "../splitResizeMath";
 import { useHtmlDocumentBridge } from "./HtmlDocumentBridge";
 import { HtmlDocumentView } from "./HtmlDocumentView";
 import { HtmlDocumentSource } from "./HtmlDocumentSource";
 import { HtmlDocumentEdit } from "./HtmlDocumentEdit";
+import { HtmlAddressRow, HtmlLinkStatus, HtmlRichEditRow, HtmlSiteRootNotice } from "./HtmlDocumentToolbars";
 import { scheduleAfterPaint } from "../../app/deferredMount";
 import { useCloseFindOnSurfaceChange } from "../../app/useCloseFindOnSurfaceChange";
 import {
@@ -58,50 +56,13 @@ import {
   type HtmlEditorToolbarState,
   type HtmlSafeBlockEditorHandle,
 } from "./HtmlSafeBlockEditor";
-import { HtmlBlockEditToolbar } from "./HtmlBlockEditToolbar";
-import { HtmlRichEditToolbar } from "./HtmlRichEditToolbar";
-import { Sep } from "../toolbarPrimitives";
-import { resolveSafeBlockTarget, sourceChecksum, type HtmlSafeBlockTarget } from "./sourceMap";
-import {
-  trackHtmlDocumentMount,
-  trackHtmlObserver,
-  trackHtmlUnmount,
-} from "./htmlResourceLifecycle";
+import { trackHtmlDocumentMount, trackHtmlObserver, trackHtmlUnmount } from "./htmlResourceLifecycle";
 import { useOptionalBlockDrafts } from "../../app/BlockDraftContext";
 import { createBlockDraftRegistry } from "../../app/blockDrafts";
-import {
-  incHistoryEntries,
-  incIframeLoads,
-  incPreviewGenerations,
-  incSourceWrites,
-} from "../perfEventCounters";
-import {
-  HtmlMutationError,
-  commitHtmlMutation,
-  type HtmlMutationPlan,
-} from "./htmlMutationEngine";
-import { resolveMutationPlan } from "./htmlMutationResolver";
-import {
-  HtmlOperationError,
-  deleteNodePlan,
-  insertSiblingPlan,
-  moveSiblingPlan,
-  imageInsertPlan,
-  imageReplacePlan,
-  planStructuralOp,
-  removeLinkPlan,
-  resolveInlineAnchor,
-  setAttributePlan,
-  removeAttributePlan,
-  locateElement,
-  setLinkPlan,
-  unwrapPlan,
-  wrapPlan,
-  type RichBlockOp,
-  type StructuralAction,
-  type StructuralSurface,
-} from "./htmlOperationPlanner";
-import { DocBar } from "../../app/shell/docBar";
+import { useHtmlPageBuffer } from "./useHtmlPageBuffer";
+import { useHtmlSafeBlockEntry } from "./useHtmlSafeBlockEntry";
+import { useHtmlBlockOps, useRecordBlockCommit } from "./useHtmlBlockOps";
+import { useHtmlSourceDrawerResize } from "./useHtmlSourceDrawerResize";
 
 // Compare two HTML strings ignoring inline <style> contents: a CSS-only edit yields equal results,
 // so the live preview can hot-apply that CSS instead of doing a (script-restarting) full rebuild.
@@ -114,8 +75,6 @@ function structuralPart(html: string): string {
 // the ~100ms threshold where a change still feels caused by your typing that it read as lag. CSS-only
 // edits never reach here; the bridge hot-applies those with no rebuild at all.
 const LIVE_PREVIEW_DEBOUNCE_MS = 120;
-/** Matches the error toast lifetime: a refusal repeated while its toast is still visible is not re-shown. */
-const BLOCK_TOAST_REPEAT_MS = 6_000;
 
 function initialSourceDrawerOpen(): boolean {
   if (typeof window === "undefined") return false;
@@ -289,7 +248,6 @@ export function HtmlDocument({
   // The first snapshot is committed in an effect. Keep the builder dormant until that effect has run:
   // otherwise React runs the builder once with the empty boot value and again with the real document.
   const [initialAppliedReady, setInitialAppliedReady] = useState(false);
-  const [drawerWidth, setDrawerWidth] = useState(460); // px; user-draggable via the splitter
   const [sourceFullscreen, setSourceFullscreen] = useState(false);
   const [viewportMode, setViewportMode] = useState<ViewportMode>("auto");
   // Mask the Interactive<->Safe swap with an opaque ink layer (effect below, once `mode` is in scope).
@@ -377,32 +335,7 @@ export function HtmlDocument({
     };
   }, []);
 
-  // Drag the splitter to resize the source drawer (its width is measured from the row's right edge).
-  const startResize = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    const container = splitRef.current;
-    if (!container) return;
-    const bounds = container.getBoundingClientRect();
-    let frame = 0;
-    let pointerX = e.clientX;
-    const onMove = (ev: PointerEvent) => {
-      pointerX = ev.clientX;
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        setDrawerWidth(rightDrawerWidth(bounds, pointerX));
-      });
-    };
-    const onUp = () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
-      if (frame) cancelAnimationFrame(frame);
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onUp);
-  }, []);
+  const { drawerWidth, startResize } = useHtmlSourceDrawerResize(splitRef);
 
   // Legacy persisted visual values degrade to Interactive; both rendered modes use scoped editing.
   const [fallbackView, setFallbackView] = useState<ViewMode | null>(null);
@@ -517,73 +450,25 @@ export function HtmlDocument({
     postInteractiveZoomReset(iframeRef.current, sessionId);
   }, [sessionId]);
 
-  const onEntry = activePath === entryPath;
-  // Live, editable source for the active page: the entry's shared text, else its sub-page buffer.
-  // A rendered-pane (double-click) commit writes through `onChange` into the app's edit store, which
-  // deliberately mutates a ref WITHOUT re-rendering App — keystrokes must not repaint heavy viewers.
-  // The upshot is that the `text` prop this pane receives stays frozen at the pre-edit bytes, so the
-  // snapshot effect below would read those stale bytes, find a checksum that disagrees with the
-  // revision it just rendered, and overwrite the edit with the original. Hold our own committed
-  // source as the entry buffer until the prop catches up.
-  //
-  // Sub-pages never needed this: `onPageChange` updates app STATE, so `pageBuffers` re-renders with
-  // the edit already in it.
-  const [committedSource, setCommittedSource] = useState<string | null>(null);
-  // Any real change to `text` — disk reload, the watcher, a discard, or simply the store catching up
-  // — is authority and supersedes the local commit. Adjusted during render rather than in an effect
-  // so the override is gone in the SAME pass that delivers the new prop; an effect would leave one
-  // commit where the new bytes and the stale override are both live.
-  const [seenText, setSeenText] = useState(text);
-  if (text !== seenText) {
-    setSeenText(text);
-    if (committedSource !== null) setCommittedSource(null);
-  }
-  const activeBuffer = onEntry
-    ? (committedSource ?? text)
-    : (pageBuffers[activePath]?.edited ?? "");
-  /**
-   * Route one page-source commit (rendered-pane Done, undo, redo) to whoever owns that page's
-   * buffer. The entry additionally parks the bytes locally — see `committedSource` above — so the
-   * edit survives until the frozen `text` prop catches up.
-   */
-  const commitSource = useCallback(
-    (nextSource: string) => {
-      if (onEntry) {
-        setCommittedSource(nextSource);
-        onChange(nextSource);
-      } else onPageChange(entryPath, activePath, nextSource);
-    },
-    [activePath, entryPath, onChange, onEntry, onPageChange],
-  );
-  const activeBufferRef = useRef(activeBuffer);
-  activeBufferRef.current = activeBuffer;
-  // Sub-page buffers own a monotonic revision token. Entry pages still use their shared source
-  // checksum because App's entry edit store is the canonical owner. Keep a local counter in sync
-  // so a sequence of visual commits cannot reuse one token before debounced page props publish.
-  const pageRevision = onEntry ? undefined : (pageBuffers[activePath]?.revision ?? 0);
-  const pageRevisionRef = useRef({ path: activePath, value: pageRevision ?? 0 });
-  if (pageRevisionRef.current.path !== activePath) {
-    pageRevisionRef.current = { path: activePath, value: pageRevision ?? 0 };
-  } else if (pageRevision !== undefined && pageRevision > pageRevisionRef.current.value) {
-    pageRevisionRef.current.value = pageRevision;
-  }
-  const revisionForSource = useCallback(
-    (source: string) =>
-      onEntry
-        ? sourceChecksum(source)
-        : source === activeBufferRef.current
-          ? pageRevisionRef.current.value
-          : pageRevisionRef.current.value + 1,
-    [onEntry],
-  );
-  const commitPageMutation = useCallback(
-    (source: string, plan: HtmlMutationPlan) => {
-      const committed = commitHtmlMutation(source, plan, { revisionOf: revisionForSource });
-      if (!onEntry) pageRevisionRef.current.value += 1;
-      return committed;
-    },
-    [onEntry, revisionForSource],
-  );
+  const {
+    onEntry,
+    activeBuffer,
+    activeBufferRef,
+    activeDirty,
+    subLoaded,
+    setCommittedSource,
+    commitSource,
+    revisionForSource,
+    commitPageMutation,
+  } = useHtmlPageBuffer({
+    entryPath,
+    activePath,
+    text,
+    pageBuffers,
+    dirtyPagePaths,
+    onChange,
+    onPageChange,
+  });
   // Cold-tab handoff: restore/park coherent rendered bytes + revision on remount/unmount.
   useHtmlColdState({
     entryPath,
@@ -594,451 +479,57 @@ export function HtmlDocument({
     setApplied,
     setInitialAppliedReady,
   });
-  // Block-selection refusals repeat on every click; show one notice per message rather than a stack.
-  const lastBlockToastRef = useRef<{ message: string; at: number } | null>(null);
-  const blockSelectionToast = useCallback((message: string, action?: ToastAction) => {
-    const now = Date.now();
-    const last = lastBlockToastRef.current;
-    if (last && last.message === message && now - last.at < BLOCK_TOAST_REPEAT_MS) return;
-    lastBlockToastRef.current = { message, at: now };
-    toast(message, action ? { kind: "error", action } : "error");
-  }, []);
-  // Ambiguous or runtime-only targets have no exact Safe block, so Source is the editor left. Open it
-  // at the best-known offset with the same stash-then-reveal handoff the inspect path uses.
-  const openSourceAtRange = useCallback(
-    (range: ReturnType<typeof findSourceRange>) => {
-      if (drawer) {
-        if (range) revealSourceRange(range);
-        return;
-      }
-      pendingInspectRangeRef.current = range;
-      setDrawerOpen(true);
-    },
-    [drawer, revealSourceRange],
-  );
-  const openSourceAtTarget = useCallback(
-    (target: HtmlSafeBlockTarget) =>
-      openSourceAtRange(findSourceRange(parseAndMapSource(activeBufferRef.current), target)),
-    [openSourceAtRange],
-  );
-  // Interactive double-click on content outside any editable block: fixed notice only, no target.
-  const handleEditRefused = useCallback(
-    (pagePath: string) => {
-      if (readOnly || pagePath !== activePath) return;
-      blockSelectionToast("This content can only be edited in Source", {
-        label: "Edit in Source",
-        run: () => openSourceAtRange(null),
-      });
-    },
-    [activePath, blockSelectionToast, openSourceAtRange, readOnly],
-  );
-  const openSafeBlockTarget = useCallback(
-    (target: HtmlSafeBlockTarget) => {
-      if (drawer) {
-        toast("Close Source before entering HTML rich edit.", "error");
-        sourceEditorRef.current?.focus();
-        return false;
-      }
-      if (target.pagePath !== activePath) return false;
-      const match = resolveSafeBlockTarget(activeBufferRef.current, target);
-      if (!match) {
-        blockSelectionToast("This content can only be edited in Source", {
-          label: "Edit in Source",
-          run: () => openSourceAtTarget(target),
-        });
-        return false;
-      }
-      const identity = { documentPath: entryPath, pagePath: activePath };
-      const existingDraft = blockDrafts.get(identity);
-      if (existingDraft) {
-        const existingRange = existingDraft.sourceRange;
-        const sameTarget =
-          !!existingRange &&
-          existingRange.start === match.range.start &&
-          existingRange.end === match.range.end;
-        if (sameTarget) setSafeTarget(target);
-        else {
-          blockSelectionToast("Finish the current HTML edit before selecting another block.");
-          richEditRef.current?.focus();
-        }
-        return sameTarget;
-      }
-      const started = blockDrafts.begin({
-        identity,
-        blockKind: `html:${match.tagName}`,
-        originalRevision: revisionForSource(activeBufferRef.current),
-        sourceRange: match.range,
-        sourceChecksum: match.checksum,
-        originalText: activeBufferRef.current.slice(match.innerRange.start, match.innerRange.end),
-        selectionBookmark: target.textSelection
-          ? { kind: "html-text", ...target.textSelection }
-          : undefined,
-        discard: () => {},
-        commit: (snapshot) => {
-          if (!mountedRef.current)
-            return { ok: false, kind: "stale", reason: "Document closed before block commit." };
-          const current = activeBufferRef.current;
-          const range = snapshot.sourceRange;
-          if (!range)
-            return { ok: false, kind: "error", reason: "Block has no source range to commit." };
-          const currentMatch = resolveSafeBlockTarget(current, target);
-          if (!currentMatch || currentMatch.checksum !== snapshot.sourceChecksum)
-            return {
-              ok: false,
-              kind: "stale",
-              reason: "Block no longer maps uniquely to Safe preview.",
-            };
-          // Done path: the operation-aware resolver expresses the inner-range edit (and optional
-          // block rename) as one minimal-patch plan that preserves untouched authored nodes;
-          // commitHtmlMutation owns every invariant (revision, slices, containment, parse,
-          // structure, shell, inverse).
-          const resolution = resolveMutationPlan(
-            current,
-            {
-              kind: "replaceText",
-              target: currentMatch.range,
-              newInnerHtml: snapshot.currentText,
-              targetTag: snapshot.targetTag ?? undefined,
-            },
-            snapshot.originalRevision,
-          );
-          if (!resolution.ok) return { ok: false, kind: "error", reason: resolution.reason };
-          const plan: HtmlMutationPlan = resolution.plan;
-          let committed: { source: string; inversePlan: HtmlMutationPlan };
-          try {
-            committed = commitPageMutation(current, plan);
-          } catch (error) {
-            // A revision or exact-slice mismatch means the source moved under the draft — stale.
-            if (
-              error instanceof HtmlMutationError &&
-              (error.code === "stale-revision" || error.code === "expected-text-mismatch")
-            )
-              return {
-                ok: false,
-                kind: "stale",
-                reason: "Source changed while this block was open.",
-              };
-            return {
-              ok: false,
-              kind: "error",
-              reason: error instanceof Error ? error.message : String(error),
-            };
-          }
-          // Publish the fresh bytes for any chained operation (structural action) that must plan
-          // against the post-commit source before the buffer state update re-renders.
-          lastBlockCommitSourceRef.current = committed.source;
-          blockHistoryRef.current.push({
-            pagePath: activePath,
-            plan,
-            inversePlan: committed.inversePlan,
-          });
-          // Keep only last 50 per page to bound memory.
-          if (blockHistoryRef.current.length > 50) blockHistoryRef.current.shift();
-          // New committed edit invalidates redo stack
-          redoHistoryRef.current = redoHistoryRef.current.filter((e) => e.pagePath !== activePath);
-          commitSource(committed.source);
-          // Mark the committed revision as already-rendered BEFORE setApplied so a later save of the
-          // same bytes is a no-op instead of a reload (renderedRevision is sole owner).
-          renderedRevisionRef.current = sourceChecksum(committed.source);
-          setApplied(committed.source);
-          incSourceWrites(1);
-          incHistoryEntries(1);
-          incPreviewGenerations(1);
-          incIframeLoads(1);
-          return { ok: true };
-        },
-      });
-      if (started.ok) {
-        // Retire previous session's deferred close before opening another draft.
-        // Its timer/source rebuild must never close this new editor.
-        const pendingClose = pendingEditorCloseRef.current;
-        if (pendingClose) window.clearTimeout(pendingClose.timer);
-        pendingEditorCloseRef.current = null;
-        setSafeTarget(target);
-      }
-      return started.ok;
-    },
-    [
-      activePath,
-      blockDrafts,
-      blockSelectionToast,
-      commitPageMutation,
-      commitSource,
-      drawer,
+  const recordBlockCommit = useRecordBlockCommit({
+    activePath,
+    blockHistoryRef,
+    redoHistoryRef,
+    renderedRevisionRef,
+    commitSource,
+    setApplied,
+  });
+  const { handleSafeBlockTarget, handleEditRefused } = useHtmlSafeBlockEntry({
+    readOnly,
+    mode,
+    drawer,
+    entryPath,
+    activePath,
+    blockDrafts,
+    mountedRef,
+    activeBufferRef,
+    sourceEditorRef,
+    pendingInspectRangeRef,
+    richEditRef,
+    pendingEditorCloseRef,
+    pendingSafeTargetRef,
+    restoreInteractiveAfterEditRef,
+    lastBlockCommitSourceRef,
+    onChangeView,
+    setFallbackView,
+    setDrawerOpen,
+    setSafeTarget,
+    revealSourceRange,
+    restoreInteractiveAfterTransientEdit,
+    revisionForSource,
+    commitPageMutation,
+        recordBlockCommit,
+  });
+  // Contextual structural/rich operations from the block editor (one atomic transaction each).
+  const { runBlockStructuralOp, runBlockRichOp, canRunRichOp, canRunStructuralOp, propertyAttributes } =
+    useHtmlBlockOps({
       entryPath,
-      openSourceAtTarget,
-      revisionForSource,
-    ],
-  );
-
-  // Interactive content is scripted & immutable. A double-click is an edit request only: switch
-  // to Safe first, then create the draft against Safe's in-frame DOM. This keeps no editor, draft,
-  // or parent overlay alive over a running page.
-  const handleSafeBlockTarget = useCallback(
-    (target: HtmlSafeBlockTarget) => {
-      // Read mode: block editing is an authoring surface — ignore the double-click entirely.
-      if (readOnly) return;
-      if (mode === "interactive") {
-        restoreInteractiveAfterEditRef.current = true;
-        pendingSafeTargetRef.current = target;
-        if (onChangeView) onChangeView("preview");
-        else setFallbackView("preview");
-        return;
-      }
-      openSafeBlockTarget(target);
-    },
-    [mode, onChangeView, openSafeBlockTarget, readOnly],
-  );
-  useEffect(() => {
-    const target = pendingSafeTargetRef.current;
-    if (mode !== "preview" || !target) return;
-    pendingSafeTargetRef.current = null;
-    // Announce the switch once, and only when the block editor opened; a refused target restores
-    // Interactive and shows its own notice instead.
-    if (!openSafeBlockTarget(target)) restoreInteractiveAfterTransientEdit();
-    else toast("Switched to Safe view to edit. Scripts do not run.", "info");
-  }, [mode, openSafeBlockTarget, restoreInteractiveAfterTransientEdit]);
-
-  // Contextual structural operations from the block editor's properties surface (Stage 6). One
-  // transaction per logical operation: the open draft text commits first if it was modified (the
-  // registry commit already routes through the transaction engine), then the structural plan is
-  // resolved against the committed source and applied as its own atomic transaction + history
-  // entry. The rendered locator is re-resolved with its text fingerprint relaxed — the user may
-  // have just edited that text — leaving the child path + tag + class identity as the locator.
-  const runBlockStructuralOp = useCallback(
-    async (surface: StructuralSurface, action: StructuralAction) => {
-      if (!mountedRef.current) return;
-      const identity = { documentPath: entryPath, pagePath: activePath };
-      if (!blockDrafts.get(identity) || !safeTarget) return;
-      // Only a commit issued BY THIS invocation may supply fresh bytes; a value left over from an
-      // earlier operation must never leak into a later one.
-      lastBlockCommitSourceRef.current = null;
-      if (blockDrafts.hasModifiedDraft(identity)) {
-        const result = await blockDrafts.resolve(identity, "manual-save", "done");
-        if (result.outcome !== "done") return; // commit rejected — source untouched, editor stays
-      } else {
-        blockDrafts.discard(identity);
-      }
-      closeInlineEditor();
-      // The draft-commit path parks the committed source in lastBlockCommitSourceRef because the
-      // buffer state update is async; planning the structural op against the pre-edit buffer here
-      // would overwrite the just-committed text edit.
-      const current = lastBlockCommitSourceRef.current ?? activeBufferRef.current;
-      lastBlockCommitSourceRef.current = null;
-      const locator: HtmlSafeBlockTarget = {
-        ...safeTarget,
-        // tag|id|class prefix only — the text segment changes with the edit.
-        fingerprint: [
-          safeTarget.tagName ?? "",
-          safeTarget.id ?? "",
-          (safeTarget.classNames ?? []).join(" "),
-        ].join("|"),
-      };
-      const reResolved = resolveSafeBlockTarget(current, locator);
-      if (!reResolved) {
-        toast("The block changed shape; click it again to edit.", "error");
-        return;
-      }
-      let plan: HtmlMutationPlan;
-      try {
-        plan = planStructuralOp(
-          current,
-          surface,
-          action,
-          reResolved.range,
-          revisionForSource(current),
-        );
-      } catch (error) {
-        toast(errorMessage(error), "error");
-        return;
-      }
-      let committed: { source: string; inversePlan: HtmlMutationPlan };
-      try {
-        committed = commitPageMutation(current, plan);
-      } catch (error) {
-        toast(errorMessage(error), "error");
-        return;
-      }
-      blockHistoryRef.current.push({
-        pagePath: activePath,
-        plan,
-        inversePlan: committed.inversePlan,
-      });
-      if (blockHistoryRef.current.length > 50) blockHistoryRef.current.shift();
-      redoHistoryRef.current = redoHistoryRef.current.filter((e) => e.pagePath !== activePath);
-      commitSource(committed.source);
-      renderedRevisionRef.current = sourceChecksum(committed.source);
-      setApplied(committed.source);
-      incSourceWrites(1);
-      incHistoryEntries(1);
-      incPreviewGenerations(1);
-      incIframeLoads(1);
-    },
-    [
       activePath,
+      activeBuffer,
+      activeBufferRef,
+      mountedRef,
       blockDrafts,
-      closeInlineEditor,
-      commitPageMutation,
-      commitSource,
-      entryPath,
-      revisionForSource,
       safeTarget,
-    ],
-  );
-
-  // Structural + attribute operations on the selected block (or its inline anchor). One atomic
-  // transaction each, resolved against the committed source and applied through the SAME
-  // commitHtmlMutation authority as every other visual edit — no second commit path.
-  const runBlockRichOp = useCallback(
-    async (op: RichBlockOp) => {
-      if (!mountedRef.current) return;
-      const identity = { documentPath: entryPath, pagePath: activePath };
-      if (!blockDrafts.get(identity) || !safeTarget) return;
-      lastBlockCommitSourceRef.current = null;
-      if (blockDrafts.hasModifiedDraft(identity)) {
-        const result = await blockDrafts.resolve(identity, "manual-save", "done");
-        if (result.outcome !== "done") return; // commit rejected — source untouched, editor stays
-      } else {
-        blockDrafts.discard(identity);
-      }
-      closeInlineEditor();
-      const current = lastBlockCommitSourceRef.current ?? activeBufferRef.current;
-      lastBlockCommitSourceRef.current = null;
-      const locator: HtmlSafeBlockTarget = {
-        ...safeTarget,
-        fingerprint: [
-          safeTarget.tagName ?? "",
-          safeTarget.id ?? "",
-          (safeTarget.classNames ?? []).join(" "),
-        ].join("|"),
-      };
-      const reResolved = resolveSafeBlockTarget(current, locator);
-      if (!reResolved) {
-        toast("The block changed shape; click it again to edit.", "error");
-        return;
-      }
-      let plan: HtmlMutationPlan;
-      try {
-        const revision = revisionForSource(current);
-        switch (op.kind) {
-          case "wrap":
-            plan = wrapPlan(current, reResolved.range, "div", revision);
-            break;
-          case "unwrap":
-            plan = unwrapPlan(current, reResolved.range, revision);
-            break;
-          case "deleteNode":
-            plan = deleteNodePlan(current, reResolved.range, revision);
-            break;
-          case "moveUp":
-            plan = moveSiblingPlan(current, reResolved.range, "up", revision);
-            break;
-          case "moveDown":
-            plan = moveSiblingPlan(current, reResolved.range, "down", revision);
-            break;
-          case "insertSibling":
-            plan = insertSiblingPlan(current, reResolved.range, op.tag, op.position, revision);
-            break;
-          case "setAttribute":
-            // An image click opens its containing safe block for transient editing, but Properties
-            // belongs to authored `<img>` itself. Resolve its reported source identity against
-            // canonical bytes before planning so container attributes remain untouched.
-            if (safeTarget.src !== undefined) {
-              const image = resolveInlineAnchor(current, reResolved.range, { src: safeTarget.src });
-              if (!image || image.kind !== "image")
-                throw new HtmlOperationError(
-                  "target-unresolved",
-                  "The image no longer resolves uniquely in source.",
-                );
-              plan = setAttributePlan(current, image.element.range, op.name, op.value, revision);
-            } else plan = setAttributePlan(current, reResolved.range, op.name, op.value, revision);
-            break;
-          case "removeAttribute":
-            if (safeTarget.src !== undefined) {
-              const image = resolveInlineAnchor(current, reResolved.range, { src: safeTarget.src });
-              if (!image || image.kind !== "image")
-                throw new HtmlOperationError(
-                  "target-unresolved",
-                  "The image no longer resolves uniquely in source.",
-                );
-              plan = removeAttributePlan(current, image.element.range, op.name, revision);
-            } else plan = removeAttributePlan(current, reResolved.range, op.name, revision);
-            break;
-          case "setLink": {
-            const anchor = resolveInlineAnchor(current, reResolved.range, {
-              href: safeTarget.href,
-            });
-            if (!anchor || anchor.kind !== "link")
-              throw new HtmlOperationError(
-                "target-unresolved",
-                "The link no longer resolves uniquely in source.",
-              );
-            plan = setLinkPlan(current, anchor.element.range, op.href, revision);
-            break;
-          }
-          case "removeLink": {
-            const anchor = resolveInlineAnchor(current, reResolved.range, {
-              href: safeTarget.href,
-            });
-            if (!anchor || anchor.kind !== "link")
-              throw new HtmlOperationError(
-                "target-unresolved",
-                "The link no longer resolves uniquely in source.",
-              );
-            plan = removeLinkPlan(current, anchor.element.range, revision);
-            break;
-          }
-          case "imageReplace": {
-            const anchor = resolveInlineAnchor(current, reResolved.range, { src: safeTarget.src });
-            if (!anchor || anchor.kind !== "image")
-              throw new HtmlOperationError(
-                "target-unresolved",
-                "The image no longer resolves uniquely in source.",
-              );
-            plan = imageReplacePlan(current, anchor.element.range, op.src, revision);
-            break;
-          }
-          case "imageInsert":
-            plan = imageInsertPlan(current, reResolved.range, op.src, op.position, revision);
-            break;
-        }
-      } catch (error) {
-        toast(errorMessage(error), "error");
-        return;
-      }
-      let committed: { source: string; inversePlan: HtmlMutationPlan };
-      try {
-        committed = commitPageMutation(current, plan);
-      } catch (error) {
-        toast(errorMessage(error), "error");
-        return;
-      }
-      blockHistoryRef.current.push({
-        pagePath: activePath,
-        plan,
-        inversePlan: committed.inversePlan,
-      });
-      if (blockHistoryRef.current.length > 50) blockHistoryRef.current.shift();
-      redoHistoryRef.current = redoHistoryRef.current.filter((e) => e.pagePath !== activePath);
-      commitSource(committed.source);
-      renderedRevisionRef.current = sourceChecksum(committed.source);
-      setApplied(committed.source);
-      incSourceWrites(1);
-      incHistoryEntries(1);
-      incPreviewGenerations(1);
-      incIframeLoads(1);
-    },
-    [
-      activePath,
-      blockDrafts,
+      lastBlockCommitSourceRef,
       closeInlineEditor,
-      commitPageMutation,
-      commitSource,
-      entryPath,
       revisionForSource,
-      safeTarget,
-    ],
-  );
+      commitPageMutation,
+      recordBlockCommit,
+    });
+
 
   useEffect(() => {
     // A navigation changes iframe generation. Resolve any draft belonging to the page being left
@@ -1106,14 +597,6 @@ export function HtmlDocument({
     setSafeTarget,
   });
 
-  // Entry edits update App's store without re-rendering App, so `dirtyPagePaths` lags them until the
-  // next navigation; the locally parked commit is the immediate signal for the entry page.
-  const activeDirty = onEntry
-    ? committedSource !== null
-      ? committedSource !== text
-      : dirtyPagePaths.includes(activePath)
-    : dirtyPagePaths.includes(activePath);
-  const subLoaded = onEntry || !!pageBuffers[activePath];
   // Key that flips when the preview SHOULD reload: navigation, a sub-page finishing its disk load,
   // and any save/apply/discard (a changed source checksum). Edits to the buffer do not change it.
   const handleInspectTarget = useCallback(
@@ -1448,6 +931,7 @@ export function HtmlDocument({
       }
     }
   }, [
+    activeBufferRef,
     activePath,
     blockDrafts,
     entryPath,
@@ -1455,216 +939,60 @@ export function HtmlDocument({
     revealSourceRange,
     safeTarget,
   ]);
-  // Keep applicability beside source resolution, not in toolbar React. A command is enabled only
-  // when its existing pure planner can make an atomic proposal against this exact canonical target.
-  const canRunRichOp = useCallback(
-    (op: RichBlockOp): boolean => {
-      if (!safeTarget) return false;
-      const current = activeBufferRef.current;
-      const match = resolveSafeBlockTarget(current, safeTarget);
-      if (!match) return false;
-      const revision = revisionForSource(current);
-      try {
-        switch (op.kind) {
-          case "wrap":
-            wrapPlan(current, match.range, "div", revision);
-            return true;
-          case "unwrap":
-            unwrapPlan(current, match.range, revision);
-            return true;
-          case "deleteNode":
-            deleteNodePlan(current, match.range, revision);
-            return true;
-          case "moveUp":
-            moveSiblingPlan(current, match.range, "up", revision);
-            return true;
-          case "moveDown":
-            moveSiblingPlan(current, match.range, "down", revision);
-            return true;
-          case "insertSibling":
-            insertSiblingPlan(current, match.range, op.tag, op.position, revision);
-            return true;
-          case "removeLink": {
-            const anchor = resolveInlineAnchor(current, match.range, { href: safeTarget.href });
-            if (!anchor || anchor.kind !== "link") return false;
-            removeLinkPlan(current, anchor.element.range, revision);
-            return true;
-          }
-          case "setLink": {
-            const anchor = resolveInlineAnchor(current, match.range, { href: safeTarget.href });
-            if (!anchor || anchor.kind !== "link") return false;
-            setLinkPlan(current, anchor.element.range, op.href, revision);
-            return true;
-          }
-          case "imageReplace": {
-            const anchor = resolveInlineAnchor(current, match.range, { src: safeTarget.src });
-            if (!anchor || anchor.kind !== "image") return false;
-            imageReplacePlan(current, anchor.element.range, op.src, revision);
-            return true;
-          }
-          case "imageInsert":
-            imageInsertPlan(current, match.range, op.src, op.position, revision);
-            return true;
-          // Properties validates its arbitrary name/value only at Apply time; no fabricated
-          // placeholder attribute may stand in for a user command.
-          case "setAttribute":
-            return true;
-          case "removeAttribute": {
-            const targetRange =
-              safeTarget.src !== undefined
-                ? resolveInlineAnchor(current, match.range, { src: safeTarget.src })?.element.range
-                : match.range;
-            if (!targetRange) return false;
-            removeAttributePlan(current, targetRange, op.name, revision);
-            return true;
-          }
-        }
-      } catch {
-        return false;
-      }
-    },
-    [revisionForSource, safeTarget],
-  );
-
-  const propertyAttributes = useMemo(() => {
-    if (!safeTarget) return [];
-    const current = activeBuffer;
-    const match = resolveSafeBlockTarget(current, safeTarget);
-    if (!match) return [];
-    const location =
-      safeTarget.src !== undefined
-        ? resolveInlineAnchor(current, match.range, { src: safeTarget.src })?.element
-        : locateElement(current, match.range);
-    if (!location) return [];
-    return location.attrs.map((attribute) => ({
-      name: attribute.name,
-      value: location.attrValues[attribute.name]
-        ? decodeHtmlEntities(
-            current.slice(
-              location.attrValues[attribute.name].start,
-              location.attrValues[attribute.name].end,
-            ),
-          )
-        : "",
-    }));
-  }, [activeBuffer, safeTarget]);
-  const canRunStructuralOp = useCallback(
-    (surface: StructuralSurface, action: StructuralAction): boolean => {
-      if (!safeTarget) return false;
-      const current = activeBufferRef.current;
-      const match = resolveSafeBlockTarget(current, safeTarget);
-      if (!match) return false;
-      try {
-        planStructuralOp(current, surface, action, match.range, revisionForSource(current));
-        return true;
-      } catch {
-        return false;
-      }
-    },
-    [revisionForSource, safeTarget],
-  );
-
   return (
     <div className="relative flex h-full min-h-0 flex-col bg-ink">
       {/* One docked row: the address capsule sits in the document bar's centre; while a block is
           being edited the editing capsule takes its place (never two stacked rows). */}
       {!(!readOnly && safeTarget && blockSnapshot) && (
-        <DocBar>
-          <div className="vr-capsule h-[42px] min-w-0 px-1">
-            <PreviewChrome
-              variant="capsule"
-              address={activePath}
-              dirty={activeDirty}
-              viewport={effectiveViewport}
-              canGoBack={canGoBack}
-              canGoForward={canGoForward}
-              onBack={() => goHistory(-1)}
-              onForward={() => goHistory(1)}
-              onViewport={(next) => setViewportMode(next === "desktop" ? "auto" : next)}
-              onReload={doReload}
-              findBar={drawer ? undefined : findBar}
-              findMode={drawer ? undefined : findMode}
-              onRequestFind={onRequestFind}
-              onRequestReplace={drawer ? undefined : onRequestReplace}
-              trailing={
-                readOnly
-                  ? undefined
-                  : {
-                      label: "source",
-                      ariaLabel: "Toggle source",
-                      active: drawer,
-                      onClick: toggleSourceDrawer,
-                    }
-              }
-            />
-          </div>
-        </DocBar>
+        <HtmlAddressRow
+          address={activePath}
+          dirty={activeDirty}
+          viewport={effectiveViewport}
+          canGoBack={canGoBack}
+          canGoForward={canGoForward}
+          onBack={() => goHistory(-1)}
+          onForward={() => goHistory(1)}
+          onViewport={(next) => setViewportMode(next === "desktop" ? "auto" : next)}
+          onReload={doReload}
+          findBar={drawer ? undefined : findBar}
+          findMode={drawer ? undefined : findMode}
+          onRequestFind={onRequestFind}
+          onRequestReplace={drawer ? undefined : onRequestReplace}
+          trailing={
+            readOnly
+              ? undefined
+              : {
+                  label: "source",
+                  ariaLabel: "Toggle source",
+                  active: drawer,
+                  onClick: toggleSourceDrawer,
+                }
+          }
+        />
       )}
 
       {!readOnly && safeTarget && blockSnapshot && (
-        <div
-          className="no-print vr-chrome vr-document-toolbar vr-document-toolbar-search-layout vr-html-authoring-row relative z-30 shrink-0 text-xs"
-          data-testid="html-rich-edit-row"
-        >
-          {/* Single capsule docked in its own row under the preview chrome, like the other
-              formats. The contextual block bar (transform/move/insert/delete) and the inline
-              format bar (findings §2 item 5 split) sit side by side in the one pill, each
-              scrolling independently inside it instead of stacking two docked rows. */}
-          <DocBar>
-            <div className="vr-capsule h-[42px] px-1">
-              <div className="vr-document-toolbar-main min-w-0">
-                <HtmlBlockEditToolbar
-                  handleRef={richEditRef}
-                  snapshot={blockSnapshot}
-                  onRichOp={(op) => void runBlockRichOp(op)}
-                  onStructuralOp={(surface, action) => void runBlockStructuralOp(surface, action)}
-                  canRichOp={canRunRichOp}
-                  canStructuralOp={canRunStructuralOp}
-                  onEditSource={editRichSource}
-                />
-              </div>
-              <Sep />
-              <div className="vr-document-toolbar-main min-w-0">
-                <HtmlRichEditToolbar
-                  handleRef={richEditRef}
-                  anchorHref={safeTarget.href}
-                  anchorSrc={safeTarget.src}
-                  onRichOp={(op) => void runBlockRichOp(op)}
-                  canRichOp={canRunRichOp}
-                  formatting={richFormatting}
-                />
-              </div>
-            </div>
-          </DocBar>
-        </div>
+        <HtmlRichEditRow
+          handleRef={richEditRef}
+          snapshot={blockSnapshot}
+          anchorHref={safeTarget.href}
+          anchorSrc={safeTarget.src}
+          formatting={richFormatting}
+          onRichOp={(op) => void runBlockRichOp(op)}
+          onStructuralOp={(surface, action) => void runBlockStructuralOp(surface, action)}
+          canRichOp={canRunRichOp}
+          canStructuralOp={canRunStructuralOp}
+          onEditSource={editRichSource}
+        />
       )}
 
       <div ref={splitRef} data-html-preview-split className="relative flex min-h-0 min-w-0 flex-1">
-        {hoveredLink && (
-          <div
-            data-vr-link-status
-            className="no-print pointer-events-none absolute bottom-0 left-0 z-50 max-w-[70%] truncate rounded-tr border-r border-t border-line bg-panel-2 px-2 py-0.5 text-[11px] text-muted shadow-lg"
-          >
-            {hoveredLink}
-          </div>
-        )}
+        {hoveredLink && <HtmlLinkStatus href={hoveredLink} />}
         {!sourceFullscreen && siteRoot && siteRoot.markerFound === false && (
-          <div
-            data-vr-site-root-notice
-            role="status"
-            className="no-print absolute right-3 top-2 z-50 flex max-w-[80%] items-center gap-2 rounded border border-line bg-panel-2 px-2 py-1 text-[12px] text-muted shadow-lg"
-          >
-            <span>Site root not detected — root-relative links may not load.</span>
-            <button
-              type="button"
-              data-vr-choose-site-root
-              disabled={pickingRoot}
-              className="shrink-0 text-accent underline disabled:opacity-60"
-              onClick={() => void handleChooseSiteRoot()}
-            >
-              Choose site root…
-            </button>
-          </div>
+          <HtmlSiteRootNotice
+            pickingRoot={pickingRoot}
+            onChoose={() => void handleChooseSiteRoot()}
+          />
         )}
         {!sourceFullscreen && (
           <HtmlDocumentView

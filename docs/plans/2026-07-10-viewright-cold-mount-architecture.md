@@ -140,6 +140,9 @@ Verify: Task 1's perf test shows ~5–10 ms reduction per cold mount.
 
 ### Task 3 — implement worker parse path
 
+> **Status: DROPPED (2026-10-17, audit M-13).** No parse worker exists. `parseToTree` (`markdown/parseMarkdown.ts`) is a synchronous, identity-shared mdast cache read in render by ~13 consumers (preview body, analysis, export, projection, source map, selection bridge). A worker would need an async/loading state in every one of them, and the projection/core paths must stay synchronous for byte-exact save and selection. Moving only the preview parse would parse twice (worker + main for projection) and add structured-clone cost on large trees, for no net main-thread saving. Large-document responsiveness stays with preview virtualization (ROADMAP) and the byte-bounded cache; revisit only if `runMarkdownLarge` long-task evidence shows parse dominating.
+
+
 Files: NEW `src/documents/markdown/markdownParseWorker.ts`, NEW `src/documents/markdown/markdownParseClient.ts`; MODIFY `src/documents/markdown/MarkdownEditor.tsx`; MODIFY `vite.config.ts`.
 Test: `src/documents/markdown/markdownParseWorker.test.ts` — round-trip parity.
 Code:

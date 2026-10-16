@@ -30,7 +30,25 @@ export function useFormatDirtyState({
   const imageSaver = useRef<ImageSaveFunction | null>(null);
   const docxSaversRef = useRef<Map<string, () => Promise<ArrayBuffer | null>>>(new Map());
   const imageSaversRef = useRef<Map<string, ImageSaveFunction>>(new Map());
-  const writeImageDirty = setImageDirty;
+  // One dirty-set pattern for DOCX and image: a path is added or removed through these helpers,
+  // each a no-op when the set already matches (so repeated edits never churn state).
+  const addDirtyPath = useCallback(
+    (setter: Dispatch<SetStateAction<Set<string>>>, path: string) => {
+      setter((s) => (s.has(path) ? s : new Set(s).add(path)));
+    },
+    [],
+  );
+  const removeDirtyPath = useCallback(
+    (setter: Dispatch<SetStateAction<Set<string>>>, path: string) => {
+      setter((s) => {
+        if (!s.has(path)) return s;
+        const n = new Set(s);
+        n.delete(path);
+        return n;
+      });
+    },
+    [],
+  );
 
   const onDocxSave = useCallback(
     async (path: string, buffer: ArrayBuffer) => {
@@ -38,25 +56,20 @@ export function useFormatDirtyState({
         await writeDocumentBytes(path, buffer);
         markSelfSaved(path);
         refreshFingerprint(path);
-        setDocxDirty((s) => {
-          if (!s.has(path)) return s;
-          const n = new Set(s);
-          n.delete(path);
-          return n;
-        });
+        removeDirtyPath(setDocxDirty, path);
       } catch (e) {
         setError(errorMessage(e));
       }
     },
-    [markSelfSaved, refreshFingerprint, setDocxDirty, setError],
+    [markSelfSaved, refreshFingerprint, removeDirtyPath, setDocxDirty, setError],
   );
 
   const onDocxChange = useCallback(
     (path: string) => {
-      setDocxDirty((s) => (s.has(path) ? s : new Set(s).add(path)));
+      addDirtyPath(setDocxDirty, path);
       onDirty?.(path);
     },
-    [onDirty, setDocxDirty],
+    [addDirtyPath, onDirty, setDocxDirty],
   );
 
   const onPdfDirtyChange = useCallback(
@@ -75,29 +88,20 @@ export function useFormatDirtyState({
 
   const onImageChange = useCallback(
     (path: string) => {
-      writeImageDirty((s) => (s.has(path) ? s : new Set(s).add(path)));
+      addDirtyPath(setImageDirty, path);
       onDirty?.(path);
     },
-    [onDirty, writeImageDirty],
+    [addDirtyPath, onDirty, setImageDirty],
   );
 
   const clearImageDirty = useCallback(
-    (path: string) => {
-      writeImageDirty((s) => {
-        if (!s.has(path)) return s;
-        const n = new Set(s);
-        n.delete(path);
-        return n;
-      });
-    },
-    [writeImageDirty],
+    (path: string) => removeDirtyPath(setImageDirty, path),
+    [removeDirtyPath, setImageDirty],
   );
 
   const restoreImageDirty = useCallback(
-    (path: string) => {
-      writeImageDirty((s) => (s.has(path) ? s : new Set(s).add(path)));
-    },
-    [writeImageDirty],
+    (path: string) => addDirtyPath(setImageDirty, path),
+    [addDirtyPath, setImageDirty],
   );
 
   const writeImagePayload = useCallback(
@@ -105,9 +109,9 @@ export function useFormatDirtyState({
       await writeDocumentBytes(path, payload.buffer);
       markSelfSaved(path);
       refreshFingerprint(path);
-      clearImageDirty(path);
+      removeDirtyPath(setImageDirty, path);
     },
-    [clearImageDirty, markSelfSaved, refreshFingerprint],
+    [markSelfSaved, refreshFingerprint, removeDirtyPath, setImageDirty],
   );
 
   return {
