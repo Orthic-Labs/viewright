@@ -733,12 +733,14 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .map(|app| {
+            #[cfg(target_os = "macos")]
+            app_lifecycle::register_open_url_handler(app.handle());
             app.run(|_app, _event| {
+                // Apple open-document events reach `app_lifecycle::register_open_url_handler`.
+                #[cfg(target_os = "macos")]
+                rightkit_tauri_shell::open_url::handle_run_event(&_event);
                 #[cfg(target_os = "macos")]
                 match _event {
-                    tauri::RunEvent::Opened { urls } => {
-                        app_lifecycle::on_opened_urls(_app, urls);
-                    }
                     tauri::RunEvent::Reopen {
                         has_visible_windows: false,
                         ..

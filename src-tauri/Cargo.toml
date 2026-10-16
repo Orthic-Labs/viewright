@@ -70,6 +70,7 @@ rightkit-file-watch = "=0.4.0"
 # Low-level single-instance arbitration; ViewRight keeps its own lifecycle policy.
 rightkit-tauri-shell = { version = "=0.3.0", default-features = false, features = ["wv2-0_38"] }
 rightkit-logs = "=0.3.0"
+rightkit-app-settings = "=0.2.0"
 rightkit-license = "=0.2.0"
 rightkit-device = "=0.1.3"
 # OS credential store (Keychain / Credential Manager) for the update license, device id and license
