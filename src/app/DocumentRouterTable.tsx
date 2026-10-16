@@ -10,7 +10,7 @@ import {
 } from "react";
 import { effectiveReadEdit } from "./shell/readEdit";
 import { DocumentRouter } from "../documents/DocumentRouter";
-import { canReplace } from "../documents/capabilities";
+import { capabilitiesFor } from "../documents/capabilities";
 import { isUntitled } from "../documents/types";
 import type { LoadedDocument, SearchProvider, ViewMeta, ViewMode } from "../documents/types";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
@@ -178,7 +178,7 @@ function DocumentRouterTableImpl({
         const isActive = doc.path === activePath;
         const dView = views[doc.path] ?? "preview";
         const markdownOwnsScroll = doc.format === "md";
-        const dTextLike = canReplace(doc.format);
+        const dTextLike = capabilitiesFor(doc.format).canReplace;
         // Background/restored tabs stay as lightweight shells. Active bypasses deferred bookkeeping:
         // its router mounts in this same commit, so first visit and cold revisit never paint an empty
         // shell. App defers only eviction/cleanup after activation has settled.

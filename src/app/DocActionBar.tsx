@@ -2,7 +2,7 @@ import { memo } from "react";
 import { MARKDOWN_FORMAT_EVENT } from "./shell/nativeMenu";
 import { useSettings } from "../settings/settings";
 import type { LoadedDocument, ViewMode } from "../documents/types";
-import { canReplace, capabilitiesFor } from "../documents/capabilities";
+import { capabilitiesFor } from "../documents/capabilities";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
 import { Dropdown, Item } from "../documents/toolbarPrimitives";
 import { formatShortcut, isMac } from "../platform";
@@ -143,7 +143,7 @@ export function documentMenuCommands({
     ];
   }
   const cap = capabilitiesFor(doc.format);
-  const editable = canReplace(doc.format);
+  const editable = cap.canReplace;
   const commands: NativeMenuCommand[] = [];
   if (doc.format === "image" && onEditImageExternal)
     commands.push({ id: "edit-image-external", run: onEditImageExternal });
@@ -481,7 +481,7 @@ function TextMenus({
   const cap = capabilitiesFor(doc.format);
   // Text-only Edit menu: image is saveable but edits in its own viewer shell, so canReplace
   // (txt/md/mdx/html) is the right gate here, not canEdit.
-  const editable = canReplace(doc.format);
+  const editable = cap.canReplace;
   const saveable = cap.canEdit;
   const saveAs = cap.canSaveAs;
   const viewSwitch = cap.canSwitchView;

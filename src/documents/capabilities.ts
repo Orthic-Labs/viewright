@@ -21,17 +21,13 @@ const EDITABLE = new Set<DocFormat>(["txt", "md", "mdx", "html", "docx", "pdf", 
 const VIEW_SWITCH = new Set<DocFormat>(["md", "mdx", "html"]);
 const TEXT_REPLACE = new Set<DocFormat>(["txt", "md", "mdx", "html"]);
 
-/** True when a format has a source-text surface that supports Find/Replace. */
-export function canReplace(format: DocFormat): boolean {
-  return TEXT_REPLACE.has(format);
-}
-
+/** Single entry point for format capabilities. Callers read `capabilitiesFor(format).canReplace`. */
 export function capabilitiesFor(format: DocFormat): DocumentCapabilities {
   return {
     canEdit: EDITABLE.has(format),
     canSaveAs: EDITABLE.has(format),
     canPrintInApp: format !== "docx" && format !== "web" && format !== "unknown",
     canSwitchView: VIEW_SWITCH.has(format),
-    canReplace: canReplace(format),
+    canReplace: TEXT_REPLACE.has(format),
   };
 }

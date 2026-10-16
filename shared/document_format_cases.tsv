@@ -1,0 +1,24 @@
+# Shared classification cases read by BOTH the Rust format_of (documents_tests.rs) and the TS
+# formatFromPath (documentFormats.agreement.test.ts). Any divergence fails one of the two suites.
+# path<TAB>expected format
+notes.md	md
+NOTES.MD	md
+doc.mdx	mdx
+readme.txt	txt
+data.JSON	txt
+photo.PNG	image
+scan.jpeg	image
+report.pdf	pdf
+page.htm	html
+letter.docx	docx
+archive.tar.gz	unknown
+binary.exe	unknown
+trailing.	unknown
+README	txt
+Makefile	txt
+Dockerfile	txt
+.env	txt
+.gitignore	txt
+dir.v2/README	txt
+dir.v2/.env	txt
+x/.hidden.txt	txt

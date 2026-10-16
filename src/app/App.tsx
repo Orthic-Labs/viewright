@@ -9,6 +9,7 @@ import { DocBarSlotContext } from "./shell/docBar";
 import { InfoInspector } from "./shell/InfoInspector";
 import { StartPage } from "./shell/StartPage";
 import { DocumentContextMenu, useDocumentContextMenu } from "./DocumentContextMenu";
+import { OpeningProgress } from "./OpeningProgress";
 import { ToastViewport } from "./ToastViewport";
 import { toast } from "@rightkit/platform-ui/headless";
 import { BlockDraftViewConfirm } from "./chrome";
@@ -26,7 +27,7 @@ import type { LoadedDocument, ReadEditMode, SearchProvider } from "../documents/
 import { normalizeLivePreviewUrl } from "../documents/web/webUrl";
 import { addRecentUrl } from "../state/recentUrls";
 import { logEvent, logError, setDiagnosticsEnabled } from "../state/diagnostics";
-import { canReplace, capabilitiesFor } from "../documents/capabilities";
+import { capabilitiesFor } from "../documents/capabilities";
 import { useLibrary } from "./useLibrary";
 import { useViewState } from "./useViewState";
 import { useDocumentTabs } from "./useDocumentTabs";
@@ -410,7 +411,7 @@ export function App() {
   const activeText = active ? (editsRef.current[active.path] ?? active.content) : "";
   const activeEditable = active ? capabilitiesFor(active.format).canEdit : false;
   const activeReadEdit: ReadEditMode = active ? effectiveReadEdit(active) : "read";
-  const activeTextLike = active ? canReplace(active.format) : false;
+  const activeTextLike = active ? capabilitiesFor(active.format).canReplace : false;
   // Whole-document copy — shared by the command palette, the bottom-bar button, and the document
   // context menu's "Copy contents". Null for non-text formats (pdf/image/docx binary surfaces).
   const copyContents =
@@ -1030,14 +1031,7 @@ export function App() {
                   )
                 )}
                 {openingPath && (
-                  <div
-                    role="status"
-                    aria-live="polite"
-                    className="pointer-events-none absolute inset-x-0 top-0 z-50 flex items-center gap-2 border-b border-line bg-panel/95 px-4 py-2 font-mono text-xs text-muted shadow-sm"
-                  >
-                    <span className="h-2 w-2 animate-pulse rounded-full bg-copper" aria-hidden />
-                    Opening {openingPath.split(/[\\/]/).pop() || "document"}…
-                  </div>
+                  <OpeningProgress key={openingPath} fileName={openingPath.split(/[\\/]/).pop() || "document"} />
                 )}
                 {/* Restore indicator: only show once the launch effect has populated tabs (openDocs
               non-empty) but no tab is active yet. Before that (initial mount, no saved session)

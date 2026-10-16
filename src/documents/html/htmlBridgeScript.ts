@@ -112,6 +112,24 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
     return open.apply(window, arguments);
   };
 
+  // Script-driven navigation (document.location = x, location.assign/replace, meta/anchor clicks the
+  // click handler did not see) would replace this document, dropping the bridge and the preview.
+  // Cancel any cancelable cross-document navigation and report the destination to the parent, which
+  // routes it like a link click (relative page -> sub-page, external -> OS browser). Same-document
+  // (#fragment) navigations and non-cancelable traversals are left alone.
+  try {
+    const nav = window.navigation;
+    if (nav && typeof nav.addEventListener === "function") {
+      nav.addEventListener("navigate", (event) => {
+        if (!event.cancelable || event.hashChange || event.navigationType === "reload") return;
+        const dest = event.destination && event.destination.url;
+        if (typeof dest !== "string" || !dest) return;
+        event.preventDefault();
+        parent.postMessage({ type: linkType, sessionId, href: dest }, parentTarget);
+      });
+    }
+  } catch (_) {}
+
   let inspectActive = false;
   function normalizeInspectText(value) {
     return String(value || "").replace(/\\s+/g, " ").trim();

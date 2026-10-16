@@ -70,3 +70,25 @@ fn malformed_format_table_reports_named_error() {
         super::FormatTableError::MissingFormat { line: 1 }
     );
 }
+
+/// Agreement with the TypeScript `formatFromPath`: both layers classify the shared cases in
+/// `shared/document_format_cases.tsv`, so drift in either classifier fails one of the two suites.
+#[test]
+fn format_of_agrees_with_shared_case_table() {
+    let mut checked = 0;
+    for line in include_str!("../../shared/document_format_cases.tsv").lines() {
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let (path, expected) = line
+            .split_once('\t')
+            .unwrap_or_else(|| panic!("malformed case line: {line:?}"));
+        assert_eq!(
+            super::format_of(path),
+            expected,
+            "format_of({path:?}) disagrees with the shared case table"
+        );
+        checked += 1;
+    }
+    assert!(checked > 10, "shared case table unexpectedly small");
+}

@@ -24,7 +24,41 @@ import type { OpenDocumentOptions } from "./useDocumentLoader";
 
 /** Route native open-file events after the Markdown canvas has had a chance to consume image drops. */
 export function handleOpenFileEvent(path: string, open: (path: string) => Promise<unknown>): void {
-  void open(path);
+  // A multi-file Open With / rapid second-instance handoff emits one event per path back to back.
+  // Run them one at a time so overlapping opens cannot interleave their tab, recents and session
+  // writes; a failed open must not stall the files queued behind it.
+  openFileChain = openFileChain.then(() => open(path)).then(
+    () => undefined,
+    () => undefined,
+  );
+}
+
+let openFileChain: Promise<void> = Promise.resolve();
+
+let sessionSaveRunning = false;
+let sessionSaveNext: Array<[string, boolean]> | null = null;
+
+/** Persist the session tabs with at most one native write in flight, newest snapshot last, so
+ * out-of-order IPC completion can never leave an older, shorter tab list as the saved session. */
+export function saveSessionOrdered(tabs: Array<[string, boolean]>): void {
+  sessionSaveNext = tabs;
+  if (sessionSaveRunning) return;
+  sessionSaveRunning = true;
+  void (async () => {
+    try {
+      while (sessionSaveNext) {
+        const snapshot = sessionSaveNext;
+        sessionSaveNext = null;
+        try {
+          await saveSession(snapshot);
+        } catch {
+          /* best effort; the next snapshot retries */
+        }
+      }
+    } finally {
+      sessionSaveRunning = false;
+    }
+  })();
 }
 
 function safelyUnlisten(listener: () => void): void {
@@ -136,7 +170,7 @@ export function useDocumentRuntimeEffects({
     const fileTabs: Array<[string, boolean]> = openDocs
       .filter((d) => !isUntitled(d.path))
       .map((d) => [d.path, d.path === activePath]);
-    void saveSession(fileTabs);
+    saveSessionOrdered(fileTabs);
   }, [hydrated, openDocs, activePath, restoreSession, launchPersistTick]);
 
   // Launch: restore only never-saved buffers. Real files must re-enter through an OS-level

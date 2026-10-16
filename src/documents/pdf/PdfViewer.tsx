@@ -1490,9 +1490,9 @@ export function PdfViewer({
   const updateCurrentPage = useCallback(() => {
     const root = scrollRef.current;
     if (!root || slotRefs.current.size === 0) return;
-    const bestPage = nearestVisiblePdfPage(root, slotRefs.current, visibleRef.current, current);
+    const bestPage = nearestVisiblePdfPage(root, slotRefs.current, visibleRef.current, currentRef.current);
     setCurrent((prev) => (prev === bestPage ? prev : bestPage));
-  }, [current]);
+  }, []);
 
   useEffect(() => {
     const root = scrollRef.current;

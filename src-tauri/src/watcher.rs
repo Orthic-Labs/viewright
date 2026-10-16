@@ -108,27 +108,31 @@ struct ExplorerWatchMap {
     keys: HashMap<String, PathBuf>,
 }
 
+fn explorer_dir_watch_set() -> DirWatchSet {
+    DirWatchSet::with_options(
+        EXPLORER_WATCH_CAP,
+        false,
+        WatchOptions {
+            filter: EventFilter::new([
+                WatchEventKind::Create,
+                WatchEventKind::Modify,
+                WatchEventKind::Delete,
+                WatchEventKind::Rename,
+            ]),
+            quiet: EXPLORER_DEBOUNCE,
+            max_wait: None,
+            tolerate_arm_failures: false,
+            discard_on_disconnect: true,
+            reconcile: false,
+            coalesce: true,
+        },
+    )
+}
+
 impl Default for ExplorerWatchMap {
     fn default() -> Self {
         Self {
-            watches: DirWatchSet::with_options(
-                EXPLORER_WATCH_CAP,
-                false,
-                WatchOptions {
-                    filter: EventFilter::new([
-                        WatchEventKind::Create,
-                        WatchEventKind::Modify,
-                        WatchEventKind::Delete,
-                        WatchEventKind::Rename,
-                    ]),
-                    quiet: EXPLORER_DEBOUNCE,
-                    max_wait: None,
-                    tolerate_arm_failures: false,
-                    discard_on_disconnect: true,
-                    reconcile: false,
-                    coalesce: true,
-                },
-            ),
+            watches: explorer_dir_watch_set(),
             keys: HashMap::new(),
         }
     }
@@ -197,5 +201,93 @@ pub fn unwatch_explorer_dir(state: &ExplorerWatchState, keys: &[String]) {
         if let Some(dir) = guard.keys.remove(key) {
             guard.watches.unwatch(&dir);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc;
+    use std::time::Instant;
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir = crate::app_paths::test_root().join("watcher").join(name);
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::canonicalize(&dir).unwrap()
+    }
+
+    /// Atomic save as other editors do it: write a sibling temp file, rename over the target.
+    fn atomic_write(target: &Path, bytes: &[u8]) {
+        let tmp = target.with_extension("tmp-editor");
+        std::fs::write(&tmp, bytes).unwrap();
+        std::fs::rename(&tmp, target).unwrap();
+    }
+
+    #[test]
+    fn explorer_parent_watch_reports_sibling_create_and_rename() {
+        let dir = scratch("explorer-parent");
+        let set = explorer_dir_watch_set();
+        let (tx, rx) = mpsc::channel();
+        set.watch(&dir, move |batch| {
+            let _ = tx.send(batch);
+        })
+        .unwrap();
+
+        std::fs::write(dir.join("sibling.md"), b"a").unwrap();
+        let batch = rx.recv_timeout(Duration::from_secs(10)).expect("create batch");
+        assert!(!batch.is_empty(), "sibling create must produce a batch");
+
+        std::fs::rename(dir.join("sibling.md"), dir.join("renamed.md")).unwrap();
+        let batch = rx.recv_timeout(Duration::from_secs(10)).expect("rename batch");
+        assert!(!batch.is_empty(), "sibling rename must produce a batch");
+    }
+
+    /// Wait until a `Changed` event for `target` arrives.
+    fn wait_changed(rx: &mpsc::Receiver<FileChange>, target: &Path) -> bool {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while let Some(left) = deadline.checked_duration_since(Instant::now()) {
+            match rx.recv_timeout(left) {
+                Ok(c) if c.kind == FileChangeKind::Changed && c.path == target => return true,
+                Ok(_) => {}
+                Err(_) => return false,
+            }
+        }
+        false
+    }
+
+    #[test]
+    fn document_watch_surfaces_atomic_rename_and_two_writer_race() {
+        let dir = scratch("two-writer");
+        let target = dir.join("doc.md");
+        std::fs::write(&target, b"v0").unwrap();
+        let (tx, rx) = mpsc::channel::<FileChange>();
+        let _watcher = FileSetWatcher::watch(
+            &[target.clone()],
+            Duration::from_millis(50),
+            Duration::from_secs(5),
+            |_: &Path| true,
+            move |changes| {
+                for c in changes {
+                    let _ = tx.send(c);
+                }
+            },
+        )
+        .unwrap();
+
+        // Another editor replaces the file by rename-over-original.
+        atomic_write(&target, b"external-1");
+        assert!(wait_changed(&rx, &target), "atomic-rename save must surface");
+
+        // Two writers: our own save, then an external write inside the app's 500 ms echo window.
+        // The Rust layer must deliver an event for the external write; it suppresses nothing.
+        std::fs::write(&target, b"ours").unwrap();
+        assert!(wait_changed(&rx, &target), "own save echo");
+        atomic_write(&target, b"external-2");
+        assert!(
+            wait_changed(&rx, &target),
+            "external write right after our save must still be delivered"
+        );
+        assert_eq!(std::fs::read(&target).unwrap(), b"external-2");
     }
 }
