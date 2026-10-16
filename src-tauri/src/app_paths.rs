@@ -1,8 +1,10 @@
 /// Directory-name component shared by the app's on-disk locations (data dir, local-data dir,
-/// temp dir, WebView2 profile). Debug builds use an isolated `ViewRightDev` namespace so dev
-/// runs never touch the installed app's data.
+/// temp dir, WebView2 profile). Installed dev bundles use the real `ViewRight` data, as the
+/// installed app does; only the debug harness builds (`qa-native`, `bench-native`, `dev-native`) use the isolated `ViewRightDev` namespace.
+/// Run-time test mode (`dev-control`) and QA runs redirect their folders separately. The
+/// namespace is keyed on the test feature, never on `debug_assertions` (one dev profile for all).
 pub(crate) fn app_data_namespace() -> &'static str {
-    if cfg!(debug_assertions) {
+    if cfg!(any(feature = "qa-native", feature = "bench-native", feature = "dev-native")) {
         "ViewRightDev"
     } else {
         "ViewRight"

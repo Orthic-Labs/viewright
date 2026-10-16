@@ -45,6 +45,10 @@ pub struct PdfBenchProcessMemory {
 
 const ARTIFACT_DIR: &str = "pdf-bench";
 
+/// Benchmark artifacts and process-memory sampling exist only in the debug-profile bench-native
+/// build. A plain dev build (tauri build --debug) has debug assertions but not this feature.
+const BENCH_ENABLED: bool = cfg!(all(debug_assertions, feature = "bench-native"));
+
 fn artifact_root() -> PathBuf {
     crate::app_paths::data_local_dir()
         .unwrap_or_else(|| PathBuf::from("."))
@@ -76,8 +80,8 @@ fn artifact_path(run_id: &str) -> Result<PathBuf, String> {
 /// for `run_id`: `<local-data>/ViewRightDev/pdf-bench/<run_id>.jsonl` in debug builds.
 #[tauri::command]
 pub fn pdf_bench_write_result(run_id: String, result: Value) -> Result<String, String> {
-    if !cfg!(debug_assertions) {
-        return Err("PDF benchmark artifacts are debug-only".into());
+    if !BENCH_ENABLED {
+        return Err("PDF benchmark artifacts need the bench-native build".into());
     }
     valid_run_id(&run_id)?;
     let path = artifact_path(&run_id)?;
@@ -99,7 +103,7 @@ pub fn pdf_bench_write_result(run_id: String, result: Value) -> Result<String, S
 
 #[tauri::command]
 pub fn pdf_bench_clear_results(run_id: String) -> Result<(), String> {
-    if !cfg!(debug_assertions) {
+    if !BENCH_ENABLED {
         return Ok(());
     }
     valid_run_id(&run_id)?;
@@ -112,7 +116,7 @@ pub fn pdf_bench_clear_results(run_id: String) -> Result<(), String> {
 }
 
 fn recording() -> bool {
-    cfg!(debug_assertions) && ENABLED.load(Ordering::Relaxed)
+    BENCH_ENABLED && ENABLED.load(Ordering::Relaxed)
 }
 
 fn update_max_response(bytes: u64) {
@@ -197,7 +201,7 @@ pub(crate) fn activate_macos_foreground() {
 
 #[tauri::command]
 pub fn pdf_bench_activate_foreground(_app: tauri::AppHandle) -> Result<(), String> {
-    if !cfg!(all(debug_assertions, feature = "bench-native")) {
+    if !BENCH_ENABLED {
         return Ok(());
     }
     #[cfg(target_os = "macos")]
@@ -369,7 +373,7 @@ fn process_memory_impl() -> Option<PdfBenchProcessMemory> {
 
 #[tauri::command]
 pub fn pdf_bench_process_memory() -> Option<PdfBenchProcessMemory> {
-    if cfg!(debug_assertions) {
+    if BENCH_ENABLED {
         process_memory_impl()
     } else {
         None

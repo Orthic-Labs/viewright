@@ -234,8 +234,8 @@ pub fn run() {
     start_test_mode();
 
     // Write panics into the structured log so they survive into the next launch's
-    // diagnostics export. Release builds use `panic = "abort"`, so this hook is the
-    // only chance to record the message before the process dies. The crate chains to the
+    // diagnostics export. Every profile uses `panic = "unwind"`; this hook still records the
+    // message before unwinding starts, whatever catches or ends the panic. The crate chains to the
     // previous (default) hook last, so the panic still prints to stderr for local debugging.
     // Only the message and location reach the log: no backtrace, thread or process id.
     rightkit_crash::install_panic_hook(

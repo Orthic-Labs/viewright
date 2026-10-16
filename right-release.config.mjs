@@ -115,9 +115,8 @@ export default {
               // proves it from the built binary.
               "--features",
               "dev-control",
+              "--debug",
               "--",
-              "--profile",
-              "release-iterate",
               "--locked",
             ],
           },
@@ -160,9 +159,8 @@ export default {
               // proves it from the built binary.
               "--features",
               "dev-control",
+              "--debug",
               "--",
-              "--profile",
-              "release-iterate",
               "--locked",
             ],
           },
