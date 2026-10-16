@@ -1,8 +1,26 @@
-import { spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import WebSocket from "ws";
+import {
+  QaBrowserSession,
+  QaKeyboard,
+  QaMouse,
+  TimeoutError,
+  connectCdp,
+  freePortSync,
+  waitForHttp as rightkitWaitForHttp,
+} from "@rightkit/qa";
+
+// ViewRight's browser-QA helpers, as a thin adapter over @rightkit/qa 0.4.8. The export names and
+// signatures are unchanged for the ~45 importing scripts; what stays local is app-specific (artifact
+// and screenshot dirs, tab-strip probes, `fail`), the page-hang diagnostic, and `waitForPage`.
+
+// Leaving a page that holds many heavy tabs can take longer than 15 s on a busy machine (two full
+// runs failed on it), so navigation gets 60 s by default.
+const DEFAULT_TIMEOUT_MS = 15_000;
+const NAVIGATE_TIMEOUT_MS = 60_000;
+const HANG_PAUSE_MS = 5_000;
+const HANG_PROBE_MS = 2_000;
 
 /**
  * Root for a QA artifact folder. An explicit VIEWRIGHT_QA_ARTIFACT_DIR wins; inside a
@@ -30,43 +48,19 @@ export function fail(message) {
   process.exit(1);
 }
 
-// Ask the OS for a free loopback port: bind port 0, read back what it assigned, release it. This
-// used to shell out to PowerShell for the identical dance, which made every browser-QA harness
-// Windows-only — on macOS it failed at the first line with "Unable to find a free loopback port",
-// so the HTML acceptance run could not be exercised on the machine that builds the mac release.
-// Callers use this at module scope, so it has to stay synchronous; `listen` is async, hence the
-// short child process rather than an inline server.
+// Callers use this at module scope, so it has to stay synchronous: RightKit's freePortSync binds
+// port 0 in a short child process and reads back what the OS assigned. It throws; callers expect
+// the old fail-and-exit, so the message goes through `fail`.
 export function getFreePort() {
-  const result = spawnSync(
-    process.execPath,
-    [
-      "-e",
-      "const s=require('node:net').createServer();s.listen(0,'127.0.0.1',()=>{process.stdout.write(String(s.address().port));s.close();});",
-    ],
-    { encoding: "utf8", windowsHide: true },
-  );
-  const port = Number.parseInt((result.stdout ?? "").trim(), 10);
-  if (result.status !== 0 || !Number.isInteger(port) || port <= 0) {
-    fail(result.stderr || "Unable to find a free loopback port.");
+  try {
+    return freePortSync();
+  } catch (error) {
+    return fail(error instanceof Error ? error.message : String(error));
   }
-  return port;
 }
 
 export async function waitForHttp(url, timeoutMs = 120_000) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    try {
-      const remaining = Math.max(1_000, deadline - Date.now());
-      const response = await fetch(url, {
-        signal: AbortSignal.timeout(Math.min(30_000, remaining)),
-      });
-      if (response.ok) return;
-    } catch {
-      // retry
-    }
-    await sleep(250);
-  }
-  throw new Error(`Timed out waiting for ${url}`);
+  await rightkitWaitForHttp(url, { timeoutMs, intervalMs: 250 });
 }
 
 export async function waitForPage(debugPort) {
@@ -88,120 +82,148 @@ export async function waitForPage(debugPort) {
   throw new Error("Timed out waiting for Chrome DevTools Protocol page.");
 }
 
-export function connect(wsUrl) {
-  const ws = new WebSocket(wsUrl, { perMessageDeflate: false });
-  let id = 0;
-  const pending = new Map();
-  const listeners = new Map();
-  let hangReported = false;
-  ws.on("message", (data) => {
-    const msg = JSON.parse(data.toString());
-    if (msg.method && listeners.has(msg.method)) {
-      for (const listener of listeners.get(msg.method)) listener(msg.params ?? {});
-    }
-    if (!msg.id || !pending.has(msg.id)) return;
-    const request = pending.get(msg.id);
-    pending.delete(msg.id);
-    clearTimeout(request.timer);
-    if (msg.error) request.reject(new Error(`${request.method}: ${JSON.stringify(msg.error)}`));
-    else request.resolve(msg.result);
-  });
-  return new Promise((resolvePromise, rejectPromise) => {
-    ws.on("open", () =>
-      resolvePromise({
-        // Leaving a page that holds many heavy tabs can take longer than 15 s on a busy machine
-        // (two full runs failed on it), so navigation gets 60 s by default.
-        send(
-          method,
-          params = {},
-          sessionId,
-          timeoutMs = method === "Page.navigate" ? 60_000 : 15_000,
-        ) {
-          const callId = ++id;
-          ws.send(
-            JSON.stringify({ id: callId, method, params, ...(sessionId ? { sessionId } : {}) }),
-          );
-          return new Promise((resolve, reject) => {
-            const timer = setTimeout(() => {
-              pending.delete(callId);
-              // A call that never answers usually means the page's main thread is stuck. Ask the
-              // debugger where (it can pause a busy page), print the stack, then fail as before.
-              if (sessionId || method.startsWith("Debugger.") || hangReported) {
-                reject(new Error(`CDP timed out: ${method}`));
-                return;
-              }
-              hangReported = true;
-              const frames = new Promise((done) => {
-                const off = setTimeout(() => done(null), 5_000);
-                const pausedListeners = listeners.get("Debugger.paused") ?? new Set();
-                const onPaused = (params) => {
-                  clearTimeout(off);
-                  pausedListeners.delete(onPaused);
-                  done(params.callFrames ?? []);
-                };
-                pausedListeners.add(onPaused);
-                listeners.set("Debugger.paused", pausedListeners);
-              });
-              ws.send(JSON.stringify({ id: ++id, method: "Debugger.enable", params: {} }));
-              ws.send(JSON.stringify({ id: ++id, method: "Debugger.pause", params: {} }));
-              void frames.then((callFrames) => {
-                console.log(
-                  JSON.stringify({
-                    event: "page_hang_stack",
-                    method,
-                    frames: callFrames
-                      ? callFrames.slice(0, 25).map((f) => ({
-                          fn: f.functionName,
-                          url: String(f.url ?? "")
-                            .split("/")
-                            .pop(),
-                          line: f.location?.lineNumber,
-                          col: f.location?.columnNumber,
-                        }))
-                      : "debugger did not pause within 5 s (page idle, or stuck in native code)",
-                  }),
-                );
-                ws.send(JSON.stringify({ id: ++id, method: "Debugger.resume", params: {} }));
-                reject(new Error(`CDP timed out: ${method}`));
-              });
-            }, timeoutMs);
-            pending.set(callId, { resolve, reject, method, timer });
-          });
-        },
-        on(method, listener) {
-          const methodListeners = listeners.get(method) ?? new Set();
-          methodListeners.add(listener);
-          listeners.set(method, methodListeners);
-          return () => methodListeners.delete(listener);
-        },
-        close() {
-          ws.terminate();
-        },
-      }),
-    );
-    ws.on("close", () => {
-      for (const request of pending.values()) {
-        clearTimeout(request.timer);
-        request.reject(new Error(`CDP disconnected: ${request.method}`));
-      }
-      pending.clear();
+// Per-connection state, keyed by the object `connect` returns: the raw CdpClient, the endpoint, the
+// once-per-connection hang flag, and the lazily created page / mouse / keyboard.
+const connections = new WeakMap();
+
+function stateOf(cdp) {
+  const state = connections.get(cdp);
+  if (!state) throw new Error("Not a connection returned by connect().");
+  return state;
+}
+
+// A call that never answers usually means the page's main thread is stuck. Ask the debugger where
+// (it can pause a busy page), print the stack, resume. The caller then fails as before.
+async function reportHang(client, method) {
+  const callFrames = await new Promise((done) => {
+    const off = setTimeout(() => {
+      stop();
+      done(null);
+    }, HANG_PAUSE_MS);
+    const stop = client.on("Debugger.paused", (params) => {
+      clearTimeout(off);
+      stop();
+      done(params.callFrames ?? []);
     });
-    ws.on("error", rejectPromise);
+    // A stuck page may never answer these; the pause event is what matters.
+    client.send("Debugger.enable", {}, undefined, HANG_PAUSE_MS).catch(() => {});
+    client.send("Debugger.pause", {}, undefined, HANG_PAUSE_MS).catch(() => {});
+  });
+  console.log(
+    JSON.stringify({
+      event: "page_hang_stack",
+      method,
+      frames: callFrames
+        ? callFrames.slice(0, 25).map((f) => ({
+            fn: f.functionName,
+            url: String(f.url ?? "")
+              .split("/")
+              .pop(),
+            line: f.location?.lineNumber,
+            col: f.location?.columnNumber,
+          }))
+        : "debugger did not pause within 5 s (page idle, or stuck in native code)",
+    }),
+  );
+  client.send("Debugger.resume", {}, undefined, HANG_PAUSE_MS).catch(() => {});
+}
+
+// RightKit's CdpClient words its errors differently ("CDP: <message>", TimeoutError, "CDP socket
+// closed"); callers and the docx corpus regexes know the old texts, so map them back.
+async function sendCommand(
+  state,
+  method,
+  params = {},
+  sessionId,
+  timeoutMs = method === "Page.navigate" ? NAVIGATE_TIMEOUT_MS : DEFAULT_TIMEOUT_MS,
+) {
+  try {
+    return await state.client.send(method, params, sessionId, timeoutMs);
+  } catch (error) {
+    if (error instanceof TimeoutError) {
+      if (!sessionId && !method.startsWith("Debugger.") && !state.hangReported) {
+        state.hangReported = true;
+        await reportHang(state.client, method);
+      }
+      throw new Error(`CDP timed out: ${method}`);
+    }
+    const text = error instanceof Error ? error.message : String(error);
+    if (text.startsWith("CDP: ")) {
+      throw new Error(`${method}: ${JSON.stringify({ message: text.slice(5) })}`);
+    }
+    if (/^CDP socket (closed|error)/.test(text)) throw new Error(`CDP disconnected: ${method}`);
+    throw error;
+  }
+}
+
+export function connect(wsUrl) {
+  return connectCdp(wsUrl, { timeout: DEFAULT_TIMEOUT_MS }).then((client) => {
+    const state = { client, wsUrl, hangReported: false, closed: false };
+    const cdp = {
+      send: (method, params, sessionId, timeoutMs) =>
+        sendCommand(state, method, params, sessionId, timeoutMs),
+      // Fires for the root and every flattened child session, as the old listener map did.
+      on: (method, listener) => client.onAny(method, (params) => listener(params)),
+      close() {
+        state.closed = true;
+        client.close();
+        state.page?.then((page) => page.close()).catch(() => {});
+      },
+    };
+    connections.set(cdp, state);
+    return cdp;
   });
 }
 
-export async function evaluate(cdp, label, expression) {
-  const result = await cdp.send("Runtime.evaluate", {
-    expression,
-    awaitPromise: true,
-    returnByValue: true,
-  });
-  if (result.exceptionDetails) {
-    throw new Error(
-      `${label}: ${result.exceptionDetails.exception?.description || result.exceptionDetails.text}`,
-    );
+// evaluate / waitFor / screenshot live on RightKit's QaPage, which owns its own socket
+// (connectPage). It is opened on first use, so scripts that only send raw commands (browserControl,
+// the Fetch and Target flows) keep a single connection.
+function pageOf(state) {
+  if (state.closed) return Promise.reject(new Error("CDP disconnected: connection closed"));
+  if (!/\/devtools\/page\//.test(state.wsUrl)) {
+    return Promise.reject(new Error("This helper needs a page endpoint, not a browser endpoint."));
   }
-  return result.result.value;
+  state.page ??= QaBrowserSession.connectPage(state.wsUrl, { timeout: DEFAULT_TIMEOUT_MS }).catch(
+    (error) => {
+      state.page = undefined;
+      throw error;
+    },
+  );
+  return state.page;
+}
+
+// A timeout out of the package no longer carries the hang stack. Probe once with a short raw
+// command: a stuck page times out there, which prints the stack and fails with the old
+// `CDP timed out` text; a healthy page answers and the original timeout is rethrown.
+async function viaPage(cdp, run) {
+  const state = stateOf(cdp);
+  try {
+    return await run(await pageOf(state));
+  } catch (error) {
+    if (!(error instanceof TimeoutError)) throw error;
+    try {
+      await sendCommand(state, "Runtime.evaluate", { expression: "1" }, undefined, HANG_PROBE_MS);
+    } catch (probeError) {
+      probeError.cause = error;
+      throw probeError;
+    }
+    throw error;
+  }
+}
+
+// The package prefixes a label only on evaluate; waits and frame waits keep the old "<label>: ..."
+// text on page errors (timeouts already name the label).
+function withLabel(label, promise) {
+  return promise.catch((error) => {
+    if (error instanceof Error && !(error instanceof TimeoutError)) {
+      error.message = `${label}: ${error.message}`;
+    }
+    throw error;
+  });
+}
+
+export function evaluate(cdp, label, expression) {
+  return viaPage(cdp, (page) => page.evaluate(expression, { label }));
 }
 
 export async function evaluateJson(cdp, label, expression) {
@@ -219,144 +241,74 @@ export async function describeLiveNode(cdp, nodeId) {
   }
 }
 
-export async function waitFor(cdp, label, expression, timeoutMs = 45_000) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    // A readiness probe may naturally return a DOM node (for example, querySelector(...) ||
-    // fallback). CDP cannot serialize complex DOM reference chains with returnByValue enabled, so
-    // reduce every probe to the boolean that waitFor actually needs inside the page.
-    try {
-      if (await evaluate(cdp, label, `Boolean(${expression})`)) return;
-    } catch (error) {
-      // A probe that lands while the page is navigating or reloading has no context to run in;
-      // that is "not ready yet", not a failure. Anything else is a real error.
-      if (!/navigated or closed|context was destroyed|Cannot find context/i.test(String(error))) {
-        throw error;
-      }
-    }
-    await sleep(250);
-  }
-  throw new Error(`Timed out waiting for ${label}`);
-}
-
-export async function waitForAnimationFrames(cdp, label, frameCount = 2) {
-  await evaluate(
-    cdp,
-    label,
-    `new Promise((resolve) => {
-      let remaining = ${Math.max(1, Math.floor(frameCount))};
-      const next = () => {
-        remaining -= 1;
-        if (remaining <= 0) resolve(true);
-        else requestAnimationFrame(next);
-      };
-      requestAnimationFrame(next);
-    })`,
+// A labelled wait reduces every probe to a boolean inside the page, retries a probe that lands
+// while the page navigates or reloads, and times out with `Timed out waiting for <label>`.
+export function waitFor(cdp, label, expression, timeoutMs = 45_000) {
+  return viaPage(cdp, (page) =>
+    withLabel(label, page.waitForFunction(expression, { label, timeout: timeoutMs, pollMs: 250 })),
   );
 }
 
+export function waitForAnimationFrames(cdp, label, frameCount = 2) {
+  return viaPage(cdp, (page) =>
+    withLabel(label, page.waitForAnimationFrames(Math.max(1, Math.floor(frameCount)))),
+  );
+}
+
+function keyboardOf(cdp) {
+  const state = stateOf(cdp);
+  state.keyboard ??= new QaKeyboard((method, params) => sendCommand(state, method, params));
+  return state.keyboard;
+}
+
+function mouseOf(cdp) {
+  const state = stateOf(cdp);
+  state.mouse ??= new QaMouse((method, params) => sendCommand(state, method, params));
+  return state.mouse;
+}
+
 export async function key(cdp, keyName, code, virtualKey, modifiers = 0) {
-  await cdp.send("Input.dispatchKeyEvent", {
-    type: "keyDown",
+  await keyboardOf(cdp).tap({
     key: keyName,
     code,
     windowsVirtualKeyCode: virtualKey,
-    nativeVirtualKeyCode: virtualKey,
-    modifiers,
-  });
-  await cdp.send("Input.dispatchKeyEvent", {
-    type: "keyUp",
-    key: keyName,
-    code,
-    windowsVirtualKeyCode: virtualKey,
-    nativeVirtualKeyCode: virtualKey,
     modifiers,
   });
 }
 
 export async function mouseMove(cdp, x, y) {
-  await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+  await mouseOf(cdp).move(x, y);
 }
 
 export async function mouseClick(cdp, x, y) {
-  await cdp.send("Input.dispatchMouseEvent", {
-    type: "mousePressed",
-    x,
-    y,
-    button: "left",
-    clickCount: 1,
-  });
-  await cdp.send("Input.dispatchMouseEvent", {
-    type: "mouseReleased",
-    x,
-    y,
-    button: "left",
-    clickCount: 1,
-  });
+  await mouseOf(cdp).click(x, y);
 }
 
 // A pdf.js AnnotationEditorLayer drawing gesture (Ink) needs several intermediate `mouseMoved`
 // events between press and release to accumulate a real multi-point path — a single move (or a
-// plain click) never produces a stroke. `buttons: 1` marks the left button as held on every move,
-// matching what a real held-down drag reports.
+// plain click) never produces a stroke. The package holds the left button on every move.
 export async function mouseDrag(cdp, points, { moveDelayMs = 20 } = {}) {
-  if (points.length < 2) throw new Error("mouseDrag needs at least a start and end point.");
-  const [start, ...rest] = points;
-  await cdp.send("Input.dispatchMouseEvent", {
-    type: "mousePressed",
-    x: start.x,
-    y: start.y,
-    button: "left",
-    buttons: 1,
-    clickCount: 1,
-  });
-  for (const point of rest) {
-    await sleep(moveDelayMs);
-    await cdp.send("Input.dispatchMouseEvent", {
-      type: "mouseMoved",
-      x: point.x,
-      y: point.y,
-      button: "left",
-      buttons: 1,
-    });
-  }
-  const last = rest.at(-1);
-  await cdp.send("Input.dispatchMouseEvent", {
-    type: "mouseReleased",
-    x: last.x,
-    y: last.y,
-    button: "left",
-    buttons: 0,
-    clickCount: 1,
-  });
+  await mouseOf(cdp).drag(points, { moveDelayMs });
 }
 
 export async function mouseDoubleClick(cdp, x, y) {
-  await mouseClick(cdp, x, y);
-  await cdp.send("Input.dispatchMouseEvent", {
-    type: "mousePressed",
-    x,
-    y,
-    button: "left",
-    clickCount: 2,
-  });
-  await cdp.send("Input.dispatchMouseEvent", {
-    type: "mouseReleased",
-    x,
-    y,
-    button: "left",
-    clickCount: 2,
-  });
+  await mouseOf(cdp).doubleClick(x, y);
 }
 
-export async function screenshot(cdp, outDir, name) {
-  const shot = await cdp.send("Page.captureScreenshot", {
-    format: "png",
-    captureBeyondViewport: false,
-  });
+/**
+ * Screenshots are audit-visual evidence only: captured solely with --visual or
+ * VIEWRIGHT_QA_VISUAL=1 (`pnpm qa:visual:browser`). Default runs write no PNGs.
+ */
+export const VISUAL_QA = process.argv.includes("--visual") || process.env.VIEWRIGHT_QA_VISUAL === "1";
+
+/** Visual-gated screenshot: resolves to null (no file written) unless VISUAL_QA. */
+export function shot(cdp, outDir, name) {
+  return VISUAL_QA ? screenshot(cdp, outDir, name) : Promise.resolve(null);
+}
+
+export function screenshot(cdp, outDir, name) {
   const out = join(outDir, name);
-  writeFileSync(out, Buffer.from(shot.data, "base64"));
-  return out;
+  return viaPage(cdp, (page) => page.screenshot({ path: out, returnPath: true }));
 }
 
 /** Bounding-box centre (+ reveal size) of the Nth strip tab's own close control. */

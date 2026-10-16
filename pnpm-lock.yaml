@@ -236,9 +236,12 @@ importers:
       '@rightkit/legal':
         specifier: 0.3.1
         version: 0.3.1
+      '@rightkit/qa':
+        specifier: 0.4.8
+        version: 0.4.8
       '@rightkit/qa-chrome':
-        specifier: 0.1.5
-        version: 0.1.5
+        specifier: 0.1.6
+        version: 0.1.6
       '@rightkit/release':
         specifier: 0.2.151
         version: 0.2.151
@@ -266,9 +269,6 @@ importers:
       '@types/react-dom':
         specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.0)
-      '@types/ws':
-        specifier: ^8.18.1
-        version: 8.18.1
       '@vitejs/plugin-react':
         specifier: ^6.1.1
         version: 6.1.1(vite@8.3.0(@types/node@26.1.1)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
@@ -296,9 +296,6 @@ importers:
       vitest:
         specifier: ^5.0.3
         version: 5.0.3(@types/node@26.1.1)(happy-dom@20.14.6)(jsdom@30.1.2(canvas@3.2.3))(vite@8.3.0(@types/node@26.1.1)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
-      ws:
-        specifier: ^8.21.3
-        version: 8.21.3
 
 packages:
 
@@ -1431,9 +1428,12 @@ packages:
       '@tauri-apps/plugin-os':
         optional: true
 
-  '@rightkit/qa-chrome@0.1.5':
-    resolution: {integrity: sha512-AzuBly2Uwz/cbYayxHsul3mpAJOkaJWY+Se8YzvLlj4iIF0eRanpjF3KrRWouaRjdiC3hgZuKezh/EwZIz4S1g==}
+  '@rightkit/qa-chrome@0.1.6':
+    resolution: {integrity: sha512-eNjtSwBFEDRr7yPb0jzFytvPP/pvH0gvwEhxa6f2+KeF102mCXZ3L/9dux7nU+qagmpKi48wswI3+soFzvZtcA==}
     hasBin: true
+
+  '@rightkit/qa@0.4.8':
+    resolution: {integrity: sha512-/69inrQQG4a2IDbgNMGbUXEMRq3hBmrVOELqChxAYBAdqWn8xRRpBGGjmsnXll1U3kAnqm2xsrglA9y+hxnvgg==}
 
   '@rightkit/react-shell@0.6.4':
     resolution: {integrity: sha512-u74tjtXxEKZnZMrqVknEgPgYKZzcu+njsNbhKekLn+mClTx0qd+MUfRJy5zf+nWcL5kmecfwUJTDhsAHwErC2Q==}
@@ -4887,7 +4887,11 @@ snapshots:
     dependencies:
       react: 19.3.0
 
-  '@rightkit/qa-chrome@0.1.5': {}
+  '@rightkit/qa-chrome@0.1.6': {}
+
+  '@rightkit/qa@0.4.8':
+    dependencies:
+      '@rightkit/qa-chrome': 0.1.6
 
   '@rightkit/react-shell@0.6.4(@rightkit/platform-ui@0.2.8(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:

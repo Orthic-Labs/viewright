@@ -22,7 +22,8 @@ minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
   - '@rightkit/release@0.2.151'
   - '@rightkit/license@0.1.8'
-  - '@rightkit/qa-chrome@0.1.5'
+  - '@rightkit/qa-chrome@0.1.6'
+  - '@rightkit/qa@0.4.8'
   - '@rightkit/app-update@0.2.5'
   - '@rightkit/tauri@0.2.1'
   - 'dompurify@3.4.13'
