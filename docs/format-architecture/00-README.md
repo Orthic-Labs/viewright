@@ -184,7 +184,7 @@ there first. Native receipts belong in [`13-NATIVE-FORMAT-ACCEPTANCE-EVIDENCE.md
 | Markdown core/source fidelity | **PASS / NATIVE GATE** | Installed interaction remains final proof. |
 | Markdown cold first paint | **PASS** | Fallback/resolved geometry shares one contract. |
 | Markdown direct table editing | **PASS / NATIVE GATE** | Focused/browser evidence passes; installed gate remains. |
-| Markdown whole-table block editing | **PASS** | Ordinary tables reach contained grid editor. |
+| Markdown whole-table block editing | **UX FAIL / SUPERSEDED** | Ordinary-table overlay grid is superseded by `14` §0; ordinary tables edit natively per `14` CE status table (CE-2). |
 | Markdown toolbar state | **PASS** | Formatting/heading active state is surfaced. |
 | HTML source/mutation architecture | **PASS / NATIVE GATE** | Narrow source surgery remains accepted. |
 | HTML live H1→H2 state | **PASS** | Draft tag, typography, selection, & toolbar update before Done. |

@@ -2445,6 +2445,29 @@ Run macOS WKWebView first, then unsigned packaged Mac, then Windows/WebView2 whe
 
 Do not call the amendment complete from jsdom geometry assertions alone.
 
+## CE ticket status record (2026-10-17)
+
+Source-only audit: this doc, `00-README.md`, `13-NATIVE-FORMAT-ACCEPTANCE-EVIDENCE.md`, `state.md`, and journey names in `scripts/qa-e2e-journeys.json`. No builds, tests, or receipt files were run or opened. Journey names are cited as `scripts/qa-e2e-journeys.json` entries; no listed journey names a CE spatial-continuity, code-fence, table-overlay, or in-flow HTML assertion. `OPEN` means no evidence in these sources, not that the work is known to be absent.
+
+| Ticket | Status | Evidence (path:line or journey) | Gap / prohibited claim |
+|---|---|---|---|
+| CE-0 documentation truth | **FAIL** | `00-README.md` row fixed in this edit (was PASS). `10-FULL-FORMAT-CODE-VS-PLAN-GAP-AUDIT.md:137-138` still lists direct table and whole-table block editing as PASS; `10` line 6 carries the superseded statuses. | `10` not amended in this edit; `03`, `04`, `09` not checked. Do not treat `00-README` agreeing with `14` as CE-0 closure. |
+| CE-1 failing spatial-continuity tests | **OPEN** | No journey in `scripts/qa-e2e-journeys.json` names code-fence single-node, table-no-overlay, or HTML iframe-host contracts. | No failing-before-fix evidence recorded. |
+| CE-2 remove ordinary Markdown table overlay | **PASS** | `13-NATIVE-FORMAT-ACCEPTANCE-EVIDENCE.md:133` (CE-9 native receipt `ce9-markdown-native.json`, 2026-08-23): native table editing without overlay or duplicate grid. | Row/column/align reflow tests named in CE-2 are not evidenced. Stale PASS rows in `00-README` and `10` (`10:138`) conflict with this record. |
+| CE-2A Markdown transaction intent/history | **OPEN** | `13:133` mentions exact undo only; no journey names typing coalescing or table/format isolation. | Intent metadata and grouping contract not evidenced. |
+| CE-3 native Markdown code fence | **PASS** | `13-NATIVE-FORMAT-ACCEPTANCE-EVIDENCE.md:133`: in-flow ordinary fenced-code editing, language change preserving selection, exact undo (macOS WKWebView). | Source-fidelity tests not named in journeys. Evidence is native receipt only. |
+| CE-3A code-fence performance admission | **OPEN** | No perf corpus or receipt for §§5.2.1–5.2.2 found in `13` or `10`. | Fast path, async highlight, and cache bounds unproven. |
+| CE-4 protected editors in flow | **OPEN** | Mermaid in-flow Cancel/Done only, `13:133`. | Raw fallback and block math not evidenced. |
+| CE-5A HTML in-frame design gate | **PASS** | `CE-5A-HTML-IN-FRAME-EDITOR-SEAM.md` exists (dated 2026-08-23). | Design note only. Failing controller-lifecycle tests the gate asks for are not evidenced. |
+| CE-5 HTML frame-side in-flow spike | **OPEN** | `13-NATIVE-FORMAT-ACCEPTANCE-EVIDENCE.md:12`: HTML in-flow editor "Neither is claimed here yet." | No spike evidence. Journey `runHtmlDraftCancelAndDone` (`scripts/qa-e2e-journeys.json`) predates in-flow proof and does not prove placement. |
+| CE-6 remove HTML overlay infrastructure | **OPEN** | Depends on CE-5. `10:142` still describes overlay geometry as PASS. | Overlay removal not evidenced. |
+| CE-6A HTML post-commit reconcile | **OPEN** | No measurement of full-preview regeneration cost in these sources. | Conditional ticket; no decision recorded. |
+| CE-7 optional HTML session consolidation | **OPEN** | No decision-gate record. | Not reached. |
+| CE-8 shared toolbar shell | **OPEN** | `00-README.md` "Shared toolbar primitives" PASS is not shell extraction evidence. | Shell not evidenced as extracted. |
+| CE-9 native acceptance | **OPEN** | Markdown macOS WKWebView PASS, `13:133`. HTML native not claimed, `13:12`. Windows NOT RUN, `13:125`. | Amendment requires macOS, then unsigned packaged Mac, then Windows/WebView2. Only the macOS Markdown leg is recorded. |
+
+No CE ticket is marked SUPERSEDED. The superseded items are the pre-amendment Markdown whole-table overlay and HTML fixed-overlay statuses named in §0 (lines 55-61), which apply to the old UX, not to a CE ticket.
+
 ---
 
 # 11. Acceptance matrix

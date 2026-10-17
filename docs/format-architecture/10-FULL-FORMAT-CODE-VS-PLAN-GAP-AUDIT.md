@@ -135,11 +135,11 @@ A known-failure ledger is evidence of a product gap, not evidence that the gap i
 | Markdown core/source fidelity | **PASS / NATIVE GATE** | Native/browser interaction remains the final proof. |
 | Markdown cold first paint | **PASS** | Fallback and resolved geometry use one width contract. |
 | Markdown direct table editing | **PASS / NATIVE GATE** | Existing cell path retained; focused/browser evidence passes. |
-| Markdown whole-table block editing | **PASS** | Ordinary tables expose contained opaque grid editor with zero/one-write Cancel/Done. |
+| Markdown whole-table block editing | **UX FAIL / SUPERSEDED** | The opaque grid overlay is superseded by native in-flow table editing (14-CONTINUOUS-RICH-EDITING-AMENDMENT.md §0). |
 | Markdown toolbar state | **PASS** | Heading and mark active states are surfaced. |
 | HTML source/mutation architecture | **PASS / NATIVE GATE** | Current narrow source surgery is the accepted baseline. |
 | HTML live H1→H2 state | **PASS** | Draft heading, typography, selection, and toolbar update before Done. |
-| HTML toolbar hierarchy | **PASS** | Rich controls live in a separate authoring row; overlay follows iframe layout shifts. |
+| HTML toolbar hierarchy | **UX FAIL / SUPERSEDED** | The fixed overlay UX is superseded by in-flow editing (14 §0, CE-5/CE-6 OPEN). |
 | HTML Properties | **PASS** | Existing/arbitrary attributes support exact add/edit/remove operations. |
 | HTML revision ownership | **PASS** | Page buffers use monotonic revisions with stale-operation guards. |
 | DOCX engine boundary | **PASS** | Keep the specialist vendored engine for now. |
