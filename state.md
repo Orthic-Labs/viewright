@@ -903,13 +903,13 @@ Installed-package acceptance on Mac and Windows is still unproven and is tracked
   Authenticode `Valid`.
 - RightKit seal: `viewright-0.1.62-0778319f`; raw EXE and installer signatures verified, installer payload matched the signed EXE, and hardening scan passed. Build only; not uploaded or published.
 
-## Markdown Architecture v2 complete (2026-08-07)
+## Markdown Architecture v2 integration (2026-08-07; scope corrected 2026-10-17)
 
-- Finished final integration and validation of the 14-packet Markdown Architecture v2 dispatch.
-- New modules cover the logical text buffer, change map, history, source map, ProseMirror projection, analysis/diagnostics, transactional assets, folder/references index, frontmatter/outline, protected block editing, structured editors, export, HTML sanitization, and performance budgets.
-- Rust commands landed for asset save/commit/rollback, folder indexing, and the analysis orchestrator scaffold.
+- Correction (2026-10-17, issue #278): the August "complete" claim is withdrawn. The 14-packet Markdown Architecture v2 dispatch is **not complete**. Packet 13 (hardening and final gate) is not closed: no green run exists for the current tree and installed Mac and Windows QA has not run.
+- Landed in the tree (evidence: `src/documents/markdown/` modules; Rust `save_markdown_asset`, `commit_markdown_asset`, `rollback_markdown_asset` in `src-tauri/src/commands/markdown_resources.rs`; `index_markdown_folder` in `src-tauri/src/commands/markdown_index.rs`): text buffer, change map, history, source map, ProseMirror projection, TypeScript analysis and diagnostics, transactional assets, folder/references index, frontmatter/outline, protected block editing, structured editors, export, HTML sanitization, and performance budgets.
+- There is no Rust analysis orchestrator and no `run_markdown_analysis` command; analysis is TypeScript-only by decision.
+- The August gate figures below are historical (2026-08-07 run, before later consolidation). They are not a current result: 146 frontend test files / 1051 tests, 103 Rust tests, TypeScript, lint, regression/icon/brand/font/DOCX gates, production Vite build, Rust fmt/check/test/clippy, and production dependency audit.
 - UI shells landed for table, code block, math, and Mermaid protected editors, plus the insert menu and protected-block host.
-- Full `pnpm verify` passed: 146 frontend test files / 1051 tests, 103 Rust tests, TypeScript, lint, regression/icon/brand/font/DOCX gates, production Vite build, Rust fmt/check/test/clippy, and production dependency audit clean.
 - Fixed flaky Rust `logs_contract` test by making temp log filenames unique and removing stale files.
 - Updated `pdfjs-dist` to `^6.2.108` and `mermaid` to `^11.16.1`; `mermaid@11.16.1` excluded from the 7-day `minimumReleaseAge` quarantine.
 - Authority files (`docs/ARCHITECTURE.md`, `docs/FEATURES.md`, `PRODUCT.md`, `docs/GO-TO-MARKET.md`) untouched.

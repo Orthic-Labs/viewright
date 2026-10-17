@@ -8,6 +8,12 @@
 > consolidated into journeys on 2026-10 (`4d6b2989`, `99c62314`) and only three Markdown unit
 > files remain. Current status and proof live in
 > [Reconciliation 2026-10-17](#reconciliation-2026-10-17) at the end of this file.
+>
+> **Correction (2026-10-17, issue #278).** Packet entries 05, 06, 07, 08 and 09 record `done` with
+> "TS only" or "Rust deferred" in their own headings; those qualifiers stand. Packet 13 is **not
+> closed**, and the dispatch is **not complete**. The Closure III "PASS" rows were recorded on
+> 2026-08-07 and have no current run behind them. The reconciliation's packet table and open-items
+> list are the current statement of scope.
 
 
 ## Purpose
@@ -621,11 +627,15 @@ A single required `FAIL` would have blocked completion; none observed.
 
 ### Remaining deferred work
 
-None by design. Optional Packet 14 remains unimplemented unless explicitly requested.
+Superseded by the 2026-10-17 reconciliation below. The August statement "None by design" is withdrawn:
+the open items listed in "Open items to close the dispatch" are still open. Optional Packet 14
+remains unimplemented unless explicitly requested.
 
 ### Ledger status
 
-All 14 packets (00–13) are `done`. The Markdown Architecture v2 dispatch is complete in the working tree.
+Withdrawn. The August line "All 14 packets (00–13) are `done`; the dispatch is complete in the working
+tree" is not supported. Packet 13 has no green run for the current tree and no installed Mac or Windows
+QA (see the packet table below). The dispatch is not complete.
 
 ## Reconciliation 2026-10-17
 
@@ -684,7 +694,8 @@ journeys in `scripts/`. Only the rows below have an assertion I could point to.
 | HTML-002, HTML-003 | `runMarkdownSafeHtmlOutcomes` | asserted |
 | AST-007, FS-002 (asset folder only) | Rust `rollback_refuses_a_changed_file_and_consumes_authority`, `symlink_asset_folder_escape_is_rejected` (`scripts/test-edge-cases.json:101-117`) | asserted |
 | MAP-001..009 (typing, one collision) | `scripts/qa-source-map.mjs` | partial; ID preservation rows not individually asserted |
-| DOC-001 | this reconciliation and `docs/ARCHITECTURE.md` "Markdown core" section | done 2026-10-17 |
+| DOC-001 (partial audit, 2026-10-17) | `docs/ARCHITECTURE.md:124-135` "Markdown core" section checked against the tree: `save_markdown_asset`, `commit_markdown_asset`, `rollback_markdown_asset` (`src-tauri/src/commands/markdown_resources.rs:275, 463, 404`), `index_markdown_folder` (`src-tauri/src/commands/markdown_index.rs:63`), `MarkdownCoreProvider` and `markdownHybridMarkdown.ts` removal. No `run_markdown_analysis` symbol found. Rest of `ARCHITECTURE.md` (for example line 282 on Markdown parse worker and large-file offload) was not audited | partial |
+| DOC-002 (not audited) | `docs/FEATURES.md` Markdown section (lines 38-65) not audited claim by claim in this pass. Line 63 already states "tests not yet run" for Safe HTML; that hedge stands. Smart typography (line 65), Markdown security invariants and Safe HTML anchor routing were not checked against tests | open |
 
 Everything else in the matrix, including ARC-001, 002, 004-025, PM-*, SRC-*, ANA-*, FS-001, 003-005,
 AST-001-006, PST-*, LNK-*, YML-*, OUT-*, BLK-*, INL-*, MTH-001, MMD-*, INS-*, CAL-*, FNT-*, EXP-*,
@@ -696,7 +707,25 @@ verify row-level assertions.
 
 ### Open items to close the dispatch
 
-1. Run `pnpm verify` and the Markdown journeys on the current tree; record the result.
-2. Decide row by row whether PENDING rows get a journey or are retired as superseded.
-3. Mac and Windows installed-build QA for paste, drop, print, Safe HTML.
-4. Add a Rust test or journey for `index_markdown_folder` caps.
+1. Run `pnpm verify` and the Markdown journeys on the current tree; record the result (Packet 13 gate).
+2. Decide row by row whether PENDING matrix rows get a journey or are retired as superseded. All rows
+   not marked asserted above remain PENDING, including ARC-001, ARC-002, ARC-004 to ARC-025, PM-*, SRC-*,
+   ANA-*, FS-001, FS-003 to FS-005, AST-001 to AST-006, PST-*, LNK-*, YML-*, OUT-*, BLK-*, INL-*, MTH-001,
+   MMD-*, INS-*, CAL-*, FNT-*, EXP-*, PERF-*, A11Y-*, SEC-001, VER-*, NAT-001, DOC-001 (full), DOC-002.
+3. Mac and Windows installed-build QA for paste, drop, print, Safe HTML (NAT-001; Packet 06 paste QA pending).
+4. Add a Rust test or journey for `index_markdown_folder` caps (`markdown_index.rs` has 0 Rust tests; Packet 07).
+5. Add a journey asserting the folder index (Packet 07); outline rename, move and promote journeys
+   not found (Packet 08).
+6. Packet 05: no Rust analysis orchestrator and no `run_markdown_analysis`; TypeScript only by decision.
+   Stale-result unit test deleted with no replacement.
+7. Packet 06, 07, 08, 09, 10, 12: Rust or unit-level pieces the August entries mark deferred, and deleted
+   unit tests (Packet 10 pure models; Packet 12 export units) have no replacement assertion recorded.
+8. Packet 03: revision-based React key not adopted (`DocumentRouter` keys on `doc.path`).
+9. Packet 08: focus-tracking deferred (per the Packet 08 entry).
+10. Packet 11: Safe HTML anchor click routing, sanitizer-removal count and Copy sanitized HTML not implemented
+    (`MARKDOWN_SECURITY_INVARIANTS.md`).
+11. HTML-001 (Safe HTML off by default) not asserted; the journey seeds the setting on.
+12. Packet 00: baseline test file `markdownArchitectureV2Baseline.test.ts` is absent from the tree.
+13. DOC-002 claim-by-claim audit of `docs/FEATURES.md` Markdown section; complete the DOC-001 audit beyond
+    `ARCHITECTURE.md:124-135`.
+14. Packet 14 (optional) is not implemented and stays out of scope unless Adrian requests it.

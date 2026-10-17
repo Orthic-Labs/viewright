@@ -29,6 +29,35 @@ were not re-verified in this pass and keep their deferred status.
   sentence historical. Confirm the gate is retired before relying on it.
 - Promotion of any item in this file needs Adrian's explicit approval, per the promotion rule.
 
+### Disposition per section (issue #217, 2026-10-17)
+
+Labels: **done** = present in the current contract or source (no promotion needed); **kept** = still
+deferred, no decision taken; **dropped** = none in this pass. Dropping is a product decision this file
+reserves to Adrian, so no item is dropped here. "Drop candidate" marks an item for Adrian to decide.
+Current scope is defined by [FEATURES.md, PDF section](../FEATURES.md) (lines 133-172; scope line 31) and
+[PDF-EDITOR-NOW.md](../PDF-EDITOR-NOW.md) status line 3.
+
+| Section | Label | Reason and evidence |
+| --- | --- | --- |
+| Reconciled table: Stamp | done | `PdfToolbar.tsx:30`; FEATURES.md:31 and :167 list FreeText, Ink, Highlight, Stamp |
+| Reconciled table: Highlight, Ink, FreeText | done | `PdfToolbar.tsx:27-29`; FEATURES.md PDF "FreeText, Ink, Highlight, & Stamp" |
+| Reconciled table: undo/redo across commands | kept (partial) | Buttons exist (`PdfToolbar.tsx:382, 391`); redo coverage for source-text and annotation commands unverified. FEATURES.md:163 says "unified undo" for both; that claim needs a test before it stands |
+| Reconciled table: rectangle, circle, arrow, connector, callout | kept | No matching tool in `pdfEditModel.ts` or `PdfToolbar.tsx` |
+| Reconciled table: page operations | kept | No matches under `src/documents/pdf/` |
+| Reconciled table: forms | kept | No AcroForm code in `src/` |
+| Reconciled table: redaction, cryptographic signing | kept | No code under `src/documents/pdf/` |
+| Advanced text reconstruction & interaction | kept | Not in FEATURES.md PDF "Built" list; "text edit" there covers only single-run existing text and click-to-add |
+| Advanced text & paragraph formatting | kept | No bold/italic/alignment controls in FEATURES.md PDF section |
+| Advanced layout & persistence | kept | FEATURES.md PDF section states "broader fixed-layout editing remains staged" |
+| Base-page objects & inserted content | kept (image Stamp done) | Stamp is in scope (`PdfToolbar.tsx:30`); image/vector editing and tables/shapes not in FEATURES.md |
+| Page operations | kept | As reconciled table |
+| Forms | kept | As reconciled table |
+| Advanced annotations, comments, redaction, signatures | kept (FreeText, Ink, Highlight, Stamp done) | Shapes, comment threads, redaction and signing have no code (see table) |
+| Editing utilities: OCR | done (manual OCR) | FEATURES.md:150-152: manual per-page and sequential OCR built; scanned-image text rewriting deferred from release UI |
+| Editing utilities: password prompt on open | done (open only) | FEATURES.md PDF "password prompt"; password encryption and permission editing kept |
+| Editing utilities: replace, replace-all, spellcheck, macros, plugins, blank PDF, metadata, PDF/A, export | kept | FEATURES.md:245-248 lists replace only for Markdown, source and DOCX, not PDF |
+| ONLYOFFICE suite services (co-editing, presence, locks, chat, server history) | kept (drop candidate) | Section itself says these "require explicit local-first product decision". Co-editing conflicts with the local-first product, so Adrian should decide drop or keep |
+
 ## Advanced text reconstruction & interaction
 
 - Redo across source-text & annotation commands.
