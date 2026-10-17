@@ -143,8 +143,8 @@
 | OS detection hook | `src/platform.ts` exports `isMac(): boolean` (function) | `usePlatform()` React hook | **partial** — functional equivalent, non-hook shape |
 
 **Release pipeline (right-release.config.mjs):**
-- Mac: `pnpm run build:mac` (notarized via `scripts/build-mac-notarized.sh` → `Developer ID Application: Adrian D'souza (6KLGD3LLKF)`, notarytool profile `apple-dev-notary`) then `pnpm run publish:r2`
-- Windows: `pnpm run build:exe` (RightKit sealed release pipeline; its configured target runs `check-release-truth.mjs` + the NSIS script + `copy-installer.mjs`) then `pnpm run publish:r2`
+- Mac: `pnpm run build:mac` (notarized via `scripts/build-mac-notarized.sh` → `Developer ID Application: Adrian D'souza (6KLGD3LLKF)`, notarytool profile `apple-dev-notary`) then `pnpm run release:upload:patch:mac` (RightKit `publish-update`)
+- Windows: `pnpm run build:exe` (RightKit sealed release pipeline; its configured target runs `check-release-truth.mjs` + the NSIS script + `copy-installer.mjs`) then `pnpm run release:upload:patch:win` (RightKit `publish-update`)
 - R2 upload: public installer to `rightapps-downloads`; private updater bundle to `rightapps-updates`
 
 **Verification gate (`pnpm verify`):** TypeScript noEmit → Biome lint → Vitest → regression guards → Vite build → site preflight → cargo fmt/check/test/clippy.

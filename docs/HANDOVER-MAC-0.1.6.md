@@ -47,7 +47,7 @@ unsigned build a release. `pnpm build:mac:unsigned` is local/CI smoke only.
 
 ```bash
 xcrun stapler validate src-tauri/target/release/bundle/dmg/ViewRight_0.1.6_universal.dmg
-# mount + assess (publish:r2 does this too, but confirm first):
+# mount + assess (the RightKit publish step checks this too, but confirm first):
 #   spctl --assess --type execute --verbose ViewRight.app  → "accepted, source=Notarized Developer ID"
 #   lipo <app>/Contents/MacOS/viewright -verify_arch x86_64 arm64  → universal
 ```
@@ -61,11 +61,12 @@ stat -f '%z bytes' src-tauri/target/release/bundle/dmg/ViewRight_0.1.6_universal
 
 ## 3. Publish to R2 + swap out 0.1.3
 
-`pnpm publish:r2` verifies the DMG (stapler/spctl/lipo) then uploads to the public bucket and re-downloads
-to confirm byte-for-byte. It reads R2 creds from env — on macOS source the profile first:
+`pnpm run release:upload:patch:mac` runs RightKit `right-release publish-update` (provider `r2-rightapps`). It checks
+configured publisher input hashes against the sealed artifact, uploads to the public bucket, then verifies live R2 bytes
+and RightApps version/tier. On macOS source the profile first:
 
 ```bash
-cd ~/claude/viewright && source ~/.zshrc && pnpm publish:r2
+cd ~/claude/viewright && source ~/.zshrc && pnpm run release:upload:patch:mac
 ```
 
 This puts the DMG at `rightapps-downloads/viewright/installers/mac/0.1.6/ViewRight_0.1.6_universal.dmg`
@@ -149,5 +150,5 @@ each on the installed Mac app:
   manually or add those to the box `.env.production`.
 - Windows 0.1.6 evidence for cross-reference: SHA-256
   `A27E81DB119FC0BA67E01C192E8FD25152769B8296DB65A2A9B5C157A3E025A9`, 8,101,264 bytes, Authenticode Valid.
-- No updater bundle is distributed (installer-only, per Adrian) — `publish:r2` uploads only the public
+- No updater bundle is distributed (installer-only, per Adrian) — `publish-update` uploads only the public
   DMG; do not `--register` an updater manifest.

@@ -26,7 +26,7 @@ $env:RIGHT_RELEASE_TIER='patch' # use 'update' for a Pro-gated feature release
 pnpm exec right-release publish-update --config right-release.config.mjs --platform win
 ```
 
-Config must declare `distribution.provider: "r2-rightapps"`, making GitHub upload fail closed. Commands resolve exact published `@rightkit/release` dependency. `right-release upload`, GitHub Releases, Git-origin inference, direct `publish:r2`, app-local upload scripts, sibling RightKit paths, tierless release commands, hosted CI, direct S3 credentials, and `RIGHTAPPS_ADMIN_TOKEN` are forbidden.
+Config must declare `distribution.provider: "r2-rightapps"`, making GitHub upload fail closed. Commands resolve exact published `@rightkit/release` dependency. `right-release upload`, GitHub Releases, Git-origin inference, direct-R2 publish scripts, app-local upload scripts, sibling RightKit paths, tierless release commands, hosted CI, direct S3 credentials, and `RIGHTAPPS_ADMIN_TOKEN` are forbidden.
 
 Dry-run output must name stable R2 `current` objects and RightApps patch/release endpoint. Before real publication, configured file hashes must match requested seal. After publication, live R2 bytes and RightApps manifest must match version/tier; otherwise nothing shipped.
 
