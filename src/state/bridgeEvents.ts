@@ -1,6 +1,4 @@
-function inTauri(): boolean {
-  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-}
+import { isTauri as inTauri } from "@rightkit/platform-ui";
 
 export type Unlisten = () => void | Promise<void>;
 

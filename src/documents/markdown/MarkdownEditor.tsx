@@ -13,6 +13,7 @@ import { logEvent, logPerf } from "../../state/diagnostics";
 import { scheduleAfterPaint } from "../../app/deferredMount";
 import "./markdownLiveEditor.css";
 import "./markdownCodeFence.css";
+import "./markdownMotion.css";
 import { markdownToPmDoc } from "./projection/pmFromMarkdown";
 import { pmDocToMarkdown } from "./projection/pmToMarkdown";
 import {
@@ -62,6 +63,7 @@ import {
   acquireMarkdownResource,
   createMarkdownWork,
   getMarkdownColdTabState,
+  persistMarkdownTabState,
   rememberMarkdownColdTabState,
 } from "./markdownResourceLifecycle";
 import { FIND_REPLACE_META, useMarkdownSearchProvider } from "./useMarkdownSearchProvider";
@@ -115,6 +117,21 @@ export interface MarkdownToolbarState {
  * structural selection is preserved as before; otherwise the pending hint is mapped through the
  * commit's `oldToNew` changes.
  */
+function logHybridCommitRejected(
+  expectedRevision: number,
+  core: { readonly state: { readonly revision: number } } | null | undefined,
+  error: unknown,
+): void {
+  console.warn(
+    JSON.stringify({
+      event: "md_hybrid_commit_rejected",
+      expectedRevision,
+      coreRevision: core?.state.revision ?? null,
+      message: error instanceof Error ? error.message : String(error),
+    }),
+  );
+}
+
 function deferredSelectionAfter(
   pending: { anchor: number; head: number } | null,
   summary: MarkdownCommitSummary,
@@ -430,6 +447,12 @@ export function MarkdownEditor({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") closeSlashMenu(true);
       else if (event.key === "Enter") {
+        // The table size picker owns Enter while focus is inside it.
+        if (
+          event.target instanceof Element &&
+          event.target.closest('[data-testid="md-table-picker"]')
+        )
+          return;
         const first = slashMenuHostRef.current?.querySelector<HTMLButtonElement>(
           '[role="menuitem"]:not([disabled])',
         );
@@ -550,6 +573,20 @@ export function MarkdownEditor({
         return false;
       },
       handleDOMEvents: {
+        // Native contenteditable undo/redo would mutate the DOM behind the core and PM would
+        // then commit that as a user edit (empty image attrs). Route to the core instead.
+        beforeinput: (_view, event) => {
+          const inputType = (event as InputEvent).inputType;
+          if (inputType !== "historyUndo" && inputType !== "historyRedo") return false;
+          event.preventDefault();
+          if (readOnlyRef.current || !core) return true;
+          window.dispatchEvent(
+            new Event(inputType === "historyUndo" ? "viewright:undo" : "viewright:redo", {
+              cancelable: true,
+            }),
+          );
+          return true;
+        },
         mousedown: (nextView, event) => selectBlockFromLeftEdge(nextView.dom, event as MouseEvent),
         // Contract 14 (spatial continuity): a supported table has exactly one editing
         // surface — the native ProseMirror cells at their document position. Double-click
@@ -598,7 +635,8 @@ export function MarkdownEditor({
                 fallbackSource: () => pmDocToMarkdown(nextView.state.doc),
                 transaction: compositionTransaction,
               });
-            } catch {
+            } catch (error) {
+              logHybridCommitRejected(projectionRevisionRef.current, core, error);
               syncFromCore(nextView, core);
             }
           });
@@ -702,7 +740,8 @@ export function MarkdownEditor({
                 fallbackSource: () => pmDocToMarkdown(nextState.doc),
                 transaction,
               });
-            } catch {
+            } catch (error) {
+              logHybridCommitRejected(projectionRevisionRef.current, core, error);
               syncFromCore(view, core);
             }
           }
@@ -724,6 +763,7 @@ export function MarkdownEditor({
     }
     // The new view was projected from the core's current revision.
     staleProjectionRef.current = false;
+    if (core) projectionRevisionRef.current = core.state.revision;
     deferredSelectionRef.current = null;
     const scrollHost = host.closest<HTMLElement>("[data-document-scroll]");
     if (scrollHost && priorState) {
@@ -777,8 +817,50 @@ export function MarkdownEditor({
     // committed the EditorView's first DOM to the screen, not just the React tree.
     const cancelContentPaint = scheduleAfterPaint(() => {
       logEvent("viewer:content:paint", `format=md; path=${documentPath ?? "<anon>"}`);
+      // Tab-switch latency: warm = this tab had remembered state, cold = first mount.
+      try {
+        const kind = priorState ? "warm" : "cold";
+        performance.measure(`md:tab-switch:${kind}`, {
+          start: mountStart,
+          end: performance.now(),
+          detail: { path: documentPath ?? null, chars: latestTextRef.current.length },
+        });
+      } catch {
+        // Measurement is diagnostic only.
+      }
     });
+    const persistNow = () => {
+      try {
+        const snap = core?.snapshot();
+        if (!snap || viewRef.current !== view) return;
+        const sel = staleProjectionRef.current
+          ? deferredSelectionRef.current
+          : pmSelectionToLogicalRange(view.state.doc, view.state.selection, snap);
+        persistMarkdownTabState(resourceKey, {
+          scrollTop: scrollHost?.scrollTop ?? 0,
+          scrollLeft: scrollHost?.scrollLeft ?? 0,
+          selection: sel ? { anchor: sel.anchor, head: sel.head } : undefined,
+        });
+      } catch {
+        // Persistence is best effort.
+      }
+    };
+    window.addEventListener("pagehide", persistNow);
+    const persistOnHide = () => {
+      if (document.visibilityState === "hidden") persistNow();
+    };
+    document.addEventListener("visibilitychange", persistOnHide);
+    let scrollPersistTimer: ReturnType<typeof setTimeout> | undefined;
+    const onScroll = () => {
+      clearTimeout(scrollPersistTimer);
+      scrollPersistTimer = setTimeout(persistNow, 400);
+    };
+    scrollHost?.addEventListener("scroll", onScroll, { passive: true });
     return () => {
+      window.removeEventListener("pagehide", persistNow);
+      document.removeEventListener("visibilitychange", persistOnHide);
+      scrollHost?.removeEventListener("scroll", onScroll);
+      clearTimeout(scrollPersistTimer);
       qaViewCancelled = true;
       stopQaView?.();
       let snapshot: ReturnType<MarkdownDocumentCore["snapshot"]> | undefined;
@@ -846,6 +928,30 @@ export function MarkdownEditor({
     if (!view || view.isDestroyed) return;
     view.setProps({});
   }, [readOnly]);
+
+  // Warm tab switch: any inactive-to-active transition of this mounted surface, whether or not it
+  // was suspended. Declared before the reveal effect so the measure includes re-projection.
+  const wasInactiveRef = useRef(false);
+  useLayoutEffect(() => {
+    if (!active) {
+      wasInactiveRef.current = true;
+      return;
+    }
+    if (!wasInactiveRef.current) return;
+    wasInactiveRef.current = false;
+    const start = performance.now();
+    return scheduleAfterPaint(() => {
+      try {
+        performance.measure("md:tab-switch:warm", {
+          start,
+          end: performance.now(),
+          detail: { path: documentPath ?? null },
+        });
+      } catch {
+        // Measurement is diagnostic only.
+      }
+    });
+  }, [active, documentPath]);
 
   // Reveal: re-project a view that went stale while hidden, exactly once and before paint.
   // Declared after the view-creating layout effect so a fresh mount never double-projects.

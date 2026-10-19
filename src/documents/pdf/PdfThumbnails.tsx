@@ -217,7 +217,7 @@ export function PdfThumbnails({
   return (
     <div
       ref={rootRef}
-      className="h-full overflow-auto py-2 text-[11px]"
+      className="h-full overflow-auto py-2 text-chrome-xs"
       onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
     >
       {windowed.before > 0 && <div aria-hidden="true" style={{ height: windowed.before }} />}

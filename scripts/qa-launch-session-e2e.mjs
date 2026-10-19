@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { evaluate, evaluateJson, waitFor } from "./qa-browser-functional-helpers.mjs";
+import { evaluate, evaluateJson, waitFor, evaluateOnNewDocument } from "./qa-browser-functional-helpers.mjs";
 import { installNativeHost } from "./qa-native-host.mjs";
 
 // Launch / session-restore E2E journeys (lane W2-launch-session).
@@ -66,9 +66,7 @@ async function withLaunch(cdp, navigate, config, options, body) {
     "clear storage before launch",
     "localStorage.clear(); sessionStorage.clear()",
   );
-  const { identifier } = await cdp.send("Page.addScriptToEvaluateOnNewDocument", {
-    source: TAB_LOG_SCRIPT,
-  });
+  const tabLogScript = await evaluateOnNewDocument(cdp, TAB_LOG_SCRIPT);
   const native = await installNativeHost(cdp, {
     gateFrames: true,
     autoAcceptDialogs: true,
@@ -82,7 +80,7 @@ async function withLaunch(cdp, navigate, config, options, body) {
     return await body(native);
   } finally {
     await native.dispose();
-    await cdp.send("Page.removeScriptToEvaluateOnNewDocument", { identifier }).catch(() => {});
+    await tabLogScript.remove().catch(() => {});
     await evaluate(cdp, "reset storage", "localStorage.clear(); sessionStorage.clear()").catch(
       () => {},
     );

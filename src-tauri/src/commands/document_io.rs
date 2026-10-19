@@ -85,7 +85,7 @@ enum WritePayload {
 }
 
 fn decode_hex_path(hex: &str) -> Result<String, String> {
-    if hex.is_empty() || hex.len() % 2 != 0 {
+    if hex.is_empty() || !hex.len().is_multiple_of(2) {
         return Err("invalid write path header".into());
     }
     let mut bytes = Vec::with_capacity(hex.len() / 2);
@@ -213,10 +213,7 @@ pub async fn list_sibling_images(
     )
     .await
     .map_err(|e| ViewRightError::Other(e.to_string()))??;
-    Ok(images
-        .iter()
-        .filter_map(|p| broker.grant_existing_file_path(p).ok())
-        .collect())
+    Ok(broker.grant_existing_files(&images))
 }
 
 fn file_name_lossy(p: &std::path::Path) -> String {

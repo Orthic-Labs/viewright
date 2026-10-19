@@ -28,7 +28,7 @@ Browser QA launches Chrome for Testing through `@rightkit/qa-chrome` (resolves t
 
 - `pnpm test:edge` runs the vitest `unit` project with file parallelism (`maxWorkers: "50%"`). It no longer passes `--no-file-parallelism --maxWorkers=1`.
 - Why it used to be serial: the flag predates per-file environments and was never tied to a cause. Each file gets a fresh module graph and globals under vitest's default isolation, and jsdom is per file (`// @vitest-environment jsdom`). `src/test/setupDom.ts` patches `localStorage`, `sessionStorage` and `Range.prototype` only inside the file that loads it, so those patches do not leak across files.
-- The one genuinely shared-resource suite is `scripts/test-tooling-e2e.test.mjs`. It spawns repo validators and writes fixtures, so it runs alone in the `serial` project (`fileParallelism: false`, `maxWorkers: 1`). Run it with `node scripts/run-vitest.mjs run --project serial`. The `test:legal-*`, `test:license-lifecycle` and `test:mac-assoc-matrix` scripts keep their explicit serial flags.
+- The one genuinely shared-resource suite is `scripts/test-tooling-e2e.test.mjs`. It spawns repo validators and writes fixtures, so it runs alone in the `serial` project (`fileParallelism: false`, `maxWorkers: 1`). Run it with `pnpm exec node --no-experimental-webstorage node_modules/vitest/vitest.mjs run --project serial` (the former `scripts/run-vitest.mjs` wrapper is deleted; the same flag is passed directly). The `test:legal-*`, `test:license-lifecycle` and `test:mac-assoc-matrix` scripts keep their explicit serial flags.
 - `scripts/test-runtime-config-e2e.test.mjs` stays excluded from vitest; it uses a unique `mkdtemp` root per case.
 - Config lives in the `test` block of `vite.config.ts` (vitest reads it there; no separate `vitest.config.*`).
 - A test file that touches the DOM needs its own `// @vitest-environment jsdom` pragma. The default environment is node.
@@ -43,7 +43,7 @@ Browser QA launches Chrome for Testing through `@rightkit/qa-chrome` (resolves t
 | Shell & preferences | Tab selection/order/closure, dirty-document choices, command palette, exports, persisted settings, geometry & computed colors |
 | State & legal | Diagnostic privacy, cleared output, stale receipt gating, actual acceptance controls, persisted baked version/hash & legal links |
 | Formats | PDF annotation/save/history/navigation, image canvas output & text editing, DOCX authoring & format routes |
-| DOCX corpus | 24 imported multilingual fixtures; paginated rendered text, bounds, structures, embedded image pixels, tracked changes & comment anchors; native edit, saved ZIP parts, independent SHA & exact saved-byte reopening |
+| DOCX corpus | 25 imported multilingual fixtures; paginated rendered text, bounds, structures, embedded image pixels, tracked changes & comment anchors; native edit, saved ZIP parts, independent SHA & exact saved-byte reopening; `00-wechat-export-repro` is the generated, mandatory stand-in for the lost #265 `real-wechat-docx-copy.docx` (WeChat-export structure); a missing declared fixture fails the gate, only manifest entries marked `optional` (real-user dogfood DOCX such as `00-real-wechat-docx-copy`) skip, with a logged `SKIP` note |
 | Web | Actual local HTTP URL, sandboxed cross-origin child, native interaction, viewport geometry & reload |
 | Platform | Mac/Windows shortcut vocabulary & rendered file-association branches |
 | Tooling subprocesses | Actual entrypoint execution against filesystem fixtures, valid/invalid receipts & plans, enforced process exits |
@@ -228,7 +228,7 @@ Deleted isolated cases and why:
 - `src-tauri/src/documents_tests.rs`: `concurrent_same_target_writes_are_serialized_and_complete`
 - `src-tauri/src/commands/explorer_tests.rs`: `symlinked_entries_escaping_dir_are_dropped_without_grants`
 - `src-tauri/src/app_paths.rs`: `folders_resolved_under_test_stay_inside_the_temp_root`
-- `src-tauri/src/test_mode.rs`: `decide_table`
+- `src-tauri/src/native_license_adapter.rs`: `legacy_device_id_codec_preserves_identity` (replaces `test_mode.rs:decide_table`, deleted when the test-mode decision moved to the published `rightkit_fs::test_mode::decide`)
 - `src-tauri/src/preview_protocol.rs`: `preview_protocol_serves_only_live_exact_tokens_with_kind_csp`
 - `src-tauri/src/site_root.rs`: `site_root_inference_and_choice_boundaries`
 
@@ -278,3 +278,18 @@ Deleted isolated cases and why:
 - `src/app/useDocumentSaver.test.ts`: `useDocumentSaver > keeps newer PDF edits dirty & avoids Save As tab replacement`
 - `src/app/useDocumentSaver.test.ts`: `useDocumentSaver > suppresses watcher echo for preserved save PDF commits`
 - `src/app/useDocumentSaver.test.ts`: `useDocumentSaver > suppresses watcher echo for preserved same-path-save-as PDF commits`
+
+## Block-edit event counts and unit reduction pass (2026-10-17)
+
+- `scripts/qa-block-edit-counts-e2e.mjs#runBlockEditEventCounts` asserts the performance table rows for Markdown open/typing/Escape/Done, HTML Safe open/typing/Done, and now "Save already-rendered HTML revision" (0 source writes, 0 history, 0 preview generations, 0 iframe loads, 1 disk write). Not yet asserted: "Ctrl/Cmd+S from valid draft" (1 source write, 1 history, Done limit, 1 disk write) and "HTML Cancel" (0 across the table).
+- Unit reduction: no deletions. Every remaining Vitest case in `src/**/*.test.*` is an approved exception in `scripts/test-edge-cases.json` (49 of 50 expanded cases, unchanged). No remaining case had a named journey step proving the same invariant, so none were deleted. The thousands-case reduction goal stays open.
+
+## Block HTML editor phase 1: block index (2026-10-17)
+
+- Added `src/documents/html/blocks/htmlBlockIndex.ts` (block index, locked classification, `createHtmlBlockIndexer` rebuild hook) and `htmlLockedRanges.ts` (engine `lockedRanges`/`lockedExempt` assertion, error code `locked-violation`). No new edits or UI.
+- One new approved edge case (50 of 50 expanded cases; `html` target 5 to 6): `src/documents/html/blocks/htmlBlockIndex.test.ts` > `HTML block index > classifies every body element, keeps ranges disjoint, and preserves locked bytes through random move/delete commits`. It is uniquely necessary because block mode has no UI yet, so no journey can drive random `moveSiblingPlan`/`deleteNodePlan` sequences or inject a plan that rewrites bytes inside a locked block; the engine refusal is an invalid-internal-plan fault. Replace it with a block-mode journey in phase 2 and delete it once that journey proves the locked-byte invariant.
+- Unexecuted: the owner chat still has to run the edge suite and typecheck for this case.
+
+## 2026-10-17: cap raised to 51 for the native format classifier
+
+`src-tauri/src/documents_tests.rs::format_classification_matches_shared_cases` is the only proof that the Rust `format_of` agrees row-for-row with `shared/document_format_cases.tsv`; `verify:format-taxonomy` proves only the TypeScript side. No journey enumerates the table natively, so the cap was raised from 50 to 51 (native-rust 17 to 18) instead of deleting the test (#167).

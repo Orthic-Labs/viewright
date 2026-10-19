@@ -211,7 +211,7 @@ export function MarkdownLinkPopover({
         </button>
       </div>
       {localFileDisabledReason && (
-        <p className="text-[11px] text-muted-2">{localFileDisabledReason}</p>
+        <p className="text-chrome-xs text-muted-2">{localFileDisabledReason}</p>
       )}
       {localFiles.length > 0 && (
         <ChoiceList label="Local files" choices={localFiles} onChoose={chooseLocalFile} />
@@ -261,7 +261,7 @@ function ChoiceList({
 }) {
   return (
     <div className="space-y-1">
-      <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-2">
+      <div className="text-chrome-xs font-semibold uppercase tracking-[0.12em] text-muted-2">
         {label}
       </div>
       <div className="max-h-32 overflow-y-auto rounded border border-line">

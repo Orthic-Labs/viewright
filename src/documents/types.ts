@@ -238,6 +238,8 @@ export function isUnsupportedBinary(path: string): boolean {
 export interface SearchOptions {
   matchCase: boolean;
   wholeWord: boolean;
+  /** Treat the query as a regular expression (providers with `supportsRegex`). */
+  regex?: boolean;
 }
 
 /** Result of any find/navigate/replace call. The PROVIDER owns the active-match index — the
@@ -258,6 +260,7 @@ export interface SearchProvider {
   canReplace: boolean;
   supportsMatchCase: boolean;
   supportsWholeWord: boolean;
+  supportsRegex?: boolean;
   find(query: string, options: SearchOptions): SearchResult | Promise<SearchResult>;
   next(): SearchResult | Promise<SearchResult>;
   prev(): SearchResult | Promise<SearchResult>;

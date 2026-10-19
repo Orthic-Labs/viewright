@@ -676,10 +676,10 @@ export async function runMacMarkdownMenuNative(cdp, navigate) {
       await waitFor(
         cdp,
         "menu bar told which commands apply",
-        `window.__nativeHost.calls.some((c) => c.cmd === 'set_native_menu_state' && c.args.enabled.includes('bold'))`,
+        `window.__nativeHost.calls.some((c) => c.cmd === 'rk_shell_set_menu_state' && (c.args.updates || []).some((u) => u.id === 'vr-cmd:bold' && u.enabled))`,
       );
       const state = await native.get(
-        "n.calls.filter((c) => c.cmd === 'set_native_menu_state').pop().args",
+        "(() => { const u = n.calls.filter((c) => c.cmd === 'rk_shell_set_menu_state').pop().args.updates; return { enabled: u.filter((x) => x.enabled).map((x) => x.id.replace('vr-cmd:', '')) }; })()",
         "menu state",
       );
       for (const id of [

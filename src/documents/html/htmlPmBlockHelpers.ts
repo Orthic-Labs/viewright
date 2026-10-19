@@ -335,7 +335,9 @@ export function markdownBlockRulesPlugin(
 }
 
 export function wrapped(tag: string, inner: string): string {
-  const clean = sanitizeHtmlForVisual(inner);
+  // Not sanitized here: parseHtmlToPm projects locked islands from these exact bytes first, then
+  // sanitizes. Sanitizing before projection would strip protected <script> and similar subtrees.
+  const clean = inner;
   if (tag === "li") return `<ul><li>${clean}</li></ul>`;
   if (tag === "td" || tag === "th")
     return `<table><tbody><tr><${tag}>${clean}</${tag}></tr></tbody></table>`;
@@ -376,15 +378,39 @@ export function visualAttrsForTag(tag: string, current: Record<string, unknown>)
 
 export function innerFromDoc(tag: string, doc: ReturnType<typeof parseHtmlToPm>): string {
   const serialized = serializePmToHtmlFragment(doc);
+  const islands: string[] = [];
+  doc.descendants((node) => {
+    if (node.type.name === "raw_html_island") islands.push(String(node.attrs.raw ?? ""));
+  });
+  // Sanitize everything except raw islands, which are restored byte-for-byte afterwards.
+  const sanitizeKeepingIslands = (html: string): string => {
+    if (!islands.length) return sanitizeHtmlForVisual(html);
+    let guarded = html;
+    let cursor = 0;
+    for (let i = 0; i < islands.length; i++) {
+      const at = islands[i] ? guarded.indexOf(islands[i], cursor) : -1;
+      if (at < 0) continue;
+      const token = `<div data-vr-raw-island="ph:${i}"></div>`;
+      guarded = guarded.slice(0, at) + token + guarded.slice(at + islands[i].length);
+      cursor = at + token.length;
+    }
+    let clean = sanitizeHtmlForVisual(guarded);
+    for (let i = 0; i < islands.length; i++) {
+      clean = clean.replace(`<div data-vr-raw-island="ph:${i}"></div>`, () => islands[i]);
+    }
+    return clean;
+  };
   let topLevelBlocks = 0;
   doc.forEach(() => {
     topLevelBlocks++;
   });
-  if (topLevelBlocks !== 1) return sanitizeHtmlForVisual(serialized);
-  const container = document.createElement("div");
+  if (topLevelBlocks !== 1) return sanitizeKeepingIslands(serialized);
+  // Parse in an inert document: raw islands carry untrusted bytes (handlers, scripts), and
+  // assigning them to an element of the live document would load images and fire onerror.
+  const container = document.implementation.createHTMLDocument("").createElement("div");
   container.innerHTML = serialized;
   const wrapper = container.firstElementChild;
-  if (!wrapper) return sanitizeHtmlForVisual(serialized);
+  if (!wrapper) return sanitizeKeepingIslands(serialized);
   const wrapperTag = wrapper.tagName.toLowerCase();
   if (wrapperTag === tag) return wrapper.innerHTML;
   if ((wrapperTag === "ul" || wrapperTag === "ol") && tag === "li") {
@@ -398,9 +424,9 @@ export function innerFromDoc(tag: string, doc: ReturnType<typeof parseHtmlToPm>)
       ? Array.from(row.children).filter((child) => child.tagName === "TD" || child.tagName === "TH")
       : [];
     if (cells.length === 1) return (cells[0] as HTMLElement).innerHTML;
-    return row ? row.innerHTML : sanitizeHtmlForVisual(serialized);
+    return row ? row.innerHTML : sanitizeKeepingIslands(serialized);
   }
-  return sanitizeHtmlForVisual(serialized);
+  return sanitizeKeepingIslands(serialized);
 }
 
 /** Keep a draft-only heading rename visibly meaningful even while canonical HTML stays unchanged. */

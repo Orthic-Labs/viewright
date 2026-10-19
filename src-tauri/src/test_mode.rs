@@ -1,26 +1,13 @@
-//! Run-time test mode: one decision, made once at process start, that tells an app whether this
-//! process was launched under test.
+//! Run-time test mode for ViewRight: the decision and root validation live in the published
+//! `rightkit_fs::test_mode` (`decide`, `validate_root`); this module only reads ViewRight's two
+//! environment variables, holds the decided mode for the process, and keeps the `select` wrapper
+//! that makes a unit-test binary always take the test side.
 //!
-//! The decision depends on two environment variables whose NAMES the app passes in:
-//! * the service variable (set by the test launcher), and
-//! * the isolated data-directory variable.
-//!
-//! `Off`: the service variable is unset or empty (the data-directory variable alone does nothing).
-//! `On`: the service variable is non-empty and the data-directory variable is an absolute path to a
-//! directory that exists or could be created.
-//! `Refuse`: the service variable is set but the data directory is unset, empty, relative, or not
-//! (and cannot become) a directory. The process then exits before it creates anything; it never
-//! falls back to the real folders.
-//!
-//! The module holds no app types and no store code. An app picks between a real and a test
-//! implementation of anything through [`select`].
-//!
-//! Compiled with the `test_mode_enabled` cfg (set by the app's build script from its own feature),
-//! the module reads the environment. Without that cfg it is a constant `Off` that reads nothing and
-//! contains none of the variable names, which the app only supplies under the same cfg.
-#![cfg_attr(not(test_mode_enabled), allow(dead_code))]
+//! Compiled with the `test_mode_enabled` cfg (set by `build.rs` from the `dev-control` feature,
+//! which also enables `rightkit-fs/test-mode`), the decision reads the environment. Without that
+//! cfg `current()` is a constant `Off` that reads nothing, and the app supplies no variable names.
+#![cfg_attr(not(test_mode_enabled), allow(dead_code, unused_imports))]
 
-use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 #[cfg(test_mode_enabled)]
 use std::sync::OnceLock;
@@ -64,62 +51,53 @@ impl TestMode {
     }
 }
 
-/// The pure decision. `service` and `data_dir` are the two variables' values; `ensure_dir` makes
-/// the directory exist (or reports why it cannot), so the decision stays testable without a disk.
-pub(crate) fn decide(
-    vars: &Variables<'_>,
-    service: Option<&str>,
-    data_dir: Option<&OsStr>,
-    ensure_dir: &dyn Fn(&Path) -> Result<(), String>,
-) -> TestMode {
-    if service.is_none_or(|value| value.trim().is_empty()) {
-        return TestMode::Off;
-    }
-    let refuse = |why: &str| TestMode::Refuse {
-        reason: format!("{} is set but {} {why}", vars.service, vars.data_dir),
-    };
-    let Some(raw) = data_dir else {
-        return refuse("is not set");
-    };
-    if raw.is_empty() {
-        return refuse("is empty");
-    }
-    let path = PathBuf::from(raw);
-    if !path.is_absolute() {
-        return refuse("is not an absolute path");
-    }
-    match ensure_dir(&path) {
-        Ok(()) => TestMode::On { data_dir: path },
-        Err(error) => refuse(&format!("cannot be used as a directory ({error})")),
-    }
-}
+/// The app key the runner writes into `.rightkit-app.json` (ViewRight's QA tests pass "viewright");
+/// `validate_root` compares the binding's `app` string to this exactly (`check_binding`).
+#[cfg(test_mode_enabled)]
+const APP_ID: &str = "viewright";
 
 #[cfg(test_mode_enabled)]
 static MODE: OnceLock<TestMode> = OnceLock::new();
 
+/// Ask the published decision about the real environment and map its answer onto [`TestMode`].
+/// The service variable is the activation; the data-directory variable is the root.
 #[cfg(test_mode_enabled)]
-fn ensure_dir_on_disk(path: &Path) -> Result<(), String> {
-    std::fs::create_dir_all(path).map_err(|error| error.to_string())?;
-    if path.is_dir() {
-        Ok(())
-    } else {
-        Err("not a directory".to_string())
+fn decide_from_environment(vars: &Variables<'_>) -> TestMode {
+    use rightkit_fs::test_mode::{decide, Decision, Request};
+
+    let activated = std::env::var(vars.service)
+        .map(|value| !value.trim().is_empty())
+        .unwrap_or(false);
+    let root = std::env::var_os(vars.data_dir).map(PathBuf::from);
+    // The real per-user folders the isolated root may never overlap.
+    let namespace = crate::app_paths::app_data_namespace();
+    let protected: Vec<PathBuf> = crate::app_paths::real_bases()
+        .into_iter()
+        .map(|base| base.join(namespace))
+        .collect();
+    let request = Request {
+        app_id: APP_ID,
+        activated,
+        root: root.as_deref(),
+        protected_paths: &protected,
+    };
+    match decide(&request) {
+        Ok(Decision::Release) => TestMode::Off,
+        Ok(Decision::Test(validated)) => TestMode::On {
+            data_dir: validated.path().to_path_buf(),
+        },
+        Err(refusal) => TestMode::Refuse {
+            reason: format!("{} / {}: {refusal}", vars.service, vars.data_dir),
+        },
     }
 }
 
-/// Decide once, from the real environment. On `Refuse` print one line to stderr and exit non-zero.
-/// Call it before anything else in the process creates a window, file, log, plugin or credential
-/// access.
+/// Decide once, from the real environment. On `Refuse` print one line to stderr and exit with
+/// status 2. Call it before anything else in the process creates a window, file, log, plugin or
+/// credential access.
 #[cfg(test_mode_enabled)]
 pub(crate) fn init_or_exit(product: &str, vars: &Variables<'_>) -> &'static TestMode {
-    let mode = MODE.get_or_init(|| {
-        decide(
-            vars,
-            std::env::var(vars.service).ok().as_deref(),
-            std::env::var_os(vars.data_dir).as_deref(),
-            &ensure_dir_on_disk,
-        )
-    });
+    let mode = MODE.get_or_init(|| decide_from_environment(vars));
     if let TestMode::Refuse { .. } = mode {
         eprintln!("{product}: {}", mode.status_line());
         std::process::exit(2);
@@ -135,6 +113,7 @@ pub(crate) fn current() -> &'static TestMode {
         .expect("test_mode::init_or_exit must run before the first use")
 }
 
+/// A build without the run-time test mode is always `Off`.
 #[cfg(not(test_mode_enabled))]
 pub(crate) fn current() -> &'static TestMode {
     static OFF: TestMode = TestMode::Off;
@@ -148,71 +127,5 @@ pub(crate) fn select<T>(real: impl FnOnce() -> T, test: impl FnOnce() -> T) -> T
         test()
     } else {
         real()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::ffi::OsString;
-
-    #[test]
-    fn decide_table() {
-        let vars = Variables {
-            service: "SVC_VAR",
-            data_dir: "DIR_VAR",
-        };
-        let good = std::env::temp_dir().join("test-mode-good");
-        let blocked = std::env::temp_dir().join("test-mode-blocked");
-        let ensure = |path: &Path| {
-            if path == blocked.as_path() {
-                Err("denied".to_string())
-            } else {
-                Ok(())
-            }
-        };
-        let some = |path: &Path| Some(path.as_os_str().to_owned());
-        // (label, service, data dir, expected: "off" | "on" | "refuse")
-        let cases: Vec<(&str, Option<&str>, Option<OsString>, &str)> = vec![
-            ("service unset", None, some(&good), "off"),
-            ("service unset, no dir", None, None, "off"),
-            ("service empty", Some(""), some(&good), "off"),
-            ("service blank", Some("  "), some(&good), "off"),
-            ("service and dir", Some("svc"), some(&good), "on"),
-            ("dir unset", Some("svc"), None, "refuse"),
-            ("dir empty", Some("svc"), Some(OsString::new()), "refuse"),
-            (
-                "dir relative",
-                Some("svc"),
-                Some(OsString::from("relative/dir")),
-                "refuse",
-            ),
-            ("dir cannot be made", Some("svc"), some(&blocked), "refuse"),
-        ];
-        for (label, service, dir, expected) in cases {
-            let mode = decide(&vars, service, dir.as_deref(), &ensure);
-            let got = match &mode {
-                TestMode::Off => "off",
-                TestMode::On { .. } => "on",
-                TestMode::Refuse { .. } => "refuse",
-            };
-            assert_eq!(got, expected, "{label}: {mode:?}");
-            match &mode {
-                TestMode::On { data_dir } => {
-                    assert_eq!(data_dir, &good, "{label}");
-                    assert_eq!(
-                        mode.status_line(),
-                        format!("test mode: on, data dir {}", good.display())
-                    );
-                }
-                TestMode::Off => assert_eq!(mode.status_line(), "test mode: off", "{label}"),
-                TestMode::Refuse { reason } => {
-                    assert!(
-                        reason.contains("SVC_VAR") && reason.contains("DIR_VAR"),
-                        "{label}"
-                    );
-                }
-            }
-        }
     }
 }

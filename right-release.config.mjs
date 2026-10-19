@@ -4,7 +4,12 @@ import path from "node:path";
 const packageJson = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
 const version = packageJson.version;
 const macDmg = `ViewRight_${version}_universal.dmg`;
-const windowsInstaller = `src-tauri/target/release/bundle/nsis/ViewRight_${version}_x64-setup.exe`;
+// winPackage builds with an explicit --target (rightkit#345), so output lands under target/<triple>/release.
+const windowsRawExe = "src-tauri/target/x86_64-pc-windows-msvc/release/viewright.exe";
+const windowsNsisDir = "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis";
+const windowsInstaller = `${windowsNsisDir}/ViewRight_${version}_x64-setup.exe`;
+const macApp = "src-tauri/target/universal-apple-darwin/release/bundle/macos/ViewRight.app";
+const macUpdater = "ViewRight.app.tar.gz";
 
 export default {
   schema: 1,
@@ -14,6 +19,24 @@ export default {
   packageManager: "pnpm",
   deps: { workdirs: [".", "workers/waitlist"] },
   checks: ["release:truth", "typecheck"],
+  // ViewRight test-control names that must never appear in a release binary. The release-switch
+  // scan matches them as Latin-1 and UTF-16LE on top of its own registry.
+  releaseSwitches: {
+    forbid: [
+      { name: "RIGHTKIT-TEST-MODE-COMPILED", class: "S1" },
+      { name: "RIGHTKIT-QA-CONTROL-SERVER-PRESENT", class: "S1" },
+      { name: "RIGHTKIT_CONTROL_SERVICE", class: "S3" },
+      { name: "RIGHTKIT QA CONTROL SERVER ACTIVE", class: "S1" },
+      { name: "RIGHTKIT_VIEWRIGHT_QA_DATA_DIR", class: "S4" },
+      { name: "RIGHTKIT_VIEWRIGHT_QA_HOME", class: "S4" },
+      { name: "RIGHTKIT_VIEWRIGHT_QA_OPEN", class: "S4" },
+      { name: "RIGHTKIT_QA_NATIVE", class: "S1" },
+      { name: "RIGHTKIT_QA_HIDDEN", class: "S1" },
+      { name: "viewright.traffic_lights", class: "S1" },
+      { name: "viewright.stage_board", class: "S1" },
+      { name: "viewright.paste_from_board", class: "S1" },
+    ],
+  },
   buildInputs: {
     include: [
       "right-release.config.mjs",
@@ -48,13 +71,8 @@ export default {
       "src-tauri/tauri.macos.conf.json",
       "src-tauri/tauri.windows.conf.json",
       "legal/**",
-      "scripts/build-windows-nsis.mjs",
       "scripts/lib/target-root.mjs",
-      "scripts/patch-tauri-bundle-type.mjs",
-      "scripts/build-mac-notarized.sh",
       "scripts/check-release-truth.mjs",
-      "scripts/check-release-test-switches.mjs",
-      "scripts/copy-installer.mjs",
     ],
     exclude: [
       "**/*.test.*",
@@ -86,6 +104,62 @@ export default {
   legal: {
     manifest: "legal/legal-manifest.json",
     tauriConfig: "src-tauri/tauri.conf.json",
+    npmNotices: {
+      output: "legal/THIRD_PARTY_NPM_LICENSES.html",
+      productName: "ViewRight",
+      exclude: ["@rightkit/"],
+    },
+  },
+  // Web frontend build alone (`right-release build --web`): typecheck then Vite, no Tauri.
+  web: {
+    build: [
+      { node: "node_modules/typescript/bin/tsc", nodeFlags: ["--disable-warning=DEP0205"] },
+      {
+        node: "node_modules/vite/bin/vite.js",
+        args: ["build"],
+        nodeFlags: ["--disable-warning=DEP0205"],
+      },
+    ],
+  },
+  // `right-release test`: the E2E suites in order, stopping at the first failure.
+  tests: {
+    eventPrefix: "e2e",
+    runners: {
+      vitest: {
+        node: "node_modules/vitest/vitest.mjs",
+        nodeFlags: ["--no-experimental-webstorage"],
+        nodeOptions: ["--no-experimental-webstorage"],
+      },
+    },
+    suites: [
+      {
+        name: "tooling",
+        runner: "vitest",
+        args: ["run", "scripts/test-tooling-e2e.test.mjs", "--no-file-parallelism", "--maxWorkers=1"],
+      },
+      {
+        name: "runtime-config",
+        node: "scripts/test-runtime-config-e2e.test.mjs",
+        nodeFlags: ["--test"],
+      },
+      { name: "checkout-http", node: "scripts/qa-functions-consolidation.mjs" },
+      { name: "documents-browser", node: "scripts/qa-browser-functional.mjs", args: ["--reuse-build"] },
+      // Toolbar, status and popover geometry across formats and window widths (own Vite server).
+      { name: "toolbar-popovers", node: "scripts/qa-toolbar-popovers.mjs" },
+      // Registered module journeys run in short browser sessions of their own (12 per process): one
+      // long session accumulates enough page churn that late journeys time out.
+      {
+        name: "documents-journeys",
+        node: "scripts/qa-browser-functional.mjs",
+        args: ["--reuse-build", "--keep-going"],
+        journeys: {
+          file: "scripts/qa-e2e-journeys.json",
+          key: "journeys",
+          chunk: 12,
+          flag: "--journey",
+        },
+      },
+    ],
   },
   development: {
     targets: {
@@ -111,8 +185,8 @@ export default {
                 },
               }),
               // Dev builds carry the run-time test surface (inert unless launched under test).
-              // Release builds never pass this feature; scripts/check-release-test-switches.mjs
-              // proves it from the built binary.
+              // Release builds never pass this feature; the releaseSwitches scan
+              // (releaseSwitches.forbid) proves it from the built binary.
               "--features",
               "dev-control",
               "--debug",
@@ -155,8 +229,8 @@ export default {
                 },
               }),
               // Dev builds carry the run-time test surface (inert unless launched under test).
-              // Release builds never pass this feature; scripts/check-release-test-switches.mjs
-              // proves it from the built binary.
+              // Release builds never pass this feature; the releaseSwitches scan
+              // (releaseSwitches.forbid) proves it from the built binary.
               "--features",
               "dev-control",
               "--debug",
@@ -165,11 +239,18 @@ export default {
             ],
           },
         ],
+        // rightkit#345: one fixed Developer ID install path under the production id, replaced in place.
+        // Dev builds install at the production path under the production bundle id so macOS privacy
+        // grants survive (decisions.md 2026-10-17). @rightkit/release 0.2.174 tauri-devid signs with the
+        // stable Developer ID and never creates <dest>.previous; older DMGs reinstall. No backup option.
         install: {
-          kind: "tauri",
+          kind: "tauri-devid",
           productName: "ViewRight",
           manifestPath: "src-tauri/Cargo.toml",
           targetTriple: "aarch64-apple-darwin",
+          destination: "/Applications/ViewRight.app",
+          bundleId: "app.viewright",
+          verifyBinaries: ["Contents/MacOS/viewright"],
         },
       },
     },
@@ -178,13 +259,19 @@ export default {
     mac: {
       signed: true,
       signingContract: "macos-developer-id-notarized-portable-v1",
-      prePackage: {
-        cmd: "bash",
-        args: ["scripts/build-mac-notarized.sh", "--prepare-right-release"],
+      // rightkit#345: tauri build (universal) -> sign -> notarize+staple the .app -> branded DMG -> sign -> notarize.
+      macPackage: { updater: true },
+      sign: { prePackageFiles: [macApp] },
+      notarize: { app: macApp, file: macDmg, profile: "apple-dev-notary" },
+      // Branding formerly read from tauri.macos.conf.json bundle.macOS.dmg by build-mac-notarized.sh.
+      dmg: {
+        volname: "ViewRight",
+        background: "src-tauri/dmg/background.tiff",
+        window: [660, 400],
+        appPosition: [158, 231],
+        applicationsPosition: [492, 231],
+        iconSize: 128,
       },
-      sign: { prePackageFiles: [macDmg] },
-      notarize: { file: macDmg, profile: "apple-dev-notary" },
-      package: { cmd: "pnpm", args: ["run", "rightkit:package:mac"] },
       publish: {
         cmd: "right-release",
         args: ["publish-update", "--config", "right-release.config.mjs", "--platform", "mac"],
@@ -199,14 +286,14 @@ export default {
       updater: {
         artifacts: [
           {
-            file: "ViewRight.app.tar.gz",
-            signature: "ViewRight.app.tar.gz.sig",
+            file: macUpdater,
+            signature: `${macUpdater}.sig`,
             platform: "darwin-aarch64",
             key: "viewright/updates/mac/current/ViewRight.app.tar.gz",
           },
           {
-            file: "ViewRight.app.tar.gz",
-            signature: "ViewRight.app.tar.gz.sig",
+            file: macUpdater,
+            signature: `${macUpdater}.sig`,
             platform: "darwin-x86_64",
             key: "viewright/updates/mac/current/ViewRight.app.tar.gz",
           },
@@ -216,25 +303,24 @@ export default {
     win: {
       signed: true,
       signingContract: "windows-raw-exe-authenticode-before-nsis-v1",
-      prePackage: {
-        cmd: "node",
-        args: ["scripts/build-windows-nsis.mjs", "--build-only"],
-      },
-      package: {
-        cmd: "pnpm",
-        args: ["run", "rightkit:package:win", "--bundle-only"],
-      },
+      // rightkit#345: tauri build --no-bundle -> marker -> sign raw EXE -> NSIS bundle -> verify -> sign installer -> updater sig.
+      winPackage: { installer: "nsis", productName: "ViewRight", updater: true },
       publish: {
         cmd: "right-release",
         args: ["publish-update", "--config", "right-release.config.mjs", "--platform", "win"],
       },
-      artifacts: ["src-tauri/target/release/bundle/nsis"],
+      artifacts: [windowsNsisDir],
       sign: {
-        prePackageFiles: ["src-tauri/target/release/viewright.exe"],
+        prePackageFiles: [windowsRawExe],
         files: [windowsInstaller],
       },
-      postSign: { cmd: "node", args: ["scripts/copy-installer.mjs"] },
-      hardening: ["src-tauri/target/release/bundle/nsis"],
+      // Keeps exactly the current installer in RIGHT_RELEASE_ARTIFACT_DIR (outside the repository).
+      mirror: [{ file: windowsInstaller, pruneSuffix: "-setup.exe" }],
+      postSign: {
+        cmd: "right-release",
+        args: ["mirror-root-artifact", "--config", "right-release.config.mjs", "--platform", "win"],
+      },
+      hardening: [windowsNsisDir],
       installer: {
         artifacts: [
           {
@@ -244,6 +330,7 @@ export default {
         ],
       },
       updater: {
+        keyFile: "%APPDATA%\\ViewRight\\updater.key",
         artifacts: [
           {
             file: windowsInstaller,

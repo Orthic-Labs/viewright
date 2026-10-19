@@ -51,3 +51,27 @@ fn concurrent_same_target_writes_are_serialized_and_complete() {
             })
     );
 }
+
+/// Every row of the shared classification table must classify to its expected format through
+/// `format_of`, the same rows the TypeScript layer and the e2e journey read.
+#[test]
+fn format_classification_matches_shared_cases() {
+    let rows = include_str!("../../shared/document_format_cases.tsv");
+    let mut checked = 0usize;
+    for line in rows.lines() {
+        if line.trim().is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let (name, expected) = line
+            .split_once('\t')
+            .unwrap_or_else(|| panic!("case row needs path<TAB>format: {line:?}"));
+        let path = format!("/docs/cls/{name}");
+        assert_eq!(
+            super::format_of(&path),
+            expected,
+            "format_of disagrees with shared/document_format_cases.tsv for {name:?}"
+        );
+        checked += 1;
+    }
+    assert!(checked > 0, "shared classification table has no rows");
+}

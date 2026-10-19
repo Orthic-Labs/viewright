@@ -1,0 +1,125 @@
+import { useMemo, useReducer } from "react";
+import { Button, Toggle } from "@rightkit/react-shell/react";
+import {
+  SettingRow,
+  SettingsGroup,
+  UpdatesControls,
+  aboutSection,
+  type UpdatesLabels,
+  type SettingsContext,
+  type SettingsSection,
+} from "@rightkit/settings-ui";
+import {
+  APP_VERSION,
+  createViewRightUpdatesAdapter,
+  hasPendingExternalUpdate,
+  openPendingExternalUpdate,
+} from "../state/updateLicense";
+import { useSettings } from "./settings";
+import "./rk-settings.css";
+
+/** ViewRight keeps its own settings store; this exposes the one key the published sections read. */
+function useRkContext(): SettingsContext {
+  const { settings, update } = useSettings();
+  return useMemo(() => {
+    const apply = (patch: Record<string, unknown>) => {
+      if ("updates.autoInstall" in patch) {
+        update({ autoCheckUpdates: patch["updates.autoInstall"] === true });
+      }
+    };
+    return {
+      values: { "updates.autoInstall": settings.autoCheckUpdates },
+      set: async (key, value) => apply({ [key]: value }),
+      patch: async (patch) => apply(patch),
+      saving: false,
+      error: null,
+      clearError: () => {},
+    };
+  }, [settings.autoCheckUpdates, update]);
+}
+
+/** Renders a published section body under the ViewRight token map. */
+function RkSection({ section, ctx, children }: { section: SettingsSection; ctx: SettingsContext; children?: React.ReactNode }) {
+  return (
+    <div className="vr-rk">
+      {section.render(ctx)}
+      {children}
+    </div>
+  );
+}
+
+const UPDATE_LABELS: Partial<UpdatesLabels> = {
+  version: (v) => `ViewRight ${v}`,
+  checkNow: "Check for updates",
+  checking: "Checking...",
+  installUpdate: "Install & relaunch",
+  installing: "Installing...",
+  status: (s, fallback) => {
+    switch (s.kind) {
+      case "idle":
+        return "Look for a newer release.";
+      case "up_to_date":
+        return "You’re up to date.";
+      case "available":
+        return s.eligible
+          ? `ViewRight ${s.tier === "patch" ? "patch" : "update"} ${s.version} is ready.`
+          : "An update license is required for this channel.";
+      case "deferred":
+        return `ViewRight ${s.version} is available as a manual download.`;
+      case "ready":
+        return "Restarting ViewRight...";
+      default:
+        return fallback;
+    }
+  },
+};
+
+/** Published UpdatesControls over ViewRight's update client: status sentence, no badge (rightkit item 10a). */
+export function UpdatesPanel() {
+  const { settings, update } = useSettings();
+  const [, refresh] = useReducer((n: number) => n + 1, 0);
+  const client = useMemo(() => createViewRightUpdatesAdapter(refresh), []);
+  return (
+    <div className="vr-rk">
+      <SettingsGroup>
+        <SettingRow id="updates.status" label={`ViewRight ${APP_VERSION}`}>
+          <UpdatesControls
+            client={client}
+            labels={UPDATE_LABELS}
+            upgradeHint="Activate an update license below."
+            showStatus
+            showBadge={false}
+          />
+        </SettingRow>
+        <SettingRow
+          id="updates.auto"
+          label="Automatic update checks"
+          description="Look for new releases while ViewRight is running. Installs always wait for you."
+        >
+          <Toggle
+            label="Automatic update checks"
+            checked={settings.autoCheckUpdates}
+            onChange={(v: boolean) => update({ autoCheckUpdates: v })}
+          />
+        </SettingRow>
+        {hasPendingExternalUpdate() && (
+          <SettingRow label="Manual download" description="Install the signed public build yourself.">
+            <Button size="sm" variant="secondary" onClick={() => void openPendingExternalUpdate()}>
+              Download installer
+            </Button>
+          </SettingRow>
+        )}
+      </SettingsGroup>
+    </div>
+  );
+}
+
+/** Published aboutSection: ViewRight's brand card replaces the default card; panels hold the rest. */
+export function AboutFrame({ card, panels }: { card: React.ReactNode; panels: React.ReactNode }) {
+  const ctx = useRkContext();
+  const section = useMemo(
+    () => aboutSection({ appName: "ViewRight", version: APP_VERSION, card, panels }),
+    [card, panels],
+  );
+  return <RkSection section={section} ctx={ctx} />;
+}

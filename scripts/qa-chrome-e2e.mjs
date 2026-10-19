@@ -1,8 +1,13 @@
 import { createServer } from "node:http";
 import {
+  clearViewport,
+  emulateViewport,
   evaluate,
   evaluateJson,
+  grantPermissions,
   key,
+  mouseClick,
+  mouseDoubleClick,
   mouseDrag,
   mouseMove,
   waitFor,
@@ -57,23 +62,7 @@ function toolkit(cdp, navigate) {
     const r = await rect(selector, label);
     assert(r && r.w > 0 && r.h > 0, `${label} has no box`);
     await mouseMove(cdp, r.x, r.y);
-    const buttons = button === "right" ? 2 : button === "middle" ? 4 : 1;
-    await cdp.send("Input.dispatchMouseEvent", {
-      type: "mousePressed",
-      x: r.x,
-      y: r.y,
-      button,
-      buttons,
-      clickCount: 1,
-    });
-    await cdp.send("Input.dispatchMouseEvent", {
-      type: "mouseReleased",
-      x: r.x,
-      y: r.y,
-      button,
-      buttons: 0,
-      clickCount: 1,
-    });
+    await mouseClick(cdp, r.x, r.y, { button });
   }
   async function closeTab(path) {
     const tab = `[data-vr-tab-path=${JSON.stringify(path)}]`;
@@ -717,7 +706,10 @@ export async function runChromeTabStrip(cdp, navigate) {
   );
   assert(
     strip.controls.every((value) => value === "vr-doc-pane") &&
-      JSON.stringify(strip.ids) === '["vr-tab-0","vr-tab-1","vr-tab-2"]',
+      strip.ids.length === 3 &&
+        new Set(strip.ids).size === 3 &&
+        strip.ids.every((id) => /^vr-tab-[A-Za-z0-9_-]+$/.test(id)) &&
+        !strip.ids.some((id) => /^vr-tab-\d$/.test(id)),
     `Tab ids: ${JSON.stringify(strip)}`,
   );
   assert(
@@ -732,7 +724,7 @@ export async function runChromeTabStrip(cdp, navigate) {
   assert(
     await t.q(
       "pane named by selected tab",
-      `document.querySelector('#vr-doc-pane')?.getAttribute('aria-labelledby') === 'vr-tab-2'`,
+      `(() => { const id = document.querySelector('#vr-doc-pane')?.getAttribute('aria-labelledby'); return !!id && document.getElementById(id)?.getAttribute('aria-selected') === 'true'; })()`,
     ),
     "Document pane is not labelled by the selected tab",
   );
@@ -1297,9 +1289,7 @@ const docMenuOpen = `!!document.querySelector('[role="menu"][aria-label="Documen
 export async function runChromeDocumentContextMenu(cdp, navigate) {
   const t = toolkit(cdp, navigate);
   const receipts = {};
-  await cdp.send("Browser.grantPermissions", {
-    permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"],
-  });
+  await grantPermissions(cdp, ["clipboardReadWrite", "clipboardSanitizedWrite"]);
   async function dismiss() {
     await t.pressKey("Escape", "Escape", 27);
     await waitFor(cdp, "document menu dismissed", `!${docMenuOpen}`);
@@ -1444,24 +1434,8 @@ export async function runChromeDocumentContextMenu(cdp, navigate) {
   const span = "#vr-doc-pane .textLayer span";
   await waitFor(cdp, "pdf text layer", `!!document.querySelector('${span}')`, 30_000);
   const word = await t.rect(span, "pdf text");
-  for (const clickCount of [1, 2]) {
-    await cdp.send("Input.dispatchMouseEvent", {
-      type: "mousePressed",
-      x: word.left + 10,
-      y: word.y,
-      button: "left",
-      buttons: 1,
-      clickCount,
-    });
-    await cdp.send("Input.dispatchMouseEvent", {
-      type: "mouseReleased",
-      x: word.left + 10,
-      y: word.y,
-      button: "left",
-      buttons: 0,
-      clickCount,
-    });
-  }
+  // A click, then a press/release with clickCount 2.
+  await mouseDoubleClick(cdp, word.left + 10, word.y);
   await waitFor(cdp, "pdf text selected", `!window.getSelection().isCollapsed`);
   await rightClickAt(cdp, word.left + 10, word.y);
   await waitFor(cdp, "pdf menu with selection", docMenuOpen);
@@ -1475,12 +1449,7 @@ export async function runChromeDocumentContextMenu(cdp, navigate) {
   // Tiny viewport: the menu stays inside it, compact and scrollable.
   await t.boot("txt");
   await waitFor(cdp, "editor before resize", `!!document.querySelector('${ACTIVE} .cm-content')`);
-  await cdp.send("Emulation.setDeviceMetricsOverride", {
-    width: 220,
-    height: 170,
-    deviceScaleFactor: 1,
-    mobile: false,
-  });
+  await emulateViewport(cdp, 220, 170);
   try {
     await waitForAnimationFrames(cdp, "small viewport layout", 6);
     const spot = await t.rect("#vr-doc-pane");
@@ -1512,29 +1481,14 @@ export async function runChromeDocumentContextMenu(cdp, navigate) {
     );
     receipts.tiny = fit;
   } finally {
-    await cdp.send("Emulation.clearDeviceMetricsOverride");
+    await clearViewport(cdp);
   }
   return receipts;
 }
 
 async function rightClickAt(cdp, x, y) {
   await mouseMove(cdp, x, y);
-  await cdp.send("Input.dispatchMouseEvent", {
-    type: "mousePressed",
-    x,
-    y,
-    button: "right",
-    buttons: 2,
-    clickCount: 1,
-  });
-  await cdp.send("Input.dispatchMouseEvent", {
-    type: "mouseReleased",
-    x,
-    y,
-    button: "right",
-    buttons: 0,
-    clickCount: 1,
-  });
+  await mouseClick(cdp, x, y, { button: "right" });
 }
 
 async function pickDocMenu(t, name) {

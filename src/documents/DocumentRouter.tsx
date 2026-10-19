@@ -77,6 +77,7 @@ function ViewerShell({ doc, children }: { doc: LoadedDocument; children: ReactNo
     <ErrorBoundary
       label={`${doc.displayName || doc.format} viewer`}
       resetKey={`${doc.path}:${doc.format}`}
+      closeTabPath={doc.path}
     >
       <Suspense fallback={<Loading />}>{children}</Suspense>
     </ErrorBoundary>
@@ -95,6 +96,7 @@ interface Props {
   /** Per-document live edit subscription used by split panes without repainting App. */
   subscribeEdits?: (path: string, cb: () => void) => () => void;
   getEditSnapshot?: (path: string) => string | undefined;
+  getExternalSeq?: (path: string) => number;
   /** App-level source selection/scroll store, retained when a dirty source pane shells. */
   sourceViewStateRef?: RefObject<Record<string, SourceEditorViewState>>;
   onChange: (text: string) => void;
@@ -172,6 +174,7 @@ function DocumentRouterImpl({
   text,
   subscribeEdits,
   getEditSnapshot,
+  getExternalSeq,
   sourceViewStateRef,
   onChange,
   onSave,
@@ -211,7 +214,16 @@ function DocumentRouterImpl({
     if (doc.format === "md") {
       void import("./markdown/MarkdownSplitPane");
       void import("./markdown/MarkdownCoreProvider");
-      void import("./txt/TxtEditor");
+      // The source drawer (CodeMirror) is not needed for first paint: warm it after the preview
+      // has painted so it stays off the cold-mount critical path but is ready when opened.
+      const warmSource = () => {
+        void import("./txt/TxtEditor");
+      };
+      if (typeof window.requestIdleCallback === "function") {
+        window.requestIdleCallback(warmSource, { timeout: 2000 });
+      } else {
+        window.setTimeout(warmSource, 300);
+      }
     } else if (doc.format === "mdx") {
       // MDX preview is a separate subtree (sandboxed iframe). The compile path lives in mdxCompiler
       // and the iframe runtime is bundled in mdxBridgeScript; the splitter + source editor are
@@ -398,7 +410,14 @@ function DocumentRouterImpl({
       return (
         <ViewerShell doc={doc}>
           <Suspense fallback={<MarkdownTextFallback text={text} />}>
-            <MarkdownCoreProvider documentId={doc.path} initialText={text} onChange={onChange}>
+            <MarkdownCoreProvider
+              documentId={doc.path}
+              initialText={text}
+              onChange={onChange}
+              subscribeEdits={subscribeEdits}
+              getEditSnapshot={getEditSnapshot}
+              getExternalSeq={getExternalSeq}
+            >
               <MarkdownSplitPane
                 key={doc.path}
                 text={text}

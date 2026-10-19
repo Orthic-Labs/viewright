@@ -347,6 +347,17 @@ test("dev, benchmark, association, and PDF CLIs expose safe plan/validate outcom
     expect(devReceipt.config.build.devUrl).toBe("http://127.0.0.1:1422");
     expect(devReceipt.config.app.windows[0].backgroundThrottling).toBe("throttle");
     expect(devReceipt.tauriArgs).toContain("dev-native");
+    expect(devReceipt.config.identifier).toBe("app.viewright");
+    if (process.platform === "darwin") {
+      expect(devReceipt.macCommands.install).toEqual([
+        "pnpm",
+        "exec",
+        "right-release",
+        "dev",
+        "--platform",
+        "mac",
+      ]);
+    }
 
     const benchmarkPlan = runTool("dev-tauri-bench.mjs", ["--print-plan"]);
     expect(benchmarkPlan.status).toBe(0);

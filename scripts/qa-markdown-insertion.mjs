@@ -86,6 +86,25 @@ export async function runMarkdownInsertion(cdp, navigate) {
       `window.__viewrightQaText.read(${JSON.stringify(path)}).content===${JSON.stringify(expected)}&&!document.querySelector('[data-vr-tab-path][aria-selected="true"] [data-vr-tab-dirty-indicator]')`,
     );
   }
+  // Undo/redo must reach ProseMirror; if focus drifted (toast, save), native contenteditable undo
+  // would bypass the core. Log the drift, then refocus the editor.
+  async function ensureEditorFocus(step) {
+    const sel = JSON.stringify(`${editor} .ProseMirror`);
+    const probe = `(()=>{const e=document.querySelector(${sel})||document.querySelector(${JSON.stringify(editor)});return !!e&&e.contains(document.activeElement);})()`;
+    if (await evaluateJson(cdp, `editor focus before ${step}`, probe)) return;
+    const active = await evaluateJson(
+      cdp,
+      "active element on focus drift",
+      `(()=>{const a=document.activeElement;return a?a.tagName+(a.getAttribute('aria-label')?'['+a.getAttribute('aria-label')+']':''):null;})()`,
+    );
+    console.log(JSON.stringify({ event: "insertion_focus", step, active }));
+    await evaluateJson(
+      cdp,
+      `refocus editor for ${step}`,
+      `(()=>{const e=document.querySelector(${sel})||document.querySelector(${JSON.stringify(editor)});e.focus();return true;})()`,
+    );
+    await waitFor(cdp, `editor focused for ${step}`, probe);
+  }
   async function showLive() {
     if (
       await evaluateJson(
@@ -282,17 +301,25 @@ export async function runMarkdownInsertion(cdp, navigate) {
           `document.querySelector(${JSON.stringify(`${editor} sup a`)})?.textContent==='[1]'&&document.querySelector(${JSON.stringify(`${editor} [id="fn-1"]`)})?.textContent.includes('Footnote body.')`,
         );
       if (fixture.kind === "image")
-        await waitFor(
+        try {
+          await waitFor(
           cdp,
           "saved image actually decodes",
-          `(()=>{const i=document.querySelector(${JSON.stringify(`${editor} img`)});return i.complete&&i.naturalWidth===1&&i.getAttribute('alt')==='QA caption';})()`,
-        );
+          `(()=>{const i=document.querySelector(${JSON.stringify(`${editor} img[alt="QA caption"]`)});return !!i&&i.complete&&i.naturalWidth===1;})()`,
+          );
+        } catch (error) {
+          const state = await evaluateJson(cdp, "image state on failure", `(()=>{const i=document.querySelector(${JSON.stringify(`${editor} img`)});return i?{src:i.getAttribute('src'),currentSrc:i.currentSrc,complete:i.complete,w:i.naturalWidth,alt:i.getAttribute('alt'),loading:i.loading,imgs:document.querySelectorAll(${JSON.stringify(`${editor} img`)}).length,wrapper:i.closest('[data-vr-image]')?.outerHTML?.slice(0,300),logical:${logical}}:null;})()`).catch(() => null);
+          console.log(JSON.stringify({ event: "insertion_image_failure", state }));
+          throw error;
+        }
     }
     await rendered();
     await save(expected);
+    await ensureEditorFocus("undo");
     await ui.shortcut("z", process.platform === "darwin" ? 4 : 2);
     await waitFor(cdp, "one insertion undo restores empty source", `${logical}===''`);
     await save("");
+    await ensureEditorFocus("redo");
     await ui.redo();
     await waitFor(
       cdp,

@@ -140,7 +140,7 @@ function AppearancePopover({
         tabIndex={-1}
         className={`vr-pop vr-pop-menu-tr${closing ? " vr-pop-exit" : ""} no-print vr-glass-panel absolute top-[calc(100%+8px)] right-0 z-[60] w-[220px] max-h-[calc(100vh-8rem)] overflow-y-auto rounded-[18px] p-3.5 outline-none`}
       >
-        <h4 className="mb-1.5 font-sans text-[11px] font-semibold text-muted-2">Text size</h4>
+        <h4 className="mb-1.5 font-sans text-chrome-xs font-semibold text-muted-2">Text size</h4>
         <div className="flex h-10 overflow-hidden rounded-xl bg-paper/5">
           <button
             type="button"
@@ -148,7 +148,7 @@ function AppearancePopover({
             title="Decrease text size"
             disabled={current <= min}
             onClick={() => step(-1)}
-            className="vr-press vr-focus flex flex-1 items-center justify-center font-serif text-[13px] text-paper hover:bg-paper/10 disabled:opacity-40"
+            className="vr-press vr-focus flex flex-1 items-center justify-center font-serif text-chrome-md text-paper hover:bg-paper/10 disabled:opacity-40"
           >
             A
           </button>
@@ -164,13 +164,13 @@ function AppearancePopover({
           </button>
         </div>
         <div className="mt-1.5 flex items-center justify-between px-0.5">
-          <span className="font-mono text-[11px] tabular-nums text-muted-2">{percent}%</span>
+          <span className="font-mono text-chrome-xs tabular-nums text-muted-2">{percent}%</span>
           <button
             type="button"
             disabled={current === base}
             onClick={() => update({ [zoomKey]: base })}
             title="Reset text size"
-            className="vr-press vr-focus rounded-md px-2 py-1 font-sans text-[11px] text-muted hover:bg-paper/5 hover:text-paper disabled:opacity-40"
+            className="vr-press vr-focus rounded-md px-2 py-1 font-sans text-chrome-xs text-muted hover:bg-paper/5 hover:text-paper disabled:opacity-40"
           >
             Reset
           </button>
@@ -179,7 +179,7 @@ function AppearancePopover({
           <>
             <h4
               id="vr-aa-width-label"
-              className="mb-1.5 mt-3 font-sans text-[11px] font-semibold text-muted-2"
+              className="mb-1.5 mt-3 font-sans text-chrome-xs font-semibold text-muted-2"
             >
               Content width
             </h4>
@@ -191,7 +191,7 @@ function AppearancePopover({
                     type="button"
                     aria-pressed={settings.readingWidthMode === mode}
                     onClick={() => update({ readingWidthMode: mode })}
-                    className={`vr-press vr-focus flex-1 whitespace-nowrap px-2 font-sans text-[11px] ${
+                    className={`vr-press vr-focus flex-1 whitespace-nowrap px-2 font-sans text-chrome-xs ${
                       settings.readingWidthMode === mode
                         ? "bg-copper/[0.14] text-copper-hi"
                         : "text-muted hover:bg-paper/10 hover:text-paper"
@@ -214,7 +214,7 @@ function AppearancePopover({
                     className="w-full accent-[var(--copper)]"
                   />
                   <div className="mt-1 flex items-center justify-between px-0.5">
-                    <span className="font-mono text-[11px] tabular-nums text-muted-2">
+                    <span className="font-mono text-chrome-xs tabular-nums text-muted-2">
                       {settings.readingWidthPx}px
                     </span>
                     <button
@@ -222,7 +222,7 @@ function AppearancePopover({
                       disabled={settings.readingWidthPx === 700}
                       onClick={() => update({ readingWidthPx: 700 })}
                       title="Reset column width"
-                      className="vr-press vr-focus rounded-md px-2 py-1 font-sans text-[11px] text-muted hover:bg-paper/5 hover:text-paper disabled:opacity-40"
+                      className="vr-press vr-focus rounded-md px-2 py-1 font-sans text-chrome-xs text-muted hover:bg-paper/5 hover:text-paper disabled:opacity-40"
                     >
                       Reset
                     </button>
@@ -236,7 +236,7 @@ function AppearancePopover({
           <>
             <h4
               id="vr-aa-font-label"
-              className="mb-1.5 mt-3 font-sans text-[11px] font-semibold text-muted-2"
+              className="mb-1.5 mt-3 font-sans text-chrome-xs font-semibold text-muted-2"
             >
               Reading font
             </h4>
@@ -258,7 +258,7 @@ function AppearancePopover({
                   >
                     <span style={{ fontFamily: f.stack }}>{f.name}</span>
                     {checked && (
-                      <span aria-hidden="true" className="text-[12px] text-muted">
+                      <span aria-hidden="true" className="text-chrome-sm text-muted">
                         ✓
                       </span>
                     )}

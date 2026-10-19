@@ -10,12 +10,18 @@
 // The override is necessary because the shell CSP, devUrl, beforeDevCommand, and window title
 // all depend on the chosen port. Writing a per-launch config keeps tauri.conf.json committed
 // and predictable while letting each dev run pick a free port.
+//
+// macOS does not use `tauri dev`: `pnpm dev:tauri` delegates to `right-release dev --platform mac`
+// (development.targets.mac.install kind "tauri-devid"), which builds, Developer-ID-signs and
+// installs in place at /Applications/ViewRight.app under the production bundle id app.viewright
+// (no .previous backup); this launcher then opens the installed app. Dev builds use the same
+// path, identity and app data as production so macOS privacy grants survive every rebuild.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const cacheDir = join(repoRoot, ".cache", "tauri-dev");
@@ -62,8 +68,9 @@ export function createDevConfigOverride(port, root = repoRoot) {
   ].join("; ");
 
   return {
-    productName: "ViewRight Dev",
-    identifier: "app.viewright.dev",
+    // Same identity as production: dev builds never use a separate .dev id.
+    productName: "ViewRight",
+    identifier: "app.viewright",
     build: {
       devUrl,
       // Tauri runs this hook from its application directory (src-tauri). Keep Vite rooted at the
@@ -77,7 +84,7 @@ export function createDevConfigOverride(port, root = repoRoot) {
       windows: [
         {
           label: "main",
-          title: "ViewRight Dev",
+          title: "ViewRight",
           backgroundThrottling: "throttle",
         },
       ],
@@ -85,15 +92,23 @@ export function createDevConfigOverride(port, root = repoRoot) {
   };
 }
 
-export function createTauriArgs(
-  tauriCli,
-  configPath,
-  appArgs = [],
-  platform = process.platform,
-  runnerPath = join(repoRoot, "scripts", "tauri-dev-runner.mjs"),
-) {
+export const MAC_INSTALLED_APP = "/Applications/ViewRight.app";
+
+/** The macOS dev flow: right-release builds, signs and installs; the installed app is then opened. */
+export function createMacDevCommands(appArgs = []) {
+  return {
+    install: ["pnpm", "exec", "right-release", "dev", "--platform", "mac"],
+    launch: [
+      "open",
+      "-a",
+      MAC_INSTALLED_APP,
+      ...(appArgs.length > 0 ? ["--args", ...appArgs] : []),
+    ],
+  };
+}
+
+export function createTauriArgs(tauriCli, configPath, appArgs = []) {
   const tauriArgs = [tauriCli, "dev"];
-  if (platform === "darwin") tauriArgs.push("--runner", runnerPath);
   tauriArgs.push("--config", configPath, "--features", "dev-native");
   if (appArgs.length > 0) {
     tauriArgs.push("--", "--", ...appArgs);
@@ -127,12 +142,30 @@ export function printDevPlan(appArgs = []) {
     config,
     appArgs: resolvedArgs,
     tauriArgs: createTauriArgs(tauriCli, configPath, resolvedArgs),
+    macCommands: process.platform === "darwin" ? createMacDevCommands(resolvedArgs) : null,
     launches: false,
     builds: false,
   };
 }
 
+function runMacDev(appArgs) {
+  const { install, launch } = createMacDevCommands(appArgs);
+  for (const [cmd, ...args] of [install, launch]) {
+    const result = spawnSync(cmd, args, { cwd: repoRoot, stdio: "inherit" });
+    if (result.error || result.status !== 0) {
+      console.error(
+        `${cmd} ${args.join(" ")} failed: ${result.error?.message ?? `exit ${result.status}`}`,
+      );
+      process.exit(result.status ?? 1);
+    }
+  }
+}
+
 async function main() {
+  if (process.platform === "darwin") {
+    runMacDev(resolveAppArgs(process.argv.slice(2)));
+    return;
+  }
   const port = await findFreePort();
   const devUrl = `http://127.0.0.1:${port}`;
   const configOverride = createDevConfigOverride(port);

@@ -52,7 +52,6 @@ export function AppDialogs({
   onReloadConflict,
   onKeepConflict,
   htmlConfirm,
-  htmlActivePage,
   htmlDirtyPages,
   onHtmlSaveCurrent,
   onHtmlSaveAll,
@@ -95,7 +94,6 @@ export function AppDialogs({
   onReloadConflict: (path: string) => void;
   onKeepConflict: () => void;
   htmlConfirm: HtmlConfirmState;
-  htmlActivePage: Record<string, string>;
   htmlDirtyPages: (entryPath: string) => Array<{ path: string; name: string }>;
   onHtmlSaveCurrent: () => void;
   onHtmlSaveAll: () => void;
@@ -165,7 +163,6 @@ export function AppDialogs({
         <HtmlCloseConfirm
           title={baseName(htmlConfirm.entryPath)}
           mode={htmlConfirm.mode}
-          activeName={baseName(htmlActivePage[htmlConfirm.entryPath] ?? htmlConfirm.entryPath)}
           dirtyNames={htmlDirtyPages(htmlConfirm.entryPath).map((d) => d.name)}
           onSaveCurrent={onHtmlSaveCurrent}
           onSaveAll={onHtmlSaveAll}

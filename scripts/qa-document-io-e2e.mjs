@@ -9,6 +9,8 @@ import {
   mouseMove,
   waitFor,
   waitForAnimationFrames,
+  keyTap,
+  insertText,
 } from "./qa-browser-functional-helpers.mjs";
 import { installNativeHost } from "./qa-native-host.mjs";
 import { workflowActions } from "./qa-workflow-actions.mjs";
@@ -792,18 +794,7 @@ export async function runDocumentWatcherOutcomes(cdp, navigate) {
       `window.__nativeHost.writeDisk(${q(page)}, "<!doctype html><title>t</title><p>page two refreshed</p>")`,
     );
     await waitForAnimationFrames(cdp, "html settled", 60);
-    await cdp.send("Input.dispatchKeyEvent", {
-      type: "rawKeyDown",
-      key: "F5",
-      code: "F5",
-      windowsVirtualKeyCode: 116,
-    });
-    await cdp.send("Input.dispatchKeyEvent", {
-      type: "keyUp",
-      key: "F5",
-      code: "F5",
-      windowsVirtualKeyCode: 116,
-    });
+    await keyTap(cdp, { key: "F5", code: "F5", windowsVirtualKeyCode: 116 });
     await waitFor(
       cdp,
       "html refreshed from disk",
@@ -1354,7 +1345,7 @@ export async function runDocumentMdxGrantOutcomes(cdp, navigate) {
     await waitFor(cdp, "mdx source editor", `!!document.querySelector('${ACTIVE} .cm-content')`);
     await ui.click(`${ACTIVE} .cm-content`);
     await key(cdp, "End", "End", 35, 2);
-    await cdp.send("Input.insertText", { text: "\n\nAdded paragraph after edit.\n" });
+    await insertText(cdp, "\n\nAdded paragraph after edit.\n");
     await waitFor(
       cdp,
       "imports re-resolved after edit",
@@ -1737,7 +1728,7 @@ export async function runDocumentDirtyStateOutcomes(cdp, navigate) {
   await waitFor(cdp, "txt editor", `!!document.querySelector('${ACTIVE} .cm-content')`);
   const txtPath = await evaluateJson(cdp, "txt path", selectedPath);
   await ui.click(`${ACTIVE} .cm-content`);
-  await cdp.send("Input.insertText", { text: " plus typed words" });
+  await insertText(cdp, " plus typed words");
   await waitFor(cdp, "keystroke marks dirty", dirty, 5_000);
   await waitFor(cdp, "bottom bar offers Save", offersSave, 5_000);
   await ui.shortcut("s");
@@ -1793,7 +1784,7 @@ export async function runDocumentDirtyStateOutcomes(cdp, navigate) {
     await ui.click('button[aria-label="Toggle source"]');
   await waitFor(cdp, "html source editor", `!!document.querySelector('${ACTIVE} .cm-content')`);
   await ui.click(`${ACTIVE} .cm-content`);
-  await cdp.send("Input.insertText", { text: "<!-- edit -->" });
+  await insertText(cdp, "<!-- edit -->");
   await waitFor(cdp, "html edit marks tab dirty", dirty, 5_000);
   await waitFor(cdp, "html bottom bar offers Save live", offersSave, 5_000);
   await ui.shortcut("w");
@@ -1853,7 +1844,7 @@ export async function runDocumentPdfDiscardOutcomes(cdp, navigate) {
     "PDF text draft",
     `!!document.querySelector('.freeTextEditor [contenteditable="true"]')`,
   );
-  await cdp.send("Input.insertText", { text: "discard me" });
+  await insertText(cdp, "discard me");
   await ui.click('[aria-label="Add text"]');
   await waitFor(
     cdp,

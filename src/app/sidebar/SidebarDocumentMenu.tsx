@@ -1,12 +1,13 @@
 // Right-click / "..." context menu for a single document tab (Open, Close, Close all, Pin, Copy
 // Path variants, Reveal in Finder/File Explorer). Rendered from both the collapsed rail and the
-// expanded tab list in Sidebar.tsx.
-// Extracted verbatim from Sidebar.tsx as part of the 2026-07-02 decomposition plan (V-K).
-import { useRef } from "react";
+// expanded tab list in Sidebar.tsx. The shell's ContextMenu owns keyboard, dismissal (scrim press,
+// context-menu gesture), focus return and viewport fit; ViewRight supplies the rows and the look.
+import { useMemo, useRef } from "react";
+import { ContextMenu, type MenuItem } from "@rightkit/react-shell/react";
 import type { LoadedDocument } from "../../documents/types";
 import { revealInFileExplorer } from "../../state/tauriBridge";
 import { isMac } from "../../platform";
-import { MenuItem, MenuSeparator } from "./SidebarPrimitives";
+import { compactMenuItemClass, menuPanelClass } from "./SidebarPrimitives";
 import {
   breadcrumbPath,
   copyText,
@@ -15,7 +16,6 @@ import {
   pathFolder,
   relativePath,
 } from "./SidebarPathUtils";
-import { floatingPanelStyle, useDismiss, useExitTransition } from "@rightkit/platform-ui/headless";
 
 export function DocumentMenu({
   menu,
@@ -47,106 +47,65 @@ export function DocumentMenu({
   const { doc, x, y } = menu;
   const local = isLocalFileDoc(doc);
   const pathText = doc.web?.url ?? doc.path;
-  // Items run first and the menu closes after the action's promise settles (a double-click runs twice).
-  // A rejected action still rejects its own promise (unhandled, as before); a sync throw keeps the menu open.
-  const exit = useExitTransition({
-    closeAfter: "settled",
-    onActionWhileClosing: "run",
-    onSyncThrow: "propagate",
-    closeOn: "first-settled",
-    dismissWhilePending: "exit",
-    onClosed: onClose,
-  });
-  const closing = exit.closing;
-  const close = () => void exit.close();
-  const run = (fn: () => void | Promise<void>) => () => void exit.close(fn);
-  const scrimRef = useRef<HTMLDivElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  // Outside click on the scrim and a context-menu gesture on the scrim close it. Escape is not handled here.
-  useDismiss(() => close(), {
-    escape: false,
-    outside: "click-target",
-    container: panelRef,
-    backdrop: scrimRef,
-    outsideContextMenu: true,
-    imeGuard: false,
-  });
-  const position = floatingPanelStyle({
-    x,
-    y,
-    width: 224,
-    estimatedHeight: 320,
-    viewportWidth: window.innerWidth,
-    viewportHeight: window.innerHeight,
-  });
+  // Callbacks change identity every render; items must not (exitMs treats a new items identity as
+  // a re-open), so run() reads the latest props through a ref.
+  const cb = useRef({ onActivate, onCloseDoc, onCloseOthers, onCloseRight, onCloseAll, onTogglePin });
+  cb.current = { onActivate, onCloseDoc, onCloseOthers, onCloseRight, onCloseAll, onTogglePin };
+  const hasOthers = !!onCloseOthers;
+  const hasRight = !!onCloseRight;
+  const docPath = doc.path;
+  const isWeb = doc.format === "web";
+  const items: MenuItem[] = useMemo(
+    () => [
+      { id: "open", label: "Open", run: () => cb.current.onActivate(docPath) },
+      { id: "close", label: "Close", run: () => cb.current.onCloseDoc(docPath) },
+      ...(hasOthers ? [{ id: "close-others", label: "Close other tabs", run: () => cb.current.onCloseOthers?.() }] : []),
+      ...(hasRight ? [{ id: "close-right", label: "Close tabs to the right", run: () => cb.current.onCloseRight?.() }] : []),
+      { id: "close-all", label: "Close all", run: () => cb.current.onCloseAll() },
+      ...(local ? [{ id: "pin", label: pinned ? "Unpin" : "Pin", run: () => cb.current.onTogglePin(docPath) }] : []),
+      {
+        id: "copy-path",
+        label: isWeb ? "Copy URL" : "Copy Path",
+        separatorBefore: true,
+        run: () => copyText(pathText),
+      },
+      ...(local
+        ? [
+            { id: "copy-relative", label: "Copy Relative Path", run: () => copyText(relativePath(docPath, openLocalPaths)) },
+            { id: "copy-name", label: "Copy File Name", run: () => copyText(pathBase(docPath)) },
+            { id: "copy-folder", label: "Copy Folder Path", run: () => copyText(pathFolder(docPath)) },
+            { id: "copy-breadcrumbs", label: "Copy Breadcrumbs Path", run: () => copyText(breadcrumbPath(docPath)) },
+            {
+              id: "reveal",
+              label: isMac() ? "Reveal in Finder" : "Reveal in File Explorer",
+              separatorBefore: true,
+              run: () => revealInFileExplorer(docPath),
+            },
+          ]
+        : []),
+    ],
+    [hasOthers, hasRight, local, pinned, isWeb, pathText, docPath, openLocalPaths],
+  );
 
   return (
-    <>
-      <div ref={scrimRef} className="no-print fixed inset-0 z-50" />
-      <div
-        ref={panelRef}
-        role="menu"
-        aria-label={`${titleFor(doc)} tab options`}
-        className={`vr-pop vr-pop-menu-tl${closing ? " vr-pop-exit" : ""} no-print vr-glass-panel fixed z-[55] overflow-x-hidden overflow-y-auto rounded-lg py-0.5`}
-        style={position}
-      >
-        <MenuItem compact onClick={run(() => onActivate(doc.path))}>
-          Open
-        </MenuItem>
-        <MenuItem compact onClick={run(() => onCloseDoc(doc.path))}>
-          Close
-        </MenuItem>
-        {onCloseOthers && (
-          <MenuItem compact onClick={run(onCloseOthers)}>
-            Close other tabs
-          </MenuItem>
-        )}
-        {onCloseRight && (
-          <MenuItem compact onClick={run(onCloseRight)}>
-            Close tabs to the right
-          </MenuItem>
-        )}
-        <MenuItem compact onClick={run(onCloseAll)}>
-          Close all
-        </MenuItem>
-        {local && (
-          <MenuItem compact onClick={run(() => onTogglePin(doc.path))}>
-            {pinned ? "Unpin" : "Pin"}
-          </MenuItem>
-        )}
-        <MenuSeparator />
-        <MenuItem compact onClick={run(() => copyText(pathText))}>
-          {doc.format === "web" ? "Copy URL" : "Copy Path"}
-        </MenuItem>
-        {local && (
-          <MenuItem compact onClick={run(() => copyText(relativePath(doc.path, openLocalPaths)))}>
-            Copy Relative Path
-          </MenuItem>
-        )}
-        {local && (
-          <MenuItem compact onClick={run(() => copyText(pathBase(doc.path)))}>
-            Copy File Name
-          </MenuItem>
-        )}
-        {local && (
-          <MenuItem compact onClick={run(() => copyText(pathFolder(doc.path)))}>
-            Copy Folder Path
-          </MenuItem>
-        )}
-        {local && (
-          <MenuItem compact onClick={run(() => copyText(breadcrumbPath(doc.path)))}>
-            Copy Breadcrumbs Path
-          </MenuItem>
-        )}
-        {local && (
-          <>
-            <MenuSeparator />
-            <MenuItem compact onClick={run(() => revealInFileExplorer(doc.path))}>
-              {isMac() ? "Reveal in Finder" : "Reveal in File Explorer"}
-            </MenuItem>
-          </>
-        )}
-      </div>
-    </>
+    <ContextMenu
+      x={x}
+      y={y}
+      items={items}
+      onClose={onClose}
+      label={`${titleFor(doc)} tab options`}
+      width={224}
+      itemAs="button"
+      showLead={false}
+      renderItem={(item) => item.label}
+      className={`${menuPanelClass} overflow-y-auto py-0.5`}
+      scrimClassName="no-print"
+      exitMs={80}
+      exitClassName="vr-pop-exit"
+      slots={{
+        item: `${compactMenuItemClass} [&.is-active]:bg-ink/50 [&.is-active]:text-paper`,
+        separator: "my-1 h-px bg-line",
+      }}
+    />
   );
 }

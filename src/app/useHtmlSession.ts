@@ -1,4 +1,4 @@
-﻿import { useCallback, type Dispatch, type SetStateAction } from "react";
+﻿import { useCallback, useRef, type Dispatch, type SetStateAction } from "react";
 import {
   fileFingerprint,
   parseViewRightError,
@@ -193,6 +193,7 @@ export function useHtmlSession({
   // For a sub-page: a save-time fingerprint re-check guards against silently clobbering an external
   // edit (defense-in-depth alongside the background watcher) — on a mismatch it raises the conflict
   // dialog instead of writing. Returns true only when the page was actually written.
+  const htmlSaveSeqRef = useRef<Map<string, number>>(new Map());
   const saveHtmlPage = useCallback(
     async (
       entryPath: string,
@@ -221,6 +222,9 @@ export function useHtmlSession({
       const buf = htmlPagesRef.current[entryPath]?.[pagePath];
       if (!buf) return false;
       if (buf.edited === buf.original) return true; // already clean — nothing to write
+      const submitted = buf.edited; // bytes handed to the writer; completion marks only these clean (#362)
+      const saveKey = `${entryPath}\u0000${pagePath}`;
+      let saveSeq = 0;
       onSaveActivity?.(entryPath, 1);
       try {
         const cur = await fileFingerprint(pagePath);
@@ -232,7 +236,11 @@ export function useHtmlSession({
           setHtmlConflict({ entryPath, pagePath });
           return false;
         }
-        const result = await writeDocument(pagePath, buf.edited, buf.encoding, buf.sourceSha256);
+        // Sequence only saves that reach the writer, so a later save refused on conflict
+        // cannot orphan this completion's metadata.
+        saveSeq = (htmlSaveSeqRef.current.get(saveKey) ?? 0) + 1;
+        htmlSaveSeqRef.current.set(saveKey, saveSeq);
+        const result = await writeDocument(pagePath, submitted, buf.encoding, buf.sourceSha256);
         const written = typeof result === "string" ? result : result.encoding;
         const sourceSha256 =
           typeof result === "string" ? buf.sourceSha256 : result.sourceSha256 || buf.sourceSha256;
@@ -242,13 +250,16 @@ export function useHtmlSession({
         writeHtmlPages((p) => {
           const cur2 = p[entryPath]?.[pagePath];
           if (!cur2) return p;
+          // An older completion must not overwrite metadata from a newer save of this page.
+          if (htmlSaveSeqRef.current.get(saveKey) !== saveSeq) return p;
           return {
             ...p,
             [entryPath]: {
               ...p[entryPath],
               [pagePath]: {
                 ...cur2,
-                original: cur2.edited,
+                original: submitted,
+                stale: false,
                 encoding: written,
                 fingerprint: fp ?? cur2.fingerprint,
                 sourceSha256,
@@ -467,13 +478,35 @@ export function useHtmlSession({
         const buf = htmlPagesRef.current[entryPath]?.[path];
         if (!buf) continue;
         if (buf.edited !== buf.original) {
-          setHtmlConflict({ entryPath, pagePath: path }); // dirty buffer — let the user choose
+          // Dirty buffer — let the user choose, and keep the draft marked stale until it is reloaded or saved.
+          writeHtmlPages((p) => {
+            const cur = p[entryPath]?.[path];
+            if (!cur || cur.stale) return p;
+            return { ...p, [entryPath]: { ...p[entryPath], [path]: { ...cur, stale: true } } };
+          });
+          setHtmlConflict({ entryPath, pagePath: path });
         } else {
           // Clean buffer — silently refresh it from disk and rebuild the preview.
+          const readOriginal = buf.original;
+          const readRevision = buf.revision;
+          let raced = false;
           void readDocument(path)
             .then((d) => {
               writeHtmlPages((p) => {
-                if (!p[entryPath]?.[path]) return p; // closed / navigated away meanwhile
+                const live = p[entryPath]?.[path];
+                if (!live) return p; // closed / navigated away meanwhile
+                // Edits (or another reload) landed during the disk read: keep them, raise conflict (#363).
+                if (
+                  live.edited !== live.original ||
+                  live.original !== readOriginal ||
+                  live.revision !== readRevision
+                ) {
+                  if (live.edited !== live.original) {
+                    raced = true;
+                    return { ...p, [entryPath]: { ...p[entryPath], [path]: { ...live, stale: true } } };
+                  }
+                  return p; // superseded by a newer clean refresh
+                }
                 return {
                   ...p,
                   [entryPath]: {
@@ -489,6 +522,7 @@ export function useHtmlSession({
                   },
                 };
               });
+              if (raced) setHtmlConflict({ entryPath, pagePath: path });
             })
             .catch(() => {
               // A transient external reload failure is retried by the existing file watcher.

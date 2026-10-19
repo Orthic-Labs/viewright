@@ -89,9 +89,16 @@ const NULL_STRUCT_TREE_LAYER = {
 // re-paid on EVERY re-entry because it exceeds pdf.js's decoded-image cache cap)
 // breaks that assumption, so those keep their canvas alive across scroll-out.
 const COSTLY_RENDER_MS = 250;
-// Keep a small, byte-bounded cache of expensive off-screen page canvases, stalest first.
-const MAX_KEPT_COSTLY = 2;
+// Byte budget for expensive off-screen page canvases kept alive, evicted stalest-first (LRU by
+// last render/scroll-out). Each page is costed at canvas.width * canvas.height * 4 bytes; canvas
+// dimensions already include devicePixelRatio, so this is the device-pixel backing-store size.
+// There is deliberately no per-count cap: the byte budget is the only bound.
 const MAX_KEPT_CANVAS_BYTES = 32 * 1024 * 1024;
+// Virtualization hysteresis (#138): pages render when within RENDER_ROOT_MARGIN of the viewport
+// and unload only after leaving the wider UNLOAD_ROOT_MARGIN, so direction reversals near the
+// render edge do not churn rasters.
+const RENDER_ROOT_MARGIN = "50% 0px";
+const UNLOAD_ROOT_MARGIN = "150% 0px";
 /** Fallback mask behind the inline source-text editor when the canvas under it isn't uniform. */
 const WHITE_COVER: PdfColor = { r: 1, g: 1, b: 1, alpha: 1 };
 
@@ -1418,7 +1425,8 @@ export function PdfViewer({
     const preserveEditorLayers = reactivated && pdfEditor.ready;
     if (!preserveEditorLayers) renderedRef.current.forEach((cleanup) => cleanup());
 
-    const obs = new IntersectionObserver(
+    // Render zone: drives visibility and renders pages entering the near-viewport band.
+    const renderObs = new IntersectionObserver(
       (entries) => {
         for (const e of entries) {
           const n = Number((e.target as HTMLElement).dataset.page);
@@ -1427,39 +1435,50 @@ export function PdfViewer({
             void renderPage(n);
           } else {
             visibleRef.current.delete(n);
-            if (benchmarkRenderRef.current.has(n)) continue;
-            if (costlyRef.current.has(n)) {
-              // Keep expensive pages rendered across scroll-out — re-rendering
-              // one costs seconds, not the ~20 ms the unload strategy assumes.
-              // Bound memory by evicting the stalest kept page beyond the cap.
-              costlyRef.current.set(n, performance.now());
-              const kept = [...costlyRef.current.keys()].filter(
-                (p) => renderedRef.current.has(p) && !visibleRef.current.has(p),
-              );
-              kept.sort(
-                (a, b) => (costlyRef.current.get(a) ?? 0) - (costlyRef.current.get(b) ?? 0),
-              );
-              let bytes = kept.reduce(
-                (total, p) => total + (canvasBytesRef.current.get(p) ?? 0),
-                0,
-              );
-              while (kept.length > MAX_KEPT_COSTLY || bytes > MAX_KEPT_CANVAS_BYTES) {
-                const oldest = kept.shift();
-                if (oldest === undefined) break;
-                bytes -= canvasBytesRef.current.get(oldest) ?? 0;
-                renderedRef.current.get(oldest)?.();
-              }
-            } else {
-              renderedRef.current.get(n)?.(); // unload off-screen page
-            }
           }
         }
       },
-      { root, rootMargin: "50% 0px" },
+      { root, rootMargin: RENDER_ROOT_MARGIN },
     );
-    slotRefs.current.forEach((el) => obs.observe(el));
+    // Unload zone (wider than the render zone): a page is only unloaded once it leaves this band.
+    const unloadObs = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting) continue;
+          const n = Number((e.target as HTMLElement).dataset.page);
+          if (benchmarkRenderRef.current.has(n)) continue;
+          if (costlyRef.current.has(n)) {
+            // Keep expensive pages rendered across scroll-out — re-rendering
+            // one costs seconds, not the ~20 ms the unload strategy assumes.
+            // Bound memory by evicting the stalest kept pages beyond the byte budget.
+            costlyRef.current.set(n, performance.now());
+            const kept = [...costlyRef.current.keys()].filter(
+              (p) => renderedRef.current.has(p) && !visibleRef.current.has(p),
+            );
+            kept.sort((a, b) => (costlyRef.current.get(a) ?? 0) - (costlyRef.current.get(b) ?? 0));
+            let bytes = kept.reduce((total, p) => total + (canvasBytesRef.current.get(p) ?? 0), 0);
+            while (bytes > MAX_KEPT_CANVAS_BYTES) {
+              const oldest = kept.shift();
+              if (oldest === undefined) break;
+              bytes -= canvasBytesRef.current.get(oldest) ?? 0;
+              renderedRef.current.get(oldest)?.();
+            }
+          } else {
+            renderedRef.current.get(n)?.(); // unload off-screen page
+          }
+        }
+      },
+      { root, rootMargin: UNLOAD_ROOT_MARGIN },
+    );
+    slotRefs.current.forEach((el) => {
+      renderObs.observe(el);
+      unloadObs.observe(el);
+    });
     if (reactivated) void renderPage(currentRef.current);
-    return () => obs.disconnect();
+    return () => {
+      renderObs.disconnect();
+      unloadObs.disconnect();
+    };
   }, [active, base, pdfEditor.ready, renderPage]);
 
   const updateCurrentPage = useCallback(() => {
@@ -1694,7 +1713,7 @@ export function PdfViewer({
               />
               {draft.overflow && (
                 <div
-                  className="no-print pointer-events-none absolute rounded bg-panel/95 px-1.5 py-0.5 text-[10px] text-danger shadow"
+                  className="no-print pointer-events-none absolute rounded bg-panel/95 px-1.5 py-0.5 text-chrome-xs text-danger shadow"
                   style={{
                     left: draftScreenRect.x,
                     top: draftScreenRect.y + draftScreenRect.height + 2,

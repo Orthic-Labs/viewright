@@ -2,6 +2,7 @@ import { useEffect, type MutableRefObject, type RefObject } from "react";
 import {
   INTERACTIVE_HTML_SCROLL,
   isInteractiveFindOpen,
+  isInteractiveHistory,
   isInteractiveOpenDevtools,
   isInteractiveFindResult,
   isInteractiveHtmlLinkMessage,
@@ -13,6 +14,7 @@ import {
   isInteractivePrintContent,
   isInteractiveEditVisual,
   isInteractiveEditRefused,
+  postInteractiveActivity,
 } from "./htmlInteractiveProtocol";
 import {
   onContextOpenLinkExternal,
@@ -115,6 +117,14 @@ export function useHtmlDocumentBridge({
         onRequestFind?.();
         return;
       }
+      if (isInteractiveHistory(event.data, sessionId)) {
+        window.dispatchEvent(
+          new Event(event.data.direction === "undo" ? "viewright:undo" : "viewright:redo", {
+            cancelable: true,
+          }),
+        );
+        return;
+      }
       if (isInteractiveOpenDevtools(event.data, sessionId)) {
         void openDevtools();
         return;
@@ -173,8 +183,21 @@ export function useHtmlDocumentBridge({
     };
     window.addEventListener("message", onMessage);
     const pane = iframeRef.current?.closest("[data-vr-pane-state]");
+    // Inactive-tab policy: the frame pauses media and defers timers unless its pane is active and the
+    // window visible. Re-posted on pane change, window visibility change and every frame load.
+    const postActivity = () => {
+      const active =
+        document.visibilityState === "visible" &&
+        (!pane || pane.getAttribute("data-vr-pane-state") === "active");
+      postInteractiveActivity(iframeRef.current, sessionId, active);
+    };
+    const frameEl = iframeRef.current;
+    frameEl?.addEventListener("load", postActivity);
+    document.addEventListener("visibilitychange", postActivity);
+    postActivity();
     const observer = pane
       ? new MutationObserver(() => {
+          postActivity();
           const iframe = iframeRef.current;
           if (iframe?.dataset.vrHtmlSurface)
             publishHtmlSurface(iframe, iframe.dataset.vrHtmlSurface);
@@ -185,6 +208,8 @@ export function useHtmlDocumentBridge({
     return () => {
       window.removeEventListener("message", onMessage);
       observer?.disconnect();
+      frameEl?.removeEventListener("load", postActivity);
+      document.removeEventListener("visibilitychange", postActivity);
     };
   }, [
     handleHref,

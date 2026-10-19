@@ -5,6 +5,8 @@ import {
   mouseMove,
   waitFor,
   waitForAnimationFrames,
+  keyTap,
+  insertText,
 } from "./qa-browser-functional-helpers.mjs";
 
 export function workflowActions(cdp) {
@@ -40,6 +42,12 @@ export function workflowActions(cdp) {
     })()`,
     );
     if (!rect.w || !rect.h) throw new Error(`Control is hidden: ${selector}`);
+    // A closing @rightkit/react-shell menu keeps its click-away scrim for its exit animation.
+    await waitFor(
+      cdp,
+      `menu scrim gone before clicking ${selector}`,
+      `(() => !document.querySelector('.rk-menu-scrim') || !!document.querySelector(${JSON.stringify(selector)})?.closest('[role="menu"]'))()`,
+    );
     await mouseMove(cdp, rect.x, rect.y);
     await waitForAnimationFrames(cdp, "pointer hover paint", 2);
     await stationary(selector);
@@ -93,16 +101,9 @@ export function workflowActions(cdp) {
   }
   async function replace(selector, text) {
     await click(selector);
-    await cdp.send("Input.dispatchKeyEvent", {
-      type: "keyDown",
-      key: "a",
-      code: "KeyA",
-      modifiers: process.platform === "darwin" ? 4 : 2,
-      commands: ["selectAll"],
-    });
-    await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA" });
+    await keyTap(cdp, { key: "a", code: "KeyA", commands: ["selectAll"], modifiers: process.platform === "darwin" ? 4 : 2 });
     await key(cdp, "Backspace", "Backspace", 8);
-    if (text) await cdp.send("Input.insertText", { text });
+    if (text) await insertText(cdp, text);
     console.log(
       JSON.stringify({
         event: "journey_action",

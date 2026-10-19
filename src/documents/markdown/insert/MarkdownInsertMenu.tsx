@@ -211,7 +211,7 @@ export function MarkdownInsertMenu({
       </p>
       {INSERT_GROUPS.filter((group) => group.kinds.some(matches)).map((group) => (
         <div key={group.label} role="group" aria-label={group.label} className="mb-4 last:mb-0">
-          <div className="mb-1.5 px-1 font-sans text-[9px] uppercase tracking-[0.18em] text-muted-2">
+          <div className="mb-1.5 px-1 font-sans text-chrome-xs uppercase tracking-[0.18em] text-muted-2">
             {group.label}
           </div>
           <div className="grid gap-1">
@@ -240,7 +240,7 @@ export function MarkdownInsertMenu({
                       <span className="block font-sans text-xs font-semibold text-paper">
                         {template.label}
                       </span>
-                      <span className="mt-0.5 block font-sans text-[11px] text-muted-2">
+                      <span className="mt-0.5 block font-sans text-chrome-xs text-muted-2">
                         {meta.description}
                       </span>
                     </span>
@@ -316,7 +316,7 @@ function MarkdownTablePicker({ onSelect, onEscape }: MarkdownTablePickerProps) {
       aria-label="Choose table dimensions"
       className="ml-11 mt-1 rounded border border-line bg-panel-2 p-2"
     >
-      <div className="mb-1 flex items-center justify-between gap-3 font-sans text-[10px] text-muted-2">
+      <div className="mb-1 flex items-center justify-between gap-3 font-sans text-chrome-xs text-muted-2">
         <span aria-live="polite">
           {columns} columns × {rows} rows
         </span>

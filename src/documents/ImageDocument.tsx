@@ -70,7 +70,7 @@ export function ImageViewer({ doc, ...props }: Props) {
   const displaySrc = doc.assetUrl || doc.content;
   return (
     <div data-vr-image-host="" className="flex h-full min-h-0 flex-col bg-ink">
-      <div className="no-print vr-chrome vr-document-toolbar relative flex flex-shrink-0 flex-col text-[11px] text-muted">
+      <div className="no-print vr-chrome vr-document-toolbar relative flex flex-shrink-0 flex-col text-chrome-xs text-muted">
         <div ref={setPanelsHost} className="contents" />
         <div className="relative z-30 shrink-0">
           <DocBar>

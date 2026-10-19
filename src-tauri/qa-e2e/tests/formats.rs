@@ -15,13 +15,25 @@
 
 #![cfg(any(target_os = "macos", windows))]
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 use rightkit_qa::control::{self, Control, LaunchSpec, Mode};
 use rightkit_qa::harness::{Harness, Scenario};
-use rightkit_qa::workspace::{self, QaWorkspace};
+use rightkit_qa::workspace::QaWorkspace;
 use serde_json::{json, Value};
+
+mod common;
+use common::*;
+
+const FAIL: Fail = Fail {
+    label: "formats",
+    state_js: Some(r#"return JSON.stringify({tabs: [...document.querySelectorAll('[data-vr-tab-path]')].map(t => t.getAttribute('data-vr-tab-path') + (t.getAttribute('aria-selected') === 'true' ? ' (active)' : '')), dirty: !!document.querySelector('[data-vr-tab-dirty-indicator]'), alerts: [...document.querySelectorAll('[role="alert"]')].map(a => a.textContent.slice(0, 160)), activePane: document.querySelector('[data-vr-pane-state="active"]')?.getAttribute('data-vr-document-path') ?? null, cmLines: document.querySelectorAll('[data-vr-pane-state="active"] .cm-line').length, gate: !!document.querySelector('.rk-legal-gate')})"#),
+};
+
+fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
+    FAIL.fail(ctl, ws, sc, what, detail)
+}
 
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
@@ -34,7 +46,6 @@ const MOD: &str = if cfg!(windows) { "ctrl" } else { "cmd" };
 /// with tree items; the collapsed rail has none).
 const TREE_ROWS: &str = "aside [role=\"treeitem\"][data-vr-tree-path]";
 const TABS: &str = "[role=\"tablist\"] [data-vr-tab-path]";
-const ACTIVE_TAB: &str = "[data-vr-tab-path][aria-selected=\"true\"]";
 /// The pane of the selected document (`DocumentRouterTable.tsx:204`); warm and cold panes stay mounted.
 const ACTIVE: &str = "[data-vr-pane-state=\"active\"]";
 const DIRTY: &str = "!!document.querySelector('[data-vr-tab-path][aria-selected=\"true\"] [data-vr-tab-dirty-indicator]')";
@@ -68,281 +79,11 @@ const TXT_MARKER: &str = "VRQA-text-2c8d44";
 const HTML_SOURCE: &str =
     "<!doctype html><title>t</title><main><h1>Hello page</h1><p>para</p></main>";
 
-/// No real-app scenario may make macOS or Windows ask the user for file access. Everything the
-/// app is pointed at must sit in a temp directory on the internal disk: not Documents, Desktop,
-/// Downloads, iCloud Drive or other cloud storage, and not an external volume.
-fn refuse_prompting_path(what: &str, path: &Path) {
-    // Windows hands back verbatim paths (`\\\\?\\C:\\...`); compare the plain form.
-    let shown = path.to_string_lossy().replace('\\', "/");
-    let shown = shown.strip_prefix("//?/").unwrap_or(&shown).to_owned();
-    let lower = shown.to_lowercase();
-    let home = std::env::var("HOME")
-        .or_else(|_| std::env::var("USERPROFILE"))
-        .unwrap_or_default()
-        .replace('\\', "/")
-        .to_lowercase();
-    let mut banned: Vec<String> = vec![
-        "/volumes/".into(),
-        "/library/mobile documents".into(),
-        "/library/cloudstorage".into(),
-        "/onedrive".into(),
-        "/icloud".into(),
-    ];
-    if !home.is_empty() {
-        for folder in ["documents", "desktop", "downloads"] {
-            banned.push(format!("{home}/{folder}"));
-        }
-    }
-    if let Some(hit) = banned.iter().find(|b| lower.contains(b.as_str())) {
-        panic!("{what} is at {shown}, under a location that can raise a file-access prompt ({hit}); use a temp directory on the internal disk");
-    }
-    let temp = std::env::temp_dir()
-        .to_string_lossy()
-        .replace('\\', "/")
-        .to_lowercase();
-    let in_temp = lower.starts_with(temp.trim_end_matches('/'))
-        || lower.starts_with("/private/tmp/")
-        || lower.starts_with("/tmp/")
-        || lower.starts_with("/private/var/folders/")
-        || lower.starts_with("/var/folders/");
-    assert!(in_temp, "{what} is at {shown}, outside the temp directories; real-app scenarios keep every file there");
-}
-
-fn app_binary() -> PathBuf {
-    if let Some(p) = std::env::var_os("VIEWRIGHT_QA_BIN") {
-        return PathBuf::from(p);
-    }
-    // `rightkit cargo` owns the target directory; the test executable sits in `<target>/debug/deps`.
-    let exe = std::env::current_exe().expect("current test executable");
-    let debug = exe
-        .parent()
-        .and_then(Path::parent)
-        .expect("target/debug directory")
-        .to_path_buf();
-    debug.join(if cfg!(windows) {
-        "viewright.exe"
-    } else {
-        "viewright"
-    })
-}
-
-/// rightkit-qa canonicalises its paths to `\\?\C:\...` on Windows; WebView2 and the app take plain
-/// drive paths, so rewrite them (still inside the workspace home) as Pulse's QA does.
-#[cfg(windows)]
-fn plain_workspace(mut ws: QaWorkspace) -> QaWorkspace {
-    fn plain(path: &str) -> Option<String> {
-        path.strip_prefix(r"\\?\")
-            .filter(|rest| !rest.starts_with("UNC\\"))
-            .map(str::to_string)
-    }
-    if let Some(p) = plain(&ws.home.to_string_lossy()) {
-        ws.home = PathBuf::from(p);
-    }
-    if let Some(p) = plain(&ws.data_dir.to_string_lossy()) {
-        ws.data_dir = PathBuf::from(p);
-    }
-    for value in ws.env.values_mut() {
-        if let Some(p) = plain(value) {
-            *value = p;
-        }
-    }
-    ws
-}
-
-fn fresh_workspace(sc: &Scenario) -> QaWorkspace {
-    let ws = workspace::create(&sc.scratch("ws"), None, "viewright").expect("qa workspace");
-    #[cfg(windows)]
-    let ws = plain_workspace(ws);
-    // ViewRight and Tauri resolve cache/data directories through the Windows known-folder API,
-    // which expands `%USERPROFILE%\AppData\...` and fails when those folders do not exist in the
-    // isolated home (the app then exits: "user cache directory unavailable").
-    #[cfg(windows)]
-    for known in ["AppData\\Local", "AppData\\Roaming"] {
-        std::fs::create_dir_all(ws.home.join(known)).expect("known-folder directory in QA home");
-    }
-    ws
-}
-
-/// Last lines of the app's live log (stdout/stderr), which rightkit-qa keeps in the workspace home.
-fn app_log_tail(ws: &QaWorkspace, lines: usize) -> String {
-    let mut out = String::new();
-    for entry in std::fs::read_dir(&ws.home).into_iter().flatten().flatten() {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if name.starts_with("app-") && name.ends_with(".log") {
-            let text = std::fs::read_to_string(entry.path()).unwrap_or_default();
-            let all: Vec<&str> = text.lines().collect();
-            out.push_str(&all[all.len().saturating_sub(lines)..].join("\n"));
-        }
-    }
-    out
-}
-
-/// Screenshots are audit evidence only. Set VIEWRIGHT_QA_VISUAL=1 (`pnpm qa:native:visual`) to take them.
-fn visual_enabled() -> bool {
-    std::env::var("VIEWRIGHT_QA_VISUAL").map(|v| v == "1").unwrap_or(false)
-}
-
-/// Fails the scenario with the page's recent errors and the app log tail; a screenshot only when visual.
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    let shot_note = if visual_enabled() {
-        let shot = sc.dir().join("FAIL.png");
-        match ctl.screenshot_to(&shot) {
-            Ok(()) => {
-                sc.keep("failure", &shot);
-                shot.display().to_string()
-            }
-            Err(e) => format!("screenshot failed: {}", e.0),
-        }
-    } else {
-        "off (set VIEWRIGHT_QA_VISUAL=1 to capture)".to_string()
-    };
-    let errors = ctl
-        .eval("return (window.__qaErrors || []).slice(-20)")
-        .map(|v| v.to_string())
-        .unwrap_or_else(|e| format!("unreadable: {}", e.0));
-    let state = ctl
-        .eval("return JSON.stringify({tabs: [...document.querySelectorAll('[data-vr-tab-path]')].map(t => t.getAttribute('data-vr-tab-path') + (t.getAttribute('aria-selected') === 'true' ? ' (active)' : '')), dirty: !!document.querySelector('[data-vr-tab-dirty-indicator]'), alerts: [...document.querySelectorAll('[role=\"alert\"]')].map(a => a.textContent.slice(0, 160)), activePane: document.querySelector('[data-vr-pane-state=\"active\"]')?.getAttribute('data-vr-document-path') ?? null, cmLines: document.querySelectorAll('[data-vr-pane-state=\"active\"] .cm-line').length, gate: !!document.querySelector('.rk-legal-gate')})")
-        .map(|v| v.to_string())
-        .unwrap_or_default();
-    panic!(
-        "formats scenario failed at: {what}\n{detail}\nscreenshot: {shot_note}\nstate: {state}\nlast page errors: {errors}\napp log tail:\n{}",
-        app_log_tail(ws, 20)
-    );
-}
-
-/// Installs a recorder for page errors so a failure can report the last ~20 of them.
-const ERROR_RECORDER: &str = r#"
-if (!window.__qaErrors) {
-  window.__qaErrors = [];
-  const push = (kind, message) => {
-    window.__qaErrors.push(kind + ': ' + String(message).slice(0, 400));
-    if (window.__qaErrors.length > 20) window.__qaErrors.shift();
-  };
-  window.addEventListener('error', (e) => push('error', e.message));
-  window.addEventListener('unhandledrejection', (e) => push('rejection', (e.reason && e.reason.message) || e.reason));
-  const original = console.error;
-  console.error = function (...args) { push('console.error', args.map(String).join(' ')); return original.apply(console, args); };
-}
-return true;
-"#;
-
-/// Completes the first-run legal gate through the real UI (it shows in every debug build).
-fn accept_legal_gate(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
-    ctl.wait_eval(
-        "return !!document.querySelector('[data-vr-content-plane]') || !!document.querySelector('.rk-legal-gate')",
-        Duration::from_secs(60),
-    )
-    .unwrap_or_else(|e| fail(ctl, ws, sc, "app mount", &e.0));
-    let gated = ctl
-        .eval("return !!document.querySelector('.rk-legal-gate')")
-        .unwrap_or(Value::Null);
-    if gated == json!(true) {
-        for selector in [
-            ".rk-legal-gate input[type=\"radio\"][value=\"individual\"]",
-            ".rk-legal-gate input[type=\"checkbox\"]",
-        ] {
-            // The first click into a hidden WebView2 can be spent on activating the surface, so
-            // click until the control reports checked (never more than three real clicks).
-            let checked = format!("return document.querySelector('{selector}')?.checked === true");
-            let mut done = false;
-            for _ in 0..3 {
-                if ctl.eval(&checked).unwrap_or(Value::Null) == json!(true) {
-                    done = true;
-                    break;
-                }
-                ctl.click_selector(selector)
-                    .unwrap_or_else(|e| fail(ctl, ws, sc, selector, &e.0));
-                if ctl.wait_eval(&checked, Duration::from_secs(2)).is_ok() {
-                    done = true;
-                    break;
-                }
-            }
-            if !done {
-                fail(
-                    ctl,
-                    ws,
-                    sc,
-                    selector,
-                    "control never became checked after three clicks",
-                );
-            }
-        }
-        let agree = "return (() => { const b = [...document.querySelectorAll('.rk-legal-gate button')].find((x) => x.textContent.trim() === 'Agree & continue' && !x.disabled); if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()";
-        let point = ctl
-            .wait_eval(agree, Duration::from_secs(10))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, "Agree & continue enabled", &e.0));
-        let (x, y) = (
-            point[0].as_f64().unwrap_or(0.0),
-            point[1].as_f64().unwrap_or(0.0),
-        );
-        ctl.click(x, y, "left", 1)
-            .unwrap_or_else(|e| fail(ctl, ws, sc, "click Agree & continue", &e.0));
-    }
-    ctl.wait_eval("return !!document.querySelector('[data-vr-content-plane]') && !document.querySelector('.rk-legal-gate')", Duration::from_secs(30))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "workspace after legal gate", &e.0));
-}
-
-/// JS (a function body) that is truthy once the active tab's path, with separators normalised to `/`,
-/// ends with `suffix`. Paths differ in separator and drive prefix across platforms, so only a suffix
-/// is ever compared.
-fn active_tab_ends_with(suffix: &str) -> String {
-    format!(
-        "return (document.querySelector('{ACTIVE_TAB}')?.getAttribute('data-vr-tab-path') ?? '').replace(/\\\\/g, '/').endsWith({})",
-        json!(suffix)
-    )
-}
-
-/// JS (a function body) returning the viewport centre of the first `selector` match whose
-/// `attr` value, separators normalised to `/`, ends with `suffix`. The match is scrolled into view
-/// first; it returns null while the element is missing or not fully inside the viewport.
-fn point_of_js(selector: &str, attr: &str, suffix: &str) -> String {
-    format!(
-        "return (() => {{ const el = [...document.querySelectorAll({sel})].find((n) => (n.getAttribute({attr}) ?? '').replace(/\\\\/g, '/').endsWith({suffix})); \
-         if (!el) return null; el.scrollIntoView({{block: 'center', inline: 'nearest'}}); const r = el.getBoundingClientRect(); \
-         if (r.width <= 0 || r.height <= 0 || r.top < 0 || r.bottom > innerHeight) return null; return [r.left + r.width / 2, r.top + r.height / 2]; }})()",
-        sel = json!(selector),
-        attr = json!(attr),
-        suffix = json!(suffix),
-    )
-}
-
-/// Clicks the element `point_js` finds and waits until `done_js` is truthy. The first click into a
-/// hidden WebView2 can be spent on activating the surface, and a row can shift while the sidebar is
-/// still scrolling to the revealed file, so the point is re-read and the click repeated (never more
-/// than three real clicks) until the state is reached.
-fn click_until(
-    ctl: &Control,
-    ws: &QaWorkspace,
-    sc: &Scenario,
-    what: &str,
-    point_js: &str,
-    done_js: &str,
-) {
-    for _ in 0..3 {
-        if ctl.eval(done_js).unwrap_or(Value::Null) == json!(true) {
-            return;
-        }
-        let point = ctl
-            .wait_eval(point_js, Duration::from_secs(20))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("locate {what}"), &e.0));
-        let (x, y) = (
-            point[0].as_f64().unwrap_or(0.0),
-            point[1].as_f64().unwrap_or(0.0),
-        );
-        ctl.click(x, y, "left", 1)
-            .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("click {what}"), &e.0));
-        if ctl.wait_eval(done_js, Duration::from_secs(8)).is_ok() {
-            return;
-        }
-    }
-    fail(ctl, ws, sc, what, "state never reached after three clicks");
-}
-
 /// Opens `docs/<name>` by clicking its sidebar row and waits until its tab is the selected one.
 /// The launch already revealed docs/ (the first file lives there), so the sibling rows are mounted.
 fn open_from_sidebar(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, name: &str) {
     let suffix = format!("/docs/{name}");
-    click_until(
+    click_until(&FAIL,
         ctl,
         ws,
         sc,
@@ -568,7 +309,7 @@ fn tiny_docx() -> Vec<u8> {
 
 fn formats(h: &Harness) {
     h.scenario("main document formats open, edit and save in the real app", "fast", &[PLATFORM], |sc| {
-        let ws = fresh_workspace(sc);
+        let ws = fresh_workspace(sc, "ws");
 
         // a. Fixtures. They live inside the QA home, which is also the app's Home location, so the
         // Explorer's Locations tree contains them (rightkit-qa only lets env paths point inside it).
@@ -585,8 +326,8 @@ fn formats(h: &Harness) {
         let mut verified: Vec<Value> = Vec::new();
 
         // b. Launch hidden with the Markdown file queued through the debug-only open key (rightkit-qa cannot pass argv).
-        refuse_prompting_path("the QA home", &ws.home);
-        let spec = LaunchSpec {
+                let spec = LaunchSpec {
+            focus: false,
             binary: app_binary(),
             mode: Mode::Hidden,
             env: vec![
@@ -600,24 +341,23 @@ fn formats(h: &Harness) {
             label: "ViewRight".into(),
         };
         let ctl = control::launch(&spec, &ws, sc.tracker()).expect("launch viewright (qa-native build?)");
-        let _ = ctl.eval(ERROR_RECORDER);
+        let _ = ctl.record_page_errors();
         if std::env::var_os("VIEWRIGHT_QA_NO_VIEWPORT").is_none() {
             let _ = ctl.set_viewport(1440, 900);
         }
-        accept_legal_gate(&ctl, &ws, sc);
+        accept_legal_gate(&FAIL, &ctl, &ws, sc);
 
         // c. Markdown: the launched file is the selected tab; switch to the raw source editor
         // (DocActionBar.tsx:771 aria-label), type a marker line at the end, save, read the file back.
         ctl.wait_eval(&active_tab_ends_with("/docs/edit.md"), Duration::from_secs(90))
             .unwrap_or_else(|e| fail(&ctl, &ws, sc, "edit.md tab selected", &e.0));
-        click_until(
-            &ctl,
-            &ws,
-            sc,
-            "Show raw Markdown source",
-            &point_of_js("button[aria-label=\"Show raw Markdown source\"]", "aria-label", "Show raw Markdown source"),
+        ctl.click_until(
+            "button[aria-label=\"Show raw Markdown source\"]",
             "return document.querySelector('button[aria-label=\"Show raw Markdown source\"]')?.getAttribute('aria-pressed') === 'true'",
-        );
+            3,
+            Duration::from_secs(8),
+        )
+        .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Show raw Markdown source", &e.0));
         ctl.wait_eval(&format!("return ({CM_TEXT}).includes('first paragraph')"), Duration::from_secs(30))
             .unwrap_or_else(|e| fail(&ctl, &ws, sc, "markdown source editor shows the file text", &e.0));
         type_marker_at_end(&ctl, &ws, sc, "markdown", MD_MARKER);

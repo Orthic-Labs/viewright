@@ -23,7 +23,7 @@ import { BASE_THEME_IDS, themeById } from "../settings/themes";
 import type { FileEntry } from "../state/library";
 import type { Settings } from "../settings/settings";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
-import { formatShortcut } from "../platform";
+import { shortcutLabel } from "../platform";
 import type { PaletteItem } from "./CommandPalette";
 
 // Decorative leading glyph for a palette row. Kept tiny + weight-regular to match the compact list.
@@ -57,6 +57,8 @@ interface PaletteDeps {
   exportMarkdown: ((target: "html" | "txt") => void) | null;
   /** Copy the active Markdown's RENDERED output to the clipboard (rich HTML + text); null hides it. */
   copyRendered: (() => void) | null;
+  /** Copy a PDF/DOCX converted to Markdown; null hides it. */
+  copyAsMarkdown: (() => void) | null;
   /** Duplicate the active text doc into a new unsaved draft; null hides the command. */
   duplicate: (() => void) | null;
 }
@@ -91,6 +93,7 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
     copyContents,
     exportMarkdown,
     copyRendered,
+    copyAsMarkdown,
     duplicate,
   } = d;
   return useMemo<PaletteItem[]>(() => {
@@ -112,14 +115,14 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
       {
         id: "cmd:new",
         label: "New text document",
-        hint: formatShortcut("Ctrl+N"),
+        hint: shortcutLabel("mod+n"),
         icon: ic(FilePlus),
         run: newDocument,
       },
       {
         id: "cmd:open",
         label: "Open file…",
-        hint: formatShortcut("Ctrl+O"),
+        hint: shortcutLabel("mod+o"),
         icon: ic(FolderOpen),
         run: () => void onOpenDialog(),
       },
@@ -133,7 +136,7 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
       {
         id: "cmd:reopen",
         label: "Reopen closed tab",
-        hint: formatShortcut("Ctrl+Shift+T"),
+        hint: shortcutLabel("mod+shift+t"),
         icon: ic(ArrowClockwise),
         run: reopenClosed,
       },
@@ -188,6 +191,14 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
           icon: ic(ClipboardText),
           run: copyRendered,
         });
+      if (copyAsMarkdown)
+        cmds.push({
+          id: "cmd:copy-as-markdown",
+          label: "Copy as Markdown",
+          hint: "clipboard",
+          icon: ic(ClipboardText),
+          run: copyAsMarkdown,
+        });
       if (duplicate)
         cmds.push({
           id: "cmd:duplicate",
@@ -216,7 +227,7 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
         cmds.push({
           id: "cmd:save",
           label: "Save",
-          hint: formatShortcut("Ctrl+S"),
+          hint: shortcutLabel("mod+s"),
           icon: ic(FloppyDisk),
           run: () => (active.format === "docx" ? void docxMenu?.save() : void onSave(active)),
         });
@@ -225,7 +236,7 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
         cmds.push({
           id: "cmd:saveas",
           label: "Save As…",
-          hint: formatShortcut("Ctrl+Shift+S"),
+          hint: shortcutLabel("mod+shift+s"),
           icon: ic(FloppyDisk),
           run: () => void onSaveAs(active),
         });
@@ -234,7 +245,7 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
         cmds.push({
           id: "cmd:print",
           label: "Print",
-          hint: formatShortcut("Ctrl+P"),
+          hint: shortcutLabel("mod+p"),
           icon: ic(Printer),
           run: () => onPrint(active),
         });
@@ -242,7 +253,7 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
         cmds.push({
           id: "cmd:print",
           label: "Print",
-          hint: formatShortcut("Ctrl+P"),
+          hint: shortcutLabel("mod+p"),
           icon: ic(Printer),
           run: () => void docxMenu?.print(),
         });
@@ -302,5 +313,6 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
     exportMarkdown,
     duplicate,
     copyRendered,
+    copyAsMarkdown,
   ]);
 }

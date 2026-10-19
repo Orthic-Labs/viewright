@@ -67,6 +67,11 @@ export function useDocumentTabs() {
     };
   }, []);
   const getEditSnapshot = useCallback((path: string) => editsRef.current[path], []);
+  // Origin tag for external ingress: bumped ONLY by writeEdits (reopen/reload/restore/conflict/
+  // duplicate) when a path's value actually changes — never by writeEditsLive (core publishes).
+  // The Markdown core provider applies external text only when this advances past what it applied.
+  const externalSeqRef = useRef<Record<string, number>>({});
+  const getExternalSeq = useCallback((path: string) => externalSeqRef.current[path] ?? 0, []);
   // Keystroke path: mutate the ref synchronously + debounce this path's live chrome subscribers. No App
   // re-render. Saves/closes read editsRef immediately, while title/word-count repaint once after a burst
   // of typing instead of making a React commit for every key.
@@ -83,6 +88,10 @@ export function useDocumentTabs() {
     (updater: (prev: Record<string, string>) => Record<string, string>) => {
       const prev = editsRef.current;
       editsRef.current = updater(prev);
+      for (const path of new Set([...Object.keys(prev), ...Object.keys(editsRef.current)])) {
+        if (editsRef.current[path] !== prev[path])
+          externalSeqRef.current[path] = (externalSeqRef.current[path] ?? 0) + 1;
+      }
       for (const path of editsSubsRef.current.keys()) {
         if (editsRef.current[path] !== prev[path]) {
           clearLiveNotify(path);
@@ -201,6 +210,7 @@ export function useDocumentTabs() {
     writeEditsLive,
     subscribeEdits,
     getEditSnapshot,
+    getExternalSeq,
     docxDirty,
     docxDirtyRef,
     setDocxDirty,

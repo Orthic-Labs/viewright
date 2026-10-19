@@ -37,16 +37,15 @@ build_out="$(rightkit cargo build --manifest-path src-tauri/Cargo.toml --feature
   || { printf '%s\n' "$build_out" >&2; exit 1; }
 app_bin="$(printf '%s\n' "$build_out" | sed -n 's/.*"executable":"\([^"]*viewright\(\.exe\)\{0,1\}\)".*/\1/p' | tail -n 1)"
 [ -n "$app_bin" ] || { printf '%s\n' "$build_out" >&2; echo "qa-native: could not find the built viewright binary; set VIEWRIGHT_QA_BIN" >&2; exit 1; }
-# Stage the binary at a fixed path (macOS keys privacy grants to path + identity); keep one .previous copy.
+# Stage the binary at a fixed path (macOS keys privacy grants to path + identity), replaced in place with no backup copy.
 case "$(uname -s)" in
-  Darwin) qa_dir="$HOME/Library/Caches/ViewRightDev/qa"; qa_name="viewright" ;;
-  MINGW*|MSYS*|CYGWIN*) qa_dir="$(cygpath -u "${LOCALAPPDATA:-$USERPROFILE/AppData/Local}")/ViewRightDev/qa"; qa_name="viewright.exe" ;;
+  Darwin) qa_dir="/Volumes/D/.viewright-dev/qa"; qa_name="viewright" ;;
+  MINGW*|MSYS*|CYGWIN*) qa_dir="/d/.viewright-dev/qa"; qa_name="viewright.exe" ;;
   *) qa_dir="${XDG_CACHE_HOME:-$HOME/.cache}/ViewRightDev/qa"; qa_name="viewright" ;;
 esac
 if [ -z "${VIEWRIGHT_QA_BIN:-}" ]; then
   mkdir -p "$qa_dir"
   staged="$qa_dir/$qa_name"
-  if [ -f "$staged" ]; then cp -f "$staged" "$staged.previous"; fi
   cp -f "$app_bin" "$staged.next"
   chmod 755 "$staged.next"
   mv -f "$staged.next" "$staged"

@@ -202,6 +202,7 @@ export function DocxPane({
         canReplace: !readOnlyRef.current,
         supportsMatchCase: true,
         supportsWholeWord: true,
+        supportsRegex: true,
         find: (q, o) => controller.find(q, o),
         next: () => controller.next(),
         prev: () => controller.previous(),
@@ -382,7 +383,7 @@ export function DocxPane({
 function DocxTextFallback({ text }: { text: string }) {
   return (
     <div className="absolute left-6 top-24 z-30 max-h-72 w-[min(720px,calc(100%-3rem))] overflow-auto rounded border border-copper/35 bg-panel-2/95 p-4 shadow-xl">
-      <div className="mb-2 text-[11px] uppercase tracking-wide text-copper-hi">
+      <div className="mb-2 text-chrome-xs uppercase tracking-wide text-copper-hi">
         DOCX text fallback
       </div>
       <p className="mb-3 max-w-2xl text-xs leading-5 text-muted">

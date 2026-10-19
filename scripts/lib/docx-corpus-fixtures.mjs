@@ -38,8 +38,85 @@ function pStyled(text, styleId) {
 
 const SECT_PR = `<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr>`;
 
+
+/**
+ * 00-wechat-export-repro: stands in for the lost real-wechat-docx-copy.docx (issue #265,
+ * state.md 2026-06-12: 14 KB, 70 w:t runs, normal paragraphs + tables, black text, mixed
+ * Chinese/English packing list). Reproduces the WeChat-export traits: eastAsia-only w:rFonts,
+ * w:lang eastAsia zh-CN, dxa tables with w:tblGrid, A4 sectPr with docGrid linePitch, and
+ * w:snapToGrid paragraphs. Run count is asserted at build time.
+ */
+export const WECHAT_REPRO_TEXT_RUNS = {
+  title: ["装箱单（Packing List）"],
+  lines: [
+    ["卖方 Seller：", "深圳市示例科技有限公司", "Shenzhen Example Technology Co., Ltd."],
+    ["地址 Address：", "广东省深圳市南山区科技园路 88 号", "No. 88 Keji Road, Nanshan, Shenzhen"],
+    ["买方 Buyer：", "Example Trading GmbH"],
+    ["联系人 Contact：", "张伟 Zhang Wei", "电话 Tel：", "+86 755 0000 0000"],
+    ["发票号 Invoice No.：", "INV-2026-0042", "日期 Date：", "2026-06-12"],
+  ],
+  header: ["序号 No.", "品名", "Description", "规格 Spec", "数量 Qty", "单位 Unit", "毛重 G.W.(kg)", "净重 N.W.(kg)"],
+  rows: [
+    ["1", "无线蓝牙耳机", "Wireless Bluetooth Earphones", "BT-200", "500", "个 pcs", "120.5", "110.0"],
+    ["2", "移动电源", "Power Bank 10000mAh", "PB-10K", "300", "个 pcs", "96.0", "88.5"],
+    ["3", "手机保护壳", "Phone Case (Silicone)", "PC-S01", "1200", "个 pcs", "84.0", "76.0"],
+    ["4", "充电数据线", "USB-C Charging Cable 1m", "CB-C1", "2000", "条 pcs", "60.0", "52.0"],
+  ],
+  after: [
+    ["合计 Total：", "4000", "360.5", "326.5"],
+    ["包装 Packing：", "纸箱 Carton，共 48 箱 (48 cartons)"],
+    ["唛头 Shipping Mark：", "N/M", "页码 Page：1/1"],
+    ["备注 Remarks：", "货物已检验合格，Goods inspected and approved."],
+    ["签字 Signature：", "______________"],
+  ],
+};
+
+function wechatRun(text) {
+  return `<w:r><w:rPr><w:rFonts w:eastAsia="微软雅黑" w:hint="eastAsia"/><w:color w:val="000000"/><w:sz w:val="21"/><w:szCs w:val="21"/><w:lang w:eastAsia="zh-CN"/></w:rPr><w:t xml:space="preserve">${escapeXmlText(text)}</w:t></w:r>`;
+}
+
+function wechatPara(texts, { font = "微软雅黑", jc } = {}) {
+  const runs = [].concat(texts).map((t) => wechatRun(t).replace("微软雅黑", font)).join("");
+  return `<w:p><w:pPr><w:snapToGrid w:val="0"/>${jc ? `<w:jc w:val="${jc}"/>` : ""}<w:rPr><w:rFonts w:eastAsia="${font}"/><w:lang w:eastAsia="zh-CN"/></w:rPr></w:pPr>${runs}</w:p>`;
+}
+
+function wechatCell(text, width, font = "SimSun") {
+  return `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/></w:tcPr>${wechatPara(text, { font })}</w:tc>`;
+}
+
+function wechatTable(widths, rows) {
+  const grid = widths.map((w) => `<w:gridCol w:w="${w}"/>`).join("");
+  const border = ["top", "left", "bottom", "right", "insideH", "insideV"]
+    .map((b) => `<w:${b} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`)
+    .join("");
+  const trs = rows
+    .map((cells) => `<w:tr>${cells.map((c, i) => wechatCell(c, widths[i])).join("")}</w:tr>`)
+    .join("");
+  return `<w:tbl><w:tblPr><w:tblW w:w="${widths.reduce((a, b) => a + b, 0)}" w:type="dxa"/><w:tblBorders>${border}</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${grid}</w:tblGrid>${trs}</w:tbl>`;
+}
+
+const WECHAT_SECT_PR = `<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1800" w:bottom="1440" w:left="1800" w:header="851" w:footer="992" w:gutter="0"/><w:cols w:space="425"/><w:docGrid w:type="lines" w:linePitch="312"/></w:sectPr>`;
+
+function buildWechatReproXml() {
+  const d = WECHAT_REPRO_TEXT_RUNS;
+  const parts = [wechatPara(d.title, { jc: "center" })];
+  for (const line of d.lines) parts.push(wechatPara(line));
+  parts.push(wechatTable([540, 1100, 2000, 800, 700, 700, 700, 700], [d.header, ...d.rows]));
+  for (const line of d.after) parts.push(wechatPara(line));
+  const xml = parts.join("");
+  const runs = (xml.match(/<w:t /g) ?? []).length;
+  if (runs !== 70) throw new Error(`00-wechat-export-repro must keep 70 w:t runs, built ${runs}`);
+  return xml + WECHAT_SECT_PR;
+}
+
 /** Each entry: { name, build: () => Promise<{documentXml, ...packageBuilderSpec}> } */
 export const FIXTURES = [
+  {
+    name: "00-wechat-export-repro",
+    async build() {
+      return { documentXml: buildWechatReproXml() };
+    },
+  },
   {
     name: "01-plain-paragraphs",
     async build() {

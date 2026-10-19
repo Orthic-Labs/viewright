@@ -65,7 +65,7 @@ interface UseCodeMirrorSourceEditorArgs {
   saveFromEditor: () => void;
   searchRef: MutableRefObject<{
     query: string;
-    options: { matchCase: boolean; wholeWord: boolean };
+    options: { matchCase: boolean; wholeWord: boolean; regex?: boolean };
     matches: TextMatch[];
     activeIndex: number;
   }>;
@@ -426,6 +426,7 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
       canReplace: !args.readOnlyRef.current,
       supportsMatchCase: true,
       supportsWholeWord: true,
+      supportsRegex: true,
       find: (query, options) => args.runFind(query, options),
       next: () => args.stepSearch(1),
       prev: () => args.stepSearch(-1),

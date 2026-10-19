@@ -13,6 +13,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { moveIndex } from "@rightkit/platform-ui/headless";
 import type { DocFormat, LoadedDocument } from "../../documents/types";
 import { isUntitled } from "../../documents/types";
 import { FileTypeIcon } from "../../documents/FileTypeIcon";
@@ -130,14 +131,14 @@ function TabOverviewImpl({
       if (!list.length) return;
       event.preventDefault();
       const at = list.indexOf(document.activeElement as HTMLElement);
-      list[Math.min(at + 1, list.length - 1)]?.focus();
+      list[at < 0 ? 0 : moveIndex(at, list.length, "next", false)]?.focus();
       return;
     }
     if (event.key === "ArrowUp") {
       event.preventDefault();
       const at = list.indexOf(document.activeElement as HTMLElement);
       if (at <= 0) inputRef.current?.focus();
-      else list[at - 1]?.focus();
+      else list[moveIndex(at, list.length, "prev", false)]?.focus();
       return;
     }
     if (event.key === "Enter" && document.activeElement === inputRef.current && shown.length) {

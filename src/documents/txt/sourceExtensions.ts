@@ -522,10 +522,12 @@ export function sourceKeymap(
           },
         ]
       : []),
+    // Completion keys first: with the slash/completion popup open, Enter accepts the option instead
+    // of defaultKeymap's insertNewlineAndIndent (completionKeymap commands return false when closed).
+    ...completionKeymap,
     ...defaultKeymap,
     ...(externalHistory ? [] : historyKeymap),
     ...closeBracketsKeymap,
-    ...completionKeymap,
     ...lintKeymap,
     ...foldKeymap,
   ]);

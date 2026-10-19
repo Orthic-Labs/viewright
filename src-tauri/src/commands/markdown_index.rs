@@ -58,7 +58,7 @@ pub struct IndexedMarkdownFolderResult {
 ///
 /// The directory walk (walkdir + per-file `metadata` + `read_to_string` title extraction) runs on a
 /// blocking-pool thread. `State<'_, PathBroker>` is a non-'static borrow, so the closure re-resolves
-/// the broker from the `AppHandle` (same pattern as `read_clipboard_content`).
+/// the broker from the `AppHandle` (same pattern as the shell clipboard command).
 #[tauri::command]
 pub async fn index_markdown_folder(
     req: IndexMarkdownFolderRequest,

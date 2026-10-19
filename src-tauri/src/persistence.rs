@@ -4,8 +4,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use rightkit_db::rusqlite::{self, Connection};
 use rightkit_db::{
-    add_column_if_missing, migrate, quarantine_database_with, DbError, DbOptions, IntegrityCheck,
-    MigrateOptions, Migration, QuarantineStamp, SidecarPolicy, VersionStorage,
+    add_column_if_missing, DbError, DbOptions, Degraded, IntegrityCheck, MigrateOptions, Migration,
+    OpenOrDegrade, QuarantineStamp, RecoveryPolicy, SidecarPolicy, VersionStorage,
 };
 use serde::Serialize;
 
@@ -42,15 +42,6 @@ pub struct ViewState {
 
 pub struct Db(pub Mutex<Connection>);
 
-static PERSISTENCE_DEGRADED: std::sync::atomic::AtomicBool =
-    std::sync::atomic::AtomicBool::new(false);
-
-/// True once the session fell back to the in-memory database, so recents, pins, view state and the
-/// session no longer persist. The UI layer reads this to show a warning (command wiring lives in lib.rs).
-pub fn persistence_degraded() -> bool {
-    PERSISTENCE_DEGRADED.load(std::sync::atomic::Ordering::Relaxed)
-}
-
 fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -85,12 +76,6 @@ impl Db {
         // `quick_check` still catches the structural page corruption that makes a file unsafe to serve.
         options.integrity = IntegrityCheck::Quick;
         options
-    }
-
-    /// `pub(crate)` so a hand-built fixture can be migrated the same way `open` migrates the real file.
-    pub(crate) fn init(conn: Connection) -> rusqlite::Result<Self> {
-        Self::verify_wal(&conn);
-        Self::migrate(conn).map_err(Self::to_sqlite)
     }
 
     /// The migration list, in order. Versions are contiguous from 1 and match the `version` rows that
@@ -131,26 +116,39 @@ impl Db {
         ]
     }
 
-    /// Bring the schema up to date. The shared migrator reads and writes ViewRight's own
+    /// Migration settings. The shared migrator reads and writes ViewRight's own
     /// `_migrations(version, applied_at)` table directly, so an existing install's recorded versions
     /// are honoured as they stand and nothing is re-run on upgrade. Each migration and its version row
     /// commit together or not at all.
-    fn migrate(conn: Connection) -> Result<Self, DbError> {
-        let options = MigrateOptions {
+    fn migrate_options() -> MigrateOptions {
+        MigrateOptions {
             version_storage: VersionStorage::version_table("_migrations"),
-            // No pre-migration backup copy and no `.migrating` marker (no path is passed): the previous
-            // code wrote neither beside the user's database.
+            // No pre-migration backup copy: the previous code wrote none beside the user's database.
             backup: false,
             optimize_after: false,
             // A database written by a newer build keeps opening, as before.
             forward_compatible: Some(|_| true),
             ..Default::default()
-        };
-        migrate(&conn, None, &Self::migrations(), &options)?;
-        Ok(Db(Mutex::new(conn)))
+        }
     }
 
-    /// `open()` and `init` report `rusqlite::Error`; keep the underlying SQLite failure where there is one.
+    /// An unreadable file (failed open-time `quick_check`, SQLITE_CORRUPT, SQLITE_NOTADB, including
+    /// when it surfaces during migration) is quarantined as `viewright.db.corrupt-<unix-seconds>`
+    /// with its stale `-wal`, `-shm` and `-journal` sidecars deleted so they cannot be replayed into
+    /// the replacement. Transient conditions (busy, locked, permission) are never quarantined.
+    fn recovery_policy() -> RecoveryPolicy {
+        RecoveryPolicy {
+            quarantine_corrupt: true,
+            quarantine_stamp: QuarantineStamp::Seconds,
+            sidecars: SidecarPolicy::DeleteSidecars,
+            // A locked or unwritable data dir keeps the app usable on an in-memory store for the
+            // session; `Degraded::in_memory` tells the UI. Without this the open would fail.
+            allow_in_memory_fallback: true,
+            ..Default::default()
+        }
+    }
+
+    /// `open()` reports `rusqlite::Error`; keep the underlying SQLite failure where there is one.
     fn to_sqlite(err: DbError) -> rusqlite::Error {
         match err {
             DbError::Sqlite(err) | DbError::MigrationFailed { source: err, .. } => err,
@@ -170,7 +168,7 @@ impl Db {
         if conn.path().is_none_or(str::is_empty) {
             return;
         }
-        match conn.query_row("PRAGMA journal_mode", [], |r| r.get::<_, String>(0)) {
+        match rightkit_db::journal_mode(conn) {
             Ok(mode) if mode.eq_ignore_ascii_case("wal") => {}
             Ok(mode) => eprintln!(
                 "ViewRight: database is running in {mode} journal mode, not WAL; concurrent reads during writes may block"
@@ -179,68 +177,46 @@ impl Db {
         }
     }
 
-    /// True for the error classes that mean "this file is not a usable SQLite database" (a failed
-    /// open-time `quick_check`, SQLITE_CORRUPT, SQLITE_NOTADB) as opposed to transient conditions
-    /// (busy, locked, permission) where the right answer is to back off, not to throw the file away.
-    fn is_unrecoverable(err: &DbError) -> bool {
-        match err {
-            DbError::Integrity(_) => true,
-            DbError::Sqlite(err) | DbError::MigrationFailed { source: err, .. } => matches!(
-                err.sqlite_error_code(),
-                Some(rusqlite::ErrorCode::DatabaseCorrupt)
-                    | Some(rusqlite::ErrorCode::NotADatabase)
-            ),
-            _ => false,
-        }
-    }
-
-    /// Open, check, and migrate the file at `options.path`.
-    fn open_at(options: &DbOptions) -> Result<Self, DbError> {
-        let conn = options.open_writer()?;
-        Self::verify_wal(&conn);
-        Self::migrate(conn)
-    }
-
     /// Open the on-disk database, recovering from corruption rather than degrading permanently.
     ///
-    /// Without the recovery step a single corrupt file is terminal: opening fails, `lib.rs` falls back
-    /// to an in-memory database, and because the bad file is still on disk that happens again on every
-    /// subsequent launch: the user silently loses recents, pins, session restore, and the settings
-    /// mirror forever, with only a stderr line no GUI user will ever see. Quarantining the file costs
-    /// the same history (it is unreadable either way) but restores a working *persistent* database
-    /// from the next launch onward, and leaves the bad copy on disk for diagnosis as
-    /// `viewright.db.corrupt-<unix-seconds>`. Its stale `-wal`, `-shm` and `-journal` sidecars are
-    /// deleted so they cannot be replayed into the replacement.
-    pub fn open() -> rusqlite::Result<Self> {
+    /// Without the recovery step a single corrupt file is terminal: opening fails, the session falls
+    /// back to an in-memory database, and because the bad file is still on disk that happens again on
+    /// every subsequent launch: the user silently loses recents, pins, session restore, and the
+    /// settings mirror forever. Quarantining the file costs the same history (it is unreadable either
+    /// way) but restores a working *persistent* database from the next launch onward, and leaves the
+    /// bad copy on disk for diagnosis.
+    ///
+    /// When the on-disk database cannot be used at all (a locked or unwritable data dir), the
+    /// returned database is an in-memory one with the same migrations and the state is
+    /// `Some(Degraded { in_memory: true, .. })`: the app stays usable for the session, but recents,
+    /// pins and view state do not persist. The caller manages the `Option<Degraded>` so the UI can
+    /// warn. `Err` only when even the
+    /// in-memory fallback fails.
+    pub fn open() -> rusqlite::Result<(Self, Option<Degraded>)> {
         let path = db_path();
-        let options = Self::options(&path);
-        let err = match Self::open_at(&options) {
-            Ok(db) => return Ok(db),
-            Err(err) if Self::is_unrecoverable(&err) => err,
-            Err(err) => return Err(Self::to_sqlite(err)),
-        };
-        match quarantine_database_with(&path, QuarantineStamp::Seconds, SidecarPolicy::DeleteSidecars)
-        {
-            Ok(aside) => eprintln!(
-                "ViewRight: database was unreadable ({err}); moved it to {} and started a fresh one",
-                aside.display()
-            ),
-            Err(move_err) => {
-                eprintln!("ViewRight: database was unreadable ({err}) and could not be moved aside ({move_err})");
-                return Err(Self::to_sqlite(err));
+        let OpenOrDegrade { conn, degraded, .. } = Self::options(&path)
+            .open_writer_migrated_or_degrade(
+                &Self::migrations(),
+                &Self::migrate_options(),
+                Self::recovery_policy(),
+            )
+            .map_err(Self::to_sqlite)?;
+        if let Some(degraded) = &degraded {
+            if let Some(aside) = &degraded.quarantined {
+                eprintln!(
+                    "ViewRight: database was unreadable; moved it to {} and started a fresh one",
+                    aside.display()
+                );
+            }
+            if degraded.in_memory {
+                eprintln!(
+                    "ViewRight: could not open the on-disk database ({}); using an in-memory database for this session",
+                    degraded.reason
+                );
             }
         }
-        Self::open_at(&options).map_err(Self::to_sqlite)
-    }
-
-    /// In-memory fallback used when the on-disk DB can't be opened (e.g. a locked or unwritable
-    /// data dir). The app stays usable for the session; recents/pins/view-state just don't persist.
-    pub fn open_in_memory() -> rusqlite::Result<Self> {
-        PERSISTENCE_DEGRADED.store(true, std::sync::atomic::Ordering::Relaxed);
-        let conn = DbOptions::new(":memory:")
-            .open_in_memory()
-            .map_err(Self::to_sqlite)?;
-        Self::init(conn)
+        Self::verify_wal(&conn);
+        Ok((Db(Mutex::new(conn)), degraded))
     }
 
     /// Lock the connection, recovering the guard if a prior holder panicked (mutex poisoning). Release

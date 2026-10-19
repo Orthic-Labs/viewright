@@ -40,6 +40,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use rightkit_tauri_shell::site::{self, SitePolicy};
+use rightkit_tauri_shell::ShellError;
 use tauri::http::{Request, Response};
 
 use crate::path_broker::PathBroker;
@@ -59,47 +60,28 @@ fn policy() -> &'static SitePolicy {
 /// too broad (a filesystem root or the user's home).
 ///
 /// Falls back to the document's own directory — the pre-existing behaviour — when nothing
-/// qualifies, so an HTML file sitting loose in `~/Downloads` grants no more than it used to.
+/// qualifies, so an HTML file sitting loose in `~/Downloads` grants no more than it used to. The
+/// flag is true when a project marker was found (a marker in the document's own folder counts).
 pub fn infer_site_root(doc_path: &Path) -> Option<(PathBuf, bool)> {
-    let root = site::infer_site_root(doc_path, policy())?;
-    let marker_found = dir_has_marker(&root);
-    Some((root, marker_found))
-}
-
-/// True when `dir` carries a project marker. The inferred root is either the nearest marked
-/// ancestor or the document's own folder as a fallback, so a marker on the returned directory is
-/// exactly "a marker was found" (a marker in the document's own folder counts).
-fn dir_has_marker(dir: &Path) -> bool {
-    site::ROOT_MARKERS.iter().any(|m| dir.join(m).exists())
-        || policy().root_markers.iter().any(|m| dir.join(m).exists())
-        || site::ROOT_MARKER_FILES.iter().any(|m| dir.join(m).is_file())
+    site::infer_site_root_report(doc_path, policy()).map(|found| (found.root, found.marker_found))
 }
 
 /// Validate a user-picked site root for `doc_path`: it must be an existing directory that
 /// contains the document, must not be too broad (filesystem root or home), and is returned
 /// canonicalized. A directory that does not contain the document is refused, so the picker can
-/// never widen access to folders unrelated to the open file.
+/// never widen access to folders unrelated to the open file. The directory checks are the shared
+/// `validate_chosen_site_root`; the document-containment rule is ViewRight's.
 pub fn validate_chosen_site_root(doc_path: &Path, chosen: &Path) -> Result<PathBuf, String> {
-    let chosen = std::fs::canonicalize(chosen).map_err(|e| e.to_string())?;
-    if !chosen.is_dir() {
-        return Err("chosen site root is not a directory".into());
-    }
+    let chosen = site::validate_chosen_site_root(chosen).map_err(|e| match e {
+        ShellError::Invalid(_) => "chosen site root is not a directory".to_string(),
+        ShellError::BrokerDenied(_) => "chosen site root is too broad".to_string(),
+        other => other.message().to_string(),
+    })?;
     let doc = std::fs::canonicalize(doc_path).map_err(|e| e.to_string())?;
     if !doc.starts_with(&chosen) {
         return Err("chosen site root does not contain the document".into());
     }
-    if chosen.parent().is_none() || home_is(&chosen) {
-        return Err("chosen site root is too broad".into());
-    }
     Ok(chosen)
-}
-
-fn home_is(dir: &Path) -> bool {
-    std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(PathBuf::from)
-        .filter(|p| !p.as_os_str().is_empty())
-        .is_some_and(|home| std::fs::canonicalize(&home).unwrap_or(home) == dir)
 }
 
 /// Serve a `viewright-site://localhost/<token>/<relative path>` request.

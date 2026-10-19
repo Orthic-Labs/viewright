@@ -4,6 +4,8 @@ import {
   key,
   waitFor,
   waitForAnimationFrames,
+  keyTap,
+  insertText,
 } from "./qa-browser-functional-helpers.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
@@ -109,14 +111,7 @@ export async function runSourceMap(cdp, navigate) {
   // Absolute caret placement: select all, then walk from the document start. Repeating it changes
   // no text.
   async function placeCaret(from, to, length) {
-    await cdp.send("Input.dispatchKeyEvent", {
-      type: "keyDown",
-      key: "a",
-      code: "KeyA",
-      modifiers: commandModifier,
-      commands: ["selectAll"],
-    });
-    await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA" });
+    await keyTap(cdp, { key: "a", code: "KeyA", commands: ["selectAll"], modifiers: commandModifier });
     if (from === length) await key(cdp, "ArrowRight", "ArrowRight", 39);
     else {
       await key(cdp, "ArrowLeft", "ArrowLeft", 37);
@@ -242,9 +237,7 @@ export async function runSourceMap(cdp, navigate) {
             }
           }
           const trailingNewline = payload.endsWith("\n");
-          await cdp.send("Input.insertText", {
-            text: payload + (trailingNewline ? "" : ""),
-          });
+          await insertText(cdp, payload + (trailingNewline ? "" : ""));
           if (trailingNewline) await key(cdp, "Backspace", "Backspace", 8);
         };
         // A lost insert leaves the document at `base`, so it may be typed again. Any partial

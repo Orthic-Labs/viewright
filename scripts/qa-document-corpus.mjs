@@ -286,8 +286,9 @@ export async function runDocumentCorpus(cdp, navigate) {
     if (fixture.name === "highlight-nested-multiple") {
       await waitFor(
         cdp,
+        // @rightkit/doc-render highlights within one text run: ==**bold**== stays literal around bold.
         "nested & multiple highlights render text",
-        `(() => {const root=document.querySelector(${JSON.stringify(editor)});const marks=[...root.querySelectorAll('mark')];const bold=root.querySelector('strong');return ['world','bold','one','two'].every(text=>marks.some(m=>m.textContent===text))&&bold?.textContent==='bold';})()`,
+        `(() => {const root=document.querySelector(${JSON.stringify(editor)});const marks=[...root.querySelectorAll('mark')];const bold=root.querySelector('strong');return ['world','one','two'].every(text=>marks.some(m=>m.textContent===text))&&!marks.some(m=>m.contains(bold))&&bold?.textContent==='bold';})()`,
       );
     }
     if (fixture.name === "table") {
@@ -313,10 +314,21 @@ export async function runDocumentCorpus(cdp, navigate) {
         `!document.querySelector('[data-testid="md-code-content"]') && !!document.querySelector(${JSON.stringify(editor)})`,
       );
     } else await mouseClick(cdp, point.x, point.y);
+    // Under load the click can land before the editor takes focus; typing then goes nowhere.
+    await waitFor(
+      cdp,
+      "corpus editor focused before typing",
+      `!!document.activeElement?.closest?.(${JSON.stringify(editor)})`,
+    );
     await key(cdp, "End", "End", 35);
     for (let offset = 0; offset < (fixture.left ?? 0); offset++)
       await key(cdp, "ArrowLeft", "ArrowLeft", 37);
     await cdp.send("Input.insertText", { text: "!" });
+    await waitFor(
+      cdp,
+      "typed corpus edit reached the markdown core",
+      `(window.__viewrightQaMarkdown.snapshot(${JSON.stringify(path)})?.logicalSource ?? '').includes(${JSON.stringify(change[1])})`,
+    );
     const edited = original.replace(change[0], () => change[1]);
     await save(edited, path);
     await ui.shortcut("z", process.platform === "darwin" ? 4 : 2);

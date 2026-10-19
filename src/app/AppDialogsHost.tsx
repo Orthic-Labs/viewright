@@ -15,7 +15,6 @@ type ConfirmProps = ComponentProps<typeof BlockDraftViewConfirm>;
  * block-draft view/fullscreen confirms. Extracted verbatim from App.tsx's JSX tail. */
 export function AppDialogsHost({
   docs,
-  htmlActivePage,
   openDocs,
   quitDirtyDocs,
   paletteItems,
@@ -27,7 +26,6 @@ export function AppDialogsHost({
   fullscreenConfirm,
 }: {
   docs: ReturnType<typeof useDocuments>;
-  htmlActivePage: DialogProps["htmlActivePage"];
   openDocs: LoadedDocument[];
   quitDirtyDocs: LoadedDocument[];
   paletteItems: DialogProps["paletteItems"];
@@ -123,7 +121,6 @@ export function AppDialogsHost({
           if (conflict) void keepConflict(conflict);
         }}
         htmlConfirm={docs.htmlConfirm}
-        htmlActivePage={htmlActivePage}
         htmlDirtyPages={docs.htmlDirtyPages}
         onHtmlSaveCurrent={docs.htmlSaveCurrent}
         onHtmlSaveAll={docs.htmlSaveAll}

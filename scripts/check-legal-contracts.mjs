@@ -149,8 +149,14 @@ async function runChecks() {
       "privacy",
       "third-party",
     ])
-      if (!new RegExp(`viewright\\.cc/(?:legal/)?${route}`).test(about))
+      if (
+        !manifest.documents.some((document) =>
+          new RegExp(`viewright\\.cc/(?:legal/)?${route}`).test(document.publicUrl ?? ""),
+        )
+      )
         throw new Error(`missing ${route} link`);
+    // About renders every manifest document; a hand-written subset would drift from the manifest.
+    if (!about.includes("LEGAL_ABOUT_LINKS.map(")) throw new Error("About does not render LEGAL_ABOUT_LINKS");
   });
   record("acceptance-no-installer-license", () => {
     if ("licenseFile" in tauriConf.bundle) throw new Error("installer licenseFile present");
@@ -233,7 +239,7 @@ async function runChecks() {
     rmSync(placeholder.root, { recursive: true, force: true });
   }
   record("release-production-no-clickthrough", () => {
-    if ("licenseFile" in tauriConf.bundle || /--eula/i.test(read("scripts/build-mac-notarized.sh")))
+    if ("licenseFile" in tauriConf.bundle)
       throw new Error("production clickthrough present");
   });
   record("release-production-contract", async () => {

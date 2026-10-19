@@ -111,7 +111,7 @@ function ThemeSwatch({
         </span>
       </span>
       <span
-        className={`block whitespace-normal font-sans text-[10px] ${selected ? "text-paper" : "text-muted"}`}
+        className={`block whitespace-normal font-sans text-chrome-xs ${selected ? "text-paper" : "text-muted"}`}
       >
         {name}
       </span>
@@ -159,7 +159,7 @@ function AccentChoices({
               <span className="block h-6 w-full rounded-sm" style={{ background: accent[mode] }} />
               <span
                 aria-hidden
-                className={`w-full whitespace-normal text-center font-sans text-[9px] leading-tight ${selected ? "text-paper" : "text-muted"}`}
+                className={`w-full whitespace-normal text-center font-sans text-chrome-xs leading-tight ${selected ? "text-paper" : "text-muted"}`}
               >
                 {accent.name}
               </span>
@@ -173,7 +173,7 @@ function AccentChoices({
 
 function ThemeLabel({ children }: { children: string }) {
   return (
-    <div className="mb-1.5 font-sans text-[9px] font-semibold uppercase tracking-[0.18em] text-muted-2">
+    <div className="mb-1.5 font-sans text-chrome-xs font-semibold uppercase tracking-[0.18em] text-muted-2">
       {children}
     </div>
   );
@@ -195,7 +195,7 @@ function ThemeGroup({
     >
       <div className="min-w-0">
         <ThemeLabel>{title}</ThemeLabel>
-        <span className="block text-[10px] leading-tight text-muted-2">{hint}</span>
+        <span className="block text-chrome-xs leading-tight text-muted-2">{hint}</span>
       </div>
       {children}
     </section>

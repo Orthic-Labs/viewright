@@ -1,4 +1,13 @@
-import { evaluate, evaluateJson, mouseClick, mouseDoubleClick, waitFor, waitForAnimationFrames } from "./qa-browser-functional-helpers.mjs";
+import {
+  evaluate,
+  evaluateJson,
+  mouseClick,
+  mouseDoubleClick,
+  waitFor,
+  waitForAnimationFrames,
+  keyTap,
+  insertText,
+} from "./qa-browser-functional-helpers.mjs";
 import { makeFrameCdp } from "./qa-block-edit-counts-e2e.mjs";
 import { installNativeHost } from "./qa-native-host.mjs";
 import { workflowActions } from "./qa-workflow-actions.mjs";
@@ -14,8 +23,6 @@ const HTML_RICH = '[role="toolbar"][aria-label="HTML rich edit"]';
 const HTML_SAFE = 'iframe[title="HTML preview"]';
 const HTML_INTERACTIVE = 'iframe[title="Interactive HTML preview"]';
 const HTML_PREVIEW = 'iframe[title="HTML preview"],iframe[title="Interactive HTML preview"]';
-const HTML_MODE_SWITCH_ON = 'button[role="switch"][aria-checked="true"]';
-const HTML_MODE_SWITCH_OFF = 'button[role="switch"][aria-checked="false"]';
 const PATH = "D:\\lifecycle\\page.html";
 const H1_ORIGINAL = "H1 lifecycle authored";
 const H1_BODY =
@@ -47,14 +54,14 @@ function assertCounts(perf, expectations, label) {
   }
 }
 
-async function boot(cdp, navigate) {
+async function boot(cdp, navigate, files = { [PATH]: FIXTURE }) {
   const ui = workflowActions(cdp);
   await evaluateJson(
     cdp,
     "reset browser state",
     `(() => { try { localStorage.clear(); sessionStorage.clear(); } catch {} return true; })()`,
   );
-  const handle = await installNativeHost(cdp, { files: { [PATH]: FIXTURE }, initialPaths: [PATH] });
+  const handle = await installNativeHost(cdp, { files, initialPaths: [PATH] });
   await navigate("empty");
   await waitFor(
     cdp,
@@ -70,7 +77,7 @@ async function boot(cdp, navigate) {
   return { ui, handle };
 }
 
-function session(cdp, ui) {
+function session(cdp, _ui) {
   const read = (label, expression) => evaluateJson(cdp, label, expression);
   const until = (label, expression, timeout) => waitFor(cdp, label, expression, timeout);
   const host = (label, expression) =>
@@ -103,7 +110,7 @@ function session(cdp, ui) {
 }
 
 // Opens the Interactive view and waits until the authored H1 is painted in the frame.
-async function interactiveReady(cdp, s, text, label) {
+async function interactiveReady(_cdp, s, text, label) {
   await s.until(
     `${label} parent`,
     `!!document.querySelector('${ACTIVE} ${HTML_INTERACTIVE}') && !document.querySelector(${J(HTML_RICH)}) && !document.querySelector('[data-testid="html-safe-block-editor"]') && document.querySelector('${HTML_PREVIEW}')?.getAttribute('srcdoc')?.includes(${J(text)})`,
@@ -137,9 +144,8 @@ async function typeIntoSafeDraft(cdp, text) {
     `(() => { const f = document.querySelector('${HTML_SAFE}'); const e = f.contentDocument.querySelector('.ProseMirror'); e.focus(); const a = f.getBoundingClientRect(), b = e.getBoundingClientRect(); return {x: a.left + b.left + 10, y: a.top + b.top + b.height / 2}; })()`,
   );
   await mouseClick(cdp, caret.x, caret.y);
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "a", code: "KeyA", commands: ["selectAll"], modifiers: MOD });
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA" });
-  await cdp.send("Input.insertText", { text });
+  await keyTap(cdp, { key: "a", code: "KeyA", commands: ["selectAll"], modifiers: MOD });
+  await insertText(cdp, text);
 }
 
 const draftShows = (text) =>
@@ -200,7 +206,76 @@ export async function runHtmlDraftCancelAndDone(cdp, navigate) {
     await sleep(1500);
     const idle = (await s.readout("idle after Done")).perf;
     assertCounts(idle, { previewGenerations: 0, iframeLoads: 0, sourceWrites: 0 }, "HTML idle after Done");
-    return { status: "pass", cancelled, done };
+    // Undo after the edit, with focus inside the Interactive frame (where the app shortcut never arrives
+    // unless the bridge forwards it): Cmd/Ctrl+Z must restore the original source and preview.
+    const undoFrame = await evaluateJson(cdp, "Interactive frame bounds for undo", `document.querySelector(${J(HTML_INTERACTIVE)}).getBoundingClientRect().toJSON()`);
+    await mouseClick(cdp, undoFrame.left + undoFrame.width - 8, undoFrame.top + undoFrame.height - 8);
+    await ui.shortcut("z", MOD);
+    await s.until(
+      "undo restores the original block in the preview",
+      `document.querySelector('${HTML_PREVIEW}')?.getAttribute('srcdoc')?.includes(${J(H1_ORIGINAL)}) && !document.querySelector('${HTML_PREVIEW}')?.getAttribute('srcdoc')?.includes(${J(DONE_TEXT)})`,
+    );
+    return { status: "pass", cancelled, done, undoRestoredOriginal: true };
+  } finally {
+    await handle.dispose();
+  }
+}
+
+// Journey 5 (#365): Edit source with a modified rich draft commits it first; typed text is never lost.
+export async function runHtmlEditSourceKeepsModifiedDraft(cdp, navigate) {
+  const { ui, handle } = await boot(cdp, navigate);
+  try {
+    const s = session(cdp, ui);
+    await enterSafeH1(cdp, s);
+    await typeIntoSafeDraft(cdp, DRAFT_TEXT);
+    await s.until("draft shows typed text", draftShows(DRAFT_TEXT));
+    await ui.click('button[aria-label="Edit target source"]');
+    await s.until(
+      "source drawer shows the typed text (draft committed, not discarded)",
+      `(document.querySelector('.cm-content')?.textContent ?? '').includes(${J(DRAFT_TEXT)})`,
+    );
+    return { status: "pass", editSourceKeptDraft: true };
+  } finally {
+    await handle.dispose();
+  }
+}
+
+// Journey 6 (#366): following a local HTML link with a modified rich draft commits it first. Own
+// fixture: the entry page carries a relative link to a sibling page registered with the fake host.
+const LINK_OTHER_PATH = "D:\\lifecycle\\other.html";
+const LINK_OTHER_MARK = "other page lifecycle";
+const LINK_OTHER = `<!doctype html><html><head><title>Other</title></head><body><h1>${LINK_OTHER_MARK}</h1></body></html>`;
+const LINK_FIXTURE = FIXTURE.replace("</body>", '<p><a id="to-other" href="other.html">Other page</a></p></body>');
+export async function runHtmlLinkNavigationKeepsModifiedDraft(cdp, navigate) {
+  const { ui, handle } = await boot(cdp, navigate, { [PATH]: LINK_FIXTURE, [LINK_OTHER_PATH]: LINK_OTHER });
+  try {
+    const s = session(cdp, ui);
+    await enterSafeH1(cdp, s);
+    await typeIntoSafeDraft(cdp, DRAFT_TEXT);
+    await s.until("draft shows typed text", draftShows(DRAFT_TEXT));
+    const hadLink = await evaluateJson(
+      cdp,
+      "click local link in Safe preview",
+      `(() => { const a = document.querySelector('${HTML_SAFE}')?.contentDocument?.querySelector('a[href="other.html"]'); if (a) a.click(); return !!a; })()`,
+    );
+    assert(hadLink === true, "HTML link journey: entry fixture has no relative link in the Safe preview");
+    await s.until(
+      "navigated to other.html",
+      `(document.querySelector('${HTML_PREVIEW}')?.getAttribute('srcdoc') ?? '').includes(${J(LINK_OTHER_MARK)})`,
+    );
+    // A committed draft only dirties the entry buffer; it is not on disk until save. Go back and read it.
+    await ui.click('button[aria-label="Back"]');
+    const addressText = `([...document.querySelectorAll('button')].map(b=>b.textContent.trim()).find(t=>t.startsWith('D:\\\\lifecycle\\\\'))||null)`;
+    await s.until("back on entry, address row dirty", `${addressText}===${J(`${PATH} *`)}`);
+    await s.until(
+      "entry preview contains the typed draft",
+      `(document.querySelector('${HTML_PREVIEW}')?.getAttribute('srcdoc') ?? '').includes(${J(DRAFT_TEXT)})`,
+    );
+    const dirtyTab = await s.read("entry tab dirty", `!!document.querySelector('${TAB}  [data-vr-tab-dirty-indicator]')`);
+    assert(dirtyTab === true, "entry tab is not dirty after the draft was committed");
+    const disk = await s.host("entry bytes on disk", `n.files[${J(PATH)}]`);
+    assert(disk === LINK_FIXTURE, "entry was written to disk before save");
+    return { status: "pass", linkNavigationKeptDraft: true };
   } finally {
     await handle.dispose();
   }

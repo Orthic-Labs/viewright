@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "@rightkit/platform-ui/headless";
-import { formatShortcut } from "../platform";
+import { shortcutLabel } from "../platform";
 import type { LoadedDocument } from "../documents/types";
 import type { createBlockDraftRegistry } from "./blockDrafts";
 import { resolveDocumentDrafts } from "./draftResolution";
@@ -28,7 +28,7 @@ export function useDistractionFree({
     setDistractionFree((on) => {
       if (!on)
         toast(
-          `Distraction-free — press ${formatShortcut("Esc")} or ${formatShortcut("Ctrl+Shift+F")} to exit`,
+          `Distraction-free — press ${shortcutLabel("esc")} or ${shortcutLabel("mod+shift+f")} to exit`,
           "info",
         );
       return !on;

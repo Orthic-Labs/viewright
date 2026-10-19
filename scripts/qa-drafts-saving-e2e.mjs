@@ -8,6 +8,8 @@ import {
   mouseMove,
   waitFor,
   waitForAnimationFrames,
+  keyTap,
+  insertText,
 } from "./qa-browser-functional-helpers.mjs";
 import { workflowActions } from "./qa-workflow-actions.mjs";
 
@@ -122,15 +124,13 @@ function session(cdp, navigate) {
   // CodeMirror virtualises long documents; jump to the end so the fixture's final block renders.
   async function sourceTail() {
     await ui.click(SOURCE);
-    await cdp.send("Input.dispatchKeyEvent", {
-      type: "keyDown",
+    await keyTap(cdp, {
       key: "End",
       code: "End",
       windowsVirtualKeyCode: 35,
       modifiers: MOD,
       commands: ["moveToEndOfDocument"],
     });
-    await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "End", code: "End" });
     await waitForAnimationFrames(cdp, "source scroll paint", 4);
     return read("source tail", `document.querySelector('${SOURCE}')?.textContent ?? ""`);
   }
@@ -163,7 +163,7 @@ function session(cdp, navigate) {
     );
     await mouseClick(cdp, point.x, point.y);
     await key(cdp, "End", "End", 35);
-    await cdp.send("Input.insertText", { text });
+    await insertText(cdp, text);
     await until(
       "outside edit rendered",
       `document.querySelector('${ACTIVE} .ProseMirror h1')?.textContent.endsWith(${J(text)})`,
@@ -634,7 +634,7 @@ export async function runDraftCloseAll(cdp, navigate) {
       "overview search focused",
       `document.activeElement?.getAttribute('aria-label') === 'Search open tabs'`,
     );
-    await cdp.send("Input.insertText", { text: ".md" });
+    await insertText(cdp, ".md");
     await s.until(
       "overview shows both Markdown tabs and the bulk action",
       `document.querySelectorAll('[data-vr-ov-row]').length === 2 && /Close 2 /.test(document.querySelector('.vr-ov-close')?.textContent ?? '')`,
@@ -866,7 +866,7 @@ export async function runTextSaveWorkflows(cdp, navigate) {
   async function append(text) {
     await ui.click(editor);
     await key(cdp, "End", "End", 35, MOD);
-    await cdp.send("Input.insertText", { text });
+    await insertText(cdp, text);
   }
   const savedToast = (name) => `document.body.innerText.includes(${J(`Saved ${name}`)})`;
 
@@ -939,7 +939,7 @@ export async function runTextSaveWorkflows(cdp, navigate) {
     `document.querySelector('${TAB}')?.dataset.vrTabPath.startsWith('untitled:')`,
   );
   await ui.click(editor);
-  await cdp.send("Input.insertText", { text: "untitled body" });
+  await insertText(cdp, "untitled body");
   await s.save();
   const target = "D:\\ViewRight QA\\untitled body.txt";
   await s.until(
@@ -990,7 +990,7 @@ export async function runDocxActiveSaver(cdp, navigate) {
     await s.until("DOCX editor painted", `!!document.querySelector('${pages}')`);
     await waitForAnimationFrames(cdp, "DOCX settle", 20);
     await ui.click(pages);
-    await cdp.send("Input.insertText", { text });
+    await insertText(cdp, text);
     await s.until(
       "typed text rendered",
       `document.querySelector('${pages}')?.innerText.includes(${J(text)})`,
@@ -1092,7 +1092,7 @@ export async function runPdfSaveWorkflows(cdp, navigate) {
     "text draft",
     `!!document.querySelector('.freeTextEditor [contenteditable="true"]')`,
   );
-  await cdp.send("Input.insertText", { text: "PDF save-as outcome" });
+  await insertText(cdp, "PDF save-as outcome");
   await ui.click('[aria-label="Add text"]');
   await s.until(
     "annotation committed and tab dirty",
@@ -1276,15 +1276,8 @@ export async function runHtmlDraftSave(cdp, navigate) {
       `(() => { const f = document.querySelector('iframe[title="HTML preview"]'); const e = f.contentDocument.querySelector('.ProseMirror'); e.focus(); const a = f.getBoundingClientRect(), b = e.getBoundingClientRect(); return {x: a.left + b.left + 10, y: a.top + b.top + b.height / 2}; })()`,
     );
     await mouseClick(cdp, caret.x, caret.y);
-    await cdp.send("Input.dispatchKeyEvent", {
-      type: "keyDown",
-      key: "a",
-      code: "KeyA",
-      commands: ["selectAll"],
-      modifiers: MOD,
-    });
-    await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA" });
-    await cdp.send("Input.insertText", { text });
+    await keyTap(cdp, { key: "a", code: "KeyA", commands: ["selectAll"], modifiers: MOD });
+    await insertText(cdp, text);
     await s.until(
       "draft shows typed text",
       `(${child})?.querySelector('.ProseMirror')?.textContent === ${J(text)}`,

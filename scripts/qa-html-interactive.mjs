@@ -2,68 +2,34 @@ import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
-  describeLiveNode,
   evaluateJson,
   mouseClick,
   mouseDoubleClick,
   qaArtifactDir,
   waitFor,
+  withFrameContext,
 } from "./qa-browser-functional-helpers.mjs";
 import { workflowActions } from "./qa-workflow-actions.mjs";
 
 // Observes an opaque-origin child through CDP; all edits & activation use native input.
 async function observeChild(cdp, expression) {
-  const { root } = await cdp.send("DOM.getDocument");
-  const { nodeId } = await cdp.send("DOM.querySelector", {
-    nodeId: root.nodeId,
-    selector: '[data-vr-pane-state="active"] iframe[title="Interactive HTML preview"]',
-  });
-  if (!nodeId) return null;
-  const { node } = await describeLiveNode(cdp, nodeId);
-  const frameId = node.frameId;
-  if (!frameId) return null;
-  const targets = await cdp.send("Target.getTargets");
-  const target = targets.targetInfos.find((t) => t.type === "iframe" && t.targetId === frameId);
-  let contextId, sessionId;
-  try {
-    if (target) {
-      sessionId = (
-        await cdp.send("Target.attachToTarget", { targetId: target.targetId, flatten: true })
-      ).sessionId;
-      const contexts = [];
-      const stop = cdp.on("Runtime.executionContextCreated", ({ context }) => {
-        if (context.auxData?.frameId === frameId && context.auxData?.isDefault)
-          contexts.push(context);
-      });
-      try {
-        await cdp.send("Runtime.enable", {}, sessionId);
-        contextId = contexts.at(-1)?.id;
-      } finally {
-        stop();
-      }
-      if (!contextId) throw Error("Missing interactive child context");
-    } else {
-      contextId = (
-        await cdp.send("Page.createIsolatedWorld", {
-          frameId,
-          worldName: "qa-interactive-observer",
-        })
-      ).executionContextId;
-    }
-    const result = await cdp.send(
-      "Runtime.evaluate",
-      {
-        contextId,
+  const observed = await withFrameContext(
+    cdp,
+    '[data-vr-pane-state="active"] iframe[title="Interactive HTML preview"]',
+    {
+      worldName: "qa-interactive-observer",
+      contextMissing: "Missing interactive child context",
+    },
+    async ({ send }) => {
+      const result = await send("Runtime.evaluate", {
         expression: `JSON.stringify(${expression})`,
         returnByValue: true,
-      },
-      sessionId,
-    );
-    if (result.exceptionDetails) throw Error(JSON.stringify(result.exceptionDetails));
-    return JSON.parse(result.result.value);
-  } finally {
-    if (sessionId) await cdp.send("Target.detachFromTarget", { sessionId });
-  }
+      });
+      if (result.exceptionDetails) throw Error(JSON.stringify(result.exceptionDetails));
+      return JSON.parse(result.result.value);
+    },
+  );
+  return observed.found ? observed.value : null;
 }
 
 export async function runHtmlInteractive(cdp, navigate) {

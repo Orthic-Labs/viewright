@@ -1,8 +1,10 @@
 import {
   evaluateJson,
+  getTargets,
   key,
   mouseClick,
   mouseDrag,
+  mouseWheelAt,
   waitFor,
   waitForAnimationFrames,
 } from "./qa-browser-functional-helpers.mjs";
@@ -342,13 +344,7 @@ export async function runFormatsConsolidation(cdp, navigate) {
     "image bounds before pointer zoom",
     `(() => { const r=document.querySelector(${JSON.stringify(IMAGE)}).getBoundingClientRect(); return {left:r.left,top:r.top,width:r.width,height:r.height}; })()`,
   );
-  await cdp.send("Input.dispatchMouseEvent", {
-    type: "mouseWheel",
-    x: wheelPoint.x,
-    y: wheelPoint.y,
-    deltaY: -120,
-    deltaX: 0,
-  });
+  await mouseWheelAt(cdp, wheelPoint.x, wheelPoint.y, { deltaY: -120 });
   try {
     await waitFor(
       cdp,
@@ -660,12 +656,12 @@ export async function runFormatsConsolidation(cdp, navigate) {
     "malicious PDF active path before click",
     `document.querySelector('[data-vr-tab-path][aria-selected="true"]')?.dataset.vrTabPath`,
   );
-  const targetsBeforeMaliciousClick = (await cdp.send("Target.getTargets")).targetInfos
+  const targetsBeforeMaliciousClick = (await getTargets(cdp)).targetInfos
     .filter((target) => target.type === "page")
     .map((target) => target.targetId);
   await mouseClick(cdp, maliciousLink.x, maliciousLink.y);
   await waitForAnimationFrames(cdp, "malicious PDF click settles", 4);
-  const targetsAfterMaliciousClick = (await cdp.send("Target.getTargets")).targetInfos
+  const targetsAfterMaliciousClick = (await getTargets(cdp)).targetInfos
     .filter((target) => target.type === "page")
     .map((target) => target.targetId);
   const newMaliciousTargets = targetsAfterMaliciousClick.filter(
@@ -703,7 +699,7 @@ export async function runFormatsConsolidation(cdp, navigate) {
     throw new Error(
       `javascript PDF URI survived rendered link audit: ${JSON.stringify(scriptLinks)}`,
     );
-  const targetsBeforeScriptAudit = (await cdp.send("Target.getTargets")).targetInfos
+  const targetsBeforeScriptAudit = (await getTargets(cdp)).targetInfos
     .filter((target) => target.type === "page")
     .map((target) => target.targetId);
   for (const link of await evaluateJson(
@@ -713,7 +709,7 @@ export async function runFormatsConsolidation(cdp, navigate) {
   ))
     await mouseClick(cdp, link.x, link.y);
   await waitForAnimationFrames(cdp, "javascript PDF click audit settles", 4);
-  const targetsAfterScriptAudit = (await cdp.send("Target.getTargets")).targetInfos
+  const targetsAfterScriptAudit = (await getTargets(cdp)).targetInfos
     .filter((target) => target.type === "page")
     .map((target) => target.targetId);
   if (targetsAfterScriptAudit.some((targetId) => !targetsBeforeScriptAudit.includes(targetId)))

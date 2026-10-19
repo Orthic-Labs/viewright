@@ -35,41 +35,8 @@ const ENGINE_SPEC =
  * Keys are repo-relative POSIX paths; values are the exact engine packages permitted there.
  */
 const ALLOWED = new Map([
-  [
-    // Canonical Markdown parser: parseToTree / parseMarkdown. The single authority for Markdown
-    // source -> mdast.
-    "src/documents/markdown/parseMarkdown.ts",
-    {
-      reason: "canonical Markdown parser (source -> mdast)",
-      specs: [
-        "unified",
-        "remark-frontmatter",
-        "remark-gfm",
-        "remark-math",
-        "remark-parse",
-        "remark-smartypants",
-      ],
-    },
-  ],
-  [
-    // HTML export serializer. Builds its own processor for standalone HTML output. Existing
-    // second processor, recorded as tracked debt: new serializer work must route through the
-    // core/export pipeline instead of extending this list.
-    "src/documents/markdown/exportMarkdown.ts",
-    {
-      reason: "HTML export serializer (existing second processor; tracked debt)",
-      specs: [
-        "rehype-stringify",
-        "remark-frontmatter",
-        "remark-gfm",
-        "remark-math",
-        "remark-parse",
-        "remark-rehype",
-        "remark-smartypants",
-        "unified",
-      ],
-    },
-  ],
+  // parseMarkdown.ts and exportMarkdown.ts own no engine import: Markdown parsing and HTML export
+  // come from the published @rightkit/doc-render (parseToTree, renderMarkdownToHtml).
   [
     // MDX is a separate format with its own compiler; it is not the Markdown document authority.
     "src/documents/mdx/mdxCompiler.ts",

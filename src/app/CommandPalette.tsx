@@ -1,5 +1,6 @@
 import { useMemo, useRef, type ReactNode } from "react";
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/icons/MagnifyingGlass";
+import { rankItems as rankByScore } from "@rightkit/platform-ui/headless";
 import { CommandPalette as ShellCommandPalette, type Command } from "@rightkit/react-shell/react";
 
 export interface PaletteItem {
@@ -10,40 +11,15 @@ export interface PaletteItem {
   run: () => void;
 }
 
-// Subsequence fuzzy match. Returns a sort score (lower = better) or null for no match.
-function score(query: string, label: string): number | null {
-  const q = query.toLowerCase();
-  const l = label.toLowerCase();
-  if (!q) return 0;
-  let qi = 0;
-  let li = 0;
-  let firstHit = -1;
-  let gaps = 0;
-  while (qi < q.length && li < l.length) {
-    if (q[qi] === l[li]) {
-      if (firstHit < 0) firstHit = li;
-      qi++;
-      li++;
-    } else {
-      li++;
-      gaps++;
-    }
-  }
-  return qi === q.length ? firstHit + gaps : null;
-}
-
 const isDocument = (it: PaletteItem) => it.id.startsWith("tab:") || it.id.startsWith("recent:");
 
 // Keeps the app's ranking: subsequence score within each section, Documents (open tabs + recents)
 // ahead of Commands. The shell groups by first-seen order, so documents must come first here.
-function rankItems(commands: readonly Command[], query: string, limit: number): Command[] {
-  const scored: { c: Command; s: number; doc: number }[] = [];
-  for (const c of commands) {
-    const s = score(query, c.label);
-    if (s !== null) scored.push({ c, s, doc: c.group === "Documents" ? 0 : 1 });
-  }
-  scored.sort((a, b) => a.doc - b.doc || a.s - b.s);
-  return scored.map((x) => x.c).slice(0, limit);
+function rankPaletteItems(commands: readonly Command[], query: string, limit: number): Command[] {
+  const ranked = rankByScore(commands, query);
+  const documents = ranked.filter((c) => c.group === "Documents");
+  const rest = ranked.filter((c) => c.group !== "Documents");
+  return [...documents, ...rest].slice(0, limit);
 }
 
 /** Ctrl+Shift+P quick-open + command runner. Thin adapter over the shell's CommandPalette. */
@@ -71,7 +47,7 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
     <ShellCommandPalette
       commands={commands}
       onClose={onClose}
-      rank={rankItems}
+      rank={rankPaletteItems}
       limit={50}
       paletteWidth={680}
       enterDelayMs={80}
@@ -87,7 +63,7 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
         field: "h-[62px] gap-3 border-b border-line px-5",
         input: "vr-focus min-w-0 flex-1 bg-transparent font-sans text-[22px] text-paper placeholder:text-muted-2",
         list: "max-h-[min(56vh,520px)] overflow-auto px-2.5 pb-2.5 pt-1.5",
-        group: "px-3 pb-1 pt-2.5 font-sans text-[11px] font-semibold text-muted-2",
+        group: "px-3 pb-1 pt-2.5 font-sans text-chrome-xs font-semibold text-muted-2",
         option:
           "vr-palette-opt vr-focus h-[42px] w-full gap-3 rounded-xl px-3 font-sans text-paper/85 hover:bg-ink/30 [&.is-active]:bg-copper/[0.16] [&.is-active]:text-paper",
         icon: "h-7 w-7 rounded-lg bg-ink/40 text-muted [.is-active_&]:bg-copper/20 [.is-active_&]:text-copper-hi",

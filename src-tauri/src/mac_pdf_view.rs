@@ -300,9 +300,7 @@ mod macos {
         PDFActionNamed, PDFActionNamedName, PDFDisplayBox, PDFDisplayDirection, PDFDisplayMode,
         PDFDocument, PDFOutline, PDFSelection, PDFThumbnailView, PDFView, PDFViewDelegate,
     };
-    use sha2::{Digest, Sha256};
     use std::collections::HashMap;
-    use std::io::{BufReader, Read};
     use std::ptr::NonNull;
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::sync::{mpsc, Mutex, OnceLock};
@@ -319,7 +317,12 @@ mod macos {
             #[unsafe(method(PDFViewWillClickOnLink:withURL:))]
             unsafe fn click_link(&self, _sender: &PDFView, url: &NSURL) {
                 if let Some(url) = url.absoluteString() {
-                    if crate::commands::open_external(url.to_string()).is_err() {
+                    if rightkit_tauri_shell::opener::open_checked(
+                        &rightkit_tauri_shell::opener::SystemOpener,
+                        url.to_string().trim_start(),
+                    )
+                    .is_err()
+                    {
                         crate::logs::record("pdf:native-link-blocked", rightkit_logs::Level::Warn);
                     }
                 }
@@ -416,23 +419,9 @@ mod macos {
     }
 
     fn content_identity(path: &str) -> Option<String> {
-        let file = std::fs::File::open(path).ok()?;
-        let mut reader = BufReader::with_capacity(64 * 1024, file);
-        let mut hasher = Sha256::new();
-        let mut buffer = [0u8; 64 * 1024];
-        loop {
-            let read = reader.read(&mut buffer).ok()?;
-            if read == 0 {
-                break;
-            }
-            hasher.update(&buffer[..read]);
-        }
-        let digest = hasher.finalize();
-        let hex = digest
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect::<String>();
-        Some(format!("sha256:{hex}"))
+        rightkit_fs::digest::sha256_file(std::path::Path::new(path))
+            .ok()
+            .map(|hex| format!("sha256:{hex}"))
     }
 
     fn resource_counts() -> (usize, usize, u64) {

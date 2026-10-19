@@ -19,7 +19,7 @@ import { MathBlock } from "./Math";
 import { MermaidBlock } from "./MermaidBlock";
 import { grantRelativeFile, openExternal, readRelativeAsset } from "../../state/tauriBridge";
 import { normalizeLivePreviewUrl } from "../web/webUrl";
-import { formatShortcut } from "../../platform";
+import { shortcutLabel } from "../../platform";
 import type { MarkdownIndexedFile } from "./references/folderIndex";
 import { defaultWikiLinkDisplay, resolveWikiLink } from "./wikiLinkResolver";
 import { MarkdownRenderTrackerContext } from "./export/MarkdownRenderTracker";
@@ -81,7 +81,8 @@ const RenderNode = memo(function RenderNode({ node }: { node: RootContent }): Re
       <MathBlock value={(node as unknown as { value: string }).value} display={t === "math"} />
     );
   }
-  if (t === "mark") {
+  // RightKit's parser emits `highlight` nodes for ==text==.
+  if (t === "highlight") {
     return (
       <mark className="rounded-sm bg-amber-200/20 px-0.5 text-amber-100">
         {inline((node as unknown as { children: PhrasingContent[] }).children)}
@@ -172,7 +173,7 @@ const RenderNode = memo(function RenderNode({ node }: { node: RootContent }): Re
           // In-page anchors scroll normally. Other links: Ctrl/Cmd+click hands the href (as written)
           // to the brokered opener (http/https/mailto allowed, rest blocked); a plain click never
           // navigates the webview away. Matches the DOCX editor / Notepad "Ctrl+Click to follow".
-          title={isAnchor ? undefined : formatShortcut("Ctrl+Click to follow link")}
+          title={isAnchor ? undefined : `${shortcutLabel("mod+click")} to follow link`}
           onClick={
             isAnchor
               ? undefined
@@ -326,7 +327,7 @@ function TableOfContentsMarker() {
   if (headings.length === 0) return null;
   return (
     <nav data-vr-toc-marker className="my-5 rounded-lg border border-line bg-panel p-4">
-      <div className="mb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-2">
+      <div className="mb-2 font-mono text-chrome-xs uppercase tracking-[0.2em] text-muted-2">
         Table of contents
       </div>
       <ol className="space-y-1">
@@ -424,7 +425,7 @@ function WikiLinkNode({ node }: { node: WikiLinkMdastNode }) {
   return (
     <a
       href={href}
-      title={formatShortcut("Ctrl+Click to follow link")}
+      title={`${shortcutLabel("mod+click")} to follow link`}
       onClick={(e: ReactMouseEvent<HTMLAnchorElement>) => {
         e.preventDefault();
         if (!(e.ctrlKey || e.metaKey)) return;

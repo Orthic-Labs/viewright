@@ -346,6 +346,7 @@ export function HtmlViewer({
       canReplace: false,
       supportsMatchCase: true,
       supportsWholeWord: true,
+      supportsRegex: true,
       find: (q, options) => runFind(q, options),
       next: () => step(1),
       prev: () => step(-1),

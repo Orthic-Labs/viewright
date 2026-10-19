@@ -11,7 +11,7 @@ export type PreviewFrameSource =
   /** Registration in flight: render no iframe yet. */
   | { mode: "pending" }
   /** Serve from the preview protocol via iframe `src`. */
-  | { mode: "src"; src: string }
+  | { mode: "src"; src: string; token: string }
   /** Plain browser (vite dev / browser QA, no Tauri protocol): fall back to `srcdoc`. */
   | { mode: "srcdoc" }
   | { mode: "failed"; message: string };
@@ -25,7 +25,7 @@ export function usePreviewFrameSrc(kind: PreviewKind, html: string): PreviewFram
   const native = inTauriWebview();
   const [entry, setEntry] = useState<{
     html: string;
-    result: { src: string } | { message: string };
+    result: { src: string; token: string } | { message: string };
   } | null>(null);
 
   useEffect(() => {
@@ -39,7 +39,7 @@ export function usePreviewFrameSrc(kind: PreviewKind, html: string): PreviewFram
           return;
         }
         token = registered.token;
-        setEntry({ html, result: { src: registered.src } });
+        setEntry({ html, result: { src: registered.src, token: registered.token } });
       },
       (error) => {
         if (!cancelled) setEntry({ html, result: { message: errorMessage(error) } });
@@ -54,6 +54,6 @@ export function usePreviewFrameSrc(kind: PreviewKind, html: string): PreviewFram
   if (!native) return { mode: "srcdoc" };
   if (!entry || entry.html !== html) return { mode: "pending" };
   return "src" in entry.result
-    ? { mode: "src", src: entry.result.src }
+    ? { mode: "src", src: entry.result.src, token: entry.result.token }
     : { mode: "failed", message: entry.result.message };
 }

@@ -14,6 +14,8 @@ export interface HtmlPageBuffer {
   fingerprint?: FileFingerprint;
   /** SHA-256 source identity checked by backend immediately before save. */
   sourceSha256?: string;
+  /** Set when the file changed on disk while this page had unsaved edits; the draft is based on older bytes. */
+  stale?: boolean;
 }
 
 /** entryPath -> pagePath -> editable buffer for one local-site session. */

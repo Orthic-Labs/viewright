@@ -1,4 +1,6 @@
 ﻿import { memo, type ReactNode } from "react";
+import { createWindowControlLabels } from "@rightkit/platform-ui";
+import { CaptionControls } from "@rightkit/react-shell/react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { LoadedDocument } from "../documents/types";
 import { inTauri } from "../state/tauriBridge";
@@ -48,17 +50,17 @@ export const KIND_LABEL: Record<LoadedDocument["format"], string> = {
   unknown: "Document",
 };
 
-async function windowAction(
-  action: "minimize" | "toggleMaximize" | "close",
-  el?: HTMLButtonElement,
-) {
-  el?.blur(); // drop focus so the control doesn't keep a lingering (WebView2) focus ring after click
-  if (!inTauri()) return;
-  const w = getCurrentWindow();
-  if (action === "minimize") await w.minimize();
-  else if (action === "toggleMaximize") await w.toggleMaximize();
-  else await w.close();
-}
+const windowAdapter = {
+  minimize: () => getCurrentWindow().minimize(),
+  toggleMaximize: () => getCurrentWindow().toggleMaximize(),
+  close: () => getCurrentWindow().close(),
+};
+
+const windowControlLabels = createWindowControlLabels({
+  minimize: "Minimize",
+  maximize: "Maximize",
+  close: "Close",
+});
 
 // Title bar: document menus, the left-aligned document title block (name over kind/dirty subtitle),
 // and window controls. On macOS the sidebar tells us when the native traffic lights are inside the
@@ -157,7 +159,7 @@ function ToolbarTitle({
   return (
     <div className="ml-2 flex min-w-0 flex-col justify-center leading-tight" data-vr-doc-title>
       <span className="truncate font-sans text-[15px] font-semibold text-paper">{titleNode}</span>
-      <span className="truncate font-sans text-[11px] text-muted">
+      <span className="truncate font-sans text-chrome-xs text-muted">
         {kind}
         {dirty ? " — Edited" : ""}
       </span>
@@ -165,46 +167,11 @@ function ToolbarTitle({
   );
 }
 
-// Window controls lifted from MailRight: .tb-btn / .tb-close CSS (index.css) + the same SVG glyphs,
-// so minimize/maximize/close are identical to MailRight. Plain CSS classes (no Tailwind arbitrary
-// values) so the box model can't collapse on an HMR JIT miss.
+// Windows caption buttons come from RightKit CaptionControls (labels keep the journeys' aria-labels).
 function WindowControls() {
   if (!inTauri()) return null;
   // macOS draws its own traffic lights via the overlay title bar (tauri.macos.conf.json); only Windows
   // needs the custom minimize/maximize/close cluster (the window is borderless there).
   if (isMac()) return null;
-  return (
-    <div className="flex h-full items-stretch">
-      <button
-        type="button"
-        className="tb-btn"
-        aria-label="Minimize"
-        onClick={(e) => windowAction("minimize", e.currentTarget)}
-      >
-        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
-          <rect x="1" y="4.5" width="8" height="1" fill="currentColor" />
-        </svg>
-      </button>
-      <button
-        type="button"
-        className="tb-btn"
-        aria-label="Maximize"
-        onClick={(e) => windowAction("toggleMaximize", e.currentTarget)}
-      >
-        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
-          <rect x="1.5" y="1.5" width="7" height="7" fill="none" stroke="currentColor" />
-        </svg>
-      </button>
-      <button
-        type="button"
-        className="tb-btn tb-close"
-        aria-label="Close"
-        onClick={(e) => windowAction("close", e.currentTarget)}
-      >
-        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
-          <path d="M1 1 L9 9 M9 1 L1 9" stroke="currentColor" strokeWidth="1" />
-        </svg>
-      </button>
-    </div>
-  );
+  return <CaptionControls adapter={windowAdapter} labels={windowControlLabels} />;
 }

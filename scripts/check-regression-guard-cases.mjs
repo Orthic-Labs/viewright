@@ -51,23 +51,22 @@ export const expectedScripts = {
   "build:mac:unsigned": "right-release dev --platform mac --build-only",
   test: "pnpm test:edge && pnpm test:e2e",
   "test:legal-acceptance":
-    "node scripts/run-vitest.mjs run scripts/test-tooling-e2e.test.mjs --no-file-parallelism --maxWorkers=1",
+    "right-release test --suite tooling",
   "test:legal-release":
-    "node scripts/run-vitest.mjs run scripts/test-tooling-e2e.test.mjs --no-file-parallelism --maxWorkers=1",
+    "right-release test --suite tooling",
   "test:license-lifecycle":
-    "node scripts/run-vitest.mjs run scripts/test-tooling-e2e.test.mjs --no-file-parallelism --maxWorkers=1",
+    "right-release test --suite tooling",
   "test:mac-assoc-matrix":
-    "node scripts/run-vitest.mjs run scripts/test-tooling-e2e.test.mjs --no-file-parallelism --maxWorkers=1",
+    "right-release test --suite tooling",
   verify: "pnpm verify:js && pnpm verify:rust && pnpm audit --prod && pnpm verify:waitlist-audit",
   "verify:js":
-    "pnpm exec tsc --noEmit && pnpm lint && pnpm test && pnpm verify:guards && pnpm verify:vendor && pnpm verify:fonts && pnpm exec vite build && pnpm verify:format-graph && pnpm verify:mac-assoc",
-  "verify:guards": "node scripts/check-regression-guards.mjs && node scripts/check-csp.mjs",
+    "pnpm exec tsc --noEmit && pnpm lint && pnpm test && pnpm verify:guards && pnpm verify:format-taxonomy && pnpm verify:vendor && pnpm verify:fonts && pnpm exec vite build && pnpm verify:format-graph && pnpm verify:mac-assoc",
+  "verify:guards": "node scripts/check-regression-guards.mjs && node scripts/check-csp.mjs && node scripts/check-markdown-engine-ownership.mjs && node scripts/check-command-acl.mjs",
   "verify:mac-assoc": "node scripts/check-mac-file-associations.mjs",
   "release:truth": "node scripts/check-release-truth.mjs",
   "verify:rust":
     "rightkit cargo fmt --manifest-path src-tauri/Cargo.toml --all --check && rightkit cargo check --manifest-path src-tauri/Cargo.toml --workspace && node scripts/check-rust-regression-guards.mjs && rightkit cargo test --manifest-path src-tauri/Cargo.toml --workspace && rightkit cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings",
   "package:win": "right-release build --platform win",
-  "rightkit:package:win": "pnpm run release:truth && node scripts/build-windows-nsis.mjs",
   "qa:functional": "node scripts/qa-functional.mjs",
   "qa:functional:browser": "node scripts/qa-browser-functional.mjs",
   "qa:shot": "node scripts/qa-shot.mjs",

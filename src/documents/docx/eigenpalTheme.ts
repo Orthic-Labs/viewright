@@ -1,4 +1,9 @@
-import { shade, type ThemeTokens } from "../../settings/themes";
+import { mix } from "@rightkit/theme";
+import type { ThemeTokens } from "../../settings/themes";
+
+/** Lighten (amount > 0) or darken (amount < 0) toward white/black. */
+const shade = (hex: string, amount: number): string =>
+  amount >= 0 ? mix(hex, "#ffffff", amount) : mix(hex, "#000000", -amount);
 
 // We run a FORKED build of @eigenpal (vendor/docx-editor) re-themed at source so every surface
 // reads CSS variables instead of hardcoded slate/white. It consumes TWO var sets we must supply:

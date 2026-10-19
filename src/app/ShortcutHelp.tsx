@@ -1,6 +1,6 @@
-import { useRef } from "react";
-import { useDismiss, useFocusTrap } from "@rightkit/platform-ui/headless";
-import { isMac } from "../platform";
+import { useEffect, useMemo, useRef } from "react";
+import { createShortcutRegistry } from "@rightkit/react-shell";
+import { ShortcutHelp as ShellShortcutHelp } from "@rightkit/react-shell/react";
 
 // Single source of truth for the discoverable shortcuts. Mirrors useGlobalShortcuts + the source
 // editor keymap so the overlay can't silently drift from the real bindings.
@@ -8,19 +8,13 @@ import { isMac } from "../platform";
 // Combos are authored in Windows vocabulary and rendered per-OS (workspace rule: one chord, per-OS
 // presentation). The handler itself accepts Ctrl OR Cmd everywhere, so this is purely what we SHOW
 // — but showing "Ctrl" to a Mac user is still wrong, because nobody reaches for it there.
-const MAC_KEYS: Record<string, string> = {
-  Ctrl: "⌘",
-  Alt: "⌥",
-  Shift: "⇧",
-  Esc: "esc",
-};
-
-function renderCombo(combo: string, mac: boolean): string {
-  if (!mac) return combo;
+// Combos are authored as space-separated Windows vocabulary; convert to a canonical chord and let
+// RightKit render it for the current platform.
+function comboChord(combo: string): string {
   return combo
     .split(" ")
-    .map((key) => MAC_KEYS[key] ?? key)
-    .join(" ");
+    .map((key) => (key === "Ctrl" ? "mod" : key.toLowerCase()))
+    .join("+");
 }
 
 const GROUPS: { title: string; items: [string, string][] }[] = [
@@ -77,91 +71,38 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
   },
 ];
 
-function Keys({ combo, mac }: { combo: string; mac: boolean }) {
-  const keys = renderCombo(combo, mac).split(" ");
-  return (
-    <span className="flex shrink-0 items-center gap-1">
-      {keys.map((key, i) => (
-        <kbd
-          key={i}
-          className="rounded border border-line bg-ink/60 px-1.5 py-0.5 font-mono text-[10px] leading-none text-paper"
-        >
-          {key}
-        </kbd>
-      ))}
-    </span>
-  );
+/** A display-only registry: the real bindings live in useGlobalShortcuts, so `run` does nothing. */
+function helpRegistry() {
+  const registry = createShortcutRegistry();
+  for (const group of GROUPS) {
+    for (const [combo, label] of group.items) {
+      registry.register({ id: `help:${combo}`, label, group: group.title, chord: comboChord(combo), run: () => {} });
+    }
+  }
+  return registry;
 }
 
-export function ShortcutHelp({ onClose }: { onClose: () => void }) {
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const mac = isMac();
-  useFocusTrap(dialogRef, true, {
-    captureOpener: "effect",
-    restoreTiming: "sync",
-    restoreWhen: "always",
-    fromOutside: "backward",
-    skipHidden: false,
-    emptyList: "pass",
-    focusFallback: "none",
-  });
-  // Escape closes at once (window capture, preventDefault, no stopPropagation, no IME guard).
-  useDismiss(() => onClose(), {
-    escape: true,
-    outside: false,
-    preventDefault: true,
-    stopPropagation: false,
-    imeGuard: false,
-  });
+const SLOTS = {
+  root: "vr-pop relative max-h-full w-full max-w-2xl overflow-auto rounded-xl border border-line bg-panel p-5 shadow-2xl",
+  title: "font-serif text-lg font-semibold text-paper",
+  grid: "grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2",
+  section:
+    "[&_h3]:mb-2 [&_h3]:font-sans [&_h3]:text-chrome-xs [&_h3]:uppercase [&_h3]:tracking-[0.2em] [&_h3]:text-muted-2 [&_ul]:space-y-1.5",
+  item: "gap-3 text-sm text-paper/85 [&>span:first-child]:min-w-0 [&>span:first-child]:truncate",
+  keys: "shrink-0 gap-1 [&_.rightkit-kbd-chord]:gap-1 [&_kbd]:rounded [&_kbd]:border [&_kbd]:border-line [&_kbd]:bg-ink/60 [&_kbd]:px-1.5 [&_kbd]:py-0.5 [&_kbd]:font-mono [&_kbd]:text-chrome-xs [&_kbd]:leading-none [&_kbd]:text-paper",
+};
 
+export function ShortcutHelp({ onClose }: { onClose: () => void }) {
+  const registry = useMemo(helpRegistry, []);
+  const host = useRef<HTMLDivElement>(null);
+  // Journeys address this dialog as [role="dialog"][aria-label="Keyboard shortcuts"]; the shell
+  // names it with aria-labelledby only, so mirror the same text as aria-label.
+  useEffect(() => {
+    host.current?.querySelector('[role="dialog"]')?.setAttribute("aria-label", "Keyboard shortcuts");
+  }, []);
   return (
-    <div
-      ref={dialogRef}
-      className="no-print fixed inset-0 z-[90] flex items-center justify-center bg-ink/60 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Keyboard shortcuts"
-    >
-      <button
-        type="button"
-        aria-label="Close keyboard shortcuts"
-        className="absolute inset-0 cursor-default"
-        onClick={onClose}
-      />
-      <div className="vr-pop relative max-h-full w-full max-w-2xl overflow-auto rounded-xl border border-line bg-panel p-5 shadow-2xl">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-serif text-lg font-semibold text-paper">Keyboard shortcuts</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            title="Close"
-            className="vr-press vr-focus flex h-7 w-7 items-center justify-center rounded text-muted hover:bg-panel-2 hover:text-paper"
-          >
-            ✕
-          </button>
-        </div>
-        <div className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
-          {GROUPS.map((group) => (
-            <section key={group.title}>
-              <h3 className="mb-2 font-sans text-[10px] uppercase tracking-[0.2em] text-muted-2">
-                {group.title}
-              </h3>
-              <ul className="space-y-1.5">
-                {group.items.map(([combo, label]) => (
-                  <li
-                    key={combo}
-                    className="flex items-center justify-between gap-3 text-sm text-paper/85"
-                  >
-                    <span className="min-w-0 truncate">{label}</span>
-                    <Keys combo={combo} mac={mac} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-        </div>
-      </div>
+    <div ref={host} className="contents">
+      <ShellShortcutHelp registry={registry} onClose={onClose} title="Keyboard shortcuts" slots={SLOTS} />
     </div>
   );
 }

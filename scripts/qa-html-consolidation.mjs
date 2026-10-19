@@ -5,6 +5,10 @@ import {
   mouseDoubleClick,
   waitFor,
   waitForAnimationFrames,
+  keyTap,
+  insertText,
+  mouseClick,
+  mouseMove,
 } from "./qa-browser-functional-helpers.mjs";
 import { workflowActions } from "./qa-workflow-actions.mjs";
 
@@ -218,7 +222,7 @@ export async function runHtmlConsolidation(cdp, navigate) {
         );
         throw new Error(`${error.message}: ${JSON.stringify(debug)}`);
       }
-      await cdp.send("Input.insertText", { text: "Second" });
+      await insertText(cdp, "Second");
       await waitFor(
         cdp,
         `${name} native split typing`,
@@ -436,29 +440,10 @@ export async function runHtmlConsolidation(cdp, navigate) {
       "HTML child editor focus",
       `(() => { const frame=document.querySelector('iframe[title="HTML preview"]'); const el=frame.contentDocument.querySelector('.ProseMirror'); el.focus(); const a=frame.getBoundingClientRect(), b=el.getBoundingClientRect(); return {x:a.left+b.left+12,y:a.top+b.top+b.height/2}; })()`,
     );
-    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: point.x, y: point.y });
-    await cdp.send("Input.dispatchMouseEvent", {
-      type: "mousePressed",
-      x: point.x,
-      y: point.y,
-      button: "left",
-      buttons: 1,
-    });
-    await cdp.send("Input.dispatchMouseEvent", {
-      type: "mouseReleased",
-      x: point.x,
-      y: point.y,
-      button: "left",
-    });
-    await cdp.send("Input.dispatchKeyEvent", {
-      type: "keyDown",
-      key: "a",
-      code: "KeyA",
-      modifiers: process.platform === "darwin" ? 4 : 2,
-      commands: ["selectAll"],
-    });
-    await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA" });
-    await cdp.send("Input.insertText", { text });
+    await mouseMove(cdp, point.x, point.y);
+    await mouseClick(cdp, point.x, point.y);
+    await keyTap(cdp, { key: "a", code: "KeyA", commands: ["selectAll"], modifiers: process.platform === "darwin" ? 4 : 2 });
+    await insertText(cdp, text);
     await waitFor(
       cdp,
       "HTML child native typing",

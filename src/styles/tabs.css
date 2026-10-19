@@ -91,7 +91,7 @@
   color: color-mix(in srgb, var(--muted) 72%, var(--paper));
   white-space: nowrap;
   font-family: var(--app-font);
-  font-size: 12.5px;
+  font-size: var(--vr-text-sm);
   user-select: none;
   -webkit-user-select: none;
 }
@@ -279,7 +279,7 @@
   color: var(--paper);
 }
 .vr-ov-count {
-  font-size: 11px;
+  font-size: var(--vr-text-xs);
   font-weight: 600;
 }
 
@@ -310,7 +310,7 @@
   padding: 0 12px;
   color: var(--paper);
   font-family: var(--app-font);
-  font-size: 12.5px;
+  font-size: var(--vr-text-sm);
 }
 .vr-ov-q::placeholder {
   color: var(--muted);
@@ -332,7 +332,7 @@
   height: 24px;
   padding: 0 10px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: var(--vr-text-sm);
   background: var(--panel);
   color: var(--muted);
 }
@@ -354,7 +354,7 @@
 .vr-ov-empty {
   padding: 12px 4px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--vr-text-sm);
 }
 .vr-ov-row {
   display: flex;
@@ -393,19 +393,19 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12.5px;
+  font-size: var(--vr-text-sm);
 }
 .vr-ov-row-meta {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: var(--vr-text-xs);
   color: var(--muted);
 }
 .vr-ov-row-unsaved {
   margin-left: auto;
   flex: none;
-  font-size: 11px;
+  font-size: var(--vr-text-xs);
   color: var(--copper);
   white-space: nowrap;
 }
@@ -421,7 +421,7 @@
   border-top: 1px solid var(--line);
   margin-top: 6px;
   padding: 8px 4px 2px;
-  font-size: 12px;
+  font-size: var(--vr-text-sm);
   color: var(--muted);
 }
 .vr-ov-sum {
@@ -433,7 +433,7 @@
   padding: 4px 10px;
   border-radius: 999px;
   color: var(--paper);
-  font-size: 12px;
+  font-size: var(--vr-text-sm);
   white-space: nowrap;
 }
 .vr-ov-close:hover {

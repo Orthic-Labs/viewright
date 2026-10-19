@@ -59,7 +59,6 @@ $viteErr = Join-Path $logDir "vite-$Port.err.log"
 
 $node = (Get-Command node).Source
 $vite = Resolve-Path (Join-Path $repoRoot "node_modules\vite\bin\vite.js")
-$waitForUrl = Resolve-Path (Join-Path $repoRoot "scripts\qa-wait-for-url.mjs")
 $browserShot = Resolve-Path (Join-Path $repoRoot "scripts\qa-browser-shot.mjs")
 $qaEnvParts = $QaEnv.Split("=", 2)
 if ($qaEnvParts[0]) {
@@ -75,7 +74,7 @@ if (-not $Url) {
 }
 try {
     $url = if ($Url) { $Url } else { "http://127.0.0.1:$Port$Route" }
-    & $node $waitForUrl $url 45000
+    & $node --input-type=module -e "import { waitForHttp } from '@rightkit/qa'; await waitForHttp(process.argv[1], { timeoutMs: 45000 });" $url
     if ($LASTEXITCODE -ne 0) {
         throw "Timed out waiting for Vite QA route: $url. Logs: $viteOut $viteErr"
     }

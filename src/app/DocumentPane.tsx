@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
+import { tabDomId } from "./tabs/tabIds";
 import { DocStatsPill } from "./shell/DocStatsPill";
 import { DocumentTools } from "./shell/DocumentTools";
 import { DocBarSlotContext } from "./shell/docBar";
@@ -91,7 +92,7 @@ export function DocumentPane(p: DocumentPaneProps) {
             data-vr-content-plane
             id="vr-doc-pane"
             role="tabpanel"
-            aria-labelledby={p.activeIndex >= 0 ? `vr-tab-${p.activeIndex}` : undefined}
+            aria-labelledby={active ? tabDomId(active) : undefined}
             className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-[var(--reader-surface)]"
           >
             {p.findBarEl && (

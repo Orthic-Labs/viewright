@@ -1,4 +1,11 @@
-import { evaluateJson, key, mouseClick, waitFor } from "./qa-browser-functional-helpers.mjs";
+import {
+  evaluateJson,
+  key,
+  mouseClick,
+  waitFor,
+  keyTap,
+  insertText,
+} from "./qa-browser-functional-helpers.mjs";
 
 // Full app workflow: fixtures enter through IPC mocks; all actions use browser input,
 // & assertions read actual selection, rendered pane ownership & remaining documents.
@@ -25,16 +32,9 @@ export async function checkTabOverview(cdp) {
   }
   async function search(value) {
     await click('input[aria-label="Search open tabs"]');
-    await cdp.send("Input.dispatchKeyEvent", {
-      type: "keyDown",
-      key: "a",
-      code: "KeyA",
-      modifiers: process.platform === "darwin" ? 4 : 2,
-      commands: ["selectAll"],
-    });
-    await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA" });
+    await keyTap(cdp, { key: "a", code: "KeyA", commands: ["selectAll"], modifiers: process.platform === "darwin" ? 4 : 2 });
     await key(cdp, "Backspace", "Backspace", 8);
-    if (value) await cdp.send("Input.insertText", { text: value });
+    if (value) await insertText(cdp, value);
   }
   const before = await evaluateJson(
     cdp,

@@ -1,20 +1,19 @@
 use rightkit_db::rusqlite::{Connection, OpenFlags, OptionalExtension};
 use rightkit_logs::{
-    collect_diagnostics as collect_shared, BundleMetadata, CollectionPolicy, DiagnosticsBundle,
-    EventRecord, JsonlStore, Level, LogSource, RedactionPolicy,
+    cap_batch, collect_diagnostics, AsyncWriter, BundleMetadata, CollectionPolicy,
+    DiagnosticsBundle, EventRecord, JsonlStore, Level, LogSource, RedactionPolicy,
+    DEFAULT_BATCH_CAP,
 };
 use serde_json::{json, Value};
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicI8, Ordering};
-use std::sync::Mutex;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::path::PathBuf;
+use std::sync::{Arc, LazyLock};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::app_paths::app_data_namespace;
 
 const MAX_LOG_BYTES: u64 = 4 * 1024 * 1024;
+const WRITER_QUEUE: usize = 1024;
 const SETTINGS_KEY: &str = "vr.settings.v1";
-static DIAGNOSTICS_ENABLED: AtomicI8 = AtomicI8::new(-1);
-static LOG_WRITE_LOCK: Mutex<()> = Mutex::new(());
 
 pub fn log_path() -> PathBuf {
     crate::app_paths::data_local_dir()
@@ -22,12 +21,6 @@ pub fn log_path() -> PathBuf {
         .join(app_data_namespace())
         .join("logs")
         .join("events.jsonl")
-}
-fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_millis().min(i64::MAX as u128) as i64)
-        .unwrap_or(0)
 }
 
 fn enabled_from_settings(raw: Option<&str>) -> bool {
@@ -55,67 +48,15 @@ fn load_persisted_enabled() -> bool {
     enabled_from_settings(raw.as_deref())
 }
 
-fn diagnostics_enabled() -> bool {
-    match DIAGNOSTICS_ENABLED.load(Ordering::Acquire) {
-        0 => false,
-        1 => true,
-        _ => {
-            let enabled = load_persisted_enabled();
-            match DIAGNOSTICS_ENABLED.compare_exchange(
-                -1,
-                if enabled { 1 } else { 0 },
-                Ordering::AcqRel,
-                Ordering::Acquire,
-            ) {
-                Ok(_) => enabled,
-                Err(current) => current == 1,
-            }
-        }
-    }
+fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_millis().min(i64::MAX as u128) as i64)
+        .unwrap_or(0)
 }
 
-/// Update native logging gate after renderer settings mirror writes. Startup reads the same
-/// persisted mirror before first native event, so off survives relaunch.
-pub fn set_enabled(enabled: bool) {
-    let _guard = LOG_WRITE_LOCK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    DIAGNOSTICS_ENABLED.store(if enabled { 1 } else { 0 }, Ordering::Release);
-}
-
-pub fn record(event: impl Into<String>, level: Level) {
-    let _guard = LOG_WRITE_LOCK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    if !diagnostics_enabled() {
-        return;
-    }
-    JsonlStore::new(log_path(), MAX_LOG_BYTES).append_best_effort(&EventRecord::new(
-        now_ms(),
-        level,
-        event,
-    ));
-}
-
-/// Record an event with a free-form detail field. Used for startup errors and
-/// panic hooks where the message carries diagnostic context (error text, panic
-/// location) that a bare event name can't convey.
-pub fn record_detail(event: impl Into<String>, level: Level, detail: impl Into<String>) {
-    let _guard = LOG_WRITE_LOCK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    if !diagnostics_enabled() {
-        return;
-    }
-    JsonlStore::new(log_path(), MAX_LOG_BYTES).append_best_effort(
-        &EventRecord::new(now_ms(), level, event).with_field("detail", json!(detail.into())),
-    );
-}
-
-pub fn collect_for_path(path: &Path) -> DiagnosticsBundle {
-    let _guard = LOG_WRITE_LOCK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+/// Bundles drop these keys' values on top of the shared redaction defaults.
+fn collection_policy() -> CollectionPolicy {
     let mut policy = CollectionPolicy::default();
     for fragment in ["path", "url", "html", "query", "text"] {
         policy
@@ -123,8 +64,86 @@ pub fn collect_for_path(path: &Path) -> DiagnosticsBundle {
             .additional_key_fragments
             .insert(fragment.to_string());
     }
-    collect_shared(
-        &[LogSource::new("app", path)],
+    policy
+}
+
+/// The one store behind the native `record*` helpers and the renderer commands.
+static STORE: LazyLock<Arc<JsonlStore>> =
+    LazyLock::new(|| Arc::new(JsonlStore::new(log_path(), MAX_LOG_BYTES)));
+
+/// Native events go through the shared background writer. The persisted "diagnostics" setting is
+/// read once, on first use, so an "off" choice survives relaunch before any native event is written.
+/// `None` only when the writer thread could not start; recording then does nothing.
+static WRITER: LazyLock<Option<AsyncWriter>> = LazyLock::new(|| {
+    let writer = AsyncWriter::spawn(Arc::clone(&STORE), WRITER_QUEUE).ok()?;
+    writer.set_recording(load_persisted_enabled());
+    Some(writer)
+});
+
+/// Update the native logging gate after renderer settings mirror writes. Startup reads the same
+/// persisted mirror before first native event, so off survives relaunch.
+pub fn set_enabled(enabled: bool) {
+    if let Some(writer) = WRITER.as_ref() {
+        writer.set_recording(enabled);
+    }
+}
+
+fn recording() -> bool {
+    WRITER.as_ref().is_some_and(AsyncWriter::recording)
+}
+
+fn append(event: EventRecord) {
+    let Some(writer) = WRITER.as_ref() else {
+        return;
+    };
+    let is_error = event.level == Level::Error;
+    if writer.append(event) && is_error {
+        // Error records come from startup failures and panic hooks that may abort the process
+        // next; wait briefly so they reach the file.
+        writer.flush(Duration::from_millis(250));
+    }
+}
+
+pub fn record(event: impl Into<String>, level: Level) {
+    append(EventRecord::new(now_ms(), level, event));
+}
+
+/// Record an event with a free-form detail field. Used for startup errors and
+/// panic hooks where the message carries diagnostic context (error text, panic
+/// location) that a bare event name can't convey.
+pub fn record_detail(event: impl Into<String>, level: Level, detail: impl Into<String>) {
+    append(EventRecord::new(now_ms(), level, event).with_field("detail", json!(detail.into())));
+}
+
+/// Renderer batch: redact, cap with the shared `logs_dropped` marker, append in order.
+#[tauri::command]
+pub fn rightkit_logs_write(events: Vec<Value>) -> Result<(), String> {
+    if !recording() {
+        return Ok(());
+    }
+    let redaction = RedactionPolicy::default();
+    let mut records = Vec::with_capacity(events.len());
+    for mut value in events {
+        redaction.redact_value(&mut value);
+        let record: EventRecord = serde_json::from_value(value)
+            .map_err(|error| format!("invalid diagnostic event: {error}"))?;
+        records.push(record);
+    }
+    for record in cap_batch(records, DEFAULT_BATCH_CAP) {
+        STORE
+            .append(&record)
+            .map_err(|error| format!("write diagnostic log: {error}"))?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn rightkit_logs_collect() -> DiagnosticsBundle {
+    if let Some(writer) = WRITER.as_ref() {
+        writer.flush(Duration::from_millis(500));
+    }
+    collect_diagnostics(
+        &[LogSource::new("app", STORE.path())],
         BundleMetadata {
             app_name: "ViewRight".to_string(),
             app_version: env!("CARGO_PKG_VERSION").to_string(),
@@ -137,59 +156,16 @@ pub fn collect_for_path(path: &Path) -> DiagnosticsBundle {
             os: std::env::consts::OS.to_string(),
             settings: json!({}),
         },
-        &policy,
+        &collection_policy(),
     )
-}
-
-pub fn clear_path(path: &Path) -> std::io::Result<()> {
-    let _guard = LOG_WRITE_LOCK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    JsonlStore::new(path, MAX_LOG_BYTES).clear()
-}
-
-pub fn write_for_path(path: &Path, events: Vec<Value>) -> Result<(), String> {
-    let _guard = LOG_WRITE_LOCK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    if !diagnostics_enabled() {
-        return Ok(());
-    }
-    const MAX_BATCH_EVENTS: usize = 500;
-    let store = JsonlStore::new(path, MAX_LOG_BYTES);
-    let dropped = events.len().saturating_sub(MAX_BATCH_EVENTS);
-
-    if dropped > 0 {
-        store
-            .append(
-                &EventRecord::new(now_ms(), Level::Warn, "logs_dropped")
-                    .with_field("dropped_count", json!(dropped)),
-            )
-            .map_err(|error| format!("write diagnostic log: {error}"))?;
-    }
-
-    for mut value in events.into_iter().skip(dropped) {
-        RedactionPolicy::default().redact_value(&mut value);
-        let event: EventRecord = serde_json::from_value(value)
-            .map_err(|error| format!("invalid diagnostic event: {error}"))?;
-        store
-            .append(&event)
-            .map_err(|error| format!("write diagnostic log: {error}"))?;
-    }
-    Ok(())
-}
-
-#[tauri::command]
-pub fn rightkit_logs_write(events: Vec<Value>) -> Result<(), String> {
-    write_for_path(&log_path(), events)
-}
-
-#[tauri::command]
-pub fn rightkit_logs_collect() -> DiagnosticsBundle {
-    collect_for_path(&log_path())
 }
 
 #[tauri::command]
 pub fn rightkit_logs_clear() -> Result<(), String> {
-    clear_path(&log_path()).map_err(|error| format!("clear diagnostic logs: {error}"))
+    if let Some(writer) = WRITER.as_ref() {
+        writer.flush(Duration::from_millis(500));
+    }
+    STORE
+        .clear()
+        .map_err(|error| format!("clear diagnostic logs: {error}"))
 }

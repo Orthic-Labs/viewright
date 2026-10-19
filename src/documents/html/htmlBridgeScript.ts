@@ -3,11 +3,13 @@ import {
   INTERACTIVE_HTML_LINK_HOVER,
   INTERACTIVE_HTML_APPLY_CSS,
   INTERACTIVE_HTML_APPLY_THEME,
+  INTERACTIVE_HTML_ACTIVITY,
   INTERACTIVE_HTML_SCROLL,
   INTERACTIVE_HTML_SCROLL_TOP,
   INTERACTIVE_HTML_ZOOM,
   INTERACTIVE_HTML_ZOOM_RESET,
   INTERACTIVE_HTML_FIND_OPEN,
+  INTERACTIVE_HTML_HISTORY,
   INTERACTIVE_HTML_OPEN_DEVTOOLS,
   INTERACTIVE_HTML_FIND,
   INTERACTIVE_HTML_FIND_STEP,
@@ -63,11 +65,13 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
   const linkHoverType = ${JSON.stringify(INTERACTIVE_HTML_LINK_HOVER)};
   const cssType = ${JSON.stringify(INTERACTIVE_HTML_APPLY_CSS)};
   const themeType = ${JSON.stringify(INTERACTIVE_HTML_APPLY_THEME)};
+  const activityType = ${JSON.stringify(INTERACTIVE_HTML_ACTIVITY)};
   const scrollType = ${JSON.stringify(INTERACTIVE_HTML_SCROLL)};
   const scrollTopType = ${JSON.stringify(INTERACTIVE_HTML_SCROLL_TOP)};
   const zoomType = ${JSON.stringify(INTERACTIVE_HTML_ZOOM)};
   const zoomResetType = ${JSON.stringify(INTERACTIVE_HTML_ZOOM_RESET)};
   const findOpenType = ${JSON.stringify(INTERACTIVE_HTML_FIND_OPEN)};
+  const historyType = ${JSON.stringify(INTERACTIVE_HTML_HISTORY)};
   const openDevtoolsType = ${JSON.stringify(INTERACTIVE_HTML_OPEN_DEVTOOLS)};
   const findType = ${JSON.stringify(INTERACTIVE_HTML_FIND)};
   const stepType = ${JSON.stringify(INTERACTIVE_HTML_FIND_STEP)};
@@ -100,6 +104,65 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
     reportSurface();
   });
   window.addEventListener("load", reportSurface);
+  // Inactive-tab policy (reversible): while the tab is inactive or the window hidden, media is paused
+  // (resumed on activation if it was playing), timeouts and animation frames are deferred until
+  // activation, and intervals run at most once per second. Nothing is destroyed; page state is kept.
+  let inactive = false;
+  const heldMedia = new Set();
+  const deferred = [];
+  const deferredFrames = [];
+  const realTimeout = window.setTimeout.bind(window);
+  const realInterval = window.setInterval.bind(window);
+  const realFrame = window.requestAnimationFrame.bind(window);
+  window.setTimeout = function(fn, delay) {
+    if (typeof fn !== "function") return realTimeout.apply(window, arguments);
+    const args = Array.prototype.slice.call(arguments, 2);
+    return realTimeout(() => {
+      if (inactive) deferred.push(() => fn.apply(window, args));
+      else fn.apply(window, args);
+    }, delay);
+  };
+  window.setInterval = function(fn, delay) {
+    if (typeof fn !== "function") return realInterval.apply(window, arguments);
+    const args = Array.prototype.slice.call(arguments, 2);
+    let last = 0;
+    return realInterval(() => {
+      if (inactive) {
+        const now = Date.now();
+        if (now - last < 1000) return;
+        last = now;
+      }
+      fn.apply(window, args);
+    }, delay);
+  };
+  window.requestAnimationFrame = function(cb) {
+    if (typeof cb !== "function") return realFrame(cb);
+    return realFrame((t) => {
+      if (inactive) deferredFrames.push(cb);
+      else cb(t);
+    });
+  };
+  const pauseMedia = (el) => {
+    if (el.paused || el.ended) return;
+    heldMedia.add(el);
+    el.pause();
+  };
+  document.addEventListener("play", (event) => {
+    if (inactive && event.target && event.target.pause) pauseMedia(event.target);
+  }, true);
+  const setActivity = (active) => {
+    const next = !active;
+    if (next === inactive) return;
+    inactive = next;
+    if (inactive) {
+      document.querySelectorAll("audio,video").forEach(pauseMedia);
+      return;
+    }
+    heldMedia.forEach((el) => { try { const p = el.play(); if (p && p.catch) p.catch(() => {}); } catch {} });
+    heldMedia.clear();
+    deferred.splice(0).forEach((run) => realTimeout(run, 0));
+    deferredFrames.splice(0).forEach((cb) => realFrame(cb));
+  };
   // Element under the last right-click — scrolled back into view after "View source" reflows the page.
   let lastInspectEl = null;
 
@@ -504,6 +567,14 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
       } else if (k === "a") {
         e.preventDefault();
         selectWholeDocument();
+      } else if (k === "z" || k === "y") {
+        // Focus sits in this frame after a rendered-pane edit, so the app's undo never arrives.
+        const t = e.target;
+        const editable = t && t.closest && t.closest("input, textarea, [contenteditable]:not([contenteditable='false'])");
+        if (!editable) {
+          e.preventDefault();
+          parent.postMessage({ type: historyType, sessionId, direction: k === "y" || e.shiftKey ? "redo" : "undo" }, parentTarget);
+        }
       } else if (k === "0") {
         // Focus can sit inside this frame, where the app's own Cmd/Ctrl+0 never arrives.
         e.preventDefault();
@@ -660,7 +731,9 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
     if (event.source !== parent) return;
     const data = event.data;
     if (!data || data.sessionId !== sessionId) return;
-    if (data.type === cssType && typeof data.css === "string") {
+    if (data.type === activityType) {
+      setActivity(data.active === true);
+    } else if (data.type === cssType && typeof data.css === "string") {
       // Live CSS hot-apply: set the text of one injected <style>. The parent already authors the whole
       // document, so this grants no capability it didn't already have.
       let el = document.getElementById("__vr_live_css__");

@@ -1,6 +1,6 @@
 import { TBtn, Sep, Group, Dropdown, Item } from "../toolbarPrimitives";
 import { DIAGRAM_TEMPLATES, insertTableTemplate, mermaidBlock } from "../markdown/markdownTools";
-import { formatShortcut } from "../../platform";
+import { shortcutLabel } from "../../platform";
 
 const HEADINGS = [
   { label: "Paragraph", level: 0 },
@@ -48,13 +48,13 @@ export function MarkdownSourceToolbar({
       <Group>
         <TBtn
           label="B"
-          title={`Bold (${formatShortcut("Ctrl+B")})`}
+          title={`Bold (${shortcutLabel("mod+b")})`}
           bold
           onRun={() => wrapInline("**", "**")}
         />
         <TBtn
           label="I"
-          title={`Italic (${formatShortcut("Ctrl+I")})`}
+          title={`Italic (${shortcutLabel("mod+i")})`}
           italic
           onRun={() => wrapInline("*", "*")}
         />
@@ -73,7 +73,7 @@ export function MarkdownSourceToolbar({
       <Group>
         <TBtn
           label="link"
-          title={`Link (${formatShortcut("Ctrl+K")})`}
+          title={`Link (${shortcutLabel("mod+k")})`}
           width={40}
           onRun={() => openLink("[")}
         />

@@ -1,4 +1,11 @@
-import { evaluateJson, waitFor } from "./qa-browser-functional-helpers.mjs";
+import {
+  clearViewport,
+  emulateViewport,
+  evaluateJson,
+  onDialog,
+  pageNavigate,
+  waitFor,
+} from "./qa-browser-functional-helpers.mjs";
 import { workflowActions } from "./qa-workflow-actions.mjs";
 const ACTIVE = '[data-vr-pane-state="active"]';
 const DIRTY = `!!document.querySelector('[data-vr-tab-path][aria-selected="true"] [data-vr-tab-dirty-indicator]')`;
@@ -52,16 +59,9 @@ export async function runAppLifecycle(cdp, navigate, { restoreMarkdown = true } 
     "session-only launch URL",
     `(()=>{const u=new URL(location.href);u.searchParams.set('doc','empty');return u.toString();})()`,
   );
-  const removeDialogHandler = cdp.on("Page.javascriptDialogOpening", ({ type }) => {
-    if (type === "beforeunload")
-      void cdp
-        .send("Page.handleJavaScriptDialog", { accept: true })
-        .catch((error) =>
-          console.log(JSON.stringify({ event: "qa_unload_dialog_failed", message: String(error) })),
-        );
-  });
+  const removeDialogHandler = await onDialog(cdp, ({ type }) => type === "beforeunload");
   try {
-    await cdp.send("Page.navigate", { url: emptyUrl });
+    await pageNavigate(cdp, emptyUrl);
   } finally {
     removeDialogHandler();
   }
@@ -101,11 +101,9 @@ export async function runAppLifecycle(cdp, navigate, { restoreMarkdown = true } 
       "Markdown draft & active session persisted",
       `localStorage.getItem('vr.session.active')===${JSON.stringify(markdownPath)}&&localStorage.getItem('vr.draft.'+${JSON.stringify(markdownPath)})===${JSON.stringify(markdown)}`,
     );
-    const remove = cdp.on("Page.javascriptDialogOpening", ({ type }) => {
-      if (type === "beforeunload") void cdp.send("Page.handleJavaScriptDialog", { accept: true });
-    });
+    const remove = await onDialog(cdp, ({ type }) => type === "beforeunload");
     try {
-      await cdp.send("Page.navigate", { url: emptyUrl });
+      await pageNavigate(cdp, emptyUrl);
     } finally {
       remove();
     }
@@ -120,12 +118,7 @@ export async function runAppLifecycle(cdp, navigate, { restoreMarkdown = true } 
     "narrow status hides counts",
     `document.querySelector('[data-vr-stats]')?.getBoundingClientRect().width===0&&document.querySelector('[data-vr-stats]')?.textContent==='6 words'&&document.querySelector('[data-vr-doc-status]')?.innerText.includes('Save')`,
   );
-  await cdp.send("Emulation.setDeviceMetricsOverride", {
-    width: 1280,
-    height: 900,
-    deviceScaleFactor: 1,
-    mobile: false,
-  });
+  await emulateViewport(cdp, 1280, 900);
   await waitFor(
     cdp,
     "live Markdown word count",
@@ -223,7 +216,7 @@ export async function runAppLifecycle(cdp, navigate, { restoreMarkdown = true } 
       `![...document.querySelectorAll('[data-vr-tab-path]')].some(e=>e.dataset.vrTabPath===${JSON.stringify(d.path)})`,
     );
   }
-  await cdp.send("Emulation.clearDeviceMetricsOverride");
+  await clearViewport(cdp);
   const receipt = {
     status: "pass",
     drafts,

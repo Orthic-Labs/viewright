@@ -22,7 +22,7 @@ describe("ErrorBoundary", () => {
       console.error = original;
     }
 
-    expect(screen.getByText("Markdown viewer crashed")).toBeInTheDocument();
+    expect(screen.getByText("Something went wrong in Markdown viewer")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reload Markdown viewer" })).toBeInTheDocument();
   });
 });

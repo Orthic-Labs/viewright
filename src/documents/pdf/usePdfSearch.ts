@@ -278,6 +278,7 @@ export function usePdfSearch({
       canReplace: false,
       supportsMatchCase: true,
       supportsWholeWord: true,
+      supportsRegex: true,
       find: providerFind,
       next: providerNext,
       prev: providerPrev,

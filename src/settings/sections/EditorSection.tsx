@@ -19,6 +19,18 @@ export function EditorSection() {
         />
       </Section>
 
+      <Section title="Motion" hint="System follows your OS reduced-motion setting.">
+        <Segmented
+          options={[
+            { id: "system", label: "system", ariaLabel: "Motion follows system" },
+            { id: "reduce", label: "reduced", ariaLabel: "Reduce motion" },
+            { id: "full", label: "full", ariaLabel: "Full motion" },
+          ]}
+          value={settings.motion}
+          onChange={(v) => update({ motion: v as "system" | "reduce" | "full" })}
+        />
+      </Section>
+
       <Section title="Spell check">
         <Segmented
           options={[

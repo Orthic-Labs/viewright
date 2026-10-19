@@ -54,7 +54,7 @@ function InfoInspectorImpl({
       className="no-print vr-glass-panel flex w-[280px] shrink-0 flex-col"
     >
       <div className="flex h-11 shrink-0 items-center justify-between pl-4 pr-2">
-        <h2 className="font-sans text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-2">
+        <h2 className="font-sans text-chrome-xs font-semibold uppercase tracking-[0.14em] text-muted-2">
           Info
         </h2>
         <button
@@ -68,7 +68,7 @@ function InfoInspectorImpl({
         </button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-        <h3 className="mb-2 font-sans text-[12px] font-semibold text-paper">Document</h3>
+        <h3 className="mb-2 font-sans text-chrome-sm font-semibold text-paper">Document</h3>
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2">
           <InfoRow label="Kind">{KIND_LABEL[doc.format] ?? "Document"}</InfoRow>
           <InfoRow label="Name">{doc.displayName}</InfoRow>
@@ -89,7 +89,7 @@ function InfoInspectorImpl({
           {modified ? <InfoRow label="Modified">{modified}</InfoRow> : null}
         </dl>
         {doc.format !== "web" && (
-          <div className="mt-4 flex gap-2.5 rounded-xl bg-paper/5 px-3 py-2.5 font-sans text-[12px] leading-relaxed text-muted">
+          <div className="mt-4 flex gap-2.5 rounded-xl bg-paper/5 px-3 py-2.5 font-sans text-chrome-sm leading-relaxed text-muted">
             <LockSimple
               size={15}
               weight="regular"
@@ -115,13 +115,13 @@ function InfoRow({
 }) {
   return (
     <>
-      <dt className="whitespace-nowrap pt-px text-right font-sans text-[12px] leading-5 text-muted-2">
+      <dt className="whitespace-nowrap pt-px text-right font-sans text-chrome-sm leading-5 text-muted-2">
         {label}
       </dt>
       <dd
         title={typeof children === "string" ? children : undefined}
         className={`min-w-0 truncate leading-5 text-paper ${
-          mono ? "font-mono text-[11.5px]" : "font-sans text-[12.5px]"
+          mono ? "font-mono text-chrome-sm" : "font-sans text-chrome-sm"
         }`}
       >
         {children}
@@ -136,13 +136,13 @@ function LocationRow({ location, web }: { location: string; web: boolean }) {
   const copyLabel = web ? "Copy URL" : "Copy path";
   return (
     <>
-      <dt className="whitespace-nowrap pt-px text-right font-sans text-[12px] leading-5 text-muted-2">
+      <dt className="whitespace-nowrap pt-px text-right font-sans text-chrome-sm leading-5 text-muted-2">
         Location
       </dt>
       <dd className="flex min-w-0 items-center gap-1">
         <span
           title={location}
-          className="min-w-0 flex-1 truncate font-mono text-[11px] leading-5 text-paper"
+          className="min-w-0 flex-1 truncate font-mono text-chrome-xs leading-5 text-paper"
         >
           {location}
         </span>

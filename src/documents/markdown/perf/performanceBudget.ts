@@ -16,13 +16,32 @@ export interface PerformanceBudgets {
   readonly analyzeMarkdown: number;
   readonly projectToPm: number;
   readonly applyCommand: number;
+  /** Tab activation to first painted Markdown content (md:tab-switch:* performance measures). */
+  readonly tabSwitchWarm: number;
+  readonly tabSwitchCold: number;
 }
 
 export const DEFAULT_PERFORMANCE_BUDGETS: PerformanceBudgets = {
   analyzeMarkdown: 50,
   projectToPm: 100,
   applyCommand: 80,
+  tabSwitchWarm: 150,
+  tabSwitchCold: 400,
 };
+
+/** Journey/QA check: names the md:tab-switch:* measures that exceed budget. */
+export function tabSwitchViolations(
+  entries: ReadonlyArray<{ name: string; duration: number }>,
+  budgets: PerformanceBudgets = DEFAULT_PERFORMANCE_BUDGETS,
+): string[] {
+  return entries
+    .filter(
+      (e) =>
+        (e.name === "md:tab-switch:warm" && e.duration > budgets.tabSwitchWarm) ||
+        (e.name === "md:tab-switch:cold" && e.duration > budgets.tabSwitchCold),
+    )
+    .map((e) => `${e.name} ${e.duration.toFixed(1)}ms`);
+}
 
 const SAMPLES_LIMIT = 256;
 

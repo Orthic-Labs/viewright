@@ -1,12 +1,12 @@
 // The collapsed sidebar: a thin always-visible rail fused with the titlebar, so the everyday
 // actions never move into the tab strip. Top: expand, New (format/open menu), Recent. Middle:
 // pinned files (one tap opens). Bottom: Settings. Open documents stay in the titlebar tabs.
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Gear } from "@phosphor-icons/react/dist/icons/Gear";
 import { FolderSimple } from "@phosphor-icons/react/dist/icons/FolderSimple";
 import { FileTypeIcon } from "../../documents/FileTypeIcon";
 import type { DocFormat } from "../../documents/types";
-import { formatShortcut } from "../../platform";
+import { shortcutLabel } from "../../platform";
 import type { SidebarProps } from "../Sidebar";
 import { ClockIcon, PanelIcon, PlusIcon } from "./SidebarIcons";
 import { NewOpenMenu, RecentsMenu } from "./SidebarMenus";
@@ -30,7 +30,11 @@ export function SidebarRail({
   setOpen,
 }: SidebarProps & { setOpen: (open: boolean) => void }): ReactNode {
   const [menu, setMenu] = useState<"new" | "recents" | null>(null);
-  const toggle = (which: "new" | "recents") => setMenu((m) => (m === which ? null : which));
+  const anchorRef = useRef<HTMLElement | null>(null);
+  const toggle = (which: "new" | "recents", button: HTMLElement) => {
+    anchorRef.current = button;
+    setMenu((m) => (m === which ? null : which));
+  };
 
   return (
     <aside
@@ -43,18 +47,18 @@ export function SidebarRail({
       <div data-tauri-drag-region className="h-[52px] w-full shrink-0" />
       <div className="flex flex-col items-center gap-1">
         <RailButton
-          label={`Show sidebar (${formatShortcut("Ctrl+\\")})`}
+          label={`Show sidebar (${shortcutLabel("mod+\\")})`}
           onClick={() => setOpen(true)}
         >
           <PanelIcon />
         </RailButton>
-        <RailButton label="New document" expanded={menu === "new"} onClick={() => toggle("new")}>
+        <RailButton label="New document" expanded={menu === "new"} onClick={(button) => toggle("new", button)}>
           <PlusIcon />
         </RailButton>
         <RailButton
           label="Recent files"
           expanded={menu === "recents"}
-          onClick={() => toggle("recents")}
+          onClick={(button) => toggle("recents", button)}
         >
           <ClockIcon />
         </RailButton>
@@ -102,7 +106,7 @@ export function SidebarRail({
 
       {menu === "new" && (
         <NewOpenMenu
-          className="left-[calc(100%+6px)] top-[5.75rem] w-44"
+          anchor={anchorRef.current ?? undefined}
           onClose={() => setMenu(null)}
           onNew={onNew}
           onOpenDialog={onOpenDialog}
@@ -112,7 +116,7 @@ export function SidebarRail({
       )}
       {menu === "recents" && (
         <RecentsMenu
-          className="left-[calc(100%+6px)] top-[8rem] w-64"
+          anchor={anchorRef.current ?? undefined}
           onClose={() => setMenu(null)}
           recents={recents}
           onOpenRecent={(entry) => void onOpenRecent(entry)}
@@ -131,7 +135,7 @@ function RailButton({
   children,
 }: {
   label: string;
-  onClick: () => void;
+  onClick: (button: HTMLButtonElement) => void;
   expanded?: boolean;
   current?: boolean;
   children: ReactNode;
@@ -139,7 +143,7 @@ function RailButton({
   return (
     <button
       type="button"
-      onClick={onClick}
+      onClick={(event) => onClick(event.currentTarget)}
       title={label}
       aria-label={label}
       aria-expanded={expanded}

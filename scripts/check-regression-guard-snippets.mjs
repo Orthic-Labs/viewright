@@ -13,8 +13,8 @@ export const requiredFileSnippets = [
     snippets: [
       '"test": "pnpm test:edge && pnpm test:e2e"',
       '"verify": "pnpm verify:js && pnpm verify:rust && pnpm audit --prod && pnpm verify:waitlist-audit"',
-      '"verify:js": "pnpm exec tsc --noEmit && pnpm lint && pnpm test && pnpm verify:guards && pnpm verify:vendor && pnpm verify:fonts && pnpm exec vite build && pnpm verify:format-graph && pnpm verify:mac-assoc"',
-      '"verify:guards": "node scripts/check-regression-guards.mjs && node scripts/check-csp.mjs"',
+      '"verify:js": "pnpm exec tsc --noEmit && pnpm lint && pnpm test && pnpm verify:guards && pnpm verify:format-taxonomy && pnpm verify:vendor && pnpm verify:fonts && pnpm exec vite build && pnpm verify:format-graph && pnpm verify:mac-assoc"',
+      '"verify:guards": "node scripts/check-regression-guards.mjs && node scripts/check-csp.mjs && node scripts/check-markdown-engine-ownership.mjs && node scripts/check-command-acl.mjs"',
       '"verify:mac-assoc": "node scripts/check-mac-file-associations.mjs"',
       '"verify:installer-evidence": "node scripts/check-installer-evidence.mjs"',
       '"release:truth": "node scripts/check-release-truth.mjs"',
@@ -23,7 +23,6 @@ export const requiredFileSnippets = [
       '"build:mac:unsigned": "right-release dev --platform mac --build-only"',
       '"verify:rust": "rightkit cargo fmt --manifest-path src-tauri/Cargo.toml --all --check && rightkit cargo check --manifest-path src-tauri/Cargo.toml --workspace && node scripts/check-rust-regression-guards.mjs && rightkit cargo test --manifest-path src-tauri/Cargo.toml --workspace && rightkit cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings"',
       '"package:win": "right-release build --platform win"',
-      '"rightkit:package:win": "pnpm run release:truth && node scripts/build-windows-nsis.mjs"',
       '"qa:functional": "node scripts/qa-functional.mjs"',
       '"qa:functional:browser": "node scripts/qa-browser-functional.mjs"',
       '"qa:shot": "node scripts/qa-shot.mjs"',
@@ -31,11 +30,12 @@ export const requiredFileSnippets = [
     ],
   },
   {
-    file: "scripts/run-vitest.mjs",
+    file: "right-release.config.mjs",
     snippets: [
-      'const webStorageFlag = "--no-experimental-webstorage"',
-      "NODE_OPTIONS",
-      'new URL("../node_modules/vitest/vitest.mjs", import.meta.url)',
+      'nodeFlags: ["--no-experimental-webstorage"]',
+      'nodeOptions: ["--no-experimental-webstorage"]',
+      'node: "node_modules/vitest/vitest.mjs"',
+      'file: "scripts/qa-e2e-journeys.json"',
     ],
   },
   {
@@ -53,7 +53,7 @@ export const requiredFileSnippets = [
     snippets: [
       "release truth check passed",
       "__APP_VERSION__",
-      "rightkit:package:win must remain the Windows config hook",
+      "must not exist: packaging runs through winPackage/macPackage",
       "ViewRight_${version}_x64-setup.exe",
       "LF-only",
     ],
@@ -166,7 +166,7 @@ export const requiredFileSnippets = [
       "System.Net.Sockets.TcpListener",
       "System.Net.IPAddress",
       "Find-Browsers",
-      "scripts\\qa-wait-for-url.mjs",
+      "waitForHttp } from '@rightkit/qa'",
       "scripts\\qa-browser-shot.mjs",
       "[string]$Url",
       "[string]$QaEnv",
@@ -188,7 +188,7 @@ export const requiredFileSnippets = [
       "Usage: qa-browser-shot.mjs --browser <path> --url <url> --out <png> --profile <dir> --width <px> --height <px>",
       "--self-test-mode",
       "timeout: timeoutMs",
-      "stopBrowserProfileProcesses(profile)",
+      'profilePrefix: "viewright-shot-"',
       "--disable-background-networking",
       "--disable-component-update",
       "--disable-extensions",
@@ -214,16 +214,7 @@ export const requiredFileSnippets = [
     ],
   },
   {
-    file: "scripts/qa-wait-for-url.mjs",
-    snippets: [
-      "requestTimeoutMs",
-      "AbortSignal.timeout(requestTimeoutMs)",
-      "await fetch(url",
-      "Usage: qa-wait-for-url.mjs <url> [timeoutMs] [requestTimeoutMs]",
-    ],
-  },
-  {
-    file: "src/app/App.tsx",
+    file: "src/app/AppShell.tsx",
     snippets: ['className="vr-app-root flex h-full w-full bg-[var(--chrome)] text-paper"'],
   },
   {

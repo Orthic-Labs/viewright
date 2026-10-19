@@ -4,7 +4,7 @@ import { findLiteralMatches, type TextMatch } from "../searchUtils";
 import { setSearchHighlights } from "./sourceExtensions";
 import { scrollPosIntoView } from "./cmScroll";
 
-type SearchOptions = { matchCase: boolean; wholeWord: boolean };
+type SearchOptions = { matchCase: boolean; wholeWord: boolean; regex?: boolean };
 
 interface SourceSearchSnapshot {
   query: string;

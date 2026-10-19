@@ -43,7 +43,7 @@ import {
   updateArtifactHeaders,
 } from "./updateLicense";
 
-// The update-check cache (vr.updateCheck.v1) persists across checkForUpdate() calls within the
+// The update-check cache (vr.updateCheck.v2, a { checkedAt, value } envelope) persists across checkForUpdate() calls within the
 // 30s debounce window by design (V-A). Clear it around every test so cache writes from one test
 // never short-circuit the next.
 beforeEach(() => {
@@ -164,6 +164,11 @@ describe("activateUpdateLicense — awaits keyring device-id reconcile (V-A)", (
     await mod.activateUpdateLicense("VR-FAST-PASTE");
 
     expect(capturedBody?.deviceId).toBe("keyring-device-id");
+
+    // saveUpdateLicense must leave no license record in web storage, even if one was seeded.
+    localStorage.setItem(mod.LICENSE_STORE_KEY, JSON.stringify({ activationToken: "tok_abc" }));
+    await mod.saveUpdateLicense(activeLicense());
+    expect(localStorage.getItem(mod.LICENSE_STORE_KEY)).toBeNull();
   });
 
   it("fails closed if native identity creation does not resolve within the timeout", async () => {

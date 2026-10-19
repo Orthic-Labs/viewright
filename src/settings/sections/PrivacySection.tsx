@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { toast } from "@rightkit/platform-ui/headless";
 import { drainSessionSaves } from "../../app/useDocumentRuntimeEffects";
-import { ModalShell } from "../../app/ModalShell";
+import { ActionDialog } from "@rightkit/react-shell/react";
+import { DIALOG_SLOTS, cancelAction, dangerAction } from "../../app/chrome";
 import { purgeUserPaths } from "../../state/tauriBridge";
 import { clearAllDiagnostics, collectDiagnosticsText } from "../../state/diagnostics";
 import { useSettings } from "../settings";
@@ -93,30 +94,19 @@ export function PrivacySection({ onHistoryPurged }: { onHistoryPurged?: () => vo
         {cleared && <span className="ml-3 font-mono text-xs text-copper-hi">cleared</span>}
       </Section>
       {confirmPurge && (
-        <ModalShell label="Clear all history?" onClose={() => setConfirmPurge(false)} role="alertdialog">
-          <p className="mb-1 font-serif text-lg font-semibold text-paper">Clear all history?</p>
-          <p className="mb-5 text-sm text-muted">
-            This removes recent files, the saved open-tab session and pinned files. Your settings are
-            not changed.
-          </p>
-          <div className="flex justify-end gap-2 font-sans text-xs">
-            <button
-              type="button"
-              onClick={() => setConfirmPurge(false)}
-              className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              disabled={purging}
-              onClick={() => void runPurge()}
-              className="vr-press vr-focus rounded border border-danger/60 px-3 py-1.5 text-paper"
-            >
-              Clear history
-            </button>
-          </div>
-        </ModalShell>
+        <ActionDialog
+          title="Clear all history?"
+          ariaLabel="Clear all history?"
+          description="This removes recent files, the saved open-tab session and pinned files. Your settings are not changed."
+          onClose={() => setConfirmPurge(false)}
+          width={440}
+          role="alertdialog"
+          slots={DIALOG_SLOTS}
+          actions={[
+            cancelAction(() => setConfirmPurge(false)),
+            { ...dangerAction("Clear history", () => void runPurge()), disabled: purging },
+          ]}
+        />
       )}
     </>
   );

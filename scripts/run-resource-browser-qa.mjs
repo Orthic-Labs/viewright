@@ -4,17 +4,16 @@
 // records with run-resource-matrix.mjs instead of pretending browser QA measures a native webview.
 
 import { pathToFileURL } from "node:url";
-import { spawn, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { launchChromeForTesting } from "@rightkit/qa-chrome";
+import { startDevServer } from "@rightkit/qa";
 import {
   connect,
   evaluate,
   evaluateJson,
-  getFreePort,
   waitFor,
-  waitForHttp,
   waitForPage,
 } from "./qa-browser-functional-helpers.mjs";
 
@@ -136,28 +135,31 @@ export async function main(argv = process.argv.slice(2)) {
     stdio: "inherit",
   });
   if (build.status !== 0) throw new Error("Browser resource QA build failed");
-  const appPort = getFreePort();
-  const vite = spawn(
-    process.execPath,
-    [
+  const vite = await startDevServer({
+    command: process.execPath,
+    args: [
       resolve("node_modules/vite/bin/vite.js"),
       "preview",
       "--host",
       "127.0.0.1",
       "--port",
-      String(appPort),
+      "{port}",
       "--strictPort",
     ],
-    {
-      cwd: ROOT,
-      env: { ...process.env, VITE_VIEWRIGHT_BROWSER_QA: "1" },
-      stdio: "ignore",
+    cwd: ROOT,
+    env: { VITE_VIEWRIGHT_BROWSER_QA: "1" },
+    portFloor: 1422,
+    readiness: {
+      urls: (p) => [`http://127.0.0.1:${p}/?qa=1&doc=txt`],
+      attemptTimeoutMs: 15_000,
+      totalTimeoutMs: 120_000,
+      intervalMs: 250,
     },
-  );
+  });
+  const appPort = vite.port;
   let browser;
   let cdp;
   try {
-    await waitForHttp(`http://127.0.0.1:${appPort}/?qa=1&doc=txt`);
     // Chrome for Testing with a harness-owned temp profile; closed gracefully in `finally`.
     browser = await launchChromeForTesting({
       args: ["--disable-gpu", "--no-first-run", "--remote-allow-origins=*"],
@@ -221,7 +223,7 @@ export async function main(argv = process.argv.slice(2)) {
   } finally {
     cdp?.close();
     await browser?.close();
-    vite.kill("SIGTERM");
+    await vite.stop();
   }
 }
 

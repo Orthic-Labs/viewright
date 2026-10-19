@@ -10,11 +10,34 @@ function looksLikeLocalPath(input: string) {
     /^\/[^/]/.test(input)
   );
 }
-import { ModalShell } from "./ModalShell";
+import { ActionDialog, type DialogAction } from "@rightkit/react-shell/react";
 
 // Presentational shell chrome for App: confirmation dialogs and the Open-URL dialog. Pure leaf
 // components — no app state, no file semantics. Extracted from App.tsx so the shell composition
 // stays readable. (The Start page moved to src/app/shell/StartPage.tsx in Wave 3.)
+
+export const DIALOG_SLOTS = {
+  overlay: "z-[60] bg-black/50 p-4 transition-opacity duration-[80ms] ease-out",
+  root: "vr-pop vr-pop-modal max-w-[calc(100vw-2rem)] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl",
+  header: "mb-1 font-serif text-lg font-semibold text-paper",
+  footer: "flex justify-end gap-2 font-sans text-xs",
+} as const;
+
+const BTN = "vr-press vr-focus rounded px-3 py-1.5 text-xs font-normal";
+const CANCEL_CLASS = `${BTN} border border-line bg-transparent text-muted hover:text-paper`;
+const DANGER_CLASS = `${BTN} border border-line bg-transparent text-muted hover:border-danger/60 hover:text-paper`;
+const PRIMARY_CLASS = `${BTN} border-0 bg-copper/20 text-copper-hi hover:bg-copper/30`;
+const SECONDARY_CLASS = `${BTN} border border-line bg-transparent text-muted hover:border-copper hover:text-copper-hi`;
+
+export function cancelAction(onClick: () => void, label = "Cancel"): DialogAction {
+  return { id: "cancel", label, onClick, variant: "ghost", className: CANCEL_CLASS };
+}
+export function dangerAction(label: string, onClick: () => void): DialogAction {
+  return { id: "danger", label, onClick, variant: "ghost", className: DANGER_CLASS };
+}
+export function primaryAction(label: string, onClick: () => void): DialogAction {
+  return { id: "primary", label, onClick, variant: "ghost", className: PRIMARY_CLASS };
+}
 
 export function QuitConfirm({
   dirtyNames,
@@ -30,12 +53,20 @@ export function QuitConfirm({
   onCancel: () => void;
 }) {
   return (
-    <ModalShell label="Unsaved changes" onClose={onCancel} width={480} role="alertdialog">
-      <p className="mb-1 font-serif text-lg font-semibold text-paper">Unsaved changes</p>
-      <p className="mb-5 text-sm text-muted">
-        You have file-backed or Word documents with unsaved changes that will be lost if you quit.
-        (Untitled text drafts are kept and restored automatically.)
-      </p>
+    <ActionDialog
+      title="Unsaved changes"
+      ariaLabel="Unsaved changes"
+      description="You have file-backed or Word documents with unsaved changes that will be lost if you quit. (Untitled text drafts are kept and restored automatically.)"
+      onClose={onCancel}
+      width={480}
+      role="alertdialog"
+      slots={DIALOG_SLOTS}
+      actions={[
+        cancelAction(onCancel),
+        dangerAction("Quit without saving", onQuitWithoutSaving ?? onQuit),
+        primaryAction("Save All", onSaveAll),
+      ]}
+    >
       {dirtyNames.length > 0 && (
         <ul className="mb-5 max-h-40 overflow-y-auto rounded border border-line bg-ink/20 px-3 py-2 font-mono text-xs text-paper">
           {dirtyNames.map((name) => (
@@ -45,30 +76,7 @@ export function QuitConfirm({
           ))}
         </ul>
       )}
-      <div className="flex justify-end gap-2 font-sans text-xs">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          onClick={onQuitWithoutSaving ?? onQuit}
-          className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-danger/60 hover:text-paper"
-        >
-          Quit without saving
-        </button>
-        <button
-          type="button"
-          onClick={onSaveAll}
-          className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30"
-        >
-          Save All
-        </button>
-      </div>
-    </ModalShell>
+    </ActionDialog>
   );
 }
 
@@ -84,33 +92,36 @@ export function CloseConfirm({
   onCancel: () => void;
 }) {
   return (
-    <ModalShell label="Save changes?" onClose={onCancel} width={420} role="alertdialog">
-      <p className="mb-1 font-serif text-lg font-semibold text-paper">Save changes?</p>
-      <p className="mb-5 text-sm text-muted">“{title}” has unsaved changes. Save before closing?</p>
-      <div className="flex justify-end gap-2 font-sans text-xs">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          onClick={onDontSave}
-          className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-danger/60 hover:text-paper"
-        >
-          Don't save
-        </button>
-        <button
-          type="button"
-          onClick={onSave}
-          className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30"
-        >
-          Save
-        </button>
-      </div>
-    </ModalShell>
+    <ActionDialog
+      title="Save changes?"
+      ariaLabel="Save changes?"
+      description={`“${title}” has unsaved changes. Save before closing?`}
+      onClose={onCancel}
+      width={420}
+      role="alertdialog"
+      slots={DIALOG_SLOTS}
+      actions={[
+        cancelAction(onCancel),
+        dangerAction("Don't save", onDontSave),
+        primaryAction("Save", onSave),
+      ]}
+    />
+  );
+}
+
+const DIRTY_LIST_CLASS =
+  "mb-5 max-h-40 overflow-auto rounded border border-line bg-ink/40 px-3 py-2 font-mono text-xs text-muted-2";
+
+function DirtyList({ names }: { names: string[] }) {
+  return (
+    <ul className={DIRTY_LIST_CLASS}>
+      {names.map((name) => (
+        <li key={name} className="truncate">
+          {name}
+          <span className="text-copper-hi"> *</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -127,51 +138,22 @@ export function CloseAllConfirm({
 }) {
   const n = dirtyNames.length;
   return (
-    <ModalShell
-      label="Save changes before closing?"
+    <ActionDialog
+      title="Save changes before closing?"
+      ariaLabel="Save changes before closing?"
+      description={`${n} document${n === 1 ? "" : "s"} ${n === 1 ? "has" : "have"} unsaved changes — choose what to save before closing all tabs.`}
       onClose={onCancel}
       width={480}
       role="alertdialog"
+      slots={DIALOG_SLOTS}
+      actions={[
+        cancelAction(onCancel),
+        dangerAction("Don't Save", onDontSave),
+        primaryAction("Save All", onSaveAll),
+      ]}
     >
-      <p className="mb-1 font-serif text-lg font-semibold text-paper">
-        Save changes before closing?
-      </p>
-      <p className="mb-3 text-sm text-muted">
-        {n} document{n === 1 ? "" : "s"} {n === 1 ? "has" : "have"} unsaved changes — choose what to
-        save before closing all tabs.
-      </p>
-      <ul className="mb-5 max-h-40 overflow-auto rounded border border-line bg-ink/40 px-3 py-2 font-mono text-xs text-muted-2">
-        {dirtyNames.map((name) => (
-          <li key={name} className="truncate">
-            {name}
-            <span className="text-copper-hi"> *</span>
-          </li>
-        ))}
-      </ul>
-      <div className="flex justify-end gap-2 font-sans text-xs">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          onClick={onDontSave}
-          className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-danger/60 hover:text-paper"
-        >
-          Don't Save
-        </button>
-        <button
-          type="button"
-          onClick={onSaveAll}
-          className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30"
-        >
-          Save All
-        </button>
-      </div>
-    </ModalShell>
+      <DirtyList names={dirtyNames} />
+    </ActionDialog>
   );
 }
 
@@ -182,7 +164,6 @@ export function CloseAllConfirm({
 export function HtmlCloseConfirm({
   title,
   mode,
-  activeName,
   dirtyNames,
   onSaveCurrent,
   onSaveAll,
@@ -191,7 +172,6 @@ export function HtmlCloseConfirm({
 }: {
   title: string;
   mode: "save" | "close";
-  activeName: string;
   dirtyNames: string[];
   onSaveCurrent: () => void;
   onSaveAll: () => void;
@@ -200,59 +180,30 @@ export function HtmlCloseConfirm({
 }) {
   const closing = mode === "close";
   const n = dirtyNames.length;
+  const heading = closing ? "Save changes before closing?" : "Unsaved pages";
   return (
-    <ModalShell
-      label={closing ? "Save changes before closing?" : "Unsaved pages"}
+    <ActionDialog
+      title={heading}
+      ariaLabel={heading}
+      description={`“${title}” has ${n} unsaved ${n === 1 ? "page" : "pages"}${closing ? " — choose what to save before closing this tab." : "."}`}
       onClose={onCancel}
       width={480}
+      slots={DIALOG_SLOTS}
+      actions={[
+        cancelAction(onCancel),
+        dangerAction("Discard all", onDiscardAll),
+        {
+          id: "save-current",
+          label: "Save current",
+          onClick: onSaveCurrent,
+          variant: "ghost",
+          className: SECONDARY_CLASS,
+        },
+        primaryAction("Save all", onSaveAll),
+      ]}
     >
-      <p className="mb-1 font-serif text-lg font-semibold text-paper">
-        {closing ? "Save changes before closing?" : "Unsaved pages"}
-      </p>
-      <p className="mb-3 text-sm text-muted">
-        “{title}” has {n} unsaved {n === 1 ? "page" : "pages"}
-        {closing ? " — choose what to save before closing this tab." : "."}
-      </p>
-      <ul className="mb-5 max-h-40 overflow-auto rounded border border-line bg-ink/40 px-3 py-2 font-mono text-xs text-muted-2">
-        {dirtyNames.map((name) => (
-          <li key={name} className="truncate">
-            {name}
-            <span className="text-copper-hi"> *</span>
-          </li>
-        ))}
-      </ul>
-      <div className="flex justify-end gap-2 font-sans text-xs">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          onClick={onDiscardAll}
-          className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-danger/60 hover:text-paper"
-        >
-          Discard all
-        </button>
-        <button
-          type="button"
-          onClick={onSaveCurrent}
-          className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi"
-          title={`Save ${activeName}`}
-        >
-          Save current
-        </button>
-        <button
-          type="button"
-          onClick={onSaveAll}
-          className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30"
-        >
-          Save all
-        </button>
-      </div>
-    </ModalShell>
+      <DirtyList names={dirtyNames} />
+    </ActionDialog>
   );
 }
 
@@ -268,43 +219,29 @@ export function BlockDraftViewConfirm({
   error?: string | null;
 }) {
   return (
-    <ModalShell label="Unsaved block edit" onClose={onStay} width={460} role="alertdialog">
-      <p className="mb-1 font-serif text-lg font-semibold text-paper">Unsaved block edit</p>
-      <p className="mb-3 text-sm text-muted">
-        You have an open block edit with unsaved changes. Save this block before leaving the view?
-      </p>
+    <ActionDialog
+      title="Unsaved block edit"
+      ariaLabel="Unsaved block edit"
+      description="You have an open block edit with unsaved changes. Save this block before leaving the view?"
+      onClose={onStay}
+      width={460}
+      role="alertdialog"
+      slots={{ ...DIALOG_SLOTS, footer: `${error ? "mt-3 " : ""}${DIALOG_SLOTS.footer}` }}
+      actions={[
+        cancelAction(onStay, "Stay"),
+        dangerAction("Discard", onDiscard),
+        primaryAction("Done", onDone),
+      ]}
+    >
       {error && (
         <p
           role="alert"
-          className="mb-3 rounded border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-red-300"
+          className="mt-3 rounded border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-red-300"
         >
           {error}
         </p>
       )}
-      <div className="flex justify-end gap-2 font-sans text-xs">
-        <button
-          type="button"
-          onClick={onStay}
-          className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper"
-        >
-          Stay
-        </button>
-        <button
-          type="button"
-          onClick={onDiscard}
-          className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-danger/60 hover:text-paper"
-        >
-          Discard
-        </button>
-        <button
-          type="button"
-          onClick={onDone}
-          className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30"
-        >
-          Done
-        </button>
-      </div>
-    </ModalShell>
+    </ActionDialog>
   );
 }
 
@@ -320,29 +257,19 @@ export function ConflictReload({
   onKeep: () => void;
 }) {
   return (
-    <ModalShell label="File changed on disk" onClose={onKeep} width={460} role="alertdialog">
-      <p className="mb-1 font-serif text-lg font-semibold text-paper">File changed on disk</p>
-      <p className="mb-5 text-sm text-muted">
-        “{name}” changed outside ViewRight while you have unsaved edits. Reload from disk to discard
-        your edits, or keep your version and ignore the on-disk change.
-      </p>
-      <div className="flex justify-end gap-2 font-sans text-xs">
-        <button
-          type="button"
-          onClick={onKeep}
-          className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper"
-        >
-          Keep my changes
-        </button>
-        <button
-          type="button"
-          onClick={onReload}
-          className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-danger/60 hover:text-paper"
-        >
-          Reload from disk
-        </button>
-      </div>
-    </ModalShell>
+    <ActionDialog
+      title="File changed on disk"
+      ariaLabel="File changed on disk"
+      description={`“${name}” changed outside ViewRight while you have unsaved edits. Reload from disk to discard your edits, or keep your version and ignore the on-disk change.`}
+      onClose={onKeep}
+      width={460}
+      role="alertdialog"
+      slots={DIALOG_SLOTS}
+      actions={[
+        cancelAction(onKeep, "Keep my changes"),
+        dangerAction("Reload from disk", onReload),
+      ]}
+    />
   );
 }
 
@@ -366,11 +293,15 @@ export function OpenUrlDialog({
     onOpen(trimmed);
   };
   return (
-    <ModalShell label="Open URL" onClose={onCancel} width={460}>
-      <p className="mb-1 font-serif text-lg font-semibold text-paper">Open URL</p>
-      <p className="mb-4 text-sm text-muted">
-        Open a localhost preview, web URL, or local file in a ViewRight tab.
-      </p>
+    <ActionDialog
+      title="Open URL"
+      ariaLabel="Open URL"
+      description="Open a localhost preview, web URL, or local file in a ViewRight tab."
+      onClose={onCancel}
+      width={460}
+      slots={{ ...DIALOG_SLOTS, footer: `mt-5 ${DIALOG_SLOTS.footer}` }}
+      actions={[cancelAction(onCancel), primaryAction("Open", submit)]}
+    >
       <input
         value={value}
         aria-invalid={!!error}
@@ -383,7 +314,7 @@ export function OpenUrlDialog({
           if (e.key === "Enter") submit();
           if (e.key === "Escape") onCancel();
         }}
-        className={`vr-focus w-full rounded border bg-ink px-3 py-2 font-mono text-sm text-paper focus:border-copper ${error ? "border-danger/70" : "border-line"}`}
+        className={`vr-focus mt-4 w-full rounded border bg-ink px-3 py-2 font-mono text-sm text-paper focus:border-copper ${error ? "border-danger/70" : "border-line"}`}
         placeholder="e.g. localhost:5173 or D:\Docs\file.md"
       />
       {error && (
@@ -409,47 +340,31 @@ export function OpenUrlDialog({
           </div>
         </div>
       )}
-      <div className="mt-5 flex justify-end gap-2 font-sans text-xs">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          onClick={submit}
-          className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30"
-        >
-          Open
-        </button>
-      </div>
-    </ModalShell>
+    </ActionDialog>
   );
 }
 
 export function AppErrorNotice({ message, onClose }: { message: string; onClose: () => void }) {
   return (
-    <ModalShell label="Couldn’t open that" onClose={onClose} width={560} align="top">
-      <div className="flex items-start gap-3">
-        <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-copper/40 font-sans text-sm text-copper-hi">
-          !
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="font-serif text-lg font-semibold text-paper">Couldn’t open that</p>
-          <p className="mt-1 text-sm text-muted">{message}</p>
-        </div>
-        <button
-          type="button"
-          aria-label="Close error"
-          title="Close error"
-          onClick={onClose}
-          className="vr-press vr-focus flex h-8 w-8 shrink-0 items-center justify-center rounded font-sans text-sm text-muted hover:bg-ink/40 hover:text-paper"
-        >
-          ×
-        </button>
-      </div>
-    </ModalShell>
+    <ActionDialog
+      title="Couldn’t open that"
+      ariaLabel="Couldn’t open that"
+      description={message}
+      onClose={onClose}
+      width={560}
+      align="top"
+      slots={{ ...DIALOG_SLOTS, root: `relative ${DIALOG_SLOTS.root}`, overlay: `${DIALOG_SLOTS.overlay} pt-24`, footer: "hidden" }}
+      actions={[]}
+    >
+      <button
+        type="button"
+        aria-label="Close error"
+        title="Close error"
+        onClick={onClose}
+        className="vr-press vr-focus absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded font-sans text-sm text-muted hover:bg-ink/40 hover:text-paper"
+      >
+        ×
+      </button>
+    </ActionDialog>
   );
 }

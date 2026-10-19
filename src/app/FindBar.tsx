@@ -3,6 +3,7 @@ import { CaretDown } from "@phosphor-icons/react/dist/icons/CaretDown";
 import { CaretUp } from "@phosphor-icons/react/dist/icons/CaretUp";
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/icons/MagnifyingGlass";
 import { Swap } from "@phosphor-icons/react/dist/icons/Swap";
+import { isValidSearchRegex } from "../documents/searchUtils";
 import type { SearchOptions, SearchProvider, SearchResult } from "../documents/types";
 
 interface FindBarProps {
@@ -51,6 +52,7 @@ export function FindBar({
   const [showReplace, setShowReplace] = useState(initialReplaceMode);
   const [matchCase, setMatchCase] = useState(false);
   const [wholeWord, setWholeWord] = useState(false);
+  const [regex, setRegex] = useState(false);
 
   const queryInputRef = useRef<HTMLInputElement>(null);
   const replaceInputRef = useRef<HTMLInputElement>(null);
@@ -58,6 +60,9 @@ export function FindBar({
   const canReplace = !!provider?.canReplace;
   const showCaseToggle = !!provider?.supportsMatchCase;
   const showWordToggle = !!provider?.supportsWholeWord;
+  const showRegexToggle = !!provider?.supportsRegex;
+  const regexActive = regex && showRegexToggle;
+  const regexInvalid = regexActive && query !== "" && !isValidSearchRegex(query);
 
   // Focus + select the query field the moment the bar opens, so keystrokes after Ctrl+F land in the
   // search box, not the document body. useLayoutEffect (not useEffect) runs synchronously before
@@ -87,11 +92,21 @@ export function FindBar({
       if (e.key === "Escape") {
         e.preventDefault();
         onClose();
+      } else if (
+        e.altKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.shiftKey &&
+        e.code === "KeyR" &&
+        showRegexToggle
+      ) {
+        e.preventDefault();
+        setRegex((v) => !v);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
+  }, [onClose, showRegexToggle]);
 
   // Run find when the query or the options change. Provider returns the authoritative
   // {count, activeIndex}; we never compute the active index locally. Non-empty queries are
@@ -99,9 +114,13 @@ export function FindBar({
   useEffect(() => {
     if (!provider) return;
     let current = true;
-    const opts: SearchOptions = { matchCase, wholeWord };
+    const opts: SearchOptions = { matchCase, wholeWord, regex: regexActive };
     const run = async () => {
-      const res = await provider.find(query, opts);
+      // An invalid pattern matches nothing: clear provider highlights via an empty query.
+      const res =
+        regexActive && query && !isValidSearchRegex(query)
+          ? await provider.find("", opts)
+          : await provider.find(query, opts);
       if (current) setResult(query ? res : EMPTY);
     };
     if (!query) {
@@ -115,7 +134,7 @@ export function FindBar({
       current = false;
       clearTimeout(t);
     };
-  }, [query, provider, matchCase, wholeWord]);
+  }, [query, provider, matchCase, wholeWord, regexActive]);
 
   // Providers can change their match set without a FindBar action (document undo/redo, external
   // reconciliation). Keep displayed provider-owned count/index synchronized with those changes.
@@ -155,7 +174,9 @@ export function FindBar({
   };
 
   const resultStatus =
-    result.count > 0
+    regexInvalid
+      ? "Invalid regular expression"
+      : result.count > 0
       ? `Match ${result.activeIndex + 1} of ${result.count}`
       : query.trim()
         ? "No matches"
@@ -178,29 +199,29 @@ export function FindBar({
   // Shared inner field: rounded capsule on the recessed ink surface, copper hairline while any
   // control inside is focused (the inputs themselves stay outline-free).
   const fieldCls =
-    "flex h-8 min-w-[120px] flex-1 basis-[160px] items-center gap-2 rounded-full border border-transparent bg-ink/40 pl-3 pr-2 transition-colors focus-within:border-copper/60";
+    "flex h-8 min-w-[120px] flex-1 basis-[160px] items-center gap-2 rounded-full border border-transparent bg-ink/70 pl-3 pr-2 transition-colors focus-within:border-copper/60";
   const inputCls =
-    "min-w-0 flex-1 bg-transparent text-[13px] text-paper outline-none placeholder:text-muted-2";
+    "min-w-0 flex-1 bg-transparent text-chrome-md text-paper outline-none placeholder:text-muted-2";
   const iconBtnCls = (on: boolean, disabled = false) =>
-    `vr-press vr-focus flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] ${
+    `vr-press vr-focus flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-chrome-xs ${
       on
         ? "bg-copper/[0.14] text-copper-hi"
         : disabled
-          ? "text-muted opacity-40"
+          ? "text-vr-disabled"
           : "text-muted hover:bg-ink/40 hover:text-paper"
     }`;
   const pillBtnCls =
-    "vr-press vr-focus flex h-8 shrink-0 items-center justify-center rounded-full px-3 text-[12px] font-medium";
+    "vr-press vr-focus flex h-8 shrink-0 items-center justify-center rounded-full px-3 text-chrome-sm font-medium";
 
   return (
     <div
       data-vr-find-placement={placement}
       role="search"
       aria-label="Find in document"
-      className="no-print relative flex w-full max-w-full flex-col gap-2 font-sans text-[13px] select-none"
+      className="no-print relative flex w-full max-w-full flex-col gap-2 font-sans text-chrome-md select-none"
     >
       <div className="vr-capsule min-h-11 flex-wrap gap-1 px-1.5 py-1">
-        <div className={fieldCls}>
+        <div className={`${fieldCls}${regexInvalid ? " !border-red-500/70" : ""}`}>
           <MagnifyingGlass
             size={14}
             weight="regular"
@@ -214,6 +235,7 @@ export function FindBar({
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleQueryKeyDown}
             aria-label="Find text"
+            aria-invalid={regexInvalid}
             placeholder="Find..."
             list="vr-find-history"
             className={inputCls}
@@ -223,11 +245,15 @@ export function FindBar({
               <option key={q} value={q} />
             ))}
           </datalist>
-          <span className="shrink-0 whitespace-nowrap pl-1 text-[11px] text-muted tabular-nums">
-            {result.count > 0 ? `${result.activeIndex + 1} / ${result.count}` : "0 / 0"}
+          <span className="shrink-0 whitespace-nowrap pl-1 text-chrome-xs text-muted tabular-nums">
+            {regexInvalid
+              ? "Invalid"
+              : result.count > 0
+                ? `${result.activeIndex + 1} / ${result.count}`
+                : "0 / 0"}
           </span>
         </div>
-        {(showCaseToggle || showWordToggle) && (
+        {(showCaseToggle || showWordToggle || showRegexToggle) && (
           <div className="flex shrink-0 items-center gap-0.5">
             {showCaseToggle && (
               <button
@@ -253,6 +279,19 @@ export function FindBar({
                 W
               </button>
             )}
+            {showRegexToggle && (
+              <button
+                type="button"
+                onClick={() => setRegex((v) => !v)}
+                aria-label="Regex"
+                aria-pressed={regex}
+                aria-keyshortcuts="Alt+R"
+                className={iconBtnCls(regex)}
+                title="Regular expression (Alt+R)"
+              >
+                .*
+              </button>
+            )}
           </div>
         )}
         {canCrossDoc && onScopeChange && (
@@ -261,7 +300,7 @@ export function FindBar({
             onClick={() => onScopeChange(scope === "current" ? "all" : "current")}
             aria-label={scope === "all" ? "Searching all tabs" : "Search this tab only"}
             aria-pressed={scope === "all"}
-            className={`${iconBtnCls(scope === "all")} w-auto px-2 text-[11px]`}
+            className={`${iconBtnCls(scope === "all")} w-auto px-2 text-chrome-xs`}
             title={
               scope === "all"
                 ? "Searching all tabs — click to limit to this tab"
@@ -335,7 +374,7 @@ export function FindBar({
             onClick={() => void doReplace()}
             disabled={result.count === 0}
             title="Replace current match"
-            className={`${pillBtnCls} text-muted hover:bg-ink/40 hover:text-paper disabled:opacity-40 disabled:hover:bg-transparent`}
+            className={`${pillBtnCls} text-muted hover:bg-ink/40 hover:text-paper disabled:text-vr-disabled disabled:hover:bg-transparent`}
           >
             Replace
           </button>
@@ -344,7 +383,7 @@ export function FindBar({
             onClick={() => void doReplaceAll()}
             disabled={result.count === 0}
             title="Replace all matches"
-            className={`${pillBtnCls} bg-copper text-white hover:bg-copper/90 disabled:opacity-40`}
+            className={`${pillBtnCls} bg-copper text-white hover:bg-copper/90 disabled:bg-panel-2 disabled:text-vr-disabled`}
           >
             All
           </button>

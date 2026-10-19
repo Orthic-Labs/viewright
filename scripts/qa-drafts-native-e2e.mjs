@@ -10,6 +10,8 @@ import {
   mouseMove,
   waitFor,
   waitForAnimationFrames,
+  keyTap,
+  insertText,
 } from "./qa-browser-functional-helpers.mjs";
 import { installNativeHost } from "./qa-native-host.mjs";
 import { workflowActions } from "./qa-workflow-actions.mjs";
@@ -176,7 +178,7 @@ function tools(cdp, ui, host) {
     );
     await mouseClick(cdp, point.x, point.y);
     await key(cdp, "End", "End", 35);
-    await cdp.send("Input.insertText", { text });
+    await insertText(cdp, text);
     await until(
       "outside edit rendered",
       `document.querySelector('${ACTIVE} .ProseMirror h1')?.textContent.endsWith(${J(text)})`,
@@ -545,15 +547,8 @@ export async function runDraftNativeInterrupts(cdp, navigate) {
         `(() => { const f = ${safe}; const e = f.contentDocument.querySelector('.ProseMirror'); e.focus(); const a = f.getBoundingClientRect(), b = e.getBoundingClientRect(); return {x: a.left + b.left + 10, y: a.top + b.top + b.height / 2}; })()`,
       );
       await mouseClick(cdp, caret.x, caret.y);
-      await cdp.send("Input.dispatchKeyEvent", {
-        type: "keyDown",
-        key: "a",
-        code: "KeyA",
-        commands: ["selectAll"],
-        modifiers: process.platform === "darwin" ? 4 : 2,
-      });
-      await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA" });
-      await cdp.send("Input.insertText", { text: "html-draft-text" });
+      await keyTap(cdp, { key: "a", code: "KeyA", commands: ["selectAll"], modifiers: process.platform === "darwin" ? 4 : 2 });
+      await insertText(cdp, "html-draft-text");
       await t.until(
         "HTML draft typed",
         `${safe}?.contentDocument?.querySelector('.ProseMirror')?.textContent === "html-draft-text"`,
@@ -759,7 +754,7 @@ export async function runDraftNativeWriteRaces(cdp, navigate) {
         "editor focused while write held",
         `!!document.activeElement?.closest('${ACTIVE} .cm-content')`,
       );
-      await cdp.send("Input.insertText", { text: " typed-B" });
+      await insertText(cdp, " typed-B");
       await t.until("marker B typed during hold", `${EDITOR_TEXT}==="typed-A typed-B"`);
       await host.release("cmd:write_document");
       await host.wait("held write landed", `n.files[${J(TXT)}]==="typed-A"`);
@@ -807,7 +802,7 @@ export async function runDraftNativeWriteRaces(cdp, navigate) {
         await ui.click('button[aria-label="Toggle source"]');
       await t.until("html source editor", `!!document.querySelector('${ACTIVE} .cm-content')`);
       await ui.click(`${ACTIVE} .cm-content`);
-      await cdp.send("Input.insertText", { text: "<!-- edit -->" });
+      await insertText(cdp, "<!-- edit -->");
       await t.until("html edit marks dirty", DIRTY);
       const base = await reads(host);
       await host.gate("cmd:write_document");
@@ -845,7 +840,7 @@ export async function runDraftNativeWriteRaces(cdp, navigate) {
         `(()=>{const r=document.querySelector('${ACTIVE} .paged-editor__pages').getBoundingClientRect();return {x:r.left+120,y:r.top+120}})()`,
       );
       await mouseClick(cdp, point.x, point.y);
-      await cdp.send("Input.insertText", { text });
+      await insertText(cdp, text);
       await t.until("DOCX edit marks the tab dirty", DIRTY);
     };
     await ui.button("New", "aside");
@@ -909,7 +904,7 @@ async function dirtyPdf(cdp, ui, t, text) {
     "PDF text draft",
     `!!document.querySelector('.freeTextEditor [contenteditable="true"]')`,
   );
-  await cdp.send("Input.insertText", { text });
+  await insertText(cdp, text);
   await ui.click('[aria-label="Add text"]');
   await t.until("PDF annotation marks the tab dirty", DIRTY);
 }
@@ -995,7 +990,7 @@ export async function runDraftNativePdfSaves(cdp, navigate) {
   };
   const typePassword = async (ui, password) => {
     await ui.click('[aria-label="PDF password"]');
-    await cdp.send("Input.insertText", { text: password });
+    await insertText(cdp, password);
   };
   await withHost(cdp, navigate, LOCKED_CONFIG, async (host, ui) => {
     const t = tools(cdp, ui, host);

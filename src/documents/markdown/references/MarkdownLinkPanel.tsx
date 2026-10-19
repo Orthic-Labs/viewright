@@ -240,9 +240,9 @@ export function MarkdownLinkPanel({
         onOpenSource={onOpenSource}
         onCancel={onClose}
       />
-      {loading && <p className="px-3 text-[11px] text-muted-2">Indexing local files…</p>}
+      {loading && <p className="px-3 text-chrome-xs text-muted-2">Indexing local files…</p>}
       {folderError && (
-        <p role="alert" className="px-3 text-[11px] text-red-300">
+        <p role="alert" className="px-3 text-chrome-xs text-red-300">
           {folderError}
         </p>
       )}

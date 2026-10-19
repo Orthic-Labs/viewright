@@ -1,4 +1,5 @@
 import { listen } from "@tauri-apps/api/event";
+import { isTauri } from "@rightkit/platform-ui";
 
 export interface NativeDropPosition {
   x: number;
@@ -26,9 +27,7 @@ type NativeDropTarget = {
 const targets = new Set<NativeDropTarget>();
 const CLAIM_TIMEOUT_MS = 4_000;
 
-export function isTauriRuntime(): boolean {
-  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-}
+export const isTauriRuntime = isTauri;
 
 export function normalizeDropPath(path: string): string {
   const normalized = path.replace(/\\/g, "/");

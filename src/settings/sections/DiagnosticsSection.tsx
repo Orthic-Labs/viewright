@@ -85,7 +85,7 @@ export function DiagnosticsSection() {
           Clear log
         </button>
       </div>
-      <div className="max-h-72 overflow-auto rounded border border-line bg-ink/40 p-2 font-mono text-[11px] leading-relaxed text-muted-2 select-text">
+      <div className="max-h-72 overflow-auto rounded border border-line bg-ink/40 p-2 font-mono text-chrome-xs leading-relaxed text-muted-2 select-text">
         {log.length === 0 ? (
           <p className="text-muted-2">No diagnostics recorded yet.</p>
         ) : (

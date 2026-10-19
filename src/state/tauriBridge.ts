@@ -7,6 +7,8 @@ import {
   type ViewMeta,
 } from "../documents/types";
 import { createViewRightTauriClient } from "@rightkit/tauri";
+import { isTauri } from "@rightkit/platform-ui";
+import { createShell, type Shell } from "@rightkit/tauri-shell";
 
 // Browser-QA fixture modules load on demand. Every call site sits behind `BROWSER_QA_BUILD` (a
 // build-time constant), so production builds fold the guard to `false`, drop these dynamic imports,
@@ -17,8 +19,13 @@ const loadQaDocx = () => import("./browserQaDocx");
 const loadQaPdf = () => import("./browserQaPdf");
 
 /** True when running inside the Tauri webview (vs. plain `vite dev` in a browser). */
-function inTauri(): boolean {
-  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+const inTauri = isTauri;
+
+let shell: Shell | null = null;
+/** The one `@rightkit/tauri-shell` client (menu state, window actions, recovery). Native webview only. */
+export function getShell(): Shell {
+  shell ??= createShell();
+  return shell;
 }
 
 /**
@@ -426,7 +433,7 @@ export async function openExternal(url: string): Promise<void> {
     window.open(opened, "_blank", "noopener");
     return;
   }
-  await invoke("open_external", { url: opened });
+  await invoke("rk_shell_open_external", { url: opened });
 }
 
 export async function editImageExternal(path: string): Promise<void> {
@@ -673,27 +680,30 @@ export async function qaReloadPdfBytes(path: string): Promise<Uint8Array | null>
   return (await loadQaPdf()).qaCurrentPdfBytes(path);
 }
 
-/** Open native WebView devtools. Callers must enforce HTML-only product scope because native API
- *  inspects whole app WebView. No-op outside Tauri / on any rejection. */
-export async function openDevtools(): Promise<void> {
-  if (!inTauri()) return;
-  try {
-    await invoke("open_devtools");
-  } catch {
-    /* devtools unavailable (e.g. feature stripped) — non-fatal */
-  }
+/** Token of the interactive HTML preview that currently owns DevTools (the active tab's frame), or
+ *  null. Set by the HTML preview frame; DevTools opens exactly that registered document. */
+let inspectableHtmlToken: string | null = null;
+
+export function setInspectableHtmlPreview(token: string | null): void {
+  inspectableHtmlToken = token;
 }
 
-/** macOS WebKit handles Cmd+Option+I natively before shell JavaScript. Scope that accelerator to an
- * HTML preview iframe's focus lifetime; other platforms already honor frontend routing. */
-export async function setDevtoolsShortcutScope(enabled: boolean): Promise<void> {
-  if (!inTauri()) return;
-  try {
-    await invoke("set_devtools_shortcut_scope", { enabled });
-  } catch {
-    /* native scope control is best-effort outside macOS */
-  }
+/** Clear the DevTools owner, but only if `token` still owns it (a newer frame may have replaced it). */
+export function releaseInspectableHtmlPreview(token: string): void {
+  if (inspectableHtmlToken === token) inspectableHtmlToken = null;
 }
+
+/** Open DevTools for the opened HTML document: the same registered preview loads in a separate
+ *  content window that has no IPC, and the shell opens that window's inspector (decision D2). The
+ *  main webview is never inspectable. No-op without an active HTML preview or outside Tauri. */
+export async function openDevtools(): Promise<void> {
+  const token = inspectableHtmlToken;
+  if (!token || (BROWSER_QA_BUILD && isBrowserQaMode()) || !inTauri()) return;
+  await invoke("open_html_devtools", { token });
+}
+
+/** No-op: the macOS inspect-accelerator scope command was removed with the shell port (viewright#375). */
+export async function setDevtoolsShortcutScope(_enabled: boolean): Promise<void> {}
 
 export async function revealInFileExplorer(path: string): Promise<void> {
   if ((BROWSER_QA_BUILD && isBrowserQaMode()) || !inTauri()) return;
@@ -713,7 +723,9 @@ export type ClipboardContent =
 export async function readClipboardContent(): Promise<ClipboardContent> {
   if (!inTauri()) return { kind: "empty" };
   try {
-    return (await invoke<ClipboardContent>("read_clipboard_content")) ?? { kind: "empty" };
+    // The shell's typed item: files and images are already broker-granted; `none` is our `empty`.
+    const item = await invoke<ClipboardContent | { kind: "none" }>("rk_shell_clipboard_item");
+    return !item || item.kind === "none" ? { kind: "empty" } : item;
   } catch {
     return { kind: "empty" };
   }
@@ -847,17 +859,18 @@ export async function purgeUserPaths(): Promise<void> {
 
 export async function saveSetupRecovery(snapshot: string): Promise<void> {
   if (!inTauri()) return;
-  await invoke("save_setup_recovery", { snapshot });
+  await getShell().recovery.save(snapshot);
 }
 
 export async function loadSetupRecovery(): Promise<string | null> {
   if (!inTauri()) return null;
-  return invoke<string | null>("load_setup_recovery");
+  const snapshot = await getShell().recovery.load<unknown>();
+  return snapshot == null ? null : typeof snapshot === "string" ? snapshot : JSON.stringify(snapshot);
 }
 
 export async function clearSetupRecovery(): Promise<void> {
   if (!inTauri()) return;
-  await invoke("clear_setup_recovery");
+  await getShell().recovery.clear();
 }
 
 /** SQLite mirror read for durable settings (V-I). Returns null outside Tauri, when the key has
@@ -928,7 +941,7 @@ export function installExternalLinkGuard(): void {
     const href = url == null ? "" : String(url);
     if (href === "" || href === "about:blank") return native(url as string, target, features);
     if (!inTauri()) return native(url as string, target, features);
-    void invoke("open_external", { url: toOpenableUrl(href) }).catch(() => {
+    void invoke("rk_shell_open_external", { url: toOpenableUrl(href) }).catch(() => {
       // Best-effort guard interception; never make a blocked popup crash the caller.
     });
     return null;

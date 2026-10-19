@@ -1,16 +1,16 @@
 import legalContract from "../generated/legal-contract.json";
 import legalManifest from "../../legal/legal-manifest.json";
+import {
+  createAcceptanceReceipt,
+  needsLegalAcceptance,
+  type LegalManifest,
+} from "@rightkit/legal";
 import type { Settings } from "../settings/settings";
 
 export const REQUIRED_LEGAL_ACCEPTANCE_VERSION = legalContract.acceptanceVersion;
 export const LEGAL_MATERIAL_SHA256 = legalContract.materialSha256;
 
 export type LegalEligibilityBasis = NonNullable<Settings["legalEligibilityBasis"]>;
-
-export interface LegalGateDocumentLink {
-  title: string;
-  url: string;
-}
 
 // The manifest's suite-wide document titles ("Right Suite Desktop License v1.0
 // Ownership Notice") are too long for the gate's compact document list — these
@@ -32,12 +32,37 @@ const GATE_DOCUMENT_SHORT_TITLES: Partial<Record<string, string>> = {
  * privacy_notice lives at /privacy/, not /legal/privacy/) or a title change
  * propagates automatically instead of drifting out of sync with the gate.
  */
-export const LEGAL_GATE_DOCUMENTS: LegalGateDocumentLink[] = legalManifest.documents
-  .filter((document) => document.role !== "third_party_notices")
-  .map((document) => ({
-    title: GATE_DOCUMENT_SHORT_TITLES[document.role] ?? document.title,
-    url: document.publicUrl,
-  }));
+export interface LegalGateDocumentLink {
+  title: string;
+  url: string;
+}
+
+function manifestLinks(
+  shortTitles: Partial<Record<string, string>>,
+  excludeRoles: string[] = [],
+): LegalGateDocumentLink[] {
+  return legalManifest.documents
+    .filter((document) => !excludeRoles.includes(document.role))
+    .map((document) => ({
+      title: shortTitles[document.role] ?? document.title,
+      url: document.publicUrl,
+    }));
+}
+
+export const LEGAL_GATE_DOCUMENTS: LegalGateDocumentLink[] = manifestLinks(
+  GATE_DOCUMENT_SHORT_TITLES,
+  ["third_party_notices"],
+);
+
+/** Permanent legal links in Settings → About: every manifest document, with About's short names. */
+export const LEGAL_ABOUT_LINKS: LegalGateDocumentLink[] = manifestLinks({
+  license: "Ownership Notice",
+  eula: "EULA",
+  acceptable_use: "Acceptable Use",
+  product_schedule: "Product Schedule",
+  privacy_notice: "Privacy",
+  third_party_notices: "Third-party Notices",
+});
 
 function acceptedAtIsCanonicalUtc(value: unknown): value is string {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) {
@@ -53,11 +78,26 @@ function acceptedAtIsCanonicalUtc(value: unknown): value is string {
  *  by scripts/sync-legal-acceptance-contract.mjs), the timestamp is a
  *  canonical UTC instant, and an eligibility basis was recorded. */
 export function legalAcceptanceCurrent(settings: Settings): boolean {
-  return (
-    settings.legalAcceptanceVersion === REQUIRED_LEGAL_ACCEPTANCE_VERSION &&
-    acceptedAtIsCanonicalUtc(settings.legalAcceptedAt) &&
-    (settings.legalEligibilityBasis === "individual" ||
-      settings.legalEligibilityBasis === "enterprise") &&
-    settings.legalMaterialSha256 === LEGAL_MATERIAL_SHA256
-  );
+  const basis = settings.legalEligibilityBasis;
+  if (
+    !acceptedAtIsCanonicalUtc(settings.legalAcceptedAt) ||
+    (basis !== "individual" && basis !== "enterprise") ||
+    settings.legalMaterialSha256 !== LEGAL_MATERIAL_SHA256
+  ) {
+    return false;
+  }
+  // The stored acceptance is the flat settings fields, not a document-level receipt. Material
+  // hash equality (above) proves the agreed documents are unchanged, so the receipt is rebuilt from
+  // the manifest carrying the STORED acceptance version, and the package gate checks schema,
+  // app key and version against the manifest.
+  const manifest = legalManifest as unknown as LegalManifest;
+  const receipt = {
+    ...createAcceptanceReceipt(manifest, {
+      acceptedAt: settings.legalAcceptedAt,
+      surface: "first_run",
+      eligibilityBasis: basis,
+    }),
+    acceptanceVersion: settings.legalAcceptanceVersion,
+  };
+  return !needsLegalAcceptance(manifest, receipt);
 }

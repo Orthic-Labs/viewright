@@ -17,7 +17,7 @@ import {
 import { mkdir } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { spawn, spawnSync } from "node:child_process";
+import { spawnOwnedProcess, stopOwnedProcess } from "@rightkit/qa";
 import { tmpdir } from "node:os";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -27,7 +27,6 @@ const DEFAULT_REPEATS = 3;
 const DEFAULT_LATE_PAGE = 90;
 const DEFAULT_TIMEOUT_MS = 120_000;
 const POLL_MS = 200;
-const STOP_GRACE_MS = 5_000;
 export const INTERNAL_TEST_TEMP = process.platform === "darwin" ? "/private/tmp" : tmpdir();
 
 function usage() {
@@ -380,64 +379,6 @@ export function artifactCandidates(execution) {
   return [...new Set([execution.artifactPath, ...managedArtifactPaths(execution.runId)])];
 }
 
-function waitForExit(child, timeoutMs) {
-  return new Promise((resolveExit) => {
-    let settled = false;
-    const finish = (value) => {
-      if (settled) return;
-      settled = true;
-      resolveExit(value);
-    };
-    child.once("exit", (code, signal) => finish({ code, signal }));
-    setTimeout(() => finish(null), timeoutMs).unref?.();
-  });
-}
-
-export async function stopChild(child, graceMs = STOP_GRACE_MS) {
-  if (process.platform === "win32" && child.pid) {
-    spawnSync("taskkill.exe", ["/PID", String(child.pid), "/T", "/F"], {
-      stdio: "ignore",
-      windowsHide: true,
-    });
-    return;
-  }
-
-  const groupPid = child.__viewrightProcessGroup ? child.pid : null;
-  const signal = (value) => {
-    if (groupPid) {
-      try {
-        process.kill(-groupPid, value);
-        return;
-      } catch (error) {
-        // macOS may leave system-owned WebKit descendants in this process group after every owned
-        // benchmark process exits. EPERM means no process signalable by this runner remains.
-        if (error?.code !== "ESRCH" && error?.code !== "EPERM") throw error;
-      }
-    }
-    if (child.exitCode === null && child.signalCode === null) child.kill(value);
-  };
-  const groupAlive = () => {
-    if (!groupPid) return child.exitCode === null && child.signalCode === null;
-    try {
-      process.kill(-groupPid, 0);
-      return true;
-    } catch (error) {
-      if (error?.code === "ESRCH" || error?.code === "EPERM") return false;
-      throw error;
-    }
-  };
-
-  if (!groupAlive()) return;
-  signal("SIGTERM");
-  const deadline = Date.now() + graceMs;
-  while (groupAlive() && Date.now() < deadline) {
-    await new Promise((resolveWait) => setTimeout(resolveWait, 100));
-  }
-  if (!groupAlive()) return;
-  signal("SIGKILL");
-  await waitForExit(child, graceMs);
-}
-
 function launchEnv(execution) {
   const env = {
     ...process.env,
@@ -465,7 +406,7 @@ export async function runExecution({
   execution,
   launcher,
   timeoutMs,
-  spawnImpl = spawn,
+  spawnImpl = spawnOwnedProcess,
   read = readJsonl,
 }) {
   const artifactPaths = artifactCandidates(execution);
@@ -473,14 +414,15 @@ export async function runExecution({
   if (existingArtifact) {
     throw new Error(`Refusing to overwrite existing PDF benchmark evidence: ${existingArtifact}`);
   }
-  const child = spawnImpl(process.execPath, [launcher, execution.fixture.path], {
+  const owned = spawnImpl(process.execPath, [launcher, execution.fixture.path], {
     cwd: ROOT,
     env: launchEnv(execution),
-    stdio: "inherit",
-    detached: process.platform !== "win32",
+    stdio: "pipe",
     windowsHide: true,
   });
-  child.__viewrightProcessGroup = process.platform !== "win32";
+  const child = owned.child;
+  child.stdout?.pipe(process.stdout, { end: false });
+  child.stderr?.pipe(process.stderr, { end: false });
   const childFailure = new Promise((_, reject) => {
     child.once("error", (error) =>
       reject(new Error(`PDF benchmark launcher failed: ${error.message}`)),
@@ -493,7 +435,7 @@ export async function runExecution({
   let onSigterm;
   const interrupted = new Promise((_, reject) => {
     const interrupt = (signal) => {
-      void stopChild(child).finally(() =>
+      void stopOwnedProcess(owned).finally(() =>
         reject(new Error(`PDF benchmark interrupted by ${signal}`)),
       );
     };
@@ -539,7 +481,7 @@ export async function runExecution({
   } finally {
     process.removeListener("SIGINT", onSigint);
     process.removeListener("SIGTERM", onSigterm);
-    await stopChild(child);
+    await stopOwnedProcess(owned);
   }
 }
 

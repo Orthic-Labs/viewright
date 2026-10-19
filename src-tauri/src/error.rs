@@ -24,8 +24,6 @@ pub enum ViewRightError {
     Encoding(String),
     /// The source changed after it was opened and before an in-place save committed.
     WriteConflict(String),
-    /// The clipboard operation failed.
-    Clipboard(String),
     /// A dialog operation was cancelled or failed.
     Dialog(String),
     /// The filesystem watcher could not be armed or torn down.
@@ -48,7 +46,6 @@ impl std::fmt::Display for ViewRightError {
             Self::Io(m) => write!(f, "I/O error: {m}"),
             Self::Encoding(m) => write!(f, "encoding error: {m}"),
             Self::WriteConflict(m) => write!(f, "write conflict: {m}"),
-            Self::Clipboard(m) => write!(f, "clipboard error: {m}"),
             Self::Dialog(m) => write!(f, "dialog error: {m}"),
             Self::Watch(m) => write!(f, "watch error: {m}"),
             Self::Keyring(m) => write!(f, "secure storage error: {m}"),

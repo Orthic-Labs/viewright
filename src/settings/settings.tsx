@@ -1,4 +1,5 @@
-import { applyTokens } from "@rightkit/theme";
+import { applyTokens, isHex, mix, parseHex } from "@rightkit/theme";
+import { systemPrefersDark } from "@rightkit/react-shell";
 import {
   createContext,
   useCallback,
@@ -13,7 +14,6 @@ import {
   ACCENT_PRESETS,
   DEFAULT_DARK,
   DEFAULT_LIGHT,
-  shade,
   THEMES,
   themeById,
   type ThemePreset,
@@ -43,6 +43,9 @@ export interface Settings {
   /** Full available width by default; a centred reading column is opt-in. */
   readingWidthMode: "full" | "column";
   contrast: "normal" | "high";
+  /** In-app motion override: "system" follows prefers-reduced-motion; "reduce"/"full" force it.
+   *  Applied as data-motion on the root (see applySettings). */
+  motion: "system" | "reduce" | "full";
   /** Soft-wrap long lines in the text editor (Notepad's Word Wrap). */
   wordWrap: boolean;
   /** Use the platform spellchecker on document-body editing surfaces. */
@@ -96,6 +99,7 @@ const DEFAULTS: Settings = {
   readingWidthPx: 700,
   readingWidthMode: "full",
   contrast: "normal",
+  motion: "system",
   wordWrap: true,
   spellcheck: true,
   formatOnSave: false,
@@ -187,6 +191,7 @@ function migrate(raw: string): Settings {
     Math.max(480, Number(merged.readingWidthPx) || DEFAULTS.readingWidthPx),
   );
   merged.readingWidthMode = merged.readingWidthMode === "column" ? "column" : "full";
+  merged.motion = merged.motion === "reduce" || merged.motion === "full" ? merged.motion : "system";
   return merged;
 }
 
@@ -218,14 +223,8 @@ function knownThemeId(id: unknown): string | null {
   return THEMES.some((t) => t.id === mapped) ? mapped : null;
 }
 
-function prefersDark(): boolean {
-  return (
-    typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches
-  );
-}
-
 export function resolveTheme(settings: Settings): ThemePreset {
-  if (settings.themeId === "auto") return themeById(prefersDark() ? DEFAULT_DARK : DEFAULT_LIGHT);
+  if (settings.themeId === "auto") return themeById(systemPrefersDark() ? DEFAULT_DARK : DEFAULT_LIGHT);
   return themeById(settings.themeId);
 }
 
@@ -247,14 +246,21 @@ export function resolveAccentColors(settings: Settings): { primary: string; seco
   };
 }
 
+/** Hover shade for an overridden accent: toward white in dark mode, toward black in light mode.
+ *  Mixing replaces the old flat +/-10% channel shift (t chosen to land within a few levels of it
+ *  for typical accents); non-hex values pass through unchanged as before. */
+function shiftAccent(color: string, dark: boolean): string {
+  if (!isHex(color)) return color;
+  return dark ? mix(color, "#FFFFFF", 0.25) : mix(color, "#000000", 0.17);
+}
+
 function rgbChannels(color: string): string {
-  const hex = /^#?([0-9a-f]{6})$/i.exec(color.trim());
-  if (hex) {
-    const n = Number.parseInt(hex[1], 16);
-    return `${(n >> 16) & 255} ${(n >> 8) & 255} ${n & 255}`;
+  if (isHex(color)) {
+    const { r, g, b } = parseHex(color);
+    return `${r} ${g} ${b}`;
   }
 
-  const rgb = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*[0-9.]+)?\)$/i.exec(color.trim());
+  const rgb = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*[0-9.]+)?\)$/i.exec(String(color).trim());
   if (rgb) return `${Number(rgb[1])} ${Number(rgb[2])} ${Number(rgb[3])}`;
 
   return "0 0 0";
@@ -274,7 +280,7 @@ function applySettings(settings: Settings) {
   const { primary, secondary } = resolveAccentColors(settings);
   const hasPrimaryOverride = settings.primaryAccentId != null || settings.customPrimary != null;
   const primaryHi = hasPrimaryOverride
-    ? shade(primary, theme.mode === "dark" ? 0.1 : -0.1)
+    ? shiftAccent(primary, theme.mode === "dark")
     : t.primaryHi;
 
   const vars: Record<string, string> = {
@@ -335,6 +341,7 @@ function applySettings(settings: Settings) {
   );
   lastAppliedVars = vars;
   root.setAttribute("data-theme", theme.mode);
+  root.setAttribute("data-motion", settings.motion);
   // Remember the ink color so index.html can paint it before the bundle loads (no white flash).
   if (previous?.["--ink"] !== vars["--ink"]) {
     try {

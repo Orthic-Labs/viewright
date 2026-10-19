@@ -1,24 +1,6 @@
-import { unified } from "unified";
-import remarkParse from "remark-parse";
-import remarkGfm from "remark-gfm";
-import remarkFrontmatter from "remark-frontmatter";
-import remarkMath from "remark-math";
-import remarkSmartypants from "remark-smartypants";
-import remarkRehype from "remark-rehype";
-import rehypeStringify from "rehype-stringify";
+import { renderMarkdownToHtml } from "@rightkit/doc-render";
 import { parseToTree } from "./parseMarkdown";
 import { nodeText } from "./semanticBlocks";
-
-// Mirrors the preview's remark plugins, then serializes to standalone HTML. Math nodes pass through
-// as their LaTeX text (no KaTeX in the export — keeps it dependency-light and self-contained).
-const htmlProcessor = unified()
-  .use(remarkParse)
-  .use(remarkGfm)
-  .use(remarkFrontmatter, ["yaml"])
-  .use(remarkMath)
-  .use(remarkSmartypants)
-  .use(remarkRehype)
-  .use(rehypeStringify);
 
 function escapeHtml(value: string): string {
   return value.replace(
@@ -27,6 +9,7 @@ function escapeHtml(value: string): string {
   );
 }
 
+// ViewRight's own export look; RightKit supplies only the Markdown-to-HTML body.
 const EXPORT_CSS = `
   :root { color-scheme: light dark; }
   body { max-width: 44rem; margin: 3rem auto; padding: 0 1.25rem; font-family: Georgia, "Times New Roman", serif; font-size: 18px; line-height: 1.7; color: #1a1a1a; }
@@ -44,7 +27,7 @@ const EXPORT_CSS = `
 
 /** Render Markdown source to a standalone, self-styled HTML document. */
 export function markdownToHtml(source: string, title = "Document"): string {
-  const body = String(htmlProcessor.processSync(source));
+  const body = markdownToHtmlFragment(source);
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -63,7 +46,7 @@ ${body}
 /** Render Markdown source to an HTML body fragment (no doctype/head/style) — for clipboard rich-text,
  *  where the paste target (email, docs, chat) applies its own styling to the semantic tags. */
 export function markdownToHtmlFragment(source: string): string {
-  return String(htmlProcessor.processSync(source));
+  return renderMarkdownToHtml(source, { parseOptions: { highlight: true } });
 }
 
 /** Strip Markdown to readable plain text (top-level blocks separated by blank lines). */

@@ -1,13 +1,13 @@
 // Right-click / "…" context menu for explorer tree rows (locations, listing entries, pinned rows)
 // and recent rows: Open, Reveal in Finder/File Explorer, Pin/Unpin, Copy Path.
-// Same chrome as the document tab menu (SidebarDocumentMenu): floating panel, modal dismiss,
-// compact MenuItems.
-import { useRef } from "react";
+// Same chrome as the document tab menu (SidebarDocumentMenu): the shell's ContextMenu with the
+// glass panel and compact rows.
+import { useMemo, useRef } from "react";
+import { ContextMenu, type MenuItem } from "@rightkit/react-shell/react";
 import { explorerReveal } from "../../../state/explorer";
 import { isMac } from "../../../platform";
-import { MenuItem, MenuSeparator } from "../SidebarPrimitives";
+import { compactMenuItemClass, menuPanelClass } from "../SidebarPrimitives";
 import { copyText } from "../SidebarPathUtils";
-import { floatingPanelStyle, useDismiss, useExitTransition } from "@rightkit/platform-ui/headless";
 
 export interface ExplorerRowMenuState {
   x: number;
@@ -36,74 +36,49 @@ export function ExplorerRowMenu({
   onTogglePin: (path: string) => void;
   onTogglePinDir: (path: string, label: string) => void;
 }) {
-  // Items run first and the menu closes after the action's promise settles (a double-click runs twice).
-  // A rejected action still rejects its own promise (unhandled, as before); a sync throw keeps the menu open.
-  const exit = useExitTransition({
-    closeAfter: "settled",
-    onActionWhileClosing: "run",
-    onSyncThrow: "propagate",
-    closeOn: "first-settled",
-    dismissWhilePending: "exit",
-    onClosed: onClose,
-  });
-  const closing = exit.closing;
-  const close = () => void exit.close();
-  const run = (fn: () => void | Promise<void>) => () => void exit.close(fn);
-  const scrimRef = useRef<HTMLDivElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  // Escape closes (window capture, stopPropagation only, also during the exit); outside click on the
-  // scrim and a context-menu gesture on the scrim close it.
-  useDismiss(() => close(), {
-    escape: true,
-    preventDefault: false,
-    outside: "click-target",
-    container: panelRef,
-    backdrop: scrimRef,
-    outsideContextMenu: true,
-    imeGuard: false,
-  });
-  const position = floatingPanelStyle({
-    x: menu.x,
-    y: menu.y,
-    width: 224,
-    estimatedHeight: 180,
-    viewportWidth: window.innerWidth,
-    viewportHeight: window.innerHeight,
-  });
+  // Callbacks (and menu.onOpen) change identity per render; items must not (exitMs treats a new
+  // items identity as a re-open), so run() reads the latest through a ref.
+  const cb = useRef({ onOpen: menu.onOpen, onTogglePin, onTogglePinDir });
+  cb.current = { onOpen: menu.onOpen, onTogglePin, onTogglePinDir };
+  const { path, name, isDir, pinned, canPin } = menu;
+  const hasOpen = !!menu.onOpen;
+  const items: MenuItem[] = useMemo(
+    () => [
+      ...(hasOpen ? [{ id: "open", label: "Open", run: () => cb.current.onOpen?.() }] : []),
+      { id: "reveal", label: isMac() ? "Reveal in Finder" : "Reveal in File Explorer", run: () => explorerReveal(path) },
+      ...(canPin
+        ? [
+            {
+              id: "pin",
+              label: pinned ? "Unpin" : "Pin",
+              run: () => (isDir ? cb.current.onTogglePinDir(path, name) : cb.current.onTogglePin(path)),
+            },
+          ]
+        : []),
+      { id: "copy-path", label: "Copy Path", separatorBefore: true, run: () => copyText(path) },
+    ],
+    [hasOpen, path, name, isDir, pinned, canPin],
+  );
 
   return (
-    <>
-      <div ref={scrimRef} className="no-print fixed inset-0 z-50" />
-      <div
-        ref={panelRef}
-        role="menu"
-        aria-label={`${menu.name} options`}
-        className={`vr-pop vr-pop-menu-tl${closing ? " vr-pop-exit" : ""} no-print vr-glass-panel fixed z-[55] overflow-x-hidden overflow-y-auto rounded-lg py-0.5`}
-        style={position}
-      >
-        {menu.onOpen && (
-          <MenuItem compact onClick={run(menu.onOpen)}>
-            Open
-          </MenuItem>
-        )}
-        <MenuItem compact onClick={run(() => explorerReveal(menu.path))}>
-          {isMac() ? "Reveal in Finder" : "Reveal in File Explorer"}
-        </MenuItem>
-        {menu.canPin && (
-          <MenuItem
-            compact
-            onClick={run(() =>
-              menu.isDir ? onTogglePinDir(menu.path, menu.name) : onTogglePin(menu.path),
-            )}
-          >
-            {menu.pinned ? "Unpin" : "Pin"}
-          </MenuItem>
-        )}
-        <MenuSeparator />
-        <MenuItem compact onClick={run(() => copyText(menu.path))}>
-          Copy Path
-        </MenuItem>
-      </div>
-    </>
+    <ContextMenu
+      x={menu.x}
+      y={menu.y}
+      items={items}
+      onClose={onClose}
+      label={`${menu.name} options`}
+      width={224}
+      itemAs="button"
+      showLead={false}
+      renderItem={(item) => item.label}
+      className={`${menuPanelClass} overflow-y-auto py-0.5`}
+      scrimClassName="no-print"
+      exitMs={80}
+      exitClassName="vr-pop-exit"
+      slots={{
+        item: `${compactMenuItemClass} [&.is-active]:bg-ink/50 [&.is-active]:text-paper`,
+        separator: "my-1 h-px bg-line",
+      }}
+    />
   );
 }

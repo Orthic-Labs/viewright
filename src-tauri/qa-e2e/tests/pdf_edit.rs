@@ -14,14 +14,25 @@
 
 #![cfg(any(target_os = "macos", windows))]
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 
 use rightkit_qa::control::{self, Control, LaunchSpec, Mode};
 use rightkit_qa::harness::{Harness, Scenario};
-use rightkit_qa::workspace::{self, QaWorkspace};
+use rightkit_qa::workspace::QaWorkspace;
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
+
+mod common;
+use common::*;
+
+const FAIL: Fail = Fail {
+    label: "PDF edit",
+    state_js: Some(r#"return JSON.stringify({editors: [...document.querySelectorAll('[data-pdf-inline-text-editor]')].map(e => e.dataset.draftKind + ':' + e.textContent), dirty: !!document.querySelector('[data-vr-tab-dirty-indicator]'), tab: document.querySelector('[data-vr-tab-path][aria-selected="true"]')?.getAttribute('data-vr-tab-path') ?? null, gate: !!document.querySelector('.rk-legal-gate'), editPressed: document.querySelector('[aria-label="Edit PDF text"]')?.getAttribute('aria-pressed') ?? null})"#),
+};
+
+fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
+    FAIL.fail(ctl, ws, sc, what, detail)
+}
 
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
@@ -34,227 +45,6 @@ const MOD: &str = if cfg!(windows) { "ctrl" } else { "cmd" };
 const EDITOR: &str = "[data-pdf-inline-text-editor]";
 const DIRTY: &str =
     "!!document.querySelector('[data-vr-tab-path][aria-selected=\"true\"] [data-vr-tab-dirty-indicator]')";
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
-}
-
-/// No real-app scenario may make macOS or Windows ask the user for file access. Everything the
-/// app is pointed at must sit in a temp directory on the internal disk: not Documents, Desktop,
-/// Downloads, iCloud Drive or other cloud storage, and not an external volume.
-fn refuse_prompting_path(what: &str, path: &Path) {
-    // Windows hands back verbatim paths (`\\\\?\\C:\\...`); compare the plain form.
-    let shown = path.to_string_lossy().replace('\\', "/");
-    let shown = shown.strip_prefix("//?/").unwrap_or(&shown).to_owned();
-    let lower = shown.to_lowercase();
-    let home = std::env::var("HOME")
-        .or_else(|_| std::env::var("USERPROFILE"))
-        .unwrap_or_default()
-        .replace('\\', "/")
-        .to_lowercase();
-    let mut banned: Vec<String> = vec![
-        "/volumes/".into(),
-        "/library/mobile documents".into(),
-        "/library/cloudstorage".into(),
-        "/onedrive".into(),
-        "/icloud".into(),
-    ];
-    if !home.is_empty() {
-        for folder in ["documents", "desktop", "downloads"] {
-            banned.push(format!("{home}/{folder}"));
-        }
-    }
-    if let Some(hit) = banned.iter().find(|b| lower.contains(b.as_str())) {
-        panic!("{what} is at {shown}, under a location that can raise a file-access prompt ({hit}); use a temp directory on the internal disk");
-    }
-    let temp = std::env::temp_dir()
-        .to_string_lossy()
-        .replace('\\', "/")
-        .to_lowercase();
-    let in_temp = lower.starts_with(temp.trim_end_matches('/'))
-        || lower.starts_with("/private/tmp/")
-        || lower.starts_with("/tmp/")
-        || lower.starts_with("/private/var/folders/")
-        || lower.starts_with("/var/folders/");
-    assert!(in_temp, "{what} is at {shown}, outside the temp directories; real-app scenarios keep every file there");
-}
-
-fn app_binary() -> PathBuf {
-    if let Some(p) = std::env::var_os("VIEWRIGHT_QA_BIN") {
-        return PathBuf::from(p);
-    }
-    // `rightkit cargo` owns the target directory; the test executable sits in `<target>/debug/deps`.
-    let exe = std::env::current_exe().expect("current test executable");
-    let debug = exe
-        .parent()
-        .and_then(Path::parent)
-        .expect("target/debug directory")
-        .to_path_buf();
-    debug.join(if cfg!(windows) {
-        "viewright.exe"
-    } else {
-        "viewright"
-    })
-}
-
-/// rightkit-qa canonicalises its paths to `\\?\C:\...` on Windows; WebView2 and the app take plain
-/// drive paths, so rewrite them (still inside the workspace home) as Pulse's QA does.
-#[cfg(windows)]
-fn plain_workspace(mut ws: QaWorkspace) -> QaWorkspace {
-    fn plain(path: &str) -> Option<String> {
-        path.strip_prefix(r"\\?\")
-            .filter(|rest| !rest.starts_with("UNC\\"))
-            .map(str::to_string)
-    }
-    if let Some(p) = plain(&ws.home.to_string_lossy()) {
-        ws.home = PathBuf::from(p);
-    }
-    if let Some(p) = plain(&ws.data_dir.to_string_lossy()) {
-        ws.data_dir = PathBuf::from(p);
-    }
-    for value in ws.env.values_mut() {
-        if let Some(p) = plain(value) {
-            *value = p;
-        }
-    }
-    ws
-}
-
-fn fresh_workspace(sc: &Scenario) -> QaWorkspace {
-    let ws = workspace::create(&sc.scratch("ws"), None, "viewright").expect("qa workspace");
-    #[cfg(windows)]
-    let ws = plain_workspace(ws);
-    // ViewRight and Tauri resolve cache/data directories through the Windows known-folder API,
-    // which expands `%USERPROFILE%\AppData\...` and fails when those folders do not exist in the
-    // isolated home (the app then exits: "user cache directory unavailable").
-    #[cfg(windows)]
-    for known in ["AppData\\Local", "AppData\\Roaming"] {
-        std::fs::create_dir_all(ws.home.join(known)).expect("known-folder directory in QA home");
-    }
-    ws
-}
-
-/// Last lines of the app's live log (stdout/stderr), which rightkit-qa keeps in the workspace home.
-fn app_log_tail(ws: &QaWorkspace, lines: usize) -> String {
-    let mut out = String::new();
-    for entry in std::fs::read_dir(&ws.home).into_iter().flatten().flatten() {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if name.starts_with("app-") && name.ends_with(".log") {
-            let text = std::fs::read_to_string(entry.path()).unwrap_or_default();
-            let all: Vec<&str> = text.lines().collect();
-            out.push_str(&all[all.len().saturating_sub(lines)..].join("\n"));
-        }
-    }
-    out
-}
-
-/// Screenshots are audit evidence only. Set VIEWRIGHT_QA_VISUAL=1 (`pnpm qa:native:visual`) to take them.
-fn visual_enabled() -> bool {
-    std::env::var("VIEWRIGHT_QA_VISUAL").map(|v| v == "1").unwrap_or(false)
-}
-
-/// Fails the scenario with the page's recent errors and the app log tail; a screenshot only when visual.
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    let shot_note = if visual_enabled() {
-        let shot = sc.dir().join("FAIL.png");
-        match ctl.screenshot_to(&shot) {
-            Ok(()) => {
-                sc.keep("failure", &shot);
-                shot.display().to_string()
-            }
-            Err(e) => format!("screenshot failed: {}", e.0),
-        }
-    } else {
-        "off (set VIEWRIGHT_QA_VISUAL=1 to capture)".to_string()
-    };
-    let errors = ctl
-        .eval("return (window.__qaErrors || []).slice(-20)")
-        .map(|v| v.to_string())
-        .unwrap_or_else(|e| format!("unreadable: {}", e.0));
-    let state = ctl
-        .eval("return JSON.stringify({editors: [...document.querySelectorAll('[data-pdf-inline-text-editor]')].map(e => e.dataset.draftKind + ':' + e.textContent), dirty: !!document.querySelector('[data-vr-tab-dirty-indicator]'), tab: document.querySelector('[data-vr-tab-path][aria-selected=\"true\"]')?.getAttribute('data-vr-tab-path') ?? null, gate: !!document.querySelector('.rk-legal-gate'), editPressed: document.querySelector('[aria-label=\"Edit PDF text\"]')?.getAttribute('aria-pressed') ?? null})")
-        .map(|v| v.to_string())
-        .unwrap_or_default();
-    panic!(
-        "PDF edit scenario failed at: {what}\n{detail}\nscreenshot: {shot_note}\nstate: {state}\nlast page errors: {errors}\napp log tail:\n{}",
-        app_log_tail(ws, 20)
-    );
-}
-
-/// Installs a recorder for page errors so a failure can report the last ~20 of them.
-const ERROR_RECORDER: &str = r#"
-if (!window.__qaErrors) {
-  window.__qaErrors = [];
-  const push = (kind, message) => {
-    window.__qaErrors.push(kind + ': ' + String(message).slice(0, 400));
-    if (window.__qaErrors.length > 20) window.__qaErrors.shift();
-  };
-  window.addEventListener('error', (e) => push('error', e.message));
-  window.addEventListener('unhandledrejection', (e) => push('rejection', (e.reason && e.reason.message) || e.reason));
-  const original = console.error;
-  console.error = function (...args) { push('console.error', args.map(String).join(' ')); return original.apply(console, args); };
-}
-return true;
-"#;
-
-/// Completes the first-run legal gate through the real UI (it shows in every debug build).
-fn accept_legal_gate(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
-    ctl.wait_eval(
-        "return !!document.querySelector('[data-vr-content-plane]') || !!document.querySelector('.rk-legal-gate')",
-        Duration::from_secs(60),
-    )
-    .unwrap_or_else(|e| fail(ctl, ws, sc, "app mount", &e.0));
-    let gated = ctl
-        .eval("return !!document.querySelector('.rk-legal-gate')")
-        .unwrap_or(Value::Null);
-    if gated == json!(true) {
-        for selector in [
-            ".rk-legal-gate input[type=\"radio\"][value=\"individual\"]",
-            ".rk-legal-gate input[type=\"checkbox\"]",
-        ] {
-            // The first click into a hidden WebView2 can be spent on activating the surface, so
-            // click until the control reports checked (never more than three real clicks).
-            let checked = format!("return document.querySelector('{selector}')?.checked === true");
-            let mut done = false;
-            for _ in 0..3 {
-                if ctl.eval(&checked).unwrap_or(Value::Null) == json!(true) {
-                    done = true;
-                    break;
-                }
-                ctl.click_selector(selector)
-                    .unwrap_or_else(|e| fail(ctl, ws, sc, selector, &e.0));
-                if ctl.wait_eval(&checked, Duration::from_secs(2)).is_ok() {
-                    done = true;
-                    break;
-                }
-            }
-            if !done {
-                fail(
-                    ctl,
-                    ws,
-                    sc,
-                    selector,
-                    "control never became checked after three clicks",
-                );
-            }
-        }
-        let agree = "return (() => { const b = [...document.querySelectorAll('.rk-legal-gate button')].find((x) => x.textContent.trim() === 'Agree & continue' && !x.disabled); if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()";
-        let point = ctl
-            .wait_eval(agree, Duration::from_secs(10))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, "Agree & continue enabled", &e.0));
-        let (x, y) = (
-            point[0].as_f64().unwrap_or(0.0),
-            point[1].as_f64().unwrap_or(0.0),
-        );
-        ctl.click(x, y, "left", 1)
-            .unwrap_or_else(|e| fail(ctl, ws, sc, "click Agree & continue", &e.0));
-    }
-    ctl.wait_eval("return !!document.querySelector('[data-vr-content-plane]') && !document.querySelector('.rk-legal-gate')", Duration::from_secs(30))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "workspace after legal gate", &e.0));
-}
 
 /// Screen point (viewport CSS px) of a PDF-space point on page 1, or null when it is not visible.
 /// The page slot is `slot.clientWidth` wide for `mediaWidth` PDF units (same mapping the app's own
@@ -365,7 +155,7 @@ fn editor_text_is(expected: &str) -> String {
 
 fn pdf_edit(h: &Harness) {
     h.scenario("pdf text edit saves through the real engine", "fast", &[PLATFORM], |sc| {
-        let ws = fresh_workspace(sc);
+        let ws = fresh_workspace(sc, "ws");
 
         // a. Copy the corpus PDF into the QA app home. rightkit-qa only lets env paths point inside it.
         let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/proof-text-50page.pdf");
@@ -376,7 +166,7 @@ fn pdf_edit(h: &Harness) {
         let doc_path = doc_dir.join("proof-text-50page.pdf");
         std::fs::copy(&fixture, &doc_path).unwrap_or_else(|e| panic!("copy fixture PDF {}: {e}", fixture.display()));
         let source = std::fs::read(&doc_path).expect("read copied PDF");
-        let source_sha = sha256_hex(&source);
+        let source_sha = rightkit_qa::util::sha256_hex(&source);
 
         // Plan the edits from the same engine the app uses, so every click lands on a known island.
         let graph = rightkit_pdf::inspect::page_graph_from_bytes(&source, 1).expect("source page graph");
@@ -408,8 +198,8 @@ fn pdf_edit(h: &Harness) {
         assert!(!empty.is_empty(), "no empty area on page 1 for the added text");
 
         // b. Launch hidden with the file queued through the debug-only open key (rightkit-qa cannot pass argv).
-        refuse_prompting_path("the QA home", &ws.home);
-        let spec = LaunchSpec {
+                let spec = LaunchSpec {
+            focus: false,
             binary: app_binary(),
             mode: Mode::Hidden,
             env: if std::env::var_os("VIEWRIGHT_QA_NO_OPEN").is_some() {
@@ -429,7 +219,7 @@ fn pdf_edit(h: &Harness) {
         spec.env.push(("RIGHTKIT_VIEWRIGHT_QA_HOME".into(), ws.home.to_string_lossy().into_owned()));
         spec.env.push(("RIGHTKIT_VIEWRIGHT_QA_DATA_DIR".into(), ws.home.join("qa-data").to_string_lossy().into_owned()));
         let ctl = control::launch(&spec, &ws, sc.tracker()).expect("launch viewright (qa-native build?)");
-        let _ = ctl.eval(ERROR_RECORDER);
+        let _ = ctl.record_page_errors();
         // Tall enough to show all of page 1 at fit-width, so every planned point is on screen.
         if std::env::var_os("VIEWRIGHT_QA_NO_VIEWPORT").is_none() {
             let _ = ctl.set_viewport(1440, 2400);
@@ -445,7 +235,7 @@ fn pdf_edit(h: &Harness) {
             // layout loop shows up in the last evals that still answer after the document mounts.
             let _ = ctl.eval("if (!window.__qaStat) { const st = window.__qaStat = {ro: 0, roSizes: [], resize: 0, raf: 0, mut: 0, long: 0}; const RO = window.ResizeObserver; window.ResizeObserver = class extends RO { constructor(cb) { super((entries, obs) => { st.ro += entries.length; for (const e of entries) { const r = e.target.getBoundingClientRect(); st.roSizes.push((e.target.className || e.target.tagName).toString().slice(0, 28) + ':' + r.width.toFixed(2) + 'x' + r.height.toFixed(2)); if (st.roSizes.length > 16) st.roSizes.shift(); } cb(entries, obs); }); } }; addEventListener('resize', () => { st.resize += 1; }); const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (cb) => raf((t) => { st.raf += 1; cb(t); }); new MutationObserver((records) => { st.mut += records.length; }).observe(document.documentElement, {subtree: true, childList: true, attributes: true}); try { new PerformanceObserver((list) => { st.long += list.getEntries().length; }).observe({entryTypes: ['longtask']}); } catch (e) {} } return true");
         }
-        accept_legal_gate(&ctl, &ws, sc);
+        accept_legal_gate(&FAIL, &ctl, &ws, sc);
         if std::env::var_os("VIEWRIGHT_QA_TRACE").is_some() {
             for i in 0..12 {
                 let stat = ctl.eval("return JSON.stringify({t: Math.round(performance.now()), tab: !!document.querySelector('[data-vr-tab-path]'), s: window.__qaStat})");
@@ -453,7 +243,7 @@ fn pdf_edit(h: &Harness) {
                 std::thread::sleep(Duration::from_millis(150));
             }
             for i in 0..20 {
-                let probe = ctl.eval("return JSON.stringify({t: Math.round(performance.now()), tab: document.querySelector('[data-vr-tab-path][aria-selected=\"true\"]')?.getAttribute('data-vr-tab-path') ?? null, pages: document.querySelectorAll('[data-page]').length, canvases: document.querySelectorAll('canvas').length, errors: (window.__qaErrors || []).slice(-3), alert: document.querySelector('[role=\"alert\"],[role=\"alertdialog\"]')?.textContent?.slice(0, 160) ?? null, hidden: document.hidden, vis: document.visibilityState, w: innerWidth, h: innerHeight, dpr: devicePixelRatio, focus: document.hasFocus(), plane: (() => { const p = document.querySelector('[data-vr-content-plane]'); return p ? [p.clientWidth, p.clientHeight] : null; })()})");
+                let probe = ctl.eval("return JSON.stringify({t: Math.round(performance.now()), tab: document.querySelector('[data-vr-tab-path][aria-selected=\"true\"]')?.getAttribute('data-vr-tab-path') ?? null, pages: document.querySelectorAll('[data-page]').length, canvases: document.querySelectorAll('canvas').length, errors: (window.__rkQaErrors || []).slice(-3), alert: document.querySelector('[role=\"alert\"],[role=\"alertdialog\"]')?.textContent?.slice(0, 160) ?? null, hidden: document.hidden, vis: document.visibilityState, w: innerWidth, h: innerHeight, dpr: devicePixelRatio, focus: document.hasFocus(), plane: (() => { const p = document.querySelector('[data-vr-content-plane]'); return p ? [p.clientWidth, p.clientHeight] : null; })()})");
                 eprintln!("TRACE {i}: {}", probe.map(|v| v.to_string()).unwrap_or_else(|e| format!("ERR {}", e.0)));
                 std::thread::sleep(Duration::from_secs(3));
             }
@@ -560,7 +350,7 @@ fn pdf_edit(h: &Harness) {
         let deadline = std::time::Instant::now() + Duration::from_secs(90);
         let saved = loop {
             let now = std::fs::read(&doc_path).expect("read saved PDF");
-            if sha256_hex(&now) != source_sha {
+            if rightkit_qa::util::sha256_hex(&now) != source_sha {
                 break now;
             }
             if std::time::Instant::now() > deadline {
@@ -578,7 +368,7 @@ fn pdf_edit(h: &Harness) {
 
         // e. Assert on the file on disk, not on the UI.
         assert!(saved.starts_with(b"%PDF"), "saved file does not start with %PDF");
-        assert_ne!(sha256_hex(&saved), source_sha, "saved file is byte-identical to the source");
+        assert_ne!(rightkit_qa::util::sha256_hex(&saved), source_sha, "saved file is byte-identical to the source");
         let graph = rightkit_pdf::inspect::page_graph_from_bytes(&saved, 1).expect("saved PDF page 1 inspects");
         let joined = graph.islands.iter().map(|i| i.text.as_str()).collect::<Vec<_>>().join("\n");
         sc.note(format!("saved page 1 text: {joined}"));

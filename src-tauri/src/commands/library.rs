@@ -36,7 +36,7 @@ fn tokenized_entries(entries: Vec<FileEntry>, broker: &PathBroker) -> Vec<Recent
 // (`fs::metadata` + `canonicalize`). Individually cheap, but none of it belongs on the IPC/UI
 // thread, so each body runs inside `spawn_blocking`. `State<'_, T>` is a non-'static borrow, so the
 // closures re-resolve `Db`/`PathBroker` from the `AppHandle` (same pattern as
-// `read_clipboard_content`).
+// the shell clipboard command).
 
 #[tauri::command]
 pub async fn list_recent(

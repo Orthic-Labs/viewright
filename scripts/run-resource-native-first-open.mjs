@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
 import { createReadStream, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
-import { spawn } from "node:child_process";
+import { spawnOwnedProcess, stopOwnedProcess } from "@rightkit/qa";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
@@ -130,17 +130,6 @@ export async function waitForOne(path, timeoutMs) {
   throw new Error(`Timed out waiting for native resource result: ${path}`);
 }
 
-export async function stopChild(child) {
-  if (child.exitCode !== null || child.signalCode !== null) return;
-  child.kill("SIGTERM");
-  await Promise.race([
-    new Promise((resolveExit) => child.once("exit", resolveExit)),
-    wait(5_000).then(() => {
-      child.kill("SIGKILL");
-    }),
-  ]);
-}
-
 function runIdPart(value) {
   return value.replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 80);
 }
@@ -186,9 +175,9 @@ export async function runNativeAutopilot({
 }) {
   const path = join(artifactRoot(), `${runId}.jsonl`);
   if (existsSync(path)) throw new Error(`Refusing to overwrite existing native evidence: ${path}`);
-  const child = spawn(process.execPath, [launcher, ...fixtureArgs], {
+  const owned = spawnOwnedProcess(process.execPath, [launcher, ...fixtureArgs], {
     cwd: root,
-    stdio: "inherit",
+    stdio: "pipe",
     env: {
       ...process.env,
       VITE_RESOURCE_MATRIX_AUTOPILOT: "1",
@@ -196,10 +185,12 @@ export async function runNativeAutopilot({
       ...env,
     },
   });
+  owned.child.stdout?.pipe(process.stdout, { end: false });
+  owned.child.stderr?.pipe(process.stderr, { end: false });
   try {
     return await waitForOne(path, timeoutMs);
   } finally {
-    await stopChild(child);
+    await stopOwnedProcess(owned);
   }
 }
 

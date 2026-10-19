@@ -8,6 +8,7 @@ import type { RichBlockOp, StructuralAction, StructuralSurface } from "./htmlOpe
 import type { HtmlEditorToolbarState, HtmlSafeBlockEditorHandle } from "./HtmlSafeBlockEditor";
 import { HtmlBlockEditToolbar } from "./HtmlBlockEditToolbar";
 import { HtmlRichEditToolbar } from "./HtmlRichEditToolbar";
+import { HtmlSubpageStaleMarker } from "./HtmlSubpageStaleMarker";
 
 interface AddressRowProps {
   address: string;
@@ -27,11 +28,13 @@ interface AddressRowProps {
 }
 
 /** The address capsule docked in the document bar's centre. */
-export function HtmlAddressRow(props: AddressRowProps) {
+export function HtmlAddressRow(props: AddressRowProps & { subpageStale?: boolean }) {
+  const { subpageStale, ...chrome } = props;
   return (
     <DocBar>
       <div className="vr-capsule h-[42px] min-w-0 px-1">
-        <PreviewChrome variant="capsule" {...props} />
+        {subpageStale && <HtmlSubpageStaleMarker />}
+        <PreviewChrome variant="capsule" {...chrome} />
       </div>
     </DocBar>
   );

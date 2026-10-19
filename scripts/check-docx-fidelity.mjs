@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Browser-backed DOCX fidelity gate. Keep this entrypoint for existing callers while routing
-// all assertions through same mandatory 24-fixture rendered corpus journey used by pnpm test:e2e.
+// all assertions through same mandatory 25-fixture rendered corpus journey used by pnpm test:e2e.
 
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -92,6 +92,23 @@ if (receipt && !receiptShapeOk && receipt.status === "pass") {
     status: "fail",
     failures: [...(receipt.failures ?? []), "DOCX corpus receipt shape or scope is invalid"],
   };
+}
+const missingMandatory = MANDATORY_FIXTURE_NAMES.filter((name) => !fixtureNames.has(name));
+if (receipt && missingMandatory.length) {
+  // A declared (non-optional) fixture that is absent is a hard failure, never a skip.
+  receipt = {
+    ...receipt,
+    status: "fail",
+    failures: [
+      ...(receipt.failures ?? []),
+      `Declared DOCX fixture(s) missing from the run: ${missingMandatory.join(", ")}`,
+    ],
+  };
+}
+for (const fixture of DOCX_CORPUS_MANIFEST.filter((entry) => entry.optional)) {
+  if (!fixtureNames.has(fixture.name)) {
+    console.log(`SKIP (optional dogfood fixture absent): ${fixture.name}`);
+  }
 }
 if (receipt && !fixtureCountOk && receipt.status === "pass") {
   receipt = {

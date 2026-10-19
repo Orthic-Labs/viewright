@@ -31,10 +31,7 @@ fn store(app: &AppHandle) -> Option<&'static Store<Value>> {
         .get_or_init(|| {
             let root = crate::app_paths::data_dir()?;
             open_store(&root, app_data_namespace(), || {
-                app.state::<Db>()
-                    .settings_get(SETTINGS_KEY)
-                    .ok()
-                    .flatten()
+                app.state::<Db>().settings_get(SETTINGS_KEY).ok().flatten()
             })
         })
         .as_ref()

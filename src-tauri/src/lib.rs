@@ -7,24 +7,31 @@ mod context_menu;
 mod documents;
 mod error;
 mod external_navigation;
+mod html_devtools;
 pub mod logs;
 mod mac_pdf_view;
 mod native_license_adapter;
+mod native_menu;
 mod ocr_backend;
 #[cfg(target_os = "macos")]
 mod ocr_worker;
 mod path_broker;
 mod pdf_bench;
-mod preview_protocol;
 mod persistence;
-mod setup_recovery;
+mod preview_protocol;
 mod site_root;
 mod test_mode;
 mod traffic_lights;
 mod watcher;
+#[cfg(target_os = "windows")]
+mod webview2_env;
 
 use path_broker::PathBroker;
 use persistence::Db;
+use rightkit_tauri_shell::clipboard::{ClipboardOptions, ImagePreference};
+use rightkit_tauri_shell::devtools::{ContentWebview, DevToolsPolicy};
+use rightkit_tauri_shell::nav::NavPolicy;
+use rightkit_tauri_shell::recovery::RecoverySpec;
 use rightkit_tauri_shell::startup_cache::{ensure_http_cache_dir_with, CacheDirOutcome};
 use serde::Serialize;
 use std::path::PathBuf;
@@ -38,16 +45,16 @@ pub fn run_ocr_worker_if_requested() -> bool {
     ocr_worker::run_if_requested()
 }
 #[cfg(all(not(debug_assertions), feature = "qa-native"))]
-compile_error!("qa-native must never be enabled in release builds");
+compile_error!("feature `qa-native` must not be enabled in a release build");
 #[cfg(all(not(debug_assertions), feature = "dev-native"))]
-compile_error!("dev-native must never be enabled in release builds");
+compile_error!("feature `dev-native` must not be enabled in a release build");
 #[cfg(all(not(debug_assertions), feature = "bench-native"))]
-compile_error!("bench-native must never be enabled in release builds");
+compile_error!("feature `bench-native` must not be enabled in a release build");
 
 // Feature `dev-control` compiles the run-time test surface into DEV builds of any Cargo profile.
 // Nothing in it is active unless the process is launched under test (see `test_mode`); the
 // guarantee that release binaries lack it is checked on the built artifact by
-// scripts/check-release-test-switches.mjs, so there is deliberately no `compile_error!` here.
+// the right-release releaseSwitches scan (right-release.config.mjs), so there is deliberately no `compile_error!` here.
 
 /// True when the QA control surface (control plugin, QA open key, hidden launches) may be active:
 /// always in a debug `qa-native` build, and only in test mode in a `dev-control` build.
@@ -65,6 +72,16 @@ pub(crate) fn qa_surface_enabled() -> bool {
 
 /// Single-instance forwarding is on for every build except the automation builds, and in a
 /// `dev-control` build it is off only while in test mode.
+#[cfg(any(
+    feature = "qa-native",
+    feature = "bench-native",
+    feature = "dev-native"
+))]
+fn single_instance_enabled() -> bool {
+    false
+}
+
+/// See the automation-build variant above.
 #[cfg(not(any(
     feature = "qa-native",
     feature = "bench-native",
@@ -95,119 +112,6 @@ fn rightkit_qa_hidden() -> bool {
     qa_surface_enabled() && std::env::var("RIGHTKIT_QA_HIDDEN").as_deref() == Ok("1")
 }
 
-/// Script for a native menu item routed into the web layer, or `None` for other ids.
-/// `vr-key:<mods>+<key>` replays that keystroke on the focused element so the existing
-/// shortcut handlers (and their focus guards) run; `vr-event:<name>` fires `viewright:<name>`.
-fn menu_bridge_script(id: &str) -> Option<String> {
-    let safe = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
-    if let Some(name) = id.strip_prefix("vr-cmd:") {
-        return safe(name).then(|| {
-            format!("window.dispatchEvent(new CustomEvent('viewright:menu-command', {{ detail: '{name}' }}))")
-        });
-    }
-    if let Some(name) = id.strip_prefix("vr-event:") {
-        return safe(name).then(|| {
-            format!("window.dispatchEvent(new Event('viewright:{name}', {{ cancelable: true }}))")
-        });
-    }
-    let spec = id.strip_prefix("vr-key:")?;
-    let mut parts: Vec<&str> = spec.split('+').collect();
-    let key = parts.pop()?;
-    if key.len() != 1 || !key.chars().all(|c| c.is_ascii_alphanumeric()) {
-        return None;
-    }
-    let mut flags = String::new();
-    for modifier in parts {
-        match modifier {
-            "meta" => flags.push_str("metaKey: true, "),
-            "ctrl" => flags.push_str("ctrlKey: true, "),
-            "shift" => flags.push_str("shiftKey: true, "),
-            "alt" => flags.push_str("altKey: true, "),
-            _ => return None,
-        }
-    }
-    let key = if spec.contains("shift") {
-        key.to_ascii_uppercase()
-    } else {
-        key.to_string()
-    };
-    Some(format!(
-        "(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', {{ key: '{key}', {flags}bubbles: true, cancelable: true }}))"
-    ))
-}
-
-/// Enables and ticks the macOS menu's document commands (`vr-cmd:` items) for the active document;
-/// every other document command is disabled. No-op where there is no app menu.
-#[tauri::command]
-fn set_native_menu_state(app: tauri::AppHandle, enabled: Vec<String>, checked: Vec<String>) {
-    use tauri::menu::MenuItemKind;
-    fn walk<R: tauri::Runtime>(
-        items: Vec<MenuItemKind<R>>,
-        enabled: &[String],
-        checked: &[String],
-    ) {
-        for item in items {
-            match item {
-                MenuItemKind::Submenu(sub) => {
-                    if let Ok(children) = sub.items() {
-                        walk(children, enabled, checked);
-                    }
-                }
-                MenuItemKind::MenuItem(entry) => {
-                    if let Some(id) = entry.id().as_ref().strip_prefix("vr-cmd:") {
-                        let _ = entry.set_enabled(enabled.iter().any(|e| e == id));
-                    }
-                }
-                MenuItemKind::Check(entry) => {
-                    if let Some(id) = entry.id().as_ref().strip_prefix("vr-cmd:") {
-                        let _ = entry.set_enabled(enabled.iter().any(|e| e == id));
-                        let _ = entry.set_checked(checked.iter().any(|c| c == id));
-                    }
-                }
-                _ => {}
-            }
-        }
-    }
-    if let Some(menu) = app.menu() {
-        if let Ok(items) = menu.items() {
-            walk(items, &enabled, &checked);
-        }
-    }
-}
-
-#[cfg(target_os = "windows")]
-fn configure_webview2_profile(app_name: &str) {
-    if std::env::var("WEBVIEW2_DEFAULT_BACKGROUND_COLOR")
-        .map(|value| value.trim().is_empty())
-        .unwrap_or(true)
-    {
-        // Read once by WebView2 while its controller is created.
-        unsafe {
-            std::env::set_var("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "FFF7F3EC");
-        }
-    }
-
-    if std::env::var("WEBVIEW2_USER_DATA_FOLDER")
-        .map(|value| !value.trim().is_empty())
-        .unwrap_or(false)
-    {
-        return;
-    }
-
-    let base = app_paths::data_local_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join(app_name);
-    let dir = base.join("webview2");
-
-    if std::fs::create_dir_all(&dir).is_ok() {
-        // SAFETY: called at the very start of `run()`, before Tauri spawns any threads.
-        // `set_var` is UB only when called concurrently with readers on other threads.
-        unsafe {
-            std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", dir);
-        }
-    }
-}
-
 /// Reads the test-mode decision (exiting on a refusal), keeps a test run's sidebar home inside its
 /// data folder, and prints the start-up line.
 #[cfg(test_mode_enabled)]
@@ -215,7 +119,7 @@ fn start_test_mode() {
     let mode = test_mode::init_or_exit(
         "ViewRight",
         &test_mode::Variables {
-            service: rightkit_qa::embedded::ENV_SERVICE,
+            service: app_paths::UNDER_TEST_VAR,
             data_dir: app_paths::QA_DATA_DIR_VAR,
         },
     );
@@ -284,11 +188,9 @@ pub fn run() {
         );
         std::process::exit(1);
     }
-
+    // WebView2 reads its environment variables once, while its first controller is created.
     #[cfg(target_os = "windows")]
-    {
-        configure_webview2_profile(app_paths::app_data_namespace());
-    }
+    webview2_env::configure_profile(app_paths::app_data_namespace());
 
     match ensure_http_cache_dir_with("app.viewright", app_paths::cache_dir) {
         Ok(CacheDirOutcome::Created) => {
@@ -311,25 +213,55 @@ pub fn run() {
         }
     }
 
-    let pending_open_paths = commands::PendingOpenPaths::from_env();
     #[allow(unused_mut)]
     let mut builder = tauri::Builder::default();
-    // Native automation builds must own their process instead of forwarding the launch.
+    // The shell lifecycle comes first so its single-instance arbitration runs before any other plugin
+    // does work. Automation builds (and a `dev-control` build in test mode) must own their process
+    // instead of forwarding the launch, so arbitration is off for them. The shell queues file paths
+    // from the launch argv and from second launches is `commands::PendingOpenPaths` (ViewRight's own
+    // queue); the macOS menu is built in `native_menu::install`.
+    let app_id = crate::app_paths::app_data_namespace().to_ascii_lowercase();
+    #[allow(unused_mut)]
+    let mut shell = rightkit_tauri_shell::Shell::builder(&app_id)
+        .app_name("ViewRight")
+        // The HTML preview protocol is the app's own content: a content window may load it in
+        // place. Windows serves it as `http://viewright-preview.localhost`.
+        .internal_scheme("viewright-preview")
+        .nav_policy(NavPolicy {
+            internal_hosts: vec!["viewright-preview.localhost".to_string()],
+            ..NavPolicy::default()
+        })
+        // Decision D2: DevTools only for the opened HTML document, in its own content window that no
+        // capability names. The main webview is never inspectable (the shell denies it natively).
+        .devtools_policy(DevToolsPolicy::ContentOnly)
+        .content_webview(
+            ContentWebview::new(html_devtools::CONTENT_LABEL, html_devtools::CONTENT_LABEL)
+                .capability(include_str!("../capabilities/default.json"))
+                .capability(include_str!("../capabilities/print-preview.json"))
+                .app_acl_manifest(true),
+        )
+        .single_instance(single_instance_enabled())
+        .recovery(
+            RecoverySpec::documents().at_path(
+                std::env::temp_dir()
+                    .join(app_paths::app_data_namespace())
+                    .join("setup-recovery-v1.json"),
+            ),
+        )
+        .clipboard_options(ClipboardOptions {
+            image_preference: ImagePreference::DibFirst,
+            ..ClipboardOptions::default()
+        });
     #[cfg(not(any(
         feature = "qa-native",
         feature = "bench-native",
         feature = "dev-native"
     )))]
-    if single_instance_enabled() {
-        let app_id = crate::app_paths::app_data_namespace().to_ascii_lowercase();
-        builder = builder.plugin(
-            rightkit_tauri_shell::Shell::builder(&app_id)
-                .build()
-                .single_instance_plugin(|app, argv, cwd| {
-                    app_lifecycle::on_second_instance(app, argv.to_vec(), cwd.to_owned())
-                }),
-        );
+    {
+        shell = shell
+            .on_second_instance(|app, argv, cwd| app_lifecycle::on_second_instance(app, argv, cwd));
     }
+    builder = builder.plugin(shell.build().lifecycle_plugin());
     builder = builder.plugin(external_navigation::plugin());
     // rightkit-qa in-app control server: inert unless the launcher sets RIGHTKIT_CONTROL_SERVICE,
     // and compiled out of every build without the debug-only `qa-native` feature or the `dev-control`
@@ -345,7 +277,7 @@ pub fn run() {
         });
         // Paste from a PRIVATE named pasteboard (tests/clipboard_board.rs). Control commands only; the
         // general clipboard is never read or written by either command.
-        #[cfg(target_os = "macos")]
+        #[cfg(all(target_os = "macos", debug_assertions))]
         let control = control
             .command("viewright.stage_board", |_app, args| {
                 commands::qa_stage_board(args)
@@ -407,25 +339,22 @@ pub fn run() {
         },
     );
 
-    let database = match Db::open() {
-        Ok(db) => db,
+    let (database, db_state) = match Db::open() {
+        Ok(opened) => opened,
         Err(err) => {
-            let msg = format!("could not open the on-disk database ({err}); using an in-memory database for this session");
+            let msg = format!("could not open the database ({err}); exiting safely");
             eprintln!("ViewRight: {msg}");
-            logs::record_detail("startup_db_fallback", rightkit_logs::Level::Warn, &msg);
-            match Db::open_in_memory() {
-                Ok(db) => db,
-                Err(in_memory_err) => {
-                    let msg = format!(
-                        "could not open the in-memory database ({in_memory_err}); exiting safely"
-                    );
-                    eprintln!("ViewRight: {msg}");
-                    logs::record_detail("startup_db_fatal", rightkit_logs::Level::Error, &msg);
-                    return;
-                }
-            }
+            logs::record_detail("startup_db_fatal", rightkit_logs::Level::Error, &msg);
+            return;
         }
     };
+    if let Some(degraded) = db_state.as_ref().filter(|d| d.in_memory) {
+        logs::record_detail(
+            "startup_db_fallback",
+            rightkit_logs::Level::Warn,
+            &degraded.reason,
+        );
+    }
 
     let builder = builder
         .plugin(tauri_plugin_dialog::init())
@@ -442,14 +371,19 @@ pub fn run() {
 
     builder
         .manage(database)
-        .manage(PathBroker::default())
-        .manage(preview_protocol::PreviewStore::default())
+        .manage(db_state)
+        .manage(preview_protocol::new_store())
+        .manage(commands::PendingOpenPaths::from_env())
         .manage(commands::MarkdownAssetTransactions::default())
-        .manage(pending_open_paths)
         .manage(WatcherState::default())
         .manage(ExplorerWatchState::new())
         .manage(commands::PdfSaveTokenStore::default())
         .setup(|app| {
+            // ViewRight's broker IS the shell's, so grants made here are what the shell's recovery and
+            // clipboard commands validate against.
+            app.manage(PathBroker::shared(
+                app.state::<rightkit_tauri_shell::ShellState>().broker.clone(),
+            ));
             logs::record("app_started", rightkit_logs::Level::Info);
             #[cfg(test_mode_enabled)]
             logs::record(test_mode::current().status_line(), rightkit_logs::Level::Info);
@@ -471,10 +405,6 @@ pub fn run() {
             if rightkit_qa_hidden() {
                 app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             }
-            #[cfg(target_os = "macos")]
-            if let Some(window) = app.get_webview_window("main") {
-                commands::disable_automatic_devtools_shortcuts(&window);
-            }
             #[cfg(all(target_os = "macos", debug_assertions, feature = "bench-native"))]
             pdf_bench::activate_macos_foreground();
             #[cfg(all(debug_assertions, feature = "dev-native"))]
@@ -487,177 +417,21 @@ pub fn run() {
                     r#"{"identifier":"qa-native","windows":["main"],"permissions":["wdio-webdriver:default"]}"#,
                 )?;
             }
-            // macOS: build a standard menu bar so Cmd+H (Hide), Cmd+Q (Quit), Cmd+M (Minimize),
-            // and the Edit menu shortcuts (Cmd+Z undo, Cmd+C copy, etc.) work natively.
-            #[cfg(target_os = "macos")]
-            {
-                use tauri::menu::{CheckMenuItemBuilder, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
-                let handle = app.handle();
-                let app_menu = SubmenuBuilder::new(handle, "ViewRight")
-                    .item(&MenuItemBuilder::with_id("vr-event:open-settings", "Settings…")
-                        .accelerator("CmdOrCtrl+,").build(handle)?)
-                    .separator()
-                    .hide()
-                    .hide_others()
-                    .show_all()
-                    .separator()
-                    .item(&MenuItemBuilder::with_id("application-quit", "Quit ViewRight")
-                        .accelerator("CmdOrCtrl+Q").build(handle)?)
-                    .build()?;
-                // Every app command is a native menu item with its usual shortcut. `vr-key:` items
-                // replay the same keystroke the web shortcut layer already handles, so behaviour,
-                // focus guards and per-format routing stay in one place (useGlobalShortcuts).
-                let key = |id: &str, label: &str, accel: Option<&str>| {
-                    let mut item = MenuItemBuilder::with_id(format!("vr-key:{id}"), label);
-                    if let Some(accel) = accel {
-                        item = item.accelerator(accel);
-                    }
-                    item.build(handle)
-                };
-                // `vr-cmd:` items are document commands; they start disabled and the active document
-                // enables (and ticks) the ones that apply via `set_native_menu_state`.
-                let cmd = |id: &str, label: &str| {
-                    MenuItemBuilder::with_id(format!("vr-cmd:{id}"), label).enabled(false).build(handle)
-                };
-                let check = |id: &str, label: &str| {
-                    CheckMenuItemBuilder::with_id(format!("vr-cmd:{id}"), label)
-                        .enabled(false)
-                        .checked(false)
-                        .build(handle)
-                };
-                let file_menu = SubmenuBuilder::new(handle, "File")
-                    .item(&key("meta+n", "New", Some("CmdOrCtrl+N"))?)
-                    .item(&key("meta+o", "Open…", Some("CmdOrCtrl+O"))?)
-                    .item(&key("meta+shift+t", "Reopen Closed Document", Some("CmdOrCtrl+Shift+T"))?)
-                    .separator()
-                    .item(&key("meta+w", "Close", Some("CmdOrCtrl+W"))?)
-                    .item(&key("meta+s", "Save", Some("CmdOrCtrl+S"))?)
-                    .item(&key("meta+shift+s", "Save As…", Some("CmdOrCtrl+Shift+S"))?)
-                    .item(&cmd("edit-image-external", "Edit Image Externally…")?)
-                    .separator()
-                    .item(&cmd("page-setup", "Page Setup…")?)
-                    .item(&key("meta+p", "Print…", Some("CmdOrCtrl+P"))?)
-                    .build()?;
-                let find_menu = SubmenuBuilder::new(handle, "Find")
-                    .item(&key("meta+f", "Find…", Some("CmdOrCtrl+F"))?)
-                    // Cmd+H is Hide on macOS, so Replace keeps its web Ctrl+H route without a key equivalent.
-                    .item(&key("ctrl+h", "Find and Replace…", None)?)
-                    .item(&key("meta+g", "Find Next", Some("CmdOrCtrl+G"))?)
-                    .item(&key("meta+shift+g", "Find Previous", Some("CmdOrCtrl+Shift+G"))?)
-                    .build()?;
-                let edit_menu = SubmenuBuilder::new(handle, "Edit")
-                    .item(&MenuItemBuilder::with_id("editor-undo", "Undo")
-                        .accelerator("CmdOrCtrl+Z").build(handle)?)
-                    .item(&MenuItemBuilder::with_id("editor-redo", "Redo")
-                        .accelerator("CmdOrCtrl+Shift+Z").build(handle)?)
-                    .separator()
-                    .cut()
-                    .copy()
-                    .paste()
-                    .select_all()
-                    .separator()
-                    .item(&find_menu)
-                    .build()?;
-                let view_menu = SubmenuBuilder::new(handle, "View")
-                    .item(&key("meta+e", "Toggle Sidebar", Some("CmdOrCtrl+E"))?)
-                    .separator()
-                    .item(&check("view-interactive", "Interactive")?)
-                    .item(&check("view-safe", "Safe")?)
-                    .item(&check("view-raw-source", "Raw Markdown Source")?)
-                    .item(&check("view-preview", "Preview")?)
-                    .item(&check("view-source", "Source")?)
-                    .separator()
-                    .item(&check("spellcheck", "Spell Check")?)
-                    .item(&check("word-wrap", "Word Wrap")?)
-                    .separator()
-                    .item(&key("meta+0", "Actual Size", Some("CmdOrCtrl+0"))?)
-                    .separator()
-                    .item(&key("meta+shift+f", "Focus Mode", Some("CmdOrCtrl+Shift+F"))?)
-                    .item(&key("meta+shift+p", "Command Palette…", Some("CmdOrCtrl+Shift+P"))?)
-                    .build()?;
-                let format_menu = SubmenuBuilder::new(handle, "Format")
-                    .item(&cmd("bold", "Bold")?)
-                    .item(&cmd("italic", "Italic")?)
-                    .item(&cmd("underline", "Underline")?)
-                    .item(&cmd("strikethrough", "Strikethrough")?)
-                    .item(&cmd("superscript", "Superscript")?)
-                    .item(&cmd("subscript", "Subscript")?)
-                    .separator()
-                    .item(&cmd("clear-formatting", "Clear Formatting")?)
-                    .build()?;
-                let insert_menu = SubmenuBuilder::new(handle, "Insert")
-                    .item(&cmd("insert-table", "Table (3 × 3)")?)
-                    .item(&cmd("insert-image", "Image…")?)
-                    .item(&cmd("insert-link", "Link…")?)
-                    .item(&cmd("insert-page-break", "Page Break")?)
-                    .item(&cmd("insert-toc", "Table of Contents")?)
-                    .build()?;
-                // Tab navigation lives in the Window menu next to Minimize. These are
-                // `vr-event:` items (the `key()` helper only models single alphanumeric
-                // accelerators, and ⌃Tab isn't one): firing one dispatches a window-level
-                // `viewright:next-tab`/`viewright:prev-tab` event, which useGlobalShortcuts
-                // already listens for.
-                let window_menu = SubmenuBuilder::new(handle, "Window")
-                    .minimize()
-                    .separator()
-                    .item(&MenuItemBuilder::with_id("vr-event:next-tab", "Select Next Tab")
-                        .accelerator("Ctrl+Tab").build(handle)?)
-                    .item(&MenuItemBuilder::with_id("vr-event:prev-tab", "Select Previous Tab")
-                        .accelerator("Ctrl+Shift+Tab").build(handle)?)
-                    .build()?;
-                let menu = MenuBuilder::new(handle)
-                    .item(&app_menu)
-                    .item(&file_menu)
-                    .item(&edit_menu)
-                    .item(&view_menu)
-                    .item(&format_menu)
-                    .item(&insert_menu)
-                    .item(&window_menu)
-                    .build()?;
-                app.set_menu(menu)?;
-            }
+            native_menu::install(app.handle())?;
             // Graft a "View source" item onto WebView2's native context menu (Windows) for the
             // interactive preview iframe, so native Inspect + VR's source-jump share one menu.
             let handle = app.handle().clone();
             for window in app.webview_windows().into_values() {
-                context_menu::install_view_source_context_item(&window, handle.clone());
-                context_menu::disable_browser_accelerator_keys(&window);
-                context_menu::route_new_windows_to_tabs(&window, handle.clone());
+                context_menu::install(&window, handle.clone());
             }
             // Pre-warm the macOS font cache on a background thread.
             commands::warm_font_cache();
             Ok(())
         })
-        .on_menu_event(|app, event| {
-            if event.id().as_ref() == "application-quit" {
-                // Closing uses the same Save/Discard/Cancel gate as the titlebar close button.
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.close();
-                }
-                return;
-            }
-            let id = event.id().as_ref();
-            if let Some(script) = menu_bridge_script(id) {
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.eval(&script);
-                }
-                return;
-            }
-            let command = match id {
-                "editor-undo" => "undo",
-                "editor-redo" => "redo",
-                _ => return,
-            };
-            if let Some(window) = app.get_webview_window("main") {
-                let script = format!(
-                    "(() => {{ let el = document.activeElement; try {{ while (el?.tagName === 'IFRAME' && el.contentDocument?.activeElement) el = el.contentDocument.activeElement; }} catch {{}} const modelEditor = el?.closest('.cm-editor, .ProseMirror'); if (modelEditor) el.dispatchEvent(new KeyboardEvent('keydown', {{ key: 'z', metaKey: true, shiftKey: '{command}' === 'redo', bubbles: true, cancelable: true }})); else if (el?.closest('input, textarea, [contenteditable=\"true\"]')) el.ownerDocument.execCommand('{command}'); else window.dispatchEvent(new Event('viewright:{command}', {{ cancelable: true }})); }})()"
-                );
-                let _ = window.eval(&script);
-            }
-        })
         // Tauri v2 delivers OS file drops for a config-created WebviewWindow as a WindowEvent (NOT a
         // WebviewEvent) — registering only on_webview_event meant drops never reached the handler.
         // The frontend native-drop coordinator claims supported images before routing remaining paths.
+        .on_menu_event(|app, event| native_menu::on_menu_event(app, event))
         .on_window_event(|window, event| {
             match event {
                 WindowEvent::DragDrop(drag) => handle_drag_drop(window.app_handle(), window, drag),
@@ -667,11 +441,18 @@ pub fn run() {
                 _ => {}
             }
         })
-        .invoke_handler(tauri::generate_handler![
-            set_native_menu_state,
+        // The shell commands plus ViewRight's own.
+        .invoke_handler(rightkit_tauri_shell::handler![
             preview_protocol::register_preview,
             preview_protocol::revoke_preview,
+            html_devtools::open_html_devtools,
             commands::initial_open_paths,
+            native_menu::set_native_menu_state,
+            commands::markdown_association_status,
+            commands::set_markdown_default_handler,
+            commands::file_association_status,
+            commands::set_file_association_defaults,
+            commands::open_file_association_settings,
             commands::persistence_status,
             commands::open_file_dialog,
             commands::save_file_dialog,
@@ -688,23 +469,14 @@ pub fn run() {
             commands::grant_site_root,
             commands::revoke_site_root,
             commands::choose_site_root,
-            commands::open_external,
             commands::save_markdown_asset,
             commands::commit_markdown_asset,
             commands::rollback_markdown_asset,
             commands::index_markdown_folder,
             commands::inspect_markdown_resources,
-            commands::read_clipboard_content,
-            commands::open_devtools,
-            commands::set_devtools_shortcut_scope,
             commands::edit_image_external,
             commands::reveal_in_file_explorer,
             commands::list_system_fonts,
-            commands::markdown_association_status,
-            commands::set_markdown_default_handler,
-            commands::file_association_status,
-            commands::set_file_association_defaults,
-            commands::open_file_association_settings,
             commands::list_recent,
             commands::clear_recent,
             commands::is_pinned_path,
@@ -717,9 +489,6 @@ pub fn run() {
             commands::load_session,
             commands::clear_session,
             commands::purge_user_paths,
-            setup_recovery::save_setup_recovery,
-            setup_recovery::load_setup_recovery,
-            setup_recovery::clear_setup_recovery,
             commands::settings_get,
             commands::settings_set,
             commands::secure_update_license_get,
@@ -774,20 +543,6 @@ pub fn run() {
                 // Apple open-document events reach `app_lifecycle::register_open_url_handler`.
                 #[cfg(target_os = "macos")]
                 rightkit_tauri_shell::open_url::handle_run_event(&_event);
-                #[cfg(target_os = "macos")]
-                match _event {
-                    tauri::RunEvent::Reopen {
-                        has_visible_windows: false,
-                        ..
-                    } => {
-                        if let Some(window) = _app.get_webview_window("main") {
-                            let _ = window.unminimize();
-                            let _ = window.show();
-                            let _ = window.set_focus();
-                        }
-                    }
-                    _ => {}
-                }
             });
         })
         .unwrap_or_else(|err| {
@@ -795,13 +550,6 @@ pub fn run() {
             eprintln!("ViewRight: {msg}");
             logs::record_detail("startup_build_fatal", rightkit_logs::Level::Error, &msg);
         });
-}
-
-fn grant_dropped_file_paths(broker: &PathBroker, paths: &[PathBuf]) -> Vec<String> {
-    paths
-        .iter()
-        .filter_map(|path| broker.grant_existing_file_path(path).ok())
-        .collect()
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -828,7 +576,7 @@ fn brokered_native_drop_payload(
         1.0
     };
     NativeDropPayload {
-        paths: grant_dropped_file_paths(broker, paths),
+        paths: broker.grant_existing_files(paths),
         position: NativeDropPosition {
             x: position.x / scale_factor,
             y: position.y / scale_factor,

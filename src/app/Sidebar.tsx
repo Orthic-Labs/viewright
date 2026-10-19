@@ -9,6 +9,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { useMediaQuery } from "@rightkit/react-shell/react";
 import type { FileEntry, PinEntry } from "../state/library";
 import { loadExplorerPersisted, saveExplorerPersisted } from "./sidebar/explorer/explorerState";
 import { SidebarExpandedPanel } from "./sidebar/SidebarExpandedPanel";
@@ -46,14 +47,6 @@ export interface SidebarProps {
   titlebarSlot?: ReactNode;
 }
 
-function isCompactSidebar() {
-  return (
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(max-width: 640px)").matches
-  );
-}
-
 const SIDEBAR_DEFAULT_WIDTH = 256;
 const SIDEBAR_MIN_WIDTH = 224;
 const SIDEBAR_MAX_WIDTH = 420;
@@ -83,20 +76,11 @@ function SidebarImpl(props: SidebarProps) {
   const [sidebarWidth, setSidebarWidth] = useState(initialSidebarWidth);
   // Manual open/close only — no hover auto-expand. Collapsed = hidden entirely (no rail).
   const [open, setOpen] = useState(() => localStorage.getItem("vr.sidebar.pinned") !== "0");
-  const [compact, setCompact] = useState(isCompactSidebar);
+  const compact = useMediaQuery("(max-width: 640px)");
   const collapsed = !open || compact;
   useEffect(() => {
     localStorage.setItem("vr.sidebar.pinned", open ? "1" : "0");
   }, [open]);
-
-  useEffect(() => {
-    if (typeof window.matchMedia !== "function") return;
-    const mq = window.matchMedia("(max-width: 640px)");
-    const sync = () => setCompact(mq.matches);
-    sync();
-    mq.addEventListener("change", sync);
-    return () => mq.removeEventListener("change", sync);
-  }, []);
 
   // Ctrl+E (App dispatches this) toggles the sidebar from anywhere in the app.
   useEffect(() => {

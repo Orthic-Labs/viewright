@@ -19,6 +19,10 @@ interface HtmlNavigationDeps {
  * local-link resolution (relative → brokered absolute path, with a mapped-link cache), and the
  * blocked-link prompt. Extracted from HtmlDocument verbatim — no behavior change.
  */
+// The cache must not outlive its originating page or site root: the same relative href resolves
+// differently from different pages, and a re-granted site root changes what it may resolve to.
+const linkKey = (entry: string, page: string, href: string) => `${entry}\u0000${page}\u0000${href}`;
+
 export function useHtmlNavigation({ entryPath, onOpenPath, scrollYRef }: HtmlNavigationDeps) {
   const [activePath, setActivePath] = useState(entryPath);
   const [history, setHistory] = useState<string[]>([entryPath]);
@@ -48,8 +52,8 @@ export function useHtmlNavigation({ entryPath, onOpenPath, scrollYRef }: HtmlNav
   );
 
   const handleResolvedPath = useCallback(
-    (href: string, path: string, newTab = false) => {
-      mappedLinks.current.set(href, path);
+    (href: string, path: string, newTab = false, fromPage = activePath) => {
+      mappedLinks.current.set(linkKey(entryPath, fromPage, href), path);
       // Preserve a cross-page `#fragment` (e.g. `formats/#txt`) so the new page scrolls to it.
       const fragment = href.includes("#") ? href.slice(href.indexOf("#") + 1) || null : null;
       // newTab (Ctrl/middle-click): open as its own ViewRight document tab in the BACKGROUND — even an
@@ -58,7 +62,7 @@ export function useHtmlNavigation({ entryPath, onOpenPath, scrollYRef }: HtmlNav
       if (!newTab && formatFromPath(path) === "html") navigate(path, fragment);
       else onOpenPath?.(path, newTab ? { background: true } : undefined);
     },
-    [navigate, onOpenPath],
+    [navigate, onOpenPath, activePath, entryPath],
   );
 
   const handleHref = useCallback(
@@ -72,7 +76,7 @@ export function useHtmlNavigation({ entryPath, onOpenPath, scrollYRef }: HtmlNav
         await openExternal(href);
         return;
       }
-      const mapped = mappedLinks.current.get(href);
+      const mapped = mappedLinks.current.get(linkKey(entryPath, activePath, href));
       if (mapped) {
         handleResolvedPath(href, mapped, newTab);
         return;

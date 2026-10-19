@@ -5,41 +5,32 @@
 //! `commands::ocr`.
 
 #[cfg(not(target_os = "macos"))]
-use image::{Rgb, RgbImage};
-#[cfg(not(target_os = "macos"))]
-use rightkit_ocr::OcrLine;
+use rightkit_ocr::{BackendPreference, Ocr, OcrError, OcrLine, OcrOptions};
 
-/// Decode an encoded page and recognize it in this process. Non-macOS only: macOS runs every page
-/// through the isolated worker.
+/// The native-only, in-process router. Isolation stays `InProcess`: macOS is the only platform
+/// that runs through the isolated worker.
 #[cfg(not(target_os = "macos"))]
-pub(crate) fn recognize_encoded(bytes: &[u8]) -> Result<Vec<OcrLine>, String> {
-    let img = rightkit_ocr::decode_encoded(bytes)?;
-    native_recognize(&img)
+fn native_ocr() -> Ocr {
+    Ocr::new(OcrOptions::new(BackendPreference::Native))
 }
 
-/// Is the native backend usable in this process? A blank 16x16 probe, not 1x1: Vision and
-/// Windows.Media.Ocr reject images under 2 px on a side. `Ok(false)` is a stable capability verdict
+/// Decode an encoded page and recognize it in this process. Non-macOS only: macOS runs every page
+/// through the isolated worker. The error text is the backend's own message, without the
+/// `OcrError` display prefix, so the machine-keyable backend-unavailable prefixes arrive intact.
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn recognize_encoded(bytes: &[u8]) -> Result<Vec<OcrLine>, String> {
+    native_ocr()
+        .recognize_encoded(bytes)
+        .map(|result| result.lines)
+        .map_err(|error| match error {
+            OcrError::Runtime(message) | OcrError::BackendUnavailable(message) => message,
+            other => other.to_string(),
+        })
+}
+
+/// Is the native backend usable in this process? `Ok(false)` is a stable capability verdict
 /// (for example, no Windows OCR language pack) and `Err` is a transient probe failure to retry.
 #[cfg(not(target_os = "macos"))]
 pub(crate) fn probe_available() -> Result<bool, String> {
-    let img = RgbImage::from_pixel(16, 16, Rgb([255, 255, 255]));
-    match native_recognize(&img) {
-        Ok(_) => Ok(true),
-        Err(err) if rightkit_ocr::is_backend_unavailable(&err) => Ok(false),
-        Err(err) => Err(err),
-    }
-}
-
-#[cfg(all(not(target_os = "macos"), windows))]
-fn native_recognize(img: &RgbImage) -> Result<Vec<OcrLine>, String> {
-    rightkit_ocr::win_native::recognize(img)
-}
-
-#[cfg(all(not(target_os = "macos"), not(windows)))]
-fn native_recognize(img: &RgbImage) -> Result<Vec<OcrLine>, String> {
-    let _ = img;
-    Err(format!(
-        "{} no native OCR backend on this platform",
-        rightkit_ocr::OCR_UNSUPPORTED_PLATFORM
-    ))
+    native_ocr().probe_native()
 }

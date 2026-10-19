@@ -63,7 +63,7 @@ import type { MarkdownToolbarState } from "../MarkdownEditor";
 import { DocumentToolbarSearch, type DocumentSearchMode } from "../../DocumentToolbarFind";
 import { BackToTopButton } from "../../BackToTopButton";
 import { scrollBehaviorForMotion } from "../../../state/motion";
-import { formatShortcut } from "../../../platform";
+import { shortcutLabel } from "../../../platform";
 import { DocBar } from "../../../app/shell/docBar";
 
 type WorkspaceSurface = "issues" | "properties" | "outline" | "insert" | "links";
@@ -718,8 +718,8 @@ export function MarkdownWorkspacePanel({
                         <Group>
                           <TBtn
                             label={<TextB size={15} weight="regular" aria-hidden />}
-                            title={inlineReason ?? `Bold (${formatShortcut("Ctrl+B")})`}
-                            ariaLabel={`Bold (${formatShortcut("Ctrl+B")})`}
+                            title={inlineReason ?? `Bold (${shortcutLabel("mod+b")})`}
+                            ariaLabel={`Bold (${shortcutLabel("mod+b")})`}
                             active={effectiveToolbarState.bold}
                             disabled={!!inlineReason}
                             bold
@@ -728,8 +728,8 @@ export function MarkdownWorkspacePanel({
                           />
                           <TBtn
                             label={<TextItalic size={15} weight="regular" aria-hidden />}
-                            title={inlineReason ?? `Italic (${formatShortcut("Ctrl+I")})`}
-                            ariaLabel={`Italic (${formatShortcut("Ctrl+I")})`}
+                            title={inlineReason ?? `Italic (${shortcutLabel("mod+i")})`}
+                            ariaLabel={`Italic (${shortcutLabel("mod+i")})`}
                             active={effectiveToolbarState.italic}
                             disabled={!!inlineReason}
                             italic

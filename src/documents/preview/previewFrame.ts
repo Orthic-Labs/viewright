@@ -20,9 +20,7 @@ export function previewFrameSrc(token: string, convertFileSrc: ConvertFileSrc): 
   return convertFileSrc(token, PREVIEW_SCHEME);
 }
 
-export function inTauriWebview(): boolean {
-  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-}
+export { isTauri as inTauriWebview } from "@rightkit/platform-ui";
 
 export async function registerPreview(kind: PreviewKind, html: string): Promise<string> {
   const { invoke } = await import("@tauri-apps/api/core");

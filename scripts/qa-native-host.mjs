@@ -49,7 +49,7 @@
  *   settings         `{key: value}` native settings mirror for `settings_get` / `settings_set`.
  *   grants           `{handle: path}` for `grant_known_file_token` (default: the handle itself).
  *   recents          Value for `list_recent`.
- *   clipboard        Value for `read_clipboard_content` (default `{kind: "empty"}`).
+ *   clipboard        Value for `rk_shell_clipboard_item` (default `{kind: "none"}`; `{kind: "empty"}` is mapped to `none`).
  *   updater          Value returned by `plugin:updater|check`.
  *   http             `[{match, status?, json?}]` routes for `plugin:http|*` (substring of URL).
  *   responses        `{cmd: spec}` declarative answers. A spec is a value, or one of
@@ -83,7 +83,7 @@
  * write_document_base64, file_fingerprint, initial_open_paths, persistence_status, watch_file(s), revoke_path,
  * grant_known_file_token, open_linked_document, regrant_saved_target, grant_relative_file,
  * read_relative_script/asset, save/commit/rollback_markdown_asset, load/save_session,
- * setup recovery, list_* / explorer_*, license snapshot, open_external, print commands,
+ * setup recovery, list_* / explorer_*, license snapshot, rk_shell_open_external, print commands,
  * native_pdf_*, plugin:event|listen/unlisten, plugin:updater|check, plugin:window|*,
  * plugin:http|*, ocr_available / ocr_page. Unknown commands return null and are listed in `n.unknown`.
  *
@@ -93,7 +93,15 @@
  * trace, pending, writeFails, printFails, previewOpens, lastPreview, plus helpers emit, writeDisk,
  * touch, sha, count, listening, gate, release, waiting, releaseSession().
  */
-import { evaluate, evaluateJson, waitFor } from "./qa-browser-functional-helpers.mjs";
+import {
+  evaluate,
+  evaluateJson,
+  evaluateOnNewDocument,
+  interceptRequests,
+  onDialog,
+  pageNavigate,
+  waitFor,
+} from "./qa-browser-functional-helpers.mjs";
 
 /** explorer_list_dir answer, mirroring explorer.rs: `listing` holds a folder's full contents and more
  *  than 5000 entries are cut to the first 5000 (`truncated`). `keep` is one child NAME the cut must
@@ -172,7 +180,7 @@ const HOST_SOURCE = (config) => `(() => {
     sessionSaves: [],
     setupRecovery: config.setupRecovery || null,
     setupSaves: [],
-    clipboard: config.clipboard || { kind: "empty" },
+    clipboard: config.clipboard || { kind: "none" },
     updater: config.updater ?? null,
     updaterChecks: 0,
     settings: { ...(config.settings || {}) },
@@ -397,7 +405,7 @@ const HOST_SOURCE = (config) => `(() => {
     }),
     commit_markdown_asset: () => true,
     rollback_markdown_asset: () => true,
-    read_clipboard_content: () => host.clipboard,
+    rk_shell_clipboard_item: () => (host.clipboard?.kind === "empty" ? { kind: "none" } : host.clipboard),
     load_session: () => host.session,
     purge_user_paths: () => {
       host.recents = [];
@@ -406,13 +414,13 @@ const HOST_SOURCE = (config) => `(() => {
       return null;
     },
     save_session: ({ tabs }) => { host.sessionSaves.push(tabs); return null; },
-    save_setup_recovery: ({ snapshot }) => {
+    rk_shell_recovery_save: ({ snapshot }) => {
       host.setupSaves.push(snapshot);
       host.setupRecovery = snapshot;
       return null;
     },
-    load_setup_recovery: () => host.setupRecovery,
-    clear_setup_recovery: () => { host.setupRecovery = null; return null; },
+    rk_shell_recovery_load: () => host.setupRecovery,
+    rk_shell_recovery_clear: () => { host.setupRecovery = null; return null; },
     list_recent: () => host.recents,
     list_pins: () => [],
     is_pinned_path: () => false,
@@ -421,7 +429,7 @@ const HOST_SOURCE = (config) => `(() => {
     explorer_locations: () => [],
     explorer_list_dir: ({ dir, keep }) => listDirAnswer((config.directories || {})[dir], keep),
     license_lifecycle_snapshot: () => ({ kind: "free", isPro: false }),
-    open_external: (args) => { host.external.push(args); return null; },
+    rk_shell_open_external: (args) => { host.external.push(args); return null; },
     edit_image_external: ({ path }) => { host.external.push({ editImage: path }); return null; },
     print_current_webview: () => {
       host.printed += 1;
@@ -617,24 +625,18 @@ export async function seedStorage(cdp, entries) {
 /** Attach the fake native host to every future navigation of this page. */
 export async function installNativeHost(cdp, config = {}) {
   const origin = await evaluateJson(cdp, "app origin", "location.origin");
-  const { identifier } = await cdp.send("Page.addScriptToEvaluateOnNewDocument", {
-    source: HOST_SOURCE(config),
-  });
+  const script = await evaluateOnNewDocument(cdp, HOST_SOURCE(config));
   const offs = [];
-  if (config.autoAcceptDialogs)
-    offs.push(
-      cdp.on("Page.javascriptDialogOpening", () => {
-        void cdp.send("Page.handleJavaScriptDialog", { accept: true }).catch(() => {});
-      }),
-    );
+  if (config.autoAcceptDialogs) offs.push(await onDialog(cdp, () => true));
+  let interception;
   if (config.streams !== false) {
-    await cdp.send("Fetch.enable", { patterns: [{ urlPattern: `*${STREAM_MARK}*` }] });
-    offs.push(
-      cdp.on("Fetch.requestPaused", ({ requestId, request }) => {
-        void serveStream(cdp, config, requestId, request).catch((error) =>
+    interception = await interceptRequests(
+      cdp,
+      [{ urlPattern: `*${STREAM_MARK}*` }],
+      (request) =>
+        serveStream(cdp, config, request).catch((error) =>
           console.log(JSON.stringify({ event: "native_stream_failed", message: String(error) })),
-        );
-      }),
+        ),
     );
   }
   const handle = {
@@ -644,7 +646,7 @@ export async function installNativeHost(cdp, config = {}) {
     async launch(url = "", storage = {}) {
       await handle.seed();
       await seedStorage(cdp, storage);
-      await cdp.send("Page.navigate", { url: /^https?:/.test(url) ? url : `${origin}/${url}` });
+      await pageNavigate(cdp, /^https?:/.test(url) ? url : `${origin}/${url}`);
       await waitFor(
         cdp,
         "native host attached to a rendered app",
@@ -661,15 +663,15 @@ export async function installNativeHost(cdp, config = {}) {
     release: (key) => release(cdp, key),
     async dispose() {
       for (const off of offs) off();
-      if (config.streams !== false) await cdp.send("Fetch.disable").catch(() => {});
-      await cdp.send("Page.removeScriptToEvaluateOnNewDocument", { identifier }).catch(() => {});
+      await interception?.stop();
+      await script.remove().catch(() => {});
     },
   };
   handle.uninstall = handle.dispose;
   return handle;
 }
 
-async function serveStream(cdp, config, requestId, request) {
+async function serveStream(cdp, config, request) {
   const path = decodeURIComponent(new URL(request.url).pathname.replace(STREAM_MARK, ""));
   const stored = await evaluateJson(
     cdp,
@@ -678,8 +680,7 @@ async function serveStream(cdp, config, requestId, request) {
   );
   const fallback = config.streamFallback;
   if (stored === null && !fallback) {
-    await cdp.send("Fetch.failRequest", { requestId, errorReason: "NameNotResolved" });
-    return;
+    return { action: "fail", errorReason: "NameNotResolved" };
   }
   const encoded = stored ?? fallback.base64;
   const contentType = stored === null ? fallback.contentType : mimeFor(path);
@@ -688,16 +689,16 @@ async function serveStream(cdp, config, requestId, request) {
   const start = range ? Number(range[1]) : 0;
   const end = range?.[2] ? Math.min(Number(range[2]), bytes.length - 1) : bytes.length - 1;
   const slice = bytes.subarray(start, end + 1);
-  await cdp.send("Fetch.fulfillRequest", {
-    requestId,
-    responseCode: range ? 206 : 200,
-    responseHeaders: [
-      { name: "content-type", value: contentType },
-      { name: "access-control-allow-origin", value: "*" },
-      { name: "accept-ranges", value: "bytes" },
-      { name: "content-length", value: String(slice.length) },
-      ...(range ? [{ name: "content-range", value: `bytes ${start}-${end}/${bytes.length}` }] : []),
-    ],
-    body: slice.toString("base64"),
-  });
+  return {
+    action: "fulfill",
+    status: range ? 206 : 200,
+    headers: {
+      "content-type": contentType,
+      "access-control-allow-origin": "*",
+      "accept-ranges": "bytes",
+      "content-length": String(slice.length),
+      ...(range ? { "content-range": `bytes ${start}-${end}/${bytes.length}` } : {}),
+    },
+    body: slice,
+  };
 }

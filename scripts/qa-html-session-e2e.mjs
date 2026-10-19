@@ -1,4 +1,5 @@
 import { evaluate, evaluateJson, mouseClick, waitFor } from "./qa-browser-functional-helpers.mjs";
+import { makeFrameCdp } from "./qa-block-edit-counts-e2e.mjs";
 import { installNativeHost } from "./qa-native-host.mjs";
 import { workflowActions } from "./qa-workflow-actions.mjs";
 
@@ -235,6 +236,8 @@ export async function runHtmlSubpageSavePendingE2E(cdp, navigate) {
     await evaluate(cdp, "gate write", `window.__nativeHost.gate("cmd:write_document")`);
     await saveShortcut(ui);
     await waitFor(cdp, "write stalled", `window.__nativeHost.waiting("cmd:write_document")===1`);
+    // #362/#369: type B while the write of A is still in flight.
+    await editSource(cdp, ui, "<h1>typed during save</h1>");
     await evaluate(
       cdp,
       "queue background opens",
@@ -264,6 +267,58 @@ export async function runHtmlSubpageSavePendingE2E(cdp, navigate) {
     );
     await waitFor(cdp, "entry router shelled after save", `${entryState}==='shell'`, 30_000);
     receipts.shelledAfterSave = true;
+
+    // The edit typed during the write must stay dirty (disk holds A, buffer holds B), not read clean.
+    await evaluate(cdp, "reselect entry tab", `document.querySelector('[data-vr-tab-path=${q(ENTRY)}]')?.click()`);
+    await waitFor(cdp, "typed edit still dirty", `${addressText}===${q(`${SUB} *`)}`);
+    await waitFor(cdp, "typed edit kept in buffer", `(${sourceText})===${q("<h1>typed during save</h1>")}`);
+    assert(
+      (await evaluateJson(cdp, "disk holds A", `window.__nativeHost.files[${q(SUB)}]`)) === "<h1>saving</h1>",
+      "disk changed without a save of the in-flight edit",
+    );
+    await saveShortcut(ui);
+    await waitFor(
+      cdp,
+      "typed edit written",
+      `window.__nativeHost.files[${q(SUB)}]===${q("<h1>typed during save</h1>")} && ${addressText}===${q(SUB)}`,
+    );
+    receipts.editDuringSaveSurvived = true;
+    return { status: "pass", receipts };
+  } finally {
+    await handle.dispose();
+  }
+}
+
+// #363: an external change reloads a clean sub-page in the background; an edit typed while that
+// disk read is in flight must survive and raise the conflict chooser instead of being overwritten.
+export async function runHtmlSubpageReloadRaceE2E(cdp, navigate) {
+  const { ui, handle } = await boot(cdp, navigate);
+  const receipts = {};
+  try {
+    await openSource(cdp, ui);
+    await followLink(cdp, "reload-race");
+    await waitFor(cdp, "sub source loaded", `(${sourceText})===${q(SUB_SOURCE)}`);
+    await evaluate(cdp, "gate read", `window.__nativeHost.gate("read:" + ${q(SUB)})`);
+    await evaluate(
+      cdp,
+      "external edit",
+      `window.__nativeHost.writeDisk(${q(SUB)}, ${q("<h1>external edit</h1>")})`,
+    );
+    await waitFor(cdp, "reload read stalled", `window.__nativeHost.waiting("read:" + ${q(SUB)})===1`);
+    const LOCAL = "<h1>typed during read</h1>";
+    await editSource(cdp, ui, LOCAL);
+    await waitFor(cdp, "sub-page dirty", `${addressText}===${q(`${SUB} *`)}`);
+    await evaluate(cdp, "release read", `window.__nativeHost.release("read:" + ${q(SUB)})`);
+    await waitFor(
+      cdp,
+      "conflict raised",
+      `!!document.querySelector('[aria-label="File changed on disk"]')`,
+    );
+    assert(
+      (await evaluateJson(cdp, "buffer kept", sourceText)) === LOCAL,
+      "background reload overwrote the edit typed during the read",
+    );
+    receipts.editSurvivedReload = true;
     return { status: "pass", receipts };
   } finally {
     await handle.dispose();
@@ -335,6 +390,58 @@ export async function runHtmlSubpageConflictKeepE2E(cdp, navigate) {
   }
 }
 
+// Sub-page stale marker: a draft on a navigated sub-page keeps its text when the file changes on
+// disk, and the address capsule shows the stale marker until the draft is reloaded or saved.
+export async function runHtmlSubpageStaleMarkerE2E(cdp, navigate) {
+  const { ui, handle } = await boot(cdp, navigate);
+  const receipts = {};
+  const STALE = '[data-testid="html-subpage-stale"]';
+  try {
+    await openSource(cdp, ui);
+    await followLink(cdp, "stale");
+    await waitFor(cdp, "sub source loaded", `(${sourceText})===${q(SUB_SOURCE)}`);
+    assert(
+      !(await evaluateJson(cdp, "no marker before change", `!!document.querySelector('${STALE}')`)),
+      "stale marker shown before any external change",
+    );
+    const LOCAL = "<h1>draft text</h1>";
+    await editSource(cdp, ui, LOCAL);
+    await waitFor(cdp, "sub-page dirty", `${addressText}===${q(`${SUB} *`)}`);
+
+    // Another program rewrites the page while the draft is unsaved.
+    await evaluate(
+      cdp,
+      "external edit",
+      `window.__nativeHost.writeDisk(${q(SUB)}, ${q("<h1>external edit</h1>")})`,
+    );
+    await waitFor(cdp, "stale marker shown", `!!document.querySelector('${STALE}')`);
+    const marker = await evaluateJson(
+      cdp,
+      "stale marker text",
+      `(() => { const el = document.querySelector('${STALE}'); return { text: el.textContent.trim(), inAddress: !!el.closest('.vr-capsule') }; })()`,
+    );
+    assert(marker.inAddress, "stale marker is not in the address capsule");
+    assert(/Changed on disk/.test(marker.text), `stale marker text: ${marker.text}`);
+    receipts.markerShown = marker.text;
+
+    // Keep my changes leaves the draft (and its stale marker) in place.
+    await ui.button("Keep my changes", '[aria-label="File changed on disk"]');
+    await waitFor(
+      cdp,
+      "conflict dismissed",
+      `!document.querySelector('[aria-label="File changed on disk"]')`,
+    );
+    assert(
+      await evaluateJson(cdp, "marker kept", `!!document.querySelector('${STALE}')`),
+      "keep cleared the stale marker while the draft is still based on older bytes",
+    );
+    receipts.markerKept = true;
+    return { status: "pass", receipts };
+  } finally {
+    await handle.dispose();
+  }
+}
+
 // Site-root notice: an interactive page with no site marker shows the notice; a cancelled pick keeps
 // the grant; a real pick clears the notice and releases the old grant; closing the tab releases the
 // chosen grant (replaces useSiteRootGrant.test.ts). The grant itself is minted by the fake host.
@@ -392,6 +499,63 @@ export async function runHtmlSiteRootNoticeE2E(cdp, navigate) {
       `window.__nativeHost.calls.some(c => c.cmd === "revoke_site_root" && c.args.token === ${q(chosen.token)})`,
     );
     receipts.closeRevokesLiveGrant = true;
+    return { status: "pass", receipts };
+  } finally {
+    await handle.dispose();
+  }
+}
+
+// Inactive-tab policy (#341): a page with a ticking timer and a media element is observed from inside
+// the preview frame. Selecting another tab pauses the media and throttles the interval; returning
+// resumes both.
+export async function runHtmlInactiveTabPolicyE2E(cdp, navigate) {
+  const OTHER = "D:\\site\\other.html";
+  const page = `<!doctype html><html><body><h1>tick</h1><video id="v" loop></video><script>
+    window.__ticks = 0; setInterval(() => { window.__ticks++; }, 50);
+    const v = document.getElementById("v");
+    Object.defineProperty(v, "paused", { get: () => !window.__stubPlaying, configurable: true });
+    v.pause = () => { window.__stubPlaying = false; };
+    v.play = () => { window.__stubPlaying = true; return Promise.resolve(); };
+    window.__stubPlaying = true;
+  </script></body></html>`;
+  const { handle } = await boot(
+    cdp,
+    navigate,
+    { [ENTRY]: page, [OTHER]: "<!doctype html><html><body><h1>other</h1></body></html>" },
+    { initialPaths: [ENTRY, OTHER] },
+  );
+  const frame = makeFrameCdp(cdp, PREVIEW);
+  const receipts = {};
+  const ticks = () => evaluateJson(frame, "tick counter", "window.__ticks");
+  const playing = () => evaluateJson(frame, "media state", "window.__stubPlaying === true");
+  const tabClick = (path) =>
+    evaluate(cdp, "select tab", `document.querySelector('[data-vr-tab-path=${q(path)}]')?.click()`);
+  const sleep = (ms) => evaluate(cdp, "wait", `new Promise((r) => setTimeout(r, ${ms}))`);
+  try {
+    await tabClick(ENTRY);
+    await waitFor(cdp, "page preview active", `!!document.querySelector('${ACTIVE} ${PREVIEW}')`);
+    const a = await ticks();
+    await sleep(400);
+    assert((await ticks()) > a + 2, "active page timer is not running at full rate");
+    assert(await playing(), "active page media is not playing");
+
+    await tabClick(OTHER);
+    await waitFor(cdp, "other tab active", `!document.querySelector('${ACTIVE} ${PREVIEW}')`);
+    await sleep(300);
+    assert(!(await playing()), "inactive page media was not paused");
+    const b = await ticks();
+    await sleep(1500);
+    assert((await ticks()) - b <= 3, "inactive page interval was not throttled to ~1/s");
+    receipts.inactivePausesAndThrottles = true;
+
+    await tabClick(ENTRY);
+    await waitFor(cdp, "page preview active again", `!!document.querySelector('${ACTIVE} ${PREVIEW}')`);
+    await sleep(300);
+    assert(await playing(), "media did not resume on activation");
+    const c = await ticks();
+    await sleep(400);
+    assert((await ticks()) > c + 2, "timer did not resume full rate on activation");
+    receipts.activeResumes = true;
     return { status: "pass", receipts };
   } finally {
     await handle.dispose();

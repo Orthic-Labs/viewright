@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
+import { CdpClient } from "@rightkit/qa";
+import { launchChromeForTesting } from "@rightkit/qa-chrome";
 import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { minimalPng } from "./png-fixture.mjs";
@@ -12,18 +14,6 @@ function arg(name, fallback = null) {
 function fail(message) {
   console.error(message);
   process.exit(1);
-}
-
-function stopBrowserProfileProcesses(profileDir) {
-  if (process.platform !== "win32") return;
-  const escaped = profileDir.replace(/'/g, "''");
-  const script = `
-$needle = '${escaped}'
-Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
-  Where-Object { ($_.Name -like 'chrome*' -or $_.Name -like 'msedge*') -and $_.CommandLine -like "*$needle*" } |
-  ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-`;
-  spawnSync("powershell", ["-NoProfile", "-Command", script], { windowsHide: true });
 }
 
 const browser = arg("--browser");
@@ -52,23 +42,6 @@ mkdirSync(logDir, { recursive: true });
 const browserOut = join(logDir, `browser-${port}.out.log`);
 const browserErr = join(logDir, `browser-${port}.err.log`);
 
-const browserArgs = [
-  "--headless=new",
-  "--disable-gpu",
-  "--disable-background-networking",
-  "--disable-component-update",
-  "--disable-extensions",
-  "--disable-sync",
-  "--no-default-browser-check",
-  "--no-first-run",
-  "--force-device-scale-factor=1",
-  "--virtual-time-budget=5000",
-  `--user-data-dir=${profile}`,
-  `--window-size=${width},${height}`,
-  `--screenshot=${out}`,
-  url,
-];
-
 const shotStartedAt = Date.now();
 let result = null;
 if (selfTestMode) {
@@ -90,29 +63,67 @@ if (selfTestMode) {
     fail(`Unknown qa-browser-shot self-test mode: ${selfTestMode}`);
   }
 } else {
-  result = spawnSync(browser, browserArgs, {
-    encoding: "utf8",
-    timeout: timeoutMs,
-    windowsHide: true,
-  });
-
-  writeFileSync(
-    browserOut,
-    [`browser=${browser}`, `args=${browserArgs.join(" ")}`, result.stdout ?? ""].join("\n"),
-  );
-  writeFileSync(browserErr, result.stderr ?? "");
+  // Chrome for Testing owns its temp profile (the --profile flag is accepted for compatibility).
+  let chrome;
+  let cdp;
+  const stdout = `browser=${browser}\n`;
+  try {
+    chrome = await launchChromeForTesting({
+      executablePath: browser,
+      args: [
+        "--disable-gpu",
+        "--disable-background-networking",
+        "--disable-component-update",
+        "--disable-extensions",
+        "--disable-sync",
+        "--force-device-scale-factor=1",
+        `--window-size=${width},${height}`,
+      ],
+      profilePrefix: "viewright-shot-",
+      startTimeoutMs: timeoutMs,
+    });
+    cdp = await CdpClient.connect(chrome.wsEndpoint, { timeout: timeoutMs });
+    const { targetInfos } = await cdp.send("Target.getTargets");
+    const target = targetInfos.find((info) => info.type === "page");
+    const { sessionId } = await cdp.send("Target.attachToTarget", {
+      targetId: target.targetId,
+      flatten: true,
+    });
+    await cdp.send("Page.enable", {}, sessionId);
+    await cdp.send(
+      "Emulation.setDeviceMetricsOverride",
+      { width, height, deviceScaleFactor: 1, mobile: false },
+      sessionId,
+    );
+    const loaded = new Promise((resolveLoad) => cdp.on("Page.loadEventFired", resolveLoad, sessionId));
+    await cdp.send("Page.navigate", { url }, sessionId);
+    await Promise.race([
+      loaded,
+      new Promise((_, reject) =>
+        setTimeout(() => reject(Object.assign(new Error("load timeout"), { code: "ETIMEDOUT" })), timeoutMs),
+      ),
+    ]);
+    await new Promise((resolveSettle) => setTimeout(resolveSettle, 1000));
+    const { data } = await cdp.send("Page.captureScreenshot", { format: "png" }, sessionId);
+    writeFileSync(out, Buffer.from(data, "base64"));
+    result = { status: 0, stdout, stderr: "" };
+  } catch (error) {
+    result = { error: error?.code === "ETIMEDOUT" ? error : { message: error?.message ?? String(error) }, stdout, stderr: "" };
+  } finally {
+    cdp?.close();
+    await chrome?.close();
+  }
+  writeFileSync(browserOut, result.stdout ?? "");
+  writeFileSync(browserErr, result.error?.message ?? result.stderr ?? "");
 }
 
 if (result.error?.code === "ETIMEDOUT") {
-  if (profile) stopBrowserProfileProcesses(profile);
   fail("Timed out waiting for headless browser screenshot.");
 }
 if (result.error) {
-  if (profile) stopBrowserProfileProcesses(profile);
   fail(`Headless browser screenshot failed: ${result.error.message}`);
 }
 if ((result.status ?? 1) !== 0) {
-  if (profile) stopBrowserProfileProcesses(profile);
   fail(`Headless browser screenshot failed with exit code ${result.status}.`);
 }
 if (!existsSync(out)) {

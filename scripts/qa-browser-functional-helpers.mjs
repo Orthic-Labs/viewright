@@ -11,7 +11,7 @@ import {
   waitForHttp as rightkitWaitForHttp,
 } from "@rightkit/qa";
 
-// ViewRight's browser-QA helpers, as a thin adapter over @rightkit/qa 0.4.8. The export names and
+// ViewRight's browser-QA helpers, as a thin adapter over @rightkit/qa (raw CDP for input, emulation, permissions, Fetch and memory sampling, which 0.5.1 lacks). The export names and
 // signatures are unchanged for the ~45 importing scripts; what stays local is app-specific (artifact
 // and screenshot dirs, tab-strip probes, `fail`), the page-hang diagnostic, and `waitForPage`.
 
@@ -280,8 +280,30 @@ export async function mouseMove(cdp, x, y) {
   await mouseOf(cdp).move(x, y);
 }
 
-export async function mouseClick(cdp, x, y) {
-  await mouseOf(cdp).click(x, y);
+// `options` is QaMouse's: { button, clickCount, modifiers }. A right click here sends the same
+// mousePressed/mouseReleased pair (with the buttons mask) the journeys used to dispatch by hand.
+export async function mouseClick(cdp, x, y, options = {}) {
+  await mouseOf(cdp).click(x, y, options);
+}
+
+// One mouseWheel at (x, y), no preceding mouseMoved; `modifiers` is the CDP mask (Alt 1, Ctrl 2,
+// Meta 4, Shift 8). @rightkit/qa 0.5.1 has no wheelAt (QaMouse.wheel uses the tracked position), so
+// this sends Input.dispatchMouseEvent directly.
+export async function mouseWheelAt(cdp, x, y, { deltaX = 0, deltaY = 0, modifiers = 0 } = {}) {
+  await sendCommand(stateOf(cdp), "Input.dispatchMouseEvent", {
+    type: "mouseWheel",
+    x,
+    y,
+    deltaX,
+    deltaY,
+    modifiers,
+  });
+}
+
+// One Input.insertText command: no key events, a single `input` event in the page. (0.5.1 has no
+// QaKeyboard.insertText.)
+export async function insertText(cdp, text) {
+  await sendCommand(stateOf(cdp), "Input.insertText", { text });
 }
 
 // A pdf.js AnnotationEditorLayer drawing gesture (Ink) needs several intermediate `mouseMoved`
@@ -293,6 +315,121 @@ export async function mouseDrag(cdp, points, { moveDelayMs = 20 } = {}) {
 
 export async function mouseDoubleClick(cdp, x, y) {
   await mouseOf(cdp).doubleClick(x, y);
+}
+
+// One key press with no text (keyDown then keyUp, same key/code/virtual key/modifiers). `commands`
+// are Blink editing commands (for example ["selectAll"]) sent with the keyDown only.
+// `options` is QaKeyboard.tap's: { key, code, windowsVirtualKeyCode, modifiers, commands }.
+// 0.5.1's QaKeyboard.tap has no `commands`, so keyDown/keyUp are sent as raw Input.dispatchKeyEvent.
+export async function keyTap(cdp, { key, code, windowsVirtualKeyCode, modifiers = 0, commands } = {}) {
+  const state = stateOf(cdp);
+  const event = { key, code, windowsVirtualKeyCode, modifiers };
+  await sendCommand(state, "Input.dispatchKeyEvent", {
+    type: "keyDown",
+    ...event,
+    ...(commands?.length ? { commands } : {}),
+  });
+  await sendCommand(state, "Input.dispatchKeyEvent", { type: "keyUp", ...event });
+}
+
+// Answers every JavaScript dialog the page opens over CDP (@rightkit/qa 0.5.1 has no dialog helper,
+// so this listens with QaPage.on). `handler({ type, message, ... })` returns true/false
+// (accept/dismiss), { accept, promptText }, or nothing (accept). Resolves the unsubscribe function.
+export async function onDialog(cdp, handler) {
+  return viaPage(cdp, async (page) =>
+    page.on("Page.javascriptDialogOpening", (params) => {
+      const answer = handler(params);
+      const accept =
+        answer === undefined ? true : typeof answer === "object" ? answer.accept !== false : !!answer;
+      const promptText = typeof answer === "object" ? answer.promptText : undefined;
+      page
+        .send("Page.handleJavaScriptDialog", promptText === undefined ? { accept } : { accept, promptText })
+        .catch((error) =>
+          console.log(JSON.stringify({ event: "qa_dialog_answer_failed", message: String(error) })),
+        );
+    }),
+  );
+}
+
+// Fetch-domain interception over raw CDP (0.5.1 has no QaPage.interceptRequests). Resolves
+// { errors, stop() }. `handler(request)` gets the paused request ({ url, headers, ... }) and returns
+// (or resolves) { action: "fulfill", status, headers, body (string | Buffer) } | { action: "fail",
+// errorReason } | { action: "continue" } or nothing to continue. A handler error continues the
+// request and is pushed on `errors`.
+export async function interceptRequests(cdp, patterns, handler) {
+  const state = stateOf(cdp);
+  const errors = [];
+  const off = cdp.on("Fetch.requestPaused", ({ requestId, request }) => {
+    void (async () => {
+      let answer;
+      try {
+        answer = await handler(request);
+      } catch (error) {
+        errors.push(error);
+      }
+      const action = answer?.action ?? "continue";
+      if (action === "fulfill") {
+        const body = answer.body ?? "";
+        await sendCommand(state, "Fetch.fulfillRequest", {
+          requestId,
+          responseCode: answer.status ?? 200,
+          responseHeaders: Object.entries(answer.headers ?? {}).map(([name, value]) => ({
+            name,
+            value: String(value),
+          })),
+          body: Buffer.from(body).toString("base64"),
+        });
+      } else if (action === "fail") {
+        await sendCommand(state, "Fetch.failRequest", {
+          requestId,
+          errorReason: answer.errorReason ?? "Failed",
+        });
+      } else {
+        await sendCommand(state, "Fetch.continueRequest", { requestId });
+      }
+    })().catch((error) => errors.push(error));
+  });
+  await sendCommand(state, "Fetch.enable", { patterns });
+  return {
+    errors,
+    async stop() {
+      off();
+      await sendCommand(state, "Fetch.disable").catch(() => {});
+    },
+  };
+}
+
+// Runs a script source in every new document (Page.addScriptToEvaluateOnNewDocument; 0.5.1's
+// QaPage.evaluateOnNewDocument returns nothing). Resolves { identifier, remove() }.
+export async function evaluateOnNewDocument(cdp, source) {
+  const state = stateOf(cdp);
+  const { identifier } = await sendCommand(state, "Page.addScriptToEvaluateOnNewDocument", {
+    source,
+  });
+  return {
+    identifier,
+    remove: () => sendCommand(state, "Page.removeScriptToEvaluateOnNewDocument", { identifier }),
+  };
+}
+
+// Heap and DOM-counter sample over raw CDP (0.5.1 has no QaPage.sampleMemory):
+// { usedHeapBytes, totalHeapBytes, domNodes }; domNodes is null when the Memory domain does not
+// answer. Pass { collectGarbage: true } to force a collection first.
+export async function sampleMemory(cdp, { collectGarbage = false } = {}) {
+  const state = stateOf(cdp);
+  if (collectGarbage) {
+    await sendCommand(state, "HeapProfiler.enable");
+    await sendCommand(state, "HeapProfiler.collectGarbage");
+  }
+  const { usedSize, totalSize } = await sendCommand(state, "Runtime.getHeapUsage");
+  let domNodes = null;
+  try {
+    const { nodes } = await sendCommand(state, "Memory.getDOMCounters");
+    if (typeof nodes === "number") domNodes = nodes;
+  } catch {
+    // the Memory domain is optional evidence
+  }
+  return { usedHeapBytes: usedSize, totalHeapBytes: totalSize, domNodes };
 }
 
 /**
@@ -327,4 +464,125 @@ export async function tabStripState(cdp, label) {
     label,
     `(() => ({ count: document.querySelectorAll('[data-vr-tab-path]').length, activePath: document.querySelector('[data-vr-tab-path][aria-selected="true"]')?.dataset.vrTabPath || null }))()`,
   );
+}
+
+// Navigation. The journeys fire Page.navigate / Page.reload and then wait on their own page
+// conditions, so these keep that timing: they return when the command is accepted. Pass
+// `waitUntil` ("load" | "domcontentloaded" | "networkidle0") to use QaPage.navigate, which also
+// waits for the load. `ignoreCache` is a Page.reload parameter QaPage.reload does not take, so
+// reload stays a command here.
+export async function pageNavigate(cdp, url, options = {}) {
+  if (options.waitUntil) {
+    await viaPage(cdp, (page) => page.goto(url, options));
+    return;
+  }
+  await sendCommand(stateOf(cdp), "Page.navigate", { url });
+}
+
+export async function pageReload(cdp, { ignoreCache = false } = {}) {
+  await sendCommand(stateOf(cdp), "Page.reload", ignoreCache ? { ignoreCache: true } : {});
+}
+
+// Emulation and browser permissions, through QaPage.
+export async function emulateViewport(cdp, width, height) {
+  await viaPage(cdp, (page) => page.setViewport({ width, height }));
+}
+
+export async function clearViewport(cdp) {
+  await sendCommand(stateOf(cdp), "Emulation.clearDeviceMetricsOverride");
+}
+
+/** { features: { "prefers-reduced-motion": "reduce" } }; no argument clears the emulation. */
+export async function setEmulatedMedia(cdp, options = {}) {
+  const { features = {}, ...rest } = options;
+  await sendCommand(stateOf(cdp), "Emulation.setEmulatedMedia", {
+    ...rest,
+    features: Object.entries(features).map(([name, value]) => ({ name, value })),
+  });
+}
+
+export async function grantPermissions(cdp, permissions, options = {}) {
+  await sendCommand(stateOf(cdp), "Browser.grantPermissions", { ...options, permissions });
+}
+
+export async function resetPermissions(cdp) {
+  await sendCommand(stateOf(cdp), "Browser.resetPermissions");
+}
+
+/** Every CDP target (Target.getTargets), for evidence that a click opened no new target. */
+export function getTargets(cdp) {
+  return cdp.send("Target.getTargets");
+}
+
+// Runs `run` against the execution context of the iframe that `iframeSelector` matches right now.
+// An out-of-process frame (a CDP iframe target whose id is the frame id) is attached for the call
+// and detached after it; a same-process frame gets an isolated world named `worldName`. The frame
+// is resolved on every call, so a rebuilt iframe never leaves a stale observer.
+//
+//   contextMissing: what to do when an attached target reports no default context:
+//     "isolated"  fall back to an isolated world (default)
+//     "skip"      return { found: false }
+//     string | (frameId) => string   throw an Error with that message
+//   contextWaitAttempts: 25 ms polls for that context after Runtime.enable (default none)
+//
+// Resolves { found: false } when the iframe or its frame id is not there yet, else
+// { found: true, value } where value is what `run` returned. `run` receives
+// { frameId, targetId, contextId, send(method, params) }; `send` targets that context and session.
+export async function withFrameContext(cdp, iframeSelector, options, run) {
+  const { worldName, contextMissing = "isolated", contextWaitAttempts = 0 } = options;
+  const state = stateOf(cdp);
+  const { root } = await sendCommand(state, "DOM.getDocument");
+  const { nodeId } = await sendCommand(state, "DOM.querySelector", {
+    nodeId: root.nodeId,
+    selector: iframeSelector,
+  });
+  if (!nodeId) return { found: false };
+  const { node } = await describeLiveNode(cdp, nodeId);
+  const frameId = node.frameId;
+  if (!frameId) return { found: false };
+  const targets = await sendCommand(state, "Target.getTargets");
+  const target = targets.targetInfos.find((t) => t.type === "iframe" && t.targetId === frameId);
+  let contextId;
+  let sessionId;
+  try {
+    if (target) {
+      sessionId = (
+        await sendCommand(state, "Target.attachToTarget", {
+          targetId: target.targetId,
+          flatten: true,
+        })
+      ).sessionId;
+      const contexts = [];
+      const stop = cdp.on("Runtime.executionContextCreated", ({ context }) => {
+        if (context.auxData?.frameId === frameId && context.auxData?.isDefault)
+          contexts.push(context);
+      });
+      try {
+        await sendCommand(state, "Runtime.enable", {}, sessionId);
+        for (let attempt = 0; attempt < contextWaitAttempts && !contexts.length; attempt += 1)
+          await sleep(25);
+        contextId = contexts.at(-1)?.id;
+      } finally {
+        stop();
+      }
+      if (!contextId && contextMissing === "skip") return { found: false };
+      if (!contextId && contextMissing !== "isolated") {
+        throw new Error(typeof contextMissing === "function" ? contextMissing(frameId) : contextMissing);
+      }
+    }
+    if (!contextId) {
+      contextId = (
+        await sendCommand(state, "Page.createIsolatedWorld", { frameId, worldName })
+      ).executionContextId;
+    }
+    const value = await run({
+      frameId,
+      targetId: target?.targetId,
+      contextId,
+      send: (method, params) => sendCommand(state, method, { ...params, contextId }, sessionId),
+    });
+    return { found: true, value };
+  } finally {
+    if (sessionId) await sendCommand(state, "Target.detachFromTarget", { sessionId });
+  }
 }

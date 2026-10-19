@@ -1,3 +1,4 @@
+import { isWindows } from "../platform";
 import { getResourceCensus, type DocumentFormat, type ResourceCensus } from "./resourceCensus";
 
 type ResourceMatrixFormat = "shell" | "txt" | "md" | "html" | "docx" | "image" | "pdf";
@@ -189,7 +190,7 @@ async function writeResourceMatrixResult(runId: string, result: unknown): Promis
 }
 
 function platform(): "macos" | "windows" {
-  return navigator.userAgent.includes("Windows") ? "windows" : "macos";
+  return isWindows() ? "windows" : "macos";
 }
 
 type PaneState = {
@@ -307,8 +308,8 @@ function closeShortcut(): void {
     new KeyboardEvent("keydown", {
       key: "w",
       code: "KeyW",
-      ctrlKey: navigator.userAgent.includes("Windows"),
-      metaKey: !navigator.userAgent.includes("Windows"),
+      ctrlKey: isWindows(),
+      metaKey: !isWindows(),
       bubbles: true,
       cancelable: true,
     }),
@@ -542,7 +543,7 @@ function installResourceMatrixAutopilot(): void {
     const result = {
       schema_version: 1,
       scenario,
-      platform: navigator.userAgent.includes("Windows") ? "windows" : "macos",
+      platform: isWindows() ? "windows" : "macos",
       format: format === "shell" ? null : format,
       sample_id: runId,
       method: "native-resource-matrix-autopilot",
@@ -580,8 +581,8 @@ function installResourceMatrixAutopilot(): void {
       new KeyboardEvent("keydown", {
         key: "w",
         code: "KeyW",
-        ctrlKey: navigator.userAgent.includes("Windows"),
-        metaKey: !navigator.userAgent.includes("Windows"),
+        ctrlKey: isWindows(),
+        metaKey: !isWindows(),
         bubbles: true,
         cancelable: true,
       }),

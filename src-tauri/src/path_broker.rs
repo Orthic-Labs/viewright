@@ -16,11 +16,10 @@ pub use rk::path_to_string;
 #[cfg(test)]
 pub use rk::StreamTarget;
 
-/// Upstream words its denials for "the app"; ViewRight's commands have always said "ViewRight".
+/// The upstream broker is built `with_app_name("ViewRight")`, so its denials already say
+/// "through ViewRight first".
 fn text(error: ShellError) -> String {
-    error
-        .message()
-        .replace("through the app first", "through ViewRight first")
+    error.message().to_string()
 }
 
 /// A denied lookup keeps ViewRight's "token" wording (upstream says "id"); any other failure
@@ -36,10 +35,23 @@ pub fn normalize_existing_file(path: impl AsRef<Path>) -> Result<PathBuf, String
     rk::normalize_existing_file(path).map_err(text)
 }
 
-#[derive(Default)]
-pub struct PathBroker(rk::PathBroker);
+pub struct PathBroker(std::sync::Arc<rk::PathBroker>);
+
+impl Default for PathBroker {
+    fn default() -> Self {
+        Self(std::sync::Arc::new(rk::PathBroker::with_app_name(
+            "ViewRight",
+        )))
+    }
+}
 
 impl PathBroker {
+    /// Wraps the broker the shell owns, so shell commands (recovery, clipboard) and ViewRight's own
+    /// commands share one set of grants.
+    pub fn shared(upstream: std::sync::Arc<rk::PathBroker>) -> Self {
+        Self(upstream)
+    }
+
     /// The shared broker, for `rightkit_tauri_shell` helpers (site scheme, recovery) that take one.
     pub fn upstream(&self) -> &rk::PathBroker {
         &self.0
@@ -47,6 +59,18 @@ impl PathBroker {
 
     pub fn grant_existing_file_path(&self, path: impl AsRef<Path>) -> Result<String, String> {
         self.0.grant_file(path).map_err(text)
+    }
+
+    /// Grant every path that still resolves to an existing file; failures are dropped.
+    pub fn grant_existing_files<I, P>(&self, paths: I) -> Vec<String>
+    where
+        I: IntoIterator<Item = P>,
+        P: AsRef<Path>,
+    {
+        paths
+            .into_iter()
+            .filter_map(|p| self.grant_existing_file_path(p).ok())
+            .collect()
     }
 
     pub fn grant_save_target_path(&self, path: impl AsRef<Path>) -> Result<String, String> {
@@ -68,7 +92,9 @@ impl PathBroker {
         if self.is_granted_normalized(path)? {
             Ok(())
         } else {
-            Err(format!("{what} is not authorized; open it through ViewRight first"))
+            Err(format!(
+                "{what} is not authorized; open it through ViewRight first"
+            ))
         }
     }
 
@@ -103,14 +129,8 @@ impl PathBroker {
 
     /// Revoke a previously-granted path (its last tab closed); stream tokens for it die with it.
     pub fn revoke_path(&self, display: &str) -> Result<(), String> {
-        self.0.revoke_path(display).map_err(text)?;
-        // Upstream compares display strings case-sensitively off Windows, so on a case-insensitive
-        // macOS volume a differently-cased display survives. Revoke the on-disk spelling too.
-        #[cfg(target_os = "macos")]
-        if let Ok(canonical) = std::fs::canonicalize(display) {
-            self.0.revoke_path(&rk::path_to_string(&canonical)).map_err(text)?;
-        }
-        Ok(())
+        // Upstream matches the display string case-insensitively on macOS and Windows.
+        self.0.revoke_path(display).map_err(text)
     }
 
     /// Exchange a recent-file token for a grant. One-shot: the token is consumed on use.

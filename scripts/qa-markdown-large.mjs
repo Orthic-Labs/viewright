@@ -4,6 +4,9 @@ import {
   key,
   waitFor,
   waitForAnimationFrames,
+  keyTap,
+  insertText,
+  interceptRequests,
 } from "./qa-browser-functional-helpers.mjs";
 import { workflowActions } from "./qa-workflow-actions.mjs";
 
@@ -23,22 +26,21 @@ export async function runMarkdownLarge(cdp, navigate) {
   await cdp.send("Performance.enable");
   let path = "";
   const suffix = "\n\n    protected code\n      second line\n";
-  const stopFetch = cdp.on("Fetch.requestPaused", (event) => {
-    const name = decodeURIComponent(new URL(event.request.url).pathname.split("/").at(-1));
-    const size = Number(/^large-e2e-(\d+)\.md$/.exec(name)?.[1]);
-    const response = SIZES.includes(size)
-      ? cdp.send("Fetch.fulfillRequest", {
-          requestId: event.requestId,
-          responseCode: 200,
-          responseHeaders: [{ name: "Content-Type", value: "text/markdown; charset=utf-8" }],
-          body: Buffer.from(fixture(size - suffix.length)).toString("base64"),
-        })
-      : cdp.send("Fetch.continueRequest", { requestId: event.requestId });
-    void response.catch(() => {});
-  });
-  await cdp.send("Fetch.enable", {
-    patterns: [{ urlPattern: "*/@fs/*large-e2e-*.md", requestStage: "Request" }],
-  });
+  const interception = await interceptRequests(
+    cdp,
+    [{ urlPattern: "*/@fs/*large-e2e-*.md", requestStage: "Request" }],
+    ({ url }) => {
+      const name = decodeURIComponent(new URL(url).pathname.split("/").at(-1));
+      const size = Number(/^large-e2e-(\d+)\.md$/.exec(name)?.[1]);
+      if (!SIZES.includes(size)) return { action: "continue" };
+      return {
+        action: "fulfill",
+        status: 200,
+        headers: { "Content-Type": "text/markdown; charset=utf-8" },
+        body: fixture(size - suffix.length),
+      };
+    },
+  );
   const logical = () =>
     `window.__viewrightQaMarkdown.snapshot(${JSON.stringify(path)}).logicalSource`;
   async function exact(text, label) {
@@ -115,7 +117,7 @@ export async function runMarkdownLarge(cdp, navigate) {
     await ui.click(p);
     await key(cdp, "Home", "Home", 36);
     const started = performance.now();
-    await cdp.send("Input.insertText", { text: "x" });
+    await insertText(cdp, "x");
     const at = text.indexOf("QA stable anchor"),
       edited = text.slice(0, at) + "x" + text.slice(at);
     await exact(edited, "native stable-offset typing preserves every other byte");
@@ -123,14 +125,7 @@ export async function runMarkdownLarge(cdp, navigate) {
     await undo(text);
     await redo(edited);
     await save(edited);
-    await cdp.send("Input.dispatchKeyEvent", {
-      type: "keyDown",
-      key: "a",
-      code: "KeyA",
-      modifiers: process.platform === "darwin" ? 4 : 2,
-      commands: ["selectAll"],
-    });
-    await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA" });
+    await keyTap(cdp, { key: "a", code: "KeyA", commands: ["selectAll"], modifiers: process.platform === "darwin" ? 4 : 2 });
     await waitForAnimationFrames(cdp, "large selection settles", 3);
     await waitFor(
       cdp,
@@ -163,6 +158,31 @@ export async function runMarkdownLarge(cdp, navigate) {
       `document.querySelector('[data-vr-tab-path][aria-selected="true"]').dataset.vrTabPath===${JSON.stringify(path)}`,
     );
     await exact(edited, "tab switch preserves large document");
+    // #351: tab-switch budget (mirrors DEFAULT_PERFORMANCE_BUDGETS in markdown/perf/performanceBudget.ts;
+    // the large fixtures get a size-scaled allowance).
+    await waitFor(
+      cdp,
+      "markdown warm tab-switch measure",
+      `performance.getEntriesByName('md:tab-switch:warm','measure').length>0`,
+    );
+    const scale = size >= 250_000 ? 5 : size >= 50_000 ? 2 : 1;
+    const switches = await evaluateJson(
+      cdp,
+      "markdown tab-switch measures",
+      `performance.getEntriesByType('measure').filter(e=>e.name.startsWith('md:tab-switch:')).map(e=>({name:e.name,duration:e.duration}))`,
+    );
+    const over = switches.filter(
+      (e) => e.duration > (e.name.endsWith("warm") ? 150 : 400) * scale,
+    );
+    if (!switches.some((e) => e.name.endsWith("warm")) || over.length)
+      throw Error(`tab-switch budget: ${JSON.stringify({ switches, over })}`);
+    // #355: forced reduced motion zeroes Markdown transitions regardless of the OS value.
+    const motion = await evaluateJson(
+      cdp,
+      "markdown reduced motion override",
+      `(()=>{const r=document.documentElement,prev=r.getAttribute('data-motion');r.setAttribute('data-motion','reduce');const el=document.querySelector('[data-vr-pane-state="active"] .vr-pm-markdown-doc p')||document.querySelector('[data-vr-pane-state="active"] .vr-pm-markdown-doc');const d=getComputedStyle(el).transitionDuration;r.setAttribute('data-motion',prev||'system');return d;})()`,
+    );
+    if (!/^0s(, 0s)*$/.test(motion)) throw Error(`reduced motion not applied: ${motion}`);
     await navigate(`corpus&file=large-e2e-${size}.md`);
     await showLive();
     await exact(edited, "fresh reopen preserves exact large bytes");
@@ -195,8 +215,7 @@ export async function runMarkdownLarge(cdp, navigate) {
     receipts.push(receipt);
     console.log(JSON.stringify({ event: "large_document_completed", ...receipt }));
   }
-  await cdp.send("Fetch.disable");
-  stopFetch();
+  await interception.stop();
   await navigate("md");
   return {
     status: "pass",

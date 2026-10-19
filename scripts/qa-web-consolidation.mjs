@@ -1,72 +1,31 @@
 import { createServer } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
-  describeLiveNode,
   evaluateJson,
   key,
   mouseClick,
   waitFor,
+  withFrameContext,
 } from "./qa-browser-functional-helpers.mjs";
 import { workflowActions } from "./qa-workflow-actions.mjs";
 
 // Observe loopback content through its real iframe target. Page.Runtime cannot read this document
 // directly because it is cross-origin with ViewRight, so this keeps assertions on rendered child DOM.
 async function observeChild(cdp, expression) {
-  const { root } = await cdp.send("DOM.getDocument");
-  const { nodeId } = await cdp.send("DOM.querySelector", {
-    nodeId: root.nodeId,
-    selector: '[data-vr-pane-state="active"] iframe[title="Live URL preview"]',
-  });
-  if (!nodeId) return null;
-  const { node } = await describeLiveNode(cdp, nodeId);
-  const frameId = node.frameId;
-  if (!frameId) return null;
-  const targets = await cdp.send("Target.getTargets");
-  const target = targets.targetInfos.find(
-    (entry) => entry.type === "iframe" && entry.targetId === frameId,
-  );
-  let contextId;
-  let sessionId;
-  try {
-    if (target) {
-      sessionId = (
-        await cdp.send("Target.attachToTarget", { targetId: target.targetId, flatten: true })
-      ).sessionId;
-      const contexts = [];
-      const stop = cdp.on("Runtime.executionContextCreated", ({ context }) => {
-        if (context.auxData?.frameId === frameId && context.auxData?.isDefault)
-          contexts.push(context);
-      });
-      try {
-        await cdp.send("Runtime.enable", {}, sessionId);
-        for (let attempt = 0; attempt < 10 && !contexts.length; attempt += 1) await sleep(25);
-        contextId = contexts.at(-1)?.id;
-      } finally {
-        stop();
-      }
-    }
-    if (!contextId) {
-      contextId = (
-        await cdp.send("Page.createIsolatedWorld", {
-          frameId,
-          worldName: "qa-live-url-observer",
-        })
-      ).executionContextId;
-    }
-    const result = await cdp.send(
-      "Runtime.evaluate",
-      {
-        contextId,
+  const observed = await withFrameContext(
+    cdp,
+    '[data-vr-pane-state="active"] iframe[title="Live URL preview"]',
+    { worldName: "qa-live-url-observer", contextWaitAttempts: 10 },
+    async ({ send }) => {
+      const result = await send("Runtime.evaluate", {
         expression: `JSON.stringify(${expression})`,
         returnByValue: true,
-      },
-      sessionId,
-    );
-    if (result.exceptionDetails) throw Error(JSON.stringify(result.exceptionDetails));
-    return JSON.parse(result.result.value);
-  } finally {
-    if (sessionId) await cdp.send("Target.detachFromTarget", { sessionId });
-  }
+      });
+      if (result.exceptionDetails) throw Error(JSON.stringify(result.exceptionDetails));
+      return JSON.parse(result.result.value);
+    },
+  );
+  return observed.found ? observed.value : null;
 }
 
 export async function runWebConsolidation(cdp, navigate) {

@@ -1,10 +1,11 @@
 /// Directory-name component shared by the app's on-disk locations (data dir, local-data dir,
 /// temp dir, WebView2 profile). Installed dev bundles use the real `ViewRight` data, as the
-/// installed app does; only the debug harness builds (`qa-native`, `bench-native`, `dev-native`) use the isolated `ViewRightDev` namespace.
+/// installed app does (dev builds keep the real app data, same path and bundle id as production);
+/// only the QA and benchmark harness builds (`qa-native`, `bench-native`) use the `ViewRightDev` namespace.
 /// Run-time test mode (`dev-control`) and QA runs redirect their folders separately. The
 /// namespace is keyed on the test feature, never on `debug_assertions` (one dev profile for all).
 pub(crate) fn app_data_namespace() -> &'static str {
-    if cfg!(any(feature = "qa-native", feature = "bench-native", feature = "dev-native")) {
+    if cfg!(any(feature = "qa-native", feature = "bench-native")) {
         "ViewRightDev"
     } else {
         "ViewRight"
@@ -28,20 +29,87 @@ fn qa_root() -> Option<std::path::PathBuf> {
     std::env::var_os("RIGHTKIT_VIEWRIGHT_QA_DATA_DIR").map(std::path::PathBuf::from)
 }
 
-/// Names of the environment variables the run-time test mode reads (feature `dev-control`). They
-/// exist only in builds that compile the test mode, so a release binary does not contain them.
+/// Names of the environment variables the run-time test mode reads (feature `dev-control`), as
+/// the published rightkit-qa runner sets them: activation, and the bound home that is the root.
+/// They exist only in builds that compile the test mode, so a release binary does not contain them.
 #[cfg(test_mode_enabled)]
-pub(crate) const QA_DATA_DIR_VAR: &str = "RIGHTKIT_VIEWRIGHT_QA_DATA_DIR";
+pub(crate) const UNDER_TEST_VAR: &str = "RIGHTKIT_UNDER_TEST";
+#[cfg(test_mode_enabled)]
+pub(crate) const QA_DATA_DIR_VAR: &str = "RIGHTKIT_QA_DATA_DIR";
 #[cfg(all(not(test), test_mode_enabled))]
 const QA_HOME_VAR: &str = "RIGHTKIT_VIEWRIGHT_QA_HOME";
 
-/// The isolated root of a test-mode run, taken from the start-up decision and never from the
+/// The isolated root of a test-mode run (the runner's bound home), taken from the start-up decision and never from the
 /// environment. `None` when test mode is off, so the normal OS folders are used.
 #[cfg(all(not(test), test_mode_enabled))]
 fn isolated_root() -> Option<std::path::PathBuf> {
     crate::test_mode::current()
         .data_dir()
         .map(std::path::Path::to_path_buf)
+}
+
+/// The OS folder that holds the app's namespace folder, resolved by rightkit-fs `AppDirs` with the
+/// flat (`without_org`) layout so every path stays byte-identical to the installed app's. Only the
+/// real-folder mapping is used: the QA/test-mode overrides stay here (decided once at start-up by
+/// `test_mode::current()`, which delegates the decision to `rightkit_fs::test_mode`). The dev flag
+/// matches `app_data_namespace()`. `None` when the OS base is unset, in which case callers get no
+/// folder (no fallback).
+#[cfg(not(test))]
+fn real_base(kind: RealKind) -> Option<std::path::PathBuf> {
+    let resolved = real_app_dirs()?;
+    let folder = match kind {
+        RealKind::Data => resolved.data,
+        RealKind::Local => resolved.local,
+        RealKind::Cache => resolved.cache,
+    };
+    // AppDirs includes the namespace (and `Cache` on Windows); callers append the namespace.
+    let up = if cfg!(windows) && matches!(kind, RealKind::Cache) {
+        2
+    } else {
+        1
+    };
+    folder.ancestors().nth(up).map(std::path::Path::to_path_buf)
+}
+
+/// The real per-user folders of this build, with no test root and no QA override. `None` when the
+/// OS cannot resolve them.
+#[cfg_attr(test, allow(dead_code))]
+pub(crate) fn real_app_dirs() -> Option<rightkit_fs::app_dirs::AppDirs> {
+    use rightkit_fs::app_dirs::{AppDirs, AppId, Options, Os};
+    let opts = Options::new(Os::current()).dev(app_data_namespace() == "ViewRightDev");
+    AppDirs::resolve_with(&AppId::new("ViewRight").without_org(), &opts, &|key| {
+        std::env::var_os(key)
+    })
+    .ok()
+}
+
+/// The real base folders (namespace removed) for data, local, cache and config: the folders the
+/// test-mode guard must keep the isolated directory away from. Empty when they cannot be resolved.
+#[cfg_attr(test, allow(dead_code))]
+pub(crate) fn real_bases() -> Vec<std::path::PathBuf> {
+    let Some(r) = real_app_dirs() else {
+        return Vec::new();
+    };
+    // Same ancestor rule as `real_base`: data, local and config end in the namespace; cache has one
+    // more level on Windows.
+    let cache_up = if cfg!(windows) { 2 } else { 1 };
+    [
+        (r.data, 1),
+        (r.local, 1),
+        (r.cache, cache_up),
+        (r.config, 1),
+    ]
+    .into_iter()
+    .filter_map(|(folder, up)| folder.ancestors().nth(up).map(std::path::Path::to_path_buf))
+    .collect()
+}
+
+#[cfg(not(test))]
+#[derive(Clone, Copy)]
+enum RealKind {
+    Data,
+    Local,
+    Cache,
 }
 
 /// The roaming data folder (the database lives under it).
@@ -54,11 +122,12 @@ pub(crate) fn data_dir() -> Option<std::path::PathBuf> {
         if let Some(root) = qa_root() {
             return Some(root);
         }
+        // The runner's data folder is `<home>/data`; the root itself is the bound home.
         #[cfg(test_mode_enabled)]
         if let Some(root) = isolated_root() {
-            return Some(root);
+            return Some(root.join("data"));
         }
-        dirs::data_dir()
+        real_base(RealKind::Data)
     }
 }
 
@@ -76,7 +145,7 @@ pub(crate) fn data_local_dir() -> Option<std::path::PathBuf> {
         if let Some(root) = isolated_root() {
             return Some(root.join("local"));
         }
-        dirs::data_local_dir()
+        real_base(RealKind::Local)
     }
 }
 
@@ -94,7 +163,7 @@ pub(crate) fn cache_dir() -> Option<std::path::PathBuf> {
         if let Some(root) = isolated_root() {
             return Some(root.join("cache"));
         }
-        dirs::cache_dir()
+        real_base(RealKind::Cache)
     }
 }
 

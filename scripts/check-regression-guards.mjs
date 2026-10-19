@@ -162,9 +162,20 @@ let collectedTestCases = 0;
 try {
   const rawOutput = execFileSync(
     process.execPath,
-    [join(ROOT, "scripts/run-vitest.mjs"), "list", "--json"],
+    [
+      "--no-experimental-webstorage",
+      join(ROOT, "node_modules/vitest/vitest.mjs"),
+      "list",
+      "--json",
+    ],
     {
       cwd: ROOT,
+      env: {
+        ...process.env,
+        NODE_OPTIONS: [process.env.NODE_OPTIONS, "--no-experimental-webstorage"]
+          .filter(Boolean)
+          .join(" "),
+      },
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
       maxBuffer: 10 * 1024 * 1024,

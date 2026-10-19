@@ -1,11 +1,13 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import {
-  describeLiveNode,
   evaluateJson,
+  insertText,
   key,
+  keyTap,
   mouseClick,
   mouseDoubleClick,
   waitFor,
+  withFrameContext,
 } from "./qa-browser-functional-helpers.mjs";
 import { workflowActions } from "./qa-workflow-actions.mjs";
 
@@ -485,6 +487,23 @@ export async function runHtmlAuthoring(cdp, navigate) {
       action: "format",
       format: [],
     });
+  // #364: a protected <script> inside an editable container must be projected as a locked island
+  // before sanitizing, so editing sibling text and pressing Done keeps its bytes identical.
+  const protectedScript = `<script data-k='1'>window.__keep = "a < b && c";</script>`;
+  cases.push({
+    name: "text-edit-container-with-protected-script",
+    body: `<div id="author-target"><p>Original</p>${protectedScript}</div>`,
+    after: `<div id="author-target"><p>Hi</p>${protectedScript}</div>`,
+    originalText: "Original",
+    selection: [0, 8],
+    selectionText: "Original",
+    replaceSelectedText: "Hi",
+    render: "#author-target p",
+    formattedText: "Hi",
+    action: "format",
+    format: [],
+    lockedBytes: protectedScript,
+  });
   const propertyTarget =
     '<p id="author-target" data-one=\'1\' title="keep" disabled>Original café</p>';
   cases.push(
@@ -764,7 +783,7 @@ async function runHtmlH1LifecycleFixture(
         s.toString()===h.textContent && s.toString().length>0;
     })()`,
     );
-    await cdp.send("Input.insertText", { text: lines.join("\n") });
+    await insertText(cdp, lines.join("\n"));
     // U5: typing must grow the editor AND move its actual following sibling.
     await waitFor(
       cdp,
@@ -832,46 +851,13 @@ async function runHtmlH1LifecycleFixture(
   const frameCdp = {
     async send(method, params) {
       if (method !== "Runtime.evaluate") throw Error(`Unexpected frame probe: ${method}`);
-      const { root } = await cdp.send("DOM.getDocument");
-      const { nodeId } = await cdp.send("DOM.querySelector", {
-        nodeId: root.nodeId,
-        selector: interactive,
-      });
-      if (!nodeId) return { result: { value: false } };
-      const { node } = await describeLiveNode(cdp, nodeId);
-      if (!node.frameId) return { result: { value: false } };
-      const { targetInfos } = await cdp.send("Target.getTargets");
-      const target = targetInfos.find((t) => t.type === "iframe" && t.targetId === node.frameId);
-      let sessionId;
-      try {
-        let contextId;
-        if (target) {
-          ({ sessionId } = await cdp.send("Target.attachToTarget", {
-            targetId: target.targetId,
-            flatten: true,
-          }));
-          const contexts = [];
-          const stop = cdp.on("Runtime.executionContextCreated", ({ context }) => {
-            if (context.auxData?.frameId === node.frameId && context.auxData?.isDefault)
-              contexts.push(context);
-          });
-          try {
-            await cdp.send("Runtime.enable", {}, sessionId);
-            contextId = contexts.at(-1)?.id;
-          } finally {
-            stop();
-          }
-          if (!contextId) return { result: { value: false } };
-        } else {
-          ({ executionContextId: contextId } = await cdp.send("Page.createIsolatedWorld", {
-            frameId: node.frameId,
-            worldName: "qa-h1-lifecycle",
-          }));
-        }
-        return await cdp.send(method, { ...params, contextId }, sessionId);
-      } finally {
-        if (sessionId) await cdp.send("Target.detachFromTarget", { sessionId });
-      }
+      const probe = await withFrameContext(
+        cdp,
+        interactive,
+        { worldName: "qa-h1-lifecycle", contextMissing: "skip" },
+        ({ send }) => send(method, params),
+      );
+      return probe.found ? probe.value : { result: { value: false } };
     },
   };
   async function interactiveReady(text, label) {
@@ -1118,7 +1104,7 @@ async function runHtmlFixture(cdp, navigate, spec) {
     await waitFor(
       cdp,
       "current fixture target topology painted",
-      `(()=>{const actual=(${child})?.querySelector(${JSON.stringify(selector)});const expected=new DOMParser().parseFromString(window.__viewrightQaText.read(${JSON.stringify(path)}).content,'text/html').querySelector(${JSON.stringify(selector)});const kids=n=>[...n.childNodes].flatMap(c=>c.nodeName.includes('-')?kids(c):[c]);const shape=node=>node?[node.nodeName,node.nodeType===3?node.textContent:null,...kids(node).map(shape)]:null;return !!actual&&!!expected&&JSON.stringify(shape(actual))===JSON.stringify(shape(expected));})()`,
+      `(()=>{const actual=(${child})?.querySelector(${JSON.stringify(selector)});const expected=new DOMParser().parseFromString(window.__viewrightQaText.read(${JSON.stringify(path)}).content,'text/html').querySelector(${JSON.stringify(selector)});const kids=n=>[...n.childNodes].flatMap(c=>c.nodeName==='SCRIPT'?[]:c.nodeName.includes('-')?kids(c):[c]);const shape=node=>node?[node.nodeName,node.nodeType===3?node.textContent:null,...kids(node).map(shape)]:null;return !!actual&&!!expected&&JSON.stringify(shape(actual))===JSON.stringify(shape(expected));})()`,
     );
     const point = await evaluateJson(
       cdp,
@@ -1154,24 +1140,40 @@ async function runHtmlFixture(cdp, navigate, spec) {
     );
     await mouseClick(cdp, point.x, point.y);
     // Browser editing commands act in focused child document; application callbacks are not mocked.
-    await cdp.send("Input.dispatchKeyEvent", {
-      type: "keyDown",
+    await keyTap(cdp, {
       key: "a",
       code: "KeyA",
       commands: ["selectAll"],
       modifiers: process.platform === "darwin" ? 4 : 2,
     });
-    await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA" });
     return point;
   }
   async function replaceBlock(text) {
     const point = await selectBlock();
-    await cdp.send("Input.insertText", { text });
-    await waitFor(
-      cdp,
-      "local HTML draft reflects typing",
-      `(${child})?.querySelector('.ProseMirror')?.textContent === ${JSON.stringify(text)}`,
-    );
+    if (spec.lockedBytes && spec.selection) {
+      // Whole-block select-all would also select the protected island; replace only the text range.
+      await key(cdp, "ArrowLeft", "ArrowLeft", 37);
+      for (let i = 0; i < spec.selection[0]; i++) await key(cdp, "ArrowRight", "ArrowRight", 39);
+      for (let i = spec.selection[0]; i < spec.selection[1]; i++)
+        await key(cdp, "ArrowRight", "ArrowRight", 39, 8);
+      await insertText(cdp, text);
+      await waitFor(
+        cdp,
+        "local HTML draft reflects typing",
+        `(${child})?.querySelector('.ProseMirror')?.textContent?.startsWith(${JSON.stringify(text)})`,
+      );
+    } else {
+      await insertText(cdp, text);
+      // A protected island survives select-all replacement, so its text may follow the typed text.
+      const typed = spec.lockedBytes
+        ? `?.startsWith(${JSON.stringify(text)})`
+        : ` === ${JSON.stringify(text)}`;
+      await waitFor(
+        cdp,
+        "local HTML draft reflects typing",
+        `(${child})?.querySelector('.ProseMirror')?.textContent${typed}`,
+      );
+    }
     if (spec.draftText)
       console.log(
         JSON.stringify({
@@ -1207,7 +1209,7 @@ async function runHtmlFixture(cdp, navigate, spec) {
   await waitFor(
     cdp,
     "Cancel closes without committing",
-    `!document.querySelector('[role="toolbar"][aria-label="HTML rich edit"]') && (${child})?.querySelector('#author-target')?.textContent === ${JSON.stringify((spec.originalText ?? "Original café") + (spec.lockedBytes ? spec.lockedBytes.replace(/<[^>]*>/g, "") : ""))}`,
+    `!document.querySelector('[role="toolbar"][aria-label="HTML rich edit"]') && (${child})?.querySelector('#author-target')?.textContent === ${JSON.stringify((spec.originalText ?? "Original café") + (spec.lockedBytes && !/^<script/i.test(spec.lockedBytes) ? spec.lockedBytes.replace(/<[^>]*>/g, "") : "") /* the safe preview never paints scripts */)}`,
   );
   await save(fixture);
 
@@ -1415,7 +1417,7 @@ async function runHtmlFixture(cdp, navigate, spec) {
         `(${child}).getSelection()?.toString() === ${JSON.stringify(spec.selectionText ?? (spec.selection ? "café" : "Original café"))}`,
       );
       if (spec.replaceSelectedText)
-        await cdp.send("Input.insertText", { text: spec.replaceSelectedText });
+        await insertText(cdp, spec.replaceSelectedText);
       for (const operation of spec.format) {
         if (operation.menu) {
           await ui.click(
@@ -1480,7 +1482,7 @@ async function runHtmlFixture(cdp, navigate, spec) {
       await waitFor(
         cdp,
         "structural preview exact text",
-        `(()=>{const doc=${child};if(!doc?.body)return false;const expected=new DOMParser().parseFromString(${JSON.stringify(expected)},'text/html').body.textContent;return [...doc.body.childNodes].filter(e=>!['SCRIPT','STYLE'].includes(e.nodeName)).map(e=>e.textContent).join('')===expected;})()`,
+        `(()=>{const doc=${child};if(!doc?.body)return false;const parsed=new DOMParser().parseFromString(${JSON.stringify(expected)},'text/html');parsed.querySelectorAll('script,style').forEach(n=>n.remove());const expected=parsed.body.textContent;return [...doc.body.childNodes].filter(e=>!['SCRIPT','STYLE'].includes(e.nodeName)).map(e=>e.textContent).join('')===expected;})()`,
       );
       const topology = await evaluateJson(
         cdp,

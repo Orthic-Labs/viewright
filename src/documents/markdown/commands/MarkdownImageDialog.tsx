@@ -41,6 +41,8 @@ export function MarkdownImageDialog(props: MarkdownImageDialogProps): React.Reac
   >(null);
   const dialogRef = React.useRef<HTMLDivElement>(null);
   const restoreFocusRef = React.useRef<HTMLElement | null>(null);
+  const viewRef = React.useRef(view);
+  viewRef.current = view;
 
   React.useEffect(() => {
     restoreFocusRef.current =
@@ -49,7 +51,13 @@ export function MarkdownImageDialog(props: MarkdownImageDialogProps): React.Reac
       'input:not([type="hidden"]):not([type="file"])',
     );
     firstInput?.focus();
-    return () => restoreFocusRef.current?.focus();
+    return () => {
+      const restore = restoreFocusRef.current;
+      // The opener (slash menu, toolbar popover) may be unmounted by now; a detached element
+      // would leave focus on <body> and send Cmd+Z to native contenteditable undo.
+      if (restore?.isConnected) restore.focus();
+      else viewRef.current?.focus();
+    };
   }, []);
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -269,7 +277,7 @@ export function MarkdownImageDialog(props: MarkdownImageDialogProps): React.Reac
           }),
           React.createElement(
             "span",
-            { className: "text-[11px] text-muted-2" },
+            { className: "text-chrome-xs text-muted-2" },
             "Drop, paste screenshot, or copy-paste a file here.",
           ),
         ),
@@ -284,7 +292,7 @@ export function MarkdownImageDialog(props: MarkdownImageDialogProps): React.Reac
           ),
           React.createElement(
             "span",
-            { className: "text-[11px] text-muted-2" },
+            { className: "text-chrome-xs text-muted-2" },
             "Description for screen readers & failed loading. Empty = decorative.",
           ),
           React.createElement("input", {

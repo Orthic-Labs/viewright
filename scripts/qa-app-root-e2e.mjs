@@ -6,8 +6,11 @@ import { fileURLToPath } from "node:url";
 import {
   evaluate,
   evaluateJson,
+  insertText,
   key,
   mouseClick,
+  mouseWheelAt,
+  pageNavigate,
   waitFor,
 } from "./qa-browser-functional-helpers.mjs";
 import { installNativeHost } from "./qa-native-host.mjs";
@@ -170,7 +173,7 @@ async function openQaGate(cdp, navigate, receipt) {
     "gate url",
     `(()=>{const u=new URL(location.href);u.searchParams.set("qa","1");u.searchParams.set("qaLegal","1");u.searchParams.set("doc","txt");return u.toString();})()`,
   );
-  await cdp.send("Page.navigate", { url });
+  await pageNavigate(cdp, url);
   await waitFor(
     cdp,
     "gate or workspace mounted",
@@ -832,7 +835,7 @@ async function newDocxWithText(cdp, text) {
     `(()=>{const r=document.querySelector('${ACTIVE} .paged-editor__pages').getBoundingClientRect();return {x:r.left+120,y:r.top+120}})()`,
   );
   await mouseClick(cdp, point.x, point.y);
-  await cdp.send("Input.insertText", { text });
+  await insertText(cdp, text);
   await waitFor(cdp, "DOCX edit marks the tab dirty", DIRTY);
 }
 
@@ -856,7 +859,7 @@ async function dirtyPdf(cdp, text) {
     "PDF text draft",
     `!!document.querySelector('.freeTextEditor [contenteditable="true"]')`,
   );
-  await cdp.send("Input.insertText", { text });
+  await insertText(cdp, text);
   await ui.click('[aria-label="Add text"]');
   await waitFor(cdp, "PDF annotation marks the tab dirty", DIRTY);
 }
@@ -1474,7 +1477,7 @@ export async function runAppAutosave(cdp, navigate) {
           `(()=>{const r=document.querySelector('${ACTIVE} .paged-editor__pages').getBoundingClientRect();return [r.left+120,r.top+120]})()`,
         )),
       );
-      await cdp.send("Input.insertText", { text: " AUTOSAVED" });
+      await insertText(cdp, " AUTOSAVED");
       await native.wait("docx autosaved", `n.byteWrites.length>${base}`, 10_000);
       const xml = await docxText(await native.get("n.byteWrites[n.byteWrites.length-1].base64"));
       assert(xml.includes("AUTOSAVED"), "autosave wrote the live editor buffer");
@@ -1497,7 +1500,7 @@ export async function runAppAutosave(cdp, navigate) {
           `(()=>{const r=document.querySelector('${ACTIVE} .paged-editor__pages').getBoundingClientRect();return [r.left+120,r.top+150]})()`,
         )),
       );
-      await cdp.send("Input.insertText", { text: " RETRIED" });
+      await insertText(cdp, " RETRIED");
       await waitDirty(cdp, "docx dirty before leaving");
       await ui.click('[data-vr-tab-path="/test/other.txt"]');
       await waitActive(cdp, "/test/other.txt");
@@ -1871,14 +1874,7 @@ async function ctrlWheel(cdp, selector, deltaY) {
     "wheel point",
     `(()=>{const el=document.querySelector(${JSON.stringify(selector)});const r=el.getBoundingClientRect();return {x:r.left+Math.min(80,r.width/2),y:r.top+Math.min(40,r.height/2)}})()`,
   );
-  await cdp.send("Input.dispatchMouseEvent", {
-    type: "mouseWheel",
-    x: point.x,
-    y: point.y,
-    deltaX: 0,
-    deltaY,
-    modifiers: 2,
-  });
+  await mouseWheelAt(cdp, point.x, point.y, { deltaY, modifiers: 2 });
 }
 
 export async function runAppShellQa(cdp, navigate) {

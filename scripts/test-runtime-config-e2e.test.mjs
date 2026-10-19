@@ -13,9 +13,7 @@ const fixtureFiles = [
   "src/platform.ts",
   "src-tauri/tauri.conf.json",
   "src-tauri/windows/hooks.nsi",
-  "scripts/build-windows-nsis.mjs",
   "scripts/lib/target-root.mjs",
-  "scripts/patch-tauri-bundle-type.mjs",
 ];
 
 function fixture() {
@@ -76,8 +74,8 @@ expectFailure("unguarded platform override", (root) => {
   writeFileSync(
     path,
     readFileSync(path, "utf8").replace(
-      'import.meta.env.VITE_VIEWRIGHT_BROWSER_QA !== "1"',
-      'import.meta.env.VITE_VIEWRIGHT_BROWSER_QA === "never"',
+      'if (!import.meta.env.DEV && import.meta.env.VITE_VIEWRIGHT_BROWSER_QA !== "1") return "";',
+      "",
     ),
   );
 });
@@ -106,28 +104,9 @@ expectFailure("RightRelease post-sign artifact hook", (root) => {
   writeFileSync(
     path,
     readFileSync(path, "utf8").replace(
-      'postSign: { cmd: "node", args: ["scripts/copy-installer.mjs"] }',
-      'postSign: { cmd: "node", args: ["scripts/no-copy.mjs"] }',
+      'args: ["mirror-root-artifact", "--config", "right-release.config.mjs", "--platform", "win"]',
+      'args: ["scripts/no-copy.mjs", "--config", "right-release.config.mjs", "--platform", "win"]',
     ),
-  );
-});
-
-expectFailure("managed target materialization ordering", (root) => {
-  const path = join(root, "scripts/build-windows-nsis.mjs");
-  writeFileSync(
-    path,
-    readFileSync(path, "utf8").replaceAll(
-      "materializeManagedArtifact(managedRawExePath, rawExePath)",
-      "materializeManagedArtifactRemoved(managedRawExePath, rawExePath)",
-    ),
-  );
-});
-
-expectFailure("NSIS bundle marker contract", (root) => {
-  const path = join(root, "scripts/patch-tauri-bundle-type.mjs");
-  writeFileSync(
-    path,
-    readFileSync(path, "utf8").replace('{ bundle: "nsis" }', '{ bundle: "msi" }'),
   );
 });
 

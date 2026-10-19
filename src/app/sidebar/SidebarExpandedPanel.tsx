@@ -63,6 +63,8 @@ export function SidebarExpandedPanel({
     setSearchQuery("");
     searchButtonRef.current?.focus();
   };
+  const plusButtonRef = useRef<HTMLButtonElement>(null);
+  const themeButtonRef = useRef<HTMLButtonElement>(null);
   const [plusOpen, setPlusOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
 
@@ -90,6 +92,7 @@ export function SidebarExpandedPanel({
       <div className="vr-x-actions">
         <button
           type="button"
+          ref={plusButtonRef}
           className="vr-x-new vr-press vr-focus"
           aria-haspopup="menu"
           aria-expanded={plusOpen}
@@ -117,7 +120,7 @@ export function SidebarExpandedPanel({
       </div>
       {plusOpen && (
         <NewOpenMenu
-          className="left-3 top-[5.5rem] w-44"
+          anchor={plusButtonRef.current ?? undefined}
           onClose={() => setPlusOpen(() => false)}
           onNew={onNew}
           onOpenDialog={onOpenDialog}
@@ -206,6 +209,7 @@ export function SidebarExpandedPanel({
           </button>
           <button
             type="button"
+            ref={themeButtonRef}
             onClick={() => setAppearanceOpen((o) => !o)}
             title="Theme"
             aria-label="Theme"
@@ -219,7 +223,11 @@ export function SidebarExpandedPanel({
           </button>
         </div>
         {appearanceOpen && (
-          <AppearanceMenu onClose={() => setAppearanceOpen(() => false)} onMore={onOpenSettings} />
+          <AppearanceMenu
+            anchor={themeButtonRef.current ?? undefined}
+            onClose={() => setAppearanceOpen(() => false)}
+            onMore={onOpenSettings}
+          />
         )}
       </div>
       <div

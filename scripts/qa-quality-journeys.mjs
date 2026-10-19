@@ -1,11 +1,13 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import {
-  describeLiveNode,
+  emulateViewport,
   evaluateJson,
+  getTargets,
   key,
   mouseMove,
   waitFor,
   waitForAnimationFrames,
+  withFrameContext,
 } from "./qa-browser-functional-helpers.mjs";
 import { checkTabReorder } from "./qa-tab-reorder.mjs";
 import { workflowActions } from "./qa-workflow-actions.mjs";
@@ -76,55 +78,24 @@ export async function runQualityJourneys(cdp, navigate, { onlyHtmlFind = false }
     await ui.button(choice, '[role="alertdialog"]');
   }
   async function readPreview() {
-    const { root } = await cdp.send("DOM.getDocument");
-    const { nodeId } = await cdp.send("DOM.querySelector", {
-      nodeId: root.nodeId,
-      selector: '[data-vr-pane-state="active"] iframe[title="Interactive HTML preview"]',
-    });
-    if (!nodeId) return null;
-    const { node } = await describeLiveNode(cdp, nodeId);
-    const frameId = node.frameId;
-    if (!frameId) return null;
-    const targets = await cdp.send("Target.getTargets");
-    const target = targets.targetInfos.find((t) => t.type === "iframe" && t.targetId === frameId);
-    let contextId, sessionId;
-    if (target) {
-      sessionId = (
-        await cdp.send("Target.attachToTarget", { targetId: target.targetId, flatten: true })
-      ).sessionId;
-      const contexts = [];
-      const stop = cdp.on("Runtime.executionContextCreated", ({ context }) => {
-        if (context.auxData?.frameId === frameId && context.auxData?.isDefault)
-          contexts.push(context);
-      });
-      try {
-        await cdp.send("Runtime.enable", {}, sessionId);
-        contextId = contexts.at(-1)?.id;
-        if (!contextId) throw new Error(`Missing live default context for HTML frame ${frameId}`);
-      } finally {
-        stop();
-      }
-    } else {
-      contextId = (
-        await cdp.send("Page.createIsolatedWorld", { frameId, worldName: "qa-observer" })
-      ).executionContextId;
-    }
-    try {
-      const result = await cdp.send(
-        "Runtime.evaluate",
-        {
-          ...(contextId ? { contextId } : {}),
+    const observed = await withFrameContext(
+      cdp,
+      '[data-vr-pane-state="active"] iframe[title="Interactive HTML preview"]',
+      {
+        worldName: "qa-observer",
+        contextMissing: (frameId) => `Missing live default context for HTML frame ${frameId}`,
+      },
+      async ({ send, frameId, targetId, contextId }) => {
+        const result = await send("Runtime.evaluate", {
           expression: `JSON.stringify({ready:document.readyState,painted:[...document.body?.children??[]].some(e=>{const r=e.getBoundingClientRect();return !['SCRIPT','STYLE'].includes(e.tagName)&&r.width>0&&r.height>0;}),root:{display:getComputedStyle(document.documentElement).display,visibility:getComputedStyle(document.documentElement).visibility,html:document.documentElement.outerHTML.slice(0,1600)},viewport:{width:innerWidth,height:innerHeight},bodyStyle:document.body&&{display:getComputedStyle(document.body).display,visibility:getComputedStyle(document.body).visibility},markRects:[...document.querySelectorAll(".__vr_find")].map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};}),text:document.body?.innerText?.slice(0,300),visible:[...document.querySelectorAll(".__vr_find")].every(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(el).visibility!=="hidden";}),matches:document.querySelectorAll('.__vr_find').length,active:document.querySelectorAll('.__vr_find_active').length})`,
           returnByValue: true,
-        },
-        sessionId,
-      );
-      const value = JSON.parse(result.result.value);
-      value.observer = { frameId, targetId: target?.targetId, contextId };
-      return value;
-    } finally {
-      if (sessionId) await cdp.send("Target.detachFromTarget", { sessionId });
-    }
+        });
+        const value = JSON.parse(result.result.value);
+        value.observer = { frameId, targetId, contextId };
+        return value;
+      },
+    );
+    return observed.found ? observed.value : null;
   }
   async function previewReady(text) {
     for (let attempt = 0; attempt < 80; attempt++) {
@@ -132,7 +103,7 @@ export async function runQualityJourneys(cdp, navigate, { onlyHtmlFind = false }
       if (state?.ready === "complete" && state.painted && state.text.includes(text)) return state;
       await sleep(250);
     }
-    const targets = await cdp.send("Target.getTargets");
+    const targets = await getTargets(cdp);
     const dom = await evaluateJson(
       cdp,
       "HTML child failure",
@@ -460,12 +431,7 @@ export async function runQualityJourneys(cdp, navigate, { onlyHtmlFind = false }
     );
     const geometry = [];
     for (const width of [1500, 900]) {
-      await cdp.send("Emulation.setDeviceMetricsOverride", {
-        width,
-        height: 900,
-        deviceScaleFactor: 1,
-        mobile: false,
-      });
+      await emulateViewport(cdp, width, 900);
       await waitForAnimationFrames(cdp, "reading geometry paint", 4);
       const reading = await evaluateJson(
         cdp,
@@ -520,12 +486,7 @@ export async function runQualityJourneys(cdp, navigate, { onlyHtmlFind = false }
     await ui.click('[data-testid="md-code-cancel"]');
     receipts.protectedEditor = { status: "pass", ...protectedEditor, contrast: editorContrast };
     // Switch back to full-width via actual toolbar; prove geometry expands on wide viewport.
-    await cdp.send("Emulation.setDeviceMetricsOverride", {
-      width: 1500,
-      height: 900,
-      deviceScaleFactor: 1,
-      mobile: false,
-    });
+    await emulateViewport(cdp, 1500, 900);
     await ui.click('button[aria-label="Text size"]');
     await ui.button("Full width");
     await key(cdp, "Escape", "Escape", 27);
@@ -539,12 +500,7 @@ export async function runQualityJourneys(cdp, navigate, { onlyHtmlFind = false }
       "full-width prose expands beyond reading column",
       `document.querySelector('${ACTIVE} .vr-pm-markdown-doc p')?.getBoundingClientRect().width > 702`,
     );
-    await cdp.send("Emulation.setDeviceMetricsOverride", {
-      width: 900,
-      height: 900,
-      deviceScaleFactor: 1,
-      mobile: false,
-    });
+    await emulateViewport(cdp, 900, 900);
     await route("md");
     // Restore preferences for independent existing suite; exercise Reset rather than inject settings.
     await settings("Typography");

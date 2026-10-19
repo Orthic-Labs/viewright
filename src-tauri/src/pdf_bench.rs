@@ -1,11 +1,8 @@
 use serde::Serialize;
 use serde_json::Value;
-#[cfg(unix)]
-use std::collections::HashSet;
 use std::fs::{create_dir_all, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use crate::app_paths::app_data_namespace;
@@ -228,147 +225,22 @@ pub fn pdf_bench_stream_stats() -> PdfBenchStreamStats {
     }
 }
 
-#[cfg(unix)]
+/// Resident memory of this process and, summed with it, its descendants. The root figure is
+/// `process_usage` (resident set, working set on Windows); the tree figure is `tree_usage` over this
+/// process's identity, whose members are re-verified by pid plus start time, so a pid recycled
+/// during the scan counts nothing. The two reads are separate samples.
 fn process_memory_impl() -> Option<PdfBenchProcessMemory> {
-    let helper = Command::new("ps")
-        .args(["-axo", "pid=,ppid=,rss="])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()?;
-    let helper_pid = helper.id() as u64;
-    let output = helper.wait_with_output().ok()?;
-    if !output.status.success() {
-        return None;
-    }
-
-    let text = String::from_utf8(output.stdout).ok()?;
-    let rows: Vec<(u64, u64, u64)> = text
-        .lines()
-        .filter_map(|line| {
-            let mut parts = line.split_whitespace();
-            let pid = parts.next()?.parse::<u64>().ok()?;
-            let ppid = parts.next()?.parse::<u64>().ok()?;
-            let rss_kib = parts.next()?.parse::<u64>().ok()?;
-            Some((pid, ppid, rss_kib.saturating_mul(1024)))
-        })
-        .collect();
-
-    let root = std::process::id() as u64;
-    let mut helper_members = HashSet::from([helper_pid]);
-    loop {
-        let mut changed = false;
-        for (pid, ppid, _) in &rows {
-            if helper_members.contains(ppid) && helper_members.insert(*pid) {
-                changed = true;
-            }
-        }
-        if !changed {
-            break;
-        }
-    }
-    let mut members = HashSet::from([root]);
-    loop {
-        let mut changed = false;
-        for (pid, ppid, _) in &rows {
-            if !helper_members.contains(pid) && members.contains(ppid) && members.insert(*pid) {
-                changed = true;
-            }
-        }
-        if !changed {
-            break;
-        }
-    }
-
-    let mut root_rss = 0_u64;
-    let mut tree_rss = 0_u64;
-    let mut count = 0_u64;
-    for (pid, _, rss) in rows {
-        if pid == root {
-            root_rss = rss;
-        }
-        if members.contains(&pid) {
-            tree_rss = tree_rss.saturating_add(rss);
-            count += 1;
-        }
-    }
-
+    let root = rightkit_child_process::AdoptedIdentity::capture(std::num::NonZeroU32::new(
+        std::process::id(),
+    )?)
+    .ok()??;
+    let own = rightkit_child_process::process_usage().ok()?;
+    let tree = rightkit_child_process::tree_usage(&root).ok()?;
     Some(PdfBenchProcessMemory {
-        app_process_rss_bytes: root_rss,
-        app_process_tree_rss_bytes: tree_rss,
-        app_process_count: count,
+        app_process_rss_bytes: own.resident_bytes,
+        app_process_tree_rss_bytes: tree.resident_bytes,
+        app_process_count: tree.processes as u64,
     })
-}
-
-#[cfg(target_os = "windows")]
-fn process_memory_impl() -> Option<PdfBenchProcessMemory> {
-    // Snapshot the app's observed descendant tree. This is benchmark-only work, so use the OS
-    // shell rather than add a runtime crate; helper processes used for sampling are excluded.
-    let script = r#"
-$root = __PID__
-$helper = $PID
-$rows = Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId
-$ids = New-Object 'System.Collections.Generic.HashSet[int]'
-[void]$ids.Add([int]$root)
-$excluded = New-Object 'System.Collections.Generic.HashSet[int]'
-[void]$excluded.Add([int]$helper)
-do {
-  $changed = $false
-  foreach ($row in $rows) {
-    if ($excluded.Contains([int]$row.ParentProcessId) -and -not $excluded.Contains([int]$row.ProcessId)) {
-      [void]$excluded.Add([int]$row.ProcessId)
-      $changed = $true
-    }
-  }
-} while ($changed)
-do {
-  $changed = $false
-  foreach ($row in $rows) {
-    if (-not $excluded.Contains([int]$row.ProcessId) -and $ids.Contains([int]$row.ParentProcessId) -and -not $ids.Contains([int]$row.ProcessId)) {
-      [void]$ids.Add([int]$row.ProcessId)
-      $changed = $true
-    }
-  }
-} while ($changed)
-$rootWs = 0L
-$treeWs = 0L
-$count = 0
-foreach ($id in $ids) {
-  try {
-    $p = Get-Process -Id $id -ErrorAction Stop
-    $ws = [int64]$p.WorkingSet64
-    if ($id -eq $root) { $rootWs = $ws }
-    $treeWs += $ws
-    $count++
-  } catch {}
-}
-Write-Output "$rootWs,$treeWs,$count"
-"#
-    .replace("__PID__", &std::process::id().to_string());
-
-    let helper = Command::new("powershell.exe")
-        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()?;
-    let output = helper.wait_with_output().ok()?;
-    if !output.status.success() {
-        return None;
-    }
-
-    let text = String::from_utf8(output.stdout).ok()?;
-    let mut values = text.trim().split(',');
-    Some(PdfBenchProcessMemory {
-        app_process_rss_bytes: values.next()?.trim().parse().ok()?,
-        app_process_tree_rss_bytes: values.next()?.trim().parse().ok()?,
-        app_process_count: values.next()?.trim().parse().ok()?,
-    })
-}
-
-#[cfg(not(any(unix, target_os = "windows")))]
-fn process_memory_impl() -> Option<PdfBenchProcessMemory> {
-    None
 }
 
 #[tauri::command]

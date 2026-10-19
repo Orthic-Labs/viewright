@@ -1,5 +1,7 @@
+import { isTauri } from "@rightkit/platform-ui";
 import { invoke } from "@tauri-apps/api/core";
 import { getResourceCensus, type ResourceCensus } from "../../app/resourceCensus";
+import { isMac, isWindows } from "../../platform";
 import { logEvent } from "../../state/diagnostics";
 import {
   autopilotOnComplete,
@@ -136,10 +138,6 @@ let settleGeneration = 0;
 let beginGeneration = 0;
 let latePageNavigator: ((requested: number) => number | null) | null = null;
 
-function isTauri(): boolean {
-  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-}
-
 function benchEnabled(): boolean {
   if (typeof window === "undefined" || !import.meta.env.DEV) return false;
   try {
@@ -158,13 +156,7 @@ function normalizeMode(value: string | null): PdfBenchLoadMode {
 }
 
 function isWindowsPdfRuntime(): boolean {
-  if (typeof navigator === "undefined") return false;
-  const platform =
-    (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform ||
-    navigator.platform ||
-    navigator.userAgent ||
-    "";
-  return /^win/i.test(platform);
+  return isWindows();
 }
 
 export function getPdfBenchLoadMode(): PdfBenchLoadMode {
@@ -229,7 +221,7 @@ async function processMemory(): Promise<PdfBenchProcessMemory | null> {
 }
 
 async function activateMacBenchWindow(): Promise<void> {
-  if (!isTauri() || !navigator.platform.toLowerCase().includes("mac")) return;
+  if (!isTauri() || !isMac()) return;
   const deadline = performance.now() + 2_000;
   do {
     await safeInvoke("pdf_bench_activate_foreground");

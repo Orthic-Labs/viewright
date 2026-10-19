@@ -1,4 +1,5 @@
 import * as parse5 from "parse5";
+import { findLockedRangeViolation } from "./blocks/htmlLockedRanges";
 import {
   buildHtmlShellInfo,
   getCachedParseEntry,
@@ -69,7 +70,8 @@ export type HtmlMutationErrorCode =
   | "containment-violation"
   | "parse-damage"
   | "structural-violation"
-  | "shell-violation";
+  | "shell-violation"
+  | "locked-violation";
 
 export class HtmlMutationError extends Error {
   readonly code: HtmlMutationErrorCode;
@@ -106,6 +108,12 @@ export interface HtmlMutationOptions {
   allowNewErrorsInsideImpact?: boolean;
   /** Editable body range; defaults to the computed body-inner (Section 11). */
   editableBody?: HtmlSourceRange;
+  /**
+   * Locked block ranges (pre-edit coordinates) from the block index. Their bytes must survive
+   * verbatim unless listed in `lockedExempt` (the deliberate target, e.g. rawReplace/deleteNode).
+   */
+  lockedRanges?: readonly HtmlSourceRange[];
+  lockedExempt?: readonly HtmlSourceRange[];
 }
 
 // ── Shared helpers ────────────────────────────────────────────────────────────
@@ -528,6 +536,17 @@ export function commitHtmlMutation(
 
   // Section 8 — textual containment, directly.
   verifyDirectContainment(source, candidate, plan.mutationBoundary, delta);
+
+  if (options.lockedRanges && options.lockedRanges.length > 0) {
+    const violation = findLockedRangeViolation(
+      source,
+      candidate,
+      plan,
+      options.lockedRanges,
+      options.lockedExempt,
+    );
+    if (violation) throw new HtmlMutationError("locked-violation", violation);
+  }
 
   // Sections 9 + 10 share one parse of each side: parse5 with location info is the
   // dominant cost of a commit on a large document, so never parse the same string twice.

@@ -335,7 +335,7 @@ function ImageInlineView(props: {
       React.createElement("span", { className: "font-semibold text-paper" }, "Alt text"),
       React.createElement(
         "span",
-        { className: "text-[11px] text-muted-2" },
+        { className: "text-chrome-xs text-muted-2" },
         "Description for screen readers & failed loading. Leave empty for decorative.",
       ),
       React.createElement("input", {
@@ -347,7 +347,7 @@ function ImageInlineView(props: {
         autoFocus: true,
       }),
     ),
-    error ? React.createElement("span", { className: "text-[11px] text-red-300" }, error) : null,
+    error ? React.createElement("span", { className: "text-chrome-xs text-red-300" }, error) : null,
     React.createElement(
       "label",
       { className: "flex flex-col gap-1 text-xs" },

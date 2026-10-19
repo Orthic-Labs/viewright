@@ -6,6 +6,9 @@ import {
   evaluate,
   evaluateJson,
   key,
+  pageNavigate,
+  pageReload,
+  setEmulatedMedia,
   waitFor,
   waitForAnimationFrames,
 } from "./qa-browser-functional-helpers.mjs";
@@ -48,7 +51,7 @@ async function mounted(cdp, label) {
 }
 
 async function load(cdp, params, label) {
-  await cdp.send("Page.navigate", { url: await appUrl(cdp, params) });
+  await pageNavigate(cdp, await appUrl(cdp, params));
   await mounted(cdp, label);
 }
 
@@ -98,7 +101,7 @@ async function reloadWithSettings(cdp, seed, label) {
     `seed ${label}`,
     `localStorage.setItem(${JSON.stringify(SETTINGS_KEY)}, ${JSON.stringify(JSON.stringify(seed))})`,
   );
-  await cdp.send("Page.reload", { ignoreCache: true });
+  await pageReload(cdp, { ignoreCache: true });
   await mounted(cdp, label);
 }
 
@@ -173,7 +176,7 @@ export async function runSettingsStoreMigrations(cdp, navigate) {
       "clear settings",
       `localStorage.removeItem(${JSON.stringify(SETTINGS_KEY)})`,
     );
-    await cdp.send("Page.reload", { ignoreCache: true });
+    await pageReload(cdp, { ignoreCache: true });
     await mounted(cdp, "fresh fonts");
     await waitFor(
       cdp,
@@ -258,7 +261,7 @@ export async function runSettingsStoreMigrations(cdp, navigate) {
     return { status: "pass", receipts };
   } finally {
     await restoreStorage(cdp, original);
-    await cdp.send("Page.reload", { ignoreCache: true }).catch(() => {});
+    await pageReload(cdp, { ignoreCache: true }).catch(() => {});
   }
 }
 
@@ -353,16 +356,14 @@ export async function runThemeAccessibility(cdp, navigate) {
     return { status: "pass", themes: names.length, pairsPerTheme: pairs.length };
   } finally {
     await restoreStorage(cdp, original);
-    await cdp.send("Page.reload", { ignoreCache: true }).catch(() => {});
+    await pageReload(cdp, { ignoreCache: true }).catch(() => {});
   }
 }
 
 export async function runMotionAndCaretSafety(cdp, navigate) {
   const receipts = {};
   async function motion(value) {
-    await cdp.send("Emulation.setEmulatedMedia", {
-      features: [{ name: "prefers-reduced-motion", value }],
-    });
+    await setEmulatedMedia(cdp, { features: { "prefers-reduced-motion": value } });
     await waitForAnimationFrames(cdp, `motion ${value}`, 3);
   }
   try {
@@ -465,7 +466,7 @@ export async function runMotionAndCaretSafety(cdp, navigate) {
     receipts.vendoredCaret = leaked;
     return { status: "pass", receipts };
   } finally {
-    await cdp.send("Emulation.setEmulatedMedia", { features: [] }).catch(() => {});
+    await setEmulatedMedia(cdp).catch(() => {});
   }
 }
 
@@ -623,7 +624,7 @@ export async function runAboutUpdatesAndLicense(cdp, navigate) {
     const active = await evaluateJson(
       cdp,
       "activated license ui",
-      `(()=>{const d=document.querySelector('${SETTINGS}');const has=(t)=>[...d.querySelectorAll('*')].some(el=>el.children.length===0&&el.textContent.trim()===t);const btn=(t)=>[...d.querySelectorAll('button')].some(b=>b.textContent.trim()===t);const stored=JSON.parse(localStorage.getItem(${JSON.stringify(LICENSE_KEY)})||"{}");return {buy:btn('Buy update license'),activate:btn('Activate'),plan:has('Plan'),planLabel:has('Lifetime updates — active'),remove:btn('Remove license'),keyInput:!!d.querySelector('input[aria-label="Update license key"]'),stored:{token:stored.activationToken,raw:localStorage.getItem(${JSON.stringify(LICENSE_KEY)}),key:stored.key??null,status:stored.status,licenseId:stored.licenseId}};})()`,
+      `(()=>{const d=document.querySelector('${SETTINGS}');const has=(t)=>[...d.querySelectorAll('*')].some(el=>el.children.length===0&&el.textContent.trim()===t);const btn=(t)=>[...d.querySelectorAll('button')].some(b=>b.textContent.trim()===t);return {buy:btn('Buy update license'),activate:btn('Activate'),plan:has('Plan'),planLabel:has('Lifetime updates — active'),remove:btn('Remove license'),keyInput:!!d.querySelector('input[aria-label="Update license key"]'),webStorageLicenseAbsent:localStorage.getItem(${JSON.stringify(LICENSE_KEY)})===null};})()`,
     );
     assert(
       !active.buy &&
@@ -632,18 +633,14 @@ export async function runAboutUpdatesAndLicense(cdp, navigate) {
         active.planLabel &&
         active.remove &&
         !active.keyInput &&
-        active.stored.token?.startsWith("redacted:") &&
-        !active.stored.raw.includes("act_abc") &&
-        (active.stored.key ?? null) === null &&
-        active.stored.status === "active" &&
-        active.stored.licenseId === "lic_123",
+        active.webStorageLicenseAbsent === true,
       `License activation outcome drifted: ${JSON.stringify(active)}`,
     );
     receipts.activation = active;
     return { status: "pass", receipts };
   } finally {
     await restoreStorage(cdp, original);
-    await cdp.send("Page.reload", { ignoreCache: true }).catch(() => {});
+    await pageReload(cdp, { ignoreCache: true }).catch(() => {});
   }
 }
 
@@ -906,7 +903,7 @@ export async function runFileAssociationsOutcomes(cdp, navigate) {
     return { status: "pass", receipts };
   } finally {
     await restoreStorage(cdp, original);
-    await cdp.send("Page.reload", { ignoreCache: true }).catch(() => {});
+    await pageReload(cdp, { ignoreCache: true }).catch(() => {});
   }
 }
 
@@ -966,9 +963,7 @@ async function withNativeIpc(
   });
   try {
     await host.seed();
-    await cdp.send("Page.navigate", {
-      url: await appUrl(cdp, { qa: "1", ...params }),
-    });
+    await pageNavigate(cdp, await appUrl(cdp, { qa: "1", ...params }));
     return await body();
   } finally {
     await host.dispose();
@@ -1549,7 +1544,7 @@ export async function runNativeUpdateInstallFailure(cdp, navigate) {
         "plugin:updater|download_and_install": {
           __seq: [{ __error: "Failed to move the new app into place" }, null],
         },
-        open_external: null,
+        rk_shell_open_external: null,
         "plugin:process|restart": null,
       },
     },
@@ -1584,10 +1579,10 @@ export async function runNativeUpdateInstallFailure(cdp, navigate) {
       await waitFor(
         cdp,
         "installer opened",
-        `window.__nativeHost.calls.some(c=>c.cmd==='open_external')`,
+        `window.__nativeHost.calls.some(c=>c.cmd==='rk_shell_open_external')`,
       );
       same(
-        (await ipcCalls(cdp, "open_external")).map((args) => args.url),
+        (await ipcCalls(cdp, "rk_shell_open_external")).map((args) => args.url),
         [WINDOWS_INSTALLER],
         "recovery installer URL",
       );
@@ -1606,20 +1601,24 @@ export async function runNativeUpdateInstallFailure(cdp, navigate) {
   );
 }
 
-const handlerRow = (uti, preferred) => ({
-  uti,
+// Wire shape of rk_shell_associations_status / _set (AssociationStatus / AssociationSetResult).
+const handlerRow = (target, preferred) => ({
+  target,
   preferredHandler: preferred,
-  viewrightIsPreferred: preferred === "app.viewright",
+  isDefault: preferred === "app.viewright",
 });
 const associationStatus = (allSet, overrides = {}) => ({
-  formats: ASSOCIATION_IDS.map((formatId) => ({
-    formatId,
+  groups: ASSOCIATION_IDS.map((id) => ({
+    id,
     extensions: [],
-    handlers: overrides[formatId] ?? [
-      handlerRow(`app.viewright.${formatId}`, allSet ? "app.viewright" : null),
-    ],
-    allSet: overrides[formatId] ? false : allSet,
+    handlers: overrides[id] ?? [handlerRow(`app.viewright.${id}`, allSet ? "app.viewright" : null)],
+    allSet: overrides[id] ? false : allSet,
   })),
+});
+const associationSetResult = (allSet, overrides = {}) => ({
+  ...associationStatus(allSet, overrides),
+  allSet,
+  userActionRequired: false,
 });
 
 async function openNativeAssociations(cdp, ui) {
@@ -1643,12 +1642,12 @@ export async function runNativeFileAssociations(cdp, navigate) {
     {
       params: { qaPlatform: "mac" },
       responses: {
-        file_association_status: {
-          __after: "set_file_association_defaults",
+        rk_shell_associations_status: {
+          __after: "rk_shell_associations_set",
           before: associationStatus(false),
           after: associationStatus(true),
         },
-        set_file_association_defaults: { formats: associationStatus(true).formats, allSet: true },
+        rk_shell_associations_set: associationSetResult(true),
       },
     },
     async () => {
@@ -1662,12 +1661,12 @@ export async function runNativeFileAssociations(cdp, navigate) {
         `document.querySelector('[data-testid="file-association-result"]')?.textContent.trim()==="Selected formats verified"`,
       );
       same(
-        await ipcCalls(cdp, "set_file_association_defaults"),
-        [{ formatIds: ["md"] }],
+        (await ipcCalls(cdp, "rk_shell_associations_set")).map((call) => call.groupIds),
+        [["md"]],
         "selected format ids sent",
       );
       assert(
-        (await ipcCalls(cdp, "file_association_status")).length >= 2,
+        (await ipcCalls(cdp, "rk_shell_associations_status")).length >= 2,
         "Apply must re-query association status",
       );
       receipts.applyAndVerify = true;
@@ -1681,8 +1680,8 @@ export async function runNativeFileAssociations(cdp, navigate) {
     {
       params: { qaPlatform: "mac" },
       responses: {
-        file_association_status: associationStatus(false),
-        set_file_association_defaults: { formats: associationStatus(false).formats, allSet: false },
+        rk_shell_associations_status: associationStatus(false),
+        rk_shell_associations_set: associationSetResult(false),
       },
     },
     async () => {
@@ -1713,7 +1712,7 @@ export async function runNativeFileAssociations(cdp, navigate) {
     {
       params: { qaPlatform: "mac" },
       responses: {
-        file_association_status: associationStatus(false, {
+        rk_shell_associations_status: associationStatus(false, {
           md: [
             handlerRow("net.daringfireball.markdown", "app.viewright"),
             handlerRow("io.typora.markdown", "other.app"),
@@ -1742,13 +1741,13 @@ export async function runNativeFileAssociations(cdp, navigate) {
     {
       params: { qaPlatform: "windows" },
       responses: {
-        file_association_status: associationStatus(false, {
+        rk_shell_associations_status: associationStatus(false, {
           md: [
             handlerRow("extension:.md", "app.viewright"),
             handlerRow("extension:.markdown", "other.app"),
           ],
         }),
-        open_file_association_settings: null,
+        rk_shell_open_default_apps: null,
       },
     },
     async () => {
@@ -1767,13 +1766,12 @@ export async function runNativeFileAssociations(cdp, navigate) {
       );
       await ui.click('[data-testid="file-association-open-windows"]');
       await textPresent(cdp, "windows hand-off notice", "Windows Settings opened");
-      same(
-        await ipcCalls(cdp, "open_file_association_settings"),
-        [{ formatIds: ASSOCIATION_IDS }],
-        "Default Apps hand-off format ids",
+      assert(
+        (await ipcCalls(cdp, "rk_shell_open_default_apps")).length === 1,
+        "Default Apps hand-off must open exactly once",
       );
       same(
-        await ipcCalls(cdp, "set_file_association_defaults"),
+        await ipcCalls(cdp, "rk_shell_associations_set"),
         [],
         "Windows must not write defaults",
       );

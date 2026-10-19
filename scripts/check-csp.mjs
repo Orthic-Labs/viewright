@@ -6,6 +6,9 @@
 //     not allow 'unsafe-eval', http:, https:, `*` or data: in script-src, and must allow the
 //     viewright-preview protocol in frame-src. Preview documents get their own CSP header from
 //     src-tauri/src/preview_protocol.rs instead.
+//  3. Main-window code must not render user document HTML directly: `dangerouslySetInnerHTML` and
+//     `.innerHTML =` in src/ are allowed only in INNERHTML_ALLOWLIST files (sanitized or app-generated
+//     markup). Untrusted document HTML goes through the iframe / viewright-preview protocol.
 //  2. Every <iframe> in src/ must declare a sandbox, and none may use allow-same-origin. Named
 //     exceptions are exact sandbox strings, not wildcards.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -13,6 +16,23 @@ import { join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const FORBIDDEN_SCRIPT_SOURCES = ["'unsafe-eval'", "http:", "https:", "*", "data:"];
+
+/** Files allowed to assign innerHTML / use dangerouslySetInnerHTML, with the reason each is safe. */
+const INNERHTML_ALLOWLIST = {
+  "src/app/documentPrinting.ts": "print host built from already-sanitized/app-generated print markup",
+  "src/app/PrintPreviewWindow.tsx": "renders app-produced print payload (sanitized upstream) in the print window",
+  "src/documents/markdown/MermaidBlock.tsx": "Mermaid SVG output (securityLevel-sanitized) and its own label DOM",
+  "src/documents/markdown/mermaidSvgSanitize.ts": "Mermaid label sanitizer: rebuilds allow-listed label markup inside a detached DOMParser document (moved out of MermaidBlock.tsx)",
+  "src/documents/markdown/Math.tsx": "KaTeX-generated markup only",
+  "src/documents/markdown/CodeBlock.tsx": "syntax-highlighter generated, escaped token markup",
+  "src/documents/markdown/security/sanitizeMarkdownHtml.ts": "inert <template> parse inside the sanitizer itself",
+  "src/documents/markdown/safeHtml/MarkdownSafeHtml.tsx": "Markdown inline HTML after sanitizeMarkdownHtml",
+  "src/documents/html/htmlPmParse.ts": "detached div parsing already-sanitized HTML for the editor model",
+  "src/documents/html/sourceMap.ts": "detached textarea used only to decode entities",
+  "src/documents/html/htmlVisualSanitize.ts": "detached container inside the HTML sanitizer",
+  "src/documents/html/HtmlViewer.tsx": "sanitized body written into the scriptless sandboxed Safe viewer iframe document",
+  "src/documents/html/htmlPmBlockHelpers.ts": "detached containers cloning/serializing editor-model markup",
+};
 
 /** file (repo-relative, posix) -> exact sandbox attribute the file's iframe(s) may carry. */
 const IFRAME_EXCEPTIONS = {
@@ -45,6 +65,15 @@ function checkMainCsp(label, csp, failures) {
   if (!frames || !frames.includes("viewright-preview:")) {
     failures.push(`${label}: frame-src must allow viewright-preview:`);
   }
+}
+
+function walkSources(dir, out = []) {
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) walkSources(full, out);
+    else if (/\.(tsx?|jsx?|mjs)$/.test(name) && !/\.test\.[tj]sx?$/.test(name)) out.push(full);
+  }
+  return out;
 }
 
 function walk(dir, out = []) {
@@ -105,6 +134,20 @@ export function checkCsp(root) {
         `${script[1]}; ${frame ? frame[1] : ""}`,
         failures,
       );
+  }
+
+  for (const file of walkSources(join(root, "src"))) {
+    const rel = relative(root, file).split("\\").join("/");
+    if (rel in INNERHTML_ALLOWLIST) continue;
+    readFileSync(file, "utf8")
+      .split("\n")
+      .forEach((line, i) => {
+        if (/dangerouslySetInnerHTML|\.innerHTML\s*=(?!=)/.test(line)) {
+          failures.push(
+            `${rel}:${i + 1}: direct HTML rendering outside the allow-list; untrusted document HTML must use the iframe/preview protocol`,
+          );
+        }
+      });
   }
 
   for (const file of walk(join(root, "src"))) {

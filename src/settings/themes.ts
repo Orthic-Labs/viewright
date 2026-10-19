@@ -169,15 +169,3 @@ export const DEFAULT_LIGHT = "viewright-paper";
 export function themeById(id: string): ThemePreset {
   return THEMES.find((t) => t.id === id) ?? THEMES[0];
 }
-
-/** Shift a hex color's lightness. amount > 0 lightens, < 0 darkens. */
-export function shade(hex: string, amount: number): string {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-  if (!m) return hex;
-  const n = Number.parseInt(m[1], 16);
-  const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
-  const r = clamp(((n >> 16) & 255) + 255 * amount);
-  const g = clamp(((n >> 8) & 255) + 255 * amount);
-  const b = clamp((n & 255) + 255 * amount);
-  return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, "0")}`;
-}

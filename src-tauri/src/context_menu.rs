@@ -48,8 +48,8 @@ pub fn install_view_source_context_item(window: &tauri::WebviewWindow, app: taur
                 frame_uri.to_string().unwrap_or_default()
             };
             let is_srcdoc = is_editable_preview_frame(&frame);
-            let is_web_preview = !is_srcdoc
-                && (frame.starts_with("http://") || frame.starts_with("https://"));
+            let is_web_preview =
+                !is_srcdoc && (frame.starts_with("http://") || frame.starts_with("https://"));
             if !is_srcdoc && !is_web_preview {
                 return Ok(());
             }
@@ -135,7 +135,10 @@ pub fn install_view_source_context_item(window: &tauri::WebviewWindow, app: taur
                             let _ =
                                 app_for_external.emit("viewright:context-open-link-external", ());
                         } else if is_http(&external_link) {
-                            let _ = opener::open(&external_link);
+                            let _ = rightkit_tauri_shell::opener::open_checked(
+                                &rightkit_tauri_shell::opener::SystemOpener,
+                                external_link.trim_start(),
+                            );
                         }
                         Ok(())
                     },
@@ -301,3 +304,11 @@ fn is_http(url: &str) -> bool {
 
 #[cfg(not(target_os = "windows"))]
 pub fn route_new_windows_to_tabs(_window: &tauri::WebviewWindow, _app: tauri::AppHandle) {}
+
+/// One entry point for `lib.rs`: the preview context menu, the browser-accelerator switch and the
+/// new-window routing, for one window. No-op off Windows.
+pub fn install(window: &tauri::WebviewWindow, app: tauri::AppHandle) {
+    install_view_source_context_item(window, app.clone());
+    disable_browser_accelerator_keys(window);
+    route_new_windows_to_tabs(window, app);
+}

@@ -366,7 +366,7 @@ export function TextEditor({
           )}
           {goLineOpen && (
             <form
-              className="absolute right-3 top-3 z-50 flex items-center gap-2 rounded border border-line bg-panel-2 px-2 py-1 text-[11px] text-muted shadow-xl"
+              className="absolute right-3 top-3 z-50 flex items-center gap-2 rounded border border-line bg-panel-2 px-2 py-1 text-chrome-xs text-muted shadow-xl"
               onSubmit={(e) => {
                 e.preventDefault();
                 const line = Number.parseInt(goLineValue, 10);

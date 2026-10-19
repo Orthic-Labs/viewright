@@ -8,6 +8,9 @@ use crate::documents;
 use crate::error::{broker_error, ViewRightError};
 use crate::path_broker::PathBroker;
 
+/// Open-path queue (restored app code, rightkit#386/#670 phase: the published
+/// `rightkit-tauri-shell` 0.4.0 has no `open_paths` queue). Managed from `lib.rs` as
+/// `commands::PendingOpenPaths::from_env()`.
 #[derive(Default)]
 struct PendingOpenState {
     paths: VecDeque<PathBuf>,
@@ -221,38 +224,92 @@ pub fn grant_known_file_token(
 /// Grant a path the user referenced from ViewRight itself, instead of exposing a generic
 /// "grant any existing path" command to the renderer.
 ///
-/// `from`, when present, must already be a granted path (an open document) — the grant is then
-/// anchored to that existing authority, matching "open a link found in something you already
-/// opened". When `from` is absent, `target` is a path the user explicitly typed or pasted into a
-/// ViewRight-owned surface (the Open URL dialog, or an open-from-clipboard paste) — the same
-/// trust level as picking it from the native open-file dialog, since in both cases the human
-/// operating the OS chose the exact path, not renderer script. `target` still has to resolve to a
-/// real, existing file; it is never treated as pre-authorized.
+/// `from`, when present, must already be a granted path (an open document) and `target` must be a
+/// sibling or descendant of that document's granted site root (its inferred project root, else its
+/// own folder) — "open a link found in something you already opened" never reaches outside the
+/// tree the document was granted. When `from` is absent, `target` is a path the user explicitly
+/// typed or pasted into a ViewRight-owned surface (the Open URL dialog, or an open-from-clipboard
+/// paste) — the same trust level as picking it from the native open-file dialog. In every case
+/// `target` must be an existing file of a format ViewRight opens.
+///
+/// A request that arrives from an opaque (`null`) origin — i.e. from the sandboxed preview frame,
+/// never from the app shell — is script-issued, so it is granted only after the user confirms the
+/// exact path in a native dialog (`confirm`). Shell-issued requests are never prompted.
 fn open_linked_document_impl(
     broker: &PathBroker,
     from: Option<String>,
     target: String,
+    null_origin: bool,
+    confirm: impl FnOnce(&std::path::Path) -> bool,
 ) -> Result<Option<String>, ViewRightError> {
+    let target_path = crate::path_broker::normalize_existing_file(&target).map_err(broker_error)?;
+    if !super::html_assets::is_safe_relative_document_link(&target_path) {
+        return Err(ViewRightError::UnsupportedFormat(
+            "linked file type is not openable in ViewRight".into(),
+        ));
+    }
     if let Some(from) = from {
         let normalized_from =
             crate::path_broker::normalize_existing_file(&from).map_err(broker_error)?;
         broker
             .require_granted_normalized(&normalized_from, "source document")
             .map_err(broker_error)?;
+        let root = crate::site_root::infer_site_root(&normalized_from)
+            .map(|(root, _)| root)
+            .or_else(|| normalized_from.parent().map(std::path::Path::to_path_buf))
+            .ok_or_else(|| {
+                ViewRightError::FileNotFound("source document has no parent directory".into())
+            })?;
+        if !target_path.starts_with(&root) {
+            return Err(ViewRightError::BrokerDenied(
+                "linked document is outside the source document's site root".into(),
+            ));
+        }
+    }
+    if null_origin && !confirm(&target_path) {
+        return Err(ViewRightError::BrokerDenied(
+            "the user declined to open the linked document".into(),
+        ));
     }
     broker
-        .grant_existing_file_path(target)
+        .grant_normalized(target_path)
         .map(Some)
         .map_err(broker_error)
 }
 
+/// True when the IPC request was issued from an opaque origin (`Origin: null`), which is what a
+/// `sandbox="allow-scripts"` preview iframe without `allow-same-origin` sends.
+fn is_null_origin(headers: &tauri::http::HeaderMap) -> bool {
+    headers
+        .get("origin")
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.trim().eq_ignore_ascii_case("null"))
+}
+
 #[tauri::command]
-pub fn open_linked_document(
-    broker: State<PathBroker>,
+pub async fn open_linked_document(
+    app: AppHandle,
+    request: tauri::ipc::Request<'_>,
+    broker: State<'_, PathBroker>,
     from: Option<String>,
     target: String,
 ) -> Result<Option<String>, ViewRightError> {
-    open_linked_document_impl(&broker, from, target)
+    let null_origin = is_null_origin(request.headers());
+    // Async commands run off the main thread, so the blocking native confirm cannot deadlock IPC.
+    open_linked_document_impl(&broker, from, target, null_origin, |path| {
+        app.dialog()
+            .message(format!(
+                "A page in the preview wants ViewRight to open this file:\n\n{}\n\nOnly continue if you expected this.",
+                path.display()
+            ))
+            .title("Open linked document?")
+            .kind(tauri_plugin_dialog::MessageDialogKind::Warning)
+            .buttons(tauri_plugin_dialog::MessageDialogButtons::OkCancelCustom(
+                "Open".into(),
+                "Cancel".into(),
+            ))
+            .blocking_show()
+    })
 }
 
 /// Re-grant a path that was just written by `write_document`/`write_document_base64` (save-as,
@@ -283,4 +340,62 @@ pub fn regrant_saved_target(
     broker: State<PathBroker>,
 ) -> Result<Option<String>, ViewRightError> {
     regrant_saved_target_impl(&broker, path)
+}
+
+#[cfg(test)]
+mod linked_document_tests {
+    use super::*;
+
+    #[test]
+    fn linked_document_is_confined_to_site_root_and_prompts_for_null_origin() {
+        let base = std::env::temp_dir().join(format!("vr-linked-{}", std::process::id()));
+        let site = base.join("site");
+        let outside = base.join("outside");
+        std::fs::create_dir_all(site.join("sub")).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+        std::fs::write(site.join(".viewright-site-root"), "").unwrap();
+        let entry = site.join("index.html");
+        let sibling = site.join("sub").join("page.html");
+        let secret = outside.join("secret.html");
+        let unsupported = site.join("tool.exe");
+        for p in [&entry, &sibling, &secret, &unsupported] {
+            std::fs::write(p, "x").unwrap();
+        }
+        let broker = PathBroker::default();
+        let from = broker.grant_existing_file_path(&entry).unwrap();
+        let s = |p: &std::path::Path| p.to_string_lossy().to_string();
+
+        // Shell-issued: descendant ok, outside denied, unsupported denied; never prompts.
+        assert!(open_linked_document_impl(
+            &broker,
+            Some(from.clone()),
+            s(&sibling),
+            false,
+            |_| panic!("no prompt")
+        )
+        .is_ok());
+        assert!(
+            open_linked_document_impl(&broker, Some(from.clone()), s(&secret), false, |_| true)
+                .is_err()
+        );
+        assert!(open_linked_document_impl(
+            &broker,
+            Some(from.clone()),
+            s(&unsupported),
+            false,
+            |_| true
+        )
+        .is_err());
+        // Null-origin: granted only when the user confirms; declining denies even in-tree.
+        assert!(
+            open_linked_document_impl(&broker, Some(from.clone()), s(&sibling), true, |_| false)
+                .is_err()
+        );
+        assert!(
+            open_linked_document_impl(&broker, Some(from), s(&sibling), true, |_| true).is_ok()
+        );
+        // No source document + null origin still needs confirmation.
+        assert!(open_linked_document_impl(&broker, None, s(&secret), true, |_| false).is_err());
+        let _ = std::fs::remove_dir_all(&base);
+    }
 }

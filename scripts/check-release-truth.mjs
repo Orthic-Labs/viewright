@@ -78,11 +78,7 @@ for (const input of [
   "src-tauri/dmg/**",
   "src-tauri/windows/hooks.nsi",
   "legal/**",
-  "scripts/build-windows-nsis.mjs",
-  "scripts/patch-tauri-bundle-type.mjs",
-  "scripts/build-mac-notarized.sh",
   "scripts/check-release-truth.mjs",
-  "scripts/copy-installer.mjs",
 ]) {
   if (!buildInputIncludes.has(input)) failures.push(`buildInputs.include must contain ${input}`);
 }
@@ -147,9 +143,9 @@ forbidIncludes("right-release.config.mjs", "ViewRight_0.1.3");
 forbidIncludes("scripts/check-live-commerce-routes.mjs", "ViewRight_0.1.3");
 requireIncludes("scripts/check-live-commerce-routes.mjs", "const version = packageJson.version");
 
-for (const path of ["scripts/qa-browser.sh", "scripts/qa-browser-stop.sh"]) {
+for (const path of ["scripts/qa-browser.mjs", "scripts/qa-browser-stop.mjs"]) {
   requireLfOnly(path);
-  requireIncludes(path, "set -euo pipefail");
+  requireIncludes(path, "@rightkit/qa");
 }
 
 for (const [script, command] of Object.entries({
@@ -170,17 +166,10 @@ for (const script of ["mac:dmg", "mac:dmg:signed", "mac:dmg:notarized"]) {
     failures.push(`${script} must stay a thin pointer to build:mac`);
   }
 }
-if (
-  packageJson.scripts?.["rightkit:package:win"] !==
-  "pnpm run release:truth && node scripts/build-windows-nsis.mjs"
-) {
-  failures.push("rightkit:package:win must remain the Windows config hook");
-}
-if (
-  packageJson.scripts?.["rightkit:package:mac"] !==
-  "bash scripts/build-mac-notarized.sh --finalize-right-release"
-) {
-  failures.push("rightkit:package:mac must remain the macOS config hook");
+for (const hook of ["rightkit:package:win", "rightkit:package:mac"]) {
+  if (packageJson.scripts?.[hook] !== undefined) {
+    failures.push(`${hook} must not exist: packaging runs through winPackage/macPackage (rightkit#345)`);
+  }
 }
 if (packageJson.scripts?.["build:linux"] !== undefined) {
   failures.push("build:linux must not expose an unmanaged production packaging entrypoint");
@@ -221,11 +210,17 @@ if (!/^\d+\.\d+\.\d+$/.test(declaredRelease ?? "")) {
     }
   }
 }
-if (releaseConfig.targets.mac.package?.args?.[1] !== "rightkit:package:mac") {
-  failures.push("RightKit macOS target must use the internal macOS package hook");
+for (const [name, key] of [["macOS", "mac"], ["Windows", "win"]]) {
+  const target = releaseConfig.targets[key];
+  if (target.prePackage !== undefined || target.package !== undefined) {
+    failures.push(`RightKit ${name} target must not carry prePackage/package hooks (rightkit#345)`);
+  }
 }
-if (releaseConfig.targets.win.package?.args?.[1] !== "rightkit:package:win") {
-  failures.push("RightKit Windows target must use the internal Windows package hook");
+if (typeof releaseConfig.targets.mac.macPackage !== "object") {
+  failures.push("RightKit macOS target must declare macPackage");
+}
+if (releaseConfig.targets.win.winPackage?.installer !== "nsis") {
+  failures.push("RightKit Windows target must declare winPackage with installer nsis");
 }
 
 const staleDocs = [
@@ -242,8 +237,8 @@ for (const [path, text] of staleDocs) {
 }
 
 // Test-control surface (rightkit-qa `control` server, QA keys, QA commands) must be impossible in release.
-// Proof of the artifact lives in scripts/check-release-test-switches.mjs; these rules keep the build
-// wiring honest so that scan always runs and nothing feeds a test feature into a release build.
+// Proof of the artifact is the releaseSwitches scan (config releaseSwitches.forbid); these rules keep
+// the build wiring honest and nothing feeds a test feature into a release build.
 const TEST_FEATURES = ["dev-control", "qa-native", "dev-native", "bench-native"];
 {
   const cargo = read("src-tauri/Cargo.toml");
@@ -292,11 +287,8 @@ const TEST_FEATURES = ["dev-control", "qa-native", "dev-native", "bench-native"]
     }
   }
   const featureFlag = /(?:--features|-F)[=\s]+["']?[^\s"']*?\b(?:dev-control|qa-native)\b/;
-  // The two check scripts name these flags in order to forbid them; they build nothing.
-  const CHECKERS = new Set([
-    "scripts/check-release-truth.mjs",
-    "scripts/check-release-test-switches.mjs",
-  ]);
+  // This check script names these flags in order to forbid them; it builds nothing.
+  const CHECKERS = new Set(["scripts/check-release-truth.mjs"]);
   for (const [where, text] of reachable) {
     if (CHECKERS.has(where)) continue;
     if (featureFlag.test(text) || /--all-features/.test(text)) {
@@ -306,15 +298,13 @@ const TEST_FEATURES = ["dev-control", "qa-native", "dev-native", "bench-native"]
     }
   }
 
-  // (c) Both release build scripts must scan the built binary, before anything is signed.
-  for (const script of ["scripts/build-mac-notarized.sh", "scripts/build-windows-nsis.mjs"]) {
-    requireIncludes(script, "check-release-test-switches.mjs");
-  }
-  const macSource = read("scripts/build-mac-notarized.sh");
-  const macScan = macSource.indexOf("check-release-test-switches.mjs");
-  const macSign = macSource.indexOf("codesign --force");
-  if (macScan >= 0 && macSign >= 0 && macScan > macSign) {
-    failures.push("scripts/build-mac-notarized.sh must scan for test switches before codesign");
+  // (c) The release-binary scan is right-release's own QA-control and releaseSwitches scan; keep the
+  // app-specific forbidden names declared.
+  const forbidNames = (releaseConfig.releaseSwitches?.forbid ?? []).map((e) => e.name ?? e);
+  for (const required of ["RIGHTKIT-TEST-MODE-COMPILED", "RIGHTKIT_VIEWRIGHT_QA_DATA_DIR"]) {
+    if (!forbidNames.includes(required)) {
+      failures.push(`right-release.config.mjs releaseSwitches.forbid must list ${required}`);
+    }
   }
 }
 

@@ -1,12 +1,14 @@
 import {
-  describeLiveNode,
   evaluateJson,
+  insertText,
   key,
+  keyTap,
   mouseClick,
   mouseDoubleClick,
   mouseMove,
   waitFor,
   waitForAnimationFrames,
+  withFrameContext,
 } from "./qa-browser-functional-helpers.mjs";
 import { workflowActions } from "./qa-workflow-actions.mjs";
 
@@ -240,46 +242,13 @@ export function makeFrameCdp(cdp, interactive) {
   return {
     async send(method, params) {
       if (method !== "Runtime.evaluate") throw Error(`Unexpected frame probe: ${method}`);
-      const { root } = await cdp.send("DOM.getDocument");
-      const { nodeId } = await cdp.send("DOM.querySelector", {
-        nodeId: root.nodeId,
-        selector: interactive,
-      });
-      if (!nodeId) return { result: { value: false } };
-      const { node } = await describeLiveNode(cdp, nodeId);
-      if (!node.frameId) return { result: { value: false } };
-      const { targetInfos } = await cdp.send("Target.getTargets");
-      const target = targetInfos.find((t) => t.type === "iframe" && t.targetId === node.frameId);
-      let sessionId;
-      try {
-        let contextId;
-        if (target) {
-          ({ sessionId } = await cdp.send("Target.attachToTarget", {
-            targetId: target.targetId,
-            flatten: true,
-          }));
-          const contexts = [];
-          const stop = cdp.on("Runtime.executionContextCreated", ({ context }) => {
-            if (context.auxData?.frameId === node.frameId && context.auxData?.isDefault)
-              contexts.push(context);
-          });
-          try {
-            await cdp.send("Runtime.enable", {}, sessionId);
-            contextId = contexts.at(-1)?.id;
-          } finally {
-            stop();
-          }
-          if (!contextId) return { result: { value: false } };
-        } else {
-          ({ executionContextId: contextId } = await cdp.send("Page.createIsolatedWorld", {
-            frameId: node.frameId,
-            worldName: "qa-block-edit-counts",
-          }));
-        }
-        return await cdp.send(method, { ...params, contextId }, sessionId);
-      } finally {
-        if (sessionId) await cdp.send("Target.detachFromTarget", { sessionId });
-      }
+      const probe = await withFrameContext(
+        cdp,
+        interactive,
+        { worldName: "qa-block-edit-counts", contextMissing: "skip" },
+        ({ send }) => send(method, params),
+      );
+      return probe.found ? probe.value : { result: { value: false } };
     },
   };
 }
@@ -375,15 +344,8 @@ async function runHtmlSafeDone(cdp, navigate) {
     `(() => {const f=document.querySelector('${HTML_SAFE}');const e=f.contentDocument.querySelector('.ProseMirror');e.focus();const a=f.getBoundingClientRect(),b=e.getBoundingClientRect();return {x:a.left+b.left+10,y:a.top+b.top+b.height/2};})()`,
   );
   await mouseClick(cdp, caret.x, caret.y);
-  await cdp.send("Input.dispatchKeyEvent", {
-    type: "keyDown",
-    key: "a",
-    code: "KeyA",
-    commands: ["selectAll"],
-    modifiers: MOD,
-  });
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA" });
-  await cdp.send("Input.insertText", { text: HTML_TEXT });
+  await keyTap(cdp, { key: "a", code: "KeyA", commands: ["selectAll"], modifiers: MOD });
+  await insertText(cdp, HTML_TEXT);
   await until(
     "HTML draft shows typed text",
     `(${child})?.querySelector('.ProseMirror')?.textContent === ${J(HTML_TEXT)}`,
@@ -415,6 +377,27 @@ async function runHtmlSafeDone(cdp, navigate) {
       diskWrites: 0,
     },
     "HTML Done",
+  );
+
+  // Plan table row "Save already-rendered HTML revision": Done has just rendered this revision, so
+  // Ctrl/Cmd+S writes disk once and adds no source write, history, preview generation or iframe load.
+  await s.reset("reset counters before save of rendered HTML revision");
+  await keyTap(cdp, { key: "s", code: "KeyS", windowsVirtualKeyCode: 83, modifiers: MOD });
+  await until(
+    "rendered HTML revision saved to disk",
+    `(window.__viewrightQaPerf?.read?.()?.perf?.diskWrites ?? 0) === 1`,
+  );
+  await s.settleCounters("HTML save counters settled");
+  assertCounts(
+    (await s.readout("readout after save of rendered HTML revision")).perf,
+    {
+      sourceWrites: 0,
+      historyEntries: 0,
+      previewGenerations: 0,
+      iframeLoads: 0,
+      diskWrites: 1,
+    },
+    "HTML save of already-rendered revision",
   );
   // The Markdown resource lifecycle module is not loaded in an HTML-only session; its counters
   // are checked in the Markdown half.

@@ -5,7 +5,7 @@ import type { LoadedDocument, ViewMode } from "../documents/types";
 import { capabilitiesFor } from "../documents/capabilities";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
 import { Dropdown, Item } from "../documents/toolbarPrimitives";
-import { formatShortcut, isMac } from "../platform";
+import { shortcutLabel, isMac } from "../platform";
 import {
   type NativeMenuCommand,
   nativeMenuActive,
@@ -240,7 +240,7 @@ function DocumentModeControlsImpl({
   // between the format bar and the title bar. Read-only MDX hides it.
   const hideViewSwitch = readOnly && doc.format === "mdx";
   return (
-    <div className="flex min-w-0 items-center gap-2 font-sans text-[12px] text-muted-2">
+    <div className="flex min-w-0 items-center gap-2 font-sans text-chrome-sm text-muted-2">
       {!hideViewSwitch && (
         <ViewSwitch format={doc.format} view={view} onChangeView={onChangeView} />
       )}
@@ -266,7 +266,7 @@ function DocxMenus({
 }) {
   const fmt = (a: Parameters<DocxMenuApi["format"]>[0]) => () => api.format(a);
   return (
-    <div className="-ml-2 flex items-center font-sans text-[12px]">
+    <div className="-ml-2 flex items-center font-sans text-chrome-sm">
       <Dropdown
         variant="menu"
         label="File"
@@ -277,7 +277,7 @@ function DocxMenus({
         {(close) => (
           <>
             <Item
-              hint={formatShortcut("Ctrl+S")}
+              hint={shortcutLabel("mod+s")}
               onRun={() => {
                 api.save();
                 close();
@@ -286,7 +286,7 @@ function DocxMenus({
               Save
             </Item>
             <Item
-              hint={formatShortcut("Ctrl+Shift+S")}
+              hint={shortcutLabel("mod+shift+s")}
               onRun={() => {
                 onSaveAs();
                 close();
@@ -303,7 +303,7 @@ function DocxMenus({
               Page setup…
             </Item>
             <Item
-              hint={formatShortcut("Ctrl+P")}
+              hint={shortcutLabel("mod+p")}
               onRun={() => {
                 api.print();
                 close();
@@ -312,7 +312,7 @@ function DocxMenus({
               Print
             </Item>
             <Item
-              hint={formatShortcut("Ctrl+W")}
+              hint={shortcutLabel("mod+w")}
               onRun={() => {
                 onClose();
                 close();
@@ -336,7 +336,7 @@ function DocxMenus({
             {(close) => (
               <>
                 <Item
-                  hint={formatShortcut("Ctrl+B")}
+                  hint={shortcutLabel("mod+b")}
                   onRun={() => {
                     fmt("bold")();
                     close();
@@ -345,7 +345,7 @@ function DocxMenus({
                   Bold
                 </Item>
                 <Item
-                  hint={formatShortcut("Ctrl+I")}
+                  hint={shortcutLabel("mod+i")}
                   onRun={() => {
                     fmt("italic")();
                     close();
@@ -354,7 +354,7 @@ function DocxMenus({
                   Italic
                 </Item>
                 <Item
-                  hint={formatShortcut("Ctrl+U")}
+                  hint={shortcutLabel("mod+u")}
                   onRun={() => {
                     fmt("underline")();
                     close();
@@ -500,7 +500,7 @@ function TextMenus({
     document.execCommand("selectAll");
   };
   return (
-    <div className="-ml-2 flex items-center font-sans text-[12px]">
+    <div className="-ml-2 flex items-center font-sans text-chrome-sm">
       <Dropdown
         variant="menu"
         label="File"
@@ -513,7 +513,7 @@ function TextMenus({
             {/* No "Open…" here — opening is always available from the sidebar / Ctrl+O. */}
             {saveable && (
               <Item
-                hint={formatShortcut("Ctrl+S")}
+                hint={shortcutLabel("mod+s")}
                 onRun={() => {
                   onSave();
                   close();
@@ -524,7 +524,7 @@ function TextMenus({
             )}
             {saveAs && (
               <Item
-                hint={formatShortcut("Ctrl+Shift+S")}
+                hint={shortcutLabel("mod+shift+s")}
                 onRun={() => {
                   onSaveAs();
                   close();
@@ -544,7 +544,7 @@ function TextMenus({
               </Item>
             )}
             <Item
-              hint={formatShortcut("Ctrl+P")}
+              hint={shortcutLabel("mod+p")}
               onRun={() => {
                 onPrint();
                 close();
@@ -553,7 +553,7 @@ function TextMenus({
               Print
             </Item>
             <Item
-              hint={formatShortcut("Ctrl+W")}
+              hint={shortcutLabel("mod+w")}
               onRun={() => {
                 onClose();
                 close();
@@ -576,7 +576,7 @@ function TextMenus({
           {(close) => (
             <>
               <Item
-                hint={formatShortcut("Ctrl+Z")}
+                hint={shortcutLabel("mod+z")}
                 onRun={() => {
                   dispatchEditorCommand("viewright:undo")();
                   close();
@@ -585,7 +585,7 @@ function TextMenus({
                 Undo
               </Item>
               <Item
-                hint={formatShortcut("Ctrl+Y")}
+                hint={shortcutLabel("mod+y")}
                 onRun={() => {
                   dispatchEditorCommand("viewright:redo")();
                   close();
@@ -594,7 +594,7 @@ function TextMenus({
                 Redo
               </Item>
               <Item
-                hint={formatShortcut("Ctrl+X")}
+                hint={shortcutLabel("mod+x")}
                 onRun={() => {
                   exec("cut")();
                   close();
@@ -603,7 +603,7 @@ function TextMenus({
                 Cut
               </Item>
               <Item
-                hint={formatShortcut("Ctrl+C")}
+                hint={shortcutLabel("mod+c")}
                 onRun={() => {
                   exec("copy")();
                   close();
@@ -612,7 +612,7 @@ function TextMenus({
                 Copy
               </Item>
               <Item
-                hint={formatShortcut("Ctrl+V")}
+                hint={shortcutLabel("mod+v")}
                 onRun={() => {
                   exec("paste")();
                   close();
@@ -621,7 +621,7 @@ function TextMenus({
                 Paste
               </Item>
               <Item
-                hint={formatShortcut("Ctrl+A")}
+                hint={shortcutLabel("mod+a")}
                 onRun={() => {
                   selectAll();
                   close();

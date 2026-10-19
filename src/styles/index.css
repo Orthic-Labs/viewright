@@ -21,15 +21,19 @@
   --color-accent2: var(--accent-2);
   --color-danger: var(--danger);
   --color-danger-hi: var(--danger-hi);
+  --color-vr-disabled: var(--vr-disabled-fg);
+  --text-chrome-xs: var(--vr-text-xs);
+  --text-chrome-sm: var(--vr-text-sm);
+  --text-chrome-md: var(--vr-text-md);
   /* Chrome is set in Inter (Adrian's decision 2026-08-09): Switzer/Geist both carry more display
      character than dense 16px UI wants, and mono-everywhere was what made the chrome read as a
      terminal. Mono is now an ACCENT only — paths, shortcuts, badges, encodings, code. Switzer stays
      bundled and user-selectable for document text; the Tanker wordmark is unchanged. */
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, "Inter", sans-serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-serif: "Sentient", Georgia, serif;
   --font-mono: "Spline Sans Mono", ui-monospace, monospace;
   --font-wordmark: "Tanker", system-ui, sans-serif;
-  --app-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, "Inter", sans-serif;
+  --app-font: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
 }
 
 /* Bundled fonts — served from /public/fonts, no CDN, fully offline. */
@@ -66,7 +70,7 @@
 @font-face {
   font-family: "JetBrains Mono";
   src: url("/fonts/JetBrainsMono-Variable.woff2") format("woff2");
-  font-weight: 100 800; font-style: normal; font-display: block;
+  font-weight: 100 800; font-style: normal; font-display: swap;
 }
 @font-face {
   font-family: "Sentient";
@@ -81,7 +85,7 @@
 @font-face {
   font-family: "Spline Sans Mono";
   src: url("/fonts/SplineSansMono-Variable.woff2") format("woff2");
-  font-weight: 200 800; font-style: normal; font-display: block;
+  font-weight: 200 800; font-style: normal; font-display: swap;
 }
 /* Suite-wide wordmark face (Adrian's decision 2026-07-16): the "ViewRight" wordmark is set in Tanker. */
 @font-face {
@@ -92,6 +96,17 @@
 
 /* Fallback tokens (ViewRight Paper — locked spec). The theme engine overrides these on <html> at runtime. */
 :root {
+  /* Chrome type scale; nothing below 11px. Named --vr-text-* so Tailwind's own --text-* scale is untouched. */
+  --vr-text-xs: 11px;
+  --vr-text-sm: 12px;
+  --vr-text-md: 13px;
+  --vr-text-base: 14px;
+  --vr-text-lg: 16px;
+  /* Disabled-control foreground: solid muted ink (>=3:1 on panels), never opacity. */
+  --vr-disabled-fg: var(--muted);
+  --vr-shadow-tooltip: 0 4px 12px rgb(33 28 24 / 0.14);
+  --surface: var(--ink);
+  --foreground: var(--paper);
   --ink: #fffdf8;
   --ink-rgb: 255 253 248;
   --reader-surface: #fffdf8;
@@ -134,10 +149,10 @@
   --chrome-hover: #d8cfc0;
   --chrome-hover-rgb: 216 207 192;
 
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, "Inter", sans-serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-serif: "Sentient", Georgia, serif;
   --font-mono: "Spline Sans Mono", ui-monospace, monospace;
-  --app-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, "Inter", sans-serif;
+  --app-font: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
 
   --doc-font: "Sentient", Georgia, serif;
   --doc-size: 16px;
@@ -153,6 +168,7 @@
   --vr-glass-hi: rgb(255 255 255 / 0.6);
 }
 [data-theme="dark"] {
+  --vr-shadow-tooltip: 0 10px 24px rgb(0 0 0 / 0.28);
   --vr-glass-hi: rgb(255 255 255 / 0.08);
 }
 
@@ -312,40 +328,6 @@ body {
 }
 *::-webkit-scrollbar-corner { background: transparent; }
 
-/* Window controls — lifted verbatim from MailRight's titlebar so all three buttons match exactly.
-   Plain CSS (not Tailwind arbitrary values) so width/height never depend on JIT regeneration. */
-.tb-btn {
-  width: 46px;
-  height: 100%;
-  border: none;
-  background: transparent;
-  color: var(--muted);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease;
-}
-.tb-btn:focus {
-  outline: none;
-  box-shadow: none;
-}
-/* Keyboard focus needs a visible ring even though click focus is intentionally ring-free
-   (the buttons blur() after a click to drop the lingering WebView2 ring). Inset, because the
-   control spans the full titlebar height and an outset ring would clip at the window edge. */
-.tb-btn:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 2px var(--copper);
-}
-.tb-btn:hover {
-  background: var(--panel-2);
-  color: var(--paper);
-}
-.tb-close:hover {
-  background: #b3402a;
-  color: #fff;
-}
-
 .vr-collapsed-tab-close {
   position: absolute;
   transform-origin: left center;
@@ -403,19 +385,21 @@ body {
   pointer-events: none;
   position: absolute;
   z-index: 90;
-  max-width: 15rem;
-  white-space: nowrap;
+  max-width: 280px;
+  width: max-content;
+  white-space: normal;
+  overflow-wrap: anywhere;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--panel-2);
   color: var(--paper);
   padding: 5px 7px;
   font-family: var(--app-font);
-  font-size: 11px;
+  font-size: var(--vr-text-xs);
   font-weight: 500;
-  line-height: 1;
+  line-height: 1.3;
   opacity: 0;
-  box-shadow: 0 10px 24px rgb(0 0 0 / 0.28);
+  box-shadow: var(--vr-shadow-tooltip);
   /* Dismiss instantly; appear after a short delay to prevent cursor-passing flashes */
   transition: opacity 120ms ease, transform 120ms ease;
   transition-delay: 0ms;
@@ -752,8 +736,8 @@ body {
   background: var(--panel);
   color: var(--copper-hi);
   padding: 8px 14px;
-  font-family: var(--font-mono);
-  font-size: 12px;
+  font-family: var(--font-sans);
+  font-size: var(--vr-text-sm);
 }
 /* Only for keyboard users (Tab), and placed below the macOS traffic lights so it never covers
    them when the window gains focus at launch. */
@@ -911,10 +895,10 @@ html[data-vr-keyboard] .vr-skip-link:focus-visible {
   min-width: 0;
 }
 
-/* media-ui 0.3.3+ draws a focus ring on the (now focusable) image stage. ViewRight's image view has
-   never shown one; keep it that way until the owner decides (the stage stays focusable). */
+/* The focusable image stage shows the copper focus ring (inset so the stage edge does not clip it). */
 [data-vr-image-host] .rk-iv-stage:focus-visible {
   outline: none;
+  box-shadow: inset 0 0 0 2px var(--copper);
 }
 
 /* @rightkit/media-ui image viewer — ViewRight's look. Tokens map the viewer onto ViewRight's
@@ -983,7 +967,7 @@ html[data-vr-keyboard] .vr-skip-link:focus-visible {
   border-radius: 0.375rem;
   background: none;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--vr-text-sm);
   line-height: 1;
   text-align: center;
   cursor: pointer;
@@ -1018,6 +1002,7 @@ html[data-vr-keyboard] .vr-skip-link:focus-visible {
 }
 :is([data-vr-image-host], .vr-image-capsule) .rk-iv-btn:focus-visible {
   outline: none;
+  box-shadow: 0 0 0 2px var(--copper);
 }
 :is([data-vr-image-host], .vr-image-capsule) .rk-iv-sep {
   flex-shrink: 0;
@@ -1095,7 +1080,7 @@ html[data-vr-keyboard] .vr-skip-link:focus-visible {
 }
 [data-vr-image-host] .rk-iv-color > .rk-iv-dim {
   color: inherit;
-  font-size: 11px;
+  font-size: var(--vr-text-xs);
   line-height: 1;
 }
 [data-vr-image-host] .rk-iv-swatch {
@@ -1113,7 +1098,7 @@ html[data-vr-keyboard] .vr-skip-link:focus-visible {
   border-radius: 0.25rem;
   background: color-mix(in oklab, var(--panel) 90%, transparent);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--vr-text-xs);
   line-height: 1.5;
   color: var(--muted);
   box-shadow:
@@ -1390,7 +1375,7 @@ html[data-vr-keyboard] .vr-skip-link:focus-visible {
   padding: 0 0.875rem;
   border-top: 1px solid color-mix(in srgb, var(--reader-line) 62%, transparent);
   background: var(--reader-surface);
-  font-size: 11.5px;
+  font-size: var(--vr-text-sm);
   color: var(--muted-2);
   user-select: none;
 }
@@ -1400,7 +1385,7 @@ html[data-vr-keyboard] .vr-skip-link:focus-visible {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--vr-text-xs);
 }
 /* Narrow windows: the status row drops the word count first; save state stays visible. */
 @media (max-width: 1100px) {
@@ -1487,7 +1472,7 @@ html[data-vr-keyboard] .vr-skip-link:focus-visible {
 [role="dialog"][aria-label="Command palette"] .rk-palette__hint {
   margin-left: 0.75rem;
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 11px;
+  font-size: var(--vr-text-xs);
   color: var(--muted-2);
 }
 [role="dialog"][aria-label="Command palette"] .rk-palette__opt.is-active .rk-palette__hint {

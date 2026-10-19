@@ -13,8 +13,10 @@ const EDITOR_TEXT = `(()=>{const el=[...document.querySelectorAll(${JSON.stringi
 export async function runSearchConsolidation(cdp, navigate) {
   const ui = workflowActions(cdp);
   const receipts = {};
-  const sourceFixture = "cat CAT scattered CATs; concatenate Cat.\ncat c.t [literal]";
-  const replacedFixture = "cat CAT scattered CATs; concatenate Cat.\ncat DOG [literal]";
+  const sourceFixture =
+    "cat CAT scattered CATs; concatenate Cat.\ncat c.t [literal]\ncolor colour";
+  const replacedFixture =
+    "cat CAT scattered CATs; concatenate Cat.\ncat DOG [literal]\ncolor colour";
 
   async function route() {
     await navigate("txt");
@@ -149,6 +151,22 @@ export async function runSearchConsolidation(cdp, navigate) {
     count: 1,
     outcome: "literal match; regex mode is not exposed by SearchOptions",
   };
+
+  // Regex mode: /colou?r/ matches both spellings; an invalid pattern is flagged and matches nothing.
+  await toggle("Regex", true);
+  await ui.replace(FIND_INPUT, "colou?r");
+  await statusIs("Match 1 of 2");
+  await markCount(2);
+  await ui.replace(FIND_INPUT, "(colou");
+  await statusIs("Invalid regular expression");
+  await waitFor(
+    cdp,
+    "regex input flagged invalid",
+    `document.querySelector(${JSON.stringify(FIND_INPUT)})?.getAttribute("aria-invalid") === "true"`,
+  );
+  await markCount(0);
+  receipts.regex = { query: "colou?r", count: 2, invalidPatternMatchesNothing: true };
+  await toggle("Regex", false);
 
   await ui.replace(FIND_INPUT, "");
   await markCount(0);

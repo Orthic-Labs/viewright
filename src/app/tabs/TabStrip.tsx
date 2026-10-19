@@ -5,6 +5,7 @@
 // The active tab fuses into the page with the concave bottom-corner curves from
 // TabFuseCurves; inactive tabs sit on the chrome band with quiet hairline separators.
 // Styles: src/styles/tabs.css (imported below so the strip carries its own CSS).
+import { tabDomId } from "./tabIds";
 import {
   memo,
   useCallback,
@@ -24,7 +25,7 @@ import { X } from "@phosphor-icons/react/dist/icons/X";
 import type { LoadedDocument } from "../../documents/types";
 import { isUntitled } from "../../documents/types";
 import { FileTypeIcon } from "../../documents/FileTypeIcon";
-import { formatShortcut, isMac } from "../../platform";
+import { shortcutLabel, isMac } from "../../platform";
 import { LiveTitle } from "../LiveTitle";
 import { useTabDirty } from "./useTabDirty";
 import { DocumentMenu } from "../sidebar/SidebarDocumentMenu";
@@ -422,7 +423,7 @@ function TabStripImpl({
           type="button"
           className="vr-ov-btn vr-press vr-focus"
           onClick={() => onOverviewOpenChange(!overviewOpen)}
-          title={`Show all tabs (${formatShortcut("Ctrl+Shift+A")})`}
+          title={`Show all tabs (${shortcutLabel("mod+shift+a")})`}
           aria-label="Show all tabs"
           aria-haspopup="dialog"
           aria-expanded={overviewOpen}
@@ -458,11 +459,10 @@ function TabStripImpl({
           aria-orientation="horizontal"
           className="vr-tabs-list"
         >
-          {docs.map((doc, index) => (
+          {docs.map((doc) => (
             <Tab
               key={doc.tabKey ?? doc.path}
               doc={doc}
-              index={index}
               title={titleFor(doc)}
               titleNode={
                 isUntitled(doc.path) ? (
@@ -542,12 +542,10 @@ function TabStripImpl({
 const Tab = memo(TabImpl);
 
 // One tab: format icon tile + name (masked fade, no ellipsis) + dirty dot + close ×.
-// Index-keyed id (`vr-tab-N`) pairs with the document pane's aria-labelledby, which
-// App computes as `vr-tab-${activeIndex}` — index ids track the strip's spatial order,
-// so the pane's label always names the selected tab.
+// Document-keyed id (tabDomId) pairs with the document pane's aria-labelledby, so the pane's
+// label names the selected tab even when tabs reorder.
 function TabImpl({
   doc,
-  index,
   title,
   titleNode,
   isDirty,
@@ -566,7 +564,6 @@ function TabImpl({
   onBlurred,
 }: {
   doc: LoadedDocument;
-  index: number;
   title: string;
   titleNode?: ReactNode;
   isDirty: (doc: LoadedDocument) => boolean;
@@ -590,7 +587,7 @@ function TabImpl({
   return (
     <div
       role="tab"
-      id={`vr-tab-${index}`}
+      id={tabDomId(doc)}
       aria-selected={active}
       aria-controls="vr-doc-pane"
       aria-label={accessibleTitle}

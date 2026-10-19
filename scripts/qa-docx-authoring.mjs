@@ -1,12 +1,30 @@
 import JSZip from "jszip";
 import {
+  evaluate,
   evaluateJson,
   key,
   waitFor,
   waitForAnimationFrames,
+  keyTap,
+  insertText,
 } from "./qa-browser-functional-helpers.mjs";
 import { workflowActions } from "./qa-workflow-actions.mjs";
 
+
+async function copyAsMarkdownViaPalette(cdp) {
+  await evaluate(
+    cdp,
+    "capture clipboard",
+    `(()=>{window.__vrCopied=null;const c=navigator.clipboard;const w=c.writeText.bind(c);c.writeText=(t)=>{window.__vrCopied=t;return Promise.resolve()};return true})()`,
+  );
+  await keyTap(cdp, { key: "p", code: "KeyP", windowsVirtualKeyCode: 80, modifiers: 10 });
+  await waitFor(cdp, "palette open", `!!document.querySelector('[role="dialog"] input, [role="combobox"]')`);
+  await insertText(cdp, "Copy as Markdown");
+  await waitFor(cdp, "palette item", `!![...document.querySelectorAll('[role="option"]')].find((e)=>/Copy as Markdown/.test(e.textContent))`);
+  await keyTap(cdp, { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+  await waitFor(cdp, "markdown copied", `typeof window.__vrCopied==='string'&&window.__vrCopied.length>0`);
+  return evaluateJson(cdp, "copied markdown", `window.__vrCopied`);
+}
 export async function runDocxAuthoring(cdp, navigate) {
   const ui = workflowActions(cdp);
   await navigate("txt");
@@ -102,6 +120,9 @@ export async function runDocxAuthoring(cdp, navigate) {
     "fresh reopen reads exact saved bytes",
     `window.__viewrightQaDocx?.read(${JSON.stringify(path)})?.sourceSha256===${JSON.stringify(saved.sourceSha256)}`,
   );
+  const markdown = await copyAsMarkdownViaPalette(cdp);
+  if (!/^\| .* \|$/m.test(markdown) || !/^\| (---\s\|\s?)+---? \|$|^\| --- /m.test(markdown))
+    throw Error(`DOCX Copy as Markdown missing table: ${markdown.slice(0, 200)}`);
   const receipt = {
     status: "pass",
     name: "docx-keyboard-table-save-reopen",
@@ -116,6 +137,7 @@ export async function runDocxAuthoring(cdp, navigate) {
       "painted-table",
       "saved-zip-dimensions",
       "fresh-reopen",
+      "copy-as-markdown-table",
     ],
   };
   console.log(JSON.stringify({ event: "docx_authoring_completed", ...receipt }));

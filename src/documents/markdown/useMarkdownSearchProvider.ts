@@ -154,6 +154,7 @@ export function useMarkdownSearchProvider({
       canReplace: !readOnly,
       supportsMatchCase: true,
       supportsWholeWord: true,
+      supportsRegex: true,
       find: runFind,
       next: () => stepFind(1),
       prev: () => stepFind(-1),

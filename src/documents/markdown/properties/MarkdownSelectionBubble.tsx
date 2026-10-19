@@ -10,7 +10,7 @@ import { LinkSimple } from "@phosphor-icons/react/dist/icons/LinkSimple";
 import { TextB } from "@phosphor-icons/react/dist/icons/TextB";
 import { TextItalic } from "@phosphor-icons/react/dist/icons/TextItalic";
 import { TextStrikethrough } from "@phosphor-icons/react/dist/icons/TextStrikethrough";
-import { formatShortcut } from "../../../platform";
+import { shortcutLabel } from "../../../platform";
 
 export type BubbleCommand =
   | "bold"
@@ -21,8 +21,8 @@ export type BubbleCommand =
   | "insert-link";
 
 const ACTIONS: { id: BubbleCommand; label: string; Icon: typeof TextB }[] = [
-  { id: "bold", label: `Bold (${formatShortcut("Ctrl+B")})`, Icon: TextB },
-  { id: "italic", label: `Italic (${formatShortcut("Ctrl+I")})`, Icon: TextItalic },
+  { id: "bold", label: `Bold (${shortcutLabel("mod+b")})`, Icon: TextB },
+  { id: "italic", label: `Italic (${shortcutLabel("mod+i")})`, Icon: TextItalic },
   { id: "strikethrough", label: "Strikethrough", Icon: TextStrikethrough },
   { id: "code", label: "Inline code", Icon: Code },
   { id: "highlight", label: "Highlight", Icon: Highlighter },

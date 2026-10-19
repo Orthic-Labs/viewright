@@ -3039,10 +3039,11 @@ to `vite.config.ts` (since raised to 1300; the >500KB chunks are vendored, lazy-
 ~900KB, mermaid, shiki grammars, pdfjs — never in the cold-start path; a >1MB chunk still warns). The
 build is now **warning-clean at both the Rust and Vite stages**.
 
-**Packaging** (`0ed3b3d`): **`pnpm build:exe`** = `tauri build` + `scripts/copy-installer.mjs`, which
-copies the NSIS installer to the repo root (`ViewRight_<ver>_x64-setup.exe`), clearing any stale root
-copy first. The root installer is gitignored (`/*-setup.exe`). Tauri has **no after-build hook**, so
-plain `pnpm tauri build` still works but won't copy — use `pnpm build:exe`. Documented in `HANDOVER.md`.
+**Packaging** (`0ed3b3d`, superseded by the RightKit port): originally **`pnpm build:exe`** = `tauri build` +
+`scripts/copy-installer.mjs`, which copied the NSIS installer to the repo root. Current Windows path: the
+`right-release.config.mjs` `win.postSign` runs `right-release mirror-root-artifact --platform win`, which
+mirrors the installer to `RIGHT_RELEASE_ARTIFACT_DIR` outside the repository. No root installer copy exists,
+so `/*-setup.exe` is no longer ignored and `scripts/copy-installer.mjs` is deleted.
 
 Gated: `cargo check` **0 warnings** · `tsc --noEmit` clean · `vite build` clean (no chunk warning) ·
 `vitest` **113/113** · `tauri build` clean. Clean NSIS installer rebuilt + verified on disk. Later suite status: `pnpm test` **149/149** and `pnpm build` clean after CodeMirror/source-editor, theme, icon, installer, and docs work.

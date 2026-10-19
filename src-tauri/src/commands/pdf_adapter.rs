@@ -237,7 +237,7 @@ pub async fn prepare_pdf_save(
     // recheck + token staging run on a blocking-pool thread so a large document can't
     // starve the async runtime's core workers. `State<'_, T>` is a non-'static borrow, so the
     // token store is re-resolved from the `AppHandle` inside the closure (same pattern as
-    // `read_clipboard_content`).
+    // the shell clipboard command).
     let read_path = authorize_existing_for_read(&request.source_path, &broker)
         .map_err(|_| PdfEditError::MalformedContent)?;
     tauri::async_runtime::spawn_blocking(move || {
@@ -351,7 +351,7 @@ pub async fn prepare_pdf_save(
 /// authorization, and the atomic write — runs inside one `spawn_blocking` closure so none of it can
 /// stall the IPC thread or a core runtime worker. `State<'_, T>` is a non-'static borrow, so the
 /// broker and token store are re-resolved from the `AppHandle` inside the closure (same pattern as
-/// `read_clipboard_content`).
+/// the shell clipboard command).
 #[tauri::command]
 pub async fn commit_pdf_save(
     token: String,

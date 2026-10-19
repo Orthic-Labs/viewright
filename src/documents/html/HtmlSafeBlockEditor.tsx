@@ -16,7 +16,10 @@ import { useBlockDrafts } from "../../app/BlockDraftContext";
 import type { BlockDraftIdentity, BlockDraftSnapshot } from "../../app/blockDrafts";
 import { htmlVisualSchema, parseHtmlToPm } from "./htmlPmParse";
 import { SYNTHESISED_FRAGMENT_MAP } from "./sourceMap";
-import { sanitizeHtmlForVisual, sanitizeHtmlPasteFragment } from "./htmlVisualSanitize";
+import {
+  projectHtmlForVisual,
+  sanitizeHtmlPasteFragment,
+} from "./htmlVisualSanitize";
 import { trackHtmlProseMirror } from "./htmlResourceLifecycle";
 import {
   htmlTextOffsetFromPoint,
@@ -254,14 +257,20 @@ export function HtmlSafeBlockEditor({
       trackHtmlProseMirror(-1);
     }
     // Inline in-frame targets use a fragment doc; container targets keep block semantics.
-    const inlineFragment = isInframe && isInlineTargetTag(tag, snapshotCurrentTextRef.current);
+    // Content holding locked islands (script, custom elements) needs the block schema, which can
+    // carry raw_html_island nodes; the inline schema cannot, and would lose those bytes.
+    const hasLockedIsland = projectHtmlForVisual(snapshotCurrentTextRef.current).includes(
+      "data-vr-raw-island",
+    );
+    const inlineFragment =
+      isInframe && !hasLockedIsland && isInlineTargetTag(tag, snapshotCurrentTextRef.current);
     const editorSchema = inlineFragment ? htmlInlineSchema : htmlVisualSchema;
     // The authored cell is already the editor host. Parsing it through a table wrapper would
     // flatten its block children into the visual table schema's inline-only cell nodes.
     const blockCell = isInframe && (tag === "td" || tag === "th") && !inlineFragment;
     const parseBlockFragment = (fragment: string, revision: number) =>
       parseHtmlToPm(
-        blockCell ? sanitizeHtmlForVisual(fragment) : wrapped(tag, fragment),
+        blockCell ? fragment : wrapped(tag, fragment),
         revision,
         SYNTHESISED_FRAGMENT_MAP,
       );
@@ -726,6 +735,7 @@ export function HtmlSafeBlockEditor({
                   event.preventDefault();
                   event.stopPropagation();
                   setPrompt(null);
+                  viewRef.current?.focus();
                 }
               }}
               onMouseDown={(event) => event.stopPropagation()}
@@ -765,7 +775,7 @@ export function HtmlSafeBlockEditor({
               <span className="ml-2 font-mono">&lt;{propertiesTag}&gt;</span>
             </div>
             <div className="mb-2 space-y-1" data-testid="html-authored-attributes">
-              <div className="text-[10px] uppercase tracking-wide text-muted">
+              <div className="text-chrome-xs uppercase tracking-wide text-muted">
                 Authored attributes
               </div>
               {propertyAttributes?.length ? (
@@ -811,7 +821,7 @@ export function HtmlSafeBlockEditor({
                 <div className="text-muted">No authored attributes</div>
               )}
             </div>
-            <div className="mb-1 text-[10px] uppercase tracking-wide text-muted">Add attribute</div>
+            <div className="mb-1 text-chrome-xs uppercase tracking-wide text-muted">Add attribute</div>
             <div className="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-1.5">
               <label htmlFor="html-property-name-inframe" className="text-muted">
                 Name
@@ -1000,7 +1010,7 @@ export function HtmlSafeBlockEditor({
             <span className="ml-2 font-mono">&lt;{propertiesTag}&gt;</span>
           </div>
           <div className="mb-2 space-y-1" data-testid="html-authored-attributes">
-            <div className="text-[10px] uppercase tracking-wide text-muted">
+            <div className="text-chrome-xs uppercase tracking-wide text-muted">
               Authored attributes
             </div>
             {propertyAttributes?.length ? (
@@ -1046,7 +1056,7 @@ export function HtmlSafeBlockEditor({
               <div className="text-muted">No authored attributes</div>
             )}
           </div>
-          <div className="mb-1 text-[10px] uppercase tracking-wide text-muted">Add attribute</div>
+          <div className="mb-1 text-chrome-xs uppercase tracking-wide text-muted">Add attribute</div>
           <div className="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-1.5">
             <label htmlFor="html-property-name" className="text-muted">
               Name

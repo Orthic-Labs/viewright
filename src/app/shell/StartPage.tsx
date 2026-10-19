@@ -9,7 +9,7 @@ import { GlobeSimple } from "@phosphor-icons/react/dist/icons/GlobeSimple";
 import { NotePencil } from "@phosphor-icons/react/dist/icons/NotePencil";
 import { FileTypeIcon } from "../../documents/FileTypeIcon";
 import type { FileEntry } from "../../state/library";
-import { formatShortcut, isMac } from "../../platform";
+import { isMac, shortcutLabel } from "../../platform";
 
 export function StartPage({
   onNew,
@@ -68,7 +68,7 @@ export function StartPage({
         style={{ "--rise-delay": "90ms" } as CSSProperties}
       >
         <div className="mb-3 flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-1 text-left">
-          <h2 className="font-sans text-[13px] font-semibold text-paper">Recent</h2>
+          <h2 className="font-sans text-chrome-md font-semibold text-paper">Recent</h2>
           <span className="font-sans text-xs text-muted-2">Drop files anywhere to open them</span>
         </div>
         {recents && recents.length > 0 && onOpenRecent ? (
@@ -90,7 +90,12 @@ export function StartPage({
 }
 
 // aria-keyshortcuts wants UI Events key names — "Ctrl" isn't one, and the actual modifier on
-// macOS is Meta (the same mapping formatShortcut renders as ⌘).
+// macOS is Meta (the same mapping shortcutLabel renders as ⌘).
+// Hints are authored in Windows vocabulary ("Ctrl+Shift+V"); convert to a canonical chord.
+function hintChord(hint: string): string {
+  return hint.toLowerCase().replace(/\bctrl\b/g, "mod");
+}
+
 function keyShortcutsAttr(hint: string): string {
   return hint
     .split("+")
@@ -119,9 +124,9 @@ function StartAction({
     <button
       type="button"
       onClick={onClick}
-      title={hint ? `${label} (${formatShortcut(hint)})` : label}
+      title={hint ? `${label} (${shortcutLabel(hintChord(hint))})` : label}
       aria-keyshortcuts={hint ? keyShortcutsAttr(hint) : undefined}
-      className={`vr-press vr-focus flex h-[34px] items-center gap-1.5 rounded-full border px-4 font-sans text-[13px] font-medium ${
+      className={`vr-press vr-focus flex h-[34px] items-center gap-1.5 rounded-full border px-4 font-sans text-chrome-md font-medium ${
         primary
           ? "border-copper/40 bg-copper/15 text-copper-hi hover:bg-copper/25"
           : "border-line bg-panel text-paper hover:border-muted-2 hover:bg-panel-2"
@@ -130,8 +135,8 @@ function StartAction({
       {icon}
       {label}
       {hint ? (
-        <kbd aria-hidden className="ml-1 font-mono text-[10px] opacity-60">
-          {formatShortcut(hint)}
+        <kbd aria-hidden className="ml-1 font-mono text-chrome-xs opacity-60">
+          {shortcutLabel(hintChord(hint))}
         </kbd>
       ) : null}
     </button>
@@ -169,14 +174,14 @@ function RecentRow({ entry, onOpen }: { entry: FileEntry; onOpen: () => void }) 
       <span aria-hidden className="flex w-5 shrink-0 justify-center text-muted-2">
         <FileTypeIcon format={entry.format} path={entry.token} size={16} />
       </span>
-      <span className="max-w-[38%] shrink-0 truncate font-sans text-[12.5px] font-medium text-paper">
+      <span className="max-w-[38%] shrink-0 truncate font-sans text-chrome-sm font-medium text-paper">
         {entry.displayName}
       </span>
-      <span className="min-w-0 flex-1 truncate text-left font-mono text-[10.5px] text-muted-2">
+      <span className="min-w-0 flex-1 truncate text-left font-mono text-chrome-xs text-muted-2">
         {entry.token}
       </span>
       {time && (
-        <span className="shrink-0 font-mono text-[10.5px] tabular-nums text-muted-2">{time}</span>
+        <span className="shrink-0 font-mono text-chrome-xs tabular-nums text-muted-2">{time}</span>
       )}
     </button>
   );

@@ -1,3 +1,17 @@
+import {
+  findLiteralMatches as findPlainMatches,
+  findRegexMatches,
+  regexPatternError,
+} from "@rightkit/pdf-ui";
+
+// Literal and regex find live in @rightkit/pdf-ui; this is the one app import site. Regex mode
+// follows pdf-ui's strict pattern policy (see `regexPatternError`).
+
+/** True when `pattern` is a regular expression pdf-ui will run (same policy `findRegexMatches` uses). */
+export function isValidSearchRegex(pattern: string): boolean {
+  return regexPatternError(pattern) === null;
+}
+
 export interface TextNodeMapping {
   node: Text;
   start: number; // offset in flat text
@@ -42,33 +56,15 @@ function ensureSearchHighlightStyles(win: Window) {
   doc.head.appendChild(style);
 }
 
-const isWordChar = (ch: string | undefined) => !!ch && /[\p{L}\p{N}_]/u.test(ch);
-
 export function findLiteralMatches(
   text: string,
   query: string,
-  options?: { matchCase?: boolean; wholeWord?: boolean },
+  options?: { matchCase?: boolean; wholeWord?: boolean; regex?: boolean },
 ): TextMatch[] {
   if (!query) return [];
-
-  const matchCase = options?.matchCase ?? false;
-  const wholeWord = options?.wholeWord ?? false;
-  const matches: TextMatch[] = [];
-  const haystack = matchCase ? text : text.toLocaleLowerCase();
-  const needle = matchCase ? query : query.toLocaleLowerCase();
-  let pos = haystack.indexOf(needle);
-
-  while (pos !== -1) {
-    const end = pos + query.length;
-    // Whole-word: the char before start and after end must not be word characters (checked against
-    // the original text so casing folding doesn't affect boundaries).
-    if (!wholeWord || (!isWordChar(text[pos - 1]) && !isWordChar(text[end]))) {
-      matches.push({ start: pos, end });
-    }
-    pos = haystack.indexOf(needle, pos + needle.length);
-  }
-
-  return matches;
+  return options?.regex
+    ? findRegexMatches(text, query, options)
+    : findPlainMatches(text, query, options);
 }
 
 export function getVisibleTextNodes(root: Node, win: Window = window): TextNodeMapping[] {

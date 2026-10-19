@@ -11,6 +11,7 @@ export const INTERACTIVE_HTML_LINK_MESSAGE = "viewright:interactive-html-link";
 export const INTERACTIVE_HTML_LINK_HOVER = "viewright:interactive-html-link-hover";
 export const INTERACTIVE_HTML_APPLY_CSS = "viewright:interactive-html-apply-css";
 export const INTERACTIVE_HTML_APPLY_THEME = "viewright:interactive-html-apply-theme";
+export const INTERACTIVE_HTML_ACTIVITY = "viewright:interactive-html-activity";
 export const INTERACTIVE_HTML_SCROLL = "viewright:interactive-html-scroll";
 export const INTERACTIVE_HTML_SCROLL_TOP = "viewright:interactive-html-scroll-top";
 export const INTERACTIVE_HTML_ZOOM = "viewright:interactive-html-zoom";
@@ -19,6 +20,7 @@ export const INTERACTIVE_HTML_ZOOM_RESET = "viewright:interactive-html-zoom-rese
 // the parent can't read its DOM — and only the query/step commands and the {count, activeIndex}
 // results travel across postMessage. FIND_OPEN is the in-frame Ctrl+F asking the app to show its FindBar.
 export const INTERACTIVE_HTML_FIND_OPEN = "viewright:interactive-html-find-open";
+export const INTERACTIVE_HTML_HISTORY = "viewright:interactive-html-history";
 export const INTERACTIVE_HTML_OPEN_DEVTOOLS = "viewright:interactive-html-open-devtools";
 export const INTERACTIVE_HTML_FIND = "viewright:interactive-html-find";
 export const INTERACTIVE_HTML_FIND_STEP = "viewright:interactive-html-find-step";
@@ -71,6 +73,16 @@ export function postLiveCss(
   css: string,
 ): void {
   postInteractive(iframe, INTERACTIVE_HTML_APPLY_CSS, sessionId, { css });
+}
+
+/** Tell the preview whether its tab is active and the window visible. While inactive the in-frame
+ *  bridge pauses media and defers timers/animation frames (docs/FEATURES.md, HTML inactive policy). */
+export function postInteractiveActivity(
+  iframe: HTMLIFrameElement | null,
+  sessionId: string,
+  active: boolean,
+): void {
+  postInteractive(iframe, INTERACTIVE_HTML_ACTIVITY, sessionId, { active });
 }
 
 /** Push app theme CSS into the sandboxed iframe without rebuilding srcDoc or rerunning page scripts. */
@@ -211,6 +223,20 @@ export function isInteractiveFindOpen(data: unknown, sessionId: string): boolean
   if (!isObject(data)) return false;
   const msg = data as { type?: unknown; sessionId?: unknown };
   return msg.type === INTERACTIVE_HTML_FIND_OPEN && msg.sessionId === sessionId;
+}
+
+/** Cmd/Ctrl+Z or Y pressed while focus is inside the frame, where the app's own shortcut never arrives. */
+export function isInteractiveHistory(
+  data: unknown,
+  sessionId: string,
+): data is { type: typeof INTERACTIVE_HTML_HISTORY; sessionId: string; direction: "undo" | "redo" } {
+  if (!isObject(data)) return false;
+  const msg = data as { type?: unknown; sessionId?: unknown; direction?: unknown };
+  return (
+    msg.type === INTERACTIVE_HTML_HISTORY &&
+    msg.sessionId === sessionId &&
+    (msg.direction === "undo" || msg.direction === "redo")
+  );
 }
 
 /** F12 / inspect chord pressed while focus is inside the opaque-origin frame. */

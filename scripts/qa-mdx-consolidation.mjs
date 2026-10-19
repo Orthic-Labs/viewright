@@ -1,12 +1,13 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import {
-  describeLiveNode,
   evaluate,
   evaluateJson,
+  insertText,
   key,
   mouseClick,
   waitFor,
   waitForAnimationFrames,
+  withFrameContext,
 } from "./qa-browser-functional-helpers.mjs";
 import { workflowActions } from "./qa-workflow-actions.mjs";
 
@@ -26,61 +27,20 @@ Needle one. Needle two.
 // Read-only observer for the opaque MDX child. The parent cannot use contentDocument because the
 // iframe deliberately has no allow-same-origin capability; CDP attaches to its isolated target.
 async function observeMdx(cdp, expression) {
-  const { root } = await cdp.send("DOM.getDocument");
-  const { nodeId } = await cdp.send("DOM.querySelector", {
-    nodeId: root.nodeId,
-    selector: `[data-vr-pane-state="active"] ${PREVIEW}`,
-  });
-  if (!nodeId) return null;
-  const { node } = await describeLiveNode(cdp, nodeId);
-  const frameId = node.frameId;
-  if (!frameId) return null;
-
-  const targets = await cdp.send("Target.getTargets");
-  const target = targets.targetInfos.find(
-    (entry) => entry.type === "iframe" && entry.targetId === frameId,
-  );
-  let sessionId;
-  let contextId;
-  try {
-    if (target) {
-      sessionId = (
-        await cdp.send("Target.attachToTarget", { targetId: target.targetId, flatten: true })
-      ).sessionId;
-      const contexts = [];
-      const stop = cdp.on("Runtime.executionContextCreated", ({ context }) => {
-        if (context.auxData?.frameId === frameId && context.auxData?.isDefault)
-          contexts.push(context);
-      });
-      try {
-        await cdp.send("Runtime.enable", {}, sessionId);
-        contextId = contexts.at(-1)?.id;
-      } finally {
-        stop();
-      }
-      if (!contextId) throw Error("Missing MDX child context");
-    } else {
-      contextId = (
-        await cdp.send("Page.createIsolatedWorld", {
-          frameId,
-          worldName: "qa-mdx-observer",
-        })
-      ).executionContextId;
-    }
-    const result = await cdp.send(
-      "Runtime.evaluate",
-      {
-        contextId,
+  const observed = await withFrameContext(
+    cdp,
+    `[data-vr-pane-state="active"] ${PREVIEW}`,
+    { worldName: "qa-mdx-observer", contextMissing: "Missing MDX child context" },
+    async ({ send }) => {
+      const result = await send("Runtime.evaluate", {
         expression: `JSON.stringify(${expression})`,
         returnByValue: true,
-      },
-      sessionId,
-    );
-    if (result.exceptionDetails) throw Error(JSON.stringify(result.exceptionDetails));
-    return JSON.parse(result.result.value);
-  } finally {
-    if (sessionId) await cdp.send("Target.detachFromTarget", { sessionId });
-  }
+      });
+      if (result.exceptionDetails) throw Error(JSON.stringify(result.exceptionDetails));
+      return JSON.parse(result.result.value);
+    },
+  );
+  return observed.found ? observed.value : null;
 }
 
 async function waitForMdx(cdp, label, predicate, timeoutMs = 45_000) {
@@ -305,13 +265,13 @@ export async function runMdxConsolidation(cdp, navigate) {
   const slashLabels = `[...document.querySelectorAll(${JSON.stringify(`${SLASH_POPUP} .cm-completionLabel`)})].map(e=>e.textContent)`;
   await ui.click(SOURCE);
   await key(cdp, "End", "End", 35, findModifiers);
-  await cdp.send("Input.insertText", { text: "\n\n/" });
+  await insertText(cdp, "\n\n/");
   await waitFor(
     cdp,
     "MDX slash menu opens at the caret",
     `(()=>{const l=${slashLabels};return l.includes("Heading")&&l.includes("Table");})()`,
   );
-  await cdp.send("Input.insertText", { text: "hea" });
+  await insertText(cdp, "hea");
   await waitFor(
     cdp,
     "MDX slash menu filters as you type",
@@ -322,14 +282,30 @@ export async function runMdxConsolidation(cdp, navigate) {
   await ui.replace(SOURCE, INITIAL_SOURCE);
   await ui.click(SOURCE);
   await key(cdp, "End", "End", 35, findModifiers);
-  await cdp.send("Input.insertText", { text: "\n\n/hea" });
+  await insertText(cdp, "\n\n/hea");
   await waitFor(cdp, "MDX slash menu reopens", `${slashLabels}.includes("Heading")`);
-  await key(cdp, "Enter", "Enter", 13);
+  // CodeMirror ignores Enter/arrows for `interactionDelay` (75ms) after a popup opens and lets Enter
+  // fall through to a newline; wait for the Heading option to be the selected one and for paint.
   await waitFor(
     cdp,
-    "MDX slash Enter inserts the heading and removes the trigger",
-    `(()=>{const t=document.querySelector(${JSON.stringify(SOURCE)})?.textContent||"";return t.includes("## Heading")&&!t.includes("/hea");})()`,
+    "MDX slash menu selects Heading",
+    `document.querySelector(${JSON.stringify(`${SLASH_POPUP} [aria-selected="true"] .cm-completionLabel`)})?.textContent==="Heading"`,
   );
+  await sleep(250);
+  await key(cdp, "Enter", "Enter", 13);
+  try {
+    await waitFor(
+      cdp,
+      "MDX slash Enter inserts the heading and removes the trigger",
+      `(()=>{const t=document.querySelector(${JSON.stringify(SOURCE)})?.textContent||"";return t.includes("## Heading")&&!t.includes("/hea");})()`,
+    );
+  } catch (error) {
+    const state = await cdp.send("Runtime.evaluate", {
+      returnByValue: true,
+      expression: `({text:(document.querySelector(${JSON.stringify(SOURCE)})?.textContent||"").slice(-160),popup:!!document.querySelector(${JSON.stringify(SLASH_POPUP)}),active:document.activeElement?.className,lines:[...document.querySelectorAll(${JSON.stringify(SOURCE)}+" .cm-line")].map(l=>l.textContent).slice(-5)})`,
+    });
+    throw new Error(`${error.message}: ${JSON.stringify(state?.result?.value)}`);
+  }
   await ui.replace(SOURCE, INITIAL_SOURCE);
   receipts.push("MDX slash menu opened at the caret, filtered, closed on Escape and inserted on Enter");
 

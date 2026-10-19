@@ -927,12 +927,14 @@ export async function runShellConsolidation(cdp, navigate, { runExisting = true 
       );
     }
     receipts.overview = await checkTabOverview(cdp);
+    // Compare in unscrolled strip coordinates: opening the 5th tab scrolls the strip to reveal it.
     const overviewPrecedesTabs = await evaluateJson(
       cdp,
       "tab overview order",
-      `(() => {const overview=document.querySelector('button[aria-label="Show all tabs"]');const tabs=document.querySelector('[role="tablist"][aria-label="Open documents"]');if(!overview||!tabs)return false;const first=tabs.querySelector('[data-vr-tab-path]');if(!first)return false;const a=overview.getBoundingClientRect(),b=first.getBoundingClientRect();return !!(overview.compareDocumentPosition(tabs)&Node.DOCUMENT_POSITION_FOLLOWING)&&(a.right<=b.left+4||a.bottom<=b.top+4);})()`,
+      `(() => {const overview=document.querySelector('button[aria-label="Show all tabs"]');const tabs=document.querySelector('[role="tablist"][aria-label="Open documents"]');if(!overview||!tabs)return false;const first=tabs.querySelector('[data-vr-tab-path]');if(!first)return false;const a=overview.getBoundingClientRect(),b=first.getBoundingClientRect();const strip=tabs.closest('.vr-tabs')??tabs;return {ok:!!(overview.compareDocumentPosition(tabs)&Node.DOCUMENT_POSITION_FOLLOWING)&&(a.right<=b.left+strip.scrollLeft+4||a.bottom<=b.top+strip.scrollTop+4),domOrder:!!(overview.compareDocumentPosition(tabs)&Node.DOCUMENT_POSITION_FOLLOWING),overview:{left:a.left,right:a.right,top:a.top,bottom:a.bottom},firstTab:{left:b.left,right:b.right,top:b.top,bottom:b.bottom},scrollLeft:strip.scrollLeft,stripWidth:strip.clientWidth,viewport:innerWidth};})()`,
     );
-    if (!overviewPrecedesTabs) throw new Error("Tab overview is not before tab list");
+    if (!overviewPrecedesTabs?.ok)
+      throw new Error(`Tab overview is not before tab list: ${JSON.stringify(overviewPrecedesTabs)}`);
     receipts.reorder = await checkTabReorder(cdp);
     receipts.quality = await runQualityJourneys(cdp, navigate);
   }

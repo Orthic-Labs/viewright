@@ -1,12 +1,12 @@
 use std::collections::HashMap;
-use std::io::{Read, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use base64::Engine;
+use rightkit_fs::digest::{sha256_bytes, sha256_file_with_len};
 use rightkit_fs::{AtomicWriteOptions, AtomicWriter, FsError};
 use serde::Serialize;
-use sha2::{Digest, Sha256};
 
 const MAX_TEXT_BYTES: u64 = 20 * 1024 * 1024;
 const MAX_BINARY_BYTES: u64 = 150 * 1024 * 1024;
@@ -41,12 +41,11 @@ impl std::fmt::Display for FormatTableError {
     }
 }
 
-fn parse_format_table(
-    source: &'static str,
-) -> Result<Vec<DocumentFormatEntry>, FormatTableError> {
+fn parse_format_table(source: &'static str) -> Result<Vec<DocumentFormatEntry>, FormatTableError> {
     let mut entries = Vec::new();
     for (index, line) in source.lines().enumerate() {
-        if line.is_empty() || line.starts_with('#') {
+        // `str::lines` already strips CRLF; blank-or-whitespace rows are skipped like the TS parser.
+        if line.trim().is_empty() || line.starts_with('#') {
             continue;
         }
         let line_no = index + 1;
@@ -184,34 +183,17 @@ fn destination_write_lock(path: &Path) -> Result<Arc<Mutex<()>>, String> {
     Ok(lock)
 }
 
-fn source_sha256_bytes(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
-}
-
 fn source_sha256_path(path: &Path) -> Result<String, String> {
-    let mut file = std::fs::File::open(path).map_err(|e| e.to_string())?;
-    let mut hasher = Sha256::new();
-    let mut buffer = [0u8; 64 * 1024];
-    let mut total = 0u64;
-    loop {
-        let read = file.read(&mut buffer).map_err(|e| e.to_string())?;
-        if read == 0 {
-            break;
-        }
-        total += read as u64;
-        if total > MAX_TEXT_BYTES {
-            return Err("text document is too large to save safely".into());
-        }
-        hasher.update(&buffer[..read]);
+    let too_large = || "text document is too large to save safely".to_string();
+    let metadata = std::fs::metadata(path).map_err(|e| e.to_string())?;
+    if metadata.len() > MAX_TEXT_BYTES {
+        return Err(too_large());
     }
-    Ok(hasher
-        .finalize()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect())
+    let (digest, total) = sha256_file_with_len(path).map_err(|e| e.to_string())?;
+    if total > MAX_TEXT_BYTES {
+        return Err(too_large());
+    }
+    Ok(digest)
 }
 
 /// Convert a file's metadata into the (mtime_ms, size) pair. A missing/unsupported mtime maps to 0
@@ -457,7 +439,7 @@ pub fn write(
     write_binary(path, &bytes, expected_source_sha256)?;
     Ok(WriteDocumentResult {
         encoding: written,
-        source_sha256: source_sha256_bytes(&bytes),
+        source_sha256: sha256_bytes(&bytes),
     })
 }
 
@@ -656,7 +638,7 @@ pub fn read(path: &str) -> Result<RawDocument, String> {
             encoding,
             mtime_ms,
             size,
-            source_sha256: Some(source_sha256_bytes(&bytes)),
+            source_sha256: Some(sha256_bytes(&bytes)),
             stream_token: None,
         })
     }

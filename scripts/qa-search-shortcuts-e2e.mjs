@@ -1,7 +1,11 @@
 import { createServer } from "node:http";
 import {
+  clearViewport,
+  emulateViewport,
   evaluateJson,
+  insertText,
   key,
+  mouseWheelAt,
   waitFor,
   waitForAnimationFrames,
 } from "./qa-browser-functional-helpers.mjs";
@@ -156,14 +160,7 @@ async function ctrlWheel(cdp, selector, deltaY) {
     "wheel target",
     `(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: r.left + Math.min(r.width / 2, 200), y: r.top + Math.min(r.height / 2, 40) }; })()`,
   );
-  await cdp.send("Input.dispatchMouseEvent", {
-    type: "mouseWheel",
-    x: point.x,
-    y: point.y,
-    deltaX: 0,
-    deltaY,
-    modifiers: CTRL,
-  });
+  await mouseWheelAt(cdp, point.x, point.y, { deltaY, modifiers: CTRL });
 }
 
 // Replace the QA disk entry behind an open document, the way an external editor changes the file.
@@ -611,7 +608,7 @@ export async function runFindBarE2E(cdp, navigate) {
       )) === "Find text",
       "Find query was not focused on open",
     );
-    await cdp.send("Input.insertText", { text: "should" });
+    await insertText(cdp, "should");
     await statusIs(cdp, "Match 1 of 2");
     check((await editorText(cdp)) === original, "Typing after Ctrl+F leaked into the document");
     const live = await evaluateJson(
@@ -636,7 +633,7 @@ export async function runFindBarE2E(cdp, navigate) {
       reopened.value === "" && reopened.focused === "Find text",
       `Reopened find ${JSON.stringify(reopened)}`,
     );
-    await cdp.send("Input.insertText", { text: "still" });
+    await insertText(cdp, "still");
     await statusIs(cdp, "Match 1 of 1");
     receipts.focusAndStatus = {
       focusedOnOpen: true,
@@ -1123,12 +1120,7 @@ export async function runPaletteToastsFocusE2E(cdp, navigate) {
     receipts.toasts = { saved, errorAlert: true, polite: true, infoLifetimeMs: lifetime };
 
     await ready(cdp, navigate, "md", MD_READY);
-    await cdp.send("Emulation.setDeviceMetricsOverride", {
-      width: 400,
-      height: 320,
-      deviceScaleFactor: 1,
-      mobile: false,
-    });
+    await emulateViewport(cdp, 400, 320);
     await waitForAnimationFrames(cdp, "narrow viewport settled", 4);
     try {
       for (let i = 0; i < 4; i += 1) await key(cdp, "v", "KeyV", 86, CTRL);
@@ -1153,7 +1145,7 @@ export async function runPaletteToastsFocusE2E(cdp, navigate) {
       check(Math.abs(layout.rowHeight - 40) < 1, `Toast row height ${JSON.stringify(layout)}`);
       receipts.toastLayout = layout;
     } finally {
-      await cdp.send("Emulation.clearDeviceMetricsOverride");
+      await clearViewport(cdp);
       await waitForAnimationFrames(cdp, "viewport restored", 4);
     }
 

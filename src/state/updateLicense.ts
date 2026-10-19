@@ -14,15 +14,18 @@ import {
   type LicenseStorage,
 } from "@rightkit/license";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
+import { isTauri } from "@rightkit/platform-ui";
 import {
   createAutoUpdateClient,
   fetchReleaseStatus,
+  isNewerVersion as semverIsNewer,
   type AutoUpdateClient,
   type AutoUpdateStatus,
   type CheckForUpdate,
   type UpdateTier,
 } from "@rightkit/app-update";
 import { isMac } from "../platform";
+import { createPersistedCheckCache } from "./persistedCheckCache";
 import { logError } from "./diagnostics";
 
 export type UpdateState =
@@ -187,6 +190,9 @@ export async function deviceIdReadyOrTimeout(timeoutMs = 3000): Promise<string> 
 // ── @rightkit/license — the shared Right Suite license client. Replaces the
 //    bespoke activate/deactivate/storage below; ViewRight keeps only its Tauri
 //    updater-gating. Talks to viewright.cc/v1/* -> the unified RightApps backend. ──
+// Browser-build license record: process memory only, never web storage.
+let memoryLicense: LifecycleSdkLicense | null = null;
+
 const sdkStorage: LicenseStorage = {
   async get() {
     if (!inTauri()) return localSdkLicense();
@@ -201,12 +207,9 @@ const sdkStorage: LicenseStorage = {
       removeLocalUpdateLicense();
       return;
     }
-    try {
-      if (lic) localStorage.setItem(LICENSE_STORE_KEY, JSON.stringify(await redactTokens(lic)));
-      else localStorage.removeItem(LICENSE_STORE_KEY);
-    } catch {
-      /* ignore */
-    }
+    // Browser (non-native) builds: memory only. Nothing token-bearing reaches web storage.
+    memoryLicense = lic ? { ...lic } : null;
+    removeLocalUpdateLicense();
   },
 };
 
@@ -241,7 +244,7 @@ export const LICENSE_HTTP_TIMEOUT_MS = 15_000;
 export function fetchWithDeadline(
   timeoutMs = LICENSE_HTTP_TIMEOUT_MS,
   pickBase: () => typeof fetch = () =>
-    typeof window !== "undefined" && "__TAURI_INTERNALS__" in window ? tauriFetch : fetch,
+    isTauri() ? tauriFetch : fetch,
 ): typeof fetch {
   return async (input, init) => {
     const base = pickBase();
@@ -270,19 +273,13 @@ const licenseClient = createLicenseClient({
 });
 
 function localSdkLicense(): LifecycleSdkLicense | null {
-  try {
-    const raw = localStorage.getItem(LICENSE_STORE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<LifecycleSdkLicense>;
-    if (!parsed.key && !parsed.activationToken) return null;
-    return {
-      ...parsed,
-      status: parsed.status ?? "none",
-      deviceId: parsed.deviceId || deviceId(),
-    } as LifecycleSdkLicense;
-  } catch {
-    return null;
-  }
+  const parsed = memoryLicense;
+  if (!parsed || (!parsed.key && !parsed.activationToken)) return null;
+  return {
+    ...parsed,
+    status: parsed.status ?? "none",
+    deviceId: parsed.deviceId || deviceId(),
+  } as LifecycleSdkLicense;
 }
 
 // Map the shared StoredLicense <-> ViewRight's surface (updatesUntil; ViewRight's
@@ -384,6 +381,9 @@ function removeLocalUpdateLicense() {
   }
 }
 
+// One-time startup purge of legacy token-bearing localStorage records.
+removeLocalUpdateLicense();
+
 function licenseHeaders(license: StoredUpdateLicense | null): Record<string, string> | undefined {
   // Only attach auth when license is confirmed active and we have an activation token.
   // The raw purchase key (license.key) NEVER flows on update checks — it only goes out
@@ -441,76 +441,50 @@ export async function openPendingExternalUpdate(): Promise<void> {
 // ── Last-known-good update-check cache. A network hiccup shouldn't read as "failed" to a user
 //    who successfully checked five minutes ago — surface "you're on X, last checked <time>"
 //    instead, and only fall back to "failed" when there has never been a successful check. ──
-export const UPDATE_CHECK_CACHE_KEY = "vr.updateCheck.v1";
+export const UPDATE_CHECK_CACHE_KEY = "vr.updateCheck.v2";
 // Re-checking within this window (e.g. clicking "Check for updates" twice) returns the cached
-// result without a network round-trip.
+// "up to date" result without a network round-trip.
 const UPDATE_CHECK_DEBOUNCE_MS = 30_000;
 
 type CachedUpdateCheck = {
-  checkedAt: number;
   state: Extract<UpdateState, "current" | "available" | "available-external">;
   tier?: UpdateTier | null;
   version: string;
 };
+/** What one check produced; only the `CachedUpdateCheck` states are worth keeping. */
+type UpdateCheckResult = CachedUpdateCheck | { state: "license-required" | "failed" };
 
-function readUpdateCheckCache(): CachedUpdateCheck | null {
-  try {
-    const raw = localStorage.getItem(UPDATE_CHECK_CACHE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<CachedUpdateCheck>;
-    if (
-      typeof parsed.checkedAt !== "number" ||
-      typeof parsed.state !== "string" ||
-      typeof parsed.version !== "string"
-    ) {
-      return null;
-    }
-    return parsed as CachedUpdateCheck;
-  } catch {
-    return null;
-  }
-}
+const CACHEABLE_STATES = new Set<UpdateState>(["current", "available", "available-external"]);
 
-function writeUpdateCheckCache(entry: CachedUpdateCheck) {
-  lastCheckedAtMs = entry.checkedAt;
-  try {
-    localStorage.setItem(UPDATE_CHECK_CACHE_KEY, JSON.stringify(entry));
-  } catch {
-    /* ignore — cache is best-effort */
-  }
-}
+const updateCheckCache = createPersistedCheckCache<UpdateCheckResult>({
+  key: UPDATE_CHECK_CACHE_KEY,
+  minIntervalMs: UPDATE_CHECK_DEBOUNCE_MS,
+  validate: (value): value is UpdateCheckResult => {
+    const v = value as Partial<CachedUpdateCheck> | null;
+    return typeof v === "object" && v !== null && CACHEABLE_STATES.has(v.state as UpdateState) && typeof v.version === "string";
+  },
+  shouldCache: (value) => CACHEABLE_STATES.has(value.state),
+});
 
-// Exported so Settings UI can render "last checked <relative time>" alongside the cached
-// "current" state without re-deriving cache-read logic.
-export function relativeTimeFrom(ms: number): string {
-  const deltaSeconds = Math.max(0, Math.round((Date.now() - ms) / 1000));
-  if (deltaSeconds < 60) return "just now";
-  const minutes = Math.round(deltaSeconds / 60);
-  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
-  const days = Math.round(hours / 24);
-  return `${days} day${days === 1 ? "" : "s"} ago`;
+// The v1 record had a different shape; drop it once.
+try {
+  localStorage.removeItem("vr.updateCheck.v1");
+} catch {
+  /* ignore */
 }
 
 // Last-checked timestamp of the most recent successful (or cache-surfaced) update check, for the
-// Settings UI's "last checked <time>" message. Updated by checkForUpdate()'s cache reads/writes.
-let lastCheckedAtMs: number | null = null;
-
+// Settings UI's "last checked <time>" message.
 export function lastUpdateCheckedAt(): number | null {
-  return lastCheckedAtMs;
+  return updateCheckCache.lastCheckedAt();
 }
 
-// Surface a cached result as the current state — used both for the within-debounce-window
-// short-circuit and for the network-failure fallback. Restores pendingUpdate's version display
-// (not the downloadAndInstall handle itself — that only exists after a real updater `check()`).
 function applyCachedUpdateCheck(
   cached: CachedUpdateCheck,
   setLatestVersion: (version: string) => void,
   setUpdateState: (state: UpdateState) => void,
   setLatestTier?: (tier: UpdateTier | null) => void,
 ) {
-  lastCheckedAtMs = cached.checkedAt;
   setLatestVersion(cached.version);
   setLatestTier?.(cached.tier ?? null);
   setUpdateState(cached.state);
@@ -522,7 +496,7 @@ function releaseStatusUrl(): string {
 }
 
 function fetchCurrentReleaseStatus() {
-  return fetchReleaseStatus(releaseStatusUrl(), fetchWithDeadline(LICENSE_HTTP_TIMEOUT_MS, () => (inTauri() ? tauriFetch : fetch)));
+  return fetchReleaseStatus(releaseStatusUrl(), fetchWithDeadline(LICENSE_HTTP_TIMEOUT_MS, () => (isTauri() ? tauriFetch : fetch)));
 }
 
 async function latestProUpdateVersion(): Promise<string | null> {
@@ -567,10 +541,11 @@ export async function checkForUpdate(
   pendingUpdateTier = null;
   pendingExternalUpdateUrl = null;
 
-  const cached = readUpdateCheckCache();
+  const peeked = updateCheckCache.peek();
+  const cached = peeked && CACHEABLE_STATES.has(peeked.value.state) ? (peeked.value as CachedUpdateCheck) : null;
   // Only an up-to-date result is safe to replay. An available result also needs the native
   // updater handle, which is process-local and cannot be reconstructed from localStorage.
-  if (cached?.state === "current" && Date.now() - cached.checkedAt < UPDATE_CHECK_DEBOUNCE_MS) {
+  if (peeked && cached?.state === "current" && Date.now() - peeked.checkedAt < UPDATE_CHECK_DEBOUNCE_MS) {
     applyCachedUpdateCheck(cached, setLatestVersion, setUpdateState, setLatestTier);
     return cached.state;
   }
@@ -582,51 +557,67 @@ export async function checkForUpdate(
     if (status.kind === "downloading") setUpdateState("installing");
   });
   pendingUpdateClient = client;
-  const status = await client.checkOnce();
-
-  if (status.kind === "available") {
-    setLatestVersion(status.version);
-    setLatestTier?.(status.tier);
-    if (status.eligible) {
-      pendingUpdateTier = status.tier;
-      setUpdateState("available");
-      writeUpdateCheckCache({
-        checkedAt: Date.now(),
-        state: "available",
-        tier: status.tier,
-        version: status.version,
-      });
-      return "available";
-    } else {
+  let result: UpdateCheckResult & { tier?: UpdateTier | null; version?: string };
+  try {
+    // `force`: the freshness window is applied above, to "current" only. A thrown failure falls back
+    // to the last good result (`stale-cache`) or, with none, rejects.
+    const outcome = await updateCheckCache.run(
+      async () => {
+        const status = await client.checkOnce();
+        if (status.kind === "available") {
+          return status.eligible
+            ? { state: "available" as const, tier: status.tier, version: status.version }
+            : { state: "license-required" as const, tier: status.tier, version: status.version };
+        }
+        if (status.kind === "up_to_date") {
+          return { state: "current" as const, tier: null, version: APP_VERSION };
+        }
+        if (status.kind === "error") throw new Error(status.message);
+        return { state: "failed" as const };
+      },
+      { force: true },
+    );
+    if (outcome.source === "stale-cache") {
       pendingUpdateClient = null;
-      setUpdateState("license-required");
-      return "license-required";
+      pendingUpdateTier = null;
+      const last = outcome.value;
+      if (last.state === "current") {
+        applyCachedUpdateCheck(last as CachedUpdateCheck, setLatestVersion, setUpdateState, setLatestTier);
+        return "current";
+      }
+      if (last.state === "available") {
+        setUpdateState("failed");
+        return "failed";
+      }
+      return checkPublicReleaseFallback(setLatestVersion, setUpdateState, setLatestTier);
     }
+    result = outcome.value;
+  } catch {
+    pendingUpdateClient = null;
+    pendingUpdateTier = null;
+    return checkPublicReleaseFallback(setLatestVersion, setUpdateState, setLatestTier);
   }
 
+  if (result.state === "available") {
+    setLatestVersion(result.version ?? "");
+    setLatestTier?.(result.tier ?? null);
+    pendingUpdateTier = result.tier ?? null;
+    setUpdateState("available");
+    return "available";
+  }
+  if (result.state === "license-required") {
+    setLatestVersion(result.version ?? "");
+    setLatestTier?.(result.tier ?? null);
+    pendingUpdateClient = null;
+    setUpdateState("license-required");
+    return "license-required";
+  }
   pendingUpdateClient = null;
   pendingUpdateTier = null;
-  if (status.kind === "up_to_date") {
+  if (result.state === "current") {
     setLatestTier?.(null);
     setUpdateState("current");
-    writeUpdateCheckCache({
-      checkedAt: Date.now(),
-      state: "current",
-      tier: null,
-      version: APP_VERSION,
-    });
     return "current";
-  }
-  if (status.kind === "error" && cached?.state === "current") {
-    applyCachedUpdateCheck(cached, setLatestVersion, setUpdateState, setLatestTier);
-    return "current";
-  }
-  if (status.kind === "error" && cached?.state === "available") {
-    setUpdateState("failed");
-    return "failed";
-  }
-  if (status.kind === "error") {
-    return checkPublicReleaseFallback(setLatestVersion, setUpdateState, setLatestTier);
   }
   setUpdateState("failed");
   return "failed";
@@ -656,12 +647,10 @@ async function checkPublicReleaseFallback(
     setLatestVersion(version);
     setLatestTier?.(null);
     setUpdateState("available-external");
-    writeUpdateCheckCache({
-      checkedAt: Date.now(),
-      state: "available-external",
-      tier: null,
-      version,
-    });
+    await updateCheckCache.run(
+      async () => ({ state: "available-external" as const, tier: null, version }),
+      { force: true },
+    );
     return "available-external";
   } catch {
     setUpdateState("failed");
@@ -707,6 +696,72 @@ export async function installPendingUpdate(
   return "install-failed";
 }
 
+/** True while a manual-download installer URL is staged (public fallback or failed patch install). */
+export function hasPendingExternalUpdate(): boolean {
+  return pendingExternalUpdateUrl !== null;
+}
+
+/**
+ * ViewRight's update flow as the function-style client `@rightkit/settings-ui` `updatesSection`
+ * expects (`UpdatesAdapter`): check()/install() resolve to an `AutoUpdateStatus`. The explicit
+ * check -> install split, the last-known-good cache and the public-release fallback stay in
+ * checkForUpdate()/installPendingUpdate(); this only maps their UpdateState into the shared status.
+ * `onChange` fires after each call so UI outside the section can re-read hasPendingExternalUpdate().
+ */
+export function createViewRightUpdatesAdapter(onChange?: () => void): {
+  check(): Promise<AutoUpdateStatus>;
+  install(): Promise<AutoUpdateStatus>;
+} {
+  let version = "";
+  let tier: UpdateTier | null = null;
+  const toStatus = (state: UpdateState, error = ""): AutoUpdateStatus => {
+    switch (state) {
+      case "current":
+        return { kind: "up_to_date" };
+      case "available":
+        return { kind: "available", version, tier, eligible: true };
+      case "license-required":
+        return { kind: "available", version, tier, eligible: false, reason: "pro_required" };
+      case "available-external":
+        return { kind: "deferred", version, tier: null, reason: "manual_download" };
+      case "installing":
+        return { kind: "ready", version, tier };
+      case "install-failed":
+        return { kind: "error", message: error || "The updater could not finish installing this release." };
+      case "failed":
+        return { kind: "error", message: "Couldn't check releases." };
+      default:
+        return { kind: "idle" };
+    }
+  };
+  return {
+    async check() {
+      try {
+        const state = await checkForUpdate(
+          await loadUpdateLicense(),
+          (v) => (version = v),
+          () => {},
+          (t) => (tier = t),
+        );
+        return toStatus(state);
+      } finally {
+        onChange?.();
+      }
+    },
+    async install() {
+      let error = "";
+      try {
+        const state = await installPendingUpdate(null, () => {}, (m) => (error = m));
+        return state === "idle"
+          ? { kind: "error", message: "No update is ready to install. Check for updates first." }
+          : toStatus(state, error);
+      } finally {
+        onChange?.();
+      }
+    },
+  };
+}
+
 export async function checkForBackgroundUpdate(): Promise<{
   version: string;
   tier: UpdateTier | null;
@@ -745,20 +800,11 @@ export async function activateUpdateLicense(key: string): Promise<StoredUpdateLi
   return activated;
 }
 
+/** Package semver compare, but an unparseable version never counts as newer (it throws on garbage). */
 function isNewerVersion(candidate: string, current: string): boolean {
-  const normalize = (v: string) =>
-    v
-      .replace(/^v/i, "")
-      .split(/[.-]/)
-      .map((part) => Number(part))
-      .map((part) => (Number.isFinite(part) ? part : 0));
-  const a = normalize(candidate);
-  const b = normalize(current);
-  const len = Math.max(a.length, b.length);
-  for (let i = 0; i < len; i++) {
-    const diff = (a[i] ?? 0) - (b[i] ?? 0);
-    if (diff > 0) return true;
-    if (diff < 0) return false;
+  try {
+    return semverIsNewer(candidate, current);
+  } catch {
+    return false;
   }
-  return false;
 }

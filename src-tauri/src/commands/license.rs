@@ -5,37 +5,28 @@ use std::{
 };
 
 #[cfg(vr_stores_ephemeral)]
-use std::sync::Mutex;
-
-use base64::Engine;
-#[cfg(vr_stores_keychain)]
-use rightkit_license::ClockDecodeError;
+use rightkit_credentials::MemoryBackend;
+use rightkit_credentials::{Backend, Config, Interaction, Namespace, Secret, Store, WindowsTarget};
+use rightkit_device::{NoopHook, SecureService, SecureStore, StorageError};
 use rightkit_license::{
-    AntiRollbackClock, ClockError, ClockState, ClosureClockStore, ClosureClockStoreError,
-    LicenseRequirement, Lifecycle, LifecycleContext, LifecycleMessageContext,
-    LifecycleMessageFormatter, LifecycleMessageKind, LifecycleMessages, LockFailure, ProcessAnchor,
-    RefreshJudgement, RefreshParams, RefreshRejection, RefreshResponse, RejectedToken,
-    StoredCredential, TokenKeptReason, VerifyError,
+    AntiRollbackClock, ClockDecodeError, ClockError, ClockState, ClosureClockStore,
+    ClosureClockStoreError, LicenseRequirement, Lifecycle, LifecycleContext,
+    LifecycleMessageContext, LifecycleMessageFormatter, LifecycleMessageKind, LifecycleMessages,
+    LockFailure, ProcessAnchor, RefreshJudgement, RefreshParams, RefreshRejection, RefreshResponse,
+    RejectedToken, StoredCredential, TokenKeptReason, VerifyError,
 };
-#[cfg(vr_stores_keychain)]
-use rightkit_credentials::{Config, Interaction, Namespace, Secret, Store, WindowsTarget};
-use rightkit_device::{DeviceService, NoopHook, SecureService, SecureStore, StorageError};
+#[cfg(vr_stores_ephemeral)]
+use rightkit_license::{ClockStore, MemoryClockStore};
 use serde::{Deserialize, Serialize};
 
 use crate::error::ViewRightError;
 use crate::native_license_adapter::get_or_create_device;
 
-#[cfg(vr_stores_keychain)]
 const SERVICE: &str = "cc.viewright.updates";
-#[cfg(vr_stores_keychain)]
 const USER: &str = "activation";
-#[cfg(vr_stores_keychain)]
 const DEVICE_SERVICE: &str = "cc.viewright.device";
-#[cfg(vr_stores_keychain)]
 const DEVICE_USER: &str = "device-id";
-#[cfg(vr_stores_keychain)]
 const CLOCK_SERVICE: &str = "cc.viewright.license-clock";
-#[cfg(vr_stores_keychain)]
 const CLOCK_USER: &str = "highest-seen-unix";
 const LICENSE_REFRESH_URL: &str = "https://viewright.cc/v1/licenses/refresh";
 const SIGNED_LICENSE_REQUIRED: &str = "A current signed update license is required.";
@@ -108,13 +99,6 @@ pub struct LicenseLifecycleSnapshot {
     message: Option<String>,
 }
 
-/// Unauthenticated peek at the token payload. Only used to read the issue time before the first
-/// signature check at activation; every grant decision runs on an authenticated entitlement.
-#[derive(Debug, Deserialize)]
-struct SignedLifecycleClaims {
-    iat: i64,
-}
-
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct LicenseRefreshRequest<'a> {
@@ -137,196 +121,49 @@ struct LicenseRefreshResponse {
     message: Option<String>,
 }
 
-#[cfg(vr_stores_keychain)]
-struct LicenseKeyringStore;
-#[cfg(vr_stores_keychain)]
-struct DeviceKeyringStore;
+/// The license store every command uses, over the shared credential store.
+struct LicenseStore;
 
+static LICENSE_STORE: LicenseStore = LicenseStore;
+/// The in-memory clock ledger for ephemeral (test-mode) processes. It never persists.
 #[cfg(vr_stores_ephemeral)]
-struct EphemeralLicenseStore;
-#[cfg(vr_stores_ephemeral)]
-struct EphemeralDeviceStore;
+static EPHEMERAL_CLOCK: LazyLock<MemoryClockStore> = LazyLock::new(MemoryClockStore::new);
 
-/// Which back end holds the license, the device id and the clock for this process.
+/// The back end override for this process: `None` selects the OS credential store, `Some` the
+/// process-wide in-memory back end.
 ///
-/// Release builds compile only `Keychain`. Debug and legacy automation builds compile only
-/// `Ephemeral`. A `dev-control` build compiles both and `test_mode::select` chooses once per call
-/// from the decision made at start: the real keychain unless the process runs in test mode.
-enum Backend {
-    #[cfg(vr_stores_keychain)]
-    Keychain,
-    #[cfg(vr_stores_ephemeral)]
-    Ephemeral,
-}
-
-fn backend() -> Backend {
+/// Release builds compile only the keychain. Debug and legacy automation builds compile only the
+/// in-memory back end. A `dev-control` build compiles both and `test_mode::select` chooses per
+/// call from the decision made at start: the real keychain unless the process runs in test mode.
+fn memory_backend() -> Option<Arc<dyn Backend>> {
     #[cfg(all(vr_stores_keychain, vr_stores_ephemeral))]
     {
-        crate::test_mode::select(|| Backend::Keychain, || Backend::Ephemeral)
+        crate::test_mode::select(
+            || None,
+            || Some(MemoryBackend::process_wide() as Arc<dyn Backend>),
+        )
     }
     #[cfg(all(vr_stores_keychain, not(vr_stores_ephemeral)))]
     {
-        Backend::Keychain
+        None
     }
     #[cfg(all(not(vr_stores_keychain), vr_stores_ephemeral))]
     {
-        Backend::Ephemeral
+        Some(MemoryBackend::process_wide() as Arc<dyn Backend>)
+    }
+    #[cfg(not(any(vr_stores_keychain, vr_stores_ephemeral)))]
+    {
+        None
     }
 }
 
-/// The license store every command uses; it forwards to the selected back end.
-struct LicenseStore;
-/// The device-id store; it forwards to the selected back end.
-struct DeviceStore;
-
-static LICENSE_STORE: LicenseStore = LicenseStore;
-static DEVICE_STORE: LazyLock<DeviceService<DeviceStore>> =
-    LazyLock::new(|| DeviceService::new(DeviceStore));
+/// Does this process keep the license clock in memory instead of the keychain?
 #[cfg(vr_stores_ephemeral)]
-static EPHEMERAL_LICENSE: LazyLock<Mutex<Option<StoredUpdateLicense>>> =
-    LazyLock::new(|| Mutex::new(None));
-#[cfg(vr_stores_ephemeral)]
-static EPHEMERAL_DEVICE: LazyLock<Mutex<Option<String>>> = LazyLock::new(|| Mutex::new(None));
-#[cfg(vr_stores_ephemeral)]
-static EPHEMERAL_CLOCK: LazyLock<Mutex<Option<ClockState>>> = LazyLock::new(|| Mutex::new(None));
+fn clock_in_memory() -> bool {
+    memory_backend().is_some()
+}
 
 impl SecureStore<StoredUpdateLicense> for LicenseStore {
-    fn get(&self) -> Result<Option<StoredUpdateLicense>, String> {
-        match backend() {
-            #[cfg(vr_stores_keychain)]
-            Backend::Keychain => LicenseKeyringStore.get(),
-            #[cfg(vr_stores_ephemeral)]
-            Backend::Ephemeral => EphemeralLicenseStore.get(),
-        }
-    }
-
-    fn set(&self, value: &StoredUpdateLicense) -> Result<(), String> {
-        match backend() {
-            #[cfg(vr_stores_keychain)]
-            Backend::Keychain => LicenseKeyringStore.set(value),
-            #[cfg(vr_stores_ephemeral)]
-            Backend::Ephemeral => EphemeralLicenseStore.set(value),
-        }
-    }
-
-    fn delete(&self) -> Result<(), String> {
-        match backend() {
-            #[cfg(vr_stores_keychain)]
-            Backend::Keychain => LicenseKeyringStore.delete(),
-            #[cfg(vr_stores_ephemeral)]
-            Backend::Ephemeral => EphemeralLicenseStore.delete(),
-        }
-    }
-}
-
-impl SecureStore<String> for DeviceStore {
-    fn get(&self) -> Result<Option<String>, String> {
-        match backend() {
-            #[cfg(vr_stores_keychain)]
-            Backend::Keychain => DeviceKeyringStore.get(),
-            #[cfg(vr_stores_ephemeral)]
-            Backend::Ephemeral => EphemeralDeviceStore.get(),
-        }
-    }
-
-    fn set(&self, id: &String) -> Result<(), String> {
-        match backend() {
-            #[cfg(vr_stores_keychain)]
-            Backend::Keychain => DeviceKeyringStore.set(id),
-            #[cfg(vr_stores_ephemeral)]
-            Backend::Ephemeral => EphemeralDeviceStore.set(id),
-        }
-    }
-
-    fn delete(&self) -> Result<(), String> {
-        match backend() {
-            #[cfg(vr_stores_keychain)]
-            Backend::Keychain => DeviceKeyringStore.delete(),
-            #[cfg(vr_stores_ephemeral)]
-            Backend::Ephemeral => EphemeralDeviceStore.delete(),
-        }
-    }
-}
-
-#[cfg(vr_stores_keychain)]
-fn keyring_message(error: ViewRightError) -> String {
-    match error {
-        ViewRightError::Keyring(message) => message,
-        other => other.to_string(),
-    }
-}
-
-fn storage_error(error: StorageError) -> ViewRightError {
-    ViewRightError::Keyring(error.message)
-}
-
-/// Opens the OS credential store under the app's frozen service name. Windows items keep the
-/// `{account}.{service}` target that the previous `keyring` backend wrote, so existing entries
-/// read in place. Interactive so a Keychain access prompt can still be answered by the user.
-#[cfg(vr_stores_keychain)]
-fn secure_store(service: &str, what: &str) -> Result<Store, ViewRightError> {
-    open_secure_store(service, what, Interaction::Interactive)
-}
-
-#[cfg(vr_stores_keychain)]
-fn open_secure_store(
-    service: &str,
-    what: &str,
-    interaction: Interaction,
-) -> Result<Store, ViewRightError> {
-    let namespace = Namespace::new(service)
-        .map_err(|error| ViewRightError::Keyring(format!("could not open secure {what}: {error}")))?
-        .windows_target(WindowsTarget::KeyringCompat);
-    Ok(Store::open(Config::new(namespace).interaction(interaction)))
-}
-
-#[cfg(vr_stores_keychain)]
-fn secure_get(
-    store: Result<Store, ViewRightError>,
-    account: &str,
-    what: &str,
-) -> Result<Option<String>, String> {
-    let store = store.map_err(keyring_message)?;
-    match store.get(account) {
-        Ok(Some(secret)) => secret
-            .expose_str()
-            .map(|raw| Some(raw.to_owned()))
-            .map_err(|error| format!("could not read {what} from secure storage: {error}")),
-        Ok(None) => Ok(None),
-        Err(error) => Err(format!(
-            "could not read {what} from secure storage: {error}"
-        )),
-    }
-}
-
-#[cfg(vr_stores_keychain)]
-fn secure_set(
-    store: Result<Store, ViewRightError>,
-    account: &str,
-    raw: &str,
-    what: &str,
-) -> Result<(), String> {
-    store
-        .map_err(keyring_message)?
-        .set(account, &Secret::from_string(raw))
-        .map_err(|error| format!("could not save {what} to secure storage: {error}"))
-}
-
-#[cfg(vr_stores_keychain)]
-fn secure_delete(
-    store: Result<Store, ViewRightError>,
-    account: &str,
-    what: &str,
-) -> Result<(), String> {
-    store
-        .map_err(keyring_message)?
-        .delete(account)
-        .map(|_| ())
-        .map_err(|error| format!("could not remove {what} from secure storage: {error}"))
-}
-
-#[cfg(vr_stores_keychain)]
-impl SecureStore<StoredUpdateLicense> for LicenseKeyringStore {
     fn get(&self) -> Result<Option<StoredUpdateLicense>, String> {
         match secure_get(entry(), USER, "update license")? {
             Some(raw) => serde_json::from_str(&raw)
@@ -347,75 +184,79 @@ impl SecureStore<StoredUpdateLicense> for LicenseKeyringStore {
     }
 }
 
-#[cfg(vr_stores_ephemeral)]
-impl SecureStore<StoredUpdateLicense> for EphemeralLicenseStore {
-    fn get(&self) -> Result<Option<StoredUpdateLicense>, String> {
-        EPHEMERAL_LICENSE
-            .lock()
-            .map_err(|_| "ephemeral license store lock poisoned".to_string())
-            .map(|value| value.clone())
-    }
-
-    fn set(&self, value: &StoredUpdateLicense) -> Result<(), String> {
-        *EPHEMERAL_LICENSE
-            .lock()
-            .map_err(|_| "ephemeral license store lock poisoned".to_string())? =
-            Some(value.clone());
-        Ok(())
-    }
-
-    fn delete(&self) -> Result<(), String> {
-        *EPHEMERAL_LICENSE
-            .lock()
-            .map_err(|_| "ephemeral license store lock poisoned".to_string())? = None;
-        Ok(())
+fn keyring_message(error: ViewRightError) -> String {
+    match error {
+        ViewRightError::Keyring(message) => message,
+        other => other.to_string(),
     }
 }
 
-#[cfg(vr_stores_keychain)]
-impl SecureStore<String> for DeviceKeyringStore {
-    fn get(&self) -> Result<Option<String>, String> {
-        match secure_get(device_entry(), DEVICE_USER, "device id")? {
-            Some(raw) => serde_json::from_str::<StoredDeviceId>(&raw)
-                .map(|stored| (!stored.id.trim().is_empty()).then_some(stored.id))
-                .map_err(|error| format!("stored device id is malformed: {error}")),
-            None => Ok(None),
-        }
-    }
+fn storage_error(error: StorageError) -> ViewRightError {
+    ViewRightError::Keyring(error.message)
+}
 
-    fn set(&self, id: &String) -> Result<(), String> {
-        let raw = serde_json::to_string(&StoredDeviceId { id: id.clone() })
-            .map_err(|error| format!("could not serialize device id: {error}"))?;
-        secure_set(device_entry(), DEVICE_USER, &raw, "device id")
-    }
+/// Opens the credential store under the app's frozen service name. Windows items keep the
+/// `{account}.{service}` target that the previous `keyring` backend wrote, so existing entries
+/// read in place. Interactive so a Keychain access prompt can still be answered by the user.
+fn secure_store(service: &str, what: &str) -> Result<Store, ViewRightError> {
+    open_secure_store(service, what, Interaction::Interactive)
+}
 
-    fn delete(&self) -> Result<(), String> {
-        secure_delete(device_entry(), DEVICE_USER, "device id")
+fn open_secure_store(
+    service: &str,
+    what: &str,
+    interaction: Interaction,
+) -> Result<Store, ViewRightError> {
+    let namespace = Namespace::new(service)
+        .map_err(|error| ViewRightError::Keyring(format!("could not open secure {what}: {error}")))?
+        .windows_target(WindowsTarget::KeyringCompat);
+    let mut config = Config::new(namespace).interaction(interaction);
+    if let Some(backend) = memory_backend() {
+        config = config.backend(backend);
+    }
+    Ok(Store::open(config))
+}
+
+fn secure_get(
+    store: Result<Store, ViewRightError>,
+    account: &str,
+    what: &str,
+) -> Result<Option<String>, String> {
+    let store = store.map_err(keyring_message)?;
+    match store.get(account) {
+        Ok(Some(secret)) => secret
+            .expose_str()
+            .map(|raw| Some(raw.to_owned()))
+            .map_err(|error| format!("could not read {what} from secure storage: {error}")),
+        Ok(None) => Ok(None),
+        Err(error) => Err(format!(
+            "could not read {what} from secure storage: {error}"
+        )),
     }
 }
 
-#[cfg(vr_stores_ephemeral)]
-impl SecureStore<String> for EphemeralDeviceStore {
-    fn get(&self) -> Result<Option<String>, String> {
-        EPHEMERAL_DEVICE
-            .lock()
-            .map_err(|_| "ephemeral device store lock poisoned".to_string())
-            .map(|value| value.clone())
-    }
+fn secure_set(
+    store: Result<Store, ViewRightError>,
+    account: &str,
+    raw: &str,
+    what: &str,
+) -> Result<(), String> {
+    store
+        .map_err(keyring_message)?
+        .set(account, &Secret::from_string(raw))
+        .map_err(|error| format!("could not save {what} to secure storage: {error}"))
+}
 
-    fn set(&self, id: &String) -> Result<(), String> {
-        *EPHEMERAL_DEVICE
-            .lock()
-            .map_err(|_| "ephemeral device store lock poisoned".to_string())? = Some(id.clone());
-        Ok(())
-    }
-
-    fn delete(&self) -> Result<(), String> {
-        *EPHEMERAL_DEVICE
-            .lock()
-            .map_err(|_| "ephemeral device store lock poisoned".to_string())? = None;
-        Ok(())
-    }
+fn secure_delete(
+    store: Result<Store, ViewRightError>,
+    account: &str,
+    what: &str,
+) -> Result<(), String> {
+    store
+        .map_err(keyring_message)?
+        .delete(account)
+        .map(|_| ())
+        .map_err(|error| format!("could not remove {what} from secure storage: {error}"))
 }
 
 fn secure_update_license_get_inner() -> Result<Option<StoredUpdateLicense>, ViewRightError> {
@@ -443,14 +284,26 @@ fn secure_update_license_set_inner(mut value: StoredUpdateLicense) -> Result<(),
     }
     if let Some(token) = value.signed_token.as_deref() {
         if prior_clock.is_none() {
-            let claims = signed_lifecycle_claims(token)?;
             let device_id = native_device_id()?;
+            // Authenticate first: the signature, app and device are checked before the signed
+            // issue time is read. No time check is made here; the grant decision below runs
+            // `verify_token` at that issue time.
+            let issued_at = rightkit_license::authenticate_token(
+                token,
+                &LICENSE_PUBKEY,
+                "viewright",
+                &device_id,
+            )
+            .map_err(|error| {
+                ViewRightError::Other(format!("initial license verification failed: {error}"))
+            })?
+            .iat;
             let verified = rightkit_license::verify_token(
                 token,
                 &LICENSE_PUBKEY,
                 "viewright",
                 &device_id,
-                claims.iat,
+                issued_at,
             )
             .map_err(|error| {
                 ViewRightError::Other(format!("initial license verification failed: {error}"))
@@ -463,7 +316,7 @@ fn secure_update_license_set_inner(mut value: StoredUpdateLicense) -> Result<(),
             // First anchor: the ledger starts at the later of the wall clock and the token's issue
             // time. `iat` is signed but not fresh, so it alone could set the clock back.
             CLOCK
-                .reanchor(claims.iat, system_now_unix()?, false)
+                .reanchor(issued_at, system_now_unix()?, false)
                 .map_err(clock_error)?;
         }
         value.license_clock_initialized = true;
@@ -620,69 +473,57 @@ fn report_clock_lock_degraded(error: &std::io::Error) {
 /// Reads the clock record outside the store's lock, through the interactive entry, so a Keychain
 /// access prompt is answered before any lock is taken.
 fn read_license_clock() -> Result<Option<ClockState>, ViewRightError> {
-    match backend() {
-        #[cfg(vr_stores_ephemeral)]
-        Backend::Ephemeral => ephemeral_clock_get().map_err(ViewRightError::Keyring),
-        #[cfg(vr_stores_keychain)]
-        Backend::Keychain => {
-            match secure_get(license_clock_entry(), CLOCK_USER, "license clock")
-                .map_err(ViewRightError::Keyring)?
-            {
-                Some(raw) => decode_license_clock(&raw)
-                    .map(Some)
-                    .map_err(ViewRightError::Keyring),
-                None => Ok(None),
-            }
-        }
+    #[cfg(vr_stores_ephemeral)]
+    if clock_in_memory() {
+        return ephemeral_clock_get().map_err(ViewRightError::Keyring);
+    }
+    match secure_get(license_clock_entry(), CLOCK_USER, "license clock")
+        .map_err(ViewRightError::Keyring)?
+    {
+        Some(raw) => decode_license_clock(&raw)
+            .map(Some)
+            .map_err(ViewRightError::Keyring),
+        None => Ok(None),
     }
 }
 
 /// The store's read. It runs under the store's lock, so it uses the non-interactive entry: a read
 /// that would prompt fails instead of holding the lock behind a dialog.
 fn clock_get() -> Result<Option<ClockState>, String> {
-    match backend() {
-        #[cfg(vr_stores_ephemeral)]
-        Backend::Ephemeral => ephemeral_clock_get(),
-        #[cfg(vr_stores_keychain)]
-        Backend::Keychain => {
-            match secure_get(license_clock_quiet_entry(), CLOCK_USER, "license clock")? {
-                Some(raw) => decode_license_clock(&raw).map(Some),
-                None => Ok(None),
-            }
-        }
+    #[cfg(vr_stores_ephemeral)]
+    if clock_in_memory() {
+        return ephemeral_clock_get();
+    }
+    match secure_get(license_clock_quiet_entry(), CLOCK_USER, "license clock")? {
+        Some(raw) => decode_license_clock(&raw).map(Some),
+        None => Ok(None),
     }
 }
 
 /// The store's write; non-interactive for the same reason as `clock_get`.
 fn clock_set(state: &ClockState) -> Result<(), String> {
-    match backend() {
-        #[cfg(vr_stores_ephemeral)]
-        Backend::Ephemeral => {
-            *EPHEMERAL_CLOCK
-                .lock()
-                .map_err(|_| "ephemeral license clock lock poisoned".to_string())? =
-                Some(state.clone());
-            Ok(())
-        }
-        #[cfg(vr_stores_keychain)]
-        Backend::Keychain => secure_set(
-            license_clock_quiet_entry(),
-            CLOCK_USER,
-            &state.encode(),
-            "license clock",
-        ),
+    #[cfg(vr_stores_ephemeral)]
+    if clock_in_memory() {
+        EPHEMERAL_CLOCK
+            .save(state)
+            .unwrap_or_else(|never| match never {});
+        return Ok(());
     }
+    secure_set(
+        license_clock_quiet_entry(),
+        CLOCK_USER,
+        &state.encode(),
+        "license clock",
+    )
 }
 
 #[cfg(vr_stores_ephemeral)]
 fn ephemeral_clock_get() -> Result<Option<ClockState>, String> {
-    EPHEMERAL_CLOCK
-        .lock()
-        .map_err(|_| "ephemeral license clock lock poisoned".to_string())
-        .map(|value| value.clone())
+    Ok(EPHEMERAL_CLOCK
+        .load()
+        .unwrap_or_else(|never| match never {}))
 }
 
-#[cfg(vr_stores_keychain)]
 fn decode_license_clock(raw: &str) -> Result<ClockState, String> {
     // The shared decoder reads both the v1 JSON record and the original bare-integer record.
     ClockState::decode(raw).map_err(|error| match error {
@@ -691,18 +532,6 @@ fn decode_license_clock(raw: &str) -> Result<ClockState, String> {
         }
         ClockDecodeError::Malformed => "stored license clock is malformed".to_string(),
     })
-}
-
-fn signed_lifecycle_claims(token: &str) -> Result<SignedLifecycleClaims, ViewRightError> {
-    let payload = token
-        .split_once('.')
-        .map(|(payload, _)| payload)
-        .ok_or_else(|| ViewRightError::Other("license token is malformed".to_string()))?;
-    let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
-        .decode(payload)
-        .map_err(|_| ViewRightError::Other("license token is not valid base64url".to_string()))?;
-    serde_json::from_slice(&bytes)
-        .map_err(|error| ViewRightError::Other(format!("license payload parse error: {error}")))
 }
 
 fn lifecycle_snapshot(
@@ -915,27 +744,23 @@ fn system_now_unix() -> Result<i64, ViewRightError> {
 }
 
 fn native_device_id() -> Result<String, ViewRightError> {
-    get_or_create_device(&DEVICE_STORE).map_err(ViewRightError::Keyring)
+    get_or_create_device(device_entry()?, DEVICE_USER).map_err(ViewRightError::Keyring)
 }
 
-#[cfg(vr_stores_keychain)]
 fn entry() -> Result<Store, ViewRightError> {
     secure_store(SERVICE, "update license")
 }
 
-#[cfg(vr_stores_keychain)]
 fn device_entry() -> Result<Store, ViewRightError> {
     secure_store(DEVICE_SERVICE, "device id")
 }
 
-#[cfg(vr_stores_keychain)]
 fn license_clock_entry() -> Result<Store, ViewRightError> {
     secure_store(CLOCK_SERVICE, "license clock")
 }
 
 /// The same item, opened so that an access that would prompt fails instead. For the clock
 /// store's closures only, which run under its lock.
-#[cfg(vr_stores_keychain)]
 fn license_clock_quiet_entry() -> Result<Store, ViewRightError> {
     open_secure_store(CLOCK_SERVICE, "license clock", Interaction::NonInteractive)
 }

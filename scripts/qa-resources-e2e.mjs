@@ -2,7 +2,11 @@ import { createServer } from "node:http";
 import {
   evaluate,
   evaluateJson,
+  evaluateOnNewDocument,
+  insertText,
   mouseMove,
+  onDialog,
+  sampleMemory,
   waitFor,
   waitForAnimationFrames,
 } from "./qa-browser-functional-helpers.mjs";
@@ -124,10 +128,7 @@ async function freshLaunch(cdp, navigate, doc) {
     // First launch: no page yet.
   }
   // Leaving a page with unsaved buffers raises the native beforeunload prompt; accept it.
-  const stopDialogs = cdp.on("Page.javascriptDialogOpening", ({ type }) => {
-    if (type === "beforeunload")
-      void cdp.send("Page.handleJavaScriptDialog", { accept: true }).catch(() => {});
-  });
+  const stopDialogs = await onDialog(cdp, ({ type }) => type === "beforeunload");
   try {
     await navigate(doc);
   } finally {
@@ -140,17 +141,15 @@ const census = (cdp) => evaluateJson(cdp, "resource census", "window.__viewright
 // Used JS heap after a forced collection, in MB rounded to one decimal, so garbage from an earlier
 // sample does not inflate the next one.
 async function heapUsedMb(cdp) {
-  await cdp.send("HeapProfiler.enable");
-  await cdp.send("HeapProfiler.collectGarbage");
-  const { usedSize } = await cdp.send("Runtime.getHeapUsage");
-  return Math.round((usedSize / (1024 * 1024)) * 10) / 10;
+  const { usedHeapBytes } = await sampleMemory(cdp, { collectGarbage: true });
+  return Math.round((usedHeapBytes / (1024 * 1024)) * 10) / 10;
 }
 
 // DOM node count from the Memory domain; null when it does not answer, so it never fails the journey.
 async function domNodeCount(cdp) {
   try {
-    const { nodes } = await cdp.send("Memory.getDOMCounters");
-    return typeof nodes === "number" ? nodes : null;
+    const { domNodes } = await sampleMemory(cdp);
+    return typeof domNodes === "number" ? domNodes : null;
   } catch {
     return null;
   }
@@ -566,7 +565,7 @@ export async function runDirtyPaneEviction(cdp, navigate) {
   await waitFor(cdp, "docx editor", `!!document.querySelector('${ACTIVE} .paged-editor__pages')`);
   const docxPath = await activePath(cdp);
   await ui.click(`${ACTIVE} .paged-editor__pages`);
-  await cdp.send("Input.insertText", { text: "pinned docx edit" });
+  await insertText(cdp, "pinned docx edit");
   await waitFor(cdp, "docx dirty", tabDirty(docxPath));
   let c = await census(cdp);
   assert(c.pinnedDirty === 1 && c.byFormat.docx.pinnedDirty === 1, "docx not reported pinned");
@@ -812,7 +811,7 @@ export async function runResourceCensusOutcomes(cdp, navigate) {
     await newFromMenu(cdp, ui, "New DOCX", 11);
     await waitFor(cdp, "docx editor", `!!document.querySelector('${ACTIVE} .paged-editor__pages')`);
     await ui.click(`${ACTIVE} .paged-editor__pages`);
-    await cdp.send("Input.insertText", { text: "census" });
+    await insertText(cdp, "census");
     await waitFor(
       cdp,
       "docx pinned in census",
@@ -991,9 +990,7 @@ const TAB_LOG_SCRIPT = `(()=>{
 })();`;
 
 async function relaunchLogged(cdp, navigate, doc) {
-  const { identifier } = await cdp.send("Page.addScriptToEvaluateOnNewDocument", {
-    source: TAB_LOG_SCRIPT,
-  });
+  const script = await evaluateOnNewDocument(cdp, TAB_LOG_SCRIPT);
   try {
     await navigate(doc);
     await waitFor(
@@ -1005,7 +1002,7 @@ async function relaunchLogged(cdp, navigate, doc) {
     await sleep(500);
     return await evaluateJson(cdp, "tab log", "window.__qaTabLog");
   } finally {
-    await cdp.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+    await script.remove();
   }
 }
 

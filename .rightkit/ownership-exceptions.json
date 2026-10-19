@@ -1,0 +1,156 @@
+{
+  "exceptions": [
+    {
+      "capability": "desktop-shell",
+      "package": "rightkit-tauri-shell",
+      "path": "src-tauri/src/native_menu.rs",
+      "reason": "Native menu bar needs check items, submenus and Undo/Redo/Quit overrides; shell menu::MenuEntry has none. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b1-native-menu",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "desktop-shell",
+      "package": "rightkit-tauri-shell",
+      "path": "src-tauri/src/commands/print_preview.rs",
+      "reason": "Print-preview window must be a child (parent) window; WindowSpec has no parent. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b2-print-preview-window",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "desktop-shell",
+      "package": "rightkit-tauri-shell",
+      "path": "src-tauri/src/lib.rs",
+      "reason": "on_window_event drag-drop routing and mac_pdf_view cleanup; shell handles no DragDrop. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b3-window-drag-drop",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "desktop-shell",
+      "package": "rightkit-tauri-shell",
+      "path": "src-tauri/src/commands/external.rs",
+      "reason": "Broker-checked reveal command; shell exposes no reveal command. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b4-reveal-in-file-explorer",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "desktop-shell",
+      "package": "rightkit-tauri-shell",
+      "path": "src-tauri/src/commands/mac_associations",
+      "reason": "Default-app association read/write and OS settings deep link; shell has none. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b5-file-associations",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "desktop-shell",
+      "package": "rightkit-tauri-shell",
+      "path": "src-tauri/src/commands/explorer.rs",
+      "reason": "Sidebar Explorer commands (list/watch/reveal); app-specific. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b6a-explorer-commands",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "desktop-shell",
+      "package": "rightkit-tauri-shell",
+      "path": "src-tauri/src/commands/library.rs",
+      "reason": "Recents, pins, view state, session, purge; app-specific. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b6b-library-session-commands",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "desktop-shell",
+      "package": "rightkit-tauri-shell",
+      "path": "src-tauri/src/commands/settings.rs",
+      "reason": "settings_get/settings_set over ViewRight's settings row; app-specific. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b6c-settings-commands",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "desktop-shell",
+      "package": "rightkit-tauri-shell",
+      "path": "src-tauri/src/commands/document_io.rs",
+      "reason": "Document read/write/copy/asset/image-edit commands over the path broker; app-specific. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b6d-document-io-commands",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "desktop-shell",
+      "package": "rightkit-tauri-shell",
+      "path": "src-tauri/src/watcher.rs",
+      "reason": "watch_file(s)/revoke_path commands; app-specific. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b6e-watch-commands",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "desktop-shell",
+      "package": "rightkit-tauri-shell",
+      "path": "src-tauri/src/commands/pdf_adapter.rs",
+      "reason": "PDF inspect/compose/save and OCR commands; app-specific. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b6f-pdf-ocr-commands",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "desktop-shell",
+      "package": "rightkit-tauri-shell",
+      "path": "src-tauri/src/pdf_bench.rs",
+      "reason": "Debug PDF benchmark commands; app-specific. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b6g-pdf-bench-commands",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "desktop-shell",
+      "package": "rightkit-tauri-shell",
+      "path": "src/state/tauriBridge.ts",
+      "reason": "Direct invoke sites for the app-owned commands above (open_file_dialog etc.). Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b6h-frontend-invoke-sites",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "desktop-shell",
+      "package": "rightkit-tauri-shell",
+      "path": "src-tauri/src/webview2_env.rs",
+      "reason": "WebView2 default background and per-app user-data folder set before first webview. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#m1-webview2-env",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "desktop-shell",
+      "package": "rightkit-tauri-shell",
+      "path": "src-tauri/src/context_menu.rs",
+      "reason": "WebView2 native context-menu graft (View source), new-window routing, accelerator keys. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#m1-context-menu",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "desktop-shell",
+      "package": "rightkit-tauri-shell",
+      "path": "src-tauri/src/commands/print.rs",
+      "reason": "WebView2 ShowPrintUI browser print preview; shell has no print. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#m1-print-current-webview",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "desktop-shell",
+      "package": "rightkit-tauri-shell",
+      "path": "src-tauri/src/preview_protocol.rs",
+      "reason": "viewright-preview:// token store with per-kind CSP; shell registers only its own stream/site schemes. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#m1-preview-protocol",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "desktop-shell",
+      "package": "rightkit-tauri-shell",
+      "path": "src-tauri/src/commands/dialogs.rs",
+      "reason": "PendingOpenPaths queue of OS-opened file paths until renderer ready; shell queue is deep-link only. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#m1-open-path-queue",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "structured-logging",
+      "package": "rightkit-logs",
+      "path": "src-tauri/src/logs.rs",
+      "reason": "rightkit_logs_write/collect/clear Tauri commands; rightkit-logs places these in the app layer. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#m1-logs-commands",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    }
+  ]
+}

@@ -26,16 +26,26 @@ use std::time::Duration;
 
 use rightkit_qa::control::{self, Control, LaunchSpec, Mode};
 use rightkit_qa::harness::{Harness, Scenario};
-use rightkit_qa::workspace::{self, QaWorkspace};
+use rightkit_qa::workspace::QaWorkspace;
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
+
+mod common;
+use common::*;
+
+const FAIL: Fail = Fail {
+    label: "upgrade",
+    state_js: None,
+};
+
+fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
+    FAIL.fail(ctl, ws, sc, what, detail)
+}
 
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
 } else {
     "platform:darwin"
 };
-const ACTIVE_TAB: &str = "[data-vr-tab-path][aria-selected=\"true\"]";
 /// Highest migration in `Db::migrations()` (src/persistence.rs); a fully migrated install holds it.
 const CURRENT_VERSION: i64 = 5;
 /// The older fixture stops here; migration 5 (`pinned_kind`) is the one that must run on it.
@@ -53,229 +63,15 @@ enum Kind {
     Corrupt,
 }
 
-/// No real-app scenario may make macOS or Windows ask the user for file access. Everything the
-/// app is pointed at must sit in a temp directory on the internal disk: not Documents, Desktop,
-/// Downloads, iCloud Drive or other cloud storage, and not an external volume.
-fn refuse_prompting_path(what: &str, path: &Path) {
-    // Windows hands back verbatim paths (`\\\\?\\C:\\...`); compare the plain form.
-    let shown = path.to_string_lossy().replace('\\', "/");
-    let shown = shown.strip_prefix("//?/").unwrap_or(&shown).to_owned();
-    let lower = shown.to_lowercase();
-    let home = std::env::var("HOME")
-        .or_else(|_| std::env::var("USERPROFILE"))
-        .unwrap_or_default()
-        .replace('\\', "/")
-        .to_lowercase();
-    let mut banned: Vec<String> = vec![
-        "/volumes/".into(),
-        "/library/mobile documents".into(),
-        "/library/cloudstorage".into(),
-        "/onedrive".into(),
-        "/icloud".into(),
-    ];
-    if !home.is_empty() {
-        for folder in ["documents", "desktop", "downloads"] {
-            banned.push(format!("{home}/{folder}"));
-        }
-    }
-    if let Some(hit) = banned.iter().find(|b| lower.contains(b.as_str())) {
-        panic!("{what} is at {shown}, under a location that can raise a file-access prompt ({hit}); use a temp directory on the internal disk");
-    }
-    let temp = std::env::temp_dir()
-        .to_string_lossy()
-        .replace('\\', "/")
-        .to_lowercase();
-    let in_temp = lower.starts_with(temp.trim_end_matches('/'))
-        || lower.starts_with("/private/tmp/")
-        || lower.starts_with("/tmp/")
-        || lower.starts_with("/private/var/folders/")
-        || lower.starts_with("/var/folders/");
-    assert!(in_temp, "{what} is at {shown}, outside the temp directories; real-app scenarios keep every file there");
-}
-
-/// rightkit-qa canonicalises its paths to `\\?\C:\...` on Windows; WebView2 and the app take plain
-/// drive paths, so rewrite them (still inside the workspace home) as Pulse's QA does.
-#[cfg(windows)]
-fn plain_workspace(mut ws: QaWorkspace) -> QaWorkspace {
-    fn plain(path: &str) -> Option<String> {
-        path.strip_prefix(r"\\?\")
-            .filter(|rest| !rest.starts_with("UNC\\"))
-            .map(str::to_string)
-    }
-    if let Some(p) = plain(&ws.home.to_string_lossy()) {
-        ws.home = PathBuf::from(p);
-    }
-    if let Some(p) = plain(&ws.data_dir.to_string_lossy()) {
-        ws.data_dir = PathBuf::from(p);
-    }
-    for value in ws.env.values_mut() {
-        if let Some(p) = plain(value) {
-            *value = p;
-        }
-    }
-    ws
-}
-
-fn fresh_workspace(sc: &Scenario, label: &str) -> QaWorkspace {
-    let ws = workspace::create(&sc.scratch(label), None, "viewright").expect("qa workspace");
-    #[cfg(windows)]
-    let ws = plain_workspace(ws);
-    // ViewRight and Tauri resolve cache/data directories through the Windows known-folder API,
-    // which expands `%USERPROFILE%\AppData\...` and fails when those folders do not exist in the
-    // isolated home (the app then exits: "user cache directory unavailable").
-    #[cfg(windows)]
-    for known in ["AppData\\Local", "AppData\\Roaming"] {
-        std::fs::create_dir_all(ws.home.join(known)).expect("known-folder directory in QA home");
-    }
-    ws
-}
-
-fn app_binary() -> PathBuf {
-    if let Some(p) = std::env::var_os("VIEWRIGHT_QA_BIN") {
-        return PathBuf::from(p);
-    }
-    // `rightkit cargo` owns the target directory; the test executable sits in `<target>/debug/deps`.
-    let exe = std::env::current_exe().expect("current test executable");
-    let debug = exe
-        .parent()
-        .and_then(Path::parent)
-        .expect("target/debug directory")
-        .to_path_buf();
-    debug.join("viewright")
-}
-
-/// Last lines of the app's live log (stdout/stderr), which rightkit-qa keeps in the workspace home.
-fn app_log_tail(ws: &QaWorkspace, lines: usize) -> String {
-    let mut out = String::new();
-    for entry in std::fs::read_dir(&ws.home).into_iter().flatten().flatten() {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if name.starts_with("app-") && name.ends_with(".log") {
-            let text = std::fs::read_to_string(entry.path()).unwrap_or_default();
-            let all: Vec<&str> = text.lines().collect();
-            out.push_str(&all[all.len().saturating_sub(lines)..].join("\n"));
-        }
-    }
-    out
-}
-
-/// Screenshots are audit evidence only. Set VIEWRIGHT_QA_VISUAL=1 (`pnpm qa:native:visual`) to take them.
-fn visual_enabled() -> bool {
-    std::env::var("VIEWRIGHT_QA_VISUAL").map(|v| v == "1").unwrap_or(false)
-}
-
-/// Fails the scenario with the page's recent errors and the app log tail; a screenshot only when visual.
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    let shot_note = if visual_enabled() {
-        let shot = sc.dir().join("FAIL.png");
-        match ctl.screenshot_to(&shot) {
-            Ok(()) => {
-                sc.keep("failure", &shot);
-                shot.display().to_string()
-            }
-            Err(e) => format!("screenshot failed: {}", e.0),
-        }
-    } else {
-        "off (set VIEWRIGHT_QA_VISUAL=1 to capture)".to_string()
-    };
-    let errors = ctl
-        .eval("return (window.__qaErrors || []).slice(-20)")
-        .map(|v| v.to_string())
-        .unwrap_or_else(|e| format!("unreadable: {}", e.0));
-    panic!(
-        "upgrade scenario failed at: {what}\n{detail}\nscreenshot: {shot_note}\nlast page errors: {errors}\napp log tail:\n{}",
-        app_log_tail(ws, 20)
-    );
-}
-
-/// Failure outside the page (before launch or after the app has stopped): the log tail is the evidence.
-fn ensure(ws: &QaWorkspace, ok: bool, what: &str) {
+/// Failure outside the page (before launch or after the app has stopped): the log tail is the
+/// evidence. `ctl` is the launched app, or None before it exists (there is no log yet).
+fn ensure(ctl: Option<&Control>, ok: bool, what: &str) {
     if !ok {
         panic!(
             "upgrade scenario failed at: {what}\napp log tail:\n{}",
-            app_log_tail(ws, 40)
+            ctl.map(|c| log_tail_lines(c, 40)).unwrap_or_default()
         );
     }
-}
-
-/// Installs a recorder for page errors so a failure can report the last ~20 of them.
-const ERROR_RECORDER: &str = r#"
-if (!window.__qaErrors) {
-  window.__qaErrors = [];
-  const push = (kind, message) => {
-    window.__qaErrors.push(kind + ': ' + String(message).slice(0, 400));
-    if (window.__qaErrors.length > 20) window.__qaErrors.shift();
-  };
-  window.addEventListener('error', (e) => push('error', e.message));
-  window.addEventListener('unhandledrejection', (e) => push('rejection', (e.reason && e.reason.message) || e.reason));
-  const original = console.error;
-  console.error = function (...args) { push('console.error', args.map(String).join(' ')); return original.apply(console, args); };
-}
-return true;
-"#;
-
-/// Completes the first-run legal gate through the real UI (it shows in every debug build).
-fn accept_legal_gate(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
-    ctl.wait_eval(
-        "return !!document.querySelector('[data-vr-content-plane]') || !!document.querySelector('.rk-legal-gate')",
-        Duration::from_secs(60),
-    )
-    .unwrap_or_else(|e| fail(ctl, ws, sc, "app mount", &e.0));
-    let gated = ctl
-        .eval("return !!document.querySelector('.rk-legal-gate')")
-        .unwrap_or(Value::Null);
-    if gated == json!(true) {
-        for selector in [
-            ".rk-legal-gate input[type=\"radio\"][value=\"individual\"]",
-            ".rk-legal-gate input[type=\"checkbox\"]",
-        ] {
-            // The first click into a hidden WebView2 can be spent on activating the surface, so
-            // click until the control reports checked (never more than three real clicks).
-            let checked = format!("return document.querySelector('{selector}')?.checked === true");
-            let mut done = false;
-            for _ in 0..3 {
-                if ctl.eval(&checked).unwrap_or(Value::Null) == json!(true) {
-                    done = true;
-                    break;
-                }
-                ctl.click_selector(selector)
-                    .unwrap_or_else(|e| fail(ctl, ws, sc, selector, &e.0));
-                if ctl.wait_eval(&checked, Duration::from_secs(2)).is_ok() {
-                    done = true;
-                    break;
-                }
-            }
-            if !done {
-                fail(
-                    ctl,
-                    ws,
-                    sc,
-                    selector,
-                    "control never became checked after three clicks",
-                );
-            }
-        }
-        let agree = "return (() => { const b = [...document.querySelectorAll('.rk-legal-gate button')].find((x) => x.textContent.trim() === 'Agree & continue' && !x.disabled); if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()";
-        let point = ctl
-            .wait_eval(agree, Duration::from_secs(10))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, "Agree & continue enabled", &e.0));
-        let (x, y) = (
-            point[0].as_f64().unwrap_or(0.0),
-            point[1].as_f64().unwrap_or(0.0),
-        );
-        ctl.click(x, y, "left", 1)
-            .unwrap_or_else(|e| fail(ctl, ws, sc, "click Agree & continue", &e.0));
-    }
-    ctl.wait_eval("return !!document.querySelector('[data-vr-content-plane]') && !document.querySelector('.rk-legal-gate')", Duration::from_secs(30))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "workspace after legal gate", &e.0));
-}
-
-/// JS (a function body) that is truthy once the active tab's path, with separators normalised to `/`,
-/// ends with `suffix`.
-fn active_tab_ends_with(suffix: &str) -> String {
-    format!(
-        "return (document.querySelector('{ACTIVE_TAB}')?.getAttribute('data-vr-tab-path') ?? '').replace(/\\\\/g, '/').endsWith({})",
-        json!(suffix)
-    )
 }
 
 /// The directory the app is told to keep its data under (`RIGHTKIT_VIEWRIGHT_QA_DATA_DIR`). On
@@ -294,25 +90,19 @@ fn qa_data_root(ws: &QaWorkspace) -> PathBuf {
 /// build such as the dev bundle (src/app_paths.rs `app_data_namespace`). The profile is read from the
 /// path of the binary under test; `VIEWRIGHT_QA_DATA_NAMESPACE` overrides it.
 fn data_dir(ws: &QaWorkspace) -> PathBuf {
-    let namespace = std::env::var("VIEWRIGHT_QA_DATA_NAMESPACE").unwrap_or_else(|_| {
-        // The same resolution `launch` uses (`app_binary`), not the raw variable: `rightkit cargo`
-        // does not pass `VIEWRIGHT_QA_BIN` through to the test process, and an empty read here
-        // seeded `ViewRight` while the debug app opened `ViewRightDev`, so the seed was never opened.
-        let bin = app_binary().to_string_lossy().replace('\\', "/");
-        if bin.contains("/debug/") {
-            "ViewRightDev"
-        } else {
-            "ViewRight"
-        }
-        .to_string()
-    });
+    // The binary under test is always a `qa-native` build (qa-native.sh), which uses `ViewRightDev`
+    // wherever it sits; the profile is not readable from its path since the QA binary is staged at
+    // a fixed path outside `target/debug` (commit 04d06d39), which seeded `ViewRight` while the app
+    // opened `ViewRightDev`. Only an explicit override selects another namespace.
+    let namespace =
+        std::env::var("VIEWRIGHT_QA_DATA_NAMESPACE").unwrap_or_else(|_| "ViewRightDev".to_string());
     qa_data_root(ws).join(namespace)
 }
 
-/// One query with the sqlite3 command-line tool, run on a private copy of the database and its
+/// One query through `rightkit_db::open_read_only`, run on a private copy of the database and its
 /// write-ahead log. The app leaves recent commits (a migration it just ran) in the log, and an
 /// open that ignores the log would not see them; querying a copy also keeps this test from ever
-/// writing to the database the app owns.
+/// writing to the database the app owns. Rows come back one per line, columns joined by `|`.
 fn query(cwd: &Path, db: &Path, sql: &str) -> String {
     let copy_dir = cwd.join(".qa-read");
     let _ = std::fs::remove_dir_all(&copy_dir);
@@ -326,18 +116,31 @@ fn query(cwd: &Path, db: &Path, sql: &str) -> String {
         std::fs::copy(&wal, copy_dir.join("copy.db-wal"))
             .expect("copy write-ahead log for the query");
     }
-    let out = Command::new("sqlite3")
-        .current_dir(cwd)
-        .arg(&copy)
-        .arg(sql)
-        .output()
-        .unwrap_or_else(|e| panic!("cannot run sqlite3: {e}"));
-    assert!(
-        out.status.success(),
-        "sqlite3 failed on a read-only query: {}",
-        String::from_utf8_lossy(&out.stderr).trim()
-    );
-    String::from_utf8_lossy(&out.stdout).trim().to_string()
+    let conn = rightkit_db::open_read_only(&copy)
+        .unwrap_or_else(|e| panic!("cannot open the database copy read-only: {e}"));
+    let mut stmt = conn
+        .prepare(sql)
+        .unwrap_or_else(|e| panic!("read-only query failed to prepare: {e}"));
+    let columns = stmt.column_count();
+    let mut rows = stmt
+        .query([])
+        .unwrap_or_else(|e| panic!("read-only query failed: {e}"));
+    let mut lines = Vec::new();
+    while let Some(row) = rows.next().expect("read-only query row") {
+        let cells: Vec<String> = (0..columns)
+            .map(|i| match row.get_ref(i).expect("read-only query column") {
+                rightkit_db::rusqlite::types::ValueRef::Null => String::new(),
+                rightkit_db::rusqlite::types::ValueRef::Integer(n) => n.to_string(),
+                rightkit_db::rusqlite::types::ValueRef::Real(f) => f.to_string(),
+                rightkit_db::rusqlite::types::ValueRef::Text(t) => {
+                    String::from_utf8_lossy(t).into_owned()
+                }
+                rightkit_db::rusqlite::types::ValueRef::Blob(b) => format!("<{} bytes>", b.len()),
+            })
+            .collect();
+        lines.push(cells.join("|"));
+    }
+    lines.join("\n").trim().to_string()
 }
 
 /// Counts and versions only: max migration version, `_migrations` row count, and a row count per user table.
@@ -365,24 +168,24 @@ fn snapshot(ws: &QaWorkspace, db: &Path) -> Value {
 }
 
 /// Every table that existed before must still exist and must not have fewer rows.
-fn ensure_no_loss(ws: &QaWorkspace, before: &Value, after: &Value) {
+fn ensure_no_loss(ctl: &Control, before: &Value, after: &Value) {
     let (Some(old), Some(new)) = (before["tables"].as_object(), after["tables"].as_object()) else {
         panic!("snapshot has no table map");
     };
     for (name, rows) in old {
         let now = new.get(name).and_then(Value::as_i64);
-        ensure(ws, now.is_some(), &format!("table {name} disappeared"));
+        ensure(Some(ctl), now.is_some(), &format!("table {name} disappeared"));
         ensure(
-            ws,
+            Some(ctl),
             now.unwrap_or(0) >= rows.as_i64().unwrap_or(0),
             &format!("table {name} lost rows"),
         );
     }
 }
 
-fn sha256_hex(path: &Path) -> String {
+fn file_sha256(path: &Path) -> String {
     let bytes = std::fs::read(path).expect("read file for hashing");
-    format!("{:x}", Sha256::digest(&bytes))
+    rightkit_qa::util::sha256_hex(&bytes)
 }
 
 /// `viewright.db.corrupt-<digits>`: the stamp `QuarantineStamp::Seconds` writes (rightkit-db recover.rs:65).
@@ -399,7 +202,7 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
     std::fs::create_dir_all(&dir).expect("create the debug data directory in the QA home");
     let db = dir.join(DB_NAME);
     // Only the main file is copied. The workspace is fresh, so no -wal, -shm or -journal sidecar exists.
-    let seed_sha = sha256_hex(src);
+    let seed_sha = file_sha256(src);
     // The seed is never a real user's database. The corrupt case copies generated garbage; the
     // schema cases build a fresh database from a tracked schema file (tables and migration
     // versions only) plus one synthetic settings row, so there is no user row to restore and the
@@ -455,7 +258,7 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
     };
     if let (Some(snap), Some(want)) = (&before, want_before) {
         ensure(
-            &ws,
+            None,
             snap["maxVersion"] == json!(want),
             &format!("seed holds migration version {want} before launch"),
         );
@@ -468,8 +271,8 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
     std::fs::write(&target, "# Alpha\n\nfirst\n").expect("write a.md");
 
     // b. Launch hidden with the file queued through the debug-only open key (rightkit-qa cannot pass argv).
-    refuse_prompting_path("the QA home", &ws.home);
-    let spec = LaunchSpec {
+        let spec = LaunchSpec {
+        focus: false,
         binary: app_binary(),
         mode: Mode::Hidden,
         env: vec![
@@ -491,9 +294,9 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
     };
     let ctl =
         control::launch(&spec, &ws, sc.tracker()).expect("launch viewright (qa-native build?)");
-    let _ = ctl.eval(ERROR_RECORDER);
+    let _ = ctl.record_page_errors();
     let _ = ctl.set_viewport(1440, 900);
-    accept_legal_gate(&ctl, &ws, sc);
+    accept_legal_gate(&FAIL, &ctl, &ws, sc);
 
     // c. The app still works: the document is the active tab and its text is on screen.
     ctl.wait_eval(&active_tab_ends_with("/docs/a.md"), Duration::from_secs(90))
@@ -545,11 +348,11 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
     // d. Stop. `stop()` waits up to five seconds for the process to exit, so the reads below see a closed database.
     let mut ctl = ctl;
     let report = ctl.stop().expect("stop viewright");
-    ensure(&ws, report.process_gone, "viewright exited after stop");
+    ensure(Some(&ctl), report.process_gone, "viewright exited after stop");
 
     // e. After: the same counts, the app log, and the data directory's files.
     let after = sqlite.then(|| snapshot(&ws, &db));
-    let log = app_log_tail(&ws, 5000).to_lowercase();
+    let log = ctl.log_tail(5000).to_lowercase();
     let names: Vec<String> = std::fs::read_dir(&dir)
         .expect("read the debug data directory")
         .flatten()
@@ -570,24 +373,24 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
     match kind {
         Kind::Current | Kind::Older => {
             ensure(
-                &ws,
+                Some(&ctl),
                 !log.lines()
                     .any(|l| l.contains("quarantin") || l.contains("integrity")),
                 "no quarantine or integrity line in the app log",
             );
             ensure(
-                &ws,
+                Some(&ctl),
                 corrupt_any.is_empty(),
                 "no viewright.db.corrupt-* file in the data directory",
             );
         }
         Kind::Corrupt => {
             ensure(
-                &ws,
+                Some(&ctl),
                 corrupt_any.len() == 1 && corrupt_stamped.len() == 1,
                 "exactly one viewright.db.corrupt-<digits> file in the data directory",
             );
-            let q_sha = sha256_hex(&dir.join(&corrupt_stamped[0]));
+            let q_sha = file_sha256(&dir.join(&corrupt_stamped[0]));
             // The app sets its journal mode before the integrity check (as it always has), which
             // rewrites the header of a seed that is a real database failing the check. So the
             // quarantined file must hold at least the seed's bytes; only a seed SQLite never
@@ -597,13 +400,13 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
                 .unwrap_or(0);
             let seed_len = std::fs::metadata(src).map(|m| m.len()).unwrap_or(u64::MAX);
             ensure(
-                &ws,
+                Some(&ctl),
                 q_sha == seed_sha || q_len >= seed_len,
                 "quarantined file holds the corrupt seed (same bytes, or the same database after the open)",
             );
             quarantined_sha = Some(q_sha);
             ensure(
-                &ws,
+                Some(&ctl),
                 db.is_file(),
                 "a fresh viewright.db exists beside the quarantined file",
             );
@@ -612,7 +415,7 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
 
     if let Some(a) = &after {
         ensure(
-            &ws,
+            Some(&ctl),
             a["maxVersion"] == json!(CURRENT_VERSION),
             &format!("max migration version is {CURRENT_VERSION} after launch"),
         );
@@ -627,10 +430,10 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
                 &db,
                 &format!("select count(*) from {table} where path like '{PURGE_MARKER}%'"),
             );
-            ensure(&ws, n == "0", &format!("{table} holds no purged marker path"));
+            ensure(Some(&ctl), n == "0", &format!("{table} holds no purged marker path"));
         }
         ensure(
-            &ws,
+            Some(&ctl),
             query(&ws.home, &db, "select value from settings_kv where key='qa.marker'") == "kept",
             "purge leaves settings_kv untouched",
         );
@@ -639,7 +442,7 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
         for f in [db.clone(), PathBuf::from(sidecar)] {
             if let Ok(bytes) = std::fs::read(&f) {
                 ensure(
-                    &ws,
+                    Some(&ctl),
                     !bytes.windows(PURGE_MARKER.len()).any(|w| w == PURGE_MARKER.as_bytes()),
                     &format!("{} holds no purged path bytes", f.display()),
                 );
@@ -647,27 +450,27 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
         }
         let settings = std::fs::read_to_string(dir.join("settings.json")).unwrap_or_default();
         ensure(
-            &ws,
+            Some(&ctl),
             settings.contains("viewright-paper"),
             "legacy settings row imported into settings.json",
         );
     }
     if let (Some(b), Some(a)) = (&before, &after) {
         if kind != Kind::Older {
-            ensure_no_loss(&ws, b, a);
+            ensure_no_loss(&ctl, b, a);
         }
         let rows_before = b["migrationRows"].as_i64().unwrap_or(0);
         let rows_after = a["migrationRows"].as_i64().unwrap_or(0);
         match kind {
             // Nothing re-run: the migration bookkeeping is byte-for-byte the same row count.
             Kind::Current => ensure(
-                &ws,
+                Some(&ctl),
                 rows_after == rows_before,
                 "_migrations row count unchanged on a current database",
             ),
             // Migration 5 is the only one that runs on the older fixture, so exactly one row is added.
             Kind::Older => ensure(
-                &ws,
+                Some(&ctl),
                 rows_after == rows_before + (CURRENT_VERSION - OLDER_VERSION),
                 "_migrations gained one row per migration applied",
             ),
@@ -681,7 +484,7 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
             "select count(*) from pragma_table_info('pinned_files') where name = 'kind'",
         );
         ensure(
-            &ws,
+            Some(&ctl),
             col == "1",
             "migration 5 added pinned_files.kind on the older database",
         );

@@ -1,7 +1,12 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { evaluateJson, waitFor } from "./qa-browser-functional-helpers.mjs";
+import {
+  evaluateJson,
+  pageNavigate,
+  pageReload,
+  waitFor,
+} from "./qa-browser-functional-helpers.mjs";
 import { workflowActions } from "./qa-workflow-actions.mjs";
 
 const ACTIVE = '[data-vr-pane-state="active"]';
@@ -114,7 +119,7 @@ export async function runStateConsolidation(cdp, navigate) {
       "legal QA URL",
       `(()=>{const u=new URL(location.href);u.searchParams.set("qa","1");u.searchParams.set("qaLegal","1");u.searchParams.set("doc","txt");return u.toString();})()`,
     );
-    await cdp.send("Page.navigate", { url: legalUrl });
+    await pageNavigate(cdp, legalUrl);
     await waitFor(
       cdp,
       "stale legal receipt blocks workspace",
@@ -159,7 +164,7 @@ export async function runStateConsolidation(cdp, navigate) {
       "valid legal QA URL",
       `(()=>{const u=new URL(location.href);u.searchParams.delete("qaLegal");return u.toString();})()`,
     );
-    await cdp.send("Page.navigate", { url: validLegalUrl });
+    await pageNavigate(cdp, validLegalUrl);
     await waitFor(
       cdp,
       "valid legal receipt reloads workspace",
@@ -206,6 +211,6 @@ export async function runStateConsolidation(cdp, navigate) {
         "restore state settings",
         `(()=>{localStorage.setItem(${JSON.stringify(SETTINGS_KEY)},${JSON.stringify(original)});return true;})()`,
       );
-    await cdp.send("Page.reload", { ignoreCache: true }).catch(() => {});
+    await pageReload(cdp, { ignoreCache: true }).catch(() => {});
   }
 }

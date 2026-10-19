@@ -32,7 +32,6 @@ import { Dropdown, Item, Sep, TBtn } from "../toolbarPrimitives";
 import { useMarkdownCoreSubscription } from "./core/useMarkdownCoreSubscription";
 import { useMarkdownCoreOptional } from "./MarkdownCoreProvider";
 import { MarkdownWorkspacePanel } from "./properties/MarkdownWorkspacePanel";
-import { renderMarkdownExport } from "./export/renderMarkdownExport";
 import type { MarkdownExportApi } from "./export/markdownExportTypes";
 import { useSettings } from "../../settings/settings";
 import { logicalSourceToPmPosition, postPmSelectionToCore } from "./projection/pmSelectionBridge";
@@ -342,19 +341,8 @@ export function MarkdownSplitPane({
     getEditSnapshot ?? noopEditSnapshot,
     documentPath ?? "",
   );
-  // In core mode the mirrored text routes into the core via replaceFromExternal
-  // instead of local state — the core is the source of truth.
-  const replaceExternal = useCallback(
-    (next: string) => {
-      resolvedCore?.replaceFromExternal(next);
-    },
-    [resolvedCore],
-  );
-  const [legacyText, setLegacyText] = useMirroredEditText(
-    liveText,
-    text,
-    resolvedCore ? replaceExternal : undefined,
-  );
+  // Core mode: MarkdownCoreProvider owns external ingress (origin-tagged); no mirror into the core.
+  const [legacyText, setLegacyText] = useMirroredEditText(liveText, text);
   // Legacy fallback for non-core mode. In core mode the hot path is
   // direct: CodeMirror feeds update.changes and ProseMirror feeds
   // local block patches without whole-string LCS. This callback is
@@ -464,15 +452,18 @@ export function MarkdownSplitPane({
     const api: MarkdownExportApi = {
       documentPath,
       getRevision: () => resolvedCore.snapshot().revision,
-      createSnapshot: (options) =>
-        renderMarkdownExport({
+      // Export pipeline (DOM render, standalone HTML) is loaded on first export, not on open.
+      createSnapshot: async (options) => {
+        const { renderMarkdownExport } = await import("./export/renderMarkdownExport");
+        return renderMarkdownExport({
           snapshot: resolvedCore.snapshot(),
           documentPath,
           fallbackTitle,
           theme: options?.theme ?? "current",
           remoteImages: options?.remoteImages ?? "preserve",
           safeHtmlEnabled: settings.markdownSafeHtml,
-        }),
+        });
+      },
     };
     registerMarkdownExport(api);
     return () => registerMarkdownExport(null);

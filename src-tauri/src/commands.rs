@@ -1,4 +1,3 @@
-mod apple_script;
 mod clipboard;
 pub(crate) mod common;
 mod dialogs;
@@ -34,8 +33,8 @@ pub use mac_associations::*;
 pub use markdown_index::*;
 pub use markdown_resources::*;
 pub use ocr::*;
-pub use persistence_status::*;
 pub use pdf_adapter::*;
+pub use persistence_status::*;
 pub use print::*;
 pub use print_preview::*;
 pub use settings::*;

@@ -75,29 +75,20 @@ if (existsSync(srcDir)) {
   }
 }
 
-// Platform contract: browser QA overrides remain gated, native platform data
-// remains available, and shortcut vocabulary stays observable in UI labels.
+// Platform contract: @rightkit/platform-ui supplies detection and chord labels; the browser QA
+// platform override (`?qaPlatform=`) stays gated to dev and browser-QA builds so it folds away in
+// production. The `/qa` entry is not imported: a static import would ship QA code in release.
 const platform = file("src/platform.ts");
 for (const text of [
+  'from "@rightkit/platform-ui"',
   'if (!import.meta.env.DEV && import.meta.env.VITE_VIEWRIGHT_BROWSER_QA !== "1") return "";',
-  "userAgentData?.platform",
-  "navigator.platform",
-  'return override === "mac" || override === "macos";',
-  'return override === "windows" || override === "win";',
-  'Ctrl: "⌘"',
-  'Alt: "⌥"',
-  'Shift: "⇧"',
-  'Esc: "esc"',
+  'labels: { esc: "esc" }',
 ]) {
   if (!platform.includes(text))
     failures.push(`src/platform.ts must include ${JSON.stringify(text)}`);
 }
-if (
-  !/export function formatShortcut\(shortcut: string\)[\s\S]*?return shortcut\.replace\(/.test(
-    platform,
-  )
-) {
-  failures.push("src/platform.ts must expose formatShortcut replacement contract");
+if (platform.includes("@rightkit/platform-ui/qa")) {
+  failures.push("src/platform.ts must not import @rightkit/platform-ui/qa (ships QA code in release)");
 }
 
 const packageJson = json("package.json");
@@ -125,8 +116,8 @@ for (const script of ["build:exe", "package:win"]) {
 }
 requireValue(
   packageJson.scripts?.["rightkit:package:win"],
-  "pnpm run release:truth && node scripts/build-windows-nsis.mjs",
-  "package rightkit:package:win",
+  undefined,
+  "package rightkit:package:win (removed by rightkit#345)",
 );
 
 const releaseSource = file("right-release.config.mjs");
@@ -156,23 +147,22 @@ requireValue(
   "windows-raw-exe-authenticode-before-nsis-v1",
   "right-release Windows signingContract",
 );
-requireValue(winTarget.prePackage?.cmd, "node", "right-release Windows prePackage command");
-hasPath(
-  winTarget.prePackage?.args,
-  "scripts/build-windows-nsis.mjs",
-  "right-release Windows prePackage args",
-);
-requireValue(winTarget.package?.cmd, "pnpm", "right-release Windows package command");
-hasPath(winTarget.package?.args, "rightkit:package:win", "right-release Windows package args");
-requireValue(winTarget.postSign?.cmd, "node", "right-release Windows postSign command");
+requireValue(winTarget.winPackage?.installer, "nsis", "right-release Windows winPackage installer");
+requireValue(winTarget.winPackage?.productName, "ViewRight", "right-release Windows winPackage productName");
+requireValue(winTarget.winPackage?.updater, true, "right-release Windows winPackage updater");
+requireValue(winTarget.prePackage, undefined, "right-release Windows prePackage (removed by rightkit#345)");
+requireValue(winTarget.package, undefined, "right-release Windows package (removed by rightkit#345)");
+requireValue(winTarget.postSign?.cmd, "right-release", "right-release Windows postSign command");
 hasPath(
   winTarget.postSign?.args,
-  "scripts/copy-installer.mjs",
+  "mirror-root-artifact",
   "right-release Windows postSign args",
 );
+if (!JSON.stringify(winTarget.mirror ?? []).includes("-setup.exe"))
+  failures.push("right-release Windows mirror must name the NSIS installer");
 hasPath(
   winTarget.sign?.prePackageFiles,
-  "src-tauri/target/release/viewright.exe",
+  "src-tauri/target/x86_64-pc-windows-msvc/release/viewright.exe",
   "right-release Windows sign prePackageFiles",
 );
 if (
@@ -187,31 +177,8 @@ for (const artifact of winTarget.installer?.artifacts ?? [])
 for (const artifact of winTarget.updater?.artifacts ?? [])
   hasStableKey(artifact.key, "right-release Windows updater", "updates/windows");
 
-const buildWrapper = file("scripts/build-windows-nsis.mjs");
-for (const text of [
-  "VIEWRIGHT_TAURI_BUILD_TIMEOUT_MS",
-  "VIEWRIGHT_TAURI_POST_ARTIFACT_TIMEOUT_MS",
-  "TAURI_SIGNING_PRIVATE_KEY",
-  "TAURI_SIGNING_PRIVATE_KEY_PASSWORD",
-  "...process.env",
-  "materializeManagedArtifact(managedRawExePath, rawExePath)",
-  'process.platform === "win32" ? "pnpm.cmd" : "pnpm"',
-])
-  requireText("scripts/build-windows-nsis.mjs", text);
-forbidText("scripts/build-windows-nsis.mjs", "patchTauriBundleTypeForNsis(rawExePath)");
-if (
-  buildWrapper.indexOf("materializeManagedArtifact(managedRawExePath, rawExePath)") >=
-  buildWrapper.lastIndexOf("if (!existsSync(installerPath))")
-) {
-  failures.push("managed raw EXE must materialize before installer existence check");
-}
 for (const text of ["parseRustHostTriple", "materializeManagedArtifact", "resolveTargetRoot"])
   requireText("scripts/lib/target-root.mjs", text);
-requireText(
-  "scripts/patch-tauri-bundle-type.mjs",
-  'patchTauriBundleType(path, { bundle: "nsis" })',
-);
-
 const hooks = file("src-tauri/windows/hooks.nsi");
 for (const text of [
   "!macroundef CheckIfAppIsRunning",

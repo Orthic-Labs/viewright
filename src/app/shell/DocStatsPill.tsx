@@ -5,7 +5,7 @@
 import { memo, useState } from "react";
 import { Check } from "@phosphor-icons/react/dist/icons/Check";
 import type { LoadedDocument } from "../../documents/types";
-import { formatShortcut } from "../../platform";
+import { shortcutLabel } from "../../platform";
 import { useTabDirty } from "../tabs/useTabDirty";
 import { useEditText } from "../useEditText";
 
@@ -81,7 +81,7 @@ function DocStatsPillImpl({
             <button
               type="button"
               onClick={status.onSave}
-              title={`Save (${formatShortcut("Ctrl+S")})`}
+              title={`Save (${shortcutLabel("mod+s")})`}
               aria-label="Unsaved changes. Save"
               className="vr-focus flex h-6 items-center gap-1.5 rounded px-1.5 text-paper hover:bg-ink/30"
             >

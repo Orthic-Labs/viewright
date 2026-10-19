@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useSegmentedControl, useToggle } from "@rightkit/react-shell/headless";
 
 export function Section({
   title,
@@ -11,7 +12,7 @@ export function Section({
 }) {
   return (
     <div className="mb-4">
-      <div className="mb-2 font-sans text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-2">
+      <div className="mb-2 font-sans text-chrome-xs font-semibold uppercase tracking-[0.2em] text-muted-2">
         {title}
       </div>
       {hint && <div className="mb-2 -mt-1 text-xs text-muted-2">{hint}</div>}
@@ -29,14 +30,20 @@ export function Segmented({
   value: string;
   onChange: (v: string) => void;
 }) {
+  const { groupProps, getOptionProps } = useSegmentedControl<string>({
+    value,
+    options: options.map((o) => ({ value: o.id })),
+    onChange,
+    mode: "toggle",
+  });
   return (
-    <div className="inline-flex items-center rounded-md border border-line p-0.5">
+    <div className="inline-flex items-center rounded-md border border-line p-0.5" {...groupProps}>
       {options.map((o) => (
         <button
           type="button"
           key={o.id}
           aria-label={o.ariaLabel}
-          onClick={() => onChange(o.id)}
+          {...getOptionProps(o.id)}
           className={`vr-press vr-focus min-h-7 rounded px-3 py-1 font-sans text-xs ${
             value === o.id
               ? "bg-panel-2 text-paper ring-1 ring-copper/60"
@@ -59,13 +66,11 @@ export function ToggleSwitch({
   onChange: (checked: boolean) => void;
   label: string;
 }) {
+  const toggleProps = useToggle({ checked, onChange, label });
   return (
     <button
       type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={() => onChange(!checked)}
+      {...toggleProps}
       className={`vr-press vr-focus relative h-6 w-11 shrink-0 rounded-full border transition-colors ${
         checked ? "border-copper bg-copper" : "border-line bg-ink/40"
       }`}

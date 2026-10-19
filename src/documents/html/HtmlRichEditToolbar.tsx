@@ -61,7 +61,7 @@ export function HtmlRichEditToolbar({
       className="vr-capsule-scroll text-xs"
       onEscape={() => runHandle((handle) => void handle.cancel())}
     >
-      <span className="shrink-0 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-[10px] uppercase tracking-wide text-muted">
+      <span className="shrink-0 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-chrome-xs uppercase tracking-wide text-muted">
         HTML
       </span>
 

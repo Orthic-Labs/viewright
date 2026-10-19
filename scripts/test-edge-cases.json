@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "status": "approved-for-root-review",
   "purpose": "Executable exception policy for cases unreachable through valid outcome-driven E2E workflows.",
-  "maximumExpandedCases": 50,
-  "approvedExpandedCases": 49,
+  "maximumExpandedCases": 52,
+  "approvedExpandedCases": 52,
   "targetByCategory": {
-    "native-rust": 17,
-    "html": 5,
+    "native-rust": 19,
+    "html": 6,
     "markdown": 3,
     "frontend-state-license": 8,
     "shell": 9,
@@ -14,6 +14,24 @@
   },
   "counting": "Vitest entries match exact expanded runtime names; Rust entries match exact lexical function names; no suffix or category-only matches.",
   "exceptionCases": [
+    {
+      "category": "native-rust",
+      "kind": "rust",
+      "file": "src-tauri/src/commands/dialogs.rs",
+      "name": "linked_document_is_confined_to_site_root_and_prompts_for_null_origin",
+      "reason": "The browser QA host mocks open_linked_document, so no journey reaches the Rust site-root confinement or the null-origin confirmation; this is the only proof of that security boundary (#151, #330).",
+      "protects": "prevents sandboxed previews from granting arbitrary local files",
+      "expandedCount": 1
+    },
+    {
+      "category": "native-rust",
+      "kind": "rust",
+      "file": "src-tauri/src/documents_tests.rs",
+      "name": "format_classification_matches_shared_cases",
+      "reason": "Rust format_of has no E2E surface that enumerates every shared classification row; the JS taxonomy check only proves the TypeScript side reads the shared table. This is the only proof the native classifier agrees row-for-row (#167).",
+      "protects": "prevents native and web layers opening the same file as different formats",
+      "expandedCount": 1
+    },
     {
       "category": "native-rust",
       "kind": "rust",
@@ -143,10 +161,10 @@
     {
       "category": "native-rust",
       "kind": "rust",
-      "file": "src-tauri/src/test_mode.rs",
-      "name": "decide_table",
-      "reason": "The decision that turns the test surface of a dev build on, off or refuses to start is made before any window or control channel exists, so no E2E can observe its refusal cases; one table covers off, on and every refusal cause.",
-      "protects": "a dev build opened by hand never enters test mode, and a test launch with a missing, relative or unusable data directory refuses to start instead of using the real folders",
+      "file": "src-tauri/src/native_license_adapter.rs",
+      "name": "legacy_device_id_codec_preserves_identity",
+      "reason": "The legacy {\"id\":...} device-id keychain item exists only on machines that ran the pre-port build; no E2E can seed the OS keychain, and the codec runs before any window. One case covers migrate-once with the same id, bare pass-through, and fail-closed malformed values (rightkit item 6 joint ruling).",
+      "protects": "an existing install keeps its device id, so issued licence tokens stay bound; a corrupted item never mints a new identity",
       "expandedCount": 1
     },
     {
@@ -192,6 +210,15 @@
       "name": "HTML mutation source-boundary guards > rejects a stale revision",
       "reason": "A valid E2E mutation cannot construct invalid planner inputs or inject stale internal revisions; stale revision guard needs controlled revision mismatch injection.",
       "protects": "prevents stale HTML mutation",
+      "expandedCount": 1
+    },
+    {
+      "category": "html",
+      "kind": "vitest",
+      "file": "src/documents/html/blocks/htmlBlockIndex.test.ts",
+      "name": "HTML block index > classifies every body element, keeps ranges disjoint, and preserves locked bytes through random move/delete commits",
+      "reason": "Random move/delete sequences over a locked-block fixture and a deliberately bad plan cannot be produced by a valid UI workflow (block mode has no UI yet; the engine locked-range assertion needs direct fault injection).",
+      "protects": "prevents silent corruption of script, svg, custom-element and parser-repaired source during block operations",
       "expandedCount": 1
     },
     {
@@ -499,7 +526,7 @@
   "e2eSuites": [
     {
       "name": "tooling-cli",
-      "runner": "scripts/run-vitest.mjs run scripts/test-tooling-e2e.test.mjs",
+      "runner": "pnpm exec node --no-experimental-webstorage node_modules/vitest/vitest.mjs run scripts/test-tooling-e2e.test.mjs",
       "expandedCaseCount": 8,
       "scope": "CLI outcomes; excluded from test:edge"
     },

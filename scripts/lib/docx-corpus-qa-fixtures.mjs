@@ -8,7 +8,26 @@ import { buildFixtureFiles } from "./docx-corpus-fixtures.mjs";
 // while slot 00 remains available for optional real-world WeChat dogfood bytes.
 export const DOCX_CORPUS_MANIFEST = Object.freeze([
   {
+    // Mandatory generated stand-in for the lost real-wechat-docx-copy.docx (issue #265).
+    name: "00-wechat-export-repro",
+    expectedText: [
+      "装箱单（Packing List）",
+      "Shenzhen Example Technology Co., Ltd.",
+      "无线蓝牙耳机",
+      "USB-C Charging Cable 1m",
+      "货物已检验合格，Goods inspected and approved.",
+    ],
+    edit: true,
+    structures: [
+      { selector: ".layout-table", min: 1 },
+      { selector: ".layout-table-row", min: 5 },
+      { selector: ".layout-table-cell", min: 40 },
+      { selector: ".layout-paragraph", min: 10 },
+    ],
+  },
+  {
     name: "00-real-wechat-docx-copy",
+    // Optional dogfood fixture: skipped with a logged note when the real file is absent.
     optional: true,
     expectedText: [],
     minimumTextLength: 1,
@@ -329,7 +348,10 @@ export async function materializeDocxCorpus(destination) {
   for (const entry of DOCX_CORPUS_MANIFEST) {
     const fixture = byName.get(entry.name);
     if (!fixture) {
-      if (entry.optional) continue;
+      if (entry.optional) {
+        console.log(`SKIP (optional dogfood fixture absent): ${entry.name}`);
+        continue;
+      }
       throw new Error(`DOCX corpus fixture missing from generator: ${entry.name}`);
     }
     const fileName = docxCorpusFileName(entry.name);

@@ -2,7 +2,7 @@ import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 // Vite resolves the worker to a bundled URL — no CDN, fully offline.
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import { pdfDocumentInit } from "@rightkit/pdf-ui";
+import { configurePdfJs, pdfDocumentInit } from "@rightkit/pdf-ui";
 import { mountPrintImage, printHost } from "../../app/printPipelineShared";
 import { withTimeout } from "./pdfShared";
 
@@ -14,7 +14,7 @@ import { withTimeout } from "./pdfShared";
 // on-screen viewer) and this print path reach through dynamic imports — never twice through
 // different chunks. A hard timeout below converts any future hang into a visible failure instead of
 // silence.
-pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+configurePdfJs({ workerSrc: workerUrl });
 
 /** Rasterize PDF bytes into the print host as flat images, then trigger native print.
  *

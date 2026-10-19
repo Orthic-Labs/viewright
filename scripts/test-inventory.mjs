@@ -181,7 +181,8 @@ function collectVitestList(staticParse) {
   const output = execFileSync(
     process.execPath,
     [
-      resolve(root, "scripts/run-vitest.mjs"),
+      "--no-experimental-webstorage",
+      resolve(root, "node_modules/vitest/vitest.mjs"),
       "list",
       "--json",
       `--staticParse=${staticParse}`,
@@ -446,7 +447,7 @@ function savedExecutionEvidence() {
   const edgeBlock =
     finalBlocks.find(
       (block) =>
-        /run-vitest\.mjs run/.test(block.command ?? "") &&
+        /vitest(?:\.mjs)? run/.test(block.command ?? "") &&
         // The edge command itself names these suites in --exclude; skip only runs OF them.
         !/run\s+scripts\/test-(?:tooling|runtime-config)-e2e/.test(block.command ?? ""),
     ) ?? reportBlocks(fallbackPath)[0];
@@ -1098,7 +1099,7 @@ function buildInventory() {
     snapshot: "fresh-collection",
     collection: {
       command:
-        "pnpm exec node scripts/run-vitest.mjs list --json --staticParse=false --no-file-parallelism --maxWorkers=1",
+        "pnpm exec node --no-experimental-webstorage node_modules/vitest/vitest.mjs list --json --staticParse=false --no-file-parallelism --maxWorkers=1",
       include: [
         "src/**/*.{test,spec}.{ts,tsx}",
         "functions/**/*.{test,spec}.{ts,tsx}",

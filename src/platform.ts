@@ -1,51 +1,42 @@
-/** True when the app is running on macOS. Drives window-chrome conventions: macOS uses native
- *  traffic-light controls + an overlay title bar (configured in tauri.macos.conf.json), while Windows
- *  draws its own minimize/maximize/close buttons (the window is borderless there). WKWebView reports
- *  "MacIntel" even on Apple Silicon, so the legacy navigator.platform check is reliable; the modern
- *  userAgentData.platform is preferred when present. */
+import { formatChord, getPlatform } from "@rightkit/platform-ui";
+
+// Browser QA may select a platform with `?qaPlatform=windows|mac`, only in dev or browser-QA
+// builds. @rightkit/platform-ui's `/qa` entry offers the same override, but it must be imported
+// statically, which would ship QA code in release bundles; this guard folds away in production.
 function qaPlatformOverride(): string {
   if (typeof window === "undefined") return "";
   if (!import.meta.env.DEV && import.meta.env.VITE_VIEWRIGHT_BROWSER_QA !== "1") return "";
   return new URLSearchParams(window.location.search).get("qaPlatform")?.toLowerCase() ?? "";
 }
 
+// RightKit components (Kbd, ShortcutHelp, palette) call platform-ui's getPlatform(), which honors the
+// injected `__RIGHTKIT_PLATFORM__` global when no native platform is loaded. Seed it from the QA
+// override so library-rendered chords follow it too; `qaPlatformOverride()` is "" in release builds.
+const qaSeed = qaPlatformOverride();
+if (qaSeed) {
+  globalThis.__RIGHTKIT_PLATFORM__ = qaSeed === "win" ? "windows" : qaSeed === "mac" ? "macos" : qaSeed;
+}
+
+/** True when the app is running on macOS (native traffic lights + overlay title bar). */
 export function isMac(): boolean {
   const override = qaPlatformOverride();
   if (override) return override === "mac" || override === "macos";
-  if (typeof navigator === "undefined") return false;
-  const platform =
-    (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform ||
-    navigator.platform ||
-    "";
-  return /mac/i.test(platform);
+  return getPlatform() === "macos";
 }
 
-/** True in Windows desktop builds. Browser QA may select this branch with
- * `?qaPlatform=windows`; production web builds never honor that override. */
+/** True in Windows desktop builds (borderless window with custom caption buttons). */
 export function isWindows(): boolean {
   const override = qaPlatformOverride();
   if (override) return override === "windows" || override === "win";
-  if (typeof navigator === "undefined") return false;
-  const platform =
-    (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform ||
-    navigator.platform ||
-    "";
-  return /win/i.test(platform);
+  return getPlatform() === "windows";
 }
 
-const MAC_SHORTCUT_KEYS: Record<string, string> = {
-  Ctrl: "⌘",
-  Control: "⌘",
-  Alt: "⌥",
-  Shift: "⇧",
-  Esc: "esc",
-};
+/** Render a canonical chord ("mod+shift+s") as "Ctrl+Shift+S" on Windows, "⌘+⇧+S" on macOS. */
+export function shortcutLabel(chord: string): string {
+  return shortcutTokens(chord).join("+");
+}
 
-/** Render a shortcut in the vocabulary of the current platform. */
-export function formatShortcut(shortcut: string): string {
-  if (!isMac()) return shortcut;
-  return shortcut.replace(
-    /\bCtrl\b|\bControl\b|\bAlt\b|\bShift\b|\bEsc\b/g,
-    (key) => MAC_SHORTCUT_KEYS[key] ?? key,
-  );
+/** Display tokens for a canonical chord, one per key (for `<kbd>` rendering). */
+export function shortcutTokens(chord: string): string[] {
+  return formatChord(chord, isMac() ? "macos" : isWindows() ? "windows" : getPlatform(), isMac() ? { labels: { esc: "esc" } } : undefined);
 }

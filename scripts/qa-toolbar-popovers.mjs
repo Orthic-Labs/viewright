@@ -1,24 +1,21 @@
-import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { launchChromeForTesting } from "@rightkit/qa-chrome";
+import { startDevServer } from "@rightkit/qa";
 import { resolve } from "node:path";
 import {
   connect,
   evaluate,
   evaluateJson,
-  getFreePort,
   key,
   screenshot,
   waitFor,
   waitForAnimationFrames,
   waitForPage,
-  waitForHttp,
   qaArtifactDir,
 } from "./qa-browser-functional-helpers.mjs";
 
 // Use project's QA runtime & shared browser helpers; only disposable buffers are used.
-const appPort = getFreePort();
-const url = `http://127.0.0.1:${appPort}/?qa=1`;
+let appPort;
 const out = process.env.RIGHTKIT_RUN_ROOT
   ? qaArtifactDir("toolbars")
   : resolve(".gstack/qa-reports/toolbars");
@@ -42,21 +39,26 @@ const port = browser.port;
 console.log(JSON.stringify({ event: "toolbar-qa-start", appPort, browserPort: port }));
 const results = [];
 const runtimeErrors = [];
-const server = spawn(
-  "pnpm",
-  ["exec", "vite", "--host", "127.0.0.1", "--port", String(appPort), "--strictPort"],
-  {
-    env: { ...process.env, VITE_VIEWRIGHT_BROWSER_QA: "1" },
-    stdio: ["ignore", "pipe", "pipe"],
-    windowsHide: true,
+const server = await startDevServer({
+  command: "pnpm",
+  args: ["exec", "vite", "--host", "127.0.0.1", "--port", "{port}", "--strictPort"],
+  shell: process.platform === "win32",
+  env: { VITE_VIEWRIGHT_BROWSER_QA: "1" },
+  portFloor: 1422,
+  readiness: {
+    urls: (p) => [`http://127.0.0.1:${p}/?qa=1`],
+    attemptTimeoutMs: 15_000,
+    totalTimeoutMs: 120_000,
+    intervalMs: 250,
   },
-);
-const serverLog = [];
-server.stdout.on("data", (c) => serverLog.push(c));
-server.stderr.on("data", (c) => serverLog.push(c));
+}).catch(async (error) => {
+  await browser.close();
+  throw error;
+});
+appPort = server.port;
+const url = `${server.url}/?qa=1`;
 let cdp;
 try {
-  await waitForHttp(url);
   const page = await waitForPage(port);
   cdp = await connect(page.webSocketDebuggerUrl);
   await cdp.send("Page.enable");
@@ -107,7 +109,7 @@ try {
     `(() => {
       const visible = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
       const nameOf = (b) => (b.getAttribute("aria-label") || "").trim()
-        || (b.getAttribute("aria-labelledby") || "").split(/\s+/).map((id) => document.getElementById(id)?.textContent || "").join(" ").trim()
+        || (b.getAttribute("aria-labelledby") || "").split(/\\s+/).map((id) => document.getElementById(id)?.textContent || "").join(" ").trim()
         || (b.textContent || "").trim()
         || (b.getAttribute("title") || "").trim()
         || [...b.querySelectorAll("img[alt]")].map((i) => i.alt).join(" ").trim();
@@ -529,7 +531,8 @@ try {
   );
   cdp?.close();
   await browser.close();
-  server.kill("SIGTERM");
-  writeFileSync(resolve(out, "server.log"), Buffer.concat(serverLog));
+  const serverOutput = server.output();
+  await server.stop();
+  writeFileSync(resolve(out, "server.log"), serverOutput);
   writeFileSync(resolve(out, "runtime-errors.json"), JSON.stringify(runtimeErrors, null, 2));
 }

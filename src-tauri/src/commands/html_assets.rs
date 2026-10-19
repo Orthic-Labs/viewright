@@ -1,4 +1,7 @@
+use std::sync::OnceLock;
+
 use base64::Engine as _;
+use rightkit_tauri_shell::site::{self, SitePolicy};
 use tauri::State;
 
 use crate::documents;
@@ -54,17 +57,54 @@ fn script_ext_allowed(ext: &str) -> bool {
     )
 }
 
+/// Containment policy shared with the site protocol: the upstream credential deny list plus the
+/// dotfiles `is_safe_relative_document_link` already refused.
+fn asset_policy() -> &'static SitePolicy {
+    static POLICY: OnceLock<SitePolicy> = OnceLock::new();
+    POLICY.get_or_init(|| {
+        SitePolicy::default()
+            .deny(".gitignore")
+            .deny(".gitattributes")
+            .deny(".editorconfig")
+    })
+}
+
+/// Resolve `rel` (relative to the entry document's folder `base_dir`) beneath `containment_dir`
+/// through the shared `resolve_in_root`. `..` is folded lexically against the root (never above
+/// it) because the upstream resolver refuses parent components; canonicalization and the
+/// post-symlink containment and deny checks then run upstream.
 fn resolve_contained_asset(
     base_dir: &std::path::Path,
     rel: &str,
     containment_dir: &std::path::Path,
 ) -> Result<std::path::PathBuf, String> {
-    let containment = std::fs::canonicalize(containment_dir).map_err(|e| e.to_string())?;
-    let target = std::fs::canonicalize(base_dir.join(rel)).map_err(|e| e.to_string())?;
-    if !target.starts_with(&containment) {
-        return Err("asset path escapes the granted site root".into());
+    let root = std::fs::canonicalize(containment_dir).map_err(|e| e.to_string())?;
+    let base = std::fs::canonicalize(base_dir).map_err(|e| e.to_string())?;
+    let mut parts: Vec<std::ffi::OsString> = base
+        .strip_prefix(&root)
+        .map_err(|_| "asset path escapes the granted site root".to_string())?
+        .components()
+        .map(|c| c.as_os_str().to_os_string())
+        .collect();
+    for component in std::path::Path::new(rel).components() {
+        match component {
+            std::path::Component::CurDir => {}
+            std::path::Component::Normal(name) => parts.push(name.to_os_string()),
+            std::path::Component::ParentDir => {
+                if parts.pop().is_none() {
+                    return Err("asset path escapes the granted site root".into());
+                }
+            }
+            _ => return Err("asset path escapes the granted site root".into()),
+        }
     }
-    Ok(target)
+    let relative: std::path::PathBuf = if parts.is_empty() {
+        std::path::PathBuf::from(".")
+    } else {
+        parts.iter().collect()
+    };
+    let relative = relative.to_string_lossy().into_owned();
+    site::resolve_in_root(&root, &relative, asset_policy()).map_err(|e| e.message().to_string())
 }
 
 fn authorized_relative_root_dir(
@@ -193,7 +233,7 @@ fn resolve_link_file(
     }
 }
 
-fn is_safe_relative_document_link(path: &std::path::Path) -> bool {
+pub(crate) fn is_safe_relative_document_link(path: &std::path::Path) -> bool {
     if !documents::is_openable_format(&path.to_string_lossy()) {
         return false;
     }

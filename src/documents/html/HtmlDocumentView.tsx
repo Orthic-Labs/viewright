@@ -7,7 +7,11 @@ import { PreviewMessage } from "../PreviewMessage";
 import { formatFromPath, type SearchProvider } from "../types";
 import { sourceChecksum, type HtmlInspectTarget, type HtmlSafeBlockTarget } from "./sourceMap";
 import { trackHtmlIframe } from "./htmlResourceLifecycle";
-import { setDevtoolsShortcutScope } from "../../state/tauriBridge";
+import {
+  releaseInspectableHtmlPreview,
+  setDevtoolsShortcutScope,
+  setInspectableHtmlPreview,
+} from "../../state/tauriBridge";
 import { usePreviewFrameSrc } from "../preview/usePreviewFrameSrc";
 
 function InteractiveHtmlFrame({
@@ -48,6 +52,13 @@ function InteractiveHtmlFrame({
   useEffect(() => {
     syncDevtoolsScope(active);
   }, [active, syncDevtoolsScope]);
+  // DevTools opens this frame's registered document (separate no-IPC content window).
+  const devtoolsToken = frameSource.mode === "src" ? frameSource.token : null;
+  useEffect(() => {
+    if (!active || !devtoolsToken) return;
+    setInspectableHtmlPreview(devtoolsToken);
+    return () => releaseInspectableHtmlPreview(devtoolsToken);
+  }, [active, devtoolsToken]);
   if (frameSource.mode === "pending") {
     return <div className="h-full w-full" style={{ background: "var(--ink)" }} aria-hidden />;
   }

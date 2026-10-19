@@ -3,6 +3,8 @@ import {
   evaluateJson,
   waitFor,
   waitForAnimationFrames,
+  onDialog,
+  sampleMemory,
 } from "./qa-browser-functional-helpers.mjs";
 import { workflowActions } from "./qa-workflow-actions.mjs";
 
@@ -76,10 +78,8 @@ async function activePath(cdp) {
 
 // Used JS heap after a forced collection, in MB rounded to one decimal.
 async function heapUsedMb(cdp) {
-  await cdp.send("HeapProfiler.enable");
-  await cdp.send("HeapProfiler.collectGarbage");
-  const { usedSize } = await cdp.send("Runtime.getHeapUsage");
-  return Math.round((usedSize / (1024 * 1024)) * 10) / 10;
+  const { usedHeapBytes } = await sampleMemory(cdp, { collectGarbage: true });
+  return Math.round((usedHeapBytes / (1024 * 1024)) * 10) / 10;
 }
 
 // Same as qa-resources-e2e.mjs: a New text buffer via the shortcut, waiting for the count and a CodeMirror
@@ -142,10 +142,7 @@ async function freshLaunch(cdp, navigate, doc) {
   } catch {
     // First launch: no page yet.
   }
-  const stopDialogs = cdp.on("Page.javascriptDialogOpening", ({ type }) => {
-    if (type === "beforeunload")
-      void cdp.send("Page.handleJavaScriptDialog", { accept: true }).catch(() => {});
-  });
+  const stopDialogs = await onDialog(cdp, ({ type }) => type === "beforeunload");
   try {
     await navigate(doc);
   } finally {

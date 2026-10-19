@@ -8,9 +8,10 @@ export interface DocumentFormatEntry {
 }
 
 export const documentFormatEntries: readonly DocumentFormatEntry[] = documentFormatsTsv
-  .trim()
-  .split("\n")
-  .filter((line) => !line.startsWith("#"))
+  .split(/\r?\n/)
+  // Skip blank lines exactly as the Rust parser does (documents.rs parse_format_table), so the
+  // two layers never disagree about which rows exist.
+  .filter((line) => line.trim() !== "" && !line.startsWith("#"))
   .map((line) => {
     // TSV imports preserve CRLF line endings. Trim every field so rows without
     // a MIME column (including html/htm) do not become an invalid `"html\r"`

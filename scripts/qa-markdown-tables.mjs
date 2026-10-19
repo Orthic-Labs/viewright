@@ -328,7 +328,7 @@ export async function runMarkdownTables(cdp, navigate) {
       !changed.startsWith("Before neighbor café 😀\n\n") ||
       !changed.endsWith("\n\nAfter neighbor untouched\n")
     )
-      throw Error(`Table ${fixture.name} changed neighboring source`);
+      throw Error(`Table ${fixture.name} changed neighboring source: ${JSON.stringify({ before, changed })}`);
     if (!fixture.noChange) {
       if (fixture.keyboard) {
         await ui.click(`${editor} tbody tr:first-child th:first-child`);

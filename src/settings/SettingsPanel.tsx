@@ -159,7 +159,7 @@ export function SettingsPanel({
 function NavGroup({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="mb-4 space-y-1">
-      <div className="px-2 pb-1 font-sans text-[9px] font-semibold uppercase tracking-[0.2em] text-muted-2">
+      <div className="px-2 pb-1 font-sans text-chrome-xs font-semibold uppercase tracking-[0.2em] text-muted-2">
         {label}
       </div>
       {children}

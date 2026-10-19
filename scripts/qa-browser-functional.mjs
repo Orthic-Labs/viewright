@@ -18,6 +18,8 @@ import {
   mouseDoubleClick,
   mouseDrag,
   mouseMove,
+  onDialog,
+  pageNavigate,
   screenshot,
   waitFor,
   waitForAnimationFrames,
@@ -106,29 +108,23 @@ async function navigateQa(cdp, url) {
       await sleep(250);
     }
   }
-  let settled = false;
-  const navigation = cdp.send("Page.navigate", { url }).finally(() => {
-    settled = true;
-  });
   // Markdown interaction intentionally dirties its fixture. Accept only this QA browser's native
-  // unsaved-work prompt so subsequent format routes remain reachable. Keep accepting until the
-  // navigation settles: on a busy machine the prompt can appear more than a second after
+  // unsaved-work prompt so subsequent format routes remain reachable. The handler stays registered
+  // until the navigation settles: on a busy machine the prompt can appear more than a second after
   // Page.navigate is sent, and an unanswered prompt holds the navigation until the CDP timeout.
-  for (let attempt = 0; attempt < 1100 && !settled; attempt += 1) {
-    await sleep(50);
-    try {
-      await cdp.send("Page.handleJavaScriptDialog", { accept: true });
-    } catch {
-      // No dialog on clean routes.
-    }
+  const stopDialogs = await onDialog(cdp, () => true);
+  try {
+    const navigation = pageNavigate(cdp, url);
+    await Promise.race([
+      navigation,
+      // A cold profile's first navigation (fresh build, fonts, wasm) can take well over 10s.
+      sleep(60_000).then(() => {
+        throw new Error(`Timed out navigating browser QA to ${url}`);
+      }),
+    ]);
+  } finally {
+    stopDialogs();
   }
-  await Promise.race([
-    navigation,
-    // A cold profile's first navigation (fresh build, fonts, wasm) can take well over 10s.
-    sleep(60_000).then(() => {
-      throw new Error(`Timed out navigating browser QA to ${url}`);
-    }),
-  ]);
   await waitFor(
     cdp,
     "fresh QA app mounted after navigation",
@@ -337,6 +333,8 @@ async function runBrowserQa() {
         });
       });
       cdp.on("Runtime.consoleAPICalled", ({ type, args }) => {
+        const first = args?.[0]?.value;
+        if (typeof first === "string" && first.startsWith('{"event":"md_')) console.log(first);
         if (type !== "error" && type !== "assert") return;
         runtimeIssues.push({
           kind: `console.${type}`,

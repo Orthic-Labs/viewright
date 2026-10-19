@@ -136,7 +136,7 @@ fn collect_locations() -> Vec<ExplorerLocation> {
 
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     {
-        // dirs::*_dir resolves the platform-correct (possibly localized/redirected)
+        // dirs::* resolves the platform-correct (possibly localized/redirected)
         // folder; the conventional subfolder under home is the fallback when it doesn't
         // answer (e.g. a Windows account with no known-folder mapping).
         // An isolated home (tests, real-app QA) never asks for the real known folders: they
@@ -419,8 +419,7 @@ pub async fn explorer_list_dir(
     // `AppHandle` inside the closure; the IPC surface (injected state) is unchanged.
     tauri::async_runtime::spawn_blocking(move || {
         let started = std::time::Instant::now();
-        let (raws, truncated) =
-            scan_dir_keeping(&dir, LIST_DIR_CAP, child_name(keep.as_deref()))?;
+        let (raws, truncated) = scan_dir_keeping(&dir, LIST_DIR_CAP, child_name(keep.as_deref()))?;
         let broker = app.state::<PathBroker>();
         let listing = finish_listing(raws, truncated, &broker);
         crate::logs::record_detail(
@@ -486,33 +485,11 @@ pub async fn explorer_unwatch_dir(dir: String, app: AppHandle) -> Result<(), Vie
 pub async fn explorer_reveal(path: String) -> Result<(), ViewRightError> {
     tauri::async_runtime::spawn_blocking(move || {
         let canon = std::fs::canonicalize(&path).map_err(|e| fs_io_error(&path, e))?;
-        #[cfg(target_os = "macos")]
-        {
-            // `open -R` selects the item in its parent window — correct for dirs too.
-            std::process::Command::new("/usr/bin/open")
-                .arg("-R")
-                .arg(&canon)
-                .spawn()
-                .map(|_| ())
-                .map_err(|e| ViewRightError::Other(e.to_string()))
-        }
-        #[cfg(target_os = "windows")]
-        {
-            let select = format!("/select,{}", path_to_string(&canon));
-            std::process::Command::new("explorer.exe")
-                .arg(select)
-                .spawn()
-                .map(|_| ())
-                .map_err(|e| ViewRightError::Other(e.to_string()))
-        }
-        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-        {
-            // No select-in-folder API; open the parent like `reveal_in_file_explorer`.
-            let folder = canon
-                .parent()
-                .ok_or_else(|| ViewRightError::FileNotFound("path has no parent folder".into()))?;
-            opener::open(folder).map_err(|e| ViewRightError::Other(e.to_string()))
-        }
+        // Selects the item in its parent window (a folder too); the scope is the one path.
+        let scope = rightkit_child_process::reveal::PathScope::new([&canon])
+            .map_err(|e| ViewRightError::Other(e.to_string()))?;
+        rightkit_child_process::reveal::reveal(&canon, &scope)
+            .map_err(|e| ViewRightError::Other(e.to_string()))
     })
     .await
     .map_err(|e| ViewRightError::Other(e.to_string()))?

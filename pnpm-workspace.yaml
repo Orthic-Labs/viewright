@@ -20,26 +20,49 @@ allowedDeprecatedVersions:
 blockExoticSubdeps: true
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
-  - '@rightkit/release@0.2.151'
-  - '@rightkit/release@0.2.162'
-  - '@rightkit/react-shell@0.6.6'
-  - '@rightkit/license@0.2.0'
-  - '@rightkit/qa-chrome@0.1.6'
-  - '@rightkit/qa@0.4.8'
-  - '@rightkit/react-shell@0.6.5'
-  - '@rightkit/app-update@0.2.5'
-  - '@rightkit/tauri@0.2.1'
-  - 'dompurify@3.4.13'
-  - '@rightkit/platform-ui@0.2.8'
   - '@rightkit/media-ui@0.3.4'
-  - '@rightkit/pdf-ui@0.1.6'
-  - '@rightkit/react-shell@0.6.4'
-  - '@rightkit/legal-ui@0.2.2'
-  - '@rightkit/theme@0.2.3'
-  - '@rightkit/doc-render@0.1.6'
+  - '@rightkit/tauri@0.2.3'
+  - '@rightkit/react-shell@0.7.1'
+  - '@rightkit/platform-ui@0.4.0'
+  - '@rightkit/theme@0.3.1'
+  - '@rightkit/settings-ui@0.6.1'
+  - '@rightkit/license@0.2.1'
+  - '@rightkit/legal@0.6.1'
+  - '@rightkit/legal-ui@0.4.0'
+  - '@rightkit/onboarding@0.6.1'
+  - '@rightkit/logs@0.1.5'
+  - '@rightkit/app-update@0.4.0'
+  - '@rightkit/release@0.4.0'
+  - '@rightkit/qa@0.5.1'
+  - '@rightkit/qa-chrome@0.1.8'
+  - '@rightkit/doc-render@0.2.0'
+  - '@rightkit/pdf-ui@0.2.0'
+  - '@rightkit/tauri-shell@0.1.1'
+  - 'dompurify@3.4.17'
   # First-party notarization fix, verified against canonical source & registry bytes.
   # First-party RightKit phase-1 packages (published 2026-10-06).
 trustPolicy: no-downgrade
+# rightkit#791 (Adrian 2026-10-19): exact first-party @rightkit versions published without provenance.
+# Bump this list with each RightKit npm publish. No ranges, no wildcards.
+trustPolicyExclude:
+  - '@rightkit/app-update@0.4.0'
+  - '@rightkit/doc-render@0.2.0'
+  - '@rightkit/legal-ui@0.4.0'
+  - '@rightkit/legal@0.6.1'
+  - '@rightkit/license@0.2.1'
+  - '@rightkit/logs@0.1.5'
+  - '@rightkit/media-ui@0.3.4'
+  - '@rightkit/onboarding@0.6.1'
+  - '@rightkit/pdf-ui@0.2.0'
+  - '@rightkit/platform-ui@0.4.0'
+  - '@rightkit/qa-chrome@0.1.8'
+  - '@rightkit/qa@0.5.1'
+  - '@rightkit/react-shell@0.7.1'
+  - '@rightkit/release@0.4.0'
+  - '@rightkit/settings-ui@0.6.1'
+  - '@rightkit/tauri-shell@0.1.1'
+  - '@rightkit/tauri@0.2.3'
+  - '@rightkit/theme@0.3.1'
 
 onlyBuiltDependencies:
   - "@biomejs/biome"
@@ -66,4 +89,4 @@ overrides:
   "micromark-extension-math>katex": "^0.19.0"
 
 patchedDependencies:
-  pdfjs-dist@6.3.289: patches/pdfjs-dist@6.3.289.patch
+  pdfjs-dist@6.4.299: patches/pdfjs-dist@6.4.299.patch

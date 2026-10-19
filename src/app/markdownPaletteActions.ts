@@ -106,3 +106,24 @@ export function buildCopyRendered(
     );
   };
 }
+
+/** Command-palette "Copy as Markdown" for PDF and DOCX (converted from document text/model). */
+export function buildCopyAsMarkdown(active: LoadedDocument | null): (() => void) | null {
+  if (!active || (active.format !== "pdf" && active.format !== "docx")) return null;
+  const { format, assetUrl, content } = active;
+  // DOCX without an asset URL carries its bytes as base64 content (DocumentRouter's initialBase64).
+  if (!assetUrl && (format === "pdf" || !content)) return null;
+  return () => {
+    const convert =
+      format === "pdf"
+        ? import("../documents/pdf/pdfToMarkdown").then((m) => m.pdfUrlToMarkdown(assetUrl as string))
+        : (assetUrl
+            ? fetch(assetUrl).then((r) => r.arrayBuffer())
+            : import("../documents/docx/blankDocx").then((m) => m.base64ToBuffer(content)))
+            .then((buf) => import("../documents/docx/docxToMarkdown").then((m) => m.docxBytesToMarkdown(buf)));
+    void convert
+      .then((md) => navigator.clipboard.writeText(md))
+      .then(() => toast("Markdown copied", "success"))
+      .catch((e) => toast(`Couldn't copy as Markdown: ${errorMessage(e)}`, "error"));
+  };
+}

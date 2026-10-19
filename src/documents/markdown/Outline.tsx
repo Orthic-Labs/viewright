@@ -67,7 +67,7 @@ export function Outline({ headings }: { headings: OutlineHeading[] }) {
         type="button"
         onClick={() => setOpen((o) => !o)}
         title="Outline"
-        className="rounded border border-line bg-panel px-2 py-1 font-mono text-[10px] text-muted hover:border-copper hover:text-copper-hi"
+        className="rounded border border-line bg-panel px-2 py-1 font-mono text-chrome-xs text-muted hover:border-copper hover:text-copper-hi"
       >
         ☰ outline
       </button>

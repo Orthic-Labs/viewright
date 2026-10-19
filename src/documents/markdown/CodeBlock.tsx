@@ -100,7 +100,7 @@ export function CodeBlock({ code, lang }: { code: string; lang: string | null })
     >
       {/* Language as a corner label (polish pass) — no full-width header strip; the code surface
           keeps top padding so the first line clears the overlay. */}
-      <div className="pointer-events-none absolute right-2.5 top-1.5 z-10 flex items-center gap-2 font-mono text-[10px] text-muted-2">
+      <div className="pointer-events-none absolute right-2.5 top-1.5 z-10 flex items-center gap-2 font-mono text-chrome-xs text-muted-2">
         <span>{lang || "text"}</span>
         <button
           type="button"

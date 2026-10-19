@@ -1,125 +1,102 @@
+import { useMemo, useRef } from "react";
+import { ContextMenu, type AnchorRect, type MenuItem } from "@rightkit/react-shell/react";
 import { useSettings } from "./settings";
 import { BASE_THEME_IDS, themeById } from "./themes";
-import { useEffect, useRef } from "react";
+import { menuPanelClass, menuItemClass } from "../app/sidebar/SidebarPrimitives";
+
+// Auto is a two-tone light/dark pie; every theme is a pie of its ink / primary / paper.
+const AUTO_SWATCH = ["#F7F4EE", "#121417"];
+const TRIGGER = '[data-vr-sidebar="expanded"] button[aria-label="Theme"]';
 
 /** Compact theme menu from the sidebar footer. The interface font lives in Settings → Typography
- *  (a quick menu shouldn't restyle every control); "More settings…" opens the full panel. */
-export function AppearanceMenu({ onClose, onMore }: { onClose: () => void; onMore: () => void }) {
+ *  (a quick menu shouldn't restyle every control); "More settings…" opens the full panel.
+ *  Call sites may pass `anchor` (the Theme button); otherwise the menu finds that button. */
+export function AppearanceMenu({
+  onClose,
+  onMore,
+  anchor,
+}: {
+  onClose: () => void;
+  onMore: () => void;
+  anchor?: Element | AnchorRect;
+}) {
   const { settings, update } = useSettings();
-  const panelRef = useRef<HTMLDivElement>(null);
+  // `update` / `onMore` may change identity per render; items must not (exitMs treats a new items
+  // identity as a re-open), so run() reads the latest through a ref.
+  const latest = useRef({ update, onMore });
+  latest.current = { update, onMore };
+  const themeId = settings.themeId;
 
-  // Keyboard: focus the selected theme on open, Escape closes, arrows move between themes.
-  useEffect(() => {
-    const panel = panelRef.current;
-    panel?.querySelector<HTMLButtonElement>('[role="radio"][aria-checked="true"]')?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onClose();
-        return;
-      }
-      if (!panel || !["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"].includes(event.key))
-        return;
-      const radios = [...panel.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
-      const at = radios.indexOf(document.activeElement as HTMLButtonElement);
-      if (at < 0) return;
-      event.preventDefault();
-      const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1;
-      const next = radios[(at + step + radios.length) % radios.length];
-      next.focus();
-      next.click();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  const options = [
-    { id: "auto", name: "Auto", auto: true as const },
+  const presets = useMemo(() => [
+    { id: "auto", name: "Auto", note: "Follows system", swatch: AUTO_SWATCH },
     ...BASE_THEME_IDS.map((id) => {
       const t = themeById(id);
-      return {
-        id: t.id,
-        name: t.name,
-        ink: t.tokens.ink,
-        primary: t.tokens.primary,
-        paper: t.tokens.paper,
-      };
+      return { id: t.id, name: t.name, note: "", swatch: [t.tokens.ink, t.tokens.primary, t.tokens.paper] };
     }),
-  ];
+  ], []);
+  const byId = useMemo(() => new Map(presets.map((p) => [`preset:${p.id}`, p])), [presets]);
+  const items: MenuItem[] = useMemo(
+    () => [
+      ...presets.map((p) => ({
+        id: `preset:${p.id}`,
+        label: p.name,
+        checked: themeId === p.id,
+        run: () => latest.current.update({ themeId: p.id }),
+      })),
+      { id: "more", label: "More settings…", separatorBefore: true, run: () => latest.current.onMore() },
+    ],
+    [presets, themeId],
+  );
 
   return (
-    <>
-      <div className="fixed inset-0 z-30" aria-hidden="true" onClick={onClose} />
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-label="Theme"
-        className="vr-glass-panel absolute bottom-12 left-2 z-40 w-60 rounded-lg p-2"
-      >
-        <div role="radiogroup" aria-label="Theme" className="flex flex-col">
-          {options.map((o) => {
-            const active = settings.themeId === o.id;
-            return (
-              <button
-                key={o.id}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                tabIndex={active ? 0 : -1}
-                onClick={() => update({ themeId: o.id })}
-                className={`vr-focus flex h-9 items-center gap-2.5 rounded-md px-2 text-left font-sans text-[13px] ${
-                  active ? "bg-copper/15 text-paper" : "text-paper/85 hover:bg-ink/30"
-                }`}
-              >
-                <Dot {...o} />
-                <span className="flex-1">{o.name}</span>
-                {o.id === "auto" && <span className="text-[11px] text-muted">Follows system</span>}
-                {active && (
-                  <span aria-hidden="true" className="text-copper-hi">
-                    ✓
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-        <button
-          type="button"
-          onClick={() => {
-            onMore();
-            onClose();
-          }}
-          className="vr-focus mt-2 w-full rounded-md border border-line px-2 py-1.5 text-center font-sans text-xs text-muted hover:border-copper hover:text-paper"
-        >
-          More settings…
-        </button>
-      </div>
-    </>
+    <ContextMenu
+      anchor={anchor ?? document.querySelector(TRIGGER) ?? { left: 8, top: window.innerHeight - 48, right: 248, bottom: window.innerHeight - 48 }}
+      placement="top-end"
+      label="Theme"
+      width={240}
+      items={items}
+      onClose={onClose}
+      itemAs="button"
+      showLead={false}
+      renderItem={(item) => {
+        const preset = byId.get(item.id);
+        if (!preset) return <span className="flex-1 text-center text-xs text-muted">{item.label}</span>;
+        const active = item.checked;
+        return (
+          <>
+            <Swatch colors={preset.swatch} />
+            <span className="flex-1">{preset.name}</span>
+            {preset.note && <span className="text-chrome-xs text-muted">{preset.note}</span>}
+            {active && (
+              <span aria-hidden="true" className="text-copper-hi">
+                ✓
+              </span>
+            )}
+          </>
+        );
+      }}
+      className={`${menuPanelClass} p-2`}
+      scrimClassName="no-print"
+      exitMs={80}
+      exitClassName="vr-pop-exit"
+      slots={{
+        item: `${menuItemClass} vr-focus h-9 gap-2.5 rounded-md px-2 text-chrome-md [&.is-active]:bg-ink/30 [&[aria-checked=true]]:bg-copper/15 [&[aria-checked=true]]:text-paper`,
+        separator: "my-2 h-px",
+      }}
+    />
   );
 }
 
-function Dot({
-  auto,
-  ink,
-  primary,
-  paper,
-}: {
-  auto?: boolean;
-  ink?: string;
-  primary?: string;
-  paper?: string;
-}) {
-  // Decorative swatch: a 3-segment pie of the theme's ink / primary / paper so dark themes stay
-  // distinguishable; Auto is a two-tone light/dark pie. The row text carries the name.
+/** Decorative pie of a theme's ink / primary / paper (Auto is a two-tone light/dark pie). RightKit
+ *  has no swatch component; the menu row text carries the theme name. */
+function Swatch({ colors }: { colors: string[] }) {
+  const step = 100 / colors.length;
+  const stops = colors.map((color, i) => `${color} ${i * step}% ${(i + 1) * step}%`).join(", ");
   return (
     <span
       aria-hidden="true"
       className="h-5 w-5 shrink-0 rounded-full border border-line"
-      style={{
-        background: auto
-          ? "conic-gradient(from 135deg, #F7F4EE 0 50%, #121417 50% 100%)"
-          : `conic-gradient(from 135deg, ${ink} 0 33%, ${primary} 33% 66%, ${paper} 66% 100%)`,
-      }}
+      style={{ background: `conic-gradient(from 135deg, ${stops})` }}
     />
   );
 }

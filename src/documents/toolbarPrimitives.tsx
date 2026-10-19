@@ -10,7 +10,12 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { isMac } from "../platform";
-import { floatingPanelStyle } from "@rightkit/platform-ui/headless";
+import {
+  floatingPanelStyle,
+  moveIndex,
+  typeaheadMatch,
+  useDismiss,
+} from "@rightkit/platform-ui/headless";
 
 // Native ViewRight toolbar/menu primitives — square, copper-on-theme, compact app UI.
 // Zero eigenpal UI. Every interactive element uses onMouseDown + preventDefault so clicking
@@ -86,7 +91,7 @@ export function TBtn({
       }
       style={{ width: width ?? (round ? 34 : 28) }}
       className={[
-        `grid flex-shrink-0 place-items-center border text-center text-[12px] leading-none transition-colors ${
+        `grid flex-shrink-0 place-items-center border text-center text-chrome-sm leading-none transition-colors ${
           round ? "h-[34px] rounded-full" : "h-7 rounded-md"
         }`,
         active
@@ -189,15 +194,26 @@ export function Dropdown({
     return () => window.removeEventListener("keydown", onKey);
   }, [accelerator, disabled, openMenu]);
 
+  // Escape (captured on the window before a parent toolbar treats it as session cancel), outside
+  // press (trigger and the portalled panel both count as inside), resize and outside scroll close the
+  // menu. Escape also lands focus back on the trigger.
+  useDismiss(
+    (reason) => {
+      setOpen(false);
+      if (reason === "escape") triggerRef.current?.focus();
+    },
+    {
+      enabled: open,
+      outside: "mousedown",
+      container: panelRef,
+      ignore: [triggerRef],
+      onResize: true,
+      onScroll: true,
+    },
+  );
+
   useEffect(() => {
     if (!open) return;
-    // The panel is portalled onto document.body (to escape the toolbar's overflow clipping), so the
-    // outside-click check must whitelist both the trigger and the portalled panel.
-    const onDown = (e: globalThis.MouseEvent) => {
-      const t = e.target as Node;
-      if (triggerRef.current?.contains(t) || panelRef.current?.contains(t)) return;
-      setOpen(false);
-    };
     // Keyboard nav inside the open panel: arrows move, Enter/letter activate (items use
     // onMouseDown for focus-safety, so we activate by dispatching a real mousedown).
     const items = () =>
@@ -209,13 +225,6 @@ export function Dropdown({
       if (keyboardRef.current) triggerRef.current?.focus();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        setOpen(false);
-        triggerRef.current?.focus();
-        return;
-      }
       if (e.key === "Tab") {
         // The panel is portalled to <body>, so Tab order can't leave it sensibly —
         // close and let the natural focus move happen (ARIA menu pattern).
@@ -225,12 +234,17 @@ export function Dropdown({
       const list = items();
       if (list.length === 0) return;
       const i = list.indexOf(document.activeElement as HTMLButtonElement);
-      if (e.key === "ArrowDown") {
+      const isDisabled = (n: number) => !!list[n]?.disabled;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
-        list[i < 0 ? 0 : (i + 1) % list.length]?.focus();
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        list[i <= 0 ? list.length - 1 : i - 1]?.focus();
+        const down = e.key === "ArrowDown";
+        const next =
+          i < 0
+            ? down
+              ? 0
+              : list.length - 1
+            : moveIndex(i, list.length, down ? "next" : "prev", true, isDisabled);
+        list[next]?.focus();
       } else if (e.key === "Enter") {
         const el = document.activeElement as HTMLElement | null;
         if (el && panelRef.current?.contains(el)) {
@@ -238,22 +252,13 @@ export function Dropdown({
           activate(el);
         }
       } else if (/^[a-z0-9]$/i.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) {
-        const m = list.find((b) =>
-          (b.textContent ?? "")
-            .trim()
-            .replace(/^✓\s*/, "")
-            .toLowerCase()
-            .startsWith(e.key.toLowerCase()),
-        );
-        if (m) {
+        const labels = list.map((b) => (b.textContent ?? "").trim().replace(/^✓\s*/, ""));
+        const m = typeaheadMatch(labels, e.key, -1, isDisabled);
+        if (m >= 0) {
           e.preventDefault();
-          activate(m);
+          activate(list[m]);
         }
       }
-    };
-    const onResize = () => setOpen(false);
-    const onScroll = (e: Event) => {
-      if (!panelRef.current?.contains(e.target as Node)) setOpen(false);
     };
     // Menu pattern: opening moves focus to the first enabled item (matches the comment in
     // Item about item 0 being auto-focused) so arrow/type-ahead nav starts in the menu.
@@ -261,17 +266,8 @@ export function Dropdown({
       items()
         .find((b) => !b.disabled)
         ?.focus();
-    document.addEventListener("mousedown", onDown, true);
-    // Capture Escape before a parent toolbar's React handler can treat it as session cancel.
     document.addEventListener("keydown", onKey, true);
-    window.addEventListener("resize", onResize);
-    document.addEventListener("scroll", onScroll, true);
-    return () => {
-      document.removeEventListener("mousedown", onDown, true);
-      document.removeEventListener("keydown", onKey, true);
-      window.removeEventListener("resize", onResize);
-      document.removeEventListener("scroll", onScroll, true);
-    };
+    return () => document.removeEventListener("keydown", onKey, true);
   }, [open]);
 
   const menu = variant === "menu";
@@ -316,7 +312,7 @@ export function Dropdown({
                 disabled ? "cursor-not-allowed opacity-35" : "",
               ].join(" ")
             : [
-                "flex h-7 items-center justify-between gap-1.5 rounded-md border px-2 text-[12px] leading-none transition-colors",
+                "flex h-7 items-center justify-between gap-1.5 rounded-md border px-2 text-chrome-sm leading-none transition-colors",
                 open ? "border-copper text-paper" : "border-line text-muted hover:text-paper",
                 disabled ? "cursor-not-allowed opacity-35" : "",
               ].join(" ")
@@ -327,7 +323,7 @@ export function Dropdown({
         ) : (
           <>
             <span className="truncate">{label}</span>
-            <span className="text-[9px] text-muted-2">▾</span>
+            <span className="text-chrome-xs text-muted-2">▾</span>
           </>
         )}
       </button>
@@ -350,7 +346,7 @@ export function Dropdown({
               maxWidth: "calc(100vw - 16px)",
               maxHeight: "min(18rem, calc(100vh - 16px))",
             }}
-            className="no-print vr-glass-panel z-[100] max-h-72 w-max overflow-y-auto rounded-lg py-1 font-sans text-[11px]"
+            className="no-print vr-glass-panel z-[100] max-h-72 w-max overflow-y-auto rounded-lg py-1 font-sans text-chrome-xs"
           >
             {children(() => setOpen(false))}
           </div>,
@@ -403,7 +399,7 @@ export function Item({
         // outline-none + focus-visible (not the default outline): the panel auto-focuses item 0 on
         // open, and a clipped default outline showed as a stray line. hover and keyboard focus now use
         // the SAME subtle accent wash, consistent with the active-item accent.
-        "flex w-full items-center justify-between gap-4 whitespace-nowrap px-3 py-1 text-left text-[12px] leading-tight outline-none transition-colors",
+        "flex w-full items-center justify-between gap-4 whitespace-nowrap px-3 py-1 text-left text-chrome-sm leading-tight outline-none transition-colors",
         disabled
           ? "cursor-not-allowed opacity-40"
           : "hover:bg-copper/15 hover:text-copper-hi focus-visible:bg-copper/15 focus-visible:text-copper-hi",
@@ -412,13 +408,13 @@ export function Item({
     >
       <span className="flex min-w-0 items-center gap-2">
         {active ? (
-          <span className="shrink-0 text-[10px]">✓</span>
+          <span className="shrink-0 text-chrome-xs">✓</span>
         ) : (
           <span className="w-[10px] shrink-0" />
         )}
         <span className="whitespace-nowrap">{children}</span>
       </span>
-      {hint && <span className="shrink-0 whitespace-nowrap text-[10px] text-muted-2">{hint}</span>}
+      {hint && <span className="shrink-0 whitespace-nowrap text-chrome-xs text-muted-2">{hint}</span>}
     </button>
   );
 }
@@ -454,7 +450,7 @@ export function ColorGrid({
         <button
           type="button"
           onMouseDown={focusSafe(onClear)}
-          className="mt-1.5 w-full border-t border-line pt-1 text-left text-[11px] text-muted hover:text-paper"
+          className="mt-1.5 w-full border-t border-line pt-1 text-left text-chrome-xs text-muted hover:text-paper"
         >
           {clearLabel}
         </button>

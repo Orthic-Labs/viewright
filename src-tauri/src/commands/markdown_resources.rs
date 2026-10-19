@@ -1,8 +1,8 @@
 use crate::error::{broker_error, ViewRightError};
 use crate::path_broker::PathBroker;
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
+use rightkit_fs::digest::sha256_bytes;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::fs::OpenOptions;
 use std::io::Write;
@@ -73,7 +73,7 @@ pub struct MarkdownResourceResult {
 ///
 /// The canonicalize + per-resource stat/read work runs on a blocking-pool thread.
 /// `State<'_, PathBroker>` is a non-'static borrow, so the closure re-resolves the broker from the
-/// `AppHandle` (same pattern as `read_clipboard_content`).
+/// `AppHandle` (same pattern as the shell clipboard command).
 #[tauri::command]
 pub async fn inspect_markdown_resources(
     document_path: String,
@@ -260,7 +260,7 @@ struct PendingAsset {
     path: PathBuf,
     parent: PathBuf,
     byte_length: u64,
-    digest: [u8; 32],
+    digest: String,
 }
 
 #[derive(Default)]
@@ -270,7 +270,7 @@ pub struct MarkdownAssetTransactions {
 
 /// Runs on a blocking-pool thread: the body canonicalizes directories, reads candidate assets for
 /// dedupe, and writes the file. `State<'_, T>` is a non-'static borrow, so broker + transactions are
-/// re-resolved from the `AppHandle` inside the closure (same pattern as `read_clipboard_content`).
+/// re-resolved from the `AppHandle` inside the closure (same pattern as the shell clipboard command).
 #[tauri::command]
 pub async fn save_markdown_asset(
     req: SaveMarkdownAssetRequest,
@@ -343,7 +343,7 @@ fn save_markdown_asset_impl(
         ));
     }
 
-    let digest: [u8; 32] = Sha256::digest(&bytes).into();
+    let digest = sha256_bytes(&bytes);
     let base_name = compute_file_name(&req.hint_name, &digest, &mime_kind);
     let (target, reused_existing) = choose_target(&canonical_assets, &base_name, &bytes, &digest)?;
     if reused_existing {
@@ -446,7 +446,7 @@ fn rollback_markdown_asset_impl(
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
         Err(error) => return Err(ViewRightError::Io(format!("rollback read: {error}"))),
     };
-    let current_digest: [u8; 32] = Sha256::digest(&current).into();
+    let current_digest = sha256_bytes(&current);
     if current_digest != pending.digest {
         return Err(ViewRightError::Other(
             "rollback-refused: asset changed after creation".to_string(),
@@ -509,7 +509,7 @@ fn choose_target(
     assets_dir: &Path,
     base_name: &str,
     bytes: &[u8],
-    digest: &[u8; 32],
+    digest: &str,
 ) -> Result<(PathBuf, bool), ViewRightError> {
     let path = Path::new(base_name);
     let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("asset");
@@ -526,8 +526,8 @@ fn choose_target(
             Ok(_) => {
                 let existing = std::fs::read(&candidate)
                     .map_err(|e| ViewRightError::Io(format!("read existing asset: {e}")))?;
-                let existing_digest: [u8; 32] = Sha256::digest(&existing).into();
-                if existing_digest == *digest && existing == bytes {
+                let existing_digest = sha256_bytes(&existing);
+                if existing_digest == digest && existing == bytes {
                     return Ok((candidate, true));
                 }
             }
@@ -592,18 +592,14 @@ fn has_inline_event_handler(text: &str) -> bool {
     false
 }
 
-fn compute_file_name(hint: &str, digest: &[u8; 32], mime: &str) -> String {
+fn compute_file_name(hint: &str, digest: &str, mime: &str) -> String {
     let safe = sanitize_hint(hint);
     let stem = safe
         .rsplit_once('.')
         .map(|(stem, _)| stem)
         .filter(|stem| !stem.is_empty())
         .unwrap_or("asset");
-    let hex = digest
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect::<String>();
-    format!("{}-{}.{}", stem, &hex[..12], extension_for_mime(mime))
+    format!("{}-{}.{}", stem, &digest[..12], extension_for_mime(mime))
 }
 
 fn sanitize_hint(name: &str) -> String {

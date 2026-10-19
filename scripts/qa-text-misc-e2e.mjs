@@ -4,6 +4,10 @@ import {
   key,
   mouseClick,
   waitFor,
+  insertText,
+  mouseMove,
+  mouseWheelAt,
+  evaluateOnNewDocument,
 } from "./qa-browser-functional-helpers.mjs";
 import { workflowActions } from "./qa-workflow-actions.mjs";
 
@@ -69,13 +73,14 @@ function toolkit(cdp) {
      *  cleared before the app boots: clearing after load raced the app's own session restore, which
      *  could write the restored tabs back and leave two tabs (two editor views) for the next load. */
     async reset(doc, navigate) {
-      const { identifier } = await cdp.send("Page.addScriptToEvaluateOnNewDocument", {
-        source: "try{localStorage.clear();sessionStorage.clear();}catch{}",
-      });
+      const script = await evaluateOnNewDocument(
+        cdp,
+        "try{localStorage.clear();sessionStorage.clear();}catch{}",
+      );
       try {
         await navigate(doc);
       } finally {
-        await cdp.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+        await script.remove();
       }
     },
     shortcut: (letter, modifiers = MOD) => ui.shortcut(letter, modifiers),
@@ -265,10 +270,6 @@ export async function runTextSourceSurface(cdp, navigate) {
 const TAB = "[data-vr-tab-path]";
 const SELECTED_TAB = '[data-vr-tab-path][aria-selected="true"]';
 
-async function insertText(cdp, text) {
-  await cdp.send("Input.insertText", { text });
-}
-
 export async function runTextPrintAndHistory(cdp, navigate) {
   const t = toolkit(cdp);
   await t.reset("txt", navigate);
@@ -452,13 +453,7 @@ export async function runTextViewStateRestore(cdp, navigate) {
     "wheel point",
     `(()=>{const r=${scroller}.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};})()`,
   );
-  await cdp.send("Input.dispatchMouseEvent", {
-    type: "mouseWheel",
-    x: at.x,
-    y: at.y,
-    deltaX: 0,
-    deltaY: 400,
-  });
+  await mouseWheelAt(cdp, at.x, at.y, { deltaX: 0, deltaY: 400 });
   await sleep(600);
   const before = await evaluateJson(cdp, "scroll before", scroller + ".scrollTop");
   assert(before > 100, "fixture scrolled");
@@ -815,10 +810,10 @@ export async function runHtmlSourceTools(cdp, navigate) {
       "diagnostic rect",
       `(()=>{const r=document.querySelectorAll(${JSON.stringify(`${ACTIVE} .cm-lintRange`)})[${index}].getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};})()`,
     );
-    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 2, y: 2 });
+    await mouseMove(cdp, 2, 2);
     await sleep(200);
-    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x - 2, y: at.y });
-    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x, y: at.y });
+    await mouseMove(cdp, at.x - 2, at.y);
+    await mouseMove(cdp, at.x, at.y);
     await waitFor(
       cdp,
       "diagnostic tooltip",

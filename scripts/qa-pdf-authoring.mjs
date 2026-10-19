@@ -5,6 +5,8 @@ import {
   screenshot,
   waitFor,
   qaScreenshotDir,
+  keyTap,
+  insertText,
 } from "./qa-browser-functional-helpers.mjs";
 import { workflowActions } from "./qa-workflow-actions.mjs";
 
@@ -12,6 +14,21 @@ const PATH = "D:\\ViewRight QA\\linked.pdf";
 const DIRTY = `!!document.querySelector('[data-vr-tab-path][aria-selected="true"] [data-vr-tab-dirty-indicator]')`;
 function regionExpression(point) {
   return `(()=>{const c=document.querySelector('[data-page="1"] canvas');if(!c?.width)return null;const r=c.getBoundingClientRect(),sx=c.width/r.width,sy=c.height/r.height,x=Math.max(0,Math.round((${point.x}-r.left-8)*sx)),y=Math.max(0,Math.round((${point.y}-r.top-45)*sy)),w=Math.min(c.width-x,Math.round(250*sx)),h=Math.min(c.height-y,Math.round(75*sy));const d=c.getContext('2d').getImageData(x,y,w,h).data;let dark=0;for(let i=0;i<d.length;i+=4)if(d[i+3]>0&&d[i]<100&&d[i+1]<100&&d[i+2]<100)dark++;return {dark,x,y,width:w,height:h};})()`;
+}
+
+async function copyAsMarkdownViaPalette(cdp) {
+  await evaluate(
+    cdp,
+    "capture clipboard",
+    `(()=>{window.__vrCopied=null;const c=navigator.clipboard;const w=c.writeText.bind(c);c.writeText=(t)=>{window.__vrCopied=t;return Promise.resolve()};return true})()`,
+  );
+  await keyTap(cdp, { key: "p", code: "KeyP", windowsVirtualKeyCode: 80, modifiers: 10 });
+  await waitFor(cdp, "palette open", `!!document.querySelector('[role="dialog"] input, [role="combobox"]')`);
+  await insertText(cdp, "Copy as Markdown");
+  await waitFor(cdp, "palette item", `!![...document.querySelectorAll('[role="option"]')].find((e)=>/Copy as Markdown/.test(e.textContent))`);
+  await keyTap(cdp, { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+  await waitFor(cdp, "markdown copied", `typeof window.__vrCopied==='string'&&window.__vrCopied.length>0`);
+  return evaluateJson(cdp, "copied markdown", `window.__vrCopied`);
 }
 export async function runPdfAuthoring(cdp, navigate) {
   const ui = workflowActions(cdp);
@@ -59,7 +76,7 @@ export async function runPdfAuthoring(cdp, navigate) {
       "PDF text draft",
       `!!document.querySelector('.freeTextEditor [contenteditable="true"]')`,
     );
-    await cdp.send("Input.insertText", { text });
+    await insertText(cdp, text);
     const painted = await evaluateJson(
       cdp,
       "PDF draft rendered",
@@ -131,6 +148,14 @@ export async function runPdfAuthoring(cdp, navigate) {
       savedBytes: saved.length,
     });
   }
+  const pageWord = await evaluateJson(
+    cdp,
+    "page 1 text-layer word",
+    `((document.querySelector('[data-page="1"] .textLayer')?.textContent||'').match(/[A-Za-z]{4,}/)||[''])[0]`,
+  );
+  const markdown = await copyAsMarkdownViaPalette(cdp);
+  if (!pageWord || !markdown.includes(pageWord))
+    throw Error(`PDF Copy as Markdown missing page text ${pageWord}: ${markdown.slice(0, 200)}`);
   const receipt = {
     status: "pass",
     baselineBytes: baseline?.length ?? 0,
@@ -143,6 +168,7 @@ export async function runPdfAuthoring(cdp, navigate) {
       "save",
       "second-save-preserves-first",
       "close-reopen",
+      "copy-as-markdown",
     ],
   };
   console.log(JSON.stringify({ event: "pdf_authoring_workflow_completed", ...receipt }));

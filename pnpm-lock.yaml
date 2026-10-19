@@ -18,7 +18,7 @@ overrides:
   micromark-extension-math>katex: ^0.19.0
 
 patchedDependencies:
-  pdfjs-dist@6.3.289: 6fc56dff466237aed01c62b1a361e6b69a4e9ab5a2979a45027788907edc1e17
+  pdfjs-dist@6.4.299: e4b32269b3684dd2c7929199cff96ff17cc492673274085201c94394661d2460
 
 importers:
 
@@ -79,38 +79,50 @@ importers:
         specifier: 2.3.8
         version: 2.3.8(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@rightkit/app-update':
-        specifier: 0.2.5
-        version: 0.2.5
+        specifier: 0.4.0
+        version: 0.4.0(react@19.3.0)
       '@rightkit/doc-render':
-        specifier: 0.1.6
-        version: 0.1.6(react@19.3.0)(supports-color@10.2.2)
-      '@rightkit/legal-ui':
-        specifier: 0.2.2
-        version: 0.2.2(react@19.3.0)
-      '@rightkit/license':
         specifier: 0.2.0
-        version: 0.2.0(@tauri-apps/plugin-http@2.8.1)
+        version: 0.2.0(react@19.3.0)(supports-color@10.2.2)
+      '@rightkit/legal':
+        specifier: 0.6.1
+        version: 0.6.1
+      '@rightkit/legal-ui':
+        specifier: 0.4.0
+        version: 0.4.0(react@19.3.0)
+      '@rightkit/license':
+        specifier: 0.2.1
+        version: 0.2.1(@tauri-apps/plugin-http@2.8.1)
       '@rightkit/logs':
-        specifier: 0.1.4
-        version: 0.1.4
+        specifier: 0.1.5
+        version: 0.1.5
       '@rightkit/media-ui':
         specifier: 0.3.4
         version: 0.3.4(fabric@7.4.0(supports-color@10.2.2))(react-dom@19.3.0(react@19.3.0))(react-image-crop@11.1.2(react@19.3.0))(react@19.3.0)
+      '@rightkit/onboarding':
+        specifier: 0.6.1
+        version: 0.6.1(@rightkit/legal-ui@0.4.0(react@19.3.0))(@rightkit/react-shell@0.7.1(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)
       '@rightkit/pdf-ui':
-        specifier: 0.1.6
-        version: 0.1.6(react@19.3.0)
+        specifier: 0.2.0
+        version: 0.2.0(react@19.3.0)
       '@rightkit/platform-ui':
-        specifier: 0.2.8
-        version: 0.2.8(react@19.3.0)
+        specifier: 0.4.0
+        version: 0.4.0(react@19.3.0)
       '@rightkit/react-shell':
-        specifier: 0.6.6
-        version: 0.6.6(@rightkit/platform-ui@0.2.8(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+        specifier: 0.7.1
+        version: 0.7.1(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@rightkit/settings-ui':
+        specifier: 0.6.1
+        version: 0.6.1(@rightkit/app-update@0.4.0(react@19.3.0))(@rightkit/license@0.2.1(@tauri-apps/plugin-http@2.8.1))(@rightkit/logs@0.1.5)(@rightkit/react-shell@0.7.1(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@rightkit/theme@0.3.1)(react@19.3.0)
       '@rightkit/tauri':
-        specifier: 0.2.1
-        version: 0.2.1(@rightkit/app-update@0.2.5)
-      '@rightkit/theme':
         specifier: 0.2.3
-        version: 0.2.3
+        version: 0.2.3(@rightkit/app-update@0.4.0(react@19.3.0))
+      '@rightkit/tauri-shell':
+        specifier: 0.1.1
+        version: 0.1.1
+      '@rightkit/theme':
+        specifier: 0.3.1
+        version: 0.3.1
       '@tauri-apps/api':
         specifier: ^2.12.2
         version: 2.12.2
@@ -130,8 +142,8 @@ importers:
         specifier: 3.71.0
         version: 3.71.0
       dompurify:
-        specifier: ^3.4.16
-        version: 3.4.16
+        specifier: ^3.4.17
+        version: 3.4.17
       fabric:
         specifier: ^7.4.0
         version: 7.4.0(supports-color@10.2.2)
@@ -151,8 +163,8 @@ importers:
         specifier: 8.0.1
         version: 8.0.1
       pdfjs-dist:
-        specifier: ^6.3.289
-        version: 6.3.289(patch_hash=6fc56dff466237aed01c62b1a361e6b69a4e9ab5a2979a45027788907edc1e17)
+        specifier: 6.4.299
+        version: 6.4.299(patch_hash=e4b32269b3684dd2c7929199cff96ff17cc492673274085201c94394661d2460)
       pizzip:
         specifier: 3.3.0
         version: 3.3.0
@@ -235,18 +247,15 @@ importers:
       '@biomejs/biome':
         specifier: ^2.5.15
         version: 2.5.15
-      '@rightkit/legal':
-        specifier: 0.3.1
-        version: 0.3.1
       '@rightkit/qa':
-        specifier: 0.4.8
-        version: 0.4.8
+        specifier: 0.5.1
+        version: 0.5.1
       '@rightkit/qa-chrome':
-        specifier: 0.1.6
-        version: 0.1.6
+        specifier: 0.1.8
+        version: 0.1.8
       '@rightkit/release':
-        specifier: 0.2.162
-        version: 0.2.162
+        specifier: 0.4.0
+        version: 0.4.0
       '@tailwindcss/vite':
         specifier: ^4.3.3
         version: 4.3.3(vite@8.3.4(@types/node@26.1.1)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))
@@ -805,79 +814,79 @@ packages:
     resolution: {integrity: sha512-j37dj/h6p6pots1L7pLPPNuABEEu9WP4OYg9pW1g+nYG331j0+3canE9OagtYdytYvdSAMG+2fKU5cxep6LgjA==}
     engines: {node: '>=22.12.0'}
 
-  '@napi-rs/canvas-android-arm64@1.0.3':
-    resolution: {integrity: sha512-7kSCdUhoXiO+AaIMXdBGdtp6EctZNkmF62Rea/BmVQlwKaM3bBhOzyGUzxyxz9dv5vdBfpyAaxhSRSJF4kqK4A==}
+  '@napi-rs/canvas-android-arm64@1.0.11':
+    resolution: {integrity: sha512-dtJS4FQEfH9OwSYLtMrEnj7T8DzBbJc/97LI/OkiWOYpW/iW5t6R/gcxVrUXS8l45gCVpwMufgucRe/pe0ISqA==}
     engines: {node: '>= 10'}
     cpu: [arm64]
     os: [android]
 
-  '@napi-rs/canvas-darwin-arm64@1.0.3':
-    resolution: {integrity: sha512-ds14V1BPagLszQyaDTeggny5fNeTCqsUQ5QhFj9VDxSEfzrVxXtdbR0LoFyKa0Siaaw8KvqSk4t7k/WoZJwvbg==}
+  '@napi-rs/canvas-darwin-arm64@1.0.11':
+    resolution: {integrity: sha512-J/JylWoJTG8OQqZaiqly4IODyAxNofUlZo0wtSBJtHk6AdymbdIkPynAM1JvQaZpPaG5h+msk9QuK8y4i1ooqw==}
     engines: {node: '>= 10'}
     cpu: [arm64]
     os: [darwin]
 
-  '@napi-rs/canvas-darwin-x64@1.0.3':
-    resolution: {integrity: sha512-qof3LRAAycmkV2I1izZo9RoSHF8kCQr5O05sFwv0jK8rSdYV6KHVwimo6Qb7RxZj40WHKbLHm5JDaUF0o5XUAA==}
+  '@napi-rs/canvas-darwin-x64@1.0.11':
+    resolution: {integrity: sha512-nlecCk3xy06eAGC7krZtzNDm9UNTHKuHQYK8ZYegdjzgSL8anGt/eLJZm86OWaNgZkwQwvDqfSmG8Nqe6MPZNQ==}
     engines: {node: '>= 10'}
     cpu: [x64]
     os: [darwin]
 
-  '@napi-rs/canvas-linux-arm-gnueabihf@1.0.3':
-    resolution: {integrity: sha512-FU2kKZLmolHA9+KcUA+l1+xH3WTLUUTQDU/kLv9SEUr2TrRPu94aytOeizFJDHPs/QBcw4QL1mCQhetQXYBbag==}
+  '@napi-rs/canvas-linux-arm-gnueabihf@1.0.11':
+    resolution: {integrity: sha512-DKImmG+sTPolE0kGPsYPBxTtOjb3INALp32O2lW2CfSr0bAzSEKKuu+GrQbtilClyoPOahUErS3OrznFDraoWA==}
     engines: {node: '>= 10'}
     cpu: [arm]
     os: [linux]
 
-  '@napi-rs/canvas-linux-arm64-gnu@1.0.3':
-    resolution: {integrity: sha512-GVSjntxKeA+/y/ZKf1F+cmUw1WeIkE5aMRPqnZUlBTBvBcrvgWccJAWuYCKPX4QJQwZILIIwhgdAbl51yj6fpA==}
+  '@napi-rs/canvas-linux-arm64-gnu@1.0.11':
+    resolution: {integrity: sha512-55sykACGENj5j1rhj+81AO8JbR9HYgGjRZ7/H+pNr4VE1DvINKYNMTcutk8ZmWxk276jAQvUKJ3+Kdj9GXU3lQ==}
     engines: {node: '>= 10'}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@napi-rs/canvas-linux-arm64-musl@1.0.3':
-    resolution: {integrity: sha512-J51oK/axyZ13kxycumSMfLiDZMdWdOVvqDFI28BpuViZHE3A0bQfr8B5vg8YnPEnqLD3BSn1hkdlh2buspEcNQ==}
+  '@napi-rs/canvas-linux-arm64-musl@1.0.11':
+    resolution: {integrity: sha512-6Jz6jys17yXydO+WdJgu7JhoB4K7/w9sWHByzzTmLjQghUx3TDMWvLv+UcCdnWhg4oprET67EMymnrETdeGNAg==}
     engines: {node: '>= 10'}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  '@napi-rs/canvas-linux-riscv64-gnu@1.0.3':
-    resolution: {integrity: sha512-CtQgQjoVTX67jS9XuCTtJ40Sl7wRLMguoFnnGnfDmCWf7kzKFZVwj5ynqUOIGKFMSB61ZCuQlwPvVNxYTTseaw==}
+  '@napi-rs/canvas-linux-riscv64-gnu@1.0.11':
+    resolution: {integrity: sha512-lf2XeEebWiUYVOVEjLXxF7dfXrBBSEOBn9AqBh39VYXrPt5cDqI+1t58IFSjn8npqkg5jIOs8TQbjKABbFW1gQ==}
     engines: {node: '>= 10'}
     cpu: [riscv64]
     os: [linux]
     libc: [glibc]
 
-  '@napi-rs/canvas-linux-x64-gnu@1.0.3':
-    resolution: {integrity: sha512-jtfzAHFp+FRaR7zGT4jyCe6wUgAG/dVb5A4Apd8FY9jKarntDfUAlJXscugiH7ZF5kKnu7/lHFk9LaDPcrGEVQ==}
+  '@napi-rs/canvas-linux-x64-gnu@1.0.11':
+    resolution: {integrity: sha512-iDapw7nFSE5tsmQxcH2+KotJhyfVPmHd6vUOQN/Em+8WNbkZJwJ/rDowlJMFnMl0SYSDSfgKCNUGi6Sn5++Smg==}
     engines: {node: '>= 10'}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@napi-rs/canvas-linux-x64-musl@1.0.3':
-    resolution: {integrity: sha512-xTzaUCKUHTY4bCGadeeRZggbRVbGUT1petg7Z8r9AJR2+D9Bqu6nQAgqBGC6D47tA70LjaaaLTrJ7wNY1T74dg==}
+  '@napi-rs/canvas-linux-x64-musl@1.0.11':
+    resolution: {integrity: sha512-26q26AyITo3CGZX4HWFIMgBMA1lu3YN07gxzBm4tW6Hglq/OVyTP50kDrmWuKybCX6dh3m8Ly+c7YhI+sqCgCQ==}
     engines: {node: '>= 10'}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  '@napi-rs/canvas-win32-arm64-msvc@1.0.3':
-    resolution: {integrity: sha512-ktVLuBkI6QVOm5BwO/WbdGwxgeetAMJa7TTmR8qBarXF0OU2NKjvjUtPJAl2y8t+zBRczJl/1VOl9gua6WcK2g==}
+  '@napi-rs/canvas-win32-arm64-msvc@1.0.11':
+    resolution: {integrity: sha512-cUO96IdsfvIj2S+2PNcDSkTcLhjPj8pIOEWRV1Kj70MOP4wnE9zSk7N4C1EKHlFGRcgdR5AkbnBZj0dfHK9nbQ==}
     engines: {node: '>= 10'}
     cpu: [arm64]
     os: [win32]
 
-  '@napi-rs/canvas-win32-x64-msvc@1.0.3':
-    resolution: {integrity: sha512-SGhlQ8bDjL1Cz2KnsKMasr/5sTcwG/SZkB6WCJxLsmSm/3aS2C+3p39bA7iZ2/94+NkVDySZfbiGoaSZSFHYxA==}
+  '@napi-rs/canvas-win32-x64-msvc@1.0.11':
+    resolution: {integrity: sha512-DFYp/ZQRdKunI/LPc0UkRXG1vlNjJKOJf8O8Ctb8+wm2Nt2ELg9Eamc31D2VoakkfGo8L+z0Iejz6WtFbQwyGw==}
     engines: {node: '>= 10'}
     cpu: [x64]
     os: [win32]
 
-  '@napi-rs/canvas@1.0.3':
-    resolution: {integrity: sha512-OlI657a5XXvKGFX7kNeIzJ8rO7IXt87Mqu2H8rXE46viAuOfum/JA7ysX7+eBhxNKznT+RCZh418mndlcFX3+w==}
+  '@napi-rs/canvas@1.0.11':
+    resolution: {integrity: sha512-vt5tog1cr+QKadIddGe+3LrcX0EmjEd0izF717Uwf92mBmgYfq2XRmL2r4bZU40spB69exxhrBn9I91HYEr/7w==}
     engines: {node: '>= 10'}
 
   '@napi-rs/wasm-runtime@1.1.6':
@@ -1377,24 +1386,30 @@ packages:
   '@radix-ui/rect@1.1.3':
     resolution: {integrity: sha512-JtyZR+mqgBibTo8xea3B6ZRmzZiM/YeVBtUkas6zMuXjAlfIFIW2FgqeM9eLyvEaYX66vr6DJMK+4U6LV0KhNw==}
 
-  '@rightkit/app-update@0.2.5':
-    resolution: {integrity: sha512-NVfIXXnGqf7plqJhnAzYByd185jb/KdCWT9bgWPaLZh3hnsI2oRszFKh7fc0X84SkihcAuuKrTvQtMrHzJhF8Q==}
+  '@rightkit/app-update@0.4.0':
+    resolution: {integrity: sha512-fIOGDOeekgrPs5hqbVwbJ8kfGLON7EZLy/K8/x4zbqK0dpw6ZFVSA8QTentNhwe3apkZ4KUH3MyVJF36YZB2dQ==}
+    peerDependencies:
+      react: '>=18 <21'
+    peerDependenciesMeta:
+      react:
+        optional: true
 
-  '@rightkit/doc-render@0.1.6':
-    resolution: {integrity: sha512-BRP8HvgF76fb9e6kXa0nfVAVLvY2GWmsglIIFyUnlOVNaqodgSpvEgyMmNeqBjiyKjwu4Ylo1Lk9NeyxRToyPA==}
+  '@rightkit/doc-render@0.2.0':
+    resolution: {integrity: sha512-pH6Xznk0nbM+h+5p8qfJI8RG0kg2708ysUpbSLjTC7BdeVOwdXDYujh+94JGcuSIVgAICaIyOfKEIcpcDB7xQQ==}
     peerDependencies:
       react: '>=18 <21'
 
-  '@rightkit/legal-ui@0.2.2':
-    resolution: {integrity: sha512-oVW6n4iUa9/duKJq0zICOVoxO9xb1amFLhrFjmXSBk1m7QR/5ogbsZV1f6soARkrpEC1W1BqTGfHwVSpaIbZrg==}
+  '@rightkit/legal-ui@0.4.0':
+    resolution: {integrity: sha512-Yd9KtRCjshQa+5ctb226qyRkMO6ldhTp9IuqkksV/9rXLbcLmMJDX9EKzCErhL4s6t9cwWh4cBjI8dSqFFoqFA==}
     peerDependencies:
       react: '>=18 <21'
 
-  '@rightkit/legal@0.3.1':
-    resolution: {integrity: sha512-Vt/WkAza2cIPQkv1S9CNNkjnPt+IS199nd+BFUZ+9iQ8As/M8dfqYKdDYLQ0Xdsf069MJti8QeOeh/IKoEBkBw==}
+  '@rightkit/legal@0.6.1':
+    resolution: {integrity: sha512-owvODgGe12V0U4svDPnP41mvYEmH5lTvnfKIiqzOlgNKT35jMmFpfz7HwVFLyYMNvh7lm1i/bGBC5Hc2jtCSAQ==}
+    hasBin: true
 
-  '@rightkit/license@0.2.0':
-    resolution: {integrity: sha512-rAPeSiETQQdryUPEGTzJ63Bpj25dqa4v5kh0LHOP1EYo0yB4Uk5b93SxBHeGGDERq9f+EHChuQL1Eyk5dn8QjQ==}
+  '@rightkit/license@0.2.1':
+    resolution: {integrity: sha512-klAL1vunuZh91id4+uWIc1+zOrfvidEQRRBaw64OTh3UzFC5zZaBt6OqgoW4LgDt+TQRL7uIveVoxSSAE2BmTA==}
     peerDependencies:
       '@tauri-apps/plugin-http': ^2
     peerDependenciesMeta:
@@ -1403,6 +1418,9 @@ packages:
 
   '@rightkit/logs@0.1.4':
     resolution: {integrity: sha512-nw2QTJLmB4lLZMkD2e6bLhU5Mr+iISNubf9Ht67qEDGjJgzY0Ddldqqr/wVBfyHlNxDMJPJjnJyFSLXJy3UKdg==}
+
+  '@rightkit/logs@0.1.5':
+    resolution: {integrity: sha512-WC9D2cD1DzWZ/yrm7PqOmoiP18i55V7oV6r5sytQyUM4lvADlplYSmttvHj7bWDldzxnNqNGIUmvm9rB1Y/qJA==}
 
   '@rightkit/media-ui@0.3.4':
     resolution: {integrity: sha512-S/pP4WDD2UEYkEey5z+FNs/jkRl2IWFnCaD1Yf4deqJVcJ77Wedh0HLLTqHzXTbG5gjPQzuGf0ARwqqDqbSdMw==}
@@ -1417,13 +1435,20 @@ packages:
       react-image-crop:
         optional: true
 
-  '@rightkit/pdf-ui@0.1.6':
-    resolution: {integrity: sha512-LbApsUC5maBrV2DPpaZjM2xfuX5B5Z3t/jRqTd1oQlGIp8s4n6kP1XOr0PSHB6qYBsXXJ98K9ELcC2ikWWlN9A==}
+  '@rightkit/onboarding@0.6.1':
+    resolution: {integrity: sha512-SqV7rRuoxjQLS91FCdLLUR6aSB92SMyf2nFLYu9PNTehHCioEJK2euuAa2Df4IhI5ExHFC6+HVt9Ci6UUkFfqw==}
+    peerDependencies:
+      '@rightkit/legal-ui': '>=0.1.2 <1'
+      '@rightkit/react-shell': '>=0.2.0 <1'
+      react: '>=18 <21'
+
+  '@rightkit/pdf-ui@0.2.0':
+    resolution: {integrity: sha512-Vn9vy10/xTDPDtIktT5Ing91dka5W0u9i//NjdnSSolWY2ziORYFR0+wNsM2x78OhOpXS2kwAIyhG8YnhWmpAw==}
     peerDependencies:
       react: '>=18 <21'
 
-  '@rightkit/platform-ui@0.2.8':
-    resolution: {integrity: sha512-gVzP23HVi6C8bl9Af9G5QlWUqhMxw5MrnxkvwnBi8ohJZm7MucHDQCof62i5vVSXecYgJvvhmi/29jA5q7sZPw==}
+  '@rightkit/platform-ui@0.4.0':
+    resolution: {integrity: sha512-5Z9RqMaaZB7dUAanL2c5HKzgSOfD3JDGVI/C+8lglkv9YGzBqiEZHli3sSJ4fsy0kRvyM1xr/eG8TUu0hivs1Q==}
     peerDependencies:
       '@tauri-apps/plugin-os': '>=2 <3'
       react: '>=18 <21'
@@ -1431,15 +1456,15 @@ packages:
       '@tauri-apps/plugin-os':
         optional: true
 
-  '@rightkit/qa-chrome@0.1.6':
-    resolution: {integrity: sha512-eNjtSwBFEDRr7yPb0jzFytvPP/pvH0gvwEhxa6f2+KeF102mCXZ3L/9dux7nU+qagmpKi48wswI3+soFzvZtcA==}
+  '@rightkit/qa-chrome@0.1.8':
+    resolution: {integrity: sha512-BzT5wD9CColpdlfwamHLlujOZ+yzre1ebWSsfzs//kphzG1jyYcghLZGJiJ3EblmNRJlYixVQ9yj0x8nAzxpvg==}
     hasBin: true
 
-  '@rightkit/qa@0.4.8':
-    resolution: {integrity: sha512-/69inrQQG4a2IDbgNMGbUXEMRq3hBmrVOELqChxAYBAdqWn8xRRpBGGjmsnXll1U3kAnqm2xsrglA9y+hxnvgg==}
+  '@rightkit/qa@0.5.1':
+    resolution: {integrity: sha512-UjMV/yy5aylUb3s+wLxahvTwEcJek9iRII+1HxE1iYOLMqnjfuG7OBOG4WR2Lj3iCDR5/GhR7a/e9rjU1e8qqA==}
 
-  '@rightkit/react-shell@0.6.6':
-    resolution: {integrity: sha512-g/gQM0irjBUIGMsjr0ybMJ6gdWsWwsQzGwv7b78n97wWLqG42XP+DE3pi3tdgKqFvERmoUHuu8l/M/4Enrp12w==}
+  '@rightkit/react-shell@0.7.1':
+    resolution: {integrity: sha512-cCFaYWDTbtLTDnL/5hm0jXsEaY/nQDykRBbmtXHY4hZZYzCTQJQVlTr3t0SwOJhjQmkGJ6xrqjDK6zE5QpvpfQ==}
     peerDependencies:
       '@rightkit/platform-ui': '>=0.2.8 <1'
       '@tauri-apps/plugin-os': '>=2 <3'
@@ -1449,17 +1474,39 @@ packages:
       '@tauri-apps/plugin-os':
         optional: true
 
-  '@rightkit/release@0.2.162':
-    resolution: {integrity: sha512-u3QHraj6vBZGWS/ntToMBRqB2bj9VY1u4MPGkDjn5VLytw1aAFkLd0dv8rkhWtvolSw4DWRWdbAWQsXA6ceKWQ==}
+  '@rightkit/release@0.4.0':
+    resolution: {integrity: sha512-8ECYWYA+VBHMYe2vgd9+DdsqUpFQgp+wGxZhqPeBA1dwy6x7KQ3Q2JPW+VT48fEztyXv2Ia7lBcGch48xR7eJg==}
     hasBin: true
 
-  '@rightkit/tauri@0.2.1':
-    resolution: {integrity: sha512-qfzR6iRibjhRf1S2Xwgnixfz3D4UCa/fc6Cn3HusG2slCc0g9/fpHwQE+xNG8hLgEr4lD1Rmk+EXibncbzfLjg==}
+  '@rightkit/settings-ui@0.6.1':
+    resolution: {integrity: sha512-/QSKzwDQB9/cptC3voW2UfZqiAFR6xDN2V9fEJxYP4RivHtD+2pLiD734hMALpsDT2wJRj/8zE/mIe9sV/wHyA==}
     peerDependencies:
-      '@rightkit/app-update': ^0.2.5
+      '@rightkit/app-update': '>=0.2.0'
+      '@rightkit/license': '>=0.1.0'
+      '@rightkit/logs': '>=0.1.0'
+      '@rightkit/react-shell': '>=0.2.0 <1'
+      '@rightkit/theme': '>=0.2.0 <1'
+      react: '>=18 <21'
+    peerDependenciesMeta:
+      '@rightkit/app-update':
+        optional: true
+      '@rightkit/license':
+        optional: true
+      '@rightkit/logs':
+        optional: true
+      '@rightkit/theme':
+        optional: true
 
-  '@rightkit/theme@0.2.3':
-    resolution: {integrity: sha512-ABg4Xd1q625uMew/xPqKxwWf/gs0jBecKRu/3gScvMvc+Y0Aa13mvuLnSpIZMSCRmwbV3U8Q6DQOa9hVAQRYtQ==}
+  '@rightkit/tauri-shell@0.1.1':
+    resolution: {integrity: sha512-pvneSdd+9zvT+Mw2nG1lOXqTkaZszEj9Y0hjqUC78EaLADlqmEMLL7CSK+A5syAR94P0UbBCqVEAOd5iOObR6g==}
+
+  '@rightkit/tauri@0.2.3':
+    resolution: {integrity: sha512-8jww8q/MeZrVCAcmF65ar9DeF3aP8NIuX2h2YRiCt3ALdl2U20fmMYJjgSrdfBLmefG2QRW8KV5YhzsPE5r/nQ==}
+    peerDependencies:
+      '@rightkit/app-update': '>=0.2.5 <0.5'
+
+  '@rightkit/theme@0.3.1':
+    resolution: {integrity: sha512-qCq7CFM1znswHz4yf337MqYp+MqQBkmiFbF+Xzvd4Ra+Vemfjodi3KpIz0OtzIrlowsUKiL3bCzPeEAKXhlTPw==}
     hasBin: true
 
   '@rolldown/binding-android-arm-eabi@1.2.13':
@@ -2485,8 +2532,8 @@ packages:
   dom-accessibility-api@0.6.3:
     resolution: {integrity: sha512-7ZgogeTnjuHbo+ct10G9Ffp0mif17idi0IyWNVA/wcwcm7NPOD/WEHVP3n7n3MhXqxoIYm8d6MuZohYWIZ4T3w==}
 
-  dompurify@3.4.16:
-    resolution: {integrity: sha512-sqo+pNp3qRhCIpbgRi1y8Tgk27Bo2Ry7w0dC1NBeNTdZChWjz9Xb/KOoZbRP/R6pQZ80Qw8YhXw13hWWBbMRnQ==}
+  dompurify@3.4.17:
+    resolution: {integrity: sha512-B/pSlYVHQ58kqISD/yDjuJ1yfzI34m1gF4lAod2bwSRhiN4K5Cl3H8Af7hqB2PmTL911tdEudnnXn5FnhRoz0w==}
 
   elkjs@0.9.3:
     resolution: {integrity: sha512-f/ZeWvW/BCXbhGEf1Ujp29EASo/lk1FDnETgNKwJrsVvGZhUWCZyg3xLJjAsxfOmt8KjswHmI5EwCQcPMpOYhQ==}
@@ -3256,8 +3303,8 @@ packages:
   path-data-parser@0.1.0:
     resolution: {integrity: sha512-NOnmBpt5Y2RWbuv0LMzsayp3lVylAHLPUTut412ZA3l+C4uw4ZVkQbjShYCQ8TCpUMdPapr4YjUqLYD6v68j+w==}
 
-  pdfjs-dist@6.3.289:
-    resolution: {integrity: sha512-ZHjSVpDa3D6izMq8/04lvkhkATUmL9px6ChPaXc1k6nU2Mrhlg1/7F0bdUqCwUjw3NsPTfPZsMDUU6ZIcRaeQw==}
+  pdfjs-dist@6.4.299:
+    resolution: {integrity: sha512-AVl138zALtfaAPvADulE0PZThbYzCBS79nL4pOSL/6Sm/4AH5A21BD9VHt97OlCuzJuCpmeZtAtkinisF4Vb1g==}
     engines: {node: '>=22.13.0 || >=24'}
 
   picocolors@1.1.1:
@@ -3526,10 +3573,6 @@ packages:
 
   simple-get@4.0.1:
     resolution: {integrity: sha512-brv7p5WgH0jmQJr1ZDDfKDOSeWWg+OVypG99A/5vYGPqJ6pxiaHLy8nxtFjBA7oMa01ebA9gfh1uMCFqOuXxvA==}
-
-  smol-toml@1.9.0:
-    resolution: {integrity: sha512-hpd+HLON7HdZXqYchMM/+LaTTbdK0AU3NngIJ4KVyWbY9bfQqdL9cD+4yf6dUoU2Ap4VsU0JkQi6FxAI1B2mXQ==}
-    engines: {node: '>= 18'}
 
   smol-toml@1.9.1:
     resolution: {integrity: sha512-j7WyPdf0CJoutMzMoPLF/bVXHtKZIT9Rb4eGeEbWw8X2t5oirjPgpL+OpaENZrILYaXqYwnVH+qgUwVbl+pUJQ==}
@@ -4188,7 +4231,7 @@ snapshots:
   '@eigenpal/docx-editor-core@file:vendor/docx-editor/packages/core(prosemirror-commands@1.7.2)(prosemirror-dropcursor@1.8.4)(prosemirror-history@1.5.1)(prosemirror-keymap@1.2.3)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-tables@1.8.5)(prosemirror-transform@1.12.2)(prosemirror-view@1.42.6)':
     dependencies:
       docxtemplater: 3.71.0
-      dompurify: 3.4.16
+      dompurify: 3.4.17
       jszip: 3.10.2
       pizzip: 3.3.0
       prosemirror-commands: 1.7.2
@@ -4440,52 +4483,52 @@ snapshots:
     dependencies:
       '@chevrotain/types': 13.2.0
 
-  '@napi-rs/canvas-android-arm64@1.0.3':
+  '@napi-rs/canvas-android-arm64@1.0.11':
     optional: true
 
-  '@napi-rs/canvas-darwin-arm64@1.0.3':
+  '@napi-rs/canvas-darwin-arm64@1.0.11':
     optional: true
 
-  '@napi-rs/canvas-darwin-x64@1.0.3':
+  '@napi-rs/canvas-darwin-x64@1.0.11':
     optional: true
 
-  '@napi-rs/canvas-linux-arm-gnueabihf@1.0.3':
+  '@napi-rs/canvas-linux-arm-gnueabihf@1.0.11':
     optional: true
 
-  '@napi-rs/canvas-linux-arm64-gnu@1.0.3':
+  '@napi-rs/canvas-linux-arm64-gnu@1.0.11':
     optional: true
 
-  '@napi-rs/canvas-linux-arm64-musl@1.0.3':
+  '@napi-rs/canvas-linux-arm64-musl@1.0.11':
     optional: true
 
-  '@napi-rs/canvas-linux-riscv64-gnu@1.0.3':
+  '@napi-rs/canvas-linux-riscv64-gnu@1.0.11':
     optional: true
 
-  '@napi-rs/canvas-linux-x64-gnu@1.0.3':
+  '@napi-rs/canvas-linux-x64-gnu@1.0.11':
     optional: true
 
-  '@napi-rs/canvas-linux-x64-musl@1.0.3':
+  '@napi-rs/canvas-linux-x64-musl@1.0.11':
     optional: true
 
-  '@napi-rs/canvas-win32-arm64-msvc@1.0.3':
+  '@napi-rs/canvas-win32-arm64-msvc@1.0.11':
     optional: true
 
-  '@napi-rs/canvas-win32-x64-msvc@1.0.3':
+  '@napi-rs/canvas-win32-x64-msvc@1.0.11':
     optional: true
 
-  '@napi-rs/canvas@1.0.3':
+  '@napi-rs/canvas@1.0.11':
     optionalDependencies:
-      '@napi-rs/canvas-android-arm64': 1.0.3
-      '@napi-rs/canvas-darwin-arm64': 1.0.3
-      '@napi-rs/canvas-darwin-x64': 1.0.3
-      '@napi-rs/canvas-linux-arm-gnueabihf': 1.0.3
-      '@napi-rs/canvas-linux-arm64-gnu': 1.0.3
-      '@napi-rs/canvas-linux-arm64-musl': 1.0.3
-      '@napi-rs/canvas-linux-riscv64-gnu': 1.0.3
-      '@napi-rs/canvas-linux-x64-gnu': 1.0.3
-      '@napi-rs/canvas-linux-x64-musl': 1.0.3
-      '@napi-rs/canvas-win32-arm64-msvc': 1.0.3
-      '@napi-rs/canvas-win32-x64-msvc': 1.0.3
+      '@napi-rs/canvas-android-arm64': 1.0.11
+      '@napi-rs/canvas-darwin-arm64': 1.0.11
+      '@napi-rs/canvas-darwin-x64': 1.0.11
+      '@napi-rs/canvas-linux-arm-gnueabihf': 1.0.11
+      '@napi-rs/canvas-linux-arm64-gnu': 1.0.11
+      '@napi-rs/canvas-linux-arm64-musl': 1.0.11
+      '@napi-rs/canvas-linux-riscv64-gnu': 1.0.11
+      '@napi-rs/canvas-linux-x64-gnu': 1.0.11
+      '@napi-rs/canvas-linux-x64-musl': 1.0.11
+      '@napi-rs/canvas-win32-arm64-msvc': 1.0.11
+      '@napi-rs/canvas-win32-x64-msvc': 1.0.11
     optional: true
 
   '@napi-rs/wasm-runtime@1.1.6(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)':
@@ -4842,12 +4885,14 @@ snapshots:
 
   '@radix-ui/rect@1.1.3': {}
 
-  '@rightkit/app-update@0.2.5': {}
+  '@rightkit/app-update@0.4.0(react@19.3.0)':
+    optionalDependencies:
+      react: 19.3.0
 
-  '@rightkit/doc-render@0.1.6(react@19.3.0)(supports-color@10.2.2)':
+  '@rightkit/doc-render@0.2.0(react@19.3.0)(supports-color@10.2.2)':
     dependencies:
       '@types/mdast': 4.0.4
-      dompurify: 3.4.16
+      dompurify: 3.4.17
       github-slugger: 2.0.0
       react: 19.3.0
       remark-frontmatter: 5.0.0(supports-color@10.2.2)
@@ -4860,17 +4905,19 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@rightkit/legal-ui@0.2.2(react@19.3.0)':
+  '@rightkit/legal-ui@0.4.0(react@19.3.0)':
     dependencies:
       react: 19.3.0
 
-  '@rightkit/legal@0.3.1': {}
+  '@rightkit/legal@0.6.1': {}
 
-  '@rightkit/license@0.2.0(@tauri-apps/plugin-http@2.8.1)':
+  '@rightkit/license@0.2.1(@tauri-apps/plugin-http@2.8.1)':
     optionalDependencies:
       '@tauri-apps/plugin-http': 2.8.1
 
   '@rightkit/logs@0.1.4': {}
+
+  '@rightkit/logs@0.1.5': {}
 
   '@rightkit/media-ui@0.3.4(fabric@7.4.0(supports-color@10.2.2))(react-dom@19.3.0(react@19.3.0))(react-image-crop@11.1.2(react@19.3.0))(react@19.3.0)':
     dependencies:
@@ -4880,37 +4927,55 @@ snapshots:
       fabric: 7.4.0(supports-color@10.2.2)
       react-image-crop: 11.1.2(react@19.3.0)
 
-  '@rightkit/pdf-ui@0.1.6(react@19.3.0)':
+  '@rightkit/onboarding@0.6.1(@rightkit/legal-ui@0.4.0(react@19.3.0))(@rightkit/react-shell@0.7.1(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)':
     dependencies:
-      pdfjs-dist: 6.3.289(patch_hash=6fc56dff466237aed01c62b1a361e6b69a4e9ab5a2979a45027788907edc1e17)
+      '@rightkit/legal-ui': 0.4.0(react@19.3.0)
+      '@rightkit/react-shell': 0.7.1(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       react: 19.3.0
 
-  '@rightkit/platform-ui@0.2.8(react@19.3.0)':
+  '@rightkit/pdf-ui@0.2.0(react@19.3.0)':
+    dependencies:
+      pdfjs-dist: 6.4.299(patch_hash=e4b32269b3684dd2c7929199cff96ff17cc492673274085201c94394661d2460)
+      react: 19.3.0
+
+  '@rightkit/platform-ui@0.4.0(react@19.3.0)':
     dependencies:
       react: 19.3.0
 
-  '@rightkit/qa-chrome@0.1.6': {}
+  '@rightkit/qa-chrome@0.1.8': {}
 
-  '@rightkit/qa@0.4.8':
+  '@rightkit/qa@0.5.1':
     dependencies:
-      '@rightkit/qa-chrome': 0.1.6
+      '@rightkit/qa-chrome': 0.1.8
 
-  '@rightkit/react-shell@0.6.6(@rightkit/platform-ui@0.2.8(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+  '@rightkit/react-shell@0.7.1(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
-      '@rightkit/platform-ui': 0.2.8(react@19.3.0)
+      '@rightkit/platform-ui': 0.4.0(react@19.3.0)
       react: 19.3.0
       react-dom: 19.3.0(react@19.3.0)
 
-  '@rightkit/release@0.2.162':
+  '@rightkit/release@0.4.0':
     dependencies:
-      smol-toml: 1.9.0
+      smol-toml: 1.9.1
 
-  '@rightkit/tauri@0.2.1(@rightkit/app-update@0.2.5)':
+  '@rightkit/settings-ui@0.6.1(@rightkit/app-update@0.4.0(react@19.3.0))(@rightkit/license@0.2.1(@tauri-apps/plugin-http@2.8.1))(@rightkit/logs@0.1.5)(@rightkit/react-shell@0.7.1(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@rightkit/theme@0.3.1)(react@19.3.0)':
     dependencies:
-      '@rightkit/app-update': 0.2.5
+      '@rightkit/react-shell': 0.7.1(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      react: 19.3.0
+    optionalDependencies:
+      '@rightkit/app-update': 0.4.0(react@19.3.0)
+      '@rightkit/license': 0.2.1(@tauri-apps/plugin-http@2.8.1)
+      '@rightkit/logs': 0.1.5
+      '@rightkit/theme': 0.3.1
+
+  '@rightkit/tauri-shell@0.1.1': {}
+
+  '@rightkit/tauri@0.2.3(@rightkit/app-update@0.4.0(react@19.3.0))':
+    dependencies:
+      '@rightkit/app-update': 0.4.0(react@19.3.0)
       '@rightkit/logs': 0.1.4
 
-  '@rightkit/theme@0.2.3': {}
+  '@rightkit/theme@0.3.1': {}
 
   '@rolldown/binding-android-arm-eabi@1.2.13':
     optional: true
@@ -5798,7 +5863,7 @@ snapshots:
 
   dom-accessibility-api@0.6.3: {}
 
-  dompurify@3.4.16:
+  dompurify@3.4.17:
     optionalDependencies:
       '@types/trusted-types': 2.0.7
 
@@ -6562,7 +6627,7 @@ snapshots:
       d3-sankey: 0.12.3
       dagre-d3-es: 7.0.14
       dayjs: 1.11.21
-      dompurify: 3.4.16
+      dompurify: 3.4.17
       elkjs: 0.9.3
       es-toolkit: 1.50.0
       katex: 0.19.0
@@ -6994,9 +7059,9 @@ snapshots:
 
   path-data-parser@0.1.0: {}
 
-  pdfjs-dist@6.3.289(patch_hash=6fc56dff466237aed01c62b1a361e6b69a4e9ab5a2979a45027788907edc1e17):
+  pdfjs-dist@6.4.299(patch_hash=e4b32269b3684dd2c7929199cff96ff17cc492673274085201c94394661d2460):
     optionalDependencies:
-      '@napi-rs/canvas': 1.0.3
+      '@napi-rs/canvas': 1.0.11
 
   picocolors@1.1.1: {}
 
@@ -7402,8 +7467,6 @@ snapshots:
       once: 1.4.0
       simple-concat: 1.0.1
     optional: true
-
-  smol-toml@1.9.0: {}
 
   smol-toml@1.9.1: {}
 

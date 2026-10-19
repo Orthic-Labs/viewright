@@ -31,9 +31,9 @@ No account. No cloud upload. No remote analytics. No remote telemetry.
 | PDF | yes | yes | existing-text edit & add text via a source-graph editor with font embedding, plus FreeText, Ink, Highlight, & Stamp; broader fixed-layout editing remains staged |
 | Web URLs (Open URL) | yes | no | any http or https address, including `localhost` dev servers, in a sandboxed frame; not limited to loopback |
 
-Installed Mac PDF reading uses PDFKit; explicit editing switches to existing PDF.js editing layer.
-Windows reading remains PDF.js. Native read mode keeps forms visible & read-only; clean Save As
-preserves original PDF bytes. Native installed performance acceptance is tracked in `state.md`.
+Installed Mac PDF reading uses PDFKit; opening an editable format has no Read/Edit gate, and PDF
+edit tools use the existing PDF.js editing layer. Windows reading remains PDF.js. Native read
+rendering keeps forms visible & read-only; clean Save As preserves original PDF bytes. Native installed performance acceptance is tracked in `state.md`.
 
 ## Markdown
 
@@ -123,6 +123,12 @@ Built:
 - linked local sub-page navigation under the entry folder
 - loopback links open as ViewRight web preview tabs
 - external links open in the system browser
+- inactive-tab policy (issue #341, option b): when an Interactive preview's tab is not selected or the
+  window is hidden, its audio/video is paused (resumed on return if it was playing), `setTimeout` and
+  `requestAnimationFrame` callbacks are deferred until the tab is active again, and `setInterval` ticks
+  run at most once per second. Nothing is torn down; page state, network, cookies and popups are
+  untouched. WebAudio contexts and CSS animations are not suspended. Installed Mac/Windows recording
+  and approval remain open on #341
 - HTML-preview DevTools via Cmd+Opt+I (macOS) or Ctrl+Shift+I / F12 (Windows). Shortcuts open only
   while keyboard focus is inside an HTML preview; ViewRight chrome plus every non-HTML surface consume
   them without opening. Non-HTML right-clicks use ViewRight's curated document menu, never native

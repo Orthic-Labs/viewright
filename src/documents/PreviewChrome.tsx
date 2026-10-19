@@ -129,7 +129,7 @@ export function PreviewChrome({
           {copied && (
             <span
               aria-live="polite"
-              className="shrink-0 px-2 text-[11px] font-semibold text-emerald-400"
+              className="shrink-0 px-2 text-chrome-xs font-semibold text-emerald-400"
             >
               Copied
             </span>

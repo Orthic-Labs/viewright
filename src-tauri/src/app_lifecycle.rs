@@ -1,12 +1,3 @@
-use std::path::PathBuf;
-
-use tauri::AppHandle;
-#[cfg(not(any(
-    feature = "qa-native",
-    feature = "bench-native",
-    feature = "dev-native"
-)))]
-use tauri::Emitter;
 #[cfg(any(
     target_os = "macos",
     not(any(
@@ -15,50 +6,77 @@ use tauri::Emitter;
         feature = "dev-native"
     ))
 ))]
-use tauri::Manager;
+use std::path::PathBuf;
 
+#[cfg(any(
+    target_os = "macos",
+    not(any(
+        feature = "qa-native",
+        feature = "bench-native",
+        feature = "dev-native"
+    ))
+))]
 use crate::commands;
-
+use tauri::AppHandle;
 #[cfg(not(any(
     feature = "qa-native",
     feature = "bench-native",
     feature = "dev-native"
 )))]
-fn requested_file_paths(argv: &[String]) -> Vec<&str> {
-    argv.iter()
-        .skip(1)
-        .filter(|arg| !arg.starts_with('-'))
-        .map(String::as_str)
-        .collect()
-}
+use tauri::Emitter;
 
-fn reveal_main_window(app: &AppHandle) {
-    if let Some(win) = app.get_webview_window("main") {
-        let _ = win.show();
-        let _ = win.unminimize();
-        let _ = win.set_focus();
-    }
-}
-
-/// Single-instance handler: a second launch focuses the existing window and, if a file path
-/// was passed on the command line, asks the webview to open it.
+/// Single-instance handler: a second launch focuses the existing window and, if file paths were
+/// passed on the command line, asks the webview to open them.
+///
+/// The shell hands over the raw argv and cwd (0.4.0 has no `open_paths` filter, so
+/// [`file_paths_from_argv`] below is ViewRight's own). Paths are routed through
+/// `commands::route_open_paths`: queued for `commands::initial_open_paths` until the renderer is
+/// ready, then granted in Rust and sent as `open-file`.
 #[cfg(not(any(
     feature = "qa-native",
     feature = "bench-native",
     feature = "dev-native"
 )))]
-pub fn on_second_instance(app: &AppHandle, argv: Vec<String>, _cwd: String) {
+pub fn on_second_instance(app: &AppHandle, argv: &[String], cwd: &str) {
     let prepare_setup = argv.iter().skip(1).any(|arg| arg == "--prepare-setup");
     if prepare_setup {
         let _ = app.emit("prepare-setup", ());
         return;
     }
-    reveal_main_window(app);
-    let paths = requested_file_paths(&argv);
-    if paths.is_empty() {
-        return;
-    }
-    commands::route_open_paths(app, paths.into_iter().map(PathBuf::from).collect());
+    rightkit_tauri_shell::windows::reveal_with(
+        app,
+        Some("main"),
+        rightkit_tauri_shell::lifecycle::RevealSource::SecondInstance,
+    );
+    commands::route_open_paths(app, file_paths_from_argv(argv, cwd));
+}
+
+/// File paths on a second launch's argv: skips argv[0], flags, URLs (those go to the open-URL hub)
+/// and anything with a control character; a relative path is joined to the second launch's cwd.
+#[cfg(not(any(
+    feature = "qa-native",
+    feature = "bench-native",
+    feature = "dev-native"
+)))]
+fn file_paths_from_argv(argv: &[String], cwd: &str) -> Vec<PathBuf> {
+    argv.iter()
+        .skip(1)
+        .map(String::as_str)
+        .filter(|arg| {
+            !arg.is_empty()
+                && !arg.starts_with('-')
+                && !arg.chars().any(char::is_control)
+                && !rightkit_tauri_shell::open_url::is_url(arg)
+        })
+        .map(|arg| {
+            let path = PathBuf::from(arg);
+            if path.is_relative() && !cwd.is_empty() {
+                PathBuf::from(cwd).join(path)
+            } else {
+                path
+            }
+        })
+        .collect()
 }
 
 /// Finder, `open -a`, and macOS document handoff use an Apple open-document event, not argv.
@@ -73,7 +91,11 @@ pub fn register_open_url_handler(app: &AppHandle) {
         // Activate the process before focusing its window; set_focus alone does not reliably make a
         // background macOS application frontmost.
         crate::pdf_bench::activate_macos_foreground();
-        reveal_main_window(&app);
+        rightkit_tauri_shell::windows::reveal_with(
+            &app,
+            Some("main"),
+            rightkit_tauri_shell::lifecycle::RevealSource::Opened,
+        );
         let paths: Vec<PathBuf> = urls
             .iter()
             .filter_map(|url| tauri::Url::parse(url).ok())

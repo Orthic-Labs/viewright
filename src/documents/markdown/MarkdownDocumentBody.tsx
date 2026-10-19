@@ -108,7 +108,7 @@ export function MarkdownDocumentBody({
                           className="relative"
                         >
                           {devMode && !exportMode && (
-                            <span className="absolute -left-2 -top-2 z-10 rounded bg-copper/20 px-1.5 py-0.5 font-mono text-[10px] text-copper-hi">
+                            <span className="absolute -left-2 -top-2 z-10 rounded bg-copper/20 px-1.5 py-0.5 font-mono text-chrome-xs text-copper-hi">
                               {block.hit.kind} · {(block.hit.confidence * 100).toFixed(0)}%
                               {block.hit.forced ? " · forced" : ""}
                             </span>
@@ -119,7 +119,7 @@ export function MarkdownDocumentBody({
                     })}
                     {model.footnotes.size > 0 && (
                       <section className="mt-10 border-t border-line pt-4 text-sm text-muted">
-                        <div className="mb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-2">
+                        <div className="mb-2 font-mono text-chrome-xs uppercase tracking-[0.2em] text-muted-2">
                           Notes
                         </div>
                         <ol className="space-y-2">

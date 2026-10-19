@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import type { DocxHostToolbarContext } from "./eigenpalReact";
 import { useDocxCommandBridge } from "./useDocxCommandBridge";
-import { formatShortcut } from "../../platform";
+import { shortcutLabel } from "../../platform";
 import { DocumentToolbarSearch, type DocumentSearchMode } from "../DocumentToolbarFind";
 import { DocumentToolbarShell } from "../DocumentToolbarShell";
 
@@ -114,7 +114,7 @@ export function ViewRightDocxToolbar({
   // 8px under the row. Outline/zoom are merged into the one capsule. In Read only outline + zoom
   // remain (view-first).
   return (
-    <div className="no-print vr-chrome vr-document-toolbar relative z-30 flex-shrink-0 text-[11px] text-muted">
+    <div className="no-print vr-chrome vr-document-toolbar relative z-30 flex-shrink-0 text-chrome-xs text-muted">
       <DocBar>
         <div className="vr-capsule h-[42px] px-1">
           <DocumentToolbarShell
@@ -140,14 +140,14 @@ export function ViewRightDocxToolbar({
                 <Group>
                   <TBtn
                     label={<IconUndo />}
-                    title={`Undo (${formatShortcut("Ctrl+Z")})`}
+                    title={`Undo (${shortcutLabel("mod+z")})`}
                     onRun={cmd.undo}
                     disabled={!context.canUndo}
                     round
                   />
                   <TBtn
                     label={<IconRedo />}
-                    title={`Redo (${formatShortcut("Ctrl+Y")})`}
+                    title={`Redo (${shortcutLabel("mod+y")})`}
                     onRun={cmd.redo}
                     disabled={!context.canRedo}
                     round
@@ -169,7 +169,7 @@ export function ViewRightDocxToolbar({
                         role="menuitem"
                         aria-disabled="true"
                         tabIndex={-1}
-                        className="px-3 py-1 text-[11px] text-muted-2"
+                        className="px-3 py-1 text-chrome-xs text-muted-2"
                       >
                         No styles
                       </div>
@@ -243,7 +243,7 @@ export function ViewRightDocxToolbar({
                 <Group>
                   <TBtn
                     label="B"
-                    title={`Bold (${formatShortcut("Ctrl+B")})`}
+                    title={`Bold (${shortcutLabel("mod+b")})`}
                     bold
                     active={!!f.bold}
                     onRun={cmd.fmt("bold")}
@@ -252,7 +252,7 @@ export function ViewRightDocxToolbar({
                   />
                   <TBtn
                     label="I"
-                    title={`Italic (${formatShortcut("Ctrl+I")})`}
+                    title={`Italic (${shortcutLabel("mod+i")})`}
                     italic
                     active={!!f.italic}
                     onRun={cmd.fmt("italic")}
@@ -261,7 +261,7 @@ export function ViewRightDocxToolbar({
                   />
                   <TBtn
                     label="U"
-                    title={`Underline (${formatShortcut("Ctrl+U")})`}
+                    title={`Underline (${shortcutLabel("mod+u")})`}
                     underline
                     active={!!f.underline}
                     onRun={cmd.fmt("underline")}
@@ -513,7 +513,7 @@ export function ViewRightDocxToolbar({
             {/* Wave 2: Experimental chip at the end of the bar (per the redesign mockup). */}
             {!readOnly && (
               <span
-                className="mx-1 flex-shrink-0 select-none whitespace-nowrap rounded-full border border-line px-2 py-0.5 text-[10px] uppercase tracking-wide text-muted-2"
+                className="mx-1 flex-shrink-0 select-none whitespace-nowrap rounded-full border border-line px-2 py-0.5 text-chrome-xs uppercase tracking-wide text-muted-2"
                 title="The DOCX editor is experimental"
               >
                 Experimental
@@ -552,7 +552,7 @@ export function TableGridPicker({ onPick }: { onPick: (rows: number, cols: numbe
 
   return (
     <div role="group" aria-label="Insert table" className="px-2 py-1.5">
-      <div className="mb-1 text-center text-[11px] text-muted">
+      <div className="mb-1 text-center text-chrome-xs text-muted">
         {hover.r > 0 ? (
           <span className="font-mono">
             {hover.r} × {hover.c}

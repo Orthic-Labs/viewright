@@ -33,9 +33,47 @@ function key(documentId?: string): string {
   return documentId || "markdown:anonymous";
 }
 
+const PERSIST_KEY = "vr.markdown.tabState.v1";
+const PERSIST_MAX = 64;
+
+function readPersisted(): Record<string, MarkdownColdTabState> {
+  try {
+    const raw = localStorage.getItem(PERSIST_KEY);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : null;
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, MarkdownColdTabState>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Per-path scroll and caret that survives relaunch. Unlike the in-memory cold state it omits
+ *  renderedRevision (meaningless across processes). Best effort; failures are ignored. */
+export function persistMarkdownTabState(
+  documentId: string | undefined,
+  state: Omit<MarkdownColdTabState, "renderedRevision">,
+): void {
+  if (!documentId) return;
+  try {
+    const all = readPersisted();
+    delete all[documentId];
+    all[documentId] = state;
+    const keys = Object.keys(all);
+    for (const old of keys.slice(0, Math.max(0, keys.length - PERSIST_MAX))) delete all[old];
+    localStorage.setItem(PERSIST_KEY, JSON.stringify(all));
+  } catch {
+    /* ignore */
+  }
+}
+
 export function getMarkdownColdTabState(documentId?: string): MarkdownColdTabState | undefined {
   const id = key(documentId);
-  const state = states.get(id);
+  let state = states.get(id);
+  if (!state && documentId) {
+    const saved = readPersisted()[documentId];
+    if (saved && Number.isFinite(saved.scrollTop)) {
+      state = { scrollTop: saved.scrollTop, scrollLeft: saved.scrollLeft ?? 0, selection: saved.selection };
+    }
+  }
   if (state) {
     states.delete(id);
     states.set(id, state);
@@ -50,6 +88,7 @@ export function rememberMarkdownColdTabState(
   const id = key(documentId);
   states.delete(id);
   states.set(id, state);
+  persistMarkdownTabState(documentId, state);
   if (states.size > COLD_TAB_STATE_MAX) {
     const oldest = states.keys().next().value;
     if (oldest !== undefined) states.delete(oldest);

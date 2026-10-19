@@ -3,9 +3,9 @@
 // cross-platform Edit menu (Cut / Copy / Paste / Select all, plus Copy contents) on the actual document
 // surfaces — markdown preview, source/CodeMirror, DOCX, HTML, PDF text, images. Scoped by the
 // `[data-vr-content-plane]` marker so a right-click on the sidebar/toolbar still gets nothing.
-import { useCallback, useEffect, useRef, useState } from "react";
-import { MenuSeparator, compactMenuItemClass } from "./sidebar/SidebarPrimitives";
-import { floatingPanelStyle, useDismiss } from "@rightkit/platform-ui/headless";
+import { useCallback, useEffect, useState } from "react";
+import { ContextMenu, type MenuItem } from "@rightkit/react-shell/react";
+import { compactMenuItemClass } from "./sidebar/SidebarPrimitives";
 
 const EDITABLE_SELECTOR =
   '.cm-content, .ProseMirror, [contenteditable="true"], textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="button"])';
@@ -91,20 +91,6 @@ export function DocumentContextMenu({
   onClose: () => void;
   onCopyContents: (() => void) | null;
 }) {
-  const scrimRef = useRef<HTMLDivElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  // Escape closes from anywhere (window capture, no preventDefault, no stopPropagation). A mousedown
-  // or a context-menu gesture on the scrim closes at once; there is no exit animation here.
-  useDismiss(() => onClose(), {
-    outside: "mousedown",
-    container: panelRef,
-    backdrop: scrimRef,
-    outsideContextMenu: true,
-    preventDefault: false,
-    stopPropagation: false,
-    imeGuard: false,
-  });
-
   const items = documentMenuItems({
     editable: menu.editable,
     hasSelection: menu.hasSelection,
@@ -146,48 +132,37 @@ export function DocumentContextMenu({
         onCopyContents?.();
         break;
     }
-    onClose();
   };
 
-  const vw = typeof window !== "undefined" ? window.innerWidth : 1024;
-  const vh = typeof window !== "undefined" ? window.innerHeight : 768;
-  const position = floatingPanelStyle({
-    x: menu.x,
-    y: menu.y,
-    width: 176,
-    estimatedHeight: 260,
-    viewportWidth: vw,
-    viewportHeight: vh,
-  });
+  // The shell menu keeps the document selection (no focus steal, no mousedown default), handles
+  // arrows/Home/End/Enter/Space/Escape from the window, closes on scrim press or context-menu
+  // gesture, and fits itself to the viewport.
+  const menuItems: MenuItem[] = items.map((item) => ({
+    id: item.id,
+    label: item.label,
+    disabled: item.disabled,
+    separatorBefore: item.separatorBefore,
+    run: () => run(item.id),
+  }));
 
   return (
-    <>
-      <div ref={scrimRef} className="no-print fixed inset-0 z-[60]" />
-      {/* preventDefault on mousedown keeps the document selection alive while clicking an item —
-          otherwise the mousedown collapses it and Copy/Cut would grab nothing. onClick still fires. */}
-      <div
-        ref={panelRef}
-        role="menu"
-        aria-label="Document actions"
-        onMouseDown={(e) => e.preventDefault()}
-        className="vr-pop no-print fixed z-[61] overflow-x-hidden overflow-y-auto rounded-lg border border-line bg-panel-2 py-0.5 shadow-2xl"
-        style={position}
-      >
-        {items.map((item) => (
-          <div key={item.id}>
-            {item.separatorBefore && <MenuSeparator />}
-            <button
-              type="button"
-              role="menuitem"
-              disabled={item.disabled}
-              onClick={() => run(item.id)}
-              className={`${compactMenuItemClass}${item.disabled ? " cursor-default opacity-40 hover:bg-transparent" : ""}`}
-            >
-              {item.label}
-            </button>
-          </div>
-        ))}
-      </div>
-    </>
+    <ContextMenu
+      x={menu.x}
+      y={menu.y}
+      items={menuItems}
+      onClose={onClose}
+      label="Document actions"
+      width={176}
+      itemAs="button"
+      autoFocus={false}
+      showLead={false}
+      renderItem={(item) => item.label}
+      className="vr-pop no-print overflow-x-hidden rounded-lg border border-line bg-panel-2 py-0.5 shadow-2xl"
+      scrimClassName="no-print"
+      slots={{
+        item: `${compactMenuItemClass} [&.is-active]:bg-ink/50 [&.is-active]:text-paper [&.is-disabled]:cursor-default [&.is-disabled]:opacity-40 [&.is-disabled]:hover:bg-transparent`,
+        separator: "my-1 h-px bg-line",
+      }}
+    />
   );
 }

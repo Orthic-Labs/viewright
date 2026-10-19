@@ -2,7 +2,8 @@
 // Deterministic native benchmark launcher. Unlike `tauri dev`, this owns Vite, the built native
 // process, and their process trees explicitly, so a benchmark cannot disappear behind a CLI child.
 
-import { spawn, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
+import { spawnOwnedProcess, stopOwnedProcess } from "@rightkit/qa";
 import {
   chmodSync,
   copyFileSync,
@@ -95,48 +96,26 @@ export async function waitForHttpReady(
   throw new Error(`Timed out waiting for ${url}${lastError ? `: ${lastError.message}` : ""}`);
 }
 
+const ownedHandles = new WeakMap();
+
 export function spawnOwned(command, args, options = {}) {
-  return spawn(command, args, {
-    cwd: ROOT,
-    stdio: "inherit",
-    detached: process.platform !== "win32",
-    windowsHide: true,
-    ...options,
-  });
+  const { stdio = "inherit", cwd = ROOT, env, shell } = options;
+  const channels = Array.isArray(stdio) ? stdio : [stdio, stdio, stdio];
+  const handle = spawnOwnedProcess(command, args, { cwd, env, shell, stdio: "pipe" });
+  const child = handle.child;
+  ownedHandles.set(child, handle);
+  // The shared owner exposes only ignore|pipe; keep the old inherit behavior by forwarding.
+  if (channels[1] === "inherit") child.stdout?.pipe(process.stdout);
+  if (channels[2] === "inherit") child.stderr?.pipe(process.stderr);
+  if (channels[1] === "ignore") child.stdout?.resume();
+  if (channels[2] === "ignore") child.stderr?.resume();
+  return child;
 }
 
-export async function stopOwned(child, graceMs = 5_000) {
-  if (!child || child.pid == null) return;
-  if (process.platform === "win32") {
-    spawn("taskkill.exe", ["/PID", String(child.pid), "/T", "/F"], {
-      stdio: "ignore",
-      windowsHide: true,
-    });
-    return;
-  }
-  const signal = (name) => {
-    try {
-      process.kill(-child.pid, name);
-    } catch (error) {
-      // macOS can leave system-owned WebKit descendants in the app process group after the owned
-      // executable exits. EPERM means nothing signalable by this launcher remains in that group.
-      if (error?.code !== "ESRCH" && error?.code !== "EPERM") throw error;
-    }
-  };
-  const alive = () => {
-    try {
-      process.kill(-child.pid, 0);
-      return true;
-    } catch (error) {
-      if (error?.code === "ESRCH" || error?.code === "EPERM") return false;
-      throw error;
-    }
-  };
-  if (!alive()) return;
-  signal("SIGTERM");
-  const deadline = Date.now() + graceMs;
-  while (alive() && Date.now() < deadline) await sleep(100);
-  if (alive()) signal("SIGKILL");
+export async function stopOwned(child) {
+  const handle = child ? ownedHandles.get(child) : undefined;
+  if (!handle) return;
+  await stopOwnedProcess(handle);
 }
 
 function buildNativeBinary(env) {

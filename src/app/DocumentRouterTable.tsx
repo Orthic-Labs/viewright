@@ -64,6 +64,7 @@ function DocumentRouterTableImpl({
   onDocumentWheel,
   subscribeEdits,
   getEditSnapshot,
+  getExternalSeq,
   sourceViewStateRef,
   onTxtChange,
   onSave,
@@ -106,6 +107,7 @@ function DocumentRouterTableImpl({
   onDocumentWheel: (e: React.WheelEvent<HTMLDivElement>) => void;
   subscribeEdits: (path: string, cb: () => void) => () => void;
   getEditSnapshot: (path: string) => string | undefined;
+  getExternalSeq: (path: string) => number;
   /** App-owned source selection/scroll survives a dirty router shell + cold remount. */
   sourceViewStateRef: RefObject<Record<string, SourceEditorViewState>>;
   onTxtChange: (path: string, prevContent: string, text: string) => void;
@@ -262,6 +264,7 @@ function DocumentRouterTableImpl({
                   readEdit={effectiveReadEdit(doc)}
                   subscribeEdits={subscribeEdits}
                   getEditSnapshot={getEditSnapshot}
+                  getExternalSeq={getExternalSeq}
                   sourceViewStateRef={sourceViewStateRef}
                   onChange={(text) => onTxtChange(doc.path, doc.content, text)}
                   onSave={() => onSave(doc)}

@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { LegalGate, type LegalGateEligibilityBasis, type LegalGateTheme } from "@rightkit/legal-ui";
 import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
+import { isTauri } from "@rightkit/platform-ui";
 import { useSettings } from "../settings/settings";
 import {
   LEGAL_GATE_DOCUMENTS,
@@ -11,7 +12,7 @@ import {
 import { App } from "./App";
 import { useReadyShow } from "./useReadyShow";
 import { logError } from "../state/diagnostics";
-import { isBrowserQaMode } from "../state/tauriBridge";
+import { getShell, isBrowserQaMode } from "../state/tauriBridge";
 
 // Locked (Adrian, 2026-07-17): the gate is its own fixed 960x560 window, independent of whatever
 // size the user last left the main 1100x750 workspace at. See memory
@@ -38,13 +39,8 @@ const VIEWRIGHT_LEGAL_GATE_THEME: LegalGateTheme = {
   fontBody: "Geist, 'Hanken Grotesk', sans-serif",
 };
 
-/** True inside the Tauri webview; false in vite dev / browser QA where there is no native window. */
-function inTauri(): boolean {
-  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-}
-
 async function resizeWindow(width: number, height: number): Promise<void> {
-  if (!inTauri()) return;
+  if (!isTauri()) return;
   try {
     const win = getCurrentWindow();
     await win.setSize(new LogicalSize(width, height));
@@ -64,6 +60,9 @@ async function resizeWindow(width: number, height: number): Promise<void> {
   }
 }
 
+// The shell's `fullscreen` action only toggles, so leave fullscreen through the window API.
+const exitFullscreen = () => getCurrentWindow().setFullscreen(false);
+
 async function tryWindowAction(label: string, action: () => Promise<void>): Promise<void> {
   try {
     await action();
@@ -78,28 +77,28 @@ async function tryWindowAction(label: string, action: () => Promise<void>): Prom
 
 /** Put the first-run gate into its exact, fixed-size state before revealing the hidden window. */
 async function prepareLegalGateWindow(): Promise<void> {
-  if (!inTauri()) return;
-  const win = getCurrentWindow();
+  if (!isTauri()) return;
+  const win = getShell().window;
   // A prior native state (including macOS fullscreen) must not survive into the legal gate.
-  await tryWindowAction("legal-gate:fullscreen-exit-failed", () => win.setFullscreen(false));
-  await tryWindowAction("legal-gate:unmaximize-failed", () => win.unmaximize());
-  await tryWindowAction("legal-gate:resizable-failed", () => win.setResizable(false));
-  await tryWindowAction("legal-gate:maximizable-failed", () => win.setMaximizable(false));
+  await tryWindowAction("legal-gate:fullscreen-exit-failed", exitFullscreen);
+  await tryWindowAction("legal-gate:unmaximize-failed", () => win.do("unmaximize"));
+  await tryWindowAction("legal-gate:resizable-failed", () => getCurrentWindow().setResizable(false));
+  await tryWindowAction("legal-gate:maximizable-failed", () => getCurrentWindow().setMaximizable(false));
   await resizeWindow(GATE_WIDTH, GATE_HEIGHT);
 }
 
 /** Restore normal controls & maximize workspace before the accepted app shell mounts. */
 async function prepareWorkspaceWindow(): Promise<void> {
-  if (!inTauri()) return;
-  const win = getCurrentWindow();
-  await tryWindowAction("workspace:fullscreen-exit-failed", () => win.setFullscreen(false));
-  await tryWindowAction("workspace:resizable-failed", () => win.setResizable(true));
-  await tryWindowAction("workspace:maximizable-failed", () => win.setMaximizable(true));
-  await tryWindowAction("workspace:maximize-failed", () => win.maximize());
+  if (!isTauri()) return;
+  const win = getShell().window;
+  await tryWindowAction("workspace:fullscreen-exit-failed", exitFullscreen);
+  await tryWindowAction("workspace:resizable-failed", () => getCurrentWindow().setResizable(true));
+  await tryWindowAction("workspace:maximizable-failed", () => getCurrentWindow().setMaximizable(true));
+  await tryWindowAction("workspace:maximize-failed", () => win.do("maximize"));
 }
 
 async function destroyWindow(): Promise<void> {
-  if (!inTauri()) return;
+  if (!isTauri()) return;
   try {
     await getCurrentWindow().destroy();
   } catch {

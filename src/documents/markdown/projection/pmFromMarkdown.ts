@@ -359,7 +359,7 @@ function inlineContentFromMdast(
   if (node.type === "strong") return inlineChildren(node, withMark(marks, "strong"));
   if (node.type === "emphasis") return inlineChildren(node, withMark(marks, "em"));
   if (node.type === "delete") return inlineChildren(node, withMark(marks, "delete"));
-  if ((node as unknown as { type: string }).type === "mark")
+  if (["mark", "highlight"].includes((node as unknown as { type: string }).type))
     return inlineChildren(node, withMark(marks, "mark"));
   if (node.type === "link") {
     return inlineChildren(

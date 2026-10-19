@@ -21,7 +21,7 @@ export function SourceEditorToolbar({
   onToggleInvisibles: () => void;
 }) {
   return (
-    <div className="no-print vr-chrome vr-capsule-scroll flex min-h-9 min-w-0 flex-nowrap items-center gap-1 whitespace-nowrap px-1 text-[11px] text-muted">
+    <div className="no-print vr-chrome vr-capsule-scroll flex min-h-9 min-w-0 flex-nowrap items-center gap-1 whitespace-nowrap px-1 text-chrome-xs text-muted">
       <button
         type="button"
         title="Format source"

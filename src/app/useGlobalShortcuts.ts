@@ -1,4 +1,5 @@
 ﻿import { useEffect, useRef } from "react";
+import { isTypingTarget } from "@rightkit/react-shell";
 import { capabilitiesFor } from "../documents/capabilities";
 import type { LoadedDocument, SearchProvider } from "../documents/types";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
@@ -45,14 +46,6 @@ interface Options {
   findOpen: boolean;
   /** Toggle distraction-free reading (Ctrl+Shift+F) — hides sidebar + toolbars. */
   toggleDistractionFree: () => void;
-}
-
-// A focused editor/input owns its own typing keys — only modifier-driven shortcuts should preempt it,
-// not bare keys like "?" or "F3".
-function isTypingTarget(target: EventTarget | null): boolean {
-  const el = target as HTMLElement | null;
-  if (!el || typeof el.closest !== "function") return false;
-  return !!el.closest("input, textarea, select, [contenteditable='true'], .cm-editor");
 }
 
 // Global keyboard map. Modifier shortcuts: Ctrl/Cmd+N new, +O open, +Shift+P palette; +F find,
@@ -301,7 +294,15 @@ export function useGlobalShortcuts({
     const prevTab = () => latestRef.current.cycleTab(-1);
     window.addEventListener("viewright:next-tab", nextTab);
     window.addEventListener("viewright:prev-tab", prevTab);
+    // The crash screen's "Close tab" action (ErrorBoundary) asks the shell to close a tab through
+    // the same unsaved-guarded path as Ctrl+W.
+    const closeTab = (e: Event) => {
+      const path = (e as CustomEvent<{ path?: string }>).detail?.path;
+      if (path) latestRef.current.requestClose(path);
+    };
+    window.addEventListener("viewright:close-tab", closeTab);
     return () => {
+      window.removeEventListener("viewright:close-tab", closeTab);
       window.removeEventListener("keydown", h);
       window.removeEventListener("viewright:next-tab", nextTab);
       window.removeEventListener("viewright:prev-tab", prevTab);

@@ -98,16 +98,22 @@
     "scripts/qa-sidebar-native-e2e.mjs#runMacMarkdownMenuNative",
     "scripts/qa-html-session-e2e.mjs#runHtmlSessionDirtyModelE2E",
     "scripts/qa-html-session-e2e.mjs#runHtmlSubpageSavePendingE2E",
+    "scripts/qa-html-session-e2e.mjs#runHtmlSubpageReloadRaceE2E",
     "scripts/qa-html-session-e2e.mjs#runHtmlSubpageConflictKeepE2E",
+    "scripts/qa-html-session-e2e.mjs#runHtmlSubpageStaleMarkerE2E",
     "scripts/qa-html-session-e2e.mjs#runHtmlSiteRootNoticeE2E",
+    "scripts/qa-html-session-e2e.mjs#runHtmlInactiveTabPolicyE2E",
     "scripts/qa-html-authoring.mjs#runHtmlH1Lifecycle",
     "scripts/qa-block-edit-counts-e2e.mjs#runBlockEditEventCounts",
     "scripts/qa-html-lifecycle-e2e.mjs#runHtmlDraftCancelAndDone",
     "scripts/qa-html-lifecycle-e2e.mjs#runHtmlStaleUndoRefused",
+    "scripts/qa-html-lifecycle-e2e.mjs#runHtmlEditSourceKeepsModifiedDraft",
+    "scripts/qa-html-lifecycle-e2e.mjs#runHtmlLinkNavigationKeepsModifiedDraft",
     "scripts/qa-block-stress-e2e.mjs#runMixedBlockTabStress",
     "scripts/qa-drafts-native-e2e.mjs#runDraftQuitFlows",
     "scripts/qa-drafts-native-e2e.mjs#runDraftNativeInterrupts",
     "scripts/qa-drafts-native-e2e.mjs#runDraftNativeWriteRaces",
-    "scripts/qa-drafts-native-e2e.mjs#runDraftNativePdfSaves"
+    "scripts/qa-drafts-native-e2e.mjs#runDraftNativePdfSaves",
+    "scripts/qa-markdown-ime.mjs#runMarkdownIme"
   ]
 }

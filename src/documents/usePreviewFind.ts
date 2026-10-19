@@ -75,6 +75,7 @@ export function usePreviewFind({
       canReplace: false,
       supportsMatchCase: true,
       supportsWholeWord: true,
+      supportsRegex: true,
       find: (q, options) => {
         if (!q) {
           protocol.clear(iframeRef.current, sessionId);
