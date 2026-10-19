@@ -243,7 +243,7 @@ export async function runSettingsStoreMigrations(cdp, navigate) {
     for (const [seed, expected] of themeCases) {
       await reloadWithSettings(cdp, seed, `theme ${JSON.stringify(seed)}`);
       await openSettings(cdp, ui, "Editor");
-      await ui.click('button[aria-label="Spell check off"]');
+      await ui.click('button[title="Spell check off"]');
       await waitFor(
         cdp,
         "spell check saved",
@@ -1022,7 +1022,8 @@ export async function runNativeSettingsMirror(cdp, navigate) {
     },
   );
 
-  // Local storage wins: the mirror is never read and the local theme stays.
+  // The native document is authoritative: a different boot cache is replaced by it (read once), and
+  // the cache is rewritten from the document.
   await withNativeIpc(
     cdp,
     navigate,
@@ -1031,36 +1032,40 @@ export async function runNativeSettingsMirror(cdp, navigate) {
       responses: { settings_get: JSON.stringify({ themeId: "black-grey", ...MIGRATED }) },
     },
     async () => {
-      await mounted(cdp, "local wins");
-      await waitFor(cdp, "local theme applied", `document.documentElement.dataset.theme==='light'`);
-      await waitForAnimationFrames(cdp, "settle mirror decision", 10);
-      same(
-        await ipcCalls(cdp, "settings_get", true),
-        [],
-        "mirror must not be read when local exists",
-      );
-      receipts.localWins = true;
-
-      // Saves double-write: local storage immediately, mirror best-effort with the same payload.
-      await openSettings(cdp, ui, "Theme");
-      await ui.click('button[aria-label="Theme: Black & Grey"]');
+      await mounted(cdp, "native wins");
+      await waitFor(cdp, "native theme applied", `document.documentElement.dataset.theme==='dark'`);
       await waitFor(
         cdp,
-        "local save",
+        "cache replaced by native document",
         `JSON.parse(localStorage.getItem(${JSON.stringify(SETTINGS_KEY)})||"{}").themeId==="black-grey"`,
       );
+      same(
+        await ipcCalls(cdp, "settings_get", true),
+        [{ key: SETTINGS_KEY }],
+        "native document read once",
+      );
+      receipts.nativeWins = true;
+
+      // A save commits to the native document first; the boot cache follows with the same payload.
+      await openSettings(cdp, ui, "Theme");
+      await ui.click('button[aria-label="Theme: Paper"]');
       await waitFor(
         cdp,
-        "mirror save",
-        `window.__nativeHost.calls.some(c=>c.cmd==='settings_set'&&JSON.parse(c.args.value).themeId==='black-grey')`,
+        "native save",
+        `window.__nativeHost.calls.some(c=>c.cmd==='settings_set'&&JSON.parse(c.args.value).themeId==='viewright-paper')`,
+      );
+      await waitFor(
+        cdp,
+        "cache save",
+        `JSON.parse(localStorage.getItem(${JSON.stringify(SETTINGS_KEY)})||"{}").themeId==="viewright-paper"`,
       );
       const writes = await ipcCalls(cdp, "settings_set", true);
       assert(
         writes.at(-1).key === SETTINGS_KEY &&
-          JSON.parse(writes.at(-1).value).themeId === "black-grey",
-        `Mirror write drifted: ${JSON.stringify(writes.at(-1))}`,
+          JSON.parse(writes.at(-1).value).themeId === "viewright-paper",
+        `Native write drifted: ${JSON.stringify(writes.at(-1))}`,
       );
-      receipts.doubleWrite = true;
+      receipts.nativeCommitThenCache = true;
     },
   );
 
@@ -1075,6 +1080,27 @@ export async function runNativeSettingsMirror(cdp, navigate) {
       assert(await themePressed(cdp, "Auto"), "Default Auto theme must survive an empty mirror");
       same((await ipcCalls(cdp, "settings_get", true)).length, 1, "mirror consulted once");
       receipts.nullMirror = true;
+    },
+  );
+
+  // Boot cache: boot.js paints the last ink from localStorage before the bundle runs, even when the
+  // native document is empty (m10-boot-cache).
+  await withNativeIpc(
+    cdp,
+    navigate,
+    { settings: null, storage: { "vr.lastInk": "#123456" }, responses: { settings_get: null } },
+    async () => {
+      await mounted(cdp, "boot cache");
+      same(
+        await evaluateJson(
+          cdp,
+          "boot ink",
+          "document.documentElement.style.getPropertyValue('--vr-boot-bg')",
+        ),
+        "#123456",
+        "boot.js paints the cached ink",
+      );
+      receipts.bootCache = true;
     },
   );
 

@@ -365,10 +365,10 @@ function managedArtifactPaths(runId) {
   if (!existsSync(tmpRoot)) return [];
   const relative =
     process.platform === "darwin"
-      ? join("home", "Library", "Application Support", "ViewRightDev", "pdf-bench")
+      ? join("home", "Library", "Application Support", "Orthic Labs", "ViewRightDev", "pdf-bench")
       : process.platform === "win32"
-        ? join("home", "AppData", "Local", "ViewRightDev", "pdf-bench")
-        : join("home", ".local", "share", "ViewRightDev", "pdf-bench");
+        ? join("home", "AppData", "Local", "Orthic Labs", "ViewRightDev", "pdf-bench")
+        : join("home", ".local", "share", "Orthic Labs", "ViewRightDev", "pdf-bench");
   return readdirSync(tmpRoot, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .filter((entry) => existsSync(join(tmpRoot, entry.name, dirname(relative))))
@@ -594,6 +594,7 @@ function nativeArtifactRoot() {
       process.env.HOME ?? ".",
       "Library",
       "Application Support",
+      "Orthic Labs",
       "ViewRightDev",
       "pdf-bench",
     );
@@ -606,10 +607,11 @@ function nativeArtifactRoot() {
         : null);
     if (!localData)
       throw new Error("Cannot locate LOCALAPPDATA for native PDF benchmark artifacts");
-    return join(localData, "ViewRightDev", "pdf-bench");
+    return join(localData, "Orthic Labs", "ViewRightDev", "pdf-bench");
   }
   return join(
     process.env.XDG_DATA_HOME ?? join(process.env.HOME ?? ".", ".local", "share"),
+    "Orthic Labs",
     "ViewRightDev",
     "pdf-bench",
   );

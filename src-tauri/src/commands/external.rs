@@ -47,11 +47,10 @@ pub fn edit_image_external(path: String, broker: State<PathBroker>) -> Result<()
     #[cfg(target_os = "windows")]
     {
         if let Some(mspaint) = system_mspaint_path() {
-            if std::process::Command::new(&mspaint)
-                .arg(&path)
-                .spawn()
-                .is_ok()
-            {
+            let mut paint = rightkit_child_process::OwnedCommand::new(&mspaint);
+            paint.command_mut().arg(&path);
+            // Detached launch: Paint outlives the call and is never killed when the handle drops.
+            if paint.spawn_uncontained_detached().is_ok() {
                 return Ok(());
             }
         }

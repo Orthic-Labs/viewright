@@ -1,5 +1,7 @@
-import { useCallback } from "react";
-import { LegalGate, type LegalGateEligibilityBasis, type LegalGateTheme } from "@rightkit/legal-ui";
+import { useCallback, useMemo, useRef } from "react";
+import type { LegalGateTheme } from "@rightkit/legal-ui";
+import { Onboarding, type LegalReceiptPort, type LegalStepConfig } from "@rightkit/onboarding";
+import "@rightkit/onboarding/onboarding.css";
 import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
 import { isTauri } from "@rightkit/platform-ui";
 import { useSettings } from "../settings/settings";
@@ -7,7 +9,11 @@ import {
   LEGAL_GATE_DOCUMENTS,
   LEGAL_MATERIAL_SHA256,
   REQUIRED_LEGAL_ACCEPTANCE_VERSION,
+  createOnboardingSettingsBackend,
   legalAcceptanceCurrent,
+  legalReceiptFields,
+  legalReceiptRecord,
+  legalRecordCurrent,
 } from "../state/legal";
 import { App } from "./App";
 import { useReadyShow } from "./useReadyShow";
@@ -37,6 +43,16 @@ const VIEWRIGHT_LEGAL_GATE_THEME: LegalGateTheme = {
   accentContrast: "#FFFFFF",
   fontDisplay: "Tanker, 'Arial Narrow', sans-serif",
   fontBody: "Geist, 'Hanken Grotesk', sans-serif",
+};
+
+const LEGAL_STEP: LegalStepConfig = {
+  theme: VIEWRIGHT_LEGAL_GATE_THEME,
+  appName: "ViewRight",
+  trustLine: TRUST_LINE,
+  documents: LEGAL_GATE_DOCUMENTS,
+  agreementStatement: AGREEMENT_STATEMENT,
+  onQuit: () => void destroyWindow(),
+  wordmarkFontUrl: "/fonts/Tanker-400.woff2",
 };
 
 async function resizeWindow(width: number, height: number): Promise<void> {
@@ -136,37 +152,39 @@ export function AppRoot() {
   );
   useReadyShow(beforeShow);
 
+  // Stable ports: onboarding reloads when either identity changes, so they read the live settings
+  // through refs instead of closing over each render's values.
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  const updateRef = useRef(update);
+  updateRef.current = update;
+  const onboardingSettings = useMemo(() => createOnboardingSettingsBackend(), []);
+  const legalReceipt = useMemo<LegalReceiptPort>(
+    () => ({
+      read: () => legalReceiptRecord(settingsRef.current),
+      write: async (record) => {
+        // Restore native controls & maximize BEFORE settings swaps in <App/>, so app never mounts in
+        // fixed legal-gate state even for a single frame.
+        await prepareWorkspaceWindow();
+        updateRef.current(legalReceiptFields(record));
+      },
+    }),
+    [],
+  );
+
   if (!needsGate) return <App />;
 
-  const variant = settings.legalAcceptanceVersion ? "re-acceptance" : "first-run";
-
-  const handleAgree = async ({
-    eligibilityBasis,
-  }: {
-    eligibilityBasis: LegalGateEligibilityBasis;
-  }): Promise<void> => {
-    // Restore native controls & maximize BEFORE settings swaps in <App/>, so app never mounts in
-    // fixed legal-gate state even for a single frame.
-    await prepareWorkspaceWindow();
-    update({
-      legalAcceptanceVersion: REQUIRED_LEGAL_ACCEPTANCE_VERSION,
-      legalAcceptedAt: new Date().toISOString(),
-      legalEligibilityBasis: eligibilityBasis,
-      legalMaterialSha256: LEGAL_MATERIAL_SHA256,
-    });
-  };
-
+  // Onboarding's legal step comes first and wraps the shared LegalGate; with no further steps,
+  // accepting the receipt is the whole first run and the settings swap above mounts <App/>.
   return (
-    <LegalGate
-      theme={VIEWRIGHT_LEGAL_GATE_THEME}
-      appName="ViewRight"
-      trustLine={TRUST_LINE}
-      documents={LEGAL_GATE_DOCUMENTS}
-      agreementStatement={AGREEMENT_STATEMENT}
-      variant={variant}
-      onAgree={handleAgree}
-      onQuit={() => void destroyWindow()}
-      wordmarkFontUrl="/fonts/Tanker-400.woff2"
+    <Onboarding
+      settings={onboardingSettings}
+      legal={LEGAL_STEP}
+      legalReceipt={legalReceipt}
+      requiredVersion={REQUIRED_LEGAL_ACCEPTANCE_VERSION}
+      requiredDocumentsHash={LEGAL_MATERIAL_SHA256}
+      isAccepted={(state) => legalRecordCurrent(state.legalAcceptance)}
+      onComplete={() => {}}
     />
   );
 }

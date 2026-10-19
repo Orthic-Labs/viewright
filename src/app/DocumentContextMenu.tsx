@@ -1,5 +1,5 @@
 // Right-click menu for the document content plane. The app globally suppresses the raw WebView2
-// context menu (state/contextMenu.ts) so the chrome never shows browser junk; this restores a curated,
+// context menu (`blockNativeContextMenu`, installed in main.tsx) so the chrome never shows browser junk; this restores a curated,
 // cross-platform Edit menu (Cut / Copy / Paste / Select all, plus Copy contents) on the actual document
 // surfaces — markdown preview, source/CodeMirror, DOCX, HTML, PDF text, images. Scoped by the
 // `[data-vr-content-plane]` marker so a right-click on the sidebar/toolbar still gets nothing.

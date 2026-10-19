@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import { spawn, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
+import { spawnOwnedProcess, stopOwnedProcess } from "@rightkit/qa";
 import { launchChromeForTesting } from "@rightkit/qa-chrome";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -237,7 +238,8 @@ const docxCorpus = needsDocxCorpus
   ? await materializeDocxCorpus(join(QA_BUILD_DIR, "qa-docx-corpus"))
   : null;
 
-const vite = spawn(
+// Owned in its own process group: stopOwnedProcess signals the whole tree, so no preview grandchild outlives the run.
+const vite = spawnOwnedProcess(
   process.execPath,
   [
     resolve("node_modules/vite/bin/vite.js"),
@@ -253,20 +255,20 @@ const vite = spawn(
   {
     cwd: ROOT,
     env: { ...process.env, VITE_VIEWRIGHT_BROWSER_QA: "1" },
-    stdio: ["ignore", "pipe", "pipe"],
+    stdio: "pipe",
     windowsHide: true,
   },
 );
 const viteOut = [];
 const viteErr = [];
-vite.stdout.on("data", (chunk) => viteOut.push(chunk));
-vite.stderr.on("data", (chunk) => viteErr.push(chunk));
+vite.child.stdout.on("data", (chunk) => viteOut.push(chunk));
+vite.child.stderr.on("data", (chunk) => viteErr.push(chunk));
 
 async function runBrowserQa() {
   let browser = null;
   const stop = async (signal) => {
     await browser?.close().catch(() => {});
-    if (!vite.killed) vite.kill("SIGTERM");
+    await stopOwnedProcess(vite).catch(() => {});
     process.exit(signal === "SIGINT" ? 130 : 143);
   };
   const onInterrupt = () => void stop("SIGINT");
@@ -2748,7 +2750,7 @@ async function runBrowserQa() {
     writeFileSync(join(LOG_DIR, `vite-${appPort}.out.log`), Buffer.concat(viteOut));
     writeFileSync(join(LOG_DIR, `vite-${appPort}.err.log`), Buffer.concat(viteErr));
     await browser?.close().catch(() => {});
-    if (!vite.killed) vite.kill("SIGTERM");
+    await stopOwnedProcess(vite).catch(() => {});
     process.removeListener("SIGINT", onInterrupt);
     process.removeListener("SIGTERM", onTerminate);
   }

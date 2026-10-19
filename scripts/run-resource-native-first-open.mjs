@@ -99,11 +99,11 @@ export async function fingerprint(path) {
 
 export function artifactRoot() {
   if (process.platform === "darwin")
-    return join(homedir(), "Library", "Application Support", "ViewRightDev", "pdf-bench");
+    return join(homedir(), "Library", "Application Support", "Orthic Labs", "ViewRightDev", "pdf-bench");
   if (process.platform === "win32") {
     const localAppData = process.env.LOCALAPPDATA;
     if (!localAppData) throw new Error("LOCALAPPDATA is required on Windows");
-    return join(localAppData, "ViewRightDev", "pdf-bench");
+    return join(localAppData, "Orthic Labs", "ViewRightDev", "pdf-bench");
   }
   throw new Error("Native ViewRight collector supports macOS & Windows only");
 }

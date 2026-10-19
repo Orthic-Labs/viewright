@@ -151,6 +151,262 @@
       "reason": "rightkit_logs_write/collect/clear Tauri commands; rightkit-logs places these in the app layer. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#m1-logs-commands",
       "owner": "viewright",
       "date": "2026-10-19"
+    },
+    {
+      "capability": "logging",
+      "package": "rightkit-logs",
+      "path": "src-tauri/src/logs.rs",
+      "reason": "Tauri write/collect/clear commands; the shared command service is validated but unpublished. Four points: docs/rightkit-exceptions/M15.md#b1-logs-commands",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "logging",
+      "package": "@rightkit/logs",
+      "path": "src/state/diagnostics.ts",
+      "reason": "Persisted diagnostics ring; @rightkit/logs 0.1.5 has no createDiagnosticsRecorder. Four points: docs/rightkit-exceptions/M15.md#b2-renderer-ring",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "http-client",
+      "package": "rightkit-http",
+      "path": "src/state/updateLicense.ts",
+      "reason": "Webview fetch for the @rightkit/license SDK; rightkit-http is Rust-only. Four points: docs/rightkit-exceptions/M17.md#b1-webview-fetch",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "legal-onboarding",
+      "package": "@rightkit/legal",
+      "path": "src/state/legal.ts",
+      "reason": "Manifest-to-link projection with short titles and role exclusion; no published projection. Four points: docs/rightkit-exceptions/M14.md#m14-manifest-link-mapping",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "app-updates",
+      "package": "@rightkit/app-update",
+      "path": "src/state/persistedCheckCache.ts",
+      "reason": "Persisted last-known-good update check; createCheckGate is in-memory. Four points: docs/rightkit-exceptions/M18.md#m18-update-check-lkg-cache",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "app-updates",
+      "package": "@rightkit/app-update",
+      "path": "src/state/updateLicense.ts",
+      "reason": "Check/install flow with manual-download fallback; waits on RightKit live progress and independent auto-check. Four points: docs/rightkit-exceptions/M18.md#m18-update-flow-adapter",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "qa",
+      "package": "rightkit-qa",
+      "path": "src-tauri/qa-e2e/tests/common/mod.rs",
+      "reason": "accept_legal_gate: rightkit-qa 0.7.1 has no legal-gate helper. Four points: docs/rightkit-exceptions/M20.md#b1-legal-gate",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "qa",
+      "package": "rightkit-qa",
+      "path": "src-tauri/qa-e2e/tests/common/mod.rs",
+      "reason": "Scroll-into-view and path-suffix click in a virtualized tree; Control::click_until is selector-only. Four points: docs/rightkit-exceptions/M20.md#b2-scroll-and-suffix-click",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "qa",
+      "package": "@rightkit/qa",
+      "path": "scripts/qa-browser-functional-helpers.mjs",
+      "reason": "CDP gaps in @rightkit/qa 0.5.1 (dialogs, Fetch, evaluateOnNewDocument handle, heap, wheel, insertText, permissions, media). Four points: docs/rightkit-exceptions/M20.md#b3-cdp-gaps-in-browser-qa",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "M10",
+      "package": "rightkit-app-settings",
+      "path": "src-tauri/src/commands/settings.rs",
+      "reason": "SQLite rollback copy and explorer-key branches until read-back verification. Four points: docs/rightkit-exceptions/M10.md#m10-sqlite-rollback-copy",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "M11",
+      "package": "rightkit-credentials",
+      "path": "src-tauri/src/commands/license.rs",
+      "reason": "Typed licence record over Secret bytes. Four points: docs/rightkit-exceptions/M11.md#b1-license-record",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "M11",
+      "package": "rightkit-credentials",
+      "path": "src-tauri/src/commands/license.rs",
+      "reason": "Ephemeral backend for dev-control builds. Four points: docs/rightkit-exceptions/M11.md#b4-ephemeral-back-end",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "M12",
+      "package": "@rightkit/settings-ui",
+      "path": "src/settings/sections/UpdateLicenseBlock.tsx",
+      "reason": "No native lifecycle view or verify action in licenseSection 0.6.1. Four points: docs/rightkit-exceptions/M12.md#m12-update-license-block",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "M12",
+      "package": "rightkit-device",
+      "path": "src-tauri/src/native_license_adapter.rs",
+      "reason": "Legacy {\"id\"} device-slot codec (joint ruling 6). Four points: docs/rightkit-exceptions/M12.md#m12-legacy-device-codec",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "M12",
+      "package": "rightkit-license",
+      "path": "src-tauri/src/commands/license.rs",
+      "reason": "Refresh glue over judge_refresh_response. Four points: docs/rightkit-exceptions/M12.md#m12-refresh-transport",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "app-frame",
+      "package": "@rightkit/react-shell",
+      "path": "src/app/sidebar/SidebarRail.tsx",
+      "reason": "Collapsed 52px action rail; AppShell has no rail. Four points: docs/rightkit-exceptions/M2.md#m2-sidebar-rail",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "app-frame",
+      "package": "@rightkit/react-shell",
+      "path": "src/app/Sidebar.tsx",
+      "reason": "Drag-collapse, compact breakpoint, rail and lazy tree. Four points: docs/rightkit-exceptions/M2.md#m2-sidebar-column",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "titlebar-tabs",
+      "package": "@rightkit/react-shell",
+      "path": "src/app/tabs/TabStrip.tsx",
+      "reason": "No tab component in react-shell 0.7.1. Four points: docs/rightkit-exceptions/M2.md#m2-tab-strip",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "titlebar-tabs",
+      "package": "@rightkit/react-shell",
+      "path": "src/app/tabs/TabOverview.tsx",
+      "reason": "Tab overview card list; no tab component. Four points: docs/rightkit-exceptions/M2.md#m2-tab-strip",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "titlebar-tabs",
+      "package": "@rightkit/react-shell",
+      "path": "src/app/tabs/TabFuseCurves.tsx",
+      "reason": "Two-bottom-corner fuse; FuseCurves is one vertical edge. Four points: docs/rightkit-exceptions/M2.md#m2-tab-fuse-curves",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "popover",
+      "package": "@rightkit/react-shell",
+      "path": "src/documents/toolbarPrimitives.tsx",
+      "reason": "Focus-safe format-toolbar menus, Alt accelerators, colour grid. Four points: docs/rightkit-exceptions/M2.md#m2-format-toolbar-primitives",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "visual-skin",
+      "package": "@rightkit/react-shell",
+      "path": "src/styles/index.css",
+      "reason": "Locked ViewRight skin over structure-only shell CSS. Four points: docs/rightkit-exceptions/M2.md#m2-visual-skin",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "platform",
+      "package": "@rightkit/platform-ui",
+      "path": "src/platform.ts",
+      "reason": "Dev-only ?qaPlatform override; the /qa entry ships QA code in release. Four points: docs/rightkit-exceptions/M2.md#m2-platform-qa-override",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "M6",
+      "package": "rightkit-daemon",
+      "path": "src-tauri/src/app_paths.rs",
+      "reason": "Isolated cache dir for test/QA runs; daemon has no cache area. Four points: docs/rightkit-exceptions/M6.md#b1-cache-directory-kept-narrowed",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "M6",
+      "package": "rightkit-daemon",
+      "path": "src-tauri/src/app_paths.rs",
+      "reason": "Sidebar home folder, isolated under test; mode has no home concept. Four points: docs/rightkit-exceptions/M6.md#b2-home-folder-kept",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "M8",
+      "package": "rightkit-fs",
+      "path": "src-tauri/src/documents.rs",
+      "reason": "In-process keyed save lock; FileLock is cross-process file-based. Four points: docs/rightkit-exceptions/M8.md#b1-in-process-save-lock-kept",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "M10",
+      "package": "@rightkit/settings-ui",
+      "path": "src/settings/settings.tsx",
+      "reason": "Synchronous boot cache for first-paint ink and last settings; SettingsBackend.load is async. Four points: docs/rightkit-exceptions/M10.md#m10-boot-cache",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "M10",
+      "package": "@rightkit/settings-ui",
+      "path": "public/boot.js",
+      "reason": "Boot script paints vr.lastInk before the bundle (CSP script-src 'self'). Four points: docs/rightkit-exceptions/M10.md#m10-boot-cache",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "M10",
+      "package": "@rightkit/settings-ui",
+      "path": "src/settings/sections/DiagnosticsSection.tsx",
+      "reason": "Email-to-support handoff and renderer ring; diagnosticsSection has neither. Four points: docs/rightkit-exceptions/M10.md#m10-diagnostics-section",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "M2",
+      "package": "@rightkit/react-shell",
+      "path": "src/settings/AppearanceMenu.tsx",
+      "reason": "Auto plus four named themes with swatch and More settings row. Four points: docs/rightkit-exceptions/M2.md#m2-theme-picker",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "M2",
+      "package": "@rightkit/theme",
+      "path": "src/settings/settings.tsx",
+      "reason": "-rgb channel companions and unchanged-write diff; theme has no channel helper. Four points: docs/rightkit-exceptions/M2.md#m2-theme-rgb-channels",
+      "owner": "viewright",
+      "date": "2026-10-19"
+    },
+    {
+      "capability": "popover",
+      "package": "@rightkit/react-shell",
+      "path": "src/app/sidebar/SidebarPrimitives.tsx",
+      "reason": "Anchored panels (tab overview, Aa) must stay open while their own content scrolls; published Popover always dismisses on scroll and resize (popover.js:20). Four points: docs/rightkit-exceptions/M2.md#m2-anchored-panels",
+      "owner": "viewright",
+      "date": "2026-10-19"
     }
   ]
 }

@@ -1,96 +1,96 @@
+import { SegmentedControl } from "@rightkit/react-shell/react";
+import { SettingsGroup } from "@rightkit/settings-ui";
 import { useSettings } from "../settings";
-import { Section, Segmented } from "../SettingsPanelControls";
+import { onOff } from "./onOff";
 
 export function EditorSection() {
   const { settings, update, reset } = useSettings();
 
   return (
     <>
-      <Section title="Source size">
-        <Segmented
+      <SettingsGroup title="Source size">
+        <SegmentedControl
+          label="Source size"
           options={[
-            { id: "11", label: "small", ariaLabel: "Small source editor size (11px)" },
-            { id: "12", label: "normal", ariaLabel: "Normal source editor size (12px)" },
-            { id: "14", label: "large", ariaLabel: "Large source editor size (14px)" },
-            { id: "16", label: "x-large", ariaLabel: "Extra large source editor size (16px)" },
+            { value: "11", label: "small", title: "Small source editor size (11px)" },
+            { value: "12", label: "normal", title: "Normal source editor size (12px)" },
+            { value: "14", label: "large", title: "Large source editor size (14px)" },
+            { value: "16", label: "x-large", title: "Extra large source editor size (16px)" },
           ]}
           value={String(settings.sourceFontSizePx)}
           onChange={(v) => update({ sourceFontSizePx: Number(v) })}
         />
-      </Section>
+      </SettingsGroup>
 
-      <Section title="Motion" hint="System follows your OS reduced-motion setting.">
-        <Segmented
+      <SettingsGroup
+        title="Motion"
+        description="System follows your OS reduced-motion setting."
+      >
+        <SegmentedControl
+          label="Motion"
           options={[
-            { id: "system", label: "system", ariaLabel: "Motion follows system" },
-            { id: "reduce", label: "reduced", ariaLabel: "Reduce motion" },
-            { id: "full", label: "full", ariaLabel: "Full motion" },
+            { value: "system", label: "system", title: "Motion follows system" },
+            { value: "reduce", label: "reduced", title: "Reduce motion" },
+            { value: "full", label: "full", title: "Full motion" },
           ]}
           value={settings.motion}
-          onChange={(v) => update({ motion: v as "system" | "reduce" | "full" })}
+          onChange={(v) => update({ motion: v })}
         />
-      </Section>
+      </SettingsGroup>
 
-      <Section title="Spell check">
-        <Segmented
-          options={[
-            { id: "on", label: "on", ariaLabel: "Spell check on" },
-            { id: "off", label: "off", ariaLabel: "Spell check off" },
-          ]}
+      <SettingsGroup title="Spell check">
+        <SegmentedControl
+          label="Spell check"
+          options={onOff("Spell check")}
           value={settings.spellcheck ? "on" : "off"}
           onChange={(v) => update({ spellcheck: v === "on" })}
         />
-      </Section>
+      </SettingsGroup>
 
-      <Section title="Word wrap">
-        <Segmented
-          options={[
-            { id: "on", label: "on", ariaLabel: "Word wrap on" },
-            { id: "off", label: "off", ariaLabel: "Word wrap off" },
-          ]}
+      <SettingsGroup title="Word wrap">
+        <SegmentedControl
+          label="Word wrap"
+          options={onOff("Word wrap")}
           value={settings.wordWrap ? "on" : "off"}
           onChange={(v) => update({ wordWrap: v === "on" })}
         />
-      </Section>
+      </SettingsGroup>
 
-      <Section title="Format on save" hint="Reindent Markdown & HTML source when you save.">
-        <Segmented
-          options={[
-            { id: "on", label: "on", ariaLabel: "Format on save on" },
-            { id: "off", label: "off", ariaLabel: "Format on save off" },
-          ]}
+      <SettingsGroup
+        title="Format on save"
+        description="Reindent Markdown & HTML source when you save."
+      >
+        <SegmentedControl
+          label="Format on save"
+          options={onOff("Format on save")}
           value={settings.formatOnSave ? "on" : "off"}
           onChange={(v) => update({ formatOnSave: v === "on" })}
         />
-      </Section>
+      </SettingsGroup>
 
-      <Section
+      <SettingsGroup
         title="Safe Markdown HTML"
-        hint="Render only sanitized local HTML. Source remains unchanged."
+        description="Render only sanitized local HTML. Source remains unchanged."
       >
-        <Segmented
-          options={[
-            { id: "on", label: "on", ariaLabel: "Safe Markdown HTML on" },
-            { id: "off", label: "off", ariaLabel: "Safe Markdown HTML off" },
-          ]}
+        <SegmentedControl
+          label="Safe Markdown HTML"
+          options={onOff("Safe Markdown HTML")}
           value={settings.markdownSafeHtml ? "on" : "off"}
           onChange={(v) => update({ markdownSafeHtml: v === "on" })}
         />
-      </Section>
+      </SettingsGroup>
 
-      <Section
+      <SettingsGroup
         title="Auto save"
-        hint="Save file-backed edits after you pause. Untitled drafts wait for their first Save."
+        description="Save file-backed edits after you pause. Untitled drafts wait for their first Save."
       >
-        <Segmented
-          options={[
-            { id: "on", label: "on", ariaLabel: "Auto save on" },
-            { id: "off", label: "off", ariaLabel: "Auto save off" },
-          ]}
+        <SegmentedControl
+          label="Auto save"
+          options={onOff("Auto save")}
           value={settings.autoSave ? "on" : "off"}
           onChange={(v) => update({ autoSave: v === "on" })}
         />
-      </Section>
+      </SettingsGroup>
 
       <button
         type="button"

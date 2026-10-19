@@ -15,9 +15,11 @@
 //! `VIEWRIGHT_QA_BIN=<debug qa-native viewright>`, from the user's login session. The sqlite3 command-line
 //! tool is needed for the SQL checks; without it those checks are skipped and the file checks still run.
 //!
-//! The debug data directory comes from `dirs::data_dir()`, which on Windows is the known-folder API
-//! and ignores the QA home, so the scenario passes `RIGHTKIT_VIEWRIGHT_QA_DATA_DIR` (read by a debug
-//! qa-native build in `db_path()`, src/persistence.rs) to keep every run inside its workspace.
+//! The app resolves its data through rightkit-daemon test mode, not through the OS: `workspace::create`
+//! (app key "viewright") writes the `.rightkit-app.json` binding into the QA home and sets
+//! `RIGHTKIT_UNDER_TEST=1` plus `RIGHTKIT_QA_DATA_DIR=<home>`; the qa-native build validates that pair
+//! and keeps every store under `<home>/shared/apps/ViewRightDev`, which is where this scenario seeds
+//! `viewright.db`. A launch that lost either half refuses to start instead of reaching real data.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -26,11 +28,15 @@ use std::time::Duration;
 
 use rightkit_qa::control::{self, Control, LaunchSpec, Mode};
 use rightkit_qa::harness::{Harness, Scenario};
+use rightkit_qa::process;
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::{json, Value};
 
 mod common;
 use common::*;
+
+/// Longest a one-shot `sqlite3` call may run.
+const SQLITE_TIMEOUT: Duration = Duration::from_secs(30);
 
 const FAIL: Fail = Fail {
     label: "upgrade",
@@ -69,34 +75,20 @@ fn ensure(ctl: Option<&Control>, ok: bool, what: &str) {
     if !ok {
         panic!(
             "upgrade scenario failed at: {what}\napp log tail:\n{}",
-            ctl.map(|c| log_tail_lines(c, 40)).unwrap_or_default()
+            ctl.map(|c| c.log_tail(4096)).unwrap_or_default()
         );
     }
 }
 
-/// The directory the app is told to keep its data under (`RIGHTKIT_VIEWRIGHT_QA_DATA_DIR`). On
-/// macOS it is where `dirs::data_dir()` already points for the QA home; Windows resolves that
-/// through the known-folder API, so the key is what keeps the run away from the real database.
-fn qa_data_root(ws: &QaWorkspace) -> PathBuf {
-    if cfg!(target_os = "macos") {
-        ws.home.join("Library").join("Application Support")
-    } else {
-        ws.home.join("AppData").join("Roaming")
-    }
-}
-
-/// Where the app under test keeps `viewright.db` inside the scenario's data root: the root plus the
-/// app's namespace folder, `ViewRightDev` for a debug build and `ViewRight` for a release-profile
-/// build such as the dev bundle (src/app_paths.rs `app_data_namespace`). The profile is read from the
-/// path of the binary under test; `VIEWRIGHT_QA_DATA_NAMESPACE` overrides it.
+/// The app root of a test run: `<QA home>/shared/apps/<namespace>` (rightkit-daemon test mode: the
+/// suite is `<home>/shared`, the app root `<suite>/apps/<folder>`). The binary under test is always a
+/// `qa-native` build (qa-native.sh), which uses `ViewRightDev` wherever it sits; the folder is not
+/// readable from the staged binary's path (commit 04d06d39 seeded `ViewRight` while the app opened
+/// `ViewRightDev`). Only an explicit `VIEWRIGHT_QA_DATA_NAMESPACE` override selects another folder.
 fn data_dir(ws: &QaWorkspace) -> PathBuf {
-    // The binary under test is always a `qa-native` build (qa-native.sh), which uses `ViewRightDev`
-    // wherever it sits; the profile is not readable from its path since the QA binary is staged at
-    // a fixed path outside `target/debug` (commit 04d06d39), which seeded `ViewRight` while the app
-    // opened `ViewRightDev`. Only an explicit override selects another namespace.
     let namespace =
         std::env::var("VIEWRIGHT_QA_DATA_NAMESPACE").unwrap_or_else(|_| "ViewRightDev".to_string());
-    qa_data_root(ws).join(namespace)
+    ws.home.join("shared").join("apps").join(namespace)
 }
 
 /// One query through `rightkit_db::open_read_only`, run on a private copy of the database and its
@@ -233,12 +225,13 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
             String::new()
         };
         let sql = format!("PRAGMA foreign_keys=OFF;\n{schema}\nINSERT INTO settings_kv(key, value, updated_at) VALUES('qa.marker', 'kept', '2026-01-01');{extra}");
-        let out = Command::new("sqlite3")
-            .current_dir(&ws.home)
-            .arg(&db)
-            .arg(&sql)
-            .output()
-            .expect("build the schema seed");
+        // rightkit-qa's bounded runner: kills the child at the deadline instead of hanging the scenario.
+        let out = process::output_bounded(
+            Command::new("sqlite3").current_dir(&ws.home).arg(&db).arg(&sql),
+            SQLITE_TIMEOUT,
+        )
+        .expect("build the schema seed")
+        .expect("sqlite3 timed out building the schema seed");
         assert!(
             out.status.success(),
             "sqlite3 could not build the schema seed: {}",
@@ -283,10 +276,6 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
             (
                 "RIGHTKIT_VIEWRIGHT_QA_HOME".into(),
                 ws.home.to_string_lossy().into_owned(),
-            ),
-            (
-                "RIGHTKIT_VIEWRIGHT_QA_DATA_DIR".into(),
-                qa_data_root(&ws).to_string_lossy().into_owned(),
             ),
         ],
         startup_timeout: Duration::from_secs(120),
@@ -509,7 +498,10 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
 
 fn upgrade(h: &Harness) {
     h.scenario("database open upgrades forward and quarantines corruption", "fast", &[PLATFORM], |sc| {
-        let sqlite = Command::new("sqlite3").arg("-version").output().is_ok();
+        let sqlite = matches!(
+            process::output_bounded(Command::new("sqlite3").arg("-version"), SQLITE_TIMEOUT),
+            Ok(Some(_))
+        );
         if !sqlite {
             sc.note("sqlite3 is not installed: the SQL checks (versions, row counts) are skipped; file and launch checks still run");
         }

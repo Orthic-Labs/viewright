@@ -1,5 +1,7 @@
 import { LEGAL_ABOUT_LINKS } from "../../state/legal";
-import { AboutFrame, UpdatesPanel } from "../publishedSections";
+import { AboutFrame, LegalPanel, UpdatesPanel } from "../publishedSections";
+import { useSettings } from "../settings";
+import { openExternal } from "../../state/tauriBridge";
 import { UpdateLicenseBlock } from "./UpdateLicenseBlock";
 
 const footerLink = "text-copper-hi underline-offset-4 hover:underline";
@@ -39,21 +41,19 @@ const panels = (
 );
 
 export function AboutSection() {
+  const { settings } = useSettings();
   return (
     <div data-about-section className="flex h-full min-h-0 flex-col pr-9 text-sm text-muted">
       <AboutFrame card={brandCard} panels={panels} />
 
-      {/* Permanent legal links remain available after installer acceptance. */}
-      <div className="mt-3 border-t border-line pt-2 font-sans text-chrome-xs text-muted-2">
-        <p className="mb-1.5">Right Suite Desktop License v1.0</p>
-        <nav aria-label="Legal documents" className="flex flex-wrap gap-x-3 gap-y-1">
-          {LEGAL_ABOUT_LINKS.map((doc) => (
-            <a key={doc.url} className={footerLink} href={doc.url}>
-              {doc.title}
-            </a>
-          ))}
-        </nav>
-      </div>
+      {/* Permanent legal documents remain available after installer acceptance. */}
+      <p className="mt-3 font-sans text-chrome-xs text-muted-2">Right Suite Desktop License v1.0</p>
+      <LegalPanel
+        documents={LEGAL_ABOUT_LINKS}
+        acceptedAt={settings.legalAcceptedAt || null}
+        acceptedVersion={settings.legalAcceptanceVersion || null}
+        openExternal={openExternal}
+      />
     </div>
   );
 }

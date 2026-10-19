@@ -364,12 +364,15 @@ fn shell(h: &Harness) {
         std::os::unix::fs::symlink(".", big.join("loop")).expect("self link in big/");
         #[cfg(windows)]
         {
-            let made = std::process::Command::new("cmd")
-                .args(["/c", "mklink", "/J"])
-                .arg(big.join("loop"))
-                .arg(&big)
-                .output()
-                .expect("run mklink");
+            let made = rightkit_qa::process::output_bounded(
+                std::process::Command::new("cmd")
+                    .args(["/c", "mklink", "/J"])
+                    .arg(big.join("loop"))
+                    .arg(&big),
+                Duration::from_secs(30),
+            )
+            .expect("run mklink")
+            .expect("mklink timed out");
             assert!(made.status.success(), "self junction in big/: {}", String::from_utf8_lossy(&made.stderr));
         }
         let target = big.join("target.md");
@@ -384,8 +387,6 @@ fn shell(h: &Harness) {
                 ("RIGHTKIT_VIEWRIGHT_QA_OPEN".into(), target.to_string_lossy().into_owned()),
                 // Windows resolves Home through the known-folder API; point Locations at the QA home.
                 ("RIGHTKIT_VIEWRIGHT_QA_HOME".into(), ws.home.to_string_lossy().into_owned()),
-                // Every folder the app resolves (database, logs, WebView profile) stays in the QA home.
-                ("RIGHTKIT_VIEWRIGHT_QA_DATA_DIR".into(), ws.home.join("qa-data").to_string_lossy().into_owned()),
             ],
             startup_timeout: Duration::from_secs(120),
             label: "ViewRight".into(),

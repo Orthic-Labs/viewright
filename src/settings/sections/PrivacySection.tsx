@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { toast } from "@rightkit/platform-ui/headless";
 import { drainSessionSaves } from "../../app/useDocumentRuntimeEffects";
-import { ActionDialog } from "@rightkit/react-shell/react";
+import { ActionDialog, SegmentedControl } from "@rightkit/react-shell/react";
+import { SettingsGroup } from "@rightkit/settings-ui";
 import { DIALOG_SLOTS, cancelAction, dangerAction } from "../../app/chrome";
 import { purgeUserPaths } from "../../state/tauriBridge";
 import { clearAllDiagnostics, collectDiagnosticsText } from "../../state/diagnostics";
 import { useSettings } from "../settings";
-import { Section, Segmented } from "../SettingsPanelControls";
+import { onOff } from "./onOff";
 
 export function PrivacySection({ onHistoryPurged }: { onHistoryPurged?: () => void } = {}) {
   const { settings, update } = useSettings();
@@ -30,36 +31,32 @@ export function PrivacySection({ onHistoryPurged }: { onHistoryPurged?: () => vo
   };
   return (
     <>
-      <Section title="Session restore">
+      <SettingsGroup title="Session restore">
         <p className="mb-3 max-w-prose text-sm text-muted">
           Reopen file-backed tabs from the previous desktop session. Untitled scratch notes are
           still saved locally as drafts.
         </p>
-        <Segmented
-          options={[
-            { id: "on", label: "on", ariaLabel: "Session restore on" },
-            { id: "off", label: "off", ariaLabel: "Session restore off" },
-          ]}
+        <SegmentedControl
+          label="Session restore"
+          options={onOff("Session restore")}
           value={settings.restoreSession ? "on" : "off"}
           onChange={(v) => update({ restoreSession: v === "on" })}
         />
-      </Section>
-      <Section title="Diagnostic log">
+      </SettingsGroup>
+      <SettingsGroup title="Diagnostic log">
         <p className="mb-3 max-w-prose text-sm text-muted">
           ViewRight keeps a small local log of loads, document timings, and errors to help diagnose
           a crash or stuck launch. It is stored only on this device and is never sent anywhere. You
           can turn it off, copy it, or clear what’s stored now.
         </p>
-        <Segmented
-          options={[
-            { id: "on", label: "on", ariaLabel: "Diagnostics on" },
-            { id: "off", label: "off", ariaLabel: "Diagnostics off" },
-          ]}
+        <SegmentedControl
+          label="Diagnostic log"
+          options={onOff("Diagnostics")}
           value={settings.diagnostics ? "on" : "off"}
           onChange={(v) => update({ diagnostics: v === "on" })}
         />
-      </Section>
-      <Section title="Stored data">
+      </SettingsGroup>
+      <SettingsGroup title="Stored data">
         <button
           type="button"
           onClick={() => {
@@ -92,7 +89,7 @@ export function PrivacySection({ onHistoryPurged }: { onHistoryPurged?: () => vo
         </button>
         {copied && <span className="ml-3 font-mono text-xs text-copper-hi">copied</span>}
         {cleared && <span className="ml-3 font-mono text-xs text-copper-hi">cleared</span>}
-      </Section>
+      </SettingsGroup>
       {confirmPurge && (
         <ActionDialog
           title="Clear all history?"

@@ -190,11 +190,15 @@ export async function fileFingerprint(path: string): Promise<FileFingerprint | n
   }
 }
 
-/** Whether the session fell back to an in-memory database (nothing persists this session). */
-export async function getPersistenceDegraded(): Promise<boolean> {
-  if (!inTauri()) return false;
-  const status = await invoke<{ degraded: boolean }>("persistence_status");
-  return status.degraded === true;
+/**
+ * What opening the local database had to do. `degraded` is false for a normal open. When true,
+ * `quarantinedTo` is where the unreadable database was kept (original bytes intact) before a fresh
+ * one replaced it. There is no in-memory fallback: a database that cannot open ends startup.
+ */
+export async function getPersistenceStatus(): Promise<{ degraded: boolean; quarantinedTo: string | null }> {
+  if (!inTauri()) return { degraded: false, quarantinedTo: null };
+  const status = await invoke<{ degraded: boolean; quarantined_to?: string | null }>("persistence_status");
+  return { degraded: status.degraded === true, quarantinedTo: status.quarantined_to ?? null };
 }
 
 export async function getInitialOpenPaths(): Promise<string[]> {
@@ -873,8 +877,28 @@ export async function clearSetupRecovery(): Promise<void> {
   await getShell().recovery.clear();
 }
 
-/** SQLite mirror read for durable settings (V-I). Returns null outside Tauri, when the key has
- *  never been written, or on any bridge failure — callers treat null as "nothing to hydrate from". */
+/** Key of the settings document inside the native settings commands (`settings_get` / `settings_set`). */
+export const SETTINGS_DOCUMENT_KEY = "vr.settings.v1";
+
+/** Read the durable settings document (the `rightkit-app-settings` file behind `settings_get`).
+ *  Resolves null outside Tauri and when nothing has ever been saved. A native failure (refused,
+ *  unreadable or corrupt store) rejects, so the caller can show it and refuse to overwrite data it
+ *  could not read. */
+export async function loadSettingsDocument(): Promise<string | null> {
+  if (!inTauri()) return null;
+  return await invoke<string | null>("settings_get", { key: SETTINGS_DOCUMENT_KEY });
+}
+
+/** Commit the whole settings document through `settings_set`. Rejects when the native commit fails;
+ *  a no-op outside Tauri (browser QA keeps only the boot cache). */
+export async function saveSettingsDocument(value: string): Promise<void> {
+  if (!inTauri()) return;
+  await invoke("settings_set", { key: SETTINGS_DOCUMENT_KEY, value });
+}
+
+/** Generic key read through the native settings table. Only the explorer record (m10-explorer-keys)
+ *  uses it; the settings document goes through `loadSettingsDocument`. Null outside Tauri, for an
+ *  unwritten key, or on a bridge failure. */
 export async function getSettingsMirror(key: string): Promise<string | null> {
   if (!inTauri()) return null;
   try {
@@ -884,14 +908,13 @@ export async function getSettingsMirror(key: string): Promise<string | null> {
   }
 }
 
-/** SQLite mirror write for durable settings (V-I). Fire-and-forget from the caller's perspective —
- *  swallow failures so a mirror write never blocks or breaks the synchronous localStorage path. */
+/** Generic key write for the explorer record (see `getSettingsMirror`). Best effort. */
 export async function setSettingsMirror(key: string, value: string): Promise<void> {
   if (!inTauri()) return;
   try {
     await invoke("settings_set", { key, value });
   } catch {
-    /* best-effort mirror only */
+    /* best-effort: the explorer record is a convenience cache */
   }
 }
 

@@ -734,9 +734,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-qa"
-version = "0.7.0"
+version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bb4c7f00a03e412cc82ecd032fe16fc4c955eb5a8ca0f6ca4ccbe66f1f1a3b7b"
+checksum = "dfc649079275c505dabef3e2edf291d33d37d5fb1cc08d5c5586e32d4d3e8dc7"
 dependencies = [
  "getrandom",
  "png",

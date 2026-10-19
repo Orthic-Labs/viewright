@@ -14,12 +14,15 @@ import { Gear } from "@phosphor-icons/react/dist/icons/Gear";
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/icons/MagnifyingGlass";
 import { Palette } from "@phosphor-icons/react/dist/icons/Palette";
 import { FolderOpen } from "@phosphor-icons/react/dist/icons/FolderOpen";
+import { IconButton } from "@rightkit/react-shell/react";
 import { AppearanceMenu } from "../../settings/AppearanceMenu";
 import type { SidebarProps } from "../Sidebar";
 import { PanelIcon, PlusIcon } from "./SidebarIcons";
-import { HeaderBtn } from "./SidebarPrimitives";
 import { NewOpenMenu } from "./SidebarMenus";
 import { ExplorerSections } from "./explorer/ExplorerSections";
+
+const HEADER_BTN =
+  "vr-press vr-focus flex h-7 min-w-7 items-center justify-center rounded px-1 font-sans text-xs text-muted hover:bg-ink/40 hover:text-paper";
 
 export function SidebarExpandedPanel({
   activePath,
@@ -82,9 +85,9 @@ export function SidebarExpandedPanel({
         className="relative flex h-[52px] items-center justify-end gap-1 px-3"
       >
         {titlebarSlot && <div className="mr-auto flex min-w-0 items-center">{titlebarSlot}</div>}
-        <HeaderBtn title="Collapse sidebar" onClick={() => setOpen(false)}>
+        <IconButton label="Collapse sidebar" onClick={() => setOpen(false)} className={HEADER_BTN}>
           <PanelIcon />
-        </HeaderBtn>
+        </IconButton>
       </div>
 
       {/* Slim action row (mockup .s-actions): New button (formats + Open file… menu) + search +
@@ -102,21 +105,19 @@ export function SidebarExpandedPanel({
           <PlusIcon /> New
         </button>
         <span className="flex-1" />
-        <button
+        <IconButton
           ref={searchButtonRef}
-          type="button"
-          title="Search documents"
-          aria-label="Search documents"
+          label="Search documents"
           aria-expanded={searchOpen}
           aria-controls="vr-sidebar-document-search"
           className="vr-press vr-focus flex h-7 min-w-7 items-center justify-center rounded px-1 text-muted hover:bg-ink/40 hover:text-paper"
           onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
         >
           <MagnifyingGlass size={14} weight="regular" />
-        </button>
-        <HeaderBtn title="Open file…" onClick={onOpenDialog}>
+        </IconButton>
+        <IconButton label="Open file…" onClick={onOpenDialog} className={HEADER_BTN}>
           <FolderOpen size={14} weight="regular" />
-        </HeaderBtn>
+        </IconButton>
       </div>
       {plusOpen && (
         <NewOpenMenu
@@ -161,14 +162,13 @@ export function SidebarExpandedPanel({
             }}
             className="min-w-0 flex-1 bg-transparent py-1.5 font-sans text-xs text-paper outline-none placeholder:text-muted"
           />
-          <button
-            type="button"
-            aria-label="Close document search"
+          <IconButton
+            label="Close document search"
             onClick={closeSearch}
             className="vr-focus flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted hover:text-paper"
           >
             <X size={12} />
-          </button>
+          </IconButton>
         </div>
       )}
 
@@ -196,23 +196,19 @@ export function SidebarExpandedPanel({
           View<span className="text-copper">Right</span>
         </span>
         <div className="flex items-center gap-1">
-          <button
-            type="button"
+          <IconButton
+            label="Settings"
             onClick={onOpenSettings}
-            title="Settings"
-            aria-label="Settings"
             data-vr-tooltip="Settings"
             data-vr-tooltip-side="top"
             className="vr-icon-tooltip vr-press vr-focus flex h-8 w-8 items-center justify-center rounded text-muted hover:bg-ink/40 hover:text-paper"
           >
             <Gear size={14} weight="regular" />
-          </button>
-          <button
-            type="button"
+          </IconButton>
+          <IconButton
             ref={themeButtonRef}
+            label="Theme"
             onClick={() => setAppearanceOpen((o) => !o)}
-            title="Theme"
-            aria-label="Theme"
             aria-haspopup="dialog"
             aria-expanded={appearanceOpen}
             data-vr-tooltip="Theme"
@@ -220,7 +216,7 @@ export function SidebarExpandedPanel({
             className="vr-icon-tooltip vr-press vr-focus flex h-8 w-8 items-center justify-center rounded text-muted hover:bg-ink/40 hover:text-paper"
           >
             <Palette size={14} weight="regular" />
-          </button>
+          </IconButton>
         </div>
         {appearanceOpen && (
           <AppearanceMenu

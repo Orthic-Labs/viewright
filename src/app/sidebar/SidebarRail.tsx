@@ -2,6 +2,7 @@
 // actions never move into the tab strip. Top: expand, New (format/open menu), Recent. Middle:
 // pinned files (one tap opens). Bottom: Settings. Open documents stay in the titlebar tabs.
 import { useRef, useState, type ReactNode } from "react";
+import { IconButton } from "@rightkit/react-shell/react";
 import { Gear } from "@phosphor-icons/react/dist/icons/Gear";
 import { FolderSimple } from "@phosphor-icons/react/dist/icons/FolderSimple";
 import { FileTypeIcon } from "../../documents/FileTypeIcon";
@@ -141,11 +142,9 @@ function RailButton({
   children: ReactNode;
 }) {
   return (
-    <button
-      type="button"
+    <IconButton
+      label={label}
       onClick={(event) => onClick(event.currentTarget)}
-      title={label}
-      aria-label={label}
       aria-expanded={expanded}
       aria-current={current ? "page" : undefined}
       data-vr-tooltip={label}
@@ -155,6 +154,6 @@ function RailButton({
       }`}
     >
       {children}
-    </button>
+    </IconButton>
   );
 }

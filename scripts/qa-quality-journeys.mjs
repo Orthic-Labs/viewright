@@ -313,14 +313,14 @@ export async function runQualityJourneys(cdp, navigate, { onlyHtmlFind = false }
       `!!document.querySelector('${ACTIVE} [aria-label="Markdown Hybrid editor"]')`,
     );
     await settings("Editor");
-    await ui.click('button[aria-label="Spell check off"]');
-    await ui.click('button[aria-label="Large source editor size (14px)"]');
+    await ui.click('button[title="Spell check off"]');
+    await ui.click('button[title="Large source editor size (14px)"]');
     await settings("Privacy");
-    await ui.click('button[aria-label="Session restore off"]');
+    await ui.click('button[title="Session restore off"]');
     await settings("About");
     await ui.click('[role="switch"][aria-label="Automatic update checks"]');
     await settings("Typography");
-    await ui.click('button[aria-label="High reading contrast"]');
+    await ui.click('button[title="High reading contrast"]');
     await closeSettings();
     await route("md");
     if (
@@ -355,19 +355,19 @@ export async function runQualityJourneys(cdp, navigate, { onlyHtmlFind = false }
     await waitFor(
       cdp,
       "restored editor choices selected",
-      `document.querySelector('button[aria-label="Spell check off"]')?.classList.contains('bg-panel-2') && document.querySelector('button[aria-label="Large source editor size (14px)"]')?.classList.contains('bg-panel-2')`,
+      `document.querySelector('button[title="Spell check off"]')?.getAttribute('aria-checked')==='true' && document.querySelector('button[title="Large source editor size (14px)"]')?.getAttribute('aria-checked')==='true'`,
     );
     await settings("Privacy");
     await waitFor(
       cdp,
       "restored privacy choice selected",
-      `document.querySelector('button[aria-label="Session restore off"]')?.classList.contains('bg-panel-2')`,
+      `document.querySelector('button[title="Session restore off"]')?.getAttribute('aria-checked')==='true'`,
     );
     await settings("Typography");
     await waitFor(
       cdp,
       "restored contrast choice selected",
-      `document.querySelector('button[aria-label="High reading contrast"]')?.classList.contains('bg-panel-2')`,
+      `document.querySelector('button[title="High reading contrast"]')?.getAttribute('aria-checked')==='true'`,
     );
     await closeSettings();
     await ui.click('button[aria-label="Show raw Markdown source"]');
@@ -386,7 +386,7 @@ export async function runQualityJourneys(cdp, navigate, { onlyHtmlFind = false }
       const themeRows = await evaluateJson(
         cdp,
         "theme controls actual bounds",
-        `(() => {const rows=[...document.querySelectorAll('[data-theme-row]')];const parent=document.querySelector('[data-settings-body]').getBoundingClientRect();return rows.map(el=>{const r=el.getBoundingClientRect();return {name:el.dataset.themeRow,left:r.left,right:r.right,top:r.top,bottom:r.bottom,inside:r.left>=parent.left&&r.right<=parent.right,width:r.width};});})()`,
+        `(() => {const rows=[...document.querySelectorAll('[data-theme-row]')];const parent=document.querySelector('[data-settings-shell] .rk-settings__body').getBoundingClientRect();return rows.map(el=>{const r=el.getBoundingClientRect();return {name:el.dataset.themeRow,left:r.left,right:r.right,top:r.top,bottom:r.bottom,inside:r.left>=parent.left&&r.right<=parent.right,width:r.width};});})()`,
       );
       if (
         themeRows.length !== 3 ||
@@ -395,7 +395,7 @@ export async function runQualityJourneys(cdp, navigate, { onlyHtmlFind = false }
       )
         throw new Error(`Theme controls overlap/clip: ${JSON.stringify(themeRows)}`);
       await settings("Typography");
-      const contrast = await renderedContrast(cdp, 'button[aria-label="High reading contrast"]');
+      const contrast = await renderedContrast(cdp, 'button[title="High reading contrast"]');
       if (contrast.ratio < 4.5)
         throw new Error(
           `${theme} selected reading control contrast fails: ${JSON.stringify(contrast)}`,

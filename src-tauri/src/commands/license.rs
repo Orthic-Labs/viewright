@@ -6,7 +6,7 @@ use std::{
 
 #[cfg(vr_stores_ephemeral)]
 use rightkit_credentials::MemoryBackend;
-use rightkit_credentials::{Backend, Config, Interaction, Namespace, Secret, Store, WindowsTarget};
+use rightkit_credentials::{Backend, Config, Namespace, Store, WindowsTarget};
 use rightkit_device::{NoopHook, SecureService, SecureStore, StorageError};
 use rightkit_license::{
     AntiRollbackClock, ClockDecodeError, ClockError, ClockState, ClosureClockStore,
@@ -133,15 +133,17 @@ static EPHEMERAL_CLOCK: LazyLock<MemoryClockStore> = LazyLock::new(MemoryClockSt
 /// process-wide in-memory back end.
 ///
 /// Release builds compile only the keychain. Debug and legacy automation builds compile only the
-/// in-memory back end. A `dev-control` build compiles both and `test_mode::select` chooses per
+/// in-memory back end. A `dev-control` build compiles both and `app_paths::is_test_run` chooses per
 /// call from the decision made at start: the real keychain unless the process runs in test mode.
 fn memory_backend() -> Option<Arc<dyn Backend>> {
     #[cfg(all(vr_stores_keychain, vr_stores_ephemeral))]
     {
-        crate::test_mode::select(
-            || None,
-            || Some(MemoryBackend::process_wide() as Arc<dyn Backend>),
-        )
+        // A unit-test binary always takes the in-memory side, so it can never reach the keychain.
+        if cfg!(test) || crate::app_paths::is_test_run() {
+            Some(MemoryBackend::process_wide() as Arc<dyn Backend>)
+        } else {
+            None
+        }
     }
     #[cfg(all(vr_stores_keychain, not(vr_stores_ephemeral)))]
     {
@@ -165,29 +167,40 @@ fn clock_in_memory() -> bool {
 
 impl SecureStore<StoredUpdateLicense> for LicenseStore {
     fn get(&self) -> Result<Option<StoredUpdateLicense>, String> {
-        match secure_get(entry(), USER, "update license")? {
-            Some(raw) => serde_json::from_str(&raw)
-                .map(Some)
-                .map_err(|error| format!("stored update license is malformed: {error}")),
-            None => Ok(None),
-        }
+        let secret = license_store(SERVICE)?
+            .interactive()
+            .get(USER)
+            .map_err(|error| {
+                format!("could not read update license from secure storage: {error}")
+            })?;
+        let Some(secret) = secret else {
+            return Ok(None);
+        };
+        let raw = secret.expose_str().map_err(|error| {
+            format!("could not read update license from secure storage: {error}")
+        })?;
+        serde_json::from_str(raw)
+            .map(Some)
+            .map_err(|error| format!("stored update license is malformed: {error}"))
     }
 
     fn set(&self, value: &StoredUpdateLicense) -> Result<(), String> {
         let raw = serde_json::to_string(value)
             .map_err(|error| format!("could not serialize update license: {error}"))?;
-        secure_set(entry(), USER, &raw, "update license")
+        license_store(SERVICE)?
+            .interactive()
+            .set_str(USER, &raw)
+            .map_err(|error| format!("could not save update license to secure storage: {error}"))
     }
 
     fn delete(&self) -> Result<(), String> {
-        secure_delete(entry(), USER, "update license")
-    }
-}
-
-fn keyring_message(error: ViewRightError) -> String {
-    match error {
-        ViewRightError::Keyring(message) => message,
-        other => other.to_string(),
+        license_store(SERVICE)?
+            .interactive()
+            .delete(USER)
+            .map(|_| ())
+            .map_err(|error| {
+                format!("could not remove update license from secure storage: {error}")
+            })
     }
 }
 
@@ -195,68 +208,36 @@ fn storage_error(error: StorageError) -> ViewRightError {
     ViewRightError::Keyring(error.message)
 }
 
-/// Opens the credential store under the app's frozen service name. Windows items keep the
-/// `{account}.{service}` target that the previous `keyring` backend wrote, so existing entries
-/// read in place. Interactive so a Keychain access prompt can still be answered by the user.
-fn secure_store(service: &str, what: &str) -> Result<Store, ViewRightError> {
-    open_secure_store(service, what, Interaction::Interactive)
-}
-
-fn open_secure_store(
-    service: &str,
-    what: &str,
-    interaction: Interaction,
-) -> Result<Store, ViewRightError> {
+/// The credential store for one frozen ViewRight service name. Windows items keep the
+/// `{account}.{service}` target the previous `keyring` backend wrote, so existing entries read in
+/// place. The store is non-interactive; callers that may answer a Keychain prompt call
+/// `.interactive()`. The only app logic here is the ephemeral back end of dev-control and test
+/// builds (docs/rightkit-exceptions/M11.md#b4-ephemeral-back-end).
+fn license_store(service: &str) -> Result<Store, String> {
     let namespace = Namespace::new(service)
-        .map_err(|error| ViewRightError::Keyring(format!("could not open secure {what}: {error}")))?
+        .map_err(|error| format!("could not open secure storage for {service}: {error}"))?
         .windows_target(WindowsTarget::KeyringCompat);
-    let mut config = Config::new(namespace).interaction(interaction);
+    let mut config = Config::new(namespace);
     if let Some(backend) = memory_backend() {
         config = config.backend(backend);
     }
     Ok(Store::open(config))
 }
 
-fn secure_get(
-    store: Result<Store, ViewRightError>,
-    account: &str,
-    what: &str,
-) -> Result<Option<String>, String> {
-    let store = store.map_err(keyring_message)?;
-    match store.get(account) {
-        Ok(Some(secret)) => secret
-            .expose_str()
-            .map(|raw| Some(raw.to_owned()))
-            .map_err(|error| format!("could not read {what} from secure storage: {error}")),
-        Ok(None) => Ok(None),
-        Err(error) => Err(format!(
-            "could not read {what} from secure storage: {error}"
-        )),
+/// Reads and decodes the clock record through `store`.
+fn read_clock_record(store: &Store) -> Result<Option<ClockState>, String> {
+    let secret = store
+        .get(CLOCK_USER)
+        .map_err(|error| format!("could not read license clock from secure storage: {error}"))?;
+    match secret {
+        Some(secret) => {
+            let raw = secret.expose_str().map_err(|error| {
+                format!("could not read license clock from secure storage: {error}")
+            })?;
+            decode_license_clock(raw).map(Some)
+        }
+        None => Ok(None),
     }
-}
-
-fn secure_set(
-    store: Result<Store, ViewRightError>,
-    account: &str,
-    raw: &str,
-    what: &str,
-) -> Result<(), String> {
-    store
-        .map_err(keyring_message)?
-        .set(account, &Secret::from_string(raw))
-        .map_err(|error| format!("could not save {what} to secure storage: {error}"))
-}
-
-fn secure_delete(
-    store: Result<Store, ViewRightError>,
-    account: &str,
-    what: &str,
-) -> Result<(), String> {
-    store
-        .map_err(keyring_message)?
-        .delete(account)
-        .map(|_| ())
-        .map_err(|error| format!("could not remove {what} from secure storage: {error}"))
 }
 
 fn secure_update_license_get_inner() -> Result<Option<StoredUpdateLicense>, ViewRightError> {
@@ -308,7 +289,7 @@ fn secure_update_license_set_inner(mut value: StoredUpdateLicense) -> Result<(),
             .map_err(|error| {
                 ViewRightError::Other(format!("initial license verification failed: {error}"))
             })?;
-            if !verified.is_pro() {
+            if !verified.satisfies(&LicenseRequirement::pro()) {
                 return Err(ViewRightError::Other(
                     "initial signed license does not grant paid updates".to_string(),
                 ));
@@ -477,14 +458,8 @@ fn read_license_clock() -> Result<Option<ClockState>, ViewRightError> {
     if clock_in_memory() {
         return ephemeral_clock_get().map_err(ViewRightError::Keyring);
     }
-    match secure_get(license_clock_entry(), CLOCK_USER, "license clock")
-        .map_err(ViewRightError::Keyring)?
-    {
-        Some(raw) => decode_license_clock(&raw)
-            .map(Some)
-            .map_err(ViewRightError::Keyring),
-        None => Ok(None),
-    }
+    let store = license_store(CLOCK_SERVICE).map_err(ViewRightError::Keyring)?;
+    read_clock_record(&store.interactive()).map_err(ViewRightError::Keyring)
 }
 
 /// The store's read. It runs under the store's lock, so it uses the non-interactive entry: a read
@@ -494,10 +469,7 @@ fn clock_get() -> Result<Option<ClockState>, String> {
     if clock_in_memory() {
         return ephemeral_clock_get();
     }
-    match secure_get(license_clock_quiet_entry(), CLOCK_USER, "license clock")? {
-        Some(raw) => decode_license_clock(&raw).map(Some),
-        None => Ok(None),
-    }
+    read_clock_record(&license_store(CLOCK_SERVICE)?)
 }
 
 /// The store's write; non-interactive for the same reason as `clock_get`.
@@ -509,12 +481,9 @@ fn clock_set(state: &ClockState) -> Result<(), String> {
             .unwrap_or_else(|never| match never {});
         return Ok(());
     }
-    secure_set(
-        license_clock_quiet_entry(),
-        CLOCK_USER,
-        &state.encode(),
-        "license clock",
-    )
+    license_store(CLOCK_SERVICE)?
+        .set_str(CLOCK_USER, &state.encode())
+        .map_err(|error| format!("could not save license clock to secure storage: {error}"))
 }
 
 #[cfg(vr_stores_ephemeral)]
@@ -589,19 +558,23 @@ fn refresh_license_and_reanchor_inner() -> Result<(), ViewRightError> {
     })?;
     // One attempt inside a 10 second budget: the refresh is user-triggered and its reply is
     // single-use, so the shared client's retry policy stays off here.
+    // First-party policy: only viewright.cc, only HTTPS, on every redirect. The activation token
+    // is scrubbed from any error text.
     let client = rightkit_http::Client::new(rightkit_http::ClientConfig {
         connect_timeout: Some(Duration::from_secs(10)),
         request_timeout: Duration::from_secs(10),
         response_timeout: Some(Duration::from_secs(10)),
         max_redirects: 10,
         retry: rightkit_http::RetryPolicy::none(),
-        ..rightkit_http::ClientConfig::default()
+        ..rightkit_http::ClientConfig::first_party(vec!["viewright.cc".into()])
+            .redact_values(vec![activation_token.clone()])
     });
     let response = client
         .send(
             &rightkit_http::Request::post(LICENSE_REFRESH_URL)
                 .header("content-type", "application/json")
-                .body(request_body.into_bytes()),
+                .body(request_body.into_bytes())
+                .deadline(Duration::from_secs(10)),
         )
         .map_err(|error| ViewRightError::Other(format!("license refresh failed: {error}")))?;
     let body = response.text();
@@ -744,25 +717,8 @@ fn system_now_unix() -> Result<i64, ViewRightError> {
 }
 
 fn native_device_id() -> Result<String, ViewRightError> {
-    get_or_create_device(device_entry()?, DEVICE_USER).map_err(ViewRightError::Keyring)
-}
-
-fn entry() -> Result<Store, ViewRightError> {
-    secure_store(SERVICE, "update license")
-}
-
-fn device_entry() -> Result<Store, ViewRightError> {
-    secure_store(DEVICE_SERVICE, "device id")
-}
-
-fn license_clock_entry() -> Result<Store, ViewRightError> {
-    secure_store(CLOCK_SERVICE, "license clock")
-}
-
-/// The same item, opened so that an access that would prompt fails instead. For the clock
-/// store's closures only, which run under its lock.
-fn license_clock_quiet_entry() -> Result<Store, ViewRightError> {
-    open_secure_store(CLOCK_SERVICE, "license clock", Interaction::NonInteractive)
+    let store = license_store(DEVICE_SERVICE).map_err(ViewRightError::Keyring)?;
+    get_or_create_device(store.interactive(), DEVICE_USER).map_err(ViewRightError::Keyring)
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

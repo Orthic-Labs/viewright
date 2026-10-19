@@ -1,10 +1,14 @@
 use crate::error::{broker_error, ViewRightError};
 use crate::path_broker::PathBroker;
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
+use rightkit_fs::atomic::create_dir_all_durable;
 use rightkit_fs::digest::sha256_bytes;
+use rightkit_fs::{
+    atomic_write_with_options, canonicalize_plain, contain, contain_lenient, numbered_candidates,
+    AtomicWriteOptions, FsError, ReplaceMode,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
@@ -330,22 +334,19 @@ fn save_markdown_asset_impl(
     });
     validate_relative_folder(&folder_name)?;
 
-    let canonical_parent = std::fs::canonicalize(doc_parent)
+    let canonical_parent = canonicalize_plain(doc_parent)
         .map_err(|e| ViewRightError::Io(format!("canonicalize document parent: {e}")))?;
-    let assets_dir = canonical_parent.join(&folder_name);
-    std::fs::create_dir_all(&assets_dir)
-        .map_err(|e| ViewRightError::Io(format!("create assets dir: {e}")))?;
-    let canonical_assets = std::fs::canonicalize(&assets_dir)
-        .map_err(|e| ViewRightError::Io(format!("canonicalize assets: {e}")))?;
-    if !canonical_assets.starts_with(&canonical_parent) {
-        return Err(ViewRightError::BrokerDenied(
-            "asset folder escapes the granted document directory".to_string(),
-        ));
-    }
+    // The assets folder may not exist yet: resolve it leniently (the deepest existing ancestor is
+    // followed through links and must stay inside the document's folder), create it, then resolve
+    // it again strictly so nothing that was created can lead out.
+    let planned_assets = contain_lenient(&canonical_parent, &folder_name).map_err(escape_error)?;
+    create_dir_all_durable(&planned_assets, false)
+        .map_err(|e| ViewRightError::Io(format!("create assets dir: {}", fs_error_text(e))))?;
+    let canonical_assets = contain(&canonical_parent, &folder_name).map_err(escape_error)?;
 
     let digest = sha256_bytes(&bytes);
     let base_name = compute_file_name(&req.hint_name, &digest, &mime_kind);
-    let (target, reused_existing) = choose_target(&canonical_assets, &base_name, &bytes, &digest)?;
+    let (target, reused_existing) = store_asset(&canonical_assets, &base_name, &bytes, &digest)?;
     if reused_existing {
         return Ok(SavedMarkdownAsset {
             relative_path: relative_path(&canonical_parent, &target),
@@ -356,23 +357,17 @@ fn save_markdown_asset_impl(
         });
     }
 
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&target)
-        .map_err(|e| ViewRightError::Io(format!("create asset: {e}")))?;
-    if let Err(error) = file.write_all(&bytes).and_then(|_| file.sync_all()) {
-        let _ = std::fs::remove_file(&target);
-        return Err(ViewRightError::Io(format!("write asset: {error}")));
-    }
-    let canonical_target = std::fs::canonicalize(&target)
-        .map_err(|e| ViewRightError::Io(format!("canonicalize created asset: {e}")))?;
-    if !canonical_target.starts_with(&canonical_assets) {
-        let _ = std::fs::remove_file(&target);
-        return Err(ViewRightError::BrokerDenied(
-            "created asset escaped its authorized folder".to_string(),
-        ));
-    }
+    let target_name = target
+        .file_name()
+        .map(PathBuf::from)
+        .ok_or_else(|| ViewRightError::Other("asset target has no file name".to_string()))?;
+    let canonical_target = match contain(&canonical_assets, &target_name) {
+        Ok(path) => path,
+        Err(error) => {
+            let _ = std::fs::remove_file(&target);
+            return Err(escape_error(error));
+        }
+    };
 
     let token = random_token()?;
     transactions
@@ -420,14 +415,14 @@ fn rollback_markdown_asset_impl(
     let Some(pending) = take_pending(transactions, token)? else {
         return Ok(false);
     };
-    let canonical_parent = std::fs::canonicalize(
+    let canonical_parent = canonicalize_plain(
         pending
             .path
             .parent()
             .ok_or_else(|| ViewRightError::Other("rollback path has no parent".to_string()))?,
     )
     .map_err(|error| ViewRightError::Io(format!("rollback parent: {error}")))?;
-    let canonical_path = std::fs::canonicalize(&pending.path)
+    let canonical_path = canonicalize_plain(&pending.path)
         .map_err(|error| ViewRightError::Io(format!("rollback target: {error}")))?;
     if canonical_parent != pending.parent || canonical_path != pending.path {
         return Err(ViewRightError::BrokerDenied(
@@ -505,43 +500,86 @@ fn validate_relative_folder(folder: &str) -> Result<(), ViewRightError> {
     Ok(())
 }
 
-fn choose_target(
+/// The most candidate names tried for one asset: the base name, then `stem (1).ext` and on.
+const MAX_ASSET_CANDIDATES: usize = 999;
+
+/// Store `bytes` under the first free name of `numbered_candidates(base_name)` in `assets_dir`, or
+/// reuse the first existing file with identical content. A free name is claimed by an atomic
+/// no-replace write, so a concurrent writer that takes the name first is never overwritten: the
+/// name is inspected again (an identical asset it wrote is reused) and otherwise skipped.
+/// Returns the path and whether an existing file was reused.
+fn store_asset(
     assets_dir: &Path,
     base_name: &str,
     bytes: &[u8],
     digest: &str,
 ) -> Result<(PathBuf, bool), ViewRightError> {
-    let path = Path::new(base_name);
-    let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("asset");
-    let ext = path.extension().and_then(|s| s.to_str()).unwrap_or("bin");
-    for suffix in 1..=999 {
-        let name = if suffix == 1 {
-            base_name.to_string()
-        } else {
-            format!("{stem}-{suffix}.{ext}")
-        };
+    for name in numbered_candidates(base_name, MAX_ASSET_CANDIDATES) {
         let candidate = assets_dir.join(name);
-        match std::fs::symlink_metadata(&candidate) {
-            Ok(meta) if !meta.file_type().is_file() => continue,
-            Ok(_) => {
-                let existing = std::fs::read(&candidate)
-                    .map_err(|e| ViewRightError::Io(format!("read existing asset: {e}")))?;
-                let existing_digest = sha256_bytes(&existing);
-                if existing_digest == digest && existing == bytes {
-                    return Ok((candidate, true));
+        for _ in 0..2 {
+            match std::fs::symlink_metadata(&candidate) {
+                Ok(meta) if !meta.file_type().is_file() => break,
+                Ok(_) => {
+                    let existing = std::fs::read(&candidate)
+                        .map_err(|e| ViewRightError::Io(format!("read existing asset: {e}")))?;
+                    if sha256_bytes(&existing) == digest && existing == bytes {
+                        return Ok((candidate, true));
+                    }
+                    break;
                 }
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                return Ok((candidate, false));
-            }
-            Err(error) => {
-                return Err(ViewRightError::Io(format!("inspect asset target: {error}")));
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    match write_new_asset(&candidate, bytes) {
+                        Ok(()) => return Ok((candidate, false)),
+                        // Someone created the name between the inspection and the write.
+                        Err(FsError::AlreadyExists(_)) => continue,
+                        Err(error) => {
+                            return Err(ViewRightError::Io(format!(
+                                "write asset: {}",
+                                fs_error_text(error)
+                            )));
+                        }
+                    }
+                }
+                Err(error) => {
+                    return Err(ViewRightError::Io(format!("inspect asset target: {error}")));
+                }
             }
         }
     }
-    Err(ViewRightError::Other(
-        "asset-collision-limit: exhausted 999 candidate names".to_string(),
-    ))
+    Err(ViewRightError::Other(format!(
+        "asset-collision-limit: exhausted {MAX_ASSET_CANDIDATES} candidate names"
+    )))
+}
+
+/// Publish `bytes` at `path` only if nothing exists there: flushed temp file, then an atomic
+/// no-replace publish. A failed write leaves no partial asset behind.
+fn write_new_asset(path: &Path, bytes: &[u8]) -> Result<(), FsError> {
+    let options = AtomicWriteOptions {
+        replace: ReplaceMode::NoReplace,
+        ..AtomicWriteOptions::default()
+    };
+    atomic_write_with_options(path, options, |file| file.write_all(bytes))
+}
+
+/// The OS error text alone, without the temp path `FsError::Io` adds to its display.
+fn fs_error_text(error: FsError) -> String {
+    match error {
+        FsError::Io { source, .. } => source.to_string(),
+        other => other.to_string(),
+    }
+}
+
+/// A refused or unresolvable asset location: a path that leaves the document folder is a broker
+/// denial (as before); anything that could not be resolved is an I/O failure.
+fn escape_error(error: rightkit_fs::ContainError) -> ViewRightError {
+    match error {
+        rightkit_fs::ContainError::Io(io) => {
+            ViewRightError::Io(format!("resolve assets folder: {io}"))
+        }
+        _ => ViewRightError::BrokerDenied(
+            "asset folder escapes the granted document directory".to_string(),
+        ),
+    }
 }
 
 fn is_safe_svg(bytes: &[u8]) -> bool {

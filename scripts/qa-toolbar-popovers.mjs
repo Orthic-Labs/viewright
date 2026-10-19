@@ -480,12 +480,12 @@ try {
     await evaluate(
       cdp,
       `Settings ${section}`,
-      `[...document.querySelectorAll('[data-settings-shell] button')].find(b=>b.textContent.trim()===${JSON.stringify(section)})?.click()`,
+      `[...document.querySelectorAll('[data-settings-shell] .rk-settings__nav button')].find(b=>b.textContent.trim()===${JSON.stringify(section)})?.click()`,
     );
     await waitFor(
       cdp,
       `${section} selected`,
-      `[...document.querySelectorAll('[data-settings-section][aria-current="page"]')].some(b=>b.textContent.trim()===${JSON.stringify(section)})`,
+      `[...document.querySelectorAll('[data-settings-shell] button[data-section-id][aria-current="page"]')].some(b=>b.textContent.trim()===${JSON.stringify(section)})`,
     );
     await waitForAnimationFrames(cdp, "Settings section paint", 3);
     await screenshot(cdp, out, `settings-${section.replaceAll(" ", "-")}.png`);
@@ -493,7 +493,7 @@ try {
   await evaluate(
     cdp,
     "theme section",
-    "document.querySelector('[data-settings-section=\"theme\"]')?.click()",
+    "document.querySelector('[data-section-id=\"theme\"]')?.click()",
   );
   for (const theme of ["Paper", "Black & Grey"]) {
     await evaluate(

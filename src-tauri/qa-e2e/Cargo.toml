@@ -10,7 +10,7 @@ description = "Real-app QA of ViewRight on rightkit-qa: drives the debug qa-nati
 [workspace]
 
 [dev-dependencies]
-rightkit-qa = "=0.7.0"
+rightkit-qa = "=0.7.1"
 # The same engine the app calls (src/commands/pdf_adapter.rs), used here to read the saved file.
 rightkit-pdf = "=0.3.2"
 serde_json = "1"

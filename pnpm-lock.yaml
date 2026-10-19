@@ -88,8 +88,8 @@ importers:
         specifier: 0.6.1
         version: 0.6.1
       '@rightkit/legal-ui':
-        specifier: 0.4.0
-        version: 0.4.0(react@19.3.0)
+        specifier: 0.4.1
+        version: 0.4.1(react@19.3.0)
       '@rightkit/license':
         specifier: 0.2.1
         version: 0.2.1(@tauri-apps/plugin-http@2.8.1)
@@ -100,8 +100,8 @@ importers:
         specifier: 0.3.4
         version: 0.3.4(fabric@7.4.0(supports-color@10.2.2))(react-dom@19.3.0(react@19.3.0))(react-image-crop@11.1.2(react@19.3.0))(react@19.3.0)
       '@rightkit/onboarding':
-        specifier: 0.6.1
-        version: 0.6.1(@rightkit/legal-ui@0.4.0(react@19.3.0))(@rightkit/react-shell@0.7.1(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)
+        specifier: 0.6.2
+        version: 0.6.2(@rightkit/legal-ui@0.4.1(react@19.3.0))(@rightkit/react-shell@0.7.1(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)
       '@rightkit/pdf-ui':
         specifier: 0.2.0
         version: 0.2.0(react@19.3.0)
@@ -1399,8 +1399,8 @@ packages:
     peerDependencies:
       react: '>=18 <21'
 
-  '@rightkit/legal-ui@0.4.0':
-    resolution: {integrity: sha512-Yd9KtRCjshQa+5ctb226qyRkMO6ldhTp9IuqkksV/9rXLbcLmMJDX9EKzCErhL4s6t9cwWh4cBjI8dSqFFoqFA==}
+  '@rightkit/legal-ui@0.4.1':
+    resolution: {integrity: sha512-PIaQtGT6fvN4wD5Y4tcOuhUcuKGK5RWNZhLcWW/DxWVGaYZCfTQlikAQuYYjirZxr0TfJ6nQrAc2Zo4bX9PY7g==}
     peerDependencies:
       react: '>=18 <21'
 
@@ -1435,10 +1435,10 @@ packages:
       react-image-crop:
         optional: true
 
-  '@rightkit/onboarding@0.6.1':
-    resolution: {integrity: sha512-SqV7rRuoxjQLS91FCdLLUR6aSB92SMyf2nFLYu9PNTehHCioEJK2euuAa2Df4IhI5ExHFC6+HVt9Ci6UUkFfqw==}
+  '@rightkit/onboarding@0.6.2':
+    resolution: {integrity: sha512-koBEp6YD9iwXiaSG979U0gch7surq2GKuEbCeVMmkKIMIIpIppsURW33EUwch5RHoZgjKEBf9Y0V1bz220o8zw==}
     peerDependencies:
-      '@rightkit/legal-ui': '>=0.1.2 <1'
+      '@rightkit/legal-ui': '>=0.4.1 <1'
       '@rightkit/react-shell': '>=0.2.0 <1'
       react: '>=18 <21'
 
@@ -4905,7 +4905,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@rightkit/legal-ui@0.4.0(react@19.3.0)':
+  '@rightkit/legal-ui@0.4.1(react@19.3.0)':
     dependencies:
       react: 19.3.0
 
@@ -4927,9 +4927,9 @@ snapshots:
       fabric: 7.4.0(supports-color@10.2.2)
       react-image-crop: 11.1.2(react@19.3.0)
 
-  '@rightkit/onboarding@0.6.1(@rightkit/legal-ui@0.4.0(react@19.3.0))(@rightkit/react-shell@0.7.1(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)':
+  '@rightkit/onboarding@0.6.2(@rightkit/legal-ui@0.4.1(react@19.3.0))(@rightkit/react-shell@0.7.1(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)':
     dependencies:
-      '@rightkit/legal-ui': 0.4.0(react@19.3.0)
+      '@rightkit/legal-ui': 0.4.1(react@19.3.0)
       '@rightkit/react-shell': 0.7.1(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       react: 19.3.0
 

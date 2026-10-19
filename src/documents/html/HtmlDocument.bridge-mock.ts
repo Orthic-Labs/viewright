@@ -18,6 +18,9 @@ const bridge = vi.hoisted(() => ({
   onContextOpenLinkTab: vi.fn(async () => () => {}),
   onContextOpenLinkExternal: vi.fn(async () => () => {}),
   getSettingsMirror: vi.fn(async () => null),
+  loadSettingsDocument: vi.fn(async () => null),
+  saveSettingsDocument: vi.fn(async () => {}),
+  SETTINGS_DOCUMENT_KEY: "vr.settings.v1",
   isBrowserQaMode: vi.fn(() => false),
   setSettingsMirror: vi.fn(async () => {}),
 }));

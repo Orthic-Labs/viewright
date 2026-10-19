@@ -1,7 +1,7 @@
-use std::path::Path;
+use std::path::PathBuf;
 use std::sync::OnceLock;
 
-use rightkit_app_settings::{Schema, Store};
+use rightkit_app_settings::{Document, Error as SettingsError, Schema, StoreOptions};
 use serde_json::{Map, Value};
 use tauri::{AppHandle, Manager};
 
@@ -10,13 +10,15 @@ use crate::error::ViewRightError;
 use crate::persistence::Db;
 
 const SETTINGS_KEY: &str = "vr.settings.v1";
-const SCHEMA_VERSION: u32 = 1;
+/// The version the frontend stores the document under. The frontend's `migrate()` works on
+/// marker fields inside the object, so this stays 1: existing `settings.json` envelopes and older
+/// builds read the file unchanged.
+const DOCUMENT_VERSION: u32 = 1;
 
 /// The durable settings document (`<data_dir>/<namespace>/settings.json`, rightkit-app-settings
-/// envelope). The TypeScript side owns the shape of the document, so the store is typed as an opaque
-/// JSON object. `None` means the store could not be opened (for example a newer file from a later
-/// build, or an unreadable directory); the commands then fall back to the SQLite copy.
-static STORE: OnceLock<Option<Store<Value>>> = OnceLock::new();
+/// envelope). The TypeScript side owns the shape, so the crate stores one opaque JSON object.
+/// Only a successful open is cached; a failed open is reported on every call and retried.
+static DOCUMENT: OnceLock<Document> = OnceLock::new();
 
 fn parse_object(raw: &str) -> Option<Map<String, Value>> {
     match serde_json::from_str::<Value>(raw) {
@@ -25,64 +27,53 @@ fn parse_object(raw: &str) -> Option<Map<String, Value>> {
     }
 }
 
-/// Open the store once. See `open_store` for the one-time import rule.
-fn store(app: &AppHandle) -> Option<&'static Store<Value>> {
-    STORE
-        .get_or_init(|| {
-            let root = crate::app_paths::data_dir()?;
-            open_store(&root, app_data_namespace(), || {
-                app.state::<Db>().settings_get(SETTINGS_KEY).ok().flatten()
-            })
-        })
-        .as_ref()
+fn settings_path() -> Result<PathBuf, ViewRightError> {
+    let root = crate::app_paths::data_dir()
+        .ok_or_else(|| ViewRightError::Other("settings directory is unavailable".into()))?;
+    Ok(root.join(app_data_namespace()).join("settings.json"))
 }
 
-/// Open the settings store under `root`. One-time import: when the file did not exist yet and the
-/// legacy SQLite `settings_kv` row (`legacy_row`, only called in that case) holds a settings object,
-/// it becomes the initial document. The SQLite table and row are never deleted or altered, so a
-/// downgrade to an older build still finds its copy.
-fn open_store(
-    root: &Path,
-    namespace: &'static str,
-    legacy_row: impl FnOnce() -> Option<String>,
-) -> Option<Store<Value>> {
-    let existed = root.join(namespace).join("settings.json").exists();
-    let store = match Store::<Value>::open(root, Schema::new(namespace, SCHEMA_VERSION)) {
-        Ok(store) => store,
-        Err(err) => {
-            eprintln!("ViewRight: settings store unavailable, using SQLite copy: {err}");
-            return None;
-        }
-    };
-    if !existed {
-        if let Some(map) = legacy_row().and_then(|raw| parse_object(&raw)) {
-            if let Err(err) = store.update(|doc| {
-                *doc = Value::Object(map);
-                Ok(())
-            }) {
-                eprintln!("ViewRight: settings import from SQLite failed: {err}");
-            }
-        }
+/// Open the document once. One-time import: when no document exists yet and the legacy SQLite
+/// `settings_kv` row holds a settings object, it becomes the initial document, atomically with the
+/// existence check (`import_if_missing`). The SQLite table and row are never deleted or altered, so
+/// a downgrade to an older build still finds its copy. Any open or import failure is returned to the
+/// caller; no second store is opened and no in-memory fallback is used.
+fn document(app: &AppHandle) -> Result<&'static Document, ViewRightError> {
+    if let Some(document) = DOCUMENT.get() {
+        return Ok(document);
     }
-    Some(store)
+    let options = StoreOptions::new(Schema::new(app_data_namespace(), DOCUMENT_VERSION));
+    let opened = Document::open_path_with(settings_path()?, &options).map_err(settings_error)?;
+    opened
+        .import_if_missing(DOCUMENT_VERSION, || {
+            let row = app
+                .state::<Db>()
+                .settings_get(SETTINGS_KEY)
+                .map_err(|error| {
+                    SettingsError::Invalid(format!("legacy settings read: {error}"))
+                })?;
+            Ok(row.and_then(|raw| parse_object(&raw)).map(Value::Object))
+        })
+        .map_err(settings_error)?;
+    Ok(DOCUMENT.get_or_init(|| opened))
 }
 
-/// Read the durable settings document as a JSON string. Returns `None` when nothing has ever been
-/// saved (fresh install) — the frontend treats that as "nothing to hydrate from" and keeps its
-/// localStorage/defaults. Only `vr.settings.v1` lives in the store; other keys read the SQLite table.
+fn settings_error(error: SettingsError) -> ViewRightError {
+    ViewRightError::Other(format!("settings store: {error}"))
+}
+
+/// Read a durable value. `vr.settings.v1` is the settings document (JSON string, or `None` when
+/// nothing has ever been saved). Other keys (the explorer mirror) still read the SQLite table until
+/// they move to their own document.
 #[tauri::command]
 pub async fn settings_get(key: String, app: AppHandle) -> Result<Option<String>, ViewRightError> {
     tauri::async_runtime::spawn_blocking(move || {
         if key == SETTINGS_KEY {
-            if let Some(store) = store(&app) {
-                if let Value::Object(map) = store.get() {
-                    if !map.is_empty() {
-                        return Ok(Some(Value::Object(map).to_string()));
-                    }
-                }
-            }
+            let state = document(&app)?.get().map_err(settings_error)?;
+            return Ok(state
+                .filter(|state| state.value.as_object().is_some_and(|map| !map.is_empty()))
+                .map(|state| state.value.to_string()));
         }
-        // Empty/unavailable store (or another key): the SQLite row is still the best copy.
         app.state::<Db>()
             .settings_get(&key)
             .map_err(ViewRightError::from)
@@ -91,8 +82,8 @@ pub async fn settings_get(key: String, app: AppHandle) -> Result<Option<String>,
     .map_err(|e| ViewRightError::Other(e.to_string()))?
 }
 
-/// Persist a settings document. localStorage stays the synchronous fast path; this call is the
-/// durable copy. The SQLite row keeps being refreshed as the rollback copy for older builds.
+/// Persist a value. The settings document is committed first; the SQLite row keeps being refreshed
+/// as the rollback copy for older builds (best effort once the document is committed).
 #[tauri::command]
 pub async fn settings_set(
     key: String,
@@ -102,22 +93,20 @@ pub async fn settings_set(
     let task_key = key.clone();
     let task_value = value.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        app.state::<Db>()
-            .settings_set(&task_key, &task_value)
-            .map_err(ViewRightError::from)?;
         if task_key == SETTINGS_KEY {
             let map = parse_object(&task_value)
                 .ok_or_else(|| ViewRightError::Other("settings must be a JSON object".into()))?;
-            if let Some(store) = store(&app) {
-                store
-                    .update(|doc| {
-                        *doc = Value::Object(map);
-                        Ok(())
-                    })
-                    .map_err(|e| ViewRightError::Other(e.to_string()))?;
+            document(&app)?
+                .put(DOCUMENT_VERSION, Value::Object(map), None)
+                .map_err(settings_error)?;
+            if let Err(error) = app.state::<Db>().settings_set(&task_key, &task_value) {
+                eprintln!("ViewRight: settings rollback copy not refreshed: {error}");
             }
+            return Ok(());
         }
-        Ok::<(), ViewRightError>(())
+        app.state::<Db>()
+            .settings_set(&task_key, &task_value)
+            .map_err(ViewRightError::from)
     })
     .await
     .map_err(|e| ViewRightError::Other(e.to_string()))??;

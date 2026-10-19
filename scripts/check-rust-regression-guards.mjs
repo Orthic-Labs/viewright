@@ -10,7 +10,8 @@ const RUST_SRC = join(process.cwd(), "src-tauri", "src");
 // The PDF editor core is the published `rightkit-pdf` crate; its save-authority tests run upstream.
 const RUST_CRATES = join(process.cwd(), "src-tauri", "crates");
 const APPROVED_RUST_TESTS = new Set([
-  "src-tauri/src/app_paths.rs:folders_resolved_under_test_stay_inside_the_temp_root",
+  "src-tauri/src/app_paths.rs:app_root_stays_isolated_and_migration_never_opens_a_store_on_error",
+  "src-tauri/src/persistence.rs:open_never_falls_back_to_memory_and_purge_reports_incomplete",
   "src-tauri/src/native_license_adapter.rs:legacy_device_id_codec_preserves_identity",
   "src-tauri/src/path_broker/tests.rs:known_token_does_not_grant_until_exchanged",
   "src-tauri/src/path_broker/tests.rs:stored_known_paths_are_canonicalized_before_granting",

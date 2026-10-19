@@ -785,7 +785,7 @@ export async function runShellConsolidation(cdp, navigate, { runExisting = true 
   await waitFor(
     cdp,
     "settings dialog opens",
-    `!!document.querySelector('[role="dialog"][aria-labelledby="settings-title"]')`,
+    `!!document.querySelector('[role="dialog"][aria-label="Settings"]')`,
   );
   await ui.button("About", '[role="dialog"]');
   let thirdPartyFocused = false;
@@ -794,7 +794,7 @@ export async function runShellConsolidation(cdp, navigate, { runExisting = true 
     thirdPartyFocused = await evaluateJson(
       cdp,
       "settings legal-link focus",
-      `document.activeElement?.textContent?.trim()==='Third-party Notices'`,
+      `document.activeElement?.closest('[data-setting-id]')?.textContent?.includes('Third-party Notices')===true`,
     );
     if (thirdPartyFocused) break;
   }
@@ -809,7 +809,7 @@ export async function runShellConsolidation(cdp, navigate, { runExisting = true 
   const focusWrapsBackward = await evaluateJson(
     cdp,
     "settings focus wraps backward",
-    `document.activeElement?.textContent?.trim()==='Third-party Notices'`,
+    `document.activeElement?.closest('[data-setting-id]')?.textContent?.includes('Third-party Notices')===true`,
   );
   if (!focusWrapsForward || !focusWrapsBackward) throw new Error("Settings focus escaped dialog");
   await ui.click('button[aria-label="Close settings"]');

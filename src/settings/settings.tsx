@@ -1,24 +1,29 @@
-import { applyTokens, isHex, mix, parseHex } from "@rightkit/theme";
-import { systemPrefersDark } from "@rightkit/react-shell";
 import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import { getSettingsMirror, setSettingsMirror } from "../state/tauriBridge";
+  applyThemeAttribute,
+  applyTokens,
+  isHex,
+  mix,
+  onPrefersDarkChange,
+  parseHex,
+  prefersDark,
+  presetTokens,
+} from "@rightkit/theme";
+import { toast } from "@rightkit/platform-ui/headless";
+import { useSettings as useRkSettings, type SettingsValues } from "@rightkit/settings-ui";
+import { createContext, useCallback, useContext, useEffect, useMemo } from "react";
+import { SETTINGS_DOCUMENT_KEY, loadSettingsDocument, saveSettingsDocument } from "../state/tauriBridge";
 import {
   ACCENT_PRESETS,
   DEFAULT_DARK,
   DEFAULT_LIGHT,
   THEMES,
+  accentPreset,
   themeById,
+  tokenPreset,
   type ThemePreset,
 } from "./themes";
 import { fontStackFor } from "./fonts";
+import { createSettingsBackend } from "./settingsBackend";
 
 export interface Settings {
   /** A preset id, or "auto" to follow the system. */
@@ -118,10 +123,12 @@ const DEFAULTS: Settings = {
   legalMaterialSha256: "",
 };
 
-const STORE_KEY = "vr.settings.v1";
+/** The boot cache in localStorage: a synchronous copy for first paint, written only after the native
+ *  document commits and never authoritative. */
+const STORE_KEY = SETTINGS_DOCUMENT_KEY;
 
-/** Apply the same forward migrations regardless of whether `raw` came from localStorage (the sync
- *  fast path) or the SQLite mirror (the restore-on-empty path) — both are the same JSON shape. */
+/** Apply the forward migrations to a raw payload from the native document or the boot cache — both
+ *  are the same JSON shape. Idempotent: every step is gated on a marker field inside the object. */
 function migrate(raw: string): Settings {
   const parsed = JSON.parse(raw) as Partial<Settings>;
   // Only rewrites the pre-marker default: a payload carrying per-surface ids came from a
@@ -195,18 +202,6 @@ function migrate(raw: string): Settings {
   return merged;
 }
 
-/** Sync fast path: localStorage only. Never touches the SQLite mirror — hydration from the mirror
- *  is a separate async step run once, in SettingsProvider, only when this returns null. */
-function load(): Settings | null {
-  try {
-    const raw = localStorage.getItem(STORE_KEY);
-    if (raw) return migrate(raw);
-  } catch {
-    /* ignore */
-  }
-  return null;
-}
-
 /** Removed preset ids → their replacement in the four-theme set. */
 const REMOVED_THEME_IDS: Record<string, string> = {
   "paper-ink": "viewright-paper",
@@ -224,7 +219,7 @@ function knownThemeId(id: unknown): string | null {
 }
 
 export function resolveTheme(settings: Settings): ThemePreset {
-  if (settings.themeId === "auto") return themeById(systemPrefersDark() ? DEFAULT_DARK : DEFAULT_LIGHT);
+  if (settings.themeId === "auto") return themeById(prefersDark() ? DEFAULT_DARK : DEFAULT_LIGHT);
   return themeById(settings.themeId);
 }
 
@@ -235,14 +230,23 @@ export function resolveShellTheme(settings: Settings): ThemePreset {
 
 export function resolveAccentColors(settings: Settings): { primary: string; secondary: string } {
   const theme = resolveTheme(settings);
-  const forMode = (id: string | null) => {
-    const preset = ACCENT_PRESETS.find((item) => item.id === id);
-    return preset ? preset[theme.mode] : null;
-  };
+  const pick = (
+    id: string | null,
+    variable: "--copper" | "--accent-2",
+    custom: string | null,
+    fallback: string,
+  ): string =>
+    id != null && ACCENT_PRESETS.some((item) => item.id === id)
+      ? (presetTokens(accentPreset(theme, variable), id)[variable] ?? fallback)
+      : (custom ?? fallback);
   return {
-    primary: forMode(settings.primaryAccentId) ?? settings.customPrimary ?? theme.tokens.primary,
-    secondary:
-      forMode(settings.secondaryAccentId) ?? settings.customSecondary ?? theme.tokens.secondary,
+    primary: pick(settings.primaryAccentId, "--copper", settings.customPrimary, theme.tokens.primary),
+    secondary: pick(
+      settings.secondaryAccentId,
+      "--accent-2",
+      settings.customSecondary,
+      theme.tokens.secondary,
+    ),
   };
 }
 
@@ -266,6 +270,30 @@ function rgbChannels(color: string): string {
   return "0 0 0";
 }
 
+/** Variables that also get a space-separated `-rgb` companion (`rgb(var(--ink-rgb) / 0.5)`).
+ *  The published theme package has no channel helper (exception m2-theme-rgb-channels). */
+const RGB_VARS = [
+  "--ink",
+  "--reader-surface",
+  "--reader-text",
+  "--panel",
+  "--panel-2",
+  "--paper",
+  "--muted",
+  "--muted-2",
+  "--copper",
+  "--copper-hi",
+  "--accent-2",
+  "--danger",
+  "--danger-hi",
+  "--chrome",
+  "--chrome-2",
+  "--chrome-paper",
+  "--chrome-muted",
+  "--chrome-muted-2",
+  "--chrome-hover",
+] as const;
+
 // T2-2: module-level cache of the last-applied CSS custom props. applySettings runs on every settings
 // change (theme flip, zoom tick, slider drag) and used to unconditionally rewrite ~50 root.style
 // properties even when most of them were unchanged (e.g. a font-size-only zoom tick still rewrote every
@@ -279,52 +307,17 @@ function applySettings(settings: Settings) {
 
   const { primary, secondary } = resolveAccentColors(settings);
   const hasPrimaryOverride = settings.primaryAccentId != null || settings.customPrimary != null;
-  const primaryHi = hasPrimaryOverride
-    ? shiftAccent(primary, theme.mode === "dark")
-    : t.primaryHi;
+  const primaryHi = hasPrimaryOverride ? shiftAccent(primary, theme.mode === "dark") : t.primaryHi;
 
-  const vars: Record<string, string> = {
-    "--ink": t.ink,
-    "--ink-rgb": rgbChannels(t.ink),
-    "--reader-surface": t.ink,
-    "--reader-surface-rgb": rgbChannels(t.ink),
-    "--reader-text": t.paper,
-    "--reader-text-rgb": rgbChannels(t.paper),
-    "--reader-line": t.line,
-    "--panel": t.panel,
-    "--panel-rgb": rgbChannels(t.panel),
-    "--panel-2": t.panel2,
-    "--panel-2-rgb": rgbChannels(t.panel2),
-    "--paper": t.paper,
-    "--paper-rgb": rgbChannels(t.paper),
-    "--muted": t.muted,
-    "--muted-rgb": rgbChannels(t.muted),
-    "--muted-2": t.muted2,
-    "--muted-2-rgb": rgbChannels(t.muted2),
-    "--line": t.line,
+  const colors: Record<string, string> = {
+    ...presetTokens(tokenPreset(theme)),
     "--copper": primary,
-    "--copper-rgb": rgbChannels(primary),
     "--copper-hi": primaryHi,
-    "--copper-hi-rgb": rgbChannels(primaryHi),
     "--accent-2": secondary,
-    "--accent-2-rgb": rgbChannels(secondary),
-    "--danger": t.danger,
-    "--danger-rgb": rgbChannels(t.danger),
-    "--danger-hi": t.dangerHi,
-    "--danger-hi-rgb": rgbChannels(t.dangerHi),
-    "--chrome": t.chrome,
-    "--chrome-rgb": rgbChannels(t.chrome),
-    "--chrome-2": t.chrome2,
-    "--chrome-2-rgb": rgbChannels(t.chrome2),
-    "--chrome-paper": t.chromePaper,
-    "--chrome-paper-rgb": rgbChannels(t.chromePaper),
-    "--chrome-muted": t.chromeMuted,
-    "--chrome-muted-rgb": rgbChannels(t.chromeMuted),
-    "--chrome-muted-2": t.chromeMuted2,
-    "--chrome-muted-2-rgb": rgbChannels(t.chromeMuted2),
-    "--chrome-line": t.chromeLine,
-    "--chrome-hover": t.chromeHover,
-    "--chrome-hover-rgb": rgbChannels(t.chromeHover),
+  };
+  const vars: Record<string, string> = {
+    ...colors,
+    ...Object.fromEntries(RGB_VARS.map((name) => [`${name}-rgb`, rgbChannels(colors[name])])),
     "--doc-font": fontStackFor(settings.fontFamily),
     "--doc-size": `${settings.fontSizePx}px`,
     "--source-size": `${settings.sourceFontSizePx}px`,
@@ -340,9 +333,10 @@ function applySettings(settings: Settings) {
     root,
   );
   lastAppliedVars = vars;
-  root.setAttribute("data-theme", theme.mode);
+  applyThemeAttribute(theme.mode, root);
   root.setAttribute("data-motion", settings.motion);
   // Remember the ink color so index.html can paint it before the bundle loads (no white flash).
+  // Boot cache only (m10-boot-cache): never read back as a setting.
   if (previous?.["--ink"] !== vars["--ink"]) {
     try {
       localStorage.setItem("vr.lastInk", t.ink);
@@ -350,6 +344,27 @@ function applySettings(settings: Settings) {
       /* ignore */
     }
   }
+}
+
+/** Reading the boot cache never throws: storage can be blocked or hold a payload we cannot parse. */
+function readBootCache(): string | null {
+  try {
+    return localStorage.getItem(STORE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeBootCache(values: SettingsValues): void {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(values));
+  } catch {
+    /* ignore */
+  }
+}
+
+function parseSettings(raw: string): SettingsValues {
+  return { ...migrate(raw) };
 }
 
 interface Ctx {
@@ -361,129 +376,82 @@ interface Ctx {
 const SettingsContext = createContext<Ctx | null>(null);
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
-  const localOnLoad = useMemo(load, []);
-  const [settings, setSettings] = useState<Settings>(() => localOnLoad ?? DEFAULTS);
-  // Only the very first save after a from-mirror hydration should skip re-writing the mirror with
-  // the value it just gave us; every subsequent save mirrors normally.
-  const hydratingRef = useRef(localOnLoad == null);
-  // A user can change settings while the SQLite mirror read is in flight. Keep that mutation ahead
-  // of any stale mirror payload that resolves later.
-  const hydrationMutationRef = useRef(0);
-  // T2-2: debounce ONLY the SQLite mirror IPC write below — a burst of settings changes (zoom ticks,
-  // a slider drag) can fire this effect many times a second; localStorage stays synchronous (cheap,
-  // local) while the cross-process mirror write is coalesced to the trailing value.
-  const mirrorWriteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Restore-on-empty: localStorage had nothing (fresh profile, or a WebView2 profile reset that
-  // wiped it) — try the SQLite mirror once. localStorage present always wins; this never overwrites
-  // an existing local value.
-  useEffect(() => {
-    if (localOnLoad != null) return;
-    let cancelled = false;
-    const mutationAtStart = hydrationMutationRef.current;
-    (async () => {
-      const mirrored = await getSettingsMirror(STORE_KEY);
-      if (cancelled || !mirrored || hydrationMutationRef.current !== mutationAtStart) {
-        hydratingRef.current = false;
-        return;
-      }
+  // First paint comes from the boot cache; the native document replaces it as soon as it loads.
+  const { backend, initial } = useMemo(() => {
+    let values: SettingsValues | undefined;
+    const cached = readBootCache();
+    if (cached) {
       try {
-        const hydrated = migrate(mirrored);
-        setSettings(hydrated);
-        try {
-          localStorage.setItem(STORE_KEY, JSON.stringify(hydrated));
-        } catch {
-          /* ignore */
-        }
+        values = parseSettings(cached);
       } catch {
-        /* corrupt mirror value — keep defaults, do not throw */
-      } finally {
-        hydratingRef.current = false;
+        /* unreadable cache: start from defaults; the native document is read next */
       }
-    })();
-    return () => {
-      cancelled = true;
+    }
+    return {
+      initial: values ? { values, revision: 0 } : undefined,
+      backend: createSettingsBackend(
+        {
+          read: loadSettingsDocument,
+          write: saveSettingsDocument,
+          migrate: parseSettings,
+          readCache: readBootCache,
+          writeCache: writeBootCache,
+        },
+        values,
+      ),
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [localOnLoad]);
+  }, []);
+  const store = useRkSettings(backend, { initial });
+  const { values, patch, error, clearError } = store;
+  const settings = useMemo(() => ({ ...DEFAULTS, ...values }) as Settings, [values]);
 
   useEffect(() => {
     applySettings(settings);
-    try {
-      localStorage.setItem(STORE_KEY, JSON.stringify(settings));
-    } catch {
-      /* ignore */
-    }
-    // Fire-and-forget mirror write — never blocks the sync localStorage path above. Skip while the
-    // hydration effect above is still resolving so we don't echo the just-read mirror value back
-    // to itself before it's had a chance to settle. Debounced (~400ms): only the cross-process IPC
-    // write is coalesced — localStorage (the fast path other code reads on next launch) already
-    // happened synchronously above.
-    if (mirrorWriteTimerRef.current != null) clearTimeout(mirrorWriteTimerRef.current);
-    if (!hydratingRef.current) {
-      const payload = JSON.stringify(settings);
-      mirrorWriteTimerRef.current = setTimeout(() => {
-        mirrorWriteTimerRef.current = null;
-        void setSettingsMirror(STORE_KEY, payload);
-      }, 400);
-    }
   }, [settings]);
 
-  useEffect(
-    () => () => {
-      if (mirrorWriteTimerRef.current != null) clearTimeout(mirrorWriteTimerRef.current);
-    },
-    [],
-  );
+  // A failed native read or commit is shown to the user; the store has already rolled the change back.
+  useEffect(() => {
+    if (!error) return;
+    toast(error, "error");
+    clearError();
+  }, [error, clearError]);
 
   // Re-apply when the OS theme flips and we're on "auto".
   useEffect(() => {
-    if (settings.themeId !== "auto" || !window.matchMedia) return;
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => applySettings(settings);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
+    if (settings.themeId !== "auto") return;
+    return onPrefersDarkChange(() => applySettings(settings));
   }, [settings]);
 
-  const markUserMutation = useCallback(() => {
-    hydrationMutationRef.current += 1;
-    // User-owned state is authoritative now; persist it even while the old mirror read is pending.
-    hydratingRef.current = false;
-  }, []);
-
   const update = useCallback(
-    (patch: Partial<Settings>) => {
-      markUserMutation();
-      setSettings((current) => {
-        if (!("themeId" in patch)) {
-          return { ...current, ...patch };
-        }
-        return {
-          ...current,
-          shellThemeId: null,
-          bodyThemeId: null,
-          primaryAccentId: null,
-          secondaryAccentId: null,
-          customPrimary: null,
-          customSecondary: null,
-          ...patch,
-        };
-      });
+    (change: Partial<Settings>) => {
+      void patch(
+        "themeId" in change
+          ? {
+              shellThemeId: null,
+              bodyThemeId: null,
+              primaryAccentId: null,
+              secondaryAccentId: null,
+              customPrimary: null,
+              customSecondary: null,
+              ...change,
+            }
+          : change,
+      );
     },
-    [markUserMutation],
+    [patch],
   );
   const reset = useCallback(() => {
-    markUserMutation();
     // Reset restores preferences only; the legal acceptance receipt is a record, not a preference,
     // so resetting must not send the user back through the first-run agreement gate.
-    setSettings((current) => ({
-      ...DEFAULTS,
-      legalAcceptanceVersion: current.legalAcceptanceVersion,
-      legalAcceptedAt: current.legalAcceptedAt,
-      legalEligibilityBasis: current.legalEligibilityBasis,
-      legalMaterialSha256: current.legalMaterialSha256,
-    }));
-  }, [markUserMutation]);
+    const {
+      legalAcceptanceVersion: _version,
+      legalAcceptedAt: _at,
+      legalEligibilityBasis: _basis,
+      legalMaterialSha256: _sha,
+      ...preferences
+    } = DEFAULTS;
+    void patch(preferences);
+  }, [patch]);
 
   const value = useMemo<Ctx>(() => ({ settings, update, reset }), [settings, update, reset]);
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;

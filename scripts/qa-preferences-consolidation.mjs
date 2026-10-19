@@ -88,8 +88,8 @@ export async function runPreferencesConsolidation(cdp, navigate) {
     );
 
     await openSettings("Editor");
-    await ui.click('button[aria-label="Word wrap off"]');
-    await ui.click('button[aria-label="Format on save off"]');
+    await ui.click('button[title="Word wrap off"]');
+    await ui.click('button[title="Format on save off"]');
     await waitFor(
       cdp,
       "editor preferences persisted",
@@ -105,7 +105,7 @@ export async function runPreferencesConsolidation(cdp, navigate) {
     await route("md");
     await ensureMarkdownLive();
     await openSettings("Typography");
-    await ui.click(`${SETTINGS} button[aria-label="L reading size (18px)"]`);
+    await ui.click(`${SETTINGS} button[title="L reading size (18px)"]`);
     await ui.click('input[aria-label="Reading line height"]');
     await key(cdp, "Home", "Home", 36);
     for (let i = 0; i < 13; i++) await key(cdp, "ArrowRight", "ArrowRight", 39);

@@ -1,7 +1,7 @@
+use rightkit_fs::{append_record, AppendOptions};
 use serde::Serialize;
 use serde_json::Value;
-use std::fs::{create_dir_all, OpenOptions};
-use std::io::Write;
+use std::fs::create_dir_all;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
@@ -74,7 +74,7 @@ fn artifact_path(run_id: &str) -> Result<PathBuf, String> {
 }
 
 /// Append one complete benchmark result as one JSONL record. The returned path is deterministic
-/// for `run_id`: `<local-data>/ViewRightDev/pdf-bench/<run_id>.jsonl` in debug builds.
+/// for `run_id`: `<app root>/pdf-bench/<run_id>.jsonl` (the ViewRightDev app root in debug builds).
 #[tauri::command]
 pub fn pdf_bench_write_result(run_id: String, result: Value) -> Result<String, String> {
     if !BENCH_ENABLED {
@@ -84,17 +84,12 @@ pub fn pdf_bench_write_result(run_id: String, result: Value) -> Result<String, S
     let path = artifact_path(&run_id)?;
     create_dir_all(path.parent().unwrap_or_else(|| Path::new(".")))
         .map_err(|error| format!("create PDF benchmark artifact directory: {error}"))?;
-    let mut file = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(&path)
-        .map_err(|error| format!("open PDF benchmark artifact: {error}"))?;
-    serde_json::to_writer(&mut file, &result)
+    // One record, one durable append: the line and its newline go out in a single write.
+    let mut record = serde_json::to_vec(&result)
         .map_err(|error| format!("serialize PDF benchmark result: {error}"))?;
-    file.write_all(b"\n")
+    record.push(b'\n');
+    append_record(&path, &record, AppendOptions::default())
         .map_err(|error| format!("append PDF benchmark result: {error}"))?;
-    file.sync_data()
-        .map_err(|error| format!("sync PDF benchmark artifact: {error}"))?;
     Ok(path.to_string_lossy().into_owned())
 }
 

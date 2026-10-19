@@ -1,25 +1,28 @@
+import { SegmentedControl } from "@rightkit/react-shell/react";
+import { SettingsGroup } from "@rightkit/settings-ui";
 import { FONT_SIZES } from "../fonts";
 import { useSettings } from "../settings";
-import { Section, Segmented } from "../SettingsPanelControls";
+
 
 export function TypographySection() {
   const { settings, update, reset } = useSettings();
 
   return (
     <>
-      <Section title="Size">
-        <Segmented
+      <SettingsGroup title="Size">
+        <SegmentedControl
+          label="Size"
           options={FONT_SIZES.map((s) => ({
-            id: String(s.px),
+            value: String(s.px),
             label: s.label,
-            ariaLabel: `${s.label} reading size (${s.px}px)`,
+            title: `${s.label} reading size (${s.px}px)`,
           }))}
           value={String(settings.fontSizePx)}
           onChange={(v) => update({ fontSizePx: Number(v) })}
         />
-      </Section>
+      </SettingsGroup>
 
-      <Section title="Line height">
+      <SettingsGroup title="Line height">
         <input
           type="range"
           aria-label="Reading line height"
@@ -27,27 +30,25 @@ export function TypographySection() {
           max={2.1}
           step={0.05}
           value={settings.lineHeight}
-          // T2-2: a drag fires onChange on every pixel of movement, straight into settings' update() —
-          // no local throttle needed here. applySettings now diffs unchanged CSS vars before writing
-          // them, and the settings-persist effect debounces only the cross-process SQLite mirror write
-          // (~400ms) while localStorage stays synchronous, so a fast drag doesn't thrash IPC or style
-          // writes. Verified: this input has no other write path that could bypass that debounce.
+          // A drag fires onChange on every pixel of movement; the settings store applies each change
+          // optimistically, serialises the native commits, and applyTokens skips unchanged variables.
           onChange={(e) => update({ lineHeight: Number(e.target.value) })}
           className="w-full accent-[var(--copper)]"
         />
         <div className="mt-1 font-mono text-xs text-muted-2">{settings.lineHeight.toFixed(2)}</div>
-      </Section>
+      </SettingsGroup>
 
-      <Section title="Contrast">
-        <Segmented
+      <SettingsGroup title="Contrast">
+        <SegmentedControl
+          label="Contrast"
           options={[
-            { id: "normal", label: "normal", ariaLabel: "Normal reading contrast" },
-            { id: "high", label: "high", ariaLabel: "High reading contrast" },
+            { value: "normal", label: "normal", title: "Normal reading contrast" },
+            { value: "high", label: "high", title: "High reading contrast" },
           ]}
           value={settings.contrast}
-          onChange={(v) => update({ contrast: v as "normal" | "high" })}
+          onChange={(v) => update({ contrast: v })}
         />
-      </Section>
+      </SettingsGroup>
 
       <button
         type="button"

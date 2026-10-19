@@ -227,7 +227,8 @@ Deleted isolated cases and why:
 - `src-tauri/src/commands/markdown_resources.rs`: `symlink_asset_folder_escape_is_rejected`
 - `src-tauri/src/documents_tests.rs`: `concurrent_same_target_writes_are_serialized_and_complete`
 - `src-tauri/src/commands/explorer_tests.rs`: `symlinked_entries_escaping_dir_are_dropped_without_grants`
-- `src-tauri/src/app_paths.rs`: `folders_resolved_under_test_stay_inside_the_temp_root`
+- `src-tauri/src/app_paths.rs`: `app_root_stays_isolated_and_migration_never_opens_a_store_on_error`
+- `src-tauri/src/persistence.rs`: `open_never_falls_back_to_memory_and_purge_reports_incomplete`
 - `src-tauri/src/native_license_adapter.rs`: `legacy_device_id_codec_preserves_identity` (replaces `test_mode.rs:decide_table`, deleted when the test-mode decision moved to the published `rightkit_fs::test_mode::decide`)
 - `src-tauri/src/preview_protocol.rs`: `preview_protocol_serves_only_live_exact_tokens_with_kind_csp`
 - `src-tauri/src/site_root.rs`: `site_root_inference_and_choice_boundaries`
@@ -293,3 +294,11 @@ Deleted isolated cases and why:
 ## 2026-10-17: cap raised to 51 for the native format classifier
 
 `src-tauri/src/documents_tests.rs::format_classification_matches_shared_cases` is the only proof that the Rust `format_of` agrees row-for-row with `shared/document_format_cases.tsv`; `verify:format-taxonomy` proves only the TypeScript side. No journey enumerates the table natively, so the cap was raised from 50 to 51 (native-rust 17 to 18) instead of deleting the test (#167).
+
+## 2026-10-19: app root through rightkit-daemon mode; cap raised to 53
+
+- Startup order: `app_paths::prepare()` is the first call in `run()`, before the panic hook, any log write, the database or any plugin. It decides release or test with `rightkit_daemon::mode::init_or_exit(&app_paths::APP)`, resolves `mode::roots`, and moves an older install's data in with `AppRoot::migrate_from` (copy, byte-verify, marker; the old folder is never changed). A failure prints to stderr, shows a native alert (osascript on macOS, a WScript popup on Windows, zenity elsewhere; no new dependency) and exits 1. A `Db::open` failure takes the same path and no in-memory fallback remains.
+- `src-tauri/src/test_mode.rs` is deleted: `Mode::is_test()` replaces `test_mode::current()`, and the license back-end choice keeps its meaning (keychain in release, ephemeral under test, always ephemeral in a unit-test binary).
+- Features: `dev-control` and `qa-native` both enable `rightkit-daemon/test-mode`. `qa-native` previously read `RIGHTKIT_VIEWRIGHT_QA_DATA_DIR`, which accepted any folder; it now takes only the validated pair the runner sets.
+- QA layout: a native QA run keeps everything under `<QA home>/shared/apps/ViewRightDev` (a `dev-control` run under `<root>/shared/apps/ViewRight`). `workspace::create(..., "viewright")` (rightkit-qa 0.7.1) writes `.rightkit-app.json` `{"app":"viewright"}` into the home and sets `RIGHTKIT_UNDER_TEST=1` and `RIGHTKIT_QA_DATA_DIR=<home>`; the app's `AppId` key is `viewright`, so the binding matches. The `upgrade` journey seeds `viewright.db` at that path. Bench artifacts: `<data base>/Orthic Labs/ViewRightDev/pdf-bench`.
+- Rust cases: nine added by the migration lane become two. `app_paths.rs` folds its five (isolation plus four migration outcomes) into one registered case; `persistence.rs` folds its three (quarantine, refusal, purge honesty) into one; `persistence_status.rs` drops its two mapping cases (the `upgrade` journey proves the quarantine through the UI). Net +1 against the 52 ledger, so `maximumExpandedCases` and `approvedExpandedCases` go 52 to 53 and native-rust 19 to 20. Not executed: the owner chat still owes the policy check and the Rust cases.

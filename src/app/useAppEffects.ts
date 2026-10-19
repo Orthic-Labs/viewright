@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect } from "react";
 import { toast } from "@rightkit/platform-ui/headless";
 import { logEvent, setDiagnosticsEnabled } from "../state/diagnostics";
-import { getPersistenceDegraded } from "../state/tauriBridge";
+import { getPersistenceStatus } from "../state/tauriBridge";
 import { scheduleAfterPaint } from "./deferredMount";
 import { syncActiveFormatSavers } from "./activeFormatSavers";
 
@@ -30,13 +30,16 @@ export function useAppEffects({
   useEffect(() => {
     setDiagnosticsEnabled(diagnosticsSetting !== false);
   }, [diagnosticsSetting]);
-  // Startup: warn persistently when the local database could not open (in-memory fallback).
+  // Startup: warn persistently when the local database was unreadable and had to be replaced.
   useEffect(() => {
     void (async () => {
       try {
-        if (await getPersistenceDegraded()) {
+        const status = await getPersistenceStatus();
+        if (status.degraded) {
           toast(
-            "ViewRight couldn't open its local database; recent files, tabs and settings won't be saved this session.",
+            status.quarantinedTo
+              ? `ViewRight couldn't read its local database, so recent files, pins and tabs start empty. The original was kept at ${status.quarantinedTo}.`
+              : "ViewRight couldn't open its local database; recent files, tabs and settings won't be saved this session.",
             { kind: "warning", ttl: 0 },
           );
         }

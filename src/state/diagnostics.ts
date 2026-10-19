@@ -2,7 +2,7 @@
 // load into a localStorage ring buffer that SURVIVES reloads — so a "stuck on load → unexpected
 // restart" leaves a readable trail. Read via `window.vrDiagnostics()` in console.
 
-import { createLogsClient } from "@rightkit/logs";
+import { createLogsClient, installWindowCrashCapture } from "@rightkit/logs";
 import { invoke } from "@tauri-apps/api/core";
 
 const KEY = "vr.diagnostics";
@@ -186,7 +186,9 @@ export function clearDiagnostics() {
   }
 }
 
-function push(entry: Entry) {
+// `nativeLogged`: the entry already reaches the native log through the shared crash capture, so the
+// renderer-event mirror below is skipped (no double record of one uncaught error).
+function push(entry: Entry, nativeLogged = false) {
   // Consecutive-event dedup: skip the same kind+msg within the window.
   const key = `${entry.kind}:${entry.msg}`;
   const now = Date.now();
@@ -195,7 +197,7 @@ function push(entry: Entry) {
   lastEventAt = now;
 
   if (diagnosticsEnabled()) {
-    if (isTauri()) {
+    if (isTauri() && !nativeLogged) {
       const fields = { kind: entry.kind, surface: "renderer", name: entry.msg };
       if (entry.kind === "error" || entry.kind === "rejection") {
         sharedLogs.error("renderer_error", fields);
@@ -333,6 +335,8 @@ export function installDiagnostics() {
     // error event. It is a benign layout notice, not an app fault, so record it as an event.
     if (/^ResizeObserver loop/.test(e.message ?? "")) {
       push({ t: new Date().toISOString(), kind: "event", msg: "layout:resize-observer-loop" });
+      // Benign: keep it out of the crash capture registered after this listener.
+      e.stopImmediatePropagation();
       return;
     }
     push({
@@ -340,17 +344,22 @@ export function installDiagnostics() {
       kind: "error",
       msg: e.message || describeRejectionReason((e as ErrorEvent).error) || "error",
       detail: `${e.filename}:${e.lineno}:${e.colno}`,
-    });
+    }, isTauri());
   });
   window.addEventListener("unhandledrejection", (e) => {
     const reason = (e as PromiseRejectionEvent).reason;
     if (isBenignTauriListenerTeardown(reason)) {
       e.preventDefault();
       push({ t: new Date().toISOString(), kind: "event", msg: "tauri:event-listener-teardown" });
+      e.stopImmediatePropagation();
       return;
     }
-    push({ t: new Date().toISOString(), kind: "rejection", msg: describeRejectionReason(reason) });
+    push({ t: new Date().toISOString(), kind: "rejection", msg: describeRejectionReason(reason) }, isTauri());
   });
+  // Registered after the two listeners above so their benign-case stopImmediatePropagation applies.
+  // Reports reach the native log through `rightkit_crash_window_error`; it honors the diagnostics
+  // toggle because the native log gate drops them while diagnostics are off.
+  if (isTauri()) installWindowCrashCapture({ invoke });
   // Console helpers to dump / clear the trail after a restart.
   const w = window as unknown as {
     vrDiagnostics?: () => Entry[];

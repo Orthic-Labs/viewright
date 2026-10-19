@@ -5,6 +5,7 @@ import {
   SettingsGroup,
   UpdatesControls,
   aboutSection,
+  legalSection,
   type UpdatesLabels,
   type SettingsContext,
   type SettingsSection,
@@ -120,6 +121,26 @@ export function AboutFrame({ card, panels }: { card: React.ReactNode; panels: Re
   const section = useMemo(
     () => aboutSection({ appName: "ViewRight", version: APP_VERSION, card, panels }),
     [card, panels],
+  );
+  return <RkSection section={section} ctx={ctx} />;
+}
+
+/** Published legalSection: one row per legal document with the acceptance receipt as its description. */
+export function LegalPanel({
+  documents,
+  acceptedAt,
+  acceptedVersion,
+  openExternal,
+}: {
+  documents: ReadonlyArray<{ title: string; url: string }>;
+  acceptedAt: string | null;
+  acceptedVersion: string | null;
+  openExternal: (url: string) => void | Promise<void>;
+}) {
+  const ctx = useRkContext();
+  const section = useMemo(
+    () => legalSection({ documents, acceptedAt, acceptedVersion, openExternal }),
+    [documents, acceptedAt, acceptedVersion, openExternal],
   );
   return <RkSection section={section} ctx={ctx} />;
 }

@@ -1413,7 +1413,7 @@ export async function runAppAutosave(cdp, navigate) {
       await ui.click('button[aria-label="Settings"]');
       await waitFor(cdp, "settings dialog", `!!document.querySelector('[role="dialog"]')`);
       await ui.button("Editor", '[role="dialog"]');
-      await ui.click('button[aria-label="Auto save on"]');
+      await ui.click('button[title="Auto save on"]');
       await native.get(`(n.pending.settings(JSON.stringify({autoSave:false})),true)`);
       await ui.click('button[aria-label="Close settings"]');
       await waitFor(cdp, "settings closed", `!document.querySelector('[role="dialog"]')`);

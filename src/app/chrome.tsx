@@ -10,7 +10,7 @@ function looksLikeLocalPath(input: string) {
     /^\/[^/]/.test(input)
   );
 }
-import { ActionDialog, type DialogAction } from "@rightkit/react-shell/react";
+import { ActionDialog, Button, IconButton, Input, type DialogAction } from "@rightkit/react-shell/react";
 
 // Presentational shell chrome for App: confirmation dialogs and the Open-URL dialog. Pure leaf
 // components — no app state, no file semantics. Extracted from App.tsx so the shell composition
@@ -302,7 +302,7 @@ export function OpenUrlDialog({
       slots={{ ...DIALOG_SLOTS, footer: `mt-5 ${DIALOG_SLOTS.footer}` }}
       actions={[cancelAction(onCancel), primaryAction("Open", submit)]}
     >
-      <input
+      <Input
         value={value}
         aria-invalid={!!error}
         aria-describedby={error ? "open-url-error" : undefined}
@@ -327,15 +327,16 @@ export function OpenUrlDialog({
           <p className="mb-1.5 font-sans text-xs uppercase tracking-wide text-muted-2">Recent</p>
           <div className="flex flex-col gap-1">
             {recent.map((url) => (
-              <button
+              <Button
                 key={url}
-                type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => onOpen(url)}
                 title={url}
-                className="vr-press vr-focus truncate rounded border border-line px-3 py-1 text-left font-mono text-xs text-muted hover:border-copper hover:text-paper"
+                className="vr-press vr-focus justify-start truncate rounded border border-line px-3 py-1 text-left font-mono text-xs font-normal text-muted hover:border-copper hover:text-paper"
               >
                 {url}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -356,15 +357,13 @@ export function AppErrorNotice({ message, onClose }: { message: string; onClose:
       slots={{ ...DIALOG_SLOTS, root: `relative ${DIALOG_SLOTS.root}`, overlay: `${DIALOG_SLOTS.overlay} pt-24`, footer: "hidden" }}
       actions={[]}
     >
-      <button
-        type="button"
-        aria-label="Close error"
-        title="Close error"
+      <IconButton
+        label="Close error"
         onClick={onClose}
         className="vr-press vr-focus absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded font-sans text-sm text-muted hover:bg-ink/40 hover:text-paper"
       >
         ×
-      </button>
+      </IconButton>
     </ActionDialog>
   );
 }

@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "status": "approved-for-root-review",
   "purpose": "Executable exception policy for cases unreachable through valid outcome-driven E2E workflows.",
-  "maximumExpandedCases": 52,
-  "approvedExpandedCases": 52,
+  "maximumExpandedCases": 53,
+  "approvedExpandedCases": 53,
   "targetByCategory": {
-    "native-rust": 19,
+    "native-rust": 20,
     "html": 6,
     "markdown": 3,
     "frontend-state-license": 8,
@@ -153,9 +153,18 @@
       "category": "native-rust",
       "kind": "rust",
       "file": "src-tauri/src/app_paths.rs",
-      "name": "folders_resolved_under_test_stay_inside_the_temp_root",
-      "reason": "No E2E can prove a negative about the test binaries themselves; this assertion fails if any folder the app resolves under test (data, local data, cache, home, the database, the log) is outside the per-process temp root.",
-      "protects": "no test binary can read or write the user's real data, config, cache or log folders",
+      "name": "app_root_stays_isolated_and_migration_never_opens_a_store_on_error",
+      "reason": "No E2E can prove a negative about the unit-test binaries themselves, or seed an older install's folder and a half-moved destination before startup; one case asserts that every folder the app resolves under test (data, local data, cache, home, the database, the log) is inside the per-process temp root, and that the old-data migration is byte-verified, never modifies the old folder, and on any error (differing destination file, symlink in the old folder) leaves no marker so no store opens.",
+      "protects": "no unit-test binary can read or write the user's real folders, and no store ever opens on a half-moved or unverified data root",
+      "expandedCount": 1
+    },
+    {
+      "category": "native-rust",
+      "kind": "rust",
+      "file": "src-tauri/src/persistence.rs",
+      "name": "open_never_falls_back_to_memory_and_purge_reports_incomplete",
+      "reason": "The upgrade journey proves a corrupt database is quarantined and replaced through the UI, but no journey can read the quarantined sidecar bytes, put a directory where the database file belongs, or hold a reader on the write-ahead log during a purge; one case covers quarantine keeping every original byte, refusal (never an in-memory session) when the store cannot open, and a purge that reports incomplete instead of claiming no path bytes remain.",
+      "protects": "a damaged or unopenable database never costs the user's bytes or silently becomes a memory-only session, and a privacy purge never claims success while path bytes remain",
       "expandedCount": 1
     },
     {
@@ -521,7 +530,7 @@
       "scope": "browser receipts are tracked separately from Vitest exceptions"
     }
   ],
-  "rustGuard": "scripts/check-rust-regression-guards.mjs owns static Rust exact-set enforcement; this policy records same 17 names for inventory reconciliation.",
+  "rustGuard": "scripts/check-rust-regression-guards.mjs owns static Rust exact-set enforcement; this policy records the same 20 names for inventory reconciliation.",
   "reviewState": "Enforced: scripts/check-regression-guards.mjs runs --check-policy as a failing gate inside verify:guards.",
   "e2eSuites": [
     {

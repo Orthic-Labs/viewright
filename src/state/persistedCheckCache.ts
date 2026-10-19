@@ -1,15 +1,15 @@
-// Last-known-good cache for an update check, persisted in localStorage. @rightkit/app-update
-// ships `createCheckGate` (in-memory debounce, no persistence, no stale fallback); a network hiccup
-// must not read as "failed" to a user who checked successfully earlier, so ViewRight keeps this.
+// Last-known-good record of an update check, persisted in localStorage. This is an app-owned
+// ownership exception (docs/rightkit-exceptions/M18.md, entry m18-update-check-lkg-cache):
+// @rightkit/app-update's `createCheckGate` is an in-memory debounce, so it neither survives a
+// restart nor falls back to the last good result when a check throws.
 
 export interface PersistedCheckCacheOptions<T> {
   key: string;
-  minIntervalMs: number;
   validate: (value: unknown) => value is T;
   shouldCache: (value: T) => boolean;
 }
 
-export type PersistedCheckOutcome<T> = { value: T; source: "fresh" | "cache" | "stale-cache" };
+export type PersistedCheckOutcome<T> = { value: T; source: "fresh" | "stale-cache" };
 
 export function createPersistedCheckCache<T>(options: PersistedCheckCacheOptions<T>) {
   let lastCheckedAtMs: number | null = null;
@@ -41,12 +41,9 @@ export function createPersistedCheckCache<T>(options: PersistedCheckCacheOptions
   return {
     peek,
     lastCheckedAt: () => lastCheckedAtMs ?? peek()?.checkedAt ?? null,
-    /** Run `fn` unless a cached result is fresh (and `force` is off). A throw falls back to the last good result. */
-    async run(fn: () => Promise<T>, runOptions: { force?: boolean } = {}): Promise<PersistedCheckOutcome<T>> {
+    /** Run `fn` (always a real check). A throw falls back to the last good result, or rethrows when none. */
+    async run(fn: () => Promise<T>): Promise<PersistedCheckOutcome<T>> {
       const cached = peek();
-      if (!runOptions.force && cached && Date.now() - cached.checkedAt < options.minIntervalMs) {
-        return { value: cached.value, source: "cache" };
-      }
       try {
         const value = await fn();
         if (options.shouldCache(value)) store(value);

@@ -443,7 +443,7 @@ export async function openPendingExternalUpdate(): Promise<void> {
 //    instead, and only fall back to "failed" when there has never been a successful check. ──
 export const UPDATE_CHECK_CACHE_KEY = "vr.updateCheck.v2";
 // Re-checking within this window (e.g. clicking "Check for updates" twice) returns the cached
-// "up to date" result without a network round-trip.
+// "up to date" result without a network round-trip (applied in checkForUpdate(), from the persisted record).
 const UPDATE_CHECK_DEBOUNCE_MS = 30_000;
 
 type CachedUpdateCheck = {
@@ -458,7 +458,6 @@ const CACHEABLE_STATES = new Set<UpdateState>(["current", "available", "availabl
 
 const updateCheckCache = createPersistedCheckCache<UpdateCheckResult>({
   key: UPDATE_CHECK_CACHE_KEY,
-  minIntervalMs: UPDATE_CHECK_DEBOUNCE_MS,
   validate: (value): value is UpdateCheckResult => {
     const v = value as Partial<CachedUpdateCheck> | null;
     return typeof v === "object" && v !== null && CACHEABLE_STATES.has(v.state as UpdateState) && typeof v.version === "string";
@@ -525,6 +524,12 @@ export function createViewRightUpdateClient(
       tier === "patch" ||
       (tier === "update" && paidUpdateEligible && Boolean(license?.signedToken)),
     shouldAutoInstall: () => false,
+    // The package relaunches after `ready`; the install flow no longer calls the process plugin itself.
+    relaunch: async () => {
+      const { relaunch } = await import("@tauri-apps/plugin-process");
+      await relaunch();
+    },
+    relaunchAfterInstall: true,
     onStatus,
   });
 }
@@ -559,7 +564,7 @@ export async function checkForUpdate(
   pendingUpdateClient = client;
   let result: UpdateCheckResult & { tier?: UpdateTier | null; version?: string };
   try {
-    // `force`: the freshness window is applied above, to "current" only. A thrown failure falls back
+    // The freshness window is applied above, to "current" only. A thrown failure falls back
     // to the last good result (`stale-cache`) or, with none, rejects.
     const outcome = await updateCheckCache.run(
       async () => {
@@ -575,7 +580,6 @@ export async function checkForUpdate(
         if (status.kind === "error") throw new Error(status.message);
         return { state: "failed" as const };
       },
-      { force: true },
     );
     if (outcome.source === "stale-cache") {
       pendingUpdateClient = null;
@@ -647,10 +651,7 @@ async function checkPublicReleaseFallback(
     setLatestVersion(version);
     setLatestTier?.(null);
     setUpdateState("available-external");
-    await updateCheckCache.run(
-      async () => ({ state: "available-external" as const, tier: null, version }),
-      { force: true },
-    );
+    await updateCheckCache.run(async () => ({ state: "available-external" as const, tier: null, version }));
     return "available-external";
   } catch {
     setUpdateState("failed");
@@ -671,11 +672,7 @@ export async function installPendingUpdate(
   pendingUpdateTier = null;
   setUpdateState("installing");
   const status = await client.installAvailable();
-  if (status.kind === "ready") {
-    const { relaunch } = await import("@tauri-apps/plugin-process");
-    await relaunch();
-    return "installing";
-  }
+  if (status.kind === "ready") return "installing";
   if (status.kind === "available" && !status.eligible) {
     setUpdateState("license-required");
     return "license-required";

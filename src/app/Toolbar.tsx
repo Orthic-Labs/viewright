@@ -1,10 +1,10 @@
 ﻿import { memo, type ReactNode } from "react";
 import { createWindowControlLabels } from "@rightkit/platform-ui";
-import { CaptionControls } from "@rightkit/react-shell/react";
+import { usePlatform } from "@rightkit/platform-ui/react";
+import { Titlebar } from "@rightkit/react-shell/react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { LoadedDocument } from "../documents/types";
 import { inTauri } from "../state/tauriBridge";
-import { isMac } from "../platform";
 import { LiveTitle } from "./LiveTitle";
 import { useTabDirty } from "./tabs/useTabDirty";
 import { TabStrip, type TabStripProps } from "./tabs/TabStrip";
@@ -82,7 +82,7 @@ function ToolbarImpl({
   subscribeDirty,
   tabs,
 }: Props) {
-  const mac = isMac();
+  const mac = usePlatform() === "macos";
   // Collapsed-mac traffic-light clearance: standalone mode pads the left menu cluster;
   // with tabs, the strip's own leading cluster carries that inset instead.
   const menuPadding = mac && sidebarCollapsed && !tabs ? "pl-24" : "pl-3";
@@ -97,40 +97,53 @@ function ToolbarImpl({
     ) : (
       title
     );
+  const hasTitle = !!(tabs || centerSlot);
+  // `Titlebar` owns the drag-region header, the macOS traffic-light slot (hidden here: the sidebar,
+  // or the tab strip's lead spacer, already clears the lights) and the Windows/Linux caption buttons
+  // (drawn only in a native window; macOS has its own overlay title bar).
   return (
-    <header
-      data-tauri-drag-region
-      className="no-print vr-chrome relative flex h-[52px] items-center justify-between bg-panel"
-    >
-      <div className={`relative z-10 flex h-full min-w-0 items-center ${menuPadding}`}>
-        {/* With the sidebar open its titlebar hosts the in-window menus (far left, where macOS
-            puts the traffic lights); here they show only when the sidebar is collapsed. */}
-        {(!tabs || sidebarCollapsed) && menuSlot}
-        {doc && !tabs ? (
-          <ToolbarTitle
-            doc={doc}
-            titleNode={titleNode}
-            isDirty={isDirty}
-            dirtyPaths={dirtyPaths}
-            subscribeDirty={subscribeDirty}
-          />
-        ) : null}
-      </div>
-      {/* Middle stretch: window-drag region. Standalone = empty space the centre slot (Read/Edit)
-          floats inside; with tabs it hosts the document tab strip (which keeps its own drag gaps). */}
-      <div data-tauri-drag-region className="relative min-w-3 flex-1 self-stretch">
-        {tabs ? <TabStrip {...tabs} /> : null}
-        {centerSlot ? (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <div className="pointer-events-auto">{centerSlot}</div>
-          </div>
-        ) : null}
-      </div>
-      <div className="relative z-10 flex h-full items-center">
-        {modeSlot && <div className="mr-3 flex items-center">{modeSlot}</div>}
-        <WindowControls />
-      </div>
-    </header>
+    <Titlebar
+      className="no-print vr-chrome relative bg-panel"
+      startWidth="auto"
+      windowControls={inTauri() ? windowAdapter : undefined}
+      windowControlLabels={windowControlLabels}
+      slots={{
+        side: `relative z-10 min-w-0 ${menuPadding}`,
+        lights: "hidden",
+        title: "relative h-full min-w-3 flex-1 self-stretch",
+        drag: hasTitle ? "hidden" : "",
+        end: "relative z-10",
+      }}
+      start={
+        <>
+          {/* With the sidebar open its titlebar hosts the in-window menus (far left, where macOS
+              puts the traffic lights); here they show only when the sidebar is collapsed. */}
+          {(!tabs || sidebarCollapsed) && menuSlot}
+          {doc && !tabs ? (
+            <ToolbarTitle
+              doc={doc}
+              titleNode={titleNode}
+              isDirty={isDirty}
+              dirtyPaths={dirtyPaths}
+              subscribeDirty={subscribeDirty}
+            />
+          ) : null}
+        </>
+      }
+      title={
+        hasTitle ? (
+          <>
+            {tabs ? <TabStrip {...tabs} /> : null}
+            {centerSlot ? (
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                <div className="pointer-events-auto">{centerSlot}</div>
+              </div>
+            ) : null}
+          </>
+        ) : undefined
+      }
+      end={modeSlot ? <div className="mr-3 flex items-center">{modeSlot}</div> : undefined}
+    />
   );
 }
 
@@ -165,13 +178,4 @@ function ToolbarTitle({
       </span>
     </div>
   );
-}
-
-// Windows caption buttons come from RightKit CaptionControls (labels keep the journeys' aria-labels).
-function WindowControls() {
-  if (!inTauri()) return null;
-  // macOS draws its own traffic lights via the overlay title bar (tauri.macos.conf.json); only Windows
-  // needs the custom minimize/maximize/close cluster (the window is borderless there).
-  if (isMac()) return null;
-  return <CaptionControls adapter={windowAdapter} labels={windowControlLabels} />;
 }

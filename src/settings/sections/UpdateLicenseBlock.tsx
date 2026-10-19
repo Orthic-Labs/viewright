@@ -17,9 +17,10 @@ import {
 } from "../../state/updateLicense";
 
 /**
- * ViewRight's update-license activation. It stays app-owned because licenseSection() models a
- * stored key only: it has no signed lifecycle (trial / provisional / verification / clock repair),
- * no "verify purchase", and cannot hold Activate until the keyring device id settles.
+ * ViewRight's update-license activation. It stays app-owned because the published
+ * `licenseSection()` (`@rightkit/settings-ui` 0.6.1) renders status from the renderer-held record
+ * and has no native lifecycle input or verify action. Four-point record:
+ * docs/rightkit-exceptions/M12.md#m12-update-license-block.
  */
 export function UpdateLicenseBlock() {
   const [license, setLicense] = useState<StoredUpdateLicense | null>(() => cachedUpdateLicense());

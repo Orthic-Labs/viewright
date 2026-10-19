@@ -1,8 +1,10 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "ViewRight default capabilities — window controls, IPC, drag-drop events.",
-  "windows": ["main"],
+  "description": "ViewRight default capabilities \u2014 window controls, IPC, drag-drop events.",
+  "windows": [
+    "main"
+  ],
   "permissions": [
     "core:default",
     "core:window:default",
@@ -157,10 +159,18 @@
     "allow-rightkit-logs-write",
     "allow-rightkit-logs-collect",
     "allow-rightkit-logs-clear",
+    "allow-rightkit-crash-window-error",
     "allow-open-html-devtools",
     {
       "identifier": "http:default",
-      "allow": [{ "url": "https://viewright.cc/*" }, { "url": "https://api.spoares.com/*" }]
+      "allow": [
+        {
+          "url": "https://viewright.cc/*"
+        },
+        {
+          "url": "https://api.spoares.com/*"
+        }
+      ]
     }
   ]
 }

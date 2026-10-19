@@ -69,13 +69,22 @@ export async function checkTabOverview(cdp) {
   );
   // Display-title search is case-insensitive; Enter must activate real Markdown pane.
   await search(before.mdTitle.toUpperCase());
-  await waitFor(
-    cdp,
-    "search finds exact Markdown document",
-    `
-    document.querySelectorAll('[data-vr-ov-row]').length === 1 &&
-    document.querySelector('[data-vr-ov-row]')?.title === ${JSON.stringify(before.mdPath)}`,
-  );
+  try {
+    await waitFor(
+      cdp,
+      "search finds exact Markdown document",
+      `
+      document.querySelectorAll('[data-vr-ov-row]').length === 1 &&
+      document.querySelector('[data-vr-ov-row]')?.title === ${JSON.stringify(before.mdPath)}`,
+    );
+  } catch (error) {
+    const rows = await evaluateJson(
+      cdp,
+      "overview rows at search timeout",
+      `({query:document.querySelector('.vr-ov-body input, [data-vr-ov] input, input[type=search]')?.value,rows:[...document.querySelectorAll('[data-vr-ov-row]')].map(r=>({title:r.title,text:r.textContent.slice(0,60)}))})`,
+    );
+    throw new Error(`${error.message}: ${JSON.stringify({ expected: before.mdPath, title: before.mdTitle, ...rows })}`);
+  }
   await key(cdp, "Enter", "Enter", 13);
   await waitFor(
     cdp,

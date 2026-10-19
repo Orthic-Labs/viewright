@@ -1,7 +1,8 @@
 //! Helpers shared by the native journeys (shell, pdf_edit, formats, upgrade). The page error
-//! recorder, failure evidence file, log tail and click-until-state are rightkit-qa 0.7.0's
+//! recorder, failure evidence file, log tail and selector click-until-state are rightkit-qa 0.7.1's
 //! (`Control::record_page_errors`, `failure_evidence`, `log_tail`, `click_until`); the legal gate
-//! and the line-count log tail stay here because 0.7.0 does not ship them.
+//! and the scroll-and-suffix `click_until` free function stay here because 0.7.1 does not ship
+//! them (docs/rightkit-exceptions/M20.md).
 #![allow(dead_code)]
 
 use std::path::{Path, PathBuf};
@@ -68,7 +69,7 @@ pub struct Fail {
 impl Fail {
     /// Fails the scenario with the page's recent errors and the app log tail; a screenshot only when visual.
     pub fn fail(&self, ctl: &Control, _ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-        // 0.7.0 writes `<dir>/FAIL-failure.json` (url, page errors, log tail, screenshot path) and
+        // 0.7.1 writes `<dir>/FAIL-failure.json` (url, page errors, log tail, screenshot path) and
         // returns its path; the PNG is only written in a visual run.
         let evidence = match ctl.failure_evidence(sc.dir(), "FAIL", visual_enabled()) {
             Ok(path) => {
@@ -95,15 +96,8 @@ impl Fail {
     }
 }
 
-/// Last `lines` lines of the app's live log (0.7.0's `log_tail` counts characters, not lines).
-pub fn log_tail_lines(ctl: &Control, lines: usize) -> String {
-    let text = ctl.log_tail(64 * 1024);
-    let all: Vec<&str> = text.lines().collect();
-    all[all.len().saturating_sub(lines)..].join("\n")
-}
-
 /// Completes the first-run legal gate through the real UI (it shows in every debug build). The
-/// app counts as mounted once its content plane shows. Kept local: 0.7.0 has no legal-gate helper.
+/// app counts as mounted once its content plane shows. Kept local: 0.7.1 has no legal-gate helper.
 pub fn accept_legal_gate(f: &Fail, ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
     ctl.wait_eval(
         "return !!document.querySelector('[data-vr-content-plane]') || !!document.querySelector('.rk-legal-gate')",

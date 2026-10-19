@@ -102,10 +102,7 @@ mod windows_impl {
     }
 
     pub(super) fn open_default_apps() -> Result<(), String> {
-        std::process::Command::new("explorer.exe")
-            .arg("ms-settings:defaultapps")
-            .spawn()
-            .map(|_| ())
+        rightkit_child_process::open_url("ms-settings:defaultapps")
             .map_err(|error| format!("Could not open Windows Default apps: {error}"))
     }
 }

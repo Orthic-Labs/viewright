@@ -9,8 +9,6 @@ use rightkit_db::{
 };
 use serde::Serialize;
 
-use crate::app_paths::app_data_namespace;
-
 #[derive(Debug, Serialize, Clone)]
 pub struct FileEntry {
     pub path: String,
@@ -49,22 +47,24 @@ fn now() -> i64 {
         .unwrap_or(0)
 }
 
-pub fn db_path() -> PathBuf {
-    let data_dir = crate::app_paths::data_dir();
-    let mut dir = data_dir.unwrap_or_else(|| PathBuf::from("."));
-    dir.push(app_data_namespace());
-    // Non-fatal by design: `Connection::open` reports the resulting failure and `Db::open`'s caller
-    // falls back to an in-memory database. Logged so that a permissions problem on the data directory
-    // is diagnosable from the "unable to open database file" that follows it.
-    if let Err(err) = std::fs::create_dir_all(&dir) {
-        eprintln!(
-            "ViewRight: could not create the data directory {}: {err}",
-            dir.display()
-        );
-    }
-    dir.push("viewright.db");
-    dir
+/// The database file inside the app root (`Orthic Labs/ViewRight/viewright.db`). The root, and the
+/// move of an older install's data into it, are settled by `app_paths` before this returns a
+/// path, so a caller never gets a location whose migration failed.
+pub(crate) fn try_db_path() -> Result<PathBuf, crate::app_paths::StorageError> {
+    crate::app_paths::root()?
+        .path(DB_FILE_NAME)
+        .map_err(crate::app_paths::StorageError::from)
 }
+
+/// [`try_db_path`] for callers that cannot report an error (the license clock lock, the log
+/// settings probe). `app_paths::prepare` runs first in `run()` and ends the process when the root
+/// cannot be settled, so reaching a failure here is a programming error, never a fallback to a
+/// working-directory path.
+pub fn db_path() -> PathBuf {
+    try_db_path().expect("app_paths::prepare must succeed before any store path is used")
+}
+
+const DB_FILE_NAME: &str = "viewright.db";
 
 impl Db {
     /// Pragmas, WAL fallback, the `quick_check` and quarantine all come from `rightkit-db`; this keeps
@@ -123,8 +123,9 @@ impl Db {
     fn migrate_options() -> MigrateOptions {
         MigrateOptions {
             version_storage: VersionStorage::version_table("_migrations"),
-            // No pre-migration backup copy: the previous code wrote none beside the user's database.
-            backup: false,
+            // A copy `<db>.pre-v<target>.bak` is written beside the database before a migration
+            // changes it, so a failed or unwanted upgrade never costs the previous data.
+            backup: true,
             optimize_after: false,
             // A database written by a newer build keeps opening, as before.
             forward_compatible: Some(|_| true),
@@ -134,16 +135,19 @@ impl Db {
 
     /// An unreadable file (failed open-time `quick_check`, SQLITE_CORRUPT, SQLITE_NOTADB, including
     /// when it surfaces during migration) is quarantined as `viewright.db.corrupt-<unix-seconds>`
-    /// with its stale `-wal`, `-shm` and `-journal` sidecars deleted so they cannot be replayed into
-    /// the replacement. Transient conditions (busy, locked, permission) are never quarantined.
+    /// and its `-wal`, `-shm` and `-journal` sidecars are renamed beside it under the same suffix,
+    /// so every original byte is kept and no stale WAL is replayed into the replacement. Transient
+    /// conditions (busy, locked, permission) are never quarantined.
+    ///
+    /// There is deliberately no in-memory fallback: a store that does not persist would let the
+    /// user keep working and lose everything at quit. When the database cannot be opened the open
+    /// fails and the app reports it and exits.
     fn recovery_policy() -> RecoveryPolicy {
         RecoveryPolicy {
             quarantine_corrupt: true,
             quarantine_stamp: QuarantineStamp::Seconds,
-            sidecars: SidecarPolicy::DeleteSidecars,
-            // A locked or unwritable data dir keeps the app usable on an in-memory store for the
-            // session; `Degraded::in_memory` tells the UI. Without this the open would fail.
-            allow_in_memory_fallback: true,
+            sidecars: SidecarPolicy::RenameSidecars,
+            allow_in_memory_fallback: false,
             ..Default::default()
         }
     }
@@ -164,10 +168,6 @@ impl Db {
     /// mounts); read the value back so that degradation stays visible in logs. Deliberately non-fatal:
     /// the database is still correct without WAL, just less concurrent.
     fn verify_wal(conn: &Connection) {
-        // In-memory databases legitimately report "memory"; only file-backed ones should be WAL.
-        if conn.path().is_none_or(str::is_empty) {
-            return;
-        }
         match rightkit_db::journal_mode(conn) {
             Ok(mode) if mode.eq_ignore_ascii_case("wal") => {}
             Ok(mode) => eprintln!(
@@ -179,22 +179,26 @@ impl Db {
 
     /// Open the on-disk database, recovering from corruption rather than degrading permanently.
     ///
-    /// Without the recovery step a single corrupt file is terminal: opening fails, the session falls
-    /// back to an in-memory database, and because the bad file is still on disk that happens again on
-    /// every subsequent launch: the user silently loses recents, pins, session restore, and the
-    /// settings mirror forever. Quarantining the file costs the same history (it is unreadable either
-    /// way) but restores a working *persistent* database from the next launch onward, and leaves the
-    /// bad copy on disk for diagnosis.
+    /// A single corrupt file would otherwise be terminal: opening fails on every launch. An
+    /// unreadable file is quarantined (original bytes and sidecars kept, see `recovery_policy`) and
+    /// a fresh persistent database is created at the same path; the returned `Some(Degraded)` has
+    /// `quarantined` set so the UI can tell the user where the old file went (`persistence_status`).
     ///
-    /// When the on-disk database cannot be used at all (a locked or unwritable data dir), the
-    /// returned database is an in-memory one with the same migrations and the state is
-    /// `Some(Degraded { in_memory: true, .. })`: the app stays usable for the session, but recents,
-    /// pins and view state do not persist. The caller manages the `Option<Degraded>` so the UI can
-    /// warn. `Err` only when even the
-    /// in-memory fallback fails.
+    /// `Err` when the database cannot be opened at all (locked or unwritable folder, a database
+    /// written by a newer incompatible build, an unfinished earlier quarantine). The caller reports
+    /// it and exits; the session never continues on a store that does not persist.
     pub fn open() -> rusqlite::Result<(Self, Option<Degraded>)> {
-        let path = db_path();
-        let OpenOrDegrade { conn, degraded, .. } = Self::options(&path)
+        let path = try_db_path().map_err(|err| {
+            rusqlite::Error::SqliteFailure(
+                rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_CANTOPEN),
+                Some(err.to_string()),
+            )
+        })?;
+        Self::open_path(&path)
+    }
+
+    fn open_path(path: &Path) -> rusqlite::Result<(Self, Option<Degraded>)> {
+        let OpenOrDegrade { conn, degraded, .. } = Self::options(path)
             .open_writer_migrated_or_degrade(
                 &Self::migrations(),
                 &Self::migrate_options(),
@@ -202,16 +206,22 @@ impl Db {
             )
             .map_err(Self::to_sqlite)?;
         if let Some(degraded) = &degraded {
+            // The policy refuses an in-memory store, so this cannot happen; if it ever did, a
+            // volatile store must still never be served.
+            if degraded.in_memory {
+                return Err(rusqlite::Error::SqliteFailure(
+                    rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_CANTOPEN),
+                    Some(format!(
+                        "refusing an in-memory database: {}",
+                        degraded.reason
+                    )),
+                ));
+            }
             if let Some(aside) = &degraded.quarantined {
                 eprintln!(
-                    "ViewRight: database was unreadable; moved it to {} and started a fresh one",
+                    "ViewRight: database was unreadable ({}); kept the original at {} and started a fresh one",
+                    degraded.reason,
                     aside.display()
-                );
-            }
-            if degraded.in_memory {
-                eprintln!(
-                    "ViewRight: could not open the on-disk database ({}); using an in-memory database for this session",
-                    degraded.reason
                 );
             }
         }
@@ -340,7 +350,7 @@ impl Db {
         let conn = self.conn();
         // Record-then-prune is one unit: a reader must never observe the table above its cap, and a
         // failed prune must not leave the new row committed on its own.
-        let tx = conn.unchecked_transaction()?;
+        let tx = rightkit_db::write_txn_unchecked(&conn).map_err(Self::to_sqlite)?;
         tx.execute(
             "INSERT INTO recent_files (path, display_name, format, opened_at) VALUES (?1, ?2, ?3, ?4)
              ON CONFLICT(path) DO UPDATE SET opened_at = excluded.opened_at, display_name = excluded.display_name",
@@ -406,7 +416,7 @@ impl Db {
     /// none) with nothing reporting that anything was lost.
     pub fn save_session(&self, tabs: &[(&str, bool)]) -> rusqlite::Result<()> {
         let conn = self.conn();
-        let tx = conn.unchecked_transaction()?;
+        let tx = rightkit_db::write_txn_unchecked(&conn).map_err(Self::to_sqlite)?;
         tx.execute("DELETE FROM session_tabs", [])?;
         {
             let mut stmt = tx.prepare(
@@ -444,7 +454,7 @@ impl Db {
     pub fn purge_user_paths(&self) -> rusqlite::Result<()> {
         let mut conn = self.conn();
         conn.execute_batch("PRAGMA secure_delete = ON;")?;
-        let tx = conn.transaction()?;
+        let tx = rightkit_db::write_txn(&mut conn).map_err(Self::to_sqlite)?;
         tx.execute("DELETE FROM recent_files", [])?;
         tx.execute("DELETE FROM session_tabs", [])?;
         tx.execute("DELETE FROM pinned_files", [])?;
@@ -456,9 +466,15 @@ impl Db {
         // copies them over. Re-analysing the purged tables replaces those samples first.
         conn.execute_batch("ANALYZE recent_files; ANALYZE session_tabs; ANALYZE pinned_files;")?;
         conn.execute_batch("VACUUM;")?;
-        if conn.path().is_some_and(|p| !p.is_empty()) {
-            // Returns a (busy, log, checkpointed) row; read and ignore it.
-            conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
+        // A reader that still holds the log keeps it from being truncated, and the path strings the
+        // purge promises to remove would stay in the `-wal` file. `busy != 0` means the checkpoint
+        // did not complete, so the purge did not either.
+        let status = rightkit_db::checkpoint_truncate(&conn).map_err(Self::to_sqlite)?;
+        if status.busy != 0 {
+            return Err(rusqlite::Error::SqliteFailure(
+                rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_BUSY),
+                Some("purge incomplete: the write-ahead log could not be truncated".to_string()),
+            ));
         }
         Ok(())
     }
@@ -494,5 +510,91 @@ impl Db {
             rusqlite::params![key, value, now().to_string()],
         )?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new() -> Self {
+            static N: AtomicU64 = AtomicU64::new(0);
+            let dir = std::env::temp_dir().join(format!(
+                "viewright-persistence-{}-{}",
+                std::process::id(),
+                N.fetch_add(1, Ordering::SeqCst)
+            ));
+            std::fs::create_dir_all(&dir).unwrap();
+            Self(dir)
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    /// The open and purge contracts that have no E2E surface, in one case: (1) an unreadable
+    /// database is moved aside with its sidecars and every original byte kept, and the replacement
+    /// is a persistent file store, never in-memory (the upgrade journey proves the same through
+    /// the UI but not the sidecar bytes); (2) a store that cannot be opened is an error and the
+    /// blocking entry is left untouched, never an in-memory session; (3) a reader that still holds
+    /// the log keeps the purge from truncating it, and the purge says so instead of claiming no
+    /// path bytes remain (waits out the 5 s busy timeout).
+    #[test]
+    fn open_never_falls_back_to_memory_and_purge_reports_incomplete() {
+        // (1) Quarantine.
+        let dir = TempDir::new();
+        let path = dir.0.join("viewright.db");
+        let garbage = vec![0x5a_u8; 4096];
+        let wal = b"stale wal bytes that must be kept".to_vec();
+        std::fs::write(&path, &garbage).unwrap();
+        std::fs::write(dir.0.join("viewright.db-wal"), &wal).unwrap();
+        let (db, degraded) = Db::open_path(&path).expect("a corrupt store is replaced, not fatal");
+        let degraded = degraded.expect("a quarantine is reported");
+        assert!(!degraded.in_memory);
+        let aside = degraded.quarantined.expect("the original moved aside");
+        assert!(aside
+            .file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| n.starts_with("viewright.db.corrupt-")));
+        assert_eq!(std::fs::read(&aside).unwrap(), garbage);
+        let mut aside_wal = aside.clone().into_os_string();
+        aside_wal.push("-wal");
+        assert_eq!(std::fs::read(PathBuf::from(aside_wal)).unwrap(), wal);
+        db.record_recent("/doc.txt", "doc.txt", "text").unwrap();
+        assert_eq!(db.list_recent(10).unwrap().len(), 1);
+        assert!(path.is_file());
+
+        // (2) Refusal: the database path is a directory, so it is not quarantined as corrupt.
+        let blocked = TempDir::new();
+        let blocking = blocked.0.join("viewright.db");
+        std::fs::create_dir_all(&blocking).unwrap();
+        assert!(Db::open_path(&blocking).is_err());
+        assert!(blocking.is_dir(), "the blocking entry is left untouched");
+
+        // (3) Purge honesty.
+        let purge_dir = TempDir::new();
+        let purge_path = purge_dir.0.join("viewright.db");
+        let (db, degraded) = Db::open_path(&purge_path).unwrap();
+        assert!(degraded.is_none());
+        db.record_recent("/secret/doc.txt", "doc.txt", "text")
+            .unwrap();
+        let reader = rightkit_db::open_read_only(&purge_path).unwrap();
+        reader
+            .execute_batch("BEGIN; SELECT COUNT(*) FROM recent_files;")
+            .unwrap();
+        let error = db
+            .purge_user_paths()
+            .expect_err("a held reader blocks the truncate");
+        assert!(error.to_string().contains("purge incomplete"), "{error}");
+        drop(reader);
+        db.purge_user_paths()
+            .expect("the purge completes once the reader is gone");
     }
 }

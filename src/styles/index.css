@@ -1149,9 +1149,7 @@ html[data-vr-keyboard] .vr-skip-link:focus-visible {
 }
 
 /* Origin variants — popovers scale from their trigger; modals from center */
-.vr-pop-menu-tl { transform-origin: top left; }
 .vr-pop-menu-tr { transform-origin: top right; }
-.vr-pop-menu-br { transform-origin: bottom right; }
 .vr-pop-modal   { transform-origin: center; }
 
 @keyframes vr-pop-in {

@@ -1,12 +1,12 @@
 ﻿import React from "react";
 import { createRoot } from "react-dom/client";
+import { blockNativeContextMenu } from "@rightkit/platform-ui/headless";
 import { AppRoot } from "./app/AppRoot";
 import { ErrorBoundary } from "./app/ErrorBoundary";
 import { isPrintPreviewWindow, mountPrintPreviewWindow } from "./app/PrintPreviewWindow";
 import { SettingsProvider } from "./settings/settings";
 import { installDiagnostics } from "./state/diagnostics";
 import { installExternalLinkGuard } from "./state/tauriBridge";
-import { installNativeContextMenuBlocker } from "./state/contextMenu";
 import { installResourceCensusDevHook } from "./app/resourceCensusDev";
 import "./styles/index.css";
 
@@ -21,7 +21,9 @@ window.addEventListener(
   },
   { capture: true },
 );
-installNativeContextMenuBlocker();
+// Cancel the webview's native context menu on ViewRight's own document (app chrome, Markdown, DOCX,
+// PDF, images); HTML preview iframes are separate documents and keep their native inspect menu.
+blockNativeContextMenu();
 installResourceCensusDevHook();
 
 // The window is shown after first paint by useReadyShow() inside AppRoot — not on a fixed timer

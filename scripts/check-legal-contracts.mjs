@@ -117,8 +117,11 @@ async function runChecks() {
   });
   record("acceptance-shared-legal-gate", () => {
     if (
+      // First run is @rightkit/onboarding; its legal step renders the shared @rightkit/legal-ui gate.
+      !/@rightkit\/onboarding/.test(appRoot) ||
+      !/<Onboarding\b/.test(appRoot) ||
       !/@rightkit\/legal-ui/.test(appRoot) ||
-      !/<LegalGate\b/.test(appRoot) ||
+      !/LEGAL_GATE_DOCUMENTS/.test(appRoot) ||
       !/legalAcceptanceCurrent/.test(appRoot)
     )
       throw new Error("shared legal gate missing");
@@ -156,7 +159,7 @@ async function runChecks() {
       )
         throw new Error(`missing ${route} link`);
     // About renders every manifest document; a hand-written subset would drift from the manifest.
-    if (!about.includes("LEGAL_ABOUT_LINKS.map(")) throw new Error("About does not render LEGAL_ABOUT_LINKS");
+    if (!/documents=\{LEGAL_ABOUT_LINKS\}|LEGAL_ABOUT_LINKS\.map\(/.test(about)) throw new Error("About does not render LEGAL_ABOUT_LINKS");
   });
   record("acceptance-no-installer-license", () => {
     if ("licenseFile" in tauriConf.bundle) throw new Error("installer licenseFile present");

@@ -20,7 +20,6 @@ mod pdf_bench;
 mod persistence;
 mod preview_protocol;
 mod site_root;
-mod test_mode;
 mod traffic_lights;
 mod watcher;
 #[cfg(target_os = "windows")]
@@ -28,6 +27,7 @@ mod webview2_env;
 
 use path_broker::PathBroker;
 use persistence::Db;
+use rightkit_daemon::mode;
 use rightkit_tauri_shell::clipboard::{ClipboardOptions, ImagePreference};
 use rightkit_tauri_shell::devtools::{ContentWebview, DevToolsPolicy};
 use rightkit_tauri_shell::nav::NavPolicy;
@@ -52,7 +52,7 @@ compile_error!("feature `dev-native` must not be enabled in a release build");
 compile_error!("feature `bench-native` must not be enabled in a release build");
 
 // Feature `dev-control` compiles the run-time test surface into DEV builds of any Cargo profile.
-// Nothing in it is active unless the process is launched under test (see `test_mode`); the
+// Nothing in it is active unless the process is launched under test (see `app_paths::is_test_run`); the
 // guarantee that release binaries lack it is checked on the built artifact by
 // the right-release releaseSwitches scan (right-release.config.mjs), so there is deliberately no `compile_error!` here.
 
@@ -62,7 +62,7 @@ compile_error!("feature `bench-native` must not be enabled in a release build");
 pub(crate) fn qa_surface_enabled() -> bool {
     #[cfg(test_mode_enabled)]
     {
-        test_mode::current().is_on()
+        app_paths::is_test_run()
     }
     #[cfg(not(test_mode_enabled))]
     {
@@ -90,7 +90,7 @@ fn single_instance_enabled() -> bool {
 fn single_instance_enabled() -> bool {
     #[cfg(test_mode_enabled)]
     {
-        !test_mode::current().is_on()
+        !app_paths::is_test_run()
     }
     #[cfg(not(test_mode_enabled))]
     {
@@ -112,68 +112,92 @@ fn rightkit_qa_hidden() -> bool {
     qa_surface_enabled() && std::env::var("RIGHTKIT_QA_HIDDEN").as_deref() == Ok("1")
 }
 
-/// Reads the test-mode decision (exiting on a refusal), keeps a test run's sidebar home inside its
-/// data folder, and prints the start-up line.
-#[cfg(test_mode_enabled)]
-fn start_test_mode() {
-    let mode = test_mode::init_or_exit(
-        "ViewRight",
-        &test_mode::Variables {
-            service: app_paths::UNDER_TEST_VAR,
-            data_dir: app_paths::QA_DATA_DIR_VAR,
-        },
-    );
-    if mode.is_on() {
-        if let Some(home) = app_paths::home_dir() {
-            let _ = std::fs::create_dir_all(home);
-        }
+/// The one startup line: `test mode: on, root <path>` or `test mode: off`. Printed only by builds
+/// that carry the test mode.
+#[cfg(any(test_mode_enabled, feature = "qa-native"))]
+fn test_mode_status_line(mode: &mode::Mode) -> String {
+    match mode.test_root() {
+        Some(root) => format!("test mode: on, root {}", root.path().display()),
+        None => "test mode: off".to_string(),
     }
-    eprintln!("ViewRight: {}", mode.status_line());
+}
+
+/// Tell the user why ViewRight cannot start, before any window exists. The text always goes to
+/// stderr; a native alert is added with no new dependency (osascript on macOS, a WScript popup on
+/// Windows, zenity where present). The alert times out after two minutes so an unattended launch
+/// cannot hang on it, and any failure to show it is ignored: the caller exits either way.
+fn report_fatal_startup(message: &str) {
+    eprintln!("ViewRight: {message}");
+    #[cfg(target_os = "macos")]
+    {
+        let _ = std::process::Command::new("osascript")
+            .args([
+                "-e",
+                "on run argv",
+                "-e",
+                "display alert (item 1 of argv) message (item 2 of argv) as critical giving up after 120",
+                "-e",
+                "end run",
+                "--",
+                "ViewRight cannot start",
+                message,
+            ])
+            .status();
+    }
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        // CREATE_NO_WINDOW: no console flashes. The text travels in the environment, never in the
+        // command line, so it needs no quoting.
+        let _ = std::process::Command::new("powershell.exe")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "(New-Object -ComObject WScript.Shell).Popup($env:VIEWRIGHT_FATAL_MESSAGE, 120, 'ViewRight cannot start', 16) | Out-Null",
+            ])
+            .env("VIEWRIGHT_FATAL_MESSAGE", message)
+            .creation_flags(0x0800_0000)
+            .status();
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    {
+        let _ = std::process::Command::new("zenity")
+            .args([
+                "--error",
+                "--no-markup",
+                "--title=ViewRight cannot start",
+                "--text",
+                message,
+            ])
+            .status();
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // Decide test mode before anything else: a refused launch exits here, before the panic hook,
-    // log file, database, window, plugin or credential access exist.
-    #[cfg(test_mode_enabled)]
-    start_test_mode();
+    // Settle the app root first: decide test mode (a refused launch exits inside), then move an
+    // older install's data in. Nothing may write before this returns Ok: not the panic hook, the
+    // log file, the database, a window, a plugin or a credential. On any error no store is opened.
+    if let Err(error) = app_paths::prepare() {
+        report_fatal_startup(&error.to_string());
+        std::process::exit(1);
+    }
+    let run_mode = mode::init_or_exit(&app_paths::APP);
+    if run_mode.is_test() {
+        if let Some(home) = app_paths::home_dir() {
+            let _ = std::fs::create_dir_all(home);
+        }
+    }
+    #[cfg(any(test_mode_enabled, feature = "qa-native"))]
+    eprintln!("ViewRight: {}", test_mode_status_line(run_mode));
 
     // Write panics into the structured log so they survive into the next launch's
     // diagnostics export. Every profile uses `panic = "unwind"`; this hook still records the
     // message before unwinding starts, whatever catches or ends the panic. The crate chains to the
     // previous (default) hook last, so the panic still prints to stderr for local debugging.
     // Only the message and location reach the log: no backtrace, thread or process id.
-    rightkit_crash::install_panic_hook(
-        rightkit_crash::CrashConfig::new(
-            "ViewRight",
-            env!("CARGO_PKG_VERSION"),
-            logs::log_path()
-                .parent()
-                .map(std::path::Path::to_path_buf)
-                .unwrap_or_default(),
-        )
-        .write_report_file(false)
-        .capture_backtrace(false)
-        .with_sink(|report: serde_json::Value| {
-            let message = report
-                .get("message")
-                .and_then(serde_json::Value::as_str)
-                .unwrap_or_default();
-            // The crate records `file:line:column`; the log has always held `file:line`.
-            let location = report
-                .get("location")
-                .and_then(serde_json::Value::as_str)
-                .unwrap_or_default();
-            let location = location.rsplit_once(':').map_or(location, |(line, _)| line);
-            // A panic message can quote user content (a bad slice prints the whole string) and
-            // paths carry the account name; the log line is what a diagnostics export shares, so
-            // scrub both.
-            let detail = rightkit_logs::redact_quoted(&rightkit_logs::scrub_text(&format!(
-                "{message} at {location}"
-            )));
-            logs::record_detail("rust_panic", rightkit_logs::Level::Error, detail);
-        }),
-    );
+    rightkit_crash::install_panic_hook(logs::crash_config());
 
     // Refuse a debugging launch argument or a machine/user WebView2 policy that injects a debugging
     // switch or redirects the browser runtime, before any webview or WebView2 environment exists.
@@ -343,18 +367,14 @@ pub fn run() {
         Ok(opened) => opened,
         Err(err) => {
             let msg = format!("could not open the database ({err}); exiting safely");
-            eprintln!("ViewRight: {msg}");
             logs::record_detail("startup_db_fatal", rightkit_logs::Level::Error, &msg);
-            return;
+            report_fatal_startup(&format!(
+                "ViewRight could not open its database ({err}). Your data was not changed and no \
+                 new database was created."
+            ));
+            std::process::exit(1);
         }
     };
-    if let Some(degraded) = db_state.as_ref().filter(|d| d.in_memory) {
-        logs::record_detail(
-            "startup_db_fallback",
-            rightkit_logs::Level::Warn,
-            &degraded.reason,
-        );
-    }
 
     let builder = builder
         .plugin(tauri_plugin_dialog::init())
@@ -385,8 +405,8 @@ pub fn run() {
                 app.state::<rightkit_tauri_shell::ShellState>().broker.clone(),
             ));
             logs::record("app_started", rightkit_logs::Level::Info);
-            #[cfg(test_mode_enabled)]
-            logs::record(test_mode::current().status_line(), rightkit_logs::Level::Info);
+            #[cfg(any(test_mode_enabled, feature = "qa-native"))]
+            logs::record(test_mode_status_line(run_mode), rightkit_logs::Level::Info);
             // Dev launches must be inspectable even when hot reload interrupts the renderer-owned
             // reveal path. Production keeps its first-paint hidden-window behavior unchanged.
             #[cfg(debug_assertions)]
@@ -534,6 +554,7 @@ pub fn run() {
             logs::rightkit_logs_write,
             logs::rightkit_logs_collect,
             logs::rightkit_logs_clear,
+            logs::rightkit_crash_window_error,
         ])
         .build(tauri::generate_context!())
         .map(|app| {

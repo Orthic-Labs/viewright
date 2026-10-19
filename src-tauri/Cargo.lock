@@ -4260,7 +4260,6 @@ checksum = "77dcff8fd888a3f373fac5a1fba62a8001594d9c20a44c53e68027768cf72aa1"
 dependencies = [
  "getrandom 0.4.3",
  "reqwest 0.13.5",
- "rightkit-fs",
  "serde",
  "serde_json",
  "ureq",
@@ -4332,9 +4331,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-qa"
-version = "0.7.0"
+version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bb4c7f00a03e412cc82ecd032fe16fc4c955eb5a8ca0f6ca4ccbe66f1f1a3b7b"
+checksum = "dfc649079275c505dabef3e2edf291d33d37d5fb1cc08d5c5586e32d4d3e8dc7"
 dependencies = [
  "getrandom 0.4.3",
  "png 0.18.1",
@@ -6240,6 +6239,7 @@ dependencies = [
  "rightkit-child-process",
  "rightkit-crash",
  "rightkit-credentials",
+ "rightkit-daemon",
  "rightkit-db",
  "rightkit-device",
  "rightkit-file-watch",

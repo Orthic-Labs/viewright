@@ -64,7 +64,7 @@ export async function runStateConsolidation(cdp, navigate) {
       `JSON.parse(localStorage.getItem(${JSON.stringify(SETTINGS_KEY)})||"{}").diagnostics !== false`,
     );
     if (before) {
-      await ui.click('button[aria-label="Diagnostics off"]');
+      await ui.click('button[title="Diagnostics off"]');
       await waitFor(
         cdp,
         "diagnostic privacy off persisted",
@@ -88,7 +88,7 @@ export async function runStateConsolidation(cdp, navigate) {
     );
 
     await ui.button("Privacy", SETTINGS);
-    await ui.click('button[aria-label="Diagnostics on"]');
+    await ui.click('button[title="Diagnostics on"]');
     await waitFor(
       cdp,
       "diagnostic privacy on persisted",
@@ -174,10 +174,12 @@ export async function runStateConsolidation(cdp, navigate) {
     const legalLinks = await evaluateJson(
       cdp,
       "legal links after acceptance",
-      `[...document.querySelectorAll('[aria-label="Legal documents"] a')].map(a=>a.getAttribute('href'))`,
+      // About renders @rightkit/settings-ui legalSection: one row per manifest document with a Read
+      // button (URLs come from the legal manifest, checked by scripts/check-legal-contracts.mjs).
+      `[...document.querySelectorAll('[data-settings-shell] button')].filter(b=>b.textContent.trim()==='Read').map(b=>b.closest('.rk-sr')?.querySelector('.rk-sr__text')?.textContent.trim())`,
     );
     assert(
-      legalLinks.length === 6 && legalLinks.includes("https://viewright.cc/privacy/"),
+      legalLinks.length === 6 && legalLinks.some((label) => /privacy/i.test(label ?? "")),
       "legal document links rendered",
     );
     legalReceipt.links = legalLinks;

@@ -1,5 +1,10 @@
-import { useRef, useState, type ReactNode } from "react";
-import { useFocusTrap } from "@rightkit/platform-ui/headless";
+import { useMemo, type ReactNode } from "react";
+import { ModalShell } from "@rightkit/react-shell/react";
+import {
+  SettingsPanel as PublishedSettingsPanel,
+  mergeSections,
+  type SettingsSection,
+} from "@rightkit/settings-ui";
 import { AboutSection } from "./sections/AboutSection";
 import { DiagnosticsSection } from "./sections/DiagnosticsSection";
 import { EditorSection } from "./sections/EditorSection";
@@ -9,237 +14,14 @@ import { ThemeSection } from "./sections/ThemeSection";
 import { TypographySection } from "./sections/TypographySection";
 import { isMac, isWindows } from "../platform";
 import { inTauri, isBrowserQaMode } from "../state/tauriBridge";
+import "./rk-settings.css";
 
-type SectionId = "theme" | "typography" | "editor" | "privacy" | "files" | "diagnostics" | "about";
+const SETTINGS_MODAL_SLOTS = {
+  overlay: "z-[60] bg-black/50 p-4 transition-opacity duration-[80ms] ease-out",
+  root: "vr-pop vr-pop-modal flex h-[76vh] max-h-[620px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-panel-2 shadow-2xl",
+} as const;
 
-const SECTION_TITLES: Record<SectionId, string> = {
-  theme: "Theme",
-  typography: "Typography",
-  editor: "Editor",
-  privacy: "Privacy",
-  diagnostics: "Diagnostics",
-  files: "File associations",
-  about: "About",
-};
-
-const SECTION_SUBTITLES: Record<SectionId, string> = {
-  about: "Version, product information, and legal links.",
-  diagnostics: "Local troubleshooting information and support tools.",
-  files: "Choose which document formats open in ViewRight by default.",
-  theme: "Choose the surfaces and accents used across ViewRight.",
-  typography: "Set interface and document reading type.",
-  editor: "Control writing and source-editing behavior.",
-  privacy: "Choose what ViewRight remembers on this device.",
-};
-
-export function SettingsPanel({
-  onClose,
-  onHistoryPurged,
-}: {
-  onClose: () => void;
-  onHistoryPurged?: () => void;
-}) {
-  const [section, setSection] = useState<SectionId>("about");
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const showFileAssociations = (isMac() || isWindows()) && (inTauri() || isBrowserQaMode());
-
-  useFocusTrap(dialogRef, true, {
-    captureOpener: "effect",
-    restoreTiming: "sync",
-    restoreWhen: "always",
-    fromOutside: "backward",
-    skipHidden: false,
-    emptyList: "pass",
-    focusFallback: "none",
-  });
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
-      onClick={onClose}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          onClose();
-        }
-      }}
-    >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="settings-title"
-        className="flex h-[76vh] max-h-[620px] w-[800px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-panel-2 shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Left nav */}
-        <nav
-          data-settings-shell
-          aria-label="Settings sections"
-          className="vr-chrome flex w-52 shrink-0 flex-col border-r border-line bg-panel p-3"
-        >
-          <div
-            id="settings-title"
-            className="mb-4 px-2 font-serif text-lg font-semibold text-paper"
-          >
-            Settings
-          </div>
-          <NavGroup label="App">
-            <NavItem id="about" active={section === "about"} onClick={() => setSection("about")}>
-              About
-            </NavItem>
-            {showFileAssociations && (
-              <NavItem id="files" active={section === "files"} onClick={() => setSection("files")}>
-                File associations
-              </NavItem>
-            )}
-            <NavItem
-              id="diagnostics"
-              active={section === "diagnostics"}
-              onClick={() => setSection("diagnostics")}
-            >
-              Diagnostics
-            </NavItem>
-          </NavGroup>
-          <NavGroup label="Preferences">
-            <NavItem id="theme" active={section === "theme"} onClick={() => setSection("theme")}>
-              Theme
-            </NavItem>
-            <NavItem
-              id="typography"
-              active={section === "typography"}
-              onClick={() => setSection("typography")}
-            >
-              Typography
-            </NavItem>
-            <NavItem id="editor" active={section === "editor"} onClick={() => setSection("editor")}>
-              Editor
-            </NavItem>
-            <NavItem
-              id="privacy"
-              active={section === "privacy"}
-              onClick={() => setSection("privacy")}
-            >
-              Privacy
-            </NavItem>
-          </NavGroup>
-        </nav>
-
-        {/* Section body */}
-        <div data-settings-body className="relative min-w-0 flex-1 overflow-auto bg-ink p-5">
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close settings"
-            title="Close settings"
-            className="vr-press vr-focus absolute right-3 top-3 z-10 inline-flex h-8 w-8 items-center justify-center rounded font-sans text-sm text-muted hover:bg-panel hover:text-paper"
-          >
-            &#x2715;
-          </button>
-          {section !== "about" && (
-            <div className="mb-5 border-b border-line pb-4 pr-10">
-              <h2 className="font-serif text-xl font-semibold text-paper">
-                {SECTION_TITLES[section]}
-              </h2>
-              <p className="mt-1 text-xs text-muted-2">{SECTION_SUBTITLES[section]}</p>
-            </div>
-          )}
-          {section === "theme" && <ThemeSection />}
-          {section === "typography" && <TypographySection />}
-          {section === "editor" && <EditorSection />}
-          {section === "privacy" && <PrivacySection onHistoryPurged={onHistoryPurged} />}
-          {section === "files" && <FileAssociationsSection />}
-          {section === "diagnostics" && <DiagnosticsSection />}
-          {section === "about" && <AboutSection />}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function NavGroup({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="mb-4 space-y-1">
-      <div className="px-2 pb-1 font-sans text-chrome-xs font-semibold uppercase tracking-[0.2em] text-muted-2">
-        {label}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function NavItem({
-  id,
-  active,
-  onClick,
-  children,
-}: {
-  id: SectionId;
-  active: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-current={active ? "page" : undefined}
-      data-settings-section={id}
-      className={`vr-press vr-focus flex w-full items-center gap-2 rounded-md border px-2 py-2 text-left font-sans text-sm transition-colors ${
-        active
-          ? "border-line bg-panel-2 text-copper-hi"
-          : "border-transparent text-paper/80 hover:border-line hover:bg-panel-2 hover:text-paper"
-      }`}
-    >
-      <NavIcon id={id} />
-      {children}
-    </button>
-  );
-}
-
-function NavIcon({ id }: { id: SectionId }) {
-  const paths: Record<SectionId, ReactNode> = {
-    about: (
-      <>
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 11v5M12 8h.01" />
-      </>
-    ),
-    diagnostics: (
-      <>
-        <path d="M4 18V6M8 18v-5M12 18V9M16 18v-8M20 18V4" />
-      </>
-    ),
-    files: (
-      <>
-        <path d="M5 4h10l4 4v12H5z" />
-        <path d="M15 4v4h4M8 13h8M8 16h6" />
-      </>
-    ),
-    theme: (
-      <>
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 3a9 9 0 0 1 0 18" />
-      </>
-    ),
-    typography: (
-      <>
-        <path d="M5 5h14M12 5v14M8 19h8" />
-      </>
-    ),
-    editor: (
-      <>
-        <path d="M4 20h4l11-11-4-4L4 16v4Z" />
-        <path d="m13.5 6.5 4 4" />
-      </>
-    ),
-    privacy: (
-      <>
-        <rect x="5" y="10" width="14" height="10" rx="2" />
-        <path d="M8 10V7a4 4 0 0 1 8 0v3" />
-      </>
-    ),
-  };
-
+function Icon({ children }: { children: ReactNode }) {
   return (
     <svg
       aria-hidden="true"
@@ -252,7 +34,194 @@ function NavIcon({ id }: { id: SectionId }) {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      {paths[id]}
+      {children}
     </svg>
+  );
+}
+
+const ICONS = {
+  about: (
+    <Icon>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5M12 8h.01" />
+    </Icon>
+  ),
+  diagnostics: (
+    <Icon>
+      <path d="M4 18V6M8 18v-5M12 18V9M16 18v-8M20 18V4" />
+    </Icon>
+  ),
+  files: (
+    <Icon>
+      <path d="M5 4h10l4 4v12H5z" />
+      <path d="M15 4v4h4M8 13h8M8 16h6" />
+    </Icon>
+  ),
+  theme: (
+    <Icon>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 3a9 9 0 0 1 0 18" />
+    </Icon>
+  ),
+  typography: (
+    <Icon>
+      <path d="M5 5h14M12 5v14M8 19h8" />
+    </Icon>
+  ),
+  editor: (
+    <Icon>
+      <path d="M4 20h4l11-11-4-4L4 16v4Z" />
+      <path d="m13.5 6.5 4 4" />
+    </Icon>
+  ),
+  privacy: (
+    <Icon>
+      <rect x="5" y="10" width="14" height="10" rx="2" />
+      <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+    </Icon>
+  ),
+};
+
+/** A section body with the one-line description the old panel showed under the heading. */
+function Body({ subtitle, children }: { subtitle?: string; children: ReactNode }) {
+  return (
+    <>
+      {subtitle && <p className="mb-5 text-xs text-muted-2">{subtitle}</p>}
+      {children}
+    </>
+  );
+}
+
+function viewRightSections(onHistoryPurged?: () => void): SettingsSection[] {
+  const showFileAssociations = (isMac() || isWindows()) && (inTauri() || isBrowserQaMode());
+  return [
+    {
+      id: "about",
+      label: "About",
+      group: "App",
+      order: 100,
+      icon: ICONS.about,
+      hideSectionHeading: true,
+      render: () => <AboutSection />,
+    },
+    {
+      id: "files",
+      label: "File associations",
+      group: "App",
+      order: 200,
+      icon: ICONS.files,
+      visible: () => showFileAssociations,
+      render: () => (
+        <Body subtitle="Choose which document formats open in ViewRight by default.">
+          <FileAssociationsSection />
+        </Body>
+      ),
+    },
+    {
+      id: "diagnostics",
+      label: "Diagnostics",
+      group: "App",
+      order: 300,
+      icon: ICONS.diagnostics,
+      render: () => (
+        <Body subtitle="Local troubleshooting information and support tools.">
+          <DiagnosticsSection />
+        </Body>
+      ),
+    },
+    {
+      id: "theme",
+      label: "Theme",
+      group: "Preferences",
+      order: 400,
+      icon: ICONS.theme,
+      render: () => (
+        <Body subtitle="Choose the surfaces and accents used across ViewRight.">
+          <ThemeSection />
+        </Body>
+      ),
+    },
+    {
+      id: "typography",
+      label: "Typography",
+      group: "Preferences",
+      order: 500,
+      icon: ICONS.typography,
+      render: () => (
+        <Body subtitle="Set interface and document reading type.">
+          <TypographySection />
+        </Body>
+      ),
+    },
+    {
+      id: "editor",
+      label: "Editor",
+      group: "Preferences",
+      order: 600,
+      icon: ICONS.editor,
+      render: () => (
+        <Body subtitle="Control writing and source-editing behavior.">
+          <EditorSection />
+        </Body>
+      ),
+    },
+    {
+      id: "privacy",
+      label: "Privacy",
+      group: "Preferences",
+      order: 700,
+      icon: ICONS.privacy,
+      render: () => (
+        <Body subtitle="Choose what ViewRight remembers on this device.">
+          <PrivacySection onHistoryPurged={onHistoryPurged} />
+        </Body>
+      ),
+    },
+  ];
+}
+
+/** Settings dialog: the published `SettingsPanel` (nav, headings, `aria-current`) inside the shell
+ *  `ModalShell` (backdrop, Escape, focus trap and restore). Section bodies read and write through
+ *  `useSettings()` (the native-document backend in `settings.tsx`), so the panel keeps no store. */
+export function SettingsPanel({
+  onClose,
+  onHistoryPurged,
+}: {
+  onClose: () => void;
+  onHistoryPurged?: () => void;
+}) {
+  const sections = useMemo(
+    () => mergeSections([], viewRightSections(onHistoryPurged)),
+    [onHistoryPurged],
+  );
+  return (
+    <ModalShell
+      label="Settings"
+      onClose={onClose}
+      width={800}
+      dismissOn="click"
+      slots={SETTINGS_MODAL_SLOTS}
+    >
+      <div data-settings-shell className="vr-rk h-full min-w-0 flex-1">
+        <PublishedSettingsPanel
+          className="h-full"
+          sections={sections}
+          title="Settings"
+          defaultActiveId="about"
+          hideSearch
+          navFooter={
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close settings"
+              title="Close settings"
+              className="vr-press vr-focus mt-2 w-full rounded-md border border-line px-2 py-1.5 font-sans text-xs text-muted hover:bg-panel-2 hover:text-paper"
+            >
+              Close
+            </button>
+          }
+        />
+      </div>
+    </ModalShell>
   );
 }
