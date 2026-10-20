@@ -4151,9 +4151,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-child-process"
-version = "0.5.2"
+version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2193f2767dda78bcc1b4b2525ebe9aea40810c6bfab7418c285066feaddf350f"
+checksum = "1d82335f34618df39435b720c63d59045ab2580d29eb143d200532232ca9d2cd"
 dependencies = [
  "libc",
  "windows",
@@ -4241,9 +4241,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-fs"
-version = "0.4.4"
+version = "0.4.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "32e10ada6eb1323be113c4a7ee181a877cf3a1698bf66e1d278362e439f0501a"
+checksum = "fb0a20d5a14fb44c79f7f6cb79430d10fecda6357454543221dd706f6bec7c42"
 dependencies = [
  "libc",
  "serde",
@@ -4254,9 +4254,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-http"
-version = "0.3.6"
+version = "0.3.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "77dcff8fd888a3f373fac5a1fba62a8001594d9c20a44c53e68027768cf72aa1"
+checksum = "c48823d645e991e485a92c93df677ada8acaaa3f2d7e8c73e7e20804a380084d"
 dependencies = [
  "getrandom 0.4.3",
  "reqwest 0.13.5",

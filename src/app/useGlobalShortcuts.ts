@@ -1,5 +1,6 @@
 ﻿import { useEffect, useRef } from "react";
-import { isTypingTarget } from "@rightkit/react-shell";
+import { createShortcutRegistry } from "@rightkit/react-shell";
+import type { ShortcutDef } from "@rightkit/react-shell";
 import { capabilitiesFor } from "../documents/capabilities";
 import type { LoadedDocument, SearchProvider } from "../documents/types";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
@@ -48,10 +49,11 @@ interface Options {
   toggleDistractionFree: () => void;
 }
 
-// Global keyboard map. Modifier shortcuts: Ctrl/Cmd+N new, +O open, +Shift+P palette; +F find,
-// +H replace; +W close; +P print; +S save, +Shift+S save as; +Tab / +Shift+Tab cycle tabs;
-// +1..9 jump to tab; +Shift+T reopen closed; +0 reset zoom; +E toggle sidebar. Bare keys (guarded
-// against focused editors): Alt+Z word wrap, ? help overlay. DOCX routes save/print through its bridge.
+// Global keyboard map, registered on the RightKit shortcut registry. Modifier shortcuts: Ctrl/Cmd+N new,
+// +O open, +Shift+P palette; +F find, +H replace; +W close; +P print; +S save, +Shift+S save as; +Tab /
+// +Shift+Tab cycle tabs; +1..9 jump to tab; +Shift+T reopen closed; +0 reset zoom; +E toggle sidebar. Bare
+// keys (guarded against focused editors): Alt+Z word wrap, ? help overlay. DOCX routes save/print through
+// its bridge.
 export function useGlobalShortcuts({
   active,
   activeEditable,
@@ -112,6 +114,15 @@ export function useGlobalShortcuts({
   latestRef.current = latest;
 
   useEffect(() => {
+    const registry = createShortcutRegistry();
+    // The former window listener ran for every keydown, even one another handler had already prevented
+    // (editors and previews call preventDefault on their own keys) or one during IME composition. Each
+    // binding keeps that behaviour, so the shell chords still fire exactly as before.
+    const bind = (def: ShortcutDef) =>
+      registry.register({ allowDefaultPrevented: true, allowComposing: true, ...def });
+    // Gated bindings act on the active document; the rest work with no document open.
+    const hasActive = () => latestRef.current.active !== null;
+
     // Browser-style refresh: HTML re-reads its current page + rebuilds the preview (via the window
     // event HtmlDocument listens for); other disk docs re-read from disk. Always preventDefault on the
     // caller so F5/Ctrl+R never reload the whole WebView2 app (which would blow away all open tabs).
@@ -122,172 +133,278 @@ export function useGlobalShortcuts({
       else if (active.format === "web") window.dispatchEvent(new Event("viewright:web-reload"));
       else reloadActiveFromDisk(active);
     };
-    const h = (e: KeyboardEvent) => {
-      const latest = latestRef.current;
-      // F5 / Ctrl+R — browser refresh. preventDefault unconditionally so the app shell never reloads.
-      if (
-        (e.key === "F5" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) ||
-        ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "r" && !e.altKey)
-      ) {
-        e.preventDefault();
+    bind({
+      id: "reload",
+      label: "Reload",
+      chord: ["f5", "ctrlormeta+r", "ctrlormeta+shift+r"],
+      allowInInput: true,
+      run: () => {
         reloadActiveDoc();
-        return;
-      }
-      // Consume browser-native inspect accelerators in ViewRight's shell so WebView2/WKWebView never
-      // opens the whole-app inspector. HTML preview frames own these shortcuts & forward them through
-      // their scoped bridge; events originating inside an iframe do not bubble into this document.
-      if (e.key === "F12" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
-        e.preventDefault();
-        return;
-      }
-      // Cmd+Opt+I is the reliable Mac path because bare F12 is normally volume-up. Accept the
-      // Windows/Linux Ctrl+Shift+I convention too, with the same HTML-only boundary.
-      // Matches e.code, NOT e.key: Option+I on a US layout emits a dead-key circumflex, so a
-      // key-based comparison silently never fires.
-      if ((e.metaKey || e.ctrlKey) && (e.altKey || e.shiftKey) && e.code === "KeyI") {
-        e.preventDefault();
-        return;
-      }
-      // ── Bare-key shortcuts (no Ctrl/Cmd), suppressed while typing in an editor/input ──
-      if (!e.ctrlKey && !e.metaKey) {
-        // F3 / Shift+F3 step find next/previous (works even inside an editor — it's not a character).
-        // If the bar is open, let it own the step; otherwise open it.
-        if (e.key === "F3" && !e.altKey) {
-          e.preventDefault();
-          if (latest.findOpen)
-            window.dispatchEvent(
-              new CustomEvent("viewright:find-step", { detail: { dir: e.shiftKey ? -1 : 1 } }),
-            );
-          else if (latest.canOpenFind ?? !!latest.searchProvider) latest.openFind(false);
-          return;
-        }
-        if (e.altKey && e.key.toLowerCase() === "z" && !isTypingTarget(e.target)) {
-          e.preventDefault();
-          latest.toggleWordWrap();
-          return;
-        }
-        if (e.key === "?" && !e.altKey && !isTypingTarget(e.target)) {
-          e.preventDefault();
-          latest.showHelp();
-          return;
-        }
-        return;
-      }
+      },
+    });
 
-      const mod = e.ctrlKey || e.metaKey;
-      if (!mod) return;
-      const k = e.key.toLowerCase();
+    // Browser-native inspect accelerators are consumed so WebView2/WKWebView never opens the whole-app
+    // inspector. HTML preview frames own these shortcuts & forward them through their scoped bridge;
+    // events originating inside an iframe do not bubble into this document. Cmd/Ctrl+Opt+I is the
+    // reliable Mac path because bare F12 is normally volume-up; Ctrl+Shift+I is the Windows/Linux path.
+    bind({
+      id: "inspector-consume",
+      label: "Inspector (consumed)",
+      hidden: true,
+      chord: ["f12", "ctrlormeta+alt+i", "ctrlormeta+shift+i"],
+      allowInInput: true,
+      run: () => undefined,
+    });
 
-      // Ctrl/Cmd+V (and the explicit Ctrl/Cmd+Shift+V) → open whatever's on the clipboard: text → a new
-      // draft, an image → a temp .bmp tab, files → open like drag-drop. Suppressed inside a text field
-      // so an editor's own paste keeps working there; on a viewer / the empty state, paste opens it.
-      if (k === "v" && !e.altKey && !isTypingTarget(e.target)) {
-        e.preventDefault();
-        latest.openFromClipboard();
-        return;
-      }
-
-      // ── Tab navigation (independent of the active doc) ──
-      if (e.key === "Tab") {
-        e.preventDefault();
-        latest.cycleTab(e.shiftKey ? -1 : 1);
-        return;
-      }
-      if (k === "t") {
-        e.preventDefault();
-        if (e.shiftKey) latest.reopenClosed();
-        else latest.newDocument(); // Ctrl/Cmd+T — new untitled tab, same as the strip's "+"
-        return;
-      }
-      if (!e.shiftKey && !e.altKey && /^[1-9]$/.test(e.key)) {
-        e.preventDefault();
-        latest.jumpToTab(Number(e.key) - 1); // 9 is mapped to "last tab" by the handler
-        return;
-      }
-      if ((k === "e" || e.key === "\\") && !e.shiftKey && !e.altKey) {
-        e.preventDefault();
-        latest.toggleSidebar();
-        return;
-      }
-      if (k === "a" && e.shiftKey && !e.altKey) {
-        e.preventDefault();
-        latest.toggleTabOverview();
-        return;
-      }
-
-      if (k === "n") {
-        e.preventDefault();
-        latest.newDocument();
-        return;
-      }
-      if (k === "o") {
-        e.preventDefault();
-        void latest.onOpenDialog();
-        return;
-      }
-      if (k === "p" && e.shiftKey) {
-        e.preventDefault();
-        latest.togglePalette();
-        return;
-      }
-      if (k === "f" && e.shiftKey) {
-        // Distraction-free reading — checked before the find handler so Shift+F doesn't open find.
-        e.preventDefault();
-        latest.toggleDistractionFree();
-        return;
-      }
-      const active = latest.active;
-      if (!active) return;
-      if (k === "0") {
-        e.preventDefault();
-        latest.resetZoom();
-        return;
-      }
-      if (k === "f" || k === "g") {
-        // Always swallow Ctrl+F AND Ctrl+G so WebView2's native find-on-page never opens (Ctrl+G is
-        // the engine's "find next" and would otherwise leak the native bar inside an iframe preview).
-        // Route both to ViewRight's own find; open even if the provider is still racing into place.
-        e.preventDefault();
-        if (latest.canOpenFind ?? !!latest.searchProvider) latest.openFind(false);
-        return;
-      }
-      if (k === "h") {
-        e.preventDefault();
-        if (latest.searchProvider?.canReplace) latest.openFind(true);
-        return;
-      }
-      if (k === "w") {
-        // Close the active document (with unsaved-guard) — never let WebView2 close the window.
-        e.preventDefault();
-        latest.requestClose(active.path);
-        return;
-      }
-      if (k === "p") {
-        // DOCX prints through the editor bridge; route it like save so Ctrl+P works everywhere.
-        if (active.format === "docx") {
-          e.preventDefault();
-          void latest.docxMenu?.print();
-          return;
-        }
-        e.preventDefault();
-        latest.onPrint(active);
-      } else if (k === "s" && e.shiftKey) {
-        e.preventDefault();
-        if (capabilitiesFor(active.format).canSaveAs) latest.onSaveAs(active);
-      } else if (k === "s" && active.format === "docx") {
-        // Route DOCX save through the editor bridge (it no longer ships its own toolbar/keymap).
-        e.preventDefault();
-        void latest.docxMenu?.save();
-      } else if (k === "s" && active.format === "html") {
-        // One dirty page saves directly; several open the page-aware Save current / Save all chooser.
-        e.preventDefault();
-        latest.onHtmlSaveShortcut(active.path);
-      } else if (k === "s") {
-        e.preventDefault();
-        if (latest.activeEditable) latest.onSave(active);
-      }
+    // F3 / Shift+F3 step find next/previous (works even inside an editor — it's not a character).
+    // If the bar is open, let it own the step; otherwise open it.
+    const findStep = (dir: 1 | -1) => {
+      const { findOpen, canOpenFind, searchProvider, openFind } = latestRef.current;
+      if (findOpen) window.dispatchEvent(new CustomEvent("viewright:find-step", { detail: { dir } }));
+      else if (canOpenFind ?? !!searchProvider) openFind(false);
     };
-    window.addEventListener("keydown", h);
+    bind({
+      id: "find-next",
+      label: "Find next",
+      chord: "f3",
+      allowInInput: true,
+      run: () => {
+        findStep(1);
+      },
+    });
+    bind({
+      id: "find-previous",
+      label: "Find previous",
+      chord: "shift+f3",
+      allowInInput: true,
+      run: () => {
+        findStep(-1);
+      },
+    });
+
+    // Bare keys: the registry drops these while focus is in a text field (allowInInput: false).
+    bind({
+      id: "word-wrap",
+      label: "Toggle word wrap",
+      chord: ["alt+z", "alt+shift+z"],
+      allowInInput: false,
+      run: () => {
+        latestRef.current.toggleWordWrap();
+      },
+    });
+    bind({
+      id: "help",
+      label: "Keyboard shortcuts",
+      chord: "?",
+      allowInInput: false,
+      run: () => {
+        latestRef.current.showHelp();
+      },
+    });
+
+    // Ctrl/Cmd+V (and the explicit Ctrl/Cmd+Shift+V) → open whatever's on the clipboard. Suppressed inside
+    // a text field so an editor's own paste keeps working there.
+    bind({
+      id: "paste",
+      label: "Open clipboard",
+      chord: ["ctrlormeta+v", "ctrlormeta+shift+v"],
+      allowInInput: false,
+      run: () => {
+        latestRef.current.openFromClipboard();
+      },
+    });
+
+    // Tab navigation (independent of the active doc).
+    bind({
+      id: "tab-next",
+      label: "Next tab",
+      chord: "ctrlormeta+tab",
+      run: () => {
+        latestRef.current.cycleTab(1);
+      },
+    });
+    bind({
+      id: "tab-previous",
+      label: "Previous tab",
+      chord: "ctrlormeta+shift+tab",
+      run: () => {
+        latestRef.current.cycleTab(-1);
+      },
+    });
+    bind({
+      id: "tab-jump",
+      label: "Jump to tab",
+      chord: Array.from({ length: 9 }, (_, i) => `ctrlormeta+${i + 1}`),
+      run: (event) => {
+        latestRef.current.jumpToTab(Number(event.key) - 1); // 9 is mapped to "last tab" by the handler
+      },
+    });
+    bind({
+      id: "new-document-tab",
+      label: "New document",
+      chord: "ctrlormeta+t", // Ctrl/Cmd+T — new untitled tab, same as the strip's "+"
+      run: () => {
+        latestRef.current.newDocument();
+      },
+    });
+    bind({
+      id: "reopen-closed",
+      label: "Reopen closed tab",
+      chord: "ctrlormeta+shift+t",
+      run: () => {
+        latestRef.current.reopenClosed();
+      },
+    });
+    bind({
+      id: "toggle-sidebar",
+      label: "Toggle sidebar",
+      chord: ["ctrlormeta+e", "ctrlormeta+\\"],
+      run: () => {
+        latestRef.current.toggleSidebar();
+      },
+    });
+    bind({
+      id: "tab-overview",
+      label: "Tab overview",
+      chord: "ctrlormeta+shift+a",
+      run: () => {
+        latestRef.current.toggleTabOverview();
+      },
+    });
+
+    // Document commands. The modifier-tolerant ones keep their former behaviour of ignoring Shift/Alt.
+    bind({
+      id: "new-document",
+      label: "New document",
+      chord: "ctrlormeta+n",
+      ignoreExtraModifiers: true,
+      run: () => {
+        latestRef.current.newDocument();
+      },
+    });
+    bind({
+      id: "open",
+      label: "Open",
+      chord: "ctrlormeta+o",
+      ignoreExtraModifiers: true,
+      run: () => {
+        void latestRef.current.onOpenDialog();
+      },
+    });
+    bind({
+      id: "palette",
+      label: "Command palette",
+      chord: "ctrlormeta+shift+p",
+      run: () => {
+        latestRef.current.togglePalette();
+      },
+    });
+    // Distraction-free reading is checked before the find handler so Shift+F doesn't open find.
+    bind({
+      id: "distraction-free",
+      label: "Distraction-free reading",
+      chord: "ctrlormeta+shift+f",
+      run: () => {
+        latestRef.current.toggleDistractionFree();
+      },
+    });
+
+    // Find is always swallowed for Ctrl+F AND Ctrl+G so WebView2's native find-on-page never opens (Ctrl+G
+    // is the engine's "find next" and would otherwise leak the native bar inside an iframe preview).
+    // Route both to ViewRight's own find; open even if the provider is still racing into place.
+    const openFindFromShortcut = () => {
+      const { canOpenFind, searchProvider, openFind } = latestRef.current;
+      if (canOpenFind ?? !!searchProvider) openFind(false);
+    };
+    bind({
+      id: "reset-zoom",
+      label: "Reset zoom",
+      chord: "ctrlormeta+0",
+      ignoreExtraModifiers: true,
+      when: hasActive,
+      run: () => {
+        latestRef.current.resetZoom();
+      },
+    });
+    bind({
+      id: "find",
+      label: "Find",
+      chord: "ctrlormeta+f",
+      when: hasActive,
+      run: openFindFromShortcut,
+    });
+    bind({
+      id: "find-g",
+      label: "Find",
+      chord: "ctrlormeta+g",
+      ignoreExtraModifiers: true,
+      when: hasActive,
+      run: openFindFromShortcut,
+    });
+    bind({
+      id: "replace",
+      label: "Replace",
+      chord: "ctrlormeta+h",
+      ignoreExtraModifiers: true,
+      when: hasActive,
+      run: () => {
+        const { searchProvider, openFind } = latestRef.current;
+        if (searchProvider?.canReplace) openFind(true);
+      },
+    });
+    // Close the active document (with unsaved-guard) — never let WebView2 close the window.
+    bind({
+      id: "close-document",
+      label: "Close document",
+      chord: "ctrlormeta+w",
+      ignoreExtraModifiers: true,
+      when: hasActive,
+      run: () => {
+        const doc = latestRef.current.active;
+        if (doc) latestRef.current.requestClose(doc.path);
+      },
+    });
+    // DOCX prints through the editor bridge; route it like save so Ctrl+P works everywhere.
+    bind({
+      id: "print",
+      label: "Print",
+      chord: "ctrlormeta+p",
+      when: hasActive,
+      run: () => {
+        const doc = latestRef.current.active;
+        if (!doc) return;
+        if (doc.format === "docx") void latestRef.current.docxMenu?.print();
+        else latestRef.current.onPrint(doc);
+      },
+    });
+    bind({
+      id: "save-as",
+      label: "Save as",
+      chord: "ctrlormeta+shift+s",
+      when: hasActive,
+      run: () => {
+        const doc = latestRef.current.active;
+        if (doc && capabilitiesFor(doc.format).canSaveAs) latestRef.current.onSaveAs(doc);
+      },
+    });
+    bind({
+      id: "save",
+      label: "Save",
+      chord: "ctrlormeta+s",
+      when: hasActive,
+      run: () => {
+        const doc = latestRef.current.active;
+        if (!doc) return;
+        // Route DOCX save through the editor bridge (it no longer ships its own toolbar/keymap).
+        if (doc.format === "docx") void latestRef.current.docxMenu?.save();
+        // One dirty page saves directly; several open the page-aware Save current / Save all chooser.
+        else if (doc.format === "html") latestRef.current.onHtmlSaveShortcut(doc.path);
+        else if (latestRef.current.activeEditable) latestRef.current.onSave(doc);
+      },
+    });
+
+    const detachKeys = registry.attach(window);
+
     // Native Window-menu items can't bind ⌃Tab through the menu-bridge key syntax, so lib.rs emits
     // these events instead ("Select Next/Previous Tab").
     const nextTab = () => latestRef.current.cycleTab(1);
@@ -303,7 +420,7 @@ export function useGlobalShortcuts({
     window.addEventListener("viewright:close-tab", closeTab);
     return () => {
       window.removeEventListener("viewright:close-tab", closeTab);
-      window.removeEventListener("keydown", h);
+      detachKeys();
       window.removeEventListener("viewright:next-tab", nextTab);
       window.removeEventListener("viewright:prev-tab", prevTab);
     };

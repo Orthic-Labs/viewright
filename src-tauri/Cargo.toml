@@ -17,7 +17,7 @@ path = "src/main.rs"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
-rightkit-fs = { version = "=0.4.4", default-features = false }
+rightkit-fs = { version = "=0.4.5", default-features = false }
 
 [features]
 # Benchmark builds keep devUrl hot reload but must own their process instead of handing fixture
@@ -68,7 +68,7 @@ rightkit-db = { version = "=0.5.0", features = ["bundled", "statement-cache"] }
 # Atomic document saves (temp file beside the target, then rename).
 # Real user folders (home, desktop, documents, downloads); rightkit-fs AppDirs covers app roots only (rightkit#765 verdict).
 dirs = "7.0.0"
-rightkit-fs = { version = "=0.4.4", default-features = false, features = ["fs", "digest", "app-dirs"] }
+rightkit-fs = { version = "=0.4.5", default-features = false, features = ["fs", "digest", "app-dirs"] }
 # Panic capture: the shared hook hands each redacted report to ViewRight's diagnostics log.
 rightkit-crash = { version = "=0.3.3", default-features = false, features = ["window-errors"] }
 # File watching; ViewRight keeps its own debounce/filter policy over the re-exported notify.
@@ -79,13 +79,13 @@ rightkit-logs = "=0.3.3"
 rightkit-app-settings = "=0.2.4"
 rightkit-daemon = "=0.3.0"
 rightkit-license = "=0.2.3"
-rightkit-child-process = "=0.5.2"
+rightkit-child-process = "=0.5.3"
 rightkit-device = { version = "=0.3.1", features = ["credentials"] }
 # OS credential store (Keychain / Credential Manager) for the update license, device id and license
 # clock. Namespaces keep the existing item service names and Windows target format.
 rightkit-credentials = "=0.3.0"
 # Shared blocking HTTP client for the license refresh call (timeouts, bounded body, no retries).
-rightkit-http = { version = "=0.3.6", features = ["gzip"] }
+rightkit-http = { version = "=0.3.7", features = ["gzip"] }
 # OS-native OCR for scanned PDFs (Apple Vision / Windows.Media.Ocr), published by RightKit. Native
 # only: no ONNX fallback, no models. ViewRight deliberately ships no PP-OCR fallback (~83 MB).
 rightkit-ocr = { version = "=0.2.3", default-features = false, features = ["native"] }
