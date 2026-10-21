@@ -93,7 +93,7 @@ rightkit-http = { version = "=0.3.8", features = ["gzip"] }
 rightkit-ocr = { version = "=0.2.3", default-features = false, features = ["native"] }
 # PDF editor core (inspect/compose/font-subset/save-staging), owned by RightKit. Replaced the
 # local `viewright-pdf` crate after corpus parity on 2026-10-11 (see docs/TESTING.md).
-rightkit-pdf = "=0.3.3"
+rightkit-pdf = { version = "=0.3.3", features = ["host"] }
 tokio = { version = "1.53.3", features = ["sync", "time"] }
 
 [target.'cfg(windows)'.dependencies]

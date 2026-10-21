@@ -566,6 +566,8 @@ pub fn run() {
             }
             // Pre-warm the macOS font cache on a background thread.
             commands::warm_font_cache();
+            // The process's one native PDFKit host (macOS); a no-op elsewhere.
+            mac_pdf_view::init(app.handle());
             Ok(())
         })
         // Tauri v2 delivers OS file drops for a config-created WebviewWindow as a WindowEvent (NOT a
