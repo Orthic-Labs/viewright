@@ -337,6 +337,10 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
     }
 
     // d. Stop. `stop()` waits up to five seconds for the process to exit, so the reads below see a closed database.
+    // The WebView keeps localStorage across launches on macOS (QA isolates the data directory, not WebKit's
+    // store). A stale boot cache from this case would mount the next case's workspace before its native
+    // settings arrive, then the gate swap would unmount it and drop the launched document.
+    let _ = ctl.eval("localStorage.clear(); sessionStorage.clear(); return 1");
     let mut ctl = ctl;
     let report = ctl.stop().expect("stop viewright");
     ensure(Some(&ctl), report.process_gone, "viewright exited after stop");
