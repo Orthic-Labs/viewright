@@ -8,6 +8,8 @@
 
 #[cfg(not(target_os = "macos"))]
 use serde::{Deserialize, Serialize};
+#[cfg(target_os = "macos")]
+use tauri::Manager;
 use tauri::{State, WebviewWindow};
 
 use crate::path_broker::PathBroker;
