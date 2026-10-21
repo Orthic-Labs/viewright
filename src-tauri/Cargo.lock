@@ -4345,9 +4345,14 @@ version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b099552e03cffb91f19c0148e70c8bd27a3a9ae17f0d3b413170e2188f2ea1b8"
 dependencies = [
+ "block2",
  "fontdb",
  "getrandom 0.4.3",
  "lopdf",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "objc2-pdf-kit",
  "rightkit-fs",
  "serde",
  "sha2 0.11.1",

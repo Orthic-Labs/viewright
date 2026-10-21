@@ -691,9 +691,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-db"
-version = "0.5.0"
+version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7916249992b73700f0575c42de9acc69297d6c612a80827334f3cfae15534970"
+checksum = "5faf1c33643ce547f0ed1b73a2bf975390095cbd99476f737a2e35417afca4fc"
 dependencies = [
  "libc",
  "rightkit-fs",
@@ -704,9 +704,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-fs"
-version = "0.4.4"
+version = "0.4.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "32e10ada6eb1323be113c4a7ee181a877cf3a1698bf66e1d278362e439f0501a"
+checksum = "8e901f915725e211a7acb5b4dfc99799adc03c3682ddb89a10e996e9d816efea"
 dependencies = [
  "libc",
  "sha2",
@@ -715,9 +715,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-pdf"
-version = "0.3.2"
+version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1f2fbf922b82f5a7ccbacd8a88accdff49b2e926a44c846389e409558d6df445"
+checksum = "b099552e03cffb91f19c0148e70c8bd27a3a9ae17f0d3b413170e2188f2ea1b8"
 dependencies = [
  "fontdb",
  "getrandom",
