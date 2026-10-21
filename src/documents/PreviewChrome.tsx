@@ -5,6 +5,7 @@ import { ArrowClockwise } from "@phosphor-icons/react/dist/icons/ArrowClockwise"
 import { ViewportSwitch, type Viewport } from "./previewViewport";
 import { ChromeButton } from "./ChromeButton";
 import { DocumentToolbarSearch, type DocumentSearchMode } from "./DocumentToolbarFind";
+import { writeClipboardText } from "../state/tauriBridge";
 
 export type { Viewport };
 
@@ -80,8 +81,7 @@ export function PreviewChrome({
   // Copy feedback shows INLINE at the address bar (a bottom toast is invisible over a white preview).
   const [copied, setCopied] = useState(false);
   const copyAddress = () => {
-    void navigator.clipboard
-      ?.writeText(address)
+    void writeClipboardText(address)
       .then(() => {
         setCopied(true);
         window.setTimeout(() => setCopied(false), 1200);

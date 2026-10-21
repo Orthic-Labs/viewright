@@ -2,6 +2,7 @@
 import { grantRelativeFile, openExternal, openFileDialog } from "../../state/tauriBridge";
 import { formatFromPath } from "../types";
 import { isLocalRelative, joinRel } from "./htmlInline";
+import { writeClipboardText } from "../../state/tauriBridge";
 
 interface HtmlNavigationDeps {
   /** The originally-opened file — the trusted site root; never changes as you navigate. */
@@ -118,7 +119,7 @@ export function useHtmlNavigation({ entryPath, onOpenPath, scrollYRef }: HtmlNav
 
   const copyBlocked = useCallback(async () => {
     if (!blocked) return;
-    await navigator.clipboard?.writeText(blocked.href).catch(() => {
+    await writeClipboardText(blocked.href).catch(() => {
       // Copy is optional for a blocked navigation; keep the dialog open on permission failure.
     });
   }, [blocked]);

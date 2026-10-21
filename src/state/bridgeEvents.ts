@@ -3,7 +3,7 @@ import { isTauri as inTauri } from "@rightkit/platform-ui";
 export type Unlisten = () => void | Promise<void>;
 
 export async function onAppEvent(
-  event: "open-file" | "file-changed" | "drop-debug" | "viewright:open-url" | "prepare-setup",
+  event: "open-file" | "file-changed" | "viewright:open-url" | "prepare-setup",
   cb: (path: string) => void,
 ): Promise<Unlisten> {
   if (!inTauri()) return () => {};

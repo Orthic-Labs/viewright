@@ -1,6 +1,7 @@
 import { openDevtools } from "../../state/tauriBridge";
 import type { HtmlInspectTarget } from "./sourceMap";
-import { floatingPanelStyle } from "@rightkit/platform-ui/headless";
+import { useRef } from "react";
+import { floatingPanelStyle, useDismiss } from "@rightkit/platform-ui/headless";
 
 /**
  * The Safe-mode context menu overlay: Copy / Open link in new tab / Copy link / Copy image address /
@@ -23,6 +24,20 @@ export function HtmlDocumentEdit({
   onOpenLinkNewTab: (href: string) => void;
   onViewSource: () => void;
 }) {
+  // The menu is mounted exactly while it is open. Escape and a window resize dismiss it; a click
+  // whose target is the scrim (anywhere outside the panel) dismisses it too. Escape is not
+  // swallowed and no default is prevented, as before.
+  const scrimRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDismiss(() => onClose(), {
+    outside: "click-target",
+    container: panelRef,
+    backdrop: scrimRef,
+    onResize: true,
+    preventDefault: false,
+    stopPropagation: false,
+    imeGuard: false,
+  });
   const position = floatingPanelStyle({
     x: inspectMenu.x,
     y: inspectMenu.y,
@@ -33,13 +48,9 @@ export function HtmlDocumentEdit({
   });
   return (
     <>
-      <button
-        type="button"
-        aria-label="Close HTML context menu"
-        className="no-print fixed inset-0 z-[79] cursor-default bg-transparent"
-        onClick={onClose}
-      />
+      <div ref={scrimRef} className="no-print fixed inset-0 z-[79] cursor-default" aria-hidden />
       <div
+        ref={panelRef}
         role="menu"
         aria-label="HTML actions"
         className="no-print fixed z-[80] overflow-x-hidden overflow-y-auto rounded-md border border-line bg-panel p-0.5 text-xs shadow-2xl"

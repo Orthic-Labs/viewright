@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-choose-site-root"
+description = "Enables the choose_site_root command without any pre-configured scope."
+commands.allow = ["choose_site_root"]
+
+[[permission]]
+identifier = "deny-choose-site-root"
+description = "Denies the choose_site_root command without any pre-configured scope."
+commands.deny = ["choose_site_root"]

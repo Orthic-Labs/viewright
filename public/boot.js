@@ -2,7 +2,7 @@
 // avoid a bright white flash on cold start. External (not inline) so it satisfies a strict
 // `script-src 'self'` CSP without needing 'unsafe-inline' or a per-build hash.
 try {
-  const ink = localStorage.getItem("vr.lastInk") || localStorage.getItem("rr.lastInk");
+  const ink = localStorage.getItem("vr.lastInk");
   if (ink) document.documentElement.style.setProperty("--vr-boot-bg", ink);
 } catch {
   /* ignore */

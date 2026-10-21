@@ -352,7 +352,7 @@ async function finalize(session: MutableSession): Promise<void> {
   if (session.watchdogHandle !== null) window.clearTimeout(session.watchdogHandle);
   session.longTaskObserver?.disconnect();
   const result = serializable(session);
-  logEvent("pdf-bench-finalize", JSON.stringify({ run_id: result.run_id, error: result.error }));
+  logEvent("pdf-bench-finalize");
   saveHistory(result);
   let artifactPath: string | null = null;
   if (isTauri()) {
@@ -371,7 +371,7 @@ async function finalize(session: MutableSession): Promise<void> {
   console.info("[pdf-bench] completed", result);
   // Unattended matrix: record to the diagnostics log and advance to the next mode. No-op unless a
   // plan is active, so hand-driven console runs behave exactly as before.
-  autopilotOnComplete(result);
+  autopilotOnComplete();
 }
 
 async function settle(session: MutableSession, generation: number): Promise<void> {
@@ -412,8 +412,8 @@ export async function beginPdfBench(
   const enabled = benchEnabled();
   if (!enabled) return;
 
-  logEvent("pdf-bench-invoked", JSON.stringify({ enabled, url, mode }));
-  logEvent("pdf-bench-begin", JSON.stringify({ url, mode }));
+  logEvent("pdf-bench-invoked");
+  logEvent("pdf-bench-begin");
 
   const generation = ++beginGeneration;
   settleGeneration++;
@@ -421,7 +421,7 @@ export async function beginPdfBench(
   await safeInvoke("pdf_bench_reset");
   const baselineMemory = await processMemory();
   if (generation !== beginGeneration) return;
-  logEvent("pdf-bench-baseline-ready", JSON.stringify({ has_memory: baselineMemory !== null }));
+  logEvent("pdf-bench-baseline-ready");
   const identity = fixtureIdentity();
   const baselineRuntime: PdfBenchRuntimeStats = {
     js_heap_used_bytes: null,
@@ -484,10 +484,10 @@ export async function beginPdfBench(
   session.baselineRuntime = runtimeStats(session);
 
   active = session;
-  logEvent("pdf-bench-session-active", JSON.stringify({ run_id: session.run_id }));
+  logEvent("pdf-bench-session-active");
   session.watchdogHandle = window.setTimeout(() => {
     if (active !== session || session.finalized) return;
-    logEvent("pdf-bench-watchdog-fired", JSON.stringify({ run_id: session.run_id }));
+    logEvent("pdf-bench-watchdog-fired");
     session.error =
       session.documentReadyMs === null
         ? "watchdog: document-ready timeout"
@@ -509,7 +509,7 @@ export function markPdfBenchDocumentReady(url: string): void {
   const session = active;
   if (!session || session.url !== url || session.documentReadyMs !== null) return;
   session.documentReadyMs = elapsed(session);
-  logEvent("pdf-bench-document-ready", JSON.stringify({ run_id: session.run_id }));
+  logEvent("pdf-bench-document-ready");
 }
 
 export function markPdfBenchFirstCanvasPaint(url: string | undefined, page: number): void {
@@ -524,7 +524,7 @@ export function markPdfBenchFirstCanvasPaint(url: string | undefined, page: numb
   // Record latency before memory/stat snapshots add any benchmark work.
   session.firstCanvasMs = elapsed(session);
   session.firstCanvasPage = page;
-  logEvent("pdf-bench-first-canvas", JSON.stringify({ run_id: session.run_id, page }));
+  logEvent("pdf-bench-first-canvas");
 
   void capture(session).then((snapshot) => {
     if (active === session) session.firstCanvasSnapshot = snapshot;

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-grant-site-root"
+description = "Enables the grant_site_root command without any pre-configured scope."
+commands.allow = ["grant_site_root"]
+
+[[permission]]
+identifier = "deny-grant-site-root"
+description = "Denies the grant_site_root command without any pre-configured scope."
+commands.deny = ["grant_site_root"]

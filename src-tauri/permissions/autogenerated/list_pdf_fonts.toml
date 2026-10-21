@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-list-pdf-fonts"
+description = "Enables the list_pdf_fonts command without any pre-configured scope."
+commands.allow = ["list_pdf_fonts"]
+
+[[permission]]
+identifier = "deny-list-pdf-fonts"
+description = "Denies the list_pdf_fonts command without any pre-configured scope."
+commands.deny = ["list_pdf_fonts"]

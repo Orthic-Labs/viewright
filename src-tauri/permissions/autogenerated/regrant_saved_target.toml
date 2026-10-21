@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-regrant-saved-target"
+description = "Enables the regrant_saved_target command without any pre-configured scope."
+commands.allow = ["regrant_saved_target"]
+
+[[permission]]
+identifier = "deny-regrant-saved-target"
+description = "Denies the regrant_saved_target command without any pre-configured scope."
+commands.deny = ["regrant_saved_target"]

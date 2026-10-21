@@ -205,7 +205,7 @@ export function usePdfOcr({
         setLinesByPage((previous) => new Map(previous).set(pageNumber, lines));
         setState(pageNumber, { status: "done" });
         setPageText(pageNumber, lines.map((line) => line.text).join(" "));
-        logPerf("pdf:ocr-page", startedAt, "success");
+        logPerf("pdf:ocr-page", startedAt);
         rehighlight();
         return "done";
       } catch (error) {
@@ -336,7 +336,7 @@ export function usePdfOcr({
       }
       if (!isCurrentGeneration(generation, pdf)) return;
       setDocumentState((state) => ({ ...state, status: failedCount > 0 ? "error" : "done" }));
-      logPerf("pdf:ocr-document", startedAt, failedCount > 0 ? "partial-failure" : "success");
+      logPerf("pdf:ocr-document", startedAt);
     } catch {
       if (isCurrentGeneration(generation, pdf)) {
         setDocumentState((state) => ({ ...state, status: "error" }));

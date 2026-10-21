@@ -94,14 +94,14 @@ importers:
         specifier: 0.2.1
         version: 0.2.1(@tauri-apps/plugin-http@2.8.1)
       '@rightkit/logs':
-        specifier: 0.1.5
-        version: 0.1.5
+        specifier: 0.1.6
+        version: 0.1.6
       '@rightkit/media-ui':
         specifier: 0.3.4
         version: 0.3.4(fabric@7.4.0(supports-color@10.2.2))(react-dom@19.3.0(react@19.3.0))(react-image-crop@11.1.2(react@19.3.0))(react@19.3.0)
       '@rightkit/onboarding':
-        specifier: 0.6.2
-        version: 0.6.2(@rightkit/legal-ui@0.4.1(react@19.3.0))(@rightkit/react-shell@0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)
+        specifier: 0.6.3
+        version: 0.6.3(@rightkit/legal-ui@0.4.1(react@19.3.0))(@rightkit/react-shell@0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)
       '@rightkit/pdf-ui':
         specifier: 0.2.0
         version: 0.2.0(react@19.3.0)
@@ -113,13 +113,13 @@ importers:
         version: 0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@rightkit/settings-ui':
         specifier: 0.6.1
-        version: 0.6.1(@rightkit/app-update@0.4.0(react@19.3.0))(@rightkit/license@0.2.1(@tauri-apps/plugin-http@2.8.1))(@rightkit/logs@0.1.5)(@rightkit/react-shell@0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@rightkit/theme@0.3.1)(react@19.3.0)
+        version: 0.6.1(@rightkit/app-update@0.4.0(react@19.3.0))(@rightkit/license@0.2.1(@tauri-apps/plugin-http@2.8.1))(@rightkit/logs@0.1.6)(@rightkit/react-shell@0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@rightkit/theme@0.3.1)(react@19.3.0)
       '@rightkit/tauri':
         specifier: 0.2.3
         version: 0.2.3(@rightkit/app-update@0.4.0(react@19.3.0))
       '@rightkit/tauri-shell':
-        specifier: 0.1.1
-        version: 0.1.1
+        specifier: 0.1.2
+        version: 0.1.2
       '@rightkit/theme':
         specifier: 0.3.1
         version: 0.3.1
@@ -248,11 +248,11 @@ importers:
         specifier: ^2.5.15
         version: 2.5.15
       '@rightkit/qa':
-        specifier: 0.5.1
-        version: 0.5.1
+        specifier: 0.5.2
+        version: 0.5.2
       '@rightkit/qa-chrome':
-        specifier: 0.1.8
-        version: 0.1.8
+        specifier: 0.1.10
+        version: 0.1.10
       '@rightkit/release':
         specifier: 0.4.0
         version: 0.4.0
@@ -1416,11 +1416,8 @@ packages:
       '@tauri-apps/plugin-http':
         optional: true
 
-  '@rightkit/logs@0.1.4':
-    resolution: {integrity: sha512-nw2QTJLmB4lLZMkD2e6bLhU5Mr+iISNubf9Ht67qEDGjJgzY0Ddldqqr/wVBfyHlNxDMJPJjnJyFSLXJy3UKdg==}
-
-  '@rightkit/logs@0.1.5':
-    resolution: {integrity: sha512-WC9D2cD1DzWZ/yrm7PqOmoiP18i55V7oV6r5sytQyUM4lvADlplYSmttvHj7bWDldzxnNqNGIUmvm9rB1Y/qJA==}
+  '@rightkit/logs@0.1.6':
+    resolution: {integrity: sha512-P/aMaUF7yl3JslpRqmhoDM8Gspiv7grUQHHrjY11fenQ7OCyDamtz6LfHhXCTX4ufag199gTDSjqxDN77jlG+w==}
 
   '@rightkit/media-ui@0.3.4':
     resolution: {integrity: sha512-S/pP4WDD2UEYkEey5z+FNs/jkRl2IWFnCaD1Yf4deqJVcJ77Wedh0HLLTqHzXTbG5gjPQzuGf0ARwqqDqbSdMw==}
@@ -1435,8 +1432,8 @@ packages:
       react-image-crop:
         optional: true
 
-  '@rightkit/onboarding@0.6.2':
-    resolution: {integrity: sha512-koBEp6YD9iwXiaSG979U0gch7surq2GKuEbCeVMmkKIMIIpIppsURW33EUwch5RHoZgjKEBf9Y0V1bz220o8zw==}
+  '@rightkit/onboarding@0.6.3':
+    resolution: {integrity: sha512-nkQMvqvLkdpbjDG9BsPfc2S8UNyFqNGamiJnUZm4xikFLBdosDr0jpuBJRV9xb51dqGjj6Z+pAvnWNRY9QtPUQ==}
     peerDependencies:
       '@rightkit/legal-ui': '>=0.4.1 <1'
       '@rightkit/react-shell': '>=0.2.0 <1'
@@ -1456,12 +1453,12 @@ packages:
       '@tauri-apps/plugin-os':
         optional: true
 
-  '@rightkit/qa-chrome@0.1.8':
-    resolution: {integrity: sha512-BzT5wD9CColpdlfwamHLlujOZ+yzre1ebWSsfzs//kphzG1jyYcghLZGJiJ3EblmNRJlYixVQ9yj0x8nAzxpvg==}
+  '@rightkit/qa-chrome@0.1.10':
+    resolution: {integrity: sha512-6UcFQU1oNf1m6Gcn6sDkRMuIN00dXtqaUmIjz3eSvOQHY/Zs77g13b1K+MYmNMvhQqn8J6VVwGsCMIb3feb42A==}
     hasBin: true
 
-  '@rightkit/qa@0.5.1':
-    resolution: {integrity: sha512-UjMV/yy5aylUb3s+wLxahvTwEcJek9iRII+1HxE1iYOLMqnjfuG7OBOG4WR2Lj3iCDR5/GhR7a/e9rjU1e8qqA==}
+  '@rightkit/qa@0.5.2':
+    resolution: {integrity: sha512-SL4ptKS/U2R4u0/4saS9Pc38sA9WwYsP+sBIl/1czIZPViQ4F15/cbi/Ks5Nke/RCeMDq2TmvJQxGKKilLuM4A==}
 
   '@rightkit/react-shell@0.7.2':
     resolution: {integrity: sha512-hrqucPHWDQ+VwbwX7CjB/DtD2nOmFyxiLLyYd2SchP57hvw38uwlV/jHlQVqJ01/GmLZVcdZM0rBvBXsIYpxzQ==}
@@ -1497,8 +1494,8 @@ packages:
       '@rightkit/theme':
         optional: true
 
-  '@rightkit/tauri-shell@0.1.1':
-    resolution: {integrity: sha512-pvneSdd+9zvT+Mw2nG1lOXqTkaZszEj9Y0hjqUC78EaLADlqmEMLL7CSK+A5syAR94P0UbBCqVEAOd5iOObR6g==}
+  '@rightkit/tauri-shell@0.1.2':
+    resolution: {integrity: sha512-rFK+1fFkp1LPPGbWVbjqSRrb4PjtwYJsjMJ+ZkI9I7t02K/WrribshM1YHYiKua+GTuuHcY5qwvL7uaWyvh4OA==}
 
   '@rightkit/tauri@0.2.3':
     resolution: {integrity: sha512-8jww8q/MeZrVCAcmF65ar9DeF3aP8NIuX2h2YRiCt3ALdl2U20fmMYJjgSrdfBLmefG2QRW8KV5YhzsPE5r/nQ==}
@@ -4915,9 +4912,7 @@ snapshots:
     optionalDependencies:
       '@tauri-apps/plugin-http': 2.8.1
 
-  '@rightkit/logs@0.1.4': {}
-
-  '@rightkit/logs@0.1.5': {}
+  '@rightkit/logs@0.1.6': {}
 
   '@rightkit/media-ui@0.3.4(fabric@7.4.0(supports-color@10.2.2))(react-dom@19.3.0(react@19.3.0))(react-image-crop@11.1.2(react@19.3.0))(react@19.3.0)':
     dependencies:
@@ -4927,7 +4922,7 @@ snapshots:
       fabric: 7.4.0(supports-color@10.2.2)
       react-image-crop: 11.1.2(react@19.3.0)
 
-  '@rightkit/onboarding@0.6.2(@rightkit/legal-ui@0.4.1(react@19.3.0))(@rightkit/react-shell@0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)':
+  '@rightkit/onboarding@0.6.3(@rightkit/legal-ui@0.4.1(react@19.3.0))(@rightkit/react-shell@0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@rightkit/legal-ui': 0.4.1(react@19.3.0)
       '@rightkit/react-shell': 0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -4942,11 +4937,11 @@ snapshots:
     dependencies:
       react: 19.3.0
 
-  '@rightkit/qa-chrome@0.1.8': {}
+  '@rightkit/qa-chrome@0.1.10': {}
 
-  '@rightkit/qa@0.5.1':
+  '@rightkit/qa@0.5.2':
     dependencies:
-      '@rightkit/qa-chrome': 0.1.8
+      '@rightkit/qa-chrome': 0.1.10
 
   '@rightkit/react-shell@0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
@@ -4958,22 +4953,22 @@ snapshots:
     dependencies:
       smol-toml: 1.9.1
 
-  '@rightkit/settings-ui@0.6.1(@rightkit/app-update@0.4.0(react@19.3.0))(@rightkit/license@0.2.1(@tauri-apps/plugin-http@2.8.1))(@rightkit/logs@0.1.5)(@rightkit/react-shell@0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@rightkit/theme@0.3.1)(react@19.3.0)':
+  '@rightkit/settings-ui@0.6.1(@rightkit/app-update@0.4.0(react@19.3.0))(@rightkit/license@0.2.1(@tauri-apps/plugin-http@2.8.1))(@rightkit/logs@0.1.6)(@rightkit/react-shell@0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@rightkit/theme@0.3.1)(react@19.3.0)':
     dependencies:
       '@rightkit/react-shell': 0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       react: 19.3.0
     optionalDependencies:
       '@rightkit/app-update': 0.4.0(react@19.3.0)
       '@rightkit/license': 0.2.1(@tauri-apps/plugin-http@2.8.1)
-      '@rightkit/logs': 0.1.5
+      '@rightkit/logs': 0.1.6
       '@rightkit/theme': 0.3.1
 
-  '@rightkit/tauri-shell@0.1.1': {}
+  '@rightkit/tauri-shell@0.1.2': {}
 
   '@rightkit/tauri@0.2.3(@rightkit/app-update@0.4.0(react@19.3.0))':
     dependencies:
       '@rightkit/app-update': 0.4.0(react@19.3.0)
-      '@rightkit/logs': 0.1.4
+      '@rightkit/logs': 0.1.6
 
   '@rightkit/theme@0.3.1': {}
 

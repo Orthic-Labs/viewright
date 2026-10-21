@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { createShortcutRegistry } from "@rightkit/react-shell";
 import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy, PageViewport } from "pdfjs-dist";
 import "pdfjs-dist/web/pdf_viewer.css"; // .textLayer positioning + annotation styles
@@ -512,7 +513,7 @@ export function PdfViewer({
             graph = await editSession.inspectPage(page);
           }
         } catch (e) {
-          logError("pdf-editor:inspect", errorMessage(e));
+          logError("pdf-editor:inspect");
           setOcrCorrectionError(`Couldn't read this page for editing: ${errorMessage(e)}`);
           return;
         }
@@ -644,19 +645,30 @@ export function PdfViewer({
   // that element's own native undo (we simply don't intercept the key in that case).
   useEffect(() => {
     if (!active) return;
-    const isHistoryShortcut = (event: KeyboardEvent) => {
-      const key = event.key.toLowerCase();
-      return (event.metaKey || event.ctrlKey) && (key === "z" || (event.ctrlKey && key === "y"));
-    };
-    // This listener runs after the editable target has handled its native undo, but before any
-    // window-bubble listener (including pdf.js's). Keep default action untouched while suppressing
-    // pdf.js's second history command for contenteditable/input targets.
-    const onEditableHistoryKeyDown = (event: KeyboardEvent) => {
-      if (!isHistoryShortcut(event)) return;
-      const target = event.target as HTMLElement | null;
-      if (target?.closest?.("input, textarea, [contenteditable='true']")) {
+    // Matched by the shared registry (Ctrl or Meta + Z, Ctrl + Y; any extra modifiers, IME state and
+    // already-prevented events are accepted as before) and never prevents the default action.
+    const editableHistory = createShortcutRegistry();
+    editableHistory.register({
+      id: "pdf.editable-history",
+      label: "Keep native undo in editable targets",
+      chord: ["ctrlormeta+z", "ctrl+y"],
+      hidden: true,
+      preventDefault: false,
+      ignoreExtraModifiers: true,
+      allowComposing: true,
+      allowDefaultPrevented: true,
+      allowInInput: true,
+      run: (event) => {
+        // This listener runs after the editable target has handled its native undo, but before any
+        // window-bubble listener (including pdf.js's). Keep default action untouched while suppressing
+        // pdf.js's second history command for contenteditable/input targets.
+        const target = event.target as HTMLElement | null;
+        if (!target?.closest?.("input, textarea, [contenteditable='true']")) return false;
         event.stopImmediatePropagation();
-      }
+      },
+    });
+    const onEditableHistoryKeyDown = (event: KeyboardEvent) => {
+      editableHistory.handle(event);
     };
     const undo = () => {
       if (readOnly) return;
@@ -668,6 +680,31 @@ export function PdfViewer({
       if (!saveLockedRef.current && !savePlan.isReloadRequired())
         pdfEditor.uiManagerRef.current?.redo();
     };
+    // The chords are matched by a registry that this capture-phase listener delegates to, so the
+    // listener still runs before pdf.js's own window listener. The old handler accepted Ctrl, Meta
+    // or both with any Shift or Alt, skipped an already-prevented event and ignored IME state.
+    const historyShortcuts = createShortcutRegistry();
+    historyShortcuts.register({
+      id: "pdf.history",
+      label: "Undo or redo",
+      chord: ["ctrlormeta+z", "ctrl+y"],
+      hidden: true,
+      ignoreExtraModifiers: true,
+      allowComposing: true,
+      run: (event) => {
+        const target = event.target as HTMLElement | null;
+        if (target?.closest?.("input, textarea, [contenteditable='true']")) return false;
+        // Read mode: the UIManager from a prior Markup session is still mounted — swallow the
+        // shortcut here so neither this pane nor pdf.js's own window listener mutates history.
+        // pdf.js's AnnotationEditorUIManager also installs a window keydown listener. This pane
+        // owns history routing, so stop its listener after handling the shortcut; otherwise one
+        // keystroke can enter a stale/destroyed CommandManager during tab/document transitions.
+        event.stopImmediatePropagation();
+        if (readOnly) return;
+        if (event.shiftKey || (event.ctrlKey && event.key.toLowerCase() === "y")) redo();
+        else undo();
+      },
+    });
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
       if (saveLockedRef.current || savePlan.isReloadRequired()) {
@@ -675,22 +712,7 @@ export function PdfViewer({
         event.stopImmediatePropagation();
         return;
       }
-      const target = event.target as HTMLElement | null;
-      if (target?.closest?.("input, textarea, [contenteditable='true']")) return;
-      if (!isHistoryShortcut(event)) return;
-      event.preventDefault();
-      // Read mode: the UIManager from a prior Markup session is still mounted — swallow the
-      // shortcut here so neither this pane nor pdf.js's own window listener mutates history.
-      if (readOnly) {
-        event.stopImmediatePropagation();
-        return;
-      }
-      // pdf.js's AnnotationEditorUIManager also installs a window keydown listener. This pane
-      // owns history routing, so stop its listener after handling the shortcut; otherwise one
-      // keystroke can enter a stale/destroyed CommandManager during tab/document transitions.
-      event.stopImmediatePropagation();
-      if (event.shiftKey || (event.ctrlKey && event.key.toLowerCase() === "y")) redo();
-      else undo();
+      historyShortcuts.handle(event);
     };
     window.addEventListener("viewright:undo", undo);
     window.addEventListener("viewright:redo", redo);
@@ -813,12 +835,12 @@ export function PdfViewer({
             if (!added) {
               const message =
                 "Couldn't add this image. Wait for the page to load & select the image again.";
-              logError("pdf-editor:initial-stamp", message);
+              logError("pdf-editor:initial-stamp");
               setInitialActionError(message);
             }
           })
           .catch((error: unknown) => {
-            logError("pdf-editor:initial-stamp", errorMessage(error));
+            logError("pdf-editor:initial-stamp");
             setInitialActionError(`Couldn't add this image: ${errorMessage(error)}`);
           });
         break;
@@ -1039,7 +1061,7 @@ export function PdfViewer({
             if (disposed || !activeRef.current || generation !== rasterGeneration) return;
             rasterPainted = true;
             rasterPresentRef.current.add(n);
-            logPerf("pdf:page-render", startedAt, "success");
+            logPerf("pdf:page-render", startedAt);
           } catch (error) {
             if (!disposed && generation === rasterGeneration) {
               const message = String((error as { message?: unknown })?.message ?? error);
@@ -1164,7 +1186,7 @@ export function PdfViewer({
         rasterPresentRef.current.add(n);
         rasterPendingRef.current.delete(n);
         markPdfBenchFirstCanvasPaint(documentPathRef.current, n);
-        logPerf("pdf:page-render", renderStart, "success");
+        logPerf("pdf:page-render", renderStart);
         // An expensive render marks the page for scroll-out keep-alive; a page
         // that later renders fast again (e.g. after a zoom-out shrank the raster
         // work) demotes itself so the slot goes back to normal unloading.
@@ -1279,7 +1301,7 @@ export function PdfViewer({
             // layer" is the right recovery, but a page silently losing its editor layer (ink/
             // highlight/stamp become uninteractable, with no visible error) still needs to be
             // diagnosable after the fact.
-            logError("pdf-editor:layer-init", errorMessage(editorError));
+            logError("pdf-editor:layer-init");
             editorLayer = null;
           }
         }

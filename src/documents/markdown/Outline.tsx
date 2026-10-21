@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { useDismiss } from "@rightkit/platform-ui/headless";
+import { createShortcutRegistry } from "@rightkit/react-shell";
 import { acquireMarkdownResource } from "./markdownResourceLifecycle";
 
 export interface OutlineHeading {
@@ -36,22 +38,39 @@ export function Outline({ headings }: { headings: OutlineHeading[] }) {
     };
   }, [open, headings]);
 
+  // A press outside the shell closes it.
+  useDismiss(() => setOpen(false), {
+    enabled: open,
+    escape: false,
+    container: shellRef,
+    outside: "mousedown",
+  });
+
+  // Escape on the document in the capture phase (below a modal's window-capture Escape, above element
+  // handlers): the capture listener delegates to the public `registry.handle`, which matches Escape
+  // with any modifiers, in a text field, during IME composition and when already prevented. The owner's
+  // `useDismiss` reads Escape only on a window capture or an element bubble, neither of which keeps this
+  // ordering, so the listener stays and the matching stays the registry's.
   useEffect(() => {
     if (!open) return;
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node | null;
-      if (target && shellRef.current?.contains(target)) return;
-      setOpen(false);
-    };
+    const shortcuts = createShortcutRegistry();
+    shortcuts.register({
+      id: "outline.close",
+      label: "Close outline",
+      chord: "escape",
+      hidden: true,
+      ignoreExtraModifiers: true,
+      allowInInput: true,
+      allowComposing: true,
+      allowDefaultPrevented: true,
+      preventDefault: false,
+      run: () => setOpen(false),
+    });
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      shortcuts.handle(event);
     };
-    document.addEventListener("pointerdown", onPointerDown, true);
     document.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown, true);
-      document.removeEventListener("keydown", onKeyDown, true);
-    };
+    return () => document.removeEventListener("keydown", onKeyDown, true);
   }, [open]);
 
   if (headings.length < 2) return null;

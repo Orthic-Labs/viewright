@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-is-pinned-path"
+description = "Enables the is_pinned_path command without any pre-configured scope."
+commands.allow = ["is_pinned_path"]
+
+[[permission]]
+identifier = "deny-is-pinned-path"
+description = "Denies the is_pinned_path command without any pre-configured scope."
+commands.deny = ["is_pinned_path"]

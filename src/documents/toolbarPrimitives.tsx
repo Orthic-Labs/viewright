@@ -9,6 +9,7 @@ import {
   type MouseEventHandler,
 } from "react";
 import { createPortal } from "react-dom";
+import { createShortcutRegistry } from "@rightkit/react-shell";
 import { isMac } from "../platform";
 import {
   floatingPanelStyle,
@@ -178,20 +179,24 @@ export function Dropdown({
   // Disabled on macOS — Option+<letter> is used for typing special characters, not menus.
   useEffect(() => {
     if (!accelerator || disabled || isMac()) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (
-        e.altKey &&
-        !e.ctrlKey &&
-        !e.metaKey &&
-        e.key.toLowerCase() === accelerator.toLowerCase()
-      ) {
-        e.preventDefault();
+    // Alt+<letter> and Alt+Shift+<letter> (the Shift variant matched before), never with Ctrl or
+    // Meta: a registry scoped to this menu, bubble phase on the window. Defaults already claimed by
+    // another handler still open the menu, as before.
+    const letter = accelerator.toLowerCase();
+    const registry = createShortcutRegistry();
+    registry.register({
+      id: `toolbar-menu.open.${letter}`,
+      label: "Open menu",
+      chord: [`alt+${letter}`, `alt+shift+${letter}`],
+      hidden: true,
+      allowDefaultPrevented: true,
+      allowComposing: true,
+      run: () => {
         keyboardRef.current = true;
         openMenu();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+      },
+    });
+    return registry.attach(window);
   }, [accelerator, disabled, openMenu]);
 
   // Escape (captured on the window before a parent toolbar treats it as session cancel), outside

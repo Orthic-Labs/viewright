@@ -67,11 +67,11 @@ fn create_windows_print_preview(
     let width = (parent_size.width - 96.0).max(1.0);
     let height = (parent_size.height - 112.0).max(1.0);
 
-    // Restored app code (rightkit#386): `rightkit_tauri_shell::windows::WindowSpec` (0.4.0) has no
-    // `parent`, `resizable`, `shadow` or `visible`, so the window is built here. It is owned by
-    // `window` (stays above it, closes with it) and hidden until the preview page has loaded and
-    // shows itself.
-    let builder = tauri::WebviewWindowBuilder::new(
+    // The shared shell builder carries the window policy (popup handling, frameless chrome,
+    // hidden until shown); the native builder methods below add the print-preview specifics. The
+    // window is owned by `window` (stays above it, closes with it) and stays hidden until the
+    // preview page has loaded and shows itself.
+    let builder = rightkit_tauri_shell::windows::builder(
         &app,
         "print-preview",
         tauri::WebviewUrl::App("index.html?viewright-print-preview=1".into()),

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pdf-bench-reset"
+description = "Enables the pdf_bench_reset command without any pre-configured scope."
+commands.allow = ["pdf_bench_reset"]
+
+[[permission]]
+identifier = "deny-pdf-bench-reset"
+description = "Denies the pdf_bench_reset command without any pre-configured scope."
+commands.deny = ["pdf_bench_reset"]

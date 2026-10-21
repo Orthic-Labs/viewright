@@ -17,7 +17,7 @@ import type { MarkdownExportApi } from "./markdown/export/markdownExportTypes";
 import type { SourceEditorViewState } from "./txt/TxtEditor";
 import type { PdfSaveFunction } from "./pdf/pdfEditor";
 import type { PdfSavePlan } from "./pdf/pdfEditModel";
-import { logEvent } from "../state/diagnostics";
+import { type DiagnosticEvent, logEvent } from "../state/diagnostics";
 
 // Heavy viewers — load only when their format is actually opened (keeps cold launch fast).
 // MarkdownSplitPane pulls the unified/remark engine (its preview) + lazies the CodeMirror source;
@@ -46,6 +46,12 @@ const TextEditor = lazy(() => import("./txt/TxtEditor").then((m) => ({ default: 
 
 // The image viewer's React key: the containing folder, so same-folder paging reuses one instance
 // (seamless swap) while a different folder remounts. Falls back to the full path if it has no parent.
+const VIEWER_ROUTE_EVENTS: Record<ViewMode, DiagnosticEvent> = {
+  preview: "viewer:route:preview",
+  source: "viewer:route:source",
+  interactive: "viewer:route:interactive",
+};
+
 const imageInstanceKey = (path: string) => path.replace(/[\\/][^\\/]*$/, "") || path;
 
 const Loading = () => (
@@ -207,8 +213,8 @@ function DocumentRouterImpl({
   html,
 }: Props) {
   useEffect(() => {
-    logEvent("viewer:route", `${doc.format}:${view}:${doc.displayName}`);
-  }, [doc.displayName, doc.format, view]);
+    logEvent(VIEWER_ROUTE_EVENTS[view]);
+  }, [view]);
 
   useEffect(() => {
     if (doc.format === "md") {

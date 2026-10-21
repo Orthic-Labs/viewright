@@ -1,3 +1,4 @@
+#![cfg_attr(not(feature = "bench-native"), allow(dead_code))]
 use rightkit_fs::{append_record, AppendOptions};
 use serde::Serialize;
 use serde_json::Value;
@@ -75,6 +76,7 @@ fn artifact_path(run_id: &str) -> Result<PathBuf, String> {
 
 /// Append one complete benchmark result as one JSONL record. The returned path is deterministic
 /// for `run_id`: `<app root>/pdf-bench/<run_id>.jsonl` (the ViewRightDev app root in debug builds).
+#[cfg(feature = "bench-native")]
 #[tauri::command]
 pub fn pdf_bench_write_result(run_id: String, result: Value) -> Result<String, String> {
     if !BENCH_ENABLED {
@@ -93,6 +95,7 @@ pub fn pdf_bench_write_result(run_id: String, result: Value) -> Result<String, S
     Ok(path.to_string_lossy().into_owned())
 }
 
+#[cfg(feature = "bench-native")]
 #[tauri::command]
 pub fn pdf_bench_clear_results(run_id: String) -> Result<(), String> {
     if !BENCH_ENABLED {
@@ -170,12 +173,14 @@ fn reset_counters() {
     MAX_RESPONSE_BYTES.store(0, Ordering::Relaxed);
 }
 
+#[cfg(feature = "bench-native")]
 #[tauri::command]
 pub fn pdf_bench_reset() {
     reset_counters();
     ENABLED.store(true, Ordering::Relaxed);
 }
 
+#[cfg(feature = "bench-native")]
 #[tauri::command]
 pub fn pdf_bench_stop() {
     ENABLED.store(false, Ordering::Relaxed);
@@ -191,6 +196,7 @@ pub(crate) fn activate_macos_foreground() {
     }
 }
 
+#[cfg(feature = "bench-native")]
 #[tauri::command]
 pub fn pdf_bench_activate_foreground(_app: tauri::AppHandle) -> Result<(), String> {
     if !BENCH_ENABLED {
@@ -202,6 +208,7 @@ pub fn pdf_bench_activate_foreground(_app: tauri::AppHandle) -> Result<(), Strin
     Ok(())
 }
 
+#[cfg(feature = "bench-native")]
 #[tauri::command]
 pub fn pdf_bench_stream_stats() -> PdfBenchStreamStats {
     let full_bytes = FULL_BYTES_READ.load(Ordering::Relaxed);
@@ -238,6 +245,7 @@ fn process_memory_impl() -> Option<PdfBenchProcessMemory> {
     })
 }
 
+#[cfg(feature = "bench-native")]
 #[tauri::command]
 pub fn pdf_bench_process_memory() -> Option<PdfBenchProcessMemory> {
     if BENCH_ENABLED {

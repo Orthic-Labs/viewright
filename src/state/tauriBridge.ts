@@ -36,6 +36,22 @@ export function getShell(): Shell {
  */
 const BROWSER_QA_BUILD = import.meta.env.DEV || import.meta.env.VITE_VIEWRIGHT_BROWSER_QA === "1";
 
+/**
+ * Write text to the system clipboard: through the shell's native clipboard in the app, through the
+ * browser clipboard in browser QA. It rejects when no clipboard is available, so a caller never
+ * reports a copy that did not happen (an absent browser clipboard used to read as success).
+ */
+export async function writeClipboardText(text: string): Promise<void> {
+  if (inTauri()) {
+    await getShell().clipboard.write({ text });
+    return;
+  }
+  if (typeof navigator === "undefined" || !navigator.clipboard) {
+    throw new Error("The clipboard is unavailable.");
+  }
+  await navigator.clipboard.writeText(text);
+}
+
 export function isBrowserQaMode(): boolean {
   const qaBuild = import.meta.env.VITE_VIEWRIGHT_BROWSER_QA === "1";
   if (!import.meta.env.DEV && !qaBuild) return false;
@@ -884,16 +900,37 @@ export const SETTINGS_DOCUMENT_KEY = "vr.settings.v1";
  *  Resolves null outside Tauri and when nothing has ever been saved. A native failure (refused,
  *  unreadable or corrupt store) rejects, so the caller can show it and refuse to overwrite data it
  *  could not read. */
-export async function loadSettingsDocument(): Promise<string | null> {
-  if (!inTauri()) return null;
-  return await invoke<string | null>("settings_get", { key: SETTINGS_DOCUMENT_KEY });
+export async function loadSettingsDocument(): Promise<SettingsDocumentRead> {
+  if (!inTauri()) return { value: null, revision: 0 };
+  return await invoke<SettingsDocumentRead>("settings_get", {
+    key: SETTINGS_DOCUMENT_KEY,
+    withRevision: true,
+  });
 }
 
-/** Commit the whole settings document through `settings_set`. Rejects when the native commit fails;
- *  a no-op outside Tauri (browser QA keeps only the boot cache). */
-export async function saveSettingsDocument(value: string): Promise<void> {
-  if (!inTauri()) return;
-  await invoke("settings_set", { key: SETTINGS_DOCUMENT_KEY, value });
+/** The settings document as the native store holds it: its JSON text (null when empty) and the
+ *  committed revision (0 when nothing is stored). */
+export interface SettingsDocumentRead {
+  value: string | null;
+  revision: number;
+}
+
+/** Commit through `settings_set`. With `merge`, `value` is a top-level patch applied inside the
+ *  store's write lock (`null` removes a key); otherwise it replaces the document. `expectedRevision`
+ *  makes the commit a compare-and-swap against the committed revision: a stale one rejects with a
+ *  `write_conflict` and nothing is written. Resolves the committed document and revision, or null
+ *  outside Tauri (browser QA keeps only the boot cache). Rejects when the native commit fails. */
+export async function saveSettingsDocument(
+  value: string,
+  options: { expectedRevision?: number; merge?: boolean } = {},
+): Promise<{ value: string; revision: number } | null> {
+  if (!inTauri()) return null;
+  return await invoke<{ value: string; revision: number }>("settings_set", {
+    key: SETTINGS_DOCUMENT_KEY,
+    value,
+    expectedRevision: options.expectedRevision ?? null,
+    merge: options.merge ?? false,
+  });
 }
 
 /** Generic key read through the native settings table. Only the explorer record (m10-explorer-keys)

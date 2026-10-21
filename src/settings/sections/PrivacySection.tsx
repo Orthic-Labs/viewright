@@ -8,6 +8,7 @@ import { purgeUserPaths } from "../../state/tauriBridge";
 import { clearAllDiagnostics, collectDiagnosticsText } from "../../state/diagnostics";
 import { useSettings } from "../settings";
 import { onOff } from "./onOff";
+import { writeClipboardText } from "../../state/tauriBridge";
 
 export function PrivacySection({ onHistoryPurged }: { onHistoryPurged?: () => void } = {}) {
   const { settings, update } = useSettings();
@@ -61,7 +62,7 @@ export function PrivacySection({ onHistoryPurged }: { onHistoryPurged?: () => vo
           type="button"
           onClick={() => {
             void collectDiagnosticsText()
-              .then((text) => navigator.clipboard?.writeText(text))
+              .then((text) => writeClipboardText(text))
               .then(() => setCopied(true))
               .catch(() => {
                 // Clipboard access is permission-gated; leaving the log on screen is sufficient.
@@ -74,7 +75,9 @@ export function PrivacySection({ onHistoryPurged }: { onHistoryPurged?: () => vo
         <button
           type="button"
           onClick={() => {
-            void clearAllDiagnostics().then(() => setCleared(true));
+            void clearAllDiagnostics()
+              .then(() => setCleared(true))
+              .catch(() => setCleared(false));
           }}
           className="vr-press vr-focus rounded border border-line px-3 py-1.5 font-sans text-xs text-muted hover:border-copper hover:text-copper-hi"
         >

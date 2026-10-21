@@ -1,10 +1,12 @@
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
-  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
+import { useDismiss } from "@rightkit/platform-ui/headless";
+import { createShortcutRegistry } from "@rightkit/react-shell";
 import type { MarkdownLinkDraft, MarkdownLinkModel } from "./markdownLink";
 
 export interface MarkdownLinkChoice {
@@ -68,24 +70,32 @@ export function MarkdownLinkPopover({
   }, [model.mode]);
 
   useEffect(() => {
-    const handleShortcut = (event: globalThis.KeyboardEvent) => {
-      if (!(event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey))) return;
-      if (event.altKey || event.shiftKey || event.defaultPrevented) return;
-      if (model.mode === "protected") return;
-      event.preventDefault();
-      addressRef.current?.focus();
-      shortcutCallbackRef.current?.();
-    };
-    window.addEventListener("keydown", handleShortcut);
-    return () => window.removeEventListener("keydown", handleShortcut);
+    if (model.mode === "protected") return;
+    // Ctrl/Cmd+K through a registry scoped to this popover (bubble phase on the window, as the
+    // listener it replaces): Ctrl, Meta or both, never with Alt or Shift; an already-prevented
+    // event is skipped.
+    const registry = createShortcutRegistry();
+    registry.register({
+      id: "markdown-link.focus-address",
+      label: "Focus link address",
+      chord: ["ctrl+k", "meta+k", "ctrl+meta+k"],
+      hidden: true,
+      allowComposing: true,
+      run: () => {
+        addressRef.current?.focus();
+        shortcutCallbackRef.current?.();
+      },
+    });
+    return registry.attach(window);
   }, [model.mode]);
 
-  const onEscape = (event: ReactKeyboardEvent<HTMLElement>) => {
-    if (event.key !== "Escape") return;
-    event.preventDefault();
-    event.stopPropagation();
-    onCancel?.();
-  };
+  // Escape inside the popover cancels it (bubble phase on the popover root, which is the protected
+  // notice or the form, never both).
+  // The root element lives in state, so a mode change (protected notice to form: different
+  // elements) hands `useDismiss` a new ref object and re-binds the listener to the live node.
+  const [root, setRoot] = useState<HTMLElement | null>(null);
+  const rootRef = useMemo(() => ({ current: root }), [root]);
+  useDismiss(() => onCancel?.(), { escapeTarget: rootRef, outside: false, imeGuard: false });
 
   if (model.mode === "protected") {
     return (
@@ -95,7 +105,7 @@ export function MarkdownLinkPopover({
         role="dialog"
         aria-modal="true"
         aria-labelledby="markdown-link-dialog-title"
-        onKeyDown={onEscape}
+        ref={setRoot}
       >
         <header>
           <h2 id="markdown-link-dialog-title" className="text-sm font-semibold text-paper">
@@ -141,7 +151,7 @@ export function MarkdownLinkPopover({
       role="dialog"
       aria-modal="true"
       aria-labelledby="markdown-link-dialog-title"
-      onKeyDown={onEscape}
+      ref={setRoot}
       onSubmit={(event) => {
         event.preventDefault();
         submit();

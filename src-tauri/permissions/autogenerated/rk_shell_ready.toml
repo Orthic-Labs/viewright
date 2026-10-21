@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rk-shell-ready"
+description = "Enables the rk_shell_ready command without any pre-configured scope."
+commands.allow = ["rk_shell_ready"]
+
+[[permission]]
+identifier = "deny-rk-shell-ready"
+description = "Denies the rk_shell_ready command without any pre-configured scope."
+commands.deny = ["rk_shell_ready"]

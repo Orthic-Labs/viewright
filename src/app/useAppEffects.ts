@@ -55,7 +55,7 @@ export function useAppEffects({
   useEffect(() => {
     if (!activePath) return;
     return scheduleAfterPaint(() => {
-      logEvent("pane:active:paint", `path=${activePath}`);
+      logEvent("pane:active:paint");
     });
   }, [activePath]);
   // Restore an already-mounted DOCX/image tab's registered saver before paint. Clearing both

@@ -20,6 +20,10 @@ allowedDeprecatedVersions:
 blockExoticSubdeps: true
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
+  - '@rightkit/onboarding@0.6.3'
+  - '@rightkit/qa-chrome@0.1.10'
+  - '@rightkit/qa@0.5.2'
+  - '@rightkit/tauri-shell@0.1.2'
   - '@rightkit/media-ui@0.3.4'
   - '@rightkit/tauri@0.2.3'
   - '@rightkit/react-shell@0.7.1'
@@ -32,6 +36,7 @@ minimumReleaseAgeExclude:
   - '@rightkit/legal-ui@0.4.1'
   - '@rightkit/onboarding@0.6.2'
   - '@rightkit/logs@0.1.5'
+  - '@rightkit/logs@0.1.6'
   - '@rightkit/app-update@0.4.0'
   - '@rightkit/release@0.4.0'
   - '@rightkit/qa@0.5.1'
@@ -52,6 +57,7 @@ trustPolicyExclude:
   - '@rightkit/legal@0.6.1'
   - '@rightkit/license@0.2.1'
   - '@rightkit/logs@0.1.5'
+  - '@rightkit/logs@0.1.6'
   - '@rightkit/media-ui@0.3.4'
   - '@rightkit/onboarding@0.6.2'
   - '@rightkit/pdf-ui@0.2.0'

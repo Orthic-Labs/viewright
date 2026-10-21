@@ -479,9 +479,8 @@ impl Db {
         Ok(())
     }
 
-    /// Generic key/value mirror. Today's only caller is the settings durability lane (key =
-    /// "vr.settings.v1"), but the kv shape leaves room for future durable-mirror callers without
-    /// another migration.
+    /// Read-only access to the legacy `settings_kv` table: the one-time import of the settings
+    /// document (key = "vr.settings.v1") when no `settings.json` exists yet. Nothing writes it now.
     pub fn settings_get(&self, key: &str) -> rusqlite::Result<Option<String>> {
         let conn = self.conn();
         conn.query_row("SELECT value FROM settings_kv WHERE key = ?1", [key], |r| {
@@ -495,21 +494,6 @@ impl Db {
                 Err(e)
             }
         })
-    }
-
-    /// `updated_at` is declared TEXT and holds a Unix epoch. That looks inconsistent with
-    /// `_migrations.applied_at INTEGER`, but SQLite's TEXT affinity would store an integer bound here
-    /// as text regardless, so the column type is the only thing that could change — and no code reads
-    /// this value. Rewriting it would mean a schema migration on every existing install to alter a
-    /// field nothing consumes, which is upgrade risk bought for nothing. Left deliberately.
-    pub fn settings_set(&self, key: &str, value: &str) -> rusqlite::Result<()> {
-        let conn = self.conn();
-        conn.execute(
-            "INSERT INTO settings_kv (key, value, updated_at) VALUES (?1, ?2, ?3)
-             ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-            rusqlite::params![key, value, now().to_string()],
-        )?;
-        Ok(())
     }
 }
 

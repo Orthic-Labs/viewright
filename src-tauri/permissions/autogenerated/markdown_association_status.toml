@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-markdown-association-status"
+description = "Enables the markdown_association_status command without any pre-configured scope."
+commands.allow = ["markdown_association_status"]
+
+[[permission]]
+identifier = "deny-markdown-association-status"
+description = "Denies the markdown_association_status command without any pre-configured scope."
+commands.deny = ["markdown_association_status"]

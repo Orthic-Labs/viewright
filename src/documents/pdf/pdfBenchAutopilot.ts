@@ -8,7 +8,7 @@
  *   1. a plan (modes x repeats) is stored in localStorage;
  *   2. each app load runs whichever mode the plan currently points at;
  *   3. on completion the full result is appended to native PDF benchmark JSONL;
- *      a compact diagnostics breadcrumb remains for quick status checks;
+ *      a content-free diagnostics breadcrumb remains for quick status checks;
  *   4. the plan advances and the app reloads, until the matrix is done.
  *
  * Repeats are INTERLEAVED (round-robin across modes) rather than grouped, so a thermal or
@@ -18,15 +18,11 @@
  */
 
 import { logEvent } from "../../state/diagnostics";
-import type { PdfBenchLoadMode, PdfBenchResult, PdfBenchSnapshot } from "./pdfBench";
+import type { PdfBenchLoadMode } from "./pdfBench";
 
 const PLAN_KEY = "vr.pdf.bench.autopilot.v1";
 const ENABLED_KEY = "vr.pdf.bench.enabled";
 const MODE_KEY = "vr.pdf.bench.mode";
-
-/** Log event names — grep these out of events.jsonl. */
-export const AUTOPILOT_RESULT_EVENT = "pdf-bench-autopilot-result";
-export const AUTOPILOT_DONE_EVENT = "pdf-bench-autopilot-done";
 
 const DEFAULT_MODES: PdfBenchLoadMode[] = ["buffer", "url-native", "custom-range"];
 const DEFAULT_REPEATS = 3;
@@ -99,91 +95,22 @@ export function autopilotCurrentMode(): PdfBenchLoadMode | null {
   return modeForIndex(plan, plan.index);
 }
 
-function bytesOf(snapshot: PdfBenchSnapshot | null): Record<string, number> | null {
-  if (!snapshot?.stream) return null;
-  const s = snapshot.stream;
-  return {
-    total_bytes_read: s.total_bytes_read,
-    full_bytes_read: s.full_bytes_read,
-    range_bytes_read: s.range_bytes_read,
-    full_gets: s.full_get_requests,
-    range_gets: s.range_get_requests,
-    rejected_ranges: s.rejected_range_requests,
-    max_response_bytes: s.max_response_bytes,
-  };
-}
-
-function rssDelta(
-  snapshot: PdfBenchSnapshot | null,
-  baselineTreeRss: number | null,
-): number | null {
-  const tree = snapshot?.process_memory?.app_process_tree_rss_bytes;
-  if (typeof tree !== "number" || baselineTreeRss === null) return null;
-  return tree - baselineTreeRss;
-}
-
 /**
- * Compact one result into a single log line. The diagnostics `detail` field is a string, so this
- * deliberately drops the full resource census and keeps only what the decision turns on:
- * latency, bytes moved, request shape, and memory deltas.
- */
-function compact(result: PdfBenchResult, run: number, of: number, label: string): string {
-  const baselineTree = result.baseline_memory?.app_process_tree_rss_bytes ?? null;
-  return JSON.stringify({
-    run,
-    of,
-    label,
-    mode: result.mode,
-    run_id: result.run_id,
-    launch_kind: result.launch_kind,
-    run_index: result.run_index,
-    run_total: result.run_total,
-    platform: result.platform,
-    pdfjs: result.pdfjs_version,
-    document_ready_ms: result.document_ready_ms,
-    first_canvas_ms: result.first_canvas_ms,
-    first_canvas_page: result.first_canvas_page,
-    first_canvas: bytesOf(result.first_canvas_snapshot),
-    settled: bytesOf(result.settled_snapshot),
-    baseline_tree_rss: baselineTree,
-    first_canvas_tree_rss_delta: rssDelta(result.first_canvas_snapshot, baselineTree),
-    settled_tree_rss_delta: rssDelta(result.settled_snapshot, baselineTree),
-    baseline_runtime: result.baseline_runtime,
-    first_canvas_runtime: result.first_canvas_snapshot?.runtime ?? null,
-    late_page_target: result.late_page_target,
-    late_page_request_ms: result.late_page_request_ms,
-    late_page_ms: result.late_page_ms,
-    late_page: bytesOf(result.late_page_snapshot),
-    settled_runtime: result.settled_snapshot?.runtime ?? null,
-    fixture_label: result.fixture_label,
-    source_filename: result.source_filename,
-    fixture_bytes: result.fixture_bytes,
-    fixture_sha256: result.fixture_sha256,
-    fixture_identity_status: result.fixture_identity_status,
-    error: result.error,
-  });
-}
-
-/**
- * Called from benchmark `finalize()`. Records a compact diagnostics breadcrumb, advances plan,
+ * Called from benchmark `finalize()`. Records a content-free diagnostics breadcrumb, advances plan,
  * & either reloads for next mode or reports matrix complete. Full result is native JSONL.
  */
-export function autopilotOnComplete(result: PdfBenchResult): void {
+export function autopilotOnComplete(): void {
   const plan = loadPlan();
   if (!plan || plan.done) return;
 
-  const run = plan.index + 1;
   const of = totalRuns(plan);
-  logEvent(AUTOPILOT_RESULT_EVENT, compact(result, run, of, plan.label));
+  logEvent("pdf-bench-autopilot-result");
 
   plan.index += 1;
   if (plan.index >= of) {
     plan.done = true;
     savePlan(plan);
-    logEvent(
-      AUTOPILOT_DONE_EVENT,
-      JSON.stringify({ label: plan.label, runs: of, modes: plan.modes, repeats: plan.repeats }),
-    );
+    logEvent("pdf-bench-autopilot-done");
     return;
   }
 
@@ -207,10 +134,7 @@ export function startAutopilot(
   const plan: AutopilotPlan = { runId, modes, repeats, index: 0, label, done: false };
   savePlan(plan);
   armMode(modeForIndex(plan, 0));
-  logEvent(
-    "pdf-bench-autopilot-start",
-    JSON.stringify({ label, modes, repeats, runs: totalRuns(plan) }),
-  );
+  logEvent("pdf-bench-autopilot-start");
   if (reload) location.reload();
 }
 

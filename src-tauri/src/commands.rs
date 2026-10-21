@@ -18,7 +18,7 @@ mod persistence_status;
 mod pdf_adapter;
 mod print;
 mod print_preview;
-mod settings;
+pub(crate) mod settings;
 mod system_fonts;
 
 pub use clipboard::*;

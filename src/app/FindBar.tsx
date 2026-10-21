@@ -3,6 +3,8 @@ import { CaretDown } from "@phosphor-icons/react/dist/icons/CaretDown";
 import { CaretUp } from "@phosphor-icons/react/dist/icons/CaretUp";
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/icons/MagnifyingGlass";
 import { Swap } from "@phosphor-icons/react/dist/icons/Swap";
+import { useDismiss } from "@rightkit/platform-ui/headless";
+import { createShortcutRegistry } from "@rightkit/react-shell";
 import { isValidSearchRegex } from "../documents/searchUtils";
 import type { SearchOptions, SearchProvider, SearchResult } from "../documents/types";
 
@@ -87,26 +89,35 @@ export function FindBar({
     setShowReplace(initialReplaceMode && !!provider?.canReplace);
   }, [initialReplaceMode, provider]);
 
+  // Escape closes the bar. Bubble phase on the window, like the handler it replaces, so a modal
+  // that takes Escape in the capture phase (the Link dialog) keeps Find open beneath it.
+  const windowTarget = useRef<EventTarget | null>(typeof window === "undefined" ? null : window);
+  useDismiss(() => onClose(), {
+    escapeTarget: windowTarget,
+    outside: false,
+    preventDefault: true,
+    stopPropagation: false,
+    imeGuard: false,
+  });
+
+  // Alt+R toggles regex through a registry scoped to this bar: registered while it is open,
+  // dispatching in the bubble phase on the window like the matcher it replaces.
+  const regexToggleAvailableRef = useRef(showRegexToggle);
+  regexToggleAvailableRef.current = showRegexToggle;
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onClose();
-      } else if (
-        e.altKey &&
-        !e.ctrlKey &&
-        !e.metaKey &&
-        !e.shiftKey &&
-        e.code === "KeyR" &&
-        showRegexToggle
-      ) {
-        e.preventDefault();
-        setRegex((v) => !v);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose, showRegexToggle]);
+    const registry = createShortcutRegistry();
+    registry.register({
+      id: "find.toggle-regex",
+      label: "Toggle regular expression",
+      chord: "alt+r",
+      hidden: true,
+      when: () => regexToggleAvailableRef.current,
+      allowDefaultPrevented: true,
+      allowComposing: true,
+      run: () => setRegex((v) => !v),
+    });
+    return registry.attach(window);
+  }, []);
 
   // Run find when the query or the options change. Provider returns the authoritative
   // {count, activeIndex}; we never compute the active index locally. Non-empty queries are

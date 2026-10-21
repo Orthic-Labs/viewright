@@ -10,7 +10,6 @@ use std::time::Duration;
 
 use rightkit_qa::control::Control;
 use rightkit_qa::harness::Scenario;
-use rightkit_qa::scenario::strip_verbatim;
 use rightkit_qa::workspace::{self, QaWorkspace};
 use serde_json::{json, Value};
 
@@ -34,24 +33,11 @@ pub fn app_binary() -> PathBuf {
     })
 }
 
-/// rightkit-qa canonicalises its paths to `\\?\C:\...` on Windows; WebView2 and the app take plain
-/// drive paths, so rewrite them (still inside the workspace home) as Pulse's QA does.
-#[cfg(windows)]
-pub fn plain_workspace(mut ws: QaWorkspace) -> QaWorkspace {
-    ws.home = PathBuf::from(strip_verbatim(&ws.home.to_string_lossy()));
-    ws.data_dir = PathBuf::from(strip_verbatim(&ws.data_dir.to_string_lossy()));
-    for value in ws.env.values_mut() {
-        *value = strip_verbatim(value);
-    }
-    ws
-}
-
 pub fn fresh_workspace(sc: &Scenario, label: &str) -> QaWorkspace {
     // workspace::create also creates the Windows known-folder profile directories.
-    let ws = workspace::create(&sc.scratch(label), None, "viewright").expect("qa workspace");
-    #[cfg(windows)]
-    let ws = plain_workspace(ws);
-    ws
+    // `workspace::create` already returns plain drive paths on Windows (rightkit-qa `workspace.rs`
+    // `util::plain_path`), so no local rewrite is needed.
+    workspace::create(&sc.scratch(label), None, "viewright").expect("qa workspace")
 }
 
 /// Screenshots are audit evidence only. Set VIEWRIGHT_QA_VISUAL=1 (`pnpm qa:native:visual`) to take them.

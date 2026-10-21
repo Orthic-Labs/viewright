@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-inspect-markdown-resources"
+description = "Enables the inspect_markdown_resources command without any pre-configured scope."
+commands.allow = ["inspect_markdown_resources"]
+
+[[permission]]
+identifier = "deny-inspect-markdown-resources"
+description = "Denies the inspect_markdown_resources command without any pre-configured scope."
+commands.deny = ["inspect_markdown_resources"]

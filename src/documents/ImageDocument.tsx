@@ -50,7 +50,10 @@ const ADAPTERS: MediaAdapters = {
     };
   },
   notify: (message, severity) => toast(message, severity),
-  logError: (tag) => logError(tag),
+  // media-ui reports only the "print:failed" tag; any other tag has no allowlisted label.
+  logError: (tag) => {
+    if (tag === "print:failed") logError(tag);
+  },
 };
 
 interface Props {

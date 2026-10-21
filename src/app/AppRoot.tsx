@@ -17,7 +17,7 @@ import {
 } from "../state/legal";
 import { App } from "./App";
 import { useReadyShow } from "./useReadyShow";
-import { logError } from "../state/diagnostics";
+import { logError, type DiagnosticEvent } from "../state/diagnostics";
 import { getShell, isBrowserQaMode } from "../state/tauriBridge";
 
 // Locked (Adrian, 2026-07-17): the gate is its own fixed 960x560 window, independent of whatever
@@ -69,7 +69,7 @@ async function resizeWindow(width: number, height: number): Promise<void> {
     // so log rather than throw. logError, NOT logEvent: an event reaches the exported diagnostics
     // bundle as an anonymous info-level `renderer_event`, which is its own kind of silence.
     try {
-      logError("legal-gate:resize-failed", String(error));
+      logError("legal-gate:resize-failed");
     } catch {
       console.error("legal-gate: window resize failed", error);
     }
@@ -79,12 +79,12 @@ async function resizeWindow(width: number, height: number): Promise<void> {
 // The shell's `fullscreen` action only toggles, so leave fullscreen through the window API.
 const exitFullscreen = () => getCurrentWindow().setFullscreen(false);
 
-async function tryWindowAction(label: string, action: () => Promise<void>): Promise<void> {
+async function tryWindowAction(label: DiagnosticEvent, action: () => Promise<void>): Promise<void> {
   try {
     await action();
   } catch (error) {
     try {
-      logError(label, String(error));
+      logError(label);
     } catch {
       console.error(`${label}: ${String(error)}`);
     }
@@ -130,7 +130,7 @@ async function destroyWindow(): Promise<void> {
  * sees nothing at all.
  */
 export function AppRoot() {
-  const { settings, update } = useSettings();
+  const { settings, update, updateAsync } = useSettings();
   // Browser QA runs against a fresh profile every launch, so the legal gate would otherwise block
   // every automated run behind a manual click. QA mode is a deterministic harness, never a shipped
   // build (isBrowserQaMode is false in production), so skip the gate there — mirrors how dev-native
@@ -158,6 +158,8 @@ export function AppRoot() {
   settingsRef.current = settings;
   const updateRef = useRef(update);
   updateRef.current = update;
+  const updateAsyncRef = useRef(updateAsync);
+  updateAsyncRef.current = updateAsync;
   const onboardingSettings = useMemo(() => createOnboardingSettingsBackend(), []);
   const legalReceipt = useMemo<LegalReceiptPort>(
     () => ({
@@ -166,7 +168,7 @@ export function AppRoot() {
         // Restore native controls & maximize BEFORE settings swaps in <App/>, so app never mounts in
         // fixed legal-gate state even for a single frame.
         await prepareWorkspaceWindow();
-        updateRef.current(legalReceiptFields(record));
+        await updateAsyncRef.current(legalReceiptFields(record));
       },
     }),
     [],

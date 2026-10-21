@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-secure-update-license-get"
+description = "Enables the secure_update_license_get command without any pre-configured scope."
+commands.allow = ["secure_update_license_get"]
+
+[[permission]]
+identifier = "deny-secure-update-license-get"
+description = "Denies the secure_update_license_get command without any pre-configured scope."
+commands.deny = ["secure_update_license_get"]

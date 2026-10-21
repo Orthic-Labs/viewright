@@ -87,11 +87,7 @@ pub fn new_store() -> PreviewStore {
 fn new_token() -> Result<String, String> {
     let mut bytes = [0u8; TOKEN_BYTES];
     getrandom::fill(&mut bytes).map_err(|e| format!("could not generate preview token: {e}"))?;
-    let mut token = String::with_capacity(TOKEN_HEX_LEN);
-    for byte in bytes {
-        token.push_str(&format!("{byte:02x}"));
-    }
-    Ok(token)
+    Ok(rightkit_crypto::hex_encode(&bytes))
 }
 
 impl PreviewStore {
@@ -184,7 +180,7 @@ pub fn serve_preview_request(
     let path = request.uri().path();
     let token = path.strip_prefix('/').unwrap_or(path);
     let token = token.strip_suffix('/').unwrap_or(token);
-    if token.len() != TOKEN_HEX_LEN || !token.bytes().all(|b| b.is_ascii_hexdigit()) {
+    if token.len() != TOKEN_HEX_LEN || !rightkit_fs::digest::is_hex(token) {
         return deny(StatusCode::NOT_FOUND);
     }
     let Some((kind, html)) = store.lookup(token) else {

@@ -85,15 +85,10 @@ enum WritePayload {
 }
 
 fn decode_hex_path(hex: &str) -> Result<String, String> {
-    if hex.is_empty() || !hex.len().is_multiple_of(2) {
-        return Err("invalid write path header".into());
-    }
-    let mut bytes = Vec::with_capacity(hex.len() / 2);
-    for pair in hex.as_bytes().chunks(2) {
-        let pair = std::str::from_utf8(pair).map_err(|_| "invalid write path header")?;
-        bytes.push(u8::from_str_radix(pair, 16).map_err(|_| "invalid write path header")?);
-    }
-    String::from_utf8(bytes).map_err(|_| "invalid write path header".to_string())
+    rightkit_fs::digest::unhex(hex)
+        .filter(|bytes| !bytes.is_empty())
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+        .ok_or_else(|| "invalid write path header".to_string())
 }
 
 /// Raw bodies (the app's path) carry bytes in the IPC body and the path in a header, so the DOCX

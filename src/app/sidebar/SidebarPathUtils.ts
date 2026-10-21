@@ -4,6 +4,7 @@
 // Extracted verbatim from Sidebar.tsx as part of the 2026-07-02 decomposition plan (V-K).
 import type { LoadedDocument } from "../../documents/types";
 import { toast } from "@rightkit/platform-ui/headless";
+import { writeClipboardText } from "../../state/tauriBridge";
 
 export function isLocalFileDoc(doc: LoadedDocument): boolean {
   return doc.format !== "web" && !doc.path.startsWith("untitled:");
@@ -54,7 +55,7 @@ export function breadcrumbPath(path: string): string {
 
 export async function copyText(text: string) {
   try {
-    await navigator.clipboard?.writeText(text);
+    await writeClipboardText(text);
     toast("Copied to clipboard", "success");
   } catch {
     // Clipboard can reject (permissions / no focus) — don't leak an unhandled rejection.

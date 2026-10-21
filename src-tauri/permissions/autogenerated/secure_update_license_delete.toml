@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-secure-update-license-delete"
+description = "Enables the secure_update_license_delete command without any pre-configured scope."
+commands.allow = ["secure_update_license_delete"]
+
+[[permission]]
+identifier = "deny-secure-update-license-delete"
+description = "Denies the secure_update_license_delete command without any pre-configured scope."
+commands.deny = ["secure_update_license_delete"]

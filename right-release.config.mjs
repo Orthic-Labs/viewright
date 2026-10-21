@@ -35,6 +35,15 @@ export default {
       { name: "viewright.traffic_lights", class: "S1" },
       { name: "viewright.stage_board", class: "S1" },
       { name: "viewright.paste_from_board", class: "S1" },
+      // Browser-QA fixtures and dev harnesses are build-time dead code in a release bundle.
+      { name: "browserQa", class: "S1" },
+      { name: "__viewrightQaPerf", class: "S1" },
+      { name: "__viewrightQaMarkdown", class: "S1" },
+      { name: "__viewrightResourceCensus", class: "S1" },
+      { name: "__viewrightResourceMatrixStatus", class: "S1" },
+      // The PDF benchmark commands exist only in the debug bench-native build.
+      { name: "pdf_bench_write_result", class: "S1" },
+      { name: "pdf_bench_process_memory", class: "S1" },
     ],
   },
   buildInputs: {

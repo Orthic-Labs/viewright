@@ -8,7 +8,6 @@ import {
   type ComponentProps,
 } from "react";
 import { isMac } from "../../platform";
-import { errorMessage } from "../../state/errors";
 import { logError } from "../../state/diagnostics";
 import type { ViewMeta } from "../types";
 import type { PdfViewer as LegacyPdfViewer } from "./PdfViewer";
@@ -55,8 +54,8 @@ export function NativePdfDocument(props: Props) {
     setEditingAction(action);
     setLegacy(true);
   }, []);
-  const fallback = useCallback((error: Error) => {
-    logError("pdf:native-reading-failed", errorMessage(error));
+  const fallback = useCallback(() => {
+    logError("pdf:native-reading-failed");
     setLegacy(true);
   }, []);
 

@@ -10,7 +10,6 @@ import "./pdfjsLibGlobal";
 // and build everything else (container/viewer elements, per-page layers) ourselves.
 import { EventBus, GenericL10n } from "pdfjs-dist/web/pdf_viewer.mjs";
 import { logError, logEvent } from "../../state/diagnostics";
-import { errorMessage } from "../../state/errors";
 import { modeToAnnotationEditorType, type PdfEditorMode } from "./pdfEditor";
 
 // pdfjs-dist's own type defs mark AnnotationEditorUIManager's constructor args as `any` (it's
@@ -171,8 +170,8 @@ export function usePdfEditor({
         false, // supportsPinchToZoom
       );
       uiManager.l10n = l10n;
-    } catch (error) {
-      logError("pdf-editor:init", errorMessage(error));
+    } catch {
+      logError("pdf-editor:init");
       eventBus = null;
       uiManager = null;
     }
@@ -253,7 +252,7 @@ export function usePdfEditor({
       // in this class diagnosable instead of silently inert again.
       void uiManager
         .updateMode(modeToAnnotationEditorType(next))
-        .catch((error: unknown) => logError("pdf-editor:mode-switch", errorMessage(error)));
+        .catch(() => logError("pdf-editor:mode-switch"));
     },
     [ensureReady],
   );
@@ -279,7 +278,7 @@ export function usePdfEditor({
     serializedStateTokenRef.current = null;
     annotationCheckpointSafeRef.current = true;
     serializingRef.current = true;
-    logEvent("pdf-editor:serialize:start", JSON.stringify({ dirty: true, epoch: serializedEpoch }));
+    logEvent("pdf-editor:serialize:start");
     try {
       // saveDocument() invokes annotationStorage.serializable synchronously before returning its
       // worker promise. Capture token immediately after that call: FreeText serialization can
@@ -302,13 +301,10 @@ export function usePdfEditor({
       ) {
         serializedStateTokenRef.current = serializedStateToken;
       }
-      logEvent(
-        "pdf-editor:serialize:done",
-        JSON.stringify({ bytes: bytes.length, epoch: serializedEpoch }),
-      );
+      logEvent("pdf-editor:serialize:done");
       return bytes;
-    } catch (error) {
-      logError("pdf-editor:serialize", errorMessage(error));
+    } catch {
+      logError("pdf-editor:serialize");
       return null;
     } finally {
       serializingRef.current = false;

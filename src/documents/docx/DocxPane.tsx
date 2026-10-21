@@ -16,7 +16,7 @@ import { ViewRightDocxToolbar } from "./ViewRightDocxToolbar";
 import type { DocxMenuApi } from "./menuApi";
 import type { SearchProvider } from "../types";
 import { createDocxFindController, type DocxFindController } from "./docxFind";
-import { describeDocxPaint, detectBlankDocxRender } from "./docxFallback";
+import { detectBlankDocxRender } from "./docxFallback";
 import { base64ToBuffer } from "./blankDocx";
 import { docxPrintMarkup } from "./docxPrint";
 import { printHtmlMarkup } from "../../app/documentPrinting";
@@ -129,18 +129,18 @@ export function DocxPane({
           pane?.querySelector(".layout-page")?.parentElement ??
           pane;
         if (!source) {
-          logError("print:failed", "docx: no rendered pages found");
+          logError("print:failed:docx-no-pages");
           toast("Couldn't open print dialog", "error");
           return;
         }
         void printHtmlMarkup(docxPrintMarkup(source))
           .then((printed) => {
             if (printed) return;
-            logError("print:failed", "docx");
+            logError("print:failed:docx");
             toast("Couldn't open print dialog", "error");
           })
-          .catch((e) => {
-            logError("print:failed", `docx: ${e instanceof Error ? e.message : String(e)}`);
+          .catch(() => {
+            logError("print:failed:docx");
             toast("Couldn't open print dialog", "error");
           });
       },
@@ -222,10 +222,7 @@ export function DocxPane({
           // Blank-render evidence: record what the vendor paint path produced whenever the
           // fallback engages or no page ever painted (vendor swallows layout errors).
           if (fallback || !hasPages) {
-            logError(
-              "docx:blank-render",
-              `${documentPath} chars=${sourceText.length} attempt=${attempt} ${describeDocxPaint(paneRef.current)}`,
-            );
+            logError("docx:blank-render");
           }
           setTextFallback(fallback);
           return;
@@ -234,7 +231,7 @@ export function DocxPane({
       };
       fallbackTimerRef.current = window.setTimeout(() => checkFallback(1), 1200);
     },
-    [registerSearchProvider, documentPath],
+    [registerSearchProvider],
   );
   useEffect(
     () => () => {

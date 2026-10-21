@@ -133,8 +133,8 @@ export function useHtmlSafeBlockEntry({
         return false;
       }
       if (target.pagePath !== activePath) return false;
-      const match = resolveSafeBlockTarget(activeBufferRef.current, target, (reason) =>
-        logEvent("html:block-entry-refused", reason),
+      const match = resolveSafeBlockTarget(activeBufferRef.current, target, () =>
+        logEvent("html:block-entry-refused"),
       );
       if (!match) {
         blockSelectionToast("This content can only be edited in Source", {

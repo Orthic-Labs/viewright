@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from "react";
+import { useCallback, useState, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from "react";
 import type { EditorView } from "@codemirror/view";
 import { postScrollToInspect } from "./htmlInteractiveProtocol";
 import { scheduleAfterPaint } from "../../app/deferredMount";
 import { findSourceRange, parseAndMapSource, type HtmlInspectTarget, type SourceRange } from "./sourceMap";
+import { writeClipboardText } from "../../state/tauriBridge";
 
 export interface InspectMenuState {
   target: HtmlInspectTarget;
@@ -109,25 +110,11 @@ export function useHtmlInspect({
   }, [handleInspectTarget, inspectMenu]);
 
   const copyMenuValue = useCallback((value: string) => {
-    void navigator.clipboard?.writeText(value).catch(() => {
+    void writeClipboardText(value).catch(() => {
       // Context-menu copying is best-effort; do not dismiss a useful menu on permission failure.
     });
     setInspectMenu(null);
   }, []);
-
-  useEffect(() => {
-    if (!inspectMenu) return;
-    const close = () => setInspectMenu(null);
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("resize", close);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("resize", close);
-    };
-  }, [inspectMenu]);
 
   return {
     inspectMenu,

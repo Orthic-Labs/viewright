@@ -32,7 +32,7 @@ import type { DocumentTabs } from "./useDocumentTabs";
 import { defaultImageSaveName, editableImageOutputForPath } from "@rightkit/media-ui";
 import { clearDraft, clearFileDraft } from "./documentDrafts";
 import { errorMessage } from "../state/errors";
-import { logEvent, logPerf } from "../state/diagnostics";
+import { logEvent, logPerf, type DiagnosticEvent } from "../state/diagnostics";
 import { toast } from "@rightkit/platform-ui/headless";
 import { incDiskWrites } from "../documents/perfEventCounters";
 import type { ImageSaveFunction, ImageSavePayload } from "@rightkit/media-ui";
@@ -77,13 +77,12 @@ function retainPathAsDirty(setter: Dispatch<SetStateAction<Set<string>>>, path: 
 /** Shared performSave success tail: perf log + success toast (unless silent), returning the
  *  saved path. */
 function saveSucceeded(
-  perfLabel: string,
+  perfLabel: DiagnosticEvent,
   startedAt: number,
-  doc: LoadedDocument,
   savedPath: string,
   silent: boolean | undefined,
 ): string {
-  logPerf(perfLabel, startedAt, doc.displayName);
+  logPerf(perfLabel, startedAt);
   if (!silent) toast(`Saved ${baseName(savedPath)}`, "success");
   return savedPath;
 }
@@ -96,7 +95,7 @@ function saveFailed(
 ): null {
   const message = errorMessage(error);
   setError(message);
-  logPerf("save:error", startedAt, message);
+  logPerf("save:error", startedAt);
   return null;
 }
 
@@ -250,9 +249,9 @@ export function useDocumentSaver({
           if (fp) fingerprints.current.set(path, fp);
           else fingerprints.current.delete(path);
         })
-        .catch((e) => {
+        .catch(() => {
           fingerprints.current.delete(path);
-          logEvent("fingerprint:error", errorMessage(e));
+          logEvent("fingerprint:error");
         });
       pendingFingerprintRefreshes.current.set(path, refresh);
       void refresh.finally(() => {
@@ -366,7 +365,7 @@ export function useDocumentSaver({
         if (target === undefined) {
           markSavedInPlace(savedPath);
           dropPathFromSet(setPdfDirty, doc.path);
-          return saveSucceeded("save:pdf", startedAt, doc, savedPath, silent);
+          return saveSucceeded("save:pdf", startedAt, savedPath, silent);
         }
         return await finishSaveAsSwap(doc, target, {
           regrantPath,
@@ -383,7 +382,7 @@ export function useDocumentSaver({
             if (target === undefined || result.committedPath === doc.path)
               markSavedInPlace(result.committedPath);
             retainPathAsDirty(setPdfDirty, doc.path);
-            logPerf("save:pdf", startedAt, doc.displayName);
+            logPerf("save:pdf", startedAt);
             if (!silent)
               toast(`Saved ${baseName(result.committedPath)}; newer edits remain`, "success");
             return null;
@@ -401,11 +400,11 @@ export function useDocumentSaver({
       // encryption, widgets, and other PDF features survive untouched.
       if (!pdfSaver && !wasDirty) {
         if (target === undefined) {
-          return saveSucceeded("save:pdf", startedAt, doc, doc.path, silent);
+          return saveSucceeded("save:pdf", startedAt, doc.path, silent);
         }
         try {
           if (target === doc.path) {
-            return saveSucceeded("save:pdf", startedAt, doc, target, undefined);
+            return saveSucceeded("save:pdf", startedAt, target, undefined);
           }
           await copyDocument(doc.path, target);
           incDiskWrites(1);
@@ -453,7 +452,7 @@ export function useDocumentSaver({
       options: { silent?: boolean; resolveDrafts?: boolean } = {},
     ): Promise<string | null> => {
       const startedAt = performance.now();
-      logEvent("save:start", `${doc.format}:${doc.displayName}`);
+      logEvent("save:start");
       if (isWebDocument(doc)) return null;
       // A manual save resolves the target document's block drafts first (Done → commit → then the
       // save writes the committed source). Autosave passes resolveDrafts:false — it must never
@@ -474,7 +473,7 @@ export function useDocumentSaver({
         try {
           await writeImagePayload(doc.path, payload);
           incDiskWrites(1);
-          return saveSucceeded("save:image", startedAt, doc, doc.path, options.silent);
+          return saveSucceeded("save:image", startedAt, doc.path, options.silent);
         } catch (e) {
           return saveFailed(setError, startedAt, e);
         }
@@ -512,11 +511,11 @@ export function useDocumentSaver({
           ),
         );
         if (!typedDuringSave) writeEdits((e) => ({ ...e, [doc.path]: text }));
-        return saveSucceeded("save:text", startedAt, doc, doc.path, options.silent);
+        return saveSucceeded("save:text", startedAt, doc.path, options.silent);
       } catch (e) {
         if (parseViewRightError(e).code === "write_conflict") {
           setConflict?.(doc.path);
-          logPerf("save:conflict", startedAt, doc.displayName);
+          logPerf("save:conflict", startedAt);
           return null;
         }
         return saveFailed(setError, startedAt, e);

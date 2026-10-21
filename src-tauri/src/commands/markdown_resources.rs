@@ -215,18 +215,23 @@ fn safe_relative_reference(raw: &str) -> Result<PathBuf, String> {
     Ok(path.to_path_buf())
 }
 
+/// Strict percent-decoder for a reference path: every `%` must start two hex digits and the decoded
+/// bytes must be valid UTF-8, otherwise the whole reference is refused (and `+` stays `+`).
+/// `rightkit_http::percent_decode_component` keeps a malformed escape as written and replaces
+/// invalid UTF-8 lossily, so it cannot answer "was this input well formed"; the hex digits come
+/// from the shared `rightkit_fs::digest::unhex`.
 fn percent_decode(raw: &str) -> Result<String, String> {
     let bytes = raw.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut index = 0;
     while index < bytes.len() {
         if bytes[index] == b'%' {
-            if index + 2 >= bytes.len() {
-                return Err("invalid-percent-encoding".to_string());
-            }
-            let hi = hex(bytes[index + 1]).ok_or_else(|| "invalid-percent-encoding".to_string())?;
-            let lo = hex(bytes[index + 2]).ok_or_else(|| "invalid-percent-encoding".to_string())?;
-            out.push(hi * 16 + lo);
+            let byte = raw
+                .get(index + 1..index + 3)
+                .and_then(rightkit_fs::digest::unhex)
+                .and_then(|decoded| decoded.first().copied())
+                .ok_or_else(|| "invalid-percent-encoding".to_string())?;
+            out.push(byte);
             index += 3;
         } else {
             out.push(bytes[index]);
@@ -234,15 +239,6 @@ fn percent_decode(raw: &str) -> Result<String, String> {
         }
     }
     String::from_utf8(out).map_err(|_| "invalid-percent-encoding".to_string())
-}
-
-fn hex(byte: u8) -> Option<u8> {
-    match byte {
-        b'0'..=b'9' => Some(byte - b'0'),
-        b'a'..=b'f' => Some(byte - b'a' + 10),
-        b'A'..=b'F' => Some(byte - b'A' + 10),
-        _ => None,
-    }
 }
 
 fn markdown_format(path: &Path) -> Option<&'static str> {
@@ -674,7 +670,7 @@ fn random_token() -> Result<String, ViewRightError> {
     let mut bytes = [0_u8; 24];
     getrandom::fill(&mut bytes)
         .map_err(|e| ViewRightError::Other(format!("asset token generation failed: {e}")))?;
-    Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
+    Ok(rightkit_crypto::hex_encode(&bytes))
 }
 
 fn relative_path(base: &Path, target: &Path) -> String {
@@ -700,10 +696,7 @@ mod tests {
         fn new() -> Self {
             let mut nonce = [0_u8; 12];
             getrandom::fill(&mut nonce).unwrap();
-            let suffix = nonce
-                .iter()
-                .map(|byte| format!("{byte:02x}"))
-                .collect::<String>();
+            let suffix = rightkit_crypto::hex_encode(&nonce);
             let path = std::env::temp_dir().join(format!("viewright-markdown-assets-{suffix}"));
             fs::create_dir(&path).unwrap();
             Self(path)

@@ -129,8 +129,7 @@ const STORE_KEY = SETTINGS_DOCUMENT_KEY;
 
 /** Apply the forward migrations to a raw payload from the native document or the boot cache — both
  *  are the same JSON shape. Idempotent: every step is gated on a marker field inside the object. */
-function migrate(raw: string): Settings {
-  const parsed = JSON.parse(raw) as Partial<Settings>;
+function applyMigrationSteps(parsed: Partial<Settings>): void {
   // Only rewrites the pre-marker default: a payload carrying per-surface ids came from a
   // split-era (post-marker) build where ink-copper was a deliberate pick, and any choice saved
   // after the marker shipped already carries brandDefaultMigrated — neither is the old default.
@@ -191,6 +190,11 @@ function migrate(raw: string): Settings {
   parsed.themeId = bodyTheme ?? baseTheme;
   parsed.shellThemeId = null;
   parsed.bodyThemeId = null;
+}
+
+function migrate(raw: string): Settings {
+  const parsed = JSON.parse(raw) as Partial<Settings>;
+  applyMigrationSteps(parsed);
   const merged = { ...DEFAULTS, ...parsed };
   // Clamp the persisted measure so a corrupt or hand-edited payload can't lay out an absurd column.
   merged.readingWidthPx = Math.min(
@@ -200,6 +204,24 @@ function migrate(raw: string): Settings {
   merged.readingWidthMode = merged.readingWidthMode === "column" ? "column" : "full";
   merged.motion = merged.motion === "reduce" || merged.motion === "full" ? merged.motion : "system";
   return merged;
+}
+
+/** The stored document with the forward migrations applied to the STORED keys only (no defaults
+ *  added, a null key removed), or null when the migrations change nothing. The backend persists it
+ *  through a revision-checked replace, so the migration markers are written once instead of being
+ *  recomputed from the old document on every launch. */
+function migrateStored(raw: string): string | null {
+  const original = JSON.parse(raw) as Record<string, unknown>;
+  const next = { ...original } as Partial<Settings>;
+  applyMigrationSteps(next);
+  const migrated: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(next)) {
+    if (value !== null && value !== undefined) migrated[key] = value;
+  }
+  const same =
+    Object.keys(migrated).length === Object.keys(original).length &&
+    Object.entries(migrated).every(([key, value]) => JSON.stringify(original[key]) === JSON.stringify(value));
+  return same ? null : JSON.stringify(migrated);
 }
 
 /** Removed preset ids → their replacement in the four-theme set. */
@@ -370,14 +392,35 @@ function parseSettings(raw: string): SettingsValues {
 interface Ctx {
   settings: Settings;
   update: (patch: Partial<Settings>) => void;
+  /** Like `update`, but commits to the native store first and rejects, leaving state untouched, unless the committed document holds the change. */
+  updateAsync: (patch: Partial<Settings>) => Promise<void>;
   reset: () => void;
+}
+
+/** A theme change clears the per-slot overrides so the new theme shows as chosen. */
+function effectiveChange(change: Partial<Settings>): Partial<Settings> {
+  return "themeId" in change
+    ? {
+        shellThemeId: null,
+        bodyThemeId: null,
+        primaryAccentId: null,
+        secondaryAccentId: null,
+        customPrimary: null,
+        customSecondary: null,
+        ...change,
+      }
+    : change;
 }
 
 const SettingsContext = createContext<Ctx | null>(null);
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
   // First paint comes from the boot cache; the native document replaces it as soon as it loads.
-  const { backend, initial } = useMemo(() => {
+  const { backend, initial, commitDurably } = useMemo(() => {
+    // The store reloads (one read, no write) when its backend reports a change, which is how a
+    // durable commit made outside the store's own optimistic `patch` reaches its state.
+    const changeHandlers = new Set<(keys: string[]) => void>();
+    let lastCommitted: string | null = null;
     let values: SettingsValues | undefined;
     const cached = readBootCache();
     if (cached) {
@@ -387,18 +430,56 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         /* unreadable cache: start from defaults; the native document is read next */
       }
     }
-    return {
-      initial: values ? { values, revision: 0 } : undefined,
-      backend: createSettingsBackend(
+    const inner = createSettingsBackend(
         {
-          read: loadSettingsDocument,
-          write: saveSettingsDocument,
+          read: async () => {
+            const { value, revision } = await loadSettingsDocument();
+            return { raw: value, revision };
+          },
+          write: async (raw, options) => {
+            const committed = await saveSettingsDocument(raw, options);
+            lastCommitted = committed ? committed.value : null;
+            return committed ? { raw: committed.value, revision: committed.revision } : null;
+          },
           migrate: parseSettings,
+          migrateStored,
           readCache: readBootCache,
           writeCache: writeBootCache,
         },
         values,
-      ),
+      );
+    const backend: typeof inner = {
+      ...inner,
+      subscribe: async (handler) => {
+        changeHandlers.add(handler);
+        return () => {
+          changeHandlers.delete(handler);
+        };
+      },
+    };
+    /** One durable write that is not optimistic: resolves only when the native commit holds every
+     *  key, and moves the store's state only after that. */
+    const commitDurably = async (change: Partial<Settings>) => {
+      const effective = effectiveChange(change);
+      lastCommitted = null;
+      await inner.patch(effective as SettingsValues);
+      if (lastCommitted !== null) {
+        const stored = JSON.parse(lastCommitted) as Record<string, unknown>;
+        for (const [key, wanted] of Object.entries(effective)) {
+          const durable = stored[key];
+          const same =
+            wanted === null || wanted === undefined
+              ? durable === undefined || durable === null
+              : JSON.stringify(durable) === JSON.stringify(wanted);
+          if (!same) throw new Error("Your settings could not be saved.");
+        }
+      }
+      for (const handler of [...changeHandlers]) handler(Object.keys(effective));
+    };
+    return {
+      initial: values ? { values, revision: 0 } : undefined,
+      backend,
+      commitDurably,
     };
   }, []);
   const store = useRkSettings(backend, { initial });
@@ -422,21 +503,16 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     return onPrefersDarkChange(() => applySettings(settings));
   }, [settings]);
 
+  // The store's own `patch` is optimistic and resolves even when its write fails, and the first-run
+  // gate derives from that state, so the durable path commits once through the backend and lets
+  // the store reload (no second write). A failed commit rejects with state untouched and no store
+  // toast: the caller owns the single error surface.
+  const updateAsync = commitDurably;
   const update = useCallback(
     (change: Partial<Settings>) => {
-      void patch(
-        "themeId" in change
-          ? {
-              shellThemeId: null,
-              bodyThemeId: null,
-              primaryAccentId: null,
-              secondaryAccentId: null,
-              customPrimary: null,
-              customSecondary: null,
-              ...change,
-            }
-          : change,
-      );
+      // Ordinary updates keep the shared store's own behaviour: optimistic state, rollback and the
+      // error toast on a failed write.
+      void patch(effectiveChange(change));
     },
     [patch],
   );
@@ -453,7 +529,10 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     void patch(preferences);
   }, [patch]);
 
-  const value = useMemo<Ctx>(() => ({ settings, update, reset }), [settings, update, reset]);
+  const value = useMemo<Ctx>(
+    () => ({ settings, update, updateAsync, reset }),
+    [settings, update, updateAsync, reset],
+  );
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }
 

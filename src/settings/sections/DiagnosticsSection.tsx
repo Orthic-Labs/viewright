@@ -6,6 +6,7 @@ import {
 } from "../../state/diagnostics";
 import { APP_VERSION } from "../../state/updateLicense";
 import { useSettings } from "../settings";
+import { writeClipboardText } from "../../state/tauriBridge";
 
 export function DiagnosticsSection() {
   const { settings } = useSettings();
@@ -15,7 +16,7 @@ export function DiagnosticsSection() {
   const refresh = () => setLog(getDiagnostics());
   const copyLog = async () => {
     try {
-      await navigator.clipboard.writeText(await collectDiagnosticsText());
+      await writeClipboardText(await collectDiagnosticsText());
       setCopied("copied");
     } catch {
       setCopied("failed");
@@ -31,7 +32,11 @@ export function DiagnosticsSection() {
     window.location.href = `mailto:hello@viewright.cc?subject=${subject}&body=${body}`;
   };
   const clear = async () => {
-    await clearAllDiagnostics();
+    try {
+      await clearAllDiagnostics();
+    } catch {
+      // The log stays on screen when erasure failed, so the failure is visible to the user.
+    }
     refresh();
   };
 
@@ -90,10 +95,10 @@ export function DiagnosticsSection() {
           <p className="text-muted-2">No diagnostics recorded yet.</p>
         ) : (
           [...log].reverse().map((e, i) => (
-            <p key={`${e.t}-${i}`} className="whitespace-pre-wrap break-words">
-              <span className="text-muted">{e.t.slice(11, 19)}</span>{" "}
-              <span className="text-copper-hi">{e.kind}</span> {e.msg}
-              {e.detail ? ` — ${e.detail}` : ""}
+            <p key={`${e.ts_ms}-${i}`} className="whitespace-pre-wrap break-words">
+              <span className="text-muted">{new Date(e.ts_ms).toISOString().slice(11, 19)}</span>{" "}
+              <span className="text-copper-hi">{e.kind}</span> {e.event}
+              {e.duration_ms === undefined ? "" : ` — ${e.duration_ms}ms`}
             </p>
           ))
         )}

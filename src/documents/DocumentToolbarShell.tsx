@@ -24,7 +24,8 @@
  * The shell makes the surfaces visually consistent without merging correctness models.
  */
 
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
+import { useDismiss } from "@rightkit/platform-ui/headless";
 
 export type DocumentToolbarShellVariant = "wrap" | "scroll";
 
@@ -57,8 +58,27 @@ export function DocumentToolbarShell({
   onEscape,
   testId,
 }: DocumentToolbarShellProps): ReactNode {
+  // Escape is read on the toolbar row (bubble phase). An Escape another handler already prevented
+  // is left alone, as before, so the library's own preventDefault is off and the callback checks.
+  const rootRef = useRef<HTMLDivElement>(null);
+  useDismiss(
+    (_reason, event) => {
+      if (event.defaultPrevented) return;
+      event.preventDefault();
+      onEscape?.();
+    },
+    {
+      enabled: Boolean(onEscape),
+      escapeTarget: rootRef,
+      outside: false,
+      preventDefault: false,
+      stopPropagation: false,
+      imeGuard: false,
+    },
+  );
   return (
     <div
+      ref={rootRef}
       role="toolbar"
       aria-label={ariaLabel}
       data-testid={testId}
@@ -77,13 +97,6 @@ export function DocumentToolbarShell({
           // Do not call preventDefault unconditionally — let the primitive's
           // focusSafe handler own it. This handler is a safety net for any
           // future plain toolbar chrome that forgets focusSafe.
-        }
-      }}
-      onKeyDown={(event) => {
-        if (event.defaultPrevented) return;
-        if (event.key === "Escape" && onEscape) {
-          event.preventDefault();
-          onEscape();
         }
       }}
       className={[

@@ -44,7 +44,6 @@ import type {
 import { pdfDocumentInit, pdfWasmUrl } from "@rightkit/pdf-ui";
 import { withTimeout } from "./pdfShared";
 import { logEvent } from "../../state/diagnostics";
-import { errorMessage } from "../../state/errors";
 
 // ---------------------------------------------------------------------------------------------
 // §9.4 in-memory preview composition
@@ -301,7 +300,7 @@ export async function prepareAndVerifyPdfSave(
     prepared = await deps.preparePdfSave(toPrepareRequest(input));
     logEvent("pdf-save:prepare:done");
   } catch (error) {
-    logEvent("pdf-save:prepare:error", errorMessage(error));
+    logEvent("pdf-save:prepare:error");
     throw error;
   }
 
@@ -314,7 +313,7 @@ export async function prepareAndVerifyPdfSave(
     });
     logEvent("pdf-save:verify:done");
   } catch (error) {
-    logEvent("pdf-save:verify:error", errorMessage(error));
+    logEvent("pdf-save:verify:error");
     throw error;
   }
 

@@ -465,13 +465,6 @@ const updateCheckCache = createPersistedCheckCache<UpdateCheckResult>({
   shouldCache: (value) => CACHEABLE_STATES.has(value.state),
 });
 
-// The v1 record had a different shape; drop it once.
-try {
-  localStorage.removeItem("vr.updateCheck.v1");
-} catch {
-  /* ignore */
-}
-
 // Last-checked timestamp of the most recent successful (or cache-surfaced) update check, for the
 // Settings UI's "last checked <time>" message.
 export function lastUpdateCheckedAt(): number | null {
@@ -688,7 +681,7 @@ export async function installPendingUpdate(
       : "The updater could not finish installing this release.";
   if (status.kind === "error" && tier === "patch") pendingExternalUpdateUrl = publicInstallerUrl();
   setInstallError?.(message);
-  logError("update:install-failed", message);
+  logError("update:install-failed");
   setUpdateState("install-failed");
   return "install-failed";
 }

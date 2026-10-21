@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { printIsolatedHtmlMarkup } from "../../app/documentPrinting";
+import { createShortcutRegistry } from "@rightkit/react-shell";
+import { ctrlMetaChords } from "../../app/shortcutChords";
 import { logError } from "../../state/diagnostics";
 import { toast } from "@rightkit/platform-ui/headless";
 import {
@@ -116,20 +118,24 @@ export function useHtmlPreviewControls({
   }, [active, selectInteractivePreview]);
 
   useEffect(() => {
+    // Ctrl, Meta or both with no Alt or Shift; the capture-phase listener delegates to a registry so
+    // it still runs before the iframe and editors see the key. An already-prevented event is skipped.
+    const shortcuts = createShortcutRegistry();
+    shortcuts.register({
+      id: "html-preview.select-all",
+      label: "Select all in the preview",
+      chord: ctrlMetaChords("a"),
+      hidden: true,
+      allowComposing: true,
+      run: (event) => {
+        const target = event.target as HTMLElement | null;
+        if (target?.closest?.("input, textarea, select, [contenteditable='true']")) return false;
+        if (!selectInteractivePreview()) return false;
+        event.stopPropagation();
+      },
+    });
     const onKeyDown = (event: KeyboardEvent) => {
-      if (
-        event.defaultPrevented ||
-        event.altKey ||
-        event.shiftKey ||
-        !(event.ctrlKey || event.metaKey) ||
-        event.key.toLowerCase() !== "a"
-      )
-        return;
-      const target = event.target as HTMLElement | null;
-      if (target?.closest?.("input, textarea, select, [contenteditable='true']")) return;
-      if (!selectInteractivePreview()) return;
-      event.preventDefault();
-      event.stopPropagation();
+      shortcuts.handle(event);
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);

@@ -80,15 +80,22 @@ function safelyUnlisten(listener: () => void): void {
   }
 }
 
+// The benchmark autopilots are dev or browser-QA only (same build-time guard as
+// `installResourceCensusDevHook`): in a production build these fold to constants and the
+// autopilot branches are dropped, whatever the build environment carries.
+const AUTOMATION_BUILD =
+  import.meta.env.DEV || import.meta.env.VITE_VIEWRIGHT_BROWSER_QA === "1";
+
 export function nativeAutomationOwnsSession(): boolean {
   return (
-    import.meta.env.VITE_PDF_BENCH_AUTOPILOT === "1" ||
-    import.meta.env.VITE_RESOURCE_MATRIX_AUTOPILOT === "1"
+    AUTOMATION_BUILD &&
+    (import.meta.env.VITE_PDF_BENCH_AUTOPILOT === "1" ||
+      import.meta.env.VITE_RESOURCE_MATRIX_AUTOPILOT === "1")
   );
 }
 
 function benchmarkInitialOpenPaths(initialOpenPaths: string[]): string[] {
-  if (import.meta.env.VITE_PDF_BENCH_AUTOPILOT !== "1") return initialOpenPaths;
+  if (!AUTOMATION_BUILD || import.meta.env.VITE_PDF_BENCH_AUTOPILOT !== "1") return initialOpenPaths;
   const fixturePath = String(import.meta.env.VITE_PDF_BENCH_FIXTURE_PATH ?? "").trim();
   return fixturePath ? [...new Set([...initialOpenPaths, fixturePath])] : initialOpenPaths;
 }
@@ -492,7 +499,6 @@ export function useDocumentRuntimeEffects({
     track(onAppEvent("prepare-setup", () => void prepareSetupRecovery()));
     // Diagnostic: surface the Rust drag-drop event stream in the devtools console so we can see
     // whether drops over the sidebar reach the webview at all.
-    track(onAppEvent("drop-debug", (msg) => console.info("[viewright][dragdrop]", msg)));
     return () => {
       disposed = true;
       uns.forEach(safelyUnlisten);

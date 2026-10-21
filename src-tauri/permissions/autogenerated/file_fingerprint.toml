@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-file-fingerprint"
+description = "Enables the file_fingerprint command without any pre-configured scope."
+commands.allow = ["file_fingerprint"]
+
+[[permission]]
+identifier = "deny-file-fingerprint"
+description = "Denies the file_fingerprint command without any pre-configured scope."
+commands.deny = ["file_fingerprint"]

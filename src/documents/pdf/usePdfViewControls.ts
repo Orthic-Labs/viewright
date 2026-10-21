@@ -7,6 +7,7 @@ import {
   type WheelEvent as ReactWheelEvent,
 } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
+import { createShortcutRegistry } from "@rightkit/react-shell";
 import { clampScale, ZOOM_MAX, ZOOM_MIN } from "./pdfShared";
 
 interface UsePdfViewControlsArgs {
@@ -34,6 +35,85 @@ export function isPdfTypingTarget(target: EventTarget | null): boolean {
     (target instanceof HTMLElement && target.isContentEditable) ||
     target.closest("[contenteditable='true']") !== null
   );
+}
+
+type PdfViewShortcutHandlers = {
+  /** True while Home/End should page-jump (the scroll pane itself has focus). */
+  homeEnd: () => boolean;
+  goHome: () => void;
+  goEnd: () => void;
+  zoomBy: (delta: number) => void;
+  fitWidth: () => void;
+};
+
+const LEGACY_KEY_MATCH = {
+  ignoreExtraModifiers: true,
+  allowDefaultPrevented: true,
+  allowComposing: true,
+} as const;
+
+/**
+ * The PDF pane's view shortcuts as a registry: Home/End to the first/last page (scroll pane
+ * focused), Ctrl/Cmd `=`/`+` zoom in, `-` zoom out, `0` fit to width. A key that lands in a text
+ * field or editable region is left alone (`run` answers `false`).
+ *
+ * The raw handler these replace accepted every modifier combination around its named key (Shift,
+ * Alt, both Ctrl and Meta), ignored whether the event was already prevented, and did not look at
+ * IME composition. The registry options keep that: `ignoreExtraModifiers` (a named modifier must be
+ * held, any other may be), `ctrlormeta` (Ctrl or Meta, either or both), `allowDefaultPrevented`
+ * and `allowComposing`.
+ */
+export function createPdfViewShortcuts(handlers: PdfViewShortcutHandlers) {
+  const registry = createShortcutRegistry();
+  const guarded =
+    (run: () => void) =>
+    (event: KeyboardEvent): void | boolean => {
+      if (isPdfTypingTarget(event.target)) return false;
+      run();
+    };
+  registry.register({
+    id: "pdf.first-page",
+    label: "First page",
+    chord: "home",
+    hidden: true,
+    ...LEGACY_KEY_MATCH,
+    when: handlers.homeEnd,
+    run: guarded(handlers.goHome),
+  });
+  registry.register({
+    id: "pdf.last-page",
+    label: "Last page",
+    chord: "end",
+    hidden: true,
+    ...LEGACY_KEY_MATCH,
+    when: handlers.homeEnd,
+    run: guarded(handlers.goEnd),
+  });
+  registry.register({
+    id: "pdf.zoom-in",
+    label: "Zoom in",
+    chord: ["ctrlormeta+=", "ctrlormeta+plus"],
+    hidden: true,
+    ...LEGACY_KEY_MATCH,
+    run: guarded(() => handlers.zoomBy(0.15)),
+  });
+  registry.register({
+    id: "pdf.zoom-out",
+    label: "Zoom out",
+    chord: "ctrlormeta+-",
+    hidden: true,
+    ...LEGACY_KEY_MATCH,
+    run: guarded(() => handlers.zoomBy(-0.15)),
+  });
+  registry.register({
+    id: "pdf.fit-width",
+    label: "Fit to width",
+    chord: "ctrlormeta+0",
+    hidden: true,
+    ...LEGACY_KEY_MATCH,
+    run: guarded(handlers.fitWidth),
+  });
+  return registry;
 }
 
 export function usePdfViewControls({
@@ -128,29 +208,17 @@ export function usePdfViewControls({
   useEffect(() => {
     if (!active) return;
     const el = scrollRef.current;
-    const onKey = (event: KeyboardEvent) => {
-      if (isPdfTypingTarget(event.target)) return;
-      if (event.key === "Home" && el && document.activeElement === el) {
-        goToPage(1);
-        event.preventDefault();
-      } else if (event.key === "End" && el && document.activeElement === el) {
-        goToPage(numPages);
-        event.preventDefault();
-      } else if ((event.ctrlKey || event.metaKey) && (event.key === "=" || event.key === "+")) {
+    const registry = createPdfViewShortcuts({
+      homeEnd: () => Boolean(el) && document.activeElement === el,
+      goHome: () => goToPage(1),
+      goEnd: () => goToPage(numPages),
+      zoomBy: (delta) => {
         setFitMode(null);
-        setScale((s) => clampScale(+(s + 0.15).toFixed(2)));
-        event.preventDefault();
-      } else if ((event.ctrlKey || event.metaKey) && event.key === "-") {
-        setFitMode(null);
-        setScale((s) => clampScale(+(s - 0.15).toFixed(2)));
-        event.preventDefault();
-      } else if ((event.ctrlKey || event.metaKey) && event.key === "0") {
-        setFitMode("width");
-        event.preventDefault();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+        setScale((s) => clampScale(+(s + delta).toFixed(2)));
+      },
+      fitWidth: () => setFitMode("width"),
+    });
+    return registry.attach(window);
   }, [active, goToPage, numPages, scrollRef, setFitMode, setScale]);
 
   return { goToDest, commitPageDraft, zoom, commitScaleDraft, onWheelZoom, rotate };

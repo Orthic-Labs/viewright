@@ -90,18 +90,18 @@ export function useDocumentLoader({
     async (path: string, opts: OpenDocumentOptions = {}) => {
       const startedAt = performance.now();
       if (!opts.keepError) setError(null);
-      logEvent("open:start", path);
+      logEvent("open:start");
       if (isUnsupportedBinary(path)) {
         setError(
           `ViewRight can't open ${path.split(".").pop()?.toUpperCase()} files yet. Supported: Markdown, TXT, HTML, DOCX, PDF, and images (PNG, JPG, WEBP, GIF, BMP, SVG, ICO, AVIF).`,
         );
-        logEvent("open:unsupported", path);
+        logEvent("open:unsupported");
         return;
       }
       setOpeningPath(path);
       try {
         const loaded = await readDocument(path);
-        logPerf("open:read", startedAt, `${loaded.format}:${loaded.displayName}`);
+        logPerf("open:read", startedAt);
         if (loaded.fingerprint) fingerprints.current.set(path, loaded.fingerprint);
         setOpenDocs((prev) => {
           const existing = prev.find((d) => d.path === path);
@@ -187,7 +187,7 @@ export function useDocumentLoader({
         // no-op second call. The bookkeeping is still awaited BELOW rather than detached, so it can
         // never settle after the tab (or the whole app) is torn down.
         setOpeningPath((current) => (current === path ? null : current));
-        logPerf("open:ready", startedAt, `${loaded.format}:${loaded.displayName}`);
+        logPerf("open:ready", startedAt);
         // recordRecent and syncPinned touch independent DB tables (record_recent vs. is_pinned_path)
         // and neither depends on the other's result — run them concurrently. Callers doing a batch
         // of background opens (session restore) skip the per-open library refresh and refresh once
@@ -196,12 +196,12 @@ export function useDocumentLoader({
         const libraryStartedAt = performance.now();
         await Promise.all([recordRecent(loaded), syncPinned(loaded.path)]);
         if (!opts.deferLibraryRefresh) await refreshLibrary();
-        logPerf("open:library", libraryStartedAt, loaded.displayName);
+        logPerf("open:library", libraryStartedAt);
       } catch (e) {
         const message = errorMessage(e);
         setError(message);
-        logError("open:failed", `${path}: ${message}`);
-        logPerf("open:error", startedAt, message);
+        logError("open:failed");
+        logPerf("open:error", startedAt);
       } finally {
         // Several paths may be opened concurrently (for example Ctrl+click). Only the request
         // that still owns the indicator may clear it.

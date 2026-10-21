@@ -15,6 +15,7 @@ import { MagnifyingGlass } from "@phosphor-icons/react/dist/icons/MagnifyingGlas
 import { Palette } from "@phosphor-icons/react/dist/icons/Palette";
 import { FolderOpen } from "@phosphor-icons/react/dist/icons/FolderOpen";
 import { IconButton } from "@rightkit/react-shell/react";
+import { useDismiss } from "@rightkit/platform-ui/headless";
 import { AppearanceMenu } from "../../settings/AppearanceMenu";
 import type { SidebarProps } from "../Sidebar";
 import { PanelIcon, PlusIcon } from "./SidebarIcons";
@@ -66,6 +67,13 @@ export function SidebarExpandedPanel({
     setSearchQuery("");
     searchButtonRef.current?.focus();
   };
+  // Escape in the search field closes it (bubble phase on the input; stops propagation as before).
+  useDismiss(closeSearch, {
+    enabled: searchOpen,
+    escapeTarget: searchInputRef,
+    outside: false,
+    imeGuard: false,
+  });
   const plusButtonRef = useRef<HTMLButtonElement>(null);
   const themeButtonRef = useRef<HTMLButtonElement>(null);
   const [plusOpen, setPlusOpen] = useState(false);
@@ -153,11 +161,6 @@ export function SidebarExpandedPanel({
                   if (event.key === "Enter") first.click();
                   else first.focus();
                 }
-              }
-              if (event.key === "Escape") {
-                event.preventDefault();
-                event.stopPropagation();
-                closeSearch();
               }
             }}
             className="min-w-0 flex-1 bg-transparent py-1.5 font-sans text-xs text-paper outline-none placeholder:text-muted"

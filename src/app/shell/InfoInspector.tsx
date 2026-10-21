@@ -4,7 +4,8 @@
 // through the live edit subscription the DocStatsPill uses — no backend calls, no invented fields.
 // One global toggle owns it (App.tsx); Escape inside the panel closes it via onClose, which returns
 // focus to the toolbar toggle button.
-import { memo, type ReactNode } from "react";
+import { memo, useRef, type ReactNode } from "react";
+import { useDismiss } from "@rightkit/platform-ui/headless";
 import { Copy } from "@phosphor-icons/react/dist/icons/Copy";
 import { LockSimple } from "@phosphor-icons/react/dist/icons/LockSimple";
 import { X } from "@phosphor-icons/react/dist/icons/X";
@@ -29,6 +30,14 @@ function InfoInspectorImpl({
   subscribeEdits: (path: string, cb: () => void) => () => void;
   getEditSnapshot: (path: string) => string | undefined;
 }) {
+  // Escape inside the panel closes it (bubble phase on the panel; stops propagation, as before).
+  const panelRef = useRef<HTMLElement>(null);
+  useDismiss(onClose, {
+    escapeTarget: panelRef,
+    outside: false,
+    preventDefault: false,
+    imeGuard: false,
+  });
   // "Location" means the real filesystem path for file docs and the URL for web previews; untitled
   // drafts have only an internal pseudo-path, so the row is omitted for them.
   const location = doc.format === "web" ? doc.web?.url : isLocalFileDoc(doc) ? doc.path : null;
@@ -44,13 +53,9 @@ function InfoInspectorImpl({
 
   return (
     <aside
+      ref={panelRef}
       id="vr-info-inspector"
       aria-label="Document info"
-      onKeyDown={(e) => {
-        if (e.key !== "Escape") return;
-        e.stopPropagation();
-        onClose();
-      }}
       className="no-print vr-glass-panel flex w-[280px] shrink-0 flex-col"
     >
       <div className="flex h-11 shrink-0 items-center justify-between pl-4 pr-2">

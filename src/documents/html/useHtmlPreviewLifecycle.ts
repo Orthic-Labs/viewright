@@ -204,7 +204,7 @@ export function useHtmlPreviewLifecycle({
     }
     // Diagnostic: an iframe (re)build = scripts re-run + scroll reset (the "reload"). Logged so a tab
     // switch that triggers one is visible in Settings → Diagnostics (it should NOT fire on switch).
-    logEvent("html:build", `${activePath} nonce=${nonce}`);
+    logEvent("html:build");
     setError(null);
     void buildInteractivePreviewHtml(
       applied,

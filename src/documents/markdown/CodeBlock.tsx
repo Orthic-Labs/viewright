@@ -4,6 +4,7 @@ import { MarkdownRenderTrackerContext } from "./export/MarkdownRenderTracker";
 import { ensureShikiLanguage, getShikiHighlighter } from "@rightkit/doc-render";
 import { SHIKI_DARK_THEME, SHIKI_LIGHT_THEME } from "./shikiThemes";
 import "./ProtectedBlock.css";
+import { writeClipboardText } from "../../state/tauriBridge";
 
 // Cache the sanitized highlighted HTML by (lang, code). Highlighting is async, so without this a
 // remounted preview (e.g. toggling Markdown Preview <-> Source) re-renders every code block plain
@@ -87,10 +88,14 @@ export function CodeBlock({ code, lang }: { code: string; lang: string | null })
   }, [code, lang, tracker]);
 
   const copy = () => {
-    navigator.clipboard?.writeText(code).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1200);
-    });
+    void writeClipboardText(code)
+      .then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1200);
+      })
+      .catch(() => {
+        // The copy affordance simply stays in its idle state when the clipboard is unavailable.
+      });
   };
 
   return (

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rightkit-crash-window-error"
+description = "Enables the rightkit_crash_window_error command without any pre-configured scope."
+commands.allow = ["rightkit_crash_window_error"]
+
+[[permission]]
+identifier = "deny-rightkit-crash-window-error"
+description = "Denies the rightkit_crash_window_error command without any pre-configured scope."
+commands.deny = ["rightkit_crash_window_error"]

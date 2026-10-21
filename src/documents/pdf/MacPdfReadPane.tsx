@@ -605,9 +605,9 @@ export function MacPdfReadPane({
             onEditingRef.current(action, view);
           }
         })
-        .catch((cause) => {
+        .catch(() => {
           if (activeRef.current && owner === ownerRef.current) {
-            logError("pdf:native-edit-transition-failed", asError(cause).message);
+            logError("pdf:native-edit-transition-failed");
             setEditingFailure(action);
           }
         })

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-explorer-unwatch-dir"
+description = "Enables the explorer_unwatch_dir command without any pre-configured scope."
+commands.allow = ["explorer_unwatch_dir"]
+
+[[permission]]
+identifier = "deny-explorer-unwatch-dir"
+description = "Denies the explorer_unwatch_dir command without any pre-configured scope."
+commands.deny = ["explorer_unwatch_dir"]

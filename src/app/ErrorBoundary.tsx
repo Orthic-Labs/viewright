@@ -16,10 +16,10 @@ export function ErrorBoundary({ children, label, resetKey, closeTabPath }: Props
   const name = label ?? "ViewRight";
   const report = (error: Error, info: ErrorInfo) => {
     console.error("ViewRight render error", { label, error, info });
-    // Message only — no stack, no paths — so a crash actually reaches the local diagnostics log
-    // instead of vanishing (this boundary previously only reached `console.error`, invisible to
-    // anyone not watching devtools at the moment it happened).
-    logError("react:boundary", `${name}: ${error.name}: ${error.message}`);
+    // Static label only — no message, stack or paths — so a crash actually reaches the local
+    // diagnostics log instead of vanishing (this boundary previously only reached `console.error`,
+    // invisible to anyone not watching devtools at the moment it happened).
+    logError("react:boundary");
   };
 
   return (

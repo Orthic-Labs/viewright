@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rk-shell-path-revoke"
+description = "Enables the rk_shell_path_revoke command without any pre-configured scope."
+commands.allow = ["rk_shell_path_revoke"]
+
+[[permission]]
+identifier = "deny-rk-shell-path-revoke"
+description = "Denies the rk_shell_path_revoke command without any pre-configured scope."
+commands.deny = ["rk_shell_path_revoke"]

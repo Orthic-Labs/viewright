@@ -161,14 +161,6 @@
       "date": "2026-10-19"
     },
     {
-      "capability": "logging",
-      "package": "@rightkit/logs",
-      "path": "src/state/diagnostics.ts",
-      "reason": "Persisted diagnostics ring; @rightkit/logs 0.1.5 has no createDiagnosticsRecorder. Four points: docs/rightkit-exceptions/M15.md#b2-renderer-ring",
-      "owner": "viewright",
-      "date": "2026-10-19"
-    },
-    {
       "capability": "http-client",
       "package": "rightkit-http",
       "path": "src/state/updateLicense.ts",

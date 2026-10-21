@@ -165,8 +165,8 @@ export function HtmlDocument({
   // Keep-alive diagnostic: this fires ONCE per real mount. If it fires again for the same tab after a
   // tab switch, the component is being remounted (keep-alive broken) — visible in Settings → Diagnostics.
   useEffect(() => {
-    logEvent("html:mount", entryPath);
-  }, [entryPath]);
+    logEvent("html:mount");
+  }, []);
   const localSourceViewStateRef = useRef<Record<string, SourceEditorViewState>>({});
   const sourceViewStateRef = externalSourceViewStateRef ?? localSourceViewStateRef;
   const sourceEditorRef = useRef<EditorView | null>(null);

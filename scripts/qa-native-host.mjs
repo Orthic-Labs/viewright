@@ -343,8 +343,30 @@ const HOST_SOURCE = (config) => `(() => {
   const pdfCall = (cmd, args, extra) => host.nativePdf.push({ cmd, owner: args.owner, path: args.path, ...extra });
 
   const builtins = {
-    settings_get: ({ key }) => host.settings[key] ?? null,
-    settings_set: ({ key, value }) => { host.settings[key] = value; return null; },
+    // The settings document key answers { value, revision } when asked with revision, and a write
+    // is a compare-and-swap on that revision (merge applies a top-level patch), like the native store.
+    settings_get: ({ key, withRevision }) => {
+      const value = host.settings[key] ?? null;
+      if (!withRevision) return value;
+      return { value, revision: (host.settingsRevisions ??= {})[key] ?? 0 };
+    },
+    settings_set: ({ key, value, expectedRevision, merge }) => {
+      const revisions = (host.settingsRevisions ??= {});
+      if (expectedRevision == null && merge == null) { host.settings[key] = value; return null; }
+      const current = revisions[key] ?? 0;
+      if (expectedRevision != null && expectedRevision !== current) {
+        throw { code: "write_conflict", message: "settings revision conflict" };
+      }
+      let next = value;
+      if (merge) {
+        const doc = host.settings[key] ? JSON.parse(host.settings[key]) : {};
+        for (const [k, v] of Object.entries(JSON.parse(value))) { if (v === null) delete doc[k]; else doc[k] = v; }
+        next = JSON.stringify(doc);
+      }
+      host.settings[key] = next;
+      revisions[key] = current + 1;
+      return { value: next, revision: revisions[key] };
+    },
     open_file_dialog: () => (host.openQueue.length ? host.openQueue.shift() : host.dialogPath),
     save_file_dialog: () => { host.saveDialogs += 1; return host.savePath; },
     read_document: async ({ path }) => {

@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { toast } from "@rightkit/platform-ui/headless";
+import { useRef, useState } from "react";
+import { toast, useDismiss } from "@rightkit/platform-ui/headless";
 import { shortcutLabel } from "../platform";
 import type { LoadedDocument } from "../documents/types";
 import type { createBlockDraftRegistry } from "./blockDrafts";
@@ -49,17 +49,17 @@ export function useDistractionFree({
   };
 
   // Esc leaves distraction-free reading (when nothing else owns Esc).
-  useEffect(() => {
-    if (!distractionFree) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !overlayOpen) {
-        e.preventDefault();
-        setDistractionFree(false);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [distractionFree, overlayOpen]);
+  // Bubble phase on the window, like the handler it replaces, so an overlay or modal that takes
+  // Escape in the capture phase keeps its own Escape.
+  const windowTarget = useRef<EventTarget | null>(typeof window === "undefined" ? null : window);
+  useDismiss(() => setDistractionFree(false), {
+    enabled: distractionFree && !overlayOpen,
+    escapeTarget: windowTarget,
+    outside: false,
+    preventDefault: true,
+    stopPropagation: false,
+    imeGuard: false,
+  });
 
   const onDone = async () => {
     const path = active?.path;

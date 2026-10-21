@@ -23,7 +23,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PACKAGE_VERSION = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf8")).version;
 const SETTINGS_KEY = "vr.settings.v1";
 const LICENSE_KEY = "vr.updateLicense.v1";
-const UPDATE_CACHE_KEY = "vr.updateCheck.v1";
+const UPDATE_CACHE_KEY = "vr.updateCheck.v2";
 const SETTINGS = '[role="dialog"]';
 const ACTIVE = '[data-vr-pane-state="active"]';
 const R2 = "https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev";
@@ -938,7 +938,15 @@ const ipcCalls = async (cdp, cmd, settingsOnly = false) =>
 async function withNativeIpc(
   cdp,
   navigate,
-  { responses = {}, http = [], expectedErrors = [], settings = {}, storage = {}, params = {} },
+  {
+    responses = {},
+    http = [],
+    expectedErrors = [],
+    settings = {},
+    storage = {},
+    params = {},
+    nativeDocument,
+  },
   body,
 ) {
   await navigate("txt");
@@ -951,6 +959,9 @@ async function withNativeIpc(
   ]);
   const host = await installNativeHost(cdp, {
     responses: { ...IPC_DEFAULTS, ...responses },
+    // The native settings document the host serves (revision 0), merged and compare-and-swapped
+    // by the host's settings_get / settings_set like the native store.
+    settings: nativeDocument === undefined ? {} : { [SETTINGS_KEY]: nativeDocument },
     http,
     expectedErrors,
     streams: false,
@@ -999,14 +1010,12 @@ export async function runNativeSettingsMirror(cdp, navigate) {
     navigate,
     {
       settings: null,
-      responses: {
-        settings_get: JSON.stringify({
-          ...LEGAL_RECEIPT,
-          ...MIGRATED,
-          themeId: "black-grey",
-          fontFamily: "spline-sans-mono",
-        }),
-      },
+      nativeDocument: JSON.stringify({
+        ...LEGAL_RECEIPT,
+        ...MIGRATED,
+        themeId: "black-grey",
+        fontFamily: "spline-sans-mono",
+      }),
     },
     async () => {
       await mounted(cdp, "mirror hydration");
@@ -1017,7 +1026,7 @@ export async function runNativeSettingsMirror(cdp, navigate) {
         `JSON.parse(localStorage.getItem(${JSON.stringify(SETTINGS_KEY)})||"{}").themeId==="black-grey"`,
       );
       const reads = await ipcCalls(cdp, "settings_get", true);
-      same(reads, [{ key: SETTINGS_KEY }], "mirror read key");
+      same(reads, [{ key: SETTINGS_KEY, withRevision: true }], "mirror read key");
       receipts.hydrate = true;
     },
   );
@@ -1029,7 +1038,7 @@ export async function runNativeSettingsMirror(cdp, navigate) {
     navigate,
     {
       settings: { themeId: "viewright-paper" },
-      responses: { settings_get: JSON.stringify({ themeId: "black-grey", ...MIGRATED }) },
+      nativeDocument: JSON.stringify({ themeId: "black-grey", ...MIGRATED }),
     },
     async () => {
       await mounted(cdp, "native wins");
@@ -1041,7 +1050,7 @@ export async function runNativeSettingsMirror(cdp, navigate) {
       );
       same(
         await ipcCalls(cdp, "settings_get", true),
-        [{ key: SETTINGS_KEY }],
+        [{ key: SETTINGS_KEY, withRevision: true }],
         "native document read once",
       );
       receipts.nativeWins = true;
@@ -1073,7 +1082,7 @@ export async function runNativeSettingsMirror(cdp, navigate) {
   await withNativeIpc(
     cdp,
     navigate,
-    { settings: null, responses: { settings_get: null } },
+    { settings: null },
     async () => {
       await acceptLegalGate(cdp, ui);
       await openSettings(cdp, ui, "Theme");
@@ -1088,7 +1097,7 @@ export async function runNativeSettingsMirror(cdp, navigate) {
   await withNativeIpc(
     cdp,
     navigate,
-    { settings: null, storage: { "vr.lastInk": "#123456" }, responses: { settings_get: null } },
+    { settings: null, storage: { "vr.lastInk": "#123456" } },
     async () => {
       await mounted(cdp, "boot cache");
       same(

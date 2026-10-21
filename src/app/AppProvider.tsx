@@ -10,6 +10,7 @@ import { useAppPaneSearch } from "./useAppPaneSearch";
 import { useAppTabChrome } from "./useAppTabChrome";
 import { useAppCommands } from "./useAppCommands";
 import { useAppSlots } from "./useAppSlots";
+import { writeClipboardText } from "../state/tauriBridge";
 
 /**
  * Hook composition for the whole app shell. Hook call order matches the original useAppState exactly:
@@ -112,8 +113,7 @@ function useAppState() {
   const copyContents =
     activeTextLike && active
       ? () =>
-          void navigator.clipboard
-            ?.writeText(activeText)
+          void writeClipboardText(activeText)
             .then(() => toast("Document contents copied", "success"))
             .catch(() => toast("Couldn't copy to clipboard", "error"))
       : null;

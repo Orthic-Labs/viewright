@@ -2,6 +2,7 @@ import legalContract from "../generated/legal-contract.json";
 import legalManifest from "../../legal/legal-manifest.json";
 import {
   createAcceptanceReceipt,
+  isCanonicalUtcTimestamp,
   needsLegalAcceptance,
   type LegalManifest,
 } from "@rightkit/legal";
@@ -76,14 +77,6 @@ export const LEGAL_ABOUT_LINKS: LegalGateDocumentLink[] = manifestLinks({
   third_party_notices: "Third-party Notices",
 });
 
-function acceptedAtIsCanonicalUtc(value: unknown): value is string {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) {
-    return false;
-  }
-  const parsed = Date.parse(value);
-  return Number.isFinite(parsed) && new Date(parsed).toISOString() === value;
-}
-
 /** True only when every field of the acceptance receipt is current: the
  *  acceptance version and material-document hash match the generated
  *  contract (src/generated/legal-contract.json, synced from legal-manifest.json
@@ -92,7 +85,7 @@ function acceptedAtIsCanonicalUtc(value: unknown): value is string {
 export function legalAcceptanceCurrent(settings: LegalReceiptFields): boolean {
   const basis = settings.legalEligibilityBasis;
   if (
-    !acceptedAtIsCanonicalUtc(settings.legalAcceptedAt) ||
+    !isCanonicalUtcTimestamp(settings.legalAcceptedAt) ||
     (basis !== "individual" && basis !== "enterprise") ||
     settings.legalMaterialSha256 !== LEGAL_MATERIAL_SHA256
   ) {
@@ -120,7 +113,7 @@ export function legalReceiptRecord(settings: LegalReceiptFields): LegalAcceptanc
   if (
     !settings.legalAcceptanceVersion ||
     !settings.legalMaterialSha256 ||
-    !acceptedAtIsCanonicalUtc(settings.legalAcceptedAt) ||
+    !isCanonicalUtcTimestamp(settings.legalAcceptedAt) ||
     (basis !== "individual" && basis !== "enterprise")
   ) {
     return null;

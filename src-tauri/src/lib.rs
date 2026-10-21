@@ -124,54 +124,151 @@ fn test_mode_status_line(mode: &mode::Mode) -> String {
 
 /// Tell the user why ViewRight cannot start, before any window exists. The text always goes to
 /// stderr; a native alert is added with no new dependency (osascript on macOS, a WScript popup on
-/// Windows, zenity where present). The alert times out after two minutes so an unattended launch
-/// cannot hang on it, and any failure to show it is ignored: the caller exits either way.
+/// Windows, zenity where present). The alert is an owned child of `rightkit-child-process`,
+/// waited on without a deadline of ours (a deadline would close the dialog under the user); each
+/// alert carries its own two-minute timeout, so an unattended launch cannot hang on it, and any
+/// failure to show it is ignored: the caller exits either way.
 fn report_fatal_startup(message: &str) {
     eprintln!("ViewRight: {message}");
+    let mut alert;
     #[cfg(target_os = "macos")]
     {
-        let _ = std::process::Command::new("osascript")
-            .args([
-                "-e",
-                "on run argv",
-                "-e",
-                "display alert (item 1 of argv) message (item 2 of argv) as critical giving up after 120",
-                "-e",
-                "end run",
-                "--",
-                "ViewRight cannot start",
-                message,
-            ])
-            .status();
+        alert = rightkit_child_process::OwnedCommand::new("osascript");
+        alert.command_mut().args([
+            "-e",
+            "on run argv",
+            "-e",
+            "display alert (item 1 of argv) message (item 2 of argv) as critical giving up after 120",
+            "-e",
+            "end run",
+            "--",
+            "ViewRight cannot start",
+            message,
+        ]);
     }
     #[cfg(target_os = "windows")]
     {
-        use std::os::windows::process::CommandExt;
-        // CREATE_NO_WINDOW: no console flashes. The text travels in the environment, never in the
-        // command line, so it needs no quoting.
-        let _ = std::process::Command::new("powershell.exe")
+        // The text travels in the environment, never in the command line, so it needs no quoting.
+        alert = rightkit_child_process::OwnedCommand::new("powershell.exe");
+        alert.windows_hide();
+        alert
+            .command_mut()
             .args([
                 "-NoProfile",
                 "-NonInteractive",
                 "-Command",
                 "(New-Object -ComObject WScript.Shell).Popup($env:VIEWRIGHT_FATAL_MESSAGE, 120, 'ViewRight cannot start', 16) | Out-Null",
             ])
-            .env("VIEWRIGHT_FATAL_MESSAGE", message)
-            .creation_flags(0x0800_0000)
-            .status();
+            .env("VIEWRIGHT_FATAL_MESSAGE", message);
     }
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     {
-        let _ = std::process::Command::new("zenity")
-            .args([
-                "--error",
-                "--no-markup",
-                "--title=ViewRight cannot start",
-                "--text",
-                message,
-            ])
-            .status();
+        alert = rightkit_child_process::OwnedCommand::new("zenity");
+        alert.command_mut().args([
+            "--error",
+            "--no-markup",
+            "--title=ViewRight cannot start",
+            "--timeout=120",
+            "--text",
+            message,
+        ]);
     }
+    let _ = alert.spawn().and_then(|mut child| child.wait());
+}
+
+/// ViewRight's invoke handler: the shell commands plus the app's own. Extra commands (the debug
+/// `bench-native` PDF benchmark commands) are passed in, so a release build lists none of them.
+macro_rules! app_handler {
+    ($($extra:tt)*) => {
+        rightkit_tauri_shell::handler![
+            preview_protocol::register_preview,
+            preview_protocol::revoke_preview,
+            html_devtools::open_html_devtools,
+            commands::initial_open_paths,
+            native_menu::set_native_menu_state,
+            commands::markdown_association_status,
+            commands::set_markdown_default_handler,
+            commands::file_association_status,
+            commands::set_file_association_defaults,
+            commands::open_file_association_settings,
+            commands::persistence_status,
+            commands::open_file_dialog,
+            commands::save_file_dialog,
+            commands::grant_known_file_token,
+            commands::open_linked_document,
+            commands::regrant_saved_target,
+            commands::read_document,
+            commands::write_document,
+            commands::write_document_base64,
+            commands::copy_document,
+            commands::read_relative_asset,
+            commands::read_relative_script,
+            commands::grant_relative_file,
+            commands::grant_site_root,
+            commands::revoke_site_root,
+            commands::choose_site_root,
+            commands::save_markdown_asset,
+            commands::commit_markdown_asset,
+            commands::rollback_markdown_asset,
+            commands::index_markdown_folder,
+            commands::inspect_markdown_resources,
+            commands::edit_image_external,
+            commands::reveal_in_file_explorer,
+            commands::list_system_fonts,
+            commands::list_recent,
+            commands::clear_recent,
+            commands::is_pinned_path,
+            commands::toggle_pin,
+            commands::list_pins,
+            commands::toggle_pin_dir,
+            commands::record_recent,
+            commands::save_view_state,
+            commands::save_session,
+            commands::load_session,
+            commands::clear_session,
+            commands::purge_user_paths,
+            commands::settings_get,
+            commands::settings_set,
+            commands::secure_update_license_get,
+            commands::secure_update_license_set,
+            commands::secure_update_license_delete,
+            commands::secure_device_id_get_or_create,
+            commands::license_lifecycle_snapshot,
+            commands::license_refresh_and_reanchor,
+            commands::watch_file,
+            commands::watch_files,
+            commands::revoke_path,
+            commands::list_sibling_images,
+            commands::explorer_locations,
+            commands::explorer_list_dir,
+            commands::explorer_watch_dir,
+            commands::explorer_unwatch_dir,
+            commands::explorer_reveal,
+            commands::file_fingerprint,
+            commands::inspect_pdf_page,
+            commands::ocr_page,
+            commands::ocr_available,
+            commands::list_pdf_fonts,
+            commands::compose_pdf_preview,
+            commands::prepare_pdf_save,
+            commands::commit_pdf_save,
+            mac_pdf_view::native_pdf_open,
+            mac_pdf_view::native_pdf_update,
+            mac_pdf_view::native_pdf_state,
+            mac_pdf_view::native_pdf_close,
+            mac_pdf_view::native_pdf_suspend,
+            mac_pdf_view::native_pdf_find,
+            mac_pdf_view::native_pdf_print,
+            commands::print_current_webview,
+            commands::open_print_preview_window,
+            commands::take_print_preview_payload,
+            logs::rightkit_logs_write,
+            logs::rightkit_logs_collect,
+            logs::rightkit_logs_clear,
+            logs::rightkit_crash_window_error,
+            $($extra)*
+        ]
+    };
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -381,13 +478,29 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build());
     #[cfg(all(debug_assertions, feature = "qa-native"))]
-    let builder = if rightkit_native_qa_enabled() {
+    let builder = if rightkit_native_qa_enabled() || app_paths::is_test_run() {
         builder
     } else {
         builder.plugin(tauri_plugin_http::init())
     };
+    // tauri-plugin-http keeps its cookie cache in Tauri's own `app_cache_dir()` (tauri-plugin-http
+    // 2.5.9 `src/lib.rs:38`), whatever `app_paths::cache_dir` answers, so an isolated test run could
+    // only reach the real user cache through it. A test-mode run therefore does not register it.
     #[cfg(not(all(debug_assertions, feature = "qa-native")))]
-    let builder = builder.plugin(tauri_plugin_http::init());
+    let builder = {
+        #[cfg(test_mode_enabled)]
+        {
+            if app_paths::is_test_run() {
+                builder
+            } else {
+                builder.plugin(tauri_plugin_http::init())
+            }
+        }
+        #[cfg(not(test_mode_enabled))]
+        {
+            builder.plugin(tauri_plugin_http::init())
+        }
+    };
 
     builder
         .manage(database)
@@ -404,6 +517,9 @@ pub fn run() {
             app.manage(PathBroker::shared(
                 app.state::<rightkit_tauri_shell::ShellState>().broker.clone(),
             ));
+            // Import any legacy settings first and refresh the log gate from the result, so a
+            // stored diagnostics opt-out is in force before the first startup event.
+            logs::set_enabled(commands::settings::startup_diagnostics_enabled(app.handle()));
             logs::record("app_started", rightkit_logs::Level::Info);
             #[cfg(any(test_mode_enabled, feature = "qa-native"))]
             logs::record(test_mode_status_line(run_mode), rightkit_logs::Level::Info);
@@ -427,6 +543,10 @@ pub fn run() {
             }
             #[cfg(all(target_os = "macos", debug_assertions, feature = "bench-native"))]
             pdf_bench::activate_macos_foreground();
+            #[cfg(all(debug_assertions, feature = "bench-native"))]
+            app.add_capability(
+                r#"{"identifier":"bench-native","windows":["main"],"permissions":["allow-pdf-bench-reset","allow-pdf-bench-stop","allow-pdf-bench-activate-foreground","allow-pdf-bench-stream-stats","allow-pdf-bench-process-memory","allow-pdf-bench-write-result","allow-pdf-bench-clear-results"]}"#,
+            )?;
             #[cfg(all(debug_assertions, feature = "dev-native"))]
             app.add_capability(
                 r#"{"identifier":"dev-native","windows":["main"],"permissions":["wdio-webdriver:default"]}"#,
@@ -462,100 +582,26 @@ pub fn run() {
             }
         })
         // The shell commands plus ViewRight's own.
-        .invoke_handler(rightkit_tauri_shell::handler![
-            preview_protocol::register_preview,
-            preview_protocol::revoke_preview,
-            html_devtools::open_html_devtools,
-            commands::initial_open_paths,
-            native_menu::set_native_menu_state,
-            commands::markdown_association_status,
-            commands::set_markdown_default_handler,
-            commands::file_association_status,
-            commands::set_file_association_defaults,
-            commands::open_file_association_settings,
-            commands::persistence_status,
-            commands::open_file_dialog,
-            commands::save_file_dialog,
-            commands::grant_known_file_token,
-            commands::open_linked_document,
-            commands::regrant_saved_target,
-            commands::read_document,
-            commands::write_document,
-            commands::write_document_base64,
-            commands::copy_document,
-            commands::read_relative_asset,
-            commands::read_relative_script,
-            commands::grant_relative_file,
-            commands::grant_site_root,
-            commands::revoke_site_root,
-            commands::choose_site_root,
-            commands::save_markdown_asset,
-            commands::commit_markdown_asset,
-            commands::rollback_markdown_asset,
-            commands::index_markdown_folder,
-            commands::inspect_markdown_resources,
-            commands::edit_image_external,
-            commands::reveal_in_file_explorer,
-            commands::list_system_fonts,
-            commands::list_recent,
-            commands::clear_recent,
-            commands::is_pinned_path,
-            commands::toggle_pin,
-            commands::list_pins,
-            commands::toggle_pin_dir,
-            commands::record_recent,
-            commands::save_view_state,
-            commands::save_session,
-            commands::load_session,
-            commands::clear_session,
-            commands::purge_user_paths,
-            commands::settings_get,
-            commands::settings_set,
-            commands::secure_update_license_get,
-            commands::secure_update_license_set,
-            commands::secure_update_license_delete,
-            commands::secure_device_id_get_or_create,
-            commands::license_lifecycle_snapshot,
-            commands::license_refresh_and_reanchor,
-            commands::watch_file,
-            commands::watch_files,
-            commands::revoke_path,
-            commands::list_sibling_images,
-            commands::explorer_locations,
-            commands::explorer_list_dir,
-            commands::explorer_watch_dir,
-            commands::explorer_unwatch_dir,
-            commands::explorer_reveal,
-            commands::file_fingerprint,
-            commands::inspect_pdf_page,
-            commands::ocr_page,
-            commands::ocr_available,
-            commands::list_pdf_fonts,
-            commands::compose_pdf_preview,
-            commands::prepare_pdf_save,
-            commands::commit_pdf_save,
-            mac_pdf_view::native_pdf_open,
-            mac_pdf_view::native_pdf_update,
-            mac_pdf_view::native_pdf_state,
-            mac_pdf_view::native_pdf_close,
-            mac_pdf_view::native_pdf_suspend,
-            mac_pdf_view::native_pdf_find,
-            mac_pdf_view::native_pdf_print,
-            commands::print_current_webview,
-            commands::open_print_preview_window,
-            commands::take_print_preview_payload,
-            pdf_bench::pdf_bench_reset,
-            pdf_bench::pdf_bench_stop,
-            pdf_bench::pdf_bench_activate_foreground,
-            pdf_bench::pdf_bench_stream_stats,
-            pdf_bench::pdf_bench_process_memory,
-            pdf_bench::pdf_bench_write_result,
-            pdf_bench::pdf_bench_clear_results,
-            logs::rightkit_logs_write,
-            logs::rightkit_logs_collect,
-            logs::rightkit_logs_clear,
-            logs::rightkit_crash_window_error,
-        ])
+        // The handler is built right here, in the `invoke_handler` argument position, so the closure's
+        // runtime type is inferred from the builder; bound to a `let` first it cannot be (E0282).
+        .invoke_handler({
+            #[cfg(feature = "bench-native")]
+            {
+                app_handler!(
+                    pdf_bench::pdf_bench_reset,
+                    pdf_bench::pdf_bench_stop,
+                    pdf_bench::pdf_bench_activate_foreground,
+                    pdf_bench::pdf_bench_stream_stats,
+                    pdf_bench::pdf_bench_process_memory,
+                    pdf_bench::pdf_bench_write_result,
+                    pdf_bench::pdf_bench_clear_results,
+                )
+            }
+            #[cfg(not(feature = "bench-native"))]
+            {
+                app_handler!()
+            }
+        })
         .build(tauri::generate_context!())
         .map(|app| {
             #[cfg(target_os = "macos")]
@@ -608,31 +654,12 @@ fn brokered_native_drop_payload(
 // `drop-debug` (devtools) + stderr logging stay until native-drop is confirmed fixed in a shipped build.
 fn handle_drag_drop(app: &tauri::AppHandle, window: &Window, drag: &DragDropEvent) {
     match drag {
-        DragDropEvent::Enter { paths, .. } => {
-            #[cfg(debug_assertions)]
-            eprintln!("[viewright][dragdrop] enter: {} path(s)", paths.len());
-            let _ = app.emit("drop-debug", format!("enter: {} path(s)", paths.len()));
-        }
         DragDropEvent::Drop { paths, position } => {
-            // NOTE: full paths are NOT printed in release builds to avoid PII in logs.
-            #[cfg(debug_assertions)]
-            eprintln!(
-                "[viewright][dragdrop] DROP: {} path(s): {paths:?}",
-                paths.len()
-            );
-            #[cfg(not(debug_assertions))]
-            eprintln!("[viewright][dragdrop] DROP: {} path(s)", paths.len());
-            let _ = app.emit("drop-debug", format!("DROP: {} path(s)", paths.len()));
             if let Some(broker) = app.try_state::<PathBroker>() {
                 let scale_factor = window.scale_factor().unwrap_or(1.0);
                 let payload = brokered_native_drop_payload(&broker, paths, *position, scale_factor);
                 let _ = app.emit("native-drop", payload);
             }
-        }
-        DragDropEvent::Leave => {
-            #[cfg(debug_assertions)]
-            eprintln!("[viewright][dragdrop] leave");
-            let _ = app.emit("drop-debug", "leave".to_string());
         }
         _ => {}
     }

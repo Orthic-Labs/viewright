@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rk-shell-path-regrant-saved"
+description = "Enables the rk_shell_path_regrant_saved command without any pre-configured scope."
+commands.allow = ["rk_shell_path_regrant_saved"]
+
+[[permission]]
+identifier = "deny-rk-shell-path-regrant-saved"
+description = "Denies the rk_shell_path_regrant_saved command without any pre-configured scope."
+commands.deny = ["rk_shell_path_regrant_saved"]

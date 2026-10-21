@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rollback-markdown-asset"
+description = "Enables the rollback_markdown_asset command without any pre-configured scope."
+commands.allow = ["rollback_markdown_asset"]
+
+[[permission]]
+identifier = "deny-rollback-markdown-asset"
+description = "Denies the rollback_markdown_asset command without any pre-configured scope."
+commands.deny = ["rollback_markdown_asset"]

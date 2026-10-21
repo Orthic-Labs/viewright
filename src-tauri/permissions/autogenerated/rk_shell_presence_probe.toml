@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rk-shell-presence-probe"
+description = "Enables the rk_shell_presence_probe command without any pre-configured scope."
+commands.allow = ["rk_shell_presence_probe"]
+
+[[permission]]
+identifier = "deny-rk-shell-presence-probe"
+description = "Denies the rk_shell_presence_probe command without any pre-configured scope."
+commands.deny = ["rk_shell_presence_probe"]

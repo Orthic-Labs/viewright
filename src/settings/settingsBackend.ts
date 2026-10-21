@@ -1,27 +1,59 @@
 import type { SettingsBackend, SettingsSnapshot, SettingsValues } from "@rightkit/settings-ui";
 
+/** The native document as the store holds it: JSON text (null when empty) and committed revision. */
+export interface SettingsDocumentState {
+  raw: string | null;
+  revision: number;
+}
+
 /** The ports the backend needs. `read` / `write` are the native settings document commands and
  *  reject on failure; the cache is the synchronous boot copy in localStorage. */
 export interface SettingsBackendDeps {
-  read(): Promise<string | null>;
-  write(raw: string): Promise<void>;
+  read(): Promise<SettingsDocumentState>;
+  /** Commit `raw`. With `merge` it is a top-level patch applied inside the store's write lock
+   *  (`null` removes a key), otherwise it replaces the document. `expectedRevision` makes it a
+   *  compare-and-swap on the committed revision and rejects with code `write_conflict` when stale.
+   *  Resolves the committed document, or null when there is no native store (browser QA). */
+  write(
+    raw: string,
+    options: { expectedRevision?: number; merge: boolean },
+  ): Promise<{ raw: string; revision: number } | null>;
   /** Forward migrations plus defaults over a raw JSON payload (the app schema lives in settings.tsx). */
   migrate(raw: string): SettingsValues;
+  /** The stored document with the forward migrations applied to its own keys (nothing added), or null
+   *  when nothing changes. Persisted through a revision-checked replace so the migration markers are
+   *  written once. */
+  migrateStored?(raw: string): string | null;
   readCache(): string | null;
   writeCache(values: SettingsValues): void;
+}
+
+/** Thrown for a stale `expectedRevision`; `code` is the one the settings store retries on. */
+export class SettingsRevisionConflict extends Error {
+  readonly code = "revision_conflict";
+}
+
+function isNativeConflict(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    (error as { code?: unknown }).code === "write_conflict"
+  );
 }
 
 /**
  * `SettingsBackend` over ViewRight's native settings commands (`rightkit-app-settings` Document).
  *
- * - The native document is authoritative. `load()` reads it once (memoised); only when it holds
- *   nothing does the boot cache seed it, so an upgrade from the localStorage-only era keeps data.
- * - Every write waits for that first read and merges onto what was read, so an early change can
- *   never overwrite settings the app has not read yet. If the read failed, writes are refused and
- *   the error reaches the caller (no silent second store, no write over unread data).
+ * - The native document is authoritative and so is its revision. `load()` reads both; the first
+ *   read is memoised and seeds the document from the boot cache only when the store holds nothing,
+ *   so an upgrade from the localStorage-only era keeps data. Later `load()` calls re-read the
+ *   store, which is how the settings store picks up another writer's commit after a conflict.
+ * - `patch` is applied by the store itself (`Document::patch`) under its write lock, with the
+ *   caller's `expectedRevision` as compare-and-swap. A stale revision rejects with
+ *   `revision_conflict` and nothing is written, so a second window or process can never be
+ *   overwritten by a stale merge. Every write waits for the first read; if that read failed, writes
+ *   are refused and the error reaches the caller (no silent second store, no write over unread data).
  * - The boot cache is written only after a native commit.
- * - The native commands carry no revision, so `revision` is a local counter and `expectedRevision`
- *   is not enforced; ViewRight is the only writer of this document.
  */
 export function createSettingsBackend(
   deps: SettingsBackendDeps,
@@ -30,23 +62,60 @@ export function createSettingsBackend(
   let current: SettingsValues | null = initial ?? null;
   let revision = 0;
   let hydration: Promise<void> | null = null;
+  let hydrated = false;
+
+  const adopt = (raw: string, committedRevision: number) => {
+    current = deps.migrate(raw);
+    revision = committedRevision;
+    deps.writeCache(current);
+  };
+
+  /** Persist the migration markers: replace the document with its migrated form, expecting the
+   *  revision just read, so a document another writer committed in between is never overwritten (a
+   *  conflict leaves it as read; the next load reads the fresh document and migrates again). */
+  const persistMigration = async (raw: string, readRevision: number) => {
+    const migrated = deps.migrateStored?.(raw);
+    if (migrated == null) return;
+    try {
+      const written = await deps.write(migrated, { expectedRevision: readRevision, merge: false });
+      if (written) adopt(written.raw, written.revision);
+    } catch (error) {
+      if (isNativeConflict(error)) return;
+      // Not a conflict (read-only folder, locked file, disk full): the migrated values stay in
+      // memory, the load still succeeds, and the next load retries. Seed writes and patches still throw.
+      console.warn("settings: could not persist migration markers; will retry on next load", error);
+    }
+  };
 
   const hydrate = (): Promise<void> => {
     hydration ??= (async () => {
-      const raw = await deps.read();
-      if (raw != null) {
-        current = deps.migrate(raw);
-        deps.writeCache(current);
+      const state = await deps.read();
+      if (state.raw != null) {
+        adopt(state.raw, state.revision);
+        await persistMigration(state.raw, state.revision);
         return;
       }
       const cached = deps.readCache();
       current = deps.migrate(cached ?? "{}");
-      if (cached != null) await deps.write(JSON.stringify(current));
+      revision = state.revision;
+      if (cached != null) {
+        // Seed an empty store only: expecting the revision just read, so a document another writer
+        // created in between is not replaced.
+        const written = await deps.write(JSON.stringify(current), {
+          expectedRevision: state.revision,
+          merge: false,
+        });
+        if (written) adopt(written.raw, written.revision);
+      }
       deps.writeCache(current);
-    })().catch((error: unknown) => {
-      hydration = null; // a later load or write retries the read
-      throw error;
-    });
+    })()
+      .then(() => {
+        hydrated = true;
+      })
+      .catch((error: unknown) => {
+        hydration = null; // a later load or write retries the read
+        throw error;
+      });
     return hydration;
   };
 
@@ -54,20 +123,41 @@ export function createSettingsBackend(
 
   return {
     async load() {
+      const wasHydrated = hydrated;
       await hydrate();
+      if (wasHydrated) {
+        const state = await deps.read();
+        if (state.raw != null) {
+          adopt(state.raw, state.revision);
+          await persistMigration(state.raw, state.revision);
+        }
+      }
       return snapshot();
     },
-    async patch(patch) {
+    async patch(patch, expectedRevision) {
       await hydrate();
-      const next: SettingsValues = { ...current };
-      for (const [key, value] of Object.entries(patch)) {
-        if (value === null) delete next[key];
-        else next[key] = value;
+      let written: { raw: string; revision: number } | null;
+      try {
+        written = await deps.write(JSON.stringify(patch), { expectedRevision, merge: true });
+      } catch (error) {
+        if (isNativeConflict(error)) {
+          throw new SettingsRevisionConflict("settings changed elsewhere");
+        }
+        throw error;
       }
-      await deps.write(JSON.stringify(next));
-      current = next;
-      revision += 1;
-      deps.writeCache(next);
+      if (written) {
+        adopt(written.raw, written.revision);
+      } else {
+        // No native store (browser QA): merge locally.
+        const next: SettingsValues = { ...current };
+        for (const [key, value] of Object.entries(patch)) {
+          if (value === null) delete next[key];
+          else next[key] = value;
+        }
+        current = next;
+        revision += 1;
+        deps.writeCache(next);
+      }
       return snapshot();
     },
   };

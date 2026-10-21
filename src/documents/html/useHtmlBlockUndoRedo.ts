@@ -5,7 +5,9 @@ import {
   type MutableRefObject,
   type SetStateAction,
 } from "react";
+import { createShortcutRegistry } from "@rightkit/react-shell";
 import type { BlockDraftRegistry } from "../../app/blockDrafts";
+import { ctrlMetaChords } from "../../app/shortcutChords";
 import type { HtmlSafeBlockTarget } from "./sourceMap";
 import { sourceChecksum } from "./sourceMap";
 import { incIframeLoads, incPreviewGenerations, incSourceWrites } from "../perfEventCounters";
@@ -164,35 +166,41 @@ export function useHtmlBlockUndoRedo({
 
   useEffect(() => {
     if (!active || readOnly) return;
+    // A registry that the capture-phase listener delegates to (the listener must keep running before
+    // the editors' own handlers). Ctrl, Meta or both with no Alt; an already-prevented event is skipped.
+    const shortcuts = createShortcutRegistry();
+    const blocked = (event: KeyboardEvent) => {
+      // If a block draft is open, its ProseMirror history owns undo
+      if (blockDrafts.get({ documentPath: entryPath, pagePath: activePath })) return true;
+      // Don't hijack when focus is inside an input/textarea/contenteditable that's not our preview;
+      // for other editors (source drawer), let CodeMirror handle
+      const target = event.target as HTMLElement | null;
+      return Boolean(target?.closest?.("input, textarea, [contenteditable='true']"));
+    };
+    shortcuts.register({
+      id: "html-block.undo",
+      label: "Undo block edit",
+      chord: ctrlMetaChords("z"),
+      hidden: true,
+      allowComposing: true,
+      run: (event) => {
+        if (blocked(event) || !undoLastBlock()) return false;
+        event.stopPropagation();
+      },
+    });
+    shortcuts.register({
+      id: "html-block.redo",
+      label: "Redo block edit",
+      chord: [...ctrlMetaChords("z", [true]), ...ctrlMetaChords("y", [false, true])],
+      hidden: true,
+      allowComposing: true,
+      run: (event) => {
+        if (blocked(event) || !redoLastBlock()) return false;
+        event.stopPropagation();
+      },
+    });
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.altKey) return;
-      const isMod = event.ctrlKey || event.metaKey;
-      if (!isMod) return;
-      const key = event.key.toLowerCase();
-      // Ctrl/Cmd+Z — undo, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y — redo
-      if (key === "z" && !event.shiftKey) {
-        // If a block draft is open, its ProseMirror history owns undo
-        if (blockDrafts.get({ documentPath: entryPath, pagePath: activePath })) return;
-        // Don't hijack when focus is inside an input/textarea/contenteditable that's not our preview
-        const target = event.target as HTMLElement | null;
-        if (target?.closest?.("input, textarea, [contenteditable='true']")) {
-          // Still allow undo when target is inside our Safe block editor? That's handled above (draft exists)
-          // For other editors (source drawer), let CodeMirror handle
-          return;
-        }
-        if (undoLastBlock()) {
-          event.preventDefault();
-          event.stopPropagation();
-        }
-      } else if ((key === "z" && event.shiftKey) || key === "y") {
-        if (blockDrafts.get({ documentPath: entryPath, pagePath: activePath })) return;
-        const target = event.target as HTMLElement | null;
-        if (target?.closest?.("input, textarea, [contenteditable='true']")) return;
-        if (redoLastBlock()) {
-          event.preventDefault();
-          event.stopPropagation();
-        }
-      }
+      shortcuts.handle(event);
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);

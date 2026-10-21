@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-save-markdown-asset"
+description = "Enables the save_markdown_asset command without any pre-configured scope."
+commands.allow = ["save_markdown_asset"]
+
+[[permission]]
+identifier = "deny-save-markdown-asset"
+description = "Denies the save_markdown_asset command without any pre-configured scope."
+commands.deny = ["save_markdown_asset"]

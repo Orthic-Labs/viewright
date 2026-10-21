@@ -1,4 +1,3 @@
-use rightkit_db::rusqlite::{Connection, OpenFlags, OptionalExtension};
 use rightkit_logs::{
     cap_batch, collect_diagnostics, AsyncWriter, BundleMetadata, CollectionPolicy,
     DiagnosticsBundle, EventRecord, JsonlStore, Level, LogSource, RedactionPolicy,
@@ -13,7 +12,6 @@ use crate::app_paths::app_data_namespace;
 
 const MAX_LOG_BYTES: u64 = 4 * 1024 * 1024;
 const WRITER_QUEUE: usize = 1024;
-const SETTINGS_KEY: &str = "vr.settings.v1";
 
 pub fn log_path() -> PathBuf {
     crate::app_paths::data_local_dir()
@@ -23,29 +21,9 @@ pub fn log_path() -> PathBuf {
         .join("events.jsonl")
 }
 
-fn enabled_from_settings(raw: Option<&str>) -> bool {
-    raw.and_then(|value| serde_json::from_str::<Value>(value).ok())
-        .and_then(|value| value.get("diagnostics").and_then(Value::as_bool))
-        .unwrap_or(true)
-}
-
 fn load_persisted_enabled() -> bool {
-    let Ok(connection) = Connection::open_with_flags(
-        crate::persistence::db_path(),
-        OpenFlags::SQLITE_OPEN_READ_ONLY,
-    ) else {
-        return true;
-    };
-    let raw = connection
-        .query_row(
-            "SELECT value FROM settings_kv WHERE key = ?1",
-            [SETTINGS_KEY],
-            |row| row.get::<_, String>(0),
-        )
-        .optional()
-        .ok()
-        .flatten();
-    enabled_from_settings(raw.as_deref())
+    // The settings document is the one source of the diagnostics choice; no database is opened.
+    crate::commands::settings::persisted_diagnostics_enabled()
 }
 
 fn now_ms() -> i64 {
@@ -207,8 +185,15 @@ pub fn rightkit_logs_collect() -> DiagnosticsBundle {
 
 #[tauri::command]
 pub fn rightkit_logs_clear() -> Result<(), String> {
+    // Clear only after the queue is drained: a record still queued would land after the clear and
+    // the user would see a log that was reported erased. A failed drain keeps the log and says so.
     if let Some(writer) = WRITER.as_ref() {
-        writer.flush(Duration::from_millis(500));
+        if !writer.flush(Duration::from_millis(500)) {
+            return Err(
+                "clear diagnostic logs: pending diagnostic events could not be written first; the log was kept"
+                    .to_string(),
+            );
+        }
     }
     STORE
         .clear()

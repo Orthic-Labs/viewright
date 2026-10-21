@@ -25,18 +25,18 @@ export function useDocumentOutputActions(setError: (message: string | null) => v
       void printPdf(doc.assetUrl)
         .then((printed) => {
           if (printed) return;
-          logError("print:failed", "pdf");
+          logError("print:failed:pdf");
           toast("Couldn't open print dialog", "error");
         })
-        .catch((e) => {
-          logError("print:failed", `pdf: ${errorMessage(e)}`);
+        .catch(() => {
+          logError("print:failed:pdf");
           toast("Couldn't open print dialog", "error");
         });
       return;
     }
     if (!window.dispatchEvent(new Event("viewright:print", { cancelable: true }))) return;
     // Frame previews claim print above; native documents use the window-level print command.
-    logEvent("print:requested", doc?.format ?? "unknown");
+    logEvent("print:requested");
     void printCurrentWebview().then((printed) => {
       if (printed) return;
       logError("print:failed");

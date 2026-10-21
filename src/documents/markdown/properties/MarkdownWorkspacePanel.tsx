@@ -15,6 +15,8 @@ import {
   type RefObject,
   type UIEventHandler,
 } from "react";
+import { useDismiss } from "@rightkit/platform-ui/headless";
+import { createShortcutRegistry } from "@rightkit/react-shell";
 import { setBlockType } from "prosemirror-commands";
 import { TextSelection } from "prosemirror-state";
 import { useOptionalBlockDrafts } from "../../../app/BlockDraftContext";
@@ -210,33 +212,36 @@ export function MarkdownWorkspacePanel({
   // opened it. The listener is only attached while a panel is open — when closed,
   // it must not exist at all, so Escape keeps reaching the FindBar and modal
   // dialogs that also own that key.
+  // Bubble phase on the document, like the handler it replaces.
+  const documentTarget = useRef<EventTarget | null>(typeof document === "undefined" ? null : document);
+  useDismiss(() => closeSurfaceRef.current(), {
+    enabled: Boolean(activeSurface),
+    escapeTarget: documentTarget,
+    outside: false,
+    preventDefault: true,
+    stopPropagation: false,
+    imeGuard: false,
+  });
   useEffect(() => {
-    if (!activeSurface) return;
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      closeSurfaceRef.current();
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [activeSurface]);
-  useEffect(() => {
-    const handleShortcut = (event: KeyboardEvent): void => {
-      if (
-        event.defaultPrevented ||
-        event.key.toLowerCase() !== "k" ||
-        !(event.metaKey || event.ctrlKey)
-      )
-        return;
-      if (event.altKey || event.shiftKey || activeSurface === "links" || readOnly) return;
-      const target = event.target as HTMLElement | null;
-      if (target instanceof HTMLElement && target.matches("input,textarea,select")) return;
-      event.preventDefault();
-      captureSelection?.();
-      setSurface("links");
-    };
-    window.addEventListener("keydown", handleShortcut);
-    return () => window.removeEventListener("keydown", handleShortcut);
+    if (activeSurface === "links" || readOnly) return;
+    // Ctrl/Cmd+K through a registry scoped to this panel (bubble phase on the window). Ctrl, Meta or
+    // both, with no Alt or Shift, and an already-prevented event is skipped: what the raw listener did. A focused input, textarea or select keeps the key: `run` answers `false`, which
+    // reports "not handled" without preventing the default.
+    const registry = createShortcutRegistry();
+    registry.register({
+      id: "markdown-workspace.open-links",
+      label: "Open links panel",
+      chord: ["ctrl+k", "meta+k", "ctrl+meta+k"],
+      hidden: true,
+      allowComposing: true,
+      run: (event) => {
+        const target = event.target as HTMLElement | null;
+        if (target instanceof HTMLElement && target.matches("input,textarea,select")) return false;
+        captureSelection?.();
+        setSurface("links");
+      },
+    });
+    return registry.attach(window);
   }, [activeSurface, captureSelection, readOnly]);
 
   // Edit adds the floating format bar under the toolbar (8px gap + 42px capsule): push the

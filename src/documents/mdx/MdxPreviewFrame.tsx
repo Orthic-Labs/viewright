@@ -199,7 +199,7 @@ export function MdxPreviewFrame({
         } else {
           setCompileState({ phase: "error", error: res.error });
           onError?.(res.error);
-          logEvent("mdx:compile-error", `${res.error.kind}: ${res.error.message}`);
+          logEvent("mdx:compile-error");
         }
       })
       .catch((e) => {
@@ -207,7 +207,7 @@ export function MdxPreviewFrame({
         const message = errorMessage(e);
         setCompileState({ phase: "error", error: { kind: "internal", message } });
         onError?.({ kind: "internal", message });
-        logEvent("mdx:compile-error", `internal: ${message}`);
+        logEvent("mdx:compile-error");
       });
     return () => {
       cancelled = true;
@@ -253,7 +253,7 @@ export function MdxPreviewFrame({
       }
       if (isMdxRuntimeError(data, sessionId)) {
         setRuntimeError({ name: data.name, message: data.message });
-        logEvent("mdx:runtime-error", data.name ? `${data.name}: ${data.message}` : data.message);
+        logEvent("mdx:runtime-error");
         return;
       }
       if (isMdxCompileError(data, sessionId)) {
@@ -430,7 +430,7 @@ async function handleHref(
   // "mdx" we navigate-in-place; for everything else we open as a new tab.
   const granted = await grantRelativeFile(documentPath, href, documentPath);
   if (!granted) {
-    logEvent("mdx:link-blocked", href);
+    logEvent("mdx:link-blocked");
     return;
   }
   onImportGranted?.(documentPath, granted);

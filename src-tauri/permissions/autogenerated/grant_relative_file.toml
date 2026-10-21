@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-grant-relative-file"
+description = "Enables the grant_relative_file command without any pre-configured scope."
+commands.allow = ["grant_relative_file"]
+
+[[permission]]
+identifier = "deny-grant-relative-file"
+description = "Denies the grant_relative_file command without any pre-configured scope."
+commands.deny = ["grant_relative_file"]

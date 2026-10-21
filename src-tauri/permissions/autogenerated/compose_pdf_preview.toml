@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-compose-pdf-preview"
+description = "Enables the compose_pdf_preview command without any pre-configured scope."
+commands.allow = ["compose_pdf_preview"]
+
+[[permission]]
+identifier = "deny-compose-pdf-preview"
+description = "Denies the compose_pdf_preview command without any pre-configured scope."
+commands.deny = ["compose_pdf_preview"]

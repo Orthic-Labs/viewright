@@ -5,7 +5,6 @@ import { pdfDocumentInit, pdfWasmUrl } from "@rightkit/pdf-ui";
 import { recomposePdfPreview } from "./pdfSave";
 import { composePdfPreview } from "../../state/tauriBridge";
 import { logError } from "../../state/diagnostics";
-import { errorMessage } from "../../state/errors";
 import { acquireResource } from "../../app/resourceCensus";
 import type { usePdfEditSession } from "./usePdfEditSession";
 
@@ -256,11 +255,11 @@ export function usePdfPreviewRecompose({
           renderedRef.current.get(n)?.();
           void renderPageRef.current(n);
         }
-      } catch (e) {
+      } catch {
         if (pendingLoadingTaskRef.current === task) pendingLoadingTaskRef.current = null;
         if (task) beginRetirement(task);
         if (isCurrent() && previewSeqRef.current === seq) {
-          logError("pdf-editor:preview", errorMessage(e));
+          logError("pdf-editor:preview");
         }
       }
     },

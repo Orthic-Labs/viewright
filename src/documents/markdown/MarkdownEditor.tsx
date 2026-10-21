@@ -1,5 +1,7 @@
 import type * as React from "react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useDismiss } from "@rightkit/platform-ui/headless";
+import { useSlashMenuEscape } from "./useSlashMenuEscape";
 import { createPortal } from "react-dom";
 import { baseKeymap } from "prosemirror-commands";
 import { history, redo, undo } from "prosemirror-history";
@@ -445,8 +447,7 @@ export function MarkdownEditor({
   useEffect(() => {
     if (!slashMenu) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeSlashMenu(true);
-      else if (event.key === "Enter") {
+      if (event.key === "Enter") {
         // The table size picker owns Enter while focus is inside it.
         if (
           event.target instanceof Element &&
@@ -469,18 +470,23 @@ export function MarkdownEditor({
         }
       }
     };
-    const onMouseDown = (event: MouseEvent) => {
-      const host = slashMenuHostRef.current;
-      if (host && event.target instanceof Node && host.contains(event.target)) return;
-      closeSlashMenu(false);
-    };
     document.addEventListener("keydown", onKeyDown, true);
-    document.addEventListener("mousedown", onMouseDown, true);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown, true);
-      document.removeEventListener("mousedown", onMouseDown, true);
-    };
+    return () => document.removeEventListener("keydown", onKeyDown, true);
   }, [slashMenu, closeSlashMenu]);
+
+  // A press outside closes the menu without returning focus to the editor.
+  useDismiss(() => closeSlashMenu(false), {
+    enabled: slashMenu !== null,
+    escape: false,
+    container: slashMenuHostRef,
+    outside: "mousedown",
+  });
+
+  // Escape closes the menu and returns focus to the editor. It is read on the document in the capture
+  // phase (so a modal that takes it in the window capture phase wins, and it runs above element
+  // handlers): the capture listener delegates to the public `registry.handle`, which matches Escape with
+  // any modifiers, in a text field, during IME composition and when already prevented.
+  useSlashMenuEscape(slashMenu != null, closeSlashMenu);
 
   const createState = useCallback(
     (source: string) =>
@@ -808,15 +814,11 @@ export function MarkdownEditor({
     performance.mark("md:editorView:end");
     performance.measure("md:parse", "md:parse:start", "md:editorView:start");
     performance.measure("md:editorView", "md:editorView:start", "md:editorView:end");
-    logPerf(
-      "md:cold-mount",
-      mountStart,
-      `path=${documentPath ?? "<anon>"}; text=${latestTextRef.current.length}`,
-    );
+    logPerf("md:cold-mount", mountStart);
     // viewer:content:paint — true post-paint marker. rAF×2 ensures the browser has actually
     // committed the EditorView's first DOM to the screen, not just the React tree.
     const cancelContentPaint = scheduleAfterPaint(() => {
-      logEvent("viewer:content:paint", `format=md; path=${documentPath ?? "<anon>"}`);
+      logEvent("viewer:content:paint");
       // Tab-switch latency: warm = this tab had remembered state, cold = first mount.
       try {
         const kind = priorState ? "warm" : "cold";

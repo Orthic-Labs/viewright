@@ -286,9 +286,16 @@ export async function mouseClick(cdp, x, y, options = {}) {
   await mouseOf(cdp).click(x, y, options);
 }
 
+// One wheel at the tracked pointer position (QaMouse.wheel; the pointer does not move). Move first
+// with `mouseMove(cdp, x, y)`. Needs a non-zero delta. Use `mouseWheelAt` when a modifier is needed.
+export async function mouseWheel(cdp, { deltaX = 0, deltaY = 0 } = {}) {
+  await mouseOf(cdp).wheel({ deltaX, deltaY });
+}
+
 // One mouseWheel at (x, y), no preceding mouseMoved; `modifiers` is the CDP mask (Alt 1, Ctrl 2,
-// Meta 4, Shift 8). @rightkit/qa 0.5.1 has no wheelAt (QaMouse.wheel uses the tracked position), so
-// this sends Input.dispatchMouseEvent directly.
+// Meta 4, Shift 8). Kept only for the modifier cases: @rightkit/qa 0.5.2 QaMouse.wheel takes only
+// { deltaX, deltaY } at the tracked position (mouse.d.ts:14-17, 58-61), so this sends
+// Input.dispatchMouseEvent directly.
 export async function mouseWheelAt(cdp, x, y, { deltaX = 0, deltaY = 0, modifiers = 0 } = {}) {
   await sendCommand(stateOf(cdp), "Input.dispatchMouseEvent", {
     type: "mouseWheel",
@@ -320,8 +327,13 @@ export async function mouseDoubleClick(cdp, x, y) {
 // One key press with no text (keyDown then keyUp, same key/code/virtual key/modifiers). `commands`
 // are Blink editing commands (for example ["selectAll"]) sent with the keyDown only.
 // `options` is QaKeyboard.tap's: { key, code, windowsVirtualKeyCode, modifiers, commands }.
-// 0.5.1's QaKeyboard.tap has no `commands`, so keyDown/keyUp are sent as raw Input.dispatchKeyEvent.
+// QaKeyboard.tap (0.5.2) takes no `commands`, so only a call with editing commands is sent as raw
+// Input.dispatchKeyEvent; a commandless tap goes through the owner's QaKeyboard.
 export async function keyTap(cdp, { key, code, windowsVirtualKeyCode, modifiers = 0, commands } = {}) {
+  if (!commands?.length) {
+    await keyboardOf(cdp).tap({ key, code, windowsVirtualKeyCode, modifiers });
+    return;
+  }
   const state = stateOf(cdp);
   const event = { key, code, windowsVirtualKeyCode, modifiers };
   await sendCommand(state, "Input.dispatchKeyEvent", {
@@ -503,10 +515,6 @@ export async function setEmulatedMedia(cdp, options = {}) {
 
 export async function grantPermissions(cdp, permissions, options = {}) {
   await sendCommand(stateOf(cdp), "Browser.grantPermissions", { ...options, permissions });
-}
-
-export async function resetPermissions(cdp) {
-  await sendCommand(stateOf(cdp), "Browser.resetPermissions");
 }
 
 /** Every CDP target (Target.getTargets), for evidence that a click opened no new target. */

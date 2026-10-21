@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-purge-user-paths"
+description = "Enables the purge_user_paths command without any pre-configured scope."
+commands.allow = ["purge_user_paths"]
+
+[[permission]]
+identifier = "deny-purge-user-paths"
+description = "Denies the purge_user_paths command without any pre-configured scope."
+commands.deny = ["purge_user_paths"]

@@ -36,11 +36,11 @@ export function useFormatApis(onPrint: (doc: LoadedDocument | null) => void) {
         void pdfPrint()
           .then((printed) => {
             if (printed) return;
-            logError("print:failed", "pdf");
+            logError("print:failed:pdf");
             toast("Couldn't open print dialog", "error");
           })
-          .catch((e) => {
-            logError("print:failed", `pdf: ${e instanceof Error ? e.message : String(e)}`);
+          .catch(() => {
+            logError("print:failed:pdf");
             toast("Couldn't open print dialog", "error");
           });
         return;
@@ -58,11 +58,8 @@ export function useFormatApis(onPrint: (doc: LoadedDocument | null) => void) {
               );
             }
           })
-          .catch((error) => {
-            logError(
-              "print:failed",
-              `md: ${error instanceof Error ? error.message : String(error)}`,
-            );
+          .catch(() => {
+            logError("print:failed:md");
             toast("Couldn't open print dialog", "error");
           });
         return;

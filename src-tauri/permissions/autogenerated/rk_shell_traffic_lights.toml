@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rk-shell-traffic-lights"
+description = "Enables the rk_shell_traffic_lights command without any pre-configured scope."
+commands.allow = ["rk_shell_traffic_lights"]
+
+[[permission]]
+identifier = "deny-rk-shell-traffic-lights"
+description = "Denies the rk_shell_traffic_lights command without any pre-configured scope."
+commands.deny = ["rk_shell_traffic_lights"]

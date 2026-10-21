@@ -3,6 +3,7 @@
 // and last-opened time. All data is real: recents come from the library DB and open through the
 // existing recent-open path (see mapFileEntry in src/state/library.ts).
 import type { CSSProperties, ReactNode } from "react";
+import { relativeTimeFrom } from "@rightkit/platform-ui";
 import { ClipboardText } from "@phosphor-icons/react/dist/icons/ClipboardText";
 import { FolderOpen } from "@phosphor-icons/react/dist/icons/FolderOpen";
 import { GlobeSimple } from "@phosphor-icons/react/dist/icons/GlobeSimple";
@@ -143,20 +144,13 @@ function StartAction({
   );
 }
 
-/** Compact relative time for the recents row: "just now", minutes, hours, days, then a date. */
+/** Recents row time: the owner's relative text for the first week, then a short date. */
 function recentTimeLabel(openedAt: number | undefined): string | null {
   if (!openedAt) return null;
-  const delta = Date.now() - openedAt;
-  if (delta < 0) return null;
-  const mins = Math.floor(delta / 60_000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}d ago`;
-  const d = new Date(openedAt);
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  if (Date.now() - openedAt >= 7 * 86_400_000) {
+    return new Date(openedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  }
+  return relativeTimeFrom(openedAt);
 }
 
 // Recent row: format icon, file name, the full path (mono, truncated), last-opened time.

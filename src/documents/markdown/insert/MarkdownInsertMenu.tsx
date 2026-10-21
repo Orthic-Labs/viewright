@@ -6,7 +6,8 @@
  * through `core.applyCommand`.
  */
 
-import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useDismiss } from "@rightkit/platform-ui/headless";
 import { useOptionalBlockDrafts } from "../../../app/BlockDraftContext";
 import { Code } from "@phosphor-icons/react/dist/icons/Code";
 import { FlowArrow } from "@phosphor-icons/react/dist/icons/FlowArrow";
@@ -278,12 +279,11 @@ function MarkdownTablePicker({ onSelect, onEscape }: MarkdownTablePickerProps) {
     setColumns(Math.max(1, Math.min(TABLE_PICKER_COLUMNS, nextColumns)));
   };
 
+  // Escape inside the grid closes the picker (bubble phase on the grid, as the handler it replaces).
+  const gridRef = useRef<HTMLDivElement>(null);
+  useDismiss(onEscape, { escapeTarget: gridRef, outside: false, stopPropagation: false, imeGuard: false });
+
   const onGridKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      onEscape();
-      return;
-    }
     let nextRows = rows;
     let nextColumns = columns;
     if (event.key === "ArrowRight") nextColumns++;
@@ -323,6 +323,7 @@ function MarkdownTablePicker({ onSelect, onEscape }: MarkdownTablePickerProps) {
         <span>Arrow keys · Enter</span>
       </div>
       <div
+        ref={gridRef}
         role="grid"
         aria-label="Table dimensions"
         aria-rowcount={TABLE_PICKER_ROWS}

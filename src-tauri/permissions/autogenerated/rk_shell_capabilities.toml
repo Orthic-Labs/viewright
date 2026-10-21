@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rk-shell-capabilities"
+description = "Enables the rk_shell_capabilities command without any pre-configured scope."
+commands.allow = ["rk_shell_capabilities"]
+
+[[permission]]
+identifier = "deny-rk-shell-capabilities"
+description = "Denies the rk_shell_capabilities command without any pre-configured scope."
+commands.deny = ["rk_shell_capabilities"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ocr-available"
+description = "Enables the ocr_available command without any pre-configured scope."
+commands.allow = ["ocr_available"]
+
+[[permission]]
+identifier = "deny-ocr-available"
+description = "Denies the ocr_available command without any pre-configured scope."
+commands.deny = ["ocr_available"]

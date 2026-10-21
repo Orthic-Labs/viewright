@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rk-shell-autostart"
+description = "Enables the rk_shell_autostart command without any pre-configured scope."
+commands.allow = ["rk_shell_autostart"]
+
+[[permission]]
+identifier = "deny-rk-shell-autostart"
+description = "Denies the rk_shell_autostart command without any pre-configured scope."
+commands.deny = ["rk_shell_autostart"]

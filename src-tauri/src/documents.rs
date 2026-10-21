@@ -1,11 +1,10 @@
-use std::collections::HashMap;
 use std::io::Write;
-use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock, Weak};
+use std::path::Path;
+use std::sync::{LazyLock, OnceLock};
 
 use base64::Engine;
 use rightkit_fs::digest::{sha256_bytes, sha256_file_with_len};
-use rightkit_fs::{AtomicWriteOptions, AtomicWriter, FsError};
+use rightkit_fs::{AtomicWriteOptions, FsError, KeyedWriteLocks};
 use serde::Serialize;
 
 const MAX_TEXT_BYTES: u64 = 20 * 1024 * 1024;
@@ -153,35 +152,9 @@ pub struct WriteDocumentResult {
 
 const WRITE_CONFLICT: &str = "write conflict: file changed on disk before save";
 
-static WRITE_LOCKS: OnceLock<Mutex<HashMap<PathBuf, Weak<Mutex<()>>>>> = OnceLock::new();
-
-fn canonical_destination(path: &Path) -> PathBuf {
-    if let Ok(canonical) = std::fs::canonicalize(path) {
-        return canonical;
-    }
-    let parent = path
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    std::fs::canonicalize(parent)
-        .map(|parent| parent.join(path.file_name().map(PathBuf::from).unwrap_or_default()))
-        .unwrap_or_else(|_| path.to_path_buf())
-}
-
-fn destination_write_lock(path: &Path) -> Result<Arc<Mutex<()>>, String> {
-    let key = canonical_destination(path);
-    let locks = WRITE_LOCKS.get_or_init(|| Mutex::new(HashMap::new()));
-    let mut locks = locks
-        .lock()
-        .map_err(|_| "document write lock poisoned".to_string())?;
-    if let Some(lock) = locks.get(&key).and_then(Weak::upgrade) {
-        return Ok(lock);
-    }
-    locks.retain(|_, lock| lock.strong_count() > 0);
-    let lock = Arc::new(Mutex::new(()));
-    locks.insert(key, Arc::downgrade(&lock));
-    Ok(lock)
-}
+/// In-process save locks keyed by destination file (case-folding and aliases of the same file share
+/// one lock), from `rightkit-fs`. A save waits up to the owner's default 30 s for a busy destination.
+static WRITE_LOCKS: LazyLock<KeyedWriteLocks> = LazyLock::new(KeyedWriteLocks::new);
 
 fn source_sha256_path(path: &Path) -> Result<String, String> {
     let too_large = || "text document is too large to save safely".to_string();
@@ -504,7 +477,7 @@ pub(crate) fn copy_document(source: &str, target: &str) -> Result<(), String> {
     })
 }
 
-/// Atomic temp-file write through `rightkit_fs`. `durable: false` adds no directory sync, so a
+/// Atomic temp-file write through `rightkit_fs`, under its per-destination write lock. `durable: false` adds no directory sync, so a
 /// save never gains a post-publish error. The conflict recheck runs in `commit_checked`, after
 /// the crate has synced the temp file and before the replace. Errors keep their old text: the
 /// bare OS error, or [`WRITE_CONFLICT`].
@@ -517,42 +490,43 @@ fn write_atomic(
     if path.file_name().and_then(|name| name.to_str()).is_none() {
         return Err("path has no file name".to_string());
     }
-    let lock = destination_write_lock(path)?;
-    let _guard = lock
-        .lock()
-        .map_err(|_| "document write lock poisoned".to_string())?;
-    if let Some(expected) = expected_source_sha256 {
-        let current = source_sha256_path(path).map_err(|_| WRITE_CONFLICT.to_string())?;
-        if current != expected {
-            return Err(WRITE_CONFLICT.to_string());
-        }
-    }
-    let options = AtomicWriteOptions {
-        durable: false,
-        ..AtomicWriteOptions::default()
-    };
-    // Dropping `writer` before `commit_checked` removes the temp file, so early returns are clean.
-    let mut writer = AtomicWriter::create_with(path, options).map_err(atomic_error)?;
-    write(writer.file_mut()).map_err(|error| error.to_string())?;
-
-    // The check runs after the complete candidate is written and before anything is published, so
-    // the identity comparison is immediately before the atomic replacement. An external writer
-    // during encoding must leave its bytes untouched rather than being overwritten by this save.
-    // `commit_checked` file-syncs the temp before it runs the check, even with `durable: false`
-    // (rightkit-fs atomic.rs, `commit_checked`), so the check reads what is on stable storage and
-    // what `Ok` publishes. A failed check removes the temp file.
-    writer
-        .commit_checked(|_temp| {
-            if let Some(expected) = expected_source_sha256 {
-                let current =
-                    source_sha256_path(path).map_err(|_| std::io::Error::other(WRITE_CONFLICT))?;
-                if current != expected {
-                    return Err(std::io::Error::other(WRITE_CONFLICT));
-                }
+    let saved = WRITE_LOCKS.with_destination(path, |held| -> Result<(), String> {
+        if let Some(expected) = expected_source_sha256 {
+            let current = source_sha256_path(path).map_err(|_| WRITE_CONFLICT.to_string())?;
+            if current != expected {
+                return Err(WRITE_CONFLICT.to_string());
             }
-            Ok(())
-        })
-        .map_err(atomic_error)
+        }
+        let options = AtomicWriteOptions {
+            durable: false,
+            ..AtomicWriteOptions::default()
+        };
+        // Dropping `writer` before `commit_checked` removes the temp file, so early returns are clean.
+        let mut writer = held.atomic_writer(options).map_err(atomic_error)?;
+        write(writer.file_mut()).map_err(|error| error.to_string())?;
+
+        // The check runs after the complete candidate is written and before anything is published, so
+        // the identity comparison is immediately before the atomic replacement. An external writer
+        // during encoding must leave its bytes untouched rather than being overwritten by this save.
+        // `commit_checked` file-syncs the temp before it runs the check, even with `durable: false`
+        // (rightkit-fs atomic.rs, `commit_checked`), so the check reads what is on stable storage and
+        // what `Ok` publishes. A failed check removes the temp file.
+        writer
+            .commit_checked(|_temp| {
+                if let Some(expected) = expected_source_sha256 {
+                    let current = source_sha256_path(path)
+                        .map_err(|_| std::io::Error::other(WRITE_CONFLICT))?;
+                    if current != expected {
+                        return Err(std::io::Error::other(WRITE_CONFLICT));
+                    }
+                }
+                Ok(())
+            })
+            .map_err(atomic_error)
+    });
+    // An error of the lock itself (no usable parent, busy for longer than the wait) reads like any
+    // other failed atomic write.
+    saved.map_err(atomic_error)?
 }
 
 /// The text a failed atomic write reports: the OS error alone, as the local writer did, without

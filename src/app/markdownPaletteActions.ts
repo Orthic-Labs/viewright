@@ -5,6 +5,7 @@ import type { LoadedDocument } from "../documents/types";
 import type { MarkdownExportApi } from "../documents/markdown/export/markdownExportTypes";
 import { saveFileDialog, writeDocument } from "../state/tauriBridge";
 import { errorMessage } from "../state/errors";
+import { writeClipboardText } from "../state/tauriBridge";
 
 const isMarkdownLike = (active: LoadedDocument | null): active is LoadedDocument =>
   !!active && isMarkdownFormat(active?.format);
@@ -122,7 +123,7 @@ export function buildCopyAsMarkdown(active: LoadedDocument | null): (() => void)
             : import("../documents/docx/blankDocx").then((m) => m.base64ToBuffer(content)))
             .then((buf) => import("../documents/docx/docxToMarkdown").then((m) => m.docxBytesToMarkdown(buf)));
     void convert
-      .then((md) => navigator.clipboard.writeText(md))
+      .then((md) => writeClipboardText(md))
       .then(() => toast("Markdown copied", "success"))
       .catch((e) => toast(`Couldn't copy as Markdown: ${errorMessage(e)}`, "error"));
   };

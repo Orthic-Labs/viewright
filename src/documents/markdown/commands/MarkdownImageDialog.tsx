@@ -1,5 +1,7 @@
 import * as React from "react";
 import type { EditorView } from "prosemirror-view";
+import { ModalShell } from "@rightkit/react-shell/react";
+import { DIALOG_SLOTS } from "../../../app/chrome";
 import type { MarkdownDocumentCore } from "../core/MarkdownDocumentCore";
 import {
   altPrefillFromFileName,
@@ -59,13 +61,6 @@ export function MarkdownImageDialog(props: MarkdownImageDialogProps): React.Reac
       else viewRef.current?.focus();
     };
   }, []);
-
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== "Escape") return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (!busy) onClose();
-  };
 
   const handleChooseFile = async (file: File) => {
     const mimeGuess = file.type || mimeFromFileName(file.name) || "";
@@ -203,24 +198,10 @@ export function MarkdownImageDialog(props: MarkdownImageDialogProps): React.Reac
     onClose();
   };
 
-  return React.createElement(
-    "div",
-    {
-      className: "fixed inset-0 z-50 flex items-center justify-center bg-black/40",
-      role: "presentation",
-      onClick: (e) => {
-        if (e.target === e.currentTarget) onClose();
-      },
-    },
-    React.createElement(
+  const body = React.createElement(
       "div",
       {
         ref: dialogRef,
-        role: "dialog",
-        "aria-modal": true,
-        "aria-labelledby": "markdown-image-dialog-title",
-        className: "w-[420px] max-w-[90vw] rounded-lg border border-line bg-panel p-4 shadow-2xl",
-        onKeyDown: handleKeyDown,
         onPaste,
         onDragOver: (e: React.DragEvent) => e.preventDefault(),
         onDrop: onDropFiles,
@@ -379,6 +360,20 @@ export function MarkdownImageDialog(props: MarkdownImageDialogProps): React.Reac
           ),
         ),
       ),
-    ),
+    );
+
+  // The modal shell owns Escape and backdrop dismissal; while an insert is running it refuses both.
+  return (
+    <ModalShell
+      label="Insert image"
+      labelledBy="markdown-image-dialog-title"
+      onClose={onClose}
+      width={420}
+      autoFocus={false}
+      dismissible={!busy}
+      slots={{ overlay: DIALOG_SLOTS.overlay, root: DIALOG_SLOTS.root }}
+    >
+      {body}
+    </ModalShell>
   );
 }

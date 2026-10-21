@@ -8,7 +8,6 @@ import type { PdfCommitResult, PdfEditCommand, PdfPageGraph, PdfSavePlan } from 
 // tauriBridge.ts against the frozen type contract in pdfEditModel.ts.
 import { preparePdfSave, commitPdfSave, qaReloadPdfBytes } from "../../state/tauriBridge";
 import { logError, logEvent } from "../../state/diagnostics";
-import { errorMessage } from "../../state/errors";
 import type { usePdfEditSession } from "./usePdfEditSession";
 import type { usePdfEditor } from "./usePdfEditor";
 
@@ -150,8 +149,8 @@ export function usePdfSavePlan({
         const graph = await editSession.inspectPage(1);
         pageGraphsRef.current.set(1, graph);
         sourceShaRef.current = graph.documentSha256;
-      } catch (e) {
-        logError("pdf-editor:inspect", errorMessage(e));
+      } catch {
+        logError("pdf-editor:inspect");
       }
     }
     // pdf.js warns when saveDocument() is called with empty annotation storage. Native
@@ -169,32 +168,7 @@ export function usePdfSavePlan({
     const annotationSaveState =
       (hasAnnotationEdits ? pdfEditor.serializedAnnotationStateToken() : null) ||
       initialAnnotationState;
-    // Keep native save diagnosis bounded to wire shape: command kinds/pages/byte lengths and
-    // annotation serialization size. Never include source text or document paths.
-    logEvent(
-      "pdf-save:plan-input",
-      JSON.stringify({
-        annotationDirty: hasAnnotationEdits,
-        annotationBytes: annotationPdfBytes.length,
-        commands: sourceCommands.map((command) =>
-          command.kind === "replaceSourceText"
-            ? {
-                kind: command.kind,
-                page: command.locator.page,
-                spanCount: command.locator.spans.length,
-                locatorSha: command.locator.documentSha256.slice(0, 12),
-                beforeBytes: command.before.text.length,
-                afterBytes: command.after.text.length,
-                availableBounds: command.availableBounds,
-              }
-            : {
-                kind: command.kind,
-                page: command.page,
-                textBytes: command.text.length,
-              },
-        ),
-      }),
-    );
+    logEvent("pdf-save:plan-input");
     // `commit_pdf_save` never returns affected pages (tauriBridge.ts's `commitPdfSave` always
     // returns `[]` — the backend result type carries no such field). Derive them locally instead,
     // same rule tauriBridge's own preview path uses, plus every currently visible page when real
@@ -276,10 +250,7 @@ export function usePdfSavePlan({
           reloadRequiredRef.current = true;
           reloadPendingNewerEditsRef.current = true;
           preservedUnsavedEditsRef.current = true;
-          logError(
-            "pdf-editor:reload-required",
-            "Saved revision kept newer in-memory edits; reopen document before another save",
-          );
+          logError("pdf-editor:reload-required:memory-edits");
           setSaveLocked?.(false);
           return { ...result, preservedUnsavedEdits: true };
         }
@@ -326,26 +297,20 @@ export function usePdfSavePlan({
               reloadRequiredRef.current = true;
               reloadPendingNewerEditsRef.current = true;
               preservedUnsavedEditsRef.current = true;
-              logError(
-                "pdf-editor:reload-required",
-                "Saved revision kept newer annotation edits; reopen document before another save",
-              );
+              logError("pdf-editor:reload-required:annotation-edits");
               setSaveLocked?.(false);
               return { ...result, preservedUnsavedEdits: true };
             }
             replaceDocument(fresh, freshTask);
             reloaded = true;
-          } catch (e) {
-            logError("pdf-editor:reload", errorMessage(e));
+          } catch {
+            logError("pdf-editor:reload");
           }
         }
         if (!reloaded) {
           reloadRequiredRef.current = true;
           reloadPendingNewerEditsRef.current = false;
-          logError(
-            "pdf-editor:reload-required",
-            "Saved revision could not reload; reopen document before another save",
-          );
+          logError("pdf-editor:reload-required:reload-failed");
         } else {
           reloadRequiredRef.current = false;
           reloadPendingNewerEditsRef.current = false;
@@ -399,8 +364,8 @@ export function usePdfSavePlan({
       reloadPendingNewerEditsRef.current = false;
       preservedUnsavedEditsRef.current = false;
       return true;
-    } catch (error) {
-      logError("pdf-editor:reload-retry", errorMessage(error));
+    } catch {
+      logError("pdf-editor:reload-retry");
       return false;
     } finally {
       setSaveLocked?.(false);

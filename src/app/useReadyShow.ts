@@ -61,28 +61,28 @@ function showWindow(beforeShow?: () => void | Promise<void>) {
       // between show() and the webview's first paint is themed, never white.
       try {
         await win.setBackgroundColor(currentReaderBackground());
-      } catch (error) {
+      } catch {
         if ("__TAURI_INTERNALS__" in window) {
-          logError("window:background-color-failed", String(error));
+          logError("window:background-color-failed");
         }
       }
       let resizeStartedAt: number | undefined;
       let resizeTimer: number | undefined;
       void win
-        .onResized(({ payload }) => {
+        .onResized(() => {
           resizeStartedAt ??= performance.now();
           window.clearTimeout(resizeTimer);
           resizeTimer = window.setTimeout(() => {
             const startedAt = resizeStartedAt;
             if (startedAt === undefined) return;
-            logPerf("window:resize", startedAt, `${payload.width}x${payload.height}`);
+            logPerf("window:resize", startedAt);
             resizeStartedAt = undefined;
           }, 150);
         })
         .then((unlisten) => window.addEventListener("beforeunload", unlisten, { once: true }))
-        .catch((error) => {
+        .catch(() => {
           if ("__TAURI_INTERNALS__" in window) {
-            logError("window:resize-listener-failed", String(error));
+            logError("window:resize-listener-failed");
           }
         });
       // Caller-supplied pre-reveal step (e.g. the legal gate resizing/centering the window to its
@@ -125,8 +125,8 @@ export function useReadyShow(beforeShow?: () => void | Promise<void>) {
       const serialized = JSON.stringify(next);
       if (serialized === color) return;
       color = serialized;
-      void setNativeBackground().catch((error) => {
-        if (isTauri) logError("window:background-color-failed", String(error));
+      void setNativeBackground().catch(() => {
+        if (isTauri) logError("window:background-color-failed");
       });
     };
     const rootObserver = new MutationObserver(refreshBackground);

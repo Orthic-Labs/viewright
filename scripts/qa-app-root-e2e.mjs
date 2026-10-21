@@ -468,13 +468,13 @@ export async function runAppReadyShowAndTeardown(cdp, navigate) {
       );
       receipts.htmlSurface = { surface, background: await lastBackground(native) };
 
-      // Resize diagnostics: one listener registered; a resize event is logged with its size.
+      // Resize diagnostics: one listener registered; a resize event is logged as a perf entry.
       assert((await native.get("n.listenCount['tauri://resize']")) === 1, "single resize listener");
       await native.emit("tauri://resize", { width: 1920, height: 1080 });
       await waitFor(
         cdp,
         "resize perf logged",
-        `window.vrDiagnostics().some(e=>e.kind==='perf'&&e.msg==='window:resize'&&e.detail.startsWith('1920x1080'))`,
+        `window.vrDiagnostics().some(e=>e.kind==='perf'&&e.event==='window:resize'&&Number.isSafeInteger(e.duration_ms))`,
       );
 
       // Switching the active pane to Markdown re-syncs the native surface to the reader colour.

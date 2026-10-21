@@ -6,7 +6,7 @@ import {
   waitFor,
   insertText,
   mouseMove,
-  mouseWheelAt,
+  mouseWheel,
   evaluateOnNewDocument,
 } from "./qa-browser-functional-helpers.mjs";
 import { workflowActions } from "./qa-workflow-actions.mjs";
@@ -453,7 +453,8 @@ export async function runTextViewStateRestore(cdp, navigate) {
     "wheel point",
     `(()=>{const r=${scroller}.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};})()`,
   );
-  await mouseWheelAt(cdp, at.x, at.y, { deltaX: 0, deltaY: 400 });
+  await mouseMove(cdp, at.x, at.y);
+  await mouseWheel(cdp, { deltaY: 400 });
   await sleep(600);
   const before = await evaluateJson(cdp, "scroll before", scroller + ".scrollTop");
   assert(before > 100, "fixture scrolled");

@@ -4,7 +4,8 @@ import {
   key,
   mouseClick,
   mouseDrag,
-  mouseWheelAt,
+  mouseMove,
+  mouseWheel,
   waitFor,
   waitForAnimationFrames,
 } from "./qa-browser-functional-helpers.mjs";
@@ -344,7 +345,8 @@ export async function runFormatsConsolidation(cdp, navigate) {
     "image bounds before pointer zoom",
     `(() => { const r=document.querySelector(${JSON.stringify(IMAGE)}).getBoundingClientRect(); return {left:r.left,top:r.top,width:r.width,height:r.height}; })()`,
   );
-  await mouseWheelAt(cdp, wheelPoint.x, wheelPoint.y, { deltaY: -120 });
+  await mouseMove(cdp, wheelPoint.x, wheelPoint.y);
+  await mouseWheel(cdp, { deltaY: -120 });
   try {
     await waitFor(
       cdp,

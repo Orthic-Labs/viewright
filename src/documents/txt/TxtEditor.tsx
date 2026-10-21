@@ -102,14 +102,11 @@ export function TextEditor({
       void printDocumentContent({ kind: "plain-text", text: textRef.current })
         .then((printed) => {
           if (printed) return;
-          logError("print:failed", "txt");
+          logError("print:failed:txt");
           toast("Couldn't open print dialog", "error");
         })
-        .catch((error) => {
-          logError(
-            "print:failed",
-            `txt: ${error instanceof Error ? error.message : String(error)}`,
-          );
+        .catch(() => {
+          logError("print:failed:txt");
           toast("Couldn't open print dialog", "error");
         });
     };

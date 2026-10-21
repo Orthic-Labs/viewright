@@ -84,6 +84,9 @@ struct Storage {
     root: AppRoot,
     /// True for a test run, a QA root or a unit test: the folders are not the user's real ones.
     isolated: bool,
+    /// The home folder of an isolated run (resolved once in `prepare`), `None` when the user's real
+    /// home applies.
+    home: Option<PathBuf>,
     #[cfg(not(test))]
     mode: &'static mode::Mode,
 }
@@ -116,10 +119,12 @@ fn resolve_storage() -> Result<Storage, StorageError> {
     // suite. This is a property of the build, not something each test has to remember.
     let suite = Suite::per_run_temp("viewright")?;
     let root = AppRoot::new(&suite, APP.dir_name())?;
+    let home = Some(suite.root().join("home"));
     Ok(Storage {
         _suite: suite,
         root,
         isolated: true,
+        home,
     })
 }
 
@@ -131,6 +136,7 @@ fn resolve_storage() -> Result<Storage, StorageError> {
     let suite = mode::roots(&APP, mode)?.suite;
     let isolated = mode.is_test();
     let root = AppRoot::new(&suite, APP.dir_name())?;
+    let home = resolve_isolated_home(mode)?;
     if !isolated {
         // Before any store can open on the new root. A test run never reads the user's real old
         // folder.
@@ -140,8 +146,42 @@ fn resolve_storage() -> Result<Storage, StorageError> {
         _suite: suite,
         root,
         isolated,
+        home,
         mode,
     })
+}
+
+/// The home folder of an isolated run, resolved once while the app root is settled, or `None` when
+/// the user's real home applies (a release run). Daemon `mode` stays the authority on whether this is
+/// a test run; the published `AppDirs` canonical QA branch (`RIGHTKIT_QA_DATA_DIR` with the runner
+/// binding, validated against the real per-user folders, `RIGHTKIT_QA_HOME` or ViewRight's historical
+/// `RIGHTKIT_VIEWRIGHT_QA_HOME` for a separate bound home) supplies the home. A refused override is an
+/// error, never a fallback to the real home.
+#[cfg(not(test))]
+fn resolve_isolated_home(mode: &mode::Mode) -> Result<Option<PathBuf>, StorageError> {
+    if !mode.is_test() {
+        return Ok(None);
+    }
+    #[cfg(any(feature = "dev-control", feature = "qa-native"))]
+    {
+        use rightkit_fs::app_dirs::{AppDirs, AppId as FsAppId, Options, Os};
+        let app = FsAppId::new("ViewRight")
+            .with_qa_app_id("viewright")
+            .with_legacy_env(None, Some("RIGHTKIT_VIEWRIGHT_QA_HOME"));
+        let opts = Options::new(Os::current())
+            .dev(app_data_namespace() == "ViewRightDev")
+            .qa_overrides(mode.is_test());
+        let dirs = AppDirs::resolve_with_options(app, &opts).map_err(|error| {
+            StorageError::new(format!("ViewRight's test home is refused: {error}"))
+        })?;
+        if dirs.isolated {
+            return Ok(Some(dirs.home));
+        }
+    }
+    // No isolated home: a test run never falls back to a raw path or the real home.
+    Err(StorageError::new(
+        "ViewRight's test run has no isolated home (no validated QA root)",
+    ))
 }
 
 /// True for a test run (the daemon decided test mode) and in a unit-test binary; fails closed to
@@ -192,10 +232,9 @@ fn migrate_legacy(root: &AppRoot, legacy: &Path) -> Result<MigrationOutcome, Sto
 fn real_app_dirs() -> Option<rightkit_fs::app_dirs::AppDirs> {
     use rightkit_fs::app_dirs::{AppDirs, AppId as FsAppId, Options, Os};
     let opts = Options::new(Os::current()).dev(app_data_namespace() == "ViewRightDev");
-    AppDirs::resolve_with(&FsAppId::new("ViewRight").without_org(), &opts, &|key| {
-        std::env::var_os(key)
-    })
-    .ok()
+    // `resolve_with_options` asks the OS for the real known folders first (Windows), then the
+    // environment, as the owner documents; an override variable is never read here (no QA overrides).
+    AppDirs::resolve_with_options(FsAppId::new("ViewRight").without_org(), &opts).ok()
 }
 
 /// The folder that holds the app root, so callers that still join `app_data_namespace()` land on
@@ -217,9 +256,10 @@ pub(crate) fn data_local_dir() -> Option<PathBuf> {
     root_parent()
 }
 
-/// The cache folder Tauri's HTTP plugin uses: the shell's user cache root, or a folder inside the
+/// The cache folder the startup repair prepares: the shell's user cache root, or a folder inside the
 /// app root when the run is isolated (test mode, QA root, unit test), so those never touch the
-/// real cache.
+/// real cache. Tauri's HTTP plugin itself writes to Tauri's `app_cache_dir()` regardless of this
+/// answer, so a test-mode run does not register the plugin (see `run()` in `lib.rs`).
 pub(crate) fn cache_dir() -> Option<PathBuf> {
     let storage = storage().as_ref().ok()?;
     if storage.isolated {
@@ -229,29 +269,11 @@ pub(crate) fn cache_dir() -> Option<PathBuf> {
     }
 }
 
-/// The home folder of an isolated run, or `None` when the user's real home applies. Under test
-/// mode: the named QA home, else `<test root>/home`.
-fn isolated_home(storage: &Storage) -> Option<PathBuf> {
-    #[cfg(test)]
-    {
-        Some(storage._suite.root().join("home"))
-    }
-    #[cfg(not(test))]
-    {
-        let test_root = storage.mode.test_root()?;
-        Some(
-            rightkit_daemon::test_selector!(storage.mode, "RIGHTKIT_VIEWRIGHT_QA_HOME")
-                .map(PathBuf::from)
-                .unwrap_or_else(|| test_root.path().join("home")),
-        )
-    }
-}
-
 /// The user's home folder, for the sidebar's Locations. Never the real home under test.
 pub(crate) fn home_dir() -> Option<PathBuf> {
     let storage = storage().as_ref().ok()?;
-    match isolated_home(storage) {
-        Some(home) => Some(home),
+    match &storage.home {
+        Some(home) => Some(home.clone()),
         None => dirs::home_dir(),
     }
 }
@@ -260,7 +282,7 @@ pub(crate) fn home_dir() -> Option<PathBuf> {
 /// closed: when the root could not be settled it answers true, so the real home is never listed.
 pub(crate) fn home_is_isolated() -> bool {
     match storage().as_ref() {
-        Ok(storage) => isolated_home(storage).is_some(),
+        Ok(storage) => storage.home.is_some(),
         Err(_) => true,
     }
 }
