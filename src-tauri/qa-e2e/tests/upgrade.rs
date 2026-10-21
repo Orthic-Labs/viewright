@@ -40,7 +40,9 @@ const SQLITE_TIMEOUT: Duration = Duration::from_secs(30);
 
 const FAIL: Fail = Fail {
     label: "upgrade",
-    state_js: None,
+    state_js: Some(
+        r#"return JSON.stringify({tabs: [...document.querySelectorAll('[data-vr-tab-path]')].map(e => e.getAttribute('data-vr-tab-path') + ':' + e.getAttribute('aria-selected')), diagnostics: (window.vrDiagnosticsText ? window.vrDiagnosticsText() : 'no vrDiagnosticsText').slice(-2000)})"#,
+    ),
 };
 
 fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
@@ -289,7 +291,7 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
 
     // c. The app still works: the document is the active tab and its text is on screen.
     ctl.wait_eval(&active_tab_ends_with("/docs/a.md"), Duration::from_secs(90))
-        .unwrap_or_else(|e| fail(&ctl, &ws, sc, "a.md tab active", &e.0));
+        .unwrap_or_else(|e| fail(&ctl, &ws, sc, &format!("[{label}] a.md tab active"), &e.0));
     ctl.wait_eval(
         "return (document.querySelector('[data-vr-content-plane]')?.innerText ?? '').includes('Alpha')",
         Duration::from_secs(60),
