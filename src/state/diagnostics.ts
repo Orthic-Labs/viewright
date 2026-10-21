@@ -23,6 +23,7 @@ const DIAGNOSTIC_EVENTS = [
   "window:unhandledrejection",
   "layout:resize-observer-loop",
   "tauri:event-listener-teardown",
+  "settings:marker-write-failed",
   "legal-gate:resize-failed",
   "legal-gate:fullscreen-exit-failed",
   "legal-gate:unmaximize-failed",

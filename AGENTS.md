@@ -73,11 +73,11 @@ Say "done" only when each requested state is proven, and "independently reviewed
 - Parallelize edits, never builds: agents edit disjoint files in the primary checkout on `main`; no worktree, clone or branch; only the owner chat builds, tests or runs cargo (hook-enforced); an idle lane with open issues is a failure. Never create or fork a chat without express approval from Adrian; context limits, goals & handoffs do not grant approval.
 - Run one build per app per host, dev profile & incremental, from the primary checkout; never cold/non-dev. Public Orthic-Labs repos build on CI from `main`, private apps locally. RustRight (private, `bogusyogi/rustright`) has no CI: it is built, tested & signed locally on each host, dev profile, first in both brokers' queues.
 - Track Adrian's requests as GitHub issues in the owning repo, check your open issues every turn & close only with evidence (`docs/rules/issue-workflow.md`).
-- Assign one integration owner per repository; only it changes HEAD, index, receipts, or remote. Keep products as ignored nested checkouts, never gitlinks. Preserve a canonical commit or content-addressed patch before archive; exempt read-only tasks.
-- Lead with outcome, keep replies brief, & omit forced closing filler; never fabricate quotes, statistics, testimonials, stories, or evidence.
+- Assign one integration owner per repository; only it changes HEAD, index, receipts, or remote. Keep products as ignored nested checkouts, never gitlinks. Preserve a canonical commit or content-addressed patch before archive.
+- Lead with outcome, keep replies brief, & omit forced closing filler; never fabricate quotes, statistics, or evidence.
 - Open real visual artifacts for Adrian's approval; deliver docs & reports as Markdown; publish Artifact pages only on his request.
-- ETA: agentic critical-path wall clock only; forbid human/engineer days, ranges, & serial lane sums.
-- Create process files only when Adrian or protocol requires them; else use chat & execution output. Keep plans proportional; line-rate maps only for contracts.
+- ETA: agentic critical-path wall clock only; forbid human/engineer days, ranges, & serial lane sums. Never quote or relay hour/day effort for agent work; state scope, risk & who must act, then do it.
+- Create process files only when Adrian or protocol requires them; else use chat & execution output.
 - On ceiling breach, Arcane emits `BUDGET_STOP`; reduce or redo first. Authenticated waits pause active time; user retry & build caps persist across agents & retries.
 - Delegate hands-on work to `legion:alchemist` (Haiku/Luna); use `legion:alchemist-specialist` (Sonnet/Sol 6.1) only when a mistake would still compile but be wrong or unsafe (security, signing, entitlements, privileged code, OS frameworks, spec-bound protocols) or after one failed attempt. Sentry uses Haiku/Luna; Sage & Oracle Opus/Sol unless Adrian picks a reviewer. Council models live in `legion/src/config/model-tiers.json`.
 

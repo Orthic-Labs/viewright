@@ -26,6 +26,10 @@ export interface SettingsBackendDeps {
   migrateStored?(raw: string): string | null;
   readCache(): string | null;
   writeCache(values: SettingsValues): void;
+  /** Called when the marker write failed for a reason other than a conflict (the load still
+   *  succeeds). Called once per distinct error, not on every retry. Carries no error text: the
+   *  caller records a static label only. */
+  reportMarkerWriteFailure?(error: unknown): void;
 }
 
 /** Thrown for a stale `expectedRevision`; `code` is the one the settings store retries on. */
@@ -63,6 +67,7 @@ export function createSettingsBackend(
   let revision = 0;
   let hydration: Promise<void> | null = null;
   let hydrated = false;
+  const reportedFailures = new Set<string>();
 
   const adopt = (raw: string, committedRevision: number) => {
     current = deps.migrate(raw);
@@ -82,8 +87,14 @@ export function createSettingsBackend(
     } catch (error) {
       if (isNativeConflict(error)) return;
       // Not a conflict (read-only folder, locked file, disk full): the migrated values stay in
-      // memory, the load still succeeds, and the next load retries. Seed writes and patches still throw.
-      console.warn("settings: could not persist migration markers; will retry on next load", error);
+      // memory, the load still succeeds, and the next load retries. Seed writes and patches still
+      // throw. Reported once per distinct failure so a persistent one does not repeat on every load.
+      const code = (error as { code?: unknown } | null)?.code;
+      const key = typeof code === "string" ? `code:${code}` : `msg:${String((error as Error)?.message ?? error)}`;
+      if (!reportedFailures.has(key)) {
+        reportedFailures.add(key);
+        deps.reportMarkerWriteFailure?.(error);
+      }
     }
   };
 

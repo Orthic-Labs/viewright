@@ -51,18 +51,33 @@ describe("settings backend migration markers", () => {
   });
 
   it("keeps migrated values and retries next load when the marker write fails", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const report = vi.fn();
     const write = vi.fn(async () => {
       throw new Error("disk full");
     });
-    const backend = createSettingsBackend(deps({ write }));
+    const backend = createSettingsBackend(deps({ write, reportMarkerWriteFailure: report }));
     const snapshot = await backend.load();
     expect(snapshot.values).toMatchObject({ a: 1, marker: true });
-    expect(warn).toHaveBeenCalled();
+    expect(report).toHaveBeenCalledTimes(1);
     expect(write).toHaveBeenCalledTimes(1);
     await backend.load();
     expect(write).toHaveBeenCalledTimes(2);
+    // The same failure is reported once, not on every retry.
+    expect(report).toHaveBeenCalledTimes(1);
     await expect(backend.patch({ b: 2 }, 7)).rejects.toThrow("disk full");
-    warn.mockRestore();
+  });
+
+  it("reports a different marker write failure again", async () => {
+    const report = vi.fn();
+    let n = 0;
+    const write = vi.fn(async () => {
+      n += 1;
+      throw new Error(n === 1 ? "disk full" : "read-only folder");
+    });
+    const backend = createSettingsBackend(deps({ write, reportMarkerWriteFailure: report }));
+    await backend.load();
+    await backend.load();
+    await backend.load();
+    expect(report).toHaveBeenCalledTimes(2);
   });
 });

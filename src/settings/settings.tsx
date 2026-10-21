@@ -23,6 +23,7 @@ import {
   type ThemePreset,
 } from "./themes";
 import { fontStackFor } from "./fonts";
+import { logError } from "../state/diagnostics";
 import { createSettingsBackend } from "./settingsBackend";
 
 export interface Settings {
@@ -445,6 +446,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
           migrateStored,
           readCache: readBootCache,
           writeCache: writeBootCache,
+          // A static label only (never the error text): the failure is in the diagnostics export.
+          reportMarkerWriteFailure: () => logError("settings:marker-write-failed"),
         },
         values,
       );
