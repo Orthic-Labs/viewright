@@ -1,3 +1,13 @@
+//! The Windows print-preview child window and the payload it prints.
+//!
+//! "Print" on Windows renders the document's print-only host in this separate window and then asks
+//! WebView2 for its print preview (`rk_shell_print`, the shell's print), so the preview shows the
+//! whole document and none of the app UI. The shell opens the window (`windows::open` with a
+//! `WindowSpec`: parent, hidden start, resizable, shadow, taskbar); this file keeps the parts it
+//! has no counterpart for: the payload hand-off (`take_print_preview_payload`) and the modal
+//! behaviour (parent disabled while the preview is open, re-enabled and refocused when it closes).
+//! See `docs/rightkit-exceptions/M1.md` (`b2-print-preview-window`).
+
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PrintPreviewPayload {
@@ -47,53 +57,61 @@ fn create_windows_print_preview(
     window: tauri::WebviewWindow,
     payload: PrintPreviewPayload,
 ) -> Result<bool, String> {
+    use rightkit_tauri_shell::windows::WindowSpec;
     use std::sync::{
         atomic::{AtomicBool, Ordering},
         Arc,
     };
     use tauri::{Manager, WindowEvent};
 
-    if let Some(existing) = app.get_webview_window("print-preview") {
+    const LABEL: &str = "print-preview";
+
+    if let Some(existing) = app.get_webview_window(LABEL) {
         let _ = existing.destroy();
     }
 
     *payload_slot().lock().map_err(|error| error.to_string())? = Some(payload);
+    let clear_payload = || {
+        if let Ok(mut slot) = payload_slot().lock() {
+            *slot = None;
+        }
+    };
 
     let scale = window.scale_factor().map_err(|error| error.to_string())?;
     let parent_size = window
         .inner_size()
         .map_err(|error| error.to_string())?
         .to_logical::<f64>(scale);
-    let width = (parent_size.width - 96.0).max(1.0);
-    let height = (parent_size.height - 112.0).max(1.0);
 
-    // The shared shell builder carries the window policy (popup handling, frameless chrome,
-    // hidden until shown); the native builder methods below add the print-preview specifics. The
-    // window is owned by `window` (stays above it, closes with it) and stays hidden until the
-    // preview page has loaded and shows itself.
-    let builder = rightkit_tauri_shell::windows::builder(
+    // Owned by `window` (stays above it, closes with it) and hidden until the preview page has
+    // loaded and shows itself.
+    let opened = rightkit_tauri_shell::windows::open(
         &app,
-        "print-preview",
-        tauri::WebviewUrl::App("index.html?viewright-print-preview=1".into()),
-    )
-    .title("ViewRight Print")
-    .inner_size(width, height)
-    .center()
-    .decorations(true)
-    .resizable(true)
-    .skip_taskbar(true)
-    .shadow(true)
-    .visible(false)
-    .parent(&window)
-    .map_err(|error| error.to_string())?;
-
-    let preview = match builder.build() {
-        Ok(preview) => preview,
+        &WindowSpec {
+            label: LABEL.to_string(),
+            title: Some("ViewRight Print".to_string()),
+            path: Some("index.html?viewright-print-preview=1".to_string()),
+            width: Some((parent_size.width - 96.0).max(1.0)),
+            height: Some((parent_size.height - 112.0).max(1.0)),
+            center: Some(true),
+            decorations: Some(true),
+            resizable: Some(true),
+            skip_taskbar: Some(true),
+            shadow: Some(true),
+            visible: Some(false),
+            parent: Some(window.label().to_string()),
+            ..WindowSpec::default()
+        },
+    );
+    let preview = match opened.map(|label| app.get_webview_window(&label)) {
+        Ok(Some(preview)) => preview,
+        Ok(None) => {
+            clear_payload();
+            return Err("Print preview window was not created".to_string());
+        }
         Err(error) => {
-            *payload_slot()
-                .lock()
-                .map_err(|lock_error| lock_error.to_string())? = None;
-            return Err(error.to_string());
+            clear_payload();
+            return Err(error);
         }
     };
 
@@ -113,9 +131,7 @@ fn create_windows_print_preview(
 
     if let Err(error) = window.set_enabled(false) {
         let _ = preview.destroy();
-        *payload_slot()
-            .lock()
-            .map_err(|lock_error| lock_error.to_string())? = None;
+        clear_payload();
         return Err(error.to_string());
     }
 

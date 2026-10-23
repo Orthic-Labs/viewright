@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rightkit-preview-revoke"
+description = "Enables the rightkit_preview_revoke command without any pre-configured scope."
+commands.allow = ["rightkit_preview_revoke"]
+
+[[permission]]
+identifier = "deny-rightkit-preview-revoke"
+description = "Denies the rightkit_preview_revoke command without any pre-configured scope."
+commands.deny = ["rightkit_preview_revoke"]

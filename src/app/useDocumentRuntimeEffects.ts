@@ -204,7 +204,7 @@ export function useDocumentRuntimeEffects({
         // catch only marks the rejection handled until it is awaited in the restore try/catch.
         const sessionLoad = restoreFiles ? loadSession() : null;
         sessionLoad?.catch(() => {});
-        // Register BEFORE `initial_open_paths`: that native command atomically marks the renderer
+        // Register BEFORE `rk_shell_open_paths_ready`: that shell command atomically marks the renderer
         // ready and drains paths queued by argv/macOS RunEvent::Opened. Once it returns, Rust may
         // emit future paths immediately, so installing this listener afterward would leave a small
         // but real startup window where Finder/second-instance opens disappear.

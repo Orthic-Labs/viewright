@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rightkit-preview-register"
+description = "Enables the rightkit_preview_register command without any pre-configured scope."
+commands.allow = ["rightkit_preview_register"]
+
+[[permission]]
+identifier = "deny-rightkit-preview-register"
+description = "Denies the rightkit_preview_register command without any pre-configured scope."
+commands.deny = ["rightkit_preview_register"]

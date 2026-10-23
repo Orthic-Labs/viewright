@@ -1,12 +1,21 @@
-use rightkit_logs::{
-    cap_batch, collect_diagnostics, AsyncWriter, BundleMetadata, CollectionPolicy,
-    DiagnosticsBundle, EventRecord, JsonlStore, Level, LogSource, RedactionPolicy,
-    DEFAULT_BATCH_CAP,
-};
+//! ViewRight's native diagnostics log. The renderer commands (`rightkit_logs_write|collect|clear`
+//! and `rightkit_crash_window_error`) are the shell's (`rightkit-tauri-shell` 0.5.0, features `logs`
+//! and `host-services` + `crash`); this module owns only what the app decides: where the log lives,
+//! the diagnostics gate, and the native `record*` helpers.
+//!
+//! There is one runtime. Once `install` has run (in `setup`), native records go through the
+//! shell's managed `LogsRuntime` (the same store, writer and gate the renderer commands use). Before
+//! that, the panic hook and the startup errors have no Tauri app to hold a runtime, so they append
+//! synchronously to the same file under the same persisted diagnostics gate.
+use rightkit_logs::{EventRecord, JsonlStore, Level};
+use rightkit_tauri_shell::host::{CrashHostService, HostServicesBuilder, ServiceTrust};
+use rightkit_tauri_shell::logs_commands::{self, LogsConfig, LogsRuntime};
 use serde_json::{json, Value};
 use std::path::PathBuf;
-use std::sync::{Arc, LazyLock};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{LazyLock, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tauri::{AppHandle, Manager, Wry};
 
 use crate::app_paths::app_data_namespace;
 
@@ -33,52 +42,83 @@ fn now_ms() -> i64 {
         .unwrap_or(0)
 }
 
-/// Bundles drop these keys' values on top of the shared redaction defaults.
-fn collection_policy() -> CollectionPolicy {
-    let mut policy = CollectionPolicy::default();
-    for fragment in ["path", "url", "html", "query", "text"] {
-        policy
-            .redaction
-            .additional_key_fragments
-            .insert(fragment.to_string());
-    }
-    policy
+/// The app handle, set once the shell runtime is installed. Until then native records take the
+/// early path below.
+static APP: OnceLock<AppHandle<Wry>> = OnceLock::new();
+
+/// Gate for the early (pre-`setup`) path. Read once from the persisted settings on first use, so an
+/// "off" choice survives relaunch before any native event is written.
+static EARLY_ENABLED: LazyLock<AtomicBool> =
+    LazyLock::new(|| AtomicBool::new(load_persisted_enabled()));
+
+/// Early-path store over the same file the shell runtime appends to.
+static EARLY_STORE: LazyLock<JsonlStore> =
+    LazyLock::new(|| JsonlStore::new(log_path(), MAX_LOG_BYTES));
+
+/// The shell runtime, once installed.
+fn runtime() -> Option<tauri::State<'static, LogsRuntime>> {
+    APP.get()?.try_state::<LogsRuntime>()
 }
 
-/// The one store behind the native `record*` helpers and the renderer commands.
-static STORE: LazyLock<Arc<JsonlStore>> =
-    LazyLock::new(|| Arc::new(JsonlStore::new(log_path(), MAX_LOG_BYTES)));
+/// Create the shell's logs runtime for this app and make native records use it. Call once in
+/// `setup`, before the first native record that should go through the writer. The runtime's gate
+/// starts from the persisted diagnostics choice.
+pub fn install(app: &AppHandle<Wry>) -> Result<(), String> {
+    let mut config = LogsConfig::new("ViewRight", env!("CARGO_PKG_VERSION"), log_path());
+    config.build = if cfg!(debug_assertions) {
+        "debug"
+    } else {
+        "release"
+    }
+    .to_string();
+    config.max_file_bytes = MAX_LOG_BYTES;
+    config.queue_capacity = WRITER_QUEUE;
+    // The shell's suite fragments are path, root, url, query, text, output; keep ViewRight's
+    // earlier `html` fragment so a bundle never carries a document body field.
+    config
+        .redaction
+        .additional_key_fragments
+        .insert("html".to_string());
+    logs_commands::install(app, config).map_err(|error| error.to_string())?;
+    if let Some(runtime) = app.try_state::<LogsRuntime>() {
+        runtime.set_recording(EARLY_ENABLED.load(Ordering::Relaxed));
+    }
+    let _ = APP.set(app.clone());
+    Ok(())
+}
 
-/// Native events go through the shared background writer. The persisted "diagnostics" setting is
-/// read once, on first use, so an "off" choice survives relaunch before any native event is written.
-/// `None` only when the writer thread could not start; recording then does nothing.
-static WRITER: LazyLock<Option<AsyncWriter>> = LazyLock::new(|| {
-    let writer = AsyncWriter::spawn(Arc::clone(&STORE), WRITER_QUEUE).ok()?;
-    writer.set_recording(load_persisted_enabled());
-    Some(writer)
-});
+/// Register the caller policy of the shell's log and renderer-crash commands: the main window only
+/// (the only window whose capability grants them). Add to the one `HostServices` builder.
+pub fn register_host_services(builder: HostServicesBuilder) -> HostServicesBuilder {
+    builder
+        .logs(ServiceTrust::for_labels(["main"]))
+        .crash(
+            ServiceTrust::for_labels(["main"]),
+            CrashHostService::new(crash_config()),
+        )
+}
 
 /// Update the native logging gate after renderer settings mirror writes. Startup reads the same
 /// persisted mirror before first native event, so off survives relaunch.
 pub fn set_enabled(enabled: bool) {
-    if let Some(writer) = WRITER.as_ref() {
-        writer.set_recording(enabled);
+    EARLY_ENABLED.store(enabled, Ordering::Relaxed);
+    if let Some(runtime) = runtime() {
+        runtime.set_recording(enabled);
     }
 }
 
-fn recording() -> bool {
-    WRITER.as_ref().is_some_and(AsyncWriter::recording)
-}
-
 fn append(event: EventRecord) {
-    let Some(writer) = WRITER.as_ref() else {
+    if let Some(runtime) = runtime() {
+        let is_error = event.level == Level::Error;
+        if runtime.writer().append(event) && is_error {
+            // Error records come from startup failures and panic hooks that may abort the process
+            // next; wait briefly so they reach the file.
+            runtime.flush(Duration::from_millis(250));
+        }
         return;
-    };
-    let is_error = event.level == Level::Error;
-    if writer.append(event) && is_error {
-        // Error records come from startup failures and panic hooks that may abort the process
-        // next; wait briefly so they reach the file.
-        writer.flush(Duration::from_millis(250));
+    }
+    if EARLY_ENABLED.load(Ordering::Relaxed) {
+        let _ = EARLY_STORE.append(&event);
     }
 }
 
@@ -93,9 +133,9 @@ pub fn record_detail(event: impl Into<String>, level: Level, detail: impl Into<S
     append(EventRecord::new(now_ms(), level, event).with_field("detail", json!(detail.into())));
 }
 
-/// The one crash configuration: `lib.rs` installs the panic hook with it and the renderer command
-/// below records window errors through it, so both paths share the scrub and the log sink. Only
-/// the message and location reach the log: no backtrace, stack, thread or process id.
+/// The one crash configuration: `lib.rs` installs the panic hook with it and the shell's renderer
+/// crash service records window errors through it, so both paths share the scrub and the log sink.
+/// Only the message and location reach the log: no backtrace, stack, thread or process id.
 pub fn crash_config() -> rightkit_crash::CrashConfig {
     rightkit_crash::CrashConfig::new(
         "ViewRight",
@@ -125,77 +165,4 @@ pub fn crash_config() -> rightkit_crash::CrashConfig {
         };
         record_detail(event, Level::Error, detail);
     })
-}
-
-static WINDOW_CRASH: LazyLock<(rightkit_crash::CrashConfig, rightkit_crash::WindowErrorGate)> =
-    LazyLock::new(|| (crash_config(), rightkit_crash::WindowErrorGate::default()));
-
-/// Renderer `error` / `unhandledrejection` reports from `installWindowCrashCapture`
-/// (`@rightkit/logs`). The crate bounds, scrubs and rate-limits again: the webview is untrusted.
-#[tauri::command]
-pub fn rightkit_crash_window_error(report: rightkit_crash::WindowErrorReport) {
-    let (config, gate) = &*WINDOW_CRASH;
-    rightkit_crash::record_window_error(config, gate, &report);
-}
-
-/// Renderer batch: redact, cap with the shared `logs_dropped` marker, append in order.
-#[tauri::command]
-pub fn rightkit_logs_write(events: Vec<Value>) -> Result<(), String> {
-    if !recording() {
-        return Ok(());
-    }
-    let redaction = RedactionPolicy::default();
-    let mut records = Vec::with_capacity(events.len());
-    for mut value in events {
-        redaction.redact_value(&mut value);
-        let record: EventRecord = serde_json::from_value(value)
-            .map_err(|error| format!("invalid diagnostic event: {error}"))?;
-        records.push(record);
-    }
-    for record in cap_batch(records, DEFAULT_BATCH_CAP) {
-        STORE
-            .append(&record)
-            .map_err(|error| format!("write diagnostic log: {error}"))?;
-    }
-    Ok(())
-}
-
-#[tauri::command]
-pub fn rightkit_logs_collect() -> DiagnosticsBundle {
-    if let Some(writer) = WRITER.as_ref() {
-        writer.flush(Duration::from_millis(500));
-    }
-    collect_diagnostics(
-        &[LogSource::new("app", STORE.path())],
-        BundleMetadata {
-            app_name: "ViewRight".to_string(),
-            app_version: env!("CARGO_PKG_VERSION").to_string(),
-            build: if cfg!(debug_assertions) {
-                "debug"
-            } else {
-                "release"
-            }
-            .to_string(),
-            os: std::env::consts::OS.to_string(),
-            settings: json!({}),
-        },
-        &collection_policy(),
-    )
-}
-
-#[tauri::command]
-pub fn rightkit_logs_clear() -> Result<(), String> {
-    // Clear only after the queue is drained: a record still queued would land after the clear and
-    // the user would see a log that was reported erased. A failed drain keeps the log and says so.
-    if let Some(writer) = WRITER.as_ref() {
-        if !writer.flush(Duration::from_millis(500)) {
-            return Err(
-                "clear diagnostic logs: pending diagnostic events could not be written first; the log was kept"
-                    .to_string(),
-            );
-        }
-    }
-    STORE
-        .clear()
-        .map_err(|error| format!("clear diagnostic logs: {error}"))
 }

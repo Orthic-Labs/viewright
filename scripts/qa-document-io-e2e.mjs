@@ -182,7 +182,7 @@ export async function runDocumentPrintOutcomes(cdp, navigate) {
 
     // TXT: full text printed as escaped wrapping content, native print command invoked once.
     await ui.shortcut("p");
-    await waitFor(cdp, "native print command", `${hostCount("print_current_webview")}===1`);
+    await waitFor(cdp, "native print command", `${hostCount("rk_shell_print")}===1`);
     const printed = await evaluateJson(
       cdp,
       "txt print host",
@@ -222,7 +222,7 @@ export async function runDocumentPrintOutcomes(cdp, navigate) {
 
     // Windows omits afterprint: printing a second format replaces stale content (one host only).
     await ui.shortcut("p");
-    await waitFor(cdp, "second native print", `${hostCount("print_current_webview")}===3`);
+    await waitFor(cdp, "second native print", `${hostCount("rk_shell_print")}===3`);
     // Open the Markdown file through the native open dialog path, then print it.
     await evaluateJson(cdp, "dialog path", `(window.__nativeHost.dialogPath = ${q(md)}, true)`);
     await ui.shortcut("o");
@@ -508,7 +508,7 @@ export async function runDocumentPrintWindowsPreview(cdp, navigate) {
       "preview payload",
       `({
         html: window.__nativeHost.lastPreview.html,
-        nativePrints: window.__nativeHost.count("print_current_webview"),
+        nativePrints: window.__nativeHost.count("rk_shell_print"),
         state: ${hostState},
       })`,
     );

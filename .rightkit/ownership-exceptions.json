@@ -20,7 +20,7 @@
       "capability": "desktop-shell",
       "package": "rightkit-tauri-shell",
       "path": "src-tauri/src/lib.rs",
-      "reason": "on_window_event drag-drop routing and mac_pdf_view cleanup; shell handles no DragDrop. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b3-window-drag-drop",
+      "reason": "on_window_event drag-drop routing; shell handles no DragDrop. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b3-window-drag-drop",
       "owner": "viewright",
       "date": "2026-10-19"
     },
@@ -29,14 +29,6 @@
       "package": "rightkit-tauri-shell",
       "path": "src-tauri/src/commands/external.rs",
       "reason": "Broker-checked reveal command; shell exposes no reveal command. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b4-reveal-in-file-explorer",
-      "owner": "viewright",
-      "date": "2026-10-19"
-    },
-    {
-      "capability": "desktop-shell",
-      "package": "rightkit-tauri-shell",
-      "path": "src-tauri/src/commands/mac_associations",
-      "reason": "Default-app association read/write and OS settings deep link; shell has none. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b5-file-associations",
       "owner": "viewright",
       "date": "2026-10-19"
     },
@@ -139,10 +131,10 @@
     {
       "capability": "desktop-shell",
       "package": "rightkit-tauri-shell",
-      "path": "src-tauri/src/commands/dialogs.rs",
-      "reason": "PendingOpenPaths queue of OS-opened file paths until renderer ready; shell queue is deep-link only. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#m1-open-path-queue",
+      "path": "src-tauri/src/app_lifecycle.rs",
+      "reason": "Residue after adopting shell open_paths and associations: installer --prepare-setup second-launch signal without showing the window, and macOS foreground activation on open-document. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#m1-open-path-queue",
       "owner": "viewright",
-      "date": "2026-10-19"
+      "date": "2026-10-23"
     },
     {
       "capability": "structured-logging",

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rk-shell-associations-set"
+description = "Enables the rk_shell_associations_set command without any pre-configured scope."
+commands.allow = ["rk_shell_associations_set"]
+
+[[permission]]
+identifier = "deny-rk-shell-associations-set"
+description = "Denies the rk_shell_associations_set command without any pre-configured scope."
+commands.deny = ["rk_shell_associations_set"]

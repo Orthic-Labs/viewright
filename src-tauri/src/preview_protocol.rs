@@ -1,41 +1,34 @@
-//! `viewright-preview://` — the origin that serves preview documents (MDX preview, interactive
-//! HTML) to their sandboxed iframes.
+//! `viewright-preview://` policy: the document kinds ViewRight previews and the response policy each
+//! one is served under.
 //!
-//! # Why this exists
+//! The store, the token rules, the scheme handler and the `rightkit_preview_*` commands are
+//! `rightkit-tauri-shell` 0.5.0 (`preview`, feature `host-services`). This file keeps only what the
+//! app decides: the kind-to-CSP map, the store limits and which window may register documents.
+//!
+//! # Why a separate origin
 //!
 //! A `srcdoc` iframe inherits the embedding window's CSP, so previewing user content that needs
-//! `'unsafe-eval'` (MDX) or remote `http(s)` scripts (interactive HTML) forced the *main* window to
-//! allow both. Serving each preview from its own scheme gives it its own response CSP and leaves
-//! the main window strict (see `tauri.conf.json`).
-//!
-//! # Security model
-//!
-//! * Content is registered by the parent webview under an unguessable one-time token (256 random
-//!   bits, hex) and is served ONLY by that token. Never by file path; nothing here touches disk.
-//! * The parent revokes the token when the frame unmounts or its document closes. A revoked or
-//!   unknown token answers 404 and never becomes valid again (tokens are never reused).
-//! * Each response carries its own narrowly scoped `Content-Security-Policy` header chosen by the
-//!   registered [`PreviewKind`], not by the content, so a document cannot widen its own policy.
-//! * The iframe keeps `sandbox="allow-scripts"` (never `allow-same-origin`), so the document runs
-//!   in an opaque origin and cannot reach the app, IPC, or the parent DOM.
-//! * Registration is bounded in per-document size, total size and entry count.
+//! `'unsafe-eval'` (MDX) or remote `http(s)` scripts (interactive HTML) would force the *main* window
+//! to allow both. Serving each preview from its own scheme gives it its own response CSP and leaves
+//! the main window strict (see `tauri.conf.json`). The iframe keeps `sandbox="allow-scripts"` (never
+//! `allow-same-origin`), so the document runs in an opaque origin and cannot reach the app or IPC.
 
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
-use serde::Deserialize;
-use tauri::http::{header, Method, Request, Response, StatusCode};
-use tauri::State;
+use rightkit_tauri_shell::host::ServiceTrust;
+use rightkit_tauri_shell::preview::{PreviewLimits, PreviewService, PreviewStore, MAX_TTL};
+use rightkit_tauri_shell::ShellError;
 
-/// Largest single registered document.
-pub const MAX_PREVIEW_BYTES: usize = 64 * 1024 * 1024;
-/// Largest sum of all live registered documents.
-pub const MAX_TOTAL_BYTES: usize = 256 * 1024 * 1024;
-/// Most live registrations at once.
-pub const MAX_PREVIEWS: usize = 64;
+/// The custom scheme (`http://viewright-preview.localhost/<token>` on Windows).
+pub const SCHEME: &str = "viewright-preview";
+/// Compiled MDX. Registered kind name; the renderer sends it as `kind`.
+pub const KIND_MDX: &str = "mdx";
+/// Interactive HTML. Registered kind name; the renderer sends it as `kind`.
+pub const KIND_INTERACTIVE: &str = "interactive";
 
-const TOKEN_BYTES: usize = 32;
-const TOKEN_HEX_LEN: usize = TOKEN_BYTES * 2;
+/// The only window that registers or revokes previews (the capability that grants the commands
+/// names the same window).
+const PREVIEW_WINDOWS: [&str; 1] = ["main"];
 
 /// MDX runs compiler-produced local code with `new Function`, so `'unsafe-eval'` is needed, but only
 /// inside this opaque-origin document: no network, no forms, no base override, data: assets only.
@@ -47,156 +40,38 @@ pub const MDX_CSP: &str = "default-src 'none'; script-src 'unsafe-inline' 'unsaf
 /// `<meta>` copy in `src/documents/html/htmlInteractive.ts`.
 pub const INTERACTIVE_CSP: &str = "default-src 'none'; script-src 'unsafe-inline' viewright-site: blob: http: https:; style-src 'unsafe-inline' viewright-site: http: https:; img-src viewright-site: data: blob: http: https:; font-src viewright-site: data: http: https:; media-src viewright-site: data: blob: http: https:; connect-src http: https:; base-uri viewright-site:; form-action 'none'";
 
-/// Served for unknown tokens and non-GET requests: nothing may load.
-const DENY_CSP: &str = "default-src 'none'";
-
-/// Which narrowly scoped policy a registered document is served under.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum PreviewKind {
-    Mdx,
-    Interactive,
+/// The preview store: the two kinds above under the shell's default size, total and count limits.
+///
+/// Token lifetime is the longest the shell accepts (seven days). ViewRight's own store had no
+/// expiry (a token lived until revoked or the process ended); the shell's default of one hour would
+/// 404 a long-open document's iframe on a webview-initiated reload, so the lifetime is raised.
+pub fn new_store() -> Result<Arc<PreviewStore>, ShellError> {
+    let store = PreviewStore::new([(KIND_MDX, MDX_CSP), (KIND_INTERACTIVE, INTERACTIVE_CSP)])?
+        .with_limits(PreviewLimits {
+            ttl: MAX_TTL,
+            ..PreviewLimits::default()
+        })?;
+    Ok(Arc::new(store))
 }
 
-impl PreviewKind {
-    pub fn csp(self) -> &'static str {
-        match self {
-            PreviewKind::Mdx => MDX_CSP,
-            PreviewKind::Interactive => INTERACTIVE_CSP,
-        }
-    }
+/// Who may call `rightkit_preview_register` / `_revoke` / `_revoke_all`.
+pub fn trust() -> ServiceTrust {
+    ServiceTrust::for_labels(PREVIEW_WINDOWS).with_actions(["register", "revoke"])
 }
 
-struct Entry {
-    kind: PreviewKind,
-    html: Arc<[u8]>,
-}
-
-/// In-memory, token-keyed preview documents. Managed Tauri state.
-#[derive(Default)]
-pub struct PreviewStore {
-    inner: Mutex<HashMap<String, Entry>>,
-}
-
-/// The managed store. Kept as a constructor so `lib.rs` has one line to `.manage(...)`; the
-/// published `rightkit-tauri-shell` 0.4.0 has no `preview` module, so ViewRight owns the store.
-pub fn new_store() -> PreviewStore {
-    PreviewStore::default()
-}
-
-fn new_token() -> Result<String, String> {
-    let mut bytes = [0u8; TOKEN_BYTES];
-    getrandom::fill(&mut bytes).map_err(|e| format!("could not generate preview token: {e}"))?;
-    Ok(rightkit_crypto::hex_encode(&bytes))
-}
-
-impl PreviewStore {
-    /// Register `html` and return its one-time token. Bounded by [`MAX_PREVIEW_BYTES`],
-    /// [`MAX_TOTAL_BYTES`] and [`MAX_PREVIEWS`].
-    pub fn register(&self, kind: PreviewKind, html: String) -> Result<String, String> {
-        if html.len() > MAX_PREVIEW_BYTES {
-            return Err("preview document is too large".into());
-        }
-        let token = new_token()?;
-        let mut map = self.inner.lock().map_err(|_| "preview store poisoned")?;
-        if map.len() >= MAX_PREVIEWS {
-            return Err("too many open previews".into());
-        }
-        let total: usize = map.values().map(|e| e.html.len()).sum();
-        if total + html.len() > MAX_TOTAL_BYTES {
-            return Err("preview memory budget exceeded".into());
-        }
-        map.insert(
-            token.clone(),
-            Entry {
-                kind,
-                html: Arc::from(html.into_bytes()),
-            },
-        );
-        Ok(token)
-    }
-
-    /// Drop a registration. Unknown tokens are ignored.
-    pub fn revoke(&self, token: &str) {
-        if let Ok(mut map) = self.inner.lock() {
-            map.remove(token);
-        }
-    }
-
-    /// Whether `token` is a live interactive-HTML registration (the only kind DevTools may open).
-    pub fn is_interactive(&self, token: &str) -> bool {
-        self.inner
-            .lock()
-            .ok()
-            .and_then(|map| map.get(token).map(|e| e.kind == PreviewKind::Interactive))
-            .unwrap_or(false)
-    }
-
-    fn lookup(&self, token: &str) -> Option<(PreviewKind, Arc<[u8]>)> {
-        let map = self.inner.lock().ok()?;
-        map.get(token).map(|e| (e.kind, e.html.clone()))
-    }
-}
-
-#[tauri::command]
-pub fn register_preview(
-    kind: PreviewKind,
-    html: String,
-    store: State<PreviewStore>,
-) -> Result<String, String> {
-    store.register(kind, html)
-}
-
-#[tauri::command]
-pub fn revoke_preview(token: String, store: State<PreviewStore>) {
-    store.revoke(&token);
-}
-
-fn deny(status: StatusCode) -> Response<Vec<u8>> {
-    base_response(status, DENY_CSP, Vec::new())
-}
-
-fn base_response(status: StatusCode, csp: &str, body: Vec<u8>) -> Response<Vec<u8>> {
-    Response::builder()
-        .status(status)
-        .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
-        .header(header::CONTENT_SECURITY_POLICY, csp)
-        .header(header::CACHE_CONTROL, "no-store")
-        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
-        .header(header::REFERRER_POLICY, "no-referrer")
-        .body(body)
-        .unwrap_or_else(|_| Response::new(Vec::new()))
-}
-
-/// Serve a `viewright-preview://localhost/<token>` request (`http://viewright-preview.localhost/<token>`
-/// on Windows). Only the exact token path resolves; every other path is 404.
-pub fn serve_preview_request(
-    store: &PreviewStore,
-    request: &Request<Vec<u8>>,
-) -> Response<Vec<u8>> {
-    if request.method() != Method::GET && request.method() != Method::HEAD {
-        return deny(StatusCode::METHOD_NOT_ALLOWED);
-    }
-    let path = request.uri().path();
-    let token = path.strip_prefix('/').unwrap_or(path);
-    let token = token.strip_suffix('/').unwrap_or(token);
-    if token.len() != TOKEN_HEX_LEN || !rightkit_fs::digest::is_hex(token) {
-        return deny(StatusCode::NOT_FOUND);
-    }
-    let Some((kind, html)) = store.lookup(token) else {
-        return deny(StatusCode::NOT_FOUND);
-    };
-    let body = if request.method() == Method::HEAD {
-        Vec::new()
-    } else {
-        html.to_vec()
-    };
-    base_response(StatusCode::OK, kind.csp(), body)
+/// The host service behind the `rightkit_preview_*` commands, over the managed store. Register it
+/// in the app's one `HostServices` builder under `ServiceId::PREVIEW` with [`trust`].
+pub fn host_service(app: &tauri::AppHandle) -> Result<PreviewService, ShellError> {
+    use tauri::Manager;
+    let store = app.state::<Arc<PreviewStore>>().inner().clone();
+    PreviewService::new(store, SCHEME)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rightkit_tauri_shell::preview::{serve_preview_request, DENY_CSP, TOKEN_HEX_LEN};
+    use tauri::http::{header, Method, Request, Response, StatusCode};
 
     fn get(uri: &str) -> Request<Vec<u8>> {
         Request::builder().uri(uri).body(Vec::new()).unwrap()
@@ -212,26 +87,19 @@ mod tests {
             .to_string()
     }
 
-    /// One contract for the parts of the preview protocol a real-app journey cannot probe: a revoked
-    /// token is never revived, only the exact token path resolves, non-GET is refused, per-kind CSP
-    /// headers, and registration bounds. (The served-and-rendered path is covered by the native
-    /// `formats` journey.)
+    /// The parts of the preview protocol a real-app journey cannot probe, over the shell's store as
+    /// ViewRight configures it: per-kind CSP headers, only the exact live token resolves, non-GET is
+    /// refused, a revoked token is never revived, registration is bounded and an unknown kind is
+    /// refused. (The served-and-rendered path is covered by the native `formats` journey.)
     #[test]
     fn preview_protocol_serves_only_live_exact_tokens_with_kind_csp() {
-        let store = PreviewStore::default();
-        let mdx = store
-            .register(PreviewKind::Mdx, "<p>hi</p>".into())
-            .unwrap();
-        let html = store
-            .register(PreviewKind::Interactive, "h".into())
-            .unwrap();
+        let store = new_store().unwrap();
+        let mdx = store.register(KIND_MDX, "<p>hi</p>".into()).unwrap();
+        let html = store.register(KIND_INTERACTIVE, "h".into()).unwrap();
         assert_eq!(mdx.len(), TOKEN_HEX_LEN);
 
         // Per-kind CSP and cache/sniff headers.
-        let ok = serve_preview_request(
-            &store,
-            &get(&format!("viewright-preview://localhost/{mdx}")),
-        );
+        let ok = serve_preview_request(&store, &get(&format!("viewright-preview://localhost/{mdx}")));
         assert_eq!(ok.status(), StatusCode::OK);
         assert_eq!(csp_of(&ok), MDX_CSP);
         assert!(!MDX_CSP.contains("http:") && !MDX_CSP.contains("https:"));
@@ -276,24 +144,34 @@ mod tests {
 
         // Revoked tokens deny with the deny CSP and are never reused.
         store.revoke(&mdx);
-        let gone = serve_preview_request(
-            &store,
-            &get(&format!("viewright-preview://localhost/{mdx}")),
-        );
+        let gone = serve_preview_request(&store, &get(&format!("viewright-preview://localhost/{mdx}")));
         assert_eq!(gone.status(), StatusCode::NOT_FOUND);
         assert!(gone.body().is_empty());
         assert_eq!(csp_of(&gone), DENY_CSP);
-        let again = store.register(PreviewKind::Mdx, "b".into()).unwrap();
+        let again = store.register(KIND_MDX, "b".into()).unwrap();
         assert_ne!(again, mdx);
 
+        // A kind the app did not register is refused, never served policy-less.
+        assert!(store.register("other", "x".into()).is_err());
+
         // Registration is bounded.
-        let bounded = PreviewStore::default();
+        let limits = store.limits();
+        let bounded = new_store().unwrap();
         assert!(bounded
-            .register(PreviewKind::Mdx, "x".repeat(MAX_PREVIEW_BYTES + 1))
+            .register(KIND_MDX, "x".repeat(limits.max_bytes + 1))
             .is_err());
-        for _ in 0..MAX_PREVIEWS {
-            bounded.register(PreviewKind::Mdx, "x".into()).unwrap();
+        for _ in 0..limits.max_previews {
+            bounded.register(KIND_MDX, "x".into()).unwrap();
         }
-        assert!(bounded.register(PreviewKind::Mdx, "x".into()).is_err());
+        assert!(bounded.register(KIND_MDX, "x".into()).is_err());
+    }
+
+    #[test]
+    fn only_the_main_window_may_register_or_revoke() {
+        let trust = trust();
+        assert!(trust.trusts_label("main"));
+        assert!(!trust.trusts_label("print-preview"));
+        assert!(!trust.trusts_label(crate::html_devtools::CONTENT_LABEL));
+        assert!(trust.enables("register") && trust.enables("revoke"));
     }
 }

@@ -108,6 +108,45 @@ export interface NativePdfKeyEvent {
 
 type QueueTask<T> = () => Promise<T>;
 
+// The shell's rightkit_pdf_* commands and events (rightkit-tauri-shell pdf_host). Failures cross
+// IPC as `{ code, message }`, not as an Error or a string.
+const CMD = {
+  open: "rightkit_pdf_open",
+  update: "rightkit_pdf_update",
+  state: "rightkit_pdf_state",
+  close: "rightkit_pdf_close",
+  suspend: "rightkit_pdf_suspend",
+  find: "rightkit_pdf_find",
+  print: "rightkit_pdf_print",
+} as const;
+const EVENT_STATE = "rightkit://pdf-state";
+const EVENT_RESOURCE = "rightkit://pdf-resource";
+const EVENT_KEY = "rightkit://pdf-key";
+
+export interface NativePdfError extends Error {
+  /** The shell's stable code, for example `unsupported`, `not_open`, `stale_owner`. */
+  code?: string;
+}
+
+function toError(cause: unknown): NativePdfError {
+  if (cause instanceof Error) return cause;
+  if (cause && typeof cause === "object" && typeof (cause as { message?: unknown }).message === "string") {
+    const error: NativePdfError = new Error((cause as { message: string }).message);
+    const code = (cause as { code?: unknown }).code;
+    if (typeof code === "string") error.code = code;
+    return error;
+  }
+  return new Error(String(cause));
+}
+
+async function call<T>(command: string, args: Record<string, unknown>): Promise<T> {
+  try {
+    return await invoke<T>(command, args);
+  } catch (cause) {
+    throw toError(cause);
+  }
+}
+
 // Native PDFKit views are window-owned. Serializing every lifecycle command prevents a queued
 // StrictMode cleanup (or a document switch) from racing a newer open and reusing an old native view.
 let queue: Promise<unknown> = Promise.resolve();
@@ -157,16 +196,16 @@ function enqueue<T>(task: QueueTask<T>): Promise<T> {
 export function nativePdfOpen(args: NativePdfOpenArgs): Promise<NativePdfState> {
   return enqueue(async () => {
     await ensureResourceListener();
-    return invoke<NativePdfState>("native_pdf_open", { ...args });
+    return call<NativePdfState>(CMD.open, { ...args });
   });
 }
 
 export function nativePdfUpdate(args: NativePdfUpdateArgs): Promise<NativePdfState> {
-  return enqueue(() => invoke<NativePdfState>("native_pdf_update", { ...args }));
+  return enqueue(() => call<NativePdfState>(CMD.update, { ...args }));
 }
 
 export function nativePdfState(owner: string): Promise<NativePdfState> {
-  return enqueue(() => invoke<NativePdfState>("native_pdf_state", { owner }));
+  return enqueue(() => call<NativePdfState>(CMD.state, { owner }));
 }
 
 export type NativePdfCloseReason =
@@ -182,7 +221,7 @@ export function nativePdfClose(
   reason: NativePdfCloseReason = "terminal-close",
 ): Promise<void> {
   return enqueue(() =>
-    invoke<void>("native_pdf_close", {
+    call<void>(CMD.close, {
       owner,
       ...(path === undefined ? {} : { path }),
       reason,
@@ -199,32 +238,33 @@ export function nativePdfClosePath(
 }
 
 export function nativePdfSuspend(owner: string, path: string): Promise<void> {
-  return enqueue(() => invoke<void>("native_pdf_suspend", { owner, path }));
+  return enqueue(() => call<void>(CMD.suspend, { owner, path }));
 }
 
 export function nativePdfFind(args: NativePdfFindArgs): Promise<NativePdfSearchResult> {
   return enqueue(() =>
-    invoke<{ count: number; activeIndex: number | null }>("native_pdf_find", { ...args }).then(
-      (result) => ({ count: result.count, activeIndex: result.activeIndex ?? -1 }),
-    ),
+    call<{ count: number; activeIndex: number | null }>(CMD.find, { ...args }).then((result) => ({
+      count: result.count,
+      activeIndex: result.activeIndex ?? -1,
+    })),
   );
 }
 
 export function nativePdfPrint(owner: string): Promise<boolean> {
-  return enqueue(() => invoke<boolean>("native_pdf_print", { owner }));
+  return enqueue(() => call<boolean>(CMD.print, { owner }));
 }
 
 export async function listenNativePdfState(
   onState: (state: NativePdfState) => void,
 ): Promise<() => void> {
-  return listen<NativePdfState>("viewright:native-pdf-state", (event) => onState(event.payload));
+  return listen<NativePdfState>(EVENT_STATE, (event) => onState(event.payload));
 }
 
 export async function listenNativePdfResource(
   onResource: (event: NativePdfResourceEvent) => void,
 ): Promise<() => void> {
   return listen<NativePdfResourceEvent>(
-    "viewright:native-pdf-resource",
+    EVENT_RESOURCE,
     (event) => onResource(event.payload),
     { target: { kind: "WebviewWindow", label: getCurrentWindow().label } },
   );
@@ -233,7 +273,7 @@ export async function listenNativePdfResource(
 export async function listenNativePdfKey(
   onKey: (event: NativePdfKeyEvent) => void,
 ): Promise<() => void> {
-  return listen<NativePdfKeyEvent>("viewright:native-pdf-key", (event) => onKey(event.payload));
+  return listen<NativePdfKeyEvent>(EVENT_KEY, (event) => onKey(event.payload));
 }
 
 /** Release frontend observation on HMR/test reset; it does not send a native command. */

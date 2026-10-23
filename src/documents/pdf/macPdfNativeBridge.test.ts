@@ -42,4 +42,13 @@ describe("mac PDF native bridge", () => {
     ).rejects.toThrow("open failed");
     await expect(nativePdfUpdate({ owner: "owner-a", visible: true })).resolves.toEqual(state);
   });
+
+  it("calls the shell command and turns its { code, message } failure into an Error", async () => {
+    invoke.mockRejectedValueOnce({ code: "unsupported", message: "not available on this platform" });
+    await expect(nativePdfUpdate({ owner: "owner-a", visible: true })).rejects.toMatchObject({
+      message: "not available on this platform",
+      code: "unsupported",
+    });
+    expect(invoke).toHaveBeenCalledWith("rightkit_pdf_update", { owner: "owner-a", visible: true });
+  });
 });

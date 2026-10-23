@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rightkit-pdf-update"
+description = "Enables the rightkit_pdf_update command without any pre-configured scope."
+commands.allow = ["rightkit_pdf_update"]
+
+[[permission]]
+identifier = "deny-rightkit-pdf-update"
+description = "Denies the rightkit_pdf_update command without any pre-configured scope."
+commands.deny = ["rightkit_pdf_update"]

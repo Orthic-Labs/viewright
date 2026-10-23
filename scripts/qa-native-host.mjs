@@ -223,8 +223,18 @@ const HOST_SOURCE = (config) => `(() => {
   host.writeDisk = (path, content) => { host.files[path] = content; host.touch(path); };
   host.sha = (path) => "sha-" + path + "-" + (host.mtimes[path] || 1000);
   host.count = (cmd) => host.calls.filter((c) => c.cmd === cmd).length;
-  host.listening = (event) => [...host.events.values()].some((e) => e.event === event);
+  // OS-opened files reach the renderer as the shell's open-paths event ({ paths }). The scenarios
+  // keep talking about the app's logical "open-file" (one path); the host maps it onto that event.
+  const SHELL_OPEN_PATHS = "rightkit-shell://open-paths";
+  host.listening = (event) => {
+    const wire = event === "open-file" ? SHELL_OPEN_PATHS : event;
+    return [...host.events.values()].some((e) => e.event === wire);
+  };
   host.emit = (event, payload) => {
+    if (event === "open-file") {
+      event = SHELL_OPEN_PATHS;
+      payload = { paths: [payload] };
+    }
     host.calls.push({ cmd: "EMIT " + event, args: payload, t: now() });
     for (const [id, entry] of host.events) {
       if (entry.event !== event) continue;
@@ -453,7 +463,7 @@ const HOST_SOURCE = (config) => `(() => {
     license_lifecycle_snapshot: () => ({ kind: "free", isPro: false }),
     rk_shell_open_external: (args) => { host.external.push(args); return null; },
     edit_image_external: ({ path }) => { host.external.push({ editImage: path }); return null; },
-    print_current_webview: () => {
+    rk_shell_print: () => {
       host.printed += 1;
       const printHost = document.querySelector("[data-vr-print-host]");
       host.printSnapshots.push(printHost ? printHost.innerHTML : null);
@@ -482,8 +492,9 @@ const HOST_SOURCE = (config) => `(() => {
     "plugin:event|listen": (args) => {
       const id = host.nextEventId++;
       host.events.set(id, { event: args.event, handler: args.handler });
-      host.listenCount[args.event] = (host.listenCount[args.event] || 0) + 1;
-      host.order.push("listen:" + args.event);
+      const logical = args.event === SHELL_OPEN_PATHS ? "open-file" : args.event;
+      host.listenCount[logical] = (host.listenCount[logical] || 0) + 1;
+      host.order.push("listen:" + logical);
       return id;
     },
     "plugin:event|unlisten": (args) => {
@@ -542,6 +553,8 @@ const HOST_SOURCE = (config) => `(() => {
     return null;
   };
   async function handle(cmd, args) {
+    // The shell's open-paths gate keeps its historic fake-host name (handler, gates, call counts).
+    if (cmd === "rk_shell_open_paths_ready") cmd = "initial_open_paths";
     host.calls.push({ cmd, args, t: now() });
     await gated("cmd:" + cmd);
     const result = overrides[cmd]

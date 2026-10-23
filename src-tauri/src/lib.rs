@@ -9,9 +9,9 @@ mod error;
 mod external_navigation;
 mod html_devtools;
 pub mod logs;
-mod mac_pdf_view;
 mod native_license_adapter;
 mod native_menu;
+mod native_pdf;
 mod ocr_backend;
 #[cfg(target_os = "macos")]
 mod ocr_worker;
@@ -31,6 +31,7 @@ use rightkit_daemon::mode;
 use rightkit_tauri_shell::clipboard::{ClipboardOptions, ImagePreference};
 use rightkit_tauri_shell::devtools::{ContentWebview, DevToolsPolicy};
 use rightkit_tauri_shell::nav::NavPolicy;
+use rightkit_tauri_shell::open_paths::{self, PendingOpenPaths};
 use rightkit_tauri_shell::recovery::RecoverySpec;
 use rightkit_tauri_shell::startup_cache::{ensure_http_cache_dir_with, CacheDirOutcome};
 use serde::Serialize;
@@ -176,21 +177,39 @@ fn report_fatal_startup(message: &str) {
     let _ = alert.spawn().and_then(|mut child| child.wait());
 }
 
+/// The open-path queue the shell delivers to the renderer (`open_paths`): existing regular files on
+/// this process's command line.
+///
+/// rightkit-qa cannot pass argv to the app it launches (macOS `open` carries only `RIGHTKIT_*`
+/// environment), so a debug `qa-native` build, or a `dev-control` build running in test mode, also
+/// takes one path from `RIGHTKIT_VIEWRIGHT_QA_OPEN`. A `dev-control` build outside test mode, and
+/// every release build, ignore the key: the read is compiled only with the control plugin and
+/// gated on `qa_surface_enabled()`. The QA path goes through the same filter, queue and broker grant
+/// as a real launch path.
+fn seeded_open_paths() -> PendingOpenPaths {
+    #[allow(unused_mut)]
+    let mut paths = open_paths::file_paths_from_launch();
+    #[cfg(vr_control_plugin)]
+    if qa_surface_enabled() {
+        if let Some(qa_path) = std::env::var_os("RIGHTKIT_VIEWRIGHT_QA_OPEN") {
+            let base = std::env::current_dir().ok();
+            for path in open_paths::file_paths_from_args([qa_path], base.as_deref()) {
+                if !paths.contains(&path) {
+                    paths.push(path);
+                }
+            }
+        }
+    }
+    PendingOpenPaths::from_paths(paths)
+}
+
 /// ViewRight's invoke handler: the shell commands plus the app's own. Extra commands (the debug
 /// `bench-native` PDF benchmark commands) are passed in, so a release build lists none of them.
 macro_rules! app_handler {
     ($($extra:tt)*) => {
         rightkit_tauri_shell::handler![
-            preview_protocol::register_preview,
-            preview_protocol::revoke_preview,
             html_devtools::open_html_devtools,
-            commands::initial_open_paths,
             native_menu::set_native_menu_state,
-            commands::markdown_association_status,
-            commands::set_markdown_default_handler,
-            commands::file_association_status,
-            commands::set_file_association_defaults,
-            commands::open_file_association_settings,
             commands::persistence_status,
             commands::open_file_dialog,
             commands::save_file_dialog,
@@ -252,20 +271,8 @@ macro_rules! app_handler {
             commands::compose_pdf_preview,
             commands::prepare_pdf_save,
             commands::commit_pdf_save,
-            mac_pdf_view::native_pdf_open,
-            mac_pdf_view::native_pdf_update,
-            mac_pdf_view::native_pdf_state,
-            mac_pdf_view::native_pdf_close,
-            mac_pdf_view::native_pdf_suspend,
-            mac_pdf_view::native_pdf_find,
-            mac_pdf_view::native_pdf_print,
-            commands::print_current_webview,
             commands::open_print_preview_window,
             commands::take_print_preview_payload,
-            logs::rightkit_logs_write,
-            logs::rightkit_logs_collect,
-            logs::rightkit_logs_clear,
-            logs::rightkit_crash_window_error,
             $($extra)*
         ]
     };
@@ -339,15 +346,25 @@ pub fn run() {
     // The shell lifecycle comes first so its single-instance arbitration runs before any other plugin
     // does work. Automation builds (and a `dev-control` build in test mode) must own their process
     // instead of forwarding the launch, so arbitration is off for them. The shell queues file paths
-    // from the launch argv and from second launches is `commands::PendingOpenPaths` (ViewRight's own
-    // queue); the macOS menu is built in `native_menu::install`.
+    // from the launch argv, from second launches and from macOS open-document events is the shell's
+    // `open_paths` queue (seeded by `seeded_open_paths`); the macOS menu is built in
+    // `native_menu::install`.
+    // The preview documents' store: ViewRight's two kinds and their response policies (see
+    // `preview_protocol`); the shell serves it on the preview scheme below.
+    let preview_store = preview_protocol::new_store().unwrap_or_else(|error| {
+        report_fatal_startup(&format!("the preview policy is invalid ({error})"));
+        std::process::exit(1);
+    });
     let app_id = crate::app_paths::app_data_namespace().to_ascii_lowercase();
     #[allow(unused_mut)]
     let mut shell = rightkit_tauri_shell::Shell::builder(&app_id)
         .app_name("ViewRight")
         // The HTML preview protocol is the app's own content: a content window may load it in
         // place. Windows serves it as `http://viewright-preview.localhost`.
-        .internal_scheme("viewright-preview")
+        .internal_scheme(preview_protocol::SCHEME)
+        // MDX and interactive-HTML previews: in-memory documents served by the shell under their own
+        // per-kind CSP (`http://viewright-preview.localhost/<token>` on Windows).
+        .preview_protocol(preview_protocol::SCHEME, preview_store.clone())
         .nav_policy(NavPolicy {
             internal_hosts: vec!["viewright-preview.localhost".to_string()],
             ..NavPolicy::default()
@@ -446,20 +463,6 @@ pub fn run() {
         },
     );
 
-    // Preview documents (MDX, interactive HTML) for sandboxed iframes. Each response carries its own
-    // CSP header so the main window never has to allow 'unsafe-eval' or remote scripts. In-memory and
-    // token-keyed, so the callback never blocks. See `preview_protocol`.
-    let builder = builder.register_asynchronous_uri_scheme_protocol(
-        "viewright-preview",
-        |ctx, request, responder| {
-            let store = ctx.app_handle().state::<preview_protocol::PreviewStore>();
-            responder.respond(preview_protocol::serve_preview_request(
-                store.inner(),
-                &request,
-            ));
-        },
-    );
-
     let (database, db_state) = match Db::open() {
         Ok(opened) => opened,
         Err(err) => {
@@ -505,8 +508,10 @@ pub fn run() {
     builder
         .manage(database)
         .manage(db_state)
-        .manage(preview_protocol::new_store())
-        .manage(commands::PendingOpenPaths::from_env())
+        .manage(preview_store)
+        // Managed before the shell plugin's setup runs, so the shell keeps this queue (it installs its
+        // own only when none exists): the launch argv plus, in a QA build, the QA open key.
+        .manage(seeded_open_paths())
         .manage(commands::MarkdownAssetTransactions::default())
         .manage(WatcherState::default())
         .manage(ExplorerWatchState::new())
@@ -518,7 +523,27 @@ pub fn run() {
                 app.state::<rightkit_tauri_shell::ShellState>().broker.clone(),
             ));
             // Import any legacy settings first and refresh the log gate from the result, so a
-            // stored diagnostics opt-out is in force before the first startup event.
+            // stored diagnostics opt-out is in force before the first startup event. The shell's
+            // log commands (rightkit_logs_*, rightkit_crash_window_error) need its logs runtime and
+            // a HostServices caller policy; INTEGRATION: if another cluster already builds the one
+            // HostServices, pass its builder through `logs::register_host_services` instead.
+            if let Err(error) = logs::install(app.handle()) {
+                logs::record_detail("logs_runtime_unavailable", rightkit_logs::Level::Error, error);
+            }
+            // The native PDF view (rightkit_pdf_*) joins the same builder: main window only.
+            native_pdf::register(
+                logs::register_host_services(rightkit_tauri_shell::host::HostServices::builder()),
+                app.handle(),
+            )
+                // The preview commands (rightkit_preview_*): the main window registers and revokes
+                // documents; the store is the one the preview scheme serves.
+                .service(
+                    rightkit_tauri_shell::host::ServiceId::PREVIEW,
+                    preview_protocol::trust(),
+                    preview_protocol::host_service(app.handle())?,
+                )
+                .build()?
+                .install(app.handle())?;
             logs::set_enabled(commands::settings::startup_diagnostics_enabled(app.handle()));
             logs::record("app_started", rightkit_logs::Level::Info);
             #[cfg(any(test_mode_enabled, feature = "qa-native"))]
@@ -557,6 +582,13 @@ pub fn run() {
                     r#"{"identifier":"qa-native","windows":["main"],"permissions":["wdio-webdriver:default"]}"#,
                 )?;
             }
+            // Default-app status and set for the Settings file-association UI: the shell owns the
+            // commands, the app declares its bundle id and formats.
+            rightkit_tauri_shell::associations::install(
+                app.handle(),
+                commands::file_associations::spec(&app.config().identifier),
+            )
+            .map_err(|error| error.to_string())?;
             native_menu::install(app.handle())?;
             // Graft a "View source" item onto WebView2's native context menu (Windows) for the
             // interactive preview iframe, so native Inspect + VR's source-jump share one menu.
@@ -566,8 +598,6 @@ pub fn run() {
             }
             // Pre-warm the macOS font cache on a background thread.
             commands::warm_font_cache();
-            // The process's one native PDFKit host (macOS); a no-op elsewhere.
-            mac_pdf_view::init(app.handle());
             Ok(())
         })
         // Tauri v2 delivers OS file drops for a config-created WebviewWindow as a WindowEvent (NOT a
@@ -577,7 +607,6 @@ pub fn run() {
         .on_window_event(|window, event| {
             match event {
                 WindowEvent::DragDrop(drag) => handle_drag_drop(window.app_handle(), window, drag),
-                WindowEvent::Destroyed => mac_pdf_view::cleanup_window(window.app_handle(), window.label()),
                 // macOS clears manual traffic-light positions on resize / fullscreen-exit (which
                 // refocuses the window), so re-assert the last-applied inset from those events.
                 _ => {}

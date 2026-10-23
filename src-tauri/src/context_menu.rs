@@ -1,237 +1,82 @@
-//! Windows/WebView2 only: graft a "View source" item onto the NATIVE context menu of the interactive
-//! HTML preview iframe (the `viewright-preview` origin, or `about:srcdoc` for the Safe viewer). This puts the engine's own "Inspect element" (which correctly
-//! targets the opaque-origin iframe) and ViewRight's editable source-jump in ONE menu — no Shift
-//! modifier. Selecting it emits `viewright:context-view-source`, and the frontend reveals the element
-//! the in-iframe bridge captured on right-click. Scoped to [`is_editable_preview_frame`] so it never appears on
-//! right-clicks in ViewRight's own React UI.
+//! Windows/WebView2: ViewRight's native context-menu items for its HTML previews, plus the two
+//! window-level WebView2 switches the shell has no counterpart for.
+//!
+//! * The preview-menu graft goes through the shell's composed handler
+//!   (`rightkit_tauri_shell::webview2_menu`, 0.5.0): the shell owns the single native
+//!   `ContextMenuRequested` handler, the menu-item plumbing and the order of its stages (DevTools
+//!   filter, app graft, hiding rule); ViewRight supplies which frames it claims, which engine items
+//!   go and which items are added. On the editable previews (the `viewright-preview` origin, or
+//!   `about:srcdoc` for the Safe viewer) and on served web pages (the live URL preview) the engine's
+//!   new-window items and empty submenus are dropped and "Open link in ViewRight tab" / "Open link
+//!   in browser" are added on links; "View source" is added on the editable previews only (the
+//!   frontend reveals the element the in-iframe bridge captured on right-click). ViewRight's own UI
+//!   is never touched.
+//! * [`disable_browser_accelerator_keys`] and [`route_new_windows_to_tabs`] stay local, see
+//!   `docs/rightkit-exceptions/M1.md` (`m1-context-menu`).
 
-#[cfg(target_os = "windows")]
-use webview2_com::Microsoft::Web::WebView2::Win32::{
-    ICoreWebView2ContextMenuItem, ICoreWebView2ContextMenuItemCollection,
-    ICoreWebView2Environment9, ICoreWebView2_11, ICoreWebView2_2,
-    COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND, COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND,
-    COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_SUBMENU,
+use rightkit_tauri_shell::webview2_menu::{
+    classify_frame, install_context_menu, is_http_url, ContextMenuConfig, CustomItem, FrameKind,
+    LINK_NEW_WINDOW_ITEM_NAMES,
 };
-#[cfg(target_os = "windows")]
-use webview2_com::{ContextMenuRequestedEventHandler, CustomItemSelectedEventHandler};
-#[cfg(target_os = "windows")]
-use windows::core::{IUnknown, Interface, HSTRING, PWSTR};
-#[cfg(target_os = "windows")]
-use windows::Win32::System::Com::IStream;
+use tauri::Emitter;
 
-#[cfg(target_os = "windows")]
-pub fn install_view_source_context_item(window: &tauri::WebviewWindow, app: tauri::AppHandle) {
-    let _ = window.with_webview(move |webview| unsafe {
-        let core = match webview.controller().CoreWebView2() {
-            Ok(c) => c,
-            Err(_) => return,
-        };
-        let wv11 = match core.cast::<ICoreWebView2_11>() {
-            Ok(c) => c,
-            Err(_) => return, // ContextMenuRequested unsupported on this runtime — skip silently
-        };
+/// URI prefixes of ViewRight's own editable disk previews: the `viewright-preview` origin
+/// (`http://viewright-preview.localhost/` on WebView2, `viewright-preview://` elsewhere). The shell
+/// also counts `about:srcdoc` (the Safe viewer) as editable, and tests the prefixes BEFORE the
+/// generic http(s) rule, because the WebView2 form of the preview origin is an `http://` URL that
+/// would otherwise be mistaken for a live web preview.
+const EDITABLE_PREVIEW_PREFIXES: [&str; 3] = [
+    "viewright-preview://",
+    "http://viewright-preview.localhost/",
+    "https://viewright-preview.localhost/",
+];
 
-        let handler = ContextMenuRequestedEventHandler::create(Box::new(move |sender, args| {
-            let (Some(core2), Some(args)) = (sender, args) else {
-                return Ok(());
-            };
-            // Act on PREVIEW frames only — never VR's app shell. The `viewright-preview` origin (MDX /
-            // interactive HTML) and `about:srcdoc` (the Safe viewer) are editable disk previews (they
-            // get "View source"); other http(s) = the LivePreviewPane URL preview
-            // (a served page → link menu tidied but NOT given "View source", since it isn't VR-editable).
-            let target = args.ContextMenuTarget()?;
-            let mut frame_uri = PWSTR::null();
-            target.FrameUri(&mut frame_uri)?;
-            let frame = if frame_uri.is_null() {
-                String::new()
-            } else {
-                frame_uri.to_string().unwrap_or_default()
-            };
-            let is_srcdoc = is_editable_preview_frame(&frame);
-            let is_web_preview =
-                !is_srcdoc && (frame.starts_with("http://") || frame.starts_with("https://"));
-            if !is_srcdoc && !is_web_preview {
-                return Ok(());
-            }
+fn classify(frame_uri: &str) -> FrameKind {
+    classify_frame(frame_uri, &EDITABLE_PREVIEW_PREFIXES)
+}
 
-            let items = args.MenuItems()?;
-            // Tidy: drop empty submenus (e.g. the empty "More tools" submenu) from BOTH preview kinds.
-            remove_menu_items_where(&items, |existing: &ICoreWebView2ContextMenuItem| {
-                let mut kind = COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND(0);
-                if !(existing.Kind(&mut kind).is_ok()
-                    && kind == COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_SUBMENU)
-                {
-                    return false;
+/// The graft for one window: the shell's decision table plus ViewRight's three items.
+fn preview_menu(app: tauri::AppHandle) -> ContextMenuConfig {
+    let tab_app = app.clone();
+    let browser_app = app.clone();
+    let source_app = app;
+    ContextMenuConfig::new(classify)
+        // A detached WebView2 window has no place in ViewRight's tab model, and a built-in "new tab"
+        // would duplicate ours.
+        .remove_items(&LINK_NEW_WINDOW_ITEM_NAMES)
+        // "Open link in new tab" keeps the user in ViewRight. In an editable preview the link URI is
+        // unreliable (a relative href resolves against `about:srcdoc`), so the frontend opens the
+        // href the in-iframe bridge captured; a served web page routes its absolute URL directly.
+        .item(
+            CustomItem::new("Open link in ViewRight tab", move |context| {
+                if context.kind == FrameKind::Editable {
+                    let _ = tab_app.emit("viewright:context-open-link-tab", ());
+                } else if is_http_url(&context.link_uri) {
+                    let _ = tab_app.emit("viewright:open-url", context.link_uri.clone());
                 }
-                let Ok(children) = existing.Children() else {
-                    return false;
-                };
-                let mut child_count: u32 = 0;
-                children.Count(&mut child_count).is_ok() && child_count == 0
-            })?;
-
-            // Is the right-click on a link? LinkUri is empty otherwise. (For srcdoc it resolves a
-            // relative href against `about:srcdoc` and is unreliable — we only use it as a yes/no link
-            // signal there and let the frontend use the bridge-captured raw href instead.)
-            let mut link_pwstr = PWSTR::null();
-            let _ = target.LinkUri(&mut link_pwstr);
-            let link_uri = if link_pwstr.is_null() {
-                String::new()
-            } else {
-                link_pwstr.to_string().unwrap_or_default()
-            };
-            let on_link = !link_uri.trim().is_empty();
-
-            // Drop the engine's link "new window"/"new tab" items — a detached WebView2 window has no
-            // place in ViewRight's tab model, and a built-in "new tab" would duplicate ours. We graft
-            // one working "Open link in new tab" below.
-            remove_menu_items_where(&items, |it: &ICoreWebView2ContextMenuItem| {
-                let mut name_pwstr = PWSTR::null();
-                if !(it.Name(&mut name_pwstr).is_ok() && !name_pwstr.is_null()) {
-                    return false;
+            })
+            .on_link(),
+        )
+        // The explicit escape hatch for real external URLs.
+        .item(
+            CustomItem::new("Open link in browser", move |context| {
+                if context.kind == FrameKind::Editable {
+                    let _ = browser_app.emit("viewright:context-open-link-external", ());
+                } else if is_http_url(&context.link_uri) {
+                    let _ = rightkit_tauri_shell::opener::open_checked(
+                        &rightkit_tauri_shell::opener::SystemOpener,
+                        context.link_uri.trim_start(),
+                    );
                 }
-                let name = name_pwstr.to_string().unwrap_or_default();
-                matches!(
-                    name.as_str(),
-                    "openLinkInNewWindow" | "openLinkInNewTab" | "openLinkInNewBackgroundTab"
-                )
-            })?;
-
-            // Graft link actions when right-clicking a link. "Open link in new tab" keeps the user in
-            // ViewRight (srcdoc uses the bridge-captured raw href; http(s) URLs route directly here).
-            // "Open link in browser" is the explicit escape hatch for real external URLs.
-            if on_link {
-                let env: ICoreWebView2Environment9 =
-                    core2.cast::<ICoreWebView2_2>()?.Environment()?.cast()?;
-                let app_for_link = app.clone();
-                let link_for = link_uri.clone();
-                let from_srcdoc = is_srcdoc;
-                append_command_item(
-                    &env,
-                    &items,
-                    "Open link in ViewRight tab",
-                    move |_sender, _args| {
-                        use tauri::Emitter;
-                        if from_srcdoc {
-                            // Relative LinkUri is unreliable here → frontend opens the bridge-captured href.
-                            let _ = app_for_link.emit("viewright:context-open-link-tab", ());
-                        } else if is_http(&link_for) {
-                            let _ = app_for_link.emit("viewright:open-url", link_for.clone());
-                        }
-                        Ok(())
-                    },
-                )?;
-
-                let app_for_external = app.clone();
-                let external_link = link_uri.clone();
-                let external_from_srcdoc = is_srcdoc;
-                append_command_item(
-                    &env,
-                    &items,
-                    "Open link in browser",
-                    move |_sender, _args| {
-                        use tauri::Emitter;
-                        if external_from_srcdoc {
-                            let _ =
-                                app_for_external.emit("viewright:context-open-link-external", ());
-                        } else if is_http(&external_link) {
-                            let _ = rightkit_tauri_shell::opener::open_checked(
-                                &rightkit_tauri_shell::opener::SystemOpener,
-                                external_link.trim_start(),
-                            );
-                        }
-                        Ok(())
-                    },
-                )?;
-            }
-
-            // Graft "View source" only onto the editable disk (srcdoc) preview.
-            if is_srcdoc {
-                let env: ICoreWebView2Environment9 =
-                    core2.cast::<ICoreWebView2_2>()?.Environment()?.cast()?;
-                let app_for_item = app.clone();
-                append_command_item(&env, &items, "View source", move |_sender, _args| {
-                    use tauri::Emitter;
-                    let _ = app_for_item.emit("viewright:context-view-source", ());
-                    Ok(())
-                })?;
-            }
-            Ok(())
-        }));
-
-        let mut token: i64 = 0;
-        let _ = wv11.add_ContextMenuRequested(&handler, &mut token);
-        // `token` is intentionally not stored: the handler lives for the window's lifetime and is
-        // never unregistered. WebView2 holds a COM reference to the handler, keeping it alive.
-        let _ = token;
-    });
-}
-
-/// True for the frames of ViewRight's own editable disk previews: the `viewright-preview` origin
-/// (`http://viewright-preview.localhost/` on WebView2, `viewright-preview://` elsewhere) and the Safe
-/// viewer's `about:srcdoc`. Checked BEFORE the generic http(s) test, because the WebView2 form of the
-/// preview origin is an `http://` URL that would otherwise be mistaken for a live web preview.
-#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
-fn is_editable_preview_frame(frame: &str) -> bool {
-    frame == "about:srcdoc"
-        || frame.starts_with("viewright-preview://")
-        || frame.starts_with("http://viewright-preview.localhost/")
-        || frame.starts_with("https://viewright-preview.localhost/")
-}
-
-#[cfg(not(target_os = "windows"))]
-pub fn install_view_source_context_item(_window: &tauri::WebviewWindow, _app: tauri::AppHandle) {}
-
-/// Append a COMMAND item to WebView2's native context-menu list: create it under `env`, hook
-/// `on_select` through CustomItemSelected, then insert it at the end of `items`. The registration
-/// token is dropped like the ContextMenuRequested one — WebView2's COM reference keeps the handler
-/// alive for the window's lifetime.
-#[cfg(target_os = "windows")]
-unsafe fn append_command_item(
-    env: &ICoreWebView2Environment9,
-    items: &ICoreWebView2ContextMenuItemCollection,
-    label: &str,
-    on_select: impl FnMut(Option<ICoreWebView2ContextMenuItem>, Option<IUnknown>) -> windows::core::Result<()>
-        + 'static,
-) -> windows::core::Result<()> {
-    let label = HSTRING::from(label);
-    let item = env.CreateContextMenuItem(
-        &label,
-        None::<&IStream>,
-        COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND,
-    )?;
-    let mut token: i64 = 0;
-    item.add_CustomItemSelected(
-        &CustomItemSelectedEventHandler::create(Box::new(on_select)),
-        &mut token,
-    )?;
-    let mut count: u32 = 0;
-    items.Count(&mut count)?;
-    items.InsertValueAtIndex(count, &item)?;
-    Ok(())
-}
-
-/// Remove every menu item `pred` accepts. Iterates from the end so removals don't shift unscanned
-/// indices; entries that fail GetValueAtIndex are skipped and Remove failures are ignored — this is
-/// best-effort menu tidying, never a reason to drop the whole handler.
-#[cfg(target_os = "windows")]
-unsafe fn remove_menu_items_where(
-    items: &ICoreWebView2ContextMenuItemCollection,
-    pred: impl Fn(&ICoreWebView2ContextMenuItem) -> bool,
-) -> windows::core::Result<()> {
-    let mut count: u32 = 0;
-    items.Count(&mut count)?;
-    let mut i = count;
-    while i > 0 {
-        i -= 1;
-        let Ok(existing) = items.GetValueAtIndex(i) else {
-            continue;
-        };
-        if pred(&existing) {
-            let _ = items.RemoveValueAtIndex(i);
-        }
-    }
-    Ok(())
+            })
+            .on_link(),
+        )
+        .item(
+            CustomItem::new("View source", move |_context| {
+                let _ = source_app.emit("viewright:context-view-source", ());
+            })
+            .frames(&[FrameKind::Editable]),
+        )
 }
 
 /// Disable WebView2's built-in browser accelerator keys (Ctrl+R / F5 reload, Ctrl+P, Ctrl+F, F7, …).
@@ -239,6 +84,9 @@ unsafe fn remove_menu_items_where(
 /// accelerators BELOW page JS, so a JS `preventDefault()` cannot stop the native reload; Ctrl+R/F5
 /// were reloading the whole app (blowing away open tabs). With this off, the keydown still reaches
 /// the page (VR's own refresh/find/print handlers fire), but the engine no longer acts on it.
+///
+/// The shell's `Hardening::disable_browser_accelerators` does the same call, but only inside the
+/// shell's webview hardening, which ViewRight does not install (it uses the lifecycle plugin).
 #[cfg(target_os = "windows")]
 pub fn disable_browser_accelerator_keys(window: &tauri::WebviewWindow) {
     use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings3;
@@ -284,9 +132,8 @@ pub fn route_new_windows_to_tabs(window: &tauri::WebviewWindow, app: tauri::AppH
             } else {
                 uri.to_string().unwrap_or_default()
             };
-            if is_http(&url) {
+            if is_http_url(&url) {
                 args.SetHandled(true)?; // don't let the engine open its own window
-                use tauri::Emitter;
                 let _ = app.emit("viewright:open-url", url);
             }
             Ok(())
@@ -296,19 +143,39 @@ pub fn route_new_windows_to_tabs(window: &tauri::WebviewWindow, app: tauri::AppH
     });
 }
 
-#[cfg(target_os = "windows")]
-fn is_http(url: &str) -> bool {
-    let u = url.trim();
-    u.starts_with("http://") || u.starts_with("https://")
-}
-
 #[cfg(not(target_os = "windows"))]
 pub fn route_new_windows_to_tabs(_window: &tauri::WebviewWindow, _app: tauri::AppHandle) {}
 
 /// One entry point for `lib.rs`: the preview context menu, the browser-accelerator switch and the
 /// new-window routing, for one window. No-op off Windows.
 pub fn install(window: &tauri::WebviewWindow, app: tauri::AppHandle) {
-    install_view_source_context_item(window, app.clone());
+    if let Err(error) = install_context_menu(window, preview_menu(app.clone())) {
+        eprintln!("ViewRight: preview context menu not installed ({error})");
+    }
     disable_browser_accelerator_keys(window);
     route_new_windows_to_tabs(window, app);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn preview_origins_are_editable_before_the_generic_web_rule() {
+        for frame in [
+            "about:srcdoc",
+            "viewright-preview://localhost/abc",
+            "http://viewright-preview.localhost/abc",
+            "https://viewright-preview.localhost/abc",
+        ] {
+            assert_eq!(classify(frame), FrameKind::Editable, "{frame}");
+        }
+        assert_eq!(classify("https://example.com/page"), FrameKind::Web);
+        assert_eq!(
+            classify("http://viewright-preview.localhost.evil.test/abc"),
+            FrameKind::Web
+        );
+        assert_eq!(classify(""), FrameKind::Other);
+        assert_eq!(classify("tauri://localhost/index.html"), FrameKind::Other);
+    }
 }

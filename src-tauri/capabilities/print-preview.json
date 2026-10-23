@@ -9,6 +9,6 @@
     "core:window:allow-close",
     "core:webview:allow-print",
     "allow-take-print-preview-payload",
-    "allow-print-current-webview"
+    "allow-rk-shell-print"
   ]
 }

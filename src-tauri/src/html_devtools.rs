@@ -17,21 +17,16 @@
 //!
 //! The window is served under the preview kind's own response CSP, exactly like the iframe.
 
+use std::sync::Arc;
+
+use rightkit_tauri_shell::preview::{preview_url, PreviewStore};
 use tauri::{AppHandle, Manager, State, Url, WebviewUrl};
 
-use crate::preview_protocol::PreviewStore;
+use crate::preview_protocol::{KIND_INTERACTIVE, SCHEME};
 
 /// Label of the content window and its webview. Registered with the shell's DevTools gate in
 /// `lib.rs`. One inspector at a time: opening another document replaces it.
 pub const CONTENT_LABEL: &str = "html-content-inspect";
-
-fn preview_url(token: &str) -> Result<Url, String> {
-    #[cfg(windows)]
-    let raw = format!("http://viewright-preview.localhost/{token}");
-    #[cfg(not(windows))]
-    let raw = format!("viewright-preview://localhost/{token}");
-    Url::parse(&raw).map_err(|e| e.to_string())
-}
 
 /// Open the document registered under `token` in the content window and open its DevTools.
 /// Synchronous on purpose: Tauri runs it on the main thread, where window creation is safe.
@@ -39,12 +34,14 @@ fn preview_url(token: &str) -> Result<Url, String> {
 pub fn open_html_devtools(
     app: AppHandle,
     token: String,
-    store: State<PreviewStore>,
+    store: State<Arc<PreviewStore>>,
 ) -> Result<(), String> {
-    if !store.is_interactive(&token) {
+    // Only a live interactive-HTML registration may be inspected (never MDX, never an expired,
+    // revoked or unknown token).
+    if store.kind_of(&token).as_deref() != Some(KIND_INTERACTIVE) {
         return Err("The HTML preview is no longer open".into());
     }
-    let url = preview_url(&token)?;
+    let url = Url::parse(&preview_url(SCHEME, &token)).map_err(|e| e.to_string())?;
     if let Some(existing) = app.get_webview_window(CONTENT_LABEL) {
         let _ = existing.destroy();
     }

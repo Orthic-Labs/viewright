@@ -8,7 +8,7 @@ import {
 } from "../documents/types";
 import { createViewRightTauriClient } from "@rightkit/tauri";
 import { isTauri } from "@rightkit/platform-ui";
-import { createShell, type Shell } from "@rightkit/tauri-shell";
+import { createShell, type AssociationGroupStatus, type Shell } from "@rightkit/tauri-shell";
 
 // Browser-QA fixture modules load on demand. Every call site sits behind `BROWSER_QA_BUILD` (a
 // build-time constant), so production builds fold the guard to `false`, drop these dynamic imports,
@@ -223,7 +223,10 @@ export async function getInitialOpenPaths(): Promise<string[]> {
     return path ? [path] : [];
   }
   if (!inTauri()) return [];
-  return invoke<string[]>("initial_open_paths");
+  // The shell's open-paths gate: it grants and drains what argv / a second launch / macOS
+  // open-document queued so far (display paths only) and switches to live `rightkit-shell://open-paths`
+  // delivery, which `onAppEvent("open-file")` listens for. Subscribe first, then call this.
+  return getShell().openPaths.ready();
 }
 
 /** Read a stylesheet/image/font beside an opened HTML doc for inlining into the preview. */
@@ -754,7 +757,8 @@ export async function readClipboardContent(): Promise<ClipboardContent> {
 export async function printCurrentWebview(): Promise<boolean> {
   if (!inTauri()) return false;
   try {
-    await invoke("print_current_webview");
+    // The shell's print: WebView2's in-app preview on Windows, the system print panel on macOS.
+    await getShell().print();
     return true;
   } catch {
     return false;
@@ -768,41 +772,17 @@ export async function listSystemFonts(): Promise<string[]> {
   return invoke<string[]>("list_system_fonts");
 }
 
-// ── Contract 15: macOS Markdown file associations ────────────────────────────
-// Typed mirrors of commands::mac_associations. The set command runs ONLY from
-// the explicit Settings action — never on startup, never on update.
-
+// ── Supported-format file associations ─────────────────────────────────────
+// The Settings panel keeps this per-format contract, mapped from the shell's association groups
+// (`rk_shell_associations_*`, group id = format id; native spec in commands/file_associations.rs).
+// Setting a default runs ONLY from the explicit Settings action: never on startup, never on update.
 export interface MarkdownUtiHandlerStatus {
+  /** UTI (macOS) or `extension:.ext` id (Windows): the shell's `target`. */
   uti: string;
   preferredHandler: string | null;
   viewrightIsPreferred: boolean;
 }
 
-export interface MarkdownAssociationStatus {
-  mdResolvedUti: string | null;
-  handlers: MarkdownUtiHandlerStatus[];
-  viewRightSupports: string[];
-  typoraSupport: string[] | null;
-  typoraExports: string[] | null;
-}
-
-export interface SetMarkdownDefaultHandlerResult {
-  handlers: MarkdownUtiHandlerStatus[];
-  allSet: boolean;
-}
-
-export async function markdownAssociationStatus(): Promise<MarkdownAssociationStatus> {
-  return invoke<MarkdownAssociationStatus>("markdown_association_status");
-}
-
-export async function setMarkdownDefaultHandler(): Promise<SetMarkdownDefaultHandlerResult> {
-  return invoke<SetMarkdownDefaultHandlerResult>("set_markdown_default_handler");
-}
-
-// ── Supported-format file associations ─────────────────────────────────────
-// The Settings panel uses this generic contract so macOS association choices
-// stay aligned with canonical document-format metadata, rather than Markdown
-// being treated as a special case.
 export interface FileAssociationFormatStatus {
   formatId: string;
   extensions: string[];
@@ -833,9 +813,23 @@ function qaFileAssociationStatus(): FileAssociationStatus {
   };
 }
 
+function toFormatStatus(group: AssociationGroupStatus): FileAssociationFormatStatus {
+  return {
+    formatId: group.id,
+    extensions: group.extensions,
+    handlers: group.handlers.map((handler) => ({
+      uti: handler.target,
+      preferredHandler: handler.preferredHandler,
+      viewrightIsPreferred: handler.isDefault,
+    })),
+    allSet: group.allSet,
+  };
+}
+
 export async function fileAssociationStatus(): Promise<FileAssociationStatus> {
   if (BROWSER_QA_BUILD && isBrowserQaMode()) return qaFileAssociationStatus();
-  return invoke<FileAssociationStatus>("file_association_status");
+  const status = await getShell().associations.status();
+  return { formats: status.groups.map(toFormatStatus) };
 }
 
 export async function setFileAssociationDefaults(
@@ -846,14 +840,17 @@ export async function setFileAssociationDefaults(
     const status = qaFileAssociationStatus();
     return { formats: status.formats, allSet: formatIds.length > 0 };
   }
-  return invoke<SetFileAssociationDefaultsResult>("set_file_association_defaults", { formatIds });
+  // macOS: one NSWorkspace request per content type (system consent sheet), one shared 60 s
+  // deadline (the shell default; the host clamps a given value to 1 to 120 s).
+  const result = await getShell().associations.set(formatIds);
+  return { formats: result.groups.map(toFormatStatus), allSet: result.allSet };
 }
 
-/** Windows owns protected default-app choices. This opens its registered-app settings surface;
- * it never writes UserChoice registry hashes or claims a default changed. */
-export async function openFileAssociationSettings(formatIds: string[]): Promise<void> {
+/** Windows owns protected default-app choices. This opens Windows Default apps; the shell never
+ * writes UserChoice registry hashes or claims a default changed. */
+export async function openFileAssociationSettings(_formatIds: string[]): Promise<void> {
   if (BROWSER_QA_BUILD && isBrowserQaMode()) return;
-  await invoke("open_file_association_settings", { formatIds });
+  await getShell().associations.openDefaultApps();
 }
 
 export async function saveSession(tabs: Array<[string, boolean]>): Promise<void> {

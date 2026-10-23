@@ -74,7 +74,7 @@ rightkit-crash = { version = "=0.3.6", default-features = false, features = ["wi
 # File watching; ViewRight keeps its own debounce/filter policy over the re-exported notify.
 rightkit-file-watch = "=0.4.1"
 # Low-level single-instance arbitration; ViewRight keeps its own lifecycle policy.
-rightkit-tauri-shell = { version = "=0.5.0", default-features = false, features = ["wv2-0_39", "content-devtools"] }
+rightkit-tauri-shell = { version = "=0.5.0", default-features = false, features = ["wv2-0_39", "content-devtools", "host-services", "logs", "crash", "pdf-host"] }
 rightkit-logs = "=0.3.5"
 rightkit-app-settings = "=0.3.0"
 rightkit-daemon = "=0.4.0"
