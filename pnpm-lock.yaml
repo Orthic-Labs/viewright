@@ -85,8 +85,8 @@ importers:
         specifier: 0.2.0
         version: 0.2.0(react@19.3.0)(supports-color@10.2.2)
       '@rightkit/legal':
-        specifier: 0.6.1
-        version: 0.6.1
+        specifier: 0.6.2
+        version: 0.6.2(@rightkit/release@0.4.0)
       '@rightkit/legal-ui':
         specifier: 0.4.1
         version: 0.4.1(react@19.3.0)
@@ -248,11 +248,11 @@ importers:
         specifier: ^2.5.15
         version: 2.5.15
       '@rightkit/qa':
-        specifier: 0.5.2
-        version: 0.5.2
+        specifier: 0.6.1
+        version: 0.6.1
       '@rightkit/qa-chrome':
-        specifier: 0.1.10
-        version: 0.1.10
+        specifier: 0.1.11
+        version: 0.1.11
       '@rightkit/release':
         specifier: 0.4.0
         version: 0.4.0
@@ -1404,9 +1404,14 @@ packages:
     peerDependencies:
       react: '>=18 <21'
 
-  '@rightkit/legal@0.6.1':
-    resolution: {integrity: sha512-owvODgGe12V0U4svDPnP41mvYEmH5lTvnfKIiqzOlgNKT35jMmFpfz7HwVFLyYMNvh7lm1i/bGBC5Hc2jtCSAQ==}
+  '@rightkit/legal@0.6.2':
+    resolution: {integrity: sha512-7wePjWSXedWBDEoekpMT6DFh1oY1o/DRrQss3AFx8Cgr15BmWxKcLUA561AYaosRWk3UTyFr+MH9kvLnHBTnEA==}
     hasBin: true
+    peerDependencies:
+      '@rightkit/release': ^0.4.1 || ^0.5.0
+    peerDependenciesMeta:
+      '@rightkit/release':
+        optional: true
 
   '@rightkit/license@0.2.1':
     resolution: {integrity: sha512-klAL1vunuZh91id4+uWIc1+zOrfvidEQRRBaw64OTh3UzFC5zZaBt6OqgoW4LgDt+TQRL7uIveVoxSSAE2BmTA==}
@@ -1453,12 +1458,13 @@ packages:
       '@tauri-apps/plugin-os':
         optional: true
 
-  '@rightkit/qa-chrome@0.1.10':
-    resolution: {integrity: sha512-6UcFQU1oNf1m6Gcn6sDkRMuIN00dXtqaUmIjz3eSvOQHY/Zs77g13b1K+MYmNMvhQqn8J6VVwGsCMIb3feb42A==}
+  '@rightkit/qa-chrome@0.1.11':
+    resolution: {integrity: sha512-FLW5wZvF3sjoRTsdYsBtD8lGr+eobVxygyO2skzKu3312B4JZW7kM5qjezcsRUKMReKgSi8tavopCW1o4hxZ0w==}
     hasBin: true
 
-  '@rightkit/qa@0.5.2':
-    resolution: {integrity: sha512-SL4ptKS/U2R4u0/4saS9Pc38sA9WwYsP+sBIl/1czIZPViQ4F15/cbi/Ks5Nke/RCeMDq2TmvJQxGKKilLuM4A==}
+  '@rightkit/qa@0.6.1':
+    resolution: {integrity: sha512-3UZpXnNoVAmIWDcx2BSaBy0LlkRWL1BPORGVpbsnlfJrI4gyqTzpYVUM3nAYsi4XOqYtJG8ZnKrF33GWp/KX+Q==}
+    hasBin: true
 
   '@rightkit/react-shell@0.7.2':
     resolution: {integrity: sha512-hrqucPHWDQ+VwbwX7CjB/DtD2nOmFyxiLLyYd2SchP57hvw38uwlV/jHlQVqJ01/GmLZVcdZM0rBvBXsIYpxzQ==}
@@ -4906,7 +4912,9 @@ snapshots:
     dependencies:
       react: 19.3.0
 
-  '@rightkit/legal@0.6.1': {}
+  '@rightkit/legal@0.6.2(@rightkit/release@0.4.0)':
+    optionalDependencies:
+      '@rightkit/release': 0.4.0
 
   '@rightkit/license@0.2.1(@tauri-apps/plugin-http@2.8.1)':
     optionalDependencies:
@@ -4937,11 +4945,11 @@ snapshots:
     dependencies:
       react: 19.3.0
 
-  '@rightkit/qa-chrome@0.1.10': {}
+  '@rightkit/qa-chrome@0.1.11': {}
 
-  '@rightkit/qa@0.5.2':
+  '@rightkit/qa@0.6.1':
     dependencies:
-      '@rightkit/qa-chrome': 0.1.10
+      '@rightkit/qa-chrome': 0.1.11
 
   '@rightkit/react-shell@0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
