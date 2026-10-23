@@ -112,8 +112,8 @@ importers:
         specifier: 0.7.2
         version: 0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@rightkit/settings-ui':
-        specifier: 0.6.1
-        version: 0.6.1(@rightkit/app-update@0.4.1(react@19.3.0))(@rightkit/license@0.3.0)(@rightkit/logs@0.1.6)(@rightkit/react-shell@0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@rightkit/theme@0.3.1)(react@19.3.0)
+        specifier: 0.7.0
+        version: 0.7.0(@rightkit/app-update@0.4.1(react@19.3.0))(@rightkit/license@0.3.0)(@rightkit/logs@0.1.6)(@rightkit/react-shell@0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@rightkit/theme@0.3.1)(react@19.3.0)
       '@rightkit/tauri-shell':
         specifier: 0.1.2
         version: 0.1.2
@@ -1471,11 +1471,12 @@ packages:
     resolution: {integrity: sha512-7o2MYLOiqvG+J1QxStbWtBWgcF4bSkk4YR8HbR/R48CjZPqj/bAlGnaQdMNJsJ8aCCPEQsc+vydcd1Ss/9jn6g==}
     hasBin: true
 
-  '@rightkit/settings-ui@0.6.1':
-    resolution: {integrity: sha512-/QSKzwDQB9/cptC3voW2UfZqiAFR6xDN2V9fEJxYP4RivHtD+2pLiD734hMALpsDT2wJRj/8zE/mIe9sV/wHyA==}
+  '@rightkit/settings-ui@0.7.0':
+    resolution: {integrity: sha512-a2PoNMuI64iKWPIJNafq2AO1G5GtMg0kvSiq8U1dCjIub1jHIPeDb1O6So+9kPhQFds86ovbBHiJD0G+NXvE0g==}
+    deprecated: requires tauri-shell 0.5.0
     peerDependencies:
       '@rightkit/app-update': '>=0.2.0'
-      '@rightkit/license': '>=0.1.0'
+      '@rightkit/license': '>=0.3.0 <0.4'
       '@rightkit/logs': '>=0.1.0'
       '@rightkit/react-shell': '>=0.2.0 <1'
       '@rightkit/theme': '>=0.2.0 <1'
@@ -4942,7 +4943,7 @@ snapshots:
     dependencies:
       smol-toml: 1.9.1
 
-  '@rightkit/settings-ui@0.6.1(@rightkit/app-update@0.4.1(react@19.3.0))(@rightkit/license@0.3.0)(@rightkit/logs@0.1.6)(@rightkit/react-shell@0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@rightkit/theme@0.3.1)(react@19.3.0)':
+  '@rightkit/settings-ui@0.7.0(@rightkit/app-update@0.4.1(react@19.3.0))(@rightkit/license@0.3.0)(@rightkit/logs@0.1.6)(@rightkit/react-shell@0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@rightkit/theme@0.3.1)(react@19.3.0)':
     dependencies:
       '@rightkit/react-shell': 0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       react: 19.3.0
