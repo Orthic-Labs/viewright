@@ -33,3 +33,4 @@ legal/** -text whitespace=-trailing-space
 .agent/index.json -diff merge=ours linguist-generated=true eol=lf
 .agent/queue.json -diff merge=ours linguist-generated=true eol=lf
 .agent/flows.json -diff merge=ours linguist-generated=true eol=lf
+*.mjs text eol=lf
