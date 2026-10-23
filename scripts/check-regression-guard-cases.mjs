@@ -65,7 +65,7 @@ export const expectedScripts = {
   "verify:mac-assoc": "node scripts/check-mac-file-associations.mjs",
   "release:truth": "node scripts/check-release-truth.mjs",
   "verify:rust":
-    "rightkit cargo fmt --manifest-path src-tauri/Cargo.toml --all --check && rightkit cargo check --manifest-path src-tauri/Cargo.toml --workspace && node scripts/check-rust-regression-guards.mjs && rightkit cargo test --manifest-path src-tauri/Cargo.toml --workspace && rightkit cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings",
+    "rustright cargo fmt --manifest-path src-tauri/Cargo.toml --all --check && rustright cargo check --manifest-path src-tauri/Cargo.toml --workspace && node scripts/check-rust-regression-guards.mjs && rustright cargo test --manifest-path src-tauri/Cargo.toml --workspace && rustright cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings",
   "package:win": "right-release build --platform win",
   "qa:functional": "node scripts/qa-functional.mjs",
   "qa:functional:browser": "node scripts/qa-browser-functional.mjs",

@@ -19,7 +19,7 @@ pub fn app_binary() -> PathBuf {
     if let Some(p) = std::env::var_os("VIEWRIGHT_QA_BIN") {
         return PathBuf::from(p);
     }
-    // `rightkit cargo` owns the target directory; the test executable sits in `<target>/debug/deps`.
+    // `rustright cargo` owns the target directory; the test executable sits in `<target>/debug/deps`.
     let exe = std::env::current_exe().expect("current test executable");
     let debug = exe
         .parent()

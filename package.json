@@ -49,7 +49,7 @@
     "verify:docx-fidelity": "node scripts/check-docx-fidelity.mjs",
     "verify:installer-evidence": "node scripts/check-installer-evidence.mjs",
     "verify:live-commerce": "node scripts/check-live-commerce-routes.mjs",
-    "verify:rust": "rightkit cargo fmt --manifest-path src-tauri/Cargo.toml --all --check && rightkit cargo check --manifest-path src-tauri/Cargo.toml --workspace && node scripts/check-rust-regression-guards.mjs && rightkit cargo test --manifest-path src-tauri/Cargo.toml --workspace && rightkit cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings",
+    "verify:rust": "rustright cargo fmt --manifest-path src-tauri/Cargo.toml --all --check && rustright cargo check --manifest-path src-tauri/Cargo.toml --workspace && node scripts/check-rust-regression-guards.mjs && rustright cargo test --manifest-path src-tauri/Cargo.toml --workspace && rustright cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings",
     "release:truth": "node scripts/check-release-truth.mjs",
     "build:exe": "right-release build --platform win",
     "package:win": "right-release build --platform win",
@@ -59,7 +59,7 @@
     "mac:dmg": "pnpm run build:mac",
     "mac:dmg:signed": "pnpm run build:mac",
     "mac:dmg:notarized": "pnpm run build:mac",
-    "legal:notices:rust": "rightkit cargo about generate --manifest-path src-tauri/Cargo.toml -c ../about.toml --locked -o ../legal/THIRD_PARTY_RUST_LICENSES.html ../legal/rust-licenses.hbs",
+    "legal:notices:rust": "rustright cargo about generate --manifest-path src-tauri/Cargo.toml -c ../about.toml --locked -o ../legal/THIRD_PARTY_RUST_LICENSES.html ../legal/rust-licenses.hbs",
     "legal:notices:npm": "right-release license-notices npm",
     "legal:acceptance:sync": "node ./scripts/sync-legal-acceptance-contract.mjs",
     "legal:notices": "pnpm run legal:notices:rust && pnpm run legal:notices:npm && pnpm run legal:acceptance:sync",
@@ -78,7 +78,7 @@
     "eigenpal:check:json": "node scripts/check-eigenpal-currency.mjs --json",
     "eigenpal:check:gate": "node scripts/check-eigenpal-currency.mjs --check",
     "test:edge": "right-release test --runner vitest -- run --project unit",
-    "test:e2e": "rightkit storage run --app viewright -- right-release test"
+    "test:e2e": "rustright storage run --app viewright -- right-release test"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.3",

@@ -142,7 +142,7 @@ function buildNativeBinary(env) {
     ];
     const command = process.platform === "win32" ? (process.env.ComSpec ?? "cmd.exe") : "rightkit";
     const args =
-      process.platform === "win32" ? ["/d", "/s", "/c", "rightkit.cmd", ...cargoArgs] : cargoArgs;
+      process.platform === "win32" ? ["/d", "/s", "/c", "rustright.cmd", ...cargoArgs] : cargoArgs;
     const build = spawnOwned(command, args, {
       env: buildEnv,
       stdio: ["ignore", "pipe", "inherit"],
@@ -156,7 +156,7 @@ function buildNativeBinary(env) {
       if (code !== 0) {
         reject(
           new Error(
-            `rightkit cargo build failed (code ${code ?? "none"}, signal ${signal ?? "none"})`,
+            `rustright cargo build failed (code ${code ?? "none"}, signal ${signal ?? "none"})`,
           ),
         );
         return;
