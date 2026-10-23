@@ -261,7 +261,7 @@ async function runChecks() {
     // The shell owns the licence lifecycle, clock and update authorization; the app only
     // configures the client and registers the shell's ten commands.
     for (const [text, markers] of [
-      [licenseHost, ["viewright.cc", "LicenseRequirement::pro()", "import_legacy", "license_client("]],
+      [licenseHost, ["viewright.cc", "LicenseRequirement::pro()", "license_client("]],
       [rustLib, ["license_host::register"]],
       [updateLicense, ["createLicenseClient", "createNativeUpdateClient"]],
       [licenseBlock, ["licenseSection(", ".status()", ".refresh()", ".activate(", ".deactivate("]],

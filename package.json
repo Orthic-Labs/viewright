@@ -101,7 +101,7 @@
     "@radix-ui/react-select": "2.3.8",
     "@rightkit/app-update": "0.4.1",
     "@rightkit/doc-render": "0.2.1",
-    "@rightkit/legal": "0.6.2",
+    "@rightkit/legal": "0.6.3",
     "@rightkit/legal-ui": "0.4.1",
     "@rightkit/license": "0.3.0",
     "@rightkit/logs": "0.1.6",

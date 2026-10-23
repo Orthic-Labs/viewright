@@ -18,18 +18,10 @@ export interface SettingsBackendDeps {
     raw: string,
     options: { expectedRevision?: number; merge: boolean },
   ): Promise<{ raw: string; revision: number } | null>;
-  /** Forward migrations plus defaults over a raw JSON payload (the app schema lives in settings.tsx). */
-  migrate(raw: string): SettingsValues;
-  /** The stored document with the forward migrations applied to its own keys (nothing added), or null
-   *  when nothing changes. Persisted through a revision-checked replace so the migration markers are
-   *  written once. */
-  migrateStored?(raw: string): string | null;
+  /** Defaults, normalisation and clamps over a raw JSON payload (the app schema lives in settings.tsx). */
+  parse(raw: string): SettingsValues;
   readCache(): string | null;
   writeCache(values: SettingsValues): void;
-  /** Called when the marker write failed for a reason other than a conflict (the load still
-   *  succeeds). Called once per distinct error, not on every retry. Carries no error text: the
-   *  caller records a static label only. */
-  reportMarkerWriteFailure?(error: unknown): void;
 }
 
 /** Thrown for a stale `expectedRevision`; `code` is the one the settings store retries on. */
@@ -50,7 +42,7 @@ function isNativeConflict(error: unknown): boolean {
  *
  * - The native document is authoritative and so is its revision. `load()` reads both; the first
  *   read is memoised and seeds the document from the boot cache only when the store holds nothing,
- *   so an upgrade from the localStorage-only era keeps data. Later `load()` calls re-read the
+ *   so a localStorage boot copy is carried into the store. Later `load()` calls re-read the
  *   store, which is how the settings store picks up another writer's commit after a conflict.
  * - `patch` is applied by the store itself (`Document::patch`) under its write lock, with the
  *   caller's `expectedRevision` as compare-and-swap. A stale revision rejects with
@@ -67,35 +59,11 @@ export function createSettingsBackend(
   let revision = 0;
   let hydration: Promise<void> | null = null;
   let hydrated = false;
-  const reportedFailures = new Set<string>();
 
   const adopt = (raw: string, committedRevision: number) => {
-    current = deps.migrate(raw);
+    current = deps.parse(raw);
     revision = committedRevision;
     deps.writeCache(current);
-  };
-
-  /** Persist the migration markers: replace the document with its migrated form, expecting the
-   *  revision just read, so a document another writer committed in between is never overwritten (a
-   *  conflict leaves it as read; the next load reads the fresh document and migrates again). */
-  const persistMigration = async (raw: string, readRevision: number) => {
-    const migrated = deps.migrateStored?.(raw);
-    if (migrated == null) return;
-    try {
-      const written = await deps.write(migrated, { expectedRevision: readRevision, merge: false });
-      if (written) adopt(written.raw, written.revision);
-    } catch (error) {
-      if (isNativeConflict(error)) return;
-      // Not a conflict (read-only folder, locked file, disk full): the migrated values stay in
-      // memory, the load still succeeds, and the next load retries. Seed writes and patches still
-      // throw. Reported once per distinct failure so a persistent one does not repeat on every load.
-      const code = (error as { code?: unknown } | null)?.code;
-      const key = typeof code === "string" ? `code:${code}` : `msg:${String((error as Error)?.message ?? error)}`;
-      if (!reportedFailures.has(key)) {
-        reportedFailures.add(key);
-        deps.reportMarkerWriteFailure?.(error);
-      }
-    }
   };
 
   const hydrate = (): Promise<void> => {
@@ -103,11 +71,10 @@ export function createSettingsBackend(
       const state = await deps.read();
       if (state.raw != null) {
         adopt(state.raw, state.revision);
-        await persistMigration(state.raw, state.revision);
         return;
       }
       const cached = deps.readCache();
-      current = deps.migrate(cached ?? "{}");
+      current = deps.parse(cached ?? "{}");
       revision = state.revision;
       if (cached != null) {
         // Seed an empty store only: expecting the revision just read, so a document another writer
@@ -140,8 +107,7 @@ export function createSettingsBackend(
         const state = await deps.read();
         if (state.raw != null) {
           adopt(state.raw, state.revision);
-          await persistMigration(state.raw, state.revision);
-        }
+          }
       }
       return snapshot();
     },

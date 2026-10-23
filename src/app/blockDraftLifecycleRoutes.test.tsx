@@ -73,7 +73,6 @@ vi.mock("../settings/settings", () => ({
       autoSave: false,
       restoreSession: false,
       themeId: "light",
-      bodyThemeId: null,
       primaryAccentId: null,
       customPrimary: null,
       autoCheckUpdates: false,

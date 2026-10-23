@@ -20,20 +20,13 @@ const signature = (v: LicenseView) =>
 /**
  * LicenseClientLike over the native client. Retained app code: the published section needs a
  * synchronous client and `getLicenseClient()` is async; the key is trimmed here because the package
- * passes the pasted text through untrimmed; a legacy record (`migration_required`) gets one silent
- * online refresh on the first read, which the package cannot express. The key is only ever a
+ * passes the pasted text through untrimmed; the first read is memoised behind a loading gate. The key is only ever a
  * transient command argument.
  */
 function createLicenseClientLike(): LicenseClientLike {
   const firstRead = async (): Promise<LicenseView> => {
     const client = await getLicenseClient();
-    const view = await client.status();
-    if (view.lifecycle !== "migration_required") return view;
-    try {
-      return (await client.refresh()).view;
-    } catch {
-      return view; // "Verify purchase" offers the retry.
-    }
+    return client.status();
   };
   let first: Promise<LicenseView> | null = null;
   let firstDone = false;

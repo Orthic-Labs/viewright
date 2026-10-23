@@ -44,7 +44,7 @@ Major layers:
 | File authority | `src-tauri/src/path_broker.rs` (adapter over `rightkit_shell::broker`) | canonicalize and grant file access, stream binary files, reject arbitrary renderer paths |
 | Document IO | `src-tauri/src/commands/document_io.rs`, `src-tauri/src/documents.rs` | classify, decode, read, write, backup-safe saves |
 | Persistence | `src-tauri/src/persistence.rs` | recents, pinned files, session tabs, view state |
-| Settings | `settings_get` / `settings_set` over `rightkit-app-settings` (`src-tauri/Cargo.toml`), commit 7819b34e | user settings; the legacy SQLite `settings_kv` row is imported once and kept as a rollback copy |
+| Settings | `settings_get` / `settings_set` over `rightkit-app-settings` (`src-tauri/Cargo.toml`), commit 7819b34e | user settings |
 | Renderer bridge | `src/state/tauriBridge.ts` | typed frontend boundary for Tauri commands |
 | App shell | `src/app/*` | tabs, sidebar, command palette, settings, session restore |
 | Format panes | `src/documents/*` | Markdown, TXT/source, HTML, PDF, DOCX, image, web preview |

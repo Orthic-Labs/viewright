@@ -94,7 +94,7 @@ async function restoreStorage(cdp, snapshot) {
   ).catch(() => {});
 }
 
-// Seeds a stored settings blob, then reloads so the real provider migrates it on startup.
+// Seeds a stored settings blob, then reloads so the real provider normalises it on startup.
 async function reloadWithSettings(cdp, seed, label) {
   await evaluate(
     cdp,
@@ -113,7 +113,7 @@ const cssVar = (cdp, name) =>
   );
 
 // ---------------------------------------------------------------------------------------------
-// 1. Stored settings migrations and published theme/font tokens
+// 1. Stored settings normalisation and published theme/font tokens
 // ---------------------------------------------------------------------------------------------
 export async function runSettingsStoreMigrations(cdp, navigate) {
   const ui = workflowActions(cdp);
@@ -122,21 +122,6 @@ export async function runSettingsStoreMigrations(cdp, navigate) {
   await mounted(cdp, "migration");
   const original = await snapshotStorage(cdp, [SETTINGS_KEY]);
   try {
-    // Old copper default migrates to the system-following default; a customized copper stays.
-    await reloadWithSettings(cdp, { themeId: "ink-copper" }, "copper default");
-    await waitFor(
-      cdp,
-      "copper default migrated",
-      `JSON.parse(localStorage.getItem(${JSON.stringify(SETTINGS_KEY)})||"{}").themeId==="auto"`,
-    );
-    await reloadWithSettings(
-      cdp,
-      { themeId: "ink-copper", customPrimary: "#C46A3D" },
-      "customized copper",
-    );
-    same((await storedSettings(cdp, "customized copper"))?.themeId, "ink-copper", "custom copper");
-    receipts.copper = { migratedDefault: "auto", customKept: "ink-copper" };
-
     // rgb()/rgba() custom accents publish opacity-aware channel variables.
     await reloadWithSettings(
       cdp,
@@ -187,39 +172,8 @@ export async function runSettingsStoreMigrations(cdp, navigate) {
     same(await cssVar(cdp, "--doc-font"), "'Sentient', Georgia, serif", "document font");
     receipts.freshFonts = true;
 
-    // Old app-font default chain ends on the Sentient document default with all flags set.
-    await reloadWithSettings(
-      cdp,
-      { fontFamily: "sentient", brandDefaultMigrated: true },
-      "app-font chain",
-    );
-    await waitFor(
-      cdp,
-      "app-font chain migrated",
-      `JSON.parse(localStorage.getItem(${JSON.stringify(SETTINGS_KEY)})||"{}").appFontInterMigrated===true`,
-    );
-    const chain = await storedSettings(cdp, "app-font chain");
-    same(
-      [
-        chain.fontFamily,
-        chain.docFontMigrated,
-        chain.appFontDefaultMigrated,
-        chain.appFontInterMigrated,
-      ],
-      ["sentient", true, true, true],
-      "app-font migration chain",
-    );
-    receipts.fontChain = true;
-
-    // A user still on an old UI-font default moves to Sentient; an explicit choice is kept.
-    const migrated = { brandDefaultMigrated: true, appFontDefaultMigrated: true };
-    await reloadWithSettings(cdp, { fontFamily: "spline-sans-mono", ...migrated }, "old ui font");
-    await waitFor(
-      cdp,
-      "old UI font moved",
-      `JSON.parse(localStorage.getItem(${JSON.stringify(SETTINGS_KEY)})||"{}").fontFamily==="sentient"`,
-    );
-    await reloadWithSettings(cdp, { fontFamily: "geist", ...migrated }, "explicit font");
+    // An explicit font choice is kept.
+    await reloadWithSettings(cdp, { fontFamily: "geist" }, "explicit font");
     await waitFor(
       cdp,
       "explicit font settled",
@@ -228,18 +182,15 @@ export async function runSettingsStoreMigrations(cdp, navigate) {
     same((await storedSettings(cdp, "explicit font")).fontFamily, "geist", "explicit font kept");
     receipts.fontExplicit = true;
 
-    // Removed or split theme ids migrate to current themes and drop the split-theme keys.
+    // Removed or unknown theme ids resolve to current themes.
     const themeCases = [
       [{ themeId: "parchment-sienna" }, "viewright-paper"],
       [{ themeId: "viewright-night" }, "black-grey"],
       [{ themeId: "slate-amber" }, "black-grey"],
-      [
-        { themeId: "auto", shellThemeId: "viewright-night", bodyThemeId: "daylight-slate" },
-        "viewright-paper",
-      ],
+      [{ themeId: "ink-copper" }, "viewright-paper"],
       [{ themeId: "no-such-theme" }, "viewright-paper"],
     ];
-    receipts.themeMigrations = [];
+    receipts.themeResolutions = [];
     for (const [seed, expected] of themeCases) {
       await reloadWithSettings(cdp, seed, `theme ${JSON.stringify(seed)}`);
       await openSettings(cdp, ui, "Editor");
@@ -249,14 +200,12 @@ export async function runSettingsStoreMigrations(cdp, navigate) {
         "spell check saved",
         `JSON.parse(localStorage.getItem(${JSON.stringify(SETTINGS_KEY)})||"{}").themeId==="${expected}"`,
       );
-      const saved = await storedSettings(cdp, "migrated theme");
+      const saved = await storedSettings(cdp, "resolved theme");
       assert(
-        saved.themeId === expected &&
-          (saved.shellThemeId ?? null) === null &&
-          (saved.bodyThemeId ?? null) === null,
-        `Theme migration ${JSON.stringify(seed)} -> ${JSON.stringify(saved)} (expected ${expected})`,
+        saved.themeId === expected,
+        `Theme resolution ${JSON.stringify(seed)} -> ${JSON.stringify(saved)} (expected ${expected})`,
       );
-      receipts.themeMigrations.push({ from: seed.themeId, to: saved.themeId });
+      receipts.themeResolutions.push({ from: seed.themeId, to: saved.themeId });
     }
     return { status: "pass", receipts };
   } finally {
@@ -910,7 +859,6 @@ const LEGAL_RECEIPT = {
   legalEligibilityBasis: "individual",
   legalMaterialSha256: LEGAL.materialSha256,
 };
-const MIGRATED = { brandDefaultMigrated: true, appFontDefaultMigrated: true };
 
 // Module-specific native answers; everything else comes from the shared host's built-ins.
 const IPC_DEFAULTS = {};
@@ -958,7 +906,7 @@ async function withNativeIpc(
     localStorage: {
       [UPDATE_CACHE_KEY]: null,
       [LICENSE_KEY]: null,
-      [SETTINGS_KEY]: settings === null ? null : { ...MIGRATED, ...LEGAL_RECEIPT, ...settings },
+      [SETTINGS_KEY]: settings === null ? null : { ...LEGAL_RECEIPT, ...settings },
       ...storage,
     },
   });
@@ -992,7 +940,7 @@ export async function runNativeSettingsMirror(cdp, navigate) {
   const ui = workflowActions(cdp);
   const receipts = {};
   const staleMirror = (themeId) =>
-    JSON.stringify({ themeId, ...MIGRATED, fontFamily: "spline-sans-mono" });
+    JSON.stringify({ themeId, fontFamily: "spline-sans-mono" });
 
   // Empty local storage hydrates from the durable mirror and writes it back for the fast path.
   await withNativeIpc(
@@ -1002,7 +950,6 @@ export async function runNativeSettingsMirror(cdp, navigate) {
       settings: null,
       nativeDocument: JSON.stringify({
         ...LEGAL_RECEIPT,
-        ...MIGRATED,
         themeId: "black-grey",
         fontFamily: "spline-sans-mono",
       }),
@@ -1028,7 +975,7 @@ export async function runNativeSettingsMirror(cdp, navigate) {
     navigate,
     {
       settings: { themeId: "viewright-paper" },
-      nativeDocument: JSON.stringify({ themeId: "black-grey", ...MIGRATED }),
+      nativeDocument: JSON.stringify({ themeId: "black-grey" }),
     },
     async () => {
       await mounted(cdp, "native wins");
@@ -1230,14 +1177,6 @@ const VERIFICATION_REQUIRED = licenseView({
   lifecycle: "verification_required",
   confirmationDueAt: 1_800_000_000_000,
 });
-const MIGRATION_REQUIRED = licenseView({
-  status: "unverifiable",
-  lifecycle: "migration_required",
-  tier: null,
-  kind: null,
-  stage: null,
-  message: "migrationRequired",
-});
 const refreshed = (view, outcome = "refreshed") => ({ view, outcome });
 
 const LICENSE_LOADED = `[...document.querySelectorAll('${SETTINGS} button')].some(b=>b.textContent.trim()==='Check for updates')`;
@@ -1323,25 +1262,6 @@ export async function runNativeLicenseStates(cdp, navigate) {
         "Unverified purchase mislabeled as Free",
       );
       receipts.unverifiedLifetime = true;
-    },
-  );
-
-  // A migrated legacy record triggers one automatic refresh and recovers to active.
-  await withNativeIpc(
-    cdp,
-    navigate,
-    {
-      responses: {
-        rightkit_license_status: MIGRATION_REQUIRED,
-        rightkit_license_refresh: refreshed(ACTIVE_LIFETIME),
-      },
-    },
-    async () => {
-      await openNativeAbout(cdp, ui);
-      await textPresent(cdp, "auto refreshed license", "Lifetime updates active on this device");
-      same((await ipcCalls(cdp, "rightkit_license_refresh")).length, 1, "automatic refresh count");
-      assert(!(await dialogText(cdp)).includes("Free public build"), "Recovered license shows Free");
-      receipts.autoRefresh = true;
     },
   );
 
@@ -1481,30 +1401,6 @@ export async function runNativeLicenseNetworkFailure(cdp, navigate) {
       const text = await activateWith("activation offline", "VR-OFFLINE-KEY");
       assert(text.includes(NETWORK_TEXT), `offline text: ${text}`);
       receipts.activationOffline = true;
-    },
-  );
-
-  // Saved legacy licence, launch offline: the automatic refresh fails, the stored licence is
-  // untouched, the pane stays "needs verification" (not Free, not wiped) with an explicit retry.
-  await withNativeIpc(
-    cdp,
-    navigate,
-    {
-      responses: {
-        rightkit_license_status: MIGRATION_REQUIRED,
-        rightkit_license_refresh: { __error: NETWORK },
-      },
-    },
-    async () => {
-      await openNativeAbout(cdp, ui);
-      await textPresent(cdp, "offline needs verification", "Update license — needs attention");
-      assert(await hasButton(cdp, "Verify purchase"), "Offline launch lost the Verify purchase retry");
-      assert(
-        !(await dialogText(cdp)).includes("Free public build"),
-        "Offline launch downgraded a saved purchase to Free",
-      );
-      same((await destructive()).length, 0, "offline launch licence deactivations");
-      receipts.offlineLaunchKeepsLicense = true;
     },
   );
 

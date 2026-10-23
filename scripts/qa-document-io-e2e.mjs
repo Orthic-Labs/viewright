@@ -2092,7 +2092,7 @@ export async function runMarkdownSafeHtmlOutcomes(cdp, navigate) {
   await evaluateJson(
     cdp,
     "seed safe html setting",
-    `(localStorage.setItem("vr.settings.v1", JSON.stringify({ markdownSafeHtml: true, brandDefaultMigrated: true, appFontDefaultMigrated: true })), true)`,
+    `(localStorage.setItem("vr.settings.v1", JSON.stringify({ markdownSafeHtml: true })), true)`,
   );
   const handle = await installNativeHost(cdp, {
     files: { [md]: source },

@@ -85,8 +85,8 @@ importers:
         specifier: 0.2.1
         version: 0.2.1(react@19.3.0)(supports-color@10.2.2)
       '@rightkit/legal':
-        specifier: 0.6.2
-        version: 0.6.2(@rightkit/release@0.6.1)
+        specifier: 0.6.3
+        version: 0.6.3(@rightkit/release@0.6.1)
       '@rightkit/legal-ui':
         specifier: 0.4.1
         version: 0.4.1(react@19.3.0)
@@ -1399,11 +1399,11 @@ packages:
     peerDependencies:
       react: '>=18 <21'
 
-  '@rightkit/legal@0.6.2':
-    resolution: {integrity: sha512-7wePjWSXedWBDEoekpMT6DFh1oY1o/DRrQss3AFx8Cgr15BmWxKcLUA561AYaosRWk3UTyFr+MH9kvLnHBTnEA==}
+  '@rightkit/legal@0.6.3':
+    resolution: {integrity: sha512-GZDGl0BGAjsvJc+ncUTFlaEoCTL7wVeIWXzWTl0MdaNx7gO86HM3wKELLy789RAt6+GlVyhOOM2ACkVmGrauvw==}
     hasBin: true
     peerDependencies:
-      '@rightkit/release': ^0.4.1 || ^0.5.0
+      '@rightkit/release': ^0.4.1 || ^0.5.0 || ^0.6.0
     peerDependenciesMeta:
       '@rightkit/release':
         optional: true
@@ -4896,7 +4896,7 @@ snapshots:
     dependencies:
       react: 19.3.0
 
-  '@rightkit/legal@0.6.2(@rightkit/release@0.6.1)':
+  '@rightkit/legal@0.6.3(@rightkit/release@0.6.1)':
     optionalDependencies:
       '@rightkit/release': 0.6.1
 

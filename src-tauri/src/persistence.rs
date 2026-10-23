@@ -4,7 +4,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use rightkit_db::rusqlite::{self, Connection};
 use rightkit_db::{
-    add_column_if_missing, DbError, DbOptions, Degraded, IntegrityCheck, MigrateOptions, Migration,
+    DbError, DbOptions, Degraded, IntegrityCheck, MigrateOptions, Migration,
     OpenOrDegrade, QuarantineStamp, RecoveryPolicy, SidecarPolicy, VersionStorage,
 };
 use serde::Serialize;
@@ -68,7 +68,7 @@ const DB_FILE_NAME: &str = "viewright.db";
 
 impl Db {
     /// Pragmas, WAL fallback, the `quick_check` and quarantine all come from `rightkit-db`; this keeps
-    /// the ViewRight-specific part: the migration list and the legacy `_migrations` bookkeeping.
+    /// the ViewRight-specific part: the migration list.
     fn options(path: &Path) -> DbOptions {
         let mut options = DbOptions::new(path);
         // `quick_check` rather than `integrity_check`: this runs on the startup path before the window
@@ -78,48 +78,19 @@ impl Db {
         options
     }
 
-    /// The migration list, in order. Versions are contiguous from 1 and match the `version` rows that
-    /// existing installs already hold in `_migrations`.
-    fn migrations() -> [Migration; 5] {
-        [
-            Migration::sql(1, "init", include_str!("../migrations/0001_init.sql")),
-            // 0002: per-format view metadata (JSON). SQLite ADD COLUMN has no IF NOT EXISTS, and
-            // installs from the pre-version-table era already have the column, so add it only if absent.
-            Migration::code(2, "view_meta", |conn| {
-                add_column_if_missing(conn, "recent_files", "view_meta", "TEXT")
-                    .map_err(Self::to_sqlite)
-            }),
-            // 0003: session tabs for file-backed tab restore across launches.
-            Migration::sql(
-                3,
-                "session_tabs",
-                "CREATE TABLE IF NOT EXISTS session_tabs (sort_order INTEGER PRIMARY KEY, path TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 0)",
-            ),
-            // 0004: generic key/value mirror for settings durability (WebView2 profile reset/corruption
-            // must not silently wipe user settings the way localStorage-only storage does).
-            Migration::sql(
-                4,
-                "settings_kv",
-                "CREATE TABLE IF NOT EXISTS settings_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL)",
-            ),
-            // 0005: pins accept directories as well as files (explorer sidebar Pinned section).
-            // Pre-existing rows default to 'file'; dir pins write 'dir' explicitly.
-            Migration::code(5, "pinned_kind", |conn| {
-                add_column_if_missing(
-                    conn,
-                    "pinned_files",
-                    "kind",
-                    "TEXT NOT NULL DEFAULT 'file'",
-                )
-                .map_err(Self::to_sqlite)
-            }),
-        ]
+    /// The migration list, in order. Versions are contiguous from 1; the app has no shipped data, so
+    /// version 1 is the full current schema.
+    fn migrations() -> [Migration; 1] {
+        [Migration::sql(
+            1,
+            "init",
+            include_str!("../migrations/0001_init.sql"),
+        )]
     }
 
-    /// Migration settings. The shared migrator reads and writes ViewRight's own
-    /// `_migrations(version, applied_at)` table directly, so an existing install's recorded versions
-    /// are honoured as they stand and nothing is re-run on upgrade. Each migration and its version row
-    /// commit together or not at all.
+    /// Migration settings. The shared migrator records versions in ViewRight's
+    /// `_migrations(version, applied_at)` table. Each migration and its version row commit together or
+    /// not at all.
     fn migrate_options() -> MigrateOptions {
         MigrateOptions {
             version_storage: VersionStorage::version_table("_migrations"),
@@ -449,8 +420,7 @@ impl Db {
 
     /// Privacy purge: delete every stored document path (recents with their view state, the saved
     /// session tabs, and pins) in one transaction, then overwrite freed pages (`secure_delete`) and
-    /// truncate the WAL so no path string survives in the database file or its sidecar. `settings_kv`
-    /// is deliberately untouched: it holds preferences, not history.
+    /// truncate the WAL so no path string survives in the database file or its sidecar.
     pub fn purge_user_paths(&self) -> rusqlite::Result<()> {
         let mut conn = self.conn();
         conn.execute_batch("PRAGMA secure_delete = ON;")?;
@@ -477,23 +447,6 @@ impl Db {
             ));
         }
         Ok(())
-    }
-
-    /// Read-only access to the legacy `settings_kv` table: the one-time import of the settings
-    /// document (key = "vr.settings.v1") when no `settings.json` exists yet. Nothing writes it now.
-    pub fn settings_get(&self, key: &str) -> rusqlite::Result<Option<String>> {
-        let conn = self.conn();
-        conn.query_row("SELECT value FROM settings_kv WHERE key = ?1", [key], |r| {
-            r.get(0)
-        })
-        .map(Some)
-        .or_else(|e| {
-            if matches!(e, rusqlite::Error::QueryReturnedNoRows) {
-                Ok(None)
-            } else {
-                Err(e)
-            }
-        })
     }
 }
 

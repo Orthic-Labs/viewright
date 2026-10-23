@@ -1,14 +1,14 @@
 //! Real-app QA of the database open path (src/persistence.rs): launches the debug `qa-native` ViewRight
-//! hidden three times, once per upgrade input, and proves what `Db::open` promises on each:
+//! hidden twice, once per input, and proves what `Db::open` promises on each:
 //!
-//! 1. current: a fully migrated (version 5) database opens with nothing re-run and nothing lost.
-//! 2. older: a version 4 database is migrated forward to version 5 with no table losing rows.
-//! 3. corrupt: an unreadable file is quarantined as `viewright.db.corrupt-<unix-seconds>` beside a fresh
+//! 1. current: a fully migrated (version 1) database opens with nothing re-run and no table lost, and
+//!    Settings > Privacy > Clear all history then purges every stored document path.
+//! 2. corrupt: an unreadable file is quarantined as `viewright.db.corrupt-<unix-seconds>` beside a fresh
 //!    working database, and the app still opens a document.
 //!
-//! No real database is ever read. The schema cases build their databases from tracked schema
-//! files (`fixtures/schema-v5.sql`, `fixtures/schema-v4.sql`: tables and migration versions only)
-//! plus one synthetic settings row; the corrupt case uses 4096 bytes of generated garbage. Only
+//! No real database is ever read. The current case builds its database from the tracked schema
+//! file (`fixtures/schema-v1.sql`: tables and migration versions only) plus synthetic marker-path
+//! history rows; the corrupt case uses 4096 bytes of generated garbage. Only
 //! versions, counts and hashes are recorded.
 //!
 //! Launch and evidence conventions are shared with tests/shell.rs. Run it like the other scenarios:
@@ -55,9 +55,7 @@ const PLATFORM: &str = if cfg!(windows) {
     "platform:darwin"
 };
 /// Highest migration in `Db::migrations()` (src/persistence.rs); a fully migrated install holds it.
-const CURRENT_VERSION: i64 = 5;
-/// The older fixture stops here; migration 5 (`pinned_kind`) is the one that must run on it.
-const OLDER_VERSION: i64 = 4;
+const CURRENT_VERSION: i64 = 1;
 const DB_NAME: &str = "viewright.db";
 const CORRUPT_PREFIX: &str = "viewright.db.corrupt";
 const GARBAGE_BYTES: usize = 4096;
@@ -67,7 +65,6 @@ const PURGE_MARKER: &str = "/qa-purge-marker-7731";
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
     Current,
-    Older,
     Corrupt,
 }
 
@@ -161,19 +158,14 @@ fn snapshot(ws: &QaWorkspace, db: &Path) -> Value {
     json!({"maxVersion": max_version, "migrationRows": migration_rows, "tables": tables})
 }
 
-/// Every table that existed before must still exist and must not have fewer rows.
-fn ensure_no_loss(ctl: &Control, before: &Value, after: &Value) {
+/// Every table that existed before must still exist. Row counts are not compared: the current case
+/// purges its marker history through the UI, which removes rows by design.
+fn ensure_tables_kept(ctl: &Control, before: &Value, after: &Value) {
     let (Some(old), Some(new)) = (before["tables"].as_object(), after["tables"].as_object()) else {
         panic!("snapshot has no table map");
     };
-    for (name, rows) in old {
-        let now = new.get(name).and_then(Value::as_i64);
-        ensure(Some(ctl), now.is_some(), &format!("table {name} disappeared"));
-        ensure(
-            Some(ctl),
-            now.unwrap_or(0) >= rows.as_i64().unwrap_or(0),
-            &format!("table {name} lost rows"),
-        );
+    for name in old.keys() {
+        ensure(Some(ctl), new.contains_key(name), &format!("table {name} disappeared"));
     }
 }
 
@@ -198,8 +190,8 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
     // Only the main file is copied. The workspace is fresh, so no -wal, -shm or -journal sidecar exists.
     let seed_sha = file_sha256(src);
     // The seed is never a real user's database. The corrupt case copies generated garbage; the
-    // schema cases build a fresh database from a tracked schema file (tables and migration
-    // versions only) plus one synthetic settings row, so there is no user row to restore and the
+    // current case builds a fresh database from a tracked schema file (tables and migration
+    // versions only) plus synthetic marker-path rows, so there is no user row to restore and the
     // app has nothing real to reach for.
     if matches!(kind, Kind::Corrupt) {
         std::fs::copy(src, &db)
@@ -214,19 +206,16 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
         let schema = std::fs::read_to_string(src).expect("read the schema fixture");
         // The schema file opens with a `--` comment, which the sqlite3 tool would read as an option if it
         // came first on the command line.
-        // The older case also carries legacy history rows holding a marker path (purged below) and
-        // a legacy settings row the app must import into its settings file.
-        let extra = if matches!(kind, Kind::Older) {
-            format!(
-                "\nINSERT INTO recent_files (path, display_name, format, opened_at) VALUES ('{PURGE_MARKER}/old.md','old.md','md',1);\
-                 \nINSERT INTO session_tabs (sort_order, path, active) VALUES (0,'{PURGE_MARKER}/old.md',0);\
-                 \nINSERT INTO pinned_files (path, display_name, format, sort_order, pinned_at) VALUES ('{PURGE_MARKER}/pin.md','pin.md','md',1,1);\
-                 \nINSERT INTO settings_kv(key, value, updated_at) VALUES('vr.settings.v1', '{{\"themeId\":\"viewright-paper\"}}', '2026-01-01');"
-            )
-        } else {
-            String::new()
-        };
-        let sql = format!("PRAGMA foreign_keys=OFF;\n{schema}\nINSERT INTO settings_kv(key, value, updated_at) VALUES('qa.marker', 'kept', '2026-01-01');{extra}");
+        // The current case also carries history rows holding a marker path (purged below).
+        let sql = format!(
+            "PRAGMA foreign_keys=OFF;\n{schema}\n{}",
+            [
+                format!("INSERT INTO recent_files (path, display_name, format, opened_at) VALUES ('{PURGE_MARKER}/old.md','old.md','md',1);"),
+                format!("INSERT INTO session_tabs (sort_order, path, active) VALUES (0,'{PURGE_MARKER}/old.md',0);"),
+                format!("INSERT INTO pinned_files (path, display_name, format, sort_order, pinned_at) VALUES ('{PURGE_MARKER}/pin.md','pin.md','md',1,1);"),
+            ]
+            .join("\n")
+        );
         // rightkit-qa's bounded runner: kills the child at the deadline instead of hanging the scenario.
         let out = process::output_bounded(
             Command::new("sqlite3").current_dir(&ws.home).arg(&db).arg(&sql),
@@ -244,7 +233,6 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
     // Read the copy before launch. A corrupt seed cannot be queried, so it has no "before" record.
     let want_before = match kind {
         Kind::Current => Some(CURRENT_VERSION),
-        Kind::Older => Some(OLDER_VERSION),
         Kind::Corrupt => None,
     };
     let before = match (sqlite, want_before) {
@@ -298,9 +286,8 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
     )
     .unwrap_or_else(|e| fail(&ctl, &ws, sc, "a.md text shown in the content plane", &e.0));
 
-    // c2. Older case: the legacy settings row was imported into the settings file and applied, then
-    // Settings > Privacy > Clear all history purges every stored document path.
-    if kind == Kind::Older {
+    // c2. Current case: Settings > Privacy > Clear all history purges every stored document path.
+    if kind == Kind::Current {
         let click_text = |scope: &str, text: &str| {
             let js = format!(
                 "return (() => {{ const b = [...document.querySelectorAll({scope} + ' button')].find((x) => x.textContent.trim() === {text} && !x.disabled); \
@@ -366,7 +353,7 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
     let mut quarantined_sha = None;
 
     match kind {
-        Kind::Current | Kind::Older => {
+        Kind::Current => {
             ensure(
                 Some(&ctl),
                 !log.lines()
@@ -415,10 +402,9 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
             &format!("max migration version is {CURRENT_VERSION} after launch"),
         );
     }
-    if kind == Kind::Older && sqlite {
+    if kind == Kind::Current && sqlite {
         // After the purge: no stored document path is the marker, in any table or in the db and
-        // write-ahead-log bytes; preferences (the settings_kv marker) are kept; the legacy settings
-        // row reached the settings file.
+        // write-ahead-log bytes.
         for table in ["recent_files", "session_tabs", "pinned_files"] {
             let n = query(
                 &ws.home,
@@ -427,11 +413,6 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
             );
             ensure(Some(&ctl), n == "0", &format!("{table} holds no purged marker path"));
         }
-        ensure(
-            Some(&ctl),
-            query(&ws.home, &db, "select value from settings_kv where key='qa.marker'") == "kept",
-            "purge leaves settings_kv untouched",
-        );
         let mut sidecar = db.as_os_str().to_owned();
         sidecar.push("-wal");
         for f in [db.clone(), PathBuf::from(sidecar)] {
@@ -443,17 +424,9 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
                 );
             }
         }
-        let settings = std::fs::read_to_string(dir.join("settings.json")).unwrap_or_default();
-        ensure(
-            Some(&ctl),
-            settings.contains("viewright-paper"),
-            "legacy settings row imported into settings.json",
-        );
     }
     if let (Some(b), Some(a)) = (&before, &after) {
-        if kind != Kind::Older {
-            ensure_no_loss(&ctl, b, a);
-        }
+        ensure_tables_kept(&ctl, b, a);
         let rows_before = b["migrationRows"].as_i64().unwrap_or(0);
         let rows_after = a["migrationRows"].as_i64().unwrap_or(0);
         match kind {
@@ -463,31 +436,9 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
                 rows_after == rows_before,
                 "_migrations row count unchanged on a current database",
             ),
-            // Migration 5 is the only one that runs on the older fixture, so exactly one row is added.
-            Kind::Older => ensure(
-                Some(&ctl),
-                rows_after == rows_before + (CURRENT_VERSION - OLDER_VERSION),
-                "_migrations gained one row per migration applied",
-            ),
             Kind::Corrupt => {}
         }
     }
-    let pinned_kind = if kind == Kind::Older && sqlite {
-        let col = query(
-            &ws.home,
-            &db,
-            "select count(*) from pragma_table_info('pinned_files') where name = 'kind'",
-        );
-        ensure(
-            Some(&ctl),
-            col == "1",
-            "migration 5 added pinned_files.kind on the older database",
-        );
-        Some(true)
-    } else {
-        None
-    };
-
     json!({
         "case": label,
         "sqlite3": sqlite,
@@ -498,12 +449,11 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
         "quarantinedFiles": corrupt_any.len(),
         "quarantinedSha256": quarantined_sha,
         "quarantineLogLines": log.lines().filter(|l| l.contains("moved it to")).count(),
-        "pinnedKindColumnAdded": pinned_kind,
     })
 }
 
 fn upgrade(h: &Harness) {
-    h.scenario("database open upgrades forward and quarantines corruption", "fast", &[PLATFORM], |sc| {
+    h.scenario("database open keeps a current database and quarantines corruption", "fast", &[PLATFORM], |sc| {
         let sqlite = matches!(
             process::output_bounded(Command::new("sqlite3").arg("-version"), SQLITE_TIMEOUT),
             Ok(Some(_))
@@ -514,8 +464,7 @@ fn upgrade(h: &Harness) {
         let mut cases = Vec::new();
 
         let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures");
-        cases.push(upgrade_case(sc, "current", Kind::Current, &fixtures.join("schema-v5.sql"), sqlite));
-        cases.push(upgrade_case(sc, "older", Kind::Older, &fixtures.join("schema-v4.sql"), sqlite));
+        cases.push(upgrade_case(sc, "current", Kind::Current, &fixtures.join("schema-v1.sql"), sqlite));
 
         // The corrupt case always runs, on generated garbage that is not SQLite. A real corrupt
         // database is never used: it would carry a user's file paths, and a database the app

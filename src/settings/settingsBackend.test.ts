@@ -5,79 +5,41 @@ function deps(overrides: Partial<SettingsBackendDeps> = {}): SettingsBackendDeps
   return {
     read: vi.fn(async () => ({ raw: '{"a":1}', revision: 7 })),
     write: vi.fn(async (raw: string) => ({ raw, revision: 8 })),
-    migrate: (raw: string) => ({ ...JSON.parse(raw), marker: true }),
-    migrateStored: (raw: string) => {
-      const doc = JSON.parse(raw) as Record<string, unknown>;
-      return doc.marker === true ? null : JSON.stringify({ ...doc, marker: true });
-    },
+    parse: (raw: string) => ({ ...JSON.parse(raw), parsed: true }),
     readCache: () => null,
     writeCache: vi.fn(),
     ...overrides,
   };
 }
 
-describe("settings backend migration markers", () => {
-  it("persists the migrated stored document through a revision-checked replace", async () => {
+describe("settings backend", () => {
+  it("adopts the stored document and its revision without writing", async () => {
     const d = deps();
-    const backend = createSettingsBackend(d);
-    const snapshot = await backend.load();
-    expect(d.write).toHaveBeenCalledTimes(1);
-    expect(d.write).toHaveBeenCalledWith('{"a":1,"marker":true}', {
-      expectedRevision: 7,
-      merge: false,
-    });
-    expect(snapshot.revision).toBe(8);
-    expect(snapshot.values).toMatchObject({ a: 1, marker: true });
-  });
-
-  it("writes nothing when the stored document is already migrated", async () => {
-    const d = deps({ read: vi.fn(async () => ({ raw: '{"a":1,"marker":true}', revision: 3 })) });
-    const backend = createSettingsBackend(d);
-    expect((await backend.load()).revision).toBe(3);
+    const snapshot = await createSettingsBackend(d).load();
     expect(d.write).not.toHaveBeenCalled();
+    expect(snapshot.revision).toBe(7);
+    expect(snapshot.values).toMatchObject({ a: 1, parsed: true });
   });
 
-  it("leaves the document as read when another writer won the revision", async () => {
+  it("seeds an empty store from the boot cache with a revision-checked replace", async () => {
+    const d = deps({
+      read: vi.fn(async () => ({ raw: null, revision: 0 })),
+      readCache: () => '{"a":1}',
+    });
+    const snapshot = await createSettingsBackend(d).load();
+    expect(d.write).toHaveBeenCalledWith('{"a":1,"parsed":true}', { expectedRevision: 0, merge: false });
+    expect(snapshot.revision).toBe(8);
+  });
+
+  it("maps a stale expectedRevision to revision_conflict", async () => {
     const conflict = Object.assign(new Error("stale"), { code: "write_conflict" });
     const d = deps({
       write: vi.fn(async () => {
         throw conflict;
       }),
     });
-    const backend = createSettingsBackend(d);
-    const snapshot = await backend.load();
-    expect(snapshot.revision).toBe(7);
-    expect(snapshot.values).toMatchObject({ a: 1, marker: true });
-  });
-
-  it("keeps migrated values and retries next load when the marker write fails", async () => {
-    const report = vi.fn();
-    const write = vi.fn(async () => {
-      throw new Error("disk full");
+    await expect(createSettingsBackend(d).patch({ b: 2 }, 7)).rejects.toMatchObject({
+      code: "revision_conflict",
     });
-    const backend = createSettingsBackend(deps({ write, reportMarkerWriteFailure: report }));
-    const snapshot = await backend.load();
-    expect(snapshot.values).toMatchObject({ a: 1, marker: true });
-    expect(report).toHaveBeenCalledTimes(1);
-    expect(write).toHaveBeenCalledTimes(1);
-    await backend.load();
-    expect(write).toHaveBeenCalledTimes(2);
-    // The same failure is reported once, not on every retry.
-    expect(report).toHaveBeenCalledTimes(1);
-    await expect(backend.patch({ b: 2 }, 7)).rejects.toThrow("disk full");
-  });
-
-  it("reports a different marker write failure again", async () => {
-    const report = vi.fn();
-    let n = 0;
-    const write = vi.fn(async () => {
-      n += 1;
-      throw new Error(n === 1 ? "disk full" : "read-only folder");
-    });
-    const backend = createSettingsBackend(deps({ write, reportMarkerWriteFailure: report }));
-    await backend.load();
-    await backend.load();
-    await backend.load();
-    expect(report).toHaveBeenCalledTimes(2);
   });
 });

@@ -220,7 +220,7 @@
       "capability": "M11",
       "package": "rightkit-license",
       "path": "src-tauri/src/license_host.rs",
-      "reason": "DeviceIdSource over the frozen device slot and its legacy codec; no published impl. Four points: docs/rightkit-exceptions/M11.md#b5-device-id-source",
+      "reason": "DeviceIdSource over the keychain device slot; no published impl. Four points: docs/rightkit-exceptions/M11.md#b5-device-id-source",
       "owner": "viewright",
       "date": "2026-10-23"
     },
@@ -228,17 +228,9 @@
       "capability": "M12",
       "package": "@rightkit/settings-ui",
       "path": "src/settings/sections/UpdateLicenseBlock.tsx",
-      "reason": "licenseSection (settings-ui 0.7.0, LicenseView) adopted. Residue only: async client wrapper (key trim, one-time migration_required refresh), non-Pro \"updates not included\" notice, loading and disabled-build gate, native change re-read. Four points: docs/rightkit-exceptions/M12.md#m12-update-license-block",
+      "reason": "licenseSection (settings-ui 0.7.0, LicenseView) adopted. Residue only: async client wrapper (key trim), non-Pro \"updates not included\" notice, loading and disabled-build gate, native change re-read. Four points: docs/rightkit-exceptions/M12.md#m12-update-license-block",
       "owner": "viewright",
       "date": "2026-10-23"
-    },
-    {
-      "capability": "M12",
-      "package": "rightkit-device",
-      "path": "src-tauri/src/native_license_adapter.rs",
-      "reason": "Legacy {\"id\"} device-slot codec (joint ruling 6). Four points: docs/rightkit-exceptions/M12.md#m12-legacy-device-codec",
-      "owner": "viewright",
-      "date": "2026-10-19"
     },
     {
       "capability": "app-frame",

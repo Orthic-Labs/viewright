@@ -407,10 +407,6 @@ export async function runDraftViewChoices(cdp, navigate) {
 
 const AUTOSAVE_SETTINGS = {
   autoSave: true,
-  brandDefaultMigrated: true,
-  appFontDefaultMigrated: true,
-  appFontInterMigrated: true,
-  docFontMigrated: true,
 };
 
 // Manual Save / autosave / tab close with a block draft: Save resolves the draft before the

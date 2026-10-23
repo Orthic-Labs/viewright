@@ -27,7 +27,7 @@ use std::sync::OnceLock;
 #[cfg(not(test))]
 use rightkit_daemon::mode;
 use rightkit_daemon::mode::AppId;
-use rightkit_daemon::{AppRoot, AppRootError, MigrationOutcome, Suite, SuiteError};
+use rightkit_daemon::{AppRoot, AppRootError, Suite, SuiteError};
 
 /// Folder name under `Orthic Labs` and the runner's binding key. The harness builds
 /// (`qa-native`, `bench-native`) use the `ViewRightDev` folder so they never touch the installed
@@ -137,11 +137,6 @@ fn resolve_storage() -> Result<Storage, StorageError> {
     let isolated = mode.is_test();
     let root = AppRoot::new(&suite, APP.dir_name())?;
     let home = resolve_isolated_home(mode)?;
-    if !isolated {
-        // Before any store can open on the new root. A test run never reads the user's real old
-        // folder.
-        migrate_legacy(&root, &legacy_data_root()?)?;
-    }
     Ok(Storage {
         _suite: suite,
         root,
@@ -201,42 +196,6 @@ pub(crate) fn is_test_run() -> bool {
     }
 }
 
-/// The older install's data folder: `<data dir>/ViewRight` (`ViewRightDev` for the harness
-/// builds), the flat AppDirs layout every earlier build used.
-#[cfg_attr(test, allow(dead_code))]
-fn legacy_data_root() -> Result<PathBuf, StorageError> {
-    real_app_dirs().map(|dirs| dirs.data).ok_or_else(|| {
-        StorageError::new(
-            "ViewRight cannot locate its previous data folder, so it cannot rule out existing \
-             data that must be moved first",
-        )
-    })
-}
-
-/// Copy the older install's folder into the app root and verify every byte. The old folder is
-/// never modified or deleted. Any error stops startup: the caller opens no store.
-fn migrate_legacy(root: &AppRoot, legacy: &Path) -> Result<MigrationOutcome, StorageError> {
-    root.migrate_from(legacy).map_err(|error| {
-        StorageError::new(format!(
-            "ViewRight could not move its data from {} to {}: {error}. Nothing in the old folder \
-             was changed or deleted, and no new database was opened.",
-            legacy.display(),
-            root.root().display()
-        ))
-    })
-}
-
-/// The real per-user folders of the older install's flat layout, with no test root and no QA
-/// override. `None` when the OS cannot resolve them. Source of the migration.
-#[cfg_attr(test, allow(dead_code))]
-fn real_app_dirs() -> Option<rightkit_fs::app_dirs::AppDirs> {
-    use rightkit_fs::app_dirs::{AppDirs, AppId as FsAppId, Options, Os};
-    let opts = Options::new(Os::current()).dev(app_data_namespace() == "ViewRightDev");
-    // `resolve_with_options` asks the OS for the real known folders first (Windows), then the
-    // environment, as the owner documents; an override variable is never read here (no QA overrides).
-    AppDirs::resolve_with_options(FsAppId::new("ViewRight").without_org(), &opts).ok()
-}
-
 /// The folder that holds the app root, so callers that still join `app_data_namespace()` land on
 /// the root itself. Transitional (M6 A.7-A.10): `settings.rs`, `logs.rs`, `pdf_bench.rs` and
 /// `webview2_env.rs` move to `AppRoot::path`/`data_dir`, and both resolvers are deleted with them.
@@ -291,29 +250,10 @@ pub(crate) fn home_is_isolated() -> bool {
 mod tests {
     use super::*;
 
-    fn dst() -> (Suite, AppRoot) {
-        let suite = Suite::per_run_temp("vr-dst").unwrap();
-        let root = AppRoot::new(&suite, "ViewRight").unwrap();
-        (suite, root)
-    }
-
-    fn old_folder() -> Suite {
-        let old = Suite::per_run_temp("vr-old").unwrap();
-        std::fs::write(old.root().join("viewright.db"), b"database bytes").unwrap();
-        std::fs::write(old.root().join("viewright.db-wal"), b"wal bytes").unwrap();
-        std::fs::create_dir_all(old.root().join("logs")).unwrap();
-        std::fs::write(old.root().join("logs").join("events.jsonl"), b"{}\n").unwrap();
-        old
-    }
-
-    /// The two data-safety contracts of startup, in one case because neither has an E2E surface:
-    /// (1) every folder the app resolves under test is inside the per-run temp suite, so a test
-    /// binary can never reach the user's real folders; (2) the older install's data moves in only
-    /// byte-verified, the old folder is never changed, and any error (a differing destination file,
-    /// a symlink in the old folder) stops with no marker, so no store opens on a half-moved root.
+    /// Every folder the app resolves under test is inside the per-run temp suite, so a test binary
+    /// can never reach the user's real folders.
     #[test]
-    fn app_root_stays_isolated_and_migration_never_opens_a_store_on_error() {
-        // (1) Isolation.
+    fn app_root_stays_isolated() {
         let suite_root = storage()
             .as_ref()
             .expect("the unit-test root resolves")
@@ -340,83 +280,5 @@ mod tests {
         }
         assert!(home_is_isolated());
         assert!(is_test_run());
-
-        // (2a) A verified copy; the source keeps every file; a second start does nothing.
-        let (_suite, root) = dst();
-        let old = old_folder();
-        let outcome = migrate_legacy(&root, old.root()).unwrap();
-        assert!(matches!(
-            outcome,
-            MigrationOutcome::Migrated { files: 3, .. }
-        ));
-        for (rel, bytes) in [
-            ("viewright.db", &b"database bytes"[..]),
-            ("viewright.db-wal", &b"wal bytes"[..]),
-            ("logs/events.jsonl", &b"{}\n"[..]),
-        ] {
-            assert_eq!(std::fs::read(root.path(rel).unwrap()).unwrap(), bytes);
-        }
-        assert_eq!(
-            std::fs::read(old.root().join("viewright.db")).unwrap(),
-            b"database bytes"
-        );
-        assert_eq!(std::fs::read_dir(old.root()).unwrap().count(), 3);
-        std::fs::write(root.path("viewright.db").unwrap(), b"newer database").unwrap();
-        assert_eq!(
-            migrate_legacy(&root, old.root()).unwrap(),
-            MigrationOutcome::AlreadyMigrated
-        );
-        assert_eq!(
-            std::fs::read(root.path("viewright.db").unwrap()).unwrap(),
-            b"newer database"
-        );
-
-        // (2b) A differing destination file stops the move and changes nothing.
-        let (_suite_b, root_b) = dst();
-        let old_b = old_folder();
-        std::fs::write(
-            root_b.root().join("viewright.db"),
-            b"someone else's database",
-        )
-        .unwrap();
-        let error = migrate_legacy(&root_b, old_b.root()).expect_err("a collision is an error");
-        assert!(error.to_string().contains("no new database was opened"));
-        assert_eq!(
-            std::fs::read(root_b.root().join("viewright.db")).unwrap(),
-            b"someone else's database"
-        );
-        assert_eq!(
-            std::fs::read(old_b.root().join("viewright.db")).unwrap(),
-            b"database bytes"
-        );
-        assert!(!root_b
-            .root()
-            .join(rightkit_daemon::MIGRATION_MARKER)
-            .exists());
-
-        // (2c) A symlink in the old folder stops the move with no marker.
-        #[cfg(unix)]
-        {
-            let (_suite_c, root_c) = dst();
-            let old_c = old_folder();
-            std::os::unix::fs::symlink("/etc/hosts", old_c.root().join("link")).unwrap();
-            assert!(migrate_legacy(&root_c, old_c.root()).is_err());
-            assert!(!root_c
-                .root()
-                .join(rightkit_daemon::MIGRATION_MARKER)
-                .exists());
-            assert!(old_c.root().join("viewright.db").exists());
-        }
-
-        // (2d) No old folder is nothing to move.
-        let (_suite_d, root_d) = dst();
-        let missing = Suite::per_run_temp("vr-none")
-            .unwrap()
-            .root()
-            .join("absent");
-        assert_eq!(
-            migrate_legacy(&root_d, &missing).unwrap(),
-            MigrationOutcome::NothingToMigrate
-        );
     }
 }

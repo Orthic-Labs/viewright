@@ -172,7 +172,7 @@ Replacement journeys:
 - Persistence-degraded warning: `qa-app-root-e2e.mjs#runAppSetupRecovery`.
 - Clear all history (cancel/confirm, one native purge, toast): `qa-settings-e2e.mjs#runNativeSettingsMirror`.
 - Redacted browser license token: `qa-settings-e2e.mjs#runAboutUpdatesAndLicense` (assertion changed from raw to `redacted:`).
-- Native: `upgrade.rs` older case seeds marker-path history and a legacy settings row; asserts purge via real UI leaves no marker in tables, db or WAL bytes, settings_kv kept, legacy row imported to settings.json, migration forward (replaces migrate/purge/import tests). `shell.rs` step f2: atomic external write reloads a.md; sibling create/rename shows in the sidebar tree (replaces watcher tests).
+- Native: `upgrade.rs` current case (version-1 database from `fixtures/schema-v1.sql`) seeds marker-path history; asserts the open re-runs nothing and loses nothing, and the purge via real UI leaves no marker in tables, db or WAL bytes; the corrupt case asserts quarantine (replaces migrate/purge tests). `shell.rs` step f2: atomic external write reloads a.md; sibling create/rename shows in the sidebar tree (replaces watcher tests).
 
 Redundant without new journey: search callback identity/toggle (find-bar journeys), stale-draft Done (`qa-drafts-native-e2e.mjs` disk-change stale draft), autosave never commits drafts, DOCX raw-byte/image stream (save/open journeys), format table tests (every native open).
 

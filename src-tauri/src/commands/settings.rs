@@ -7,7 +7,6 @@ use tauri::{AppHandle, Manager};
 
 use crate::app_paths::app_data_namespace;
 use crate::error::ViewRightError;
-use crate::persistence::Db;
 
 const SETTINGS_KEY: &str = "vr.settings.v1";
 /// The version the frontend stores the document under. The frontend's `migrate()` works on
@@ -38,8 +37,8 @@ fn document_path(name: &str) -> Result<PathBuf, ViewRightError> {
 }
 
 /// The explorer sidebar's record (and any other non-settings key) lives in its own document,
-/// `<data_dir>/<namespace>/explorer.json`: an object of key to text. It is a convenience cache, so
-/// nothing is imported from the old SQLite rows, and the caller treats a failed read as empty.
+/// `<data_dir>/<namespace>/explorer.json`: an object of key to text. It is a convenience cache, and
+/// the caller treats a failed read as empty.
 static EXPLORER: OnceLock<Document> = OnceLock::new();
 
 fn explorer_document() -> Result<&'static Document, ViewRightError> {
@@ -61,54 +60,36 @@ fn diagnostics_of(document: &Document) -> bool {
         .unwrap_or(true)
 }
 
-/// The diagnostics choice for the native log gate before the legacy import has run (early
-/// startup events). A missing settings document while the legacy database still exists means the
-/// choice may live only in the legacy row, so recording stays off until `startup_diagnostics_enabled`
-/// resolves it; otherwise an absent or unreadable choice means on (the default).
+/// The diagnostics choice for the native log gate before the settings document is opened (early
+/// startup events): an absent or unreadable choice means on (the default).
 pub(crate) fn persisted_diagnostics_enabled() -> bool {
     let Ok(path) = settings_path() else {
         return true;
     };
     let options = StoreOptions::new(Schema::new(app_data_namespace(), DOCUMENT_VERSION));
-    let Ok(document) = Document::open_path_with(path, &options) else {
-        return !crate::persistence::db_path().exists();
-    };
-    match document.get() {
-        Ok(Some(_)) => diagnostics_of(&document),
-        _ => !crate::persistence::db_path().exists(),
+    match Document::open_path_with(path, &options) {
+        Ok(document) => diagnostics_of(&document),
+        Err(_) => true,
     }
 }
 
-/// Run the one-time legacy import now and answer the diagnostics choice that results, so the
-/// opt-out is in force before the first native event. If the import fails, recording stays off.
-pub(crate) fn startup_diagnostics_enabled(app: &AppHandle) -> bool {
-    match document(app) {
+/// Open the settings document and answer the diagnostics choice, so the opt-out is in force before
+/// the first native event. If the document cannot be opened, recording stays off.
+pub(crate) fn startup_diagnostics_enabled() -> bool {
+    match document() {
         Ok(document) => diagnostics_of(document),
         Err(_) => false,
     }
 }
 
-/// Open the document once. One-time import: when no document exists yet and the legacy SQLite
-/// `settings_kv` row holds a settings object, it becomes the initial document, atomically with the
-/// existence check (`import_if_missing`). The SQLite table is only read, never written or deleted. Any open or import failure is returned to the
-/// caller; no second store is opened and no in-memory fallback is used.
-fn document(app: &AppHandle) -> Result<&'static Document, ViewRightError> {
+/// Open the settings document once. An open failure is returned to the caller; no second store is
+/// opened and no in-memory fallback is used.
+fn document() -> Result<&'static Document, ViewRightError> {
     if let Some(document) = DOCUMENT.get() {
         return Ok(document);
     }
     let options = StoreOptions::new(Schema::new(app_data_namespace(), DOCUMENT_VERSION));
     let opened = Document::open_path_with(settings_path()?, &options).map_err(settings_error)?;
-    opened
-        .import_if_missing(DOCUMENT_VERSION, || {
-            let row = app
-                .state::<Db>()
-                .settings_get(SETTINGS_KEY)
-                .map_err(|error| {
-                    SettingsError::Invalid(format!("legacy settings read: {error}"))
-                })?;
-            Ok(row.and_then(|raw| parse_object(&raw)).map(Value::Object))
-        })
-        .map_err(settings_error)?;
     Ok(DOCUMENT.get_or_init(|| opened))
 }
 
@@ -135,7 +116,7 @@ pub async fn settings_get(
 ) -> Result<Value, ViewRightError> {
     tauri::async_runtime::spawn_blocking(move || {
         if key == SETTINGS_KEY {
-            let state = document(&app)?.get().map_err(settings_error)?;
+            let state = document()?.get().map_err(settings_error)?;
             let revision = state.as_ref().map_or(0, |state| state.revision);
             let value = state
                 .filter(|state| state.value.as_object().is_some_and(|map| !map.is_empty()))
@@ -175,7 +156,7 @@ pub async fn settings_set(
         if task_key == SETTINGS_KEY {
             let map = parse_object(&task_value)
                 .ok_or_else(|| ViewRightError::Other("settings must be a JSON object".into()))?;
-            let document = document(&app)?;
+            let document = document()?;
             let state = if merge == Some(true) {
                 document.patch(DOCUMENT_VERSION, &Value::Object(map), expected_revision)
             } else {

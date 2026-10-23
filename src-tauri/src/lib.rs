@@ -10,7 +10,6 @@ mod external_navigation;
 mod html_devtools;
 mod license_host;
 pub mod logs;
-mod native_license_adapter;
 mod native_menu;
 mod native_pdf;
 mod ocr_backend;
@@ -517,7 +516,7 @@ pub fn run() {
             app.manage(PathBroker::shared(
                 app.state::<rightkit_tauri_shell::ShellState>().broker.clone(),
             ));
-            // Import any legacy settings first and refresh the log gate from the result, so a
+            // Refresh the log gate from the settings document first, so a
             // stored diagnostics opt-out is in force before the first startup event. The shell's
             // log commands (rightkit_logs_*, rightkit_crash_window_error) need its logs runtime and
             // a HostServices caller policy; INTEGRATION: if another cluster already builds the one
@@ -546,7 +545,7 @@ pub fn run() {
                 )
                 .build()?
                 .install(app.handle())?;
-            logs::set_enabled(commands::settings::startup_diagnostics_enabled(app.handle()));
+            logs::set_enabled(commands::settings::startup_diagnostics_enabled());
             logs::record("app_started", rightkit_logs::Level::Info);
             #[cfg(any(test_mode_enabled, feature = "qa-native"))]
             logs::record(test_mode_status_line(run_mode), rightkit_logs::Level::Info);

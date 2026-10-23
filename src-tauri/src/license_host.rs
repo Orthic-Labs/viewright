@@ -5,7 +5,7 @@
 //! `rightkit_license_*` / `rightkit_update_*` commands, their caller gate and the update state
 //! machine. This module supplies only what the packages cannot know (docs/rightkit-exceptions/M11.md):
 //!
-//! * the device id source over ViewRight's frozen keychain slot and its legacy `{"id"}` codec,
+//! * the device id source over ViewRight's keychain slot,
 //! * the keychain namespaces, public key, hosts and updater settings,
 //! * the ephemeral back end of dev-control and test builds (M11 b4).
 //!
@@ -17,9 +17,10 @@ use std::time::Duration;
 
 #[cfg(vr_stores_ephemeral)]
 use rightkit_credentials::MemoryBackend;
-use rightkit_credentials::{Backend, Config, Namespace, Store, WindowsTarget};
+use rightkit_credentials::{Backend, Config, Namespace, Store};
+use rightkit_device::{credentials::CredentialStore, DeviceService};
 use rightkit_license::{
-    DeviceIdError, DeviceIdSource, LegacySource, LicenseClient, LicenseClientConfig,
+    DeviceIdError, DeviceIdSource, LicenseClient, LicenseClientConfig,
     LicenseRequirement, LicenseSetup, UpdateAuthConfig, UpdateAuthProvider,
 };
 use rightkit_tauri_shell::host::{HostServicesBuilder, ServiceTrust};
@@ -29,7 +30,6 @@ use rightkit_tauri_shell::update::{
 };
 use tauri::Url;
 
-use crate::native_license_adapter::get_or_create_device;
 
 /// The licence record keeps the item ViewRight has always used: service `cc.viewright.updates`,
 /// account `activation`.
@@ -104,8 +104,7 @@ fn memory_backend() -> Option<Arc<dyn Backend>> {
 /// prompt is answered there (PRE-RELEASE GATE: prompt behaviour on unsigned macOS builds).
 fn license_store(service: &str) -> Result<Store, String> {
     let namespace = Namespace::new(service)
-        .map_err(|error| format!("could not open secure storage for {service}: {error}"))?
-        .windows_target(WindowsTarget::KeyringCompat);
+        .map_err(|error| format!("could not open secure storage for {service}: {error}"))?;
     let mut config = Config::new(namespace);
     if let Some(backend) = memory_backend() {
         config = config.backend(backend);
@@ -113,9 +112,15 @@ fn license_store(service: &str) -> Result<Store, String> {
     Ok(Store::open(config).interactive())
 }
 
-/// The device identity of this install: ViewRight's frozen keychain slot, whose legacy
-/// `{"id":...}` value shape `native_license_adapter` upgrades in place. Import authenticates a
-/// stored token against this exact bare id, so it must never change shape or be regenerated.
+/// Gets or atomically creates the device id in the published credential-backed device store.
+fn get_or_create_device(store: Store, account: &str) -> Result<String, String> {
+    let credential = CredentialStore::new(store, account).map_err(|error| error.to_string())?;
+    DeviceService::new(credential)
+        .get_or_create()
+        .map_err(|error| error.message)
+}
+
+/// The device identity of this install: the bare id in ViewRight's keychain slot, created once.
 struct ViewRightDevice {
     id: OnceLock<String>,
 }
@@ -244,51 +249,12 @@ fn build(app: &tauri::AppHandle) -> Result<(LicenseClient, UpdateHost), String> 
     Ok((client, update))
 }
 
-/// Upgrade a record written by the retired renderer flow into the client's envelope, once per
-/// install. Off the startup path: it may read the keychain. A failure is logged and leaves the
-/// record readable in place (a bare record parses as active); the next client write upgrades it.
-fn import_legacy(client: LicenseClient) {
-    let spawned = std::thread::Builder::new()
-        .name("viewright-license-import".into())
-        .spawn(move || {
-            let source = match license_store(RECORD_SERVICE) {
-                Ok(store) => LegacySource {
-                    store,
-                    account: RECORD_ACCOUNT.to_string(),
-                },
-                Err(error) => {
-                    crate::logs::record_detail(
-                        "license_import_unavailable",
-                        rightkit_logs::Level::Warn,
-                        error,
-                    );
-                    return;
-                }
-            };
-            if let Err(error) = client.import_legacy(&source) {
-                crate::logs::record_detail(
-                    "license_import_failed",
-                    rightkit_logs::Level::Warn,
-                    format!("{error:?}"),
-                );
-            }
-        });
-    if let Err(error) = spawned {
-        crate::logs::record_detail(
-            "license_import_unavailable",
-            rightkit_logs::Level::Warn,
-            error.to_string(),
-        );
-    }
-}
-
 /// Register the licence and update services on the one `HostServices` builder: main window only.
 /// A failure to configure is logged and leaves both unregistered, so their commands answer the
 /// typed `unsupported` error and the app still runs as a free install.
 pub fn register(builder: HostServicesBuilder, app: &tauri::AppHandle) -> HostServicesBuilder {
     match build(app) {
         Ok((client, update)) => {
-            import_legacy(client.clone());
             builder
                 .license_client(ServiceTrust::for_labels(WINDOWS), client)
                 .update(ServiceTrust::for_labels(WINDOWS), update)

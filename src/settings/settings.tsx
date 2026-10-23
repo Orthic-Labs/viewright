@@ -23,16 +23,11 @@ import {
   type ThemePreset,
 } from "./themes";
 import { fontStackFor } from "./fonts";
-import { logError } from "../state/diagnostics";
 import { createSettingsBackend } from "./settingsBackend";
 
 export interface Settings {
   /** A preset id, or "auto" to follow the system. */
   themeId: string;
-  /** Legacy split-surface ids. Kept in the schema so old payloads parse; migrate() clears them —
-   *  there is one theme choice and it applies to shell and body together. */
-  shellThemeId: string | null;
-  bodyThemeId: string | null;
   /** Finite palette choices. Null follows a legacy custom color or the selected theme preset. */
   primaryAccentId: string | null;
   secondaryAccentId: string | null;
@@ -70,15 +65,6 @@ export interface Settings {
   diagnostics: boolean;
   /** Check for updates automatically while the app is running. Installs still require user action. */
   autoCheckUpdates: boolean;
-  /** Hidden migration marker: older builds briefly defaulted to the copper theme. */
-  brandDefaultMigrated: boolean;
-  /** Hidden migration marker: app chrome moved from brand/display typography to mono UI. */
-  appFontDefaultMigrated: boolean;
-  /** Hidden migration marker: app chrome moved OFF the mono UI default onto Inter (2026-08-09).
-   *  Supersedes appFontDefaultMigrated — mono-as-chrome is now an accent role, not the UI face. */
-  appFontInterMigrated: boolean;
-  /** 2026-10: fontFamily now sets the DOCUMENT font; the interface always uses the system font. */
-  docFontMigrated: boolean;
   /** Right Suite desktop legal-gate acceptance receipt (src/app/AppRoot.tsx + src/state/legal.ts).
    *  Empty string = never accepted. All four fields are set together by the gate's onAgree handler
    *  and read together by legalAcceptanceCurrent() — never partially. */
@@ -92,8 +78,6 @@ export interface Settings {
 const DEFAULTS: Settings = {
   // New installs follow the system: Paper in light mode, Black & Grey in dark.
   themeId: "auto",
-  shellThemeId: null,
-  bodyThemeId: null,
   primaryAccentId: null,
   secondaryAccentId: null,
   customPrimary: null,
@@ -114,10 +98,6 @@ const DEFAULTS: Settings = {
   restoreSession: true,
   diagnostics: true,
   autoCheckUpdates: false,
-  brandDefaultMigrated: true,
-  appFontDefaultMigrated: true,
-  appFontInterMigrated: true,
-  docFontMigrated: true,
   legalAcceptanceVersion: "",
   legalAcceptedAt: "",
   legalEligibilityBasis: null,
@@ -128,74 +108,11 @@ const DEFAULTS: Settings = {
  *  document commits and never authoritative. */
 const STORE_KEY = SETTINGS_DOCUMENT_KEY;
 
-/** Apply the forward migrations to a raw payload from the native document or the boot cache — both
- *  are the same JSON shape. Idempotent: every step is gated on a marker field inside the object. */
-function applyMigrationSteps(parsed: Partial<Settings>): void {
-  // Only rewrites the pre-marker default: a payload carrying per-surface ids came from a
-  // split-era (post-marker) build where ink-copper was a deliberate pick, and any choice saved
-  // after the marker shipped already carries brandDefaultMigrated — neither is the old default.
-  if (
-    parsed.themeId === "ink-copper" &&
-    parsed.brandDefaultMigrated !== true &&
-    parsed.customPrimary == null &&
-    parsed.customSecondary == null &&
-    parsed.shellThemeId == null &&
-    parsed.bodyThemeId == null
-  ) {
-    parsed.themeId = "auto";
-    parsed.brandDefaultMigrated = true;
-  }
-  // Migrate old default font to the locked brand spec.
-  if (
-    parsed.brandDefaultMigrated !== true ||
-    !parsed.fontFamily ||
-    parsed.fontFamily === "source-serif"
-  ) {
-    parsed.fontFamily = "sentient";
-    parsed.brandDefaultMigrated = true;
-  }
-  // The website keeps the brand/display type. App chrome uses the mono UI font by default; document
-  // reading typography is still controlled separately through --doc-font below.
-  if (parsed.appFontDefaultMigrated !== true && parsed.fontFamily === "sentient") {
-    parsed.fontFamily = "spline-sans-mono";
-    parsed.appFontDefaultMigrated = true;
-  }
-  // 2026-08-09: chrome moves off the mono UI default onto Inter. Monospace as the UI face is what
-  // made the app read as a terminal; it is now an accent role (paths, shortcuts, badges, code) and
-  // stays user-selectable. Only carries over the OLD DEFAULT — anyone who picked a different family
-  // keeps it. Same shape as the sentient→mono migration above, so a user still sitting on the
-  // previous default is moved exactly once.
-  if (parsed.appFontInterMigrated !== true) {
-    if (!parsed.fontFamily || parsed.fontFamily === "spline-sans-mono") parsed.fontFamily = "inter";
-    parsed.appFontInterMigrated = true;
-  }
-  // 2026-10: the interface now always uses the platform system font (SF Pro / Segoe UI), and
-  // fontFamily becomes the reading font for documents. The old app-font defaults (Inter, mono)
-  // were never chosen as reading fonts, so they map back to the Sentient reading default; any
-  // other pick (e.g. Sentient, Newsreader, a system family) carries over as the document font.
-  if (parsed.docFontMigrated !== true) {
-    if (
-      !parsed.fontFamily ||
-      parsed.fontFamily === "inter" ||
-      parsed.fontFamily === "spline-sans-mono"
-    )
-      parsed.fontFamily = "sentient";
-    parsed.docFontMigrated = true;
-  }
-  // Four-theme consolidation (2026-10): the shell/body split is gone — the single surviving choice
-  // is the body theme (it owned the reading surface). Removed ids remap to the two defaults and
-  // unknown ids land on the default for the mode rather than resolving to a missing preset.
-  const bodyTheme = knownThemeId(parsed.bodyThemeId);
-  const baseTheme =
-    parsed.themeId === "auto" ? "auto" : (knownThemeId(parsed.themeId) ?? DEFAULT_LIGHT);
-  parsed.themeId = bodyTheme ?? baseTheme;
-  parsed.shellThemeId = null;
-  parsed.bodyThemeId = null;
-}
-
-function migrate(raw: string): Settings {
+function parseSettingsDocument(raw: string): Settings {
   const parsed = JSON.parse(raw) as Partial<Settings>;
-  applyMigrationSteps(parsed);
+  // Unknown or removed ids land on a shipped theme (the default for light) rather than resolving
+  // to a missing preset.
+  parsed.themeId = parsed.themeId === "auto" ? "auto" : (knownThemeId(parsed.themeId) ?? DEFAULT_LIGHT);
   const merged = { ...DEFAULTS, ...parsed };
   // Clamp the persisted measure so a corrupt or hand-edited payload can't lay out an absurd column.
   merged.readingWidthPx = Math.min(
@@ -205,24 +122,6 @@ function migrate(raw: string): Settings {
   merged.readingWidthMode = merged.readingWidthMode === "column" ? "column" : "full";
   merged.motion = merged.motion === "reduce" || merged.motion === "full" ? merged.motion : "system";
   return merged;
-}
-
-/** The stored document with the forward migrations applied to the STORED keys only (no defaults
- *  added, a null key removed), or null when the migrations change nothing. The backend persists it
- *  through a revision-checked replace, so the migration markers are written once instead of being
- *  recomputed from the old document on every launch. */
-function migrateStored(raw: string): string | null {
-  const original = JSON.parse(raw) as Record<string, unknown>;
-  const next = { ...original } as Partial<Settings>;
-  applyMigrationSteps(next);
-  const migrated: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(next)) {
-    if (value !== null && value !== undefined) migrated[key] = value;
-  }
-  const same =
-    Object.keys(migrated).length === Object.keys(original).length &&
-    Object.entries(migrated).every(([key, value]) => JSON.stringify(original[key]) === JSON.stringify(value));
-  return same ? null : JSON.stringify(migrated);
 }
 
 /** Removed preset ids → their replacement in the four-theme set. */
@@ -387,7 +286,7 @@ function writeBootCache(values: SettingsValues): void {
 }
 
 function parseSettings(raw: string): SettingsValues {
-  return { ...migrate(raw) };
+  return { ...parseSettingsDocument(raw) };
 }
 
 interface Ctx {
@@ -402,8 +301,6 @@ interface Ctx {
 function effectiveChange(change: Partial<Settings>): Partial<Settings> {
   return "themeId" in change
     ? {
-        shellThemeId: null,
-        bodyThemeId: null,
         primaryAccentId: null,
         secondaryAccentId: null,
         customPrimary: null,
@@ -442,12 +339,9 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
             lastCommitted = committed ? committed.value : null;
             return committed ? { raw: committed.value, revision: committed.revision } : null;
           },
-          migrate: parseSettings,
-          migrateStored,
+          parse: parseSettings,
           readCache: readBootCache,
           writeCache: writeBootCache,
-          // A static label only (never the error text): the failure is in the diagnostics export.
-          reportMarkerWriteFailure: () => logError("settings:marker-write-failed"),
         },
         values,
       );
