@@ -656,18 +656,18 @@ dependencies = [
 
 [[package]]
 name = "rightkit-automation"
-version = "0.5.0"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c3e29ff5a2a915c8eba88a12bc1253128d315dde7bd7a34735e9faad6bfcbcd2"
+checksum = "9bd96926b473584e2c1396d808c9fb54973cb7e1665ee06d62739b484c99dafc"
 dependencies = [
  "windows",
 ]
 
 [[package]]
 name = "rightkit-child-process"
-version = "0.5.2"
+version = "0.5.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2193f2767dda78bcc1b4b2525ebe9aea40810c6bfab7418c285066feaddf350f"
+checksum = "0a722f6bfb7c34811c877c2a1abbdccea9ac944b4c16a569b881219e46fdc174"
 dependencies = [
  "libc",
  "windows",
@@ -675,9 +675,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-daemon"
-version = "0.3.0"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d61d39a66bad66e27c1a2819a679104fb3d1904b2a7688414b87e9d0487daa9a"
+checksum = "fd54a499fc9f757d00e69106b36a51564d0c8473e6e75f46cae27bafbdb7d19d"
 dependencies = [
  "getrandom",
  "rightkit-child-process",
@@ -734,9 +734,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-qa"
-version = "0.7.1"
+version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dfc649079275c505dabef3e2edf291d33d37d5fb1cc08d5c5586e32d4d3e8dc7"
+checksum = "69529bfbc4c997a286100202fa2561a5e5e05d9f44a96628b2f7d615745f03cf"
 dependencies = [
  "getrandom",
  "png",

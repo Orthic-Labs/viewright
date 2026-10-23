@@ -98,7 +98,7 @@ fn single_instance_enabled() -> bool {
     }
 }
 
-#[cfg(all(debug_assertions, feature = "qa-native"))]
+#[cfg(feature = "qa-native")]
 fn rightkit_native_qa_enabled() -> bool {
     // A rightkit-qa launch sets RIGHTKIT_CONTROL_SERVICE and drives the app through the embedded
     // control plugin; the WebDriver endpoint is then not wanted (and not started).
@@ -107,7 +107,7 @@ fn rightkit_native_qa_enabled() -> bool {
 }
 
 /// Hidden rightkit-qa launch: the window may show, but the app must never take focus.
-#[cfg(all(vr_control_plugin, any(debug_assertions, target_os = "macos")))]
+#[cfg(vr_control_plugin)]
 fn rightkit_qa_hidden() -> bool {
     qa_surface_enabled() && std::env::var("RIGHTKIT_QA_HIDDEN").as_deref() == Ok("1")
 }
