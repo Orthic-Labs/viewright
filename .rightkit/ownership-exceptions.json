@@ -228,9 +228,9 @@
       "capability": "M12",
       "package": "@rightkit/settings-ui",
       "path": "src/settings/sections/UpdateLicenseBlock.tsx",
-      "reason": "No native lifecycle view or verify action in licenseSection 0.6.1. Four points: docs/rightkit-exceptions/M12.md#m12-update-license-block",
+      "reason": "licenseSection (settings-ui 0.7.0, LicenseView) adopted. Residue only: async client wrapper (key trim, one-time migration_required refresh), non-Pro \"updates not included\" notice, loading and disabled-build gate, native change re-read. Four points: docs/rightkit-exceptions/M12.md#m12-update-license-block",
       "owner": "viewright",
-      "date": "2026-10-19"
+      "date": "2026-10-23"
     },
     {
       "capability": "M12",

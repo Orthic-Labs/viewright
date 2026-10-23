@@ -125,6 +125,12 @@ export function AboutFrame({ card, panels }: { card: React.ReactNode; panels: Re
   return <RkSection section={section} ctx={ctx} />;
 }
 
+/** Renders the published licenseSection body (status, verify, deactivate, activate, purchase rows) under the ViewRight token map. */
+export function PublishedLicense({ section }: { section: SettingsSection }) {
+  const ctx = useRkContext();
+  return <RkSection section={section} ctx={ctx} />;
+}
+
 /** Published legalSection: one row per legal document with the acceptance receipt as its description. */
 export function LegalPanel({
   documents,

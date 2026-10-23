@@ -264,7 +264,7 @@ async function runChecks() {
       [licenseHost, ["viewright.cc", "LicenseRequirement::pro()", "import_legacy", "license_client("]],
       [rustLib, ["license_host::register"]],
       [updateLicense, ["createLicenseClient", "createNativeUpdateClient"]],
-      [licenseBlock, [".refresh()", ".activate("]],
+      [licenseBlock, ["licenseSection(", ".status()", ".refresh()", ".activate(", ".deactivate("]],
     ])
       for (const marker of markers)
         if (!text.includes(marker)) throw new Error(`missing ${marker}`);
@@ -291,6 +291,8 @@ async function runChecks() {
         ["tauriBridge.ts", bridge],
       ])
         if (text.includes(forbidden)) throw new Error(`${name} still carries ${forbidden}`);
+    if (/draftKey|setKey|useState<string>\(""\)/.test(licenseBlock))
+      throw new Error("licence key held in renderer state");
     if (/localStorage\.setItem/.test(licenseBlock) || /localStorage\.setItem\([^)]*(?:icense|ey)/.test(updateLicense))
       throw new Error("licence data written to web storage");
   });

@@ -530,7 +530,7 @@ export async function runAboutUpdatesAndLicense(cdp, navigate) {
       `(()=>{
         const dialog=document.querySelector('${SETTINGS}');
         const leaf=(text)=>[...dialog.querySelectorAll('*')].find(el=>el.children.length===0&&el.textContent.trim()===text);
-        const license=leaf('Right Suite Desktop License v1.0'), updates=leaf('App updates'), updateLicense=[...dialog.querySelectorAll('*')].find(el=>el.textContent.trim()==='Update license'&&el.children.length===0);
+        const license=leaf('Right Suite Desktop License v1.0'), updates=leaf('Check for updates'), updateLicense=[...dialog.querySelectorAll('*')].find(el=>el.textContent.trim()==='Update license'&&el.children.length===0);
         const follows=(a,b)=>!!a&&!!b&&!!(a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING);
         const versions=[...dialog.querySelectorAll('*')].filter(el=>el.children.length===0&&el.textContent.trim()==='ViewRight ${PACKAGE_VERSION}');
         const link=(text)=>[...dialog.querySelectorAll('a')].find(a=>a.textContent.trim()===text)?.getAttribute('href');
@@ -568,7 +568,7 @@ export async function runAboutUpdatesAndLicense(cdp, navigate) {
       !(await evaluateJson(
         cdp,
         "public installer button",
-        `[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Download public installer')`,
+        `[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Download installer')`,
       )),
       "Paid-only release offered a public installer fallback",
     );
@@ -584,7 +584,7 @@ export async function runAboutUpdatesAndLicense(cdp, navigate) {
     await ui.button("Check for updates", SETTINGS);
     await textPresent(cdp, "manual download", "ViewRight 0.2.0 is available as a manual download.");
     same(await opened(cdp), [], "nothing opened before the user clicks download");
-    await ui.button("Download public installer", SETTINGS);
+    await ui.button("Download installer", SETTINGS);
     await waitFor(cdp, "installer opened", "window.__qaOpened.length===1");
     same(await opened(cdp), [WINDOWS_INSTALLER], "public installer URL");
     receipts.manualDownload = true;
@@ -615,13 +615,12 @@ export async function runAboutUpdatesAndLicense(cdp, navigate) {
     const active = await evaluateJson(
       cdp,
       "activated license ui",
-      `(()=>{const d=document.querySelector('${SETTINGS}');const has=(t)=>[...d.querySelectorAll('*')].some(el=>el.children.length===0&&el.textContent.trim()===t);const btn=(t)=>[...d.querySelectorAll('button')].some(b=>b.textContent.trim()===t);return {buy:btn('Buy update license'),activate:btn('Activate'),plan:has('Plan'),planLabel:has('Term updates — active'),remove:btn('Remove license'),keyInput:!!d.querySelector('input[aria-label="Update license key"]'),webStorageLicenseAbsent:localStorage.getItem(${JSON.stringify(LICENSE_KEY)})===null};})()`,
+      `(()=>{const d=document.querySelector('${SETTINGS}');const has=(t)=>[...d.querySelectorAll('*')].some(el=>el.children.length===0&&el.textContent.trim()===t);const btn=(t)=>[...d.querySelectorAll('button')].some(b=>b.textContent.trim()===t);return {buy:btn('Buy update license'),activate:btn('Activate'),kind:has('Term'),remove:btn('Remove license'),keyInput:!!d.querySelector('input[aria-label="Update license key"]'),webStorageLicenseAbsent:localStorage.getItem(${JSON.stringify(LICENSE_KEY)})===null};})()`,
     );
     assert(
       !active.buy &&
         !active.activate &&
-        active.plan &&
-        active.planLabel &&
+        active.kind &&
         active.remove &&
         !active.keyInput &&
         active.webStorageLicenseAbsent === true,
@@ -1313,10 +1312,10 @@ export async function runNativeLicenseStates(cdp, navigate) {
     { responses: { rightkit_license_status: VERIFICATION_REQUIRED } },
     async () => {
       await openNativeAbout(cdp, ui);
-      await textPresent(cdp, "needs verification", "Update license needs verification");
+      await textPresent(cdp, "needs verification", "Update license — needs attention");
       assert(
-        await hasLeaf(cdp, "Update license — verification required"),
-        "Plan label missing",
+        await hasLeaf(cdp, "Update license — needs attention"),
+        "Attention badge missing",
       );
       assert(await hasButton(cdp, "Verify purchase"), "Verify purchase missing");
       assert(
@@ -1363,7 +1362,7 @@ export async function runNativeLicenseStates(cdp, navigate) {
     async () => {
       await openNativeAbout(cdp, ui);
       await textPresent(cdp, "trial expired", "Update trial expired");
-      assert(await hasLeaf(cdp, "Trial updates — expired"), "Trial plan label missing");
+      assert(await hasLeaf(cdp, "Expired"), "Expired badge missing");
       assert(!(await hasButton(cdp, "Verify purchase")), "Expired trial offered Verify purchase");
       assert(!/Lifetime updates/.test(await dialogText(cdp)), "Expired trial mislabeled lifetime");
       receipts.expiredTrial = true;
@@ -1498,7 +1497,7 @@ export async function runNativeLicenseNetworkFailure(cdp, navigate) {
     },
     async () => {
       await openNativeAbout(cdp, ui);
-      await textPresent(cdp, "offline needs verification", "Update license needs verification");
+      await textPresent(cdp, "offline needs verification", "Update license — needs attention");
       assert(await hasButton(cdp, "Verify purchase"), "Offline launch lost the Verify purchase retry");
       assert(
         !(await dialogText(cdp)).includes("Free public build"),

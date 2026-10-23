@@ -178,6 +178,8 @@ export default defineConfig({
     alias: {
       stream: BROWSER_STREAM_SHIM,
     },
+    // @rightkit/license/testing only exports under "development"; QA builds alone resolve it.
+    ...(browserQaMode ? { conditions: ["development", "module", "browser", "import"] } : {}),
   },
   optimizeDeps: browserQaMode
     ? {
