@@ -64,7 +64,7 @@ tauri-plugin-updater = "2.14.0"
 tauri-plugin-process = "2.4.0"
 tauri-plugin-http = "2.8.3"
 # Bundled SQLite (no SQLCipher → no Strawberry Perl needed). Synchronous, fits command handlers.
-rightkit-db = { version = "=0.5.1", features = ["bundled", "statement-cache"] }
+rightkit-db = { version = "=0.5.2", features = ["bundled", "statement-cache"] }
 # Atomic document saves (temp file beside the target, then rename).
 # Real user folders (home, desktop, documents, downloads); rightkit-fs AppDirs covers app roots only (rightkit#765 verdict).
 dirs = "7.0.0"
