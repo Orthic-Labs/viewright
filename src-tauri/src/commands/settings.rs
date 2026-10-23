@@ -3,7 +3,6 @@ use std::sync::OnceLock;
 
 use rightkit_app_settings::{Document, Error as SettingsError, Schema, StoreOptions};
 use serde_json::{json, Map, Value};
-use tauri::{AppHandle, Manager};
 
 use crate::app_paths::app_data_namespace;
 use crate::error::ViewRightError;
@@ -112,7 +111,6 @@ fn settings_error(error: SettingsError) -> ViewRightError {
 pub async fn settings_get(
     key: String,
     with_revision: Option<bool>,
-    app: AppHandle,
 ) -> Result<Value, ViewRightError> {
     tauri::async_runtime::spawn_blocking(move || {
         if key == SETTINGS_KEY {
@@ -148,7 +146,6 @@ pub async fn settings_set(
     value: String,
     expected_revision: Option<u64>,
     merge: Option<bool>,
-    app: AppHandle,
 ) -> Result<Value, ViewRightError> {
     let task_key = key.clone();
     let task_value = value.clone();

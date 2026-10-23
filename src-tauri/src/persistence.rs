@@ -47,21 +47,12 @@ fn now() -> i64 {
         .unwrap_or(0)
 }
 
-/// The database file inside the app root (`Orthic Labs/ViewRight/viewright.db`). The root, and the
-/// move of an older install's data into it, are settled by `app_paths` before this returns a
-/// path, so a caller never gets a location whose migration failed.
+/// The database file inside the app root (`Orthic Labs/ViewRight/viewright.db`). The root is settled by
+/// `app_paths` before this returns a path.
 pub(crate) fn try_db_path() -> Result<PathBuf, crate::app_paths::StorageError> {
     crate::app_paths::root()?
         .path(DB_FILE_NAME)
         .map_err(crate::app_paths::StorageError::from)
-}
-
-/// [`try_db_path`] for callers that cannot report an error (the license clock lock, the log
-/// settings probe). `app_paths::prepare` runs first in `run()` and ends the process when the root
-/// cannot be settled, so reaching a failure here is a programming error, never a fallback to a
-/// working-directory path.
-pub fn db_path() -> PathBuf {
-    try_db_path().expect("app_paths::prepare must succeed before any store path is used")
 }
 
 const DB_FILE_NAME: &str = "viewright.db";

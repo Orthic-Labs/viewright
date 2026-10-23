@@ -266,7 +266,7 @@ mod tests {
             data_local_dir(),
             cache_dir(),
             home_dir(),
-            Some(crate::persistence::db_path()),
+            crate::persistence::try_db_path().ok(),
             Some(crate::logs::log_path()),
         ];
         for path in resolved {
