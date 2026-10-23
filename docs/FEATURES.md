@@ -273,7 +273,7 @@ Built:
 - optional local diagnostics log that stays on-device and can be turned off
 - no account for the free app
 - opening, editing, and saving local files does not require a network connection
-- outbound calls happen only on named paths: update checks to `api.spoares.com` (Settings button, or at launch if Auto-check is turned on; off by default), license activation and refresh to `viewright.cc` after a purchased key is entered, Open URL web previews of any http or https address, external links opened in the system browser, remote resources referenced by content opened in Markdown or Interactive HTML (Safe HTML injects a no-network policy), and the Windows installer's WebView2 bootstrapper download when WebView2 is missing
+- outbound calls happen only on named paths: update checks to `api.orthiclabs.com` (Settings button, or at launch if Auto-check is turned on; off by default), license activation and refresh to `viewright.cc` after a purchased key is entered, Open URL web previews of any http or https address, external links opened in the system browser, remote resources referenced by content opened in Markdown or Interactive HTML (Safe HTML injects a no-network policy), and the Windows installer's WebView2 bootstrapper download when WebView2 is missing
 
 ## Pricing Behavior
 

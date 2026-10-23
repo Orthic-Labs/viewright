@@ -93,7 +93,7 @@ ViewRight uses a **PathBroker**: the app can only read files you explicitly open
 No cloud service, no account, no analytics, and no remote telemetry. What the app keeps on your device is a local database (recent and pinned files, session tabs, settings) and an optional local diagnostics log that is on by default and can be turned off in Settings.
 
 Local documents stay on the device. The app makes network requests only on these named paths:
-- Update checks: when you press Check for updates in Settings, and at launch only if you turn on Auto-check (off by default). They contact `api.spoares.com` for the release manifest and release status. If the in-app update fails, the manual fallback points to the public installer on Cloudflare R2.
+- Update checks: when you press Check for updates in Settings, and at launch only if you turn on Auto-check (off by default). They contact `api.orthiclabs.com` for the release manifest and release status. If the in-app update fails, the manual fallback points to the public installer on Cloudflare R2.
 - License activation and refresh: only after you enter a purchased license key. They send the key, the app version and a pseudonymous device identifier to `viewright.cc`.
 - Web content you point the app at: Open URL previews (any http or https address, including localhost), external links followed from a document (opened in your system browser), and remote images, scripts, styles or fonts referenced by Markdown, HTML or Interactive HTML content you open. Safe HTML preview injects a no-network content security policy.
 - Windows install: the installer downloads Microsoft's WebView2 bootstrapper if WebView2 is missing.

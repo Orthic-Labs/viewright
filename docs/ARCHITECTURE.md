@@ -159,8 +159,8 @@ Production server authority lives in the Qwik SSR site and RightApps backend on 
 | `POST /v1/licenses/activate` | exchange a `VR-...` key for an activation token |
 | `POST /api/licenses/deactivate` | release a device activation through the RightApps backend |
 | `POST /v1/licenses/refresh` | native license refresh and clock re-anchor (`src-tauri/src/commands/license.rs:40`) |
-| `GET https://api.spoares.com/v1/apps/viewright/releases/latest.json?platform=...` | Tauri updater manifest configured in `src-tauri/tauri.conf.json:41` |
-| `GET https://api.spoares.com/v1/apps/viewright/releases/status.json?platform=...` | release status used for Pro nudges and the manual-update fallback (`src/state/updateLicense.ts:112`) |
+| `GET https://api.orthiclabs.com/v1/apps/viewright/releases/latest.json?platform=...` | Tauri updater manifest configured in `src-tauri/tauri.conf.json:41` |
+| `GET https://api.orthiclabs.com/v1/apps/viewright/releases/status.json?platform=...` | release status used for Pro nudges and the manual-update fallback (`src/state/updateLicense.ts:112`) |
 | `GET /releases/latest.json` on `viewright.cc` | legacy updater manifest proxy kept for old installs |
 | `https://store.viewright.cc/checkout?sku=...` | RightApps checkout and Stripe payment flow |
 | RightApps admin API | license issuance and release registration |
@@ -242,7 +242,7 @@ Blueprint Phase 1 + Phase 2 ran against commit `23369db4`. 21/22 deterministic c
 - **Tanker wordmark** — `SidebarExpandedPanel.tsx:196` renders `[font-family:var(--font-wordmark)]` where `--font-wordmark` = Tanker (`src/styles/index.css:22`); `.woff2` (19236 bytes) + `@font-face` declared; `.vr-chrome` rule at `index.css:174+` keeps chrome color theme-safe (no per-half accent). DMG installer background carries branded ViewRight wordmark in Tanker with "Right" in accent on cream.
 - **Pricing LOCKED 2026-06-28** — Personal $39 ($29 founders, 3 devices) + Household $59 ($39 founders, 5 devices); checkout = RightApps on Hetzner; lifetime updates. Pricing structure lives in Qwik on Hetzner, not this repo.
 - **Version 0.1.12 (as of 2026-07-15; current source is 0.1.165)**: `package.json:3` + `src-tauri/tauri.conf.json:4` consistent; state.md 2026-07-16 records Windows patch publish (commit 40cde11e + verifier-shipped Windows MSI). No stale version drift.
-- **Updater endpoint** — `api.spoares.com/v1/apps/viewright/releases/latest.json?platform={{target}}` is canonical (RightApps-hosted, ACTIVE). `viewright.cc/releases/latest.json` is the legacy thin proxy being decommissioned.
+- **Updater endpoint** — `api.orthiclabs.com/v1/apps/viewright/releases/latest.json?platform={{target}}` is canonical (RightApps-hosted, ACTIVE). `viewright.cc/releases/latest.json` is the legacy thin proxy being decommissioned.
 - **Right Suite update tier routing** — patch|update tier routing matches `D:/Claude/docs/RIGHT-SUITE-RELEASE-PIPELINE.md` canonical; no drift.
 - **Suite minisign updater key** — id `29395F9FF466261D` shared across all Right Suite apps; pinned in `src-tauri/tauri.conf.json:40`. Rotation gated on Adrian's explicit approval.
 
@@ -280,7 +280,7 @@ Blueprint Phase 1 + Phase 2 ran against commit `23369db4`. 21/22 deterministic c
 | Markdown hybrid (ProseMirror) editor UI + default flip | **shipped** (stale 2026-07-15 row) | none | rendered hybrid editor is the Markdown surface; see "Markdown core" |
 | Config / .env.example + schema validator | missing | med | tauri.conf.json sole env surface |
 | Large-file streaming / worker offload for DOCX/PDF/text | partial (Markdown parse worker dropped; parsing stays on the main thread) | med | App-level keep-alive + rAF×2 deferred mount. Native side offloaded (issue #63): PDF inspect, compose preview, prepare and commit save, and the explorer folder listing (walk, canonicalize and broker grants) run in `spawn_blocking` and log `durationMs` (`pdf:inspect:timing`, `pdf:save:prepare-timing`, `pdf:save:commit-timing`, `explorer:list-dir:timing`). Remaining: the renderer still decodes/parses DOCX and text on the UI thread, and the PDF payload still crosses IPC as JSON bytes; no 500 MB / 20k-entry timed run recorded yet |
-| Updater endpoint divergence (api.spoares.com active vs viewright.cc legacy thin proxy) | partial | med | two manifest URLs both wired; legacy marked for decommission |
+| Updater endpoint divergence (api.orthiclabs.com active vs viewright.cc legacy thin proxy) | partial | med | two manifest URLs both wired; legacy marked for decommission |
 | First-run wizard / sample docs | missing | low | EmptyState text + ? help shortcut |
 | Hosted CI build/test/scan gates | missing | med | (CLAUDE.md:84 — hosted CI forbidden; local pnpm verify is authoritative) |
 | DOCX fidelity corpus coverage (advanced formatting) | partial | med | vendor/docx-editor/; scripts/check-docx-fidelity.mjs |

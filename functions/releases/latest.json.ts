@@ -22,7 +22,7 @@ interface Env {
 }
 
 const METHODS = "GET, OPTIONS";
-const DEFAULT_API = "https://api.spoares.com";
+const DEFAULT_API = "https://api.orthiclabs.com";
 
 export const onRequestOptions: PagesFunction<Env> = ({ request }) =>
   noContentWithCors(request.headers.get("Origin"), METHODS);

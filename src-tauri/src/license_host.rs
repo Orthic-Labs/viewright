@@ -52,7 +52,7 @@ const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// (public patch) and only under `ARTIFACT_PATH_PREFIX`.
 /// PRE-RELEASE GATE: the private artifact host and path are unverified against a real paid
 /// update (docs/rightkit-exceptions/M11.md#pre-release-gates).
-const CHECK_HOSTS: [&str; 1] = ["api.spoares.com"];
+const CHECK_HOSTS: [&str; 1] = ["api.orthiclabs.com"];
 const ARTIFACT_HOSTS: [&str; 1] = ["pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev"];
 const ARTIFACT_PATH_PREFIX: &str = "/viewright";
 const UPDATE_TIMEOUT: Duration = Duration::from_secs(30);
@@ -292,6 +292,14 @@ mod tests {
         assert_eq!(endpoint.scheme(), "https");
         assert!(!public_key.is_empty());
         assert!(settings_from(&serde_json::json!({})).is_err());
+    }
+
+    /// The renderer's HTTP scope names the same API host the native update and licence calls are
+    /// allowlisted for, so a host move cannot leave one of them behind.
+    #[test]
+    fn capability_http_scope_names_the_allowlisted_host() {
+        let caps = include_str!("../capabilities/default.json");
+        assert!(caps.contains(&format!("https://{}/*", CHECK_HOSTS[0])));
     }
 
     #[test]

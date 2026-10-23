@@ -49,7 +49,7 @@ export function resolvedAppVersion(): string {
 export const APP_VERSION = resolvedAppVersion();
 // Purchase CTA. /pricing is the real route (→ /checkout); /updates does not exist (was a 404).
 export const UPDATE_LICENSE_URL = "https://viewright.cc/pricing/";
-const RELEASE_STATUS_URL = "https://api.spoares.com/v1/apps/viewright/releases/status.json";
+const RELEASE_STATUS_URL = "https://api.orthiclabs.com/v1/apps/viewright/releases/status.json";
 const PUBLIC_INSTALLER_BASE = "https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev";
 const RELEASE_STATUS_TIMEOUT_MS = 15_000;
 

@@ -26,7 +26,7 @@ RightApps is the single source of truth. ViewRight keeps stable public URLs wher
 expects them, but the backend authority is RightApps:
 
 - `viewright.cc/v1/licenses/activate` exchanges purchase keys for activation tokens.
-- The Tauri updater endpoint is `api.spoares.com/v1/apps/viewright/releases/latest.json?platform={{target}}` (`src-tauri/tauri.conf.json:41`); `viewright.cc/releases/latest.json` is the legacy proxy kept for old installs.
+- The Tauri updater endpoint is `api.orthiclabs.com/v1/apps/viewright/releases/latest.json?platform={{target}}` (`src-tauri/tauri.conf.json:41`); `viewright.cc/releases/latest.json` is the legacy proxy kept for old installs.
 - `store.viewright.cc/checkout` owns cart, payment and delivery.
 - `scripts/mint-license.mjs` uses the RightApps admin API for manual support keys.
 - `right-release publish-update --config right-release.config.mjs --platform mac|win --tier patch|update`

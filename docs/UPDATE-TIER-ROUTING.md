@@ -5,7 +5,7 @@ ViewRight follows the locked Right Suite contract in `docs/RIGHT-SUITE-UPDATE-TI
 The Tauri updater reads the unified RightApps manifest endpoint configured in `src-tauri/tauri.conf.json`:
 
 ```text
-https://api.spoares.com/v1/apps/viewright/releases/latest.json?platform={{target}}
+https://api.orthiclabs.com/v1/apps/viewright/releases/latest.json?platform={{target}}
 ```
 
 `@rightkit/app-update` classifies the exact signed manifest returned by Tauri:
