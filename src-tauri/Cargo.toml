@@ -83,7 +83,7 @@ rightkit-child-process = "=0.5.5"
 rightkit-device = { version = "=0.4.0", features = ["credentials"] }
 # OS credential store (Keychain / Credential Manager) for the update license, device id and license
 # clock. Namespaces keep the existing item service names and Windows target format.
-rightkit-credentials = "=0.4.1"
+rightkit-credentials = "=0.4.2"
 # Hex encoding of the markdown asset token (lowercase, same output as the former local formatter).
 rightkit-crypto = "=0.1.0"
 # Shared blocking HTTP client for the license refresh call (timeouts, bounded body, no retries).
