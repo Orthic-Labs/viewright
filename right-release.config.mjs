@@ -269,7 +269,7 @@ export default {
       signed: true,
       signingContract: "macos-developer-id-notarized-portable-v1",
       // rightkit#345: tauri build (universal) -> sign -> notarize+staple the .app -> branded DMG -> sign -> notarize.
-      macPackage: { updater: true },
+      macPackage: { updater: true, cargoTargetRoot: true },
       sign: { prePackageFiles: [macApp] },
       notarize: { app: macApp, file: macDmg, profile: "apple-dev-notary" },
       // Branding formerly read from tauri.macos.conf.json bundle.macOS.dmg by build-mac-notarized.sh.
@@ -313,7 +313,7 @@ export default {
       signed: true,
       signingContract: "windows-raw-exe-authenticode-before-nsis-v1",
       // rightkit#345: tauri build --no-bundle -> marker -> sign raw EXE -> NSIS bundle -> verify -> sign installer -> updater sig.
-      winPackage: { installer: "nsis", productName: "ViewRight", updater: true },
+      winPackage: { installer: "nsis", productName: "ViewRight", updater: true, cargoTargetRoot: true },
       publish: {
         cmd: "right-release",
         args: ["publish-update", "--config", "right-release.config.mjs", "--platform", "win"],
