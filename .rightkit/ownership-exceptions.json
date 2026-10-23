@@ -137,20 +137,12 @@
       "date": "2026-10-23"
     },
     {
-      "capability": "structured-logging",
-      "package": "rightkit-logs",
-      "path": "src-tauri/src/logs.rs",
-      "reason": "rightkit_logs_write/collect/clear Tauri commands; rightkit-logs places these in the app layer. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#m1-logs-commands",
-      "owner": "viewright",
-      "date": "2026-10-19"
-    },
-    {
       "capability": "logging",
       "package": "rightkit-logs",
       "path": "src-tauri/src/logs.rs",
-      "reason": "Tauri write/collect/clear commands; the shared command service is validated but unpublished. Four points: docs/rightkit-exceptions/M15.md#b1-logs-commands",
+      "reason": "Log commands adopted from rightkit-tauri-shell 0.5.0 (app wrappers deleted). Residue: shell LogsRuntime::clear does not drain queued writes first or keep the log on flush failure (register A525). Four points: docs/rightkit-exceptions/M15.md#b1-logs-commands",
       "owner": "viewright",
-      "date": "2026-10-19"
+      "date": "2026-10-23"
     },
     {
       "capability": "http-client",
