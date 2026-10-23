@@ -197,12 +197,10 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
         std::fs::copy(src, &db)
             .expect("copy the generated corrupt seed to the debug database path");
     } else {
-        if !sqlite {
-            sc.note(format!(
-                "{label} case skipped: sqlite3 is missing, so the schema seed cannot be built"
-            ));
-            return json!({"case": label, "skipped": "sqlite3 missing: schema seed could not be built"});
-        }
+        assert!(
+            sqlite,
+            "{label} case needs the sqlite3 command-line tool to build the schema seed; a skipped case is not a pass"
+        );
         let schema = std::fs::read_to_string(src).expect("read the schema fixture");
         // The schema file opens with a `--` comment, which the sqlite3 tool would read as an option if it
         // came first on the command line.
