@@ -28,8 +28,6 @@ pub enum ViewRightError {
     Dialog(String),
     /// The filesystem watcher could not be armed or torn down.
     Watch(String),
-    /// The OS secure-storage (keyring / Credential Manager / Keychain) operation failed.
-    Keyring(String),
     /// The local SQLite persistence layer failed (query, migration, or lock).
     Persistence(String),
     /// A generic error that doesn't fit the other categories.
@@ -48,7 +46,6 @@ impl std::fmt::Display for ViewRightError {
             Self::WriteConflict(m) => write!(f, "write conflict: {m}"),
             Self::Dialog(m) => write!(f, "dialog error: {m}"),
             Self::Watch(m) => write!(f, "watch error: {m}"),
-            Self::Keyring(m) => write!(f, "secure storage error: {m}"),
             Self::Persistence(m) => write!(f, "storage error: {m}"),
             Self::Other(m) => write!(f, "{m}"),
         }

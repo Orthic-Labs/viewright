@@ -23,13 +23,10 @@ vi.mock("../state/tauriBridge", () => ({
   }),
   writeDocument: vi.fn(async () => "UTF-8"),
   writeDocumentBytes: vi.fn(async () => {}),
-  deleteSecureUpdateLicense: vi.fn(async () => false),
   watchFile: vi.fn(async () => {}),
   watchFiles: vi.fn(async () => {}),
   revokePath: vi.fn(async () => {}),
   fileFingerprint: vi.fn(async () => null),
-  getOrCreateSecureDeviceId: vi.fn(async () => null),
-  getSecureUpdateLicense: vi.fn(async () => null),
   grantKnownFileToken: vi.fn(async (token: string) => token),
   openLinkedDocument: vi.fn(async (target: string) => target),
   regrantSavedTarget: vi.fn(async (path: string) => path),
@@ -43,9 +40,15 @@ vi.mock("../state/tauriBridge", () => ({
     return () => {};
   }),
   openExternal: vi.fn(),
+  nativeIpc: {
+    invoke: vi.fn(async () => {
+      throw new Error("no native host in the startup-order check");
+    }),
+    listen: vi.fn(async () => () => {}),
+  },
+  browserQaLicenseClient: vi.fn(async () => null),
   editImageExternal: vi.fn(async () => {}),
   printCurrentWebview: vi.fn(async () => true),
-  setSecureUpdateLicense: vi.fn(async () => false),
   saveSession: vi.fn(async () => {}),
   loadSession: vi.fn(async () => []),
   clearSession: vi.fn(async () => {}),
@@ -68,10 +71,6 @@ vi.mock("../state/library", () => ({
   recordRecent: vi.fn(async () => {}),
   saveViewState: vi.fn(async () => {}),
   isPinnedPath: vi.fn(async () => false),
-}));
-
-vi.mock("@tauri-apps/plugin-updater", () => ({
-  check: vi.fn(async () => null),
 }));
 
 vi.mock("@tauri-apps/api/window", () => ({

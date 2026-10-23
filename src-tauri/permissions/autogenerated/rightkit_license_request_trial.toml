@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rightkit-license-request-trial"
+description = "Enables the rightkit_license_request_trial command without any pre-configured scope."
+commands.allow = ["rightkit_license_request_trial"]
+
+[[permission]]
+identifier = "deny-rightkit-license-request-trial"
+description = "Denies the rightkit_license_request_trial command without any pre-configured scope."
+commands.deny = ["rightkit_license_request_trial"]

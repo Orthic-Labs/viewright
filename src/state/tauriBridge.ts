@@ -6,7 +6,7 @@ import {
   type LoadedDocument,
   type ViewMeta,
 } from "../documents/types";
-import { createViewRightTauriClient } from "@rightkit/tauri";
+import type { LicenseClient } from "@rightkit/license";
 import { isTauri } from "@rightkit/platform-ui";
 import { createShell, type AssociationGroupStatus, type Shell } from "@rightkit/tauri-shell";
 
@@ -17,6 +17,7 @@ const loadQaFixtures = () => import("./browserQa");
 const loadQaText = () => import("./browserQaText");
 const loadQaDocx = () => import("./browserQaDocx");
 const loadQaPdf = () => import("./browserQaPdf");
+const loadQaLicense = () => import("./browserQaLicense");
 
 /** True when running inside the Tauri webview (vs. plain `vite dev` in a browser). */
 const inTauri = isTauri;
@@ -65,7 +66,30 @@ async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T
   return invoke<T>(cmd, args);
 }
 
-const rightKitTauri = createViewRightTauriClient<unknown, { id: string }>({ invoke });
+async function listen<T>(
+  event: string,
+  callback: (event: { payload: T }) => void,
+): Promise<() => void> {
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen<T>(event, callback);
+}
+
+/**
+ * The raw IPC pair handed to the shell-owned clients (`createLicenseClient`,
+ * `createNativeUpdateClient`). Native code owns the licence record, tokens, device identity and the
+ * update Bearer; the webview only sends commands and receives validated display views.
+ */
+export const nativeIpc = { invoke, listen };
+
+/**
+ * Browser-QA licence client (`@rightkit/license/testing`, in-memory, no network). Returns null
+ * outside browser QA, so the caller uses the native client. The `testing` export resolves only
+ * under the `development` condition and the call site folds to `false` in a release build.
+ */
+export async function browserQaLicenseClient(): Promise<LicenseClient | null> {
+  if (BROWSER_QA_BUILD && isBrowserQaMode()) return (await loadQaLicense()).qaLicenseClient();
+  return null;
+}
 
 /** Classified shape every bridge caller can rely on. `code` matches the Rust `ViewRightError`
  *  variant in snake_case (e.g. "broker_denied", "file_not_found"), or "unknown" when the rejection
@@ -950,39 +974,6 @@ export async function setSettingsMirror(key: string, value: string): Promise<voi
   } catch {
     /* best-effort: the explorer record is a convenience cache */
   }
-}
-
-export async function getSecureUpdateLicense<T>(): Promise<T | null> {
-  if (!inTauri()) return null;
-  return (await rightKitTauri.license.get()) as T | null;
-}
-
-/** Native-authoritative device identity. No renderer value crosses this IPC boundary. */
-export async function getOrCreateSecureDeviceId(): Promise<{ id: string } | null> {
-  if (!inTauri()) return null;
-  return rightKitTauri.device.getOrCreate();
-}
-
-export async function setSecureUpdateLicense(value: unknown): Promise<boolean> {
-  if (!inTauri()) return false;
-  await rightKitTauri.license.set(value);
-  return true;
-}
-
-export async function deleteSecureUpdateLicense(): Promise<boolean> {
-  if (!inTauri()) return false;
-  await rightKitTauri.license.delete();
-  return true;
-}
-
-export async function getLicenseLifecycleSnapshot<T>(): Promise<T> {
-  if (!inTauri()) return { kind: "free", isPro: false } as T;
-  return invoke<T>("license_lifecycle_snapshot");
-}
-
-export async function refreshAndReanchorLicense(): Promise<void> {
-  if (!inTauri()) return;
-  await invoke("license_refresh_and_reanchor");
 }
 
 /** Route every window.open(url) through the brokered external-link allowlist. The vendored DOCX

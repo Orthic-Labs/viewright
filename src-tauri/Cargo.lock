@@ -113,18 +113,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "async-compression"
-version = "0.4.50"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ee19bd99b43e3691acbad4e840420a4881cea6c0b66a208125a824f8fd53f5a1"
-dependencies = [
- "compression-codecs",
- "compression-core",
- "pin-project-lite",
- "tokio",
-]
-
-[[package]]
 name = "async-executor"
 version = "1.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -710,23 +698,6 @@ dependencies = [
  "bytes",
  "memchr",
 ]
-
-[[package]]
-name = "compression-codecs"
-version = "0.4.45"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "98fc98460ba0ad5317075d3632b8dfc45d0be8c4a49347c2a38272019717614a"
-dependencies = [
- "compression-core",
- "flate2",
- "memchr",
-]
-
-[[package]]
-name = "compression-core"
-version = "0.4.33"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6e8ccc4ea9f6acc32d102c0f6d471d11d913ad15f20c04de743374861fa1d414"
 
 [[package]]
 name = "concurrent-queue"
@@ -4288,7 +4259,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7764a1e201a6ea18222ff936e4ee36024c08fa79c0852bbf73eed6d94c2a4837"
 dependencies = [
  "getrandom 0.4.3",
- "reqwest 0.13.5",
  "serde",
  "serde_json",
  "ureq",
@@ -4296,14 +4266,18 @@ dependencies = [
 
 [[package]]
 name = "rightkit-license"
-version = "0.2.3"
+version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0d3445b5e1f4421807cdab96506db041d52aa7ef413c946991beec7ee2f6ee4e"
+checksum = "290cd2b85efffa9e7651b57cdfc070c5ee0d12baa27009235cdf4b5acca44386"
 dependencies = [
  "base64 0.23.1",
  "ed25519-dalek",
+ "rightkit-credentials",
+ "rightkit-http",
  "serde",
  "serde_json",
+ "url",
+ "zeroize",
 ]
 
 [[package]]
@@ -4399,25 +4373,31 @@ dependencies = [
 
 [[package]]
 name = "rightkit-tauri-shell"
-version = "0.5.0"
+version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "32dfd20afb5378889b3bc4accc5244a5fb601ef28225805deb8f448dde1d1e98"
+checksum = "e76e458bbe2864cf8548cdacbcfd59a1134205f24acce9b832652d5e67783a86"
 dependencies = [
  "block2",
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
  "objc2-user-notifications",
+ "reqwest 0.13.5",
  "rightkit-app-settings",
  "rightkit-child-process",
  "rightkit-crash",
  "rightkit-daemon",
+ "rightkit-license",
  "rightkit-logs",
  "rightkit-pdf",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tauri",
+ "tauri-plugin-updater",
  "tauri-winrt-notification",
+ "tokio",
+ "url",
  "webview2-com",
  "windows",
 ]
@@ -6001,17 +5981,12 @@ version = "0.6.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4cfcf7e2740e6fc6d4d688b4ef00650406bb94adf4731e43c096c3a19fe40840"
 dependencies = [
- "async-compression",
  "bitflags 2.13.2",
  "bytes",
- "futures-core",
  "futures-util",
  "http",
  "http-body",
- "http-body-util",
  "pin-project-lite",
- "tokio",
- "tokio-util",
  "tower",
  "tower-layer",
  "tower-service",
@@ -6165,7 +6140,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9a7ac20be9b7726e0bbdbf974c059676d9acb1cd414961f570a4e8231cacd7fc"
 dependencies = [
  "base64 0.23.1",
- "flate2",
  "log",
  "percent-encoding",
  "rustls",
@@ -6283,7 +6257,6 @@ dependencies = [
  "rightkit-device",
  "rightkit-file-watch",
  "rightkit-fs",
- "rightkit-http",
  "rightkit-license",
  "rightkit-logs",
  "rightkit-ocr",

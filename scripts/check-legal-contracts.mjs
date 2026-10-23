@@ -252,38 +252,47 @@ async function runChecks() {
       throw new Error("production release contract changed");
   });
 
-  const rustLicense = read("src-tauri/src/commands/license.rs");
+  const licenseHost = read("src-tauri/src/license_host.rs");
   const rustLib = read("src-tauri/src/lib.rs");
   const bridge = read("src/state/tauriBridge.ts");
   const updateLicense = read("src/state/updateLicense.ts");
+  const licenseBlock = read("src/settings/sections/UpdateLicenseBlock.tsx");
   record("license-native-lifecycle", () => {
-    for (const marker of [
-      "license_lifecycle_snapshot",
-      "rightkit_license::verify_token",
-      // RightKit's evaluator authenticates the token, then reconciles the anti-rollback clock.
-      "rightkit_license::evaluate_lifecycle",
-      "rightkit_license::judge_refresh_response",
-      "license_clock_initialized",
-      "https://viewright.cc/v1/licenses/refresh",
-      "license_refresh_and_reanchor",
-      "commands::license_lifecycle_snapshot",
-      "commands::license_refresh_and_reanchor",
-      "getLicenseLifecycleSnapshot",
-      "refreshAndReanchorLicense",
+    // The shell owns the licence lifecycle, clock and update authorization; the app only
+    // configures the client and registers the shell's ten commands.
+    for (const [text, markers] of [
+      [licenseHost, ["viewright.cc", "LicenseRequirement::pro()", "import_legacy", "license_client("]],
+      [rustLib, ["license_host::register"]],
+      [updateLicense, ["createLicenseClient", "createNativeUpdateClient"]],
+      [licenseBlock, [".refresh()", ".activate("]],
     ])
-      if (![rustLicense, rustLib, bridge, updateLicense].some((text) => text.includes(marker)))
-        throw new Error(`missing ${marker}`);
+      for (const marker of markers)
+        if (!text.includes(marker)) throw new Error(`missing ${marker}`);
     if (/hasProUpdateEntitlement\(license/.test(updateLicense))
       throw new Error("renderer entitlement shortcut present");
   });
-  record("license-keyring-no-localstorage-leak", () => {
-    if (
-      !/if \(!inTauri\(\)\)/.test(updateLicense) ||
-      /if \(saved\)[\s\S]{0,300}localStorage\.setItem/.test(updateLicense) ||
-      /getSecureUpdateLicense[\s\S]{0,220}catch \{[\s\S]{0,80}return null/.test(bridge) ||
-      /setSecureUpdateLicense[\s\S]{0,220}catch \{[\s\S]{0,80}return false/.test(bridge)
-    )
-      throw new Error("keyring secret fallback present");
+  record("license-webview-holds-no-credentials", () => {
+    for (const forbidden of [
+      "Bearer ",
+      "activationToken",
+      "signedToken",
+      "X-ViewRight-Device",
+      "/v1/licenses/",
+      "getSecureUpdateLicense",
+      "setSecureUpdateLicense",
+      "license_lifecycle_snapshot",
+      "license_refresh_and_reanchor",
+      "secure_update_license",
+      "secure_device_id_get_or_create",
+    ])
+      for (const [name, text] of [
+        ["updateLicense.ts", updateLicense],
+        ["UpdateLicenseBlock.tsx", licenseBlock],
+        ["tauriBridge.ts", bridge],
+      ])
+        if (text.includes(forbidden)) throw new Error(`${name} still carries ${forbidden}`);
+    if (/localStorage\.setItem/.test(licenseBlock) || /localStorage\.setItem\([^)]*(?:icense|ey)/.test(updateLicense))
+      throw new Error("licence data written to web storage");
   });
   await Promise.all(pending);
   return checks;

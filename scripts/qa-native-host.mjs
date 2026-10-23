@@ -83,7 +83,7 @@
  * write_document_base64, file_fingerprint, initial_open_paths, persistence_status, watch_file(s), revoke_path,
  * grant_known_file_token, open_linked_document, regrant_saved_target, grant_relative_file,
  * read_relative_script/asset, save/commit/rollback_markdown_asset, load/save_session,
- * setup recovery, list_* / explorer_*, license snapshot, rk_shell_open_external, print commands,
+ * setup recovery, list_* / explorer_*, rightkit_license_status/refresh/deactivate, rightkit_update_check, rk_shell_open_external, print commands,
  * native_pdf_*, plugin:event|listen/unlisten, plugin:updater|check, plugin:window|*,
  * plugin:http|*, ocr_available / ocr_page. Unknown commands return null and are listed in `n.unknown`.
  *
@@ -102,6 +102,13 @@ import {
   pageNavigate,
   waitFor,
 } from "./qa-browser-functional-helpers.mjs";
+
+/** Unlicensed LicenseView, the native default (field names per @rightkit/license 0.3.0 `LicenseView`). */
+export const LICENSE_VIEW_UNLICENSED = Object.freeze({
+  mode: "configured", status: "none", lifecycle: "unlicensed", tier: null, features: [],
+  kind: null, stage: null, validUntil: null, confirmationDueAt: null, staleSince: null,
+  licenseIdSuffix: null, busy: false, unresolved: false, revisionState: "none", message: "none",
+});
 
 /** explorer_list_dir answer, mirroring explorer.rs: `listing` holds a folder's full contents and more
  *  than 5000 entries are cut to the first 5000 (`truncated`). `keep` is one child NAME the cut must
@@ -139,6 +146,7 @@ const DEFAULT_OCR_LINES = [
 ];
 
 const HOST_SOURCE = (config) => `(() => {
+  const LICENSE_VIEW_UNLICENSED = ${JSON.stringify(LICENSE_VIEW_UNLICENSED)};
   const listDirAnswer = ${LIST_DIR_ANSWER_SOURCE};
   if (window.__nativeHost) return;
   const config = ${JSON.stringify(config)};
@@ -460,7 +468,14 @@ const HOST_SOURCE = (config) => `(() => {
     list_sibling_images: () => [],
     explorer_locations: () => [],
     explorer_list_dir: ({ dir, keep }) => listDirAnswer((config.directories || {})[dir], keep),
-    license_lifecycle_snapshot: () => ({ kind: "free", isPro: false }),
+    // Shell licence/update commands answer LicenseView / UpdateCheckView-shaped payloads
+    // (@rightkit/license 0.3.0, @rightkit/app-update/native). Default: unlicensed, nothing to update.
+    rightkit_license_status: () => LICENSE_VIEW_UNLICENSED,
+    rightkit_license_refresh: () => ({ view: LICENSE_VIEW_UNLICENSED, outcome: "noCredential" }),
+    rightkit_license_deactivate: () => LICENSE_VIEW_UNLICENSED,
+    rightkit_update_check: () => ({
+      available: false, eligible: false, refusal: "none", checkedAt: Date.now(), fresh: true,
+    }),
     rk_shell_open_external: (args) => { host.external.push(args); return null; },
     edit_image_external: ({ path }) => { host.external.push({ editImage: path }); return null; },
     rk_shell_print: () => {

@@ -211,18 +211,18 @@
     {
       "capability": "M11",
       "package": "rightkit-credentials",
-      "path": "src-tauri/src/commands/license.rs",
-      "reason": "Typed licence record over Secret bytes. Four points: docs/rightkit-exceptions/M11.md#b1-license-record",
+      "path": "src-tauri/src/license_host.rs",
+      "reason": "Ephemeral backend for dev-control builds. Four points: docs/rightkit-exceptions/M11.md#b4-ephemeral-back-end",
       "owner": "viewright",
-      "date": "2026-10-19"
+      "date": "2026-10-23"
     },
     {
       "capability": "M11",
-      "package": "rightkit-credentials",
-      "path": "src-tauri/src/commands/license.rs",
-      "reason": "Ephemeral backend for dev-control builds. Four points: docs/rightkit-exceptions/M11.md#b4-ephemeral-back-end",
+      "package": "rightkit-license",
+      "path": "src-tauri/src/license_host.rs",
+      "reason": "DeviceIdSource over the frozen device slot and its legacy codec; no published impl. Four points: docs/rightkit-exceptions/M11.md#b5-device-id-source",
       "owner": "viewright",
-      "date": "2026-10-19"
+      "date": "2026-10-23"
     },
     {
       "capability": "M12",
@@ -237,14 +237,6 @@
       "package": "rightkit-device",
       "path": "src-tauri/src/native_license_adapter.rs",
       "reason": "Legacy {\"id\"} device-slot codec (joint ruling 6). Four points: docs/rightkit-exceptions/M12.md#m12-legacy-device-codec",
-      "owner": "viewright",
-      "date": "2026-10-19"
-    },
-    {
-      "capability": "M12",
-      "package": "rightkit-license",
-      "path": "src-tauri/src/commands/license.rs",
-      "reason": "Refresh glue over judge_refresh_response. Four points: docs/rightkit-exceptions/M12.md#m12-refresh-transport",
       "owner": "viewright",
       "date": "2026-10-19"
     },

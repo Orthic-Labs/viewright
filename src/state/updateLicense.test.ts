@@ -1,209 +1,132 @@
 ﻿// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createLicenseClient } from "@rightkit/license";
+// Resolves only under the `development` condition (Vitest); never imported by app code in a release.
+import { createLicenseMock } from "@rightkit/license/testing";
 
-const nativeBridge = vi.hoisted(() => ({
-  inTauri: vi.fn(() => true),
-  lifecycle: vi.fn(async () => ({ kind: "active_lifetime", isPro: true })),
-  refresh: vi.fn(async () => {}),
-}));
-
-const nativeHttp = vi.hoisted(() => ({
-  fetch: vi.fn((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init)),
-}));
-
-// Mock secure-storage bridge so the module loads without Tauri
-vi.mock("./tauriBridge", () => ({
-  deleteSecureUpdateLicense: vi.fn(async () => false),
-  getLicenseLifecycleSnapshot: nativeBridge.lifecycle,
-  getSecureUpdateLicense: vi.fn(async () => null),
-  getOrCreateSecureDeviceId: vi.fn(async () => ({ id: "native-device" })),
-  inTauri: nativeBridge.inTauri,
-  openExternal: vi.fn(async () => {}),
-  refreshAndReanchorLicense: nativeBridge.refresh,
-  setSecureUpdateLicense: vi.fn(async () => false),
-}));
-
-// Mock Tauri plugins (not available in jsdom); individual updater tests replace check().
-vi.mock("@tauri-apps/plugin-updater", () => ({
-  check: vi.fn(async () => {
-    throw new Error("not in tauri");
-  }),
-}));
-vi.mock("@tauri-apps/plugin-process", () => ({
+const ipc = vi.hoisted(() => ({
+  invoke: vi.fn<(command: string, args?: Record<string, unknown>) => Promise<unknown>>(),
   relaunch: vi.fn(async () => {}),
 }));
-vi.mock("@tauri-apps/plugin-http", () => ({
-  fetch: nativeHttp.fetch,
+
+vi.mock("./tauriBridge", () => ({
+  browserQaLicenseClient: vi.fn(async () => null),
+  nativeIpc: {
+    invoke: (command: string, args?: Record<string, unknown>) => ipc.invoke(command, args),
+    listen: vi.fn(async () => () => {}),
+  },
+  openExternal: vi.fn(async () => {}),
 }));
+vi.mock("@tauri-apps/plugin-process", () => ({ relaunch: ipc.relaunch }));
+vi.mock("@tauri-apps/plugin-http", () => ({ fetch: vi.fn() }));
 
-import {
-  UPDATE_CHECK_CACHE_KEY,
-  type StoredUpdateLicense,
-  checkForBackgroundUpdate,
-  updateArtifactHeaders,
-} from "./updateLicense";
-
-// The update-check cache (vr.updateCheck.v2, a { checkedAt, value } envelope) persists across checkForUpdate() calls within the
-// 30s debounce window by design (V-A). Clear it around every test so cache writes from one test
-// never short-circuit the next.
-beforeEach(() => {
-  localStorage.removeItem(UPDATE_CHECK_CACHE_KEY);
-  nativeBridge.inTauri.mockReset().mockReturnValue(true);
-  nativeBridge.lifecycle.mockReset().mockResolvedValue({ kind: "active_lifetime", isPro: true });
-  nativeBridge.refresh.mockReset().mockResolvedValue(undefined);
-  nativeHttp.fetch.mockClear();
+const checkView = (over: Record<string, unknown> = {}) => ({
+  available: true,
+  kind: "update",
+  version: "9.9.9",
+  eligible: true,
+  refusal: "none",
+  handleId: "h-1",
+  checkedAt: 1,
+  fresh: true,
+  ...over,
 });
-afterEach(() => localStorage.removeItem(UPDATE_CHECK_CACHE_KEY));
 
-function activeLicense(): StoredUpdateLicense {
-  return {
-    activatedAt: "2026-01-01T00:00:00Z",
-    activationToken: "tok_abc",
-    deviceId: "dev-1",
-    key: undefined,
-    licenseId: "lic_1",
-    message: "OK",
-    signedToken: "signed_pro_abc",
-    status: "active",
-    updatesUntil: null,
-  };
+beforeEach(() => {
+  localStorage.clear();
+  ipc.invoke.mockReset();
+  ipc.relaunch.mockClear();
+  vi.resetModules();
+});
+afterEach(() => vi.restoreAllMocks());
+
+async function load() {
+  return import("./updateLicense");
 }
 
-describe("checkForBackgroundUpdate", () => {
-  afterEach(() => vi.restoreAllMocks());
+const noop = () => {};
 
-  it("never reads Keychain-backed lifecycle state or sends license credentials", async () => {
-    const { check } = await import("@tauri-apps/plugin-updater");
-    let capturedHeaders: HeadersInit | undefined;
-    (check as ReturnType<typeof vi.fn>).mockImplementationOnce(
-      async (opts?: { headers?: HeadersInit }) => {
-        capturedHeaders = opts?.headers;
-        return null; // no update available
+describe("native update host", () => {
+  it("checks without credentials and announces only an eligible update at startup", async () => {
+    ipc.invoke.mockResolvedValueOnce(checkView({ kind: "patch" }));
+    const { checkForBackgroundUpdate } = await load();
+    expect(await checkForBackgroundUpdate()).toEqual({ version: "9.9.9", tier: "patch" });
+    expect(ipc.invoke).toHaveBeenCalledTimes(1);
+    expect(ipc.invoke).toHaveBeenCalledWith("rightkit_update_check", undefined);
+
+    ipc.invoke.mockResolvedValueOnce(
+      checkView({ eligible: false, refusal: "tierIneligible", handleId: undefined }),
+    );
+    expect(await checkForBackgroundUpdate()).toBeNull();
+  });
+
+  it("downloads then installs the checked handle, relaunches, and persists no handle", async () => {
+    ipc.invoke.mockImplementation(async (command) => {
+      if (command === "rightkit_update_check") return checkView();
+      if (command === "rightkit_update_download")
+        return { handleId: "h-1", state: "downloaded", message: "none" };
+      if (command === "rightkit_update_install") return { state: "installing", message: "none" };
+      throw new Error(`unexpected ${command}`);
+    });
+    const { checkForUpdate, installPendingUpdate } = await load();
+    expect(await checkForUpdate(noop, noop, noop)).toBe("available");
+    expect(await installPendingUpdate(noop)).toBe("installing");
+    expect(ipc.invoke.mock.calls.map(([command, args]) => [command, args])).toEqual([
+      ["rightkit_update_check", undefined],
+      ["rightkit_update_download", { handleId: "h-1" }],
+      ["rightkit_update_install", { handleId: "h-1" }],
+    ]);
+    expect(ipc.relaunch).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify({ ...localStorage })).not.toContain("h-1");
+  });
+
+  it("fails closed with licence-required when the host refuses the paid update", async () => {
+    ipc.invoke.mockImplementation(async (command) => {
+      if (command === "rightkit_update_check") return checkView();
+      if (command === "rightkit_update_download")
+        return { handleId: "h-1", state: "refused", reason: "tierIneligible", message: "updateRefused" };
+      throw new Error(`unexpected ${command}`);
+    });
+    const { checkForUpdate, installPendingUpdate } = await load();
+    await checkForUpdate(noop, noop, noop);
+    expect(await installPendingUpdate(noop)).toBe("license-required");
+    expect(ipc.invoke).not.toHaveBeenCalledWith("rightkit_update_install", expect.anything());
+    expect(ipc.relaunch).not.toHaveBeenCalled();
+  });
+
+  it("reports a fixed failure message and stages the public installer after a failed patch install", async () => {
+    ipc.invoke.mockImplementation(async (command) => {
+      if (command === "rightkit_update_check") return checkView({ kind: "patch" });
+      if (command === "rightkit_update_download")
+        return { handleId: "h-1", state: "downloaded", message: "none" };
+      if (command === "rightkit_update_install") return { state: "failed", message: "updateFailed" };
+      throw new Error(`unexpected ${command}`);
+    });
+    const { checkForUpdate, installPendingUpdate, hasPendingExternalUpdate } = await load();
+    await checkForUpdate(noop, noop, noop);
+    let shown = "";
+    expect(await installPendingUpdate(noop, (message) => (shown = message))).toBe("install-failed");
+    expect(shown).toBe("The update could not be downloaded or installed.");
+    expect(hasPendingExternalUpdate()).toBe(true);
+    expect(ipc.relaunch).not.toHaveBeenCalled();
+  });
+});
+
+describe("licence client", () => {
+  it("sends the key only as a transient activate argument and keeps no record in web storage", async () => {
+    const { bridge } = createLicenseMock();
+    const calls: Array<[string, Record<string, unknown> | undefined]> = [];
+    const client = createLicenseClient({
+      invoke: (command, args) => {
+        calls.push([command, args]);
+        return bridge.invoke(command, args);
       },
-    );
-
-    await checkForBackgroundUpdate();
-
-    const headers = capturedHeaders as Record<string, string> | undefined;
-    expect(headers?.Authorization).toBeUndefined();
-    expect(headers?.["X-ViewRight-Device"]).toBeUndefined();
-    expect(headers?.["X-ViewRight-License"]).toBeUndefined();
-    expect(nativeBridge.lifecycle).not.toHaveBeenCalled();
-    expect(nativeBridge.refresh).not.toHaveBeenCalled();
-  });
-});
-
-describe("artifact authorization", () => {
-  it("uses the signed entitlement, never the activation token, for paid artifacts", () => {
-    expect(
-      updateArtifactHeaders("update", activeLicense(), {
-        kind: "active_lifetime",
-        isPro: true,
-      }),
-    ).toEqual({ Authorization: "Bearer signed_pro_abc" });
-  });
-
-  it("fails closed when a paid update has no signed entitlement", () => {
-    expect(() =>
-      updateArtifactHeaders(
-        "update",
-        { ...activeLicense(), signedToken: undefined },
-        { kind: "active_lifetime", isPro: true },
-      ),
-    ).toThrow("signed Pro entitlement");
-  });
-});
-
-// V-A: activation must await the keyring reconcile so a fast paste doesn't burn a seat on a
-// throwaway sync UUID. Uses vi.resetModules() + dynamic import per test so each gets a fresh
-// module-scoped deviceIdReadyPromise with independently controlled keyring-mock timing.
-describe("activateUpdateLicense — awaits keyring device-id reconcile (V-A)", () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-    vi.resetModules();
-    localStorage.clear();
-  });
-
-  it("activates with the keyring device id, not a throwaway sync UUID, when the keyring resolves before activation fires", async () => {
-    vi.resetModules();
-    vi.doMock("./tauriBridge", () => ({
-      deleteSecureUpdateLicense: vi.fn(async () => false),
-      getLicenseLifecycleSnapshot: vi.fn(async () => ({
-        kind: "active_lifetime",
-        isPro: true,
-      })),
-      getOrCreateSecureDeviceId: vi.fn(
-        async () =>
-          new Promise((resolve) => {
-            setTimeout(() => resolve({ id: "keyring-device-id" }), 20);
-          }),
-      ),
-      getSecureUpdateLicense: vi.fn(async () => null),
-      inTauri: () => true,
-      openExternal: vi.fn(async () => {}),
-      refreshAndReanchorLicense: vi.fn(async () => {}),
-      setSecureUpdateLicense: vi.fn(async () => false),
-    }));
-    vi.doMock("@tauri-apps/plugin-updater", () => ({ check: vi.fn(async () => null) }));
-    vi.doMock("@tauri-apps/plugin-process", () => ({ relaunch: vi.fn(async () => {}) }));
-
-    const mod = await import("./updateLicense");
-
-    let capturedBody: Record<string, unknown> | undefined;
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) => {
-      capturedBody = JSON.parse((init?.body as string) ?? "{}");
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({ status: "active", activationToken: "tok", licenseId: "lic" }),
-      } as Response;
+      listen: bridge.listen,
     });
-
-    // Fire activation immediately — before the 20ms delayed keyring mock resolves — to prove the
-    // race is closed: the request body must carry the keyring id, not the sync fallback UUID.
-    await mod.activateUpdateLicense("VR-FAST-PASTE");
-
-    expect(capturedBody?.deviceId).toBe("keyring-device-id");
-
-    // saveUpdateLicense must leave no license record in web storage, even if one was seeded.
-    localStorage.setItem(mod.LICENSE_STORE_KEY, JSON.stringify({ activationToken: "tok_abc" }));
-    await mod.saveUpdateLicense(activeLicense());
-    expect(localStorage.getItem(mod.LICENSE_STORE_KEY)).toBeNull();
+    const view = await client.activate("VR-TEST-KEY");
+    expect(view.status).toBe("active");
+    expect(calls).toEqual([["rightkit_license_activate", { key: "VR-TEST-KEY" }]]);
+    expect(JSON.stringify(view)).not.toContain("VR-TEST-KEY");
+    expect(localStorage.length).toBe(0);
   });
-
-  it("fails closed if native identity creation does not resolve within the timeout", async () => {
-    vi.resetModules();
-    vi.doMock("./tauriBridge", () => ({
-      deleteSecureUpdateLicense: vi.fn(async () => false),
-      getLicenseLifecycleSnapshot: vi.fn(async () => ({
-        kind: "active_lifetime",
-        isPro: true,
-      })),
-      getOrCreateSecureDeviceId: vi.fn(() => new Promise(() => {})),
-      getSecureUpdateLicense: vi.fn(async () => null),
-      inTauri: () => true,
-      openExternal: vi.fn(async () => {}),
-      refreshAndReanchorLicense: vi.fn(async () => {}),
-      setSecureUpdateLicense: vi.fn(async () => false),
-    }));
-    vi.doMock("@tauri-apps/plugin-updater", () => ({ check: vi.fn(async () => null) }));
-    vi.doMock("@tauri-apps/plugin-process", () => ({ relaunch: vi.fn(async () => {}) }));
-
-    const mod = await import("./updateLicense");
-
-    let capturedBody: Record<string, unknown> | undefined;
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) => {
-      capturedBody = JSON.parse((init?.body as string) ?? "{}");
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({ status: "active", activationToken: "tok", licenseId: "lic" }),
-      } as Response;
-    });
-
-    await expect(mod.activateUpdateLicense("VR-TIMEOUT-PATH")).rejects.toThrow(
-      /native device identity timed out/i,
-    );
-    expect(capturedBody).toBeUndefined();
-  }, 10_000);
 });

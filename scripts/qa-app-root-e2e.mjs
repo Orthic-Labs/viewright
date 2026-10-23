@@ -2073,19 +2073,23 @@ export async function runAppPrintAndUpdates(cdp, navigate) {
     cdp,
     navigate,
     {
-      updater: {
-        rid: 1,
-        currentVersion: "0.1.0",
-        version: "0.2.0",
-        date: null,
-        body: null,
-        rawJson: { tier: "patch", version: "0.2.0" },
+      responses: {
+        rightkit_update_check: {
+          available: true,
+          kind: "patch",
+          version: "0.2.0",
+          eligible: true,
+          refusal: "none",
+          handleId: "qa-handle-1",
+          checkedAt: 1,
+          fresh: true,
+        },
       },
     },
     currentReceipt({ autoCheckUpdates: true }),
     async (native) => {
       await native.launch();
-      await native.wait("updater consulted", `n.updaterChecks>=1`, 30_000);
+      await native.wait("updater consulted", `n.count("rightkit_update_check")>=1`, 30_000);
       await waitFor(
         cdp,
         "update announced",

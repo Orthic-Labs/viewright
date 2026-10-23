@@ -1,161 +1,189 @@
 import { useEffect, useState } from "react";
 import { Badge, Button, Input } from "@rightkit/react-shell/react";
 import { SettingRow, SettingsGroup } from "@rightkit/settings-ui";
-import { openExternal, parseViewRightError } from "../../state/tauriBridge";
 import {
-  UPDATE_LICENSE_URL,
-  activateUpdateLicense,
-  cachedUpdateLicense,
-  deviceId,
-  deviceIdReadyOrTimeout,
-  loadUpdateLicense,
-  loadUpdateLicenseLifecycle,
-  saveUpdateLicense,
-  verifyUpdateLicensePurchase,
-  type LicenseLifecycleSnapshot,
-  type StoredUpdateLicense,
-} from "../../state/updateLicense";
+  LicenseClientError,
+  isLicensed,
+  isPro,
+  licenseMessage,
+  lifecycleNeedsOnlineRefresh,
+  type LicenseView,
+} from "@rightkit/license";
+import { openExternal } from "../../state/tauriBridge";
+import { UPDATE_LICENSE_URL, getLicenseClient } from "../../state/updateLicense";
+
+const errorText = (error: unknown, fallback: string) =>
+  error instanceof LicenseClientError && error.message ? error.message : fallback;
+
+const formatDate = (ms: number | null) => (ms ? new Date(ms).toLocaleDateString() : null);
 
 /**
- * ViewRight's update-license activation. It stays app-owned because the published
- * `licenseSection()` (`@rightkit/settings-ui` 0.6.1) renders status from the renderer-held record
- * and has no native lifecycle input or verify action. Four-point record:
- * docs/rightkit-exceptions/M12.md#m12-update-license-block.
+ * ViewRight's update-license activation over the shell's native licence commands. It stays
+ * app-owned because the published `licenseSection()` (`@rightkit/settings-ui` 0.6.1) renders status
+ * from a renderer-held record and has no LicenseView input or verify action. The webview holds no
+ * key or token: the key is a transient command input and the view is the only state.
+ * Record: docs/rightkit-exceptions/M12.md#m12-update-license-block.
  */
 export function UpdateLicenseBlock() {
-  const [license, setLicense] = useState<StoredUpdateLicense | null>(() => cachedUpdateLicense());
-  const [lifecycle, setLifecycle] = useState<LicenseLifecycleSnapshot>({ kind: "free", isPro: false });
-  const [draftKey, setDraftKey] = useState(() => cachedUpdateLicense()?.key ?? "");
+  const [view, setView] = useState<LicenseView | null>(null);
+  const [draftKey, setDraftKey] = useState("");
   const [busy, setBusy] = useState(false);
-  // Holds Activate until the keyring device-id reconcile settles (or times out), so a fast
-  // paste-and-click cannot activate against a throwaway sync UUID.
-  const [deviceIdSettled, setDeviceIdSettled] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    void Promise.all([loadUpdateLicense(), loadUpdateLicenseLifecycle()])
-      .then(async ([next, nextLifecycle]) => {
-        if (cancelled) return;
-        let resolvedLicense = next;
-        let resolvedLifecycle = nextLifecycle;
-        if (
-          next?.status === "active" &&
-          next.licenseKind !== "trial" &&
-          !nextLifecycle.isPro &&
-          (nextLifecycle.kind === "free" || nextLifecycle.kind === "invalid")
-        ) {
+    let stop: (() => void) | undefined;
+    void (async () => {
+      try {
+        const client = await getLicenseClient();
+        let next = await client.status();
+        // A legacy record without a signed token needs one online step; do it once, silently.
+        if (next.lifecycle === "migration_required") {
           try {
-            resolvedLifecycle = await verifyUpdateLicensePurchase();
-            resolvedLicense = await loadUpdateLicense();
+            next = (await client.refresh()).view;
           } catch {
-            // Keep the signed native verdict; "Verify purchase" offers a retry.
+            // Keep the native verdict; "Verify purchase" offers a retry.
           }
         }
         if (cancelled) return;
-        setLicense(resolvedLicense);
-        setLifecycle(resolvedLifecycle);
-        setDraftKey((current) => current || resolvedLicense?.key || "");
-      })
-      .catch((error: unknown) => {
-        if (cancelled) return;
-        setLicense(null);
-        setLifecycle({ kind: "storage_error", isPro: false, message: parseViewRightError(error).message });
-      });
-    // 3s bound mirrors deviceIdReadyOrTimeout(): a keyring-less browser/QA build must not brick Activate.
-    void deviceIdReadyOrTimeout(3000)
-      .then(() => !cancelled && setDeviceIdSettled(true))
-      .catch(() => !cancelled && setDeviceIdSettled(false));
+        setView(next);
+        const release = await client.onChange(
+          (changed) => !cancelled && setView(changed),
+          () => undefined,
+        );
+        if (cancelled) release();
+        else stop = release;
+      } catch (error) {
+        if (!cancelled) setNotice(errorText(error, licenseMessage("unknown")));
+      }
+    })();
     return () => {
       cancelled = true;
+      stop?.();
     };
   }, []);
 
   const activate = async () => {
-    if (!draftKey.trim()) return;
+    const key = draftKey.trim();
+    if (!key) return;
     setBusy(true);
+    setNotice(null);
     try {
-      const next = await activateUpdateLicense(draftKey);
-      if (next.status === "active") await saveUpdateLicense(next);
-      setLicense(next);
-      setLifecycle(await loadUpdateLicenseLifecycle());
+      setView(await (await getLicenseClient()).activate(key));
+      setDraftKey("");
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Could not activate this license.";
-      setLicense({ deviceId: deviceId(), key: draftKey.trim(), message, status: "failed" });
-      setLifecycle({ kind: "storage_error", isPro: false, message });
+      setNotice(errorText(error, "Could not activate this license."));
     } finally {
       setBusy(false);
     }
   };
 
   const remove = async () => {
-    await saveUpdateLicense(null);
-    setLicense(null);
-    setLifecycle({ kind: "free", isPro: false });
-    setDraftKey("");
-  };
-
-  const verify = async () => {
     setBusy(true);
+    setNotice(null);
     try {
-      setLifecycle(await verifyUpdateLicensePurchase());
-      setLicense(await loadUpdateLicense());
+      setView(await (await getLicenseClient()).deactivate());
+      setDraftKey("");
     } catch (error) {
-      // A failed verification (offline, server) keeps the previous verdict and only surfaces the message.
-      const message = parseViewRightError(error).message;
-      setLifecycle((previous) => ({ ...previous, message }));
+      setNotice(errorText(error, "Could not remove this license."));
     } finally {
       setBusy(false);
     }
   };
 
-  const hasRecord = license?.status === "active";
-  const active = hasRecord && lifecycle.isPro;
-  const isTrial = lifecycle.kind === "active_trial";
-  const isExpiredTrial = lifecycle.kind === "expired_trial";
-  const needsVerification =
-    (hasRecord && !lifecycle.isPro && !isExpiredTrial && license?.licenseKind !== "trial") ||
-    lifecycle.kind === "verification_required" ||
-    lifecycle.kind === "clock_repair_required";
-  const message = lifecycle.message || (!hasRecord ? license?.message : undefined);
-  const due = lifecycle.confirmationDueAtUnix
-    ? new Date(lifecycle.confirmationDueAtUnix * 1000).toLocaleDateString()
-    : null;
+  const verify = async () => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const { view: next, outcome } = await (await getLicenseClient()).refresh();
+      setView(next);
+      if (outcome === "stale") setNotice(licenseMessage("networkUnavailable"));
+      else if (outcome === "clockRefused") setNotice(licenseMessage("clockRollback"));
+    } catch (error) {
+      // A failed verification (offline, server) keeps the previous verdict and only surfaces the message.
+      setNotice(errorText(error, licenseMessage("verifyFailed")));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const disabled = view?.mode === "disabled";
+  const lifecycle = view?.lifecycle ?? "unlicensed";
+  const hasRecord = !!view && !disabled && lifecycle !== "unlicensed";
+  const licensed = isLicensed(view);
+  const pro = isPro(view);
+  const active = licensed && pro;
+  const notEligible = licensed && !pro;
+  const isTrial = lifecycle === "trial" || (active && view?.kind === "trial");
+  const isLifetime =
+    !isTrial &&
+    (lifecycle === "lifetime" || lifecycle === "lifetime_provisional" || view?.kind === "lifetime");
+  const isExpiredTrial = lifecycle === "expired_trial";
+  const needsVerification = hasRecord && (lifecycleNeedsOnlineRefresh(lifecycle) || lifecycle === "grace");
+  const viewMessage = view ? licenseMessage(view.message) : "";
+  const message = notice || viewMessage || null;
+  const due = formatDate(view?.confirmationDueAt ?? null);
+  const until = formatDate(view?.validUntil ?? null);
 
   const headline = active ? (
     isTrial ? (
       "Trial updates active"
-    ) : (
+    ) : isLifetime ? (
       <>
         <span className="sr-only">Lifetime updates active on this device</span>
         <span aria-hidden="true">Lifetime updates active</span>
       </>
+    ) : (
+      "Updates active"
     )
+  ) : notEligible ? (
+    "License active, updates not included"
   ) : needsVerification ? (
     "Update license needs verification"
   ) : isExpiredTrial ? (
     "Update trial expired"
+  ) : lifecycle === "expired" ? (
+    "Update license expired"
+  ) : lifecycle === "revoked" ? (
+    "Update license revoked"
+  ) : hasRecord ? (
+    "Update license not valid"
   ) : (
     "Free public build"
   );
   const detail =
-    lifecycle.kind === "active_lifetime_provisional"
+    lifecycle === "lifetime_provisional"
       ? `Lifetime updates are active offline. Connect once${due ? ` after ${due}` : " when prompted"} to finalize the purchase.`
-      : needsVerification
-        ? "Connect once to verify this purchase."
-        : active
-          ? license.updatesUntil
-            ? `Updates through ${license.updatesUntil}.`
-            : "Bound to this device."
-          : isExpiredTrial
-            ? "The update trial has expired."
-            : "Activate a key for signed in-app updates.";
+      : lifecycle === "grace"
+        ? "Updates are active offline. Connect once to refresh this license."
+        : needsVerification
+          ? "Connect once to verify this purchase."
+          : notEligible
+            ? "This license does not include signed paid updates. Public patches stay available."
+            : active
+              ? until
+                ? `Updates through ${until}.`
+                : "Bound to this device."
+              : isExpiredTrial
+                ? "The update trial has expired."
+                : hasRecord
+                  ? "Remove this license to enter a different key."
+                  : disabled
+                    ? "Licensing is not available in this build."
+                    : "Activate a key for signed in-app updates.";
   const plan = needsVerification
-    ? "Lifetime updates — verification required"
+    ? "Update license — verification required"
     : isTrial
       ? "Trial updates — active"
       : isExpiredTrial
         ? "Trial updates — expired"
-        : "Lifetime updates — active";
+        : notEligible
+          ? "License — no paid updates"
+          : isLifetime
+            ? "Lifetime updates — active"
+            : active
+              ? "Term updates — active"
+              : "Update license — inactive";
 
   return (
     <div data-update-license>
@@ -175,7 +203,7 @@ export function UpdateLicenseBlock() {
         >
           <div className="rk-sr__buttons">
             {needsVerification && (
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => void verify()}>
+              <Button size="sm" variant="ghost" disabled={busy || view?.busy} onClick={() => void verify()}>
                 {busy ? "Verifying..." : "Verify purchase"}
               </Button>
             )}
@@ -183,14 +211,14 @@ export function UpdateLicenseBlock() {
               <>
                 <span className="sr-only">Plan</span>
                 <Badge tone="neutral">{plan}</Badge>
-                <Button size="sm" variant="ghost" onClick={() => void remove()}>
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => void remove()}>
                   Remove license
                 </Button>
               </>
             )}
           </div>
         </SettingRow>
-        {!hasRecord && (
+        {!hasRecord && !disabled && (
           <SettingRow label="License key" description="Paste the key from your purchase email." stacked>
             <div className="rk-sr__inline">
               <Input
@@ -205,10 +233,10 @@ export function UpdateLicenseBlock() {
               <Button
                 size="sm"
                 variant="secondary"
-                disabled={!draftKey.trim() || busy || !deviceIdSettled}
+                disabled={!draftKey.trim() || busy || view?.busy}
                 onClick={() => void activate()}
               >
-                {busy ? "Activating..." : deviceIdSettled ? "Activate" : "Preparing..."}
+                {busy ? "Activating..." : "Activate"}
               </Button>
               <Button size="sm" variant="primary" onClick={() => void openExternal(UPDATE_LICENSE_URL)}>
                 Buy update license

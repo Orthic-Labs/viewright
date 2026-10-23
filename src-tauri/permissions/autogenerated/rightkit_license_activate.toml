@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rightkit-license-activate"
+description = "Enables the rightkit_license_activate command without any pre-configured scope."
+commands.allow = ["rightkit_license_activate"]
+
+[[permission]]
+identifier = "deny-rightkit-license-activate"
+description = "Denies the rightkit_license_activate command without any pre-configured scope."
+commands.deny = ["rightkit_license_activate"]

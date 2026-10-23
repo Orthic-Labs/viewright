@@ -315,8 +315,8 @@
       "category": "frontend-state-license",
       "kind": "vitest",
       "file": "src/state/updateLicense.test.ts",
-      "name": "checkForBackgroundUpdate > never reads Keychain-backed lifecycle state or sends license credentials",
-      "reason": "A valid E2E journey cannot inspect native keyring calls or verify credential absence at bridge boundary.",
+      "name": "native update host > checks without credentials and announces only an eligible update at startup",
+      "reason": "A valid E2E journey cannot inspect IPC arguments to prove no credential or header leaves the webview on the update check.",
       "protects": "prevents secret leakage",
       "expandedCount": 1
     },
@@ -324,8 +324,8 @@
       "category": "frontend-state-license",
       "kind": "vitest",
       "file": "src/state/updateLicense.test.ts",
-      "name": "artifact authorization > uses the signed entitlement, never the activation token, for paid artifacts",
-      "reason": "A valid E2E journey cannot inject signed/native entitlement responses while observing artifact routing.",
+      "name": "native update host > downloads then installs the checked handle, relaunches, and persists no handle",
+      "reason": "A valid E2E journey cannot assert the exact native command sequence and that the opaque handle is never written to web storage.",
       "protects": "prevents unpaid artifact install",
       "expandedCount": 1
     },
@@ -333,8 +333,8 @@
       "category": "frontend-state-license",
       "kind": "vitest",
       "file": "src/state/updateLicense.test.ts",
-      "name": "artifact authorization > fails closed when a paid update has no signed entitlement",
-      "reason": "A valid E2E journey cannot inject missing signed entitlement at native authority boundary.",
+      "name": "native update host > fails closed with licence-required when the host refuses the paid update",
+      "reason": "A valid E2E journey cannot inject a native tierIneligible refusal at the update host boundary.",
       "protects": "prevents unpaid artifact install",
       "expandedCount": 1
     },
@@ -342,18 +342,18 @@
       "category": "frontend-state-license",
       "kind": "vitest",
       "file": "src/state/updateLicense.test.ts",
-      "name": "activateUpdateLicense — awaits keyring device-id reconcile (V-A) > activates with the keyring device id, not a throwaway sync UUID, when the keyring resolves before activation fires",
-      "reason": "A valid E2E journey cannot deterministically control keyring/native identity promise ordering.",
-      "protects": "prevents activation with unbound identity",
+      "name": "native update host > reports a fixed failure message and stages the public installer after a failed patch install",
+      "reason": "A valid E2E journey cannot inject a native install failure result and observe that no relaunch occurs.",
+      "protects": "prevents silent failed install and relaunch loop",
       "expandedCount": 1
     },
     {
       "category": "frontend-state-license",
       "kind": "vitest",
       "file": "src/state/updateLicense.test.ts",
-      "name": "activateUpdateLicense — awaits keyring device-id reconcile (V-A) > fails closed if native identity creation does not resolve within the timeout",
-      "reason": "A valid E2E journey cannot force native identity timeout while observing activation request.",
-      "protects": "prevents activation with unbound identity",
+      "name": "licence client > sends the key only as a transient activate argument and keeps no record in web storage",
+      "reason": "A valid E2E journey cannot observe IPC arguments to prove the licence key is a transient command input and no record reaches web storage.",
+      "protects": "prevents secret leakage",
       "expandedCount": 1
     },
     {

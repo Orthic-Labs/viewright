@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rightkit-update-check"
+description = "Enables the rightkit_update_check command without any pre-configured scope."
+commands.allow = ["rightkit_update_check"]
+
+[[permission]]
+identifier = "deny-rightkit-update-check"
+description = "Denies the rightkit_update_check command without any pre-configured scope."
+commands.deny = ["rightkit_update_check"]

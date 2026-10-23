@@ -8,6 +8,7 @@ mod documents;
 mod error;
 mod external_navigation;
 mod html_devtools;
+mod license_host;
 pub mod logs;
 mod native_license_adapter;
 mod native_menu;
@@ -248,12 +249,6 @@ macro_rules! app_handler {
             commands::purge_user_paths,
             commands::settings_get,
             commands::settings_set,
-            commands::secure_update_license_get,
-            commands::secure_update_license_set,
-            commands::secure_update_license_delete,
-            commands::secure_device_id_get_or_create,
-            commands::license_lifecycle_snapshot,
-            commands::license_refresh_and_reanchor,
             commands::watch_file,
             commands::watch_files,
             commands::revoke_path,
@@ -530,9 +525,16 @@ pub fn run() {
             if let Err(error) = logs::install(app.handle()) {
                 logs::record_detail("logs_runtime_unavailable", rightkit_logs::Level::Error, error);
             }
-            // The native PDF view (rightkit_pdf_*) joins the same builder: main window only.
-            native_pdf::register(
-                logs::register_host_services(rightkit_tauri_shell::host::HostServices::builder()),
+            // The native PDF view (rightkit_pdf_*) joins the same builder: main window only, and
+            // so do the licence and update services (rightkit_license_*, rightkit_update_*): the
+            // shell owns those commands, `license_host` only configures them.
+            license_host::register(
+                native_pdf::register(
+                    logs::register_host_services(
+                        rightkit_tauri_shell::host::HostServices::builder(),
+                    ),
+                    app.handle(),
+                ),
                 app.handle(),
             )
                 // The preview commands (rightkit_preview_*): the main window registers and revokes
