@@ -339,7 +339,6 @@ export default {
         ],
       },
       updater: {
-        keyFile: "%APPDATA%\\ViewRight\\updater.key",
         artifacts: [
           {
             file: windowsInstaller,
