@@ -38,6 +38,10 @@ An entry is deleted in the same commit that removes the app code it covers, when
 
 Removed with the code on 2026-10-24: the release-status fetch (`src/state/updateLicense.ts`, M17 b1: the shell update host reads it natively, bogusyogi/rightkit#1069 stays open for the platform filter) and the cache-directory repair (`src-tauri/src/app_paths.rs`, M6 b1: it existed only for `tauri-plugin-http`, which is gone).
 
+## Open rulings on the mandatory set
+
+`rightkit-mandatory.json` declares M3, M4, M7 and M22 not applicable (M3, M4, M7: bogusyogi/rightkit#1140; M22: bogusyogi/rightkit#994) and M17 not applicable pending bogusyogi/rightkit#1068 (no HTTP request of its own; `rightkit-http` is only transitive via `rightkit-license`). One enforced row stays undeclared on purpose: M1 `@rightkit/tauri` (bogusyogi/rightkit#1067). The package has nothing ViewRight can use (`rightSuiteTauriAppConfigs.viewright` names commands the app does not register), so the row is neither adopted nor declared not applicable until that ruling lands.
+
 ## Not in the ledger
 
 Under the placement rule (app-specific means product domain logic and product presentation only) product code is not
