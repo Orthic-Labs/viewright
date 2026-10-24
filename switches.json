@@ -1,0 +1,484 @@
+{
+  "schema": 1,
+  "app": "viewright",
+  "switches": [
+    {
+      "name": "RIGHTKIT_QA_NATIVE",
+      "class": "S1",
+      "channel": "env",
+      "compiledOut": "feature:qa-native",
+      "anchor": "src-tauri/src/lib.rs:105",
+      "note": "rightkit-qa native launch marker. The function sits under cfg(feature = \"qa-native\"), a feature the release feature-closure scan refuses."
+    },
+    {
+      "name": "RIGHTKIT_CONTROL_SERVICE",
+      "class": "S3",
+      "channel": "env",
+      "compiledOut": "feature:qa-native",
+      "anchor": "src-tauri/src/lib.rs:106",
+      "note": "rightkit-qa control-service endpoint; read only to decide whether the WebDriver endpoint is wanted. Same qa-native function as RIGHTKIT_QA_NATIVE."
+    },
+    {
+      "name": "RIGHTKIT_QA_HIDDEN",
+      "class": "S1",
+      "channel": "env",
+      "compiledOut": "feature:dev-control",
+      "anchor": "src-tauri/src/lib.rs:112",
+      "note": "Hidden rightkit-qa launch. The read sits under cfg(vr_control_plugin), which build.rs sets only for the dev-control feature or a debug qa-native build; both features are refused in the release feature closure."
+    },
+    {
+      "name": "RIGHTKIT_VIEWRIGHT_QA_OPEN",
+      "class": "S4",
+      "channel": "env",
+      "compiledOut": "feature:dev-control",
+      "anchor": "src-tauri/src/lib.rs:193",
+      "note": "One path a QA launch opens (rightkit-qa cannot pass argv). The read sits under cfg(vr_control_plugin) and is gated on qa_surface_enabled(); same compile-out as RIGHTKIT_QA_HIDDEN."
+    },
+    {
+      "name": "CARGO_FEATURE_DEV_NATIVE",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "bool",
+      "anchor": "src-tauri/build.rs:16",
+      "note": "Set by Cargo from the resolved feature graph, not by a caller. Read only by the build script, which is not part of the shipped binary."
+    },
+    {
+      "name": "CARGO_FEATURE_BENCH_NATIVE",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "bool",
+      "anchor": "src-tauri/build.rs:34",
+      "note": "Set by Cargo from the resolved feature graph. Build script only."
+    },
+    {
+      "name": "CARGO_FEATURE_QA_NATIVE",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "bool",
+      "anchor": "src-tauri/build.rs:209",
+      "note": "Read through the feature() closure (see dynamicReads). Set by Cargo from the resolved feature graph. Build script only."
+    },
+    {
+      "name": "CARGO_FEATURE_DEV_CONTROL",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "bool",
+      "anchor": "src-tauri/build.rs:209",
+      "note": "Read through the feature() closure (see dynamicReads). Set by Cargo from the resolved feature graph. Build script only."
+    },
+    {
+      "name": "CARGO_CFG_DEBUG_ASSERTIONS",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "bool",
+      "anchor": "src-tauri/build.rs:210",
+      "note": "Set by Cargo from the profile. Build script only."
+    },
+    {
+      "name": "OneDrive",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "enum",
+      "anchor": "src-tauri/src/commands/explorer.rs:210",
+      "note": "Windows only. The OS-provided OneDrive folder, read to list it as a location in the file explorer. It selects no data root: the user still picks the folder in the explorer, and the path goes through the same broker grant as any other."
+    },
+    {
+      "name": "VITE_VIEWRIGHT_BROWSER_QA",
+      "class": "S1",
+      "channel": "frontend",
+      "compiledOut": "cfg:debug_assertions",
+      "anchor": "src/main.tsx:28",
+      "note": "Browser-QA fixture build (`browserQa*` modules, `__viewright*` globals; the app forbid list proves those names absent from the binary). Also read at vite.config.ts:112. Set only by the browser-QA scripts. In a production build the DEV half is a literal false and the flag is unset, so the QA branches are dead code."
+    },
+    {
+      "name": "VITE_VR_CORPUS_DIR",
+      "class": "S4",
+      "channel": "frontend",
+      "compiledOut": "cfg:debug_assertions",
+      "anchor": "src/state/browserQa.ts:288",
+      "note": "Corpus directory for the browser-QA fixtures. Frontend build-time flag, folded to a constant by Vite. Every use is behind import.meta.env.DEV or the browser-QA build flag, so a production bundle drops the branch; the release web build exports none of these."
+    },
+    {
+      "name": "VITE_PDF_BENCH_AUTOPILOT",
+      "class": "S1",
+      "channel": "frontend",
+      "compiledOut": "cfg:debug_assertions",
+      "anchor": "src/app/useDocumentRuntimeEffects.ts:92",
+      "note": "PDF benchmark autopilot switch. Frontend build-time flag, folded to a constant by Vite. Every use is behind import.meta.env.DEV or the browser-QA build flag, so a production bundle drops the branch; the release web build exports none of these."
+    },
+    {
+      "name": "VITE_RESOURCE_MATRIX_AUTOPILOT",
+      "class": "S1",
+      "channel": "frontend",
+      "compiledOut": "cfg:debug_assertions",
+      "anchor": "src/app/resourceCensusDev.ts:482",
+      "note": "Resource-matrix autopilot switch. Frontend build-time flag, folded to a constant by Vite. Every use is behind import.meta.env.DEV or the browser-QA build flag, so a production bundle drops the branch; the release web build exports none of these."
+    },
+    {
+      "name": "VITE_PDF_BENCH_FIXTURE_PATH",
+      "class": "S1",
+      "channel": "frontend",
+      "compiledOut": "cfg:debug_assertions",
+      "anchor": "src/app/useDocumentRuntimeEffects.ts:99",
+      "note": "Parameter of the PDF benchmark harness; inert without VITE_PDF_BENCH_AUTOPILOT. Frontend build-time flag, folded to a constant by Vite. Every use is behind import.meta.env.DEV or the browser-QA build flag, so a production bundle drops the branch; the release web build exports none of these."
+    },
+    {
+      "name": "VITE_PDF_BENCH_PASSWORD",
+      "class": "S1",
+      "channel": "frontend",
+      "compiledOut": "cfg:debug_assertions",
+      "anchor": "src/documents/pdf/usePdfDocumentLoader.ts:27",
+      "note": "Parameter of the PDF benchmark harness; inert without VITE_PDF_BENCH_AUTOPILOT. Frontend build-time flag, folded to a constant by Vite. Every use is behind import.meta.env.DEV or the browser-QA build flag, so a production bundle drops the branch; the release web build exports none of these."
+    },
+    {
+      "name": "VITE_PDF_BENCH_LATE_PAGE",
+      "class": "S1",
+      "channel": "frontend",
+      "compiledOut": "cfg:debug_assertions",
+      "anchor": "src/documents/pdf/pdfBench.ts:188",
+      "note": "Parameter of the PDF benchmark harness; inert without VITE_PDF_BENCH_AUTOPILOT. Frontend build-time flag, folded to a constant by Vite. Every use is behind import.meta.env.DEV or the browser-QA build flag, so a production bundle drops the branch; the release web build exports none of these."
+    },
+    {
+      "name": "VITE_PDF_BENCH_FIXTURE_BYTES",
+      "class": "S1",
+      "channel": "frontend",
+      "compiledOut": "cfg:debug_assertions",
+      "anchor": "src/documents/pdf/pdfBench.ts:243",
+      "note": "Parameter of the PDF benchmark harness; inert without VITE_PDF_BENCH_AUTOPILOT. Frontend build-time flag, folded to a constant by Vite. Every use is behind import.meta.env.DEV or the browser-QA build flag, so a production bundle drops the branch; the release web build exports none of these."
+    },
+    {
+      "name": "VITE_PDF_BENCH_FIXTURE_SHA256",
+      "class": "S1",
+      "channel": "frontend",
+      "compiledOut": "cfg:debug_assertions",
+      "anchor": "src/documents/pdf/pdfBench.ts:245",
+      "note": "Parameter of the PDF benchmark harness; inert without VITE_PDF_BENCH_AUTOPILOT. Frontend build-time flag, folded to a constant by Vite. Every use is behind import.meta.env.DEV or the browser-QA build flag, so a production bundle drops the branch; the release web build exports none of these."
+    },
+    {
+      "name": "VITE_PDF_BENCH_FIXTURE_LABEL",
+      "class": "S1",
+      "channel": "frontend",
+      "compiledOut": "cfg:debug_assertions",
+      "anchor": "src/documents/pdf/pdfBench.ts:247",
+      "note": "Parameter of the PDF benchmark harness; inert without VITE_PDF_BENCH_AUTOPILOT. Frontend build-time flag, folded to a constant by Vite. Every use is behind import.meta.env.DEV or the browser-QA build flag, so a production bundle drops the branch; the release web build exports none of these."
+    },
+    {
+      "name": "VITE_PDF_BENCH_SOURCE_FILENAME",
+      "class": "S1",
+      "channel": "frontend",
+      "compiledOut": "cfg:debug_assertions",
+      "anchor": "src/documents/pdf/pdfBench.ts:250",
+      "note": "Parameter of the PDF benchmark harness; inert without VITE_PDF_BENCH_AUTOPILOT. Frontend build-time flag, folded to a constant by Vite. Every use is behind import.meta.env.DEV or the browser-QA build flag, so a production bundle drops the branch; the release web build exports none of these."
+    },
+    {
+      "name": "VITE_PDF_BENCH_RUN_ID",
+      "class": "S1",
+      "channel": "frontend",
+      "compiledOut": "cfg:debug_assertions",
+      "anchor": "src/documents/pdf/pdfBench.ts:437",
+      "note": "Parameter of the PDF benchmark harness; inert without VITE_PDF_BENCH_AUTOPILOT. Frontend build-time flag, folded to a constant by Vite. Every use is behind import.meta.env.DEV or the browser-QA build flag, so a production bundle drops the branch; the release web build exports none of these."
+    },
+    {
+      "name": "VITE_PDF_BENCH_LAUNCH_KIND",
+      "class": "S1",
+      "channel": "frontend",
+      "compiledOut": "cfg:debug_assertions",
+      "anchor": "src/documents/pdf/pdfBench.ts:438",
+      "note": "Parameter of the PDF benchmark harness; inert without VITE_PDF_BENCH_AUTOPILOT. Frontend build-time flag, folded to a constant by Vite. Every use is behind import.meta.env.DEV or the browser-QA build flag, so a production bundle drops the branch; the release web build exports none of these."
+    },
+    {
+      "name": "VITE_PDF_BENCH_LABEL",
+      "class": "S1",
+      "channel": "frontend",
+      "compiledOut": "cfg:debug_assertions",
+      "anchor": "src/documents/pdf/pdfBenchAutopilot.ts:163",
+      "note": "Parameter of the PDF benchmark harness; inert without VITE_PDF_BENCH_AUTOPILOT. Frontend build-time flag, folded to a constant by Vite. Every use is behind import.meta.env.DEV or the browser-QA build flag, so a production bundle drops the branch; the release web build exports none of these."
+    },
+    {
+      "name": "VITE_PDF_BENCH_MODES",
+      "class": "S1",
+      "channel": "frontend",
+      "compiledOut": "cfg:debug_assertions",
+      "anchor": "src/documents/pdf/pdfBenchAutopilot.ts:165",
+      "note": "Parameter of the PDF benchmark harness; inert without VITE_PDF_BENCH_AUTOPILOT. Frontend build-time flag, folded to a constant by Vite. Every use is behind import.meta.env.DEV or the browser-QA build flag, so a production bundle drops the branch; the release web build exports none of these."
+    },
+    {
+      "name": "VITE_PDF_BENCH_REPEATS",
+      "class": "S1",
+      "channel": "frontend",
+      "compiledOut": "cfg:debug_assertions",
+      "anchor": "src/documents/pdf/pdfBenchAutopilot.ts:175",
+      "note": "Parameter of the PDF benchmark harness; inert without VITE_PDF_BENCH_AUTOPILOT. Frontend build-time flag, folded to a constant by Vite. Every use is behind import.meta.env.DEV or the browser-QA build flag, so a production bundle drops the branch; the release web build exports none of these."
+    },
+    {
+      "name": "VITE_RESOURCE_MATRIX_TIMEOUT_MS",
+      "class": "S1",
+      "channel": "frontend",
+      "compiledOut": "cfg:debug_assertions",
+      "anchor": "src/app/resourceCensusDev.ts:44",
+      "note": "Parameter of the resource-matrix harness; inert without VITE_RESOURCE_MATRIX_AUTOPILOT. Frontend build-time flag, folded to a constant by Vite. Every use is behind import.meta.env.DEV or the browser-QA build flag, so a production bundle drops the branch; the release web build exports none of these."
+    },
+    {
+      "name": "VITE_RESOURCE_MATRIX_FORMAT",
+      "class": "S1",
+      "channel": "frontend",
+      "compiledOut": "cfg:debug_assertions",
+      "anchor": "src/app/resourceCensusDev.ts:74",
+      "note": "Parameter of the resource-matrix harness; inert without VITE_RESOURCE_MATRIX_AUTOPILOT. Frontend build-time flag, folded to a constant by Vite. Every use is behind import.meta.env.DEV or the browser-QA build flag, so a production bundle drops the branch; the release web build exports none of these."
+    },
+    {
+      "name": "VITE_RESOURCE_MATRIX_SCENARIO",
+      "class": "S1",
+      "channel": "frontend",
+      "compiledOut": "cfg:debug_assertions",
+      "anchor": "src/app/resourceCensusDev.ts:136",
+      "note": "Parameter of the resource-matrix harness; inert without VITE_RESOURCE_MATRIX_AUTOPILOT. Frontend build-time flag, folded to a constant by Vite. Every use is behind import.meta.env.DEV or the browser-QA build flag, so a production bundle drops the branch; the release web build exports none of these."
+    },
+    {
+      "name": "VITE_RESOURCE_MATRIX_PLAN",
+      "class": "S1",
+      "channel": "frontend",
+      "compiledOut": "cfg:debug_assertions",
+      "anchor": "src/app/resourceCensusDev.ts:483",
+      "note": "Parameter of the resource-matrix harness; inert without VITE_RESOURCE_MATRIX_AUTOPILOT. Frontend build-time flag, folded to a constant by Vite. Every use is behind import.meta.env.DEV or the browser-QA build flag, so a production bundle drops the branch; the release web build exports none of these."
+    },
+    {
+      "name": "VITE_RESOURCE_MATRIX_RUN_ID",
+      "class": "S1",
+      "channel": "frontend",
+      "compiledOut": "cfg:debug_assertions",
+      "anchor": "src/app/resourceCensusDev.ts:484",
+      "note": "Parameter of the resource-matrix harness; inert without VITE_RESOURCE_MATRIX_AUTOPILOT. Frontend build-time flag, folded to a constant by Vite. Every use is behind import.meta.env.DEV or the browser-QA build flag, so a production bundle drops the branch; the release web build exports none of these."
+    },
+    {
+      "name": "VITE_RESOURCE_MATRIX_FIXTURE_FILENAME",
+      "class": "S1",
+      "channel": "frontend",
+      "compiledOut": "cfg:debug_assertions",
+      "anchor": "src/app/resourceCensusDev.ts:554",
+      "note": "Parameter of the resource-matrix harness; inert without VITE_RESOURCE_MATRIX_AUTOPILOT. Frontend build-time flag, folded to a constant by Vite. Every use is behind import.meta.env.DEV or the browser-QA build flag, so a production bundle drops the branch; the release web build exports none of these."
+    },
+    {
+      "name": "VITE_RESOURCE_MATRIX_FIXTURE_BYTES",
+      "class": "S1",
+      "channel": "frontend",
+      "compiledOut": "cfg:debug_assertions",
+      "anchor": "src/app/resourceCensusDev.ts:555",
+      "note": "Parameter of the resource-matrix harness; inert without VITE_RESOURCE_MATRIX_AUTOPILOT. Frontend build-time flag, folded to a constant by Vite. Every use is behind import.meta.env.DEV or the browser-QA build flag, so a production bundle drops the branch; the release web build exports none of these."
+    },
+    {
+      "name": "VITE_RESOURCE_MATRIX_FIXTURE_SHA256",
+      "class": "S1",
+      "channel": "frontend",
+      "compiledOut": "cfg:debug_assertions",
+      "anchor": "src/app/resourceCensusDev.ts:556",
+      "note": "Parameter of the resource-matrix harness; inert without VITE_RESOURCE_MATRIX_AUTOPILOT. Frontend build-time flag, folded to a constant by Vite. Every use is behind import.meta.env.DEV or the browser-QA build flag, so a production bundle drops the branch; the release web build exports none of these."
+    },
+    {
+      "name": "VITE_PORT",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "int",
+      "anchor": "vite.config.ts:111",
+      "note": "Dev-server port. vite.config.ts is a build input, not part of the bundle."
+    },
+    {
+      "name": "VIEWRIGHT_TAURI_DEV_PORT",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "int",
+      "anchor": "vite.config.ts:111",
+      "note": "Dev-server port chosen by scripts/dev-tauri.mjs. Dev only."
+    },
+    {
+      "name": "LOCALAPPDATA",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "enum",
+      "anchor": "right-release.config.mjs:213",
+      "note": "Windows dev-install expected path in the release config, and the Windows benchmark scripts' profile lookup. OS-provided; tooling only."
+    },
+    {
+      "name": "VIEWRIGHT_QA_ARTIFACT_DIR",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "enum",
+      "anchor": "scripts/qa-browser-functional-helpers.mjs:31",
+      "note": "Maintainer or QA script; not part of the bundle. QA artifact directory override."
+    },
+    {
+      "name": "RIGHTKIT_RUN_ROOT",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "enum",
+      "anchor": "scripts/qa-browser-functional-helpers.mjs:32",
+      "note": "Maintainer or QA script; not part of the bundle. Root of the QA run output; falls back to .cache."
+    },
+    {
+      "name": "VIEWRIGHT_QA_VISUAL",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "bool",
+      "anchor": "scripts/qa-browser-functional-helpers.mjs:451",
+      "note": "Maintainer or QA script; not part of the bundle. Turns on screenshot capture in the browser-QA run."
+    },
+    {
+      "name": "VIEWRIGHT_QA_PORT",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "int",
+      "anchor": "scripts/qa-browser.mjs:23",
+      "note": "Maintainer or QA script; not part of the bundle. Port of the browser-QA Vite server."
+    },
+    {
+      "name": "VIEWRIGHT_QA_SKILL_DIR",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "enum",
+      "anchor": "scripts/qa-shared.mjs:14",
+      "note": "Maintainer or QA script; not part of the bundle. First directory searched for the shared QA helper scripts."
+    },
+    {
+      "name": "CODEX_QA_SKILL_DIR",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "enum",
+      "anchor": "scripts/qa-shared.mjs:15",
+      "note": "Maintainer or QA script; not part of the bundle. Second directory searched for the shared QA helper scripts."
+    },
+    {
+      "name": "VR_QA_FORMATS",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "enum",
+      "anchor": "scripts/qa-toolbar-popovers.mjs:132",
+      "note": "Maintainer or QA script; not part of the bundle. Format filter of the toolbar-popover QA run."
+    },
+    {
+      "name": "VR_QA_WIDTHS",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "enum",
+      "anchor": "scripts/qa-toolbar-popovers.mjs:256",
+      "note": "Maintainer or QA script; not part of the bundle. Window widths of the toolbar-popover QA run."
+    },
+    {
+      "name": "VR_QA_HEIGHT",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "int",
+      "anchor": "scripts/qa-toolbar-popovers.mjs:259",
+      "note": "Maintainer or QA script; not part of the bundle. Window height of the toolbar-popover QA run."
+    },
+    {
+      "name": "VIEWRIGHT_STRESS_DIR",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "enum",
+      "anchor": "scripts/run-resource-native-scenarios.mjs:154",
+      "note": "Maintainer or QA script; not part of the bundle. Staging directory for the disposable stress copies of the native resource scenarios."
+    },
+    {
+      "name": "VIEWRIGHT_LIVE_BASE",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "enum",
+      "anchor": "scripts/check-live-commerce-routes.mjs:3",
+      "note": "Maintainer or QA script; not part of the bundle. Base URL the live-commerce route check probes."
+    },
+    {
+      "name": "VIEWRIGHT_BUILT_APP",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "enum",
+      "anchor": "scripts/check-mac-file-associations.mjs:245",
+      "note": "Maintainer or QA script; not part of the bundle. Built .app the macOS file-association check inspects."
+    },
+    {
+      "name": "NODE_OPTIONS",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "enum",
+      "anchor": "scripts/check-regression-guards.mjs:175",
+      "note": "Maintainer or QA script; not part of the bundle. Passed through to a child node process."
+    },
+    {
+      "name": "ComSpec",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "enum",
+      "anchor": "scripts/dev-tauri-bench.mjs:143",
+      "note": "Maintainer or QA script; not part of the bundle. Windows shell used to spawn the dev benchmark."
+    },
+    {
+      "name": "RIGHTAPPS_API_URL",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "enum",
+      "anchor": "scripts/mint-license.mjs:19",
+      "note": "Maintainer or QA script; not part of the bundle. Origin override for the maintainer's license-minting tool; defaults to RIGHT_SUITE_API_ORIGIN."
+    },
+    {
+      "name": "RIGHTAPPS_STORE_SLUG",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "enum",
+      "anchor": "scripts/mint-license.mjs:20",
+      "note": "Maintainer or QA script; not part of the bundle. Store slug of the maintainer's license-minting tool."
+    },
+    {
+      "name": "RIGHTAPPS_ADMIN_TOKEN",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "enum",
+      "anchor": "scripts/mint-license.mjs:77",
+      "note": "Maintainer or QA script; not part of the bundle. Credential of the maintainer's license-minting tool; never printed."
+    },
+    {
+      "name": "HOME",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "enum",
+      "anchor": "scripts/run-pdf-bench-matrix.mjs:594",
+      "note": "Maintainer or QA script; not part of the bundle. OS home directory for the benchmark profile lookup."
+    },
+    {
+      "name": "HOMEDRIVE",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "enum",
+      "anchor": "scripts/run-pdf-bench-matrix.mjs:605",
+      "note": "Maintainer or QA script; not part of the bundle. OS home drive for the benchmark profile lookup."
+    },
+    {
+      "name": "HOMEPATH",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "enum",
+      "anchor": "scripts/run-pdf-bench-matrix.mjs:605",
+      "note": "Maintainer or QA script; not part of the bundle. OS home path for the benchmark profile lookup."
+    },
+    {
+      "name": "XDG_DATA_HOME",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "enum",
+      "anchor": "scripts/run-pdf-bench-matrix.mjs:613",
+      "note": "Maintainer or QA script; not part of the bundle. OS data directory for the benchmark profile lookup."
+    }
+  ],
+  "dynamicReads": [
+    {
+      "file": "src-tauri/build.rs",
+      "reason": "emit_feature_cfgs() reads CARGO_FEATURE_{name} through the feature() closure for QA_NATIVE, DEV_NATIVE, BENCH_NATIVE and DEV_CONTROL (all four are registered above). Cargo sets these from the resolved feature graph; a caller cannot choose them."
+    },
+    {
+      "file": "src-tauri/src/webview2_env.rs",
+      "reason": "Windows only. Reads WEBVIEW2_DEFAULT_BACKGROUND_COLOR and WEBVIEW2_USER_DATA_FOLDER through constants: the first so a launcher's colour is kept, the second so a launcher-chosen WebView2 profile folder is not overwritten (both are WebView2's own variables). Removed when rightkit-tauri-shell ProfileEnv owns the background colour and the keep-existing folder mode (bogusyogi/rightkit#1052)."
+    },
+    {
+      "file": "src/documents/pdf/pdfBench.ts",
+      "reason": "Comment at :19 names the computed form import.meta.env[key] to explain why the code never uses it. No computed read exists in the file; every env value is read by explicit key."
+    }
+  ]
+}
