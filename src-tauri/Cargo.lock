@@ -6048,7 +6048,6 @@ dependencies = [
  "walkdir",
  "webview2-com",
  "windows",
- "winreg",
 ]
 
 [[package]]

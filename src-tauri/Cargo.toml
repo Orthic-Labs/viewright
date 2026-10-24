@@ -94,7 +94,6 @@ rightkit-pdf = { version = "=0.3.3", features = ["host"] }
 tokio = { version = "1.53.3", features = ["sync", "time"] }
 
 [target.'cfg(windows)'.dependencies]
-winreg = "0.56.0"
 # Versions MUST equal wry's (cargo tree -i webview2-com), else ICoreWebView2 types won't unify (context_menu.rs).
 webview2-com = "=0.39.1"
 # Win32 calls for drive listing and known folders (commands/explorer.rs, commands/external.rs).
