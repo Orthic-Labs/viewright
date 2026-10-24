@@ -74,11 +74,11 @@ rightkit-crash = { version = "=0.3.6", default-features = false, features = ["wi
 # File watching; ViewRight keeps its own debounce/filter policy over the re-exported notify.
 rightkit-file-watch = "=0.4.1"
 # Low-level single-instance arbitration; ViewRight keeps its own lifecycle policy.
-rightkit-tauri-shell = { version = "=0.5.1", default-features = false, features = ["wv2-0_39", "content-devtools", "host-services", "logs", "crash", "pdf-host", "license", "update", "update-license"] }
+rightkit-tauri-shell = { version = "=0.6.0", default-features = false, features = ["wv2-0_39", "content-devtools", "host-services", "logs", "crash", "pdf-host", "license", "update", "update-license"] }
 rightkit-logs = "=0.3.5"
 rightkit-app-settings = "=0.3.0"
 rightkit-daemon = "=0.4.0"
-rightkit-license = { version = "=0.2.4", features = ["client", "update-auth"] }
+rightkit-license = { version = "=0.2.5", features = ["client", "update-auth"] }
 rightkit-child-process = "=0.5.6"
 rightkit-device = { version = "=0.4.0", features = ["credentials"] }
 # OS credential store (Keychain / Credential Manager) for the update license, device id and license

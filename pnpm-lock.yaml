@@ -79,8 +79,8 @@ importers:
         specifier: 2.3.8
         version: 2.3.8(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@rightkit/app-update':
-        specifier: 0.4.1
-        version: 0.4.1(react@19.3.0)
+        specifier: 0.4.2
+        version: 0.4.2(react@19.3.0)
       '@rightkit/doc-render':
         specifier: 0.2.1
         version: 0.2.1(react@19.3.0)(supports-color@10.2.2)
@@ -113,10 +113,10 @@ importers:
         version: 0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@rightkit/settings-ui':
         specifier: 0.7.0
-        version: 0.7.0(@rightkit/app-update@0.4.1(react@19.3.0))(@rightkit/license@0.3.0)(@rightkit/logs@0.1.6)(@rightkit/react-shell@0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@rightkit/theme@0.3.1)(react@19.3.0)
+        version: 0.7.0(@rightkit/app-update@0.4.2(react@19.3.0))(@rightkit/license@0.3.0)(@rightkit/logs@0.1.6)(@rightkit/react-shell@0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@rightkit/theme@0.3.1)(react@19.3.0)
       '@rightkit/tauri-shell':
-        specifier: 0.1.2
-        version: 0.1.2
+        specifier: 0.1.3
+        version: 0.1.3
       '@rightkit/theme':
         specifier: 0.3.1
         version: 0.3.1
@@ -1380,9 +1380,8 @@ packages:
   '@radix-ui/rect@1.1.3':
     resolution: {integrity: sha512-JtyZR+mqgBibTo8xea3B6ZRmzZiM/YeVBtUkas6zMuXjAlfIFIW2FgqeM9eLyvEaYX66vr6DJMK+4U6LV0KhNw==}
 
-  '@rightkit/app-update@0.4.1':
-    resolution: {integrity: sha512-McETC+PAYcL7dSE+dtm+fZWagaW2hHSysGKgEXm0bMOUDTvqblstYnOzivQifU8Hp4z9KlXxrFTx3pWB23FDKw==}
-    deprecated: requires tauri-shell 0.5.0
+  '@rightkit/app-update@0.4.2':
+    resolution: {integrity: sha512-jSHYDxwOMDsrpimjid390WCqYRY3G65ECAMWvVaDDVmd//LKEx8AIlqt4hXAOcuoI6EeA9qip9xbgPz+Jg2vrw==}
     peerDependencies:
       react: '>=18 <21'
     peerDependenciesMeta:
@@ -1491,8 +1490,8 @@ packages:
       '@rightkit/theme':
         optional: true
 
-  '@rightkit/tauri-shell@0.1.2':
-    resolution: {integrity: sha512-rFK+1fFkp1LPPGbWVbjqSRrb4PjtwYJsjMJ+ZkI9I7t02K/WrribshM1YHYiKua+GTuuHcY5qwvL7uaWyvh4OA==}
+  '@rightkit/tauri-shell@0.1.3':
+    resolution: {integrity: sha512-iZA4hYfxSFeM8fay3aIPBBO+UhilkmZHkcOcYzZGBSHiP7oGPGUNsoVzOIX/pDEV5YG3nxvjwc4i5ZGDmnnybQ==}
 
   '@rightkit/theme@0.3.1':
     resolution: {integrity: sha512-qCq7CFM1znswHz4yf337MqYp+MqQBkmiFbF+Xzvd4Ra+Vemfjodi3KpIz0OtzIrlowsUKiL3bCzPeEAKXhlTPw==}
@@ -4871,7 +4870,7 @@ snapshots:
 
   '@radix-ui/rect@1.1.3': {}
 
-  '@rightkit/app-update@0.4.1(react@19.3.0)':
+  '@rightkit/app-update@0.4.2(react@19.3.0)':
     optionalDependencies:
       react: 19.3.0
 
@@ -4943,17 +4942,17 @@ snapshots:
     dependencies:
       smol-toml: 1.9.1
 
-  '@rightkit/settings-ui@0.7.0(@rightkit/app-update@0.4.1(react@19.3.0))(@rightkit/license@0.3.0)(@rightkit/logs@0.1.6)(@rightkit/react-shell@0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@rightkit/theme@0.3.1)(react@19.3.0)':
+  '@rightkit/settings-ui@0.7.0(@rightkit/app-update@0.4.2(react@19.3.0))(@rightkit/license@0.3.0)(@rightkit/logs@0.1.6)(@rightkit/react-shell@0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@rightkit/theme@0.3.1)(react@19.3.0)':
     dependencies:
       '@rightkit/react-shell': 0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       react: 19.3.0
     optionalDependencies:
-      '@rightkit/app-update': 0.4.1(react@19.3.0)
+      '@rightkit/app-update': 0.4.2(react@19.3.0)
       '@rightkit/license': 0.3.0
       '@rightkit/logs': 0.1.6
       '@rightkit/theme': 0.3.1
 
-  '@rightkit/tauri-shell@0.1.2': {}
+  '@rightkit/tauri-shell@0.1.3': {}
 
   '@rightkit/theme@0.3.1': {}
 

@@ -4266,9 +4266,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-license"
-version = "0.2.4"
+version = "0.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "290cd2b85efffa9e7651b57cdfc070c5ee0d12baa27009235cdf4b5acca44386"
+checksum = "cf03922f49f72ae08868d54df3e89419ed8e4fa8021b735636a3fb3db80a91b4"
 dependencies = [
  "base64 0.23.1",
  "ed25519-dalek",
@@ -4373,9 +4373,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-tauri-shell"
-version = "0.5.1"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e76e458bbe2864cf8548cdacbcfd59a1134205f24acce9b832652d5e67783a86"
+checksum = "bf93590c6a435d62c78577982cdac954bc9a6087adde2b1c89b82bae64ebe33d"
 dependencies = [
  "block2",
  "objc2",
@@ -4390,6 +4390,7 @@ dependencies = [
  "rightkit-license",
  "rightkit-logs",
  "rightkit-pdf",
+ "rustls",
  "serde",
  "serde_json",
  "sha2 0.10.9",
