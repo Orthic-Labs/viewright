@@ -4,345 +4,251 @@
       "capability": "desktop-shell",
       "package": "rightkit-tauri-shell",
       "path": "src-tauri/src/native_menu.rs",
-      "reason": "Native menu bar needs check items, submenus and Undo/Redo/Quit overrides; shell menu::MenuEntry has none. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b1-native-menu",
+      "reason": "Native menu bar built by hand (File before Edit, Find inside Edit, checkable View items, tab items inside Window, no About/Services/Help, no native File menu on Windows) because shell MenuSpec fixes the top-level order and cannot place app entries in the built-in Edit/View/Window menus; app-built items are not reachable by rk_shell_set_menu_state. See docs/rightkit-exceptions/M1.md#b1-native-menu.",
       "owner": "viewright",
-      "date": "2026-10-19"
+      "date": "2026-10-19",
+      "issue": "bogusyogi/rightkit#1049",
+      "expires": "2026-11-30"
     },
     {
       "capability": "desktop-shell",
       "package": "rightkit-tauri-shell",
       "path": "src-tauri/src/commands/print_preview.rs",
-      "reason": "Print-preview window must be a child (parent) window; WindowSpec has no parent. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b2-print-preview-window",
+      "reason": "Print-preview child window: parent disabled while open, re-enabled and refocused on close, one-shot payload hand-off. WindowSpec has parent but no modal flag or payload slot. See docs/rightkit-exceptions/M1.md#b2-print-preview-window.",
       "owner": "viewright",
-      "date": "2026-10-19"
+      "date": "2026-10-19",
+      "issue": "bogusyogi/rightkit#1050",
+      "expires": "2026-11-30"
     },
     {
       "capability": "desktop-shell",
       "package": "rightkit-tauri-shell",
       "path": "src-tauri/src/lib.rs",
-      "reason": "on_window_event drag-drop routing; shell 0.6.0 handles no DragDrop and four more apps handle drops themselves. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b3-window-drag-drop",
+      "reason": "on_window_event DragDrop arm: dropped paths granted through the path broker and emitted as one window-level native-drop event with position; shell 0.6.0 handles no DragDrop. See docs/rightkit-exceptions/M1.md#b3-window-drag-drop.",
       "owner": "viewright",
-      "date": "2026-10-19"
+      "date": "2026-10-19",
+      "issue": "bogusyogi/rightkit#995",
+      "expires": "2026-11-30"
     },
     {
       "capability": "desktop-shell",
       "package": "rightkit-tauri-shell",
       "path": "src-tauri/src/commands/external.rs",
-      "reason": "Broker-checked reveal command (`reveal_in_file_explorer`; the file also holds `edit_image_external`); shell 0.6.0 exposes no reveal command and three more apps keep their own. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b4-reveal-in-file-explorer",
+      "reason": "reveal_in_file_explorer: broker-authorized reveal over rightkit_child_process::reveal; shell 0.6.0 has no reveal command (edit_image_external in the same file is product behaviour). See docs/rightkit-exceptions/M1.md#b4-reveal-in-file-explorer.",
       "owner": "viewright",
-      "date": "2026-10-19"
-    },
-    {
-      "capability": "desktop-shell",
-      "package": "rightkit-tauri-shell",
-      "path": "src-tauri/src/commands/explorer.rs",
-      "reason": "Sidebar Explorer commands (list/watch/reveal); app-specific. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b6a-explorer-commands",
-      "owner": "viewright",
-      "date": "2026-10-19"
-    },
-    {
-      "capability": "desktop-shell",
-      "package": "rightkit-tauri-shell",
-      "path": "src-tauri/src/commands/library.rs",
-      "reason": "Recents, pins, view state, session, purge; app-specific. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b6b-library-session-commands",
-      "owner": "viewright",
-      "date": "2026-10-19"
+      "date": "2026-10-19",
+      "issue": "bogusyogi/rightkit#1051",
+      "expires": "2026-11-30"
     },
     {
       "capability": "desktop-shell",
       "package": "rightkit-tauri-shell",
       "path": "src-tauri/src/commands/settings.rs",
-      "reason": "settings_get/settings_set over ViewRight's settings Document plus the explorer-record document. The shell host-services settings bridge (rightkit_settings_*, pinned 0.5.1) and @rightkit/settings-ui/shell-adapter cover the settings document: ADOPT pending; the explorer record stays app code. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b6c-settings-commands",
+      "reason": "settings_get/settings_set over ViewRight's settings Document plus the explorer-record document. The shell host settings bridge (rightkit_settings_*) and @rightkit/settings-ui/shell-adapter cover the settings document, so the document half is an app adoption (tracked in the app issue); the explorer record stays app code. See docs/rightkit-exceptions/M1.md#b6c-settings-commands.",
       "owner": "viewright",
-      "date": "2026-10-19"
-    },
-    {
-      "capability": "desktop-shell",
-      "package": "rightkit-tauri-shell",
-      "path": "src-tauri/src/commands/document_io.rs",
-      "reason": "Document read/write/copy/asset/image-edit commands over the path broker; app-specific. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b6d-document-io-commands",
-      "owner": "viewright",
-      "date": "2026-10-19"
-    },
-    {
-      "capability": "desktop-shell",
-      "package": "rightkit-tauri-shell",
-      "path": "src-tauri/src/watcher.rs",
-      "reason": "watch_file(s)/revoke_path commands; app-specific. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b6e-watch-commands",
-      "owner": "viewright",
-      "date": "2026-10-19"
-    },
-    {
-      "capability": "desktop-shell",
-      "package": "rightkit-tauri-shell",
-      "path": "src-tauri/src/commands/pdf_adapter.rs",
-      "reason": "PDF inspect/compose/save and OCR commands; app-specific. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b6f-pdf-ocr-commands",
-      "owner": "viewright",
-      "date": "2026-10-19"
-    },
-    {
-      "capability": "desktop-shell",
-      "package": "rightkit-tauri-shell",
-      "path": "src-tauri/src/pdf_bench.rs",
-      "reason": "Debug PDF benchmark commands; app-specific. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b6g-pdf-bench-commands",
-      "owner": "viewright",
-      "date": "2026-10-19"
-    },
-    {
-      "capability": "desktop-shell",
-      "package": "rightkit-tauri-shell",
-      "path": "src/state/tauriBridge.ts",
-      "reason": "Direct invoke sites for the app-owned commands above (open_file_dialog etc.). Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b6h-frontend-invoke-sites",
-      "owner": "viewright",
-      "date": "2026-10-19"
+      "date": "2026-10-19",
+      "issue": "bogusyogi/viewright#385",
+      "expires": "2026-11-30"
     },
     {
       "capability": "desktop-shell",
       "package": "rightkit-tauri-shell",
       "path": "src-tauri/src/webview2_env.rs",
-      "reason": "WebView2 default background and per-app user-data folder set before first webview. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#m1-webview2-env",
+      "reason": "WebView2 first-paint background colour, keep a launcher-chosen user data folder and create the folder; ProfileEnv has none of the three. See docs/rightkit-exceptions/M1.md#m1-webview2-env.",
       "owner": "viewright",
-      "date": "2026-10-19"
+      "date": "2026-10-19",
+      "issue": "bogusyogi/rightkit#1052",
+      "expires": "2026-11-30"
     },
     {
       "capability": "desktop-shell",
       "package": "rightkit-tauri-shell",
       "path": "src-tauri/src/context_menu.rs",
-      "reason": "WebView2 native context-menu graft (View source), new-window routing, accelerator keys. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#m1-context-menu",
+      "reason": "WebView2 residue after adopting the shell context-menu graft: browser accelerator keys off and a NewWindowRequested router, neither reachable from a lifecycle-only plugin. See docs/rightkit-exceptions/M1.md#m1-context-menu.",
       "owner": "viewright",
-      "date": "2026-10-19"
-    },
-    {
-      "capability": "desktop-shell",
-      "package": "rightkit-tauri-shell",
-      "path": "src-tauri/src/preview_protocol.rs",
-      "reason": "viewright-preview:// token store with per-kind CSP; shell registers only its own stream/site schemes. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#m1-preview-protocol",
-      "owner": "viewright",
-      "date": "2026-10-19"
+      "date": "2026-10-19",
+      "issue": "bogusyogi/rightkit#1053",
+      "expires": "2026-11-30"
     },
     {
       "capability": "desktop-shell",
       "package": "rightkit-tauri-shell",
       "path": "src-tauri/src/app_lifecycle.rs",
-      "reason": "Residue after adopting shell open_paths and associations: installer --prepare-setup second-launch signal without showing the window, and macOS foreground activation on open-document. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#m1-open-path-queue",
+      "reason": "macOS foreground activation on an open-document event; the shell reveals but does not activate. The --prepare-setup second-launch branch is installer-specific and stays app code. See docs/rightkit-exceptions/M1.md#m1-open-path-queue.",
       "owner": "viewright",
-      "date": "2026-10-23"
+      "date": "2026-10-23",
+      "issue": "bogusyogi/rightkit#1054",
+      "expires": "2026-11-30"
     },
     {
-      "capability": "logging",
+      "capability": "structured-logging",
       "package": "rightkit-logs",
       "path": "src-tauri/src/logs.rs",
-      "reason": "Log commands adopted from rightkit-tauri-shell (app wrappers deleted). Residue: shell LogsRuntime::clear does not drain queued writes first or keep the log on flush failure, still true in 0.6.0 (register A525). Four points: docs/rightkit-exceptions/M15.md#b1-logs-commands",
+      "reason": "Native record helpers, the early (pre-install) append path and the diagnostics gate mirror around the shell LogsRuntime; LogsRuntime::clear does not drain queued writes or keep the log on a failed flush, and there is no record path before install. See docs/rightkit-exceptions/M15.md#b1-logs-commands.",
       "owner": "viewright",
-      "date": "2026-10-23"
+      "date": "2026-10-23",
+      "issue": "bogusyogi/rightkit#1055",
+      "expires": "2026-11-30"
     },
     {
       "capability": "http-client",
       "package": "rightkit-http",
       "path": "src/state/updateLicense.ts",
-      "reason": "Webview fetch of the release status through tauri-plugin-http; shell 0.6.0 `rightkit_update_release_status` with @rightkit/app-update 0.4.2 now covers it (ADOPT pending the pin bumps and QA stub moves). Four points: docs/rightkit-exceptions/M17.md#b1-webview-fetch",
+      "reason": "Webview fetch of the release status through tauri-plugin-http; shell 0.6.0 rightkit_update_release_status with @rightkit/app-update 0.4.2 releaseStatus() replaces it (cutover is the next commit; the shell must also carry the platform filter, tracked here). See docs/rightkit-exceptions/M17.md#b1-webview-fetch.",
       "owner": "viewright",
-      "date": "2026-10-19"
+      "date": "2026-10-19",
+      "issue": "bogusyogi/rightkit#1069",
+      "expires": "2026-11-30"
     },
     {
-      "capability": "legal-onboarding",
-      "package": "@rightkit/legal",
+      "capability": "legal-ui",
+      "package": "@rightkit/legal-ui",
       "path": "src/state/legal.ts",
-      "reason": "Manifest-to-link projection with short titles and role exclusion; no published projection. Four points: docs/rightkit-exceptions/M14.md#m14-manifest-link-mapping",
+      "reason": "manifestLinks: legal-manifest documents projected to gate/About links with role exclusion and display titles; legal-ui 0.4.1 has no manifest-to-link projection. See docs/rightkit-exceptions/M14.md#m14-manifest-link-mapping.",
       "owner": "viewright",
-      "date": "2026-10-19"
+      "date": "2026-10-19",
+      "issue": "bogusyogi/rightkit#1056",
+      "expires": "2026-11-30"
     },
     {
-      "capability": "app-updates",
-      "package": "@rightkit/app-update",
-      "path": "src/state/updateLicense.ts",
-      "reason": "Check/install flow with manual-download fallback; waits on RightKit live progress and independent auto-check. Four points: docs/rightkit-exceptions/M18.md#m18-update-flow-adapter",
-      "owner": "viewright",
-      "date": "2026-10-19"
-    },
-    {
-      "capability": "qa",
+      "capability": "desktop-qa",
       "package": "rightkit-qa",
       "path": "src-tauri/qa-e2e/tests/common/mod.rs",
-      "reason": "accept_legal_gate: rightkit-qa 0.8.0 has no legal-gate helper and four apps script the same gate. Four points: docs/rightkit-exceptions/M20.md#b1-legal-gate",
+      "reason": "accept_legal_gate: completes the @rightkit/legal-ui first-run gate through the real UI; rightkit-qa 0.9.0 has no legal-gate helper. The scroll and path-suffix click helpers in the same file are ViewRight QA code for its virtualized tree and are not part of this entry. See docs/rightkit-exceptions/M20.md#b1-legal-gate.",
       "owner": "viewright",
-      "date": "2026-10-19"
+      "date": "2026-10-19",
+      "issue": "bogusyogi/rightkit#1057",
+      "expires": "2026-11-30"
     },
     {
-      "capability": "qa",
-      "package": "rightkit-qa",
-      "path": "src-tauri/qa-e2e/tests/common/mod.rs",
-      "reason": "Scroll-into-view and path-suffix click in a virtualized tree; Control::click_until is selector-only (rightkit-qa 0.8.0). Four points: docs/rightkit-exceptions/M20.md#b2-scroll-and-suffix-click",
-      "owner": "viewright",
-      "date": "2026-10-19"
-    },
-    {
-      "capability": "qa",
+      "capability": "qa-evidence",
       "package": "@rightkit/qa",
       "path": "scripts/qa-browser-functional-helpers.mjs",
-      "reason": "CDP gaps in @rightkit/qa 0.6.1 (dialogs, Fetch, evaluateOnNewDocument handle, heap, wheel with modifiers, selector-less insertText, permissions, media). Four points: docs/rightkit-exceptions/M20.md#b3-cdp-gaps-in-browser-qa",
+      "reason": "CDP primitives the published QaPage lacks (dialogs, request interception, removable evaluateOnNewDocument, heap sampling, permissions, media emulation, wheel at x/y with modifiers, selector-less insertText). See docs/rightkit-exceptions/M20.md#b3-cdp-gaps-in-browser-qa.",
       "owner": "viewright",
-      "date": "2026-10-19"
+      "date": "2026-10-19",
+      "issue": "bogusyogi/rightkit#1058",
+      "expires": "2026-11-30"
     },
     {
-      "capability": "M11",
-      "package": "rightkit-license",
+      "capability": "tauri-host-adapters",
+      "package": "rightkit-device",
       "path": "src-tauri/src/license_host.rs",
-      "reason": "DeviceIdSource over the keychain device slot; no published impl. Four points: docs/rightkit-exceptions/M11.md#b5-device-id-source",
+      "reason": "ViewRightDevice: the DeviceIdSource over DeviceService and ViewRight's keychain slot; rightkit-device 0.4.0 has device_id_hash and get_or_create but no DeviceIdSource implementation. See docs/rightkit-exceptions/M11.md#b5-device-id-source.",
       "owner": "viewright",
-      "date": "2026-10-23"
+      "date": "2026-10-23",
+      "issue": "bogusyogi/rightkit#1059",
+      "expires": "2026-11-30"
     },
     {
-      "capability": "M12",
+      "capability": "settings-ui",
       "package": "@rightkit/settings-ui",
       "path": "src/settings/sections/UpdateLicenseBlock.tsx",
-      "reason": "licenseSection (settings-ui 0.7.0, LicenseView) adopted. Residue only: lazy async client wrapper (key trim), non-Pro \"updates not included\" notice, loading and disabled-build gate, native change re-read. Four points: docs/rightkit-exceptions/M12.md#m12-update-license-block",
+      "reason": "Lazy LicenseClientLike, key trim, first-read loading gate, change re-read and entitlement-aware non-Pro notice around the published licenseSection. The tier wording is product copy and stays. See docs/rightkit-exceptions/M12.md#m12-update-license-block.",
       "owner": "viewright",
-      "date": "2026-10-23"
+      "date": "2026-10-23",
+      "issue": "bogusyogi/rightkit#1066",
+      "expires": "2026-11-30"
     },
     {
-      "capability": "app-frame",
-      "package": "@rightkit/react-shell",
-      "path": "src/app/sidebar/SidebarRail.tsx",
-      "reason": "Collapsed 52px action rail; AppShell has no rail. Four points: docs/rightkit-exceptions/M2.md#m2-sidebar-rail",
-      "owner": "viewright",
-      "date": "2026-10-19"
-    },
-    {
-      "capability": "app-frame",
-      "package": "@rightkit/react-shell",
-      "path": "src/app/Sidebar.tsx",
-      "reason": "Drag-collapse, compact breakpoint, rail and lazy tree. Four points: docs/rightkit-exceptions/M2.md#m2-sidebar-column",
-      "owner": "viewright",
-      "date": "2026-10-19"
-    },
-    {
-      "capability": "titlebar-tabs",
+      "capability": "app-shell-ui",
       "package": "@rightkit/react-shell",
       "path": "src/app/tabs/TabStrip.tsx",
-      "reason": "No tab component in react-shell 0.7.2 (tablist roles hand-built by scraperight and CutRight too). Four points: docs/rightkit-exceptions/M2.md#m2-tab-strip",
+      "reason": "Titlebar document tab strip (tablist/tab roles, roving focus, close and dirty marker, scroll arrows, drag reorder); react-shell 0.7.2 has no tab component. See docs/rightkit-exceptions/M2.md#m2-tab-strip.",
       "owner": "viewright",
-      "date": "2026-10-19"
+      "date": "2026-10-19",
+      "issue": "bogusyogi/rightkit#1060",
+      "expires": "2026-11-30"
     },
     {
-      "capability": "titlebar-tabs",
-      "package": "@rightkit/react-shell",
-      "path": "src/app/tabs/TabOverview.tsx",
-      "reason": "Tab overview card list (search, type chips, bulk close); ViewRight-only product feature. Four points: docs/rightkit-exceptions/M2.md#m2-tab-overview",
-      "owner": "viewright",
-      "date": "2026-10-19"
-    },
-    {
-      "capability": "titlebar-tabs",
-      "package": "@rightkit/react-shell",
-      "path": "src/app/tabs/TabFuseCurves.tsx",
-      "reason": "Two-bottom-corner fuse; FuseCurves is one vertical edge. Four points: docs/rightkit-exceptions/M2.md#m2-tab-fuse-curves",
-      "owner": "viewright",
-      "date": "2026-10-19"
-    },
-    {
-      "capability": "popover",
+      "capability": "app-shell-ui",
       "package": "@rightkit/react-shell",
       "path": "src/documents/toolbarPrimitives.tsx",
-      "reason": "Focus-safe format-toolbar menus, Alt accelerators, colour grid. Four points: docs/rightkit-exceptions/M2.md#m2-format-toolbar-primitives",
+      "reason": "Format-toolbar controls (focus-safe buttons, menus that open without taking focus, colour grid); react-shell Popover always takes focus and has no colour grid. See docs/rightkit-exceptions/M2.md#m2-format-toolbar-primitives.",
       "owner": "viewright",
-      "date": "2026-10-19"
+      "date": "2026-10-19",
+      "issue": "bogusyogi/rightkit#1061",
+      "expires": "2026-11-30"
     },
     {
-      "capability": "visual-skin",
-      "package": "@rightkit/react-shell",
-      "path": "src/styles/index.css",
-      "reason": "Locked ViewRight skin over structure-only shell CSS. Four points: docs/rightkit-exceptions/M2.md#m2-visual-skin",
-      "owner": "viewright",
-      "date": "2026-10-19"
-    },
-    {
-      "capability": "platform",
+      "capability": "platform-ui",
       "package": "@rightkit/platform-ui",
       "path": "src/platform.ts",
-      "reason": "Dev and browser-QA ?qaPlatform override; the published /qa getPlatform reaches only its importers while library components read the main-entry getPlatform. Four points: docs/rightkit-exceptions/M2.md#m2-platform-qa-override",
+      "reason": "Browser-QA platform override seeded into __RIGHTKIT_PLATFORM__; platform-ui offers the override only on its /qa entry, which cannot be imported statically without shipping QA code. See docs/rightkit-exceptions/M2.md#m2-platform-qa-override.",
       "owner": "viewright",
-      "date": "2026-10-19"
+      "date": "2026-10-19",
+      "issue": "bogusyogi/rightkit#1063",
+      "expires": "2026-11-30"
     },
     {
-      "capability": "M6",
+      "capability": "local-services",
       "package": "rightkit-daemon",
       "path": "src-tauri/src/app_paths.rs",
-      "reason": "Isolated cache dir for test/QA runs (resolver passed to the shell's ensure_http_cache_dir_with); exists only while tauri-plugin-http is registered. Four points: docs/rightkit-exceptions/M6.md#b1-cache-directory-kept-narrowed",
+      "reason": "Isolated cache directory for test/QA runs, passed to the shell's ensure_http_cache_dir_with; it exists only while tauri-plugin-http is registered and is deleted with that plugin in the next commit. See docs/rightkit-exceptions/M6.md#b1-cache-directory-kept-narrowed.",
       "owner": "viewright",
-      "date": "2026-10-19"
+      "date": "2026-10-19",
+      "issue": "bogusyogi/viewright#379",
+      "expires": "2026-11-30"
     },
     {
-      "capability": "M6",
-      "package": "rightkit-daemon",
+      "capability": "safe-filesystem",
+      "package": "rightkit-fs",
       "path": "src-tauri/src/app_paths.rs",
-      "reason": "Sidebar home folder, isolated under test; mode has no home concept. Four points: docs/rightkit-exceptions/M6.md#b2-home-folder-kept",
+      "reason": "home_dir via the dirs crate (and the isolated home under test); rightkit-fs 0.4.7 has account_home() but not the user_dirs home/desktop/documents/downloads set the explorer Locations need. See docs/rightkit-exceptions/M6.md#b2-home-folder-kept.",
       "owner": "viewright",
-      "date": "2026-10-19"
+      "date": "2026-10-19",
+      "issue": "bogusyogi/rightkit#765",
+      "expires": "2026-11-30"
     },
     {
-      "capability": "M10",
+      "capability": "settings-ui",
       "package": "@rightkit/settings-ui",
       "path": "src/settings/settings.tsx",
-      "reason": "Synchronous boot cache for first-paint ink and last settings; SettingsBackend.load is async. Four points: docs/rightkit-exceptions/M10.md#m10-boot-cache",
+      "reason": "Synchronous boot cache over the async SettingsBackend (readBootCache/writeBootCache seed the first paint and the empty-store migration); settings-ui has no hydrated synchronous store. See docs/rightkit-exceptions/M10.md#m10-boot-cache.",
       "owner": "viewright",
-      "date": "2026-10-19"
+      "date": "2026-10-19",
+      "issue": "bogusyogi/rightkit#988",
+      "expires": "2026-11-30"
     },
     {
-      "capability": "M10",
-      "package": "@rightkit/settings-ui",
-      "path": "public/boot.js",
-      "reason": "Boot script paints vr.lastInk before the bundle (CSP script-src 'self'). Four points: docs/rightkit-exceptions/M10.md#m10-boot-cache",
-      "owner": "viewright",
-      "date": "2026-10-19"
-    },
-    {
-      "capability": "M10",
-      "package": "@rightkit/settings-ui",
-      "path": "src/settings/sections/DiagnosticsSection.tsx",
-      "reason": "Email-to-support handoff and renderer ring; diagnosticsSection has neither. Four points: docs/rightkit-exceptions/M10.md#m10-diagnostics-section",
-      "owner": "viewright",
-      "date": "2026-10-19"
-    },
-    {
-      "capability": "M2",
-      "package": "@rightkit/react-shell",
-      "path": "src/settings/AppearanceMenu.tsx",
-      "reason": "Auto plus four named themes with swatch and More settings row. Four points: docs/rightkit-exceptions/M2.md#m2-theme-picker",
-      "owner": "viewright",
-      "date": "2026-10-19"
-    },
-    {
-      "capability": "M2",
+      "capability": "theme-ui",
       "package": "@rightkit/theme",
       "path": "src/settings/settings.tsx",
-      "reason": "-rgb channel companions and unchanged-write diff; theme has no channel helper. Four points: docs/rightkit-exceptions/M2.md#m2-theme-rgb-channels",
+      "reason": "-rgb channel companions for 19 colour tokens and skipping unchanged token writes; @rightkit/theme has parseHex but no channel helper and applyTokens writes every entry. See docs/rightkit-exceptions/M2.md#m2-theme-rgb-channels.",
       "owner": "viewright",
-      "date": "2026-10-19"
+      "date": "2026-10-19",
+      "issue": "bogusyogi/rightkit#1064",
+      "expires": "2026-11-30"
     },
     {
-      "capability": "popover",
+      "capability": "settings-ui",
+      "package": "@rightkit/settings-ui",
+      "path": "src/settings/sections/DiagnosticsSection.tsx",
+      "reason": "Diagnostics section with Email to support (copy, then mailto) and an inline renderer ring-log list; settings-ui diagnosticsSection has Collect/Copy/Clear only. See docs/rightkit-exceptions/M10.md#m10-diagnostics-section.",
+      "owner": "viewright",
+      "date": "2026-10-19",
+      "issue": "bogusyogi/rightkit#1065",
+      "expires": "2026-11-30"
+    },
+    {
+      "capability": "app-shell-ui",
       "package": "@rightkit/react-shell",
       "path": "src/app/sidebar/SidebarPrimitives.tsx",
-      "reason": "Anchored panels (tab overview, Aa) must stay open while their own content scrolls; published Popover always dismisses on scroll and resize (popover.js:20). Four points: docs/rightkit-exceptions/M2.md#m2-anchored-panels",
+      "reason": "Copy of Popover that exists only to switch off dismissal on scroll and resize; react-shell Popover hard-codes both. See docs/rightkit-exceptions/M2.md#m2-anchored-panels.",
       "owner": "viewright",
-      "date": "2026-10-19"
+      "date": "2026-10-19",
+      "issue": "bogusyogi/rightkit#1062",
+      "expires": "2026-11-30"
     },
     {
       "capability": "desktop-shell",
       "package": "rightkit-tauri-shell",
       "path": "src-tauri/src/external_navigation.rs",
-      "reason": "Link clicks in the sandboxed HTML preview go through a broker host and only the shell NavPolicy hook can act on them; ViewRight installs lifecycle_plugin(), which cannot enable the navigation module. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#m1-external-navigation",
+      "reason": "Navigation plugin that sends the broker host (open.viewright.invalid) to the system browser through NavPolicy and open_checked; the shell NavigationPolicy module cannot be added to a lifecycle-only plugin. See docs/rightkit-exceptions/M1.md#m1-external-navigation.",
       "owner": "viewright",
-      "date": "2026-10-24"
-    },
-    {
-      "capability": "desktop-shell",
-      "package": "rightkit-tauri-shell",
-      "path": "src-tauri/src/html_devtools.rs",
-      "reason": "DevTools for the opened HTML document in a separate content window (decision D2); needed by ViewRight only, so it stays in ViewRight and goes neither into RightKit nor the Tauri shell (the shell already owns ContentOnly, ContentWebview and open_content_devtools). Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#m1-html-devtools",
-      "owner": "viewright",
-      "date": "2026-10-24"
+      "date": "2026-10-24",
+      "issue": "bogusyogi/rightkit#1053",
+      "expires": "2026-11-30"
     }
   ]
 }
