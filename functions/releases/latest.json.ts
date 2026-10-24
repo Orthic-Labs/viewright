@@ -12,6 +12,7 @@
 //   - Bearer valid, no published paid release yet           -> 204
 //   - Bearer valid, a release is published                  -> 200 + Tauri updater manifest JSON
 
+import { RIGHT_SUITE_API_ORIGIN } from "@rightkit/app-update/suite-api";
 import { clientIp, hitRateLimit } from "../_lib/rateLimit";
 import { corsHeaders } from "../_lib/cors";
 import { jsonWithCors, noContentWithCors } from "../_lib/responses";
@@ -22,7 +23,8 @@ interface Env {
 }
 
 const METHODS = "GET, OPTIONS";
-const DEFAULT_API = "https://api.orthiclabs.com";
+// The API origin is the Right Suite contract's (right-suite-api.v1), not a literal of this app.
+const DEFAULT_API = RIGHT_SUITE_API_ORIGIN;
 
 export const onRequestOptions: PagesFunction<Env> = ({ request }) =>
   noContentWithCors(request.headers.get("Origin"), METHODS);

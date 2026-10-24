@@ -4,7 +4,7 @@
  * The browser QA build runs without Tauri, so native-only inputs (OS open/drop, watcher events,
  * session restore, print, updater, broker grants) never arrive. This module installs ONE
  * configurable in-page implementation of the Tauri IPC boundary
- * (`window.__TAURI_INTERNALS__`, `plugin:event|*`, `plugin:window|*`, `plugin:http|*`,
+ * (`window.__TAURI_INTERNALS__`, `plugin:event|*`, `plugin:window|*`,
  * `plugin:updater|check`) BEFORE the app boots, so the real shipped native code paths run. The
  * in-page state lives on `window.__nativeHost` (called `n` in `get`/`wait` expressions).
  *
@@ -51,7 +51,9 @@
  *   recents          Value for `list_recent`.
  *   clipboard        Value for `rk_shell_clipboard_item` (default `{kind: "none"}`; `{kind: "empty"}` is mapped to `none`).
  *   updater          Value returned by `plugin:updater|check`.
- *   http             `[{match, status?, json?}]` routes for `plugin:http|*` (substring of URL).
+ *   releaseStatus    Value returned by `rightkit_update_release_status` (a `ReleaseStatus`: `{schema: 1, appKey,
+ *                    platform, patchVersion, updateVersion}`); mutable at runtime (`n.releaseStatus = ...`). Unset, the
+ *                    command rejects like an unreachable status endpoint.
  *   responses        `{cmd: spec}` declarative answers. A spec is a value, or one of
  *                    `{__seq: [spec...]}` (successive calls, last repeats),
  *                    `{__after: cmd, before, after}`, `{__error: value}` (throws),
@@ -83,9 +85,9 @@
  * write_document_base64, file_fingerprint, initial_open_paths, persistence_status, watch_file(s), revoke_path,
  * grant_known_file_token, open_linked_document, regrant_saved_target, grant_relative_file,
  * read_relative_script/asset, save/commit/rollback_markdown_asset, load/save_session,
- * setup recovery, list_* / explorer_*, rightkit_license_status/refresh/deactivate, rightkit_update_check, rk_shell_open_external, print commands,
+ * setup recovery, list_* / explorer_*, rightkit_license_status/refresh/deactivate, rightkit_update_check, rightkit_update_release_status, rk_shell_open_external, print commands,
  * native_pdf_*, plugin:event|listen/unlisten, plugin:updater|check, plugin:window|*,
- * plugin:http|*, ocr_available / ocr_page. Unknown commands return null and are listed in `n.unknown`.
+ * ocr_available / ocr_page. Unknown commands return null and are listed in `n.unknown`.
  *
  * Useful in-page state (`n.*`): calls, files, mtimes, writes, byteWrites, binaries, watched,
  * revoked, windowCalls, order, events, listenCount, unlistened, unregisterAttempts, printed,
@@ -206,7 +208,7 @@ const HOST_SOURCE = (config) => `(() => {
     pending: {},
     pendingResolvers: {},
     responseState: {},
-    http: {},
+    releaseStatus: config.releaseStatus ?? null,
     gates: new Map(),
     seq: 1,
     nextEventId: 1,
@@ -353,7 +355,6 @@ const HOST_SOURCE = (config) => `(() => {
       stream_token: isStream(path) ? "tok:" + path : undefined,
     };
   };
-  const bytes = (text) => [...new TextEncoder().encode(text)];
   const pdfState = (owner) => ({
     owner, page: 1, numPages: 2, scale: 1, fit: "width", rotation: 0, panel: null,
     locked: false, hasOutline: false, outline: [],
@@ -476,6 +477,12 @@ const HOST_SOURCE = (config) => `(() => {
     rightkit_update_check: () => ({
       available: false, eligible: false, refusal: "none", checkedAt: Date.now(), fresh: true,
     }),
+    // The native release-status read (the shell's rightkit_update_release_status command): the
+    // configured value, or the closed network error an unreachable status endpoint produces.
+    rightkit_update_release_status: () => {
+      if (host.releaseStatus === null) throw { code: "network", message: "release status unavailable" };
+      return host.releaseStatus;
+    },
     rk_shell_open_external: (args) => { host.external.push(args); return null; },
     edit_image_external: ({ path }) => { host.external.push({ editImage: path }); return null; },
     rk_shell_print: () => {
@@ -524,27 +531,6 @@ const HOST_SOURCE = (config) => `(() => {
       host.windowCalls.push({ cmd: "destroy" });
       return null;
     },
-    "plugin:http|fetch": (args) => {
-      const rid = 100 + Object.keys(host.http).length;
-      host.http[rid] = { ...args.clientConfig, reads: 0 };
-      return rid;
-    },
-    "plugin:http|fetch_send": (args) => {
-      const request = host.http[args.rid];
-      const route = (config.http || []).find((entry) => request.url.includes(entry.match));
-      request.route = route ?? null;
-      return {
-        status: route?.status ?? 404, statusText: route ? "OK" : "Not Found", url: request.url,
-        headers: [["content-type", "application/json"]], rid: args.rid,
-      };
-    },
-    "plugin:http|fetch_read_body": (args) => {
-      const request = host.http[args.rid];
-      request.reads += 1;
-      return request.reads === 1 ? [...bytes(JSON.stringify(request.route?.json ?? {})), 0] : [1];
-    },
-    "plugin:http|fetch_cancel": () => null,
-    "plugin:http|fetch_cancel_body": () => null,
   };
   const windowCommand = (cmd, args) => {
     const name = cmd.slice("plugin:window|".length);

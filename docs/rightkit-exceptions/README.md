@@ -8,7 +8,7 @@ explanation behind each entry: need, what the published owner lacks, other apps,
 
 An entry is deleted in the same commit that removes the app code it covers, when its issue ships.
 
-## In the ledger (25 entries on 2026-10-24, before the update-host cutover)
+## In the ledger (23 entries on 2026-10-24)
 
 | Path | Owner | Issue | Section |
 |---|---|---|---|
@@ -34,10 +34,8 @@ An entry is deleted in the same commit that removes the app code it covers, when
 | `src/settings/settings.tsx` (boot cache) | @rightkit/settings-ui | bogusyogi/rightkit#988 | M10 boot-cache |
 | `src/settings/sections/DiagnosticsSection.tsx` | @rightkit/settings-ui | bogusyogi/rightkit#1065 | M10 diagnostics-section |
 | `src-tauri/src/app_paths.rs` (home folder) | rightkit-fs | bogusyogi/rightkit#765 | M6 b2 |
-| `src/state/updateLicense.ts` (release-status fetch) | rightkit-tauri-shell update host | bogusyogi/rightkit#1069 | M17 b1 |
-| `src-tauri/src/app_paths.rs` (cache directory) | rightkit-daemon | bogusyogi/viewright#379 | M6 b1 |
 
-The last two rows are the update-host cutover: they are deleted with the code in the commit that moves it.
+Removed with the code on 2026-10-24: the release-status fetch (`src/state/updateLicense.ts`, M17 b1: the shell update host reads it natively, bogusyogi/rightkit#1069 stays open for the platform filter) and the cache-directory repair (`src-tauri/src/app_paths.rs`, M6 b1: it existed only for `tauri-plugin-http`, which is gone).
 
 ## Not in the ledger
 

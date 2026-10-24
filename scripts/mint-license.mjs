@@ -12,8 +12,11 @@
 //
 // Requires RIGHTAPPS_ADMIN_TOKEN. Set RIGHTAPPS_API_URL to override production.
 
+import { RIGHT_SUITE_API_ORIGIN } from "@rightkit/app-update/suite-api";
+
 const APP_KEY = "viewright";
-const RIGHTAPPS_API = process.env.RIGHTAPPS_API_URL || "https://api.orthiclabs.com";
+// The production API origin is the Right Suite contract's (right-suite-api.v1), not a literal here.
+const RIGHTAPPS_API = process.env.RIGHTAPPS_API_URL || RIGHT_SUITE_API_ORIGIN;
 const STORE_SLUG = process.env.RIGHTAPPS_STORE_SLUG || "rightapps";
 const TIERS = {
   personal: { seats: 3, sku: "VR-PERSONAL" },

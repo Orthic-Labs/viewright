@@ -91,16 +91,6 @@
       "expires": "2026-11-30"
     },
     {
-      "capability": "http-client",
-      "package": "rightkit-http",
-      "path": "src/state/updateLicense.ts",
-      "reason": "Webview fetch of the release status through tauri-plugin-http; shell 0.6.0 rightkit_update_release_status with @rightkit/app-update 0.4.2 releaseStatus() replaces it (cutover is the next commit; the shell must also carry the platform filter, tracked here). See docs/rightkit-exceptions/M17.md#b1-webview-fetch.",
-      "owner": "viewright",
-      "date": "2026-10-19",
-      "issue": "bogusyogi/rightkit#1069",
-      "expires": "2026-11-30"
-    },
-    {
       "capability": "legal-ui",
       "package": "@rightkit/legal-ui",
       "path": "src/state/legal.ts",
@@ -178,16 +168,6 @@
       "owner": "viewright",
       "date": "2026-10-19",
       "issue": "bogusyogi/rightkit#1063",
-      "expires": "2026-11-30"
-    },
-    {
-      "capability": "local-services",
-      "package": "rightkit-daemon",
-      "path": "src-tauri/src/app_paths.rs",
-      "reason": "Isolated cache directory for test/QA runs, passed to the shell's ensure_http_cache_dir_with; it exists only while tauri-plugin-http is registered and is deleted with that plugin in the next commit. See docs/rightkit-exceptions/M6.md#b1-cache-directory-kept-narrowed.",
-      "owner": "viewright",
-      "date": "2026-10-19",
-      "issue": "bogusyogi/viewright#379",
       "expires": "2026-11-30"
     },
     {

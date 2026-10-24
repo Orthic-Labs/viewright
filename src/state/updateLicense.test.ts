@@ -18,7 +18,6 @@ vi.mock("./tauriBridge", () => ({
   openExternal: vi.fn(async () => {}),
 }));
 vi.mock("@tauri-apps/plugin-process", () => ({ relaunch: ipc.relaunch }));
-vi.mock("@tauri-apps/plugin-http", () => ({ fetch: vi.fn() }));
 
 const checkView = (over: Record<string, unknown> = {}) => ({
   available: true,
@@ -29,6 +28,15 @@ const checkView = (over: Record<string, unknown> = {}) => ({
   handleId: "h-1",
   checkedAt: 1,
   fresh: true,
+  ...over,
+});
+
+const releaseStatus = (over: Record<string, unknown> = {}) => ({
+  schema: 1,
+  appKey: "viewright",
+  platform: "windows",
+  patchVersion: null,
+  updateVersion: null,
   ...over,
 });
 
@@ -78,6 +86,50 @@ describe("native update host", () => {
     ]);
     expect(ipc.relaunch).toHaveBeenCalledTimes(1);
     expect(JSON.stringify({ ...localStorage })).not.toContain("h-1");
+  });
+
+  it("announces a paid update from the native release status when the host offers none", async () => {
+    ipc.invoke.mockImplementation(async (command) => {
+      if (command === "rightkit_update_check")
+        return checkView({ available: false, eligible: false, handleId: undefined, kind: undefined });
+      if (command === "rightkit_update_release_status") return releaseStatus({ updateVersion: "9.9.9" });
+      throw new Error(`unexpected ${command}`);
+    });
+    const { checkForUpdate } = await load();
+    const versions: string[] = [];
+    expect(await checkForUpdate((version) => versions.push(version), noop, noop)).toBe(
+      "license-required",
+    );
+    expect(versions).toEqual(["9.9.9"]);
+    expect(ipc.invoke).toHaveBeenCalledWith("rightkit_update_release_status", undefined);
+  });
+
+  it("reports current when the native release status names no newer release", async () => {
+    ipc.invoke.mockImplementation(async (command) => {
+      if (command === "rightkit_update_check")
+        return checkView({ available: false, eligible: false, handleId: undefined, kind: undefined });
+      if (command === "rightkit_update_release_status") return releaseStatus();
+      throw new Error(`unexpected ${command}`);
+    });
+    const { checkForUpdate } = await load();
+    expect(await checkForUpdate(noop, noop, noop)).toBe("current");
+  });
+
+  it("falls back to a manual download from the native release status when the check fails", async () => {
+    ipc.invoke.mockImplementation(async (command) => {
+      if (command === "rightkit_update_check") throw { code: "network", message: "offline" };
+      if (command === "rightkit_update_release_status") return releaseStatus({ patchVersion: "9.9.9" });
+      throw new Error(`unexpected ${command}`);
+    });
+    const { checkForUpdate, hasPendingExternalUpdate } = await load();
+    expect(await checkForUpdate(noop, noop, noop)).toBe("available-external");
+    expect(hasPendingExternalUpdate()).toBe(true);
+  });
+
+  it("fails when both the update check and the native release status fail", async () => {
+    ipc.invoke.mockRejectedValue({ code: "network", message: "offline" });
+    const { checkForUpdate } = await load();
+    expect(await checkForUpdate(noop, noop, noop)).toBe("failed");
   });
 
   it("fails closed with licence-required when the host refuses the paid update", async () => {

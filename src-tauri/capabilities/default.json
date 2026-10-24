@@ -81,6 +81,7 @@
     "allow-rightkit-license-request-trial",
     "allow-rightkit-update-check",
     "allow-rightkit-update-status",
+    "allow-rightkit-update-release-status",
     "allow-rightkit-update-download",
     "allow-rightkit-update-install",
     "allow-rightkit-update-cancel",
@@ -154,17 +155,6 @@
     "allow-rightkit-logs-collect",
     "allow-rightkit-logs-clear",
     "allow-rightkit-crash-window-error",
-    "allow-open-html-devtools",
-    {
-      "identifier": "http:default",
-      "allow": [
-        {
-          "url": "https://viewright.cc/*"
-        },
-        {
-          "url": "https://api.orthiclabs.com/*"
-        }
-      ]
-    }
+    "allow-open-html-devtools"
   ]
 }

@@ -62,7 +62,6 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 tauri-plugin-updater = "2.14.0"
 tauri-plugin-process = "2.4.0"
-tauri-plugin-http = "2.8.3"
 # Bundled SQLite (no SQLCipher → no Strawberry Perl needed). Synchronous, fits command handlers.
 rightkit-db = { version = "=0.5.2", features = ["bundled", "statement-cache"] }
 # Atomic document saves (temp file beside the target, then rename).
@@ -86,7 +85,6 @@ rightkit-device = { version = "=0.4.0", features = ["credentials"] }
 rightkit-credentials = "=0.4.2"
 # Hex encoding of the markdown asset token (lowercase, same output as the former local formatter).
 rightkit-crypto = "=0.1.0"
-# Shared blocking HTTP client for the license refresh call (timeouts, bounded body, no retries).
 # OS-native OCR for scanned PDFs (Apple Vision / Windows.Media.Ocr), published by RightKit. Native
 # only: no ONNX fallback, no models. ViewRight deliberately ships no PP-OCR fallback (~83 MB).
 rightkit-ocr = { version = "=0.2.3", default-features = false, features = ["native"] }
