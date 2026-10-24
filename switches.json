@@ -88,7 +88,7 @@
       "channel": "frontend",
       "compiledOut": "cfg:debug_assertions",
       "anchor": "src/main.tsx:28",
-      "note": "Browser-QA fixture build (`browserQa*` modules, `__viewright*` globals; the app forbid list proves those names absent from the binary). Also read at vite.config.ts:112. Set only by the browser-QA scripts. In a production build the DEV half is a literal false and the flag is unset, so the QA branches are dead code."
+      "note": "Browser-QA fixture build (`browserQa*` modules, `__viewright*` globals; the app forbid list proves those names absent from the binary). Also read at vite.config.ts:113. Set only by the browser-QA scripts. In a production build the DEV half is a literal false and the flag is unset, so the QA branches are dead code."
     },
     {
       "name": "VITE_VR_CORPUS_DIR",
@@ -279,7 +279,7 @@
       "class": "S6",
       "channel": "env",
       "valueType": "int",
-      "anchor": "vite.config.ts:111",
+      "anchor": "vite.config.ts:112",
       "note": "Dev-server port. vite.config.ts is a build input, not part of the bundle."
     },
     {
@@ -287,7 +287,7 @@
       "class": "S6",
       "channel": "env",
       "valueType": "int",
-      "anchor": "vite.config.ts:111",
+      "anchor": "vite.config.ts:112",
       "note": "Dev-server port chosen by scripts/dev-tauri.mjs. Dev only."
     },
     {
