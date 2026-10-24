@@ -181,12 +181,32 @@
       "expires": "2026-11-30"
     },
     {
+      "capability": "safe-filesystem",
+      "package": "rightkit-fs",
+      "path": "src-tauri/src/commands/explorer.rs",
+      "reason": "Known-folder block of the Explorer Locations: dirs::desktop_dir, document_dir and download_dir (with the conventional-subfolder fallback and the isolated-home guard); rightkit-fs 0.4.7 has no user_dirs desktop/documents/downloads set, the same gap as the home folder entry above. The rest of explorer.rs (locations, listings, grants, watches) is product. See docs/rightkit-exceptions/M6.md#b2-home-folder-kept.",
+      "owner": "viewright",
+      "date": "2026-10-24",
+      "issue": "bogusyogi/rightkit#765",
+      "expires": "2026-11-30"
+    },
+    {
       "capability": "settings-ui",
       "package": "@rightkit/settings-ui",
       "path": "src/settings/settings.tsx",
       "reason": "Synchronous boot cache over the async SettingsBackend (readBootCache/writeBootCache seed the first paint and the empty-store migration); settings-ui has no hydrated synchronous store. See docs/rightkit-exceptions/M10.md#m10-boot-cache.",
       "owner": "viewright",
       "date": "2026-10-19",
+      "issue": "bogusyogi/rightkit#988",
+      "expires": "2026-11-30"
+    },
+    {
+      "capability": "settings-ui",
+      "package": "@rightkit/settings-ui",
+      "path": "public/boot.js",
+      "reason": "Pre-bundle half of the boot cache: reads vr.lastInk (written by src/settings/settings.tsx) into --vr-boot-bg before any bundle runs and shows the hidden main window early through the Tauri bridge; settings-ui has no hydrated synchronous store a pre-bundle script can read, and no published script shows the window early. Which ink the preset registry writes stays product. See docs/rightkit-exceptions/M10.md#m10-boot-cache.",
+      "owner": "viewright",
+      "date": "2026-10-24",
       "issue": "bogusyogi/rightkit#988",
       "expires": "2026-11-30"
     },
