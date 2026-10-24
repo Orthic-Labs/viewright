@@ -17,7 +17,7 @@ path = "src/main.rs"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
-rightkit-fs = { version = "=0.4.6", default-features = false }
+rightkit-fs = { version = "=0.4.7", default-features = false }
 
 [features]
 # Benchmark builds keep devUrl hot reload but must own their process instead of handing fixture
@@ -30,7 +30,7 @@ dev-native = ["dep:tauri-plugin-wdio-webdriver"]
 # native QA run drives the real bundle and never depends on someone having a dev server up.
 # `rightkit-daemon/test-mode` makes the harness launch (activation + bound root from rightkit-qa) a validated
 # test run that resolves every store under `<root>/shared/apps/ViewRightDev`; a partial pair refuses to start.
-qa-native = ["dep:tauri-plugin-wdio-webdriver", "dep:rightkit-qa", "rightkit-qa/control", "tauri/custom-protocol", "rightkit-tauri-shell/qa-probes", "rightkit-daemon/test-mode"]
+qa-native = ["dep:tauri-plugin-wdio-webdriver", "dep:rightkit-qa", "rightkit-qa/control", "tauri/custom-protocol", "rightkit-tauri-shell/qa-probes", "rightkit-fs/test-mode", "rightkit-daemon/test-mode"]
 # Test-control surface (rightkit-qa `control` server, QA data-dir keys, QA control commands) for DEV builds only.
 # the right-release releaseSwitches scan (right-release.config.mjs) proves its absence from release binaries.
 # Deliberately NOT `rightkit-tauri-shell/qa-probes`: the shell refuses that feature without debug assertions, and
@@ -68,7 +68,7 @@ rightkit-db = { version = "=0.5.2", features = ["bundled", "statement-cache"] }
 # Atomic document saves (temp file beside the target, then rename).
 # Real user folders (home, desktop, documents, downloads); rightkit-fs AppDirs covers app roots only (rightkit#765 verdict).
 dirs = "7.0.0"
-rightkit-fs = { version = "=0.4.6", default-features = false, features = ["fs", "digest", "app-dirs", "lock"] }
+rightkit-fs = { version = "=0.4.7", default-features = false, features = ["fs", "digest", "app-dirs", "lock"] }
 # Panic capture: the shared hook hands each redacted report to ViewRight's diagnostics log.
 rightkit-crash = { version = "=0.3.6", default-features = false, features = ["window-errors"] }
 # File watching; ViewRight keeps its own debounce/filter policy over the re-exported notify.

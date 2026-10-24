@@ -4241,9 +4241,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-fs"
-version = "0.4.6"
+version = "0.4.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8e901f915725e211a7acb5b4dfc99799adc03c3682ddb89a10e996e9d816efea"
+checksum = "65534c2f90c2cc8d218c249edd5410a2216d2682d74bf92e42f4980d050b81d1"
 dependencies = [
  "libc",
  "serde",
