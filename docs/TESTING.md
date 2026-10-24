@@ -9,7 +9,7 @@ Delete superseded cases after replacement workflows pass. Record exact deleted f
 ## Commands
 
 - `pnpm test:edge`: isolated suite, approved exceptions only.
-- `pnpm test:e2e`: runs under `rightkit storage run --app viewright`, so QA builds, logs & screenshots land in the managed `RIGHTKIT_RUN_ROOT` (RightKit storage governance; `VIEWRIGHT_QA_ARTIFACT_DIR` still overrides). Sequential subprocess CLI, real HTTP checkout handler & hidden browser workflows. `toolbar-popovers` checks toolbar, status & popover geometry across formats & widths.
+- `pnpm test:e2e`: runs under `rustright storage run --app viewright`, so QA builds, logs & screenshots land in the managed `RIGHTKIT_RUN_ROOT` (RightKit storage governance; `VIEWRIGHT_QA_ARTIFACT_DIR` still overrides). Sequential subprocess CLI, real HTTP checkout handler & hidden browser workflows. `toolbar-popovers` checks toolbar, status & popover geometry across formats & widths.
 - `pnpm test`: both suites, failing on any unsuccessful stage.
 - `pnpm qa:functional:browser`: browser portfolio independently.
 - `pnpm qa:visual:browser`: same portfolio with screenshots (`--visual` or `VIEWRIGHT_QA_VISUAL=1`). Screenshots are off by default; visual runs are for `audit-visual` only, never success evidence. `pnpm qa:shot` & `pnpm qa:shot:win` are visual commands for audit-visual only.
@@ -82,7 +82,7 @@ Deleted isolated Rust case: `src-tauri/src/watcher.rs` `revoked_grant_is_not_aut
 ## Real-app PDF edit scenario (`pnpm qa:native`)
 
 `src-tauri/qa-e2e/tests/pdf_edit.rs` (own cargo workspace, `rightkit-qa`; the app links the same crate with its dev-only `control` feature, same shape as Pulse's `hub/qa-e2e`) launches the debug `qa-native` ViewRight hidden with a copy of the tracked fixture `src-tauri/qa-e2e/fixtures/proof-text-50page.pdf` queued through `RIGHTKIT_VIEWRIGHT_QA_OPEN`, accepts the legal gate, replaces one text run with a variant the engine accepts and adds "QA ADDED TEXT" on page 1 with real input, saves with Cmd/Ctrl+S, and asserts on the saved file with `rightkit_pdf::inspect::page_graph_from_bytes` (text, `%PDF`, new SHA-256).
-- macOS: run from the login session: `pnpm qa:native pdf_edit` (builds `qa-native` and the test through `rightkit cargo`, then executes the test binary directly; `rightkit cargo test` would lose the GUI session).
+- macOS: run from the login session: `pnpm qa:native pdf_edit` (builds `qa-native` and the test through `rustright cargo`, then executes the test binary directly; `rustright cargo test` would lose the GUI session).
 - Windows: same two builds from Git Bash, or build by hand and set `VIEWRIGHT_QA_BIN` to `viewright.exe`; run from an interactive session until hidden WebView2 from SSH is proven.
 - Evidence: hashes in the rightkit-qa scenario evidence directory; a failure adds last page errors and the app log tail. Screenshots only with `VIEWRIGHT_QA_VISUAL=1`.
 - This exercises a debug `qa-native` build, not the installed package; installed-app acceptance stays separate.

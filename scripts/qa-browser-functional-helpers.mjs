@@ -24,7 +24,7 @@ const HANG_PROBE_MS = 2_000;
 
 /**
  * Root for a QA artifact folder. An explicit VIEWRIGHT_QA_ARTIFACT_DIR wins; inside a
- * `rightkit storage run` the managed RIGHTKIT_RUN_ROOT holds it (RightKit storage governance);
+ * `rustright storage run` the managed RIGHTKIT_RUN_ROOT holds it (RightKit storage governance);
  * otherwise the legacy repo-local default.
  */
 export function qaArtifactDir(name = "qa-functional") {

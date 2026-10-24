@@ -20,7 +20,7 @@
       "capability": "desktop-shell",
       "package": "rightkit-tauri-shell",
       "path": "src-tauri/src/lib.rs",
-      "reason": "on_window_event drag-drop routing; shell handles no DragDrop. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b3-window-drag-drop",
+      "reason": "on_window_event drag-drop routing; shell 0.6.0 handles no DragDrop and four more apps handle drops themselves. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b3-window-drag-drop",
       "owner": "viewright",
       "date": "2026-10-19"
     },
@@ -28,7 +28,7 @@
       "capability": "desktop-shell",
       "package": "rightkit-tauri-shell",
       "path": "src-tauri/src/commands/external.rs",
-      "reason": "Broker-checked reveal command; shell exposes no reveal command. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b4-reveal-in-file-explorer",
+      "reason": "Broker-checked reveal command (`reveal_in_file_explorer`; the file also holds `edit_image_external`); shell 0.6.0 exposes no reveal command and three more apps keep their own. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b4-reveal-in-file-explorer",
       "owner": "viewright",
       "date": "2026-10-19"
     },
@@ -52,7 +52,7 @@
       "capability": "desktop-shell",
       "package": "rightkit-tauri-shell",
       "path": "src-tauri/src/commands/settings.rs",
-      "reason": "settings_get/settings_set over ViewRight's settings row; app-specific. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b6c-settings-commands",
+      "reason": "settings_get/settings_set over ViewRight's settings Document plus the explorer-record document. The shell host-services settings bridge (rightkit_settings_*, pinned 0.5.1) and @rightkit/settings-ui/shell-adapter cover the settings document: ADOPT pending; the explorer record stays app code. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#b6c-settings-commands",
       "owner": "viewright",
       "date": "2026-10-19"
     },
@@ -115,14 +115,6 @@
     {
       "capability": "desktop-shell",
       "package": "rightkit-tauri-shell",
-      "path": "src-tauri/src/commands/print.rs",
-      "reason": "WebView2 ShowPrintUI browser print preview; shell has no print. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#m1-print-current-webview",
-      "owner": "viewright",
-      "date": "2026-10-19"
-    },
-    {
-      "capability": "desktop-shell",
-      "package": "rightkit-tauri-shell",
       "path": "src-tauri/src/preview_protocol.rs",
       "reason": "viewright-preview:// token store with per-kind CSP; shell registers only its own stream/site schemes. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#m1-preview-protocol",
       "owner": "viewright",
@@ -140,7 +132,7 @@
       "capability": "logging",
       "package": "rightkit-logs",
       "path": "src-tauri/src/logs.rs",
-      "reason": "Log commands adopted from rightkit-tauri-shell 0.5.0 (app wrappers deleted). Residue: shell LogsRuntime::clear does not drain queued writes first or keep the log on flush failure (register A525). Four points: docs/rightkit-exceptions/M15.md#b1-logs-commands",
+      "reason": "Log commands adopted from rightkit-tauri-shell (app wrappers deleted). Residue: shell LogsRuntime::clear does not drain queued writes first or keep the log on flush failure, still true in 0.6.0 (register A525). Four points: docs/rightkit-exceptions/M15.md#b1-logs-commands",
       "owner": "viewright",
       "date": "2026-10-23"
     },
@@ -148,7 +140,7 @@
       "capability": "http-client",
       "package": "rightkit-http",
       "path": "src/state/updateLicense.ts",
-      "reason": "Webview fetch for the @rightkit/license SDK; rightkit-http is Rust-only. Four points: docs/rightkit-exceptions/M17.md#b1-webview-fetch",
+      "reason": "Webview fetch of the release status through tauri-plugin-http; shell 0.6.0 `rightkit_update_release_status` with @rightkit/app-update 0.4.2 now covers it (ADOPT pending the pin bumps and QA stub moves). Four points: docs/rightkit-exceptions/M17.md#b1-webview-fetch",
       "owner": "viewright",
       "date": "2026-10-19"
     },
@@ -157,14 +149,6 @@
       "package": "@rightkit/legal",
       "path": "src/state/legal.ts",
       "reason": "Manifest-to-link projection with short titles and role exclusion; no published projection. Four points: docs/rightkit-exceptions/M14.md#m14-manifest-link-mapping",
-      "owner": "viewright",
-      "date": "2026-10-19"
-    },
-    {
-      "capability": "app-updates",
-      "package": "@rightkit/app-update",
-      "path": "src/state/persistedCheckCache.ts",
-      "reason": "Persisted last-known-good update check; createCheckGate is in-memory. Four points: docs/rightkit-exceptions/M18.md#m18-update-check-lkg-cache",
       "owner": "viewright",
       "date": "2026-10-19"
     },
@@ -180,7 +164,7 @@
       "capability": "qa",
       "package": "rightkit-qa",
       "path": "src-tauri/qa-e2e/tests/common/mod.rs",
-      "reason": "accept_legal_gate: rightkit-qa 0.7.1 has no legal-gate helper. Four points: docs/rightkit-exceptions/M20.md#b1-legal-gate",
+      "reason": "accept_legal_gate: rightkit-qa 0.8.0 has no legal-gate helper and four apps script the same gate. Four points: docs/rightkit-exceptions/M20.md#b1-legal-gate",
       "owner": "viewright",
       "date": "2026-10-19"
     },
@@ -188,7 +172,7 @@
       "capability": "qa",
       "package": "rightkit-qa",
       "path": "src-tauri/qa-e2e/tests/common/mod.rs",
-      "reason": "Scroll-into-view and path-suffix click in a virtualized tree; Control::click_until is selector-only. Four points: docs/rightkit-exceptions/M20.md#b2-scroll-and-suffix-click",
+      "reason": "Scroll-into-view and path-suffix click in a virtualized tree; Control::click_until is selector-only (rightkit-qa 0.8.0). Four points: docs/rightkit-exceptions/M20.md#b2-scroll-and-suffix-click",
       "owner": "viewright",
       "date": "2026-10-19"
     },
@@ -196,25 +180,9 @@
       "capability": "qa",
       "package": "@rightkit/qa",
       "path": "scripts/qa-browser-functional-helpers.mjs",
-      "reason": "CDP gaps in @rightkit/qa 0.5.1 (dialogs, Fetch, evaluateOnNewDocument handle, heap, wheel, insertText, permissions, media). Four points: docs/rightkit-exceptions/M20.md#b3-cdp-gaps-in-browser-qa",
+      "reason": "CDP gaps in @rightkit/qa 0.6.1 (dialogs, Fetch, evaluateOnNewDocument handle, heap, wheel with modifiers, selector-less insertText, permissions, media). Four points: docs/rightkit-exceptions/M20.md#b3-cdp-gaps-in-browser-qa",
       "owner": "viewright",
       "date": "2026-10-19"
-    },
-    {
-      "capability": "M10",
-      "package": "rightkit-app-settings",
-      "path": "src-tauri/src/commands/settings.rs",
-      "reason": "SQLite rollback copy and explorer-key branches until read-back verification. Four points: docs/rightkit-exceptions/M10.md#m10-sqlite-rollback-copy",
-      "owner": "viewright",
-      "date": "2026-10-19"
-    },
-    {
-      "capability": "M11",
-      "package": "rightkit-credentials",
-      "path": "src-tauri/src/license_host.rs",
-      "reason": "Ephemeral backend for dev-control builds. Four points: docs/rightkit-exceptions/M11.md#b4-ephemeral-back-end",
-      "owner": "viewright",
-      "date": "2026-10-23"
     },
     {
       "capability": "M11",
@@ -228,7 +196,7 @@
       "capability": "M12",
       "package": "@rightkit/settings-ui",
       "path": "src/settings/sections/UpdateLicenseBlock.tsx",
-      "reason": "licenseSection (settings-ui 0.7.0, LicenseView) adopted. Residue only: async client wrapper (key trim), non-Pro \"updates not included\" notice, loading and disabled-build gate, native change re-read. Four points: docs/rightkit-exceptions/M12.md#m12-update-license-block",
+      "reason": "licenseSection (settings-ui 0.7.0, LicenseView) adopted. Residue only: lazy async client wrapper (key trim), non-Pro \"updates not included\" notice, loading and disabled-build gate, native change re-read. Four points: docs/rightkit-exceptions/M12.md#m12-update-license-block",
       "owner": "viewright",
       "date": "2026-10-23"
     },
@@ -252,7 +220,7 @@
       "capability": "titlebar-tabs",
       "package": "@rightkit/react-shell",
       "path": "src/app/tabs/TabStrip.tsx",
-      "reason": "No tab component in react-shell 0.7.1. Four points: docs/rightkit-exceptions/M2.md#m2-tab-strip",
+      "reason": "No tab component in react-shell 0.7.2 (tablist roles hand-built by scraperight and CutRight too). Four points: docs/rightkit-exceptions/M2.md#m2-tab-strip",
       "owner": "viewright",
       "date": "2026-10-19"
     },
@@ -260,7 +228,7 @@
       "capability": "titlebar-tabs",
       "package": "@rightkit/react-shell",
       "path": "src/app/tabs/TabOverview.tsx",
-      "reason": "Tab overview card list; no tab component. Four points: docs/rightkit-exceptions/M2.md#m2-tab-strip",
+      "reason": "Tab overview card list (search, type chips, bulk close); ViewRight-only product feature. Four points: docs/rightkit-exceptions/M2.md#m2-tab-overview",
       "owner": "viewright",
       "date": "2026-10-19"
     },
@@ -292,7 +260,7 @@
       "capability": "platform",
       "package": "@rightkit/platform-ui",
       "path": "src/platform.ts",
-      "reason": "Dev-only ?qaPlatform override; the /qa entry ships QA code in release. Four points: docs/rightkit-exceptions/M2.md#m2-platform-qa-override",
+      "reason": "Dev and browser-QA ?qaPlatform override; the published /qa getPlatform reaches only its importers while library components read the main-entry getPlatform. Four points: docs/rightkit-exceptions/M2.md#m2-platform-qa-override",
       "owner": "viewright",
       "date": "2026-10-19"
     },
@@ -300,7 +268,7 @@
       "capability": "M6",
       "package": "rightkit-daemon",
       "path": "src-tauri/src/app_paths.rs",
-      "reason": "Isolated cache dir for test/QA runs; daemon has no cache area. Four points: docs/rightkit-exceptions/M6.md#b1-cache-directory-kept-narrowed",
+      "reason": "Isolated cache dir for test/QA runs (resolver passed to the shell's ensure_http_cache_dir_with); exists only while tauri-plugin-http is registered. Four points: docs/rightkit-exceptions/M6.md#b1-cache-directory-kept-narrowed",
       "owner": "viewright",
       "date": "2026-10-19"
     },
@@ -309,14 +277,6 @@
       "package": "rightkit-daemon",
       "path": "src-tauri/src/app_paths.rs",
       "reason": "Sidebar home folder, isolated under test; mode has no home concept. Four points: docs/rightkit-exceptions/M6.md#b2-home-folder-kept",
-      "owner": "viewright",
-      "date": "2026-10-19"
-    },
-    {
-      "capability": "M8",
-      "package": "rightkit-fs",
-      "path": "src-tauri/src/documents.rs",
-      "reason": "In-process keyed save lock; FileLock is cross-process file-based. Four points: docs/rightkit-exceptions/M8.md#b1-in-process-save-lock-kept",
       "owner": "viewright",
       "date": "2026-10-19"
     },
@@ -367,6 +327,22 @@
       "reason": "Anchored panels (tab overview, Aa) must stay open while their own content scrolls; published Popover always dismisses on scroll and resize (popover.js:20). Four points: docs/rightkit-exceptions/M2.md#m2-anchored-panels",
       "owner": "viewright",
       "date": "2026-10-19"
+    },
+    {
+      "capability": "desktop-shell",
+      "package": "rightkit-tauri-shell",
+      "path": "src-tauri/src/external_navigation.rs",
+      "reason": "Link clicks in the sandboxed HTML preview go through a broker host and only the shell NavPolicy hook can act on them; ViewRight installs lifecycle_plugin(), which cannot enable the navigation module. Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#m1-external-navigation",
+      "owner": "viewright",
+      "date": "2026-10-24"
+    },
+    {
+      "capability": "desktop-shell",
+      "package": "rightkit-tauri-shell",
+      "path": "src-tauri/src/html_devtools.rs",
+      "reason": "DevTools for the opened HTML document in a separate content window (decision D2); needed by ViewRight only, so it stays in ViewRight and goes neither into RightKit nor the Tauri shell (the shell already owns ContentOnly, ContentWebview and open_content_devtools). Four points (need, why published API cannot, other apps, proof): see docs/rightkit-exceptions/M1.md#m1-html-devtools",
+      "owner": "viewright",
+      "date": "2026-10-24"
     }
   ]
 }

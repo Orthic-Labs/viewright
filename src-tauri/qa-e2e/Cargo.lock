@@ -665,9 +665,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-child-process"
-version = "0.5.5"
+version = "0.5.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0a722f6bfb7c34811c877c2a1abbdccea9ac944b4c16a569b881219e46fdc174"
+checksum = "ed35d3576ea81808f548e345b0cb51a76e9ef0b16bf39b43da1dbf8355aa4193"
 dependencies = [
  "libc",
  "windows",
@@ -734,9 +734,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-qa"
-version = "0.8.0"
+version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "69529bfbc4c997a286100202fa2561a5e5e05d9f44a96628b2f7d615745f03cf"
+checksum = "9bab54840643795c8d33e706069e82555c35da1d887de861b2e2731753fae58f"
 dependencies = [
  "getrandom",
  "png",

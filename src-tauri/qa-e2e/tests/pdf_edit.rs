@@ -7,7 +7,7 @@
 //!
 //! Run from the user's login session (macOS: the launcher needs a GUI session for `open`), via
 //! `pnpm qa:native` (see scripts/qa-native.sh), or by hand:
-//!   rightkit cargo build --manifest-path src-tauri/Cargo.toml --features qa-native
+//!   rustright cargo build --manifest-path src-tauri/Cargo.toml --features qa-native
 //!   VIEWRIGHT_QA_BIN=<that viewright binary> <test binary of src-tauri/qa-e2e, run directly>
 //! The app binary is `$VIEWRIGHT_QA_BIN`, else `viewright[.exe]` next to the test executable's
 //! `deps/` directory. Evidence (hashes; screenshots only with VIEWRIGHT_QA_VISUAL=1) lands in the scenario evidence directory.
