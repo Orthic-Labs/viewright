@@ -5,6 +5,7 @@ import type { Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { formatModuleGraph } from "./scripts/lib/formatModuleGraphPlugin.mjs";
+import { BROWSER_QA_RESOLVE_CONDITIONS } from "./scripts/lib/browserQaResolve.mjs";
 
 const packageJson = JSON.parse(
   readFileSync(fileURLToPath(new URL("./package.json", import.meta.url)), "utf8"),
@@ -178,8 +179,9 @@ export default defineConfig({
     alias: {
       stream: BROWSER_STREAM_SHIM,
     },
-    // @rightkit/license/testing only exports under "development"; QA builds alone resolve it.
-    ...(browserQaMode ? { conditions: ["development", "module", "browser", "import"] } : {}),
+    // @rightkit/license/testing only exports under its development condition; QA builds alone resolve
+    // it (the list lives in scripts/lib/browserQaResolve.mjs, so no release build config names it).
+    ...(browserQaMode ? { conditions: BROWSER_QA_RESOLVE_CONDITIONS } : {}),
   },
   optimizeDeps: browserQaMode
     ? {
