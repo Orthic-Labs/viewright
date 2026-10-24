@@ -906,7 +906,6 @@ async function withNativeIpc(
   navigate,
   {
     responses = {},
-    http = [],
     expectedErrors = [],
     settings = {},
     storage = {},
@@ -928,7 +927,6 @@ async function withNativeIpc(
     // The native settings document the host serves (revision 0), merged and compare-and-swapped
     // by the host's settings_get / settings_set like the native store.
     settings: nativeDocument === undefined ? {} : { [SETTINGS_KEY]: nativeDocument },
-    http,
     expectedErrors,
     streams: false,
     localStorage: {
