@@ -46,7 +46,7 @@ tauri = { version = "2.12.4", features = ["devtools"] }
 tauri-plugin-wdio-webdriver = { version = "1.5.0", optional = true }
 # Debug-only in-app control server for real-app QA (`rightkit-qa`, see qa-e2e/). Compiled only with
 # `qa-native` (itself barred from release builds); wv2-0_39 matches Tauri 2.12 / wry 0.57.
-rightkit-qa = { version = "=0.8.0", optional = true, default-features = false, features = ["control", "wv2-0_39"] }
+rightkit-qa = { version = "=0.9.0", optional = true, default-features = false, features = ["control", "wv2-0_39"] }
 tauri-plugin-dialog = "2.8.3"
 # Faithful legacy-encoding decode/encode (Gecko's encoding library) + chardetng (Firefox's detector).
 # Pure Rust, no system deps — keeps the Defender/SmartScreen posture clean. Used to decode
@@ -79,7 +79,7 @@ rightkit-logs = "=0.3.5"
 rightkit-app-settings = "=0.3.0"
 rightkit-daemon = "=0.4.0"
 rightkit-license = { version = "=0.2.4", features = ["client", "update-auth"] }
-rightkit-child-process = "=0.5.5"
+rightkit-child-process = "=0.5.6"
 rightkit-device = { version = "=0.4.0", features = ["credentials"] }
 # OS credential store (Keychain / Credential Manager) for the update license, device id and license
 # clock. Namespaces keep the existing item service names and Windows target format.
