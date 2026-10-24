@@ -7,7 +7,7 @@
 //!
 //! * the device id source over ViewRight's keychain slot,
 //! * the keychain namespaces, public key, hosts and updater settings,
-//! * the ephemeral back end of dev-control and test builds (M11 b4).
+//! * when the published in-memory credential guard applies (debug and test builds).
 //!
 //! Tokens, keys and the updater endpoint never cross IPC: the renderer asks and is told.
 
@@ -15,9 +15,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
-#[cfg(vr_stores_ephemeral)]
-use rightkit_credentials::MemoryBackend;
-use rightkit_credentials::{Backend, Config, Namespace, Store};
+use rightkit_credentials::{Config, GuardMode, Namespace, Store};
 use rightkit_device::{credentials::CredentialStore, DeviceService};
 use rightkit_license::{
     DeviceIdError, DeviceIdSource, LicenseClient, LicenseClientConfig,
@@ -65,50 +63,36 @@ const LICENSE_PUBKEY: [u8; 32] = [
     178, 181, 213, 156, 30, 40, 21, 167, 77, 93, 34,
 ];
 
-/// The back end override for this process: `None` selects the OS credential store, `Some` the
-/// process-wide in-memory back end.
+/// Whether this process keeps its credentials in the published in-memory store instead of the OS
+/// credential store (`rightkit_credentials::GuardMode::Memory`, a debug-assertions capability that
+/// resolves to `Deny` in a release build).
 ///
-/// Release builds compile only the keychain. Debug and legacy automation builds compile only the
-/// in-memory back end. A `dev-control` build compiles both and `app_paths::is_test_run` chooses per
-/// call from the decision made at start: the real keychain unless the process runs in test mode.
-fn memory_backend() -> Option<Arc<dyn Backend>> {
-    #[cfg(all(vr_stores_keychain, vr_stores_ephemeral))]
-    {
-        // A unit-test binary always takes the in-memory side, so it can never reach the keychain.
-        if cfg!(test) || crate::app_paths::is_test_run() {
-            Some(MemoryBackend::process_wide() as Arc<dyn Backend>)
-        } else {
-            None
-        }
+/// Unit tests always do, so they can never reach the keychain. A `dev-control` build chooses at run
+/// time: memory only when `app_paths::is_test_run` says the process runs in test mode, the real
+/// keychain otherwise. Every other debug build (`tauri dev`, the legacy automation features) is
+/// memory-only; release builds use the keychain.
+fn ephemeral_store() -> bool {
+    if cfg!(test) {
+        return true;
     }
-    #[cfg(all(vr_stores_keychain, not(vr_stores_ephemeral)))]
-    {
-        None
-    }
-    #[cfg(all(not(vr_stores_keychain), vr_stores_ephemeral))]
-    {
-        Some(MemoryBackend::process_wide() as Arc<dyn Backend>)
-    }
-    #[cfg(not(any(vr_stores_keychain, vr_stores_ephemeral)))]
-    {
-        None
+    if cfg!(test_mode_enabled) {
+        crate::app_paths::is_test_run()
+    } else {
+        cfg!(debug_assertions)
     }
 }
 
 /// The credential store for one frozen ViewRight service name. Windows items keep the
 /// `{account}.{service}` target the previous `keyring` backend wrote, so existing entries read in
-/// place. The only app logic here is the ephemeral back end of dev-control and test builds
-/// (docs/rightkit-exceptions/M11.md#b4-ephemeral-back-end).
+/// place. The only app logic here is choosing when the published in-memory guard applies
+/// (`ephemeral_store`).
 ///
 /// The store is interactive: the licence client reads under its own lock, so a macOS Keychain
 /// prompt is answered there (PRE-RELEASE GATE: prompt behaviour on unsigned macOS builds).
 fn license_store(service: &str) -> Result<Store, String> {
     let namespace = Namespace::new(service)
         .map_err(|error| format!("could not open secure storage for {service}: {error}"))?;
-    let mut config = Config::new(namespace);
-    if let Some(backend) = memory_backend() {
-        config = config.backend(backend);
-    }
+    let config = Config::new(namespace).guard_when(ephemeral_store(), GuardMode::Memory);
     Ok(Store::open(config).interactive())
 }
 
@@ -308,8 +292,8 @@ mod tests {
         assert!(update_auth_config().is_ok());
     }
 
-    /// Only builds with the in-memory back end may run this: it must never reach the OS store.
-    #[cfg(vr_stores_ephemeral)]
+    /// Only builds with the in-memory guard may run this: it must never reach the OS store.
+    #[cfg(debug_assertions)]
     #[test]
     fn device_source_is_stable_and_hashes_the_bare_id() {
         let source = ViewRightDevice::new();
