@@ -22,14 +22,13 @@ use std::time::Duration;
 use rightkit_credentials::{Config, GuardMode, Namespace, Store};
 use rightkit_device::{credentials::CredentialStore, DeviceService};
 use rightkit_license::{
-    DeviceIdError, DeviceIdSource, LicenseClient, LicenseClientConfig,
-    LicenseRequirement, LicenseSetup, UpdateAuthConfig, UpdateAuthProvider,
+    DeviceIdError, DeviceIdSource, LicenseClient, LicenseClientConfig, LicenseRequirement,
+    LicenseSetup, UpdateAuthConfig, UpdateAuthProvider,
 };
 use rightkit_tauri_shell::host::{HostServicesBuilder, ServiceTrust};
 use rightkit_tauri_shell::update::{
     LicenseAuthority, TauriUpdateConfig, TauriUpdateTransport, UpdateHost, UpdatePolicy,
 };
-
 
 /// The licence record keeps the item ViewRight has always used: service `cc.viewright.updates`,
 /// account `activation`.
@@ -111,7 +110,9 @@ struct ViewRightDevice {
 
 impl ViewRightDevice {
     fn new() -> Self {
-        Self { id: OnceLock::new() }
+        Self {
+            id: OnceLock::new(),
+        }
     }
 }
 
@@ -240,11 +241,9 @@ fn build(app: &tauri::AppHandle) -> Result<(LicenseClient, UpdateHost), String> 
 /// typed `unsupported` error and the app still runs as a free install.
 pub fn register(builder: HostServicesBuilder, app: &tauri::AppHandle) -> HostServicesBuilder {
     match build(app) {
-        Ok((client, update)) => {
-            builder
-                .license_client(ServiceTrust::for_labels(WINDOWS), client)
-                .update(ServiceTrust::for_labels(WINDOWS), update)
-        }
+        Ok((client, update)) => builder
+            .license_client(ServiceTrust::for_labels(WINDOWS), client)
+            .update(ServiceTrust::for_labels(WINDOWS), update),
         Err(error) => {
             crate::logs::record_detail(
                 "license_host_unavailable",
@@ -300,7 +299,10 @@ mod tests {
         } else {
             "windows"
         };
-        assert_eq!(status.query(), Some(format!("platform={platform}").as_str()));
+        assert_eq!(
+            status.query(),
+            Some(format!("platform={platform}").as_str())
+        );
     }
 
     /// Only builds with the in-memory guard may run this: it must never reach the OS store.
