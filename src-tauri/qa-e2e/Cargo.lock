@@ -656,9 +656,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-automation"
-version = "0.6.0"
+version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9bd96926b473584e2c1396d808c9fb54973cb7e1665ee06d62739b484c99dafc"
+checksum = "157af01f8f34e38dc50901e558c09c5c47380de43cde6d46a28d28cd75e615c0"
 dependencies = [
  "windows",
 ]
