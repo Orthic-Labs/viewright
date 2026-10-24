@@ -1,9 +1,13 @@
 {
   "profile": "desktop",
   "notApplicable": {
-    "M3": "ViewRight runs no engine child process and keeps no restart-surviving jobs: document opens, saves, exports and OCR run in-process on the Tauri runtime. Reveal and open-with go through rightkit-child-process (M5).",
-    "M4": "ViewRight runs no engine child process and keeps no restart-surviving jobs: document work is in-process and ends with the window.",
-    "M7": "ViewRight hosts and consumes no local service: no socket, pipe or loopback service, discovery or claim file, peer check, session secret, adopt-or-spawn, presence or subscribe stream. Single-instance arbitration is rightkit-tauri-shell, the OCR worker child is rightkit-ocr, and the QA control server is rightkit-qa. rightkit-daemon is a direct dependency only for M6 (AppRoot, mode::roots).",
-    "M22": "ViewRight has no agent surface: no MCP server, no agent control service and no daemon for rightkit-agent-tools to drive."
+    "M3": "ViewRight runs no engine child process and keeps no restart-surviving jobs: document opens, saves, exports and OCR run in-process on the Tauri runtime. Same ruling as appAmendments.ember.notApplicable.M3 in packages/release/ownership-mandatory-set.json (no engine child process, no restart-surviving jobs). Reveal and open-with go through rightkit-child-process (M5).",
+    "M4": "ViewRight runs no engine child process and keeps no restart-surviving jobs: document work is in-process and ends with the window. Same ruling as appAmendments.ember.notApplicable.M4 in packages/release/ownership-mandatory-set.json (no engine child process, no restart-surviving jobs).",
+    "M7": "ViewRight hosts and consumes no local service: no socket, pipe or loopback service, discovery or claim file, peer check, session secret, adopt-or-spawn, presence or subscribe stream. Same ruling as the no-local-service half of appAmendments.ember.notApplicable.M7 in packages/release/ownership-mandatory-set.json; M6 stays adopted here (rightkit-daemon AppRoot and mode::roots). Single-instance arbitration is rightkit-tauri-shell, the OCR worker child is rightkit-ocr, and the QA control server is rightkit-qa.",
+    "M22": "ViewRight has no agent surface: no MCP server, no agent control service and no daemon for rightkit-agent-tools to drive. Declared through the M22 applicability record below (role absent, applicabilityRecords.M22 in packages/release/ownership-mandatory-set.json); per-app ratification tracked in bogusyogi/rightkit#994."
+  },
+  "M22": {
+    "role": "absent",
+    "entrypoints": []
   }
 }
