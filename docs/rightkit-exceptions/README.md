@@ -8,7 +8,7 @@ explanation behind each entry: need, what the published owner lacks, other apps,
 
 An entry is deleted in the same commit that removes the app code it covers, when its issue ships.
 
-## In the ledger (23 entries on 2026-10-24)
+## In the ledger (24 entries on 2026-10-24)
 
 | Path | Owner | Issue | Section |
 |---|---|---|---|
@@ -29,6 +29,7 @@ An entry is deleted in the same commit that removes the app code it covers, when
 | `src/app/tabs/TabStrip.tsx` | @rightkit/react-shell | bogusyogi/rightkit#1060 | M2 tab-strip |
 | `src/documents/toolbarPrimitives.tsx` | @rightkit/react-shell | bogusyogi/rightkit#1061 | M2 format-toolbar-primitives |
 | `src/app/sidebar/SidebarPrimitives.tsx` | @rightkit/react-shell | bogusyogi/rightkit#1062 | M2 anchored-panels |
+| `src/app/sidebar/SidebarRail.tsx` (rail container and icon button) | @rightkit/react-shell | bogusyogi/rightkit#1087 | M2 sidebar-rail |
 | `src/platform.ts` | @rightkit/platform-ui | bogusyogi/rightkit#1063 | M2 platform-qa-override |
 | `src/settings/settings.tsx` (-rgb companions) | @rightkit/theme | bogusyogi/rightkit#1064 | M2 theme-rgb-channels |
 | `src/settings/settings.tsx` (boot cache) | @rightkit/settings-ui | bogusyogi/rightkit#988 | M10 boot-cache |
@@ -40,7 +41,7 @@ Removed with the code on 2026-10-24: the release-status fetch (`src/state/update
 ## Not in the ledger
 
 Under the placement rule (app-specific means product domain logic and product presentation only) product code is not
-an exception, so the 18 entries below were removed on 2026-10-24. The sections stay here as the record of why the
+an exception, so the 17 entries below were removed on 2026-10-24. The sections stay here as the record of why the
 published owners do not replace them. The Rust files below use RightKit owners for the mechanisms (path broker,
 `rightkit-file-watch`, `rightkit-pdf`, `rightkit-ocr`, `rightkit-db`); what is left is ViewRight's document and format
 model.
@@ -58,7 +59,6 @@ model.
 | M1 html-devtools | `src-tauri/src/html_devtools.rs` | Which document, window and command open DevTools for the interactive HTML preview; the mechanism is the shell's `DevToolsPolicy::ContentOnly` and `open_content_devtools`. |
 | M18 update-flow-adapter | `src/state/updateLicense.ts` (update flow) | ViewRight's update states: when the licence nudge shows, the manual-download fallback and the install-failed recovery, mapped from the owner's native client. |
 | M20 b2 | `src-tauri/qa-e2e/tests/common/mod.rs` (scroll and suffix click) | QA for ViewRight's 5001-row virtualized, path-keyed tree and path-suffix tabs. |
-| M2 sidebar-rail | `src/app/sidebar/SidebarRail.tsx` | Layout composition of ViewRight's collapsed rail (New, Recent, pins, Settings) over react-shell primitives. |
 | M2 sidebar-column | `src/app/Sidebar.tsx` | Layout and persistence of ViewRight's resizable, collapsible Pinned/Recent/Locations column. |
 | M2 tab-overview | `src/app/tabs/TabOverview.tsx` | Product behaviour of a multi-document viewer: open-document overview with search, type chips and bulk close. |
 | M2 tab-fuse-curves | `src/app/tabs/TabFuseCurves.tsx` | ViewRight's visual skin: the active tab joins the reader surface. |
