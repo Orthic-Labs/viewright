@@ -4,8 +4,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use rightkit_db::rusqlite::{self, Connection};
 use rightkit_db::{
-    DbError, DbOptions, Degraded, IntegrityCheck, MigrateOptions, Migration,
-    OpenOrDegrade, QuarantineStamp, RecoveryPolicy, SidecarPolicy, VersionStorage,
+    DbError, DbOptions, Degraded, IntegrityCheck, MigrateOptions, Migration, OpenOrDegrade,
+    QuarantineStamp, RecoveryPolicy, SidecarPolicy, VersionStorage,
 };
 use serde::Serialize;
 

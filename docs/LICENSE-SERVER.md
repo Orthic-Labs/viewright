@@ -11,9 +11,9 @@ free with all features; a paid key unlocks lifetime access to the signed update 
 |---|---|
 | Checkout | `https://store.viewright.cc/checkout?sku=...` |
 | License activation | `https://viewright.cc/v1/licenses/activate` |
-| App updater manifest | `https://api.orthiclabs.com/v1/apps/viewright/releases/latest.json?platform={{target}}` (`src-tauri/tauri.conf.json:41`); `https://viewright.cc/releases/latest.json` is the legacy proxy |
+| App updater manifest | `https://api.orthiclabs.com/v1/apps/viewright/releases/latest.json?platform={{target}}` (the feed is built by the shell from the Right Suite API contract; `tauri.conf.json` carries only the updater public key); `https://viewright.cc/releases/latest.json` is the legacy proxy |
 | License refresh | `https://viewright.cc/v1/licenses/refresh` (`src-tauri/src/commands/license.rs:40`) |
-| Release status | `https://api.orthiclabs.com/v1/apps/viewright/releases/status.json?platform=...` (`src/state/updateLicense.ts:112`) |
+| Release status | `https://api.orthiclabs.com/v1/apps/viewright/releases/status.json?platform=...` read by the shell update host (`rightkit_update_release_status`, `src-tauri/src/license_host.rs` `update_policy`; the host and path come from the Right Suite API contract) |
 | Commerce/admin API | `https://api.orthiclabs.com` |
 | Public installers | R2 bucket `rightapps-downloads` |
 | Private updater artifacts | R2 bucket `rightapps-updates` |

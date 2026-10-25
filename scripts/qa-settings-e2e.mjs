@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { publicInstallerUrl } from "@rightkit/app-update/suite-api";
 import {
   evaluate,
   evaluateJson,
@@ -26,8 +27,9 @@ const LICENSE_KEY = "vr.updateLicense.v1";
 const UPDATE_CACHE_KEY = "vr.updateCheck.v3";
 const SETTINGS = '[role="dialog"]';
 const ACTIVE = '[data-vr-pane-state="active"]';
-const R2 = "https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev";
-const WINDOWS_INSTALLER = `${R2}/viewright/installers/windows/current/ViewRight_x64-setup.exe`;
+// The public installer URL comes from the Right Suite contract through the owner, as the app's own
+// fallback does (src/state/updateLicense.ts).
+const WINDOWS_INSTALLER = publicInstallerUrl("viewright", "windows/current/ViewRight_x64-setup.exe");
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -425,16 +427,6 @@ export async function runMotionAndCaretSafety(cdp, navigate) {
 const STUBS = `
   window.__qaOpened = [];
   window.open = (url) => { window.__qaOpened.push(String(url)); return null; };
-  window.__qaFetches = [];
-  window.__qaRelease = null;
-  const realFetch = window.fetch.bind(window);
-  window.fetch = async (input, init) => {
-    const url = String(input?.url ?? input);
-    window.__qaFetches.push(url);
-    if (url.includes('/releases/status.json') && window.__qaRelease)
-      return new Response(JSON.stringify(window.__qaRelease), { status: 200, headers: { 'content-type': 'application/json' } });
-    return realFetch(input, init);
-  };
 `;
 
 async function loadWindowsSettings(cdp, ui, extra = {}) {
@@ -458,6 +450,36 @@ async function textPresent(cdp, label, text) {
 }
 
 const opened = (cdp) => evaluateJson(cdp, "opened urls", "window.__qaOpened");
+// Under the native host double the app opens links through rk_shell_open_external.
+const openedNative = (cdp) =>
+  evaluateJson(cdp, "opened urls (native)", "window.__nativeHost.external.map((entry) => entry.url)");
+
+// The release status is read by the native update host (rightkit_update_release_status). The native
+// update check is made to fail so the manual-download and licence-nudge paths run, as they do offline.
+// Runs `body` in the Windows About settings with `status` as the native release status.
+function withReleaseStatus(cdp, navigate, ui, status, body) {
+  return withNativeIpc(
+    cdp,
+    navigate,
+    {
+      responses: {
+        rightkit_update_check: { __error: { code: "network", message: "offline" } },
+        rightkit_update_release_status: status,
+      },
+      params: { qaPlatform: "windows", doc: "txt" },
+    },
+    async () => {
+      await mounted(cdp, "release status");
+      await openSettings(cdp, ui, "About");
+      await waitFor(
+        cdp,
+        "updates section ready",
+        `[...document.querySelectorAll('${SETTINGS} button')].some(b=>b.textContent.trim()==='Check for updates')`,
+      );
+      await body();
+    },
+  );
+}
 
 export async function runAboutUpdatesAndLicense(cdp, navigate) {
   const ui = workflowActions(cdp);
@@ -504,50 +526,56 @@ export async function runAboutUpdatesAndLicense(cdp, navigate) {
     receipts.buy = true;
 
     // A paid-only RightApps release shows the Pro nudge and never opens a public installer.
-    await loadWindowsSettings(cdp, ui);
-    await evaluate(
+    await withReleaseStatus(
       cdp,
-      "paid-only release",
-      `window.__qaRelease={schema:1,appKey:"viewright",platform:"windows",patchVersion:null,updateVersion:"0.2.0"}`,
-    );
-    await ui.button("Check for updates", SETTINGS);
-    await textPresent(cdp, "pro nudge", "An update license is required for this channel.");
-    same(await opened(cdp), [], "no installer opened for paid-only release");
-    assert(
-      !(await evaluateJson(
-        cdp,
-        "public installer button",
-        `[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Download installer')`,
-      )),
-      "Paid-only release offered a public installer fallback",
+      navigate,
+      ui,
+      { schema: 1, appKey: "viewright", platform: "windows", patchVersion: null, updateVersion: "0.2.0" },
+      async () => {
+        await ui.button("Check for updates", SETTINGS);
+        await textPresent(cdp, "pro nudge", "An update license is required for this channel.");
+        same(await openedNative(cdp), [], "no installer opened for paid-only release");
+        assert(
+          !(await evaluateJson(
+            cdp,
+            "public installer button",
+            `[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Download installer')`,
+          )),
+          "Paid-only release offered a public installer fallback",
+        );
+      },
     );
     receipts.proNudge = true;
 
     // A newer public patch falls back to a manual download of the platform installer.
-    await loadWindowsSettings(cdp, ui);
-    await evaluate(
+    await withReleaseStatus(
       cdp,
-      "public patch release",
-      `window.__qaRelease={schema:1,appKey:"viewright",platform:"windows",patchVersion:"0.2.0",updateVersion:null}`,
+      navigate,
+      ui,
+      { schema: 1, appKey: "viewright", platform: "windows", patchVersion: "0.2.0", updateVersion: null },
+      async () => {
+        await ui.button("Check for updates", SETTINGS);
+        await textPresent(cdp, "manual download", "ViewRight 0.2.0 is available as a manual download.");
+        same(await openedNative(cdp), [], "nothing opened before the user clicks download");
+        await ui.button("Download installer", SETTINGS);
+        await waitFor(cdp, "installer opened", "window.__nativeHost.external.length===1");
+        same(await openedNative(cdp), [WINDOWS_INSTALLER], "public installer URL");
+      },
     );
-    await ui.button("Check for updates", SETTINGS);
-    await textPresent(cdp, "manual download", "ViewRight 0.2.0 is available as a manual download.");
-    same(await opened(cdp), [], "nothing opened before the user clicks download");
-    await ui.button("Download installer", SETTINGS);
-    await waitFor(cdp, "installer opened", "window.__qaOpened.length===1");
-    same(await opened(cdp), [WINDOWS_INSTALLER], "public installer URL");
     receipts.manualDownload = true;
 
     // No release for this platform reports current without opening anything.
-    await loadWindowsSettings(cdp, ui);
-    await evaluate(
+    await withReleaseStatus(
       cdp,
-      "no release",
-      `window.__qaRelease={schema:1,appKey:"viewright",platform:"windows",patchVersion:null,updateVersion:null}`,
+      navigate,
+      ui,
+      { schema: 1, appKey: "viewright", platform: "windows", patchVersion: null, updateVersion: null },
+      async () => {
+        await ui.button("Check for updates", SETTINGS);
+        await textPresent(cdp, "up to date", "You’re up to date.");
+        same(await openedNative(cdp), [], "nothing opened when current");
+      },
     );
-    await ui.button("Check for updates", SETTINGS);
-    await textPresent(cdp, "up to date", "You’re up to date.");
-    same(await opened(cdp), [], "nothing opened when current");
     receipts.upToDate = true;
 
     // Activating a key (browser QA: the in-memory @rightkit/license/testing mock) swaps the UI to the
@@ -878,7 +906,6 @@ async function withNativeIpc(
   navigate,
   {
     responses = {},
-    http = [],
     expectedErrors = [],
     settings = {},
     storage = {},
@@ -900,7 +927,6 @@ async function withNativeIpc(
     // The native settings document the host serves (revision 0), merged and compare-and-swapped
     // by the host's settings_get / settings_set like the native store.
     settings: nativeDocument === undefined ? {} : { [SETTINGS_KEY]: nativeDocument },
-    http,
     expectedErrors,
     streams: false,
     localStorage: {

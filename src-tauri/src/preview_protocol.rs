@@ -99,7 +99,10 @@ mod tests {
         assert_eq!(mdx.len(), TOKEN_HEX_LEN);
 
         // Per-kind CSP and cache/sniff headers.
-        let ok = serve_preview_request(&store, &get(&format!("viewright-preview://localhost/{mdx}")));
+        let ok = serve_preview_request(
+            &store,
+            &get(&format!("viewright-preview://localhost/{mdx}")),
+        );
         assert_eq!(ok.status(), StatusCode::OK);
         assert_eq!(csp_of(&ok), MDX_CSP);
         assert!(!MDX_CSP.contains("http:") && !MDX_CSP.contains("https:"));
@@ -144,7 +147,10 @@ mod tests {
 
         // Revoked tokens deny with the deny CSP and are never reused.
         store.revoke(&mdx);
-        let gone = serve_preview_request(&store, &get(&format!("viewright-preview://localhost/{mdx}")));
+        let gone = serve_preview_request(
+            &store,
+            &get(&format!("viewright-preview://localhost/{mdx}")),
+        );
         assert_eq!(gone.status(), StatusCode::NOT_FOUND);
         assert!(gone.body().is_empty());
         assert_eq!(csp_of(&gone), DENY_CSP);

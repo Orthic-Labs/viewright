@@ -33,7 +33,6 @@ use rightkit_tauri_shell::devtools::{ContentWebview, DevToolsPolicy};
 use rightkit_tauri_shell::nav::NavPolicy;
 use rightkit_tauri_shell::open_paths::{self, PendingOpenPaths};
 use rightkit_tauri_shell::recovery::RecoverySpec;
-use rightkit_tauri_shell::startup_cache::{ensure_http_cache_dir_with, CacheDirOutcome};
 use serde::Serialize;
 use std::path::PathBuf;
 use tauri::{DragDropEvent, Emitter, Manager, PhysicalPosition, Window, WindowEvent};
@@ -314,27 +313,6 @@ pub fn run() {
     #[cfg(target_os = "windows")]
     webview2_env::configure_profile(app_paths::app_data_namespace());
 
-    match ensure_http_cache_dir_with("app.viewright", app_paths::cache_dir) {
-        Ok(CacheDirOutcome::Created) => {
-            eprintln!("ViewRight: created application cache directory");
-            logs::record("startup_cache_created", rightkit_logs::Level::Info);
-        }
-        Ok(CacheDirOutcome::Repaired) => {
-            eprintln!("ViewRight: repaired application cache directory");
-            logs::record("startup_cache_repaired", rightkit_logs::Level::Warn);
-        }
-        Ok(CacheDirOutcome::Existing) => {}
-        Err(error) => {
-            let message = format!("could not prepare application cache directory ({error})");
-            eprintln!("ViewRight: {message}");
-            logs::record_detail(
-                "startup_cache_repair_failed",
-                rightkit_logs::Level::Error,
-                &message,
-            );
-        }
-    }
-
     #[allow(unused_mut)]
     let mut builder = tauri::Builder::default();
     // The shell lifecycle comes first so its single-instance arbitration runs before any other plugin
@@ -474,30 +452,6 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build());
-    #[cfg(all(debug_assertions, feature = "qa-native"))]
-    let builder = if rightkit_native_qa_enabled() || app_paths::is_test_run() {
-        builder
-    } else {
-        builder.plugin(tauri_plugin_http::init())
-    };
-    // tauri-plugin-http keeps its cookie cache in Tauri's own `app_cache_dir()` (tauri-plugin-http
-    // 2.5.9 `src/lib.rs:38`), whatever `app_paths::cache_dir` answers, so an isolated test run could
-    // only reach the real user cache through it. A test-mode run therefore does not register it.
-    #[cfg(not(all(debug_assertions, feature = "qa-native")))]
-    let builder = {
-        #[cfg(test_mode_enabled)]
-        {
-            if app_paths::is_test_run() {
-                builder
-            } else {
-                builder.plugin(tauri_plugin_http::init())
-            }
-        }
-        #[cfg(not(test_mode_enabled))]
-        {
-            builder.plugin(tauri_plugin_http::init())
-        }
-    };
 
     builder
         .manage(database)

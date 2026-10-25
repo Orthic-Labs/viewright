@@ -1,15 +1,14 @@
 ﻿import { browserQaLicenseClient, nativeIpc, openExternal } from "./tauriBridge";
 import { createLicenseClient, type LicenseClient } from "@rightkit/license";
-import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
-import { isTauri } from "@rightkit/platform-ui";
 import {
   createPersistedCheckCache,
-  fetchReleaseStatus,
   isNewerVersion as semverIsNewer,
   type AutoUpdateStatus,
   type CheckCacheStore,
+  type PersistedCheckResult,
   type UpdateTier,
 } from "@rightkit/app-update";
+import { publicInstallerUrl as suitePublicInstallerUrl } from "@rightkit/app-update/suite-api";
 import {
   UPDATE_MESSAGES,
   createNativeUpdateClient,
@@ -49,9 +48,9 @@ export function resolvedAppVersion(): string {
 export const APP_VERSION = resolvedAppVersion();
 // Purchase CTA. /pricing is the real route (→ /checkout); /updates does not exist (was a 404).
 export const UPDATE_LICENSE_URL = "https://viewright.cc/pricing/";
-const RELEASE_STATUS_URL = "https://api.orthiclabs.com/v1/apps/viewright/releases/status.json";
-const PUBLIC_INSTALLER_BASE = "https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev";
-const RELEASE_STATUS_TIMEOUT_MS = 15_000;
+// The Right Suite app key: the owners (the native update host and @rightkit/app-update/suite-api)
+// derive every host and URL from it, so this file names none.
+const APP_KEY = "viewright";
 
 export type { UpdateTier };
 
@@ -96,41 +95,21 @@ let pendingUpdate: { handleId: string; tier: UpdateTier | null } | null = null;
 let pendingExternalUpdateUrl: string | null = null;
 
 function publicInstallerUrl(): string {
-  return isMac()
-    ? `${PUBLIC_INSTALLER_BASE}/viewright/installers/mac/current/ViewRight_universal.dmg`
-    : `${PUBLIC_INSTALLER_BASE}/viewright/installers/windows/current/ViewRight_x64-setup.exe`;
+  return suitePublicInstallerUrl(
+    APP_KEY,
+    isMac() ? "mac/current/ViewRight_universal.dmg" : "windows/current/ViewRight_x64-setup.exe",
+  );
 }
 
 export async function openPendingExternalUpdate(): Promise<void> {
   if (pendingExternalUpdateUrl) await openExternal(pendingExternalUpdateUrl);
 }
 
-// ── Release status (app policy: manual-download fallback and the paid-update nudge). ──
-function fetchWithDeadline(timeoutMs: number): typeof fetch {
-  return async (input, init) => {
-    const base: typeof fetch = isTauri() ? tauriFetch : fetch;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    const outer = init?.signal;
-    if (outer) {
-      if (outer.aborted) controller.abort();
-      else outer.addEventListener("abort", () => controller.abort(), { once: true });
-    }
-    try {
-      return await base(input, { ...init, signal: controller.signal });
-    } finally {
-      clearTimeout(timer);
-    }
-  };
-}
-
-function releaseStatusUrl(): string {
-  const platform = isMac() ? "darwin" : "windows";
-  return `${RELEASE_STATUS_URL}?platform=${platform}`;
-}
-
+// ── Release status (app policy: manual-download fallback and the paid-update nudge). The shell's
+//    update host reads it natively (`rightkit_update_release_status`, https only, no redirect, closed
+//    shape); the webview holds no network capability. The platform filter is set natively. ──
 function fetchCurrentReleaseStatus() {
-  return fetchReleaseStatus(releaseStatusUrl(), fetchWithDeadline(RELEASE_STATUS_TIMEOUT_MS));
+  return updates().releaseStatus();
 }
 
 async function latestProUpdateVersion(): Promise<string | null> {
@@ -229,7 +208,7 @@ export async function checkForUpdate(
   pendingExternalUpdateUrl = null;
   setUpdateState("checking");
 
-  let outcome;
+  let outcome: PersistedCheckResult<UpdateCheckResult>;
   try {
     outcome = await updateCheckCache.run(async () => resultFromCheck(await updates().check()));
   } catch {

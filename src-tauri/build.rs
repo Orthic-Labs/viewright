@@ -116,6 +116,7 @@ const APP_COMMANDS: &[&str] = &[
     "rightkit_license_request_trial",
     "rightkit_update_check",
     "rightkit_update_status",
+    "rightkit_update_release_status",
     "rightkit_update_download",
     "rightkit_update_install",
     "rightkit_update_cancel",

@@ -82,8 +82,6 @@ struct Storage {
     /// Keeps a per-run temp suite (unit tests) alive for the process.
     _suite: Suite,
     root: AppRoot,
-    /// True for a test run, a QA root or a unit test: the folders are not the user's real ones.
-    isolated: bool,
     /// The home folder of an isolated run (resolved once in `prepare`), `None` when the user's real
     /// home applies.
     home: Option<PathBuf>,
@@ -123,7 +121,6 @@ fn resolve_storage() -> Result<Storage, StorageError> {
     Ok(Storage {
         _suite: suite,
         root,
-        isolated: true,
         home,
     })
 }
@@ -134,13 +131,11 @@ fn resolve_storage() -> Result<Storage, StorageError> {
     // credential exists. A build without the daemon `test-mode` feature always answers release.
     let mode = mode::init_or_exit(&APP);
     let suite = mode::roots(&APP, mode)?.suite;
-    let isolated = mode.is_test();
     let root = AppRoot::new(&suite, APP.dir_name())?;
     let home = resolve_isolated_home(mode)?;
     Ok(Storage {
         _suite: suite,
         root,
-        isolated,
         home,
         mode,
     })
@@ -215,19 +210,6 @@ pub(crate) fn data_local_dir() -> Option<PathBuf> {
     root_parent()
 }
 
-/// The cache folder the startup repair prepares: the shell's user cache root, or a folder inside the
-/// app root when the run is isolated (test mode, QA root, unit test), so those never touch the
-/// real cache. Tauri's HTTP plugin itself writes to Tauri's `app_cache_dir()` regardless of this
-/// answer, so a test-mode run does not register the plugin (see `run()` in `lib.rs`).
-pub(crate) fn cache_dir() -> Option<PathBuf> {
-    let storage = storage().as_ref().ok()?;
-    if storage.isolated {
-        storage.root.data_dir("cache").ok()
-    } else {
-        rightkit_tauri_shell::startup_cache::user_cache_root()
-    }
-}
-
 /// The user's home folder, for the sidebar's Locations. Never the real home under test.
 pub(crate) fn home_dir() -> Option<PathBuf> {
     let storage = storage().as_ref().ok()?;
@@ -264,7 +246,6 @@ mod tests {
         let resolved = [
             data_dir(),
             data_local_dir(),
-            cache_dir(),
             home_dir(),
             crate::persistence::try_db_path().ok(),
             Some(crate::logs::log_path()),

@@ -62,8 +62,9 @@ pub fn register(builder: HostServicesBuilder, app: &tauri::AppHandle) -> HostSer
             rightkit_logs::Level::Error,
             error.message.clone(),
         );
-        BrokerAuthority::from_app(app)
-            .map(|authority| PdfHostService::new(Arc::new(PdfHost::unsupported()), Arc::new(authority)))
+        BrokerAuthority::from_app(app).map(|authority| {
+            PdfHostService::new(Arc::new(PdfHost::unsupported()), Arc::new(authority))
+        })
     });
     match service {
         Ok(service) => builder.pdf(ServiceTrust::for_labels(PDF_WINDOWS), service),

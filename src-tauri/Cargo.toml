@@ -62,7 +62,6 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 tauri-plugin-updater = "2.14.0"
 tauri-plugin-process = "2.4.0"
-tauri-plugin-http = "2.8.3"
 # Bundled SQLite (no SQLCipher → no Strawberry Perl needed). Synchronous, fits command handlers.
 rightkit-db = { version = "=0.5.2", features = ["bundled", "statement-cache"] }
 # Atomic document saves (temp file beside the target, then rename).
@@ -74,11 +73,11 @@ rightkit-crash = { version = "=0.3.6", default-features = false, features = ["wi
 # File watching; ViewRight keeps its own debounce/filter policy over the re-exported notify.
 rightkit-file-watch = "=0.4.1"
 # Low-level single-instance arbitration; ViewRight keeps its own lifecycle policy.
-rightkit-tauri-shell = { version = "=0.5.1", default-features = false, features = ["wv2-0_39", "content-devtools", "host-services", "logs", "crash", "pdf-host", "license", "update", "update-license"] }
+rightkit-tauri-shell = { version = "=0.6.0", default-features = false, features = ["wv2-0_39", "content-devtools", "host-services", "logs", "crash", "pdf-host", "license", "update", "update-license"] }
 rightkit-logs = "=0.3.5"
 rightkit-app-settings = "=0.3.0"
 rightkit-daemon = "=0.4.0"
-rightkit-license = { version = "=0.2.4", features = ["client", "update-auth"] }
+rightkit-license = { version = "=0.2.5", features = ["client", "update-auth"] }
 rightkit-child-process = "=0.5.6"
 rightkit-device = { version = "=0.4.0", features = ["credentials"] }
 # OS credential store (Keychain / Credential Manager) for the update license, device id and license
@@ -86,7 +85,6 @@ rightkit-device = { version = "=0.4.0", features = ["credentials"] }
 rightkit-credentials = "=0.4.2"
 # Hex encoding of the markdown asset token (lowercase, same output as the former local formatter).
 rightkit-crypto = "=0.1.0"
-# Shared blocking HTTP client for the license refresh call (timeouts, bounded body, no retries).
 # OS-native OCR for scanned PDFs (Apple Vision / Windows.Media.Ocr), published by RightKit. Native
 # only: no ONNX fallback, no models. ViewRight deliberately ships no PP-OCR fallback (~83 MB).
 rightkit-ocr = { version = "=0.2.3", default-features = false, features = ["native"] }
@@ -96,7 +94,6 @@ rightkit-pdf = { version = "=0.3.3", features = ["host"] }
 tokio = { version = "1.53.3", features = ["sync", "time"] }
 
 [target.'cfg(windows)'.dependencies]
-winreg = "0.56.0"
 # Versions MUST equal wry's (cargo tree -i webview2-com), else ICoreWebView2 types won't unify (context_menu.rs).
 webview2-com = "=0.39.1"
 # Win32 calls for drive listing and known folders (commands/explorer.rs, commands/external.rs).

@@ -6,8 +6,12 @@
 //! machine. This module supplies only what the packages cannot know (docs/rightkit-exceptions/M11.md):
 //!
 //! * the device id source over ViewRight's keychain slot,
-//! * the keychain namespaces, public key, hosts and updater settings,
+//! * the keychain namespaces, the licence public key and the updater public key,
 //! * when the published in-memory credential guard applies (debug and test builds).
+//!
+//! The update hosts, the artifact path, the updater feed and the release-status URL are not
+//! written here: `rightkit_license::suite_api` owns them (the Right Suite API contract) and the
+//! `right_suite` constructors read them for `APP_KEY`.
 //!
 //! Tokens, keys and the updater endpoint never cross IPC: the renderer asks and is told.
 
@@ -18,16 +22,13 @@ use std::time::Duration;
 use rightkit_credentials::{Config, GuardMode, Namespace, Store};
 use rightkit_device::{credentials::CredentialStore, DeviceService};
 use rightkit_license::{
-    DeviceIdError, DeviceIdSource, LicenseClient, LicenseClientConfig,
-    LicenseRequirement, LicenseSetup, UpdateAuthConfig, UpdateAuthProvider,
+    DeviceIdError, DeviceIdSource, LicenseClient, LicenseClientConfig, LicenseRequirement,
+    LicenseSetup, UpdateAuthConfig, UpdateAuthProvider,
 };
 use rightkit_tauri_shell::host::{HostServicesBuilder, ServiceTrust};
 use rightkit_tauri_shell::update::{
-    LicenseAuthority, TauriUpdateConfig, TauriUpdateTransport, UpdateHost, UpdateHostPolicy,
-    UpdatePolicy,
+    LicenseAuthority, TauriUpdateConfig, TauriUpdateTransport, UpdateHost, UpdatePolicy,
 };
-use tauri::Url;
-
 
 /// The licence record keeps the item ViewRight has always used: service `cc.viewright.updates`,
 /// account `activation`.
@@ -45,14 +46,12 @@ const LICENSE_HOST: &str = "viewright.cc";
 /// the same string (`__APP_VERSION__`).
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// Hosts the updater may talk to. The check host serves the manifest and receives the activation
-/// token as Bearer; the artifact host receives the signed token (private update) or nothing
-/// (public patch) and only under `ARTIFACT_PATH_PREFIX`.
+/// One timeout for the update transport. The hosts it may talk to come from the Right Suite API
+/// contract for `APP_KEY` (the check host receives the activation token as Bearer; the artifact
+/// host receives the signed token for a private update or nothing for a public patch, and only
+/// under the contract's `/viewright` prefix).
 /// PRE-RELEASE GATE: the private artifact host and path are unverified against a real paid
 /// update (docs/rightkit-exceptions/M11.md#pre-release-gates).
-const CHECK_HOSTS: [&str; 1] = ["api.orthiclabs.com"];
-const ARTIFACT_HOSTS: [&str; 1] = ["pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev"];
-const ARTIFACT_PATH_PREFIX: &str = "/viewright";
 const UPDATE_TIMEOUT: Duration = Duration::from_secs(30);
 /// The only window that manages the licence or the update flow.
 const WINDOWS: [&str; 1] = ["main"];
@@ -111,7 +110,9 @@ struct ViewRightDevice {
 
 impl ViewRightDevice {
     fn new() -> Self {
-        Self { id: OnceLock::new() }
+        Self {
+            id: OnceLock::new(),
+        }
     }
 }
 
@@ -144,34 +145,44 @@ fn license_dir() -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-/// The updater endpoint and public key from `tauri.conf.json` (`plugins.updater`), the same values
-/// the retired renderer updater used. Native configuration only; never IPC.
-fn updater_settings(app: &tauri::AppHandle) -> Result<(Url, String), String> {
+/// The updater public key from `tauri.conf.json` (`plugins.updater.pubkey`), the same value the
+/// retired renderer updater used. The feed endpoint is not read from the file: it comes from the
+/// Right Suite API contract (`TauriUpdateConfig::right_suite`). Native configuration only; never IPC.
+fn updater_public_key(app: &tauri::AppHandle) -> Result<String, String> {
     let updater = app
         .config()
         .plugins
         .0
         .get("updater")
         .ok_or_else(|| "tauri.conf.json has no plugins.updater section".to_string())?;
-    settings_from(updater)
+    public_key_from(updater)
 }
 
-fn settings_from(updater: &serde_json::Value) -> Result<(Url, String), String> {
-    let endpoint = updater
-        .get("endpoints")
-        .and_then(|value| value.as_array())
-        .and_then(|list| list.first())
-        .and_then(|value| value.as_str())
-        .ok_or_else(|| "plugins.updater.endpoints has no entry".to_string())?;
-    let endpoint = Url::parse(endpoint)
-        .map_err(|error| format!("plugins.updater.endpoints[0] is not a URL: {error}"))?;
-    let public_key = updater
+fn public_key_from(updater: &serde_json::Value) -> Result<String, String> {
+    updater
         .get("pubkey")
         .and_then(|value| value.as_str())
         .filter(|value| !value.trim().is_empty())
-        .ok_or_else(|| "plugins.updater.pubkey is missing".to_string())?
-        .to_string();
-    Ok((endpoint, public_key))
+        .map(str::to_string)
+        .ok_or_else(|| "plugins.updater.pubkey is missing".to_string())
+}
+
+/// The update policy: the contract's hosts for `APP_KEY` and its release-status URL, with the
+/// platform filter the status endpoint supports. `UpdatePolicy::right_suite` leaves the status URL
+/// without a query (the endpoint then answers the latest release of any platform, `platform: null`),
+/// while ViewRight ships per-platform releases, so the filter is appended here.
+fn update_policy() -> Result<UpdatePolicy, String> {
+    let mut policy = UpdatePolicy::right_suite(APP_KEY)
+        .map_err(|error| format!("update policy refused: {error}"))?;
+    let platform = if cfg!(target_os = "macos") {
+        "darwin"
+    } else {
+        "windows"
+    };
+    if let Some(status) = policy.release_status_url.as_mut() {
+        status.query_pairs_mut().append_pair("platform", platform);
+    }
+    Ok(policy)
 }
 
 fn client_config() -> Result<LicenseClientConfig, String> {
@@ -196,15 +207,11 @@ fn client_config() -> Result<LicenseClientConfig, String> {
 }
 
 fn update_auth_config() -> Result<UpdateAuthConfig, String> {
-    UpdateAuthConfig::new(
-        CHECK_HOSTS.iter().map(|host| (*host).to_string()).collect(),
-        ARTIFACT_HOSTS.iter().map(|host| (*host).to_string()).collect(),
-        ARTIFACT_PATH_PREFIX,
-    )
-    // Pro is enforced here, on every private check, download and install admission; activation
-    // and refresh accept any signed token and the UI reads `view.tier`.
-    .map(|config| config.with_requirement(LicenseRequirement::pro()))
-    .map_err(|error| format!("update authorizer configuration refused: {error}"))
+    UpdateAuthConfig::right_suite(APP_KEY)
+        // Pro is enforced here, on every private check, download and install admission; activation
+        // and refresh accept any signed token and the UI reads `view.tier`.
+        .map(|config| config.with_requirement(LicenseRequirement::pro()))
+        .map_err(|error| format!("update authorizer configuration refused: {error}"))
 }
 
 /// Build the licence client and the update host. Nothing here touches the network or the store.
@@ -214,21 +221,17 @@ fn build(app: &tauri::AppHandle) -> Result<(LicenseClient, UpdateHost), String> 
         Arc::new(ViewRightDevice::new()),
     )
     .map_err(|error| format!("licence client could not start: {error:?}"))?;
-    let (endpoint, public_key) = updater_settings(app)?;
-    let hosts = UpdateHostPolicy::new(CHECK_HOSTS, ARTIFACT_HOSTS)
-        .map_err(|error| format!("update host policy refused: {error:?}"))?;
+    let public_key = updater_public_key(app)?;
+    let policy = update_policy()?;
     let authority = LicenseAuthority::new(UpdateAuthProvider::new(&client, update_auth_config()?));
     // tauri_plugin_updater is registered before `setup` runs (lib.rs `run`), as the transport needs.
     let transport = TauriUpdateTransport::new(
         app.clone(),
-        TauriUpdateConfig {
-            endpoint,
-            public_key,
-            timeout: UPDATE_TIMEOUT,
-        },
+        TauriUpdateConfig::right_suite(APP_KEY, &public_key, UPDATE_TIMEOUT)
+            .map_err(|error| format!("update transport configuration refused: {error}"))?,
     )
     .map_err(|error| format!("update transport could not start: {error:?}"))?;
-    let update = UpdateHost::new(UpdatePolicy::new(hosts), authority, transport)
+    let update = UpdateHost::new(policy, authority, transport)
         .map_err(|error| format!("update host refused: {error:?}"))?;
     Ok((client, update))
 }
@@ -238,11 +241,9 @@ fn build(app: &tauri::AppHandle) -> Result<(LicenseClient, UpdateHost), String> 
 /// typed `unsupported` error and the app still runs as a free install.
 pub fn register(builder: HostServicesBuilder, app: &tauri::AppHandle) -> HostServicesBuilder {
     match build(app) {
-        Ok((client, update)) => {
-            builder
-                .license_client(ServiceTrust::for_labels(WINDOWS), client)
-                .update(ServiceTrust::for_labels(WINDOWS), update)
-        }
+        Ok((client, update)) => builder
+            .license_client(ServiceTrust::for_labels(WINDOWS), client)
+            .update(ServiceTrust::for_labels(WINDOWS), update),
         Err(error) => {
             crate::logs::record_detail(
                 "license_host_unavailable",
@@ -268,28 +269,40 @@ mod tests {
     }
 
     #[test]
-    fn updater_settings_come_from_tauri_conf() {
+    fn updater_public_key_comes_from_tauri_conf() {
         let conf: serde_json::Value =
             serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json");
-        let (endpoint, public_key) = settings_from(&conf["plugins"]["updater"]).expect("settings");
-        assert_eq!(endpoint.host_str(), Some(CHECK_HOSTS[0]));
-        assert_eq!(endpoint.scheme(), "https");
+        let public_key = public_key_from(&conf["plugins"]["updater"]).expect("public key");
         assert!(!public_key.is_empty());
-        assert!(settings_from(&serde_json::json!({})).is_err());
+        assert!(public_key_from(&serde_json::json!({})).is_err());
     }
 
-    /// The renderer's HTTP scope names the same API host the native update and licence calls are
-    /// allowlisted for, so a host move cannot leave one of them behind.
+    /// The updater feed and the hosts come from the Right Suite API contract, so `tauri.conf.json`
+    /// carries no `endpoints` copy of them (the suite-api-literal pre-build gate of @rightkit/release refuses one).
     #[test]
-    fn capability_http_scope_names_the_allowlisted_host() {
-        let caps = include_str!("../capabilities/default.json");
-        assert!(caps.contains(&format!("https://{}/*", CHECK_HOSTS[0])));
+    fn tauri_conf_carries_no_updater_endpoint() {
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json");
+        assert!(conf["plugins"]["updater"].get("endpoints").is_none());
     }
 
     #[test]
-    fn update_hosts_and_authorizer_configure() {
-        assert!(UpdateHostPolicy::new(CHECK_HOSTS, ARTIFACT_HOSTS).is_ok());
+    fn update_hosts_authorizer_and_transport_configure_from_the_contract() {
         assert!(update_auth_config().is_ok());
+        assert!(TauriUpdateConfig::right_suite(APP_KEY, "key", UPDATE_TIMEOUT).is_ok());
+        let policy = update_policy().expect("policy");
+        let status = policy.release_status_url.expect("release status url");
+        assert_eq!(status.scheme(), "https");
+        assert!(status.path().ends_with("/viewright/releases/status.json"));
+        let platform = if cfg!(target_os = "macos") {
+            "darwin"
+        } else {
+            "windows"
+        };
+        assert_eq!(
+            status.query(),
+            Some(format!("platform={platform}").as_str())
+        );
     }
 
     /// Only builds with the in-memory guard may run this: it must never reach the OS store.

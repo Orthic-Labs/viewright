@@ -159,8 +159,8 @@ Production server authority lives in the Qwik SSR site and RightApps backend on 
 | `POST /v1/licenses/activate` | exchange a `VR-...` key for an activation token |
 | `POST /api/licenses/deactivate` | release a device activation through the RightApps backend |
 | `POST /v1/licenses/refresh` | native license refresh and clock re-anchor (`src-tauri/src/commands/license.rs:40`) |
-| `GET https://api.orthiclabs.com/v1/apps/viewright/releases/latest.json?platform=...` | Tauri updater manifest configured in `src-tauri/tauri.conf.json:41` |
-| `GET https://api.orthiclabs.com/v1/apps/viewright/releases/status.json?platform=...` | release status used for Pro nudges and the manual-update fallback (`src/state/updateLicense.ts:112`) |
+| `GET https://api.orthiclabs.com/v1/apps/viewright/releases/latest.json?platform=...` | Tauri updater manifest; the shell update host builds the feed from the Right Suite API contract (`src-tauri/src/license_host.rs`) |
+| `GET https://api.orthiclabs.com/v1/apps/viewright/releases/status.json?platform=...` | release status used for Pro nudges and the manual-update fallback, read natively by the shell update host (`rightkit_update_release_status`) |
 | `GET /releases/latest.json` on `viewright.cc` | legacy updater manifest proxy kept for old installs |
 | `https://store.viewright.cc/checkout?sku=...` | RightApps checkout and Stripe payment flow |
 | RightApps admin API | license issuance and release registration |

@@ -19,9 +19,17 @@ export default {
   packageManager: "pnpm",
   deps: { workdirs: [".", "workers/waitlist"] },
   checks: ["release:truth", "typecheck"],
+  // ViewRight alone may inspect the HTML content it opens, never its own UI or shell
+  // (devtools-policy.json `contentOnlyApps`; Cargo.toml selects rightkit-tauri-shell/content-devtools).
+  devtools: "content-only",
   // ViewRight test-control names that must never appear in a release binary. The release-switch
   // scan matches them as Latin-1 and UTF-16LE on top of its own registry.
   releaseSwitches: {
+    // Hand-off notes with probe programs; nothing under tasks/ is compiled or bundled. scripts/ cannot be
+    // listed: vite.config.ts imports scripts/lib, so its reads are inventoried in switches.json instead.
+    nonShipped: [
+      { dir: "tasks", reason: "hand-off notes and probe programs; not compiled, bundled or referenced by any build step" },
+    ],
     forbid: [
       { name: "RIGHTKIT-TEST-MODE-COMPILED", class: "S1" },
       { name: "RIGHTKIT-QA-CONTROL-SERVER-PRESENT", class: "S1" },

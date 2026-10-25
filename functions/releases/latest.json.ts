@@ -22,6 +22,8 @@ interface Env {
 }
 
 const METHODS = "GET, OPTIONS";
+// Same origin as RIGHT_SUITE_API_ORIGIN (@rightkit/app-update/suite-api). A literal here because this legacy
+// Worker deploys from functions/ alone, with no node_modules to resolve a package import from.
 const DEFAULT_API = "https://api.orthiclabs.com";
 
 export const onRequestOptions: PagesFunction<Env> = ({ request }) =>

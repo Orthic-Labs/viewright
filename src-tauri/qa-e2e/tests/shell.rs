@@ -24,7 +24,9 @@ use common::*;
 
 const FAIL: Fail = Fail {
     label: "shell",
-    state_js: Some(r#"return JSON.stringify({tabs: [...document.querySelectorAll('[data-vr-tab-path]')].map(t => t.getAttribute('data-vr-tab-path') + (t.getAttribute('aria-selected') === 'true' ? ' (active)' : '')), treeRows: document.querySelectorAll('aside [role="treeitem"]').length, sidebar: document.querySelector('aside[data-vr-sidebar]')?.getAttribute('data-vr-sidebar') ?? null, gate: !!document.querySelector('.rk-legal-gate')})"#),
+    state_js: Some(
+        r#"return JSON.stringify({tabs: [...document.querySelectorAll('[data-vr-tab-path]')].map(t => t.getAttribute('data-vr-tab-path') + (t.getAttribute('aria-selected') === 'true' ? ' (active)' : '')), treeRows: document.querySelectorAll('aside [role="treeitem"]').length, sidebar: document.querySelector('aside[data-vr-sidebar]')?.getAttribute('data-vr-sidebar') ?? null, gate: !!document.querySelector('.rk-legal-gate')})"#,
+    ),
 };
 
 fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {

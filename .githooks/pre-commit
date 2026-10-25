@@ -1,0 +1,15 @@
+#!/bin/sh
+# rightkit-ownership-precommit v1: advisory ownership gate installed by `right-release hooks install`.
+# Block-tier findings without a valid exception fail here; --no-verify bypasses this gate.
+# Authoritative enforcement remains in broker admission and the release gate.
+ROOT="$(git rev-parse --show-toplevel)" || exit 1
+HOOKS_DIR="$(dirname "$0")"
+if [ -x "$HOOKS_DIR/pre-commit.rightkit-foreign" ]; then
+  "$HOOKS_DIR/pre-commit.rightkit-foreign" "$@" || exit $?
+fi
+GATE="$ROOT/node_modules/@rightkit/release/cli/right-release.mjs"
+if [ ! -f "$GATE" ]; then
+  echo "[rightkit] @rightkit/release is not installed in this repository; add it as a devDependency, then re-run: right-release hooks install" >&2
+  exit 1
+fi
+exec node "$GATE" ownership --staged
