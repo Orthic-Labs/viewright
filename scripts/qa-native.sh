@@ -1,16 +1,24 @@
 #!/usr/bin/env bash
 # Real-app functional QA (src-tauri/qa-e2e/tests) against the debug `qa-native` build.
 # Not the installed package. Run from the user's login session: macOS `open` needs a GUI session,
-# so the tests are built through the broker and the binaries are executed here (as rightkit's
-# scripts/run-ui-tests.sh does) instead of `rustright cargo test`.
+# so the tests are compiled through the broker and the test binaries are executed outside it by
+# `rightkit-qa run-tests` (the broker compiles, it does not run end-to-end tests; rule G22) instead
+# of `rustright cargo test`.
 #
 #   scripts/qa-native.sh                 all functional scenarios: pdf_edit, shell, formats, upgrade
 #   scripts/qa-native.sh <scenario>      one scenario: pdf_edit | shell | formats | upgrade
 #   VIEWRIGHT_QA_VISUAL=1 scripts/qa-native.sh ...   also capture screenshots (audit evidence)
 #
+# Needs rightkit-qa 0.9.1 or later on PATH (`rustright cargo install rightkit-qa --version 0.9.1 --locked`).
+#
 # Steps: 1. rustright cargo build --manifest-path src-tauri/Cargo.toml --features qa-native
-#        2. VIEWRIGHT_QA_BIN=<built viewright> rustright cargo test --manifest-path src-tauri/qa-e2e/Cargo.toml
-#           --test <scenario> --no-run, then run each printed test executable directly.
+#           (the built viewright is staged at a fixed path unless VIEWRIGHT_QA_BIN is set)
+#        2. rightkit-qa run-tests --app viewright --parallel 1 --manifest-path src-tauri/qa-e2e/Cargo.toml
+#           --test <scenario>... --env VIEWRIGHT_QA_BIN=<staged viewright> -- --nocapture
+#           One compile through the broker, then each scenario binary runs outside it, one at a
+#           time (they share one desktop session), in package and target order. The run leaves a
+#           receipt (path on its last line). Exit 0 all passed, 1 a scenario failed, 2 setup error,
+#           3 compile failed.
 #
 # Windows: run the same steps from Git Bash (or by hand), with viewright.exe.
 set -euo pipefail
@@ -29,6 +37,9 @@ if [ "$#" -eq 1 ]; then
 else
   scenarios=("${all_scenarios[@]}")
 fi
+
+command -v rightkit-qa >/dev/null 2>&1 \
+  || { echo "qa-native: rightkit-qa 0.9.1 or later is not on PATH (rustright cargo install rightkit-qa --version 0.9.1 --locked)" >&2; exit 2; }
 
 # custom-protocol embeds ../dist at compile time.
 pnpm build
@@ -54,15 +65,10 @@ fi
 export VIEWRIGHT_QA_BIN
 echo "qa-native: app $VIEWRIGHT_QA_BIN"
 
-status=0
+run_tests_args=()
 for qa_test in "${scenarios[@]}"; do
-  test_out="$(rustright cargo test --manifest-path src-tauri/qa-e2e/Cargo.toml --test "$qa_test" --no-run 2>&1)" \
-    || { printf '%s\n' "$test_out" >&2; exit 1; }
-  bins="$(printf '%s\n' "$test_out" | sed -n 's/.*Executable [^(]*(\(.*\))$/\1/p')"
-  [ -n "$bins" ] || { printf '%s\n' "$test_out" >&2; echo "qa-native: no test executable built for $qa_test" >&2; exit 1; }
-  for b in $bins; do
-    echo "qa-native: $qa_test $b"
-    "$b" --nocapture || status=$?
-  done
+  run_tests_args+=(--test "$qa_test")
 done
-exit "$status"
+exec rightkit-qa run-tests --app viewright --parallel 1 \
+  --manifest-path src-tauri/qa-e2e/Cargo.toml "${run_tests_args[@]}" \
+  --env VIEWRIGHT_QA_BIN="$VIEWRIGHT_QA_BIN" -- --nocapture
