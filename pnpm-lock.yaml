@@ -86,7 +86,7 @@ importers:
         version: 0.2.1(react@19.3.0)(supports-color@10.2.2)
       '@rightkit/legal':
         specifier: 0.6.3
-        version: 0.6.3(@rightkit/release@0.6.5)
+        version: 0.6.3(@rightkit/release@0.6.6)
       '@rightkit/legal-ui':
         specifier: 0.4.1
         version: 0.4.1(react@19.3.0)
@@ -245,8 +245,8 @@ importers:
         specifier: 0.1.11
         version: 0.1.11
       '@rightkit/release':
-        specifier: 0.6.5
-        version: 0.6.5
+        specifier: 0.6.6
+        version: 0.6.6
       '@tailwindcss/vite':
         specifier: ^4.3.3
         version: 4.3.3(vite@8.3.4(@types/node@26.1.1)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))
@@ -1385,6 +1385,10 @@ packages:
       react:
         optional: true
 
+  '@rightkit/ci@0.2.49':
+    resolution: {integrity: sha512-Uzjhw3ZeDTagKzSaODFmymXFHsamq4Waw9F4iraQev+xdgp4wopbHlcYICPXjswDL9mptEIBXEG4YOxISmXFpg==}
+    hasBin: true
+
   '@rightkit/doc-render@0.2.1':
     resolution: {integrity: sha512-QNQ1qy0IZ1/+SDtPimL5Yz5sjE+++F5bVqiZLx5oJV5I0GqKtzXtZ2VB1ALXHdjxODYhPIiwuxxrcKanYtOfWA==}
     peerDependencies:
@@ -1430,6 +1434,11 @@ packages:
       '@rightkit/react-shell': '>=0.2.0 <1'
       react: '>=18 <21'
 
+  '@rightkit/outdated@0.2.0':
+    resolution: {integrity: sha512-qN7BNReZ16y8o4Sd76T4EyImEFilFLREn1qtzIprdLCdwrn+9MkX3GS3OKsJf2stADkB6EcNgqAqL86DMrDiVw==}
+    engines: {node: '>=26.8.0'}
+    hasBin: true
+
   '@rightkit/pdf-ui@0.2.0':
     resolution: {integrity: sha512-Vn9vy10/xTDPDtIktT5Ing91dka5W0u9i//NjdnSSolWY2ziORYFR0+wNsM2x78OhOpXS2kwAIyhG8YnhWmpAw==}
     peerDependencies:
@@ -1463,8 +1472,8 @@ packages:
       '@tauri-apps/plugin-os':
         optional: true
 
-  '@rightkit/release@0.6.5':
-    resolution: {integrity: sha512-s2PA4qjj6q13RpWaRW4r12///Mj34IR+8DqXwCOVuqbQcZ3MsX7Zlyb6u/VWlVnwfKIwpt7/jN4yzOvPvyd+pA==}
+  '@rightkit/release@0.6.6':
+    resolution: {integrity: sha512-0kRCVSqNc4jXFS5I1dbxXWOpq1/y2zJMEHBcOFpYElF0Jptabjn6bDJW4DTody3159sBORTesj2ttO8Tk9+m/g==}
     hasBin: true
 
   '@rightkit/settings-ui@0.7.0':
@@ -3553,6 +3562,10 @@ packages:
   simple-get@4.0.1:
     resolution: {integrity: sha512-brv7p5WgH0jmQJr1ZDDfKDOSeWWg+OVypG99A/5vYGPqJ6pxiaHLy8nxtFjBA7oMa01ebA9gfh1uMCFqOuXxvA==}
 
+  smol-toml@1.9.0:
+    resolution: {integrity: sha512-hpd+HLON7HdZXqYchMM/+LaTTbdK0AU3NngIJ4KVyWbY9bfQqdL9cD+4yf6dUoU2Ap4VsU0JkQi6FxAI1B2mXQ==}
+    engines: {node: '>= 18'}
+
   smol-toml@1.9.1:
     resolution: {integrity: sha512-j7WyPdf0CJoutMzMoPLF/bVXHtKZIT9Rb4eGeEbWw8X2t5oirjPgpL+OpaENZrILYaXqYwnVH+qgUwVbl+pUJQ==}
     engines: {node: '>= 18'}
@@ -4868,6 +4881,8 @@ snapshots:
     optionalDependencies:
       react: 19.3.0
 
+  '@rightkit/ci@0.2.49': {}
+
   '@rightkit/doc-render@0.2.1(react@19.3.0)(supports-color@10.2.2)':
     dependencies:
       '@types/mdast': 4.0.4
@@ -4889,9 +4904,9 @@ snapshots:
     dependencies:
       react: 19.3.0
 
-  '@rightkit/legal@0.6.3(@rightkit/release@0.6.5)':
+  '@rightkit/legal@0.6.3(@rightkit/release@0.6.6)':
     optionalDependencies:
-      '@rightkit/release': 0.6.5
+      '@rightkit/release': 0.6.6
 
   '@rightkit/license@0.3.0': {}
 
@@ -4910,6 +4925,11 @@ snapshots:
       '@rightkit/legal-ui': 0.4.1(react@19.3.0)
       '@rightkit/react-shell': 0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       react: 19.3.0
+
+  '@rightkit/outdated@0.2.0':
+    dependencies:
+      '@rightkit/ci': 0.2.49
+      smol-toml: 1.9.0
 
   '@rightkit/pdf-ui@0.2.0(react@19.3.0)':
     dependencies:
@@ -4932,8 +4952,9 @@ snapshots:
       react: 19.3.0
       react-dom: 19.3.0(react@19.3.0)
 
-  '@rightkit/release@0.6.5':
+  '@rightkit/release@0.6.6':
     dependencies:
+      '@rightkit/outdated': 0.2.0
       smol-toml: 1.9.1
 
   '@rightkit/settings-ui@0.7.0(@rightkit/app-update@0.4.2(react@19.3.0))(@rightkit/license@0.3.0)(@rightkit/logs@0.1.6)(@rightkit/react-shell@0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@rightkit/theme@0.3.1)(react@19.3.0)':
@@ -7432,6 +7453,8 @@ snapshots:
       once: 1.4.0
       simple-concat: 1.0.1
     optional: true
+
+  smol-toml@1.9.0: {}
 
   smol-toml@1.9.1: {}
 
