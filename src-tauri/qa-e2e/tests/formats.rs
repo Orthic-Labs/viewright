@@ -28,7 +28,9 @@ use common::*;
 
 const FAIL: Fail = Fail {
     label: "formats",
-    state_js: Some(r#"return JSON.stringify({tabs: [...document.querySelectorAll('[data-vr-tab-path]')].map(t => t.getAttribute('data-vr-tab-path') + (t.getAttribute('aria-selected') === 'true' ? ' (active)' : '')), dirty: !!document.querySelector('[data-vr-tab-dirty-indicator]'), alerts: [...document.querySelectorAll('[role="alert"]')].map(a => a.textContent.slice(0, 160)), activePane: document.querySelector('[data-vr-pane-state="active"]')?.getAttribute('data-vr-document-path') ?? null, cmLines: document.querySelectorAll('[data-vr-pane-state="active"] .cm-line').length, gate: !!document.querySelector('.rk-legal-gate')})"#),
+    state_js: Some(
+        r#"return JSON.stringify({tabs: [...document.querySelectorAll('[data-vr-tab-path]')].map(t => t.getAttribute('data-vr-tab-path') + (t.getAttribute('aria-selected') === 'true' ? ' (active)' : '')), dirty: !!document.querySelector('[data-vr-tab-dirty-indicator]'), alerts: [...document.querySelectorAll('[role="alert"]')].map(a => a.textContent.slice(0, 160)), activePane: document.querySelector('[data-vr-pane-state="active"]')?.getAttribute('data-vr-document-path') ?? null, cmLines: document.querySelectorAll('[data-vr-pane-state="active"] .cm-line').length, gate: !!document.querySelector('.rk-legal-gate')})"#,
+    ),
 };
 
 fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
@@ -83,7 +85,8 @@ const HTML_SOURCE: &str =
 /// The launch already revealed docs/ (the first file lives there), so the sibling rows are mounted.
 fn open_from_sidebar(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, name: &str) {
     let suffix = format!("/docs/{name}");
-    click_until(&FAIL,
+    click_until(
+        &FAIL,
         ctl,
         ws,
         sc,

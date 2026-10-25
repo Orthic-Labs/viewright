@@ -30,7 +30,9 @@ use common::*;
 
 const FAIL: Fail = Fail {
     label: "PDF edit",
-    state_js: Some(r#"return JSON.stringify({editors: [...document.querySelectorAll('[data-pdf-inline-text-editor]')].map(e => e.dataset.draftKind + ':' + e.textContent), dirty: !!document.querySelector('[data-vr-tab-dirty-indicator]'), tab: document.querySelector('[data-vr-tab-path][aria-selected="true"]')?.getAttribute('data-vr-tab-path') ?? null, gate: !!document.querySelector('.rk-legal-gate'), editPressed: document.querySelector('[aria-label="Edit PDF text"]')?.getAttribute('aria-pressed') ?? null})"#),
+    state_js: Some(
+        r#"return JSON.stringify({editors: [...document.querySelectorAll('[data-pdf-inline-text-editor]')].map(e => e.dataset.draftKind + ':' + e.textContent), dirty: !!document.querySelector('[data-vr-tab-dirty-indicator]'), tab: document.querySelector('[data-vr-tab-path][aria-selected="true"]')?.getAttribute('data-vr-tab-path') ?? null, gate: !!document.querySelector('.rk-legal-gate'), editPressed: document.querySelector('[aria-label="Edit PDF text"]')?.getAttribute('aria-pressed') ?? null})"#,
+    ),
 };
 
 fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {

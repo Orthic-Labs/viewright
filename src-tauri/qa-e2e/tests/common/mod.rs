@@ -42,7 +42,9 @@ pub fn fresh_workspace(sc: &Scenario, label: &str) -> QaWorkspace {
 
 /// Screenshots are audit evidence only. Set VIEWRIGHT_QA_VISUAL=1 (`pnpm qa:native:visual`) to take them.
 pub fn visual_enabled() -> bool {
-    std::env::var("VIEWRIGHT_QA_VISUAL").map(|v| v == "1").unwrap_or(false)
+    std::env::var("VIEWRIGHT_QA_VISUAL")
+        .map(|v| v == "1")
+        .unwrap_or(false)
 }
 
 /// How one journey reports a failure: its name and an optional JS function body whose JSON
@@ -54,7 +56,14 @@ pub struct Fail {
 
 impl Fail {
     /// Fails the scenario with the page's recent errors and the app log tail; a screenshot only when visual.
-    pub fn fail(&self, ctl: &Control, _ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
+    pub fn fail(
+        &self,
+        ctl: &Control,
+        _ws: &QaWorkspace,
+        sc: &Scenario,
+        what: &str,
+        detail: &str,
+    ) -> ! {
         // 0.7.1 writes `<dir>/FAIL-failure.json` (url, page errors, log tail, screenshot path) and
         // returns its path; the PNG is only written in a visual run.
         let evidence = match ctl.failure_evidence(sc.dir(), "FAIL", visual_enabled()) {
@@ -63,7 +72,8 @@ impl Fail {
                 if shot.is_file() {
                     sc.keep("failure", &shot);
                 }
-                std::fs::read_to_string(&path).unwrap_or_else(|e| format!("unreadable {}: {e}", path.display()))
+                std::fs::read_to_string(&path)
+                    .unwrap_or_else(|e| format!("unreadable {}: {e}", path.display()))
             }
             Err(e) => format!("failure evidence unavailable: {}", e.0),
         };
@@ -76,8 +86,7 @@ impl Fail {
         };
         panic!(
             "{} scenario failed at: {what}\n{detail}{state}\n{}",
-            self.label,
-            evidence
+            self.label, evidence
         );
     }
 }
@@ -177,4 +186,3 @@ pub fn click_until(
     }
     f.fail(ctl, ws, sc, what, "state never reached after three clicks");
 }
-

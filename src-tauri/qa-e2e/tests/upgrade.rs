@@ -165,7 +165,11 @@ fn ensure_tables_kept(ctl: &Control, before: &Value, after: &Value) {
         panic!("snapshot has no table map");
     };
     for name in old.keys() {
-        ensure(Some(ctl), new.contains_key(name), &format!("table {name} disappeared"));
+        ensure(
+            Some(ctl),
+            new.contains_key(name),
+            &format!("table {name} disappeared"),
+        );
     }
 }
 
@@ -216,7 +220,10 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
         );
         // rightkit-qa's bounded runner: kills the child at the deadline instead of hanging the scenario.
         let out = process::output_bounded(
-            Command::new("sqlite3").current_dir(&ws.home).arg(&db).arg(&sql),
+            Command::new("sqlite3")
+                .current_dir(&ws.home)
+                .arg(&db)
+                .arg(&sql),
             SQLITE_TIMEOUT,
         )
         .expect("build the schema seed")
@@ -252,7 +259,7 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
     std::fs::write(&target, "# Alpha\n\nfirst\n").expect("write a.md");
 
     // b. Launch hidden with the file queued through the debug-only open key (rightkit-qa cannot pass argv).
-        let spec = LaunchSpec {
+    let spec = LaunchSpec {
         focus: false,
         binary: app_binary(),
         mode: Mode::Hidden,
@@ -328,7 +335,11 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
     let _ = ctl.eval("localStorage.clear(); sessionStorage.clear(); return 1");
     let mut ctl = ctl;
     let report = ctl.stop().expect("stop viewright");
-    ensure(Some(&ctl), report.process_gone, "viewright exited after stop");
+    ensure(
+        Some(&ctl),
+        report.process_gone,
+        "viewright exited after stop",
+    );
 
     // e. After: the same counts, the app log, and the data directory's files.
     let after = sqlite.then(|| snapshot(&ws, &db));
@@ -409,7 +420,11 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
                 &db,
                 &format!("select count(*) from {table} where path like '{PURGE_MARKER}%'"),
             );
-            ensure(Some(&ctl), n == "0", &format!("{table} holds no purged marker path"));
+            ensure(
+                Some(&ctl),
+                n == "0",
+                &format!("{table} holds no purged marker path"),
+            );
         }
         let mut sidecar = db.as_os_str().to_owned();
         sidecar.push("-wal");
@@ -417,7 +432,9 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
             if let Ok(bytes) = std::fs::read(&f) {
                 ensure(
                     Some(&ctl),
-                    !bytes.windows(PURGE_MARKER.len()).any(|w| w == PURGE_MARKER.as_bytes()),
+                    !bytes
+                        .windows(PURGE_MARKER.len())
+                        .any(|w| w == PURGE_MARKER.as_bytes()),
                     &format!("{} holds no purged path bytes", f.display()),
                 );
             }
