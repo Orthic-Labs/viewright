@@ -61,10 +61,15 @@ fn rotate(t: &str) -> Option<String> {
             }
             if i - s >= 5 {
                 let word: String = chars[s..i].iter().collect();
-                let rot: String = chars[s + 1..i].iter().chain(std::iter::once(&chars[s])).collect();
+                let rot: String = chars[s + 1..i]
+                    .iter()
+                    .chain(std::iter::once(&chars[s]))
+                    .collect();
                 if rot != word {
                     return Some(
-                        chars[..s].iter().collect::<String>() + &rot + &chars[i..].iter().collect::<String>(),
+                        chars[..s].iter().collect::<String>()
+                            + &rot
+                            + &chars[i..].iter().collect::<String>(),
                     );
                 }
             }
@@ -77,7 +82,9 @@ fn rotate(t: &str) -> Option<String> {
 
 /// Inspects the page with the same call the probe uses and returns the graph as JSON.
 fn inspect(bytes: &[u8]) -> Result<Value, String> {
-    match catch_unwind(AssertUnwindSafe(|| pdf_new::inspect::page_graph_from_bytes(bytes, PAGE))) {
+    match catch_unwind(AssertUnwindSafe(|| {
+        pdf_new::inspect::page_graph_from_bytes(bytes, PAGE)
+    })) {
         Err(_) => Err("panic inside page_graph_from_bytes".to_string()),
         Ok(Err(e)) => Err(format!("code={} debug={:?} display={}", e.code(), e, e)),
         Ok(Ok(g)) => serde_json::to_value(&g).map_err(|e| format!("serialize: {e}")),
@@ -124,8 +131,14 @@ fn fmt_operand(o: &Object) -> String {
         Object::Integer(i) => i.to_string(),
         Object::Real(r) => r.to_string(),
         Object::Name(n) => format!("/{}", String::from_utf8_lossy(n)),
-        Object::String(s, _) => format!("<{}>", s.iter().map(|b| format!("{b:02x}")).collect::<String>()),
-        Object::Array(a) => format!("[{}]", a.iter().map(fmt_operand).collect::<Vec<_>>().join(" ")),
+        Object::String(s, _) => format!(
+            "<{}>",
+            s.iter().map(|b| format!("{b:02x}")).collect::<String>()
+        ),
+        Object::Array(a) => format!(
+            "[{}]",
+            a.iter().map(fmt_operand).collect::<Vec<_>>().join(" ")
+        ),
         Object::Reference(id) => format!("{} {} R", id.0, id.1),
         other => format!("{other:?}"),
     }
@@ -163,7 +176,10 @@ fn dump_stream(doc: &lopdf::Document, sid: (u32, u16), from: usize, to: usize) {
         }
     };
     let total = content.operations.len();
-    println!("stream {sid:?}: {} bytes decoded, {total} operations", data.len());
+    println!(
+        "stream {sid:?}: {} bytes decoded, {total} operations",
+        data.len()
+    );
     if total == 0 || from >= total {
         println!("range {from}..={to} is outside the stream");
         return;
@@ -235,7 +251,10 @@ fn run() {
             return;
         }
     };
-    println!("file: {FILE} ({} bytes), page {PAGE}, island {ISLAND}", bytes.len());
+    println!(
+        "file: {FILE} ({} bytes), page {PAGE}, island {ISLAND}",
+        bytes.len()
+    );
 
     let g = match inspect(&bytes) {
         Ok(g) => g,
@@ -261,7 +280,8 @@ fn run() {
     println!("quads: {}", target["quads"]);
     println!(
         "locator:\n{}",
-        serde_json::to_string_pretty(&target["locator"]).unwrap_or_else(|e| format!("<serialize: {e}>"))
+        serde_json::to_string_pretty(&target["locator"])
+            .unwrap_or_else(|e| format!("<serialize: {e}>"))
     );
 
     println!("== neighbours: 3 before and 3 after (index order; target marked *) ==");
@@ -276,7 +296,10 @@ fn run() {
 
     println!("== same line: baseline y within {BASELINE_TOL} pt of island {ISLAND} ==");
     match baseline_y(target) {
-        None => println!("island {ISLAND} baseline has no readable y: {}", target["baseline"]),
+        None => println!(
+            "island {ISLAND} baseline has no readable y: {}",
+            target["baseline"]
+        ),
         Some(ty) => {
             for (k, i) in isl.iter().enumerate() {
                 if k == ISLAND {
@@ -305,7 +328,9 @@ fn run() {
     let (x0, y0, x1, y1) = (num_at(mb, 0), num_at(mb, 1), num_at(mb, 2), num_at(mb, 3));
     let bounds = json!({"x": x0, "y": y0, "width": x1 - x0, "height": y1 - y0});
     match rotate(text(target)) {
-        None => println!("compose: no rotatable word (five or more letters) in island text; skipped"),
+        None => {
+            println!("compose: no rotatable word (five or more letters) in island text; skipped")
+        }
         Some(after) => {
             println!("compose: after={:?} bounds={bounds}", after);
             // Same shape as the probe's `build` closure for kind "same".

@@ -21,7 +21,5 @@
     "types": ["vitest/globals"]
   },
   "include": ["src"],
-  // Test files run under vitest (esbuild transform, node env) and use node: builtins the
-  // browser-targeted app build must not typecheck against. Keep them out of the app tsc.
   "exclude": ["**/*.test.ts", "**/*.test.tsx"]
 }

@@ -42,7 +42,10 @@ static LABEL: Mutex<String> = Mutex::new(String::new());
 static RENDER_SEQ: AtomicU64 = AtomicU64::new(0);
 
 fn now_secs() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
 }
 fn beat() {
     LAST_BEAT.store(now_secs(), Ordering::Relaxed);
@@ -85,7 +88,9 @@ fn set_mode_600(_p: &Path) {}
 #[cfg(unix)]
 fn mode_of(p: &Path) -> Option<u32> {
     use std::os::unix::fs::PermissionsExt;
-    std::fs::metadata(p).ok().map(|m| m.permissions().mode() & 0o7777)
+    std::fs::metadata(p)
+        .ok()
+        .map(|m| m.permissions().mode() & 0o7777)
 }
 #[cfg(not(unix))]
 fn mode_of(_p: &Path) -> Option<u32> {
@@ -117,9 +122,11 @@ fn stage_new(
     pages: Vec<u32>,
     expected: Vec<pdf_new::save::ExpectedTextCheck>,
 ) -> Result<String, String> {
-    pdf_new::save::stage_prepared_save_against_base(store, path, sha, sha, base, candidate, pages, expected)
-        .map(|m| m.token)
-        .map_err(|e| format!("stage:{}", e.code()))
+    pdf_new::save::stage_prepared_save_against_base(
+        store, path, sha, sha, base, candidate, pages, expected,
+    )
+    .map(|m| m.token)
+    .map_err(|e| format!("stage:{}", e.code()))
 }
 
 macro_rules! engine {
@@ -145,8 +152,8 @@ macro_rules! engine {
             /// the crate's own `commit_pdf_save`. `work` is the on-disk working copy; it is
             /// (re)written from `bytes` and set to 0o600 first.
             pub fn save(bytes: &[u8], cmds: &Value, work: &Path) -> Result<Saved, String> {
-                let cmds: Vec<$krate::model::PdfEditCommand> =
-                    serde_json::from_value(cmds.clone()).map_err(|e| format!("command-json:{e}"))?;
+                let cmds: Vec<$krate::model::PdfEditCommand> = serde_json::from_value(cmds.clone())
+                    .map_err(|e| format!("command-json:{e}"))?;
                 let sha = $krate::model::document_sha256(bytes);
                 let composed = $krate::compose::compose_candidate_on_base(
                     &sha,
@@ -178,7 +185,11 @@ macro_rules! engine {
                 })?;
                 let mode_after = mode_of(work);
                 let saved = std::fs::read(work).map_err(|e| format!("io-read:{e}"))?;
-                Ok(Saved { bytes: saved, mode_before, mode_after })
+                Ok(Saved {
+                    bytes: saved,
+                    mode_before,
+                    mode_after,
+                })
             }
         }
     };
@@ -278,7 +289,12 @@ fn key_of(i: &Value) -> String {
     match i["locator"]["spans"].as_array().and_then(|s| s.first()) {
         Some(s) => format!(
             "{}:{}:{}:{}:{}:{}",
-            s["streamRef"][0], s["streamRef"][1], s["contentsIndex"], s["operatorIndex"], s["operandIndex"], s["glyphStart"]
+            s["streamRef"][0],
+            s["streamRef"][1],
+            s["contentsIndex"],
+            s["operatorIndex"],
+            s["operandIndex"],
+            s["glyphStart"]
         ),
         None => format!("id:{}", i["id"]),
     }
@@ -289,7 +305,10 @@ fn unique_keys(list: &[Value]) -> HashMap<String, usize> {
     for (k, i) in list.iter().enumerate() {
         seen.entry(key_of(i)).or_default().push(k);
     }
-    seen.into_iter().filter(|(_, v)| v.len() == 1).map(|(k, v)| (k, v[0])).collect()
+    seen.into_iter()
+        .filter(|(_, v)| v.len() == 1)
+        .map(|(k, v)| (k, v[0]))
+        .collect()
 }
 /// Largest absolute difference between two numbers or two number arrays; infinity if shapes differ.
 fn num_diff(a: &Value, b: &Value) -> f64 {
@@ -298,7 +317,10 @@ fn num_diff(a: &Value, b: &Value) -> f64 {
             if x.len() != y.len() {
                 return f64::INFINITY;
             }
-            x.iter().zip(y).map(|(p, q)| num_diff(p, q)).fold(0.0, f64::max)
+            x.iter()
+                .zip(y)
+                .map(|(p, q)| num_diff(p, q))
+                .fold(0.0, f64::max)
         }
         (None, None) => match (a.as_f64(), b.as_f64()) {
             (Some(p), Some(q)) => (p - q).abs(),
@@ -332,10 +354,15 @@ fn rotate(t: &str) -> Option<String> {
             }
             if i - s >= 5 {
                 let word: String = chars[s..i].iter().collect();
-                let rot: String = chars[s + 1..i].iter().chain(std::iter::once(&chars[s])).collect();
+                let rot: String = chars[s + 1..i]
+                    .iter()
+                    .chain(std::iter::once(&chars[s]))
+                    .collect();
                 if rot != word {
                     return Some(
-                        chars[..s].iter().collect::<String>() + &rot + &chars[i..].iter().collect::<String>(),
+                        chars[..s].iter().collect::<String>()
+                            + &rot
+                            + &chars[i..].iter().collect::<String>(),
                     );
                 }
             }
@@ -404,11 +431,18 @@ fn compare_page(
 ) {
     let mut note = |kind: &str, span: usize, detail: Value| {
         *counts.entry(kind.to_string()).or_default() += 1;
-        push_cap(samples, json!({"page": page, "span": span, "kind": kind, "detail": detail}));
+        push_cap(
+            samples,
+            json!({"page": page, "span": span, "kind": kind, "detail": detail}),
+        );
     };
     for f in ["mediaBox", "cropBox", "rotation"] {
         if num_diff(&old[f], &new[f]) > GEOM_TOL {
-            note("page-box", 0, json!({"field": f, "old": old[f], "new": new[f]}));
+            note(
+                "page-box",
+                0,
+                json!({"field": f, "old": old[f], "new": new[f]}),
+            );
         }
     }
     let oi = islands(old);
@@ -426,29 +460,59 @@ fn compare_page(
         paired_old[j] = true;
         let o = &oi[j];
         if text(o) != text(n) {
-            let kind = if norm(text(o)) == norm(text(n)) { "text-whitespace" } else { "text" };
+            let kind = if norm(text(o)) == norm(text(n)) {
+                "text-whitespace"
+            } else {
+                "text"
+            };
             note(kind, k, json!({"old": text(o), "new": text(n)}));
         }
         let (bo, bn) = (bbox(o), bbox(n));
         let d = bbox_dist(&bo, &bn);
-        if d > GEOM_TOL || o["quads"].as_array().map(|a| a.len()) != n["quads"].as_array().map(|a| a.len()) {
-            note("geometry", k, json!({"maxDelta": d, "old": bo, "new": bn, "text": text(n)}));
+        if d > GEOM_TOL
+            || o["quads"].as_array().map(|a| a.len()) != n["quads"].as_array().map(|a| a.len())
+        {
+            note(
+                "geometry",
+                k,
+                json!({"maxDelta": d, "old": bo, "new": bn, "text": text(n)}),
+            );
         }
         if num_diff(&o["baseline"], &n["baseline"]) > GEOM_TOL {
-            note("baseline", k, json!({"old": o["baseline"], "new": n["baseline"], "text": text(n)}));
+            note(
+                "baseline",
+                k,
+                json!({"old": o["baseline"], "new": n["baseline"], "text": text(n)}),
+            );
         }
         let (ao, an) = (&o["appearance"], &n["appearance"]);
         if ao["fontId"] != an["fontId"] {
-            note("font-id", k, json!({"old": ao["fontId"], "new": an["fontId"], "text": text(n)}));
+            note(
+                "font-id",
+                k,
+                json!({"old": ao["fontId"], "new": an["fontId"], "text": text(n)}),
+            );
         }
         if ao["family"] != an["family"] {
-            note("family", k, json!({"old": ao["family"], "new": an["family"], "text": text(n)}));
+            note(
+                "family",
+                k,
+                json!({"old": ao["family"], "new": an["family"], "text": text(n)}),
+            );
         }
         if num_diff(&ao["sizePt"], &an["sizePt"]) > 0.01 {
-            note("size", k, json!({"old": ao["sizePt"], "new": an["sizePt"], "text": text(n)}));
+            note(
+                "size",
+                k,
+                json!({"old": ao["sizePt"], "new": an["sizePt"], "text": text(n)}),
+            );
         }
         if num_diff(&ao["color"], &an["color"]) > 0.001 {
-            note("color", k, json!({"old": ao["color"], "new": an["color"], "text": text(n)}));
+            note(
+                "color",
+                k,
+                json!({"old": ao["color"], "new": an["color"], "text": text(n)}),
+            );
         }
         if o["editable"] != n["editable"] {
             note(
@@ -483,9 +547,20 @@ struct Eval {
 /// page. `target` is the base island being replaced (None for add text). `exact` demands the
 /// island text equals `after` byte for byte; otherwise whitespace is ignored and containing is
 /// enough.
-fn evaluate(base: &[Value], target: Option<usize>, post: &[Value], after: &str, exact: bool) -> Eval {
+fn evaluate(
+    base: &[Value],
+    target: Option<usize>,
+    post: &[Value],
+    after: &str,
+    exact: bool,
+) -> Eval {
     let na = norm(after);
-    let exact_c: Vec<usize> = post.iter().enumerate().filter(|(_, i)| text(i) == after).map(|(k, _)| k).collect();
+    let exact_c: Vec<usize> = post
+        .iter()
+        .enumerate()
+        .filter(|(_, i)| text(i) == after)
+        .map(|(k, _)| k)
+        .collect();
     let norm_c: Vec<usize> = post
         .iter()
         .enumerate()
@@ -495,7 +570,11 @@ fn evaluate(base: &[Value], target: Option<usize>, post: &[Value], after: &str, 
         })
         .map(|(k, _)| k)
         .collect();
-    let readback = if exact { !exact_c.is_empty() } else { !norm_c.is_empty() };
+    let readback = if exact {
+        !exact_c.is_empty()
+    } else {
+        !norm_c.is_empty()
+    };
     let readback_norm = !norm_c.is_empty();
     let mut ev = Eval {
         readback,
@@ -506,7 +585,11 @@ fn evaluate(base: &[Value], target: Option<usize>, post: &[Value], after: &str, 
         over_tol: Vec::new(),
         checked: false,
     };
-    let cands = if !exact_c.is_empty() { &exact_c } else { &norm_c };
+    let cands = if !exact_c.is_empty() {
+        &exact_c
+    } else {
+        &norm_c
+    };
     if cands.is_empty() {
         return ev;
     }
@@ -532,7 +615,10 @@ fn evaluate(base: &[Value], target: Option<usize>, post: &[Value], after: &str, 
     let mut by_text: HashMap<&str, Vec<(usize, [f64; 4], bool)>> = HashMap::new();
     for (k, i) in post.iter().enumerate() {
         if k != picked {
-            by_text.entry(text(i)).or_default().push((k, bbox(i), false));
+            by_text
+                .entry(text(i))
+                .or_default()
+                .push((k, bbox(i), false));
         }
     }
     for (k, b) in base.iter().enumerate() {
@@ -559,15 +645,21 @@ fn evaluate(base: &[Value], target: Option<usize>, post: &[Value], after: &str, 
             })
         });
         match slot {
-            None => ev.text_changed.push(json!({"baseIsland": k, "text": text(b)})),
+            None => ev
+                .text_changed
+                .push(json!({"baseIsland": k, "text": text(b)})),
             Some(pb) => {
                 let mv = bbox_dist(&pb, &bb);
                 if ev.max_move.map_or(true, |m| mv > m) {
                     ev.max_move = Some(mv);
-                    ev.worst = Some(json!({"baseIsland": k, "text": text(b), "move": mv, "old": bb, "new": pb}));
+                    ev.worst = Some(
+                        json!({"baseIsland": k, "text": text(b), "move": mv, "old": bb, "new": pb}),
+                    );
                 }
                 if mv > MOVE_TOL {
-                    ev.over_tol.push(json!({"baseIsland": k, "text": text(b), "move": mv, "old": bb, "new": pb}));
+                    ev.over_tol.push(
+                        json!({"baseIsland": k, "text": text(b), "move": mv, "old": bb, "new": pb}),
+                    );
                 }
             }
         }
@@ -621,7 +713,10 @@ impl Ctx {
     fn fail(&mut self, kind: &str, detail: Value) {
         self.failure_count += 1;
         println!("PROBE-FAILURE {} {kind} {detail}", self.file);
-        push_cap(&mut self.failures, json!({"file": self.file, "kind": kind, "detail": detail}));
+        push_cap(
+            &mut self.failures,
+            json!({"file": self.file, "kind": kind, "detail": detail}),
+        );
     }
     fn stat(&mut self, key: &str) -> &mut EngStats {
         self.stats.entry(key.to_string()).or_default()
@@ -654,22 +749,33 @@ fn write_render_case(
     where_: &str,
     second: Option<(usize, &str)>,
 ) {
-    let Some(out_dir) = work.parent().and_then(|p| p.parent()) else { return };
+    let Some(out_dir) = work.parent().and_then(|p| p.parent()) else {
+        return;
+    };
     let render_dir = out_dir.join("render");
     if let Err(e) = std::fs::create_dir_all(&render_dir) {
-        push_cap(&mut ctx.errors, json!({"where": where_, "renderDir": e.to_string()}));
+        push_cap(
+            &mut ctx.errors,
+            json!({"where": where_, "renderDir": e.to_string()}),
+        );
         return;
     }
     let before_name = format!("before-{}", ctx.file);
     let before_path = render_dir.join(&before_name);
     if !before_path.exists() {
         if let Err(e) = std::fs::write(&before_path, before) {
-            push_cap(&mut ctx.errors, json!({"where": where_, "renderBefore": e.to_string()}));
+            push_cap(
+                &mut ctx.errors,
+                json!({"where": where_, "renderBefore": e.to_string()}),
+            );
         }
     }
     let n = RENDER_SEQ.fetch_add(1, Ordering::Relaxed);
     if let Err(e) = std::fs::write(render_dir.join(format!("{n}.pdf")), saved) {
-        push_cap(&mut ctx.errors, json!({"where": where_, "renderPdf": e.to_string()}));
+        push_cap(
+            &mut ctx.errors,
+            json!({"where": where_, "renderPdf": e.to_string()}),
+        );
     }
     let Some(isl) = base.get(target) else { return };
     // Batch cases carry both original geometries as an array, in command order.
@@ -702,7 +808,10 @@ fn write_render_case(
         render_dir.join(format!("{n}.json")),
         serde_json::to_vec_pretty(&doc).unwrap_or_default(),
     ) {
-        push_cap(&mut ctx.errors, json!({"where": where_, "renderJson": e.to_string()}));
+        push_cap(
+            &mut ctx.errors,
+            json!({"where": where_, "renderJson": e.to_string()}),
+        );
     }
 }
 
@@ -732,13 +841,25 @@ fn run_cmd(
         Err(e) => {
             let st = ctx.stat(&key);
             let code = e.split_whitespace().next().unwrap_or("?").to_string();
-            let code = if code.starts_with("panic:") { "panic".to_string() } else { code };
+            let code = if code.starts_with("panic:") {
+                "panic".to_string()
+            } else {
+                code
+            };
             *st.errs.entry(code).or_default() += 1;
             if e.starts_with("panic:") {
                 st.panics += 1;
             }
-            push_cap(&mut ctx.errors, json!({"where": where_, "engine": eng.name, "kind": kind, "error": e}));
-            return Outcome { ok: false, err: Some(e), dt, bytes: None };
+            push_cap(
+                &mut ctx.errors,
+                json!({"where": where_, "engine": eng.name, "kind": kind, "error": e}),
+            );
+            return Outcome {
+                ok: false,
+                err: Some(e),
+                dt,
+                bytes: None,
+            };
         }
     };
     // Render check capture (new engine only): every changed-font save, and the first same-font save
@@ -749,22 +870,43 @@ fn run_cmd(
             if first_same {
                 ctx.render_same_pages.push(page);
             }
-            write_render_case(ctx, bytes, &saved.bytes, page, t, kind, after, base, cmd, work, where_, None);
+            write_render_case(
+                ctx,
+                bytes,
+                &saved.bytes,
+                page,
+                t,
+                kind,
+                after,
+                base,
+                cmd,
+                work,
+                where_,
+                None,
+            );
         }
     }
 
     ctx.stat(&key).ok += 1;
     if let (Some(b), Some(a)) = (saved.mode_before, saved.mode_after) {
-        *ctx.perms.entry(format!("{}:{:04o}->{:04o}", eng.name, b, a)).or_default() += 1;
+        *ctx.perms
+            .entry(format!("{}:{:04o}->{:04o}", eng.name, b, a))
+            .or_default() += 1;
     }
     // Re-inspect with the NEW engine, whichever engine saved.
     let (post_res, _) = timed(|| NEW_INSPECT(&saved.bytes, page));
     match post_res {
         Err(e) => {
             ctx.stat(&key).reinspect_errors += 1;
-            push_cap(&mut ctx.errors, json!({"where": where_, "engine": eng.name, "kind": kind, "reinspect": e}));
+            push_cap(
+                &mut ctx.errors,
+                json!({"where": where_, "engine": eng.name, "kind": kind, "reinspect": e}),
+            );
             if eng.name == "new" {
-                ctx.fail("reinspect-of-new-output-failed", json!({"where": where_, "kind": kind, "error": e}));
+                ctx.fail(
+                    "reinspect-of-new-output-failed",
+                    json!({"where": where_, "kind": kind, "error": e}),
+                );
             }
         }
         Ok(post_g) => {
@@ -772,7 +914,10 @@ fn run_cmd(
             if !ev.readback {
                 ctx.stat(&key).readback_miss += 1;
                 if eng.name == "new" {
-                    ctx.fail("replacement-not-read-back", json!({"where": where_, "kind": kind, "after": after}));
+                    ctx.fail(
+                        "replacement-not-read-back",
+                        json!({"where": where_, "kind": kind, "after": after}),
+                    );
                 }
             } else if exact && !ev.readback_norm {
                 // unreachable by construction; kept for clarity
@@ -787,14 +932,20 @@ fn run_cmd(
                     json!({"where": where_, "engine": eng.name, "kind": kind, "after": after, "spans": ev.text_changed}),
                 );
                 if eng.name == "new" {
-                    ctx.fail("neighbour-text-changed", json!({"where": where_, "kind": kind, "spans": ev.text_changed}));
+                    ctx.fail(
+                        "neighbour-text-changed",
+                        json!({"where": where_, "kind": kind, "spans": ev.text_changed}),
+                    );
                 }
             }
             if let Some(m) = ev.max_move {
                 let cur = ctx.max_move.entry(key.clone()).or_insert(0.0);
                 if m > *cur {
                     *cur = m;
-                    ctx.worst_move.insert(key.clone(), json!({"where": where_, "after": after, "worst": ev.worst}));
+                    ctx.worst_move.insert(
+                        key.clone(),
+                        json!({"where": where_, "after": after, "worst": ev.worst}),
+                    );
                 }
             }
             if !ev.over_tol.is_empty() {
@@ -808,7 +959,12 @@ fn run_cmd(
             }
         }
     }
-    Outcome { ok: true, err: None, dt, bytes: Some(saved.bytes) }
+    Outcome {
+        ok: true,
+        err: None,
+        dt,
+        bytes: Some(saved.bytes),
+    }
 }
 
 #[allow(non_snake_case)]
@@ -820,13 +976,22 @@ fn NEW_INSPECT(bytes: &[u8], page: u32) -> Result<Value, String> {
 fn judge_pair(ctx: &mut Ctx, what: &str, where_: &str, old: &Outcome, new: &Outcome) {
     if let Some(e) = &new.err {
         if old.ok {
-            ctx.fail("new-error-where-old-succeeded", json!({"op": what, "where": where_, "newError": e}));
+            ctx.fail(
+                "new-error-where-old-succeeded",
+                json!({"op": what, "where": where_, "newError": e}),
+            );
         }
     }
     if new.dt > OP_BUDGET {
-        push_cap(&mut ctx.slow, json!({"op": what, "where": where_, "newSeconds": new.dt.as_secs_f64(), "oldSeconds": old.dt.as_secs_f64()}));
+        push_cap(
+            &mut ctx.slow,
+            json!({"op": what, "where": where_, "newSeconds": new.dt.as_secs_f64(), "oldSeconds": old.dt.as_secs_f64()}),
+        );
         if old.ok && old.dt <= OP_BUDGET {
-            ctx.fail("new-slower-than-60s-where-old-finished", json!({"op": what, "where": where_, "newSeconds": new.dt.as_secs_f64()}));
+            ctx.fail(
+                "new-slower-than-60s-where-old-finished",
+                json!({"op": what, "where": where_, "newSeconds": new.dt.as_secs_f64()}),
+            );
         }
     }
     if let (Some(a), Some(b)) = (&old.bytes, &new.bytes) {
@@ -846,7 +1011,9 @@ fn contents_count(bytes: &[u8], page: u32) -> Option<usize> {
     let doc = lopdf::Document::load_mem(bytes).ok()?;
     let id = *doc.get_pages().get(&page)?;
     let dict = doc.get_dictionary(id).ok()?;
-    let Ok(obj) = dict.get(b"Contents") else { return Some(0) };
+    let Ok(obj) = dict.get(b"Contents") else {
+        return Some(0);
+    };
     let obj = match obj.as_reference() {
         Ok(r) => doc.get_object(r).ok()?,
         Err(_) => obj,
@@ -863,7 +1030,10 @@ fn page_count(bytes: &[u8]) -> Result<u32, String> {
 }
 
 fn env_usize(name: &str, default: usize) -> usize {
-    std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(default)
+    std::env::var(name)
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(default)
 }
 
 /// Bundled (else any) embeddable, subsettable catalog font, as (id, family).
@@ -875,7 +1045,10 @@ fn catalog_font(eng: Eng) -> Option<(String, String)> {
         .filter(usable)
         .find(|e| e["source"] == json!("bundled"))
         .or_else(|| all.iter().find(usable))?;
-    Some((pick["id"].as_str()?.to_string(), pick["family"].as_str()?.to_string()))
+    Some((
+        pick["id"].as_str()?.to_string(),
+        pick["family"].as_str()?.to_string(),
+    ))
 }
 
 fn modes_json(ctx: &Ctx) -> Value {
@@ -920,10 +1093,17 @@ fn pdf_021_matches_020_on_corpus() {
         .flatten()
         .map(|e| e.path())
         .filter(|p| p.extension().and_then(|x| x.to_str()) == Some("pdf"))
-        .filter(|p| only.as_ref().map_or(true, |o| p.to_string_lossy().contains(o.as_str())))
+        .filter(|p| {
+            only.as_ref()
+                .map_or(true, |o| p.to_string_lossy().contains(o.as_str()))
+        })
         .collect();
     files.sort();
-    let corpus_bytes: u64 = files.iter().filter_map(|p| std::fs::metadata(p).ok()).map(|m| m.len()).sum();
+    let corpus_bytes: u64 = files
+        .iter()
+        .filter_map(|p| std::fs::metadata(p).ok())
+        .map(|m| m.len())
+        .sum();
     println!(
         "PROBE corpus={corpus} files={} bytes={corpus_bytes} pages<= {max_pages}/file same-font<= {per_page}/page changed-font<= {subst_per_page}/page",
         files.len()
@@ -952,9 +1132,15 @@ fn pdf_021_matches_020_on_corpus() {
     let mut inspect_kind_totals: BTreeMap<String, u32> = BTreeMap::new();
     let mut largest_moves: Vec<(f64, String, String)> = Vec::new();
 
-    let write_report = |files: &Vec<Value>, failures: &Vec<Value>, summary: Value, partial: bool| {
+    let write_report = |files: &Vec<Value>,
+                        failures: &Vec<Value>,
+                        summary: Value,
+                        partial: bool| {
         let r = json!({"meta": meta, "partial": partial, "summary": summary, "failures": failures, "files": files});
-        let _ = std::fs::write(out.join("report.json"), serde_json::to_vec_pretty(&r).unwrap_or_default());
+        let _ = std::fs::write(
+            out.join("report.json"),
+            serde_json::to_vec_pretty(&r).unwrap_or_default(),
+        );
     };
 
     for path in &files {
@@ -969,26 +1155,45 @@ fn pdf_021_matches_020_on_corpus() {
                 continue;
             }
         };
-        let mut ctx = Ctx { file: name.clone(), ..Default::default() };
+        let mut ctx = Ctx {
+            file: name.clone(),
+            ..Default::default()
+        };
 
         // catch_unwind around the per-file work (inner calls are already guarded individually).
         let body = catch_unwind(AssertUnwindSafe(|| {
             probe_file(
-                &mut ctx, &name, &bytes, max_pages, per_page, subst_per_page,
-                &work_old, &work_new, old_font.clone(), new_font.clone(),
+                &mut ctx,
+                &name,
+                &bytes,
+                max_pages,
+                per_page,
+                subst_per_page,
+                &work_old,
+                &work_new,
+                old_font.clone(),
+                new_font.clone(),
             )
         }));
         let extra = match body {
             Ok(v) => v,
             Err(p) => {
-                let msg = p.downcast_ref::<String>().cloned().or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default();
+                let msg = p
+                    .downcast_ref::<String>()
+                    .cloned()
+                    .or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()))
+                    .unwrap_or_default();
                 ctx.fail("file-level-panic", json!({"message": msg}));
                 json!({})
             }
         };
 
         // Assemble the per-file report.
-        let stats: BTreeMap<String, Value> = ctx.stats.iter().map(|(k, v)| (k.clone(), v.json())).collect();
+        let stats: BTreeMap<String, Value> = ctx
+            .stats
+            .iter()
+            .map(|(k, v)| (k.clone(), v.json()))
+            .collect();
         let report = json!({
             "file": name, "bytes": bytes.len(), "seconds": t_file.elapsed().as_secs_f64(),
             "pages": extra["pages"], "pagesTested": extra["pagesTested"],
@@ -1014,7 +1219,8 @@ fn pdf_021_matches_020_on_corpus() {
         }
         if let Some(c) = extra["inspection"]["counts"].as_object() {
             for (k, v) in c {
-                *inspect_kind_totals.entry(k.clone()).or_default() += v.as_u64().unwrap_or(0) as u32;
+                *inspect_kind_totals.entry(k.clone()).or_default() +=
+                    v.as_u64().unwrap_or(0) as u32;
             }
         }
         for (k, v) in &ctx.max_move {
@@ -1023,16 +1229,28 @@ fn pdf_021_matches_020_on_corpus() {
         for (k, st) in &ctx.stats {
             tot(&format!("{k}.attempted"), st.attempted as f64, &mut totals);
             tot(&format!("{k}.succeeded"), st.ok as f64, &mut totals);
-            tot(&format!("{k}.readbackMiss"), st.readback_miss as f64, &mut totals);
+            tot(
+                &format!("{k}.readbackMiss"),
+                st.readback_miss as f64,
+                &mut totals,
+            );
         }
         tot("savedBytesIdentical", ctx.bytes_same as f64, &mut totals);
         tot("savedBytesDiffer", ctx.bytes_differ as f64, &mut totals);
-        tot("pagesTested", extra["pagesTested"].as_f64().unwrap_or(0.0), &mut totals);
+        tot(
+            "pagesTested",
+            extra["pagesTested"].as_f64().unwrap_or(0.0),
+            &mut totals,
+        );
         for (k, n) in &ctx.over_tol_count {
             tot(&format!("{k}.runsWithMoveAboveTol"), *n as f64, &mut totals);
         }
         for (k, n) in &ctx.text_changed_count {
-            tot(&format!("{k}.runsWithNeighbourTextChanged"), *n as f64, &mut totals);
+            tot(
+                &format!("{k}.runsWithNeighbourTextChanged"),
+                *n as f64,
+                &mut totals,
+            );
         }
         all_failures.extend(ctx.failures.iter().cloned());
         file_reports.push(report);
@@ -1041,9 +1259,20 @@ fn pdf_021_matches_020_on_corpus() {
             t_file.elapsed().as_secs_f64(),
             ctx.failure_count,
             extra["pagesTested"],
-            serde_json::to_string(&ctx.stats.iter().map(|(k, v)| (k.clone(), json!([v.attempted, v.ok, v.readback_miss]))).collect::<BTreeMap<_, _>>()).unwrap_or_default()
+            serde_json::to_string(
+                &ctx.stats
+                    .iter()
+                    .map(|(k, v)| (k.clone(), json!([v.attempted, v.ok, v.readback_miss])))
+                    .collect::<BTreeMap<_, _>>()
+            )
+            .unwrap_or_default()
         );
-        write_report(&file_reports, &all_failures, json!({"progress": file_reports.len()}), true);
+        write_report(
+            &file_reports,
+            &all_failures,
+            json!({"progress": file_reports.len()}),
+            true,
+        );
     }
 
     // Summary
@@ -1053,8 +1282,15 @@ fn pdf_021_matches_020_on_corpus() {
         .filter_map(|(k, n)| {
             let (_, rest) = k.split_once(':')?;
             let (b, a) = rest.split_once("->")?;
-            let (b, a) = (u32::from_str_radix(b, 8).ok()?, u32::from_str_radix(a, 8).ok()?);
-            if (a & 0o077) != 0 && (b & 0o077) == 0 { Some(*n) } else { None }
+            let (b, a) = (
+                u32::from_str_radix(b, 8).ok()?,
+                u32::from_str_radix(a, 8).ok()?,
+            );
+            if (a & 0o077) != 0 && (b & 0o077) == 0 {
+                Some(*n)
+            } else {
+                None
+            }
         })
         .sum();
     let summary = json!({
@@ -1067,13 +1303,21 @@ fn pdf_021_matches_020_on_corpus() {
         "failureCount": all_failures.len(),
     });
     write_report(&file_reports, &all_failures, summary.clone(), false);
-    println!("PROBE-SUMMARY {}", serde_json::to_string_pretty(&summary).unwrap_or_default());
+    println!(
+        "PROBE-SUMMARY {}",
+        serde_json::to_string_pretty(&summary).unwrap_or_default()
+    );
     println!("PROBE report: {}", out.join("report.json").display());
     assert!(
         all_failures.is_empty(),
         "{} failure(s); first: {}",
         all_failures.len(),
-        all_failures.iter().take(10).map(|f| f.to_string()).collect::<Vec<_>>().join("\n")
+        all_failures
+            .iter()
+            .take(10)
+            .map(|f| f.to_string())
+            .collect::<Vec<_>>()
+            .join("\n")
     );
 }
 
@@ -1114,8 +1358,18 @@ fn probe_file(
         label(&where_);
         let (old_r, old_dt) = timed(|| (OLD.inspect)(bytes, page));
         let (new_r, new_dt) = timed(|| (NEW.inspect)(bytes, page));
-        let old_out = Outcome { ok: old_r.is_ok(), err: old_r.as_ref().err().cloned(), dt: old_dt, bytes: None };
-        let new_out = Outcome { ok: new_r.is_ok(), err: new_r.as_ref().err().cloned(), dt: new_dt, bytes: None };
+        let old_out = Outcome {
+            ok: old_r.is_ok(),
+            err: old_r.as_ref().err().cloned(),
+            dt: old_dt,
+            bytes: None,
+        };
+        let new_out = Outcome {
+            ok: new_r.is_ok(),
+            err: new_r.as_ref().err().cloned(),
+            dt: new_dt,
+            bytes: None,
+        };
         // Error and timing verdicts only; byte comparison is for saves.
         judge_pair(ctx, "inspect", &where_, &old_out, &new_out);
         let new_g = match new_r {
@@ -1131,7 +1385,10 @@ fn probe_file(
         }
         let new_isl = islands(&new_g);
         spans_new += new_isl.len() as u32;
-        edit_new += new_isl.iter().filter(|i| i["editable"] == json!(true)).count() as u32;
+        edit_new += new_isl
+            .iter()
+            .filter(|i| i["editable"] == json!(true))
+            .count() as u32;
         for i in new_isl {
             if let Some(b) = i["editBlocker"].as_str() {
                 *blockers.entry(b.to_string()).or_default() += 1;
@@ -1140,8 +1397,17 @@ fn probe_file(
         let Some(old_g) = old_g else { continue };
         let old_isl = islands(&old_g);
         spans_old += old_isl.len() as u32;
-        edit_old += old_isl.iter().filter(|i| i["editable"] == json!(true)).count() as u32;
-        compare_page(page, &old_g, &new_g, &mut inspect_counts, &mut inspect_samples);
+        edit_old += old_isl
+            .iter()
+            .filter(|i| i["editable"] == json!(true))
+            .count() as u32;
+        compare_page(
+            page,
+            &old_g,
+            &new_g,
+            &mut inspect_counts,
+            &mut inspect_samples,
+        );
 
         // ---- replacements -------------------------------------------------------------
         let mb = &new_g["mediaBox"];
@@ -1163,7 +1429,10 @@ fn probe_file(
             }
         }
         for (k, i) in new_isl.iter().enumerate() {
-            if subst_n < subst_per_page && i["substitutionEditable"] == json!(true) && rotate(text(i)).is_some() {
+            if subst_n < subst_per_page
+                && i["substitutionEditable"] == json!(true)
+                && rotate(text(i)).is_some()
+            {
                 plan.push((k, true));
                 subst_n += 1;
             }
@@ -1182,7 +1451,9 @@ fn probe_file(
                 if isl["appearance"]["fontId"].as_str() == Some(id.as_str()) {
                     return None;
                 }
-                Some(json!({"fontId": id, "family": family, "sizePt": isl["appearance"]["sizePt"], "color": isl["appearance"]["color"]}))
+                Some(
+                    json!({"fontId": id, "family": family, "sizePt": isl["appearance"]["sizePt"], "color": isl["appearance"]["color"]}),
+                )
             };
             let build = |isl: &Value, after: &str, app: &Value| -> Value {
                 json!([{"kind": "replaceSourceText", "id": "r", "locator": isl["locator"],
@@ -1198,17 +1469,47 @@ fn probe_file(
             };
             let mut old_outcome: Option<Outcome> = None;
             if let Some(o) = old_island {
-                let after_old = if text(o) == text(n) { Some(after_new.clone()) } else { rotate(text(o)) };
+                let after_old = if text(o) == text(n) {
+                    Some(after_new.clone())
+                } else {
+                    rotate(text(o))
+                };
                 if let (Some(after_old), Some(app)) = (after_old, appearance_for(o, &old_font)) {
                     let cmd = build(o, &after_old, &app);
                     old_outcome = Some(run_cmd(
-                        ctx, OLD, bytes, page, &cmd, kind, &after_old, false, new_isl, Some(k), work_old, &at,
+                        ctx,
+                        OLD,
+                        bytes,
+                        page,
+                        &cmd,
+                        kind,
+                        &after_old,
+                        false,
+                        new_isl,
+                        Some(k),
+                        work_old,
+                        &at,
                     ));
                 }
             }
-            let Some(app_new) = appearance_for(n, &new_font) else { continue };
+            let Some(app_new) = appearance_for(n, &new_font) else {
+                continue;
+            };
             let cmd = build(n, &after_new, &app_new);
-            let new_outcome = run_cmd(ctx, NEW, bytes, page, &cmd, kind, &after_new, true, new_isl, Some(k), work_new, &at);
+            let new_outcome = run_cmd(
+                ctx,
+                NEW,
+                bytes,
+                page,
+                &cmd,
+                kind,
+                &after_new,
+                true,
+                new_isl,
+                Some(k),
+                work_new,
+                &at,
+            );
             if let Some(oo) = &old_outcome {
                 judge_pair(ctx, &format!("replace/{kind}"), &at, oo, &new_outcome);
             }
@@ -1221,7 +1522,8 @@ fn probe_file(
             if let Some((ia, ib, gap)) = same_line_pair(new_isl) {
                 batch_done = true;
                 let (isl_a, isl_b) = (&new_isl[ia], &new_isl[ib]);
-                let (after_a, after_b) = (rotate(text(isl_a)).unwrap(), rotate(text(isl_b)).unwrap());
+                let (after_a, after_b) =
+                    (rotate(text(isl_a)).unwrap(), rotate(text(isl_b)).unwrap());
                 let at = format!("{where_} batch {ia}+{ib}");
                 label(&at);
                 // Same shape as the `build` closure for kind "same"; the ids are distinct within the batch.
@@ -1244,7 +1546,17 @@ fn probe_file(
                     Ok(saved) => {
                         rep["saved"] = json!(true);
                         write_render_case(
-                            ctx, bytes, &saved.bytes, page, ia, "batch", &after_a, new_isl, &batch, work_new, &at,
+                            ctx,
+                            bytes,
+                            &saved.bytes,
+                            page,
+                            ia,
+                            "batch",
+                            &after_a,
+                            new_isl,
+                            &batch,
+                            work_new,
+                            &at,
                             Some((ib, &after_b)),
                         );
                         match timed(|| NEW_INSPECT(&saved.bytes, page)) {
@@ -1255,12 +1567,15 @@ fn probe_file(
                             (Ok(post_g), _) => {
                                 let post = islands(&post_g);
                                 let (sa, sb) = (norm(&after_a), norm(&after_b));
-                                let found_a = post.iter().any(|i| norm(text(i)).contains(sa.as_str()));
-                                let found_b = post.iter().any(|i| norm(text(i)).contains(sb.as_str()));
+                                let found_a =
+                                    post.iter().any(|i| norm(text(i)).contains(sa.as_str()));
+                                let found_b =
+                                    post.iter().any(|i| norm(text(i)).contains(sb.as_str()));
                                 // Merged: one island whose normalised text holds both replacements, in order.
                                 let merged_at = post.iter().position(|i| {
                                     let n = norm(text(i));
-                                    n.find(sa.as_str()).map_or(false, |p| n[p + sa.len()..].contains(sb.as_str()))
+                                    n.find(sa.as_str())
+                                        .map_or(false, |p| n[p + sa.len()..].contains(sb.as_str()))
                                 });
                                 let both = merged_at.is_some() || (found_a && found_b);
 
@@ -1274,7 +1589,8 @@ fn probe_file(
                                 let touches_target = |n: &str| {
                                     post.iter().any(|i| {
                                         let p = norm(text(i));
-                                        (p.contains(sa.as_str()) || p.contains(sb.as_str())) && p.contains(n)
+                                        (p.contains(sa.as_str()) || p.contains(sb.as_str()))
+                                            && p.contains(n)
                                     })
                                 };
                                 let mut changed: Vec<Value> = Vec::new();
@@ -1316,7 +1632,11 @@ fn probe_file(
                         }
                     }
                 }
-                println!("PROBE-BATCH {} page={page} islands={ia}+{ib} texts={:?} result={rep}", ctx.file, [text(isl_a), text(isl_b)]);
+                println!(
+                    "PROBE-BATCH {} page={page} islands={ia}+{ib} texts={:?} result={rep}",
+                    ctx.file,
+                    [text(isl_a), text(isl_b)]
+                );
                 batch_report = rep;
             }
         }
@@ -1333,7 +1653,12 @@ fn probe_file(
         // First free 160 x 14 pt rectangle in the left margin column, scanning upward.
         let boxes: Vec<[f64; 4]> = isl.iter().map(bbox).collect();
         let free = |ax: f64, ay: f64| {
-            !boxes.iter().any(|b| b[0] < ax + 160.0 + 4.0 && ax - 4.0 < b[2] && b[1] < ay + 14.0 + 4.0 && ay - 4.0 < b[3])
+            !boxes.iter().any(|b| {
+                b[0] < ax + 160.0 + 4.0
+                    && ax - 4.0 < b[2]
+                    && b[1] < ay + 14.0 + 4.0
+                    && ay - 4.0 < b[3]
+            })
         };
         let mut anchor = (x0 + 36.0, y0 + 20.0);
         let mut y = y0 + 20.0;
@@ -1348,22 +1673,28 @@ fn probe_file(
         let mk = |font: &Option<(String, String)>, base: &Value| -> Option<Value> {
             let (id, family) = font.as_ref()?;
             let _ = base;
-            Some(json!([{"kind": "addText", "id": "a", "page": 1, "anchor": {"x": anchor.0, "y": anchor.1},
+            Some(
+                json!([{"kind": "addText", "id": "a", "page": 1, "anchor": {"x": anchor.0, "y": anchor.1},
                          "text": ADD_TEXT,
                          "appearance": {"fontId": id, "family": family, "sizePt": 10.0,
-                                        "color": {"r": 0.0, "g": 0.0, "b": 0.0, "alpha": 1.0}}}]))
+                                        "color": {"r": 0.0, "g": 0.0, "b": 0.0, "alpha": 1.0}}}]),
+            )
         };
         let _ = old_g;
         let mut rep = json!({"anchor": [anchor.0, anchor.1], "contentsEntriesBefore": before_n});
         let mut old_o: Option<Outcome> = None;
         if let Some(cmd) = mk(&old_font, new_g) {
-            let o = run_cmd(ctx, OLD, bytes, 1, &cmd, "addText", ADD_TEXT, false, isl, None, work_old, &where_);
+            let o = run_cmd(
+                ctx, OLD, bytes, 1, &cmd, "addText", ADD_TEXT, false, isl, None, work_old, &where_,
+            );
             rep["old"] = json!({"ok": o.ok, "error": o.err, "contentsEntriesAfter": o.bytes.as_deref().and_then(|b| contents_count(b, 1)),
                                 "bytes": o.bytes.as_ref().map(|b| b.len())});
             old_o = Some(o);
         }
         if let Some(cmd) = mk(&new_font, new_g) {
-            let o = run_cmd(ctx, NEW, bytes, 1, &cmd, "addText", ADD_TEXT, false, isl, None, work_new, &where_);
+            let o = run_cmd(
+                ctx, NEW, bytes, 1, &cmd, "addText", ADD_TEXT, false, isl, None, work_new, &where_,
+            );
             rep["new"] = json!({"ok": o.ok, "error": o.err, "contentsEntriesAfter": o.bytes.as_deref().and_then(|b| contents_count(b, 1)),
                                 "bytes": o.bytes.as_ref().map(|b| b.len())});
             if let Some(oo) = &old_o {
