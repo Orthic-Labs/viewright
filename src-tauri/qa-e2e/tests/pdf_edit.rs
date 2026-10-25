@@ -8,7 +8,10 @@
 //! Run from the user's login session (macOS: the launcher needs a GUI session for `open`), via
 //! `pnpm qa:native` (see scripts/qa-native.sh), or by hand:
 //!   rustright cargo build --manifest-path src-tauri/Cargo.toml --features qa-native
-//!   VIEWRIGHT_QA_BIN=<that viewright binary> <test binary of src-tauri/qa-e2e, run directly>
+//!   rightkit-qa run-tests --app viewright --parallel 1 --manifest-path src-tauri/qa-e2e/Cargo.toml \
+//!     --test pdf_edit --env VIEWRIGHT_QA_BIN=<absolute path of that viewright binary> -- --nocapture
+//! `run-tests` (rightkit-qa 0.9.1 or later on PATH) compiles the test through the broker and runs its binary
+//! outside it, from `src-tauri/qa-e2e`, so `VIEWRIGHT_QA_BIN` must be an absolute path.
 //! The app binary is `$VIEWRIGHT_QA_BIN`, else `viewright[.exe]` next to the test executable's
 //! `deps/` directory. Evidence (hashes; screenshots only with VIEWRIGHT_QA_VISUAL=1) lands in the scenario evidence directory.
 
