@@ -5,6 +5,7 @@ import {
   isNewerVersion as semverIsNewer,
   type AutoUpdateStatus,
   type CheckCacheStore,
+  type PersistedCheckResult,
   type UpdateTier,
 } from "@rightkit/app-update";
 import { publicInstallerUrl as suitePublicInstallerUrl } from "@rightkit/app-update/suite-api";
@@ -207,7 +208,7 @@ export async function checkForUpdate(
   pendingExternalUpdateUrl = null;
   setUpdateState("checking");
 
-  let outcome;
+  let outcome: PersistedCheckResult<UpdateCheckResult>;
   try {
     outcome = await updateCheckCache.run(async () => resultFromCheck(await updates().check()));
   } catch {
