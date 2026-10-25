@@ -5,13 +5,14 @@
   "identifier": "app.viewright",
   "build": {
     "frontendDist": "../dist",
-    "devUrl": "http://localhost:1422",
-    "beforeDevCommand": "node ./node_modules/vite/bin/vite.js --host 127.0.0.1",
-    "beforeBuildCommand": "node ./node_modules/typescript/bin/tsc && node ./node_modules/vite/bin/vite.js build"
+    "devUrl": "http://localhost:1422"
   },
   "app": {
     "security": {
-      "dangerousDisableAssetCspModification": ["style-src", "script-src"],
+      "dangerousDisableAssetCspModification": [
+        "style-src",
+        "script-src"
+      ],
       "csp": "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' viewright-site: http://viewright-site.localhost 'unsafe-inline' http: https:; img-src 'self' viewright-site: http://viewright-site.localhost viewright-stream: http://viewright-stream.localhost data: blob: http: https:; font-src 'self' viewright-site: http://viewright-site.localhost data: http: https:; media-src 'self' viewright-site: http://viewright-site.localhost data: blob: http: https:; connect-src 'self' ipc: http://ipc.localhost viewright-stream: http://viewright-stream.localhost http: https: ws: wss:; worker-src 'self' blob:; frame-src 'self' viewright-stream: http://viewright-stream.localhost viewright-preview: http://viewright-preview.localhost blob: http: https:",
       "devCsp": "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' viewright-site: http://viewright-site.localhost 'unsafe-inline' http: https:; img-src 'self' viewright-site: http://viewright-site.localhost viewright-stream: http://viewright-stream.localhost data: blob: http: https:; font-src 'self' viewright-site: http://viewright-site.localhost data: http: https:; media-src 'self' viewright-site: http://viewright-site.localhost data: blob: http: https:; connect-src 'self' ipc: http://ipc.localhost viewright-stream: http://viewright-stream.localhost http://localhost:1422 ws://localhost:1422 http: https: ws: wss:; worker-src 'self' blob:; frame-src 'self' viewright-stream: http://viewright-stream.localhost viewright-preview: http://viewright-preview.localhost blob: http: https:"
     },
@@ -61,14 +62,24 @@
     ],
     "fileAssociations": [
       {
-        "ext": ["md", "markdown"],
-        "contentTypes": ["net.daringfireball.markdown", "io.typora.markdown"],
+        "ext": [
+          "md",
+          "markdown"
+        ],
+        "contentTypes": [
+          "net.daringfireball.markdown",
+          "io.typora.markdown"
+        ],
         "name": "ViewRight Markdown Document",
         "role": "Editor"
       },
       {
-        "ext": ["mdx"],
-        "contentTypes": ["app.viewright.mdx"],
+        "ext": [
+          "mdx"
+        ],
+        "contentTypes": [
+          "app.viewright.mdx"
+        ],
         "name": "ViewRight MDX Document",
         "role": "Editor"
       },
@@ -145,31 +156,58 @@
           "dockerfile",
           "makefile"
         ],
-        "contentTypes": ["public.text"],
+        "contentTypes": [
+          "public.text"
+        ],
         "name": "ViewRight Text and Code Document",
         "role": "Editor"
       },
       {
-        "ext": ["pdf"],
-        "contentTypes": ["com.adobe.pdf"],
+        "ext": [
+          "pdf"
+        ],
+        "contentTypes": [
+          "com.adobe.pdf"
+        ],
         "name": "ViewRight PDF Document",
         "role": "Viewer"
       },
       {
-        "ext": ["html", "htm"],
-        "contentTypes": ["public.html"],
+        "ext": [
+          "html",
+          "htm"
+        ],
+        "contentTypes": [
+          "public.html"
+        ],
         "name": "ViewRight HTML Document",
         "role": "Editor"
       },
       {
-        "ext": ["docx"],
-        "contentTypes": ["org.openxmlformats.wordprocessingml.document"],
+        "ext": [
+          "docx"
+        ],
+        "contentTypes": [
+          "org.openxmlformats.wordprocessingml.document"
+        ],
         "name": "ViewRight Word Document",
         "role": "Editor"
       },
       {
-        "ext": ["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "ico", "avif"],
-        "contentTypes": ["public.image"],
+        "ext": [
+          "png",
+          "jpg",
+          "jpeg",
+          "webp",
+          "gif",
+          "bmp",
+          "svg",
+          "ico",
+          "avif"
+        ],
+        "contentTypes": [
+          "public.image"
+        ],
         "name": "ViewRight Image Document",
         "role": "Editor"
       }

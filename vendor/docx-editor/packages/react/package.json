@@ -63,13 +63,6 @@
   "files": [
     "dist"
   ],
-  "scripts": {
-    "build": "tsup && bun run build:css && node ../../scripts/inject-package-doc.mjs --package @eigenpal/docx-editor-react",
-    "build:css": "tailwindcss -c ./tailwind.config.js -i ./src/styles/editor.css -o ./dist/styles.css --minify",
-    "typecheck": "tsc --noEmit",
-    "api:extract": "node ../../scripts/api-extractor.mjs --package @eigenpal/docx-editor-react --local",
-    "api:check": "node ../../scripts/api-extractor.mjs --package @eigenpal/docx-editor-react"
-  },
   "peerDependencies": {
     "prosemirror-commands": "^1.5.2",
     "prosemirror-dropcursor": "^1.8.2",
