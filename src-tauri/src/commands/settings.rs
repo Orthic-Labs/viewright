@@ -126,7 +126,13 @@ pub async fn settings_get(
         }
         let state = explorer_document()?.get().map_err(settings_error)?;
         Ok(state
-            .and_then(|state| state.value.get(&key).and_then(Value::as_str).map(str::to_owned))
+            .and_then(|state| {
+                state
+                    .value
+                    .get(&key)
+                    .and_then(Value::as_str)
+                    .map(str::to_owned)
+            })
             .map_or(Value::Null, Value::String))
     })
     .await

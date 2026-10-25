@@ -90,12 +90,10 @@ pub fn install(app: &AppHandle<Wry>) -> Result<(), String> {
 /// Register the caller policy of the shell's log and renderer-crash commands: the main window only
 /// (the only window whose capability grants them). Add to the one `HostServices` builder.
 pub fn register_host_services(builder: HostServicesBuilder) -> HostServicesBuilder {
-    builder
-        .logs(ServiceTrust::for_labels(["main"]))
-        .crash(
-            ServiceTrust::for_labels(["main"]),
-            CrashHostService::new(crash_config()),
-        )
+    builder.logs(ServiceTrust::for_labels(["main"])).crash(
+        ServiceTrust::for_labels(["main"]),
+        CrashHostService::new(crash_config()),
+    )
 }
 
 /// Update the native logging gate after renderer settings mirror writes. Startup reads the same
