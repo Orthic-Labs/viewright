@@ -8,6 +8,9 @@
 #   scripts/qa-native.sh                 all functional scenarios: pdf_edit, shell, formats, upgrade
 #   scripts/qa-native.sh <scenario>      one scenario: pdf_edit | shell | formats | upgrade
 #   VIEWRIGHT_QA_VISUAL=1 scripts/qa-native.sh ...   also capture screenshots (audit evidence)
+#   VIEWRIGHT_QA_BIN=<path> scripts/qa-native.sh ...  run the scenarios against that viewright binary instead of
+#                                         staging the fresh build (a relative path is read from the directory the
+#                                         script is run in; the script stops if no such file exists)
 #
 # Needs rightkit-qa 0.9.1 or later on PATH (`rustright cargo install rightkit-qa --version 0.9.1 --locked`).
 #
@@ -22,6 +25,9 @@
 #
 # Windows: run the same steps from Git Bash (or by hand), with viewright.exe.
 set -euo pipefail
+# The test binaries run from src-tauri/qa-e2e, so a caller-supplied relative VIEWRIGHT_QA_BIN is made absolute
+# against the directory the script was started in, before the cd below.
+invocation_dir="$PWD"
 cd "$(dirname "$0")/.."
 
 all_scenarios=(pdf_edit shell formats upgrade)
@@ -40,6 +46,16 @@ fi
 
 command -v rightkit-qa >/dev/null 2>&1 \
   || { echo "qa-native: rightkit-qa 0.9.1 or later is not on PATH (rustright cargo install rightkit-qa --version 0.9.1 --locked)" >&2; exit 2; }
+
+# A caller-supplied app binary is checked here, before the build, as an absolute path (see invocation_dir).
+if [ -n "${VIEWRIGHT_QA_BIN:-}" ]; then
+  case "$VIEWRIGHT_QA_BIN" in
+    /*|[A-Za-z]:[\\/]*) ;;
+    *) VIEWRIGHT_QA_BIN="$invocation_dir/$VIEWRIGHT_QA_BIN" ;;
+  esac
+  [ -f "$VIEWRIGHT_QA_BIN" ] \
+    || { echo "qa-native: VIEWRIGHT_QA_BIN is not a file: $VIEWRIGHT_QA_BIN" >&2; exit 2; }
+fi
 
 # custom-protocol embeds ../dist at compile time.
 pnpm build
