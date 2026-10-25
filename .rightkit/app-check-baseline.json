@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "known": [
+    {
+      "id": "legal-receipt-native|src/app/AppRoot.tsx|hand-written-port",
+      "issue": "https://github.com/bogusyogi/viewright/issues/388",
+      "added": "2026-10-25",
+      "sunset": "2027-01-23"
+    },
+    {
+      "id": "shell-csp|src-tauri/tauri.conf.json|base:script-src-unsafe-inline",
+      "issue": "https://github.com/bogusyogi/viewright/issues/389",
+      "added": "2026-10-25",
+      "sunset": "2027-01-23"
+    },
+    {
+      "id": "shell-grants|src-tauri/capabilities/default.json|core:window:allow-close",
+      "issue": "https://github.com/bogusyogi/viewright/issues/390",
+      "added": "2026-10-25",
+      "sunset": "2027-01-23"
+    },
+    {
+      "id": "shell-grants|src-tauri/capabilities/default.json|core:window:allow-maximize",
+      "issue": "https://github.com/bogusyogi/viewright/issues/390",
+      "added": "2026-10-25",
+      "sunset": "2027-01-23"
+    },
+    {
+      "id": "shell-grants|src-tauri/capabilities/default.json|core:window:allow-minimize",
+      "issue": "https://github.com/bogusyogi/viewright/issues/390",
+      "added": "2026-10-25",
+      "sunset": "2027-01-23"
+    },
+    {
+      "id": "shell-grants|src-tauri/capabilities/default.json|core:window:allow-set-fullscreen",
+      "issue": "https://github.com/bogusyogi/viewright/issues/390",
+      "added": "2026-10-25",
+      "sunset": "2027-01-23"
+    },
+    {
+      "id": "shell-grants|src-tauri/capabilities/default.json|core:window:allow-show",
+      "issue": "https://github.com/bogusyogi/viewright/issues/390",
+      "added": "2026-10-25",
+      "sunset": "2027-01-23"
+    },
+    {
+      "id": "shell-grants|src-tauri/capabilities/default.json|core:window:allow-toggle-maximize",
+      "issue": "https://github.com/bogusyogi/viewright/issues/390",
+      "added": "2026-10-25",
+      "sunset": "2027-01-23"
+    },
+    {
+      "id": "shell-grants|src-tauri/capabilities/default.json|core:window:allow-unmaximize",
+      "issue": "https://github.com/bogusyogi/viewright/issues/390",
+      "added": "2026-10-25",
+      "sunset": "2027-01-23"
+    },
+    {
+      "id": "shell-grants|src-tauri/capabilities/print-preview.json|core:window:allow-close",
+      "issue": "https://github.com/bogusyogi/viewright/issues/390",
+      "added": "2026-10-25",
+      "sunset": "2027-01-23"
+    },
+    {
+      "id": "shell-grants|src-tauri/capabilities/print-preview.json|core:window:allow-show",
+      "issue": "https://github.com/bogusyogi/viewright/issues/390",
+      "added": "2026-10-25",
+      "sunset": "2027-01-23"
+    },
+    {
+      "id": "shell-lifecycle-external|src-tauri/src/lib.rs|lifecycle-only+external",
+      "issue": "https://github.com/bogusyogi/viewright/issues/391",
+      "added": "2026-10-25",
+      "sunset": "2027-01-23"
+    },
+    {
+      "id": "suite-key-literal|src-tauri/src/license_host.rs|licence-key:bytes",
+      "issue": "https://github.com/bogusyogi/viewright/issues/392",
+      "added": "2026-10-25",
+      "sunset": "2027-01-23"
+    }
+  ]
+}
