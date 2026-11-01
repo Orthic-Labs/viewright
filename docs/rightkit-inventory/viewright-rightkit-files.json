@@ -1,6 +1,6 @@
 {
  "repo": "viewright",
- "commit": "2ea36ec",
+ "commit": "be38b24",
  "generated": "2026-11-01",
  "files": [
   {
@@ -95,8 +95,8 @@
    "path": "functions/test/fakeKv.ts",
    "loc": 15,
    "target": "app-shell",
-   "action": "CONFIG",
-   "capability": "app manifests",
+   "action": "APPTEST",
+   "capability": "app journey/e2e/unit tests of the app binary",
    "origTarget": "app-shell"
   },
   {
@@ -158,9 +158,9 @@
   {
    "path": "right-release.config.mjs",
    "loc": 361,
-   "target": "app-shell",
-   "action": "CONFIG",
-   "capability": "app manifests",
+   "target": "@rightkit/release",
+   "action": "EXTEND",
+   "capability": "release config logic moves into @rightkit/release; app keeps a JSON data config (P8)",
    "origTarget": "app-shell"
   },
   {
@@ -886,9 +886,9 @@
   {
    "path": "src-tauri/build.rs",
    "loc": 221,
-   "target": "app-shell",
-   "action": "SHELL",
-   "capability": "tauri entry & command registry",
+   "target": "rightkit-tauri-shell",
+   "action": "EXTEND",
+   "capability": "build identity, icon embedding, tauri config restore",
    "origTarget": "app-shell"
   },
   {
@@ -902,17 +902,17 @@
   {
    "path": "src-tauri/icons/make_filetype_icons.py",
    "loc": 263,
-   "target": "app-shell",
-   "action": "SHELL",
-   "capability": "tauri entry & command registry",
+   "target": "@rightkit/theme",
+   "action": "EXTEND",
+   "capability": "icon, tray & installer art generation from the brand file",
    "origTarget": "app-shell"
   },
   {
    "path": "src-tauri/icons/make_icon.py",
    "loc": 136,
-   "target": "app-shell",
-   "action": "SHELL",
-   "capability": "tauri entry & command registry",
+   "target": "@rightkit/theme",
+   "action": "EXTEND",
+   "capability": "icon, tray & installer art generation from the brand file",
    "origTarget": "app-shell"
   },
   {
@@ -2102,9 +2102,9 @@
   {
    "path": "src-tauri/src/commands.rs",
    "loc": 36,
-   "target": "app-shell",
-   "action": "SHELL",
-   "capability": "tauri entry & command registry",
+   "target": "rightkit-tauri-shell",
+   "action": "EXTEND",
+   "capability": "Tauri app bootstrap, lifecycle router, command surface & engine bridge (app keeps a short builder call)",
    "origTarget": "app-shell"
   },
   {
@@ -2118,9 +2118,9 @@
   {
    "path": "src-tauri/src/commands/common.rs",
    "loc": 10,
-   "target": "app-shell",
-   "action": "SHELL",
-   "capability": "tauri entry & command registry",
+   "target": "rightkit-tauri-shell",
+   "action": "EXTEND",
+   "capability": "Tauri app bootstrap, lifecycle router, command surface & engine bridge (app keeps a short builder call)",
    "origTarget": "app-shell"
   },
   {
@@ -2294,17 +2294,17 @@
   {
    "path": "src-tauri/src/html_devtools.rs",
    "loc": 56,
-   "target": "app-shell",
-   "action": "SHELL",
-   "capability": "product exception: devtools in the HTML iframe (app declaration over a rightkit-tauri-shell option)",
+   "target": "rightkit-tauri-shell",
+   "action": "EXTEND",
+   "capability": "Tauri app bootstrap, lifecycle router, command surface & engine bridge (app keeps a short builder call)",
    "origTarget": "app-shell"
   },
   {
    "path": "src-tauri/src/lib.rs",
    "loc": 652,
-   "target": "app-shell",
-   "action": "SHELL",
-   "capability": "tauri entry & command registry",
+   "target": "rightkit-tauri-shell",
+   "action": "EXTEND",
+   "capability": "Tauri app bootstrap, lifecycle router, command surface & engine bridge (app keeps a short builder call)",
    "origTarget": "app-shell"
   },
   {
@@ -2326,9 +2326,9 @@
   {
    "path": "src-tauri/src/main.rs",
    "loc": 10,
-   "target": "app-shell",
-   "action": "SHELL",
-   "capability": "tauri entry & command registry",
+   "target": "rightkit-tauri-shell",
+   "action": "EXTEND",
+   "capability": "Tauri app bootstrap, lifecycle router, command surface & engine bridge (app keeps a short builder call)",
    "origTarget": "app-shell"
   },
   {
@@ -5678,9 +5678,9 @@
   {
    "path": "src/main.tsx",
    "loc": 52,
-   "target": "app-shell",
-   "action": "SHELL",
-   "capability": "app entry",
+   "target": "@rightkit/react-shell",
+   "action": "EXTEND",
+   "capability": "app frame composition, splash, engine API client (app keeps a short composition)",
    "origTarget": "app-shell"
   },
   {

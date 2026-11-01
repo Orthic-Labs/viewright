@@ -1,6 +1,6 @@
 # ViewRight: RightKit mapping
 
-Repo `viewright` at `2ea36ec` (main). Generated 2026-11-01. Every tracked code file (Rust, TS/JS, Swift, Kotlin, Python, shell, CSS/HTML, TOML, SQL) is assigned to exactly one target. Full per-file list: [`viewright-rightkit-files.json`](viewright-rightkit-files.json).
+Repo `viewright` at `be38b24` (main). Generated 2026-11-01. Every tracked code file (Rust, TS/JS, Swift, Kotlin, Python, shell, CSS/HTML, TOML, SQL) is assigned to exactly one target. Full per-file list: [`viewright-rightkit-files.json`](viewright-rightkit-files.json).
 
 Package names are final, after cross-app merging (see master plan in RightKit `docs/audits/2026-11-01-rightkit-package-master-plan.md`).
 
@@ -9,17 +9,17 @@ Package names are final, after cross-app merging (see master plan in RightKit `d
 | Action | Meaning | Files | Lines |
 |---|---|---:|---:|
 | NEW | new RightKit package (or new piece of one) | 408 | 83,202 |
-| EXTEND | existing RightKit package gains this | 81 | 17,643 |
+| EXTEND | existing RightKit package gains this | 91 | 19,440 |
 | ADOPT | RightKit already ships it; delete app copy & use owner | 14 | 1,823 |
-| APPTEST | app journey/e2e test: stays with the app (P7, §6), runs on rightkit-qa | 84 | 34,125 |
+| APPTEST | app journey/e2e test: stays with the app (P7, §6), runs on rightkit-qa | 85 | 34,140 |
 | VENDOR-KEEP | vendored 3rd-party: keep as plain dependency, delete vendored copy | 1,078 | 208,933 |
 | DROP | delete | 104 | 13,663 |
-| SHELL | thin app composition that stays in app | 14 | 1,686 |
-| CONFIG | app manifest/config that stays | 148 | 2,198 |
+| SHELL | thin app composition that stays in app | 5 | 250 |
+| CONFIG | app manifest/config that stays | 146 | 1,822 |
 | NOTCODE | docs/data, not code | 12 | 31,121 |
 | **Total** | | **1,943** | **394,394** |
 
-Code leaving the app (NEW + EXTEND + ADOPT + LEGION + vendor + DROP): **325,264 lines**. Staying in the app as product code: **0 lines**; as shell/config: **3,884 lines** (1% of code), plus **34,125 lines** of app journey/e2e tests.
+Code leaving the app (NEW + EXTEND + ADOPT + LEGION + vendor + DROP): **327,061 lines**. Staying in the app as product code: **0 lines**; as shell/config: **2,072 lines** (0% of code), plus **34,140 lines** of app journey/e2e tests.
 
 ## Mapping table
 
@@ -38,13 +38,18 @@ Code leaving the app (NEW + EXTEND + ADOPT + LEGION + vendor + DROP): **325,264 
 | `@rightkit/pdf-ui` | npm | EXTEND | PDF editor UI: annotate, text edit, OCR overlay, page ops | 38 | 10,411 | `src/documents/pdf/` |
 | `@rightkit/platform-ui` | npm | EXTEND | API gap first: Browser-QA platform override seeded into __RIGHTKIT_PLATFORM__; platform-ui offers the override only on its /q | 1 | 42 | `src/` |
 | `@rightkit/qa` | npm | EXTEND | QA browser helpers & tooling | 3 | 678 | `scripts/`, `scripts/lib/` |
+| `@rightkit/react-shell` | npm | EXTEND | app frame composition, splash, engine API client (app keeps a short composition) | 1 | 52 | `src/` |
+| `@rightkit/release` | npm | EXTEND | release config logic moves into @rightkit/release; app keeps a JSON data config (P8) | 1 | 361 | `./` |
 | `@rightkit/settings-ui` | npm | EXTEND | document/editor settings sections | 20 | 2,684 | `src/settings/`, `src/settings/sections/` |
+| `@rightkit/theme` | npm | EXTEND | icon, tray & installer art generation from the brand file | 2 | 399 | `src-tauri/icons/` |
 | `@rightkit/theme` | npm | EXTEND | brand contract check | 1 | 290 | `scripts/` |
 | `rightkit-docs` | crate | EXTEND | document format classification table | 2 | 695 | `src-tauri/src/` |
 | `rightkit-license` | crate | EXTEND | API gap first: ViewRightDevice: the DeviceIdSource over DeviceService and ViewRight's keychain slot; rightkit-device 0.4.0 ha | 1 | 320 | `src-tauri/src/` |
 | `rightkit-logs` | crate | EXTEND | API gap first: Native record helpers, the early (pre-install) append path and the diagnostics gate mirror around the shell Lo | 1 | 166 | `src-tauri/src/` |
 | `rightkit-tauri-shell` | crate | EXTEND | path-grant broker, site-root & preview custom protocols, range-streamed binary reads, contained HTML assets | 8 | 1,590 | `src-tauri/src/`, `src-tauri/src/commands/`, `src-tauri/src/path_broker/` |
+| `rightkit-tauri-shell` | crate | EXTEND | Tauri app bootstrap, lifecycle router, command surface & engine bridge (app keeps a short builder call) | 5 | 764 | `src-tauri/src/`, `src-tauri/src/commands/` |
 | `rightkit-tauri-shell` | crate | EXTEND | API gap first: Native menu bar built by hand (File before Edit, Find inside Edit, checkable View items, tab items inside Wind | 1 | 298 | `src-tauri/src/` |
+| `rightkit-tauri-shell` | crate | EXTEND | build identity, icon embedding, tauri config restore | 1 | 221 | `src-tauri/` |
 | `rightkit-tauri-shell` | crate | EXTEND | API gap first: WebView2 residue after adopting the shell context-menu graft: browser accelerator keys off and a NewWindowRequ | 1 | 181 | `src-tauri/src/` |
 | `rightkit-tauri-shell` | crate | EXTEND | API gap first: Print-preview child window: parent disabled while open, re-enabled and refocused on close, one-shot payload ha | 1 | 148 | `src-tauri/src/commands/` |
 | `rightkit-tauri-shell` | crate | EXTEND | API gap first: WebView2 first-paint background colour, keep a launcher-chosen user data folder and create the folder; Profile | 1 | 53 | `src-tauri/src/` |
@@ -60,11 +65,11 @@ Code leaving the app (NEW + EXTEND + ADOPT + LEGION + vendor + DROP): **325,264 
 | `@eigenpal/docx-editor-react` | other | VENDOR-KEEP | use published 1.9.x + small host-toolbar patch carried by @rightkit/docx-editor; upstream the patch as a PR | 247 | 51,074 | `vendor/docx-editor/packages/react/dist/`, `vendor/docx-editor/packages/react/src/`, `vendor/docx-editor/packages/react/src/components/` +17 dirs |
 | `none` | other | DROP | unused docx-editor agents package | 104 | 13,663 | `vendor/docx-editor/packages/agents/dist/`, `vendor/docx-editor/packages/agents/dist/ai-sdk/`, `vendor/docx-editor/packages/agents/dist/vue/` +11 dirs |
 | `app-shell` | other | APPTEST | app journey/e2e tests | 84 | 34,125 | `scripts/`, `scripts/lib/`, `src-tauri/qa-e2e/` +3 dirs |
-| `app-shell` | other | SHELL | tauri entry & command registry | 11 | 1,570 | `src-tauri/`, `src-tauri/.cargo/`, `src-tauri/icons/` +3 dirs |
-| `app-shell` | other | SHELL | app entry | 2 | 60 | `src/` |
-| `app-shell` | other | SHELL | product exception: devtools in the HTML iframe (app declaration over a rightkit-tauri-shell option) | 1 | 56 | `src-tauri/src/` |
+| `app-shell` | other | APPTEST | app journey/e2e/unit tests of the app binary | 1 | 15 | `functions/test/` |
+| `app-shell` | other | SHELL | tauri entry & command registry | 4 | 242 | `src-tauri/`, `src-tauri/.cargo/`, `src-tauri/migrations/` |
+| `app-shell` | other | SHELL | app entry | 1 | 8 | `src/` |
 | `app-shell` | other | CONFIG | tauri autogenerated permissions | 137 | 1,507 | `src-tauri/permissions/autogenerated/` |
-| `app-shell` | other | CONFIG | app manifests | 11 | 691 | `./`, `functions/_lib/`, `functions/api/checkout/` +4 dirs |
+| `app-shell` | other | CONFIG | app manifests | 9 | 315 | `./`, `functions/_lib/`, `functions/api/checkout/` +3 dirs |
 | `none` | other | NOTCODE | generated third-party notices (each app ships its own; produced by @rightkit/legal) | 3 | 24,467 | `legal/`, `legal/third-party/` |
 | `none` | other | NOTCODE | documentation pages | 5 | 3,940 | `docs/design/`, `docs/dogfood/` |
 | `none` | other | NOTCODE | handoff pages | 4 | 2,714 | `tasks/handoffs/2026-10-11/next-snapshot/qa-adapter/`, `tasks/handoffs/2026-10-12/pdf-neighbour-text/` |
@@ -75,17 +80,8 @@ Entry points, command tables & app-specific wiring over RightKit packages. Large
 
 | File | Lines |
 |---|---:|
-| `src-tauri/src/lib.rs` | 652 |
-| `src-tauri/icons/make_filetype_icons.py` | 263 |
-| `src-tauri/build.rs` | 221 |
 | `src-tauri/Cargo.toml` | 160 |
-| `src-tauri/icons/make_icon.py` | 136 |
-| `src-tauri/src/html_devtools.rs` | 56 |
-| `src/main.tsx` | 52 |
 | `src-tauri/deny.toml` | 48 |
-| `src-tauri/src/commands.rs` | 36 |
 | `src-tauri/migrations/0001_init.sql` | 26 |
-| `src-tauri/src/commands/common.rs` | 10 |
-| `src-tauri/src/main.rs` | 10 |
 | `src-tauri/.cargo/audit.toml` | 8 |
 | `src/vite-env.d.ts` | 8 |
