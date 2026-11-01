@@ -1,6 +1,6 @@
 # ViewRight: RightKit mapping
 
-Repo `viewright` at `4f087ad` (main). Generated 2026-11-01. Every tracked code file (Rust, TS/JS, Swift, Kotlin, Python, shell, CSS/HTML, TOML, SQL) is assigned to exactly one target. Full per-file list: [`viewright-rightkit-files.json`](viewright-rightkit-files.json).
+Repo `viewright` at `dcb9bd6` (main). Generated 2026-11-01. Every tracked code file (Rust, TS/JS, Swift, Kotlin, Python, shell, CSS/HTML, TOML, SQL) is assigned to exactly one target. Full per-file list: [`viewright-rightkit-files.json`](viewright-rightkit-files.json).
 
 Package names are final, after cross-app merging (see master plan in RightKit `docs/audits/2026-11-01-rightkit-package-master-plan.md`).
 
@@ -18,7 +18,7 @@ Package names are final, after cross-app merging (see master plan in RightKit `d
 | NOTCODE | docs/data, not code | 9 | 6,654 |
 | **Total** | | **1,943** | **394,394** |
 
-Code leaving the app (NEW + EXTEND + ADOPT + vendor + DROP): **383,912 lines**. Staying as app shell/config: **3,828 lines** (0% of code).
+Code leaving the app (NEW + EXTEND + ADOPT + LEGION + vendor + DROP): **383,912 lines**. Staying as app shell/config: **3,828 lines** (0% of code).
 
 ## Mapping table
 
