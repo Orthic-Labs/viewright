@@ -1,6 +1,6 @@
 # ViewRight: RightKit mapping
 
-Repo `viewright` at `251b69e` (main). Generated 2026-11-01. Every tracked code file (Rust, TS/JS, Swift, Kotlin, Python, shell, CSS/HTML, TOML, SQL) is assigned to exactly one target. Full per-file list: [`viewright-rightkit-files.json`](viewright-rightkit-files.json).
+Repo `viewright` at `2ea36ec` (main). Generated 2026-11-01. Every tracked code file (Rust, TS/JS, Swift, Kotlin, Python, shell, CSS/HTML, TOML, SQL) is assigned to exactly one target. Full per-file list: [`viewright-rightkit-files.json`](viewright-rightkit-files.json).
 
 Package names are final, after cross-app merging (see master plan in RightKit `docs/audits/2026-11-01-rightkit-package-master-plan.md`).
 
@@ -8,28 +8,33 @@ Package names are final, after cross-app merging (see master plan in RightKit `d
 
 | Action | Meaning | Files | Lines |
 |---|---|---:|---:|
-| NEW | new RightKit package (or new piece of one) | 11 | 3,247 |
+| NEW | new RightKit package (or new piece of one) | 408 | 83,202 |
 | EXTEND | existing RightKit package gains this | 81 | 17,643 |
-| ADOPT | RightKit already ships it; delete app copy & use owner | 15 | 1,879 |
-| PRODUCT | product-specific domain logic or UI: stays in the app (P13 app-specific) | 397 | 79,955 |
+| ADOPT | RightKit already ships it; delete app copy & use owner | 14 | 1,823 |
 | APPTEST | app journey/e2e test: stays with the app (P7, §6), runs on rightkit-qa | 84 | 34,125 |
-| VENDOR-OWN | vendored 3rd-party: own/rewrite in RightKit | 1,037 | 171,356 |
-| DROP | delete | 145 | 51,240 |
-| SHELL | thin app composition that stays in app | 13 | 1,630 |
+| VENDOR-KEEP | vendored 3rd-party: keep as plain dependency, delete vendored copy | 1,078 | 208,933 |
+| DROP | delete | 104 | 13,663 |
+| SHELL | thin app composition that stays in app | 14 | 1,686 |
 | CONFIG | app manifest/config that stays | 148 | 2,198 |
 | NOTCODE | docs/data, not code | 12 | 31,121 |
 | **Total** | | **1,943** | **394,394** |
 
-Code leaving the app (NEW + EXTEND + ADOPT + LEGION + vendor + DROP): **245,365 lines**. Staying in the app as product code: **79,955 lines**; as shell/config: **3,828 lines** (1% of code), plus **34,125 lines** of app journey/e2e tests.
+Code leaving the app (NEW + EXTEND + ADOPT + LEGION + vendor + DROP): **325,264 lines**. Staying in the app as product code: **0 lines**; as shell/config: **3,884 lines** (1% of code), plus **34,125 lines** of app journey/e2e tests.
 
 ## Mapping table
 
 | RightKit target | Kind | Action | What moves | Files | Lines | Where (sample) |
 |---|---|---|---|---:|---:|---|
 | `@rightkit/config` | npm | NEW | shared presets | 2 | 304 | `./` |
+| `@rightkit/document-workspace` | npm | NEW | multi-format document workspace: tabs & panes, drafts, autosave, external-change watcher, find & cross-doc search, command palette, explorer/library sidebar, print pipeline, zoom, plain-text editor | 167 | 29,007 | `src/app/`, `src/app/shell/`, `src/app/sidebar/` +7 dirs |
+| `@rightkit/document-workspace` | npm | NEW | workspace styles | 3 | 2,164 | `src/styles/` |
+| `@rightkit/docx-editor` | npm | NEW | DOCX view/edit integration | 13 | 1,834 | `src/documents/docx/` |
+| `@rightkit/html-editor` | npm | NEW | HTML document view/authoring: sandboxed session, blocks, site-root resources | 61 | 15,898 | `src/documents/html/`, `src/documents/html/blocks/` |
+| `@rightkit/markdown-editor` | npm | NEW | markdown/MDX hybrid editor: projection, block & inline editing (code, math, mermaid, tables), citations, references, properties, export, safe HTML | 143 | 27,905 | `src/documents/markdown/`, `src/documents/markdown/analysis/`, `src/documents/markdown/assets/` +25 dirs |
 | `@rightkit/waitlist-worker` | npm | NEW | Cloudflare waitlist worker | 2 | 218 | `workers/waitlist/`, `workers/waitlist/src/` |
 | `rightkit-bench` | crate | NEW | association & PDF bench matrices | 6 | 2,469 | `scripts/` |
 | `rightkit-bench` | crate | NEW | PDF perf bench | 1 | 256 | `src-tauri/src/` |
+| `rightkit-document-workspace` | crate | NEW | Rust side of document workspace: recent files & pins DB, explorer listing, markdown index/resource inspection, document IO | 10 | 3,147 | `src-tauri/src/`, `src-tauri/src/commands/` |
 | `@rightkit/pdf-ui` | npm | EXTEND | PDF editor UI: annotate, text edit, OCR overlay, page ops | 38 | 10,411 | `src/documents/pdf/` |
 | `@rightkit/platform-ui` | npm | EXTEND | API gap first: Browser-QA platform override seeded into __RIGHTKIT_PLATFORM__; platform-ui offers the override only on its /q | 1 | 42 | `src/` |
 | `@rightkit/qa` | npm | EXTEND | QA browser helpers & tooling | 3 | 678 | `scripts/`, `scripts/lib/` |
@@ -50,18 +55,14 @@ Code leaving the app (NEW + EXTEND + ADOPT + LEGION + vendor + DROP): **245,365 
 | `rightkit-file-watch` | crate | ADOPT | debounced document watcher | 1 | 205 | `src-tauri/src/` |
 | `rightkit-ocr` | crate | ADOPT | OCR worker | 3 | 401 | `src-tauri/src/`, `src-tauri/src/commands/` |
 | `rightkit-pdf` | crate | ADOPT | PDF editor adapter & font catalog | 3 | 503 | `src-tauri/src/`, `src-tauri/src/commands/` |
-| `rightkit-tauri-shell` | crate | ADOPT | menu, context menu, window buttons, WebView2 env, single instance, associations, print preview | 5 | 340 | `src-tauri/src/`, `src-tauri/src/commands/` |
-| `@rightkit/docx-editor` | npm | VENDOR-OWN | vendored DOCX editor (core + react): own & trim in RightKit | 1037 | 171,356 | `vendor/docx-editor/packages/core/dist/`, `vendor/docx-editor/packages/core/dist/agent/`, `vendor/docx-editor/packages/core/dist/docx/` +88 dirs |
-| `none` | other | DROP | vendored docx-editor agent & i18n packages not needed (use @rightkit/i18n) | 145 | 51,240 | `vendor/docx-editor/packages/agents/dist/`, `vendor/docx-editor/packages/agents/dist/ai-sdk/`, `vendor/docx-editor/packages/agents/dist/vue/` +13 dirs |
-| `app-product` | other | PRODUCT | multi-format document workspace: tabs & panes, drafts, autosave, external-change watcher, find & cross-doc search, command palette, explorer/library sidebar, print pipeline, zoom, plain-text editor (was @rightkit/document-workspace) | 167 | 29,007 | `src/app/`, `src/app/shell/`, `src/app/sidebar/` +7 dirs |
-| `app-product` | other | PRODUCT | markdown/MDX hybrid editor: projection, block & inline editing (code, math, mermaid, tables), citations, references, properties, export, safe HTML (was @rightkit/markdown-editor) | 143 | 27,905 | `src/documents/markdown/`, `src/documents/markdown/analysis/`, `src/documents/markdown/assets/` +25 dirs |
-| `app-product` | other | PRODUCT | HTML document view/authoring: sandboxed session, blocks, site-root resources (was @rightkit/html-editor) | 61 | 15,898 | `src/documents/html/`, `src/documents/html/blocks/` |
-| `app-product` | other | PRODUCT | Rust side of document workspace: recent files & pins DB, explorer listing, markdown index/resource inspection, document IO (was rightkit-document-workspace) | 10 | 3,147 | `src-tauri/src/`, `src-tauri/src/commands/` |
-| `app-product` | other | PRODUCT | workspace styles (was @rightkit/document-workspace) | 3 | 2,164 | `src/styles/` |
-| `app-product` | other | PRODUCT | DOCX view/edit integration (was @rightkit/docx-editor) | 13 | 1,834 | `src/documents/docx/` |
+| `rightkit-tauri-shell` | crate | ADOPT | menu, context menu, window buttons, WebView2 env, single instance, associations, print preview | 4 | 284 | `src-tauri/src/`, `src-tauri/src/commands/` |
+| `@eigenpal/docx-editor-core` | other | VENDOR-KEEP | identical to published npm 1.9.0 (core, i18n): use the npm package | 831 | 157,859 | `vendor/docx-editor/packages/core/dist/`, `vendor/docx-editor/packages/core/dist/agent/`, `vendor/docx-editor/packages/core/dist/docx/` +70 dirs |
+| `@eigenpal/docx-editor-react` | other | VENDOR-KEEP | use published 1.9.x + small host-toolbar patch carried by @rightkit/docx-editor; upstream the patch as a PR | 247 | 51,074 | `vendor/docx-editor/packages/react/dist/`, `vendor/docx-editor/packages/react/src/`, `vendor/docx-editor/packages/react/src/components/` +17 dirs |
+| `none` | other | DROP | unused docx-editor agents package | 104 | 13,663 | `vendor/docx-editor/packages/agents/dist/`, `vendor/docx-editor/packages/agents/dist/ai-sdk/`, `vendor/docx-editor/packages/agents/dist/vue/` +11 dirs |
 | `app-shell` | other | APPTEST | app journey/e2e tests | 84 | 34,125 | `scripts/`, `scripts/lib/`, `src-tauri/qa-e2e/` +3 dirs |
 | `app-shell` | other | SHELL | tauri entry & command registry | 11 | 1,570 | `src-tauri/`, `src-tauri/.cargo/`, `src-tauri/icons/` +3 dirs |
 | `app-shell` | other | SHELL | app entry | 2 | 60 | `src/` |
+| `app-shell` | other | SHELL | product exception: devtools in the HTML iframe (app declaration over a rightkit-tauri-shell option) | 1 | 56 | `src-tauri/src/` |
 | `app-shell` | other | CONFIG | tauri autogenerated permissions | 137 | 1,507 | `src-tauri/permissions/autogenerated/` |
 | `app-shell` | other | CONFIG | app manifests | 11 | 691 | `./`, `functions/_lib/`, `functions/api/checkout/` +4 dirs |
 | `none` | other | NOTCODE | generated third-party notices (each app ships its own; produced by @rightkit/legal) | 3 | 24,467 | `legal/`, `legal/third-party/` |
@@ -79,6 +80,7 @@ Entry points, command tables & app-specific wiring over RightKit packages. Large
 | `src-tauri/build.rs` | 221 |
 | `src-tauri/Cargo.toml` | 160 |
 | `src-tauri/icons/make_icon.py` | 136 |
+| `src-tauri/src/html_devtools.rs` | 56 |
 | `src/main.tsx` | 52 |
 | `src-tauri/deny.toml` | 48 |
 | `src-tauri/src/commands.rs` | 36 |
