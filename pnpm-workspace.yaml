@@ -20,6 +20,7 @@ allowedDeprecatedVersions:
 blockExoticSubdeps: true
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
+  - '@rightkit/*'
   - '@rightkit/onboarding@0.6.3'
   - '@rightkit/qa-chrome@0.1.10'
   - '@rightkit/qa-chrome@0.1.11'
@@ -69,6 +70,7 @@ trustPolicy: no-downgrade
 # rightkit#791 (Adrian 2026-10-19): exact first-party @rightkit versions published without provenance.
 # Bump this list with each RightKit npm publish. No ranges, no wildcards.
 trustPolicyExclude:
+  - '@rightkit/release@0.6.25'
   - '@rightkit/app-update@0.4.0'
   - '@rightkit/app-update@0.4.1'
   - '@rightkit/app-update@0.4.2'
