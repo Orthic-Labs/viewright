@@ -28,14 +28,7 @@ bench-native = []
 dev-native = ["dep:tauri-plugin-wdio-webdriver"]
 # `tauri/custom-protocol` serves the built frontend from `../dist` instead of the vite dev URL, so a
 # native QA run drives the real bundle and never depends on someone having a dev server up.
-# `rightkit-daemon/test-mode` makes the harness launch (activation + bound root from rightkit-qa) a validated
-# test run that resolves every store under `<root>/shared/apps/ViewRightDev`; a partial pair refuses to start.
-qa-native = ["dep:tauri-plugin-wdio-webdriver", "dep:rightkit-qa", "rightkit-qa/control", "tauri/custom-protocol", "rightkit-tauri-shell/qa-probes", "rightkit-fs/test-mode", "rightkit-daemon/test-mode"]
-# Test-control surface (rightkit-qa `control` server, QA data-dir keys, QA control commands) for DEV builds only.
-# the right-release releaseSwitches scan (right-release.config.mjs) proves its absence from release binaries.
-# Deliberately NOT `rightkit-tauri-shell/qa-probes`: the shell refuses that feature without debug assertions, and
-# a Cargo feature cannot be conditional on the profile. Only `qa-native` (itself debug-only) enables it.
-dev-control = ["dep:rightkit-qa", "rightkit-qa/control", "rightkit-fs/test-mode", "rightkit-daemon/test-mode", "rightkit-tauri-shell/qa-probes"]
+qa-native = ["dep:tauri-plugin-wdio-webdriver", "dep:rightkit-qa", "rightkit-qa/control", "tauri/custom-protocol", "rightkit-tauri-shell/qa-probes"]
 
 [dependencies]
 # `devtools` is required by rightkit-tauri-shell's `content-devtools` feature (which also enables
@@ -124,31 +117,7 @@ dispatch2 = "=0.3.1"
 # Same version wry/tao already pull in (Cargo.lock), so no new crate is added.
 libc = "0.2.190"
 
-# RightKit standard Cargo profiles for every app workspace (Adrian, 2026-10-16; Astra-reviewed option C).
-# One development profile: Cargo's built-in `dev`, used by build, test, check, clippy and `right-release dev`.
-# `release-iterate` is retired. Panic behaviour is the same in every app: unwind.
-# Copy these tables verbatim into the app's workspace-root Cargo.toml; the RightKit ownership scanner
-# flags any deviation. Keep the app's existing [profile.release] optimization keys, but set panic = "unwind".
-
-[profile.dev]
-opt-level = 1
-debug = "line-tables-only"
-strip = "none"
-debug-assertions = true
-overflow-checks = true
-lto = "off"
-panic = "unwind"
-incremental = true
-codegen-units = 256
-rpath = false
-
-# Dependencies: non-incremental so sccache can cache them across apps.
-[profile.dev.package."*"]
-incremental = false
-codegen-units = 16
-
-# No test-profile overrides: test inherits dev.
-# The retired release-iterate profile must not appear: delete it and its package overrides.
+# RightKit standard Cargo profile: release only. Panic behaviour is the same in every app: unwind.
 
 [profile.release]
 codegen-units = 8

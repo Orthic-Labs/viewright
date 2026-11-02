@@ -4,8 +4,8 @@
 //!
 //! * **Root.** `<platform data dir>/Orthic Labs/ViewRight` (`ViewRightDev` for the `qa-native` and
 //!   `bench-native` harness builds). Every store lives under it: `viewright.db`, `settings.json`,
-//!   `license-clock.lock`, `logs/`, `pdf-bench/`, `webview2/`. A test run (`dev-control` and
-//!   `qa-native` builds, decided by `rightkit_daemon::mode`) puts the same layout inside its
+//!   `license-clock.lock`, `logs/`, `pdf-bench/`, `webview2/`. A test run (`qa-native`
+//!   builds, decided by `rightkit_daemon::mode`) puts the same layout inside its
 //!   validated test root, `<root>/shared/apps/<folder>`, so a test run never reaches the real
 //!   folders; the runner's binding file must name the app key `viewright`.
 //! * **Migration.** The older install kept the same files in `<data dir>/ViewRight` (the flat,
@@ -32,7 +32,7 @@ use rightkit_daemon::{AppRoot, AppRootError, Suite, SuiteError};
 /// Folder name under `Orthic Labs` and the runner's binding key. The harness builds
 /// (`qa-native`, `bench-native`) use the `ViewRightDev` folder so they never touch the installed
 /// app's data; installed dev bundles use the real `ViewRight` data, as the installed app does. The
-/// folder is keyed on the harness feature, never on `debug_assertions` (one dev profile for all).
+/// folder is keyed on the harness feature, never on the build profile.
 #[cfg(any(feature = "qa-native", feature = "bench-native"))]
 pub(crate) const APP: AppId = AppId::with_dir("viewright", "ViewRightDev");
 #[cfg(not(any(feature = "qa-native", feature = "bench-native")))]
@@ -128,7 +128,7 @@ fn resolve_storage() -> Result<Storage, StorageError> {
 #[cfg(not(test))]
 fn resolve_storage() -> Result<Storage, StorageError> {
     // Decides release or test once (exits on a refused test launch) before any store, log or
-    // credential exists. A build without the daemon `test-mode` feature always answers release.
+    // credential exists. A build without the daemon `test-mode` feature (every ViewRight build) always answers release.
     let mode = mode::init_or_exit(&APP);
     let suite = mode::roots(&APP, mode)?.suite;
     let root = AppRoot::new(&suite, APP.dir_name())?;
@@ -152,7 +152,7 @@ fn resolve_isolated_home(mode: &mode::Mode) -> Result<Option<PathBuf>, StorageEr
     if !mode.is_test() {
         return Ok(None);
     }
-    #[cfg(any(feature = "dev-control", feature = "qa-native"))]
+    #[cfg(feature = "qa-native")]
     {
         use rightkit_fs::app_dirs::{AppDirs, AppId as FsAppId, Options, Os};
         let app = FsAppId::new("ViewRight")

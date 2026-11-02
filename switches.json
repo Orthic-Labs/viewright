@@ -7,7 +7,7 @@
       "class": "S1",
       "channel": "env",
       "compiledOut": "feature:qa-native",
-      "anchor": "src-tauri/src/lib.rs:105",
+      "anchor": "src-tauri/src/lib.rs:72",
       "note": "rightkit-qa native launch marker. The function sits under cfg(feature = \"qa-native\"), a feature the release feature-closure scan refuses."
     },
     {
@@ -15,31 +15,31 @@
       "class": "S3",
       "channel": "env",
       "compiledOut": "feature:qa-native",
-      "anchor": "src-tauri/src/lib.rs:106",
+      "anchor": "src-tauri/src/lib.rs:73",
       "note": "rightkit-qa control-service endpoint; read only to decide whether the WebDriver endpoint is wanted. Same qa-native function as RIGHTKIT_QA_NATIVE."
     },
     {
       "name": "RIGHTKIT_QA_HIDDEN",
       "class": "S1",
       "channel": "env",
-      "compiledOut": "feature:dev-control",
-      "anchor": "src-tauri/src/lib.rs:112",
-      "note": "Hidden rightkit-qa launch. The read sits under cfg(vr_control_plugin), which build.rs sets only for the dev-control feature or a debug qa-native build; both features are refused in the release feature closure."
+      "compiledOut": "feature:qa-native",
+      "anchor": "src-tauri/src/lib.rs:79",
+      "note": "Hidden rightkit-qa launch. The read sits under cfg(feature = \"qa-native\"), a feature the release feature-closure scan refuses."
     },
     {
       "name": "RIGHTKIT_VIEWRIGHT_QA_OPEN",
       "class": "S4",
       "channel": "env",
-      "compiledOut": "feature:dev-control",
-      "anchor": "src-tauri/src/lib.rs:193",
-      "note": "One path a QA launch opens (rightkit-qa cannot pass argv). The read sits under cfg(vr_control_plugin) and is gated on qa_surface_enabled(); same compile-out as RIGHTKIT_QA_HIDDEN."
+      "compiledOut": "feature:qa-native",
+      "anchor": "src-tauri/src/lib.rs:159",
+      "note": "One path a QA launch opens (rightkit-qa cannot pass argv). The read sits under cfg(feature = \"qa-native\"); same compile-out as RIGHTKIT_QA_HIDDEN."
     },
     {
       "name": "CARGO_FEATURE_DEV_NATIVE",
       "class": "S6",
       "channel": "env",
       "valueType": "bool",
-      "anchor": "src-tauri/build.rs:16",
+      "anchor": "src-tauri/build.rs:23",
       "note": "Set by Cargo from the resolved feature graph, not by a caller. Read only by the build script, which is not part of the shipped binary."
     },
     {
@@ -47,32 +47,8 @@
       "class": "S6",
       "channel": "env",
       "valueType": "bool",
-      "anchor": "src-tauri/build.rs:34",
+      "anchor": "src-tauri/build.rs:39",
       "note": "Set by Cargo from the resolved feature graph. Build script only."
-    },
-    {
-      "name": "CARGO_FEATURE_QA_NATIVE",
-      "class": "S6",
-      "channel": "env",
-      "valueType": "bool",
-      "anchor": "src-tauri/build.rs:209",
-      "note": "Read through the feature() closure (see dynamicReads). Set by Cargo from the resolved feature graph. Build script only."
-    },
-    {
-      "name": "CARGO_FEATURE_DEV_CONTROL",
-      "class": "S6",
-      "channel": "env",
-      "valueType": "bool",
-      "anchor": "src-tauri/build.rs:209",
-      "note": "Read through the feature() closure (see dynamicReads). Set by Cargo from the resolved feature graph. Build script only."
-    },
-    {
-      "name": "CARGO_CFG_DEBUG_ASSERTIONS",
-      "class": "S6",
-      "channel": "env",
-      "valueType": "bool",
-      "anchor": "src-tauri/build.rs:210",
-      "note": "Set by Cargo from the profile. Build script only."
     },
     {
       "name": "OneDrive",
@@ -468,10 +444,6 @@
     }
   ],
   "dynamicReads": [
-    {
-      "file": "src-tauri/build.rs",
-      "reason": "emit_feature_cfgs() reads CARGO_FEATURE_{name} through the feature() closure for QA_NATIVE, DEV_NATIVE, BENCH_NATIVE and DEV_CONTROL (all four are registered above). Cargo sets these from the resolved feature graph; a caller cannot choose them."
-    },
     {
       "file": "src-tauri/src/webview2_env.rs",
       "reason": "Windows only. Reads WEBVIEW2_DEFAULT_BACKGROUND_COLOR and WEBVIEW2_USER_DATA_FOLDER through constants: the first so a launcher's colour is kept, the second so a launcher-chosen WebView2 profile folder is not overwritten (both are WebView2's own variables). Removed when rightkit-tauri-shell ProfileEnv owns the background colour and the keep-existing folder mode (bogusyogi/rightkit#1052)."

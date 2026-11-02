@@ -44,34 +44,8 @@ use watcher::{ExplorerWatchState, WatcherState};
 pub fn run_ocr_worker_if_requested() -> bool {
     ocr_worker::run_if_requested()
 }
-#[cfg(all(not(debug_assertions), feature = "qa-native"))]
-compile_error!("feature `qa-native` must not be enabled in a release build");
-#[cfg(all(not(debug_assertions), feature = "dev-native"))]
-compile_error!("feature `dev-native` must not be enabled in a release build");
-#[cfg(all(not(debug_assertions), feature = "bench-native"))]
-compile_error!("feature `bench-native` must not be enabled in a release build");
 
-// Feature `dev-control` compiles the run-time test surface into DEV builds of any Cargo profile.
-// Nothing in it is active unless the process is launched under test (see `app_paths::is_test_run`); the
-// guarantee that release binaries lack it is checked on the built artifact by
-// the right-release releaseSwitches scan (right-release.config.mjs), so there is deliberately no `compile_error!` here.
-
-/// True when the QA control surface (control plugin, QA open key, hidden launches) may be active:
-/// always in a debug `qa-native` build, and only in test mode in a `dev-control` build.
-#[cfg(vr_control_plugin)]
-pub(crate) fn qa_surface_enabled() -> bool {
-    #[cfg(test_mode_enabled)]
-    {
-        app_paths::is_test_run()
-    }
-    #[cfg(not(test_mode_enabled))]
-    {
-        true
-    }
-}
-
-/// Single-instance forwarding is on for every build except the automation builds, and in a
-/// `dev-control` build it is off only while in test mode.
+/// Single-instance forwarding is on for every build except the automation builds.
 #[cfg(any(
     feature = "qa-native",
     feature = "bench-native",
@@ -88,14 +62,7 @@ fn single_instance_enabled() -> bool {
     feature = "dev-native"
 )))]
 fn single_instance_enabled() -> bool {
-    #[cfg(test_mode_enabled)]
-    {
-        !app_paths::is_test_run()
-    }
-    #[cfg(not(test_mode_enabled))]
-    {
-        true
-    }
+    true
 }
 
 #[cfg(feature = "qa-native")]
@@ -107,14 +74,14 @@ fn rightkit_native_qa_enabled() -> bool {
 }
 
 /// Hidden rightkit-qa launch: the window may show, but the app must never take focus.
-#[cfg(vr_control_plugin)]
+#[cfg(feature = "qa-native")]
 fn rightkit_qa_hidden() -> bool {
-    qa_surface_enabled() && std::env::var("RIGHTKIT_QA_HIDDEN").as_deref() == Ok("1")
+    std::env::var("RIGHTKIT_QA_HIDDEN").as_deref() == Ok("1")
 }
 
 /// The one startup line: `test mode: on, root <path>` or `test mode: off`. Printed only by builds
-/// that carry the test mode.
-#[cfg(any(test_mode_enabled, feature = "qa-native"))]
+/// that carry the QA surface.
+#[cfg(feature = "qa-native")]
 fn test_mode_status_line(mode: &mode::Mode) -> String {
     match mode.test_root() {
         Some(root) => format!("test mode: on, root {}", root.path().display()),
@@ -180,16 +147,15 @@ fn report_fatal_startup(message: &str) {
 /// this process's command line.
 ///
 /// rightkit-qa cannot pass argv to the app it launches (macOS `open` carries only `RIGHTKIT_*`
-/// environment), so a debug `qa-native` build, or a `dev-control` build running in test mode, also
-/// takes one path from `RIGHTKIT_VIEWRIGHT_QA_OPEN`. A `dev-control` build outside test mode, and
-/// every release build, ignore the key: the read is compiled only with the control plugin and
-/// gated on `qa_surface_enabled()`. The QA path goes through the same filter, queue and broker grant
+/// environment), so a `qa-native` build also takes one path from `RIGHTKIT_VIEWRIGHT_QA_OPEN`.
+/// Every build without `qa-native` ignores the key: the read is compiled only with the control
+/// plugin. The QA path goes through the same filter, queue and broker grant
 /// as a real launch path.
 fn seeded_open_paths() -> PendingOpenPaths {
     #[allow(unused_mut)]
     let mut paths = open_paths::file_paths_from_launch();
-    #[cfg(vr_control_plugin)]
-    if qa_surface_enabled() {
+    #[cfg(feature = "qa-native")]
+    {
         if let Some(qa_path) = std::env::var_os("RIGHTKIT_VIEWRIGHT_QA_OPEN") {
             let base = std::env::current_dir().ok();
             for path in open_paths::file_paths_from_args([qa_path], base.as_deref()) {
@@ -286,7 +252,7 @@ pub fn run() {
             let _ = std::fs::create_dir_all(home);
         }
     }
-    #[cfg(any(test_mode_enabled, feature = "qa-native"))]
+    #[cfg(feature = "qa-native")]
     eprintln!("ViewRight: {}", test_mode_status_line(run_mode));
 
     // Write panics into the structured log so they survive into the next launch's
@@ -316,7 +282,7 @@ pub fn run() {
     #[allow(unused_mut)]
     let mut builder = tauri::Builder::default();
     // The shell lifecycle comes first so its single-instance arbitration runs before any other plugin
-    // does work. Automation builds (and a `dev-control` build in test mode) must own their process
+    // does work. Automation builds must own their process
     // instead of forwarding the launch, so arbitration is off for them. The shell queues file paths
     // from the launch argv, from second launches and from macOS open-document events is the shell's
     // `open_paths` queue (seeded by `seeded_open_paths`); the macOS menu is built in
@@ -374,11 +340,9 @@ pub fn run() {
     builder = builder.plugin(shell.build().lifecycle_plugin());
     builder = builder.plugin(external_navigation::plugin());
     // rightkit-qa in-app control server: inert unless the launcher sets RIGHTKIT_CONTROL_SERVICE,
-    // and compiled out of every build without the debug-only `qa-native` feature or the `dev-control`
-    // feature. A `dev-control` build registers it only in test mode (service variable set AND a valid
-    // isolated data dir); otherwise there is no plugin and no listener.
-    #[cfg(vr_control_plugin)]
-    if qa_surface_enabled() {
+    // and compiled out of every build without the `qa-native` feature.
+    #[cfg(feature = "qa-native")]
+    {
         let control = rightkit_qa::embedded::Control::<tauri::Wry>::new();
         // Read-only frames of the native window buttons (tests/shell.rs checks the sidebar inset).
         #[cfg(target_os = "macos")]
@@ -387,7 +351,7 @@ pub fn run() {
         });
         // Paste from a PRIVATE named pasteboard (tests/clipboard_board.rs). Control commands only; the
         // general clipboard is never read or written by either command.
-        #[cfg(all(target_os = "macos", debug_assertions))]
+        #[cfg(target_os = "macos")]
         let control = control
             .command("viewright.stage_board", |_app, args| {
                 commands::qa_stage_board(args)
@@ -399,11 +363,11 @@ pub fn run() {
             builder = builder.plugin(plugin);
         }
     }
-    #[cfg(all(debug_assertions, feature = "dev-native"))]
+    #[cfg(feature = "dev-native")]
     {
         builder = builder.plugin(tauri_plugin_wdio_webdriver::init_with_port(4445));
     }
-    #[cfg(all(debug_assertions, feature = "qa-native", not(feature = "dev-native")))]
+    #[cfg(all(feature = "qa-native", not(feature = "dev-native")))]
     if rightkit_native_qa_enabled() {
         builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
     }
@@ -501,37 +465,33 @@ pub fn run() {
                 .install(app.handle())?;
             logs::set_enabled(commands::settings::startup_diagnostics_enabled());
             logs::record("app_started", rightkit_logs::Level::Info);
-            #[cfg(any(test_mode_enabled, feature = "qa-native"))]
+            #[cfg(feature = "qa-native")]
             logs::record(test_mode_status_line(run_mode), rightkit_logs::Level::Info);
-            // Dev launches must be inspectable even when hot reload interrupts the renderer-owned
-            // reveal path. Production keeps its first-paint hidden-window behavior unchanged.
-            #[cfg(debug_assertions)]
+            // QA launches must be inspectable without the renderer-owned reveal path. Every other
+            // build keeps its first-paint hidden-window behavior.
+            #[cfg(feature = "qa-native")]
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.show();
                 // Hidden rightkit-qa runs must not take focus or show in the Dock.
-                #[cfg(vr_control_plugin)]
-                let take_focus = !rightkit_qa_hidden();
-                #[cfg(not(vr_control_plugin))]
-                let take_focus = true;
-                if take_focus {
+                if !rightkit_qa_hidden() {
                     let _ = window.set_focus();
                 }
             }
-            #[cfg(all(vr_control_plugin, target_os = "macos"))]
+            #[cfg(all(feature = "qa-native", target_os = "macos"))]
             if rightkit_qa_hidden() {
                 app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             }
-            #[cfg(all(target_os = "macos", debug_assertions, feature = "bench-native"))]
+            #[cfg(all(target_os = "macos", feature = "bench-native"))]
             pdf_bench::activate_macos_foreground();
-            #[cfg(all(debug_assertions, feature = "bench-native"))]
+            #[cfg(feature = "bench-native")]
             app.add_capability(
                 r#"{"identifier":"bench-native","windows":["main"],"permissions":["allow-pdf-bench-reset","allow-pdf-bench-stop","allow-pdf-bench-activate-foreground","allow-pdf-bench-stream-stats","allow-pdf-bench-process-memory","allow-pdf-bench-write-result","allow-pdf-bench-clear-results"]}"#,
             )?;
-            #[cfg(all(debug_assertions, feature = "dev-native"))]
+            #[cfg(feature = "dev-native")]
             app.add_capability(
                 r#"{"identifier":"dev-native","windows":["main"],"permissions":["wdio-webdriver:default"]}"#,
             )?;
-            #[cfg(all(debug_assertions, feature = "qa-native", not(feature = "dev-native")))]
+            #[cfg(all(feature = "qa-native", not(feature = "dev-native")))]
             if rightkit_native_qa_enabled() {
                 app.add_capability(
                     r#"{"identifier":"qa-native","windows":["main"],"permissions":["wdio-webdriver:default"]}"#,

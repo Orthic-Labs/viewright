@@ -1,4 +1,4 @@
-//! Real-app QA of the main document formats: launches the debug `qa-native` ViewRight hidden with a
+//! Real-app QA of the main document formats: launches the `qa-native` ViewRight hidden with a
 //! Markdown file, edits it in the raw source editor and saves, then opens a plain text file, a PNG and
 //! a DOCX and an HTML page from the sidebar. Markdown and text edits are asserted on the FILE ON DISK;
 //! the image, DOCX and HTML page are asserted on what the active pane mounted.
@@ -7,7 +7,7 @@
 //! the three parts the vendored parser needs (`document.xml` is the only one it requires). It is opened
 //! only; the scenario never edits or saves it.
 //!
-//! This exercises a debug qa-native build, not the installed package. It shares its launch, evidence
+//! This exercises a qa-native build, not the installed package. It shares its launch, evidence
 //! and Windows workarounds with tests/pdf_edit.rs and tests/shell.rs; read pdf_edit.rs's header for how
 //! to run it (`VIEWRIGHT_QA_BIN`, run from the user's login session).
 //!
@@ -328,7 +328,7 @@ fn formats(h: &Harness) {
         std::fs::write(docs.join("deck.mdx"), MDX_SOURCE).expect("write deck.mdx");
         let mut verified: Vec<Value> = Vec::new();
 
-        // b. Launch hidden with the Markdown file queued through the debug-only open key (rightkit-qa cannot pass argv).
+        // b. Launch hidden with the Markdown file queued through the QA-only open key (rightkit-qa cannot pass argv).
                 let spec = LaunchSpec {
             focus: false,
             binary: app_binary(),

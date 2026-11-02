@@ -1,9 +1,9 @@
-//! Real-app QA of the app shell: launches the debug `qa-native` ViewRight hidden with a markdown file
+//! Real-app QA of the app shell: launches the `qa-native` ViewRight hidden with a markdown file
 //! that sits next to 5,000 siblings, and proves the sidebar Explorer (whose Locations tree reveals the
 //! open file and so expands that 5,000 row folder) keeps the app responsive, then opens two more files
 //! from the sidebar and drives the tab strip with real clicks.
 //!
-//! This exercises a debug qa-native build, not the installed package. It shares its launch, evidence
+//! This exercises a qa-native build, not the installed package. It shares its launch, evidence
 //! and Windows workarounds with tests/pdf_edit.rs; read that file's header for how to run it
 //! (`VIEWRIGHT_QA_BIN`, run from the user's login session).
 //!
@@ -49,7 +49,7 @@ const PROBE_LIMIT: Duration = Duration::from_secs(2);
 /// with tree items; the collapsed rail has none).
 const TREE_ROWS: &str = "aside [role=\"treeitem\"][data-vr-tree-path]";
 
-/// Control-server command (registered in src-tauri/src/lib.rs, debug `qa-native` macOS builds only) that
+/// Control-server command (registered in src-tauri/src/lib.rs, `qa-native` macOS builds only) that
 /// reads the main window's close, minimise and zoom button frames without touching them.
 #[cfg(target_os = "macos")]
 const LIGHTS_COMMAND: &str = "viewright.traffic_lights";
@@ -380,7 +380,7 @@ fn shell(h: &Harness) {
         let target = big.join("target.md");
         std::fs::write(&target, "# Target\n\nopened document body\n").expect("write target.md");
 
-        // b. Launch hidden with the file queued through the debug-only open key (rightkit-qa cannot pass argv).
+        // b. Launch hidden with the file queued through the QA-only open key (rightkit-qa cannot pass argv).
                 let spec = LaunchSpec {
             focus: false,
             binary: app_binary(),

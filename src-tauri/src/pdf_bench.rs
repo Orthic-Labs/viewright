@@ -43,9 +43,8 @@ pub struct PdfBenchProcessMemory {
 
 const ARTIFACT_DIR: &str = "pdf-bench";
 
-/// Benchmark artifacts and process-memory sampling exist only in the debug-profile bench-native
-/// build. A plain dev build (tauri build --debug) has debug assertions but not this feature.
-const BENCH_ENABLED: bool = cfg!(all(debug_assertions, feature = "bench-native"));
+/// Benchmark artifacts and process-memory sampling exist only in the bench-native build.
+const BENCH_ENABLED: bool = cfg!(feature = "bench-native");
 
 fn artifact_root() -> PathBuf {
     crate::app_paths::data_local_dir()

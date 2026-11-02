@@ -1,9 +1,9 @@
-//! Real-app QA of PDF editing: launches the debug `qa-native` ViewRight hidden, opens a copy of
+//! Real-app QA of PDF editing: launches the `qa-native` ViewRight hidden, opens a copy of
 //! `fixtures/proof-text-50page.pdf`, replaces one word and adds one text block on page 1 with real input,
 //! saves through the app's own save shortcut, and then asserts on the FILE ON DISK through the
 //! same engine the app uses (`rightkit-pdf`, called from `src/commands/pdf_adapter.rs`).
 //!
-//! This exercises a debug qa-native build, not the installed package.
+//! This exercises a qa-native build, not the installed package.
 //!
 //! Run from the user's login session (macOS: the launcher needs a GUI session for `open`), via
 //! `pnpm qa:native` (see scripts/qa-native.sh), or by hand:
@@ -202,7 +202,7 @@ fn pdf_edit(h: &Harness) {
         }
         assert!(!empty.is_empty(), "no empty area on page 1 for the added text");
 
-        // b. Launch hidden with the file queued through the debug-only open key (rightkit-qa cannot pass argv).
+        // b. Launch hidden with the file queued through the QA-only open key (rightkit-qa cannot pass argv).
                 let spec = LaunchSpec {
             focus: false,
             binary: app_binary(),

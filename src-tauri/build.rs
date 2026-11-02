@@ -1,4 +1,11 @@
 fn main() {
+    // Every step below is OS-specific or Tauri-bundle work: a build script run for a foreign
+    // target OS does none of it.
+    let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    if !matches!(target_os.as_str(), "windows" | "macos" | "linux") {
+        return;
+    }
+
     const ACTIVE_DEV_CONFIG: &str = "../.cache/tauri-dev/tauri.dev.active.json";
 
     println!("cargo:rerun-if-changed=tauri.conf.json");
@@ -20,8 +27,6 @@ fn main() {
             println!("cargo:rustc-env=TAURI_CONFIG={compact_config}");
         }
     }
-
-    emit_feature_cfgs();
 
     // Declare the application ACL manifest: every app command (ViewRight's and the shell's
     // `rk_shell_*`) needs an `allow-<command>` permission from a capability, so a webview that no
@@ -192,30 +197,3 @@ const APP_COMMANDS: &[&str] = &[
     "rightkit_crash_window_error",
     "open_html_devtools",
 ];
-
-/// Build-time aliases for the feature combinations that choose how the test surface is compiled.
-///
-/// * `test_mode_enabled`: the run-time test mode (feature `dev-control`). The legacy compile-time
-///   automation features (`qa-native`, `dev-native`, `bench-native`) keep their own behaviour and
-///   switch it off, so the two mechanisms never overlap. `lib.rs` refuses the legacy features in
-///   release builds with `compile_error!`; `dev-control` is proven absent from release binaries by
-///   the right-release releaseSwitches scan, so no build-time release guard is applied here.
-/// * `vr_control_plugin`: the control plugin and its control commands are compiled
-///   (`qa-native` debug builds, or run-time test mode builds).
-fn emit_feature_cfgs() {
-    for name in ["test_mode_enabled", "vr_control_plugin"] {
-        println!("cargo:rustc-check-cfg=cfg({name})");
-    }
-    let feature = |name: &str| std::env::var_os(format!("CARGO_FEATURE_{name}")).is_some();
-    let debug_assertions = std::env::var_os("CARGO_CFG_DEBUG_ASSERTIONS").is_some();
-    let qa_native = feature("QA_NATIVE");
-    let legacy_automation = qa_native || feature("DEV_NATIVE") || feature("BENCH_NATIVE");
-    let test_mode = feature("DEV_CONTROL") && !legacy_automation;
-
-    if test_mode {
-        println!("cargo:rustc-cfg=test_mode_enabled");
-    }
-    if test_mode || (debug_assertions && qa_native) {
-        println!("cargo:rustc-cfg=vr_control_plugin");
-    }
-}

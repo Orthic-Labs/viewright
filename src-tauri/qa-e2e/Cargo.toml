@@ -3,7 +3,7 @@ name = "viewright-qa"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "Real-app QA of ViewRight on rightkit-qa: drives the debug qa-native build through the rightkit-qa `control` server."
+description = "Real-app QA of ViewRight on rightkit-qa: drives the qa-native build through the rightkit-qa `control` server."
 
 # Its own workspace, like Pulse's hub/qa-e2e: rightkit-qa's exact pins must not share a resolution
 # with the app's Tauri/windows pins.
@@ -16,24 +16,6 @@ rightkit-pdf = "=0.3.3"
 serde_json = "1"
 # Read-only SQLite queries over the app's database (same engine and features as the app).
 rightkit-db = { version = "=0.5.2", features = ["bundled", "statement-cache"] }
-
-# RightKit standard Cargo profiles (templates/cargo-profiles.toml in @rightkit/release), copied verbatim.
-[profile.dev]
-opt-level = 1
-debug = "line-tables-only"
-strip = "none"
-debug-assertions = true
-overflow-checks = true
-lto = "off"
-panic = "unwind"
-incremental = true
-codegen-units = 256
-rpath = false
-
-# Dependencies: non-incremental so sccache can cache them across apps.
-[profile.dev.package."*"]
-incremental = false
-codegen-units = 16
 
 [profile.release]
 panic = "unwind"

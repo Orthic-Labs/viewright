@@ -1,4 +1,4 @@
-//! Real-app QA of the database open path (src/persistence.rs): launches the debug `qa-native` ViewRight
+//! Real-app QA of the database open path (src/persistence.rs): launches the `qa-native` ViewRight
 //! hidden twice, once per input, and proves what `Db::open` promises on each:
 //!
 //! 1. current: a fully migrated (version 1) database opens with nothing re-run and no table lost, and
@@ -258,7 +258,7 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
     let target = docs.join("a.md");
     std::fs::write(&target, "# Alpha\n\nfirst\n").expect("write a.md");
 
-    // b. Launch hidden with the file queued through the debug-only open key (rightkit-qa cannot pass argv).
+    // b. Launch hidden with the file queued through the QA-only open key (rightkit-qa cannot pass argv).
     let spec = LaunchSpec {
         focus: false,
         binary: app_binary(),

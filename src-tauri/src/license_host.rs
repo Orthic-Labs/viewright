@@ -63,22 +63,16 @@ const LICENSE_PUBKEY: [u8; 32] = [
 ];
 
 /// Whether this process keeps its credentials in the published in-memory store instead of the OS
-/// credential store (`rightkit_credentials::GuardMode::Memory`, a debug-assertions capability that
-/// resolves to `Deny` in a release build).
+/// credential store (`rightkit_credentials::GuardMode::Memory`).
 ///
-/// Unit tests always do, so they can never reach the keychain. A `dev-control` build chooses at run
+/// Unit tests always do, so they can never reach the keychain. A `qa-native` build chooses at run
 /// time: memory only when `app_paths::is_test_run` says the process runs in test mode, the real
-/// keychain otherwise. Every other debug build (`tauri dev`, the legacy automation features) is
-/// memory-only; release builds use the keychain.
+/// keychain otherwise. Every other build uses the keychain.
 fn ephemeral_store() -> bool {
     if cfg!(test) {
         return true;
     }
-    if cfg!(test_mode_enabled) {
-        crate::app_paths::is_test_run()
-    } else {
-        cfg!(debug_assertions)
-    }
+    cfg!(feature = "qa-native") && crate::app_paths::is_test_run()
 }
 
 /// The credential store for one frozen ViewRight service name. Windows items keep the
@@ -303,18 +297,5 @@ mod tests {
             status.query(),
             Some(format!("platform={platform}").as_str())
         );
-    }
-
-    /// Only builds with the in-memory guard may run this: it must never reach the OS store.
-    #[cfg(debug_assertions)]
-    #[test]
-    fn device_source_is_stable_and_hashes_the_bare_id() {
-        let source = ViewRightDevice::new();
-        let id = source.device_id().expect("device id");
-        assert!(!id.trim_start().starts_with('{'));
-        assert_eq!(ViewRightDevice::new().device_id().expect("again"), id);
-        let hash = source.device_id_hash().expect("hash");
-        assert_eq!(hash.len(), 64);
-        assert_eq!(hash, rightkit_device::device_id_hash(&id));
     }
 }

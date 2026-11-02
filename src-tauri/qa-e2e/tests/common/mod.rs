@@ -19,14 +19,14 @@ pub fn app_binary() -> PathBuf {
     if let Some(p) = std::env::var_os("VIEWRIGHT_QA_BIN") {
         return PathBuf::from(p);
     }
-    // `rustright cargo` owns the target directory; the test executable sits in `<target>/debug/deps`.
+    // `rustright cargo` owns the target directory; the test executable sits in `<target>/release/deps`.
     let exe = std::env::current_exe().expect("current test executable");
-    let debug = exe
+    let release = exe
         .parent()
         .and_then(Path::parent)
-        .expect("target/debug directory")
+        .expect("target/release directory")
         .to_path_buf();
-    debug.join(if cfg!(windows) {
+    release.join(if cfg!(windows) {
         "viewright.exe"
     } else {
         "viewright"
@@ -91,7 +91,7 @@ impl Fail {
     }
 }
 
-/// Completes the first-run legal gate through the real UI (it shows in every debug build). The
+/// Completes the first-run legal gate through the real UI (it shows in every build). The
 /// app counts as mounted once its content plane shows. Kept local: 0.7.1 has no legal-gate helper.
 pub fn accept_legal_gate(f: &Fail, ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
     ctl.wait_eval(

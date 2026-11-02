@@ -9,7 +9,7 @@ export default {
   windowLabel: "main",
   specs: ["qa/native/**/*.e2e.mjs"],
   binaries: {
-    win32: "src-tauri/target/debug/viewright.exe",
-    darwin: "src-tauri/target/debug/viewright",
+    win32: "src-tauri/target/release/viewright.exe",
+    darwin: "src-tauri/target/release/viewright",
   },
 };

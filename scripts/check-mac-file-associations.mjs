@@ -248,7 +248,7 @@ if (process.env.VIEWRIGHT_BUILT_APP) {
 } else {
   candidates.push(
     join(ROOT, "src-tauri/target/release/bundle/macos/ViewRight.app/Contents/Info.plist"),
-    join(ROOT, "src-tauri/target/debug/bundle/macos/ViewRight.app/Contents/Info.plist"),
+    join(ROOT, "src-tauri/target/release/bundle/macos/ViewRight.app/Contents/Info.plist"),
   );
 }
 const builtPlistPath = candidates.find(existsSync);
