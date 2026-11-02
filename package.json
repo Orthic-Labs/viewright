@@ -84,7 +84,7 @@
     "@biomejs/biome": "^2.5.15",
     "@rightkit/qa": "0.6.1",
     "@rightkit/qa-chrome": "0.1.11",
-    "@rightkit/release": "0.6.27",
+    "@rightkit/release": "0.6.28",
     "@tailwindcss/vite": "^4.3.3",
     "@tauri-apps/cli": "^2.12.1",
     "@testing-library/dom": "^10.4.2",
