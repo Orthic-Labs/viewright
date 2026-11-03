@@ -1,151 +1,18 @@
 /**
- * ViewRight — Waitlist Worker
+ * ViewRight: Waitlist Worker
  *
- * Captures email signups from viewright.cc, stores them in Cloudflare KV, and (optionally) sends a
- * confirmation email via Resend. KV is the source of truth; the email is best-effort and is skipped
- * entirely when RESEND_API_KEY is not configured.
+ * Captures email signups from viewright.cc in Cloudflare KV and sends an optional Resend
+ * confirmation. The worker itself is `@rightkit/waitlist-worker`; this file is ViewRight's
+ * configuration only: the allowed origins and the confirmation email.
  *
  * Endpoint:  POST https://api.viewright.cc/waitlist
  * Body:      { "email": "user@example.com", "source"?: "home" | "footer" | "waitlist" }
- * Response:  { "ok": true }                                 (new signup)
- *            { "ok": true, "already_subscribed": true }     (duplicate)
- *            { "error": "invalid_email" | "rate_limited" | "invalid_json" | "method_not_allowed" }
  *
- * Reading signups (admin-side, via wrangler 3.x — remote is the default, no --remote flag):
+ * Reading signups (admin-side, via wrangler 3.x; remote is the default, no --remote flag):
  *   npx wrangler kv key list --binding=WAITLIST
  *   npx wrangler kv key get "user@example.com" --binding=WAITLIST --text
  */
-
-interface Env {
-  WAITLIST: KVNamespace;
-  RATELIMIT?: KVNamespace;
-  RESEND_API_KEY?: string;
-  IP_HASH_SECRET?: string;
-}
-
-const ALLOWED_ORIGINS = [
-  "https://viewright.cc",
-  "https://www.viewright.cc",
-  "http://localhost:8080",
-  "http://localhost:3000",
-];
-
-const FROM_EMAIL = "ViewRight <hello@viewright.cc>";
-const REPLY_TO = "hello@viewright.cc";
-
-const corsHeaders = (origin: string | null): Record<string, string> => {
-  const allow = origin && ALLOWED_ORIGINS.includes(origin) ? origin : "https://viewright.cc";
-  return {
-    "Access-Control-Allow-Origin": allow,
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
-    "Access-Control-Max-Age": "86400",
-    Vary: "Origin",
-  };
-};
-
-const json = (body: unknown, status: number, origin: string | null) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json", ...corsHeaders(origin) },
-  });
-
-const isValidEmail = (s: unknown): s is string => {
-  if (typeof s !== "string") return false;
-  const trimmed = s.trim();
-  if (trimmed.length < 5 || trimmed.length > 254) return false;
-  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmed);
-};
-
-type WaitlistPayload = { email?: string; source?: string };
-
-type WaitlistRecord = {
-  email: string;
-  signed_up_at: string;
-  source: string;
-  country: string;
-  user_agent: string;
-  referrer: string;
-  ip_hash: string;
-};
-
-export default {
-  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    const origin = request.headers.get("Origin");
-
-    if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: corsHeaders(origin) });
-    }
-    if (request.method !== "POST") {
-      return json({ error: "method_not_allowed" }, 405, origin);
-    }
-
-    // Soft rate limit by IP — 10 requests per IP per hour.
-    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-    if (env.RATELIMIT) {
-      const rateKey = `rl:${ip}`;
-      const count = Number.parseInt((await env.RATELIMIT.get(rateKey)) || "0", 10);
-      if (count >= 10) return json({ error: "rate_limited" }, 429, origin);
-      await env.RATELIMIT.put(rateKey, String(count + 1), { expirationTtl: 3600 });
-    }
-
-    let payload: WaitlistPayload;
-    try {
-      payload = await request.json();
-    } catch {
-      return json({ error: "invalid_json" }, 400, origin);
-    }
-
-    if (!isValidEmail(payload.email)) {
-      return json({ error: "invalid_email" }, 400, origin);
-    }
-    const normalized = payload.email.trim().toLowerCase();
-
-    // Dedupe — already on the list, nothing more to do.
-    if (await env.WAITLIST.get(normalized)) {
-      return json({ ok: true, already_subscribed: true }, 200, origin);
-    }
-
-    const source = typeof payload.source === "string" ? payload.source.slice(0, 40) : "site";
-    const record: WaitlistRecord = {
-      email: normalized,
-      signed_up_at: new Date().toISOString(),
-      source,
-      country: request.headers.get("CF-IPCountry") || "unknown",
-      user_agent: (request.headers.get("User-Agent") || "").slice(0, 200),
-      referrer: (request.headers.get("Referer") || "").slice(0, 200),
-      ip_hash: env.IP_HASH_SECRET ? await hashIp(ip, env.IP_HASH_SECRET) : "",
-    };
-
-    // KV save is the source of truth; the confirmation email is best-effort.
-    await env.WAITLIST.put(normalized, JSON.stringify(record));
-    ctx.waitUntil(sendConfirmationEmail(normalized, env.RESEND_API_KEY));
-
-    return json({ ok: true }, 200, origin);
-  },
-};
-
-async function sendConfirmationEmail(toEmail: string, apiKey?: string): Promise<void> {
-  if (!apiKey) return; // Resend not configured yet — signup is still captured in KV.
-  try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        from: FROM_EMAIL,
-        to: [toEmail],
-        reply_to: REPLY_TO,
-        subject: "You're on the ViewRight waitlist",
-        html: confirmationHtml(),
-        text: confirmationText(),
-        tags: [{ name: "type", value: "waitlist_confirmation" }],
-      }),
-    });
-    if (!res.ok) console.error(`Resend send failed: status=${res.status}`);
-  } catch (err) {
-    console.error(`Resend send threw: ${(err as Error).message}`);
-  }
-}
+import { createWaitlistWorker } from "@rightkit/waitlist-worker";
 
 function confirmationText(): string {
   return [
@@ -179,18 +46,18 @@ function confirmationHtml(): string {
 </td></tr></table></body></html>`;
 }
 
-async function hashIp(ip: string, secret: string): Promise<string> {
-  const encoder = new TextEncoder();
-  const key = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(ip));
-  return Array.from(new Uint8Array(signature))
-    .slice(0, 8)
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
+export default createWaitlistWorker({
+  allowedOrigins: [
+    "https://viewright.cc",
+    "https://www.viewright.cc",
+    "http://localhost:8080",
+    "http://localhost:3000",
+  ],
+  email: {
+    from: "ViewRight <hello@viewright.cc>",
+    replyTo: "hello@viewright.cc",
+    subject: "You're on the ViewRight waitlist",
+    text: confirmationText(),
+    html: confirmationHtml(),
+  },
+});

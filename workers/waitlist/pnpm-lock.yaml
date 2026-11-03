@@ -7,6 +7,10 @@ settings:
 importers:
 
   .:
+    dependencies:
+      '@rightkit/waitlist-worker':
+        specifier: 0.1.0
+        version: 0.1.0
     devDependencies:
       '@cloudflare/workers-types':
         specifier: ^5.20260821.1
@@ -409,6 +413,9 @@ packages:
 
   '@poppinss/exception@1.2.3':
     resolution: {integrity: sha512-dCED+QRChTVatE9ibtoaxc+WkdzOSjYTKi/+uacHWIsfodVfpsueo3+DKpgU5Px8qXjgmXkSvhXvSCz3fnP9lw==}
+
+  '@rightkit/waitlist-worker@0.1.0':
+    resolution: {integrity: sha512-EtxFhAf/6heOTRnMmCt4lQTQImASLwrGwhFeQwJlYYBRmT+WD+JKhZEZYjew2qnJijm12p/sTwFXoYb+S3Buuw==}
 
   '@sindresorhus/is@7.2.0':
     resolution: {integrity: sha512-P1Cz1dWaFfR4IR+U13mqqiGsLFf1KbayybWwdd2vfctdV6hDpUkgCY0nKOLLTMSoRd/jJNjtbqzf13K8DCCXQw==}
@@ -876,6 +883,8 @@ snapshots:
       supports-color: 10.2.2
 
   '@poppinss/exception@1.2.3': {}
+
+  '@rightkit/waitlist-worker@0.1.0': {}
 
   '@sindresorhus/is@7.2.0': {}
 

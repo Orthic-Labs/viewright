@@ -4,6 +4,9 @@
   "private": true,
   "packageManager": "pnpm@11.25.0",
   "description": "Cloudflare Worker that captures waitlist email signups for viewright.cc",
+  "dependencies": {
+    "@rightkit/waitlist-worker": "0.1.0"
+  },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20260821.1",
     "typescript": "^7.0.2",
