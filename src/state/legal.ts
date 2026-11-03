@@ -1,6 +1,10 @@
 import legalContract from "../generated/legal-contract.json";
 import legalManifest from "../../legal/legal-manifest.json";
-import { acceptanceDeclaration, isCanonicalUtcTimestamp, type LegalManifest } from "@rightkit/legal";
+import {
+  acceptanceDeclaration,
+  isCanonicalUtcTimestamp,
+  type LegalManifest,
+} from "@rightkit/legal";
 import type {
   LegalAcceptanceRecord,
   SettingsBackend,

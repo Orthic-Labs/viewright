@@ -39,18 +39,31 @@ for (const prefix of ["1.", "2.", "3.", "4.", "5.", "6.", "7."]) {
 
 const covered = new Map();
 for (const match of coverage.matchAll(/^\|\s*`(src-tauri\/src\/[^`]+)`\s*\|\s*([^|]+)\|/gm)) {
-  covered.set(match[1], match[2].split(",").map((id) => id.trim()).filter(Boolean));
+  const ids = match[2]
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
+  covered.set(match[1], ids);
 }
 
 const problems = [];
-for (const file of gated) if (!covered.has(file)) problems.push(`${file}: gates by platform but has no row in PARITY.md section 8`);
+for (const file of gated) {
+  if (!covered.has(file)) {
+    problems.push(`${file}: gates by platform but has no row in PARITY.md section 8`);
+  }
+}
 for (const [file, ids] of covered) {
-  if (!gated.has(file)) problems.push(`${file}: listed in section 8 but no longer gates by platform`);
-  for (const id of ids) if (!rowIds.has(id)) problems.push(`${file}: row ${id} does not exist in sections 1 to 7`);
+  if (!gated.has(file)) {
+    problems.push(`${file}: listed in section 8 but no longer gates by platform`);
+  }
+  for (const id of ids) {
+    if (!rowIds.has(id)) problems.push(`${file}: row ${id} does not exist in sections 1 to 7`);
+  }
 }
 
 if (problems.length) {
-  console.error(`check-parity: ${problems.length} problem(s)\n` + problems.map((line) => `  - ${line}`).join("\n"));
+  const lines = problems.map((line) => `  - ${line}`).join("\n");
+  console.error(`check-parity: ${problems.length} problem(s)\n${lines}`);
   process.exit(1);
 }
 console.log(`check-parity: ok (${gated.size} platform-gated files, ${rowIds.size} rows)`);

@@ -133,15 +133,15 @@ overrides:
   # vitest auto-installs happy-dom as an optional peer; keep it on the patched line (nothing imports it).
   happy-dom: 21.0.4
   prosemirror-model: 1.25.12
-  prosemirror-view: 1.42.6
-  prosemirror-transform: 1.12.2
+  prosemirror-view: 1.42.8
+  prosemirror-transform: 1.12.4
   # GHSA-6gmq-8vp8-gcm6: docxtemplater still pins the vulnerable 0.9.x line.
   "@xmldom/xmldom": ">=0.9.12"
   # One KaTeX in the bundle: mermaid's math labels use the app's KaTeX, not its own 0.16.x copy.
   # Keep in step with the `katex` range in package.json (pnpm 11 deprecates the "$katex" form).
-  "mermaid>katex": "^0.19.0"
+  "mermaid>katex": "^0.19.1"
   # GHSA-238p-pmpm-9mq7: remark-math's micromark extension still resolves katex 0.16.x.
-  "micromark-extension-math>katex": "^0.19.0"
+  "micromark-extension-math>katex": "^0.19.1"
 
 patchedDependencies:
   pdfjs-dist@6.4.299: patches/pdfjs-dist@6.4.299.patch
