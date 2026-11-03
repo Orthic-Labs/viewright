@@ -11,6 +11,7 @@ import {
   type DiagnosticEntry,
   type DiagnosticInput,
 } from "@rightkit/logs";
+import { createViewRightTauriClient } from "@rightkit/tauri";
 import { invoke } from "@tauri-apps/api/core";
 
 // Static call-site labels. The recorder drops any label not listed here, and a label must never be
@@ -160,6 +161,10 @@ const sharedLogs = createLogsClient({
   allowedFields: ["kind", "surface", "duration_ms", "name"],
 });
 
+// The suite's native command contract (window host, M1): the durable bundle is read through the
+// shared typed client, not a local command name.
+const native = createViewRightTauriClient({ invoke });
+
 /**
  * Keep the cached privacy toggle in step with the settings context. The settings provider persists
  * localStorage & the SQLite mirror; App calls this whenever `settings.diagnostics` changes. Turning
@@ -230,7 +235,8 @@ export function getDiagnostics(): DiagnosticEntry[] {
 /** Collect the durable Rust bundle in Tauri; retain the browser log for QA/dev fallback. */
 export async function collectDiagnosticsText(): Promise<string> {
   if (!isTauri()) return recorder.text();
-  const bundle = await sharedLogs.collectDiagnostics<unknown>();
+  await sharedLogs.flush();
+  const bundle = await native.logs.collect();
   return JSON.stringify(bundle, null, 2);
 }
 
