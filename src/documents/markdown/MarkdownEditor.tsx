@@ -14,6 +14,7 @@ import { clearHighlights } from "../searchUtils";
 import { logEvent, logPerf } from "../../state/diagnostics";
 import { scheduleAfterPaint } from "../../app/deferredMount";
 import "./markdownLiveEditor.css";
+import "./markdownReading.css";
 import "./markdownCodeFence.css";
 import "./markdownMotion.css";
 import { markdownToPmDoc } from "./projection/pmFromMarkdown";

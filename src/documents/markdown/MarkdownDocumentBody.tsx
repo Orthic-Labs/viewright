@@ -16,6 +16,7 @@ import { nodeText } from "./semanticBlocks";
 import type { OutlineHeading } from "./Outline";
 import { firstSourceLine } from "./markdownTools";
 import { MarkdownSafeHtml, MarkdownSafeHtmlContext } from "./safeHtml/MarkdownSafeHtml";
+import "./markdownReading.css";
 
 export interface MarkdownDocumentBodyProps {
   snapshot: MarkdownCoreSnapshot;
@@ -78,7 +79,7 @@ export function MarkdownDocumentBody({
                     data-vr-export-state="ready"
                     onMouseDown={exportMode ? undefined : onArticleMouseDown}
                     onClick={exportMode ? undefined : onArticleClick}
-                    className="reading vr-reading-measure mx-auto box-border w-full py-10"
+                    className={`reading vr-reading-measure mx-auto box-border w-full py-10${exportMode ? "" : " vr-md-preview"}`}
                   >
                     {model.blocks.map((block, index) => {
                       const sourceLine =

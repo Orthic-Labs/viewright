@@ -28,6 +28,11 @@ import {
 } from "./themes";
 import { fontStackFor } from "./fonts";
 import { createSettingsBackend } from "./settingsBackend";
+import {
+  MARKDOWN_READING_DEFAULTS,
+  applyMarkdownReadingVars,
+  normalizeMarkdownReading,
+} from "./markdownReading";
 
 export interface Settings {
   /** A preset id, or "auto" to follow the system. */
@@ -47,6 +52,11 @@ export interface Settings {
   readingWidthPx: number;
   /** Full available width by default; a centred reading column is opt-in. */
   readingWidthMode: "full" | "column";
+  /** Markdown-only overrides (#353). Null follows the global Typography values above; see
+   *  markdownReading.ts for the limits and the CSS variables they become. */
+  markdownReadingWidthPx: number | null;
+  markdownFontSizePx: number | null;
+  markdownLineHeight: number | null;
   contrast: "normal" | "high";
   /** In-app motion override: "system" follows prefers-reduced-motion; "reduce"/"full" force it.
    *  Applied as data-motion on the root (see applySettings). */
@@ -92,6 +102,9 @@ const DEFAULTS: Settings = {
   lineHeight: 1.7,
   readingWidthPx: 700,
   readingWidthMode: "full",
+  markdownReadingWidthPx: MARKDOWN_READING_DEFAULTS.markdownReadingWidthPx,
+  markdownFontSizePx: MARKDOWN_READING_DEFAULTS.markdownFontSizePx,
+  markdownLineHeight: MARKDOWN_READING_DEFAULTS.markdownLineHeight,
   contrast: "normal",
   motion: "system",
   wordWrap: true,
@@ -128,6 +141,7 @@ function parseSettingsDocument(stored: SettingsValues): Settings {
     Math.max(480, Number(merged.readingWidthPx) || DEFAULTS.readingWidthPx),
   );
   merged.readingWidthMode = merged.readingWidthMode === "column" ? "column" : "full";
+  Object.assign(merged, normalizeMarkdownReading(merged));
   merged.motion = merged.motion === "reduce" || merged.motion === "full" ? merged.motion : "system";
   return merged;
 }
@@ -265,6 +279,7 @@ function applySettings(settings: Settings) {
   lastAppliedVars = vars;
   applyThemeAttribute(theme.mode, root);
   root.setAttribute("data-motion", settings.motion);
+  applyMarkdownReadingVars(settings, root);
   // Remember the ink color so index.html can paint it before the bundle loads (no white flash).
   // Boot cache only (m10-boot-cache): never read back as a setting.
   if (previous?.["--ink"] !== vars["--ink"]) {
