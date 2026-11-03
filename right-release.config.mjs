@@ -49,9 +49,6 @@ export default {
       { name: "__viewrightQaMarkdown", class: "S1" },
       { name: "__viewrightResourceCensus", class: "S1" },
       { name: "__viewrightResourceMatrixStatus", class: "S1" },
-      // The PDF benchmark commands exist only in the debug bench-native build.
-      { name: "pdf_bench_write_result", class: "S1" },
-      { name: "pdf_bench_process_memory", class: "S1" },
     ],
   },
   buildInputs: {

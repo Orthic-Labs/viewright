@@ -1,9 +1,5 @@
 use tauri::AppHandle;
-#[cfg(not(any(
-    feature = "qa-native",
-    feature = "bench-native",
-    feature = "dev-native"
-)))]
+#[cfg(not(any(feature = "qa-native", feature = "dev-native")))]
 use tauri::Emitter;
 
 /// Single-instance handler: a second launch focuses the existing window, or, for the installer's
@@ -14,11 +10,7 @@ use tauri::Emitter;
 /// only existing regular files, relative paths joined to the second launch's cwd, queued until the
 /// renderer calls `rk_shell_open_paths_ready`, then brokered and emitted as
 /// `rightkit-shell://open-paths`.
-#[cfg(not(any(
-    feature = "qa-native",
-    feature = "bench-native",
-    feature = "dev-native"
-)))]
+#[cfg(not(any(feature = "qa-native", feature = "dev-native")))]
 pub fn on_second_instance(app: &AppHandle, argv: &[String], _cwd: &str) {
     let prepare_setup = argv.iter().skip(1).any(|arg| arg == "--prepare-setup");
     if prepare_setup {
@@ -44,6 +36,18 @@ pub fn on_second_instance(app: &AppHandle, argv: &[String], _cwd: &str) {
 #[cfg(target_os = "macos")]
 pub fn register_open_url_handler(_app: &AppHandle) {
     rightkit_tauri_shell::open_url::on_open_url(move |_urls| {
-        crate::pdf_bench::activate_macos_foreground();
+        activate_macos_foreground();
     });
+}
+
+/// Make the process frontmost: AppKit's regular activation policy plus an activation that ignores
+/// other applications. Runs on the main thread only (a no-op elsewhere).
+#[cfg(target_os = "macos")]
+fn activate_macos_foreground() {
+    if let Some(mtm) = objc2::MainThreadMarker::new() {
+        let application = objc2_app_kit::NSApplication::sharedApplication(mtm);
+        application.setActivationPolicy(objc2_app_kit::NSApplicationActivationPolicy::Regular);
+        #[allow(deprecated)]
+        application.activateIgnoringOtherApps(true);
+    }
 }

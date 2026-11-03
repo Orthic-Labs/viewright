@@ -1,6 +1,6 @@
 use std::sync::OnceLock;
 
-use rightkit_tauri_shell::stream::{self, StreamEvent, StreamEventKind, StreamPolicy};
+use rightkit_tauri_shell::stream::{self, StreamPolicy};
 use tauri::http::{Request, Response};
 
 use crate::path_broker::PathBroker;
@@ -27,29 +27,6 @@ fn stream_extensions() -> Vec<String> {
         .collect()
 }
 
-/// Feed the debug-only PDF benchmark counters (`pdf_bench_stream_stats`) from the shared stream's
-/// events. Resource size, HEAD, range, full and rejected-range counts are PDF-only; ranged bytes
-/// were never PDF-gated, so they are not now.
-fn record_bench(event: &StreamEvent) {
-    use StreamEventKind::*;
-    let pdf = event.mime == "application/pdf";
-    match event.kind {
-        Resolved { size } if pdf => crate::pdf_bench::record_resource_size(size),
-        Head { .. } if pdf => crate::pdf_bench::record_head_request(),
-        RangeServed { .. } if pdf => crate::pdf_bench::record_range_request(),
-        FullServed { .. } if pdf => crate::pdf_bench::record_full_request(),
-        RangeRejected { .. } if pdf => {
-            // A rejected range was also counted as a range request (GET) before it was parsed; the
-            // event carries no method, so a rejected HEAD range is counted as a GET here.
-            crate::pdf_bench::record_range_request();
-            crate::pdf_bench::record_rejected_range();
-        }
-        BytesRead { bytes, ranged } if ranged => crate::pdf_bench::record_range_bytes(bytes),
-        BytesRead { bytes, .. } if pdf => crate::pdf_bench::record_full_bytes(bytes),
-        _ => {}
-    }
-}
-
 /// What `viewright-stream://` serves: DOCX up to 150 MB, PDF up to 8 GiB (range-read), images up to 50 MB, nothing else.
 fn policy() -> &'static StreamPolicy {
     static POLICY: OnceLock<StreamPolicy> = OnceLock::new();
@@ -61,7 +38,6 @@ fn policy() -> &'static StreamPolicy {
         }
         .with_kind_cap("image", MAX_IMAGE_BYTES)
         .with_kind_cap("pdf", pdf_cap())
-        .observer(record_bench)
     })
 }
 

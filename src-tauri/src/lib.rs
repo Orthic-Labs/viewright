@@ -14,7 +14,6 @@ mod ocr_backend;
 #[cfg(target_os = "macos")]
 mod ocr_worker;
 mod path_broker;
-mod pdf_bench;
 mod preview_protocol;
 mod settings_host;
 mod site_root;
@@ -47,21 +46,13 @@ pub fn run_ocr_worker_if_requested() -> bool {
 }
 
 /// Single-instance forwarding is on for every build except the automation builds.
-#[cfg(any(
-    feature = "qa-native",
-    feature = "bench-native",
-    feature = "dev-native"
-))]
+#[cfg(any(feature = "qa-native", feature = "dev-native"))]
 fn single_instance_enabled() -> bool {
     false
 }
 
 /// See the automation-build variant above.
-#[cfg(not(any(
-    feature = "qa-native",
-    feature = "bench-native",
-    feature = "dev-native"
-)))]
+#[cfg(not(any(feature = "qa-native", feature = "dev-native")))]
 fn single_instance_enabled() -> bool {
     true
 }
@@ -95,7 +86,7 @@ fn nav_policy() -> NavPolicy {
     NavPolicy {
         internal_hosts: vec!["viewright-preview.localhost".to_string()],
         broker_host: Some("open.viewright.invalid".to_string()),
-        allow_loopback: cfg!(any(feature = "bench-native", feature = "dev-native")),
+        allow_loopback: cfg!(feature = "dev-native"),
         ..NavPolicy::default()
     }
 }
@@ -177,75 +168,6 @@ fn seeded_open_paths() -> PendingOpenPaths {
         }
     }
     PendingOpenPaths::from_paths(paths)
-}
-
-/// ViewRight's invoke handler: the shell commands plus the app's own. Extra commands (the debug
-/// `bench-native` PDF benchmark commands) are passed in, so a release build lists none of them.
-macro_rules! app_handler {
-    ($($extra:tt)*) => {
-        rightkit_tauri_shell::handler![
-            html_devtools::open_html_devtools,
-            native_menu::set_native_menu_state,
-            commands::persistence_status,
-            commands::open_file_dialog,
-            commands::save_file_dialog,
-            commands::grant_known_file_token,
-            commands::open_linked_document,
-            commands::regrant_saved_target,
-            commands::read_document,
-            commands::write_document,
-            commands::write_document_base64,
-            commands::copy_document,
-            commands::read_relative_asset,
-            commands::read_relative_script,
-            commands::grant_relative_file,
-            commands::grant_site_root,
-            commands::revoke_site_root,
-            commands::choose_site_root,
-            commands::save_markdown_asset,
-            commands::commit_markdown_asset,
-            commands::rollback_markdown_asset,
-            commands::index_markdown_folder,
-            commands::inspect_markdown_resources,
-            commands::edit_image_external,
-            commands::reveal_in_file_explorer,
-            commands::list_system_fonts,
-            commands::list_recent,
-            commands::clear_recent,
-            commands::is_pinned_path,
-            commands::toggle_pin,
-            commands::list_pins,
-            commands::toggle_pin_dir,
-            commands::record_recent,
-            commands::save_view_state,
-            commands::save_session,
-            commands::load_session,
-            commands::clear_session,
-            commands::purge_user_paths,
-            commands::settings_get,
-            commands::settings_set,
-            commands::watch_file,
-            commands::watch_files,
-            commands::revoke_path,
-            commands::list_sibling_images,
-            commands::explorer_locations,
-            commands::explorer_list_dir,
-            commands::explorer_watch_dir,
-            commands::explorer_unwatch_dir,
-            commands::explorer_reveal,
-            commands::file_fingerprint,
-            commands::inspect_pdf_page,
-            commands::ocr_page,
-            commands::ocr_available,
-            commands::list_pdf_fonts,
-            commands::compose_pdf_preview,
-            commands::prepare_pdf_save,
-            commands::commit_pdf_save,
-            commands::open_print_preview_window,
-            commands::take_print_preview_payload,
-            $($extra)*
-        ]
-    };
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -353,11 +275,7 @@ pub fn run() {
             image_preference: ImagePreference::DibFirst,
             ..ClipboardOptions::default()
         });
-    #[cfg(not(any(
-        feature = "qa-native",
-        feature = "bench-native",
-        feature = "dev-native"
-    )))]
+    #[cfg(not(any(feature = "qa-native", feature = "dev-native")))]
     {
         shell = shell.on_second_instance(app_lifecycle::on_second_instance);
     }
@@ -521,12 +439,6 @@ pub fn run() {
             if rightkit_qa_hidden() {
                 app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             }
-            #[cfg(all(target_os = "macos", feature = "bench-native"))]
-            pdf_bench::activate_macos_foreground();
-            #[cfg(feature = "bench-native")]
-            app.add_capability(
-                r#"{"identifier":"bench-native","windows":["main"],"permissions":["allow-pdf-bench-reset","allow-pdf-bench-stop","allow-pdf-bench-activate-foreground","allow-pdf-bench-stream-stats","allow-pdf-bench-process-memory","allow-pdf-bench-write-result","allow-pdf-bench-clear-results"]}"#,
-            )?;
             #[cfg(feature = "dev-native")]
             app.add_capability(
                 r#"{"identifier":"dev-native","windows":["main"],"permissions":["wdio-webdriver:default"]}"#,
@@ -568,24 +480,67 @@ pub fn run() {
         // The shell commands plus ViewRight's own.
         // The handler is built right here, in the `invoke_handler` argument position, so the closure's
         // runtime type is inferred from the builder; bound to a `let` first it cannot be (E0282).
-        .invoke_handler({
-            #[cfg(feature = "bench-native")]
-            {
-                app_handler!(
-                    pdf_bench::pdf_bench_reset,
-                    pdf_bench::pdf_bench_stop,
-                    pdf_bench::pdf_bench_activate_foreground,
-                    pdf_bench::pdf_bench_stream_stats,
-                    pdf_bench::pdf_bench_process_memory,
-                    pdf_bench::pdf_bench_write_result,
-                    pdf_bench::pdf_bench_clear_results,
-                )
-            }
-            #[cfg(not(feature = "bench-native"))]
-            {
-                app_handler!()
-            }
-        })
+        .invoke_handler(rightkit_tauri_shell::handler![
+            html_devtools::open_html_devtools,
+            native_menu::set_native_menu_state,
+            commands::persistence_status,
+            commands::open_file_dialog,
+            commands::save_file_dialog,
+            commands::grant_known_file_token,
+            commands::open_linked_document,
+            commands::regrant_saved_target,
+            commands::read_document,
+            commands::write_document,
+            commands::write_document_base64,
+            commands::copy_document,
+            commands::read_relative_asset,
+            commands::read_relative_script,
+            commands::grant_relative_file,
+            commands::grant_site_root,
+            commands::revoke_site_root,
+            commands::choose_site_root,
+            commands::save_markdown_asset,
+            commands::commit_markdown_asset,
+            commands::rollback_markdown_asset,
+            commands::index_markdown_folder,
+            commands::inspect_markdown_resources,
+            commands::edit_image_external,
+            commands::reveal_in_file_explorer,
+            commands::list_system_fonts,
+            commands::list_recent,
+            commands::clear_recent,
+            commands::is_pinned_path,
+            commands::toggle_pin,
+            commands::list_pins,
+            commands::toggle_pin_dir,
+            commands::record_recent,
+            commands::save_view_state,
+            commands::save_session,
+            commands::load_session,
+            commands::clear_session,
+            commands::purge_user_paths,
+            commands::settings_get,
+            commands::settings_set,
+            commands::watch_file,
+            commands::watch_files,
+            commands::revoke_path,
+            commands::list_sibling_images,
+            commands::explorer_locations,
+            commands::explorer_list_dir,
+            commands::explorer_watch_dir,
+            commands::explorer_unwatch_dir,
+            commands::explorer_reveal,
+            commands::file_fingerprint,
+            commands::inspect_pdf_page,
+            commands::ocr_page,
+            commands::ocr_available,
+            commands::list_pdf_fonts,
+            commands::compose_pdf_preview,
+            commands::prepare_pdf_save,
+            commands::commit_pdf_save,
+            commands::open_print_preview_window,
+            commands::take_print_preview_payload,
+        ])
         .build(tauri::generate_context!())
         .map(|app| {
             #[cfg(target_os = "macos")]

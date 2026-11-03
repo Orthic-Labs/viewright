@@ -33,37 +33,10 @@ fn main() {
     // capability names (the HTML DevTools content window) can invoke none of them. The shell's
     // DevTools gate refuses content webviews unless the app declares this. Keep in sync with
     // `invoke_handler` in src/lib.rs and with capabilities/default.json.
-    // The PDF benchmark commands exist only in the debug `bench-native` build; a release build
-    // declares, registers and grants none of them.
-    let commands: &'static [&'static str] =
-        if std::env::var_os("CARGO_FEATURE_BENCH_NATIVE").is_some() {
-            Box::leak(
-                APP_COMMANDS
-                    .iter()
-                    .chain(BENCH_COMMANDS)
-                    .copied()
-                    .collect::<Vec<_>>()
-                    .into_boxed_slice(),
-            )
-        } else {
-            APP_COMMANDS
-        };
     let attributes = tauri_build::Attributes::new()
-        .app_manifest(tauri_build::AppManifest::new().commands(commands));
+        .app_manifest(tauri_build::AppManifest::new().commands(APP_COMMANDS));
     tauri_build::try_build(attributes).expect("failed to run tauri-build");
 }
-
-/// Commands compiled and granted only with the debug `bench-native` feature (see
-/// `src/pdf_bench.rs`, `src/lib.rs`).
-const BENCH_COMMANDS: &[&str] = &[
-    "pdf_bench_reset",
-    "pdf_bench_stop",
-    "pdf_bench_activate_foreground",
-    "pdf_bench_stream_stats",
-    "pdf_bench_process_memory",
-    "pdf_bench_write_result",
-    "pdf_bench_clear_results",
-];
 
 const APP_COMMANDS: &[&str] = &[
     "rk_shell_open_external",

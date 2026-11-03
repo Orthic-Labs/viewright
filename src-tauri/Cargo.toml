@@ -20,9 +20,6 @@ tauri-build = { version = "2", features = [] }
 rightkit-fs = { version = "=0.4.9", default-features = false }
 
 [features]
-# Benchmark builds keep devUrl hot reload but must own their process instead of handing fixture
-# arguments to an installed ViewRight instance through single-instance arbitration.
-bench-native = []
 # Dev-shell automation keeps Tauri's devUrl path active while exposing a deterministic local
 # WebDriver endpoint. It must not enable `tauri/custom-protocol`, which would embed `../dist`.
 dev-native = ["dep:tauri-plugin-wdio-webdriver"]

@@ -2,9 +2,9 @@
 //! rightkit-daemon (`mode::roots`, `AppRoot`), plus the one-time move of an older install's data
 //! into it.
 //!
-//! * **Root.** `<platform data dir>/Orthic Labs/ViewRight` (`ViewRightDev` for the `qa-native` and
-//!   `bench-native` harness builds). Every store lives under it: `viewright.db`, `settings.json`,
-//!   `settings-v2.json`, `license-clock.lock`, `logs/`, `pdf-bench/`, `webview2/`. A test run (`qa-native`
+//! * **Root.** `<platform data dir>/Orthic Labs/ViewRight` (`ViewRightDev` for the `qa-native`
+//!   harness build). Every store lives under it: `viewright.db`, `settings.json`,
+//!   `settings-v2.json`, `license-clock.lock`, `logs/`, `webview2/`. A test run (`qa-native`
 //!   builds, decided by `rightkit_daemon::mode`) puts the same layout inside its
 //!   validated test root, `<root>/shared/apps/<folder>`, so a test run never reaches the real
 //!   folders; the runner's binding file must name the app key `viewright`.
@@ -16,7 +16,7 @@
 //!   migration error is final for the session: the error is kept, no path is returned, and the
 //!   caller (`prepare`, first in `run()`) reports it and exits. There is no fallback to a fresh
 //!   or in-memory store. A test run never reads the real old folder.
-//! * **Not migrated.** Windows keeps its logs, bench artifacts and WebView2 profile in the *local*
+//! * **Not migrated.** Windows keeps its logs and WebView2 profile in the *local*
 //!   app data folder (`%LOCALAPPDATA%\ViewRight`), a second source `migrate_from` cannot take under
 //!   the same marker. They are regenerable (diagnostic log capped at 4 MB, a WebView2 profile the
 //!   settings mirror makes disposable); the old folder stays where it is, untouched.
@@ -28,13 +28,13 @@ use rightkit_daemon::mode;
 use rightkit_daemon::mode::AppId;
 use rightkit_daemon::{AppRoot, AppRootError, Suite, SuiteError};
 
-/// Folder name under `Orthic Labs` and the runner's binding key. The harness builds
-/// (`qa-native`, `bench-native`) use the `ViewRightDev` folder so they never touch the installed
+/// Folder name under `Orthic Labs` and the runner's binding key. The harness build
+/// (`qa-native`) uses the `ViewRightDev` folder so they never touch the installed
 /// app's data; installed dev bundles use the real `ViewRight` data, as the installed app does. The
 /// folder is keyed on the harness feature, never on the build profile.
-#[cfg(any(feature = "qa-native", feature = "bench-native"))]
+#[cfg(feature = "qa-native")]
 pub(crate) const APP: AppId = AppId::with_dir("viewright", "ViewRightDev");
-#[cfg(not(any(feature = "qa-native", feature = "bench-native")))]
+#[cfg(not(feature = "qa-native"))]
 pub(crate) const APP: AppId = AppId::with_dir("viewright", "ViewRight");
 
 /// The app root's folder name.
@@ -193,7 +193,7 @@ pub(crate) fn is_test_run() -> bool {
 }
 
 /// The app root folder itself (the per-user data folder joined with `ViewRight` or `ViewRightDev`),
-/// for the files that live directly under it (log, bench artifacts, WebView2 profile).
+/// for the files that live directly under it (log, WebView2 profile).
 pub(crate) fn root_path() -> Option<PathBuf> {
     root().ok().map(|root| root.root().to_path_buf())
 }
