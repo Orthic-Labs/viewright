@@ -122,7 +122,7 @@ async function runChecks() {
       !/<Onboarding\b/.test(appRoot) ||
       !/@rightkit\/legal-ui/.test(appRoot) ||
       !/LEGAL_GATE_DOCUMENTS/.test(appRoot) ||
-      !/legalAcceptanceCurrent/.test(appRoot)
+      !/createNativeLegalReceiptPort/.test(appRoot)
     )
       throw new Error("shared legal gate missing");
   });

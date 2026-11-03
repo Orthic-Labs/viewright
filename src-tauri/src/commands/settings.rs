@@ -24,6 +24,20 @@ pub(crate) fn startup_diagnostics_enabled() -> bool {
     store().startup_diagnostics_enabled()
 }
 
+/// The stored settings object (read only), for the one-time legal receipt import.
+pub(crate) fn stored_settings() -> Option<serde_json::Map<String, Value>> {
+    let got = store()
+        .get(rightkit_document_workspace::settings::SETTINGS_KEY, None)
+        .ok()?;
+    match got {
+        Value::String(raw) => match serde_json::from_str(&raw).ok()? {
+            Value::Object(map) => Some(map),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 #[tauri::command]
 pub async fn settings_get(
     key: String,

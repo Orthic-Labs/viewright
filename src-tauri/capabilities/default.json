@@ -79,6 +79,8 @@
     "allow-rightkit-license-refresh",
     "allow-rightkit-license-deactivate",
     "allow-rightkit-license-request-trial",
+    "allow-rightkit-legal-receipt-read",
+    "allow-rightkit-legal-receipt-create",
     "allow-rightkit-update-check",
     "allow-rightkit-update-status",
     "allow-rightkit-update-release-status",

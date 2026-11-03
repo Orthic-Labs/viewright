@@ -1,11 +1,6 @@
 import legalContract from "../generated/legal-contract.json";
 import legalManifest from "../../legal/legal-manifest.json";
-import {
-  createAcceptanceReceipt,
-  isCanonicalUtcTimestamp,
-  needsLegalAcceptance,
-  type LegalManifest,
-} from "@rightkit/legal";
+import { acceptanceDeclaration, isCanonicalUtcTimestamp, type LegalManifest } from "@rightkit/legal";
 import type {
   LegalAcceptanceRecord,
   SettingsBackend,
@@ -17,13 +12,13 @@ import type { Settings } from "../settings/settings";
 export const REQUIRED_LEGAL_ACCEPTANCE_VERSION = legalContract.acceptanceVersion;
 export const LEGAL_MATERIAL_SHA256 = legalContract.materialSha256;
 
-export type LegalEligibilityBasis = NonNullable<Settings["legalEligibilityBasis"]>;
+/** The document set the gate declares to the native receipt service (id, role, version, sha256,
+ *  treatment, material, in manifest order). `src-tauri/src/legal_host.rs` builds the same list. */
+export const LEGAL_RECEIPT_DOCUMENTS = acceptanceDeclaration(
+  legalManifest as unknown as LegalManifest,
+).documents;
 
-/** The four flat settings fields that together form ViewRight's acceptance receipt. */
-export type LegalReceiptFields = Pick<
-  Settings,
-  "legalAcceptanceVersion" | "legalAcceptedAt" | "legalEligibilityBasis" | "legalMaterialSha256"
->;
+export type LegalEligibilityBasis = NonNullable<Settings["legalEligibilityBasis"]>;
 
 // The manifest's suite-wide document titles ("Right Suite Desktop License v1.0
 // Ownership Notice") are too long for the gate's compact document list — these
@@ -77,76 +72,27 @@ export const LEGAL_ABOUT_LINKS: LegalGateDocumentLink[] = manifestLinks({
   third_party_notices: "Third-party Notices",
 });
 
-/** True only when every field of the acceptance receipt is current: the
- *  acceptance version and material-document hash match the generated
- *  contract (src/generated/legal-contract.json, synced from legal-manifest.json
- *  by scripts/sync-legal-acceptance-contract.mjs), the timestamp is a
- *  canonical UTC instant, and an eligibility basis was recorded. */
-export function legalAcceptanceCurrent(settings: LegalReceiptFields): boolean {
-  const basis = settings.legalEligibilityBasis;
-  if (
-    !isCanonicalUtcTimestamp(settings.legalAcceptedAt) ||
-    (basis !== "individual" && basis !== "enterprise") ||
-    settings.legalMaterialSha256 !== LEGAL_MATERIAL_SHA256
-  ) {
-    return false;
-  }
-  // The stored acceptance is the flat settings fields, not a document-level receipt. Material
-  // hash equality (above) proves the agreed documents are unchanged, so the receipt is rebuilt from
-  // the manifest carrying the STORED acceptance version, and the package gate checks schema,
-  // app key and version against the manifest.
-  const manifest = legalManifest as unknown as LegalManifest;
-  const receipt = {
-    ...createAcceptanceReceipt(manifest, {
-      acceptedAt: settings.legalAcceptedAt,
-      surface: "first_run",
-      eligibilityBasis: basis,
-    }),
-    acceptanceVersion: settings.legalAcceptanceVersion,
-  };
-  return !needsLegalAcceptance(manifest, receipt);
-}
-
-/** Map the flat settings receipt to the onboarding package's record (`null` when no receipt is stored). */
-export function legalReceiptRecord(settings: LegalReceiptFields): LegalAcceptanceRecord | null {
-  const basis = settings.legalEligibilityBasis;
-  if (
-    !settings.legalAcceptanceVersion ||
-    !settings.legalMaterialSha256 ||
-    !isCanonicalUtcTimestamp(settings.legalAcceptedAt) ||
-    (basis !== "individual" && basis !== "enterprise")
-  ) {
-    return null;
-  }
-  return {
-    version: settings.legalAcceptanceVersion,
-    documentsHash: settings.legalMaterialSha256,
-    acceptedAt: settings.legalAcceptedAt,
-    eligibilityBasis: basis,
-  };
-}
-
-/** Inverse of legalReceiptRecord(): the settings patch that stores one acceptance. */
-export function legalReceiptFields(record: LegalAcceptanceRecord): LegalReceiptFields {
-  return {
-    legalAcceptanceVersion: record.version,
-    legalAcceptedAt: record.acceptedAt,
-    legalEligibilityBasis: record.eligibilityBasis,
-    legalMaterialSha256: record.documentsHash,
-  };
-}
-
-/** Onboarding's `isAccepted`: the stored record must pass every legalAcceptanceCurrent() rule. */
-export function legalRecordCurrent(record: LegalAcceptanceRecord | undefined): boolean {
-  return record !== undefined && legalAcceptanceCurrent(legalReceiptFields(record));
+/** True only when the native receipt is current: the acceptance version and material-document hash
+ *  match the generated contract (src/generated/legal-contract.json, synced from legal-manifest.json
+ *  by scripts/sync-legal-acceptance-contract.mjs) and the time is a canonical UTC instant. The
+ *  native service filters the same way; this is the renderer's own check of what it was told. */
+export function legalRecordCurrent(
+  record: LegalAcceptanceRecord | null | undefined,
+): record is LegalAcceptanceRecord {
+  return (
+    !!record &&
+    record.version === REQUIRED_LEGAL_ACCEPTANCE_VERSION &&
+    record.documentsHash === LEGAL_MATERIAL_SHA256 &&
+    isCanonicalUtcTimestamp(record.acceptedAt)
+  );
 }
 
 const ONBOARDING_STORE_KEY = "vr.onboarding.v1";
 
 /**
  * Backing store for onboarding's own progress record (`onboarding.state`). The legal receipt is NOT
- * kept here: it stays in the settings store and reaches onboarding through `legalReceipt`. A storage
- * failure throws so the gate surfaces it instead of silently dropping progress.
+ * kept here: the native receipt service owns it and it reaches onboarding through `legalReceipt`.
+ * A storage failure throws so the gate surfaces it instead of silently dropping progress.
  */
 export function createOnboardingSettingsBackend(): SettingsBackend {
   let revision = 0;

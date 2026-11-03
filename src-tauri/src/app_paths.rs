@@ -112,6 +112,13 @@ pub(crate) fn db_path() -> Result<PathBuf, StorageError> {
     root()?.path(DB_FILE_NAME).map_err(StorageError::from)
 }
 
+const LEGAL_RECEIPT_FILE: &str = "legal-receipt.json";
+
+/// The native legal receipt document inside the app root (`Orthic Labs/ViewRight/legal-receipt.json`).
+pub(crate) fn legal_receipt_path() -> Result<PathBuf, StorageError> {
+    root()?.path(LEGAL_RECEIPT_FILE).map_err(StorageError::from)
+}
+
 /// Settle the app root now. `run()` calls this before anything writes (panic hook, log, database,
 /// plugins) and exits with the error's text when it fails, so no store ever opens on an
 /// unsettled root.

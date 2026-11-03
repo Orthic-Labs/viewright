@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rightkit-legal-receipt-reset"
+description = "Enables the rightkit_legal_receipt_reset command without any pre-configured scope."
+commands.allow = ["rightkit_legal_receipt_reset"]
+
+[[permission]]
+identifier = "deny-rightkit-legal-receipt-reset"
+description = "Denies the rightkit_legal_receipt_reset command without any pre-configured scope."
+commands.deny = ["rightkit_legal_receipt_reset"]

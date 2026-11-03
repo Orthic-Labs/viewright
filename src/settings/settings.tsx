@@ -65,9 +65,9 @@ export interface Settings {
   diagnostics: boolean;
   /** Check for updates automatically while the app is running. Installs still require user action. */
   autoCheckUpdates: boolean;
-  /** Right Suite desktop legal-gate acceptance receipt (src/app/AppRoot.tsx + src/state/legal.ts).
-   *  Empty string = never accepted. All four fields are set together by the gate's onAgree handler
-   *  and read together by legalAcceptanceCurrent() — never partially. */
+  /** LEGACY legal-gate acceptance receipt (bogusyogi/viewright#388). The receipt now lives in the
+   *  native `legal-receipt.json` (src-tauri/src/legal_host.rs); these four fields are no longer
+   *  written and are only read by the one-time native import. Delete in a later release. */
   legalAcceptanceVersion: string;
   /** Canonical UTC instant (`new Date().toISOString()`), e.g. "2026-07-17T09:41:12.345Z". */
   legalAcceptedAt: string;

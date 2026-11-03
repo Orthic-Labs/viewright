@@ -160,3 +160,7 @@ Verdict of the first review: NOT READY, 9 findings. Revision round done 2026-10-
 The second review (NOT READY) is answered as follows. Fixed: N3 quoted verbatim in R-list and C16; N4 and C17 sourced to `GATE-CONTRACT.md:39` and #381 rule 4 with no secondary wording; R6 marked as recorded in the issue, not verbatim, with `:2309` as the only verbatim line; E19 supersession of `decisions.md:237-238` added to R3 and C15; C15 identifier line `tauri.conf.json:5`; D13 adds `PENDING.md:3`; line 29 notes D2; C2 and C13 mark the open-delivery route proposed with a cross-reference to cli-contract C3 and G8; N4 reads "may be read as"; Test lines added to C7, C12 and C14; gaps G1, G2, G4, G6 and G9 rewritten with options, recommendation and evidence. Section 7 triage applied: A1 stays for Adrian; A2, A3 and A4 became owner decisions C18, C19 and C20.
 
 Final verification: R7 line, `app_lifecycle.rs:47`, R4 citations, C20 against `license_host.rs:33-39,66-85`, C9 pointer to settings G1/C14, proof 5 and the `viewright-cli` naming (cli-contract C2, C3, G8) were corrected after the final check.
+
+## Update 2026-11-03: native legal receipt service (bogusyogi/viewright#388)
+
+The shell now registers `rightkit_legal_receipt_read` and `_create` for the `main` window (declared in `build.rs` `APP_COMMANDS`, granted in `capabilities/default.json`; `_reset` declared, not granted). See `settings-licensing-update.md` for the behaviour and the migration.

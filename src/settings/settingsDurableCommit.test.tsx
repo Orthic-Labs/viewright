@@ -24,33 +24,20 @@ vi.mock("@rightkit/platform-ui/headless", async (importOriginal) => ({
   toast: bridge.toast,
 }));
 
-import {
-  LEGAL_MATERIAL_SHA256,
-  REQUIRED_LEGAL_ACCEPTANCE_VERSION,
-  legalAcceptanceCurrent,
-  legalReceiptFields,
-} from "../state/legal";
 import { SettingsProvider, useSettings } from "./settings";
 
 const wrapper = ({ children }: { children: ReactNode }) => (
   <SettingsProvider>{children}</SettingsProvider>
 );
 
-const RECEIPT = legalReceiptFields({
-  version: REQUIRED_LEGAL_ACCEPTANCE_VERSION,
-  acceptedAt: "2026-10-21T00:00:00.000Z",
-  eligibilityBasis: "individual",
-  documentsHash: LEGAL_MATERIAL_SHA256,
-});
+// A neutral preference stands in for any durable change: the legal receipt is native now
+// (bogusyogi/viewright#388), but `updateAsync` keeps its commit-first contract.
+const CHANGE = { fontSizePx: 18 };
 
 /** The calls `updateAsync` makes (merge commits); the store's own writes are not merges. */
 const mergeCalls = () => bridge.save.mock.calls.filter(([, options]) => options?.merge === true);
 
-describe("durable settings commit (legal receipt)", () => {
-  it("uses a receipt that would open the gate if it were stored", () => {
-    expect(legalAcceptanceCurrent(RECEIPT)).toBe(true);
-  });
-
+describe("durable settings commit", () => {
   beforeEach(() => {
     bridge.load.mockClear();
     bridge.save.mockReset();
@@ -58,21 +45,20 @@ describe("durable settings commit (legal receipt)", () => {
     bridge.load.mockResolvedValue({ value: null, revision: 0 });
   });
 
-  it("rejects when the native commit fails and leaves the gate state unaccepted", async () => {
+  it("rejects when the native commit fails and leaves the state untouched", async () => {
     bridge.save.mockImplementation(async (_value, options) => {
       if (options?.merge) throw new Error("disk full");
       return null;
     });
     const { result } = renderHook(() => useSettings(), { wrapper });
     await waitFor(() => expect(bridge.load).toHaveBeenCalled());
-    const before = result.current.settings.legalAcceptedAt;
+    const before = result.current.settings.fontSizePx;
     await act(async () => {
-      await expect(result.current.updateAsync(RECEIPT)).rejects.toThrow("disk full");
+      await expect(result.current.updateAsync(CHANGE)).rejects.toThrow("disk full");
     });
-    // The gate derives from this state: it must not have been moved optimistically.
-    expect(legalAcceptanceCurrent(result.current.settings)).toBe(false);
-    expect(result.current.settings.legalAcceptedAt).toBe(before);
-    expect(result.current.settings.legalAcceptedAt).not.toBe(RECEIPT.legalAcceptedAt);
+    // Callers derive from this state: it must not have been moved optimistically.
+    expect(result.current.settings.fontSizePx).toBe(before);
+    expect(result.current.settings.fontSizePx).not.toBe(CHANGE.fontSizePx);
     // One error surface only: the caller's rejection, never the store's toast.
     expect(bridge.toast).not.toHaveBeenCalled();
     expect(mergeCalls()).toHaveLength(1);
@@ -84,12 +70,11 @@ describe("durable settings commit (legal receipt)", () => {
     );
     const { result } = renderHook(() => useSettings(), { wrapper });
     await waitFor(() => expect(bridge.load).toHaveBeenCalled());
-    const before = result.current.settings.legalAcceptedAt;
+    const before = result.current.settings.fontSizePx;
     await act(async () => {
-      await expect(result.current.updateAsync(RECEIPT)).rejects.toThrow(/could not be saved/);
+      await expect(result.current.updateAsync(CHANGE)).rejects.toThrow(/could not be saved/);
     });
-    expect(legalAcceptanceCurrent(result.current.settings)).toBe(false);
-    expect(result.current.settings.legalAcceptedAt).toBe(before);
+    expect(result.current.settings.fontSizePx).toBe(before);
     expect(bridge.toast).not.toHaveBeenCalled();
     expect(mergeCalls()).toHaveLength(1);
   });
@@ -99,10 +84,9 @@ describe("durable settings commit (legal receipt)", () => {
     const { result } = renderHook(() => useSettings(), { wrapper });
     await waitFor(() => expect(bridge.load).toHaveBeenCalled());
     await act(async () => {
-      await result.current.updateAsync(RECEIPT);
+      await result.current.updateAsync(CHANGE);
     });
-    await waitFor(() => expect(legalAcceptanceCurrent(result.current.settings)).toBe(true));
-    expect(result.current.settings.legalAcceptedAt).toBe(RECEIPT.legalAcceptedAt);
+    await waitFor(() => expect(result.current.settings.fontSizePx).toBe(CHANGE.fontSizePx));
     // One durable write only: the store reloads instead of writing the same keys again.
     expect(mergeCalls()).toHaveLength(1);
     expect(bridge.toast).not.toHaveBeenCalled();

@@ -1,24 +1,28 @@
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { LegalGateTheme } from "@rightkit/legal-ui";
-import { Onboarding, type LegalReceiptPort, type LegalStepConfig } from "@rightkit/onboarding";
+import {
+  Onboarding,
+  createNativeLegalReceiptPort,
+  type LegalAcceptanceRecord,
+  type LegalReceiptPort,
+  type LegalStepConfig,
+} from "@rightkit/onboarding";
 import "@rightkit/onboarding/onboarding.css";
 import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
 import { isTauri } from "@rightkit/platform-ui";
-import { useSettings } from "../settings/settings";
 import {
   LEGAL_GATE_DOCUMENTS,
   LEGAL_MATERIAL_SHA256,
+  LEGAL_RECEIPT_DOCUMENTS,
   REQUIRED_LEGAL_ACCEPTANCE_VERSION,
   createOnboardingSettingsBackend,
-  legalAcceptanceCurrent,
-  legalReceiptFields,
-  legalReceiptRecord,
   legalRecordCurrent,
 } from "../state/legal";
+import { LegalReceiptProvider } from "../state/legalReceipt";
 import { App } from "./App";
 import { useReadyShow } from "./useReadyShow";
 import { logError, type DiagnosticEvent } from "../state/diagnostics";
-import { getShell, isBrowserQaMode } from "../state/tauriBridge";
+import { getShell, isBrowserQaMode, nativeIpc } from "../state/tauriBridge";
 
 // Locked (Adrian, 2026-07-17): the gate is its own fixed 960x560 window, independent of whatever
 // size the user last left the main 1100x750 workspace at. See memory
@@ -122,15 +126,20 @@ async function destroyWindow(): Promise<void> {
   }
 }
 
+// The native legal receipt (bogusyogi/viewright#388): the shell service reads it, checks the declaration
+// against its own manifest, stamps the time and stores it. The renderer never writes a receipt.
+const nativeLegalReceipt = createNativeLegalReceiptPort({
+  invoke: (command, args) => nativeIpc.invoke(command, args),
+});
+
 /**
  * Top-level shell: renders the shared Right Suite legal gate in place of the document workspace
- * until the acceptance receipt in settings is current, then swaps to <App/>. Owns the one call to
+ * until the native legal receipt is current, then swaps to <App/>. Owns the one call to
  * useReadyShow() for BOTH paths — the gate's own window (960x560, fixed) must reveal itself just
  * like the main app window does, or a real first-run user launching the installer-hidden window
  * sees nothing at all.
  */
 export function AppRoot() {
-  const { settings, update, updateAsync } = useSettings();
   // Browser QA runs against a fresh profile every launch, so the legal gate would otherwise block
   // every automated run behind a manual click. QA mode is a deterministic harness, never a shipped
   // build (isBrowserQaMode is false in production), so skip the gate there — mirrors how dev-native
@@ -142,42 +151,77 @@ export function AppRoot() {
     isBrowserQaMode() &&
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).get("qaLegal") === "1";
-  const needsGate = (!isBrowserQaMode() || qaLegalGate) && !legalAcceptanceCurrent(settings);
+  const bypass = isBrowserQaMode() && !qaLegalGate;
+
+  // One read decides both the window state and the first render. An unreadable receipt counts as
+  // none, so the gate shows (the safe failure).
+  const initial = useMemo<Promise<LegalAcceptanceRecord | null>>(
+    () =>
+      bypass
+        ? Promise.resolve(null)
+        : Promise.resolve()
+            .then(() => nativeLegalReceipt.read())
+            .then(
+              (record) => (legalRecordCurrent(record) ? record : null),
+              () => null,
+            ),
+    [bypass],
+  );
+  // `undefined` until the read settles; the window stays hidden meanwhile.
+  const [receipt, setReceipt] = useState<LegalAcceptanceRecord | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    void initial.then((record) => {
+      if (live) setReceipt(record);
+    });
+    return () => {
+      live = false;
+    };
+  }, [initial]);
 
   // Configure native state before reveal. The gate is exact 960x560 and fixed; accepted/current
-  // workspace launches with normal controls and maximized geometry.
-  const beforeShow = useCallback(
-    () => (needsGate ? prepareLegalGateWindow() : prepareWorkspaceWindow()),
-    [needsGate],
-  );
+  // workspace launches with normal controls and maximized geometry. useReadyShow runs this once, so
+  // it awaits the same read the render uses.
+  const beforeShow = useCallback(async () => {
+    const record = await initial;
+    return bypass || record ? prepareWorkspaceWindow() : prepareLegalGateWindow();
+  }, [initial, bypass]);
   useReadyShow(beforeShow);
 
-  // Stable ports: onboarding reloads when either identity changes, so they read the live settings
-  // through refs instead of closing over each render's values.
-  const settingsRef = useRef(settings);
-  settingsRef.current = settings;
-  const updateRef = useRef(update);
-  updateRef.current = update;
-  const updateAsyncRef = useRef(updateAsync);
-  updateAsyncRef.current = updateAsync;
   const onboardingSettings = useMemo(() => createOnboardingSettingsBackend(), []);
   const legalReceipt = useMemo<LegalReceiptPort>(
     () => ({
-      read: () => legalReceiptRecord(settingsRef.current),
-      write: async (record) => {
-        // Restore native controls & maximize BEFORE settings swaps in <App/>, so app never mounts in
+      // Serve the one decision AppRoot already made, so Onboarding cannot see a receipt that
+      // AppRoot (after a transient read error) did not, and then wait at "Agreement accepted".
+      read: () => initial,
+      create: async (request) => {
+        // The native service stamps the time, stores the record and returns what it read back.
+        const record = await nativeLegalReceipt.create?.(request);
+        if (!legalRecordCurrent(record)) {
+          throw new Error("The legal receipt does not match the agreement shown.");
+        }
+        // Restore native controls & maximize BEFORE the swap mounts <App/>, so app never mounts in
         // fixed legal-gate state even for a single frame.
         await prepareWorkspaceWindow();
-        await updateAsyncRef.current(legalReceiptFields(record));
+        setReceipt(record);
+        return record;
       },
     }),
-    [],
+    [initial],
   );
 
-  if (!needsGate) return <App />;
+  if (bypass) return <App />;
+  if (receipt === undefined) return null;
+  if (receipt) {
+    return (
+      <LegalReceiptProvider value={receipt}>
+        <App />
+      </LegalReceiptProvider>
+    );
+  }
 
   // Onboarding's legal step comes first and wraps the shared LegalGate; with no further steps,
-  // accepting the receipt is the whole first run and the settings swap above mounts <App/>.
+  // accepting the receipt is the whole first run and the state swap above mounts <App/>.
   return (
     <Onboarding
       settings={onboardingSettings}
@@ -185,7 +229,7 @@ export function AppRoot() {
       legalReceipt={legalReceipt}
       requiredVersion={REQUIRED_LEGAL_ACCEPTANCE_VERSION}
       requiredDocumentsHash={LEGAL_MATERIAL_SHA256}
-      isAccepted={(state) => legalRecordCurrent(state.legalAcceptance)}
+      receiptDocuments={LEGAL_RECEIPT_DOCUMENTS}
       onComplete={() => {}}
     />
   );

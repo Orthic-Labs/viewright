@@ -6254,6 +6254,7 @@ dependencies = [
  "objc2-pdf-kit",
  "objc2-uniform-type-identifiers",
  "opener",
+ "rightkit-app-settings",
  "rightkit-child-process",
  "rightkit-crash",
  "rightkit-credentials",

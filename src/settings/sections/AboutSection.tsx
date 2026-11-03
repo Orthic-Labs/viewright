@@ -1,6 +1,6 @@
 import { LEGAL_ABOUT_LINKS } from "../../state/legal";
+import { useLegalReceipt } from "../../state/legalReceipt";
 import { AboutFrame, LegalPanel, UpdatesPanel } from "../publishedSections";
-import { useSettings } from "../settings";
 import { openExternal } from "../../state/tauriBridge";
 import { UpdateLicenseBlock } from "./UpdateLicenseBlock";
 
@@ -41,7 +41,7 @@ const panels = (
 );
 
 export function AboutSection() {
-  const { settings } = useSettings();
+  const receipt = useLegalReceipt();
   return (
     <div data-about-section className="flex h-full min-h-0 flex-col pr-9 text-sm text-muted">
       <AboutFrame card={brandCard} panels={panels} />
@@ -50,8 +50,8 @@ export function AboutSection() {
       <p className="mt-3 font-sans text-chrome-xs text-muted-2">Right Suite Desktop License v1.0</p>
       <LegalPanel
         documents={LEGAL_ABOUT_LINKS}
-        acceptedAt={settings.legalAcceptedAt || null}
-        acceptedVersion={settings.legalAcceptanceVersion || null}
+        acceptedAt={receipt?.acceptedAt ?? null}
+        acceptedVersion={receipt?.version ?? null}
         openExternal={openExternal}
       />
     </div>

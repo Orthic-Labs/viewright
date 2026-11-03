@@ -6,6 +6,7 @@ mod commands;
 mod context_menu;
 mod external_navigation;
 mod html_devtools;
+mod legal_host;
 mod license_host;
 pub mod logs;
 mod native_menu;
@@ -462,6 +463,13 @@ pub fn run() {
                     rightkit_tauri_shell::host::ServiceId::PREVIEW,
                     preview_protocol::trust(),
                     preview_protocol::host_service(app.handle())?,
+                )
+                // The legal receipt (rightkit_legal_receipt_*): the main window shows the gate and
+                // may read and create; `reset` stays unreachable (the app never calls it).
+                .legal(
+                    rightkit_tauri_shell::host::ServiceTrust::for_labels(["main"])
+                        .with_actions(["read", "create"]),
+                    legal_host::service()?,
                 )
                 .build()?
                 .install(app.handle())?;
