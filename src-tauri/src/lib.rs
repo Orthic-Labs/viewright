@@ -4,8 +4,6 @@ mod app_paths;
 mod binary_stream;
 mod commands;
 mod context_menu;
-mod documents;
-mod error;
 mod external_navigation;
 mod html_devtools;
 mod license_host;
@@ -17,16 +15,17 @@ mod ocr_backend;
 mod ocr_worker;
 mod path_broker;
 mod pdf_bench;
-mod persistence;
 mod preview_protocol;
 mod site_root;
 mod traffic_lights;
 mod watcher;
+mod workspace_host;
 #[cfg(target_os = "windows")]
 mod webview2_env;
 
 use path_broker::PathBroker;
-use persistence::Db;
+use rightkit_document_workspace::markdown_resources::MarkdownAssetTransactions;
+use rightkit_document_workspace::Db;
 use rightkit_daemon::mode;
 use rightkit_tauri_shell::clipboard::{ClipboardOptions, ImagePreference};
 use rightkit_tauri_shell::devtools::{ContentWebview, DevToolsPolicy};
@@ -399,7 +398,10 @@ pub fn run() {
         },
     );
 
-    let (database, db_state) = match Db::open() {
+    let opened = app_paths::db_path()
+        .map_err(|err| err.to_string())
+        .and_then(|path| Db::open_path(&path).map_err(|err| err.to_string()));
+    let (database, db_state) = match opened {
         Ok(opened) => opened,
         Err(err) => {
             let msg = format!("could not open the database ({err}); exiting safely");
@@ -424,7 +426,7 @@ pub fn run() {
         // Managed before the shell plugin's setup runs, so the shell keeps this queue (it installs its
         // own only when none exists): the launch argv plus, in a QA build, the QA open key.
         .manage(seeded_open_paths())
-        .manage(commands::MarkdownAssetTransactions::default())
+        .manage(MarkdownAssetTransactions::default())
         .manage(WatcherState::default())
         .manage(ExplorerWatchState::new())
         .manage(commands::PdfSaveTokenStore::default())

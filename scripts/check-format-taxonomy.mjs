@@ -8,8 +8,8 @@
  *   shared/document_format_cases.tsv   path, expected format
  *
  * Both runtime layers must read these files and nothing else:
- *   - Rust: src-tauri/src/documents.rs include_str!s the table; documents_tests.rs asserts
- *     `format_of` against every case row (cargo test, verify:rust).
+ *   - Rust: the rightkit-docs `files` module embeds the same table and asserts `format_of`
+ *     against every case row in its own tests (the app no longer carries a Rust copy).
  *   - TypeScript: src/documents/documentFormats.ts imports the table with ?raw; the e2e journey
  *     runDocumentFormatClassification opens every case row through the real open path.
  *
@@ -86,7 +86,7 @@ for (const { line, lineNo } of dataRows(read(TABLE))) {
   formatByExtension.set(extension, format);
 }
 
-// --- The shared rule every layer implements (documents.rs format_of, types.ts formatFromPath).
+// --- The shared rule every layer implements (rightkit-docs `files::format_of`, types.ts formatFromPath).
 function expectedFormat(name) {
   const base = name.split(/[\\/]/).pop() ?? name;
   const dot = base.lastIndexOf(".");
@@ -115,8 +115,6 @@ for (const format of [...tableFormats, "unknown"]) {
 
 // --- Each layer must keep reading the shared files (no private extension lists).
 const layerHooks = [
-  ["src-tauri/src/documents.rs", 'include_str!("../../shared/document_formats.tsv")'],
-  ["src-tauri/src/documents_tests.rs", "include_str!(\"../../shared/document_format_cases.tsv\")"],
   ["src/documents/documentFormats.ts", 'from "../../shared/document_formats.tsv?raw"'],
   ["scripts/qa-document-io-e2e.mjs", "shared/document_format_cases.tsv"],
 ];

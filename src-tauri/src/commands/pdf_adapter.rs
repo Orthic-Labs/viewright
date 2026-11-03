@@ -370,7 +370,7 @@ pub async fn commit_pdf_save(
         let write_path = broker
             .require_write_target(&result.target_path)
             .map_err(|_| PdfEditError::WriteConflict)?;
-        crate::documents::write_raw_bytes(&write_path, &candidate_bytes)
+        rightkit_docs::files::write_raw_bytes(&write_path, &candidate_bytes)
             .map_err(|_| PdfEditError::VerificationFailed)?;
         let _ = broker.record_write_target(std::path::Path::new(&write_path));
 

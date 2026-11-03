@@ -129,7 +129,7 @@ impl DeviceIdSource for ViewRightDevice {
 /// The licence directory beside the database: the client's operation lock, clock lock files and
 /// rotation lock directories live there. Private to the user, like the rest of the app root.
 fn license_dir() -> Result<PathBuf, String> {
-    let db = crate::persistence::try_db_path().map_err(|error| error.to_string())?;
+    let db = crate::app_paths::db_path().map_err(|error| error.to_string())?;
     let dir = db
         .parent()
         .ok_or_else(|| "the app root has no parent folder".to_string())?

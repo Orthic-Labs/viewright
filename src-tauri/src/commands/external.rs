@@ -1,7 +1,7 @@
 use tauri::State;
 
 use super::common::authorize_existing_for_read;
-use crate::error::{broker_error, ViewRightError};
+use rightkit_document_workspace::{broker_error, WorkspaceError as ViewRightError};
 use crate::path_broker::PathBroker;
 
 const EDITABLE_IMAGE_EXTENSIONS: &[&str] =

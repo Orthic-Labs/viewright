@@ -104,6 +104,14 @@ pub(crate) fn root() -> Result<&'static AppRoot, StorageError> {
         .map_err(Clone::clone)
 }
 
+const DB_FILE_NAME: &str = "viewright.db";
+
+/// The database file inside the app root (`Orthic Labs/ViewRight/viewright.db`). The root is
+/// settled before this returns a path.
+pub(crate) fn db_path() -> Result<PathBuf, StorageError> {
+    root()?.path(DB_FILE_NAME).map_err(StorageError::from)
+}
+
 /// Settle the app root now. `run()` calls this before anything writes (panic hook, log, database,
 /// plugins) and exits with the error's text when it fails, so no store ever opens on an
 /// unsettled root.
@@ -247,7 +255,7 @@ mod tests {
             data_dir(),
             data_local_dir(),
             home_dir(),
-            crate::persistence::try_db_path().ok(),
+            db_path().ok(),
             Some(crate::logs::log_path()),
         ];
         for path in resolved {

@@ -1,4 +1,4 @@
-use crate::error::ViewRightError;
+use rightkit_document_workspace::WorkspaceError as ViewRightError;
 use rightkit_pdf::font::FontCatalog;
 use rightkit_pdf::model::PdfFontSource;
 

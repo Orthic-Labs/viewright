@@ -11,7 +11,6 @@ const RUST_SRC = join(process.cwd(), "src-tauri", "src");
 const RUST_CRATES = join(process.cwd(), "src-tauri", "crates");
 const APPROVED_RUST_TESTS = new Set([
   "src-tauri/src/app_paths.rs:app_root_stays_isolated_and_migration_never_opens_a_store_on_error",
-  "src-tauri/src/persistence.rs:open_never_falls_back_to_memory_and_purge_reports_incomplete",
   "src-tauri/src/native_license_adapter.rs:legacy_device_id_codec_preserves_identity",
   "src-tauri/src/path_broker/tests.rs:known_token_does_not_grant_until_exchanged",
   "src-tauri/src/path_broker/tests.rs:stored_known_paths_are_canonicalized_before_granting",
@@ -22,13 +21,8 @@ const APPROVED_RUST_TESTS = new Set([
   "src-tauri/src/binary_stream.rs:revoked_token_is_denied_even_if_path_reopens",
   "src-tauri/src/site_root.rs:rejects_symlink_pointing_outside_root",
   "src-tauri/src/site_root.rs:revoked_root_stops_serving_immediately",
-  "src-tauri/src/commands/markdown_resources.rs:rollback_refuses_a_changed_file_and_consumes_authority",
-  "src-tauri/src/commands/markdown_resources.rs:symlink_asset_folder_escape_is_rejected",
-  "src-tauri/src/documents_tests.rs:concurrent_same_target_writes_are_serialized_and_complete",
-  "src-tauri/src/commands/explorer_tests.rs:symlinked_entries_escaping_dir_are_dropped_without_grants",
   "src-tauri/src/preview_protocol.rs:preview_protocol_serves_only_live_exact_tokens_with_kind_csp",
   "src-tauri/src/site_root.rs:site_root_inference_and_choice_boundaries",
-  "src-tauri/src/documents_tests.rs:format_classification_matches_shared_cases",
   "src-tauri/src/commands/dialogs.rs:linked_document_is_confined_to_site_root_and_prompts_for_null_origin",
 ]);
 

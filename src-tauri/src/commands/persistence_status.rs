@@ -1,4 +1,4 @@
-use rightkit_db::Degraded;
+use rightkit_document_workspace::Degraded;
 use serde::Serialize;
 use tauri::State;
 

@@ -1,8 +1,8 @@
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
-use crate::documents;
-use crate::error::{broker_error, ViewRightError};
+use rightkit_docs::files as documents;
+use rightkit_document_workspace::{broker_error, WorkspaceError as ViewRightError};
 use crate::path_broker::PathBroker;
 
 #[tauri::command]
