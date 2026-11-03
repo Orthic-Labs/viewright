@@ -30,7 +30,6 @@ export type UpdateState =
   | "failed"
   | "license-required";
 
-
 export function resolvedAppVersion(): string {
   const version = typeof __APP_VERSION__ === "string" ? __APP_VERSION__.trim() : "";
   if (version) return version;
