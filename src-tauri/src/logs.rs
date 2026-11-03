@@ -31,7 +31,7 @@ pub fn log_path() -> PathBuf {
 
 fn load_persisted_enabled() -> bool {
     // The settings document is the one source of the diagnostics choice; no database is opened.
-    crate::commands::settings::persisted_diagnostics_enabled()
+    crate::settings_host::persisted_diagnostics_enabled()
 }
 
 fn now_ms() -> i64 {

@@ -17,6 +17,7 @@ mod ocr_worker;
 mod path_broker;
 mod pdf_bench;
 mod preview_protocol;
+mod settings_host;
 mod site_root;
 mod traffic_lights;
 mod watcher;
@@ -334,8 +335,7 @@ pub fn run() {
         feature = "dev-native"
     )))]
     {
-        shell = shell
-            .on_second_instance(|app, argv, cwd| app_lifecycle::on_second_instance(app, argv, cwd));
+        shell = shell.on_second_instance(app_lifecycle::on_second_instance);
     }
     builder = builder.plugin(shell.build().lifecycle_plugin());
     builder = builder.plugin(external_navigation::plugin());
@@ -471,9 +471,13 @@ pub fn run() {
                         .with_actions(["read", "create"]),
                     legal_host::service()?,
                 )
+                // The settings document (rightkit_settings_*): the main window only, so the
+                // print-preview window never reaches settings. The service imports the older
+                // `settings.json` once, then serves `settings-v2.json`.
+                .settings(settings_host::service()?, settings_host::trust())
                 .build()?
                 .install(app.handle())?;
-            logs::set_enabled(commands::settings::startup_diagnostics_enabled());
+            logs::set_enabled(settings_host::startup_diagnostics_enabled());
             logs::record("app_started", rightkit_logs::Level::Info);
             #[cfg(feature = "qa-native")]
             logs::record(test_mode_status_line(run_mode), rightkit_logs::Level::Info);

@@ -8,7 +8,14 @@ import {
 } from "../documents/types";
 import type { LicenseClient } from "@rightkit/license";
 import { isTauri } from "@rightkit/platform-ui";
-import { createShell, type AssociationGroupStatus, type Shell } from "@rightkit/tauri-shell";
+import { createShellBackends } from "@rightkit/settings-ui/shell-adapter";
+import type { SettingsBackend } from "@rightkit/settings-ui";
+import {
+  createShell,
+  tauriTransport,
+  type AssociationGroupStatus,
+  type Shell,
+} from "@rightkit/tauri-shell";
 
 // Browser-QA fixture modules load on demand. Every call site sits behind `BROWSER_QA_BUILD` (a
 // build-time constant), so production builds fold the guard to `false`, drop these dynamic imports,
@@ -914,48 +921,27 @@ export async function clearSetupRecovery(): Promise<void> {
   await getShell().recovery.clear();
 }
 
-/** Key of the settings document inside the native settings commands (`settings_get` / `settings_set`). */
+/** Key of the settings boot copy in localStorage (`settings.tsx`): the synchronous copy first paint
+ *  reads. It is also the key the older native settings document was stored under; that document is
+ *  no longer reached from the renderer. */
 export const SETTINGS_DOCUMENT_KEY = "vr.settings.v1";
 
-/** Read the durable settings document (the `rightkit-app-settings` file behind `settings_get`).
- *  Resolves null outside Tauri and when nothing has ever been saved. A native failure (refused,
- *  unreadable or corrupt store) rejects, so the caller can show it and refuse to overwrite data it
- *  could not read. */
-export async function loadSettingsDocument(): Promise<SettingsDocumentRead> {
-  if (!inTauri()) return { value: null, revision: 0 };
-  return await invoke<SettingsDocumentRead>("settings_get", {
-    key: SETTINGS_DOCUMENT_KEY,
-    withRevision: true,
-  });
-}
+let settingsBackend: SettingsBackend | null = null;
 
-/** The settings document as the native store holds it: its JSON text (null when empty) and the
- *  committed revision (0 when nothing is stored). */
-export interface SettingsDocumentRead {
-  value: string | null;
-  revision: number;
-}
-
-/** Commit through `settings_set`. With `merge`, `value` is a top-level patch applied inside the
- *  store's write lock (`null` removes a key); otherwise it replaces the document. `expectedRevision`
- *  makes the commit a compare-and-swap against the committed revision: a stale one rejects with a
- *  `write_conflict` and nothing is written. Resolves the committed document and revision, or null
- *  outside Tauri (browser QA keeps only the boot cache). Rejects when the native commit fails. */
-export async function saveSettingsDocument(
-  value: string,
-  options: { expectedRevision?: number; merge?: boolean } = {},
-): Promise<{ value: string; revision: number } | null> {
+/** The settings document over the shell's settings bridge (`rightkit_settings_get`, `_patch`,
+ *  `_subscribe`; main window only): the `SettingsBackend` of `@rightkit/settings-ui`. `patch` is a
+ *  top-level merge (`null` removes a key) and `expectedRevision` makes it a compare-and-swap that
+ *  rejects with `revision_conflict` when stale. Null outside Tauri (browser QA keeps only the boot
+ *  cache). Every call rejects when the native read or commit fails, so the caller can show it and
+ *  refuse to overwrite data it could not read. */
+export function nativeSettingsBackend(): SettingsBackend | null {
   if (!inTauri()) return null;
-  return await invoke<{ value: string; revision: number }>("settings_set", {
-    key: SETTINGS_DOCUMENT_KEY,
-    value,
-    expectedRevision: options.expectedRevision ?? null,
-    merge: options.merge ?? false,
-  });
+  settingsBackend ??= createShellBackends(tauriTransport()).settings;
+  return settingsBackend;
 }
 
 /** Generic key read through the native settings table. Only the explorer record (m10-explorer-keys)
- *  uses it; the settings document goes through `loadSettingsDocument`. Null outside Tauri, for an
+ *  uses it; the settings document goes through `nativeSettingsBackend`. Null outside Tauri, for an
  *  unwritten key, or on a bridge failure. */
 export async function getSettingsMirror(key: string): Promise<string | null> {
   if (!inTauri()) return null;

@@ -4,7 +4,7 @@
 //!
 //! * **Root.** `<platform data dir>/Orthic Labs/ViewRight` (`ViewRightDev` for the `qa-native` and
 //!   `bench-native` harness builds). Every store lives under it: `viewright.db`, `settings.json`,
-//!   `license-clock.lock`, `logs/`, `pdf-bench/`, `webview2/`. A test run (`qa-native`
+//!   `settings-v2.json`, `license-clock.lock`, `logs/`, `pdf-bench/`, `webview2/`. A test run (`qa-native`
 //!   builds, decided by `rightkit_daemon::mode`) puts the same layout inside its
 //!   validated test root, `<root>/shared/apps/<folder>`, so a test run never reaches the real
 //!   folders; the runner's binding file must name the app key `viewright`.
@@ -110,6 +110,17 @@ const DB_FILE_NAME: &str = "viewright.db";
 /// settled before this returns a path.
 pub(crate) fn db_path() -> Result<PathBuf, StorageError> {
     root()?.path(DB_FILE_NAME).map_err(StorageError::from)
+}
+
+const SETTINGS_DOCUMENT_FILE: &str = "settings-v2.json";
+
+/// The settings document the shell's settings bridge serves (`Orthic Labs/ViewRight/settings-v2.json`).
+/// A separate file from the older `settings.json`, which stays untouched and is only read by the
+/// one-time import (`settings_host.rs`).
+pub(crate) fn settings_document_path() -> Result<PathBuf, StorageError> {
+    root()?
+        .path(SETTINGS_DOCUMENT_FILE)
+        .map_err(StorageError::from)
 }
 
 const LEGAL_RECEIPT_FILE: &str = "legal-receipt.json";

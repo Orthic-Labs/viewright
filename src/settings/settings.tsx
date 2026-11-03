@@ -9,9 +9,13 @@ import {
   presetTokens,
 } from "@rightkit/theme";
 import { toast } from "@rightkit/platform-ui/headless";
-import { useSettings as useRkSettings, type SettingsValues } from "@rightkit/settings-ui";
+import {
+  useSettings as useRkSettings,
+  type SettingsBackend,
+  type SettingsValues,
+} from "@rightkit/settings-ui";
 import { createContext, useCallback, useContext, useEffect, useMemo } from "react";
-import { SETTINGS_DOCUMENT_KEY, loadSettingsDocument, saveSettingsDocument } from "../state/tauriBridge";
+import { SETTINGS_DOCUMENT_KEY, nativeSettingsBackend } from "../state/tauriBridge";
 import {
   ACCENT_PRESETS,
   DEFAULT_DARK,
@@ -108,8 +112,12 @@ const DEFAULTS: Settings = {
  *  document commits and never authoritative. */
 const STORE_KEY = SETTINGS_DOCUMENT_KEY;
 
-function parseSettingsDocument(raw: string): Settings {
-  const parsed = JSON.parse(raw) as Partial<Settings>;
+/** The top-level keys of the native settings document: the fields of `Settings`. Mirrors the schema
+ *  in `src-tauri/src/settings_host.rs` (a Rust unit test compares that list with `DEFAULTS`). */
+const SETTINGS_KEYS = Object.keys(DEFAULTS);
+
+function parseSettingsDocument(stored: SettingsValues): Settings {
+  const parsed = { ...stored } as Partial<Settings>;
   // Unknown or removed ids land on a shipped theme (the default for light) rather than resolving
   // to a missing preset.
   parsed.themeId = parsed.themeId === "auto" ? "auto" : (knownThemeId(parsed.themeId) ?? DEFAULT_LIGHT);
@@ -268,10 +276,16 @@ function applySettings(settings: Settings) {
   }
 }
 
-/** Reading the boot cache never throws: storage can be blocked or hold a payload we cannot parse. */
-function readBootCache(): string | null {
+/** Reading the boot cache never throws: storage can be blocked or hold a payload we cannot parse.
+ *  Null when absent or not a JSON object. */
+function readBootCache(): SettingsValues | null {
   try {
-    return localStorage.getItem(STORE_KEY);
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw == null) return null;
+    const parsed: unknown = JSON.parse(raw);
+    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+      ? (parsed as SettingsValues)
+      : null;
   } catch {
     return null;
   }
@@ -285,8 +299,8 @@ function writeBootCache(values: SettingsValues): void {
   }
 }
 
-function parseSettings(raw: string): SettingsValues {
-  return { ...parseSettingsDocument(raw) };
+function parseSettings(values: SettingsValues): SettingsValues {
+  return { ...parseSettingsDocument(values) };
 }
 
 interface Ctx {
@@ -318,7 +332,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     // The store reloads (one read, no write) when its backend reports a change, which is how a
     // durable commit made outside the store's own optimistic `patch` reaches its state.
     const changeHandlers = new Set<(keys: string[]) => void>();
-    let lastCommitted: string | null = null;
+    let lastCommitted: SettingsValues | null = null;
     let values: SettingsValues | undefined;
     const cached = readBootCache();
     if (cached) {
@@ -328,29 +342,42 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         /* unreadable cache: start from defaults; the native document is read next */
       }
     }
+    // The settings bridge (null outside the native webview). Wrapped to keep the document each
+    // commit answered with: `commitDurably` checks it holds the change.
+    const bridge = nativeSettingsBackend();
+    const native: SettingsBackend | null = bridge && {
+      ...bridge,
+      patch: async (patch, expectedRevision) => {
+        const committed = await bridge.patch(patch, expectedRevision);
+        lastCommitted = committed.values;
+        return committed;
+      },
+    };
     const inner = createSettingsBackend(
-        {
-          read: async () => {
-            const { value, revision } = await loadSettingsDocument();
-            return { raw: value, revision };
-          },
-          write: async (raw, options) => {
-            const committed = await saveSettingsDocument(raw, options);
-            lastCommitted = committed ? committed.value : null;
-            return committed ? { raw: committed.value, revision: committed.revision } : null;
-          },
-          parse: parseSettings,
-          readCache: readBootCache,
-          writeCache: writeBootCache,
-        },
-        values,
-      );
+      {
+        native,
+        parse: parseSettings,
+        readCache: readBootCache,
+        writeCache: writeBootCache,
+        keys: SETTINGS_KEYS,
+      },
+      values,
+    );
+    // The bridge's change event tells the store another writer committed; `changeHandlers` tells it
+    // about this window's own durable commits (and stands in when there is no event).
     const backend: typeof inner = {
       ...inner,
       subscribe: async (handler) => {
         changeHandlers.add(handler);
+        let off: (() => void) | undefined;
+        try {
+          off = await inner.subscribe?.(handler);
+        } catch {
+          /* the event is best effort: a failed subscription only loses other windows' changes */
+        }
         return () => {
           changeHandlers.delete(handler);
+          off?.();
         };
       },
     };
@@ -361,7 +388,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       lastCommitted = null;
       await inner.patch(effective as SettingsValues);
       if (lastCommitted !== null) {
-        const stored = JSON.parse(lastCommitted) as Record<string, unknown>;
+        const stored: SettingsValues = lastCommitted;
         for (const [key, wanted] of Object.entries(effective)) {
           const durable = stored[key];
           const same =

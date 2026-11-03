@@ -3,21 +3,26 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+interface Snapshot {
+  values: Record<string, unknown>;
+  revision: number;
+}
+
+// The settings bridge (`rightkit_settings_*`): `load` is the document, `save` is a top-level patch.
 const bridge = vi.hoisted(() => ({
-  load: vi.fn(async () => ({ value: null as string | null, revision: 0 })),
+  load: vi.fn(async (): Promise<Snapshot> => ({ values: {}, revision: 0 })),
   save: vi.fn(
-    async (
-      _value: string,
-      _options?: { expectedRevision?: number; merge?: boolean },
-    ): Promise<{ value: string; revision: number } | null> => null,
+    async (_patch: Record<string, unknown>, _expectedRevision?: number): Promise<Snapshot> => ({
+      values: {},
+      revision: 0,
+    }),
   ),
   toast: vi.fn(),
 }));
 
 vi.mock("../state/tauriBridge", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../state/tauriBridge")>()),
-  loadSettingsDocument: bridge.load,
-  saveSettingsDocument: bridge.save,
+  nativeSettingsBackend: () => ({ load: bridge.load, patch: bridge.save }),
 }));
 vi.mock("@rightkit/platform-ui/headless", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@rightkit/platform-ui/headless")>()),
@@ -34,21 +39,22 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 // (bogusyogi/viewright#388), but `updateAsync` keeps its commit-first contract.
 const CHANGE = { fontSizePx: 18 };
 
-/** The calls `updateAsync` makes (merge commits); the store's own writes are not merges. */
-const mergeCalls = () => bridge.save.mock.calls.filter(([, options]) => options?.merge === true);
+/** The calls `updateAsync` makes (no expected revision); the first-load seed patches expect one. */
+const mergeCalls = () =>
+  bridge.save.mock.calls.filter(([, expectedRevision]) => expectedRevision === undefined);
 
 describe("durable settings commit", () => {
   beforeEach(() => {
+    localStorage.clear();
     bridge.load.mockClear();
     bridge.save.mockReset();
     bridge.toast.mockClear();
-    bridge.load.mockResolvedValue({ value: null, revision: 0 });
+    bridge.load.mockResolvedValue({ values: {}, revision: 0 });
   });
 
   it("rejects when the native commit fails and leaves the state untouched", async () => {
-    bridge.save.mockImplementation(async (_value, options) => {
-      if (options?.merge) throw new Error("disk full");
-      return null;
+    bridge.save.mockImplementation(async () => {
+      throw new Error("disk full");
     });
     const { result } = renderHook(() => useSettings(), { wrapper });
     await waitFor(() => expect(bridge.load).toHaveBeenCalled());
@@ -65,9 +71,7 @@ describe("durable settings commit", () => {
   });
 
   it("rejects when the committed document lacks the key", async () => {
-    bridge.save.mockImplementation(async (value, options) =>
-      options?.merge ? { value: JSON.stringify({}), revision: 1 } : { value, revision: 1 },
-    );
+    bridge.save.mockImplementation(async () => ({ values: {}, revision: 1 }));
     const { result } = renderHook(() => useSettings(), { wrapper });
     await waitFor(() => expect(bridge.load).toHaveBeenCalled());
     const before = result.current.settings.fontSizePx;
@@ -80,7 +84,7 @@ describe("durable settings commit", () => {
   });
 
   it("resolves and updates state only after the committed document holds every key", async () => {
-    bridge.save.mockImplementation(async (value) => ({ value, revision: 1 }));
+    bridge.save.mockImplementation(async (patch) => ({ values: patch, revision: 1 }));
     const { result } = renderHook(() => useSettings(), { wrapper });
     await waitFor(() => expect(bridge.load).toHaveBeenCalled());
     await act(async () => {

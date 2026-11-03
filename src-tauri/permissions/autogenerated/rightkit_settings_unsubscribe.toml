@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rightkit-settings-unsubscribe"
+description = "Enables the rightkit_settings_unsubscribe command without any pre-configured scope."
+commands.allow = ["rightkit_settings_unsubscribe"]
+
+[[permission]]
+identifier = "deny-rightkit-settings-unsubscribe"
+description = "Denies the rightkit_settings_unsubscribe command without any pre-configured scope."
+commands.deny = ["rightkit_settings_unsubscribe"]
