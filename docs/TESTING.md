@@ -6,9 +6,11 @@ End-to-end tests only. The app has no unit tests: every Vitest file, every Rust 
 
 No dev or test-mode code keyed on build profile: no `cfg(debug_assertions)`, no `import.meta.env.DEV`/`MODE`, no browser-QA build flag, no `bench-native` feature. Journeys run against the installed build.
 
+
+Data rule (Adrian, 2026-11-03, GC-A10): journeys run on the live installed dev app against real data, with rightkit-qa snapshotting and restoring the data folder and Keychain items around each journey (rightkit#1437). No fixture databases, seeded keys, isolated keychain, in-memory credential store or dummy data. `upgrade.rs` and `fixtures/schema-v1.sql` (fixture database) were deleted for this. Every journey is pending-QA on real data until the snapshot/restore version of rightkit-qa is published; the journeys still pass `RIGHTKIT_VIEWRIGHT_QA_HOME` to an isolated home, and that moves to snapshot/restore when #1437 ships.
 ## Journeys
 
-- Installed-build journeys are Rust tests in [`src-tauri/qa-e2e/tests`](../src-tauri/qa-e2e/tests) driven by `rightkit-qa` (`shell.rs`, `formats.rs`, `pdf_edit.rs`, `upgrade.rs`, `markdown_reading.rs`, `find_regex.rs`, `docx_ink.rs`). They run in the qualify stage of the RightKit gate against the built, installed app; a failed or all-skipped journey fails the stage.
+- Installed-build journeys are Rust tests in [`src-tauri/qa-e2e/tests`](../src-tauri/qa-e2e/tests) driven by `rightkit-qa` (`shell.rs`, `formats.rs`, `pdf_edit.rs`, `markdown_reading.rs`, `find_regex.rs`, `docx_ink.rs`). They run in the qualify stage of the RightKit gate against the built, installed app; a failed or all-skipped journey fails the stage.
 - `qa/native/smoke.e2e.mjs` is the native smoke journey.
 - `scripts/qa-functions-consolidation.mjs` is the HTTP checkout-handler check for `functions/` (suite `checkout-http`).
 - The browser-style journeys (Vite dev build, CDP, fake native host) and the PDF benchmark harness were removed on 2026-11-03.
