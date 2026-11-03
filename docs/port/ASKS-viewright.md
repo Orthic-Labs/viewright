@@ -101,3 +101,12 @@ The deleted journeys drove the Vite dev build with an injected fake native host 
 | Tab overview, Ctrl+N reorder, source-edit/recompile loop, block-edit planner journeys | not ported in this pass | VR: next journeys, not blocked |
 
 Unproven until run on the installed build (pending-QA): image "Actual size" assertion is weak (fit mode already 100%); media-ui selectors (`img.rk-iv-img`, `[data-rk-image-stage]`, `.rk-iv-canvas-box`, `select[aria-label="Zoom percent"]`, zoom/rotate button labels); real `ctl.drag` reorders tabs; Arrow key tab selection keeps focus; no permanent `[role=menu]` breaks the popover close check; Safe-mode in-place link navigation for an unmarked site folder; text draft survives process kill (3 s flush wait).
+
+## 2026-11-03: 0.1.1 re-assessment (tarballs read, nothing installed; details in docs/port/ASSESS-editor-0.1.1.md)
+
+- document-core 0.1.1: no `markdownReadingWidthPx` / `markdownFontSizePx` / `markdownLineHeight` settings; `configureDiagnostics` absent; 42 of 97 modules not in the exports map.
+- markdown-editor 0.1.1: `markdownReading.css` reads only `--doc-*` (no `--md-measure` / `--md-size` / `--md-leading`), so #353 is not delivered; the 24 MiB LRU never caches an oversized document (ours keeps the current revision), so #305 is weaker.
+- docx-editor 0.1.1: `docxSectionRepair` (#265) not shipped; the host-toolbar patch is not registered in `patchedDependencies`.
+- document-workspace 0.1.1: `markdownReading.ts` and `docxSectionRepair` have no home in any package; the app's `file:` react override has to become registry 1.9.0 plus the patch.
+- html-editor 0.1.1: the only package that could take `src/documents/html/**` (except the four shell files), but those four ship in document-workspace, so the deletion waits on it too.
+Status: pins NOT applied; a pin without deleting the replaced code is declaration-only. Rows stay blocked on rk.
