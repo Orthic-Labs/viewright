@@ -11,7 +11,7 @@
   "scripts": {
     "dev": "rightkit-host-gate --to dev --platform win",
     "build": "rightkit-host-gate --to compile",
-    "test": "rightkit-host-gate --to test",
+    "test": "vitest run",
     "package": "rightkit-host-gate --to package --platform win",
     "qualify": "rightkit-host-gate --to qualify --platform win",
     "release": "rightkit-host-gate --to release --platform win"
@@ -92,7 +92,7 @@
     "@biomejs/biome": "2.6.3",
     "@rightkit/qa": "0.6.1",
     "@rightkit/qa-chrome": "0.1.12",
-    "@rightkit/release": "0.6.30",
+    "@rightkit/release": "0.6.35",
     "@tailwindcss/vite": "^4.3.3",
     "@tauri-apps/cli": "2.12.4",
     "@testing-library/dom": "^10.4.2",

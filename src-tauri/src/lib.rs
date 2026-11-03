@@ -532,7 +532,7 @@ pub fn run() {
         // Tauri v2 delivers OS file drops for a config-created WebviewWindow as a WindowEvent (NOT a
         // WebviewEvent) — registering only on_webview_event meant drops never reached the handler.
         // The frontend native-drop coordinator claims supported images before routing remaining paths.
-        .on_menu_event(|app, event| native_menu::on_menu_event(app, event))
+        .on_menu_event(native_menu::on_menu_event)
         .on_window_event(|window, event| {
             // Only drops are handled here.
             if let WindowEvent::DragDrop(drag) = event {

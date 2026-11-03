@@ -11,13 +11,16 @@
 
 #![cfg(any(target_os = "macos", windows))]
 
+#[cfg(target_os = "macos")]
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use rightkit_qa::control::{self, Control, LaunchSpec, Mode};
 use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
-use serde_json::{json, Value};
+use serde_json::json;
+#[cfg(target_os = "macos")]
+use serde_json::Value;
 
 mod common;
 use common::*;
