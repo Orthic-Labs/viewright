@@ -71,3 +71,16 @@ Another session already pushed these port commits to origin/main:
 
 ## Ask 2026-11-03 (bogusyogi/viewright#57)
 `rightkit_document_workspace::settings::SettingsStore::new` takes the parent folder and the namespace, so ViewRight keeps one parent-folder resolver (`app_paths::data_dir`) for `commands/settings.rs`. Ask: a constructor taking the `AppRoot` path (or an `AppRoot`), then ViewRight deletes `data_dir` and `root_parent`.
+
+## 2026-11-03: assessment of @rightkit/markdown-editor, html-editor, document-workspace 0.1.0 (read-only, tarballs read, nothing installed)
+
+Verdict for all three: ADOPT AFTER ASK. The packages mirror ViewRight's own tree (markdown/mdx 138+9 files, html 54 of 58, app shell 123 modules, about 24k lines in document-workspace alone). Order: document-core (and docx-editor), then markdown-editor and html-editor together, then document-workspace last.
+
+Asks for RightKit:
+1. `@rightkit/document-core`: publish a version carrying the app's current behaviour (68 of 106 files differ per the earlier ask); all three editors import it, and two copies of tauriBridge/diagnostics/settings state are not acceptable.
+2. markdown-editor: ship `markdownReading.css` and the `--md-measure`, `--md-size`, `--md-leading` consumers; without them the reading-width, size and line-spacing settings (#353) stop applying.
+3. markdown-editor: restore the byte-bounded projection cache (`ByteBoundedLru`, 24 MiB) in `pmFromMarkdown`; the package has a plain 4-entry Map (#305).
+4. All three pin prosemirror-view 1.42.6 and prosemirror-transform 1.12.2; the app pins 1.42.8 and 1.12.4. Align or loosen, or two copies of prosemirror-view break plugin keys.
+5. document-workspace reads `@rightkit-host/legal/*`, `src/generated/legal-contract.json` and `package.json` through a host alias; document the host contract and `setHostAppName("ViewRight")`. It also needs the docx-editor host-toolbar patch (existing ask 4/5).
+6. None of the three has registry attestations: each exact version needs a `trustPolicyExclude` row (app side, done when adopted).
+Unverified: behaviour parity (compiled JS only, token overlap 0.8-0.9; app/App is 0.35), find-with-regex, htmlBridgeScript parity.
