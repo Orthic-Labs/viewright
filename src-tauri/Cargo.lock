@@ -4236,9 +4236,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-document-workspace"
-version = "0.1.2"
+version = "0.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3840529f1c6194a5d59aa858bac345eb53ca05d885307eda37e4f567ab7dd463"
+checksum = "81f29c68c692315912242e5cefcf9202b35e06096b03e79e92f960ebe6d5ad72"
 dependencies = [
  "base64 0.23.1",
  "dirs",

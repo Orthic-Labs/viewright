@@ -21,7 +21,7 @@
 //!   the same marker. They are regenerable (diagnostic log capped at 4 MB, a WebView2 profile the
 //!   settings mirror makes disposable); the old folder stays where it is, untouched.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::OnceLock;
 
 #[cfg(not(test))]
@@ -217,21 +217,6 @@ pub(crate) fn is_test_run() -> bool {
     }
 }
 
-/// The folder that holds the app root, so callers that still join `app_data_namespace()` land on
-/// the root itself. Transitional (bogusyogi/viewright#57): only `commands/settings.rs` still needs it,
-/// because `SettingsStore::new` takes the parent folder and the namespace; it goes when
-/// `rightkit-document-workspace` takes the root path.
-fn root_parent() -> Option<PathBuf> {
-    root()
-        .ok()
-        .and_then(|root| root.root().parent().map(Path::to_path_buf))
-}
-
-/// The folder holding the app root (the roaming data folder of the older layout).
-pub(crate) fn data_dir() -> Option<PathBuf> {
-    root_parent()
-}
-
 /// The app root folder itself (the per-user data folder joined with `ViewRight` or `ViewRightDev`),
 /// for the files that live directly under it (log, bench artifacts, WebView2 profile).
 pub(crate) fn root_path() -> Option<PathBuf> {
@@ -272,7 +257,6 @@ mod tests {
             .to_path_buf();
         assert!(suite_root.starts_with(std::env::temp_dir()));
         let resolved = [
-            data_dir(),
             root_path(),
             home_dir(),
             db_path().ok(),

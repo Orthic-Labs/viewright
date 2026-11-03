@@ -17,7 +17,10 @@ use crate::app_paths::app_data_namespace;
 
 fn store() -> &'static SettingsStore {
     static STORE: OnceLock<SettingsStore> = OnceLock::new();
-    STORE.get_or_init(|| SettingsStore::new(crate::app_paths::data_dir(), app_data_namespace()))
+    STORE.get_or_init(|| match crate::app_paths::root_path() {
+        Some(root) => SettingsStore::in_app_folder(root, app_data_namespace()),
+        None => SettingsStore::new(None, app_data_namespace()),
+    })
 }
 
 /// The older document's diagnostics choice, for the native log gate while the new settings document
