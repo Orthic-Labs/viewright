@@ -132,6 +132,8 @@ overrides:
   zod: 4.6.7
   # vitest auto-installs happy-dom as an optional peer; keep it on the patched line (nothing imports it).
   happy-dom: 21.0.4
+  # one @codemirror/view: autocomplete resolved 6.43.14 beside the exact 6.43.15 pin and tsc rejected the mixed types.
+  "@codemirror/view": 6.43.15
   prosemirror-model: 1.25.12
   prosemirror-view: 1.42.8
   prosemirror-transform: 1.12.4
