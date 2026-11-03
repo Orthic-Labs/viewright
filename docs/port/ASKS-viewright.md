@@ -110,3 +110,8 @@ Unproven until run on the installed build (pending-QA): image "Actual size" asse
 - document-workspace 0.1.1: `markdownReading.ts` and `docxSectionRepair` have no home in any package; the app's `file:` react override has to become registry 1.9.0 plus the patch.
 - html-editor 0.1.1: the only package that could take `src/documents/html/**` (except the four shell files), but those four ship in document-workspace, so the deletion waits on it too.
 Status: pins NOT applied; a pin without deleting the replaced code is declaration-only. Rows stay blocked on rk.
+
+## 2026-11-03: journey steps for the built-awaiting-QA batch (#366, #394, #352; not written, need the installed run)
+
+- html_preview.rs: load interactive HTML with an unmuted playing audio element, switch tab, assert muted and paused, switch back, assert the original muted value and playback restored (#394). Type in a rich block draft, follow a local HTML link, assert the edit is committed, not discarded (#366).
+- Markdown: two tabs, click mid-document in A without scrolling, wait 1s, force-kill, relaunch, assert caret offset and scroll in A, no dirty marker, B keeps focus (#352).

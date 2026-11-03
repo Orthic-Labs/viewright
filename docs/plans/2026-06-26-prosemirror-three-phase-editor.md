@@ -446,6 +446,8 @@ Acceptance criteria:
 - Net-code gate: proceed only if the shared helper deletes exact duplicated scan/decorate logic between DOCX and Markdown. Do not extract merely to hit a line-count target.
 - Vendor boundary: extract only from ViewRight-owned `docxFind.ts`. Do not edit Eigenpal vendor files. Do not depend on undocumented Eigenpal internals beyond the existing public `onEditorViewReady`/`EditorView` hook.
 
+Decision (#267, 2026-11-03): SKIP Phase 2. Comparison from the code: `src/documents/docx/docxFind.ts` (213 lines) owns a ProseMirror find plugin (`PluginKey`, `Decoration`/`DecorationSet`, a per-doc `flattenCache` of textblock strings and position maps). `src/documents/markdown/useMarkdownSearchProvider.ts` (191 lines) imports only the `EditorView` type and contains no plugin, decoration or flatten logic, and no Markdown file defines a `PluginKey`; there is no exact duplicated scan/decorate code to delete, so the net-code gate fails. `docxFind.ts` stays explicit. `src/documents/prosemirror` is not created. The open DOCX asks in `docs/port/ASKS-viewright.md` (docx-editor 0.1.0 and 0.1.1 package adoption, host-toolbar patch) concern package adoption, not shared helpers, and give no reason to extract. Revisit only if Markdown Hybrid later adds its own decoration-based find.
+
 Kill criteria:
 - Sharing helpers requires changing Eigenpal internals.
 - Shared abstractions make DOCX behavior less explicit than the current `docxFind.ts`.

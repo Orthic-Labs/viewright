@@ -18,6 +18,25 @@ Data rule (Adrian, 2026-11-03, GC-A10): journeys run on the live installed dev a
 
 Older sections below were written for the removed browser-style and unit suites. Treat them as a record of what the installed-build journeys must cover, not as commands to run; they are being folded into journeys one by one.
 
+## Installed acceptance matrix: PDF and DOCX (#202)
+
+Each row is one installed-build check. Journeys run against the installed build (see Journeys). "Last passing commit" is filled only from a real installed run; no result is recorded here until then.
+
+| Platform | Format | Check | Journey (`src-tauri/qa-e2e/tests`) | Last passing commit |
+|---|---|---|---|---|
+| Windows | PDF | Text edit saves through the real engine | `pdf_edit.rs` `pdf_text_edit_saves_through_the_real_engine` | pending installed run |
+| Windows | DOCX | Open generated package, type marker, save, exact saved bytes | `formats.rs` `formats_open_edit_and_save_in_the_real_app` (steps f, f2) | pending installed run |
+| Windows | DOCX | WeChat-export-like DOCX with zero page size paints ink | `docx_ink.rs` `wechat_like_docx_with_zero_page_size_paints_ink` | pending installed run |
+| Windows | PDF/image | Native clipboard and drop acceptance | none yet; no journey exists | pending installed run |
+| Windows | PDF/DOCX | Native installed performance | none yet; no journey exists | pending installed run |
+| Mac | PDF | Text edit saves through the real engine | `pdf_edit.rs` `pdf_text_edit_saves_through_the_real_engine` | pending installed run |
+| Mac | PDF | Reading via PDFKit | none yet; no journey exists | pending installed run |
+| Mac | DOCX | Open generated package, type marker, save, exact saved bytes | `formats.rs` `formats_open_edit_and_save_in_the_real_app` (steps f, f2) | pending installed run |
+| Mac | DOCX | WeChat-export-like DOCX with zero page size paints ink | `docx_ink.rs` `wechat_like_docx_with_zero_page_size_paints_ink` | pending installed run |
+| Mac | PDF/DOCX | Native installed performance | none yet; no journey exists | pending installed run |
+
+Rows marked "no journey exists" are gaps to be written, not passes. Sources: `docs/FEATURES.md` lines 33-36 and 81, `PENDING.md` rows 10 and 12.
+
 ## Acceptance surfaces
 
 | Workflow | Observable outcomes |

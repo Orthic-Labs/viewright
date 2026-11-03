@@ -522,6 +522,8 @@ export function MarkdownEditor({
     const resourceKey = documentPath ?? core?.state.documentId;
     const priorState = getMarkdownColdTabState(resourceKey);
     let restoreWork: ReturnType<typeof createMarkdownWork> | null = null;
+    // Caret-only moves (no scroll) must also persist, or a kill/relaunch loses the caret.
+    let schedulePersist: () => void = () => {};
     const releaseView = acquireMarkdownResource("prosemirror", resourceKey);
     resourceReleaseRef.current = releaseView;
     // Cold-mount instrumentation. Naming follows the cold-mount-cost plan
@@ -711,6 +713,7 @@ export function MarkdownEditor({
         emitTableContext(view);
         emitToolbarState(view);
         if (transaction.selectionSet) {
+          schedulePersist();
           if (core) {
             const mapped = pmSelectionToLogicalRange(nextState.doc, nextState.selection);
             core.postSelectionHint({
@@ -847,6 +850,7 @@ export function MarkdownEditor({
       clearTimeout(scrollPersistTimer);
       scrollPersistTimer = setTimeout(persistNow, 400);
     };
+    schedulePersist = onScroll;
     scrollHost?.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       window.removeEventListener("pagehide", persistNow);

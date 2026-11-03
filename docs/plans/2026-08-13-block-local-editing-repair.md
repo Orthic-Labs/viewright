@@ -15,6 +15,8 @@ Done 2026-10-16: the draft intent set has an `autosave` member; it leaves open d
 
 Also decided on 2026-10-11: when an HTML file changes on disk while a block draft with typed text is open, the draft is kept and marked stale, as Markdown does; typed text is never discarded silently (shipped in `1ae05c5c`).
 
+Decided (#263): `MarkdownImageNodeView.tsx:222` calling `core.applyCommand` IS the shared command layer; no separate module is needed, because `core.applyCommand` is the single revision-checked entry (`expectedRevision`, `origin`, `isolateHistory`) that every Markdown edit path writes through. Item closed; remove it from the open list below.
+
 Open from the assessment and not yet decided or done: `MarkdownImageNodeView.tsx` calls `applyCommand` directly instead of the shared command layer; the stale "writes back on every change" comment in `table/MarkdownTableEditor.tsx`; event-count and remount counters from "Performance contract"; mixed Markdown and HTML 20 to 50 tab stress coverage; packaged Safe and Interactive proof.
 
 ## Purpose

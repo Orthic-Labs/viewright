@@ -105,11 +105,12 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
     reportSurface();
   });
   window.addEventListener("load", reportSurface);
-  // Inactive-tab policy (reversible): while the tab is inactive or the window hidden, media is paused
-  // (resumed on activation if it was playing), timeouts and animation frames are deferred until
+  // Inactive-tab policy (reversible): while the tab is inactive or the window hidden, media is muted
+  // (prior muted state restored on activation) and paused (resumed on activation if it was playing), timeouts and animation frames are deferred until
   // activation, and intervals run at most once per second. Nothing is destroyed; page state is kept.
   let inactive = false;
   const heldMedia = new Set();
+  const mutedMedia = new Map();
   const deferred = [];
   const deferredFrames = [];
   const realTimeout = window.setTimeout.bind(window);
@@ -143,7 +144,13 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
       else cb(t);
     });
   };
+  const muteMedia = (el) => {
+    if (mutedMedia.has(el)) return;
+    mutedMedia.set(el, el.muted);
+    el.muted = true;
+  };
   const pauseMedia = (el) => {
+    muteMedia(el);
     if (el.paused || el.ended) return;
     heldMedia.add(el);
     el.pause();
@@ -159,6 +166,8 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
       document.querySelectorAll("audio,video").forEach(pauseMedia);
       return;
     }
+    mutedMedia.forEach((was, el) => { try { el.muted = was; } catch {} });
+    mutedMedia.clear();
     heldMedia.forEach((el) => { try { const p = el.play(); if (p && p.catch) p.catch(() => {}); } catch {} });
     heldMedia.clear();
     deferred.splice(0).forEach((run) => realTimeout(run, 0));
