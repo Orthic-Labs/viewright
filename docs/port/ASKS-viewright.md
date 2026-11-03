@@ -84,3 +84,20 @@ Asks for RightKit:
 5. document-workspace reads `@rightkit-host/legal/*`, `src/generated/legal-contract.json` and `package.json` through a host alias; document the host contract and `setHostAppName("ViewRight")`. It also needs the docx-editor host-toolbar patch (existing ask 4/5).
 6. None of the three has registry attestations: each exact version needs a `trustPolicyExclude` row (app side, done when adopted).
 Unverified: behaviour parity (compiled JS only, token overlap 0.8-0.9; app/App is 0.35), find-with-regex, htmlBridgeScript parity.
+
+## 2026-11-03: coverage dropped when the browser-style journeys were deleted (not silent)
+
+The deleted journeys drove the Vite dev build with an injected fake native host or a CDP observer. These checks have no installed-build equivalent yet. Owner is who must move it next.
+
+| Item | Why dropped | Owner / what is needed |
+|---|---|---|
+| Image Save As / Save, reopen | rightkit-qa 0.10.0 `Control` has no native file-dialog API | rk: native file-dialog driver in rightkit-qa (ask sent by Orchestrator) |
+| Window close / quit with unsaved tabs: Save All, Quit without saving ordering | needed a fake native host | rk: qa-native quit/close driver, or VR journey once qa 0.10.2 lands |
+| Block-draft stale and disk-conflict statuses | injected `__viewrightQa*` globals | VR: journey that edits the file on disk behind the app (installed build) |
+| Deferred and failing writes (save error paths) | fake host injected failures | Adrian decision: needs a fault-injection hook, which the no-test-mode rule forbids; propose an OS-level read-only file instead (VR) |
+| PDF/image commit-on-quit | fake native host | rk, with the quit driver above |
+| Interactive HTML/MDX frame probes: live CSS update, viewport meta, inline handler count, meta refresh, parent isolation, remote script, dev-server notice, runtime-only block toast, link click inside the frame, MDX `--vr-*` properties, JSX button click | frame has an opaque origin, only Find is observable from the parent | rk: frame observer in rightkit-qa (frame-scoped eval) |
+| Compact 390px shell and per-format layout sweeps | needed a resizable browser viewport | rk: window-resize in Control; then VR |
+| Tab overview, Ctrl+N reorder, source-edit/recompile loop, block-edit planner journeys | not ported in this pass | VR: next journeys, not blocked |
+
+Unproven until run on the installed build (pending-QA): image "Actual size" assertion is weak (fit mode already 100%); media-ui selectors (`img.rk-iv-img`, `[data-rk-image-stage]`, `.rk-iv-canvas-box`, `select[aria-label="Zoom percent"]`, zoom/rotate button labels); real `ctl.drag` reorders tabs; Arrow key tab selection keeps focus; no permanent `[role=menu]` breaks the popover close check; Safe-mode in-place link navigation for an unmarked site folder; text draft survives process kill (3 s flush wait).
