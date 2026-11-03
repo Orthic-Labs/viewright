@@ -5,7 +5,6 @@ import type { Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { formatModuleGraph } from "./scripts/lib/formatModuleGraphPlugin.mjs";
-import { BROWSER_QA_RESOLVE_CONDITIONS } from "./scripts/lib/browserQaResolve.mjs";
 
 const packageJson = JSON.parse(
   readFileSync(fileURLToPath(new URL("./package.json", import.meta.url)), "utf8"),
@@ -110,7 +109,6 @@ function pdfjsWasmAssets(): Plugin {
 }
 
 const envPort = Number(process.env.VIEWRIGHT_TAURI_DEV_PORT ?? process.env.VITE_PORT ?? 0);
-const browserQaMode = process.env.VITE_VIEWRIGHT_BROWSER_QA === "1";
 const optimizeDepsExclude = ["@eigenpal/docx-editor-vue", "@eigenpal/nuxt-docx-editor"];
 const optimizeDepsInclude = [
   "@eigenpal/docx-editor-react",
@@ -179,44 +177,17 @@ export default defineConfig({
     alias: {
       stream: BROWSER_STREAM_SHIM,
     },
-    // @rightkit/license/testing only exports under its development condition; QA builds alone resolve
-    // it (the list lives in scripts/lib/browserQaResolve.mjs, so no release build config names it).
-    ...(browserQaMode ? { conditions: BROWSER_QA_RESOLVE_CONDITIONS } : {}),
   },
-  optimizeDeps: browserQaMode
-    ? {
-        include: [
-          "react",
-          "react-dom/client",
-          "react/jsx-runtime",
-          "react/jsx-dev-runtime",
-          "unified > extend",
-          "remark-parse",
-          "remark-gfm",
-          "remark-frontmatter",
-          "remark-math",
-          "remark-smartypants",
-          "github-slugger",
-          "@mdx-js/mdx",
-          "sucrase",
-          "@eigenpal/docx-editor-react",
-          "@eigenpal/docx-editor-core",
-          "@eigenpal/docx-editor-core > xml-js",
-          "@eigenpal/docx-editor-core > jszip",
-        ],
-        exclude: optimizeDepsExclude,
-        noDiscovery: true,
-      }
-    : {
-        // Pre-bundle every per-format dependency at startup. Otherwise Vite discovers them the
-        // first time a format is opened (docx→eigenpal, pdf→pdfjs-dist, image→fabric/crop, md→mermaid/katex/shiki, txt→
-        // marked/turndown), re-optimizes mid-session, and force-reloads the page — the "stuck on
-        // loading then restarts" bug. Dev-only (the built app has no dev server), but fixes dogfooding.
-        include: optimizeDepsInclude,
-        // Unused sibling packages in the vendored fork; excluding them stops Vite's dep scanner
-        // from failing to resolve their entry points.
-        exclude: optimizeDepsExclude,
-      },
+  optimizeDeps: {
+    // Pre-bundle every per-format dependency at startup. Otherwise Vite discovers them the
+    // first time a format is opened (docx→eigenpal, pdf→pdfjs-dist, image→fabric/crop, md→mermaid/katex/shiki, txt→
+    // marked/turndown), re-optimizes mid-session, and force-reloads the page — the "stuck on
+    // loading then restarts" bug. Dev-only (the built app has no dev server), but fixes dogfooding.
+    include: optimizeDepsInclude,
+    // Unused sibling packages in the vendored fork; excluding them stops Vite's dep scanner
+    // from failing to resolve their entry points.
+    exclude: optimizeDepsExclude,
+  },
   test: {
     // Environments are per file (node by default; jsdom via `// @vitest-environment jsdom`), and
     // vitest isolates each file's module graph and globals, so `unit` files may run in parallel.

@@ -80,26 +80,6 @@ function safelyUnlisten(listener: () => void): void {
   }
 }
 
-// The benchmark autopilots are dev or browser-QA only (same build-time guard as
-// `installResourceCensusDevHook`): in a production build these fold to constants and the
-// autopilot branches are dropped, whatever the build environment carries.
-const AUTOMATION_BUILD =
-  import.meta.env.DEV || import.meta.env.VITE_VIEWRIGHT_BROWSER_QA === "1";
-
-export function nativeAutomationOwnsSession(): boolean {
-  return (
-    AUTOMATION_BUILD &&
-    (import.meta.env.VITE_PDF_BENCH_AUTOPILOT === "1" ||
-      import.meta.env.VITE_RESOURCE_MATRIX_AUTOPILOT === "1")
-  );
-}
-
-function benchmarkInitialOpenPaths(initialOpenPaths: string[]): string[] {
-  if (!AUTOMATION_BUILD || import.meta.env.VITE_PDF_BENCH_AUTOPILOT !== "1") return initialOpenPaths;
-  const fixturePath = String(import.meta.env.VITE_PDF_BENCH_FIXTURE_PATH ?? "").trim();
-  return fixturePath ? [...new Set([...initialOpenPaths, fixturePath])] : initialOpenPaths;
-}
-
 interface RuntimeEffectsDeps {
   openDocs: LoadedDocument[];
   activePath: string | null;
@@ -158,9 +138,6 @@ export function useDocumentRuntimeEffects({
   useEffect(() => {
     void launchPersistTick;
     if (!hydrated.current) return;
-    // Native benchmark launchers own their exact fixture set. Restoring or persisting normal user
-    // tabs would contaminate transport/resource measurements & overwrite the user's saved session.
-    if (nativeAutomationOwnsSession()) return;
     const untitledPaths = openDocs.map((d) => d.path).filter(isUntitled);
     localStorage.setItem("vr.session.open", JSON.stringify(untitledPaths));
     localStorage.setItem(
@@ -198,7 +175,7 @@ export function useDocumentRuntimeEffects({
     setRestoringSession(true);
     (async () => {
       try {
-        const restoreFiles = restoreSession && !nativeAutomationOwnsSession();
+        const restoreFiles = restoreSession;
         // The SQLite session read is independent of the listener / initial-path handshake below;
         // start it now so it overlaps those round-trips instead of queueing behind them. The no-op
         // catch only marks the rejection handled until it is awaited in the restore try/catch.
@@ -223,7 +200,7 @@ export function useDocumentRuntimeEffects({
         // recents refresh only feeds the sidebar, so a launched file does not wait for it.
         const libraryRefresh = refreshLibrary();
         libraryRefresh.catch(() => {});
-        const initialOpenPaths = benchmarkInitialOpenPaths(await getInitialOpenPaths());
+        const initialOpenPaths = await getInitialOpenPaths();
 
         for (let i = localStorage.length - 1; i >= 0; i--) {
           const key = localStorage.key(i);

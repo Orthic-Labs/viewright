@@ -98,17 +98,6 @@ const DIAGNOSTIC_EVENTS = [
   "pdf-editor:reload-required:annotation-edits",
   "pdf-editor:reload-required:reload-failed",
   "pdf-editor:reload-retry",
-  "pdf-bench-invoked",
-  "pdf-bench-begin",
-  "pdf-bench-baseline-ready",
-  "pdf-bench-session-active",
-  "pdf-bench-watchdog-fired",
-  "pdf-bench-document-ready",
-  "pdf-bench-first-canvas",
-  "pdf-bench-finalize",
-  "pdf-bench-autopilot-start",
-  "pdf-bench-autopilot-result",
-  "pdf-bench-autopilot-done",
 ] as const;
 
 export type DiagnosticEvent = (typeof DIAGNOSTIC_EVENTS)[number];

@@ -13,20 +13,11 @@ import type { ViewMeta } from "../types";
 import type { OutlineNode, Size } from "./pdfShared";
 import { acquireResource } from "../../app/resourceCensus";
 import {
-  beginPdfBench,
-  getPdfBenchLoadMode,
-  markPdfBenchDocumentReady,
-  markPdfBenchError,
-} from "./pdfBench";
-import { preparePdfLoading, type PreparedPdfLoading } from "./pdfBenchTransport";
+  defaultPdfLoadMode,
+  preparePdfLoading,
+  type PreparedPdfLoading,
+} from "./pdfBenchTransport";
 import { pdfWasmUrl } from "@rightkit/pdf-ui";
-
-/** Benchmark-only password injection; production & manual unlocks always use the prompt. */
-export function getPdfBenchPassword(): string | null {
-  if (!import.meta.env.DEV || import.meta.env.VITE_PDF_BENCH_AUTOPILOT !== "1") return null;
-  const password = import.meta.env.VITE_PDF_BENCH_PASSWORD as string | undefined;
-  return password ? password : null;
-}
 
 interface UsePdfDocumentLoaderArgs {
   documentPath: string;
@@ -150,8 +141,7 @@ export function usePdfDocumentLoader({
       if (pdfRef.current && pdfRef.current === loadedDoc) pdfRef.current = null;
     };
     const load = async () => {
-      const mode = getPdfBenchLoadMode();
-      await beginPdfBench(documentPath, pdfjs.version, mode);
+      const mode = defaultPdfLoadMode();
       if (cancelled) {
         const error = new Error("PDF load cancelled");
         error.name = "AbortError";
@@ -170,11 +160,6 @@ export function usePdfDocumentLoader({
         format: "pdf",
       });
       task.onPassword = (updatePassword: (p: string) => void, reason: number) => {
-        const benchPassword = getPdfBenchPassword();
-        if (benchPassword) {
-          updatePassword(benchPassword);
-          return;
-        }
         setPwPrompt({
           retry: reason === 2,
           onSubmit: (pw: string) => {
@@ -195,7 +180,6 @@ export function usePdfDocumentLoader({
     load()
       .then(async (doc) => {
         if (cancelled || finalized) return;
-        markPdfBenchDocumentReady(documentPath);
         setPwPrompt(null);
         loadedDoc = doc;
         pdfRef.current = doc;
@@ -235,7 +219,6 @@ export function usePdfDocumentLoader({
             setPdfDoc(null);
             setNumPages(0);
           }
-          markPdfBenchError(documentPath, e);
           setError(String((e as { message?: unknown })?.message ?? e));
         }
       });

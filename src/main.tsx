@@ -23,14 +23,6 @@ window.addEventListener(
 // Cancel the webview's native context menu on ViewRight's own document (app chrome, Markdown, DOCX,
 // PDF, images); HTML preview iframes are separate documents and keep their native inspect menu.
 blockNativeContextMenu();
-// Dev / browser-QA builds only. The import is dynamic inside a build-time guard, so a production
-// bundle contains neither the call nor the module.
-if (import.meta.env.DEV || import.meta.env.VITE_VIEWRIGHT_BROWSER_QA === "1") {
-  void import("./app/resourceCensusDev").then(({ installResourceCensusDevHook }) =>
-    installResourceCensusDevHook(),
-  );
-}
-
 // The window is shown after first paint by useReadyShow() inside AppRoot — not on a fixed timer
 // here. AppRoot renders the legal-acceptance gate in place of the document workspace until settings
 // carry a current acceptance receipt (src/state/legal.ts), then swaps to the workspace itself.

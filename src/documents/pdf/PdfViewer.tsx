@@ -51,12 +51,6 @@ import { printPdfDocument } from "./pdfPrinting";
 import { acquireResource } from "../../app/resourceCensus";
 import { logError, logPerf } from "../../state/diagnostics";
 import { errorMessage } from "../../state/errors";
-import {
-  isPdfBenchEnabled,
-  markPdfBenchError,
-  markPdfBenchFirstCanvasPaint,
-  registerPdfBenchLatePageNavigator,
-} from "./pdfBench";
 import { nearestVisiblePdfPage } from "./nearestVisiblePdfPage";
 
 // pdf.js's own bundled code (build/pdf.mjs) has at least one call site — converting an existing
@@ -233,8 +227,6 @@ export function PdfViewer({
   readOnly?: boolean;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const benchmarkEnabled = isPdfBenchEnabled();
-  const effectiveInitialView = benchmarkEnabled ? undefined : initialView;
   const restoredRef = useRef(false); // applied initialView page once per document
   const reportReadyRef = useRef(false); // gate reporting until after the initial restore
   const slotRefs = useRef<Map<number, HTMLDivElement>>(new Map());
@@ -244,7 +236,6 @@ export function PdfViewer({
   const rasterPresentRef = useRef<Set<number>>(new Set());
   const rasterPendingRef = useRef<Set<number>>(new Set());
   const visibleRef = useRef<Set<number>>(new Set());
-  const benchmarkRenderRef = useRef<Set<number>>(new Set());
   // Pages whose last canvas render exceeded COSTLY_RENDER_MS, → last-touched
   // timestamp. Used to exempt them from scroll-out unload (see the observer).
   const costlyRef = useRef<Map<number, number>>(new Map());
@@ -339,7 +330,7 @@ export function PdfViewer({
   } = usePdfDocumentLoader({
     documentPath,
     url,
-    initialView: effectiveInitialView,
+    initialView,
     pdfRef,
     renderedRef,
     slotRefs,
@@ -811,7 +802,7 @@ export function PdfViewer({
       return;
     }
     // Restore the native reader's page before tools/OCR use the editor's current page.
-    const target = Math.max(1, Math.min(numPages, effectiveInitialView?.page ?? 1));
+    const target = Math.max(1, Math.min(numPages, initialView?.page ?? 1));
     if (current !== target) return;
     if (
       initialEditingAction.kind !== "ocr" &&
@@ -856,7 +847,7 @@ export function PdfViewer({
     active,
     base,
     current,
-    effectiveInitialView?.page,
+    initialView?.page,
     handleSetAnnotationMode,
     initialEditingAction,
     numPages,
@@ -1048,14 +1039,13 @@ export function PdfViewer({
             });
             const ctx = canvas.getContext("2d");
             if (!ctx) return;
-            const renderIntent = isPdfBenchEnabled() ? "print" : "display";
-            keepaliveRelease = renderIntent === "display" ? acquirePdfRenderKeepalive() : null;
+            keepaliveRelease = acquirePdfRenderKeepalive();
             renderTask = page.render({
               canvas,
               canvasContext: ctx,
               viewport,
               transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined,
-              intent: renderIntent,
+              intent: "display",
             });
             await renderTask.promise;
             if (disposed || !activeRef.current || generation !== rasterGeneration) return;
@@ -1164,28 +1154,25 @@ export function PdfViewer({
         const ctx = canvas.getContext("2d");
         if (!ctx) return;
         const renderStart = performance.now();
-        const renderIntent = isPdfBenchEnabled() ? "print" : "display";
-        const releaseKeepalive = renderIntent === "display" ? acquirePdfRenderKeepalive() : null;
+        const releaseKeepalive = acquirePdfRenderKeepalive();
         try {
           renderTask = page.render({
             canvas,
             canvasContext: ctx,
             viewport,
             transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined,
-            // Bench renders use print intent for deterministic headless timing. Installed display
-            // renders keep display semantics; scoped keepalive advances pdf.js only when WKWebView
-            // pauses animation frames behind another app.
-            intent: renderIntent,
+            // Display semantics; scoped keepalive advances pdf.js only when WKWebView pauses
+            // animation frames behind another app.
+            intent: "display",
           });
           await renderTask.promise;
         } finally {
-          releaseKeepalive?.();
+          releaseKeepalive();
         }
         if (disposed || rasterGeneration !== initialRasterGeneration) return;
         rasterPainted = true;
         rasterPresentRef.current.add(n);
         rasterPendingRef.current.delete(n);
-        markPdfBenchFirstCanvasPaint(documentPathRef.current, n);
         logPerf("pdf:page-render", renderStart);
         // An expensive render marks the page for scroll-out keep-alive; a page
         // that later renders fast again (e.g. after a zoom-out shrank the raster
@@ -1296,7 +1283,6 @@ export function PdfViewer({
             await editorLayer.render({ viewport: layerViewport });
             if (disposed || rasterGeneration !== initialRasterGeneration) return;
           } catch (editorError) {
-            if (benchmarkEnabled) markPdfBenchError(documentPathRef.current, editorError);
             // Previously silent (no console/diagnostics trail at all) — degrading to "no editor
             // layer" is the right recovery, but a page silently losing its editor layer (ink/
             // highlight/stamp become uninteractable, with no visible error) still needs to be
@@ -1307,7 +1293,6 @@ export function PdfViewer({
         }
       } catch (e) {
         if (!disposed && rasterGeneration === initialRasterGeneration) {
-          if (benchmarkEnabled) markPdfBenchError(documentPathRef.current, e);
           const message = String((e as { message?: unknown })?.message ?? e);
           setRenderErrors((prev) => {
             const next = new Map(prev);
@@ -1330,7 +1315,7 @@ export function PdfViewer({
         }
       }
     },
-    [benchmarkEnabled, scale, rotation, setPageSizes, setRenderErrors, pdfEditor.uiManagerRef],
+    [scale, rotation, setPageSizes, setRenderErrors, pdfEditor.uiManagerRef],
   );
   renderPageRef.current = renderPage;
 
@@ -1406,31 +1391,6 @@ export function PdfViewer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pdfEditor.ready, pdfDoc]);
 
-  // Native transport measurements must not depend on WKWebView's occlusion-throttled observer.
-  // Render page 1 explicitly; renderedRef keeps this idempotent with normal visible-page delivery.
-  useEffect(() => {
-    if (!benchmarkEnabled || !base || numPages <= 0) return;
-    benchmarkRenderRef.current.add(1);
-    void renderPage(1).finally(() => benchmarkRenderRef.current.delete(1));
-  }, [base, benchmarkEnabled, numPages, renderPage]);
-
-  // The dev-only PDF benchmark asks the live viewer to visit a late page after first paint. Force
-  // that exact page through the same renderer as a visible intersection: WKWebView may throttle
-  // IntersectionObserver while an unattended benchmark window is occluded, which otherwise turns
-  // transport timing into a foreground-focus measurement. Keep ownership on this mounted document
-  // so a stale pane cannot navigate or render a later tab.
-  useEffect(() => {
-    registerPdfBenchLatePageNavigator((requested) => {
-      if (numPages <= 0 || !Number.isFinite(requested)) return null;
-      const page = Math.max(1, Math.min(numPages, Math.trunc(requested)));
-      if (page !== current) goToPage(page);
-      benchmarkRenderRef.current.add(page);
-      void renderPage(page).finally(() => benchmarkRenderRef.current.delete(page));
-      return page;
-    });
-    return () => registerPdfBenchLatePageNavigator(null);
-  }, [current, goToPage, numPages, renderPage]);
-
   // --- Virtualization: render pages near the viewport, drop the rest --------------
   // NB: committedQuery is intentionally NOT a dependency. Tearing down + re-rasterizing every
   // rendered page on each query change caused a visible page jitter while typing in find. Highlights
@@ -1468,7 +1428,6 @@ export function PdfViewer({
         for (const e of entries) {
           if (e.isIntersecting) continue;
           const n = Number((e.target as HTMLElement).dataset.page);
-          if (benchmarkRenderRef.current.has(n)) continue;
           if (costlyRef.current.has(n)) {
             // Keep expensive pages rendered across scroll-out — re-rendering
             // one costs seconds, not the ~20 ms the unload strategy assumes.
@@ -1563,7 +1522,7 @@ export function PdfViewer({
   useEffect(() => {
     if (restoredRef.current || !base || numPages === 0) return;
     restoredRef.current = true;
-    const page = effectiveInitialView?.page;
+    const page = initialView?.page;
     if (!page || page <= 1) {
       reportReadyRef.current = true;
       return;
@@ -1584,14 +1543,14 @@ export function PdfViewer({
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [base, numPages, effectiveInitialView?.page]);
+  }, [base, numPages, initialView?.page]);
 
   // Report page/zoom/fit/rotation upward so the app can persist it (debounced there). Gated until
   // the initial restore ran so we don't immediately overwrite the saved position with the default.
   useEffect(() => {
-    if (benchmarkEnabled || !reportReadyRef.current || !onViewState) return;
+    if (!reportReadyRef.current || !onViewState) return;
     onViewState({ page: current, scale, fit: fitMode, rotation });
-  }, [benchmarkEnabled, current, scale, fitMode, rotation, onViewState]);
+  }, [current, scale, fitMode, rotation, onViewState]);
 
   if (!url) {
     return (

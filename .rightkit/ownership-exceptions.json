@@ -111,16 +111,6 @@
       "expires": "2026-11-30"
     },
     {
-      "capability": "qa-evidence",
-      "package": "@rightkit/qa",
-      "path": "scripts/qa-browser-functional-helpers.mjs",
-      "reason": "CDP primitives the published QaPage lacks (dialogs, request interception, removable evaluateOnNewDocument, heap sampling, permissions, media emulation, wheel at x/y with modifiers, selector-less insertText). See docs/rightkit-exceptions/M20.md#b3-cdp-gaps-in-browser-qa.",
-      "owner": "viewright",
-      "date": "2026-10-19",
-      "issue": "bogusyogi/rightkit#1058",
-      "expires": "2026-11-30"
-    },
-    {
       "capability": "tauri-host-adapters",
       "package": "rightkit-device",
       "path": "src-tauri/src/license_host.rs",
@@ -158,16 +148,6 @@
       "owner": "viewright",
       "date": "2026-10-19",
       "issue": "bogusyogi/rightkit#1061",
-      "expires": "2026-11-30"
-    },
-    {
-      "capability": "platform-ui",
-      "package": "@rightkit/platform-ui",
-      "path": "src/platform.ts",
-      "reason": "Browser-QA platform override seeded into __RIGHTKIT_PLATFORM__; platform-ui offers the override only on its /qa entry, which cannot be imported statically without shipping QA code. See docs/rightkit-exceptions/M2.md#m2-platform-qa-override.",
-      "owner": "viewright",
-      "date": "2026-10-19",
-      "issue": "bogusyogi/rightkit#1063",
       "expires": "2026-11-30"
     },
     {

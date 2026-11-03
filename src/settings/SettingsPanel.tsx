@@ -13,7 +13,7 @@ import { PrivacySection } from "./sections/PrivacySection";
 import { ThemeSection } from "./sections/ThemeSection";
 import { TypographySection } from "./sections/TypographySection";
 import { isMac, isWindows } from "../platform";
-import { inTauri, isBrowserQaMode } from "../state/tauriBridge";
+import { inTauri } from "../state/tauriBridge";
 import "./rk-settings.css";
 
 const SETTINGS_MODAL_SLOTS = {
@@ -93,7 +93,7 @@ function Body({ subtitle, children }: { subtitle?: string; children: ReactNode }
 }
 
 function viewRightSections(onHistoryPurged?: () => void): SettingsSection[] {
-  const showFileAssociations = (isMac() || isWindows()) && (inTauri() || isBrowserQaMode());
+  const showFileAssociations = (isMac() || isWindows()) && inTauri();
   return [
     {
       id: "about",

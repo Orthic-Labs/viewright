@@ -149,33 +149,7 @@ export default {
       },
     },
     suites: [
-      {
-        name: "tooling",
-        runner: "vitest",
-        args: ["run", "scripts/test-tooling-e2e.test.mjs", "--no-file-parallelism", "--maxWorkers=1"],
-      },
-      {
-        name: "runtime-config",
-        node: "scripts/test-runtime-config-e2e.test.mjs",
-        nodeFlags: ["--test"],
-      },
       { name: "checkout-http", node: "scripts/qa-functions-consolidation.mjs" },
-      { name: "documents-browser", node: "scripts/qa-browser-functional.mjs", args: ["--reuse-build"] },
-      // Toolbar, status and popover geometry across formats and window widths (own Vite server).
-      { name: "toolbar-popovers", node: "scripts/qa-toolbar-popovers.mjs" },
-      // Registered module journeys run in short browser sessions of their own (12 per process): one
-      // long session accumulates enough page churn that late journeys time out.
-      {
-        name: "documents-journeys",
-        node: "scripts/qa-browser-functional.mjs",
-        args: ["--reuse-build", "--keep-going"],
-        journeys: {
-          file: "scripts/qa-e2e-journeys.json",
-          key: "journeys",
-          chunk: 12,
-          flag: "--journey",
-        },
-      },
     ],
   },
   targets: {

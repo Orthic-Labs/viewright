@@ -75,17 +75,18 @@ if (existsSync(srcDir)) {
   }
 }
 
-// Platform contract: @rightkit/platform-ui supplies detection and chord labels; the browser QA
-// platform override (`?qaPlatform=`) stays gated to dev and browser-QA builds so it folds away in
-// production. The `/qa` entry is not imported: a static import would ship QA code in release.
+// Platform contract: @rightkit/platform-ui supplies detection and chord labels. No build-profile
+// switch or QA override lives in this module, and the `/qa` entry is not imported.
 const platform = file("src/platform.ts");
 for (const text of [
   'from "@rightkit/platform-ui"',
-  'if (!import.meta.env.DEV && import.meta.env.VITE_VIEWRIGHT_BROWSER_QA !== "1") return "";',
   'labels: { esc: "esc" }',
 ]) {
   if (!platform.includes(text))
     failures.push(`src/platform.ts must include ${JSON.stringify(text)}`);
+}
+if (platform.includes("import.meta.env")) {
+  failures.push("src/platform.ts must not branch on the build profile (import.meta.env)");
 }
 if (platform.includes("@rightkit/platform-ui/qa")) {
   failures.push("src/platform.ts must not import @rightkit/platform-ui/qa (ships QA code in release)");

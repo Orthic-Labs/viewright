@@ -757,17 +757,6 @@ export function MarkdownEditor({
       },
     });
     viewRef.current = view;
-    let stopQaView: (() => void) | undefined;
-    let qaViewCancelled = false;
-    if (
-      import.meta.env.VITE_VIEWRIGHT_BROWSER_QA === "1" &&
-      resourceKey &&
-      new URLSearchParams(window.location.search).get("qa") === "1"
-    ) {
-      void import("./qaCoreObservation").then(({ observeQaMarkdownView }) => {
-        if (!qaViewCancelled) stopQaView = observeQaMarkdownView(resourceKey, view);
-      });
-    }
     // The new view was projected from the core's current revision.
     staleProjectionRef.current = false;
     if (core) projectionRevisionRef.current = core.state.revision;
@@ -864,8 +853,6 @@ export function MarkdownEditor({
       document.removeEventListener("visibilitychange", persistOnHide);
       scrollHost?.removeEventListener("scroll", onScroll);
       clearTimeout(scrollPersistTimer);
-      qaViewCancelled = true;
-      stopQaView?.();
       let snapshot: ReturnType<MarkdownDocumentCore["snapshot"]> | undefined;
       try {
         snapshot = core?.snapshot();

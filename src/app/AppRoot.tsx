@@ -23,7 +23,7 @@ import { App } from "./App";
 import { exitFullscreen } from "./shellWindow";
 import { useReadyShow } from "./useReadyShow";
 import { logError, type DiagnosticEvent } from "../state/diagnostics";
-import { getShell, isBrowserQaMode, nativeIpc } from "../state/tauriBridge";
+import { getShell, nativeIpc } from "../state/tauriBridge";
 
 // Locked (Adrian, 2026-07-17): the gate is its own fixed 960x560 window, independent of whatever
 // size the user last left the main 1100x750 workspace at. See memory
@@ -138,32 +138,17 @@ const nativeLegalReceipt = createNativeLegalReceiptPort({
  * sees nothing at all.
  */
 export function AppRoot() {
-  // Browser QA runs against a fresh profile every launch, so the legal gate would otherwise block
-  // every automated run behind a manual click. QA mode is a deterministic harness, never a shipped
-  // build (isBrowserQaMode is false in production), so skip the gate there — mirrors how dev-native
-  // bypasses the license gate. Real users always see the gate until they accept.
-  // Browser QA normally bypasses the first-run gate so unattended document journeys can mount.
-  // The explicit qaLegal switch exercises the shipped gate itself with the same browser fixtures;
-  // it is only honored in QA/dev builds because isBrowserQaMode() is false in production.
-  const qaLegalGate =
-    isBrowserQaMode() &&
-    typeof window !== "undefined" &&
-    new URLSearchParams(window.location.search).get("qaLegal") === "1";
-  const bypass = isBrowserQaMode() && !qaLegalGate;
-
   // One read decides both the window state and the first render. An unreadable receipt counts as
   // none, so the gate shows (the safe failure).
   const initial = useMemo<Promise<LegalAcceptanceRecord | null>>(
     () =>
-      bypass
-        ? Promise.resolve(null)
-        : Promise.resolve()
-            .then(() => nativeLegalReceipt.read())
-            .then(
-              (record) => (legalRecordCurrent(record) ? record : null),
-              () => null,
-            ),
-    [bypass],
+      Promise.resolve()
+        .then(() => nativeLegalReceipt.read())
+        .then(
+          (record) => (legalRecordCurrent(record) ? record : null),
+          () => null,
+        ),
+    [],
   );
   // `undefined` until the read settles; the window stays hidden meanwhile.
   const [receipt, setReceipt] = useState<LegalAcceptanceRecord | null | undefined>(undefined);
@@ -182,8 +167,8 @@ export function AppRoot() {
   // it awaits the same read the render uses.
   const beforeShow = useCallback(async () => {
     const record = await initial;
-    return bypass || record ? prepareWorkspaceWindow() : prepareLegalGateWindow();
-  }, [initial, bypass]);
+    return record ? prepareWorkspaceWindow() : prepareLegalGateWindow();
+  }, [initial]);
   useReadyShow(beforeShow);
 
   const onboardingSettings = useMemo(() => createOnboardingSettingsBackend(), []);
@@ -208,7 +193,6 @@ export function AppRoot() {
     [initial],
   );
 
-  if (bypass) return <App />;
   if (receipt === undefined) return null;
   if (receipt) {
     return (

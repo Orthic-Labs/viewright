@@ -116,7 +116,6 @@ for (const format of [...tableFormats, "unknown"]) {
 // --- Each layer must keep reading the shared files (no private extension lists).
 const layerHooks = [
   ["src/documents/documentFormats.ts", 'from "../../shared/document_formats.tsv?raw"'],
-  ["scripts/qa-document-io-e2e.mjs", "shared/document_format_cases.tsv"],
 ];
 for (const [file, needle] of layerHooks) {
   if (!read(file).includes(needle)) fail(`${file} no longer reads the shared taxonomy (${needle})`);

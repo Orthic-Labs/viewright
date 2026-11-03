@@ -1,4 +1,4 @@
-﻿import { browserQaLicenseClient, nativeIpc, openExternal } from "./tauriBridge";
+﻿import { nativeIpc, openExternal } from "./tauriBridge";
 import { createLicenseClient, type LicenseClient } from "@rightkit/license";
 import {
   createPersistedCheckCache,
@@ -30,7 +30,6 @@ export type UpdateState =
   | "failed"
   | "license-required";
 
-const FALLBACK_APP_VERSION = "0.0.0-dev";
 
 export function resolvedAppVersion(): string {
   const version = typeof __APP_VERSION__ === "string" ? __APP_VERSION__.trim() : "";
@@ -38,11 +37,7 @@ export function resolvedAppVersion(): string {
 
   const message =
     "ViewRight build is missing __APP_VERSION__; release/update version truth is unavailable.";
-  if (import.meta.env.PROD) {
-    throw new Error(message);
-  }
-  console.warn(`${message} Using ${FALLBACK_APP_VERSION} for this non-production harness.`);
-  return FALLBACK_APP_VERSION;
+  throw new Error(message);
 }
 
 export const APP_VERSION = resolvedAppVersion();
@@ -69,8 +64,7 @@ for (const legacyKey of ["vr.updateLicense.v1", "vr.deviceId.v1"]) {
 let licenseClientPromise: Promise<LicenseClient> | null = null;
 
 export function getLicenseClient(): Promise<LicenseClient> {
-  licenseClientPromise ??= (async () =>
-    (await browserQaLicenseClient()) ?? createLicenseClient(nativeIpc))();
+  licenseClientPromise ??= Promise.resolve(createLicenseClient(nativeIpc));
   return licenseClientPromise;
 }
 

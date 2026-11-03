@@ -35,7 +35,7 @@ import { useHtmlInspect } from "./useHtmlInspect";
 import { useHtmlBlockDrafts } from "./useHtmlBlockDrafts";
 import { useHtmlRichEditState } from "./useHtmlRichEditState";
 import { useHtmlSrcDocLifecycle } from "./useHtmlSrcDocLifecycle";
-import { initialSourceDrawerOpen, type ViewportMode } from "./htmlDocumentShared";
+import type { ViewportMode } from "./htmlDocumentShared";
 import type { HtmlDocumentProps } from "./HtmlDocumentProps";
 
 export type { HtmlDocumentProps } from "./HtmlDocumentProps";
@@ -115,7 +115,7 @@ export function HtmlDocument({
   const { siteRoot, pickingRoot, chooseRoot: handleChooseSiteRoot } = useSiteRootGrant(entryPath);
   const [nonce, setNonce] = useState(0); // bumped by Reload to force a rebuild
   const [error, setError] = useState<string | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState(initialSourceDrawerOpen);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   // Read mode keeps the source drawer (the editing surface) closed even if its state says open.
   const drawer = drawerOpen && !readOnly;
   // Done used to lift the inline editor the instant it committed, but rebuilding the preview is
