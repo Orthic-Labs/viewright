@@ -10,13 +10,30 @@
 //! * `html_find_works_in_both_modes`: Find reports matches and "No matches" in both modes.
 //! * `html_local_link_opens_in_app`: a real click on a link to a sibling `.html` file (Safe mode)
 //!   shows the linked page inside ViewRight.
+//! * `html_local_link_keeps_rich_draft` (#366): a rich block draft opened by double-clicking a
+//!   paragraph in the Safe frame, typed into, then a click on a link to a sibling `.html` must end
+//!   with the typed text in `page.html` on disk, not discarded. Auto save is off, so if the bytes
+//!   do not carry the text right after the navigation the journey saves with the app's own
+//!   Ctrl/Cmd+S and re-reads the file.
+//! * `html_relative_assets_resolve_in_safe_frame` (#220): a page with a relative stylesheet and a
+//!   relative image in its own folder; the Safe frame document shows the stylesheet applied
+//!   (computed colour and size) and the image decoded (`naturalWidth > 0`).
+//!
+//! UNVERIFIED (used by no existing journey; each is marked in the source): a double click
+//! (`ctl.click(x, y, "left", 2)`, assumed to be a click count) on a Safe-frame paragraph opens the
+//! rich draft; `.ProseMirror` inside the Safe frame document marks the open draft
+//! (`HtmlSafeBlockEditor.tsx` injects `.ProseMirror` CSS there); `ctl.type_text` reaches the
+//! frame's focused editor (the editor calls `view.focus()`); after the link the active tab may be
+//! `page.html` or `other.html`, so the Ctrl/Cmd+S fallback may save the wrong one.
 //!
 //! DROPPED from the old journeys (they need an injected host or an observer the installed app does
 //! not have): exact-byte save assertions through `window.__viewrightQaText`; the CDP observer of the
 //! opaque Interactive frame (live CSS update, authored viewport meta, inline-handler click count,
 //! meta-refresh and parent-isolation probes, remote `http` script, development-server notice);
 //! runtime-only block refusal toast and the block-edit planner journeys; clicking a link inside the
-//! Interactive frame (its DOM cannot be read, so the navigation cannot be observed).
+//! Interactive frame (its DOM cannot be read, so the navigation cannot be observed); the #394
+//! muted-media-in-inactive-frames check (the Interactive frame has an opaque origin, so audio
+//! `muted` and paused state cannot be read from the real UI, the mute is unobservable).
 //!
 //! This exercises a qa-native build, not the installed package. It shares its launch, evidence and
 //! Windows workarounds with tests/formats.rs; read tests/pdf_edit.rs's header for how to run it
@@ -383,6 +400,228 @@ fn link(h: &Harness) {
     .require_ran();
 }
 
+const EDIT_MARKER: &str = "VRQA-link-366a";
+const EDIT_HTML: &str = "<!doctype html><html><head><title>Edit page</title></head><body>\
+<main><h1>Edit journey</h1><p id=\"target\">Draft target paragraph</p>\
+<p><a href=\"other.html\">Go to the other page</a></p></main></body></html>";
+
+const STYLE_CSS: &str = "#styled { color: rgb(12, 34, 56); font-size: 33px; }\n";
+const ASSET_HTML: &str = "<!doctype html><html><head><title>Assets</title>\
+<link rel=\"stylesheet\" href=\"style.css\"></head><body>\
+<main><h1 id=\"styled\">Relative asset page</h1><img id=\"pic\" src=\"pic.png\" alt=\"pic\"></main></body></html>";
+/// A valid 1x1 PNG.
+const PIC_PNG: [u8; 70] = [
+    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+    0x89, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0xF8, 0xFF, 0xFF, 0xFF,
+    0x7F, 0x00, 0x09, 0xFB, 0x03, 0xFD, 0x2A, 0x86, 0xE3, 0x8A, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45,
+    0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+];
+
+/// Like `start`, but writes `files` (name, bytes) into `docs/` and opens `docs/page.html`.
+fn start_files(sc: &Scenario, files: &[(&str, &[u8])]) -> (QaWorkspace, PathBuf, Control) {
+    let ws = fresh_workspace(sc, "ws");
+    let docs = ws.home.join("docs");
+    std::fs::create_dir_all(&docs).expect("create docs");
+    for (name, bytes) in files {
+        std::fs::write(docs.join(name), bytes).expect("write fixture");
+    }
+    let page = docs.join("page.html");
+    let ctl = qa_launch(&FAIL, &ws, sc, &page);
+    ctl.wait_eval(
+        &active_tab_ends_with("/docs/page.html"),
+        Duration::from_secs(90),
+    )
+    .unwrap_or_else(|e| fail(&ctl, &ws, sc, "page.html tab selected", &e.0));
+    ctl.wait_eval(
+        &format!(
+            "return !!document.querySelector({})",
+            json!(INTERACTIVE_FRAME)
+        ),
+        Duration::from_secs(60),
+    )
+    .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Interactive preview frame mounted", &e.0));
+    (ws, page, ctl)
+}
+
+/// JS (function body) returning the parent-viewport centre of the first `selector` match inside
+/// the Safe frame, or null while it is missing or has no box.
+fn frame_point_js(selector: &str) -> String {
+    format!(
+        "return (() => {{ try {{ const f = document.querySelector({frame}); \
+         const el = f?.contentDocument?.querySelector({sel}); if (!el) return null; \
+         const fr = f.getBoundingClientRect(); const r = el.getBoundingClientRect(); \
+         if (r.width <= 0 || r.height <= 0) return null; \
+         return [fr.left + r.left + r.width / 2, fr.top + r.top + r.height / 2]; }} \
+         catch (e) {{ return null; }} }})()",
+        frame = json!(SAFE_FRAME),
+        sel = json!(selector),
+    )
+}
+
+/// Clicks (twice when `double`) at the centre of the Safe-frame element `selector`, repeating the gesture
+/// (at most three times) until `done_js` is truthy.
+fn frame_click_until(
+    ctl: &Control,
+    ws: &QaWorkspace,
+    sc: &Scenario,
+    what: &str,
+    selector: &str,
+    double: bool,
+    done_js: &str,
+) {
+    for _ in 0..3 {
+        let point = ctl
+            .wait_eval(&frame_point_js(selector), Duration::from_secs(20))
+            .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("locate {what}"), &e.0));
+        ctl.click(
+            point[0].as_f64().unwrap_or(0.0),
+            point[1].as_f64().unwrap_or(0.0),
+            "left",
+            if double { 2 } else { 1 },
+        )
+        .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("click {what}"), &e.0));
+        if ctl.wait_eval(done_js, Duration::from_secs(8)).is_ok() {
+            return;
+        }
+    }
+    fail(
+        ctl,
+        ws,
+        sc,
+        what,
+        "state never reached after three attempts",
+    );
+}
+
+/// Polls `path` for up to `secs` seconds until its text contains `needle`.
+fn disk_contains(path: &Path, needle: &str, secs: u64) -> Option<String> {
+    let deadline = std::time::Instant::now() + Duration::from_secs(secs);
+    loop {
+        if let Ok(text) = std::fs::read_to_string(path) {
+            if text.contains(needle) {
+                return Some(text);
+            }
+        }
+        if std::time::Instant::now() > deadline {
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+}
+
+fn link_keeps_draft(h: &Harness) {
+    h.scenario(
+        "html preview: following a local link commits the open rich draft to the file",
+        "fast",
+        &[PLATFORM],
+        |sc| {
+            let (ws, page, mut ctl) = start_files(
+                sc,
+                &[
+                    ("page.html", EDIT_HTML.as_bytes()),
+                    ("other.html", OTHER_HTML.as_bytes()),
+                ],
+            );
+            set_interactive(&ctl, &ws, sc, false);
+            ctl.wait_eval(&safe_has("Draft target paragraph"), Duration::from_secs(60))
+                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Safe frame shows the paragraph", &e.0));
+
+            // UNVERIFIED: double click opens the rich draft; `.ProseMirror` in the frame marks it.
+            let editor_open = format!(
+                "return !!document.querySelector({})?.contentDocument?.querySelector('.ProseMirror')",
+                json!(SAFE_FRAME)
+            );
+            frame_click_until(&ctl, &ws, sc, "paragraph (double click)", "#target", true, &editor_open);
+
+            // UNVERIFIED: the editor holds focus, so real key events type into it.
+            ctl.type_text(EDIT_MARKER)
+                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "type into the draft", &e.0));
+            let typed = format!(
+                "return (document.querySelector({})?.contentDocument?.querySelector('.ProseMirror')?.textContent ?? '').includes({})",
+                json!(SAFE_FRAME),
+                json!(EDIT_MARKER)
+            );
+            ctl.wait_eval(&typed, Duration::from_secs(15))
+                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "the draft shows the typed text", &e.0));
+            // Nothing is written while the draft is open.
+            if let Ok(text) = std::fs::read_to_string(&page) {
+                if text.contains(EDIT_MARKER) {
+                    fail(&ctl, &ws, sc, "draft not on disk before the link", &text);
+                }
+            }
+
+            // Follow the link to the sibling page.
+            let landed = safe_has("Journey page two");
+            frame_click_until(&ctl, &ws, sc, "the link", "a", false, &landed);
+
+            // The edit must be kept. Auto save is off, so give the commit a moment, then save with
+            // the app's own shortcut if the bytes have not changed yet.
+            let mut text = disk_contains(&page, EDIT_MARKER, 10);
+            if text.is_none() {
+                sc.note("marker not on disk right after the link; saving with the shortcut".to_string());
+                let _ = ctl.key(&format!("{MOD}+s"));
+                text = disk_contains(&page, EDIT_MARKER, 30);
+            }
+            let text = text.unwrap_or_else(|| {
+                fail(
+                    &ctl,
+                    &ws,
+                    sc,
+                    "the typed edit is kept in page.html (not discarded)",
+                    "marker never reached the file",
+                )
+            });
+            if !text.contains("href=\"other.html\"") || !text.contains("Edit journey") {
+                fail(&ctl, &ws, sc, "the rest of page.html is intact", &text);
+            }
+            let other = std::fs::read(page.with_file_name("other.html")).expect("re-read other.html");
+            if other != OTHER_HTML.as_bytes() {
+                fail(&ctl, &ws, sc, "other.html unchanged", &format!("{other:?}"));
+            }
+            let _ = ctl.stop();
+        },
+    )
+    .require_ran();
+}
+
+fn relative_assets(h: &Harness) {
+    h.scenario(
+        "html preview: a relative stylesheet and image resolve in the Safe frame",
+        "fast",
+        &[PLATFORM],
+        |sc| {
+            let (ws, page, mut ctl) = start_files(
+                sc,
+                &[
+                    ("page.html", ASSET_HTML.as_bytes()),
+                    ("style.css", STYLE_CSS.as_bytes()),
+                    ("pic.png", &PIC_PNG[..]),
+                ],
+            );
+            set_interactive(&ctl, &ws, sc, false);
+            ctl.wait_eval(&safe_has("Relative asset page"), Duration::from_secs(60))
+                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Safe frame shows the page", &e.0));
+            let doc = format!("document.querySelector({})?.contentDocument", json!(SAFE_FRAME));
+            let styled = format!(
+                "return (() => {{ try {{ const d = {doc}; const h = d?.getElementById('styled'); \
+                 if (!h) return false; const s = d.defaultView.getComputedStyle(h); \
+                 return s.color === 'rgb(12, 34, 56)' && s.fontSize === '33px'; }} catch (e) {{ return false; }} }})()"
+            );
+            ctl.wait_eval(&styled, Duration::from_secs(30))
+                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "relative stylesheet applied in the Safe frame", &e.0));
+            let decoded = format!(
+                "return (() => {{ try {{ const i = {doc}?.getElementById('pic'); return !!i && i.complete && i.naturalWidth > 0; }} catch (e) {{ return false; }} }})()"
+            );
+            ctl.wait_eval(&decoded, Duration::from_secs(30))
+                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "relative image decoded (naturalWidth > 0)", &e.0));
+            assert_file_unchanged(&ctl, &ws, sc, &page, ASSET_HTML);
+            let _ = ctl.stop();
+        },
+    )
+    .require_ran();
+}
+
 #[test]
 fn html_modes_render_run_scripts_only_when_interactive() {
     let _guard = serial();
@@ -402,4 +641,18 @@ fn html_local_link_opens_in_app() {
     let _guard = serial();
     let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
     link(&h);
+}
+
+#[test]
+fn html_local_link_keeps_rich_draft() {
+    let _guard = serial();
+    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
+    link_keeps_draft(&h);
+}
+
+#[test]
+fn html_relative_assets_resolve_in_safe_frame() {
+    let _guard = serial();
+    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
+    relative_assets(&h);
 }
