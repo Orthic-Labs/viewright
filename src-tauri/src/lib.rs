@@ -682,7 +682,10 @@ mod nav_policy_tests {
             decide("https://open.viewright.invalid/?target=file%3A%2F%2F%2Fc%3A%2Fx"),
             NavDecision::Block
         );
-        assert_eq!(decide("https://open.viewright.invalid/"), NavDecision::Block);
+        assert_eq!(
+            decide("https://open.viewright.invalid/"),
+            NavDecision::Block
+        );
     }
 
     #[test]
@@ -691,7 +694,10 @@ mod nav_policy_tests {
             decide("http://viewright-preview.localhost/token"),
             NavDecision::Allow
         );
-        assert_eq!(decide("http://tauri.localhost/index.html"), NavDecision::Allow);
+        assert_eq!(
+            decide("http://tauri.localhost/index.html"),
+            NavDecision::Allow
+        );
         assert_eq!(decide("tauri://localhost/index.html"), NavDecision::Allow);
     }
 
