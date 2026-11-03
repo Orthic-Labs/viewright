@@ -341,10 +341,10 @@ pub async fn read_relative_asset(
             |ext| asset_mime(ext).is_some(),
         )?;
         let mime = asset_mime(&ext).unwrap_or("");
-        let bytes = std::fs::read(&target)?;
+        let bytes = std::fs::read(target)?;
         Ok(AssetData {
             mime: mime.to_string(),
-            base64: base64::engine::general_purpose::STANDARD.encode(&bytes),
+            base64: base64::engine::general_purpose::STANDARD.encode(bytes),
         })
     })
     .await
@@ -376,7 +376,7 @@ pub async fn read_relative_script(
             "script",
             script_ext_allowed,
         )?;
-        std::fs::read_to_string(&target).map_err(ViewRightError::from)
+        std::fs::read_to_string(target).map_err(ViewRightError::from)
     })
     .await
     .map_err(|e| ViewRightError::Other(e.to_string()))?
