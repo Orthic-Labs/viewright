@@ -21,7 +21,9 @@ export const FIND_COMPUTE_SOURCE = String.raw`function vrFindCompute(text, q, op
     try {
       var flags = matchCase ? "gu" : "giu";
       new RegExp(q, flags); // validate the user pattern alone so wrapping can't re-balance a stray ")"
-      re = new RegExp(wholeWord ? "\b(?:" + q + ")\b" : q, flags);
+      // Lookarounds, not \b: the literal path is Unicode word-aware and the two must agree.
+      var edge = "[\\p{L}\\p{N}_]";
+      re = new RegExp(wholeWord ? "(?<!" + edge + ")(?:" + q + ")(?!" + edge + ")" : q, flags);
     } catch (_) {
       return { matches: out, invalid: true };
     }

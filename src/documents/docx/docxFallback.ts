@@ -4,11 +4,14 @@
  * exist yet have no box, be clipped away, or be painted in the page colour; so each painted text
  * node is checked for a real box inside its page and a colour that is not transparent or the
  * page white. Returns the source text to show as a read-only overlay, or null when text is visible
- * (or the pages have not painted yet).
+ * (or the pages have not painted yet, or the pane is not the active one: a hidden pane has no
+ * boxes and would read as blank).
  */
 export function detectBlankDocxRender(root: HTMLElement | null, sourceText: string): string | null {
   const text = sourceText.trim();
   if (!text) return null;
+  const pane = root?.closest("[data-vr-pane-state]");
+  if (pane && pane.getAttribute("data-vr-pane-state") !== "active") return null;
   const pages = root?.querySelectorAll<HTMLElement>(".layout-page");
   if (!pages || pages.length === 0) return containsCjk(text) ? text : null;
   for (const page of Array.from(pages)) {
@@ -45,8 +48,9 @@ function elementShowsInk(element: HTMLElement, page: HTMLElement, pageRect: DOMR
   if (style.visibility === "hidden" || style.display === "none") return false;
   if (Number.parseFloat(style.opacity) === 0) return false;
   const ink = parseColor(style.color);
-  if (!ink || ink.a === 0) return false;
-  if (!isNearWhite(ink)) return true;
+  // An unparseable colour (not rgb/rgba) is not evidence of invisible text.
+  if (ink && ink.a === 0) return false;
+  if (!ink || !isNearWhite(ink)) return true;
   // Near-white text reads only on a darker fill; look for one between the text and the page.
   for (let node: HTMLElement | null = element; node; node = node.parentElement) {
     const fill = parseColor(view.getComputedStyle(node).backgroundColor);
