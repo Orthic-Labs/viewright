@@ -1,37 +1,20 @@
 # Testing ViewRight
 
-## Coverage policy
+## Policy (Adrian, 2026-11-03)
 
-Use outcome-driven E2E workflows. Keep no isolated tests except edge cases valid E2E cannot exercise, with **50 expanded cases maximum across entire repository**, including frontend, native Rust, vendored code & tooling. Canonical exact-name exception ledger is [`scripts/test-edge-cases.json`](../scripts/test-edge-cases.json); current approved set is 45 (31 Vitest + 14 Rust) and `node scripts/test-inventory.mjs <out> --check-policy` passes. Unknown isolated cases fail policy verification. Categories never grant blanket retention.
+End-to-end tests only. The app has no unit tests: every Vitest file, every Rust `#[test]` in `src-tauri/src`, the unit-test ledger (`scripts/test-edge-cases.json`) and its guard are deleted. A unit test may return only where an end-to-end journey cannot reach the behaviour, and only after Adrian approves that case in writing on evidence and reasoning sent through the Orchestrator. There are no approved exceptions today.
 
-Delete superseded cases after replacement workflows pass. Record exact deleted files, expanded case names, replacement workflows & retained exception reasons in [full inventory](TEST_INVENTORY_2026-10-07.md) & [case appendix](TEST_INVENTORY_CASES_2026-10-07.md). Earlier completed reductions remain recorded in [2026-10-06 inventory](TEST_QUALITY_INVENTORY_2026-10-06.md). Wave 3 conversions (one row per original case, product defects found & open items) are in [wave 3 ledger](TEST_CONSOLIDATION_WAVE3_2026-10-07.md).
+No dev or test-mode code keyed on build profile: no `cfg(debug_assertions)`, no `import.meta.env.DEV`/`MODE`, no browser-QA build flag, no `bench-native` feature. Journeys run against the installed build.
 
-## Commands
+## Journeys
 
-- `pnpm test:edge`: isolated suite, approved exceptions only.
-- `pnpm test:e2e`: runs under `rustright storage run --app viewright`, so QA builds, logs & screenshots land in the managed `RIGHTKIT_RUN_ROOT` (RightKit storage governance; `VIEWRIGHT_QA_ARTIFACT_DIR` still overrides). Sequential subprocess CLI, real HTTP checkout handler & hidden browser workflows. `toolbar-popovers` checks toolbar, status & popover geometry across formats & widths.
-- `pnpm test`: both suites, failing on any unsuccessful stage.
-- `pnpm qa:functional:browser`: browser portfolio independently.
-- `pnpm qa:visual:browser`: same portfolio with screenshots (`--visual` or `VIEWRIGHT_QA_VISUAL=1`). Screenshots are off by default; visual runs are for `audit-visual` only, never success evidence. `pnpm qa:shot` & `pnpm qa:shot:win` are visual commands for audit-visual only.
-- `pnpm qa:functional:browser -- --reuse-build --journey <names>`: focused browser workflows; comma-separated names run sequentially.
-- `--keep-going`: focused diagnostic runs collect each failure, then fail overall.
-- `pnpm qa:functional:browser -- --reuse-build --journey "scripts/qa-x-e2e.mjs#runX"`: run one exported journey module directly. Registered module journeys ([`scripts/qa-e2e-journeys.json`](../scripts/qa-e2e-journeys.json)) run in `pnpm test:e2e` as short browser sessions of 12 (`documents-journeys-N`).
-- `VIEWRIGHT_QA_ARTIFACT_DIR=<dir>`: isolate a run's QA build & receipts, so parallel runs never share a build.
-- Journeys that need native-only behaviour (OS events, quit, sessions, file system, updater) use the in-page fake native host [`scripts/qa-native-host.mjs`](../scripts/qa-native-host.mjs); extend it through `installNativeHost` config, never with production hooks.
-- `pnpm qa:functional:browser -- --reuse-build --journey docx-corpus-consolidation --case <fixture-name>`: one imported DOCX corpus workflow.
-- `pnpm verify:js`: typecheck, lint, tests, guards, fonts, frontend build, format graph & Mac association source checks.
-- `pnpm verify`: source verification, managed native checks & production dependency audit.
+- Installed-build journeys are Rust tests in [`src-tauri/qa-e2e/tests`](../src-tauri/qa-e2e/tests) driven by `rightkit-qa` (`shell.rs`, `formats.rs`, `pdf_edit.rs`, `upgrade.rs`, `markdown_reading.rs`, `find_regex.rs`, `docx_ink.rs`). They run in the qualify stage of the RightKit gate against the built, installed app; a failed or all-skipped journey fails the stage.
+- `qa/native/smoke.e2e.mjs` is the native smoke journey.
+- `scripts/qa-functions-consolidation.mjs` is the HTTP checkout-handler check for `functions/` (suite `checkout-http`).
+- The browser-style journeys (Vite dev build, CDP, fake native host) and the PDF benchmark harness were removed on 2026-11-03.
+- `pnpm test` is `vitest run --passWithNoTests` and passes with no test files; it exists only so the gate's npm lane has a script to run.
 
-Browser QA launches Chrome for Testing through `@rightkit/qa-chrome` (resolves the RightKit-managed build; `pnpm exec rightkit-qa-chrome install` keeps it on current stable; override with `RIGHTKIT_CHROME_FOR_TESTING`); launcher owns temp profile & debug port and closes gracefully. Browser QA verifies headless mode & its own isolated profile before dispatching input. Targets are created in background; drivers never request foreground activation. Interruptions stop owned browser & server processes. Browser input uses CDP events, never desktop cursor automation.
-
-## Parallelism
-
-- `pnpm test:edge` runs the vitest `unit` project with file parallelism (`maxWorkers: "50%"`). It no longer passes `--no-file-parallelism --maxWorkers=1`.
-- Why it used to be serial: the flag predates per-file environments and was never tied to a cause. Each file gets a fresh module graph and globals under vitest's default isolation, and jsdom is per file (`// @vitest-environment jsdom`). `src/test/setupDom.ts` patches `localStorage`, `sessionStorage` and `Range.prototype` only inside the file that loads it, so those patches do not leak across files.
-- The one genuinely shared-resource suite is `scripts/test-tooling-e2e.test.mjs`. It spawns repo validators and writes fixtures, so it runs alone in the `serial` project (`fileParallelism: false`, `maxWorkers: 1`). Run it with `pnpm exec node --no-experimental-webstorage node_modules/vitest/vitest.mjs run --project serial` (the former `scripts/run-vitest.mjs` wrapper is deleted; the same flag is passed directly). The `test:legal-*`, `test:license-lifecycle` and `test:mac-assoc-matrix` scripts keep their explicit serial flags.
-- `scripts/test-runtime-config-e2e.test.mjs` stays excluded from vitest; it uses a unique `mkdtemp` root per case.
-- Config lives in the `test` block of `vite.config.ts` (vitest reads it there; no separate `vitest.config.*`).
-- A test file that touches the DOM needs its own `// @vitest-environment jsdom` pragma. The default environment is node.
+Older sections below were written for the removed browser-style and unit suites. Treat them as a record of what the installed-build journeys must cover, not as commands to run; they are being folded into journeys one by one.
 
 ## Acceptance surfaces
 
