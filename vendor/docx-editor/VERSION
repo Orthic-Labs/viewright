@@ -1,9 +1,6 @@
 upstream: eigenpal/docx-editor
 packages:
-- @eigenpal/docx-editor-core 1.9.0
 - @eigenpal/docx-editor-react 1.9.0
-- @eigenpal/docx-editor-i18n 1.9.0
-- @eigenpal/docx-editor-agents 1.9.0
 notes:
-- Vendored package set pinned from the 1.9.0 release line.
-- Keep package versions in sync with package.json overrides and the checked-in vendor tree.
+- Only the react adapter stays vendored: it carries the host-owned toolbar entry (src/viewright.ts). It moves to @rightkit/docx-editor once that package ships the host-toolbar patch against the published dist.
+- @eigenpal/docx-editor-core and -i18n are the published npm 1.9.0 packages (byte-identical to the former vendored copy); -agents is unused and dropped.

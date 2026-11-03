@@ -24,6 +24,7 @@ minimumReleaseAgeExclude:
   - '@rightkit/onboarding@0.6.3'
   - '@rightkit/qa-chrome@0.1.10'
   - '@rightkit/qa-chrome@0.1.11'
+  - '@rightkit/qa-chrome@0.1.12'
   - '@rightkit/qa@0.5.2'
   - '@rightkit/qa@0.6.1'
   - '@rightkit/tauri-shell@0.1.2'
@@ -125,9 +126,6 @@ ignoredBuiltDependencies:
 
 overrides:
   "@eigenpal/docx-editor-react": "file:./vendor/docx-editor/packages/react"
-  "@eigenpal/docx-editor-core": "file:./vendor/docx-editor/packages/core"
-  "@eigenpal/docx-editor-i18n": "file:./vendor/docx-editor/packages/i18n"
-  "@eigenpal/docx-editor-agents": "file:./vendor/docx-editor/packages/agents"
   undici: 7.29.0
   prosemirror-model: 1.25.12
   prosemirror-view: 1.42.6
