@@ -71,6 +71,7 @@ trustPolicy: no-downgrade
 # rightkit#791 (Adrian 2026-10-19): exact first-party @rightkit versions published without provenance.
 # Bump this list with each RightKit npm publish. No ranges, no wildcards.
 trustPolicyExclude:
+  - '@rightkit/release@0.6.30'
   - '@rightkit/release@0.6.29'
   - '@rightkit/release@0.6.29 || 0.6.29'
   - '@rightkit/release@0.6.28 || 0.6.29 || 0.6.29'
@@ -126,7 +127,11 @@ ignoredBuiltDependencies:
 
 overrides:
   "@eigenpal/docx-editor-react": "file:./vendor/docx-editor/packages/react"
-  undici: 7.29.0
+  undici: 7.30.1
+  # GHSA (pnpm audit 2026-11-03): knip pins zod below 4.6.6.
+  zod: 4.6.7
+  # vitest auto-installs happy-dom as an optional peer; keep it on the patched line (nothing imports it).
+  happy-dom: 21.0.4
   prosemirror-model: 1.25.12
   prosemirror-view: 1.42.6
   prosemirror-transform: 1.12.2

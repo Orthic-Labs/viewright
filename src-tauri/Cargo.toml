@@ -35,17 +35,17 @@ qa-native = ["dep:tauri-plugin-wdio-webdriver", "dep:rightkit-qa", "rightkit-qa/
 # `unstable`). The shell turns inspection off natively on every webview except the registered HTML
 # content window (`html_devtools.rs`), so the main webview is never inspectable in any build. On
 # macOS this uses a private API, so a macOS App Store build must drop it (ViewRight ships direct-download).
-tauri = { version = "2.12.4", features = ["devtools"] }
-tauri-plugin-wdio-webdriver = { version = "1.5.0", optional = true }
+tauri = { version = "2.12.5", features = ["devtools"] }
+tauri-plugin-wdio-webdriver = { version = "1.5.1", optional = true }
 # Debug-only in-app control server for real-app QA (`rightkit-qa`, see qa-e2e/). Compiled only with
 # `qa-native` (itself barred from release builds); wv2-0_39 matches Tauri 2.12 / wry 0.57.
 rightkit-qa = { version = "=0.10.0", optional = true, default-features = false, features = ["control", "wv2-0_39"] }
-tauri-plugin-dialog = "2.8.3"
+tauri-plugin-dialog = "2.8.4"
 base64 = "0.23.1"
 opener = "0.9.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
-tauri-plugin-updater = "2.14.0"
+tauri-plugin-updater = "2.14.1"
 tauri-plugin-process = "2.4.0"
 # Recent files, pins, view state, tab session, durable settings, explorer, markdown index and assets,
 # document IO commands (the host supplies PathGrants, DocumentBackend and WorkspaceWatcher).
@@ -107,7 +107,7 @@ block2 = "=0.6.2"
 dispatch2 = "=0.3.1"
 # In-process `removexattr(2)` for `path_broker::clear_quarantine` (no `xattr` subprocess per grant).
 # Same version wry/tao already pull in (Cargo.lock), so no new crate is added.
-libc = "0.2.190"
+libc = "0.2.191"
 
 # RightKit standard Cargo profile: release only. Panic behaviour is the same in every app: unwind.
 

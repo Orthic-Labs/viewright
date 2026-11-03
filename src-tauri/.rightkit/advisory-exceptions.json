@@ -21,7 +21,7 @@
         "libappindicator 0.9.0",
         "pango 0.18.3",
         "soup3 0.5.0",
-        "tauri-plugin-wdio-webdriver 1.5.0",
+        "tauri-plugin-wdio-webdriver 1.5.1",
         "webkit2gtk 2.0.2"
       ],
       "path": "atk -> glib",
@@ -29,7 +29,7 @@
       "rationale": "glib arrives only through tauri's Linux/BSD-gated GTK dependency; release targets are Windows and macOS only. Invalidated the moment any GTK (Linux or BSD) target ships.",
       "evidence": "src-tauri/deny.toml [advisories].ignore reason; Cargo.lock reverse dependencies of glib",
       "reviewBy": "2026-11-24",
-      "approvedBy": "Orchestrator chat under Adrian's delegation, 2026-11-03T01:27:41Z (verified with pulse chat said on message 2fd8d534-425d-4279-995b-bdc7ac6da436): \"you have authority now from me to approve any publishing, build, CI, blah, blah, blah, blah, blah, everything till I wake up. You are the boss.\" Void the moment any GTK (Linux or BSD) target ships. Adrian may override."
+      "approvedBy": "Orchestrator chat under Adrian's delegation, 2026-11-03T01:27:41Z (verified with pulse chat said on message 2fd8d534-425d-4279-995b-bdc7ac6da436): \"you have authority now from me to approve any publishing, build, CI, blah, blah, blah, blah, blah, everything till I wake up. You are the boss.\" Void the moment any GTK (Linux or BSD) target ships. Adrian may override. Dependents refreshed 2026-11-03: the same plugin moved 1.5.0 to 1.5.1 in the lock, no new consumer."
     }
   ]
 }

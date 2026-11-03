@@ -4,9 +4,9 @@ use base64::Engine as _;
 use rightkit_tauri_shell::site::{self, SitePolicy};
 use tauri::State;
 
+use crate::path_broker::{self, PathBroker};
 use rightkit_docs::files as documents;
 use rightkit_document_workspace::{broker_error, WorkspaceError as ViewRightError};
-use crate::path_broker::{self, PathBroker};
 
 const MAX_ASSET_BYTES: u64 = 8 * 1024 * 1024;
 const MAX_SCRIPT_BYTES: u64 = 2 * 1024 * 1024;

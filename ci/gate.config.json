@@ -1,0 +1,3 @@
+{
+  "cargoWorkspaces": ["src-tauri", "src-tauri/qa-e2e"]
+}

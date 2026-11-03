@@ -3,8 +3,8 @@ use std::sync::OnceLock;
 use rightkit_tauri_shell::stream::{self, StreamEvent, StreamEventKind, StreamPolicy};
 use tauri::http::{Request, Response};
 
-use rightkit_docs::files::{document_mime, openable_extensions};
 use crate::path_broker::PathBroker;
+use rightkit_docs::files::{document_mime, openable_extensions};
 
 const MAX_BINARY_BYTES: u64 = 150 * 1024 * 1024;
 const MAX_IMAGE_BYTES: u64 = 50 * 1024 * 1024;

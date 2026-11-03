@@ -1,9 +1,9 @@
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
+use crate::path_broker::PathBroker;
 use rightkit_docs::files as documents;
 use rightkit_document_workspace::{broker_error, WorkspaceError as ViewRightError};
-use crate::path_broker::PathBroker;
 
 #[tauri::command]
 pub async fn open_file_dialog(
