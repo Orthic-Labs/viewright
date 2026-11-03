@@ -164,3 +164,5 @@ Final verification: R7 line, `app_lifecycle.rs:47`, R4 citations, C20 against `l
 ## Update 2026-11-03: native legal receipt service (bogusyogi/viewright#388)
 
 The shell now registers `rightkit_legal_receipt_read` and `_create` for the `main` window (declared in `build.rs` `APP_COMMANDS`, granted in `capabilities/default.json`; `_reset` declared, not granted). See `settings-licensing-update.md` for the behaviour and the migration.
+
+Update 2026-11-03: `scripts/check-command-acl.mjs` is deleted (ruling relayed by the Orchestrator under Adrian's delegation): it was not wired into package.json, ci or the hooks, and it already failed (it required `app_handler!` to equal `build.rs` `APP_COMMANDS`, which the shell-provided `rightkit_*` commands never satisfied). Under the gate-only rule an app runs no checks of its own. C8's "extend `check-command-acl`" test is replaced by the ask to RightKit for a Class A command-ACL parity scan that knows the shell-provided commands.
