@@ -25,10 +25,7 @@ fn parent_event(event: &str, pid: Option<u32>, stage: &str) {
         "event={event} pid={} stage={stage}",
         pid.map_or_else(|| "none".to_string(), |value| value.to_string())
     );
-    #[cfg(not(test))]
     crate::logs::record_detail("ocr_worker", rightkit_logs::Level::Info, detail);
-    #[cfg(test)]
-    eprintln!("ocr_worker {detail}");
 }
 
 /// Invoke one isolated native recognition request. Caller owns any higher-level blank-page

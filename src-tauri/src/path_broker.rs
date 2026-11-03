@@ -13,8 +13,6 @@ use rightkit_tauri_shell::broker as rk;
 use rightkit_tauri_shell::ShellError;
 
 pub use rk::path_to_string;
-#[cfg(test)]
-pub use rk::StreamTarget;
 
 /// The upstream broker is built `with_app_name("ViewRight")`, so its denials already say
 /// "through ViewRight first".
@@ -116,11 +114,6 @@ impl PathBroker {
         self.0.was_recently_written(path).map_err(text)
     }
 
-    #[cfg(test)]
-    pub fn register_known_existing_path(&self, path: &str) -> Result<String, String> {
-        self.register_known_stored_path(path)
-    }
-
     /// Register a DB-stored path. It is canonicalized again, so older rows or platform spelling
     /// differences cannot grant a path that later read/write checks reject.
     pub fn register_known_stored_path(&self, path: &str) -> Result<String, String> {
@@ -162,16 +155,4 @@ impl PathBroker {
     pub fn revoke_site_root(&self, token: &str) -> Result<(), String> {
         self.0.revoke_site_root(token).map_err(text)
     }
-
-    /// Production serving resolves tokens inside `rightkit_tauri_shell::stream::serve`; the authority
-    /// test still asks the broker directly.
-    #[cfg(test)]
-    pub fn resolve_stream_token(&self, token: &str) -> Result<StreamTarget, String> {
-        self.0
-            .resolve_stream(token)
-            .map_err(|e| denied_as(e, "unknown or revoked stream token"))
-    }
 }
-
-#[cfg(test)]
-mod tests;

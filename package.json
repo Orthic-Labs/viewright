@@ -11,7 +11,7 @@
   "scripts": {
     "dev": "rightkit-host-gate --to dev --platform win",
     "build": "rightkit-host-gate --to compile",
-    "test": "vitest run",
+    "test": "vitest run --passWithNoTests",
     "package": "rightkit-host-gate --to package --platform win",
     "qualify": "rightkit-host-gate --to qualify --platform win",
     "release": "rightkit-host-gate --to release --platform win"

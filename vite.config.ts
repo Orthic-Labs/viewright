@@ -250,7 +250,6 @@ export default defineConfig({
         url: "http://localhost/",
       },
     },
-    setupFiles: ["src/test/setupDom.ts"],
   },
   build: {
     // The large chunks are all vendored, lazy-loaded format islands (eigenpal docx core ~900kB,

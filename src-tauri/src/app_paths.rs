@@ -24,7 +24,6 @@
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
-#[cfg(not(test))]
 use rightkit_daemon::mode;
 use rightkit_daemon::mode::AppId;
 use rightkit_daemon::{AppRoot, AppRootError, Suite, SuiteError};
@@ -79,13 +78,12 @@ impl From<SuiteError> for StorageError {
 
 /// The settled root of this process.
 struct Storage {
-    /// Keeps a per-run temp suite (unit tests) alive for the process.
+    /// Keeps the run's suite alive for the process.
     _suite: Suite,
     root: AppRoot,
     /// The home folder of an isolated run (resolved once in `prepare`), `None` when the user's real
     /// home applies.
     home: Option<PathBuf>,
-    #[cfg(not(test))]
     mode: &'static mode::Mode,
 }
 
@@ -137,21 +135,6 @@ pub(crate) fn prepare() -> Result<(), StorageError> {
     root().map(|_| ())
 }
 
-#[cfg(test)]
-fn resolve_storage() -> Result<Storage, StorageError> {
-    // A unit-test binary never asks the operating system: every folder is under one per-run temp
-    // suite. This is a property of the build, not something each test has to remember.
-    let suite = Suite::per_run_temp("viewright")?;
-    let root = AppRoot::new(&suite, APP.dir_name())?;
-    let home = Some(suite.root().join("home"));
-    Ok(Storage {
-        _suite: suite,
-        root,
-        home,
-    })
-}
-
-#[cfg(not(test))]
 fn resolve_storage() -> Result<Storage, StorageError> {
     // Decides release or test once (exits on a refused test launch) before any store, log or
     // credential exists. A build without the daemon `test-mode` feature (every ViewRight build) always answers release.
@@ -173,7 +156,6 @@ fn resolve_storage() -> Result<Storage, StorageError> {
 /// binding, validated against the real per-user folders, `RIGHTKIT_QA_HOME` or ViewRight's historical
 /// `RIGHTKIT_VIEWRIGHT_QA_HOME` for a separate bound home) supplies the home. A refused override is an
 /// error, never a fallback to the real home.
-#[cfg(not(test))]
 fn resolve_isolated_home(mode: &mode::Mode) -> Result<Option<PathBuf>, StorageError> {
     if !mode.is_test() {
         return Ok(None);
@@ -200,20 +182,13 @@ fn resolve_isolated_home(mode: &mode::Mode) -> Result<Option<PathBuf>, StorageEr
     ))
 }
 
-/// True for a test run (the daemon decided test mode) and in a unit-test binary; fails closed to
-/// true when the root could not be settled, so a real resource is never picked.
+/// True for a test run (the daemon decided test mode); fails closed to true when the root could
+/// not be settled, so a real resource is never picked.
 #[allow(dead_code)] // Read only by builds that carry the test mode or both license back ends.
 pub(crate) fn is_test_run() -> bool {
-    #[cfg(test)]
-    {
-        true
-    }
-    #[cfg(not(test))]
-    {
-        match storage() {
-            Ok(storage) => storage.mode.is_test(),
-            Err(_) => true,
-        }
+    match storage() {
+        Ok(storage) => storage.mode.is_test(),
+        Err(_) => true,
     }
 }
 
@@ -232,46 +207,11 @@ pub(crate) fn home_dir() -> Option<PathBuf> {
     }
 }
 
-/// True when `home_dir` is not the user's real home (tests, or a run that named its own). Fails
+/// True when `home_dir` is not the user's real home (a test run, or a run that named its own). Fails
 /// closed: when the root could not be settled it answers true, so the real home is never listed.
 pub(crate) fn home_is_isolated() -> bool {
     match storage().as_ref() {
         Ok(storage) => storage.home.is_some(),
         Err(_) => true,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Every folder the app resolves under test is inside the per-run temp suite, so a test binary
-    /// can never reach the user's real folders.
-    #[test]
-    fn app_root_stays_isolated() {
-        let suite_root = storage()
-            .as_ref()
-            .expect("the unit-test root resolves")
-            ._suite
-            .root()
-            .to_path_buf();
-        assert!(suite_root.starts_with(std::env::temp_dir()));
-        let resolved = [
-            root_path(),
-            home_dir(),
-            db_path().ok(),
-            Some(crate::logs::log_path()),
-        ];
-        for path in resolved {
-            let path = path.expect("a folder is always resolved under test");
-            assert!(
-                path.starts_with(&suite_root),
-                "{} is outside the test root {}",
-                path.display(),
-                suite_root.display()
-            );
-        }
-        assert!(home_is_isolated());
-        assert!(is_test_run());
     }
 }

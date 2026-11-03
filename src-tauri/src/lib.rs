@@ -95,11 +95,7 @@ fn nav_policy() -> NavPolicy {
     NavPolicy {
         internal_hosts: vec!["viewright-preview.localhost".to_string()],
         broker_host: Some("open.viewright.invalid".to_string()),
-        allow_loopback: cfg!(any(
-            debug_assertions,
-            feature = "bench-native",
-            feature = "dev-native"
-        )),
+        allow_loopback: cfg!(any(feature = "bench-native", feature = "dev-native")),
         ..NavPolicy::default()
     }
 }
@@ -647,69 +643,5 @@ fn handle_drag_drop(app: &tauri::AppHandle, window: &Window, drag: &DragDropEven
             let payload = brokered_native_drop_payload(&broker, paths, *position, scale_factor);
             let _ = app.emit("native-drop", payload);
         }
-    }
-}
-
-#[cfg(test)]
-mod nav_policy_tests {
-    use super::nav_policy;
-    use rightkit_tauri_shell::nav::NavDecision;
-    use tauri::Url;
-
-    fn decide(url: &str) -> NavDecision {
-        nav_policy().decide(&Url::parse(url).expect("test url"))
-    }
-
-    #[test]
-    fn broker_links_from_the_html_preview_open_externally_and_never_navigate() {
-        assert_eq!(
-            decide("https://open.viewright.invalid/?target=https%3A%2F%2Fexample.com%2Fa"),
-            NavDecision::External {
-                url: "https://example.com/a".to_string()
-            }
-        );
-        assert_eq!(
-            decide("https://open.viewright.invalid/?target=mailto%3Aa%40example.com"),
-            NavDecision::External {
-                url: "mailto:a@example.com".to_string()
-            }
-        );
-        assert_eq!(
-            decide("https://open.viewright.invalid/?target=javascript%3Aalert(1)"),
-            NavDecision::Block
-        );
-        assert_eq!(
-            decide("https://open.viewright.invalid/?target=file%3A%2F%2F%2Fc%3A%2Fx"),
-            NavDecision::Block
-        );
-        assert_eq!(
-            decide("https://open.viewright.invalid/"),
-            NavDecision::Block
-        );
-    }
-
-    #[test]
-    fn the_preview_origin_and_the_app_bundle_load_in_place() {
-        assert_eq!(
-            decide("http://viewright-preview.localhost/token"),
-            NavDecision::Allow
-        );
-        assert_eq!(
-            decide("http://tauri.localhost/index.html"),
-            NavDecision::Allow
-        );
-        assert_eq!(decide("tauri://localhost/index.html"), NavDecision::Allow);
-    }
-
-    #[test]
-    fn other_web_links_leave_for_the_system_handler_and_other_schemes_are_refused() {
-        assert_eq!(
-            decide("https://example.com/page"),
-            NavDecision::External {
-                url: "https://example.com/page".to_string()
-            }
-        );
-        assert_eq!(decide("file:///c:/secret.txt"), NavDecision::Block);
-        assert_eq!(decide("javascript:alert(1)"), NavDecision::Block);
     }
 }

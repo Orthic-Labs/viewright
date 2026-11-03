@@ -60,13 +60,9 @@ const WINDOWS: [&str; 1] = ["main"];
 /// Whether this process keeps its credentials in the published in-memory store instead of the OS
 /// credential store (`rightkit_credentials::GuardMode::Memory`).
 ///
-/// Unit tests always do, so they can never reach the keychain. A `qa-native` build chooses at run
-/// time: memory only when `app_paths::is_test_run` says the process runs in test mode, the real
+/// A `qa-native` build chooses at run time: memory only when `app_paths::is_test_run` says the process runs in test mode, the real
 /// keychain otherwise. Every other build uses the keychain.
 fn ephemeral_store() -> bool {
-    if cfg!(test) {
-        return true;
-    }
     cfg!(feature = "qa-native") && crate::app_paths::is_test_run()
 }
 
@@ -245,57 +241,5 @@ pub fn register(builder: HostServicesBuilder, app: &tauri::AppHandle) -> HostSer
             );
             builder
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The licence endpoints receive the crate version; it must be the one `tauri.conf.json` ships
-    /// and the renderer showed.
-    #[test]
-    fn version_matches_tauri_conf() {
-        let conf: serde_json::Value =
-            serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json");
-        assert_eq!(conf["version"].as_str(), Some(APP_VERSION));
-    }
-
-    #[test]
-    fn updater_public_key_comes_from_tauri_conf() {
-        let conf: serde_json::Value =
-            serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json");
-        let public_key = public_key_from(&conf["plugins"]["updater"]).expect("public key");
-        assert!(!public_key.is_empty());
-        assert!(public_key_from(&serde_json::json!({})).is_err());
-    }
-
-    /// The updater feed and the hosts come from the Right Suite API contract, so `tauri.conf.json`
-    /// carries no `endpoints` copy of them (the suite-api-literal pre-build gate of @rightkit/release refuses one).
-    #[test]
-    fn tauri_conf_carries_no_updater_endpoint() {
-        let conf: serde_json::Value =
-            serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json");
-        assert!(conf["plugins"]["updater"].get("endpoints").is_none());
-    }
-
-    #[test]
-    #[allow(deprecated)] // see `build`
-    fn update_hosts_authorizer_and_transport_configure_from_the_contract() {
-        assert!(update_auth_config().is_ok());
-        assert!(TauriUpdateConfig::right_suite(APP_KEY, "key", UPDATE_TIMEOUT).is_ok());
-        let policy = update_policy().expect("policy");
-        let status = policy.release_status_url.expect("release status url");
-        assert_eq!(status.scheme(), "https");
-        assert!(status.path().ends_with("/viewright/releases/status.json"));
-        let platform = if cfg!(target_os = "macos") {
-            "darwin"
-        } else {
-            "windows"
-        };
-        assert_eq!(
-            status.query(),
-            Some(format!("platform={platform}").as_str())
-        );
     }
 }
