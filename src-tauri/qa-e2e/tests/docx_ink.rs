@@ -195,7 +195,11 @@ fn wechat_table(widths: &[u32], rows: &[&[&str]]) -> String {
 /// The `25-synthetic-wechat-like` package: pgSz of 0 (no content width) and no `w:docDefaults`.
 fn wechat_like_docx() -> Vec<u8> {
     let body = [
-        wechat_para(&["合同编号 Contract No.：", EXPECT_ASCII], "微软雅黑", Some("center")),
+        wechat_para(
+            &["合同编号 Contract No.：", EXPECT_ASCII],
+            "微软雅黑",
+            Some("center"),
+        ),
         wechat_para(&["甲方 Party A：", EXPECT_CJK], "微软雅黑", None),
         wechat_table(
             &[900, 3000, 3000],
@@ -204,7 +208,11 @@ fn wechat_like_docx() -> Vec<u8> {
                 &["1", "合成样品", "Synthetic Sample"],
             ],
         ),
-        wechat_para(&["备注 Remark：", "本文件为合成回归样本。"], "微软雅黑", None),
+        wechat_para(
+            &["备注 Remark：", "本文件为合成回归样本。"],
+            "微软雅黑",
+            None,
+        ),
     ]
     .concat();
     let sect = "<w:sectPr><w:pgSz w:w=\"0\" w:h=\"0\"/><w:pgMar w:top=\"1440\" w:right=\"1800\" w:bottom=\"1440\" w:left=\"1800\" w:header=\"851\" w:footer=\"992\" w:gutter=\"0\"/><w:docGrid w:type=\"lines\" w:linePitch=\"312\"/></w:sectPr>";

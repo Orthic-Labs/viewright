@@ -208,7 +208,8 @@ pub fn qa_launch(f: &Fail, ws: &QaWorkspace, sc: &Scenario, open: &Path) -> Cont
         startup_timeout: Duration::from_secs(120),
         label: "ViewRight".into(),
     };
-    let ctl = control::launch(&spec, ws, sc.tracker()).expect("launch viewright (qa-native build?)");
+    let ctl =
+        control::launch(&spec, ws, sc.tracker()).expect("launch viewright (qa-native build?)");
     let _ = ctl.record_page_errors();
     if std::env::var_os("VIEWRIGHT_QA_NO_VIEWPORT").is_none() {
         let _ = ctl.set_viewport(1440, 900);
