@@ -204,6 +204,10 @@ fn update_auth_config() -> Result<UpdateAuthConfig, String> {
 }
 
 /// Build the licence client and the update host. Nothing here touches the network or the store.
+// `TauriUpdateConfig::right_suite` is deprecated in rightkit-tauri-shell 0.7.0 in favour of the suite-contract
+// key (`suite`). The switch changes which updater key verifies releases, so it waits for the updater decision
+// (docs/contracts/settings-licensing-update.md G1) instead of riding a lint fix.
+#[allow(deprecated)]
 fn build(app: &tauri::AppHandle) -> Result<(LicenseClient, UpdateHost), String> {
     let client = LicenseClient::new(
         LicenseSetup::configured(client_config()?),
@@ -276,6 +280,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(deprecated)] // see `build`
     fn update_hosts_authorizer_and_transport_configure_from_the_contract() {
         assert!(update_auth_config().is_ok());
         assert!(TauriUpdateConfig::right_suite(APP_KEY, "key", UPDATE_TIMEOUT).is_ok());

@@ -530,11 +530,9 @@ pub fn run() {
         // The frontend native-drop coordinator claims supported images before routing remaining paths.
         .on_menu_event(|app, event| native_menu::on_menu_event(app, event))
         .on_window_event(|window, event| {
-            match event {
-                WindowEvent::DragDrop(drag) => handle_drag_drop(window.app_handle(), window, drag),
-                // macOS clears manual traffic-light positions on resize / fullscreen-exit (which
-                // refocuses the window), so re-assert the last-applied inset from those events.
-                _ => {}
+            // Only drops are handled here.
+            if let WindowEvent::DragDrop(drag) = event {
+                handle_drag_drop(window.app_handle(), window, drag);
             }
         })
         // The shell commands plus ViewRight's own.
@@ -609,14 +607,11 @@ fn brokered_native_drop_payload(
 
 // `drop-debug` (devtools) + stderr logging stay until native-drop is confirmed fixed in a shipped build.
 fn handle_drag_drop(app: &tauri::AppHandle, window: &Window, drag: &DragDropEvent) {
-    match drag {
-        DragDropEvent::Drop { paths, position } => {
-            if let Some(broker) = app.try_state::<PathBroker>() {
-                let scale_factor = window.scale_factor().unwrap_or(1.0);
-                let payload = brokered_native_drop_payload(&broker, paths, *position, scale_factor);
-                let _ = app.emit("native-drop", payload);
-            }
+    if let DragDropEvent::Drop { paths, position } = drag {
+        if let Some(broker) = app.try_state::<PathBroker>() {
+            let scale_factor = window.scale_factor().unwrap_or(1.0);
+            let payload = brokered_native_drop_payload(&broker, paths, *position, scale_factor);
+            let _ = app.emit("native-drop", payload);
         }
-        _ => {}
     }
 }

@@ -545,7 +545,8 @@ fn formats(h: &Harness) {
 
         let mut ctl = ctl;
         let _ = ctl.stop();
-    });
+    })
+    .require_ran();
 }
 
 #[test]

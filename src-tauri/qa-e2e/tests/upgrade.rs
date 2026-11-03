@@ -493,7 +493,8 @@ fn upgrade(h: &Harness) {
         let metrics_path = sc.dir().join("upgrade-metrics.json");
         std::fs::write(&metrics_path, serde_json::to_vec_pretty(&metrics).expect("metrics json")).expect("write metrics");
         sc.keep("upgrade-metrics", &metrics_path);
-    });
+    })
+    .require_ran();
 }
 
 #[test]

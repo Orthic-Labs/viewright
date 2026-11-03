@@ -1,9 +1,14 @@
 #![cfg_attr(not(feature = "bench-native"), allow(dead_code))]
+#[cfg(feature = "bench-native")]
 use rightkit_fs::{append_record, AppendOptions};
 use serde::Serialize;
+#[cfg(feature = "bench-native")]
 use serde_json::Value;
+#[cfg(feature = "bench-native")]
 use std::fs::create_dir_all;
-use std::path::{Path, PathBuf};
+#[cfg(feature = "bench-native")]
+use std::path::Path;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use crate::app_paths::app_data_namespace;

@@ -169,12 +169,19 @@ mod tests {
     #[test]
     fn stale_or_date_only_legacy_receipt_is_not_imported() {
         for (name, legacy) in [
-            ("version", settings("viewright-2026-01-01-v1", HASH, CANONICAL_AT)),
+            (
+                "version",
+                settings("viewright-2026-01-01-v1", HASH, CANONICAL_AT),
+            ),
             ("hash", settings(VERSION, "0000", CANONICAL_AT)),
             ("date", settings(VERSION, HASH, "2026-07-20")),
         ] {
             let (service, dir) = service_over(name, legacy);
-            assert_eq!(service.read().expect("read"), None, "{name} must not import");
+            assert_eq!(
+                service.read().expect("read"),
+                None,
+                "{name} must not import"
+            );
             assert!(
                 !dir.join("legal-receipt.json").exists(),
                 "{name} must not create the receipt"
