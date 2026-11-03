@@ -676,24 +676,6 @@ packages:
     resolution: {integrity: sha512-OoKoR0f76dCY666JlcbhmVTs2drYj1GUXZTYTcbUgJjh9Nv41aFfZ21bPQTERm5+L5cBDo466NltB2lplS5GBw==}
     engines: {node: '>=20.19.0'}
 
-  '@eigenpal/docx-editor-agents@1.9.0':
-    resolution: {integrity: sha512-Uz+xl/eBndrSanVUm4icb8WHNPGQDvRg9AXEmnP3L9s8GW2iZnNREA4ZQ1ZEcQtvcXwDyH/PueUVDzgAR1cgMw==}
-    deprecated: deprecated
-    peerDependencies:
-      '@ai-sdk/vue': ^2.0.0
-      ai: ^5.0.0 || ^6.0.0
-      react: ^17.0.0 || ^18.0.0 || ^19.0.0
-      vue: ^3.0.0
-    peerDependenciesMeta:
-      '@ai-sdk/vue':
-        optional: true
-      ai:
-        optional: true
-      react:
-        optional: true
-      vue:
-        optional: true
-
   '@eigenpal/docx-editor-core@1.9.0':
     resolution: {integrity: sha512-qKbpJA1Td6koTMbz+7Z9zjaXOG/k203FiKpyUJTT1rXx9iBw4XWM9E6cMBnt8Fq1M/M6vSdkAnQ+XBtLVAtxVQ==}
     deprecated: deprecated
@@ -4371,15 +4353,6 @@ snapshots:
 
   '@csstools/css-tokenizer@4.0.2': {}
 
-  '@eigenpal/docx-editor-agents@1.9.0(react@19.3.1)':
-    dependencies:
-      docxtemplater: 3.71.1
-      jszip: 3.10.2
-      pizzip: 3.3.0
-      xml-js: 1.6.11
-    optionalDependencies:
-      react: 19.3.1
-
   '@eigenpal/docx-editor-core@1.9.0(prosemirror-commands@1.7.2)(prosemirror-dropcursor@1.8.4)(prosemirror-history@1.5.1)(prosemirror-keymap@1.2.3)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-tables@1.8.5)(prosemirror-transform@1.12.4)(prosemirror-view@1.42.8)':
     dependencies:
       docxtemplater: 3.71.1
@@ -4401,7 +4374,6 @@ snapshots:
 
   '@eigenpal/docx-editor-react@file:vendor/docx-editor/packages/react(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(prosemirror-commands@1.7.2)(prosemirror-dropcursor@1.8.4)(prosemirror-history@1.5.1)(prosemirror-keymap@1.2.3)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-tables@1.8.5)(prosemirror-transform@1.12.4)(prosemirror-view@1.42.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@eigenpal/docx-editor-agents': 1.9.0(react@19.3.1)
       '@eigenpal/docx-editor-core': 1.9.0(prosemirror-commands@1.7.2)(prosemirror-dropcursor@1.8.4)(prosemirror-history@1.5.1)(prosemirror-keymap@1.2.3)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-tables@1.8.5)(prosemirror-transform@1.12.4)(prosemirror-view@1.42.8)
       '@eigenpal/docx-editor-i18n': 1.9.0
       '@radix-ui/react-select': 2.4.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -4420,11 +4392,8 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
     transitivePeerDependencies:
-      - '@ai-sdk/vue'
       - '@types/react'
       - '@types/react-dom'
-      - ai
-      - vue
 
   '@emnapi/core@1.11.2':
     dependencies:
