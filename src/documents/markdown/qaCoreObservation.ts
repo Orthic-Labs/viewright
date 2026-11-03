@@ -2,6 +2,7 @@ import { EditorView } from "@codemirror/view";
 import type { MarkdownDocumentCore } from "./core/MarkdownDocumentCore";
 import { createInitialMarkdownSourceMap } from "./core/buildMarkdownSourceMap";
 import { MarkdownNodeIdFactory } from "./core/MarkdownNodeIdFactory";
+import * as pmProjectionSync from "./projection/pmProjectionSync";
 import type { EditorView as MarkdownEditorView } from "prosemirror-view";
 
 // Read-only oracle for compiled-app QA. User edits still travel through native editor input.
@@ -22,6 +23,7 @@ declare global {
       documents: () => string[];
       sourceSelection: () => { anchor: number; head: number; length: number } | null;
       renderedSelection: (path: string) => unknown;
+      projectionCounters: () => { fallback: number; localPatch: number };
     };
   }
 }
@@ -41,6 +43,12 @@ export function observeQaMarkdownCore(path: string, core: MarkdownDocumentCore):
         : null;
     },
     documents: () => [...cores.keys()],
+    // Read-only: the hybrid projection's commit counters (bogusyogi/viewright#374 splits a skipped
+    // commit from a no-op commit with these and the revision).
+    projectionCounters: () => ({
+      fallback: pmProjectionSync.pmFallbackCount,
+      localPatch: pmProjectionSync.pmLocalPatchCount,
+    }),
     renderedSelection: (path: string) => {
       const view = views.get(path);
       return view && !view.isDestroyed

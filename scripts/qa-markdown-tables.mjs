@@ -238,6 +238,10 @@ export async function runMarkdownTables(cdp, navigate) {
       "table controls visible",
       `!!document.querySelector('button[aria-label="Table"]')`,
     );
+    // bogusyogi/viewright#374: record the core revision and projection counters before the command so a
+    // failed `before === changed` below says whether the commit was skipped or ran as a no-op.
+    const probeExpr = `(() => { const m = window.__viewrightQaMarkdown; return { revision: m?.snapshot(${JSON.stringify(path)})?.revision ?? null, counters: m?.projectionCounters?.() ?? null, composing: m?.renderedSelection(${JSON.stringify(path)})?.composing ?? null }; })()`;
+    const probeBefore = await evaluateJson(cdp, "table command probe before", probeExpr);
     if (fixture.key) {
       await key(cdp, "End", "End", 35);
       await waitForAnimationFrames(cdp, "last cell caret settled", 4);
@@ -285,6 +289,26 @@ export async function runMarkdownTables(cdp, navigate) {
       } else if (fixture.keyboard) await enter();
       else await ui.button(fixture.action, '[role="menu"]');
     }
+    const probeAfter = await evaluateJson(cdp, "table command probe after", probeExpr);
+    // Diagnosis for #374: no revision change and no counter change = the commit gate skipped it
+    // (MarkdownEditor.tsx dispatchTransaction); fallback counter up with the revision unchanged = the
+    // commit ran as a no-op; revision up = the core took the change.
+    console.log(
+      JSON.stringify({
+        event: "table_command_probe",
+        name: fixture.name,
+        before: probeBefore,
+        after: probeAfter,
+        diagnosis:
+          probeBefore.revision !== probeAfter.revision
+            ? "core-took-change"
+            : probeBefore.counters?.fallback !== probeAfter.counters?.fallback
+              ? "commit-ran-as-noop"
+              : probeAfter.composing
+                ? "commit-skipped-view-composing"
+                : "commit-skipped-or-not-dispatched",
+      }),
+    );
     console.log(
       JSON.stringify({
         event: "table_command_applied",
