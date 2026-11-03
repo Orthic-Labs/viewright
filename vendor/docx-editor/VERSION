@@ -4,3 +4,4 @@ packages:
 notes:
 - Only the react adapter stays vendored: it carries the host-owned toolbar entry (src/viewright.ts). It moves to @rightkit/docx-editor once that package ships the host-toolbar patch against the published dist.
 - @eigenpal/docx-editor-core and -i18n are the published npm 1.9.0 packages (byte-identical to the former vendored copy); -agents is unused and dropped.
+- The core re-export shims (coreAgent.ts, coreManagers.ts, coreUtils.ts) import the published core entries (@eigenpal/docx-editor-core, /agent, /utils); the agent panel (LocalizedAgentPanel) is removed with the agents package. Published react 1.9.0 lacks the host-toolbar entry (DocxHostToolbarContext) the app uses, so react stays vendored (bogusyogi/viewright, tsc:viewright).

@@ -1,4 +1,4 @@
-export type { DocxInput } from "../../core/src/utils/docxInput";
+export type { DocxInput } from "@eigenpal/docx-editor-core/utils";
 export {
   TWIPS_PER_INCH,
   PIXELS_PER_INCH,
@@ -7,32 +7,32 @@ export {
   formatPx,
   emuToPixels,
   pixelsToEmu,
-} from "../../core/src/utils/units";
+} from "@eigenpal/docx-editor-core/utils";
 export {
   resolveColor,
   resolveColorToHex,
   resolveHighlightColor,
   generateThemeTintShadeMatrix,
-} from "../../core/src/utils/colorResolver";
-export type { ThemeMatrixCell } from "../../core/src/utils/colorResolver";
+} from "@eigenpal/docx-editor-core/utils";
+export type { ThemeMatrixCell } from "@eigenpal/docx-editor-core/utils";
 export {
   copyRuns,
   handlePasteEvent,
   parseClipboardHtml,
   readFromClipboard,
   runsToClipboardContent,
-} from "../../core/src/utils/clipboard";
-export type { ParsedClipboardContent } from "../../core/src/utils/clipboard";
-export { onFontsLoaded, loadDocumentFonts } from "../../core/src/utils/fontLoader";
-export { collectHeadings } from "../../core/src/utils/headingCollector";
-export type { HeadingInfo } from "../../core/src/utils/headingCollector";
-export { readDocxFileFromInput } from "../../core/src/utils/readDocxFile";
-export type { ReadDocxFileResult } from "../../core/src/utils/readDocxFile";
-export { findWordBoundaries } from "../../core/src/utils/textSelection";
+} from "@eigenpal/docx-editor-core/utils";
+export type { ParsedClipboardContent } from "@eigenpal/docx-editor-core/utils";
+export { onFontsLoaded, loadDocumentFonts } from "@eigenpal/docx-editor-core/utils";
+export { collectHeadings } from "@eigenpal/docx-editor-core/utils";
+export type { HeadingInfo } from "@eigenpal/docx-editor-core/utils";
+export { readDocxFileFromInput } from "@eigenpal/docx-editor-core/utils";
+export type { ReadDocxFileResult } from "@eigenpal/docx-editor-core/utils";
+export { findWordBoundaries } from "@eigenpal/docx-editor-core/utils";
 export {
   computeSplitLayout,
   computeSplitDialogDefaults,
   redistributeColumnWidths,
   buildAnchorMaps,
-} from "../../core/src/utils/tableSplitAlgorithm";
-export type { CellAnchor } from "../../core/src/utils/tableSplitAlgorithm";
+} from "@eigenpal/docx-editor-core/utils";
+export type { CellAnchor } from "@eigenpal/docx-editor-core/utils";

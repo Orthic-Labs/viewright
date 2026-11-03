@@ -4,4 +4,4 @@ export {
   createAgentFromDocument,
   executeCommand,
   executeCommands,
-} from "../../core/src/agent";
+} from "@eigenpal/docx-editor-core/agent";

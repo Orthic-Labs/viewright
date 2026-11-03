@@ -1,4 +1,4 @@
-export { ErrorManager } from "../../core/src/managers/ErrorManager";
+export { ErrorManager } from "@eigenpal/docx-editor-core";
 export {
   TableSelectionManager,
   TABLE_DATA_ATTRIBUTES,
@@ -6,12 +6,12 @@ export {
   getTableFromDocument,
   updateTableInDocument,
   deleteTableFromDocument,
-} from "../../core/src/managers/TableSelectionManager";
+} from "@eigenpal/docx-editor-core";
 export {
   getSelectionRuns,
   createSelectionFromDOM,
   extractFormattingFromElement,
   rgbToHex,
-} from "../../core/src/managers/ClipboardManager";
-export type { ClipboardSelection } from "../../core/src/managers/ClipboardManager";
-export type { CellCoordinates, ErrorSeverity, ErrorNotification } from "../../core/src/managers/types";
+} from "@eigenpal/docx-editor-core";
+export type { ClipboardSelection } from "@eigenpal/docx-editor-core";
+export type { CellCoordinates, ErrorSeverity, ErrorNotification } from "@eigenpal/docx-editor-core";
