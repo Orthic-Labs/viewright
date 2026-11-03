@@ -326,8 +326,8 @@
   let markGroups = [];
   let nodeIndex = [];
   let active = -1;
+  let findInvalid = false;
 
-  const isWordChar = (ch) => !!ch && /[\p{L}\p{N}_]/u.test(ch);
 
   function buildIndex() {
     nodeIndex = [];
@@ -355,23 +355,8 @@
     return text;
   }
 
-  function compute(text, q, opts) {
-    if (!q) return [];
-    const matchCase = !!opts.matchCase;
-    const wholeWord = !!opts.wholeWord;
-    const haystack = matchCase ? text : text.toLocaleLowerCase();
-    const needle = matchCase ? q : q.toLocaleLowerCase();
-    const out = [];
-    let pos = haystack.indexOf(needle);
-    while (pos !== -1) {
-      const end = pos + q.length;
-      const before = text[pos - 1];
-      const after = text[end];
-      if (!wholeWord || (!isWordChar(before) && !isWordChar(after))) out.push({start: pos, end});
-      pos = haystack.indexOf(needle, pos + Math.max(1, needle.length));
-    }
-    return out;
-  }
+  /*__VR_FIND_COMPUTE__*/
+  const compute = vrFindCompute;
 
   function clearMarks() {
     for (const grp of markGroups) {
@@ -425,7 +410,7 @@
 
   function respond(requestId) {
     parent.postMessage(
-      {type: resultType, sessionId, requestId, count: matches.length, activeIndex: active},
+      {type: resultType, sessionId, requestId, count: matches.length, activeIndex: active, invalid: findInvalid},
       parentTarget,
     );
   }
@@ -552,7 +537,9 @@
       case findType: {
         clearMarks();
         const text = buildIndex();
-        matches = compute(text, data.query || "", {matchCase: !!data.matchCase, wholeWord: !!data.wholeWord});
+        const found = compute(text, data.query || "", {matchCase: !!data.matchCase, wholeWord: !!data.wholeWord, regex: data.regex === true});
+        matches = found.matches;
+        findInvalid = found.invalid;
         active = matches.length ? 0 : -1;
         applyMatches();
         respond(data.requestId);

@@ -134,7 +134,7 @@ export function useHtmlDocumentBridge({
         resolveFindResult(event.data.requestId, {
           count: event.data.count,
           activeIndex: event.data.activeIndex,
-        });
+        }); // `invalid` needs no mapping: FindBar derives the invalid-regex state itself and the frame reports 0 matches
         return;
       }
       if (isInteractiveInspectMenu(event.data, sessionId)) {

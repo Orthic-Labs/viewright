@@ -8,8 +8,9 @@ const FIND_INPUT = '[aria-label="Find text"]';
 const DIRTY = `!!document.querySelector('[data-vr-tab-path][aria-selected="true"] [data-vr-tab-dirty-indicator]')`;
 const EDITOR_TEXT = `(()=>{const el=[...document.querySelectorAll(${JSON.stringify(SOURCE)})].find(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0;});return el?[...el.querySelectorAll('.cm-line')].map(e=>e.textContent??'').join(String.fromCharCode(10)):null;})()`;
 
-// SearchBar currently exposes literal matching only. This journey records that contract through
-// native UI behavior, including regex-like text, rather than mocking an unavailable regex mode.
+// Find options are literal by default (the Regex toggle is opt-in). This journey drives the native UI:
+// literal matching of regex-like text first, then the Regex toggle on the text editor and on the
+// interactive HTML preview (whose in-frame engine is only observable through the Find bar status).
 export async function runSearchConsolidation(cdp, navigate) {
   const ui = workflowActions(cdp);
   const receipts = {};
@@ -149,7 +150,7 @@ export async function runSearchConsolidation(cdp, navigate) {
   receipts.regexLikeLiteral = {
     query: "c.t",
     count: 1,
-    outcome: "literal match; regex mode is not exposed by SearchOptions",
+    outcome: "literal match; regex-like text is not interpreted while Regex is off",
   };
 
   // Regex mode: /colou?r/ matches both spellings; an invalid pattern is flagged and matches nothing.
@@ -230,6 +231,41 @@ export async function runSearchConsolidation(cdp, navigate) {
     "original text restored",
     `window.__viewrightQaText.read(${JSON.stringify(filePath)}).content === ${JSON.stringify(original)} && !(${DIRTY})`,
   );
+
+  // Interactive HTML preview: the sandboxed frame runs the find itself, so regex support is proven
+  // through the Find bar status the frame's result drives.
+  await navigate("html");
+  await waitFor(
+    cdp,
+    "interactive HTML preview ready",
+    `!!document.querySelector('${ACTIVE} iframe[title="Interactive HTML preview"]')`,
+  );
+  await ui.shortcut("f");
+  await waitFor(cdp, "HTML Find bar open", `!!document.querySelector(${JSON.stringify(FIND)})`);
+  await toggle("Regex", true);
+  await ui.replace(FIND_INPUT, "Loc[a-z]+ HTML");
+  await waitFor(
+    cdp,
+    "HTML regex finds matches in the frame",
+    `/^Match 1 of [0-9]+$/.test(document.querySelector(${JSON.stringify(`${FIND} [role="status"]`)})?.textContent ?? "")`,
+  );
+  await toggle("Regex", false);
+  await statusIs("No matches");
+  await ui.replace(FIND_INPUT, "Loc[a-z]+ HTML");
+  await statusIs("No matches");
+  await toggle("Regex", true);
+  await ui.replace(FIND_INPUT, "(Local");
+  await statusIs("Invalid regular expression");
+  receipts.htmlRegex = {
+    query: "Loc[a-z]+ HTML",
+    regexOnMatches: true,
+    regexOffLiteralMatchesNothing: true,
+    invalidPattern: "Invalid regular expression",
+  };
+  await toggle("Regex", false);
+  await ui.replace(FIND_INPUT, "");
+  await ui.click('button[title="Close find"]');
+  await waitFor(cdp, "HTML Find bar closed", `!document.querySelector(${JSON.stringify(FIND)})`);
 
   return {
     journey: "search-consolidation",

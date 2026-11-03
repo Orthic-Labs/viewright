@@ -26,6 +26,7 @@ import {
   INTERACTIVE_HTML_EDIT_VISUAL,
   INTERACTIVE_HTML_EDIT_REFUSED,
 } from "./htmlInteractiveProtocol";
+import { FIND_COMPUTE_SOURCE } from "../findCompute";
 
 export const HTML_SURFACE_MESSAGE = "viewright:interactive-html-surface";
 
@@ -625,6 +626,7 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
   let markGroups = []; // markGroups[i] = the <span>(s) wrapping match i (a match can cross text nodes)
   let nodeIndex = [];
   let active = -1;
+  let findInvalid = false;
   (function injectMarkStyle() {
     try {
       if (document.getElementById("__vr_find_style__")) return;
@@ -636,7 +638,6 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
       (document.head || document.documentElement).appendChild(s);
     } catch (_) {}
   })();
-  const isWordChar = (ch) => ch != null && /[\\p{L}\\p{N}_]/u.test(ch);
   const buildIndex = () => {
     const root = document.body || document.documentElement;
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
@@ -656,19 +657,8 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
     }
     return text;
   };
-  const compute = (text, q, opts) => {
-    const out = [];
-    if (!q) return out;
-    const hay = opts.matchCase ? text : text.toLowerCase();
-    const needle = opts.matchCase ? q : q.toLowerCase();
-    let i = hay.indexOf(needle);
-    while (i !== -1) {
-      const s = i, e = i + needle.length;
-      if (!opts.wholeWord || (!isWordChar(text[s - 1]) && !isWordChar(text[e]))) out.push({ start: s, end: e });
-      i = hay.indexOf(needle, i + (needle.length || 1));
-    }
-    return out;
-  };
+  ${FIND_COMPUTE_SOURCE}
+  const compute = vrFindCompute;
   const clearMarks = () => {
     for (let g = 0; g < markGroups.length; g++) {
       const group = markGroups[g];
@@ -725,7 +715,7 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
     for (let mi = matches.length - 1; mi >= 0; mi--) markGroups[mi] = wrapRange(matches[mi].start, matches[mi].end);
     if (active >= 0) setActive(active);
   };
-  const respond = (requestId) => parent.postMessage({ type: resultType, sessionId, requestId, count: matches.length, activeIndex: active }, parentTarget);
+  const respond = (requestId) => parent.postMessage({ type: resultType, sessionId, requestId, count: matches.length, activeIndex: active, invalid: findInvalid }, parentTarget);
 
   window.addEventListener("message", (event) => {
     if (event.source !== parent) return;
@@ -757,7 +747,9 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
     } else if (data.type === findType) {
       clearMarks(); // unwrap prior spans + normalize so the text index is rebuilt over merged nodes
       const text = buildIndex();
-      matches = compute(text, String(data.query || ""), { matchCase: !!data.matchCase, wholeWord: !!data.wholeWord });
+      const found = compute(text, String(data.query || ""), { matchCase: !!data.matchCase, wholeWord: !!data.wholeWord, regex: data.regex === true });
+      matches = found.matches;
+      findInvalid = found.invalid;
       active = matches.length ? 0 : -1;
       applyMatches();
       respond(data.requestId);
