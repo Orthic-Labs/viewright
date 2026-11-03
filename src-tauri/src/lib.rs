@@ -276,7 +276,7 @@ pub fn run() {
     }
     // WebView2 reads its environment variables once, while its first controller is created.
     #[cfg(target_os = "windows")]
-    webview2_env::configure_profile(app_paths::app_data_namespace());
+    webview2_env::configure_profile();
 
     #[allow(unused_mut)]
     let mut builder = tauri::Builder::default();

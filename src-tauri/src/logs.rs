@@ -23,9 +23,8 @@ const MAX_LOG_BYTES: u64 = 4 * 1024 * 1024;
 const WRITER_QUEUE: usize = 1024;
 
 pub fn log_path() -> PathBuf {
-    crate::app_paths::data_local_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join(app_data_namespace())
+    crate::app_paths::root_path()
+        .unwrap_or_else(|| PathBuf::from(".").join(app_data_namespace()))
         .join("logs")
         .join("events.jsonl")
 }

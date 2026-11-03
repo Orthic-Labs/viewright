@@ -200,8 +200,9 @@ pub(crate) fn is_test_run() -> bool {
 }
 
 /// The folder that holds the app root, so callers that still join `app_data_namespace()` land on
-/// the root itself. Transitional (M6 A.7-A.10): `settings.rs`, `logs.rs`, `pdf_bench.rs` and
-/// `webview2_env.rs` move to `AppRoot::path`/`data_dir`, and both resolvers are deleted with them.
+/// the root itself. Transitional (bogusyogi/viewright#57): only `commands/settings.rs` still needs it,
+/// because `SettingsStore::new` takes the parent folder and the namespace; it goes when
+/// `rightkit-document-workspace` takes the root path.
 fn root_parent() -> Option<PathBuf> {
     root()
         .ok()
@@ -213,9 +214,10 @@ pub(crate) fn data_dir() -> Option<PathBuf> {
     root_parent()
 }
 
-/// The folder holding the app root (the local data folder of the older layout).
-pub(crate) fn data_local_dir() -> Option<PathBuf> {
-    root_parent()
+/// The app root folder itself (the per-user data folder joined with `ViewRight` or `ViewRightDev`),
+/// for the files that live directly under it (log, bench artifacts, WebView2 profile).
+pub(crate) fn root_path() -> Option<PathBuf> {
+    root().ok().map(|root| root.root().to_path_buf())
 }
 
 /// The user's home folder, for the sidebar's Locations. Never the real home under test.
@@ -253,7 +255,7 @@ mod tests {
         assert!(suite_root.starts_with(std::env::temp_dir()));
         let resolved = [
             data_dir(),
-            data_local_dir(),
+            root_path(),
             home_dir(),
             db_path().ok(),
             Some(crate::logs::log_path()),

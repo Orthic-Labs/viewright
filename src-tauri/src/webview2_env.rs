@@ -19,7 +19,7 @@ const DEFAULT_BACKGROUND: &str = "FFF7F3EC";
 /// Default background (`FFF7F3EC`) so the first paint is not white, and a per-app WebView2 user
 /// data folder under the local app-data directory (unless the launcher already chose one).
 #[cfg(target_os = "windows")]
-pub(crate) fn configure_profile(app_name: &str) {
+pub(crate) fn configure_profile() {
     if std::env::var(ENV_DEFAULT_BACKGROUND_COLOR)
         .map(|value| value.trim().is_empty())
         .unwrap_or(true)
@@ -39,10 +39,10 @@ pub(crate) fn configure_profile(app_name: &str) {
         return;
     }
 
-    let Some(base) = crate::app_paths::data_local_dir() else {
+    let Some(root) = crate::app_paths::root_path() else {
         return;
     };
-    let dir = base.join(app_name).join("webview2");
+    let dir = root.join("webview2");
     if std::fs::create_dir_all(&dir).is_err() {
         return;
     }

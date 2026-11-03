@@ -47,9 +47,8 @@ const ARTIFACT_DIR: &str = "pdf-bench";
 const BENCH_ENABLED: bool = cfg!(feature = "bench-native");
 
 fn artifact_root() -> PathBuf {
-    crate::app_paths::data_local_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join(app_data_namespace())
+    crate::app_paths::root_path()
+        .unwrap_or_else(|| PathBuf::from(".").join(app_data_namespace()))
         .join(ARTIFACT_DIR)
 }
 
