@@ -56,10 +56,21 @@ async function renderedSnapshot(cdp, structureSelectors) {
       const waitForPaint = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       let text = "";
       let paintedRect = null;
+      let inkNodes = 0;
+      const inkless = (v) => { const c = v.replace(/[^0-9.,]/g, "").split(",").map(Number); return c.length < 3 || c[3] === 0 || (c[0] >= 245 && c[1] >= 245 && c[2] >= 245); };
       for (const page of pages) {
         page.scrollIntoView({ block: 'center', behavior: 'instant' });
         await waitForPaint();
         text += "\\n" + (page.textContent || "");
+        // Pixel evidence (#265): a text node only counts when it has a box and ink that is neither
+        // transparent nor page white; textContent alone passes text that paints nothing.
+        const walker = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          if (!(n.textContent || "").trim() || !n.parentElement) continue;
+          const r = n.parentElement.getBoundingClientRect();
+          const st = getComputedStyle(n.parentElement);
+          if (r.width > 0 && r.height > 0 && st.visibility !== "hidden" && Number(st.opacity) > 0 && !inkless(st.color)) inkNodes += 1;
+        }
         const pageRect = page.getBoundingClientRect();
         if (!paintedRect && pageRect.width > 0 && pageRect.height > 0)
           paintedRect = { width: pageRect.width, height: pageRect.height };
@@ -69,7 +80,7 @@ async function renderedSnapshot(cdp, structureSelectors) {
       }
       pages[0]?.scrollIntoView({ block: 'start', behavior: 'instant' });
       const rect = paintedRect ?? { width: 0, height: 0 };
-      return { ready: true, text, counts, rect: { width: rect.width, height: rect.height }, pageCount: pages.length };
+      return { ready: true, text, inkNodes, counts, rect: { width: rect.width, height: rect.height }, pageCount: pages.length };
     })()))()`,
   );
   return JSON.parse(serialized);
@@ -107,6 +118,8 @@ async function assertRenderedFixture(cdp, fixture) {
   }
   if (!snapshot.ready || snapshot.rect.width <= 0 || snapshot.rect.height <= 0)
     throw new Error(`${fixture.name} rendered page has no visible bounds`);
+  if (snapshot.text.trim() && !snapshot.inkNodes)
+    throw new Error(`${fixture.name} has rendered text but no visible ink in the painted pages`);
   if (fixture.minimumTextLength && snapshot.text.trim().length < fixture.minimumTextLength)
     throw new Error(`${fixture.name} rendered text is blank`);
   const sourceScore = fixture.sourceText

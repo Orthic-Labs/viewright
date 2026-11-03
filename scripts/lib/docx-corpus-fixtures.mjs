@@ -449,6 +449,23 @@ export const FIXTURES = [
       return { documentXml: body + SECT_PR };
     },
   },
+  {
+    name: "25-synthetic-wechat-like",
+    async build() {
+      // #265 defect class: WeChat-export traits plus the section/style gaps real exports carry and
+      // the parser keeps verbatim: pgSz of 0 (no content width) and no w:docDefaults. The app
+      // repairs the section geometry before parsing (src/documents/docx/docxSectionRepair.ts).
+      const parts = [
+        wechatPara(["合同编号 Contract No.：", "SYN-2026-0265"], { jc: "center" }),
+        wechatPara(["甲方 Party A：", "示例贸易有限公司"]),
+        wechatTable([900, 3000, 3000], [["序号 No.", "品名", "Description"], ["1", "合成样品", "Synthetic Sample"]]),
+        wechatPara(["备注 Remark：", "本文件为合成回归样本。"]),
+      ].join("");
+      const sect = `<w:sectPr><w:pgSz w:w="0" w:h="0"/><w:pgMar w:top="1440" w:right="1800" w:bottom="1440" w:left="1800" w:header="851" w:footer="992" w:gutter="0"/><w:docGrid w:type="lines" w:linePitch="312"/></w:sectPr>`;
+      const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`;
+      return { documentXml: parts + sect, stylesXml };
+    },
+  },
 ];
 
 /**

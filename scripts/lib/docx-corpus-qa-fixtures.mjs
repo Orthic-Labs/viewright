@@ -288,6 +288,16 @@ export const DOCX_CORPUS_MANIFEST = Object.freeze([
     edit: true,
     structures: [{ selector: ".layout-paragraph", min: 2 }],
   },
+  {
+    // Synthetic #265 defect class: pgSz 0 and no docDefaults; text must reach pixels after repair.
+    name: "25-synthetic-wechat-like",
+    expectedText: ["合同编号 Contract No.：", "示例贸易有限公司", "Synthetic Sample", "本文件为合成回归样本。"],
+    edit: true,
+    structures: [
+      { selector: ".layout-table", min: 1 },
+      { selector: ".layout-paragraph", min: 4 },
+    ],
+  },
 ]);
 
 export function docxCorpusFileName(name) {
