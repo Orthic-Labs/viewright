@@ -8,7 +8,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use rightkit_qa::control::Control;
+use rightkit_qa::control::{self, Control, LaunchSpec, Mode};
 use rightkit_qa::harness::Scenario;
 use rightkit_qa::workspace::{self, QaWorkspace};
 use serde_json::{json, Value};
@@ -185,4 +185,74 @@ pub fn click_until(
         }
     }
     f.fail(ctl, ws, sc, what, "state never reached after three clicks");
+}
+
+/// Launches the qa-native build hidden at 1440x900 with `open` queued through the QA-only open key
+/// and the QA home as the app's Home, records page errors and completes the legal gate. Returns the
+/// control session with the app mounted and the workspace shown.
+pub fn qa_launch(f: &Fail, ws: &QaWorkspace, sc: &Scenario, open: &Path) -> Control {
+    let spec = LaunchSpec {
+        focus: false,
+        binary: app_binary(),
+        mode: Mode::Hidden,
+        env: vec![
+            (
+                "RIGHTKIT_VIEWRIGHT_QA_OPEN".into(),
+                open.to_string_lossy().into_owned(),
+            ),
+            (
+                "RIGHTKIT_VIEWRIGHT_QA_HOME".into(),
+                ws.home.to_string_lossy().into_owned(),
+            ),
+        ],
+        startup_timeout: Duration::from_secs(120),
+        label: "ViewRight".into(),
+    };
+    let ctl = control::launch(&spec, ws, sc.tracker()).expect("launch viewright (qa-native build?)");
+    let _ = ctl.record_page_errors();
+    if std::env::var_os("VIEWRIGHT_QA_NO_VIEWPORT").is_none() {
+        let _ = ctl.set_viewport(1440, 900);
+    }
+    accept_legal_gate(f, &ctl, ws, sc);
+    ctl
+}
+
+/// Clicks the first enabled `button` inside `scope` whose trimmed text is `text` and returns once
+/// the click was delivered (the caller waits for the resulting state).
+pub fn qa_click_button_text(
+    f: &Fail,
+    ctl: &Control,
+    ws: &QaWorkspace,
+    sc: &Scenario,
+    scope: &str,
+    text: &str,
+) {
+    let js = format!(
+        "return (() => {{ const b = [...document.querySelectorAll({scope} + ' button')].find((x) => x.textContent.trim() === {text} && !x.disabled); \
+         if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }})()",
+        scope = json!(scope),
+        text = json!(text),
+    );
+    let point = ctl
+        .wait_eval(&js, Duration::from_secs(20))
+        .unwrap_or_else(|e| f.fail(ctl, ws, sc, &format!("locate button {text}"), &e.0));
+    ctl.click(
+        point[0].as_f64().unwrap_or(0.0),
+        point[1].as_f64().unwrap_or(0.0),
+        "left",
+        1,
+    )
+    .unwrap_or_else(|e| f.fail(ctl, ws, sc, &format!("click button {text}"), &e.0));
+}
+
+/// JS (a function body) that sets an `<input>`'s value through the native setter and fires the
+/// `input` event, so React's onChange runs exactly as for a user edit. Returns true when the input exists.
+pub fn qa_set_input_js(selector: &str, value: &str) -> String {
+    format!(
+        "return (() => {{ const el = document.querySelector({sel}); if (!el) return false; \
+         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, {val}); \
+         el.dispatchEvent(new Event('input', {{bubbles: true}})); return true; }})()",
+        sel = json!(selector),
+        val = json!(value),
+    )
 }
