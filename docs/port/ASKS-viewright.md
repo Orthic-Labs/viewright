@@ -68,3 +68,6 @@ Another session already pushed these port commits to origin/main:
 
 ## URGENT ask 2026-11-03 (found by reading, no compile): rightkit-document-workspace 0.1.1 lacks `pub mod markdown_index`
 `src/lib.rs` of the published 0.1.1 (the only version) does not declare the module whose file ships in the crate, so `src-tauri/src/commands/markdown.rs:6` (`use rightkit_document_workspace::markdown_index::...`) fails with E0432 and origin/main does not compile. Ask: publish 0.1.2 with `pub mod markdown_index;` (it already depends on `walkdir`); ViewRight then pins `=0.1.2`. Everything else in the read-trace of the four port commits checked out (see `APPROVAL-REQUEST-compile.md`).
+
+## Ask 2026-11-03 (bogusyogi/viewright#57)
+`rightkit_document_workspace::settings::SettingsStore::new` takes the parent folder and the namespace, so ViewRight keeps one parent-folder resolver (`app_paths::data_dir`) for `commands/settings.rs`. Ask: a constructor taking the `AppRoot` path (or an `AppRoot`), then ViewRight deletes `data_dir` and `root_parent`.
