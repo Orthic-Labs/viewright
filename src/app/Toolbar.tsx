@@ -2,10 +2,10 @@
 import { createWindowControlLabels } from "@rightkit/platform-ui";
 import { usePlatform } from "@rightkit/platform-ui/react";
 import { Titlebar } from "@rightkit/react-shell/react";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { LoadedDocument } from "../documents/types";
 import { inTauri } from "../state/tauriBridge";
 import { LiveTitle } from "./LiveTitle";
+import { windowControls as windowAdapter } from "./shellWindow";
 import { useTabDirty } from "./tabs/useTabDirty";
 import { TabStrip, type TabStripProps } from "./tabs/TabStrip";
 
@@ -48,12 +48,6 @@ export const KIND_LABEL: Record<LoadedDocument["format"], string> = {
   image: "Image",
   web: "Web Preview",
   unknown: "Document",
-};
-
-const windowAdapter = {
-  minimize: () => getCurrentWindow().minimize(),
-  toggleMaximize: () => getCurrentWindow().toggleMaximize(),
-  close: () => getCurrentWindow().close(),
 };
 
 const windowControlLabels = createWindowControlLabels({

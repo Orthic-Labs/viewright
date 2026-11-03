@@ -550,6 +550,20 @@ fn shell(h: &Harness) {
         #[cfg(target_os = "macos")]
         paste_from_private_board(&ctl, &ws, sc);
 
+        // f2. Window controls go through the shell's `rk_shell_window` command (bogusyogi/viewright#390):
+        // it is granted to the main window, and the core window commands the app no longer uses
+        // (minimize, close) are not. Toggling maximize twice leaves the window as it was.
+        for step in 0..2 {
+            ctl.eval("window.__vrWin = 'pending'; window.__TAURI_INTERNALS__.invoke('rk_shell_window', { action: 'toggle-maximize' }).then(() => { window.__vrWin = 'ok'; }, (e) => { window.__vrWin = 'err:' + String(e); }); return 1;")
+                .unwrap_or_else(|e| fail(&ctl, &ws, sc, &format!("send rk_shell_window toggle-maximize {step}"), &e.0));
+            ctl.wait_eval("return window.__vrWin === 'ok'", Duration::from_secs(30))
+                .unwrap_or_else(|e| fail(&ctl, &ws, sc, &format!("rk_shell_window toggle-maximize {step} resolves"), &e.0));
+        }
+        ctl.eval("window.__vrWin = 'pending'; window.__TAURI_INTERNALS__.invoke('plugin:window|minimize').then(() => { window.__vrWin = 'allowed'; }, (e) => { window.__vrWin = 'denied:' + String(e); }); return 1;")
+            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "send the retired core minimize command", &e.0));
+        ctl.wait_eval("return window.__vrWin === 'denied' || String(window.__vrWin).startsWith('denied:')", Duration::from_secs(30))
+            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "the core window minimize grant is gone", &e.0));
+
         // g. Visual audit evidence only (VIEWRIGHT_QA_VISUAL=1).
         if visual_enabled() {
             let shot = sc.dir().join("shell-final.png");

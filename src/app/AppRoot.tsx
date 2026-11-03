@@ -20,6 +20,7 @@ import {
 } from "../state/legal";
 import { LegalReceiptProvider } from "../state/legalReceipt";
 import { App } from "./App";
+import { exitFullscreen } from "./shellWindow";
 import { useReadyShow } from "./useReadyShow";
 import { logError, type DiagnosticEvent } from "../state/diagnostics";
 import { getShell, isBrowserQaMode, nativeIpc } from "../state/tauriBridge";
@@ -79,9 +80,6 @@ async function resizeWindow(width: number, height: number): Promise<void> {
     }
   }
 }
-
-// The shell's `fullscreen` action only toggles, so leave fullscreen through the window API.
-const exitFullscreen = () => getCurrentWindow().setFullscreen(false);
 
 async function tryWindowAction(label: DiagnosticEvent, action: () => Promise<void>): Promise<void> {
   try {

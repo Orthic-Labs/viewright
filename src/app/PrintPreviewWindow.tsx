@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { getCurrentWindow } from "@tauri-apps/api/window";
-import { printCurrentWebview } from "../state/tauriBridge";
+import { getShell, printCurrentWebview } from "../state/tauriBridge";
 import { takePrintPreviewPayload } from "./nativePrintPreview";
 
 export function isPrintPreviewWindow(): boolean {
@@ -13,7 +12,7 @@ function PrintPreviewWindow() {
 
   useEffect(() => {
     let disposed = false;
-    const currentWindow = getCurrentWindow();
+    const currentWindow = getShell().window;
     const close = () => void currentWindow.close();
     window.addEventListener("afterprint", close, { once: true });
 
@@ -31,15 +30,15 @@ function PrintPreviewWindow() {
         document.body.appendChild(host);
         document.body.setAttribute("data-vr-print-active", "");
 
-        await currentWindow.show();
-        await currentWindow.setFocus();
+        // The shell's `show` reveals and focuses.
+        await currentWindow.do("show");
         await new Promise<void>((resolve) =>
           requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
         );
         await printCurrentWebview();
       } catch (cause) {
         if (!disposed) setError(cause instanceof Error ? cause.message : String(cause));
-        await currentWindow.show();
+        await currentWindow.do("show");
       }
     })();
 

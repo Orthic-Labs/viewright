@@ -1,14 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "print-preview",
-  "description": "Print preview can reveal, focus, print, and close only its own window.",
+  "description": "Print preview can reveal, focus, print, and close only its own window, through the shell window command.",
   "windows": ["print-preview"],
   "permissions": [
-    "core:window:allow-show",
-    "core:window:allow-set-focus",
-    "core:window:allow-close",
     "core:webview:allow-print",
     "allow-take-print-preview-payload",
+    "allow-rk-shell-window",
     "allow-rk-shell-print"
   ]
 }

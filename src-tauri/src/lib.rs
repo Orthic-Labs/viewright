@@ -4,7 +4,6 @@ mod app_paths;
 mod binary_stream;
 mod commands;
 mod context_menu;
-mod external_navigation;
 mod html_devtools;
 mod legal_host;
 mod license_host;
@@ -31,6 +30,7 @@ use rightkit_document_workspace::markdown_resources::MarkdownAssetTransactions;
 use rightkit_document_workspace::Db;
 use rightkit_tauri_shell::clipboard::{ClipboardOptions, ImagePreference};
 use rightkit_tauri_shell::devtools::{ContentWebview, DevToolsPolicy};
+use rightkit_tauri_shell::harden::{Hardening, HardeningScript};
 use rightkit_tauri_shell::nav::NavPolicy;
 use rightkit_tauri_shell::open_paths::{self, PendingOpenPaths};
 use rightkit_tauri_shell::recovery::RecoverySpec;
@@ -87,6 +87,20 @@ fn test_mode_status_line(mode: &mode::Mode) -> String {
     match mode.test_root() {
         Some(root) => format!("test mode: on, root {}", root.path().display()),
         None => "test mode: off".to_string(),
+    }
+}
+
+/// The shell navigation policy for every ViewRight webview (see the call site in `run`).
+fn nav_policy() -> NavPolicy {
+    NavPolicy {
+        internal_hosts: vec!["viewright-preview.localhost".to_string()],
+        broker_host: Some("open.viewright.invalid".to_string()),
+        allow_loopback: cfg!(any(
+            debug_assertions,
+            feature = "bench-native",
+            feature = "dev-native"
+        )),
+        ..NavPolicy::default()
     }
 }
 
@@ -304,10 +318,24 @@ pub fn run() {
         // MDX and interactive-HTML previews: in-memory documents served by the shell under their own
         // per-kind CSP (`http://viewright-preview.localhost/<token>` on Windows).
         .preview_protocol(preview_protocol::SCHEME, preview_store.clone())
-        .nav_policy(NavPolicy {
-            internal_hosts: vec!["viewright-preview.localhost".to_string()],
-            ..NavPolicy::default()
+        // The shell's navigation policy owns every top-level load: the preview origin and the app
+        // bundle load in place, http(s) and mailto leave for the system handler, anything else is
+        // refused. The broker host is how a link clicked in the sandboxed HTML preview asks the host
+        // to open it externally (`neutralizePreviewLinks` in `HtmlViewer.tsx` builds the URL); the
+        // policy opens `target` and cancels the navigation. Dev builds load the Vite devUrl.
+        .nav_policy(nav_policy())
+        // Webview hardening for the main webview (the shell's default policy), with two ViewRight
+        // exceptions. ViewRight owns Ctrl+P and Ctrl+F in JS, so WebView2's built-in accelerator keys
+        // go off (the keydown still reaches the page) and the script leaves Ctrl+P alone. The DOM
+        // script runs in the top frame only: the HTML preview iframe keeps its native context menu
+        // (the "View source" / link items of `context_menu.rs`) and its own link handling. The
+        // shell hides the engine menu in the main webview and lets the app's items show.
+        .hardening(Hardening {
+            block_print: false,
+            disable_browser_accelerators: true,
+            ..Hardening::default()
         })
+        .hardening_script(HardeningScript::TopFrameOnly)
         // Decision D2: DevTools only for the opened HTML document, in its own content window that no
         // capability names. The main webview is never inspectable (the shell denies it natively).
         .devtools_policy(DevToolsPolicy::ContentOnly)
@@ -337,8 +365,10 @@ pub fn run() {
     {
         shell = shell.on_second_instance(app_lifecycle::on_second_instance);
     }
-    builder = builder.plugin(shell.build().lifecycle_plugin());
-    builder = builder.plugin(external_navigation::plugin());
+    // The app creates its own windows (config windows, print preview, the HTML DevTools content
+    // window), so the shell restores no window state and shows no window on ready, but keeps JS
+    // hardening and the navigation policy on every webview, the content window included.
+    builder = builder.plugin(shell.build().host_windows_plugin());
     // rightkit-qa in-app control server: inert unless the launcher sets RIGHTKIT_CONTROL_SERVICE,
     // and compiled out of every build without the `qa-native` feature.
     #[cfg(feature = "qa-native")]
@@ -617,5 +647,63 @@ fn handle_drag_drop(app: &tauri::AppHandle, window: &Window, drag: &DragDropEven
             let payload = brokered_native_drop_payload(&broker, paths, *position, scale_factor);
             let _ = app.emit("native-drop", payload);
         }
+    }
+}
+
+#[cfg(test)]
+mod nav_policy_tests {
+    use super::nav_policy;
+    use rightkit_tauri_shell::nav::NavDecision;
+    use tauri::Url;
+
+    fn decide(url: &str) -> NavDecision {
+        nav_policy().decide(&Url::parse(url).expect("test url"))
+    }
+
+    #[test]
+    fn broker_links_from_the_html_preview_open_externally_and_never_navigate() {
+        assert_eq!(
+            decide("https://open.viewright.invalid/?target=https%3A%2F%2Fexample.com%2Fa"),
+            NavDecision::External {
+                url: "https://example.com/a".to_string()
+            }
+        );
+        assert_eq!(
+            decide("https://open.viewright.invalid/?target=mailto%3Aa%40example.com"),
+            NavDecision::External {
+                url: "mailto:a@example.com".to_string()
+            }
+        );
+        assert_eq!(
+            decide("https://open.viewright.invalid/?target=javascript%3Aalert(1)"),
+            NavDecision::Block
+        );
+        assert_eq!(
+            decide("https://open.viewright.invalid/?target=file%3A%2F%2F%2Fc%3A%2Fx"),
+            NavDecision::Block
+        );
+        assert_eq!(decide("https://open.viewright.invalid/"), NavDecision::Block);
+    }
+
+    #[test]
+    fn the_preview_origin_and_the_app_bundle_load_in_place() {
+        assert_eq!(
+            decide("http://viewright-preview.localhost/token"),
+            NavDecision::Allow
+        );
+        assert_eq!(decide("http://tauri.localhost/index.html"), NavDecision::Allow);
+        assert_eq!(decide("tauri://localhost/index.html"), NavDecision::Allow);
+    }
+
+    #[test]
+    fn other_web_links_leave_for_the_system_handler_and_other_schemes_are_refused() {
+        assert_eq!(
+            decide("https://example.com/page"),
+            NavDecision::External {
+                url: "https://example.com/page".to_string()
+            }
+        );
+        assert_eq!(decide("file:///c:/secret.txt"), NavDecision::Block);
+        assert_eq!(decide("javascript:alert(1)"), NavDecision::Block);
     }
 }

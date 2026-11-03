@@ -1,5 +1,5 @@
-//! Windows/WebView2: ViewRight's native context-menu items for its HTML previews, plus the two
-//! window-level WebView2 switches the shell has no counterpart for.
+//! Windows/WebView2: ViewRight's native context-menu items for its HTML previews, plus the
+//! new-window routing the shell has no counterpart for.
 //!
 //! * The preview-menu graft goes through the shell's composed handler
 //!   (`rightkit_tauri_shell::webview2_menu`, 0.5.0): the shell owns the single native
@@ -11,8 +11,13 @@
 //!   in browser" are added on links; "View source" is added on the editable previews only (the
 //!   frontend reveals the element the in-iframe bridge captured on right-click). ViewRight's own UI
 //!   is never touched.
-//! * [`disable_browser_accelerator_keys`] and [`route_new_windows_to_tabs`] stay local, see
-//!   `docs/rightkit-exceptions/M1.md` (`m1-context-menu`).
+//! * [`route_new_windows_to_tabs`] stays local, see `docs/rightkit-exceptions/M1.md`
+//!   (`m1-context-menu`).
+//! * The shell's webview hardening is on (`lib.rs`, `host_windows_plugin`). It hides the engine menu in
+//!   the main webview and lets this graft's items show; its DOM script runs in the top frame only, so
+//!   the preview iframe's right-click reaches the native menu and the in-iframe bridge. Browser
+//!   accelerator keys are turned off by `Hardening::disable_browser_accelerators`, which replaced the
+//!   local switch that used to live here.
 
 use rightkit_tauri_shell::webview2_menu::{
     classify_frame, install_context_menu, is_http_url, ContextMenuConfig, CustomItem, FrameKind,
@@ -79,35 +84,6 @@ fn preview_menu(app: tauri::AppHandle) -> ContextMenuConfig {
         )
 }
 
-/// Disable WebView2's built-in browser accelerator keys (Ctrl+R / F5 reload, Ctrl+P, Ctrl+F, F7, …).
-/// ViewRight is an app, not a browser — it owns these shortcuts in JS. The engine handles these
-/// accelerators BELOW page JS, so a JS `preventDefault()` cannot stop the native reload; Ctrl+R/F5
-/// were reloading the whole app (blowing away open tabs). With this off, the keydown still reaches
-/// the page (VR's own refresh/find/print handlers fire), but the engine no longer acts on it.
-///
-/// The shell's `Hardening::disable_browser_accelerators` does the same call, but only inside the
-/// shell's webview hardening, which ViewRight does not install (it uses the lifecycle plugin).
-#[cfg(target_os = "windows")]
-pub fn disable_browser_accelerator_keys(window: &tauri::WebviewWindow) {
-    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings3;
-    use windows::core::Interface;
-
-    let _ = window.with_webview(|webview| unsafe {
-        let Ok(core) = webview.controller().CoreWebView2() else {
-            return;
-        };
-        let Ok(settings) = core.Settings() else {
-            return;
-        };
-        if let Ok(s3) = settings.cast::<ICoreWebView2Settings3>() {
-            let _ = s3.SetAreBrowserAcceleratorKeysEnabled(false);
-        }
-    });
-}
-
-#[cfg(not(target_os = "windows"))]
-pub fn disable_browser_accelerator_keys(_window: &tauri::WebviewWindow) {}
-
 /// Route new-window requests — `target="_blank"`, middle-click, and the native "open in new window"
 /// menu item — to match ViewRight's link policy instead of letting WebView2 spawn a detached window:
 /// http(s) URLs become VR web tabs (`viewright:open-url`). Explicit browser escape lives in the
@@ -146,13 +122,11 @@ pub fn route_new_windows_to_tabs(window: &tauri::WebviewWindow, app: tauri::AppH
 #[cfg(not(target_os = "windows"))]
 pub fn route_new_windows_to_tabs(_window: &tauri::WebviewWindow, _app: tauri::AppHandle) {}
 
-/// One entry point for `lib.rs`: the preview context menu, the browser-accelerator switch and the
-/// new-window routing, for one window. No-op off Windows.
+/// One entry point for `lib.rs`: the preview context menu and the new-window routing, for one window. No-op off Windows.
 pub fn install(window: &tauri::WebviewWindow, app: tauri::AppHandle) {
     if let Err(error) = install_context_menu(window, preview_menu(app.clone())) {
         eprintln!("ViewRight: preview context menu not installed ({error})");
     }
-    disable_browser_accelerator_keys(window);
     route_new_windows_to_tabs(window, app);
 }
 
