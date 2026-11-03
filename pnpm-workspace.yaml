@@ -71,6 +71,7 @@ trustPolicy: no-downgrade
 # rightkit#791 (Adrian 2026-10-19): exact first-party @rightkit versions published without provenance.
 # Bump this list with each RightKit npm publish. No ranges, no wildcards.
 trustPolicyExclude:
+  - '@rightkit/release@0.6.40'
   - '@rightkit/release@0.6.39'
   - '@rightkit/release@0.6.38'
   - '@rightkit/release@0.6.36'
