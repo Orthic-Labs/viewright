@@ -21,6 +21,7 @@ use std::time::Duration;
 
 use rightkit_credentials::{Config, GuardMode, Namespace, Store};
 use rightkit_device::{credentials::CredentialStore, DeviceService};
+use rightkit_license::suite_api::LICENSE_PUBLIC_KEY;
 use rightkit_license::{
     DeviceIdError, DeviceIdSource, LicenseClient, LicenseClientConfig, LicenseRequirement,
     LicenseSetup, UpdateAuthConfig, UpdateAuthProvider,
@@ -55,12 +56,6 @@ const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 const UPDATE_TIMEOUT: Duration = Duration::from_secs(30);
 /// The only window that manages the licence or the update flow.
 const WINDOWS: [&str; 1] = ["main"];
-
-/// Ed25519 public key of the licence server (the same bytes the previous native code held).
-const LICENSE_PUBKEY: [u8; 32] = [
-    115, 7, 50, 136, 83, 85, 196, 64, 12, 17, 85, 146, 164, 44, 145, 184, 176, 39, 125, 70, 12,
-    178, 181, 213, 156, 30, 40, 21, 167, 77, 93, 34,
-];
 
 /// Whether this process keeps its credentials in the published in-memory store instead of the OS
 /// credential store (`rightkit_credentials::GuardMode::Memory`).
@@ -186,7 +181,7 @@ fn client_config() -> Result<LicenseClientConfig, String> {
         APP_KEY,
         LICENSE_HOST,
         APP_VERSION,
-        LICENSE_PUBKEY,
+        LICENSE_PUBLIC_KEY,
         record_store,
         license_dir()?,
     )
