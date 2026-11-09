@@ -1,0 +1,7 @@
+{
+  "allow": "build-test-publish",
+  "repository": "bogusyogi/viewright",
+  "grantedBy": "Adrian D'Souza",
+  "grantedOn": "2026-11-09",
+  "reason": "Adrian, 2026-11-09: \"Yes, add and push\". Lets the pre-push gate compile and scan viewright's Rust units through the broker; without it every push is refused."
+}
