@@ -8,7 +8,7 @@ version = 2
 unmaintained = "workspace"
 yanked = "deny"
 ignore = [
-  { id = "RUSTSEC-2024-0429", reason = "glib arrives only through tauri's Linux/BSD-gated GTK dependency; release targets are Windows and macOS only. Invalidated the moment any GTK (Linux or BSD) target ships." },
+  { id = "RUSTSEC-2026-0372", reason = "zvariant_derive (unmaintained, no patched version) arrives only through zbus <- secret-service <- rightkit-credentials, a Linux-only target dependency; release targets are Windows and macOS only. Adrian approved 2026-11-09 (Yes, fix them). Invalidated the moment a Linux target ships, or when rightkit-credentials moves to zbus 6." },
 ]
 
 [licenses]
