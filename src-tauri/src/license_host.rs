@@ -6,7 +6,7 @@
 //! machine. This module supplies only what the packages cannot know (docs/rightkit-exceptions/M11.md):
 //!
 //! * the device id source over ViewRight's keychain slot,
-//! * the keychain namespaces, the licence public key and the updater public key,
+//! * the keychain namespaces and the updater public key (the licence host and key come from the Right Suite contract),
 //! * when the published in-memory credential guard applies (debug and test builds).
 //!
 //! The update hosts, the artifact path, the updater feed and the release-status URL are not
@@ -40,7 +40,6 @@ const CLOCK_SERVICE: &str = "cc.viewright.license-clock";
 const CLOCK_ACCOUNT: &str = "highest-seen-unix";
 
 const APP_KEY: &str = "viewright";
-const LICENSE_HOST: &str = "viewright.cc";
 /// The app version the licence endpoints receive. `package.json`, `tauri.conf.json` and this crate
 /// carry one version (checked by `tests::version_matches_tauri_conf`), and the renderer SDK sent
 /// the same string (`__APP_VERSION__`).
@@ -55,12 +54,6 @@ const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 const UPDATE_TIMEOUT: Duration = Duration::from_secs(30);
 /// The only window that manages the licence or the update flow.
 const WINDOWS: [&str; 1] = ["main"];
-
-/// Ed25519 public key of the licence server (the same bytes the previous native code held).
-const LICENSE_PUBKEY: [u8; 32] = [
-    115, 7, 50, 136, 83, 85, 196, 64, 12, 17, 85, 146, 164, 44, 145, 184, 176, 39, 125, 70, 12,
-    178, 181, 213, 156, 30, 40, 21, 167, 77, 93, 34,
-];
 
 /// The credential store for one frozen ViewRight service name. Windows items keep the
 /// `{account}.{service}` target the previous `keyring` backend wrote, so existing entries read in
@@ -141,22 +134,16 @@ fn update_policy() -> Result<UpdatePolicy, String> {
 fn client_config() -> Result<LicenseClientConfig, String> {
     let record_store = license_store(RECORD_SERVICE)?;
     let clock_store = license_store(CLOCK_SERVICE)?;
-    LicenseClientConfig::new(
-        APP_KEY,
-        LICENSE_HOST,
-        APP_VERSION,
-        LICENSE_PUBKEY,
-        record_store,
-        license_dir()?,
-    )
-    .map(|config| {
-        config
-            .with_account(RECORD_ACCOUNT)
-            // The existing ledger item and codec, so anchors survive the move and an older build
-            // still reads it.
-            .with_credential_clock(clock_store, CLOCK_ACCOUNT)
-    })
-    .map_err(|error| format!("licence client configuration refused: {error:?}"))
+    // The licence host and the licence public key come from the Right Suite API contract.
+    LicenseClientConfig::suite(APP_KEY, APP_VERSION, record_store, license_dir()?)
+        .map(|config| {
+            config
+                .with_account(RECORD_ACCOUNT)
+                // The existing ledger item and codec, so anchors survive the move and an older build
+                // still reads it.
+                .with_credential_clock(clock_store, CLOCK_ACCOUNT)
+        })
+        .map_err(|error| format!("licence client configuration refused: {error:?}"))
 }
 
 fn update_auth_config() -> Result<UpdateAuthConfig, String> {
