@@ -11,7 +11,7 @@ import {
   type DiagnosticEntry,
   type DiagnosticInput,
 } from "@rightkit/logs";
-import { createViewRightTauriClient } from "@rightkit/tauri";
+import { createRightKitTauriClient, standardRightKitDeviceGetOrCreate } from "@rightkit/tauri";
 import { invoke } from "@tauri-apps/api/core";
 
 // Static call-site labels. The recorder drops any label not listed here, and a label must never be
@@ -163,7 +163,7 @@ const sharedLogs = createLogsClient({
 
 // The suite's native command contract (window host, M1): the durable bundle is read through the
 // shared typed client, not a local command name.
-const native = createViewRightTauriClient({ invoke });
+const native = createRightKitTauriClient({ invoke, deviceGetOrCreate: standardRightKitDeviceGetOrCreate });
 
 /**
  * Keep the cached privacy toggle in step with the settings context. The settings provider persists

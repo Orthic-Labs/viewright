@@ -97,8 +97,8 @@ importers:
         specifier: 0.6.5
         version: 0.6.5(@rightkit/legal-ui@0.4.2(react@19.3.0))(@rightkit/react-shell@0.7.4(@rightkit/platform-ui@0.4.1(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)
       '@rightkit/pdf-ui':
-        specifier: 0.2.0
-        version: 0.2.0(react@19.3.0)
+        specifier: 0.3.0
+        version: 0.3.0(react@19.3.0)
       '@rightkit/platform-ui':
         specifier: 0.4.1
         version: 0.4.1(react@19.3.0)
@@ -109,8 +109,8 @@ importers:
         specifier: 0.7.2
         version: 0.7.2(@rightkit/app-update@0.4.4(react@19.3.0))(@rightkit/license@0.3.2)(@rightkit/logs@0.1.6)(@rightkit/react-shell@0.7.4(@rightkit/platform-ui@0.4.1(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@rightkit/theme@0.3.3)(react@19.3.0)
       '@rightkit/tauri':
-        specifier: 0.3.0
-        version: 0.3.0(@rightkit/app-update@0.4.4(react@19.3.0))
+        specifier: 0.4.2
+        version: 0.4.2(@rightkit/app-update@0.4.4(react@19.3.0))
       '@rightkit/tauri-shell':
         specifier: 0.1.4
         version: 0.1.4
@@ -236,8 +236,8 @@ importers:
         specifier: ^2.5.15
         version: 2.5.15
       '@rightkit/qa':
-        specifier: 0.6.1
-        version: 0.6.1
+        specifier: 0.7.0
+        version: 0.7.0
       '@rightkit/qa-chrome':
         specifier: 0.1.12
         version: 0.1.12
@@ -1440,8 +1440,8 @@ packages:
     engines: {node: '>=26.8.0'}
     hasBin: true
 
-  '@rightkit/pdf-ui@0.2.0':
-    resolution: {integrity: sha512-Vn9vy10/xTDPDtIktT5Ing91dka5W0u9i//NjdnSSolWY2ziORYFR0+wNsM2x78OhOpXS2kwAIyhG8YnhWmpAw==}
+  '@rightkit/pdf-ui@0.3.0':
+    resolution: {integrity: sha512-N0Bk9GrO6+rS+bWlLO7vrUb1IdI4+uJK5MYLJt1lJvVwhvRH0KbomInq2mZ7ftUruxWxMqgVFR3XECQpcucqUA==}
     peerDependencies:
       react: '>=18 <21'
 
@@ -1454,16 +1454,12 @@ packages:
       '@tauri-apps/plugin-os':
         optional: true
 
-  '@rightkit/qa-chrome@0.1.11':
-    resolution: {integrity: sha512-FLW5wZvF3sjoRTsdYsBtD8lGr+eobVxygyO2skzKu3312B4JZW7kM5qjezcsRUKMReKgSi8tavopCW1o4hxZ0w==}
-    hasBin: true
-
   '@rightkit/qa-chrome@0.1.12':
     resolution: {integrity: sha512-ZyjFSo3duHHLkshk40kvFYNJq6jwz5lcMEIL+TQsepHKh9Oz1mQ6uiybQTtJX64/bULtd7X4zA5kYYkWmaOI5w==}
     hasBin: true
 
-  '@rightkit/qa@0.6.1':
-    resolution: {integrity: sha512-3UZpXnNoVAmIWDcx2BSaBy0LlkRWL1BPORGVpbsnlfJrI4gyqTzpYVUM3nAYsi4XOqYtJG8ZnKrF33GWp/KX+Q==}
+  '@rightkit/qa@0.7.0':
+    resolution: {integrity: sha512-544irDx0UiecrTnUyvWg4HeSoDnxK9DBX7WZoYFuheT446k9yF0uYCgQwi/fkLS3CRQSbloqYVudv4fz4S/EJg==}
     hasBin: true
 
   '@rightkit/react-shell@0.7.4':
@@ -1503,8 +1499,8 @@ packages:
   '@rightkit/tauri-shell@0.1.4':
     resolution: {integrity: sha512-rWosCiXfJI5KK1E41v40BHvQnxAaVdnldPeufxYCW3AO9gsmF9k4k+bRqpQAFbixencjWKaVXuFzHnf4xaMi3g==}
 
-  '@rightkit/tauri@0.3.0':
-    resolution: {integrity: sha512-sa1WmSwyO5gidyj5RaiY613Q2NrTyYNVTk+sArVqBKuh/uekI3A7OYvtO4k0A3PJ1lazoaud52PlzAWnzLTwjA==}
+  '@rightkit/tauri@0.4.2':
+    resolution: {integrity: sha512-UgTDt7LUYbH73HsA+YESzSSrz98iVYAPbTFllHO4gf9FUWGq6wT6gVFV21dEKK96KIUbCMg5dNfn2XFRWkCPHw==}
     peerDependencies:
       '@rightkit/app-update': '>=0.2.5 <0.5'
       '@tauri-apps/plugin-dialog': ^2.0.0
@@ -4940,7 +4936,7 @@ snapshots:
       '@rightkit/ci': 0.3.2
       smol-toml: 1.9.1
 
-  '@rightkit/pdf-ui@0.2.0(react@19.3.0)':
+  '@rightkit/pdf-ui@0.3.0(react@19.3.0)':
     dependencies:
       pdfjs-dist: 6.4.299(patch_hash=e4b32269b3684dd2c7929199cff96ff17cc492673274085201c94394661d2460)
       react: 19.3.0
@@ -4949,13 +4945,11 @@ snapshots:
     dependencies:
       react: 19.3.0
 
-  '@rightkit/qa-chrome@0.1.11': {}
-
   '@rightkit/qa-chrome@0.1.12': {}
 
-  '@rightkit/qa@0.6.1':
+  '@rightkit/qa@0.7.0':
     dependencies:
-      '@rightkit/qa-chrome': 0.1.11
+      '@rightkit/qa-chrome': 0.1.12
 
   '@rightkit/react-shell@0.7.4(@rightkit/platform-ui@0.4.1(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
@@ -4981,7 +4975,7 @@ snapshots:
 
   '@rightkit/tauri-shell@0.1.4': {}
 
-  '@rightkit/tauri@0.3.0(@rightkit/app-update@0.4.4(react@19.3.0))':
+  '@rightkit/tauri@0.4.2(@rightkit/app-update@0.4.4(react@19.3.0))':
     dependencies:
       '@rightkit/app-update': 0.4.4(react@19.3.0)
       '@rightkit/logs': 0.1.6
