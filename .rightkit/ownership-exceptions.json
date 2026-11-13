@@ -41,16 +41,6 @@
       "expires": "2026-11-30"
     },
     {
-      "capability": "desktop-qa",
-      "package": "rightkit-qa",
-      "path": "src-tauri/qa-e2e/tests/common/mod.rs",
-      "reason": "accept_legal_gate: completes the @rightkit/legal-ui first-run gate through the real UI; rightkit-qa 0.9.0 has no legal-gate helper. The scroll and path-suffix click helpers in the same file are ViewRight QA code for its virtualized tree and are not part of this entry. See docs/rightkit-exceptions/M20.md#b1-legal-gate.",
-      "owner": "viewright",
-      "date": "2026-10-19",
-      "issue": "bogusyogi/rightkit#1057",
-      "expires": "2026-11-30"
-    },
-    {
       "capability": "qa-evidence",
       "package": "@rightkit/qa",
       "path": "scripts/qa-browser-functional-helpers.mjs",
