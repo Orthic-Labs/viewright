@@ -320,6 +320,10 @@ pub fn run() {
         shell = shell
             .on_second_instance(|app, argv, cwd| app_lifecycle::on_second_instance(app, argv, cwd));
     }
+    #[cfg(target_os = "macos")]
+    {
+        shell = shell.menu(native_menu::spec());
+    }
     builder = builder.plugin(shell.build().lifecycle_plugin());
     builder = builder.plugin(external_navigation::plugin());
     // rightkit-qa in-app control server: inert unless the launcher sets RIGHTKIT_CONTROL_SERVICE,
@@ -488,7 +492,6 @@ pub fn run() {
                 commands::file_associations::spec(&app.config().identifier),
             )
             .map_err(|error| error.to_string())?;
-            native_menu::install(app.handle())?;
             // Graft a "View source" item onto WebView2's native context menu (Windows) for the
             // interactive preview iframe, so native Inspect + VR's source-jump share one menu.
             let handle = app.handle().clone();

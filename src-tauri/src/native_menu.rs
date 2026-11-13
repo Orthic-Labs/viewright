@@ -1,12 +1,9 @@
 //! ViewRight's macOS menu bar, its click routing and its document-command state.
 //!
-//! Restored app code (rightkit#386, deferred to the later M1 phase): the published
-//! `rightkit-tauri-shell` 0.4.0 `menu` module builds only App / Edit / View / Window / Help from
-//! plain items. It has no check items, no submenus, no per-item enabled/checked state, no role
-//! overrides (Undo, Redo, Quit) and no `rk_shell_set_menu_state`, so the menu stays here exactly as
-//! it was before the port (`git show HEAD:src-tauri/src/lib.rs`, lines 98-178 and 490-650).
+//! The menu itself is a `rightkit_tauri_shell::MenuSpec` the shell builds (macOS only; Windows keeps
+//! its in-window menus); this module owns the items, their click routing and their document state.
 //!
-//! * [`install`] builds the menu and sets it on the app (macOS only; Windows keeps its in-window menus).
+//! * [`spec`] declares the menu bar for `Shell::builder().menu(..)`.
 //! * [`on_menu_event`] routes a click (`vr-key:` replays a keystroke, `vr-event:` fires a window
 //!   event, `vr-cmd:` raises a menu command, Undo/Redo/Quit are app-routed).
 //! * [`set_native_menu_state`] enables and ticks the `vr-cmd:` items for the active document.
@@ -125,174 +122,136 @@ pub fn set_native_menu_state(app: tauri::AppHandle, enabled: Vec<String>, checke
     }
 }
 
-/// macOS: build a standard menu bar so Cmd+H (Hide), Cmd+Q (Quit), Cmd+M (Minimize), and the Edit
-/// menu shortcuts (Cmd+Z undo, Cmd+C copy, etc.) work natively. ViewRight, File, Edit (with Find),
-/// View, Format, Insert, Window. Every app command is a native item with its usual shortcut.
-/// `vr-key:` items replay the same keystroke the web shortcut layer already handles, so behaviour,
-/// focus guards and per-format routing stay in one place (useGlobalShortcuts). `vr-cmd:` items are
-/// document commands: they start disabled and the active document enables (and ticks) the ones
-/// that apply through [`set_native_menu_state`].
+/// macOS: the menu bar, declared for the shell to build so Cmd+H (Hide), Cmd+Q (Quit), Cmd+M
+/// (Minimize), and the Edit menu shortcuts (Cmd+Z undo, Cmd+C copy, etc.) work natively:
+/// ViewRight, File, Edit (with Find), View, Format, Insert, Window. Every app command is a native
+/// item with its usual shortcut. `vr-key:` items replay the same keystroke the web shortcut layer
+/// already handles, so behaviour, focus guards and per-format routing stay in one place
+/// (useGlobalShortcuts). `vr-cmd:` items are document commands: they start disabled and the active
+/// document enables (and ticks) the ones that apply through [`set_native_menu_state`]. Clicks reach
+/// [`on_menu_event`]. Windows keeps its in-window menus: only macOS passes this spec to the shell.
 #[cfg(target_os = "macos")]
-pub fn install(app: &tauri::AppHandle) -> tauri::Result<()> {
-    use tauri::menu::{CheckMenuItemBuilder, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
-    let handle = app;
-    let app_menu = SubmenuBuilder::new(handle, "ViewRight")
-        .item(
-            &MenuItemBuilder::with_id("vr-event:open-settings", "Settings…")
-                .accelerator("CmdOrCtrl+,")
-                .build(handle)?,
-        )
-        .separator()
-        .hide()
-        .hide_others()
-        .show_all()
-        .separator()
-        .item(
-            &MenuItemBuilder::with_id("application-quit", "Quit ViewRight")
-                .accelerator("CmdOrCtrl+Q")
-                .build(handle)?,
-        )
-        .build()?;
+pub fn spec() -> rightkit_tauri_shell::MenuSpec {
+    use rightkit_tauri_shell::{
+        BuiltinItem, BuiltinMenu, MenuEntry, MenuGroup, MenuOverride, MenuPlacement, MenuSlot,
+        MenuSpec, OverrideRole,
+    };
     let key = |id: &str, label: &str, accel: Option<&str>| {
-        let mut item = MenuItemBuilder::with_id(format!("vr-key:{id}"), label);
-        if let Some(accel) = accel {
-            item = item.accelerator(accel);
+        let id = format!("vr-key:{id}");
+        match accel {
+            Some(accel) => MenuEntry::accel(&id, label, accel),
+            None => MenuEntry::item(&id, label),
         }
-        item.build(handle)
     };
-    let cmd = |id: &str, label: &str| {
-        MenuItemBuilder::with_id(format!("vr-cmd:{id}"), label)
-            .enabled(false)
-            .build(handle)
-    };
-    let check = |id: &str, label: &str| {
-        CheckMenuItemBuilder::with_id(format!("vr-cmd:{id}"), label)
-            .enabled(false)
-            .checked(false)
-            .build(handle)
-    };
-    let file_menu = SubmenuBuilder::new(handle, "File")
-        .item(&key("meta+n", "New", Some("CmdOrCtrl+N"))?)
-        .item(&key("meta+o", "Open…", Some("CmdOrCtrl+O"))?)
-        .item(&key(
+    let cmd = |id: &str, label: &str| MenuEntry::item(&format!("vr-cmd:{id}"), label).disabled();
+    let check =
+        |id: &str, label: &str| MenuEntry::check(&format!("vr-cmd:{id}"), label, false).disabled();
+    let sep = || MenuEntry::Separator;
+    let file = vec![
+        key("meta+n", "New", Some("CmdOrCtrl+N")),
+        key("meta+o", "Open…", Some("CmdOrCtrl+O")),
+        key(
             "meta+shift+t",
             "Reopen Closed Document",
             Some("CmdOrCtrl+Shift+T"),
-        )?)
-        .separator()
-        .item(&key("meta+w", "Close", Some("CmdOrCtrl+W"))?)
-        .item(&key("meta+s", "Save", Some("CmdOrCtrl+S"))?)
-        .item(&key("meta+shift+s", "Save As…", Some("CmdOrCtrl+Shift+S"))?)
-        .item(&cmd("edit-image-external", "Edit Image Externally…")?)
-        .separator()
-        .item(&cmd("page-setup", "Page Setup…")?)
-        .item(&key("meta+p", "Print…", Some("CmdOrCtrl+P"))?)
-        .build()?;
-    let find_menu = SubmenuBuilder::new(handle, "Find")
-        .item(&key("meta+f", "Find…", Some("CmdOrCtrl+F"))?)
-        // Cmd+H is Hide on macOS, so Replace keeps its web Ctrl+H route without a key equivalent.
-        .item(&key("ctrl+h", "Find and Replace…", None)?)
-        .item(&key("meta+g", "Find Next", Some("CmdOrCtrl+G"))?)
-        .item(&key(
-            "meta+shift+g",
-            "Find Previous",
-            Some("CmdOrCtrl+Shift+G"),
-        )?)
-        .build()?;
-    let edit_menu = SubmenuBuilder::new(handle, "Edit")
-        .item(
-            &MenuItemBuilder::with_id("editor-undo", "Undo")
-                .accelerator("CmdOrCtrl+Z")
-                .build(handle)?,
-        )
-        .item(
-            &MenuItemBuilder::with_id("editor-redo", "Redo")
-                .accelerator("CmdOrCtrl+Shift+Z")
-                .build(handle)?,
-        )
-        .separator()
-        .cut()
-        .copy()
-        .paste()
-        .select_all()
-        .separator()
-        .item(&find_menu)
-        .build()?;
-    let view_menu = SubmenuBuilder::new(handle, "View")
-        .item(&key("meta+e", "Toggle Sidebar", Some("CmdOrCtrl+E"))?)
-        .separator()
-        .item(&check("view-interactive", "Interactive")?)
-        .item(&check("view-safe", "Safe")?)
-        .item(&check("view-raw-source", "Raw Markdown Source")?)
-        .item(&check("view-preview", "Preview")?)
-        .item(&check("view-source", "Source")?)
-        .separator()
-        .item(&check("spellcheck", "Spell Check")?)
-        .item(&check("word-wrap", "Word Wrap")?)
-        .separator()
-        .item(&key("meta+0", "Actual Size", Some("CmdOrCtrl+0"))?)
-        .separator()
-        .item(&key(
-            "meta+shift+f",
-            "Focus Mode",
-            Some("CmdOrCtrl+Shift+F"),
-        )?)
-        .item(&key(
+        ),
+        sep(),
+        key("meta+w", "Close", Some("CmdOrCtrl+W")),
+        key("meta+s", "Save", Some("CmdOrCtrl+S")),
+        key("meta+shift+s", "Save As…", Some("CmdOrCtrl+Shift+S")),
+        cmd("edit-image-external", "Edit Image Externally…"),
+        sep(),
+        cmd("page-setup", "Page Setup…"),
+        key("meta+p", "Print…", Some("CmdOrCtrl+P")),
+    ];
+    let find = MenuEntry::submenu(
+        "Find",
+        vec![
+            key("meta+f", "Find…", Some("CmdOrCtrl+F")),
+            // Cmd+H is Hide on macOS, so Replace keeps its web Ctrl+H route without a key equivalent.
+            key("ctrl+h", "Find and Replace…", None),
+            key("meta+g", "Find Next", Some("CmdOrCtrl+G")),
+            key("meta+shift+g", "Find Previous", Some("CmdOrCtrl+Shift+G")),
+        ],
+    );
+    let view = vec![
+        key("meta+e", "Toggle Sidebar", Some("CmdOrCtrl+E")),
+        sep(),
+        check("view-interactive", "Interactive"),
+        check("view-safe", "Safe"),
+        check("view-raw-source", "Raw Markdown Source"),
+        check("view-preview", "Preview"),
+        check("view-source", "Source"),
+        sep(),
+        check("spellcheck", "Spell Check"),
+        check("word-wrap", "Word Wrap"),
+        sep(),
+        key("meta+0", "Actual Size", Some("CmdOrCtrl+0")),
+        sep(),
+        key("meta+shift+f", "Focus Mode", Some("CmdOrCtrl+Shift+F")),
+        key(
             "meta+shift+p",
             "Command Palette…",
             Some("CmdOrCtrl+Shift+P"),
-        )?)
-        .build()?;
-    let format_menu = SubmenuBuilder::new(handle, "Format")
-        .item(&cmd("bold", "Bold")?)
-        .item(&cmd("italic", "Italic")?)
-        .item(&cmd("underline", "Underline")?)
-        .item(&cmd("strikethrough", "Strikethrough")?)
-        .item(&cmd("superscript", "Superscript")?)
-        .item(&cmd("subscript", "Subscript")?)
-        .separator()
-        .item(&cmd("clear-formatting", "Clear Formatting")?)
-        .build()?;
-    let insert_menu = SubmenuBuilder::new(handle, "Insert")
-        .item(&cmd("insert-table", "Table (3 × 3)")?)
-        .item(&cmd("insert-image", "Image…")?)
-        .item(&cmd("insert-link", "Link…")?)
-        .item(&cmd("insert-page-break", "Page Break")?)
-        .item(&cmd("insert-toc", "Table of Contents")?)
-        .build()?;
+        ),
+    ];
+    let format = vec![
+        cmd("bold", "Bold"),
+        cmd("italic", "Italic"),
+        cmd("underline", "Underline"),
+        cmd("strikethrough", "Strikethrough"),
+        cmd("superscript", "Superscript"),
+        cmd("subscript", "Subscript"),
+        sep(),
+        cmd("clear-formatting", "Clear Formatting"),
+    ];
+    let insert = vec![
+        cmd("insert-table", "Table (3 × 3)"),
+        cmd("insert-image", "Image…"),
+        cmd("insert-link", "Link…"),
+        cmd("insert-page-break", "Page Break"),
+        cmd("insert-toc", "Table of Contents"),
+    ];
     // Tab navigation lives in the Window menu next to Minimize. These are `vr-event:` items (the
     // `key()` helper only models single alphanumeric accelerators, and Ctrl+Tab isn't one): firing
     // one dispatches a window-level `viewright:next-tab`/`viewright:prev-tab` event, which
     // useGlobalShortcuts already listens for.
-    let window_menu = SubmenuBuilder::new(handle, "Window")
-        .minimize()
-        .separator()
-        .item(
-            &MenuItemBuilder::with_id("vr-event:next-tab", "Select Next Tab")
-                .accelerator("Ctrl+Tab")
-                .build(handle)?,
-        )
-        .item(
-            &MenuItemBuilder::with_id("vr-event:prev-tab", "Select Previous Tab")
-                .accelerator("Ctrl+Shift+Tab")
-                .build(handle)?,
-        )
-        .build()?;
-    let menu = MenuBuilder::new(handle)
-        .item(&app_menu)
-        .item(&file_menu)
-        .item(&edit_menu)
-        .item(&view_menu)
-        .item(&format_menu)
-        .item(&insert_menu)
-        .item(&window_menu)
-        .build()?;
-    app.set_menu(menu)?;
-    Ok(())
-}
-
-/// Windows keeps its in-window menus: the native menu bar is macOS only.
-#[cfg(not(target_os = "macos"))]
-pub fn install(_app: &tauri::AppHandle) -> tauri::Result<()> {
-    Ok(())
+    let tabs = vec![
+        MenuEntry::accel("vr-event:next-tab", "Select Next Tab", "Ctrl+Tab"),
+        MenuEntry::accel("vr-event:prev-tab", "Select Previous Tab", "Ctrl+Shift+Tab"),
+    ];
+    let mut spec = MenuSpec::default();
+    spec.app_name = "ViewRight".to_string();
+    spec.settings = Some(("vr-event:open-settings".into(), "CmdOrCtrl+,".into()));
+    spec.overrides = vec![
+        MenuOverride::new(OverrideRole::Undo, "editor-undo"),
+        MenuOverride::new(OverrideRole::Redo, "editor-redo"),
+        MenuOverride::new(OverrideRole::Quit, "application-quit"),
+    ];
+    spec.groups = vec![
+        MenuGroup::new("File", file),
+        MenuGroup::new("Format", format),
+        MenuGroup::new("Insert", insert),
+    ];
+    spec.order = vec![
+        MenuSlot::App,
+        MenuSlot::Group("File".into()),
+        MenuSlot::Edit,
+        MenuSlot::View,
+        MenuSlot::Group("Format".into()),
+        MenuSlot::Group("Insert".into()),
+        MenuSlot::Window,
+    ];
+    spec.omit_menus = vec![BuiltinMenu::Help];
+    spec.placements = vec![
+        MenuPlacement::new(BuiltinMenu::App).omitting(&[BuiltinItem::About, BuiltinItem::Services]),
+        MenuPlacement::new(BuiltinMenu::Edit).with_end(vec![find]),
+        MenuPlacement::new(BuiltinMenu::View)
+            .with_start(view)
+            .omitting(&[BuiltinItem::Fullscreen]),
+        MenuPlacement::new(BuiltinMenu::Window)
+            .with_end(tabs)
+            .omitting(&[BuiltinItem::Maximize, BuiltinItem::CloseWindow]),
+    ];
+    spec
 }
