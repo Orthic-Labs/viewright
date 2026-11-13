@@ -1,4 +1,4 @@
-﻿import { browserQaLicenseClient, nativeIpc, openExternal } from "./tauriBridge";
+﻿import { nativeIpc, openExternal } from "./tauriBridge";
 import { createLicenseClient, type LicenseClient } from "@rightkit/license";
 import {
   createPersistedCheckCache,
@@ -69,8 +69,7 @@ for (const legacyKey of ["vr.updateLicense.v1", "vr.deviceId.v1"]) {
 let licenseClientPromise: Promise<LicenseClient> | null = null;
 
 export function getLicenseClient(): Promise<LicenseClient> {
-  licenseClientPromise ??= (async () =>
-    (await browserQaLicenseClient()) ?? createLicenseClient(nativeIpc))();
+  licenseClientPromise ??= Promise.resolve(createLicenseClient(nativeIpc));
   return licenseClientPromise;
 }
 
@@ -83,7 +82,7 @@ function updates(): NativeUpdateClient {
 }
 
 /** Refusals that mean "this licence does not entitle the update" (nudge to the licence panel). */
-const LICENSE_REFUSALS = new Set<UpdateRefusal | "stale" | "consumed">([
+const LICENSE_REFUSALS = new Set<UpdateRefusal | "stale" | "consumed" | "deferred">([
   "notLicensed",
   "expired",
   "revoked",

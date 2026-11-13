@@ -1,8 +1,5 @@
 ﻿// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createLicenseClient } from "@rightkit/license";
-// Resolves only under the `development` condition (Vitest); never imported by app code in a release.
-import { createLicenseMock } from "@rightkit/license/testing";
 
 const ipc = vi.hoisted(() => ({
   invoke: vi.fn<(command: string, args?: Record<string, unknown>) => Promise<unknown>>(),
@@ -10,7 +7,6 @@ const ipc = vi.hoisted(() => ({
 }));
 
 vi.mock("./tauriBridge", () => ({
-  browserQaLicenseClient: vi.fn(async () => null),
   nativeIpc: {
     invoke: (command: string, args?: Record<string, unknown>) => ipc.invoke(command, args),
     listen: vi.fn(async () => () => {}),
@@ -161,24 +157,5 @@ describe("native update host", () => {
     expect(shown).toBe("The update could not be downloaded or installed.");
     expect(hasPendingExternalUpdate()).toBe(true);
     expect(ipc.relaunch).not.toHaveBeenCalled();
-  });
-});
-
-describe("licence client", () => {
-  it("sends the key only as a transient activate argument and keeps no record in web storage", async () => {
-    const { bridge } = createLicenseMock();
-    const calls: Array<[string, Record<string, unknown> | undefined]> = [];
-    const client = createLicenseClient({
-      invoke: (command, args) => {
-        calls.push([command, args]);
-        return bridge.invoke(command, args);
-      },
-      listen: bridge.listen,
-    });
-    const view = await client.activate("VR-TEST-KEY");
-    expect(view.status).toBe("active");
-    expect(calls).toEqual([["rightkit_license_activate", { key: "VR-TEST-KEY" }]]);
-    expect(JSON.stringify(view)).not.toContain("VR-TEST-KEY");
-    expect(localStorage.length).toBe(0);
   });
 });

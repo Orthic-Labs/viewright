@@ -46,7 +46,6 @@ vi.mock("../state/tauriBridge", () => ({
     }),
     listen: vi.fn(async () => () => {}),
   },
-  browserQaLicenseClient: vi.fn(async () => null),
   editImageExternal: vi.fn(async () => {}),
   printCurrentWebview: vi.fn(async () => true),
   saveSession: vi.fn(async () => {}),

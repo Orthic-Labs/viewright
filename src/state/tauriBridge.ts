@@ -6,7 +6,6 @@ import {
   type LoadedDocument,
   type ViewMeta,
 } from "../documents/types";
-import type { LicenseClient } from "@rightkit/license";
 import { isTauri } from "@rightkit/platform-ui";
 import { createShell, type AssociationGroupStatus, type Shell } from "@rightkit/tauri-shell";
 
@@ -17,7 +16,6 @@ const loadQaFixtures = () => import("./browserQa");
 const loadQaText = () => import("./browserQaText");
 const loadQaDocx = () => import("./browserQaDocx");
 const loadQaPdf = () => import("./browserQaPdf");
-const loadQaLicense = () => import("./browserQaLicense");
 
 /** True when running inside the Tauri webview (vs. plain `vite dev` in a browser). */
 const inTauri = isTauri;
@@ -80,16 +78,6 @@ async function listen<T>(
  * update Bearer; the webview only sends commands and receives validated display views.
  */
 export const nativeIpc = { invoke, listen };
-
-/**
- * Browser-QA licence client (`@rightkit/license/testing`, in-memory, no network). Returns null
- * outside browser QA, so the caller uses the native client. The `testing` export resolves only
- * under the `development` condition and the call site folds to `false` in a release build.
- */
-export async function browserQaLicenseClient(): Promise<LicenseClient | null> {
-  if (BROWSER_QA_BUILD && isBrowserQaMode()) return (await loadQaLicense()).qaLicenseClient();
-  return null;
-}
 
 /** Classified shape every bridge caller can rely on. `code` matches the Rust `ViewRightError`
  *  variant in snake_case (e.g. "broker_denied", "file_not_found"), or "unknown" when the rejection
