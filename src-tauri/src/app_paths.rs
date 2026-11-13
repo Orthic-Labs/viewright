@@ -191,7 +191,7 @@ pub(crate) fn home_dir() -> Option<PathBuf> {
     let storage = storage().as_ref().ok()?;
     match &storage.home {
         Some(home) => Some(home.clone()),
-        None => dirs::home_dir(),
+        None => rightkit_fs::app_dirs::user_dirs::home(),
     }
 }
 
