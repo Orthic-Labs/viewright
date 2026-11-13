@@ -1,50 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   SettingRow,
   SettingsGroup,
   licenseSection,
-  type LicenseClientLike,
   type LicenseLabels,
 } from "@rightkit/settings-ui";
-import { LicenseClientError, isLicensed, isPro, licenseMessage, type LicenseView } from "@rightkit/license";
+import { LicenseClientError, isLicensed, isPro, licenseMessage, type LicenseClient, type LicenseView } from "@rightkit/license";
 import { openExternal } from "../../state/tauriBridge";
 import { UPDATE_LICENSE_URL, getLicenseClient } from "../../state/updateLicense";
 import { PublishedLicense } from "../publishedSections";
-
-/** Fields the published section displays; a native change that alters none of them needs no re-read. */
-const signature = (v: LicenseView) =>
-  [v.mode, v.status, v.lifecycle, v.revisionState, v.kind, v.tier, v.validUntil, v.confirmationDueAt, v.staleSince, v.message]
-    .map(String)
-    .join("|");
-
-/**
- * LicenseClientLike over the native client. Retained app code: the published section needs a
- * synchronous client and `getLicenseClient()` is async; the key is trimmed here because the package
- * passes the pasted text through untrimmed; the first read is memoised behind a loading gate. The key is only ever a
- * transient command argument.
- */
-function createLicenseClientLike(): LicenseClientLike {
-  const firstRead = async (): Promise<LicenseView> => {
-    const client = await getLicenseClient();
-    return client.status();
-  };
-  let first: Promise<LicenseView> | null = null;
-  let firstDone = false;
-  return {
-    status: async () => {
-      if (!firstDone) {
-        first ??= firstRead().finally(() => {
-          firstDone = true;
-        });
-        return first;
-      }
-      return (await getLicenseClient()).status();
-    },
-    activate: async (key) => (await getLicenseClient()).activate(key.trim()),
-    deactivate: async () => (await getLicenseClient()).deactivate(),
-    refresh: async () => (await getLicenseClient()).refresh(),
-  };
-}
 
 /** Kind badges stay neutral; the "updates" claims below depend on the view's entitlement. */
 const KIND = { trial: "Trial", term: "Term", lifetime: "Lifetime" } as const;
@@ -92,39 +56,33 @@ function licenseLabels(pro: boolean): LicenseLabels {
 
 /**
  * ViewRight's update-license block: the published `licenseSection()` (`@rightkit/settings-ui` 0.7.0)
- * over the native licence client. App-owned remainder, each piece with its reason:
- * the lazy client above, the Disabled-build notice, the loading gate (the package shows "Free"
- * until its first read settles), the non-Pro notice (the package marks any active licence as
- * licensed), the cross-window re-read on native change events (the package only reads on mount),
- * and the label map. The webview holds no key or token: the key is a transient command input and
+ * over the native licence client (the package trims the key, reads the status behind its own loading gate and
+ * follows the client's change events). App-owned remainder, each piece with its reason:
+ * the Disabled-build notice, the first read that gates the section (nothing renders until the view
+ * is known), the non-Pro notice and the Pro-dependent active wording (label maps cannot see the
+ * tier), and the label map. The webview holds no key or token: the key is a transient command input and
  * the view is the only state. Record: docs/rightkit-exceptions/M12.md#m12-update-license-block.
  */
 export function UpdateLicenseBlock() {
-  const client = useMemo(createLicenseClientLike, []);
+  const [client, setClient] = useState<LicenseClient | null>(null);
   const [view, setView] = useState<LicenseView | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
-  const [revision, setRevision] = useState(0);
-  const shown = useRef("");
-
-  const adopt = useCallback((next: LicenseView | null) => {
-    if (!next) return;
-    shown.current = signature(next);
-    setView(next);
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
     let stop: (() => void) | undefined;
     void (async () => {
       try {
-        const first = await client.status!();
+        const native = await getLicenseClient();
+        const first = await native.status();
         if (cancelled) return;
-        adopt(first);
-        const release = await (await getLicenseClient()).onChange(
+        setView(first);
+        setClient(native);
+        // The view only feeds this block's own notices and wording; the section follows the same
+        // events itself.
+        const release = await native.onChange(
           (changed) => {
-            if (cancelled || signature(changed) === shown.current) return;
-            adopt(changed);
-            setRevision((n) => n + 1); // remount the section so its own read picks the change up
+            if (!cancelled) setView(changed);
           },
           () => undefined,
         );
@@ -138,19 +96,20 @@ export function UpdateLicenseBlock() {
       cancelled = true;
       stop?.();
     };
-  }, [client, adopt]);
+  }, []);
 
   const licensed = isLicensed(view);
   const pro = isPro(view);
   const section = useMemo(
     () =>
+      client &&
       licenseSection({
         client,
         confirmDeactivate: false,
         purchaseUrl: UPDATE_LICENSE_URL,
         openExternal,
         tierLabels: { pro: "Pro" },
-        onChange: adopt,
+        onChange: setView,
         labels: licenseLabels(pro),
         planSlot:
           licensed && !pro ? (
@@ -162,7 +121,7 @@ export function UpdateLicenseBlock() {
             </SettingsGroup>
           ) : undefined,
       }),
-    [client, adopt, licensed, pro],
+    [client, licensed, pro],
   );
 
   let body: ReactNode = null;
@@ -178,8 +137,8 @@ export function UpdateLicenseBlock() {
         <SettingRow label="Update license" description={licenseMessage("unconfigured")} />
       </SettingsGroup>
     );
-  } else if (view) {
-    body = <PublishedLicense key={revision} section={section} />;
+  } else if (view && section) {
+    body = <PublishedLicense section={section} />;
   }
 
   return (
