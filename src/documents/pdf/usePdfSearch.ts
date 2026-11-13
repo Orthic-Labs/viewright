@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { readPdfPageText } from "@rightkit/pdf-ui";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { SearchOptions, SearchProvider, SearchResult } from "../types";
 import { findLiteralMatches } from "../searchUtils";
@@ -11,41 +12,6 @@ function textBytes(text: string): number {
   // UTF-16 storage is a safe upper bound for this in-memory cache and avoids allocating a second
   // encoded copy merely to account for it.
   return text.length * 2;
-}
-
-/**
- * Read page text through same streaming API used by rendered text layers. WKWebView's PDF.js worker
- * can finish a stream-backed text layer while a parallel getTextContent() request remains empty;
- * search must consume stream chunks so native search sees text already visible on page.
- */
-export async function readPdfPageText(
-  page: Awaited<ReturnType<PDFDocumentProxy["getPage"]>>,
-  signal?: AbortSignal,
-): Promise<string> {
-  const reader = page.streamTextContent().getReader();
-  const items: string[] = [];
-  let canceled = false;
-  const cancelRead = () => {
-    if (canceled) return;
-    canceled = true;
-    void reader.cancel().catch(() => undefined);
-  };
-  signal?.addEventListener("abort", cancelRead, { once: true });
-  try {
-    while (true) {
-      if (signal?.aborted) throw new DOMException("Search canceled", "AbortError");
-      const { done, value } = await reader.read();
-      if (done) break;
-      for (const item of value.items) {
-        if ("str" in item) items.push(item.str);
-      }
-    }
-  } finally {
-    signal?.removeEventListener("abort", cancelRead);
-    if (signal?.aborted) cancelRead();
-    reader.releaseLock();
-  }
-  return items.join(" ");
 }
 
 /**
@@ -162,7 +128,7 @@ export function usePdfSearch({
           chunk.map(async (n) => {
             try {
               const page = await pdf.getPage(n);
-              const text = await readPdfPageText(page, controller.signal);
+              const text = await readPdfPageText(page, "streamTextContent", controller.signal);
               if (controller.signal.aborted) return;
               cachePageText(n, text);
               scanPage(n, text);

@@ -97,8 +97,8 @@ importers:
         specifier: 0.6.5
         version: 0.6.5(@rightkit/legal-ui@0.4.2(react@19.3.0))(@rightkit/react-shell@0.7.4(@rightkit/platform-ui@0.4.1(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)
       '@rightkit/pdf-ui':
-        specifier: 0.3.0
-        version: 0.3.0(react@19.3.0)
+        specifier: 0.3.1
+        version: 0.3.1(react@19.3.0)
       '@rightkit/platform-ui':
         specifier: 0.4.1
         version: 0.4.1(react@19.3.0)
@@ -1440,8 +1440,8 @@ packages:
     engines: {node: '>=26.8.0'}
     hasBin: true
 
-  '@rightkit/pdf-ui@0.3.0':
-    resolution: {integrity: sha512-N0Bk9GrO6+rS+bWlLO7vrUb1IdI4+uJK5MYLJt1lJvVwhvRH0KbomInq2mZ7ftUruxWxMqgVFR3XECQpcucqUA==}
+  '@rightkit/pdf-ui@0.3.1':
+    resolution: {integrity: sha512-Lix9yz9TKJx4L2mLJNJEgPJ1MXT60nYRDfbbNbyCH3GI4QTBBlxCado+15deqyrei1t20txW9ljaevRkPuY9GQ==}
     peerDependencies:
       react: '>=18 <21'
 
@@ -1510,6 +1510,10 @@ packages:
 
   '@rightkit/theme@0.3.3':
     resolution: {integrity: sha512-cHciK9wm2pummuwKFh2Ew47V6CAnsbHChIc+8oAWxQsgtq+Y11eyHJ+SyntGOUOeEMc3Wn0wNPgMk5+bhdXxSg==}
+    hasBin: true
+
+  '@rightkit/theme@0.3.4':
+    resolution: {integrity: sha512-XTp4gKJTWQB1Ep5hk7tzrukUSBumpInn+xMFj+oLlPxshWUk0MRFafpefR1TRqnnWCKt8kY3HNUIfnuJoxOguw==}
     hasBin: true
 
   '@rolldown/binding-android-arm-eabi@1.2.13':
@@ -4936,7 +4940,7 @@ snapshots:
       '@rightkit/ci': 0.3.2
       smol-toml: 1.9.1
 
-  '@rightkit/pdf-ui@0.3.0(react@19.3.0)':
+  '@rightkit/pdf-ui@0.3.1(react@19.3.0)':
     dependencies:
       pdfjs-dist: 6.4.299(patch_hash=e4b32269b3684dd2c7929199cff96ff17cc492673274085201c94394661d2460)
       react: 19.3.0
@@ -4954,7 +4958,7 @@ snapshots:
   '@rightkit/react-shell@0.7.4(@rightkit/platform-ui@0.4.1(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@rightkit/platform-ui': 0.4.1(react@19.3.0)
-      '@rightkit/theme': 0.3.3
+      '@rightkit/theme': 0.3.4
       react: 19.3.0
       react-dom: 19.3.0(react@19.3.0)
 
@@ -4981,6 +4985,8 @@ snapshots:
       '@rightkit/logs': 0.1.6
 
   '@rightkit/theme@0.3.3': {}
+
+  '@rightkit/theme@0.3.4': {}
 
   '@rolldown/binding-android-arm-eabi@1.2.13':
     optional: true
