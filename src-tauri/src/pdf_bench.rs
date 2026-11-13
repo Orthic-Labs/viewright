@@ -185,7 +185,7 @@ pub fn pdf_bench_stop() {
     ENABLED.store(false, Ordering::Relaxed);
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", feature = "bench-native"))]
 pub(crate) fn activate_macos_foreground() {
     if let Some(mtm) = objc2::MainThreadMarker::new() {
         let application = objc2_app_kit::NSApplication::sharedApplication(mtm);

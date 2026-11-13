@@ -34,16 +34,18 @@ pub fn on_second_instance(app: &AppHandle, argv: &[String], _cwd: &str) {
 
 /// Finder, `open -a`, and macOS document handoff use an Apple open-document event, not argv. The
 /// shell's own run-event hook queues the `file://` URLs for the renderer (open-paths) and reveals
-/// the window; this handler only adds what the shell does not do: make the process frontmost.
-/// Open-document events arrive through AppKit while ViewRight may be hidden or minimized, and
-/// `set_focus` alone does not reliably make a background macOS application frontmost.
+/// the window; this handler only adds what the shell does not do: make the process frontmost
+/// (`windows::activate_app`). Open-document events arrive through AppKit while ViewRight may be
+/// hidden or minimized, and `set_focus` alone does not reliably make a background macOS
+/// application frontmost.
 ///
 /// The shell's open-URL hub drops duplicate deliveries and calls this handler for every URL fed by
 /// `open_url::handle_run_event` (lib.rs run loop). Register it before `app.run` so no cold-start
 /// event is buffered unseen.
 #[cfg(target_os = "macos")]
-pub fn register_open_url_handler(_app: &AppHandle) {
+pub fn register_open_url_handler(app: &AppHandle) {
+    let app = app.clone();
     rightkit_tauri_shell::open_url::on_open_url(move |_urls| {
-        crate::pdf_bench::activate_macos_foreground();
+        rightkit_tauri_shell::windows::activate_app(&app);
     });
 }
