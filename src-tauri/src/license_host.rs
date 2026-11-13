@@ -6,12 +6,12 @@
 //! machine. This module supplies only what the packages cannot know (docs/rightkit-exceptions/M11.md):
 //!
 //! * the device id source over ViewRight's keychain slot,
-//! * the keychain namespaces and the updater public key (the licence host and key come from the Right Suite contract),
+//! * the keychain namespaces (the licence host and key, and the updater key, come from the Right Suite contract),
 //! * when the published in-memory credential guard applies (debug and test builds).
 //!
 //! The update hosts, the artifact path, the updater feed and the release-status URL are not
 //! written here: `rightkit_license::suite_api` owns them (the Right Suite API contract) and the
-//! `right_suite` constructors read them for `APP_KEY`.
+//! `suite` / `right_suite` constructors read them for `APP_KEY`.
 //!
 //! Tokens, keys and the updater endpoint never cross IPC: the renderer asks and is told.
 
@@ -91,28 +91,6 @@ fn license_dir() -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-/// The updater public key from `tauri.conf.json` (`plugins.updater.pubkey`), the same value the
-/// retired renderer updater used. The feed endpoint is not read from the file: it comes from the
-/// Right Suite API contract (`TauriUpdateConfig::right_suite`). Native configuration only; never IPC.
-fn updater_public_key(app: &tauri::AppHandle) -> Result<String, String> {
-    let updater = app
-        .config()
-        .plugins
-        .0
-        .get("updater")
-        .ok_or_else(|| "tauri.conf.json has no plugins.updater section".to_string())?;
-    public_key_from(updater)
-}
-
-fn public_key_from(updater: &serde_json::Value) -> Result<String, String> {
-    updater
-        .get("pubkey")
-        .and_then(|value| value.as_str())
-        .filter(|value| !value.trim().is_empty())
-        .map(str::to_string)
-        .ok_or_else(|| "plugins.updater.pubkey is missing".to_string())
-}
-
 /// The update policy: the contract's hosts for `APP_KEY` and its release-status URL, with the
 /// platform filter the status endpoint supports. `UpdatePolicy::right_suite` leaves the status URL
 /// without a query (the endpoint then answers the latest release of any platform, `platform: null`),
@@ -161,13 +139,12 @@ fn build(app: &tauri::AppHandle) -> Result<(LicenseClient, UpdateHost), String> 
         Arc::new(device_source()?),
     )
     .map_err(|error| format!("licence client could not start: {error:?}"))?;
-    let public_key = updater_public_key(app)?;
     let policy = update_policy()?;
     let authority = LicenseAuthority::new(UpdateAuthProvider::new(&client, update_auth_config()?));
     // tauri_plugin_updater is registered before `setup` runs (lib.rs `run`), as the transport needs.
     let transport = TauriUpdateTransport::new(
         app.clone(),
-        TauriUpdateConfig::right_suite(APP_KEY, &public_key, UPDATE_TIMEOUT)
+        TauriUpdateConfig::suite(APP_KEY, UPDATE_TIMEOUT)
             .map_err(|error| format!("update transport configuration refused: {error}"))?,
     )
     .map_err(|error| format!("update transport could not start: {error:?}"))?;
@@ -208,15 +185,6 @@ mod tests {
         assert_eq!(conf["version"].as_str(), Some(APP_VERSION));
     }
 
-    #[test]
-    fn updater_public_key_comes_from_tauri_conf() {
-        let conf: serde_json::Value =
-            serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json");
-        let public_key = public_key_from(&conf["plugins"]["updater"]).expect("public key");
-        assert!(!public_key.is_empty());
-        assert!(public_key_from(&serde_json::json!({})).is_err());
-    }
-
     /// The updater feed and the hosts come from the Right Suite API contract, so `tauri.conf.json`
     /// carries no `endpoints` copy of them (the suite-api-literal pre-build gate of @rightkit/release refuses one).
     #[test]
@@ -229,7 +197,7 @@ mod tests {
     #[test]
     fn update_hosts_authorizer_and_transport_configure_from_the_contract() {
         assert!(update_auth_config().is_ok());
-        assert!(TauriUpdateConfig::right_suite(APP_KEY, "key", UPDATE_TIMEOUT).is_ok());
+        assert!(TauriUpdateConfig::suite(APP_KEY, UPDATE_TIMEOUT).is_ok());
         let policy = update_policy().expect("policy");
         let status = policy.release_status_url.expect("release status url");
         assert_eq!(status.scheme(), "https");
