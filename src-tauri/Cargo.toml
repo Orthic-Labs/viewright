@@ -68,7 +68,7 @@ rightkit-daemon = "=0.9.0"
 rightkit-roots = "=0.2.0"
 rightkit-license = { version = "=0.3.1", features = ["client", "update-auth"] }
 rightkit-child-process = "=0.5.12"
-rightkit-device = { version = "=0.5.0", features = ["credentials"] }
+rightkit-device = { version = "=0.5.0", features = ["credentials", "license-client"] }
 # OS credential store (Keychain / Credential Manager) for the update license, device id and license
 # clock. Namespaces keep the existing item service names and Windows target format.
 rightkit-credentials = "=0.5.3"
