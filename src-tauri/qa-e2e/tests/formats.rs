@@ -335,8 +335,6 @@ fn formats(h: &Harness) {
             mode: Mode::Hidden,
             env: vec![
                 ("RIGHTKIT_VIEWRIGHT_QA_OPEN".into(), md_path.to_string_lossy().into_owned()),
-                // Windows resolves Home through the known-folder API; point Locations at the QA home.
-                ("RIGHTKIT_VIEWRIGHT_QA_HOME".into(), ws.home.to_string_lossy().into_owned()),
             ],
             startup_timeout: Duration::from_secs(120),
             label: "ViewRight".into(),
@@ -550,6 +548,6 @@ fn formats(h: &Harness) {
 
 #[test]
 fn formats_open_edit_and_save_in_the_real_app() {
-    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
+    let h = harness();
     formats(&h);
 }

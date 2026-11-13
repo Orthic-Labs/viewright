@@ -347,8 +347,8 @@ fn shell(h: &Harness) {
     h.scenario("app shell stays responsive with a 5000 row folder revealed", "fast", &[PLATFORM], |sc| {
         let ws = fresh_workspace(sc, "ws");
 
-        // a. Fixtures. They live inside the QA home, which is also the app's Home location, so the
-        // Explorer's Locations tree contains them (rightkit-qa only lets env paths point inside it).
+        // a. Fixtures. They live in the run's scratch directory (the app's Home is the real one now,
+        // so the Locations tree does not list them; the opened file's reveal expands them).
         let docs = ws.home.join("docs");
         let big = docs.join("big");
         std::fs::create_dir_all(&big).expect("create docs/big");
@@ -387,8 +387,6 @@ fn shell(h: &Harness) {
             mode: Mode::Hidden,
             env: vec![
                 ("RIGHTKIT_VIEWRIGHT_QA_OPEN".into(), target.to_string_lossy().into_owned()),
-                // Windows resolves Home through the known-folder API; point Locations at the QA home.
-                ("RIGHTKIT_VIEWRIGHT_QA_HOME".into(), ws.home.to_string_lossy().into_owned()),
             ],
             startup_timeout: Duration::from_secs(120),
             label: "ViewRight".into(),
@@ -561,6 +559,6 @@ fn shell(h: &Harness) {
 
 #[test]
 fn shell_stays_responsive_and_drives_sidebar_and_tabs() {
-    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
+    let h = harness();
     shell(&h);
 }

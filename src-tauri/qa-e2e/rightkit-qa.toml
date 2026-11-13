@@ -1,0 +1,33 @@
+# rightkit-qa plan for the real-app journeys in tests/ (see tests/common/mod.rs `harness`).
+# QA runs on the owner's real ViewRight data under a snapshot: every folder and credential item
+# below is copied before the first launch and put back, and verified, when the harness drops
+# (rightkit-qa 0.10.3+ has no throwaway worlds and no QA home redirection).
+app = "viewright"
+app_root = "."
+
+[ui]
+window_label = "main"
+mode = "hidden"
+
+[snapshot]
+# The `qa-native` build keeps its data under `<data>/Orthic Labs/ViewRightDev` (src/app_paths.rs).
+app_name = "ViewRightDev"
+# The app, the installer helper and the WebView2 host that holds the profile: the run refuses while one runs.
+process_names = ["ViewRight", "viewright", "viewright.exe"]
+
+# The licence record, the device id and the licence clock (src/license_host.rs). Windows items keep
+# the `{account}.{service}` target the earlier keyring backend wrote.
+[[snapshot.credentials]]
+service = "cc.viewright.updates"
+accounts = ["activation"]
+windows_target = "keyring-compat"
+
+[[snapshot.credentials]]
+service = "cc.viewright.device"
+accounts = ["device-id"]
+windows_target = "keyring-compat"
+
+[[snapshot.credentials]]
+service = "cc.viewright.license-clock"
+accounts = ["highest-seen-unix"]
+windows_target = "keyring-compat"

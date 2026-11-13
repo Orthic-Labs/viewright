@@ -15,11 +15,10 @@
 //! `VIEWRIGHT_QA_BIN=<debug qa-native viewright>`, from the user's login session. The sqlite3 command-line
 //! tool is needed for the SQL checks; without it those checks are skipped and the file checks still run.
 //!
-//! The app resolves its data through rightkit-daemon test mode, not through the OS: `workspace::create`
-//! (app key "viewright") writes the `.rightkit-app.json` binding into the QA home and sets
-//! `RIGHTKIT_UNDER_TEST=1` plus `RIGHTKIT_QA_DATA_DIR=<home>`; the qa-native build validates that pair
-//! and keeps every store under `<home>/shared/apps/ViewRightDev`, which is where this scenario seeds
-//! `viewright.db`. A launch that lost either half refuses to start instead of reaching real data.
+//! The app runs on the owner's real data (`ViewRightDev`, the `qa-native` build's folder) under the
+//! snapshot `tests/common` `harness()` arms from `rightkit-qa.toml`: before each case the database
+//! files in that folder are cleared and `viewright.db` is seeded, and the restore puts the owner's
+//! folder back, verified, when the harness drops.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -79,15 +78,31 @@ fn ensure(ctl: Option<&Control>, ok: bool, what: &str) {
     }
 }
 
-/// The app root of a test run: `<QA home>/shared/apps/<namespace>` (rightkit-daemon test mode: the
-/// suite is `<home>/shared`, the app root `<suite>/apps/<folder>`). The binary under test is always a
-/// `qa-native` build (qa-native.sh), which uses `ViewRightDev` wherever it sits; the folder is not
-/// readable from the staged binary's path (commit 04d06d39 seeded `ViewRight` while the app opened
-/// `ViewRightDev`). Only an explicit `VIEWRIGHT_QA_DATA_NAMESPACE` override selects another folder.
-fn data_dir(ws: &QaWorkspace) -> PathBuf {
-    let namespace =
-        std::env::var("VIEWRIGHT_QA_DATA_NAMESPACE").unwrap_or_else(|_| "ViewRightDev".to_string());
-    ws.home.join("shared").join("apps").join(namespace)
+/// The app root of the binary under test: the data folder `[snapshot] app_name` of `rightkit-qa.toml`
+/// resolves (`<platform data dir>/Orthic Labs/ViewRightDev`). The binary is always a `qa-native`
+/// build (qa-native.sh), which uses `ViewRightDev` wherever it sits.
+fn data_dir() -> PathBuf {
+    qa_config().real_data_dir().expect("the app's real data folder")
+}
+
+/// Removes the database, its write-ahead log, shared-memory and journal files and any quarantined
+/// `viewright.db.corrupt-*` file, so a case starts from the empty folder it was written for. The
+/// snapshot puts the owner's files back after the run.
+fn clear_database_files(dir: &Path) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let is_database = name == DB_NAME
+            || ["-wal", "-shm", "-journal"]
+                .iter()
+                .any(|suffix| name == format!("{DB_NAME}{suffix}"))
+            || name.starts_with(&format!("{CORRUPT_PREFIX}-"));
+        if is_database && entry.path().is_file() {
+            std::fs::remove_file(entry.path()).expect("clear a database file left in the data folder");
+        }
+    }
 }
 
 /// One query through `rightkit_db::open_read_only`, run on a private copy of the database and its
@@ -184,14 +199,15 @@ fn is_stamped_corrupt_name(name: &str) -> bool {
         .is_some_and(|digits| !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
 }
 
-/// One upgrade case: a fresh QA workspace whose debug data directory holds `src` as `viewright.db`,
-/// then launched, verified, stopped, and read back.
+/// One upgrade case: a fresh QA scratch workspace and the app's data directory (database files
+/// cleared) holding `src` as `viewright.db`, then launched, verified, stopped, and read back.
 fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool) -> Value {
     let ws = fresh_workspace(sc, label);
-    let dir = data_dir(&ws);
-    std::fs::create_dir_all(&dir).expect("create the debug data directory in the QA home");
+    let dir = data_dir();
+    std::fs::create_dir_all(&dir).expect("create the app's data directory");
+    clear_database_files(&dir);
     let db = dir.join(DB_NAME);
-    // Only the main file is copied. The workspace is fresh, so no -wal, -shm or -journal sidecar exists.
+    // Only the main file is copied. The folder was just cleared, so no -wal, -shm or -journal sidecar exists.
     let seed_sha = file_sha256(src);
     // The seed is never a real user's database. The corrupt case copies generated garbage; the
     // current case builds a fresh database from a tracked schema file (tables and migration
@@ -267,10 +283,6 @@ fn upgrade_case(sc: &Scenario, label: &str, kind: Kind, src: &Path, sqlite: bool
             (
                 "RIGHTKIT_VIEWRIGHT_QA_OPEN".into(),
                 target.to_string_lossy().into_owned(),
-            ),
-            (
-                "RIGHTKIT_VIEWRIGHT_QA_HOME".into(),
-                ws.home.to_string_lossy().into_owned(),
             ),
         ],
         startup_timeout: Duration::from_secs(120),
@@ -498,6 +510,6 @@ fn upgrade(h: &Harness) {
 
 #[test]
 fn upgrade_opens_forward_and_quarantines_corrupt_database() {
-    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
+    let h = harness();
     upgrade(&h);
 }

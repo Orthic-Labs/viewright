@@ -1,19 +1,39 @@
 //! Helpers shared by the native journeys (shell, pdf_edit, formats, upgrade). The page error
-//! recorder, failure evidence file, log tail and selector click-until-state are rightkit-qa 0.7.1's
-//! (`Control::record_page_errors`, `failure_evidence`, `log_tail`, `click_until`); the legal gate
-//! and the scroll-and-suffix `click_until` free function stay here because 0.7.1 does not ship
-//! them (docs/rightkit-exceptions/M20.md).
+//! recorder, failure evidence file, log tail, selector click-until-state and the first-run legal
+//! gate are rightkit-qa's (`Control::record_page_errors`, `failure_evidence`, `log_tail`,
+//! `click_until`, `pass_legal_gate`); the scroll-and-suffix `click_until` free function stays here.
+//!
+//! The journeys run on the owner's real ViewRight data under a snapshot: `rightkit-qa.toml`
+//! `[snapshot]` names what is copied and put back, and [`harness`] arms it (`Harness::with_snapshot`).
 #![allow(dead_code)]
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use rightkit_qa::config::QaConfig;
 use rightkit_qa::control::Control;
-use rightkit_qa::harness::Scenario;
+use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::{self, QaWorkspace};
 use serde_json::{json, Value};
 
 pub const ACTIVE_TAB: &str = "[data-vr-tab-path][aria-selected=\"true\"]";
+
+/// The journeys' `rightkit-qa.toml` (next to this crate's manifest).
+pub fn qa_config() -> QaConfig {
+    QaConfig::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("rightkit-qa.toml"))
+        .expect("load rightkit-qa.toml")
+}
+
+/// The harness every journey test runs under, armed with the `[snapshot]` of `rightkit-qa.toml`:
+/// the app's real data folders and credential items are copied now and restored and verified when
+/// the last clone of the harness drops. Panics (instead of launching) when the snapshot cannot be
+/// taken, for example while ViewRight is running.
+pub fn harness() -> Harness {
+    let config = qa_config();
+    Harness::new("viewright", env!("CARGO_MANIFEST_DIR"))
+        .expect("rightkit-qa harness")
+        .with_snapshot(config.require_snapshot().expect("[snapshot] in rightkit-qa.toml"))
+}
 
 pub fn app_binary() -> PathBuf {
     if let Some(p) = std::env::var_os("VIEWRIGHT_QA_BIN") {
@@ -34,9 +54,8 @@ pub fn app_binary() -> PathBuf {
 }
 
 pub fn fresh_workspace(sc: &Scenario, label: &str) -> QaWorkspace {
-    // workspace::create also creates the Windows known-folder profile directories.
-    // `workspace::create` already returns plain drive paths on Windows (rightkit-qa `workspace.rs`
-    // `util::plain_path`), so no local rewrite is needed.
+    // The workspace is the run's scratch directory (fixtures, evidence); the app does not get it as
+    // its home or data folder. `workspace::create` returns plain drive paths on Windows.
     workspace::create(&sc.scratch(label), None, "viewright").expect("qa workspace")
 }
 
@@ -91,38 +110,17 @@ impl Fail {
     }
 }
 
-/// Completes the first-run legal gate through the real UI (it shows in every build). The
-/// app counts as mounted once its content plane shows. Kept local: 0.7.1 has no legal-gate helper.
+/// Completes the first-run legal gate through the real UI when it shows (`Control::pass_legal_gate`;
+/// the owner's real data usually holds the acceptance already, and then there is no gate). The app
+/// counts as mounted once its content plane shows.
 pub fn accept_legal_gate(f: &Fail, ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
     ctl.wait_eval(
         "return !!document.querySelector('[data-vr-content-plane]') || !!document.querySelector('.rk-legal-gate')",
         Duration::from_secs(60),
     )
     .unwrap_or_else(|e| f.fail(ctl, ws, sc, "app mount", &e.0));
-    let gated = ctl
-        .eval("return !!document.querySelector('.rk-legal-gate')")
-        .unwrap_or(Value::Null);
-    if gated == json!(true) {
-        for selector in [
-            ".rk-legal-gate input[type=\"radio\"][value=\"individual\"]",
-            ".rk-legal-gate input[type=\"checkbox\"]",
-        ] {
-            // The first click into a hidden WebView2 can be spent on activating the surface.
-            let checked = format!("return document.querySelector('{selector}')?.checked === true");
-            ctl.click_until(selector, &checked, 3, Duration::from_secs(2))
-                .unwrap_or_else(|e| f.fail(ctl, ws, sc, selector, &e.0));
-        }
-        let agree = "return (() => { const b = [...document.querySelectorAll('.rk-legal-gate button')].find((x) => x.textContent.trim() === 'Agree & continue' && !x.disabled); if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()";
-        let point = ctl
-            .wait_eval(agree, Duration::from_secs(10))
-            .unwrap_or_else(|e| f.fail(ctl, ws, sc, "Agree & continue enabled", &e.0));
-        let (x, y) = (
-            point[0].as_f64().unwrap_or(0.0),
-            point[1].as_f64().unwrap_or(0.0),
-        );
-        ctl.click(x, y, "left", 1)
-            .unwrap_or_else(|e| f.fail(ctl, ws, sc, "click Agree & continue", &e.0));
-    }
+    ctl.pass_legal_gate("individual", Duration::from_secs(5))
+        .unwrap_or_else(|e| f.fail(ctl, ws, sc, "pass the legal gate", &e.0));
     ctl.wait_eval(
         "return !!document.querySelector('[data-vr-content-plane]') && !document.querySelector('.rk-legal-gate')",
         Duration::from_secs(30),
