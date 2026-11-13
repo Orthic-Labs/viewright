@@ -241,6 +241,7 @@ pub fn run() {
     // message before unwinding starts, whatever catches or ends the panic. The crate chains to the
     // previous (default) hook last, so the panic still prints to stderr for local debugging.
     // Only the message and location reach the log: no backtrace, thread or process id.
+    logs::init_early();
     rightkit_crash::install_panic_hook(logs::crash_config());
 
     // Refuse a debugging launch argument or a machine/user WebView2 policy that injects a debugging

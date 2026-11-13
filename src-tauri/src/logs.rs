@@ -7,13 +7,12 @@
 //! shell's managed `LogsRuntime` (the same store, writer and gate the renderer commands use). Before
 //! that, the panic hook and the startup errors have no Tauri app to hold a runtime, so they append
 //! synchronously to the same file under the same persisted diagnostics gate.
-use rightkit_logs::{EventRecord, JsonlStore, Level};
+use rightkit_logs::{EventRecord, Level};
 use rightkit_tauri_shell::host::{CrashHostService, HostServicesBuilder, ServiceTrust};
-use rightkit_tauri_shell::logs_commands::{self, LogsConfig, LogsRuntime};
+use rightkit_tauri_shell::logs_commands::{self, early, LogsConfig, LogsRuntime};
 use serde_json::{json, Value};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{LazyLock, OnceLock};
+use std::sync::OnceLock;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager, Wry};
 
@@ -46,14 +45,13 @@ fn now_ms() -> i64 {
 /// early path below.
 static APP: OnceLock<AppHandle<Wry>> = OnceLock::new();
 
-/// Gate for the early (pre-`setup`) path. Read once from the persisted settings on first use, so an
-/// "off" choice survives relaunch before any native event is written.
-static EARLY_ENABLED: LazyLock<AtomicBool> =
-    LazyLock::new(|| AtomicBool::new(load_persisted_enabled()));
-
-/// Early-path store over the same file the shell runtime appends to.
-static EARLY_STORE: LazyLock<JsonlStore> =
-    LazyLock::new(|| JsonlStore::new(log_path(), MAX_LOG_BYTES));
+/// Point the shell's early appender (`logs_commands::early`) at the log file and open its gate from
+/// the persisted diagnostics choice, so an "off" choice survives relaunch before any native event
+/// is written. Call once in `run`, after `app_paths::prepare`, before the panic hook is installed.
+pub fn init_early() {
+    early::configure(log_path(), MAX_LOG_BYTES);
+    early::set_recording(load_persisted_enabled());
+}
 
 /// The shell runtime, once installed.
 fn runtime() -> Option<tauri::State<'static, LogsRuntime>> {
@@ -75,9 +73,7 @@ pub fn install(app: &AppHandle<Wry>) -> Result<(), String> {
         .additional_key_fragments
         .insert("html".to_string());
     logs_commands::install(app, config).map_err(|error| error.to_string())?;
-    if let Some(runtime) = app.try_state::<LogsRuntime>() {
-        runtime.set_recording(EARLY_ENABLED.load(Ordering::Relaxed));
-    }
+    // The runtime adopts the early gate `init_early` set (shell `early::adopt`).
     let _ = APP.set(app.clone());
     Ok(())
 }
@@ -94,7 +90,7 @@ pub fn register_host_services(builder: HostServicesBuilder) -> HostServicesBuild
 /// Update the native logging gate after renderer settings mirror writes. Startup reads the same
 /// persisted mirror before first native event, so off survives relaunch.
 pub fn set_enabled(enabled: bool) {
-    EARLY_ENABLED.store(enabled, Ordering::Relaxed);
+    early::set_recording(enabled);
     if let Some(runtime) = runtime() {
         runtime.set_recording(enabled);
     }
@@ -110,9 +106,7 @@ fn append(event: EventRecord) {
         }
         return;
     }
-    if EARLY_ENABLED.load(Ordering::Relaxed) {
-        let _ = EARLY_STORE.append(&event);
-    }
+    early::append(&event);
 }
 
 pub fn record(event: impl Into<String>, level: Level) {

@@ -34,7 +34,7 @@
       "capability": "structured-logging",
       "package": "rightkit-logs",
       "path": "src-tauri/src/logs.rs",
-      "reason": "Native record helpers, the early (pre-install) append path and the diagnostics gate mirror around the shell LogsRuntime; LogsRuntime::clear does not drain queued writes or keep the log on a failed flush, and there is no record path before install. See docs/rightkit-exceptions/M15.md#b1-logs-commands.",
+      "reason": "Native record helpers and the diagnostics gate mirror around the shell LogsRuntime (the pre-install append path is the shell's logs_commands::early since 0.8.1); LogsRuntime::clear does not drain queued writes or keep the log on a failed flush (still so in 0.8.1). See docs/rightkit-exceptions/M15.md#b1-logs-commands.",
       "owner": "viewright",
       "date": "2026-10-23",
       "issue": "bogusyogi/rightkit#1055",
