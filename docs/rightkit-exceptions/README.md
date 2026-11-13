@@ -31,7 +31,6 @@ An entry is deleted in the same commit that removes the app code it covers, when
 | `src/app/sidebar/SidebarPrimitives.tsx` | @rightkit/react-shell | bogusyogi/rightkit#1062 | M2 anchored-panels |
 | `src/app/sidebar/SidebarRail.tsx` (rail container and icon button) | @rightkit/react-shell | bogusyogi/rightkit#1087 | M2 sidebar-rail |
 | `src/platform.ts` | @rightkit/platform-ui | bogusyogi/rightkit#1063 | M2 platform-qa-override |
-| `src/settings/settings.tsx` (-rgb companions) | @rightkit/theme | bogusyogi/rightkit#1064 | M2 theme-rgb-channels |
 | `src/settings/settings.tsx` (boot cache) | @rightkit/settings-ui | bogusyogi/rightkit#988 | M10 boot-cache |
 | `public/boot.js` (pre-bundle boot-cache read, early window show) | @rightkit/settings-ui | bogusyogi/rightkit#988 | M10 boot-cache |
 | `src/settings/sections/DiagnosticsSection.tsx` | @rightkit/settings-ui | bogusyogi/rightkit#1065 | M10 diagnostics-section |

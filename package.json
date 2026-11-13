@@ -40,7 +40,7 @@
     "@rightkit/settings-ui": "0.7.2",
     "@rightkit/tauri": "0.4.2",
     "@rightkit/tauri-shell": "0.1.4",
-    "@rightkit/theme": "0.3.3",
+    "@rightkit/theme": "0.3.4",
     "@tauri-apps/api": "^2.12.2",
     "@tauri-apps/plugin-process": "^2.4.0",
     "clsx": "2.1.1",

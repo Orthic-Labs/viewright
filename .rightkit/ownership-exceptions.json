@@ -111,16 +111,6 @@
       "expires": "2026-11-30"
     },
     {
-      "capability": "theme-ui",
-      "package": "@rightkit/theme",
-      "path": "src/settings/settings.tsx",
-      "reason": "-rgb channel companions for 19 colour tokens and skipping unchanged token writes; @rightkit/theme has parseHex but no channel helper and applyTokens writes every entry. See docs/rightkit-exceptions/M2.md#m2-theme-rgb-channels.",
-      "owner": "viewright",
-      "date": "2026-10-19",
-      "issue": "bogusyogi/rightkit#1064",
-      "expires": "2026-11-30"
-    },
-    {
       "capability": "settings-ui",
       "package": "@rightkit/settings-ui",
       "path": "src/settings/sections/DiagnosticsSection.tsx",
