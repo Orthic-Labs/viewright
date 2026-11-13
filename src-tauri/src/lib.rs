@@ -26,7 +26,7 @@ mod webview2_env;
 use path_broker::PathBroker;
 use rightkit_document_workspace::markdown_resources::MarkdownAssetTransactions;
 use rightkit_document_workspace::Db;
-use rightkit_daemon::mode;
+use rightkit_roots::mode;
 use rightkit_tauri_shell::clipboard::{ClipboardOptions, ImagePreference};
 use rightkit_tauri_shell::devtools::{ContentWebview, DevToolsPolicy};
 use rightkit_tauri_shell::nav::NavPolicy;
@@ -76,16 +76,6 @@ fn rightkit_native_qa_enabled() -> bool {
 #[cfg(feature = "qa-native")]
 fn rightkit_qa_hidden() -> bool {
     std::env::var("RIGHTKIT_QA_HIDDEN").as_deref() == Ok("1")
-}
-
-/// The one startup line: `test mode: on, root <path>` or `test mode: off`. Printed only by builds
-/// that carry the QA surface.
-#[cfg(feature = "qa-native")]
-fn test_mode_status_line(mode: &mode::Mode) -> String {
-    match mode.test_root() {
-        Some(root) => format!("test mode: on, root {}", root.path().display()),
-        None => "test mode: off".to_string(),
-    }
 }
 
 /// Tell the user why ViewRight cannot start, before any window exists. The text always goes to
@@ -245,14 +235,8 @@ pub fn run() {
         report_fatal_startup(&error.to_string());
         std::process::exit(1);
     }
-    let run_mode = mode::init_or_exit(&app_paths::APP);
-    if run_mode.is_test() {
-        if let Some(home) = app_paths::home_dir() {
-            let _ = std::fs::create_dir_all(home);
-        }
-    }
-    #[cfg(feature = "qa-native")]
-    eprintln!("ViewRight: {}", test_mode_status_line(run_mode));
+    // The mode is always `Release` (no build has a test mode); this also settles the process-wide mode.
+    let _ = mode::init_or_exit(&app_paths::APP);
 
     // Write panics into the structured log so they survive into the next launch's
     // diagnostics export. Every profile uses `panic = "unwind"`; this hook still records the
@@ -467,8 +451,6 @@ pub fn run() {
                 .install(app.handle())?;
             logs::set_enabled(commands::settings::startup_diagnostics_enabled());
             logs::record("app_started", rightkit_logs::Level::Info);
-            #[cfg(feature = "qa-native")]
-            logs::record(test_mode_status_line(run_mode), rightkit_logs::Level::Info);
             // QA launches must be inspectable without the renderer-owned reveal path. Every other
             // build keeps its first-paint hidden-window behavior.
             #[cfg(feature = "qa-native")]

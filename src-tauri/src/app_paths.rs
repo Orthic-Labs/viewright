@@ -5,7 +5,7 @@
 //! * **Root.** `<platform data dir>/Orthic Labs/ViewRight` (`ViewRightDev` for the `qa-native` and
 //!   `bench-native` harness builds). Every store lives under it: `viewright.db`, `settings.json`,
 //!   `license-clock.lock`, `logs/`, `pdf-bench/`, `webview2/`. A test run (`qa-native`
-//!   builds, decided by `rightkit_daemon::mode`) puts the same layout inside its
+//!   builds, decided by `rightkit_roots::mode`) puts the same layout inside its
 //!   validated test root, `<root>/shared/apps/<folder>`, so a test run never reaches the real
 //!   folders; the runner's binding file must name the app key `viewright`.
 //! * **Migration.** The older install kept the same files in `<data dir>/ViewRight` (the flat,
@@ -25,9 +25,9 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 #[cfg(not(test))]
-use rightkit_daemon::mode;
-use rightkit_daemon::mode::AppId;
-use rightkit_daemon::{AppRoot, AppRootError, Suite, SuiteError};
+use rightkit_roots::mode;
+use rightkit_roots::mode::AppId;
+use rightkit_roots::{AppRoot, AppRootError, Suite, SuiteError};
 
 /// Folder name under `Orthic Labs` and the runner's binding key. The harness builds
 /// (`qa-native`, `bench-native`) use the `ViewRightDev` folder so they never touch the installed
@@ -140,46 +140,14 @@ fn resolve_storage() -> Result<Storage, StorageError> {
     let mode = mode::init_or_exit(&APP);
     let suite = mode::roots(&APP, mode)?.suite;
     let root = AppRoot::new(&suite, APP.dir_name())?;
-    let home = resolve_isolated_home(mode)?;
+    // No build has a test mode any more, so the user's real home always applies.
+    let home = None;
     Ok(Storage {
         _suite: suite,
         root,
         home,
         mode,
     })
-}
-
-/// The home folder of an isolated run, resolved once while the app root is settled, or `None` when
-/// the user's real home applies (a release run). Daemon `mode` stays the authority on whether this is
-/// a test run; the published `AppDirs` canonical QA branch (`RIGHTKIT_QA_DATA_DIR` with the runner
-/// binding, validated against the real per-user folders, `RIGHTKIT_QA_HOME` or ViewRight's historical
-/// `RIGHTKIT_VIEWRIGHT_QA_HOME` for a separate bound home) supplies the home. A refused override is an
-/// error, never a fallback to the real home.
-#[cfg(not(test))]
-fn resolve_isolated_home(mode: &mode::Mode) -> Result<Option<PathBuf>, StorageError> {
-    if !mode.is_test() {
-        return Ok(None);
-    }
-    #[cfg(feature = "qa-native")]
-    {
-        use rightkit_fs::app_dirs::{AppDirs, AppId as FsAppId, Options, Os};
-        let app = FsAppId::new("ViewRight")
-            .with_qa_app_id("viewright")
-            .with_legacy_env(None, Some("RIGHTKIT_VIEWRIGHT_QA_HOME"));
-        let opts = Options::new(Os::current())
-            .dev(app_data_namespace() == "ViewRightDev")
-            .qa_overrides(mode.is_test());
-        let dirs = AppDirs::resolve_with_options(app, &opts).map_err(|error| {
-            StorageError::new(format!("ViewRight's test home is refused: {error}"))
-        })?;
-        if dirs.isolated {
-            return Ok(Some(dirs.home));
-        }
-    }
-    // No isolated home: a test run never falls back to a raw path or the real home.
-    Err(StorageError::new(
-        "ViewRight's test run has no isolated home (no validated QA root)",
-    ))
 }
 
 /// True for a test run (the daemon decided test mode) and in a unit-test binary; fails closed to

@@ -62,30 +62,17 @@ const LICENSE_PUBKEY: [u8; 32] = [
     178, 181, 213, 156, 30, 40, 21, 167, 77, 93, 34,
 ];
 
-/// Whether this process keeps its credentials in the published in-memory store instead of the OS
-/// credential store (`rightkit_credentials::GuardMode::Memory`).
-///
-/// Unit tests always do, so they can never reach the keychain. A `qa-native` build chooses at run
-/// time: memory only when `app_paths::is_test_run` says the process runs in test mode, the real
-/// keychain otherwise. Every other build uses the keychain.
-fn ephemeral_store() -> bool {
-    if cfg!(test) {
-        return true;
-    }
-    cfg!(feature = "qa-native") && crate::app_paths::is_test_run()
-}
-
 /// The credential store for one frozen ViewRight service name. Windows items keep the
 /// `{account}.{service}` target the previous `keyring` backend wrote, so existing entries read in
-/// place. The only app logic here is choosing when the published in-memory guard applies
-/// (`ephemeral_store`).
+/// place. The only app logic here is the guard that keeps a unit-test binary away from the real
+/// credential store (every operation then fails).
 ///
 /// The store is interactive: the licence client reads under its own lock, so a macOS Keychain
 /// prompt is answered there (PRE-RELEASE GATE: prompt behaviour on unsigned macOS builds).
 fn license_store(service: &str) -> Result<Store, String> {
     let namespace = Namespace::new(service)
         .map_err(|error| format!("could not open secure storage for {service}: {error}"))?;
-    let config = Config::new(namespace).guard_when(ephemeral_store(), GuardMode::Memory);
+    let config = Config::new(namespace).guard_when(cfg!(test), GuardMode::Deny);
     Ok(Store::open(config).interactive())
 }
 
