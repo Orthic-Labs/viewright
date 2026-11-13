@@ -286,8 +286,13 @@ pub fn run() {
         .preview_protocol(preview_protocol::SCHEME, preview_store.clone())
         .nav_policy(NavPolicy {
             internal_hosts: vec!["viewright-preview.localhost".to_string()],
+            // The HTML viewer sends its external links through this host (HtmlViewer.tsx); the
+            // shell hands the `target` to the system opener. Nothing else is intercepted.
+            broker_host: Some("open.viewright.invalid".to_string()),
             ..NavPolicy::default()
         })
+        .broker_only_navigation()
+        .opener(external_navigation::LoggingOpener)
         // Decision D2: DevTools only for the opened HTML document, in its own content window that no
         // capability names. The main webview is never inspectable (the shell denies it natively).
         .devtools_policy(DevToolsPolicy::ContentOnly)
@@ -322,8 +327,14 @@ pub fn run() {
     {
         shell = shell.menu(native_menu::spec());
     }
-    builder = builder.plugin(shell.build().lifecycle_plugin());
-    builder = builder.plugin(external_navigation::plugin());
+    // Lifecycle only, plus the shell's navigation hook (broker hop only, see `broker_only_navigation`).
+    builder = builder.plugin(
+        rightkit_tauri_shell::ShellPlugin::builder()
+            .shell(shell.build())
+            .lifecycle_host()
+            .with(rightkit_tauri_shell::Module::NavigationPolicy)
+            .build(),
+    );
     // rightkit-qa in-app control server: inert unless the launcher sets RIGHTKIT_CONTROL_SERVICE,
     // and compiled out of every build without the `qa-native` feature.
     #[cfg(feature = "qa-native")]

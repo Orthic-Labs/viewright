@@ -4572,9 +4572,9 @@ checksum = "a89cb7e26cf1873849ee7bd672f2b04fa8dfea016d29255f8da00851cb9d7841"
 
 [[package]]
 name = "rightkit-tauri-shell"
-version = "0.8.0"
+version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0102f1859ea0a108d3c7326d1ab56ee3c7685f9071e79908dfc29ee28326cb9d"
+checksum = "a9016ba754b6250604b59d3e8c87224ec1a2b131d03cf9e7d6ef7cb697e2c791"
 dependencies = [
  "block2",
  "objc2",
