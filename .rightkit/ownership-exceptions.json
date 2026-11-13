@@ -3,41 +3,11 @@
     {
       "capability": "desktop-shell",
       "package": "rightkit-tauri-shell",
-      "path": "src-tauri/src/native_menu.rs",
-      "reason": "Native menu bar built by hand (File before Edit, Find inside Edit, checkable View items, tab items inside Window, no About/Services/Help, no native File menu on Windows) because shell MenuSpec fixes the top-level order and cannot place app entries in the built-in Edit/View/Window menus; app-built items are not reachable by rk_shell_set_menu_state. See docs/rightkit-exceptions/M1.md#b1-native-menu.",
-      "owner": "viewright",
-      "date": "2026-10-19",
-      "issue": "bogusyogi/rightkit#1049",
-      "expires": "2026-11-30"
-    },
-    {
-      "capability": "desktop-shell",
-      "package": "rightkit-tauri-shell",
-      "path": "src-tauri/src/commands/print_preview.rs",
-      "reason": "Print-preview child window: parent disabled while open, re-enabled and refocused on close, one-shot payload hand-off. WindowSpec has parent but no modal flag or payload slot. See docs/rightkit-exceptions/M1.md#b2-print-preview-window.",
-      "owner": "viewright",
-      "date": "2026-10-19",
-      "issue": "bogusyogi/rightkit#1050",
-      "expires": "2026-11-30"
-    },
-    {
-      "capability": "desktop-shell",
-      "package": "rightkit-tauri-shell",
       "path": "src-tauri/src/lib.rs",
       "reason": "on_window_event DragDrop arm: dropped paths granted through the path broker and emitted as one window-level native-drop event with position; shell 0.6.0 handles no DragDrop. See docs/rightkit-exceptions/M1.md#b3-window-drag-drop.",
       "owner": "viewright",
       "date": "2026-10-19",
       "issue": "bogusyogi/rightkit#995",
-      "expires": "2026-11-30"
-    },
-    {
-      "capability": "desktop-shell",
-      "package": "rightkit-tauri-shell",
-      "path": "src-tauri/src/commands/external.rs",
-      "reason": "reveal_in_file_explorer: broker-authorized reveal over rightkit_child_process::reveal; shell 0.6.0 has no reveal command (edit_image_external in the same file is product behaviour). See docs/rightkit-exceptions/M1.md#b4-reveal-in-file-explorer.",
-      "owner": "viewright",
-      "date": "2026-10-19",
-      "issue": "bogusyogi/rightkit#1051",
       "expires": "2026-11-30"
     },
     {
@@ -53,31 +23,11 @@
     {
       "capability": "desktop-shell",
       "package": "rightkit-tauri-shell",
-      "path": "src-tauri/src/webview2_env.rs",
-      "reason": "WebView2 first-paint background colour, keep a launcher-chosen user data folder and create the folder; ProfileEnv has none of the three. See docs/rightkit-exceptions/M1.md#m1-webview2-env.",
-      "owner": "viewright",
-      "date": "2026-10-19",
-      "issue": "bogusyogi/rightkit#1052",
-      "expires": "2026-11-30"
-    },
-    {
-      "capability": "desktop-shell",
-      "package": "rightkit-tauri-shell",
       "path": "src-tauri/src/context_menu.rs",
       "reason": "WebView2 residue after adopting the shell context-menu graft: browser accelerator keys off and a NewWindowRequested router, neither reachable from a lifecycle-only plugin. See docs/rightkit-exceptions/M1.md#m1-context-menu.",
       "owner": "viewright",
       "date": "2026-10-19",
       "issue": "bogusyogi/rightkit#1053",
-      "expires": "2026-11-30"
-    },
-    {
-      "capability": "desktop-shell",
-      "package": "rightkit-tauri-shell",
-      "path": "src-tauri/src/app_lifecycle.rs",
-      "reason": "macOS foreground activation on an open-document event; the shell reveals but does not activate. The --prepare-setup second-launch branch is installer-specific and stays app code. See docs/rightkit-exceptions/M1.md#m1-open-path-queue.",
-      "owner": "viewright",
-      "date": "2026-10-23",
-      "issue": "bogusyogi/rightkit#1054",
       "expires": "2026-11-30"
     },
     {
@@ -88,16 +38,6 @@
       "owner": "viewright",
       "date": "2026-10-23",
       "issue": "bogusyogi/rightkit#1055",
-      "expires": "2026-11-30"
-    },
-    {
-      "capability": "legal-ui",
-      "package": "@rightkit/legal-ui",
-      "path": "src/state/legal.ts",
-      "reason": "manifestLinks: legal-manifest documents projected to gate/About links with role exclusion and display titles; legal-ui 0.4.1 has no manifest-to-link projection. See docs/rightkit-exceptions/M14.md#m14-manifest-link-mapping.",
-      "owner": "viewright",
-      "date": "2026-10-19",
-      "issue": "bogusyogi/rightkit#1056",
       "expires": "2026-11-30"
     },
     {
@@ -121,20 +61,10 @@
       "expires": "2026-11-30"
     },
     {
-      "capability": "tauri-host-adapters",
-      "package": "rightkit-device",
-      "path": "src-tauri/src/license_host.rs",
-      "reason": "ViewRightDevice: the DeviceIdSource over DeviceService and ViewRight's keychain slot; rightkit-device 0.4.0 has device_id_hash and get_or_create but no DeviceIdSource implementation. See docs/rightkit-exceptions/M11.md#b5-device-id-source.",
-      "owner": "viewright",
-      "date": "2026-10-23",
-      "issue": "bogusyogi/rightkit#1059",
-      "expires": "2026-11-30"
-    },
-    {
       "capability": "settings-ui",
       "package": "@rightkit/settings-ui",
       "path": "src/settings/sections/UpdateLicenseBlock.tsx",
-      "reason": "Lazy LicenseClientLike, key trim, first-read loading gate, change re-read and entitlement-aware non-Pro notice around the published licenseSection. The tier wording is product copy and stays. See docs/rightkit-exceptions/M12.md#m12-update-license-block.",
+      "reason": "Disabled-build notice, first-read gate and entitlement-aware non-Pro notice and wording around the published licenseSection (the client, key trim, loading gate and change events are the package's now). Label maps cannot see the tier; the tier wording is product copy and stays. See docs/rightkit-exceptions/M12.md#m12-update-license-block.",
       "owner": "viewright",
       "date": "2026-10-23",
       "issue": "bogusyogi/rightkit#1066",
@@ -168,26 +98,6 @@
       "owner": "viewright",
       "date": "2026-10-19",
       "issue": "bogusyogi/rightkit#1063",
-      "expires": "2026-11-30"
-    },
-    {
-      "capability": "safe-filesystem",
-      "package": "rightkit-fs",
-      "path": "src-tauri/src/app_paths.rs",
-      "reason": "home_dir via the dirs crate (and the isolated home under test); rightkit-fs 0.4.7 has account_home() but not the user_dirs home/desktop/documents/downloads set the explorer Locations need. See docs/rightkit-exceptions/M6.md#b2-home-folder-kept.",
-      "owner": "viewright",
-      "date": "2026-10-19",
-      "issue": "bogusyogi/rightkit#765",
-      "expires": "2026-11-30"
-    },
-    {
-      "capability": "safe-filesystem",
-      "package": "rightkit-fs",
-      "path": "src-tauri/src/commands/explorer.rs",
-      "reason": "Known-folder block of the Explorer Locations: dirs::desktop_dir, document_dir and download_dir (with the conventional-subfolder fallback and the isolated-home guard); rightkit-fs 0.4.7 has no user_dirs desktop/documents/downloads set, the same gap as the home folder entry above. The rest of explorer.rs (locations, listings, grants, watches) is product. See docs/rightkit-exceptions/M6.md#b2-home-folder-kept.",
-      "owner": "viewright",
-      "date": "2026-10-24",
-      "issue": "bogusyogi/rightkit#765",
       "expires": "2026-11-30"
     },
     {
