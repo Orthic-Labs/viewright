@@ -742,7 +742,7 @@ export async function setDevtoolsShortcutScope(_enabled: boolean): Promise<void>
 
 export async function revealInFileExplorer(path: string): Promise<void> {
   if ((BROWSER_QA_BUILD && isBrowserQaMode()) || !inTauri()) return;
-  await invoke("reveal_in_file_explorer", { path });
+  await invoke("rk_shell_reveal", { path });
 }
 
 /** What the clipboard held when "Open from clipboard" / paste ran. Files win, then a bitmap (written

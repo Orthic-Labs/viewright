@@ -186,7 +186,6 @@ macro_rules! app_handler {
             commands::index_markdown_folder,
             commands::inspect_markdown_resources,
             commands::edit_image_external,
-            commands::reveal_in_file_explorer,
             commands::list_system_fonts,
             commands::list_recent,
             commands::clear_recent,

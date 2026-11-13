@@ -69,13 +69,3 @@ fn open_with_default_handler(path: &str) -> Result<(), ViewRightError> {
     rightkit_child_process::reveal::open(std::path::Path::new(path), &exact_scope(path)?)
         .map_err(|e| ViewRightError::Other(e.to_string()))
 }
-
-#[tauri::command]
-pub fn reveal_in_file_explorer(
-    path: String,
-    broker: State<PathBroker>,
-) -> Result<(), ViewRightError> {
-    let path = authorize_existing_for_read(&path, &broker).map_err(broker_error)?;
-    rightkit_child_process::reveal::reveal(std::path::Path::new(&path), &exact_scope(&path)?)
-        .map_err(|e| ViewRightError::Other(e.to_string()))
-}

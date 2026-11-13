@@ -108,7 +108,7 @@
     "allow-index-markdown-folder",
     "allow-inspect-markdown-resources",
     "allow-edit-image-external",
-    "allow-reveal-in-file-explorer",
+    "allow-rk-shell-reveal",
     "allow-list-system-fonts",
     "allow-list-recent",
     "allow-clear-recent",
