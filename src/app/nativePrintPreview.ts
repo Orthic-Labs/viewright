@@ -9,6 +9,8 @@ export function openPrintPreviewWindow(payload: NativePrintPreviewPayload): Prom
   return invoke<boolean>("open_print_preview_window", { payload });
 }
 
-export function takePrintPreviewPayload(): Promise<NativePrintPreviewPayload> {
-  return invoke<NativePrintPreviewPayload>("take_print_preview_payload");
+export async function takePrintPreviewPayload(): Promise<NativePrintPreviewPayload> {
+  const payload = await invoke<NativePrintPreviewPayload | null>("rk_shell_take_payload");
+  if (payload === null) throw new Error("Print preview payload is unavailable");
+  return payload;
 }

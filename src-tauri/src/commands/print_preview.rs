@@ -3,9 +3,9 @@
 //! "Print" on Windows renders the document's print-only host in this separate window and then asks
 //! WebView2 for its print preview (`rk_shell_print`, the shell's print), so the preview shows the
 //! whole document and none of the app UI. The shell opens the window (`windows::open` with a
-//! `WindowSpec`: parent, hidden start, resizable, shadow, taskbar); this file keeps the parts it
-//! has no counterpart for: the payload hand-off (`take_print_preview_payload`) and the modal
-//! behaviour (parent disabled while the preview is open, re-enabled and refocused when it closes).
+//! `WindowSpec`: parent, modal, hidden start, resizable, shadow, taskbar, one-shot payload) and
+//! the preview page takes the payload with `rk_shell_take_payload`; the shell also disables the
+//! parent while the preview is open and re-enables and refocuses it when it is destroyed.
 //! See `docs/rightkit-exceptions/M1.md` (`b2-print-preview-window`).
 
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
@@ -13,13 +13,6 @@
 pub struct PrintPreviewPayload {
     html: String,
     shadow_html: Option<String>,
-}
-
-static PRINT_PREVIEW_PAYLOAD: std::sync::OnceLock<std::sync::Mutex<Option<PrintPreviewPayload>>> =
-    std::sync::OnceLock::new();
-
-fn payload_slot() -> &'static std::sync::Mutex<Option<PrintPreviewPayload>> {
-    PRINT_PREVIEW_PAYLOAD.get_or_init(|| std::sync::Mutex::new(None))
 }
 
 #[tauri::command]
@@ -58,11 +51,7 @@ fn create_windows_print_preview(
     payload: PrintPreviewPayload,
 ) -> Result<bool, String> {
     use rightkit_tauri_shell::windows::WindowSpec;
-    use std::sync::{
-        atomic::{AtomicBool, Ordering},
-        Arc,
-    };
-    use tauri::{Manager, WindowEvent};
+    use tauri::Manager;
 
     const LABEL: &str = "print-preview";
 
@@ -70,22 +59,16 @@ fn create_windows_print_preview(
         let _ = existing.destroy();
     }
 
-    *payload_slot().lock().map_err(|error| error.to_string())? = Some(payload);
-    let clear_payload = || {
-        if let Ok(mut slot) = payload_slot().lock() {
-            *slot = None;
-        }
-    };
-
+    let payload = serde_json::to_value(&payload).map_err(|error| error.to_string())?;
     let scale = window.scale_factor().map_err(|error| error.to_string())?;
     let parent_size = window
         .inner_size()
         .map_err(|error| error.to_string())?
         .to_logical::<f64>(scale);
 
-    // Owned by `window` (stays above it, closes with it) and hidden until the preview page has
-    // loaded and shows itself.
-    let opened = rightkit_tauri_shell::windows::open(
+    // Owned by `window` (stays above it, closes with it), modal to it, and hidden until the
+    // preview page has loaded and shows itself.
+    rightkit_tauri_shell::windows::open(
         &app,
         &WindowSpec {
             label: LABEL.to_string(),
@@ -100,49 +83,10 @@ fn create_windows_print_preview(
             shadow: Some(true),
             visible: Some(false),
             parent: Some(window.label().to_string()),
+            modal: Some(true),
+            payload: Some(payload),
             ..WindowSpec::default()
         },
-    );
-    let preview = match opened.map(|label| app.get_webview_window(&label)) {
-        Ok(Some(preview)) => preview,
-        Ok(None) => {
-            clear_payload();
-            return Err("Print preview window was not created".to_string());
-        }
-        Err(error) => {
-            clear_payload();
-            return Err(error);
-        }
-    };
-
-    let restored = Arc::new(AtomicBool::new(false));
-    let restored_for_event = restored.clone();
-    let parent_for_event = window.clone();
-    preview.on_window_event(move |event| {
-        if matches!(
-            event,
-            WindowEvent::CloseRequested { .. } | WindowEvent::Destroyed
-        ) && !restored_for_event.swap(true, Ordering::SeqCst)
-        {
-            let _ = parent_for_event.set_enabled(true);
-            let _ = parent_for_event.set_focus();
-        }
-    });
-
-    if let Err(error) = window.set_enabled(false) {
-        let _ = preview.destroy();
-        clear_payload();
-        return Err(error.to_string());
-    }
-
-    Ok(true)
-}
-
-#[tauri::command]
-pub fn take_print_preview_payload() -> Result<PrintPreviewPayload, String> {
-    payload_slot()
-        .lock()
-        .map_err(|error| error.to_string())?
-        .take()
-        .ok_or_else(|| "Print preview payload is unavailable".to_string())
+    )
+    .map(|_| true)
 }

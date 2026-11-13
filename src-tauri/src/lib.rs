@@ -220,7 +220,6 @@ macro_rules! app_handler {
             commands::prepare_pdf_save,
             commands::commit_pdf_save,
             commands::open_print_preview_window,
-            commands::take_print_preview_payload,
             $($extra)*
         ]
     };

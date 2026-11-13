@@ -150,7 +150,7 @@
     "allow-rightkit-pdf-print",
     "allow-rk-shell-print",
     "allow-open-print-preview-window",
-    "allow-take-print-preview-payload",
+    "allow-rk-shell-take-payload",
     "allow-rightkit-logs-write",
     "allow-rightkit-logs-collect",
     "allow-rightkit-logs-clear",

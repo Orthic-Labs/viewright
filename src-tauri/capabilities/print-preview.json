@@ -8,7 +8,7 @@
     "core:window:allow-set-focus",
     "core:window:allow-close",
     "core:webview:allow-print",
-    "allow-take-print-preview-payload",
+    "allow-rk-shell-take-payload",
     "allow-rk-shell-print"
   ]
 }
