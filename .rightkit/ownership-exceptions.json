@@ -34,7 +34,7 @@
       "capability": "qa-evidence",
       "package": "@rightkit/qa",
       "path": "scripts/qa-browser-functional-helpers.mjs",
-      "reason": "CDP primitives the published QaPage lacks (dialogs, request interception, removable evaluateOnNewDocument, heap sampling, permissions, media emulation, wheel at x/y with modifiers, selector-less insertText). See docs/rightkit-exceptions/M20.md#b3-cdp-gaps-in-browser-qa.",
+      "reason": "Remaining raw CDP in the browser-QA helpers that @rightkit/qa 0.7.0 QaPage has no typed call for: Emulation.clearDeviceMetricsOverride, Page.reload with ignoreCache, keyTap with Blink editing commands, Target.getTargets, iframe-target contexts (withFrameContext), the page-hang stack probe. Dialogs, request interception, evaluateOnNewDocument, heap, permissions, wheel at x/y and insertText now use 0.7.0. See docs/rightkit-exceptions/M20.md#b3-cdp-gaps-in-browser-qa.",
       "owner": "viewright",
       "date": "2026-10-19",
       "issue": "bogusyogi/rightkit#1058",

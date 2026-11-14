@@ -990,7 +990,7 @@ const TAB_LOG_SCRIPT = `(()=>{
 })();`;
 
 async function relaunchLogged(cdp, navigate, doc) {
-  const script = await evaluateOnNewDocument(cdp, TAB_LOG_SCRIPT);
+  const removeScript = await evaluateOnNewDocument(cdp, TAB_LOG_SCRIPT);
   try {
     await navigate(doc);
     await waitFor(
@@ -1002,7 +1002,7 @@ async function relaunchLogged(cdp, navigate, doc) {
     await sleep(500);
     return await evaluateJson(cdp, "tab log", "window.__qaTabLog");
   } finally {
-    await script.remove();
+    await removeScript();
   }
 }
 

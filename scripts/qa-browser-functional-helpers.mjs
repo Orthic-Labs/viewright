@@ -7,13 +7,12 @@ import {
   QaMouse,
   TimeoutError,
   connectCdp,
-  freePortSync,
-  waitForHttp as rightkitWaitForHttp,
 } from "@rightkit/qa";
 
-// ViewRight's browser-QA helpers, as a thin adapter over @rightkit/qa (raw CDP for input, emulation, permissions, Fetch and memory sampling, which 0.5.1 lacks). The export names and
-// signatures are unchanged for the ~45 importing scripts; what stays local is app-specific (artifact
-// and screenshot dirs, tab-strip probes, `fail`), the page-hang diagnostic, and `waitForPage`.
+// ViewRight's browser-QA helpers, as a thin adapter over @rightkit/qa 0.7.0 (QaPage, QaMouse, QaKeyboard). What stays
+// local: app-specific paths and `fail`, the page-hang diagnostic and the old error texts, `waitForPage`, the helpers
+// with no upstream counterpart (clearViewport, pageReload with ignoreCache, a keyTap with editing `commands`,
+// getTargets, withFrameContext), and the shapes the importing scripts rely on.
 
 // Leaving a page that holds many heavy tabs can take longer than 15 s on a busy machine (two full
 // runs failed on it), so navigation gets 60 s by default.
@@ -46,21 +45,6 @@ export function qaScreenshotDir() {
 export function fail(message) {
   console.error(message);
   process.exit(1);
-}
-
-// Callers use this at module scope, so it has to stay synchronous: RightKit's freePortSync binds
-// port 0 in a short child process and reads back what the OS assigned. It throws; callers expect
-// the old fail-and-exit, so the message goes through `fail`.
-export function getFreePort() {
-  try {
-    return freePortSync();
-  } catch (error) {
-    return fail(error instanceof Error ? error.message : String(error));
-  }
-}
-
-export async function waitForHttp(url, timeoutMs = 120_000) {
-  await rightkitWaitForHttp(url, { timeoutMs, intervalMs: 250 });
 }
 
 export async function waitForPage(debugPort) {
@@ -232,7 +216,7 @@ export async function evaluateJson(cdp, label, expression) {
 
 // Describes a node found a moment ago. A preview frame that reloads between the lookup and this
 // call takes its node id with it; that is "not there yet", so the caller's own polling retries.
-export async function describeLiveNode(cdp, nodeId) {
+async function describeLiveNode(cdp, nodeId) {
   try {
     return await cdp.send("DOM.describeNode", { nodeId });
   } catch (error) {
@@ -286,31 +270,16 @@ export async function mouseClick(cdp, x, y, options = {}) {
   await mouseOf(cdp).click(x, y, options);
 }
 
-// One wheel at the tracked pointer position (QaMouse.wheel; the pointer does not move). Move first
-// with `mouseMove(cdp, x, y)`. Needs a non-zero delta. Use `mouseWheelAt` when a modifier is needed.
-export async function mouseWheel(cdp, { deltaX = 0, deltaY = 0 } = {}) {
-  await mouseOf(cdp).wheel({ deltaX, deltaY });
+// One mouseWheel event (QaMouse.wheel): at (x, y) when given, else at the tracked pointer position. `modifiers`
+// is the CDP mask (Alt 1, Ctrl 2, Meta 4, Shift 8). Needs a non-zero delta. The pointer is tracked at (x, y)
+// afterwards (QaMouse.wheel does that; the old raw event did not move it).
+export async function mouseWheel(cdp, { deltaX = 0, deltaY = 0, x, y, modifiers = 0 } = {}) {
+  await mouseOf(cdp).wheel({ deltaX, deltaY, x, y, modifiers });
 }
 
-// One mouseWheel at (x, y), no preceding mouseMoved; `modifiers` is the CDP mask (Alt 1, Ctrl 2,
-// Meta 4, Shift 8). Kept only for the modifier cases: @rightkit/qa 0.5.2 QaMouse.wheel takes only
-// { deltaX, deltaY } at the tracked position (mouse.d.ts:14-17, 58-61), so this sends
-// Input.dispatchMouseEvent directly.
-export async function mouseWheelAt(cdp, x, y, { deltaX = 0, deltaY = 0, modifiers = 0 } = {}) {
-  await sendCommand(stateOf(cdp), "Input.dispatchMouseEvent", {
-    type: "mouseWheel",
-    x,
-    y,
-    deltaX,
-    deltaY,
-    modifiers,
-  });
-}
-
-// One Input.insertText command: no key events, a single `input` event in the page. (0.5.1 has no
-// QaKeyboard.insertText.)
+// One Input.insertText command (QaKeyboard.insertText): no key events, a single `input` event in the page.
 export async function insertText(cdp, text) {
-  await sendCommand(stateOf(cdp), "Input.insertText", { text });
+  await keyboardOf(cdp).insertText(text);
 }
 
 // A pdf.js AnnotationEditorLayer drawing gesture (Ink) needs several intermediate `mouseMoved`
@@ -327,7 +296,7 @@ export async function mouseDoubleClick(cdp, x, y) {
 // One key press with no text (keyDown then keyUp, same key/code/virtual key/modifiers). `commands`
 // are Blink editing commands (for example ["selectAll"]) sent with the keyDown only.
 // `options` is QaKeyboard.tap's: { key, code, windowsVirtualKeyCode, modifiers, commands }.
-// QaKeyboard.tap (0.5.2) takes no `commands`, so only a call with editing commands is sent as raw
+// QaKeyboard.tap (0.7.0) takes no `commands`, so only a call with editing commands is sent as raw
 // Input.dispatchKeyEvent; a commandless tap goes through the owner's QaKeyboard.
 export async function keyTap(cdp, { key, code, windowsVirtualKeyCode, modifiers = 0, commands } = {}) {
   if (!commands?.length) {
@@ -344,111 +313,72 @@ export async function keyTap(cdp, { key, code, windowsVirtualKeyCode, modifiers 
   await sendCommand(state, "Input.dispatchKeyEvent", { type: "keyUp", ...event });
 }
 
-// Answers every JavaScript dialog the page opens over CDP (@rightkit/qa 0.5.1 has no dialog helper,
-// so this listens with QaPage.on). `handler({ type, message, ... })` returns true/false
-// (accept/dismiss), { accept, promptText }, or nothing (accept). Resolves the unsubscribe function.
+// Answers every JavaScript dialog the page opens (QaPage.onDialog). `handler({ type, message, defaultPrompt, url })`
+// returns true/false (accept/dismiss), { accept, promptText }, or nothing (accept). QaPage.onDialog itself takes
+// only the object form, so a boolean is mapped here. A handler that throws dismisses the dialog and is recorded in
+// the page's console buffer. Resolves the unsubscribe function.
 export async function onDialog(cdp, handler) {
   return viaPage(cdp, async (page) =>
-    page.on("Page.javascriptDialogOpening", (params) => {
-      const answer = handler(params);
-      const accept =
-        answer === undefined ? true : typeof answer === "object" ? answer.accept !== false : !!answer;
-      const promptText = typeof answer === "object" ? answer.promptText : undefined;
-      page
-        .send("Page.handleJavaScriptDialog", promptText === undefined ? { accept } : { accept, promptText })
-        .catch((error) =>
-          console.log(JSON.stringify({ event: "qa_dialog_answer_failed", message: String(error) })),
-        );
+    page.onDialog(async (dialog) => {
+      const answer = await handler(dialog);
+      return typeof answer === "boolean" ? { accept: answer } : answer;
     }),
   );
 }
 
-// Fetch-domain interception over raw CDP (0.5.1 has no QaPage.interceptRequests). Resolves
-// { errors, stop() }. `handler(request)` gets the paused request ({ url, headers, ... }) and returns
-// (or resolves) { action: "fulfill", status, headers, body (string | Buffer) } | { action: "fail",
-// errorReason } | { action: "continue" } or nothing to continue. A handler error continues the
-// request and is pushed on `errors`.
-export async function interceptRequests(cdp, patterns, handler) {
-  const state = stateOf(cdp);
-  const errors = [];
-  const off = cdp.on("Fetch.requestPaused", ({ requestId, request }) => {
-    void (async () => {
-      let answer;
+// Pauses requests whose URL matches `urlPattern` (QaPage.interceptRequests; one pattern per registration, since
+// each registration enables the Fetch domain with its own pattern). `handler(request)` gets
+// { requestId, url, method, headers, postData, resourceType } and returns (or resolves)
+// { action: "fulfill", status, headers, body (string | Buffer) } | { action: "fail", reason } |
+// { action: "continue", headers, postData } or nothing to continue. QaPage fails a request whose handler threw;
+// here a handler error continues the request, as these journeys always did, and is logged. Resolves the async
+// remover that stops the interception.
+export function interceptRequests(cdp, handler, options = {}) {
+  return viaPage(cdp, (page) =>
+    page.interceptRequests(async (request) => {
       try {
-        answer = await handler(request);
+        return await handler(request);
       } catch (error) {
-        errors.push(error);
+        console.log(
+          JSON.stringify({ event: "qa_intercept_handler_failed", url: request.url, message: String(error) }),
+        );
+        return { action: "continue" };
       }
-      const action = answer?.action ?? "continue";
-      if (action === "fulfill") {
-        const body = answer.body ?? "";
-        await sendCommand(state, "Fetch.fulfillRequest", {
-          requestId,
-          responseCode: answer.status ?? 200,
-          responseHeaders: Object.entries(answer.headers ?? {}).map(([name, value]) => ({
-            name,
-            value: String(value),
-          })),
-          body: Buffer.from(body).toString("base64"),
-        });
-      } else if (action === "fail") {
-        await sendCommand(state, "Fetch.failRequest", {
-          requestId,
-          errorReason: answer.errorReason ?? "Failed",
-        });
-      } else {
-        await sendCommand(state, "Fetch.continueRequest", { requestId });
-      }
-    })().catch((error) => errors.push(error));
-  });
-  await sendCommand(state, "Fetch.enable", { patterns });
-  return {
-    errors,
-    async stop() {
-      off();
-      await sendCommand(state, "Fetch.disable").catch(() => {});
-    },
-  };
+    }, options),
+  );
 }
 
-// Runs a script source in every new document (Page.addScriptToEvaluateOnNewDocument; 0.5.1's
-// QaPage.evaluateOnNewDocument returns nothing). Resolves { identifier, remove() }.
-export async function evaluateOnNewDocument(cdp, source) {
-  const state = stateOf(cdp);
-  const { identifier } = await sendCommand(state, "Page.addScriptToEvaluateOnNewDocument", {
-    source,
-  });
-  return {
-    identifier,
-    remove: () => sendCommand(state, "Page.removeScriptToEvaluateOnNewDocument", { identifier }),
-  };
+// Runs a script source in every new document (QaPage.evaluateOnNewDocument). Resolves an async remover.
+export function evaluateOnNewDocument(cdp, source) {
+  return viaPage(cdp, (page) => page.evaluateOnNewDocument(source));
 }
 
-// Heap and DOM-counter sample over raw CDP (0.5.1 has no QaPage.sampleMemory):
-// { usedHeapBytes, totalHeapBytes, domNodes }; domNodes is null when the Memory domain does not
-// answer. Pass { collectGarbage: true } to force a collection first.
+// Heap and DOM-counter sample: { usedHeapBytes, totalHeapBytes, domNodes }; domNodes is null when the Memory
+// domain does not answer. Pass { collectGarbage: true } to force a collection first. QaPage.heapUsage reads the
+// heap; the collection and the DOM counters have no typed call and go through QaPage.send.
 export async function sampleMemory(cdp, { collectGarbage = false } = {}) {
-  const state = stateOf(cdp);
-  if (collectGarbage) {
-    await sendCommand(state, "HeapProfiler.enable");
-    await sendCommand(state, "HeapProfiler.collectGarbage");
-  }
-  const { usedSize, totalSize } = await sendCommand(state, "Runtime.getHeapUsage");
-  let domNodes = null;
-  try {
-    const { nodes } = await sendCommand(state, "Memory.getDOMCounters");
-    if (typeof nodes === "number") domNodes = nodes;
-  } catch {
-    // the Memory domain is optional evidence
-  }
-  return { usedHeapBytes: usedSize, totalHeapBytes: totalSize, domNodes };
+  return viaPage(cdp, async (page) => {
+    if (collectGarbage) {
+      await page.send("HeapProfiler.enable");
+      await page.send("HeapProfiler.collectGarbage");
+    }
+    const { usedSize, totalSize } = await page.heapUsage();
+    let domNodes = null;
+    try {
+      const { nodes } = await page.send("Memory.getDOMCounters");
+      if (typeof nodes === "number") domNodes = nodes;
+    } catch {
+      // the Memory domain is optional evidence
+    }
+    return { usedHeapBytes: usedSize, totalHeapBytes: totalSize, domNodes };
+  });
 }
 
 /**
  * Screenshots are audit-visual evidence only: captured solely with --visual or
  * VIEWRIGHT_QA_VISUAL=1 (`pnpm qa:visual:browser`). Default runs write no PNGs.
  */
-export const VISUAL_QA = process.argv.includes("--visual") || process.env.VIEWRIGHT_QA_VISUAL === "1";
+const VISUAL_QA = process.argv.includes("--visual") || process.env.VIEWRIGHT_QA_VISUAL === "1";
 
 /** Visual-gated screenshot: resolves to null (no file written) unless VISUAL_QA. */
 export function shot(cdp, outDir, name) {
@@ -458,24 +388,6 @@ export function shot(cdp, outDir, name) {
 export function screenshot(cdp, outDir, name) {
   const out = join(outDir, name);
   return viaPage(cdp, (page) => page.screenshot({ path: out, returnPath: true }));
-}
-
-/** Bounding-box centre (+ reveal size) of the Nth strip tab's own close control. */
-export async function tabCloseRect(cdp, label, index) {
-  return evaluateJson(
-    cdp,
-    label,
-    `(() => { const t = [...document.querySelectorAll('[data-vr-tab-path]')][${index}]; const b = t?.querySelector('.vr-tab-x'); if (!b) return { x: 0, y: 0, w: 0, label: null }; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, label: b.getAttribute('aria-label') }; })()`,
-  );
-}
-
-/** Strip state: open-tab count + the aria-selected tab's path. */
-export async function tabStripState(cdp, label) {
-  return evaluateJson(
-    cdp,
-    label,
-    `(() => ({ count: document.querySelectorAll('[data-vr-tab-path]').length, activePath: document.querySelector('[data-vr-tab-path][aria-selected="true"]')?.dataset.vrTabPath || null }))()`,
-  );
 }
 
 // Navigation. The journeys fire Page.navigate / Page.reload and then wait on their own page
@@ -504,17 +416,9 @@ export async function clearViewport(cdp) {
   await sendCommand(stateOf(cdp), "Emulation.clearDeviceMetricsOverride");
 }
 
-/** { features: { "prefers-reduced-motion": "reduce" } }; no argument clears the emulation. */
-export async function setEmulatedMedia(cdp, options = {}) {
-  const { features = {}, ...rest } = options;
-  await sendCommand(stateOf(cdp), "Emulation.setEmulatedMedia", {
-    ...rest,
-    features: Object.entries(features).map(([name, value]) => ({ name, value })),
-  });
-}
-
+// QaPage.grantPermissions: scoped to the page's browser context, optionally to `options.origin`.
 export async function grantPermissions(cdp, permissions, options = {}) {
-  await sendCommand(stateOf(cdp), "Browser.grantPermissions", { ...options, permissions });
+  await viaPage(cdp, (page) => page.grantPermissions(permissions, options));
 }
 
 /** Every CDP target (Target.getTargets), for evidence that a click opened no new target. */

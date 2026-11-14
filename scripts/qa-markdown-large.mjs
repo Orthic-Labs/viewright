@@ -26,9 +26,8 @@ export async function runMarkdownLarge(cdp, navigate) {
   await cdp.send("Performance.enable");
   let path = "";
   const suffix = "\n\n    protected code\n      second line\n";
-  const interception = await interceptRequests(
+  const stopInterception = await interceptRequests(
     cdp,
-    [{ urlPattern: "*/@fs/*large-e2e-*.md", requestStage: "Request" }],
     ({ url }) => {
       const name = decodeURIComponent(new URL(url).pathname.split("/").at(-1));
       const size = Number(/^large-e2e-(\d+)\.md$/.exec(name)?.[1]);
@@ -40,6 +39,7 @@ export async function runMarkdownLarge(cdp, navigate) {
         body: fixture(size - suffix.length),
       };
     },
+    { urlPattern: "*/@fs/*large-e2e-*.md" },
   );
   const logical = () =>
     `window.__viewrightQaMarkdown.snapshot(${JSON.stringify(path)}).logicalSource`;
@@ -215,7 +215,7 @@ export async function runMarkdownLarge(cdp, navigate) {
     receipts.push(receipt);
     console.log(JSON.stringify({ event: "large_document_completed", ...receipt }));
   }
-  await interception.stop();
+  await stopInterception();
   await navigate("md");
   return {
     status: "pass",

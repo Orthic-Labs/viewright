@@ -73,14 +73,14 @@ function toolkit(cdp) {
      *  cleared before the app boots: clearing after load raced the app's own session restore, which
      *  could write the restored tabs back and leave two tabs (two editor views) for the next load. */
     async reset(doc, navigate) {
-      const script = await evaluateOnNewDocument(
+      const removeScript = await evaluateOnNewDocument(
         cdp,
         "try{localStorage.clear();sessionStorage.clear();}catch{}",
       );
       try {
         await navigate(doc);
       } finally {
-        await script.remove();
+        await removeScript();
       }
     },
     shortcut: (letter, modifiers = MOD) => ui.shortcut(letter, modifiers),

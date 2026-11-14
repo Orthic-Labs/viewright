@@ -33,9 +33,8 @@ export async function runMarkdownIme(cdp, navigate) {
     editor = '[data-vr-pane-state="active"] [aria-label="Markdown Hybrid editor"]',
     live = 'button[aria-label="Show live editor"]',
     mod = process.platform === "darwin" ? 4 : 2;
-  const interception = await interceptRequests(
+  const stopInterception = await interceptRequests(
     cdp,
-    [{ urlPattern: "*/@fs/*ime-e2e-*.md", requestStage: "Request" }],
     ({ url }) => {
       const name = decodeURIComponent(new URL(url).pathname.split("/").at(-1));
       if (!/^ime-e2e-\d+\.md$/.test(name)) return { action: "continue" };
@@ -46,6 +45,7 @@ export async function runMarkdownIme(cdp, navigate) {
         body: FIXTURE,
       };
     },
+    { urlPattern: "*/@fs/*ime-e2e-*.md" },
   );
   let path = "";
   const logical = () =>
@@ -147,7 +147,7 @@ export async function runMarkdownIme(cdp, navigate) {
       console.log(JSON.stringify({ event: "ime_case_completed", ...receipts.at(-1) }));
     }
   }
-  await interception.stop();
+  await stopInterception();
   await navigate("md");
   return {
     status: "pass",

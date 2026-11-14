@@ -66,7 +66,7 @@ async function withLaunch(cdp, navigate, config, options, body) {
     "clear storage before launch",
     "localStorage.clear(); sessionStorage.clear()",
   );
-  const tabLogScript = await evaluateOnNewDocument(cdp, TAB_LOG_SCRIPT);
+  const removeTabLogScript = await evaluateOnNewDocument(cdp, TAB_LOG_SCRIPT);
   const native = await installNativeHost(cdp, {
     gateFrames: true,
     autoAcceptDialogs: true,
@@ -80,7 +80,7 @@ async function withLaunch(cdp, navigate, config, options, body) {
     return await body(native);
   } finally {
     await native.dispose();
-    await tabLogScript.remove().catch(() => {});
+    await removeTabLogScript().catch(() => {});
     await evaluate(cdp, "reset storage", "localStorage.clear(); sessionStorage.clear()").catch(
       () => {},
     );

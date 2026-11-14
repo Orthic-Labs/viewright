@@ -9,7 +9,7 @@ import {
   insertText,
   key,
   mouseClick,
-  mouseWheelAt,
+  mouseWheel,
   pageNavigate,
   waitFor,
 } from "./qa-browser-functional-helpers.mjs";
@@ -1874,7 +1874,7 @@ async function ctrlWheel(cdp, selector, deltaY) {
     "wheel point",
     `(()=>{const el=document.querySelector(${JSON.stringify(selector)});const r=el.getBoundingClientRect();return {x:r.left+Math.min(80,r.width/2),y:r.top+Math.min(40,r.height/2)}})()`,
   );
-  await mouseWheelAt(cdp, point.x, point.y, { deltaY, modifiers: 2 });
+  await mouseWheel(cdp, { x: point.x, y: point.y, deltaY, modifiers: 2 });
 }
 
 export async function runAppShellQa(cdp, navigate) {

@@ -5,7 +5,7 @@ import {
   evaluateJson,
   insertText,
   key,
-  mouseWheelAt,
+  mouseWheel,
   waitFor,
   waitForAnimationFrames,
 } from "./qa-browser-functional-helpers.mjs";
@@ -160,7 +160,7 @@ async function ctrlWheel(cdp, selector, deltaY) {
     "wheel target",
     `(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: r.left + Math.min(r.width / 2, 200), y: r.top + Math.min(r.height / 2, 40) }; })()`,
   );
-  await mouseWheelAt(cdp, point.x, point.y, { deltaY, modifiers: CTRL });
+  await mouseWheel(cdp, { x: point.x, y: point.y, deltaY, modifiers: CTRL });
 }
 
 // Replace the QA disk entry behind an open document, the way an external editor changes the file.
