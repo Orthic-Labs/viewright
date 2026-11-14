@@ -1,5 +1,5 @@
-//! Windows/WebView2: ViewRight's native context-menu items for its HTML previews, plus the two
-//! new-window routing the shell cannot scope to one window.
+//! Windows/WebView2: ViewRight's native context-menu items for its HTML previews, plus the
+//! per-window new-window routing.
 //!
 //! * The preview-menu graft goes through the shell's composed handler
 //!   (`rightkit_tauri_shell::webview2_menu`, 0.5.0): the shell owns the single native
@@ -11,9 +11,8 @@
 //!   in browser" are added on links; "View source" is added on the editable previews only (the
 //!   frontend reveals the element the in-iframe bridge captured on right-click). ViewRight's own UI
 //!   is never touched.
-//! * [`route_new_windows_to_tabs`] stays local, see `docs/rightkit-exceptions/M1.md`
-//!   (`m1-context-menu`). The browser-accelerator switch is the shell's
-//!   `disable_browser_accelerators`.
+//! * The new-window routing is the shell's `windows::route_new_windows_with` (0.8.2) and the
+//!   browser-accelerator switch is the shell's `disable_browser_accelerators`.
 
 use rightkit_tauri_shell::webview2_menu::{
     classify_frame, install_context_menu, is_http_url, ContextMenuConfig, CustomItem, FrameKind,
@@ -80,44 +79,6 @@ fn preview_menu(app: tauri::AppHandle) -> ContextMenuConfig {
         )
 }
 
-/// Route new-window requests — `target="_blank"`, middle-click, and the native "open in new window"
-/// menu item — to match ViewRight's link policy instead of letting WebView2 spawn a detached window:
-/// http(s) URLs become VR web tabs (`viewright:open-url`). Explicit browser escape lives in the
-/// native context menu item above. `SetHandled(true)` prevents unmanaged WebView2 windows.
-#[cfg(target_os = "windows")]
-pub fn route_new_windows_to_tabs(window: &tauri::WebviewWindow, app: tauri::AppHandle) {
-    use webview2_com::NewWindowRequestedEventHandler;
-    use windows::core::PWSTR;
-
-    let _ = window.with_webview(move |webview| unsafe {
-        let Ok(core) = webview.controller().CoreWebView2() else {
-            return;
-        };
-        let handler = NewWindowRequestedEventHandler::create(Box::new(move |_sender, args| {
-            let Some(args) = args else {
-                return Ok(());
-            };
-            let mut uri = PWSTR::null();
-            args.Uri(&mut uri)?;
-            let url = if uri.is_null() {
-                String::new()
-            } else {
-                uri.to_string().unwrap_or_default()
-            };
-            if is_http_url(&url) {
-                args.SetHandled(true)?; // don't let the engine open its own window
-                let _ = app.emit("viewright:open-url", url);
-            }
-            Ok(())
-        }));
-        let mut token: i64 = 0;
-        let _ = core.add_NewWindowRequested(&handler, &mut token);
-    });
-}
-
-#[cfg(not(target_os = "windows"))]
-pub fn route_new_windows_to_tabs(_window: &tauri::WebviewWindow, _app: tauri::AppHandle) {}
-
 /// One entry point for `lib.rs`: the preview context menu, the browser-accelerator switch (the shell's) and the
 /// new-window routing, for one window. No-op off Windows.
 pub fn install(window: &tauri::WebviewWindow, app: tauri::AppHandle) {
@@ -127,7 +88,18 @@ pub fn install(window: &tauri::WebviewWindow, app: tauri::AppHandle) {
     // ViewRight owns Ctrl+R / F5 / Ctrl+P / Ctrl+F in JS and the engine acts on them below page JS
     // (Ctrl+R reloaded the whole app), so the engine's accelerator keys go off for the window.
     rightkit_tauri_shell::disable_browser_accelerators(window);
-    route_new_windows_to_tabs(window, app);
+    // Route new-window requests (`target="_blank"`, middle-click, the native "open in new window"
+    // item) to match ViewRight's link policy instead of a detached WebView2 window: http(s) URLs
+    // become VR web tabs (`viewright:open-url`) and count as handled; anything else is left to the
+    // engine. Per window, so the HTML inspector window keeps opening links in the system browser.
+    rightkit_tauri_shell::windows::route_new_windows_with(window, move |url| {
+        if is_http_url(url) {
+            let _ = app.emit("viewright:open-url", url);
+            true
+        } else {
+            false
+        }
+    });
 }
 
 #[cfg(test)]

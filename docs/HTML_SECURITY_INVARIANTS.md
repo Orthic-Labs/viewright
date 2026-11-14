@@ -102,5 +102,5 @@ The URL preview (`web` tabs, Open URL) is a separate surface from disk HTML. It 
   strip its own sandbox); it's required so the dev server keeps cookies/storage/fetch + HMR.
 - Containment is the scheme check (`normalizeLivePreviewUrl` accepts http and https only; it no longer restricts the host to localhost, 127.0.0.1 or ::1) plus the self-origin block (`isViewRightAppOrigin`), not the sandbox flags. A framed remote page is a network request to that host.
 - `allow-popups` is present so `target="_blank"` links raise a new-window request;
-  `context_menu::route_new_windows_to_tabs` intercepts loopback ones (`SetHandled`) and reopens them
+  `context_menu::install` (the shell's `windows::route_new_windows_with`) intercepts http(s) ones (`SetHandled`) and reopens them
   as a VR web tab (`viewright:open-url` → `openLiveUrl`) instead of a detached WebView2 window.

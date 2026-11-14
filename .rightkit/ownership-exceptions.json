@@ -21,16 +21,6 @@
       "expires": "2026-11-30"
     },
     {
-      "capability": "desktop-shell",
-      "package": "rightkit-tauri-shell",
-      "path": "src-tauri/src/context_menu.rs",
-      "reason": "WebView2 residue after adopting the shell context-menu graft and the shell's disable_browser_accelerators: the NewWindowRequested router for the windows ViewRight creates from tauri.conf.json. The shell's route_new_windows (0.8.1) installs the app-wide on_new_window router, which also reroutes the html-content-inspect window built by windows::builder (the router has no window label), so the local router stays. See docs/rightkit-exceptions/M1.md#m1-context-menu.",
-      "owner": "viewright",
-      "date": "2026-10-19",
-      "issue": "bogusyogi/rightkit#1053",
-      "expires": "2026-11-30"
-    },
-    {
       "capability": "structured-logging",
       "package": "rightkit-logs",
       "path": "src-tauri/src/logs.rs",

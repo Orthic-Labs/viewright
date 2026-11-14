@@ -58,7 +58,7 @@ function LiveUrlPreview({ web, documentPath }: { web: WebDocument; documentPath:
   // previewed page keeps its own cookies/storage/fetch + HMR. The self-origin block prevents the app
   // from framing itself — do NOT remove allow-same-origin; no real security gain.
   // `allow-popups` lets target=_blank links fire a new-window request, which Rust
-  // (context_menu::route_new_windows_to_tabs) intercepts for loopback URLs and reopens as a VR web
+  // (context_menu::install, the shell's route_new_windows_with) intercepts for loopback URLs and reopens as a VR web
   // tab; external target=_blank links still go to the OS browser by design.
   const frame = (
     <iframe
