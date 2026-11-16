@@ -5,6 +5,7 @@ import {
   isCanonicalUtcTimestamp,
   type LegalManifest,
 } from "@rightkit/legal";
+import { manifestGateDocuments } from "@rightkit/legal-ui";
 import type {
   LegalAcceptanceRecord,
   SettingsBackend,
@@ -44,37 +45,22 @@ const GATE_DOCUMENT_SHORT_TITLES: Partial<Record<string, string>> = {
  * privacy_notice lives at /privacy/, not /legal/privacy/) or a title change
  * propagates automatically instead of drifting out of sync with the gate.
  */
-export interface LegalGateDocumentLink {
-  title: string;
-  url: string;
-}
-
-function manifestLinks(
-  shortTitles: Partial<Record<string, string>>,
-  excludeRoles: string[] = [],
-): LegalGateDocumentLink[] {
-  return legalManifest.documents
-    .filter((document) => !excludeRoles.includes(document.role))
-    .map((document) => ({
-      title: shortTitles[document.role] ?? document.title,
-      url: document.publicUrl,
-    }));
-}
-
-export const LEGAL_GATE_DOCUMENTS: LegalGateDocumentLink[] = manifestLinks(
-  GATE_DOCUMENT_SHORT_TITLES,
-  ["third_party_notices"],
-);
-
-/** Permanent legal links in Settings → About: every manifest document, with About's short names. */
-export const LEGAL_ABOUT_LINKS: LegalGateDocumentLink[] = manifestLinks({
-  license: "Ownership Notice",
-  eula: "EULA",
-  acceptable_use: "Acceptable Use",
-  product_schedule: "Product Schedule",
-  privacy_notice: "Privacy",
-  third_party_notices: "Third-party Notices",
+export const LEGAL_GATE_DOCUMENTS = manifestGateDocuments(legalManifest, {
+  shortTitles: GATE_DOCUMENT_SHORT_TITLES,
+  excludeRoles: ["third_party_notices"],
 });
+
+/** Permanent legal links in Settings. Each manifest document declares a public URL. */
+export const LEGAL_ABOUT_LINKS = manifestGateDocuments(legalManifest, {
+  shortTitles: {
+    license: "Ownership Notice",
+    eula: "EULA",
+    acceptable_use: "Acceptable Use",
+    product_schedule: "Product Schedule",
+    privacy_notice: "Privacy",
+    third_party_notices: "Third-party Notices",
+  },
+}).flatMap(({ title, url }) => (url === undefined ? [] : [{ title, url }]));
 
 /** True only when the native receipt is current: the acceptance version and material-document hash
  *  match the generated contract (src/generated/legal-contract.json, synced from legal-manifest.json

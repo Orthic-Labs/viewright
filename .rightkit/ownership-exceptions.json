@@ -124,7 +124,7 @@
       "capability": "settings-ui",
       "package": "@rightkit/settings-ui",
       "path": "src/settings/sections/UpdateLicenseBlock.tsx",
-      "reason": "Lazy LicenseClientLike, key trim, first-read loading gate, change re-read and entitlement-aware non-Pro notice around the published licenseSection. The tier wording is product copy and stays. See docs/rightkit-exceptions/M12.md#m12-update-license-block.",
+      "reason": "The initial native status gates the disabled-build notice and tier-sensitive ViewRight wording around the published licenseSection. See docs/rightkit-exceptions/M12.md#m12-update-license-block.",
       "owner": "viewright",
       "date": "2026-10-23",
       "issue": "bogusyogi/rightkit#1066",
@@ -188,16 +188,6 @@
       "owner": "viewright",
       "date": "2026-10-24",
       "issue": "bogusyogi/rightkit#988",
-      "expires": "2026-11-30"
-    },
-    {
-      "capability": "theme-ui",
-      "package": "@rightkit/theme",
-      "path": "src/settings/settings.tsx",
-      "reason": "-rgb channel companions for 19 colour tokens and skipping unchanged token writes; @rightkit/theme has parseHex but no channel helper and applyTokens writes every entry. See docs/rightkit-exceptions/M2.md#m2-theme-rgb-channels.",
-      "owner": "viewright",
-      "date": "2026-10-19",
-      "issue": "bogusyogi/rightkit#1064",
       "expires": "2026-11-30"
     },
     {

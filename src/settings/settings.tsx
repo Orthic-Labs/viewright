@@ -4,7 +4,6 @@ import {
   isHex,
   mix,
   onPrefersDarkChange,
-  parseHex,
   prefersDark,
   presetTokens,
 } from "@rightkit/theme";
@@ -202,20 +201,8 @@ function shiftAccent(color: string, dark: boolean): string {
   return dark ? mix(color, "#FFFFFF", 0.25) : mix(color, "#000000", 0.17);
 }
 
-function rgbChannels(color: string): string {
-  if (isHex(color)) {
-    const { r, g, b } = parseHex(color);
-    return `${r} ${g} ${b}`;
-  }
-
-  const rgb = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*[0-9.]+)?\)$/i.exec(String(color).trim());
-  if (rgb) return `${Number(rgb[1])} ${Number(rgb[2])} ${Number(rgb[3])}`;
-
-  return "0 0 0";
-}
-
 /** Variables that also get a space-separated `-rgb` companion (`rgb(var(--ink-rgb) / 0.5)`).
- *  The published theme package has no channel helper (exception m2-theme-rgb-channels). */
+ *  `applyTokens` writes them (`rgbCompanions`); a non-hex, non-rgb() custom colour gets "0 0 0". */
 const RGB_VARS = [
   "--ink",
   "--reader-surface",
@@ -238,10 +225,8 @@ const RGB_VARS = [
   "--chrome-hover",
 ] as const;
 
-// T2-2: module-level cache of the last-applied CSS custom props. applySettings runs on every settings
-// change (theme flip, zoom tick, slider drag) and used to unconditionally rewrite ~50 root.style
-// properties even when most of them were unchanged (e.g. a font-size-only zoom tick still rewrote every
-// theme color var). Diffing against the last-applied value skips the no-op writes.
+// The last-applied CSS custom props, read only by the boot-cache ink check below. Unchanged writes are
+// skipped by `applyTokens` itself (`skipUnchanged`), so a zoom tick does not rewrite every theme var.
 let lastAppliedVars: Record<string, string> | null = null;
 
 function applySettings(settings: Settings) {
@@ -261,7 +246,6 @@ function applySettings(settings: Settings) {
   };
   const vars: Record<string, string> = {
     ...colors,
-    ...Object.fromEntries(RGB_VARS.map((name) => [`${name}-rgb`, rgbChannels(colors[name])])),
     "--doc-font": fontStackFor(settings.fontFamily),
     "--doc-size": `${settings.fontSizePx}px`,
     "--source-size": `${settings.sourceFontSizePx}px`,
@@ -272,10 +256,7 @@ function applySettings(settings: Settings) {
       settings.contrast === "high" ? t.paper : `color-mix(in srgb, ${t.paper} 90%, transparent)`,
   };
   const previous = lastAppliedVars;
-  applyTokens(
-    Object.fromEntries(Object.entries(vars).filter(([k, v]) => previous?.[k] !== v)),
-    root,
-  );
+  applyTokens(vars, root, { skipUnchanged: true, rgbCompanions: RGB_VARS, rgbFallback: "0 0 0" });
   lastAppliedVars = vars;
   applyThemeAttribute(theme.mode, root);
   root.setAttribute("data-motion", settings.motion);

@@ -6,7 +6,7 @@
 //! machine. This module supplies only what the packages cannot know (docs/rightkit-exceptions/M11.md):
 //!
 //! * the device id source over ViewRight's keychain slot,
-//! * the keychain namespaces, the licence public key and the updater public key,
+//! * the keychain namespaces and the updater public key,
 //! * when the published in-memory credential guard applies (debug and test builds).
 //!
 //! The update hosts, the artifact path, the updater feed and the release-status URL are not
@@ -21,7 +21,6 @@ use std::time::Duration;
 
 use rightkit_credentials::{Config, GuardMode, Namespace, Store};
 use rightkit_device::{credentials::CredentialStore, DeviceService};
-use rightkit_license::suite_api::LICENSE_PUBLIC_KEY;
 use rightkit_license::{
     DeviceIdError, DeviceIdSource, LicenseClient, LicenseClientConfig, LicenseRequirement,
     LicenseSetup, UpdateAuthConfig, UpdateAuthProvider,
@@ -41,7 +40,6 @@ const CLOCK_SERVICE: &str = "cc.viewright.license-clock";
 const CLOCK_ACCOUNT: &str = "highest-seen-unix";
 
 const APP_KEY: &str = "viewright";
-const LICENSE_HOST: &str = "viewright.cc";
 /// The app version the licence endpoints receive. `package.json`, `tauri.conf.json` and this crate
 /// carry one version (checked by `tests::version_matches_tauri_conf`), and the renderer SDK sent
 /// the same string (`__APP_VERSION__`).
@@ -173,22 +171,14 @@ fn update_policy() -> Result<UpdatePolicy, String> {
 fn client_config() -> Result<LicenseClientConfig, String> {
     let record_store = license_store(RECORD_SERVICE)?;
     let clock_store = license_store(CLOCK_SERVICE)?;
-    LicenseClientConfig::new(
-        APP_KEY,
-        LICENSE_HOST,
-        APP_VERSION,
-        LICENSE_PUBLIC_KEY,
-        record_store,
-        license_dir()?,
-    )
-    .map(|config| {
-        config
-            .with_account(RECORD_ACCOUNT)
-            // The existing ledger item and codec, so anchors survive the move and an older build
-            // still reads it.
-            .with_credential_clock(clock_store, CLOCK_ACCOUNT)
-    })
-    .map_err(|error| format!("licence client configuration refused: {error:?}"))
+    LicenseClientConfig::suite(APP_KEY, APP_VERSION, record_store, license_dir()?)
+        .map(|config| {
+            config
+                .with_account(RECORD_ACCOUNT)
+                // Keep the existing ledger item and codec across upgrades and rollbacks.
+                .with_credential_clock(clock_store, CLOCK_ACCOUNT)
+        })
+        .map_err(|error| format!("licence client configuration refused: {error:?}"))
 }
 
 fn update_auth_config() -> Result<UpdateAuthConfig, String> {

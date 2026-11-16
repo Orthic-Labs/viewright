@@ -243,11 +243,11 @@ importers:
         specifier: 0.6.3
         version: 0.6.3(@rightkit/release@0.6.40)
       '@rightkit/legal-ui':
-        specifier: 0.4.1
-        version: 0.4.1(react@19.3.1)
+        specifier: 0.4.2
+        version: 0.4.2(react@19.3.1)
       '@rightkit/license':
-        specifier: 0.3.0
-        version: 0.3.0
+        specifier: 0.3.2
+        version: 0.3.2
       '@rightkit/logs':
         specifier: 0.1.6
         version: 0.1.6
@@ -256,10 +256,10 @@ importers:
         version: 0.3.4(fabric@7.4.0(supports-color@10.2.2))(react-dom@19.3.1(react@19.3.1))(react-image-crop@11.1.2(react@19.3.1))(react@19.3.1)
       '@rightkit/onboarding':
         specifier: 0.6.3
-        version: 0.6.3(@rightkit/legal-ui@0.4.1(react@19.3.1))(@rightkit/react-shell@0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        version: 0.6.3(@rightkit/legal-ui@0.4.2(react@19.3.1))(@rightkit/react-shell@0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@rightkit/pdf-ui':
-        specifier: 0.2.0
-        version: 0.2.0(react@19.3.1)
+        specifier: 0.3.1
+        version: 0.3.1(react@19.3.1)
       '@rightkit/platform-ui':
         specifier: 0.4.0
         version: 0.4.0(react@19.3.1)
@@ -267,8 +267,8 @@ importers:
         specifier: 0.7.2
         version: 0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/settings-ui':
-        specifier: 0.7.0
-        version: 0.7.0(@rightkit/app-update@0.4.2(react@19.3.1))(@rightkit/license@0.3.0)(@rightkit/logs@0.1.6)(@rightkit/react-shell@0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@rightkit/theme@0.3.1)(react@19.3.1)
+        specifier: 0.7.2
+        version: 0.7.2(@rightkit/app-update@0.4.2(react@19.3.1))(@rightkit/license@0.3.2)(@rightkit/logs@0.1.6)(@rightkit/react-shell@0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@rightkit/theme@0.3.4)(react@19.3.1)
       '@rightkit/tauri':
         specifier: 0.3.0
         version: 0.3.0(@rightkit/app-update@0.4.2(react@19.3.1))
@@ -276,8 +276,8 @@ importers:
         specifier: 0.1.3
         version: 0.1.3
       '@rightkit/theme':
-        specifier: 0.3.1
-        version: 0.3.1
+        specifier: 0.3.4
+        version: 0.3.4
       '@tauri-apps/api':
         specifier: 2.12.4
         version: 2.12.4
@@ -1537,8 +1537,8 @@ packages:
     peerDependencies:
       react: '>=18 <21'
 
-  '@rightkit/legal-ui@0.4.1':
-    resolution: {integrity: sha512-PIaQtGT6fvN4wD5Y4tcOuhUcuKGK5RWNZhLcWW/DxWVGaYZCfTQlikAQuYYjirZxr0TfJ6nQrAc2Zo4bX9PY7g==}
+  '@rightkit/legal-ui@0.4.2':
+    resolution: {integrity: sha512-adLc6P6B6VCEghE9zAO0+A/8TY9EHsFAUatQM8JCgMVt8EpLZBvzuP6rlAuKksXa9SlU4PGT0ckiCaXwsezNCw==}
     peerDependencies:
       react: '>=18 <21'
 
@@ -1551,8 +1551,8 @@ packages:
       '@rightkit/release':
         optional: true
 
-  '@rightkit/license@0.3.0':
-    resolution: {integrity: sha512-5QhkA+xOAKu24/yFOjqhmM+TIgmaPrUajhSxl9tixrQcsBnqDTPidhxRILJM27/+uM6nk1GG1z2ar+iCIc8PGQ==}
+  '@rightkit/license@0.3.2':
+    resolution: {integrity: sha512-kl8U0V/61Ccdu5gQ4/IGXYMnOzcyOvX8uaRhCYOTi5s0Q9Cvp2JfDLXWH8LZI8l9VFBLzYq+LSWn0xL0vK1cBw==}
 
   '@rightkit/logs@0.1.6':
     resolution: {integrity: sha512-P/aMaUF7yl3JslpRqmhoDM8Gspiv7grUQHHrjY11fenQ7OCyDamtz6LfHhXCTX4ufag199gTDSjqxDN77jlG+w==}
@@ -1582,8 +1582,8 @@ packages:
     engines: {node: '>=26.8.0'}
     hasBin: true
 
-  '@rightkit/pdf-ui@0.2.0':
-    resolution: {integrity: sha512-Vn9vy10/xTDPDtIktT5Ing91dka5W0u9i//NjdnSSolWY2ziORYFR0+wNsM2x78OhOpXS2kwAIyhG8YnhWmpAw==}
+  '@rightkit/pdf-ui@0.3.1':
+    resolution: {integrity: sha512-Lix9yz9TKJx4L2mLJNJEgPJ1MXT60nYRDfbbNbyCH3GI4QTBBlxCado+15deqyrei1t20txW9ljaevRkPuY9GQ==}
     peerDependencies:
       react: '>=18 <21'
 
@@ -1623,9 +1623,8 @@ packages:
     resolution: {integrity: sha512-jL+YrcjwSzXyOj7jq6v3EASP0yhVdCR3myG7YEWkiq96jwrZMpXIiha1IBGWj6/Rm7bNIkb91Up6lcoYFglhLQ==}
     hasBin: true
 
-  '@rightkit/settings-ui@0.7.0':
-    resolution: {integrity: sha512-a2PoNMuI64iKWPIJNafq2AO1G5GtMg0kvSiq8U1dCjIub1jHIPeDb1O6So+9kPhQFds86ovbBHiJD0G+NXvE0g==}
-    deprecated: requires tauri-shell 0.5.0
+  '@rightkit/settings-ui@0.7.2':
+    resolution: {integrity: sha512-ViulcANFOK8dorPSeR5ZtuNAXrcWFTBNRhWQRAj49ogbijsM3YUaQdCB2Iuj7hD8Yi3lRrrxco+q5BXRO1O++w==}
     peerDependencies:
       '@rightkit/app-update': '>=0.2.0'
       '@rightkit/license': '>=0.3.0 <0.4'
@@ -1655,8 +1654,8 @@ packages:
       '@tauri-apps/plugin-dialog':
         optional: true
 
-  '@rightkit/theme@0.3.1':
-    resolution: {integrity: sha512-qCq7CFM1znswHz4yf337MqYp+MqQBkmiFbF+Xzvd4Ra+Vemfjodi3KpIz0OtzIrlowsUKiL3bCzPeEAKXhlTPw==}
+  '@rightkit/theme@0.3.4':
+    resolution: {integrity: sha512-XTp4gKJTWQB1Ep5hk7tzrukUSBumpInn+xMFj+oLlPxshWUk0MRFafpefR1TRqnnWCKt8kY3HNUIfnuJoxOguw==}
     hasBin: true
 
   '@rolldown/binding-android-arm-eabi@1.2.15':
@@ -5024,7 +5023,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@rightkit/legal-ui@0.4.1(react@19.3.1)':
+  '@rightkit/legal-ui@0.4.2(react@19.3.1)':
     dependencies:
       react: 19.3.1
 
@@ -5032,7 +5031,7 @@ snapshots:
     optionalDependencies:
       '@rightkit/release': 0.6.40
 
-  '@rightkit/license@0.3.0': {}
+  '@rightkit/license@0.3.2': {}
 
   '@rightkit/logs@0.1.6': {}
 
@@ -5044,9 +5043,9 @@ snapshots:
       fabric: 7.4.0(supports-color@10.2.2)
       react-image-crop: 11.1.2(react@19.3.1)
 
-  '@rightkit/onboarding@0.6.3(@rightkit/legal-ui@0.4.1(react@19.3.1))(@rightkit/react-shell@0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
+  '@rightkit/onboarding@0.6.3(@rightkit/legal-ui@0.4.2(react@19.3.1))(@rightkit/react-shell@0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@rightkit/legal-ui': 0.4.1(react@19.3.1)
+      '@rightkit/legal-ui': 0.4.2(react@19.3.1)
       '@rightkit/react-shell': 0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
 
@@ -5055,7 +5054,7 @@ snapshots:
       '@rightkit/ci': 0.3.2
       smol-toml: 1.9.1
 
-  '@rightkit/pdf-ui@0.2.0(react@19.3.1)':
+  '@rightkit/pdf-ui@0.3.1(react@19.3.1)':
     dependencies:
       pdfjs-dist: 6.4.299(patch_hash=e4b32269b3684dd2c7929199cff96ff17cc492673274085201c94394661d2460)
       react: 19.3.1
@@ -5083,15 +5082,15 @@ snapshots:
       '@rightkit/outdated': 0.3.0
       smol-toml: 1.9.1
 
-  '@rightkit/settings-ui@0.7.0(@rightkit/app-update@0.4.2(react@19.3.1))(@rightkit/license@0.3.0)(@rightkit/logs@0.1.6)(@rightkit/react-shell@0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@rightkit/theme@0.3.1)(react@19.3.1)':
+  '@rightkit/settings-ui@0.7.2(@rightkit/app-update@0.4.2(react@19.3.1))(@rightkit/license@0.3.2)(@rightkit/logs@0.1.6)(@rightkit/react-shell@0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@rightkit/theme@0.3.4)(react@19.3.1)':
     dependencies:
       '@rightkit/react-shell': 0.7.2(@rightkit/platform-ui@0.4.0(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
     optionalDependencies:
       '@rightkit/app-update': 0.4.2(react@19.3.1)
-      '@rightkit/license': 0.3.0
+      '@rightkit/license': 0.3.2
       '@rightkit/logs': 0.1.6
-      '@rightkit/theme': 0.3.1
+      '@rightkit/theme': 0.3.4
 
   '@rightkit/tauri-shell@0.1.3': {}
 
@@ -5100,7 +5099,7 @@ snapshots:
       '@rightkit/app-update': 0.4.2(react@19.3.1)
       '@rightkit/logs': 0.1.6
 
-  '@rightkit/theme@0.3.1': {}
+  '@rightkit/theme@0.3.4': {}
 
   '@rolldown/binding-android-arm-eabi@1.2.15':
     optional: true
