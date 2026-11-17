@@ -64,7 +64,7 @@
       "capability": "desktop-shell",
       "package": "rightkit-tauri-shell",
       "path": "src-tauri/src/context_menu.rs",
-      "reason": "WebView2 residue after adopting the shell context-menu graft: browser accelerator keys off and a NewWindowRequested router, neither reachable from a lifecycle-only plugin. See docs/rightkit-exceptions/M1.md#m1-context-menu.",
+      "reason": "WebView2 new-window routing remains local on pinned shell 0.7.0. Published shell 0.8.2 provides route_new_windows_with, but its host dependencies require a coordinated migration and new lock entries; accelerator hardening already uses the shell. See docs/rightkit-exceptions/M1.md#m1-context-menu and published shell 0.8.2 reassessment.",
       "owner": "viewright",
       "date": "2026-10-19",
       "issue": "bogusyogi/rightkit#1053",
@@ -88,16 +88,6 @@
       "owner": "viewright",
       "date": "2026-10-23",
       "issue": "bogusyogi/rightkit#1055",
-      "expires": "2026-11-30"
-    },
-    {
-      "capability": "legal-ui",
-      "package": "@rightkit/legal-ui",
-      "path": "src/state/legal.ts",
-      "reason": "manifestLinks: legal-manifest documents projected to gate/About links with role exclusion and display titles; legal-ui 0.4.1 has no manifest-to-link projection. See docs/rightkit-exceptions/M14.md#m14-manifest-link-mapping.",
-      "owner": "viewright",
-      "date": "2026-10-19",
-      "issue": "bogusyogi/rightkit#1056",
       "expires": "2026-11-30"
     },
     {
