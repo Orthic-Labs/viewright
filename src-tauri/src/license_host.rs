@@ -40,10 +40,6 @@ const CLOCK_SERVICE: &str = "cc.viewright.license-clock";
 const CLOCK_ACCOUNT: &str = "highest-seen-unix";
 
 const APP_KEY: &str = "viewright";
-/// The app version the licence endpoints receive. `package.json`, `tauri.conf.json` and this crate
-/// carry one version (checked by `tests::version_matches_tauri_conf`), and the renderer SDK sent
-/// the same string (`__APP_VERSION__`).
-const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// One timeout for the update transport. The hosts it may talk to come from the Right Suite API
 /// contract for `APP_KEY` (the check host receives the activation token as Bearer; the artifact
@@ -168,10 +164,11 @@ fn update_policy() -> Result<UpdatePolicy, String> {
     Ok(policy)
 }
 
-fn client_config() -> Result<LicenseClientConfig, String> {
+fn client_config(app: &tauri::AppHandle) -> Result<LicenseClientConfig, String> {
     let record_store = license_store(RECORD_SERVICE)?;
     let clock_store = license_store(CLOCK_SERVICE)?;
-    LicenseClientConfig::suite(APP_KEY, APP_VERSION, record_store, license_dir()?)
+    let version = app.package_info().version.to_string();
+    LicenseClientConfig::suite(APP_KEY, version, record_store, license_dir()?)
         .map(|config| {
             config
                 .with_account(RECORD_ACCOUNT)
@@ -196,7 +193,7 @@ fn update_auth_config() -> Result<UpdateAuthConfig, String> {
 #[allow(deprecated)]
 fn build(app: &tauri::AppHandle) -> Result<(LicenseClient, UpdateHost), String> {
     let client = LicenseClient::new(
-        LicenseSetup::configured(client_config()?),
+        LicenseSetup::configured(client_config(app)?),
         Arc::new(ViewRightDevice::new()),
     )
     .map_err(|error| format!("licence client could not start: {error:?}"))?;
