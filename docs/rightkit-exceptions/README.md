@@ -42,7 +42,7 @@ Removed with the code on 2026-10-24: the release-status fetch (`src/state/update
 
 ## Open rulings on the mandatory set
 
-`rightkit-mandatory.json` declares M3, M4, M7 and M22 not applicable (M3, M4, M7: bogusyogi/rightkit#1140; M22: bogusyogi/rightkit#994) and M17 not applicable pending bogusyogi/rightkit#1068 (no HTTP request of its own; `rightkit-http` is only transitive via `rightkit-license`). One enforced row stays undeclared on purpose: M1 `@rightkit/tauri` (bogusyogi/rightkit#1067). The package has nothing ViewRight can use (`rightSuiteTauriAppConfigs.viewright` names commands the app does not register), so the row is neither adopted nor declared not applicable until that ruling lands.
+`rightkit-mandatory.json` proposes M3, M4 and M7 not applicable (bogusyogi/rightkit#1140), and M17 not applicable pending bogusyogi/rightkit#1068 (no HTTP request of its own; `rightkit-http` is only transitive via `rightkit-license`). One enforced row stays undeclared on purpose: M1 `@rightkit/tauri` (bogusyogi/rightkit#1067). The package has nothing ViewRight can use (`rightSuiteTauriAppConfigs.viewright` names commands the app does not register), so the row is neither adopted nor declared not applicable until that ruling lands.
 
 ## Not in the ledger
 

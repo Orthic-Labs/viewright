@@ -56,7 +56,7 @@ Workspace rules from `migration-workspace-rules.md` that bear here: id 2.0 and 4
 | T8 | `EDITABLE_IMAGE_EXTENSIONS` for the external editor includes `tif` and `tiff`, which the format table cannot open; it excludes `svg`, `ico` and `avif`, which it can. | `src-tauri/src/commands/external.rs:7-8`; `shared/document_formats.tsv:79-87` | Dead entries; a user cannot hand an AVIF to Paint. Low. |
 | T9 | Encoding detection uses `chardetng` and `encoding_rs` directly with no RightKit owner (inventory row `Text document read/write`, MOVE; gap "rightkit-docs has no text-encoding detect/round-trip"). `lossy` is set only when decoding loses data; the editor shows a banner when it is set. | `src-tauri/src/documents.rs:233-270,387`; `src/app/DocumentRouterTable.tsx:243` | A shared mechanic is app code. |
 | T10 | The text editor's save conflict check is correct, but whole-file typing materializes the full string on every change (#344, TXT-2 deferred). | #344; `docs/format-architecture/06-TXT-FINAL-SHAPE.md:423` | Large files type slowly; not measured. |
-| T11 | CONTRADICTS M22. ViewRight declares M22 not applicable. | `rightkit-mandatory.json:8,10-13`; `docs/rightkit-exceptions/M22.md:6`; `D:\Claude\decisions.md:2662-2664` | No CLI `open <file>` for text or image. |
+| T11 | M22 N/A was removed; no text or image CLI exists. | `rightkit-mandatory.json`; [RightKit #1658](https://github.com/bogusyogi/rightkit/issues/1658). | No CLI `open <file>` for text or image. |
 | T12 | Installed-build proof for images is missing: #228 (Save, Save As, reopen, dirty prompt, Paint handoff), #203, #345 (Fabric and decoded-image residency). | those issues | None of the image flows is proven on an installed build. |
 
 ## 3. How it works today (facts)

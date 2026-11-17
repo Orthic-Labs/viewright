@@ -87,7 +87,7 @@ Each is a `CONTRADICTS` row in section 2: D1 (log versus R3), D5 (hooks versus R
 | D22 | CONTRADICTS: `#386` asks for a `versionedKey` per installer; the repo's locked text forbids versioned accumulation. | `#386` ("with `versionedKey` for each installer, which the generator requires"); `docs/RIGHT-SUITE-UPDATE-TIER-ROUTING.md:10` ("Stable keys replace in place; versioned accumulation ... forbidden"); `right-release.config.mjs:300,309,345,355` (stable `current/` keys) | One-command install cannot be adopted without a decision on versioned installer keys (G6). |
 | D23 | The release switches list and the inventory disagree, and the inventory cites deleted scripts. | `right-release.config.mjs:34-54` (19 `forbid` names, `:34-54`); `switches.json` (58 rows) holds none of `RIGHTKIT-TEST-MODE-COMPILED`, `browserQa` or `viewright.stage_board`; `switches.json` anchors `scripts/check-regression-guards.mjs:175` and `scripts/dev-tauri-bench.mjs:143` (both deleted) | Detail in `qa-and-test-surface.md`. |
 | D25 | CONTRADICTS: pinned #381 rule 2 (pinned issue rule text, not his verbatim words: "Every deterministic check runs locally before any push", 2026-10-22) is superseded by `GATE-CONTRACT.md:37` (2026-10-28, "The gate is for building"). #381 rule 4 (CI's promotion workflow uploads approved bytes; "Host-side uploads are refused") agrees with CI-default publication (R8). | `issues-adrian.md:52-56` (#381 body); `GATE-CONTRACT.md:37,39` | #381 is open and "pinned"; its push-gate rule must be marked superseded, not adopted. The two `.git/hooks` checks (agent-rules, `Pitch-Impact:`) are also local commit hooks, CONTRADICTS `GATE-CONTRACT.md:37` unless exempted (G10). |
-| D24 | `M22` is declared not applicable. | `rightkit-mandatory.json:8-13`; `docs/rightkit-exceptions/M22.md:5` | CONTRADICTS the 2026-10-29 decision; owned by `cli-contract.md` (C1 there). Listed so the manifest has one owner per row. |
+| D24 | M22 N/A was removed; role remains `absent` pending the release CLI. | `rightkit-mandatory.json`; [RightKit #1658](https://github.com/bogusyogi/rightkit/issues/1658). | Owned by `cli-contract.md`. |
 
 ## 3. How it works today (facts)
 
@@ -121,7 +121,7 @@ Each is a `CONTRADICTS` row in section 2: D1 (log versus R3), D5 (hooks versus R
 ### 3.4 Advisory ledger and ownership files
 
 - `src-tauri/.rightkit/advisory-exceptions.json` (committed in `4f087ad0`, 83 lines): four entries, each `owner: "Adrian (app owner)"`, `approvedBy: "pending: Adrian"`, `reviewBy: 2026-11-24`. It must match `src-tauri/deny.toml:10-15` and `src-tauri/.cargo/audit.toml:50-56` exactly (`_comment`, `:3`). `deny.toml` is RightKit's policy for an app with none of its own (`:1`), set in the `src-tauri` workspace root (commit `3b843c23`).
-- `rightkit-mandatory.json`: `notApplicable` M3, M4, M7, M17 and M22 (`:3-9`), `M22: {role: "absent", entrypoints: []}` (`:10-13`). M3, M4 and M7 expire 2026-11-30 (bogusyogi/rightkit#1140); M17 expires 2026-11-30 (#1068); M22 cites #994 (`:8`).
+- `rightkit-mandatory.json`: proposed N/A for M3, M4, M7 & M17; M22 remains mandatory with role `absent` and no entrypoints.
 - `.rightkit/ownership-exceptions.json`: 26 entries, all expire 2026-11-30 (`docs/rightkit-exceptions/README.md`), each with a RightKit or ViewRight issue. `.rightkit/app-check-baseline.json`: known findings with sunset 2027-01-23 (issues #388, #389, #390).
 
 ### 3.5 Release-gate scripts (`scripts/check-*.mjs`, 14 files)

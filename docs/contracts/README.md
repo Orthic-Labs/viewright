@@ -39,7 +39,7 @@ Every contract has the same shape, taken from the Pulse Send contract:
 
 | Rule | Source | Owning contract |
 |---|---|---|
-| **M22.** Every app exposes a headless CLI contract; no app may declare it not applicable. | Adrian, 2026-10-29: "Cli for every app, yes." (`D:\Claude\decisions.md:2662-2664`) | cli-contract. `rightkit-mandatory.json:8-13` is marked CONTRADICTS. |
+| **M22.** Every app exposes a headless CLI contract; no app may declare it not applicable. | Adrian, 2026-10-29: "Cli for every app, yes." (`D:\Claude\decisions.md:2662-2664`) | cli-contract. M22 N/A removed; release CLI remains open ([RightKit #1658](https://github.com/bogusyogi/rightkit/issues/1658)). |
 | **E19.** One signing identity per product for every build. | `rightkit/docs/GATE-CONTRACT.md:34,206` | build-release-update C8. It supersedes the 2026-10-16 "Windows dev builds stay unsigned" (`decisions.md:237-238`). |
 | **Separate products per OS.** Mac and Windows may carry different versions and release independently. Broker, RightKit, Legion and Pulse are exempt. | Adrian, 2026-10-29T10:28:38Z, relayed: "Now technically both OS are separate products … This shouldn't force both apps to match at all times but it's true for broker, Rk, legion, pulse." | build-release-update R9 |
 | **CI publication by default.** Local publication happens only on Adrian's own words for the named build. | `GATE-CONTRACT.md:39` (rule text attributed to Adrian, 2026-10-29; not verbatim) and #381 rule 4 | build-release-update R8, C11, C18 |

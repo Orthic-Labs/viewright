@@ -28,7 +28,7 @@ Purpose: ViewRight is usable by CLI like every other Right app, without the app 
 
 ### 1.1 Contradictions
 
-- **CONTRADICTS R1.** `rightkit-mandatory.json:8` declares `notApplicable.M22`: "ViewRight has no agent surface: no MCP server, no agent control service and no daemon for rightkit-agent-tools to drive ... per-app ratification tracked in bogusyogi/rightkit#994." `rightkit-mandatory.json:10-13` sets `M22: {role: "absent", entrypoints: []}`. `docs/rightkit-exceptions/M22.md:5` repeats it ("Declared not applicable") and `:8` says "No ownership exception is needed." The decision says no app declares M22 not applicable and #994's demotion is rejected (`SHAPE §6, §8` delete "all `notApplicable.M22` declarations", including ViewRight's). The reasoning in the manifest (no MCP, no daemon) is also not the test: the test is a headless CLI contract.
+- **Current status.** `rightkit-mandatory.json` no longer declares M22 not applicable; its `absent` role accurately records the missing release CLI. See [RightKit #1658](https://github.com/bogusyogi/rightkit/issues/1658).
 
 ## 2. Findings
 
@@ -36,7 +36,7 @@ Purpose: ViewRight is usable by CLI like every other Right app, without the app 
 |---|---|---|---|
 | D1a | CONTRADICTS R1: the first surface is host-only (`open`, `status`, `contract`), so only `contract` works with the app closed. | `SHAPE.md:161`; `decisions.md:2664` | See G9. |
 | D1b | CONTRADICTS C3 and C6: ViewRight declares no local service. | `rightkit-mandatory.json:4-7` (M3, M4 N/A; M7 "hosts and consumes no local service") | See G8. |
-| D1 | CONTRADICTS R1: the M22 not-applicable declaration. | `rightkit-mandatory.json:8,10-13`; `docs/rightkit-exceptions/M22.md:5,8`; `D:\Claude\decisions.md:2662-2664` | The manifest will be refused once the record is enforcing (`SHAPE §6`: role must be `host` or `both`; entrypoints `cli` and `contract`). |
+| D1 | Release host still missing. | `rightkit-mandatory.json`; `docs/rightkit-exceptions/M22.md`; RightKit #994 and #1658 | The manifest records `role: absent`. Release qualification requires a host with CLI and contract entrypoints. |
 | D2 | ViewRight has no CLI binary. | `src-tauri/Cargo.toml:14-16` (one `[[bin]]`, `viewright` from `src/main.rs`); `src-tauri/src/main.rs:4-9` (run OCR worker if requested, else `viewright_lib::run()`) | Nothing can answer `contract --json` or `--help`. |
 | D3 | The main executable cannot be the CLI on Windows. | `src-tauri/src/main.rs:2` (`#![windows_subsystem = "windows"]`); `D:\Claude\decisions.md:260` (every app sets `windows_subsystem = "windows"` unconditionally) | stdout and stderr are detached on Windows, the reason `SHAPE §2` rejects option C. A separate console-subsystem binary is needed. |
 | D4 | No installed-app registry entry or CLI path for ViewRight. | `SHAPE §4` (registry `<suite>/shared/apps/<app>.json` written by installer step); no writer in `src-tauri/src` (grep: no `shared/apps` registry write; `rightkit_daemon` is used for roots only, `rightkit-mandatory.json:6`) | `right-ctl --list` would not show ViewRight (inferred). |
