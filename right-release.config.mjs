@@ -81,6 +81,7 @@ export default {
       "src-tauri/icons/filetypes/**",
       "src-tauri/dmg/**",
       "src-tauri/windows/hooks.nsi",
+      "src-tauri/windows/installer.nsi",
       "src-tauri/tauri.conf.json",
       "src-tauri/tauri.macos.conf.json",
       "src-tauri/tauri.windows.conf.json",
@@ -195,6 +196,7 @@ export default {
       },
     },
     win: {
+      preflight: { files: ["src-tauri/windows/installer.nsi"] },
       signed: true,
       signingContract: "windows-raw-exe-authenticode-before-nsis-v1",
       // rightkit#345: tauri build --no-bundle -> marker -> sign raw EXE -> NSIS bundle -> verify -> sign installer -> updater sig.
