@@ -9,7 +9,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
-import { useMediaQuery } from "@rightkit/react-shell/react";
+import { useMediaQuery, usePersistedState } from "@rightkit/react-shell/react";
 import type { FileEntry, PinEntry } from "../state/library";
 import { loadExplorerPersisted, saveExplorerPersisted } from "./sidebar/explorer/explorerState";
 import { SidebarExpandedPanel } from "./sidebar/SidebarExpandedPanel";
@@ -75,19 +75,19 @@ function SidebarImpl(props: SidebarProps) {
   } | null>(null);
   const [sidebarWidth, setSidebarWidth] = useState(initialSidebarWidth);
   // Manual open/close only — no hover auto-expand. Collapsed = hidden entirely (no rail).
-  const [open, setOpen] = useState(() => localStorage.getItem("vr.sidebar.pinned") !== "0");
+  const [open, setOpen] = usePersistedState<boolean>("vr.sidebar.pinned", true, {
+    parse: (raw) => raw !== "0",
+    serialize: (value) => (value ? "1" : "0"),
+  });
   const compact = useMediaQuery("(max-width: 640px)");
   const collapsed = !open || compact;
-  useEffect(() => {
-    localStorage.setItem("vr.sidebar.pinned", open ? "1" : "0");
-  }, [open]);
 
   // Ctrl+E (App dispatches this) toggles the sidebar from anywhere in the app.
   useEffect(() => {
     const toggle = () => setOpen((o) => !o);
     window.addEventListener("viewright:toggle-sidebar", toggle);
     return () => window.removeEventListener("viewright:toggle-sidebar", toggle);
-  }, []);
+  }, [setOpen]);
 
   useEffect(() => {
     onCollapsedChange?.(collapsed);
@@ -159,7 +159,7 @@ function SidebarImpl(props: SidebarProps) {
       }
       widthDrag.current = null;
     };
-  }, []);
+  }, [setOpen]);
 
   // Collapsed = the thin rail (narrow/compact windows hide the sidebar entirely).
   if (collapsed) return compact ? null : <SidebarRail {...props} setOpen={setOpen} />;
