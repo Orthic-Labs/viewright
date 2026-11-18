@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-fetch-markdown-image"
+description = "Enables the fetch_markdown_image command without any pre-configured scope."
+commands.allow = ["fetch_markdown_image"]
+
+[[permission]]
+identifier = "deny-fetch-markdown-image"
+description = "Denies the fetch_markdown_image command without any pre-configured scope."
+commands.deny = ["fetch_markdown_image"]

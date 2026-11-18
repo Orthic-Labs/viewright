@@ -47,7 +47,7 @@ export function useFormatApis(onPrint: (doc: LoadedDocument | null) => void) {
       }
       if (doc?.format === "md" && markdownExport?.documentPath === doc.path) {
         void markdownExport
-          .createSnapshot()
+          .createSnapshot({ remoteImages: "omit" })
           .then(async (snapshot) => {
             const printed = await printHtmlMarkup(snapshot.htmlFragment);
             if (!printed) throw new Error("Print dialog did not open");

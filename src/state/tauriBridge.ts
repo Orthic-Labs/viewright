@@ -217,6 +217,25 @@ export async function readRelativeAsset(
   }
 }
 
+export async function setMarkdownRemoteImageOrigin(
+  documentPath: string,
+  session: string,
+  origin: string | null,
+  allowed: boolean,
+): Promise<void> {
+  if (!inTauri()) return;
+  await invoke("set_markdown_image_origin", { documentPath, session, origin, allowed });
+}
+
+export async function fetchMarkdownRemoteImage(
+  documentPath: string,
+  session: string,
+  source: string,
+): Promise<{ mime: string; base64: string } | null> {
+  if (!inTauri()) return null;
+  return invoke("fetch_markdown_image", { documentPath, session, source });
+}
+
 /** Read a same-folder JavaScript file for an explicitly requested interactive local HTML preview.
  *  This is intentionally separate from `readRelativeAsset`: safe HTML preview still cannot inline
  *  scripts, and Rust keeps a script-specific allowlist + size cap. */

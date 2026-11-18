@@ -4291,6 +4291,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "rightkit-http"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "267072d33f7a5cd2ab1cf3ad3e9089ee2745465597338fb8e62184f4284b8caa"
+dependencies = [
+ "bytes",
+ "futures-util",
+ "getrandom 0.4.3",
+ "reqwest",
+ "rustls",
+ "rustls-platform-verifier",
+ "serde",
+ "serde_json",
+ "tokio",
+ "ureq",
+ "webpki-roots",
+]
+
+[[package]]
 name = "rightkit-license"
 version = "0.2.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4299,7 +4318,7 @@ dependencies = [
  "base64 0.23.1",
  "ed25519-dalek",
  "rightkit-credentials",
- "rightkit-http",
+ "rightkit-http 0.3.9",
  "serde",
  "serde_json",
  "url",
@@ -6247,6 +6266,7 @@ dependencies = [
  "block2",
  "dirs",
  "dispatch2",
+ "image",
  "libc",
  "objc2",
  "objc2-app-kit",
@@ -6264,6 +6284,7 @@ dependencies = [
  "rightkit-document-workspace",
  "rightkit-file-watch",
  "rightkit-fs",
+ "rightkit-http 0.4.0",
  "rightkit-license",
  "rightkit-logs",
  "rightkit-ocr",

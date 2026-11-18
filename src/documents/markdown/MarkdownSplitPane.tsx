@@ -36,6 +36,7 @@ import type { MarkdownExportApi } from "./export/markdownExportTypes";
 import { useSettings } from "../../settings/settings";
 import { logicalSourceToPmPosition, postPmSelectionToCore } from "./projection/pmSelectionBridge";
 import { publishMarkdownDocumentActivity } from "./markdownDocumentActivity";
+import { useMarkdownRemoteImageSession } from "./remoteImages";
 
 // Source editor (CodeMirror) is lazy so md OPEN stays light — only the preview loads. DocumentRouter
 // prefetches this chunk when a md doc opens, so by the time the drawer is opened it's already warm
@@ -334,6 +335,7 @@ export function MarkdownSplitPane({
   // source editor's own updates route back through the core via the
   // legacy `onChange` path; the core is the source of truth.
   const contextCore = useMarkdownCoreOptional();
+  useMarkdownRemoteImageSession(documentPath, active ?? true);
   const resolvedCore = markdownCore ?? contextCore;
   const coreSnapshot = useMarkdownCoreSubscription(resolvedCore ?? undefined);
   const liveText = useEditText(

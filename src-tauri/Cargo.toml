@@ -61,6 +61,10 @@ rightkit-crash = { version = "=0.3.6", default-features = false, features = ["wi
 rightkit-file-watch = "=0.4.2"
 # Low-level single-instance arbitration; ViewRight keeps its own lifecycle policy.
 rightkit-tauri-shell = { version = "=0.7.0", default-features = false, features = ["wv2-0_39", "content-devtools", "host-services", "logs", "crash", "pdf-host", "license", "update", "update-license"] }
+# Native fetches for explicitly enabled Markdown images. The lock retains the licence client transport.
+rightkit-http = { version = "=0.4.0", default-features = false, features = ["async"] }
+# Inspect headers under native raster dimension limits before returning image bytes.
+image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg"] }
 rightkit-logs = "=0.3.7"
 rightkit-daemon = "=0.5.1"
 rightkit-license = { version = "=0.2.6", features = ["client", "update-auth"] }

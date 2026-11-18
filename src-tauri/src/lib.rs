@@ -8,6 +8,7 @@ mod html_devtools;
 mod legal_host;
 mod license_host;
 pub mod logs;
+mod markdown_remote_images;
 mod native_menu;
 mod native_pdf;
 mod ocr_backend;
@@ -372,6 +373,7 @@ pub fn run() {
         // own only when none exists): the launch argv plus, in a QA build, the QA open key.
         .manage(seeded_open_paths())
         .manage(MarkdownAssetTransactions::default())
+        .manage(markdown_remote_images::MarkdownRemoteImages::default())
         .manage(WatcherState::default())
         .manage(ExplorerWatchState::new())
         .manage(commands::PdfSaveTokenStore::default())
@@ -494,6 +496,8 @@ pub fn run() {
             commands::write_document_base64,
             commands::copy_document,
             commands::read_relative_asset,
+            markdown_remote_images::set_markdown_image_origin,
+            markdown_remote_images::fetch_markdown_image,
             commands::read_relative_script,
             commands::grant_relative_file,
             commands::grant_site_root,

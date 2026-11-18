@@ -5,6 +5,7 @@ use rightkit_document_workspace::{
 use tauri::{AppHandle, Manager};
 
 use super::common::blocking;
+use crate::markdown_remote_images::MarkdownRemoteImages;
 use crate::path_broker::PathBroker;
 use crate::workspace_host::{AppWatcher, DocsBackend};
 
@@ -113,7 +114,10 @@ pub async fn copy_document(
 
 #[tauri::command]
 pub fn revoke_path(path: String, app: AppHandle) -> Result<(), ViewRightError> {
-    document_io::revoke_path(app.state::<PathBroker>().inner(), &path)
+    let broker = app.state::<PathBroker>();
+    document_io::revoke_path(broker.inner(), &path)?;
+    app.state::<MarkdownRemoteImages>().revoke_closed_document(broker.inner());
+    Ok(())
 }
 
 #[tauri::command]

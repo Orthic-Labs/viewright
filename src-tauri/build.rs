@@ -120,6 +120,8 @@ const APP_COMMANDS: &[&str] = &[
     "write_document_base64",
     "copy_document",
     "read_relative_asset",
+    "set_markdown_image_origin",
+    "fetch_markdown_image",
     "read_relative_script",
     "grant_relative_file",
     "grant_site_root",

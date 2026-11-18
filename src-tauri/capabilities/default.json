@@ -96,6 +96,8 @@
     "allow-write-document-base64",
     "allow-copy-document",
     "allow-read-relative-asset",
+    "allow-set-markdown-image-origin",
+    "allow-fetch-markdown-image",
     "allow-read-relative-script",
     "allow-grant-relative-file",
     "allow-grant-site-root",
