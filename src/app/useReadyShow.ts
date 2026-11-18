@@ -1,4 +1,5 @@
 import { useLayoutEffect } from "react";
+import { isTauri } from "@rightkit/platform-ui";
 import { getCurrentWindow, type Color } from "@tauri-apps/api/window";
 import { logError, logPerf } from "../state/diagnostics";
 import { getShell } from "../state/tauriBridge";
@@ -63,7 +64,7 @@ function showWindow(beforeShow?: () => void | Promise<void>) {
       try {
         await win.setBackgroundColor(currentReaderBackground());
       } catch {
-        if ("__TAURI_INTERNALS__" in window) {
+        if (isTauri()) {
           logError("window:background-color-failed");
         }
       }
@@ -82,7 +83,7 @@ function showWindow(beforeShow?: () => void | Promise<void>) {
         })
         .then((unlisten) => window.addEventListener("beforeunload", unlisten, { once: true }))
         .catch(() => {
-          if ("__TAURI_INTERNALS__" in window) {
+          if (isTauri()) {
             logError("window:resize-listener-failed");
           }
         });
@@ -119,7 +120,7 @@ function showWindow(beforeShow?: () => void | Promise<void>) {
 export function useReadyShow(beforeShow?: () => void | Promise<void>) {
   useLayoutEffect(() => {
     showWindow(beforeShow);
-    const isTauri = "__TAURI_INTERNALS__" in window;
+    const tauriWindow = isTauri();
     let color = JSON.stringify(currentReaderBackground());
     const refreshBackground = () => {
       const next = currentReaderBackground();
@@ -127,7 +128,7 @@ export function useReadyShow(beforeShow?: () => void | Promise<void>) {
       if (serialized === color) return;
       color = serialized;
       void setNativeBackground().catch(() => {
-        if (isTauri) logError("window:background-color-failed");
+        if (tauriWindow) logError("window:background-color-failed");
       });
     };
     const rootObserver = new MutationObserver(refreshBackground);

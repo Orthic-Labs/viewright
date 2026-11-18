@@ -11,6 +11,7 @@ import {
   type DiagnosticEntry,
   type DiagnosticInput,
 } from "@rightkit/logs";
+import { isTauri } from "@rightkit/platform-ui";
 import { createViewRightTauriClient } from "@rightkit/tauri";
 import { invoke } from "@tauri-apps/api/core";
 
@@ -108,8 +109,8 @@ export type DiagnosticEvent = (typeof DIAGNOSTIC_EVENTS)[number];
 const SETTINGS_KEY = "vr.settings.v1";
 const TAURI_LISTENER_TEARDOWN_RACE = "listeners[eventId].handlerId";
 
-function isTauri(): boolean {
-  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+function hasTauriWindow(): boolean {
+  return typeof window !== "undefined" && isTauri();
 }
 
 function enabledFromSettingsJson(raw: string | null): boolean {
@@ -169,7 +170,7 @@ export function setDiagnosticsEnabled(next: boolean) {
 function push(input: DiagnosticInput, nativeLogged = false) {
   // `record` is false when disabled or deduplicated (same kind+event within 1 s).
   const accepted = recorder.record(input);
-  if (accepted && isTauri() && !nativeLogged) {
+  if (accepted && hasTauriWindow() && !nativeLogged) {
     const fields = { kind: input.kind, surface: "renderer", name: input.event };
     if (input.kind === "error" || input.kind === "rejection") {
       sharedLogs.error("renderer_error", fields);
@@ -223,7 +224,7 @@ export function getDiagnostics(): DiagnosticEntry[] {
 
 /** Collect the durable Rust bundle in Tauri; retain the browser log for QA/dev fallback. */
 export async function collectDiagnosticsText(): Promise<string> {
-  if (!isTauri()) return recorder.text();
+  if (!hasTauriWindow()) return recorder.text();
   await sharedLogs.flush();
   const bundle = await native.logs.collect();
   return JSON.stringify(bundle, null, 2);
@@ -233,7 +234,7 @@ export async function collectDiagnosticsText(): Promise<string> {
  *  trail could not be erased, so callers never present a failed erase as success. */
 export async function clearAllDiagnostics(): Promise<void> {
   const local = recorder.clear();
-  if (isTauri()) await sharedLogs.clear();
+  if (hasTauriWindow()) await sharedLogs.clear();
   if (local === "failed") throw new Error("Local diagnostics could not be erased");
 }
 
@@ -256,7 +257,7 @@ export function installDiagnostics() {
       e.stopImmediatePropagation();
       return;
     }
-    push({ kind: "error", event: "window:error" }, isTauri());
+    push({ kind: "error", event: "window:error" }, hasTauriWindow());
   });
   window.addEventListener("unhandledrejection", (e) => {
     const reason = (e as PromiseRejectionEvent).reason;
@@ -266,7 +267,7 @@ export function installDiagnostics() {
       e.stopImmediatePropagation();
       return;
     }
-    push({ kind: "rejection", event: "window:unhandledrejection" }, isTauri());
+    push({ kind: "rejection", event: "window:unhandledrejection" }, hasTauriWindow());
   });
   // Settings changed in another window (same-window writes don't fire `storage`; App covers those).
   window.addEventListener("storage", (e) => {
@@ -277,7 +278,7 @@ export function installDiagnostics() {
   // Registered after the two listeners above so their benign-case stopImmediatePropagation applies.
   // Reports reach the native log through `rightkit_crash_window_error`; it honors the diagnostics
   // toggle because the native log gate drops them while diagnostics are off.
-  if (isTauri()) installWindowCrashCapture({ invoke });
+  if (hasTauriWindow()) installWindowCrashCapture({ invoke });
   // Console helpers to dump / clear the trail after a restart.
   const w = window as unknown as {
     vrDiagnostics?: () => DiagnosticEntry[];

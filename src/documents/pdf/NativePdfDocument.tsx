@@ -7,6 +7,7 @@ import {
   useState,
   type ComponentProps,
 } from "react";
+import { isTauri } from "@rightkit/platform-ui";
 import { isMac } from "../../platform";
 import { logError } from "../../state/diagnostics";
 import type { ViewMeta } from "../types";
@@ -21,7 +22,7 @@ const PdfViewer = lazy(() =>
 );
 
 export function supportsNativePdfReading(): boolean {
-  return isMac() && typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+  return isMac() && typeof window !== "undefined" && isTauri();
 }
 
 type Props = ComponentProps<typeof LegacyPdfViewer>;

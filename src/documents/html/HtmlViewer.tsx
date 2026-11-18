@@ -1,4 +1,5 @@
 ﻿import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { isTauri } from "@rightkit/platform-ui";
 import DOMPurify from "dompurify";
 import type { SearchOptions, SearchProvider, SearchResult } from "../types";
 import {
@@ -394,7 +395,7 @@ export function HtmlViewer({
       /AppleWebKit/i.test(navigator.userAgent) &&
       !/(Chrome|Chromium|Edg)/i.test(navigator.userAgent);
     const isNativeScriptlessWebKit =
-      isScriptlessWebKit && typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+      isScriptlessWebKit && typeof window !== "undefined" && isTauri();
     const publishSelectedTarget = (capturedSelection?: HtmlTextSelection) => {
       const selectedElement = selectedElementRef.current;
       if (!selectedElement?.isConnected || !onSafeBlockTargetRef.current) return;
