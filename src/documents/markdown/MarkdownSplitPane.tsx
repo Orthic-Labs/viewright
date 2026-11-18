@@ -463,6 +463,7 @@ export function MarkdownSplitPane({
           fallbackTitle,
           theme: options?.theme ?? "current",
           remoteImages: options?.remoteImages ?? "preserve",
+          displayedImage: options?.displayedImage,
           safeHtmlEnabled: settings.markdownSafeHtml,
         });
       },

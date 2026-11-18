@@ -36,6 +36,7 @@ export function markdownRemoteImageUrl(source: string): URL | null {
 }
 
 interface OriginGrant {
+  displayed: Set<{ url: string; src: string }>;
   ready: Promise<boolean>;
   requests: Map<string, Promise<string | null>>;
 }
@@ -102,6 +103,7 @@ function toggleOrigin(session: ImageSession, origin: string) {
     return;
   }
   const grant: OriginGrant = {
+    displayed: new Set(),
     requests: new Map(),
     ready: changePermission(session, origin, true).then(() => true, () => false),
   };
@@ -127,6 +129,27 @@ function loadRemoteImage(session: ImageSession, grant: OriginGrant, origin: stri
     });
   grant.requests.set(url, request);
   return request;
+}
+
+export function captureDisplayedMarkdownImages(documentPath: string | undefined) {
+  const session = currentSession;
+  if (!session || session.path !== documentPath) return undefined;
+
+  const capturedRevision = revision;
+  const isCurrent = () => currentSession === session && revision === capturedRevision;
+  return {
+    isCurrent,
+    get(source: string) {
+      if (!isCurrent()) return undefined;
+      const url = markdownRemoteImageUrl(source);
+      const grant = url && session.origins.get(url.origin);
+      if (!url || !grant) return undefined;
+      for (const image of grant.displayed) {
+        if (image.url === url.href) return image.src;
+      }
+      return undefined;
+    },
+  };
 }
 
 export function MarkdownRemoteImage({
@@ -159,6 +182,17 @@ export function MarkdownRemoteImage({
     };
   }, [session, grant, origin, requestUrl]);
 
+  const loaded = result && result.grant === grant && result.url === requestUrl ? result : undefined;
+  const [displayed, setDisplayed] = useState<typeof result>();
+  useLayoutEffect(() => {
+    if (!grant || !loaded?.src || displayed !== loaded) return;
+    const image = { url: loaded.url, src: loaded.src };
+    grant.displayed.add(image);
+    return () => {
+      grant.displayed.delete(image);
+    };
+  }, [displayed, grant, loaded]);
+
   const alt = imageProps.alt || "Remote image";
   if (exportMode) {
     return (
@@ -172,14 +206,25 @@ export function MarkdownRemoteImage({
       </span>
     );
   }
-  const loaded = result && result.grant === grant && result.url === requestUrl ? result : undefined;
   let status = alt;
   if (grant) status = loaded ? "Image unavailable" : "Loading image…";
 
   return (
     <span className="inline-flex max-w-full flex-wrap items-center gap-1">
       {loaded?.src ? (
-        <img {...imageProps} src={loaded.src} />
+        <img
+          {...imageProps}
+          key={loaded.url}
+          src={loaded.src}
+          onLoad={(event) => {
+            setDisplayed(loaded);
+            imageProps.onLoad?.(event);
+          }}
+          onError={(event) => {
+            setDisplayed(undefined);
+            imageProps.onError?.(event);
+          }}
+        />
       ) : (
         <span title={imageProps.title}>{status}</span>
       )}

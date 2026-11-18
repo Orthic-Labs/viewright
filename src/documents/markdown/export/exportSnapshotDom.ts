@@ -1,4 +1,5 @@
 import { MARKDOWN_REMOTE_IMAGE_ATTR, markdownRemoteImageUrl } from "../remoteImages";
+import type { MarkdownExportRequest } from "./markdownExportTypes";
 
 export const MARKDOWN_EXPORT_STYLE_PROPERTIES = [
   "align-items",
@@ -64,7 +65,10 @@ const isAllowedClass = (name: string) => /^(katex|katex-|shiki|language-|mermaid
 
 export function snapshotMarkdownDom(
   liveArticle: HTMLElement,
-  options: { remoteImages: "preserve" | "omit" },
+  options: {
+    remoteImages: MarkdownExportRequest["remoteImages"];
+    displayedImage?: (source: string) => string | undefined;
+  },
 ): ExportDomResult {
   const clone = liveArticle.cloneNode(true) as HTMLElement;
   const warnings: string[] = [];
@@ -148,16 +152,23 @@ export function snapshotMarkdownDom(
     const alt = marker.getAttribute("data-image-alt") ?? "";
     marker.removeAttribute(MARKDOWN_REMOTE_IMAGE_ATTR);
     marker.removeAttribute("data-image-alt");
-    if (options.remoteImages === "preserve" && markdownRemoteImageUrl(source)) {
+    const preserved = options.remoteImages === "preserve" && markdownRemoteImageUrl(source);
+    const imageSource = preserved
+      ? source
+      : options.remoteImages === "use-displayed"
+        ? options.displayedImage?.(source)
+        : undefined;
+    if (imageSource) {
       const image = clone.ownerDocument.createElement("img");
       image.setAttribute("alt", alt);
       for (const attribute of ["style", "title"]) {
         const value = marker.getAttribute(attribute);
         if (value !== null) image.setAttribute(attribute, value);
       }
-      image.setAttribute("src", source);
+      if (!preserved) image.setAttribute("data-vr-print-approved-markdown-image", "");
+      image.setAttribute("src", imageSource);
       marker.replaceWith(image);
-      warnings.push(`Remote image retained: ${source}`);
+      if (preserved) warnings.push(`Remote image retained: ${source}`);
     } else {
       marker.textContent = `[Image omitted: ${alt || "image"}]`;
       warnings.push("Remote image omitted");

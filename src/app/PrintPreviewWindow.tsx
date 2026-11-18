@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { getShell, printCurrentWebview } from "../state/tauriBridge";
+import { waitForApprovedMarkdownPrintImages } from "./printPipelineShared";
 import { takePrintPreviewPayload } from "./nativePrintPreview";
 
 export function isPrintPreviewWindow(): boolean {
@@ -31,6 +32,8 @@ function PrintPreviewWindow() {
         document.body.setAttribute("data-vr-print-active", "");
 
         // The shell's `show` reveals and focuses.
+        if (payload.waitForMarkdownImages) await waitForApprovedMarkdownPrintImages(host);
+        if (disposed) return;
         await currentWindow.do("show");
         await new Promise<void>((resolve) =>
           requestAnimationFrame(() => requestAnimationFrame(() => resolve())),

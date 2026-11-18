@@ -13,6 +13,8 @@
 pub struct PrintPreviewPayload {
     html: String,
     shadow_html: Option<String>,
+    #[serde(default)]
+    wait_for_markdown_images: bool,
 }
 
 static PRINT_PREVIEW_PAYLOAD: std::sync::OnceLock<std::sync::Mutex<Option<PrintPreviewPayload>>> =

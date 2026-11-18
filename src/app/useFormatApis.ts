@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { toast } from "@rightkit/platform-ui/headless";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
 import type { LoadedDocument } from "../documents/types";
+import { captureDisplayedMarkdownImages } from "../documents/markdown/remoteImages";
 import type { MarkdownExportApi } from "../documents/markdown/export/markdownExportTypes";
 import { logError } from "../state/diagnostics";
 import { printHtmlMarkup } from "./documentPrinting";
@@ -46,10 +47,11 @@ export function useFormatApis(onPrint: (doc: LoadedDocument | null) => void) {
         return;
       }
       if (doc?.format === "md" && markdownExport?.documentPath === doc.path) {
+        const images = captureDisplayedMarkdownImages(doc.path);
         void markdownExport
-          .createSnapshot({ remoteImages: "omit" })
+          .createSnapshot({ remoteImages: "use-displayed", displayedImage: images?.get })
           .then(async (snapshot) => {
-            const printed = await printHtmlMarkup(snapshot.htmlFragment);
+            const printed = await printHtmlMarkup(snapshot.htmlFragment, images?.isCurrent);
             if (!printed) throw new Error("Print dialog did not open");
             if (snapshot.warnings.length) {
               toast(

@@ -56,7 +56,8 @@ Built:
   transactional local assets, alt/title editing, multi-image order, and non-image open-file fallback
 - remote Markdown images start blocked. In read and edit mode, allow an origin for the selected document
   to display static PNG or JPEG through native HTTP. Switching documents clears this permission.
-  Print omits remote images. Standalone HTML can preserve the original links without loading them during export.
+  Print reuses approved images already displayed in the current document. Standalone HTML can preserve
+  the original links without loading them during export.
   Installed Windows and macOS verification is pending.
 - rich toolbar: H1-H6, bold, italic, strikethrough, inline code, semantic `==highlight==`, bullet,
   ordered, and task lists, quote, link, image, fenced code, math, Mermaid, and insert menu

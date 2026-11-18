@@ -1,4 +1,4 @@
-import { mountPrintImage, printHost } from "./printPipelineShared";
+import { mountPrintImage, printHost, waitForApprovedMarkdownPrintImages } from "./printPipelineShared";
 
 const DOCUMENT_PRINT_CSS = `
   @page { margin: 0; }
@@ -93,10 +93,15 @@ type PrintDocumentInput = { kind: "plain-text"; text: string };
 /** Print pre-rendered HTML markup (e.g. a cloned DOCX pages element, or an iframe's serialized
  *  document) via the shared print host. The markup renders in the SAME document, so classes from
  *  already-loaded stylesheets (app theme, vendor DOCX CSS) still apply to the cloned nodes. */
-export async function printHtmlMarkup(markup: string): Promise<boolean> {
-  return printHost((host) => {
+export async function printHtmlMarkup(
+  markup: string,
+  isCurrent?: () => boolean,
+): Promise<boolean> {
+  if (isCurrent && !isCurrent()) return false;
+  return printHost(async (host) => {
     host.innerHTML = markup;
-  });
+    if (isCurrent) await waitForApprovedMarkdownPrintImages(host);
+  }, isCurrent);
 }
 
 /** Print plain text from document state instead of the app's live editor tree: TXT uses its full
