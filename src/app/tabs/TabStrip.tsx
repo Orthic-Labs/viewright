@@ -18,6 +18,7 @@ import {
   type ReactNode,
   type WheelEvent as ReactWheelEvent,
 } from "react";
+import { moveIndex } from "@rightkit/platform-ui/headless";
 import { CaretLeft } from "@phosphor-icons/react/dist/icons/CaretLeft";
 import { CaretRight } from "@phosphor-icons/react/dist/icons/CaretRight";
 import { Cards } from "@phosphor-icons/react/dist/icons/Cards";
@@ -342,10 +343,10 @@ function TabStripImpl({
       let nextIndex: number | null = null;
       switch (event.key) {
         case "ArrowRight":
-          nextIndex = (index + 1) % docs.length;
+          nextIndex = moveIndex(index, docs.length, "next", true);
           break;
         case "ArrowLeft":
-          nextIndex = (index - 1 + docs.length) % docs.length;
+          nextIndex = moveIndex(index, docs.length, "prev", true);
           break;
         case "Home":
           nextIndex = 0;
