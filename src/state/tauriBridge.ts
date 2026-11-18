@@ -13,6 +13,7 @@ import {
   createShell,
   tauriTransport,
   type AssociationGroupStatus,
+  type ClipboardItem,
   type Shell,
 } from "@rightkit/tauri-shell";
 
@@ -679,13 +680,8 @@ export async function revealInFileExplorer(path: string): Promise<void> {
   await invoke("reveal_in_file_explorer", { path });
 }
 
-/** What the clipboard held when "Open from clipboard" / paste ran. Files win, then a bitmap (written
- *  to a temp `.bmp`), then plain text. Mirrors the Rust `ClipboardContent` enum. */
-export type ClipboardContent =
-  | { kind: "files"; paths: string[] }
-  | { kind: "image"; path: string }
-  | { kind: "text"; text: string }
-  | { kind: "empty" };
+/** Shell clipboard item with ViewRight's empty result. */
+export type ClipboardContent = Exclude<ClipboardItem, { kind: "none" }> | { kind: "empty" };
 
 /** Read the clipboard: copied files (granted paths), a bitmap (granted temp `.bmp`), or plain
  *  text. Returns `{ kind: "empty" }` outside Tauri or when nothing openable is present. */
@@ -693,7 +689,7 @@ export async function readClipboardContent(): Promise<ClipboardContent> {
   if (!inTauri()) return { kind: "empty" };
   try {
     // The shell's typed item: files and images are already broker-granted; `none` is our `empty`.
-    const item = await invoke<ClipboardContent | { kind: "none" }>("rk_shell_clipboard_item");
+    const item = await getShell().clipboard.item();
     return !item || item.kind === "none" ? { kind: "empty" } : item;
   } catch {
     return { kind: "empty" };
