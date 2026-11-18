@@ -431,7 +431,7 @@ export async function openExternal(url: string): Promise<void> {
     window.open(opened, "_blank", "noopener");
     return;
   }
-  await invoke("rk_shell_open_external", { url: opened });
+  await getShell().openExternal(opened);
 }
 
 export async function editImageExternal(path: string): Promise<void> {
@@ -867,7 +867,7 @@ export function installExternalLinkGuard(): void {
     const href = url == null ? "" : String(url);
     if (href === "" || href === "about:blank") return native(url as string, target, features);
     if (!inTauri()) return native(url as string, target, features);
-    void invoke("rk_shell_open_external", { url: toOpenableUrl(href) }).catch(() => {
+    void openExternal(href).catch(() => {
       // Best-effort guard interception; never make a blocked popup crash the caller.
     });
     return null;
