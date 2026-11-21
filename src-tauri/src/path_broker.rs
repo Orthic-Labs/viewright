@@ -35,14 +35,6 @@ pub fn normalize_existing_file(path: impl AsRef<Path>) -> Result<PathBuf, String
 
 pub struct PathBroker(std::sync::Arc<rk::PathBroker>);
 
-impl Default for PathBroker {
-    fn default() -> Self {
-        Self(std::sync::Arc::new(rk::PathBroker::with_app_name(
-            "ViewRight",
-        )))
-    }
-}
-
 impl PathBroker {
     /// Wraps the broker the shell owns, so shell commands (recovery, clipboard) and ViewRight's own
     /// commands share one set of grants.

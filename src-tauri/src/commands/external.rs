@@ -1,9 +1,7 @@
 use tauri::State;
 
 use crate::path_broker::PathBroker;
-use rightkit_document_workspace::{
-    authorize_existing_for_read, broker_error, WorkspaceError as ViewRightError,
-};
+use rightkit_document_workspace::{broker_error, WorkspaceError as ViewRightError};
 
 const EDITABLE_IMAGE_EXTENSIONS: &[&str] =
     &["png", "jpg", "jpeg", "gif", "bmp", "webp", "tif", "tiff"];
@@ -39,7 +37,7 @@ fn system_mspaint_path() -> Option<std::path::PathBuf> {
 
 #[tauri::command]
 pub fn edit_image_external(path: String, broker: State<PathBroker>) -> Result<(), ViewRightError> {
-    let path = authorize_existing_for_read(&path, broker.inner()).map_err(broker_error)?;
+    let path = broker.require_existing_file(&path).map_err(broker_error)?;
     if !is_editable_image_path(&path) {
         return Err(ViewRightError::Other(
             "blocked: only image files open in an external editor".into(),
@@ -76,7 +74,7 @@ pub fn reveal_in_file_explorer(
     path: String,
     broker: State<PathBroker>,
 ) -> Result<(), ViewRightError> {
-    let path = authorize_existing_for_read(&path, broker.inner()).map_err(broker_error)?;
+    let path = broker.require_existing_file(&path).map_err(broker_error)?;
     rightkit_child_process::reveal::reveal(std::path::Path::new(&path), &exact_scope(&path)?)
         .map_err(|e| ViewRightError::Other(e.to_string()))
 }
