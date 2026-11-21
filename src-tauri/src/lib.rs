@@ -596,11 +596,19 @@ fn brokered_native_drop_payload(
 }
 
 fn handle_drag_drop(app: &tauri::AppHandle, window: &Window, drag: &DragDropEvent) {
+    // Only the workspace accepts document drops. Check before granting any files.
+    if window.label() != "main" {
+        return;
+    }
     if let DragDropEvent::Drop { paths, position } = drag {
         if let Some(broker) = app.try_state::<PathBroker>() {
             let scale_factor = window.scale_factor().unwrap_or(1.0);
             let payload = brokered_native_drop_payload(&broker, paths, *position, scale_factor);
-            let _ = app.emit("native-drop", payload);
+            let _ = app.emit_to(
+                tauri::EventTarget::webview_window(window.label()),
+                "native-drop",
+                payload,
+            );
         }
     }
 }

@@ -1,4 +1,3 @@
-import { nativeShellTransport } from "../state/shellClient";
 import { isTauri } from "@rightkit/platform-ui";
 
 export interface NativeDropPosition {
@@ -149,7 +148,10 @@ export async function listenForNativeDrops(
   open: (path: string) => Promise<unknown> | unknown,
 ): Promise<() => void> {
   if (!isTauriRuntime()) return () => {};
-  return nativeShellTransport().listen<unknown>("native-drop", (payload) => {
+  const { getCurrentWebviewWindow } = await import("@tauri-apps/api/webviewWindow");
+  const workspace = getCurrentWebviewWindow();
+  if (workspace.label !== "main") return () => {};
+  return workspace.listen<unknown>("native-drop", ({ payload }) => {
     void routeNativeDrop(payload, open);
   });
 }
