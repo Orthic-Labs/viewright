@@ -72,6 +72,7 @@ export async function preparePdfLoading({
   if (bufferResponse) {
     const response = bufferResponse;
     const data = new Uint8Array(await response.arrayBuffer());
+    signal.throwIfAborted();
     const task = pdfjs.getDocument(pdfDocumentInit(data, commonOptions(wasmUrl)));
     let disposed = false;
     const dispose = () => {
@@ -84,6 +85,7 @@ export async function preparePdfLoading({
   }
 
   const transport = await createPdfRangeTransport(url, { signal });
+  signal.throwIfAborted();
   const task = pdfjs.getDocument(pdfRangeDocumentInit(transport, commonOptions(wasmUrl)));
 
   transport.setFailureHandler((error) => {

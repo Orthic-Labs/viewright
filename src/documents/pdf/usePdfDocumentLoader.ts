@@ -153,6 +153,10 @@ export function usePdfDocumentLoader({
         signal: controller.signal,
         wasmUrl: pdfWasmUrl(),
       });
+      if (finalized) {
+        preparedLoad.dispose();
+        return preparedLoad.promise;
+      }
       task = preparedLoad.task;
       releaseWorkerCensus = acquireResource({
         kind: "pdf-worker",
