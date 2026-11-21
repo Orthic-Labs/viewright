@@ -74,7 +74,7 @@ interface UseCodeMirrorSourceEditorArgs {
   showInvisibles: boolean;
   sourceTypewriterMode: boolean;
   sourceWrap: boolean;
-  stepSearch: (delta: number) => { count: number; activeIndex: number };
+  stepSearch: (direction: "next" | "prev") => { count: number; activeIndex: number };
   suppressChangeRef: MutableRefObject<boolean>;
   text: string;
   textRef: MutableRefObject<string>;
@@ -428,8 +428,8 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
       supportsWholeWord: true,
       supportsRegex: true,
       find: (query, options) => args.runFind(query, options),
-      next: () => args.stepSearch(1),
-      prev: () => args.stepSearch(-1),
+      next: () => args.stepSearch("next"),
+      prev: () => args.stepSearch("prev"),
       replace: (replacement) => args.replaceAndFind(replacement, false),
       replaceAll: (replacement) => args.replaceAndFind(replacement, true),
       subscribe: (listener) => {

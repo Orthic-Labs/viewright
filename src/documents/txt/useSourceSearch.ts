@@ -1,3 +1,4 @@
+import { clampIndex, moveIndex } from "@rightkit/platform-ui/headless";
 import { useCallback, useRef, type MutableRefObject } from "react";
 import type { EditorView } from "@codemirror/view";
 import { findLiteralMatches, type TextMatch } from "../searchUtils";
@@ -87,11 +88,7 @@ export function useSourceSearch({
     const selectedIndex = matches.findIndex(
       (match) => match.start === selection.from && match.end === selection.to,
     );
-    const activeIndex = matches.length
-      ? selectedIndex >= 0
-        ? selectedIndex
-        : Math.min(Math.max(cur.activeIndex, 0), matches.length - 1)
-      : -1;
+    const activeIndex = selectedIndex >= 0 ? selectedIndex : clampIndex(cur.activeIndex, matches.length);
     searchedDocumentRef.current = view.state.doc;
     searchRef.current = { ...cur, matches, activeIndex };
     dispatchSearchHighlights(matches, activeIndex);
@@ -99,12 +96,12 @@ export function useSourceSearch({
   }, [dispatchSearchHighlights, viewRef]);
 
   const stepSearch = useCallback(
-    (delta: number) => {
+    (direction: "next" | "prev") => {
       if (viewRef.current?.state.doc !== searchedDocumentRef.current) refreshSearch();
       const cur = searchRef.current;
       const count = cur.matches.length;
       if (!count) return { count: 0, activeIndex: -1 };
-      const activeIndex = (cur.activeIndex + delta + count) % count;
+      const activeIndex = moveIndex(cur.activeIndex, count, direction, true);
       searchRef.current = { ...cur, activeIndex };
       dispatchSearchHighlights(cur.matches, activeIndex);
       return { count, activeIndex };
