@@ -6,26 +6,20 @@ import {
   type LoadedDocument,
   type ViewMeta,
 } from "../documents/types";
+import { getShell } from "./shellClient";
 import { isTauri } from "@rightkit/platform-ui";
 import { createShellBackends } from "@rightkit/settings-ui/shell-adapter";
 import type { SettingsBackend } from "@rightkit/settings-ui";
 import {
-  createShell,
   tauriTransport,
   type AssociationGroupStatus,
   type ClipboardItem,
-  type Shell,
 } from "@rightkit/tauri-shell";
 
 /** True when running inside the Tauri webview (vs. plain `vite dev` in a browser). */
 const inTauri = isTauri;
 
-let shell: Shell | null = null;
-/** The one `@rightkit/tauri-shell` client (menu state, window actions, recovery). Native webview only. */
-export function getShell(): Shell {
-  shell ??= createShell();
-  return shell;
-}
+export { getShell } from "./shellClient";
 
 /**
  * Write text to the system clipboard: through the shell's native clipboard in the app, through the

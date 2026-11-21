@@ -1,5 +1,5 @@
 import { isTauri as inTauri } from "@rightkit/platform-ui";
-import { EVENTS } from "@rightkit/tauri-shell";
+import { getShell } from "./shellClient";
 
 export type Unlisten = () => void | Promise<void>;
 
@@ -8,14 +8,14 @@ export async function onAppEvent(
   cb: (path: string) => void,
 ): Promise<Unlisten> {
   if (!inTauri()) return () => {};
-  const { listen } = await import("@tauri-apps/api/event");
   if (event === "open-file") {
     // The shell delivers OS-opened files (launch argv, second launch, macOS open-document) as one
     // event carrying already-brokered display paths; the app's logical `open-file` is one path.
-    return listen<{ paths?: string[] }>(EVENTS.openPaths, (e) => {
-      for (const path of e.payload?.paths ?? []) cb(path);
+    return getShell().openPaths.onOpen((payload) => {
+      for (const path of payload?.paths ?? []) cb(path);
     });
   }
+  const { listen } = await import("@tauri-apps/api/event");
   const un = await listen<string>(event, (e) => cb(e.payload));
   return un;
 }
