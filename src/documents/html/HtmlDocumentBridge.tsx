@@ -39,6 +39,7 @@ import { HTML_SURFACE_MESSAGE, publishHtmlSurface } from "./htmlBridgeScript";
  * Renders nothing; it's a hook-shaped module kept as a sibling file per the decomposition plan.
  */
 export function useHtmlDocumentBridge({
+  allowDevtools,
   iframeRef,
   sessionId,
   lastContextTargetRef,
@@ -55,6 +56,7 @@ export function useHtmlDocumentBridge({
   onEditRefused,
   onLinkHover,
 }: {
+  allowDevtools: boolean;
   iframeRef: RefObject<HTMLIFrameElement | null>;
   sessionId: string;
   lastContextTargetRef: MutableRefObject<HtmlInspectTarget | null>;
@@ -126,7 +128,7 @@ export function useHtmlDocumentBridge({
         return;
       }
       if (isInteractiveOpenDevtools(event.data, sessionId)) {
-        void openDevtools();
+        if (allowDevtools) void openDevtools();
         return;
       }
       // A find result from the frame — hand it to the preview-find hook to settle its pending promise.
@@ -212,6 +214,7 @@ export function useHtmlDocumentBridge({
       document.removeEventListener("visibilitychange", postActivity);
     };
   }, [
+    allowDevtools,
     handleHref,
     onLinkHover,
     sessionId,

@@ -473,6 +473,7 @@ export function HtmlDocument({
   // Interactive-preview postMessage bridge + native context-menu Tauri event listeners (View source /
   // Open link in new tab / Open link externally). See HtmlDocumentBridge.tsx.
   useHtmlDocumentBridge({
+    allowDevtools: active && mode === "interactive",
     iframeRef,
     sessionId,
     lastContextTargetRef,
