@@ -89,36 +89,37 @@ impl Fail {
     }
 }
 
-/// Completes the first-run legal gate through the real UI (it shows in every build). The
-/// app counts as mounted once its content plane shows. VR's 0.10.0 pin lacks `Control::pass_legal_gate`.
+/// Return when the workspace is ready. A current receipt opens it directly.
 pub fn accept_legal_gate(f: &Fail, ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
-    ctl.wait_eval(
-        "return !!document.querySelector('[data-vr-content-plane]') || !!document.querySelector('.rk-legal-gate')",
-        Duration::from_secs(60),
-    )
-    .unwrap_or_else(|e| f.fail(ctl, ws, sc, "app mount", &e.0));
-    let gated = ctl
-        .eval("return !!document.querySelector('.rk-legal-gate')")
-        .unwrap_or(Value::Null);
-    if gated == json!(true) {
-        for selector in [
-            ".rk-legal-gate input[type=\"radio\"][value=\"individual\"]",
-            ".rk-legal-gate input[type=\"checkbox\"]",
-        ] {
-            // The first click into a hidden WebView2 can be spent on activating the surface.
-            let checked = format!("return document.querySelector('{selector}')?.checked === true");
-            ctl.click_until(selector, &checked, 3, Duration::from_secs(2))
-                .unwrap_or_else(|e| f.fail(ctl, ws, sc, selector, &e.0));
-        }
-        let agree = ".rk-legal-gate__agree:enabled";
-        ctl.wait_eval(
-            &format!("return !!document.querySelector('{agree}')"),
-            Duration::from_secs(10),
+    let mounted = ctl
+        .wait_eval(
+            "if (document.querySelector('.rk-legal-gate')) return 'gate'; \
+             return document.querySelector('[data-vr-content-plane]') ? 'workspace' : null;",
+            Duration::from_secs(60),
         )
-        .unwrap_or_else(|e| f.fail(ctl, ws, sc, "legal acceptance enabled", &e.0));
-        ctl.click_selector(agree)
-            .unwrap_or_else(|e| f.fail(ctl, ws, sc, "submit legal acceptance", &e.0));
+        .unwrap_or_else(|e| f.fail(ctl, ws, sc, "app mount", &e.0));
+    match mounted.as_str() {
+        Some("workspace") => return,
+        Some("gate") => {}
+        _ => f.fail(ctl, ws, sc, "app mount", "unexpected mount state"),
     }
+    for selector in [
+        ".rk-legal-gate input[type=\"radio\"][value=\"individual\"]",
+        ".rk-legal-gate input[type=\"checkbox\"]",
+    ] {
+        // The first click into a hidden WebView2 can be spent on activating the surface.
+        let checked = format!("return document.querySelector('{selector}')?.checked === true");
+        ctl.click_until(selector, &checked, 3, Duration::from_secs(2))
+            .unwrap_or_else(|e| f.fail(ctl, ws, sc, selector, &e.0));
+    }
+    let agree = ".rk-legal-gate__agree:enabled";
+    ctl.wait_eval(
+        &format!("return !!document.querySelector('{agree}')"),
+        Duration::from_secs(10),
+    )
+    .unwrap_or_else(|e| f.fail(ctl, ws, sc, "legal acceptance enabled", &e.0));
+    ctl.click_selector(agree)
+        .unwrap_or_else(|e| f.fail(ctl, ws, sc, "submit legal acceptance", &e.0));
     ctl.wait_eval(
         "return !!document.querySelector('[data-vr-content-plane]') && !document.querySelector('.rk-legal-gate')",
         Duration::from_secs(30),
