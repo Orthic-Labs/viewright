@@ -595,7 +595,6 @@ fn brokered_native_drop_payload(
     }
 }
 
-// `drop-debug` (devtools) + stderr logging stay until native-drop is confirmed fixed in a shipped build.
 fn handle_drag_drop(app: &tauri::AppHandle, window: &Window, drag: &DragDropEvent) {
     if let DragDropEvent::Drop { paths, position } = drag {
         if let Some(broker) = app.try_state::<PathBroker>() {

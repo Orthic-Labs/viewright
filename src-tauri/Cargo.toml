@@ -28,11 +28,9 @@ dev-native = ["dep:tauri-plugin-wdio-webdriver"]
 qa-native = ["dep:tauri-plugin-wdio-webdriver", "dep:rightkit-qa", "rightkit-qa/control", "tauri/custom-protocol", "rightkit-tauri-shell/qa-probes"]
 
 [dependencies]
-# `devtools` is required by rightkit-tauri-shell's `content-devtools` feature (which also enables
-# `unstable`). The shell turns inspection off natively on every webview except the registered HTML
-# content window (`html_devtools.rs`), so the main webview is never inspectable in any build. On
-# macOS this uses a private API, so a macOS App Store build must drop it (ViewRight ships direct-download).
-tauri = { version = "2.12.5", features = ["devtools"] }
+# The shell's content-devtools feature supplies Tauri inspection support for registered HTML.
+# On macOS it uses a private API. ViewRight ships via direct download.
+tauri = "2.12.5"
 tauri-plugin-wdio-webdriver = { version = "1.5.1", optional = true }
 # Debug-only in-app control server for real-app QA (`rightkit-qa`, see qa-e2e/). Compiled only with
 # `qa-native` (itself barred from release builds); wv2-0_39 matches Tauri 2.12 / wry 0.57.
