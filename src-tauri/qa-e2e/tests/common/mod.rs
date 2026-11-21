@@ -110,16 +110,13 @@ pub fn accept_legal_gate(f: &Fail, ctl: &Control, ws: &QaWorkspace, sc: &Scenari
             ctl.click_until(selector, &checked, 3, Duration::from_secs(2))
                 .unwrap_or_else(|e| f.fail(ctl, ws, sc, selector, &e.0));
         }
-        let agree = "return (() => { const b = [...document.querySelectorAll('.rk-legal-gate button')].find((x) => x.textContent.trim() === 'Agree & continue' && !x.disabled); if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()";
-        let point = ctl
-            .wait_eval(agree, Duration::from_secs(10))
-            .unwrap_or_else(|e| f.fail(ctl, ws, sc, "Agree & continue enabled", &e.0));
-        let (x, y) = (
-            point[0].as_f64().unwrap_or(0.0),
-            point[1].as_f64().unwrap_or(0.0),
-        );
-        ctl.click(x, y, "left", 1)
-            .unwrap_or_else(|e| f.fail(ctl, ws, sc, "click Agree & continue", &e.0));
+        ctl.click_until(
+            ".rk-legal-gate__agree:enabled",
+            "return !document.querySelector('.rk-legal-gate')",
+            3,
+            Duration::from_secs(10),
+        )
+        .unwrap_or_else(|e| f.fail(ctl, ws, sc, "submit legal acceptance", &e.0));
     }
     ctl.wait_eval(
         "return !!document.querySelector('[data-vr-content-plane]') && !document.querySelector('.rk-legal-gate')",
