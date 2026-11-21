@@ -20,7 +20,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use rightkit_qa::control::{self, Control, LaunchSpec, Mode};
+use rightkit_qa::control::Control;
 use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::{json, Value};
@@ -203,31 +203,17 @@ fn pdf_edit(h: &Harness) {
         assert!(!empty.is_empty(), "no empty area on page 1 for the added text");
 
         // b. Launch hidden with the file queued through the QA-only open key (rightkit-qa cannot pass argv).
-                let spec = LaunchSpec {
-            focus: false,
-            binary: app_binary(),
-            mode: Mode::Hidden,
-            env: if std::env::var_os("VIEWRIGHT_QA_NO_OPEN").is_some() {
-                Vec::new()
-            } else if std::env::var_os("VIEWRIGHT_QA_OPEN_MD").is_some() {
-                let md = ws.home.join("note.md");
-                std::fs::write(&md, "# Probe\n\nplain markdown\n").expect("write md");
-                vec![("RIGHTKIT_VIEWRIGHT_QA_OPEN".into(), md.to_string_lossy().into_owned())]
-            } else {
-                vec![("RIGHTKIT_VIEWRIGHT_QA_OPEN".into(), doc_path.to_string_lossy().into_owned())]
-            },
-            startup_timeout: Duration::from_secs(120),
-            label: "ViewRight".into(),
+        let open = if std::env::var_os("VIEWRIGHT_QA_NO_OPEN").is_some() {
+            None
+        } else if std::env::var_os("VIEWRIGHT_QA_OPEN_MD").is_some() {
+            let md = ws.home.join("note.md");
+            std::fs::write(&md, "# Probe\n\nplain markdown\n").expect("write md");
+            Some(md)
+        } else {
+            Some(doc_path.clone())
         };
-        // Home and every folder the app resolves (database, logs, WebView profile) stay in the QA home.
-        let mut spec = spec;
-        spec.env.push(("RIGHTKIT_VIEWRIGHT_QA_HOME".into(), ws.home.to_string_lossy().into_owned()));
-        let ctl = control::launch(&spec, &ws, sc.tracker()).expect("launch viewright (qa-native build?)");
-        let _ = ctl.record_page_errors();
         // Tall enough to show all of page 1 at fit-width, so every planned point is on screen.
-        if std::env::var_os("VIEWRIGHT_QA_NO_VIEWPORT").is_none() {
-            let _ = ctl.set_viewport(1440, 2400);
-        }
+        let ctl = launch_before_legal_gate(&ws, sc, open.as_deref(), 2400);
         if std::env::var_os("VIEWRIGHT_QA_TRACE").is_some() {
             // Window metrics and frame timing while the page still answers (before the gate).
             let _ = ctl.wait_eval("return !!document.querySelector('[data-vr-content-plane]') || !!document.querySelector('.rk-legal-gate')", Duration::from_secs(60));

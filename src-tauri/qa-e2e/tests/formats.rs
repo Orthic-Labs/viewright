@@ -18,7 +18,7 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use rightkit_qa::control::{self, Control, LaunchSpec, Mode};
+use rightkit_qa::control::Control;
 use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::{json, Value};
@@ -329,24 +329,7 @@ fn formats(h: &Harness) {
         let mut verified: Vec<Value> = Vec::new();
 
         // b. Launch hidden with the Markdown file queued through the QA-only open key (rightkit-qa cannot pass argv).
-                let spec = LaunchSpec {
-            focus: false,
-            binary: app_binary(),
-            mode: Mode::Hidden,
-            env: vec![
-                ("RIGHTKIT_VIEWRIGHT_QA_OPEN".into(), md_path.to_string_lossy().into_owned()),
-                // Windows resolves Home through the known-folder API; point Locations at the QA home.
-                ("RIGHTKIT_VIEWRIGHT_QA_HOME".into(), ws.home.to_string_lossy().into_owned()),
-            ],
-            startup_timeout: Duration::from_secs(120),
-            label: "ViewRight".into(),
-        };
-        let ctl = control::launch(&spec, &ws, sc.tracker()).expect("launch viewright (qa-native build?)");
-        let _ = ctl.record_page_errors();
-        if std::env::var_os("VIEWRIGHT_QA_NO_VIEWPORT").is_none() {
-            let _ = ctl.set_viewport(1440, 900);
-        }
-        accept_legal_gate(&FAIL, &ctl, &ws, sc);
+        let ctl = qa_launch(&FAIL, &ws, sc, &md_path);
 
         // c. Markdown: the launched file is the selected tab; switch to the raw source editor
         // (DocActionBar.tsx:771 aria-label), type a marker line at the end, save, read the file back.

@@ -11,6 +11,8 @@ Data rule (Adrian, 2026-11-03, GC-A10): journeys run on the live installed dev a
 
 Each of the 26 native journeys enters through `common::run_journey`. A RightKit run lock covers harness construction, scenario execution & harness teardown on one host. Snapshot adoption must arm & restore inside that ownership period.
 
+All native journeys start RightKit control through `common::launch_before_legal_gate`. The PDF journey samples its window before assent. Other journeys enter through `qa_launch`, which waits for VR’s workspace. The `qa-native` feature registers embedded control & selects `ViewRightDev`. A `dev-native`-only build selects `ViewRight` & exposes WebDriver; it omits embedded control. Setting `VIEWRIGHT_QA_BIN` only selects a binary. Installed QA needs a driver matching that binary & snapshot coverage for its actual profile.
+
 Commit `2d653eec` contains an earlier snapshot declaration. Its `ViewRightDev` root covers the QA-feature build. The ordinary Windows release uses the account profile's `AppData/Local/Orthic Labs/ViewRight`; macOS uses `Library/Application Support/Orthic Labs/ViewRight` under the account home. The three Windows credential targets use `service/account`. The earlier declaration selected `keyring-compat`, which addresses different items. The native legal receipt is `legal-receipt.json` under the active root.
 
 ## Journeys

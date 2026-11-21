@@ -203,20 +203,33 @@ pub fn click_until(
 /// and the QA home as the app's Home, records page errors and completes the legal gate. Returns the
 /// control session with the app mounted and the workspace shown.
 pub fn qa_launch(f: &Fail, ws: &QaWorkspace, sc: &Scenario, open: &Path) -> Control {
+    let ctl = launch_before_legal_gate(ws, sc, Some(open), 900);
+    accept_legal_gate(f, &ctl, ws, sc);
+    ctl
+}
+
+/// PDF diagnostics also sample the mounted window before assent.
+pub fn launch_before_legal_gate(
+    ws: &QaWorkspace,
+    sc: &Scenario,
+    open: Option<&Path>,
+    viewport_height: u32,
+) -> Control {
+    let mut env = vec![(
+        "RIGHTKIT_VIEWRIGHT_QA_HOME".into(),
+        ws.home.to_string_lossy().into_owned(),
+    )];
+    if let Some(path) = open {
+        env.push((
+            "RIGHTKIT_VIEWRIGHT_QA_OPEN".into(),
+            path.to_string_lossy().into_owned(),
+        ));
+    }
     let spec = LaunchSpec {
         focus: false,
         binary: app_binary(),
         mode: Mode::Hidden,
-        env: vec![
-            (
-                "RIGHTKIT_VIEWRIGHT_QA_OPEN".into(),
-                open.to_string_lossy().into_owned(),
-            ),
-            (
-                "RIGHTKIT_VIEWRIGHT_QA_HOME".into(),
-                ws.home.to_string_lossy().into_owned(),
-            ),
-        ],
+        env,
         startup_timeout: Duration::from_secs(120),
         label: "ViewRight".into(),
     };
@@ -224,9 +237,8 @@ pub fn qa_launch(f: &Fail, ws: &QaWorkspace, sc: &Scenario, open: &Path) -> Cont
         control::launch(&spec, ws, sc.tracker()).expect("launch viewright (qa-native build?)");
     let _ = ctl.record_page_errors();
     if std::env::var_os("VIEWRIGHT_QA_NO_VIEWPORT").is_none() {
-        let _ = ctl.set_viewport(1440, 900);
+        let _ = ctl.set_viewport(1440, viewport_height);
     }
-    accept_legal_gate(f, &ctl, ws, sc);
     ctl
 }
 
