@@ -263,12 +263,22 @@ export function useDocumentLoader({
 
   const openRecent = useCallback(
     async (entry: FileEntry) => {
-      const path = await grantKnownFileToken(entry.token);
-      if (!path) return;
-      if (openDocs.some((d) => d.path === path)) return activate(path);
-      return open(path);
+      try {
+        const loaded = openDocs.find((doc) => doc.path === entry.displayPath);
+        if (loaded) return await activate(loaded.path);
+        try {
+          const path = await grantKnownFileToken(entry.token);
+          if (!path) return;
+          if (openDocs.some((doc) => doc.path === path)) await activate(path);
+          else await open(path, { deferLibraryRefresh: true });
+        } finally {
+          await refreshLibrary();
+        }
+      } catch (error) {
+        setError(errorMessage(error));
+      }
     },
-    [openDocs, activate, open],
+    [openDocs, activate, open, refreshLibrary, setError],
   );
 
   const onOpenDialog = useCallback(async () => {
