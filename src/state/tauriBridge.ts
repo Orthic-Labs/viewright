@@ -6,12 +6,11 @@ import {
   type LoadedDocument,
   type ViewMeta,
 } from "../documents/types";
-import { getShell } from "./shellClient";
+import { getShell, nativeShellTransport } from "./shellClient";
 import { isTauri } from "@rightkit/platform-ui";
 import { createShellBackends } from "@rightkit/settings-ui/shell-adapter";
 import type { SettingsBackend } from "@rightkit/settings-ui";
 import {
-  tauriTransport,
   type AssociationGroupStatus,
   type ClipboardItem,
 } from "@rightkit/tauri-shell";
@@ -815,7 +814,7 @@ let settingsBackend: SettingsBackend | null = null;
  *  refuse to overwrite data it could not read. */
 export function nativeSettingsBackend(): SettingsBackend | null {
   if (!inTauri()) return null;
-  settingsBackend ??= createShellBackends(tauriTransport()).settings;
+  settingsBackend ??= createShellBackends(nativeShellTransport()).settings;
   return settingsBackend;
 }
 
