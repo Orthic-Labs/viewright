@@ -1,6 +1,7 @@
 // Bridge for the Tauri explorer backend (src-tauri/src/commands/explorer.rs). Follows the same
 // conventions as library.ts: lazy invoke import and no-op returns outside Tauri.
 import { inTauri } from "./tauriBridge";
+import { nativeShellTransport } from "./shellClient";
 
 export type ExplorerLocationKind =
   | "home"
@@ -72,8 +73,7 @@ export async function explorerReveal(path: string): Promise<void> {
 /** `explorer:changed` events fire {dir} when a watched directory changes; relist that node. */
 export async function onExplorerChanged(cb: (dir: string) => void): Promise<() => void> {
   if (!inTauri()) return () => {};
-  const { listen } = await import("@tauri-apps/api/event");
-  const un = await listen<{ dir: string }>("explorer:changed", (e) => cb(e.payload.dir));
+  const un = await nativeShellTransport().listen<{ dir: string }>("explorer:changed", ({ dir }) => cb(dir));
   return () => {
     try {
       un();

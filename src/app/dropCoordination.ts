@@ -1,4 +1,4 @@
-import { listen } from "@tauri-apps/api/event";
+import { nativeShellTransport } from "../state/shellClient";
 import { isTauri } from "@rightkit/platform-ui";
 
 export interface NativeDropPosition {
@@ -149,10 +149,9 @@ export async function listenForNativeDrops(
   open: (path: string) => Promise<unknown> | unknown,
 ): Promise<() => void> {
   if (!isTauriRuntime()) return () => {};
-  const unlisten = await listen<unknown>("native-drop", (event) => {
-    void routeNativeDrop(event.payload, open);
+  return nativeShellTransport().listen<unknown>("native-drop", (payload) => {
+    void routeNativeDrop(payload, open);
   });
-  return unlisten;
 }
 
 /** Test cleanup; also protects hot-reload from retaining stale editor targets. */
