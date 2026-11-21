@@ -28,6 +28,21 @@ use crate::preview_protocol::{KIND_INTERACTIVE, SCHEME};
 /// `lib.rs`. One inspector at a time: opening another document replaces it.
 pub const CONTENT_LABEL: &str = "html-content-inspect";
 
+static OPEN: tokio::sync::Mutex<Option<String>> = tokio::sync::Mutex::const_new(None);
+
+/// Retire the inspector for this registration. Late cleanup cannot close its replacement.
+#[tauri::command]
+pub async fn close_html_devtools(app: AppHandle, token: String) -> Result<(), String> {
+    let mut inspected_token = OPEN.lock().await;
+    if inspected_token.as_deref() == Some(token.as_str()) {
+        if let Some(window) = app.get_webview_window(CONTENT_LABEL) {
+            window.destroy().map_err(|error| error.to_string())?;
+        }
+        *inspected_token = None;
+    }
+    Ok(())
+}
+
 /// Open the document registered under `token` in the content window and open its DevTools.
 /// Create the WebView2 window off the UI thread so its initialization can dispatch UI events.
 #[tauri::command]
@@ -37,7 +52,6 @@ pub async fn open_html_devtools(
     store: State<'_, Arc<PreviewStore>>,
 ) -> Result<(), String> {
     // Concurrent requests replace the same labelled window. Finish one replacement at a time.
-    static OPEN: tokio::sync::Mutex<Option<String>> = tokio::sync::Mutex::const_new(None);
     let mut inspected_token = OPEN.lock().await;
     // Only a live interactive-HTML registration may be inspected (never MDX, never an expired,
     // revoked or unknown token).

@@ -29,6 +29,8 @@ export async function registerPreview(kind: PreviewKind, html: string): Promise<
 export async function revokePreview(token: string): Promise<void> {
   try {
     await getShell().preview.revoke(token);
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke("close_html_devtools", { token });
   } catch {
     /* best-effort: the token dies with the process */
   }

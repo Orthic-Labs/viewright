@@ -484,6 +484,7 @@ pub fn run() {
         // runtime type is inferred from the builder; bound to a `let` first it cannot be (E0282).
         .invoke_handler(rightkit_tauri_shell::handler![
             html_devtools::open_html_devtools,
+            html_devtools::close_html_devtools,
             native_menu::set_native_menu_state,
             commands::persistence_status,
             commands::open_file_dialog,

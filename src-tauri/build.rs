@@ -181,4 +181,5 @@ const APP_COMMANDS: &[&str] = &[
     "rightkit_logs_clear",
     "rightkit_crash_window_error",
     "open_html_devtools",
+    "close_html_devtools",
 ];

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-close-html-devtools"
+description = "Enables the close_html_devtools command without any pre-configured scope."
+commands.allow = ["close_html_devtools"]
+
+[[permission]]
+identifier = "deny-close-html-devtools"
+description = "Denies the close_html_devtools command without any pre-configured scope."
+commands.deny = ["close_html_devtools"]

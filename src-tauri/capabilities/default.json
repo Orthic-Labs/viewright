@@ -156,6 +156,7 @@
     "allow-rightkit-logs-collect",
     "allow-rightkit-logs-clear",
     "allow-rightkit-crash-window-error",
-    "allow-open-html-devtools"
+    "allow-open-html-devtools",
+    "allow-close-html-devtools"
   ]
 }
