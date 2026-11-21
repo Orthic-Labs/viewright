@@ -20,7 +20,6 @@ import {
 } from "../state/legal";
 import { LegalReceiptProvider } from "../state/legalReceipt";
 import { App } from "./App";
-import { exitFullscreen } from "./shellWindow";
 import { useReadyShow } from "./useReadyShow";
 import { logError, type DiagnosticEvent } from "../state/diagnostics";
 import { getShell, nativeIpc } from "../state/tauriBridge";
@@ -91,6 +90,11 @@ async function tryWindowAction(label: DiagnosticEvent, action: () => Promise<voi
       console.error(`${label}: ${String(error)}`);
     }
   }
+}
+
+async function exitFullscreen(): Promise<void> {
+  // The shell toggles fullscreen, so check the current state before requesting an exit.
+  if (await getCurrentWindow().isFullscreen()) await getShell().window.do("fullscreen");
 }
 
 /** Put the first-run gate into its exact, fixed-size state before revealing the hidden window. */

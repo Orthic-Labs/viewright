@@ -3,9 +3,8 @@ import { createWindowControlLabels } from "@rightkit/platform-ui";
 import { usePlatform } from "@rightkit/platform-ui/react";
 import { Titlebar } from "@rightkit/react-shell/react";
 import type { LoadedDocument } from "../documents/types";
-import { inTauri } from "../state/tauriBridge";
+import { getShell, inTauri } from "../state/tauriBridge";
 import { LiveTitle } from "./LiveTitle";
-import { windowControls as windowAdapter } from "./shellWindow";
 import { useTabDirty } from "./tabs/useTabDirty";
 import { TabStrip, type TabStripProps } from "./tabs/TabStrip";
 
@@ -99,7 +98,7 @@ function ToolbarImpl({
     <Titlebar
       className="no-print vr-chrome relative bg-panel"
       startWidth="auto"
-      windowControls={inTauri() ? windowAdapter : undefined}
+      windowControls={inTauri() ? getShell().window : undefined}
       windowControlLabels={windowControlLabels}
       slots={{
         side: `relative z-10 min-w-0 ${menuPadding}`,

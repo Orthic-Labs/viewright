@@ -170,5 +170,5 @@ Update 2026-11-03: `scripts/check-command-acl.mjs` is deleted (ruling relayed by
 
 ## Update 2026-11-03 (local chain, uncompiled)
 - #391: `lib.rs` installs `shell.build().host_windows_plugin()` (was `lifecycle_plugin()`); JS hardening (TopFrameOnly, accelerators off, print left to the app) and the shell NavigationPolicy are on; `external_navigation.rs` and its exception row are gone; the broker host is `NavPolicy.broker_host`. The `external_navigation_failed` log record no longer exists (the shell handles the open). `context_menu.rs` keeps its grafts and no longer sets the accelerator switch itself.
-- #390: window controls (minimize, toggle maximize, close, fullscreen, show) go through `rk_shell_window` (`src/app/shellWindow.ts`); the seven duplicated `core:window` grants in `default.json` and the print-preview ones are dropped; grants with no shell equivalent stay.
+- #390 routes window controls through `rk_shell_window`. `src/app/Toolbar.tsx` passes the RightKit window client to the titlebar. `src/app/AppRoot.tsx` checks fullscreen state before toggling it for the legal gate & workspace. Grants for native operations without shell equivalents stay in their respective capabilities.
 - #389: base CSP `script-src` is `'self' 'wasm-unsafe-eval'`; `devCsp` keeps `'unsafe-inline'` for the Vite dev preamble. The app-check baseline is empty.
