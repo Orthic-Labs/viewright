@@ -2,6 +2,7 @@
 // non-recursive watches while a dir is expanded (explorer_watch_dir / explorer_unwatch_dir +
 // "explorer:changed" re-lists just that dir), ARIA tree semantics with roving tabindex and
 // arrow-key navigation, and the shared row chrome (caret, folder/format icon, name, "…" button).
+import { moveIndex } from "@rightkit/platform-ui/headless";
 import {
   memo,
   useCallback,
@@ -580,12 +581,9 @@ export function ExplorerTree({
     };
     switch (e.key) {
       case "ArrowDown":
-        e.preventDefault();
-        focusItem(items[Math.min(items.length - 1, idx + 1)]);
-        break;
       case "ArrowUp":
         e.preventDefault();
-        focusItem(items[Math.max(0, idx - 1)]);
+        focusItem(items[moveIndex(idx, items.length, e.key === "ArrowDown" ? "next" : "prev", false)]);
         break;
       case "Home":
         e.preventDefault();
