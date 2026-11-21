@@ -37,8 +37,8 @@ pub async fn open_html_devtools(
     store: State<'_, Arc<PreviewStore>>,
 ) -> Result<(), String> {
     // Concurrent requests replace the same labelled window. Finish one replacement at a time.
-    static OPEN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-    let _opening = OPEN.lock().await;
+    static OPEN: tokio::sync::Mutex<Option<String>> = tokio::sync::Mutex::const_new(None);
+    let mut inspected_token = OPEN.lock().await;
     // Only a live interactive-HTML registration may be inspected (never MDX, never an expired,
     // revoked or unknown token).
     if store.kind_of(&token).as_deref() != Some(KIND_INTERACTIVE) {
@@ -46,8 +46,16 @@ pub async fn open_html_devtools(
     }
     let url = Url::parse(&preview_url(SCHEME, &token)).map_err(|e| e.to_string())?;
     if let Some(existing) = app.get_webview_window(CONTENT_LABEL) {
+        if inspected_token.as_deref() == Some(token.as_str()) {
+            existing.unminimize().map_err(|e| e.to_string())?;
+            existing.set_focus().map_err(|e| e.to_string())?;
+            return rightkit_tauri_shell::devtools::open_content_devtools(&app, CONTENT_LABEL)
+                .map_err(|e| e.to_string());
+        }
         existing.destroy().map_err(|e| e.to_string())?;
     }
+    *inspected_token = None;
+    let navigation_token = token.clone();
     let document_url = url.clone();
     let registrations = Arc::clone(store.inner());
     let window =
@@ -57,7 +65,7 @@ pub async fn open_html_devtools(
                 let mut document = destination.clone();
                 document.set_fragment(None);
                 document == document_url
-                    && registrations.kind_of(&token).as_deref() == Some(KIND_INTERACTIVE)
+                    && registrations.kind_of(&navigation_token).as_deref() == Some(KIND_INTERACTIVE)
             })
             .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
             .title("HTML DevTools")
@@ -71,5 +79,6 @@ pub async fn open_html_devtools(
         })?;
         return Err(error.to_string());
     }
+    *inspected_token = Some(token);
     Ok(())
 }
