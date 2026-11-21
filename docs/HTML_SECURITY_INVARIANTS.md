@@ -34,12 +34,12 @@ Interactive HTML uses an opaque-origin `srcdoc` iframe:
   `"script-src"`.
 - Do not switch the interactive iframe from `srcdoc` to `blob:` to "fix" CSP. That path has
   already broken packaged interactive HTML.
-- **Native context menu (Windows, 2026-06-06):** the interactive `srcdoc` preview does NOT
-  preventDefault right-click — it lets WebView2's native menu show (engine "Inspect element"
-  correctly targets the opaque-origin iframe) and grafts a "View source" item via
-  `ContextMenuRequested` (`src-tauri/src/context_menu.rs`), scoped to `about:srcdoc` (and the
-  empty "More tools" submenu is dropped for `about:srcdoc` + loopback URL previews). Safe HTML
-  keeps VR's custom menu (it preventDefaults). Do not re-suppress the native menu.
+- Interactive HTML keeps WebView2's native context menu with the preview-scoped “View source”
+  item from `src-tauri/src/context_menu.rs`. Safe HTML uses ViewRight's custom menu.
+  The main webview blocks native Inspect Element.
+- RightKit enforces inspection denial in the native Tauri shell. ViewRight's HTML iframe can
+  request inspection for a live interactive preview. DevTools opens the registered preview
+  in `html-content-inspect`, an isolated content webview with no Tauri capability grants.
 
 This is intentionally different from a generic web CSP posture. In packaged WebView2, a
 sandboxed `srcdoc` iframe inherits the embedder CSP. If Tauri injects a nonce/hash into
