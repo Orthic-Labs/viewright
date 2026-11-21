@@ -45,6 +45,17 @@ Preserve ViewRight's content-only HTML DevTools exception. RightKit owns the nat
 | M20 **rightkit-qa** 0.10.0 | [lib.rs:286–320](../../src-tauri/src/lib.rs#L286) attaches optional QA control. QA journeys invoke [accept_legal_gate](../../src-tauri/qa-e2e/tests/common/mod.rs#L96) using shared `Control`; the pinned package lacks the legal-specific journey helper. | Direct QA-only. ViewRight, CutRight, GenRight, Pulse & HeardRight have this journey. Generic legal UI interaction is a shared QA candidate. ViewRight tree journeys stay app QA. #1057. |
 | M22 **rightkit-agent-tools** | [main.rs:4–10](../../src-tauri/src/main.rs#L4) enters GUI or private macOS OCR worker. [rightkit-mandatory.json](../../rightkit-mandatory.json#L10) declares an absent agent surface; Cargo declares one app binary. QA control is feature-gated; document IPC requires the host. | Applicable gap. All nine desktop apps need signed app CLI execution by `right-ctl`/Pulse with GUI closed. ViewRight needs opt-in document operations with existing grants & licence intact. [#1658](https://github.com/bogusyogi/rightkit/issues/1658). |
 
+### Pending catalog rows
+
+RightKit lists these separately in `packages/release/ownership-mandatory-set.json` under `pendingRows`. Each has an empty `owners` list. Revisit package selection when RightKit assigns an owner.
+
+| Row | ViewRight disposition |
+| --- | --- |
+| M21 · Test mode | Owner selection is pending. Installed QA uses the M20 tooling above. |
+| M23 · Release-time switches | Owner selection is pending. ViewRight declares its switches in `switches.json`. |
+| M24 · Issue tracker | RightKit tracks package availability under #875. |
+| M25 · End-to-end journeys | RightKit tracks the shared journeys capability under #878. ViewRight's installed journeys live in `src-tauri/qa-e2e`. |
+
 ## Existing machine records
 
 Each row names the retained scope, its caller & its pinned boundary. The 21 [machine ledger](../../.rightkit/ownership-exceptions.json) records retain their exact match keys, issue, owner and dates. OW-06 approval remains 0/21. The catalog reports one issue-field mismatch. ViewRight #385 is the sole entry using the app repository. On 2026-11-18 none had expired.
