@@ -8,6 +8,8 @@ import {
 } from "../documents/types";
 import { getShell, nativeShellTransport } from "./shellClient";
 import { isTauri } from "@rightkit/platform-ui";
+import { toast } from "@rightkit/platform-ui/headless";
+import { errorMessage } from "./errors";
 import { createShellBackends } from "@rightkit/settings-ui/shell-adapter";
 import type { SettingsBackend } from "@rightkit/settings-ui";
 import {
@@ -662,7 +664,11 @@ export function releaseInspectableHtmlPreview(token: string): void {
 export async function openDevtools(): Promise<void> {
   const token = inspectableHtmlToken;
   if (!token || !inTauri()) return;
-  await invoke("open_html_devtools", { token });
+  try {
+    await invoke("open_html_devtools", { token });
+  } catch (error) {
+    toast(`Couldn't open HTML DevTools. ${errorMessage(error)}`, "error");
+  }
 }
 
 export async function revealInFileExplorer(path: string): Promise<void> {
