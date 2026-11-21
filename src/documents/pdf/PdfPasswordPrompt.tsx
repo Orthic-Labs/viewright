@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { ActionDialog } from "@rightkit/react-shell/react";
 import { DIALOG_SLOTS, cancelAction, primaryAction } from "../../app/chrome";
 
@@ -14,7 +14,6 @@ export function PdfPasswordPrompt({
   onCancel: () => void;
 }) {
   const [pw, setPw] = useState("");
-  const inputRef = useRef<HTMLInputElement>(null);
   return (
     <ActionDialog
       title="Password required"
@@ -29,7 +28,6 @@ export function PdfPasswordPrompt({
       ]}
     >
       <input
-        ref={inputRef}
         type="password"
         aria-label="PDF password"
         value={pw}
@@ -38,9 +36,6 @@ export function PdfPasswordPrompt({
           if (e.key === "Enter") {
             e.preventDefault();
             if (pw) onSubmit(pw);
-          } else if (e.key === "Escape") {
-            e.preventDefault();
-            onCancel();
           }
         }}
         placeholder="Password"
