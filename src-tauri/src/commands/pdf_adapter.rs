@@ -14,7 +14,7 @@ use tauri::{AppHandle, Manager, State};
 
 use crate::path_broker::PathBroker;
 
-use super::common::authorize_existing_for_read;
+use rightkit_document_workspace::authorize_existing_for_read;
 
 use rightkit_pdf::compose::{compose_candidate, compose_candidate_on_base};
 use rightkit_pdf::font::FontCatalog;
@@ -121,8 +121,8 @@ pub async fn inspect_pdf_page(
     page: u32,
     broker: State<'_, PathBroker>,
 ) -> Result<PdfPageGraph, PdfEditError> {
-    let read_path =
-        authorize_existing_for_read(&path, &broker).map_err(|_| PdfEditError::MalformedContent)?;
+    let read_path = authorize_existing_for_read(&path, broker.inner())
+        .map_err(|_| PdfEditError::MalformedContent)?;
     tauri::async_runtime::spawn_blocking(move || {
         let started = std::time::Instant::now();
         let bytes = std::fs::read(&read_path).map_err(|_| PdfEditError::MalformedContent)?;
@@ -159,7 +159,7 @@ pub async fn compose_pdf_preview(
 ) -> Result<Vec<u8>, PdfEditError> {
     // Authorization stays ahead of the heavy work; the disk read + SHA-256 + full recompose run on
     // a blocking-pool thread so a large document can't starve the async runtime's core workers.
-    let read_path = authorize_existing_for_read(&request.source_path, &broker)
+    let read_path = authorize_existing_for_read(&request.source_path, broker.inner())
         .map_err(|_| PdfEditError::MalformedContent)?;
     tauri::async_runtime::spawn_blocking(move || {
         let bytes = std::fs::read(&read_path).map_err(|_| PdfEditError::MalformedContent)?;
@@ -238,7 +238,7 @@ pub async fn prepare_pdf_save(
     // starve the async runtime's core workers. `State<'_, T>` is a non-'static borrow, so the
     // token store is re-resolved from the `AppHandle` inside the closure (same pattern as
     // the shell clipboard command).
-    let read_path = authorize_existing_for_read(&request.source_path, &broker)
+    let read_path = authorize_existing_for_read(&request.source_path, broker.inner())
         .map_err(|_| PdfEditError::MalformedContent)?;
     tauri::async_runtime::spawn_blocking(move || {
         let started = std::time::Instant::now();
