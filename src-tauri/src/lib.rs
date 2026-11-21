@@ -39,6 +39,13 @@ use std::path::PathBuf;
 use tauri::{DragDropEvent, Emitter, Manager, PhysicalPosition, Window, WindowEvent};
 use watcher::{ExplorerWatchState, WatcherState};
 
+#[cfg(feature = "dev-native")]
+const WEBDRIVER_CAPABILITY: &str =
+    r#"{"identifier":"dev-native","webviews":["main"],"permissions":["wdio-webdriver:default"]}"#;
+#[cfg(all(feature = "qa-native", not(feature = "dev-native")))]
+const WEBDRIVER_CAPABILITY: &str =
+    r#"{"identifier":"qa-native","webviews":["main"],"permissions":["wdio-webdriver:default"]}"#;
+
 /// Run the one-shot OCR worker before Tauri initializes any UI or single-instance machinery.
 /// The worker is intentionally a private CLI protocol used by the macOS command bridge.
 #[cfg(target_os = "macos")]
@@ -228,6 +235,14 @@ pub fn run() {
         std::process::exit(1);
     });
     let app_id = crate::app_paths::app_data_namespace().to_ascii_lowercase();
+    let content_webview =
+        ContentWebview::new(html_devtools::CONTENT_LABEL, html_devtools::CONTENT_LABEL)
+            .capability(include_str!("../capabilities/default.json"))
+            .capability(include_str!("../capabilities/print-preview.json"))
+            .app_acl_manifest(true);
+    // Audit the runtime WebDriver grant alongside the bundled grants whenever this build carries it.
+    #[cfg(any(feature = "dev-native", feature = "qa-native"))]
+    let content_webview = content_webview.capability(WEBDRIVER_CAPABILITY);
     #[allow(unused_mut)]
     let mut shell = rightkit_tauri_shell::Shell::builder(&app_id)
         .app_name("ViewRight")
@@ -258,12 +273,7 @@ pub fn run() {
         // Decision D2: DevTools only for the opened HTML document, in its own content window that no
         // capability names. The main webview is never inspectable (the shell denies it natively).
         .devtools_policy(DevToolsPolicy::ContentOnly)
-        .content_webview(
-            ContentWebview::new(html_devtools::CONTENT_LABEL, html_devtools::CONTENT_LABEL)
-                .capability(include_str!("../capabilities/default.json"))
-                .capability(include_str!("../capabilities/print-preview.json"))
-                .app_acl_manifest(true),
-        )
+        .content_webview(content_webview)
         .single_instance(single_instance_enabled())
         .recovery(
             RecoverySpec::documents().at_path(
@@ -442,14 +452,10 @@ pub fn run() {
                 app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             }
             #[cfg(feature = "dev-native")]
-            app.add_capability(
-                r#"{"identifier":"dev-native","windows":["main"],"permissions":["wdio-webdriver:default"]}"#,
-            )?;
+            app.add_capability(WEBDRIVER_CAPABILITY)?;
             #[cfg(all(feature = "qa-native", not(feature = "dev-native")))]
             if rightkit_native_qa_enabled() {
-                app.add_capability(
-                    r#"{"identifier":"qa-native","windows":["main"],"permissions":["wdio-webdriver:default"]}"#,
-                )?;
+                app.add_capability(WEBDRIVER_CAPABILITY)?;
             }
             // Default-app status and set for the Settings file-association UI: the shell owns the
             // commands, the app declares its bundle id and formats.
