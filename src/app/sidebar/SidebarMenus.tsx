@@ -126,7 +126,7 @@ export function RecentsMenu({
         return (
           <>
             <span className="mr-2 shrink-0">
-              <FileTypeIcon format={entry.format} path={entry.token} size={21} />
+              <FileTypeIcon format={entry.format} path={entry.displayPath ?? entry.displayName} size={21} />
             </span>
             <span className="truncate" title={entry.displayName}>
               {entry.displayName}

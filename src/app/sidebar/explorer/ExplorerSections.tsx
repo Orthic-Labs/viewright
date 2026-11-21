@@ -425,7 +425,7 @@ export function ExplorerSections({
                   const description = r.displayPath ?? r.displayName;
                   return (
                     <div
-                      key={r.token}
+                      key={r.displayPath ?? r.token}
                       role="button"
                       tabIndex={0}
                       title={description}
