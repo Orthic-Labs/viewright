@@ -43,10 +43,7 @@ import type {
 // tauriBridge.ts at Dispatch D2 — this lane imports them by name against the frozen type contract
 // in pdfEditModel.ts, per the dispatch brief ("D2 is responsible for making those exports real").
 import { inspectPdfPage, listPdfFonts } from "../../state/tauriBridge";
-// Worker-src setup lives in pdfPrinting.ts (module side effect), the one shared resolution point
-// for both the viewer and the print path — see its comment for why the worker URL must never be
-// resolved twice through different chunks.
-import "./pdfPrinting";
+import "./pdfWorker";
 import { printPdfDocument } from "./pdfPrinting";
 import { acquireResource } from "../../app/resourceCensus";
 import { logError, logPerf } from "../../state/diagnostics";

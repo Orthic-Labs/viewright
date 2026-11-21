@@ -1,5 +1,6 @@
 import { pdfDocumentInit } from "@rightkit/pdf-ui";
 import * as pdfjs from "pdfjs-dist";
+import "./pdfWorker";
 
 interface Item {
   str: string;
@@ -45,8 +46,8 @@ export function pageItemsToParagraphs(items: Item[]): string[] {
 
 export async function pdfUrlToMarkdown(url: string): Promise<string> {
   const task = pdfjs.getDocument(pdfDocumentInit(url));
-  const doc = await task.promise;
   try {
+    const doc = await task.promise;
     const pages: string[] = [];
     for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n);

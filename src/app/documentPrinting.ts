@@ -172,11 +172,8 @@ export async function printIsolatedHtmlMarkup(markup: string): Promise<boolean> 
   });
 }
 
-/** Lazy bridge to the PDF print path. The pdf.js-dependent rasterizer lives in
- *  src/documents/pdf/pdfPrinting.ts so the shell's entry chunk never pays for it; this module keeps
- *  only the non-PDF printing helpers. The dynamic import resolves the SAME module the on-screen PDF
- *  viewer already loaded (it shares the one worker-src setup), so the worker URL is never resolved
- *  through a fresh chunk. See pdfPrinting.ts for the silent-hang trap this shape exists to avoid. */
+/** Load the rasterizer on demand. Printing, viewing & Markdown export share the offline worker
+ *  configured in pdfWorker.ts. */
 async function lazyPdfPrinting(): Promise<typeof import("../documents/pdf/pdfPrinting")> {
   return import("../documents/pdf/pdfPrinting");
 }
