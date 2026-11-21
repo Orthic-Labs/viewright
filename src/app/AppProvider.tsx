@@ -46,12 +46,13 @@ function useAppState() {
     setOpenUrlDialog,
     tabOverviewOpen,
     setTabOverviewOpen,
-    sidebarCollapsed,
-    setSidebarCollapsed,
+    sidebarMode,
+    setSidebarOpen,
     inspectorOpen,
     toggleInspector,
     closeInspector,
   } = useAppChromeState();
+  const sidebarCollapsed = sidebarMode !== "expanded";
 
   const {
     settings,
@@ -211,7 +212,8 @@ function useAppState() {
     openFromClipboard,
     newDocument,
     handleOpenSettings,
-    setSidebarCollapsed,
+    sidebarMode,
+    setSidebarOpen,
     menuSlot,
     modeSlot,
     active,
