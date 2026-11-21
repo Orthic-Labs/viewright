@@ -26,7 +26,6 @@
 #![cfg(any(target_os = "macos", windows))]
 
 use std::path::PathBuf;
-use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
 use rightkit_qa::control::Control;
@@ -55,13 +54,6 @@ const PLATFORM: &str = if cfg!(windows) {
 };
 /// Command modifier used by the app's shortcuts: Cmd on macOS, Ctrl on Windows.
 const MOD: &str = if cfg!(windows) { "ctrl" } else { "cmd" };
-
-/// The journeys of this file share one app/QA home, so they run one at a time.
-static SERIAL: Mutex<()> = Mutex::new(());
-
-fn serial() -> MutexGuard<'static, ()> {
-    SERIAL.lock().unwrap_or_else(|e| e.into_inner())
-}
 
 const FRAME: &str = "[data-vr-pane-state=\"active\"] iframe[title=\"MDX preview\"]";
 const ERROR_CARD: &str = "[data-vr-mdx-error-card]";
@@ -287,18 +279,15 @@ fn syntax_error(h: &Harness) {
 
 #[test]
 fn mdx_preview_renders_expression_and_component() {
-    let _guard = serial();
     common::run_journey(render);
 }
 
 #[test]
 fn mdx_find_steps_through_matches() {
-    let _guard = serial();
     common::run_journey(find);
 }
 
 #[test]
 fn mdx_syntax_error_shows_the_error_card() {
-    let _guard = serial();
     common::run_journey(syntax_error);
 }

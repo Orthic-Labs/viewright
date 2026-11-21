@@ -20,7 +20,6 @@
 #![cfg(any(target_os = "macos", windows))]
 
 use std::path::Path;
-use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
 use rightkit_qa::control::Control;
@@ -47,13 +46,6 @@ const PLATFORM: &str = if cfg!(windows) {
 } else {
     "platform:darwin"
 };
-
-/// The journeys of this file share one app/QA home, so they run one at a time.
-static SERIAL: Mutex<()> = Mutex::new(());
-
-fn serial() -> MutexGuard<'static, ()> {
-    SERIAL.lock().unwrap_or_else(|e| e.into_inner())
-}
 
 /// The live Markdown surface of the selected tab (`MarkdownEditor.tsx`).
 const DOC: &str = "[data-vr-pane-state=\"active\"] .vr-pm-markdown-doc";
@@ -300,6 +292,5 @@ fn caret_scroll(h: &Harness) {
 
 #[test]
 fn markdown_caret_and_scroll_restored_after_relaunch() {
-    let _guard = serial();
     common::run_journey(caret_scroll);
 }

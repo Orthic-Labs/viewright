@@ -23,7 +23,6 @@
 #![cfg(any(target_os = "macos", windows))]
 
 use std::path::PathBuf;
-use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
 use rightkit_qa::control::Control;
@@ -52,13 +51,6 @@ const PLATFORM: &str = if cfg!(windows) {
 };
 /// Command modifier used by the app's shortcuts: Cmd on macOS, Ctrl on Windows.
 const MOD: &str = if cfg!(windows) { "ctrl" } else { "cmd" };
-
-/// The journeys of this file share one app/QA home, so they run one at a time.
-static SERIAL: Mutex<()> = Mutex::new(());
-
-fn serial() -> MutexGuard<'static, ()> {
-    SERIAL.lock().unwrap_or_else(|e| e.into_inner())
-}
 
 /// Sidebar rows live under the expanded sidebar (`SidebarExpandedPanel.tsx`).
 const TREE_ROWS: &str = "aside [role=\"treeitem\"][data-vr-tree-path]";
@@ -465,24 +457,20 @@ fn closing(h: &Harness) {
 
 #[test]
 fn sidebar_lists_files_and_each_open_adds_one_tab() {
-    let _guard = serial();
     common::run_journey(listing);
 }
 
 #[test]
 fn switching_tabs_shows_the_right_document_without_stale_content() {
-    let _guard = serial();
     common::run_journey(switching);
 }
 
 #[test]
 fn dragging_a_tab_reorders_the_strip() {
-    let _guard = serial();
     common::run_journey(reorder);
 }
 
 #[test]
 fn closing_tabs_removes_them_and_shows_the_neighbour() {
-    let _guard = serial();
     common::run_journey(closing);
 }

@@ -27,7 +27,6 @@
 #![cfg(any(target_os = "macos", windows))]
 
 use std::path::Path;
-use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use rightkit_qa::control::Control;
@@ -56,13 +55,6 @@ const PLATFORM: &str = if cfg!(windows) {
 };
 /// Command modifier used by the app's shortcuts: Cmd on macOS, Ctrl on Windows.
 const MOD: &str = if cfg!(windows) { "ctrl" } else { "cmd" };
-
-/// The journeys of this file share one app/QA home, so they run one at a time.
-static SERIAL: Mutex<()> = Mutex::new(());
-
-fn serial() -> MutexGuard<'static, ()> {
-    SERIAL.lock().unwrap_or_else(|e| e.into_inner())
-}
 
 const DIRTY: &str = "!!document.querySelector('[data-vr-tab-path][aria-selected=\"true\"] [data-vr-tab-dirty-indicator]')";
 /// CodeMirror source editor of the active pane (`TxtEditor.tsx` hosts it for .txt and Markdown source).
@@ -491,24 +483,20 @@ fn popovers(h: &Harness) {
 
 #[test]
 fn dirty_markdown_tab_asks_before_closing() {
-    let _guard = serial();
     common::run_journey(dirty_close);
 }
 
 #[test]
 fn close_prompt_save_writes_the_file() {
-    let _guard = serial();
     common::run_journey(save_close);
 }
 
 #[test]
 fn unsaved_text_edit_is_restored_after_relaunch() {
-    let _guard = serial();
     common::run_journey(restore);
 }
 
 #[test]
 fn toolbar_popovers_open_in_the_viewport_and_close_with_escape() {
-    let _guard = serial();
     common::run_journey(popovers);
 }

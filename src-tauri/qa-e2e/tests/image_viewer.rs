@@ -24,7 +24,6 @@
 
 #![cfg(any(target_os = "macos", windows))]
 
-use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
 use rightkit_qa::control::Control;
@@ -51,13 +50,6 @@ const PLATFORM: &str = if cfg!(windows) {
 } else {
     "platform:darwin"
 };
-
-/// The journeys of this file share one app/QA home, so they run one at a time.
-static SERIAL: Mutex<()> = Mutex::new(());
-
-fn serial() -> MutexGuard<'static, ()> {
-    SERIAL.lock().unwrap_or_else(|e| e.into_inner())
-}
 
 // UNVERIFIED: the selectors below are not in `src`; they come from the vendored
 // `@rightkit/media-ui` image viewer (dist/image/ImageViewerStage.js, ImageViewerToolbar.js, toolbar.js).
@@ -478,18 +470,15 @@ fn rotate(h: &Harness) {
 
 #[test]
 fn image_viewer_shows_the_png() {
-    let _guard = serial();
     common::run_journey(shows);
 }
 
 #[test]
 fn image_zoom_controls_change_the_painted_size() {
-    let _guard = serial();
     common::run_journey(zoom);
 }
 
 #[test]
 fn image_rotate_controls_turn_the_image() {
-    let _guard = serial();
     common::run_journey(rotate);
 }

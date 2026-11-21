@@ -42,7 +42,6 @@
 #![cfg(any(target_os = "macos", windows))]
 
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
 use rightkit_qa::control::Control;
@@ -71,13 +70,6 @@ const PLATFORM: &str = if cfg!(windows) {
 };
 /// Command modifier used by the app's shortcuts: Cmd on macOS, Ctrl on Windows.
 const MOD: &str = if cfg!(windows) { "ctrl" } else { "cmd" };
-
-/// The journeys of this file share one app/QA home, so they run one at a time.
-static SERIAL: Mutex<()> = Mutex::new(());
-
-fn serial() -> MutexGuard<'static, ()> {
-    SERIAL.lock().unwrap_or_else(|e| e.into_inner())
-}
 
 const INTERACTIVE_FRAME: &str =
     "[data-vr-pane-state=\"active\"] iframe[title=\"Interactive HTML preview\"]";
@@ -284,6 +276,12 @@ fn modes(h: &Harness) {
             if ctl.eval(&isolated_frame).unwrap_or_default() != json!(true) {
                 fail(&ctl, &ws, sc, "Interactive HTML frame isolation", "expected a scripts-only sandbox with an inaccessible document");
             }
+            let inspector_token = format!(
+                "const frame = document.querySelector({}); const marked = document.querySelectorAll('[data-vr-inspector-token]'); return marked.length === 1 && marked[0] === frame && frame.dataset.vrInspectorToken;",
+                json!(INTERACTIVE_FRAME)
+            );
+            let first_registration = ctl.wait_eval(&inspector_token, Duration::from_secs(10))
+                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "only active Interactive HTML offers inspection", &e.0));
 
             // b. Safe: scriptless frame, same page, the script did not run.
             set_interactive(&ctl, &ws, sc, false);
@@ -294,9 +292,17 @@ fn modes(h: &Harness) {
             if ctl.eval(&safe_has("script ran marker")).unwrap_or_default() == json!(true) {
                 fail(&ctl, &ws, sc, "Safe frame must not run page scripts", "marker present");
             }
+            if ctl.eval("return document.querySelector('[data-vr-inspector-token]') === null").unwrap_or_default() != json!(true) {
+                fail(&ctl, &ws, sc, "Safe mode offers no HTML inspector", "an inspector registration is exposed");
+            }
 
             // c. Back to Interactive: the script runs again in a fresh frame.
             set_interactive(&ctl, &ws, sc, true);
+            let next_registration = ctl.wait_eval(&inspector_token, Duration::from_secs(10))
+                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "restored Interactive HTML offers inspection", &e.0));
+            if first_registration == next_registration {
+                fail(&ctl, &ws, sc, "restored Interactive frame owns a fresh registration", "previous registration reused");
+            }
             open_find(&ctl, &ws, sc);
             find_status(&ctl, &ws, sc, "script ran marker", None);
 
@@ -632,30 +638,25 @@ fn relative_assets(h: &Harness) {
 
 #[test]
 fn html_modes_render_run_scripts_only_when_interactive() {
-    let _guard = serial();
     common::run_journey(modes);
 }
 
 #[test]
 fn html_find_works_in_both_modes() {
-    let _guard = serial();
     common::run_journey(find);
 }
 
 #[test]
 fn html_local_link_opens_in_app() {
-    let _guard = serial();
     common::run_journey(link);
 }
 
 #[test]
 fn html_local_link_keeps_rich_draft() {
-    let _guard = serial();
     common::run_journey(link_keeps_draft);
 }
 
 #[test]
 fn html_relative_assets_resolve_in_safe_frame() {
-    let _guard = serial();
     common::run_journey(relative_assets);
 }
