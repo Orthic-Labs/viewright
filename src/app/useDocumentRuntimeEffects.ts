@@ -185,17 +185,19 @@ export function useDocumentRuntimeEffects({
         // ready and drains paths queued by argv/macOS RunEvent::Opened. Once it returns, Rust may
         // emit future paths immediately, so installing this listener afterward would leave a small
         // but real startup window where Finder/second-instance opens disappear.
-        const [un, unNative] = await Promise.all([
+        const [fileListener, dropListener] = await Promise.allSettled([
           onAppEvent("open-file", (path) => handleOpenFileEvent(path, open)),
           listenForNativeDrops(open),
         ]);
-        if (disposed) {
-          un();
-          unNative();
+        if (disposed || fileListener.status === "rejected" || dropListener.status === "rejected") {
+          if (fileListener.status === "fulfilled") fileListener.value();
+          if (dropListener.status === "fulfilled") dropListener.value();
+          if (!disposed && fileListener.status === "rejected") throw fileListener.reason;
+          if (!disposed && dropListener.status === "rejected") throw dropListener.reason;
           return;
         }
-        unOpenFile = un;
-        unNativeDrop = unNative;
+        unOpenFile = fileListener.value;
+        unNativeDrop = dropListener.value;
         // Independent IPC round-trips — fan them out instead of paying two sequential awaits. The
         // recents refresh only feeds the sidebar, so a launched file does not wait for it.
         const libraryRefresh = refreshLibrary();
