@@ -4,7 +4,8 @@
 // iframe `src` from the URL the host builds. Content is keyed by an unguessable token, never by
 // file path.
 
-import { PREVIEW_COMMANDS, type PreviewHandle } from "@rightkit/tauri-shell";
+import type { PreviewHandle } from "@rightkit/tauri-shell";
+import { getShell } from "../../state/shellClient";
 
 export type PreviewKind = "mdx" | "interactive";
 
@@ -22,14 +23,12 @@ function isPreviewUrl(url: string, token: string): boolean {
 export { isTauri as inTauriWebview } from "@rightkit/platform-ui";
 
 export async function registerPreview(kind: PreviewKind, html: string): Promise<PreviewHandle> {
-  const { invoke } = await import("@tauri-apps/api/core");
-  return invoke<PreviewHandle>(PREVIEW_COMMANDS.register, { kind, html });
+  return getShell().preview.register(kind, html);
 }
 
 export async function revokePreview(token: string): Promise<void> {
   try {
-    const { invoke } = await import("@tauri-apps/api/core");
-    await invoke(PREVIEW_COMMANDS.revoke, { token });
+    await getShell().preview.revoke(token);
   } catch {
     /* best-effort: the token dies with the process */
   }
