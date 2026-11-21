@@ -212,6 +212,7 @@ export function HtmlDocumentLayout({ flags, address, rich, preview, source, over
 
       {overlays.inspectMenu && (
         <HtmlDocumentEdit
+          allowDevtools={active && mode === "interactive"}
           inspectMenu={overlays.inspectMenu}
           onClose={() => overlays.setInspectMenu(null)}
           onCopyValue={overlays.copyMenuValue}
