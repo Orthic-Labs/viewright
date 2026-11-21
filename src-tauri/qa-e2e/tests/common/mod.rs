@@ -1,8 +1,6 @@
 //! Helpers shared by the native journeys (shell, pdf_edit, formats, upgrade). The page error
-//! recorder, failure evidence file, log tail and selector click-until-state are rightkit-qa 0.7.1's
-//! (`Control::record_page_errors`, `failure_evidence`, `log_tail`, `click_until`); the legal gate
-//! and the scroll-and-suffix `click_until` free function stay here because 0.7.1 does not ship
-//! them (docs/rightkit-exceptions/M20.md).
+//! recorder, failure evidence, log tail & selector clicks use rightkit-qa. VR supplies
+//! its workspace-ready check & scroll-and-suffix helper (docs/rightkit-exceptions/M20.md).
 #![allow(dead_code)]
 
 use std::path::{Path, PathBuf};
@@ -92,7 +90,7 @@ impl Fail {
 }
 
 /// Completes the first-run legal gate through the real UI (it shows in every build). The
-/// app counts as mounted once its content plane shows. Kept local: 0.7.1 has no legal-gate helper.
+/// app counts as mounted once its content plane shows. VR's 0.10.0 pin lacks `Control::pass_legal_gate`.
 pub fn accept_legal_gate(f: &Fail, ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
     ctl.wait_eval(
         "return !!document.querySelector('[data-vr-content-plane]') || !!document.querySelector('.rk-legal-gate')",
