@@ -39,6 +39,7 @@ import { HTML_SURFACE_MESSAGE, publishHtmlSurface } from "./htmlBridgeScript";
  * Renders nothing; it's a hook-shaped module kept as a sibling file per the decomposition plan.
  */
 export function useHtmlDocumentBridge({
+  active,
   allowDevtools,
   iframeRef,
   sessionId,
@@ -56,6 +57,7 @@ export function useHtmlDocumentBridge({
   onEditRefused,
   onLinkHover,
 }: {
+  active: boolean;
   allowDevtools: boolean;
   iframeRef: RefObject<HTMLIFrameElement | null>;
   sessionId: string;
@@ -235,9 +237,11 @@ export function useHtmlDocumentBridge({
   // The grafted native "View source" item (context_menu.rs) emits this Tauri event — reveal the element
   // the bridge recorded on the right-click that opened the menu.
   useEffect(() => {
+    if (!active) return;
     let unlisten: (() => void) | undefined;
     let cancelled = false;
     void onContextViewSource(() => {
+      if (cancelled) return;
       const target = lastContextTargetRef.current;
       if (target) handleInspectTarget(target);
     }).then((un) => {
@@ -248,14 +252,16 @@ export function useHtmlDocumentBridge({
       cancelled = true;
       unlisten?.();
     };
-  }, [handleInspectTarget, lastContextTargetRef]);
+  }, [active, handleInspectTarget, lastContextTargetRef]);
 
   // The grafted native "Open link in new tab" item (context_menu.rs, srcdoc preview) emits this — open
   // the link the bridge recorded on the right-click as a new tab (local doc or VR web tab).
   useEffect(() => {
+    if (!active) return;
     let unlisten: (() => void) | undefined;
     let cancelled = false;
     void onContextOpenLinkTab(() => {
+      if (cancelled) return;
       const href = lastContextTargetRef.current?.href;
       if (href) void handleHref(href, true);
     }).then((un) => {
@@ -266,14 +272,16 @@ export function useHtmlDocumentBridge({
       cancelled = true;
       unlisten?.();
     };
-  }, [handleHref, lastContextTargetRef]);
+  }, [active, handleHref, lastContextTargetRef]);
 
   // Explicit escape hatch: keep normal link following in ViewRight, but let right-click send a captured
   // link to the OS browser/email handler when the user asks for it.
   useEffect(() => {
+    if (!active) return;
     let unlisten: (() => void) | undefined;
     let cancelled = false;
     void onContextOpenLinkExternal(() => {
+      if (cancelled) return;
       const href = lastContextTargetRef.current?.href;
       if (href) void openExternal(href);
     }).then((un) => {
@@ -284,5 +292,5 @@ export function useHtmlDocumentBridge({
       cancelled = true;
       unlisten?.();
     };
-  }, [lastContextTargetRef]);
+  }, [active, lastContextTargetRef]);
 }
