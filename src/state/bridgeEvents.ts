@@ -1,5 +1,5 @@
 import { isTauri as inTauri } from "@rightkit/platform-ui";
-import { getShell } from "./shellClient";
+import { getShell, nativeShellTransport } from "./shellClient";
 
 export type Unlisten = () => void | Promise<void>;
 
@@ -15,28 +15,20 @@ export async function onAppEvent(
       for (const path of payload?.paths ?? []) cb(path);
     });
   }
-  const { listen } = await import("@tauri-apps/api/event");
-  const un = await listen<string>(event, (e) => cb(e.payload));
-  return un;
+  return nativeShellTransport().listen<string>(event, cb);
 }
 
 export async function onContextViewSource(cb: () => void): Promise<Unlisten> {
   if (!inTauri()) return () => {};
-  const { listen } = await import("@tauri-apps/api/event");
-  const un = await listen("viewright:context-view-source", () => cb());
-  return un;
+  return nativeShellTransport().listen("viewright:context-view-source", () => cb());
 }
 
 export async function onContextOpenLinkTab(cb: () => void): Promise<Unlisten> {
   if (!inTauri()) return () => {};
-  const { listen } = await import("@tauri-apps/api/event");
-  const un = await listen("viewright:context-open-link-tab", () => cb());
-  return un;
+  return nativeShellTransport().listen("viewright:context-open-link-tab", () => cb());
 }
 
 export async function onContextOpenLinkExternal(cb: () => void): Promise<Unlisten> {
   if (!inTauri()) return () => {};
-  const { listen } = await import("@tauri-apps/api/event");
-  const un = await listen("viewright:context-open-link-external", () => cb());
-  return un;
+  return nativeShellTransport().listen("viewright:context-open-link-external", () => cb());
 }
