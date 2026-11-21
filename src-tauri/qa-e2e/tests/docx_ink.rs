@@ -320,6 +320,5 @@ fn docx_ink(h: &Harness) {
 
 #[test]
 fn wechat_like_docx_with_zero_page_size_paints_ink() {
-    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
-    docx_ink(&h);
+    common::run_journey(docx_ink);
 }

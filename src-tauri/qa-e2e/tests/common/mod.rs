@@ -7,11 +7,26 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use rightkit_qa::control::{self, Control, LaunchSpec, Mode};
-use rightkit_qa::harness::Scenario;
+use rightkit_qa::harness::{Harness, Scenario};
+use rightkit_qa::lock::{self, LockOptions};
 use rightkit_qa::workspace::{self, QaWorkspace};
 use serde_json::{json, Value};
 
 pub const ACTIVE_TAB: &str = "[data-vr-tab-path][aria-selected=\"true\"]";
+
+/// Installed journeys share one app profile. Keep ownership until the harness has dropped.
+pub fn run_journey(run: fn(&Harness)) {
+    let lock_path = std::env::temp_dir().join("viewright-native-e2e.lock");
+    let options = LockOptions {
+        timeout: Duration::from_secs(60 * 60),
+        ..LockOptions::default()
+    };
+    let _owner = lock::acquire(&lock_path, "viewright", &options)
+        .expect("acquire ViewRight installed-journey lock");
+    let harness =
+        Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
+    run(&harness);
+}
 
 pub fn app_binary() -> PathBuf {
     if let Some(p) = std::env::var_os("VIEWRIGHT_QA_BIN") {

@@ -60,10 +60,8 @@ fn ephemeral_store() -> bool {
     cfg!(feature = "qa-native") && crate::app_paths::is_test_run()
 }
 
-/// The credential store for one frozen ViewRight service name. Windows items keep the
-/// `{account}.{service}` target the previous `keyring` backend wrote, so existing entries read in
-/// place. The only app logic here is choosing when the published in-memory guard applies
-/// (`ephemeral_store`).
+/// Each service uses the published namespace default: `service/account` on Windows
+/// & the same service and account separately on macOS.
 ///
 /// The store is interactive: the licence client reads under its own lock, so a macOS Keychain
 /// prompt is answered there (PRE-RELEASE GATE: prompt behaviour on unsigned macOS builds).

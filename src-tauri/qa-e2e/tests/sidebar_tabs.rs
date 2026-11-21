@@ -466,27 +466,23 @@ fn closing(h: &Harness) {
 #[test]
 fn sidebar_lists_files_and_each_open_adds_one_tab() {
     let _guard = serial();
-    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
-    listing(&h);
+    common::run_journey(listing);
 }
 
 #[test]
 fn switching_tabs_shows_the_right_document_without_stale_content() {
     let _guard = serial();
-    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
-    switching(&h);
+    common::run_journey(switching);
 }
 
 #[test]
 fn dragging_a_tab_reorders_the_strip() {
     let _guard = serial();
-    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
-    reorder(&h);
+    common::run_journey(reorder);
 }
 
 #[test]
 fn closing_tabs_removes_them_and_shows_the_neighbour() {
     let _guard = serial();
-    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
-    closing(&h);
+    common::run_journey(closing);
 }

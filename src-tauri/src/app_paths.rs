@@ -1,25 +1,8 @@
-//! Where ViewRight keeps its own data: the `Orthic Labs/ViewRight` app root, resolved through
-//! rightkit-daemon (`mode::roots`, `AppRoot`), plus the one-time move of an older install's data
-//! into it.
-//!
-//! * **Root.** `<platform data dir>/Orthic Labs/ViewRight` (`ViewRightDev` for the `qa-native`
-//!   harness build). Every store lives under it: `viewright.db`, `settings.json`,
-//!   `settings-v2.json`, `license-clock.lock`, `logs/`, `webview2/`. A test run (`qa-native`
-//!   builds, decided by `rightkit_daemon::mode`) puts the same layout inside its
-//!   validated test root, `<root>/shared/apps/<folder>`, so a test run never reaches the real
-//!   folders; the runner's binding file must name the app key `viewright`.
-//! * **Migration.** The older install kept the same files in `<data dir>/ViewRight` (the flat,
-//!   `without_org` AppDirs layout: macOS `~/Library/Application Support/ViewRight`, Windows
-//!   `%APPDATA%\ViewRight`). Resolving the root moves that folder in through
-//!   `AppRoot::migrate_from` (copy, byte-verify, commit a marker; the old folder is never
-//!   modified or deleted) before any path is handed out, so no store can open ahead of it. Any
-//!   migration error is final for the session: the error is kept, no path is returned, and the
-//!   caller (`prepare`, first in `run()`) reports it and exits. There is no fallback to a fresh
-//!   or in-memory store. A test run never reads the real old folder.
-//! * **Not migrated.** Windows keeps its logs and WebView2 profile in the *local*
-//!   app data folder (`%LOCALAPPDATA%\ViewRight`), a second source `migrate_from` cannot take under
-//!   the same marker. They are regenerable (diagnostic log capped at 4 MB, a WebView2 profile the
-//!   settings mirror makes disposable); the old folder stays where it is, untouched.
+//! ViewRight stores its database, settings, legal receipt, licence data & logs under
+//! `Orthic Labs/ViewRight`. RightKit resolves the account's Local AppData on Windows
+//! or Application Support on macOS. The `qa-native` feature selects `ViewRightDev`.
+//! `prepare` settles the root before any store opens. WebView2 defaults to its
+//! `webview2` subdirectory when the launcher has not selected another profile.
 
 use std::path::PathBuf;
 use std::sync::OnceLock;
@@ -93,8 +76,7 @@ fn storage() -> &'static Result<Storage, StorageError> {
     STORAGE.get_or_init(resolve_storage)
 }
 
-/// The app root, with an older install's data already moved in. The first call resolves it (and
-/// migrates); a failure is kept and returned by every later call.
+/// Resolve the app root once per process. Later callers receive the same root or error.
 pub(crate) fn root() -> Result<&'static AppRoot, StorageError> {
     storage()
         .as_ref()

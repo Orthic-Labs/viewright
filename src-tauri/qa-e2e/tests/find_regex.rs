@@ -158,6 +158,5 @@ fn find_regex(h: &Harness) {
 
 #[test]
 fn regex_find_works_in_the_interactive_html_preview() {
-    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
-    find_regex(&h);
+    common::run_journey(find_regex);
 }

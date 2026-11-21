@@ -551,6 +551,5 @@ fn formats(h: &Harness) {
 
 #[test]
 fn formats_open_edit_and_save_in_the_real_app() {
-    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
-    formats(&h);
+    common::run_journey(formats);
 }

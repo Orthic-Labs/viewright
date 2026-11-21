@@ -301,6 +301,5 @@ fn caret_scroll(h: &Harness) {
 #[test]
 fn markdown_caret_and_scroll_restored_after_relaunch() {
     let _guard = serial();
-    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
-    caret_scroll(&h);
+    common::run_journey(caret_scroll);
 }

@@ -8,6 +8,11 @@ No dev or test-mode code keyed on build profile: no `cfg(debug_assertions)`, no 
 
 
 Data rule (Adrian, 2026-11-03, GC-A10): journeys run on the live installed dev app against real data, with rightkit-qa snapshotting and restoring the data folder and Keychain items around each journey (rightkit#1437). No fixture databases, seeded keys, isolated keychain, in-memory credential store or dummy data. `upgrade.rs` and `fixtures/schema-v1.sql` (fixture database) were deleted for this. Published rightkit-qa 0.10.3 & 0.10.10 require an armed snapshot before launching control. VR still pins 0.10.0 & passes `RIGHTKIT_VIEWRIGHT_QA_HOME` to an isolated home. Installed acceptance requires a VR snapshot declaration, verified restore & an installed binary.
+
+Each of the 26 native journeys enters through `common::run_journey`. A RightKit run lock covers harness construction, scenario execution & harness teardown on one host. Snapshot adoption must arm & restore inside that ownership period.
+
+Commit `2d653eec` contains an earlier snapshot declaration. Its `ViewRightDev` root covers the QA-feature build. The ordinary Windows release uses the account profile's `AppData/Local/Orthic Labs/ViewRight`; macOS uses `Library/Application Support/Orthic Labs/ViewRight` under the account home. The three Windows credential targets use `service/account`. The earlier declaration selected `keyring-compat`, which addresses different items. The native legal receipt is `legal-receipt.json` under the active root.
+
 ## Journeys
 
 - Installed-build journeys are Rust tests in [`src-tauri/qa-e2e/tests`](../src-tauri/qa-e2e/tests) driven by `rightkit-qa` (`shell.rs`, `formats.rs`, `pdf_edit.rs`, `markdown_reading.rs`, `find_regex.rs`, `docx_ink.rs`). They run in the qualify stage of the RightKit gate against the built, installed app; a failed or all-skipped journey fails the stage.

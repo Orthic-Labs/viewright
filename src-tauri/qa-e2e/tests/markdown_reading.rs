@@ -330,6 +330,5 @@ fn markdown_reading(h: &Harness) {
 
 #[test]
 fn markdown_reading_settings_apply_live_persist_and_never_touch_the_file() {
-    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
-    markdown_reading(&h);
+    common::run_journey(markdown_reading);
 }

@@ -492,27 +492,23 @@ fn popovers(h: &Harness) {
 #[test]
 fn dirty_markdown_tab_asks_before_closing() {
     let _guard = serial();
-    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
-    dirty_close(&h);
+    common::run_journey(dirty_close);
 }
 
 #[test]
 fn close_prompt_save_writes_the_file() {
     let _guard = serial();
-    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
-    save_close(&h);
+    common::run_journey(save_close);
 }
 
 #[test]
 fn unsaved_text_edit_is_restored_after_relaunch() {
     let _guard = serial();
-    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
-    restore(&h);
+    common::run_journey(restore);
 }
 
 #[test]
 fn toolbar_popovers_open_in_the_viewport_and_close_with_escape() {
     let _guard = serial();
-    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
-    popovers(&h);
+    common::run_journey(popovers);
 }

@@ -288,20 +288,17 @@ fn syntax_error(h: &Harness) {
 #[test]
 fn mdx_preview_renders_expression_and_component() {
     let _guard = serial();
-    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
-    render(&h);
+    common::run_journey(render);
 }
 
 #[test]
 fn mdx_find_steps_through_matches() {
     let _guard = serial();
-    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
-    find(&h);
+    common::run_journey(find);
 }
 
 #[test]
 fn mdx_syntax_error_shows_the_error_card() {
     let _guard = serial();
-    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
-    syntax_error(&h);
+    common::run_journey(syntax_error);
 }

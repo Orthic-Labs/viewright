@@ -479,20 +479,17 @@ fn rotate(h: &Harness) {
 #[test]
 fn image_viewer_shows_the_png() {
     let _guard = serial();
-    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
-    shows(&h);
+    common::run_journey(shows);
 }
 
 #[test]
 fn image_zoom_controls_change_the_painted_size() {
     let _guard = serial();
-    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
-    zoom(&h);
+    common::run_journey(zoom);
 }
 
 #[test]
 fn image_rotate_controls_turn_the_image() {
     let _guard = serial();
-    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
-    rotate(&h);
+    common::run_journey(rotate);
 }

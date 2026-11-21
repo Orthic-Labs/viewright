@@ -633,34 +633,29 @@ fn relative_assets(h: &Harness) {
 #[test]
 fn html_modes_render_run_scripts_only_when_interactive() {
     let _guard = serial();
-    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
-    modes(&h);
+    common::run_journey(modes);
 }
 
 #[test]
 fn html_find_works_in_both_modes() {
     let _guard = serial();
-    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
-    find(&h);
+    common::run_journey(find);
 }
 
 #[test]
 fn html_local_link_opens_in_app() {
     let _guard = serial();
-    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
-    link(&h);
+    common::run_journey(link);
 }
 
 #[test]
 fn html_local_link_keeps_rich_draft() {
     let _guard = serial();
-    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
-    link_keeps_draft(&h);
+    common::run_journey(link_keeps_draft);
 }
 
 #[test]
 fn html_relative_assets_resolve_in_safe_frame() {
     let _guard = serial();
-    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
-    relative_assets(&h);
+    common::run_journey(relative_assets);
 }

@@ -388,6 +388,5 @@ fn pdf_edit(h: &Harness) {
 
 #[test]
 fn pdf_text_edit_saves_through_the_real_engine() {
-    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
-    pdf_edit(&h);
+    common::run_journey(pdf_edit);
 }

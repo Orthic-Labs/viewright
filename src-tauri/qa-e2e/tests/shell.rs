@@ -579,6 +579,5 @@ fn shell(h: &Harness) {
 
 #[test]
 fn shell_stays_responsive_and_drives_sidebar_and_tabs() {
-    let h = Harness::new("viewright", env!("CARGO_MANIFEST_DIR")).expect("rightkit-qa harness");
-    shell(&h);
+    common::run_journey(shell);
 }
