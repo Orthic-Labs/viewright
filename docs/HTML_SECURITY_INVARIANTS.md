@@ -40,6 +40,9 @@ Interactive HTML uses an opaque-origin `srcdoc` iframe:
 - RightKit enforces inspection denial in the native Tauri shell. ViewRight's HTML iframe can
   request inspection for a live interactive preview. DevTools opens the registered preview
   in `html-content-inspect`, an isolated content webview with no Tauri capability grants.
+  Its navigation handler checks the live token & permits only the registered document URL,
+  including fragment links. Its popup handler denies new windows. Inspecting the original
+  iframe's running DOM is tracked in #375.
 
 This is intentionally different from a generic web CSP posture. In packaged WebView2, a
 sandboxed `srcdoc` iframe inherits the embedder CSP. If Tauri injects a nonce/hash into
@@ -82,9 +85,8 @@ Safe HTML is a different trust mode:
   each parent-owned event listener as blocked even though `default-src 'none'` already blocks scripts.
 - Strip speculative resource hints from Safe output; local assets are resolved before commit, so
   preload/prefetch only creates CSP, grant-token, and unused-resource console noise.
-- DevTools shortcuts originate inside HTML preview frames. ViewRight's parent document consumes every
-  inspect accelerator without opening its whole-app inspector, and parent-document context menus never
-  expose native Inspect Element.
+- Safe HTML omits the DevTools menu item & shortcut. Only the active Interactive HTML frame
+  can request its document inspector. The parent document suppresses inspect accelerators.
 - Because the iframe is same-origin and scriptless, the parent may read/operate on the iframe
   DOM for find, brokered link handling, and Ctrl/Cmd+wheel zoom. That does not make the page
   script-capable.
