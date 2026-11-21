@@ -43,9 +43,19 @@ pub fn open_html_devtools(
     }
     let url = Url::parse(&preview_url(SCHEME, &token)).map_err(|e| e.to_string())?;
     if let Some(existing) = app.get_webview_window(CONTENT_LABEL) {
-        let _ = existing.destroy();
+        existing.destroy().map_err(|e| e.to_string())?;
     }
+    let document_url = url.clone();
+    let registrations = Arc::clone(store.inner());
     rightkit_tauri_shell::windows::builder(&app, CONTENT_LABEL, WebviewUrl::External(url))
+        .on_navigation(move |destination| {
+            // Fragment links stay within this document. Recheck eligibility on every navigation.
+            let mut document = destination.clone();
+            document.set_fragment(None);
+            document == document_url
+                && registrations.kind_of(&token).as_deref() == Some(KIND_INTERACTIVE)
+        })
+        .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
         .title("HTML DevTools")
         .inner_size(1000.0, 700.0)
         .visible(true)
