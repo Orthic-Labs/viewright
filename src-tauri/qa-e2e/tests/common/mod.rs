@@ -110,13 +110,14 @@ pub fn accept_legal_gate(f: &Fail, ctl: &Control, ws: &QaWorkspace, sc: &Scenari
             ctl.click_until(selector, &checked, 3, Duration::from_secs(2))
                 .unwrap_or_else(|e| f.fail(ctl, ws, sc, selector, &e.0));
         }
-        ctl.click_until(
-            ".rk-legal-gate__agree:enabled",
-            "return !document.querySelector('.rk-legal-gate')",
-            3,
+        let agree = ".rk-legal-gate__agree:enabled";
+        ctl.wait_eval(
+            &format!("return !!document.querySelector('{agree}')"),
             Duration::from_secs(10),
         )
-        .unwrap_or_else(|e| f.fail(ctl, ws, sc, "submit legal acceptance", &e.0));
+        .unwrap_or_else(|e| f.fail(ctl, ws, sc, "legal acceptance enabled", &e.0));
+        ctl.click_selector(agree)
+            .unwrap_or_else(|e| f.fail(ctl, ws, sc, "submit legal acceptance", &e.0));
     }
     ctl.wait_eval(
         "return !!document.querySelector('[data-vr-content-plane]') && !document.querySelector('.rk-legal-gate')",
