@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "print-preview",
   "description": "Print preview can reveal, focus, print, and close only its own window, through the shell window command.",
-  "windows": ["print-preview"],
+  "webviews": ["print-preview"],
   "permissions": [
     "core:webview:allow-print",
     "allow-take-print-preview-payload",
