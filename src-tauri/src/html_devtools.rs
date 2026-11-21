@@ -50,20 +50,26 @@ pub async fn open_html_devtools(
     }
     let document_url = url.clone();
     let registrations = Arc::clone(store.inner());
-    rightkit_tauri_shell::windows::builder(&app, CONTENT_LABEL, WebviewUrl::External(url))
-        .on_navigation(move |destination| {
-            // Fragment links stay within this document. Recheck eligibility on every navigation.
-            let mut document = destination.clone();
-            document.set_fragment(None);
-            document == document_url
-                && registrations.kind_of(&token).as_deref() == Some(KIND_INTERACTIVE)
-        })
-        .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
-        .title("HTML DevTools")
-        .inner_size(1000.0, 700.0)
-        .visible(true)
-        .build()
-        .map_err(|e| e.to_string())?;
-    rightkit_tauri_shell::devtools::open_content_devtools(&app, CONTENT_LABEL)
-        .map_err(|e| e.to_string())
+    let window =
+        rightkit_tauri_shell::windows::builder(&app, CONTENT_LABEL, WebviewUrl::External(url))
+            .on_navigation(move |destination| {
+                // Fragment links stay within this document. Recheck eligibility on every navigation.
+                let mut document = destination.clone();
+                document.set_fragment(None);
+                document == document_url
+                    && registrations.kind_of(&token).as_deref() == Some(KIND_INTERACTIVE)
+            })
+            .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
+            .title("HTML DevTools")
+            .inner_size(1000.0, 700.0)
+            .visible(true)
+            .build()
+            .map_err(|e| e.to_string())?;
+    if let Err(error) = rightkit_tauri_shell::devtools::open_content_devtools(&app, CONTENT_LABEL) {
+        window.destroy().map_err(|cleanup| {
+            format!("{error}; could not close the HTML inspector window: {cleanup}")
+        })?;
+        return Err(error.to_string());
+    }
+    Ok(())
 }
