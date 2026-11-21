@@ -6,7 +6,7 @@ import { scrollPosIntoView } from "../txt/cmScroll";
 import { previewBootHtml } from "./htmlInline";
 import { useSiteRootGrant } from "./useSiteRootGrant";
 import { logEvent } from "../../state/diagnostics";
-import { toast } from "@rightkit/platform-ui/headless";
+import { toast, useLatest } from "@rightkit/platform-ui/headless";
 import { useSettings } from "../../settings/settings";
 import { viewportWidthPx } from "../previewViewport";
 import { useHtmlNavigation } from "./useHtmlNavigation";
@@ -159,8 +159,7 @@ export function HtmlDocument({
   // across live rebuilds within a session.
   const scrollYRef = useRef(initialPreviewScrollY ?? 0);
   // Ref so the bridge message effect can persist scroll without resubscribing on every render.
-  const onPreviewScrollRef = useRef(onPreviewScroll);
-  onPreviewScrollRef.current = onPreviewScroll;
+  const onPreviewScrollRef = useLatest(onPreviewScroll);
 
   // Keep-alive diagnostic: this fires ONCE per real mount. If it fires again for the same tab after a
   // tab switch, the component is being remounted (keep-alive broken) — visible in Settings → Diagnostics.

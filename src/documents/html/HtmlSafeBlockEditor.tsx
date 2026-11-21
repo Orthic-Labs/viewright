@@ -1,3 +1,4 @@
+import { useLatest } from "@rightkit/platform-ui/headless";
 import {
   useEffect,
   useImperativeHandle,
@@ -143,11 +144,9 @@ export function HtmlSafeBlockEditor({
   const host = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const toolbarStateChangeRef = useRef(onToolbarStateChange);
-  toolbarStateChangeRef.current = onToolbarStateChange;
+  const toolbarStateChangeRef = useLatest(onToolbarStateChange);
   const tag = (snapshot.targetTag ?? snapshot.blockKind).replace(/^html:/, "") || "p";
-  const currentTagRef = useRef(tag);
-  currentTagRef.current = tag;
+  const currentTagRef = useLatest(tag);
   // Improvement #4: latest changeBlockType closure, read by the markdown input-rules plugin
   // (built once per mount effect run) so it always dispatches through the current render's path.
   const changeBlockTypeRef = useRef<(nextTag: string) => void>(() => {});
@@ -170,8 +169,7 @@ export function HtmlSafeBlockEditor({
     attributes: Array<[string, string]>;
     innerHTML: string;
   } | null>(null);
-  const onIframeTargetChangeRef = useRef(onIframeTargetChange);
-  onIframeTargetChangeRef.current = onIframeTargetChange;
+  const onIframeTargetChangeRef = useLatest(onIframeTargetChange);
 
   const inframeMount = mountMode === "inframe" && iframeTarget ? iframeTarget : null;
   const isInframe = !!inframeMount;

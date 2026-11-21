@@ -3,7 +3,7 @@ import { CaretDown } from "@phosphor-icons/react/dist/icons/CaretDown";
 import { CaretUp } from "@phosphor-icons/react/dist/icons/CaretUp";
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/icons/MagnifyingGlass";
 import { Swap } from "@phosphor-icons/react/dist/icons/Swap";
-import { useDismiss } from "@rightkit/platform-ui/headless";
+import { useDismiss, useLatest } from "@rightkit/platform-ui/headless";
 import { createShortcutRegistry } from "@rightkit/react-shell";
 import { isValidSearchRegex } from "../documents/searchUtils";
 import type { SearchOptions, SearchProvider, SearchResult } from "../documents/types";
@@ -102,8 +102,7 @@ export function FindBar({
 
   // Alt+R toggles regex through a registry scoped to this bar: registered while it is open,
   // dispatching in the bubble phase on the window like the matcher it replaces.
-  const regexToggleAvailableRef = useRef(showRegexToggle);
-  regexToggleAvailableRef.current = showRegexToggle;
+  const regexToggleAvailableRef = useLatest(showRegexToggle);
   useEffect(() => {
     const registry = createShortcutRegistry();
     registry.register({
@@ -164,8 +163,7 @@ export function FindBar({
   // F3 / Shift+F3 (dispatched by the global shortcut when the bar is already open) step the match
   // through the bar itself, so its displayed count/index stays the source of truth. The listener is
   // registered ONCE and reads the latest `step` via a ref (avoids re-subscribing every render).
-  const stepRef = useRef(step);
-  stepRef.current = step;
+  const stepRef = useLatest(step);
   useEffect(() => {
     const onStep = (e: Event) => {
       const dir = (e as CustomEvent<{ dir: number }>).detail?.dir;
