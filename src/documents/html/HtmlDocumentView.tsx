@@ -1,5 +1,5 @@
 import type { SiteRootGrant } from "./htmlInline";
-import { useCallback, useEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useMemo, type ReactNode, type RefObject } from "react";
 import { HtmlViewer } from "./HtmlViewer";
 import { BackToTopButton } from "../BackToTopButton";
 import { appColorScheme } from "./htmlInline";
@@ -9,7 +9,6 @@ import { sourceChecksum, type HtmlInspectTarget, type HtmlSafeBlockTarget } from
 import { trackHtmlIframe } from "./htmlResourceLifecycle";
 import {
   releaseInspectableHtmlPreview,
-  setDevtoolsShortcutScope,
   setInspectableHtmlPreview,
 } from "../../state/tauriBridge";
 import { usePreviewFrameSrc } from "../preview/usePreviewFrameSrc";
@@ -30,28 +29,12 @@ function InteractiveHtmlFrame({
   // preview_protocol.rs), so the main window needs no 'unsafe-eval' or remote script allowance.
   // srcdoc is only the plain-browser (browser QA) fallback.
   const frameSource = usePreviewFrameSrc("interactive", srcDoc);
-  const ownsDevtoolsScopeRef = useRef(false);
-  const iframeFocusedRef = useRef(false);
-  const iframeHoveredRef = useRef(false);
-  const syncDevtoolsScope = useCallback(
-    (nextActive = active) => {
-      const shouldOwn = nextActive && (iframeFocusedRef.current || iframeHoveredRef.current);
-      if (shouldOwn === ownsDevtoolsScopeRef.current) return;
-      ownsDevtoolsScopeRef.current = shouldOwn;
-      void setDevtoolsShortcutScope(shouldOwn);
-    },
-    [active],
-  );
   useEffect(() => {
     trackHtmlIframe(1);
     return () => {
-      if (ownsDevtoolsScopeRef.current) void setDevtoolsShortcutScope(false);
       trackHtmlIframe(-1);
     };
   }, []);
-  useEffect(() => {
-    syncDevtoolsScope(active);
-  }, [active, syncDevtoolsScope]);
   // DevTools opens this frame's registered document (separate no-IPC content window).
   const devtoolsToken = frameSource.mode === "src" ? frameSource.token : null;
   useEffect(() => {
@@ -75,22 +58,6 @@ function InteractiveHtmlFrame({
       // Opaque origin: never allow-same-origin for user content.
       sandbox="allow-scripts"
       {...(frameSource.mode === "src" ? { src: frameSource.src } : { srcDoc })}
-      onFocus={() => {
-        iframeFocusedRef.current = true;
-        syncDevtoolsScope();
-      }}
-      onBlur={() => {
-        iframeFocusedRef.current = false;
-        syncDevtoolsScope();
-      }}
-      onMouseEnter={() => {
-        iframeHoveredRef.current = true;
-        syncDevtoolsScope();
-      }}
-      onMouseLeave={() => {
-        iframeHoveredRef.current = false;
-        syncDevtoolsScope();
-      }}
       className="h-full w-full border-0"
       style={{ colorScheme: appColorScheme(), background: "var(--ink)" }}
     />

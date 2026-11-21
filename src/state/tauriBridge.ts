@@ -672,9 +672,6 @@ export async function openDevtools(): Promise<void> {
   await invoke("open_html_devtools", { token });
 }
 
-/** No-op: the macOS inspect-accelerator scope command was removed with the shell port (viewright#375). */
-export async function setDevtoolsShortcutScope(_enabled: boolean): Promise<void> {}
-
 export async function revealInFileExplorer(path: string): Promise<void> {
   if (!inTauri()) return;
   await invoke("reveal_in_file_explorer", { path });
