@@ -14,6 +14,8 @@
  *    `too-deep`).
  */
 
+import { invoke } from "../../../state/shellClient";
+
 export interface MarkdownIndexedFile {
   readonly absolutePath: string;
   readonly relativePath: string;
@@ -56,7 +58,6 @@ export class NativeFolderIndexClient implements FolderIndexClient {
     recursive: boolean,
     explicitConsent: true,
   ): Promise<readonly MarkdownIndexedFile[]> {
-    const { invoke } = await import("@tauri-apps/api/core");
     const result = await invoke<{ files: MarkdownIndexedFile[] }>("index_markdown_folder", {
       documentPath,
       recursive,

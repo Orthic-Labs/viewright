@@ -7,6 +7,7 @@
   type ViewMeta,
 } from "../documents/types";
 import { inTauri } from "./tauriBridge";
+import { invoke } from "./shellClient";
 
 export interface FileEntry {
   /** Opaque backend token for a known file. This is not a filesystem path. */
@@ -24,11 +25,6 @@ export interface OpenFileEntry {
   path: string;
   displayName: string;
   format: DocFormat;
-}
-
-async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-  const { invoke } = await import("@tauri-apps/api/core");
-  return invoke<T>(cmd, args);
 }
 
 interface RawEntry {

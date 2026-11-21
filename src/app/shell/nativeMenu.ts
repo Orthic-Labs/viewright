@@ -3,7 +3,7 @@
 // this hook tells it which `vr-cmd:` items apply to the active document (and which are checked),
 // and runs the matching command when the menu fires `viewright:menu-command`.
 import { useLatest } from "@rightkit/platform-ui/headless";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../../state/shellClient";
 import { useEffect } from "react";
 import { isMac } from "../../platform";
 import { inTauri } from "../../state/tauriBridge";

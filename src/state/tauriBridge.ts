@@ -6,7 +6,7 @@ import {
   type LoadedDocument,
   type ViewMeta,
 } from "../documents/types";
-import { getShell, nativeShellTransport } from "./shellClient";
+import { getShell, invoke, nativeShellTransport } from "./shellClient";
 import { isTauri } from "@rightkit/platform-ui";
 import { toast } from "@rightkit/platform-ui/headless";
 import { errorMessage } from "./errors";
@@ -36,11 +36,6 @@ export async function writeClipboardText(text: string): Promise<void> {
     throw new Error("The clipboard is unavailable.");
   }
   await navigator.clipboard.writeText(text);
-}
-
-async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-  const { invoke } = await import("@tauri-apps/api/core");
-  return invoke<T>(cmd, args);
 }
 
 async function listen<T>(
@@ -474,15 +469,7 @@ function toUint8Array(body: unknown): Uint8Array {
   throw new Error("Expected a raw byte response from the PDF bridge.");
 }
 
-/** Every other bridge function in this file short-circuits outside a real Tauri webview
- *  (`readDocument`, `fileFingerprint`, `getInitialOpenPaths`, …) rather than letting `invoke()`'s
- *  dynamic `@tauri-apps/api/core` import reach into `window.__TAURI_INTERNALS__`, which is
- *  `undefined` there and throws a raw, unclassified "Cannot read properties of undefined (reading
- *  'invoke')" instead of a `ClassifiedError` a caller's existing catch/`errorMessage` handling can
- *  show meaningfully. These six PDF-editor commands have no browser-QA fixture to fall back to
- *  (unlike `readDocument`'s `qaDocumentForPath`) — a real Rust backend is unavoidable for source
- *  inspection/composition/save — so the correct graceful behavior is a clean, classified rejection
- *  rather than either a raw crash or a fabricated result. */
+/** PDF editing requires native IPC. Give browser callers a classified error before invoking it. */
 function requireTauriForPdfEdit(command: string): void {
   if (!inTauri()) {
     throw { code: "unsupported_outside_tauri", message: `${command} requires the native app` };

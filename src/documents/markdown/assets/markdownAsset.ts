@@ -13,6 +13,8 @@
  *    (size, mime, sanitization, path).
  */
 
+import { invoke } from "../../../state/shellClient";
+
 export type MarkdownAssetMimeKind = "png" | "jpeg" | "webp" | "gif" | "svg";
 
 export interface MarkdownAssetPayload {
@@ -53,15 +55,12 @@ export class NativeMarkdownAssetClient implements MarkdownAssetClient {
     documentPath: string;
     assetsFolder?: string;
   }): Promise<SavedMarkdownAsset> {
-    const { invoke } = await import("@tauri-apps/api/core");
     return invoke<SavedMarkdownAsset>("save_markdown_asset", { req: request });
   }
   async commit(rollbackToken: string): Promise<boolean> {
-    const { invoke } = await import("@tauri-apps/api/core");
     return invoke<boolean>("commit_markdown_asset", { req: { rollbackToken } });
   }
   async rollback(rollbackToken: string): Promise<boolean> {
-    const { invoke } = await import("@tauri-apps/api/core");
     return invoke<boolean>("rollback_markdown_asset", { req: { rollbackToken } });
   }
 }

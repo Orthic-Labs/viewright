@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../state/shellClient";
 
 export interface NativePrintPreviewPayload {
   html: string;

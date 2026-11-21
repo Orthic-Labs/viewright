@@ -1,7 +1,7 @@
 // Bridge for the Tauri explorer backend (src-tauri/src/commands/explorer.rs). Follows the same
-// conventions as library.ts: lazy invoke import and no-op returns outside Tauri.
+// conventions as library.ts: shared shell transport and no-op returns outside Tauri.
 import { inTauri } from "./tauriBridge";
-import { nativeShellTransport } from "./shellClient";
+import { invoke, nativeShellTransport } from "./shellClient";
 
 export type ExplorerLocationKind =
   | "home"
@@ -35,11 +35,6 @@ export interface ExplorerEntry {
 export interface ExplorerListing {
   entries: ExplorerEntry[];
   truncated: boolean;
-}
-
-async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-  const { invoke } = await import("@tauri-apps/api/core");
-  return invoke<T>(cmd, args);
 }
 
 export async function explorerLocations(): Promise<ExplorerLocation[]> {

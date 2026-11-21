@@ -5,7 +5,7 @@
 // file path.
 
 import type { PreviewHandle } from "@rightkit/tauri-shell";
-import { getShell } from "../../state/shellClient";
+import { getShell, invoke } from "../../state/shellClient";
 
 export type PreviewKind = "mdx" | "interactive";
 
@@ -37,7 +37,6 @@ export async function revokePreview(kind: PreviewKind, token: string): Promise<v
 
 export async function closeHtmlPreviewInspector(token: string): Promise<void> {
   try {
-    const { invoke } = await import("@tauri-apps/api/core");
     await invoke("close_html_devtools", { token });
   } catch {
     // The native window may already be shutting down.

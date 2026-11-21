@@ -13,7 +13,7 @@ import {
 } from "@rightkit/logs";
 import { isTauri } from "@rightkit/platform-ui";
 import { createViewRightTauriClient } from "@rightkit/tauri";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./shellClient";
 
 // Static call-site labels. The recorder drops any label not listed here, and a label must never be
 // derived from a path, document name, href or error text: those do not belong in telemetry. Adding
