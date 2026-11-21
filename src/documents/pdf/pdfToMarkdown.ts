@@ -1,3 +1,4 @@
+import { pdfDocumentInit } from "@rightkit/pdf-ui";
 import * as pdfjs from "pdfjs-dist";
 
 interface Item {
@@ -43,7 +44,7 @@ export function pageItemsToParagraphs(items: Item[]): string[] {
 }
 
 export async function pdfUrlToMarkdown(url: string): Promise<string> {
-  const task = pdfjs.getDocument({ url });
+  const task = pdfjs.getDocument(pdfDocumentInit(url));
   const doc = await task.promise;
   try {
     const pages: string[] = [];
