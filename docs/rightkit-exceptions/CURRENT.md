@@ -113,9 +113,9 @@ Historical IDs link to their original scope. ViewRight is the observed consumer 
 | [M18 A373 · Update cache and flow](M18.md#m18-update-check-lkg-cache) | [updateLicense.ts:150](../../src/state/updateLicense.ts#L150) adopts App Update 0.4.2 `createPersistedCheckCache` using app storage and validation. The persisted fallback excludes process-local update handles. [check/install](../../src/state/updateLicense.ts#L195) retains release fallback, refusals & relaunch orchestration around native owner routes. Generic orchestration can serve other updating desktops. Tier labels and installer policy stay app inputs. |
 | [M20 A392 · Virtual tree QA](M20.md#b2-scroll-and-suffix-click) | [common/mod.rs:136–180](../../src-tauri/qa-e2e/tests/common/mod.rs#L136) normalizes suffixes and finds rows across scrolling. QA 0.10.0 provides generic selector clicks. [Installed-app journey source](../../src-tauri/qa-e2e/tests/shell.rs#L465) uses ViewRight-specific tree/tab selectors, which stay app QA. Historical browser-CDP helper file retired. |
 
-### M2 sidebar pinned state
+### M2 sidebar preferences
 
-[App chrome](../../src/app/useAppChromeState.ts) uses React Shell 0.7.2 to read & write `vr.sidebar.pinned`. Only `0` closes the sidebar. Missing or unavailable storage defaults to open. One viewport subscription & one persisted preference drive the sidebar, toolbar & tabs from first render. Compact mode hides the sidebar while preserving its preference. ViewRight owns width restoration from Explorer settings & drag-end writes. Verify restart, compact view, keyboard toggles & resize on installed builds.
+[App chrome](../../src/app/useAppChromeState.ts) uses React Shell 0.7.2 to read & write `vr.sidebar.pinned`. Only `0` closes the sidebar. Missing or unavailable storage defaults to open. Compact mode hides the sidebar while preserving its preference. [Sidebar](../../src/app/Sidebar.tsx) uses the same hook for the existing numeric `vr.sidebar.width` key. VR previews width during a drag, saves it on release & falls back to the Explorer settings mirror when the scalar key is absent. Installed restart, compact view, keyboard toggles & resize still need verification.
 
 ## Document capabilities outside the machine register
 
