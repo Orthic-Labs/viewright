@@ -1,3 +1,4 @@
+import { useLatest } from "@rightkit/platform-ui/headless";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { logError } from "../../state/diagnostics";
 import { PdfPasswordPrompt } from "./PdfPasswordPrompt";
@@ -203,16 +204,11 @@ export function MacPdfReadPane({
 }: MacPdfReadPaneProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const ownerRef = useRef<string>(nextOwner());
-  const activeRef = useRef(active);
-  activeRef.current = active;
-  const initialViewRef = useRef(initialView);
-  initialViewRef.current = initialView;
-  const onViewStateRef = useRef(onViewState);
-  onViewStateRef.current = onViewState;
-  const onFallbackRef = useRef(onRequestFallback);
-  onFallbackRef.current = onRequestFallback;
-  const onEditingRef = useRef(onRequestEditing);
-  onEditingRef.current = onRequestEditing;
+  const activeRef = useLatest(active);
+  const initialViewRef = useLatest(initialView);
+  const onViewStateRef = useLatest(onViewState);
+  const onFallbackRef = useLatest(onRequestFallback);
+  const onEditingRef = useLatest(onRequestEditing);
   const [state, setState] = useState<NativePdfState | null>(null);
   const stateRef = useRef<NativePdfState | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -221,15 +217,13 @@ export function MacPdfReadPane({
   const [panel, setPanel] = useState<null | "outline" | "thumbs">(initialPanel);
   const panelRef = useRef<null | "outline" | "thumbs">(initialPanel);
   panelRef.current = panel;
-  const pathRef = useRef(documentPath);
-  pathRef.current = documentPath;
+  const pathRef = useLatest(documentPath);
   const [pageDraft, setPageDraft] = useState<string | null>(null);
   const [scaleDraft, setScaleDraft] = useState("100");
   const [passwordRetry, setPasswordRetry] = useState<boolean | null>(null);
   const [passwordCanceled, setPasswordCanceled] = useState(false);
   const [openNonce, setOpenNonce] = useState(0);
-  const openNonceRef = useRef(openNonce);
-  openNonceRef.current = openNonce;
+  const openNonceRef = useLatest(openNonce);
   const [error, setError] = useState<Error | null>(null);
   const [editingFailure, setEditingFailure] = useState<NativePdfEditingAction | null>(null);
   const generationRef = useRef(0);

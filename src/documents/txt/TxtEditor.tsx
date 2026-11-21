@@ -20,7 +20,7 @@ import { useTextEditorCommands } from "./useTextEditorCommands";
 import { useCodeMirrorSourceEditor } from "./useCodeMirrorSourceEditor";
 import { printDocumentContent } from "../../app/documentPrinting";
 import { logError } from "../../state/diagnostics";
-import { toast } from "@rightkit/platform-ui/headless";
+import { useLatest, toast } from "@rightkit/platform-ui/headless";
 import type { SourceEditorViewState, SourceLinkState, TextEditorProps } from "./sourceEditorTypes";
 import { DocBar } from "../../app/shell/docBar";
 export type { SourceEditorViewState } from "./sourceEditorTypes";
@@ -92,8 +92,7 @@ export function TextEditor({
   const { settings } = useSettings();
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
-  const activeRef = useRef(active);
-  activeRef.current = active;
+  const activeRef = useLatest(active);
 
   useEffect(() => {
     if (!active || language !== "plain") return;

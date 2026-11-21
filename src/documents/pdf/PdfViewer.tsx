@@ -1,3 +1,4 @@
+import { useLatest } from "@rightkit/platform-ui/headless";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { createShortcutRegistry } from "@rightkit/react-shell";
@@ -239,12 +240,10 @@ export function PdfViewer({
   const pdfRef = useRef<PDFDocumentProxy | null>(null);
   // Pane activation is intentionally separate from PDF document lifetime. Pure-view panes may
   // release page rasters while hidden, but an initialized editor keeps its layers/history alive.
-  const activeRef = useRef(active);
-  activeRef.current = active;
+  const activeRef = useLatest(active);
   const previousActiveRef = useRef(active);
   // Census attribution only; renderPage must not re-create itself when the URL changes.
-  const documentPathRef = useRef(documentPath);
-  documentPathRef.current = documentPath;
+  const documentPathRef = useLatest(documentPath);
 
   // §4/§9.4: per-page pdf.js viewport (for hit-testing + on-screen placement), the Rust source
   // graph (cached per page so repeated clicks on an already-inspected page skip the round trip),
@@ -290,8 +289,7 @@ export function PdfViewer({
   const [scale, setScale] = useState(1);
   const [rotation, setRotation] = useState(0); // 0 | 90 | 180 | 270, applied to every page
   const [current, setCurrent] = useState(1);
-  const currentRef = useRef(current);
-  currentRef.current = current;
+  const currentRef = useLatest(current);
   const [pageDraft, setPageDraft] = useState<string | null>(null); // in-progress page-box edit
   const [pageShake, setPageShake] = useState(false); // brief shake on an invalid page-box entry
   const [fitMode, setFitMode] = useState<"width" | "page" | null>("width");

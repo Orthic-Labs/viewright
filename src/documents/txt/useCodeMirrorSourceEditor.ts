@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
+import { useLatest } from "@rightkit/platform-ui/headless";
+import { useEffect, useMemo, type MutableRefObject } from "react";
 import { closeBrackets } from "@codemirror/autocomplete";
 import { history, redo, undo } from "@codemirror/commands";
 import { bracketMatching, indentOnInput, syntaxHighlighting } from "@codemirror/language";
@@ -87,8 +88,7 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
   // The EditorView construction effect is mount-only. Runtime settings live in compartments below;
   // putting every changing argument in its dependency list destroys/recreates the view on a simple
   // read-only or spellcheck update. Keep the initial construction snapshot separate from live refs.
-  const constructionArgsRef = useRef(args);
-  constructionArgsRef.current = args;
+  const constructionArgsRef = useLatest(args);
   const languageCompartment = useMemo(() => new Compartment(), []);
   const readOnlyCompartment = useMemo(() => new Compartment(), []);
   const contentAttributesCompartment = useMemo(() => new Compartment(), []);

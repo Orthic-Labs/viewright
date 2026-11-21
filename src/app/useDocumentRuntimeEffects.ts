@@ -1,6 +1,5 @@
 ﻿import {
   useEffect,
-  useRef,
   useState,
   type Dispatch,
   type MutableRefObject,
@@ -15,7 +14,7 @@ import {
   grantKnownFileToken,
 } from "../state/tauriBridge";
 import { clearSession, loadSession, saveSession } from "../state/tauriBridge";
-import { toast } from "@rightkit/platform-ui/headless";
+import { useLatest, toast } from "@rightkit/platform-ui/headless";
 import { readDraft } from "./documentDrafts";
 import { scheduleAfterPaintOrDelay } from "./deferredMount";
 import { listenForNativeDrops } from "./dropCoordination";
@@ -126,8 +125,7 @@ export function useDocumentRuntimeEffects({
 }: RuntimeEffectsDeps) {
   // Latest committed active tab, for the async launch flow: a launched file (or the user) that has
   // already taken activation must not be displaced by the background session restore.
-  const activePathRef = useRef(activePath);
-  activePathRef.current = activePath;
+  const activePathRef = useLatest(activePath);
   // Bumped once when a file-launch finishes hydrating. The launched tabs open BEFORE hydration (so
   // they show first), which means their openDocs/activePath changes were skipped by the guard
   // below; this re-runs the persist effect once so the launched file is saved like it used to be.

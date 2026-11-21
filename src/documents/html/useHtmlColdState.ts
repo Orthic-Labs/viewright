@@ -1,3 +1,4 @@
+import { useLatest } from "@rightkit/platform-ui/headless";
 import {
   useEffect,
   useRef,
@@ -37,8 +38,7 @@ export function useHtmlColdState({
   // Cold tabs destroy their iframe/editor work. Preserve only coherent rendered bytes + revision so
   // remount can avoid a boot blank; source/page/scroll/drafts remain owned by existing app stores.
   const coldRestoredRef = useRef(false);
-  const coldStateRef = useRef({ activePath, applied });
-  coldStateRef.current = { activePath, applied };
+  const coldStateRef = useLatest({ activePath, applied });
   // biome-ignore lint/correctness/useExhaustiveDependencies: refs/setters arrive as stable hook params
   useEffect(() => {
     if (coldRestoredRef.current) return;

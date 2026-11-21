@@ -2,7 +2,8 @@
 // and recent rows: Open, Reveal in Finder/File Explorer, Pin/Unpin, Copy Path.
 // Same chrome as the document tab menu (SidebarDocumentMenu): the shell's ContextMenu with the
 // glass panel and compact rows.
-import { useMemo, useRef } from "react";
+import { useLatest } from "@rightkit/platform-ui/headless";
+import { useMemo } from "react";
 import { ContextMenu, type MenuItem } from "@rightkit/react-shell/react";
 import { explorerReveal } from "../../../state/explorer";
 import { isMac } from "../../../platform";
@@ -38,8 +39,7 @@ export function ExplorerRowMenu({
 }) {
   // Callbacks (and menu.onOpen) change identity per render; items must not (exitMs treats a new
   // items identity as a re-open), so run() reads the latest through a ref.
-  const cb = useRef({ onOpen: menu.onOpen, onTogglePin, onTogglePinDir });
-  cb.current = { onOpen: menu.onOpen, onTogglePin, onTogglePinDir };
+  const cb = useLatest({ onOpen: menu.onOpen, onTogglePin, onTogglePinDir });
   const { path, name, isDir, pinned, canPin } = menu;
   const hasOpen = !!menu.onOpen;
   const items: MenuItem[] = useMemo(

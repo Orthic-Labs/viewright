@@ -1,3 +1,4 @@
+import { useLatest } from "@rightkit/platform-ui/headless";
 import { useCallback, useEffect, useRef, type MutableRefObject } from "react";
 import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
@@ -47,8 +48,7 @@ export function usePdfPreviewRecompose({
   // `editSession.session` directly would see the state from BEFORE this mutation. Deferring the
   // read to a microtask (below) lets React's synchronous end-of-event-handler flush happen first,
   // by which point this ref (updated every render, during the render itself) is current.
-  const sourceCommandsRef = useRef(editSession.session.sourceCommands);
-  sourceCommandsRef.current = editSession.session.sourceCommands;
+  const sourceCommandsRef = useLatest(editSession.session.sourceCommands);
 
   // A publish can leave work queued behind React's render, while pdf.js can keep a loading task
   // alive long after its caller has gone away. Keep hook lifetime separate from the shared preview

@@ -36,6 +36,7 @@
 // assumes 96dpi, so `px = pt * 96/72`. `color` fields are 0-1 floats (`{r,g,b,alpha}`); CSS wants
 // 0-255 integers for r/g/b and 0-1 for alpha, so only r/g/b are scaled.
 
+import { useLatest } from "@rightkit/platform-ui/headless";
 import {
   useCallback,
   useEffect,
@@ -178,14 +179,10 @@ export function PdfInlineTextEditor(props: PdfInlineTextEditorProps): ReactNode 
   // avoids re-binding DOM listeners or re-running layout measurement solely because the caller
   // passed a new function identity, and, for onCommit/onCancel specifically, guarantees the
   // handler that actually runs at blur/keydown time is not a stale closure over an earlier draft.
-  const onTextChangeRef = useRef(onTextChange);
-  onTextChangeRef.current = onTextChange;
-  const onCommitRef = useRef(onCommit);
-  onCommitRef.current = onCommit;
-  const onCancelRef = useRef(onCancel);
-  onCancelRef.current = onCancel;
-  const onOverflowChangeRef = useRef(onOverflowChange);
-  onOverflowChangeRef.current = onOverflowChange;
+  const onTextChangeRef = useLatest(onTextChange);
+  const onCommitRef = useLatest(onCommit);
+  const onCancelRef = useLatest(onCancel);
+  const onOverflowChangeRef = useLatest(onOverflowChange);
 
   // Seed / re-seed DOM content when the draft identity changes (new draft started), not on every
   // keystroke — otherwise typing would fight the controlled `draft.text` echoed back a render
@@ -211,8 +208,7 @@ export function PdfInlineTextEditor(props: PdfInlineTextEditorProps): ReactNode 
     }
   }, [draft.id, draft.text, draft.overflow]);
 
-  const draftRef = useRef(draft);
-  draftRef.current = draft;
+  const draftRef = useLatest(draft);
 
   const measureOverflow = useCallback(() => {
     const el = editableRef.current;

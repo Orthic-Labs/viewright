@@ -1,3 +1,4 @@
+import { useLatest } from "@rightkit/platform-ui/headless";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { FindBar } from "./FindBar";
 import type { LoadedDocument, SearchProvider } from "../documents/types";
@@ -24,14 +25,12 @@ export function useSearchController(
   const [findState, setFindState] = useState({ open: false, replace: false });
   const [scope, setScope] = useState<SearchScope>("current");
   const providers = useRef<Map<string, SearchProvider>>(new Map());
-  const activePathRef = useRef(activePath);
-  activePathRef.current = activePath;
+  const activePathRef = useLatest(activePath);
   const crossDocRef = useRef<SearchProvider | null>(null);
   // Latest state mirrors for callbacks that must keep a stable identity across a find session.
   const searchProviderRef = useRef<SearchProvider | null>(null);
   searchProviderRef.current = searchProvider;
-  const findStateRef = useRef(findState);
-  findStateRef.current = findState;
+  const findStateRef = useLatest(findState);
 
   // A viewer registers (provider) / unregisters (null) its OWN path. If it's the active tab, it also
   // becomes the live provider immediately.
@@ -45,10 +44,8 @@ export function useSearchController(
   // In "all" scope, build a cross-doc provider aggregating all warm tabs. It is rebuilt only when
   // the set of open tabs changes: stepping to a match in another tab activates that tab, and
   // rebuilding then would reset the match position to the first tab.
-  const openDocsRef = useRef(openDocs);
-  openDocsRef.current = openDocs;
-  const activateRef = useRef(activate);
-  activateRef.current = activate;
+  const openDocsRef = useLatest(openDocs);
+  const activateRef = useLatest(activate);
   const crossDocScope = scope === "all" && !!openDocs && !!activate;
   const openPathsKey = openDocs?.map((doc) => doc.path).join("\0") ?? "";
   const followedPath = crossDocScope ? null : activePath;

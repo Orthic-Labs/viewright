@@ -154,10 +154,8 @@ export function HtmlSafeBlockEditor({
   const mountedElementRef = useRef<HTMLElement | null>(null);
   const [mountVersion, setMountVersion] = useState(0);
   const propertiesTag = propertyTargetTag ?? tag;
-  const snapshotCurrentTextRef = useRef(snapshot.currentText);
-  snapshotCurrentTextRef.current = snapshot.currentText;
-  const snapshotBlockKindRef = useRef(snapshot.blockKind);
-  snapshotBlockKindRef.current = snapshot.blockKind;
+  const snapshotCurrentTextRef = useLatest(snapshot.currentText);
+  const snapshotBlockKindRef = useLatest(snapshot.blockKind);
   const targetTagRef = useRef<string | undefined>(snapshot.targetTag);
   targetTagRef.current = snapshot.targetTag;
   const targetElementRef = useRef<HTMLElement | null>(null);

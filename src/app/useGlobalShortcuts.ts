@@ -1,4 +1,5 @@
-﻿import { useEffect, useRef } from "react";
+﻿import { useEffect } from "react";
+import { useLatest } from "@rightkit/platform-ui/headless";
 import { createShortcutRegistry } from "@rightkit/react-shell";
 import type { ShortcutDef } from "@rightkit/react-shell";
 import { capabilitiesFor } from "../documents/capabilities";
@@ -110,8 +111,7 @@ export function useGlobalShortcuts({
     togglePalette,
     toggleDistractionFree,
   };
-  const latestRef = useRef(latest);
-  latestRef.current = latest;
+  const latestRef = useLatest(latest);
 
   useEffect(() => {
     const registry = createShortcutRegistry();

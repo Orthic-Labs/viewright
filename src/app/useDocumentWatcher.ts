@@ -11,7 +11,7 @@ import { isWebTabKey } from "../documents/web/webUrl";
 import { fileFingerprint, readDocument, revokePath } from "../state/tauriBridge";
 import type { DocumentTabs } from "./useDocumentTabs";
 import { clearDraft, clearFileDraft } from "./documentDrafts";
-import { toast } from "@rightkit/platform-ui/headless";
+import { useLatest, toast } from "@rightkit/platform-ui/headless";
 import { resolveDocumentDrafts } from "./draftResolution";
 import type { BlockDraftRegistry } from "./blockDrafts";
 
@@ -146,8 +146,7 @@ export function useDocumentWatcher({
   // Recently-closed file/web tabs for Ctrl+Shift+T reopen (most-recent last). Bounded; evicting an
   // entry revokes its retained broker grant (see doClose).
   const closedTabs = useRef<Array<{ path: string; url?: string }>>([]);
-  const pendingSavePathsStateRef = useRef(pendingSavePaths);
-  pendingSavePathsStateRef.current = pendingSavePaths;
+  const pendingSavePathsStateRef = useLatest(pendingSavePaths);
   const deferredReloadsRef = useRef<Set<string>>(new Set());
 
   // Per-doc teardown shared by single close (doClose) and bulk close (closeAll): drop drafts, retain
@@ -475,8 +474,7 @@ export function useDocumentWatcher({
   // Stable identity: the `file-changed` listener resubscribes whenever `reload` changes, and the
   // async unlisten/listen gap drops watcher events (one emit per external write, never replayed).
   // `reload`'s deps churn (openDocs, an inline mirror array), so consumers get a forwarding wrapper.
-  const reloadRef = useRef(reload);
-  reloadRef.current = reload;
+  const reloadRef = useLatest(reload);
   const stableReload = useCallback(
     (path: string, options?: { force?: boolean; replayDeferred?: boolean }) =>
       reloadRef.current(path, options),

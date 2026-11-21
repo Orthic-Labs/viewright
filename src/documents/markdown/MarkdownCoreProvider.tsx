@@ -11,6 +11,7 @@
  * this core; analysis surfaces consume the same context.
  */
 
+import { useLatest } from "@rightkit/platform-ui/headless";
 import {
   createContext,
   useCallback,
@@ -79,8 +80,7 @@ export function MarkdownCoreProvider({
   // external sequence; only writeEdits (reopen/reload/restore/conflict/duplicate) does. A string
   // comparison cannot tell a stale echo from a real external write, so origin is tagged instead:
   // apply external text exactly once per sequence advance, ignore everything else.
-  const apiRef = useRef({ subscribeEdits, getEditSnapshot, getExternalSeq });
-  apiRef.current = { subscribeEdits, getEditSnapshot, getExternalSeq };
+  const apiRef = useLatest({ subscribeEdits, getEditSnapshot, getExternalSeq });
   const appliedSeqRef = useRef<number | null>(null);
   // Set when an external write deleted the edit entry (reload/close); only then may doc.content apply.
   const pendingBaseRef = useRef(false);

@@ -1,3 +1,4 @@
+import { useLatest } from "@rightkit/platform-ui/headless";
 import { useCloseFindOnSurfaceChange } from "../../app/useCloseFindOnSurfaceChange";
 import {
   lazy,
@@ -494,8 +495,7 @@ export function MarkdownSplitPane({
   // the editing surface, and Read never exposes one.
   const drawer = showSource && !readOnly;
   useCloseFindOnSurfaceChange(drawer, !!findMode, onCloseFind);
-  const showSourceRef = useRef(drawer);
-  showSourceRef.current = drawer;
+  const showSourceRef = useLatest(drawer);
   const publish = useCallback(() => {
     registerSearchProvider(
       showSourceRef.current ? sourceProviderRef.current : hybridProviderRef.current,

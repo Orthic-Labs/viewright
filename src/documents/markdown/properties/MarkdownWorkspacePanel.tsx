@@ -15,7 +15,7 @@ import {
   type RefObject,
   type UIEventHandler,
 } from "react";
-import { useDismiss } from "@rightkit/platform-ui/headless";
+import { useLatest, useDismiss } from "@rightkit/platform-ui/headless";
 import { createShortcutRegistry } from "@rightkit/react-shell";
 import { setBlockType } from "prosemirror-commands";
 import { TextSelection } from "prosemirror-state";
@@ -205,8 +205,7 @@ export function MarkdownWorkspacePanel({
   };
   // "Latest ref" so the effect below can stay mounted/unmounted purely on
   // whether a panel is open, without resubscribing on every render.
-  const closeSurfaceRef = useRef(closeSurface);
-  closeSurfaceRef.current = closeSurface;
+  const closeSurfaceRef = useLatest(closeSurface);
 
   // Escape closes the open inspector and returns focus to the tool button that
   // opened it. The listener is only attached while a panel is open — when closed,

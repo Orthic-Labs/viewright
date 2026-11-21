@@ -1,6 +1,6 @@
 import type * as React from "react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useDismiss } from "@rightkit/platform-ui/headless";
+import { useLatest, useDismiss } from "@rightkit/platform-ui/headless";
 import { useSlashMenuEscape } from "./useSlashMenuEscape";
 import { createPortal } from "react-dom";
 import { baseKeymap } from "prosemirror-commands";
@@ -199,8 +199,7 @@ export function MarkdownEditor({
   const viewRef = useRef<EditorView | null>(null);
   const suspendedRef = useRef(false);
   const resourceReleaseRef = useRef<(() => void) | null>(null);
-  const latestTextRef = useRef(text);
-  latestTextRef.current = text;
+  const latestTextRef = useLatest(text);
   const composingRef = useRef(false);
   const compositionBaseDocRef = useRef<ProseMirrorNode | null>(null);
   const compositionBaseStateRef = useRef<EditorState | null>(null);
@@ -226,8 +225,7 @@ export function MarkdownEditor({
   const onSaveAsSuccessRef = useRef(onSaveAsSuccess);
   // Read-mode flag read by PM's `editable` prop + the dispatchTransaction guard, so both stay
   // live without rebuilding the EditorView.
-  const readOnlyRef = useRef(readOnly);
-  readOnlyRef.current = readOnly;
+  const readOnlyRef = useLatest(readOnly);
   const renderContextRef = useRef<ProtectedRenderContext>({
     documentPath,
     onOpenPath,

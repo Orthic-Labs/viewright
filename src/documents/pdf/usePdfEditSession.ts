@@ -11,6 +11,7 @@
 // No disk writes happen anywhere in this file (§3.2: "It never saves"). Save/checkpointing is
 // triggered externally via `checkpoint()` once `commit_pdf_save` (§10.3) succeeds.
 
+import { useLatest } from "@rightkit/platform-ui/headless";
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
   computeSourceDigest,
@@ -209,8 +210,7 @@ function draftToCommand(draft: PdfTextDraft): PdfEditCommand | null {
 export function usePdfEditSession(options: UsePdfEditSessionOptions): PdfEditSessionController {
   const { bridge, sourcePath } = options;
   const [session, setSession] = useState<PdfEditSession>(initialSession);
-  const sessionRef = useRef(session);
-  sessionRef.current = session;
+  const sessionRef = useLatest(session);
   const listenersRef = useRef<Set<() => void>>(new Set());
   const fontsCacheRef = useRef<Promise<PdfFontCatalogEntry[]> | null>(null);
   // Mirrors `session.draft`, refreshed every render, but ALSO nulled synchronously inside

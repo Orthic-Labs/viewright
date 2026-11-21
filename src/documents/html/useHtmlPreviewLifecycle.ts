@@ -1,3 +1,4 @@
+import { useLatest } from "@rightkit/platform-ui/headless";
 import {
   useEffect,
   useRef,
@@ -101,8 +102,7 @@ export function useHtmlPreviewLifecycle({
   setError,
   setInitialAppliedReady,
 }: HtmlPreviewLifecycleDeps) {
-  const pageBuffersRef = useRef(pageBuffers);
-  pageBuffersRef.current = pageBuffers;
+  const pageBuffersRef = useLatest(pageBuffers);
 
   // Snapshot the active page's current buffer into `applied` when (and only when) the preview should
   // reload. Ownership is renderedRevision (sourceChecksum): preview reloads only when checksum

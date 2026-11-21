@@ -5,7 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useDismiss } from "@rightkit/platform-ui/headless";
+import { useLatest, useDismiss } from "@rightkit/platform-ui/headless";
 import { createShortcutRegistry } from "@rightkit/react-shell";
 import type { MarkdownLinkDraft, MarkdownLinkModel } from "./markdownLink";
 
@@ -52,8 +52,7 @@ export function MarkdownLinkPopover({
   const [error, setError] = useState<string | null>(null);
   const addressRef = useRef<HTMLInputElement>(null);
   const lastModelKey = useRef(modelKey);
-  const shortcutCallbackRef = useRef(onShortcut);
-  shortcutCallbackRef.current = onShortcut;
+  const shortcutCallbackRef = useLatest(onShortcut);
 
   useEffect(() => {
     if (lastModelKey.current === modelKey) return;

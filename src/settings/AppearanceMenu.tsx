@@ -1,4 +1,5 @@
-import { useMemo, useRef } from "react";
+import { useLatest } from "@rightkit/platform-ui/headless";
+import { useMemo } from "react";
 import { ContextMenu, type AnchorRect, type MenuItem } from "@rightkit/react-shell/react";
 import { useSettings } from "./settings";
 import { BASE_THEME_IDS, themeById } from "./themes";
@@ -23,8 +24,7 @@ export function AppearanceMenu({
   const { settings, update } = useSettings();
   // `update` / `onMore` may change identity per render; items must not (exitMs treats a new items
   // identity as a re-open), so run() reads the latest through a ref.
-  const latest = useRef({ update, onMore });
-  latest.current = { update, onMore };
+  const latest = useLatest({ update, onMore });
   const themeId = settings.themeId;
 
   const presets = useMemo(() => [

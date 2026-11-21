@@ -2,7 +2,7 @@
 // non-recursive watches while a dir is expanded (explorer_watch_dir / explorer_unwatch_dir +
 // "explorer:changed" re-lists just that dir), ARIA tree semantics with roving tabindex and
 // arrow-key navigation, and the shared row chrome (caret, folder/format icon, name, "…" button).
-import { moveIndex } from "@rightkit/platform-ui/headless";
+import { useLatest, moveIndex } from "@rightkit/platform-ui/headless";
 import {
   memo,
   useCallback,
@@ -82,12 +82,9 @@ function explorerErrorMessage(e: unknown): string {
 export function useExplorerTree(wantedPath: string | null = null): ExplorerTreeApi {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const [dirs, setDirs] = useState<ReadonlyMap<string, ExplorerDirListing>>(() => new Map());
-  const expandedRef = useRef(expanded);
-  expandedRef.current = expanded;
-  const dirsRef = useRef(dirs);
-  dirsRef.current = dirs;
-  const wantedRef = useRef(wantedPath);
-  wantedRef.current = wantedPath;
+  const expandedRef = useLatest(expanded);
+  const dirsRef = useLatest(dirs);
+  const wantedRef = useLatest(wantedPath);
   // Synchronous guards so a double-fired effect (StrictMode) or rapid toggle can't double-list or
   // double-watch a dir before the state update lands.
   const watchedRef = useRef<Set<string>>(new Set());
@@ -539,8 +536,7 @@ export function ExplorerTree({
   const [focusPath, setFocusPath] = useState<string | null>(null);
 
   // The latest callbacks behind one object whose identity never changes (see RowActions).
-  const latest = useRef({ toggleDir: tree.toggleDir, onActivateRow, onOpenMenu });
-  latest.current = { toggleDir: tree.toggleDir, onActivateRow, onOpenMenu };
+  const latest = useLatest({ toggleDir: tree.toggleDir, onActivateRow, onOpenMenu });
   const actions = useMemo<RowActions>(
     () => ({
       toggleDir: (path) => latest.current.toggleDir(path),

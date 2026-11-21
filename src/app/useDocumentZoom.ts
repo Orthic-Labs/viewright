@@ -1,3 +1,4 @@
+import { useLatest } from "@rightkit/platform-ui/headless";
 import {
   useCallback,
   useEffect,
@@ -33,12 +34,9 @@ export function useDocumentZoom({ active, view, settings, update }: DocumentZoom
   // per-render deps besides `update`/`flushZoom`) — needed so DocumentRouterTable's memo (T2-3) isn't
   // defeated by a fresh onDocumentWheel every render. Wheel events accumulate a step count; a single
   // rAF flush applies at most one settings update per frame. Zoom math/keys/HUD behavior unchanged.
-  const activeRef = useRef(active);
-  activeRef.current = active;
-  const viewRef = useRef(view);
-  viewRef.current = view;
-  const settingsRef = useRef(settings);
-  settingsRef.current = settings;
+  const activeRef = useLatest(active);
+  const viewRef = useLatest(view);
+  const settingsRef = useLatest(settings);
   const zoomStepsRef = useRef(0);
   const zoomCtxRef = useRef<{
     key: "fontSizePx" | "sourceFontSizePx";

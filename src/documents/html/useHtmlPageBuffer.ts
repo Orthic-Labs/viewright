@@ -1,3 +1,4 @@
+import { useLatest } from "@rightkit/platform-ui/headless";
 import { useCallback, useRef, useState } from "react";
 import type { HtmlPageBuffer } from "./sessionTypes";
 import { commitHtmlMutation, type HtmlMutationPlan } from "./htmlMutationEngine";
@@ -55,8 +56,7 @@ export function useHtmlPageBuffer({
     },
     [activePath, entryPath, onChange, onEntry, onPageChange],
   );
-  const activeBufferRef = useRef(activeBuffer);
-  activeBufferRef.current = activeBuffer;
+  const activeBufferRef = useLatest(activeBuffer);
   // Both page kinds own a counter-issued revision token. Sub-pages take it from
   // `pageBuffers[...].revision`. The entry page keeps a bounded ledger of bytes -> token: a byte
   // state never seen before is issued the next counter value (strictly increasing, no checksum
