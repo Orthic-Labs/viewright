@@ -1,3 +1,4 @@
+import { moveIndex } from "@rightkit/platform-ui/headless";
 import { Plugin, PluginKey, type EditorState } from "prosemirror-state";
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
 import type { Node as PMNode } from "prosemirror-model";
@@ -157,7 +158,7 @@ export function createDocxFindController(
     },
     next() {
       if (ranges.length) {
-        active = (active + 1) % ranges.length;
+        active = moveIndex(active, ranges.length, "next", true);
         paint();
         reveal();
       }
@@ -165,7 +166,7 @@ export function createDocxFindController(
     },
     previous() {
       if (ranges.length) {
-        active = (active - 1 + ranges.length) % ranges.length;
+        active = moveIndex(active, ranges.length, "prev", true);
         paint();
         reveal();
       }
