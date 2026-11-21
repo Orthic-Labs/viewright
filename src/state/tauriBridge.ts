@@ -632,15 +632,19 @@ export const commitPdfSave: CommitPdfSave = async (
   };
 };
 
-/** The host verifies that this frame's registration still holds live Interactive HTML. */
-export async function openDevtools(frame: HTMLIFrameElement | null): Promise<void> {
-  const token = frame?.isConnected && frame.dataset.vrInspectorToken;
-  if (!token || !inTauri()) return;
-  try {
-    await invoke("open_html_devtools", { token });
-  } catch (error) {
-    toast(`Couldn't open HTML DevTools. ${errorMessage(error)}`, "error");
-  }
+/** Bind the action to the frame & registration that requested inspection. */
+export function htmlDevtoolsAction(frame: HTMLIFrameElement | null): (() => Promise<void>) | undefined {
+  if (!frame?.isConnected || !inTauri()) return;
+  const token = frame.dataset.vrInspectorToken;
+  if (!token) return;
+  return async () => {
+    if (!frame.isConnected || frame.dataset.vrInspectorToken !== token) return;
+    try {
+      await invoke("open_html_devtools", { token });
+    } catch (error) {
+      toast(`Couldn't open HTML DevTools. ${errorMessage(error)}`, "error");
+    }
+  };
 }
 
 export async function revealInFileExplorer(path: string): Promise<void> {

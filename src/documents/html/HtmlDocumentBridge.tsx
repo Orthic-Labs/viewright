@@ -21,7 +21,7 @@ import {
   onContextOpenLinkTab,
   onContextViewSource,
   openExternal,
-  openDevtools,
+  htmlDevtoolsAction,
 } from "../../state/tauriBridge";
 import { printIsolatedHtmlMarkup } from "../../app/documentPrinting";
 import { logError } from "../../state/diagnostics";
@@ -66,7 +66,7 @@ export function useHtmlDocumentBridge({
   onRequestFind?: () => void;
   resolveFindResult: (requestId: number, result: SearchResult) => void;
   handleInspectTarget: (target: HtmlInspectTarget) => void;
-  openInspectMenu: (target: HtmlInspectTarget, point: { x: number; y: number }) => void;
+  openInspectMenu: (target: HtmlInspectTarget, point: { x: number; y: number }, inspect?: () => void) => void;
   onPreviewScrollRef: MutableRefObject<((y: number) => void) | undefined>;
   scrollYRef: MutableRefObject<number>;
   setPreviewZoomHud: (value: string | null) => void;
@@ -79,8 +79,8 @@ export function useHtmlDocumentBridge({
   // link clicks (open/navigate) and scroll reports (to restore scroll across a live rebuild).
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      const frame = iframeRef.current?.contentWindow;
-      if (!frame || event.source !== frame) return;
+      const frame = iframeRef.current;
+      if (!frame?.contentWindow || event.source !== frame.contentWindow) return;
       const data = event.data as {
         type?: unknown;
         sessionId?: unknown;
@@ -130,7 +130,7 @@ export function useHtmlDocumentBridge({
         return;
       }
       if (isInteractiveOpenDevtools(event.data, sessionId)) {
-        if (allowDevtools) void openDevtools(iframeRef.current);
+        if (allowDevtools) void htmlDevtoolsAction(frame)?.();
         return;
       }
       // A find result from the frame — hand it to the preview-find hook to settle its pending promise.
@@ -142,11 +142,12 @@ export function useHtmlDocumentBridge({
         return;
       }
       if (isInteractiveInspectMenu(event.data, sessionId)) {
-        const rect = iframeRef.current?.getBoundingClientRect();
-        openInspectMenu(event.data, {
-          x: (rect?.left ?? 0) + event.data.x,
-          y: (rect?.top ?? 0) + event.data.y,
-        });
+        const rect = frame.getBoundingClientRect();
+        openInspectMenu(
+          event.data,
+          { x: rect.left + event.data.x, y: rect.top + event.data.y },
+          allowDevtools ? htmlDevtoolsAction(frame) : undefined,
+        );
         return;
       }
       if (isInteractiveInspectTarget(event.data, sessionId)) {
