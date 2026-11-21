@@ -29,13 +29,16 @@ use crate::preview_protocol::{KIND_INTERACTIVE, SCHEME};
 pub const CONTENT_LABEL: &str = "html-content-inspect";
 
 /// Open the document registered under `token` in the content window and open its DevTools.
-/// Synchronous on purpose: Tauri runs it on the main thread, where window creation is safe.
+/// Create the WebView2 window off the UI thread so its initialization can dispatch UI events.
 #[tauri::command]
-pub fn open_html_devtools(
+pub async fn open_html_devtools(
     app: AppHandle,
     token: String,
-    store: State<Arc<PreviewStore>>,
+    store: State<'_, Arc<PreviewStore>>,
 ) -> Result<(), String> {
+    // Concurrent requests replace the same labelled window. Finish one replacement at a time.
+    static OPEN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _opening = OPEN.lock().await;
     // Only a live interactive-HTML registration may be inspected (never MDX, never an expired,
     // revoked or unknown token).
     if store.kind_of(&token).as_deref() != Some(KIND_INTERACTIVE) {
