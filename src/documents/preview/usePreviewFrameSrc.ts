@@ -36,7 +36,7 @@ export function usePreviewFrameSrc(kind: PreviewKind, html: string): PreviewFram
     registeredPreviewSrc(kind, html).then(
       (registered) => {
         if (cancelled) {
-          void revokePreview(registered.token);
+          void revokePreview(kind, registered.token);
           return;
         }
         token = registered.token;
@@ -48,7 +48,7 @@ export function usePreviewFrameSrc(kind: PreviewKind, html: string): PreviewFram
     );
     return () => {
       cancelled = true;
-      if (token) void revokePreview(token);
+      if (token) void revokePreview(kind, token);
     };
   }, [native, kind, html]);
 
