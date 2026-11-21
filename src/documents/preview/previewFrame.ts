@@ -32,7 +32,10 @@ export async function revokePreview(kind: PreviewKind, token: string): Promise<v
   } catch {
     // Registration expires in the host. Still retire its inspector during teardown.
   }
-  if (kind !== "interactive") return;
+  if (kind === "interactive") await closeHtmlPreviewInspector(token);
+}
+
+export async function closeHtmlPreviewInspector(token: string): Promise<void> {
   try {
     const { invoke } = await import("@tauri-apps/api/core");
     await invoke("close_html_devtools", { token });

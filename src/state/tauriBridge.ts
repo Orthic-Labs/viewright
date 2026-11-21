@@ -7,6 +7,7 @@ import {
   type ViewMeta,
 } from "../documents/types";
 import { getShell, nativeShellTransport } from "./shellClient";
+import { closeHtmlPreviewInspector } from "../documents/preview/previewFrame";
 import { isTauri } from "@rightkit/platform-ui";
 import { toast } from "@rightkit/platform-ui/headless";
 import { errorMessage } from "./errors";
@@ -656,6 +657,8 @@ export function setInspectableHtmlPreview(token: string | null): void {
 /** Clear the DevTools owner, but only if `token` still owns it (a newer frame may have replaced it). */
 export function releaseInspectableHtmlPreview(token: string): void {
   if (inspectableHtmlToken === token) inspectableHtmlToken = null;
+  // A background pane can stay mounted with a live registration. Retire its native inspector.
+  if (inTauri()) void closeHtmlPreviewInspector(token);
 }
 
 /** Open DevTools for the opened HTML document: the same registered preview loads in a separate
