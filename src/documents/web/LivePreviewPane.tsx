@@ -1,6 +1,5 @@
 ﻿import { useEffect, useState } from "react";
 import type { LoadedDocument, WebDocument } from "../types";
-import { openDevtools } from "../../state/tauriBridge";
 import { isViewRightAppOrigin } from "./webUrl";
 import { PreviewMessage } from "../PreviewMessage";
 import { viewportWidthPx, type Viewport } from "../previewViewport";
@@ -77,11 +76,6 @@ function LiveUrlPreview({ web, documentPath }: { web: WebDocument; documentPath:
         viewport={viewport}
         onViewport={setViewport}
         onReload={() => setReloadKey((n) => n + 1)}
-        trailing={{
-          label: "devtools",
-          ariaLabel: "Open DevTools",
-          onClick: () => void openDevtools(),
-        }}
       />
       {blockedOwnOrigin ? (
         <PreviewMessage

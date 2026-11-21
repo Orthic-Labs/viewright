@@ -19,9 +19,7 @@ function ReloadIcon() {
   return <ArrowClockwise size={14} weight="regular" aria-hidden />;
 }
 
-/** The trailing control that differs per surface: a disk file gets "source" (toggles the editable
- *  source drawer); a localhost URL preview gets "devtools" (opens the inspector). Everything else in
- *  the chrome is identical between the two. */
+/** Optional action beside the viewport switch, such as toggling the HTML source drawer. */
 export interface ChromeTrailing {
   label: string;
   ariaLabel: string;
@@ -30,11 +28,8 @@ export interface ChromeTrailing {
 }
 
 /**
- * Shared preview chrome for BOTH the local-file HTML preview and the localhost URL preview. Identical
- * layout — copyable address bar with an inline reload, viewport switch, trailing control — so the two
- * surfaces match. The ONLY differences: the trailing button (`source` vs `devtools`), and Back/Forward
- * (rendered only when nav handlers are supplied; the URL preview can't drive a cross-origin iframe's
- * history, so it omits them).
+ * Shared address bar, reload & viewport controls for HTML files and URL previews.
+ * HTML files can supply navigation handlers & a source-drawer toggle.
  */
 export function PreviewChrome({
   address,
