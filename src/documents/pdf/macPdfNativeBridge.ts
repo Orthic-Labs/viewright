@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { acquireResource, updateResource } from "../../app/resourceCensus";
+import { nativeShellTransport } from "../../state/shellClient";
 
 /** Rectangle for the native PDFKit view, in window CSS pixels. */
 export interface NativePdfFrame {
@@ -257,7 +258,7 @@ export function nativePdfPrint(owner: string): Promise<boolean> {
 export async function listenNativePdfState(
   onState: (state: NativePdfState) => void,
 ): Promise<() => void> {
-  return listen<NativePdfState>(EVENT_STATE, (event) => onState(event.payload));
+  return nativeShellTransport().listen(EVENT_STATE, onState);
 }
 
 export async function listenNativePdfResource(
@@ -273,7 +274,7 @@ export async function listenNativePdfResource(
 export async function listenNativePdfKey(
   onKey: (event: NativePdfKeyEvent) => void,
 ): Promise<() => void> {
-  return listen<NativePdfKeyEvent>(EVENT_KEY, (event) => onKey(event.payload));
+  return nativeShellTransport().listen(EVENT_KEY, onKey);
 }
 
 /** Release frontend observation on HMR/test reset; it does not send a native command. */
