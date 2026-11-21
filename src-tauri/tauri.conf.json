@@ -9,6 +9,7 @@
   },
   "app": {
     "security": {
+      "capabilities": ["default", "print-preview"],
       "dangerousDisableAssetCspModification": [
         "style-src",
         "script-src"
