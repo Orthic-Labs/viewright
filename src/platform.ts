@@ -17,5 +17,6 @@ export function shortcutLabel(chord: string): string {
 
 /** Display tokens for a canonical chord, one per key (for `<kbd>` rendering). */
 export function shortcutTokens(chord: string): string[] {
-  return formatChord(chord, isMac() ? "macos" : isWindows() ? "windows" : getPlatform(), isMac() ? { labels: { esc: "esc" } } : undefined);
+  const platform = getPlatform();
+  return formatChord(chord, platform, platform === "macos" ? { labels: { esc: "esc" } } : undefined);
 }
