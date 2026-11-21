@@ -277,6 +277,14 @@ fn modes(h: &Harness) {
             find_status(&ctl, &ws, sc, "script not run", Some("No matches"));
             close_find(&ctl, &ws, sc);
 
+            let isolated_frame = format!(
+                "const frame = document.querySelector({}); return !!frame && frame.contentDocument === null && frame.sandbox.length === 1 && frame.sandbox.contains('allow-scripts');",
+                json!(INTERACTIVE_FRAME)
+            );
+            if ctl.eval(&isolated_frame).unwrap_or_default() != json!(true) {
+                fail(&ctl, &ws, sc, "Interactive HTML frame isolation", "expected a scripts-only sandbox with an inaccessible document");
+            }
+
             // b. Safe: scriptless frame, same page, the script did not run.
             set_interactive(&ctl, &ws, sc, false);
             ctl.wait_eval(&safe_has("Static paragraph alpha"), Duration::from_secs(60))
