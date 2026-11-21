@@ -20,6 +20,7 @@
     "windows": [
       {
         "label": "main",
+        "devtools": false,
         "title": "ViewRight",
         "url": "/index.html",
         "width": 1100,
