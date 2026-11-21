@@ -119,6 +119,8 @@ Historical IDs link to their original scope. ViewRight is the observed consumer 
 
 ## Document capabilities outside the machine register
 
+**PDF text rendering & save verification.** ViewRight needs the text-layer handle before rendering finishes so page teardown can cancel an in-flight render (`src/documents/pdf/PdfViewer.tsx`). Pinned `@rightkit/pdf-ui` 0.3.1 returns that handle after awaiting render. Its `readPdfPageText` also inserts spaces between text items. VR save verification joins items without separators, checks an exact substring & times out each stalled stream read (`src/documents/pdf/pdfSave.ts`). A replacement must preserve cancellation during render, exact text split across items & the per-read timeout.
+
 [Explorer, recents, pins & sessions](../../src-tauri/src/commands/library.rs), [document I/O](../../src-tauri/src/commands/document_io.rs) and [Watcher](../../src/app/useDocumentWatcher.ts) keep local workspace state coherent. [PDF editing, OCR & print](../../src/documents/pdf/PdfViewer.tsx), [HTML preview/trust](../../src/documents/html/HtmlViewer.tsx), [HTML edit planning](../../src/documents/html/htmlOperationPlanner.ts#L105), [DOCX editing](../../src/documents/docx/DocxPane.tsx), [Markdown import/export](../../src/documents/markdown/exportMarkdown.ts) & [Web preview](../../src/documents/web/LivePreviewPane.tsx) are opt-in document components. ViewRight is the observed consumer of these combined document workflows. Product CSS, palette, labels & workspace composition stay in ViewRight.
 
 M3 and M7 approval is mirrored in local declarations. M1 command coverage, M4 protocol ownership, M9 production credit, M17 remote HTTP and M22 host support remain open.
