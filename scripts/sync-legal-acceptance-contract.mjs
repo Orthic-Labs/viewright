@@ -9,10 +9,6 @@ const contractPath = path.join(root, "src/generated/legal-contract.json");
 const manifestBytes = readFileSync(manifestPath);
 const manifest = assertLegalManifest(JSON.parse(manifestBytes.toString("utf8")));
 
-if (typeof manifest.acceptanceVersion !== "string" || !manifest.acceptanceVersion.trim()) {
-  throw new Error("legal manifest acceptanceVersion is missing");
-}
-
 // materialSha256 covers only the documents the user actually agrees to
 // (license/eula/acceptable_use/product_schedule). It is deliberately NOT a
 // hash of the whole manifest — privacy_notice and third_party_notices

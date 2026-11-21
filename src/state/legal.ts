@@ -4,7 +4,7 @@ import {
   acceptanceDeclaration,
   isCanonicalUtcTimestamp,
   type LegalManifest,
-} from "@rightkit/legal";
+} from "@rightkit/legal/browser";
 import { manifestGateDocuments } from "@rightkit/legal-ui";
 import type {
   LegalAcceptanceRecord,
@@ -12,7 +12,6 @@ import type {
   SettingsSnapshot,
   SettingsValues,
 } from "@rightkit/onboarding";
-import type { Settings } from "../settings/settings";
 
 export const REQUIRED_LEGAL_ACCEPTANCE_VERSION = legalContract.acceptanceVersion;
 export const LEGAL_MATERIAL_SHA256 = legalContract.materialSha256;
@@ -22,8 +21,6 @@ export const LEGAL_MATERIAL_SHA256 = legalContract.materialSha256;
 export const LEGAL_RECEIPT_DOCUMENTS = acceptanceDeclaration(
   legalManifest as unknown as LegalManifest,
 ).documents;
-
-export type LegalEligibilityBasis = NonNullable<Settings["legalEligibilityBasis"]>;
 
 // The manifest's suite-wide document titles ("Right Suite Desktop License v1.0
 // Ownership Notice") are too long for the gate's compact document list — these
