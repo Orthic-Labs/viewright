@@ -7,7 +7,6 @@ import {
   type ViewMeta,
 } from "../documents/types";
 import { getShell, nativeShellTransport } from "./shellClient";
-import { closeHtmlPreviewInspector } from "../documents/preview/previewFrame";
 import { isTauri } from "@rightkit/platform-ui";
 import { toast } from "@rightkit/platform-ui/headless";
 import { errorMessage } from "./errors";
@@ -646,26 +645,9 @@ export const commitPdfSave: CommitPdfSave = async (
   };
 };
 
-/** Token of the interactive HTML preview that currently owns DevTools (the active tab's frame), or
- *  null. Set by the HTML preview frame; DevTools opens exactly that registered document. */
-let inspectableHtmlToken: string | null = null;
-
-export function setInspectableHtmlPreview(token: string | null): void {
-  inspectableHtmlToken = token;
-}
-
-/** Clear the DevTools owner, but only if `token` still owns it (a newer frame may have replaced it). */
-export function releaseInspectableHtmlPreview(token: string): void {
-  if (inspectableHtmlToken === token) inspectableHtmlToken = null;
-  // A background pane can stay mounted with a live registration. Retire its native inspector.
-  if (inTauri()) void closeHtmlPreviewInspector(token);
-}
-
-/** Open DevTools for the opened HTML document: the same registered preview loads in a separate
- *  content window that has no IPC, and the shell opens that window's inspector (decision D2). The
- *  main webview is never inspectable. No-op without an active HTML preview or outside Tauri. */
-export async function openDevtools(): Promise<void> {
-  const token = inspectableHtmlToken;
+/** The host verifies that this frame's registration still holds live Interactive HTML. */
+export async function openDevtools(frame: HTMLIFrameElement | null): Promise<void> {
+  const token = frame?.isConnected && frame.dataset.vrInspectorToken;
   if (!token || !inTauri()) return;
   try {
     await invoke("open_html_devtools", { token });

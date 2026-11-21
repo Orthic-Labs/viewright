@@ -130,7 +130,7 @@ export function useHtmlDocumentBridge({
         return;
       }
       if (isInteractiveOpenDevtools(event.data, sessionId)) {
-        if (allowDevtools) void openDevtools();
+        if (allowDevtools) void openDevtools(iframeRef.current);
         return;
       }
       // A find result from the frame — hand it to the preview-find hook to settle its pending promise.

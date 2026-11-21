@@ -7,10 +7,7 @@ import { PreviewMessage } from "../PreviewMessage";
 import { formatFromPath, type SearchProvider } from "../types";
 import { sourceChecksum, type HtmlInspectTarget, type HtmlSafeBlockTarget } from "./sourceMap";
 import { trackHtmlIframe } from "./htmlResourceLifecycle";
-import {
-  releaseInspectableHtmlPreview,
-  setInspectableHtmlPreview,
-} from "../../state/tauriBridge";
+import { closeHtmlPreviewInspector } from "../preview/previewFrame";
 import { usePreviewFrameSrc } from "../preview/usePreviewFrameSrc";
 
 function InteractiveHtmlFrame({
@@ -36,12 +33,10 @@ function InteractiveHtmlFrame({
     };
   }, []);
   // DevTools opens this frame's registered document (separate no-IPC content window).
-  const devtoolsToken = frameSource.mode === "src" ? frameSource.token : null;
+  const devtoolsToken = active && frameSource.mode === "src" ? frameSource.token : undefined;
   useEffect(() => {
-    if (!active || !devtoolsToken) return;
-    setInspectableHtmlPreview(devtoolsToken);
-    return () => releaseInspectableHtmlPreview(devtoolsToken);
-  }, [active, devtoolsToken]);
+    if (devtoolsToken) return () => void closeHtmlPreviewInspector(devtoolsToken);
+  }, [devtoolsToken]);
   if (frameSource.mode === "pending") {
     return <div className="h-full w-full" style={{ background: "var(--ink)" }} aria-hidden />;
   }
@@ -54,6 +49,7 @@ function InteractiveHtmlFrame({
       // Chromium on the boot document after source/tab transitions. Tab switches keep this key.
       key={`interactive:${nonce}:${frameRevision}`}
       ref={iframeRef}
+      data-vr-inspector-token={devtoolsToken}
       title="Interactive HTML preview"
       // Opaque origin: never allow-same-origin for user content.
       sandbox="allow-scripts"

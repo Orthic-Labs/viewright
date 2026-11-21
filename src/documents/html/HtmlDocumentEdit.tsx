@@ -1,4 +1,3 @@
-import { openDevtools } from "../../state/tauriBridge";
 import type { HtmlInspectTarget } from "./sourceMap";
 import { useRef } from "react";
 import { floatingPanelStyle, useDismiss } from "@rightkit/platform-ui/headless";
@@ -6,13 +5,13 @@ import { floatingPanelStyle, useDismiss } from "@rightkit/platform-ui/headless";
 /** Context actions for rendered HTML. Only active Interactive HTML offers DevTools. */
 export function HtmlDocumentEdit({
   inspectMenu,
-  allowDevtools,
+  onOpenDevtools,
   onClose,
   onCopyValue,
   onOpenLinkNewTab,
   onViewSource,
 }: {
-  allowDevtools: boolean;
+  onOpenDevtools?: () => void;
   inspectMenu: { target: HtmlInspectTarget; x: number; y: number };
   onClose: () => void;
   onCopyValue: (value: string) => void;
@@ -97,13 +96,13 @@ export function HtmlDocumentEdit({
         >
           View source
         </button>
-        {allowDevtools && (
+        {onOpenDevtools && (
           <button
             type="button"
             className="vr-press vr-focus block w-full rounded px-2.5 py-1 text-left text-muted hover:bg-panel-2 hover:text-paper"
             onClick={() => {
               onClose();
-              void openDevtools();
+              onOpenDevtools();
             }}
           >
             Open DevTools

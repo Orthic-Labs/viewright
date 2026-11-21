@@ -6,6 +6,7 @@ import type { HtmlSafeBlockEditorHandle, HtmlEditorToolbarState } from "./HtmlSa
 import { HtmlDocumentView } from "./HtmlDocumentView";
 import { HtmlDocumentSource } from "./HtmlDocumentSource";
 import { HtmlDocumentEdit } from "./HtmlDocumentEdit";
+import { openDevtools } from "../../state/tauriBridge";
 import {
   HtmlAddressRow,
   HtmlLinkStatus,
@@ -212,7 +213,7 @@ export function HtmlDocumentLayout({ flags, address, rich, preview, source, over
 
       {overlays.inspectMenu && (
         <HtmlDocumentEdit
-          allowDevtools={active && mode === "interactive"}
+          onOpenDevtools={active && mode === "interactive" ? () => void openDevtools(preview.iframeRef.current) : undefined}
           inspectMenu={overlays.inspectMenu}
           onClose={() => overlays.setInspectMenu(null)}
           onCopyValue={overlays.copyMenuValue}
