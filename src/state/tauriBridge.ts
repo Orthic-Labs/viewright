@@ -20,7 +20,7 @@ import {
 /** True when running inside the Tauri webview (vs. plain `vite dev` in a browser). */
 const inTauri = isTauri;
 
-export { getShell } from "./shellClient";
+export { getShell, nativeIpc } from "./shellClient";
 
 /**
  * Write text to the system clipboard: through the shell's native clipboard in the app, through the
@@ -37,21 +37,6 @@ export async function writeClipboardText(text: string): Promise<void> {
   }
   await navigator.clipboard.writeText(text);
 }
-
-async function listen<T>(
-  event: string,
-  callback: (event: { payload: T }) => void,
-): Promise<() => void> {
-  const { listen } = await import("@tauri-apps/api/event");
-  return listen<T>(event, callback);
-}
-
-/**
- * The raw IPC pair handed to the shell-owned clients (`createLicenseClient`,
- * `createNativeUpdateClient`). Native code owns the licence record, tokens, device identity and the
- * update Bearer; the webview only sends commands and receives validated display views.
- */
-export const nativeIpc = { invoke, listen };
 
 /** Classified shape every bridge caller can rely on. `code` matches the Rust `ViewRightError`
  *  variant in snake_case (e.g. "broker_denied", "file_not_found"), or "unknown" when the rejection
