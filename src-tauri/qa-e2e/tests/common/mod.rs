@@ -28,22 +28,17 @@ pub fn run_journey(run: fn(&Harness)) {
     run(&harness);
 }
 
-pub fn app_binary() -> PathBuf {
-    if let Some(p) = std::env::var_os("VIEWRIGHT_QA_BIN") {
-        return PathBuf::from(p);
-    }
-    // `rustright cargo` owns the target directory; the test executable sits in `<target>/release/deps`.
-    let exe = std::env::current_exe().expect("current test executable");
-    let release = exe
-        .parent()
-        .and_then(Path::parent)
-        .expect("target/release directory")
-        .to_path_buf();
-    release.join(if cfg!(windows) {
-        "viewright.exe"
-    } else {
-        "viewright"
-    })
+fn app_binary() -> PathBuf {
+    let binary = PathBuf::from(
+        std::env::var_os("VIEWRIGHT_QA_BIN")
+            .expect("set VIEWRIGHT_QA_BIN to the installed ViewRight executable"),
+    );
+    assert!(
+        binary.is_absolute() && binary.is_file(),
+        "VIEWRIGHT_QA_BIN must name an existing absolute executable path: {}",
+        binary.display()
+    );
+    binary
 }
 
 pub fn fresh_workspace(sc: &Scenario, label: &str) -> QaWorkspace {

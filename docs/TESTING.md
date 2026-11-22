@@ -11,7 +11,7 @@ Data rule (Adrian, 2026-11-03, GC-A10): journeys run on the live installed dev a
 
 Each of the 26 native journeys enters through `common::run_journey`. A RightKit run lock covers harness construction, scenario execution & harness teardown on one host. Snapshot adoption must arm & restore inside that ownership period.
 
-All native journeys start RightKit control through `common::launch_before_legal_gate`. The PDF journey samples its window before assent. Other journeys enter through `qa_launch`, which waits for VR’s workspace. GC-A07 selects a signed, installed `qa-native` dev build on the release profile. That feature registers embedded control & currently selects `ViewRightDev`, conflicting with VR’s installed-dev data rule in PDF C22. A `dev-native`-only build selects `ViewRight` & exposes WebDriver. Setting `VIEWRIGHT_QA_BIN` only selects a binary.
+All native journeys start RightKit control through `common::launch_before_legal_gate`. The PDF journey samples its window before assent. Other journeys enter through `qa_launch`, which waits for VR’s workspace. GC-A07 selects a signed, installed `qa-native` dev build on the release profile. That feature registers embedded control & currently selects `ViewRightDev`, conflicting with VR’s installed-dev data rule in PDF C22. A `dev-native`-only build selects `ViewRight` & exposes WebDriver. Each Rust journey requires `VIEWRIGHT_QA_BIN` to name an existing absolute file. The installed runner must supply the signed executable. The harness checks path validity only.
 
 Two current pins explicitly reject GC-A07’s release profile. `qa-native` enables `rightkit-qa` 0.10.0’s `control` & `rightkit-tauri-shell` 0.7.0’s `qa-probes`. Each crate’s `src/lib.rs` emits `compile_error!` when its feature is enabled without debug assertions. VR uses the shell probes for macOS traffic-light geometry & private pasteboard QA. Published QA 0.10.3 & shell 0.7.3 remove those respective guards. This source comparison identifies the required dependency changes. Compatibility with VR’s full feature set, a locked compile & installed qualification remain open.
 
@@ -94,7 +94,7 @@ Replacement evidence: a differential run of both engines over `.qa-corpus` plus 
 
 Deleted isolated Rust case: `src-tauri/src/watcher.rs` `revoked_grant_is_not_authorized_for_emission`. It only asserted a test double's return value and never reached the watcher. The behaviour is covered upstream by `rightkit-file-watch` `tests/e2e.rs` `revoked_grant_suppresses_emission`, which arms a real watcher and revokes the grant between writes.
 
-## Real-app PDF edit scenario (`pnpm qa:native`)
+## Historical PDF edit scenario (retired debug launcher)
 
 `src-tauri/qa-e2e/tests/pdf_edit.rs` (own cargo workspace, `rightkit-qa`; the app links the same crate with its dev-only `control` feature) launches the debug `qa-native` ViewRight hidden with a copy of the tracked fixture `src-tauri/qa-e2e/fixtures/proof-text-50page.pdf` queued through `RIGHTKIT_VIEWRIGHT_QA_OPEN`, accepts the legal gate, replaces one text run with a variant the engine accepts and adds "QA ADDED TEXT" on page 1 with real input, saves with Cmd/Ctrl+S, and asserts on the saved file with `rightkit_pdf::inspect::page_graph_from_bytes` (text, `%PDF`, new SHA-256).
 - macOS: run from the login session: `pnpm qa:native pdf_edit` (builds `qa-native` through `rustright cargo`, then `rightkit-qa run-tests` compiles the test through the broker and runs its binary outside it; a test run inside the broker would hold the compile slot for the whole run and has no GUI session).
@@ -121,7 +121,7 @@ Limit: in hidden Chrome the pre-fix code also passes (216 ms worst long task, 53
 - Still without automated coverage: OCR run and PDF password prompt (the harness has no image-only or encrypted PDF fixture), smart typography (a first step checked the live editor, which shows source characters; it must check the rendered view).
 - The snippet guard no longer requires `remote-debugging-port` in `qa-browser-functional.mjs`: Chrome has been launched by `@rightkit/qa-chrome` since `749da53f`, so the guard had been failing since then.
 
-## Real-app scenarios (debug `qa-native` build, not the installed package)
+## Historical scenarios (retired debug launcher)
 
 `pnpm qa:native` builds the debug app and runs the functional scenarios from `src-tauri/qa-e2e/tests` hidden: `pdf_edit`, `shell`, `formats`, `upgrade` (`bash scripts/qa-native.sh <scenario>` runs one; one compile, then the scenario binaries run one at a time through `rightkit-qa run-tests`, which leaves a receipt). Functional is the default: assertions on the UI, the saved files and the databases, with zero screenshots; failures print diagnostics text. `pnpm qa:native:visual` is the same run with `VIEWRIGHT_QA_VISUAL=1`, which also captures screenshots for `audit-visual` review; keep screenshots out of routine runs. `upgrade` uses only tracked schema fixtures, never a real database. These are end-to-end workflows; `scripts/test-inventory.mjs` leaves them out of the isolated Rust case ledger.
 
