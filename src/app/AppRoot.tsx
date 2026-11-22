@@ -148,10 +148,7 @@ export function AppRoot() {
     () =>
       Promise.resolve()
         .then(() => nativeLegalReceipt.read())
-        .then(
-          (record) => (legalRecordCurrent(record) ? record : null),
-          () => null,
-        ),
+        .catch(() => null),
     [],
   );
   // `undefined` until the read settles; the window stays hidden meanwhile.
@@ -171,15 +168,14 @@ export function AppRoot() {
   // it awaits the same read the render uses.
   const beforeShow = useCallback(async () => {
     const record = await initial;
-    return record ? prepareWorkspaceWindow() : prepareLegalGateWindow();
+    return legalRecordCurrent(record) ? prepareWorkspaceWindow() : prepareLegalGateWindow();
   }, [initial]);
   useReadyShow(beforeShow);
 
   const onboardingSettings = useMemo(() => createOnboardingSettingsBackend(), []);
   const legalReceipt = useMemo<LegalReceiptPort>(
     () => ({
-      // Serve the one decision AppRoot already made, so Onboarding cannot see a receipt that
-      // AppRoot (after a transient read error) did not, and then wait at "Agreement accepted".
+      // Onboarding needs the original receipt to distinguish re-acceptance from first assent.
       read: () => initial,
       create: async (request) => {
         // The native service stamps the time, stores the record and returns what it read back.
@@ -198,7 +194,7 @@ export function AppRoot() {
   );
 
   if (receipt === undefined) return null;
-  if (receipt) {
+  if (legalRecordCurrent(receipt)) {
     return (
       <LegalReceiptProvider value={receipt}>
         <App />
