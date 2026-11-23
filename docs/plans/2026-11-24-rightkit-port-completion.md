@@ -28,7 +28,7 @@ astra62's adversarial review left two RightKit gaps open:
 Still blocked:
 
 - Installed and native QA, because the Dell gate refused admission: its receipt is missing.
-- Inspecting the live HTML iframe: [rightkit#1672](https://github.com/bogusyogi/rightkit/issues/1672) and viewright#375.
+- Inspecting the live HTML iframe: [rightkit#1672](https://github.com/bogusyogi/rightkit/issues/1672) and viewright#375. This is outside the 21 records and outside this dispatch.
 
 Already gone from source (checked at `8c1e4fe9`):
 
@@ -42,168 +42,144 @@ Already gone from source (checked at `8c1e4fe9`):
 
 The checkboxes in the AP-VR packet were never ticked. They need reconciling (Phase 4).
 
-## Phase 0: before 2026-11-30 (all 21 exceptions expire)
+## State on 2026-11-24 (corrected)
 
-All 21 records in `.rightkit/ownership-exceptions.json` share the `2026-11-30` date. Act on each one before then.
-
-**Retire now.** The upstream gap is closed and published:
-
-| Exception | Upstream | Action |
-|---|---|---|
-| `src-tauri/src/license_host.rs` (`ViewRightDevice`) | rightkit#1059 closed: `DeviceIdSource for DeviceService` shipped in `rightkit-device` 0.4.1 | Bump `rightkit-device` from `=0.4.0` to the qualified version with `license-client`. Delete the local adapter and keep the credential account as configuration. |
-| `src-tauri/src/app_paths.rs` home dir | rightkit#765 closed: `rightkit-fs` 0.4.12 `user_dirs` | Bump `rightkit-fs` from `=0.4.9` to `0.4.12`. Use `user_dirs::home`, keeping the isolated QA home guard. |
-| `src-tauri/src/commands/explorer.rs` known folders | rightkit#765 (same release) | Use `user_dirs::{desktop,documents,downloads}`. Drop the `dirs = "7.0.0"` dependency. |
-| `src-tauri/src/logs.rs` early record and safe clear | rightkit#1055 closed | Find which `rightkit-tauri-shell` or `rightkit-logs` release carries the fix. If it's in shell > 0.7.0, do this together with Phase 1. |
-
-**Renew.** For each of the other 17 records, set a new review date and link the still-open upstream issue (see Phase 3). Don't let any record lapse silently.
-
-## Phase 1: shell bump, `rightkit-tauri-shell` 0.7.0 → current
-
-The pin is `=0.7.0`. Version 0.8.2 adds `route_new_windows_with` and changes the typed host dependencies.
-
-- Migrate the host dependencies, then route WebView2 `NewWindowRequested` to tabs through the shell. This retires most of `context_menu.rs` (rightkit#1053).
-- Move `@rightkit/tauri-shell` and `@rightkit/tauri` to their matching releases.
-- Pick up the logs fix from Phase 0 if it shipped here.
-- Done when: content DevTools are still scoped to HTML content, shell DevTools stay denied, and focused native checks pass on Windows and macOS.
-
-## Phase 2: app-only work (no upstream dependency)
-
-- **viewright#385**: move the settings document to `rightkit_settings_*` and the `@rightkit/settings-ui` shell adapter. Keep only the Explorer record in `commands/settings.rs`, then narrow that exception.
-- **viewright#375 / rightkit#1672**: live iframe inspection. RightKit owns content-only DevTools on the live registered preview. ViewRight moves Interactive HTML into html-content webviews (`docs/plans/2026-10-17-html-content-webviews.md`). The inspector must stop opening a separate copy (`html_devtools.rs`).
-
-## Phase 3: adopt RightKit gaps as they publish
-
-Each row stays an exception until its owner publishes and qualifies a release. Then: pin the exact version, delete the local mechanic, keep the app configuration, and remove the record in the same commit.
-
-| Local file | Package | Upstream |
-|---|---|---|
-| `commands/external.rs` reveal (astra62 gap 1) | rightkit-tauri-shell | rightkit#1051 |
-| `qa-e2e/tests/common/mod.rs` `accept_legal_gate` (astra62 gap 2) | rightkit-qa | rightkit#1057 |
-| `native_menu.rs` | rightkit-tauri-shell MenuSpec | rightkit#1049 |
-| `commands/print_preview.rs` | rightkit-tauri-shell WindowSpec | rightkit#1050 |
-| `lib.rs` DragDrop arm | rightkit-tauri-shell + @rightkit/tauri | rightkit#995 |
-| `webview2_env.rs` | rightkit-tauri-shell ProfileEnv | rightkit#1052 |
-| `app_lifecycle.rs` macOS activation | rightkit-tauri-shell | rightkit#1054 |
-| `app/tabs/TabStrip.tsx` | @rightkit/react-shell | rightkit#1060 |
-| `documents/toolbarPrimitives.tsx` | @rightkit/react-shell | rightkit#1061 |
-| `app/sidebar/SidebarPrimitives.tsx` | @rightkit/react-shell Popover | rightkit#1062 |
-| `app/sidebar/SidebarRail.tsx` | @rightkit/react-shell | rightkit#1087 |
-| `settings/settings.tsx`, `public/boot.js` | @rightkit/settings-ui | rightkit#988 |
-| `settings/sections/DiagnosticsSection.tsx` | @rightkit/settings-ui | rightkit#1065 |
-| `settings/sections/UpdateLicenseBlock.tsx` | @rightkit/settings-ui | rightkit#1066 |
-
-Do these first: #1051 and #1057. astra62 has already reviewed them, and HeardRight shares both.
-
-## Phase 4: close-out
-
-1. **AP-VR-14**: reconcile every `docs/rightkit-exceptions/M*.md` entry and registry row. Each one ends as one of:
-   - retired, with its receipt;
-   - product data or action;
-   - retained, with evidence and a sunset date.
-2. **AP-VR packet**: tick AP-VR-01…13 against source evidence. Many are already done (see above) but still unchecked.
-3. **AP-VR-12**: search for residue across Rust, TS/TSX, the Tauri command lists, lockfiles and release artifacts.
-4. **Installed QA** on Windows and macOS:
-   - Clear the Dell gate receipt first.
-   - Run the journeys with the explicit VR binary (no Cargo fallback).
-   - Record the exact commands and results.
-5. Close viewright#376.
-
-## Order
-
-Phase 0 retirements and renewals, then Phase 1, then Phase 2. Phase 3 runs as rows unblock (#1051 and #1057 first), then Phase 4.
+- Nothing is waiting on a RightKit release. Every capability behind the 21 records is published: shell 0.8.7, qa 0.10.10, device 0.5.2, fs 0.5.0, `@rightkit/react-shell` 0.7.6, `@rightkit/settings-ui` 0.7.5, `@rightkit/tauri-shell` 0.1.4.
+- Ten of the 21 records were already retired on 13–14 Nov in the commits listed below. Merge `00c2ffb3` kept main's files, so that work is in history but not in the tree. It cannot be merged again. Each change is re-applied on today's main with the old commit as the reference.
+- The old pins also stop the installed QA build compiling (shell 0.7.0 and qa 0.10.0 refuse the release profile; see `docs/TESTING.md`).
 
 ## Dispatch (legion:dispatch)
 
-**Integration owner.** The root session on the primary checkout `D:\Claude\viewright`, branch `main`. Nobody creates a worktree or branch.
+All assignments are ready now and run in parallel. There are no waves. Each file has one owner for the whole dispatch.
 
-The integration owner alone:
+**Rules for every worker**
 
-- edits `src-tauri/Cargo.toml`, `Cargo.lock`, `package.json`, `pnpm-lock.yaml` and `.rightkit/ownership-exceptions.json`;
-- runs the one verification batch after all coding in a wave is complete;
-- commits and pushes.
+- Start with `fork_turns: "none"`. The assignment is the only context.
+- Edit only the files under OWN. Read anything.
+- Never run Cargo, pnpm, tests, builds or generators. Never commit, push, merge, branch or create a worktree.
+- Read a reference commit with `git show <sha> -- <path>`. It shows the intended result against an older main. Re-apply the intent on the current file. Do not cherry-pick, and do not undo anything main has added since.
+- Write against the target versions below, not the versions in the manifests today.
+- Report changed paths, the source-level result, any blocker, and any change needed in a file you do not own.
 
-Every check, build and push needs Adrian's approval, as `AGENTS.md` requires.
+**Target versions (set by the integration owner only)**
 
-**Rules for every worker:**
+| Package | From | To |
+|---|---|---|
+| rightkit-tauri-shell | 0.7.0 | 0.8.7 |
+| rightkit-qa | 0.10.0 | 0.10.10 |
+| rightkit-device | 0.4.0 | 0.5.2 (feature `license-client`) |
+| rightkit-fs | 0.4.9 | 0.5.0 |
+| rightkit-license | 0.2.6 | 0.3.4 |
+| rightkit-app-settings | 0.3.1 | 0.4.2 |
+| rightkit-logs | 0.3.7 | 0.4.3 |
+| rightkit-crash | 0.3.6 | 0.4.2 |
+| rightkit-daemon | 0.5.1 | 0.9.1 |
+| rightkit-credentials | 0.4.3 | 0.5.8 |
+| rightkit-child-process | 0.5.7 | 0.5.15 |
+| rightkit-document-workspace | 0.1.3 | 0.2.0 |
+| `dirs` | 7.0.0 | removed |
+| @rightkit/react-shell | 0.7.2 | 0.7.6 |
+| @rightkit/settings-ui | 0.7.2 | 0.7.5 |
+| @rightkit/tauri | 0.3.0 | 0.4.3 |
+| @rightkit/tauri-shell | 0.1.3 | 0.1.4 |
+| @rightkit/platform-ui | 0.4.0 | 0.4.3 |
+| @rightkit/qa | 0.6.1 | 0.7.0 |
 
-- Start with no inherited turns (`fork_turns: "none"`). The packet below is the worker's only context.
-- Workers only edit files. Bounded read-only inspection is fine.
-- Never run Cargo, tests, builds, generators or installs, and never commit, push or merge.
-- Report back three things: the paths changed, the result at source level, and any blockers. Make no claims that rest on running a command.
-- Read freely. Write only inside OWN.
+### Integration owner (root session, primary checkout, `main`)
 
-### Wave A: ready now (Phase 0 retirements). D1, D2 and D3 run in parallel.
+- **OWN:** `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/qa-e2e/Cargo.toml`, `src-tauri/qa-e2e/Cargo.lock`, `package.json`, `pnpm-lock.yaml`, `src-tauri/permissions/autogenerated/**`, `.rightkit/ownership-exceptions.json`, `rightkit-mandatory.json`, `docs/rightkit-exceptions/**`, `docs/HTML_SECURITY_INVARIANTS.md`, `docs/TESTING.md`, this plan, and the packet checkboxes in `docs/plans/2026-10-20-rightkit-adoption.md`.
+- **Now, while workers edit:** set the target versions. Reference: `983e261a`, `55963c16`, `e7dccda4`, `05caa307`.
+- **When all workers have returned:** reconcile changed paths against OWN, regenerate the lockfiles and generated permissions, then run one verification batch per host through `run-batch.sh`. Windows and macOS do not wait for each other.
+- **Ledger, in the same commit as the code:** remove every record whose local code is gone. `commands/explorer.rs` and `commands/settings.rs` hold no shared mechanic today, so remove the first and close the second as product data under viewright#385. Any record a worker reports as retained gets a new expiry of 2026-12-07 and its open issue. The two `rightkit-mandatory.json` not-applicable entries (M3, M7) get the same date under rightkit#1140.
+- **Acceptance:** installed QA on Windows and macOS with the explicit VR binary. Then tick AP-VR-01…14 against that evidence and close viewright#376.
 
-**D1: retire `ViewRightDevice` (Alchemist)**
-- **Goal:** replace the local `DeviceIdSource` adapter with the shipped `impl rightkit_license::DeviceIdSource for DeviceService<CredentialStore>`. It's in rightkit-device 0.4.1+, behind the `license-client` feature; rightkit#1059 has the evidence. Keep ViewRight's credential account and slot as configuration.
+### Native assignments
+
+**N1: host wiring (`legion:alchemist-specialist`)**
+Specialist reason: `lib.rs` plugin and service registration. Dropping main's `host_windows_plugin` navigation policy, or the legal and settings services, during the shell 0.8 migration still compiles but leaves webview navigation unenforced or loses stored consent.
+- **OWN:** `src-tauri/src/lib.rs`, `src-tauri/build.rs`, `src-tauri/capabilities/default.json`, `src-tauri/capabilities/print-preview.json`, `src-tauri/src/context_menu.rs`.
+- **Reference:** the `lib.rs`, `build.rs` and capability hunks of `983e261a`, `da3d446f`, `948db901`, `91756c5e`, `14c8f9f2`, `4be269b6`; `context_menu.rs` in `14c8f9f2` and `f84edd8c`.
+- **Do:** migrate the host to shell 0.8 typed dependencies. Register the shell menu, modal print window, `rk_shell_reveal`, `rk_shell_take_payload` and the early log appender. Replace the local WebView2 new-window handler with `windows::route_new_windows_with`. Replace the DragDrop arm with the shell's drop event, keeping the main-window check before any grant (rightkit#995).
+- **Keep:** navigation policy from `5edf5849`, legal and settings services, shell DevTools denied, content inspection limited to active Interactive HTML.
+- **FORBIDDEN:** manifests, lockfiles, generated permissions.
+- **Result:** the migration at source level, plus the exact command and permission names the integration owner must generate.
+
+**N2: licence device source (`legion:alchemist`)**
 - **OWN:** `src-tauri/src/license_host.rs`.
-- **READ:** `src-tauri/src/lib.rs`, `src-tauri/src/commands/license.rs`, and the RightKit source `crates/rightkit-device/src/credentials.rs` (`D:\Claude\rightkit`).
-- **FORBIDDEN:** `Cargo.toml` and `Cargo.lock`. Report back the version and feature you need.
-- **Expected result:** the local adapter is deleted and callers use the shared impl with the same account. Report the exact version and features to pin.
+- **Reference:** `2737ee74`, and the `license_host.rs` hunk of `983e261a`.
+- **Do:** delete `ViewRightDevice` and use `DeviceService<CredentialStore>` as the `DeviceIdSource`. Move to the licence 0.3 types. Keep the credential account and slot unchanged.
 
-**D2: retire the local home and known-folder lookup (Alchemist)**
-- **Goal:** replace the `dirs` crate calls with `rightkit_fs::app_dirs::user_dirs::{home, desktop, documents, downloads}`, which shipped in rightkit-fs 0.4.12 (rightkit#765). Keep these unchanged:
-  - the isolated QA-home guard;
-  - the conventional-subfolder fallback;
-  - the app's labels and order for its locations.
-- **OWN:** `src-tauri/src/app_paths.rs` (home-dir code only) and `src-tauri/src/commands/explorer.rs` (the known-folder block only).
-- **READ:** `src/state/explorer.ts` and the RightKit `crates/rightkit-fs/src/app_dirs/user_dirs.rs`.
-- **FORBIDDEN:** the rest of `explorer.rs` (locations, listings, grants, watches), the `app_paths.rs` storage, root and migration functions, and `Cargo.toml`.
-- **Expected result:** no `dirs::` uses remain in OWN. Report any `dirs::` use left elsewhere.
+**N3: home folder (`legion:alchemist`)**
+- **OWN:** `src-tauri/src/app_paths.rs`.
+- **Reference:** `7ad78124`, and the `app_paths.rs` hunk of `983e261a`.
+- **Do:** replace `dirs::home_dir()` with `rightkit_fs::app_dirs::user_dirs::home`. Keep the isolated QA home guard.
 
-**D3: which release fixes `logs.rs` (generic read-only lookup)**
-- **Goal:** find the first published `rightkit-tauri-shell` or `rightkit-logs` version that contains the rightkit#1055 fix: `LogsRuntime::clear` drains queued writes and keeps the log when a flush fails, and there's a record path before install. Map the fix to ViewRight's `src-tauri/src/logs.rs:65–129`.
-- **OWN:** none.
-- **READ:** RightKit git history and CHANGELOGs, the registry versions, and `src-tauri/src/logs.rs`.
-- **Expected result:** the version, the API names, and whether it requires the Phase 1 shell bump.
+**N4: native menu (`legion:alchemist`)**
+- **OWN:** `src-tauri/src/native_menu.rs`.
+- **Reference:** `da3d446f`.
+- **Do:** declare the menu as a shell `MenuSpec` and delete the local builder. Keep File before Edit, Find inside Edit, the checked View items and the Window tab entries.
 
-**Integration after Wave A:**
-- Pin rightkit-device and rightkit-fs, drop `dirs`.
-- Remove the `license_host.rs`, `app_paths.rs` and `explorer.rs` exception records.
-- Renew the other 17 with a review date and their open issue.
-- Run one check batch, commit and push. This must land before 2026-11-30.
+**N5: print preview (`legion:alchemist`)**
+- **OWN:** `src-tauri/src/commands/print_preview.rs`, `src/app/nativePrintPreview.ts`.
+- **Reference:** `948db901`.
+- **Do:** open the preview through `WindowSpec` modal with a one-shot payload, read once with `rk_shell_take_payload`. Delete the local modal and payload code.
 
-### Wave B: after Wave A lands. D4 and D5 run in parallel.
+**N6: reveal, renderer bridge and drop subscriber (`legion:alchemist`)**
+- **OWN:** `src-tauri/src/commands/external.rs`, `src/state/tauriBridge.ts`, `src/app/dropCoordination.ts`.
+- **Reference:** `91756c5e`, and the `tauriBridge.ts` hunk of `e7dccda4`.
+- **Do:** route document reveal through `rk_shell_reveal`. Apply the `@rightkit/tauri` 0.4 changes. Subscribe to drops with `shell.onDrop('window', …)` so each drop opens once.
+- **Keep, and report as retained:** reveal for a recent file that has no current grant. The shell has no operation for it yet (U1).
 
-**D4: shell 0.7.0 → current host migration (Alchemist Specialist: WebView2/COM and native host wiring)**
-- **Goal:** adapt the host to the typed dependencies of the current `rightkit-tauri-shell`, then use `route_new_windows_with` to send WebView2 new-window targets to document tabs (rightkit#1053). If D3 says the logs fix ships in this shell, also adopt the early-record and safe-clear APIs.
-- **Must stay the same:**
-  - shell DevTools stay denied;
-  - content-only inspection stays limited to active Interactive HTML.
-- **OWN:** `src-tauri/src/context_menu.rs`, the host-dependency wiring in `src-tauri/src/lib.rs` (not the DragDrop arm and not `report_fatal_startup`), and `src-tauri/src/logs.rs` if D3 applies.
-- **READ:** `src-tauri/src/html_devtools.rs`, `preview_protocol.rs`, and the shell CHANGELOG.
-- **FORBIDDEN:** the manifests and lockfiles, and `src/**` (except to report renderer API changes).
-- **Expected result:** a source-level migration, plus the exact `rightkit-tauri-shell`, `@rightkit/tauri-shell` and `@rightkit/tauri` versions and features to pin.
+**N7: Windows profile and macOS activation (`legion:alchemist`)**
+- **OWN:** `src-tauri/src/webview2_env.rs`, `src-tauri/src/app_lifecycle.rs`.
+- **Reference:** `2a574a06` (ignore its `pdf_bench.rs` hunk; that file is gone).
+- **Do:** use `ProfileEnv` with `keep_existing_user_data_folder` and `default_background_color`, and `windows::activate_app`. Keep the launcher background override, the whitespace-only folder fallback and the installer handoff.
 
-**D5: viewright#385 settings cutover (Alchemist)**
-- **Goal:** move the general settings document to `rightkit_settings_*` and the `@rightkit/settings-ui` shell adapter. Keep only the Explorer record in `commands/settings.rs`.
-- **Must stay the same:** the schema, the defaults, and the diagnostics opt-out (`settings_host::persisted_diagnostics_enabled`).
-- **OWN:** `src-tauri/src/commands/settings.rs`, `src/state/tauriBridge.ts` (lines 822–832, settings calls only) and `src/settings/settingsBackend.ts`.
-- **READ:** `src-tauri/src/settings_host.rs`, `src/settings/settings.tsx` and `public/boot.js`.
-- **FORBIDDEN:** the boot cache (`settings.tsx` boot cache and `boot.js`; that's rightkit#988) and `lib.rs`, except to report registration changes.
-- **Expected result:** only the Explorer persistence stays local. Report the exact command-registration changes for the integration owner.
+**N8: logs (`legion:alchemist`)**
+- **OWN:** `src-tauri/src/logs.rs`.
+- **Reference:** `4be269b6`.
+- **Do:** replace the local early store with `logs_commands::early` and keep the diagnostics opt-out. The reference was marked partial: finish it by removing the remaining local recorder code, or report exactly what the shell still lacks.
 
-**Integration after Wave B:**
-- Pin the shell packages and apply the registration changes.
-- Narrow or remove the exception records for `context_menu.rs`, `settings.rs` and (if D3 applies) `logs.rs`.
-- Run one check batch on Windows. Run native checks on macOS through the paired Mac.
-- Commit and push.
+**N9: installed journeys (`legion:alchemist-specialist`)**
+Specialist reason: the snapshot declaration in `rightkit-qa.toml`. A wrong root or credential target compiles and passes, then snapshots or restores the wrong real data.
+- **OWN:** `src-tauri/qa-e2e/rightkit-qa.toml`, `src-tauri/qa-e2e/tests/common/mod.rs`, `src-tauri/qa-e2e/tests/shell.rs`, `src-tauri/qa-e2e/tests/formats.rs`, `src-tauri/qa-e2e/tests/pdf_edit.rs`.
+- **Reference:** `2d653eec` (ignore `upgrade.rs`; it is gone). READ `docs/TESTING.md` for the correct roots and `service/account` credential targets.
+- **Do:** declare the snapshot for the app's actual root on both platforms. Use `Control::pass_legal_gate` for submission. Keep main's `run_journey` and `launch_before_legal_gate` entry points and the workspace-ready assertion.
+- **Keep, and report as retained:** the local check that tells an absent gate from a failed control call. The published helper returns "no gate" for both (U2).
 
-### Wave C: blocked upstream; dispatch each packet when its release ships
+**N10: renderer follow-ups to the package bumps (`legion:alchemist`)**
+- **OWN:** `src/state/updateLicense.ts`, `src/state/diagnostics.ts`, `vite.config.ts`, `src/documents/web/LivePreviewPane.tsx`.
+- **Reference:** the hunks for these files in `e7dccda4`, `05caa307` and `f84edd8c`.
 
-Each row in the Phase 3 table becomes one Alchemist packet once its RightKit issue ships a qualified release:
+### Renderer assignments (no earlier attempt exists; READ the published package's types)
 
-- **OWN:** that row's local file (plus its direct callers, listed by path).
-- **READ:** the release's CHANGELOG and API.
-- **FORBIDDEN:** the manifests and lockfiles.
-- **Goal:** delete the local mechanic and keep the app configuration.
+**R1: tab strip (`legion:alchemist`)**
+- **OWN:** `src/app/tabs/TabStrip.tsx`, `src/app/Toolbar.tsx`, `src/app/useTabChrome.ts`.
+- **Do:** build the strip on `TabStrip` and `TabItem` from `@rightkit/react-shell`. Keep tab order, activation, close and dirty behaviour, the overview button and the ViewRight skin. Delete the local roving-focus, overflow and reorder code.
 
-Order: #1051 (reveal) and #1057 (legal gate) first. The packet for viewright#375 / rightkit#1672 (live iframe inspection) waits on #1672.
+**R2: toolbar primitives (`legion:alchemist`)**
+- **OWN:** `src/documents/toolbarPrimitives.tsx`.
+- **Do:** use the shell `Popover` and `ContextMenu` with `takeFocus={false}` so editor selection survives. Keep every export name and prop so the 11 importing files do not change.
 
-Ready rows that are left idle must name what blocks them: their upstream issue number and that no release has shipped.
+**R3: sidebar popover and rail (`legion:alchemist`)**
+- **OWN:** `src/app/sidebar/SidebarPrimitives.tsx`, `src/app/sidebar/SidebarRail.tsx`, `src/app/Sidebar.tsx`, `src/app/AppShell.tsx`.
+- **Do:** use the shell `Popover` with `dismissOnScroll={false}` and `dismissOnResize={false}`, and the `sidebarRail` slot with `RailButton`. Keep the exports of `SidebarPrimitives.tsx` unchanged for its six importers.
 
-### Wave D: close-out (integration owner, then Oracle)
+**R4: settings (`legion:alchemist`)**
+- **OWN:** `src/settings/settings.tsx`, `public/boot.js`, `src/settings/sections/DiagnosticsSection.tsx`, `src/settings/sections/UpdateLicenseBlock.tsx`, `src/settings/publishedSections.tsx`.
+- **Do:** move the boot cache onto `createPreferenceStore`. Move the ring view and email-to-support onto `diagnosticsSection` (`entries`, `emailSupport`). Leave only wording and placement in `UpdateLicenseBlock.tsx`.
+- **Keep:** the schema, the defaults, the theme presets and Source Serif 4 as a selectable font. If the package has no pre-bundle hook for `boot.js`, keep it and report it as retained.
 
-The integration owner does AP-VR-14, ticks the packet, and does the AP-VR-12 residue search. Then installed QA on Windows and macOS, which needs the Dell gate receipt first.
+### Upstream (RightKit owner; does not block anything above)
 
-After that, Oracle independently reviews the final diff and the evidence against the definition of 100% at the top of this doc. Oracle does no implementing.
+- **U1:** a shell operation that reveals a registered recent file without consuming its token or granting reads (rightkit#1051).
+- **U2:** `Control::pass_legal_gate` must return an error, not `Ok(false)`, when the control call itself fails (rightkit#1057).
+- **U3:** close the 15 issues whose code is already published: #1049, #1050, #995, #1052, #1053, #1054, #1060, #1061, #1062, #1087, #988, #1065, #1066, and #1051 and #1057 once U1 and U2 ship.
+
+### Review
+
+After acceptance, `legion:oracle` reviews the final diff and the evidence against the definition of 100% at the top. Oracle changes nothing.
+
+### Not in this dispatch
+
+viewright#375 and rightkit#1672 (live HTML inspection) and the headless CLI row (rightkit#1658). Neither is among the 21 records.
