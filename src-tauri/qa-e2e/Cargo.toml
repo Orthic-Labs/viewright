@@ -18,3 +18,4 @@ rightkit-db = { version = "=0.5.3", features = ["bundled", "statement-cache"] }
 
 [profile.release]
 panic = "unwind"
+strip = "symbols"

@@ -113,10 +113,5 @@ libc = "0.2.191"
 # RightKit standard Cargo profile: release only. Panic behaviour is the same in every app: unwind.
 
 [profile.release]
-codegen-units = 8
-lto = "thin"
-opt-level = 3
 panic = "unwind"
-# Drop the symbol table from shipped binaries (smaller download). The panic hook in lib.rs logs
-# `Location` file:line, which is compiled in and unaffected; only symbolized backtraces are lost.
 strip = "symbols"

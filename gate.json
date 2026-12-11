@@ -1,55 +1,132 @@
 {
   "checks": [
     {
-      "id": "fmt-tauri",
-      "cmd": "cargo fmt --all -- --check",
+      "id": "fmt-src-tauri",
       "dir": "src-tauri",
       "reads": [
-        "src-tauri"
-      ]
+        "package.json",
+        "rust-toolchain.toml",
+        "shared/document_formats.tsv",
+        "src-tauri",
+        "src-tauri/icons/icon.icns",
+        "src-tauri/icons/icon.ico",
+        "src-tauri/icons/icon.png",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tauri.linux.conf.json",
+        "src-tauri/tauri.macos.conf.json",
+        "src-tauri/tauri.windows.conf.json"
+      ],
+      "cmd": "cargo fmt --all -- --check"
     },
     {
-      "id": "fmt-qa-e2e",
-      "cmd": "cargo fmt --all -- --check",
+      "id": "lock-src-tauri",
+      "dir": "src-tauri",
+      "reads": [
+        "src-tauri/Cargo.toml",
+        "src-tauri/Cargo.lock"
+      ],
+      "cmd": "cargo metadata --locked --offline --no-deps"
+    },
+    {
+      "id": "fmt-src-tauri-qa-e2e",
       "dir": "src-tauri/qa-e2e",
       "reads": [
+        "rust-toolchain.toml",
         "src-tauri/qa-e2e"
-      ]
+      ],
+      "cmd": "cargo fmt --all -- --check"
+    },
+    {
+      "id": "lock-src-tauri-qa-e2e",
+      "dir": "src-tauri/qa-e2e",
+      "reads": [
+        "src-tauri/qa-e2e/Cargo.toml",
+        "src-tauri/qa-e2e/Cargo.lock"
+      ],
+      "cmd": "cargo metadata --locked --offline --no-deps"
     }
   ],
   "workspaces": [
     {
-      "id": "tauri",
+      "id": "src-tauri",
       "dir": "src-tauri",
       "reads": [
-        "src-tauri"
+        "package.json",
+        "right-release.config.mjs",
+        "rust-toolchain.toml",
+        "shared/document_formats.tsv",
+        "src-tauri",
+        "src-tauri/icons/icon.icns",
+        "src-tauri/icons/icon.ico",
+        "src-tauri/icons/icon.png",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tauri.linux.conf.json",
+        "src-tauri/tauri.macos.conf.json",
+        "src-tauri/tauri.windows.conf.json"
+      ],
+      "setup": [
+        {
+          "cmd": "pnpm --dir .. install --frozen-lockfile",
+          "reads": [
+            "package.json",
+            "pnpm-lock.yaml"
+          ],
+          "outputs": [
+            "../node_modules"
+          ]
+        },
+        {
+          "cmd": "pnpm --dir .. exec vite build",
+          "reads": [
+            "index.html",
+            "package.json",
+            "pnpm-lock.yaml",
+            "tsconfig.json",
+            "vite.config.ts",
+            "src"
+          ],
+          "outputs": [
+            "../dist"
+          ]
+        }
       ],
       "b": [
-        {
-          "cmd": "cargo check --workspace --locked --release"
-        }
+        "cargo clippy --workspace --all-targets --locked --release -- -D warnings",
+        "cargo test --workspace --locked --release --no-run --lib --bins --tests"
       ],
       "build": [
+        "cargo build --workspace --locked --release"
+      ],
+      "package": [
         {
-          "cmd": "cargo build --workspace --locked --release"
+          "cmd": "pnpm --dir .. exec right-release package --config right-release.config.mjs --platform win",
+          "systems": [
+            "windows"
+          ]
+        },
+        {
+          "cmd": "pnpm --dir .. exec right-release package --config right-release.config.mjs --platform mac",
+          "systems": [
+            "macos"
+          ]
         }
+      ],
+      "tests": [
+        "cargo test --workspace --locked --release --no-fail-fast --lib --bins --tests"
       ]
     },
     {
-      "id": "qa-e2e",
+      "id": "src-tauri-qa-e2e",
       "dir": "src-tauri/qa-e2e",
       "reads": [
+        "rust-toolchain.toml",
         "src-tauri/qa-e2e"
       ],
       "b": [
-        {
-          "cmd": "cargo check --workspace --locked --release"
-        }
+        "cargo clippy --workspace --all-targets --locked --release -- -D warnings"
       ],
       "build": [
-        {
-          "cmd": "cargo build --workspace --locked --release"
-        }
+        "cargo build --workspace --locked --release"
       ]
     }
   ]

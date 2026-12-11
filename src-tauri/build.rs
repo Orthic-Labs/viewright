@@ -17,7 +17,10 @@ fn main() {
     println!("cargo:rerun-if-changed=icons/icon.icns");
     println!("cargo:rerun-if-changed=icons/icon.png");
     println!("cargo:rerun-if-changed=../shared/document_formats.tsv");
-    println!("cargo:rerun-if-changed={ACTIVE_DEV_CONFIG}");
+    // Only watch the optional dev-config file when it exists: watching a missing path forces Cargo to rerun build.rs on every build.
+    if std::path::Path::new(ACTIVE_DEV_CONFIG).exists() {
+        println!("cargo:rerun-if-changed={ACTIVE_DEV_CONFIG}");
+    }
 
     // Managed RightKit builds do not inherit TAURI_CONFIG from Tauri CLI. Restore the selected
     // per-run dev URL from a watched file so cached builds cannot silently connect to an old Vite.
