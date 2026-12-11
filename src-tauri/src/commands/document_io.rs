@@ -116,7 +116,8 @@ pub async fn copy_document(
 pub fn revoke_path(path: String, app: AppHandle) -> Result<(), ViewRightError> {
     let broker = app.state::<PathBroker>();
     document_io::revoke_path(broker.inner(), &path)?;
-    app.state::<MarkdownRemoteImages>().revoke_closed_document(broker.inner());
+    app.state::<MarkdownRemoteImages>()
+        .revoke_closed_document(broker.inner());
     Ok(())
 }
 

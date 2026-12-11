@@ -114,14 +114,20 @@ pub fn set_markdown_image_origin(
         })
         .transpose()?;
 
-    let mut current = images.grant.lock().map_err(|_| "Image permission unavailable")?;
+    let mut current = images
+        .grant
+        .lock()
+        .map_err(|_| "Image permission unavailable")?;
     let matches_session = current
         .as_ref()
         .is_some_and(|grant| grant.document_path == document_path && grant.session == session);
     if !allowed {
         if matches_session {
             if let Some(origin) = origin {
-                if let Some(token) = current.as_mut().and_then(|grant| grant.origins.remove(&origin)) {
+                if let Some(token) = current
+                    .as_mut()
+                    .and_then(|grant| grant.origins.remove(&origin))
+                {
                     token.cancel();
                 }
             } else {
@@ -135,7 +141,9 @@ pub fn set_markdown_image_origin(
     let canonical_path = normalize_existing_file(&document_path)?;
     broker.require_granted_normalized(&canonical_path, "Markdown document")?;
     if !matches_session
-        || current.as_ref().is_some_and(|grant| grant.canonical_path != canonical_path)
+        || current
+            .as_ref()
+            .is_some_and(|grant| grant.canonical_path != canonical_path)
     {
         *current = Some(DocumentGrant {
             document_path,
@@ -174,10 +182,16 @@ pub async fn fetch_markdown_image(
         .as_ref()
         .filter(|grant| grant.document_path == document_path && grant.session == session)
         .and_then(|grant| {
-            grant.origins.get(&origin).map(|token| (token.clone(), grant.canonical_path.clone()))
+            grant
+                .origins
+                .get(&origin)
+                .map(|token| (token.clone(), grant.canonical_path.clone()))
         })
         .ok_or("Image origin is not allowed for this document")?;
-    let _request = images.requests.try_acquire().map_err(|_| "Too many image requests")?;
+    let _request = images
+        .requests
+        .try_acquire()
+        .map_err(|_| "Too many image requests")?;
     let _connection = images
         .connections
         .acquire()
@@ -238,7 +252,9 @@ pub async fn fetch_markdown_image(
     } else {
         let mut reader = ImageReader::with_format(body, format);
         reader.limits(limits);
-        reader.into_dimensions().map_err(|_| "Invalid remote image")?
+        reader
+            .into_dimensions()
+            .map_err(|_| "Invalid remote image")?
     };
     if width == 0
         || height == 0

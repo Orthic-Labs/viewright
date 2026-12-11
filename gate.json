@@ -1,0 +1,56 @@
+{
+  "checks": [
+    {
+      "id": "fmt-tauri",
+      "cmd": "cargo fmt --all -- --check",
+      "dir": "src-tauri",
+      "reads": [
+        "src-tauri"
+      ]
+    },
+    {
+      "id": "fmt-qa-e2e",
+      "cmd": "cargo fmt --all -- --check",
+      "dir": "src-tauri/qa-e2e",
+      "reads": [
+        "src-tauri/qa-e2e"
+      ]
+    }
+  ],
+  "workspaces": [
+    {
+      "id": "tauri",
+      "dir": "src-tauri",
+      "reads": [
+        "src-tauri"
+      ],
+      "b": [
+        {
+          "cmd": "cargo check --workspace --locked --release"
+        }
+      ],
+      "build": [
+        {
+          "cmd": "cargo build --workspace --locked --release"
+        }
+      ]
+    },
+    {
+      "id": "qa-e2e",
+      "dir": "src-tauri/qa-e2e",
+      "reads": [
+        "src-tauri/qa-e2e"
+      ],
+      "b": [
+        {
+          "cmd": "cargo check --workspace --locked --release"
+        }
+      ],
+      "build": [
+        {
+          "cmd": "cargo build --workspace --locked --release"
+        }
+      ]
+    }
+  ]
+}

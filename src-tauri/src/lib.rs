@@ -391,7 +391,9 @@ pub fn run() {
             // ViewRight's broker IS the shell's, so grants made here are what the shell's recovery and
             // clipboard commands validate against.
             app.manage(PathBroker::shared(
-                app.state::<rightkit_tauri_shell::ShellState>().broker.clone(),
+                app.state::<rightkit_tauri_shell::ShellState>()
+                    .broker
+                    .clone(),
             ));
             // Refresh the log gate from the settings document first, so a
             // stored diagnostics opt-out is in force before the first startup event. The shell's
@@ -399,7 +401,11 @@ pub fn run() {
             // a HostServices caller policy; INTEGRATION: if another cluster already builds the one
             // HostServices, pass its builder through `logs::register_host_services` instead.
             if let Err(error) = logs::install(app.handle()) {
-                logs::record_detail("logs_runtime_unavailable", rightkit_logs::Level::Error, error);
+                logs::record_detail(
+                    "logs_runtime_unavailable",
+                    rightkit_logs::Level::Error,
+                    error,
+                );
             }
             // The native PDF view (rightkit_pdf_*) joins the same builder: main window only, and
             // so do the licence and update services (rightkit_license_*, rightkit_update_*): the
@@ -413,26 +419,26 @@ pub fn run() {
                 ),
                 app.handle(),
             )
-                // The preview commands (rightkit_preview_*): the main window registers and revokes
-                // documents; the store is the one the preview scheme serves.
-                .service(
-                    rightkit_tauri_shell::host::ServiceId::PREVIEW,
-                    preview_protocol::trust(),
-                    preview_protocol::host_service(app.handle())?,
-                )
-                // The legal receipt (rightkit_legal_receipt_*): the main window shows the gate and
-                // may read and create; `reset` stays unreachable (the app never calls it).
-                .legal(
-                    rightkit_tauri_shell::host::ServiceTrust::for_labels(["main"])
-                        .with_actions(["read", "create"]),
-                    legal_host::service()?,
-                )
-                // The settings document (rightkit_settings_*): the main window only, so the
-                // print-preview window never reaches settings. The service imports the older
-                // `settings.json` once, then serves `settings-v2.json`.
-                .settings(settings_host::service()?, settings_host::trust())
-                .build()?
-                .install(app.handle())?;
+            // The preview commands (rightkit_preview_*): the main window registers and revokes
+            // documents; the store is the one the preview scheme serves.
+            .service(
+                rightkit_tauri_shell::host::ServiceId::PREVIEW,
+                preview_protocol::trust(),
+                preview_protocol::host_service(app.handle())?,
+            )
+            // The legal receipt (rightkit_legal_receipt_*): the main window shows the gate and
+            // may read and create; `reset` stays unreachable (the app never calls it).
+            .legal(
+                rightkit_tauri_shell::host::ServiceTrust::for_labels(["main"])
+                    .with_actions(["read", "create"]),
+                legal_host::service()?,
+            )
+            // The settings document (rightkit_settings_*): the main window only, so the
+            // print-preview window never reaches settings. The service imports the older
+            // `settings.json` once, then serves `settings-v2.json`.
+            .settings(settings_host::service()?, settings_host::trust())
+            .build()?
+            .install(app.handle())?;
             logs::set_enabled(settings_host::startup_diagnostics_enabled());
             logs::record("app_started", rightkit_logs::Level::Info);
             #[cfg(feature = "qa-native")]
