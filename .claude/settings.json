@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/../../.rightkit-managed/trusted-gates/dab0648b39058773502fe9aff6e51e0d123c85d6288e0071e72735ef924beb38/node_modules/@rightkit/release/bin/rightkit-agent-hook.mjs\""
+            "command": "node -e \"require(require('node:path').join(process.env.CLAUDE_PROJECT_DIR, 'node_modules/@rightkit/release/bin/rightkit-agent-hook.mjs'))\""
           }
         ]
       }
