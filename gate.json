@@ -1,6 +1,10 @@
 {
   "checks": [
     {
+      "id": "standard",
+      "standard": true
+    },
+    {
       "id": "fmt-src-tauri",
       "dir": "src-tauri",
       "reads": [
