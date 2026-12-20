@@ -109,7 +109,11 @@ pub(crate) fn legal_receipt_path() -> Result<PathBuf, StorageError> {
 /// plugins) and exits with the error's text when it fails, so no store ever opens on an
 /// unsettled root.
 pub(crate) fn prepare() -> Result<(), StorageError> {
-    root().map(|_| ())
+    crate::r2_upgrade::prepare(root()?).map_err(|e| {
+        StorageError::new(format!(
+            "ViewRight upgrade stopped before opening the workspace: {e}"
+        ))
+    })
 }
 
 fn resolve_storage() -> Result<Storage, StorageError> {

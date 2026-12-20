@@ -16,6 +16,7 @@ mod ocr_backend;
 mod ocr_worker;
 mod path_broker;
 mod preview_protocol;
+mod r2_upgrade;
 mod settings_host;
 mod site_root;
 mod watcher;

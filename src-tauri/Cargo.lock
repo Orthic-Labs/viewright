@@ -6209,6 +6209,7 @@ dependencies = [
  "rightkit-crash",
  "rightkit-credentials",
  "rightkit-daemon",
+ "rightkit-db",
  "rightkit-device",
  "rightkit-docs",
  "rightkit-document-workspace",

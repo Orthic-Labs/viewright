@@ -88,7 +88,10 @@ fn open_document() -> Result<Document, String> {
 /// and fails unless it equals what was imported. `None` or an empty object (nothing stored, or an
 /// older document that could not be read) imports nothing and writes nothing. Returns whether a
 /// document was written.
-fn import_legacy(document: &Document, legacy: Option<Map<String, Value>>) -> Result<bool, String> {
+pub(crate) fn import_legacy(
+    document: &Document,
+    legacy: Option<Map<String, Value>>,
+) -> Result<bool, String> {
     let Some(legacy) = legacy.filter(|settings| !settings.is_empty()) else {
         return Ok(false);
     };
