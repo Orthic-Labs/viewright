@@ -15,7 +15,6 @@ package = "viewright"
 cargo_toml = "src-tauri/Cargo.toml"
 workspace_root = "src-tauri"
 startup_timeout_s = 120
-env_keys = ["RIGHTKIT_QA_OPEN"]
 
 [snapshot]
 app_name = "ViewRight"

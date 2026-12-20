@@ -1,5 +1,4 @@
 use tauri::AppHandle;
-#[cfg(not(feature = "dev-native"))]
 use tauri::Emitter;
 
 /// Single-instance handler: a second launch focuses the existing window, or, for the installer's
@@ -10,11 +9,14 @@ use tauri::Emitter;
 /// only existing regular files, relative paths joined to the second launch's cwd, queued until the
 /// renderer calls `rk_shell_open_paths_ready`, then brokered and emitted as
 /// `rightkit-shell://open-paths`.
-#[cfg(not(feature = "dev-native"))]
 pub fn on_second_instance(app: &AppHandle, argv: &[String], _cwd: &str) {
     let prepare_setup = argv.iter().skip(1).any(|arg| arg == "--prepare-setup");
     if prepare_setup {
         let _ = app.emit("prepare-setup", ());
+        return;
+    }
+    // The shell has already delivered argv. A hidden session must stay in the background.
+    if rightkit_control::owner_session().is_some_and(|session| session.hidden) {
         return;
     }
     rightkit_tauri_shell::windows::reveal_with(

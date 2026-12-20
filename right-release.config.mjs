@@ -28,6 +28,7 @@ export default {
     // Hand-off notes with probe programs; nothing under tasks/ is compiled or bundled. scripts/ cannot be
     // listed: vite.config.ts imports scripts/lib, so its reads are inventoried in switches.json instead.
     nonShipped: [
+      { dir: "docs/port", reason: "Historical migration scripts, never bundled or invoked by the application build." },
       { dir: "tasks", reason: "hand-off notes and probe programs; not compiled, bundled or referenced by any build step" },
     ],
     forbid: [

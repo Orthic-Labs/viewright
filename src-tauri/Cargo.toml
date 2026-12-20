@@ -20,15 +20,12 @@ tauri-build = { version = "2", features = [] }
 rightkit-fs = { version = "=0.5.3", default-features = false }
 
 [features]
-# Dev-shell automation keeps Tauri's devUrl path active while exposing a deterministic local
-# WebDriver endpoint. It must not enable `tauri/custom-protocol`, which would embed `../dist`.
-dev-native = ["dep:tauri-plugin-wdio-webdriver"]
+dev-native = []
 
 [dependencies]
 # The shell's content-devtools feature supplies Tauri inspection support for registered HTML.
 # On macOS it uses a private API. ViewRight ships via direct download.
 tauri = "2.12.5"
-tauri-plugin-wdio-webdriver = { version = "1.5.1", optional = true }
 # The owner-control service ships in every desktop build. The QA runner opens it only with a
 # provisioned owner pass, so qualification and release use the same binary.
 rightkit-control = "=0.6.6"

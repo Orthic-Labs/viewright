@@ -194,8 +194,8 @@ pub fn click_until(
     f.fail(ctl, ws, sc, what, "state never reached after three clicks");
 }
 
-/// Launches the installed build hidden at 1440x900 with an optional path queued through the generic
-/// owner-QA open key, records page errors and completes the legal gate.
+/// Launches the installed build hidden at 1440x900 with an optional path queued through the normal
+/// second-instance argv handler, records page errors and completes the legal gate.
 pub fn qa_launch(f: &Fail, ws: &QaWorkspace, sc: &Scenario, open: &Path) -> Control {
     let ctl = launch_before_legal_gate(ws, sc, Some(open), 900);
     accept_legal_gate(f, &ctl, ws, sc);
@@ -209,23 +209,25 @@ pub fn launch_before_legal_gate(
     open: Option<&Path>,
     viewport_height: u32,
 ) -> Control {
-    let mut env = Vec::new();
-    if let Some(path) = open {
-        env.push((
-            "RIGHTKIT_QA_OPEN".into(),
-            path.to_string_lossy().into_owned(),
-        ));
-    }
     let spec = LaunchSpec {
         focus: false,
         binary: app_binary(),
         mode: Mode::Hidden,
-        env,
+        env: Vec::new(),
         startup_timeout: Duration::from_secs(120),
         label: "ViewRight".into(),
     };
     let ctl = control::launch(&spec, ws, sc.tracker()).expect("launch installed ViewRight");
     let _ = ctl.record_page_errors();
+    if let Some(path) = open {
+        let document = path.canonicalize().expect("resolve document to open");
+        assert!(document.is_file());
+        let status = std::process::Command::new(&spec.binary)
+            .arg(document)
+            .status()
+            .expect("deliver document to the running installed instance");
+        assert!(status.success(), "document handoff failed");
+    }
     if std::env::var_os("VIEWRIGHT_QA_NO_VIEWPORT").is_none() {
         let _ = ctl.set_viewport(1440, viewport_height);
     }

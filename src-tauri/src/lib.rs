@@ -38,10 +38,6 @@ use std::path::PathBuf;
 use tauri::{DragDropEvent, Emitter, Manager, PhysicalPosition, Window, WindowEvent};
 use watcher::{ExplorerWatchState, WatcherState};
 
-#[cfg(feature = "dev-native")]
-const WEBDRIVER_CAPABILITY: &str =
-    r#"{"identifier":"dev-native","webviews":["main"],"permissions":["wdio-webdriver:default"]}"#;
-
 /// Run the one-shot OCR worker before Tauri initializes any UI or single-instance machinery.
 /// The worker is intentionally a private CLI protocol used by the macOS command bridge.
 #[cfg(target_os = "macos")]
@@ -120,23 +116,8 @@ fn report_fatal_startup(message: &str) {
 
 /// The open-path queue the shell delivers to the renderer (`open_paths`): existing regular files on
 /// this process's command line.
-///
-/// macOS `open` carries only environment into an owner qualification launch. The generic QA open
-/// path goes through the same filter, queue and broker grant as a real launch path.
 fn seeded_open_paths() -> PendingOpenPaths {
-    #[allow(unused_mut)]
-    let mut paths = open_paths::file_paths_from_launch();
-    if let Some(qa_path) =
-        rightkit_control::owner_session().and_then(|_| std::env::var_os("RIGHTKIT_QA_OPEN"))
-    {
-        let base = std::env::current_dir().ok();
-        for path in open_paths::file_paths_from_args([qa_path], base.as_deref()) {
-            if !paths.contains(&path) {
-                paths.push(path);
-            }
-        }
-    }
-    PendingOpenPaths::from_paths(paths)
+    PendingOpenPaths::from_paths(open_paths::file_paths_from_launch())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -193,9 +174,6 @@ pub fn run() {
             .capability(include_str!("../capabilities/default.json"))
             .capability(include_str!("../capabilities/print-preview.json"))
             .app_acl_manifest(true);
-    // Audit the runtime WebDriver grant alongside the bundled grants whenever this build carries it.
-    #[cfg(feature = "dev-native")]
-    let content_webview = content_webview.capability(WEBDRIVER_CAPABILITY);
     #[allow(unused_mut)]
     let mut shell = rightkit_tauri_shell::Shell::builder(&app_id)
         .app_name("ViewRight")
@@ -255,11 +233,6 @@ pub fn run() {
                 .build(),
         );
     }
-    #[cfg(feature = "dev-native")]
-    {
-        builder = builder.plugin(tauri_plugin_wdio_webdriver::init_with_port(4445));
-    }
-
     // Async registration: `binary_stream::serve_token_request` only blocks the calling thread for the
     // cheap validation (token resolve, mime, stat, range parse); the actual file read runs on a
     // dedicated thread and calls `responder.respond(...)` when it's done, so a large PDF/DOCX/image
@@ -380,8 +353,6 @@ pub fn run() {
                     app.set_activation_policy(tauri::ActivationPolicy::Accessory);
                 }
             }
-            #[cfg(feature = "dev-native")]
-            app.add_capability(WEBDRIVER_CAPABILITY)?;
             // Default-app status and set for the Settings file-association UI: the shell owns the
             // commands, the app declares its bundle id and formats.
             rightkit_tauri_shell::associations::install(

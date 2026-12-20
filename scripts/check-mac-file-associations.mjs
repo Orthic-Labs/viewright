@@ -246,7 +246,7 @@ if (process.env.VIEWRIGHT_BUILT_APP) {
   const p = process.env.VIEWRIGHT_BUILT_APP;
   candidates.push(p.endsWith("Info.plist") ? p : join(p, "Contents/Info.plist"));
 } else {
-  const targetBase = process.env.CARGO_TARGET_DIR || join(ROOT, "src-tauri", "target");
+  const targetBase = join(ROOT, "src-tauri", "target");
   candidates.push(
     join(targetBase, "release", "bundle", "macos", "ViewRight.app", "Contents", "Info.plist"),
   );

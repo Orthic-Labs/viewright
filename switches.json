@@ -3,21 +3,6 @@
   "app": "viewright",
   "switches": [
     {
-      "name": "RIGHTKIT_QA_OPEN",
-      "class": "S3",
-      "channel": "env",
-      "anchor": "src-tauri/src/lib.rs:161",
-      "note": "Owner-qualified launch path. It is accepted only by rightkit-qa's declared environment and passes through the normal open-path broker. It carries no test data root."
-    },
-    {
-      "name": "RIGHTKIT_VIEWRIGHT_QA_OPEN",
-      "class": "S4",
-      "channel": "env",
-      "compiledOut": "feature:qa-native",
-      "anchor": "src-tauri/src/lib.rs:161",
-      "note": "One path a QA launch opens (rightkit-qa cannot pass argv). The read sits under cfg(feature = \"qa-native\"); same compile-out as RIGHTKIT_QA_HIDDEN."
-    },
-    {
       "name": "CARGO_FEATURE_DEV_NATIVE",
       "class": "S6",
       "channel": "env",
