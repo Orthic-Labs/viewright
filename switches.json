@@ -3,28 +3,11 @@
   "app": "viewright",
   "switches": [
     {
-      "name": "RIGHTKIT_QA_NATIVE",
-      "class": "S1",
-      "channel": "env",
-      "compiledOut": "feature:qa-native",
-      "anchor": "src-tauri/src/lib.rs:64",
-      "note": "rightkit-qa native launch marker. The function sits under cfg(feature = \"qa-native\"), a feature the release feature-closure scan refuses."
-    },
-    {
-      "name": "RIGHTKIT_CONTROL_SERVICE",
+      "name": "RIGHTKIT_QA_OPEN",
       "class": "S3",
       "channel": "env",
-      "compiledOut": "feature:qa-native",
-      "anchor": "src-tauri/src/lib.rs:65",
-      "note": "rightkit-qa control-service endpoint; read only to decide whether the WebDriver endpoint is wanted. Same qa-native function as RIGHTKIT_QA_NATIVE."
-    },
-    {
-      "name": "RIGHTKIT_QA_HIDDEN",
-      "class": "S1",
-      "channel": "env",
-      "compiledOut": "feature:qa-native",
-      "anchor": "src-tauri/src/lib.rs:71",
-      "note": "Hidden rightkit-qa launch. The read sits under cfg(feature = \"qa-native\"), a feature the release feature-closure scan refuses."
+      "anchor": "src-tauri/src/lib.rs:161",
+      "note": "Owner-qualified launch path. It is accepted only by rightkit-qa's declared environment and passes through the normal open-path broker. It carries no test data root."
     },
     {
       "name": "RIGHTKIT_VIEWRIGHT_QA_OPEN",

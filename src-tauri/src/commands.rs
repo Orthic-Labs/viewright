@@ -18,8 +18,8 @@ mod print_preview;
 pub(crate) mod settings;
 mod system_fonts;
 
-// Every clipboard item is a QA control command, compiled only into qa-native macOS builds.
-#[cfg(all(feature = "qa-native", target_os = "macos"))]
+// Clipboard probes are owner-control commands and never ordinary Tauri invokes.
+#[cfg(target_os = "macos")]
 pub use clipboard::*;
 pub use dialogs::*;
 pub use document_io::*;

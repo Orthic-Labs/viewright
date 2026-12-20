@@ -1,0 +1,36 @@
+# Installed ViewRight qualification. The signed app uses its normal data root and
+# rightkit-qa snapshots/restores the owner's state before any journey starts.
+app = "viewright"
+app_root = "."
+scenarios = ["src-tauri/qa-e2e/tests"]
+default_tier = "fast"
+
+[ui]
+binaries = { darwin = "/Applications/ViewRight.app/Contents/MacOS/viewright", windows = "C:/Program Files/ViewRight/ViewRight.exe" }
+door = "owner"
+bin = "viewright"
+window_label = "main"
+mode = "hidden"
+package = "viewright"
+cargo_toml = "src-tauri/Cargo.toml"
+workspace_root = "src-tauri"
+startup_timeout_s = 120
+env_keys = ["RIGHTKIT_QA_OPEN"]
+
+[snapshot]
+app_name = "ViewRight"
+flat = false
+include_cache = false
+extra_paths = [
+  "~/Library/Application Support/Orthic Labs/ViewRight/",
+  "~/AppData/Local/Orthic Labs/ViewRight/",
+  "~/Library/Preferences/app.viewright.plist",
+  "~/Library/WebKit/app.viewright/",
+]
+process_names = ["viewright", "ViewRight"]
+
+[[snapshot.credentials]]
+service = "cc.viewright.updates"
+accounts = ["activation", "device-id"]
+windows_target = "slash"
+windows_prefix = "ViewRight"

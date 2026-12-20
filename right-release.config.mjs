@@ -33,16 +33,7 @@ export default {
     forbid: [
       { name: "RIGHTKIT-TEST-MODE-COMPILED", class: "S1" },
       { name: "RIGHTKIT-QA-CONTROL-SERVER-PRESENT", class: "S1" },
-      { name: "RIGHTKIT_CONTROL_SERVICE", class: "S3" },
       { name: "RIGHTKIT QA CONTROL SERVER ACTIVE", class: "S1" },
-      { name: "RIGHTKIT_VIEWRIGHT_QA_DATA_DIR", class: "S4" },
-      { name: "RIGHTKIT_VIEWRIGHT_QA_HOME", class: "S4" },
-      { name: "RIGHTKIT_VIEWRIGHT_QA_OPEN", class: "S4" },
-      { name: "RIGHTKIT_QA_NATIVE", class: "S1" },
-      { name: "RIGHTKIT_QA_HIDDEN", class: "S1" },
-      { name: "viewright.traffic_lights", class: "S1" },
-      { name: "viewright.stage_board", class: "S1" },
-      { name: "viewright.paste_from_board", class: "S1" },
       // Browser-QA fixtures and dev harnesses are build-time dead code in a release bundle.
       { name: "browserQa", class: "S1" },
       { name: "__viewrightQaPerf", class: "S1" },

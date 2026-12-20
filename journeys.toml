@@ -1,0 +1,76 @@
+# ViewRight installed journeys. Each adapter runs against the signed installed
+# app through rightkit-control under the owner's real-data snapshot.
+version = 1
+app = "viewright"
+
+[[adapter]]
+name = "viewright-shell"
+build = ["rustright", "cargo", "test", "--locked", "--manifest-path", "qa-e2e/Cargo.toml", "--test", "shell", "--no-run", "--message-format=json"]
+executable = { role = "adapter", cargo_target = "shell" }
+sources = ["qa-e2e/tests/shell.rs", "qa-e2e/tests/common/**", "qa-e2e/Cargo.toml", "qa-e2e/Cargo.lock"]
+
+[[bridge]]
+app = "viewright-shell"
+binary = "shell"
+sources = ["qa-e2e/tests/shell.rs"]
+removal_date = "2027-01-01"
+
+[[journey]]
+id = "VR-shell"
+title = "ViewRight opens, navigates and persists its workspace shell"
+platforms = ["macos", "windows"]
+surface = "installed"
+runner = "adapter"
+adapter = "viewright-shell"
+entry = "qa-e2e/tests/shell.rs"
+tier = "fast"
+release_critical = true
+tokens = ["gui-session", "owner-state"]
+
+[[adapter]]
+name = "viewright-formats"
+build = ["rustright", "cargo", "test", "--locked", "--manifest-path", "qa-e2e/Cargo.toml", "--test", "formats", "--no-run", "--message-format=json"]
+executable = { role = "adapter", cargo_target = "formats" }
+sources = ["qa-e2e/tests/formats.rs", "qa-e2e/tests/common/**", "qa-e2e/Cargo.toml", "qa-e2e/Cargo.lock"]
+
+[[bridge]]
+app = "viewright-formats"
+binary = "formats"
+sources = ["qa-e2e/tests/formats.rs"]
+removal_date = "2027-01-01"
+
+[[journey]]
+id = "VR-formats"
+title = "ViewRight opens, edits and saves supported document formats"
+platforms = ["macos", "windows"]
+surface = "installed"
+runner = "adapter"
+adapter = "viewright-formats"
+entry = "qa-e2e/tests/formats.rs"
+tier = "fast"
+release_critical = true
+tokens = ["gui-session", "owner-state"]
+
+[[adapter]]
+name = "viewright-pdf"
+build = ["rustright", "cargo", "test", "--locked", "--manifest-path", "qa-e2e/Cargo.toml", "--test", "pdf_edit", "--no-run", "--message-format=json"]
+executable = { role = "adapter", cargo_target = "pdf_edit" }
+sources = ["qa-e2e/tests/pdf_edit.rs", "qa-e2e/tests/common/**", "qa-e2e/Cargo.toml", "qa-e2e/Cargo.lock", "qa-e2e/fixtures/**"]
+
+[[bridge]]
+app = "viewright-pdf"
+binary = "pdf_edit"
+sources = ["qa-e2e/tests/pdf_edit.rs"]
+removal_date = "2027-01-01"
+
+[[journey]]
+id = "VR-pdf"
+title = "ViewRight edits and saves a PDF through the installed app"
+platforms = ["macos", "windows"]
+surface = "installed"
+runner = "adapter"
+adapter = "viewright-pdf"
+entry = "qa-e2e/tests/pdf_edit.rs"
+tier = "fast"
+release_critical = true
+tokens = ["gui-session", "owner-state"]

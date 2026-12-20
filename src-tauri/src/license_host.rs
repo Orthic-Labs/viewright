@@ -54,10 +54,10 @@ const WINDOWS: [&str; 1] = ["main"];
 /// Whether this process keeps its credentials in the published in-memory store instead of the OS
 /// credential store (`rightkit_credentials::GuardMode::Memory`).
 ///
-/// A `qa-native` build chooses at run time: memory only when `app_paths::is_test_run` says the process runs in test mode, the real
-/// keychain otherwise. Every other build uses the keychain.
+/// Qualification uses the owner's real credential store and snapshot/restore. There is no
+/// in-memory credential substitute.
 fn ephemeral_store() -> bool {
-    cfg!(feature = "qa-native") && crate::app_paths::is_test_run()
+    false
 }
 
 /// Each service uses the published namespace default: `service/account` on Windows
@@ -68,7 +68,7 @@ fn ephemeral_store() -> bool {
 fn license_store(service: &str) -> Result<Store, String> {
     let namespace = Namespace::new(service)
         .map_err(|error| format!("could not open secure storage for {service}: {error}"))?;
-    let config = Config::new(namespace).guard_when(ephemeral_store(), GuardMode::Memory);
+    let config = Config::new(namespace).guard_when(ephemeral_store(), GuardMode::Deny);
     Ok(Store::open(config).interactive())
 }
 

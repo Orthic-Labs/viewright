@@ -1,23 +1,19 @@
 //! ViewRight stores its database, settings, legal receipt, licence data & logs under
 //! `Orthic Labs/ViewRight`. RightKit resolves the account's Local AppData on Windows
-//! or Application Support on macOS. The `qa-native` feature selects `ViewRightDev`.
+//! or Application Support on macOS. Qualification snapshots this same app root.
 //! `prepare` settles the root before any store opens. WebView2 defaults to its
 //! `webview2` subdirectory when the launcher has not selected another profile.
 
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
-use rightkit_daemon::mode;
-use rightkit_daemon::mode::AppId;
-use rightkit_daemon::{AppRoot, AppRootError, Suite, SuiteError};
+use rightkit_roots::mode;
+use rightkit_roots::mode::AppId;
+use rightkit_roots::{AppRoot, AppRootError, Suite, SuiteError};
 
 /// Folder name under `Orthic Labs` and the runner's binding key. The harness build
-/// (`qa-native`) uses the `ViewRightDev` folder so they never touch the installed
-/// app's data; installed dev bundles use the real `ViewRight` data, as the installed app does. The
-/// folder is keyed on the harness feature, never on the build profile.
-#[cfg(feature = "qa-native")]
-pub(crate) const APP: AppId = AppId::with_dir("viewright", "ViewRightDev");
-#[cfg(not(feature = "qa-native"))]
+/// Qualification and release use the same `ViewRight` folder. The QA runner snapshots and restores
+/// the owner's real state around its run.
 pub(crate) const APP: AppId = AppId::with_dir("viewright", "ViewRight");
 
 /// The app root's folder name.
@@ -123,55 +119,18 @@ fn resolve_storage() -> Result<Storage, StorageError> {
     let mode = mode::init_or_exit(&APP);
     let suite = mode::roots(&APP, mode)?.suite;
     let root = AppRoot::new(&suite, APP.dir_name())?;
-    let home = resolve_isolated_home(mode)?;
     Ok(Storage {
         _suite: suite,
         root,
-        home,
+        home: None,
         mode,
     })
 }
 
-/// The home folder of an isolated run, resolved once while the app root is settled, or `None` when
-/// the user's real home applies (a release run). Daemon `mode` stays the authority on whether this is
-/// a test run; the published `AppDirs` canonical QA branch (`RIGHTKIT_QA_DATA_DIR` with the runner
-/// binding, validated against the real per-user folders, `RIGHTKIT_QA_HOME` or ViewRight's historical
-/// `RIGHTKIT_VIEWRIGHT_QA_HOME` for a separate bound home) supplies the home. A refused override is an
-/// error, never a fallback to the real home.
-fn resolve_isolated_home(mode: &mode::Mode) -> Result<Option<PathBuf>, StorageError> {
-    if !mode.is_test() {
-        return Ok(None);
-    }
-    #[cfg(feature = "qa-native")]
-    {
-        use rightkit_fs::app_dirs::{AppDirs, AppId as FsAppId, Options, Os};
-        let app = FsAppId::new("ViewRight")
-            .with_qa_app_id("viewright")
-            .with_legacy_env(None, Some("RIGHTKIT_VIEWRIGHT_QA_HOME"));
-        let opts = Options::new(Os::current())
-            .dev(app_data_namespace() == "ViewRightDev")
-            .qa_overrides(mode.is_test());
-        let dirs = AppDirs::resolve_with_options(app, &opts).map_err(|error| {
-            StorageError::new(format!("ViewRight's test home is refused: {error}"))
-        })?;
-        if dirs.isolated {
-            return Ok(Some(dirs.home));
-        }
-    }
-    // No isolated home: a test run never falls back to a raw path or the real home.
-    Err(StorageError::new(
-        "ViewRight's test run has no isolated home (no validated QA root)",
-    ))
-}
-
-/// True for a test run (the daemon decided test mode); fails closed to true when the root could
-/// not be settled, so a real resource is never picked.
-#[allow(dead_code)] // Read only by builds that carry the test mode or both license back ends.
+/// Legacy query retained for callers that need to distinguish an owner qualification launch.
+#[allow(dead_code)]
 pub(crate) fn is_test_run() -> bool {
-    match storage() {
-        Ok(storage) => storage.mode.is_test(),
-        Err(_) => true,
-    }
+    false
 }
 
 /// The app root folder itself (the per-user data folder joined with `ViewRight` or `ViewRightDev`),

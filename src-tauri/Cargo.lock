@@ -3551,6 +3551,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "object"
+version = "0.39.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2e5a6c098c7a3b6547378093f5cc30bc54fd361ce711e05293a5cc589562739b"
+dependencies = [
+ "memchr",
+]
+
+[[package]]
 name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4145,6 +4154,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "rightkit-agent-tools"
+version = "0.4.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a13580797fdc4763ce297d5559d6343d47bfb153959349282025b5a74aebe367"
+dependencies = [
+ "object",
+ "rightkit-daemon",
+ "rightkit-fs 0.5.3",
+ "rightkit-logs",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "rightkit-app-settings"
 version = "0.4.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4201,16 +4224,31 @@ dependencies = [
 
 [[package]]
 name = "rightkit-control"
-version = "0.6.4"
+version = "0.6.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "85c20115b15b96f3bd92a2eaf6cf521230bff8a28ff735f55bbc029cedaf864c"
+checksum = "1f433ba7b8d70f2410e90ace5150ffd6c360427e4e9a1c685352de70476a5f2e"
 dependencies = [
+ "cairo-rs",
+ "gdk-sys",
+ "gtk",
+ "gtk-sys",
+ "javascriptcore-rs-sys",
  "libc",
+ "rightkit-agent-tools",
+ "rightkit-automation",
+ "rightkit-daemon",
+ "rightkit-fs 0.5.3",
+ "rightkit-roots",
  "ring",
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "tauri",
+ "webkit2gtk",
+ "webkit2gtk-sys",
+ "webview2-com",
  "windows 0.61.3",
+ "windows 0.62.2",
  "windows-registry",
 ]
 
@@ -4518,34 +4556,6 @@ dependencies = [
  "objc2",
  "objc2-foundation",
  "serde",
-]
-
-[[package]]
-name = "rightkit-qa"
-version = "0.10.25"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "084e4b595d506ff4dceeb61227760ddc8831b0572017e6b15511131134873808"
-dependencies = [
- "getrandom 0.4.3",
- "libc",
- "png",
- "rightkit-automation",
- "rightkit-child-process",
- "rightkit-control",
- "rightkit-credentials",
- "rightkit-daemon",
- "rightkit-fs 0.5.3",
- "rightkit-roots",
- "rightkit-sidecar",
- "ring",
- "serde",
- "serde_json",
- "tauri",
- "toml 1.1.8+spec-1.1.0",
- "webview2-com",
- "windows 0.61.3",
- "windows 0.62.2",
- "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6451,6 +6461,7 @@ dependencies = [
  "opener",
  "rightkit-app-settings",
  "rightkit-child-process",
+ "rightkit-control",
  "rightkit-crash",
  "rightkit-credentials",
  "rightkit-daemon",
@@ -6464,7 +6475,7 @@ dependencies = [
  "rightkit-logs",
  "rightkit-ocr",
  "rightkit-pdf",
- "rightkit-qa",
+ "rightkit-roots",
  "rightkit-tauri-shell",
  "serde",
  "serde_json",

@@ -8,9 +8,9 @@
 /// QA-only read of the three standard window buttons' frames (close, minimise, zoom), for the
 /// `viewright.traffic_lights` control command: `rightkit_tauri_shell::frameless::button_frames`
 /// serialised in the shape the scenarios always read. It never moves a button, orders the window
-/// in or activates the app. Compiled only into `qa-native` builds
-/// (reachable only when the control plugin is registered).
-#[cfg(all(feature = "qa-native", target_os = "macos"))]
+/// in or activates the app. Available only through the owner control service.
+/// (reachable only through the owner control plugin).
+#[cfg(target_os = "macos")]
 pub fn qa_button_frames(app: &tauri::AppHandle) -> Result<String, String> {
     use tauri::Manager;
 

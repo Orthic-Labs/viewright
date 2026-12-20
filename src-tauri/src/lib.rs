@@ -25,7 +25,7 @@ mod webview2_env;
 mod workspace_host;
 
 use path_broker::PathBroker;
-use rightkit_daemon::mode;
+use rightkit_roots::mode;
 use rightkit_document_workspace::markdown_resources::MarkdownAssetTransactions;
 use rightkit_document_workspace::Db;
 use rightkit_tauri_shell::clipboard::{ClipboardOptions, ImagePreference};
@@ -42,9 +42,6 @@ use watcher::{ExplorerWatchState, WatcherState};
 #[cfg(feature = "dev-native")]
 const WEBDRIVER_CAPABILITY: &str =
     r#"{"identifier":"dev-native","webviews":["main"],"permissions":["wdio-webdriver:default"]}"#;
-#[cfg(all(feature = "qa-native", not(feature = "dev-native")))]
-const WEBDRIVER_CAPABILITY: &str =
-    r#"{"identifier":"qa-native","webviews":["main"],"permissions":["wdio-webdriver:default"]}"#;
 
 /// Run the one-shot OCR worker before Tauri initializes any UI or single-instance machinery.
 /// The worker is intentionally a private CLI protocol used by the macOS command bridge.
@@ -54,39 +51,8 @@ pub fn run_ocr_worker_if_requested() -> bool {
 }
 
 /// Single-instance forwarding is on for every build except the automation builds.
-#[cfg(any(feature = "qa-native", feature = "dev-native"))]
-fn single_instance_enabled() -> bool {
-    false
-}
-
-/// See the automation-build variant above.
-#[cfg(not(any(feature = "qa-native", feature = "dev-native")))]
 fn single_instance_enabled() -> bool {
     true
-}
-
-#[cfg(feature = "qa-native")]
-fn rightkit_native_qa_enabled() -> bool {
-    // A rightkit-qa launch sets RIGHTKIT_CONTROL_SERVICE and drives the app through the embedded
-    // control plugin; the WebDriver endpoint is then not wanted (and not started).
-    std::env::var("RIGHTKIT_QA_NATIVE").as_deref() == Ok("1")
-        && std::env::var_os("RIGHTKIT_CONTROL_SERVICE").is_none()
-}
-
-/// Hidden rightkit-qa launch: the window may show, but the app must never take focus.
-#[cfg(feature = "qa-native")]
-fn rightkit_qa_hidden() -> bool {
-    std::env::var("RIGHTKIT_QA_HIDDEN").as_deref() == Ok("1")
-}
-
-/// The one startup line: `test mode: on, root <path>` or `test mode: off`. Printed only by builds
-/// that carry the QA surface.
-#[cfg(feature = "qa-native")]
-fn test_mode_status_line(mode: &mode::Mode) -> String {
-    match mode.test_root() {
-        Some(root) => format!("test mode: on, root {}", root.path().display()),
-        None => "test mode: off".to_string(),
-    }
 }
 
 /// The shell navigation policy for every ViewRight webview (see the call site in `run`).
@@ -156,22 +122,16 @@ fn report_fatal_startup(message: &str) {
 /// The open-path queue the shell delivers to the renderer (`open_paths`): existing regular files on
 /// this process's command line.
 ///
-/// rightkit-qa cannot pass argv to the app it launches (macOS `open` carries only `RIGHTKIT_*`
-/// environment), so a `qa-native` build also takes one path from `RIGHTKIT_VIEWRIGHT_QA_OPEN`.
-/// Every build without `qa-native` ignores the key: the read is compiled only with the control
-/// plugin. The QA path goes through the same filter, queue and broker grant
-/// as a real launch path.
+/// macOS `open` carries only environment into an owner qualification launch. The generic QA open
+/// path goes through the same filter, queue and broker grant as a real launch path.
 fn seeded_open_paths() -> PendingOpenPaths {
     #[allow(unused_mut)]
     let mut paths = open_paths::file_paths_from_launch();
-    #[cfg(feature = "qa-native")]
-    {
-        if let Some(qa_path) = std::env::var_os("RIGHTKIT_VIEWRIGHT_QA_OPEN") {
-            let base = std::env::current_dir().ok();
-            for path in open_paths::file_paths_from_args([qa_path], base.as_deref()) {
-                if !paths.contains(&path) {
-                    paths.push(path);
-                }
+    if let Some(qa_path) = std::env::var_os("RIGHTKIT_QA_OPEN") {
+        let base = std::env::current_dir().ok();
+        for path in open_paths::file_paths_from_args([qa_path], base.as_deref()) {
+            if !paths.contains(&path) {
+                paths.push(path);
             }
         }
     }
@@ -187,15 +147,7 @@ pub fn run() {
         report_fatal_startup(&error.to_string());
         std::process::exit(1);
     }
-    let run_mode = mode::init_or_exit(&app_paths::APP);
-    if run_mode.is_test() {
-        if let Some(home) = app_paths::home_dir() {
-            let _ = std::fs::create_dir_all(home);
-        }
-    }
-    #[cfg(feature = "qa-native")]
-    eprintln!("ViewRight: {}", test_mode_status_line(run_mode));
-
+    let _run_mode = mode::init_or_exit(&app_paths::APP);
     // Write panics into the structured log so they survive into the next launch's
     // diagnostics export. Every profile uses `panic = "unwind"`; this hook still records the
     // message before unwinding starts, whatever catches or ends the panic. The crate chains to the
@@ -241,7 +193,7 @@ pub fn run() {
             .capability(include_str!("../capabilities/print-preview.json"))
             .app_acl_manifest(true);
     // Audit the runtime WebDriver grant alongside the bundled grants whenever this build carries it.
-    #[cfg(any(feature = "dev-native", feature = "qa-native"))]
+    #[cfg(feature = "dev-native")]
     let content_webview = content_webview.capability(WEBDRIVER_CAPABILITY);
     #[allow(unused_mut)]
     let mut shell = rightkit_tauri_shell::Shell::builder(&app_id)
@@ -286,7 +238,6 @@ pub fn run() {
             image_preference: ImagePreference::DibFirst,
             ..ClipboardOptions::default()
         });
-    #[cfg(not(any(feature = "qa-native", feature = "dev-native")))]
     {
         shell = shell.on_second_instance(app_lifecycle::on_second_instance);
     }
@@ -294,37 +245,38 @@ pub fn run() {
     // window), so the shell restores no window state and shows no window on ready, but keeps JS
     // hardening and the navigation policy on every webview, the content window included.
     builder = builder.plugin(shell.build().host_windows_plugin());
-    // rightkit-qa in-app control server: inert unless the launcher sets RIGHTKIT_CONTROL_SERVICE,
-    // and compiled out of every build without the `qa-native` feature.
-    #[cfg(feature = "qa-native")]
-    {
-        let control = rightkit_qa::embedded::Control::<tauri::Wry>::new();
-        // Read-only frames of the native window buttons (tests/shell.rs checks the sidebar inset).
-        #[cfg(target_os = "macos")]
-        let control = control.command("viewright.traffic_lights", |app, _args| {
+    // Owner control ships in every desktop build. The plugin is inert unless the runner presents
+    // a provisioned owner pass, so qualification uses the same binary as release.
+    let control = rightkit_control::builder::<tauri::Wry>("viewright");
+    #[cfg(target_os = "macos")]
+    let control = control
+        .product_command("viewright.traffic_lights", |app, _| {
             traffic_lights::qa_button_frames(app)
+                .map(serde_json::Value::String)
+                .map_err(|message| rightkit_control::CommandError { code: "failed", message })
+        })
+        .product_command("viewright.stage_board", |_app, args| {
+            let raw = args.as_str().ok_or_else(|| rightkit_control::CommandError {
+                code: "invalid_args",
+                message: "stage_board expects a JSON string".into(),
+            })?;
+            commands::qa_stage_board(raw)
+                .map(serde_json::Value::String)
+                .map_err(|message| rightkit_control::CommandError { code: "failed", message })
+        })
+        .product_command("viewright.paste_from_board", |app, args| {
+            let raw = args.as_str().ok_or_else(|| rightkit_control::CommandError {
+                code: "invalid_args",
+                message: "paste_from_board expects a JSON string".into(),
+            })?;
+            commands::qa_paste_from_board(app, raw)
+                .map(serde_json::Value::String)
+                .map_err(|message| rightkit_control::CommandError { code: "failed", message })
         });
-        // Paste from a PRIVATE named pasteboard (tests/clipboard_board.rs). Control commands only; the
-        // general clipboard is never read or written by either command.
-        #[cfg(target_os = "macos")]
-        let control = control
-            .command("viewright.stage_board", |_app, args| {
-                commands::qa_stage_board(args)
-            })
-            .command("viewright.paste_from_board", |app, args| {
-                commands::qa_paste_from_board(app, args)
-            });
-        if let Some(plugin) = control.build_if_enabled() {
-            builder = builder.plugin(plugin);
-        }
-    }
+    builder = builder.plugin(control.build());
     #[cfg(feature = "dev-native")]
     {
         builder = builder.plugin(tauri_plugin_wdio_webdriver::init_with_port(4445));
-    }
-    #[cfg(all(feature = "qa-native", not(feature = "dev-native")))]
-    if rightkit_native_qa_enabled() {
-        builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
     }
 
     // Async registration: `binary_stream::serve_token_request` only blocks the calling thread for the
@@ -441,28 +393,22 @@ pub fn run() {
             .install(app.handle())?;
             logs::set_enabled(settings_host::startup_diagnostics_enabled());
             logs::record("app_started", rightkit_logs::Level::Info);
-            #[cfg(feature = "qa-native")]
-            logs::record(test_mode_status_line(run_mode), rightkit_logs::Level::Info);
-            // QA launches must be inspectable without the renderer-owned reveal path. Every other
-            // build keeps its first-paint hidden-window behavior.
-            #[cfg(feature = "qa-native")]
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.show();
-                // Hidden rightkit-qa runs must not take focus or show in the Dock.
-                if !rightkit_qa_hidden() {
-                    let _ = window.set_focus();
+            // Owner qualification launches are backgrounded by the control service. Keep the
+            // renderer window available without activating it.
+            if let Some(session) = rightkit_control::owner_session() {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.show();
+                    if !session.hidden {
+                        let _ = window.set_focus();
+                    }
                 }
-            }
-            #[cfg(all(feature = "qa-native", target_os = "macos"))]
-            if rightkit_qa_hidden() {
-                app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+                #[cfg(target_os = "macos")]
+                if session.hidden {
+                    app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+                }
             }
             #[cfg(feature = "dev-native")]
             app.add_capability(WEBDRIVER_CAPABILITY)?;
-            #[cfg(all(feature = "qa-native", not(feature = "dev-native")))]
-            if rightkit_native_qa_enabled() {
-                app.add_capability(WEBDRIVER_CAPABILITY)?;
-            }
             // Default-app status and set for the Settings file-association UI: the shell owns the
             // commands, the app declares its bundle id and formats.
             rightkit_tauri_shell::associations::install(
