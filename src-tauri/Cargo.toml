@@ -25,7 +25,7 @@ dev-native = []
 [dependencies]
 # The shell's content-devtools feature supplies Tauri inspection support for registered HTML.
 # On macOS it uses a private API. ViewRight ships via direct download.
-tauri = "2.12.5"
+tauri = { version = "2.12.5", features = [] }
 # The owner-control service ships in every desktop build. The QA runner opens it only with a
 # provisioned owner pass, so qualification and release use the same binary.
 rightkit-control = "=0.6.6"
@@ -110,3 +110,7 @@ libc = "0.2.191"
 [profile.release]
 panic = "unwind"
 strip = "symbols"
+
+[patch.crates-io]
+# Shared runtime disables the production WebDriver selector and fixes Windows context ownership.
+tauri-runtime-wry = { git = "https://github.com/bogusyogi/rightkit", tag = "trw-2.12.3-rk1" }
