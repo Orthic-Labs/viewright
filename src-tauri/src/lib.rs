@@ -265,7 +265,10 @@ pub fn run() {
             })?;
             commands::qa_stage_board(raw)
                 .map(serde_json::Value::String)
-                .map_err(|message| rightkit_control::CommandError { code: "failed", message })
+                .map_err(|message| rightkit_control::CommandError {
+                    code: "failed",
+                    message,
+                })
         })
         .product_command("viewright.paste_from_board", |app, args| {
             let raw = args.as_str().ok_or_else(|| rightkit_control::CommandError {
@@ -274,7 +277,10 @@ pub fn run() {
             })?;
             commands::qa_paste_from_board(app, raw)
                 .map(serde_json::Value::String)
-                .map_err(|message| rightkit_control::CommandError { code: "failed", message })
+                .map_err(|message| rightkit_control::CommandError {
+                    code: "failed",
+                    message,
+                })
         });
     builder = builder.plugin(control.build());
     #[cfg(feature = "dev-native")]
