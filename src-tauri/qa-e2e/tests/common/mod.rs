@@ -194,9 +194,8 @@ pub fn click_until(
     f.fail(ctl, ws, sc, what, "state never reached after three clicks");
 }
 
-/// Launches the qa-native build hidden at 1440x900 with `open` queued through the QA-only open key
-/// and the QA home as the app's Home, records page errors and completes the legal gate. Returns the
-/// control session with the app mounted and the workspace shown.
+/// Launches the installed build hidden at 1440x900 with an optional path queued through the generic
+/// owner-QA open key, records page errors and completes the legal gate.
 pub fn qa_launch(f: &Fail, ws: &QaWorkspace, sc: &Scenario, open: &Path) -> Control {
     let ctl = launch_before_legal_gate(ws, sc, Some(open), 900);
     accept_legal_gate(f, &ctl, ws, sc);
@@ -210,13 +209,10 @@ pub fn launch_before_legal_gate(
     open: Option<&Path>,
     viewport_height: u32,
 ) -> Control {
-    let mut env = vec![(
-        "RIGHTKIT_VIEWRIGHT_QA_HOME".into(),
-        ws.home.to_string_lossy().into_owned(),
-    )];
+    let mut env = Vec::new();
     if let Some(path) = open {
         env.push((
-            "RIGHTKIT_VIEWRIGHT_QA_OPEN".into(),
+            "RIGHTKIT_QA_OPEN".into(),
             path.to_string_lossy().into_owned(),
         ));
     }
@@ -229,7 +225,7 @@ pub fn launch_before_legal_gate(
         label: "ViewRight".into(),
     };
     let ctl =
-        control::launch(&spec, ws, sc.tracker()).expect("launch viewright (qa-native build?)");
+        control::launch(&spec, ws, sc.tracker()).expect("launch installed ViewRight");
     let _ = ctl.record_page_errors();
     if std::env::var_os("VIEWRIGHT_QA_NO_VIEWPORT").is_none() {
         let _ = ctl.set_viewport(1440, viewport_height);
