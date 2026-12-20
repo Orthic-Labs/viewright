@@ -144,7 +144,7 @@ const nativeLegalReceipt = createNativeLegalReceiptPort({
 export function AppRoot() {
   // One read decides both the window state and the first render. An unreadable receipt counts as
   // none, so the gate shows (the safe failure).
-  const initial = useMemo<Promise<LegalAcceptanceRecord | null>>(
+  const initial = useMemo(
     () =>
       Promise.resolve()
         .then(() => nativeLegalReceipt.read())
@@ -156,7 +156,7 @@ export function AppRoot() {
   useEffect(() => {
     let live = true;
     void initial.then((record) => {
-      if (live) setReceipt(record);
+      if (live) setReceipt(record && "current" in record ? null : record);
     });
     return () => {
       live = false;
@@ -168,6 +168,7 @@ export function AppRoot() {
   // it awaits the same read the render uses.
   const beforeShow = useCallback(async () => {
     const record = await initial;
+    if (record && "current" in record) return prepareLegalGateWindow();
     return legalRecordCurrent(record) ? prepareWorkspaceWindow() : prepareLegalGateWindow();
   }, [initial]);
   useReadyShow(beforeShow);
