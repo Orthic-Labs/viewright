@@ -271,10 +271,12 @@ pub fn run() {
                 })
         })
         .product_command("viewright.paste_from_board", |app, args| {
-            let raw = args.as_str().ok_or_else(|| rightkit_control::CommandError {
-                code: "invalid_args",
-                message: "paste_from_board expects a JSON string".into(),
-            })?;
+            let raw = args
+                .as_str()
+                .ok_or_else(|| rightkit_control::CommandError {
+                    code: "invalid_args",
+                    message: "paste_from_board expects a JSON string".into(),
+                })?;
             commands::qa_paste_from_board(app, raw)
                 .map(serde_json::Value::String)
                 .map_err(|message| rightkit_control::CommandError {
