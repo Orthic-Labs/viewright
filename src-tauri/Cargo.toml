@@ -39,7 +39,7 @@ tauri-plugin-process = "2.4.0"
 # Recent files, pins, view state, tab session, durable settings, explorer, markdown index and assets,
 # document IO commands (the host supplies PathGrants, DocumentBackend and WorkspaceWatcher).
 rightkit-document-workspace = "=0.2.1"
-rightkit-db = { version = "=0.5.3", default-features = false, features = ["bundled", "statement-cache"] }
+rightkit-db = { version = "=0.5.12", default-features = false, features = ["bundled", "statement-cache"] }
 # The native legal receipt document (`legal_host.rs`); the shell takes `Document` from it but does not re-export it.
 rightkit-app-settings = { version = "=0.4.5", default-features = false }
 # Document format table and encoding-faithful text IO (the DocumentBackend over it is in workspace_host.rs).

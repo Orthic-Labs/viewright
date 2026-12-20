@@ -3989,7 +3989,7 @@ checksum = "a13580797fdc4763ce297d5559d6343d47bfb153959349282025b5a74aebe367"
 dependencies = [
  "object",
  "rightkit-daemon",
- "rightkit-fs 0.5.3",
+ "rightkit-fs",
  "rightkit-logs",
  "serde",
  "serde_json",
@@ -4001,7 +4001,7 @@ version = "0.4.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4f4bda5dce72baa8bf7e639d7e30557a5adffe689c9913fb7c17d45d6d10c082"
 dependencies = [
- "rightkit-fs 0.5.3",
+ "rightkit-fs",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -4065,7 +4065,7 @@ dependencies = [
  "rightkit-agent-tools",
  "rightkit-automation",
  "rightkit-daemon",
- "rightkit-fs 0.5.3",
+ "rightkit-fs",
  "rightkit-roots",
  "ring",
  "serde",
@@ -4087,7 +4087,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "be55c6058a51b23da77b0c06a95b1e051a37a35c2e1c75e90b95d4cacceef3c9"
 dependencies = [
  "rightkit-crypto",
- "rightkit-fs 0.5.3",
+ "rightkit-fs",
  "rightkit-logs",
  "rightkit-time",
  "serde",
@@ -4131,7 +4131,7 @@ dependencies = [
  "core-foundation 0.10.1",
  "getrandom 0.4.3",
  "rightkit-child-process",
- "rightkit-fs 0.5.3",
+ "rightkit-fs",
  "rightkit-roots",
  "rightkit-sidecar",
  "security-framework",
@@ -4144,12 +4144,12 @@ dependencies = [
 
 [[package]]
 name = "rightkit-db"
-version = "0.5.3"
+version = "0.5.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d111cff71be151f534bc2bf525a808ba7ea6b8552d22646790f1159bcd25e702"
+checksum = "91ef898db1089a20bdee85a1ad331db9b6a5dbc59166583b4f63a285e6690100"
 dependencies = [
  "libc",
- "rightkit-fs 0.4.9",
+ "rightkit-fs",
  "rusqlite",
  "thiserror 2.0.21",
  "zeroize",
@@ -4189,7 +4189,7 @@ dependencies = [
  "encoding_rs",
  "lopdf 0.47.0",
  "quick-xml",
- "rightkit-fs 0.5.3",
+ "rightkit-fs",
  "rightkit-pdf",
  "rust_xlsxwriter",
  "serde",
@@ -4212,7 +4212,7 @@ dependencies = [
  "rightkit-child-process",
  "rightkit-crypto",
  "rightkit-db",
- "rightkit-fs 0.5.3",
+ "rightkit-fs",
  "serde",
  "serde_json",
  "walkdir",
@@ -4229,16 +4229,6 @@ dependencies = [
  "rightkit-child-process",
  "tokio",
  "tracing",
-]
-
-[[package]]
-name = "rightkit-fs"
-version = "0.4.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f8acdea81e5e8a8bad23b5ce97821890e1c958cc488d2eefec7cc781a030eb06"
-dependencies = [
- "libc",
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -4308,7 +4298,7 @@ dependencies = [
  "getrandom 0.4.3",
  "libc",
  "rightkit-child-process",
- "rightkit-fs 0.5.3",
+ "rightkit-fs",
  "serde",
  "serde_json",
  "ureq",
@@ -4365,7 +4355,7 @@ dependencies = [
  "objc2-foundation",
  "objc2-pdf-kit",
  "pdf-extract",
- "rightkit-fs 0.5.3",
+ "rightkit-fs",
  "serde",
  "sha2 0.11.1",
  "subsetter",
@@ -4393,7 +4383,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d945d18e039c15ca4d2825746ebc4ab943b3ae0686cc735ab9192ddcfe6b7629"
 dependencies = [
  "getrandom 0.4.3",
- "rightkit-fs 0.5.3",
+ "rightkit-fs",
  "serde_json",
  "windows 0.62.2",
 ]
@@ -4435,7 +4425,7 @@ dependencies = [
  "rightkit-crash",
  "rightkit-daemon",
  "rightkit-deep-link",
- "rightkit-fs 0.5.3",
+ "rightkit-fs",
  "rightkit-instance",
  "rightkit-license",
  "rightkit-logs",
@@ -6214,7 +6204,7 @@ dependencies = [
  "rightkit-docs",
  "rightkit-document-workspace",
  "rightkit-file-watch",
- "rightkit-fs 0.5.3",
+ "rightkit-fs",
  "rightkit-http",
  "rightkit-license",
  "rightkit-logs",
