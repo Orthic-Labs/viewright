@@ -18,7 +18,6 @@ mod path_broker;
 mod preview_protocol;
 mod settings_host;
 mod site_root;
-mod traffic_lights;
 mod watcher;
 #[cfg(target_os = "windows")]
 mod webview2_env;
@@ -127,7 +126,9 @@ fn report_fatal_startup(message: &str) {
 fn seeded_open_paths() -> PendingOpenPaths {
     #[allow(unused_mut)]
     let mut paths = open_paths::file_paths_from_launch();
-    if let Some(qa_path) = std::env::var_os("RIGHTKIT_QA_OPEN") {
+    if let Some(qa_path) =
+        rightkit_control::owner_session().and_then(|_| std::env::var_os("RIGHTKIT_QA_OPEN"))
+    {
         let base = std::env::current_dir().ok();
         for path in open_paths::file_paths_from_args([qa_path], base.as_deref()) {
             if !paths.contains(&path) {
@@ -245,48 +246,15 @@ pub fn run() {
     // window), so the shell restores no window state and shows no window on ready, but keeps JS
     // hardening and the navigation policy on every webview, the content window included.
     builder = builder.plugin(shell.build().host_windows_plugin());
-    // Owner control ships in every desktop build. The plugin is inert unless the runner presents
-    // a provisioned owner pass, so qualification uses the same binary as release.
-    let control = rightkit_control::builder::<tauri::Wry>("viewright");
-    #[cfg(target_os = "macos")]
-    let control = control
-        .product_command("viewright.traffic_lights", |app, _| {
-            traffic_lights::qa_button_frames(app)
-                .map(serde_json::Value::String)
-                .map_err(|message| rightkit_control::CommandError {
-                    code: "failed",
-                    message,
-                })
-        })
-        .product_command("viewright.stage_board", |_app, args| {
-            let raw = args
-                .as_str()
-                .ok_or_else(|| rightkit_control::CommandError {
-                    code: "invalid_args",
-                    message: "stage_board expects a JSON string".into(),
-                })?;
-            commands::qa_stage_board(raw)
-                .map(serde_json::Value::String)
-                .map_err(|message| rightkit_control::CommandError {
-                    code: "failed",
-                    message,
-                })
-        })
-        .product_command("viewright.paste_from_board", |app, args| {
-            let raw = args
-                .as_str()
-                .ok_or_else(|| rightkit_control::CommandError {
-                    code: "invalid_args",
-                    message: "paste_from_board expects a JSON string".into(),
-                })?;
-            commands::qa_paste_from_board(app, raw)
-                .map(serde_json::Value::String)
-                .map_err(|message| rightkit_control::CommandError {
-                    code: "failed",
-                    message,
-                })
-        });
-    builder = builder.plugin(control.build());
+    // Product commands are public. Keep test probes off that interface.
+    builder = builder.plugin(rightkit_control::builder::<tauri::Wry>("viewright").build());
+    if rightkit_control::owner_session().is_some_and(|session| session.hidden) {
+        builder = builder.plugin(
+            tauri::plugin::Builder::new("viewright-hidden")
+                .js_init_script("Object.defineProperty(window, '__viewrightHidden', {value:true})")
+                .build(),
+        );
+    }
     #[cfg(feature = "dev-native")]
     {
         builder = builder.plugin(tauri_plugin_wdio_webdriver::init_with_port(4445));
@@ -406,16 +374,8 @@ pub fn run() {
             .install(app.handle())?;
             logs::set_enabled(settings_host::startup_diagnostics_enabled());
             logs::record("app_started", rightkit_logs::Level::Info);
-            // Owner qualification launches are backgrounded by the control service. Keep the
-            // renderer window available without activating it.
+            #[cfg(target_os = "macos")]
             if let Some(session) = rightkit_control::owner_session() {
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.show();
-                    if !session.hidden {
-                        let _ = window.set_focus();
-                    }
-                }
-                #[cfg(target_os = "macos")]
                 if session.hidden {
                     app.set_activation_policy(tauri::ActivationPolicy::Accessory);
                 }

@@ -97,7 +97,9 @@ function showWindow(beforeShow?: () => void | Promise<void>) {
           // Best-effort — a failed resize must never block the reveal itself.
         }
       }
-      await getShell().window.do("show");
+      if (!Reflect.get(window, "__viewrightHidden")) {
+        await getShell().window.do("show");
+      }
     })
     .then(() => logPerf("app:shown", bootStartedAt))
     .catch(() => {

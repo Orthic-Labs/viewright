@@ -1,4 +1,3 @@
-mod clipboard;
 pub(crate) mod common;
 mod dialogs;
 mod document_io;
@@ -18,9 +17,6 @@ mod print_preview;
 pub(crate) mod settings;
 mod system_fonts;
 
-// Clipboard probes are owner-control commands and never ordinary Tauri invokes.
-#[cfg(target_os = "macos")]
-pub use clipboard::*;
 pub use dialogs::*;
 pub use document_io::*;
 pub use explorer::*;

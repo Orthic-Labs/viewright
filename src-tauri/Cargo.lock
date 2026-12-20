@@ -4296,9 +4296,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-daemon"
-version = "0.9.6"
+version = "0.9.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "42e81402c9b7af76a85fb089e7430eb4ea3e9982a0f55d6eabac2055e4487333"
+checksum = "17f58e86b3fd4c5878587ffff5396aa73b45542f687654020af759c8194185de"
 dependencies = [
  "core-foundation 0.10.1",
  "getrandom 0.4.3",
