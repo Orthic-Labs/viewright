@@ -1,0 +1,33 @@
+name = "app.launch"
+tier = "fast"
+target = "ui"
+timeout_s = 180
+
+[[step]]
+kind = "ui_launch"
+label = "launch the sealed ViewRight binary in the background"
+door = "owner"
+mode = "hidden"
+focus = false
+  [[step.expect]]
+  path = "health.ok"
+  eq = true
+
+[[step]]
+kind = "ui_wait"
+label = "wait for ViewRight to mount"
+selector = "#root > :not(script)"
+timeout_s = 60
+
+[[step]]
+kind = "ui_stop"
+label = "quit without taking focus"
+  [[step.expect]]
+  path = "endpoint_closed"
+  eq = true
+  [[step.expect]]
+  path = "process_gone"
+  eq = true
+  [[step.expect]]
+  path = "owned_never_frontmost"
+  eq = true

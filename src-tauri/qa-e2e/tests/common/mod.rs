@@ -30,12 +30,12 @@ pub fn run_journey(run: fn(&Harness)) {
 
 fn app_binary() -> PathBuf {
     let binary = PathBuf::from(
-        std::env::var_os("VIEWRIGHT_QA_BIN")
-            .expect("set VIEWRIGHT_QA_BIN to the installed ViewRight executable"),
+        std::env::var_os("RIGHTKIT_QA_APP_BINARY")
+            .expect("set RIGHTKIT_QA_APP_BINARY to the installed ViewRight executable"),
     );
     assert!(
         binary.is_absolute() && binary.is_file(),
-        "VIEWRIGHT_QA_BIN must name an existing absolute executable path: {}",
+        "RIGHTKIT_QA_APP_BINARY must name an existing absolute executable path: {}",
         binary.display()
     );
     binary

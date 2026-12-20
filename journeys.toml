@@ -4,73 +4,289 @@ version = 1
 app = "viewright"
 
 [[adapter]]
-name = "viewright-shell"
-build = ["rustright", "cargo", "test", "--locked", "--manifest-path", "qa-e2e/Cargo.toml", "--test", "shell", "--no-run", "--message-format=json"]
-executable = { role = "adapter", cargo_target = "shell" }
-sources = ["qa-e2e/tests/shell.rs", "qa-e2e/tests/common/**", "qa-e2e/Cargo.toml", "qa-e2e/Cargo.lock"]
+name = "viewright-docx_ink"
+build = ["rustright", "cargo", "test", "--locked", "--manifest-path", "src-tauri/qa-e2e/Cargo.toml", "--test", "docx_ink", "--no-run", "--message-format=json"]
+executable = { role = "adapter", cargo_target = "docx_ink" }
+sources = ["src-tauri/qa-e2e/tests/docx_ink.rs", "src-tauri/qa-e2e/tests/common/**", "src-tauri/qa-e2e/Cargo.toml", "src-tauri/qa-e2e/Cargo.lock"]
 
 [[bridge]]
-app = "viewright-shell"
-binary = "shell"
-sources = ["qa-e2e/tests/shell.rs"]
+app = "viewright-docx_ink"
+binary = "docx_ink"
+sources = ["src-tauri/qa-e2e/tests/docx_ink.rs"]
 removal_date = "2027-01-01"
 
 [[journey]]
-id = "VR-shell"
-title = "ViewRight opens, navigates and persists its workspace shell"
+id = "VR-docx_ink"
+title = "ViewRight docx ink installed workflow"
 platforms = ["macos", "windows"]
 surface = "installed"
 runner = "adapter"
-adapter = "viewright-shell"
-entry = "qa-e2e/tests/shell.rs"
+adapter = "viewright-docx_ink"
+entry = "src-tauri/qa-e2e/tests/docx_ink.rs"
 tier = "fast"
 release_critical = true
-tokens = ["gui-session", "owner-state"]
+tokens = ["gui-session", "clipboard", "credentials"]
+
+[[adapter]]
+name = "viewright-drafts_toolbar"
+build = ["rustright", "cargo", "test", "--locked", "--manifest-path", "src-tauri/qa-e2e/Cargo.toml", "--test", "drafts_toolbar", "--no-run", "--message-format=json"]
+executable = { role = "adapter", cargo_target = "drafts_toolbar" }
+sources = ["src-tauri/qa-e2e/tests/drafts_toolbar.rs", "src-tauri/qa-e2e/tests/common/**", "src-tauri/qa-e2e/Cargo.toml", "src-tauri/qa-e2e/Cargo.lock"]
+
+[[bridge]]
+app = "viewright-drafts_toolbar"
+binary = "drafts_toolbar"
+sources = ["src-tauri/qa-e2e/tests/drafts_toolbar.rs"]
+removal_date = "2027-01-01"
+
+[[journey]]
+id = "VR-drafts_toolbar"
+title = "ViewRight drafts toolbar installed workflow"
+platforms = ["macos", "windows"]
+surface = "installed"
+runner = "adapter"
+adapter = "viewright-drafts_toolbar"
+entry = "src-tauri/qa-e2e/tests/drafts_toolbar.rs"
+tier = "fast"
+release_critical = true
+tokens = ["gui-session", "clipboard", "credentials"]
+
+[[adapter]]
+name = "viewright-find_regex"
+build = ["rustright", "cargo", "test", "--locked", "--manifest-path", "src-tauri/qa-e2e/Cargo.toml", "--test", "find_regex", "--no-run", "--message-format=json"]
+executable = { role = "adapter", cargo_target = "find_regex" }
+sources = ["src-tauri/qa-e2e/tests/find_regex.rs", "src-tauri/qa-e2e/tests/common/**", "src-tauri/qa-e2e/Cargo.toml", "src-tauri/qa-e2e/Cargo.lock"]
+
+[[bridge]]
+app = "viewright-find_regex"
+binary = "find_regex"
+sources = ["src-tauri/qa-e2e/tests/find_regex.rs"]
+removal_date = "2027-01-01"
+
+[[journey]]
+id = "VR-find_regex"
+title = "ViewRight find regex installed workflow"
+platforms = ["macos", "windows"]
+surface = "installed"
+runner = "adapter"
+adapter = "viewright-find_regex"
+entry = "src-tauri/qa-e2e/tests/find_regex.rs"
+tier = "fast"
+release_critical = true
+tokens = ["gui-session", "clipboard", "credentials"]
 
 [[adapter]]
 name = "viewright-formats"
-build = ["rustright", "cargo", "test", "--locked", "--manifest-path", "qa-e2e/Cargo.toml", "--test", "formats", "--no-run", "--message-format=json"]
+build = ["rustright", "cargo", "test", "--locked", "--manifest-path", "src-tauri/qa-e2e/Cargo.toml", "--test", "formats", "--no-run", "--message-format=json"]
 executable = { role = "adapter", cargo_target = "formats" }
-sources = ["qa-e2e/tests/formats.rs", "qa-e2e/tests/common/**", "qa-e2e/Cargo.toml", "qa-e2e/Cargo.lock"]
+sources = ["src-tauri/qa-e2e/tests/formats.rs", "src-tauri/qa-e2e/tests/common/**", "src-tauri/qa-e2e/Cargo.toml", "src-tauri/qa-e2e/Cargo.lock"]
 
 [[bridge]]
 app = "viewright-formats"
 binary = "formats"
-sources = ["qa-e2e/tests/formats.rs"]
+sources = ["src-tauri/qa-e2e/tests/formats.rs"]
 removal_date = "2027-01-01"
 
 [[journey]]
 id = "VR-formats"
-title = "ViewRight opens, edits and saves supported document formats"
+title = "ViewRight formats installed workflow"
 platforms = ["macos", "windows"]
 surface = "installed"
 runner = "adapter"
 adapter = "viewright-formats"
-entry = "qa-e2e/tests/formats.rs"
+entry = "src-tauri/qa-e2e/tests/formats.rs"
 tier = "fast"
 release_critical = true
-tokens = ["gui-session", "owner-state"]
+tokens = ["gui-session", "clipboard", "credentials"]
 
 [[adapter]]
-name = "viewright-pdf"
-build = ["rustright", "cargo", "test", "--locked", "--manifest-path", "qa-e2e/Cargo.toml", "--test", "pdf_edit", "--no-run", "--message-format=json"]
-executable = { role = "adapter", cargo_target = "pdf_edit" }
-sources = ["qa-e2e/tests/pdf_edit.rs", "qa-e2e/tests/common/**", "qa-e2e/Cargo.toml", "qa-e2e/Cargo.lock", "qa-e2e/fixtures/**"]
+name = "viewright-html_preview"
+build = ["rustright", "cargo", "test", "--locked", "--manifest-path", "src-tauri/qa-e2e/Cargo.toml", "--test", "html_preview", "--no-run", "--message-format=json"]
+executable = { role = "adapter", cargo_target = "html_preview" }
+sources = ["src-tauri/qa-e2e/tests/html_preview.rs", "src-tauri/qa-e2e/tests/common/**", "src-tauri/qa-e2e/Cargo.toml", "src-tauri/qa-e2e/Cargo.lock"]
 
 [[bridge]]
-app = "viewright-pdf"
-binary = "pdf_edit"
-sources = ["qa-e2e/tests/pdf_edit.rs"]
+app = "viewright-html_preview"
+binary = "html_preview"
+sources = ["src-tauri/qa-e2e/tests/html_preview.rs"]
 removal_date = "2027-01-01"
 
 [[journey]]
-id = "VR-pdf"
-title = "ViewRight edits and saves a PDF through the installed app"
+id = "VR-html_preview"
+title = "ViewRight html preview installed workflow"
 platforms = ["macos", "windows"]
 surface = "installed"
 runner = "adapter"
-adapter = "viewright-pdf"
-entry = "qa-e2e/tests/pdf_edit.rs"
+adapter = "viewright-html_preview"
+entry = "src-tauri/qa-e2e/tests/html_preview.rs"
 tier = "fast"
 release_critical = true
-tokens = ["gui-session", "owner-state"]
+tokens = ["gui-session", "clipboard", "credentials"]
+
+[[adapter]]
+name = "viewright-image_viewer"
+build = ["rustright", "cargo", "test", "--locked", "--manifest-path", "src-tauri/qa-e2e/Cargo.toml", "--test", "image_viewer", "--no-run", "--message-format=json"]
+executable = { role = "adapter", cargo_target = "image_viewer" }
+sources = ["src-tauri/qa-e2e/tests/image_viewer.rs", "src-tauri/qa-e2e/tests/common/**", "src-tauri/qa-e2e/Cargo.toml", "src-tauri/qa-e2e/Cargo.lock"]
+
+[[bridge]]
+app = "viewright-image_viewer"
+binary = "image_viewer"
+sources = ["src-tauri/qa-e2e/tests/image_viewer.rs"]
+removal_date = "2027-01-01"
+
+[[journey]]
+id = "VR-image_viewer"
+title = "ViewRight image viewer installed workflow"
+platforms = ["macos", "windows"]
+surface = "installed"
+runner = "adapter"
+adapter = "viewright-image_viewer"
+entry = "src-tauri/qa-e2e/tests/image_viewer.rs"
+tier = "fast"
+release_critical = true
+tokens = ["gui-session", "clipboard", "credentials"]
+
+[[adapter]]
+name = "viewright-markdown_caret"
+build = ["rustright", "cargo", "test", "--locked", "--manifest-path", "src-tauri/qa-e2e/Cargo.toml", "--test", "markdown_caret", "--no-run", "--message-format=json"]
+executable = { role = "adapter", cargo_target = "markdown_caret" }
+sources = ["src-tauri/qa-e2e/tests/markdown_caret.rs", "src-tauri/qa-e2e/tests/common/**", "src-tauri/qa-e2e/Cargo.toml", "src-tauri/qa-e2e/Cargo.lock"]
+
+[[bridge]]
+app = "viewright-markdown_caret"
+binary = "markdown_caret"
+sources = ["src-tauri/qa-e2e/tests/markdown_caret.rs"]
+removal_date = "2027-01-01"
+
+[[journey]]
+id = "VR-markdown_caret"
+title = "ViewRight markdown caret installed workflow"
+platforms = ["macos", "windows"]
+surface = "installed"
+runner = "adapter"
+adapter = "viewright-markdown_caret"
+entry = "src-tauri/qa-e2e/tests/markdown_caret.rs"
+tier = "fast"
+release_critical = true
+tokens = ["gui-session", "clipboard", "credentials"]
+
+[[adapter]]
+name = "viewright-markdown_reading"
+build = ["rustright", "cargo", "test", "--locked", "--manifest-path", "src-tauri/qa-e2e/Cargo.toml", "--test", "markdown_reading", "--no-run", "--message-format=json"]
+executable = { role = "adapter", cargo_target = "markdown_reading" }
+sources = ["src-tauri/qa-e2e/tests/markdown_reading.rs", "src-tauri/qa-e2e/tests/common/**", "src-tauri/qa-e2e/Cargo.toml", "src-tauri/qa-e2e/Cargo.lock"]
+
+[[bridge]]
+app = "viewright-markdown_reading"
+binary = "markdown_reading"
+sources = ["src-tauri/qa-e2e/tests/markdown_reading.rs"]
+removal_date = "2027-01-01"
+
+[[journey]]
+id = "VR-markdown_reading"
+title = "ViewRight markdown reading installed workflow"
+platforms = ["macos", "windows"]
+surface = "installed"
+runner = "adapter"
+adapter = "viewright-markdown_reading"
+entry = "src-tauri/qa-e2e/tests/markdown_reading.rs"
+tier = "fast"
+release_critical = true
+tokens = ["gui-session", "clipboard", "credentials"]
+
+[[adapter]]
+name = "viewright-mdx_preview"
+build = ["rustright", "cargo", "test", "--locked", "--manifest-path", "src-tauri/qa-e2e/Cargo.toml", "--test", "mdx_preview", "--no-run", "--message-format=json"]
+executable = { role = "adapter", cargo_target = "mdx_preview" }
+sources = ["src-tauri/qa-e2e/tests/mdx_preview.rs", "src-tauri/qa-e2e/tests/common/**", "src-tauri/qa-e2e/Cargo.toml", "src-tauri/qa-e2e/Cargo.lock"]
+
+[[bridge]]
+app = "viewright-mdx_preview"
+binary = "mdx_preview"
+sources = ["src-tauri/qa-e2e/tests/mdx_preview.rs"]
+removal_date = "2027-01-01"
+
+[[journey]]
+id = "VR-mdx_preview"
+title = "ViewRight mdx preview installed workflow"
+platforms = ["macos", "windows"]
+surface = "installed"
+runner = "adapter"
+adapter = "viewright-mdx_preview"
+entry = "src-tauri/qa-e2e/tests/mdx_preview.rs"
+tier = "fast"
+release_critical = true
+tokens = ["gui-session", "clipboard", "credentials"]
+
+[[adapter]]
+name = "viewright-pdf_edit"
+build = ["rustright", "cargo", "test", "--locked", "--manifest-path", "src-tauri/qa-e2e/Cargo.toml", "--test", "pdf_edit", "--no-run", "--message-format=json"]
+executable = { role = "adapter", cargo_target = "pdf_edit" }
+sources = ["src-tauri/qa-e2e/tests/pdf_edit.rs", "src-tauri/qa-e2e/tests/common/**", "src-tauri/qa-e2e/Cargo.toml", "src-tauri/qa-e2e/Cargo.lock"]
+
+[[bridge]]
+app = "viewright-pdf_edit"
+binary = "pdf_edit"
+sources = ["src-tauri/qa-e2e/tests/pdf_edit.rs"]
+removal_date = "2027-01-01"
+
+[[journey]]
+id = "VR-pdf_edit"
+title = "ViewRight pdf edit installed workflow"
+platforms = ["macos", "windows"]
+surface = "installed"
+runner = "adapter"
+adapter = "viewright-pdf_edit"
+entry = "src-tauri/qa-e2e/tests/pdf_edit.rs"
+tier = "fast"
+release_critical = true
+tokens = ["gui-session", "clipboard", "credentials"]
+
+[[adapter]]
+name = "viewright-shell"
+build = ["rustright", "cargo", "test", "--locked", "--manifest-path", "src-tauri/qa-e2e/Cargo.toml", "--test", "shell", "--no-run", "--message-format=json"]
+executable = { role = "adapter", cargo_target = "shell" }
+sources = ["src-tauri/qa-e2e/tests/shell.rs", "src-tauri/qa-e2e/tests/common/**", "src-tauri/qa-e2e/Cargo.toml", "src-tauri/qa-e2e/Cargo.lock"]
+
+[[bridge]]
+app = "viewright-shell"
+binary = "shell"
+sources = ["src-tauri/qa-e2e/tests/shell.rs"]
+removal_date = "2027-01-01"
+
+[[journey]]
+id = "VR-shell"
+title = "ViewRight shell installed workflow"
+platforms = ["macos", "windows"]
+surface = "installed"
+runner = "adapter"
+adapter = "viewright-shell"
+entry = "src-tauri/qa-e2e/tests/shell.rs"
+tier = "fast"
+release_critical = true
+tokens = ["gui-session", "clipboard", "credentials"]
+
+[[adapter]]
+name = "viewright-sidebar_tabs"
+build = ["rustright", "cargo", "test", "--locked", "--manifest-path", "src-tauri/qa-e2e/Cargo.toml", "--test", "sidebar_tabs", "--no-run", "--message-format=json"]
+executable = { role = "adapter", cargo_target = "sidebar_tabs" }
+sources = ["src-tauri/qa-e2e/tests/sidebar_tabs.rs", "src-tauri/qa-e2e/tests/common/**", "src-tauri/qa-e2e/Cargo.toml", "src-tauri/qa-e2e/Cargo.lock"]
+
+[[bridge]]
+app = "viewright-sidebar_tabs"
+binary = "sidebar_tabs"
+sources = ["src-tauri/qa-e2e/tests/sidebar_tabs.rs"]
+removal_date = "2027-01-01"
+
+[[journey]]
+id = "VR-sidebar_tabs"
+title = "ViewRight sidebar tabs installed workflow"
+platforms = ["macos", "windows"]
+surface = "installed"
+runner = "adapter"
+adapter = "viewright-sidebar_tabs"
+entry = "src-tauri/qa-e2e/tests/sidebar_tabs.rs"
+tier = "fast"
+release_critical = true
+tokens = ["gui-session", "clipboard", "credentials"]

@@ -2,7 +2,7 @@
 # rightkit-qa snapshots/restores the owner's state before any journey starts.
 app = "viewright"
 app_root = "."
-scenarios = ["src-tauri/qa-e2e/tests"]
+scenarios = ["qa/installed"]
 default_tier = "fast"
 
 [ui]
@@ -19,12 +19,10 @@ env_keys = ["RIGHTKIT_QA_OPEN"]
 
 [snapshot]
 app_name = "ViewRight"
+user_defaults_domains = ["app.viewright"]
 flat = false
 include_cache = false
 extra_paths = [
-  "~/Library/Application Support/Orthic Labs/ViewRight/",
-  "~/AppData/Local/Orthic Labs/ViewRight/",
-  "~/Library/Preferences/app.viewright.plist",
   "~/Library/WebKit/app.viewright/",
 ]
 process_names = ["viewright", "ViewRight"]

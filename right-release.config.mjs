@@ -144,7 +144,7 @@ export default {
     ],
   },
   qa: {
-    version: "0.10.27",
+    version: "0.10.28",
     config: "rightkit-qa.toml",
     checks: { "smoke.launch": ["app.launch"], journey: ["journey.*"] },
     installed: process.platform === "win32"
@@ -157,7 +157,6 @@ export default {
     },
     journeys: {
       manifest: "journeys.toml",
-      args: { installed: ["--platform", process.platform === "win32" ? "windows" : "macos"] },
     },
   },
   targets: {
