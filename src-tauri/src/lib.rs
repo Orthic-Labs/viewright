@@ -259,10 +259,12 @@ pub fn run() {
                 })
         })
         .product_command("viewright.stage_board", |_app, args| {
-            let raw = args.as_str().ok_or_else(|| rightkit_control::CommandError {
-                code: "invalid_args",
-                message: "stage_board expects a JSON string".into(),
-            })?;
+            let raw = args
+                .as_str()
+                .ok_or_else(|| rightkit_control::CommandError {
+                    code: "invalid_args",
+                    message: "stage_board expects a JSON string".into(),
+                })?;
             commands::qa_stage_board(raw)
                 .map(serde_json::Value::String)
                 .map_err(|message| rightkit_control::CommandError {
