@@ -9,12 +9,7 @@
   "packageManager": "pnpm@12.29.0",
   "type": "module",
   "scripts": {
-    "dev": "rightkit-host-gate --to dev --platform win",
-    "build": "rightkit-host-gate --to compile",
-    "test": "vitest run --passWithNoTests",
-    "package": "rightkit-host-gate --to package --platform win",
-    "qualify": "rightkit-host-gate --to qualify --platform win",
-    "release": "rightkit-host-gate --to release --platform win"
+    "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
     "@codemirror/autocomplete": "6.20.4",
@@ -92,7 +87,7 @@
     "@biomejs/biome": "2.6.3",
     "@rightkit/qa": "0.7.0",
     "@rightkit/qa-chrome": "0.1.12",
-    "@rightkit/release": "0.6.100",
+    "@rightkit/release": "0.6.120-rc.11",
     "@tailwindcss/vite": "^4.3.3",
     "@tauri-apps/cli": "2.12.4",
     "@testing-library/dom": "^10.4.2",
