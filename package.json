@@ -9,6 +9,8 @@
   "packageManager": "pnpm@12.29.0",
   "type": "module",
   "scripts": {
+    "release:truth": "node scripts/check-release-truth.mjs",
+    "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {

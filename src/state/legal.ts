@@ -7,6 +7,7 @@ import {
 } from "@rightkit/legal/browser";
 import { manifestGateDocuments } from "@rightkit/legal-ui";
 import type {
+  HistoricalLegalReceipt,
   LegalAcceptanceRecord,
   SettingsBackend,
   SettingsSnapshot,
@@ -64,10 +65,11 @@ export const LEGAL_ABOUT_LINKS = manifestGateDocuments(legalManifest, {
  *  by scripts/sync-legal-acceptance-contract.mjs) and the time is a canonical UTC instant. The
  *  native service filters the same way; this is the renderer's own check of what it was told. */
 export function legalRecordCurrent(
-  record: LegalAcceptanceRecord | null | undefined,
+  record: LegalAcceptanceRecord | HistoricalLegalReceipt | null | undefined,
 ): record is LegalAcceptanceRecord {
   return (
     !!record &&
+    !("current" in record) &&
     record.version === REQUIRED_LEGAL_ACCEPTANCE_VERSION &&
     record.documentsHash === LEGAL_MATERIAL_SHA256 &&
     isCanonicalUtcTimestamp(record.acceptedAt)
