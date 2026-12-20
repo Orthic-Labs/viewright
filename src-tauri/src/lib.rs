@@ -250,7 +250,7 @@ pub fn run() {
     builder = builder.plugin(rightkit_control::builder::<tauri::Wry>("viewright").build());
     if rightkit_control::owner_session().is_some_and(|session| session.hidden) {
         builder = builder.plugin(
-            tauri::plugin::Builder::new("viewright-hidden")
+            tauri::plugin::Builder::<tauri::Wry>::new("viewright-hidden")
                 .js_init_script("Object.defineProperty(window, '__viewrightHidden', {value:true})")
                 .build(),
         );
