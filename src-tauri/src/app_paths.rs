@@ -63,7 +63,6 @@ struct Storage {
     /// The home folder of an isolated run (resolved once in `prepare`), `None` when the user's real
     /// home applies.
     home: Option<PathBuf>,
-    mode: &'static mode::Mode,
 }
 
 static STORAGE: OnceLock<Result<Storage, StorageError>> = OnceLock::new();
@@ -123,7 +122,6 @@ fn resolve_storage() -> Result<Storage, StorageError> {
         _suite: suite,
         root,
         home: None,
-        mode,
     })
 }
 
