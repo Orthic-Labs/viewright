@@ -45,6 +45,8 @@ export default {
   buildInputs: {
     include: [
       "right-release.config.mjs",
+      "rightkit-qa.toml",
+      "journeys.toml",
       "package.json",
       "pnpm-lock.yaml",
       "pnpm-workspace.yaml",
@@ -140,6 +142,23 @@ export default {
     suites: [
       { name: "checkout-http", node: "scripts/qa-functions-consolidation.mjs" },
     ],
+  },
+  qa: {
+    version: "0.10.27",
+    config: "rightkit-qa.toml",
+    checks: { "smoke.launch": ["app.launch"], journey: ["journey.*"] },
+    installed: process.platform === "win32"
+      ? { installDir: path.join(process.env.LOCALAPPDATA || "", "ViewRight") }
+      : { payloadCopy: { macExecutable: "Contents/MacOS/viewright" } },
+    args: {
+      installed: process.platform === "win32"
+        ? ["--ui-binary", "{installedApp}"]
+        : ["--ui-binary", "{installedApp}/Contents/MacOS/viewright"],
+    },
+    journeys: {
+      manifest: "journeys.toml",
+      args: { installed: ["--platform", process.platform === "win32" ? "windows" : "macos"] },
+    },
   },
   targets: {
     mac: {
