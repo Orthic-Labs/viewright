@@ -224,8 +224,7 @@ pub fn launch_before_legal_gate(
         startup_timeout: Duration::from_secs(120),
         label: "ViewRight".into(),
     };
-    let ctl =
-        control::launch(&spec, ws, sc.tracker()).expect("launch installed ViewRight");
+    let ctl = control::launch(&spec, ws, sc.tracker()).expect("launch installed ViewRight");
     let _ = ctl.record_page_errors();
     if std::env::var_os("VIEWRIGHT_QA_NO_VIEWPORT").is_none() {
         let _ = ctl.set_viewport(1440, viewport_height);

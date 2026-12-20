@@ -253,7 +253,10 @@ pub fn run() {
         .product_command("viewright.traffic_lights", |app, _| {
             traffic_lights::qa_button_frames(app)
                 .map(serde_json::Value::String)
-                .map_err(|message| rightkit_control::CommandError { code: "failed", message })
+                .map_err(|message| rightkit_control::CommandError {
+                    code: "failed",
+                    message,
+                })
         })
         .product_command("viewright.stage_board", |_app, args| {
             let raw = args.as_str().ok_or_else(|| rightkit_control::CommandError {
