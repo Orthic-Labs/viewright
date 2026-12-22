@@ -19,6 +19,12 @@ Sample files (all three are generated ZIP packages; nothing is built by hand, th
 
 The package byte sizes are not measured.
 
+## Typing in a file that opened for reading
+| Step | Do | Expected |
+|---|---|---|
+| 1 | Open `docs/ledger.docx`. Press `Edit`. Click inside the first line and type `ZQ` | `ZQ` shows at the cursor and the tab is marked as changed |
+| 2 | Press `Cmd+S` or `Ctrl+S`, then `Done`, and type again | The file holds `ZQ`. After `Done` nothing is typed |
+
 ## 1. DOCX find, replace and replace all on the paged surface, saved and reopened with the change
 
 | Step | Do | Expected |

@@ -62,6 +62,11 @@ All notable ViewRight release changes are recorded here. The project follows the
 - Editing a PDF is marked Experimental, as editing a Word file is.
 - An edited picture that is too large to save says how large it is and what the
   limit is.
+- Typing in a Word document works after pressing Edit.
+- Pictures stored next to a Markdown file show on the page. A picture that
+  cannot be found says so.
+- When a file with unsaved edits was moved or deleted, ViewRight says so and
+  offers Save as.
 - An HTML page that froze the app no longer freezes the next launch: it opens
   with scripts off.
 - Find in PDFs finds words drawn in pieces, marks every match, and accepts

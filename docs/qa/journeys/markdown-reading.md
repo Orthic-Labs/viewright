@@ -35,6 +35,13 @@ To set a slider to its end value, click the slider once to focus it, then press 
 | 15 | Look at the `read.md` tab | No dirty dot is shown on the tab. |
 | 16 | Open `docs/read.md` outside ViewRight and compare it with the fixture | The file is byte-identical to `markdown-reading/read.md` (74 bytes). |
 
+## 2. Pictures next to the file show, a missing one says so
+Setup: a folder with `pics.md`, `img/logo.png` and `space name.png`. The document has the lines `Inline ![logo](img/logo.png) here.`, `![spaced](<space name.png>)` and `![missing one](nope.png)`.
+| Step | Do | Expected |
+|---|---|---|
+| 1 | Open `pics.md` | The logo shows inside its line at its own size, up to the width of the text. The second picture shows too |
+| 2 | Look at the third picture | A small box reads `Picture not found: missing one` |
+
 ## Not observable from outside
 - Step 1 and step 8, the CSS variables `--md-measure`, `--md-size` and `--md-leading` on the document root are empty on a fresh install and set to `480px`, `28px` and `1.2` after step 6 (`markdown_reading.rs:52-54`, `:132-146`, `:179-184`). Only their visible effect can be checked.
 - Step 8, the computed line height must be the font size times the spacing within 0.6 px, that is 33.6 px (`markdown_reading.rs:195-205`). A person cannot measure a 0.6 px tolerance by eye. Visible proxy: the line pitch looks like 1.2 times the 28 px text.

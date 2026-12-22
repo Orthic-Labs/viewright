@@ -67,7 +67,7 @@
       "role": "third_party_notices",
       "title": "ViewRight Third-Party Notices",
       "version": "1.0",
-      "sha256": "9363be878c5f8fb2607c80a752b80679973c1f92afb2aa2845722e18cb4439a5",
+      "sha256": "89e85586f5f1b2b4eb1ca1d60ea3fdaef8299aca857d3454a376372b762825fa",
       "path": "THIRD_PARTY_NOTICES.md",
       "publicUrl": "https://viewright.cc/legal/third-party/",
       "treatment": "notice",

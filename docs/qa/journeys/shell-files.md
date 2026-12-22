@@ -32,6 +32,12 @@ Setup: the file is refused by the file system. Mac: remove write permission from
 | 4 | Choose "Keep my changes", then save. | The file reads `first line MINE`. |
 | 5 | Repeat steps 1 and 2 with a new file and choose "Reload from disk". | The page shows `THEIRS` and the unsaved-changes dot is gone. |
 | 6 | Repeat steps 1 to 5 with a `.txt` file. | The same results. |
+### A file that was moved or deleted
+| Step | Do | Expected |
+|---|---|---|
+| 1 | Open a Markdown file, edit a word, and rename the file in Finder or Explorer | A dialog `File not found` says the edits are safe in the tab and offers `Keep editing` and `Save as…`. It does not offer to reload |
+| 2 | Press `Keep editing` | The edit is still in the tab |
+
 ## 3. Stopping the app during a save leaves a whole file
 | Step | Do | Expected |
 |---|---|---|

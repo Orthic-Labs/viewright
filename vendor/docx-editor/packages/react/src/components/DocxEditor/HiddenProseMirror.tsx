@@ -269,6 +269,7 @@ const HiddenProseMirrorComponent = forwardRef<HiddenProseMirrorRef, HiddenProseM
     const hostRef = useRef<HTMLDivElement>(null);
     const viewRef = useRef<EditorView | null>(null);
     const documentRef = useRef<Document | null>(document);
+    const readOnlyRef = useRef(readOnly);
     const isDestroyingRef = useRef(false);
     // Track the document identity to detect truly external changes
     // vs changes that originated from editing (which get passed back through props)
@@ -293,6 +294,8 @@ const HiddenProseMirrorComponent = forwardRef<HiddenProseMirrorRef, HiddenProseM
 
     // Keep document ref in sync
     documentRef.current = document;
+    // The view is created once, so it reads the current mode from a ref.
+    readOnlyRef.current = readOnly;
 
     // Generate a stable document identity from metadata.
     // Used by both createView() and the document-change effect to track identity.
@@ -317,7 +320,7 @@ const HiddenProseMirrorComponent = forwardRef<HiddenProseMirrorRef, HiddenProseM
 
       const editorProps: DirectEditorProps = {
         state: initialState,
-        editable: () => !readOnly,
+        editable: () => !readOnlyRef.current,
         // Keeps `overflow-anchor` on the PM root across outer-deco sync (prosemirror#933).
         attributes: {
           style: 'overflow-anchor: none',
@@ -394,7 +397,6 @@ const HiddenProseMirrorComponent = forwardRef<HiddenProseMirrorRef, HiddenProseM
       styles,
       externalPlugins,
       extensionManager,
-      readOnly,
       // Callbacks removed from dependencies - accessed via refs
     ]);
 
@@ -452,7 +454,9 @@ const HiddenProseMirrorComponent = forwardRef<HiddenProseMirrorRef, HiddenProseM
     // Update editable state
     useEffect(() => {
       if (!viewRef.current) return;
-      // EditorView will call editable() on each check, so we don't need to update
+      // ProseMirror re-reads `editable`, and updates contenteditable, only when its props or state
+      // change. A host that opens a document for reading switches to editing later.
+      viewRef.current.setProps({ editable: () => !readOnlyRef.current });
     }, [readOnly]);
 
     // ========================================================================
