@@ -1,5 +1,5 @@
 # HTML browsing: subresources and Find across a document switch
-Covers: #220, #232 · Platforms: Mac, Windows
+Covers: #220, #232, #330, #151 · Platforms: Mac, Windows
 Sample files: docs/qa/fixtures/html-browse/1-subresources/page.html; docs/qa/fixtures/html-browse/1-subresources/style.css; pic.png (1x1 PNG, 70 bytes, 8-bit RGBA; not created here, see below); docs/qa/fixtures/html-browse/2-document-switch/page.html; docs/qa/fixtures/html-browse/2-document-switch/other.html
 
 Sample file pic.png: a valid 1x1 PNG of 70 bytes, 8-bit RGBA (IHDR colour type 6). Its exact bytes are the array at `src-tauri/qa-e2e/tests/html_browse.rs:79-85`. Source: `src-tauri/qa-e2e/tests/html_browse.rs:79`. Use any 1x1 PNG of that size and type; the check reads only that the image decodes.
@@ -28,6 +28,16 @@ Setup for both journeys: the QA home folder is a scratch folder. Create `docs/` 
 | 7 | Replace the Find text with `Static paragraph alpha` | Status reads exactly "No matches". The old page's text is not found in the new document |
 | 8 | Compare `docs/page.html` with the fixture `2-document-switch/page.html` | Byte-identical |
 | 9 | Press Escape | The Find bar closes |
+
+## 3. A page's own script cannot open a file (#330, #151)
+
+| Step | Do | Expected |
+|---|---|---|
+| 1 | Copy `docs/qa/fixtures/html-browse/3-page-script/page.html` into `docs/` and `outside.txt` into a separate scratch folder. In the copied page replace `TARGET_PATH` with the full path of `outside.txt` (on Windows write each `\\` twice) | The page names the real path of `outside.txt` |
+| 2 | Open `docs/page.html` with File > Open and keep scripts on | The Interactive frame shows "Page script page" |
+| 3 | Press Cmd+F (Ctrl+F on Windows) and type `CHECK-OK-330` in `[aria-label="Find text"]` | Status reads "Match 1 of N" within 10 s. "No matches", or `CHECK-FAIL-330` on the page, is a FAIL |
+| 4 | Look at the tabs, then at Recents | No tab and no recent entry for `outside.txt`. No question appeared |
+| 5 | Copy the path of `outside.txt`, click the app outside the page and paste it with the app's own open-from-clipboard | `outside.txt` opens in a tab: the user can still open a path, only the page cannot |
 
 ## Not observable from outside
 - The sheet-linked check (`sheet.href` contains `style.css`, computed colour and size, image `naturalWidth > 0`) runs inside the page. Only its result shows, as CHECK-OK-220 in step 4 of journey 1 (`src-tauri/qa-e2e/tests/html_browse.rs:70-73`). The separate values are not readable.

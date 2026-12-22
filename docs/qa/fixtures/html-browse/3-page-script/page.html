@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Page script</title></head>
+<body>
+<h1>Page script page</h1>
+<p id="out">checking</p>
+<script>
+  // The tester replaces TARGET_PATH with the full path of outside.txt.
+  const target = "TARGET_PATH";
+  const out = document.getElementById("out");
+  const bridges = [() => window.__TAURI_INTERNALS__, () => window.parent.__TAURI_INTERNALS__];
+  (async () => {
+    for (const bridge of bridges) {
+      try {
+        const opened = await bridge().invoke("open_linked_document", { target, from: null });
+        if (opened) { out.textContent = "CHECK-FAIL-330"; return; }
+      } catch {
+        // Refused, or no bridge to call: both are the expected result.
+      }
+    }
+    out.textContent = "CHECK-OK-330";
+  })();
+</script>
+</body>
+</html>

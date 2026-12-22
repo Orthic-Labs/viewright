@@ -123,8 +123,6 @@ fn open_linked_document_impl(
     broker: &PathBroker,
     from: Option<String>,
     target: String,
-    null_origin: bool,
-    confirm: impl FnOnce(&std::path::Path) -> bool,
 ) -> Result<Option<String>, ViewRightError> {
     let target_path = crate::path_broker::normalize_existing_file(&target).map_err(broker_error)?;
     if !super::html_assets::is_safe_relative_document_link(&target_path) {
@@ -150,50 +148,37 @@ fn open_linked_document_impl(
             ));
         }
     }
-    if null_origin && !confirm(&target_path) {
-        return Err(ViewRightError::BrokerDenied(
-            "the user declined to open the linked document".into(),
-        ));
-    }
     broker
         .grant_normalized(target_path)
         .map(Some)
         .map_err(broker_error)
 }
 
-/// True when the IPC request was issued from an opaque origin (`Origin: null`), which is what a
-/// `sandbox="allow-scripts"` preview iframe without `allow-same-origin` sends.
-fn is_null_origin(headers: &tauri::http::HeaderMap) -> bool {
-    headers
+/// Refuses a call issued from an opaque origin (`Origin: null`), which is what a page in the
+/// `sandbox="allow-scripts"` preview iframe sends. Only the app's own window opens files by path;
+/// links in a page reach the app by `postMessage` and stay inside the document's folder.
+fn refuse_page_script(headers: &tauri::http::HeaderMap) -> Result<(), ViewRightError> {
+    let from_page = headers
         .get("origin")
         .and_then(|v| v.to_str().ok())
-        .is_some_and(|v| v.trim().eq_ignore_ascii_case("null"))
+        .is_some_and(|v| v.trim().eq_ignore_ascii_case("null"));
+    if from_page {
+        return Err(ViewRightError::BrokerDenied(
+            "a page in the preview cannot open files".into(),
+        ));
+    }
+    Ok(())
 }
 
 #[tauri::command]
 pub async fn open_linked_document(
-    app: AppHandle,
     request: tauri::ipc::Request<'_>,
     broker: State<'_, PathBroker>,
     from: Option<String>,
     target: String,
 ) -> Result<Option<String>, ViewRightError> {
-    let null_origin = is_null_origin(request.headers());
-    // Async commands run off the main thread, so the blocking native confirm cannot deadlock IPC.
-    open_linked_document_impl(&broker, from, target, null_origin, |path| {
-        app.dialog()
-            .message(format!(
-                "A page in the preview wants ViewRight to open this file:\n\n{}\n\nOnly continue if you expected this.",
-                path.display()
-            ))
-            .title("Open linked document?")
-            .kind(tauri_plugin_dialog::MessageDialogKind::Warning)
-            .buttons(tauri_plugin_dialog::MessageDialogButtons::OkCancelCustom(
-                "Open".into(),
-                "Cancel".into(),
-            ))
-            .blocking_show()
-    })
+    refuse_page_script(request.headers())?;
+    open_linked_document_impl(&broker, from, target)
 }
 
 /// Re-grant a path that was just written by `write_document`/`write_document_base64` (save-as,
