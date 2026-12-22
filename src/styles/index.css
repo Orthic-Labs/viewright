@@ -210,6 +210,14 @@ body {
   box-shadow: 0 0 0 2px var(--copper);
 }
 
+/* Forced colors drop box-shadow, so the focus ring needs a real outline there. */
+@media (forced-colors: active) {
+  :where(button, [role="button"], a[href], input, select, textarea):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
 /* App chrome is a distinct frame around the document surface. This keeps the sidebar,
    titlebar, document action bar, and status bar visually unified without forcing document text to
    use chrome colors. */
@@ -1215,6 +1223,13 @@ html[data-vr-keyboard] .vr-skip-link:focus-visible {
 
 .vr-focus:focus-visible {
   box-shadow: 0 0 0 2px var(--copper);
+}
+
+@media (forced-colors: active) {
+  .vr-focus:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
 }
 
 /* Floating capsule — the shared frosted-glass idiom for every floating control: toolbar pill

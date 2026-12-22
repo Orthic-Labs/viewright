@@ -1,5 +1,11 @@
-import { useCallback, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
-import { isMarkdownFormat } from "../documents/capabilities";
+import {
+  useCallback,
+  useRef,
+  type Dispatch,
+  type MutableRefObject,
+  type SetStateAction,
+} from "react";
+import { capabilitiesFor, isMarkdownFormat } from "../documents/capabilities";
 import {
   isUnsupportedBinary,
   type LoadedDocument,
@@ -75,6 +81,8 @@ export function useDocumentLoader({
   clearImageDirty,
   withTabKey,
 }: DocumentLoaderDeps) {
+  const openDocsRef = useRef(openDocs);
+  openDocsRef.current = openDocs;
   const activate = useCallback(
     async (path: string) => {
       // Pure state change. Every open file is watched (App's watch effect re-arms on the open set), so an
@@ -109,10 +117,11 @@ export function useDocumentLoader({
           const docs = existing ? prev.map((d) => (d.path === path ? next : d)) : [...prev, next];
           return opts.arrange ? opts.arrange(docs) : docs;
         });
-        // Notepad-style restore for file-backed txt: if the user left unsaved edits last session and
+        // Notepad-style restore for file-backed text (txt, md, mdx, html — the formats whose edits are
+        // drafted in useDocumentCreation): if the user left unsaved edits last session and
         // the file hasn't changed on disk since, silently restore the in-progress text. If the file
         // changed on disk (base mismatch), the draft is stale — discard it so the user sees fresh disk.
-        if (loaded.format === "txt") {
+        if (capabilitiesFor(loaded.format).canReplace) {
           const draft = readFileDraft(path);
           if (draft) {
             if (draft.base === loaded.content && draft.text !== loaded.content) {
@@ -294,12 +303,13 @@ export function useDocumentLoader({
   const openImageSibling = useCallback(
     async (currentPath: string, targetPath: string) => {
       if (targetPath === currentPath) return;
-      const cur = openDocs.find((d) => d.path === currentPath);
+      // The router can hold a stale copy of this callback, so read the live tab list at call time.
+      const cur = openDocsRef.current.find((d) => d.path === currentPath);
       if (cur && isDirty(cur)) {
         await open(targetPath);
         return;
       }
-      if (openDocs.some((d) => d.path === targetPath)) {
+      if (openDocsRef.current.some((d) => d.path === targetPath)) {
         await activate(targetPath);
         return;
       }
@@ -322,7 +332,6 @@ export function useDocumentLoader({
       }
     },
     [
-      openDocs,
       isDirty,
       open,
       activate,

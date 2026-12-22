@@ -210,10 +210,7 @@ export async function checkForUpdate(
 
   const result = outcome.value;
   if (outcome.source === "last-known-good") {
-    if (result.state === "current") {
-      applyCached(result, setLatestVersion, setUpdateState, setLatestTier);
-      return "current";
-    }
+    // The live check failed, so a stored result is not a check that ran now: ask the public release status.
     return checkPublicReleaseFallback(setLatestVersion, setUpdateState, setLatestTier);
   }
   if (outcome.source === "cache" && (result.state === "current" || result.state === "available-external")) {
@@ -325,6 +322,8 @@ export async function installPendingUpdate(
   // renderer_error in the diagnostics export (durable). On a patch, also stage the public installer
   // URL so the user can recover via a manual download.
   if (tier === "patch") pendingExternalUpdateUrl = publicInstallerUrl();
+  // Keep the handle so Install can retry; the native host refuses a handle it has already consumed.
+  pendingUpdate = { handleId, tier };
   setInstallError?.(failure);
   logError("update:install-failed");
   setUpdateState("install-failed");

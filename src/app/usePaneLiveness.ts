@@ -95,6 +95,9 @@ export function usePaneLiveness({
   // stable across unrelated renders and the after-paint reconciliation below cannot loop.
   const savedWarmOrder = useRef<readonly string[]>(loadTabWarmOrder());
   const restoreStarted = useRef(false);
+  // Read by the warm-up walk at restore end, so openDocs changes during the walk don't cancel it.
+  const openDocsRef = useRef(openDocs);
+  openDocsRef.current = openDocs;
   const [warmOrderReady, setWarmOrderReady] = useState(false);
   const [recentPaths, setRecentPaths] = useState<readonly string[]>(() => []);
   useEffect(() => {
@@ -117,7 +120,7 @@ export function usePaneLiveness({
     restoreStarted.current = false;
     setWarmOrderReady(true);
     const queue = restoredTabWarmOrder(
-      openDocs.map((doc) => doc.path),
+      openDocsRef.current.map((doc) => doc.path),
       activePath,
       savedWarmOrder.current,
     );
@@ -131,7 +134,7 @@ export function usePaneLiveness({
     };
     timer = window.setTimeout(warmNext, 250);
     return () => window.clearTimeout(timer);
-  }, [activePath, openDocs, restoringSession]);
+  }, [activePath, restoringSession]);
   useEffect(() => {
     if (!warmOrderReady) return;
     saveTabWarmOrder(recentPaths);

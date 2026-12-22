@@ -357,11 +357,17 @@ export function useDocumentWatcher({
     setConfirmClose(null);
   }, [confirmClose, doClose, setConfirmClose, blockDrafts]);
 
+  // `clean` is the tab as it looked when the caller judged it clean. Keystrokes typed while the read
+  // is in flight are newer than disk, so they go to the conflict prompt instead of being replaced.
   const applyReload = useCallback(
-    (path: string) => {
+    (path: string, clean?: LoadedDocument) => {
       if (isWebTabKey(path)) return;
       void readDocument(path)
         .then((loaded) => {
+          if (clean && isDirty(clean)) {
+            setConflict(path);
+            return;
+          }
           if (loaded.fingerprint) fingerprints.current.set(path, loaded.fingerprint);
           setOpenDocs((prev) =>
             prev.map((d) => (d.path === path ? withTabKey(loaded, d.tabKey) : d)),
@@ -387,7 +393,7 @@ export function useDocumentWatcher({
           toast("Couldn't reload the changed file on disk", "info");
         });
     },
-    [writeEdits, setOpenDocs, fingerprints, withTabKey, blockDrafts],
+    [writeEdits, setOpenDocs, fingerprints, withTabKey, blockDrafts, isDirty, setConflict],
   );
 
   const reload = useCallback(
@@ -424,7 +430,7 @@ export function useDocumentWatcher({
                 );
           }
           if (isDirty(doc)) setConflict(p);
-          else applyReload(p);
+          else applyReload(p, doc);
         } else {
           // Sub-page path: also mark any draft for that page stale before the session decides
           // between conflict vs silent refresh (reloadHtmlSubpage handles the buffer but not drafts).

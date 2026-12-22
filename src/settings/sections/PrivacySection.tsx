@@ -6,6 +6,7 @@ import { SettingsGroup } from "@rightkit/settings-ui";
 import { DIALOG_SLOTS, cancelAction, dangerAction } from "../../app/chrome";
 import { purgeUserPaths } from "../../state/tauriBridge";
 import { clearAllDiagnostics, collectDiagnosticsText } from "../../state/diagnostics";
+import { clearRecentUrls } from "../../state/recentUrls";
 import { useSettings } from "../settings";
 import { onOff } from "./onOff";
 import { writeClipboardText } from "../../state/tauriBridge";
@@ -21,6 +22,7 @@ export function PrivacySection({ onHistoryPurged }: { onHistoryPurged?: () => vo
     try {
       await drainSessionSaves();
       await purgeUserPaths();
+      clearRecentUrls();
       onHistoryPurged?.();
       toast("History cleared", "success");
     } catch {

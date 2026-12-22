@@ -27,6 +27,7 @@ import type { LoadedDocument } from "../../documents/types";
 import { isUntitled } from "../../documents/types";
 import { FileTypeIcon } from "../../documents/FileTypeIcon";
 import { shortcutLabel, isMac } from "../../platform";
+import { scrollBehaviorForMotion } from "../../state/motion";
 import { LiveTitle } from "../LiveTitle";
 import { useTabDirty } from "./useTabDirty";
 import { DocumentMenu } from "../sidebar/SidebarDocumentMenu";
@@ -625,6 +626,7 @@ function TabImpl({
       <button
         type="button"
         data-vr-tab-action
+        tabIndex={-1}
         className="vr-tab-x vr-press vr-focus"
         aria-label={`Close ${title}`}
         title="Close"
@@ -669,5 +671,8 @@ function revealTab(scroller: HTMLElement | null, tab: HTMLElement | null | undef
 /** Page the strip by most of its visible width (the ‹ › buttons shown while tabs overflow). */
 function scrollStrip(el: HTMLElement | null, direction: -1 | 1) {
   if (!el) return;
-  el.scrollBy({ left: direction * Math.max(120, el.clientWidth * 0.7), behavior: "smooth" });
+  el.scrollBy({
+    left: direction * Math.max(120, el.clientWidth * 0.7),
+    behavior: scrollBehaviorForMotion(),
+  });
 }

@@ -344,6 +344,7 @@ const TreeRow = memo(function TreeRow({
       aria-label={node.name}
       aria-description={open ? "Open in a tab" : undefined}
       aria-expanded={expandable ? expanded : undefined}
+      aria-level={depth + 1}
       aria-selected={selected}
       aria-disabled={unsupported || undefined}
       data-vr-tree-path={node.path}
@@ -594,7 +595,8 @@ export function ExplorerTree({
         const state = cur.getAttribute("aria-expanded");
         const path = cur.dataset.vrTreePath;
         if (state === "false" && path) tree.expandDir(path);
-        else if (state === "true") focusItem(items[idx + 1]);
+        else if (state === "true" && path)
+          focusItem(items.find((el) => el.dataset.vrParent === path));
         break;
       }
       case "ArrowLeft": {

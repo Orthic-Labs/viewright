@@ -12,6 +12,7 @@ import type {
   SettingsSnapshot,
   SettingsValues,
 } from "@rightkit/onboarding";
+import { logError } from "./diagnostics";
 
 export const REQUIRED_LEGAL_ACCEPTANCE_VERSION = legalContract.acceptanceVersion;
 export const LEGAL_MATERIAL_SHA256 = legalContract.materialSha256;
@@ -85,7 +86,17 @@ export function createOnboardingSettingsBackend(): SettingsBackend {
   let revision = 0;
   const read = (): SettingsValues => {
     const raw = localStorage.getItem(ONBOARDING_STORE_KEY);
-    return raw ? (JSON.parse(raw) as SettingsValues) : {};
+    if (!raw) return {};
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      logError("onboarding:progress-unreadable");
+      return {};
+    }
+    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+      ? (parsed as SettingsValues)
+      : {};
   };
   const snapshot = (values: SettingsValues): SettingsSnapshot => ({ values, revision });
   return {

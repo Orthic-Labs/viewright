@@ -3,6 +3,7 @@ import { toast, useDismiss } from "@rightkit/platform-ui/headless";
 import { shortcutLabel } from "../platform";
 import type { LoadedDocument } from "../documents/types";
 import type { createBlockDraftRegistry } from "./blockDrafts";
+import { findEscapeEvents } from "./FindBar";
 import { resolveDocumentDrafts } from "./draftResolution";
 
 type Registry = ReturnType<typeof createBlockDraftRegistry>;
@@ -52,14 +53,22 @@ export function useDistractionFree({
   // Bubble phase on the window, like the handler it replaces, so an overlay or modal that takes
   // Escape in the capture phase keeps its own Escape.
   const windowTarget = useRef<EventTarget | null>(typeof window === "undefined" ? null : window);
-  useDismiss(() => setDistractionFree(false), {
-    enabled: distractionFree && !overlayOpen,
-    escapeTarget: windowTarget,
-    outside: false,
-    preventDefault: true,
-    stopPropagation: false,
-    imeGuard: false,
-  });
+  // An open find bar owns Escape: it closes find, and this exit waits for the next Escape. The find
+  // bar's listener may run before or after this one, so check both its claimed event and its DOM.
+  useDismiss(
+    (_reason, event) => {
+      if (findEscapeEvents.has(event) || document.querySelector("[data-vr-find-placement]")) return;
+      setDistractionFree(false);
+    },
+    {
+      enabled: distractionFree && !overlayOpen,
+      escapeTarget: windowTarget,
+      outside: false,
+      preventDefault: true,
+      stopPropagation: false,
+      imeGuard: false,
+    },
+  );
 
   const onDone = async () => {
     const path = active?.path;

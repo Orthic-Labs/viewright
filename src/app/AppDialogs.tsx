@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import {
   QuitConfirm,
   CloseConfirm,
@@ -7,12 +8,22 @@ import {
   OpenUrlDialog,
   AppErrorNotice,
 } from "./chrome";
-import { CommandPalette, type PaletteItem } from "./CommandPalette";
-import { ShortcutHelp } from "./ShortcutHelp";
-import { SettingsPanel } from "../settings/SettingsPanel";
+import type { PaletteItem } from "./CommandPalette";
 import { baseName } from "../documents/types";
 import type { LoadedDocument } from "../documents/types";
 import type { HtmlConfirmState, HtmlConflictState } from "./useHtmlSession";
+
+// These overlays render only when open, so their modules load on first use rather than in the
+// cold-start entry chunk.
+const SettingsPanel = lazy(() =>
+  import("../settings/SettingsPanel").then((m) => ({ default: m.SettingsPanel })),
+);
+const CommandPalette = lazy(() =>
+  import("./CommandPalette").then((m) => ({ default: m.CommandPalette })),
+);
+const ShortcutHelp = lazy(() =>
+  import("./ShortcutHelp").then((m) => ({ default: m.ShortcutHelp })),
+);
 
 // The modal/overlay cluster that used to live inline at the bottom of App.tsx: settings, command
 // palette, shortcut help, the open-url dialog, the error notice, and every confirm/reload dialog.
@@ -105,9 +116,13 @@ export function AppDialogs({
 }) {
   return (
     <>
-      {settingsOpen && <SettingsPanel onClose={onCloseSettings} onHistoryPurged={onHistoryPurged} />}
-      {paletteOpen && <CommandPalette items={paletteItems} onClose={onClosePalette} />}
-      {helpOpen && <ShortcutHelp onClose={onCloseHelp} />}
+      <Suspense fallback={null}>
+        {settingsOpen && (
+          <SettingsPanel onClose={onCloseSettings} onHistoryPurged={onHistoryPurged} />
+        )}
+        {paletteOpen && <CommandPalette items={paletteItems} onClose={onClosePalette} />}
+        {helpOpen && <ShortcutHelp onClose={onCloseHelp} />}
+      </Suspense>
       {openUrlDialog && <OpenUrlDialog onOpen={onOpenUrlSubmit} onCancel={onCloseOpenUrlDialog} />}
       {error && <AppErrorNotice message={error} onClose={onCloseError} />}
       {confirmClose && (
