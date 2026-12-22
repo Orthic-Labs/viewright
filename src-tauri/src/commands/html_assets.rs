@@ -1,3 +1,4 @@
+use std::io::Read as _;
 use std::sync::OnceLock;
 
 use base64::Engine as _;
@@ -307,12 +308,27 @@ fn resolve_sized_asset(
             "{noun} is not a file"
         )));
     }
-    if meta.len() > max_bytes {
+    check_capped_len(meta.len(), max_bytes, noun)?;
+    Ok((target, ext))
+}
+
+/// Opens a resolved asset for a read capped at `max_bytes + 1`. The stat in `resolve_sized_asset`
+/// runs earlier, so the file can grow or be replaced before the read; the caller checks the bytes
+/// it actually read with `check_capped_len`.
+fn open_capped(
+    target: &std::path::Path,
+    max_bytes: u64,
+) -> Result<std::io::Take<std::fs::File>, ViewRightError> {
+    Ok(std::fs::File::open(target)?.take(max_bytes.saturating_add(1)))
+}
+
+fn check_capped_len(len: u64, max_bytes: u64, noun: &str) -> Result<(), ViewRightError> {
+    if len > max_bytes {
         return Err(ViewRightError::DocumentTooLarge(format!(
             "{noun} exceeds the inline size limit"
         )));
     }
-    Ok((target, ext))
+    Ok(())
 }
 
 #[tauri::command]
@@ -341,7 +357,9 @@ pub async fn read_relative_asset(
             |ext| asset_mime(ext).is_some(),
         )?;
         let mime = asset_mime(&ext).unwrap_or("");
-        let bytes = std::fs::read(target)?;
+        let mut bytes = Vec::new();
+        open_capped(&target, MAX_ASSET_BYTES)?.read_to_end(&mut bytes)?;
+        check_capped_len(bytes.len() as u64, MAX_ASSET_BYTES, "asset")?;
         Ok(AssetData {
             mime: mime.to_string(),
             base64: base64::engine::general_purpose::STANDARD.encode(bytes),
@@ -376,7 +394,10 @@ pub async fn read_relative_script(
             "script",
             script_ext_allowed,
         )?;
-        std::fs::read_to_string(target).map_err(ViewRightError::from)
+        let mut text = String::new();
+        open_capped(&target, MAX_SCRIPT_BYTES)?.read_to_string(&mut text)?;
+        check_capped_len(text.len() as u64, MAX_SCRIPT_BYTES, "script")?;
+        Ok(text)
     })
     .await
     .map_err(|e| ViewRightError::Other(e.to_string()))?

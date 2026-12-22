@@ -601,7 +601,11 @@ fn brokered_native_drop_payload(
         1.0
     };
     NativeDropPayload {
-        paths: broker.grant_existing_files(paths),
+        paths: broker.grant_existing_files(
+            paths
+                .iter()
+                .filter(|path| rightkit_docs::files::is_openable_format(&path.to_string_lossy())),
+        ),
         position: NativeDropPosition {
             x: position.x / scale_factor,
             y: position.y / scale_factor,

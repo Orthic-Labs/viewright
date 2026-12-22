@@ -362,6 +362,13 @@ pub async fn commit_pdf_save(
         let started = std::time::Instant::now();
         let tokens = app.state::<PdfSaveTokenStore>();
         let broker = app.state::<PathBroker>();
+        // Check an explicit target before resolve_commit consumes the staged token, so a denied
+        // target leaves the candidate available for a retry.
+        if let Some(target) = target_path.as_deref() {
+            broker
+                .require_write_target(target)
+                .map_err(|_| PdfEditError::WriteConflict)?;
+        }
         let (source_path, candidate_bytes, result) =
             resolve_commit(&tokens, &token, target_path, |source_path| {
                 read_authorized_pdf_bytes(&broker, source_path)

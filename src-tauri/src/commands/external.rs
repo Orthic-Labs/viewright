@@ -1,5 +1,6 @@
-use tauri::State;
+use tauri::{AppHandle, Manager};
 
+use super::common::blocking;
 use crate::path_broker::PathBroker;
 use rightkit_document_workspace::{broker_error, WorkspaceError as ViewRightError};
 
@@ -35,26 +36,32 @@ fn system_mspaint_path() -> Option<std::path::PathBuf> {
     }
 }
 
+/// Runs on the blocking pool: the OS launcher can take seconds, and a sync command would hold the
+/// main thread for that time.
 #[tauri::command]
-pub fn edit_image_external(path: String, broker: State<PathBroker>) -> Result<(), ViewRightError> {
-    let path = broker.require_existing_file(&path).map_err(broker_error)?;
-    if !is_editable_image_path(&path) {
-        return Err(ViewRightError::Other(
-            "blocked: only image files open in an external editor".into(),
-        ));
-    }
-    #[cfg(target_os = "windows")]
-    {
-        if let Some(mspaint) = system_mspaint_path() {
-            let mut paint = rightkit_child_process::OwnedCommand::new(&mspaint);
-            paint.command_mut().arg(&path);
-            // Detached launch: Paint outlives the call and is never killed when the handle drops.
-            if paint.spawn_uncontained_detached().is_ok() {
-                return Ok(());
+pub async fn edit_image_external(path: String, app: AppHandle) -> Result<(), ViewRightError> {
+    blocking(move || {
+        let broker = app.state::<PathBroker>();
+        let path = broker.require_existing_file(&path).map_err(broker_error)?;
+        if !is_editable_image_path(&path) {
+            return Err(ViewRightError::Other(
+                "blocked: only image files open in an external editor".into(),
+            ));
+        }
+        #[cfg(target_os = "windows")]
+        {
+            if let Some(mspaint) = system_mspaint_path() {
+                let mut paint = rightkit_child_process::OwnedCommand::new(&mspaint);
+                paint.command_mut().arg(&path);
+                // Detached launch: Paint outlives the call and is never killed when the handle drops.
+                if paint.spawn_uncontained_detached().is_ok() {
+                    return Ok(());
+                }
             }
         }
-    }
-    open_with_default_handler(&path)
+        open_with_default_handler(&path)
+    })
+    .await
 }
 
 /// The authorized path, as the only root of a reveal/open scope: the shared helper canonicalises it,
@@ -69,12 +76,14 @@ fn open_with_default_handler(path: &str) -> Result<(), ViewRightError> {
         .map_err(|e| ViewRightError::Other(e.to_string()))
 }
 
+/// Runs on the blocking pool for the same reason as `edit_image_external`.
 #[tauri::command]
-pub fn reveal_in_file_explorer(
-    path: String,
-    broker: State<PathBroker>,
-) -> Result<(), ViewRightError> {
-    let path = broker.require_existing_file(&path).map_err(broker_error)?;
-    rightkit_child_process::reveal::reveal(std::path::Path::new(&path), &exact_scope(&path)?)
-        .map_err(|e| ViewRightError::Other(e.to_string()))
+pub async fn reveal_in_file_explorer(path: String, app: AppHandle) -> Result<(), ViewRightError> {
+    blocking(move || {
+        let broker = app.state::<PathBroker>();
+        let path = broker.require_existing_file(&path).map_err(broker_error)?;
+        rightkit_child_process::reveal::reveal(std::path::Path::new(&path), &exact_scope(&path)?)
+            .map_err(|e| ViewRightError::Other(e.to_string()))
+    })
+    .await
 }

@@ -92,6 +92,7 @@ fn preview_menu(app: tauri::AppHandle) -> ContextMenuConfig {
 pub fn route_new_windows_to_tabs(window: &tauri::WebviewWindow, app: tauri::AppHandle) {
     use webview2_com::NewWindowRequestedEventHandler;
     use windows::core::PWSTR;
+    use windows::Win32::System::Com::CoTaskMemFree;
 
     let _ = window.with_webview(move |webview| unsafe {
         let Ok(core) = webview.controller().CoreWebView2() else {
@@ -106,7 +107,10 @@ pub fn route_new_windows_to_tabs(window: &tauri::WebviewWindow, app: tauri::AppH
             let url = if uri.is_null() {
                 String::new()
             } else {
-                uri.to_string().unwrap_or_default()
+                let url = uri.to_string().unwrap_or_default();
+                // WebView2 allocates the URI with CoTaskMemAlloc; the caller owns and frees it.
+                CoTaskMemFree(Some(uri.0 as *const _));
+                url
             };
             if is_http_url(&url) {
                 args.SetHandled(true)?; // don't let the engine open its own window

@@ -153,6 +153,8 @@ fn update_policy() -> Result<UpdatePolicy, String> {
         .map_err(|error| format!("update policy refused: {error}"))?;
     let platform = if cfg!(target_os = "macos") {
         "darwin"
+    } else if cfg!(target_os = "linux") {
+        "linux"
     } else {
         "windows"
     };

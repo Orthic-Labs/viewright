@@ -52,8 +52,9 @@ export async function hitRateLimit(
   const state = parseState(await kv.get(key), current);
   const resetAt = state?.resetAt ?? current + windowMs;
   const count = (state?.count ?? 0) + 1;
+  // KV rejects expirationTtl below 60 s, and a rejected put would fail the whole request.
   await kv.put(key, JSON.stringify({ count, resetAt }), {
-    expirationTtl: Math.max(1, Math.ceil((resetAt - current) / 1000)),
+    expirationTtl: Math.max(60, Math.ceil((resetAt - current) / 1000)),
   });
   if (count > limit) return { ok: false, resetAt };
   return { ok: true, remaining: Math.max(0, limit - count), resetAt };
