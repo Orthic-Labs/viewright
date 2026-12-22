@@ -14,6 +14,7 @@ import {
 import { readDocxFileFromInput, type DocxInput } from '../../../coreUtils';
 import type { EditorView } from 'prosemirror-view';
 import type { PagedEditorRef } from '../PagedEditor';
+import { defineNewLists, type NewLists } from '../newLists';
 
 /**
  * File-IO surface of the editor: save (to buffer), download, print, open
@@ -29,6 +30,7 @@ export function useFileIO({
   pagedEditorRef,
   containerRef,
   comments,
+  newListsRef,
   documentName,
   onSave,
   onError,
@@ -42,6 +44,7 @@ export function useFileIO({
   pagedEditorRef: React.RefObject<PagedEditorRef | null>;
   containerRef: React.RefObject<HTMLDivElement | null>;
   comments: Comment[];
+  newListsRef: React.RefObject<NewLists>;
   documentName: string | undefined;
   onSave: ((buffer: ArrayBuffer) => void) | undefined;
   onError: ((error: Error) => void) | undefined;
@@ -100,7 +103,10 @@ export function useFileIO({
           };
         }
 
-        const buffer = await agentRef.current.toBuffer(selectiveOptions);
+        const buffer = await defineNewLists(
+          await agentRef.current.toBuffer(selectiveOptions),
+          newListsRef.current
+        );
 
         // Clear change tracker after successful save
         if (view) {
@@ -114,7 +120,7 @@ export function useFileIO({
         return null;
       }
     },
-    [agentRef, pagedEditorRef, comments, onSave, onError]
+    [agentRef, pagedEditorRef, newListsRef, comments, onSave, onError]
   );
 
   const handleDirectPrint = useCallback(() => {

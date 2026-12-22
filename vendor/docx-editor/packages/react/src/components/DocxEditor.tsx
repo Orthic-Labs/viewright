@@ -14,6 +14,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import type { Document, Theme, Style } from '@eigenpal/docx-editor-core/types/document';
 
 import { type FormattingAction, type SelectionFormatting } from './Toolbar';
+import type { NewLists } from './DocxEditor/newLists';
 import type { AgentPanelOptions } from './DocxEditor/types';
 import { useOutlineSidebar } from './DocxEditor/hooks/useOutlineSidebar';
 import { useKeyboardShortcuts } from './DocxEditor/hooks/useKeyboardShortcuts';
@@ -749,6 +750,8 @@ export const DocxEditor = forwardRef<DocxEditorRef, DocxEditorProps>(function Do
     commentsLoadedRef,
   });
 
+  const newListsRef = useRef<NewLists>(new Map());
+
   const {
     imageInputRef,
     docxInputRef,
@@ -764,6 +767,7 @@ export const DocxEditor = forwardRef<DocxEditorRef, DocxEditorProps>(function Do
     pagedEditorRef,
     containerRef,
     comments,
+    newListsRef,
     documentName,
     onSave,
     onError,
@@ -982,6 +986,7 @@ export const DocxEditor = forwardRef<DocxEditorRef, DocxEditorProps>(function Do
       lastSelectionRef,
       hyperlinkDialog,
       historyStateRef,
+      newListsRef,
       getCachedStyleResolver,
     });
 

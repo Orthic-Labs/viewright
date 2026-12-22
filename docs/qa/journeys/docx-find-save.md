@@ -84,6 +84,16 @@ This journey is marked `#[ignore]` in the source (`docx_find_save.rs:840`) and r
 | 8 | Check the pasted text for package markup. | The text is Markdown, not package XML: it contains no `<w:` tag. (`docx_find_save.rs:811-819`) |
 | 9 | Check for error messages. | No error toast appears. (`docx_find_save.rs:820`) |
 
+## Journey 4 · type, suggest and start lists
+Sample files: copies of `dogfood-fixtures/docx/corpus/01-plain-paragraphs.docx` (no lists) and `09-nested-lists.docx` (has lists).
+| Step | Do | Expected |
+|---|---|---|
+| 1 | Open the first copy. It opens for reading. Press `Edit`, click in the first paragraph and type `ZQ` | `ZQ` appears where the text cursor is |
+| 2 | Undo, then redo | `ZQ` goes and comes back |
+| 3 | Press `Bulleted list`, then click the last paragraph and press `Numbered list` | The first paragraph has a bullet and the last a number |
+| 4 | Save, and open the file in Word or Pages | The same bullet and number show there |
+| 5 | Open the second copy, press `Edit`, click a paragraph outside its lists, press `Numbered list` and save | The paragraph is numbered from 1. The lists that were in the file look the same as before |
+| 6 | Press `Suggest`, type a word and save | The word is saved as a tracked insertion |
 ## Not observable from outside
 
 - `docx_find_save.rs:37-39` · the failure report (tab list, find status text, palette state, alerts) is written by the harness when a step fails. It is not shown in the app.

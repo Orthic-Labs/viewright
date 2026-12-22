@@ -17,6 +17,14 @@ Sample files: a copy of `proof-text-50page.pdf`, taken from the tracked fixture 
 | 9 | Look at the first bytes of the saved file. | The file begins with `%PDF`. |
 | 10 | Close the tab, reopen the saved file with File > Open, and read page 1. | Page 1 shows `QA ADDED TEXT` and `Page 1: xternale link below` (or the variant accepted in step 4). It does not show `Page 1: external link below`. Source: `pdf_edit.rs:352-359`. |
 
+## 2. A PDF from a design program keeps its look, and a letter its font lacks is refused
+Sample: a copy of the IRS form W-9 (`irs-w9.pdf`, March 2024). Its bold heading font holds only the letters the form uses, so there is no `P`.
+| Step | Do | Expected |
+|---|---|---|
+| 1 | Open the copy, press `Edit`, choose `Edit PDF text`, and click `Request for Taxpayer` | The words stay visible in the edit box at the size they have on the page |
+| 2 | Replace them with `Request for Payer` and press Enter | A message says the font inside this PDF does not have `'P'`. The page shows `Request for Taxpayer` and the file is not marked as changed |
+| 3 | Click the heading again, replace it with `Request for a taxpayer`, press Enter and save | The page and the saved file show the new words. No letter is an empty box |
+
 **Not observable from outside**
 - Engine planning of the replacement variants and the clearance margin for the empty point: `pdf_edit.rs:105-144`, `168-195` (the tester picks the variant and spot by trying them; the engine verdict shows as accept or refuse).
 - Exact island parse of the saved page (`pdf_edit.rs:354-359`): checked as visible text in step 10 only.

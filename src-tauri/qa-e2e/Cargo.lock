@@ -1317,9 +1317,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-pdf"
-version = "0.3.7"
+version = "0.3.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "009004f1cf04a93927bce23be325ca83c391fea8b2399f410923be82b561afba"
+checksum = "9b2cb1987cd28181a55494abc365bc8c1d88d0e6599008f837e0f9605936553c"
 dependencies = [
  "fontdb",
  "getrandom 0.4.3",

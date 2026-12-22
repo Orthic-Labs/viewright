@@ -7,3 +7,4 @@ notes:
 - The core re-export shims (coreAgent.ts, coreManagers.ts, coreUtils.ts) import the published core entries (@eigenpal/docx-editor-core, /agent, /utils); the agent panel (LocalizedAgentPanel) is removed with the agents package. Published react 1.9.0 lacks the host-toolbar entry (DocxHostToolbarContext) the app uses, so react stays vendored (bogusyogi/viewright, tsc:viewright).
 - Header, footer, footnote and image property edits call onChange (DocxEditor.tsx pushEdit), so the host marks the file as changed.
 - The view follows a later change of readOnly (HiddenProseMirror.tsx): the app opens a file for reading and switches to editing in place.
+- Lists started from the toolbar get a number of their own and a definition in the saved file (newLists.ts). The core commands always write list 1 or 2 and define neither.

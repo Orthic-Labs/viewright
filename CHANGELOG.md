@@ -25,6 +25,8 @@ All notable ViewRight release changes are recorded here. The project follows the
 
 ### Fixed
 
+- Lists started in a Word file keep their bullets or numbers when the file is
+  opened in Word, and never take over the style of a list already in the file.
 - Local HTML pages now load assets that live outside the file's own folder, the
   way a browser does. Opening an HTML file grants that tab a *site root* — the
   nearest enclosing project directory, found by walking up for markers such as
@@ -63,6 +65,9 @@ All notable ViewRight release changes are recorded here. The project follows the
 - An edited picture that is too large to save says how large it is and what the
   limit is.
 - Typing in a Word document works after pressing Edit.
+- Editing a line of a PDF shows its words at their real size, and a letter the
+  PDF's own font does not have is refused with the reason instead of being saved
+  as an empty box.
 - Pictures stored next to a Markdown file show on the page. A picture that
   cannot be found says so.
 - When a file with unsaved edits was moved or deleted, ViewRight says so and

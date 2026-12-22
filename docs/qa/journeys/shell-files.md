@@ -35,7 +35,7 @@ Setup: the file is refused by the file system. Mac: remove write permission from
 ### A file that was moved or deleted
 | Step | Do | Expected |
 |---|---|---|
-| 1 | Open a Markdown file, edit a word, and rename the file in Finder or Explorer | A dialog `File not found` says the edits are safe in the tab and offers `Keep editing` and `Save as…`. It does not offer to reload |
+| 1 | Open a Markdown file, edit a word, rename the file in Finder or Explorer, and press `Cmd+S` or `Ctrl+S` | A dialog `File not found` says the edits are safe in the tab and offers `Keep editing` and `Save as…`. It does not offer to reload |
 | 2 | Press `Keep editing` | The edit is still in the tab |
 
 ## 3. Stopping the app during a save leaves a whole file

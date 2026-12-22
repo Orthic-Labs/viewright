@@ -5,14 +5,14 @@
 **Publisher:** Damned Ventures LLC
 
 Build provenance: ViewRight 0.1.165; supported targets `x86_64-pc-windows-msvc`, `aarch64-apple-darwin`, and `x86_64-apple-darwin`.
-inputs: `pnpm-lock.yaml` sha256=`19bad09b3065f7a0bceb471ad33cb8f2327daf02dc5c11a2ddc167f3dd40f533`; `src-tauri/Cargo.lock` sha256=`8def3f393a672183a299a52934a72c36d2b2b0f2f086f2c7628297a1b7f378cf`.
+inputs: `pnpm-lock.yaml` sha256=`8201d30018d658a4950a92eb893d066025dc7e38be1a88f38b30a53bb366c5a9`; `src-tauri/Cargo.lock` sha256=`f1ffbcbb915e850bbdda11c3f74db1d61a302db5caf708538f802b1d4f3bab76`.
 generated-by=`@rightkit/legal` notice contract 1 plus `cargo-about 0.9.1` and `pnpm licenses list --prod`.
 
 ViewRight includes or vendors third-party software, fonts, and packages. Those components are licensed under their own terms, not the Right Suite Desktop License. Nothing in the ViewRight EULA restricts rights granted by an applicable third-party license.
 
 ## Machine-generated dependency appendices
 
-- `THIRD_PARTY_RUST_LICENSES.html` — target-filtered Rust dependency names, versions, license selections, and full license texts; sha256=`514a18fb05714779379f354061e197e248920ef41685ecd6344f126bfb16f3d5`.
+- `THIRD_PARTY_RUST_LICENSES.html` — target-filtered Rust dependency names, versions, license selections, and full license texts; sha256=`7a6801e266833a9f28d8d0f34a364bb72cab9e2a29ffd2fc44eb88cc8db3b6f7`.
 - `THIRD_PARTY_NPM_LICENSES.html` — production npm package names, versions, declared licenses, and packaged license/notice files (a small number of long-standing utility packages that ship no license file of their own are covered by the standard published text for their declared SPDX license, clearly labeled as such in that entry); sha256=`160b40ba16a1e5c9b375527e040c2c1db8b63e9fddbf6f881e69ef32c85e764f`.
 
 Internal `@rightkit/*` packages are Damned Ventures LLC / RightKit proprietary and open-tooling components tracked separately and are intentionally excluded from the third-party appendices.

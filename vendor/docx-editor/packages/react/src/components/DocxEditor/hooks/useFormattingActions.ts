@@ -15,8 +15,6 @@ import {
   setFontFamily,
   setAlignment,
   setLineSpacing,
-  toggleBulletList,
-  toggleNumberedList,
   increaseIndent,
   decreaseIndent,
   increaseListLevel,
@@ -38,6 +36,7 @@ import { pointsToHalfPoints } from '../../ui/FontSizePicker';
 import { mapHexToHighlightName } from '../../toolbarUtils';
 import type { useHyperlinkDialog } from '../../dialogs/useHyperlinkDialog';
 import type { PagedEditorRef } from '../PagedEditor';
+import { toggleList, type NewLists } from '../newLists';
 
 /**
  * Toolbar action handlers: the big `handleFormat` switch that routes
@@ -52,6 +51,7 @@ export function useFormattingActions({
   lastSelectionRef,
   hyperlinkDialog,
   historyStateRef,
+  newListsRef,
   getCachedStyleResolver,
 }: {
   getActiveEditorView: () => EditorView | null | undefined;
@@ -60,6 +60,7 @@ export function useFormattingActions({
   lastSelectionRef: React.RefObject<{ from: number; to: number } | null>;
   hyperlinkDialog: ReturnType<typeof useHyperlinkDialog>;
   historyStateRef: React.RefObject<Document | null>;
+  newListsRef: React.RefObject<NewLists>;
   getCachedStyleResolver: (
     styles: Parameters<typeof createStyleResolver>[0]
   ) => ReturnType<typeof createStyleResolver>;
@@ -101,8 +102,11 @@ export function useFormattingActions({
       if (action === 'strikethrough') return void toggleStrike(view.state, view.dispatch);
       if (action === 'superscript') return void toggleSuperscript(view.state, view.dispatch);
       if (action === 'subscript') return void toggleSubscript(view.state, view.dispatch);
-      if (action === 'bulletList') return void toggleBulletList(view.state, view.dispatch);
-      if (action === 'numberedList') return void toggleNumberedList(view.state, view.dispatch);
+      if (action === 'bulletList' || action === 'numberedList') {
+        const nums = historyStateRef.current?.package.numbering?.nums ?? [];
+        const fileNumIds = nums.map((num) => num.numId);
+        return toggleList(view, action === 'bulletList', fileNumIds, newListsRef.current);
+      }
       if (action === 'indent') {
         if (!increaseListLevel(view.state, view.dispatch)) {
           increaseIndent()(view.state, view.dispatch);
@@ -192,6 +196,7 @@ export function useFormattingActions({
       lastSelectionRef,
       hyperlinkDialog,
       historyStateRef,
+      newListsRef,
       getCachedStyleResolver,
     ]
   );
