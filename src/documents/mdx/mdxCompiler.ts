@@ -232,8 +232,10 @@ function isMdxLike(path: string): boolean {
 }
 
 export function syntheticModuleId(documentPath: string): string {
-  const path = documentPath.replace(/\\/g, "/").replace(/^\/*/, "");
-  return `https://viewright.invalid/${encodeURI(path || "document.mdx")}`;
+  const path = documentPath.replace(/\\/g, "/").replace(/^\/*/, "") || "document.mdx";
+  // Parsed the way the runtime parses import specifiers (`new URL(spec, parentId)`), so both sides
+  // produce the same key. encodeURI leaves `[`/`]` unescaped in the runtime's URL and broke the lookup.
+  return new URL(`./${path}`, "https://viewright.invalid/").href;
 }
 
 export function resolveSyntheticModuleId(spec: string, parentId: string): string {

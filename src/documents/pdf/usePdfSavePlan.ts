@@ -158,9 +158,12 @@ export function usePdfSavePlan({
     // non-empty raw body on WKWebView's successful response path, so source-only saves send one
     // sentinel byte while real annotation saves serialize their actual PDF bytes.
     const hasAnnotationEdits = pdfEditor.dirty;
-    const annotationPdfBytes = hasAnnotationEdits
-      ? ((await pdfEditor.saveBytes()) ?? new Uint8Array())
-      : new Uint8Array([0]);
+    const serializedAnnotationBytes = hasAnnotationEdits ? await pdfEditor.saveBytes() : null;
+    if (hasAnnotationEdits && !serializedAnnotationBytes) {
+      setSaveLocked?.(false);
+      throw new Error("PDF annotation edits could not be serialized; save again");
+    }
+    const annotationPdfBytes = serializedAnnotationBytes ?? new Uint8Array([0]);
     // pdf.js may normalize an editor while synchronously building save bytes (FreeText updates
     // its serialized hash without representing a user edit). Use that exact post-serialization
     // token as the save baseline when available. A null token means saveBytes observed a mutation
@@ -258,6 +261,7 @@ export function usePdfSavePlan({
         editSession.checkpoint();
         let reloaded = false;
         if (url) {
+          let freshTask: ReturnType<typeof pdfjs.getDocument> | null = null;
           try {
             // The backend stream `url` is a revocable token that re-resolves to the same
             // (now-committed) file (see tauriBridge's stream-token comment) — re-fetching it gives
@@ -268,7 +272,7 @@ export function usePdfSavePlan({
             //
             // Reloads bind URL identity to the committed revision so WKWebView cannot hand the
             // next edit session cached pre-commit bytes.
-            const freshTask = pdfjs.getDocument(
+            freshTask = pdfjs.getDocument(
               pdfDocumentInit(withPdfRevisionCacheBust(url, result.revision.documentSha256), {
                 wasmUrl: pdfWasmUrl(),
               }),
@@ -291,6 +295,7 @@ export function usePdfSavePlan({
             replaceDocument(fresh, freshTask);
             reloaded = true;
           } catch {
+            if (freshTask && !freshTask.destroyed) void freshTask.destroy();
             logError("pdf-editor:reload");
           }
         }

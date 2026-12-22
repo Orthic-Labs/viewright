@@ -43,6 +43,8 @@ export function usePdfSearch({
 
   const pageTextRef = useRef<Map<number, string>>(new Map()); // page → original-case text (find cache)
   const pageTextBytesRef = useRef(0);
+  const pageTextDocRef = useRef<PDFDocumentProxy | null>(null); // document the page-text cache belongs to
+  const recognizedPagesRef = useRef<Set<number>>(new Set()); // pages whose text came from recognition
   const searchAbortRef = useRef<AbortController | null>(null);
   const queryRef = useRef(""); // committed query, read by the viewer's renderPage to highlight
   const optionsRef = useRef<SearchOptions>(opts); // current options, read by renderPage's highlight
@@ -59,6 +61,12 @@ export function usePdfSearch({
   matchesLenRef.current = matches.length;
   activeIdxRef.current = activeIdx;
 
+  const invalidatePageText = useCallback((page: number): void => {
+    const previous = pageTextRef.current.get(page);
+    if (previous !== undefined) pageTextBytesRef.current -= textBytes(previous);
+    pageTextRef.current.delete(page);
+    recognizedPagesRef.current.delete(page);
+  }, []);
   const cachePageText = useCallback((page: number, text: string) => {
     const previous = pageTextRef.current.get(page);
     if (previous !== undefined) pageTextBytesRef.current -= textBytes(previous);
@@ -95,6 +103,14 @@ export function usePdfSearch({
         setActiveIdx(0);
         return [];
       }
+      // A save reload swaps in a new document under the same url; its text must not be matched
+      // against the cache filled from the replaced document. Recognized text stays: the new document's
+      // own text layer does not have it.
+      if (pageTextDocRef.current !== pdf) {
+        for (const page of Array.from(pageTextRef.current.keys()))
+          if (!recognizedPagesRef.current.has(page)) invalidatePageText(page);
+        pageTextDocRef.current = pdf;
+      }
       // Extract uncached pages in parallel chunks instead of one page at a time — a first search on
       // a big PDF used to freeze with zero feedback until every page had round-tripped through
       // getTextContent(). Chunking keeps memory/IPC fan-out bounded while still overlapping the work.
@@ -130,13 +146,12 @@ export function usePdfSearch({
               const page = await pdf.getPage(n);
               const text = await readPdfPageText(page, "streamTextContent", controller.signal);
               if (controller.signal.aborted) return;
-              cachePageText(n, text);
+              // Cache only while this run's document is still the current one (a reload may have
+              // replaced it mid-run); a failed read stays uncached so the next search retries it.
+              if (pdfRef.current === pdf) cachePageText(n, text);
               scanPage(n, text);
             } catch {
-              if (!controller.signal.aborted) {
-                cachePageText(n, "");
-                scanPage(n, "");
-              }
+              if (!controller.signal.aborted) scanPage(n, "");
             }
           }),
         );
@@ -168,7 +183,7 @@ export function usePdfSearch({
       }
       return found;
     },
-    [cachePageText, pdfRef],
+    [cachePageText, invalidatePageText, pdfRef],
   );
 
   // A scanned page's empty text layer caches "" forever, leaving later OCR text invisible to find.
@@ -176,16 +191,26 @@ export function usePdfSearch({
   // recount an already-committed query through the same guarded search path.
   const setPageText = useCallback(
     (page: number, text: string): void => {
+      recognizedPagesRef.current.add(page);
       cachePageText(page, text);
       if (queryRef.current) void runSearch(queryRef.current, optionsRef.current, true);
     },
     [cachePageText, runSearch],
   );
-  const invalidatePageText = useCallback((page: number): void => {
-    const previous = pageTextRef.current.get(page);
-    if (previous !== undefined) pageTextBytesRef.current -= textBytes(previous);
-    pageTextRef.current.delete(page);
-  }, []);
+  // Batch form of setPageText: every page is cached before one recount, so a multi-page update
+  // costs a single scan instead of one full-document rescan per page.
+  const setPageTexts = useCallback(
+    (entries: Iterable<readonly [number, string]>): void => {
+      let changed = false;
+      for (const [page, text] of entries) {
+        recognizedPagesRef.current.add(page);
+        cachePageText(page, text);
+        changed = true;
+      }
+      if (changed && queryRef.current) void runSearch(queryRef.current, optionsRef.current, true);
+    },
+    [cachePageText, runSearch],
+  );
 
   // SearchProvider for the shared FindBar. find() commits the query + options (drives the <mark>
   // highlight render) and runs the search; next/prev step the active match (live count via a ref so
@@ -267,6 +292,7 @@ export function usePdfSearch({
   useEffect(() => {
     pageTextRef.current.clear();
     pageTextBytesRef.current = 0;
+    recognizedPagesRef.current.clear();
     searchAbortRef.current?.abort();
     searchAbortRef.current = null;
     searchSeqRef.current++;
@@ -353,6 +379,7 @@ export function usePdfSearch({
     queryRef,
     optionsRef,
     setPageText,
+    setPageTexts,
     invalidatePageText,
     rehighlight,
   };

@@ -101,6 +101,8 @@
         });
         continue;
       }
+      // A string or boolean on* prop would become an inline event-handler attribute, which runs script.
+      if (/^on[a-z]/i.test(name)) continue;
       if (value === true) {
         el.setAttribute(name, "");
         continue;
@@ -404,7 +406,9 @@
 
   function applyMatches() {
     injectMarkStyle();
-    markGroups = matches.map((m) => wrapRange(m.start, m.end));
+    // Last match first: each wrap splits its text node at the match start, so offsets of earlier matches stay valid.
+    markGroups = new Array(matches.length);
+    for (let i = matches.length - 1; i >= 0; i--) markGroups[i] = wrapRange(matches[i].start, matches[i].end);
     if (active >= 0) setActive(active);
   }
 

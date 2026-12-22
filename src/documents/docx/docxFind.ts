@@ -34,19 +34,25 @@ function flattenTextBlocks(doc: PMNode): FlattenedBlock[] {
   const blocks: FlattenedBlock[] = [];
   doc.descendants((node, pos) => {
     if (!node.isTextblock) return true; // descend into containers (doc, tables, cells…)
-    // Flatten the block's inline text into one string + a per-char absolute-position map.
-    let str = "";
-    const map: number[] = [];
+    // Flatten the block's inline text into strings + per-char absolute-position maps. A non-text
+    // inline node (image, break, …) has no text to map, so it starts a new segment: a match must
+    // never cover that node, because replacing the match would delete it.
+    let block: FlattenedBlock = { str: "", map: [] };
     node.forEach((child, offset) => {
-      if (child.isText && child.text) {
+      if (!child.isText) {
+        blocks.push(block);
+        block = { str: "", map: [] };
+        return;
+      }
+      if (child.text) {
         const base = pos + 1 + offset; // absolute pos of this text node's first char
         for (let i = 0; i < child.text.length; i++) {
-          str += child.text[i];
-          map.push(base + i);
+          block.str += child.text[i];
+          block.map.push(base + i);
         }
       }
     });
-    blocks.push({ str, map });
+    blocks.push(block);
     return false; // a textblock's children are inline — already handled above
   });
   return blocks;

@@ -771,7 +771,14 @@ export function PdfViewer({
 
   // Find lives in its own hook (owns the match model + committed query). It returns the committed
   // query (highlight re-render dependency) and a ref the per-page render reads to apply <mark>s.
-  const { queryRef, optionsRef, setPageText, invalidatePageText, rehighlight } = usePdfSearch({
+  const {
+    queryRef,
+    optionsRef,
+    setPageText,
+    setPageTexts,
+    invalidatePageText,
+    rehighlight,
+  } = usePdfSearch({
     url,
     pdfRef,
     slotRefs,
@@ -791,6 +798,9 @@ export function PdfViewer({
     rehighlight,
   });
   const appliedInitialActionRef = useRef(false);
+  // Cover colour for the open source-edit draft, sampled once per draft and placement rather than on
+  // every render (each keystroke re-renders this component).
+  const draftCoverRef = useRef<{ key: string; color: PdfColor | null } | null>(null);
   const [initialActionError, setInitialActionError] = useState<string | null>(null);
   useEffect(() => {
     if (!initialEditingAction || appliedInitialActionRef.current || !active || !pdfDoc || !base) {
@@ -857,10 +867,13 @@ export function PdfViewer({
   );
   ocrSourceLinesRef.current = pdfOcr.linesByPage;
   useEffect(() => {
-    for (const [page, lines] of effectiveOcrLinesByPage) {
-      setPageText(page, lines.map((line) => line.text).join(" "));
-    }
-  }, [effectiveOcrLinesByPage, setPageText]);
+    setPageTexts(
+      Array.from(effectiveOcrLinesByPage, ([page, lines]) => [
+        page,
+        lines.map((line) => line.text).join(" "),
+      ] as const),
+    );
+  }, [effectiveOcrLinesByPage, setPageTexts]);
 
   const ocrErrorMessage =
     ocrCorrectionError ??
@@ -1566,10 +1579,26 @@ export function PdfViewer({
   // them; fresh add-text drafts sit on empty page space and stay transparent.
   let draftCoverColor: PdfColor | null = null;
   if (draft?.kind === "sourceEdit" && draftSlot && draftScreenRect) {
-    const canvas = draftSlot.querySelector("canvas");
-    draftCoverColor =
-      (canvas && sampleCanvasRectBackground(canvas, draftScreenRect, draftSlot.clientWidth)) ??
-      WHITE_COVER;
+    const key = [
+      draft.page,
+      draftScreenRect.x,
+      draftScreenRect.y,
+      draftScreenRect.width,
+      draftScreenRect.height,
+      draftSlot.clientWidth,
+    ].join(":");
+    const cached = draftCoverRef.current;
+    if (cached?.key === key) {
+      draftCoverColor = cached.color;
+    } else {
+      const canvas = draftSlot.querySelector("canvas");
+      const sampled =
+        canvas && sampleCanvasRectBackground(canvas, draftScreenRect, draftSlot.clientWidth);
+      draftCoverColor = sampled ?? WHITE_COVER;
+      draftCoverRef.current = sampled ? { key, color: sampled } : null;
+    }
+  } else {
+    draftCoverRef.current = null;
   }
 
   return (

@@ -36,8 +36,16 @@ export const FIND_COMPUTE_SOURCE = String.raw`function vrFindCompute(text, q, op
     }
     return { matches: out, invalid: false };
   }
-  var hay = matchCase ? text : text.toLowerCase();
-  var needle = matchCase ? q : q.toLowerCase();
+  // Folding must keep every character's length: a lowercase that changes length (U+0130) would shift offsets.
+  var fold = function (s) {
+    var lo = s.toLowerCase();
+    if (lo.length === s.length) return lo;
+    var parts = "";
+    for (var ch of s) { var l = ch.toLowerCase(); parts += l.length === ch.length ? l : ch; }
+    return parts;
+  };
+  var hay = matchCase ? text : fold(text);
+  var needle = matchCase ? q : fold(q);
   var i = hay.indexOf(needle);
   while (i !== -1) {
     var s = i, e = i + needle.length;

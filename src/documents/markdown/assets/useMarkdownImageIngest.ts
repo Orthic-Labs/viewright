@@ -10,6 +10,7 @@
  * same regardless of ingress.
  */
 
+import { toast } from "@rightkit/platform-ui/headless";
 import { useCallback, useEffect, type MutableRefObject } from "react";
 import { TextSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
@@ -143,6 +144,7 @@ export function useMarkdownImageIngest({
       const captured = bookmarkAndRelease ?? captureLogicalBookmark(core, view);
       let currentDocumentPath = documentPath;
       const client = new NativeMarkdownAssetClient();
+      const failures: string[] = [];
       try {
         for (const file of images) {
           const kind = kindForMime(file.type) ?? mimeFromFileName(file.name);
@@ -163,13 +165,18 @@ export function useMarkdownImageIngest({
               onSaveAsSuccessRef.current?.(newPath);
             },
           });
-          if (!result.ok) throw new Error(result.error ?? "Image insertion failed");
+          // One rejected file must not stop the rest of a multi-image drop.
+          if (!result.ok) {
+            failures.push(file.name);
+            console.error("[MarkdownEditor] image drop/paste failed:", result.error);
+          }
         }
       } catch (e) {
         console.error("[MarkdownEditor] image drop/paste failed:", e);
       } finally {
         captured.release();
       }
+      if (failures.length) toast(`Couldn't add ${failures.join(", ")}`, "error");
     },
     [core, documentPath, onSaveAsSuccessRef],
   );

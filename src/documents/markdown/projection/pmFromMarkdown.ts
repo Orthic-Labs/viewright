@@ -350,9 +350,7 @@ function inlineContentFromMdast(
     );
   }
   if (node.type === "inlineCode") {
-    return node.value
-      ? [markdownHybridSchema.text(node.value, [markdownHybridSchema.marks.code.create()])]
-      : [];
+    return node.value ? [markdownHybridSchema.text(node.value, withMark(marks, "code"))] : [];
   }
   if (node.type === "break") {
     return [markdownHybridSchema.text("\n", marks)];

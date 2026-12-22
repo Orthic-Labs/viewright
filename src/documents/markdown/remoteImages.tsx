@@ -46,7 +46,11 @@ interface ImageSession {
   path: string;
   origins: Map<string, OriginGrant>;
   pending: number;
+  /** Requests queued for a fetch slot, resumed in arrival order. */
+  waiting: Array<() => void>;
 }
+
+const MAX_PENDING_REMOTE_IMAGES = 32;
 
 // ProseMirror image node views have their own React roots. Share only the selected pane's
 // permission with them, keyed by its path and a fresh session on every activation.
@@ -88,7 +92,13 @@ export function useMarkdownRemoteImageSession(path: string | undefined, active: 
   useLayoutEffect(() => {
     if (!path || !active || !isTauri()) return;
     if (currentSession) retireSession(currentSession);
-    const session: ImageSession = { id: crypto.randomUUID(), path, origins: new Map(), pending: 0 };
+    const session: ImageSession = {
+      id: crypto.randomUUID(),
+      path,
+      origins: new Map(),
+      pending: 0,
+      waiting: [],
+    };
     currentSession = session;
     publish();
     return () => retireSession(session);
@@ -111,12 +121,28 @@ function toggleOrigin(session: ImageSession, origin: string) {
   publish();
 }
 
+function acquireRemoteImageSlot(session: ImageSession): Promise<void> {
+  if (session.pending < MAX_PENDING_REMOTE_IMAGES) {
+    session.pending += 1;
+    return Promise.resolve();
+  }
+  return new Promise<void>((resolve) => session.waiting.push(() => resolve()));
+}
+
+function releaseRemoteImageSlot(session: ImageSession) {
+  session.pending -= 1;
+  const next = session.waiting.shift();
+  if (next) {
+    session.pending += 1;
+    next();
+  }
+}
+
 function loadRemoteImage(session: ImageSession, grant: OriginGrant, origin: string, url: string) {
   const inFlight = grant.requests.get(url);
   if (inFlight) return inFlight;
-  if (session.pending >= 32) return Promise.resolve(null);
-  session.pending += 1;
-  const request = grant.ready
+  const request = acquireRemoteImageSlot(session)
+    .then(() => grant.ready)
     .then(async (allowed) => {
       if (!allowed || currentSession !== session || session.origins.get(origin) !== grant) return null;
       const image = await fetchMarkdownRemoteImage(session.path, session.id, url);
@@ -125,7 +151,7 @@ function loadRemoteImage(session: ImageSession, grant: OriginGrant, origin: stri
     .catch(() => null)
     .finally(() => {
       grant.requests.delete(url);
-      session.pending -= 1;
+      releaseRemoteImageSlot(session);
     });
   grant.requests.set(url, request);
   return request;
