@@ -33,7 +33,7 @@ tauri = "2.12.5"
 tauri-plugin-wdio-webdriver = { version = "1.5.1", optional = true }
 # Debug-only in-app control server for real-app QA (`rightkit-qa`, see qa-e2e/). Compiled only with
 # `qa-native` (itself barred from release builds); wv2-0_39 matches Tauri 2.12 / wry 0.57.
-rightkit-qa = { version = "=0.10.25", optional = true, default-features = false, features = ["control", "wv2-0_39"] }
+rightkit-qa = { version = "=0.10.29", optional = true, default-features = false, features = ["control", "wv2-0_39"] }
 tauri-plugin-dialog = "2.8.4"
 base64 = "0.23.1"
 opener = "0.9.0"
@@ -48,13 +48,13 @@ rightkit-document-workspace = "=0.2.1"
 rightkit-db = { version = "=0.5.12", default-features = false, features = ["bundled", "statement-cache"] }
 rightkit-roots = "=0.3.0"
 # The native legal receipt document (`legal_host.rs`); the shell takes `Document` from it but does not re-export it.
-rightkit-app-settings = { version = "=0.4.5", default-features = false }
+rightkit-app-settings = { version = "=0.4.6", default-features = false }
 # Document format table and encoding-faithful text IO (the DocumentBackend over it is in workspace_host.rs).
 rightkit-docs = { version = "=0.1.7", features = ["files"] }
 # Atomic document saves (temp file beside the target, then rename).
 # Real user folders (home, desktop, documents, downloads); rightkit-fs AppDirs covers app roots only (rightkit#765 verdict).
 dirs = "7.0.0"
-rightkit-fs = { version = "=0.5.3", default-features = false, features = ["fs", "digest", "app-dirs", "lock"] }
+rightkit-fs = { version = "=0.5.4", default-features = false, features = ["fs", "digest", "app-dirs", "lock"] }
 # Panic capture: the shared hook hands each redacted report to ViewRight's diagnostics log.
 rightkit-crash = { version = "=0.4.4", default-features = false, features = ["window-errors"] }
 # File watching; ViewRight keeps its own debounce/filter policy over the re-exported notify.
