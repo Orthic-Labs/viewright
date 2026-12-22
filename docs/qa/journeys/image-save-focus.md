@@ -18,7 +18,7 @@ Each journey below starts with a new copy of `docs/pic.png` opened by File > Ope
 | 3 | Press Tab through the viewer's controls in order, one at a time, until you have visited every one of them. Check the focus ring each time. | Each control reached by Tab shows a copper focus ring (a 2 px ring in `#0c6aa5`) around it. Reached in this order, the enabled controls are: `Fit to window`, `Actual size`, `Crop`, `Adjust`, `Add text`, `Export size`, `Reset edits and view`, `Zoom out`, zoom field `Zoom percent`, `Zoom in`, `Rotate left`, `Rotate right`, `Flip horizontal`, `Flip vertical`, and the image stage (`[data-rk-image-stage]`). Selector for the controls: `[data-vr-image-host] button`. (`image_save_focus.rs:68-88`, `:319-337`) |
 | 4 | Look for `Undo last edit` and `Redo edit` among the controls. | Both are greyed out (disabled) before any edit. The source checks both buttons with `[data-vr-image-host] button[aria-label="Undo last edit"]` and `[data-vr-image-host] button[aria-label="Redo edit"]`. (`image_save_focus.rs:103`, `:576-587`) |
 | 5 | Press Enter on `Adjust` (`button[aria-label="Adjust"]`, which opens the adjust panel). | The `Adjust` button reads pressed (`aria-pressed="true"`). (`image_save_focus.rs:362-386`) |
-| 6 | Press Tab through every control again, including the adjust panel controls. Check the focus ring each time. | Every enabled control in the panel shows the copper ring. The panel contains `brightness` and `contrast` controls. (`image_save_focus.rs:589-597`) |
+| 6 | Press Tab through every control again, including the adjust panel controls. Check the focus ring each time. | Every enabled control in the panel shows the copper ring. The panel contains `Brightness` and `Contrast` controls. (`image_save_focus.rs:589-597`) |
 
 ## 2. The crop, text and export size panels show the focus ring on every enabled control
 
@@ -38,8 +38,8 @@ Each journey below starts with a new copy of `docs/pic.png` opened by File > Ope
 |---|---|---|
 | 0 | Open `docs/pic.png`. Press Tab until focus enters the image viewer. | Focus is inside the viewer. (`image_save_focus.rs:640`) |
 | 1 | Press Edit (`[data-vr-edit-toggle]`, Cmd+E on Mac, Ctrl+E on Windows). | The button reads Done. Editing is on. |
-| 2 | Press Enter on `Adjust` (`button[aria-label="Adjust"]`). | The adjust panel opens and shows the `brightness` slider. (`image_save_focus.rs:418-420`, `:388-395`) |
-| 3 | Drag the `brightness` slider (`label.rk-iv-slider` whose label is `brightness`, its `input[type="range"]`) from its middle to 90% of its track. | The slider's value (`.rk-iv-slider-value`) reads above 100. (`image_save_focus.rs:407-414`) |
+| 2 | Press Enter on `Adjust` (`button[aria-label="Adjust"]`). | The adjust panel opens and shows the `Brightness` slider. (`image_save_focus.rs:418-420`, `:388-395`) |
+| 3 | Drag the `Brightness` slider (`label.rk-iv-slider` whose label is `Brightness`, its `input[type="range"]`) from its middle to 90% of its track. | The slider's value (`.rk-iv-slider-value`) reads above 100. (`image_save_focus.rs:407-414`) |
 | 4 | Look at the tab and title bar. | The `pic.png` tab shows the dirty dot (`[data-vr-tab-dirty-indicator]`) and the title bar shows a Save button (`.vr-save`). `Undo last edit` is enabled. (`image_save_focus.rs:421-432`) |
 | 5 | Press Tab through the viewer's controls. Check the focus ring each time. | Every enabled control shows the copper ring. `Undo last edit` is among the controls. (`image_save_focus.rs:642-643`) |
 | 6 | Press Save (Cmd+S on Mac, Ctrl+S on Windows). Then read `docs/pic.png` from disk (any image viewer or a hex tool). | Within 60 seconds the file on disk changes. It is still a PNG (its first 8 bytes are the PNG signature, `89 50 4E 47 0D 0A 1A 0A`). (`image_save_focus.rs:437-467`, `:645-648`) |
@@ -55,7 +55,7 @@ Each journey below starts with a new copy of `docs/pic.png` opened by File > Ope
 | Step | Do | Expected |
 |---|---|---|
 | 0 | Take a checksum of `docs/pic.png` before you start (for example `shasum -a 256 docs/pic.png`). Open `docs/pic.png`, press Tab until focus enters the image viewer. | Focus is inside the viewer. (`image_save_focus.rs:716`) |
-| 1 | Press Edit (`[data-vr-edit-toggle]`, Cmd+E or Ctrl+E). Press Enter on `Adjust`, then drag the `brightness` slider from its middle to 90% of its track. | The slider reads above 100. The tab shows the dirty dot and the Save button. `Undo last edit` is enabled. (`image_save_focus.rs:717`, `:418-433`) |
+| 1 | Press Edit (`[data-vr-edit-toggle]`, Cmd+E or Ctrl+E). Press Enter on `Adjust`, then drag the `Brightness` slider from its middle to 90% of its track. | The slider reads above 100. The tab shows the dirty dot and the Save button. `Undo last edit` is enabled. (`image_save_focus.rs:717`, `:418-433`) |
 | 2 | Press Close: Cmd+W on Mac, Ctrl+W on Windows. | A dialog titled `Save changes?` appears (`[role="alertdialog"][aria-label="Save changes?"]`). It says the image has unsaved changes and asks whether to save before closing. It has three buttons: `Cancel`, `Don't save` and `Save`. (`image_save_focus.rs:719-725`, `document-core/src/app/chrome.tsx:94-109`) |
 | 3 | Press `Cancel`. | The dialog closes. The `pic.png` tab is still selected and still shows the dirty dot. The edit is kept (the slider is still above 100). (`image_save_focus.rs:727-736`) |
 | 4 | Press Close again (Cmd+W or Ctrl+W). | The `Save changes?` dialog appears again. (`image_save_focus.rs:738-744`) |

@@ -57,6 +57,11 @@ All notable ViewRight release changes are recorded here. The project follows the
   too big.
 - The size shown for a very large image is the size of the file, and it follows
   a quarter turn.
+- The image tools show their names beside the icon, and their panels are easier
+  to read.
+- Editing a PDF is marked Experimental, as editing a Word file is.
+- An edited picture that is too large to save says how large it is and what the
+  limit is.
 - An HTML page that froze the app no longer freezes the next launch: it opens
   with scripts off.
 - Find in PDFs finds words drawn in pieces, marks every match, and accepts
