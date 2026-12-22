@@ -5,9 +5,12 @@
 //! its pixel-count guard.
 
 use std::future::Future;
+#[cfg(target_os = "macos")]
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+
+use tokio::sync::{Semaphore, SemaphorePermit};
 
 #[cfg(target_os = "macos")]
 use crate::ocr_worker;
@@ -26,42 +29,19 @@ const OCR_PROBE_WAIT: Duration = Duration::from_secs(90);
 /// one page recognizer in flight process-wide so timed-out IPC callers cannot pile up native
 /// workers. The permit moves into the blocking closure and is released only when it actually exits.
 const OCR_PAGE_WAIT: Duration = Duration::from_secs(90);
-static OCR_PAGE_BUSY: AtomicBool = AtomicBool::new(false);
+static OCR_PAGE_SLOT: Semaphore = Semaphore::const_new(1);
 #[cfg(target_os = "macos")]
 static OCR_HEALTHY: AtomicBool = AtomicBool::new(false);
 
-struct OcrPagePermit(&'static AtomicBool);
-
-impl OcrPagePermit {
-    fn try_acquire(slot: &'static AtomicBool) -> Option<Self> {
-        slot.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-            .ok()
-            .map(|_| Self(slot))
-    }
-}
+const OCR_PAGE_BUSY_MESSAGE: &str =
+    "OCR is already processing a page. Wait for it to finish before retrying.";
 
 /// Wait for the slot instead of refusing: the availability probe holds it for the first seconds
 /// after a scanned page comes into view, which is exactly when the user presses Recognize.
-async fn wait_for_page_permit(
-    slot: &'static AtomicBool,
-    wait: Duration,
-) -> Result<OcrPagePermit, String> {
-    let acquire = async {
-        loop {
-            if let Some(permit) = OcrPagePermit::try_acquire(slot) {
-                return permit;
-            }
-            tokio::time::sleep(Duration::from_millis(100)).await;
-        }
-    };
-    tokio::time::timeout(wait, acquire).await.map_err(|_| {
-        "OCR is already processing a page. Wait for it to finish before retrying.".to_string()
-    })
-}
-
-impl Drop for OcrPagePermit {
-    fn drop(&mut self) {
-        self.0.store(false, Ordering::Release);
+async fn wait_for_page_permit() -> Result<SemaphorePermit<'static>, String> {
+    match tokio::time::timeout(OCR_PAGE_WAIT, OCR_PAGE_SLOT.acquire()).await {
+        Ok(Ok(permit)) => Ok(permit),
+        Ok(Err(_)) | Err(_) => Err(OCR_PAGE_BUSY_MESSAGE.to_string()),
     }
 }
 
@@ -172,9 +152,9 @@ fn probe_macos_isolated() -> Result<bool, String> {
     if OCR_HEALTHY.load(Ordering::Acquire) {
         return Ok(true);
     }
-    let _permit = OcrPagePermit::try_acquire(&OCR_PAGE_BUSY).ok_or_else(|| {
-        "OCR is already processing a page. Wait for it to finish before retrying.".to_string()
-    })?;
+    let _permit = OCR_PAGE_SLOT
+        .try_acquire()
+        .map_err(|_| OCR_PAGE_BUSY_MESSAGE.to_string())?;
     match ocr_worker::run_isolated(rightkit_ocr::canary_png()) {
         Ok(lines) if !lines.is_empty() => {
             mark_macos_healthy();
@@ -196,7 +176,7 @@ pub async fn ocr_page(
     request: tauri::ipc::Request<'_>,
 ) -> Result<Vec<rightkit_ocr::OcrLine>, String> {
     let bytes = copy_ocr_body(request.body())?;
-    let permit = wait_for_page_permit(&OCR_PAGE_BUSY, OCR_PAGE_WAIT).await?;
+    let permit = wait_for_page_permit().await?;
     let worker = tauri::async_runtime::spawn_blocking(move || {
         let _permit = permit;
         #[cfg(target_os = "macos")]
