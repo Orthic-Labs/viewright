@@ -13,11 +13,12 @@ Keep product scope, release state, and open fidelity gaps explicit.
 - Read `PRODUCT.md` and shipped token tests before brand changes.
 
 ## Commands
-- Run `pnpm verify` for broad repository verification.
-- Run `pnpm typecheck`, `pnpm test`, and `pnpm build` for frontend changes.
-- Run `pnpm qa:browser` and stop with `pnpm qa:browser:stop` for routine UI QA.
-- Run `pnpm verify:docx-fidelity` for DOCX work.
-- Run `pnpm release:doctor -- --platform win` before Windows release work.
+- Run `pnpm exec tsc --noEmit` & `pnpm exec biome lint <changed files>` for frontend changes; fix the errors your change adds & report older ones.
+- Run `gate preflight .`, then `gate build . --workspace src-tauri` for broad verification; it also builds the frontend.
+- Never call the `pnpm` build, package, qualify or release scripts; they still start the retired `rightkit-host-gate`.
+- Run UI QA as the installed-build journeys in `src-tauri/qa-e2e/tests` through `rightkit-qa` (`docs/TESTING.md`, "Journeys").
+- Run the `formats` & `docx_ink` journeys for DOCX work.
+- Run `pnpm exec right-release doctor --platform win` before Windows release work.
 
 ## Locked invariants
 - Keep the product view-first and let feature docs own exact format capabilities.
@@ -28,12 +29,12 @@ Keep product scope, release state, and open fidelity gaps explicit.
 - Keep standalone Cloudflare functions thin and grant them no new licensing authority.
 - Keep `distribution.provider: "r2-rightapps"`; publish ViewRight only to stable R2 objects plus RightApps through configured `right-release publish-update`; never use `right-release upload`, GitHub Releases, or Git-origin destination inference.
 - Before ViewRight publication, require configured publisher input hashes to match requested seal, then verify live R2 bytes and RightApps version/tier after publication.
-- Use hidden browser QA for routine UI checks.
+- Keep routine UI QA hidden.
 - Separate source verification from installed native and document-fidelity acceptance.
 
 ## Verification
 - Replace redundant microtests with outcome-driven E2E workflows & delete superseded cases after replacements pass; record exact deletions, replacement workflows & uniquely necessary isolated coverage in `docs/TESTING.md`.
-- Run focused format or UI tests before `pnpm verify`.
+- Run the affected format or UI journey before the full gate build.
 - Inspect rendered PDF, DOCX, image, and print output for affected formats.
 - Verify installed native behaviors separately on Mac and Windows when touched.
 - Use notarized output for Mac release artifacts.
