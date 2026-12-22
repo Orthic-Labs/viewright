@@ -309,9 +309,11 @@ export function sanitizeHtmlForVisual(html: string): string {
   }) as unknown as string;
 
   // Further policy: DOMPurify doesn't strip javascript: in href/src if we allow those attrs, so do manual pass via DOM
-  const container = document.createElement("div");
+  // An inert document: parsing here must not start remote image requests that the src policy below
+  // would only strip afterwards.
+  const container = document.implementation.createHTMLDocument("").createElement("div");
   container.innerHTML = clean;
-  const walker = document.createTreeWalker(container, NodeFilter.SHOW_ELEMENT);
+  const walker = container.ownerDocument.createTreeWalker(container, NodeFilter.SHOW_ELEMENT);
   const toRemove: Element[] = [];
   let node: Element | null = null;
   let next: Element | null = walker.nextNode() as Element | null;
@@ -376,11 +378,36 @@ export function sanitizeHtmlForVisual(html: string): string {
 /**
  * Sanitize incoming HTML paste fragment (clipboard). Same policy but also strips wrapper tags.
  */
+// Raw markup of every locked block this app has rendered. A locked block is written back byte for byte,
+// so one that arrives by paste or drop is trusted only when its markup is in here; otherwise any web page
+// could put a forged block on the clipboard and get unsanitized HTML into the file.
+const renderedIslands = new Set<string>();
+export function noteRenderedIsland(raw: string): void {
+  if (raw) renderedIslands.add(raw);
+}
+export function isRenderedIsland(raw: string): boolean {
+  return renderedIslands.has(raw);
+}
+export function decodeIslandRaw(el: Element): string {
+  const encoded = el.getAttribute("data-vr-raw") ?? "";
+  try {
+    return decodeURIComponent(encoded);
+  } catch {
+    return encoded;
+  }
+}
+
 export function sanitizeHtmlPasteFragment(html: string): string {
   // Paste fragments may be full documents or snippets; extract body if needed.
   let fragment = html;
   // If it looks like a full doc with head, try to extract body inner
   const bodyMatch = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
   if (bodyMatch) fragment = bodyMatch[1] ?? fragment;
-  return sanitizeHtmlForVisual(fragment);
+  const clean = sanitizeHtmlForVisual(fragment);
+  if (!clean.includes("data-vr-raw-island")) return clean;
+  const container = document.implementation.createHTMLDocument("").createElement("div");
+  container.innerHTML = clean;
+  for (const island of Array.from(container.querySelectorAll("[data-vr-raw-island]")))
+    if (!isRenderedIsland(decodeIslandRaw(island))) island.remove();
+  return container.innerHTML;
 }

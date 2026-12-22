@@ -52,12 +52,20 @@ export function publishHtmlSurface(iframe: HTMLIFrameElement, value: string): bo
   return true;
 }
 
+// A JS string literal that is also safe inside an inline <script>: file names may contain < and >.
+function inlineScriptString(value: string): string {
+  return JSON.stringify(value).replace(
+    /[<>&\u2028\u2029]/g,
+    (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
+}
+
 // Injected into the opaque-origin interactive preview iframe; protocol constants are interpolated.
 export function bridgeScript(sessionId: string, pagePath = ""): string {
   return `
 (() => {
   const sessionId = ${JSON.stringify(sessionId)};
-  const pagePath = ${JSON.stringify(pagePath)};
+  const pagePath = ${inlineScriptString(pagePath)};
   // In packaged WebView2, the app's visible origin and the postMessage target origin can diverge
   // enough that a pinned target silently drops child→parent messages. Keep delivery reliable and
   // trust the parent-side event.source + sessionId guards for containment.

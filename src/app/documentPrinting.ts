@@ -1,4 +1,9 @@
+import DOMPurify from "dompurify";
 import { mountPrintImage, printHost, waitForApprovedMarkdownPrintImages } from "./printPipelineShared";
+
+// DOMPurify's default address list plus the schemes a previewed page's own files are served from.
+const PRINTABLE_URI =
+  /^(?:(?:https?|mailto|tel|blob|viewright-site|viewright-stream|viewright-preview):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i;
 
 const DOCUMENT_PRINT_CSS = `
   @page { margin: 0; }
@@ -128,6 +133,28 @@ export async function printDocumentContent(input: PrintDocumentInput): Promise<b
  * document lets those selectors restyle the app behind macOS's print sheet. A shadow root keeps
  * both the document's authored CSS and print color settings inside this print-only subtree. */
 export async function printIsolatedHtmlMarkup(markup: string): Promise<boolean> {
+  // The markup is a page's live DOM. Page script can leave handlers in it (an <img onerror>), and
+  // innerHTML below would run them with the app's origin, so strip active content first.
+  // Linked stylesheets are kept: a printed page loses its styling without them.
+  const safeMarkup = DOMPurify.sanitize(markup, {
+    WHOLE_DOCUMENT: true,
+    ALLOWED_URI_REGEXP: PRINTABLE_URI,
+    ADD_TAGS: ["link"],
+    FORBID_TAGS: [
+      "script",
+      "iframe",
+      "frame",
+      "frameset",
+      "object",
+      "embed",
+      "base",
+      "meta",
+      "animate",
+      "set",
+      "animatemotion",
+      "animatetransform",
+    ],
+  });
   return printHost((host) => {
     const pageStyle = document.createElement("style");
     pageStyle.textContent = "@page { margin: 0; }";
@@ -168,7 +195,7 @@ export async function printIsolatedHtmlMarkup(markup: string): Promise<boolean> 
           overflow-wrap: anywhere;
         }
       </style>
-      ${markup}`;
+      ${safeMarkup}`;
   });
 }
 

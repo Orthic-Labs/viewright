@@ -1,6 +1,12 @@
 import { Schema, type Node as PmNode } from "prosemirror-model";
 import type { FragmentSourceMap } from "./sourceMap";
-import { projectHtmlForVisual, sanitizeHtmlForVisual } from "./htmlVisualSanitize";
+import {
+  decodeIslandRaw,
+  isRenderedIsland,
+  noteRenderedIsland,
+  projectHtmlForVisual,
+  sanitizeHtmlForVisual,
+} from "./htmlVisualSanitize";
 
 import { hasHtmlTextStyle, htmlTextStyleCss, parseHtmlTextStyle } from "./htmlTextStyle";
 
@@ -306,11 +312,25 @@ export const htmlVisualSchema = new Schema({
         sourceFrom: { default: -1 },
         sourceTo: { default: -1 },
       },
-      parseDOM: [{ tag: "div[data-vr-raw-island]" }],
+      parseDOM: [
+        {
+          tag: "div[data-vr-raw-island]",
+          getAttrs(dom: HTMLElement | string) {
+            if (typeof dom === "string") return false;
+            const raw = decodeIslandRaw(dom);
+            if (!isRenderedIsland(raw)) return false;
+            return { raw, reason: dom.getAttribute("data-vr-raw-island") ?? "locked" };
+          },
+        },
+      ],
       toDOM(node) {
+        noteRenderedIsland(node.attrs.raw);
         return [
           "div",
-          { "data-vr-raw-island": node.attrs.reason, "data-vr-raw": node.attrs.raw.slice(0, 120) },
+          {
+            "data-vr-raw-island": node.attrs.reason,
+            "data-vr-raw": encodeURIComponent(node.attrs.raw),
+          },
           `Locked: ${node.attrs.reason}`,
         ];
       },
@@ -462,14 +482,7 @@ function domNodeToPm(dom: ChildNode): PmNode | PmNode[] | null {
 
   if (el.hasAttribute("data-vr-raw-island")) {
     return htmlVisualSchema.nodes.raw_html_island.create({
-      raw: (() => {
-        const encoded = el.getAttribute("data-vr-raw") ?? "";
-        try {
-          return decodeURIComponent(encoded);
-        } catch {
-          return encoded;
-        }
-      })(),
+      raw: decodeIslandRaw(el),
       reason: el.getAttribute("data-vr-raw-island") ?? "locked",
       sourceFrom: Number(el.getAttribute("data-vr-raw-start") ?? -1),
       sourceTo: Number(el.getAttribute("data-vr-raw-end") ?? -1),
@@ -509,10 +522,7 @@ function domNodeToPm(dom: ChildNode): PmNode | PmNode[] | null {
     case "h6": {
       const level = Number(tag[1]);
       const inlines = parseInlineChildren(el);
-      return htmlVisualSchema.nodes.heading.create(
-        { level },
-        inlines.length ? inlines : [htmlVisualSchema.text("")],
-      );
+      return htmlVisualSchema.nodes.heading.create({ level }, inlines);
     }
     case "p": {
       const inlines = parseInlineChildren(el);

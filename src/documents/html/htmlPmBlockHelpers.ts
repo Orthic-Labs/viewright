@@ -412,7 +412,14 @@ export function innerFromDoc(tag: string, doc: ReturnType<typeof parseHtmlToPm>)
   const wrapper = container.firstElementChild;
   if (!wrapper) return sanitizeKeepingIslands(serialized);
   const wrapperTag = wrapper.tagName.toLowerCase();
-  if (wrapperTag === tag) return wrapper.innerHTML;
+  if (wrapperTag === tag) {
+    // Slice the inner markup from the serialized string: re-serializing the parsed DOM would
+    // rewrite raw island bytes (self-closing slash, quoting), so islands must stay byte-exact.
+    const close = `</${tag}>`;
+    const open = serialized.indexOf(">");
+    if (open < 0 || !serialized.endsWith(close)) return sanitizeKeepingIslands(serialized);
+    return sanitizeKeepingIslands(serialized.slice(open + 1, serialized.length - close.length));
+  }
   if ((wrapperTag === "ul" || wrapperTag === "ol") && tag === "li") {
     const items = Array.from(wrapper.children).filter((child) => child.tagName === "LI");
     if (items.length === 1) return (items[0] as HTMLElement).innerHTML;

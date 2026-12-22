@@ -747,11 +747,14 @@ export function findSourceRange(
   if (!best) return null;
   const trimmed = (target.text || "").trim();
   if (trimmed) {
+    // `text` is entity-decoded and decoding only shortens, so an index into it is a source offset
+    // only when the lengths match. Otherwise reveal the whole text node rather than a wrong span.
     const raw = best.text;
-    const exactIndex = raw.indexOf(trimmed);
+    const sameLength = raw.length === best.end - best.start;
+    const exactIndex = sameLength ? raw.indexOf(trimmed) : -1;
     if (exactIndex >= 0)
       return { start: best.start + exactIndex, end: best.start + exactIndex + trimmed.length };
-    const lowerIndex = raw.toLowerCase().indexOf(trimmed.toLowerCase());
+    const lowerIndex = sameLength ? raw.toLowerCase().indexOf(trimmed.toLowerCase()) : -1;
     if (lowerIndex >= 0)
       return { start: best.start + lowerIndex, end: best.start + lowerIndex + trimmed.length };
   }

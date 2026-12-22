@@ -509,8 +509,10 @@ export function HtmlSafeBlockEditor({
     if (view)
       drafts.update({
         identity,
+        // Serialize with the schema the doc was parsed with: the inline serializer does not protect
+        // locked islands, which only the block schema can hold.
         currentText:
-          isInlineTargetTag(tag) || (isInframe && isInlineTargetTag(tag, snapshot.originalText))
+          view.state.schema === htmlInlineSchema
             ? serializeInframeInline(view.state.doc as ReturnType<typeof parseInframeInline>)
             : innerFromDoc(tag, view.state.doc),
         targetTag: targetTagRef.current,
@@ -522,7 +524,7 @@ export function HtmlSafeBlockEditor({
   const changeBlockType = (nextTag: string) => {
     const view = viewRef.current;
     const currentInner = view
-      ? isInframe && isInlineTargetTag(tag, snapshot.originalText)
+      ? view.state.schema === htmlInlineSchema
         ? serializeInframeInline(view.state.doc as ReturnType<typeof parseInframeInline>)
         : innerFromDoc(tag, view.state.doc)
       : snapshot.currentText;
@@ -833,6 +835,7 @@ export function HtmlSafeBlockEditor({
                     event.preventDefault();
                     event.stopPropagation();
                     setPropertiesOpen(false);
+                    viewRef.current?.focus();
                   }
                 }}
                 placeholder="data-label"
@@ -854,6 +857,7 @@ export function HtmlSafeBlockEditor({
                     event.preventDefault();
                     event.stopPropagation();
                     setPropertiesOpen(false);
+                    viewRef.current?.focus();
                   }
                 }}
                 placeholder="value"
@@ -878,7 +882,10 @@ export function HtmlSafeBlockEditor({
                 aria-label="Cancel properties"
                 className="vr-press rounded border border-line px-2 py-1 text-muted hover:text-paper"
                 onMouseDown={(event) => event.preventDefault()}
-                onClick={() => setPropertiesOpen(false)}
+                onClick={() => {
+                  setPropertiesOpen(false);
+                  viewRef.current?.focus();
+                }}
               >
                 Cancel
               </button>
@@ -967,6 +974,7 @@ export function HtmlSafeBlockEditor({
                 event.preventDefault();
                 event.stopPropagation();
                 setPrompt(null);
+                viewRef.current?.focus();
               }
             }}
             onMouseDown={(event) => event.stopPropagation()}

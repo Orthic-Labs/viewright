@@ -151,7 +151,14 @@ export function useHtmlSafeBlockEntry({
           !!existingRange &&
           existingRange.start === match.range.start &&
           existingRange.end === match.range.end;
-        if (sameTarget) setSafeTarget(target);
+        // The editor remounts when its style object changes identity, which drops undo history and
+        // the caret; keep the current style object when its value is unchanged.
+        if (sameTarget)
+          setSafeTarget((prev) =>
+            prev && JSON.stringify(prev.style) === JSON.stringify(target.style)
+              ? { ...target, style: prev.style }
+              : target,
+          );
         else {
           blockSelectionToast("Finish the current HTML edit before selecting another block.");
           richEditRef.current?.focus();
