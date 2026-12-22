@@ -1,0 +1,3 @@
+# The shared Wry tag uses the workspace Git authentication helper.
+[net]
+git-fetch-with-cli = true

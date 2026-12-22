@@ -114,7 +114,15 @@ pub(crate) fn legal_receipt_path() -> Result<PathBuf, StorageError> {
 /// plugins) and exits with the error's text when it fails, so no store ever opens on an
 /// unsettled root.
 pub(crate) fn prepare() -> Result<(), StorageError> {
-    root().map(|_| ())
+    let _root = root()?;
+    // The harness build has its own folder and never takes in the installed app's data.
+    #[cfg(not(feature = "qa-native"))]
+    crate::r2_upgrade::prepare(_root).map_err(|error| {
+        StorageError::new(format!(
+            "ViewRight could not bring your earlier data into this version, and changed nothing in it: {error}"
+        ))
+    })?;
+    Ok(())
 }
 
 fn resolve_storage() -> Result<Storage, StorageError> {

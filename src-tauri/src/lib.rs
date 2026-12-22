@@ -16,6 +16,8 @@ mod ocr_backend;
 mod ocr_worker;
 mod path_broker;
 mod preview_protocol;
+#[cfg(not(feature = "qa-native"))]
+mod r2_upgrade;
 mod settings_host;
 mod site_root;
 mod traffic_lights;
