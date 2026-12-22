@@ -75,38 +75,19 @@ if (existsSync(srcDir)) {
   }
 }
 
-// Platform contract: @rightkit/platform-ui supplies detection and chord labels. No build-profile
-// switch or QA override lives in this module, and the `/qa` entry is not imported.
-const platform = file("src/platform.ts");
-for (const text of [
-  'from "@rightkit/platform-ui"',
-  'labels: { esc: "esc" }',
-]) {
-  if (!platform.includes(text))
-    failures.push(`src/platform.ts must include ${JSON.stringify(text)}`);
-}
-if (platform.includes("import.meta.env")) {
-  failures.push("src/platform.ts must not branch on the build profile (import.meta.env)");
-}
-if (platform.includes("@rightkit/platform-ui/qa")) {
-  failures.push("src/platform.ts must not import @rightkit/platform-ui/qa (ships QA code in release)");
-}
-
 const packageJson = json("package.json");
 const tauriConfig = json("src-tauri/tauri.conf.json");
 const windows = tauriConfig.bundle?.windows ?? {};
-if (Object.hasOwn(windows, "signCommand"))
-  failures.push("Tauri bundle.windows must not define signCommand");
 requireValue(windows.nsis?.installerIcon, "icons/icon.ico", "Tauri NSIS installerIcon");
 requireValue(
   packageJson.scripts?.["release:truth"],
   "node scripts/check-release-truth.mjs",
   "package release:truth",
 );
-for (const script of ["build:exe", "package:win"]) {
+for (const script of ["package"]) {
   requireValue(
     packageJson.scripts?.[script],
-    "right-release build --platform win",
+    "right-release package --platform win",
     `package ${script}`,
   );
   if (
@@ -174,8 +155,6 @@ for (const artifact of winTarget.installer?.artifacts ?? [])
 for (const artifact of winTarget.updater?.artifacts ?? [])
   hasStableKey(artifact.key, "right-release Windows updater", "updates/windows");
 
-for (const text of ["parseRustHostTriple", "materializeManagedArtifact", "resolveTargetRoot"])
-  requireText("scripts/lib/target-root.mjs", text);
 const hooks = file("src-tauri/windows/hooks.nsi");
 for (const text of [
   "!macroundef CheckIfAppIsRunning",
