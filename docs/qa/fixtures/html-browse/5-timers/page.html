@@ -1,6 +1,8 @@
-<!doctype html><title>Timers</title><main><h1>Timer page</h1><p id="n">0</p></main>
+<!doctype html><title>Timers</title><main><h1>Timer page</h1><p id="n">0</p><p id="s">SOUND-ON</p><audio id="a" loop></audio></main>
 <script>
 let count = 0, last = Date.now(), slow = 0;
 setInterval(() => { count += 1; const now = Date.now(); if (now - last > 800) slow += 1; last = now;
   document.getElementById("n").textContent = slow > 2 ? "TIMERS-SLOWED " + slow : "ticks " + count; }, 100);
+const sound = document.getElementById("a");
+sound.addEventListener("volumechange", () => { document.getElementById("s").textContent = sound.muted ? "SOUND-MUTED-NOW" : "SOUND-WAS-MUTED"; });
 </script>

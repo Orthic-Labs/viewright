@@ -53,6 +53,10 @@ All notable ViewRight release changes are recorded here. The project follows the
   code block after an earlier edit goes to the right place.
 - Pressing Enter in a large Markdown file is immediate.
 - Text recognition works from the first click on a scanned page.
+- Text recognition works on scans with a very large page. They were refused as
+  too big.
+- The size shown for a very large image is the size of the file, and it follows
+  a quarter turn.
 - An HTML page that froze the app no longer freezes the next launch: it opens
   with scripts off.
 - Find in PDFs finds words drawn in pieces, marks every match, and accepts

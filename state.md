@@ -1,9 +1,18 @@
 # ViewRight State
 > **Update 2026-11-03 (Adrian's ruling):** the only test surface is e2e journeys on the installed build, on real data with snapshot/restore. Removed 2026-11-03: all Vitest files, Rust `#[test]`s (unit tests), `scripts/qa-*.mjs` browser journeys and `qa:browser`, the PDF bench (`pdf_bench.rs`, `bench-native`), `qa-e2e/tests/upgrade.rs` and `fixtures/schema-v1.sql`, dev/debug builds, test-mode features and fixture databases. References below to those suites, files or builds describe the pre-2026-11-03 state, not current practice.
 
-Last updated: 2026-10-11 (header note added 2026-10-12)
+Last updated: 2026-12-23
 
 This file is a running log, newest first. Only the first sections describe the present; sections below them are dated history. Current source version: 0.1.165 (`package.json:3`). The last releases recorded as published are macOS 0.1.111 (section "0.1.111 mac patch") and Windows 0.1.43 (section "Windows 0.1.43"; a 0.1.84 installer was also uploaded to a versioned R2 path). Whether later builds are live is not recorded here.
+
+## 23 December 2026: release work, not published
+
+- Source 0.1.165 on `main` now uses the shared document packages with the new look. Last published: macOS 0.1.111 and Windows 0.1.43.
+- Release audit: 123 of 141 findings fixed, 18 kept with reasons (`docs/audit/2026-12-23-release-audit-leftovers.md`).
+- Mac checks run in a signed test build on sample files, with the app's real data restored and compared after every session.
+- Library advisories: none left in what ships. The gate does not check them; run `pnpm audit --prod` and compare the Rust locks with RustSec before each release.
+- The old test path (`src-tauri/qa-e2e`, feature `qa-native`) stays until `viewright-dev` is qualified on Windows too (#393).
+- Not done: Windows checks, signed installers for this source, the upgrade from the published versions, and publication.
 
 ## Owed checks reconciled 2026-10-12
 

@@ -55,6 +55,7 @@ Sample file: `docs/qa/fixtures/html-browse/5-timers/page.html`. The page counts 
 |---|---|---|
 | 1 | Open the page and wait 3 seconds | The line reads `ticks` and the number climbs by about 10 a second |
 | 2 | Go to another tab for 10 seconds, then come back | The line reads `TIMERS-SLOWED` |
+| 3 | Look at the sound line | It read `SOUND-ON` before and reads `SOUND-WAS-MUTED` now; the page's sound is on again |
 
 ## 6. A page that freezes the app does not freeze the next launch
 Setup: a page whose script loops without end from its first second. The app stops answering; that is a known limit of the system web view.
