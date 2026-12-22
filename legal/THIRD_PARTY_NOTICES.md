@@ -12,7 +12,7 @@ ViewRight includes or vendors third-party software, fonts, and packages. Those c
 
 ## Machine-generated dependency appendices
 
-- `THIRD_PARTY_RUST_LICENSES.html` — target-filtered Rust dependency names, versions, license selections, and full license texts; sha256=`598a15fd0873e1896cf0c4ee37476498faa36f90467eb0d1c0ae8f47e831375c`.
+- `THIRD_PARTY_RUST_LICENSES.html` — target-filtered Rust dependency names, versions, license selections, and full license texts; sha256=`514a18fb05714779379f354061e197e248920ef41685ecd6344f126bfb16f3d5`.
 - `THIRD_PARTY_NPM_LICENSES.html` — production npm package names, versions, declared licenses, and packaged license/notice files (a small number of long-standing utility packages that ship no license file of their own are covered by the standard published text for their declared SPDX license, clearly labeled as such in that entry); sha256=`160b40ba16a1e5c9b375527e040c2c1db8b63e9fddbf6f881e69ef32c85e764f`.
 
 Internal `@rightkit/*` packages are Damned Ventures LLC / RightKit proprietary and open-tooling components tracked separately and are intentionally excluded from the third-party appendices.
