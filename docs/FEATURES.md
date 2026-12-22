@@ -127,7 +127,7 @@ Built:
 - relative local links and assets through the broker
 - linked local sub-page navigation under the entry folder
 - loopback links open as ViewRight web preview tabs
-- external links open in the system browser
+- external links open in a ViewRight web tab; right-click offers the system browser
 - inactive-tab policy (issue #341, option b): when an Interactive preview's tab is not selected or the
   window is hidden, its audio/video is paused (resumed on return if it was playing), `setTimeout` and
   `requestAnimationFrame` callbacks are deferred until the tab is active again, and `setInterval` ticks

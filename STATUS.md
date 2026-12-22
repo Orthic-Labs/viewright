@@ -1,3 +1,5 @@
+> Historical: the RightKit port as it stood on 12 October 2026. Read `state.md` for the current state; versions below are not current.
+
 Last updated: 2026-10-12T09:20:54+0530
 
 # RightKit port status (port only; everything else is in PENDING.md)

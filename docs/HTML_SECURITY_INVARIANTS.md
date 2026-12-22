@@ -6,7 +6,7 @@ a packaged WebView2 build.
 
 ## Interactive HTML
 
-Interactive HTML uses an opaque-origin `srcdoc` iframe:
+Interactive HTML uses an opaque-origin iframe on the preview protocol:
 
 - `HtmlDocument` must keep `sandbox="allow-scripts"` and must not add `allow-same-origin`.
 - The parent cannot read the iframe DOM; all app integration is through the session-scoped
@@ -20,20 +20,16 @@ Interactive HTML uses an opaque-origin `srcdoc` iframe:
   app-owned editor. No iframe message mutates source, history, disk, or preview. Done revalidates
   current source again. Runtime-created, script-moved, forged, stale, or ambiguous targets refuse
   inline editing.
-- The Tauri app CSP must keep `'unsafe-inline'` in production and dev `script-src`.
-- **The Tauri app CSP `script-src` AND `connect-src` must allow `http:` and `https:` (browser
-  parity — INTENTIONAL, 2026-06-06).** A sandboxed `srcdoc` iframe INHERITS the embedder (app)
-  CSP and intersects it with its own injected meta CSP. With the app `script-src` at
-  `'self' 'unsafe-inline'` only, remote CDN libraries (GSAP / ScrollTrigger / Lenis / three.js)
-  are silently blocked in PACKAGED builds even though the interactive meta CSP allows them — the
-  visible regression is CDN-driven pages rendering static (no scroll animation). The interactive
-  meta CSP (`htmlInteractive.ts`) and the app CSP must BOTH allow `http:`/`https:` for
-  `script-src`/`connect-src`. This matches a browser's posture; the security wall is the
-  opaque-origin sandbox (above), NOT a locked-down `script-src`. Do not re-lock it as "hardening."
+- Interactive frames load from `viewright-preview://` (`src-tauri/src/preview_protocol.rs`), which serves
+  each one with its own CSP header (`INTERACTIVE_CSP`). That header, not the app CSP, must allow
+  `'unsafe-inline'`, `http:` and `https:` scripts and connections (browser parity, 2026-06-06), or
+  pages that use CDN libraries render static.
+- The app CSP covers ViewRight's own window. Its `script-src` and `connect-src` must not allow
+  `http:`, `https:`, `ws:` or `wss:`: the window's own requests go through native commands.
+  `scripts/check-csp.mjs` enforces both. A `srcdoc` frame inherits the app CSP, so never move
+  interactive HTML back to `srcdoc`.
 - `app.security.dangerousDisableAssetCspModification` must include both `"style-src"` and
   `"script-src"`.
-- Do not switch the interactive iframe from `srcdoc` to `blob:` to "fix" CSP. That path has
-  already broken packaged interactive HTML.
 - Interactive HTML keeps WebView2's native context menu with the preview-scoped “View source”
   item from `src-tauri/src/context_menu.rs`. Safe HTML uses ViewRight's custom menu.
   The main webview blocks native Inspect Element.
@@ -44,14 +40,7 @@ Interactive HTML uses an opaque-origin `srcdoc` iframe:
   including fragment links. Its popup handler denies new windows. Inspecting the original
   iframe's running DOM is tracked in #375.
 
-This is intentionally different from a generic web CSP posture. In packaged WebView2, a
-sandboxed `srcdoc` iframe inherits the embedder CSP. If Tauri injects a nonce/hash into
-`script-src`, CSP3 causes `'unsafe-inline'` to be ignored, and the interactive bridge remains
-in the DOM but does not execute. The visible regression is: buttons/links stop being brokered,
-`window.open` is not patched, Ctrl+wheel zoom does not post to the parent, and links can fall
-through to native `about:blank` navigation.
-
-Regression history:
+Regression history (when these frames were `srcdoc` and inherited the app CSP):
 
 - `432bcb7 fix: resolve audit drift and security findings` removed the `script-src` exception
   and `'unsafe-inline'`; packaged interactive HTML regressed.
@@ -63,13 +52,7 @@ Regression history:
 
 Required guardrails:
 
-- `src/documents/html/tauriCsp.test.ts` must continue asserting the production/dev `script-src`
-  keeps `'unsafe-inline'` AND that `script-src`/`connect-src` allow `http:`/`https:`, plus the
-  `dangerousDisableAssetCspModification` requirement.
-- `src/documents/html/htmlInteractive.test.ts` asserts the interactive meta CSP allows remote
-  scripts/network, keeps remote CDN `<script src>` tags, + requires mapped edit payloads.
-- `src/documents/html/HtmlDocument.test.tsx` asserts the opaque-origin sandbox invariant
-  (`allow-scripts`, never `allow-same-origin`) — the actual security wall.
+- `scripts/check-csp.mjs` checks the app CSP and every iframe sandbox in `src/`.
 - Before landing any CSP, sandbox, `srcdoc`/`blob`, or bridge-origin change, run packaged
   WebView2 QA that proves an interactive HTML fixture can intercept a link, navigate a local
   relative page through the parent, and Ctrl+wheel zoom through the bridge.
@@ -91,7 +74,7 @@ Safe HTML is a different trust mode:
   DOM for find, brokered link handling, and Ctrl/Cmd+wheel zoom. That does not make the page
   script-capable.
 
-If a future audit flags the interactive `script-src` exception as too loose, the correct issue
+If a future audit flags the interactive frame's `script-src` as too loose, the correct issue
 is "design an alternate interactive HTML runtime and prove it," not "delete the exception."
 
 ## Live URL preview (LivePreviewPane)

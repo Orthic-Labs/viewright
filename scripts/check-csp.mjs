@@ -61,6 +61,10 @@ function checkMainCsp(label, csp, failures) {
       if (scripts.includes(bad)) failures.push(`${label}: script-src must not allow ${bad}`);
     }
   }
+  const connects = directive(csp, "connect-src");
+  for (const bad of ["http:", "https:", "ws:", "wss:", "*"]) {
+    if (!connects || connects.includes(bad)) failures.push(`${label}: connect-src must not allow ${bad}`);
+  }
   const frames = directive(csp, "frame-src");
   if (!frames || !frames.includes("viewright-preview:")) {
     failures.push(`${label}: frame-src must allow viewright-preview:`);

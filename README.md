@@ -32,19 +32,6 @@ PDF editing is scoped: you can change existing text, add text, and annotate, but
 
 ViewRight uses [Tauri](https://tauri.app), which means the installer ships only the app, not a bundled copy of Chromium. On Windows, it uses the Microsoft **WebView2 runtime**. The installer checks for it and, if it is missing, downloads Microsoft's WebView2 bootstrapper (an install-time network call). On macOS, it uses the system WebKit runtime.
 
-The result (historical measurement from 0.1.3; current builds are larger — re-measure before quoting):
-
-| | Download / installer | Installed footprint | RAM — one doc open |
-|---|---|---|---|
-| **ViewRight 0.1.3** | **7.2 MB** | **~12 MB** | 538 MB (md) · 848 MB (PDF) |
-| Typora | ~120 MB | 326 MB | 503 MB (md) |
-| Obsidian | ~130 MB | 350 MB | 625 MB (md) |
-| Adobe Acrobat | ~900 MB online installer | 1,895 MB | ~1,100 MB (PDF) |
-
-**RAM is comparable to other modern editors.** All three — ViewRight, Typora, and Obsidian — run on a Chromium-based engine. ViewRight is not lighter on memory than they are; the genuine wins are the download size, the installed footprint, and the format breadth.
-
-*Measured: ViewRight 0.1.3, Windows 11, same machine, one document open, full process-tree working set. 2026-06-13. Historical, not re-measured for current releases. The Typora, Obsidian and Adobe Acrobat rows are third-party figures that cannot be verified from this repository.*
-
 ---
 
 ## Features
@@ -95,7 +82,7 @@ No cloud service, no account, no analytics, and no remote telemetry. What the ap
 Local documents stay on the device. The app makes network requests only on these named paths:
 - Update checks: when you press Check for updates in Settings, and at launch only if you turn on Auto-check (off by default). They contact `api.orthiclabs.com` for the release manifest and release status. If the in-app update fails, the manual fallback points to the public installer on Cloudflare R2.
 - License activation and refresh: only after you enter a purchased license key. They send the key, the app version and a pseudonymous device identifier to `viewright.cc`.
-- Web content you point the app at: Open URL previews (any http or https address, including localhost), external links followed from a document (opened in your system browser), and remote images, scripts, styles or fonts referenced by Markdown, HTML or Interactive HTML content you open. Safe HTML preview injects a no-network content security policy.
+- Web content you point the app at: Open URL previews (any http or https address, including localhost), external links followed from a document (opened in a ViewRight web tab; right-click opens them in your browser), and remote images, scripts, styles or fonts referenced by Markdown, HTML or Interactive HTML content you open. Safe HTML preview injects a no-network content security policy.
 - Windows install: the installer downloads Microsoft's WebView2 bootstrapper if WebView2 is missing.
 
 Opening, editing, and saving your own local files does not require a network connection.
@@ -106,7 +93,7 @@ Opening, editing, and saving your own local files does not require a network con
 
 **Current Windows installer: signed Windows installer, Windows 10/11, x64**
 
-The Windows installer is built through the local `pnpm build:exe` release path and signed after packaging. SmartScreen reputation can still warm up for a newly signed publisher, so verify the file hash from the release evidence before running a fresh installer.
+The Windows installer is built with `pnpm run package` (`right-release package --platform win`) and signed after packaging. SmartScreen reputation can still warm up for a newly signed publisher, so verify the file hash from the release evidence before running a fresh installer.
 
 Use the SHA-256 listed in the release evidence for the exact asset you download.
 
@@ -121,7 +108,7 @@ The project config sets no minimum Windows version, so Windows 10 and 11 is the 
 
 ## Install, macOS
 
-The macOS installer is a universal DMG (Apple silicon and Intel), signed with a Developer ID certificate and notarized through `pnpm build:mac`. The project config sets no minimum macOS version, so this repository does not pin a supported range.
+The macOS installer is a universal DMG (Apple silicon and Intel), signed with a Developer ID certificate and notarized through `pnpm run package:mac` (`right-release package --platform mac`). The project config sets no minimum macOS version, so this repository does not pin a supported range.
 
 ---
 
@@ -144,7 +131,7 @@ Third-party prices change and are not verified here. `docs/COMPETITORS.md` lists
 
 The following are under active consideration. Nothing here is a commitment.
 
-- **macOS**: signed, notarized universal DMG builds ship through `pnpm build:mac`, and `state.md` records published macOS patch releases (for example 0.1.111). Installed-app acceptance of the current source on Mac and Windows is still open (`PENDING.md` row 10).
+- **macOS**: signed, notarized universal DMG builds ship through `pnpm run package:mac`, and `state.md` records published macOS patch releases (for example 0.1.111). Installed-app acceptance of the current source on Mac and Windows is still open (`PENDING.md` row 10).
 - **Broader PDF editing** — paragraph reflow, form filling, and page insert/delete/reorder. Not yet built.
 - **Windows reputation warm-up** — keep release evidence current while SmartScreen reputation builds on the signed publisher identity.
 - **Regex find and filesystem-wide search** — not yet built.
@@ -155,11 +142,12 @@ The following are under active consideration. Nothing here is a commitment.
 
 Before a release handoff, broad audit closeout, or installer build, run:
 
-```powershell
-pnpm verify
+```bash
+gate preflight .
+gate build . --workspace src-tauri
 ```
 
-That command runs the canonical gate: TypeScript, lint, the edge and browser end-to-end suites, named regression guards, the font check, the Vite build, the module-graph and macOS file-association checks, Rust fmt/check/test/clippy, and a production dependency audit.
+The first checks types, lint and repository rules. The second compiles and tests the Rust side and builds the frontend. Installed-app journeys run separately (`docs/TESTING.md`).
 
 ---
 
