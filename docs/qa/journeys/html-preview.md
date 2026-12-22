@@ -1,10 +1,11 @@
 # HTML preview: Interactive and Safe modes, Find, local links, drafts and assets
 Covers: #220, #366 · Platforms: Mac, Windows
+App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
 Sample files: docs/qa/fixtures/html-preview/1-modes/page.html; docs/qa/fixtures/html-preview/1-modes/other.html; docs/qa/fixtures/html-preview/4-link-keeps-draft/page.html; docs/qa/fixtures/html-preview/4-link-keeps-draft/other.html; docs/qa/fixtures/html-preview/5-relative-assets/page.html; docs/qa/fixtures/html-preview/5-relative-assets/style.css; pic.png (1x1 PNG, 70 bytes, 8-bit RGBA; not created here, see below)
 
 Sample file pic.png: a valid 1x1 PNG of 70 bytes, 8-bit RGBA. Its exact bytes are at `src-tauri/qa-e2e/tests/html_preview.rs:427-433`. Source: `src-tauri/qa-e2e/tests/html_preview.rs:427`.
 
-Setup for every journey: create `docs/` in the QA home folder (a scratch folder), copy the listed fixtures into it, and open `docs/page.html` with File > Open. Accept the legal gate if it shows (`.rk-legal-gate input[type="radio"][value="individual"]`, `.rk-legal-gate input[type="checkbox"]`, `.rk-legal-gate__agree`). Press Cmd+F (Ctrl+F on Windows) to open Find (`[role="search"][aria-label="Find in document"]`, field `[aria-label="Find text"]`, status `[role="status"]`).
+Setup for every journey: create `docs/` in a test folder, copy the listed fixtures into it, and open `docs/page.html` with File > Open. Accept the legal gate if it shows (`.rk-legal-gate input[type="radio"][value="individual"]`, `.rk-legal-gate input[type="checkbox"]`, `.rk-legal-gate__agree`). Press Cmd+F (Ctrl+F on Windows) to open Find (`[role="search"][aria-label="Find in document"]`, field `[aria-label="Find text"]`, status `[role="status"]`).
 
 ## 1. Interactive runs the page script, Safe does not, and the switch toggles both ways
 | Step | Do | Expected |

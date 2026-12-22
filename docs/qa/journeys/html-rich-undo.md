@@ -1,8 +1,9 @@
 # Undo, redo and copy for HTML block edits: insert, move, delete, restyle
 Covers: #347 · Platforms: Mac, Windows
+App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
 Sample files: docs/qa/fixtures/html-rich-undo/page.html (used by all five journeys)
 
-Setup for every journey: create `docs/` in the QA home folder (a scratch folder), copy the fixture to `docs/page.html`, and open it with File > Open. Accept the legal gate if it shows (`.rk-legal-gate input[type="radio"][value="individual"]`, `.rk-legal-gate input[type="checkbox"]`, `.rk-legal-gate__agree`). Click the scripts switch `button[role="switch"][aria-label^="Scripts o"]` to turn scripts off; the Safe frame (`iframe[title="HTML preview"]`) must show "Undo target paragraph" (within 60 s).
+Setup for every journey: create `docs/` in a test folder, copy the fixture to `docs/page.html`, and open it with File > Open. Accept the legal gate if it shows (`.rk-legal-gate input[type="radio"][value="individual"]`, `.rk-legal-gate input[type="checkbox"]`, `.rk-legal-gate__agree`). Click the scripts switch `button[role="switch"][aria-label^="Scripts o"]` to turn scripts off; the Safe frame (`iframe[title="HTML preview"]`) must show "Undo target paragraph" (within 60 s).
 
 Terms used below:
 - ORIGINAL = `docs/page.html` byte-identical to `docs/qa/fixtures/html-rich-undo/page.html`.

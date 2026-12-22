@@ -1,10 +1,11 @@
 # HTML structure: table column, list item and image source change the file only where they should
 Covers: #196 · Platforms: Mac, Windows
+App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
 Sample files: docs/qa/fixtures/html-structural/1-table/page.html; docs/qa/fixtures/html-structural/2-list/page.html; docs/qa/fixtures/html-structural/3-image/page.html; old.png and new.png (1x1 PNG, 70 bytes each, 8-bit RGBA; not created here, see below)
 
 Sample files old.png and new.png: each is a valid 1x1 PNG of 70 bytes, 8-bit RGBA. Their exact bytes are at `src-tauri/qa-e2e/tests/html_structural.rs:67-73`. Source: `src-tauri/qa-e2e/tests/html_structural.rs:67`. Any 1x1 PNG of that type works; the check reads the markup, not the picture.
 
-Setup for every journey: create `docs/` in the QA home folder (a scratch folder), copy the listed fixture to `docs/page.html`, open it with File > Open, accept the legal gate if it shows (`.rk-legal-gate input[type="radio"][value="individual"]`, `.rk-legal-gate input[type="checkbox"]`, `.rk-legal-gate__agree`), then click the scripts switch `button[role="switch"][aria-label^="Scripts o"]` to turn scripts off. The Safe frame (`iframe[title="HTML preview"]`) shows the page.
+Setup for every journey: create `docs/` in a test folder, copy the listed fixture to `docs/page.html`, open it with File > Open, accept the legal gate if it shows (`.rk-legal-gate input[type="radio"][value="individual"]`, `.rk-legal-gate input[type="checkbox"]`, `.rk-legal-gate__agree`), then click the scripts switch `button[role="switch"][aria-label^="Scripts o"]` to turn scripts off. The Safe frame (`iframe[title="HTML preview"]`) shows the page.
 
 Editing: press Edit (`[data-vr-edit-toggle]`, Cmd+E on Mac, Ctrl+E on Windows) first. Double-click the element in the Safe frame to open its block draft. Done in the block draft is `button[aria-label="Done"]`, which is separate from the document's Edit toggle. Save with Cmd+S (Ctrl+S) and wait up to 60 s for the file to match.
 

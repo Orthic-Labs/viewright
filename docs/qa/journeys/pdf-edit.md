@@ -1,5 +1,6 @@
 # PDF text edit saves to the file
 Covers: none · Platforms: Mac, Windows
+App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
 Sample files: a copy of `proof-text-50page.pdf`, taken from the tracked fixture `src-tauri/qa-e2e/fixtures/proof-text-50page.pdf` (9647 bytes, 50 pages, 612 x 792 pt; source `src-tauri/qa-e2e/tests/pdf_edit.rs:158`). Page 1 text: `Page 1: external link below` (24 pt, top line), `Visit example.com` (18 pt), `Go to page 2` (18 pt). Page 2: `Page 2: internal link target`. Pages 3 to 50 have no text. Precondition: page 1 is unrotated (source `pdf_edit.rs:170`). Use a scratch copy, never the original.
 
 ## 1. PDF text edit saves through the real engine

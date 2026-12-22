@@ -1,8 +1,9 @@
 # HTML block edits: undo and redo reach the file for text, block type and attribute edits
 Covers: #347 · Platforms: Mac, Windows
+App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
 Sample files: docs/qa/fixtures/html-undo-redo/page.html
 
-Setup: create `docs/` in the QA home folder (a scratch folder), copy the fixture to `docs/page.html`, open it with File > Open. Accept the legal gate if it shows (`.rk-legal-gate input[type="radio"][value="individual"]`, `.rk-legal-gate input[type="checkbox"]`, `.rk-legal-gate__agree`). Click the scripts switch `button[role="switch"][aria-label^="Scripts o"]` to turn scripts off. The Safe frame (`iframe[title="HTML preview"]`) shows "Undo target paragraph" (within 60 s).
+Setup: create `docs/` in a test folder, copy the fixture to `docs/page.html`, open it with File > Open. Accept the legal gate if it shows (`.rk-legal-gate input[type="radio"][value="individual"]`, `.rk-legal-gate input[type="checkbox"]`, `.rk-legal-gate__agree`). Click the scripts switch `button[role="switch"][aria-label^="Scripts o"]` to turn scripts off. The Safe frame (`iframe[title="HTML preview"]`) shows "Undo target paragraph" (within 60 s).
 
 Keys: "Focus" means a click at the left edge of `[data-vr-doc-status-bar]` (the Save / Saved item in the title bar), so the key goes to the app window. Undo is Cmd+Z (Ctrl+Z on Windows), redo is Cmd+Shift+Z (Ctrl+Shift+Z), save is Cmd+S (Ctrl+S). After each key, save and read `docs/page.html` on disk.
 

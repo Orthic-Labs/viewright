@@ -1,5 +1,6 @@
 # Unsaved edits, the close prompt, draft restore and toolbar popovers
 Covers: none · Platforms: both
+App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
 Sample files: `docs/qa/fixtures/drafts-toolbar/docs/draft.md` (bytes `# Title`, a blank line, `first paragraph`, and a newline), and `docs/qa/fixtures/drafts-toolbar/docs/note.txt` (bytes `plain note text` and a newline). Markers typed during the journeys: `VRQA-draft-4b1e07` into `draft.md`, and `VRQA-restore-9d2c55` into `note.txt`. Auto save is off by default, so an edit stays unsaved until the user saves it.
 
 Setup for every journey: create `docs/` with the fixture files, and window 1440 × 900 points. Cmd is used for the shortcuts on Mac; use Ctrl on Windows.
@@ -38,7 +39,7 @@ Setup for every journey: create `docs/` with the fixture files, and window 1440 
 | 3 | Click at the end of the text. Type `VRQA-restore-9d2c55`. | The marker shows in the editor. The `note.txt` tab shows the unsaved-changes dot. |
 | 4 | Wait at least five seconds, so the draft is stored. Then from a terminal run `cmp` on `docs/note.txt` against the fixture. | `cmp` reports no difference. The file on disk is still `plain note text` and a newline. |
 | 5 | Quit ViewRight (Cmd+Q; Ctrl+Q on Windows). If a prompt about unsaved changes appears, do not choose Save or Don't save. Record the prompt as a finding, because the source does not drive it. | The app quits. |
-| 6 | Open `docs/note.txt` again with File > Open, on the same scratch Home. | The `note.txt` tab is selected. The editor shows `plain note text` and `VRQA-restore-9d2c55`, so the unsaved edit is shown again. |
+| 6 | Open `docs/note.txt` again with File > Open. | The `note.txt` tab is selected. The editor shows `plain note text` and `VRQA-restore-9d2c55`, so the unsaved edit is shown again. |
 | 7 | Look at the `note.txt` tab. | The unsaved-changes dot is still shown, so the restored edit is still dirty. |
 | 8 | From a terminal run `cmp` on `docs/note.txt` against the fixture. | No difference. The relaunch leaves the file alone. |
 

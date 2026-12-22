@@ -1,5 +1,6 @@
 # Markdown and TXT find, Markdown newline, paste and undo, Cmd+W tab choice, outline button width
 Covers: #91, #303, #339, #233 · Platforms: Mac, Windows
+App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
 Sample files:
 - `docs/rows.md`: fixture `docs/qa/fixtures/markdown-find-paste/rows.md` (21386 bytes). Heading "Find and paste journey", then 240 paragraphs "Row 0000 holds a sentence long enough to give the editor real text to search and split." to "Row 0239 ...".
 - `docs/large.md`: fixture `docs/qa/fixtures/markdown-find-paste/large.md` (21386 bytes, same bytes as `rows.md`).

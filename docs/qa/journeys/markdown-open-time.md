@@ -1,5 +1,6 @@
 # First open of a large Markdown document
 Covers: #178 · Platforms: Mac, Windows
+App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
 Sample files:
 - `docs/start.md`: fixture `docs/qa/fixtures/markdown-open-time/start.md` (38 bytes): "# Start tab" and "the tab opened at launch". Opened at launch.
 - `docs/large.md`: fixture `docs/qa/fixtures/markdown-open-time/large.md` (99022 bytes): heading "Open time document" and 1000 paragraphs "Paragraph 00000 of the open-time document, long enough to give the renderer real text to lay out." to "Paragraph 00999 ...". Its tab has never been opened in the session.

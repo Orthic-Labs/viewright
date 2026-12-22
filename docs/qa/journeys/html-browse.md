@@ -1,10 +1,11 @@
 # HTML browsing: subresources and Find across a document switch
 Covers: #220, #232, #330, #151 · Platforms: Mac, Windows
+App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
 Sample files: docs/qa/fixtures/html-browse/1-subresources/page.html; docs/qa/fixtures/html-browse/1-subresources/style.css; pic.png (1x1 PNG, 70 bytes, 8-bit RGBA; not created here, see below); docs/qa/fixtures/html-browse/2-document-switch/page.html; docs/qa/fixtures/html-browse/2-document-switch/other.html
 
 Sample file pic.png: a valid 1x1 PNG of 70 bytes, 8-bit RGBA (IHDR colour type 6). Its exact bytes are the array at `src-tauri/qa-e2e/tests/html_browse.rs:79-85`. Source: `src-tauri/qa-e2e/tests/html_browse.rs:79`. Use any 1x1 PNG of that size and type; the check reads only that the image decodes.
 
-Setup for both journeys: the QA home folder is a scratch folder. Create `docs/` in it. Find the QA home path the tester was given; never use a real user folder.
+Setup for both journeys: create a test folder with `docs/` in it.
 
 ## 1. A relative stylesheet and image load in the Interactive frame (#220)
 | Step | Do | Expected |

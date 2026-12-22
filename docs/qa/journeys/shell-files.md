@@ -1,5 +1,6 @@
 # A refused text save keeps the file on disk and the unsaved edit
 Covers: #246 · Platforms: both
+App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
 Sample files: `docs/qa/fixtures/shell-files/docs/keep.md` (bytes `# Keep`, a blank line, `first paragraph`, and a newline). The marker typed in step 5 is `VRQA-refused-3c81d2`.
 
 Setup: the file is refused by the file system. Mac: remove write permission from `docs/keep.md` and from its folder `docs/` (`chmod a-w`), and note the original modes first. Windows: set the Read-only attribute on `keep.md`. Restore the original modes in step 11.

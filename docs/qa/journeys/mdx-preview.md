@@ -1,5 +1,6 @@
 # MDX preview renders, finds and reports errors
 Covers: none · Platforms: Mac, Windows
+App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
 Sample files:
 - `docs/deck.mdx`: fixture `docs/qa/fixtures/mdx-preview/deck.mdx` (249 bytes). Its source:
 ```

@@ -1,5 +1,6 @@
 # The page refuses eval and remote scripts under its content security policy
 Covers: #65 · Platforms: both
+App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
 Sample files: `docs/qa/fixtures/shell-recovery/docs/a.md` (bytes `# Policy`, a blank line, `body`, and a newline).
 
 ## 1. The main page refuses eval and a remote script

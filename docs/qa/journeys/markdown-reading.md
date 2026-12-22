@@ -1,5 +1,6 @@
 # Markdown reading width, font size and line spacing
 Covers: #353 · Platforms: Mac, Windows
+App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
 Sample files: `docs/read.md` (fixture `docs/qa/fixtures/markdown-reading/read.md`, 74 bytes):
 ```
 # Reading title
@@ -17,7 +18,7 @@ To set a slider to its end value, click the slider once to focus it, then press 
 ## 1. Markdown reading width, size and spacing apply live, persist across a restart, reset with Follow Typography, and never touch the file
 | Step | Do | Expected |
 |---|---|---|
-| 1 | Launch ViewRight on a fresh profile and open `docs/read.md` with File > Open | Tab `read.md` is active. The heading "Reading title" and both paragraphs show. Note the baseline look: text size, line spacing and column width (take a screenshot). |
+| 1 | Launch ViewRight and open `docs/read.md` with File > Open | Tab `read.md` is active. The heading "Reading title" and both paragraphs show. Note the baseline look: text size, line spacing and column width (take a screenshot). |
 | 2 | Click the Settings button in the sidebar footer (`button[aria-label="Settings"]`) | The Settings dialog opens. |
 | 3 | Click "Typography" in the dialog | The Typography section opens and shows the "Markdown reading" group with the sliders `input[aria-label="Markdown font size"]`, `input[aria-label="Markdown line spacing"]` and `input[aria-label="Markdown reading width"]`. Each readout reads "full". |
 | 4 | Focus the "Markdown font size" slider and press End | Its readout reads 28px. |

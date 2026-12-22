@@ -1,5 +1,6 @@
 # Distraction-free reading hides the chrome, and Escape restores it
 Covers: #354 · Platforms: both
+App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
 Sample files: `docs/qa/fixtures/distraction-free/docs/a.md` (bytes `# Focus journey`, a blank line, `Body paragraph for distraction-free mode.`, and a newline).
 
 ## 1. Distraction-free mode hides the sidebar, toolbar, tabs and document bar, then restores them, and the file is untouched

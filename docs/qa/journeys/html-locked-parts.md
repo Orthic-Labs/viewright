@@ -1,8 +1,9 @@
 # HTML containers with a locked part, and the Source hand-off of a typed draft
 Covers: #72, #365 · Platforms: Mac, Windows
+App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
 Sample files: docs/qa/fixtures/html-locked-parts/1-locked-container/page.html; docs/qa/fixtures/html-locked-parts/2-source-hand-off/page.html
 
-Setup for both journeys: create `docs/` in the QA home folder (a scratch folder) and copy the fixture there as `docs/page.html`. Open it with File > Open. If the legal gate shows, select the Individual radio (`.rk-legal-gate input[type="radio"][value="individual"]`), tick the checkbox (`.rk-legal-gate input[type="checkbox"]`) and press Agree (`.rk-legal-gate__agree`).
+Setup for both journeys: create `docs/` in a test folder and copy the fixture there as `docs/page.html`. Open it with File > Open. If the legal gate shows, select the Individual radio (`.rk-legal-gate input[type="radio"][value="individual"]`), tick the checkbox (`.rk-legal-gate input[type="checkbox"]`) and press Agree (`.rk-legal-gate__agree`).
 
 Editing: a block draft is an edit. Press Edit (`[data-vr-edit-toggle]`, Cmd+E on Mac, Ctrl+E on Windows) before double-clicking. Done in the block draft means the block editor's Done (`button[aria-label="Done"]`), which is separate from the document's Edit toggle.
 

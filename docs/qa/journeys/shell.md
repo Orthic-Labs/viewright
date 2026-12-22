@@ -1,5 +1,6 @@
 # App shell: 5,000-file folder, sidebar, tabs and window controls
 Covers: #390 · Platforms: both
+App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
 Sample files: `docs/qa/fixtures/shell/docs/a.md`, `docs/qa/fixtures/shell/docs/b.md`, `docs/qa/fixtures/shell/docs/note.txt`, `docs/qa/fixtures/shell/docs/big/target.md`, and `docs/qa/fixtures/shell/docs/pasted-from-board.txt` (used only by the not-observable paste check at the end). Not stored, generate them: `docs/big/file-0000.md` to `docs/big/file-4999.md` (5,000 files, each one line `# File n`, n unpadded from 0 to 4999, then a newline) and the self link `docs/big/loop` (step 1).
 
 Setup: the app is a qa-native build at a window size of 1440 × 900 points. Commands are Cmd on Mac; Windows uses Ctrl where a key is named.
@@ -8,7 +9,7 @@ Setup: the app is a qa-native build at a window size of 1440 × 900 points. Comm
 
 | Step | Do | Expected |
 |---|---|---|
-| 1 | In a new scratch Home folder, create `docs/` with `a.md`, `b.md` and `note.txt` from the fixtures. Create `docs/big/` with `file-0000.md` to `file-4999.md` (each `# File n`), `target.md` from the fixtures, and a self link `loop` that points at `big/` itself (Mac: `ln -s . loop` in `docs/big/`; Windows: `mklink /J loop` pointing at `big`). Set the window to 1440 × 900 points. | `docs/big/` holds 5,001 `.md` files (5,000 `file-` files and `target.md`) and the `loop` link. |
+| 1 | In a test folder, create `docs/` with `a.md`, `b.md` and `note.txt` from the fixtures. Create `docs/big/` with `file-0000.md` to `file-4999.md` (each `# File n`), `target.md` from the fixtures, and a self link `loop` that points at `big/` itself (Mac: `ln -s . loop` in `docs/big/`; Windows: `mklink /J loop` pointing at `big`). Set the window to 1440 × 900 points. | `docs/big/` holds 5,001 `.md` files (5,000 `file-` files and `target.md`) and the `loop` link. |
 | 2 | Open `docs/big/target.md` with File > Open. | The tab named `target.md` is selected (`[data-vr-tab-path][aria-selected="true"]`). The page shows the heading "Target" and the text "opened document body". |
 | 3 | Click in the document text 10 times, pausing about 0.3 s between clicks. | Every click is answered within about 2 seconds. The window never freezes. |
 | 4 | Scroll the sidebar Explorer (`aside [role="treeitem"][data-vr-tree-path]`) through the `big` folder, which the reveal expands. Scroll to its end. | The file rows of `big` are listed. A row ending `/big/target.md` is present after them. The `loop` link does not nest `big` inside itself again, so the tree does not recurse without end. |

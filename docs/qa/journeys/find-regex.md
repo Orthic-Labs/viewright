@@ -1,5 +1,6 @@
 # Regex find in an interactive HTML page
 Covers: #91 · Platforms: Mac, Windows
+App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
 Sample files: `docs/page.html` in a scratch folder, text sample at `docs/qa/fixtures/find-regex/page.html` (source `src-tauri/qa-e2e/tests/find_regex.rs:46` and `66-67`). Put it at `docs/page.html` (a folder named `docs` under the scratch folder). The file has no trailing newline.
 
 ## 1. Regex on matches in the HTML page, regex off finds none, an invalid pattern is reported

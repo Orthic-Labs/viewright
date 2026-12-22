@@ -1,5 +1,6 @@
 # Markdown caret and scroll position across a relaunch
 Covers: #352 · Platforms: Mac, Windows
+App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
 Sample files: `docs/a.md` (fixture `docs/qa/fixtures/markdown-caret/a.md`, 20179 bytes: heading "Caret journey A" and 240 paragraphs "Row 0000 holds ..." to "Row 0239 holds ..."); `docs/b.md` (fixture `docs/qa/fixtures/markdown-caret/b.md`, 36 bytes: "# Caret journey B" and "Second tab body.")
 Keys: Cmd = Cmd on Mac, Ctrl on Windows. Source: `src-tauri/qa-e2e/tests/markdown_caret.rs`.
 

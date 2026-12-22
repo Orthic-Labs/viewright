@@ -1,5 +1,6 @@
 # Sidebar file list and tab strip
 Covers: none · Platforms: both
+App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
 Sample files: `docs/qa/fixtures/sidebar-tabs/docs/a.md` (bytes `# a.md`, a blank line, `Paragraph holding alpha-token-one and nothing else.`, and a newline), `docs/qa/fixtures/sidebar-tabs/docs/b.md` (the same shape, with `bravo-token-two`), and `docs/qa/fixtures/sidebar-tabs/docs/c.md` (the same shape, with `charlie-token-three`). Each file's text contains only its own token. "Shows only its own text" below means the page shows its own paragraph and none of the other two tokens.
 
 Setup for every journey: create `docs/` with the three fixture files, and open `docs/a.md` first. Window 1440 × 900 points. Journeys 1 to 4 each start from this setup.

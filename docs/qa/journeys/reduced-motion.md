@@ -1,5 +1,6 @@
 # Motion setting reduces and restores the app's motion, survives a restart, the file untouched
 Covers: #355 · Platforms: Mac, Windows
+App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
 Sample files: `docs/motion.md` in a scratch folder, text sample at `docs/qa/fixtures/reduced-motion/motion.md` (source `src-tauri/qa-e2e/tests/reduced_motion.rs:53` and `143`). Its exact content is the heading `# Motion title`, a blank line, the paragraph `paragraph for the reduced motion journey`, and a final newline. Precondition (`reduced_motion.rs:9-10`): note the operating system's reduce-motion setting before starting. The `full` option overrides it only when that OS setting is on.
 
 ## 1. The Motion setting reduces and restores the app's motion, survives a restart, the file untouched

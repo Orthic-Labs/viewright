@@ -1,8 +1,9 @@
 # DOCX find, replace, regex find and Copy as Markdown
 
 Covers: #91, #114, #231, #246 (the DOCX save part) · Platforms: Mac, Windows
+App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
 
-Sample files (all three are generated ZIP packages; nothing is built by hand, the tester creates them from this description or copies them from the QA home):
+Sample files (all three are generated ZIP packages; nothing is built by hand, the tester creates them from this description or copies them from a test folder):
 
 - `docs/ledger.docx` (source: `src-tauri/qa-e2e/tests/docx_find_save.rs:217-228` for the body, `:189-215` for the package, `:455-456` for the file). A Letter-size document (12240 × 15840 twips, margins 1440 on all sides, header and footer 708) with one page. Parts: `[Content_Types].xml`, `_rels/.rels`, `word/_rels/document.xml.rels`, `word/styles.xml` (styles `Normal` and `Heading1`), `word/document.xml`. The body is three paragraphs:
   1. Heading 1: `Ledger Summary`
@@ -22,7 +23,7 @@ The package byte sizes are not measured.
 
 | Step | Do | Expected |
 |---|---|---|
-| 0 | Put `docs/ledger.docx` in the QA home's `docs` folder. Start ViewRight and open it with File > Open. | The window shows. (`docx_find_save.rs:451-458`) |
+| 0 | Put `docs/ledger.docx` in a test folder's `docs` folder. Start ViewRight and open it with File > Open. | The window shows. (`docx_find_save.rs:451-458`) |
 | 1 | If the legal gate appears: choose Individual (`.rk-legal-gate input[type="radio"][value="individual"]`), tick the checkbox (`.rk-legal-gate input[type="checkbox"]`), press `.rk-legal-gate__agree`. | The workspace shows. (`common/mod.rs:103-138`) |
 | 2 | Look at the tab strip (`[role="tablist"] [data-vr-tab-path]`). | The `ledger.docx` tab is selected (path ends `/docs/ledger.docx`). (`docx_find_save.rs:459-463`) |
 | 3 | Wait for the pages to lay out and the paragraph text to show. The painted pages are `[data-vr-pane-state="active"] .paged-editor__pages`. | The page shows `Alpha invoice line one. Alpha total due.` (`docx_find_save.rs:464-482`) |
@@ -50,7 +51,7 @@ The package byte sizes are not measured.
 
 | Step | Do | Expected |
 |---|---|---|
-| 0 | Put `docs/orders.docx` in the QA home's `docs` folder. Start ViewRight and open it with File > Open. Complete the legal gate if it appears (as in journey 1, steps 1). | The `orders.docx` tab is selected. (`docx_find_save.rs:645-650`) |
+| 0 | Put `docs/orders.docx` in a test folder's `docs` folder. Start ViewRight and open it with File > Open. Complete the legal gate if it appears (as in journey 1, steps 1). | The `orders.docx` tab is selected. (`docx_find_save.rs:645-650`) |
 | 1 | Wait until the page shows `Order Ref-1001 shipped.` | The text is painted on the page. (`docx_find_save.rs:651-658`) |
 | 2 | Press `Cmd+F` (Mac) or `Ctrl+F` (Windows). | The find bar opens (`[role="search"][aria-label="Find in document"]`). (`docx_find_save.rs:660-661`) |
 | 3 | Click `Find text` (`[aria-label="Find text"]`) and type `Ref-[0-9]+`. Leave the `Regex` button off. | The find status reads exactly `No matches`. The pattern is searched literally, so it matches nothing. (`docx_find_save.rs:662-665`) |
@@ -67,7 +68,7 @@ This journey is marked `#[ignore]` in the source (`docx_find_save.rs:840`) and r
 | Step | Do | Expected |
 |---|---|---|
 | 0 | Put some text in the clipboard that is not a Markdown copy. Type `VRQA-clipboard-sentinel-7c1e` into a text editor, select it and copy it (Cmd+C or Ctrl+C). | The clipboard holds `VRQA-clipboard-sentinel-7c1e`. (`docx_find_save.rs:722-724`) |
-| 1 | Put `docs/report.docx` in the QA home's `docs` folder. Start ViewRight and open it with File > Open. Complete the legal gate if it appears. | The `report.docx` tab is selected. (`docx_find_save.rs:731-736`) |
+| 1 | Put `docs/report.docx` in a test folder's `docs` folder. Start ViewRight and open it with File > Open. Complete the legal gate if it appears. | The `report.docx` tab is selected. (`docx_find_save.rs:731-736`) |
 | 2 | Wait until the page shows `Plain body text for the copy check.` | The text is painted on the page. (`docx_find_save.rs:737-744`) |
 | 3 | Press `Cmd+Shift+P` (Mac) or `Ctrl+Shift+P` (Windows). | The command palette opens (`[role="dialog"][aria-label="Command palette"]`). (`docx_find_save.rs:746-755`) |
 | 4 | Click the palette search box (`[role="combobox"][aria-label="Search files and commands"]`) and type `Copy as Markdown`. | The palette lists the option `Copy as Markdown` (`[role="option"][data-command="cmd:copy-as-markdown"]`). (`docx_find_save.rs:756-764`) |

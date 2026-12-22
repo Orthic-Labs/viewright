@@ -1,6 +1,7 @@
 # Main document formats: open, edit and save
 
 Covers: none · Platforms: Mac, Windows
+App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
 
 Sample files:
 - `docs/qa/fixtures/formats/edit.md`: text, exact bytes in the fixture (source: `src-tauri/qa-e2e/tests/formats.rs:74`)
@@ -10,7 +11,7 @@ Sample files:
 - `pic.png`: binary PNG, described under "Sample files for binary sources" below (source: `src-tauri/qa-e2e/tests/formats.rs:201-237`)
 - `doc.docx`: binary DOCX, described under "Sample files for binary sources" below (source: `src-tauri/qa-e2e/tests/formats.rs:240-311`)
 
-Sample files for binary sources (the tester creates them, or copies them from the Windows or Mac QA home; nothing is built by hand):
+Sample files for binary sources (the tester creates them, or copies them from the fixtures; nothing is built by hand):
 - `docs/pic.png`: an 8 × 8 pixel truecolor PNG (8-bit RGB, no interlace). Pixel at column x, row y is RGB (x × 32, y × 32, 160): red rises left to right, green rises top to bottom, blue is constant 160. It has a visible diagonal gradient, not a blank image. (source: `src-tauri/qa-e2e/tests/formats.rs:202-237`)
 - `docs/doc.docx`: a one-paragraph Word package written as a ZIP with uncompressed (stored) entries in this order: `[Content_Types].xml`, `_rels/.rels`, `word/document.xml`. The document has one paragraph whose only text is `Docx hello paragraph`. The page size is 12240 × 15840 twips (US Letter, 8.5 × 11 in). It has one page. The `word/document.xml` body is `<w:p><w:r><w:t>Docx hello paragraph</w:t></w:r></w:p>` with `<w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>`. The byte size is not measured. (source: `src-tauri/qa-e2e/tests/formats.rs:240-311`, text at line 66)
 
@@ -18,7 +19,7 @@ Sample files for binary sources (the tester creates them, or copies them from th
 
 | Step | Do | Expected |
 |---|---|---|
-| 0 | Set up the QA home (a folder named `docs` inside the app's Home location) with the sample files: `docs/edit.md`, `docs/note.txt`, `docs/pic.png`, `docs/doc.docx`, `docs/page.html`, `docs/deck.mdx`. Start ViewRight and open `docs/edit.md` with File > Open. | The app window shows. (source: `formats.rs:319-332`) |
+| 0 | Set up a test folder with a `docs` folder in it, with the sample files: `docs/edit.md`, `docs/note.txt`, `docs/pic.png`, `docs/doc.docx`, `docs/page.html`, `docs/deck.mdx`. Start ViewRight and open `docs/edit.md` with File > Open. | The app window shows. (source: `formats.rs:319-332`) |
 | 1 | If the legal gate appears: choose the Individual option (`.rk-legal-gate input[type="radio"][value="individual"]`), tick the checkbox (`.rk-legal-gate input[type="checkbox"]`), then press the agree button (`.rk-legal-gate__agree`). | The gate closes and the workspace shows. (source: `common/mod.rs:103-138`) |
 | 2 | Look at the tab strip (`[role="tablist"] [data-vr-tab-path]`). | The tab for `edit.md` is selected (`aria-selected="true"`) and ends in `/docs/edit.md`. (`formats.rs:336-337`) |
 | 3 | Press the view toggle `button[aria-label="Show raw Markdown source"]` (the Source button in the document bar at the bottom). | The Source button is pressed and the raw source shows `# Title`, `first paragraph`. (`formats.rs:338-346`, the text `first paragraph` must be visible) |

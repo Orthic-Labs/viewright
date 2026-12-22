@@ -1,5 +1,6 @@
 # PDF Find: double-space phrases, highlights and regular expressions
 Covers: #370, #91 · Platforms: Mac, Windows
+App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
 Sample files: `find-spacing.pdf` and `find-regex.pdf` are written by the journey (`src-tauri/qa-e2e/tests/pdf_find.rs:193-194` and `277-278`). Their bytes come from `build_pdf` (`pdf_find.rs:71-101`): one page, 612 x 792 pt, the only text `Alpha  Beta gamma delta` (two spaces between `Alpha` and `Beta`) in Helvetica 24 pt at x 72, y 700. Make a one-page PDF with that page text and name it `find-spacing.pdf` (journey 1) or `find-regex.pdf` (journey 2). Both files are binary, so none is stored under `docs/qa/fixtures/`.
 Not covered by the source (`pdf_find.rs:16-18`): the Turkish and Greek page cases of #370; no fixture has that text.
 Note: the source's macOS note (`pdf_find.rs:20-23`) says the native read pane has no Regex toggle and draws highlights natively. This journey runs the same steps on Mac and Windows; a Mac failure at step 5 of journey 1 or step 3 of journey 2 is a finding, not a skip.

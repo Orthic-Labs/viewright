@@ -1,8 +1,9 @@
 # A web link inside an HTML document does not navigate the app window
 Covers: #391 · Platforms: Mac, Windows
+App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
 Sample files: docs/qa/fixtures/web-url/ext.html
 
-Setup: create `docs/` in the QA home folder (a scratch folder) and copy the fixture there. The link points to `http://127.0.0.1:9/vr-qa-probe`, a closed local port. No real website is contacted. Clicking the link may hand the address to the desktop's default browser; that is allowed.
+Setup: create `docs/` in a test folder and copy the fixture there. The link points to `http://127.0.0.1:9/vr-qa-probe`, a closed local port. No real website is contacted. Clicking the link may hand the address to the desktop's default browser; that is allowed.
 
 ## 1. A web link in an opened HTML document does not navigate the ViewRight window (#391)
 | Step | Do | Expected |

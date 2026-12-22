@@ -63,6 +63,9 @@ entry gate, not a boundary.
   iframe shares the process, so it never gets an isolated target.
 
 ### The two real fixes
+
+> Superseded: ViewRight keeps the native inspector, for the HTML it opens only and never for the app itself (decision D2, 2026-10-17, bogusyogi/rightkit#771; `src-tauri/src/html_devtools.rs`).
+
 1. **In-app inspector (recommended primary — lower risk).** Drop the native inspector;
    build a DOM/Styles inspector that reads only the same-origin `iframe.contentDocument`
    subtree. Full scope control, keeps the embedded layout, no `unstable` feature, and —
