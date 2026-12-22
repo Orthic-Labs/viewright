@@ -2,7 +2,7 @@
 
 All notable ViewRight release changes are recorded here. The project follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) structure and uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for release numbers.
 
-> Maintenance note (2026-10-12): this file stops at 0.1.19 (2026-07-19). Releases 0.1.20 to 0.1.165 are recorded in `state.md`, which is the running log; the current source version is 0.1.165 (`package.json:3`). The Unreleased entries below describe the HTML site-root change that `state.md` records for build 0.1.87 (2026-08-17).
+> Only versions that were published to customers have an entry here from 0.1.20 on: macOS 0.1.111 and Windows 0.1.43. The builds between them are recorded in `state.md`.
 
 ## Unreleased
 
@@ -92,6 +92,21 @@ All notable ViewRight release changes are recorded here. The project follows the
 - A page in the preview cannot open files or the print dialog by itself.
 - Licence records and sign-in tokens are kept in the system's secure storage,
   not in web storage.
+
+## 0.1.111 (macOS) - 2026-08-28
+
+### Fixed
+
+- PDF: text set in the subset fonts most design tools and slide programs embed
+  can be edited, and the page is checked after the edit.
+- PDF: selecting text on the page works again.
+
+## 0.1.43 (Windows) - 2026-07-29
+
+### Fixed
+
+- Markdown and text files print as the document only, without the app around it,
+  and wide code and tables wrap on paper.
 
 ## 0.1.19
 

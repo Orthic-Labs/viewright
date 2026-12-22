@@ -24,6 +24,8 @@ Sample: a copy of the IRS form W-9 (`irs-w9.pdf`, March 2024). Its bold heading 
 | 1 | Open the copy, press `Edit`, choose `Edit PDF text`, and click `Request for Taxpayer` | The words stay visible in the edit box at the size they have on the page |
 | 2 | Replace them with `Request for Payer` and press Enter | A message says the font inside this PDF does not have `'P'`. The page shows `Request for Taxpayer` and the file is not marked as changed |
 | 3 | Click the heading again, replace it with `Request for a taxpayer`, press Enter and save | The page and the saved file show the new words. No letter is an empty box |
+| 4 | Click a paragraph line that reaches the right margin, add ten words and press Enter | A message says the new text is too long. The line is as it was |
+| 5 | Open `fed-annual.pdf`, page 7, and click the large heading `Overview` | Either it can be edited, or a message says this text can’t be edited. An empty text box never opens on top of it |
 
 **Not observable from outside**
 - Engine planning of the replacement variants and the clearance margin for the empty point: `pdf_edit.rs:105-144`, `168-195` (the tester picks the variant and spot by trying them; the engine verdict shows as accept or refuse).
