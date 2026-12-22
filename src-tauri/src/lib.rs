@@ -27,9 +27,9 @@ mod webview2_env;
 mod workspace_host;
 
 use path_broker::PathBroker;
-use rightkit_daemon::mode;
 use rightkit_document_workspace::markdown_resources::MarkdownAssetTransactions;
 use rightkit_document_workspace::Db;
+use rightkit_roots::mode;
 use rightkit_tauri_shell::clipboard::{ClipboardOptions, ImagePreference};
 use rightkit_tauri_shell::devtools::{ContentWebview, DevToolsPolicy};
 use rightkit_tauri_shell::harden::{Hardening, HardeningScript};

@@ -6442,7 +6442,6 @@ dependencies = [
  "rightkit-child-process",
  "rightkit-crash",
  "rightkit-credentials",
- "rightkit-daemon",
  "rightkit-db",
  "rightkit-device",
  "rightkit-docs",

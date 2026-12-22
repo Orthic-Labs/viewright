@@ -7,9 +7,9 @@
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
-use rightkit_daemon::mode;
-use rightkit_daemon::mode::AppId;
-use rightkit_daemon::{AppRoot, AppRootError, Suite, SuiteError};
+use rightkit_roots::mode;
+use rightkit_roots::mode::AppId;
+use rightkit_roots::{AppRoot, AppRootError, Suite, SuiteError};
 
 /// Folder name under `Orthic Labs` and the runner's binding key. The harness build
 /// (`qa-native`) uses the `ViewRightDev` folder so they never touch the installed
