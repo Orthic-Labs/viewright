@@ -20,6 +20,7 @@ mod preview_protocol;
 mod r2_upgrade;
 mod settings_host;
 mod site_root;
+pub mod startup;
 mod traffic_lights;
 mod watcher;
 #[cfg(target_os = "windows")]
@@ -182,6 +183,10 @@ fn seeded_open_paths() -> PendingOpenPaths {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    startup::start(&startup::NoExtension);
+}
+
+fn run_with(extension: &dyn startup::StartupExtension) {
     // Settle the app root first: decide test mode (a refused launch exits inside), then move an
     // older install's data in. Nothing may write before this returns Ok: not the panic hook, the
     // log file, the database, a window, a plugin or a credential. On any error no store is opened.
@@ -279,8 +284,11 @@ pub fn run() {
         .single_instance(single_instance_enabled())
         .recovery(
             RecoverySpec::documents().at_path(
-                std::env::temp_dir()
-                    .join(app_paths::app_data_namespace())
+                app_paths::root_path()
+                    .unwrap_or_else(|| {
+                        report_fatal_startup("ViewRight's data folder is unavailable");
+                        std::process::exit(1);
+                    })
                     .join("setup-recovery-v1.json"),
             ),
         )
@@ -328,6 +336,8 @@ pub fn run() {
     if rightkit_native_qa_enabled() {
         builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
     }
+
+    let builder = extension.attach(builder);
 
     // Async registration: `binary_stream::serve_token_request` only blocks the calling thread for the
     // cheap validation (token resolve, mime, stat, range parse); the actual file read runs on a
@@ -388,6 +398,7 @@ pub fn run() {
         .manage(markdown_remote_images::MarkdownRemoteImages::default())
         .manage(WatcherState::default())
         .manage(ExplorerWatchState::new())
+        .manage(commands::FolderSearches::default())
         .manage(commands::PdfSaveTokenStore::default())
         .setup(|app| {
             // ViewRight's broker IS the shell's, so grants made here are what the shell's recovery and
@@ -464,6 +475,10 @@ pub fn run() {
             #[cfg(all(feature = "qa-native", not(feature = "dev-native")))]
             if rightkit_native_qa_enabled() {
                 app.add_capability(WEBDRIVER_CAPABILITY)?;
+            }
+            #[cfg(target_os = "macos")]
+            if startup::hidden() {
+                app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             }
             // Default-app status and set for the Settings file-association UI: the shell owns the
             // commands, the app declares its bundle id and formats.
@@ -544,11 +559,18 @@ pub fn run() {
             commands::watch_files,
             commands::revoke_path,
             commands::list_sibling_images,
+            commands::image_view,
+            commands::image_camera_details,
+            commands::image_location,
             commands::explorer_locations,
             commands::explorer_list_dir,
+            commands::explorer_open_file,
             commands::explorer_watch_dir,
             commands::explorer_unwatch_dir,
             commands::explorer_reveal,
+            commands::folder_search_start,
+            commands::folder_search_cancel,
+            commands::folder_search_running,
             commands::file_fingerprint,
             commands::inspect_pdf_page,
             commands::ocr_page,
@@ -557,8 +579,16 @@ pub fn run() {
             commands::compose_pdf_preview,
             commands::prepare_pdf_save,
             commands::commit_pdf_save,
+            commands::prepare_pdf_page_layout,
+            commands::prepare_pdf_page_split,
+            commands::pdf_forms_list,
+            commands::pdf_forms_prepare_save,
+            commands::pdf_redact_prepare_save,
+            commands::pdf_redact_verify_file,
+            commands::pdf_searchable_prepare_save,
             commands::open_print_preview_window,
             commands::take_print_preview_payload,
+            commands::save_page_as_pdf,
         ])
         .build(tauri::generate_context!())
         .map(|app| {

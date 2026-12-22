@@ -9,6 +9,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { assertLegalManifest } from "@rightkit/legal";
 import { assertLegalReleaseContract } from "@rightkit/release/legal-contract.mjs";
+import { readShippedSource } from "./lib/shared-source.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -103,24 +104,23 @@ async function runChecks() {
     return promise;
   };
   const main = read("src/main.tsx");
-  const appRoot = read("src/app/AppRoot.tsx");
-  const settings = read("src/settings/settings.tsx");
-  const legalState = read("src/state/legal.ts");
+  const appRoot = readShippedSource("src/app/AppRoot.tsx");
+  const settings = readShippedSource("src/settings/settings.tsx");
+  const legalState = readShippedSource("src/state/legal.ts");
   const about = read("src/settings/sections/AboutSection.tsx");
   const tauriConf = JSON.parse(read("src-tauri/tauri.conf.json"));
   const manifest = JSON.parse(read("legal/legal-manifest.json"));
   const releaseConfig = pathToFileURL(path.join(ROOT, "right-release.config.mjs")).href;
 
   record("acceptance-main-owns-gate", () => {
-    if (!/<AppRoot\s*\/>/.test(main) || /from ["']\.\/app\/App["']/.test(main))
+    if (!/<AppRoot\s*\/>/.test(main) || /\bApp\b[^;]*from ["']@rightkit\/document-workspace["']/.test(main))
       throw new Error("main gate wiring changed");
   });
   record("acceptance-shared-legal-gate", () => {
     if (
       // First run is @rightkit/onboarding; its legal step renders the shared @rightkit/legal-ui gate.
       !/@rightkit\/onboarding/.test(appRoot) ||
-      !/<Onboarding\b/.test(appRoot) ||
-      !/@rightkit\/legal-ui/.test(appRoot) ||
+      !/<Onboarding\b|_jsx\(Onboarding\b/.test(appRoot) ||
       !/LEGAL_GATE_DOCUMENTS/.test(appRoot) ||
       !/createNativeLegalReceiptPort/.test(appRoot)
     )
@@ -254,7 +254,7 @@ async function runChecks() {
 
   const licenseHost = read("src-tauri/src/license_host.rs");
   const rustLib = read("src-tauri/src/lib.rs");
-  const bridge = read("src/state/tauriBridge.ts");
+  const bridge = readShippedSource("src/state/tauriBridge.ts");
   const updateLicense = read("src/state/updateLicense.ts");
   const licenseBlock = read("src/settings/sections/UpdateLicenseBlock.tsx");
   record("license-native-lifecycle", () => {

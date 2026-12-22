@@ -93,7 +93,6 @@ export default {
       "**/*.test.*",
       "**/*.spec.*",
       "**/__tests__/**",
-      "src/test/**",
       "src/**/fixtures/**",
       "src-tauri/src/**/*_tests.rs",
       "src-tauri/src/**/tests.rs",

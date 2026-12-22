@@ -2,15 +2,12 @@
 //! any store opens. The old folder is only read and stays where it is, so an older build still works.
 //!
 //! A launch must never be refused for a reason that a later launch cannot clear:
-//! * a finished upgrade is recognised without the writer lock, so launches at the same moment pass;
-//! * a root that already has its own database is in use, so the old folder is left alone;
-//! * a copy that stopped part way is discarded and made again, because the old files may have
-//!   changed since and the copier never overwrites a different file;
-//! * a damaged database is left to the store, which sets it aside and starts a fresh one.
+//! `AppRoot::migrate_at_launch` holds the rules for the copy, and a damaged database is left to the
+//! store, which sets it aside and starts a fresh one.
 use rightkit_app_settings::Document;
 use rightkit_db::rusqlite::{self, Connection, ErrorCode, OpenFlags, TransactionBehavior};
 use rightkit_document_workspace::settings::SETTINGS_KEY;
-use rightkit_roots::{AppRoot, AppRootError, MigrationOutcome, MigrationState, MIGRATION_STATE};
+use rightkit_roots::{AppRoot, AppRootError, MigrationOutcome};
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -57,25 +54,17 @@ pub(crate) fn prepare_from(root: &AppRoot, source: &Path) -> Result<(), Failure>
 
 fn upgrade(root: &AppRoot, source: &Path) -> Result<(), Failure> {
     let db = root.path(DB)?;
-    match root.migration_state(source)? {
-        None if db.try_exists()? => return Ok(()),
-        Some(state) if state.is_usable() && (!db.try_exists()? || is_imported(&db)?) => {
-            return Ok(())
-        }
-        Some(MigrationState::Incomplete) => discard_partial_copy(root, source)?,
-        _ => {}
-    }
-    if root.migrate_from(source)? == MigrationOutcome::NothingToMigrate {
+    if root.migrate_at_launch(source, DB, OTHER_LAUNCH_WAIT)? == MigrationOutcome::NothingToMigrate
+        || !db.try_exists()?
+        || is_imported(&db)?
+    {
         return Ok(());
     }
     let _lock = root.lock_writer()?;
-    if db.try_exists()? {
-        match import(root, &db) {
-            Err(error) if is_damage(&error) => {}
-            outcome => return outcome,
-        }
+    match import(root, &db) {
+        Err(error) if is_damage(&error) => Ok(()),
+        outcome => outcome,
     }
-    Ok(())
 }
 
 fn is_damage(error: &Failure) -> bool {
@@ -96,27 +85,6 @@ fn is_imported(db: &Path) -> Result<bool, Failure> {
         Err(error) if is_damage(&error) => Ok(true),
         outcome => outcome,
     }
-}
-
-/// No store has opened on an unfinished root, so everything in it came from the copier.
-fn discard_partial_copy(root: &AppRoot, source: &Path) -> Result<(), Failure> {
-    let _lock = root.lock_writer()?;
-    if root.migration_state(source)? != Some(MigrationState::Incomplete) {
-        return Ok(());
-    }
-    for entry in std::fs::read_dir(root.root())? {
-        let entry = entry?;
-        let name = entry.file_name();
-        if name == MIGRATION_STATE || name == ".writer.lock" {
-            continue;
-        }
-        if entry.file_type()?.is_dir() {
-            std::fs::remove_dir_all(entry.path())?;
-        } else {
-            std::fs::remove_file(entry.path())?;
-        }
-    }
-    Ok(())
 }
 
 /// The transaction and the missing-only document imports make a repeat after a crash safe.

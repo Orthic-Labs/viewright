@@ -1,13 +1,20 @@
-﻿import React from "react";
+import React from "react";
 import { createRoot } from "react-dom/client";
 import { blockNativeContextMenu } from "@rightkit/platform-ui/headless";
-import { AppRoot } from "./app/AppRoot";
-import { ErrorBoundary } from "./app/ErrorBoundary";
-import { isPrintPreviewWindow, mountPrintPreviewWindow } from "./app/PrintPreviewWindow";
-import { SettingsProvider } from "./settings/settings";
-import { installDiagnostics } from "./state/diagnostics";
-import { installExternalLinkGuard } from "./state/tauriBridge";
+import { SettingsProvider } from "@rightkit/document-core/settings/settings";
+import { installDiagnostics } from "@rightkit/document-core/state/diagnostics";
+import { installExternalLinkGuard } from "@rightkit/document-core/state/tauriBridge";
+import {
+  AppRoot,
+  ErrorBoundary,
+  isPrintPreviewWindow,
+  mountPrintPreviewWindow,
+} from "@rightkit/document-workspace";
+import "./documents/pdf/pdfWorker";
 import "./styles/index.css";
+import { configureViewRight } from "./workspace";
+
+configureViewRight();
 
 installDiagnostics();
 installExternalLinkGuard();
@@ -25,7 +32,7 @@ window.addEventListener(
 blockNativeContextMenu();
 // The window is shown after first paint by useReadyShow() inside AppRoot — not on a fixed timer
 // here. AppRoot renders the legal-acceptance gate in place of the document workspace until settings
-// carry a current acceptance receipt (src/state/legal.ts), then swaps to the workspace itself.
+// carry a current acceptance receipt, then swaps to the workspace itself.
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root");
 

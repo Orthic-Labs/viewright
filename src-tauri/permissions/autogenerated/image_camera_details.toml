@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-image-camera-details"
+description = "Enables the image_camera_details command without any pre-configured scope."
+commands.allow = ["image_camera_details"]
+
+[[permission]]
+identifier = "deny-image-camera-details"
+description = "Denies the image_camera_details command without any pre-configured scope."
+commands.deny = ["image_camera_details"]

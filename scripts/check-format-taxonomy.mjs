@@ -27,6 +27,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { sharedFile, sharedFileUrl } from "./lib/shared-source.mjs";
 
 const ROOT = process.cwd();
 const TABLE = "shared/document_formats.tsv";
@@ -55,7 +56,7 @@ function dataRows(source) {
 }
 
 // --- DocFormat from the TypeScript type is the authority for which kinds exist.
-const typesSource = read("src/documents/types.ts");
+const typesSource = sharedFile("document-core", "documents/types.d.ts");
 const docFormatBlock = typesSource.match(/export type DocFormat\s*=([\s\S]*?);/)?.[1] ?? "";
 const docFormats = new Set([...docFormatBlock.matchAll(/"([a-z]+)"/g)].map((m) => m[1]));
 if (docFormats.size === 0) fail("could not read DocFormat union from src/documents/types.ts");
@@ -114,11 +115,12 @@ for (const format of [...tableFormats, "unknown"]) {
 }
 
 // --- Each layer must keep reading the shared files (no private extension lists).
-const layerHooks = [
-  ["src/documents/documentFormats.ts", 'from "../../shared/document_formats.tsv?raw"'],
-];
-for (const [file, needle] of layerHooks) {
-  if (!read(file).includes(needle)) fail(`${file} no longer reads the shared taxonomy (${needle})`);
+const { default: shippedTable } = await import(
+  sharedFileUrl("document-core", "shared/documentFormatsTsv.js")
+);
+const rows = (text) => dataRows(text).map(({ line }) => line.split("\t").map((f) => f.trim()).join("\t"));
+if (rows(shippedTable).join("\n") !== rows(read(TABLE)).join("\n")) {
+  fail(`@rightkit/document-core carries a different format table than ${TABLE}`);
 }
 
 if (failures.length > 0) {

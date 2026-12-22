@@ -1,9 +1,5 @@
-import { readFileSync } from "node:fs";
-
 const base = process.env.VIEWRIGHT_LIVE_BASE ?? "https://viewright.cc";
-const packageJson = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-const version = packageJson.version;
-const windowsInstaller = `ViewRight_${version}_x64-setup.exe`;
+const windowsInstaller = "current/ViewRight_x64-setup.exe";
 
 async function read(pathname) {
   const url = new URL(pathname, base);

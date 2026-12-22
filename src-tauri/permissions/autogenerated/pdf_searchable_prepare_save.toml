@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pdf-searchable-prepare-save"
+description = "Enables the pdf_searchable_prepare_save command without any pre-configured scope."
+commands.allow = ["pdf_searchable_prepare_save"]
+
+[[permission]]
+identifier = "deny-pdf-searchable-prepare-save"
+description = "Denies the pdf_searchable_prepare_save command without any pre-configured scope."
+commands.deny = ["pdf_searchable_prepare_save"]

@@ -67,7 +67,7 @@
       "role": "third_party_notices",
       "title": "ViewRight Third-Party Notices",
       "version": "1.0",
-      "sha256": "f138d859ecd6a4ae3cf4ed0c2a8aa308a429d6f095749a55d5e33965d506209d",
+      "sha256": "a23d14ce14412bbeb8a0d144f5e54820848f0db060889ea8feec3959ec2c70b9",
       "path": "THIRD_PARTY_NOTICES.md",
       "publicUrl": "https://viewright.cc/legal/third-party/",
       "treatment": "notice",
@@ -79,13 +79,13 @@
       "id": "rust-licenses",
       "title": "Rust dependency licenses",
       "path": "THIRD_PARTY_RUST_LICENSES.html",
-      "sha256": "4f80c83651f377e8d0c8866f9c3f396b827893e049481d67efbd3a255bd122c4"
+      "sha256": "ed390eeaa0c3a161b6415e27612df48385aad9b9d46f872ecbb421fe39a39603"
     },
     {
       "id": "npm-licenses",
       "title": "npm dependency licenses",
       "path": "THIRD_PARTY_NPM_LICENSES.html",
-      "sha256": "6f45fcf3bbd4fec4df9d642a0a2e23d3442d5b7e5779729c2c2aa051cc1a05bb"
+      "sha256": "a0dd7a5643c3f6ab3c1bcc9b2935159c636e6405a48e4193f635dafdc7728930"
     },
     {
       "id": "eigenpal-apache-2.0",

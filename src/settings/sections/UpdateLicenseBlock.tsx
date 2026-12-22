@@ -13,7 +13,7 @@ import {
   type LicenseClient,
   type LicenseView,
 } from "@rightkit/license";
-import { openExternal } from "../../state/tauriBridge";
+import { openExternal } from "@rightkit/document-core/state/tauriBridge";
 import { UPDATE_LICENSE_URL, getLicenseClient } from "../../state/updateLicense";
 import { PublishedLicense } from "../publishedSections";
 

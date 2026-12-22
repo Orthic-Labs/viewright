@@ -3,16 +3,19 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { inflateSync } from "node:zlib";
+import { readShippedSource, sharedTheme } from "./lib/shared-source.mjs";
 
 const ROOT = process.cwd();
 const DARK_ACCENT = "#3FA3DE";
 const LIGHT_ACCENT = "#0C6AA5";
+// The interface: a green accent, with the blue half of the wordmark.
+const INTERFACE_ACCENT = "#246F60";
+const WORDMARK_ACCENT = "#0066F1";
 const RETIRED_ACCENTS = ["#3B82F6", "#0066F1", "#2C84BE", "#2880B8"];
 const failures = [];
 
 const activeTextFiles = [
   "src/settings/themes.ts",
-  "src/styles/index.css",
   "src/documents/searchUtils.ts",
   "src/documents/mdx/mdxRuntimeScript.txt",
   "src/documents/html/htmlBridgeScript.ts",
@@ -20,7 +23,7 @@ const activeTextFiles = [
 ];
 
 function textAt(relativePath) {
-  return readFileSync(join(ROOT, relativePath), "utf8");
+  return readShippedSource(relativePath);
 }
 
 function assertIncludes(relativePath, expected) {
@@ -41,7 +44,12 @@ for (const relativePath of activeTextFiles) {
 
 assertIncludes("src/settings/themes.ts", `dark: "${DARK_ACCENT}"`);
 assertIncludes("src/settings/themes.ts", `light: "${LIGHT_ACCENT}"`);
-assertIncludes("src/styles/index.css", `--copper: ${LIGHT_ACCENT.toLowerCase()}`);
+for (const retired of RETIRED_ACCENTS.filter((accent) => accent !== WORDMARK_ACCENT))
+  if (sharedTheme().toLowerCase().includes(retired.toLowerCase()))
+    failures.push(`the shared theme still contains retired ViewRight accent ${retired}`);
+for (const rule of [`--copper: ${INTERFACE_ACCENT}`, `--wordmark-accent: ${WORDMARK_ACCENT}`])
+  if (!sharedTheme().toLowerCase().includes(rule.toLowerCase()))
+    failures.push(`the shared theme must contain ${rule}`);
 
 function paeth(a, b, c) {
   const p = a + b - c;

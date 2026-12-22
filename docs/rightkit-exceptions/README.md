@@ -16,7 +16,6 @@ An entry is deleted in the same commit that removes the app code it covers, when
 | `src-tauri/src/commands/print_preview.rs` | rightkit-tauri-shell | bogusyogi/rightkit#1050 | M1 b2 |
 | `src-tauri/src/lib.rs` (drag-drop arm) | rightkit-tauri-shell | bogusyogi/rightkit#995 | M1 b3 |
 | `src-tauri/src/commands/external.rs` (`reveal_in_file_explorer`) | rightkit-tauri-shell | bogusyogi/rightkit#1051 | M1 b4 |
-| `src-tauri/src/commands/settings.rs` | rightkit-tauri-shell (host settings bridge) | bogusyogi/viewright#385 | M1 b6c |
 | `src-tauri/src/webview2_env.rs` | rightkit-tauri-shell | bogusyogi/rightkit#1052 | M1 webview2-env |
 | `src-tauri/src/context_menu.rs` | rightkit-tauri-shell | bogusyogi/rightkit#1053 | M1 context-menu (external-navigation resolved 2026-11-03: `host_windows_plugin()` keeps the shell NavigationPolicy, `external_navigation.rs` deleted) |
 | `src-tauri/src/app_lifecycle.rs` | rightkit-tauri-shell | bogusyogi/rightkit#1054 | M1 open-path-queue |

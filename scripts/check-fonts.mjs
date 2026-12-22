@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Guards the offline font kit: every url("/fonts/…") referenced from src/styles/index.css or
-// index.html must exist on disk in public/fonts/, and every file actually present in
+// Guards the offline font kit: every url("/fonts/…") referenced from the shared theme,
+// src/styles/index.css or index.html must exist on disk in public/fonts/, and every file actually present in
 // public/fonts/ must be referenced somewhere (no orphans quietly bloating the bundle).
 //
 // Why this exists: public/ was deleted in an earlier cleanup and no .woff2 was ever re-tracked
@@ -14,6 +14,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { sharedTheme } from "./lib/shared-source.mjs";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const FONTS_DIR = join(REPO_ROOT, "public", "fonts");
@@ -24,8 +25,7 @@ const ALLOWED_NON_FONT_FILES = new Set(["LICENSE-fontshare.txt"]);
 
 function referencedFontFiles() {
   const referenced = new Set();
-  for (const sourcePath of SOURCES) {
-    const text = readFileSync(sourcePath, "utf8");
+  for (const text of [sharedTheme(), ...SOURCES.map((path) => readFileSync(path, "utf8"))]) {
     for (const match of text.matchAll(FONT_URL_RE)) {
       const url = match[1] ?? match[2];
       if (!url) continue;

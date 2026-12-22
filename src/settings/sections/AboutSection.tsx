@@ -1,7 +1,6 @@
-import { LEGAL_ABOUT_LINKS } from "../../state/legal";
-import { useLegalReceipt } from "../../state/legalReceipt";
+import { LEGAL_ABOUT_LINKS, useLegalReceipt } from "@rightkit/document-workspace";
 import { AboutFrame, LegalPanel, UpdatesPanel } from "../publishedSections";
-import { openExternal } from "../../state/tauriBridge";
+import { openExternal } from "@rightkit/document-core/state/tauriBridge";
 import { UpdateLicenseBlock } from "./UpdateLicenseBlock";
 
 const footerLink = "text-copper-hi underline-offset-4 hover:underline";

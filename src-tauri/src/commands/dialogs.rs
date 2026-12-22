@@ -44,6 +44,7 @@ pub async fn save_file_dialog(
         Some("md") | Some("mdx") => dialog.add_filter("Markdown", &["md", "mdx", "markdown"]),
         Some("html") => dialog.add_filter("HTML", &["html", "htm"]),
         Some("docx") => dialog.add_filter("Word", &["docx"]),
+        Some("pdf") => dialog.add_filter("PDF", &["pdf"]),
         Some("image") => dialog.add_filter("Image", &["png", "jpg", "jpeg", "webp"]),
         _ => dialog.add_filter("Text and code", documents::text_extensions()),
     };

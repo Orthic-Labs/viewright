@@ -201,27 +201,18 @@ importers:
 
   .:
     dependencies:
-      '@codemirror/autocomplete':
-        specifier: 6.20.4
-        version: 6.20.4
       '@codemirror/commands':
         specifier: ^6.11.1
         version: 6.11.1
       '@codemirror/lang-html':
         specifier: ^6.4.12
         version: 6.4.12
-      '@codemirror/lang-javascript':
-        specifier: ^6.2.5
-        version: 6.2.5
       '@codemirror/lang-markdown':
         specifier: ^6.5.2
         version: 6.5.2
       '@codemirror/language':
         specifier: ^6.13.1
         version: 6.13.1
-      '@codemirror/lint':
-        specifier: ^6.9.7
-        version: 6.9.7
       '@codemirror/search':
         specifier: ^6.7.2
         version: 6.7.2
@@ -240,42 +231,36 @@ importers:
       '@eigenpal/docx-editor-react':
         specifier: file:vendor/docx-editor/packages/react
         version: file:vendor/docx-editor/packages/react(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(prosemirror-commands@1.7.2)(prosemirror-dropcursor@1.8.4)(prosemirror-history@1.5.1)(prosemirror-keymap@1.2.3)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-tables@1.8.5)(prosemirror-transform@1.12.4)(prosemirror-view@1.42.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@lezer/highlight':
-        specifier: ^1.2.5
-        version: 1.2.5
       '@mdx-js/mdx':
         specifier: ^3.1.1
         version: 3.1.1
-      '@phosphor-icons/react':
-        specifier: ^2.1.10
-        version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-select':
         specifier: 2.4.1
         version: 2.4.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/app-update':
         specifier: 0.4.10
         version: 0.4.10(react@19.3.1)
-      '@rightkit/doc-render':
-        specifier: 0.2.2
-        version: 0.2.2(react@19.3.1)
+      '@rightkit/document-core':
+        specifier: 0.3.1
+        version: 0.3.1(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/document-workspace':
+        specifier: 0.3.1
+        version: 0.3.1(@rightkit/app-update@0.4.10(react@19.3.1))(@rightkit/legal-ui@0.4.2(react@19.3.1))(@rightkit/license@0.3.6(react@19.3.1))(@rightkit/logs@0.1.9)(@rightkit/release@0.6.120-rc.19)(@rightkit/theme@0.3.5)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(fabric@7.4.0)(react-dom@19.3.1(react@19.3.1))(react-image-crop@11.1.2(react@19.3.1))(react@19.3.1)
+      '@rightkit/docx-editor':
+        specifier: 0.2.1
+        version: 0.2.1(@rightkit/app-update@0.4.10(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/html-editor':
+        specifier: 0.3.0
+        version: 0.3.0(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/legal':
         specifier: 0.6.4
-        version: 0.6.4(@rightkit/release@0.6.120-rc.18)
-      '@rightkit/legal-ui':
-        specifier: 0.4.2
-        version: 0.4.2(react@19.3.1)
+        version: 0.6.4(@rightkit/release@0.6.120-rc.19)
       '@rightkit/license':
         specifier: 0.3.6
         version: 0.3.6(react@19.3.1)
-      '@rightkit/logs':
-        specifier: 0.1.8
-        version: 0.1.8
-      '@rightkit/media-ui':
-        specifier: 0.3.6
-        version: 0.3.6(fabric@7.4.0)(react-dom@19.3.1(react@19.3.1))(react-image-crop@11.1.2(react@19.3.1))(react@19.3.1)
-      '@rightkit/onboarding':
-        specifier: 0.6.14
-        version: 0.6.14(@rightkit/legal-ui@0.4.2(react@19.3.1))(@rightkit/react-shell@0.9.0(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+      '@rightkit/markdown-editor':
+        specifier: 0.3.1
+        version: 0.3.1(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/pdf-ui':
         specifier: 0.3.1
         version: 0.3.1(react@19.3.1)
@@ -287,28 +272,13 @@ importers:
         version: 0.9.0(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/settings-ui':
         specifier: 0.8.0
-        version: 0.8.0(@rightkit/app-update@0.4.10(react@19.3.1))(@rightkit/license@0.3.6(react@19.3.1))(@rightkit/logs@0.1.8)(@rightkit/react-shell@0.9.0(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@rightkit/theme@0.3.5)(react@19.3.1)
-      '@rightkit/tauri':
-        specifier: 0.4.7
-        version: 0.4.7(@rightkit/app-update@0.4.10(react@19.3.1))(react@19.3.1)
-      '@rightkit/tauri-shell':
-        specifier: 0.1.4
-        version: 0.1.4
-      '@rightkit/theme':
-        specifier: 0.3.5
-        version: 0.3.5
-      '@tauri-apps/api':
-        specifier: 2.12.4
-        version: 2.12.4
+        version: 0.8.0(@rightkit/app-update@0.4.10(react@19.3.1))(@rightkit/license@0.3.6(react@19.3.1))(@rightkit/logs@0.1.9)(@rightkit/react-shell@0.9.0(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@rightkit/theme@0.3.5)(react@19.3.1)
       '@tauri-apps/plugin-process':
         specifier: ^2.4.0
         version: 2.4.0
       clsx:
         specifier: 2.1.1
         version: 2.1.1
-      docxtemplater:
-        specifier: 3.71.1
-        version: 3.71.1
       dompurify:
         specifier: ~3.4.18
         version: 3.4.18
@@ -327,27 +297,12 @@ importers:
       mermaid:
         specifier: 12.2.0
         version: 12.2.0
-      parse5:
-        specifier: 8.0.1
-        version: 8.0.1
       pdfjs-dist:
         specifier: 6.4.299
         version: 6.4.299(patch_hash=e4b32269b3684dd2c7929199cff96ff17cc492673274085201c94394661d2460)
-      pizzip:
-        specifier: 3.3.0
-        version: 3.3.0
-      prosemirror-commands:
-        specifier: 1.7.2
-        version: 1.7.2
-      prosemirror-dropcursor:
-        specifier: 1.8.4
-        version: 1.8.4
       prosemirror-history:
         specifier: 1.5.1
         version: 1.5.1
-      prosemirror-keymap:
-        specifier: 1.2.3
-        version: 1.2.3
       prosemirror-model:
         specifier: 1.25.12
         version: 1.25.12
@@ -357,9 +312,6 @@ importers:
       prosemirror-tables:
         specifier: 1.8.5
         version: 1.8.5
-      prosemirror-transform:
-        specifier: 1.12.4
-        version: 1.12.4
       prosemirror-view:
         specifier: 1.42.8
         version: 1.42.8
@@ -372,9 +324,6 @@ importers:
       react-image-crop:
         specifier: ^11.1.2
         version: 11.1.2(react@19.3.1)
-      rehype-stringify:
-        specifier: ^10.0.1
-        version: 10.0.1
       remark-frontmatter:
         specifier: ^5.0.0
         version: 5.0.0
@@ -387,9 +336,6 @@ importers:
       remark-parse:
         specifier: ^11.0.0
         version: 11.0.0
-      remark-rehype:
-        specifier: ^11.1.2
-        version: 11.1.2
       remark-smartypants:
         specifier: ^3.0.3
         version: 3.0.3
@@ -405,12 +351,6 @@ importers:
       unified:
         specifier: ^11.0.5
         version: 11.0.5
-      xml-js:
-        specifier: 1.6.11
-        version: 1.6.11
-      yaml:
-        specifier: ^2.9.1
-        version: 2.9.1
     devDependencies:
       '@biomejs/biome':
         specifier: 2.6.3
@@ -422,8 +362,8 @@ importers:
         specifier: 0.1.12
         version: 0.1.12
       '@rightkit/release':
-        specifier: 0.6.120-rc.18
-        version: 0.6.120-rc.18
+        specifier: 0.6.120-rc.19
+        version: 0.6.120-rc.19
       '@tailwindcss/vite':
         specifier: ^4.3.3
         version: 4.3.3(vite@8.3.5(jiti@2.7.0)(yaml@2.9.1))
@@ -601,20 +541,77 @@ packages:
   '@codemirror/commands@6.11.1':
     resolution: {integrity: sha512-O/4hG3SC1YwcmQ0d2UVNDs+AsaNWd1iHVxbTeEBuqH+6bExAiPK3iS/BvpY6rZGURALv4ZD3sIgcCmRvw3ehBg==}
 
+  '@codemirror/lang-angular@0.1.4':
+    resolution: {integrity: sha512-oap+gsltb/fzdlTQWD6BFF4bSLKcDnlxDsLdePiJpCVNKWXSTAbiiQeYI3UmES+BLAdkmIC1WjyztC1pi/bX4g==}
+
+  '@codemirror/lang-cpp@6.0.3':
+    resolution: {integrity: sha512-URM26M3vunFFn9/sm6rzqrBzDgfWuDixp85uTY49wKudToc2jTHUrKIGGKs+QWND+YLofNNZpxcNGRynFJfvgA==}
+
   '@codemirror/lang-css@6.3.1':
     resolution: {integrity: sha512-kr5fwBGiGtmz6l0LSJIbno9QrifNMUusivHbnA1H6Dmqy4HZFte3UAICix1VuKo0lMPKQr2rqB+0BkKi/S3Ejg==}
+
+  '@codemirror/lang-go@6.0.1':
+    resolution: {integrity: sha512-7fNvbyNylvqCphW9HD6WFnRpcDjr+KXX/FgqXy5H5ZS0eC5edDljukm/yNgYkwTsgp2busdod50AOTIy6Jikfg==}
 
   '@codemirror/lang-html@6.4.12':
     resolution: {integrity: sha512-pw2ReWKUqSkbvh76RAT4NYxiogRu+PWkR2ukAwO9uOgrm8uipkzjtKKtNpyeAQwHOqxEeSvAXZ6vr3AfyB9y/w==}
 
+  '@codemirror/lang-java@6.0.3':
+    resolution: {integrity: sha512-/+/Y132y1aq2p/u09Ddzq7E4DrJ3XKppEgqoltk5mYxq7YnVEkqDEAC/62tPoWSivoMiUkkbVi7RwdnwvCOwGg==}
+
   '@codemirror/lang-javascript@6.2.5':
     resolution: {integrity: sha512-zD4e5mS+50htS7F+TYjBPsiIFGanfVqg4HyUz6WNFikgOPf2BgKlx+TQedI1w6n/IqRBVBbBWmGFdLB/7uxO4A==}
+
+  '@codemirror/lang-jinja@6.0.1':
+    resolution: {integrity: sha512-P5kyHLObzjtbGj16h+hyvZTxJhSjBEeSx4wMjbnAf3b0uwTy2+F0zGjMZL4PQOm/mh2eGZ5xUDVZXgwP783Nsw==}
+
+  '@codemirror/lang-json@6.0.2':
+    resolution: {integrity: sha512-x2OtO+AvwEHrEwR0FyyPtfDUiloG3rnVTSZV1W8UteaLL8/MajQd8DpvUb2YVzC+/T18aSDv0H9mu+xw0EStoQ==}
+
+  '@codemirror/lang-less@6.0.2':
+    resolution: {integrity: sha512-EYdQTG22V+KUUk8Qq582g7FMnCZeEHsyuOJisHRft/mQ+ZSZ2w51NupvDUHiqtsOy7It5cHLPGfHQLpMh9bqpQ==}
+
+  '@codemirror/lang-liquid@6.3.4':
+    resolution: {integrity: sha512-oERd/wioD2l/leIvLok7FOGApEvvx4Rht4PQ80HHgwPG1A6Qv0zUJo1lvx3TeL1hG5Q0EcAIFYE2dR96EGmZkA==}
 
   '@codemirror/lang-markdown@6.5.2':
     resolution: {integrity: sha512-AwBOdkWYuA//WcM0xO5PfHPUcmz/O2i5o0Nsg1U69SII/loCJlFI1Romd9xp2HYb1kYJRGZotyqRghuHH5n8Kw==}
 
+  '@codemirror/lang-php@6.0.2':
+    resolution: {integrity: sha512-ZKy2v1n8Fc8oEXj0Th0PUMXzQJ0AIR6TaZU+PbDHExFwdu+guzOA4jmCHS1Nz4vbFezwD7LyBdDnddSJeScMCA==}
+
+  '@codemirror/lang-python@6.2.1':
+    resolution: {integrity: sha512-IRjC8RUBhn9mGR9ywecNhB51yePWCGgvHfY1lWN/Mrp3cKuHr0isDKia+9HnvhiWNnMpbGhWrkhuWOc09exRyw==}
+
+  '@codemirror/lang-rust@6.0.2':
+    resolution: {integrity: sha512-EZaGjCUegtiU7kSMvOfEZpaCReowEf3yNidYu7+vfuGTm9ow4mthAparY5hisJqOHmJowVH3Upu+eJlUji6qqA==}
+
+  '@codemirror/lang-sass@6.0.2':
+    resolution: {integrity: sha512-l/bdzIABvnTo1nzdY6U+kPAC51czYQcOErfzQ9zSm9D8GmNPD0WTW8st/CJwBTPLO8jlrbyvlSEcN20dc4iL0Q==}
+
+  '@codemirror/lang-sql@6.10.0':
+    resolution: {integrity: sha512-6ayPkEd/yRw0XKBx5uAiToSgGECo/GY2NoJIHXIIQh1EVwLuKoU8BP/qK0qH5NLXAbtJRLuT73hx7P9X34iO4w==}
+
+  '@codemirror/lang-vue@0.1.3':
+    resolution: {integrity: sha512-QSKdtYTDRhEHCfo5zOShzxCmqKJvgGrZwDQSdbvCRJ5pRLWBS7pD/8e/tH44aVQT6FKm0t6RVNoSUWHOI5vNug==}
+
+  '@codemirror/lang-wast@6.0.2':
+    resolution: {integrity: sha512-Imi2KTpVGm7TKuUkqyJ5NRmeFWF7aMpNiwHnLQe0x9kmrxElndyH0K6H/gXtWwY6UshMRAhpENsgfpSwsgmC6Q==}
+
+  '@codemirror/lang-xml@6.1.0':
+    resolution: {integrity: sha512-3z0blhicHLfwi2UgkZYRPioSgVTo9PV5GP5ducFH6FaHy0IAJRg+ixj5gTR1gnT/glAIC8xv4w2VL1LoZfs+Jg==}
+
+  '@codemirror/lang-yaml@6.1.4':
+    resolution: {integrity: sha512-JbApYqMivIa6ZwP8kCqqAU70QVehZqypbf8wpsdFh1GpPjEdJD54plnduHpd4SgsTdrWoTo2xJdCS1BpE6yBxw==}
+
+  '@codemirror/language-data@6.5.2':
+    resolution: {integrity: sha512-CPkWBKrNS8stYbEU5kwBwTf3JB1kghlbh4FSAwzGW2TEscdeHHH4FGysREW86Mqnj3Qn09s0/6Ea/TutmoTobg==}
+
   '@codemirror/language@6.13.1':
     resolution: {integrity: sha512-zfvU2r3TyylQLMj/te+5CnQ0rSqZi8B1oTCBbQkagcLW4Xc6imab6qN+pEJhsuNOLaJqiRyBXp9UhWA1DhVvDw==}
+
+  '@codemirror/legacy-modes@6.5.5':
+    resolution: {integrity: sha512-9ltT214oMb3Y1w5eAZMSigzrjzZnMI2Wa3Feq73rU/i4C56MkwrpfswfQYOr28C5pXr6dWwspNTMyeHXlzWMxg==}
 
   '@codemirror/lint@6.9.7':
     resolution: {integrity: sha512-28/+iWLYxKxsvGYhSYL7zaCZqLz5+FFFDq9tVsvGv9kv8RY4fFAchJ5WX9M3YrrRlTIsECjsXPqeNgnSmNP2dg==}
@@ -792,8 +789,14 @@ packages:
   '@lezer/common@1.5.3':
     resolution: {integrity: sha512-H0iErY4e43LpXbYDyBci5W4v/RwTgGV3YzYOlJPiGZ8RY8w51kVE+xLn1tg3Z6UmSfyETvtsUK3r7YsgDQEI7Q==}
 
+  '@lezer/cpp@1.1.6':
+    resolution: {integrity: sha512-vh9gWWJOXFVY8HBHK3Twzq8MgwG2iN4GSyzBP9sCGTe37P15x2R14VaBQk0VA0ezTRN1KHYBBsHhvpGZ2Xy/pA==}
+
   '@lezer/css@1.3.9':
     resolution: {integrity: sha512-ZmzgvTOBdJWGIsY/ItAfN7UW8DV802oZG+jeG6E508SwEzz5YhuAajptpWPICvIyqYAD2+VjMdOS40GgGkyEOQ==}
+
+  '@lezer/go@1.0.3':
+    resolution: {integrity: sha512-7AyEJnfruE+WE1oqnU7EmQai9i1IjcdjfZpC3dX3pjJ1N5oLG6kqp7wk2phsdt3TRFmLPl97mdYXq+DGYl2IVg==}
 
   '@lezer/highlight@1.2.5':
     resolution: {integrity: sha512-O1GMVKgtf5YspFaRzpmqkVgMtIk2HG9uMAbH6wdAIdNh3TVzCsch/+cRi+6l2//UGDKe6NB9BW3cvuR5ezMQ0w==}
@@ -801,14 +804,38 @@ packages:
   '@lezer/html@1.3.13':
     resolution: {integrity: sha512-oI7n6NJml729m7pjm9lvLvmXbdoMoi2f+1pwSDJkl9d68zGr7a9Btz8NdHTGQZtW2DA25ybeuv/SyDb9D5tseg==}
 
+  '@lezer/java@1.2.4':
+    resolution: {integrity: sha512-fzq1gtpgUQG6s+VxTUexrGPyJqCC2zFF348P6NsvUH2p16IB7VpZAll4zRoYzjQR1Paf+HZQwYxYcs71Pdj3bg==}
+
   '@lezer/javascript@1.5.6':
     resolution: {integrity: sha512-sEvOqpl4vJQca0NugSQK02vQPbc5KrvoojnYGoqqFgFO0MtcYhwGiHKVEB+LuXYJnfyXo4QPA8ztbrEa4Fw5NA==}
+
+  '@lezer/json@1.0.3':
+    resolution: {integrity: sha512-BP9KzdF9Y35PDpv04r0VeSTKDeox5vVr3efE7eBbx3r4s3oNLfunchejZhjArmeieBH+nVOpgIiBJpEAv8ilqQ==}
 
   '@lezer/lr@1.4.11':
     resolution: {integrity: sha512-UwgZcl1R66H2hDzBrA7kWyYmX6s8p5TQ+e/t7CuvgCtBEPxbEPaHYHu+pJBvTvDotEJpuQkJjbXuHiw5Cixxgw==}
 
   '@lezer/markdown@1.8.0':
     resolution: {integrity: sha512-X6w3A2NpyhdtGqTWRJB8gR4QDXBaFMbTOs780ZdZ15KKCfBXOQTKcB3Vr+W6tqJHVlealt53tLmHRvOqPTQgYA==}
+
+  '@lezer/php@1.0.6':
+    resolution: {integrity: sha512-QJ2xNXPmsm/Z3IpThq8fnJrEIVpxhsIoj6GZBW0JYEd/l9zxpJZW216X4fzqQY4vgpdGIumypvI4uQjd4tnYtw==}
+
+  '@lezer/python@1.1.22':
+    resolution: {integrity: sha512-GWrnkZE2KAHPIcuMXiWlYsqR8yMj/1Nb2zQCeA4KpdmQWoJLPnXAVHRL2sZlJVCsgEfgAuyQF/n2hVmPyn7zEw==}
+
+  '@lezer/rust@1.0.3':
+    resolution: {integrity: sha512-XxErOjZzQ7yJt1agUT4fu9qQvESZ3acgoxpPaPTPOiUx+duCjaVAtZGFIgphkHxlN05djdVAIOy/wItShMEjqQ==}
+
+  '@lezer/sass@1.1.0':
+    resolution: {integrity: sha512-3mMGdCTUZ/84ArHOuXWQr37pnf7f+Nw9ycPUeKX+wu19b7pSMcZGLbaXwvD2APMBDOGxPmpK/O6S1v1EvLoqgQ==}
+
+  '@lezer/xml@1.0.7':
+    resolution: {integrity: sha512-hsbTCF0KaRBCdr51nZckW0LWyuv5tD9gvW1wHYHfesCsp7OCR7Y48Vs+tAKW8E2fKU+LcCBoI9eziZkLwOH72w==}
+
+  '@lezer/yaml@1.1.0':
+    resolution: {integrity: sha512-BQYEPmT/2aOJM5mJ0dwDmGp33CyQb9XBAEh389zSnsvO/4WgPx1HGNqz5ZwP8hYkZaDNf757XyHIjAf2gUu49w==}
 
   '@marijn/find-cluster-break@1.0.4':
     resolution: {integrity: sha512-Wy0V7+SGUjnF9/TkiM1hKVDPj7jKXduPNboMVtHTA8dySMURWqfg/JZ9E2Sq8JgSJmkl7k7Qe9FLeMSrSraWmQ==}
@@ -1401,6 +1428,28 @@ packages:
     peerDependencies:
       react: '>=18 <21'
 
+  '@rightkit/document-core@0.3.1':
+    resolution: {integrity: sha512-DcSpDS97fVjNMeCV78Daws7nMknX/DvkKKkTbgbYVxiD+R37EX9IwY1KBwl3/vVpewght4Lw6YHDxDiuAHy6Ug==}
+    peerDependencies:
+      react: '>=18 <21'
+      react-dom: '>=18 <21'
+
+  '@rightkit/document-workspace@0.3.1':
+    resolution: {integrity: sha512-8YGTKHix/eXZA8il5SZZuziT+OiMoySl2UUHfcRGJaAMT4Ivd5i4IsoNZiVr/zYBBOR0qmcj9O6W54nZThgqjg==}
+    peerDependencies:
+      react: '>=18 <21'
+      react-dom: '>=18 <21'
+
+  '@rightkit/docx-editor@0.2.1':
+    resolution: {integrity: sha512-QjjEPQS/oT926fgFvsfhNGeE0800ak2rKHLp5gHkaSBst7Yrb26dsAd7zVm5+5hZOCioYfjP/mqka5/MoLQ+ig==}
+    peerDependencies:
+      react: '>=18 <21'
+
+  '@rightkit/html-editor@0.3.0':
+    resolution: {integrity: sha512-g83KbZiQ66bN9R6CUmLNTSSvGSzq50NZr9AnS1vd6lhs9vMP672bZRo2Uilbb+gT+Wxls0JvZMM+9TrLuM4XDA==}
+    peerDependencies:
+      react: '>=18 <21'
+
   '@rightkit/legal-ui@0.4.2':
     resolution: {integrity: sha512-adLc6P6B6VCEghE9zAO0+A/8TY9EHsFAUatQM8JCgMVt8EpLZBvzuP6rlAuKksXa9SlU4PGT0ckiCaXwsezNCw==}
     peerDependencies:
@@ -1423,11 +1472,17 @@ packages:
       react:
         optional: true
 
-  '@rightkit/logs@0.1.8':
-    resolution: {integrity: sha512-1Vf4TYUoOXP0J7HGkyFzZFuKol7faATiTTZlJEVwAWOWXQYoCs9kR1JTRNeqXfr4pBLxnoZOCx428mVS0rR9EQ==}
+  '@rightkit/logs@0.1.9':
+    resolution: {integrity: sha512-mTb6k9B+9VR25hHek6mPnrEZP4ujH96uxTWtUO5VxoMx8Dg0oE/oNgpDEpnC8oR/77k2g6LO+hWQlyqU9QROrw==}
 
-  '@rightkit/media-ui@0.3.6':
-    resolution: {integrity: sha512-W7ndtHm91JW3Rl1ZsbZvYoKTJsxfu4sJRNeoncnnYnCR601IEqmkltfrkYdOU0SujUEwdWuafokFAGjh3SM0uQ==}
+  '@rightkit/markdown-editor@0.3.1':
+    resolution: {integrity: sha512-eSiqCi/kCURJOirA7ZU2FUEcRIMfG3EX6/yDoFQ6oEWKr/DhhrWsLBDB22zXmCA0IovJXVH337SMpbxb3lgJAw==}
+    peerDependencies:
+      react: '>=18 <21'
+      react-dom: '>=18 <21'
+
+  '@rightkit/media-ui@0.3.7':
+    resolution: {integrity: sha512-hR/koHEkelmdfBDfKPzp4O3jb1KdCeeUMVN76W0XwpZ2nRZP0NjEspKCApGw1E/kqCsdDYDI6BxcO2UuhqAKFA==}
     peerDependencies:
       fabric: ^7.4.0
       react: '>=18 <21'
@@ -1484,8 +1539,8 @@ packages:
       '@tauri-apps/plugin-os':
         optional: true
 
-  '@rightkit/release@0.6.120-rc.18':
-    resolution: {integrity: sha512-dBQvptAd6yAZogspnTYcZqUs7i464wgDOEs5YPHEof1+rAfNHVXzC24TJZQGkq0Z8HVaKSV8PDHf/w7Jq/Tn8g==}
+  '@rightkit/release@0.6.120-rc.19':
+    resolution: {integrity: sha512-4g6dwWYiQQPdR+rtRKau/zbjjSR5MWjeb6CiXHUfrDg3LZ/NgJ4iKdsEVd5e9ki31MHZkhM6V5APnWWWMpPl+g==}
     hasBin: true
 
   '@rightkit/settings-ui@0.8.0':
@@ -1509,18 +1564,6 @@ packages:
 
   '@rightkit/tauri-shell@0.1.4':
     resolution: {integrity: sha512-rWosCiXfJI5KK1E41v40BHvQnxAaVdnldPeufxYCW3AO9gsmF9k4k+bRqpQAFbixencjWKaVXuFzHnf4xaMi3g==}
-
-  '@rightkit/tauri@0.4.7':
-    resolution: {integrity: sha512-30anGiFa5nRw4ydjjG9h9//O6xiR0GX6XmsIb6bHgvNzHZvFzWhUwEqvNn+XDzavJkw/p323VaaS9kJRtYQDaQ==}
-    peerDependencies:
-      '@rightkit/app-update': '>=0.2.5 <0.5'
-      '@tauri-apps/plugin-dialog': ^2.0.0
-      react: '>=18 <21'
-    peerDependenciesMeta:
-      '@tauri-apps/plugin-dialog':
-        optional: true
-      react:
-        optional: true
 
   '@rightkit/theme@0.3.5':
     resolution: {integrity: sha512-etE3HV3LDT8tcZOCRHMxeWlN+wnGKclwbdle1hUDwzx6XrziOvOcL0DsUk3Lufba2P/uxXThUuOc78oKh6eq5g==}
@@ -3454,9 +3497,6 @@ packages:
   rehype-recma@1.0.0:
     resolution: {integrity: sha512-lqA4rGUf1JmacCNWWZx0Wv1dHqMwxzsDWYMTowuplHF3xH0N/MmrZ/G3BDZnzAkRmxDadujCjaKM2hqYdCBOGw==}
 
-  rehype-stringify@10.0.1:
-    resolution: {integrity: sha512-k9ecfXHmIPuFVI61B9DeLPN0qFHfawM6RsuX48hoqlaKSF61RskNjSm1lI8PhBEM0MRdLxVVm4WmTqJQccH9mA==}
-
   remark-frontmatter@5.0.0:
     resolution: {integrity: sha512-XTFYvNASMe5iPN0719nPrdItC9aU0ssC4v14mH1BCi1u0n1gAocqcujWUrByftZTbLhRtiKRyjYTSIOcr69UVQ==}
 
@@ -4081,6 +4121,20 @@ snapshots:
       '@codemirror/view': 6.43.15
       '@lezer/common': 1.5.3
 
+  '@codemirror/lang-angular@0.1.4':
+    dependencies:
+      '@codemirror/lang-html': 6.4.12
+      '@codemirror/lang-javascript': 6.2.5
+      '@codemirror/language': 6.13.1
+      '@lezer/common': 1.5.3
+      '@lezer/highlight': 1.2.5
+      '@lezer/lr': 1.4.11
+
+  '@codemirror/lang-cpp@6.0.3':
+    dependencies:
+      '@codemirror/language': 6.13.1
+      '@lezer/cpp': 1.1.6
+
   '@codemirror/lang-css@6.3.1':
     dependencies:
       '@codemirror/autocomplete': 6.20.4
@@ -4088,6 +4142,14 @@ snapshots:
       '@codemirror/state': 6.7.6
       '@lezer/common': 1.5.3
       '@lezer/css': 1.3.9
+
+  '@codemirror/lang-go@6.0.1':
+    dependencies:
+      '@codemirror/autocomplete': 6.20.4
+      '@codemirror/language': 6.13.1
+      '@codemirror/state': 6.7.6
+      '@lezer/common': 1.5.3
+      '@lezer/go': 1.0.3
 
   '@codemirror/lang-html@6.4.12':
     dependencies:
@@ -4101,6 +4163,11 @@ snapshots:
       '@lezer/css': 1.3.9
       '@lezer/html': 1.3.13
 
+  '@codemirror/lang-java@6.0.3':
+    dependencies:
+      '@codemirror/language': 6.13.1
+      '@lezer/java': 1.2.4
+
   '@codemirror/lang-javascript@6.2.5':
     dependencies:
       '@codemirror/autocomplete': 6.20.4
@@ -4110,6 +4177,41 @@ snapshots:
       '@codemirror/view': 6.43.15
       '@lezer/common': 1.5.3
       '@lezer/javascript': 1.5.6
+
+  '@codemirror/lang-jinja@6.0.1':
+    dependencies:
+      '@codemirror/autocomplete': 6.20.4
+      '@codemirror/lang-html': 6.4.12
+      '@codemirror/language': 6.13.1
+      '@codemirror/state': 6.7.6
+      '@codemirror/view': 6.43.15
+      '@lezer/common': 1.5.3
+      '@lezer/highlight': 1.2.5
+      '@lezer/lr': 1.4.11
+
+  '@codemirror/lang-json@6.0.2':
+    dependencies:
+      '@codemirror/language': 6.13.1
+      '@lezer/json': 1.0.3
+
+  '@codemirror/lang-less@6.0.2':
+    dependencies:
+      '@codemirror/lang-css': 6.3.1
+      '@codemirror/language': 6.13.1
+      '@lezer/common': 1.5.3
+      '@lezer/highlight': 1.2.5
+      '@lezer/lr': 1.4.11
+
+  '@codemirror/lang-liquid@6.3.4':
+    dependencies:
+      '@codemirror/autocomplete': 6.20.4
+      '@codemirror/lang-html': 6.4.12
+      '@codemirror/language': 6.13.1
+      '@codemirror/state': 6.7.6
+      '@codemirror/view': 6.43.15
+      '@lezer/common': 1.5.3
+      '@lezer/highlight': 1.2.5
+      '@lezer/lr': 1.4.11
 
   '@codemirror/lang-markdown@6.5.2':
     dependencies:
@@ -4121,6 +4223,105 @@ snapshots:
       '@lezer/common': 1.5.3
       '@lezer/markdown': 1.8.0
 
+  '@codemirror/lang-php@6.0.2':
+    dependencies:
+      '@codemirror/lang-html': 6.4.12
+      '@codemirror/language': 6.13.1
+      '@codemirror/state': 6.7.6
+      '@lezer/common': 1.5.3
+      '@lezer/php': 1.0.6
+
+  '@codemirror/lang-python@6.2.1':
+    dependencies:
+      '@codemirror/autocomplete': 6.20.4
+      '@codemirror/language': 6.13.1
+      '@codemirror/state': 6.7.6
+      '@lezer/common': 1.5.3
+      '@lezer/python': 1.1.22
+
+  '@codemirror/lang-rust@6.0.2':
+    dependencies:
+      '@codemirror/language': 6.13.1
+      '@lezer/rust': 1.0.3
+
+  '@codemirror/lang-sass@6.0.2':
+    dependencies:
+      '@codemirror/lang-css': 6.3.1
+      '@codemirror/language': 6.13.1
+      '@codemirror/state': 6.7.6
+      '@lezer/common': 1.5.3
+      '@lezer/sass': 1.1.0
+
+  '@codemirror/lang-sql@6.10.0':
+    dependencies:
+      '@codemirror/autocomplete': 6.20.4
+      '@codemirror/language': 6.13.1
+      '@codemirror/state': 6.7.6
+      '@lezer/common': 1.5.3
+      '@lezer/highlight': 1.2.5
+      '@lezer/lr': 1.4.11
+
+  '@codemirror/lang-vue@0.1.3':
+    dependencies:
+      '@codemirror/lang-html': 6.4.12
+      '@codemirror/lang-javascript': 6.2.5
+      '@codemirror/language': 6.13.1
+      '@lezer/common': 1.5.3
+      '@lezer/highlight': 1.2.5
+      '@lezer/lr': 1.4.11
+
+  '@codemirror/lang-wast@6.0.2':
+    dependencies:
+      '@codemirror/language': 6.13.1
+      '@lezer/common': 1.5.3
+      '@lezer/highlight': 1.2.5
+      '@lezer/lr': 1.4.11
+
+  '@codemirror/lang-xml@6.1.0':
+    dependencies:
+      '@codemirror/autocomplete': 6.20.4
+      '@codemirror/language': 6.13.1
+      '@codemirror/state': 6.7.6
+      '@codemirror/view': 6.43.15
+      '@lezer/common': 1.5.3
+      '@lezer/xml': 1.0.7
+
+  '@codemirror/lang-yaml@6.1.4':
+    dependencies:
+      '@codemirror/autocomplete': 6.20.4
+      '@codemirror/language': 6.13.1
+      '@codemirror/state': 6.7.6
+      '@lezer/common': 1.5.3
+      '@lezer/highlight': 1.2.5
+      '@lezer/lr': 1.4.11
+      '@lezer/yaml': 1.1.0
+
+  '@codemirror/language-data@6.5.2':
+    dependencies:
+      '@codemirror/lang-angular': 0.1.4
+      '@codemirror/lang-cpp': 6.0.3
+      '@codemirror/lang-css': 6.3.1
+      '@codemirror/lang-go': 6.0.1
+      '@codemirror/lang-html': 6.4.12
+      '@codemirror/lang-java': 6.0.3
+      '@codemirror/lang-javascript': 6.2.5
+      '@codemirror/lang-jinja': 6.0.1
+      '@codemirror/lang-json': 6.0.2
+      '@codemirror/lang-less': 6.0.2
+      '@codemirror/lang-liquid': 6.3.4
+      '@codemirror/lang-markdown': 6.5.2
+      '@codemirror/lang-php': 6.0.2
+      '@codemirror/lang-python': 6.2.1
+      '@codemirror/lang-rust': 6.0.2
+      '@codemirror/lang-sass': 6.0.2
+      '@codemirror/lang-sql': 6.10.0
+      '@codemirror/lang-vue': 0.1.3
+      '@codemirror/lang-wast': 6.0.2
+      '@codemirror/lang-xml': 6.1.0
+      '@codemirror/lang-yaml': 6.1.4
+      '@codemirror/language': 6.13.1
+      '@codemirror/legacy-modes': 6.5.5
+
   '@codemirror/language@6.13.1':
     dependencies:
       '@codemirror/state': 6.7.6
@@ -4130,6 +4331,10 @@ snapshots:
       '@lezer/highlight': 1.2.5
       '@lezer/lr': 1.4.11
       style-mod: 4.1.4
+
+  '@codemirror/legacy-modes@6.5.5':
+    dependencies:
+      '@codemirror/streamparser': 6.0.0
 
   '@codemirror/lint@6.9.7':
     dependencies:
@@ -4311,7 +4516,19 @@ snapshots:
 
   '@lezer/common@1.5.3': {}
 
+  '@lezer/cpp@1.1.6':
+    dependencies:
+      '@lezer/common': 1.5.3
+      '@lezer/highlight': 1.2.5
+      '@lezer/lr': 1.4.11
+
   '@lezer/css@1.3.9':
+    dependencies:
+      '@lezer/common': 1.5.3
+      '@lezer/highlight': 1.2.5
+      '@lezer/lr': 1.4.11
+
+  '@lezer/go@1.0.3':
     dependencies:
       '@lezer/common': 1.5.3
       '@lezer/highlight': 1.2.5
@@ -4327,7 +4544,19 @@ snapshots:
       '@lezer/highlight': 1.2.5
       '@lezer/lr': 1.4.11
 
+  '@lezer/java@1.2.4':
+    dependencies:
+      '@lezer/common': 1.5.3
+      '@lezer/highlight': 1.2.5
+      '@lezer/lr': 1.4.11
+
   '@lezer/javascript@1.5.6':
+    dependencies:
+      '@lezer/common': 1.5.3
+      '@lezer/highlight': 1.2.5
+      '@lezer/lr': 1.4.11
+
+  '@lezer/json@1.0.3':
     dependencies:
       '@lezer/common': 1.5.3
       '@lezer/highlight': 1.2.5
@@ -4341,6 +4570,42 @@ snapshots:
     dependencies:
       '@lezer/common': 1.5.3
       '@lezer/highlight': 1.2.5
+
+  '@lezer/php@1.0.6':
+    dependencies:
+      '@lezer/common': 1.5.3
+      '@lezer/highlight': 1.2.5
+      '@lezer/lr': 1.4.11
+
+  '@lezer/python@1.1.22':
+    dependencies:
+      '@lezer/common': 1.5.3
+      '@lezer/highlight': 1.2.5
+      '@lezer/lr': 1.4.11
+
+  '@lezer/rust@1.0.3':
+    dependencies:
+      '@lezer/common': 1.5.3
+      '@lezer/highlight': 1.2.5
+      '@lezer/lr': 1.4.11
+
+  '@lezer/sass@1.1.0':
+    dependencies:
+      '@lezer/common': 1.5.3
+      '@lezer/highlight': 1.2.5
+      '@lezer/lr': 1.4.11
+
+  '@lezer/xml@1.0.7':
+    dependencies:
+      '@lezer/common': 1.5.3
+      '@lezer/highlight': 1.2.5
+      '@lezer/lr': 1.4.11
+
+  '@lezer/yaml@1.1.0':
+    dependencies:
+      '@lezer/common': 1.5.3
+      '@lezer/highlight': 1.2.5
+      '@lezer/lr': 1.4.11
 
   '@marijn/find-cluster-break@1.0.4': {}
 
@@ -4798,21 +5063,170 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  '@rightkit/document-core@0.3.1(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@phosphor-icons/react': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/license': 0.3.6(react@19.3.1)
+      '@rightkit/logs': 0.1.9
+      '@rightkit/pdf-ui': 0.3.1(react@19.3.1)
+      '@rightkit/platform-ui': 0.4.6(react@19.3.1)
+      '@rightkit/react-shell': 0.9.0(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/settings-ui': 0.8.0(@rightkit/app-update@0.4.10(react@19.3.1))(@rightkit/license@0.3.6(react@19.3.1))(@rightkit/logs@0.1.9)(@rightkit/react-shell@0.9.0(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@rightkit/theme@0.3.5)(react@19.3.1)
+      '@rightkit/tauri-shell': 0.1.4
+      '@rightkit/theme': 0.3.5
+      '@tauri-apps/api': 2.12.4
+      dompurify: 3.4.18
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+    transitivePeerDependencies:
+      - '@rightkit/app-update'
+      - '@tauri-apps/plugin-os'
+
+  '@rightkit/document-workspace@0.3.1(@rightkit/app-update@0.4.10(react@19.3.1))(@rightkit/legal-ui@0.4.2(react@19.3.1))(@rightkit/license@0.3.6(react@19.3.1))(@rightkit/logs@0.1.9)(@rightkit/release@0.6.120-rc.19)(@rightkit/theme@0.3.5)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(fabric@7.4.0)(react-dom@19.3.1(react@19.3.1))(react-image-crop@11.1.2(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@codemirror/autocomplete': 6.20.4
+      '@codemirror/commands': 6.11.1
+      '@codemirror/lang-html': 6.4.12
+      '@codemirror/lang-javascript': 6.2.5
+      '@codemirror/lang-markdown': 6.5.2
+      '@codemirror/language': 6.13.1
+      '@codemirror/language-data': 6.5.2
+      '@codemirror/lint': 6.9.7
+      '@codemirror/search': 6.7.2
+      '@codemirror/state': 6.7.6
+      '@codemirror/view': 6.43.15
+      '@lezer/highlight': 1.2.5
+      '@phosphor-icons/react': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/document-core': 0.3.1(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/docx-editor': 0.2.1(@rightkit/app-update@0.4.10(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/html-editor': 0.3.0(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/legal': 0.6.4(@rightkit/release@0.6.120-rc.19)
+      '@rightkit/markdown-editor': 0.3.1(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/media-ui': 0.3.7(fabric@7.4.0)(react-dom@19.3.1(react@19.3.1))(react-image-crop@11.1.2(react@19.3.1))(react@19.3.1)
+      '@rightkit/onboarding': 0.6.14(@rightkit/legal-ui@0.4.2(react@19.3.1))(@rightkit/react-shell@0.9.0(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+      '@rightkit/pdf-ui': 0.3.1(react@19.3.1)
+      '@rightkit/platform-ui': 0.4.6(react@19.3.1)
+      '@rightkit/react-shell': 0.9.0(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/settings-ui': 0.8.0(@rightkit/app-update@0.4.10(react@19.3.1))(@rightkit/license@0.3.6(react@19.3.1))(@rightkit/logs@0.1.9)(@rightkit/react-shell@0.9.0(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@rightkit/theme@0.3.5)(react@19.3.1)
+      '@tauri-apps/api': 2.12.4
+      pdfjs-dist: 6.4.299(patch_hash=e4b32269b3684dd2c7929199cff96ff17cc492673274085201c94394661d2460)
+      prosemirror-state: 1.4.4
+      prosemirror-view: 1.42.8
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+      tailwindcss: 4.3.3
+    transitivePeerDependencies:
+      - '@rightkit/app-update'
+      - '@rightkit/legal-ui'
+      - '@rightkit/license'
+      - '@rightkit/logs'
+      - '@rightkit/release'
+      - '@rightkit/theme'
+      - '@tauri-apps/plugin-os'
+      - '@types/react'
+      - '@types/react-dom'
+      - fabric
+      - react-image-crop
+      - supports-color
+
+  '@rightkit/docx-editor@0.2.1(@rightkit/app-update@0.4.10(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@eigenpal/docx-editor-core': 1.9.0(prosemirror-commands@1.7.2)(prosemirror-dropcursor@1.8.4)(prosemirror-history@1.5.1)(prosemirror-keymap@1.2.3)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-tables@1.8.5)(prosemirror-transform@1.12.4)(prosemirror-view@1.42.8)
+      '@eigenpal/docx-editor-react': file:vendor/docx-editor/packages/react(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(prosemirror-commands@1.7.2)(prosemirror-dropcursor@1.8.4)(prosemirror-history@1.5.1)(prosemirror-keymap@1.2.3)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-tables@1.8.5)(prosemirror-transform@1.12.4)(prosemirror-view@1.42.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@phosphor-icons/react': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/document-core': 0.3.1(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/platform-ui': 0.4.6(react@19.3.1)
+      '@rightkit/theme': 0.3.5
+      jszip: 3.10.2
+      prosemirror-commands: 1.7.2
+      prosemirror-dropcursor: 1.8.4
+      prosemirror-history: 1.5.1
+      prosemirror-keymap: 1.2.3
+      prosemirror-model: 1.25.12
+      prosemirror-state: 1.4.4
+      prosemirror-tables: 1.8.5
+      prosemirror-transform: 1.12.4
+      prosemirror-view: 1.42.8
+      react: 19.3.1
+    transitivePeerDependencies:
+      - '@rightkit/app-update'
+      - '@tauri-apps/plugin-os'
+      - '@types/react'
+      - '@types/react-dom'
+      - react-dom
+
+  '@rightkit/html-editor@0.3.0(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@codemirror/view': 6.43.15
+      '@phosphor-icons/react': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/document-core': 0.3.1(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/platform-ui': 0.4.6(react@19.3.1)
+      '@rightkit/react-shell': 0.9.0(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      dompurify: 3.4.18
+      parse5: 8.0.1
+      prosemirror-commands: 1.7.2
+      prosemirror-history: 1.5.1
+      prosemirror-keymap: 1.2.3
+      prosemirror-model: 1.25.12
+      prosemirror-state: 1.4.4
+      prosemirror-view: 1.42.8
+      react: 19.3.1
+    transitivePeerDependencies:
+      - '@rightkit/app-update'
+      - '@tauri-apps/plugin-os'
+      - react-dom
+
   '@rightkit/legal-ui@0.4.2(react@19.3.1)':
     dependencies:
       react: 19.3.1
 
-  '@rightkit/legal@0.6.4(@rightkit/release@0.6.120-rc.18)':
+  '@rightkit/legal@0.6.4(@rightkit/release@0.6.120-rc.19)':
     optionalDependencies:
-      '@rightkit/release': 0.6.120-rc.18
+      '@rightkit/release': 0.6.120-rc.19
 
   '@rightkit/license@0.3.6(react@19.3.1)':
     optionalDependencies:
       react: 19.3.1
 
-  '@rightkit/logs@0.1.8': {}
+  '@rightkit/logs@0.1.9': {}
 
-  '@rightkit/media-ui@0.3.6(fabric@7.4.0)(react-dom@19.3.1(react@19.3.1))(react-image-crop@11.1.2(react@19.3.1))(react@19.3.1)':
+  '@rightkit/markdown-editor@0.3.1(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@codemirror/lint': 6.9.7
+      '@codemirror/state': 6.7.6
+      '@codemirror/view': 6.43.15
+      '@mdx-js/mdx': 3.1.1
+      '@phosphor-icons/react': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/doc-render': 0.2.2(react@19.3.1)
+      '@rightkit/document-core': 0.3.1(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/platform-ui': 0.4.6(react@19.3.1)
+      '@rightkit/react-shell': 0.9.0(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@tauri-apps/api': 2.12.4
+      dompurify: 3.4.18
+      github-slugger: 2.0.0
+      katex: 0.19.1
+      mermaid: 12.2.0
+      prosemirror-commands: 1.7.2
+      prosemirror-history: 1.5.1
+      prosemirror-keymap: 1.2.3
+      prosemirror-model: 1.25.12
+      prosemirror-state: 1.4.4
+      prosemirror-tables: 1.8.5
+      prosemirror-transform: 1.12.4
+      prosemirror-view: 1.42.8
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+      remark-frontmatter: 5.0.0
+      remark-gfm: 4.0.1
+      remark-math: 6.0.0
+      sucrase: 3.35.1
+      yaml: 2.9.1
+    transitivePeerDependencies:
+      - '@rightkit/app-update'
+      - '@tauri-apps/plugin-os'
+      - supports-color
+
+  '@rightkit/media-ui@0.3.7(fabric@7.4.0)(react-dom@19.3.1(react@19.3.1))(react-image-crop@11.1.2(react@19.3.1))(react@19.3.1)':
     dependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -4853,29 +5267,22 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@rightkit/release@0.6.120-rc.18':
+  '@rightkit/release@0.6.120-rc.19':
     dependencies:
       '@rightkit/outdated': 0.3.0
       smol-toml: 1.9.1
 
-  '@rightkit/settings-ui@0.8.0(@rightkit/app-update@0.4.10(react@19.3.1))(@rightkit/license@0.3.6(react@19.3.1))(@rightkit/logs@0.1.8)(@rightkit/react-shell@0.9.0(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@rightkit/theme@0.3.5)(react@19.3.1)':
+  '@rightkit/settings-ui@0.8.0(@rightkit/app-update@0.4.10(react@19.3.1))(@rightkit/license@0.3.6(react@19.3.1))(@rightkit/logs@0.1.9)(@rightkit/react-shell@0.9.0(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@rightkit/theme@0.3.5)(react@19.3.1)':
     dependencies:
       '@rightkit/react-shell': 0.9.0(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
     optionalDependencies:
       '@rightkit/app-update': 0.4.10(react@19.3.1)
       '@rightkit/license': 0.3.6(react@19.3.1)
-      '@rightkit/logs': 0.1.8
+      '@rightkit/logs': 0.1.9
       '@rightkit/theme': 0.3.5
 
   '@rightkit/tauri-shell@0.1.4': {}
-
-  '@rightkit/tauri@0.4.7(@rightkit/app-update@0.4.10(react@19.3.1))(react@19.3.1)':
-    dependencies:
-      '@rightkit/app-update': 0.4.10(react@19.3.1)
-      '@rightkit/logs': 0.1.8
-    optionalDependencies:
-      react: 19.3.1
 
   '@rightkit/theme@0.3.5': {}
 
@@ -7121,12 +7528,6 @@ snapshots:
       hast-util-to-estree: 3.1.3
     transitivePeerDependencies:
       - supports-color
-
-  rehype-stringify@10.0.1:
-    dependencies:
-      '@types/hast': 3.0.5
-      hast-util-to-html: 9.0.5
-      unified: 11.0.5
 
   remark-frontmatter@5.0.0:
     dependencies:

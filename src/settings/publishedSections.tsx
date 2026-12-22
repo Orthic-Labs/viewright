@@ -16,8 +16,7 @@ import {
   hasPendingExternalUpdate,
   openPendingExternalUpdate,
 } from "../state/updateLicense";
-import { useSettings } from "./settings";
-import "./rk-settings.css";
+import { useSettings } from "@rightkit/document-core/settings/settings";
 
 /** ViewRight keeps its own settings store; this exposes the one key the published sections read. */
 function useRkContext(): SettingsContext {

@@ -205,7 +205,11 @@
           "bmp",
           "svg",
           "ico",
-          "avif"
+          "avif",
+          "tif",
+          "tiff",
+          "heic",
+          "heif"
         ],
         "contentTypes": [
           "public.image"

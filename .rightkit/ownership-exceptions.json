@@ -43,16 +43,6 @@
     {
       "capability": "desktop-shell",
       "package": "rightkit-tauri-shell",
-      "path": "src-tauri/src/commands/settings.rs",
-      "reason": "ViewRight Explorer uses src/state/tauriBridge.ts:822–832 to reach src-tauri/src/commands/settings.rs:85. General settings already use createShellBackends/rightkit_settings_* and the local handler rejects the general settings key at line 75. Explorer persistence is opt-in and its keys are app inputs. Re-scope via the recorded app issue.",
-      "owner": "viewright",
-      "date": "2026-10-19",
-      "issue": "bogusyogi/viewright#385",
-      "expires": "2026-11-30"
-    },
-    {
-      "capability": "desktop-shell",
-      "package": "rightkit-tauri-shell",
       "path": "src-tauri/src/webview2_env.rs",
       "reason": "ViewRight Windows startup uses src-tauri/src/webview2_env.rs:22 to preserve a launcher-selected WebView2 profile or create the app default and set first paint before the WebView starts. Shell 0.7.0 ProfileEnv::user_data_folder validates and sets the supplied path. Preservation, creation and early background are shared host seams; path choice and tint are app inputs.",
       "owner": "viewright",
@@ -121,26 +111,6 @@
       "expires": "2026-11-30"
     },
     {
-      "capability": "app-shell-ui",
-      "package": "@rightkit/react-shell",
-      "path": "src/app/tabs/TabStrip.tsx",
-      "reason": "ViewRight titlebar TabStrip at src/app/tabs/TabStrip.tsx:94 provides roving focus, overflow and drag reorder. React-shell 0.7.2 and platform-ui 0.4.0 have no tab strip export. ScrapeRight, CutRight and MailRight also implement tab interactions. Shared base, document dirty marker and chrome composition are configurable.",
-      "owner": "viewright",
-      "date": "2026-10-19",
-      "issue": "bogusyogi/rightkit#1060",
-      "expires": "2026-11-30"
-    },
-    {
-      "capability": "app-shell-ui",
-      "package": "@rightkit/react-shell",
-      "path": "src/documents/toolbarPrimitives.tsx",
-      "reason": "ViewRight Markdown/DOCX formatting uses src/documents/toolbarPrimitives.tsx:126 to retain editor selection. React-shell 0.7.2 Popover focuses its panel; ContextMenu's focus option uses a menu-row contract. Shared optional focus behavior, opt-in format controls and shortcuts.",
-      "owner": "viewright",
-      "date": "2026-10-19",
-      "issue": "bogusyogi/rightkit#1061",
-      "expires": "2026-11-30"
-    },
-    {
       "capability": "safe-filesystem",
       "package": "rightkit-fs",
       "path": "src-tauri/src/app_paths.rs",
@@ -163,51 +133,11 @@
     {
       "capability": "settings-ui",
       "package": "@rightkit/settings-ui",
-      "path": "src/settings/settings.tsx",
-      "reason": "ViewRight SettingsProvider uses src/settings/settings.tsx:277–295 to seed synchronous first paint and empty-store hydration. Settings UI 0.7.2 accepts cache callbacks in its store. Shared pre-hydration backing can serve other early-paint hosts; app cache keys and palette.",
-      "owner": "viewright",
-      "date": "2026-10-19",
-      "issue": "bogusyogi/rightkit#988",
-      "expires": "2026-11-30"
-    },
-    {
-      "capability": "settings-ui",
-      "package": "@rightkit/settings-ui",
       "path": "public/boot.js",
       "reason": "ViewRight public/boot.js:5 consumes cached ink before the React settings bundle and reveals the initially hidden window through Tauri. Settings UI's store starts in the bundle. Shared early-reveal hook for other startup hosts, color remains app theme.",
       "owner": "viewright",
       "date": "2026-10-24",
       "issue": "bogusyogi/rightkit#988",
-      "expires": "2026-11-30"
-    },
-    {
-      "capability": "settings-ui",
-      "package": "@rightkit/settings-ui",
-      "path": "src/settings/sections/DiagnosticsSection.tsx",
-      "reason": "ViewRight DiagnosticsSection at src/settings/sections/DiagnosticsSection.tsx:11 adds renderer ring view and support-email flow beside pinned diagnosticsSection collect/copy/clear. Shared ring and action slot can serve other support surfaces; address and labels are app inputs.",
-      "owner": "viewright",
-      "date": "2026-10-19",
-      "issue": "bogusyogi/rightkit#1065",
-      "expires": "2026-11-30"
-    },
-    {
-      "capability": "app-shell-ui",
-      "package": "@rightkit/react-shell",
-      "path": "src/app/sidebar/SidebarPrimitives.tsx",
-      "reason": "ViewRight tab overview and typography panels use Popover at src/app/sidebar/SidebarPrimitives.tsx:19 to stay open through internal scroll and reflow. React-shell 0.7.2 hard-codes scroll/resize dismissal. Shared configurable dismissal, app panels and placement.",
-      "owner": "viewright",
-      "date": "2026-10-19",
-      "issue": "bogusyogi/rightkit#1062",
-      "expires": "2026-11-30"
-    },
-    {
-      "capability": "app-shell-ui",
-      "package": "@rightkit/react-shell",
-      "path": "src/app/sidebar/SidebarRail.tsx",
-      "reason": "ViewRight SidebarRail at src/app/sidebar/SidebarRail.tsx:17 keeps navigation and titlebar drag surface on collapse. React-shell 0.7.2 hides its collapsed aside and lacks a rail slot. ScrapeRight also uses a collapsed rail. Shared slot, app-selected actions and geometry.",
-      "owner": "viewright",
-      "date": "2026-10-19",
-      "issue": "bogusyogi/rightkit#1087",
       "expires": "2026-11-30"
     }
   ]

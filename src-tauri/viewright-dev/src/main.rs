@@ -1,0 +1,100 @@
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
+use rightkit_control::OwnerSession;
+use rightkit_qa_host::{enter, Launch, QaApp};
+use rightkit_tauri_shell::SingleInstanceGuard;
+use std::path::{Path, PathBuf};
+use viewright_lib::startup::{self, Builder, StartupExtension};
+
+struct ViewRight;
+
+fn data_folder() -> PathBuf {
+    startup::data_folder().unwrap_or_else(|error| {
+        eprintln!("viewright-dev: {error}");
+        std::process::exit(3)
+    })
+}
+
+impl QaApp for ViewRight {
+    const NAME: &'static str = "ViewRight";
+    const LIVE_PROGRAM: &'static str = "viewright";
+    const DEV_PROGRAM: &'static str = "viewright-dev";
+    type Instance = SingleInstanceGuard;
+
+    fn use_production_data() {
+        data_folder();
+    }
+
+    /// The data folder & the page's own storage. On Windows that storage is inside the data folder;
+    /// on macOS WebKit keeps it under the app's identifier. Each folder exists before the snapshot,
+    /// so a first session on a computer without ViewRight data is also undone.
+    fn data_roots() -> Vec<PathBuf> {
+        let data = data_folder();
+        // `Library/Application Support/Orthic Labs/ViewRight`
+        let web = cfg!(target_os = "macos").then(|| match data.ancestors().nth(3) {
+            Some(library) => library.join("WebKit/app.viewright"),
+            None => {
+                eprintln!(
+                    "viewright-dev: {} is not in a Library folder",
+                    data.display()
+                );
+                std::process::exit(3)
+            }
+        });
+        let roots: Vec<PathBuf> = std::iter::once(data).chain(web).collect();
+        for root in &roots {
+            if let Err(error) = std::fs::create_dir_all(root) {
+                eprintln!("viewright-dev: {}: {error}", root.display());
+                std::process::exit(3)
+            }
+        }
+        roots
+    }
+
+    fn recovery_folder() -> PathBuf {
+        data_folder().with_file_name("ViewRight QA recovery")
+    }
+
+    fn data_key() -> Result<String, String> {
+        Ok(String::new())
+    }
+
+    /// Always the same time: documents live where the user keeps them, never in the data folder, so
+    /// a session leaves nothing there worth keeping.
+    fn newest_work(_root: &Path) -> Option<i64> {
+        Some(0)
+    }
+
+    fn hold_single_instance() -> Result<SingleInstanceGuard, String> {
+        startup::hold_single_instance()
+    }
+}
+
+struct DevEntry {
+    session: Option<OwnerSession>,
+}
+
+impl StartupExtension for DevEntry {
+    fn attach(&self, builder: Builder) -> Builder {
+        match self.session {
+            Some(_) => builder.plugin(rightkit_control::builder("viewright").build()),
+            None => builder,
+        }
+    }
+
+    fn hidden(&self) -> bool {
+        self.session.is_some_and(|session| session.hidden)
+    }
+}
+
+fn main() {
+    #[cfg(target_os = "macos")]
+    if viewright_lib::run_ocr_worker_if_requested() {
+        return;
+    }
+    let session = match enter::<ViewRight>() {
+        Launch::Session(session) => Some(session),
+        Launch::Plain => None,
+    };
+    startup::start(&DevEntry { session });
+}

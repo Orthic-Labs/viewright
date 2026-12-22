@@ -2,12 +2,13 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { readShippedSource } from "./lib/shared-source.mjs";
 
 const ROOT = process.cwd();
 const tauriConfig = JSON.parse(readFileSync(join(ROOT, "src-tauri/tauri.conf.json"), "utf8"));
 const plist = readFileSync(join(ROOT, "src-tauri/Info.plist"), "utf8");
 const hooks = readFileSync(join(ROOT, "src-tauri/windows/hooks.nsi"), "utf8");
-const sidebarIcons = readFileSync(join(ROOT, "src/documents/FileTypeIcon.tsx"), "utf8");
+const sidebarIcons = readShippedSource("src/documents/FileTypeIcon.tsx");
 const iconGenerator = readFileSync(join(ROOT, "src-tauri/icons/make_filetype_icons.py"), "utf8");
 const resources = tauriConfig.bundle.resources ?? {};
 const associations = tauriConfig.bundle.fileAssociations ?? [];

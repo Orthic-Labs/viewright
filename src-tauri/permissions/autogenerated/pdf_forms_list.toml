@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pdf-forms-list"
+description = "Enables the pdf_forms_list command without any pre-configured scope."
+commands.allow = ["pdf_forms_list"]
+
+[[permission]]
+identifier = "deny-pdf-forms-list"
+description = "Denies the pdf_forms_list command without any pre-configured scope."
+commands.deny = ["pdf_forms_list"]

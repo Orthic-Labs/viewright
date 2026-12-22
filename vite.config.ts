@@ -23,6 +23,9 @@ const PDFJS_WASM_FILES = [
   "openjpeg_nowasm_fallback.js",
 ];
 const BROWSER_STREAM_SHIM = fileURLToPath(new URL("./src/shims/nodeStream.ts", import.meta.url));
+const DOCX_EDITOR_SOURCE = fileURLToPath(
+  new URL("./vendor/docx-editor/packages/react/src/viewright.ts", import.meta.url),
+);
 const VENDORED_JSZIP_WRAPPER = "virtual:viewright-vendored-jszip";
 const RESOLVED_VENDORED_JSZIP_WRAPPER = `\0${VENDORED_JSZIP_WRAPPER}`;
 
@@ -174,9 +177,11 @@ export default defineConfig({
     strictPort: envPort > 0,
   },
   resolve: {
-    alias: {
-      stream: BROWSER_STREAM_SHIM,
-    },
+    alias: [
+      { find: "stream", replacement: BROWSER_STREAM_SHIM },
+      // The Word editor is built from ViewRight's patched source, not the fork's prebuilt files.
+      { find: /^@eigenpal\/docx-editor-react$/, replacement: DOCX_EDITOR_SOURCE },
+    ],
   },
   optimizeDeps: {
     // Pre-bundle every per-format dependency at startup. Otherwise Vite discovers them the

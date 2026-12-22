@@ -253,11 +253,10 @@ without uploading files to the cloud, and without an account.
 - **Drag-drop** with diagnostics [code: `src-tauri/src/lib.rs:700, 731`,
   `grant_dropped_file_paths`]: dropped files grant through the broker and emit
   `open-file` events.
-- **Four themes + Auto** [code: `src/settings/themes.ts:39-144`]. Theme IDs (4):
-  `viewright-paper` (Paper), `black-grey`, `ink-copper` (Copper), `obsidian-iris` (Obsidian).
-  Eight accent colors are a separate choice (`themes.ts:156-163`). "Auto" is set in
-  `src/settings/sections/ThemeSection.tsx:25-28`; `prefersDark()` in `src/settings/settings.tsx:221`
-  resolves it (`settings.tsx:228`).
+- **One look, light or dark grey, or match the system** [code: `@rightkit/document-core`
+  `settings/themes`]. Theme ids: `suite-light` & `suite-dark`. The interface accent is green by
+  default & stays a separate choice; the wordmark's "RIGHT" is blue. Ids saved by earlier versions
+  move to the matching look.
 - **Bundled fonts** [code — `src/settings/fonts.ts:10-19`]: Sentient, Source Serif 4,
   Newsreader (serif); Switzer, Inter, Geist (sans); Spline Sans Mono, JetBrains Mono
   (mono). Stack defaults: `--font-sans: "Inter"`, `--font-serif: "Sentient"` in

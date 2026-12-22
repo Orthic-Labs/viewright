@@ -31,9 +31,9 @@ No account. No cloud upload. No remote analytics. No remote telemetry.
 | PDF | yes | yes | existing-text edit & add text via a source-graph editor with font embedding, plus FreeText, Ink, Highlight, & Stamp; broader fixed-layout editing remains staged |
 | Web URLs (Open URL) | yes | no | any http or https address, including `localhost` dev servers, in a sandboxed frame; not limited to loopback |
 
-Installed Mac PDF reading uses PDFKit; opening an editable format has no Read/Edit gate, and PDF
-edit tools use the existing PDF.js editing layer. Windows reading remains PDF.js. Native read
-rendering keeps forms visible & read-only; clean Save As preserves original PDF bytes. Native installed performance acceptance is tracked in `state.md`.
+Files open for reading. One Edit button (Cmd/Ctrl+E, Esc to leave) starts editing & Done ends it; a
+new untitled document opens in editing. PDFs are read & edited with PDF.js on Mac & Windows; clean
+Save As preserves original PDF bytes. Native installed performance acceptance is tracked in `state.md`.
 
 ## Markdown
 

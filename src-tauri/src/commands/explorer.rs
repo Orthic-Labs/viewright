@@ -28,22 +28,28 @@ pub async fn explorer_locations() -> Result<Vec<ExplorerLocation>, ViewRightErro
 pub async fn explorer_list_dir(
     dir: String,
     keep: Option<String>,
-    app: AppHandle,
 ) -> Result<ExplorerListing, ViewRightError> {
     blocking(move || {
-        explorer::explorer_list_dir(
+        explorer::explorer_list_dir(APP_NAME, &DocsBackend, &dir, keep.as_deref(), &|detail| {
+            crate::logs::record_detail(
+                "explorer:list-dir:timing",
+                rightkit_logs::Level::Info,
+                detail,
+            )
+        })
+    })
+    .await
+}
+
+/// Listing a folder grants nothing; opening one listed file grants that file.
+#[tauri::command]
+pub async fn explorer_open_file(path: String, app: AppHandle) -> Result<String, ViewRightError> {
+    blocking(move || {
+        explorer::explorer_open_file(
             APP_NAME,
             app.state::<PathBroker>().inner(),
             &DocsBackend,
-            &dir,
-            keep.as_deref(),
-            &|detail| {
-                crate::logs::record_detail(
-                    "explorer:list-dir:timing",
-                    rightkit_logs::Level::Info,
-                    detail,
-                )
-            },
+            &path,
         )
     })
     .await

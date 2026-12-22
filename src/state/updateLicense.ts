@@ -1,4 +1,4 @@
-﻿import { nativeIpc, openExternal } from "./tauriBridge";
+import { nativeIpc, openExternal } from "@rightkit/document-core/state/tauriBridge";
 import { createLicenseClient, type LicenseClient } from "@rightkit/license";
 import {
   createPersistedCheckCache,
@@ -16,8 +16,8 @@ import {
   type UpdateCheckView,
   type UpdateRefusal,
 } from "@rightkit/app-update/native";
-import { isMac } from "../platform";
-import { logError } from "./diagnostics";
+import { isMac } from "@rightkit/document-core/platform";
+import { logError } from "@rightkit/document-core/state/diagnostics";
 
 export type UpdateState =
   | "idle"

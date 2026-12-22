@@ -31,7 +31,7 @@ fn menu_bridge_script(id: &str) -> Option<String> {
     let spec = id.strip_prefix("vr-key:")?;
     let mut parts: Vec<&str> = spec.split('+').collect();
     let key = parts.pop()?;
-    if key.len() != 1 || !key.chars().all(|c| c.is_ascii_alphanumeric()) {
+    if key.len() != 1 || !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '\\') {
         return None;
     }
     let mut flags = String::new();
@@ -47,7 +47,8 @@ fn menu_bridge_script(id: &str) -> Option<String> {
     let key = if spec.contains("shift") {
         key.to_ascii_uppercase()
     } else {
-        key.to_string()
+        // The one key that needs escaping inside the script's string.
+        key.replace('\\', "\\\\")
     };
     Some(format!(
         "(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', {{ key: '{key}', {flags}bubbles: true, cancelable: true }}))"
@@ -216,10 +217,12 @@ pub fn install(app: &tauri::AppHandle) -> tauri::Result<()> {
         .paste()
         .select_all()
         .separator()
+        .item(&key("meta+e", "Edit Document", Some("CmdOrCtrl+E"))?)
+        .separator()
         .item(&find_menu)
         .build()?;
     let view_menu = SubmenuBuilder::new(handle, "View")
-        .item(&key("meta+e", "Toggle Sidebar", Some("CmdOrCtrl+E"))?)
+        .item(&key("meta+\\", "Toggle Sidebar", Some("CmdOrCtrl+\\"))?)
         .separator()
         .item(&check("view-interactive", "Interactive")?)
         .item(&check("view-safe", "Safe")?)

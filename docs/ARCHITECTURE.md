@@ -38,6 +38,12 @@ OS entry points / dialogs / drag-drop / recents
 
 Major layers:
 
+The document workspace moved to RightKit packages. Other documents that name `src/app/…`,
+`src/documents/…`, `src/state/…` or `src/components/…` mean the same relative path in
+`rightkit/packages/{document-core,document-workspace,html-editor,markdown-editor,docx-editor}/src`.
+`configureViewRight()` in `src/workspace.ts` hands the workspace ViewRight's name, legal text, first
+run & update check. Fix workspace behaviour in the package, publish it, then move the pin here.
+
 | Layer | Owner | Responsibility |
 |---|---|---|
 | Desktop shell | Tauri and Rust | windows, menus, file associations, dialogs, commands |
@@ -45,9 +51,9 @@ Major layers:
 | Document IO | `src-tauri/src/commands/document_io.rs`, `src-tauri/src/documents.rs` | classify, decode, read, write, backup-safe saves |
 | Persistence | `src-tauri/src/persistence.rs` | recents, pinned files, session tabs, view state |
 | Settings | `settings_get` / `settings_set` over `rightkit-app-settings` (`src-tauri/Cargo.toml`), commit 7819b34e | user settings |
-| Renderer bridge | `src/state/tauriBridge.ts` | typed frontend boundary for Tauri commands |
-| App shell | `src/app/*` | tabs, sidebar, command palette, settings, session restore |
-| Format panes | `src/documents/*` | Markdown, TXT/source, HTML, PDF, DOCX, image, web preview |
+| Renderer bridge | `@rightkit/document-core` `state/tauriBridge` | typed frontend boundary for Tauri commands |
+| App shell | `@rightkit/document-workspace` `app/*`; ViewRight's own parts are `src/main.tsx`, `src/workspace.ts` & `src/settings` | tabs, sidebar, command palette, settings, session restore |
+| Format panes | `@rightkit/{document-workspace,markdown-editor,html-editor,docx-editor,pdf-ui,media-ui}` `documents/*` | Markdown, TXT/source, HTML, PDF, DOCX, image, web preview |
 | Site/server | RightApps, R2, Hetzner (site source NOT in this repo) | Qwik SSR marketing site on Hetzner (PM2 `viewright-site`, port 4212; source in the RightSites repo at `rightsites/viewright`, not this repo); checkout redirects; license/update authority via RightApps API; installer/update artifacts on R2; Cloudflare = DNS/proxy/CDN in front of Hetzner |
 
 ## Mac PDF reading

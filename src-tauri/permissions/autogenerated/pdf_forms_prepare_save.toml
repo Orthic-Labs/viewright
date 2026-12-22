@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pdf-forms-prepare-save"
+description = "Enables the pdf_forms_prepare_save command without any pre-configured scope."
+commands.allow = ["pdf_forms_prepare_save"]
+
+[[permission]]
+identifier = "deny-pdf-forms-prepare-save"
+description = "Denies the pdf_forms_prepare_save command without any pre-configured scope."
+commands.deny = ["pdf_forms_prepare_save"]

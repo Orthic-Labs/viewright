@@ -82,6 +82,11 @@ fn edit_command_diagnostics(
                 "textBytes": text.len(),
                 "rect": [rect.x, rect.y, rect.width, rect.height]
             }),
+            rightkit_pdf::model::PdfEditCommand::AddMarkup { page, quads, .. } => json!({
+                "kind": "addMarkup",
+                "page": page,
+                "quadValues": quads.len()
+            }),
         })
         .collect()
 }

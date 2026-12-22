@@ -14,6 +14,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { sharedModules } from "./lib/shared-source.mjs";
 
 const FORBIDDEN_SCRIPT_SOURCES = ["'unsafe-eval'", "http:", "https:", "*", "data:"];
 
@@ -21,12 +22,14 @@ const FORBIDDEN_SCRIPT_SOURCES = ["'unsafe-eval'", "http:", "https:", "*", "data
 const INNERHTML_ALLOWLIST = {
   "src/app/documentPrinting.ts": "print host built from already-sanitized/app-generated print markup",
   "src/app/PrintPreviewWindow.tsx": "renders app-produced print payload (sanitized upstream) in the print window",
+  "src/documents/docx/docxSavePdf.ts": "print host built from the same copy of the drawn Word pages that Print uses (docxPrint.ts)",
   "src/documents/markdown/MermaidBlock.tsx": "Mermaid SVG output (securityLevel-sanitized) and its own label DOM",
   "src/documents/markdown/mermaidSvgSanitize.ts": "Mermaid label sanitizer: rebuilds allow-listed label markup inside a detached DOMParser document (moved out of MermaidBlock.tsx)",
   "src/documents/markdown/Math.tsx": "KaTeX-generated markup only",
   "src/documents/markdown/CodeBlock.tsx": "syntax-highlighter generated, escaped token markup",
   "src/documents/markdown/security/sanitizeMarkdownHtml.ts": "inert <template> parse inside the sanitizer itself",
   "src/documents/markdown/safeHtml/MarkdownSafeHtml.tsx": "Markdown inline HTML after sanitizeMarkdownHtml",
+  "src/documents/mdx/mdxRuntimeScript.ts": "text of the script that runs inside the sandboxed MDX preview frame, not in the window",
   "src/documents/html/htmlPmParse.ts": "detached div parsing already-sanitized HTML for the editor model",
   "src/documents/html/sourceMap.ts": "detached textarea used only to decode entities",
   "src/documents/html/htmlVisualSanitize.ts": "detached container inside the HTML sanitizer",
@@ -152,6 +155,23 @@ export function checkCsp(root) {
           );
         }
       });
+  }
+
+  // The shared packages carry most of the window's code, already compiled: same two rules.
+  const named = (list) => Object.fromEntries(Object.entries(list).map(([k, v]) => [k.replace(/\.tsx?$/, ".js"), v]));
+  const htmlAllowed = named(INNERHTML_ALLOWLIST);
+  const frameAllowed = named(IFRAME_EXCEPTIONS);
+  for (const { rel, file } of sharedModules()) {
+    const text = readFileSync(file, "utf8");
+    if (!(rel in htmlAllowed) && /dangerouslySetInnerHTML:|\.innerHTML\s*=(?!=)/.test(text)) {
+      failures.push(`shared ${rel}: direct HTML rendering outside the allow-list`);
+    }
+    for (const match of text.matchAll(/_jsxs?\("iframe", \{([\s\S]*?)\}\s*(?:,[^)]*)?\)/g)) {
+      const sandbox = match[1].match(/\bsandbox: "([^"]*)"/)?.[1];
+      if (sandbox === undefined) failures.push(`shared ${rel}: <iframe> without a literal sandbox attribute`);
+      else if (rel in frameAllowed ? sandbox !== frameAllowed[rel] : sandbox.split(/\s+/).includes("allow-same-origin"))
+        failures.push(`shared ${rel}: iframe sandbox "${sandbox}" is not allowed`);
+    }
   }
 
   for (const file of walk(join(root, "src"))) {
