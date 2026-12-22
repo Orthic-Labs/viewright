@@ -225,7 +225,7 @@ export default {
         cmd: "right-release",
         args: ["publish-update", "--config", "right-release.config.mjs", "--platform", "win"],
       },
-      artifacts: [windowsNsisDir],
+      artifacts: [windowsInstaller],
       sign: {
         prePackageFiles: [windowsRawExe],
         files: [windowsInstaller],
