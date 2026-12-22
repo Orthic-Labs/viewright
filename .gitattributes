@@ -34,3 +34,5 @@ legal/** -text whitespace=-trailing-space
 .agent/queue.json -diff merge=ours linguist-generated=true eol=lf
 .agent/flows.json -diff merge=ours linguist-generated=true eol=lf
 *.mjs text eol=lf
+Cargo.lock text eol=lf
+pnpm-lock.yaml text eol=lf

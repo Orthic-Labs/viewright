@@ -261,10 +261,11 @@ async function runChecks() {
     // The shell owns the licence lifecycle, clock and update authorization; the app only
     // configures the client and registers the shell's ten commands.
     for (const [text, markers] of [
-      [licenseHost, ["viewright.cc", "LicenseRequirement::pro()", "license_client("]],
+      [licenseHost, ["LicenseClientConfig::suite(", "LicenseRequirement::pro()", "license_client("]],
       [rustLib, ["license_host::register"]],
       [updateLicense, ["createLicenseClient", "createNativeUpdateClient"]],
-      [licenseBlock, ["licenseSection(", ".status()", ".refresh()", ".activate(", ".deactivate("]],
+      // The shared section calls refresh, activate and deactivate on the client it is handed.
+      [licenseBlock, ["licenseSection({\n        client,", ".status()"]],
     ])
       for (const marker of markers)
         if (!text.includes(marker)) throw new Error(`missing ${marker}`);

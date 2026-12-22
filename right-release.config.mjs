@@ -119,6 +119,13 @@ export default {
   legal: {
     manifest: "legal/legal-manifest.json",
     tauriConfig: "src-tauri/tauri.conf.json",
+    cargoNotices: {
+      output: "legal/THIRD_PARTY_RUST_LICENSES.html",
+      template: "legal/rust-licenses.hbs",
+      config: "about.toml",
+      manifestPath: "src-tauri/Cargo.toml",
+      productName: "ViewRight",
+    },
     npmNotices: {
       output: "legal/THIRD_PARTY_NPM_LICENSES.html",
       productName: "ViewRight",

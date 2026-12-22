@@ -3,7 +3,6 @@ import type { LegalGateTheme } from "@rightkit/legal-ui";
 import {
   Onboarding,
   createNativeLegalReceiptPort,
-  type LegalAcceptanceRecord,
   type LegalReceiptPort,
   type LegalStepConfig,
 } from "@rightkit/onboarding";
@@ -144,7 +143,8 @@ const nativeLegalReceipt = createNativeLegalReceiptPort({
 export function AppRoot() {
   // One read decides both the window state and the first render. An unreadable receipt counts as
   // none, so the gate shows (the safe failure).
-  const initial = useMemo(
+  type InitialReceipt = Awaited<ReturnType<LegalReceiptPort["read"]>>;
+  const initial = useMemo<Promise<InitialReceipt>>(
     () =>
       Promise.resolve()
         .then(() => nativeLegalReceipt.read())
@@ -152,7 +152,7 @@ export function AppRoot() {
     [],
   );
   // `undefined` until the read settles; the window stays hidden meanwhile.
-  const [receipt, setReceipt] = useState<LegalAcceptanceRecord | null | undefined>(undefined);
+  const [receipt, setReceipt] = useState<InitialReceipt | undefined>(undefined);
   useEffect(() => {
     let live = true;
     void initial.then((record) => {
