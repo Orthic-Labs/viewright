@@ -29,7 +29,7 @@ qa-native = ["dep:tauri-plugin-wdio-webdriver", "dep:rightkit-qa", "rightkit-qa/
 [dependencies]
 # The shell's content-devtools feature supplies Tauri inspection support for registered HTML.
 # On macOS it uses a private API. ViewRight ships via direct download.
-tauri = "2.12.5"
+tauri = { version = "2.12.5", features = [] }
 tauri-plugin-wdio-webdriver = { version = "1.5.1", optional = true }
 # Debug-only in-app control server for real-app QA (`rightkit-qa`, see qa-e2e/). Compiled only with
 # `qa-native` (itself barred from release builds); wv2-0_39 matches Tauri 2.12 / wry 0.57.
