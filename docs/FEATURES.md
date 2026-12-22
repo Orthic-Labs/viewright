@@ -121,6 +121,8 @@ Built:
   underline, text color, highlight color, add/edit/remove link, insert/replace image, table/list
   structure, properties/source/wrap/unwrap/delete, Cancel, and Done
 - mixed Safe documents keep unsupported/unsafe content as inert raw islands; ambiguous or runtime-only content shows Edit in Source
+- known limit: an image placed directly in the page body, outside a paragraph, can be edited only in Source
+- known limit: a page script that never stops looping freezes the whole window, because the system web view runs page and app on one thread; the next launch opens that page with scripts off
 - Safe parse, paste, and attribute paths use explicit sanitization for elements, attributes, URL protocols, and dangerous content; scripts never execute in the block editor
 - Safe block Done patches exactly one source range, records one history entry, and advances one rendered revision (one preview + ≤1 iframe load); Cancel writes nothing; saving same rendered revision does not reload
 - source drawer with live editing

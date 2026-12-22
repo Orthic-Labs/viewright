@@ -17,7 +17,7 @@ Operational appendices:
 
 - [Testing](TESTING.md) - outcome-first browser workflows, retained unit boundaries & completed reductions.
 - [Test replacement inventory](TEST_QUALITY_INVENTORY_2026-10-06.md) - exact deleted cases, E2E replacements & verification receipts.
-- [Audit reports](audit/) - historical, non-canonical audit reports (`VR audit.md`, `SITE_AUDIT_2026-06-28.md`, `AUDIT-FINDINGS-DISPOSITION-2026-07-16.md`). Read for history; verify claims against code and `state.md`.
+- [Audit reports](audit/) - historical, non-canonical audit reports (`VR audit.md`, `SITE_AUDIT_2026-06-28.md`, `AUDIT-FINDINGS-DISPOSITION-2026-07-16.md`). The outcome of the December 2026 release audit is in [`2026-12-23-release-audit-leftovers.md`](audit/2026-12-23-release-audit-leftovers.md). Read for history; verify claims against code and `state.md`.
 - Tracked Markdown/MDX dogfood fixtures live in `dogfood/`; `../dogfood-fixtures/` is gitignored local scratch. Both are test inputs, not documentation.
 
 - [PDF Resource Issue & Investigation](PDF-RESOURCE-ISSUE-AND-INVESTIGATION-2026-10-01.md) - peak-memory issue, reader comparisons including Adobe, attempted repairs, failed probes & current acceptance.
@@ -34,7 +34,7 @@ Operational appendices:
 Ground rules:
 
 - Verify implementation details against the code before making release claims.
-- Run `pnpm verify` before release handoff or broad audit closeout; it runs TypeScript, Vitest, named regression guards, Vite build, Rust fmt/check/test/clippy, and production dependency audit.
+- Before a release handoff run `gate preflight .` and then `gate build .`: types, lint, clippy, the Rust and frontend builds. The app journeys are listed in `TESTING.md`.
 - Re-run tests before publishing a public release or updating benchmark numbers.
 - Re-verify competitor pricing before using it in public copy.
 - Keep historical scratch and launch drafts out of this folder unless they become canonical. Audit reports belong in `audit/`, which holds non-canonical history only.

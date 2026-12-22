@@ -40,7 +40,7 @@ tauri-plugin-dialog = "2.8.4"
 base64 = "0.23.1"
 opener = "0.9.0"
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 tauri-plugin-updater = "2.14.1"
 tauri-plugin-process = "2.4.0"
 # Recent files, pins, view state, tab session, durable settings, explorer, markdown index and assets,
@@ -62,16 +62,16 @@ rightkit-docs = { version = "=0.1.8", features = ["files"] }
 dirs = "7.0.0"
 rightkit-fs = { version = "=0.5.5", default-features = false, features = ["fs", "digest", "app-dirs", "lock"] }
 # Panic capture: the shared hook hands each redacted report to ViewRight's diagnostics log.
-rightkit-crash = { version = "=0.4.4", default-features = false, features = ["window-errors"] }
+rightkit-crash = { version = "=0.4.5", default-features = false, features = ["window-errors"] }
 # File watching; ViewRight keeps its own debounce/filter policy over the re-exported notify.
 rightkit-file-watch = "=0.4.4"
 # Low-level single-instance arbitration; ViewRight keeps its own lifecycle policy.
-rightkit-tauri-shell = { version = "=0.8.17", default-features = false, features = ["wv2-0_39", "viewer", "content-devtools", "host-services", "logs", "crash", "pdf-host", "license", "update", "update-license"] }
+rightkit-tauri-shell = { version = "=0.8.20", default-features = false, features = ["wv2-0_39", "viewer", "content-devtools", "host-services", "logs", "crash", "pdf-host", "license", "update", "update-license"] }
 # Native fetches for explicitly enabled Markdown images. The lock retains the licence client transport.
 rightkit-http = { version = "=0.4.2", default-features = false, features = ["async"] }
 # Inspect headers under native raster dimension limits before returning image bytes.
 image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg"] }
-rightkit-logs = "=0.4.6"
+rightkit-logs = "=0.4.7"
 rightkit-license = { version = "=0.3.6", features = ["client", "update-auth"] }
 rightkit-child-process = "=0.5.18"
 rightkit-device = { version = "=0.5.3", features = ["credentials"] }

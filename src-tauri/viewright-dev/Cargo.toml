@@ -14,7 +14,7 @@ path = "src/main.rs"
 viewright = { path = ".." }
 rightkit-control = "=0.6.11"
 rightkit-qa-host = "=0.1.0"
-rightkit-tauri-shell = { version = "=0.8.17", default-features = false }
+rightkit-tauri-shell = { version = "=0.8.20", default-features = false }
 # Serves the built frontend from `../dist`, as the shipped app does.
 tauri = { version = "2.12.5", features = ["custom-protocol"] }
 

@@ -61,7 +61,7 @@ const LIST_HTML: &str = "<!doctype html><html><head><title>List journey</title><
 <main><h1>List journey</h1><ul><li id=\"first\">Alpha item</li><li>Beta item</li></ul>\
 <p>Tail paragraph</p></main></body></html>";
 const IMAGE_HTML: &str = "<!doctype html><html><head><title>Image journey</title></head><body>\
-<main><h1>Image journey</h1><p>Lead</p><img id=\"pic\" src=\"old.png\" alt=\"pic\"><p>Tail paragraph</p></main></body></html>";
+<main><h1>Image journey</h1><p>Lead</p><p><img id=\"pic\" src=\"old.png\" alt=\"pic\"></p><p>Tail paragraph</p></main></body></html>";
 /// A valid 1x1 PNG, the same bytes tests/html_preview.rs writes.
 const PIC_PNG: [u8; 70] = [
     0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,

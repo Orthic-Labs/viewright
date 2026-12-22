@@ -282,12 +282,12 @@ Blueprint Phase 1 + Phase 2 ran against commit `23369db4`. 21/22 deterministic c
 | HTML inspector in release builds | intentional | none from this claim | Opaque-origin isolation & scoped inspector behavior; `HTML_SECURITY_INVARIANTS.md` |
 | Interactive HTML inherited CSP | intentional | none from this claim | Canonical browser-parity policy plus opaque-origin sandbox |
 | DB corruption falls back to in-memory silently (vr-sec-004) | partial | high | integrity_check + Db::open_in_memory; rename-to-corrupt + banner not present |
-| Regex find + filesystem-wide search | missing | med | open-tab FindBar; literal matcher |
+| Regex find + filesystem-wide search | **shipped** (find bar and folder search); whole-disk search out of scope (#91) | none | `docs/qa/journeys/find-regex.md` |
 | Markdown hybrid (ProseMirror) editor UI + default flip | **shipped** (stale 2026-07-15 row) | none | rendered hybrid editor is the Markdown surface; see "Markdown core" |
-| Config / .env.example + schema validator | missing | med | tauri.conf.json sole env surface |
+| Config / .env.example + schema validator | not needed (#324): no .env and no user-edited configuration | none | `tauri.conf.json`; `scripts/check-runtime-config.mjs` checks the release settings |
 | Large-file streaming / worker offload for DOCX/PDF/text | partial (Markdown parse worker dropped; parsing stays on the main thread) | med | App-level keep-alive + rAF×2 deferred mount. Native side offloaded (issue #63): PDF inspect, compose preview, prepare and commit save, and the explorer folder listing (walk, canonicalize and broker grants) run in `spawn_blocking` and log `durationMs` (`pdf:inspect:timing`, `pdf:save:prepare-timing`, `pdf:save:commit-timing`, `explorer:list-dir:timing`). Remaining: the renderer still decodes/parses DOCX and text on the UI thread, and the PDF payload still crosses IPC as JSON bytes; no 500 MB / 20k-entry timed run recorded yet |
 | Updater endpoint divergence (api.orthiclabs.com active vs viewright.cc legacy thin proxy) | partial | med | two manifest URLs both wired; legacy marked for decommission |
-| First-run wizard / sample docs | missing | low | EmptyState text + ? help shortcut |
+| First-run wizard / sample docs | not planned (#325): the start page offers Open, New and recent files | none | start page + ? help shortcut |
 | Hosted CI build/test/scan gates | missing | med | (CLAUDE.md:84 — hosted CI forbidden; local pnpm verify is authoritative) |
 | DOCX fidelity corpus coverage (advanced formatting) | partial | med | vendor/docx-editor/; scripts/check-docx-fidelity.mjs |
 

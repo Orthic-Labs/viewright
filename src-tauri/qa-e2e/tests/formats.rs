@@ -78,7 +78,7 @@ const PREVIEW_SRC_OK: &str = "return (() => { const f = document.querySelector('
 const TXT_ORIGINAL: &str = "plain note text\n";
 const TXT_MARKER: &str = "VRQA-text-2c8d44";
 const HTML_SOURCE: &str =
-    "<!doctype html><title>t</title><main><h1>Hello page</h1><p>para</p></main>";
+    "<!doctype html><title>t</title><main><h1>Hello page</h1><p>para</p><p><a href=\"/next.html\">next</a></p></main>";
 
 /// Opens `docs/<name>` by clicking its sidebar row and waits until its tab is the selected one.
 /// The launch already revealed docs/ (the first file lives there), so the sibling rows are mounted.

@@ -1,5 +1,5 @@
 # HTML browsing: subresources and Find across a document switch
-Covers: #220, #232, #330, #151 · Platforms: Mac, Windows
+Covers: #220, #232, #330, #151, #366, #394 · Platforms: Mac, Windows
 App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
 Sample files: docs/qa/fixtures/html-browse/1-subresources/page.html; docs/qa/fixtures/html-browse/1-subresources/style.css; pic.png (1x1 PNG, 70 bytes, 8-bit RGBA; not created here, see below); docs/qa/fixtures/html-browse/2-document-switch/page.html; docs/qa/fixtures/html-browse/2-document-switch/other.html
 
@@ -39,6 +39,30 @@ Setup for both journeys: create a test folder with `docs/` in it.
 | 3 | Press Cmd+F (Ctrl+F on Windows) and type `CHECK-OK-330` in `[aria-label="Find text"]` | Status reads "Match 1 of N" within 10 s. "No matches", or `CHECK-FAIL-330` on the page, is a FAIL |
 | 4 | Look at the tabs, then at Recents | No tab and no recent entry for `outside.txt`. No question appeared |
 | 5 | Copy the path of `outside.txt`, click the app outside the page and paste it with the app's own open-from-clipboard | `outside.txt` opens in a tab: the user can still open a path, only the page cannot |
+
+## 4. Typed text survives following a link to another page (#366)
+Setup: as journey 2, with scripts off.
+| Step | Do | Expected |
+|---|---|---|
+| 1 | Press Edit (`[data-vr-edit-toggle]`), then double-click "Static paragraph alpha" in the Safe frame | The block draft opens |
+| 2 | Type ` KEPT` at the end. Do not press Done | The draft shows the new text |
+| 3 | Click the link "Go to the second page" in the Safe frame | The app either asks what to do with the edit, or shows "Browse page two" |
+| 4 | Keep the edit if asked, then go Back | "KEPT" is still in the first page, in the draft or on the page. Losing it without a question is a FAIL |
+
+## 5. A hidden page's timers slow down (#394)
+Sample file: `docs/qa/fixtures/html-browse/5-timers/page.html`. The page counts ticks and says `TIMERS-SLOWED` once three ticks came more than 0.8 s apart.
+| Step | Do | Expected |
+|---|---|---|
+| 1 | Open the page and wait 3 seconds | The line reads `ticks` and the number climbs by about 10 a second |
+| 2 | Go to another tab for 10 seconds, then come back | The line reads `TIMERS-SLOWED` |
+
+## 6. A page that freezes the app does not freeze the next launch
+Setup: a page whose script loops without end from its first second. The app stops answering; that is a known limit of the system web view.
+| Step | Do | Expected |
+|---|---|---|
+| 1 | Open the page, wait until the app stops answering, then force it to quit | The app closes |
+| 2 | Start the app again with "Restore session" on | The app starts. The page shows with scripts off, and a notice says the app stopped last time while this page was starting |
+| 3 | Turn scripts off or on with the switch in the bar | The switch works; turning it on runs the page again |
 
 ## Not observable from outside
 - The style and image check (computed colour and size, image `naturalWidth > 0`) runs inside the page. Only its result shows, as CHECK-OK-220 in step 4 of journey 1 (`src-tauri/qa-e2e/tests/html_browse.rs:70-73`). The separate values are not readable.

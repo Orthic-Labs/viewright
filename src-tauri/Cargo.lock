@@ -815,9 +815,9 @@ checksum = "3d52eff69cd5e647efe296129160853a42795992097e8af39800e1060caeea9b"
 
 [[package]]
 name = "cookie"
-version = "0.18.2"
+version = "0.18.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1a373e3602691c3cdea496d2f0ee5935151e6168fe87739483c463db1b2f2f87"
+checksum = "6d1051564d50bd034562c2205b1757823903e6bdf5f9cc4b0bb1d3d757889010"
 dependencies = [
  "time",
  "version_check",
@@ -1005,9 +1005,9 @@ dependencies = [
 
 [[package]]
 name = "curve25519-dalek"
-version = "5.0.0"
+version = "5.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b5eed333089e2e1c1ac8c6c0398e5e2497b4c9926ca6d0365ed1e099afa5bc23"
+checksum = "94c1aa5a9b7626ed65ac0cf5ea9d4f1547af89017fbac20bd4de40022fff516f"
 dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",
@@ -1602,9 +1602,9 @@ checksum = "aa9a19cbb55df58761df49b23516a86d432839add4af60fc256da840f66ed35b"
 
 [[package]]
 name = "form_urlencoded"
-version = "1.2.2"
+version = "1.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cb4cb245038516f5f85277875cdaa4f7d2c9a0fa0468de06ed190163b1581fcf"
+checksum = "afa489199eaffb1211795df1c6236ce1ad0d41a6fa45250add73e3b02420f06e"
 dependencies = [
  "percent-encoding",
 ]
@@ -4266,9 +4266,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-crash"
-version = "0.4.4"
+version = "0.4.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "be55c6058a51b23da77b0c06a95b1e051a37a35c2e1c75e90b95d4cacceef3c9"
+checksum = "63023bd9ed5647c79f874b0c8402981b19dc323f050d7745904f00331f2c3b0c"
 dependencies = [
  "rightkit-crypto",
  "rightkit-fs",
@@ -4487,9 +4487,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-logs"
-version = "0.4.6"
+version = "0.4.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "43735bee5794cd9dd1f8557086c153042720b50ec58ed64ae6cf51c5b7a51027"
+checksum = "d3bff7d294bdeeab42f2b5277627fb428b570a8d88fc5ea367f984c03e5551d2"
 dependencies = [
  "getrandom 0.4.3",
  "libc",
@@ -4647,9 +4647,9 @@ checksum = "a89cb7e26cf1873849ee7bd672f2b04fa8dfea016d29255f8da00851cb9d7841"
 
 [[package]]
 name = "rightkit-tauri-shell"
-version = "0.8.17"
+version = "0.8.20"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7b83980d7557ac197f8f8e7f13066851f4dd4682716791b776493b122b372b48"
+checksum = "ad377b4c3813232d9497ef3be8e9b89222c30e32a52830216b741c4d1a409995"
 dependencies = [
  "block2",
  "libc",
@@ -4662,6 +4662,7 @@ dependencies = [
  "rightkit-child-process",
  "rightkit-clipboard",
  "rightkit-crash",
+ "rightkit-credentials",
  "rightkit-daemon",
  "rightkit-deep-link",
  "rightkit-fs",
@@ -5049,9 +5050,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.154"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "itoa",
  "memchr",
@@ -6425,9 +6426,9 @@ dependencies = [
 
 [[package]]
 name = "url"
-version = "2.5.8"
+version = "2.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ff67a8a4397373c3ef660812acab3268222035010ab8680ec4215f38ba3d0eed"
+checksum = "f00cd2407bb42c0ef17be88d4cf020f5cceffd121665bac9b8b9493a369b3b1a"
 dependencies = [
  "form_urlencoded",
  "idna",

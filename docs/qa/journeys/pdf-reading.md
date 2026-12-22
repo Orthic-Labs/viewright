@@ -35,7 +35,7 @@ Note: the source treats rotation as a view change and does not press Edit before
 | 1 | Copy the fixture into a scratch folder. Record its SHA-256. Open the copy with File > Open. | Page 1 is painted with `Page 1: external link below` at the top. |
 | 2 | Press Edit (`[data-vr-edit-toggle]`; Cmd+E on Mac, Ctrl+E on Windows). | The button reads `Done`. |
 | 3 | Click the line `Page 1: external link below`. Select all text in the editor (`[data-pdf-inline-text-editor]`), type `Page 1: xternale link below`, and press Enter. If the app refuses that text, use `Page 1: externa link below`, then `Page 1: extern link below`, as in `pdf-edit.md`. | The editor closes. The active tab shows the unsaved-changes dot (`[data-vr-tab-dirty-indicator]`), and the title bar shows `Save`. |
-| 4 | Read the zoom field `input[aria-label="Zoom percentage"]`. Click `[aria-label="Zoom in"]`. | The zoom field shows a different, larger percentage than before. |
+| 4 | Go to another tab and come back. Read the zoom field `input[aria-label="Zoom percentage"]`. Click `[aria-label="Zoom in"]`. | The zoom field shows a different, larger percentage than before. |
 | 5 | Press Cmd+Z (Ctrl+Z on Windows). | The tab returns to clean: no unsaved-changes dot, and the title bar shows `Saved`. Page 1 shows the original `external link below` line again. |
 | 6 | Click `[aria-label="Zoom out"]`. | The zoom field shows a different percentage from the one after step 4. |
 | 7 | Press Cmd+Shift+Z (Ctrl+Shift+Z on Windows). | The tab is dirty again: the unsaved-changes dot is shown and the title bar shows `Save`. Page 1 shows the redone text `xternale`. |

@@ -116,9 +116,8 @@ pub fn grant_known_file_token(
 /// paste) — the same trust level as picking it from the native open-file dialog. In every case
 /// `target` must be an existing file of a format ViewRight opens.
 ///
-/// A request that arrives from an opaque (`null`) origin — i.e. from the sandboxed preview frame,
-/// never from the app shell — is script-issued, so it is granted only after the user confirms the
-/// exact path in a native dialog (`confirm`). Shell-issued requests are never prompted.
+/// A request from an opaque (`null`) origin, i.e. from a page in the preview, never gets here:
+/// `refuse_page_script` rejects it first.
 fn open_linked_document_impl(
     broker: &PathBroker,
     from: Option<String>,

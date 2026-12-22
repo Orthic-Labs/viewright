@@ -47,7 +47,7 @@ Sample files for binary sources (the tester creates them, or copies them from th
 | 25 | Click the `page.html` row in the sidebar. | Its tab is selected. A preview frame (titled `Interactive HTML preview` or `HTML preview`) mounts in the active pane. (`formats.rs:458-460`, selector `[data-vr-pane-state="active"] iframe[title="HTML preview"]` or `iframe[title="Interactive HTML preview"]`) |
 | 26 | Look at the preview frame. | The page shows a heading `Hello page` and a paragraph `para`. The source records this as evidence only and does not fail on it. (`formats.rs:461-468`) |
 | 27 | Check for error messages. | No error toast or crashed-view card. (`formats.rs:469`) |
-| 28 | Look at the active pane for a notice. | A status line `Site root not detected — root-relative links may not load.` shows with a `Choose site root…` button (`[data-vr-site-root-notice]`). The folder has no site marker, so this notice must appear. (`formats.rs:475-476`) |
+| 28 | Look at the active pane for a notice. | A status line `Site root not detected — root-relative links may not load.` shows with a `Choose site root…` button (`[data-vr-site-root-notice]`). The folder has no site marker and the page has a link that starts with `/`, so this notice must appear. (`formats.rs:475-476`) |
 | 29 | Click the `deck.mdx` row in the sidebar. | Its tab is selected. A preview frame titled `MDX preview` shows the rendered page with the heading `MDX preview heading` and paragraph `mdx body paragraph`. (`formats.rs:479-481`) |
 | 30 | Wait 2 seconds and look at the preview. | No MDX error card appears (`[data-vr-mdx-error-card]` absent). (`formats.rs:482-488`) |
 | 31 | Check for error messages. | No error toast or crashed-view card. (`formats.rs:489`) |

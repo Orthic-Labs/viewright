@@ -39,6 +39,26 @@ impl OcrPagePermit {
             .map(|_| Self(slot))
     }
 }
+
+/// Wait for the slot instead of refusing: the availability probe holds it for the first seconds
+/// after a scanned page comes into view, which is exactly when the user presses Recognize.
+async fn wait_for_page_permit(
+    slot: &'static AtomicBool,
+    wait: Duration,
+) -> Result<OcrPagePermit, String> {
+    let acquire = async {
+        loop {
+            if let Some(permit) = OcrPagePermit::try_acquire(slot) {
+                return permit;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    };
+    tokio::time::timeout(wait, acquire).await.map_err(|_| {
+        "OCR is already processing a page. Wait for it to finish before retrying.".to_string()
+    })
+}
+
 impl Drop for OcrPagePermit {
     fn drop(&mut self) {
         self.0.store(false, Ordering::Release);
@@ -175,10 +195,8 @@ fn probe_macos_isolated() -> Result<bool, String> {
 pub async fn ocr_page(
     request: tauri::ipc::Request<'_>,
 ) -> Result<Vec<rightkit_ocr::OcrLine>, String> {
-    let permit = OcrPagePermit::try_acquire(&OCR_PAGE_BUSY).ok_or_else(|| {
-        "OCR is already processing a page. Wait for it to finish before retrying.".to_string()
-    })?;
     let bytes = copy_ocr_body(request.body())?;
+    let permit = wait_for_page_permit(&OCR_PAGE_BUSY, OCR_PAGE_WAIT).await?;
     let worker = tauri::async_runtime::spawn_blocking(move || {
         let _permit = permit;
         #[cfg(target_os = "macos")]

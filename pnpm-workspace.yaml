@@ -86,6 +86,13 @@ overrides:
   prosemirror-transform: 1.12.4
   # GHSA-6gmq-8vp8-gcm6: docxtemplater still pins the vulnerable 0.9.x line.
   "@xmldom/xmldom": ">=0.9.12"
+  # pnpm audit 2026-12-23: sanitizer bypass, parser and template advisories in shipped libraries, and
+  # two in fabric's Node-only dependencies (ws, semver).
+  dompurify: 3.5.1
+  es-toolkit: 1.53.1
+  parse5: 8.1.1
+  ws: 8.23.2
+  "node-abi>semver": ">=7.8.6"
   # One KaTeX in the bundle: mermaid's math labels use the app's KaTeX, not its own 0.16.x copy.
   # Keep in step with the `katex` range in package.json (pnpm 11 deprecates the "$katex" form).
   "mermaid>katex": "^0.19.1"

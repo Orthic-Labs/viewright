@@ -46,6 +46,21 @@ All notable ViewRight release changes are recorded here. The project follows the
 - An image the preview cannot read is labelled "Image unavailable" rather than
   "Image not found" — the read can also fail on containment or size, and
   asserting the file was missing sent people looking for the wrong problem.
+- A file changed by another program is no longer overwritten. ViewRight asks
+  first, and closing that question does not count as "keep mine".
+- Editing Markdown changes only what you typed. Pressing Enter no longer
+  rewrites escapes, tables or spacing elsewhere in the file, and typing in a
+  code block after an earlier edit goes to the right place.
+- Pressing Enter in a large Markdown file is immediate.
+- Text recognition works from the first click on a scanned page.
+- An HTML page that froze the app no longer freezes the next launch: it opens
+  with scripts off.
+- Find in PDFs finds words drawn in pieces, marks every match, and accepts
+  everyday patterns such as `\d+-\d+`.
+- A password-protected PDF asks for its password once, not again after a zoom.
+- Undoing the last change to a PDF shows it as saved again.
+- Web pages in hidden tabs go quiet and slow down.
+- The notice about a missing site root shows only on pages that need one.
 
 ### Security
 
@@ -55,6 +70,9 @@ All notable ViewRight release changes are recorded here. The project follows the
   `viewright-site:`, so a local page can render granted files but cannot read
   their bytes back and send them anywhere — matching what a browser permits a
   `file://` document.
+- A page in the preview cannot open files or the print dialog by itself.
+- Licence records and sign-in tokens are kept in the system's secure storage,
+  not in web storage.
 
 ## 0.1.19
 
