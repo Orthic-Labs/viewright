@@ -41,10 +41,13 @@ Resolve workspace paths from `/Volumes/D/claude` or `D:\claude`. Read matching r
 - Trace failures to root cause without mocks or test weakening; report cache or gate bugs to the gate owner instead of re-architecting the gate mid-task.
 
 ## QA
-- Read `rightkit/docs/design/SUITE-QA-ARCHITECTURE.md` before desktop QA or QA code changes; each app keeps its current QA path & data rules until its `<app>-dev` entry point is qualified.
+- Follow `rightkit/docs/design/SUITE-QA-ARCHITECTURE.md` for desktop QA; each app keeps its current QA path until its `<app>-dev` entry point is qualified.
+- Test as an outside tester: drive the app through `right-ctl`, judge screenshots & observed effects yourself & keep journeys, expectations & verdicts out of the app.
+- Keep QA code out of shipped builds; it lives only in the app's `<app>-dev` entry point, which is never notarized, packaged or published.
 - Treat QA & release as independent: a QA report informs Adrian & never blocks, authorizes or replaces his explicit publish approval.
-- Qualify a new `<app>-dev` entry on a disposable credential & scratch data first, & get Adrian's approval before any journey with irreversible external effects.
+- Use a disposable credential & scratch data until an app's dev entry is qualified & get Adrian's approval before any journey with irreversible external effects.
 - Report each journey as pass, fail, blocked or not run with ACTUAL versus EXPECTED & evidence, keeping raw secrets out of disk, logs & reports.
+- Delete shared legacy QA code only after its last consuming app migrates.
 
 ## Coding principles
 - Validate typed data across process boundaries, keeping arbitrary shell commands out of config & logs or Markdown out of control flow.
@@ -53,7 +56,7 @@ Resolve workspace paths from `/Volumes/D/claude` or `D:\claude`. Read matching r
 
 ## Working
 - Work on `main` in the primary checkout unless branch protection or another active agent in the same repo requires an isolated branch or worktree.
-- Write code & do routine work yourself; delegate only independent slices whose result you can check, & keep work where a mistake could pass the checks off lower-cost agents.
+- Write code & do routine work yourself; use lower-cost agents only for independent slices whose result you can check, never where a mistake could pass the checks.
 - Treat another agent's objection as a claim to check: fix it if it holds, or cite the line that disproves it & finish. Required gates, owner rulings & Adrian's limits still bind.
 - Read files and repo state before asking; message peer chats only through Pulse chat (`/Applications/Pulse.app/Contents/Helpers/pulse chat peers|send|reply`), never native agent lists.
 - Create chats or file GitHub issues only when part of the requested work.
@@ -61,7 +64,7 @@ Resolve workspace paths from `/Volumes/D/claude` or `D:\claude`. Read matching r
 - Base ETAs on measured comparable runs without padding, or state "unmeasured" with the first critical-path step.
 
 ## Evidence and reporting
-- Claim only what output from the real target shows for the current commit; report every check as pass, fail, blocked, or not run; run UI QA headless under the QA rules.
+- Claim only what output from the real target shows this turn or, for builds & tests, on this same commit; report every check as pass, fail, blocked, or not run; run UI QA headless under the QA rules.
 - Finish & verify requested work before reporting; resolve blockers within scope, complete everything unblocked & state exactly what still needs Adrian's input & why.
 - Lead with the answer briefly, include exact evidence, and end with the next step; show times as `HH:MM IST` and deliver reports as Markdown.
 
