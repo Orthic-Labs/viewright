@@ -37,7 +37,7 @@ The file is opened by File > Open. The journeys below use the same file, one fre
 | Step | Do | Expected |
 |---|---|---|
 | 0 | Open `docs/pic.png` as in journey 1, then click `Actual size` (`button[aria-label="Actual size"]`). | The picture is 16 × 8 (landscape), the zoom field reads `100%`. (`image_viewer.rs:367-383`) |
-| 1 | Click `Rotate right` (`button[aria-label="Rotate right"]`, label `↻`). | The picture turns a quarter turn: it is now portrait, about 8 pixels wide and 16 pixels tall. (`image_viewer.rs:386-403`) |
+| 1 | Press Edit (`[data-vr-edit-toggle]`): the rotate buttons are editing tools. Click `Rotate right` (`button[aria-label="Rotate right"]`, label `↻`). | The picture turns a quarter turn: it is now portrait, about 8 pixels wide and 16 pixels tall. (`image_viewer.rs:386-403`) |
 | 2 | Click `Rotate right` again. | The picture is landscape again, 16 pixels wide and 8 pixels tall, upside down compared with step 0. (`image_viewer.rs:406-423`) |
 | 3 | Click `Rotate left` (`button[aria-label="Rotate left"]`, label `↺`). | The picture is portrait again, about 8 pixels wide and 16 pixels tall. (`image_viewer.rs:426-443`) |
 | 4 | Click `Rotate left` again. | The picture is back to landscape, 16 × 8, its original orientation. (`image_viewer.rs:447-464`) |

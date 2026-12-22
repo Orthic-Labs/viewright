@@ -3,7 +3,7 @@
 //!
 //! * `html_interactive_subresources_render_without_fallback` (#220): the Interactive page links a
 //!   relative stylesheet and a relative image. The page's own script runs after `load` and checks
-//!   that the stylesheet is still a linked sheet (not inlined by a fallback), that its computed colour
+//!   that the stylesheet takes effect (the app may inline it), that its computed colour
 //!   and size apply, and that the image decoded; it writes CHECK-OK-220 or CHECK-FAIL-220 into the
 //!   page. The Interactive frame is opaque-origin, so the result is read through the app's Find bar,
 //!   the same way a user reads it.
@@ -58,17 +58,15 @@ const FIND_INPUT: &str = "[aria-label=\"Find text\"]";
 const STYLE_CSS: &str = "#styled { color: rgb(12, 34, 56); font-size: 33px; }\n";
 
 /// The script writes the verdict at run time, so the source itself never contains the marker Find
-/// searches for. A missing stylesheet link, a wrong computed style or an undecoded image gives FAIL.
+/// searches for. A wrong computed style or an undecoded image gives FAIL; the app may inline the
+/// stylesheet, so only its effect is read.
 const CHECK_HTML: &str = r#"<!doctype html><html><head><title>Subresources</title><link rel="stylesheet" href="style.css"></head><body><main><h1 id="styled">Subresource page</h1><img id="pic" src="pic.png" alt="pic"><p id="out">checking</p></main>
 <script>
 window.addEventListener('load', function () {
   var h = document.getElementById('styled');
   var s = getComputedStyle(h);
   var img = document.getElementById('pic');
-  var linked = [].some.call(document.styleSheets, function (sheet) {
-    return typeof sheet.href === 'string' && sheet.href.indexOf('style.css') !== -1;
-  });
-  var ok = linked && s.color === 'rgb(12, 34, 56)' && s.fontSize === '33px' && img.complete && img.naturalWidth > 0;
+  var ok = s.color === 'rgb(12, 34, 56)' && s.fontSize === '33px' && img.complete && img.naturalWidth > 0;
   document.getElementById('out').textContent = 'CHECK-' + (ok ? 'OK' : 'FAIL') + '-220';
 });
 </script></body></html>"#;

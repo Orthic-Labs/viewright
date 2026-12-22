@@ -15,7 +15,7 @@ Setup: the file is refused by the file system. Mac: remove write permission from
 | 4 | Press Edit (`[data-vr-edit-toggle]`, Cmd+E; Ctrl+E on Windows). | The button reads "Done". Done or Esc ends editing. |
 | 5 | Click at the very end of the document, on its last line. If that line is empty, click on it. Type `VRQA-refused-3c81d2`. | The marker appears in the source text at the end of the document. The `keep.md` tab shows the unsaved-changes dot (`[data-vr-tab-dirty-indicator]`). |
 | 6 | Make the file refuse writes. Mac: `chmod a-w docs/keep.md docs/`. Windows: open the file's Properties and tick Read-only. | The file and, on Mac, its folder are no longer writable. |
-| 7 | Press Cmd+S (Ctrl+S on Windows). | Within 30 seconds the dialog titled "Couldn’t open that" appears (`[aria-label="Couldn’t open that"]`), with an error message and a close control labelled "Close error". |
+| 7 | Press Cmd+S (Ctrl+S on Windows). | Within 30 seconds the dialog titled "Something went wrong" appears (`[aria-label="Something went wrong"]`), with an error message and a close control labelled "Close error". |
 | 8 | Read the source text, and look at the `keep.md` tab. | The marker is still in the source text, so the unsaved edit is kept. The tab still shows the unsaved-changes dot. |
 | 9 | From a terminal, run `cmp docs/keep.md` against the fixture file. | `cmp` reports no difference (exit status 0). The file is byte for byte the original `# Keep`, blank line, `first paragraph`, newline. It does not contain the marker. |
 | 10 | Click the close control `button[aria-label="Close error"]` on the error dialog. | The dialog closes. |
@@ -23,6 +23,21 @@ Setup: the file is refused by the file system. Mac: remove write permission from
 | 12 | Press Cmd+S (Ctrl+S on Windows) again. Then, from a terminal, run `grep VRQA-refused-3c81d2 docs/keep.md`. Allow up to 60 seconds. | The save completes and `grep` finds the marker `VRQA-refused-3c81d2` in `docs/keep.md`. |
 | 13 | Press Done (or Esc) to end editing. | The document returns to reading mode. |
 
+## 2. A file changed by another program is never replaced without an answer
+| Step | Do | Expected |
+|---|---|---|
+| 1 | Open a new Markdown file that reads `first line`, a blank line, `second`. Press Edit and type ` MINE` at the end of the first line. | The unsaved-changes dot shows. |
+| 2 | From a terminal, write `first line THEIRS`, a blank line, `second` to the same file. | Within 5 seconds the dialog "File changed on disk" appears. The page still shows `MINE`. |
+| 3 | Press Escape, or click outside the dialog. Then press Cmd+S (Ctrl+S on Windows). | The dialog appears again. The file on disk still reads `THEIRS`. |
+| 4 | Choose "Keep my changes", then save. | The file reads `first line MINE`. |
+| 5 | Repeat steps 1 and 2 with a new file and choose "Reload from disk". | The page shows `THEIRS` and the unsaved-changes dot is gone. |
+| 6 | Repeat steps 1 to 5 with a `.txt` file. | The same results. |
+## 3. Stopping the app during a save leaves a whole file
+| Step | Do | Expected |
+|---|---|---|
+| 1 | Open a text file of about 4 MB in its own folder and type a word in it. | The unsaved-changes dot shows. |
+| 2 | Watch the folder from a script, press Cmd+S (Ctrl+S on Windows) and force the app to stop the moment a second file appears beside the document. | The app is gone while the temporary file exists. |
+| 3 | Read the document. | It is byte for byte the old text or the new text, never a part of either. |
 ## Not observable from outside
 
 - The caret placement by DOM selection and the JavaScript that types through the editor's internal state, in `shell_files.rs:117-149`. The tester clicks and types instead, and the visible result is checked in steps 5 and 8.

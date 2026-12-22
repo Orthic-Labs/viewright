@@ -241,20 +241,20 @@ importers:
         specifier: 0.4.10
         version: 0.4.10(react@19.3.1)
       '@rightkit/document-core':
-        specifier: 0.3.4
-        version: 0.3.4(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.3.5
+        version: 0.3.5(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/document-workspace':
-        specifier: 0.3.8
-        version: 0.3.8(@rightkit/app-update@0.4.10(react@19.3.1))(@rightkit/legal-ui@0.4.2(react@19.3.1))(@rightkit/license@0.3.6(react@19.3.1))(@rightkit/logs@0.1.9)(@rightkit/release@0.6.120-rc.24)(@rightkit/theme@0.3.5)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(fabric@7.4.0)(react-dom@19.3.1(react@19.3.1))(react-image-crop@11.1.2(react@19.3.1))(react@19.3.1)
+        specifier: 0.3.9
+        version: 0.3.9(@rightkit/app-update@0.4.10(react@19.3.1))(@rightkit/legal-ui@0.4.2(react@19.3.1))(@rightkit/license@0.3.6(react@19.3.1))(@rightkit/logs@0.1.9)(@rightkit/release@0.6.120-rc.31)(@rightkit/theme@0.3.5)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(fabric@7.4.0)(react-dom@19.3.1(react@19.3.1))(react-image-crop@11.1.2(react@19.3.1))(react@19.3.1)
       '@rightkit/docx-editor':
         specifier: 0.2.1
         version: 0.2.1(@rightkit/app-update@0.4.10(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/html-editor':
-        specifier: 0.3.3
-        version: 0.3.3(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.3.4
+        version: 0.3.4(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/legal':
         specifier: 0.6.4
-        version: 0.6.4(@rightkit/release@0.6.120-rc.24)
+        version: 0.6.4(@rightkit/release@0.6.120-rc.31)
       '@rightkit/license':
         specifier: 0.3.6
         version: 0.3.6(react@19.3.1)
@@ -268,11 +268,11 @@ importers:
         specifier: 0.4.6
         version: 0.4.6(react@19.3.1)
       '@rightkit/react-shell':
-        specifier: 0.9.1
-        version: 0.9.1(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.9.2
+        version: 0.9.2(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/settings-ui':
-        specifier: 0.8.0
-        version: 0.8.0(@rightkit/app-update@0.4.10(react@19.3.1))(@rightkit/license@0.3.6(react@19.3.1))(@rightkit/logs@0.1.9)(@rightkit/react-shell@0.9.1(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@rightkit/theme@0.3.5)(react@19.3.1)
+        specifier: 0.8.2
+        version: 0.8.2(@rightkit/app-update@0.4.10(react@19.3.1))(@rightkit/license@0.3.6(react@19.3.1))(@rightkit/logs@0.1.9)(@rightkit/react-shell@0.9.2(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@rightkit/theme@0.3.5)(react@19.3.1)
       '@tauri-apps/plugin-process':
         specifier: ^2.4.0
         version: 2.4.0
@@ -365,8 +365,8 @@ importers:
         specifier: 0.1.12
         version: 0.1.12
       '@rightkit/release':
-        specifier: 0.6.120-rc.24
-        version: 0.6.120-rc.24
+        specifier: 0.6.120-rc.31
+        version: 0.6.120-rc.31
       '@tailwindcss/vite':
         specifier: ^4.3.3
         version: 4.3.3(vite@8.3.5(jiti@2.7.0)(yaml@2.9.1))
@@ -1344,14 +1344,14 @@ packages:
     peerDependencies:
       react: '>=18 <21'
 
-  '@rightkit/document-core@0.3.4':
-    resolution: {integrity: sha512-TVtjlfKrTsnQ/Zll16njhsZGT9LlmDBsKB/2f40Lxxq3KbNTfkf/t2LJBlxUAOx2yWfvQS6CHXpdANv13sryww==}
+  '@rightkit/document-core@0.3.5':
+    resolution: {integrity: sha512-8j/ZRNrT6NILj1cJRryINCUR2tAcvBCqZDV3Fxi7+DwuIKU0AfPvots59dNxREJ6F04vrapVSAPHuGxuIB3xAw==}
     peerDependencies:
       react: '>=18 <21'
       react-dom: '>=18 <21'
 
-  '@rightkit/document-workspace@0.3.8':
-    resolution: {integrity: sha512-cmfyV8mzw+Tn17pZl94EKV71TYoJdloYIHjsjuWqmDXsKowO97ZL/UjkigNrJVeCuU2vTor8SC5QmeFjAYrAUw==}
+  '@rightkit/document-workspace@0.3.9':
+    resolution: {integrity: sha512-FlidP1iO6xGYhqqP6cK4PFfvmKnfGrqXg3/PdzEI1ntiQIRB06TsPJMvdHvwyHN01JVCIaTz09abuNpi41AmzA==}
     peerDependencies:
       react: '>=18 <21'
       react-dom: '>=18 <21'
@@ -1361,8 +1361,8 @@ packages:
     peerDependencies:
       react: '>=18 <21'
 
-  '@rightkit/html-editor@0.3.3':
-    resolution: {integrity: sha512-aucOruMCrP3xPBQE6zUoob4K2Il1ghWfneZdL2JiOvHF3QS4vLnpRBhPCi+fQTUg+w04s/HdRNpAX3OMUyiEPg==}
+  '@rightkit/html-editor@0.3.4':
+    resolution: {integrity: sha512-vcnd+cE1qeFWEWEuR3GOo7LwEeQcNLyqECOcIqwraluyRGrZoQqSowdZ7QRtZaKLgFxMBoG85kFMpiKQYrVemw==}
     peerDependencies:
       react: '>=18 <21'
 
@@ -1414,8 +1414,8 @@ packages:
       react-image-crop:
         optional: true
 
-  '@rightkit/onboarding@0.6.14':
-    resolution: {integrity: sha512-J3QtxRP7nExzWuWjCNj3AcdK41GG1EpS3bWmrf2M6tPoDohgGANNL8CYh9OG926sn62gBL2vlyHRGi4FHgBrpg==}
+  '@rightkit/onboarding@0.6.15':
+    resolution: {integrity: sha512-mm3IwLAi7sWpccXLgsr+3H/f1QaU4CkIGlMo7GLtA3eYOV6W7EZf2JR+ZsIhwOfAlss5EtzR5UNlunbUMnpVoQ==}
     peerDependencies:
       '@rightkit/legal-ui': '>=0.4.1 <1'
       '@rightkit/react-shell': '>=0.2.0 <1'
@@ -1448,8 +1448,8 @@ packages:
     resolution: {integrity: sha512-544irDx0UiecrTnUyvWg4HeSoDnxK9DBX7WZoYFuheT446k9yF0uYCgQwi/fkLS3CRQSbloqYVudv4fz4S/EJg==}
     hasBin: true
 
-  '@rightkit/react-shell@0.9.1':
-    resolution: {integrity: sha512-K31fIrQtV7+2nKW9S2q5qLqGXRwBdnc0GJD8zR6kbEKvnnNdsLTZ2vnhc8mXOE73YqJlva5fNHxrgcmGRoJ6xw==}
+  '@rightkit/react-shell@0.9.2':
+    resolution: {integrity: sha512-Bf5g3G6lEsY04/sJSplmaFI7ixvE6FGKfxmfswVZhUI20euBplnCKpMbMlwMr/oaNTagNSAKLt7XJ8yn3BmOiQ==}
     peerDependencies:
       '@rightkit/platform-ui': '>=0.4.1 <1'
       '@tauri-apps/plugin-os': '>=2 <3'
@@ -1459,12 +1459,12 @@ packages:
       '@tauri-apps/plugin-os':
         optional: true
 
-  '@rightkit/release@0.6.120-rc.24':
-    resolution: {integrity: sha512-/+P8feqBR00DysWin24rUWNu9tN32LUBIzDMop6++WZQG2V/fJvgWdRz811VlwsfjWr6PwIZ3Qz27g60VGWuxg==}
+  '@rightkit/release@0.6.120-rc.31':
+    resolution: {integrity: sha512-rcOnrH8QFSY6pLBwZASw4l2Zs7F6+xpvdnD3upJUDLvmojALD+9lcl1jKLEwQbN0R3dBqEJASgVND1V4lTe0Xg==}
     hasBin: true
 
-  '@rightkit/settings-ui@0.8.0':
-    resolution: {integrity: sha512-ZBhZ+T4G0idNDe8fgIAY01jefHLEwaGpqXgehP2giTH6YhnIxlkPpP/Nmt8DNlOb3qOqX4JNtonsZHS8A57ZQg==}
+  '@rightkit/settings-ui@0.8.2':
+    resolution: {integrity: sha512-fvZ/N0A99c55qc6f5/orbTaFUaoHzFrvpPoasCxOf3bhADK/mbpUw0VVXtt04llI4unVGML2Sxv5bIaZ1PmYPA==}
     peerDependencies:
       '@rightkit/app-update': '>=0.2.0'
       '@rightkit/license': '>=0.3.0 <0.4'
@@ -4671,15 +4671,15 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@rightkit/document-core@0.3.4(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@rightkit/document-core@0.3.5(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@phosphor-icons/react': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/license': 0.3.6(react@19.3.1)
       '@rightkit/logs': 0.1.9
       '@rightkit/pdf-ui': 0.3.1(react@19.3.1)
       '@rightkit/platform-ui': 0.4.6(react@19.3.1)
-      '@rightkit/react-shell': 0.9.1(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@rightkit/settings-ui': 0.8.0(@rightkit/app-update@0.4.10(react@19.3.1))(@rightkit/license@0.3.6(react@19.3.1))(@rightkit/logs@0.1.9)(@rightkit/react-shell@0.9.1(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@rightkit/theme@0.3.5)(react@19.3.1)
+      '@rightkit/react-shell': 0.9.2(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/settings-ui': 0.8.2(@rightkit/app-update@0.4.10(react@19.3.1))(@rightkit/license@0.3.6(react@19.3.1))(@rightkit/logs@0.1.9)(@rightkit/react-shell@0.9.2(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@rightkit/theme@0.3.5)(react@19.3.1)
       '@rightkit/tauri-shell': 0.1.4
       '@rightkit/theme': 0.3.5
       '@tauri-apps/api': 2.12.4
@@ -4690,7 +4690,7 @@ snapshots:
       - '@rightkit/app-update'
       - '@tauri-apps/plugin-os'
 
-  '@rightkit/document-workspace@0.3.8(@rightkit/app-update@0.4.10(react@19.3.1))(@rightkit/legal-ui@0.4.2(react@19.3.1))(@rightkit/license@0.3.6(react@19.3.1))(@rightkit/logs@0.1.9)(@rightkit/release@0.6.120-rc.24)(@rightkit/theme@0.3.5)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(fabric@7.4.0)(react-dom@19.3.1(react@19.3.1))(react-image-crop@11.1.2(react@19.3.1))(react@19.3.1)':
+  '@rightkit/document-workspace@0.3.9(@rightkit/app-update@0.4.10(react@19.3.1))(@rightkit/legal-ui@0.4.2(react@19.3.1))(@rightkit/license@0.3.6(react@19.3.1))(@rightkit/logs@0.1.9)(@rightkit/release@0.6.120-rc.31)(@rightkit/theme@0.3.5)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(fabric@7.4.0)(react-dom@19.3.1(react@19.3.1))(react-image-crop@11.1.2(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@codemirror/autocomplete': 6.20.4
       '@codemirror/commands': 6.11.1
@@ -4705,17 +4705,17 @@ snapshots:
       '@codemirror/view': 6.43.15
       '@lezer/highlight': 1.2.5
       '@phosphor-icons/react': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@rightkit/document-core': 0.3.4(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/document-core': 0.3.5(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/docx-editor': 0.2.1(@rightkit/app-update@0.4.10(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@rightkit/html-editor': 0.3.3(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@rightkit/legal': 0.6.4(@rightkit/release@0.6.120-rc.24)
+      '@rightkit/html-editor': 0.3.4(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/legal': 0.6.4(@rightkit/release@0.6.120-rc.31)
       '@rightkit/markdown-editor': 0.3.3(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/media-ui': 0.3.10(fabric@7.4.0)(react-dom@19.3.1(react@19.3.1))(react-image-crop@11.1.2(react@19.3.1))(react@19.3.1)
-      '@rightkit/onboarding': 0.6.14(@rightkit/legal-ui@0.4.2(react@19.3.1))(@rightkit/react-shell@0.9.1(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+      '@rightkit/onboarding': 0.6.15(@rightkit/legal-ui@0.4.2(react@19.3.1))(@rightkit/react-shell@0.9.2(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@rightkit/pdf-ui': 0.3.1(react@19.3.1)
       '@rightkit/platform-ui': 0.4.6(react@19.3.1)
-      '@rightkit/react-shell': 0.9.1(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@rightkit/settings-ui': 0.8.0(@rightkit/app-update@0.4.10(react@19.3.1))(@rightkit/license@0.3.6(react@19.3.1))(@rightkit/logs@0.1.9)(@rightkit/react-shell@0.9.1(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@rightkit/theme@0.3.5)(react@19.3.1)
+      '@rightkit/react-shell': 0.9.2(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/settings-ui': 0.8.2(@rightkit/app-update@0.4.10(react@19.3.1))(@rightkit/license@0.3.6(react@19.3.1))(@rightkit/logs@0.1.9)(@rightkit/react-shell@0.9.2(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@rightkit/theme@0.3.5)(react@19.3.1)
       '@tauri-apps/api': 2.12.4
       pdfjs-dist: 6.4.299(patch_hash=e4b32269b3684dd2c7929199cff96ff17cc492673274085201c94394661d2460)
       prosemirror-state: 1.4.4
@@ -4742,7 +4742,7 @@ snapshots:
       '@eigenpal/docx-editor-core': 1.9.0(prosemirror-commands@1.7.2)(prosemirror-dropcursor@1.8.4)(prosemirror-history@1.5.1)(prosemirror-keymap@1.2.3)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-tables@1.8.5)(prosemirror-transform@1.12.4)(prosemirror-view@1.42.8)
       '@eigenpal/docx-editor-react': file:vendor/docx-editor/packages/react(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(prosemirror-commands@1.7.2)(prosemirror-dropcursor@1.8.4)(prosemirror-history@1.5.1)(prosemirror-keymap@1.2.3)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-tables@1.8.5)(prosemirror-transform@1.12.4)(prosemirror-view@1.42.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@phosphor-icons/react': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@rightkit/document-core': 0.3.4(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/document-core': 0.3.5(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/platform-ui': 0.4.6(react@19.3.1)
       '@rightkit/theme': 0.3.5
       jszip: 3.10.2
@@ -4763,13 +4763,13 @@ snapshots:
       - '@types/react-dom'
       - react-dom
 
-  '@rightkit/html-editor@0.3.3(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@rightkit/html-editor@0.3.4(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@codemirror/view': 6.43.15
       '@phosphor-icons/react': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@rightkit/document-core': 0.3.4(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/document-core': 0.3.5(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/platform-ui': 0.4.6(react@19.3.1)
-      '@rightkit/react-shell': 0.9.1(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/react-shell': 0.9.2(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       dompurify: 3.4.18
       parse5: 8.0.1
       prosemirror-commands: 1.7.2
@@ -4788,9 +4788,9 @@ snapshots:
     dependencies:
       react: 19.3.1
 
-  '@rightkit/legal@0.6.4(@rightkit/release@0.6.120-rc.24)':
+  '@rightkit/legal@0.6.4(@rightkit/release@0.6.120-rc.31)':
     optionalDependencies:
-      '@rightkit/release': 0.6.120-rc.24
+      '@rightkit/release': 0.6.120-rc.31
 
   '@rightkit/license@0.3.6(react@19.3.1)':
     optionalDependencies:
@@ -4810,9 +4810,9 @@ snapshots:
       '@mdx-js/mdx': 3.1.1
       '@phosphor-icons/react': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/doc-render': 0.2.2(react@19.3.1)
-      '@rightkit/document-core': 0.3.4(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/document-core': 0.3.5(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/platform-ui': 0.4.6(react@19.3.1)
-      '@rightkit/react-shell': 0.9.1(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/react-shell': 0.9.2(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tauri-apps/api': 2.12.4
       dompurify: 3.4.18
       github-slugger: 2.0.0
@@ -4846,10 +4846,10 @@ snapshots:
       fabric: 7.4.0
       react-image-crop: 11.1.2(react@19.3.1)
 
-  '@rightkit/onboarding@0.6.14(@rightkit/legal-ui@0.4.2(react@19.3.1))(@rightkit/react-shell@0.9.1(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
+  '@rightkit/onboarding@0.6.15(@rightkit/legal-ui@0.4.2(react@19.3.1))(@rightkit/react-shell@0.9.2(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@rightkit/legal-ui': 0.4.2(react@19.3.1)
-      '@rightkit/react-shell': 0.9.1(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/react-shell': 0.9.2(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
 
   '@rightkit/outdated@0.3.1':
@@ -4872,21 +4872,21 @@ snapshots:
     dependencies:
       '@rightkit/qa-chrome': 0.1.12
 
-  '@rightkit/react-shell@0.9.1(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@rightkit/react-shell@0.9.2(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@rightkit/platform-ui': 0.4.6(react@19.3.1)
       '@rightkit/theme': 0.3.5
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@rightkit/release@0.6.120-rc.24':
+  '@rightkit/release@0.6.120-rc.31':
     dependencies:
       '@rightkit/outdated': 0.3.1
       smol-toml: 1.9.1
 
-  '@rightkit/settings-ui@0.8.0(@rightkit/app-update@0.4.10(react@19.3.1))(@rightkit/license@0.3.6(react@19.3.1))(@rightkit/logs@0.1.9)(@rightkit/react-shell@0.9.1(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@rightkit/theme@0.3.5)(react@19.3.1)':
+  '@rightkit/settings-ui@0.8.2(@rightkit/app-update@0.4.10(react@19.3.1))(@rightkit/license@0.3.6(react@19.3.1))(@rightkit/logs@0.1.9)(@rightkit/react-shell@0.9.2(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@rightkit/theme@0.3.5)(react@19.3.1)':
     dependencies:
-      '@rightkit/react-shell': 0.9.1(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/react-shell': 0.9.2(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
     optionalDependencies:
       '@rightkit/app-update': 0.4.10(react@19.3.1)

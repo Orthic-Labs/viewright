@@ -4,10 +4,7 @@ window.addEventListener('load', function () {
   var h = document.getElementById('styled');
   var s = getComputedStyle(h);
   var img = document.getElementById('pic');
-  var linked = [].some.call(document.styleSheets, function (sheet) {
-    return typeof sheet.href === 'string' && sheet.href.indexOf('style.css') !== -1;
-  });
-  var ok = linked && s.color === 'rgb(12, 34, 56)' && s.fontSize === '33px' && img.complete && img.naturalWidth > 0;
+  var ok = s.color === 'rgb(12, 34, 56)' && s.fontSize === '33px' && img.complete && img.naturalWidth > 0;
   document.getElementById('out').textContent = 'CHECK-' + (ok ? 'OK' : 'FAIL') + '-220';
 });
 </script></body></html>

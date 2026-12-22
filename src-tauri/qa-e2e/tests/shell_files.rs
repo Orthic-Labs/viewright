@@ -57,7 +57,7 @@ const DIRTY: &str = "!!document.querySelector('[data-vr-tab-path][aria-selected=
 const RAW_SOURCE_BUTTON: &str = "button[aria-label=\"Show raw Markdown source\"]";
 /// The app's generic error notice (`AppErrorNotice` in document-core `app/chrome.tsx`), which the
 /// document saver's failure tail opens.
-const ERROR_NOTICE: &str = "[aria-label=\"Couldn’t open that\"]";
+const ERROR_NOTICE: &str = "[aria-label=\"Something went wrong\"]";
 const CLOSE_ERROR: &str = "button[aria-label=\"Close error\"]";
 const ORIGINAL: &str = "# Keep\n\nfirst paragraph\n";
 const MARKER: &str = "VRQA-refused-3c81d2";

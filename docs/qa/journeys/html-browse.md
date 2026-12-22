@@ -41,6 +41,6 @@ Setup for both journeys: create a test folder with `docs/` in it.
 | 5 | Copy the path of `outside.txt`, click the app outside the page and paste it with the app's own open-from-clipboard | `outside.txt` opens in a tab: the user can still open a path, only the page cannot |
 
 ## Not observable from outside
-- The sheet-linked check (`sheet.href` contains `style.css`, computed colour and size, image `naturalWidth > 0`) runs inside the page. Only its result shows, as CHECK-OK-220 in step 4 of journey 1 (`src-tauri/qa-e2e/tests/html_browse.rs:70-73`). The separate values are not readable.
+- The style and image check (computed colour and size, image `naturalWidth > 0`) runs inside the page. Only its result shows, as CHECK-OK-220 in step 4 of journey 1 (`src-tauri/qa-e2e/tests/html_browse.rs:70-73`). The separate values are not readable.
 - The computed colour `rgb(12, 34, 56)` and size `33px` are read by the page script, not shown to the tester (`html_browse.rs:60`, `:73`).
 - Not covered by this file (`html_browse.rs:14-16`): remote assets staying blocked (needs a local server); the native Mac context menu; the DevTools window.

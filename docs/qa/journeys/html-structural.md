@@ -40,7 +40,7 @@ Editing: press Edit (`[data-vr-edit-toggle]`, Cmd+E on Mac, Ctrl+E on Windows) f
 |---|---|---|
 | 1 | Setup with `3-image/page.html`, and also copy `old.png` and `new.png` into `docs/` | The Safe frame shows "Image journey" |
 | 2 | Press Edit (`[data-vr-edit-toggle]`) | The toggle reads "Done" |
-| 3 | Double-click the image (`#pic`) in the Safe frame. Repeat up to three times | The block draft opens |
+| 3 | Mac: click the image (`#pic`) once in the Safe frame. Windows: double-click it | The block draft opens and the bar shows Replace image |
 | 4 | Click Replace image (`button[aria-label="Replace image"]`). Repeat up to three times until the prompt opens | A prompt opens with the field "Image URL" (`[aria-label="Image URL"]`) |
 | 5 | Type `new.png` into the Image URL field | The field reads `new.png` |
 | 6 | Click Apply prompt (`button[aria-label="Apply prompt"]`). Repeat up to three times until the prompt closes | The prompt closes |

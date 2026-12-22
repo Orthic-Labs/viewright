@@ -5,7 +5,7 @@
 **Publisher:** Damned Ventures LLC
 
 Build provenance: ViewRight 0.1.165; supported targets `x86_64-pc-windows-msvc`, `aarch64-apple-darwin`, and `x86_64-apple-darwin`.
-inputs: `pnpm-lock.yaml` sha256=`989982922b22597d82ba53589a8ae0c69dda58d774bcaad16fd0aca60a1c87b1`; `src-tauri/Cargo.lock` sha256=`c2115afde7dad0d163da9dc8db1e7a3c0d24c2d944b231584d9f4ed5f397bf0c`.
+inputs: `pnpm-lock.yaml` sha256=`f2a98d0cb637418370f949932ea715c726f0a5be9db5d58791c55cdd603c0078`; `src-tauri/Cargo.lock` sha256=`c2115afde7dad0d163da9dc8db1e7a3c0d24c2d944b231584d9f4ed5f397bf0c`.
 generated-by=`@rightkit/legal` notice contract 1 plus `cargo-about 0.9.1` and `pnpm licenses list --prod`.
 
 ViewRight includes or vendors third-party software, fonts, and packages. Those components are licensed under their own terms, not the Right Suite Desktop License. Nothing in the ViewRight EULA restricts rights granted by an applicable third-party license.
