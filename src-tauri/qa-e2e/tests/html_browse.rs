@@ -18,16 +18,14 @@
 //! This exercises a qa-native build, not the installed package. It shares its launch, evidence and
 //! legal-gate handling with the other native journeys (`common/mod.rs`).
 
-mod common;
-
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use common::*;
 use rightkit_qa::control::Control;
 use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::json;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "html_browse",
@@ -341,10 +339,10 @@ fn find_spans_document_switch(h: &Harness) {
 
 #[test]
 fn html_interactive_subresources_render_without_fallback() {
-    common::run_journey(interactive_subresources);
+    viewright_qa::run_journey(interactive_subresources);
 }
 
 #[test]
 fn html_find_spans_document_switch() {
-    common::run_journey(find_spans_document_switch);
+    viewright_qa::run_journey(find_spans_document_switch);
 }

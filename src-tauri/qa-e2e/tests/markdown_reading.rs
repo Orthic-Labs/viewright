@@ -19,8 +19,7 @@ use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::{json, Value};
 
-mod common;
-use common::*;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "markdown_reading",
@@ -330,5 +329,5 @@ fn markdown_reading(h: &Harness) {
 
 #[test]
 fn markdown_reading_settings_apply_live_persist_and_never_touch_the_file() {
-    common::run_journey(markdown_reading);
+    viewright_qa::run_journey(markdown_reading);
 }

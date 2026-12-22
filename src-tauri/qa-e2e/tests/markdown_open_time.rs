@@ -21,8 +21,7 @@ use rightkit_qa::control::Control;
 use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 
-mod common;
-use common::*;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "markdown_open_time",
@@ -151,5 +150,5 @@ fn first_open(h: &Harness) {
 
 #[test]
 fn first_open_of_a_large_markdown_tab_is_measured_and_bounded() {
-    common::run_journey(first_open);
+    viewright_qa::run_journey(first_open);
 }

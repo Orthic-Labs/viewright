@@ -21,8 +21,7 @@ use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::json;
 
-mod common;
-use common::*;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "docx_ink",
@@ -320,5 +319,5 @@ fn docx_ink(h: &Harness) {
 
 #[test]
 fn wechat_like_docx_with_zero_page_size_paints_ink() {
-    common::run_journey(docx_ink);
+    viewright_qa::run_journey(docx_ink);
 }

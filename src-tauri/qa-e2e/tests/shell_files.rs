@@ -28,8 +28,7 @@ use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::json;
 
-mod common;
-use common::*;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "shell_files",
@@ -274,5 +273,5 @@ fn refused_text_save(h: &Harness) {
 
 #[test]
 fn refused_text_save_keeps_the_previous_file_and_the_edit() {
-    common::run_journey(refused_text_save);
+    viewright_qa::run_journey(refused_text_save);
 }

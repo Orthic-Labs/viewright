@@ -9,7 +9,7 @@ const brandCard = (
   <div className="rounded-lg border border-line bg-panel/55 px-4 py-3 text-sm text-muted">
     <div className="flex min-w-0 items-center justify-between gap-3">
       <div className="[font-family:var(--font-wordmark)] text-3xl leading-none tracking-[0.01em] text-paper">
-        View<span className="text-copper">Right</span>
+        View<span className="text-[color:var(--wordmark-accent)]">Right</span>
       </div>
       <div className="flex items-center gap-1.5 font-sans text-chrome-xs text-muted-2">
         <span className="rounded-full border border-line bg-ink/25 px-2 py-1">Local-first</span>

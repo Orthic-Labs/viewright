@@ -32,8 +32,7 @@ use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::json;
 
-mod common;
-use common::*;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "html_rich_undo",
@@ -664,26 +663,26 @@ fn copy_still_copies(h: &Harness) {
 
 #[test]
 fn html_block_insert_undo_redo_and_y_redo_reach_the_file() {
-    common::run_journey(insert_block_undo_redo);
+    viewright_qa::run_journey(insert_block_undo_redo);
 }
 
 #[test]
 fn html_block_move_undo_redo_reaches_the_file() {
-    common::run_journey(move_block_undo_redo);
+    viewright_qa::run_journey(move_block_undo_redo);
 }
 
 #[test]
 fn html_block_delete_undo_redo_reaches_the_file() {
-    common::run_journey(delete_block_undo_redo);
+    viewright_qa::run_journey(delete_block_undo_redo);
 }
 
 #[test]
 fn html_block_restyle_undo_redo_reaches_the_file() {
-    common::run_journey(restyle_block_undo_redo);
+    viewright_qa::run_journey(restyle_block_undo_redo);
 }
 
 #[test]
 #[ignore = "replaces the real clipboard; run it by name on a machine nobody is using"]
 fn html_block_draft_copy_still_copies() {
-    common::run_journey(copy_still_copies);
+    viewright_qa::run_journey(copy_still_copies);
 }

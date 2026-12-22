@@ -15,16 +15,14 @@
 //! This exercises a qa-native build, not the installed package. It shares its launch, evidence and
 //! legal-gate handling with the other native journeys (`common/mod.rs`).
 
-mod common;
-
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use common::*;
 use rightkit_qa::control::Control;
 use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::json;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "web_url",
@@ -246,5 +244,5 @@ fn web_link_does_not_navigate(h: &Harness) {
 
 #[test]
 fn html_web_link_does_not_navigate_app_window() {
-    common::run_journey(web_link_does_not_navigate);
+    viewright_qa::run_journey(web_link_does_not_navigate);
 }

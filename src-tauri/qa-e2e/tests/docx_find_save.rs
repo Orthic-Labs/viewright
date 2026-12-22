@@ -28,8 +28,7 @@ use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::json;
 
-mod common;
-use common::*;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "docx_find_save",
@@ -827,16 +826,16 @@ fn copy_as_markdown(h: &Harness) {
 
 #[test]
 fn docx_find_replace_and_save_on_the_paged_surface() {
-    common::run_journey(find_replace_save);
+    viewright_qa::run_journey(find_replace_save);
 }
 
 #[test]
 fn docx_regex_find_on_the_paged_surface() {
-    common::run_journey(regex_find);
+    viewright_qa::run_journey(regex_find);
 }
 
 #[test]
 #[ignore = "replaces the real clipboard; run it by name on a machine nobody is using"]
 fn docx_copy_as_markdown_reaches_the_clipboard() {
-    common::run_journey(copy_as_markdown);
+    viewright_qa::run_journey(copy_as_markdown);
 }

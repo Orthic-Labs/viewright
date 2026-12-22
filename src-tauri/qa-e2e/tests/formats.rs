@@ -23,8 +23,7 @@ use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::{json, Value};
 
-mod common;
-use common::*;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "formats",
@@ -534,5 +533,5 @@ fn formats(h: &Harness) {
 
 #[test]
 fn formats_open_edit_and_save_in_the_real_app() {
-    common::run_journey(formats);
+    viewright_qa::run_journey(formats);
 }

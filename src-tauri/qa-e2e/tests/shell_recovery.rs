@@ -12,7 +12,7 @@
 //!
 //! Not driven, with the reason:
 //! * Issue 248, the forced panic logged through the rightkit-crash sink: the qa-native build registers
-//!   no panic trigger (`src/lib.rs` registers only `viewright.traffic_lights`, `viewright.stage_board`
+//!   no panic trigger (`common/mod.rs` registers only `viewright.traffic_lights`, `viewright.stage_board`
 //!   and `viewright.paste_from_board`), and adding one is an app change outside this journey.
 //! * Issue 245, a real OCR pass: no scanned-page fixture is tracked under `qa-e2e/fixtures` (only two
 //!   text PDFs), and the issue names rightkit-ocr 0.2.1 as unpublished while the app pins 0.3.0.
@@ -32,8 +32,7 @@ use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::json;
 
-mod common;
-use common::*;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "shell_recovery",
@@ -133,5 +132,5 @@ fn refuses_eval_and_remote_scripts(h: &Harness) {
 
 #[test]
 fn page_refuses_eval_and_remote_scripts() {
-    common::run_journey(refuses_eval_and_remote_scripts);
+    viewright_qa::run_journey(refuses_eval_and_remote_scripts);
 }

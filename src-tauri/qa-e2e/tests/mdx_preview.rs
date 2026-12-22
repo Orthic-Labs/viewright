@@ -33,8 +33,7 @@ use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::json;
 
-mod common;
-use common::*;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "mdx_preview",
@@ -279,15 +278,15 @@ fn syntax_error(h: &Harness) {
 
 #[test]
 fn mdx_preview_renders_expression_and_component() {
-    common::run_journey(render);
+    viewright_qa::run_journey(render);
 }
 
 #[test]
 fn mdx_find_steps_through_matches() {
-    common::run_journey(find);
+    viewright_qa::run_journey(find);
 }
 
 #[test]
 fn mdx_syntax_error_shows_the_error_card() {
-    common::run_journey(syntax_error);
+    viewright_qa::run_journey(syntax_error);
 }

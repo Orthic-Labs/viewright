@@ -35,8 +35,7 @@ use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::{json, Value};
 
-mod common;
-use common::*;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "image_save_focus",
@@ -764,20 +763,20 @@ fn dirty_close(h: &Harness) {
 
 #[test]
 fn image_controls_show_a_focus_ring_by_keyboard() {
-    common::run_journey(controls);
+    viewright_qa::run_journey(controls);
 }
 
 #[test]
 fn image_tool_panels_show_a_focus_ring_by_keyboard() {
-    common::run_journey(tool_panels);
+    viewright_qa::run_journey(tool_panels);
 }
 
 #[test]
 fn image_brightness_save_and_reopen() {
-    common::run_journey(save_reopen);
+    viewright_qa::run_journey(save_reopen);
 }
 
 #[test]
 fn image_dirty_close_asks_before_discarding() {
-    common::run_journey(dirty_close);
+    viewright_qa::run_journey(dirty_close);
 }

@@ -24,8 +24,7 @@ use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::json;
 
-mod common;
-use common::*;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "markdown_cjk",
@@ -220,5 +219,5 @@ fn cjk_markdown(h: &Harness) {
 
 #[test]
 fn markdown_cjk_composed_text_saves_and_undoes() {
-    common::run_journey(cjk_markdown);
+    viewright_qa::run_journey(cjk_markdown);
 }

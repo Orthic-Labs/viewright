@@ -28,8 +28,7 @@ use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::json;
 
-mod common;
-use common::*;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "html_locked_parts",
@@ -401,10 +400,10 @@ fn source_keeps_the_typed_draft(h: &Harness) {
 
 #[test]
 fn html_locked_container_opens_and_keeps_its_locked_part() {
-    common::run_journey(locked_container_keeps_its_locked_part);
+    viewright_qa::run_journey(locked_container_keeps_its_locked_part);
 }
 
 #[test]
 fn html_typed_draft_survives_edit_source() {
-    common::run_journey(source_keeps_the_typed_draft);
+    viewright_qa::run_journey(source_keeps_the_typed_draft);
 }

@@ -28,8 +28,7 @@ use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::{json, Value};
 
-mod common;
-use common::*;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "markdown_find_paste",
@@ -722,21 +721,21 @@ fn cmd_w_closes_to_most_recent_tab(h: &Harness) {
 
 #[test]
 fn regex_find_works_in_markdown_and_txt() {
-    common::run_journey(regex_find_in_markdown_and_txt);
+    viewright_qa::run_journey(regex_find_in_markdown_and_txt);
 }
 
 #[test]
 #[ignore = "replaces the real clipboard; run it by name on a machine nobody is using"]
 fn markdown_newline_paste_and_undo_in_a_large_document() {
-    common::run_journey(markdown_newline_paste_undo);
+    viewright_qa::run_journey(markdown_newline_paste_undo);
 }
 
 #[test]
 fn markdown_outline_button_clear_of_toolbar_at_narrow_widths() {
-    common::run_journey(markdown_outline_button_clear_of_toolbar);
+    viewright_qa::run_journey(markdown_outline_button_clear_of_toolbar);
 }
 
 #[test]
 fn cmd_w_activates_the_most_recent_tab() {
-    common::run_journey(cmd_w_closes_to_most_recent_tab);
+    viewright_qa::run_journey(cmd_w_closes_to_most_recent_tab);
 }

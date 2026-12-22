@@ -17,8 +17,7 @@ use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::{json, Value};
 
-mod common;
-use common::*;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "PDF edit",
@@ -366,5 +365,5 @@ fn pdf_edit(h: &Harness) {
 
 #[test]
 fn pdf_text_edit_saves_through_the_real_engine() {
-    common::run_journey(pdf_edit);
+    viewright_qa::run_journey(pdf_edit);
 }

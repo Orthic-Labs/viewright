@@ -26,7 +26,7 @@ Reach: any page whose producer positions text with `cm` outside the text object 
 
 ## Corpus count by rendered pixels (added 2026-10-12 06:05), rightkit-pdf 0.2.1 from snapshot c9f222a1
 
-`probe2-with-render-cases.rs` keeps every changed-font output (and the first same-font output per page as a control); `render_check.py` renders the page before and after with macOS `sips` at 2200 px height and counts differing pixels inside the original island's box (expanded by a margin) and outside it. Full list of cases that are not "ok": `render-check-c9f222a1.json`.
+`probe2-with-render-cases.rs.txt` keeps every changed-font output (and the first same-font output per page as a control); `render_check.py` renders the page before and after with macOS `sips` at 2200 px height and counts differing pixels inside the original island's box (expanded by a margin) and outside it. Full list of cases that are not "ok": `render-check-c9f222a1.json`.
 
 | Kind | Cases | Landed in place, nothing else changed | Changed pixels elsewhere on the page ("misplaced") | Nothing drawn in place, nothing elsewhere ("vanished") | Not measured |
 |---|---|---|---|---|---|

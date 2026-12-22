@@ -1,4 +1,6 @@
 const base = process.env.VIEWRIGHT_LIVE_BASE ?? "https://viewright.cc";
+// The store answers with and without the slash before the query.
+const personalCheckout = /https:\/\/store\.viewright\.cc\/checkout\/?\?sku=VR-PERSONAL/;
 const windowsInstaller = "current/ViewRight_x64-setup.exe";
 
 async function read(pathname) {
@@ -18,18 +20,18 @@ async function readRedirect(pathname) {
 }
 
 function requireText(source, needle, label) {
-  if (!source.includes(needle)) {
+  if (needle instanceof RegExp ? !needle.test(source) : !source.includes(needle)) {
     throw new Error(`${label} did not include expected marker: ${needle}`);
   }
 }
 
-function requireRedirect(response, targetPrefix, label) {
+function requireRedirect(response, target, label) {
   if (![301, 302, 303, 307, 308].includes(response.status)) {
     throw new Error(`${label} returned ${response.status}; expected redirect`);
   }
   const location = response.headers.get("location") ?? "";
-  if (!location.startsWith(targetPrefix)) {
-    throw new Error(`${label} redirect pointed to ${location}; expected ${targetPrefix}`);
+  if (location.search(target) !== 0) {
+    throw new Error(`${label} redirect pointed to ${location}; expected ${target}`);
   }
 }
 
@@ -44,10 +46,10 @@ requireText(home, "Every document", "home");
 requireText(home, "q:render=", "home");
 
 requireText(pricing, "q:render=", "pricing");
-requireText(pricing, "https://store.viewright.cc/checkout?sku=VR-PERSONAL", "pricing");
+requireText(pricing, personalCheckout, "pricing");
 requireText(pricing, "free with every feature", "pricing");
 
-requireRedirect(checkout, "https://store.viewright.cc/checkout?sku=VR-PERSONAL", "checkout");
+requireRedirect(checkout, personalCheckout, "checkout");
 
 requireText(downloads, windowsInstaller, "downloads");
 

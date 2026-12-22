@@ -27,8 +27,7 @@ use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::{json, Value};
 
-mod common;
-use common::*;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "markdown_caret",
@@ -292,5 +291,5 @@ fn caret_scroll(h: &Harness) {
 
 #[test]
 fn markdown_caret_and_scroll_restored_after_relaunch() {
-    common::run_journey(caret_scroll);
+    viewright_qa::run_journey(caret_scroll);
 }

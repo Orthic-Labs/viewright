@@ -33,8 +33,7 @@ use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::{json, Value};
 
-mod common;
-use common::*;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "pdf_reading",
@@ -626,21 +625,21 @@ fn editor_text_is(expected: &str) -> String {
 
 #[test]
 fn pdf_rotate_turns_the_page_and_back() {
-    common::run_journey(rotate_pdf_page);
+    viewright_qa::run_journey(rotate_pdf_page);
 }
 
 #[test]
 fn pdf_last_page_is_restored_after_reopen() {
-    common::run_journey(last_page_restored_after_reopen);
+    viewright_qa::run_journey(last_page_restored_after_reopen);
 }
 
 #[test]
 fn pdf_undo_and_redo_after_zoom_changes() {
-    common::run_journey(undo_redo_after_zoom);
+    viewright_qa::run_journey(undo_redo_after_zoom);
 }
 
 #[test]
 #[ignore = "replaces the real clipboard; run it by name on a machine nobody is using"]
 fn pdf_copy_as_markdown_puts_page_text_on_the_clipboard() {
-    common::run_journey(copy_as_markdown);
+    viewright_qa::run_journey(copy_as_markdown);
 }

@@ -26,8 +26,7 @@ use rightkit_qa::control::Control;
 use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 
-mod common;
-use common::*;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "reduced_motion",
@@ -191,5 +190,5 @@ fn reduced_motion(h: &Harness) {
 
 #[test]
 fn reduced_motion_setting_applies_and_persists() {
-    common::run_journey(reduced_motion);
+    viewright_qa::run_journey(reduced_motion);
 }

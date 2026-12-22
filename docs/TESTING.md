@@ -25,7 +25,7 @@ Commit `2d653eec` contains an earlier snapshot declaration. Its `ViewRightDev` r
 - `qa/native/smoke.e2e.mjs` is the native smoke journey.
 - `scripts/qa-functions-consolidation.mjs` is the HTTP checkout-handler check for `functions/` (suite `checkout-http`).
 - The browser-style journeys (Vite dev build, CDP, fake native host) and the PDF benchmark harness were removed on 2026-11-03.
-- `pnpm test` is `vitest run --passWithNoTests` and passes with no test files; it exists only so the gate's npm lane has a script to run.
+- There is no `pnpm test`. The app has no unit tests, so an empty run cannot pass for one.
 
 Older sections below were written for the removed browser-style and unit suites. Treat them as a record of what the installed-build journeys must cover, not as commands to run; they are being folded into journeys one by one.
 

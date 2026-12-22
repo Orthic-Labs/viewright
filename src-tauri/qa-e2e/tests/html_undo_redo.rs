@@ -29,8 +29,7 @@ use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::json;
 
-mod common;
-use common::*;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "html_undo_redo",
@@ -421,5 +420,5 @@ fn html_undo_redo(h: &Harness) {
 
 #[test]
 fn html_block_edits_undo_and_redo_reach_the_file() {
-    common::run_journey(html_undo_redo);
+    viewright_qa::run_journey(html_undo_redo);
 }

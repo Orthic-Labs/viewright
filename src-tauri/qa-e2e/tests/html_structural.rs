@@ -28,8 +28,7 @@ use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::json;
 
-mod common;
-use common::*;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "html_structural",
@@ -445,15 +444,15 @@ fn image_replace(h: &Harness) {
 
 #[test]
 fn html_table_add_column_keeps_the_rest_of_the_file() {
-    common::run_journey(table_add_column);
+    viewright_qa::run_journey(table_add_column);
 }
 
 #[test]
 fn html_list_insert_keeps_the_rest_of_the_file() {
-    common::run_journey(list_insert);
+    viewright_qa::run_journey(list_insert);
 }
 
 #[test]
 fn html_image_replace_changes_only_the_src() {
-    common::run_journey(image_replace);
+    viewright_qa::run_journey(image_replace);
 }

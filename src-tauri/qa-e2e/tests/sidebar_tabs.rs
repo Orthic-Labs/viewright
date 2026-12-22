@@ -30,8 +30,7 @@ use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::json;
 
-mod common;
-use common::*;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "sidebar_tabs",
@@ -457,20 +456,20 @@ fn closing(h: &Harness) {
 
 #[test]
 fn sidebar_lists_files_and_each_open_adds_one_tab() {
-    common::run_journey(listing);
+    viewright_qa::run_journey(listing);
 }
 
 #[test]
 fn switching_tabs_shows_the_right_document_without_stale_content() {
-    common::run_journey(switching);
+    viewright_qa::run_journey(switching);
 }
 
 #[test]
 fn dragging_a_tab_reorders_the_strip() {
-    common::run_journey(reorder);
+    viewright_qa::run_journey(reorder);
 }
 
 #[test]
 fn closing_tabs_removes_them_and_shows_the_neighbour() {
-    common::run_journey(closing);
+    viewright_qa::run_journey(closing);
 }

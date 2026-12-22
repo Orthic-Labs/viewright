@@ -21,8 +21,7 @@ use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::json;
 
-mod common;
-use common::*;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "distraction_free",
@@ -112,5 +111,5 @@ fn distraction_free(h: &Harness) {
 
 #[test]
 fn distraction_free_hides_and_restores_chrome() {
-    common::run_journey(distraction_free);
+    viewright_qa::run_journey(distraction_free);
 }

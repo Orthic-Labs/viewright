@@ -34,8 +34,7 @@ use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::json;
 
-mod common;
-use common::*;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "pdf_find",
@@ -321,10 +320,10 @@ fn regex_find(h: &Harness) {
 
 #[test]
 fn pdf_find_double_space_phrase_highlights_page_text() {
-    common::run_journey(double_space_phrase_and_highlight);
+    viewright_qa::run_journey(double_space_phrase_and_highlight);
 }
 
 #[test]
 fn pdf_find_regex_matches_and_literal_does_not() {
-    common::run_journey(regex_find);
+    viewright_qa::run_journey(regex_find);
 }

@@ -822,6 +822,16 @@ export const DocxEditor = forwardRef<DocxEditorRef, DocxEditorProps>(function Do
   );
 
   // Handle document change
+  // Header, footer, footnote and image property edits change the document without a body transaction.
+  // They must report a change too, or the host never learns there is something to save.
+  const pushEdit = useCallback(
+    (next: Document) => {
+      pushDocument(next);
+      onChange?.(next);
+    },
+    [onChange, pushDocument]
+  );
+
   const handleDocumentChange = useCallback(
     (newDocument: Document) => {
       pushDocument(newDocument);
@@ -945,7 +955,7 @@ export const DocxEditor = forwardRef<DocxEditorRef, DocxEditorProps>(function Do
     zoom: state.zoom,
     getActiveEditorView,
     focusActiveEditor,
-    pushDocument,
+    pushDocument: pushEdit,
   });
 
   const {
@@ -1109,7 +1119,7 @@ export const DocxEditor = forwardRef<DocxEditorRef, DocxEditorProps>(function Do
     getHfTargetElement,
   } = useHeaderFooterEditing({
     document: history.state,
-    pushDocument,
+    pushDocument: pushEdit,
     hfEditorRef,
     containerRef,
     initialSectionProperties,

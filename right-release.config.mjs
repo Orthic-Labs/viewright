@@ -1,5 +1,3 @@
-import path from "node:path";
-
 // Kept equal to package.json by scripts/check-release-truth.mjs.
 const version = "0.1.165";
 const macDmg = `ViewRight_${version}_universal.dmg`;

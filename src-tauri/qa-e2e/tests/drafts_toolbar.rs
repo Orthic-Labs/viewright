@@ -34,8 +34,7 @@ use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::json;
 
-mod common;
-use common::*;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "drafts_toolbar",
@@ -483,20 +482,20 @@ fn popovers(h: &Harness) {
 
 #[test]
 fn dirty_markdown_tab_asks_before_closing() {
-    common::run_journey(dirty_close);
+    viewright_qa::run_journey(dirty_close);
 }
 
 #[test]
 fn close_prompt_save_writes_the_file() {
-    common::run_journey(save_close);
+    viewright_qa::run_journey(save_close);
 }
 
 #[test]
 fn unsaved_text_edit_is_restored_after_relaunch() {
-    common::run_journey(restore);
+    viewright_qa::run_journey(restore);
 }
 
 #[test]
 fn toolbar_popovers_open_in_the_viewport_and_close_with_escape() {
-    common::run_journey(popovers);
+    viewright_qa::run_journey(popovers);
 }

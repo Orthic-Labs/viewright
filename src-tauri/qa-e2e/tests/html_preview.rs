@@ -49,8 +49,7 @@ use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::json;
 
-mod common;
-use common::*;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "html_preview",
@@ -638,25 +637,25 @@ fn relative_assets(h: &Harness) {
 
 #[test]
 fn html_modes_render_run_scripts_only_when_interactive() {
-    common::run_journey(modes);
+    viewright_qa::run_journey(modes);
 }
 
 #[test]
 fn html_find_works_in_both_modes() {
-    common::run_journey(find);
+    viewright_qa::run_journey(find);
 }
 
 #[test]
 fn html_local_link_opens_in_app() {
-    common::run_journey(link);
+    viewright_qa::run_journey(link);
 }
 
 #[test]
 fn html_local_link_keeps_rich_draft() {
-    common::run_journey(link_keeps_draft);
+    viewright_qa::run_journey(link_keeps_draft);
 }
 
 #[test]
 fn html_relative_assets_resolve_in_safe_frame() {
-    common::run_journey(relative_assets);
+    viewright_qa::run_journey(relative_assets);
 }

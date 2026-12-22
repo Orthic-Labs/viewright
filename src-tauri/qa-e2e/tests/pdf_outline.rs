@@ -28,8 +28,7 @@ use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::json;
 
-mod common;
-use common::*;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "pdf_outline",
@@ -158,5 +157,5 @@ fn outline_navigation(h: &Harness) {
 
 #[test]
 fn pdf_outline_entries_navigate_to_their_pages() {
-    common::run_journey(outline_navigation);
+    viewright_qa::run_journey(outline_navigation);
 }

@@ -22,8 +22,7 @@ use serde_json::json;
 #[cfg(target_os = "macos")]
 use serde_json::Value;
 
-mod common;
-use common::*;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "shell",
@@ -562,5 +561,5 @@ fn shell(h: &Harness) {
 
 #[test]
 fn shell_stays_responsive_and_drives_sidebar_and_tabs() {
-    common::run_journey(shell);
+    viewright_qa::run_journey(shell);
 }

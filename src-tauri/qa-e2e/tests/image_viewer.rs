@@ -31,8 +31,7 @@ use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::json;
 
-mod common;
-use common::*;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "image_viewer",
@@ -470,15 +469,15 @@ fn rotate(h: &Harness) {
 
 #[test]
 fn image_viewer_shows_the_png() {
-    common::run_journey(shows);
+    viewright_qa::run_journey(shows);
 }
 
 #[test]
 fn image_zoom_controls_change_the_painted_size() {
-    common::run_journey(zoom);
+    viewright_qa::run_journey(zoom);
 }
 
 #[test]
 fn image_rotate_controls_turn_the_image() {
-    common::run_journey(rotate);
+    viewright_qa::run_journey(rotate);
 }

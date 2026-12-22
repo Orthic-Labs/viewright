@@ -17,8 +17,7 @@ use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::json;
 
-mod common;
-use common::*;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "find_regex",
@@ -158,5 +157,5 @@ fn find_regex(h: &Harness) {
 
 #[test]
 fn regex_find_works_in_the_interactive_html_preview() {
-    common::run_journey(find_regex);
+    viewright_qa::run_journey(find_regex);
 }

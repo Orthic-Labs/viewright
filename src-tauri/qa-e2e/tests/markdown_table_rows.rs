@@ -25,8 +25,7 @@ use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::workspace::QaWorkspace;
 use serde_json::json;
 
-mod common;
-use common::*;
+use viewright_qa::*;
 
 const FAIL: Fail = Fail {
     label: "markdown_table_rows",
@@ -206,5 +205,5 @@ fn markdown_table_rows(h: &Harness) {
 
 #[test]
 fn markdown_table_row_commands_reach_the_saved_file() {
-    common::run_journey(markdown_table_rows);
+    viewright_qa::run_journey(markdown_table_rows);
 }
