@@ -16,11 +16,7 @@ import { EditorView } from "prosemirror-view";
 import { useBlockDrafts } from "../../app/BlockDraftContext";
 import type { BlockDraftIdentity, BlockDraftSnapshot } from "../../app/blockDrafts";
 import { htmlVisualSchema, parseHtmlToPm } from "./htmlPmParse";
-import { SYNTHESISED_FRAGMENT_MAP } from "./sourceMap";
-import {
-  projectHtmlForVisual,
-  sanitizeHtmlPasteFragment,
-} from "./htmlVisualSanitize";
+import { sanitizeHtmlPasteFragment } from "./htmlVisualSanitize";
 import { trackHtmlProseMirror } from "./htmlResourceLifecycle";
 import {
   htmlTextOffsetFromPoint,
@@ -40,13 +36,12 @@ import {
   type HtmlEditorToolbarState,
   htmlInlineSchema,
   initialTextSelection,
-  innerFromDoc,
-  isInlineTargetTag,
   markdownBlockRulesPlugin,
+  parseBlockForEdit,
   parseInframeInline,
   positionForTextOffset,
   restoreTargetSnapshot,
-  serializeInframeInline,
+  serializeBlockEdit,
   syncSelectionFromIframeDom,
   toolbarStateFor,
   visualAttrsForTag,
@@ -253,26 +248,13 @@ export function HtmlSafeBlockEditor({
       trackHtmlProseMirror(-1);
     }
     // Inline in-frame targets use a fragment doc; container targets keep block semantics.
-    // Content holding locked islands (script, custom elements) needs the block schema, which can
-    // carry raw_html_island nodes; the inline schema cannot, and would lose those bytes.
-    const hasLockedIsland = projectHtmlForVisual(snapshotCurrentTextRef.current).includes(
-      "data-vr-raw-island",
+    const { inline: inlineFragment, doc: initial } = parseBlockForEdit(
+      tag,
+      snapshotCurrentTextRef.current,
+      Number(snapshot.originalRevision) || 0,
+      isInframe,
     );
-    const inlineFragment =
-      isInframe && !hasLockedIsland && isInlineTargetTag(tag, snapshotCurrentTextRef.current);
     const editorSchema = inlineFragment ? htmlInlineSchema : htmlVisualSchema;
-    // The authored cell is already the editor host. Parsing it through a table wrapper would
-    // flatten its block children into the visual table schema's inline-only cell nodes.
-    const blockCell = isInframe && (tag === "td" || tag === "th") && !inlineFragment;
-    const parseBlockFragment = (fragment: string, revision: number) =>
-      parseHtmlToPm(
-        blockCell ? fragment : wrapped(tag, fragment),
-        revision,
-        SYNTHESISED_FRAGMENT_MAP,
-      );
-    const initial = inlineFragment
-      ? parseInframeInline(snapshotCurrentTextRef.current, Number(snapshot.originalRevision) || 0)
-      : parseBlockFragment(snapshotCurrentTextRef.current, Number(snapshot.originalRevision) || 0);
     const markdownRules = markdownBlockRulesPlugin(currentTagRef, changeBlockTypeRef);
     const paste = new Plugin({
       key: new PluginKey("htmlSafeBlockPaste"),
@@ -284,7 +266,7 @@ export function HtmlSafeBlockEditor({
           const pasted = sanitizeHtmlPasteFragment(html);
           const parsed = inlineFragment
             ? parseInframeInline(pasted, 0)
-            : parseBlockFragment(pasted, 0);
+            : parseHtmlToPm(isInframe && /^t[dh]$/.test(tag) ? pasted : wrapped(tag, pasted), 0);
           view.dispatch(view.state.tr.replaceSelection(parsed.slice(0, parsed.content.size)));
           return true;
         },
@@ -333,13 +315,11 @@ export function HtmlSafeBlockEditor({
           if (transaction.docChanged)
             drafts.update({
               identity,
-              currentText: inlineFragment
-                ? serializeInframeInline(next.doc as ReturnType<typeof parseInframeInline>)
-                : innerFromDoc(
-                    (targetTagRef.current ?? snapshotBlockKindRef.current).replace(/^html:/, "") ||
-                      "p",
-                    next.doc,
-                  ),
+              currentText: serializeBlockEdit(
+                (targetTagRef.current ?? snapshotBlockKindRef.current).replace(/^html:/, "") || "p",
+                next.doc,
+                isInframe,
+              ),
               targetTag: targetTagRef.current,
             });
         },
@@ -511,10 +491,7 @@ export function HtmlSafeBlockEditor({
         identity,
         // Serialize with the schema the doc was parsed with: the inline serializer does not protect
         // locked islands, which only the block schema can hold.
-        currentText:
-          view.state.schema === htmlInlineSchema
-            ? serializeInframeInline(view.state.doc as ReturnType<typeof parseInframeInline>)
-            : innerFromDoc(tag, view.state.doc),
+        currentText: serializeBlockEdit(tag, view.state.doc, isInframe),
         targetTag: targetTagRef.current,
       });
     const result = await drafts.resolve(identity, "manual-save", "done");
@@ -524,9 +501,7 @@ export function HtmlSafeBlockEditor({
   const changeBlockType = (nextTag: string) => {
     const view = viewRef.current;
     const currentInner = view
-      ? view.state.schema === htmlInlineSchema
-        ? serializeInframeInline(view.state.doc as ReturnType<typeof parseInframeInline>)
-        : innerFromDoc(tag, view.state.doc)
+      ? serializeBlockEdit(tag, view.state.doc, isInframe)
       : snapshot.currentText;
     targetTagRef.current = nextTag;
     drafts.update({ identity, currentText: currentInner, targetTag: nextTag });
@@ -819,7 +794,9 @@ export function HtmlSafeBlockEditor({
                 <div className="text-muted">No authored attributes</div>
               )}
             </div>
-            <div className="mb-1 text-chrome-xs uppercase tracking-wide text-muted">Add attribute</div>
+            <div className="mb-1 text-chrome-xs uppercase tracking-wide text-muted">
+              Add attribute
+            </div>
             <div className="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-1.5">
               <label htmlFor="html-property-name-inframe" className="text-muted">
                 Name
@@ -1060,7 +1037,9 @@ export function HtmlSafeBlockEditor({
               <div className="text-muted">No authored attributes</div>
             )}
           </div>
-          <div className="mb-1 text-chrome-xs uppercase tracking-wide text-muted">Add attribute</div>
+          <div className="mb-1 text-chrome-xs uppercase tracking-wide text-muted">
+            Add attribute
+          </div>
           <div className="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-1.5">
             <label htmlFor="html-property-name" className="text-muted">
               Name

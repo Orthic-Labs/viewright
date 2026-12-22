@@ -13,6 +13,7 @@ import type { BlockDraftRegistry } from "../../app/blockDrafts";
 import type { ViewMode } from "../types";
 import { HtmlMutationError, type HtmlMutationPlan } from "./htmlMutationEngine";
 import { resolveMutationPlan } from "./htmlMutationResolver";
+import { canEditBlock } from "./htmlPmBlockHelpers";
 import {
   findSourceRange,
   parseAndMapSource,
@@ -164,6 +165,14 @@ export function useHtmlSafeBlockEntry({
           richEditRef.current?.focus();
         }
         return sameTarget;
+      }
+      const inner = activeBufferRef.current.slice(match.innerRange.start, match.innerRange.end);
+      if (!canEditBlock(match.tagName, inner)) {
+        blockSelectionToast("This content can only be edited in Source", {
+          label: "Edit in Source",
+          run: () => openSourceAtTarget(target),
+        });
+        return false;
       }
       const started = blockDrafts.begin({
         identity,

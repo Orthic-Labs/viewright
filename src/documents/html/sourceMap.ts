@@ -630,8 +630,15 @@ export const SYNTHESISED_FRAGMENT_MAP: FragmentSourceMap = {
   canonicalToFragment: () => null,
 };
 
-export function parseHtmlFragmentForBody(bodyInnerHtml: string): HtmlParseNode {
-  return parse5.parseFragment(bodyInnerHtml, { sourceCodeLocationInfo: true });
+/** `owner` names the element the fragment was taken from, when it only parses inside that element. */
+export function parseHtmlFragmentForBody(
+  bodyInnerHtml: string,
+  owner?: "table" | "tr",
+): HtmlParseNode {
+  const context = owner
+    ? parse5.defaultTreeAdapter.createElement(owner, parse5.html.NS.HTML, [])
+    : null;
+  return parse5.parseFragment(context, bodyInnerHtml, { sourceCodeLocationInfo: true });
 }
 
 // ── TaggedRange inspect map (parse5-backed, replaces regex) ─────────────────
