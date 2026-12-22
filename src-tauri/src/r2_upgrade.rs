@@ -5,13 +5,14 @@
 //! * a finished upgrade is recognised without the writer lock, so launches at the same moment pass;
 //! * a root that already has its own database is in use, so the old folder is left alone;
 //! * a copy that stopped part way is discarded and made again, because the old files may have
-//!   changed since and the copier never overwrites a different file.
+//!   changed since and the copier never overwrites a different file;
+//! * a damaged database is left to the store, which sets it aside and starts a fresh one.
 use rightkit_app_settings::Document;
-use rightkit_db::rusqlite::{Connection, OpenFlags, TransactionBehavior};
+use rightkit_db::rusqlite::{self, Connection, ErrorCode, OpenFlags, TransactionBehavior};
 use rightkit_document_workspace::settings::SETTINGS_KEY;
 use rightkit_roots::{AppRoot, AppRootError, MigrationOutcome, MigrationState, MIGRATION_STATE};
 use serde_json::{Map, Value};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 type Failure = Box<dyn std::error::Error>;
@@ -22,13 +23,22 @@ const DB: &str = "viewright.db";
 const IMPORTED: &str = "_viewright_r2_imported";
 
 pub(crate) fn prepare(root: &AppRoot) -> Result<(), Failure> {
-    let source = dirs::data_dir()
-        .ok_or("Cannot locate the previous ViewRight profile")?
-        .join("ViewRight");
-    prepare_from(root, &source)
+    prepare_from(root, &released_data_folder()?.join("ViewRight"))
 }
 
-fn prepare_from(root: &AppRoot, source: &Path) -> Result<(), Failure> {
+/// Resolved like the app root: from the account, never from `HOME`. If the two could disagree, a
+/// launch with another `HOME` would find nothing, start an empty root & hide the old data for good.
+#[cfg(target_os = "macos")]
+fn released_data_folder() -> Result<PathBuf, Failure> {
+    Ok(rightkit_fs::app_dirs::account_home()?.join("Library/Application Support"))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn released_data_folder() -> Result<PathBuf, Failure> {
+    Ok(dirs::data_dir().ok_or("Cannot locate the previous ViewRight profile")?)
+}
+
+pub(crate) fn prepare_from(root: &AppRoot, source: &Path) -> Result<(), Failure> {
     let deadline = Instant::now() + OTHER_LAUNCH_WAIT;
     loop {
         match upgrade(root, source) {
@@ -60,14 +70,32 @@ fn upgrade(root: &AppRoot, source: &Path) -> Result<(), Failure> {
     }
     let _lock = root.lock_writer()?;
     if db.try_exists()? {
-        import(root, &db)?;
+        match import(root, &db) {
+            Err(error) if is_damage(&error) => {}
+            outcome => return outcome,
+        }
     }
     Ok(())
 }
 
+fn is_damage(error: &Failure) -> bool {
+    matches!(
+        error
+            .downcast_ref::<rusqlite::Error>()
+            .and_then(rusqlite::Error::sqlite_error_code),
+        Some(ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase)
+    )
+}
+
 fn is_imported(db: &Path) -> Result<bool, Failure> {
-    let db = Connection::open_with_flags(db, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
-    Ok(db.table_exists(None, IMPORTED)?)
+    let look = || -> Result<bool, Failure> {
+        let db = Connection::open_with_flags(db, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+        Ok(db.table_exists(None, IMPORTED)?)
+    };
+    match look() {
+        Err(error) if is_damage(&error) => Ok(true),
+        outcome => outcome,
+    }
 }
 
 /// No store has opened on an unfinished root, so everything in it came from the copier.
@@ -100,7 +128,7 @@ fn import(root: &AppRoot, db: &Path) -> Result<(), Failure> {
     }
     let check: String = tx.query_row("PRAGMA quick_check", [], |row| row.get(0))?;
     if check != "ok" {
-        return Err("The previous database failed its integrity check".into());
+        return Ok(());
     }
     // The new workspace's one-step initialization does not add this column to an older table.
     if tx.table_exists(None, "pinned_files")? && !tx.column_exists(None, "pinned_files", "kind")? {
@@ -116,7 +144,7 @@ fn import(root: &AppRoot, db: &Path) -> Result<(), Failure> {
                 let key: String = row.get(0)?;
                 let value: String = row.get(1)?;
                 if key == SETTINGS_KEY {
-                    settings = Some(serde_json::from_str::<Map<String, Value>>(&value)?);
+                    settings = serde_json::from_str::<Map<String, Value>>(&value).ok();
                 } else {
                     explorer.insert(key, Value::String(value));
                 }
