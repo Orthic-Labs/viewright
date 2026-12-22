@@ -1,9 +1,9 @@
-fn main() {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Every step below is OS-specific or Tauri-bundle work: a build script run for a foreign
     // target OS does none of it.
-    let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    let target_os = viewright_env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     if !matches!(target_os.as_str(), "windows" | "macos" | "linux") {
-        return;
+        return Ok(());
     }
 
     const ACTIVE_DEV_CONFIG: &str = "../.cache/tauri-dev/tauri.dev.active.json";
@@ -19,7 +19,7 @@ fn main() {
     println!("cargo:rerun-if-changed=../shared/document_formats.tsv");
     // Managed RightKit builds do not inherit TAURI_CONFIG from Tauri CLI. Restore the selected
     // per-run dev URL when dev-native is enabled (never emit rerun-if-changed on gitignored cache).
-    if std::env::var_os("CARGO_FEATURE_DEV_NATIVE").is_some() {
+    if viewright_env::var("CARGO_FEATURE_DEV_NATIVE").is_some() {
         if let Ok(config) = std::fs::read_to_string(ACTIVE_DEV_CONFIG) {
             let compact_config = config.replace(['\r', '\n'], "");
             std::env::set_var("TAURI_CONFIG", &compact_config);
@@ -34,7 +34,8 @@ fn main() {
     // `invoke_handler` in src/lib.rs and with capabilities/default.json.
     let attributes = tauri_build::Attributes::new()
         .app_manifest(tauri_build::AppManifest::new().commands(APP_COMMANDS));
-    tauri_build::try_build(attributes).expect("failed to run tauri-build");
+    tauri_build::try_build(attributes)?;
+    Ok(())
 }
 
 const APP_COMMANDS: &[&str] = &[

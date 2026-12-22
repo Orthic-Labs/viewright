@@ -355,6 +355,9 @@ importers:
       '@biomejs/biome':
         specifier: 2.6.3
         version: 2.6.3
+      '@rightkit/lint':
+        specifier: 0.2.3
+        version: 0.2.3
       '@rightkit/qa':
         specifier: 0.7.0
         version: 0.7.0
@@ -1471,6 +1474,10 @@ packages:
     peerDependenciesMeta:
       react:
         optional: true
+
+  '@rightkit/lint@0.2.3':
+    resolution: {integrity: sha512-o8ACTJ0szyULqGX6ahT70yxjPHaWJ8cLA+UXMdwgzsXk1oNpgUr9XN3MfRa90laDBV9NUWK1vfF1UHlsyh/Uww==}
+    hasBin: true
 
   '@rightkit/logs@0.1.9':
     resolution: {integrity: sha512-mTb6k9B+9VR25hHek6mPnrEZP4ujH96uxTWtUO5VxoMx8Dg0oE/oNgpDEpnC8oR/77k2g6LO+hWQlyqU9QROrw==}
@@ -5187,6 +5194,10 @@ snapshots:
   '@rightkit/license@0.3.6(react@19.3.1)':
     optionalDependencies:
       react: 19.3.1
+
+  '@rightkit/lint@0.2.3':
+    dependencies:
+      smol-toml: 1.9.1
 
   '@rightkit/logs@0.1.9': {}
 

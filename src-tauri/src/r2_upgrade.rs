@@ -7,10 +7,10 @@
 use rightkit_app_settings::Document;
 use rightkit_db::rusqlite::{self, Connection, ErrorCode, OpenFlags, TransactionBehavior};
 use rightkit_document_workspace::settings::SETTINGS_KEY;
-use rightkit_roots::{AppRoot, AppRootError, MigrationOutcome};
+use rightkit_roots::{AppRoot, MigrationOutcome};
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 type Failure = Box<dyn std::error::Error>;
 
@@ -36,23 +36,6 @@ fn released_data_folder() -> Result<PathBuf, Failure> {
 }
 
 pub(crate) fn prepare_from(root: &AppRoot, source: &Path) -> Result<(), Failure> {
-    let deadline = Instant::now() + OTHER_LAUNCH_WAIT;
-    loop {
-        match upgrade(root, source) {
-            Err(error)
-                if matches!(
-                    error.downcast_ref::<AppRootError>(),
-                    Some(AppRootError::WriterBusy(_))
-                ) && Instant::now() < deadline =>
-            {
-                std::thread::sleep(Duration::from_millis(100));
-            }
-            outcome => return outcome,
-        }
-    }
-}
-
-fn upgrade(root: &AppRoot, source: &Path) -> Result<(), Failure> {
     let db = root.path(DB)?;
     if root.migrate_at_launch(source, DB, OTHER_LAUNCH_WAIT)? == MigrationOutcome::NothingToMigrate
         || !db.try_exists()?
@@ -60,7 +43,7 @@ fn upgrade(root: &AppRoot, source: &Path) -> Result<(), Failure> {
     {
         return Ok(());
     }
-    let _lock = root.lock_writer()?;
+    let _lock = root.lock_writer_within(OTHER_LAUNCH_WAIT)?;
     match import(root, &db) {
         Err(error) if is_damage(&error) => Ok(()),
         outcome => outcome,

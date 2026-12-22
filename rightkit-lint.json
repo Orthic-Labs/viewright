@@ -1,0 +1,10 @@
+{
+  "workspaces": [
+    "src-tauri"
+  ],
+  "owners": {
+    "src-tauri/env": [
+      "disallowed_methods"
+    ]
+  }
+}

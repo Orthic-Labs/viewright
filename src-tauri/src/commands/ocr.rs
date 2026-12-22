@@ -235,7 +235,9 @@ async fn bounded_probe(
     };
     let mut rx = tx.subscribe();
     let observed = match tokio::time::timeout(wait, rx.wait_for(|v| v.is_some())).await {
-        Ok(Ok(guard)) => guard.clone().expect("wait_for only passes on Some"),
+        Ok(Ok(guard)) => guard
+            .clone()
+            .unwrap_or_else(|| Err("OCR availability is unknown".to_string())),
         Ok(Err(_)) => Err("OCR availability probe channel closed".to_string()),
         Err(_) => {
             return Err(format!(

@@ -14,7 +14,7 @@ use tauri::Emitter;
 pub fn on_second_instance(app: &AppHandle, argv: &[String], _cwd: &str) {
     let prepare_setup = argv.iter().skip(1).any(|arg| arg == "--prepare-setup");
     if prepare_setup {
-        let _ = app.emit("prepare-setup", ());
+        crate::logs::note_failure("prepare_setup_not_sent", app.emit("prepare-setup", ()));
         return;
     }
     rightkit_tauri_shell::windows::reveal_with(
@@ -47,7 +47,6 @@ fn activate_macos_foreground() {
     if let Some(mtm) = objc2::MainThreadMarker::new() {
         let application = objc2_app_kit::NSApplication::sharedApplication(mtm);
         application.setActivationPolicy(objc2_app_kit::NSApplicationActivationPolicy::Regular);
-        #[allow(deprecated)]
-        application.activateIgnoringOtherApps(true);
+        application.activate();
     }
 }

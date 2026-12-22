@@ -5,6 +5,7 @@ node_modules/
 /target/
 src-tauri/target
 src-tauri/gen/
+src-tauri/binaries/
 # Installer artifacts downloaded from GitHub Actions for local handoff.
 /release-artifacts/
 /artifacts/

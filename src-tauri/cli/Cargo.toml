@@ -1,0 +1,19 @@
+[package]
+name = "viewright-cli"
+version = "0.1.165"
+edition = "2021"
+publish = false
+
+# ViewRight's command line (docs/contracts/cli-contract.md): a console program beside the app.
+# `contract` and `info` run with the app closed; `open` hands files to the running app.
+[dependencies]
+rightkit-agent-tools = { version = "=0.4.9", default-features = false }
+rightkit-child-process = "=0.5.18"
+rightkit-daemon = "=0.9.8"
+rightkit-docs = { version = "=0.1.8", features = ["files"] }
+rightkit-job-queue = { version = "=0.6.4", default-features = false, features = ["serve"] }
+rightkit-sidecar = "=0.3.4"
+serde_json = "1.0.154"
+
+[lints]
+workspace = true

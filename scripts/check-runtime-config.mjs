@@ -121,10 +121,6 @@ requireValue(
   "package rightkit:package:win (removed by rightkit#345)",
 );
 
-const releaseSource = file("right-release.config.mjs");
-if (!releaseSource.includes("const version = packageJson.version")) {
-  failures.push("right-release.config.mjs must derive artifact names from packageJson.version");
-}
 let releaseConfig = {};
 try {
   releaseConfig =

@@ -33,7 +33,10 @@ pub async fn save_page_as_pdf(
         }
         save_webview_pdf(&window, &target, PdfPageOptions::default())
             .map_err(|error| ViewRightError::Dialog(error.to_string()))?;
-        let _ = broker.record_write_target(&target);
+        crate::logs::note_failure(
+            "pdf_write_target_not_recorded",
+            broker.record_write_target(&target),
+        );
         Ok(())
     })
     .await

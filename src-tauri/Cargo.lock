@@ -4308,9 +4308,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-daemon"
-version = "0.9.6"
+version = "0.9.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "42e81402c9b7af76a85fb089e7430eb4ea3e9982a0f55d6eabac2055e4487333"
+checksum = "688672b1153d2e5cd824cb64bb5734f3ee5c99a7ea543337d71574b17548cfd7"
 dependencies = [
  "core-foundation 0.10.1",
  "getrandom 0.4.3",
@@ -4384,9 +4384,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-document-workspace"
-version = "0.3.2"
+version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c97e41fdd4ae9abafd6a7dbdf351e4d843c7c3bdd7fb8c69e1d4d6b91d0a4648"
+checksum = "3037c286d3f45e54a15bf23fd70eb66054ee03f775cc5686f2a3456c69a5e7c9"
 dependencies = [
  "base64 0.23.1",
  "dirs",
@@ -4454,6 +4454,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "236bebcdc14a3d9b1272c7d119e63ade805e10f4edf2280d1359f59aa07ea5e0"
 dependencies = [
  "rightkit-daemon",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "rightkit-job-queue"
+version = "0.6.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "749afd49e3cab77043d57da80e9f924192b41dee7c5b4aa3f29866736fb07a97"
+dependencies = [
+ "rightkit-sidecar",
  "serde",
  "serde_json",
 ]
@@ -4606,9 +4617,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-roots"
-version = "0.3.3"
+version = "0.3.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e1ff7c0f9c44eacbc486d880a64b3c95991c2218d44a09fa040b4149e9ac3883"
+checksum = "9fe45bafb7f228aef721aee279bdb8ccc8d93153de03348d934d863418d5ef86"
 dependencies = [
  "getrandom 0.4.3",
  "rightkit-fs",
@@ -6504,10 +6515,12 @@ dependencies = [
  "objc2-pdf-kit",
  "objc2-uniform-type-identifiers",
  "opener",
+ "rightkit-agent-tools",
  "rightkit-app-settings",
  "rightkit-child-process",
  "rightkit-crash",
  "rightkit-credentials",
+ "rightkit-daemon",
  "rightkit-db",
  "rightkit-device",
  "rightkit-docs",
@@ -6531,8 +6544,22 @@ dependencies = [
  "tauri-plugin-updater",
  "tauri-plugin-wdio-webdriver",
  "tokio",
+ "viewright-env",
  "webview2-com",
  "windows 0.62.2",
+]
+
+[[package]]
+name = "viewright-cli"
+version = "0.1.165"
+dependencies = [
+ "rightkit-agent-tools",
+ "rightkit-child-process",
+ "rightkit-daemon",
+ "rightkit-docs",
+ "rightkit-job-queue",
+ "rightkit-sidecar",
+ "serde_json",
 ]
 
 [[package]]
@@ -6544,7 +6571,12 @@ dependencies = [
  "rightkit-tauri-shell",
  "tauri",
  "viewright",
+ "viewright-env",
 ]
+
+[[package]]
+name = "viewright-env"
+version = "0.1.0"
 
 [[package]]
 name = "vswhom"

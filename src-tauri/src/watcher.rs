@@ -78,7 +78,10 @@ pub fn watch_many(app: &AppHandle, state: &WatcherState, paths: &[String]) -> Re
         for change in changes {
             // A deleted file has never produced `file-changed`; only content arriving does.
             if change.kind == FileChangeKind::Changed {
-                let _ = emitter.emit("file-changed", change.path.to_string_lossy());
+                crate::logs::note_failure(
+                    "file_changed_not_sent",
+                    emitter.emit("file-changed", change.path.to_string_lossy()),
+                );
             }
         }
     })
@@ -175,9 +178,12 @@ pub fn watch_explorer_dir(
     let dir = display_dir.to_string();
     let result = guard.watches.watch(canon_dir, move |batch| {
         if !batch.is_empty() {
-            let _ = app.emit(
-                "explorer:changed",
-                serde_json::json!({ "dir": dir.as_str() }),
+            crate::logs::note_failure(
+                "explorer_changed_not_sent",
+                app.emit(
+                    "explorer:changed",
+                    serde_json::json!({ "dir": dir.as_str() }),
+                ),
             );
         }
     });

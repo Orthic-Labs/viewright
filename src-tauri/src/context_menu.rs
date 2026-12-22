@@ -19,6 +19,7 @@
 //!   accelerator keys are turned off by `Hardening::disable_browser_accelerators`, which replaced the
 //!   local switch that used to live here.
 
+use crate::logs::note_failure;
 use rightkit_tauri_shell::webview2_menu::{
     classify_frame, install_context_menu, is_http_url, ContextMenuConfig, CustomItem, FrameKind,
     LINK_NEW_WINDOW_ITEM_NAMES,
@@ -55,9 +56,15 @@ fn preview_menu(app: tauri::AppHandle) -> ContextMenuConfig {
         .item(
             CustomItem::new("Open link in ViewRight tab", move |context| {
                 if context.kind == FrameKind::Editable {
-                    let _ = tab_app.emit("viewright:context-open-link-tab", ());
+                    note_failure(
+                        "menu_choice_not_sent",
+                        tab_app.emit("viewright:context-open-link-tab", ()),
+                    );
                 } else if is_http_url(&context.link_uri) {
-                    let _ = tab_app.emit("viewright:open-url", context.link_uri.clone());
+                    note_failure(
+                        "menu_choice_not_sent",
+                        tab_app.emit("viewright:open-url", context.link_uri.clone()),
+                    );
                 }
             })
             .on_link(),
@@ -66,11 +73,17 @@ fn preview_menu(app: tauri::AppHandle) -> ContextMenuConfig {
         .item(
             CustomItem::new("Open link in browser", move |context| {
                 if context.kind == FrameKind::Editable {
-                    let _ = browser_app.emit("viewright:context-open-link-external", ());
+                    note_failure(
+                        "menu_choice_not_sent",
+                        browser_app.emit("viewright:context-open-link-external", ()),
+                    );
                 } else if is_http_url(&context.link_uri) {
-                    let _ = rightkit_tauri_shell::opener::open_checked(
-                        &rightkit_tauri_shell::opener::SystemOpener,
-                        context.link_uri.trim_start(),
+                    note_failure(
+                        "browser_not_opened",
+                        rightkit_tauri_shell::opener::open_checked(
+                            &rightkit_tauri_shell::opener::SystemOpener,
+                            context.link_uri.trim_start(),
+                        ),
                     );
                 }
             })
@@ -78,7 +91,10 @@ fn preview_menu(app: tauri::AppHandle) -> ContextMenuConfig {
         )
         .item(
             CustomItem::new("View source", move |_context| {
-                let _ = source_app.emit("viewright:context-view-source", ());
+                note_failure(
+                    "menu_choice_not_sent",
+                    source_app.emit("viewright:context-view-source", ()),
+                );
             })
             .frames(&[FrameKind::Editable]),
         )
@@ -88,43 +104,15 @@ fn preview_menu(app: tauri::AppHandle) -> ContextMenuConfig {
 /// menu item — to match ViewRight's link policy instead of letting WebView2 spawn a detached window:
 /// http(s) URLs become VR web tabs (`viewright:open-url`). Explicit browser escape lives in the
 /// native context menu item above. `SetHandled(true)` prevents unmanaged WebView2 windows.
-#[cfg(target_os = "windows")]
 pub fn route_new_windows_to_tabs(window: &tauri::WebviewWindow, app: tauri::AppHandle) {
-    use webview2_com::NewWindowRequestedEventHandler;
-    use windows::core::PWSTR;
-    use windows::Win32::System::Com::CoTaskMemFree;
-
-    let _ = window.with_webview(move |webview| unsafe {
-        let Ok(core) = webview.controller().CoreWebView2() else {
-            return;
-        };
-        let handler = NewWindowRequestedEventHandler::create(Box::new(move |_sender, args| {
-            let Some(args) = args else {
-                return Ok(());
-            };
-            let mut uri = PWSTR::null();
-            args.Uri(&mut uri)?;
-            let url = if uri.is_null() {
-                String::new()
-            } else {
-                let url = uri.to_string().unwrap_or_default();
-                // WebView2 allocates the URI with CoTaskMemAlloc; the caller owns and frees it.
-                CoTaskMemFree(Some(uri.0 as *const _));
-                url
-            };
-            if is_http_url(&url) {
-                args.SetHandled(true)?; // don't let the engine open its own window
-                let _ = app.emit("viewright:open-url", url);
-            }
-            Ok(())
-        }));
-        let mut token: i64 = 0;
-        let _ = core.add_NewWindowRequested(&handler, &mut token);
+    rightkit_tauri_shell::windows::route_new_windows_with(window, move |url| {
+        let ours = is_http_url(url);
+        if ours {
+            note_failure("open_url_not_sent", app.emit("viewright:open-url", url));
+        }
+        ours
     });
 }
-
-#[cfg(not(target_os = "windows"))]
-pub fn route_new_windows_to_tabs(_window: &tauri::WebviewWindow, _app: tauri::AppHandle) {}
 
 /// One entry point for `lib.rs`: the preview context menu and the new-window routing, for one window. No-op off Windows.
 pub fn install(window: &tauri::WebviewWindow, app: tauri::AppHandle) {

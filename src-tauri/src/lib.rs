@@ -2,6 +2,7 @@
 mod app_lifecycle;
 mod app_paths;
 mod binary_stream;
+mod command_service;
 mod commands;
 mod context_menu;
 mod html_devtools;
@@ -72,14 +73,14 @@ fn single_instance_enabled() -> bool {
 fn rightkit_native_qa_enabled() -> bool {
     // A rightkit-qa launch sets RIGHTKIT_CONTROL_SERVICE and drives the app through the embedded
     // control plugin; the WebDriver endpoint is then not wanted (and not started).
-    std::env::var("RIGHTKIT_QA_NATIVE").as_deref() == Ok("1")
-        && std::env::var_os("RIGHTKIT_CONTROL_SERVICE").is_none()
+    viewright_env::var("RIGHTKIT_QA_NATIVE").as_deref() == Some("1")
+        && viewright_env::var("RIGHTKIT_CONTROL_SERVICE").is_none()
 }
 
 /// Hidden rightkit-qa launch: the window may show, but the app must never take focus.
 #[cfg(feature = "qa-native")]
 fn rightkit_qa_hidden() -> bool {
-    std::env::var("RIGHTKIT_QA_HIDDEN").as_deref() == Ok("1")
+    viewright_env::var("RIGHTKIT_QA_HIDDEN").as_deref() == Some("1")
 }
 
 /// The one startup line: `test mode: on, root <path>` or `test mode: off`. Printed only by builds
@@ -153,7 +154,9 @@ fn report_fatal_startup(message: &str) {
             message,
         ]);
     }
-    let _ = alert.spawn().and_then(|mut child| child.wait());
+    if let Err(error) = alert.spawn().and_then(|mut child| child.wait()) {
+        eprintln!("ViewRight: the alert was not shown ({error})");
+    }
 }
 
 /// The open-path queue the shell delivers to the renderer (`open_paths`): existing regular files on
@@ -165,19 +168,20 @@ fn report_fatal_startup(message: &str) {
 /// plugin. The QA path goes through the same filter, queue and broker grant
 /// as a real launch path.
 fn seeded_open_paths() -> PendingOpenPaths {
-    #[allow(unused_mut)]
-    let mut paths = open_paths::file_paths_from_launch();
+    let paths = open_paths::file_paths_from_launch();
     #[cfg(feature = "qa-native")]
-    {
-        if let Some(qa_path) = std::env::var_os("RIGHTKIT_VIEWRIGHT_QA_OPEN") {
+    let paths = {
+        let mut paths = paths;
+        if let Some(qa_path) = viewright_env::var("RIGHTKIT_VIEWRIGHT_QA_OPEN") {
             let base = std::env::current_dir().ok();
-            for path in open_paths::file_paths_from_args([qa_path], base.as_deref()) {
+            for path in open_paths::file_paths_from_args([qa_path.into()], base.as_deref()) {
                 if !paths.contains(&path) {
                     paths.push(path);
                 }
             }
         }
-    }
+        paths
+    };
     PendingOpenPaths::from_paths(paths)
 }
 
@@ -197,7 +201,7 @@ fn run_with(extension: &dyn startup::StartupExtension) {
     let run_mode = mode::init_or_exit(&app_paths::APP);
     if run_mode.is_test() {
         if let Some(home) = app_paths::home_dir() {
-            let _ = std::fs::create_dir_all(home);
+            logs::note_failure("test_home_not_created", std::fs::create_dir_all(home));
         }
     }
     #[cfg(feature = "qa-native")]
@@ -227,8 +231,7 @@ fn run_with(extension: &dyn startup::StartupExtension) {
     #[cfg(target_os = "windows")]
     webview2_env::configure_profile();
 
-    #[allow(unused_mut)]
-    let mut builder = tauri::Builder::default();
+    let builder = tauri::Builder::default();
     // The shell lifecycle comes first so its single-instance arbitration runs before any other plugin
     // does work. Automation builds must own their process
     // instead of forwarding the launch, so arbitration is off for them. The shell queues file paths
@@ -250,8 +253,7 @@ fn run_with(extension: &dyn startup::StartupExtension) {
     // Audit the runtime WebDriver grant alongside the bundled grants whenever this build carries it.
     #[cfg(any(feature = "dev-native", feature = "qa-native"))]
     let content_webview = content_webview.capability(WEBDRIVER_CAPABILITY);
-    #[allow(unused_mut)]
-    let mut shell = rightkit_tauri_shell::Shell::builder(&app_id)
+    let shell = rightkit_tauri_shell::Shell::builder(&app_id)
         .app_name("ViewRight")
         // The HTML preview protocol is the app's own content: a content window may load it in
         // place. Windows serves it as `http://viewright-preview.localhost`.
@@ -297,17 +299,15 @@ fn run_with(extension: &dyn startup::StartupExtension) {
             ..ClipboardOptions::default()
         });
     #[cfg(not(any(feature = "qa-native", feature = "dev-native")))]
-    {
-        shell = shell.on_second_instance(app_lifecycle::on_second_instance);
-    }
+    let shell = shell.on_second_instance(app_lifecycle::on_second_instance);
     // The app creates its own windows (config windows, print preview, the HTML DevTools content
     // window), so the shell restores no window state and shows no window on ready, but keeps JS
     // hardening and the navigation policy on every webview, the content window included.
-    builder = builder.plugin(shell.build().host_windows_plugin());
+    let builder = builder.plugin(shell.build().host_windows_plugin());
     // rightkit-qa in-app control server: inert unless the launcher sets RIGHTKIT_CONTROL_SERVICE,
     // and compiled out of every build without the `qa-native` feature.
     #[cfg(feature = "qa-native")]
-    {
+    let builder = {
         let control = rightkit_qa::embedded::Control::<tauri::Wry>::new();
         // Read-only frames of the native window buttons (tests/shell.rs checks the sidebar inset).
         #[cfg(target_os = "macos")]
@@ -324,18 +324,19 @@ fn run_with(extension: &dyn startup::StartupExtension) {
             .command("viewright.paste_from_board", |app, args| {
                 commands::qa_paste_from_board(app, args)
             });
-        if let Some(plugin) = control.build_if_enabled() {
-            builder = builder.plugin(plugin);
+        match control.build_if_enabled() {
+            Some(plugin) => builder.plugin(plugin),
+            None => builder,
         }
-    }
+    };
     #[cfg(feature = "dev-native")]
-    {
-        builder = builder.plugin(tauri_plugin_wdio_webdriver::init_with_port(4445));
-    }
+    let builder = builder.plugin(tauri_plugin_wdio_webdriver::init_with_port(4445));
     #[cfg(all(feature = "qa-native", not(feature = "dev-native")))]
-    if rightkit_native_qa_enabled() {
-        builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
-    }
+    let builder = if rightkit_native_qa_enabled() {
+        builder.plugin(tauri_plugin_wdio_webdriver::init())
+    } else {
+        builder
+    };
 
     let builder = extension.attach(builder);
 
@@ -460,10 +461,10 @@ fn run_with(extension: &dyn startup::StartupExtension) {
             // build keeps its first-paint hidden-window behavior.
             #[cfg(feature = "qa-native")]
             if let Some(window) = app.get_webview_window("main") {
-                let _ = window.show();
+                logs::note_failure("window_not_shown", window.show());
                 // Hidden rightkit-qa runs must not take focus or show in the Dock.
                 if !rightkit_qa_hidden() {
-                    let _ = window.set_focus();
+                    logs::note_failure("window_not_focused", window.set_focus());
                 }
             }
             #[cfg(all(feature = "qa-native", target_os = "macos"))]
@@ -493,6 +494,10 @@ fn run_with(extension: &dyn startup::StartupExtension) {
             let handle = app.handle().clone();
             for window in app.webview_windows().into_values() {
                 context_menu::install(&window, handle.clone());
+            }
+            // A hidden start is a test session: it must not answer for the installed app.
+            if !startup::hidden() {
+                command_service::start(app.handle());
             }
             // Pre-warm the macOS font cache on a background thread.
             commands::warm_font_cache();
@@ -652,10 +657,13 @@ fn handle_drag_drop(app: &tauri::AppHandle, window: &Window, drag: &DragDropEven
         if let Some(broker) = app.try_state::<PathBroker>() {
             let scale_factor = window.scale_factor().unwrap_or(1.0);
             let payload = brokered_native_drop_payload(&broker, paths, *position, scale_factor);
-            let _ = app.emit_to(
-                tauri::EventTarget::webview_window(window.label()),
-                "native-drop",
-                payload,
+            logs::note_failure(
+                "drop_not_sent",
+                app.emit_to(
+                    tauri::EventTarget::webview_window(window.label()),
+                    "native-drop",
+                    payload,
+                ),
             );
         }
     }

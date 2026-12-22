@@ -174,7 +174,6 @@ fn resolve_isolated_home(mode: &mode::Mode) -> Result<Option<PathBuf>, StorageEr
 
 /// True for a test run (the daemon decided test mode); fails closed to true when the root could
 /// not be settled, so a real resource is never picked.
-#[allow(dead_code)] // Read only by builds that carry the test mode or both license back ends.
 pub(crate) fn is_test_run() -> bool {
     match storage() {
         Ok(storage) => storage.mode.is_test(),

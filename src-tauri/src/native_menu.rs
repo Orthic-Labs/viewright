@@ -11,6 +11,7 @@
 //!   event, `vr-cmd:` raises a menu command, Undo/Redo/Quit are app-routed).
 //! * [`set_native_menu_state`] enables and ticks the `vr-cmd:` items for the active document.
 
+use crate::logs::note_failure;
 use tauri::Manager;
 
 /// Script for a native menu item routed into the web layer, or `None` for other ids.
@@ -63,14 +64,14 @@ pub fn on_menu_event(app: &tauri::AppHandle, event: tauri::menu::MenuEvent) {
     if event.id().as_ref() == "application-quit" {
         // Closing uses the same Save/Discard/Cancel gate as the titlebar close button.
         if let Some(window) = app.get_webview_window("main") {
-            let _ = window.close();
+            note_failure("menu_quit_failed", window.close());
         }
         return;
     }
     let id = event.id().as_ref();
     if let Some(script) = menu_bridge_script(id) {
         if let Some(window) = app.get_webview_window("main") {
-            let _ = window.eval(&script);
+            note_failure("menu_command_not_sent", window.eval(&script));
         }
         return;
     }
@@ -83,7 +84,7 @@ pub fn on_menu_event(app: &tauri::AppHandle, event: tauri::menu::MenuEvent) {
         let script = format!(
             "(() => {{ let el = document.activeElement; try {{ while (el?.tagName === 'IFRAME' && el.contentDocument?.activeElement) el = el.contentDocument.activeElement; }} catch {{}} const modelEditor = el?.closest('.cm-editor, .ProseMirror'); if (modelEditor) el.dispatchEvent(new KeyboardEvent('keydown', {{ key: 'z', metaKey: true, shiftKey: '{command}' === 'redo', bubbles: true, cancelable: true }})); else if (el?.closest('input, textarea, [contenteditable=\"true\"]')) el.ownerDocument.execCommand('{command}'); else window.dispatchEvent(new Event('viewright:{command}', {{ cancelable: true }})); }})()"
         );
-        let _ = window.eval(&script);
+        note_failure("menu_command_not_sent", window.eval(&script));
     }
 }
 
@@ -106,13 +107,22 @@ pub fn set_native_menu_state(app: tauri::AppHandle, enabled: Vec<String>, checke
                 }
                 MenuItemKind::MenuItem(entry) => {
                     if let Some(id) = entry.id().as_ref().strip_prefix("vr-cmd:") {
-                        let _ = entry.set_enabled(enabled.iter().any(|e| e == id));
+                        note_failure(
+                            "menu_state_not_set",
+                            entry.set_enabled(enabled.iter().any(|e| e == id)),
+                        );
                     }
                 }
                 MenuItemKind::Check(entry) => {
                     if let Some(id) = entry.id().as_ref().strip_prefix("vr-cmd:") {
-                        let _ = entry.set_enabled(enabled.iter().any(|e| e == id));
-                        let _ = entry.set_checked(checked.iter().any(|c| c == id));
+                        note_failure(
+                            "menu_state_not_set",
+                            entry.set_enabled(enabled.iter().any(|e| e == id)),
+                        );
+                        note_failure(
+                            "menu_state_not_set",
+                            entry.set_checked(checked.iter().any(|c| c == id)),
+                        );
                     }
                 }
                 _ => {}

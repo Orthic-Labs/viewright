@@ -77,7 +77,9 @@ pub fn install(app: &AppHandle<Wry>) -> Result<(), String> {
     if let Some(runtime) = app.try_state::<LogsRuntime>() {
         runtime.set_recording(EARLY_ENABLED.load(Ordering::Relaxed));
     }
-    let _ = APP.set(app.clone());
+    if APP.set(app.clone()).is_err() {
+        return Err("logs are already installed".to_string());
+    }
     Ok(())
 }
 
@@ -110,12 +112,21 @@ fn append(event: EventRecord) {
         return;
     }
     if EARLY_ENABLED.load(Ordering::Relaxed) {
-        let _ = EARLY_STORE.append(&event);
+        if let Err(error) = EARLY_STORE.append(&event) {
+            eprintln!("ViewRight: early log not written ({error})");
+        }
     }
 }
 
 pub fn record(event: impl Into<String>, level: Level) {
     append(EventRecord::new(now_ms(), level, event));
+}
+
+/// Log a step whose failure changes nothing for the caller.
+pub fn note_failure<T, E: std::fmt::Display>(event: &str, result: Result<T, E>) {
+    if let Err(error) = result {
+        record_detail(event, Level::Warn, error.to_string());
+    }
 }
 
 /// Record an event with a free-form detail field. Used for startup errors and

@@ -42,7 +42,7 @@ pub async fn open_print_preview_window(
         let app_for_window = app.clone();
         app.run_on_main_thread(move || {
             let result = create_windows_print_preview(app_for_window, window, payload);
-            let _ = sender.blocking_send(result);
+            crate::logs::note_failure("print_preview_result_lost", sender.blocking_send(result));
         })
         .map_err(|error| error.to_string())?;
 
@@ -59,6 +59,7 @@ fn create_windows_print_preview(
     window: tauri::WebviewWindow,
     payload: PrintPreviewPayload,
 ) -> Result<bool, String> {
+    use crate::logs::note_failure;
     use rightkit_tauri_shell::windows::WindowSpec;
     use std::sync::{
         atomic::{AtomicBool, Ordering},
@@ -69,7 +70,7 @@ fn create_windows_print_preview(
     const LABEL: &str = "print-preview";
 
     if let Some(existing) = app.get_webview_window(LABEL) {
-        let _ = existing.destroy();
+        existing.destroy().map_err(|error| error.to_string())?;
     }
 
     *payload_slot().lock().map_err(|error| error.to_string())? = Some(payload);
@@ -126,13 +127,16 @@ fn create_windows_print_preview(
             WindowEvent::CloseRequested { .. } | WindowEvent::Destroyed
         ) && !restored_for_event.swap(true, Ordering::SeqCst)
         {
-            let _ = parent_for_event.set_enabled(true);
-            let _ = parent_for_event.set_focus();
+            note_failure(
+                "print_parent_not_enabled",
+                parent_for_event.set_enabled(true),
+            );
+            note_failure("print_parent_not_focused", parent_for_event.set_focus());
         }
     });
 
     if let Err(error) = window.set_enabled(false) {
-        let _ = preview.destroy();
+        note_failure("print_preview_not_closed", preview.destroy());
         clear_payload();
         return Err(error.to_string());
     }

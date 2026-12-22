@@ -179,6 +179,8 @@ pub fn service() -> Result<SettingsHostService, String> {
     import_legacy(&document, legacy.ok().flatten())?;
     let bridge = SettingsBridge::new(document, schema()).read_only(hold_back);
     let gate = bridge.subscribe(|_| apply_diagnostics_gate());
-    let _ = DIAGNOSTICS_GATE.set(gate);
+    if DIAGNOSTICS_GATE.set(gate).is_err() {
+        return Err("the settings service is already running".to_string());
+    }
     Ok(SettingsHostService::new(bridge))
 }

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["viewright-dev"]
+members = ["cli", "env", "viewright-dev"]
 
 [package]
 name = "viewright"
@@ -17,6 +17,7 @@ name = "viewright"
 path = "src/main.rs"
 
 [build-dependencies]
+viewright-env = { path = "env" }
 tauri-build = { version = "2", features = [] }
 
 [features]
@@ -44,10 +45,14 @@ tauri-plugin-updater = "2.14.1"
 tauri-plugin-process = "2.4.0"
 # Recent files, pins, view state, tab session, durable settings, explorer, markdown index and assets,
 # document IO commands (the host supplies PathGrants, DocumentBackend and WorkspaceWatcher).
-rightkit-document-workspace = "=0.3.2"
+rightkit-document-workspace = "=0.3.3"
 # The one-time upgrade of the released builds' data folder (`r2_upgrade.rs`).
 rightkit-db = { version = "=0.5.13", default-features = false, features = ["bundled", "statement-cache"] }
-rightkit-roots = "=0.3.3"
+viewright-env = { path = "env" }
+rightkit-roots = "=0.3.4"
+# The local service behind `viewright-cli open` (src/command_service.rs).
+rightkit-agent-tools = { version = "=0.4.9", default-features = false }
+rightkit-daemon = "=0.9.8"
 # The native legal receipt document (`legal_host.rs`); the shell takes `Document` from it but does not re-export it.
 rightkit-app-settings = { version = "=0.4.6", default-features = false }
 # Document format table and encoding-faithful text IO (the DocumentBackend over it is in workspace_host.rs).
@@ -121,3 +126,23 @@ strip = "symbols"
 [patch.crates-io]
 # Shared runtime disables the production WebDriver selector and fixes Windows context ownership.
 tauri-runtime-wry = { git = "https://github.com/bogusyogi/rightkit", tag = "trw-2.12.3-rk1" }
+
+[workspace.lints.rust]
+unused_must_use = "deny"
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+allow_attributes = "deny"
+let_underscore_must_use = "deny"
+let_underscore_future = "deny"
+unused_result_ok = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+disallowed_methods = "deny"
+
+[lints]
+workspace = true

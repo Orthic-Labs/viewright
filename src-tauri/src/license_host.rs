@@ -100,8 +100,7 @@ impl DeviceIdSource for ViewRightDevice {
         }
         let store = license_store(DEVICE_SERVICE).map_err(|_| DeviceIdError)?;
         let id = get_or_create_device(store, DEVICE_ACCOUNT).map_err(|_| DeviceIdError)?;
-        let _ = self.id.set(id.clone());
-        Ok(id)
+        Ok(self.id.get_or_init(|| id).clone())
     }
 
     fn device_id_hash(&self) -> Result<String, DeviceIdError> {
@@ -120,28 +119,6 @@ fn license_dir() -> Result<PathBuf, String> {
     std::fs::create_dir_all(&dir)
         .map_err(|error| format!("could not create the licence folder: {error}"))?;
     Ok(dir)
-}
-
-/// The updater public key from `tauri.conf.json` (`plugins.updater.pubkey`), the same value the
-/// retired renderer updater used. The feed endpoint is not read from the file: it comes from the
-/// Right Suite API contract (`TauriUpdateConfig::right_suite`). Native configuration only; never IPC.
-fn updater_public_key(app: &tauri::AppHandle) -> Result<String, String> {
-    let updater = app
-        .config()
-        .plugins
-        .0
-        .get("updater")
-        .ok_or_else(|| "tauri.conf.json has no plugins.updater section".to_string())?;
-    public_key_from(updater)
-}
-
-fn public_key_from(updater: &serde_json::Value) -> Result<String, String> {
-    updater
-        .get("pubkey")
-        .and_then(|value| value.as_str())
-        .filter(|value| !value.trim().is_empty())
-        .map(str::to_string)
-        .ok_or_else(|| "plugins.updater.pubkey is missing".to_string())
 }
 
 /// The update policy: the contract's hosts for `APP_KEY` and its release-status URL, with the
@@ -187,23 +164,18 @@ fn update_auth_config() -> Result<UpdateAuthConfig, String> {
 }
 
 /// Build the licence client and the update host. Nothing here touches the network or the store.
-// `TauriUpdateConfig::right_suite` is deprecated in rightkit-tauri-shell 0.7.0 in favour of the suite-contract
-// key (`suite`). The switch changes which updater key verifies releases, so it waits for the updater decision
-// (docs/contracts/settings-licensing-update.md G1) instead of riding a lint fix.
-#[allow(deprecated)]
 fn build(app: &tauri::AppHandle) -> Result<(LicenseClient, UpdateHost), String> {
     let client = LicenseClient::new(
         LicenseSetup::configured(client_config(app)?),
         Arc::new(ViewRightDevice::new()),
     )
     .map_err(|error| format!("licence client could not start: {error:?}"))?;
-    let public_key = updater_public_key(app)?;
     let policy = update_policy()?;
     let authority = LicenseAuthority::new(UpdateAuthProvider::new(&client, update_auth_config()?));
     // tauri_plugin_updater is registered before `setup` runs (lib.rs `run`), as the transport needs.
     let transport = TauriUpdateTransport::new(
         app.clone(),
-        TauriUpdateConfig::right_suite(APP_KEY, &public_key, UPDATE_TIMEOUT)
+        TauriUpdateConfig::suite(APP_KEY, UPDATE_TIMEOUT)
             .map_err(|error| format!("update transport configuration refused: {error}"))?,
     )
     .map_err(|error| format!("update transport could not start: {error:?}"))?;

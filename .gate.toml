@@ -1,0 +1,8 @@
+# ViewRight: exceptions to the gate's native discovery.
+
+[workspace.src-tauri]
+# tauri.conf.json bundles `viewright-cli`, which the release tool builds and stages first.
+clear_tauri_bundle = true
+
+[workspace.viewright-dev]
+clear_tauri_bundle = true

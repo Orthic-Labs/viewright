@@ -1,20 +1,12 @@
 {
   "app": "viewright",
   "profile": "desktop",
-  "notApplicable": {
-    "M3": {
-      "reason": "ViewRight has no supervised app engine or restart-surviving app jobs. Document work stays local, and rightkit-ocr owns its worker.",
-      "issue": "bogusyogi/rightkit#1140",
-      "expires": "2026-11-30"
-    },
-    "M7": {
-      "reason": "ViewRight has no product local service. rightkit-daemon supplies roots under M6, the shell owns single-instance handoff, and opt-in control belongs to rightkit-qa.",
-      "issue": "bogusyogi/rightkit#1140",
-      "expires": "2026-11-30"
-    }
-  },
   "M22": {
-    "role": "absent",
-    "entrypoints": []
+    "role": "host",
+    "entrypoints": [
+      "src-tauri/cli/src/main.rs#main",
+      "src-tauri/cli/src/contract.rs#contract",
+      "src-tauri/src/command_service.rs#start"
+    ]
   }
 }

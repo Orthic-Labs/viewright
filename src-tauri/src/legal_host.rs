@@ -98,3 +98,9 @@ pub fn service() -> Result<LegalReceiptService, String> {
             .with_legacy_import(legacy_record),
     )
 }
+
+/// Whether the terms this build ships have been accepted on this computer.
+pub fn accepted() -> Result<bool, String> {
+    let record = service()?.read().map_err(|error| error.to_string())?;
+    Ok(record.is_some())
+}

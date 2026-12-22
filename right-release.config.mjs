@@ -1,8 +1,7 @@
-import { readFileSync } from "node:fs";
 import path from "node:path";
 
-const packageJson = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
-const version = packageJson.version;
+// Kept equal to package.json by scripts/check-release-truth.mjs.
+const version = "0.1.165";
 const macDmg = `ViewRight_${version}_universal.dmg`;
 // winPackage builds with an explicit --target (rightkit#345), so output lands under target/<triple>/release.
 const windowsRawExe = "src-tauri/target/x86_64-pc-windows-msvc/release/viewright.exe";
@@ -70,6 +69,8 @@ export default {
       "src-tauri/build.rs",
       "src-tauri/Info.plist",
       "src-tauri/src/**",
+      "src-tauri/cli/**",
+      "src-tauri/env/**",
       "src-tauri/crates/**",
       "src-tauri/migrations/**",
       "src-tauri/capabilities/**",
@@ -156,12 +157,21 @@ export default {
       { name: "checkout-http", node: "scripts/qa-functions-consolidation.mjs" },
     ],
   },
+  // `viewright-cli` ships beside the app in both installers (docs/contracts/cli-contract.md).
+  sidecars: {
+    sidecars: [{ kind: "cargo-bin", package: "viewright-cli", manifestPath: "src-tauri/Cargo.toml" }],
+  },
   targets: {
     mac: {
+      externalBin: { names: ["viewright-cli"] },
       signed: true,
       signingContract: "macos-developer-id-notarized-portable-v1",
       // rightkit#345: tauri build (universal) -> sign -> notarize+staple the .app -> branded DMG -> sign -> notarize.
-      macPackage: { updater: true, cargoTargetRoot: true },
+      macPackage: {
+        updater: true,
+        cargoTargetRoot: true,
+        stageSidecars: { config: "right-release.config.mjs" },
+      },
       sign: { prePackageFiles: [macApp] },
       notarize: { app: macApp, file: macDmg, profile: "apple-dev-notary" },
       // Branding formerly read from tauri.macos.conf.json bundle.macOS.dmg by build-mac-notarized.sh.
@@ -202,6 +212,10 @@ export default {
       },
     },
     win: {
+      externalBin: {
+        names: ["viewright-cli"],
+        stage: { cmd: "right-release", args: ["stage-sidecar", "--config", "right-release.config.mjs"] },
+      },
       preflight: { files: ["src-tauri/windows/installer.nsi"] },
       signed: true,
       signingContract: "windows-raw-exe-authenticode-before-nsis-v1",

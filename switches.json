@@ -141,8 +141,8 @@
   ],
   "dynamicReads": [
     {
-      "file": "src-tauri/src/webview2_env.rs",
-      "reason": "Windows only. Reads WEBVIEW2_DEFAULT_BACKGROUND_COLOR and WEBVIEW2_USER_DATA_FOLDER through constants: the first so a launcher's colour is kept, the second so a launcher-chosen WebView2 profile folder is not overwritten (both are WebView2's own variables). Removed when rightkit-tauri-shell ProfileEnv owns the background colour and the keep-existing folder mode (bogusyogi/rightkit#1052)."
+      "file": "src-tauri/env/src/lib.rs",
+      "reason": "The app's one environment reader. Every caller passes a literal name; ViewRight's own names are listed under switches."
     }
   ]
 }
