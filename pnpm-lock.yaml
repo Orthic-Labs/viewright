@@ -241,11 +241,11 @@ importers:
         specifier: 0.4.10
         version: 0.4.10(react@19.3.1)
       '@rightkit/document-core':
-        specifier: 0.3.1
-        version: 0.3.1(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.3.2
+        version: 0.3.2(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/document-workspace':
-        specifier: 0.3.1
-        version: 0.3.1(@rightkit/app-update@0.4.10(react@19.3.1))(@rightkit/legal-ui@0.4.2(react@19.3.1))(@rightkit/license@0.3.6(react@19.3.1))(@rightkit/logs@0.1.9)(@rightkit/release@0.6.120-rc.19)(@rightkit/theme@0.3.5)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(fabric@7.4.0)(react-dom@19.3.1(react@19.3.1))(react-image-crop@11.1.2(react@19.3.1))(react@19.3.1)
+        specifier: 0.3.2
+        version: 0.3.2(@rightkit/app-update@0.4.10(react@19.3.1))(@rightkit/legal-ui@0.4.2(react@19.3.1))(@rightkit/license@0.3.6(react@19.3.1))(@rightkit/logs@0.1.9)(@rightkit/release@0.6.120-rc.19)(@rightkit/theme@0.3.5)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(fabric@7.4.0)(react-dom@19.3.1(react@19.3.1))(react-image-crop@11.1.2(react@19.3.1))(react@19.3.1)
       '@rightkit/docx-editor':
         specifier: 0.2.1
         version: 0.2.1(@rightkit/app-update@0.4.10(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1431,14 +1431,14 @@ packages:
     peerDependencies:
       react: '>=18 <21'
 
-  '@rightkit/document-core@0.3.1':
-    resolution: {integrity: sha512-DcSpDS97fVjNMeCV78Daws7nMknX/DvkKKkTbgbYVxiD+R37EX9IwY1KBwl3/vVpewght4Lw6YHDxDiuAHy6Ug==}
+  '@rightkit/document-core@0.3.2':
+    resolution: {integrity: sha512-ElSDbO7DhzkIjCqout5Rer5l6WEPUAmfOwUEM3+XslUQ+cTywyOlABU8NpR1bhn9RYubjU+rbnJr58+/KyzuJA==}
     peerDependencies:
       react: '>=18 <21'
       react-dom: '>=18 <21'
 
-  '@rightkit/document-workspace@0.3.1':
-    resolution: {integrity: sha512-8YGTKHix/eXZA8il5SZZuziT+OiMoySl2UUHfcRGJaAMT4Ivd5i4IsoNZiVr/zYBBOR0qmcj9O6W54nZThgqjg==}
+  '@rightkit/document-workspace@0.3.2':
+    resolution: {integrity: sha512-+MP+bkxbnhKGjxN4xAz2AT8QTYhmVLgH+OmER6E1IA4ZrNk8urdszlUw9dzTBSE+oTmEFnLCrmMvCO/B6/FSsA==}
     peerDependencies:
       react: '>=18 <21'
       react-dom: '>=18 <21'
@@ -5070,7 +5070,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@rightkit/document-core@0.3.1(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@rightkit/document-core@0.3.2(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@phosphor-icons/react': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/license': 0.3.6(react@19.3.1)
@@ -5089,7 +5089,7 @@ snapshots:
       - '@rightkit/app-update'
       - '@tauri-apps/plugin-os'
 
-  '@rightkit/document-workspace@0.3.1(@rightkit/app-update@0.4.10(react@19.3.1))(@rightkit/legal-ui@0.4.2(react@19.3.1))(@rightkit/license@0.3.6(react@19.3.1))(@rightkit/logs@0.1.9)(@rightkit/release@0.6.120-rc.19)(@rightkit/theme@0.3.5)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(fabric@7.4.0)(react-dom@19.3.1(react@19.3.1))(react-image-crop@11.1.2(react@19.3.1))(react@19.3.1)':
+  '@rightkit/document-workspace@0.3.2(@rightkit/app-update@0.4.10(react@19.3.1))(@rightkit/legal-ui@0.4.2(react@19.3.1))(@rightkit/license@0.3.6(react@19.3.1))(@rightkit/logs@0.1.9)(@rightkit/release@0.6.120-rc.19)(@rightkit/theme@0.3.5)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(fabric@7.4.0)(react-dom@19.3.1(react@19.3.1))(react-image-crop@11.1.2(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@codemirror/autocomplete': 6.20.4
       '@codemirror/commands': 6.11.1
@@ -5104,7 +5104,7 @@ snapshots:
       '@codemirror/view': 6.43.15
       '@lezer/highlight': 1.2.5
       '@phosphor-icons/react': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@rightkit/document-core': 0.3.1(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/document-core': 0.3.2(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/docx-editor': 0.2.1(@rightkit/app-update@0.4.10(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/html-editor': 0.3.0(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/legal': 0.6.4(@rightkit/release@0.6.120-rc.19)
@@ -5141,7 +5141,7 @@ snapshots:
       '@eigenpal/docx-editor-core': 1.9.0(prosemirror-commands@1.7.2)(prosemirror-dropcursor@1.8.4)(prosemirror-history@1.5.1)(prosemirror-keymap@1.2.3)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-tables@1.8.5)(prosemirror-transform@1.12.4)(prosemirror-view@1.42.8)
       '@eigenpal/docx-editor-react': file:vendor/docx-editor/packages/react(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(prosemirror-commands@1.7.2)(prosemirror-dropcursor@1.8.4)(prosemirror-history@1.5.1)(prosemirror-keymap@1.2.3)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-tables@1.8.5)(prosemirror-transform@1.12.4)(prosemirror-view@1.42.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@phosphor-icons/react': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@rightkit/document-core': 0.3.1(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/document-core': 0.3.2(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/platform-ui': 0.4.6(react@19.3.1)
       '@rightkit/theme': 0.3.5
       jszip: 3.10.2
@@ -5166,7 +5166,7 @@ snapshots:
     dependencies:
       '@codemirror/view': 6.43.15
       '@phosphor-icons/react': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@rightkit/document-core': 0.3.1(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/document-core': 0.3.2(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/platform-ui': 0.4.6(react@19.3.1)
       '@rightkit/react-shell': 0.9.0(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       dompurify: 3.4.18
@@ -5209,7 +5209,7 @@ snapshots:
       '@mdx-js/mdx': 3.1.1
       '@phosphor-icons/react': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/doc-render': 0.2.2(react@19.3.1)
-      '@rightkit/document-core': 0.3.1(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/document-core': 0.3.2(@rightkit/app-update@0.4.10(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/platform-ui': 0.4.6(react@19.3.1)
       '@rightkit/react-shell': 0.9.0(@rightkit/platform-ui@0.4.6(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tauri-apps/api': 2.12.4
