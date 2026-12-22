@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { configureDocumentWorkspace, configureLegal } from "@rightkit/document-workspace";
+import appIcon from "../src-tauri/icons/128x128.png";
 import legalManifest from "../legal/legal-manifest.json";
 import legalContract from "./generated/legal-contract.json";
 import { AboutSection } from "./settings/sections/AboutSection";
@@ -12,6 +13,7 @@ export function configureViewRight(): void {
     appName: "ViewRight",
     id: "viewright",
     appVersion: APP_VERSION,
+    appIconUrl: appIcon,
     supportEmail: "hello@viewright.cc",
     firstRun: {
       // The gate is its own fixed window, whatever size the workspace was last left at.

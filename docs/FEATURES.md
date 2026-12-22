@@ -176,6 +176,8 @@ Built:
 - two-phase Save/Save As: candidate composition, structural + expected-text verification, then
   atomic commit; failure before commit writes nothing
 - FreeText, Ink, Highlight, & Stamp annotations
+- redaction removes the content under each marked area & saves a checked new copy; the open file is
+  never written
 - FreeText size control
 - browser QA coverage (no native app needed): annotation editing + two-phase Save/Save As is
   exercised end to end in the headless `qa:functional:browser` harness against a deterministic

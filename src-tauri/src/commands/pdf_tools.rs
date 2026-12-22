@@ -3,8 +3,8 @@
 //! Each prepare command follows `prepare_pdf_save`: the path is authorised through `PathBroker`
 //! before any work, the file is read and its digest checked against what the webview edited, the
 //! work runs on the blocking pool, and the candidate is staged under a single-use token. Nothing
-//! here writes to disk. The write is `commit_pdf_save`, and a split is marked new-file-only so its
-//! commit can never replace the file it was cut from.
+//! here writes to disk. The write is `commit_pdf_save`, and a split or a redaction is marked
+//! new-file-only so its commit can never replace the file it was made from.
 //!
 //! Every failure is a [`ToolFailure`] with a stable `code` and a plain `message`.
 
@@ -329,6 +329,9 @@ pub async fn pdf_redact_prepare_save(
                 report.pages.clone(),
                 Vec::new(),
             )?;
+            if !tokens.restrict_to_new_file(&meta.token) {
+                return Err(PdfEditError::WriteConflict.into());
+            }
             Ok(staged(meta, report))
         },
     )
