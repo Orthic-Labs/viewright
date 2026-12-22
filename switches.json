@@ -83,6 +83,14 @@
       "note": "Maintainer or QA script; not part of the bundle. Base URL the live-commerce route check probes."
     },
     {
+      "name": "CARGO_TARGET_DIR",
+      "class": "S6",
+      "channel": "env",
+      "valueType": "enum",
+      "anchor": "scripts/check-mac-file-associations.mjs:249",
+      "note": "Build output folder, set by the build tool. Read by the macOS file-association check and right-qa.config.mjs to find a built app; neither is part of the bundle."
+    },
+    {
       "name": "VIEWRIGHT_BUILT_APP",
       "class": "S6",
       "channel": "env",

@@ -63,7 +63,7 @@ Another session already pushed these port commits to origin/main:
 
 ## Update 2026-11-03 (BLOCKED-PUBLISH re-check)
 - Still unpublished: `@rightkit/document-workspace`, `@rightkit/html-editor`, `@rightkit/markdown-editor`.
-- `@rightkit/document-core` 0.1.0 and `@rightkit/docx-editor` 0.1.0: published; swap prepared in `docs/port/migrate-document-core.mjs`, held until an install and compile are verified. RightKit confirmed (cloud agent, via the Orchestrator): packages are newer, the app copy is the older source; keep the app's diagnostics (alias until `configureDiagnostics` ships in document-core 0.1.1); keep the vendored eigenpal react override.
+- `@rightkit/document-core` 0.1.0 and `@rightkit/docx-editor` 0.1.0: published. The 2026-12 cutover replaces the app copies directly (the earlier swap script is removed). RightKit confirmed (cloud agent, via the Orchestrator): packages are newer, the app copy is the older source; keep the app's diagnostics (alias until `configureDiagnostics` ships in document-core 0.1.1); keep the vendored eigenpal react override.
 - NEW ask (MISSING-EXTRACT): `rightkit-bench` 0.1.0 holds timing, sqlite plan probes and article scoring only. ViewRight's PDF perf bench (`src-tauri/src/pdf_bench.rs`, 255 lines of PDF stream and range counters plus the macOS foreground helper) and the association/PDF bench matrices in `scripts/` are not in it. Add them, or declare them app exceptions.
 
 ## URGENT ask 2026-11-03 (found by reading, no compile): rightkit-document-workspace 0.1.1 lacks `pub mod markdown_index`
