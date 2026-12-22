@@ -9,12 +9,10 @@
   "packageManager": "pnpm@12.29.0",
   "type": "module",
   "scripts": {
-    "dev": "rightkit-host-gate --to dev --platform win",
-    "build": "rightkit-host-gate --to compile",
+    "build": "gate build . --workspace src-tauri",
     "test": "vitest run --passWithNoTests",
-    "package": "rightkit-host-gate --to package --platform win",
-    "qualify": "rightkit-host-gate --to qualify --platform win",
-    "release": "rightkit-host-gate --to release --platform win"
+    "package": "right-release package --platform win",
+    "package:mac": "right-release package --platform mac"
   },
   "dependencies": {
     "@codemirror/autocomplete": "6.20.4",
