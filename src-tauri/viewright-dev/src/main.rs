@@ -1,5 +1,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod window_checks;
+
 use rightkit_control::OwnerSession;
 use rightkit_qa_host::{enter, Launch, QaApp};
 use rightkit_tauri_shell::SingleInstanceGuard;
@@ -77,7 +79,16 @@ struct DevEntry {
 impl StartupExtension for DevEntry {
     fn attach(&self, builder: Builder) -> Builder {
         match self.session {
-            Some(_) => builder.plugin(rightkit_control::builder("viewright").build()),
+            Some(_) => builder.plugin(
+                rightkit_control::builder("viewright")
+                    .product_command("viewright.window_buttons", |app, _args| {
+                        window_checks::buttons(app)
+                    })
+                    .product_command("viewright.window_commands", |app, _args| {
+                        window_checks::commands(app)
+                    })
+                    .build(),
+            ),
             None => builder,
         }
     }

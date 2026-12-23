@@ -6570,6 +6570,7 @@ dependencies = [
  "rightkit-control",
  "rightkit-qa-host",
  "rightkit-tauri-shell",
+ "serde_json",
  "tauri",
  "viewright",
  "viewright-env",

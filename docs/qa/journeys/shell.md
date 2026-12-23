@@ -38,8 +38,10 @@ Setup: make the scratch folder inside your Home folder, so the sidebar's Home lo
 | 14 (Mac only) | Take a screenshot and note where the close, minimise and zoom buttons are. Click `aside[data-vr-sidebar="expanded"] button[aria-label="Collapse sidebar"]`. If the sidebar is still expanded after 8 seconds, click again, up to three clicks. | `aside[data-vr-sidebar="rail"]` is present. Within 10 seconds `.vr-tabstrip-lead-lights` is present. A new screenshot shows the three buttons in the same place, with the same size. |
 | 15 (Mac only) | Click `aside[data-vr-sidebar="rail"] button[aria-label^="Show sidebar"]` (up to three clicks, 8 seconds each). | `aside[data-vr-sidebar="expanded"]` is present. Within 10 seconds `.vr-tabstrip-lead-lights` is absent. The three buttons are where they were in the first screenshot. |
 | 16 | Maximise the window, then restore it: double-click an empty part of the top bar, then do it again (Windows: click the maximise button, then click it again). Wait up to 30 seconds after each. | The window maximises, then returns to its earlier size and place. |
+| 17 (Mac only) | Run `right-ctl viewright command viewright.window_buttons` before step 14, after the sidebar is collapsed in step 14, and after it is expanded in step 15. | Each answer lists three `buttons`. In all three answers `x`, `y`, `width` and `height` of each button are the same to within 0.5. |
+| 18 | Run `right-ctl viewright command viewright.window_commands`. | `toggleMaximize` is `["ok", "ok"]`. `coreMinimize` starts with `refused:`. The window has its earlier size and place. |
 
-If a screenshot does not show the window buttons, record the button positions in steps 14 and 15 as not run.
+Steps 17 and 18 have not been run in the app yet. If a screenshot does not show the window buttons, step 17 decides steps 14 and 15.
 
 ## Also check by eye
 
@@ -48,7 +50,4 @@ If a screenshot does not show the window buttons, record the button positions in
 
 ## Not observable from outside
 
-- Window buttons (Mac): exact frames, to within 0.5 point, before collapse, collapsed and after expand. Only what a screenshot shows is judged.
-- Paste (Mac), from a private named pasteboard, never the general clipboard: a staged file gives kind `files` with that one path; a staged image gives kind `image` with a temporary PNG file; an empty pasteboard gives kind `empty`; the names `Apple CFPasteboard general`, `apple cfpasteboard drag` and the empty name are refused, both for pasting and for staging.
-- The window's maximise toggle command resolving, twice; step 16 sees only the window.
-- The core window minimize command being denied to the page.
+- Paste (Mac), from a private named pasteboard, never the general clipboard: a staged file gives kind `files` with that one path; a staged image gives kind `image` with a temporary PNG file; an empty pasteboard gives kind `empty`; the names `Apple CFPasteboard general`, `apple cfpasteboard drag` and the empty name are refused, both for pasting and for staging. The control door never exposes paste, so RightKit tests this in its shell package (`tests/private_board.rs`).
