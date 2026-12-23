@@ -12,9 +12,6 @@ pub mod logs;
 mod markdown_remote_images;
 mod native_menu;
 mod native_pdf;
-mod ocr_backend;
-#[cfg(target_os = "macos")]
-mod ocr_worker;
 mod path_broker;
 mod preview_protocol;
 #[cfg(not(feature = "qa-native"))]
@@ -54,8 +51,12 @@ const WEBDRIVER_CAPABILITY: &str =
 /// The worker is intentionally a private CLI protocol used by the macOS command bridge.
 #[cfg(target_os = "macos")]
 pub fn run_ocr_worker_if_requested() -> bool {
-    ocr_worker::run_if_requested()
+    rightkit_ocr::worker::run_if_requested(OCR_WORKER_ARG)
 }
+
+/// The private argv switch that selects the OCR worker.
+#[cfg(target_os = "macos")]
+pub(crate) const OCR_WORKER_ARG: &str = "--viewright-ocr-worker";
 
 /// Single-instance forwarding is on for every build except the automation builds.
 #[cfg(any(feature = "qa-native", feature = "dev-native"))]
@@ -500,7 +501,7 @@ fn run_with(extension: &dyn startup::StartupExtension) {
                 command_service::start(app.handle());
             }
             // Pre-warm the macOS font cache on a background thread.
-            commands::warm_font_cache();
+            rightkit_pdf::font::warm_shared_catalog();
             Ok(())
         })
         // Tauri v2 delivers OS file drops for a config-created WebviewWindow as a WindowEvent (NOT a
