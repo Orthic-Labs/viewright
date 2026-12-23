@@ -29,7 +29,7 @@ for (const r of JSON.parse(requestsJSON)) {
 type latestRequest struct {
 	Method  string            `json:"method"`
 	Query   string            `json:"query,omitempty"`
-	Headers map[string]string `json:"headers"`
+	Headers map[string]string `json:"headers,omitempty"`
 }
 
 type latestCall struct {
