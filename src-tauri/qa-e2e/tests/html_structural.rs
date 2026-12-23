@@ -35,12 +35,8 @@ const FAIL: Fail = Fail {
     state_js: Some(
         r#"return JSON.stringify({tabs: [...document.querySelectorAll('[data-vr-tab-path]')].map(t => t.getAttribute('data-vr-tab-path') + (t.getAttribute('aria-selected') === 'true' ? ' (active)' : '')), safe: !!document.querySelector('[data-vr-pane-state="active"] iframe[title="HTML preview"]'), alerts: [...document.querySelectorAll('[role="alert"]')].map(a => a.textContent.slice(0, 160))})"#,
     ),
+    visual_env: VISUAL_ENV,
 };
-
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    FAIL.fail(ctl, ws, sc, what, detail)
-}
-
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
 } else {
@@ -51,7 +47,6 @@ const MOD: &str = if cfg!(windows) { "ctrl" } else { "cmd" };
 
 const INTERACTIVE_FRAME: &str =
     "[data-vr-pane-state=\"active\"] iframe[title=\"Interactive HTML preview\"]";
-const SAFE_FRAME: &str = "[data-vr-pane-state=\"active\"] iframe[title=\"HTML preview\"]";
 const SCRIPTS_SWITCH: &str = "button[role=\"switch\"][aria-label^=\"Scripts o\"]";
 
 const TABLE_HTML: &str = "<!doctype html><html><head><title>Table journey</title></head><body>\
@@ -88,67 +83,15 @@ fn safe_has(text: &str) -> String {
     )
 }
 
-/// JS (function body): the parent-viewport centre of `selector` in the Safe frame, or null.
-fn frame_point_js(selector: &str) -> String {
-    format!(
-        "return (() => {{ try {{ const f = document.querySelector({frame}); \
-         const el = f?.contentDocument?.querySelector({sel}); if (!el) return null; \
-         const fr = f.getBoundingClientRect(); const r = el.getBoundingClientRect(); \
-         if (r.width <= 0 || r.height <= 0) return null; \
-         return [fr.left + r.left + r.width / 2, fr.top + r.top + r.height / 2]; }} \
-         catch (e) {{ return null; }} }})()",
-        frame = json!(SAFE_FRAME),
-        sel = json!(selector),
-    )
-}
-
-/// JS (function body): the parent-viewport centre of `selector`, looked up in the parent document
-/// first and then in the Safe frame document, or null.
-fn any_point_js(selector: &str) -> String {
-    format!(
-        "return (() => {{ try {{ const el = document.querySelector({sel}); \
-         if (el) {{ const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }} \
-         const f = document.querySelector({frame}); const inner = f?.contentDocument?.querySelector({sel}); if (!inner) return null; \
-         const fr = f.getBoundingClientRect(); const r = inner.getBoundingClientRect(); \
-         return [fr.left + r.left + r.width / 2, fr.top + r.top + r.height / 2]; }} \
-         catch (e) {{ return null; }} }})()",
-        sel = json!(selector),
-        frame = json!(SAFE_FRAME),
-    )
-}
-
-/// JS (function body): sets the value of the `selector` input (parent document first, then the Safe
-/// frame) through the native setter and fires `input`, so React's onChange runs as for a user edit.
-fn set_any_input_js(selector: &str, value: &str) -> String {
-    format!(
-        "return (() => {{ try {{ const el = document.querySelector({sel}) ?? document.querySelector({frame})?.contentDocument?.querySelector({sel}); \
-         if (!el) return false; const w = el.ownerDocument.defaultView; \
-         Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(el, {val}); \
-         el.dispatchEvent(new w.Event('input', {{bubbles: true}})); return true; }} catch (e) {{ return false; }} }})()",
-        sel = json!(selector),
-        frame = json!(SAFE_FRAME),
-        val = json!(value),
-    )
-}
-
-/// JS (function body): truthy while `selector` exists in the parent document or the Safe frame.
-fn any_exists_js(selector: &str) -> String {
-    format!(
-        "return (() => {{ try {{ return !!document.querySelector({sel}) || !!document.querySelector({frame})?.contentDocument?.querySelector({sel}); }} catch (e) {{ return false; }} }})()",
-        sel = json!(selector),
-        frame = json!(SAFE_FRAME),
-    )
-}
-
 /// Moves the scripts switch to Safe (scripts off) with a real click and waits for the Safe frame.
 fn set_safe(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, page: &str) {
     let off = "return document.querySelector('button[role=\"switch\"][aria-label^=\"Scripts o\"]')?.getAttribute('aria-checked') === 'false'";
     if ctl.eval(off).unwrap_or_default() != json!(true) {
         ctl.click_until(SCRIPTS_SWITCH, off, 3, Duration::from_secs(8))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, "scripts switch click", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "scripts switch click", &e.0));
     }
     ctl.wait_eval(&safe_has(page), Duration::from_secs(60))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "Safe frame shows the page", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "Safe frame shows the page", &e.0));
 }
 
 /// Double-clicks `selector` in the Safe frame until the rich draft opens.
@@ -156,14 +99,14 @@ fn open_draft(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, selector: &str) {
     for _ in 0..3 {
         let point = ctl
             .wait_eval(&frame_point_js(selector), Duration::from_secs(20))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("locate {selector}"), &e.0));
+            .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("locate {selector}"), &e.0));
         ctl.click(
             point[0].as_f64().unwrap_or(0.0),
             point[1].as_f64().unwrap_or(0.0),
             "left",
             2,
         )
-        .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("double click {selector}"), &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("double click {selector}"), &e.0));
         if ctl
             .wait_eval(&draft_open_js(), Duration::from_secs(8))
             .is_ok()
@@ -171,40 +114,13 @@ fn open_draft(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, selector: &str) {
             return;
         }
     }
-    fail(
+    FAIL.fail(
         ctl,
         ws,
         sc,
         "rich draft opens",
         &format!("no editor for {selector} after three double clicks"),
     );
-}
-
-/// Clicks `selector` (parent document or Safe frame) until `done` is truthy.
-fn click_any_until(
-    ctl: &Control,
-    ws: &QaWorkspace,
-    sc: &Scenario,
-    what: &str,
-    selector: &str,
-    done: &str,
-) {
-    for _ in 0..3 {
-        let point = ctl
-            .wait_eval(&any_point_js(selector), Duration::from_secs(20))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("locate {what}"), &e.0));
-        ctl.click(
-            point[0].as_f64().unwrap_or(0.0),
-            point[1].as_f64().unwrap_or(0.0),
-            "left",
-            1,
-        )
-        .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("click {what}"), &e.0));
-        if ctl.wait_eval(done, Duration::from_secs(8)).is_ok() {
-            return;
-        }
-    }
-    fail(ctl, ws, sc, what, "state never reached after three clicks");
 }
 
 /// Commits the open draft with Done, then saves with the app's own shortcut and returns the file
@@ -218,7 +134,7 @@ fn done_and_save(
     ready: impl Fn(&str) -> bool,
 ) -> String {
     click_any_until(
-        ctl,
+        &FAIL, ctl,
         ws,
         sc,
         "Done",
@@ -229,7 +145,7 @@ fn done_and_save(
         ),
     );
     ctl.key(&format!("{MOD}+s"))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "save shortcut", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "save shortcut", &e.0));
     let deadline = std::time::Instant::now() + Duration::from_secs(60);
     loop {
         let text = std::fs::read_to_string(path).unwrap_or_default();
@@ -237,7 +153,7 @@ fn done_and_save(
             return text;
         }
         if std::time::Instant::now() > deadline {
-            fail(ctl, ws, sc, what, &text);
+            FAIL.fail(ctl, ws, sc, what, &text);
         }
         std::thread::sleep(Duration::from_millis(250));
     }
@@ -256,7 +172,7 @@ fn launch(sc: &Scenario, files: &[(&str, &[u8])]) -> (QaWorkspace, std::path::Pa
         &active_tab_ends_with("/docs/page.html"),
         Duration::from_secs(90),
     )
-    .unwrap_or_else(|e| fail(&ctl, &ws, sc, "page.html tab selected", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "page.html tab selected", &e.0));
     ctl.wait_eval(
         &format!(
             "return !!document.querySelector({})",
@@ -264,7 +180,7 @@ fn launch(sc: &Scenario, files: &[(&str, &[u8])]) -> (QaWorkspace, std::path::Pa
         ),
         Duration::from_secs(60),
     )
-    .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Interactive preview frame mounted", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Interactive preview frame mounted", &e.0));
     (ws, page, ctl)
 }
 
@@ -318,13 +234,13 @@ fn table_add_column(h: &Harness) {
 
             let (before, after) = outside_of(TABLE_HTML, "table");
             if !saved.starts_with(&before) || !saved.ends_with(&after) {
-                fail(&ctl, &ws, sc, "text outside the table is unchanged", &saved);
+                FAIL.fail(&ctl, &ws, sc, "text outside the table is unchanged", &saved);
             }
             if saved.matches("<tr").count() != 2
                 || !saved.contains("apple")
                 || !saved.contains("Tail paragraph")
             {
-                fail(&ctl, &ws, sc, "two rows and the cell text are kept", &saved);
+                FAIL.fail(&ctl, &ws, sc, "two rows and the cell text are kept", &saved);
             }
             let _ = ctl.stop();
         },
@@ -363,11 +279,11 @@ fn list_insert(h: &Harness) {
 
             let (before, after) = outside_of(LIST_HTML, "ul");
             if !saved.starts_with(&before) || !saved.ends_with(&after) {
-                fail(&ctl, &ws, sc, "text outside the list is unchanged", &saved);
+                FAIL.fail(&ctl, &ws, sc, "text outside the list is unchanged", &saved);
             }
             match (saved.find("Alpha item"), saved.find("Beta item")) {
                 (Some(a), Some(b)) if a < b => {}
-                _ => fail(
+                _ => FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -412,7 +328,7 @@ fn image_replace(h: &Harness) {
                 &set_any_input_js("[aria-label=\"Image URL\"]", "new.png"),
                 Duration::from_secs(5),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "type the new image URL", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "type the new image URL", &e.0));
             click_any_until(
                 &ctl,
                 &ws,
@@ -434,7 +350,7 @@ fn image_replace(h: &Harness) {
                 |t| t == expected.as_str(),
             );
             if saved != expected {
-                fail(&ctl, &ws, sc, "only the src value changed on disk", &saved);
+                FAIL.fail(&ctl, &ws, sc, "only the src value changed on disk", &saved);
             }
             let _ = ctl.stop();
         },

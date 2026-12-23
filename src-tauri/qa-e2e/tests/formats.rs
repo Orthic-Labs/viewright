@@ -30,12 +30,8 @@ const FAIL: Fail = Fail {
     state_js: Some(
         r#"return JSON.stringify({tabs: [...document.querySelectorAll('[data-vr-tab-path]')].map(t => t.getAttribute('data-vr-tab-path') + (t.getAttribute('aria-selected') === 'true' ? ' (active)' : '')), dirty: !!document.querySelector('[data-vr-tab-dirty-indicator]'), alerts: [...document.querySelectorAll('[role="alert"]')].map(a => a.textContent.slice(0, 160)), activePane: document.querySelector('[data-vr-pane-state="active"]')?.getAttribute('data-vr-document-path') ?? null, cmLines: document.querySelectorAll('[data-vr-pane-state="active"] .cm-line').length, gate: !!document.querySelector('.rk-legal-gate')})"#,
     ),
+    visual_env: VISUAL_ENV,
 };
-
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    FAIL.fail(ctl, ws, sc, what, detail)
-}
-
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
 } else {
@@ -100,9 +96,9 @@ fn open_from_sidebar(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, name: &str)
 fn assert_no_alert(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, after: &str) {
     let alerts = ctl
         .eval("return [...document.querySelectorAll('[role=\"alert\"]')].map((a) => a.textContent.trim().slice(0, 160))")
-        .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("read alerts after {after}"), &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("read alerts after {after}"), &e.0));
     if alerts.as_array().map(|a| !a.is_empty()).unwrap_or(true) {
-        fail(
+        FAIL.fail(
             ctl,
             ws,
             sc,
@@ -120,7 +116,7 @@ fn type_marker_at_end(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str
         &format!("return !!document.querySelector('{CM_CONTENT}')"),
         Duration::from_secs(30),
     )
-    .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("{what}: source editor mounted"), &e.0));
+    .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("{what}: source editor mounted"), &e.0));
     let caret = format!(
         "return (() => {{ const c = document.querySelector('{CM_CONTENT}'); if (!c) return false; c.focus(); \
          const lines = c.querySelectorAll('.cm-line'); const last = lines[lines.length - 1]; if (!last) return false; \
@@ -132,7 +128,7 @@ fn type_marker_at_end(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str
     // The editor can re-render while it settles, so set the caret until it reports focus and selection.
     ctl.wait_eval(&caret, Duration::from_secs(15))
         .unwrap_or_else(|e| {
-            fail(
+            FAIL.fail(
                 ctl,
                 ws,
                 sc,
@@ -141,12 +137,12 @@ fn type_marker_at_end(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str
             )
         });
     ctl.type_text(marker)
-        .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("{what}: type marker"), &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("{what}: type marker"), &e.0));
     ctl.wait_eval(
         &format!("return ({CM_TEXT}).includes({})", json!(marker)),
         Duration::from_secs(15),
     )
-    .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("{what}: editor shows marker"), &e.0));
+    .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("{what}: editor shows marker"), &e.0));
 }
 
 /// Saves with the platform shortcut and polls the file on disk (from this process) until it holds
@@ -160,7 +156,7 @@ fn save_and_read_back(
     marker: &str,
 ) -> String {
     ctl.key(&format!("{MOD}+s"))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("{what}: save shortcut"), &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("{what}: save shortcut"), &e.0));
     let deadline = Instant::now() + Duration::from_secs(90);
     loop {
         // A read can fail transiently on Windows while the app is replacing the file.
@@ -170,7 +166,7 @@ fn save_and_read_back(
             }
         }
         if Instant::now() > deadline {
-            fail(
+            FAIL.fail(
                 ctl,
                 ws,
                 sc,
@@ -181,64 +177,21 @@ fn save_and_read_back(
         std::thread::sleep(Duration::from_millis(250));
     }
 }
-
-fn crc32(bytes: &[u8]) -> u32 {
-    let mut crc = 0xffff_ffffu32;
-    for &b in bytes {
-        crc ^= u32::from(b);
-        for _ in 0..8 {
-            crc = if crc & 1 == 1 {
-                (crc >> 1) ^ 0xedb8_8320
-            } else {
-                crc >> 1
-            };
-        }
-    }
-    !crc
-}
-
-/// Writes an 8x8 RGB PNG (stored deflate block, no compression) so no fixture or image crate is needed.
-fn tiny_png() -> Vec<u8> {
-    fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
-        out.extend_from_slice(&(data.len() as u32).to_be_bytes());
-        let mut body = kind.to_vec();
-        body.extend_from_slice(data);
-        out.extend_from_slice(&body);
-        out.extend_from_slice(&crc32(&body).to_be_bytes());
-    }
-    const SIZE: u32 = 8;
-    // Scanlines: filter byte 0 then SIZE RGB pixels, a diagonal gradient so the image is not blank.
-    let mut raw = Vec::new();
-    for y in 0..SIZE {
-        raw.push(0u8);
-        for x in 0..SIZE {
-            raw.extend_from_slice(&[(x * 32) as u8, (y * 32) as u8, 160]);
-        }
-    }
-    let (mut a, mut b) = (1u32, 0u32);
-    for &byte in &raw {
-        a = (a + u32::from(byte)) % 65521;
-        b = (b + a) % 65521;
-    }
-    let mut zlib = vec![0x78, 0x01, 0x01];
-    zlib.extend_from_slice(&(raw.len() as u16).to_le_bytes());
-    zlib.extend_from_slice(&(!(raw.len() as u16)).to_le_bytes());
-    zlib.extend_from_slice(&raw);
-    zlib.extend_from_slice(&((b << 16) | a).to_be_bytes());
-    let mut ihdr = Vec::new();
-    ihdr.extend_from_slice(&SIZE.to_be_bytes());
-    ihdr.extend_from_slice(&SIZE.to_be_bytes());
-    ihdr.extend_from_slice(&[8, 2, 0, 0, 0]); // 8 bit, truecolor, deflate, no filter, no interlace
-    let mut png = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
-    chunk(&mut png, b"IHDR", &ihdr);
-    chunk(&mut png, b"IDAT", &zlib);
-    chunk(&mut png, b"IEND", &[]);
-    png
-}
-
 /// Writes a minimal valid .docx: a ZIP of STORED (method 0) entries in the order given, each with a
 /// local header carrying its real CRC and sizes, then the central directory and end record. Names are
 /// ASCII, so the UTF-8 flag stays 0.
+/// An 8x8 RGB PNG with a diagonal gradient, so the image is not blank.
+fn tiny_png() -> Vec<u8> {
+    const SIZE: u32 = 8;
+    let mut rgb = Vec::new();
+    for y in 0..SIZE {
+        for x in 0..SIZE {
+            rgb.extend_from_slice(&[(x * 32) as u8, (y * 32) as u8, 160]);
+        }
+    }
+    rightkit_qa::media::encode_png_rgb(SIZE, SIZE, &rgb).expect("encode pic.png")
+}
+
 fn tiny_docx() -> Vec<u8> {
     const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
     let parts: [(&str, String); 3] = [
@@ -255,58 +208,8 @@ fn tiny_docx() -> Vec<u8> {
             format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:document xmlns:w=\"{W}\"><w:body><w:p><w:r><w:t>{DOCX_TEXT}</w:t></w:r></w:p><w:sectPr><w:pgSz w:w=\"12240\" w:h=\"15840\"/></w:sectPr></w:body></w:document>"),
         ),
     ];
-    const DOS_DATE: u16 = 0x0021; // 1980-01-01, time 0
-    let mut zip: Vec<u8> = Vec::new();
-    let mut central: Vec<u8> = Vec::new();
-    for (name, body) in &parts {
-        let data = body.as_bytes();
-        let (crc, size, offset) = (crc32(data), data.len() as u32, zip.len() as u32);
-        let name = name.as_bytes();
-        // Local file header.
-        zip.extend_from_slice(&0x0403_4b50u32.to_le_bytes());
-        zip.extend_from_slice(&20u16.to_le_bytes()); // version needed
-        zip.extend_from_slice(&0u16.to_le_bytes()); // flags
-        zip.extend_from_slice(&0u16.to_le_bytes()); // method: stored
-        zip.extend_from_slice(&0u16.to_le_bytes()); // time
-        zip.extend_from_slice(&DOS_DATE.to_le_bytes());
-        zip.extend_from_slice(&crc.to_le_bytes());
-        zip.extend_from_slice(&size.to_le_bytes()); // compressed size
-        zip.extend_from_slice(&size.to_le_bytes()); // uncompressed size
-        zip.extend_from_slice(&(name.len() as u16).to_le_bytes());
-        zip.extend_from_slice(&0u16.to_le_bytes()); // extra length
-        zip.extend_from_slice(name);
-        zip.extend_from_slice(data);
-        // Central directory header for the same entry.
-        central.extend_from_slice(&0x0201_4b50u32.to_le_bytes());
-        central.extend_from_slice(&20u16.to_le_bytes()); // version made by
-        central.extend_from_slice(&20u16.to_le_bytes()); // version needed
-        central.extend_from_slice(&0u16.to_le_bytes()); // flags
-        central.extend_from_slice(&0u16.to_le_bytes()); // method
-        central.extend_from_slice(&0u16.to_le_bytes()); // time
-        central.extend_from_slice(&DOS_DATE.to_le_bytes());
-        central.extend_from_slice(&crc.to_le_bytes());
-        central.extend_from_slice(&size.to_le_bytes());
-        central.extend_from_slice(&size.to_le_bytes());
-        central.extend_from_slice(&(name.len() as u16).to_le_bytes());
-        central.extend_from_slice(&[0u8; 2]); // extra length
-        central.extend_from_slice(&[0u8; 2]); // comment length
-        central.extend_from_slice(&[0u8; 2]); // disk number start
-        central.extend_from_slice(&[0u8; 2]); // internal attributes
-        central.extend_from_slice(&[0u8; 4]); // external attributes
-        central.extend_from_slice(&offset.to_le_bytes());
-        central.extend_from_slice(name);
-    }
-    let (cd_offset, cd_size) = (zip.len() as u32, central.len() as u32);
-    zip.extend_from_slice(&central);
-    // End of central directory record.
-    zip.extend_from_slice(&0x0605_4b50u32.to_le_bytes());
-    zip.extend_from_slice(&[0u8; 4]); // this disk, disk with the central directory
-    zip.extend_from_slice(&(parts.len() as u16).to_le_bytes()); // entries on this disk
-    zip.extend_from_slice(&(parts.len() as u16).to_le_bytes()); // entries in total
-    zip.extend_from_slice(&cd_size.to_le_bytes());
-    zip.extend_from_slice(&cd_offset.to_le_bytes());
-    zip.extend_from_slice(&0u16.to_le_bytes()); // comment length
-    zip
+    let entries: Vec<(&str, &[u8])> = parts.iter().map(|(name, body)| (*name, body.as_bytes())).collect();
+    stored_zip(&entries).expect("stored zip")
 }
 
 fn formats(h: &Harness) {
@@ -333,22 +236,22 @@ fn formats(h: &Harness) {
         // c. Markdown: the launched file is the selected tab; switch to the raw source editor
         // (DocActionBar.tsx:771 aria-label), type a marker line at the end, save, read the file back.
         ctl.wait_eval(&active_tab_ends_with("/docs/edit.md"), Duration::from_secs(90))
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "edit.md tab selected", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "edit.md tab selected", &e.0));
         ctl.click_until(
             "button[aria-label=\"Show raw Markdown source\"]",
             "return document.querySelector('button[aria-label=\"Show raw Markdown source\"]')?.getAttribute('aria-pressed') === 'true'",
             3,
             Duration::from_secs(8),
         )
-        .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Show raw Markdown source", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Show raw Markdown source", &e.0));
         ctl.wait_eval(&format!("return ({CM_TEXT}).includes('first paragraph')"), Duration::from_secs(30))
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "markdown source editor shows the file text", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "markdown source editor shows the file text", &e.0));
         type_marker_at_end(&ctl, &ws, sc, "markdown", MD_MARKER);
         let md_saved = save_and_read_back(&ctl, &ws, sc, "markdown", &md_path, MD_MARKER);
         // Everything except the one inserted marker must be byte-for-byte the original.
         let md_rest = md_saved.replacen(MD_MARKER, "", 1);
         if md_rest != MD_ORIGINAL {
-            fail(&ctl, &ws, sc, "markdown rest of file unchanged", &format!("expected {MD_ORIGINAL:?} after removing the marker, got {md_rest:?} (saved: {md_saved:?})"));
+            FAIL.fail(&ctl, &ws, sc, "markdown rest of file unchanged", &format!("expected {MD_ORIGINAL:?} after removing the marker, got {md_rest:?} (saved: {md_saved:?})"));
         }
         let md_clean = ctl.wait_eval(&format!("return !({DIRTY})"), Duration::from_secs(30)).is_ok();
         sc.note(format!("markdown saved: {md_saved:?}; tab clean after save: {md_clean}"));
@@ -359,12 +262,12 @@ fn formats(h: &Harness) {
         // d. Plain text: open from the sidebar, its text is shown, type a marker, save, read back.
         open_from_sidebar(&ctl, &ws, sc, "note.txt");
         ctl.wait_eval(&format!("return ({CM_TEXT}).includes('plain note text')"), Duration::from_secs(30))
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "note.txt text displayed", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "note.txt text displayed", &e.0));
         type_marker_at_end(&ctl, &ws, sc, "text", TXT_MARKER);
         let txt_saved = save_and_read_back(&ctl, &ws, sc, "text", &txt_path, TXT_MARKER);
         let txt_rest = txt_saved.replacen(TXT_MARKER, "", 1);
         if txt_rest != TXT_ORIGINAL {
-            fail(&ctl, &ws, sc, "text rest of file unchanged", &format!("expected {TXT_ORIGINAL:?} after removing the marker, got {txt_rest:?}"));
+            FAIL.fail(&ctl, &ws, sc, "text rest of file unchanged", &format!("expected {TXT_ORIGINAL:?} after removing the marker, got {txt_rest:?}"));
         }
         let txt_clean = ctl.wait_eval(&format!("return !({DIRTY})"), Duration::from_secs(30)).is_ok();
         sc.note(format!("text saved: {txt_saved:?}; tab clean after save: {txt_clean}"));
@@ -376,10 +279,10 @@ fn formats(h: &Harness) {
         open_from_sidebar(&ctl, &ws, sc, "pic.png");
         let image_ready = format!("return (() => {{ const i = document.querySelector('{IMAGE}'); return !!i && i.complete && i.naturalWidth > 0; }})()");
         ctl.wait_eval(&image_ready, Duration::from_secs(60))
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "pic.png image decoded in the active pane", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "pic.png image decoded in the active pane", &e.0));
         let natural = ctl
             .eval(&format!("return [document.querySelector('{IMAGE}').naturalWidth, document.querySelector('{IMAGE}').naturalHeight]"))
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "read image natural size", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "read image natural size", &e.0));
         sc.note(format!("image natural size: {natural}"));
         assert_no_alert(&ctl, &ws, sc, "image open");
         verified.push(json!({"format": "image", "file": "docs/pic.png", "tabSelected": true, "naturalSize": natural}));
@@ -388,9 +291,9 @@ fn formats(h: &Harness) {
         // paragraph. Opened only, never edited or saved.
         open_from_sidebar(&ctl, &ws, sc, "doc.docx");
         ctl.wait_eval(&format!("return !!document.querySelector('{DOCX_PAGES}')"), Duration::from_secs(90))
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "doc.docx paged editor mounted in the active pane", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "doc.docx paged editor mounted in the active pane", &e.0));
         ctl.wait_eval(&format!("return (document.querySelector('{ACTIVE}')?.textContent ?? '').includes({})", json!(DOCX_TEXT)), Duration::from_secs(60))
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "doc.docx paragraph text shown in the active pane", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "doc.docx paragraph text shown in the active pane", &e.0));
         assert_no_alert(&ctl, &ws, sc, "docx open");
         verified.push(json!({"format": "docx", "file": "docs/doc.docx", "tabSelected": true, "pagedEditorMounted": true,
             "paragraphTextShown": DOCX_TEXT}));
@@ -408,13 +311,13 @@ fn formats(h: &Harness) {
              const s = getSelection(); s.removeAllRanges(); s.addRange(r); return e.contains(s.anchorNode); }})()"
         );
         ctl.wait_eval(&docx_caret, Duration::from_secs(30))
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "docx: caret at end of paragraph", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "docx: caret at end of paragraph", &e.0));
         ctl.type_text(" DOCXSAVED")
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "docx: type marker", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "docx: type marker", &e.0));
         ctl.wait_eval(&format!("return (document.querySelector('{ACTIVE}')?.textContent ?? '').includes('DOCXSAVED')"), Duration::from_secs(15))
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "docx: editor shows marker", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "docx: editor shows marker", &e.0));
         ctl.key(&format!("{MOD}+s"))
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "docx: save shortcut", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "docx: save shortcut", &e.0));
         let docx_deadline = Instant::now() + Duration::from_secs(90);
         let docx_saved = loop {
             if let Ok(bytes) = std::fs::read(&docx_path) {
@@ -423,40 +326,40 @@ fn formats(h: &Harness) {
                 }
             }
             if Instant::now() > docx_deadline {
-                fail(&ctl, &ws, sc, "docx: file on disk changes after save", "doc.docx never changed within 90s");
+                FAIL.fail(&ctl, &ws, sc, "docx: file on disk changes after save", "doc.docx never changed within 90s");
             }
             std::thread::sleep(Duration::from_millis(250));
         };
         let eocd = docx_saved.windows(4).rposition(|w| w == [0x50, 0x4b, 0x05, 0x06]);
         if !docx_saved.starts_with(&[0x50, 0x4b, 0x03, 0x04]) || eocd.is_none() {
-            fail(&ctl, &ws, sc, "docx: saved bytes are a ZIP package", &format!("{} bytes, header {:02x?}", docx_saved.len(), &docx_saved[..docx_saved.len().min(4)]));
+            FAIL.fail(&ctl, &ws, sc, "docx: saved bytes are a ZIP package", &format!("{} bytes, header {:02x?}", docx_saved.len(), &docx_saved[..docx_saved.len().min(4)]));
         }
         ctl.wait_eval(&format!("return !({DIRTY})"), Duration::from_secs(30))
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "docx: tab clean after save", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "docx: tab clean after save", &e.0));
         assert_no_alert(&ctl, &ws, sc, "docx save");
         // Required OOXML part names appear verbatim in the local/central ZIP headers (names are ASCII).
         for part in ["[Content_Types].xml", "_rels/.rels", "word/document.xml"] {
             if !docx_saved.windows(part.len()).any(|w| w == part.as_bytes()) {
-                fail(&ctl, &ws, sc, "docx: saved package has required OOXML part", part);
+                FAIL.fail(&ctl, &ws, sc, "docx: saved package has required OOXML part", part);
             }
         }
         // Reopen: close the tab, open the saved file fresh from the sidebar, and assert the edit is shown.
         ctl.key(&format!("{MOD}+w"))
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "docx: close tab shortcut", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "docx: close tab shortcut", &e.0));
         ctl.wait_eval("return !document.querySelector('[data-vr-tab-path$=\"/docs/doc.docx\"]')", Duration::from_secs(30))
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "docx: tab closed before reopen", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "docx: tab closed before reopen", &e.0));
         open_from_sidebar(&ctl, &ws, sc, "doc.docx");
         ctl.wait_eval(&format!("return !!document.querySelector('{DOCX_PAGES}')"), Duration::from_secs(90))
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "docx reopen: paged editor mounted", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "docx reopen: paged editor mounted", &e.0));
         ctl.wait_eval(&format!("return (document.querySelector('{ACTIVE}')?.textContent ?? '').includes('DOCXSAVED')"), Duration::from_secs(60))
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "docx reopen: saved edit present", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "docx reopen: saved edit present", &e.0));
         assert_no_alert(&ctl, &ws, sc, "docx reopen");
         verified.push(json!({"format": "docx", "file": "docs/doc.docx", "savedOnDisk": true, "zipPackage": true, "ooxmlParts": true, "reopenedWithEdit": true, "bytes": docx_saved.len(), "tabCleanAfterSave": true}));
 
         // g. HTML: a preview iframe (safe or interactive) mounts in the active pane.
         open_from_sidebar(&ctl, &ws, sc, "page.html");
         ctl.wait_eval(&format!("return !!document.querySelector({})", json!(HTML_FRAME)), Duration::from_secs(60))
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "page.html preview iframe mounted", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "page.html preview iframe mounted", &e.0));
         // Evidence only: the frame's own text, readable when the frame is same origin.
         let frame_text = ctl
             .wait_eval(
@@ -470,20 +373,20 @@ fn formats(h: &Harness) {
         // the preview_protocol round-trip case), and the unmarked folder shows the site-root notice
         // (replaces marker_flag_reflects_marker_presence for the not-found branch).
         ctl.wait_eval(&PREVIEW_SRC_OK.replace("%SEL%", "[data-vr-pane-state=\"active\"] iframe[title=\"Interactive HTML preview\"]"), Duration::from_secs(30))
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "html preview served from viewright-preview", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "html preview served from viewright-preview", &e.0));
         ctl.wait_eval("return !!document.querySelector('[data-vr-pane-state=\"active\"] [data-vr-site-root-notice]')", Duration::from_secs(30))
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "site-root notice for a folder without a marker", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "site-root notice for a folder without a marker", &e.0));
 
         // MDX: the preview frame is served by the same protocol, compiles without an error card, and nothing alerts.
         open_from_sidebar(&ctl, &ws, sc, "deck.mdx");
         ctl.wait_eval(&PREVIEW_SRC_OK.replace("%SEL%", "[data-vr-pane-state=\"active\"] iframe[title=\"MDX preview\"]"), Duration::from_secs(60))
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "mdx preview served from viewright-preview", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "mdx preview served from viewright-preview", &e.0));
         std::thread::sleep(Duration::from_secs(2));
         let mdx_err = ctl
             .eval("return !!document.querySelector('[data-vr-mdx-error-card]')")
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "read mdx error card", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "read mdx error card", &e.0));
         if mdx_err.as_bool().unwrap_or(true) {
-            fail(&ctl, &ws, sc, "mdx preview compiled", "an MDX error card is showing");
+            FAIL.fail(&ctl, &ws, sc, "mdx preview compiled", "an MDX error card is showing");
         }
         assert_no_alert(&ctl, &ws, sc, "mdx open");
         open_from_sidebar(&ctl, &ws, sc, "page.html");
@@ -493,19 +396,19 @@ fn formats(h: &Harness) {
         // h. One tab per opened file, the last opened one selected, nothing alerting.
         let tabs = ctl
             .eval(&format!("return [...document.querySelectorAll('{TABS}')].map((t) => t.getAttribute('data-vr-tab-path').replace(/\\\\/g, '/'))"))
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "read tab strip", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "read tab strip", &e.0));
         let tabs: Vec<String> = tabs.as_array().cloned().unwrap_or_default().iter().filter_map(|v| v.as_str().map(str::to_string)).collect();
         sc.note(format!("tabs: {tabs:?}"));
         if tabs.len() != 6 {
-            fail(&ctl, &ws, sc, "one tab per opened file", &format!("expected 6 tabs, found {tabs:?}"));
+            FAIL.fail(&ctl, &ws, sc, "one tab per opened file", &format!("expected 6 tabs, found {tabs:?}"));
         }
         for suffix in ["/docs/edit.md", "/docs/note.txt", "/docs/pic.png", "/docs/doc.docx", "/docs/page.html", "/docs/deck.mdx"] {
             if !tabs.iter().any(|t| t.ends_with(suffix)) {
-                fail(&ctl, &ws, sc, "one tab per opened file", &format!("no tab ends with {suffix}; tabs: {tabs:?}"));
+                FAIL.fail(&ctl, &ws, sc, "one tab per opened file", &format!("no tab ends with {suffix}; tabs: {tabs:?}"));
             }
         }
         ctl.wait_eval(&active_tab_ends_with("/docs/page.html"), Duration::from_secs(10))
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "page.html still the selected tab", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "page.html still the selected tab", &e.0));
         assert_no_alert(&ctl, &ws, sc, "all formats opened");
 
         let metrics = json!({
@@ -521,7 +424,7 @@ fn formats(h: &Harness) {
         // i. Visual audit evidence only (VIEWRIGHT_QA_VISUAL=1).
         if visual_enabled() {
             let shot = sc.dir().join("formats-final.png");
-            ctl.screenshot_to(&shot).unwrap_or_else(|e| fail(&ctl, &ws, sc, "final screenshot", &e.0));
+            ctl.screenshot_to(&shot).unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "final screenshot", &e.0));
             sc.keep("formats-final", &shot);
         }
 

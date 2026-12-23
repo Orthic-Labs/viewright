@@ -32,12 +32,8 @@ const FAIL: Fail = Fail {
     state_js: Some(
         r#"return JSON.stringify({rows: document.querySelectorAll('[data-vr-pane-state="active"] .vr-pm-markdown-doc tr').length, dirty: !!document.querySelector('[data-vr-tab-path][aria-selected="true"] [data-vr-tab-dirty-indicator]'), alerts: [...document.querySelectorAll('[role="alert"]')].map(a => a.textContent.slice(0, 160))})"#,
     ),
+    visual_env: VISUAL_ENV,
 };
-
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    FAIL.fail(ctl, ws, sc, what, detail)
-}
-
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
 } else {
@@ -94,12 +90,12 @@ fn caret_in(f: &Fail, ctl: &Control, ws: &QaWorkspace, sc: &Scenario, text: &str
 fn row_command(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, item: &str) {
     let scope = "[role=\"menu\"][aria-label=\"Row\"]";
     ctl.click_selector("button[aria-label=\"Row\"][aria-haspopup=\"menu\"]")
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "open the Row menu", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "open the Row menu", &e.0));
     ctl.wait_eval(
         &format!("return !!document.querySelector('{scope}')"),
         Duration::from_secs(10),
     )
-    .unwrap_or_else(|e| fail(ctl, ws, sc, "Row menu opens", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "Row menu opens", &e.0));
     qa_click_button_text(&FAIL, ctl, ws, sc, scope, item);
 }
 
@@ -125,31 +121,31 @@ fn markdown_table_rows(h: &Harness) {
 
             let mut ctl = qa_launch(&FAIL, &ws, sc, &path);
             ctl.wait_eval(&active_tab_ends_with("/docs/table.md"), Duration::from_secs(90))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "table.md tab selected", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "table.md tab selected", &e.0));
             ctl.wait_eval(&rows_js(3), Duration::from_secs(60))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "table shows header, apple and pear", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "table shows header, apple and pear", &e.0));
 
             // Insert below pear: 4 rows.
             caret_in(&FAIL, &ctl, &ws, sc, "pear");
             row_command(&ctl, &ws, sc, "Insert below");
             ctl.wait_eval(&rows_js(4), Duration::from_secs(10))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Insert below adds a row to the page", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Insert below adds a row to the page", &e.0));
 
             // Insert above apple: 5 rows.
             caret_in(&FAIL, &ctl, &ws, sc, "apple");
             row_command(&ctl, &ws, sc, "Insert above");
             ctl.wait_eval(&rows_js(5), Duration::from_secs(10))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Insert above adds a row to the page", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Insert above adds a row to the page", &e.0));
 
             // Delete the pear row: 4 rows.
             caret_in(&FAIL, &ctl, &ws, sc, "pear");
             row_command(&ctl, &ws, sc, "Delete row");
             ctl.wait_eval(&rows_js(4), Duration::from_secs(10))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Delete row removes the pear row from the page", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Delete row removes the pear row from the page", &e.0));
 
             // Save with the app's own shortcut and wait for the file to change.
             ctl.key(&format!("{MOD}+s"))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "save shortcut", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "save shortcut", &e.0));
             let deadline = std::time::Instant::now() + Duration::from_secs(60);
             let saved = loop {
                 let text = std::fs::read_to_string(&path).expect("read saved table.md");
@@ -157,7 +153,7 @@ fn markdown_table_rows(h: &Harness) {
                     break text;
                 }
                 if std::time::Instant::now() > deadline {
-                    fail(&ctl, &ws, sc, "file on disk changes after save", "table.md unchanged after 60s");
+                    FAIL.fail(&ctl, &ws, sc, "file on disk changes after save", "table.md unchanged after 60s");
                 }
                 std::thread::sleep(Duration::from_millis(250));
             };
@@ -165,7 +161,7 @@ fn markdown_table_rows(h: &Harness) {
                 "return !document.querySelector('[data-vr-tab-path][aria-selected=\"true\"] [data-vr-tab-dirty-indicator]')",
                 Duration::from_secs(20),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "tab clean after save", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "tab clean after save", &e.0));
 
             // Check the rows in the file: header, empty, apple, empty.
             sc.note(format!("saved table.md:\n{saved}"));
@@ -173,29 +169,29 @@ fn markdown_table_rows(h: &Harness) {
             let body: Vec<Vec<String>> = table.iter().map(|l| cells(l)).collect();
             let expected_rows = 5;
             if table.len() != expected_rows {
-                fail(&ctl, &ws, sc, "saved table has 5 rows (header, delimiter, 3 body)", &saved);
+                FAIL.fail(&ctl, &ws, sc, "saved table has 5 rows (header, delimiter, 3 body)", &saved);
             }
             if body[0] != ["Name", "Qty"] {
-                fail(&ctl, &ws, sc, "saved header row is Name, Qty", &saved);
+                FAIL.fail(&ctl, &ws, sc, "saved header row is Name, Qty", &saved);
             }
             if !body[1].iter().all(|c| c.contains("---")) {
-                fail(&ctl, &ws, sc, "saved delimiter row is kept", &saved);
+                FAIL.fail(&ctl, &ws, sc, "saved delimiter row is kept", &saved);
             }
             let empty_row = |r: &Vec<String>| !r.is_empty() && r.iter().all(|c| c.is_empty());
             if !empty_row(&body[2]) {
-                fail(&ctl, &ws, sc, "saved row 1 is the empty row inserted above apple", &saved);
+                FAIL.fail(&ctl, &ws, sc, "saved row 1 is the empty row inserted above apple", &saved);
             }
             if body[3] != ["apple", "1"] {
-                fail(&ctl, &ws, sc, "saved row 2 is apple, 1", &saved);
+                FAIL.fail(&ctl, &ws, sc, "saved row 2 is apple, 1", &saved);
             }
             if !empty_row(&body[4]) {
-                fail(&ctl, &ws, sc, "saved row 3 is the empty row inserted below pear", &saved);
+                FAIL.fail(&ctl, &ws, sc, "saved row 3 is the empty row inserted below pear", &saved);
             }
             if saved.contains("pear") {
-                fail(&ctl, &ws, sc, "deleted pear row is gone from the file", &saved);
+                FAIL.fail(&ctl, &ws, sc, "deleted pear row is gone from the file", &saved);
             }
             if !saved.contains("# Table journey") || !saved.contains("Closing paragraph.") {
-                fail(&ctl, &ws, sc, "heading and closing paragraph kept", &saved);
+                FAIL.fail(&ctl, &ws, sc, "heading and closing paragraph kept", &saved);
             }
             let _ = ctl.stop();
         },

@@ -34,12 +34,8 @@ const FAIL: Fail = Fail {
     state_js: Some(
         r#"return JSON.stringify({tabs: [...document.querySelectorAll('[data-vr-tab-path]')].map(t => t.getAttribute('data-vr-tab-path') + (t.getAttribute('aria-selected') === 'true' ? ' (active)' : '')), dirty: !!document.querySelector('[data-vr-tab-dirty-indicator]'), doc: !!document.querySelector('[data-vr-pane-state="active"] .vr-pm-markdown-doc'), anchorInDoc: (() => { const d = document.querySelector('[data-vr-pane-state="active"] .vr-pm-markdown-doc'); const s = getSelection(); return !!(d && s && s.anchorNode && d.contains(s.anchorNode)); })(), alerts: [...document.querySelectorAll('[role="alert"]')].map(a => a.textContent.slice(0, 160))})"#,
     ),
+    visual_env: VISUAL_ENV,
 };
-
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    FAIL.fail(ctl, ws, sc, what, detail)
-}
-
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
 } else {
@@ -149,7 +145,7 @@ fn wait_doc(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str) {
         &format!("return !!document.querySelector('{DOC}')"),
         Duration::from_secs(60),
     )
-    .unwrap_or_else(|e| fail(ctl, ws, sc, what, &e.0));
+    .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, what, &e.0));
 }
 
 fn assert_bytes(
@@ -162,7 +158,7 @@ fn assert_bytes(
 ) {
     let bytes = std::fs::read(path).expect("re-read fixture");
     if bytes != expected {
-        fail(
+        FAIL.fail(
             ctl,
             ws,
             sc,
@@ -189,7 +185,7 @@ fn caret_scroll(h: &Harness) {
 
             let mut ctl = qa_launch(&FAIL, &ws, sc, &a_path);
             ctl.wait_eval(&active_tab_ends_with("/docs/a.md"), Duration::from_secs(90))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "a.md tab selected", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "a.md tab selected", &e.0));
             wait_doc(&ctl, &ws, sc, "a.md live surface mounted");
 
             // Two tabs: open b.md from its sidebar row, then come back to a.md.
@@ -201,7 +197,7 @@ fn caret_scroll(h: &Harness) {
                 &format!("return !!document.querySelector('{DOC}')?.textContent.includes({})", json!(TARGET)),
                 Duration::from_secs(30),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "a.md shows its long content", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "a.md shows its long content", &e.0));
 
             // Click mid-document with a real pointer (re-read the point each time: it scrolls).
             let caret = caret_js();
@@ -209,27 +205,27 @@ fn caret_scroll(h: &Harness) {
             for _ in 0..3 {
                 let point = ctl
                     .wait_eval(&target_point_js(), Duration::from_secs(20))
-                    .unwrap_or_else(|e| fail(&ctl, &ws, sc, "locate the mid-document paragraph", &e.0));
+                    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "locate the mid-document paragraph", &e.0));
                 ctl.click(
                     point[0].as_f64().unwrap_or(0.0),
                     point[1].as_f64().unwrap_or(0.0),
                     "left",
                     1,
                 )
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "click mid-document", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "click mid-document", &e.0));
                 if ctl.wait_eval(&caret, Duration::from_secs(6)).is_ok() {
                     placed = true;
                     break;
                 }
             }
             if !placed {
-                fail(&ctl, &ws, sc, "caret placed inside the document", "no selection in the surface after three clicks");
+                FAIL.fail(&ctl, &ws, sc, "caret placed inside the document", "no selection in the surface after three clicks");
             }
             let caret_before = num(&ctl.eval(&caret).unwrap_or_default());
             let scroll_before = num(&ctl.eval(&scroll_js()).unwrap_or_default());
             // A caret in row 120 is far from the start; a scrolled-to-centre row sits well down.
             if caret_before.is_nan() || caret_before <= 1000.0 || scroll_before.is_nan() || scroll_before <= 200.0 {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -239,7 +235,7 @@ fn caret_scroll(h: &Harness) {
             }
             sc.note(format!("before relaunch: caret {caret_before}, scrollTop {scroll_before}"));
             if ctl.eval(&format!("return {DIRTY}")).unwrap_or_default() == json!(true) {
-                fail(&ctl, &ws, sc, "a click does not dirty the tab", "dirty indicator shown");
+                FAIL.fail(&ctl, &ws, sc, "a click does not dirty the tab", "dirty indicator shown");
             }
 
             // Let the selection persist, then also leave A for B so A is an inactive tab at quit.
@@ -251,7 +247,7 @@ fn caret_scroll(h: &Harness) {
             // Relaunch on the same QA home, opening b.md, then go to a.md.
             ctl = qa_launch(&FAIL, &ws, sc, &b_path);
             ctl.wait_eval(&active_tab_ends_with("/docs/b.md"), Duration::from_secs(90))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "b.md tab selected after relaunch", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "b.md tab selected after relaunch", &e.0));
             wait_doc(&ctl, &ws, sc, "b.md live surface mounted after relaunch");
             activate(&ctl, &ws, sc, "a.md");
             wait_doc(&ctl, &ws, sc, "a.md live surface mounted after relaunch");
@@ -264,7 +260,7 @@ fn caret_scroll(h: &Harness) {
             );
             ctl.wait_eval(&same_caret, Duration::from_secs(30)).unwrap_or_else(|e| {
                 let now = ctl.eval(&caret).unwrap_or_default();
-                fail(&ctl, &ws, sc, "caret offset restored", &format!("want {want}, have {now}: {}", e.0))
+                FAIL.fail(&ctl, &ws, sc, "caret offset restored", &format!("want {want}, have {now}: {}", e.0))
             });
             // ... and so does the scroll position (a few pixels of layout tolerance).
             let scroll_ok = format!(
@@ -273,12 +269,12 @@ fn caret_scroll(h: &Harness) {
             );
             ctl.wait_eval(&scroll_ok, Duration::from_secs(30)).unwrap_or_else(|e| {
                 let now = ctl.eval(&scroll_js()).unwrap_or_default();
-                fail(&ctl, &ws, sc, "scroll position restored", &format!("want {scroll_before}, have {now}: {}", e.0))
+                FAIL.fail(&ctl, &ws, sc, "scroll position restored", &format!("want {scroll_before}, have {now}: {}", e.0))
             });
 
             // Restoring is not an edit.
             if ctl.eval(&format!("return {DIRTY}")).unwrap_or_default() == json!(true) {
-                fail(&ctl, &ws, sc, "restore leaves the tab clean", "dirty indicator shown");
+                FAIL.fail(&ctl, &ws, sc, "restore leaves the tab clean", "dirty indicator shown");
             }
             std::thread::sleep(Duration::from_secs(2));
             assert_bytes(&ctl, &ws, sc, "a.md bytes unchanged", &a_path, a_source.as_bytes());

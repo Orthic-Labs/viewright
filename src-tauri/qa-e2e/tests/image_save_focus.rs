@@ -42,12 +42,8 @@ const FAIL: Fail = Fail {
     state_js: Some(
         r#"return JSON.stringify({tabs: [...document.querySelectorAll('[data-vr-tab-path]')].map(t => t.getAttribute('data-vr-tab-path') + (t.getAttribute('aria-selected') === 'true' ? ' (active)' : '')), dirty: !!document.querySelector('[data-vr-tab-dirty-indicator]'), dialog: document.querySelector('[role="alertdialog"]')?.getAttribute('aria-label') ?? null, focused: document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName ?? null, alerts: [...document.querySelectorAll('[role="alert"]')].map(a => a.textContent.slice(0, 160))})"#,
     ),
+    visual_env: VISUAL_ENV,
 };
-
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    FAIL.fail(ctl, ws, sc, what, detail)
-}
-
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
 } else {
@@ -110,36 +106,21 @@ fn brightness_js(body: &str) -> String {
     )
 }
 
-/// Same CRC-32 and stored-deflate PNG writer as tests/image_viewer.rs (no fixture or image crate).
-fn crc32(bytes: &[u8]) -> u32 {
-    let mut crc = 0xffff_ffffu32;
-    for &b in bytes {
-        crc ^= u32::from(b);
-        for _ in 0..8 {
-            crc = if crc & 1 == 1 {
-                (crc >> 1) ^ 0xedb8_8320
-            } else {
-                crc >> 1
-            };
-        }
-    }
-    !crc
-}
-
 /// The generated image's pixel at (x, y): red grows with x, green with y, blue is fixed.
 fn original_pixel(x: i64, y: i64) -> [i64; 3] {
     [x * 16, y * 32, 160]
 }
 
-/// A valid WIDTH x HEIGHT RGB PNG with the gradient from `original_pixel`.
+/// A valid WIDTH x HEIGHT RGB PNG with a diagonal gradient, so no fixture or image crate is needed.
 fn png() -> Vec<u8> {
-    fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
-        out.extend_from_slice(&(data.len() as u32).to_be_bytes());
-        let mut body = kind.to_vec();
-        body.extend_from_slice(data);
-        out.extend_from_slice(&body);
-        out.extend_from_slice(&crc32(&body).to_be_bytes());
+    let mut rgb = Vec::new();
+    for y in 0..HEIGHT {
+        for x in 0..WIDTH {
+            rgb.extend_from_slice(&[(x * 16) as u8, (y * 32) as u8, 160]);
+        }
     }
+    rightkit_qa::media::encode_png_rgb(WIDTH, HEIGHT, &rgb).expect("encode the fixture PNG")
+}
     let mut raw = Vec::new();
     for y in 0..HEIGHT {
         raw.push(0u8); // filter type: none
@@ -207,7 +188,7 @@ fn start(sc: &Scenario, bytes: &[u8]) -> (QaWorkspace, PathBuf, Control) {
         &active_tab_ends_with("/docs/pic.png"),
         Duration::from_secs(90),
     )
-    .unwrap_or_else(|e| fail(&ctl, &ws, sc, "pic.png tab selected", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "pic.png tab selected", &e.0));
     ctl.wait_eval(
         &format!(
             "return (() => {{ const i = document.querySelector({}); return !!i && i.complete && i.naturalWidth > 0; }})()",
@@ -215,7 +196,7 @@ fn start(sc: &Scenario, bytes: &[u8]) -> (QaWorkspace, PathBuf, Control) {
         ),
         Duration::from_secs(60),
     )
-    .unwrap_or_else(|e| fail(&ctl, &ws, sc, "pic.png decoded in the active pane", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "pic.png decoded in the active pane", &e.0));
     (ws, path, ctl)
 }
 
@@ -227,7 +208,7 @@ fn tab_state(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str) -> Valu
         items = ITEMS_JS
     );
     ctl.eval(&js)
-        .unwrap_or_else(|e| fail(ctl, ws, sc, what, &e.0))
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, what, &e.0))
 }
 
 fn labels_of(state: &Value) -> Vec<String> {
@@ -247,7 +228,7 @@ fn active_index(state: &Value) -> i64 {
 
 fn focus_seq(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str) -> i64 {
     ctl.eval(FOCUS_PROBE)
-        .unwrap_or_else(|e| fail(ctl, ws, sc, what, &e.0))
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, what, &e.0))
         .as_i64()
         .unwrap_or(0)
 }
@@ -257,7 +238,7 @@ fn focus_seq(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str) -> i64 
 fn press_tab(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, key: &str) {
     let before = focus_seq(ctl, ws, sc, what);
     ctl.key(key)
-        .unwrap_or_else(|e| fail(ctl, ws, sc, what, &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, what, &e.0));
     let _ = ctl.wait_eval(
         &format!("return (window.__vrqaFocusSeq || 0) > {before}"),
         Duration::from_secs(2),
@@ -285,7 +266,7 @@ fn focus_item(
         };
         press_tab(ctl, ws, sc, label, key);
     }
-    fail(
+    FAIL.fail(
         ctl,
         ws,
         sc,
@@ -297,14 +278,14 @@ fn focus_item(
 /// Presses Tab from the top of the page until focus enters the image viewer.
 fn reach_viewer(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
     ctl.eval("if (document.activeElement && document.activeElement !== document.body) { document.activeElement.blur(); } return true;")
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "clear focus before Tab", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "clear focus before Tab", &e.0));
     for _ in 0..120 {
         if active_index(&tab_state(ctl, ws, sc, "reach the image viewer")) >= 0 {
             return;
         }
         press_tab(ctl, ws, sc, "reach the image viewer by Tab", "tab");
     }
-    fail(
+    FAIL.fail(
         ctl,
         ws,
         sc,
@@ -318,13 +299,13 @@ fn reach_viewer(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
 fn walk(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str) -> Vec<String> {
     let labels = labels_of(&tab_state(ctl, ws, sc, what));
     if labels.is_empty() {
-        fail(ctl, ws, sc, what, "the image viewer has no tab stops");
+        FAIL.fail(ctl, ws, sc, what, "the image viewer has no tab stops");
     }
     for (i, label) in labels.iter().enumerate() {
         focus_item(ctl, ws, sc, label, i, labels.len() + 8);
         ctl.wait_eval(RING_JS, Duration::from_secs(3))
             .unwrap_or_else(|e| {
-                fail(
+                FAIL.fail(
                     ctl,
                     ws,
                     sc,
@@ -346,7 +327,7 @@ fn require(
 ) {
     for w in wanted {
         if !labels.iter().any(|l| l.as_str() == *w) {
-            fail(
+            FAIL.fail(
                 ctl,
                 ws,
                 sc,
@@ -365,7 +346,7 @@ fn open_tool(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, label: &str) {
         .iter()
         .rposition(|l| l.as_str() == label)
         .unwrap_or_else(|| {
-            fail(
+            FAIL.fail(
                 ctl,
                 ws,
                 sc,
@@ -375,13 +356,13 @@ fn open_tool(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, label: &str) {
         });
     focus_item(ctl, ws, sc, label, target, labels.len() + 8);
     ctl.key("enter")
-        .unwrap_or_else(|e| fail(ctl, ws, sc, label, &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, label, &e.0));
     let pressed = format!(
         "return (() => {{ const b = [...document.querySelectorAll('[data-vr-image-host] button')].filter((x) => x.getAttribute('aria-label') === {}).pop(); return !!b && b.getAttribute('aria-pressed') === 'true'; }})()",
         json!(label)
     );
     ctl.wait_eval(&pressed, Duration::from_secs(10))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("{label} tool opens"), &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("{label} tool opens"), &e.0));
 }
 
 /// Drags the brightness slider from its middle to 90% of its track with real pointer events and waits
@@ -397,12 +378,12 @@ fn drag_brightness(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
             ),
             Duration::from_secs(20),
         )
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "brightness slider is on screen", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "brightness slider is on screen", &e.0));
     let y = track[1].as_f64().unwrap_or(0.0);
     let from = (track[0].as_f64().unwrap_or(0.0), y);
     let to = (track[2].as_f64().unwrap_or(0.0), y);
     ctl.drag(from, to, 12)
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "drag the brightness slider", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "drag the brightness slider", &e.0));
     ctl.wait_eval(
         &brightness_js(
             "const n = Number(lab ? lab.querySelector('.rk-iv-slider-value')?.textContent.trim() : NaN); \
@@ -410,7 +391,7 @@ fn drag_brightness(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
         ),
         Duration::from_secs(10),
     )
-    .unwrap_or_else(|e| fail(ctl, ws, sc, "the drag raises brightness above 100", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "the drag raises brightness above 100", &e.0));
 }
 
 /// Opens Adjust, drags brightness and waits for the edit to mark the image dirty and enable Undo.
@@ -419,7 +400,7 @@ fn brightness_edit(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
     drag_brightness(ctl, ws, sc);
     ctl.wait_eval(&format!("return {DIRTY}"), Duration::from_secs(30))
         .unwrap_or_else(|e| {
-            fail(
+            FAIL.fail(
                 ctl,
                 ws,
                 sc,
@@ -428,7 +409,7 @@ fn brightness_edit(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
             )
         });
     ctl.wait_eval(UNDO_ENABLED, Duration::from_secs(10))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "the brightness drag enables Undo", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "the brightness drag enables Undo", &e.0));
 }
 
 /// Saves in place with the platform shortcut and waits until the file on disk holds a new PNG and the
@@ -441,7 +422,7 @@ fn save_in_place(
     original: &[u8],
 ) -> Vec<u8> {
     ctl.key(&format!("{MOD}+s"))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "Save shortcut", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "Save shortcut", &e.0));
     let deadline = Instant::now() + Duration::from_secs(60);
     let saved = loop {
         if let Ok(bytes) = std::fs::read(path) {
@@ -450,7 +431,7 @@ fn save_in_place(
             }
         }
         if Instant::now() > deadline {
-            fail(
+            FAIL.fail(
                 ctl,
                 ws,
                 sc,
@@ -461,7 +442,7 @@ fn save_in_place(
         std::thread::sleep(Duration::from_millis(100));
     };
     ctl.wait_eval(&format!("return !({DIRTY})"), Duration::from_secs(30))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "Save clears the dirty mark", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "Save clears the dirty mark", &e.0));
     saved
 }
 
@@ -477,12 +458,12 @@ fn decode_pixels(
         "window.__vrqaPixelProbe = new Image(); window.__vrqaPixelProbe.src = {}; return true;",
         json!(src)
     ))
-    .unwrap_or_else(|e| fail(ctl, ws, sc, "load the saved png for pixel reading", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "load the saved png for pixel reading", &e.0));
     ctl.wait_eval(
         "return !!window.__vrqaPixelProbe && window.__vrqaPixelProbe.complete && window.__vrqaPixelProbe.naturalWidth > 0;",
         Duration::from_secs(20),
     )
-    .unwrap_or_else(|e| fail(ctl, ws, sc, "the saved png decodes", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "the saved png decodes", &e.0));
     let v = ctl
         .eval(
             "return (() => { const i = window.__vrqaPixelProbe; const c = document.createElement('canvas'); \
@@ -490,7 +471,7 @@ fn decode_pixels(
              g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; \
              return {w: c.width, h: c.height, px: Array.from(d)}; })()",
         )
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "read the saved png's pixels", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "read the saved png's pixels", &e.0));
     let w = v["w"].as_i64().unwrap_or(0);
     let h = v["h"].as_i64().unwrap_or(0);
     let px: Vec<i64> = v["px"]
@@ -552,7 +533,7 @@ fn wait_no_tab(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, suffi
         ),
         Duration::from_secs(30),
     )
-    .unwrap_or_else(|e| fail(ctl, ws, sc, what, &e.0));
+    .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, what, &e.0));
 }
 
 fn controls(h: &Harness) {
@@ -574,9 +555,9 @@ fn controls(h: &Harness) {
             );
             let disabled = ctl
                 .eval(UNDO_REDO_DISABLED)
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "read Undo and Redo", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "read Undo and Redo", &e.0));
             if disabled != json!(true) {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -643,11 +624,11 @@ fn save_reopen(h: &Harness) {
 
             let saved = save_in_place(&ctl, &ws, sc, &path, &original);
             if !saved.starts_with(&PNG_SIGNATURE) {
-                fail(&ctl, &ws, sc, "saved file is a png", "signature mismatch");
+                FAIL.fail(&ctl, &ws, sc, "saved file is a png", "signature mismatch");
             }
             let (w, h, px) = decode_pixels(&ctl, &ws, sc, &saved);
             check_brightened_only(w, h, &px).unwrap_or_else(|e| {
-                fail(&ctl, &ws, sc, "the saved png is the original brightened only", &e)
+                FAIL.fail(&ctl, &ws, sc, "the saved png is the original brightened only", &e)
             });
             let _ = ctl.stop();
 
@@ -657,7 +638,7 @@ fn save_reopen(h: &Harness) {
                 &active_tab_ends_with("/docs/pic.png"),
                 Duration::from_secs(90),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "pic.png tab selected after reopen", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "pic.png tab selected after reopen", &e.0));
             ctl.wait_eval(
                 &format!(
                     "return (() => {{ const i = document.querySelector({}); return !!i && i.complete && i.naturalWidth > 0; }})()",
@@ -665,15 +646,15 @@ fn save_reopen(h: &Harness) {
                 ),
                 Duration::from_secs(60),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "reopened image decoded", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "reopened image decoded", &e.0));
             let size = ctl
                 .eval(&format!(
                     "const i = document.querySelector({}); return [i.naturalWidth, i.naturalHeight];",
                     json!(IMAGE)
                 ))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "read the reopened size", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "read the reopened size", &e.0));
             if size != json!([WIDTH, HEIGHT]) {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -683,14 +664,14 @@ fn save_reopen(h: &Harness) {
             }
             let dirty = ctl
                 .eval(&format!("return {DIRTY}"))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "read dirty after reopen", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "read dirty after reopen", &e.0));
             if dirty != json!(false) {
-                fail(&ctl, &ws, sc, "reopened image is clean", &format!("{dirty}"));
+                FAIL.fail(&ctl, &ws, sc, "reopened image is clean", &format!("{dirty}"));
             }
             let on_disk = std::fs::read(&path)
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "read the file after reopen", &e.to_string()));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "read the file after reopen", &e.to_string()));
             if on_disk != saved {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -716,38 +697,38 @@ fn dirty_close(h: &Harness) {
             brightness_edit(&ctl, &ws, sc);
 
             ctl.key(&format!("{MOD}+w"))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Close shortcut on the edited image", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Close shortcut on the edited image", &e.0));
             ctl.wait_eval(
                 &format!("return !!document.querySelector({})", json!(CLOSE_PROMPT)),
                 Duration::from_secs(20),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "close asks Save changes?", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "close asks Save changes?", &e.0));
 
             qa_click_button_text(&FAIL, &ctl, &ws, sc, CLOSE_PROMPT, "Cancel");
             ctl.wait_eval(
                 &format!("return !document.querySelector({})", json!(CLOSE_PROMPT)),
                 Duration::from_secs(20),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Cancel dismisses the prompt", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Cancel dismisses the prompt", &e.0));
             ctl.wait_eval(&active_tab_ends_with("/docs/pic.png"), Duration::from_secs(10))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Cancel keeps the image tab", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Cancel keeps the image tab", &e.0));
             ctl.wait_eval(&format!("return {DIRTY}"), Duration::from_secs(10))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Cancel keeps the edit (still dirty)", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Cancel keeps the edit (still dirty)", &e.0));
 
             ctl.key(&format!("{MOD}+w"))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Close shortcut again", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Close shortcut again", &e.0));
             ctl.wait_eval(
                 &format!("return !!document.querySelector({})", json!(CLOSE_PROMPT)),
                 Duration::from_secs(20),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "close asks Save changes? again", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "close asks Save changes? again", &e.0));
             qa_click_button_text(&FAIL, &ctl, &ws, sc, CLOSE_PROMPT, "Don't save");
             wait_no_tab(&ctl, &ws, sc, "Don't save closes the image tab", "/docs/pic.png");
 
             let on_disk = std::fs::read(&path)
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "read the file after Don't save", &e.to_string()));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "read the file after Don't save", &e.to_string()));
             if on_disk != original {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,

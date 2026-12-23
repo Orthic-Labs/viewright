@@ -40,12 +40,8 @@ const FAIL: Fail = Fail {
     state_js: Some(
         r#"return JSON.stringify({page: document.querySelector('input[aria-label="Page number"]')?.value ?? null, zoom: document.querySelector('input[aria-label="Zoom percentage"]')?.value ?? null, editors: [...document.querySelectorAll('[data-pdf-inline-text-editor]')].map(e => e.dataset.draftKind + ':' + e.textContent), dirty: !!document.querySelector('[data-vr-tab-path][aria-selected="true"] [data-vr-tab-dirty-indicator]'), palette: !!document.querySelector('[role="dialog"][aria-label="Command palette"]'), alerts: [...document.querySelectorAll('[role="alert"]')].map(a => a.textContent.slice(0, 160))})"#,
     ),
+    visual_env: VISUAL_ENV,
 };
-
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    FAIL.fail(ctl, ws, sc, what, detail)
-}
-
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
 } else {
@@ -104,67 +100,17 @@ fn open_palette(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
             return;
         }
         ctl.key(&format!("{MOD}+shift+p"))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, "command palette shortcut", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "command palette shortcut", &e.0));
         if ctl.wait_eval(&open, Duration::from_secs(6)).is_ok() {
             return;
         }
     }
-    fail(
+    FAIL.fail(
         ctl,
         ws,
         sc,
         "command palette opens",
         "never opened after three shortcuts",
-    );
-}
-
-/// Reads the OS clipboard as text: `pbpaste` on macOS, `Get-Clipboard` on Windows.
-#[cfg(target_os = "macos")]
-fn read_clipboard() -> String {
-    rightkit_qa::desktop_mac::read_clipboard()
-}
-
-#[cfg(windows)]
-fn read_clipboard() -> String {
-    let out = rightkit_qa::process::output_bounded(
-        std::process::Command::new("powershell").args([
-            "-NoProfile",
-            "-NonInteractive",
-            "-Command",
-            "Get-Clipboard -Raw",
-        ]),
-        Duration::from_secs(30),
-    )
-    .expect("run Get-Clipboard")
-    .expect("Get-Clipboard timed out");
-    String::from_utf8_lossy(&out.stdout).into_owned()
-}
-
-/// Puts `value` on the OS clipboard: `pbcopy` on macOS, `Set-Clipboard` on Windows.
-#[cfg(target_os = "macos")]
-fn write_clipboard(value: &str) {
-    rightkit_qa::desktop_mac::copy_clipboard(value).unwrap_or_else(|e| panic!("pbcopy: {e}"));
-}
-
-#[cfg(windows)]
-fn write_clipboard(value: &str) {
-    let out = rightkit_qa::process::output_bounded(
-        std::process::Command::new("powershell")
-            .env("QA_CLIPBOARD_VALUE", value)
-            .args([
-                "-NoProfile",
-                "-NonInteractive",
-                "-Command",
-                "Set-Clipboard -Value $env:QA_CLIPBOARD_VALUE",
-            ]),
-        Duration::from_secs(30),
-    )
-    .expect("run Set-Clipboard")
-    .expect("Set-Clipboard timed out");
-    assert!(
-        out.status.success(),
-        "Set-Clipboard failed: {}",
-        String::from_utf8_lossy(&out.stderr)
     );
 }
 
@@ -179,42 +125,42 @@ fn rotate_pdf_page(h: &Harness) {
 
             let mut ctl = qa_launch(&FAIL, &ws, sc, &doc_path);
             ctl.wait_eval(&page_is(1), Duration::from_secs(90))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "page 1 shown on open", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "page 1 shown on open", &e.0));
             ctl.wait_eval(
                 "return document.querySelector('[data-page=\"1\"] canvas')?.width > 0",
                 Duration::from_secs(60),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "PDF page 1 painted", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "PDF page 1 painted", &e.0));
 
             let before = ctl
                 .eval(&format!("return {ORIENTATION_EXPR}"))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "read page 1 orientation", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "read page 1 orientation", &e.0));
             if before != json!("portrait") {
-                fail(&ctl, &ws, sc, "page 1 starts portrait", &format!("ACTUAL {before} EXPECTED \"portrait\""));
+                FAIL.fail(&ctl, &ws, sc, "page 1 starts portrait", &format!("ACTUAL {before} EXPECTED \"portrait\""));
             }
 
             // a. Rotate right: page 1 becomes landscape.
             ctl.click_selector("[aria-label=\"Rotate right\"]")
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "click Rotate right", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "click Rotate right", &e.0));
             ctl.wait_eval(
                 &format!("return ({ORIENTATION_EXPR}) === \"landscape\""),
                 Duration::from_secs(20),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "page 1 is landscape after Rotate right", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "page 1 is landscape after Rotate right", &e.0));
 
             // b. Rotate left: page 1 is portrait again.
             ctl.click_selector("[aria-label=\"Rotate left\"]")
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "click Rotate left", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "click Rotate left", &e.0));
             ctl.wait_eval(
                 &format!("return ({ORIENTATION_EXPR}) === \"portrait\""),
                 Duration::from_secs(20),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "page 1 is portrait after Rotate left", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "page 1 is portrait after Rotate left", &e.0));
 
             // c. Rotation is a view change: the PDF on disk is byte-identical.
             let now = std::fs::read(&doc_path).expect("re-read PDF");
             if now != source {
-                fail(&ctl, &ws, sc, "the PDF bytes are unchanged by rotate", &format!("{} bytes on disk differ", now.len()));
+                FAIL.fail(&ctl, &ws, sc, "the PDF bytes are unchanged by rotate", &format!("{} bytes on disk differ", now.len()));
             }
             let _ = ctl.stop();
         },
@@ -233,21 +179,21 @@ fn last_page_restored_after_reopen(h: &Harness) {
 
             let mut ctl = qa_launch(&FAIL, &ws, sc, &doc_path);
             ctl.wait_eval(&page_is(1), Duration::from_secs(90))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "page 1 shown on open", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "page 1 shown on open", &e.0));
 
             // a. Go to page 7 with the page number field: select its text, type 7 and press Enter.
             ctl.click_selector("[aria-label=\"Page number\"]")
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "click the page number field", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "click the page number field", &e.0));
             ctl.eval(&format!(
                 "return (() => {{ const f = document.querySelector('{PAGE_FIELD}'); if (!f) return false; f.focus(); f.select(); return true; }})()"
             ))
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "select the page number text", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "select the page number text", &e.0));
             ctl.type_text("7")
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "type page 7", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "type page 7", &e.0));
             ctl.key("enter")
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "commit page 7", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "commit page 7", &e.0));
             ctl.wait_eval(&page_is(7), Duration::from_secs(30))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "page 7 shown before closing", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "page 7 shown before closing", &e.0));
 
             // b. Close the app and open the same document again on the same home.
             let _ = ctl.stop();
@@ -259,7 +205,7 @@ fn last_page_restored_after_reopen(h: &Harness) {
                     let shown = ctl
                         .eval(&format!("return document.querySelector('{PAGE_FIELD}')?.value ?? null"))
                         .unwrap_or(Value::Null);
-                    fail(
+                    FAIL.fail(
                         &ctl,
                         &ws,
                         sc,
@@ -269,7 +215,7 @@ fn last_page_restored_after_reopen(h: &Harness) {
                 });
             let now = std::fs::read(&doc_path).expect("re-read PDF");
             if now != source {
-                fail(&ctl, &ws, sc, "the PDF bytes are unchanged by paging", &format!("{} bytes on disk differ", now.len()));
+                FAIL.fail(&ctl, &ws, sc, "the PDF bytes are unchanged by paging", &format!("{} bytes on disk differ", now.len()));
             }
             let _ = ctl.stop();
         },
@@ -310,17 +256,17 @@ fn undo_redo_after_zoom(h: &Harness) {
                 "return document.querySelector('[data-page=\"1\"] canvas')?.width > 0 && document.querySelector('[data-page=\"1\"]').clientWidth > 400",
                 Duration::from_secs(60),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "PDF page 1 painted", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "PDF page 1 painted", &e.0));
             let _ = ctl.eval("document.querySelector('[data-page=\"1\"]').scrollIntoView({block: 'start'}); return true");
 
             // a. Enter edit mode and replace one island's word.
             ctl.click_selector("[aria-label=\"Edit PDF text\"]")
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "click Edit PDF text", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "click Edit PDF text", &e.0));
             ctl.wait_eval(
                 "return document.querySelector('[aria-label=\"Edit PDF text\"]')?.getAttribute('aria-pressed') === 'true'",
                 Duration::from_secs(10),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "edit mode active", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "edit mode active", &e.0));
 
             let mut edited: Option<(String, String)> = None;
             for (island, new_text) in candidates.iter().take(6) {
@@ -328,7 +274,7 @@ fn undo_redo_after_zoom(h: &Harness) {
                 let center = ((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0);
                 let Ok(point) = ctl.eval(&screen_points_js(&[center], media)) else { continue };
                 let (Some(x), Some(y)) = (point.get(0).and_then(Value::as_f64), point.get(1).and_then(Value::as_f64)) else { continue };
-                ctl.click(x, y, "left", 1).unwrap_or_else(|e| fail(&ctl, &ws, sc, "click island", &e.0));
+                ctl.click(x, y, "left", 1).unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "click island", &e.0));
                 let opened = ctl.wait_eval(
                     &format!("return document.querySelector('{EDITOR}[data-draft-kind=\"sourceEdit\"]') !== null"),
                     Duration::from_secs(4),
@@ -352,55 +298,55 @@ fn undo_redo_after_zoom(h: &Harness) {
                 ctl.eval(&format!(
                     "return (() => {{ const e = document.querySelector('{EDITOR}'); e.focus(); const r = document.createRange(); r.selectNodeContents(e); const s = getSelection(); s.removeAllRanges(); s.addRange(r); return s.toString().length; }})()"
                 ))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "select all in editor", &e.0));
-                ctl.type_text(new_text).unwrap_or_else(|e| fail(&ctl, &ws, sc, "type replacement", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "select all in editor", &e.0));
+                ctl.type_text(new_text).unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "type replacement", &e.0));
                 ctl.wait_eval(&editor_text_is(new_text), Duration::from_secs(15))
-                    .unwrap_or_else(|e| fail(&ctl, &ws, sc, "editor shows replaced text", &e.0));
-                ctl.key("enter").unwrap_or_else(|e| fail(&ctl, &ws, sc, "commit replacement", &e.0));
+                    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "editor shows replaced text", &e.0));
+                ctl.key("enter").unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "commit replacement", &e.0));
                 edited = Some((draft_text, new_text.clone()));
                 break;
             }
             let Some((original_island, new_island)) = edited else {
-                fail(&ctl, &ws, sc, "replace a word", "none of the first 6 editable islands opened an inline editor");
+                FAIL.fail(&ctl, &ws, sc, "replace a word", "none of the first 6 editable islands opened an inline editor");
             };
             ctl.wait_eval(
                 &format!("return document.querySelector('{EDITOR}') === null && {DIRTY}"),
                 Duration::from_secs(20),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "replacement committed (editor closed, tab dirty)", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "replacement committed (editor closed, tab dirty)", &e.0));
 
             // b. Zoom in, then undo: the tab returns to clean with the edit taken back.
             let zoom_before = ctl.eval(&zoom_value_js()).unwrap_or(Value::Null);
             ctl.click_selector("[aria-label=\"Zoom in\"]")
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "click Zoom in", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "click Zoom in", &e.0));
             ctl.wait_eval(
                 &format!("return ({}) !== {}", zoom_value_js(), zoom_before),
                 Duration::from_secs(15),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "zoom changed by Zoom in", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "zoom changed by Zoom in", &e.0));
             let zoomed = ctl.eval(&zoom_value_js()).unwrap_or(Value::Null);
 
             ctl.key(&format!("{MOD}+z"))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "undo shortcut", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "undo shortcut", &e.0));
             ctl.wait_eval(&format!("return !({DIRTY})"), Duration::from_secs(20))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "undo returns the tab to clean", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "undo returns the tab to clean", &e.0));
 
             // c. Zoom out, then redo: the tab is dirty again.
             ctl.click_selector("[aria-label=\"Zoom out\"]")
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "click Zoom out", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "click Zoom out", &e.0));
             ctl.wait_eval(
                 &format!("return ({}) !== {}", zoom_value_js(), zoomed),
                 Duration::from_secs(15),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "zoom changed by Zoom out", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "zoom changed by Zoom out", &e.0));
 
             ctl.key(&format!("{MOD}+shift+z"))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "redo shortcut", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "redo shortcut", &e.0));
             ctl.wait_eval(&format!("return {DIRTY}"), Duration::from_secs(20))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "redo makes the tab dirty again", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "redo makes the tab dirty again", &e.0));
 
             // d. Save with the app's own shortcut; the saved file must carry the redone text.
-            ctl.key(&format!("{MOD}+s")).unwrap_or_else(|e| fail(&ctl, &ws, sc, "save shortcut", &e.0));
+            ctl.key(&format!("{MOD}+s")).unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "save shortcut", &e.0));
             let deadline = Instant::now() + Duration::from_secs(90);
             let saved = loop {
                 let now = std::fs::read(&doc_path).expect("read saved PDF");
@@ -408,29 +354,29 @@ fn undo_redo_after_zoom(h: &Harness) {
                     break now;
                 }
                 if Instant::now() > deadline {
-                    fail(&ctl, &ws, sc, "file on disk changes after save", "the PDF bytes never changed within 90s");
+                    FAIL.fail(&ctl, &ws, sc, "file on disk changes after save", "the PDF bytes never changed within 90s");
                 }
                 std::thread::sleep(Duration::from_millis(250));
             };
             ctl.wait_eval(&format!("return !({DIRTY})"), Duration::from_secs(60))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "document clean after save", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "document clean after save", &e.0));
 
             let graph = rightkit_pdf::inspect::page_graph_from_bytes(&saved, 1).expect("saved PDF page 1 inspects");
             let joined = graph.islands.iter().map(|i| i.text.as_str()).collect::<Vec<_>>().join("\n");
             sc.note(format!("saved page 1 text after redo: {joined}"));
             if !joined.contains(&new_island) {
-                fail(&ctl, &ws, sc, "redone text is on disk", &format!("ACTUAL page 1 lacks {new_island:?}"));
+                FAIL.fail(&ctl, &ws, sc, "redone text is on disk", &format!("ACTUAL page 1 lacks {new_island:?}"));
             }
             if joined.contains(&original_island) {
-                fail(&ctl, &ws, sc, "original text is gone from disk", &format!("ACTUAL page 1 still has {original_island:?}"));
+                FAIL.fail(&ctl, &ws, sc, "original text is gone from disk", &format!("ACTUAL page 1 still has {original_island:?}"));
             }
 
             // e. No page error and no history error in the app log during the whole run.
             let errors = ctl
                 .page_errors()
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "read page errors", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "read page errors", &e.0));
             if !errors.is_empty() {
-                fail(&ctl, &ws, sc, "no page errors during undo and redo", &format!("ACTUAL {errors:?}"));
+                FAIL.fail(&ctl, &ws, sc, "no page errors during undo and redo", &format!("ACTUAL {errors:?}"));
             }
             let log = ctl.log_tail(400_000);
             let history_errors: Vec<&str> = log
@@ -441,7 +387,7 @@ fn undo_redo_after_zoom(h: &Harness) {
                 })
                 .collect();
             if !history_errors.is_empty() {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -466,23 +412,23 @@ fn copy_as_markdown(h: &Harness) {
 
             let mut ctl = qa_launch(&FAIL, &ws, sc, &doc_path);
             ctl.wait_eval(&page_is(1), Duration::from_secs(90))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "page 1 shown on open", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "page 1 shown on open", &e.0));
 
             // a. Put a sentinel on the clipboard so a copy is visible as a change.
-            write_clipboard(CLIPBOARD_SENTINEL);
+            write_clipboard(CLIPBOARD_SENTINEL).expect("set the clipboard sentinel");
             if read_clipboard().trim() != CLIPBOARD_SENTINEL {
-                fail(&ctl, &ws, sc, "clipboard sentinel set", "the OS clipboard did not take the sentinel");
+                FAIL.fail(&ctl, &ws, sc, "clipboard sentinel set", "the OS clipboard did not take the sentinel");
             }
 
             // b. Open the command palette with the app's shortcut and filter it to the command.
             open_palette(&ctl, &ws, sc);
             ctl.eval(&qa_set_input_js(PALETTE_SEARCH, "Copy as Markdown"))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "type into the palette", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "type into the palette", &e.0));
             ctl.wait_eval(
                 &format!("return !!document.querySelector('{COPY_AS_MARKDOWN}')"),
                 Duration::from_secs(20),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Copy as Markdown listed for a PDF", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Copy as Markdown listed for a PDF", &e.0));
 
             // c. Click the command; the palette closes when it runs.
             click_until(
@@ -503,7 +449,7 @@ fn copy_as_markdown(h: &Harness) {
                     break now;
                 }
                 if Instant::now() > deadline {
-                    fail(
+                    FAIL.fail(
                         &ctl,
                         &ws,
                         sc,

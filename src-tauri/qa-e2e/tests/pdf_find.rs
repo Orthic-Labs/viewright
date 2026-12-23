@@ -41,12 +41,8 @@ const FAIL: Fail = Fail {
     state_js: Some(
         r#"return JSON.stringify({page: document.querySelector('input[aria-label="Page number"]')?.value ?? null, bar: !!document.querySelector('[role="search"][aria-label="Find in document"]'), status: document.querySelector('[role="search"][aria-label="Find in document"] [role="status"]')?.textContent ?? null, query: document.querySelector('[aria-label="Find text"]')?.value ?? null, regex: document.querySelector('button[aria-label="Regex"]')?.getAttribute('aria-pressed') ?? null, marks: document.querySelectorAll('[data-page="1"] mark').length})"#,
     ),
+    visual_env: VISUAL_ENV,
 };
-
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    FAIL.fail(ctl, ws, sc, what, detail)
-}
-
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
 } else {
@@ -132,12 +128,12 @@ fn open_find(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
             return;
         }
         ctl.key(&format!("{MOD}+f"))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, "Find shortcut", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "Find shortcut", &e.0));
         if ctl.wait_eval(&bar_open, Duration::from_secs(6)).is_ok() {
             return;
         }
     }
-    fail(
+    FAIL.fail(
         ctl,
         ws,
         sc,
@@ -151,9 +147,9 @@ fn open_find(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
 fn find_status(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, query: &str, expect: &str) {
     let done = ctl
         .eval(&qa_set_input_js(FIND_INPUT, query))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("type {query:?}"), &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("type {query:?}"), &e.0));
     if done != json!(true) {
-        fail(ctl, ws, sc, "Find input present", "input not found");
+        FAIL.fail(ctl, ws, sc, "Find input present", "input not found");
     }
     let status = format!(
         "document.querySelector({})?.textContent ?? ''",
@@ -164,7 +160,7 @@ fn find_status(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, query: &str, expe
         Duration::from_secs(30),
     )
     .unwrap_or_else(|e| {
-        fail(
+        FAIL.fail(
             ctl,
             ws,
             sc,
@@ -195,7 +191,7 @@ fn double_space_phrase_and_highlight(h: &Harness) {
 
             let mut ctl = qa_launch(&FAIL, &ws, sc, &doc_path);
             ctl.wait_eval(&page_is(1), Duration::from_secs(90))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "page 1 shown on open", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "page 1 shown on open", &e.0));
 
             open_find(&ctl, &ws, sc);
             // a. The phrase typed with a double space finds the text the page draws with a double space.
@@ -208,13 +204,13 @@ fn double_space_phrase_and_highlight(h: &Harness) {
                 "return document.querySelectorAll('[data-page=\"1\"] mark').length > 0",
                 Duration::from_secs(30),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "highlight drawn on page 1", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "highlight drawn on page 1", &e.0));
             let placed = ctl
                 .eval(MARKS_JS)
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "read highlights on page 1", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "read highlights on page 1", &e.0));
             let marks = placed["marks"].as_array().cloned().unwrap_or_default();
             if marks.is_empty() {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -230,7 +226,7 @@ fn double_space_phrase_and_highlight(h: &Harness) {
                     .collect::<Vec<_>>()
                     .join(" ");
                 if text != "Alpha Beta" {
-                    fail(
+                    FAIL.fail(
                         &ctl,
                         &ws,
                         sc,
@@ -240,7 +236,7 @@ fn double_space_phrase_and_highlight(h: &Harness) {
                 }
             }
             if placed["inside"] != json!(true) {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -252,7 +248,7 @@ fn double_space_phrase_and_highlight(h: &Harness) {
             // d. Finding never changes the PDF on disk.
             let now = std::fs::read(&doc_path).expect("re-read find-spacing.pdf");
             if now != source {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -279,13 +275,13 @@ fn regex_find(h: &Harness) {
 
             let mut ctl = qa_launch(&FAIL, &ws, sc, &doc_path);
             ctl.wait_eval(&page_is(1), Duration::from_secs(90))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "page 1 shown on open", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "page 1 shown on open", &e.0));
             open_find(&ctl, &ws, sc);
 
             let toggle_regex = |on: bool| {
                 ctl.click_until(REGEX_TOGGLE, &regex_pressed(on), 3, Duration::from_secs(8))
                     .unwrap_or_else(|e| {
-                        fail(&ctl, &ws, sc, &format!("Regex toggle to {on}"), &e.0)
+                        FAIL.fail(&ctl, &ws, sc, &format!("Regex toggle to {on}"), &e.0)
                     });
             };
 
@@ -304,7 +300,7 @@ fn regex_find(h: &Harness) {
             // e. Finding never changes the PDF on disk.
             let now = std::fs::read(&doc_path).expect("re-read find-regex.pdf");
             if now != source {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,

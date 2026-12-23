@@ -35,12 +35,8 @@ const FAIL: Fail = Fail {
     state_js: Some(
         r#"return JSON.stringify({page: document.querySelector('input[aria-label="Page number"]')?.value ?? null, outlineButton: document.querySelector('button[aria-label="Outline bookmarks"]')?.getAttribute('aria-pressed') ?? null, entries: [...document.querySelectorAll('button[title]')].map(b => b.getAttribute('title')).slice(0, 20), alerts: [...document.querySelectorAll('[role="alert"]')].map(a => a.textContent.slice(0, 160))})"#,
     ),
+    visual_env: VISUAL_ENV,
 };
-
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    FAIL.fail(ctl, ws, sc, what, detail)
-}
-
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
 } else {
@@ -96,7 +92,7 @@ fn follow(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, title: &str, page: u32
     );
     ctl.wait_eval(&page_visible(page), Duration::from_secs(10))
         .unwrap_or_else(|e| {
-            fail(
+            FAIL.fail(
                 ctl,
                 ws,
                 sc,
@@ -121,7 +117,7 @@ fn outline_navigation(h: &Harness) {
 
             let mut ctl = qa_launch(&FAIL, &ws, sc, &doc_path);
             ctl.wait_eval(&page_is(1), Duration::from_secs(90))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "page 1 shown on open", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "page 1 shown on open", &e.0));
 
             // Open the outline bookmarks panel with a real click; it is only enabled for a PDF with an outline.
             click_until(
@@ -138,7 +134,7 @@ fn outline_navigation(h: &Harness) {
                     &format!("return !!({})", entry_js(title)),
                     Duration::from_secs(20),
                 )
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, &format!("outline lists {title}"), &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, &format!("outline lists {title}"), &e.0));
             }
 
             follow(&ctl, &ws, sc, "Chapter Two", 2);
@@ -147,7 +143,7 @@ fn outline_navigation(h: &Harness) {
             std::thread::sleep(Duration::from_secs(1));
             let now = std::fs::read(&doc_path).expect("re-read PDF");
             if now != source {
-                fail(&ctl, &ws, sc, "the PDF bytes are unchanged by navigation", &format!("{} bytes on disk differ", now.len()));
+                FAIL.fail(&ctl, &ws, sc, "the PDF bytes are unchanged by navigation", &format!("{} bytes on disk differ", now.len()));
             }
             let _ = ctl.stop();
         },

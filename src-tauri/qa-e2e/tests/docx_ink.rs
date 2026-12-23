@@ -28,12 +28,8 @@ const FAIL: Fail = Fail {
     state_js: Some(
         r#"return JSON.stringify({tabs: [...document.querySelectorAll('[data-vr-tab-path]')].map(t => t.getAttribute('data-vr-tab-path') + (t.getAttribute('aria-selected') === 'true' ? ' (active)' : '')), pages: document.querySelectorAll('[data-vr-pane-state="active"] .paged-editor__pages .layout-page').length, text: (document.querySelector('[data-vr-pane-state="active"] .paged-editor__pages')?.textContent ?? '').slice(0, 200), alerts: [...document.querySelectorAll('[role="alert"]')].map(a => a.textContent.slice(0, 160))})"#,
     ),
+    visual_env: VISUAL_ENV,
 };
-
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    FAIL.fail(ctl, ws, sc, what, detail)
-}
-
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
 } else {
@@ -75,76 +71,6 @@ fn snapshot_js() -> String {
         pages = json!(PAGES),
     )
 }
-
-fn crc32(bytes: &[u8]) -> u32 {
-    let mut crc = 0xffff_ffffu32;
-    for &b in bytes {
-        crc ^= u32::from(b);
-        for _ in 0..8 {
-            crc = if crc & 1 == 1 {
-                (crc >> 1) ^ 0xedb8_8320
-            } else {
-                crc >> 1
-            };
-        }
-    }
-    !crc
-}
-
-/// A ZIP of STORED (method 0) entries in the order given, each local header carrying its real CRC and
-/// sizes, then the central directory and end record. Names are ASCII, so the UTF-8 flag stays 0.
-fn stored_zip(parts: &[(&str, String)]) -> Vec<u8> {
-    const DOS_DATE: u16 = 0x0021; // 1980-01-01, time 0
-    let mut zip: Vec<u8> = Vec::new();
-    let mut central: Vec<u8> = Vec::new();
-    for (name, body) in parts {
-        let data = body.as_bytes();
-        let (crc, size, offset) = (crc32(data), data.len() as u32, zip.len() as u32);
-        let name = name.as_bytes();
-        zip.extend_from_slice(&0x0403_4b50u32.to_le_bytes());
-        zip.extend_from_slice(&20u16.to_le_bytes()); // version needed
-        zip.extend_from_slice(&0u16.to_le_bytes()); // flags
-        zip.extend_from_slice(&0u16.to_le_bytes()); // method: stored
-        zip.extend_from_slice(&0u16.to_le_bytes()); // time
-        zip.extend_from_slice(&DOS_DATE.to_le_bytes());
-        zip.extend_from_slice(&crc.to_le_bytes());
-        zip.extend_from_slice(&size.to_le_bytes()); // compressed size
-        zip.extend_from_slice(&size.to_le_bytes()); // uncompressed size
-        zip.extend_from_slice(&(name.len() as u16).to_le_bytes());
-        zip.extend_from_slice(&0u16.to_le_bytes()); // extra length
-        zip.extend_from_slice(name);
-        zip.extend_from_slice(data);
-        central.extend_from_slice(&0x0201_4b50u32.to_le_bytes());
-        central.extend_from_slice(&20u16.to_le_bytes()); // version made by
-        central.extend_from_slice(&20u16.to_le_bytes()); // version needed
-        central.extend_from_slice(&0u16.to_le_bytes()); // flags
-        central.extend_from_slice(&0u16.to_le_bytes()); // method
-        central.extend_from_slice(&0u16.to_le_bytes()); // time
-        central.extend_from_slice(&DOS_DATE.to_le_bytes());
-        central.extend_from_slice(&crc.to_le_bytes());
-        central.extend_from_slice(&size.to_le_bytes());
-        central.extend_from_slice(&size.to_le_bytes());
-        central.extend_from_slice(&(name.len() as u16).to_le_bytes());
-        central.extend_from_slice(&[0u8; 2]); // extra length
-        central.extend_from_slice(&[0u8; 2]); // comment length
-        central.extend_from_slice(&[0u8; 2]); // disk number start
-        central.extend_from_slice(&[0u8; 2]); // internal attributes
-        central.extend_from_slice(&[0u8; 4]); // external attributes
-        central.extend_from_slice(&offset.to_le_bytes());
-        central.extend_from_slice(name);
-    }
-    let (cd_offset, cd_size) = (zip.len() as u32, central.len() as u32);
-    zip.extend_from_slice(&central);
-    zip.extend_from_slice(&0x0605_4b50u32.to_le_bytes());
-    zip.extend_from_slice(&[0u8; 4]); // this disk, disk with the central directory
-    zip.extend_from_slice(&(parts.len() as u16).to_le_bytes());
-    zip.extend_from_slice(&(parts.len() as u16).to_le_bytes());
-    zip.extend_from_slice(&cd_size.to_le_bytes());
-    zip.extend_from_slice(&cd_offset.to_le_bytes());
-    zip.extend_from_slice(&0u16.to_le_bytes()); // comment length
-    zip
-}
-
 /// One WeChat-export run: east-Asian font hint, explicit black, 10.5pt.
 fn wechat_run(text: &str) -> String {
     format!("<w:r><w:rPr><w:rFonts w:eastAsia=\"微软雅黑\" w:hint=\"eastAsia\"/><w:color w:val=\"000000\"/><w:sz w:val=\"21\"/><w:szCs w:val=\"21\"/><w:lang w:eastAsia=\"zh-CN\"/></w:rPr><w:t xml:space=\"preserve\">{text}</w:t></w:r>")
@@ -238,7 +164,8 @@ fn wechat_like_docx() -> Vec<u8> {
             format!("{decl}<w:document xmlns:w=\"{W}\"><w:body>{body}{sect}</w:body></w:document>"),
         ),
     ];
-    stored_zip(&parts)
+    let entries: Vec<(&str, &[u8])> = parts.iter().map(|(name, body)| (*name, body.as_bytes())).collect();
+    stored_zip(&entries).expect("stored zip")
 }
 
 fn docx_ink(h: &Harness) {
@@ -259,7 +186,7 @@ fn docx_ink(h: &Harness) {
                 &active_tab_ends_with("/docs/wechat-like.docx"),
                 Duration::from_secs(90),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "wechat-like.docx tab selected", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "wechat-like.docx tab selected", &e.0));
             ctl.wait_eval(
                 &format!(
                     "return !!document.querySelector({})",
@@ -267,15 +194,15 @@ fn docx_ink(h: &Harness) {
                 ),
                 Duration::from_secs(90),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "DOCX pages laid out", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "DOCX pages laid out", &e.0));
 
             // The page can exist a frame or two before layout paints it, so poll for a painted box and text.
             let snapshot = ctl
                 .wait_eval(&snapshot_js(), Duration::from_secs(60))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "DOCX page has a painted box and text", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "DOCX page has a painted box and text", &e.0));
             let ink = snapshot["ink"].as_u64().unwrap_or(0);
             if ink == 0 {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -286,7 +213,7 @@ fn docx_ink(h: &Harness) {
             let text = snapshot["text"].as_str().unwrap_or("");
             for expected in [EXPECT_ASCII, EXPECT_CJK] {
                 if !text.contains(expected) {
-                    fail(
+                    FAIL.fail(
                         &ctl,
                         &ws,
                         sc,
@@ -297,14 +224,14 @@ fn docx_ink(h: &Harness) {
             }
             let alerts = ctl
                 .eval("return [...document.querySelectorAll('[role=\"alert\"]')].map((a) => a.textContent.trim().slice(0, 160))")
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "read alerts", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "read alerts", &e.0));
             if alerts.as_array().map(|a| !a.is_empty()).unwrap_or(true) {
-                fail(&ctl, &ws, sc, "no error alert after opening the DOCX", &format!("alerts: {alerts}"));
+                FAIL.fail(&ctl, &ws, sc, "no error alert after opening the DOCX", &format!("alerts: {alerts}"));
             }
             // Opening is read-only: the package on disk is untouched.
             let after = std::fs::read(&docx_path).expect("re-read wechat-like.docx");
             if after != original {
-                fail(&ctl, &ws, sc, "docx unchanged on disk after opening", &format!("{} bytes before, {} after", original.len(), after.len()));
+                FAIL.fail(&ctl, &ws, sc, "docx unchanged on disk after opening", &format!("{} bytes before, {} after", original.len(), after.len()));
             }
             sc.note(format!(
                 "pages {}, ink nodes {ink}, first page {}x{}",
