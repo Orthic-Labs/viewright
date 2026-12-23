@@ -25,6 +25,7 @@ All notable ViewRight release changes are recorded here. The project follows the
 
 ### Fixed
 
+- Undo in Markdown puts the cursor back where it was before the edit.
 - Lists started in a Word file keep their bullets or numbers when the file is
   opened in Word, and never take over the style of a list already in the file.
 - Local HTML pages now load assets that live outside the file's own folder, the

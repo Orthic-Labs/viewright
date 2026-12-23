@@ -178,6 +178,8 @@ Built:
 - two-phase Save/Save As: candidate composition, structural + expected-text verification, then
   atomic commit; failure before commit writes nothing
 - FreeText, Ink, Highlight, & Stamp annotations
+- fill in AcroForm fields on the page or in a list; fields without a name take the words printed beside them
+- draw & place a signature, move, turn, delete & extract pages, present full screen
 - redaction removes the content under each marked area & saves a checked new copy; the open file is
   never written
 - FreeText size control

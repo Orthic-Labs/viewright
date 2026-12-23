@@ -12,14 +12,15 @@ Mac results are from signed test builds driven through their control port, on sa
 | File moved or deleted while open: message, keep editing, save elsewhere | pass | `332a4989` | not run |
 | Files on an external drive: outside change noticed, save keeps the file whole | pass | `011ac6a9` | not run |
 | Markdown: maths, diagrams, footnotes, callouts, tables, tasks, code, local pictures | pass | `332a4989` | not run |
+| Markdown: undo puts the text and the cursor back; the next words go where they belong | pass | `c52537da` | not run |
 | HTML: browse, block edit, cancel, undo and redo | pass | `011ac6a9` | not run |
 | PDF: 50 pages, outline, find | pass | `011ac6a9` | not run |
-| PDF: fill a form on the page and in the list, save, reopen | not run | | not run |
-| PDF: draw a signature, place it, save, reopen | not run | | not run |
-| PDF: highlight text, save, list the note | pass | `91fe67a3` | not run |
-| PDF: move, turn and delete pages, save, reopen | not run | | not run |
-| PDF: present full screen, next page, leave | not run | | not run |
-| PDF: mark areas to black out | pass | `91fe67a3` | not run |
+| PDF: fill a form on the page, save with Cmd+S and with `Save form`, reopen | pass | `c52537da` | not run |
+| PDF: draw a signature, place it, save, reopen | pass | `c52537da` | not run |
+| PDF: highlight text, save, list the note, delete it | pass | `d08cc28b` | not run |
+| PDF: move, turn and delete pages, save; order and page count checked in the file | pass | `c52537da` | not run |
+| PDF: present full screen, next page with Space and the button, leave (the test driver cannot send arrow keys) | pass | `d08cc28b` | not run |
+| PDF: mark areas to black out, also right after the panel opens | pass | `d08cc28b` | not run |
 | PDF: save the blacked-out copy (needs the system save window) | not run | | not run |
 | PDF: text recognition on scanned pages | pass | `03afa69d` | not run |
 | PDF: edit one line in 14 real files from different makers; only that line changes | pass | `91fe67a3` | not run |

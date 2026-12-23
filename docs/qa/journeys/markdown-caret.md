@@ -25,3 +25,10 @@ Keys: Cmd = Cmd on Mac, Ctrl on Windows. Source: `src-tauri/qa-e2e/tests/markdow
 - The "caret at offset above 1000 and scroll above 200" thresholds at `markdown_caret.rs:232` are not checkable by eye; the visible "Row 0120 near the middle" in steps 5 and 9 is the closest proxy.
 - The selection anchor is inside the document surface (`markdown_caret.rs:80-83`). Only the blinking caret is visible.
 - Whether ViewRight restored the tabs after the relaunch: the source accepts both (`markdown_caret.rs:17-18`, `:253-258`). Steps 8 and 9 cover both outcomes.
+
+## Undo and the insert menu
+
+| Step | Do | Expected |
+|---|---|---|
+| 1 | At the end of a paragraph that has a heading below it, press Enter, type a word, then undo twice and type ` KEPT` | ` KEPT` is at the end of the paragraph, not in the heading. Nothing else in the saved file changes |
+| 2 | On a new empty line type `/head`, press Enter and type `Title` | The line is `## Title`. The example word is gone and no second blank line is added |
