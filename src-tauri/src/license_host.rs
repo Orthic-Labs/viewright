@@ -81,24 +81,10 @@ fn license_dir() -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-/// The update policy: the contract's hosts for `APP_KEY` and its release-status URL, with the
-/// platform filter the status endpoint supports. `UpdatePolicy::right_suite` leaves the status URL
-/// without a query (the endpoint then answers the latest release of any platform, `platform: null`),
-/// while ViewRight ships per-platform releases, so the filter is appended here.
+/// The update policy: the contract's hosts for `APP_KEY` and its release-status URL. The shell adds
+/// the platform filter to that URL.
 fn update_policy() -> Result<UpdatePolicy, String> {
-    let mut policy = UpdatePolicy::right_suite(APP_KEY)
-        .map_err(|error| format!("update policy refused: {error}"))?;
-    let platform = if cfg!(target_os = "macos") {
-        "darwin"
-    } else if cfg!(target_os = "linux") {
-        "linux"
-    } else {
-        "windows"
-    };
-    if let Some(status) = policy.release_status_url.as_mut() {
-        status.query_pairs_mut().append_pair("platform", platform);
-    }
-    Ok(policy)
+    UpdatePolicy::right_suite(APP_KEY).map_err(|error| format!("update policy refused: {error}"))
 }
 
 fn client_config(app: &tauri::AppHandle) -> Result<LicenseClientConfig, String> {
