@@ -1,4 +1,3 @@
-mod clipboard;
 pub(crate) mod common;
 mod dialogs;
 mod document_io;
@@ -22,9 +21,6 @@ mod save_page_as_pdf;
 pub(crate) mod settings;
 mod system_fonts;
 
-// Every clipboard item is a QA control command, compiled only into qa-native macOS builds.
-#[cfg(all(feature = "qa-native", target_os = "macos"))]
-pub use clipboard::*;
 pub use dialogs::*;
 pub use document_io::*;
 pub use explorer::*;

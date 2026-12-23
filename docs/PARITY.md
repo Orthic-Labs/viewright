@@ -72,8 +72,8 @@ The main journey is: trigger (double-click, drop, CLI or menu) then read then re
 | I7 | Path case rules | Broker `revoke_path` matches case-insensitively. HTML inline paths keep case | Same broker rule. HTML inline paths that look like `C:\` or `\\server` are case-folded | Yes, for HTML inline paths | OS API (file system case rules). | `docs/contracts/file-access-and-library.md:79`, `rightkit/packages/html-editor/src/documents/html/htmlInline.ts:85,150,160-162` |
 | I8 | Explorer locations (sidebar roots) | Home, Desktop, Documents, Downloads, iCloud Drive and non-"nobrowse" volumes | Home, Desktop, Documents, Downloads, OneDrive and local drives from `GetLogicalDrives`; network drives hidden | Yes | OS API. The drive listing (`GetLogicalDrives`) is now in `rightkit/crates/rightkit-document-workspace/src/explorer.rs` (found 2026-12-23); the iCloud and OneDrive handling was not re-read. Row source is the contract. | `docs/contracts/file-access-and-library.md:48,63` |
 | I9 | File watching on documents | One watcher over open files. Behaviour on APFS, iCloud and external volumes is untested (#311) | Same watcher. OneDrive behaviour unproven | UNKNOWN | Unknown. Run: edit a watched file externally on an iCloud path (Mac) and a OneDrive path (Dell). | `docs/contracts/file-access-and-library.md:48,62` |
-| I10 | Clipboard paste probe (QA only) | Pastes from a private named pasteboard; compiled only in `qa-native` Mac builds | No equivalent probe | Yes, QA only | OS API (NSPasteboard named boards). A Windows paste test gap is #68 and #249. | `src-tauri/src/commands/clipboard.rs:1-12`, `src-tauri/src/lib.rs:353-358`, `docs/contracts/desktop-shell.md:81` |
-| I11 | Window button frames (QA only) | `viewright.traffic_lights` control command reads the three window buttons | No equivalent: Windows has custom caption buttons in the page | Yes, QA only | OS API. | `src-tauri/src/traffic_lights.rs:6-13`, `src-tauri/src/lib.rs:347-350` |
+| I10 | Clipboard paste probe (QA only) | Pastes from a private named pasteboard; only in `viewright-dev` (`viewright.stage_board`, `viewright.paste_from_board`) | No equivalent probe | Yes, QA only | OS API (NSPasteboard named boards). A Windows paste test gap is #68 and #249. | `src-tauri/viewright-dev/src/door_checks.rs:59-77`, `docs/contracts/desktop-shell.md:81` |
+| I11 | Window button frames (QA only) | `viewright-dev`'s `viewright.window_buttons` command reads the three window buttons | No equivalent: Windows has custom caption buttons in the page | Yes, QA only | OS API. | `src-tauri/viewright-dev/src/window_checks.rs`, `rightkit/crates/rightkit-tauri-shell/src/frameless.rs` |
 
 ## 4. Delivery and output
 
@@ -141,14 +141,11 @@ This lists every Rust file under `src-tauri/src` that contains a `target_os` gat
 | File | Rows |
 | --- | --- |
 | `src-tauri/src/app_lifecycle.rs` | I1, I2, S6 |
-| `src-tauri/src/commands.rs` | not read (gate at line 26, `qa-native` Mac only) |
-| `src-tauri/src/commands/clipboard.rs` | I10 |
 | `src-tauri/src/commands/ocr.rs` | T6, E4, E6, E10 |
-| `src-tauri/src/lib.rs` | T1, E1, E4, E11, I1, I10, I11, S7, S6 |
+| `src-tauri/src/lib.rs` | T1, E1, E4, E11, I1, S7, S6 |
 | `src-tauri/src/license_host.rs` | U3 |
 | `src-tauri/src/main.rs` | E4, S8 |
 | `src-tauri/src/native_menu.rs` | S3 |
-| `src-tauri/src/traffic_lights.rs` | I11 |
 
 Not in `src-tauri/src` and not checked by the drift rule: `rightkit-ocr` (`rightkit/crates/rightkit-ocr`, rows E4, E5, E6) and `rightkit/crates/rightkit-tauri-shell/src/webview2_env.rs` (rows T1, E1, E11).
 

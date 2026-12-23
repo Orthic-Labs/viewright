@@ -1,6 +1,6 @@
 //! ViewRight stores its database, settings, legal receipt, licence data & logs under
 //! `Orthic Labs/ViewRight`. RightKit resolves the account's Local AppData on Windows
-//! or Application Support on macOS. The `qa-native` feature selects `ViewRightDev`.
+//! or Application Support on macOS.
 //! `prepare` settles the root before any store opens. WebView2 defaults to its
 //! `webview2` subdirectory when the launcher has not selected another profile.
 
@@ -11,13 +11,9 @@ use rightkit_roots::mode;
 use rightkit_roots::mode::AppId;
 use rightkit_roots::{AppRoot, AppRootError, Suite, SuiteError};
 
-/// Folder name under `Orthic Labs` and the runner's binding key. The harness build
-/// (`qa-native`) uses the `ViewRightDev` folder so they never touch the installed
-/// app's data; installed dev bundles use the real `ViewRight` data, as the installed app does. The
-/// folder is keyed on the harness feature, never on the build profile.
-#[cfg(feature = "qa-native")]
-pub(crate) const APP: AppId = AppId::with_dir("viewright", "ViewRightDev");
-#[cfg(not(feature = "qa-native"))]
+/// Folder name under `Orthic Labs` and the runner's binding key. Installed dev bundles and
+/// `viewright-dev` use the real `ViewRight` data, as the installed app does; the folder never
+/// depends on the build profile.
 pub(crate) const APP: AppId = AppId::with_dir("viewright", "ViewRight");
 
 /// The app root's folder name.
@@ -110,10 +106,8 @@ pub(crate) fn legal_receipt_path() -> Result<PathBuf, StorageError> {
 /// plugins) and exits with the error's text when it fails, so no store ever opens on an
 /// unsettled root.
 pub(crate) fn prepare() -> Result<(), StorageError> {
-    let _root = root()?;
-    // The harness build has its own folder and never takes in the installed app's data.
-    #[cfg(not(feature = "qa-native"))]
-    crate::r2_upgrade::prepare(_root).map_err(|error| {
+    let root = root()?;
+    crate::r2_upgrade::prepare(root).map_err(|error| {
         StorageError::new(format!(
             "ViewRight could not bring your earlier data into this version, and changed nothing in it: {error}"
         ))
@@ -132,7 +126,7 @@ fn resolve_storage() -> Result<Storage, StorageError> {
     })
 }
 
-/// The app root folder itself (the per-user data folder joined with `ViewRight` or `ViewRightDev`),
+/// The app root folder itself (the per-user data folder joined with `ViewRight`),
 /// for the files that live directly under it (log, WebView2 profile).
 pub(crate) fn root_path() -> Option<PathBuf> {
     root().ok().map(|root| root.root().to_path_buf())

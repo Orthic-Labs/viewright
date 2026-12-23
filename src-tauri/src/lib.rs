@@ -14,12 +14,10 @@ mod native_menu;
 mod native_pdf;
 mod path_broker;
 mod preview_protocol;
-#[cfg(not(feature = "qa-native"))]
 mod r2_upgrade;
 mod settings_host;
 mod site_root;
 pub mod startup;
-mod traffic_lights;
 mod watcher;
 #[cfg(target_os = "windows")]
 mod webview2_env;
@@ -50,24 +48,6 @@ pub fn run_ocr_worker_if_requested() -> bool {
 #[cfg(target_os = "macos")]
 pub(crate) const OCR_WORKER_ARG: &str = "--viewright-ocr-worker";
 
-/// Single-instance forwarding is on for every build except the automation builds.
-#[cfg(feature = "qa-native")]
-fn single_instance_enabled() -> bool {
-    false
-}
-
-/// See the automation-build variant above.
-#[cfg(not(feature = "qa-native"))]
-fn single_instance_enabled() -> bool {
-    true
-}
-
-/// Hidden rightkit-qa launch: the window may show, but the app must never take focus.
-#[cfg(feature = "qa-native")]
-fn rightkit_qa_hidden() -> bool {
-    viewright_env::var("RIGHTKIT_QA_HIDDEN").as_deref() == Some("1")
-}
-
 /// The shell navigation policy for every ViewRight webview (see the call site in `run`).
 fn nav_policy() -> NavPolicy {
     NavPolicy {
@@ -92,28 +72,8 @@ fn report_fatal_startup(message: &str) {
 
 /// The open-path queue the shell delivers to the renderer (`open_paths`): existing regular files on
 /// this process's command line.
-///
-/// rightkit-qa cannot pass argv to the app it launches (macOS `open` carries only `RIGHTKIT_*`
-/// environment), so a `qa-native` build also takes one path from `RIGHTKIT_VIEWRIGHT_QA_OPEN`.
-/// Every build without `qa-native` ignores the key: the read is compiled only with the control
-/// plugin. The QA path goes through the same filter, queue and broker grant
-/// as a real launch path.
 fn seeded_open_paths() -> PendingOpenPaths {
-    let paths = open_paths::file_paths_from_launch();
-    #[cfg(feature = "qa-native")]
-    let paths = {
-        let mut paths = paths;
-        if let Some(qa_path) = viewright_env::var("RIGHTKIT_VIEWRIGHT_QA_OPEN") {
-            let base = std::env::current_dir().ok();
-            for path in open_paths::file_paths_from_args([qa_path.into()], base.as_deref()) {
-                if !paths.contains(&path) {
-                    paths.push(path);
-                }
-            }
-        }
-        paths
-    };
-    PendingOpenPaths::from_paths(paths)
+    PendingOpenPaths::from_paths(open_paths::file_paths_from_launch())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -156,8 +116,7 @@ fn run_with(extension: &dyn startup::StartupExtension) {
 
     let builder = tauri::Builder::default();
     // The shell lifecycle comes first so its single-instance arbitration runs before any other plugin
-    // does work. Automation builds must own their process
-    // instead of forwarding the launch, so arbitration is off for them. The shell queues file paths
+    // does work. The shell queues file paths
     // from the launch argv, from second launches and from macOS open-document events is the shell's
     // `open_paths` queue (seeded by `seeded_open_paths`); the shell builds the macOS menu from
     // `native_menu::spec`.
@@ -203,7 +162,7 @@ fn run_with(extension: &dyn startup::StartupExtension) {
         // capability names. The main webview is never inspectable (the shell denies it natively).
         .devtools_policy(DevToolsPolicy::ContentOnly)
         .content_webview(content_webview)
-        .single_instance(single_instance_enabled())
+        .single_instance(true)
         .recovery(
             RecoverySpec::documents().at_path(
                 app_paths::root_path()
@@ -230,38 +189,11 @@ fn run_with(extension: &dyn startup::StartupExtension) {
         );
     #[cfg(target_os = "macos")]
     let shell = shell.menu(native_menu::spec());
-    #[cfg(not(feature = "qa-native"))]
     let shell = shell.on_second_instance(app_lifecycle::on_second_instance);
     // The app creates its own windows (config windows, print preview, the HTML DevTools content
     // window), so the shell restores no window state and shows no window on ready, but keeps JS
     // hardening and the navigation policy on every webview, the content window included.
     let builder = builder.plugin(shell.build().host_windows_plugin());
-    // rightkit-qa in-app control server: inert unless the launcher sets RIGHTKIT_CONTROL_SERVICE,
-    // and compiled out of every build without the `qa-native` feature.
-    #[cfg(feature = "qa-native")]
-    let builder = {
-        let control = rightkit_qa::embedded::Control::<tauri::Wry>::new();
-        // Read-only frames of the native window buttons (tests/shell.rs checks the sidebar inset).
-        #[cfg(target_os = "macos")]
-        let control = control.command("viewright.traffic_lights", |app, _args| {
-            traffic_lights::qa_button_frames(app)
-        });
-        // Paste from a PRIVATE named pasteboard (tests/clipboard_board.rs). Control commands only; the
-        // general clipboard is never read or written by either command.
-        #[cfg(target_os = "macos")]
-        let control = control
-            .command("viewright.stage_board", |_app, args| {
-                commands::qa_stage_board(args)
-            })
-            .command("viewright.paste_from_board", |app, args| {
-                commands::qa_paste_from_board(app, args)
-            });
-        match control.build_if_enabled() {
-            Some(plugin) => builder.plugin(plugin),
-            None => builder,
-        }
-    };
-
     let builder = extension.attach(builder);
 
     // Async registration: `binary_stream::serve_token_request` only blocks the calling thread for the
@@ -317,7 +249,7 @@ fn run_with(extension: &dyn startup::StartupExtension) {
         .manage(db_state)
         .manage(preview_store)
         // Managed before the shell plugin's setup runs, so the shell keeps this queue (it installs its
-        // own only when none exists): the launch argv plus, in a QA build, the QA open key.
+        // own only when none exists): the launch argv.
         .manage(seeded_open_paths())
         .manage(MarkdownAssetTransactions::default())
         .manage(markdown_remote_images::MarkdownRemoteImages::default())
@@ -379,20 +311,6 @@ fn run_with(extension: &dyn startup::StartupExtension) {
             .install(app.handle())?;
             logs::set_enabled(settings_host::startup_diagnostics_enabled());
             logs::record("app_started", rightkit_logs::Level::Info);
-            // QA launches must be inspectable without the renderer-owned reveal path. Every other
-            // build keeps its first-paint hidden-window behavior.
-            #[cfg(feature = "qa-native")]
-            if let Some(window) = app.get_webview_window("main") {
-                logs::note_failure("window_not_shown", window.show());
-                // Hidden rightkit-qa runs must not take focus or show in the Dock.
-                if !rightkit_qa_hidden() {
-                    logs::note_failure("window_not_focused", window.set_focus());
-                }
-            }
-            #[cfg(all(feature = "qa-native", target_os = "macos"))]
-            if rightkit_qa_hidden() {
-                app.set_activation_policy(tauri::ActivationPolicy::Accessory);
-            }
             #[cfg(target_os = "macos")]
             if startup::hidden() {
                 app.set_activation_policy(tauri::ActivationPolicy::Accessory);
