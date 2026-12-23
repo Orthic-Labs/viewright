@@ -209,32 +209,6 @@ def save_icns(source: Image.Image, spec: DocumentIcon, path: Path) -> None:
     frames[-1].save(path, format="ICNS", append_images=frames[:-1])
 
 
-def save_preview(source: Image.Image, specs: list[DocumentIcon], path: Path) -> None:
-    cell_width = 184
-    icon_size = 128
-    label_height = 44
-    margin = 24
-    preview = Image.new("RGBA", (margin * 2 + cell_width * len(specs), icon_size + label_height + margin * 2), CREAM)
-    draw = ImageDraw.Draw(preview)
-    label_font = font(18)
-
-    for index, spec in enumerate(specs):
-        x = margin + (index * cell_width) + ((cell_width - icon_size) // 2)
-        y = margin
-        preview.alpha_composite(render_icon(source, spec, icon_size), (x, y))
-        label = spec.large
-        bounds = draw.textbbox((0, 0), label, font=label_font)
-        label_width = bounds[2] - bounds[0]
-        draw.text(
-            (margin + (index * cell_width) + ((cell_width - label_width) / 2), y + icon_size + 14),
-            label,
-            font=label_font,
-            fill=SLATE,
-        )
-
-    preview.convert("RGB").save(path, format="PNG", optimize=True)
-
-
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT)
@@ -254,9 +228,6 @@ def main() -> None:
         save_ico(source, spec, output_dir / f"{stem}.ico")
         save_icns(source, spec, output_dir / f"{stem}.icns")
         print(f"wrote {spec.key}: {stem}.ico + {stem}.icns")
-
-    save_preview(source, selected, output_dir / "preview.png")
-    print(f"wrote preview: {output_dir / 'preview.png'}")
 
 
 if __name__ == "__main__":

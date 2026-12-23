@@ -62,7 +62,7 @@ function licenseLabels(pro: boolean): LicenseLabels {
  * the Disabled-build notice, the first read that gates the section (nothing renders until the view
  * is known), the non-Pro notice and the Pro-dependent active wording (label maps cannot see the
  * tier), and the label map. The webview holds no key or token: the key is a transient command input and
- * the view is the only state. Record: docs/rightkit-exceptions/M12.md#m12-update-license-block.
+ * the view is the only state. Record: docs/rightkit-exceptions/README.md#update-and-licence-block.
  */
 export function UpdateLicenseBlock() {
   // The bootstrap resolves the native client, reads the first view and follows its changes until unmount.

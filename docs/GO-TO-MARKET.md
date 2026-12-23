@@ -33,7 +33,7 @@ Every public claim needs a receipt.
 | DOCX editing | real Word round-trip corpus | not strong enough for aggressive claims |
 | pricing | live Qwik pricing page and RightApps checkout flow | run live smoke before launch |
 | Windows install trust | signed installer | signed path wired; re-check evidence before publishing |
-| macOS | signed/notarized Mac build plus native dogfood evidence | signed/notarized builds work and macOS patch releases are recorded as published (`state.md`, 0.1.29 and 0.1.111); broad release claims still need current native dogfood and release validation |
+| macOS | signed/notarized Mac build plus native dogfood evidence | signed/notarized builds work; the public update feed carries macOS 0.1.123 and Windows 0.1.48 (checked 2026-12-23; older records in `git show 6d6e9262:state.md`); broad release claims still need current native dogfood and release validation |
 
 ## Pricing
 
@@ -59,9 +59,8 @@ viewright.cc/pricing/
   -> license key emailed to the buyer
 ```
 
-Route ownership: the RightSites repo (`rightsites/viewright`) owns the production marketing site, pricing page, content, downloads, legal pages, docs, changelog and comparison pages. Checkout is owned by RightApps on `store.viewright.cc`. `/checkout/` on `viewright.cc` exists only as a compatibility redirect. `site/` is a legacy static snapshot, not production authority.
-
-Before launch claims, run `pnpm verify:launch` or, after a local `pnpm verify`, at least `pnpm verify:live-commerce`.
+Route ownership: the RightSites repo (`rightsites/viewright`) owns the production marketing site, pricing page, content, downloads, legal pages, docs, changelog and comparison pages. Checkout is owned by RightApps on `store.viewright.cc`. `/checkout/` on `viewright.cc` exists only as a compatibility redirect.
+Before launch claims, smoke the live checkout path by hand. `package.json` has no `verify`, `verify:launch` or `verify:live-commerce` script (checked 2026-12-23).
 
 If the RightApps endpoint is absent, misconfigured, or returns an unusable intent, checkout must fail closed. Do not show fake payment success.
 
@@ -70,7 +69,7 @@ If the RightApps endpoint is absent, misconfigured, or returns an unusable inten
 Do not run the broad launch until:
 
 1. Current Windows installer is built from the launch commit.
-2. `pnpm verify` passes from the launch commit; this includes TypeScript, Vitest, regression guards, Vite build, Rust fmt/check/test/clippy, and production dependency audit.
+2. `gate preflight .` and `gate build . --workspace src-tauri` pass from the launch commit (repo `AGENTS.md`, Commands). Run the installed-build journeys in `src-tauri/qa-e2e/tests` through `rightkit-qa` (`docs/TESTING.md`).
 3. Any intentionally skipped native/runtime checks are listed with a concrete reason and owner.
 4. The installed app is smoke-tested on real files: Markdown, TXT, HTML, PDF, DOCX, image.
 5. Qwik pricing, checkout redirect, and RightApps payment path are smoke-tested on the live domain.
@@ -115,6 +114,8 @@ Do not run the broad launch until:
 10. Email waitlist.
 11. Monitor issues, downloads, orders, and comments for 48 hours.
 
+Same-day fix bar: broken download, broken checkout, activation failure, crash-on-open for any headline format. Everything else queues normally. (From `git show 6d6e9262:docs/launch/LAUNCH-DAY-2026-07-14.md`, lines 147-148.)
+
 ## Metrics
 
 Track:
@@ -133,7 +134,7 @@ Decision rules:
 - High downloads, low purchases: revisit pricing/checkout copy.
 - High checkout starts, low completion: inspect SellRight/Stripe friction.
 - Many DOCX issues: narrow DOCX marketing and prioritize fidelity.
-- Many PDF annotation requests: annotation already ships (FreeText, Ink, Highlight, Stamp; `docs/FEATURES.md`), so find which gap users name (forms, page operations, reflow).
+- Many PDF annotation requests: annotation already ships (FreeText, Ink, Highlight, Stamp; `docs/FEATURES.md`), so find which gap users name (reflow; forms and page operations already ship, `docs/qa/ACCEPTANCE.md`).
 - Many install trust complaints: prioritize signing before more launch channels.
 
 ## Public Claim Guardrails
@@ -157,15 +158,28 @@ Not allowed:
 - "fastest"
 - "lower RAM than Typora"
 - "Mac runtime fully dogfooded"
-- "full PDF editor" / "PDF form filling"
+- "full PDF editor" / "PDF form filling" (built, but not in the versions customers have)
 - "perfect DOCX fidelity"
 - "AI document assistant"
+
+Claim guardrail table (from the demo and motion-ad brief, `git show 6d6e9262:docs/launch/DEMO-AND-MOTION-ADS.md`; every word on screen is a public claim):
+
+| Safe to say (current evidence) | Do not say |
+|---|---|
+| "Markdown, text & code, HTML, DOCX, images, and PDF in one app" | "Replaces Word / Acrobat / Office" |
+| "No account. No cloud upload. No telemetry." | "100% private" / "military-grade" / "unhackable" |
+| "Opens and edits files on your own disk" | "Perfect DOCX fidelity" — DOCX is **experimental** |
+| "Edit existing PDF text, add text, highlight, draw, stamp" | "Full PDF editor" / "reflow paragraphs" |
+| "OCR for scanned PDFs" | "Lighter on RAM than X" (README benchmark says it isn't) |
+| "Free app, every feature" | "Free trial" / "Pro features" (there are none) |
+| "$39 once for lifetime updates" | Founder price ($29) — only if it is live on the day the ad runs |
+| "Built on Tauri — no bundled Chromium" | A size number you did not re-measure on the recorded build |
 
 ## Post-Launch Product Loop
 
 Use launch data to choose only one major next bet:
 
-1. Broader PDF editing (forms, page operations, reflow) if PDF requests dominate; existing-text edit, added text and annotation already ship.
+1. Broader PDF editing (reflow) if PDF requests dominate; existing-text edit, added text, annotation, form filling, signatures and page operations already ship (`docs/qa/ACCEPTANCE.md`).
 2. DOCX fidelity if Word documents are the blocker.
 3. Better search if users open many files/tabs.
 4. ePub/MOBI only if reader breadth demand appears.

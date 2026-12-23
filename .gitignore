@@ -11,7 +11,6 @@ src-tauri/binaries/
 /artifacts/
 *.log
 .DS_Store
-$pdf
 
 # Local dogfood test fixtures (not shipped)
 dogfood-fixtures/
@@ -25,8 +24,6 @@ dogfood-fixtures/
 /.claude/*.log
 /.claude/settings.local.json
 
-# local scratch backup
-
 # Tool scratch dirs (CommandCode review, gstack) — never part of the repo
 /.commandcode/
 /.gstack/
@@ -37,7 +34,9 @@ dogfood-fixtures/
 # Repository audit artifacts (/audit skill)
 /.audit/
 
-# Agent orchestration scratch (/architect, blueprint — plans land in docs/plans/)
+# Agent orchestration scratch
+/.legion/
+/.coderight/
 /.agent/
 
 # Local release/build artifacts (never commit)
@@ -47,10 +46,6 @@ dogfood-fixtures/
 *.dmg
 src-tauri/target.pre-*/
 tsconfig.tsbuildinfo
-
-# Cortex repo map: generated graph/caches/logs stay out; the authored config is repo content.
-.agent/*
-!.agent/config.json
 
 # A wrangler `r2 object get` writes its download into the repo under the object key, which is how a
 # 19.7 MB updater tarball once reached a commit. Verification downloads are never source.

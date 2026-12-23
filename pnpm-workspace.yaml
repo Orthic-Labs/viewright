@@ -11,7 +11,7 @@ allowedDeprecatedVersions:
   prebuild-install: "7.1.3"
   whatwg-encoding: "3.1.1"
 
-# Supply-chain hardening (pnpm 10+ workspace-level keys; see docs/SECURITY.md).
+# Supply-chain hardening (pnpm 10+ workspace-level keys).
 # - blockExoticSubdeps: refuse deps from non-registry sources (file:/git:/http: outside overrides).
 # - minimumReleaseAge: never install a package version published <N minutes ago (gives the
 #   registry time to detect + yank a malicious publish). 10080 = 7 days, which is the
@@ -21,45 +21,6 @@ blockExoticSubdeps: true
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
   - '@rightkit/*'
-  - '@rightkit/onboarding@0.6.3'
-  - '@rightkit/qa-chrome@0.1.10'
-  - '@rightkit/qa-chrome@0.1.11'
-  - '@rightkit/qa-chrome@0.1.12'
-  - '@rightkit/qa@0.5.2'
-  - '@rightkit/qa@0.6.1'
-  - '@rightkit/tauri-shell@0.1.2'
-  - '@rightkit/tauri-shell@0.1.3'
-  - '@rightkit/media-ui@0.3.4'
-  - '@rightkit/tauri@0.2.3'
-  - '@rightkit/tauri@0.3.0'
-  - '@rightkit/react-shell@0.7.1'
-  - '@rightkit/react-shell@0.7.2'
-  - '@rightkit/platform-ui@0.4.0'
-  - '@rightkit/theme@0.3.1'
-  - '@rightkit/settings-ui@0.6.1'
-  - '@rightkit/settings-ui@0.7.0'
-  - '@rightkit/license@0.2.1'
-  - '@rightkit/license@0.3.0'
-  - '@rightkit/legal@0.6.1'
-  - '@rightkit/legal@0.6.2'
-  - '@rightkit/legal@0.6.3'
-  - '@rightkit/legal-ui@0.4.1'
-  - '@rightkit/onboarding@0.6.2'
-  - '@rightkit/logs@0.1.5'
-  - '@rightkit/logs@0.1.6'
-  - '@rightkit/app-update@0.4.0'
-  - '@rightkit/app-update@0.4.1'
-  - '@rightkit/app-update@0.4.2'
-  - '@rightkit/release@0.6.120-rc.18'
-  - '@rightkit/qa@0.5.1'
-  - '@rightkit/qa-chrome@0.1.8'
-  - '@rightkit/doc-render@0.2.0'
-  - '@rightkit/doc-render@0.2.1'
-  - '@rightkit/pdf-ui@0.2.0'
-  - '@rightkit/tauri-shell@0.1.1'
-  - 'dompurify@3.4.17'
-  # First-party notarization fix, verified against canonical source & registry bytes.
-  # First-party RightKit phase-1 packages (published 2026-10-06).
 trustPolicy: no-downgrade
 # rightkit#1476: owned packages use one provenance exemption selector.
 trustPolicyExclude:
@@ -74,10 +35,6 @@ ignoredBuiltDependencies:
 
 overrides:
   undici: 7.30.1
-  # GHSA (pnpm audit 2026-11-03): knip pins zod below 4.6.6.
-  zod: 4.6.7
-  # vitest auto-installs happy-dom as an optional peer; keep it on the patched line (nothing imports it).
-  happy-dom: 21.0.4
   # one @codemirror/view: autocomplete resolved 6.43.14 beside the exact 6.43.15 pin and tsc rejected the mixed types.
   "@codemirror/view": 6.43.15
   prosemirror-model: 1.25.12

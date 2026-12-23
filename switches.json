@@ -7,7 +7,7 @@
       "class": "S1",
       "channel": "env",
       "compiledOut": "feature:qa-native",
-      "anchor": "src-tauri/src/lib.rs:64",
+      "anchor": "src-tauri/src/lib.rs:76",
       "note": "rightkit-qa native launch marker. The function sits under cfg(feature = \"qa-native\"), a feature the release feature-closure scan refuses."
     },
     {
@@ -15,7 +15,7 @@
       "class": "S3",
       "channel": "env",
       "compiledOut": "feature:qa-native",
-      "anchor": "src-tauri/src/lib.rs:65",
+      "anchor": "src-tauri/src/lib.rs:77",
       "note": "rightkit-qa control-service endpoint; read only to decide whether the WebDriver endpoint is wanted. Same qa-native function as RIGHTKIT_QA_NATIVE."
     },
     {
@@ -23,7 +23,7 @@
       "class": "S1",
       "channel": "env",
       "compiledOut": "feature:qa-native",
-      "anchor": "src-tauri/src/lib.rs:71",
+      "anchor": "src-tauri/src/lib.rs:83",
       "note": "Hidden rightkit-qa launch. The read sits under cfg(feature = \"qa-native\"), a feature the release feature-closure scan refuses."
     },
     {
@@ -31,7 +31,7 @@
       "class": "S4",
       "channel": "env",
       "compiledOut": "feature:qa-native",
-      "anchor": "src-tauri/src/lib.rs:161",
+      "anchor": "src-tauri/src/lib.rs:121",
       "note": "One path a QA launch opens (rightkit-qa cannot pass argv). The read sits under cfg(feature = \"qa-native\"); same compile-out as RIGHTKIT_QA_HIDDEN."
     },
     {
@@ -39,40 +39,16 @@
       "class": "S6",
       "channel": "env",
       "valueType": "bool",
-      "anchor": "src-tauri/build.rs:23",
+      "anchor": "src-tauri/build.rs:22",
       "note": "Set by Cargo from the resolved feature graph, not by a caller. Read only by the build script, which is not part of the shipped binary."
-    },
-    {
-      "name": "OneDrive",
-      "class": "S6",
-      "channel": "env",
-      "valueType": "enum",
-      "anchor": "src-tauri/src/commands/explorer.rs:210",
-      "note": "Windows only. The OS-provided OneDrive folder, read to list it as a location in the file explorer. It selects no data root: the user still picks the folder in the explorer, and the path goes through the same broker grant as any other."
     },
     {
       "name": "VITE_PORT",
       "class": "S6",
       "channel": "env",
       "valueType": "int",
-      "anchor": "vite.config.ts:113",
+      "anchor": "vite.config.ts:13",
       "note": "Dev-server port. vite.config.ts is a build input, not part of the bundle."
-    },
-    {
-      "name": "VIEWRIGHT_TAURI_DEV_PORT",
-      "class": "S6",
-      "channel": "env",
-      "valueType": "int",
-      "anchor": "vite.config.ts:113",
-      "note": "Dev-server port chosen by scripts/dev-tauri.mjs. Dev only."
-    },
-    {
-      "name": "LOCALAPPDATA",
-      "class": "S6",
-      "channel": "env",
-      "valueType": "enum",
-      "anchor": "right-release.config.mjs:213",
-      "note": "Windows dev-install expected path in the release config, and the Windows benchmark scripts' profile lookup. OS-provided; tooling only."
     },
     {
       "name": "CARGO_TARGET_DIR",
@@ -81,30 +57,6 @@
       "valueType": "enum",
       "anchor": "right-qa.config.mjs:6",
       "note": "Build output folder, set by the build tool. Read by right-qa.config.mjs to find a built app; not part of the bundle."
-    },
-    {
-      "name": "RIGHTAPPS_API_URL",
-      "class": "S6",
-      "channel": "env",
-      "valueType": "enum",
-      "anchor": "scripts/mint-license.mjs:19",
-      "note": "Maintainer or QA script; not part of the bundle. Origin override for the maintainer's license-minting tool; defaults to RIGHT_SUITE_API_ORIGIN."
-    },
-    {
-      "name": "RIGHTAPPS_STORE_SLUG",
-      "class": "S6",
-      "channel": "env",
-      "valueType": "enum",
-      "anchor": "scripts/mint-license.mjs:20",
-      "note": "Maintainer or QA script; not part of the bundle. Store slug of the maintainer's license-minting tool."
-    },
-    {
-      "name": "RIGHTAPPS_ADMIN_TOKEN",
-      "class": "S6",
-      "channel": "env",
-      "valueType": "enum",
-      "anchor": "scripts/mint-license.mjs:77",
-      "note": "Maintainer or QA script; not part of the bundle. Credential of the maintainer's license-minting tool; never printed."
     }
   ],
   "dynamicReads": [

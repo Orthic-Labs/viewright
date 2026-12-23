@@ -1,11 +1,12 @@
 # Desktop shell and app chrome: contract
+
+> Written 29 October 2026 at commit `4f087ad0`. Sections 1, 4, 5, 6 and 7 are the contract. Sections 2 and 3 are the evidence of that day, kept because the rules cite it. Files named here that are gone can be read with `git show 4f087ad0:<path>`; app code that left `src/` is in the RightKit packages listed in [Architecture](../ARCHITECTURE.md). The review log is in `git show 6d6e9262:docs/contracts/desktop-shell.md`.
 > **Update 2026-11-03 (Adrian's ruling):** the only test surface is e2e journeys on the installed build, on real data with snapshot/restore. Removed 2026-11-03: all Vitest files, Rust `#[test]`s (unit tests), `scripts/qa-*.mjs` browser journeys and `qa:browser`, the PDF bench (`pdf_bench.rs`, `bench-native`), `qa-e2e/tests/upgrade.rs` and `fixtures/schema-v1.sql`, dev/debug builds, test-mode features and fixture databases. References below to those suites, files or builds describe the pre-2026-11-03 state, not current practice.
 
-Status: draft for adversarial review, 2026-10-29
+Status: in use. Questions still open for Adrian are in section 7.
 Issue: none filed (docs only; the coordinator files the tracking issue)
 Scope: the Tauri bootstrap and plugins (`src-tauri/src/lib.rs`, `main.rs`, `tauri.conf.json`, capabilities), windows, single instance and the second-instance open, the macOS native menu and the Windows in-window menus, file associations and the launch open (argv, open-document events), drag-drop, open from clipboard, open-with / reveal, print, find, theme and tab skin, the platform seed, and the sidebar and app-shell UI (`@rightkit/react-shell`, `@rightkit/tauri-shell`, `rightkit-tauri-shell`). Inventory capabilities: desktop-shell, app-shell-ui, theme-ui, platform-ui, print, clipboard, open-with, search. The path broker, app data root, library and tabs are in `file-access-and-library.md`; read, write, save and recovery are in `document-io-and-save.md`.
 Source of each fact: repo-relative `path:line` read in the working tree on 2026-10-29 (equal to HEAD `4f087ad0` for every source file cited), `D:\Claude\decisions.md` (Dell) and `mac-decisions.md` (Mac copy of `/Volumes/D/claude/decisions.md`) by line, `gh` issue text from the issue export, and `D:\Claude\rightkit\crates\rightkit-tauri-shell\src` (version 0.6.0 in its `Cargo.toml`; the published 0.6.0 bytes were not compared). `docs/rightkit-inventory/viewright-inventory.json` was used as a map only. Inferred items say so. No build, test, install, commit, push or app run was done.
-Working tree versus HEAD: `package.json` (new `scripts` block calling `rightkit-host-gate`), `.githooks/` and `docs/rightkit-inventory/` are uncommitted (`git status`). No source file this contract cites differs from HEAD. The brief names `shared/document_formats.ts`; the file is `shared/document_formats.tsv`.
 
 ## 1. Purpose and owner's decisions
 
@@ -62,7 +63,7 @@ Folded in from the migration files (ViewRight entries and workspace rules):
 | D13 | `STATUS.md` and `PENDING.md` still say PAUSED on Adrian's order. | `STATUS.md:5` and `PENDING.md:3` against #381 comment 2026-10-22 ("Pause decision resolved (Adrian, 2026-10-22): historic STATUS pause is stale"). | A reader is told no work may start. |
 | D14 | Stale comments. `native_menu.rs:3-5` says the published shell is 0.4.0; the pin is `=0.6.0` (`Cargo.toml:76`). `lib.rs:1` says the lifecycle router handles single-instance and open-document events; it handles `--prepare-setup` and reveal only (`app_lifecycle.rs:22-33`). #360 (`platform.ts:33` matches "win" anywhere) no longer matches the code (`platform.ts:21-33`, exact compare; inferred stale). | As cited. | Low. |
 
-## 3. How it works today (facts)
+## 3. How it worked on 29 October 2026
 
 3.1 Bootstrap (`lib.rs:275-606`). Order: `app_paths::prepare()` (`:279`), test-mode init (`:283`), panic hook (`:297`), DevTools process-start guard (`:302`), WebView2 environment on Windows (`:314`), preview store (`:326`), the shell lifecycle plugin built from `Shell::builder` (`:332-374`), `external_navigation` plugin (`:375`), QA control plugin only with `vr_control_plugin` and `qa_surface_enabled()` (`:380-401`), two custom schemes `viewright-stream` and `viewright-site` (`:415-436`), DB open that exits on failure (`:438-449`), dialog, process and updater plugins (`:451-454`), managed state, `setup` (`:467-557`), window events, handler (`:573-590`). The handler lists 59 app commands in `app_handler!` (`:207-272`); `check-command-acl.mjs` keeps them equal to `build.rs` and `default.json`. `main.rs:2` sets `windows_subsystem = "windows"` in every profile (matches Dell/Mac `:260`).
 3.2 Windows. `main` (`tauri.conf.json:19-36`: 1100x750, min 640x480, frameless, `dragDropEnabled`), `print-preview` (Windows only, opened by `print_preview.rs:78-103`, parent disabled while open, `:116-125`), `html-content-inspect` (`html_devtools.rs:29-55`). macOS main differs: min 360x420, `decorations: true`, overlay title bar (`tauri.macos.conf.json:4-20`).
@@ -136,31 +137,6 @@ On installed builds, Mac and Dell, outside the broker:
 | A1 | Is in-page CSS glass allowed? | Adrian (relayed, Dell/Mac `:1159-1160`): "no glass for us" (about Mica, closed #241) against `index.css:1231-1275` (blurred, tinted capsules and panels) | (a) ban all `backdrop-filter`; (b) allow it in page content, ban OS materials; (c) allow both | (a) for now: his words are broader than Mica and solid panels are a small change. If he says (b), rewrite C6. | For (a): the quote; "Real glass only where there is content behind it" (`index.css:1231`) is a deliberate glass design. Against: #241 and the decision text are only about the window material. |
 
 A2, A3 and A4 were resolved by the owner chat (C18, C19, C20).
-
-## 8. Adversarial review
-
-The read-only review was done by `legion:oracle` (sonnet), standing in for Muse Wonder Full, which returned 429. Adrian, 2026-10-29 (relayed by the RK lead): "No one is ever blocked on any quota. If hit quota, do it via subagent." Review file: `<scratch>\contracts\review-A-oracle.md`. Muse Wonder Full was tried first on 2026-10-29: `C:\Users\adrds\AppData\Local\Programs\muse\muse.cmd exec --model muse-wonder-full-1.0 --workspace D:\Claude\viewright --disable-write --disable-shell --disable-web-tools --prompt-file <scratch>\contracts\desktop-shell\review-prompt.md` exited 1 with `agent loop failed: model failed: API error 429 [request_id=2d88d786-f8a0-4d17-b2f4-f5f4b1513fb4]: Subscription quota exhausted. Your usage window resets at 2026-10-29T13:57:29Z. (rate_limit_error)`.
-
-Verdict of the first review: NOT READY, 9 findings. Revision round done 2026-10-29; the revised text is not yet re-reviewed (coordinator decides).
-
-| Finding | Answer |
-|---|---|
-| F1 wrong M22 lines (med) | Fixed: `rightkit-mandatory.json:8` and `:10-13`. |
-| F2 D12 wrong line, missing #381 rule (med) | Fixed: cites `AGENTS.md:111` and `:159`, adds #381 rule 4 verbatim and states how it fits N4. |
-| F3 R13 not current (med) | Fixed: R13 relabelled superseded with the 2026-10-22 pause resolution (`decisions.md:2180`, #381 comment); `:1276` marked SwiftRight-only. |
-| C9/D2 updater (coordinator, settings review) | Fixed: D2 and C9 now say the plugin is the live transport (`license_host.rs:151-170,225-231`, test `:272`), keep the pubkey, and point to settings-licensing-update S1. |
-| F4 missing open items (med) | Fixed: #310, #109 acceptance and #65 added (A2, A3, R14); #243, #249, #68 added as 3.15 and G9. |
-| F5 stale lines and count (low) | Fixed: `useCrossDocSearch.ts:30`, `clipboardPaths.ts:9`, `useOpenFromClipboard.ts:39`, 59 commands. |
-| F6 C6 test and source (med) | Fixed: test allows `none`; source moved to live `:1159-1160` and the #241 comment, marked the lead's relay. |
-| F7 D6 overstated (low) | Fixed: reworded to one misplaced function; C5 says move it. |
-| F8 C15 too broad (low) | Fixed: adds `<bundle_id>.cli`, scopes the grep, adds `state.md:3448` tension and §7 A4. |
-| F9 missing tests, gaps, ledger rows (med) | Fixed: tests added to C2, C16, C17; G3, G5, G7, G8 rewritten with options, recommendation, evidence; 3.14 lists all 26 rows. |
-
-### Round 2
-
-The second review (NOT READY) is answered as follows. Fixed: N3 quoted verbatim in R-list and C16; N4 and C17 sourced to `GATE-CONTRACT.md:39` and #381 rule 4 with no secondary wording; R6 marked as recorded in the issue, not verbatim, with `:2309` as the only verbatim line; E19 supersession of `decisions.md:237-238` added to R3 and C15; C15 identifier line `tauri.conf.json:5`; D13 adds `PENDING.md:3`; line 29 notes D2; C2 and C13 mark the open-delivery route proposed with a cross-reference to cli-contract C3 and G8; N4 reads "may be read as"; Test lines added to C7, C12 and C14; gaps G1, G2, G4, G6 and G9 rewritten with options, recommendation and evidence. Section 7 triage applied: A1 stays for Adrian; A2, A3 and A4 became owner decisions C18, C19 and C20.
-
-Final verification: R7 line, `app_lifecycle.rs:47`, R4 citations, C20 against `license_host.rs:33-39,66-85`, C9 pointer to settings G1/C14, proof 5 and the `viewright-cli` naming (cli-contract C2, C3, G8) were corrected after the final check.
 
 ## Update 2026-11-03: native legal receipt service (bogusyogi/viewright#388)
 

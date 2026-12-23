@@ -73,7 +73,7 @@ Microsoft/Google:
    Users can trust the free app because every feature is included. Buyers pay for maintenance and future versions, not artificial gating.
 
 6. **Expand by format depth after usage data.**
-   PDF annotations already ship; if real users churn on a PDF gap, find which one (forms, page operations, reflow) before building it. If they churn on DOCX fidelity, improve DOCX. If they ask for ePub/MOBI, evaluate reader breadth. Do not expand from fear.
+   PDF annotations, form filling, signatures and page operations already ship (`docs/qa/ACCEPTANCE.md`); if real users churn on a PDF gap, find which one (reflow is the open one) before building it. If they churn on DOCX fidelity, improve DOCX. If they ask for ePub/MOBI, evaluate reader breadth. Do not expand from fear.
 
 ## Strategic Bets
 
@@ -81,7 +81,7 @@ Bet 1: The local file workflow is underserved because incumbents are chasing clo
 
 Bet 2: A single calm app can be more valuable than six best-in-class apps for the common 80 percent workflow.
 
-Bet 3: Honest constraints increase trust. "PDF editing covers text fixes and annotations, not forms or reflow" is better than overclaiming.
+Bet 3: Honest constraints increase trust. "PDF editing covers text fixes, added text, annotations and forms, not reflow" is better than overclaiming.
 
 Bet 4: Tauri's footprint is a marketing wedge, but not the full product. The product is the mixed-format workflow.
 
@@ -94,7 +94,7 @@ Bet 5: The Right Suite can eventually bundle local-first tools under one trust a
 | Markdown tools add enough PDF/DOCX viewing | Obsidian/Typora users stop needing a companion | deepen session, search, image, and local HTML workflows |
 | Free readers dominate the "view" story | users say Sumatra plus Notepad is enough | emphasize editing breadth and workflow, not viewing alone |
 | DOCX quality disappoints | issues cluster around Word fidelity | prioritize round-trip fidelity or narrow public DOCX claims |
-| PDF annotation becomes table stakes | requests cluster around highlight/comment/form workflows | highlight, ink, FreeText and stamp annotations already ship and forms are not built; do not chase Acrobat prematurely |
+| PDF annotation becomes table stakes | requests cluster around highlight/comment/form workflows | highlight, ink, FreeText and stamp annotations and form filling already ship (`docs/qa/ACCEPTANCE.md`); reflow is not built; do not chase Acrobat prematurely |
 | AI document chat resets expectations | users expect BYOK or local AI over files | consider BYOK/local-first AI only after core app trust is earned |
 | SmartScreen/signing hurts trust | install drop-off or support messages | Windows builds are already signed in the release pipeline (`right-release.config.mjs`); keep signing evidence current |
 

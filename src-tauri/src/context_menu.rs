@@ -11,7 +11,7 @@
 //!   in browser" are added on links; "View source" is added on the editable previews only (the
 //!   frontend reveals the element the in-iframe bridge captured on right-click). ViewRight's own UI
 //!   is never touched.
-//! * [`route_new_windows_to_tabs`] stays local, see `docs/rightkit-exceptions/M1.md`
+//! * [`route_new_windows_to_tabs`] stays local, see `docs/rightkit-exceptions/README.md`
 //!   (`m1-context-menu`).
 //! * The shell's webview hardening is on (`lib.rs`, `host_windows_plugin`). It hides the engine menu in
 //!   the main webview and lets this graft's items show; its DOM script runs in the top frame only, so

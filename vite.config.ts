@@ -10,7 +10,7 @@ const packageJson = JSON.parse(
   readFileSync(fileURLToPath(new URL("./package.json", import.meta.url)), "utf8"),
 ) as { version: string };
 
-const envPort = Number(process.env.VIEWRIGHT_TAURI_DEV_PORT ?? process.env.VITE_PORT ?? 0);
+const envPort = Number(process.env.VITE_PORT ?? 0);
 const optimizeDepsInclude = [
   "pdfjs-dist",
   "mermaid",
@@ -52,7 +52,7 @@ export default defineConfig({
   server: {
     host: "127.0.0.1",
     // Prefer ViewRight's familiar port, but allow plain browser QA to slide upward when another
-    // app owns it. Tauri dev uses scripts/dev-tauri.mjs, which selects a free port and pins it.
+    // app owns it. VITE_PORT pins one.
     port: envPort > 0 ? envPort : 1422,
     strictPort: envPort > 0,
   },

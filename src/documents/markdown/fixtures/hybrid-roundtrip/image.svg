@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 120" role="img" aria-labelledby="title">
-  <title id="title">ViewRight markdown fixture image</title>
-  <rect width="320" height="120" rx="12" fill="#f7f3ec"/>
-  <circle cx="70" cy="60" r="34" fill="#0066f1"/>
-  <rect x="128" y="34" width="128" height="52" rx="8" fill="#211c18"/>
-  <text x="128" y="104" fill="#211c18" font-family="monospace" font-size="18">ViewRight fixture</text>
-</svg>

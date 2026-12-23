@@ -1,11 +1,12 @@
 # Website and hosting: contract
+
+> Written 29 October 2026 at commit `4f087ad0`. Sections 1, 4, 5, 6 and 7 are the contract. Sections 2 and 3 are the evidence of that day, kept because the rules cite it. Files named here that are gone can be read with `git show 4f087ad0:<path>`; app code that left `src/` is in the RightKit packages listed in [Architecture](../ARCHITECTURE.md). The review log is in `git show 6d6e9262:docs/contracts/website-and-hosting.md`.
 > **Update 2026-11-03 (Adrian's ruling):** the only test surface is e2e journeys on the installed build, on real data with snapshot/restore. Removed 2026-11-03: all Vitest files, Rust `#[test]`s (unit tests), `scripts/qa-*.mjs` browser journeys and `qa:browser`, the PDF bench (`pdf_bench.rs`, `bench-native`), `qa-e2e/tests/upgrade.rs` and `fixtures/schema-v1.sql`, dev/debug builds, test-mode features and fixture databases. References below to those suites, files or builds describe the pre-2026-11-03 state, not current practice.
 
-Status: draft for adversarial review, 2026-10-29.
+Status: in use. Questions still open for Adrian are in section 7.
 Issue: none filed (docs only; the coordinator files the tracking issue).
 Scope: the repo's web-facing pieces and the app's dependencies on the live site: `site/`, `functions/` (the release manifest proxy `functions/releases/latest.json.ts`, the retired checkout `functions/api/checkout/intent.ts`, `functions/_lib/`), `workers/waitlist` (email capture, KV, Resend), `scripts/check-live-commerce-routes.mjs`, `scripts/check-site-fonts.mjs`, and the app-to-site URLs. Inventory capability: waitlist (and the web rows under update-policy).
 Source of each fact: repo-relative `path:line` read in the working tree on 2026-10-29; `D:\Claude\decisions.md:N` (Dell) and `mac-decisions.md:N`; `gh` issue numbers; read-only reads of the live site's source in `D:\Claude\rightsites\viewright` ("RightSites"), cited as `rightsites:path:line`. The live site and Cloudflare were not queried. Inferred items say so. No build, test, install or app run was done.
-Working tree versus HEAD: HEAD is `4f087ad0`. `package.json` and `.githooks/` are uncommitted; no file cited here differs from HEAD.
 Pause ruling: no rule here says "no further development"; the 2026-10-12 pause rows are stale per Adrian's 2026-10-22 "Mr, cr and vr were active yesterday migrating to mandatory packages. They're status is bullshit" (`D:\Claude\decisions.md:2180`).
 Correction to the assignment: `site/` is not the website. `git ls-files site` lists only `site/README.md`, which says the directory is a legacy snapshot and not production (`site/README.md:3-8`). The live site is Qwik source in the RightSites repo (`docs/ARCHITECTURE.md:170-175`).
 
@@ -45,7 +46,7 @@ Rules for every app (2026-10-29): (1) M22 CLI mandatory (`decisions.md:2662-2664
 | D13 | Retired checkout exists twice. | `functions/api/checkout/intent.ts:9-17` answers every method with 303 to `store.viewright.cc/checkout` plus the query; `rightsites:src/routes/checkout/index.tsx:19-32` (68 lines) answers 302 on `/checkout/`, maps `plan` to `sku` (`VR-PERSONAL`, `VR-HOUSEHOLD`) and keeps only `sku`, so it differs from `intent.ts` (303, whole query kept). The repo check `scripts/qa-functions-consolidation.mjs:1-8` tests only the function. | Two redirect owners; only one is tested here. |
 | D14 | Tracker state contradicts the tree: #315 (open) says "Updater points at the viewright.cc proxy ... both are wired". | Issue #315; `src-tauri/tauri.conf.json:38-45` and `license_host.rs:174-186` (the app builds its feed from the Right Suite contract; no code calls `viewright.cc/releases`, D3). | The issue's premise is gone; only the retirement decision remains (section 7 W-S1). |
 
-## 3. How it works today (facts)
+## 3. How it worked on 29 October 2026
 
 - The live site is Qwik SSR from the RightSites repo, PM2 `viewright-site` on Hetzner, with Cloudflare as DNS, proxy and CDN (`docs/LICENSE-SERVER.md:19-22`; `docs/ARCHITECTURE.md:170-175`). Same-origin `/v1/` is proxied by nginx to the RightApps API (`rightsites:public/site.js:1-2`).
 - App to site dependencies, all outside this repo: licence host `viewright.cc` for `/v1/licenses/activate|refresh|deactivate` (`license_host.rs:43`; `docs/LICENSE-SERVER.md:11-15`); purchase page `https://viewright.cc/pricing/` (`src/state/updateLicense.ts:50`); six legal URLs from `legal/legal-manifest.json` (`/legal/license/`, `/legal/eula/`, `/legal/acceptable-use/`, `/legal/product-schedule/`, `/privacy/`, `/legal/third-party/`); `homepage` `https://viewright.cc/` (`tauri.conf.json:50`); support mail `hello@viewright.cc` (`AboutSection.tsx:29`, `DiagnosticsSection.tsx:32`). The update feed and status live on `api.orthiclabs.com`, not the site (`license_host.rs:174-186`).
@@ -100,43 +101,6 @@ On the live site and the installed builds, Mac and Dell, outside the broker; not
 - Options: (a) keep until the hosting move, then delete `functions/` and `workers/` with it and move any duty to the RightSites app on Hetzner; (b) remove now; (c) keep the redirect for good and leave the Worker on Cloudflare.
 - Recommendation: (a), after 30 days of edge traffic counts (G1); retire the waitlist without replacement (no live caller, D7); his explicit go before any provisioning or DNS change. Reason: the function only redirects, so keeping costs nothing, and the manifest proxy may still serve old installs.
 - For (a): matches the RightBoss ruling and Astra's order; the site already posts newsletters to the RightApps API (`site.js:1-6`). Against (a): the app never calls the proxy (D3) and Cloudflare deployment is unverified (D4), so it may already be dead; the `api.viewright.cc` DNS record and any Pages project were not read.
-
-## 8. Adversarial review
-
-Verdict: reviewed by `legion:oracle` (sonnet), standing in for Muse Wonder Full, which returned 429. Adrian, 2026-10-29 (relayed by the RightKit lead): "No one is ever blocked on any quota. If hit quota, do it via subagent." The first verdict was NOT READY, 11 findings, 44 citations checked and 4 wrong. All 11 were fixed in the text above; none was answered without a change. Disagreements: none. A second review of the revised text has not run.
-
-Muse record (author, first brief, 2026-10-29 about 10:56 UTC; the one run is stored for this contract too). Command: `C:\Users\adrds\AppData\Local\Programs\muse\muse.cmd exec --model muse-wonder-full-1.0 --workspace D:\Claude\viewright --disable-write --disable-shell --disable-web-tools --prompt-file <scratch>\contracts\website-and-hosting\review-prompt.md`. Output: `agent loop failed: model failed: API error 429 [request_id=c9f20afa-66d7-43b3-ab88-a6a20db4c2ae]: Subscription quota exhausted. Your usage window resets at 2026-10-29T13:57:29Z. (rate_limit_error)`. The author's own `legion:oracle` pass on this contract died on a session limit and returned nothing.
-
-| # | Finding | Answer |
-|---|---|---|
-| F1 | D9 wrong: the gate covers `workers/waitlist`. | Fixed: D9 rewritten (`right-release.config.mjs:20`, gate red, cross-reference to `build-release-update.md` D7, D8); W1 and 6.8 also drop the `deps.workdirs` entry. |
-| F2 | D12 citation wrong; W13 not true of the code. | Fixed: cited `cors.ts:7,22-26,32-33`; W13 reworded to the testable rule on `allowOrigin("null")`; the deleted CORS tests noted. |
-| F3 | D13 wrong path and behaviour. | Fixed: `index.tsx:19-32`, 302, `plan` mapped to `sku`; W7 and proof 5 name which implementation each tests. |
-| F4 | W1 and 6.8 omit gate couplings. | Fixed: `checkout-http` (`right-release.config.mjs:162`), `test-edge-cases.json:521,550`, `deps.workdirs` and inventory rows listed. |
-| F5 | Rule 3 needs its source. | Fixed: Adrian's 2026-10-29T10:28:38Z quote cited as in R9 of `build-release-update.md`. |
-| F6 | D4 misquotes the docs. | Fixed: each doc quoted exactly; conflict stated as narrower (format and deploy). Note: `RIGHTAPPS-INTEGRATION.md` carries it at `:37`, not `:36` (re-opened). |
-| F7 | D5 says the criterion is never stated. | Fixed: stated at `ARCHITECTURE.md:180-181`, `RIGHTAPPS-INTEGRATION.md:41-42`, never measured; H6's sentence cited at `:42-43`. |
-| F8 | The RightBoss ruling cannot be verified. | Fixed: H1 cites the Pulse relay verbatim and the inventory rows (`viewright-summary.md:64-68`, `viewright-inventory.json:13016`) as the recorded source, marked relayed and unverified here. |
-| F9 | Section 3 proxy description incomplete. | Fixed: 429 path, malformed-Bearer 204, 10-minute window (`rateLimit.ts:3`), RightSites `x-app-key` and `response.json()` on 204. |
-| F10 | No tracker-contradiction row for #315. | Fixed: new D14, and W-S1 notes the stale premise. |
-| F11 | W4 omits `DiagnosticsSection.tsx:32`; id 318 miscited. | Fixed: mailto added to W4 and section 3; id 318 cited at `migration-workspace-rules.md:81-83`. |
-
-Pause ruling: no rule here says "no further development"; the stale pause is resolved in the header with Adrian's 2026-10-22 words at `D:\Claude\decisions.md:2180`.
-
-### Round 2
-
-A second read-only review found all 11 round-1 findings fixed and one open medium finding set; verdict NOT READY. Fixed:
-- D9: "does not run today" cut; the audit step is red on advisories (`build-release-update.md` D7, 20 advisories) and only the tsc step is red on the missing install (D8).
-- D10 cites `check-site-fonts.mjs:2,11` for the requirement and `:14-15`, `:23-24`, `:43` for the exits (46 lines in all).
-- D5 no longer cites "AUDIT-2026-10-19.md row 9": the row is `docs/ARCHITECTURE.md:261`, and `AUDIT-2026-10-19.md:35` is cited only for the wrong upstream.
-- D11 cites M-06 (`docs/audit/AUDIT-FINDINGS-DISPOSITION-2026-07-16.md:68`).
-- H1 reads "the ruling text itself is in neither `decisions.md` copy nor the repo; only the inventory rows record the gate".
-- The `intent.ts` decommission line is cited as `:5` only; the GATE-CONTRACT line is labelled "rule text attributed to Adrian 2026-10-29; no verbatim quote".
-Disagreements: none. Status: round 1 and round 2 reviews done and fixed; round 3 verification done.
-
-### Round 3
-
-Verification found website READY with low findings; fixed: the `decisions.md:1169` words are marked a register paraphrase, `:1118-1120` is marked as about CodeRight's Hetzner lane, and the review status is updated. No further review is pending from the author.
 
 ## 9. Workspace and migration entries folded in
 

@@ -1,11 +1,12 @@
 # Build, release and update: contract
+
+> Written 29 October 2026 at commit `4f087ad0`. Sections 1, 4, 5, 6 and 7 are the contract. Sections 2 and 3 are the evidence of that day, kept because the rules cite it. Files named here that are gone can be read with `git show 4f087ad0:<path>`; app code that left `src/` is in the RightKit packages listed in [Architecture](../ARCHITECTURE.md). The review log is in `git show 6d6e9262:docs/contracts/build-release-update.md`.
 > **Update 2026-11-03 (Adrian's ruling):** the only test surface is e2e journeys on the installed build, on real data with snapshot/restore. Removed 2026-11-03: all Vitest files, Rust `#[test]`s (unit tests), `scripts/qa-*.mjs` browser journeys and `qa:browser`, the PDF bench (`pdf_bench.rs`, `bench-native`), `qa-e2e/tests/upgrade.rs` and `fixtures/schema-v1.sql`, dev/debug builds, test-mode features and fixture databases. References below to those suites, files or builds describe the pre-2026-11-03 state, not current practice.
 
-Status: draft for adversarial review, 2026-10-29.
+Status: in use. Questions still open for Adrian are in section 7.
 Issue: none filed (docs only; the coordinator files the tracking issue).
 Scope: how ViewRight is built, gated, signed, packaged, published and updated, and which tool owns each step. It covers the entry scripts in `package.json`, the pipeline config `right-release.config.mjs`, the untracked `.githooks/`, signing, the advisory-exception ledger (`src-tauri/.rightkit/advisory-exceptions.json`, `src-tauri/deny.toml`, `src-tauri/.cargo/audit.toml`), `rightkit-mandatory.json` and `.rightkit/ownership-exceptions.json`, the release-gate scripts `scripts/check-*.mjs`, per-OS products (new rule 3) and CI-default publication (new rule 4). The headless CLI is in `cli-contract.md`; the QA and test surface is in `qa-and-test-surface.md`.
 Source of each fact: `path:line` in the working tree at `D:\Claude\viewright`, read 2026-10-29; `git show HEAD:<path>` for committed state; `git diff` and `git status` for uncommitted state; the single acceptance run log `scratchpad\dev-accept.log` and the scan logs at `D:\.rightkit-managed\runs\rightkit-gate-scan-logs\viewright-2026-10-28T08-08-22-674Z-10336\`; decisions at `D:\Claude\decisions.md:N` (Dell copy) and `mac-decisions.md:N` (Mac copy, `scratchpad\contracts\`); the gate contract at `rightkit` `origin/main:docs/GATE-CONTRACT.md:N` (`GATE-CONTRACT.md` below). Inferred items say so. No build, test, package, install, cargo, pnpm, gate or app command was run; no commit or push was made.
-Working tree versus HEAD: HEAD is `4f087ad0`. `package.json` has an uncommitted `scripts` block (`git diff package.json`: +8 lines, `package.json:11-18`); HEAD has none. `.githooks/` is untracked (`git status`: `?? .githooks/`). `docs/rightkit-inventory/` is untracked and not part of this contract. `right-release.config.mjs` is the same in the working tree and HEAD (`git status` shows it clean).
 
 ## 1. Purpose and owner's decisions
 
@@ -89,7 +90,7 @@ Each is a `CONTRADICTS` row in section 2: D1 (log versus R3), D5 (hooks versus R
 | D25 | CONTRADICTS: pinned #381 rule 2 (pinned issue rule text, not his verbatim words: "Every deterministic check runs locally before any push", 2026-10-22) is superseded by `GATE-CONTRACT.md:37` (2026-10-28, "The gate is for building"). #381 rule 4 (CI's promotion workflow uploads approved bytes; "Host-side uploads are refused") agrees with CI-default publication (R8). | `issues-adrian.md:52-56` (#381 body); `GATE-CONTRACT.md:37,39` | #381 is open and "pinned"; its push-gate rule must be marked superseded, not adopted. The two `.git/hooks` checks (agent-rules, `Pitch-Impact:`) are also local commit hooks, CONTRADICTS `GATE-CONTRACT.md:37` unless exempted (G10). |
 | D24 | M22 N/A was removed; role remains `absent` pending the release CLI. | `rightkit-mandatory.json`; [RightKit #1658](https://github.com/bogusyogi/rightkit/issues/1658). | Owned by `cli-contract.md`. |
 
-## 3. How it works today (facts)
+## 3. How it worked on 29 October 2026
 
 ### 3.1 Entry points
 
@@ -220,39 +221,16 @@ On installed builds, Mac and Dell, outside the broker, each from a clean commit 
 |---|---|---|---|---|---|
 | 1 | Advisory approvals (pending, raised 2026-10-28 by RightBoss for all apps). | `advisory-exceptions.json`: "pending: Adrian" x4. | Approve; bump dependencies; remove Linux bundle config then approve glib only. | See G1. | See G1. |
 
-## 8. Adversarial review
-
-Reviewed by `legion:oracle` (sonnet), the stand-in for Muse Wonder Full, which returned 429. Adrian, 2026-10-29: "No one is ever blocked on any quota. If hit quota, do it via subagent." Muse record: command `C:\Users\adrds\AppData\Local\Programs\muse\muse.cmd exec --model muse-wonder-full-1.0 --workspace D:\Claude\viewright --disable-write --disable-shell --disable-web-tools --prompt-file <scratchpad>\contracts\build-release-update\review-prompt.md`; error `agent loop failed: model failed: API error 429 [request_id=b51cf080-2221-4937-8b1a-5d3eb2af33bd]: Subscription quota exhausted. Your usage window resets at 2026-10-29T13:57:29Z. (rate_limit_error)`. Review file: `scratchpad\contracts\review-E-oracle.md`.
-
-Verdict of the first review: NOT READY, 10 findings. Each is answered below; all ten were fixed with a change.
-
-1. F1 (C11 had no test; config still has publish): fixed. C18 added (`release` seals; publish only on the CI route or on Adrian's quoted words); whether `--to release` uploads stays unverified (G8).
-2. F2 (hook exemption unsourced): fixed. C3 marks the exemption proposed; G10; D5/D25 list both hooks as contradictions.
-3. F3 (mixed line numbering): fixed. M291, M299.2 and M318 now name their copy; the rest are lines identical in both copies below line 1300 (re-checked for 37-41, 144-148).
-4. F4 (three gate decisions missing): fixed. R18, R19, R20 with quotes; C19, C20, C21.
-5. F5 (E19 partly covered): fixed. C8 extended (id, identity, designated requirement, Windows publisher and AUMID, refusal); proof 4a added.
-6. F6 (wrong CI credentials source): fixed. G2 and C11 cite `RIGHT-SUITE-UPDATE-TIER-ROUTING.md:29`; `release-signing.md:15` kept for Azure.
-7. F7 (wrong commit): fixed to `ea768cd6`.
-8. F8 (line numbers): fixed (`dev-accept.log:5`; `HANDOVER-MAC-0.1.6.md:12`; `QA-E2E-2026-10-06.md:116,129`).
-9. F9 (#381 rule 2 superseded): fixed. D25 added.
-10. F10 (G2 and R8 sources): fixed. `11cf4eb9` workflows deletion in G2 and §7; `workspace.md:43` in R8.
-
-Coordinator changes applied after the review: R9 kept as edited; §7 old items 2 (E19 governs, now in C8 and R7), 3 (resolved by Adrian's own `decisions.md:1248`, now in R6 and D15) and 4 (source now recorded) removed. Disagreements: none. A second review of the revised text has not run.
-
-### Round 2 (coordinator-run review, legion:oracle sonnet; NOT READY, findings below)
-
-Fixed: stop order versus stale STATUS pause separated (§1.2, D20: Adrian, 2026-10-22, `decisions.md:2180`; #381 comment); §1.0 M299.2 cites `decisions.md:2593` (Mac `mac-decisions.md:2269`); G2 and C11 cite the real workflow deletions (`71d7b890`, `f231e62e`, `895fdd00`, not `11cf4eb9`; the first-round answer to F10 said otherwise and is corrected here); #381 rule 4 removed from R8's superseded list; G5 loses the confirmation clause; C1's grep names only the deleted commands; D23 says 19 `forbid` names (`right-release.config.mjs:34-54`); R6 path repaired to `D:\Claude\decisions.md:1248`; updater cross-reference added to §3.2, D6 and G1; G9 #225 reworded as stale issue text. Disagreed: none.
-
-### Round 3 (S7 triage)
-
-Rows 1 (private-app publication), 2 (Mac architecture), 3 (versionedKey) and 5 (M299.2) are now owner decisions recorded in C11, G3, G6 and §1.0. Row 6 (commit hooks) is routed to the RightKit lead as G10. Row 4 (advisory approvals) stays in §7 as pending, raised 2026-10-28 by RightBoss.
-
-### Round 4 (final verification)
-
-Fixed: cross-reference now "settings-licensing-update G1 and C14"; owner decisions now have C-rules with tests (C22 universal Mac, C23 #386 over the routing doc, C24 M299.2); forbid range is :34-54 in D23; relayed quotes (R2, R9 and its 12:23Z line, the stop order, G10) labelled "relayed over Pulse, no recorded source"; the stop order stays "in force ... until lifted"; #381 rules 2 and 4 labelled pinned issue rule text; "private repo" labelled an inference from the remote.
-
 ## Update 2026-11-03: the three zip advisories are resolved by a lock update
 
 Resolved by the ViewRight owner chat, 2026-11-03, on the Orchestrator's relay of the RightKit cloud agent's finding. RUSTSEC-2026-0367, -0368 and -0369 affect zip below 9. `tauri-plugin-updater` 2.14.1 (published 2026-10-28, not yanked) depends on zip ^9, so a lock-only update (`rustright cargo update -p tauri-plugin-updater --precise 2.14.1`) removed zip 4.6.1; the lock now holds only zip 9.2.2. Adrian allowed lock-only `cargo update` runs (his pop-up answer "Allowed (Recommended)", 2026-11-03T01:25:54Z, checked with `pulse chat said`). The three ignores are removed from `src-tauri/deny.toml`, `src-tauri/.cargo/audit.toml` and `src-tauri/.rightkit/advisory-exceptions.json`. This supersedes D6, G1 and the "zip entries stay" lines above for those three. Only RUSTSEC-2024-0429 (glib) stays pending Adrian, so README §5 row 5 narrows to it. Not yet proven: Class A and a compile (blocked by the gate git regression, see `docs/port/APPROVAL-REQUEST-compile.md`).
 
 RUSTSEC-2024-0429 (glib) was approved on 2026-11-03 by the Orchestrator chat under Adrian's delegation, quoted verbatim in `advisory-exceptions.json` (`approvedBy`): "you have authority now from me to approve any publishing, build, CI, blah, blah, blah, blah, blah, everything till I wake up. You are the boss." (Adrian, 2026-11-03T01:27:41Z, checked with `pulse chat said`). Reversible; Adrian may override. The exception is void the moment any GTK (Linux or BSD) target ships; `reviewBy` stays 2026-11-24. README §5 row 5 is therefore closed pending Adrian's override only.
+
+## Update 2026-12-23: undoing a bad release
+
+R2 holds one current object per platform. To undo a bad release, publish the last good build over it on the same day. Publishing needs Adrian's word, as for any release.
+
+## Update 2026-12-23: where ViewRight is published from
+
+C11 is replaced by the current workspace rules in `AGENTS.md`: apps are built, tested and published on the Mac or the Dell, CI runs for an app only when Adrian asks for it, and a release happens only when Adrian asks for that release. C11 was a chat's decision of 29 October, marked reversible.

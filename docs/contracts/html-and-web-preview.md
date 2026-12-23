@@ -1,11 +1,12 @@
 # HTML document and web preview: contract
+
+> Written 29 October 2026 at commit `4f087ad0`. Sections 1, 4, 5, 6 and 7 are the contract. Sections 2 and 3 are the evidence of that day, kept because the rules cite it. Files named here that are gone can be read with `git show 4f087ad0:<path>`; app code that left `src/` is in the RightKit packages listed in [Architecture](../ARCHITECTURE.md). The review log is in `git show 6d6e9262:docs/contracts/html-and-web-preview.md`.
 > **Update 2026-11-03 (Adrian's ruling):** the only test surface is e2e journeys on the installed build, on real data with snapshot/restore. Removed 2026-11-03: all Vitest files, Rust `#[test]`s (unit tests), `scripts/qa-*.mjs` browser journeys and `qa:browser`, the PDF bench (`pdf_bench.rs`, `bench-native`), `qa-e2e/tests/upgrade.rs` and `fixtures/schema-v1.sql`, dev/debug builds, test-mode features and fixture databases. References below to those suites, files or builds describe the pre-2026-11-03 state, not current practice.
 
-Status: draft for adversarial review, 2026-10-29
+Status: in use. Questions still open for Adrian are in section 7.
 Issue: none filed (docs only; the coordinator files the tracking issue)
 Scope: the HTML document (Safe mode, Interactive mode, source drawer, sub-pages, site roots, the `viewright-preview://` and `viewright-site://` custom protocols, relative assets, the edit and mutation engine as far as it touches trust); the `html-content-*` content webviews and content-only DevTools; the main-window CSP (#65) and the preview isolation follow-up; the live web preview of `http(s)` URLs. Inventory capabilities: `html-editor` (MOVE, `new: html-editor`; site protocol to `rightkit-tauri-shell`), `web-preview` (PRODUCT, `new: web-preview`).
 Source of each fact: `path:line` in the working tree on 2026-10-29; `git show HEAD:<path>`; issues from `issues.json`; decisions at `D:\Claude\decisions.md:N` (Dell, which has the same lines 715-760 and 1154-1161, 1267-1270 as the Mac copy); `viewright-inventory.json` as a map only. "Inferred" means read from code, not run. No build, test, install or app run was done.
-Working tree versus HEAD: HEAD is `4f087ad0`. `package.json` (adds a `scripts` block) and `.githooks/` are uncommitted. D3 depends on HEAD's `package.json` having no `scripts`.
 
 ## 1. Purpose and owner's decisions
 
@@ -72,7 +73,7 @@ Workspace rules from `migration-workspace-rules.md` that bear here: id 2.0 and 4
 | H14 | CONTRADICTS M22. Same declaration as the Markdown contract (D13 there). | `rightkit-mandatory.json:8,10-13` | No CLI `open <file>` for HTML. |
 | H15 | Installed-build proof is missing for everything above: #220 (viewright-site subresources in the installed sandboxed frame), #232, #338 (Mac inspect and view-source menus), #343 (web gate), #69, #300. | those issues | The #65 follow-up says "Not yet verified on an installed build" (`docs/ARCHITECTURE.md:21`). |
 
-## 3. How it works today (facts)
+## 3. How it worked on 29 October 2026
 
 ### 3.1 Modes and frames
 
@@ -169,30 +170,10 @@ On installed builds, Mac and Dell, outside the broker, one signing identity (E19
 
 None: every item is resolved or routed (see §4, §5).
 
-## 8. Adversarial review
+## Update 2026-12-23: three design decisions carried over
 
-Verdict: reviewed by `legion:oracle` (sonnet), a read-only subagent, as the stand-in for Muse Wonder Full, which returned a 429 (below). Adrian, 2026-10-29: "No one is ever blocked on any quota. If hit quota, do it via subagent." The reviewer's report: `<scratch>\contracts\review-B-oracle.md`. Verdict on the first draft: NOT READY. Findings: 6 (1 high, 2 medium, 3 low); the reviewer checked 28 citations and found 3 wrong. This draft fixes 5 and answers 1 without a change. Each finding below was re-read at the cited line before changing anything.
+From the removed HTML editing design (`git show 6d6e9262:docs/plans/dispatch/HTML-EDITING-ARCHITECTURE-FINAL.md`, section 25). Do not reopen them without new evidence:
 
-1. **F1 (high), H1 and C4.** Confirmed for Interactive HTML. H1 is relabelled "confirmed by static reading, not exercised"; C4 makes sanitize-or-inert operative and the nonce secondary, with a test during a real Print. Fixed.
-2. **F2 (medium), wrong line for the "leave Tori" quote.** `decisions.md:2311-2315` is right (the quote is at :2315). Fixed.
-3. **F3 (medium), Safe-mode F12.** The handler calls `preventDefault`, `stopPropagation` and `openDevtools()`; nothing opens because no Interactive token is registered. Section 3.3, C8 and proof step 4 now say so. Fixed.
-4. **F4 (low), the `sessionId` leak route.** H1 now cites the parent-to-frame posts. Fixed.
-5. **F5 (low), `decisions.md:1276` scope.** Labelled as relayed in a SwiftRight port-scope entry and applied by the #349 and #374 comments. Fixed.
-6. **F6 (low), no change needed.** Answered without a change.
-
-Follow-up for the owner, not done in this contract: `HTML_SECURITY_INVARIANTS.md`, `STATUS.md`, `HTML-EDITING-ARCHITECTURE*.md` section 26 and `12-WEB-LIVE-PREVIEW-FINAL-SHAPE.md` need the corrections listed in C13.
-
-Muse attempt, 2026-10-29: command `C:\Users\adrds\AppData\Local\Programs\muse\muse.cmd exec --model muse-wonder-full-1.0 --workspace D:\Claude\viewright --disable-write --disable-shell --disable-web-tools --prompt-file <scratch>\contracts\html-and-web-preview\review-prompt.md`. Error: `agent loop failed: model failed: API error 429 [request_id=bc347994-d3aa-4a4e-ae3d-9c99ab3abb41]: Subscription quota exhausted. Your usage window resets at 2026-10-29T13:57:29Z. (rate_limit_error)`.
-
-Note, after the review: the "does the pause cover X" decision item in section 7 is closed as a resolved rule (Adrian, 2026-10-22, `D:\Claude\decisions.md:2180`); the review findings above are unchanged.
-
-### Round 2
-
-Verdict on the second review: NOT READY on the defects below, all fixed in this draft; the round-1 findings and the pause ruling were confirmed FIXED. Each line was re-read before editing.
-
-1. Workspace rule 3 (per-OS products) now quotes Adrian verbatim with date, channel and the note that no decisions.md line records it. Fixed.
-2. Workspace rule 4 (publication through CI) now cites `rightkit/docs/GATE-CONTRACT.md:39`, rule text attributed there to Adrian 2026-10-29, not his verbatim words. Fixed.
-3. The per-OS, identity and publication rule's Source line reads "E19 (GATE-CONTRACT.md:34); per-OS quote above; GATE-CONTRACT.md:39", and the earlier brief-based sourcing wording is removed. Fixed.
-4. Citations corrected: H2 evidence `check-csp.mjs:6-7,18`; `MAX_ASSET_BYTES` at `html_assets.rs:11`; the `file://` rationale at `site_root.rs:7,33` and `htmlInteractive.ts:171-179`. Fixed.
-
-Final verification: the CLI is `viewright-cli`; G7 is routed to the central synthesis; H12 points to C19; C9 words the copy window as the shipped design and the content-webview move as proposed; C10's stray parenthesis is removed.
+- Editing the source text in place is preferred over writing a fragment out again.
+- Every visual edit that changes the source goes through one place that may change it.
+- Editing the whole page body in ProseMirror is optional and comes last. It is not the goal.

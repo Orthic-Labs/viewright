@@ -4,7 +4,7 @@ One app for Markdown, DOCX, HTML, images, and PDF — local-first, Windows and M
 
 ![ViewRight](docs/launch/assets/viewright-hero.png)
 
-*Screenshot from an earlier build; a current capture is pending. Callouts now render as admonitions, not literal `[!note]` text.*
+*Screenshot from an earlier build.*
 
 ---
 
@@ -21,10 +21,10 @@ Platforms: a Windows x64 installer (NSIS) and a universal macOS DMG (Apple silic
 | HTML | ✓ | ✓ |
 | DOCX | ✓ (experimental) | ✓ |
 | Images (PNG, JPG, WebP, GIF, BMP, SVG, AVIF, ICO) | Crop · rotate · text overlay · export | ✓ |
-| PDF | Edit existing text · add text · highlight · FreeText · ink · stamp · OCR | ✓ |
+| PDF | Edit existing text · add text · highlight · FreeText · ink · stamp · OCR · fill forms · signature · move, turn and delete pages · redact | ✓ |
 | Text / code files (JSON, YAML, TS, SQL, Python, …) | ✓ (plain source) | ✓ |
 
-PDF editing is scoped: you can change existing text, add text, and annotate, but paragraph reflow, form filling, page insert/delete/reorder, and image/vector object editing are not built. DOCX editing is functional but real-world fidelity is still being tested on complex tables, images, and tracked changes. See [docs/FEATURES.md](docs/FEATURES.md) for the exact per-format capabilities.
+PDF editing is scoped: paragraph reflow, page insert, image/vector object editing, and right-to-left or complex-script text shaping are not built. DOCX editing is functional but real-world fidelity is still being tested on complex tables, images, and tracked changes. See [docs/FEATURES.md](docs/FEATURES.md) for the exact per-format capabilities and [docs/qa/ACCEPTANCE.md](docs/qa/ACCEPTANCE.md) for what was checked in the real app, per platform.
 
 ---
 
@@ -43,14 +43,15 @@ ViewRight uses [Tauri](https://tauri.app), which means the installer ships only 
 - Toggle between rendered preview and source (CodeMirror 6 editor).
 
 **Find**
-- Unified find bar across Markdown, HTML, PDF, and DOCX — same Ctrl+F, same keyboard.
-- Match-case and whole-word toggles. F3 / Shift+F3 to step matches.
-- Cross-document search across the open tabs that are currently loaded (warm). Tabs the app has released are not searched (`src/app/useSearchController.tsx:40`).
+- Unified find bar across Markdown, HTML, PDF, DOCX, and source text — same Ctrl+F, same keyboard.
+- Match-case and whole-word toggles. Regular-expression search where the surface offers the toggle. F3 / Shift+F3 to step matches.
+- Cross-document search across the open tabs that are currently loaded (warm). Tabs the app has released are not searched.
+- Folder search: find text in every text file of a folder.
 
 **Tabs and sessions**
-- Keep-alive tabs: recently used tabs stay mounted, up to a budget of 8 (heavy formats such as PDF, DOCX, HTML and images count double), so returning to them is fast. Older tabs are released and rebuilt when you return (`src/app/tabMountPolicy.ts:27`).
+- Keep-alive tabs: recently used tabs stay mounted, up to a weighted budget of 8 (heavy formats such as PDF, DOCX, HTML and images count for more), so returning to them is fast. Older tabs are released and rebuilt when you return (`rightkit/packages/document-workspace/src/app/tabMountPolicy.ts`).
 - Session restore: reopen ViewRight and your tabs come back, including unsaved drafts.
-- Pin files and folders to the Pinned section of the Explorer sidebar (`src/app/sidebar/explorer/ExplorerSections.tsx`).
+- Pin files and folders to the Pinned section of the Explorer sidebar (`rightkit/packages/document-workspace/src/app/Sidebar.tsx`).
 
 **Images**
 - Folder paging: open an image and use the arrow keys or the ← / → chevrons to step through every image in the same folder.
@@ -62,12 +63,13 @@ ViewRight uses [Tauri](https://tauri.app), which means the installer ships only 
 - Restores your last scroll position when you reopen a file.
 - Edit PDF mode: click existing text to change it, or click to add new text, with font embedding. Edits are saved only after the result is verified; a failed save writes nothing.
 - Annotations: FreeText, ink, highlight, and stamp, sharing one undo history with text edits.
+- Fill in form fields, draw and place a signature, move, turn and delete pages, and mark areas to black out (redact).
 - OCR for scanned pages (per page or whole document), making recognized text searchable.
-- Not built: paragraph reflow, form filling, page insert/delete/reorder, image/vector object editing, right-to-left and complex-script text shaping.
+- Not built: paragraph reflow, page insert, image/vector object editing, right-to-left and complex-script text shaping.
 
 **Command palette**  Ctrl+Shift+P
 
-**Four themes** (Paper is light; Black & Grey, Copper and Obsidian are dark), an Auto setting that follows the OS, and eight accent colors.
+**Light and Dark looks**, an Auto setting that follows the OS, and nine accent colors.
 
 **Drag and drop** — drop files onto the window to open them.
 
@@ -75,7 +77,7 @@ ViewRight uses [Tauri](https://tauri.app), which means the installer ships only 
 
 ## Privacy and file access
 
-ViewRight uses a **PathBroker**: the app can only read files you explicitly open. There is no blanket disk access. The Rust backend generates an opaque token per file; the renderer never sees raw filesystem paths.
+ViewRight uses a **PathBroker**: the app can only read files you explicitly open. There is no blanket disk access. The Rust backend checks every path against what you opened and refuses the rest.
 
 No cloud service, no account, no analytics, and no remote telemetry. What the app keeps on your device is a local database (recent and pinned files, session tabs, settings) and an optional local diagnostics log that is on by default and can be turned off in Settings.
 
@@ -91,11 +93,11 @@ Opening, editing, and saving your own local files does not require a network con
 
 ## Install — Windows
 
-**Current Windows installer: signed Windows installer, Windows 10/11, x64**
+**Windows installer: signed, Windows 10/11, x64**
 
 The Windows installer is built with `pnpm run package` (`right-release package --platform win`) and signed after packaging. SmartScreen reputation can still warm up for a newly signed publisher, so verify the file hash from the release evidence before running a fresh installer.
 
-Use the SHA-256 listed in the release evidence for the exact asset you download.
+Use the SHA-256 listed in the release evidence for the exact asset you download. Published versions are recorded in [state.md](state.md).
 
 Verify before running:
 ```powershell
@@ -131,23 +133,35 @@ Third-party prices change and are not verified here. `docs/COMPETITORS.md` lists
 
 The following are under active consideration. Nothing here is a commitment.
 
-- **macOS**: signed, notarized universal DMG builds ship through `pnpm run package:mac`, and `state.md` records published macOS patch releases (for example 0.1.111). Installed-app acceptance of the current source on Mac and Windows is still open (`PENDING.md` row 10).
-- **Broader PDF editing** — paragraph reflow, form filling, and page insert/delete/reorder. Not yet built.
+- **macOS and Windows acceptance**: signed, notarized universal DMG builds ship through `pnpm run package:mac`. [state.md](state.md) records the published versions (customers have macOS 0.1.123 and Windows 0.1.48), and [docs/qa/ACCEPTANCE.md](docs/qa/ACCEPTANCE.md) records which installed-app checks have run on each platform. Windows checks for the current source are mostly not run.
+- **Broader PDF editing** — paragraph reflow and page insert. Not yet built.
 - **Windows reputation warm-up** — keep release evidence current while SmartScreen reputation builds on the signed publisher identity.
-- **Regex find and filesystem-wide search** — not yet built.
 
 ---
 
-## Verification
+## Repository layout
 
-Before a release handoff, broad audit closeout, or installer build, run:
+- `src/` — the app shell: `main.tsx`, `workspace.ts`, settings (`src/settings/`), license state (`src/state/updateLicense.ts`), Markdown glue (`src/documents/markdown/`), the PDF worker (`src/documents/pdf/pdfWorker.ts`), and styles.
+- `src-tauri/` — the Rust backend and Tauri config. `src/` holds `lib.rs`, `path_broker.rs`, `commands/` (file, PDF, OCR and dialog commands) and host modules; `cli/`, `env/`, `qa-e2e/` (installed-build journeys) and `viewright-dev/` (QA entry point, never shipped); `tauri*.conf.json` per platform.
+- `rightkit/packages/` — in the RightKit repository, next to this checkout. The document workspace lives there: `document-workspace`, `document-core`, `markdown-editor`, `html-editor`, `docx-editor`, `pdf-ui`, `media-ui`, `settings-ui`, `license`, `app-update`, and the Rust crates `rightkit-pdf`, `rightkit-ocr` and `rightkit-tauri-shell`. The app pins these packages in `package.json`. Their versions are merged on RightKit main but not yet published, so the app cannot build against them until they are ([state.md](state.md)).
+- `functions/` — thin Cloudflare functions: the updater manifest proxy and the retired checkout redirect. `workers/waitlist/` — the waitlist worker.
+- `legal/` — license, EULA, privacy notice and third-party notices. `shared/document_formats.tsv` — the format list. `scripts/` — release-truth check and QA consolidation check.
+- `docs/` — product and engineering docs. Start at [docs/README.md](docs/README.md).
+
+---
+
+## Checks
+
+Run these before you hand over a change:
 
 ```bash
-gate preflight .
-gate build . --workspace src-tauri
+pnpm exec tsc --noEmit                 # types, for frontend changes
+pnpm exec biome lint <changed files>   # lint, for frontend changes
+gate preflight .                       # repository rules, formatting, lockfiles
+gate build . --workspace src-tauri     # Rust build and lints; also builds the frontend
 ```
 
-The first checks types, lint and repository rules. The second compiles and tests the Rust side and builds the frontend. Installed-app journeys run separately (`docs/TESTING.md`).
+Behaviour is tested only as installed-build journeys in `src-tauri/qa-e2e/tests`, run through `rightkit-qa`. The journey list and how to run it are in [docs/TESTING.md](docs/TESTING.md) ("Journeys"). Run the journey for the format you touched before the full gate build. Build installers only for release work or when the installed app's behaviour is the question.
 
 ---
 
@@ -165,7 +179,7 @@ is a thin-proxy Worker still in the live request path forwarding the Tauri updat
 RightApps on Hetzner — legacy compatibility endpoint, decommission after old installed app versions
 age out. `functions/api/checkout/intent.ts` is retired and only 303-redirects to `store.viewright.cc/checkout` (superseded by
 RightApps direct). `functions/_lib/` provides a shared CORS helper for the above.
-`workers/waitlist/` is a separate Cloudflare Worker for email waitlist signups, built on `@rightkit/waitlist-worker` (awaiting publication). None of these
+`workers/waitlist/` is a separate Cloudflare Worker for email waitlist signups, built on the `@rightkit/waitlist-worker` package. None of these
 constitute site hosting. The per-app license Workers (`functions/api/licenses/`) have been removed.
 
 ---
@@ -175,6 +189,10 @@ constitute site hosting. The per-app license Workers (`functions/api/licenses/`)
 - [viewright.cc](https://viewright.cc) — product site
 - [Privacy Policy](https://viewright.cc/privacy)
 - [Terms of Service](https://viewright.cc/terms)
+- [docs/README.md](docs/README.md) — which document is authoritative
+- [state.md](state.md) — current app state and evidence
+- [docs/FEATURES.md](docs/FEATURES.md) — format support and known gaps
+- [CONTRIBUTING.md](CONTRIBUTING.md) — setup and contribution rules
 
 ---
 

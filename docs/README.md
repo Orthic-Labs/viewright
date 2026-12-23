@@ -1,41 +1,47 @@
-# ViewRight Docs
+# ViewRight docs
 
-This folder is the canonical product and business documentation for ViewRight.
-It intentionally replaces the older handovers, audit notes, launch drafts, and
-fable-era strategy files.
+What each page is for. If a page and the code disagree, the code is right: fix the page.
 
-Read in this order:
+## The app
 
-1. [Architecture](ARCHITECTURE.md) - how the app, file authority, licensing, and release surfaces fit together.
-2. [Features](FEATURES.md) - what ViewRight does today, by format and workflow.
-3. [Competitors](COMPETITORS.md) - what ViewRight does versus named alternatives.
-4. [Market Placement](MARKET-PLACEMENT.md) - where ViewRight sits in the document-app market.
-5. [Moat And Disruption](MOAT-AND-DISRUPTION.md) - why the wedge is hard to copy and how to attack the market.
-6. [Go To Market](GO-TO-MARKET.md) - launch motion, proof assets, pricing, and operating guardrails.
+- [state.md](../state.md): where things stand today, what is next, and the release records.
+- [Architecture](ARCHITECTURE.md): how the app is put together and which part owns what.
+- [Features](FEATURES.md): what each format can do, and known gaps.
+- [Contracts](contracts/README.md): the rules each part of the app must keep, with the owner's decisions behind them.
+- [RightKit exceptions](rightkit-exceptions/README.md): app code that a RightKit package could own, and why it is still here.
+- [Roadmap](ROADMAP.md): ideas that are wanted but not started.
 
-Operational appendices:
+## Checking it
 
-- [Testing](TESTING.md) - outcome-first browser workflows, retained unit boundaries & completed reductions.
-- [Acceptance checks](qa/ACCEPTANCE.md) - what was checked in the real app, on which platform and at which commit.
-- [Test replacement inventory](TEST_QUALITY_INVENTORY_2026-10-06.md) - exact deleted cases, E2E replacements & verification receipts.
-- [Audit reports](audit/) - historical, non-canonical audit reports (`VR audit.md`, `SITE_AUDIT_2026-06-28.md`, `AUDIT-FINDINGS-DISPOSITION-2026-07-16.md`). The outcome of the December 2026 release audit is in [`2026-12-23-release-audit-leftovers.md`](audit/2026-12-23-release-audit-leftovers.md). Read for history; verify claims against code and `state.md`.
-- Tracked Markdown/MDX dogfood fixtures live in `dogfood/`; `../dogfood-fixtures/` is gitignored local scratch. Both are test inputs, not documentation.
+- [Testing](TESTING.md): the test policy and the journeys.
+- [Acceptance checks](qa/ACCEPTANCE.md): what was checked in the real app, on which platform and at which commit. Steps are in `qa/journeys/`, sample files in `qa/fixtures/`.
+- [Speed and size comparison](PARITY.md): targets and measurements.
+- [Release audit leftovers](audit/2026-12-23-release-audit-leftovers.md): faults kept on purpose, with reasons.
 
-- [PDF Resource Issue & Investigation](PDF-RESOURCE-ISSUE-AND-INVESTIGATION-2026-10-01.md) - peak-memory issue, reader comparisons including Adobe, attempted repairs, failed probes & current acceptance.
-- [License Server](LICENSE-SERVER.md) - RightApps license/update authority, R2 artifact lanes, checkout contract.
-- [Signing](SIGNING.md) - Windows code signing and macOS Developer ID/notarization setup.
-- [Mac Release Handoff](MAC-RELEASE-HANDOFF.md) - Mac-specific build, signing, notarization, and runtime verification packet.
-- [HTML Security Invariants](HTML_SECURITY_INVARIANTS.md) - the opaque-origin sandbox wall + browser-parity CSP for interactive HTML; runtime invariants, not "hardening" suggestions.
-- [Markdown Security Invariants](MARKDOWN_SECURITY_INVARIANTS.md) - Safe HTML sanitizer allowlist, URL/image rules & their tests.
-- [PDF Editor Architecture](PDF-EDITOR-ARCHITECTURE.md) - horizon router & locked PDF editing decisions.
-- [PDF Editor, Current Implementation Contract](PDF-EDITOR-NOW.md) - current PDF-editing scope (the file labels it "Setapp"; no Setapp integration or distribution exists in the source or configs), source graph, edit session, font pipeline, sparse Save protocol, migration, & acceptance.
-- [PDF Editor — Later](pending/PDF-EDITOR-LATER.md) - deferred PDF capabilities that do not block current delivery.
-- [DOCX editor upgrades](EIGENPAL_UPGRADE.md) - the `@rightkit/docx-editor` package and the standing decision on the EigenPal line.
+## Security
 
-Ground rules:
+- [HTML](HTML_SECURITY_INVARIANTS.md): how opened web pages are kept apart from the app.
+- [Markdown](MARKDOWN_SECURITY_INVARIANTS.md): what is allowed through when Markdown holds HTML.
 
-- Verify implementation details against the code before making release claims.
-- Before a release handoff run `gate preflight .` and then `gate build .`: types, lint, clippy, the Rust and frontend builds. The app journeys are listed in `TESTING.md`.
-- Re-run tests before publishing a public release or updating benchmark numbers.
-- Re-verify competitor pricing before using it in public copy.
-- Keep historical scratch and launch drafts out of this folder unless they become canonical. Audit reports belong in `audit/`, which holds non-canonical history only.
+## Release and licence
+
+- [Signing](SIGNING.md): Windows and macOS signing.
+- [Update routing](UPDATE-TIER-ROUTING.md): free patches, paid updates, and how to publish.
+- [Licence server](LICENSE-SERVER.md) and [RightApps](RIGHTAPPS-INTEGRATION.md): who issues licences and serves updates.
+
+## Editors
+
+- [PDF editing contract](PDF-EDITOR-NOW.md), its [short map](PDF-EDITOR-ARCHITECTURE.md), and [what is parked](pending/PDF-EDITOR-LATER.md).
+- [Word editor](EIGENPAL_UPGRADE.md): where the editor lives and the standing decision on its upstream.
+- [Markdown editor](plans/markdown-architecture-v2-status.md): what is still open. [Block editor for HTML](plans/2026-10-17-block-html-editor.md): a proposal, not decided.
+
+## Market
+
+- [Pitch](PITCH.md), [competitors](COMPETITORS.md), [placement](MARKET-PLACEMENT.md), [moat](MOAT-AND-DISRUPTION.md), [go to market](GO-TO-MARKET.md).
+
+Re-check competitor prices and benchmark numbers before using them in public.
+
+## House rules
+
+- Put dated plans, hand-offs and audits in the issue or pull request they belong to, not here.
+- [agent-rules.md](agent-rules.md) is the source of the repository's part of `AGENTS.md`.

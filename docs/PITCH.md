@@ -1,6 +1,6 @@
 # viewright: product pitch, reconciled against the code (2026-10-15)
 
-> Source of weight for every marketing page and for any agent writing about the product. Each line is the founder's claim checked against the code; lines marked contradicted, unsupported or not shipped must not be stated as present. Companion: docs/COMPETITORS-2026-10-15.md.
+> Source of weight for every marketing page and for any agent writing about the product. Each line is the founder's claim checked against the code; lines marked contradicted, unsupported or not shipped must not be stated as present. Companion: [COMPETITORS.md](COMPETITORS.md) (the 2026-10-15 comparison is its dated section).
 
 
 Sources: `~/sites/.work/rs-docs/truth/viewright.json` (24 shipped features, all in the free tier, each with file:line), the phase-one report, and the clone.

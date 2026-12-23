@@ -1,11 +1,12 @@
 # File access and library: contract
+
+> Written 29 October 2026 at commit `4f087ad0`. Sections 1, 4, 5, 6 and 7 are the contract. Sections 2 and 3 are the evidence of that day, kept because the rules cite it. Files named here that are gone can be read with `git show 4f087ad0:<path>`; app code that left `src/` is in the RightKit packages listed in [Architecture](../ARCHITECTURE.md). The review log is in `git show 6d6e9262:docs/contracts/file-access-and-library.md`.
 > **Update 2026-11-03 (Adrian's ruling):** the only test surface is e2e journeys on the installed build, on real data with snapshot/restore. Removed 2026-11-03: all Vitest files, Rust `#[test]`s (unit tests), `scripts/qa-*.mjs` browser journeys and `qa:browser`, the PDF bench (`pdf_bench.rs`, `bench-native`), `qa-e2e/tests/upgrade.rs` and `fixtures/schema-v1.sql`, dev/debug builds, test-mode features and fixture databases. References below to those suites, files or builds describe the pre-2026-11-03 state, not current practice.
 
-Status: draft for adversarial review, 2026-10-29
+Status: in use. Questions still open for Adrian are in section 7.
 Issue: none filed (docs only; the coordinator files the tracking issue)
 Scope: the path broker (grants, revokes, tokens), the app data root and legacy move, the safe-filesystem use (`rightkit-fs`, `rightkit-daemon` AppRoot, `dirs` known folders), file watching (document and explorer), the library (recents, pins, per-document view state, saved session), the explorer sidebar backend and UI, and multi-document tab and workspace state. Inventory capabilities: safe-filesystem, file-watching, recent-documents, file-browser, document-workspace. Read, write, save, drafts and recovery are in `document-io-and-save.md`; the host, menus and chrome are in `desktop-shell.md`.
 Source of each fact: repo-relative `path:line` in the working tree on 2026-10-29 (equal to HEAD `4f087ad0` for every source file cited), `D:\Claude\decisions.md` (Dell) and `mac-decisions.md` by line, the issue export, and the RightKit checkout `D:\Claude\rightkit\crates\rightkit-tauri-shell\src` (its `Cargo.toml` says 0.6.0; the published bytes were not compared). Inferred items say so. No build, test, install, commit, push or app run was done.
-Working tree versus HEAD: `package.json`, `.githooks/` and `docs/rightkit-inventory/` are uncommitted; no cited source differs from HEAD.
 
 ## 1. Purpose and owner's decisions
 
@@ -55,7 +56,7 @@ Folded in from the migration files (ViewRight entries and workspace rules):
 | D15 | Open port and adapter issues bear on this subsystem: #243 (broker, stream and site adapters; blocked-upstream), #157 (the grant pattern is hand-rolled eight or more times; `common.rs` holds one helper), #244 (persistence migration and quarantine on `rightkit-db`; closes when `upgrade.rs` passes on Mac and Dell), #352 (restore scroll and caret per Markdown tab on relaunch; the view state is saved but #352 is open), #240 and #68 (drag-drop perf and packaged Windows drop acceptance). | `commands/common.rs:1-10`, `persistence.rs:60-116`, issue bodies. | Each closes only with the evidence its issue names. |
 | D16 | CONTRADICTS #346. Adrian (#346, 2026-10-17): "Fix it. No new id, no new folder, for every app." against the `ViewRightDev` folder for harness builds. | `app_paths.rs:36-39`; Dell/Mac `:260`. | Resolved by C17: the folder is harness-only. |
 
-## 3. How it works today (facts)
+## 3. How it worked on 29 October 2026
 
 3.1 Broker (the shell's, wrapped in `path_broker.rs`; `lib.rs:468-472` makes the app's broker the shell's). Exact canonical-path grants. Grant sources: open dialog (`dialogs.rs:9-33`), save dialog as a save target (`:36-66`), recent token exchange (`:97-105`), drop (`lib.rs:620-652`), argv and open events (shell queue), explorer listing and pins, sibling images (`document_io.rs:180-212`), markdown resource inspection (`markdown_resources.rs:186`), a linked document (`dialogs.rs:121-161`), and a re-grant of a path just written (`:201-226`). Limits in the shell: 256 known tokens (`broker.rs:19`), a ring of 8 recent writes (`:21`). Stream tokens are one stable id per file and die on revoke (`:339-370`). Site roots are per tab (`:372-419`).
 3.2 Rules inside `open_linked_document` (`dialogs.rs:107-161`): a target must be an existing file of an openable format; with a source document it must sit inside that document's site root or folder; a null-origin request needs a native "Open linked document?" confirmation.
@@ -115,27 +116,3 @@ On installed builds, Mac and Dell, outside the broker:
 ## 7. Decisions for Adrian
 
 No row is left. B1 was routed to RightKit (G8); B2 became an owner decision (C4); B3 (pause) is resolved by R6 and needs no answer.
-
-## 8. Adversarial review
-
-The read-only review was done by `legion:oracle` (sonnet), standing in for Muse Wonder Full, which returned 429. Adrian, 2026-10-29 (relayed by the RK lead): "No one is ever blocked on any quota. If hit quota, do it via subagent." Review file: `<scratch>\contracts\review-A-oracle.md`. Muse Wonder Full was tried first on 2026-10-29: `C:\Users\adrds\AppData\Local\Programs\muse\muse.cmd exec --model muse-wonder-full-1.0 --workspace D:\Claude\viewright --disable-write --disable-shell --disable-web-tools --prompt-file <scratch>\contracts\desktop-shell\review-prompt.md` exited 1 with `agent loop failed: model failed: API error 429 [request_id=2d88d786-f8a0-4d17-b2f4-f5f4b1513fb4]: Subscription quota exhausted. Your usage window resets at 2026-10-29T13:57:29Z. (rate_limit_error)`.
-
-Verdict of the first review: NOT READY, 9 findings. Revision round done 2026-10-29; the revised text is not yet re-reviewed (coordinator decides).
-
-| Finding | Answer |
-|---|---|
-| F1 R3 citation lacks M6 (med) | Fixed: cites `Cargo.toml:79` and `app_paths.rs:1-4`. |
-| F2 R2 workspace rule does not exist (med) | Fixed: R2 rests on `PENDING.md:70` only; `workspace.md:26` named as a different rule. |
-| F3 corrupt DB behaviour (med) | Fixed: 3.7, C14 and proof 5 now say quarantine, fresh DB, exit only when open fails. |
-| F4 stale lines (low) | Fixed: `ARCHITECTURE.md:278`, `persistence.rs:194-195`, `useDocumentWatcher.ts:18`. |
-| F5 C7 source and strictness (med) | Fixed: source is the #151 triage comment; code marked stricter. |
-| F6 R6 superseded (med) | Fixed: R6 relabelled superseded; B3 row added. |
-| F7 missing open issues (med) | Fixed: D15 adds #243, #157, #244, #352, #240, #68 with closing evidence. |
-| F8 R12 paraphrase and attribution (low) | Fixed: quote marks dropped; ids 2.9 and 133 labelled not Adrian's. |
-| F9 tests, gaps, overlap (med) | Fixed: tests added to C2, C3, C6, C11, C12, C15, C16; G5-G7 rewritten; C3 and C16 name the typed or pasted route. |
-
-### Round 2
-
-The second review (NOT READY) is answered as follows. Fixed: N3 quoted verbatim in the rules paragraph and C15; N4 sourced to `GATE-CONTRACT.md:39` and #381 rule 4; R1 marked as recorded in the issue, not verbatim, with `:2309` verbatim; D12 now cites `ARCHITECTURE.md:275,278`; D1 cites `broker.rs:160-180`; `0001_init.sql:4` and `explorerState.ts:58` corrected; the ViewRightDev against #346 conflict added as D16 and resolved as C17; tests added to C4 and C13; gaps G1, G2, G4 and G7 rewritten with options and evidence. Section 7 triage applied: B1 routed (G8), B2 owner decision (C4), B3 removed; no row is left for Adrian.
-
-Final verification: `viewright open` is now `viewright-cli open` and host-first (cli-contract C2, C3, G8); C17 moved into section 4; G7 is an owner decision and precedes G8.

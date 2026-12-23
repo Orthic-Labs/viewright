@@ -1,6 +1,6 @@
 //! Helpers shared by the native journeys (shell, pdf_edit, formats, upgrade). The page error
 //! recorder, failure evidence, log tail & selector clicks use rightkit-qa. VR supplies
-//! its workspace-ready check & scroll-and-suffix helper (docs/rightkit-exceptions/M20.md).
+//! its workspace-ready check & scroll-and-suffix helper (docs/rightkit-exceptions/README.md#qa-helpers).
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;

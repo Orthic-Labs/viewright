@@ -293,7 +293,7 @@ fn run_with(extension: &dyn startup::StartupExtension) {
     // Async registration: `binary_stream::serve_token_request` only blocks the calling thread for the
     // cheap validation (token resolve, mime, stat, range parse); the actual file read runs on a
     // dedicated thread and calls `responder.respond(...)` when it's done, so a large PDF/DOCX/image
-    // read never holds this callback's thread (see docs/PERF-AUDIT-2026-07-15.md T1-4).
+    // read never holds this callback's thread.
     let builder = builder.register_asynchronous_uri_scheme_protocol(
         "viewright-stream",
         |ctx, request, responder| {

@@ -1,11 +1,12 @@
 # Settings, licensing, update and legal assent: contract
+
+> Written 29 October 2026 at commit `4f087ad0`. Sections 1, 4, 5, 6 and 7 are the contract. Sections 2 and 3 are the evidence of that day, kept because the rules cite it. Files named here that are gone can be read with `git show 4f087ad0:<path>`; app code that left `src/` is in the RightKit packages listed in [Architecture](../ARCHITECTURE.md). The review log is in `git show 6d6e9262:docs/contracts/settings-licensing-update.md`.
 > **Update 2026-11-03 (Adrian's ruling):** the only test surface is e2e journeys on the installed build, on real data with snapshot/restore. Removed 2026-11-03: all Vitest files, Rust `#[test]`s (unit tests), `scripts/qa-*.mjs` browser journeys and `qa:browser`, the PDF bench (`pdf_bench.rs`, `bench-native`), `qa-e2e/tests/upgrade.rs` and `fixtures/schema-v1.sql`, dev/debug builds, test-mode features and fixture databases. References below to those suites, files or builds describe the pre-2026-11-03 state, not current practice.
 
-Status: draft for adversarial review, 2026-10-29.
+Status: in use. Questions still open for Adrian are in section 7.
 Issue: none filed (docs only; the coordinator files the tracking issue).
 Scope: settings persistence (`settings_get`/`settings_set` over `rightkit-app-settings`, the renderer settings store, the boot cache) and the Settings UI sections; licensing (keychain namespaces, public keys, activation, the 2026-10-17 `activate_token` ruling, `scripts/mint-license.mjs`); the in-app update flow (`@rightkit/app-update`, update tiers, relaunch at `src/state/updateLicense.ts:289`, the release-status request); legal assent and About links (`@rightkit/legal`, `@rightkit/legal-ui`, `@rightkit/onboarding`). Inventory capabilities: settings-persistence, settings-ui, licensing, update-policy, legal-ui. The website, the `functions/` proxy and the waitlist are in `website-and-hosting.md`; logging and crash are in `logging-diagnostics-crash.md`.
 Source of each fact: repo-relative `path:line` read in the working tree on 2026-10-29; `D:\Claude\decisions.md:N` (Dell copy; Mac copy `mac-decisions.md:N` where it carries the same line); `gh` issue numbers and quotes from the coordinator's `<SCRATCH>\contracts\issues.json`; read-only reads of `D:\Claude\rightkit` at `origin/main` and `D:\Claude\rightsites`. Inferred items say so. No build, test, install, package or app run was done.
-Working tree versus HEAD: HEAD is `4f087ad0`. `package.json` has an uncommitted `scripts` block (`package.json:11-17`, all `rightkit-host-gate`); `.githooks/` and `docs/rightkit-inventory/` are untracked. No source file cited below differs from HEAD. The installed `node_modules` is not part of git; its state is a separate fact (D1).
 
 ## 1. Purpose and owner's decisions
 
@@ -58,7 +59,7 @@ Rules that apply to every app (2026-10-29) and touch this subsystem (pause rulin
 | D12 | The settings cutover and four more app-side pieces live on ownership exceptions that all expire 2026-11-30. | `.rightkit/ownership-exceptions.json`: `commands/settings.rs` (#385), `settings.tsx` (#988, #1064), `UpdateLicenseBlock.tsx` (#1066), `legal.ts` (#1056), `license_host.rs` `ViewRightDevice` (#1059). Owner now exists: shell 0.6.0 `rightkit_settings_*` and settings-ui `shell-adapter` (#385 body). | On 2026-11-30 the ledger rows lapse; the code is still in the app. 32 days. |
 | D13 | Inconsistent filename coupling between the app and the site's own check. | App: `updateLicense.ts:97-102` (`mac/current/ViewRight_universal.dmg`, `windows/current/ViewRight_x64-setup.exe`). Site check: `scripts/check-live-commerce-routes.mjs:6,56` expects `ViewRight_${version}_x64-setup.exe` on `/downloads/`. | The two names can both be right (page link against stable R2 key); nothing in the repo maps them. `docs/audit/AUDIT-FINDINGS-DISPOSITION-2026-07-16.md:68` (M-06) records that the live downloads page uses the stable `current/ViewRight_x64-setup.exe` route and that the check's versioned name is stale test data. |
 
-## 3. How it works today (facts)
+## 3. How it worked on 29 October 2026
 
 ### 3.1 Settings
 - One durable document, `<app root>/settings.json`, in a `rightkit-app-settings` `Document` opened once (`src-tauri/src/commands/settings.rs:19,86-97`). Envelope version fixed at 1 (`:10-14`). An open failure is returned on every call; there is no second store or in-memory fallback (`:84-86`). Another document, `explorer.json`, holds the explorer record and any non-settings key (`:41-52,129-141`).
@@ -148,40 +149,6 @@ Only the item below is Adrian's: it rests on his own decision (A9) and conflicts
 - Options: (a) key-based stays for ViewRight; (b) add account sign-in; (c) both, with the key linking to an account.
 - Recommendation: (a) now, (c) when RightApps ships the account. Rationale: the legal text is key-based and a change re-gates every user.
 - For (a): shipped, signed, documented. Against (a): the decision says "across stores", and ViewRight has no store.
-
-## 8. Adversarial review
-
-Verdict: reviewed by `legion:oracle` (sonnet), standing in for Muse Wonder Full, which returned 429. Adrian, 2026-10-29 (relayed by the RightKit lead): "No one is ever blocked on any quota. If hit quota, do it via subagent." The first verdict was NOT READY, 10 findings, 58 citations checked and 5 wrong. All 10 were fixed in the text above; none was answered without a change. Disagreements: none. A second review of the revised text has not run.
-
-Muse record (author, first brief, 2026-10-29 about 10:56 UTC). Command: `C:\Users\adrds\AppData\Local\Programs\muse\muse.cmd exec --model muse-wonder-full-1.0 --workspace D:\Claude\viewright --disable-write --disable-shell --disable-web-tools --prompt-file <scratch>\contracts\settings-licensing-update\review-prompt.md`. Output: `agent loop failed: model failed: API error 429 [request_id=c9f20afa-66d7-43b3-ab88-a6a20db4c2ae]: Subscription quota exhausted. Your usage window resets at 2026-10-29T13:57:29Z. (rate_limit_error)`. An earlier informal `legion:oracle` pass by the author (12 findings, citation fixes) was also applied.
-
-| # | Finding | Answer |
-|---|---|---|
-| F1 | A6 listed as Adrian's quote; it is the contract's own wording. | Fixed: A6 now says the rule text is attributed to Adrian 2026-10-29 and gives no verbatim quote. |
-| F2 | Unmarked contradiction with `desktop-shell.md` C9/D2. | Fixed: C14 and G1 carry the position (the former S1 is routed, gap G1); C14 says `plugins.updater.pubkey` stays, citing `license_host.rs:225-231`, `:151-170`, test `:272`. |
-| F3 | A4/C19 overreach; `decisions.md:260` missing. | Fixed: in-place update marked an inference; `decisions.md:260` added with its settings.json consequence. |
-| F4 | Missed decisions (1081, 1109-1110, support email, #110). | Fixed: L5, L6, L7 added; C11, G3 and G6 reconciled with L5 (S2 asks whether a suite decision reaches ViewRight; it is not a per-app re-ask). Support address: `decisions.md:1081` names `hello@orthiclabs.com`; the reviewer cited 1085, which is an unrelated line (re-opened). |
-| F5 | Rule 3 needs its source. | Fixed: Adrian's 2026-10-29T10:28:38Z quote cited as in R9 of `build-release-update.md`. |
-| F6 | C23 "licence: free" conflicts with cli-contract G3. | Fixed: C23 reworded. |
-| F7 | Proof 6.3 names the wrong build; mint is a production write. | Fixed: build kind named (`dev-control` outside test mode, or release); minting marked Adrian-gated; C24 reworded. |
-| F8 | Tension with `workspace.md:41`. | Fixed: cross-reference in C21. |
-| F9 | Five wrong lines. | Fixed: `:295-339`, `LICENSE-SERVER.md:67-79`, `settings.rs:95-106`, `license_host.rs:35-40`, `settings.tsx:78,99-100` (each line re-opened first). |
-| F10 | Id 318 miscited. | Fixed: cited at `migration-workspace-rules.md:81-83`. |
-
-Pause ruling: no rule in this contract says "no further development"; the stale 2026-10-12 pause is resolved in section 1 with Adrian's 2026-10-22 words at `D:\Claude\decisions.md:2180`.
-
-### Round 2
-
-A second read-only review found all 10 round-1 findings fixed and one open medium finding set; verdict NOT READY. Fixed:
-- desktop-shell C9/D2 were amended 2026-10-29: G1, C14 and D2 now say "Agrees with desktop-shell C9/D2 (amended 2026-10-29): plugin and pubkey stay until the shell retires them", and keep the CONTRADICTS line against `decisions.md:1275`.
-- A4 and C19 cite the #346 body's "updater replaces in place" as app-lead audit text, not Adrian's; the #346 quote carries 2026-10-17.
-- D13 and G9 cite `docs/audit/AUDIT-FINDINGS-DISPOSITION-2026-07-16.md:68` (M-06) and no longer say "(inferred)".
-- Cleanup: `settings.rs:183-188`; G4 now says "rightkit#391 (`decisions.md:1292`)"; the GATE-CONTRACT line is labelled "rule text attributed to Adrian 2026-10-29; no verbatim quote" wherever it is cited.
-Disagreements: none. Status: round 1 and round 2 reviews done and fixed; round 3 verification done.
-
-### Round 3
-
-Verification found settings NOT READY on four items, all fixed: C23 now reads "per cli-contract G3 (resolved 2026-10-29): all tools free"; this section points at G1, not the removed S1; A9 and S2 label `decisions.md:1093` as the register's summary of his chat decision; L3 cites `updateLicense.ts:295-339` only. No further review is pending from the author.
 
 ## 9. Workspace and migration entries folded in
 

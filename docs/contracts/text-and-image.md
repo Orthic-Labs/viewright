@@ -1,11 +1,12 @@
 # Plain text, source editor and image: contract
+
+> Written 29 October 2026 at commit `4f087ad0`. Sections 1, 4, 5, 6 and 7 are the contract. Sections 2 and 3 are the evidence of that day, kept because the rules cite it. Files named here that are gone can be read with `git show 4f087ad0:<path>`; app code that left `src/` is in the RightKit packages listed in [Architecture](../ARCHITECTURE.md). The review log is in `git show 6d6e9262:docs/contracts/text-and-image.md`.
 > **Update 2026-11-03 (Adrian's ruling):** the only test surface is e2e journeys on the installed build, on real data with snapshot/restore. Removed 2026-11-03: all Vitest files, Rust `#[test]`s (unit tests), `scripts/qa-*.mjs` browser journeys and `qa:browser`, the PDF bench (`pdf_bench.rs`, `bench-native`), `qa-e2e/tests/upgrade.rs` and `fixtures/schema-v1.sql`, dev/debug builds, test-mode features and fixture databases. References below to those suites, files or builds describe the pre-2026-11-03 state, not current practice.
 
-Status: draft for adversarial review, 2026-10-29
+Status: in use. Questions still open for Adrian are in section 7.
 Issue: none filed (docs only; the coordinator files the tracking issue)
 Scope: the plain text and source editor (CodeMirror 6: languages, lint, search, format, encodings, save) and the image viewer and editor (`@rightkit/media-ui` 0.3.4 with `react-image-crop` and `fabric` as its peers, the ViewRight host, image read and write, the external-editor handoff). Inventory capabilities: `text-editor` (MOVE, `new: text-editor`), `media-ui` (ADOPT), with the image half of `document-io` and `document-lifecycle`.
 Source of each fact: `path:line` in the working tree on 2026-10-29; `git show HEAD:<path>`; issues from `issues.json`; decisions at `D:\Claude\decisions.md:N`; `viewright-inventory.json` as a map only. "Inferred" means read from code, not run. No build, test, install or app run was done.
-Working tree versus HEAD: HEAD is `4f087ad0`. `package.json` (adds a `scripts` block) and `.githooks/` are uncommitted. `fabric` and `react-image-crop` are declared in `package.json:57,76`, which is a HEAD line too; nothing under `src/` imports them (`rg`). They are `@rightkit/media-ui`'s peer dependencies (`node_modules/@rightkit/media-ui/package.json`), and media-ui's own `dist/image/` imports them (`cropMath.js`, `FabricTextOverlay.js`, `ImageCropTool.js`). The call sites are in the package, not in ViewRight.
 
 ## 1. Purpose and owner's decisions
 
@@ -59,7 +60,7 @@ Workspace rules from `migration-workspace-rules.md` that bear here: id 2.0 and 4
 | T11 | M22 N/A was removed; no text or image CLI exists. | `rightkit-mandatory.json`; [RightKit #1658](https://github.com/bogusyogi/rightkit/issues/1658). | No CLI `open <file>` for text or image. |
 | T12 | Installed-build proof for images is missing: #228 (Save, Save As, reopen, dirty prompt, Paint handoff), #203, #345 (Fabric and decoded-image residency). | those issues | None of the image flows is proven on an installed build. |
 
-## 3. How it works today (facts)
+## 3. How it worked on 29 October 2026
 
 ### 3.1 Text and source editor
 
@@ -141,26 +142,3 @@ On installed builds, Mac and Dell, outside the broker, one signing identity (E19
 ## 7. Decisions for Adrian
 
 None: every item is resolved or routed (see §4, §5).
-
-## 8. Adversarial review
-
-Verdict: reviewed by `legion:oracle` (sonnet), a read-only subagent, as the stand-in for Muse Wonder Full, which returned a 429 (below). Adrian, 2026-10-29: "No one is ever blocked on any quota. If hit quota, do it via subagent." The reviewer's report: `<scratch>\contracts\review-B-oracle.md`. Verdict on the first draft: READY. Findings: 3 (all low); the reviewer checked 24 citations and found none wrong. This draft fixes 3 and answers 0 without a change. Each finding below was re-read at the cited line before changing anything.
-
-1. **F1 (low), `decisions.md:1276` scope.** Labelled as relayed in a SwiftRight port-scope entry and applied by the #349 and #374 comments. Fixed.
-2. **F2 (low), Find wording.** C6 now says "no filesystem-wide search", as Markdown C19. Fixed.
-3. **F3 (low), T1.** Confirmed by the reviewer; C2 now also names `write_raw_bytes` (`documents.rs:444-448`). Fixed.
-
-Muse attempt, 2026-10-29: command `C:\Users\adrds\AppData\Local\Programs\muse\muse.cmd exec --model muse-wonder-full-1.0 --workspace D:\Claude\viewright --disable-write --disable-shell --disable-web-tools --prompt-file <scratch>\contracts\text-and-image\review-prompt.md`. Error: `agent loop failed: model failed: API error 429 [request_id=bc347994-d3aa-4a4e-ae3d-9c99ab3abb41]: Subscription quota exhausted. Your usage window resets at 2026-10-29T13:57:29Z. (rate_limit_error)`.
-
-Note, after the review: the "does the pause cover X" decision item in section 7 is closed as a resolved rule (Adrian, 2026-10-22, `D:\Claude\decisions.md:2180`); the review findings above are unchanged.
-
-### Round 2
-
-Verdict on the second review: NOT READY on the defects below, all fixed in this draft; the round-1 findings and the pause ruling were confirmed FIXED. Each line was re-read before editing.
-
-1. Workspace rule 3 (per-OS products) now quotes Adrian verbatim with date, channel and the note that no decisions.md line records it. Fixed.
-2. Workspace rule 4 (publication through CI) now cites `rightkit/docs/GATE-CONTRACT.md:39`, rule text attributed there to Adrian 2026-10-29, not his verbatim words. Fixed.
-3. The per-OS, identity and publication rule's Source line reads "E19 (GATE-CONTRACT.md:34); per-OS quote above; GATE-CONTRACT.md:39", and the earlier brief-based sourcing wording is removed. Fixed.
-4. Citations corrected: `PENDING.md:91-92`; `list_sibling_images` at `document_io.rs:180`; the #356 ring suppression at `index.css:197-198`, with `:917,1020` labelled as the issue's own cite. Fixed.
-
-Final verification: the CLI is `viewright-cli`; T2 and proof 1 cite C4; proof 7 no longer allows a suppressed ring; §3.1 cites `documents.rs:43-100`.

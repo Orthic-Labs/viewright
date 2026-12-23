@@ -4,11 +4,11 @@ ViewRight is a local-first Tauri 2 desktop app: React, TypeScript, Vite, and Rus
 
 ## Prerequisites
 
-- Node.js 24 LTS. Node 24 is the verified runtime for `pnpm verify`.
-- pnpm 12.29.0 (`packageManager` in `package.json`; `engines` requires pnpm 12.29.0 or newer). Run it under Node 26.15.0.
-- Do not use the default `pnpm` shim on Node 26: it fails with `Cannot use 'in' operator ... integrity` (audit finding M-07). Switch to Node 24 before running any `pnpm` command.
+- Node.js. This repository pins no Node version (no `.nvmrc`, no `engines.node` in `package.json`).
+- pnpm 12.29.0 (`packageManager` in `package.json`; `engines` requires pnpm 12.29.0 or newer).
 - Rust stable with `rustfmt` and `clippy`
 - Platform dependencies required by Tauri for your operating system
+- The `gate` command (`gate doctor` checks machine health).
 
 Install dependencies with:
 
@@ -16,14 +16,18 @@ Install dependencies with:
 pnpm install --frozen-lockfile
 ```
 
-## Run and verify
+## Scripts
 
-- `pnpm dev` starts the browser renderer.
-- `pnpm dev:tauri` starts the desktop shell with hot reload.
-- `pnpm qa:browser` starts the hidden browser-QA server. It enables `?qa=1` deterministic IPC mocks; stop it with `pnpm qa:browser:stop`.
-- `pnpm verify` is the release/audit gate: TypeScript, Vitest, regression guards, Vite build, Rust fmt/check/test/clippy, and production dependency audit.
+The scripts in `package.json`:
 
-Do not build an installer for ordinary fixes. Use focused tests, browser QA, or `pnpm verify`; build installers only for release/distribution work or when installed-artifact behavior is the issue.
+- `pnpm run build` runs `gate build . --workspace src-tauri`.
+- `pnpm run typecheck` runs `tsc --noEmit`.
+- `pnpm run release:truth` runs `scripts/check-release-truth.mjs`.
+- `pnpm run package` runs `right-release package --platform win`; `pnpm run package:mac` runs `right-release package --platform mac`. Use these only for release work.
+
+For a change, run the checks in [README.md](README.md#checks): `pnpm exec tsc --noEmit`, `pnpm exec biome lint <changed files>`, `gate preflight .`, then `gate build . --workspace src-tauri`.
+
+Do not build an installer for ordinary fixes. Build installers only for release or distribution work, or when installed-app behaviour is the issue.
 
 ## Security invariants
 
@@ -35,4 +39,6 @@ Do not build an installer for ordinary fixes. Use focused tests, browser QA, or 
 
 ## Tests and changes
 
-Write a failing focused test before behavior changes. Preserve the existing dirty working tree: do not reset, revert, or overwrite unrelated changes. Run the narrow suite first, then the relevant verification gate.
+Tests are installed-build journeys only, per Adrian's ruling of 3 Nov 2026: no unit tests and no Rust `#[test]`s. Journeys live in `src-tauri/qa-e2e/tests`; see [docs/TESTING.md](docs/TESTING.md) ("Journeys") for how to run them through `rightkit-qa`. Run the journey for the area you changed, then the gate.
+
+Preserve the existing dirty working tree: do not reset, revert, or overwrite unrelated changes.

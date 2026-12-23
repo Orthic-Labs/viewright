@@ -1,11 +1,12 @@
 # PDF: viewer, native macOS host, editor, OCR and bench instrumentation: contract
+
+> Written 29 October 2026 at commit `4f087ad0`. Sections 1, 4, 5, 6 and 7 are the contract. Sections 2 and 3 are the evidence of that day, kept because the rules cite it. Files named here that are gone can be read with `git show 4f087ad0:<path>`; app code that left `src/` is in the RightKit packages listed in [Architecture](../ARCHITECTURE.md). The review log is in `git show 6d6e9262:docs/contracts/pdf.md`.
 > **Update 2026-11-03 (Adrian's ruling):** the only test surface is e2e journeys on the installed build, on real data with snapshot/restore. Removed 2026-11-03: all Vitest files, Rust `#[test]`s (unit tests), `scripts/qa-*.mjs` browser journeys and `qa:browser`, the PDF bench (`pdf_bench.rs`, `bench-native`), `qa-e2e/tests/upgrade.rs` and `fixtures/schema-v1.sql`, dev/debug builds, test-mode features and fixture databases. References below to those suites, files or builds describe the pre-2026-11-03 state, not current practice.
 
-Status: draft for adversarial review, 2026-10-29.
+Status: in use. Questions still open for Adrian are in section 7.
 Issue: none filed (docs only; the coordinator files the tracking issue).
 Scope: how ViewRight shows, edits, saves and recognises text in PDF files. It covers the pdf.js viewer (patched `pdfjs-dist`, `@rightkit/pdf-ui` helpers), the native macOS PDFKit reading host and its window policy (`src-tauri/src/native_pdf.rs`), the PDF editor (inline text edit, edit model and session, save plan, OCR layer), the Tauri adapter over `rightkit-pdf` and `rightkit-ocr`, and the `bench-native` instrumentation. RightKit owners named by the inventory: `rightkit-pdf`, `rightkit-ocr` (plus `@rightkit/pdf-ui`, and the `pdf-host` feature of `rightkit-tauri-shell`). Inventory capabilities: `pdf-engine`, `pdf-ui`, `qa-evidence`.
 Source of each fact: repo-relative `path:line` in the working tree on 2026-10-29 (HEAD `4f087ad0`); `git show HEAD:<path>` for committed state; decisions as `D:\Claude\decisions.md:N` (Dell copy, "Dell") and `mac-decisions.md:N` (Mac copy, "Mac"); issues as `#N` in `bogusyogi/viewright`; RightKit files read from `D:\Claude\rightkit` (clean tree, `b55529e2`) and `git show origin/main:docs/GATE-CONTRACT.md`. Inferred items say "inferred". No build, test, package, install or app run was done, so no row claims a measured runtime result of this session.
-Working tree versus HEAD: `package.json` (new `scripts` block calling `rightkit-host-gate`) and `.githooks/` and `docs/rightkit-inventory/` are uncommitted. Nothing this contract cites differs between the two, except where a row says so. Cargo and source files are unchanged from HEAD.
 
 ## 1. Purpose and owner's decisions
 
@@ -56,7 +57,7 @@ Decisions that are not Adrian's, labelled as such. Sage triage on #207 (2026-10-
 | D17 | A denied path is reported as a damaged file. A denied read in `inspect_pdf_page`, `compose_pdf_preview` and `prepare_pdf_save` maps to `PdfEditError::MalformedContent`; a denied write in `commit_pdf_save` maps to `WriteConflict`. | `src-tauri/src/commands/pdf_adapter.rs:124-125,162-163,241-242,370-372`; `:107-116` (`read_authorized_pdf_bytes`) | The person sees "malformed" or "conflict" for a permission problem; a support log cannot tell them apart. |
 | D18 | CONTRADICTS (inferred): #346 and Dell:1239 say a dev build keeps the production id and folder ("No new id, no new folder, for every app"), while `qa-native` and `bench-native` builds keep their data in a separate `ViewRightDev` folder. The bundle id is unchanged (`tauri.conf.json:5`). | `src-tauri/src/app_paths.rs:5,33-37`; `src-tauri/src/pdf_bench.rs:50-55`; #346 | Not a signing-identity break, but the rule's "folder" is read two ways. See C22. |
 
-## 3. How it works today (facts)
+## 3. How it worked on 29 October 2026
 
 ### 3.1 Reading
 - Routing. `NativePdfDocument` picks the PDFKit read pane when `isMac()` and the Tauri bridge exists (`src/documents/pdf/NativePdfDocument.tsx:23-25,34`); otherwise the pdf.js `PdfViewer` (`:19-21,88-95`). It is lazily loaded from `DocumentRouter.tsx:39`.
@@ -166,48 +167,3 @@ Run each on the installed builds on the Mac and on the Dell, outside the broker,
 | # | What it is | Conflicting quotes (date, source) | Options | Recommendation and why | Evidence for and against |
 |---|---|---|---|---|---|
 | A1 | GLM-OCR: roadmap attributes "add later" to Adrian; Sage's triage overrode it. | `ROADMAP.md:10` "(Adrian: add later)" (repo text, undated). #113 closed 2026-10-17, Sage triage: "not in ViewRight: native OCR already ships via rightkit-ocr and the primary OCR home is ScrapeRight". | (a) Keep out. (b) Add as an optional OCR backend. | (a): native OCR works, and a bundled model costs size and memory. | Against (a): the macOS Vision path has an open failure (#223). |
-
-## 8. Adversarial review
-
-Reviewer: `legion:oracle` (sonnet), read-only, standing in for Muse Wonder Full, which returned 429. Authority: Adrian, 2026-10-29 (relayed by the RK lead): "No one is ever blocked on any quota. If hit quota, do it via subagent." Review file: `scratchpad\contracts\review-C-oracle.md`. Date 2026-10-29.
-
-Verdict on the first draft: NOT READY. 13 findings (55 citations checked, 12 wrong). Revised below; a re-review by the coordinator is pending.
-
-| # | Finding | Answer |
-|---|---|---|
-| F1 | D11 and C15: the patch has a recorded reason (`efd971f4`, investigation doc `:164`, `state.md:520`; guard test deleted). | Fixed. D11 rewritten with the reason and history; C15 restates the rationale next to the patch. |
-| F2 | C6: `ocr_page`, `ocr_available`, `list_pdf_fonts` take no path; denials map to `MalformedContent` and `WriteConflict`. | Fixed. C6 restricted to the four path commands and requires a distinguishable denial; new D17 records the current mapping. |
-| F3 | D6 and C11 undercount the bench coupling (`record_bench` observer, unconditional `mod pdf_bench`, `build.rs` names). | Fixed. D6 lists all three; C11 requires gating or a move; scan strings narrowed. |
-| F4 | D7, C10 and proof 7 mix two workloads. | Fixed. D7 separates the 337-action seven-file pair from the 78-action four-PDF runs; C10 and proof 7 name one workload and its 887.3 MB baseline. |
-| F5 | D13, G5, A4: #110 was closed by a Sage decision. | Fixed. Recorded as Sage's; A4 reduced to "ratify". |
-| F6 | Missed promotion rule (`PDF-EDITOR-LATER.md:30,133-136`) and issues #104, #64, #371, #235, #236. | Fixed. New C20; issues listed in G8. |
-| F7 | C16 and proofs 9-10 cite SHAPE J3 and J4, which test other apps. | Fixed. C16 refers to `cli-contract.md` and proof 9 is the ViewRight journey VR-OPEN-PDF; the identity proof stays E19 readback (item 10), not J3 or J4. SHAPE.md is labelled a Sage adjudication. |
-| F8 | #346 against the `ViewRightDev` data folder is unmarked. | Fixed. New D18 (CONTRADICTS, inferred) and §7 A5. |
-| F9 | Stale lines in `NativePdfDocument.tsx` and `native_pdf.rs`. | Fixed. Re-read: `:40-42`, `:52-56`, `:57-60`, `:88-95`; `native_pdf.rs:19`, `:22-52`, `:54-73`; C2 and C3 updated. |
-| F10 | `package.json` lines are HEAD's. | Fixed. Working-tree lines `:46` and `:63`; `package.json` is already listed as differing in the header. |
-| F11 | Wrong paths and lines (root `ROADMAP.md:10`, `FEATURES.md:185` and `:173`, `PDF-EDITOR-ARCHITECTURE.md:7`). | Fixed. |
-| F12 | The #376 packet says rightkit-pdf 0.3.2. | Answered with a note in D4; no other change (0.3.3 is current in `Cargo.toml:93`). |
-| F13 | Reword the #370 claim. | Fixed. D5 now says the comment said the fix was uncommitted and HEAD has a zero-byte file. |
-
-Result: 12 fixed, 1 answered with a note (F12). No disagreement.
-
-### Round 2
-
-Second review by `legion:oracle` (sonnet): still NOT READY. Findings and answers:
-
-| # | Finding | Answer |
-|---|---|---|
-| 1 | R11 per-OS rule cited to "the brief" with no quote. | Fixed. Adrian's 2026-10-29T10:28:38Z message quoted verbatim with its source, as `build-release-update.md:25` does; "brief" wording dropped. |
-| 2 | R12 put quotation marks around rule text that is not a quote. | Fixed. Marks removed; written as rule text attributed to Adrian with no verbatim quote. |
-| 3 | E19 governs Windows dev signing (as `build-release-update.md` C8); old A1 and G6 treat it as open. | Fixed. Old A1 deleted and §7 renumbered (A2-A6 are now A1-A5, with cross-references updated); G6 is a resolved note; R10 says Dell:238 is superseded by E19; proof 10 covers a Windows dev build. |
-| 4 | §3.1 cites `PDF_WINDOWS` at `native_pdf.rs:21`. | Fixed. `:19` (`claims_key` starts at `:22`). |
-
-Result: 4 fixed. No disagreement.
-
-### Round 3: section 7 triage
-
-Applied the coordinator's triage (`S7-TRIAGE.md`). OWNER rows moved into rules: editing scope and label into C19, OCR free into C21 (G5 resolved), dev data folder into C22 (D18). ROUTED row: viewer and editor UI owner, now G9 (tracked as G1). Windows dev signing was resolved earlier by E19 (G6). Left in section 7: one ADRIAN row, A1 (GLM-OCR). Earlier references above to old §7 rows A1-A5 now point to these rules.
-
-Muse attempt, 2026-10-29, failed. Command: `C:\Users\adrds\AppData\Local\Programs\muse\muse.cmd exec --model muse-wonder-full-1.0 --workspace D:\Claude\viewright --disable-write --disable-shell --disable-web-tools --prompt-file D:\agent-cache\tmp\claude\D--Claude-viewright\58235d31-92a3-4aea-b11e-dc1b3373246f\scratchpad\contracts\pdf\review-prompt.md`. Error: `agent loop failed: model failed: API error 429 [request_id=a7c1abf3-0c9f-4f82-bc7b-a8e56b55a4dd]: Subscription quota exhausted. Your usage window resets at 2026-10-29T13:57:29Z. (rate_limit_error)`.
-
-Final verification (2026-10-29): READY, with two low fixes applied (pdf C22 citations, docx D11 allowlist range).

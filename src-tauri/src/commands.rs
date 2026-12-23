@@ -14,7 +14,7 @@ mod ocr;
 mod persistence_status;
 // PDF-editor Tauri adapters. All PDF logic lives in the published `rightkit-pdf` crate;
 // this module only does PathBroker authorization, State extraction,
-// and the atomic write. See docs/PDF-EDITOR-NOW.md and docs/PDF-EDITOR-DISPATCH.md.
+// and the atomic write. See docs/PDF-EDITOR-NOW.md.
 mod pdf_adapter;
 mod pdf_tools;
 mod print_preview;

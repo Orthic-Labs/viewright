@@ -1,13 +1,14 @@
 # Headless CLI contract (M22): ViewRight
 
+> Written 29 October 2026 at commit `4f087ad0`. Sections 1, 4, 5, 6 and 7 are the contract. Sections 2 and 3 are the evidence of that day, kept because the rules cite it. Files named here that are gone can be read with `git show 4f087ad0:<path>`; app code that left `src/` is in the RightKit packages listed in [Architecture](../ARCHITECTURE.md). The review log is in `git show 6d6e9262:docs/contracts/cli-contract.md`.
+
 > **Built 2026-12-22.** `viewright-cli` (`src-tauri/cli`) ships `contract`, `info <file>` and `open <file>`; the app answers `open` in `src-tauri/src/command_service.rs`. `open` takes one file and returns `{"accepted":true}` once the app has taken it, not once the tab has loaded. `info` returns path, format, size and modified time. `status`, `render`, `convert` and `ocr` are not built. Sections that say ViewRight has no CLI describe October 2026.
 > **Update 2026-11-03 (Adrian's ruling):** the only test surface is e2e journeys on the installed build, on real data with snapshot/restore. Removed 2026-11-03: all Vitest files, Rust `#[test]`s (unit tests), `scripts/qa-*.mjs` browser journeys and `qa:browser`, the PDF bench (`pdf_bench.rs`, `bench-native`), `qa-e2e/tests/upgrade.rs` and `fixtures/schema-v1.sql`, dev/debug builds, test-mode features and fixture databases. References below to those suites, files or builds describe the pre-2026-11-03 state, not current practice.
 
-Status: draft for adversarial review, 2026-10-29.
+Status: in use. Questions still open for Adrian are in section 7.
 Issue: none filed (docs only; the coordinator files the tracking issue).
 Scope: the headless command-line contract ViewRight must expose under M22. ViewRight has no CLI today; this contract states the decision, what exists to build on, the proposed shape and tool list, the signing identity of the helper, and the proof. Every tool listed is **proposed**: `SHAPE.md` §12 says each owning lane drafts its own manifest, and ViewRight's tool list was never enumerated.
 Source of each fact: `SHAPE.md` (`scratchpad\contracts\SHAPE.md`, Sage adjudication 2026-10-29; sections cited as `SHAPE §N`); `path:line` in the working tree at `D:\Claude\viewright`, read 2026-10-29; decisions at `D:\Claude\decisions.md:N` (Dell) and `mac-decisions.md:N` (Mac copy); `GATE-CONTRACT.md` = `rightkit` `origin/main:docs/GATE-CONTRACT.md`. Inferred items say so. No build, test, cargo, pnpm, gate or app command was run.
-Working tree versus HEAD: HEAD is `4f087ad0`. The files cited here are the same in both; `package.json` (uncommitted scripts) and `.githooks/` do not bear on this contract.
 
 ## 1. Purpose and owner's decisions
 
@@ -50,7 +51,7 @@ Purpose: ViewRight is usable by CLI like every other Right app, without the app 
 | D10 | The helper's signing identity has no recipe. | `src-tauri/tauri.conf.json` has no `externalBin` (grep: none); `right-release.config.mjs` has no helper signing step (`:276-359`); `SHAPE §5` requires `<bundle_id>.cli` under the product identity | A CLI added without a recipe would ship unsigned or ad-hoc, which E19 refuses. |
 | D11 | No tool list, effect classes or licence tiers are defined. | `SHAPE §12` (ViewRight's list "not enumerated here") | Section 4 proposes one. Licence checks live in the app: the licence host `viewright.cc` (`src-tauri/src/license_host.rs:43`) and `rightkit_license_*` commands (`build.rs:112-116`); updates are the only Pro-gated feature today (`PENDING.md`/`STATUS.md:12`: "the licence gates updates only"; unverified whether Pro gates any tool). |
 
-## 3. How it works today (facts)
+## 3. How it worked on 29 October 2026
 
 - One bundle, one executable (`viewright`), Tauri 2, GUI subsystem on Windows (`main.rs:2`). Bundle id `app.viewright` (`src-tauri/tauri.conf.json:5`).
 - Opening a file from outside: launch argv (`lib.rs:184-200`), second launch argv via single-instance (`lib.rs:353,372`; `app_lifecycle.rs:22`), macOS Apple open-document events (`app_lifecycle.rs:35`; registered `lib.rs:594`), drag and drop (`lib.rs:641-650`), file associations (`src-tauri/tauri.conf.json:63-` `fileAssociations`; `Info.plist`). Paths enter a broker (`path_broker`) that grants access; the renderer drains the queue after `rk_shell_open_paths_ready` (`app_lifecycle.rs:15`).
@@ -139,32 +140,3 @@ On installed release-profile builds, Mac and Dell, outside the broker (`SHAPE §
 ## 7. Decisions for Adrian
 
 None: every item is resolved or routed (see §4, §5).
-
-## 8. Adversarial review
-
-Reviewed by `legion:oracle` (sonnet), the stand-in for Muse Wonder Full, which returned 429. Adrian, 2026-10-29: "No one is ever blocked on any quota. If hit quota, do it via subagent." Muse record: command `C:\Users\adrds\AppData\Local\Programs\muse\muse.cmd exec --model muse-wonder-full-1.0 --workspace D:\Claude\viewright --disable-write --disable-shell --disable-web-tools --prompt-file <scratchpad>\contracts\cli-contract\review-prompt.md`; error `agent loop failed: model failed: API error 429 [request_id=b51cf080-2221-4937-8b1a-5d3eb2af33bd]: Subscription quota exhausted. Your usage window resets at 2026-10-29T13:57:29Z. (rate_limit_error)` (the run was made on the build contract; the same quota applied to all three). Review file: `scratchpad\contracts\review-E-oracle.md`.
-
-Verdict of the first review: NOT READY, 8 findings. All eight were fixed with a change.
-
-1. F1 (R1 softened the decision): fixed. Purpose quotes the decision; D1a and G9 added; G9.
-2. F2 (no host service): fixed. D1b and G8 added; C3 and C6 marked proposed.
-3. F3 (R4 unsourced): fixed. Labelled "attributed to Adrian by `SHAPE.md:58`; source not located".
-4. F4 (tool table versus SHAPE §4): fixed. `render` effect is `write`; C4 requires every SHAPE §4 field; the columns are G6.
-5. F5 (keychain access group): fixed. C11 reworded as an unverified inference with a headless-licence-read test.
-6. F6 (citations): fixed. `decisions.md:156-158`; M318 marked Mac copy only; `pdf_adapter.rs` path; `lib.rs:184-200`.
-7. F7 (D3, D8 facts): fixed. `decisions.md:260` added; OCR worker marked macOS only.
-8. F8 (proof items): fixed. Installed-build qualification bullet added in §6.
-
-Disagreements: none. A second review of the revised text has not run.
-
-### Round 2 (coordinator-run review, legion:oracle sonnet; NOT READY)
-
-Fixed: `render` row rebuilt as one row, single effect `write`, pipe escaped; D6 path `src-tauri/src/commands/pdf_adapter.rs:106`; M318 cited at `migration-workspace-rules.md:81` (the Mac line numbers did not exist); the decision text cited at `decisions.md:2662-2664` (Mac `mac-decisions.md:2338-2340`) in R1, D1, G9 and G9; format file name `shared/document_format_cases.tsv`; §7 item 3 now defers to item 4 (G1 reworded to match); D3 path repaired to `D:\Claude\decisions.md:260`; G8 option (a) notes the M3, M4 and M7 exemptions expire 2026-11-30 (rightkit#1140). Disagreed: none.
-
-### Round 3 (S7 triage)
-
-All four §7 rows left it: items 1 to 3 are owner decisions recorded in G4, G3 and G9; item 4 is routed to the RightKit lead and Sage as G9.
-
-### Round 4 (final verification)
-
-Fixed: M318 cited at `migration-workspace-rules.md:81-83`; D1a, G1 and §8 now point to G9, not §7 items; `locked` and all-free are in C7 with a test and a §6 proof step; G9 cites Adrian's "Who designs that shape?" as typed 2026-10-29T10:24:04Z to the RK lead and relayed over Pulse.

@@ -1,9 +1,11 @@
 # ViewRight License And Update Authority
 
-Updated: 2026-10-12 (endpoints and site path reconciled against source 0.1.167)
+Updated: 2026-12-23
 
 Production licensing is owned by RightApps, deployed on the Hetzner box. ViewRight keeps the desktop app
 free with all features; a paid key unlocks lifetime access to the signed update stream.
+
+Public feed (read 23 December 2026): customers have macOS 0.1.123 and Windows 0.1.48. Source is 0.1.167 (`package.json`) and is not published.
 
 ## Production Authority
 
@@ -71,11 +73,12 @@ ViewRight release paths:
 | Mac Pro updater bundle | `rightapps-updates` | `viewright/updates/mac/current/<bundle>` |
 | Windows Pro updater bundle | `rightapps-updates` | `viewright/updates/windows/current/<bundle>` |
 
-Build and publish only through the exact pinned `@rightkit/release` package:
+Build and publish only through the exact pinned `@rightkit/release` package (`package.json`). Publication
+follows `docs/UPDATE-TIER-ROUTING.md` (Adrian asks for each release by name):
 
 ```powershell
-pnpm release:doctor
-pnpm release:build:win
+pnpm exec right-release doctor --platform win
+pnpm package
 $env:RIGHT_RELEASE_TIER='patch'
 pnpm exec right-release publish-update --config right-release.config.mjs --platform win
 ```
@@ -93,8 +96,8 @@ for release publication. Mac R2 artifacts must be Developer-ID signed, notarized
 
 ## Publishing A Paid Release
 
-1. Run `pnpm release:doctor`.
-2. Build/sign/harden/seal without upload through `pnpm release:build:<os>`.
+1. Run `pnpm exec right-release doctor --platform <win|mac>`.
+2. Build/sign/harden/seal without upload through `pnpm package` (win) or `pnpm package:mac`.
 3. Set `RIGHT_RELEASE_TIER=update`, verify configured inputs match seal, then run configured
    `right-release publish-update` command for R2 replacement and RightApps registration.
 4. Smoke the updater manifest at `https://api.orthiclabs.com/v1/apps/viewright/releases/latest.json?platform=<target>` (and the legacy `https://viewright.cc/releases/latest.json`):

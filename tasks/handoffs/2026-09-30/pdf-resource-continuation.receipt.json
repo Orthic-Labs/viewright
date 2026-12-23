@@ -1,8 +1,0 @@
-{
-  "schema_version": 1,
-  "artifact_name": "pdf-resource-continuation.md",
-  "artifact_path": "/Volumes/D/claude/viewright/tasks/handoffs/2026-09-30/pdf-resource-continuation.md",
-  "sha256": "edeea69d2e52400fa12c2a787252779614d104e5603660627d09caddc52cd02f",
-  "validated_at": "2026-09-30T12:01:40.461412+00:00",
-  "validator": "legion/lib/handoff/validate-handoff.py"
-}

@@ -1,6 +1,6 @@
 # ViewRight Features
 
-Updated: 2026-10-12 (reconciled against source 0.1.167)
+Updated: 2026-12-23 (source 0.1.167, unpublished; customers have macOS 0.1.123 and Windows 0.1.48, see [state.md](../state.md)).
 
 ViewRight is a local-first desktop (Windows and macOS) document app for opening, reading, editing, and searching across the document formats that usually force people into several separate apps. Linux has only a local unsigned AppImage and deb build config and no release target, and there is no iOS, iPadOS, or Android build.
 
@@ -28,12 +28,12 @@ No account. No cloud upload. No remote analytics. No remote telemetry.
 | HTML | yes | yes | interactive preview, safe preview, Safe scoped block editing, source drawer |
 | DOCX | yes | yes | experimental real-world fidelity; save writes DOCX bytes |
 | Images | yes | yes | crop, rotate, flip, adjust, resize, text overlay, export |
-| PDF | yes | yes | existing-text edit & add text via a source-graph editor with font embedding, plus FreeText, Ink, Highlight, & Stamp; broader fixed-layout editing remains staged |
+| PDF | yes | yes | existing-text edit & add text via a source-graph editor with font embedding, plus FreeText, Ink, Highlight, & Stamp; form filling, signature, page moves and redaction; broader fixed-layout editing remains staged |
 | Web URLs (Open URL) | yes | no | any http or https address, including `localhost` dev servers, in a sandboxed frame; not limited to loopback |
 
 Files open for reading. One Edit button (Cmd/Ctrl+E, Esc to leave) starts editing & Done ends it; a
 new untitled document opens in editing. PDFs are read & edited with PDF.js on Mac & Windows; clean
-Save As preserves original PDF bytes. Native installed performance acceptance is tracked in `state.md`.
+Save As preserves original PDF bytes. Open installed-app work is listed in `state.md`.
 
 ## Markdown
 
@@ -65,7 +65,8 @@ Built:
 - opt-in Safe HTML (setting off by default): raw HTML in Markdown renders through an allowlist
   sanitizer that removes scripts, frames, forms, SVG/MathML, event handlers, inline style and
   dangerous URL schemes; only local relative images load, via brokered reads (remote images blocked);
-  invariants in [MARKDOWN_SECURITY_INVARIANTS.md](MARKDOWN_SECURITY_INVARIANTS.md), tests not yet run
+  invariants in [MARKDOWN_SECURITY_INVARIANTS.md](MARKDOWN_SECURITY_INVARIANTS.md). Safe HTML is not
+  among the checks in [qa/ACCEPTANCE.md](qa/ACCEPTANCE.md).
 - YAML frontmatter
 - smart typography in the live view and in HTML export: straight quotes show as curly quotes, `--` as an em dash and `...` as an ellipsis; the saved Markdown keeps the characters as typed
 - footnotes and backlinks
@@ -83,11 +84,11 @@ Built:
 - sandboxed MDX preview with live component rendering; MDX editing remains source-owned for now
 - export commands for HTML and plain text
 - rendered-editor Enter/paste round-trips preserve Markdown paragraph breaks
-- focused M5 performance corpus passes for 10k, 50k, and 250k-character fixtures; enforced p95 ceilings
-  are 32ms input/local patch, 50ms undo/redo, 100ms 500-word paste, and 150ms source/render switch;
-  normal typing, undo, and redo avoid whole-document LCS
+- performance ceilings (p95, for 10k, 50k and 250k-character fixtures): 32ms input/local patch, 50ms
+  undo/redo, 100ms 500-word paste, and 150ms source/render switch; normal typing, undo, and redo avoid
+  whole-document LCS
 
-Source-level image/drop tests pass. Packaged Windows native clipboard/drop acceptance remains pending.
+Packaged Windows native clipboard/drop acceptance is not in [qa/ACCEPTANCE.md](qa/ACCEPTANCE.md).
 
 Detector rule: high-confidence structures render as designed components; low-confidence structures fall back to ordinary Markdown.
 
@@ -179,24 +180,20 @@ Built:
   atomic commit; failure before commit writes nothing
 - FreeText, Ink, Highlight, & Stamp annotations
 - fill in AcroForm fields on the page or in a list; fields without a name take the words printed beside them
-- draw & place a signature, move, turn, delete & extract pages, present full screen
-- redaction removes the content under each marked area & saves a checked new copy; the open file is
-  never written
+- draw & place a signature; move, turn, delete & extract pages; present full screen
+- redaction marks areas to black out and saves a checked new copy; the open file is never written
+  (Mac: marking and the panel checked; saving the blacked-out copy not run, see [qa/ACCEPTANCE.md](qa/ACCEPTANCE.md))
 - FreeText size control
-- browser QA coverage (no native app needed): annotation editing + two-phase Save/Save As is
-  exercised end to end in the headless `qa:functional:browser` harness against a deterministic
-  in-memory PDF "disk" (`src/state/browserQaPdf.ts`) mirroring the Rust save protocol's rules
-  (stale-source/incremental-update/single-use-token checks); existing-text/add-text editing stays
-  native-only in that harness (no Rust content-stream walker outside Tauri)
 
 Not built:
 
 - existing-text paragraph reflow & neighbor-aware layout beyond verified same-baseline bounds
 - base-page image/vector object editing
-- form filling
-- page insert/delete/reorder
+- page insert
 - automatic persistent OCR layers for untouched recognized text & replace-all
 - right-to-left, vertical, & complex-script text shaping
+
+Mac checks for form filling, signature, page moves, turns and deletes, and redaction pass; Windows checks for these are not run. See [qa/ACCEPTANCE.md](qa/ACCEPTANCE.md).
 
 ## DOCX
 
@@ -214,7 +211,7 @@ Caveat: DOCX is still experimental for complex real-world Word files. Tables, im
 
 Built:
 
-Note: rotate, flip, adjustments, resize and folder paging are implemented in the external `@rightkit/media-ui` package (`package.json:103`), which is not installed in this checkout, so they were not re-verified here. The crop, adjust, add-text and export-size panels are exercised by `scripts/qa-toolbar-popovers.mjs:336-342`.
+Note: rotate, flip, adjustments, resize and folder paging come from `@rightkit/media-ui` (`rightkit/packages/media-ui`, a dependency of `rightkit/packages/document-workspace`). They are not re-checked against the installed app in [qa/ACCEPTANCE.md](qa/ACCEPTANCE.md), which covers opening images from 6 to 48 megapixels.
 
 - open PNG, JPG/JPEG, WebP, GIF, BMP, SVG, ICO, AVIF
 - zoom, pan, fit
@@ -249,10 +246,8 @@ Built:
 - command palette
 - keyboard shortcut help
 - compact viewport-safe context menus plus toast and aria-live feedback
-- coordinated Dark/Light starting points plus independently configurable Shell, Body, Interface
-  accent, and Code accent palettes; legacy theme selections remain compatible
+- Light and Dark looks (`suite-light`, `suite-dark`), an Auto setting that follows the OS (the default for new installs), and nine accent colors; the interface accent defaults to green
 - Mermaid diagrams re-render from the active light/dark theme tokens
-- four theme presets (Paper is light; Black & Grey, Copper and Obsidian are dark), an Auto setting that follows the OS, and eight accent colors
 - bundled and system fonts
 
 ## Find
@@ -261,6 +256,7 @@ Built:
 
 - shared toolbar Find/Replace row across Markdown, MDX, TXT/source, HTML, PDF, and DOCX
 - match-case and whole-word toggles
+- regular-expression search on surfaces whose provider supports it (the FindBar shows the toggle only there; PDF, DOCX, source and preview providers set `supportsRegex`)
 - F3 and Shift+F3 navigation
 - replace and replace-all in rendered Markdown, editable source, and DOCX surfaces
 - cross-document search across open mounted tabs
@@ -269,7 +265,6 @@ Built:
 
 Not built:
 
-- regex search
 - filesystem-wide search
 - live web/loopback DOM search across external origins
 

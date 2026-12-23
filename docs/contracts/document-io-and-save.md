@@ -1,11 +1,12 @@
 # Document read, write, save and recovery: contract
+
+> Written 29 October 2026 at commit `4f087ad0`. Sections 1, 4, 5, 6 and 7 are the contract. Sections 2 and 3 are the evidence of that day, kept because the rules cite it. Files named here that are gone can be read with `git show 4f087ad0:<path>`; app code that left `src/` is in the RightKit packages listed in [Architecture](../ARCHITECTURE.md). The review log is in `git show 6d6e9262:docs/contracts/document-io-and-save.md`.
 > **Update 2026-11-03 (Adrian's ruling):** the only test surface is e2e journeys on the installed build, on real data with snapshot/restore. Removed 2026-11-03: all Vitest files, Rust `#[test]`s (unit tests), `scripts/qa-*.mjs` browser journeys and `qa:browser`, the PDF bench (`pdf_bench.rs`, `bench-native`), `qa-e2e/tests/upgrade.rs` and `fixtures/schema-v1.sql`, dev/debug builds, test-mode features and fixture databases. References below to those suites, files or builds describe the pre-2026-11-03 state, not current practice.
 
-Status: draft for adversarial review, 2026-10-29
+Status: in use. Questions still open for Adrian are in section 7.
 Issue: none filed (docs only; the coordinator files the tracking issue)
 Scope: the document read and write commands (`commands/document_io.rs`, `documents.rs`), text encoding detection and re-encode (`chardetng`, `encoding_rs`), the format table (`shared/document_formats.tsv`), the Save and Save As pipeline, dirty state, drafts and autosave, the SQLite database and its migrations (`src-tauri/migrations`), setup-replacement recovery (snapshot of dirty documents before the Windows installer replaces the app), and the Markdown local-resource save and rollback (`commands/markdown_resources.rs`). Inventory capabilities: document-io, document-lifecycle, release-tooling (the recovery row only). The broker, library tables and tabs are in `file-access-and-library.md`; the host in `desktop-shell.md`.
 Source of each fact: repo-relative `path:line` in the working tree on 2026-10-29 (equal to HEAD `4f087ad0` for every source file cited), `D:\Claude\decisions.md` (Dell) and `mac-decisions.md` by line, the issue export, repo docs. Inferred items say so. No build, test, install, commit, push or app run was done. The brief names `shared/document_formats.ts`; the file is `shared/document_formats.tsv` (87 lines, 86 extensions).
-Working tree versus HEAD: `package.json`, `.githooks/` and `docs/rightkit-inventory/` are uncommitted; no cited source differs from HEAD.
 
 ## 1. Purpose and owner's decisions
 
@@ -50,7 +51,7 @@ Folded in from the migration files (ViewRight entries and workspace rules):
 | D14 | Stale comments: `document_io.rs:49` mentions `write_binary_with_backup` (gone); `useDocumentSaver.ts:605` Save As writes with no expected hash by design. `migrations/0001_init.sql:4` lists four formats. `documents.rs:480-483` says no directory sync (`durable: false`); the crate syncs the temp file, not the directory. | As cited. | Low; the missing directory sync means a power loss after rename may lose the rename (inferred). |
 | D15 | Open read errors are mapped by substring: "too large" and "encod". | `document_io.rs:26-30,65-73`. | A reworded error changes its class. |
 
-## 3. How it works today (facts)
+## 3. How it worked on 29 October 2026
 
 3.1 Formats. One table `shared/document_formats.tsv` (extension, format, optional MIME) is `include_str!`ed by Rust (`documents.rs:23-98`) and imported by TypeScript (`src/documents/documentFormats.ts:1`). Counts: md 2, mdx 1, txt 70, pdf 1, html 2, docx 1, image 9. An extensionless or dotfile name is `txt`, an unlisted extension is `unknown` (`documents.rs:192-208`). `scripts/check-format-taxonomy.mjs` and `format_classification_matches_shared_cases` (`documents_tests.rs:58`) check both layers against `shared/document_format_cases.tsv` (26 lines). `tauri.conf.json` file associations equal the table exactly (computed).
 3.2 Read (`read_document`, `document_io.rs:10-38`). Broker check, then a blocking read: PDF and DOCX return metadata and get a stream token (DOCX over 150 MB refused); images return metadata and a stream token (over 50 MB refused); text is read whole (over 20 MB refused), refused if it looks binary (NUL or control bytes in the first 64 KB), then decoded. The reply carries path, content, encoding, `lossy`, mtime, size, SHA-256 and the saved view state (`documents.rs:112-137,544-614`).
@@ -111,28 +112,3 @@ On installed builds, Mac and Dell, outside the broker:
 ## 7. Decisions for Adrian
 
 No row is left. E1 became C19, E2 became part of C7, and E3 became part of C15.
-
-## 8. Adversarial review
-
-The read-only review was done by `legion:oracle` (sonnet), standing in for Muse Wonder Full, which returned 429. Adrian, 2026-10-29 (relayed by the RK lead): "No one is ever blocked on any quota. If hit quota, do it via subagent." Review file: `<scratch>\contracts\review-A-oracle.md`. Muse Wonder Full was tried first on 2026-10-29: `C:\Users\adrds\AppData\Local\Programs\muse\muse.cmd exec --model muse-wonder-full-1.0 --workspace D:\Claude\viewright --disable-write --disable-shell --disable-web-tools --prompt-file <scratch>\contracts\desktop-shell\review-prompt.md` exited 1 with `agent loop failed: model failed: API error 429 [request_id=2d88d786-f8a0-4d17-b2f4-f5f4b1513fb4]: Subscription quota exhausted. Your usage window resets at 2026-10-29T13:57:29Z. (rate_limit_error)`.
-
-Verdict of the first review: NOT READY, 10 findings. Revision round done 2026-10-29; the revised text is not yet re-reviewed (coordinator decides).
-
-| Finding | Answer |
-|---|---|
-| F1 hook wait is about 60 s (high) | Fixed in D13, 3.9 and C13: 240 loops of `Sleep 250`. |
-| F2 useAutoSave citations (med) | Fixed: `:52-93`, `:123-148`, `:52-113`; autosave has no lossy guard, stated. |
-| F3 useSetupRecovery citations (med) | Fixed: `:72-111` (destroy `:95`), `:113-182`. |
-| F4 two citations (low) | Fixed: `ARCHITECTURE.md:278`; D14 cites `document_io.rs:49` only. |
-| F5 section 7 ids collide (med) | Fixed: renamed E1 and E2. |
-| F6 R2 and C5 rest on another app (med) | Fixed: R2 relabelled ScrapeRight's audit, by analogy; C5 cites code and says proposed. |
-| F7 installer backup against no-backup (med) | Fixed: section 7 E3 added with options and recommendation; C15 notes it. |
-| F8 R4 and R3 overstate (med) | Fixed: R4 superseded; R3 labelled an inference. |
-| F9 D4 misdescribes folder and grants (low) | Fixed: per-user temp, same-user exposure, save is authority-checked, only load re-grants. |
-| F10 missing #244, tests, gaps (med) | Fixed: #244 in G6; tests added to C8, C11, C13, C16, C18; G4, G5, G6, G8 rewritten. |
-
-### Round 2
-
-The second review (NOT READY) is answered as follows. Fixed: N3 quoted verbatim (rules paragraph and C14); N4 and C18 sourced to `GATE-CONTRACT.md:39` and #381 rule 4 with no secondary wording; R1 marked as recorded in the issue, not verbatim, `:2309` verbatim; E19 supersession of `decisions.md:237-238` added to R5 and C15; D10 cites `ARCHITECTURE.md:275,278`; D14 cites `0001_init.sql:4`; C16 reworded to "no tool saves or overwrites a user document in place" with its test; tests added to C6, C9, C14 and C17; gaps G1, G2, G3 and G7 rewritten with options, recommendation and evidence. Section 7 triage applied: E1, E2 and E3 became owner decisions (C19, C7, C15); no row is left for Adrian.
-
-Final verification: N1 now names `viewright-cli` and the real tool list (cli-contract C2); the open route is host-first and proposed (C3, G8).

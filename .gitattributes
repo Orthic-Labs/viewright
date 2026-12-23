@@ -6,7 +6,6 @@
 *.css text eol=lf
 *.json text eol=lf
 *.md text eol=lf
-src/documents/markdown/fixtures/architecture-v2-crlf.md text eol=crlf
 *.sh text eol=lf
 *.ps1 text eol=crlf
 
@@ -24,15 +23,6 @@ legal/** -text whitespace=-trailing-space
 *.ico binary
 *.woff2 binary
 
-# Blueprint graph — committed generated artifacts (travel for tool-less agents).
-.agent/graph/graph.json -diff merge=ours linguist-generated=true eol=lf
-.agent/graph/manifest.json -diff merge=ours linguist-generated=true eol=lf
-.agent/map.json -diff merge=ours linguist-generated=true eol=lf
-.agent/claims.json -diff merge=ours linguist-generated=true eol=lf
-.agent/stale.json -diff merge=ours linguist-generated=true eol=lf
-.agent/index.json -diff merge=ours linguist-generated=true eol=lf
-.agent/queue.json -diff merge=ours linguist-generated=true eol=lf
-.agent/flows.json -diff merge=ours linguist-generated=true eol=lf
 *.mjs text eol=lf
 *.toml text eol=lf
 Cargo.lock text eol=lf

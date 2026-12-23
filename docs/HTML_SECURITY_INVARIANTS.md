@@ -26,7 +26,7 @@ Interactive HTML uses an opaque-origin iframe on the preview protocol:
   pages that use CDN libraries render static.
 - The app CSP covers ViewRight's own window. Its `script-src` and `connect-src` must not allow
   `http:`, `https:`, `ws:` or `wss:`: the window's own requests go through native commands.
-  `scripts/check-csp.mjs` enforces both. A `srcdoc` frame inherits the app CSP, so never move
+  `scripts/check-csp.mjs` is not present in this repository (unwired, `docs/contracts/html-and-web-preview.md` H3), so nothing enforces both. A `srcdoc` frame inherits the app CSP, so never move
   interactive HTML back to `srcdoc`.
 - `app.security.dangerousDisableAssetCspModification` must include both `"style-src"` and
   `"script-src"`.
@@ -52,7 +52,7 @@ Regression history (when these frames were `srcdoc` and inherited the app CSP):
 
 Required guardrails:
 
-- `scripts/check-csp.mjs` checks the app CSP and every iframe sandbox in `src/`.
+- A CSP and iframe-sandbox check is wanted (`scripts/check-csp.mjs`), but the script is not present (`docs/contracts/html-and-web-preview.md` H3).
 - Before landing any CSP, sandbox, `srcdoc`/`blob`, or bridge-origin change, run packaged
   WebView2 QA that proves an interactive HTML fixture can intercept a link, navigate a local
   relative page through the parent, and Ctrl+wheel zoom through the bridge.
@@ -79,7 +79,7 @@ is "design an alternate interactive HTML runtime and prove it," not "delete the 
 
 ## Live URL preview (LivePreviewPane)
 
-The URL preview (`web` tabs, Open URL) is a separate surface from disk HTML. It frames any http or https address, including localhost dev servers (`normalizeLivePreviewUrl` in `src/documents/web/webUrl.ts`):
+The URL preview (`web` tabs, Open URL) is a separate surface from disk HTML. It frames any http or https address, including localhost dev servers (`normalizeLivePreviewUrl` in `rightkit/packages/document-core/src/documents/web/webUrl.ts`):
 
 - The iframe `src` is a CROSS-ORIGIN web address (a loopback dev server or any other http or https host), sandbox
   `allow-scripts allow-same-origin allow-forms allow-popups`. `allow-same-origin` is safe here

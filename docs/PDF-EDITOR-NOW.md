@@ -1,18 +1,12 @@
 # PDF Editor — Current Implementation Contract
 
-> Status 2026-10-12: Edit PDF mode (existing-text edit, added text, FreeText, Ink, Highlight, Stamp) is present in source 0.1.167 (`src/documents/pdf/PdfToolbar.tsx:183-194`; `src/documents/capabilities.ts:19` lists pdf as editable). The packet-gating sentence near the end of this file (do not expose the flow until packets 1 to 7 pass acceptance) is historical.
->
-> 2026-09-30 release scope: scanned-image text rewriting is deferred from the UI. Manual OCR
-> remains available for search/copy; existing PDF text editing & annotations remain enabled.
-> Historical OCR-correction implementation details below describe retained code, not released UI.
-
-
 Updated: 2026-08-28  
-Status: canonical for current Setapp PDF-editing work
+Status: canonical contract for the PDF editing code in RightKit (`rightkit/packages/document-workspace/src/documents/pdf/`, `rightkit/crates/rightkit-pdf/`). Acceptance evidence is in [ACCEPTANCE.md](qa/ACCEPTANCE.md).
 
-This document replaces prior exploratory architecture. It specifies current implementation work,
-boundaries, interfaces, persistence rules, migration order, & acceptance evidence. Deferred scope
+This document specifies current boundaries, interfaces, persistence rules, and acceptance evidence. Deferred scope
 lives in [PDF Editor — Later](pending/PDF-EDITOR-LATER.md).
+
+Scope: scanned-image text rewriting is not exposed in the UI. Manual OCR stays available for search and copy; existing PDF text editing and annotations stay enabled. OCR-correction rules below describe retained code.
 
 ## 1. Required outcome
 
@@ -451,9 +445,9 @@ subsetter = "0.2.6"
 - subsetter generates PDF-oriented TrueType subsets. It requires caller-created PDF CID mapping,
   cmap, & ToUnicode ([crate documentation](https://docs.rs/subsetter/latest/subsetter/)).
 
-Cargo versions remain pinned by repository lockfile after implementation. Verify exact
-ttf-parser 0.25 permission API names (permissions() & the subsetting/outline-embedding checks)
-against crate docs when font work starts; adjust §7.4 seam names if they differ — semantics stay.
+These versions are pinned in `rightkit/crates/rightkit-pdf/Cargo.toml` under the `fonts` feature
+(`:23-24`, `:50-52`). The ttf-parser permission API names used in §7.4 are the seam names; the
+semantics are the contract.
 
 ### 7.2 Catalog API
 
@@ -471,8 +465,9 @@ pub struct PdfFontCatalogEntry {
 }
 
 #[tauri::command]
-pub fn list_pdf_fonts(state: State<'_, AppState>)
-    -> Result<Vec<PdfFontCatalogEntry>, PdfEditError>;
+pub async fn list_pdf_fonts() -> Result<Vec<PdfFontCatalogEntry>, PdfEditError>;
+// No Tauri state: the catalog is the process-wide `FontCatalog::shared()` OnceLock in rightkit-pdf.
+// Implemented in src-tauri/src/commands/pdf_adapter.rs:56.
 
 pub trait PdfFontResolver {
     fn resolve(&self, id: &str) -> Result<ResolvedPdfFont, PdfEditError>;
@@ -790,59 +785,46 @@ preserves view state. Logs include code/page/strategy but no document text.
 
 ## 12. File ownership & implementation map
 
+The editor code lives in RightKit. This repository holds only the Tauri adapter (`src-tauri/src/commands/pdf_adapter.rs`, registered in `src-tauri/src/commands.rs:18,38`).
+
 ### Frontend
 
-| File | Required change |
+Paths are under `rightkit/packages/document-workspace/src/`.
+
+| File | Role |
 |---|---|
-| src/documents/pdf/pdfEditModel.ts | Replace occurrence locator with graph/session wire types & digest helpers |
-| src/documents/pdf/usePdfTextEdit.ts | Retire immediate backend writes; replace with usePdfEditSession |
-| src/documents/pdf/usePdfEditSession.ts | New mode, tool, selection, draft, source commands, checkpoint |
-| src/documents/pdf/PdfInlineTextEditor.tsx | Page-slot contenteditable/input, click-away, Escape, composition, overflow |
-| src/documents/pdf/PdfViewer.tsx | Correlate source graph, viewport hit targets, editor layer, candidate preview & reload |
-| src/documents/pdf/PdfToolbar.tsx | Explicit mode/tools plus font/size/color selection |
-| src/documents/pdf/usePdfEditor.ts | Expose annotation manager command bridge & dirty reset |
-| src/documents/pdf/pdfEditor.ts | Pin pdf.js runtime command API contract |
-| src/documents/pdf/pdfSave.ts | New preview-recompose + prepare/render-verify/commit orchestration |
-| src/state/tauriBridge.ts | Typed inspect/font/preview/prepare/commit commands over raw byte channels; remove editPdfText |
-| src/app/useDocumentSaver.ts | Support PdfSavePlan; checkpoint only after commit |
-| src/app/useFormatDirtyState.ts | Source digest + annotation dirty integration |
+| documents/pdf/pdfEditModel.ts | Graph/session wire types & digest helpers |
+| documents/pdf/usePdfEditSession.ts | Mode, tool, selection, draft, source commands, checkpoint |
+| documents/pdf/PdfInlineTextEditor.tsx | Page-slot input, click-away, Escape, composition, overflow |
+| documents/pdf/PdfViewer.tsx | Source graph correlation, viewport hit targets, editor layer, candidate preview & reload |
+| documents/pdf/PdfToolbar.tsx | Explicit mode/tools plus font/size/color selection |
+| documents/pdf/usePdfEditor.ts | Annotation manager command bridge & dirty reset |
+| documents/pdf/pdfEditor.ts | Pinned pdf.js runtime command API |
+| documents/pdf/pdfSave.ts, usePdfSavePlan.ts | Preview-recompose, prepare/render-verify/commit orchestration |
+| documents/pdf/usePdfPreviewRecompose.ts | In-memory candidate preview |
+| documents/pdf/pdfBridge.ts | Typed inspect/font/preview/prepare/commit commands over raw byte channels |
+| app/useDocumentSaver.ts | PdfSavePlan support; checkpoint only after commit |
+| app/useFormatDirtyState.ts | Source digest and annotation dirty integration |
 
 ### Rust
 
-| File | Required change |
+| File | Role |
 |---|---|
-| src-tauri/src/commands/pdf_model.rs | New shared wire/model types, digests, matrices, text state |
-| src-tauri/src/commands/pdf_inspect.rs | New stateful content walker, painted-bounds inventory, & PdfPageGraph |
-| src-tauri/src/commands/pdf_font.rs | Catalog, permission checks, subset, Type0/CID/ToUnicode |
-| src-tauri/src/commands/pdf_compose.rs | Locator validation, layout, three sparse strategies, preview composition |
-| src-tauri/src/commands/pdf_save.rs | Prepare tokens, structural validation, atomic commit |
-| src-tauri/src/commands/pdf_text_edit.rs | Transitional fixture support, then delete |
-| src-tauri/src/commands.rs + lib.rs | Register new commands |
-| src-tauri/Cargo.toml | Add pinned font dependencies |
+| `rightkit/crates/rightkit-pdf/src/model.rs` | Shared wire/model types, digests, matrices, text state, `PdfEditError` |
+| `rightkit/crates/rightkit-pdf/src/inspect.rs` | Stateful content walker, painted-bounds inventory, `PdfPageGraph` |
+| `rightkit/crates/rightkit-pdf/src/font.rs` | Catalog, permission checks, subset, Type0/CID/ToUnicode |
+| `rightkit/crates/rightkit-pdf/src/compose.rs` | Locator validation, layout, three sparse strategies, preview composition |
+| `rightkit/crates/rightkit-pdf/src/save.rs`, `commit.rs` | Prepare tokens, structural validation, atomic commit |
+| `rightkit/crates/rightkit-pdf/Cargo.toml` | Pinned font dependencies (`fonts` feature) |
+| `src-tauri/src/commands/pdf_adapter.rs` | Tauri commands over `rightkit-pdf` |
 
-No file retains authority for an independent source-text undo stack or immediate disk mutation.
+No file retains authority for an independent source-text undo stack or immediate disk mutation. The former `editPdfText` bridge and `pdf_text_edit.rs` are gone (`rightkit/packages/document-workspace/src/documents/pdf/pdfBridge.ts:13-14`).
 
-## 13. Migration packets
+## 13. Verification
 
-Each packet is independently testable & lands without enabling incomplete save behavior:
+Per the 2026-11-03 ruling, the test surface is installed-build journeys, not unit tests (`docs/contracts/README.md:2`). The PDF journeys are in `docs/qa/journeys/pdf-edit.md` and the results are in `docs/qa/ACCEPTANCE.md`. The case lists in §13.1 and §13.2 are the coverage the journeys must hold; they are not run as unit suites.
 
-1. **Graph extraction** — per-stream walker, state tracking, glyph geometry, locator digests, fixtures.
-2. **Graph selection** — correlate Rust quads with pdf.js viewport; exact repeated/split-run hit tests.
-3. **Staged session** — explicit mode, draft lifecycle, click-away/Escape/Done, zero disk writes.
-4. **Same-font Save** — exact operand patch, prepare/render-check/atomic commit.
-5. **Split-run rewrite** — local text-object rewrite across TJ/adjacent operators.
-6. **Fonts + Add Text** — catalog, permissions, Type0 subset/ToUnicode, append stream, formatting UI.
-7. **Unified history** — source commands in pdf.js manager, chronological annotation/source undo.
-8. **Hard cut** — remove edit_pdf_text, occurrence fallbacks, old undo stack, & compatibility shims.
-
-Do not expose current Setapp flow until packets 1–7 pass acceptance. Packet 8 occurs before release.
-
-Execution sequencing, lane ownership, & the one-agent-per-file ledger live in
-[PDF Editor — Dispatch Plan](PDF-EDITOR-DISPATCH.md).
-
-## 14. Verification
-
-### 14.1 Rust fixtures
+### 13.1 Rust fixtures
 
 - one Tj;
 - split TJ strings/numeric adjustments;
@@ -866,7 +848,7 @@ Execution sequencing, lane ownership, & the one-agent-per-file ledger live in
 - annotations/links/metadata unchanged;
 - expired/replayed/mismatched candidate token.
 
-### 14.2 Frontend tests
+### 13.2 Frontend cases
 
 - mode preserves page/scroll/zoom/rotation;
 - graph hit selects exact repeated instance;
@@ -884,7 +866,7 @@ Execution sequencing, lane ownership, & the one-agent-per-file ledger live in
 - Save As leaves source unchanged & switches backing path;
 - viewer remains usable when island is uneditable.
 
-### 14.3 Acceptance scenario
+### 13.3 Acceptance scenario
 
 Using Deck for Car Sales fixture:
 
@@ -914,8 +896,8 @@ Implementation is current-scope complete only when all are true:
 - Save/Save As use candidate verification & atomic commit;
 - stale/unsupported/overflow cases leave source unchanged;
 - supplied fixture & corpus pass reopen in ViewRight plus another reader;
-- frontend/Rust suites, Tauri dev, installed notarized macOS acceptance, & logs pass; &
+- the PDF journeys in `docs/qa/journeys/pdf-edit.md` pass on the installed notarized macOS build, with clean logs; &
 - old immediate-write path is deleted.
 
-Until then, [this file](PDF-EDITOR-NOW.md) is implementation authority, not evidence that capability
-has shipped.
+This file is the implementation contract, not evidence that a capability shipped. Evidence is in
+[ACCEPTANCE.md](qa/ACCEPTANCE.md).

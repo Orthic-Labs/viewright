@@ -1,11 +1,12 @@
 # QA and test surface: contract
+
+> Written 29 October 2026 at commit `4f087ad0`. Sections 1, 4, 5, 6 and 7 are the contract. Sections 2 and 3 are the evidence of that day, kept because the rules cite it. Files named here that are gone can be read with `git show 4f087ad0:<path>`; app code that left `src/` is in the RightKit packages listed in [Architecture](../ARCHITECTURE.md). The review log is in `git show 6d6e9262:docs/contracts/qa-and-test-surface.md`.
 > **Update 2026-11-03 (Adrian's ruling):** the only test surface is e2e journeys on the installed build, on real data with snapshot/restore. Removed 2026-11-03: all Vitest files, Rust `#[test]`s (unit tests), `scripts/qa-*.mjs` browser journeys and `qa:browser`, the PDF bench (`pdf_bench.rs`, `bench-native`), `qa-e2e/tests/upgrade.rs` and `fixtures/schema-v1.sql`, dev/debug builds, test-mode features and fixture databases. References below to those suites, files or builds describe the pre-2026-11-03 state, not current practice.
 
-Status: draft for adversarial review, 2026-10-29.
+Status: in use. Questions still open for Adrian are in section 7.
 Issue: none filed (docs only; the coordinator files the tracking issue).
 Scope: ViewRight's native end-to-end QA (`rightkit-qa` control, `qa/native`, `src-tauri/qa-e2e`), the browser QA harness (`scripts/qa-*.mjs`, `right-qa.config.mjs`, `@rightkit/qa`, `@rightkit/qa-chrome`), IPC fixtures and mocks, the clipboard QA probe, the release-switch scan, the rule that QA, test, mock and dev-control code never ships, the 2026-10-16 test-policy decision, and the test inventories. Build entry and signing are in `build-release-update.md`; the CLI in `cli-contract.md`.
 Source of each fact: `path:line` in the working tree at `D:\Claude\viewright`, read 2026-10-29; decisions at `D:\Claude\decisions.md:N` (Dell) and `mac-decisions.md:N` (Mac); `SHAPE §N` (`scratchpad\contracts\SHAPE.md`); `git show` for deleted files; the acceptance log `scratchpad\dev-accept.log`. Inferred items say so. No build, test, QA script or app was run.
-Working tree versus HEAD: HEAD is `4f087ad0`. `package.json` has uncommitted scripts (`package.json:11-18`: `test` = `rightkit-host-gate --to test`); `.githooks/` is untracked. Everything else cited is committed.
 
 ## 1. Purpose and owner's decisions
 
@@ -56,7 +57,7 @@ D1 (docs name deleted commands), D3 (edge-case cap), D5 (clipboard probe), D7 (r
 | D13 | Stale docs about the QA lane. | `docs/TESTING.md:201-206` (`qa:functional` "delegates to `qa-functional.mjs` in the shared QA skill", deleted); `docs/QA-E2E-2026-10-06.md:1` (historical); `src-tauri/qa-e2e/tests/common/mod.rs:1-5` (cites rightkit-qa 0.7.1; the pin is 0.9.0: `src-tauri/qa-e2e/Cargo.toml:13`, `src-tauri/Cargo.toml:49`) | A reader follows commands that do not exist. |
 | D14 | `.rightkit-test-env.json` declares one name only. | `.rightkit-test-env.json` (`names: ["VIEWRIGHT_QA_BIN"]`); `switches.json` lists `VIEWRIGHT_QA_ARTIFACT_DIR`, `VIEWRIGHT_QA_PORT`, `VR_QA_*` and others as S6 | The declared test-environment names are a subset of the QA variables in use (inferred; the rule's source not read). |
 
-## 3. How it works today (facts)
+## 3. How it worked on 29 October 2026
 
 ### 3.1 Native end-to-end QA
 
@@ -129,30 +130,3 @@ On installed builds, Mac and Dell, outside the broker, from a clean commit throu
 ## 7. Decisions for Adrian
 
 None: every item is resolved or routed (see §4, §5).
-
-## 8. Adversarial review
-
-Reviewed by `legion:oracle` (sonnet), the stand-in for Muse Wonder Full, which returned 429. Adrian, 2026-10-29: "No one is ever blocked on any quota. If hit quota, do it via subagent." Muse record: command `C:\Users\adrds\AppData\Local\Programs\muse\muse.cmd exec --model muse-wonder-full-1.0 --workspace D:\Claude\viewright --disable-write --disable-shell --disable-web-tools --prompt-file <scratchpad>\contracts\qa-and-test-surface\review-prompt.md`; error `agent loop failed: model failed: API error 429 [request_id=b51cf080-2221-4937-8b1a-5d3eb2af33bd]: Subscription quota exhausted. Your usage window resets at 2026-10-29T13:57:29Z. (rate_limit_error)` (the run was made on the build contract; the same quota applied to all three). Review file: `scratchpad\contracts\review-E-oracle.md`.
-
-Verdict of the first review: NOT READY, 6 findings. All six were fixed with a change.
-
-1. F1 (R4 mixed register text with Adrian's): fixed. The sentence is labelled register text; §7 item 3 no longer rests on it.
-2. F2 (two decisions missing): fixed. R11 (pipeline order, `decisions.md:2325`) and R12 (`decisions.md:259-261`) added; C3 now uses R11; `lib.rs:390` noted against R12.
-3. F3 (references and counts): fixed. `TESTING.md:5`, `:294`; wave-3 `:7`; 22 VITE entries (13 `VITE_PDF_BENCH_*`, 9 `VITE_RESOURCE_MATRIX_*`). `TESTING.md:299` kept for "raised to 51" (re-checked).
-4. F4 (C3 feature and binary): fixed. C3 names `dev-control` and `VIEWRIGHT_QA_BIN` and changes the qa-e2e assumptions.
-5. F5 (whose cap): fixed. §7 item 1 title says Astra's decision, not Adrian's.
-6. F6 (overlap with build contract): fixed. C12 and C5 now refer to `build-release-update.md` C8 and C13. C13 (per-OS evidence) stays: it is not duplicated there.
-
-Disagreements: none. A second review of the revised text has not run.
-
-### Round 2 (coordinator-run review, legion:oracle sonnet; NOT READY)
-
-Fixed: forbid count is 19 (`right-release.config.mjs:34-54`) in D7, §3.4 and Proof item 3; R11 path repaired to `D:\Claude\decisions.md:2325` and relabelled "decision text approved by Adrian" (`:2323`), his verbatim words only the `:2325` quote; C3 uses the same label and marks "one at a time" as inferred from `docs/TESTING.md:111`; R4 stray punctuation removed. Disagreed: none.
-
-### Round 3 (S7 triage)
-
-All three §7 rows were owner decisions and are recorded in C11 (cap), C4 (flag) and R4 (relayed rule).
-
-### Round 4 (final verification)
-
-Fixed: forbid range is :34-54 in D7, §3.4 and Proof item 3; G6 reads "Resolved by the owner chat in C4". Note: the §7 item references in the first-round answers above now point to C11 (cap), C4 (flag) and R4 (relayed rule), since §7 is empty.

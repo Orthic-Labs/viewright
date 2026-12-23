@@ -2,7 +2,7 @@
 
 ViewRight's DOCX editor is `@rightkit/docx-editor`, a RightKit package (awaiting publication). The
 EigenPal upstream code it wraps is vendored inside RightKit at
-`packages/docx-editor/src/upstream/eigenpal-docx-editor-react/`. Its `UPSTREAM.md` records the pinned
+`rightkit/packages/docx-editor/src/upstream/eigenpal-docx-editor-react/`. Its `UPSTREAM.md` records the pinned
 upstream version and the ViewRight bridge changes.
 
 This repository no longer vendors the editor. `vendor/docx-editor/`, the re-vendor script and the currency

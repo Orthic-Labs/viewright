@@ -1,11 +1,12 @@
 # Logging, diagnostics and crash reporting: contract
+
+> Written 29 October 2026 at commit `4f087ad0`. Sections 1, 4, 5, 6 and 7 are the contract. Sections 2 and 3 are the evidence of that day, kept because the rules cite it. Files named here that are gone can be read with `git show 4f087ad0:<path>`; app code that left `src/` is in the RightKit packages listed in [Architecture](../ARCHITECTURE.md). The review log is in `git show 6d6e9262:docs/contracts/logging-diagnostics-crash.md`.
 > **Update 2026-11-03 (Adrian's ruling):** the only test surface is e2e journeys on the installed build, on real data with snapshot/restore. Removed 2026-11-03: all Vitest files, Rust `#[test]`s (unit tests), `scripts/qa-*.mjs` browser journeys and `qa:browser`, the PDF bench (`pdf_bench.rs`, `bench-native`), `qa-e2e/tests/upgrade.rs` and `fixtures/schema-v1.sql`, dev/debug builds, test-mode features and fixture databases. References below to those suites, files or builds describe the pre-2026-11-03 state, not current practice.
 
-Status: draft for adversarial review, 2026-10-29.
+Status: in use. Questions still open for Adrian are in section 7.
 Issue: none filed (docs only; the coordinator files the tracking issue).
 Scope: the native diagnostics log (`src-tauri/src/logs.rs`, including the early pre-install append path), the renderer diagnostics trail (`src/state/diagnostics.ts`), the Diagnostics and Privacy sections of Settings (email to support), and crash reporting (native panic hook, renderer window errors). Owners: `rightkit-logs`, `@rightkit/logs`, `rightkit-crash`, and the shell's `LogsRuntime` and crash service. Inventory capabilities: structured-logging, crash-reporting (plus the settings-ui Diagnostics row).
 Source of each fact: repo-relative `path:line` read in the working tree on 2026-10-29; `D:\Claude\decisions.md:N`; `gh` issue numbers; read-only reads of `D:\Claude\rightkit` at `origin/main`. Inferred items say so. No build, test, install or app run was done.
-Working tree versus HEAD: HEAD is `4f087ad0`. `package.json` and `.githooks/` are uncommitted; no file cited here differs from HEAD.
 
 ## 1. Purpose and owner's decisions
 
@@ -46,7 +47,7 @@ Rules for every app (2026-10-29): (1) M22 CLI mandatory, which `docs/rightkit-ex
 
 No row contradicts an Adrian decision about logging. C1 records the owner reading of L1. Pause ruling: no rule here says "no further development"; the 2026-10-12 pause rows are stale per Adrian's 2026-10-22 "Mr, cr and vr were active yesterday migrating to mandatory packages. They're status is bullshit" (`D:\Claude\decisions.md:2180`).
 
-## 3. How it works today (facts)
+## 3. How it worked on 29 October 2026
 
 ### 3.1 Native log
 - File `<data>/Orthic Labs/ViewRight/logs/events.jsonl`, capped at 4 MiB, writer queue 1024 (`logs.rs:22-31`).
@@ -110,39 +111,6 @@ On installed builds, Mac and Dell, outside the broker:
 ## 7. Decisions for Adrian
 
 None: every item is resolved or routed (see §4, §5). The former L-S1, L-S2 and L-S3 are owner decisions recorded in C1, C3 and C12 (2026-10-29 triage).
-
-## 8. Adversarial review
-
-Verdict: reviewed by `legion:oracle` (sonnet), standing in for Muse Wonder Full, which returned 429. Adrian, 2026-10-29 (relayed by the RightKit lead): "No one is ever blocked on any quota. If hit quota, do it via subagent." The first verdict was NOT READY, 8 findings, 46 citations checked and 4 wrong, with the D4 effect claim refuted. All 8 were fixed in the text above; none was answered without a change. Disagreements: none. A second review of the revised text has not run.
-
-Muse record (author, first brief, 2026-10-29 about 10:56 UTC; the one run is stored for this contract too). Command: `C:\Users\adrds\AppData\Local\Programs\muse\muse.cmd exec --model muse-wonder-full-1.0 --workspace D:\Claude\viewright --disable-write --disable-shell --disable-web-tools --prompt-file <scratch>\contracts\logging-diagnostics-crash\review-prompt.md`. Output: `agent loop failed: model failed: API error 429 [request_id=c9f20afa-66d7-43b3-ab88-a6a20db4c2ae]: Subscription quota exhausted. Your usage window resets at 2026-10-29T13:57:29Z. (rate_limit_error)`. An earlier informal `legion:oracle` pass by the author (16 findings, citation and scope fixes) was also applied.
-
-| # | Finding | Answer |
-|---|---|---|
-| F1 | C16 contradicts the code and `decisions.md:260`, `:1239`. | Fixed: C16 reworded (harness builds and test runs never write under the installed folder; an installed dev bundle does by design); both decisions cited. |
-| F2 | D4's effect overstated; the bundle is scrubbed. | Fixed: D4 now says only `events.jsonl` on disk is unscrubbed and the export is clean (`collect.rs:106-109,135-136`; `logs_commands.rs:496-511`, re-opened at `origin/main`); G2 drops "unverified"; proof 6.5 split into a file check and a bundle check. |
-| F3 | G4/C12 point at a non-existent owner. | Fixed: decided in C12 (owner decision, 2026-10-29 triage), with the evidence kept in D9; C12 says it is not testable on Mac. |
-| F4 | C3 settles D3 by fiat. | Fixed: decided in C3 (owner decision, 2026-10-29 triage: unreadable means on). |
-| F5 | Missed or under-attributed decisions. | Fixed: L3 (`decisions.md:1137`, `:1838`), L4 (`decisions.md:1081` support default; the reviewer cited 1085, which is an unrelated line), L2 marked "implementation candidate; not published". |
-| F6 | Four wrong lines. | Fixed: `PrivacySection.tsx:61-71`, `app_paths.rs:209`, `lib.rs:279-283`, `settings.rs:183-187` (each re-opened first). |
-| F7 | Id 318 miscited. | Fixed: cited at `migration-workspace-rules.md:81-83`. |
-| F8 | C9 has no fallback. | Fixed: C9 gives a fallback (save to file, or a mail with instruction text only). |
-
-Rule 3 now cites Adrian's 2026-10-29T10:28:38Z quote as in R9 of `build-release-update.md`. Pause ruling: no rule here says "no further development"; the stale pause is resolved in section 2 with Adrian's 2026-10-22 words at `D:\Claude\decisions.md:2180`.
-
-### Round 2
-
-A second read-only review found all 8 round-1 findings fixed and one open medium finding set; verdict NOT READY. Fixed:
-- `scrub_text` keeps the shape of a path (`scrub.rs:23-25`): C5 and proofs 6.1 and 6.5 now say "no home directory, account name or document text; a masked shape such as `~/...` or `<user>` is allowed".
-- C12 labels id 136 as disk-hygiene context only and grounds the question on id 2.21; the fold section says the same.
-- Uninstall cites: the condition at `installer.nsi:875-877`, the `RmDir` at `:888-890`, `docs/AUDIT-2026-10-19.md:28` and its fix (delete `ViewRight` and `ViewRightDev` in Roaming and Local), in D9 and C12.
-- D8 and C11 split: failures after `prepare` are already recorded (`lib.rs:442,604`), marked "met today; add a test"; only `prepare` and `init_or_exit` failures (`lib.rs:279-283`) stay alert-only.
-- Cleanup: `app_paths.rs:210`, `settings.rs:183-188`; the GATE-CONTRACT line is labelled "rule text attributed to Adrian 2026-10-29; no verbatim quote".
-Disagreements: none. Status: round 1 and round 2 reviews done and fixed; round 3 verification done.
-
-### Round 3
-
-Verification found logging READY with low findings; the remaining ones were references to the removed L-S2 and L-S3 (now C3 and C12) and the review status, fixed here. No further review is pending from the author.
 
 ## 9. Workspace and migration entries folded in
 

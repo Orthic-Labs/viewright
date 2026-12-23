@@ -1,9 +1,9 @@
 # RightApps Backend Integration
 
-Updated: 2026-10-12 (process name and updater endpoint reconciled)
+Updated: 2026-12-23
 
 RightApps is the production commerce, license and release authority for ViewRight. It runs on the
-Hetzner box from the RightSites repo (`~/sites/rightsites/packages/api`); the PM2 process is `rightsites-api` on `:3301` behind nginx (`packages/api/scripts-deploy/nginx-rightsites.conf:4`). Earlier text called it `rightapps-api` at `~/sites/rightapps`; that path does not exist on the server.
+Hetzner box from the RightSites repo (`~/sites/rightsites/packages/api`); the PM2 process is `rightsites-api` on `:3301` behind nginx (`packages/api/scripts-deploy/nginx-rightsites.conf:4`). Server-side paths are in the RightSites repo and are not checked from this repository.
 
 ## What the backend already owns (multi-tenant, keyed by `appKey`, e.g. `viewright`)
 
@@ -26,11 +26,11 @@ RightApps is the single source of truth. ViewRight keeps stable public URLs wher
 expects them, but the backend authority is RightApps:
 
 - `viewright.cc/v1/licenses/activate` exchanges purchase keys for activation tokens.
-- The Tauri updater endpoint is `api.orthiclabs.com/v1/apps/viewright/releases/latest.json?platform={{target}}` (`src-tauri/tauri.conf.json:41`); `viewright.cc/releases/latest.json` is the legacy proxy kept for old installs.
+- The updater feed is `https://api.orthiclabs.com/v1/apps/viewright/releases/latest.json?platform={{target}}`, built from `RIGHT_SUITE_API_ORIGIN` and `RIGHT_SUITE_UPDATER_MANIFEST_PATH` (`rightkit/packages/app-update/src/suite-api.generated.ts:4-7`). `src-tauri/tauri.conf.json` holds only the updater `pubkey`. `viewright.cc/releases/latest.json` is the legacy proxy kept for old installs (`functions/releases/latest.json.ts`).
 - `store.viewright.cc/checkout` owns cart, payment and delivery.
 - Manual support keys are minted with RightKit `packages/license/scripts/mint-license.mjs` (`@rightkit/license`, awaiting publication), which uses the RightApps admin API.
-- `right-release publish-update --config right-release.config.mjs --platform mac|win --tier patch|update`
-  publishes through configured `r2-rightapps` provider. Use exact sealed build, verify configured
+- `RIGHT_RELEASE_TIER=patch|update pnpm exec right-release publish-update --config right-release.config.mjs --platform mac|win`
+  publishes through the configured `r2-rightapps` provider (`right-release.config.mjs`). Publication follows `docs/UPDATE-TIER-ROUTING.md`. Use exact sealed build, verify configured
   publisher input hashes before publishing, then verify live R2 bytes & RightApps version/tier.
   The legacy direct-upload script is removed, and `package.json` has no `release:upload:*` scripts.
 

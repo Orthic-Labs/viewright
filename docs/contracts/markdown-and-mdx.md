@@ -1,11 +1,12 @@
 # Markdown and MDX: contract
+
+> Written 29 October 2026 at commit `4f087ad0`. Sections 1, 4, 5, 6 and 7 are the contract. Sections 2 and 3 are the evidence of that day, kept because the rules cite it. Files named here that are gone can be read with `git show 4f087ad0:<path>`; app code that left `src/` is in the RightKit packages listed in [Architecture](../ARCHITECTURE.md). The review log is in `git show 6d6e9262:docs/contracts/markdown-and-mdx.md`.
 > **Update 2026-11-03 (Adrian's ruling):** the only test surface is e2e journeys on the installed build, on real data with snapshot/restore. Removed 2026-11-03: all Vitest files, Rust `#[test]`s (unit tests), `scripts/qa-*.mjs` browser journeys and `qa:browser`, the PDF bench (`pdf_bench.rs`, `bench-native`), `qa-e2e/tests/upgrade.rs` and `fixtures/schema-v1.sql`, dev/debug builds, test-mode features and fixture databases. References below to those suites, files or builds describe the pre-2026-11-03 state, not current practice.
 
-Status: draft for adversarial review, 2026-10-29
+Status: in use. Questions still open for Adrian are in section 7.
 Issue: none filed (docs only; the coordinator files the tracking issue)
 Scope: the Markdown parse, render and sanitize pipeline (`@rightkit/doc-render`, mermaid, katex, shiki, DOMPurify); the hybrid live Markdown editor (ProseMirror projection over the source text, `MarkdownDocumentCore`); MDX preview (`@mdx-js/mdx`, `sucrase`, the in-frame runtime, the `viewright-preview://` MDX kind); the Markdown folder index (`walkdir`) and Markdown resources (`getrandom`). Inventory capabilities: `document-rendering` (ADOPT), `markdown-editor` (MOVE, `new: markdown-editor`), `mdx-preview` (MOVE, `new: mdx-preview`), plus the Markdown half of `document-io` (MOVE).
 Source of each fact: `path:line` in the working tree on 2026-10-29; `git show HEAD:<path>` for committed state; `gh` issue text from `issues.json` (337 issues) and `issues-adrian.md`; decisions at `D:\Claude\decisions.md:N` (Dell) and the Mac copy; `D:\Claude\viewright\docs\rightkit-inventory\viewright-inventory.json` as a map only. Items marked "inferred" come from reading code, not from running anything. No build, test, package, install or app run was done.
-Working tree versus HEAD: HEAD is `4f087ad0`. `package.json` (a `scripts` block that adds `rightkit-host-gate` entries) and `.githooks/` are uncommitted. Nothing below depends on them, except D2, which says that HEAD's `package.json` has no `scripts` at all.
 
 ## 1. Purpose and owner's decisions
 
@@ -87,7 +88,7 @@ The ADR's rules are carried as C1, C2, C17 (acceptance-only legacy tests), C20 (
 | D15 | Open defect: Markdown table row commands update the editor view but not the saved bytes (#374, open; its `post-port` label is stale, C13). Reproduced on a clean HEAD per the issue. | #374 | A shipped table edit can be lost on save. |
 | D16 | Issue state disagrees with the tree. #65 is still OPEN, but the main CSP no longer allows `http:`, `https:` or `'unsafe-eval'` in `script-src` (`tauri.conf.json:16`), and MDX evaluation is in the protocol-served frame (`preview_protocol.rs:35`). What is missing is the wired guard (D2) and installed-build proof. | #65; `docs/ARCHITECTURE.md:21` (says "Not yet verified on an installed build") | The decision is half-closed on paper. |
 
-## 3. How it works today (facts)
+## 3. How it worked on 29 October 2026
 
 ### 3.1 Parse, render, sanitize
 
@@ -193,33 +194,6 @@ On installed builds, Mac and Dell, outside the broker, each with the product's o
 
 None: every item is resolved or routed (see §4, §5).
 
-## 8. Adversarial review
+## Update 2026-12-23: editing forms that were tried and replaced
 
-Verdict: reviewed by `legion:oracle` (sonnet), a read-only subagent, as the stand-in for Muse Wonder Full, which returned a 429 (below). Adrian, 2026-10-29: "No one is ever blocked on any quota. If hit quota, do it via subagent." The reviewer's report: `<scratch>\contracts\review-B-oracle.md`. Verdict on the first draft: NOT READY. Findings: 8 (1 high, 5 medium, 2 low); the reviewer checked 36 citations and found 6 wrong. This draft fixes 8 and answers 0 without a change. Each finding below was re-read at the cited line before changing anything.
-
-1. **F1 (high), D1 and C5.** Confirmed. D1 now says "confirmed by static reading, not exercised", names how `sessionId` reaches the frame, and C5 makes sanitize-or-inert the operative rule with the pending-print gate as defence in depth, plus a test with a legitimate Print pending. Fixed.
-2. **F2 (medium), wrong line for the `MDX_CSP` assertion.** `preview_protocol.rs:107-108` is right; fixed in C6.
-3. **F3 (medium), wrong cite for the 2 MiB cap.** `MAX_SCRIPT_BYTES` is `html_assets.rs:12`, used at `:375`; fixed in 3.3.
-4. **F4 (medium), C6 contradicted the code.** C6 now says exactly `allow-scripts allow-modals` (kept per the owner decision recorded in C6) and never `allow-same-origin`. Fixed.
-5. **F5 (medium), D8 and G6 lines.** D8 now cites `markdown_resources.rs:338,341,360`; G6 cites `folderIndex.ts:108-112`. Fixed.
-6. **F6 (medium), the ADR is being deleted.** The fold section says so, cites the ADR as `git show 4f087ad0:docs/decisions/markdown-document-core.md`, lists the referencing documents as follow-ups (not edited here), drops the "ADR addendum" clause from C12, and adds the missing Context clause. Fixed.
-7. **F7 (low), #55.** Only "full port to RightKit with all old code removed" is attributed to Adrian; the "Done means" text is labelled the issue's own. Fixed.
-8. **F8 (low), C20 and C21 had no test.** Both have a test line; C21 is marked proposed and not satisfied. Fixed.
-
-The reviewer's ADR fold check found every entry present except the Context clause in F6, now added. Also applied from the second reviewer note: `decisions.md:1276` is labelled as relayed and applied by the #349 and #374 comments.
-
-Muse attempt, 2026-10-29: command `C:\Users\adrds\AppData\Local\Programs\muse\muse.cmd exec --model muse-wonder-full-1.0 --workspace D:\Claude\viewright --disable-write --disable-shell --disable-web-tools --prompt-file <scratch>\contracts\markdown-and-mdx\review-prompt.md`. Error: `agent loop failed: model failed: API error 429 [request_id=bc347994-d3aa-4a4e-ae3d-9c99ab3abb41]: Subscription quota exhausted. Your usage window resets at 2026-10-29T13:57:29Z. (rate_limit_error)`.
-
-Note, after the review: the "does the pause cover X" decision item in section 7 is closed as a resolved rule (Adrian, 2026-10-22, `D:\Claude\decisions.md:2180`); the review findings above are unchanged.
-
-### Round 2
-
-Verdict on the second review: NOT READY on the defects below, all fixed in this draft; the round-1 findings and the pause ruling were confirmed FIXED. Each line was re-read before editing.
-
-1. Workspace rule 3 (per-OS products) now quotes Adrian verbatim with date, channel and the note that no decisions.md line records it. Fixed.
-2. Workspace rule 4 (publication through CI) now cites `rightkit/docs/GATE-CONTRACT.md:39`, rule text attributed there to Adrian 2026-10-29, not his verbatim words. Fixed.
-3. The per-OS, identity and publication rule's Source line reads "E19 (GATE-CONTRACT.md:34); per-OS quote above; GATE-CONTRACT.md:39", and the earlier brief-based sourcing wording is removed. Fixed.
-4. G1 (formerly G1 and A1) stated that no second app edits Markdown. The inventory's `markdown-editor` row lists `otherApps` mailright and coderight; only `mdx-preview` and `html-editor` list none. The fact is corrected, moved to the "for" side, and the recommendation's reasoning rewritten. Fixed.
-5. Citations corrected: D10 `MdxPreviewFrame.tsx:326`; `PENDING.md:91`; `MarkdownEditor.tsx:34`; `mdxResolver.ts:33`; ADR lines 39-41. Fixed.
-
-Final verification: low fixes applied: the CLI is `viewright-cli`; the register/revoke citation is `preview_protocol.rs:27-31,56-59`; §8 references now point to C6 and G1.
+Kept from the removed format-architecture notes, so nobody builds them again: a separate form for editing a code fence, a second whole-table editor beside the table itself, an overlay laid over a block, and a fixed overlay for HTML blocks. Editing happens in the block, on the page.

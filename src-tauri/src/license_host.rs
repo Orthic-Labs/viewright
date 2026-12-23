@@ -3,7 +3,7 @@
 //! `rightkit-license` 0.2.4 owns the licence lifecycle (activate, refresh, deactivate, record
 //! store, anti-rollback clock) and `rightkit-tauri-shell` 0.5.1 owns the ten
 //! `rightkit_license_*` / `rightkit_update_*` commands, their caller gate and the update state
-//! machine. This module supplies only what the packages cannot know (docs/rightkit-exceptions/M11.md):
+//! machine. This module supplies only what the packages cannot know (docs/rightkit-exceptions/README.md):
 //!
 //! * the device id source over ViewRight's keychain slot,
 //! * the keychain namespaces and the updater public key.
@@ -45,7 +45,7 @@ const APP_KEY: &str = "viewright";
 /// host receives the signed token for a private update or nothing for a public patch, and only
 /// under the contract's `/viewright` prefix).
 /// PRE-RELEASE GATE: the private artifact host and path are unverified against a real paid
-/// update (docs/rightkit-exceptions/M11.md#pre-release-gates).
+/// update (docs/rightkit-exceptions/README.md#licence-pre-release-gates).
 const UPDATE_TIMEOUT: Duration = Duration::from_secs(30);
 /// The only window that manages the licence or the update flow.
 const WINDOWS: [&str; 1] = ["main"];

@@ -1,11 +1,12 @@
 # DOCX: viewing and editing through the vendored EigenPal editor: contract
+
+> Written 29 October 2026 at commit `4f087ad0`. Sections 1, 4, 5, 6 and 7 are the contract. Sections 2 and 3 are the evidence of that day, kept because the rules cite it. Files named here that are gone can be read with `git show 4f087ad0:<path>`; app code that left `src/` is in the RightKit packages listed in [Architecture](../ARCHITECTURE.md). The review log is in `git show 6d6e9262:docs/contracts/docx.md`.
 > **Update 2026-11-03 (Adrian's ruling):** the only test surface is e2e journeys on the installed build, on real data with snapshot/restore. Removed 2026-11-03: all Vitest files, Rust `#[test]`s (unit tests), `scripts/qa-*.mjs` browser journeys and `qa:browser`, the PDF bench (`pdf_bench.rs`, `bench-native`), `qa-e2e/tests/upgrade.rs` and `fixtures/schema-v1.sql`, dev/debug builds, test-mode features and fixture databases. References below to those suites, files or builds describe the pre-2026-11-03 state, not current practice.
 
-Status: draft for adversarial review, 2026-10-29.
+Status: in use. Questions still open for Adrian are in section 7.
 Issue: none filed (docs only; the coordinator files the tracking issue).
 Scope: how ViewRight opens, edits, saves and prints Word (.docx) files. It covers the vendored eigenpal docx-editor (`vendor/docx-editor`: core, react, agents, i18n; 1,333 tracked files), the editor host and toolbar (`src/documents/docx/`), the command bridge, blank documents, the raw-body DOCX save, the use of docxtemplater, pizzip and jszip, and `scripts/check-vendor-docx-editor.mjs`. RightKit owner named by the inventory: `rightkit-docs` (docx), which has no call site here; the editor engine has no owner (see section 5, G1). Inventory capability: `docx`.
 Source of each fact: repo-relative `path:line` in the working tree on 2026-10-29 (HEAD `4f087ad0`); `git show HEAD:<path>` and `git log` for history; decisions as `D:\Claude\decisions.md:N` (Dell) and `mac-decisions.md:N` (Mac); issues as `#N` in `bogusyogi/viewright`; RightKit files read from `D:\Claude\rightkit` (clean tree, `b55529e2`). Inferred items say "inferred". No build, test, install or app run was done, so nothing here is a measured runtime result of this session.
-Working tree versus HEAD: `package.json` (new `scripts` block), `.githooks/` and `docs/rightkit-inventory/` are uncommitted. `package.json` line numbers cited here are working-tree lines; the dependency entries sit 8 lines higher at HEAD (for example `docxtemplater` at `:47`). No DOCX source differs from HEAD.
 
 ## 1. Purpose and owner's decisions
 
@@ -54,7 +55,7 @@ Owner-chat decisions, not Adrian's: #160 (2026-10-17, owner chat): keep docxtemp
 | D17 | CONTRADICTS: the upgrade doc gives two versions for the successor. It says `@docx-editor.dev` is "currently `2.7.0` (checked 2026-08-21)" and, in the 2026-10-17 section, 2.31.0. #337 repeats 2.7.0. #296 (Sage) says no-go "until upstream ships a stable 2.x", yet G1 option C cites 2.31.0 as available. | `docs/EIGENPAL_UPGRADE.md:46-47,106-108`; #337, #296 | Unclear whether 2.31.0 counts as the stable 2.x; the go or no-go has no version to attach to. See C19. |
 | D18 | The Experimental label is hidden in read mode. The chip renders only when `!readOnly`, while `docs/PITCH.md:14` and `FEATURES.md:200` call the DOCX surface experimental without that qualification. | `src/documents/docx/ViewRightDocxToolbar.tsx:513-519`; `docs/PITCH.md:14` | A person reading a DOCX in read mode sees no caution; the claim is wider than the label. See C7. |
 
-## 3. How it works today (facts)
+## 3. How it worked on 29 October 2026
 
 - Routing and loading. DOCX is a lazily loaded format island (`PENDING.md:89`, about 900 kB chunk). `DocxPane` fetches the bytes from the app's byte-stream URL or decodes `initialBase64` for a never-saved document, then runs `assertDocxWithinBudget` before the editor sees them (`src/documents/docx/DocxPane.tsx:253-299`). The container cap is 150 MB (`src-tauri/src/binary_stream.rs:9`).
 - Budget (`src/documents/docx/docxBudget.ts:13-22,36-100`): reads only the ZIP central directory; refuses more than 20,000 entries, any part over 256 MiB, a total over 512 MiB, or a ratio over 200:1 once expansion passes 64 MiB, with a typed message and before expansion (#87).
@@ -143,48 +144,3 @@ On the installed builds on the Mac and on the Dell, outside the broker, from a r
 ## 7. Decisions for Adrian
 
 None: every item is resolved or routed (see §4, §5).
-
-## 8. Adversarial review
-
-Reviewer: `legion:oracle` (sonnet), read-only, standing in for Muse Wonder Full, which returned 429. Authority: Adrian, 2026-10-29 (relayed by the RK lead): "No one is ever blocked on any quota. If hit quota, do it via subagent." Review file: `scratchpad\contracts\review-C-oracle.md`. Date 2026-10-29.
-
-Verdict on the first draft: NOT READY. 9 findings (36 citations checked, 9 wrong). Revised below; a re-review by the coordinator is pending.
-
-| # | Finding | Answer |
-|---|---|---|
-| F1 | The overrides pin `prosemirror-model`, `-view`, `-transform`, not `-state`; `-state` is `^1.4.4`. | Fixed. Section 3 corrected; C3 covers the three imports of `docxFind.ts` and records that `-state` is unpinned. |
-| F2 | `package.json` lines are HEAD's. | Fixed. Working-tree lines (`:30-33`, `:55`, `:59`, `:64`, `:88`) with a note that HEAD is 8 lines higher. |
-| F3 | D1 cites the wrong lines in the guard script. | Fixed. `:24,56`. |
-| F4 | Missing #297 (standing manual re-vendor gate), #1, #237. | Fixed. #297 in G2 and G6; #1 and #237 noted in G6. |
-| F5 | Unmarked 2.7.0 against 2.31.0 conflict; #296 "stable 2.x". | Fixed. New D17 (CONTRADICTS) and section 7 A4. |
-| F6 | C14 and proof 10 cite SHAPE J3 and J4, which test other apps. | Fixed. C14 refers to `cli-contract.md`; proof 10 is the ViewRight journey VR-OPEN-DOCX. SHAPE.md labelled a Sage adjudication. |
-| F7 | The Experimental chip is hidden in read mode. | Fixed. Noted in section 3, C7, new D18 and A3. |
-| F8 | Stale lines (`DocxPane.tsx:215-230`, `knip.json:31`, allowlist `:683-685`, `EIGENPAL_UPGRADE.md:18-20`), jszip not in knip ignore, `AGENTS.md:155` overstated. | Fixed. All re-read and corrected; the `AGENTS.md` claim narrowed. |
-| F9 | Dell:1239 "no separate .dev identity" overlaps pdf F8. | Answered with no change here: the DOCX contract has no separate data-folder build; the question is raised once in pdf.md section 7 A5. |
-
-Result: 8 fixed, 1 answered without change (F9). No disagreement.
-
-### Round 2
-
-Second review by `legion:oracle` (sonnet): still NOT READY. Findings and answers:
-
-| # | Finding | Answer |
-|---|---|---|
-| 1 | R9 per-OS rule cited to "the brief" with no quote. | Fixed. Adrian's 2026-10-29T10:28:38Z message quoted verbatim with its source (`build-release-update.md:25`). |
-| 2 | R10 put quotation marks around rule text that is not a quote. | Fixed. Written as rule text attributed to Adrian with no verbatim quote. |
-| 3 | E19 governs Windows dev signing. | Fixed. Old A3 and G5 deleted; §7 and the gap list renumbered with cross-references updated; R8 says Dell:238 is superseded by E19; proof 11 covers a Windows dev build. |
-| 4 | D1 overstated `AGENTS.md:155`. | Fixed. D1 now says what the line says and where the other checks come from. |
-| 5 | Header said `package.json` lines match HEAD. | Fixed. Header states they are working-tree lines, 8 lower at HEAD. |
-| 6 | D15 cited `FEATURES.md:200` for "save writes DOCX bytes". | Fixed. `:29` for the save claim, `:200` for the caveat. |
-| 7 | Allowlist range. | Fixed. `:682-685`. |
-| 8 | `@xmldom/xmldom` override line. | Fixed. Override at `pnpm-workspace.yaml:126`, GHSA comment at `:125`. |
-
-Result: 8 fixed. No disagreement.
-
-### Round 3: section 7 triage
-
-Applied the coordinator's triage (`S7-TRIAGE.md`). OWNER rows moved into rules: fidelity gate into C18, Experimental label into C7, stable 2.x into C19. ROUTED row: the vendored editor's fate, G1. Windows dev signing was resolved earlier by E19. No ADRIAN rows remain, so section 7 reads "None". Earlier references above to old §7 rows now point to these rules.
-
-Muse attempt, 2026-10-29, failed. Command: `C:\Users\adrds\AppData\Local\Programs\muse\muse.cmd exec --model muse-wonder-full-1.0 --workspace D:\Claude\viewright --disable-write --disable-shell --disable-web-tools --prompt-file D:\agent-cache\tmp\claude\D--Claude-viewright\58235d31-92a3-4aea-b11e-dc1b3373246f\scratchpad\contracts\docx\review-prompt.md`. Error: `agent loop failed: model failed: API error 429 [request_id=e6a86ccf-97c3-4d30-9bd8-96a331107376]: Subscription quota exhausted. Your usage window resets at 2026-10-29T13:57:29Z. (rate_limit_error)`.
-
-Final verification (2026-10-29): READY, with two low fixes applied (pdf C22 citations, docx D11 allowlist range).

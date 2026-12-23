@@ -1,20 +1,19 @@
 # ViewRight contracts
 > **Update 2026-11-03 (Adrian's ruling):** the only test surface is e2e journeys on the installed build, on real data with snapshot/restore. Removed 2026-11-03: all Vitest files, Rust `#[test]`s (unit tests), `scripts/qa-*.mjs` browser journeys and `qa:browser`, the PDF bench (`pdf_bench.rs`, `bench-native`), `qa-e2e/tests/upgrade.rs` and `fixtures/schema-v1.sql`, dev/debug builds, test-mode features and fixture databases. References below to those suites, files or builds describe the pre-2026-11-03 state, not current practice.
 
-Status: draft, 2026-10-29. Uncommitted. Waiting for Adrian's answers in §5 and his go to commit.
+Written 29 October 2026 at commit `4f087ad0`; in use. The questions in §4 are still open. App code that has since left `src/` is in the RightKit packages listed in [Architecture](../ARCHITECTURE.md). A file named here that is gone can be read with `git show 4f087ad0:<path>`.
 
 These contracts are ViewRight's source of truth. They replace decisions.md completely. Adrian, 2026-10-29T12:45:32Z, typed to the RightKit lead (Mac) and relayed to this chat over Pulse: "Replace decisions.md completely. Contract is the source of truth. Ensure all decisions are in there. Ambiguous or contradictory ones both hot to me and decisions.md deleted." New decisions are written straight into the owning contract, never into a decisions.md.
 
 Every contract has the same shape, taken from the Pulse Send contract:
 
 1. Purpose and decisions (each with its source and a verbatim quote)
-2. Defects
-3. Facts (each with `path:line`)
+2. Defects found on 29 October 2026
+3. How it worked on 29 October 2026 (each with `path:line`)
 4. Rules (C1…, each with a test)
 5. Gaps
 6. Proof on installed builds, Mac and Dell
 7. Decisions for Adrian
-8. Adversarial review
 
 ## 1. The contracts
 
@@ -23,14 +22,14 @@ Every contract has the same shape, taken from the Pulse Send contract:
 | [desktop-shell.md](desktop-shell.md) | Tauri bootstrap, windows, single instance, menus, file associations, drag-drop, clipboard open, open-with, print, find, theme, sidebar and app-shell UI |
 | [file-access-and-library.md](file-access-and-library.md) | Path broker, app data root, safe filesystem, file watching, recents and pins, explorer sidebar, tabs and workspace state |
 | [document-io-and-save.md](document-io-and-save.md) | Read and write commands, encodings, format table, save and save-as, drafts and autosave, SQLite migrations, setup-replacement recovery |
-| [markdown-and-mdx.md](markdown-and-mdx.md) | Markdown render pipeline, hybrid live editor, MDX preview, markdown index and resources. Also ViewRight's former decisions file, `docs/decisions/markdown-document-core.md`, folded in whole |
+| [markdown-and-mdx.md](markdown-and-mdx.md) | Markdown render pipeline, hybrid live editor, MDX preview, markdown index and resources. Also ViewRight's former decisions file, folded in whole |
 | [html-and-web-preview.md](html-and-web-preview.md) | HTML preview and Interactive mode, `viewright-site://` protocol, content webviews and DevTools, main-window CSP, live web preview |
 | [text-and-image.md](text-and-image.md) | CodeMirror text and source editor, image viewer and editor |
 | [pdf.md](pdf.md) | pdf.js viewer, native macOS PDFKit host, PDF editor and OCR, bench instrumentation |
 | [docx.md](docx.md) | DOCX editor (`@rightkit/docx-editor`), editor host, raw-body save |
 | [settings-licensing-update.md](settings-licensing-update.md) | Settings, licence and activation, in-app update, legal assent |
 | [logging-diagnostics-crash.md](logging-diagnostics-crash.md) | Native and renderer diagnostics logs, support email, crash capture |
-| [website-and-hosting.md](website-and-hosting.md) | `site/`, Cloudflare `functions/`, the `workers/waitlist` Worker, hosting move |
+| [website-and-hosting.md](website-and-hosting.md) | Cloudflare `functions/`, the `workers/waitlist` Worker, hosting move |
 | [build-release-update.md](build-release-update.md) | Single gate entry, right-release config, git hooks, signing (E19), advisory exceptions, per-OS products, CI publication |
 | [cli-contract.md](cli-contract.md) | M22: ViewRight's headless CLI contract (new; none exists today) |
 | [qa-and-test-surface.md](qa-and-test-surface.md) | Native and browser QA, fixtures, release-switch scan, the test cap, stripping QA from release |
@@ -84,13 +83,7 @@ A Class A-only check is not a build.
 
 **From the workspace-wide rules** (`decisions-migration/workspace-rules.md`): every entry that touches a ViewRight subsystem is placed in that contract's §1 or §9, with its id. The SellRight exemption (id 318) is recorded in cli-contract and settings-licensing-update.
 
-**ViewRight's own decisions file.** `docs/decisions/markdown-document-core.md` is folded entry by entry into markdown-and-mdx.md. That covers the status, context, decision, consequences, the packet map, the notes and the Packet 12 addendum, and a second review checked the fold. The file is deleted in the commit that lands these contracts.
-
-Docs that link to it are listed in markdown-and-mdx.md as follow-ups:
-- `docs/ARCHITECTURE.md`
-- `docs/plans/markdown-architecture-v2-status.md`
-- `PACKET-00.md`, `PACKET-13.md`
-- `COMPLETE-DISPATCH-v2.md`
+**ViewRight's own decisions file.** `docs/decisions/markdown-document-core.md` is folded entry by entry into markdown-and-mdx.md. The file itself is deleted.
 
 There is no `decisions.md` at the repo root.
 
@@ -106,21 +99,7 @@ Nineteen issues, plus the host choices in #386, mention Adrian only as a gate. T
 - Parked strategy decisions: #190 (plugin API), #201 (inline raw islands), #216 (ONLYOFFICE)
 - Other: #226 (user-invoked audit), #98 (hand deletion of temp DB copies), #386's choice of brew tap repo, script host and download host (build-release-update G6)
 
-## 4. Adversarial review
-
-Muse Wonder Full was the required reviewer. Every Muse run returned API error 429 ("Subscription quota exhausted", reset 2026-10-29T13:57:29Z).
-
-Adrian, 2026-10-29T10:36:18Z, typed to the RightKit lead and relayed over Pulse: "No one is ever blocked on any quota. If hit quota, do it via subagent. Keep it moving." So each contract was reviewed by read-only `legion:oracle` subagents in three rounds:
-
-| Round | Result |
-|---|---|
-| 1 | 13 of 14 NOT READY. 120 findings. Every finding was fixed or answered in the contract. |
-| 2 | Every round-1 fix checked. New findings were fixed. |
-| 3 | Final verification of the round-2 fixes, the §7 triage, cross-contract agreement and this index. The remaining findings were fixed. |
-
-Each contract's §8 records its verdicts, every finding and its answer, and the Muse 429 output.
-
-## 5. Decisions for Adrian
+## 4. Decisions for Adrian
 
 These are the only open questions. Each one either has Adrian's own words in conflict or needs his authority. The full row, with options and evidence for and against, is in the owning contract's §7.
 
@@ -129,7 +108,6 @@ These are the only open questions. Each one either has Adrian's own words in con
 | 1 | **Glass.** Does "no glass for us" (#241, about the Mica window material) also ban the in-page blurred capsules and panels (`index.css:1231-1275`)? | Ban all `backdrop-filter`: his words are broader than Mica, and solid panels are a small change. | desktop-shell §7 |
 | 2 | **Pro by account or by key.** The register records your 2026-10-17 chat decision as "one Right account on rightsites (Hetzner) owns Pro across stores" (`decisions.md:1093`, the register's summary, marked "Decided by Adrian in chat"). ViewRight ships a key-based licence with device seats and no sign-in, and its legal text is key-based. | Keep key-based now. Link the key to an account when RightApps ships accounts. Changing now re-gates every user. | settings-licensing-update §7 S2 |
 | 3 | **Old checkout worker, manifest proxy and hosting move (#67).** Astra escalated the production retirement to you. Your Hetzner words point both ways: "forget about Hetzner" (`decisions.md:1118-1120`) and "Hetzner works only with my websites" (Mac `:2137`). | Keep both until the hosting move and delete them with it, after 30 days of edge traffic counts. Retire the waitlist Worker, which has no live caller, without a replacement. | website-and-hosting §7 |
-| 4 | **GLM-OCR.** `ROADMAP.md:10` says "(Adrian: add later)". Sage's #113 triage put it out of ViewRight because native OCR ships through rightkit-ocr. | Keep it out. Native OCR works, and a bundled model costs size and memory. | pdf §7 |
-| 5 | **Advisory exceptions.** RUSTSEC-2024-0429 (glib) is pending your approval. RightBoss raised it for all apps on 2026-10-28. The three zip entries (2026-0367/0368/0369) are gone: the lock moved to tauri-plugin-updater 2.14.1 on 2026-11-03. | As RightBoss put it to you; see build-release-update G1. | build-release-update §7 |
+| 4 | **GLM-OCR.** The old root roadmap said "(Adrian: add later)". Sage's #113 triage put it out of ViewRight because native OCR ships through rightkit-ocr. | Keep it out. Native OCR works, and a bundled model costs size and memory. | pdf §7 |
 
 Calls that are not Adrian's are recorded as decided, with the decider named, in each contract's §4. That covers engineering calls and those owned by Astra, a lead, Sage or the ViewRight owner chat. Calls owned by RightKit, the RightKit lead or the central synthesis are listed as routed in §5 of the contract. Examples are the vendored DOCX editor and RightKit's ownership of the editor engines. Any of these can be reversed.
