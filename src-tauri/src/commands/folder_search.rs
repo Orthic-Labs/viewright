@@ -4,7 +4,7 @@
 use rightkit_document_workspace::folder_search::{
     run_folder_search, FolderSearchBatch, FolderSearchBatchEvent, FolderSearchRequest,
 };
-use rightkit_document_workspace::WorkspaceError;
+use rightkit_document_workspace::{Db, WorkspaceError};
 use tauri::{Emitter, EventTarget, Manager, State, WebviewWindow};
 
 use crate::path_broker::PathBroker;
@@ -39,6 +39,7 @@ pub async fn folder_search_start(
     let emit_app = window.app_handle().clone();
     let emit_label = label.clone();
     let outcome = tauri::async_runtime::spawn_blocking(move || {
+        let db = emit_app.state::<Db>();
         let grants = emit_app.state::<PathBroker>();
         let mut emit = |batch: FolderSearchBatch| {
             emit_app
@@ -49,7 +50,7 @@ pub async fn folder_search_start(
                 )
                 .is_ok()
         };
-        run_folder_search(&request, &*grants, &cancel, &mut emit)
+        run_folder_search(&request, &db, &*grants, &cancel, &mut emit)
     })
     .await;
 

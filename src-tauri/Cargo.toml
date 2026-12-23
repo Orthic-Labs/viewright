@@ -31,7 +31,7 @@ tauri-plugin-updater = "2.14.1"
 tauri-plugin-process = "2.4.0"
 # Recent files, pins, view state, tab session, durable settings, explorer, markdown index and assets,
 # document IO commands (the host supplies PathGrants, DocumentBackend and WorkspaceWatcher).
-rightkit-document-workspace = { version = "=0.3.4", features = ["docs-backend", "remote-images"] }
+rightkit-document-workspace = { version = "=0.4.0", features = ["docs-backend", "remote-images"] }
 rightkit-roots = "=0.3.4"
 # The local service behind `viewright-cli open` (src/command_service.rs).
 rightkit-agent-tools = { version = "=0.4.11", default-features = false }

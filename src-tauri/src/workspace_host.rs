@@ -47,6 +47,9 @@ impl PathGrants for PathBroker {
     fn revoke_path(&self, display: &str) -> Result<(), String> {
         PathBroker::revoke_path(self, display)
     }
+    fn granted_at_or_above_by_text(&self, path: &str) -> bool {
+        self.upstream().granted_at_or_above_by_text(path)
+    }
 }
 
 /// The document watcher and the explorer folder watches, emitting `file-changed` and
