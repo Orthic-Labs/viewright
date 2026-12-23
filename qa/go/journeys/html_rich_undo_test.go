@@ -225,10 +225,10 @@ func TestHTMLBlockRestyleUndoRedoReachesTheFile(t *testing.T) {
 }
 
 // TestHTMLBlockDraftCopyStillCopies selects the paragraph in the open draft, presses copy and checks the
-// system clipboard. It replaces the system clipboard, so it is meant to run alone on a machine nobody
-// else is using; the run-by-name gate for that is not in this port yet.
+// system clipboard. It replaces the system clipboard, so takeClipboard decides whether it runs.
 // Not covered here, still in Rust: none.
 func TestHTMLBlockDraftCopyStillCopies(t *testing.T) {
+	takeClipboard(t)
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {
 		page := s.Write("docs/page.html", []byte(htmlRichUndoPage))
 		htmlRichUndoOpen(s, page)

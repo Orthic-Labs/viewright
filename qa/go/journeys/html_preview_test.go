@@ -175,8 +175,6 @@ func htmlPreviewWaitDisk(s *vr.Session, path, needle string, limit time.Duration
 // frame shows the same page without running it, and the switch moves both ways.
 //
 // Not covered here, still in Rust:
-//   - the Interactive frame's document: `frame.contentDocument === null` (opaque origin; the door cannot read
-//     it, so only the sandbox attribute is checked).
 //   - from the Rust file header, the checks that belonged to deleted journeys: exact-byte save checks through
 //     window.__viewrightQaText; the observer checks in the Interactive frame (live CSS update, authored
 //     viewport meta, inline-handler click count, meta refresh, parent isolation, remote http script,
@@ -197,6 +195,9 @@ func TestHTMLModesRenderRunScriptsOnlyWhenInteractive(t *testing.T) {
 		sandbox := s.Attr(htmlPreviewInteractiveFrame, "sandbox")
 		tokens := strings.Fields(sandbox)
 		s.Require(len(tokens) == 1 && tokens[0] == "allow-scripts", "Interactive HTML frame isolation: sandbox is %q, not a scripts-only sandbox", sandbox)
+		// The door answers frame_unreadable when the page gets no contentDocument from the frame.
+		_, err := s.Find(vr.Locator{Selector: "body", Frame: htmlPreviewInteractiveFrame})
+		s.Require(err != nil && strings.Contains(err.Error(), "frame_unreadable"), "Interactive HTML frame isolation: the app's page can read the frame's document (%v)", err)
 
 		var first string
 		s.Eventually("only active Interactive HTML offers inspection", 10*time.Second, func() bool {

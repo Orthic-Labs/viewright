@@ -255,14 +255,14 @@ func TestRegexFindWorksInMarkdownAndTXT(t *testing.T) {
 	})
 }
 
-// TestMarkdownNewlinePasteAndUndoInALargeDocument is the Rust test of the same name. The Rust test is
-// kept out of the default run because it replaces the real clipboard; this port is not marked that way
-// (see the report).
+// TestMarkdownNewlinePasteAndUndoInALargeDocument is the Rust test of the same name. It
+// replaces the real clipboard, so takeClipboard decides whether it runs.
 //
 // The Rust journey selects the Find text with Cmd+A. A hidden window can refuse Cmd+A, so this port
 // selects it with a triple-click, as the shared steps say. Its selection is kept as a screenshot.
 // Not covered here, still in Rust: none.
 func TestMarkdownNewlinePasteAndUndoInALargeDocument(t *testing.T) {
+	takeClipboard(t)
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {
 		mdText := markdownFindRowsSource()
 		mdPath := s.Write("docs/large.md", []byte(mdText))
@@ -343,17 +343,17 @@ func markdownFindOverlaps(s *vr.Session, width float64) (markdownFindReport, boo
 	r := markdownFindReport{inView: o.X >= 0 && o.X+o.Width <= width}
 	for _, m := range s.All("button, .cm-line") {
 		b := m.Box
-		if b.Width <= 0 || b.Height <= 0 || b == o || boxInside(b, o) || boxInside(o, b) {
+		if b.Width <= 0 || b.Height <= 0 || b == o || markdownFindBoxInside(b, o) || markdownFindBoxInside(o, b) {
 			continue
 		}
 		if hasScroller && strings.Contains(m.Attrs["class"], "cm-line") {
-			b = clipBox(b, scroller.Box)
+			b = markdownFindClipBox(b, scroller.Box)
 		}
 		if b.Width <= 0 || b.Height <= 0 {
 			continue
 		}
 		r.checked++
-		if overlapsBox(o, b) {
+		if markdownFindOverlapsBox(o, b) {
 			label := m.Attrs["aria-label"]
 			if label == "" {
 				label = "source line: " + vr.Squash(m.Text)
@@ -364,17 +364,17 @@ func markdownFindOverlaps(s *vr.Session, width float64) (markdownFindReport, boo
 	return r, true
 }
 
-func boxInside(a, b vr.Box) bool {
+func markdownFindBoxInside(a, b vr.Box) bool {
 	return a.X >= b.X && a.Y >= b.Y && a.X+a.Width <= b.X+b.Width && a.Y+a.Height <= b.Y+b.Height
 }
 
-func clipBox(b, clip vr.Box) vr.Box {
+func markdownFindClipBox(b, clip vr.Box) vr.Box {
 	left, top := max(b.X, clip.X), max(b.Y, clip.Y)
 	right, bottom := min(b.X+b.Width, clip.X+clip.Width), min(b.Y+b.Height, clip.Y+clip.Height)
 	return vr.Box{X: left, Y: top, Width: right - left, Height: bottom - top}
 }
 
-func overlapsBox(a, b vr.Box) bool {
+func markdownFindOverlapsBox(a, b vr.Box) bool {
 	return min(a.X+a.Width, b.X+b.Width)-max(a.X, b.X) > 1 && min(a.Y+a.Height, b.Y+b.Height)-max(a.Y, b.Y) > 1
 }
 
