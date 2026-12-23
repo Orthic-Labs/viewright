@@ -18,15 +18,6 @@ configureViewRight();
 
 installDiagnostics();
 installExternalLinkGuard();
-// The "Skip to content" link is for keyboard users: macOS focuses it when the window activates, so
-// it only becomes visible once Tab has actually been pressed.
-window.addEventListener(
-  "keydown",
-  (event) => {
-    if (event.key === "Tab") document.documentElement.dataset.vrKeyboard = "1";
-  },
-  { capture: true },
-);
 // Cancel the webview's native context menu on ViewRight's own document (app chrome, Markdown, DOCX,
 // PDF, images); HTML preview iframes are separate documents and keep their native inspect menu.
 blockNativeContextMenu();
