@@ -4,7 +4,7 @@ use rightkit_control::OwnerSession;
 use rightkit_qa_host::{enter, Launch, QaApp};
 use rightkit_tauri_shell::SingleInstanceGuard;
 use std::path::{Path, PathBuf};
-use viewright_lib::startup::{self, Builder, StartupExtension};
+use viewright_lib::startup::{self, Builder, Presentation, StartupExtension};
 
 struct ViewRight;
 
@@ -82,8 +82,11 @@ impl StartupExtension for DevEntry {
         }
     }
 
-    fn hidden(&self) -> bool {
-        self.session.is_some_and(|session| session.hidden)
+    fn presentation(&self) -> Option<Presentation> {
+        self.session.map(|session| Presentation {
+            hidden: session.hidden,
+            pill_capturable: false,
+        })
     }
 }
 
