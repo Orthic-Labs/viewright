@@ -30,7 +30,7 @@
     "@radix-ui/react-select": "2.4.1",
     "@rightkit/app-update": "0.4.10",
     "@rightkit/document-core": "0.3.7",
-    "@rightkit/document-workspace": "0.3.23",
+    "@rightkit/document-workspace": "0.3.24",
     "@rightkit/docx-editor": "0.2.2",
     "@rightkit/html-editor": "0.3.6",
     "@rightkit/legal": "0.6.4",
