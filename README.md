@@ -142,7 +142,7 @@ The following are under active consideration. Nothing here is a commitment.
 ## Repository layout
 
 - `src/` — the app shell: `main.tsx`, `workspace.ts`, settings (`src/settings/`), license state (`src/state/updateLicense.ts`), Markdown glue (`src/documents/markdown/`), the PDF worker (`src/documents/pdf/pdfWorker.ts`), and styles.
-- `src-tauri/` — the Rust backend and Tauri config. `src/` holds `lib.rs`, `path_broker.rs`, `commands/` (file, PDF, OCR and dialog commands) and host modules; `cli/`, `env/`, `qa-e2e/` (installed-build journeys) and `viewright-dev/` (QA entry point, never shipped); `tauri*.conf.json` per platform.
+- `src-tauri/` — the Rust backend and Tauri config. `src/` holds `lib.rs`, `path_broker.rs`, `commands/` (file, PDF, OCR and dialog commands) and host modules; `cli/`, `env/` and `viewright-dev/` (QA entry point, never shipped); `tauri*.conf.json` per platform.
 - `rightkit/packages/` — in the RightKit repository, next to this checkout. The document workspace lives there: `document-workspace`, `document-core`, `markdown-editor`, `html-editor`, `docx-editor`, `pdf-ui`, `media-ui`, `settings-ui`, `license`, `app-update`, and the Rust crates `rightkit-pdf`, `rightkit-ocr` and `rightkit-tauri-shell`. The app pins these packages in `package.json`. Their versions are merged on RightKit main but not yet published, so the app cannot build against them until they are ([state.md](state.md)).
 - `functions/` — thin Cloudflare functions: the updater manifest proxy and the retired checkout redirect. `workers/waitlist/` — the waitlist worker.
 - `legal/` — license, EULA, privacy notice and third-party notices. `shared/document_formats.tsv` — the format list. `scripts/` — release-truth check and QA consolidation check.
@@ -161,7 +161,7 @@ gate preflight .                       # repository rules, formatting, lockfiles
 gate build . --workspace src-tauri     # Rust build and lints; also builds the frontend
 ```
 
-Behaviour is tested only as installed-build journeys in `src-tauri/qa-e2e/tests`, run through `rightkit-qa`. The journey list and how to run it are in [docs/TESTING.md](docs/TESTING.md) ("Journeys"). Run the journey for the format you touched before the full gate build. Build installers only for release work or when the installed app's behaviour is the question.
+Behaviour is tested by journeys on the real app: Go tests in `qa/go/journeys`, run against `viewright-dev`. The journey list and how to run it are in [docs/TESTING.md](docs/TESTING.md) ("Journeys"). Run the journey for the format you touched before the full gate build. Build installers only for release work or when the installed app's behaviour is the question.
 
 ---
 

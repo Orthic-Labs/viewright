@@ -23,8 +23,7 @@ Updated 23 December 2026. This page says what is true today. Open work lives in 
 - Do not open 0.1.166 on a computer whose `%APPDATA%\ViewRight` holds a signing key, such as the Dell: its first launch copies that whole folder. Not yet checked in 0.1.167, where RightKit's `legacy_import` does this copy.
 - An app version is sealed to one commit once it is packaged. 0.1.166 is used up.
 - **Release condition:** the everyday macOS build is Apple silicon only, but the live feed serves Intel Macs (`darwin-x86_64`, 0.1.123). The next macOS release therefore also needs a separate Intel build, with its own updater entry, and a download at `ViewRight_universal.dmg` that runs on Intel: the website and installed apps link to it.
-- **Moving the journeys to `viewright-dev`:** 31 Rust journey files (65 tests) still launch a `qa-native` build. The pages in `docs/qa/journeys/` replace them, run as `docs/qa/README.md` says. The pages now stand alone, with their sample files in `docs/qa/fixtures/`. Left: a way to restart the app inside a session (RightKit; steps on seven pages wait for it), run each page on the Mac and on Windows (#393), then delete `src-tauri/qa-e2e`, `qa-native` and its app code.
-- `qa-native` and `src-tauri/qa-e2e` stay until `viewright-dev` is qualified on both platforms (#393). Windows journeys also wait on the credential snapshot (bogusyogi/rightkit#1552).
+- **Journeys:** 65 Go tests in `qa/go/journeys` drive `viewright-dev`; the 31 Rust files are gone. None has been run. Left: run each page on the Mac and on Windows (#393), and delete the `qa-native` feature with its app code. Windows journeys also wait on the credential snapshot (bogusyogi/rightkit#1552).
 
 ## Known limits
 

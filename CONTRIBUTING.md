@@ -39,6 +39,6 @@ Do not build an installer for ordinary fixes. Build installers only for release 
 
 ## Tests and changes
 
-Tests are installed-build journeys only, per Adrian's ruling of 3 Nov 2026: no unit tests and no Rust `#[test]`s. Journeys live in `src-tauri/qa-e2e/tests`; see [docs/TESTING.md](docs/TESTING.md) ("Journeys") for how to run them through `rightkit-qa`. Run the journey for the area you changed, then the gate.
+Behaviour is tested by journeys on the real app: Go tests in `qa/go/journeys` against `viewright-dev`; see [docs/TESTING.md](docs/TESTING.md) ("Journeys") for how to run them. QA code is written in Go only. Run the journey for the area you changed, then the gate.
 
 Preserve the existing dirty working tree: do not reset, revert, or overwrite unrelated changes.

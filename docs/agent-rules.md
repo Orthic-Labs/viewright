@@ -16,7 +16,7 @@ Keep product scope, release state, and open fidelity gaps explicit.
 - Run `pnpm exec tsc --noEmit` & `pnpm exec biome lint <changed files>` for frontend changes; fix the errors your change adds & report older ones.
 - Run `gate preflight .`, then `gate build . --workspace src-tauri` for broad verification; it also builds the frontend.
 - The `pnpm` build script calls Go `gate`; the package scripts call `right-release package`. Publishing has no script.
-- Run UI QA as the installed-build journeys in `src-tauri/qa-e2e/tests` through `rightkit-qa` (`docs/TESTING.md`, "Journeys").
+- Run UI QA as the Go journeys in `qa/go/journeys` against `viewright-dev` (`docs/TESTING.md`, "Journeys"); QA code is written in Go only.
 - Run the `formats` & `docx_ink` journeys for DOCX work.
 - Run `pnpm exec right-release doctor --platform win` before Windows release work.
 

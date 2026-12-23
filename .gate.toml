@@ -6,3 +6,15 @@ clear_tauri_bundle = true
 
 [workspace.viewright-dev]
 clear_tauri_bundle = true
+
+# The Go journeys are compiled and vetted here. They run outside gate, against viewright-dev.
+[workspace.qa-go]
+dir = "qa/go"
+kind = "go"
+toolchain = "go1.27.5"
+systems = ["windows", "macos"]
+build = [
+  { systems = ["windows"], cmd = "go test -c -buildvcs=false -o \"%GATE_TARGET_DIR%\\viewright-journeys.exe\" ./journeys", outputs = ["viewright-journeys.exe"] },
+  { systems = ["macos"], cmd = "go test -c -buildvcs=false -o \"$GATE_TARGET_DIR/viewright-journeys\" ./journeys", outputs = ["viewright-journeys"] },
+]
+tests = ["go vet ./..."]

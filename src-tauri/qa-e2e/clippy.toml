@@ -1,2 +1,0 @@
-# Stops Clippy at this folder, so the retired journeys keep their own rules until viewright-dev replaces them.
-disallowed-methods = []

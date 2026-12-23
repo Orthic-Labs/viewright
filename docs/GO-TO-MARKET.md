@@ -69,7 +69,7 @@ If the RightApps endpoint is absent, misconfigured, or returns an unusable inten
 Do not run the broad launch until:
 
 1. Current Windows installer is built from the launch commit.
-2. `gate preflight .` and `gate build . --workspace src-tauri` pass from the launch commit (repo `AGENTS.md`, Commands). Run the installed-build journeys in `src-tauri/qa-e2e/tests` through `rightkit-qa` (`docs/TESTING.md`).
+2. `gate preflight .` and `gate build . --workspace src-tauri` pass from the launch commit (repo `AGENTS.md`, Commands). Run the Go journeys in `qa/go/journeys` against `viewright-dev` (`docs/TESTING.md`).
 3. Any intentionally skipped native/runtime checks are listed with a concrete reason and owner.
 4. The installed app is smoke-tested on real files: Markdown, TXT, HTML, PDF, DOCX, image.
 5. Qwik pricing, checkout redirect, and RightApps payment path are smoke-tested on the live domain.

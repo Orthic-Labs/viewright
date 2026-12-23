@@ -29,7 +29,7 @@ qa-native = ["dep:rightkit-qa", "rightkit-qa/control", "tauri/custom-protocol", 
 # The shell's content-devtools feature supplies Tauri inspection support for registered HTML.
 # On macOS it uses a private API. ViewRight ships via direct download.
 tauri = { version = "2.12.5", features = [] }
-# Debug-only in-app control server for real-app QA (`rightkit-qa`, see qa-e2e/). Compiled only with
+# Debug-only in-app control server for real-app QA (`rightkit-qa`). Compiled only with
 # `qa-native` (itself barred from release builds); wv2-0_39 matches Tauri 2.12 / wry 0.57.
 rightkit-qa = { version = "=0.10.31", optional = true, default-features = false, features = ["control", "wv2-0_39"] }
 tauri-plugin-dialog = "2.8.4"
