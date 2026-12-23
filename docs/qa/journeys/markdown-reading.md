@@ -59,6 +59,19 @@ Setup: the folder holds `pics.md`, `img/logo.png` and `space name.png`. The docu
 | 1 | Open `pics.md`; `dom` on `img[alt="logo"]` and `img[alt="spaced"]`; screenshot | The logo shows inside its line at its own size (box 120 x 40), up to the width of the text. The second picture shows too (box 64 x 64). |
 | 2 | `dom` on `[role="img"][aria-label="Picture not found: missing one"]` | A small box reads `Picture not found: missing one`. |
 
+## 3. A picture from the web never reaches this computer or the private network, or another site
+
+Not run in the app yet. Needs the internet. Read what a picture shows with `dom` on the paragraph; its button is `[data-vr-remote-image-control]`.
+
+| Step | Do | Expected |
+|---|---|---|
+| 1 | Start `nc -lk 127.0.0.1 8791 > hits.txt` (Windows: any listener that writes down what connects). Run `curl -m 2 http://127.0.0.1:8791/control`, then empty `hits.txt`. | `hits.txt` held the `curl` request, so the listener works. It is now empty. |
+| 2 | Write `web.md` with four paragraphs, one picture each: `![here](http://127.0.0.1:8791/a.png)`, `![name](http://localhost:8791/a.png)`, `![direct](https://avatars.githubusercontent.com/u/9919?v=4)`, `![moved](https://github.com/github.png)`. Open it. | Four buttons read `Allow images from` and the site. No picture shows. `hits.txt` is empty. |
+| 3 | Click the buttons for `http://127.0.0.1:8791` and `http://localhost:8791`. | Within 30 s both read `Image unavailable`. `hits.txt` is still empty: nothing connected. |
+| 4 | Click the button for `https://github.com`. Its picture is sent on to `avatars.githubusercontent.com`, which was not allowed. Check with `curl -sI https://github.com/github.png`. | Within 30 s it reads `Image unavailable`. |
+| 5 | Click the button for `https://avatars.githubusercontent.com`. | Within 30 s that picture shows, so step 4 was refused for the redirect and not for the network. The `github.com` one still reads `Image unavailable`. |
+| 6 | Stop the listener. | `hits.txt` is empty. |
+
 ## Also check by eye
 
 - At line spacing 1.2 the lines are visibly tighter. At a 480 px measure the text column is narrower, with wider margins.

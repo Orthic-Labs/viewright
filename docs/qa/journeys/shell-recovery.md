@@ -13,6 +13,18 @@ Setup: if the terms are shown (`.rk-legal-gate`): click `.rk-legal-gate input[ty
 
 This step only shows that the page came up. The two policy checks below need script run inside the page, so this journey cannot pass them: record them as not run.
 
+## 2. Older settings that cannot be read are not lost
+
+Blocked until a session can restart the app. On Windows, take away the user's read permission with the file's Security tab instead of `chmod`. The data folder is `~/Library/Application Support/Orthic Labs/ViewRight/` (Windows: `%LOCALAPPDATA%\Orthic Labs\ViewRight\`). Do this only inside a `right-ctl qa` session, which has set the real data aside.
+
+| Step | Do | Expected |
+|---|---|---|
+| 1 | In Settings > Typography, set "Markdown font size" to 28 (click the slider, press End). | Within 30 s `settings-v2.json` holds `markdownFontSizePx` 28. |
+| 2 | Rename `settings-v2.json` to `settings.json`, run `chmod 000 settings.json`, then restart the app in the same data. | The app starts. |
+| 3 | Set "Markdown font size" to 12 (press Home). Wait 30 s. | There is no `settings-v2.json`: the change was not stored over settings the app could not read. |
+| 4 | Run `chmod 600 settings.json` and restart the app in the same data. | "Markdown font size" is 28. `settings-v2.json` holds 28. |
+| 5 | Set the size to 12, run `chmod 000 settings.json`, restart again. | The size is 12 and can still be changed: once imported, the older file no longer matters. |
+
 ## Not observable from outside
 
 - `eval` (called indirectly) and `new Function` must both throw in the main page.

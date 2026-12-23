@@ -25,7 +25,7 @@ There is no `pnpm test`. The app has no unit tests, so an empty run cannot pass 
 
 A journey drives the real app and checks what a person would see, or the bytes on disk. The steps are in [`qa/journeys/`](qa/journeys); the Rust tests that run them are in [`src-tauri/qa-e2e/tests`](../src-tauri/qa-e2e/tests), one file per page with the same name. Results go in [`qa/ACCEPTANCE.md`](qa/ACCEPTANCE.md), nowhere else.
 
-Four pages have no Rust test and are done by hand: `markdown-untouched`, `pdf-redact`, `pdf-tools` and `windows-print`.
+Five pages have no Rust test and are done by hand: `licence-command`, `markdown-untouched`, `pdf-redact`, `pdf-tools` and `windows-print`.
 
 How a run works:
 

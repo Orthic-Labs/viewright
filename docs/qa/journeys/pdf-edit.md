@@ -29,3 +29,15 @@ Step 5 uses `fed-annual.pdf` (2255266 bytes, SHA-256 `aacf44d05ebbc21f5e78d02986
 | 3 | Click the heading again, replace it with `Request for a taxpayer`, press Enter and save | The page and the saved file show the new words. No letter is an empty box |
 | 4 | Click a paragraph line that reaches the right margin, add ten words and press Enter | A message says the new text is too long. The line is as it was |
 | 5 | Open `fed-annual.pdf`, press `Edit`, choose `Edit PDF text`, go to page 7 and click the large heading `Overview` | Either it can be edited, or a message says this text can’t be edited. An empty text box never opens on top of it |
+
+## 3. A PDF changed by another program is never written over
+
+Not run in the app yet.
+
+| Step | Do | Expected |
+|---|---|---|
+| 1 | Open a fresh copy of `proof-text-50page.pdf` and make the edit of section 1, steps 2 to 5. Do not save. | The tab shows the unsaved-changes dot. |
+| 2 | Copy `outline-two-page.pdf` (`docs/qa/fixtures/pdf/`) over the same file. Record its SHA-256. | Within 5 s the dialog "File changed on disk" (`[aria-label="File changed on disk"]`) appears. |
+| 3 | Press Escape, then Cmd+S (Ctrl+S on Windows). | The dialog appears again, or a message says the PDF changed on disk. The file's SHA-256 is the one from step 2. |
+| 4 | Choose "Keep my changes". | A message says the edits can't be saved to it and stay open until you reload. The file's SHA-256 is still the one from step 2. |
+| 5 | Press Cmd+S (Ctrl+S on Windows) again and wait 30 s. | Nothing is written: the same SHA-256. |
