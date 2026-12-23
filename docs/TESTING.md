@@ -1,12 +1,18 @@
 # Testing ViewRight
 
-## Policy (Adrian, 2026-11-03)
+## Policy (Adrian, 2026-12-23, OD-44)
 
-End-to-end tests only. The app has no unit tests: every Vitest file, every Rust `#[test]` in `src-tauri/src`, the unit-test ledger (`scripts/test-edge-cases.json`) and its guard are deleted. A unit test may return only where an end-to-end journey cannot reach the behaviour, and only after Adrian approves that case in writing on evidence and reasoning sent through the Orchestrator. There are no approved exceptions today.
+Write the regression test at the lowest layer that can genuinely reproduce the bug, and run that focused test first with the warm local cache.
+
+- **Unit:** does the rule work? Parsing, calculations, validation and state changes, with their edge cases, without launching the app.
+- **Integration:** do the pieces agree? Command payloads between the interface and Rust, real migrations against temporary databases, and whether a refused or failed operation leaves state unchanged.
+- **Journey in the app:** can someone use it? Add one when the bug depends on wiring, packaging, OS behavior or what the user sees.
+
+Test no mocks and no implementation details. Unit tests alone never prove that a feature works. Delete a test only if it protects no distinct behavior, never because a broader test also runs the feature. This replaces the "end-to-end tests only" rule of 3 November 2026; no approval is needed to add a test. The full rule is D7 and D9 of `rightkit/docs/E2E-TESTING-STANDARD.md`.
 
 No dev or test-mode code keyed on build profile: no `cfg(debug_assertions)`, no `import.meta.env.DEV`/`MODE`, no browser-QA build flag, no `bench-native` feature. Journeys run against the installed build.
 
-Data rule (Adrian, 2026-11-03, GC-A10): journeys run on the live installed dev app against real data, with rightkit-qa snapshotting and restoring the data folder and Keychain items around each journey (rightkit#1437). No fixture databases, seeded keys, isolated keychain, in-memory credential store or dummy data. `rightkit-qa` requires an armed snapshot before launching control. Installed acceptance requires a VR snapshot declaration, verified restore & an installed binary.
+Data rule for journeys (Adrian, 2026-11-03, GC-A10): they run on the live installed dev app against real data, with rightkit-qa snapshotting and restoring the data folder and Keychain items around each journey (rightkit#1437). No fixture databases, seeded keys, isolated keychain, in-memory credential store or dummy data. `rightkit-qa` requires an armed snapshot before launching control. Installed acceptance requires a VR snapshot declaration, verified restore & an installed binary. Made-up data belongs only in unit and integration tests.
 
 ## Checks
 
@@ -19,7 +25,7 @@ Data rule (Adrian, 2026-11-03, GC-A10): journeys run on the live installed dev a
 | Version, identity and update-channel facts | `pnpm release:truth` |
 | Checkout and update routes in `functions/` | `scripts/qa-functions-consolidation.mjs` (suite `checkout-http`) |
 
-There is no `pnpm test`. The app has no unit tests, so an empty run cannot pass for one.
+There is no `pnpm test` yet: the app has had no unit or integration tests since 3 November 2026. Add the script with the first one, so an empty run never passes for a test.
 
 ## Journeys
 
@@ -70,3 +76,4 @@ These rules date from 11 October 2026, when a test opened a person's own recent 
 ## Tests removed
 
 All unit tests, browser journeys and the PDF benchmark were removed on 3 November 2026. What was deleted, and what replaced it, is recorded in git: `git show 6d6e9262:docs/TESTING.md` and the four `docs/TEST_*` files at the same commit.
+They were removed under a rule that no longer holds. One that covered real behavior or a past bug may come back where its code still exists.
