@@ -13,8 +13,6 @@ const (
 	pdfEditFixture      = "docs/qa/fixtures/pdf/proof-text-50page.pdf"
 	pdfEditDoc          = "proof-text-50page.pdf"
 	pdfEditSlot         = `[data-page="1"]`
-	pdfEditEditor       = `[data-pdf-inline-text-editor]`
-	pdfEditSourceEditor = `[data-pdf-inline-text-editor][data-draft-kind="sourceEdit"]`
 	pdfEditAddEditor    = `[data-pdf-inline-text-editor][data-draft-kind="addText"]`
 	pdfEditDirty        = vr.ActiveTab + ` [data-vr-tab-dirty-indicator]`
 	pdfEditEditButton   = `[aria-label="Edit PDF text"]`
@@ -27,61 +25,6 @@ func pdfEditPainted(s *vr.Session) bool {
 	c, ok := s.Look(`[data-page="1"] canvas`)
 	slot, slotOK := s.Look(pdfEditSlot)
 	return ok && c.Attrs["width"] != "" && c.Attrs["width"] != "0" && slotOK && slot.Box.Width > 400
-}
-
-// pdfEditOnPage says whether a window point is on page 1, clear of the top bar and the bottom edge.
-// The window height is the one the page measures (s.Height), which the system may have clamped.
-func pdfEditOnPage(s *vr.Session, slot vr.Box, x, y float64) bool {
-	return x > slot.X+4 && x < slot.X+slot.Width-4 && y > 120 && y < s.Height-70
-}
-
-func pdfEditLetter(c byte) bool {
-	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
-}
-
-// pdfEditPickWord is the first run of letters, five or more, whose one-letter rotation differs from it.
-// Rotating letters of the same word keeps the length and only uses glyphs the source font already has.
-func pdfEditPickWord(text string) (start int, word, rotated string, ok bool) {
-	for i := 0; i < len(text); {
-		if !pdfEditLetter(text[i]) {
-			i++
-			continue
-		}
-		start = i
-		for i < len(text) && pdfEditLetter(text[i]) {
-			i++
-		}
-		w := text[start:i]
-		if len(w) >= 5 {
-			if r := w[1:] + w[:1]; r != w {
-				return start, w, r, true
-			}
-		}
-	}
-	return 0, "", "", false
-}
-
-type pdfEditCandidate struct {
-	line  vr.PDFLine
-	after string
-}
-
-// pdfEditCandidates lists the lines of page 1 that have a rotatable word, top line first. The
-// replacement is the line with that word rotated: the same letters in the same font, so the same width.
-//
-// Ported in another form: the Rust test asks the product's engine which replacement it accepts. Here
-// the first rotation is used without that check; if the app refuses it, the journey fails at the commit step.
-func pdfEditCandidates(lines []vr.PDFLine) []pdfEditCandidate {
-	var out []pdfEditCandidate
-	for _, l := range lines {
-		start, word, rotated, ok := pdfEditPickWord(l.Text)
-		if !ok {
-			continue
-		}
-		after := l.Text[:start] + rotated + l.Text[start+len(word):]
-		out = append(out, pdfEditCandidate{line: l, after: after})
-	}
-	return out
 }
 
 // pdfEditEmptyPoints lists PDF points of page 1 clear of every line by the margins the Rust test uses:
@@ -113,48 +56,11 @@ func pdfEditEmptyPoints(lines []vr.PDFLine) [][2]float64 {
 func pdfEditFirstOnPage(s *vr.Session, slot vr.Box, chunk [][2]float64) (float64, float64, bool) {
 	for _, p := range chunk {
 		x, y := vr.PDFPageToWindow(slot, vr.PDFLetter, p[0], p[1])
-		if pdfEditOnPage(s, slot, x, y) {
+		if pdfLineOnPage(s, slot, x, y) {
 			return x, y, true
 		}
 	}
 	return 0, 0, false
-}
-
-// pdfEditReplaceLine opens the inline editor on the first of six candidates whose editor opens on
-// exactly that line, selects its text, types the replacement and presses Enter. It returns the
-// original and the new text.
-func pdfEditReplaceLine(s *vr.Session, candidates []pdfEditCandidate, slot vr.Box) (string, string) {
-	s.T.Helper()
-	for i, c := range candidates {
-		if i == 6 {
-			break
-		}
-		x, y := vr.PDFPageToWindow(slot, vr.PDFLetter, c.line.X+c.line.W/2, c.line.Y+c.line.H/2)
-		if !pdfEditOnPage(s, slot, x, y) {
-			continue
-		}
-		s.ClickAt(x, y, 1)
-		if !s.Within(4*time.Second, func() bool { return s.Exists(pdfEditSourceEditor) }) {
-			s.Key("escape")
-			s.Within(3*time.Second, func() bool { return !s.Exists(pdfEditEditor) })
-			continue
-		}
-		draft := s.One(pdfEditEditor).Text
-		if draft != c.line.Text {
-			s.Key("escape")
-			continue
-		}
-		s.ClickTimes(pdfEditEditor, 3)
-		s.Type(c.after)
-		s.Eventually("editor shows replaced text", 15*time.Second, func() bool {
-			m, ok := s.Look(pdfEditEditor)
-			return ok && m.Text == c.after
-		})
-		s.Key("enter")
-		return draft, c.after
-	}
-	s.T.Fatal("replace a word: none of the first 6 editable lines opened an inline editor")
-	return "", ""
 }
 
 // TestPDFTextEditSavesThroughTheRealEngine is pdf_text_edit_saves_through_the_real_engine: one word on
@@ -174,7 +80,7 @@ func TestPDFTextEditSavesThroughTheRealEngine(t *testing.T) {
 		if err != nil {
 			t.Fatalf("source page 1 reads: %v", err)
 		}
-		candidates := pdfEditCandidates(sourceLines)
+		candidates := pdfLineCandidates(sourceLines)
 		s.Require(len(candidates) > 0, "fixture page 1 has no line with a word that can be rotated")
 		empty := pdfEditEmptyPoints(sourceLines)
 		s.Require(len(empty) > 0, "no empty area on page 1 for the added text")
@@ -187,9 +93,9 @@ func TestPDFTextEditSavesThroughTheRealEngine(t *testing.T) {
 		s.Click(pdfEditEditButton)
 		s.WaitAttr(pdfEditEditButton, "aria-pressed", "true", 10*time.Second)
 
-		original, replacement := pdfEditReplaceLine(s, candidates, slot)
+		original, replacement := pdfLineReplace(s, candidates, slot)
 		s.Eventually("replacement committed (editor closed, tab dirty)", 20*time.Second, func() bool {
-			return !s.Exists(pdfEditEditor) && s.Exists(pdfEditDirty)
+			return !s.Exists(pdfLineEditor) && s.Exists(pdfEditDirty)
 		})
 
 		added := false
@@ -206,14 +112,14 @@ func TestPDFTextEditSavesThroughTheRealEngine(t *testing.T) {
 			}
 			s.Type(pdfEditAddedText)
 			s.Eventually("editor shows added text", 15*time.Second, func() bool {
-				m, ok := s.Look(pdfEditEditor)
+				m, ok := s.Look(pdfLineEditor)
 				return ok && m.Text == pdfEditAddedText
 			})
 			s.Key("enter")
 			added = true
 		}
 		s.Require(added, "add text: no empty point in the viewport opened an add-text editor")
-		s.Eventually("added text committed", 20*time.Second, func() bool { return !s.Exists(pdfEditEditor) })
+		s.Eventually("added text committed", 20*time.Second, func() bool { return !s.Exists(pdfLineEditor) })
 
 		s.Key(vr.Mod() + "+s")
 		saved := s.WaitFile("the PDF bytes change after save", doc, 90*time.Second, func(b []byte) bool {

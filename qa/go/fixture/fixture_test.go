@@ -2,6 +2,8 @@ package fixture
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -27,5 +29,26 @@ func TestCheckDigestRefusesAChangedByte(t *testing.T) {
 	data[len(data)-2] ^= 1
 	if err := checkDigest("large text", data, LargeTextBytes, LargeTextSHA256); err == nil {
 		t.Fatal("a changed byte passed the SHA-256 check")
+	}
+}
+
+// TestWriteBigFolderTwice makes the folder, then makes it again over the first one.
+func TestWriteBigFolderTwice(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "big")
+	for run := 1; run <= 2; run++ {
+		if err := WriteBigFolder(dir); err != nil {
+			t.Fatalf("run %d: %v", run, err)
+		}
+	}
+}
+
+// TestWriteBigFolderRefusesAnotherLoop: something else named loop is reported, not taken for the link.
+func TestWriteBigFolderRefusesAnotherLoop(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "loop"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteBigFolder(dir); err == nil {
+		t.Fatal("a folder named loop passed as the self link")
 	}
 }

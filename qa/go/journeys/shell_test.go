@@ -301,10 +301,9 @@ func TestShellStaysResponsiveAndDrivesSidebarAndTabs(t *testing.T) {
 
 		for _, f := range []struct{ name, text string }{{"a.md", "Alpha"}, {"b.md", "Beta"}} {
 			shellSelect(s, "sidebar row "+f.name, shellTreeScope, "data-vr-tree-path", "/docs/"+f.name)
-			shown := s.Within(30*time.Second, func() bool {
+			s.Eventually(f.name+" text shown in the content plane", 30*time.Second, func() bool {
 				return strings.Contains(s.TextOf(vr.Workspace), f.text)
 			})
-			t.Logf("%s active, text %q shown: %v (note only)", f.name, f.text, shown)
 		}
 
 		tabs := shellTabPaths(s)

@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"hash/crc32"
-	"io"
 	"os"
 	"path/filepath"
 	"time"
@@ -98,26 +97,4 @@ func (s *Session) StoredZip(entries []ZipEntry) []byte {
 		s.T.Fatal(err)
 	}
 	return out.Bytes()
-}
-
-// Unzip reads every file of a package; an unreadable package is an error.
-func Unzip(content []byte) (map[string][]byte, error) {
-	r, err := zip.NewReader(bytes.NewReader(content), int64(len(content)))
-	if err != nil {
-		return nil, err
-	}
-	out := map[string][]byte{}
-	for _, f := range r.File {
-		body, err := f.Open()
-		if err != nil {
-			return nil, err
-		}
-		data, err := io.ReadAll(body)
-		body.Close()
-		if err != nil {
-			return nil, err
-		}
-		out[f.Name] = data
-	}
-	return out, nil
 }

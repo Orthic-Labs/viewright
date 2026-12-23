@@ -16,8 +16,6 @@ const (
 	pdfReadingZoomField     = `input[aria-label="Zoom percentage"]`
 	pdfReadingCanvas        = `[data-page="1"] canvas`
 	pdfReadingSlot          = `[data-page="1"]`
-	pdfReadingEditor        = `[data-pdf-inline-text-editor]`
-	pdfReadingSourceEdit    = `[data-pdf-inline-text-editor][data-draft-kind="sourceEdit"]`
 	pdfReadingDirty         = vr.ActiveTab + ` [data-vr-tab-dirty-indicator]`
 	pdfReadingEditButton    = `[aria-label="Edit PDF text"]`
 	pdfReadingPalette       = `[role="dialog"][aria-label="Command palette"]`
@@ -57,94 +55,6 @@ func pdfReadingOrientation(s *vr.Session) string {
 		return "portrait"
 	}
 	return "landscape"
-}
-
-// pdfReadingOnPage says whether a window point is on page 1, clear of the top bar and the bottom edge.
-// The window height is the one the page measures (s.Height), which the system may have clamped.
-func pdfReadingOnPage(s *vr.Session, slot vr.Box, x, y float64) bool {
-	return x > slot.X+4 && x < slot.X+slot.Width-4 && y > 120 && y < s.Height-70
-}
-
-func pdfReadingLetter(c byte) bool {
-	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
-}
-
-// pdfReadingPickWord is the first run of letters, five or more, whose one-letter rotation differs from it.
-func pdfReadingPickWord(text string) (start int, word, rotated string, ok bool) {
-	for i := 0; i < len(text); {
-		if !pdfReadingLetter(text[i]) {
-			i++
-			continue
-		}
-		start = i
-		for i < len(text) && pdfReadingLetter(text[i]) {
-			i++
-		}
-		w := text[start:i]
-		if len(w) >= 5 {
-			if r := w[1:] + w[:1]; r != w {
-				return start, w, r, true
-			}
-		}
-	}
-	return 0, "", "", false
-}
-
-type pdfReadingCandidate struct {
-	line  vr.PDFLine
-	after string
-}
-
-// pdfReadingCandidates lists the lines of page 1 that have a rotatable word, top line first. The
-// replacement is the line with that word rotated: the same letters in the same font, so the same width.
-func pdfReadingCandidates(lines []vr.PDFLine) []pdfReadingCandidate {
-	var out []pdfReadingCandidate
-	for _, l := range lines {
-		start, word, rotated, ok := pdfReadingPickWord(l.Text)
-		if !ok {
-			continue
-		}
-		after := l.Text[:start] + rotated + l.Text[start+len(word):]
-		out = append(out, pdfReadingCandidate{line: l, after: after})
-	}
-	return out
-}
-
-// pdfReadingReplaceLine opens the inline editor on the first of six candidates whose editor opens on
-// exactly that line, selects its text, types the replacement and presses Enter. It returns the
-// original and the new text.
-func pdfReadingReplaceLine(s *vr.Session, candidates []pdfReadingCandidate, slot vr.Box) (string, string) {
-	s.T.Helper()
-	for i, c := range candidates {
-		if i == 6 {
-			break
-		}
-		x, y := vr.PDFPageToWindow(slot, vr.PDFLetter, c.line.X+c.line.W/2, c.line.Y+c.line.H/2)
-		if !pdfReadingOnPage(s, slot, x, y) {
-			continue
-		}
-		s.ClickAt(x, y, 1)
-		if !s.Within(4*time.Second, func() bool { return s.Exists(pdfReadingSourceEdit) }) {
-			s.Key("escape")
-			s.Within(3*time.Second, func() bool { return !s.Exists(pdfReadingEditor) })
-			continue
-		}
-		draft := s.One(pdfReadingEditor).Text
-		if draft != c.line.Text {
-			s.Key("escape")
-			continue
-		}
-		s.ClickTimes(pdfReadingEditor, 3)
-		s.Type(c.after)
-		s.Eventually("the editor shows the replaced text", 15*time.Second, func() bool {
-			m, ok := s.Look(pdfReadingEditor)
-			return ok && m.Text == c.after
-		})
-		s.Key("enter")
-		return draft, c.after
-	}
-	s.T.Fatal("replace a word: none of the first 6 editable lines opened an inline editor")
-	return "", ""
 }
 
 // pdfReadingOpenPalette opens the command palette with the app's shortcut, three times at most.
@@ -234,7 +144,7 @@ func TestPDFUndoAndRedoAfterZoomChanges(t *testing.T) {
 		if err != nil {
 			t.Fatalf("source page 1 reads: %v", err)
 		}
-		candidates := pdfReadingCandidates(sourceLines)
+		candidates := pdfLineCandidates(sourceLines)
 		s.Require(len(candidates) > 0, "fixture page 1 has no line with a word that can be rotated")
 
 		s.OpenFile(doc)
@@ -247,9 +157,9 @@ func TestPDFUndoAndRedoAfterZoomChanges(t *testing.T) {
 		s.Click(pdfReadingEditButton)
 		s.WaitAttr(pdfReadingEditButton, "aria-pressed", "true", 10*time.Second)
 
-		original, replacement := pdfReadingReplaceLine(s, candidates, s.One(pdfReadingSlot).Box)
+		original, replacement := pdfLineReplace(s, candidates, s.One(pdfReadingSlot).Box)
 		s.Eventually("replacement committed (editor closed, tab dirty)", 20*time.Second, func() bool {
-			return !s.Exists(pdfReadingEditor) && s.Exists(pdfReadingDirty)
+			return !s.Exists(pdfLineEditor) && s.Exists(pdfReadingDirty)
 		})
 
 		zoomBefore := pdfReadingZoom(s)

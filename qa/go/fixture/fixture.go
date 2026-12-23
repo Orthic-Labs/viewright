@@ -36,7 +36,8 @@ const (
 )
 
 // WriteBigFolder writes dir/file-0000.md to dir/file-4999.md, each "# File n" and a newline, then
-// dir/loop, a link to dir itself (on Windows a junction). It checks the count and the total size.
+// dir/loop, a link to dir itself (on Windows a junction). A second run on the same folder keeps the
+// link. It checks the count and the total size.
 func WriteBigFolder(dir string) error {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
@@ -52,6 +53,9 @@ func WriteBigFolder(dir string) error {
 		}
 	}
 	loop := filepath.Join(abs, "loop")
+	if _, err := os.Lstat(loop); err == nil {
+		return verifyBigFolder(abs)
+	}
 	if runtime.GOOS == "windows" {
 		if out, err := exec.Command("cmd", "/c", "mklink", "/J", loop, abs).CombinedOutput(); err != nil {
 			return fmt.Errorf("self junction: %v: %s", err, out)
@@ -116,7 +120,7 @@ func WriteLargeText(path string) error {
 	if err := checkDigest("large text", data, LargeTextBytes, LargeTextSHA256); err != nil {
 		return err
 	}
-	return os.WriteFile(path, data, 0o644)
+	return writeWhole(path, data)
 }
 
 // FetchFedAnnual downloads FedAnnualURL to path. The bytes must match the size and SHA-256 before
@@ -136,14 +140,24 @@ func FetchFedAnnual(path string) error {
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("fetch fed-annual: HTTP %d", resp.StatusCode)
 	}
-	data, err := io.ReadAll(resp.Body)
+	// One byte over the known size is enough to refuse a longer answer.
+	data, err := io.ReadAll(io.LimitReader(resp.Body, FedAnnualBytes+1))
 	if err != nil {
 		return fmt.Errorf("fetch fed-annual: %w", err)
 	}
 	if err := checkDigest("fed-annual", data, FedAnnualBytes, FedAnnualSHA256); err != nil {
 		return err
 	}
-	return os.WriteFile(path, data, 0o644)
+	return writeWhole(path, data)
+}
+
+// writeWhole writes a file beside path and renames it, so a broken write leaves no partial path.
+func writeWhole(path string, data []byte) error {
+	partial := path + ".partial"
+	if err := os.WriteFile(partial, data, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(partial, path)
 }
 
 // checkDigest fails unless data is size bytes long and its SHA-256 is want.

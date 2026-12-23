@@ -214,11 +214,10 @@ func TestFormatsOpenEditAndSaveInTheRealApp(t *testing.T) {
 		// Everything except the one inserted marker must be byte-for-byte the original.
 		mdRest := strings.Replace(mdSaved, formatsMDMarker, "", 1)
 		s.Require(mdRest == formatsMDOriginal, "markdown rest of file unchanged: expected %q after removing the marker, got %q (saved: %q)", formatsMDOriginal, mdRest, mdSaved)
-		mdClean := s.Within(30*time.Second, func() bool { return !s.Exists(formatsDirty) })
-		s.T.Logf("markdown saved: %q; tab clean after save: %v", mdSaved, mdClean)
+		s.Eventually("markdown: tab clean after save", 30*time.Second, func() bool { return !s.Exists(formatsDirty) })
 		formatsNoAlert(s, "markdown save")
 		verified = append(verified, map[string]any{"format": "markdown", "file": "docs/edit.md", "tabSelected": true,
-			"sourceEditorEdited": true, "savedOnDisk": true, "restOfFileUnchanged": true, "tabCleanAfterSave": mdClean})
+			"sourceEditorEdited": true, "savedOnDisk": true, "restOfFileUnchanged": true, "tabCleanAfterSave": true})
 
 		// d. Plain text: open from the sidebar, its text is shown, type a marker, save, read back.
 		formatsOpenFromSidebar(s, "note.txt")
@@ -229,11 +228,10 @@ func TestFormatsOpenEditAndSaveInTheRealApp(t *testing.T) {
 		txtSaved := formatsSave(s, "text", txtPath, formatsTXTMarker)
 		txtRest := strings.Replace(txtSaved, formatsTXTMarker, "", 1)
 		s.Require(txtRest == formatsTXTOriginal, "text rest of file unchanged: expected %q after removing the marker, got %q", formatsTXTOriginal, txtRest)
-		txtClean := s.Within(30*time.Second, func() bool { return !s.Exists(formatsDirty) })
-		s.T.Logf("text saved: %q; tab clean after save: %v", txtSaved, txtClean)
+		s.Eventually("text: tab clean after save", 30*time.Second, func() bool { return !s.Exists(formatsDirty) })
 		formatsNoAlert(s, "text save")
 		verified = append(verified, map[string]any{"format": "text", "file": "docs/note.txt", "tabSelected": true,
-			"textDisplayed": true, "savedOnDisk": true, "restOfFileUnchanged": true, "tabCleanAfterSave": txtClean})
+			"textDisplayed": true, "savedOnDisk": true, "restOfFileUnchanged": true, "tabCleanAfterSave": true})
 
 		// e. Image: the viewer mounts an <img class="rk-iv-img"> in the active pane and it decodes.
 		formatsOpenFromSidebar(s, "pic.png")
@@ -312,11 +310,10 @@ func TestFormatsOpenEditAndSaveInTheRealApp(t *testing.T) {
 		// g. HTML: a preview iframe (safe or interactive) mounts in the active pane.
 		formatsOpenFromSidebar(s, "page.html")
 		s.Eventually("page.html preview iframe mounted", 60*time.Second, func() bool { return s.Exists(formatsHTMLFrame) })
-		// Evidence only: the frame's own text, readable when the frame is same origin.
-		frameText := s.Within(20*time.Second, func() bool {
-			return s.Exists(vr.Locator{Frame: formatsHTMLFrame, Text: "Hello page"})
-		})
-		s.T.Logf("html frame text shown: %v", frameText)
+		// The Interactive frame is another origin, so its text is not readable from the page; Find looks inside it.
+		htmlPreviewOpenFind(s)
+		htmlPreviewFindOne(s, "Hello page")
+		htmlPreviewCloseFind(s)
 		formatsNoAlert(s, "html open")
 		s.Eventually("html preview served from viewright-preview", 30*time.Second, func() bool {
 			return formatsPreviewServed(s, `[data-vr-pane-state="active"] iframe[title="Interactive HTML preview"]`)
@@ -336,7 +333,7 @@ func TestFormatsOpenEditAndSaveInTheRealApp(t *testing.T) {
 		formatsNoAlert(s, "mdx open")
 		formatsOpenFromSidebar(s, "page.html")
 		verified = append(verified, map[string]any{"format": "html", "file": "docs/page.html", "tabSelected": true,
-			"previewIframeMounted": true, "frameTextReadable": frameText})
+			"previewIframeMounted": true, "frameTextFound": true})
 
 		// h. One tab per opened file, the last opened one selected, nothing alerting.
 		var tabs []string

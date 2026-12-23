@@ -1,5 +1,3 @@
-//go:build darwin || windows
-
 package journeys
 
 import (
@@ -272,7 +270,8 @@ func TestHTMLLocalLinkOpensInApp(t *testing.T) {
 		for _, m := range s.All("[data-vr-tab-path]") {
 			tabs = append(tabs, strings.ReplaceAll(m.Attrs["data-vr-tab-path"], `\`, "/"))
 		}
-		s.T.Logf("tabs after link navigation: %v", tabs)
+		// The link opens inside the same tab, which keeps the path of the file it was opened for.
+		s.Require(len(tabs) == 1 && strings.HasSuffix(tabs[0], "/docs/page.html"), "tabs after the link opens: got %q, want only page.html", tabs)
 	})
 }
 
