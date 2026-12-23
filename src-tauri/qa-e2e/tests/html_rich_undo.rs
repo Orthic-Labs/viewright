@@ -400,10 +400,7 @@ fn set_clipboard(value: &str) {
 
 #[cfg(target_os = "macos")]
 fn read_clipboard() -> String {
-    let out = std::process::Command::new("pbpaste")
-        .output()
-        .expect("run pbpaste");
-    String::from_utf8_lossy(&out.stdout).into_owned()
+    rightkit_qa::desktop_mac::read_clipboard()
 }
 
 #[cfg(windows)]
