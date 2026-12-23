@@ -36,11 +36,10 @@ use rightkit_tauri_shell::clipboard::{ClipboardOptions, ImagePreference};
 use rightkit_tauri_shell::devtools::{ContentWebview, DevToolsPolicy};
 use rightkit_tauri_shell::harden::{Hardening, HardeningScript};
 use rightkit_tauri_shell::nav::NavPolicy;
+use rightkit_tauri_shell::open_paths::DropPolicy;
 use rightkit_tauri_shell::open_paths::{self, PendingOpenPaths};
 use rightkit_tauri_shell::recovery::RecoverySpec;
-use serde::Serialize;
-use std::path::PathBuf;
-use tauri::{DragDropEvent, Emitter, Manager, PhysicalPosition, Window, WindowEvent};
+use tauri::Manager;
 use watcher::{ExplorerWatchState, WatcherState};
 
 #[cfg(feature = "dev-native")]
@@ -236,8 +235,8 @@ fn run_with(extension: &dyn startup::StartupExtension) {
     // does work. Automation builds must own their process
     // instead of forwarding the launch, so arbitration is off for them. The shell queues file paths
     // from the launch argv, from second launches and from macOS open-document events is the shell's
-    // `open_paths` queue (seeded by `seeded_open_paths`); the macOS menu is built in
-    // `native_menu::install`.
+    // `open_paths` queue (seeded by `seeded_open_paths`); the shell builds the macOS menu from
+    // `native_menu::spec`.
     // The preview documents' store: ViewRight's two kinds and their response policies (see
     // `preview_protocol`); the shell serves it on the preview scheme below.
     let preview_store = preview_protocol::new_store().unwrap_or_else(|error| {
@@ -297,7 +296,19 @@ fn run_with(extension: &dyn startup::StartupExtension) {
         .clipboard_options(ClipboardOptions {
             image_preference: ImagePreference::DibFirst,
             ..ClipboardOptions::default()
-        });
+        })
+        .on_menu(native_menu::on_menu)
+        // Only the workspace takes document drops, and only formats it can open. The frontend
+        // native-drop coordinator claims supported images before routing the remaining paths.
+        .file_drop(
+            DropPolicy::new("native-drop")
+                .accepting(|path| rightkit_docs::files::is_openable_format(&path.to_string_lossy()))
+                .on_error(|error| {
+                    logs::record_detail("drop_not_sent", rightkit_logs::Level::Warn, error)
+                }),
+        );
+    #[cfg(target_os = "macos")]
+    let shell = shell.menu(native_menu::spec());
     #[cfg(not(any(feature = "qa-native", feature = "dev-native")))]
     let shell = shell.on_second_instance(app_lifecycle::on_second_instance);
     // The app creates its own windows (config windows, print preview, the HTML DevTools content
@@ -488,7 +499,6 @@ fn run_with(extension: &dyn startup::StartupExtension) {
                 commands::file_associations::spec(&app.config().identifier),
             )
             .map_err(|error| error.to_string())?;
-            native_menu::install(app.handle())?;
             // Graft a "View source" item onto WebView2's native context menu (Windows) for the
             // interactive preview iframe, so native Inspect + VR's source-jump share one menu.
             let handle = app.handle().clone();
@@ -502,16 +512,6 @@ fn run_with(extension: &dyn startup::StartupExtension) {
             // Pre-warm the macOS font cache on a background thread.
             commands::warm_font_cache();
             Ok(())
-        })
-        // Tauri v2 delivers OS file drops for a config-created WebviewWindow as a WindowEvent (NOT a
-        // WebviewEvent) — registering only on_webview_event meant drops never reached the handler.
-        // The frontend native-drop coordinator claims supported images before routing remaining paths.
-        .on_menu_event(native_menu::on_menu_event)
-        .on_window_event(|window, event| {
-            // Only drops are handled here.
-            if let WindowEvent::DragDrop(drag) = event {
-                handle_drag_drop(window.app_handle(), window, drag);
-            }
         })
         // The shell commands plus ViewRight's own.
         // The handler is built right here, in the `invoke_handler` argument position, so the closure's
@@ -610,64 +610,4 @@ fn run_with(extension: &dyn startup::StartupExtension) {
             eprintln!("ViewRight: {msg}");
             logs::record_detail("startup_build_fatal", rightkit_logs::Level::Error, &msg);
         });
-}
-
-#[derive(Clone, Debug, Serialize)]
-struct NativeDropPosition {
-    x: f64,
-    y: f64,
-}
-
-#[derive(Clone, Debug, Serialize)]
-struct NativeDropPayload {
-    paths: Vec<String>,
-    position: NativeDropPosition,
-}
-
-fn brokered_native_drop_payload(
-    broker: &PathBroker,
-    paths: &[PathBuf],
-    position: PhysicalPosition<f64>,
-    scale_factor: f64,
-) -> NativeDropPayload {
-    let scale_factor = if scale_factor.is_finite() && scale_factor > 0.0 {
-        scale_factor
-    } else {
-        1.0
-    };
-    NativeDropPayload {
-        paths: rightkit_tauri_shell::open_paths::grant_paths(
-            broker.upstream(),
-            paths
-                .iter()
-                .filter(|path| rightkit_docs::files::is_openable_format(&path.to_string_lossy()))
-                .cloned()
-                .collect(),
-        ),
-        position: NativeDropPosition {
-            x: position.x / scale_factor,
-            y: position.y / scale_factor,
-        },
-    }
-}
-
-fn handle_drag_drop(app: &tauri::AppHandle, window: &Window, drag: &DragDropEvent) {
-    // Only the workspace accepts document drops. Check before granting any files.
-    if window.label() != "main" {
-        return;
-    }
-    if let DragDropEvent::Drop { paths, position } = drag {
-        if let Some(broker) = app.try_state::<PathBroker>() {
-            let scale_factor = window.scale_factor().unwrap_or(1.0);
-            let payload = brokered_native_drop_payload(&broker, paths, *position, scale_factor);
-            logs::note_failure(
-                "drop_not_sent",
-                app.emit_to(
-                    tauri::EventTarget::webview_window(window.label()),
-                    "native-drop",
-                    payload,
-                ),
-            );
-        }
-    }
 }
