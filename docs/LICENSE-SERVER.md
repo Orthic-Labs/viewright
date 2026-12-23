@@ -28,9 +28,8 @@ The per-app license Workers (`functions/api/licenses/`) have been removed from t
 authority is now fully unified on the RightApps API on Hetzner.
 
 Remaining Workers (legacy; decommission candidates after old installs age out):
-- `functions/releases/latest.json.ts` — thin proxy called by the Tauri updater at `viewright.cc/releases/latest.json`
+- `functions/releases/latest.json.ts` — thin proxy for older installs at `viewright.cc/releases/latest.json`; its rules are `@rightkit/waitlist-worker/update-feed`
 - `functions/api/checkout/intent.ts` — RETIRED; 303 redirect to `https://store.viewright.cc/checkout` (no payment intents); remove once legacy traffic is zero
-- `functions/_lib/` — shared CORS helper for the above
 
 Do not add new license authority to `functions/`.
 

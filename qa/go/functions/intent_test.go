@@ -1,4 +1,5 @@
-// Package functions checks the retired checkout route that the website hosts: functions/api/checkout/intent.ts.
+// Package functions checks the web routes under functions/: the retired checkout route
+// (api/checkout/intent.ts) and the updater manifest for older installs (releases/latest.json.ts).
 package functions
 
 import (
@@ -51,10 +52,10 @@ type intentReply struct {
 	Headers map[string]string `json:"headers"`
 }
 
-// handlerURL is the file URL of functions/api/checkout/intent.ts, three directories up from this package.
-func handlerURL(t *testing.T) string {
+// handlerURL is the file URL of a file under functions/, three directories up from this package.
+func handlerURL(t *testing.T, file ...string) string {
 	t.Helper()
-	abs, err := filepath.Abs(filepath.Join("..", "..", "..", "functions", "api", "checkout", "intent.ts"))
+	abs, err := filepath.Abs(filepath.Join(append([]string{"..", "..", "..", "functions"}, file...)...))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,6 +72,17 @@ func handlerURL(t *testing.T) string {
 // runIntent runs the handler under node on each request and returns one reply per request.
 func runIntent(t *testing.T, requests []intentRequest) []intentReply {
 	t.Helper()
+	replies := runHandler[intentReply](t, intentModule, handlerURL(t, "api", "checkout", "intent.ts"), requests)
+	if len(replies) != len(requests) {
+		t.Fatalf("node answered %d requests, want %d", len(replies), len(requests))
+	}
+	return replies
+}
+
+// runHandler runs module under node with the handler's URL and the requests as JSON, and returns one
+// reply per printed line.
+func runHandler[Reply any](t *testing.T, module, handler string, requests any) []Reply {
+	t.Helper()
 	node, err := exec.LookPath("node")
 	if err != nil {
 		t.Fatalf("node is not on PATH, so the handler cannot run: %v", err)
@@ -81,21 +93,21 @@ func runIntent(t *testing.T, requests []intentRequest) []intentReply {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), intentLimit)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, node, "--input-type=module", "--eval", intentModule, handlerURL(t), string(payload))
+	cmd := exec.CommandContext(ctx, node, "--input-type=module", "--eval", module, handler, string(payload))
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	if err != nil {
 		t.Fatalf("node failed to run the handler: %v: %s", err, strings.TrimSpace(stderr.String()))
 	}
-	var replies []intentReply
+	var replies []Reply
 	scanner := bufio.NewScanner(bytes.NewReader(out))
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
 		if line == "" {
 			continue
 		}
-		var reply intentReply
+		var reply Reply
 		if err := json.Unmarshal([]byte(line), &reply); err != nil {
 			t.Fatalf("node printed a line that is not a reply: %q: %v", line, err)
 		}
@@ -104,24 +116,23 @@ func runIntent(t *testing.T, requests []intentRequest) []intentReply {
 	if len(replies) == 0 {
 		t.Fatalf("node printed nothing; stderr: %s", strings.TrimSpace(stderr.String()))
 	}
-	if len(replies) != len(requests) {
-		t.Fatalf("node answered %d requests, want %d", len(replies), len(requests))
-	}
 	return replies
 }
 
-// TestCheckoutIntentRedirectsEveryMethodToRightApps: GET, POST and OPTIONS with the query get 303 to
+// TestCheckoutIntentRedirectsEveryMethodToRightApps: GET, POST, PUT, DELETE and OPTIONS with the query get 303 to
 // the RightApps checkout with the query kept and the retirement header; POST with no query gets the
 // bare target.
 func TestCheckoutIntentRedirectsEveryMethodToRightApps(t *testing.T) {
 	requests := []intentRequest{
 		{Method: "GET", URL: intentBaseURL + intentQuery},
 		{Method: "POST", URL: intentBaseURL + intentQuery},
+		{Method: "PUT", URL: intentBaseURL + intentQuery},
+		{Method: "DELETE", URL: intentBaseURL + intentQuery},
 		{Method: "OPTIONS", URL: intentBaseURL + intentQuery},
 		{Method: "POST", URL: intentBaseURL},
 	}
 	replies := runIntent(t, requests)
-	for _, reply := range replies[:3] {
+	for _, reply := range replies[:5] {
 		if reply.Status != 303 {
 			t.Errorf("%s status %d, want 303", reply.Method, reply.Status)
 		}
@@ -132,11 +143,14 @@ func TestCheckoutIntentRedirectsEveryMethodToRightApps(t *testing.T) {
 			t.Errorf("%s retirement header %q, want %q", reply.Method, got, intentRetired)
 		}
 	}
-	bare := replies[3]
+	bare := replies[5]
 	if bare.Status != 303 {
 		t.Errorf("bare POST status %d, want 303", bare.Status)
 	}
 	if got := bare.Headers["location"]; got != intentTarget {
 		t.Errorf("bare POST location %q, want %q", got, intentTarget)
+	}
+	if got := bare.Headers["x-vr-endpoint"]; got != intentRetired {
+		t.Errorf("bare POST retirement header %q, want %q", got, intentRetired)
 	}
 }
