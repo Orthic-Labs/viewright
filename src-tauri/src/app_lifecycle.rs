@@ -1,6 +1,4 @@
-use tauri::AppHandle;
-#[cfg(not(feature = "qa-native"))]
-use tauri::Emitter;
+use tauri::{AppHandle, Emitter};
 
 /// Single-instance handler: a second launch focuses the existing window, or, for the installer's
 /// `--prepare-setup` launch, asks the renderer to run setup recovery and does not show the window.
@@ -10,7 +8,6 @@ use tauri::Emitter;
 /// only existing regular files, relative paths joined to the second launch's cwd, queued until the
 /// renderer calls `rk_shell_open_paths_ready`, then brokered and emitted as
 /// `rightkit-shell://open-paths`.
-#[cfg(not(feature = "qa-native"))]
 pub fn on_second_instance(app: &AppHandle, argv: &[String], _cwd: &str) {
     let prepare_setup = argv.iter().skip(1).any(|arg| arg == "--prepare-setup");
     if prepare_setup {

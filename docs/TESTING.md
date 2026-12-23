@@ -41,8 +41,6 @@ How a run works:
 - Credentials cannot be copied and put back yet ([rightkit#1552](https://github.com/bogusyogi/rightkit/issues/1552)).
 - [`qa/README.md`](qa/README.md) says how to run a page by hand ([#393](https://github.com/bogusyogi/viewright/issues/393)).
 
-The `qa-native` feature and its code in `src-tauri/src` served the Rust journeys only and go in their own change.
-
 ## What no journey covers
 
 - Drag and drop through the system, on either platform.
