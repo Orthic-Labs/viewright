@@ -21,7 +21,7 @@ Set the window to 1440 x 2400 (`set_viewport`) so all of page 1 shows at fit wid
 
 ## 2. A PDF from a design program keeps its look, and a letter its font lacks is refused
 Sample: a copy of the IRS form W-9, `docs/qa/fixtures/pdf-edit/irs-w9.pdf` (March 2024, 140815 bytes, SHA-256 `2d420cbb4123dcf1fb82595b2359cfbb5d81f00b9df9d359fcc7af361d093f53`). Its bold heading font holds only the letters the form uses, so there is no `P`.
-Step 5 uses `fed-annual.pdf` (2255266 bytes, SHA-256 `aacf44d05ebbc21f5e78d029864dc69871f88364b61a2ae405ad4ca43143f666`). It is over 1 MB and not stored: run `python3 -I docs/qa/fixtures/pdf-edit/fetch_fed_annual.py <scratch folder>` to fetch and check it.
+Step 5 uses `fed-annual.pdf` (2255266 bytes, SHA-256 `aacf44d05ebbc21f5e78d029864dc69871f88364b61a2ae405ad4ca43143f666`). It is over 1 MB and not stored: from `qa/go`, run `go run ./cmd/fixtures fed-annual <scratch folder>/fed-annual.pdf` to fetch and check it. The command checks the size and SHA-256 before it writes the file.
 | Step | Do | Expected |
 |---|---|---|
 | 1 | Open the copy with `right-ctl viewright open <absolute path>`, press `Edit`, choose `Edit PDF text`, and click `Request for Taxpayer`. To replace text, drag across all of it first | The words stay visible in the edit box at the size they have on the page |

@@ -9,9 +9,8 @@ Sample files in `docs/qa/fixtures/shell-files/`:
 | `conflict.md` (`first line`, blank line, `second`, newline) | 19 | `b990040fa942871323f8fefcc62b4f4ddce09cd74a8a9f232266809b3c9c0814` |
 | `conflict.txt` (same bytes) | 19 | `b990040fa942871323f8fefcc62b4f4ddce09cd74a8a9f232266809b3c9c0814` |
 | `conflict-theirs.txt` (`first line THEIRS`, blank line, `second`, newline) | 26 | `861643b211e9dbe6b55429c26152d148e63b77457c7698606bfb2779befc78dc` |
-| `make-large-text.py` | 261 | `9b78e7f0ff0585f8b37036c1fbc9a7120684b6e0e7d159852c7f44b966fb6517` |
 
-`large.txt` is over 1 MB and is not stored. The script writes 4,000,000 bytes, SHA-256 `2f350b86c6c40135b3d25f2b9c36c1af61ec3de6d33f9a5144d9c7f09e97c4dc`.
+`large.txt` is over 1 MB and is not stored. `go run ./cmd/fixtures large-text` makes it (run from `qa/go`): 80,000 lines, 4,000,000 bytes, SHA-256 `2f350b86c6c40135b3d25f2b9c36c1af61ec3de6d33f9a5144d9c7f09e97c4dc`. The command checks the size and hash before it writes the file.
 
 The marker typed in journey 1 is `VRQA-refused-3c81d2`.
 
@@ -54,7 +53,7 @@ In journey 1 the file system refuses the write. Mac: remove write permission fro
 ## 3. Stopping the app during a save leaves a whole file
 | Step | Do | Expected |
 |---|---|---|
-| 1 | In a folder of its own, run `python3 make-large-text.py <folder>/large.txt`. Keep a copy elsewhere. Open `large.txt`, press Edit and type a word in it. | The unsaved-changes dot shows. |
+| 1 | In a folder of its own, from `qa/go` run `go run ./cmd/fixtures large-text <folder>/large.txt`. Keep a copy elsewhere. Open `large.txt`, press Edit and type a word in it. | The unsaved-changes dot shows. |
 | 2 | Watch the folder from a script, press Cmd+S (Ctrl+S on Windows) and force the app to stop the moment a second file appears beside the document. | The app is gone while the temporary file exists. |
 | 3 | Read the document. | It is byte for byte the old text or the new text, never a part of either. |
 

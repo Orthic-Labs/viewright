@@ -8,6 +8,8 @@ clear_tauri_bundle = true
 clear_tauri_bundle = true
 
 # The Go journeys are compiled and vetted here. They run outside gate, against viewright-dev.
+# `functions` and `fixture` are plain tests: no app, no network; `functions` needs node and
+# reads a file outside the module, so its result is never taken from the test cache.
 [workspace.qa-go]
 dir = "qa/go"
 kind = "go"
@@ -17,4 +19,4 @@ build = [
   { systems = ["windows"], cmd = "go test -c -buildvcs=false -o \"%GATE_TARGET_DIR%\\viewright-journeys.exe\" ./journeys", outputs = ["viewright-journeys.exe"] },
   { systems = ["macos"], cmd = "go test -c -buildvcs=false -o \"$GATE_TARGET_DIR/viewright-journeys\" ./journeys", outputs = ["viewright-journeys"] },
 ]
-tests = ["go vet ./..."]
+tests = ["go vet ./...", "go test -count=1 ./functions ./fixture"]

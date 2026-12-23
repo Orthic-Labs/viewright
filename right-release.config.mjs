@@ -136,20 +136,6 @@ export default {
       },
     ],
   },
-  // `right-release test`: the E2E suites in order, stopping at the first failure.
-  tests: {
-    eventPrefix: "e2e",
-    runners: {
-      vitest: {
-        node: "node_modules/vitest/vitest.mjs",
-        nodeFlags: ["--no-experimental-webstorage"],
-        nodeOptions: ["--no-experimental-webstorage"],
-      },
-    },
-    suites: [
-      { name: "checkout-http", node: "scripts/qa-functions-consolidation.mjs" },
-    ],
-  },
   // `viewright-cli` ships beside the app in both installers (docs/contracts/cli-contract.md).
   sidecars: {
     sidecars: [{ kind: "cargo-bin", package: "viewright-cli", manifestPath: "src-tauri/Cargo.toml" }],

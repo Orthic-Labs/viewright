@@ -23,9 +23,9 @@ Data rule for journeys (Adrian, 2026-11-03, GC-A10): they run on real data. `rig
 | Repository rules, formatting, lockfiles | `gate preflight .` |
 | Compile, Rust lints, frontend build | `gate build . --workspace src-tauri` |
 | Version, identity and update-channel facts | `pnpm release:truth` |
-| Checkout and update routes in `functions/` | `scripts/qa-functions-consolidation.mjs` (suite `checkout-http`) |
+| Checkout route in `functions/` | `gate build . --workspace qa-go` (Go test `qa/go/functions`; needs `node`, no app, no network) |
 
-`pnpm test` runs the frontend tests in `src`. The first one, the restart after an update (`src/settings/publishedSections.test.tsx`), has not run yet: its packages come with the lockfile refresh after the RightKit release. In Rust, only the command-line tool has tests below the journeys (two, in `src-tauri/cli/src/main.rs`).
+`pnpm test` runs the frontend tests in `src`. The first one, the restart after an update (`src/settings/publishedSections.test.tsx`), has not run yet: its packages come with the lockfile refresh after the RightKit release. In Rust, the command-line tool and the app's own rules have tests in their own files: link handling, preview policies, the legal receipt, settings keys, file types and the site marker (`src-tauri/src`). Those in `src-tauri/src` have not run yet.
 
 ## Journeys
 
@@ -51,20 +51,16 @@ How a run works:
 
 ## Checks the Go journeys cannot make yet
 
-The journeys in `qa/go/journeys` replace the Rust journeys one for one: 65 of 65 are written and compile, none has been run yet. A plain `go test` skips them all: a run that wants them sets `VIEWRIGHT_QA_JOURNEYS=1`. They drive `viewright-dev` through `right-ctl qa`, which takes no page script. Eight checks need something it does not answer. Their Rust journeys were removed with the rest of the test build, so no test makes these checks now.
+The journeys in `qa/go/journeys` replace the Rust journeys one for one: 65 of 65 are written and compile, none has been run yet. A plain `go test` skips them all: a run that wants them sets `VIEWRIGHT_QA_JOURNEYS=1`. They drive `viewright-dev` through `right-ctl qa`, which takes no page script. Two checks from the removed Rust journeys are still not made. No test makes them now.
 
-| Go test | Check | Why | Removed Rust test that made it |
+| Go test | Check not made | Why | Removed Rust test that made it |
 |---|---|---|---|
-| `TestUnsavedTextEditIsRestoredAfterRelaunch` | the draft is stored before the app stops | the storage key holds the file's path, and only fixed keys can be read | `drafts_toolbar.rs` `unsaved_text_edit_is_restored_after_relaunch` |
-| `TestPDFTextEditSavesThroughTheRealEngine` | page 1 is not rotated before the edit | the engine's page rotation is not shown | `pdf_edit.rs` `pdf_text_edit_saves_through_the_real_engine` |
-| `TestPDFUndoAndRedoAfterZoomChanges` | the app log has no history error | the log cannot be read | `pdf_reading.rs` `pdf_undo_and_redo_after_zoom_changes` |
-| `TestShellStaysResponsiveAndDrivesSidebarAndTabs` | the window has its earlier size and place after two maximise toggles | window size and place are not reported | `shell.rs` `shell_stays_responsive_and_drives_sidebar_and_tabs` |
-| same | a file on a private pasteboard pastes as that one path | no private pasteboard | `shell.rs` `shell_stays_responsive_and_drives_sidebar_and_tabs` |
-| same | an image on it pastes as a temporary PNG | same | `shell.rs` `shell_stays_responsive_and_drives_sidebar_and_tabs` |
-| same | an empty one pastes nothing | same | `shell.rs` `shell_stays_responsive_and_drives_sidebar_and_tabs` |
-| same | the system pasteboard's names are refused | same | `shell.rs` `shell_stays_responsive_and_drives_sidebar_and_tabs` |
+| `TestPDFUndoAndRedoAfterZoomChanges` (`pdf_reading_test.go:228`) | No "history" error in the app log. The journey checks only the page's own uncaught errors (`s.PageErrors()`, `pdf_reading_test.go:292`). | The door does not return the app log. | `pdf_reading.rs` `pdf_undo_and_redo_after_zoom_changes` |
+| `TestShellStaysResponsiveAndDrivesSidebarAndTabs` (`shell_test.go:232`) | The window has its earlier size and place after two maximise toggles. The journey checks only that both toggles answer `ok`. | The door does not report window size or place. | `shell.rs` `shell_stays_responsive_and_drives_sidebar_and_tabs` |
 
-Orders `right-ctl qa` lacks for them: storage by key prefix, app log, window size and place, private pasteboard, PDF page rotation. The restore of the draft itself is checked on screen.
+The other checks from that list are made now: the draft is stored (`drafts_toolbar_test.go:236`), page 1 is not rotated (`pdf_edit_test.go:172`), and the four private-pasteboard checks (`shell_test.go:201`, `210`, `218` and `222`) run through `viewright-dev`'s own `viewright.stage_board` and `viewright.paste_from_board` commands.
+
+Still missing from the door: the app log, and window size and place.
 
 ## Files a journey may touch
 

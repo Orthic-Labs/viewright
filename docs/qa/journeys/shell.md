@@ -12,9 +12,8 @@ Sample files in `docs/qa/fixtures/shell/`:
 | `a-external-edit.md` (`# Alpha`, blank line, `external edit`, newline) | 23 | `b34d8a9bc652a12cfcf428cd547bcbe8437f781897e190fa3d12ed361686136d` |
 | `sibling-new.md` (`# Sibling`, newline) | 10 | `7cdd83743305f8fa21fd401124a707ca8d587c4668cb7ac17f56215e9442d35c` |
 | `docs/pasted-from-board.txt` (`pasted body`, newline; only for the paste check listed at the end) | 12 | `27c9ac4a60e497b9b3fc4fdaff0b9bf7dfa86e47b649e871b4fa9476c4651e27` |
-| `make-big.py` | 523 | `574d1f412ee7236d6b55ae2905cface93b11aa2b99bb0a3d6cc1e04f56110371` |
 
-The 5,000 sibling files and the self link are not stored. `make-big.py` makes them: `file-0000.md` to `file-4999.md`, each `# File n` and a newline (n not padded), 58,890 bytes together, and `loop`, a link to `big/` itself (Windows: a junction).
+The 5,000 sibling files and the self link are not stored. From `qa/go`, `go run ./cmd/fixtures big <folder>` makes them (the Go journey makes the same files itself): `file-0000.md` to `file-4999.md`, each `# File n` and a newline (n not padded), 58,890 bytes together, and `loop`, a link to `big/` itself (Windows: a junction).
 
 Setup: make the scratch folder inside your Home folder, so the sidebar's Home location holds it. If the terms are shown (`.rk-legal-gate`): click `.rk-legal-gate input[type="radio"][value="individual"]` and `.rk-legal-gate input[type="checkbox"]` until each is checked (up to three clicks each), wait up to 10 seconds for `.rk-legal-gate__agree:enabled`, click it, and wait up to 30 seconds until `[data-vr-content-plane]` is present and `.rk-legal-gate` is absent. Set the window to 1440 × 900 points (`set_viewport`). Commands are Cmd on Mac; Windows uses Ctrl where a key is named. When a step says a path "ends" with something, read the attribute with `dom` and read every `\` as `/`.
 
@@ -22,7 +21,7 @@ Setup: make the scratch folder inside your Home folder, so the sidebar's Home lo
 
 | Step | Do | Expected |
 |---|---|---|
-| 1 | In the scratch folder, copy the fixture `docs/` (`a.md`, `b.md`, `note.txt`, `big/target.md`). Run `python3 make-big.py <scratch>/docs/big`. | `docs/big/` holds 5,001 `.md` files (5,000 `file-` files and `target.md`) and the `loop` link. |
+| 1 | In the scratch folder, copy the fixture `docs/` (`a.md`, `b.md`, `note.txt`, `big/target.md`). From `qa/go`, run `go run ./cmd/fixtures big <scratch>/docs/big`. | `docs/big/` holds 5,001 `.md` files (5,000 `file-` files and `target.md`) and the `loop` link. |
 | 2 | Open `docs/big/target.md` with `right-ctl viewright open`. | Within 90 seconds the selected tab (`[data-vr-tab-path][aria-selected="true"]`) has a `data-vr-tab-path` ending `/target.md`. Within 60 seconds the text of `[data-vr-content-plane]` includes `Target`. |
 | 3 | Ten times, 0.3 seconds apart, send `dom` for `[data-vr-content-plane]` and time each call from the terminal. Note the longest time. | All ten answer, each within 2 seconds. |
 | 4 | Read the sidebar tree rows (`dom` with `all` on `aside [role="treeitem"]`). Wait up to 60 seconds. | At least one row is present. |
