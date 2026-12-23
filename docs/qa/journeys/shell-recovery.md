@@ -27,26 +27,26 @@ Blocked until a session can restart the app. On Windows, take away the user's re
 
 ## 3. Text in a startup error is shown, never run
 
-Blocked until a session can restart the app. The alert is a real window, so a tester must be at the screen; it closes itself after 2 minutes. Do this only inside a `right-ctl qa` session, which has set the real data aside. The database is `viewright.db` in the data folder of section 2. The trigger in it refuses the app's upgrade step, so the app reports the trigger's words.
+Blocked until a session can restart the app. The alert is a real window, so a tester must be at the screen; it closes itself after 2 minutes. Do this only inside a `right-ctl qa` session, which has set the real data aside. The database is `viewright.db` in the data folder of section 2. The trigger below refuses the app's upgrade step, so the app reports the trigger's own words.
 
 | Step | Do | Expected |
 |---|---|---|
 | 1 | Make sure `/tmp/vr-ran` does not exist (Windows: `%TEMP%\vr-ran`, and close every Calculator window). | Nothing there. |
-| 2 | Write `hostile.sql` as below and run `sqlite3 hostile.db < hostile.sql`. Then `sqlite3 hostile.db "INSERT INTO _migrations VALUES (1,1)"`. | The second command fails and prints the words of the trigger. |
-| 3 | Stop the app. Move `viewright.db`, `viewright.db-wal` and `viewright.db-shm` out of the data folder, copy `hostile.db` there as `viewright.db`, then start the app again in the same data. | An alert titled "ViewRight cannot start" shows the words as plain text, quote marks and `$(...)` included. |
+| 2 | With the app running, run `sqlite3 <data folder>/viewright.db < hostile.sql`. | No message. |
+| 3 | Restart the app in the same data. | An alert titled "ViewRight cannot start" shows the words of the trigger as plain text, quote marks and `$(...)` included. |
 | 4 | Leave the alert for 2 minutes. | It closes itself and the app has ended. |
 | 5 | Look for `/tmp/vr-ran` (Windows: `%TEMP%\vr-ran`, and a Calculator window). | Neither is there: nothing in the text ran. |
 
 `hostile.sql` for the Mac:
 
 ```sql
-CREATE TABLE _migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL);
+DELETE FROM _migrations;
 CREATE TRIGGER stop BEFORE INSERT ON _migrations BEGIN
   SELECT RAISE(ABORT, 'it failed" & (do shell script "touch /tmp/vr-ran") & "$(touch /tmp/vr-ran)');
 END;
 ```
 
-On Windows use these words in place of the Mac ones: `it failed"; New-Item $env:TEMP\vr-ran; "$(New-Item $env:TEMP\vr-ran)''; calc; ''` (each quote mark `'` is written twice inside the SQL text).
+On Windows put these words inside the SQL quotes instead: `it failed"; New-Item $env:TEMP\vr-ran; "$(New-Item $env:TEMP\vr-ran)''; calc; ''`.
 
 ## Not observable from outside
 
