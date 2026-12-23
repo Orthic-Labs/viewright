@@ -6,7 +6,7 @@ Purpose: give a Mac-specific agent the smallest complete packet for validating a
 
 ## Current State
 
-- Snapshot of 2026-08-24 (the source is now 0.1.166 per `package.json:3`; see `state.md` for later Mac builds). The local artifact at that time was ViewRight 0.1.99 universal DMG at
+- Snapshot of 2026-08-24 (the source is now 0.1.167 per `package.json:3`; see `state.md` for later Mac builds). The local artifact at that time was ViewRight 0.1.99 universal DMG at
   `/Volumes/D/claude/viewright/ViewRight_0.1.99_universal.dmg`, SHA-256
   `d084dd6e54bfe86a8338c669053ab5574b75498e5e71c1b73cc1f180d2a72492`. Apple accepted app & DMG
   notarization; both staples validate, Gatekeeper accepts them as Notarized Developer ID, hardening

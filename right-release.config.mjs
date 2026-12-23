@@ -1,5 +1,5 @@
 // Kept equal to package.json by scripts/check-release-truth.mjs.
-const version = "0.1.166";
+const version = "0.1.167";
 const macDmg = `ViewRight_${version}_universal.dmg`;
 // winPackage builds with an explicit --target (rightkit#345), so output lands under target/<triple>/release.
 const windowsRawExe = "src-tauri/target/x86_64-pc-windows-msvc/release/viewright.exe";

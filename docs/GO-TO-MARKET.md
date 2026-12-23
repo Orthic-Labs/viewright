@@ -1,6 +1,6 @@
 # Go To Market
 
-Updated: 2026-10-12 (pricing, platform, site-path and PDF scope reconciled against source 0.1.166; launch sequence and channel plan are unchanged from the 2026-06-28 draft)
+Updated: 2026-10-12 (pricing, platform, site-path and PDF scope reconciled against source 0.1.167; launch sequence and channel plan are unchanged from the 2026-06-28 draft)
 
 This is the operating GTM doc. It links to the durable docs:
 

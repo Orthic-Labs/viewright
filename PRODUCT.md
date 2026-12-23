@@ -1,6 +1,6 @@
 # ViewRight — Product, Moat & Marketing
 
-Last updated: 2026-10-12. Reconciled against source 0.1.166 (`package.json:3`). PDF claims refreshed 2026-09-29 against `docs/FEATURES.md` and the PDF/OCR source.
+Last updated: 2026-10-12. Reconciled against source 0.1.167 (`package.json:3`). PDF claims refreshed 2026-09-29 against `docs/FEATURES.md` and the PDF/OCR source.
 
 This revision grounds every claim in code. Each section tags its claims:
 
