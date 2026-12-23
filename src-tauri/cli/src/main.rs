@@ -37,17 +37,12 @@ fn dispatcher() -> Dispatcher {
 /// The exit code for a finished call: the shared runner answers 1 for every refusal, and the
 /// contract separates a refusal (2) from a result nobody knows (3).
 fn exit_code(runner: i32, printed: &[u8]) -> i32 {
-    if runner != 1 {
-        return runner;
-    }
-    let code = serde_json::from_slice::<Value>(printed)
-        .ok()
-        .and_then(|value| value["error"]["code"].as_str().map(str::to_string));
-    match code.as_deref() {
-        Some("bad_input" | "not_found" | "not_a_file" | "unsupported" | "locked") => 2,
-        Some("unreachable" | "unknown") => 3,
-        _ => 1,
-    }
+    rightkit_job_queue::exit_code_for(
+        runner,
+        printed,
+        &["bad_input", "not_found", "not_a_file", "unsupported", "locked"],
+        &["unreachable", "unknown"],
+    )
 }
 
 fn run(args: &[String], mut out: &mut dyn Write) -> std::io::Result<i32> {
