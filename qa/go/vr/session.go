@@ -4,6 +4,7 @@ package vr
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -35,7 +36,7 @@ type Options struct {
 
 // Session is one journey's app, scratch folder and evidence folder.
 type Session struct {
-	T        *testing.T
+	T        testing.TB
 	Dir      string  // scratch folder for the documents the journey opens
 	Evidence string  // screenshots, kept after the run
 	Width    float64 // what the page measures, which can be less than was asked for
@@ -295,4 +296,34 @@ func (s *Session) RepoFile(rel string) string {
 
 func hasSuffixPath(path, suffix string) bool {
 	return strings.HasSuffix(filepath.ToSlash(path), suffix)
+}
+
+// Refused runs step on this session and returns the words it failed with, or "" when it passed. The
+// journey itself goes on: this is how a journey proves that a check can fail.
+func (s *Session) Refused(step func(*Session)) string {
+	s.T.Helper()
+	caught := &refusal{TB: s.T}
+	inner := *s
+	inner.T = caught
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		step(&inner)
+	}()
+	<-done
+	return caught.words
+}
+
+// refusal keeps the first failure for the caller instead of failing the test with it.
+type refusal struct {
+	testing.TB
+	words string
+}
+
+func (r *refusal) Fatalf(format string, args ...any) { r.stop(fmt.Sprintf(format, args...)) }
+func (r *refusal) Fatal(args ...any)                 { r.stop(fmt.Sprintln(args...)) }
+
+func (r *refusal) stop(words string) {
+	r.words = "failed: " + words
+	runtime.Goexit()
 }

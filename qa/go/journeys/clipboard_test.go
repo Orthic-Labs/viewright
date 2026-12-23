@@ -11,7 +11,7 @@ import (
 // end puts the earlier text back; Save refuses a picture or a file before anything changes. A person
 // who copies something during the run would still lose it, so the journey fails as BLOCKED unless
 // VIEWRIGHT_QA_CLIPBOARD=1 says nobody is using the machine.
-func takeClipboard(t *testing.T) {
+func takeClipboard(t testing.TB) {
 	t.Helper()
 	if os.Getenv("VIEWRIGHT_QA_CLIPBOARD") != "1" {
 		t.Fatal("BLOCKED: replaces the real clipboard; set VIEWRIGHT_QA_CLIPBOARD=1 on a machine nobody is using")
@@ -28,7 +28,7 @@ func takeClipboard(t *testing.T) {
 }
 
 // clipboardWrite puts text on the system clipboard, after takeClipboard.
-func clipboardWrite(t *testing.T, text string) {
+func clipboardWrite(t testing.TB, text string) {
 	t.Helper()
 	if err := clipboard.Write(text); err != nil {
 		t.Fatal(err)
@@ -36,7 +36,7 @@ func clipboardWrite(t *testing.T, text string) {
 }
 
 // clipboardRead is the text on the system clipboard.
-func clipboardRead(t *testing.T) string {
+func clipboardRead(t testing.TB) string {
 	t.Helper()
 	text, err := clipboard.Read()
 	if err != nil {

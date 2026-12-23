@@ -1,7 +1,6 @@
 package journeys
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"slices"
@@ -25,8 +24,6 @@ const (
 	draftsToolbarMDMarker   = "VRQA-draft-4b1e07"
 	draftsToolbarTXTOrig    = "plain note text\n"
 	draftsToolbarTXTMarker  = "VRQA-restore-9d2c55"
-	draftsToolbarViewW      = 1440
-	draftsToolbarViewH      = 900
 )
 
 // draftsToolbarSlash is a page path with "/" separators.
@@ -146,10 +143,11 @@ func draftsToolbarTabOpen(s *vr.Session, suffix string) bool {
 	return false
 }
 
-// draftsToolbarInside says whether a box lies inside the 1440 x 900 window, with 1 point to spare.
-func draftsToolbarInside(b vr.Box) bool {
+// draftsToolbarInside says whether a box lies inside the window the page measures (s.Width, s.Height),
+// with 1 point to spare.
+func draftsToolbarInside(s *vr.Session, b vr.Box) bool {
 	return b.Width > 0 && b.Height > 0 && b.X >= 0 && b.Y >= 0 &&
-		b.X+b.Width <= draftsToolbarViewW+1 && b.Y+b.Height <= draftsToolbarViewH+1
+		b.X+b.Width <= s.Width+1 && b.Y+b.Height <= s.Height+1
 }
 
 // TestDirtyMarkdownTabAsksBeforeClosing: an edit marks the tab dirty without touching the file;
@@ -218,32 +216,15 @@ func TestClosePromptSaveWritesTheFile(t *testing.T) {
 	})
 }
 
-// draftsToolbarStored is the text of the unsaved draft the app keeps for path, "" without one.
-func draftsToolbarStored(s *vr.Session, path string) string {
-	s.T.Helper()
-	var entry struct {
-		Value string `json:"value"`
-	}
-	reply := s.Do("storage", map[string]any{"key": "vr.filedraft." + path})
-	if err := json.Unmarshal(reply, &entry); err != nil {
-		s.T.Fatalf("storage reply: %v: %s", err, reply)
-	}
-	if entry.Value == "" {
-		return ""
-	}
-	var draft struct {
-		Text string `json:"text"`
-	}
-	if err := json.Unmarshal([]byte(entry.Value), &draft); err != nil {
-		s.T.Fatalf("stored draft: %v: %s", err, entry.Value)
-	}
-	return draft.Text
-}
-
 // TestUnsavedTextEditIsRestoredAfterRelaunch: an unsaved edit to a text file is shown again, still
 // dirty, after the app is stopped and started again, while the file on disk stays the original.
 //
 // The Rust test's 3 s flush is kept as a 3 s Never on the edit.
+//
+// Not covered here, still in Rust: the draft stored under a key that starts with "vr.filedraft." and
+// ends with /docs/note.txt, holding the edit (missing door order: storage by key prefix). The door's
+// storage reads only keys the app names readable, and this key holds a file path, so no door order
+// can read it. The restore is checked on screen below.
 func TestUnsavedTextEditIsRestoredAfterRelaunch(t *testing.T) {
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {
 		path := draftsToolbarStart(s, "note.txt", draftsToolbarTXTOrig)
@@ -252,10 +233,6 @@ func TestUnsavedTextEditIsRestoredAfterRelaunch(t *testing.T) {
 		})
 		draftsToolbarTypeAtEnd(s, draftsToolbarTXTMarker)
 		s.WaitFor(draftsToolbarDirty, "present", 30*time.Second)
-		// The draft is written after a short pause; its key is the file's path.
-		s.Eventually("draft stored for note.txt", 30*time.Second, func() bool {
-			return strings.Contains(draftsToolbarStored(s, path), draftsToolbarTXTMarker)
-		})
 		s.Never("the unsaved edit is lost or saved before the app stops", 3*time.Second, func() bool {
 			return !s.Exists(draftsToolbarDirty) || !strings.Contains(draftsToolbarText(s), draftsToolbarTXTMarker)
 		})
@@ -310,9 +287,6 @@ func draftsToolbarOpenPopover(s *vr.Session, name string) {
 
 // TestToolbarPopoversOpenInTheViewportAndCloseWithEscape: every enabled popover trigger of the
 // document bar opens a panel fully inside the window, and Escape closes it.
-//
-// Not covered here, still in Rust: the scroll of each trigger into view before its click. The door
-// clicks where a trigger is; a trigger outside the window misses and fails the journey.
 func TestToolbarPopoversOpenInTheViewportAndCloseWithEscape(t *testing.T) {
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {
 		draftsToolbarStart(s, "draft.md", draftsToolbarMDOriginal)
@@ -331,10 +305,10 @@ func TestToolbarPopoversOpenInTheViewportAndCloseWithEscape(t *testing.T) {
 			draftsToolbarOpenPopover(s, name)
 			s.Never(name+": popover outside the viewport", 400*time.Millisecond, func() bool {
 				m, ok := s.Look(draftsToolbarPopover)
-				return ok && !draftsToolbarInside(m.Box)
+				return ok && !draftsToolbarInside(s, m.Box)
 			})
 			m, ok := s.Look(draftsToolbarPopover)
-			s.Require(ok && draftsToolbarInside(m.Box), "%s: popover inside the viewport: %+v", name, m.Box)
+			s.Require(ok && draftsToolbarInside(s, m.Box), "%s: popover inside the viewport: %+v", name, m.Box)
 
 			closed := false
 			for range 3 {

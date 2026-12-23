@@ -16,7 +16,6 @@ const (
 	sidebarTabsTabScope = `[role="tablist"] [data-vr-tab-path]`
 	sidebarTabsPane     = `[data-vr-pane-state="active"]`
 	sidebarTabsClose    = `[role="tablist"] [data-vr-tab-path] [data-vr-tab-action]`
-	sidebarTabsWidth    = 1440
 )
 
 // sidebarTabsFile is one fixture of the folder, with the only text that file holds.
@@ -140,6 +139,7 @@ func sidebarTabsStart(s *vr.Session) {
 		s.Write("docs/"+f.name, []byte(sidebarTabsSource(f)))
 	}
 	s.OpenFile(filepath.Join(s.Dir, "docs", "a.md"))
+	shellExpandSidebar(s)
 }
 
 // sidebarTabsOpenAll opens b.md and c.md from the sidebar and waits for the three tabs.
@@ -158,7 +158,7 @@ func sidebarTabsBox(s *vr.Session, name string) vr.Box {
 	s.Eventually("tab "+name+" is inside the window", 20*time.Second, func() bool {
 		m, ok := s.Look(loc)
 		box = m.Box
-		return ok && m.Visible && box.Width > 0 && box.Height > 0 && box.X >= 0 && box.X+box.Width <= sidebarTabsWidth
+		return ok && m.Visible && box.Width > 0 && box.Height > 0 && box.X >= 0 && box.X+box.Width <= s.Width
 	})
 	return box
 }

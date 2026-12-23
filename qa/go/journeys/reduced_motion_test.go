@@ -153,6 +153,18 @@ func TestReducedMotionSettingAppliesAndPersists(t *testing.T) {
 			return s.Exists(reducedMotionDoc)
 		})
 
+		// The owner's copy may hold a Motion choice. The baseline has no stored choice, so the choice goes
+		// back to System first, as a person does in Settings.
+		if reducedMotionStored(s) != "" {
+			reducedMotionOpenEditor(s)
+			reducedMotionClickButton(s, reducedMotionSettings, "system")
+			s.Eventually("motion system committed", 30*time.Second, func() bool {
+				stored := reducedMotionStored(s)
+				return stored == "" || stored == "system"
+			})
+			reducedMotionCloseSettings(s)
+		}
+
 		s.Eventually("baseline chrome transition at its own timing", 20*time.Second, func() bool {
 			return reducedMotionFull(s)
 		})

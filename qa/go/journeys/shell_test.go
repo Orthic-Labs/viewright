@@ -61,6 +61,19 @@ func shellFind(s *vr.Session, scope, attr, suffix string) vr.Locator {
 	return loc
 }
 
+// shellExpandSidebar shows the sidebar when the owner's copy left it collapsed, as a person does. The
+// journeys below start from an expanded sidebar, as the Rust journeys do on a fresh home.
+func shellExpandSidebar(s *vr.Session) {
+	s.T.Helper()
+	s.Eventually("the sidebar is shown, expanded or as the rail", 20*time.Second, func() bool {
+		return s.Exists(shellRail) || s.Exists(shellExpanded)
+	})
+	if !s.Exists(shellRail) {
+		return
+	}
+	s.ClickUntil("Show sidebar button", shellShowSide, 8*time.Second, func() bool { return s.Exists(shellExpanded) })
+}
+
 // shellActiveEnds says whether the selected tab's path ends with suffix.
 func shellActiveEnds(s *vr.Session, suffix string) bool {
 	return strings.HasSuffix(shellSlash(s.Attr(vr.ActiveTab, "data-vr-tab-path")), suffix)
@@ -131,6 +144,7 @@ func shellTrafficLights(s *vr.Session) {
 			s.T.Fatalf("buttons have no size, so the hidden window is not laid out: %+v", base)
 		}
 	}
+	shellExpandSidebar(s)
 	s.ClickUntil("Collapse sidebar button", shellCollapse, 8*time.Second, func() bool { return s.Exists(shellRail) })
 	s.WaitFor(shellLeadSpacer, "present", 10*time.Second)
 	s.Eventually("window buttons stay in place when the sidebar collapses", 10*time.Second, func() bool {
@@ -214,6 +228,7 @@ func TestShellStaysResponsiveAndDrivesSidebarAndTabs(t *testing.T) {
 		}
 		t.Logf("max answer %v over %d probes", slowest, shellProbes)
 
+		shellExpandSidebar(s)
 		s.Eventually("sidebar tree rows exist", 60*time.Second, func() bool {
 			return s.Count(shellTreeScope) > 0
 		})

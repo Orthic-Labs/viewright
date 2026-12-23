@@ -21,6 +21,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/bogusyogi/viewright/qa/go/vr"
 )
@@ -105,18 +106,27 @@ func formatsCMText(s *vr.Session) string {
 	return strings.Join(lines, "\n")
 }
 
+// formatsCaretAtEnd says whether the source editor holds a collapsed caret, focused, at the end of its
+// text: Offset counts characters from the start of the editor's text, so it equals the text's length.
+func formatsCaretAtEnd(s *vr.Session) bool {
+	m, ok := s.Look(formatsCM)
+	c := s.CaretIn(formatsCM)
+	return ok && c.Focused && c.Inside && c.Collapsed != nil && *c.Collapsed && c.Offset != nil && *c.Offset == utf8.RuneCountInString(m.Text)
+}
+
 // formatsTypeMarkerAtEnd puts the caret at the end of the source document by a click on its last
 // line, types marker and waits until the editor shows it.
 func formatsTypeMarkerAtEnd(s *vr.Session, what, marker string) {
 	s.T.Helper()
 	s.StartEditing()
 	s.Eventually(what+": source editor mounted", 30*time.Second, func() bool { return s.Exists(formatsCM) })
-	lines := s.Count(formatsCMLines)
-	s.Require(lines > 0, "%s: caret at end of document: the editor has no line", what)
-	s.Click(vr.Locator{Selector: formatsCMLines, Nth: lines - 1})
-	s.Eventually(what+": caret at end of document", 15*time.Second, func() bool {
-		c := s.CaretIn(formatsCM)
-		return c.Focused && c.Inside
+	var lines int
+	s.Eventually(what+": source editor has lines", 30*time.Second, func() bool {
+		lines = s.Count(formatsCMLines)
+		return lines > 0
+	})
+	s.ClickUntil(what+": caret at end of document", vr.Locator{Selector: formatsCMLines, Nth: lines - 1}, 8*time.Second, func() bool {
+		return formatsCaretAtEnd(s)
 	})
 	s.Type(marker)
 	s.Eventually(what+": editor shows marker", 15*time.Second, func() bool {
@@ -252,7 +262,8 @@ func TestFormatsOpenEditAndSaveInTheRealApp(t *testing.T) {
 		s.Click(paragraph)
 		s.Key("end")
 		s.Eventually("docx: caret at end of paragraph", 30*time.Second, func() bool {
-			return s.CaretIn(formatsDocxEditable).Inside
+			c := s.CaretIn(formatsDocxEditable)
+			return c.Inside && c.Collapsed != nil && *c.Collapsed && c.Offset != nil && *c.Offset == len(formatsDocxText)
 		})
 		s.Type(" DOCXSAVED")
 		s.Eventually("docx: editor shows marker", 15*time.Second, func() bool {

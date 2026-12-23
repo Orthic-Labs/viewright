@@ -14,7 +14,6 @@ const (
 	pdfOutlineDoc       = "outline-two-page.pdf"
 	pdfOutlineButton    = `button[aria-label="Outline bookmarks"]`
 	pdfOutlinePageField = `input[aria-label="Page number"]`
-	pdfOutlineWindowH   = 900
 )
 
 func pdfOutlineEntry(title string) string {
@@ -27,18 +26,14 @@ func pdfOutlinePage(s *vr.Session) string {
 }
 
 // pdfOutlineVisible says whether page slot n has a height and sits in the upper half of the window
-// and below its top edge. The window height stands in for the page's inner height.
+// and below its top edge, in the window height the page measures (s.Height).
 func pdfOutlineVisible(s *vr.Session, n int) bool {
 	m, ok := s.Look(fmt.Sprintf(`[data-page="%d"]`, n))
-	return ok && m.Box.Height > 0 && m.Box.Y < pdfOutlineWindowH/2 && m.Box.Y+m.Box.Height > 0
+	return ok && m.Box.Height > 0 && m.Box.Y < s.Height/2 && m.Box.Y+m.Box.Height > 0
 }
 
 // TestPDFOutlineEntriesNavigateToTheirPages is pdf_outline_entries_navigate_to_their_pages: Chapter Two
 // shows page 2, Chapter One shows page 1, and the PDF on disk is unchanged for a second after navigation.
-//
-// Not covered here, still in Rust: the Rust test scrolls each outline entry into view by script before
-// it clicks; this port clicks where the door reports the entry, so an entry outside the panel's
-// visible part fails the click rather than being scrolled to.
 func TestPDFOutlineEntriesNavigateToTheirPages(t *testing.T) {
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {
 		doc := s.Copy(pdfOutlineFixture, pdfOutlineDoc)

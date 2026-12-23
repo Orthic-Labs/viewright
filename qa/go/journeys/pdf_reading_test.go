@@ -60,9 +60,9 @@ func pdfReadingOrientation(s *vr.Session) string {
 }
 
 // pdfReadingOnPage says whether a window point is on page 1, clear of the top bar and the bottom edge.
-// The page's own inner height is not readable, so the window height the journey set stands in for it.
-func pdfReadingOnPage(slot vr.Box, x, y float64) bool {
-	return x > slot.X+4 && x < slot.X+slot.Width-4 && y > 120 && y < pdfReadingWindowHeight-70
+// The window height is the one the page measures (s.Height), which the system may have clamped.
+func pdfReadingOnPage(s *vr.Session, slot vr.Box, x, y float64) bool {
+	return x > slot.X+4 && x < slot.X+slot.Width-4 && y > 120 && y < s.Height-70
 }
 
 func pdfReadingLetter(c byte) bool {
@@ -120,7 +120,7 @@ func pdfReadingReplaceLine(s *vr.Session, candidates []pdfReadingCandidate, slot
 			break
 		}
 		x, y := vr.PDFPageToWindow(slot, vr.PDFLetter, c.line.X+c.line.W/2, c.line.Y+c.line.H/2)
-		if !pdfReadingOnPage(slot, x, y) {
+		if !pdfReadingOnPage(s, slot, x, y) {
 			continue
 		}
 		s.ClickAt(x, y, 1)
@@ -227,7 +227,7 @@ func TestPDFLastPageIsRestoredAfterReopen(t *testing.T) {
 // width in the same font. If the app refuses that text, the journey fails at the commit step.
 //
 // Not covered here, still in Rust: the app log has no line that mentions history with null or error
-// (ctl.log_tail). The page's own page-rotation precondition (graph.rotation == 0) is not read.
+// (ctl.log_tail).
 func TestPDFUndoAndRedoAfterZoomChanges(t *testing.T) {
 	vr.Run(t, vr.Options{Height: pdfReadingWindowHeight}, func(s *vr.Session) {
 		doc := s.Copy(pdfReadingFixture, pdfReadingDoc)
