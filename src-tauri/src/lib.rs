@@ -516,3 +516,102 @@ fn run_with(extension: &dyn startup::StartupExtension) {
             logs::record_detail("startup_build_fatal", rightkit_logs::Level::Error, &msg);
         });
 }
+
+#[cfg(test)]
+mod nav_policy_tests {
+    use super::nav_policy;
+    use rightkit_tauri_shell::nav::NavDecision;
+    use tauri::Url;
+
+    fn decide(url: &str) -> NavDecision {
+        nav_policy().decide(&Url::parse(url).expect("test url"))
+    }
+
+    #[test]
+    fn broker_links_from_the_html_preview_open_externally_and_never_navigate() {
+        assert_eq!(
+            decide("https://open.viewright.invalid/?target=https%3A%2F%2Fexample.com%2Fa"),
+            NavDecision::External {
+                url: "https://example.com/a".to_string()
+            }
+        );
+        assert_eq!(
+            decide("https://open.viewright.invalid/?target=mailto%3Aa%40example.com"),
+            NavDecision::External {
+                url: "mailto:a@example.com".to_string()
+            }
+        );
+        assert_eq!(
+            decide("https://open.viewright.invalid/?target=javascript%3Aalert(1)"),
+            NavDecision::Block
+        );
+        assert_eq!(
+            decide("https://open.viewright.invalid/?target=file%3A%2F%2F%2Fc%3A%2Fx"),
+            NavDecision::Block
+        );
+        assert_eq!(
+            decide("https://open.viewright.invalid/"),
+            NavDecision::Block
+        );
+    }
+
+    #[test]
+    fn the_preview_origin_and_the_app_bundle_load_in_place() {
+        assert_eq!(
+            decide("http://viewright-preview.localhost/token"),
+            NavDecision::Allow
+        );
+        assert_eq!(
+            decide("http://tauri.localhost/index.html"),
+            NavDecision::Allow
+        );
+        assert_eq!(decide("tauri://localhost/index.html"), NavDecision::Allow);
+    }
+
+    #[test]
+    fn other_web_links_leave_for_the_system_handler_and_other_schemes_are_refused() {
+        assert_eq!(
+            decide("https://example.com/page"),
+            NavDecision::External {
+                url: "https://example.com/page".to_string()
+            }
+        );
+        assert_eq!(decide("file:///c:/secret.txt"), NavDecision::Block);
+        assert_eq!(decide("javascript:alert(1)"), NavDecision::Block);
+    }
+}
+
+/// The main window ships no inline script and every preview is served under its own policy, so the
+/// app's own policy never needs `'unsafe-inline'` for scripts.
+#[cfg(test)]
+mod base_csp_tests {
+    fn directive(csp: &str, name: &str) -> Vec<String> {
+        csp.split(';')
+            .map(|part| part.split_whitespace())
+            .find_map(|mut words| {
+                (words.next() == Some(name)).then(|| words.map(str::to_owned).collect())
+            })
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn the_main_window_runs_only_its_own_scripts_and_can_frame_previews() {
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json");
+        let security = &conf["app"]["security"];
+        let csp = security["csp"].as_str().expect("a policy");
+        assert_eq!(
+            directive(csp, "script-src"),
+            ["'self'", "'wasm-unsafe-eval'"]
+        );
+        assert!(directive(csp, "style-src").contains(&"'unsafe-inline'".to_string()));
+        let frames = directive(csp, "frame-src");
+        assert!(frames.contains(&"viewright-preview:".to_string()));
+        assert!(frames.contains(&"http://viewright-preview.localhost".to_string()));
+        // Tauri must not rewrite these two: a nonce would switch 'unsafe-inline' off for styles.
+        let kept = security["dangerousDisableAssetCspModification"]
+            .as_array()
+            .expect("a list");
+        assert!(kept.contains(&"script-src".into()) && kept.contains(&"style-src".into()));
+    }
+}

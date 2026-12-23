@@ -58,3 +58,42 @@ pub(crate) fn spec(bundle_id: &str) -> AssociationSpec {
         windows_app_name: None,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const EXPECTED_FORMATS: [&str; 7] = ["md", "mdx", "txt", "pdf", "html", "docx", "image"];
+
+    #[test]
+    fn spec_covers_every_format_and_passes_the_shell_validation() {
+        let validated = rightkit_tauri_shell::associations::validate_spec(&spec("app.viewright"))
+            .expect("the shell accepts the spec");
+        let mut ids: Vec<&str> = validated.groups.iter().map(|g| g.id.as_str()).collect();
+        ids.sort_unstable();
+        let mut expected = EXPECTED_FORMATS;
+        expected.sort_unstable();
+        assert_eq!(ids, expected);
+        for group in &validated.groups {
+            assert!(
+                group.windows_prog_id.is_some(),
+                "format {} has no Windows ProgID",
+                group.id
+            );
+            assert!(!group.extensions.is_empty(), "{}", group.id);
+        }
+    }
+
+    #[test]
+    fn markdown_group_carries_both_markdown_utis_and_mdx_its_own() {
+        let spec = spec("app.viewright");
+        let md = spec.groups.iter().find(|g| g.id == "md").unwrap();
+        assert_eq!(
+            md.utis,
+            vec!["net.daringfireball.markdown", "io.typora.markdown"]
+        );
+        assert!(md.extensions.iter().any(|e| e == "md"));
+        let mdx = spec.groups.iter().find(|g| g.id == "mdx").unwrap();
+        assert_eq!(mdx.utis, vec!["app.viewright.mdx"]);
+    }
+}

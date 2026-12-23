@@ -121,3 +121,27 @@ pub fn install(window: &tauri::WebviewWindow, app: tauri::AppHandle) {
     }
     route_new_windows_to_tabs(window, app);
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn preview_origins_are_editable_and_lookalikes_are_ordinary_web_pages() {
+        for frame in [
+            "about:srcdoc",
+            "viewright-preview://localhost/abc",
+            "http://viewright-preview.localhost/abc",
+            "https://viewright-preview.localhost/abc",
+        ] {
+            assert_eq!(classify(frame), FrameKind::Editable, "{frame}");
+        }
+        assert_eq!(classify("https://example.com/page"), FrameKind::Web);
+        assert_eq!(
+            classify("http://viewright-preview.localhost.evil.test/abc"),
+            FrameKind::Web
+        );
+        assert_eq!(classify(""), FrameKind::Other);
+        assert_eq!(classify("tauri://localhost/index.html"), FrameKind::Other);
+    }
+}

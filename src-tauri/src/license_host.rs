@@ -162,3 +162,31 @@ pub fn register(builder: HostServicesBuilder, app: &tauri::AppHandle) -> HostSer
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_update_check_asks_for_viewright_on_this_platform_over_https() {
+        assert!(update_auth_config().is_ok());
+        assert!(TauriUpdateConfig::suite(APP_KEY, UPDATE_TIMEOUT).is_ok());
+        let status = update_policy()
+            .expect("policy")
+            .release_status_url
+            .expect("release status url");
+        assert_eq!(status.scheme(), "https");
+        assert!(status.path().ends_with("/viewright/releases/status.json"));
+        let platform = if cfg!(target_os = "macos") {
+            "darwin"
+        } else if cfg!(target_os = "linux") {
+            "linux"
+        } else {
+            "windows"
+        };
+        assert_eq!(
+            status.query(),
+            Some(format!("platform={platform}").as_str())
+        );
+    }
+}

@@ -181,3 +181,51 @@ pub async fn read_relative_script(
     .await
     .map_err(|e| ViewRightError::Other(e.to_string()))?
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+    use std::sync::Arc;
+
+    #[test]
+    fn a_chosen_site_root_must_hold_the_open_document() {
+        let dir =
+            std::env::temp_dir().join(format!("viewright-chosen-root-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("site")).unwrap();
+        std::fs::create_dir_all(dir.join("other")).unwrap();
+        let root = std::fs::canonicalize(&dir).unwrap();
+        let site = root.join("site");
+        let doc = site.join("a.html");
+        std::fs::write(&doc, b"x").unwrap();
+        let doc_path = doc.to_string_lossy().to_string();
+        let broker = PathBroker::shared(Arc::new(
+            rightkit_tauri_shell::broker::PathBroker::with_app_name("ViewRight"),
+        ));
+
+        assert!(
+            grant_chosen_site_root(&broker, &doc_path, &site).is_err(),
+            "a document that is not open grants nothing"
+        );
+        broker.grant_existing_file_path(&doc).unwrap();
+
+        for chosen in [&site, &root] {
+            let granted = grant_chosen_site_root(&broker, &doc_path, chosen).unwrap();
+            assert_eq!(granted.root, path_broker::path_to_string(chosen));
+        }
+        for refused in [
+            root.join("other").as_path(),
+            doc.as_path(),
+            site.join("missing").as_path(),
+            Path::new("/"),
+        ] {
+            assert!(
+                grant_chosen_site_root(&broker, &doc_path, refused).is_err(),
+                "{}",
+                refused.display()
+            );
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
