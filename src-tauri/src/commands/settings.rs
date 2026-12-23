@@ -8,7 +8,7 @@
 
 use std::sync::OnceLock;
 
-use rightkit_document_workspace::settings::{SettingsStore, SETTINGS_KEY};
+use rightkit_document_workspace::settings::SettingsStore;
 use rightkit_document_workspace::WorkspaceError as ViewRightError;
 use serde_json::Value;
 
@@ -38,58 +38,22 @@ pub(crate) fn startup_diagnostics_enabled() -> bool {
 /// The older stored settings object (read only), for the one-time settings import and the one-time
 /// legal receipt import.
 pub(crate) fn stored_settings() -> Option<serde_json::Map<String, Value>> {
-    settings_from(store())
-}
-
-/// The settings object `store` holds under [`SETTINGS_KEY`]. `Ok(None)` when nothing is stored or the
-/// stored text is not a JSON object (nothing to import); `Err` when the document could not be read
-/// (a lock or I/O error), which must not be mistaken for "nothing to import".
-pub(crate) fn read_settings_from(
-    store: &SettingsStore,
-) -> Result<Option<serde_json::Map<String, Value>>, String> {
-    let got = store
-        .get(SETTINGS_KEY, None)
-        .map_err(|error| error.to_string())?;
-    Ok(match got {
-        Value::String(raw) => match serde_json::from_str(&raw) {
-            Ok(Value::Object(map)) => Some(map),
-            _ => None,
-        },
-        _ => None,
-    })
-}
-
-/// The settings object `store` holds under [`SETTINGS_KEY`]: `None` when nothing is stored, the
-/// document cannot be read, or it is not a JSON object.
-pub(crate) fn settings_from(store: &SettingsStore) -> Option<serde_json::Map<String, Value>> {
-    read_settings_from(store).ok().flatten()
+    store().stored_object().ok().flatten()
 }
 
 /// The older settings document, telling an unreadable one (`Err`) from an empty one (`Ok(None)`).
 pub(crate) fn read_settings() -> Result<Option<serde_json::Map<String, Value>>, String> {
-    read_settings_from(store())
+    store().stored_object()
 }
 
 /// The settings document is served by the shell's `rightkit_settings_*` commands; these two commands
 /// are the explorer record only, so the older document can no longer be reached (or rewritten) here.
-fn refuse_settings_key(key: &str) -> Result<(), ViewRightError> {
-    if key == SETTINGS_KEY {
-        return Err(ViewRightError::Other(
-            "the settings document is served by the rightkit_settings commands".into(),
-        ));
-    }
-    Ok(())
-}
-
 #[tauri::command]
 pub async fn settings_get(key: String) -> Result<Value, ViewRightError> {
-    refuse_settings_key(&key)?;
-    blocking(move || store().get(&key, None)).await
+    blocking(move || store().explorer_get(&key)).await
 }
 
 #[tauri::command]
 pub async fn settings_set(key: String, value: String) -> Result<Value, ViewRightError> {
-    refuse_settings_key(&key)?;
-    let write = blocking(move || store().set(&key, &value, None, None)).await?;
-    Ok(write.answer)
+    blocking(move || store().explorer_set(&key, &value)).await
 }
