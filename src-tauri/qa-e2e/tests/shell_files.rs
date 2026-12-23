@@ -35,12 +35,8 @@ const FAIL: Fail = Fail {
     state_js: Some(
         r#"return JSON.stringify({tabs: [...document.querySelectorAll('[data-vr-tab-path]')].map(t => t.getAttribute('data-vr-tab-path') + (t.getAttribute('aria-selected') === 'true' ? ' (active)' : '')), dirty: !!document.querySelector('[data-vr-tab-path][aria-selected="true"] [data-vr-tab-dirty-indicator]'), alerts: [...document.querySelectorAll('[role="alert"],[role="dialog"],[role="alertdialog"]')].map(a => (a.getAttribute('aria-label') ?? a.textContent ?? '').trim().slice(0, 120))})"#,
     ),
+    visual_env: VISUAL_ENV,
 };
-
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    FAIL.fail(ctl, ws, sc, what, detail)
-}
-
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
 } else {
@@ -118,7 +114,7 @@ fn type_marker_at_end(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str
         &format!("return !!document.querySelector('{CM_CONTENT}')"),
         Duration::from_secs(30),
     )
-    .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("{what}: source editor mounted"), &e.0));
+    .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("{what}: source editor mounted"), &e.0));
     let caret = format!(
         "return (() => {{ const c = document.querySelector('{CM_CONTENT}'); if (!c) return false; c.focus(); \
          const lines = c.querySelectorAll('.cm-line'); const last = lines[lines.length - 1]; if (!last) return false; \
@@ -130,7 +126,7 @@ fn type_marker_at_end(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str
     // The editor can re-render while it settles, so set the caret until it reports focus and selection.
     ctl.wait_eval(&caret, Duration::from_secs(15))
         .unwrap_or_else(|e| {
-            fail(
+            FAIL.fail(
                 ctl,
                 ws,
                 sc,
@@ -139,12 +135,12 @@ fn type_marker_at_end(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str
             )
         });
     ctl.type_text(marker)
-        .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("{what}: type marker"), &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("{what}: type marker"), &e.0));
     ctl.wait_eval(
         &format!("return ({CM_TEXT}).includes({})", json!(marker)),
         Duration::from_secs(15),
     )
-    .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("{what}: editor shows marker"), &e.0));
+    .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("{what}: editor shows marker"), &e.0));
 }
 
 fn refused_text_save(h: &Harness) {
@@ -164,7 +160,7 @@ fn refused_text_save(h: &Harness) {
                 &active_tab_ends_with("/docs/keep.md"),
                 Duration::from_secs(90),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "keep.md tab selected", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "keep.md tab selected", &e.0));
             ctl.click_until(
                 RAW_SOURCE_BUTTON,
                 &format!(
@@ -173,18 +169,18 @@ fn refused_text_save(h: &Harness) {
                 3,
                 Duration::from_secs(8),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Show raw Markdown source", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Show raw Markdown source", &e.0));
             ctl.wait_eval(
                 &format!("return ({CM_TEXT}).includes('first paragraph')"),
                 Duration::from_secs(30),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "source editor shows the file text", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "source editor shows the file text", &e.0));
             type_marker_at_end(&ctl, &ws, sc, "keep.md", MARKER);
 
             // Refuse the write, then save with the platform shortcut.
             let lock = WriteLock::engage(&file);
             ctl.key(&format!("{MOD}+s"))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "save shortcut", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "save shortcut", &e.0));
             ctl.wait_eval(
                 &format!(
                     "return !!document.querySelector({})",
@@ -193,7 +189,7 @@ fn refused_text_save(h: &Harness) {
                 Duration::from_secs(30),
             )
             .unwrap_or_else(|e| {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -208,9 +204,9 @@ fn refused_text_save(h: &Harness) {
                     "return ({CM_TEXT}).includes({})",
                     json!(MARKER)
                 ))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "read the editor after the refused save", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "read the editor after the refused save", &e.0));
             if kept != json!(true) {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -220,7 +216,7 @@ fn refused_text_save(h: &Harness) {
             }
             ctl.wait_eval(&format!("return {DIRTY}"), Duration::from_secs(10))
                 .unwrap_or_else(|e| {
-                    fail(
+                    FAIL.fail(
                         &ctl,
                         &ws,
                         sc,
@@ -232,7 +228,7 @@ fn refused_text_save(h: &Harness) {
             // The previous file is still there, byte for byte.
             let on_disk = std::fs::read(&file).expect("read keep.md after the refused save");
             if on_disk.as_slice() != ORIGINAL.as_bytes() {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -243,10 +239,10 @@ fn refused_text_save(h: &Harness) {
 
             // Dismiss the notice, make the file writable again and save: the same save reaches disk.
             ctl.click_selector(CLOSE_ERROR)
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "close the error notice", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "close the error notice", &e.0));
             drop(lock);
             ctl.key(&format!("{MOD}+s"))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "save shortcut after unlock", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "save shortcut after unlock", &e.0));
             let deadline = Instant::now() + Duration::from_secs(60);
             loop {
                 if let Ok(text) = std::fs::read_to_string(&file) {
@@ -255,7 +251,7 @@ fn refused_text_save(h: &Harness) {
                     }
                 }
                 if Instant::now() > deadline {
-                    fail(
+                    FAIL.fail(
                         &ctl,
                         &ws,
                         sc,

@@ -28,12 +28,8 @@ const FAIL: Fail = Fail {
     state_js: Some(
         r#"return JSON.stringify({sidebar: document.querySelectorAll('aside').length, toolbar: document.querySelectorAll('.vr-chrome').length, tabs: document.querySelectorAll('[role="tablist"]').length, docBar: document.querySelectorAll('[data-vr-doc-bar]').length, statusBar: document.querySelectorAll('[data-vr-doc-status-bar]').length, doc: !!document.querySelector('[data-vr-pane-state="active"] .vr-pm-markdown-doc'), alerts: [...document.querySelectorAll('[role="alert"]')].map(a => a.textContent.slice(0, 160))})"#,
     ),
+    visual_env: VISUAL_ENV,
 };
-
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    FAIL.fail(ctl, ws, sc, what, detail)
-}
-
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
 } else {
@@ -64,12 +60,12 @@ fn chrome_js(shown: bool) -> String {
 fn press_until(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, key: &str, done: &str) {
     for _ in 0..3 {
         ctl.key(key)
-            .unwrap_or_else(|e| fail(ctl, ws, sc, what, &e.0));
+            .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, what, &e.0));
         if ctl.wait_eval(done, Duration::from_secs(6)).is_ok() {
             return;
         }
     }
-    fail(ctl, ws, sc, what, "state never reached after three presses");
+    FAIL.fail(ctl, ws, sc, what, "state never reached after three presses");
 }
 
 fn distraction_free(h: &Harness) {
@@ -86,22 +82,22 @@ fn distraction_free(h: &Harness) {
 
             let mut ctl = qa_launch(&FAIL, &ws, sc, &a_path);
             ctl.wait_eval(&active_tab_ends_with("/docs/a.md"), Duration::from_secs(90))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "a.md tab selected", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "a.md tab selected", &e.0));
             ctl.wait_eval(&chrome_js(true), Duration::from_secs(60))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "sidebar, toolbar, tabs and document bar shown before the mode", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "sidebar, toolbar, tabs and document bar shown before the mode", &e.0));
 
             let hide = format!("{MOD}+shift+f");
             press_until(&ctl, &ws, sc, "distraction-free shortcut hides the chrome", &hide, &chrome_js(false));
             ctl.wait_eval(&chrome_js(false), Duration::from_secs(5))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "chrome stays hidden with the document text shown", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "chrome stays hidden with the document text shown", &e.0));
 
             press_until(&ctl, &ws, sc, "Escape restores the chrome", "escape", &chrome_js(true));
             ctl.wait_eval(&chrome_js(true), Duration::from_secs(5))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "chrome restored with the document text shown", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "chrome restored with the document text shown", &e.0));
 
             let bytes = std::fs::read(Path::new(&a_path)).expect("re-read a.md");
             if bytes != SOURCE.as_bytes() {
-                fail(&ctl, &ws, sc, "a.md bytes unchanged", &format!("{} bytes on disk differ", bytes.len()));
+                FAIL.fail(&ctl, &ws, sc, "a.md bytes unchanged", &format!("{} bytes on disk differ", bytes.len()));
             }
             let _ = ctl.stop();
         },

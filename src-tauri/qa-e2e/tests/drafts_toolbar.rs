@@ -41,12 +41,8 @@ const FAIL: Fail = Fail {
     state_js: Some(
         r#"return JSON.stringify({tabs: [...document.querySelectorAll('[data-vr-tab-path]')].map(t => t.getAttribute('data-vr-tab-path') + (t.getAttribute('aria-selected') === 'true' ? ' (active)' : '')), dirty: !!document.querySelector('[data-vr-tab-dirty-indicator]'), dialog: document.querySelector('[role="alertdialog"]')?.getAttribute('aria-label') ?? null, popover: !!document.querySelector('[role="menu"], #vr-aa-popover'), drafts: Object.keys(localStorage).filter(k => k.startsWith('vr.filedraft.')), cmLines: document.querySelectorAll('[data-vr-pane-state="active"] .cm-line').length, alerts: [...document.querySelectorAll('[role="alert"]')].map(a => a.textContent.slice(0, 160))})"#,
     ),
+    visual_env: VISUAL_ENV,
 };
-
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    FAIL.fail(ctl, ws, sc, what, detail)
-}
-
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
 } else {
@@ -83,7 +79,7 @@ fn start(sc: &Scenario, name: &str, source: &str) -> (QaWorkspace, std::path::Pa
         &active_tab_ends_with(&format!("/docs/{name}")),
         Duration::from_secs(90),
     )
-    .unwrap_or_else(|e| fail(&ctl, &ws, sc, &format!("{name} tab selected"), &e.0));
+    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, &format!("{name} tab selected"), &e.0));
     (ws, path, ctl)
 }
 
@@ -98,7 +94,7 @@ fn show_markdown_source(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
         3,
         Duration::from_secs(8),
     )
-    .unwrap_or_else(|e| fail(ctl, ws, sc, "Show raw Markdown source", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "Show raw Markdown source", &e.0));
 }
 
 /// Puts the caret at the very end of the active CodeMirror document by setting the DOM selection (a
@@ -109,7 +105,7 @@ fn type_marker_at_end(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, marker: &s
         &format!("return !!document.querySelector('{CM_CONTENT}')"),
         Duration::from_secs(30),
     )
-    .unwrap_or_else(|e| fail(ctl, ws, sc, "source editor mounted", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "source editor mounted", &e.0));
     let caret = format!(
         "return (() => {{ const c = document.querySelector('{CM_CONTENT}'); if (!c) return false; c.focus(); \
          const lines = c.querySelectorAll('.cm-line'); const last = lines[lines.length - 1]; if (!last) return false; \
@@ -119,14 +115,14 @@ fn type_marker_at_end(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, marker: &s
          return document.activeElement === c && c.contains(s.anchorNode); }})()"
     );
     ctl.wait_eval(&caret, Duration::from_secs(15))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "caret at end of document", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "caret at end of document", &e.0));
     ctl.type_text(marker)
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "type marker", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "type marker", &e.0));
     ctl.wait_eval(
         &format!("return ({CM_TEXT}).includes({})", json!(marker)),
         Duration::from_secs(15),
     )
-    .unwrap_or_else(|e| fail(ctl, ws, sc, "editor shows the marker", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "editor shows the marker", &e.0));
 }
 
 /// Fails unless the file on disk is exactly `expected`.
@@ -141,7 +137,7 @@ fn assert_on_disk(
     let bytes = std::fs::read(path).expect("read fixture from disk");
     let text = String::from_utf8_lossy(&bytes).replace("\r\n", "\n");
     if text != expected {
-        fail(
+        FAIL.fail(
             ctl,
             ws,
             sc,
@@ -157,12 +153,12 @@ fn request_close(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
     let shown = format!("return !!document.querySelector({})", json!(CLOSE_PROMPT));
     for _ in 0..3 {
         ctl.key(&format!("{MOD}+w"))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, "close tab shortcut", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "close tab shortcut", &e.0));
         if ctl.wait_eval(&shown, Duration::from_secs(6)).is_ok() {
             return;
         }
     }
-    fail(
+    FAIL.fail(
         ctl,
         ws,
         sc,
@@ -179,7 +175,7 @@ fn wait_no_tab(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, suffi
         ),
         Duration::from_secs(30),
     )
-    .unwrap_or_else(|e| fail(ctl, ws, sc, what, &e.0));
+    .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, what, &e.0));
 }
 
 fn dirty_close(h: &Harness) {
@@ -194,10 +190,10 @@ fn dirty_close(h: &Harness) {
                 &format!("return ({CM_TEXT}).includes('first paragraph')"),
                 Duration::from_secs(30),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "source editor shows the file", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "source editor shows the file", &e.0));
             // Clean before the edit, dirty after it, and the file is untouched (auto save is off).
             if ctl.eval(&format!("return {DIRTY}")).unwrap_or_default() == json!(true) {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -207,7 +203,7 @@ fn dirty_close(h: &Harness) {
             }
             type_marker_at_end(&ctl, &ws, sc, MD_MARKER);
             ctl.wait_eval(&format!("return {DIRTY}"), Duration::from_secs(30))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "edit marks the tab dirty", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "edit marks the tab dirty", &e.0));
             std::thread::sleep(Duration::from_secs(2));
             assert_on_disk(
                 &ctl,
@@ -225,12 +221,12 @@ fn dirty_close(h: &Harness) {
                 &format!("return !document.querySelector({})", json!(CLOSE_PROMPT)),
                 Duration::from_secs(20),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Cancel dismisses the prompt", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Cancel dismisses the prompt", &e.0));
             ctl.wait_eval(
                 &active_tab_ends_with("/docs/draft.md"),
                 Duration::from_secs(10),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Cancel keeps the tab", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Cancel keeps the tab", &e.0));
             ctl.wait_eval(
                 &format!(
                     "return {DIRTY} && ({CM_TEXT}).includes({})",
@@ -238,7 +234,7 @@ fn dirty_close(h: &Harness) {
                 ),
                 Duration::from_secs(10),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Cancel keeps the dirty edit", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Cancel keeps the dirty edit", &e.0));
             assert_on_disk(
                 &ctl,
                 &ws,
@@ -256,7 +252,7 @@ fn dirty_close(h: &Harness) {
                 &format!("return !document.querySelector({})", json!(CLOSE_PROMPT)),
                 Duration::from_secs(20),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "prompt gone after Don't save", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "prompt gone after Don't save", &e.0));
             assert_on_disk(
                 &ctl,
                 &ws,
@@ -283,10 +279,10 @@ fn save_close(h: &Harness) {
                 &format!("return ({CM_TEXT}).includes('first paragraph')"),
                 Duration::from_secs(30),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "source editor shows the file", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "source editor shows the file", &e.0));
             type_marker_at_end(&ctl, &ws, sc, MD_MARKER);
             ctl.wait_eval(&format!("return {DIRTY}"), Duration::from_secs(30))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "edit marks the tab dirty", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "edit marks the tab dirty", &e.0));
 
             request_close(&ctl, &ws, sc);
             qa_click_button_text(&FAIL, &ctl, &ws, sc, CLOSE_PROMPT, "Save");
@@ -301,7 +297,7 @@ fn save_close(h: &Harness) {
                     }
                 }
                 if Instant::now() > deadline {
-                    fail(
+                    FAIL.fail(
                         &ctl,
                         &ws,
                         sc,
@@ -313,7 +309,7 @@ fn save_close(h: &Harness) {
             };
             let rest = saved.replacen(MD_MARKER, "", 1);
             if rest != MD_ORIGINAL {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -338,17 +334,17 @@ fn restore(h: &Harness) {
                 &format!("return ({CM_TEXT}).includes('plain note text')"),
                 Duration::from_secs(30),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "note.txt text displayed", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "note.txt text displayed", &e.0));
             type_marker_at_end(&ctl, &ws, sc, TXT_MARKER);
             ctl.wait_eval(&format!("return {DIRTY}"), Duration::from_secs(30))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "edit marks the tab dirty", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "edit marks the tab dirty", &e.0));
             // The draft is written after a short debounce; wait until it holds the edit.
             let stored = format!(
                 "return Object.keys(localStorage).some((k) => k.startsWith('vr.filedraft.') && k.replace(/\\\\/g, '/').endsWith('/docs/note.txt') && (JSON.parse(localStorage.getItem(k) || '{{}}').text || '').includes({}))",
                 json!(TXT_MARKER)
             );
             ctl.wait_eval(&stored, Duration::from_secs(30))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "draft stored for note.txt", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "draft stored for note.txt", &e.0));
             // Give the webview time to flush its storage to disk before the process is stopped.
             std::thread::sleep(Duration::from_secs(3));
             assert_on_disk(&ctl, &ws, sc, "the edit is not written to disk", &path, TXT_ORIGINAL);
@@ -360,14 +356,14 @@ fn restore(h: &Harness) {
                 &active_tab_ends_with("/docs/note.txt"),
                 Duration::from_secs(90),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "note.txt tab selected after relaunch", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "note.txt tab selected after relaunch", &e.0));
             ctl.wait_eval(
                 &format!("return ({CM_TEXT}).includes({})", json!(TXT_MARKER)),
                 Duration::from_secs(60),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "the unsaved edit is shown again", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "the unsaved edit is shown again", &e.0));
             ctl.wait_eval(&format!("return {DIRTY}"), Duration::from_secs(30))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "the restored edit is still dirty", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "the restored edit is still dirty", &e.0));
             assert_on_disk(&ctl, &ws, sc, "relaunch leaves the file alone", &path, TXT_ORIGINAL);
             let _ = ctl.stop();
         },
@@ -399,7 +395,7 @@ fn popovers(h: &Harness) {
                 "return !!document.querySelector('[data-vr-pane-state=\"active\"] .vr-pm-markdown-doc')",
                 Duration::from_secs(60),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "markdown live surface mounted", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "markdown live surface mounted", &e.0));
             let names = ctl
                 .wait_eval(
                     &format!(
@@ -408,14 +404,14 @@ fn popovers(h: &Harness) {
                     ),
                     Duration::from_secs(30),
                 )
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "document bar has popover triggers", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "document bar has popover triggers", &e.0));
             let names: Vec<String> = names
                 .as_array()
                 .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
                 .unwrap_or_default();
             // An empty list would make this journey pass without testing anything.
             if names.is_empty() || !names.iter().any(|n| n == "Text size") {
-                fail(&ctl, &ws, sc, "popover triggers found", &format!("{names:?}"));
+                FAIL.fail(&ctl, &ws, sc, "popover triggers found", &format!("{names:?}"));
             }
             sc.note(format!("popover triggers: {names:?}"));
 
@@ -431,21 +427,21 @@ fn popovers(h: &Harness) {
                     }
                     let point = ctl
                         .wait_eval(&trigger_point_js(name), Duration::from_secs(20))
-                        .unwrap_or_else(|e| fail(&ctl, &ws, sc, &format!("locate {name}"), &e.0));
+                        .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, &format!("locate {name}"), &e.0));
                     ctl.click(
                         point[0].as_f64().unwrap_or(0.0),
                         point[1].as_f64().unwrap_or(0.0),
                         "left",
                         1,
                     )
-                    .unwrap_or_else(|e| fail(&ctl, &ws, sc, &format!("click {name}"), &e.0));
+                    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, &format!("click {name}"), &e.0));
                     if ctl.wait_eval(&open, Duration::from_secs(6)).is_ok() {
                         shown = true;
                         break;
                     }
                 }
                 if !shown {
-                    fail(&ctl, &ws, sc, &format!("{name} opens a popover"), "none after three clicks");
+                    FAIL.fail(&ctl, &ws, sc, &format!("{name} opens a popover"), "none after three clicks");
                 }
                 // The entrance animation settles before the bounds are read.
                 std::thread::sleep(Duration::from_millis(400));
@@ -457,9 +453,9 @@ fn popovers(h: &Harness) {
                          && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1}}",
                         json!(POPOVER)
                     ))
-                    .unwrap_or_else(|e| fail(&ctl, &ws, sc, &format!("{name}: read bounds"), &e.0));
+                    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, &format!("{name}: read bounds"), &e.0));
                 if bounds["inside"] != json!(true) {
-                    fail(&ctl, &ws, sc, &format!("{name}: popover inside the viewport"), &format!("{bounds}"));
+                    FAIL.fail(&ctl, &ws, sc, &format!("{name}: popover inside the viewport"), &format!("{bounds}"));
                 }
                 // Escape closes it (pressed again if the first key was spent on activation).
                 let mut dismissed = false;
@@ -471,7 +467,7 @@ fn popovers(h: &Harness) {
                     }
                 }
                 if !dismissed {
-                    fail(&ctl, &ws, sc, &format!("{name}: Escape closes the popover"), "still open");
+                    FAIL.fail(&ctl, &ws, sc, &format!("{name}: Escape closes the popover"), "still open");
                 }
             }
             let _ = ctl.stop();

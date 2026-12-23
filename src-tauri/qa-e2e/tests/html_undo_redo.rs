@@ -36,12 +36,8 @@ const FAIL: Fail = Fail {
     state_js: Some(
         r#"return JSON.stringify({tabs: [...document.querySelectorAll('[data-vr-tab-path]')].map(t => t.getAttribute('data-vr-tab-path') + (t.getAttribute('aria-selected') === 'true' ? ' (active)' : '')), safe: !!document.querySelector('[data-vr-pane-state="active"] iframe[title="HTML preview"]'), draft: !!document.querySelector('[data-vr-pane-state="active"] iframe[title="HTML preview"]')?.contentDocument?.querySelector('.ProseMirror'), alerts: [...document.querySelectorAll('[role="alert"]')].map(a => a.textContent.slice(0, 160))})"#,
     ),
+    visual_env: VISUAL_ENV,
 };
-
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    FAIL.fail(ctl, ws, sc, what, detail)
-}
-
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
 } else {
@@ -52,7 +48,6 @@ const MOD: &str = if cfg!(windows) { "ctrl" } else { "cmd" };
 
 const INTERACTIVE_FRAME: &str =
     "[data-vr-pane-state=\"active\"] iframe[title=\"Interactive HTML preview\"]";
-const SAFE_FRAME: &str = "[data-vr-pane-state=\"active\"] iframe[title=\"HTML preview\"]";
 const SCRIPTS_SWITCH: &str = "button[role=\"switch\"][aria-label^=\"Scripts o\"]";
 
 const TEXT_EDIT: &str = "VRQA-347-text";
@@ -80,58 +75,6 @@ fn draft_open_js() -> String {
     )
 }
 
-/// JS (function body): the parent-viewport centre of `selector` in the Safe frame, or null.
-fn frame_point_js(selector: &str) -> String {
-    format!(
-        "return (() => {{ try {{ const f = document.querySelector({frame}); \
-         const el = f?.contentDocument?.querySelector({sel}); if (!el) return null; \
-         const fr = f.getBoundingClientRect(); const r = el.getBoundingClientRect(); \
-         if (r.width <= 0 || r.height <= 0) return null; \
-         return [fr.left + r.left + r.width / 2, fr.top + r.top + r.height / 2]; }} \
-         catch (e) {{ return null; }} }})()",
-        frame = json!(SAFE_FRAME),
-        sel = json!(selector),
-    )
-}
-
-/// JS (function body): the parent-viewport centre of `selector`, looked up in the parent document
-/// first and then in the Safe frame document, or null.
-fn any_point_js(selector: &str) -> String {
-    format!(
-        "return (() => {{ try {{ const el = document.querySelector({sel}); \
-         if (el) {{ const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }} \
-         const f = document.querySelector({frame}); const inner = f?.contentDocument?.querySelector({sel}); if (!inner) return null; \
-         const fr = f.getBoundingClientRect(); const r = inner.getBoundingClientRect(); \
-         return [fr.left + r.left + r.width / 2, fr.top + r.top + r.height / 2]; }} \
-         catch (e) {{ return null; }} }})()",
-        sel = json!(selector),
-        frame = json!(SAFE_FRAME),
-    )
-}
-
-/// JS (function body): truthy while `selector` exists in the parent document or the Safe frame.
-fn any_exists_js(selector: &str) -> String {
-    format!(
-        "return (() => {{ try {{ return !!document.querySelector({sel}) || !!document.querySelector({frame})?.contentDocument?.querySelector({sel}); }} catch (e) {{ return false; }} }})()",
-        sel = json!(selector),
-        frame = json!(SAFE_FRAME),
-    )
-}
-
-/// JS (function body): sets the value of the `selector` input (parent document first, then the Safe
-/// frame) through the native setter and fires `input`, so React's onChange runs as for a user edit.
-fn set_any_input_js(selector: &str, value: &str) -> String {
-    format!(
-        "return (() => {{ try {{ const el = document.querySelector({sel}) ?? document.querySelector({frame})?.contentDocument?.querySelector({sel}); \
-         if (!el) return false; const w = el.ownerDocument.defaultView; \
-         Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(el, {val}); \
-         el.dispatchEvent(new w.Event('input', {{bubbles: true}})); return true; }} catch (e) {{ return false; }} }})()",
-        sel = json!(selector),
-        frame = json!(SAFE_FRAME),
-        val = json!(value),
-    )
-}
-
 /// JS (function body): a point on the status bar (outside the frame), so keys go to the app window.
 fn status_bar_point_js() -> String {
     "return (() => { const r = document.querySelector('[data-vr-doc-status-bar]')?.getBoundingClientRect(); \
@@ -144,7 +87,7 @@ fn set_safe(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
     let off = "return document.querySelector('button[role=\"switch\"][aria-label^=\"Scripts o\"]')?.getAttribute('aria-checked') === 'false'";
     if ctl.eval(off).unwrap_or_default() != json!(true) {
         ctl.click_until(SCRIPTS_SWITCH, off, 3, Duration::from_secs(8))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, "scripts switch click", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "scripts switch click", &e.0));
     }
     ctl.wait_eval(
         &format!(
@@ -155,7 +98,7 @@ fn set_safe(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
         Duration::from_secs(60),
     )
     .unwrap_or_else(|e| {
-        fail(
+        FAIL.fail(
             ctl,
             ws,
             sc,
@@ -164,7 +107,7 @@ fn set_safe(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
         )
     });
     ctl.wait_eval(&safe_has("Undo target paragraph"), Duration::from_secs(60))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "Safe frame shows the paragraph", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "Safe frame shows the paragraph", &e.0));
 }
 
 /// Double-clicks the paragraph in the Safe frame until the rich draft opens.
@@ -172,14 +115,14 @@ fn open_draft(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
     for _ in 0..3 {
         let point = ctl
             .wait_eval(&frame_point_js("#target"), Duration::from_secs(20))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, "locate the paragraph", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "locate the paragraph", &e.0));
         ctl.click(
             point[0].as_f64().unwrap_or(0.0),
             point[1].as_f64().unwrap_or(0.0),
             "left",
             2,
         )
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "double click the paragraph", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "double click the paragraph", &e.0));
         if ctl
             .wait_eval(&draft_open_js(), Duration::from_secs(8))
             .is_ok()
@@ -187,7 +130,7 @@ fn open_draft(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
             return;
         }
     }
-    fail(
+    FAIL.fail(
         ctl,
         ws,
         sc,
@@ -196,37 +139,10 @@ fn open_draft(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
     );
 }
 
-/// Clicks the element `selector` (parent document or Safe frame) until `done` is truthy.
-fn click_any_until(
-    ctl: &Control,
-    ws: &QaWorkspace,
-    sc: &Scenario,
-    what: &str,
-    selector: &str,
-    done: &str,
-) {
-    for _ in 0..3 {
-        let point = ctl
-            .wait_eval(&any_point_js(selector), Duration::from_secs(20))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("locate {what}"), &e.0));
-        ctl.click(
-            point[0].as_f64().unwrap_or(0.0),
-            point[1].as_f64().unwrap_or(0.0),
-            "left",
-            1,
-        )
-        .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("click {what}"), &e.0));
-        if ctl.wait_eval(done, Duration::from_secs(8)).is_ok() {
-            return;
-        }
-    }
-    fail(ctl, ws, sc, what, "state never reached after three clicks");
-}
-
 /// Commits the open draft with the Done control and saves with the app's shortcut.
 fn done_and_save(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, path: &Path, needle: &str) {
     click_any_until(
-        ctl,
+        &FAIL, ctl,
         ws,
         sc,
         "Done",
@@ -249,7 +165,7 @@ fn save_until(
     present: bool,
 ) {
     ctl.key(&format!("{MOD}+s"))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "save shortcut", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "save shortcut", &e.0));
     let deadline = std::time::Instant::now() + Duration::from_secs(60);
     loop {
         let text = std::fs::read_to_string(path).unwrap_or_default();
@@ -257,7 +173,7 @@ fn save_until(
             return;
         }
         if std::time::Instant::now() > deadline {
-            fail(
+            FAIL.fail(
                 ctl,
                 ws,
                 sc,
@@ -284,7 +200,7 @@ fn undo_redo_cycle(
 ) {
     let focus = ctl
         .wait_eval(&status_bar_point_js(), Duration::from_secs(10))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "locate the status bar", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "locate the status bar", &e.0));
     let step = |ctl: &Control, chord: &str| {
         ctl.click(
             focus[0].as_f64().unwrap_or(0.0),
@@ -292,15 +208,15 @@ fn undo_redo_cycle(
             "left",
             1,
         )
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "focus the app window", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "focus the app window", &e.0));
         ctl.key(chord)
-            .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("press {chord}"), &e.0));
+            .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("press {chord}"), &e.0));
     };
     step(ctl, &format!("{MOD}+z"));
     save_until(ctl, ws, sc, path, applied, false);
     let undone = std::fs::read_to_string(path).unwrap_or_default();
     if !undone.contains(ORIGINAL_PARAGRAPH) || !undone.contains(ORIGINAL_HEADING) {
-        fail(
+        FAIL.fail(
             ctl,
             ws,
             sc,
@@ -316,7 +232,7 @@ fn undo_redo_cycle(
     save_until(ctl, ws, sc, path, applied, false);
     let back = std::fs::read_to_string(path).unwrap_or_default();
     if !back.contains(ORIGINAL_PARAGRAPH) {
-        fail(
+        FAIL.fail(
             ctl,
             ws,
             sc,
@@ -340,18 +256,18 @@ fn html_undo_redo(h: &Harness) {
 
             let mut ctl = qa_launch(&FAIL, &ws, sc, &page);
             ctl.wait_eval(&active_tab_ends_with("/docs/page.html"), Duration::from_secs(90))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "page.html tab selected", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "page.html tab selected", &e.0));
             ctl.wait_eval(
                 &format!("return !!document.querySelector({})", json!(INTERACTIVE_FRAME)),
                 Duration::from_secs(60),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Interactive preview frame mounted", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Interactive preview frame mounted", &e.0));
             set_safe(&ctl, &ws, sc);
 
             // 1. Text edit in the paragraph.
             open_draft(&ctl, &ws, sc);
             ctl.type_text(TEXT_EDIT)
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "type into the draft", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "type into the draft", &e.0));
             ctl.wait_eval(
                 &format!(
                     "return (document.querySelector({})?.contentDocument?.querySelector('.ProseMirror')?.textContent ?? '').includes({})",
@@ -360,7 +276,7 @@ fn html_undo_redo(h: &Harness) {
                 ),
                 Duration::from_secs(15),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "the draft shows the typed text", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "the draft shows the typed text", &e.0));
             done_and_save(&ctl, &ws, sc, &page, TEXT_EDIT);
             undo_redo_cycle(&ctl, &ws, sc, &page, "the text edit", TEXT_EDIT);
 
@@ -390,11 +306,11 @@ fn html_undo_redo(h: &Harness) {
             );
             qa_click_button_text(&FAIL, &ctl, &ws, sc, "[role=\"menu\"][aria-label=\"More\"]", "Properties");
             ctl.wait_eval(&any_exists_js("[aria-label=\"Attribute name\"]"), Duration::from_secs(10))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Properties panel opens", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Properties panel opens", &e.0));
             ctl.wait_eval(&set_any_input_js("[aria-label=\"Attribute name\"]", "data-note"), Duration::from_secs(5))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "type the attribute name", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "type the attribute name", &e.0));
             ctl.wait_eval(&set_any_input_js("[aria-label=\"Attribute value\"]", "vrqa-347-attr"), Duration::from_secs(5))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "type the attribute value", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "type the attribute value", &e.0));
             click_any_until(
                 &ctl,
                 &ws,
@@ -410,7 +326,7 @@ fn html_undo_redo(h: &Harness) {
             let text = std::fs::read_to_string(&page).expect("re-read page.html");
             let prefix = PAGE_HTML.split("<p id=").next().unwrap_or_default();
             if !text.starts_with(prefix) || !text.ends_with("</main></body></html>") {
-                fail(&ctl, &ws, sc, "page.html keeps its heading and frame byte for byte", &text);
+                FAIL.fail(&ctl, &ws, sc, "page.html keeps its heading and frame byte for byte", &text);
             }
             let _ = ctl.stop();
         },

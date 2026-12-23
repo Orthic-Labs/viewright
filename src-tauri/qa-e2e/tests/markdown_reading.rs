@@ -26,12 +26,8 @@ const FAIL: Fail = Fail {
     state_js: Some(
         r#"return JSON.stringify({tabs: [...document.querySelectorAll('[data-vr-tab-path]')].map(t => t.getAttribute('data-vr-tab-path') + (t.getAttribute('aria-selected') === 'true' ? ' (active)' : '')), vars: ['--md-measure', '--md-size', '--md-leading'].map(n => document.documentElement.style.getPropertyValue(n)), stored: localStorage.getItem('vr.settings.v1'), dialog: !!document.querySelector('[role="dialog"]'), doc: !!document.querySelector('[data-vr-pane-state="active"] .vr-pm-markdown-doc'), alerts: [...document.querySelectorAll('[role="alert"]')].map(a => a.textContent.slice(0, 160))})"#,
     ),
+    visual_env: VISUAL_ENV,
 };
-
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    FAIL.fail(ctl, ws, sc, what, detail)
-}
-
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
 } else {
@@ -58,23 +54,23 @@ fn wait_markdown_open(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
         &active_tab_ends_with("/docs/read.md"),
         Duration::from_secs(90),
     )
-    .unwrap_or_else(|e| fail(ctl, ws, sc, "read.md tab selected", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "read.md tab selected", &e.0));
     ctl.wait_eval(
         &format!("return !!document.querySelector('{DOC}')"),
         Duration::from_secs(60),
     )
-    .unwrap_or_else(|e| fail(ctl, ws, sc, "markdown live surface mounted", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "markdown live surface mounted", &e.0));
 }
 
 /// Opens Settings on the Typography section.
 fn open_typography(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
     ctl.click_selector("button[aria-label=\"Settings\"]")
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "open Settings", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "open Settings", &e.0));
     ctl.wait_eval(
         &format!("return !!document.querySelector('{SETTINGS}')"),
         Duration::from_secs(20),
     )
-    .unwrap_or_else(|e| fail(ctl, ws, sc, "settings dialog", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "settings dialog", &e.0));
     qa_click_button_text(&FAIL, ctl, ws, sc, SETTINGS, "Typography");
     ctl.wait_eval(
         &format!(
@@ -83,7 +79,7 @@ fn open_typography(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
         Duration::from_secs(20),
     )
     .unwrap_or_else(|e| {
-        fail(
+        FAIL.fail(
             ctl,
             ws,
             sc,
@@ -95,12 +91,12 @@ fn open_typography(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
 
 fn close_settings(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
     ctl.click_selector("button[aria-label=\"Close settings\"]")
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "close Settings", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "close Settings", &e.0));
     ctl.wait_eval(
         &format!("return !document.querySelector('{SETTINGS}')"),
         Duration::from_secs(20),
     )
-    .unwrap_or_else(|e| fail(ctl, ws, sc, "settings dialog closed", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "settings dialog closed", &e.0));
 }
 
 /// The active document's layout: computed font size, line height in px, left padding and width.
@@ -109,7 +105,7 @@ fn geometry(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str) -> Value
         "return (() => {{ const el = document.querySelector('{DOC}'); const s = getComputedStyle(el); \
          return {{size: s.fontSize, lineHeight: Number.parseFloat(s.lineHeight), pad: Number.parseFloat(s.paddingLeft), width: el.getBoundingClientRect().width}}; }})()"
     ))
-    .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("read geometry: {what}"), &e.0))
+    .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("read geometry: {what}"), &e.0))
 }
 
 fn markdown_reading(h: &Harness) {
@@ -132,9 +128,9 @@ fn markdown_reading(h: &Harness) {
             for name in ["--md-measure", "--md-size", "--md-leading"] {
                 let value = ctl
                     .eval(&format!("return {}", root_var(name)))
-                    .unwrap_or_else(|e| fail(&ctl, &ws, sc, &format!("read {name}"), &e.0));
+                    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, &format!("read {name}"), &e.0));
                 if value != json!("") {
-                    fail(
+                    FAIL.fail(
                         &ctl,
                         &ws,
                         sc,
@@ -156,9 +152,9 @@ fn markdown_reading(h: &Harness) {
                 let selector = format!("{SETTINGS} input[aria-label=\"{label}\"]");
                 let done = ctl
                     .eval(&qa_set_input_js(&selector, value))
-                    .unwrap_or_else(|e| fail(&ctl, &ws, sc, &format!("set {label}"), &e.0));
+                    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, &format!("set {label}"), &e.0));
                 if done != json!(true) {
-                    fail(
+                    FAIL.fail(
                         &ctl,
                         &ws,
                         sc,
@@ -171,7 +167,7 @@ fn markdown_reading(h: &Harness) {
                 "return (() => {{ const s = {STORED}; return s.markdownFontSizePx === 28 && Math.abs(s.markdownLineHeight - 1.2) < 0.001 && s.markdownReadingWidthPx === 480; }})()"
             );
             ctl.wait_eval(&persisted, Duration::from_secs(30))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "reading settings committed", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "reading settings committed", &e.0));
             close_settings(&ctl, &ws, sc);
 
             // c. The variables and the open tab's computed layout follow, live.
@@ -183,7 +179,7 @@ fn markdown_reading(h: &Harness) {
             );
             ctl.wait_eval(&live_vars, Duration::from_secs(30))
                 .unwrap_or_else(|e| {
-                    fail(
+                    FAIL.fail(
                         &ctl,
                         &ws,
                         sc,
@@ -194,7 +190,7 @@ fn markdown_reading(h: &Harness) {
             let live = geometry(&ctl, &ws, sc, "live");
             let line_height = live["lineHeight"].as_f64().unwrap_or(0.0);
             if (line_height - 28.0 * 1.2).abs() > 0.6 {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -204,7 +200,7 @@ fn markdown_reading(h: &Harness) {
             }
             // The 480px measure narrows the column: the inline padding grows from the baseline's.
             if live["pad"].as_f64().unwrap_or(0.0) <= baseline["pad"].as_f64().unwrap_or(f64::MAX) {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -213,7 +209,7 @@ fn markdown_reading(h: &Harness) {
                 );
             }
             if baseline["size"] == live["size"] {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -238,7 +234,7 @@ fn markdown_reading(h: &Harness) {
                 Duration::from_secs(60),
             )
             .unwrap_or_else(|e| {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -248,7 +244,7 @@ fn markdown_reading(h: &Harness) {
             });
             ctl.wait_eval(&persisted, Duration::from_secs(30))
                 .unwrap_or_else(|e| {
-                    fail(
+                    FAIL.fail(
                         &ctl,
                         &ws,
                         sc,
@@ -281,7 +277,7 @@ fn markdown_reading(h: &Harness) {
                     Duration::from_secs(8),
                 )
                 .unwrap_or_else(|e| {
-                    fail(
+                    FAIL.fail(
                         &ctl,
                         &ws,
                         sc,
@@ -293,7 +289,7 @@ fn markdown_reading(h: &Harness) {
             close_settings(&ctl, &ws, sc);
             let reset = geometry(&ctl, &ws, sc, "after reset");
             if reset["size"] != baseline["size"] {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -306,7 +302,7 @@ fn markdown_reading(h: &Harness) {
             // styling only. Read from the workspace path, not from the app.
             let bytes_after = std::fs::read(&md_path).expect("re-read read.md");
             if bytes_after != bytes_before {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -318,7 +314,7 @@ fn markdown_reading(h: &Harness) {
                 "return !document.querySelector('[data-vr-tab-path][aria-selected=\"true\"] [data-vr-tab-dirty-indicator]')",
                 Duration::from_secs(10),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "tab stays clean", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "tab stays clean", &e.0));
             sc.note(format!("baseline {baseline}; live {live}; reset {reset}"));
 
             let _ = ctl.stop();

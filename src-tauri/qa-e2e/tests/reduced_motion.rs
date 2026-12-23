@@ -33,12 +33,8 @@ const FAIL: Fail = Fail {
     state_js: Some(
         r#"return JSON.stringify({motion: document.documentElement.getAttribute('data-motion'), stored: localStorage.getItem('vr.settings.v1'), chrome: document.querySelector('.vr-chrome') ? getComputedStyle(document.querySelector('.vr-chrome')).transitionDuration : null, dialog: !!document.querySelector('[role="dialog"]'), doc: !!document.querySelector('[data-vr-pane-state="active"] .vr-pm-markdown-doc'), alerts: [...document.querySelectorAll('[role="alert"]')].map(a => a.textContent.slice(0, 160))})"#,
     ),
+    visual_env: VISUAL_ENV,
 };
-
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    FAIL.fail(ctl, ws, sc, what, detail)
-}
-
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
 } else {
@@ -78,23 +74,23 @@ fn wait_markdown_open(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
         &active_tab_ends_with("/docs/motion.md"),
         Duration::from_secs(90),
     )
-    .unwrap_or_else(|e| fail(ctl, ws, sc, "motion.md tab selected", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "motion.md tab selected", &e.0));
     ctl.wait_eval(
         &format!("return !!document.querySelector('{DOC}')"),
         Duration::from_secs(60),
     )
-    .unwrap_or_else(|e| fail(ctl, ws, sc, "markdown live surface mounted", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "markdown live surface mounted", &e.0));
 }
 
 /// Opens Settings on the Editor section (where the Motion control lives).
 fn open_editor(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
     ctl.click_selector("button[aria-label=\"Settings\"]")
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "open Settings", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "open Settings", &e.0));
     ctl.wait_eval(
         &format!("return !!document.querySelector('{SETTINGS}')"),
         Duration::from_secs(20),
     )
-    .unwrap_or_else(|e| fail(ctl, ws, sc, "settings dialog", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "settings dialog", &e.0));
     qa_click_button_text(&FAIL, ctl, ws, sc, SETTINGS, "Editor");
 }
 
@@ -104,12 +100,12 @@ fn choose_motion(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, option: &str, v
     let committed =
         format!("return (() => {{ const s = {STORED}; return s.motion === '{value}'; }})()");
     ctl.wait_eval(&committed, Duration::from_secs(30))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("motion {value} committed"), &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("motion {value} committed"), &e.0));
     let applied =
         format!("return document.documentElement.getAttribute('data-motion') === '{value}';");
     ctl.wait_eval(&applied, Duration::from_secs(10))
         .unwrap_or_else(|e| {
-            fail(
+            FAIL.fail(
                 ctl,
                 ws,
                 sc,
@@ -121,12 +117,12 @@ fn choose_motion(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, option: &str, v
 
 fn close_settings(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
     ctl.click_selector("button[aria-label=\"Close settings\"]")
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "close Settings", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "close Settings", &e.0));
     ctl.wait_eval(
         &format!("return !document.querySelector('{SETTINGS}')"),
         Duration::from_secs(20),
     )
-    .unwrap_or_else(|e| fail(ctl, ws, sc, "settings dialog closed", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "settings dialog closed", &e.0));
 }
 
 fn reduced_motion(h: &Harness) {
@@ -146,21 +142,21 @@ fn reduced_motion(h: &Harness) {
 
             // a. Baseline with no stored choice: the chrome keeps its own transition timing.
             ctl.wait_eval(&full_js(), Duration::from_secs(20))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "baseline chrome transition at its own timing", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "baseline chrome transition at its own timing", &e.0));
 
             // b. "reduced" forces the transition down, whatever the OS says.
             open_editor(&ctl, &ws, sc);
             choose_motion(&ctl, &ws, sc, "reduced", "reduce");
             close_settings(&ctl, &ws, sc);
             ctl.wait_eval(&reduced_js(), Duration::from_secs(10))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "reduced: chrome transition under 1ms", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "reduced: chrome transition under 1ms", &e.0));
 
             // c. "full" restores the chrome's own transition timing.
             open_editor(&ctl, &ws, sc);
             choose_motion(&ctl, &ws, sc, "full", "full");
             close_settings(&ctl, &ws, sc);
             ctl.wait_eval(&full_js(), Duration::from_secs(10))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "full: chrome transition at its own timing", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "full: chrome transition at its own timing", &e.0));
 
             // d. Back to "reduced", then restart: the stored choice must survive the relaunch.
             open_editor(&ctl, &ws, sc);
@@ -174,13 +170,13 @@ fn reduced_motion(h: &Harness) {
                 "return (() => {{ const s = {STORED}; return s.motion === 'reduce' && document.documentElement.getAttribute('data-motion') === 'reduce'; }})()"
             );
             ctl.wait_eval(&restored, Duration::from_secs(30))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "reduce choice survives the restart", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "reduce choice survives the restart", &e.0));
             ctl.wait_eval(&reduced_js(), Duration::from_secs(10))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "after restart: chrome transition under 1ms", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "after restart: chrome transition under 1ms", &e.0));
 
             let bytes = std::fs::read(Path::new(&md_path)).expect("re-read motion.md");
             if bytes != MD_SOURCE.as_bytes() {
-                fail(&ctl, &ws, sc, "motion.md bytes unchanged", &format!("{} bytes on disk differ", bytes.len()));
+                FAIL.fail(&ctl, &ws, sc, "motion.md bytes unchanged", &format!("{} bytes on disk differ", bytes.len()));
             }
             let _ = ctl.stop();
         },

@@ -31,12 +31,8 @@ const FAIL: Fail = Fail {
     state_js: Some(
         r#"return JSON.stringify({dirty: !!document.querySelector('[data-vr-tab-path][aria-selected="true"] [data-vr-tab-dirty-indicator]'), doc: document.querySelector('[data-vr-pane-state="active"] .vr-pm-markdown-doc')?.textContent ?? null, alerts: [...document.querySelectorAll('[role="alert"]')].map(a => a.textContent.slice(0, 160))})"#,
     ),
+    visual_env: VISUAL_ENV,
 };
-
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    FAIL.fail(ctl, ws, sc, what, detail)
-}
-
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
 } else {
@@ -146,9 +142,9 @@ fn cjk_markdown(h: &Harness) {
 
             let mut ctl = qa_launch(&FAIL, &ws, sc, &path);
             ctl.wait_eval(&active_tab_ends_with("/docs/cjk.md"), Duration::from_secs(90))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "cjk.md tab selected", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "cjk.md tab selected", &e.0));
             ctl.wait_eval(&shows_js("List item"), Duration::from_secs(60))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "document shows its blocks", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "document shows its blocks", &e.0));
 
             // Type into each block with the caret placed by a real click at its end.
             for (selector, text, typed) in BLOCKS {
@@ -156,31 +152,31 @@ fn cjk_markdown(h: &Harness) {
                 let caret = caret_in_js(selector, text);
                 click_until(&FAIL, &ctl, &ws, sc, &format!("caret in {text}"), &point, &caret);
                 ctl.type_text(typed)
-                    .unwrap_or_else(|e| fail(&ctl, &ws, sc, &format!("type {typed}"), &e.0));
+                    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, &format!("type {typed}"), &e.0));
                 ctl.wait_eval(&shows_js(typed), Duration::from_secs(15))
-                    .unwrap_or_else(|e| fail(&ctl, &ws, sc, &format!("page shows {typed} in {text}"), &e.0));
+                    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, &format!("page shows {typed} in {text}"), &e.0));
             }
 
             ctl.key(&format!("{MOD}+s"))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "save shortcut", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "save shortcut", &e.0));
             let saved = file_has_all(&path, &markers, 60).unwrap_or_else(|| {
                 let text = std::fs::read_to_string(&path).unwrap_or_default();
-                fail(&ctl, &ws, sc, "typed CJK text reaches the file", &text)
+                FAIL.fail(&ctl, &ws, sc, "typed CJK text reaches the file", &text)
             });
             sc.note(format!("saved cjk.md:\n{saved}"));
             // Each typed run must share a line with the block text it was typed into.
             let on_line = |block: &str, typed: &str| saved.lines().any(|l| l.contains(block) && l.contains(typed));
             if !on_line("# Title", HEADING.2) {
-                fail(&ctl, &ws, sc, "heading line holds the Korean text", &saved);
+                FAIL.fail(&ctl, &ws, sc, "heading line holds the Korean text", &saved);
             }
             if !on_line("Body paragraph", PARAGRAPH.2) {
-                fail(&ctl, &ws, sc, "paragraph line holds the Japanese text", &saved);
+                FAIL.fail(&ctl, &ws, sc, "paragraph line holds the Japanese text", &saved);
             }
             if !on_line("- List item", ITEM.2) {
-                fail(&ctl, &ws, sc, "list item holds the Chinese text", &saved);
+                FAIL.fail(&ctl, &ws, sc, "list item holds the Chinese text", &saved);
             }
             if !on_line("| Cell", CELL.2) {
-                fail(&ctl, &ws, sc, "table cell holds the Korean text", &saved);
+                FAIL.fail(&ctl, &ws, sc, "table cell holds the Korean text", &saved);
             }
 
             // Undo until the page shows none of the typed text.
@@ -190,25 +186,25 @@ fn cjk_markdown(h: &Harness) {
                     break;
                 }
                 ctl.key(&format!("{MOD}+z"))
-                    .unwrap_or_else(|e| fail(&ctl, &ws, sc, "undo shortcut", &e.0));
+                    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "undo shortcut", &e.0));
                 std::thread::sleep(Duration::from_millis(400));
             }
             ctl.wait_eval(&gone, Duration::from_secs(5))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "undo removes all typed CJK text from the page", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "undo removes all typed CJK text from the page", &e.0));
             for (_, text, _) in BLOCKS {
                 ctl.wait_eval(&shows_js(text), Duration::from_secs(5))
-                    .unwrap_or_else(|e| fail(&ctl, &ws, sc, &format!("original {text} still shown after undo"), &e.0));
+                    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, &format!("original {text} still shown after undo"), &e.0));
             }
 
             ctl.key(&format!("{MOD}+s"))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "save after undo", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "save after undo", &e.0));
             let undone = file_has_none(&path, &markers, 60).unwrap_or_else(|| {
                 let text = std::fs::read_to_string(&path).unwrap_or_default();
-                fail(&ctl, &ws, sc, "undo removes the typed CJK text from the file", &text)
+                FAIL.fail(&ctl, &ws, sc, "undo removes the typed CJK text from the file", &text)
             });
             for needle in ["# Title", "Body paragraph", "- List item", "| Cell |", "| Column | Value |"] {
                 if !undone.contains(needle) {
-                    fail(&ctl, &ws, sc, &format!("file still holds {needle:?} after undo"), &undone);
+                    FAIL.fail(&ctl, &ws, sc, &format!("file still holds {needle:?} after undo"), &undone);
                 }
             }
             let _ = ctl.stop();

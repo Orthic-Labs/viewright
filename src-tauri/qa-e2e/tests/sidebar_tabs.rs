@@ -37,12 +37,8 @@ const FAIL: Fail = Fail {
     state_js: Some(
         r#"return JSON.stringify({tabs: [...document.querySelectorAll('[data-vr-tab-path]')].map(t => t.getAttribute('data-vr-tab-path') + (t.getAttribute('aria-selected') === 'true' ? ' (active)' : '')), pane: document.querySelector('[data-vr-pane-state="active"]')?.getAttribute('data-vr-document-path') ?? null, rows: [...document.querySelectorAll('aside [role="treeitem"][data-vr-tree-path]')].length, dialog: !!document.querySelector('[role="alertdialog"]'), alerts: [...document.querySelectorAll('[role="alert"]')].map(a => a.textContent.slice(0, 160))})"#,
     ),
+    visual_env: VISUAL_ENV,
 };
-
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    FAIL.fail(ctl, ws, sc, what, detail)
-}
-
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
 } else {
@@ -77,7 +73,7 @@ fn start(sc: &Scenario) -> (QaWorkspace, PathBuf, Control) {
     }
     let ctl = qa_launch(&FAIL, &ws, sc, &docs.join("a.md"));
     ctl.wait_eval(&active_tab_ends_with("/docs/a.md"), Duration::from_secs(90))
-        .unwrap_or_else(|e| fail(&ctl, &ws, sc, "a.md tab selected", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "a.md tab selected", &e.0));
     (ws, docs, ctl)
 }
 
@@ -102,7 +98,7 @@ fn tab_names(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) -> Vec<String> {
             "return [...document.querySelectorAll({})].map((t) => t.getAttribute('data-vr-tab-path').replace(/\\\\/g, '/').split('/').pop())",
             json!(TABS)
         ))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "read the tab strip", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "read the tab strip", &e.0));
     tabs.as_array()
         .map(|a| {
             a.iter()
@@ -121,7 +117,7 @@ fn wait_tab_order(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, wa
     );
     if let Err(e) = ctl.wait_eval(&js, Duration::from_secs(20)) {
         let now = tab_names(ctl, ws, sc);
-        fail(
+        FAIL.fail(
             ctl,
             ws,
             sc,
@@ -157,10 +153,10 @@ fn assert_shows_only(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, name: &str)
             .join(", "),
     );
     ctl.wait_eval(&tab_ok, Duration::from_secs(30))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("{name} tab selected"), &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("{name} tab selected"), &e.0));
     ctl.wait_eval(&js, Duration::from_secs(60))
         .unwrap_or_else(|e| {
-            fail(
+            FAIL.fail(
                 ctl,
                 ws,
                 sc,
@@ -171,7 +167,7 @@ fn assert_shows_only(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, name: &str)
     // A stale pane can flash first and settle later: look again after the UI has been idle.
     std::thread::sleep(Duration::from_millis(500));
     if ctl.eval(&js).unwrap_or_default() != json!(true) {
-        fail(
+        FAIL.fail(
             ctl,
             ws,
             sc,
@@ -187,7 +183,7 @@ fn selected_name(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) -> String {
         "return (document.querySelector({})?.getAttribute('data-vr-tab-path') ?? '').replace(/\\\\/g, '/').split('/').pop()",
         json!(ACTIVE_TAB)
     ))
-    .unwrap_or_else(|e| fail(ctl, ws, sc, "read the selected tab", &e.0))
+    .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "read the selected tab", &e.0))
     .as_str()
     .unwrap_or_default()
     .to_string()
@@ -247,11 +243,11 @@ fn listing(h: &Harness) {
                     json!(format!("/docs/{name}"))
                 );
                 ctl.wait_eval(&row, Duration::from_secs(60))
-                    .unwrap_or_else(|e| fail(&ctl, &ws, sc, &format!("sidebar lists {name}"), &e.0));
+                    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, &format!("sidebar lists {name}"), &e.0));
             }
             let opened = tab_names(&ctl, &ws, sc);
             if opened != ["a.md"] {
-                fail(&ctl, &ws, sc, "only the launched file is a tab", &format!("{opened:?}"));
+                FAIL.fail(&ctl, &ws, sc, "only the launched file is a tab", &format!("{opened:?}"));
             }
 
             open_from_sidebar(&ctl, &ws, sc, "b.md");
@@ -289,9 +285,9 @@ fn switching(h: &Harness) {
                 "document.querySelector({})?.focus(); return true",
                 json!(ACTIVE_TAB)
             ))
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "focus the selected tab", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "focus the selected tab", &e.0));
             ctl.key("right")
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "ArrowRight on the focused tab", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "ArrowRight on the focused tab", &e.0));
             assert_shows_only(&ctl, &ws, sc, "c.md");
             let _ = ctl.stop();
         },
@@ -311,20 +307,20 @@ fn drag_tab(
     let rect = |name: &str| -> Vec<f64> {
         let v = ctl
             .wait_eval(&tab_rect_js(name), Duration::from_secs(20))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("locate tab {name}"), &e.0));
+            .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("locate tab {name}"), &e.0));
         v.as_array()
             .map(|a| a.iter().filter_map(|n| n.as_f64()).collect())
             .unwrap_or_default()
     };
     let (src, dst) = (rect(from), rect(onto));
     if src.len() < 4 || dst.len() < 4 {
-        fail(ctl, ws, sc, "tab rectangles", &format!("{src:?} {dst:?}"));
+        FAIL.fail(ctl, ws, sc, "tab rectangles", &format!("{src:?} {dst:?}"));
     }
     // Grab the tab near its left edge, clear of the close button on its right.
     let start = (src[0] + (src[2] / 3.0).min(30.0), src[1] + src[3] / 2.0);
     let end = (dst[0] + dst[2] * x_fraction, dst[1] + dst[3] / 2.0);
     ctl.drag(start, end, 12)
-        .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("drag {from} onto {onto}"), &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("drag {from} onto {onto}"), &e.0));
 }
 
 fn reorder(h: &Harness) {
@@ -402,25 +398,25 @@ fn closing(h: &Harness) {
             );
             let rect = ctl
                 .wait_eval(&tab_rect_js("c.md"), Duration::from_secs(20))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "locate tab c.md", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "locate tab c.md", &e.0));
             let (hx, hy) = (
                 rect[0].as_f64().unwrap_or(0.0) + rect[2].as_f64().unwrap_or(0.0) / 2.0,
                 rect[1].as_f64().unwrap_or(0.0) + rect[3].as_f64().unwrap_or(0.0) / 2.0,
             );
             ctl.move_to(hx, hy)
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "hover tab c.md", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "hover tab c.md", &e.0));
             let gone = "return !document.querySelector('[data-vr-tab-path$=\"c.md\"]')";
             for _ in 0..3 {
                 let point = ctl
                     .wait_eval(&close_point, Duration::from_secs(20))
-                    .unwrap_or_else(|e| fail(&ctl, &ws, sc, "locate the close button", &e.0));
+                    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "locate the close button", &e.0));
                 ctl.click(
                     point[0].as_f64().unwrap_or(0.0),
                     point[1].as_f64().unwrap_or(0.0),
                     "left",
                     1,
                 )
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "click the close button", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "click the close button", &e.0));
                 if ctl.wait_eval(gone, Duration::from_secs(8)).is_ok() {
                     break;
                 }
@@ -429,7 +425,7 @@ fn closing(h: &Harness) {
             // The neighbour that took over shows its own text and none of c.md's.
             let now = selected_name(&ctl, &ws, sc);
             if now != "a.md" && now != "b.md" {
-                fail(&ctl, &ws, sc, "a remaining tab is selected", &now);
+                FAIL.fail(&ctl, &ws, sc, "a remaining tab is selected", &now);
             }
             assert_shows_only(&ctl, &ws, sc, &now);
 
@@ -437,7 +433,7 @@ fn closing(h: &Harness) {
             click_tab(&ctl, &ws, sc, "a.md");
             assert_shows_only(&ctl, &ws, sc, "a.md");
             ctl.key(&format!("{MOD}+w"))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "close tab shortcut", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "close tab shortcut", &e.0));
             wait_tab_order(&ctl, &ws, sc, "a.md closed by the shortcut", &["b.md"]);
             assert_shows_only(&ctl, &ws, sc, "b.md");
 
@@ -445,7 +441,7 @@ fn closing(h: &Harness) {
             for (name, token) in FILES {
                 let bytes = std::fs::read(docs.join(name)).expect("re-read fixture");
                 if bytes != md_source(name, token).as_bytes() {
-                    fail(&ctl, &ws, sc, &format!("{name} unchanged on disk"), &format!("{bytes:?}"));
+                    FAIL.fail(&ctl, &ws, sc, &format!("{name} unchanged on disk"), &format!("{bytes:?}"));
                 }
             }
             let _ = ctl.stop();
