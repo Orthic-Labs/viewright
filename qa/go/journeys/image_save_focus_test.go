@@ -175,13 +175,13 @@ func imageSaveFocusReach(s *vr.Session) {
 // imageSaveFocusRing checks that the focused stop shows the copper ring: a box-shadow in --copper
 // (36, 111, 96) with a 2px spread, as the Rust check reads it.
 //
-// Not covered here, still in Rust: that the focused control matches :focus-visible.
+// Not covered here, still in Rust: none.
 func imageSaveFocusRing(s *vr.Session, what string, stop imageSaveFocusStop) {
 	s.T.Helper()
 	ok := s.Within(3*time.Second, func() bool {
 		m, found := s.Look(vr.Locator{Selector: imageSaveFocusTabStops, Nth: stop.Raw, Styles: []string{"box-shadow"}})
 		shadow := m.Style["box-shadow"]
-		return found && m.State.Focused && strings.Contains(shadow, "36, 111, 96") && strings.Contains(shadow, "2px")
+		return found && m.State.Focused && s.Exists(imageSaveFocusHost+" :focus-visible") && strings.Contains(shadow, "36, 111, 96") && strings.Contains(shadow, "2px")
 	})
 	s.Require(ok, "%s: focus ring on %s: no copper focus ring", what, stop.Label)
 }

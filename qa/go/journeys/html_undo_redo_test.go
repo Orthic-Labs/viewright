@@ -134,8 +134,7 @@ func htmlUndoRedoCycle(s *vr.Session, path, what, applied string) {
 // TestHTMLBlockEditsUndoAndRedoReachTheFile makes a text edit, a block type edit and an attribute
 // edit in the Safe frame, saves each, and checks on disk that undo and redo reach the file. The
 // heading and the page frame must stay byte for byte.
-// Not covered here, still in Rust: the Block type, More, Properties and Apply properties controls are
-// searched in the parent document or the Safe frame by their labels, not inside a menu or dialog.
+// Not covered here, still in Rust: none.
 func TestHTMLBlockEditsUndoAndRedoReachTheFile(t *testing.T) {
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {
 		page := s.Write("docs/page.html", []byte(htmlUndoRedoPage))

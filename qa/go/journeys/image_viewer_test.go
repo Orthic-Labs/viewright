@@ -121,8 +121,7 @@ func TestImageViewerShowsThePNG(t *testing.T) {
 // TestImageZoomControlsChangeThePaintedSize: Actual size, Zoom in, Fit and Zoom out change the
 // painted size as the controls say, and fit never upscales past the image.
 //
-// Not covered here, still in Rust: typing digits into a focused zoom select (a native control
-// keystroke path the Rust journey dropped too).
+// Not covered here, still in Rust: none.
 func TestImageZoomControlsChangeThePaintedSize(t *testing.T) {
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {
 		imageViewerStart(s)

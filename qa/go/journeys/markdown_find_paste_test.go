@@ -332,7 +332,10 @@ type markdownFindReport struct {
 // markdownFindOthers names the buttons and source lines the outline button is compared with. The Rust
 // journey skips the outline button itself and its DOM ancestors and descendants; the selector skips the
 // outline button by its label, which the journey checks is unique, and a covering button is compared.
-const markdownFindOthers = `button:not([aria-label="Jump to heading"]), .cm-line`
+const markdownFindOthers = `button:not([aria-label="Jump to heading"]):not(.cm-scroller *), .cm-line:not(.cm-scroller *)`
+
+// markdownFindScrolled names those inside the editor's scroller, which count as far as it shows them.
+const markdownFindScrolled = `.cm-scroller button:not([aria-label="Jump to heading"]), .cm-scroller .cm-line`
 
 // markdownFindOverlaps reads the outline button and every other button and source line, and says which
 // of them overlap it. ok is false while the outline button is missing or has no size.
@@ -345,12 +348,13 @@ func markdownFindOverlaps(s *vr.Session) (markdownFindReport, bool) {
 	o := outline.Box
 	scroller, hasScroller := s.Look(".cm-scroller")
 	r := markdownFindReport{inView: o.X >= 0 && o.X+o.Width <= s.Width}
-	for _, m := range s.All(markdownFindOthers) {
+	outside := s.All(markdownFindOthers)
+	for i, m := range append(outside, s.All(markdownFindScrolled)...) {
 		b := m.Box
 		if b.Width <= 0 || b.Height <= 0 {
 			continue
 		}
-		if hasScroller && strings.Contains(m.Attrs["class"], "cm-line") {
+		if hasScroller && i >= len(outside) {
 			b = markdownFindClipBox(b, scroller.Box)
 		}
 		if b.Width <= 0 || b.Height <= 0 {
@@ -380,8 +384,7 @@ func markdownFindOverlapsBox(a, b vr.Box) bool {
 
 // TestMarkdownOutlineButtonClearOfToolbarAtNarrowWidths is the Rust test of the same name.
 //
-// Not covered here, still in Rust: a button inside the editor's scroller is not clipped to the scroller
-// as the Rust journey clips it. The door clips source lines only, since it cannot tell where a button sits.
+// Not covered here, still in Rust: none.
 func TestMarkdownOutlineButtonClearOfToolbarAtNarrowWidths(t *testing.T) {
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {
 		mdPath := s.Write("docs/outline.md", []byte(markdownFindOutlines))

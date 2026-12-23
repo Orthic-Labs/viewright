@@ -161,12 +161,8 @@ func pdfEditReplaceLine(s *vr.Session, candidates []pdfEditCandidate, slot vr.Bo
 // page 1 is replaced and one text block is added with real input, the app saves, and the file on disk
 // holds the new text and not the original.
 //
-// Not covered here, still in Rust: the app's failure paths for a refused replacement (the Rust test
-// replaces only text the engine accepts); the check that page 1 is unrotated (the engine's rotation 0,
-// which the door does not show); the scroll of page 1 to the top of the window (the door clicks only
-// what the window shows, so a page scrolled out of view fails the journey); and the VIEWRIGHT_QA_SUBDIR,
-// VIEWRIGHT_QA_NO_OPEN, VIEWRIGHT_QA_OPEN_MD and VIEWRIGHT_QA_TRACE diagnostic launches, which change the
-// launch, not a check.
+// Not covered here, still in Rust: page 1 is unrotated before the edit (missing door order: the
+// rotation of a PDF page).
 func TestPDFTextEditSavesThroughTheRealEngine(t *testing.T) {
 	vr.Run(t, vr.Options{Height: pdfEditWindowHeight}, func(s *vr.Session) {
 		doc := s.Copy(pdfEditFixture, pdfEditDoc)

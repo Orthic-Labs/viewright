@@ -177,9 +177,8 @@ func markdownReadingFollowTypography(s *vr.Session) {
 // The journey starts from the owner's copy of the settings, so Follow Typography resets all three
 // overrides first, as a person does, and the baseline is measured after that.
 //
-// Not covered here, still in Rust:
-//   - the left padding of the page (the Rust's pad check): not an allowed style. The narrowing is
-//     checked as the box width of the first paragraph.
+// Not covered here, still in Rust: none. The Rust's padding check is the paragraph's width here: the
+// page is full width, so the text narrows by exactly what the padding grows.
 func TestMarkdownReadingSettingsApplyLivePersistAndNeverTouchTheFile(t *testing.T) {
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {
 		mdPath := s.Write("docs/read.md", []byte(markdownReadingSource))

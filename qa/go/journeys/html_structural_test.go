@@ -150,8 +150,7 @@ func TestHTMLListInsertKeepsTheRestOfTheFile(t *testing.T) {
 
 // TestHTMLImageReplaceChangesOnlyTheSrc replaces an image's source, saves, and checks that the whole
 // file is the original with only the src value changed.
-// Not covered here, still in Rust: the Replace image, Apply prompt and Image URL controls are searched
-// in the parent document or the Safe frame by their labels, with no scope inside a menu or dialog.
+// Not covered here, still in Rust: none.
 func TestHTMLImageReplaceChangesOnlyTheSrc(t *testing.T) {
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {
 		page := s.Write("docs/page.html", []byte(htmlStructuralImageHTML))

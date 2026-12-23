@@ -34,8 +34,7 @@ func shellRecoveryReply(s *vr.Session) (shellRecoveryPolicy, json.RawMessage, bo
 // new Function throw in the page, and a script from a remote origin is blocked by script-src and
 // never loads.
 //
-// Not covered here, still in Rust: the probe script itself, its injected remote element and the
-// page-side error values. The door runs the probe and reports its answer through script_policy.
+// Not covered here, still in Rust: none.
 func TestPageRefusesEvalAndRemoteScripts(t *testing.T) {
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {
 		file := s.Write("docs/a.md", []byte("# Policy\n\nbody\n"))
