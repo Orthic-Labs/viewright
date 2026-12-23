@@ -91,7 +91,7 @@ export function UpdateLicenseBlock() {
             </SettingsGroup>
           ) : undefined,
       }),
-    [client, licensed, pro],
+    [client, licensed, pro, setView],
   );
 
   let body: ReactNode = null;
